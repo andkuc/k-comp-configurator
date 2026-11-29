@@ -60,10 +60,10 @@ export default {
     what: 'Trajtim i butonave me ngjarje: në vend që të kontrollosh pina dhe zhurmën e kontaktit manualisht, regjistron një funksion (onStartClicked) në setup(). Sa herë klikohet butoni, K-Comp e thërret funksionin automatikisht saktësisht një herë.',
     uses: ['Fillo / Rinis lojëra (START)', 'Konfirmo zgjedhjen (SELECT)', 'Ndryshim i pastër i modaliteteve'],
     tips: [
-      'Mbaje gjithmonë pollStartButton(); / pollSelectButton(); në krye të loop() që të mos humbasë asnjë klikim.',
+      'Mbaje gjithmonë updateButtonStart(); / updateButtonSelect(); në krye të loop() që të mos humbasë asnjë klikim.',
       'Mbaji funksionet callback të shkurtra — ndrysho gjendje ose flag-e.'
     ],
-    pattern: `void onStartClicked() { /* 1× për klikim */ }\n\nvoid setup() {\n  initButtonStart();\n  attachButtonStartClick(onStartClicked);\n}\nvoid loop() { pollStartButton(); }`
+    pattern: `void onStartClicked() { /* 1× për klikim */ }\n\nvoid setup() {\n  initButtonStart();\n  attachButtonStartClick(onStartClicked);\n}\nvoid loop() { updateButtonStart(); }`
   },
   oled_grid: {
     what: 'E kthen ekranin 0.96" OLED në një rrjetë të gatshme loje pa llogaritje pikselësh. Ti vetëm vizaton pamjen e qelizës (1, 2, …) te drawPieces() dhe lexon/ndryshon qelizat me getGridCell(r, c) / setGridCell(r, c, val).',
@@ -88,7 +88,7 @@ export default {
     uses: ['Lëvizja e kursorit në OLED Grid', 'Lundrimi në menu vizuale', 'Zgjedhje opsionesh në lojëra'],
     tips: [
       'Animi mbi ±250 kryen 1 hap; kthimi në qendër e çbllokon hapin tjetër.',
-      'Kur OLED Grid Engine është aktive, moveCursor() lidhet automatikisht!'
+      'Kur OLED Grid Engine është aktive, moveGridCursor() lidhet automatikisht!'
     ],
     pattern: `if (joyNeutral) {\n  if (joyY < -250)      { /* LART   */ joyNeutral = false; }\n  else if (joyY > 250)  { /* POSHTË */ joyNeutral = false; }\n} else if (joyY > -150 && joyY < 150) {\n  joyNeutral = true; // u kthye në qendër\n}`
   },
@@ -105,10 +105,10 @@ export default {
     what: 'Ekzekuton hapat e lëvizjes autonome të robotit njëri pas tjetrit me !isMotorBusy(). Sapo një lëvizje (si driveForward) përfundon në sfond, driveStep kalon te hapi tjetër pa përdorur kurrë delay().',
     uses: ['Lëvizje autonome në katror', 'Manovër për shmangien e pengesave', 'Sekuenca me kohë për shirit transportues'],
     tips: [
-      'Mbaje motorUpdate(); në loop() që biblioteka të dijë kur përfundon çdo hap.',
+      'Mbaje updateMotors(); në loop() që biblioteka të dijë kur përfundon çdo hap.',
       'Kërkon shield-in TB6612FNG me bateri të jashtme 6–12 V në VM.'
     ],
-    pattern: `if (!isMotorBusy()) {\n  switch (driveStep) {\n    case 0: /* driveForward(100, 1000); */ driveStep = 1; break;\n    case 1: /* turnRight(80, 500);     */ driveStep = 0; break;\n  }\n}`
+    pattern: `if (!isMotorBusy()) {\n  switch (driveStep) {\n    case 0: /* driveMotorForward(100, 1000); */ driveStep = 1; break;\n    case 1: /* turnMotorRight(80, 500);     */ driveStep = 0; break;\n  }\n}`
   },
   hid_guard: {
     what: 'Një siguresë e domosdoshme për përshtatësin USB CH9329 (Tastierë/Maus). Komandat e mausit dërgohen vetëm kur hidEnabled është true (ndizet/fiket me butonin START), që pllaka të mos bllokojë kursorin e laptopit pas ngarkimit.',
@@ -117,6 +117,6 @@ export default {
       'Fillo gjithmonë me bool hidEnabled = false; që kursori të rrijë i qetë pas lidhjes.',
       'Shtyp START një herë për aktivizim dhe prapë për pauzë të menjëhershme.'
     ],
-    pattern: `bool hidEnabled = false; // START ndez/fik\n\nif (hidEnabled) {\n  // Zonë e sigurt: moveMouse(dx, dy); / clickMouse();\n}`
+    pattern: `bool hidEnabled = false; // START ndez/fik\n\nif (hidEnabled) {\n  // Zonë e sigurt: moveCH9329Mouse(dx, dy); / clickCH9329Mouse();\n}`
   }
 };

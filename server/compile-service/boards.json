@@ -4,14 +4,14 @@
     "kcomp-v2": {
       "label": "K-Comp V2 (ATmega328P)",
       "mcu": "atmega328p",
-      "core": "arduino:avr",
-      "fqbn": "arduino:avr:uno",
+      "core": "kcomp:avr",
+      "fqbn": "kcomp:avr:kcomp_v2",
       "artifactFormat": "ihex",
       "outputFilename": "kcomp-v2.hex",
       "flashMax": 32256,
       "ramMax": 2048,
       "timeoutMs": 30000,
-      "prewarmSketch": "#include <Wire.h>\nvoid setup() { Serial.begin(115200); Wire.begin(); }\nvoid loop() {}\n"
+      "prewarmSketch": "#include <Wire.h>\n#include <kcomp_led.h>\n#include <kcomp_bmp280.h>\nvoid setup() { Serial.begin(115200); Wire.begin(); initLed(); }\nvoid loop() {}\n"
     },
     "esp32-s3-devkit": {
       "label": "ESP32-S3 DevKitC-1 (N16R8)",
@@ -24,10 +24,30 @@
       "ramMax": 327680,
       "timeoutMs": 90000,
       "espSegments": [
-        { "label": "bootloader", "offset": 0, "suffix": ".ino.bootloader.bin", "optional": true },
-        { "label": "partitions", "offset": 32768, "suffix": ".ino.partitions.bin", "optional": true },
-        { "label": "boot_app0", "offset": 57344, "filename": "boot_app0.bin", "optional": true },
-        { "label": "app", "offset": 65536, "suffix": ".ino.bin", "optional": false }
+        {
+          "label": "bootloader",
+          "offset": 0,
+          "suffix": ".ino.bootloader.bin",
+          "optional": true
+        },
+        {
+          "label": "partitions",
+          "offset": 32768,
+          "suffix": ".ino.partitions.bin",
+          "optional": true
+        },
+        {
+          "label": "boot_app0",
+          "offset": 57344,
+          "filename": "boot_app0.bin",
+          "optional": true
+        },
+        {
+          "label": "app",
+          "offset": 65536,
+          "suffix": ".ino.bin",
+          "optional": false
+        }
       ],
       "prewarmSketch": "#include <Wire.h>\nvoid setup() { Serial.begin(115200); Wire.begin(8, 9); }\nvoid loop() {}\n"
     }

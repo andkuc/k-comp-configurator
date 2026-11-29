@@ -1,0 +1,1618 @@
+{
+  "schema_version": "2.0.0",
+  "ecosystem": "K-Comp",
+  "license": "MIT",
+  "repository": "https://github.com/andkuc/k-comp",
+  "module_count": 49,
+  "modules": [
+    {
+      "id": "button",
+      "library": "kcomp_button",
+      "header": "kcomp_button.h",
+      "display_name": "K-Comp 01 Onboard - Button Core",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Shared Button Callback & Timing Definitions",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Shared callback typedef and timing constants for K-Comp onboard buttons.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "none (header-only shared types)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": []
+    },
+    {
+      "id": "button_select",
+      "library": "kcomp_button_select",
+      "header": "kcomp_button_select.h",
+      "display_name": "K-Comp 01 Onboard - Button Select",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Onboard SELECT Button",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C driver for the K-Comp onboard SELECT button with debounce and event callbacks.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "digital (D4, DIP S1-5, external 10k pull-down, active HIGH)",
+      "timers": "none (uses millis())",
+      "sram_bytes": "~26",
+      "depends": [
+        "K-Comp 01 Onboard - Button Core"
+      ],
+      "functions": [
+        "void initButtonSelect();",
+        "bool isButtonSelectPressed();",
+        "void updateButtonSelect();",
+        "void attachButtonSelectClick(ButtonCallback callback);",
+        "void attachButtonSelectDoubleClick(ButtonCallback callback);",
+        "void attachButtonSelectLongPressed(ButtonCallback callback);",
+        "void attachButtonSelectLongReleased(ButtonCallback callback);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "button_start",
+      "library": "kcomp_button_start",
+      "header": "kcomp_button_start.h",
+      "display_name": "K-Comp 01 Onboard - Button Start",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Onboard START Button",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C driver for the K-Comp onboard START button with debounce and event callbacks.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "digital (D3, DIP S1-4, external 10k pull-down, active HIGH)",
+      "timers": "none (uses millis())",
+      "sram_bytes": "~26",
+      "depends": [
+        "K-Comp 01 Onboard - Button Core"
+      ],
+      "functions": [
+        "void initButtonStart();",
+        "bool isButtonStartPressed();",
+        "void updateButtonStart();",
+        "void attachButtonStartClick(ButtonCallback callback);",
+        "void attachButtonStartDoubleClick(ButtonCallback callback);",
+        "void attachButtonStartLongPressed(ButtonCallback callback);",
+        "void attachButtonStartLongReleased(ButtonCallback callback);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "buzzer",
+      "library": "kcomp_buzzer",
+      "header": "kcomp_buzzer.h",
+      "display_name": "K-Comp 01 Onboard - Buzzer",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Onboard Passive Buzzer",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C driver for the K-Comp onboard passive buzzer with blocking and non-blocking melodies.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "digital (D9, DIP S1-6, NPN driver with flyback diode)",
+      "timers": "Timer2 (AVR tone() conflicts with IR transmitter and PWM on D3/D11)",
+      "sram_bytes": "~16",
+      "depends": [],
+      "functions": [
+        "void initBuzzer();",
+        "void stopBuzzer();",
+        "void updateBuzzer();",
+        "void playBuzzerTone(uint16_t frequency);",
+        "void playBuzzerBeep(uint16_t frequency, uint16_t durationMs);",
+        "void playBuzzerBeepBlocking(uint16_t frequency, uint16_t durationMs);",
+        "void playBuzzerMelodyBlocking(const uint16_t* notes, const uint16_t* durations, uint8_t length);",
+        "void playBuzzerMelody(const uint16_t* notes, const uint16_t* durations, uint8_t length);",
+        "bool isBuzzerPlaying();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "distance",
+      "library": "kcomp_distance",
+      "header": "kcomp_distance.h",
+      "display_name": "K-Comp 01 Onboard - Distance (HC-SR04)",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Ultrasonic Distance Sensor (HC-SR04)",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C driver for the K-Comp HC-SR04 ultrasonic distance sensor slot.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "digital (TRIG D11, ECHO D10)",
+      "timers": "none (uses pulseIn with 25 ms timeout)",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [
+        "void initDistanceSensor();",
+        "int16_t getDistanceMM();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "joystick",
+      "library": "kcomp_joystick",
+      "header": "kcomp_joystick.h",
+      "display_name": "K-Comp 01 Onboard - Joystick",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Onboard 2-Axis Analog Joystick (KY-023)",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C driver for the K-Comp onboard 2-axis analog joystick.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "analog (X A2, Y A1)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [
+        "void initJoystick();",
+        "uint16_t getJoystickXRaw();",
+        "int16_t getJoystickXValue();",
+        "uint16_t getJoystickYRaw();",
+        "int16_t getJoystickYValue();",
+        "JoystickDirection getJoystickDirection();",
+        "JoystickState getJoystickState();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "led",
+      "library": "kcomp_led",
+      "header": "kcomp_led.h",
+      "display_name": "K-Comp 01 Onboard - LED",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Onboard Red LED (PWM)",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C control for the K-Comp onboard red LED with PWM brightness and smooth fading.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "pwm (D5, DIP S1-2)",
+      "timers": "Timer0 (PWM on D5)",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [
+        "void initLed();",
+        "void setLed(uint8_t brightness);",
+        "void setLedOff();",
+        "void fadeLedInBlocking(uint8_t brightness, uint16_t durationMs);",
+        "void fadeLedOutBlocking(uint8_t brightness, uint16_t durationMs);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "oled",
+      "library": "kcomp_oled",
+      "header": "kcomp_oled.h",
+      "display_name": "K-Comp 01 Onboard - OLED Display",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "0.96\" SSD1306 OLED Display (Full Framebuffer)",
+      "version": "2.0.0",
+      "category": "Display",
+      "sentence": "Flat-C SSD1306 128x64 I2C OLED display driver (full 1024-byte framebuffer).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x3C default, 0x3D alt)",
+      "timers": "none",
+      "sram_bytes": "~1030",
+      "depends": [],
+      "functions": [
+        "bool initDisplay(uint8_t address = OLED_I2C_ADDRESS);",
+        "void clearDisplay();",
+        "void updateDisplay();",
+        "uint8_t getDisplayRotation();",
+        "void setDisplayRotation(uint8_t rotation);",
+        "void invertDisplay(bool invert);",
+        "void dimDisplay(bool dim);",
+        "void drawPixel(int16_t x, int16_t y, uint8_t color);",
+        "bool getPixel(int16_t x, int16_t y);",
+        "void drawLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t color);",
+        "void drawFastVLine(int16_t x, int16_t y, int16_t h, uint8_t color);",
+        "void drawFastHLine(int16_t x, int16_t y, int16_t w, uint8_t color);",
+        "void drawRect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color);",
+        "void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color);",
+        "void drawCircle(int16_t x0, int16_t y0, int16_t r, uint8_t color);",
+        "void fillCircle(int16_t x0, int16_t y0, int16_t r, uint8_t color);",
+        "void drawTriangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t color);",
+        "void fillTriangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t color);",
+        "void setCursor(int16_t x, int16_t y);",
+        "void printText(const char* text, uint8_t color, uint8_t size);",
+        "void printChar(char c, uint8_t color, uint8_t size);",
+        "void drawBitmap(int16_t x, int16_t y, const uint8_t* bitmap, int16_t w, int16_t h, uint8_t color);",
+        "void startScrollRight(uint8_t startPage, uint8_t endPage);",
+        "void startScrollLeft(uint8_t startPage, uint8_t endPage);",
+        "void stopScroll();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "oled_grid",
+      "library": "kcomp_oled_grid",
+      "header": "kcomp_oled_grid.h",
+      "display_name": "K-Comp 01 Onboard - OLED Grid Engine",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "OLED 2D Grid & Cursor Engine",
+      "version": "2.0.0",
+      "category": "Display",
+      "sentence": "Platform-independent bit-packed 2D grid and cursor engine for K-Comp OLED displays.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (links against kcomp_oled or kcomp_oled_paged drawFastVLine/HLine)",
+      "timers": "none",
+      "sram_bytes": "~20 (plus user-allocated GRID_MEM_SIZE array)",
+      "depends": [],
+      "functions": [
+        "void initGrid(uint8_t rows, uint8_t cols, int16_t cellW, int16_t cellH, int16_t offsetX, int16_t offsetY, uint8_t* memoryPointer);",
+        "void attachGridRender(GridRenderCallback callback);",
+        "void attachGridCursorRender(GridCursorCallback callback);",
+        "void clearGrid();",
+        "void setGridCell(uint8_t row, uint8_t col, uint8_t state);",
+        "uint8_t getGridCell(uint8_t row, uint8_t col);",
+        "void setGridCursorEnabled(bool enable);",
+        "void setGridCursor(uint8_t row, uint8_t col);",
+        "void moveGridCursor(int8_t deltaRow, int8_t deltaCol);",
+        "uint8_t getGridCursorRow();",
+        "uint8_t getGridCursorCol();",
+        "void drawGridFramework();",
+        "void renderGrid();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "oled_paged",
+      "library": "kcomp_oled_paged",
+      "header": "kcomp_oled_paged.h",
+      "display_name": "K-Comp 01 Onboard - OLED Display (Paged)",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "0.96\" SSD1306 OLED Display (Paged Low-RAM Mode)",
+      "version": "2.0.0",
+      "category": "Display",
+      "sentence": "Flat-C SSD1306 128x64 I2C OLED display driver (low-RAM 128-byte paged mode).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x3C default, 0x3D alt)",
+      "timers": "none",
+      "sram_bytes": "~136",
+      "depends": [],
+      "functions": [
+        "bool initDisplay(uint8_t address = OLED_I2C_ADDRESS);",
+        "void firstPage();",
+        "bool nextPage();",
+        "uint8_t getDisplayRotation();",
+        "void setDisplayRotation(uint8_t rotation);",
+        "void invertDisplay(bool invert);",
+        "void dimDisplay(bool dim);",
+        "void drawPixel(int16_t x, int16_t y, uint8_t color);",
+        "void drawLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t color);",
+        "void drawFastVLine(int16_t x, int16_t y, int16_t h, uint8_t color);",
+        "void drawFastHLine(int16_t x, int16_t y, int16_t w, uint8_t color);",
+        "void drawRect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color);",
+        "void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color);",
+        "void drawCircle(int16_t x0, int16_t y0, int16_t r, uint8_t color);",
+        "void fillCircle(int16_t x0, int16_t y0, int16_t r, uint8_t color);",
+        "void drawTriangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t color);",
+        "void fillTriangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t color);",
+        "void setCursor(int16_t x, int16_t y);",
+        "void printText(const char* text, uint8_t color, uint8_t size);",
+        "void printChar(char c, uint8_t color, uint8_t size);",
+        "void drawBitmap(int16_t x, int16_t y, const uint8_t* bitmap, int16_t w, int16_t h, uint8_t color);",
+        "void startScrollRight(uint8_t startPage, uint8_t endPage);",
+        "void startScrollLeft(uint8_t startPage, uint8_t endPage);",
+        "void stopScroll();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "potentiometer",
+      "library": "kcomp_potentiometer",
+      "header": "kcomp_potentiometer.h",
+      "display_name": "K-Comp 01 Onboard - Potentiometer",
+      "domain_code": "01",
+      "domain": "Onboard",
+      "title": "Onboard Rotary Potentiometer",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C driver for the K-Comp onboard rotary potentiometer.",
+      "targets": [
+        "avr"
+      ],
+      "bus": "analog (A0, DIP S1-3)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [
+        "void initPotentiometer();",
+        "uint16_t getPotentiometerRaw();",
+        "uint8_t getPotentiometerValue();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "aht10",
+      "library": "kcomp_aht10",
+      "header": "kcomp_aht10.h",
+      "display_name": "K-Comp 02 Environment - AHT10",
+      "domain_code": "02",
+      "domain": "Environment",
+      "title": "AHT10 Temperature & Humidity Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the AHT10 temperature and humidity sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x38 default, 0x39 alt)",
+      "timers": "none",
+      "sram_bytes": "~1",
+      "depends": [],
+      "functions": [
+        "bool initAHT10(uint8_t address = AHT10_ADDR_DEFAULT);",
+        "bool resetAHT10();",
+        "float getAHT10Temperature();",
+        "float getAHT10Humidity();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "bmp280",
+      "library": "kcomp_bmp280",
+      "header": "kcomp_bmp280.h",
+      "display_name": "K-Comp 02 Environment - BMP280",
+      "domain_code": "02",
+      "domain": "Environment",
+      "title": "BMP280 Temperature & Pressure Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the Bosch BMP280 temperature and barometric pressure sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x76 default, 0x77 alt)",
+      "timers": "none",
+      "sram_bytes": "~30",
+      "depends": [],
+      "functions": [
+        "bool initBMP280(uint8_t address = BMP280_ADDR_DEFAULT);",
+        "float getBMP280Temperature();",
+        "float getBMP280Pressure();",
+        "float getBMP280Altitude(float seaLevelhPa = 1013.25f);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ds18b20",
+      "library": "kcomp_ds18b20",
+      "header": "kcomp_ds18b20.h",
+      "display_name": "K-Comp 02 Environment - DS18B20",
+      "domain_code": "02",
+      "domain": "Environment",
+      "title": "DS18B20 Waterproof 1-Wire Temperature Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C zero-dependency 1-Wire driver for the DS18B20 temperature sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "1-wire (1 digital pin + external 4.7k pull-up; zero external OneWire lib)",
+      "timers": "none (brief interrupt-guarded microsecond bit slots)",
+      "sram_bytes": "~12",
+      "depends": [],
+      "functions": [
+        "bool initDS18B20(uint8_t pin);",
+        "void requestDS18B20();",
+        "DS18B20Data getDS18B20Data();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "mq_sensors",
+      "library": "kcomp_mq_sensors",
+      "header": "kcomp_mq_sensors.h",
+      "display_name": "K-Comp 02 Environment - MQ Gas Sensors",
+      "domain_code": "02",
+      "domain": "Environment",
+      "title": "MQ-Series Gas & Air Quality Sensors (MQ-2/3/7/135)",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C analog driver for MQ-2, MQ-3, MQ-7, and MQ-135 gas sensors.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "analog (up to 4 ADC channels)",
+      "timers": "none",
+      "sram_bytes": "~76",
+      "depends": [],
+      "functions": [
+        "bool initMQSensor(uint8_t pin, uint8_t sensorType);",
+        "void setMQSensorRatio(uint8_t pin, float customRatio);",
+        "void calibrateMQSensor(uint8_t pin);",
+        "uint8_t getMQSensorScore(uint8_t pin);",
+        "uint8_t getMQSensorStatus(uint8_t pin);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "soil_sensor",
+      "library": "kcomp_soil_sensor",
+      "header": "kcomp_soil_sensor.h",
+      "display_name": "K-Comp 02 Environment - Soil Moisture",
+      "domain_code": "02",
+      "domain": "Environment",
+      "title": "Capacitive Soil Moisture Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C analog driver for capacitive soil moisture sensors.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "analog (1 ADC pin)",
+      "timers": "none",
+      "sram_bytes": "~5",
+      "depends": [],
+      "functions": [
+        "void initSoilSensor(uint8_t pin);",
+        "void setSoilSensorCalibration(uint16_t dryRaw, uint16_t wetRaw);",
+        "uint16_t getSoilSensorRaw();",
+        "uint8_t getSoilSensorMoisture();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "sps30",
+      "library": "kcomp_sps30",
+      "header": "kcomp_sps30.h",
+      "display_name": "K-Comp 02 Environment - SPS30",
+      "domain_code": "02",
+      "domain": "Environment",
+      "title": "SPS30 Particulate Matter Sensor (PM1.0/2.5/4/10)",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the Sensirion SPS30 particulate matter sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x69)",
+      "timers": "none",
+      "sram_bytes": "~34",
+      "depends": [],
+      "functions": [
+        "bool initSPS30(uint8_t address = SPS30_I2C_ADDR);",
+        "SPS30Data getSPS30Data();",
+        "uint8_t getSPS30AirQualityLevel();",
+        "uint8_t getSPS30PollutionSource();",
+        "uint8_t getSPS30AirQualityScore();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "as7331",
+      "library": "kcomp_as7331",
+      "header": "kcomp_as7331.h",
+      "display_name": "K-Comp 03 Optics - AS7331 UV",
+      "domain_code": "03",
+      "domain": "Optics",
+      "title": "AS7331 UV-A/B/C Irradiance Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the AS7331 UV-A, UV-B, and UV-C sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x74)",
+      "timers": "none",
+      "sram_bytes": "~2",
+      "depends": [],
+      "functions": [
+        "bool initAS7331(uint8_t address = AS7331_I2C_ADDR);",
+        "void setAS7331Gain(uint8_t gainReg);",
+        "float getAS7331_UVA();",
+        "float getAS7331_UVB();",
+        "float getAS7331_UVC();",
+        "uint16_t getAS7331RawUVA();",
+        "uint16_t getAS7331RawUVB();",
+        "uint16_t getAS7331RawUVC();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "as7343",
+      "library": "kcomp_as7343",
+      "header": "kcomp_as7343.h",
+      "display_name": "K-Comp 03 Optics - AS7343 Spectral",
+      "domain_code": "03",
+      "domain": "Optics",
+      "title": "AS7343 14-Channel Spectral Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the AS7343 multi-channel spectral sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x39)",
+      "timers": "none (uses millis() timeout)",
+      "sram_bytes": "~34",
+      "depends": [],
+      "functions": [
+        "bool initAS7343(uint8_t address = AS7343_I2C_ADDR);",
+        "bool updateAS7343();",
+        "AS7343Data getAS7343Data();",
+        "void setAS7343LED(bool enable, uint8_t current_mA = 10U);",
+        "void setAS7343Gain(uint8_t gain_level);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "gy302",
+      "library": "kcomp_gy302",
+      "header": "kcomp_gy302.h",
+      "display_name": "K-Comp 03 Optics - GY-302 (BH1750)",
+      "domain_code": "03",
+      "domain": "Optics",
+      "title": "GY-302 (BH1750) Ambient Light Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the GY-302 (BH1750) ambient light sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x23 default, 0x5C alt)",
+      "timers": "none",
+      "sram_bytes": "~2",
+      "depends": [],
+      "functions": [
+        "bool initGY302(uint8_t address = GY302_ADDR_DEFAULT);",
+        "float getGY302Lux();",
+        "void setGY302Mode(GY302Mode mode);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "paj7620",
+      "library": "kcomp_paj7620",
+      "header": "kcomp_paj7620.h",
+      "display_name": "K-Comp 03 Optics - PAJ7620U2 Gesture",
+      "domain_code": "03",
+      "domain": "Optics",
+      "title": "PAJ7620U2 9-Gesture Optical Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the PAJ7620U2 9-gesture optical sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x73)",
+      "timers": "none (uses millis() cooldown)",
+      "sram_bytes": "~6",
+      "depends": [],
+      "functions": [
+        "bool initPAJ7620(uint8_t address = PAJ7620_I2C_ADDR);",
+        "bool updatePAJ7620();",
+        "uint8_t getPAJ7620Gesture();",
+        "void setPAJ7620FastMode(bool enable);",
+        "void setPAJ7620CooldownMs(uint16_t cooldownMs);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "tcs34725",
+      "library": "kcomp_tcs34725",
+      "header": "kcomp_tcs34725.h",
+      "display_name": "K-Comp 03 Optics - TCS34725 Color",
+      "domain_code": "03",
+      "domain": "Optics",
+      "title": "TCS34725 RGB Color & Light Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the TCS34725 RGB color and illuminance sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x29)",
+      "timers": "none",
+      "sram_bytes": "~26",
+      "depends": [],
+      "functions": [
+        "bool initColorSensor(uint8_t address = TCS34725_I2C_ADDR);",
+        "void setColorIntegrationTime(uint8_t timeSetting);",
+        "void setColorGain(uint8_t gainSetting);",
+        "void updateColorSensor();",
+        "void calibrateColorEngine(uint16_t blackThreshold, uint16_t whiteThreshold);",
+        "void calibrateWhiteBalance();",
+        "void calibrateBlackLevel();",
+        "uint16_t getColorRed();",
+        "uint16_t getColorGreen();",
+        "uint16_t getColorBlue();",
+        "uint16_t getColorClear();",
+        "uint16_t getColorLux();",
+        "uint16_t getColorTemperature();",
+        "uint16_t getColorHue();",
+        "uint8_t getColorSaturation();",
+        "uint8_t getColorBrightness();",
+        "uint8_t estimateColor();",
+        "const char* getColorName(uint8_t colorCode);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "bmi160",
+      "library": "kcomp_bmi160",
+      "header": "kcomp_bmi160.h",
+      "display_name": "K-Comp 04 Motion & Power - BMI160 IMU",
+      "domain_code": "04",
+      "domain": "Motion & Power",
+      "title": "GY-BMI160 6-Axis IMU (Accel + Gyro)",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the GY-BMI160 6-axis accelerometer and gyroscope.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x69 default, 0x68 alt)",
+      "timers": "none (uses micros())",
+      "sram_bytes": "~12",
+      "depends": [],
+      "functions": [
+        "bool initBMI160(uint8_t address = BMI160_ADDR_DEFAULT);",
+        "BMI160Data getBMI160Data();",
+        "void resetBMI160Yaw();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "hx711",
+      "library": "kcomp_hx711",
+      "header": "kcomp_hx711.h",
+      "display_name": "K-Comp 04 Motion & Power - HX711 Scale",
+      "domain_code": "04",
+      "domain": "Motion & Power",
+      "title": "HX711 24-Bit Load Cell Amplifier",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C 24-bit load cell ADC driver for the HX711 weigh scale amplifier.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "digital (2 GPIO pins: DOUT + SCK)",
+      "timers": "none (brief interrupt-guarded 25-clock shift)",
+      "sram_bytes": "~12",
+      "depends": [],
+      "functions": [
+        "void initHX711(uint8_t doutPin, uint8_t sckPin);",
+        "bool isHX711Ready();",
+        "int32_t getHX711Raw(uint8_t samples = 1U);",
+        "void tareHX711(uint8_t samples = 10U);",
+        "void setHX711Scale(float scaleFactor);",
+        "void calibrateHX711(float knownWeightGrams, uint8_t samples = 10U);",
+        "float getHX711Weight_g(uint8_t samples = 1U);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ina219",
+      "library": "kcomp_ina219",
+      "header": "kcomp_ina219.h",
+      "display_name": "K-Comp 04 Motion & Power - INA219 Power",
+      "domain_code": "04",
+      "domain": "Motion & Power",
+      "title": "INA219 Current & Power Monitor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the INA219 voltage, current, and power monitor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x40 default, 0x41/0x44/0x45 alt)",
+      "timers": "none",
+      "sram_bytes": "~4",
+      "depends": [],
+      "functions": [
+        "bool initINA219(uint8_t address = INA219_ADDR_DEFAULT);",
+        "float getINA219BusVoltage_V();",
+        "float getINA219ShuntVoltage_mV();",
+        "float getINA219Current_mA();",
+        "float getINA219Power_mW();",
+        "void setINA219HighPrecision(bool enable);",
+        "bool isINA219Overflow();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ld2410",
+      "library": "kcomp_ld2410",
+      "header": "kcomp_ld2410.h",
+      "display_name": "K-Comp 04 Motion & Power - LD2410 Radar",
+      "domain_code": "04",
+      "domain": "Motion & Power",
+      "title": "HLK-LD2410C 24 GHz Human Presence Radar",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C UART driver for the HLK-LD2410C 24 GHz human presence radar.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "uart (SoftwareSerial on AVR @ 9600, Serial1 on ESP32-S3 @ 256000/9600)",
+      "timers": "none (PCINT on AVR SoftwareSerial)",
+      "sram_bytes": "~80",
+      "depends": [],
+      "functions": [
+        "bool initLD2410(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = 9600UL);",
+        "bool updateLD2410();",
+        "bool isLD2410PresenceDetected();",
+        "bool isLD2410Moving();",
+        "bool isLD2410Stationary();",
+        "int16_t getLD2410DistanceCM();",
+        "uint8_t getLD2410MovingEnergy();",
+        "uint8_t getLD2410StationaryEnergy();",
+        "void setLD2410BaudRate(uint32_t newBaud);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "tof400c",
+      "library": "kcomp_tof400c",
+      "header": "kcomp_tof400c.h",
+      "display_name": "K-Comp 04 Motion & Power - TOF400C Laser",
+      "domain_code": "04",
+      "domain": "Motion & Power",
+      "title": "TOF400C (VL53L1X) Laser Distance Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the TOF400C (VL53L1X) laser time-of-flight distance sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x29)",
+      "timers": "none",
+      "sram_bytes": "~6",
+      "depends": [],
+      "functions": [
+        "bool initTOF400C(uint8_t address = TOF400C_I2C_ADDR);",
+        "void setTOF400CMode(TOF400CMode mode);",
+        "TOF400CData getTOF400CData();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "as608",
+      "library": "kcomp_as608",
+      "header": "kcomp_as608.h",
+      "display_name": "K-Comp 05 Biometrics - AS608 Fingerprint",
+      "domain_code": "05",
+      "domain": "Biometrics",
+      "title": "AS608 Optical Fingerprint Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C UART driver for the AS608 optical fingerprint sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "uart (SoftwareSerial on AVR, Serial1 on ESP32-S3; default 57600 baud)",
+      "timers": "none (PCINT on AVR SoftwareSerial)",
+      "sram_bytes": "~72",
+      "depends": [],
+      "functions": [
+        "bool initAS608(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = 57600UL);",
+        "bool isAS608Connected();",
+        "int16_t scanAS608Fingerprint();",
+        "int8_t enrollAS608Fingerprint(uint8_t targetId);",
+        "int8_t deleteAS608Fingerprint(uint16_t id);",
+        "bool clearAS608Fingerprints();",
+        "int16_t getAS608FingerprintCount();",
+        "bool isAS608SlotOccupied(uint16_t id);",
+        "void setAS608Led(uint8_t mode, uint8_t color, uint8_t speed, uint8_t cycles);",
+        "bool getAS608Template(uint16_t id, uint8_t* buffer);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ky039",
+      "library": "kcomp_ky039",
+      "header": "kcomp_ky039.h",
+      "display_name": "K-Comp 05 Biometrics - KY-039 Pulse",
+      "domain_code": "05",
+      "domain": "Biometrics",
+      "title": "KY-039 Optical Pulse / Heartbeat Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C analog pulse/heartbeat detector driver for the KY-039 module.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "analog (1 ADC pin)",
+      "timers": "none (uses millis() 20 ms window)",
+      "sram_bytes": "~52",
+      "depends": [],
+      "functions": [
+        "void initKY039(uint8_t pin);",
+        "KY039Data updateKY039();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "max30102",
+      "library": "kcomp_max30102",
+      "header": "kcomp_max30102.h",
+      "display_name": "K-Comp 05 Biometrics - MAX30102 SpO2",
+      "domain_code": "05",
+      "domain": "Biometrics",
+      "title": "MAX30102 Heart Rate & SpO2 Sensor",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C I2C driver for the MAX30102 optical heart rate and SpO2 sensor.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x57)",
+      "timers": "none (uses 100 Hz FIFO sample counting)",
+      "sram_bytes": "~84",
+      "depends": [],
+      "functions": [
+        "bool initMAX30102(uint8_t address = MAX30102_I2C_ADDR);",
+        "void updateMAX30102();",
+        "uint16_t getMAX30102HeartRate();",
+        "uint8_t getMAX30102SpO2();",
+        "void resetMAX30102();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "drv2605l",
+      "library": "kcomp_drv2605l",
+      "header": "kcomp_drv2605l.h",
+      "display_name": "K-Comp 06 Actuators - DRV2605L Haptic",
+      "domain_code": "06",
+      "domain": "Actuators",
+      "title": "DRV2605L Haptic Motor Driver",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C I2C driver for the DRV2605L haptic motor driver.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x5A)",
+      "timers": "none",
+      "sram_bytes": "~1",
+      "depends": [],
+      "functions": [
+        "bool initDRV2605L(uint8_t address = DRV2605L_I2C_ADDR);",
+        "void playDRV2605LEffect(uint8_t effectId);",
+        "void stopDRV2605L();",
+        "void setDRV2605LSequenceSlot(uint8_t slotNumber, uint8_t effectId);",
+        "void playDRV2605LSequence();",
+        "void setDRV2605LAudioMode();",
+        "void setDRV2605LRomMode();",
+        "void setDRV2605LRealTimeMode();",
+        "void setDRV2605LIntensity(uint8_t intensity);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "motor_i2c",
+      "library": "kcomp_motor_i2c",
+      "header": "kcomp_motor_i2c.h",
+      "display_name": "K-Comp 06 Actuators - I2C Motor Shield",
+      "domain_code": "06",
+      "domain": "Actuators",
+      "title": "I2C Dual DC Motor Shield (TB6612FNG)",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C I2C dual DC motor driver for TB6612FNG I2C shields.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x30 default, 0x2F/0x2E/0x2D alt)",
+      "timers": "none (uses millis())",
+      "sram_bytes": "~58",
+      "depends": [],
+      "functions": [
+        "bool initMotorI2C(uint8_t addr1 = MOTOR_ADDR_0x30, uint8_t addr2 = 0x00U);",
+        "void setMotorASpeed(int16_t speed, uint16_t timeMs = 0U);",
+        "void setMotorBSpeed(int16_t speed, uint16_t timeMs = 0U);",
+        "void setMotorCSpeed(int16_t speed, uint16_t timeMs = 0U);",
+        "void setMotorDSpeed(int16_t speed, uint16_t timeMs = 0U);",
+        "void driveMotorForward(int16_t speed, uint16_t timeMs = 0U);",
+        "void driveMotorBackward(int16_t speed, uint16_t timeMs = 0U);",
+        "void turnMotorLeft(int16_t speed, uint16_t timeMs = 0U);",
+        "void turnMotorRight(int16_t speed, uint16_t timeMs = 0U);",
+        "void pivotMotorLeft(int16_t speed, uint16_t timeMs = 0U);",
+        "void pivotMotorRight(int16_t speed, uint16_t timeMs = 0U);",
+        "void setMotorTurnCalibration(uint16_t msFor90Deg, int16_t refSpeed = 60);",
+        "void turnMotorChassisAngle(int16_t degrees, int16_t speed = 60);",
+        "void setMotorRPM(uint16_t rpmAtFullSpeed);",
+        "void turnMotorShaftAngle(uint8_t motorId, int16_t degrees, int16_t speed = 60);",
+        "void setMotorInvert(bool invA, bool invB, bool invC = false, bool invD = false);",
+        "void setMotorTrim(int8_t trim);",
+        "void stopMotors();",
+        "void brakeMotors();",
+        "void coastMotors();",
+        "bool isMotorBusy();",
+        "int16_t getMotorASpeed();",
+        "int16_t getMotorBSpeed();",
+        "int16_t getMotorCSpeed();",
+        "int16_t getMotorDSpeed();",
+        "void updateMotors();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "servo_sg90",
+      "library": "kcomp_servo_sg90",
+      "header": "kcomp_servo_sg90.h",
+      "display_name": "K-Comp 06 Actuators - Servo SG90",
+      "domain_code": "06",
+      "domain": "Actuators",
+      "title": "SG90 Micro Servo (180 deg & 360 deg Continuous)",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C zero-dependency driver for 180-deg and 360-deg SG90 micro servos.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "pwm/digital (up to 4 servos; zero Servo.h dependency)",
+      "timers": "Timer1 on AVR (conflicts with PWM on D9/D10), LEDC hardware PWM on ESP32-S3",
+      "sram_bytes": "~20",
+      "depends": [],
+      "functions": [
+        "bool initServo(uint8_t id, uint8_t pin, uint8_t type);",
+        "void setServoAngle(uint8_t id, uint8_t angle);",
+        "void setServoSpeed(uint8_t id, int8_t speed);",
+        "void stopServo(uint8_t id);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "vibration_motor",
+      "library": "kcomp_vibration_motor",
+      "header": "kcomp_vibration_motor.h",
+      "display_name": "K-Comp 06 Actuators - Vibration Motor",
+      "domain_code": "06",
+      "domain": "Actuators",
+      "title": "PWM Vibration Motor Module",
+      "version": "2.0.0",
+      "category": "Signal Input/Output",
+      "sentence": "Flat-C PWM driver for vibration motor modules.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "pwm (1 PWM-capable pin)",
+      "timers": "none (uses millis() for timed pulses)",
+      "sram_bytes": "~12",
+      "depends": [],
+      "functions": [
+        "void initVibrationMotor(uint8_t pin);",
+        "void setVibrationMotor(uint8_t intensity);",
+        "void stopVibrationMotor();",
+        "void pulseVibrationMotor(uint8_t intensity, uint16_t durationMs);",
+        "void updateVibrationMotor();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ch9329_hid",
+      "library": "kcomp_ch9329_hid",
+      "header": "kcomp_ch9329_hid.h",
+      "display_name": "K-Comp 07 Comms - CH9329 USB HID",
+      "domain_code": "07",
+      "domain": "Comms",
+      "title": "CH9329 USB HID Mouse & Keyboard Emulator",
+      "version": "2.0.0",
+      "category": "Communication",
+      "sentence": "Flat-C UART driver for the CH9329 USB HID keyboard and mouse emulator.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "uart (SoftwareSerial on AVR, Serial1 on ESP32-S3; default 9600 baud)",
+      "timers": "none (PCINT on AVR SoftwareSerial)",
+      "sram_bytes": "~12",
+      "depends": [],
+      "functions": [
+        "void initCH9329(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = CH9329_BAUD_DEFAULT);",
+        "void resetCH9329Mode();",
+        "void moveCH9329Mouse(int8_t dx, int8_t dy);",
+        "void clickCH9329Mouse(uint8_t buttons);",
+        "void scrollCH9329Mouse(int8_t wheel);",
+        "void moveCH9329MouseAbsolute(uint16_t x, uint16_t y);",
+        "size_t pressCH9329Key(uint8_t key);",
+        "size_t releaseCH9329Key(uint8_t key);",
+        "void releaseCH9329AllKeys();",
+        "size_t writeCH9329Key(uint8_t key);",
+        "void typeCH9329Text(const char* text);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "esp8266",
+      "library": "kcomp_esp8266",
+      "header": "kcomp_esp8266.h",
+      "display_name": "K-Comp 07 Comms - ESP8266 WiFi",
+      "domain_code": "07",
+      "domain": "Comms",
+      "title": "ESP8266 (ESP-01) WiFi AT-Command Module",
+      "version": "2.0.0",
+      "category": "Communication",
+      "sentence": "Flat-C zero-heap AT-command UART wrapper for ESP8266 (ESP-01) WiFi modules.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "uart (SoftwareSerial on AVR @ 9600, Serial1 on ESP32-S3; DIP S1-7/S1-8)",
+      "timers": "none (PCINT on AVR SoftwareSerial)",
+      "sram_bytes": "~140 (stack/static fixed char buffers, zero String heap)",
+      "depends": [],
+      "functions": [
+        "bool setupESP8266BaudRate(uint8_t rxPin, uint8_t txPin);",
+        "bool initESP8266(uint8_t rxPin, uint8_t txPin, const char* ssid, const char* pass, uint32_t baudRate = 9600UL);",
+        "void setESP8266Debug(bool enable);",
+        "bool syncESP8266Time(int8_t timezoneHours);",
+        "bool setESP8266SSLBufferSize(uint16_t size);",
+        "bool connectESP8266Server(const char* domain, uint16_t port);",
+        "bool printESP8266Line(const char* data);",
+        "int getESP8266Available();",
+        "int readESP8266();",
+        "void printESP8266WifiStatus();",
+        "void stopESP8266();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ir_receiver_21_button",
+      "library": "kcomp_ir_receiver_21_button",
+      "header": "kcomp_ir_receiver_21_button.h",
+      "display_name": "K-Comp 07 Comms - IR Receiver",
+      "domain_code": "07",
+      "domain": "Comms",
+      "title": "21-Button Infrared Receiver (NEC Protocol)",
+      "version": "2.0.0",
+      "category": "Communication",
+      "sentence": "Flat-C interrupt-driven NEC IR receiver for 21-button infrared remotes.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "digital interrupt (D2 or D3 on AVR; any GPIO on ESP32-S3)",
+      "timers": "none (uses micros() + external falling-edge interrupt)",
+      "sram_bytes": "~14",
+      "depends": [],
+      "functions": [
+        "void initIRReceiver(uint8_t interruptPin);",
+        "bool isIRAvailable();",
+        "uint32_t getIRCommand();"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ir_transmitter",
+      "library": "kcomp_ir_transmitter",
+      "header": "kcomp_ir_transmitter.h",
+      "display_name": "K-Comp 07 Comms - IR Transmitter",
+      "domain_code": "07",
+      "domain": "Comms",
+      "title": "Infrared Transmitter (NEC, Sony SIRC, Samsung, Acer)",
+      "version": "2.0.0",
+      "category": "Communication",
+      "sentence": "Flat-C 38/40 kHz infrared transmitter for NEC, Sony SIRC, and Samsung remotes.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "digital (1 output pin driving IR LED)",
+      "timers": "none (uses micros() + delayMicroseconds() bit-banging)",
+      "sram_bytes": "~1",
+      "depends": [],
+      "functions": [
+        "void initIRTransmitter(uint8_t pin);",
+        "void sendIR21Button(uint32_t hexCode);",
+        "void sendIRSonyTV(uint32_t hexCode);",
+        "void sendIRSamsungTV(uint32_t hexCode);",
+        "void sendIRAcerBeamer(uint32_t hexCode);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "neo6m_gps",
+      "library": "kcomp_neo6m_gps",
+      "header": "kcomp_neo6m_gps.h",
+      "display_name": "K-Comp 07 Comms - NEO-6M GPS",
+      "domain_code": "07",
+      "domain": "Comms",
+      "title": "GY-NEO6M GPS Receiver (NMEA)",
+      "version": "2.0.0",
+      "category": "Sensors",
+      "sentence": "Flat-C UART NMEA parser for the GY-NEO6M GPS receiver.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "uart (SoftwareSerial on AVR, Serial1 on ESP32-S3; default 9600 baud)",
+      "timers": "none (PCINT on AVR SoftwareSerial)",
+      "sram_bytes": "~170",
+      "depends": [],
+      "functions": [
+        "bool initGPS(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = 9600UL);",
+        "bool updateGPS();",
+        "GPSData getGPSData();",
+        "void setGPSTimezoneOffset(int8_t hours);",
+        "void setGPSDST(bool enabled);",
+        "void setGPSAutoTimezone(bool enable);",
+        "double getGPSDistanceMeters(double lat1, double lon1, double lat2, double lon2);",
+        "double getGPSCourseDeg(double lat1, double lon1, double lat2, double lon2);",
+        "GPSCardinal getGPSCardinal(double courseDeg);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "pn532",
+      "library": "kcomp_pn532",
+      "header": "kcomp_pn532.h",
+      "display_name": "K-Comp 07 Comms - PN532 NFC",
+      "domain_code": "07",
+      "domain": "Comms",
+      "title": "PN532 NFC / RFID Controller",
+      "version": "2.0.0",
+      "category": "Communication",
+      "sentence": "Flat-C I2C driver for the PN532 NFC/RFID reader/writer.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "i2c (0x24)",
+      "timers": "none",
+      "sram_bytes": "~20",
+      "depends": [],
+      "functions": [
+        "bool initPN532(uint8_t address = PN532_I2C_ADDR);",
+        "int8_t scanPN532Tag();",
+        "uint8_t getPN532TagType();",
+        "uint8_t getPN532UidLength();",
+        "void getPN532Uid(uint8_t* uidArray, uint8_t maxLen = 7U);",
+        "int8_t readPN532TagMemory(uint8_t slot, uint8_t* bufferArray);",
+        "int8_t writePN532TagMemory(uint8_t slot, const uint8_t* dataArray);",
+        "void setPN532MifareKey(const uint8_t* keyArray);"
+      ],
+      "examples": []
+    },
+    {
+      "id": "ex_00_tests",
+      "library": "kcomp_ex_00_tests",
+      "header": "kcomp_ex_00_tests.h",
+      "display_name": "00_Tests",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 00_Tests",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Hardware diagnostic test suites for K-Comp V2.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "Test_HardwareSuiteA",
+          "path": "examples/Test_HardwareSuiteA/Test_HardwareSuiteA.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_01_onboard",
+      "library": "kcomp_ex_01_onboard",
+      "header": "kcomp_ex_01_onboard.h",
+      "display_name": "01_Onboard",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 01_Onboard",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Onboard peripheral examples (LED, buttons, joystick, OLED, buzzer, distance).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "ButtonSelect_EventCallbacks",
+          "path": "examples/ButtonSelect_EventCallbacks/ButtonSelect_EventCallbacks.ino"
+        },
+        {
+          "name": "ButtonSelect_Polling",
+          "path": "examples/ButtonSelect_Polling/ButtonSelect_Polling.ino"
+        },
+        {
+          "name": "ButtonStart_EventCallbacks",
+          "path": "examples/ButtonStart_EventCallbacks/ButtonStart_EventCallbacks.ino"
+        },
+        {
+          "name": "ButtonStart_Polling",
+          "path": "examples/ButtonStart_Polling/ButtonStart_Polling.ino"
+        },
+        {
+          "name": "Buzzer_TonesAndMelody",
+          "path": "examples/Buzzer_TonesAndMelody/Buzzer_TonesAndMelody.ino"
+        },
+        {
+          "name": "Distance_MeasureMM",
+          "path": "examples/Distance_MeasureMM/Distance_MeasureMM.ino"
+        },
+        {
+          "name": "Joystick_DirectionAndIntensity",
+          "path": "examples/Joystick_DirectionAndIntensity/Joystick_DirectionAndIntensity.ino"
+        },
+        {
+          "name": "LED_BrightnessAndFade",
+          "path": "examples/LED_BrightnessAndFade/LED_BrightnessAndFade.ino"
+        },
+        {
+          "name": "OLED_DisplayDiagnostics",
+          "path": "examples/OLED_DisplayDiagnostics/OLED_DisplayDiagnostics.ino"
+        },
+        {
+          "name": "OLEDGrid_InteractiveBoard",
+          "path": "examples/OLEDGrid_InteractiveBoard/OLEDGrid_InteractiveBoard.ino"
+        },
+        {
+          "name": "OLEDPaged_DisplayDiagnostics",
+          "path": "examples/OLEDPaged_DisplayDiagnostics/OLEDPaged_DisplayDiagnostics.ino"
+        },
+        {
+          "name": "Potentiometer_ReadPosition",
+          "path": "examples/Potentiometer_ReadPosition/Potentiometer_ReadPosition.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_02_environment",
+      "library": "kcomp_ex_02_environment",
+      "header": "kcomp_ex_02_environment.h",
+      "display_name": "02_Environment",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 02_Environment",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Environmental sensor examples (AHT10, BMP280, DS18B20, SPS30, MQ, soil).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "AHT10_ReadClimate",
+          "path": "examples/AHT10_ReadClimate/AHT10_ReadClimate.ino"
+        },
+        {
+          "name": "BMP280_PressureAndAltitude",
+          "path": "examples/BMP280_PressureAndAltitude/BMP280_PressureAndAltitude.ino"
+        },
+        {
+          "name": "DS18B20_ReadTemperature",
+          "path": "examples/DS18B20_ReadTemperature/DS18B20_ReadTemperature.ino"
+        },
+        {
+          "name": "MQSensor_GasLevelMonitor",
+          "path": "examples/MQSensor_GasLevelMonitor/MQSensor_GasLevelMonitor.ino"
+        },
+        {
+          "name": "SoilSensor_ReadMoisture",
+          "path": "examples/SoilSensor_ReadMoisture/SoilSensor_ReadMoisture.ino"
+        },
+        {
+          "name": "SPS30_ParticulateMonitor",
+          "path": "examples/SPS30_ParticulateMonitor/SPS30_ParticulateMonitor.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_03_optics",
+      "library": "kcomp_ex_03_optics",
+      "header": "kcomp_ex_03_optics.h",
+      "display_name": "03_Optics",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 03_Optics",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Optical, color, UV, spectral, and gesture sensor examples.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "AS7331_ReadUvIndex",
+          "path": "examples/AS7331_ReadUvIndex/AS7331_ReadUvIndex.ino"
+        },
+        {
+          "name": "AS7343_SpectralChannels",
+          "path": "examples/AS7343_SpectralChannels/AS7343_SpectralChannels.ino"
+        },
+        {
+          "name": "GY302_ReadLux",
+          "path": "examples/GY302_ReadLux/GY302_ReadLux.ino"
+        },
+        {
+          "name": "PAJ7620_GestureDetection",
+          "path": "examples/PAJ7620_GestureDetection/PAJ7620_GestureDetection.ino"
+        },
+        {
+          "name": "TCS34725_ColorRecognition",
+          "path": "examples/TCS34725_ColorRecognition/TCS34725_ColorRecognition.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_04_motion_power",
+      "library": "kcomp_ex_04_motion_power",
+      "header": "kcomp_ex_04_motion_power.h",
+      "display_name": "04_Motion_Power",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 04_Motion_Power",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Motion, laser ranging, radar, load cell, and power monitor examples.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "BMI160_TiltAndYaw",
+          "path": "examples/BMI160_TiltAndYaw/BMI160_TiltAndYaw.ino"
+        },
+        {
+          "name": "HX711_DigitalScale",
+          "path": "examples/HX711_DigitalScale/HX711_DigitalScale.ino"
+        },
+        {
+          "name": "INA219_PowerMonitor",
+          "path": "examples/INA219_PowerMonitor/INA219_PowerMonitor.ino"
+        },
+        {
+          "name": "LD2410_PresenceRadar",
+          "path": "examples/LD2410_PresenceRadar/LD2410_PresenceRadar.ino"
+        },
+        {
+          "name": "TOF400C_LaserRanging",
+          "path": "examples/TOF400C_LaserRanging/TOF400C_LaserRanging.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_05_biometrics",
+      "library": "kcomp_ex_05_biometrics",
+      "header": "kcomp_ex_05_biometrics.h",
+      "display_name": "05_Biometrics",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 05_Biometrics",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Biometric sensor examples (MAX30102, KY-039, AS608 fingerprint).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "AS608_ScanFingerprint",
+          "path": "examples/AS608_ScanFingerprint/AS608_ScanFingerprint.ino"
+        },
+        {
+          "name": "KY039_PulseDetector",
+          "path": "examples/KY039_PulseDetector/KY039_PulseDetector.ino"
+        },
+        {
+          "name": "MAX30102_HeartRateAndSpO2",
+          "path": "examples/MAX30102_HeartRateAndSpO2/MAX30102_HeartRateAndSpO2.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_06_actuators",
+      "library": "kcomp_ex_06_actuators",
+      "header": "kcomp_ex_06_actuators.h",
+      "display_name": "06_Actuators",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 06_Actuators",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Actuator examples (SG90 servo, I2C motor shield, DRV2605L, vibration motor).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "DRV2605L_HapticEffects",
+          "path": "examples/DRV2605L_HapticEffects/DRV2605L_HapticEffects.ino"
+        },
+        {
+          "name": "MotorI2C_ChassisControl",
+          "path": "examples/MotorI2C_ChassisControl/MotorI2C_ChassisControl.ino"
+        },
+        {
+          "name": "ServoSG90_AngleSweep",
+          "path": "examples/ServoSG90_AngleSweep/ServoSG90_AngleSweep.ino"
+        },
+        {
+          "name": "VibrationMotor_HapticPulses",
+          "path": "examples/VibrationMotor_HapticPulses/VibrationMotor_HapticPulses.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_07_communication",
+      "library": "kcomp_ex_07_communication",
+      "header": "kcomp_ex_07_communication.h",
+      "display_name": "07_Communication",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 07_Communication",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Communication examples (Bluetooth, ESP8266, NFC, GPS, IR, USB HID).",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "Bluetooth_SerialBridge",
+          "path": "examples/Bluetooth_SerialBridge/Bluetooth_SerialBridge.ino"
+        },
+        {
+          "name": "Bluetooth_SmartphoneControl",
+          "path": "examples/Bluetooth_SmartphoneControl/Bluetooth_SmartphoneControl.ino"
+        },
+        {
+          "name": "CH9329HID_MouseAndKeyboard",
+          "path": "examples/CH9329HID_MouseAndKeyboard/CH9329HID_MouseAndKeyboard.ino"
+        },
+        {
+          "name": "ESP8266_BaudRateSetup",
+          "path": "examples/ESP8266_BaudRateSetup/ESP8266_BaudRateSetup.ino"
+        },
+        {
+          "name": "ESP8266_HttpClient",
+          "path": "examples/ESP8266_HttpClient/ESP8266_HttpClient.ino"
+        },
+        {
+          "name": "IRReceiver_DecodeRemote",
+          "path": "examples/IRReceiver_DecodeRemote/IRReceiver_DecodeRemote.ino"
+        },
+        {
+          "name": "IRTransmitter_SendCodes",
+          "path": "examples/IRTransmitter_SendCodes/IRTransmitter_SendCodes.ino"
+        },
+        {
+          "name": "NEO6MGPS_ReadPositionAndTime",
+          "path": "examples/NEO6MGPS_ReadPositionAndTime/NEO6MGPS_ReadPositionAndTime.ino"
+        },
+        {
+          "name": "PN532_ReadWriteTag",
+          "path": "examples/PN532_ReadWriteTag/PN532_ReadWriteTag.ino"
+        }
+      ]
+    },
+    {
+      "id": "ex_08_demos",
+      "library": "kcomp_ex_08_demos",
+      "header": "kcomp_ex_08_demos.h",
+      "display_name": "08_Demos",
+      "domain_code": "99",
+      "domain": "Other",
+      "title": "K-Comp Examples: 08_Demos",
+      "version": "2.0.0",
+      "category": "Other",
+      "sentence": "Complete playable demos and games for K-Comp V2.",
+      "targets": [
+        "avr",
+        "esp32s3"
+      ],
+      "bus": "none (example collection)",
+      "timers": "none",
+      "sram_bytes": "0",
+      "depends": [],
+      "functions": [],
+      "examples": [
+        {
+          "name": "Game_TinyTetris",
+          "path": "examples/Game_TinyTetris/Game_TinyTetris.ino"
+        }
+      ]
+    }
+  ]
+}

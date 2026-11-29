@@ -130,9 +130,9 @@ export const COMPONENT_GUIDES: Record<string, ComponentGuideEntry> = {
       ]
     },
     "flowNote": {
-      "en": "I²C bus: streams high-speed optical samples; call updateVitalSigns() continuously without delay().",
-      "de": "I²C-Bus: liefert schnelle optische Messwerte; updateVitalSigns() ohne blockierendes delay() in loop() aufrufen.",
-      "sq": "Busi I²C: dërgon mostra të shpejta optike; thërrisni updateVitalSigns() vazhdimisht pa delay()."
+      "en": "I²C bus: streams high-speed optical samples; call updateMAX30102() continuously without delay().",
+      "de": "I²C-Bus: liefert schnelle optische Messwerte; updateMAX30102() ohne blockierendes delay() in loop() aufrufen.",
+      "sq": "Busi I²C: dërgon mostra të shpejta optike; thërrisni updateMAX30102() vazhdimisht pa delay()."
     },
     "extraTips": {
       "en": [

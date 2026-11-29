@@ -91,8 +91,8 @@ describe('Flat-C Sketch Code Generator', () => {
 
     const sketch = buildSketchString(computeDipStates());
     expect(sketch).toContain('#include <kcomp_oled_paged.h>');
-    expect(sketch).toContain('#include <kcomp_GYBMI160.h>');
-    expect(sketch).toContain('#include <kcomp_servosg90.h>');
+    expect(sketch).toContain('#include <kcomp_bmi160.h>');
+    expect(sketch).toContain('#include <kcomp_servo_sg90.h>');
     expect(sketch).toContain('UnitTestBot');
     expect(sketch).toContain('void setup()');
     expect(sketch).toContain('void loop()');

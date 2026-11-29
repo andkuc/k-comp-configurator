@@ -60,7 +60,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_BMP280.h>"
+          "#include <kcomp_bmp280.h>"
         ],
         "globals": [],
         "setup": [
@@ -192,11 +192,14 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_AHT10.h>"
+          "#include <kcomp_aht10.h>"
         ],
         "globals": [],
         "setup": [
-          "initAHT10();"
+          "if (!initAHT10()) {",
+          "  Serial.println(F(\"CRITICAL ERROR: AHT10 init failed! Check wiring.\"));",
+          "  while (1);",
+          "}"
         ],
         "loop": [
           "// float tempC = getAHT10Temperature(); float hum = getAHT10Humidity();"
@@ -240,7 +243,7 @@
         "tips": [
           "Uses I²C address 0x38.",
           "Breathe gently near it to test — humidity jumps fast!",
-          "Include <kcomp_AHT10.h> (capital AHT10)."
+          "Include <kcomp_aht10.h> (capital AHT10)."
         ]
       },
       "topic": "Environment",
@@ -316,7 +319,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_MAX30102.h>"
+          "#include <kcomp_max30102.h>"
         ],
         "globals": [],
         "setup": [
@@ -326,8 +329,8 @@
           "}"
         ],
         "loop": [
-          "updateVitalSigns();",
-          "// int bpm = getHeartRate(); int spo2 = getSPO2();"
+          "updateMAX30102();",
+          "// uint16_t bpm = getMAX30102HeartRate(); uint8_t spo2 = getMAX30102SpO2();"
         ]
       },
       "svgFile": "assets/components/max30102.svg",
@@ -449,7 +452,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_GY302.h>"
+          "#include <kcomp_gy302.h>"
         ],
         "globals": [],
         "setup": [
@@ -594,7 +597,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_PAJ7620U2.h>"
+          "#include <kcomp_paj7620.h>"
         ],
         "globals": [],
         "setup": [
@@ -602,9 +605,10 @@
           "  Serial.println(F(\"CRITICAL ERROR: PAJ7620U2 init failed! Check wiring.\"));",
           "  while (1);",
           "}",
-          "setPAJ7620WaveTime(250);"
+          "setPAJ7620CooldownMs(250);"
         ],
         "loop": [
+          "updatePAJ7620();",
           "// uint8_t gesture = getPAJ7620Gesture();"
         ]
       },
@@ -754,7 +758,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_GYBMI160.h>"
+          "#include <kcomp_bmi160.h>"
         ],
         "globals": [],
         "setup": [
@@ -764,7 +768,7 @@
           "}"
         ],
         "loop": [
-          "// BMI160Data imu = readBMI160();"
+          "// BMI160Data imu = getBMI160Data();"
         ]
       },
       "svgFile": "assets/components/bmi160.svg",
@@ -897,7 +901,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_AS7343.h>"
+          "#include <kcomp_as7343.h>"
         ],
         "globals": [],
         "setup": [
@@ -1009,7 +1013,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_AS7331.h>"
+          "#include <kcomp_as7331.h>"
         ],
         "globals": [],
         "setup": [
@@ -1123,7 +1127,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_SPS30.h>"
+          "#include <kcomp_sps30.h>"
         ],
         "globals": [],
         "setup": [
@@ -1133,7 +1137,7 @@
           "}"
         ],
         "loop": [
-          "// sps30_data_t pm = readSPS30(); // pm.pm2_5, pm.pm10_0"
+          "// SPS30Data pm = getSPS30Data(); // pm.pm2_5, pm.pm10_0"
         ]
       },
       "svgFile": "assets/components/sps30.svg",
@@ -1250,17 +1254,17 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_TOF400C.h>"
+          "#include <kcomp_tof400c.h>"
         ],
         "globals": [],
         "setup": [
           "if (!initTOF400C()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: TOF0400C (VL53L1X) init failed! Check wiring.\"));",
+          "  Serial.println(F(\"CRITICAL ERROR: TOF400C (VL53L1X) init failed! Check wiring.\"));",
           "  while (1);",
           "}"
         ],
         "loop": [
-          "// tof400c_data_t tof = readTOF400C(); // if (tof.is_valid) tof.distance_mm"
+          "// TOF400CData tof = getTOF400CData();"
         ]
       },
       "svgFile": "assets/components/vl53l1x.svg",
@@ -1368,7 +1372,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_INA219.h>"
+          "#include <kcomp_ina219.h>"
         ],
         "globals": [],
         "setup": [
@@ -1507,7 +1511,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_TCS34725.h>"
+          "#include <kcomp_tcs34725.h>"
         ],
         "globals": [],
         "setup": [
@@ -1517,7 +1521,7 @@
           "}"
         ],
         "loop": [
-          "pollColorSensor();",
+          "updateColorSensor();",
           "// uint8_t col = estimateColor(); const char* name = getColorName(col);"
         ]
       },
@@ -1661,7 +1665,7 @@
           "}"
         ],
         "loop": [
-          "motorUpdate();"
+          "updateMotors();"
         ]
       },
       "svgFile": "assets/components/tb6612fng.svg",
@@ -1727,7 +1731,7 @@
         ],
         "tips": [
           "CRITICAL: Logic runs on 3.3V only — never wire 5V to 3V3!",
-          "Always connect RST → RESET and keep motorUpdate() in loop().",
+          "Always connect RST → RESET and keep updateMotors() in loop().",
           "For a 2nd shield, bridge AD0 on the back to change its address to 0x2F."
         ]
       },
@@ -1808,7 +1812,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_DRV2605L.h>"
+          "#include <kcomp_drv2605l.h>"
         ],
         "globals": [],
         "setup": [
@@ -1816,10 +1820,10 @@
           "  Serial.println(F(\"CRITICAL ERROR: DRV2605L init failed! Check wiring.\"));",
           "  while (1);",
           "}",
-          "enableInternalROMMode();"
+          "setDRV2605LRomMode();"
         ],
         "loop": [
-          "// playHapticEffect(VIBE_HEARTBEAT);"
+          "// playDRV2605LEffect(1);"
         ]
       },
       "svgFile": "assets/components/drv2605l.svg",
@@ -2043,7 +2047,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_PN532.h>"
+          "#include <kcomp_pn532.h>"
         ],
         "globals": [],
         "setup": [
@@ -2053,7 +2057,7 @@
           "}"
         ],
         "loop": [
-          "// if (scanForTag() == PN532_OK) { uint8_t type = getTagType(); }"
+          "// if (scanPN532Tag() > 0) { uint8_t type = getPN532TagType(); }"
         ]
       },
       "svgFile": "assets/components/pn532.svg",
@@ -2187,7 +2191,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_NEO6MGPS.h>"
+          "#include <kcomp_neo6m_gps.h>"
         ],
         "defines": [
           "#define GPS_RX_PIN {{PIN_RX}}",
@@ -2195,7 +2199,7 @@
         ],
         "globals": [],
         "setup": [
-          "if (!initNEO6MGPS(GPS_RX_PIN, GPS_TX_PIN, 9600)) {",
+          "if (!initGPS(GPS_RX_PIN, GPS_TX_PIN, 9600)) {",
           "  Serial.println(F(\"CRITICAL ERROR: GY-NEO6M GPS init failed! Check wiring.\"));",
           "  while (1);",
           "}"
@@ -2343,10 +2347,10 @@
         ],
         "globals": [],
         "setup": [
-          "beginCH9329(HID_RX_PIN, HID_TX_PIN);"
+          "initCH9329(HID_RX_PIN, HID_TX_PIN);"
         ],
         "loop": [
-          "// moveMouse(dx, dy); // or use kcomp_ch9329_mouse.h"
+          "// moveCH9329Mouse(dx, dy); // or typeCH9329Text(\"Hi\");"
         ]
       },
       "svgFile": "assets/components/ch9329.svg",
@@ -2478,7 +2482,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_AS608.h>"
+          "#include <kcomp_as608.h>"
         ],
         "defines": [
           "#define FP_RX_PIN {{PIN_RX}}",
@@ -2492,7 +2496,7 @@
           "}"
         ],
         "loop": [
-          "// int16_t id = scanFingerprint();"
+          "// int16_t id = scanAS608Fingerprint();"
         ]
       },
       "svgFile": "assets/components/as608.svg",
@@ -2638,7 +2642,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_LD2410.h>"
+          "#include <kcomp_ld2410.h>"
         ],
         "defines": [
           "#define LD2410_RX_PIN {{PIN_RX}}",
@@ -2653,7 +2657,7 @@
         ],
         "loop": [
           "updateLD2410();",
-          "// if (isPresenceDetected()) { int cm = getDetectionDistance(); }"
+          "// if (isLD2410PresenceDetected()) { int16_t cm = getLD2410DistanceCM(); }"
         ]
       },
       "svgFile": "assets/components/ld2410c.svg",
@@ -2791,18 +2795,20 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_LD2450.h>"
+          "#include <SoftwareSerial.h>"
         ],
         "defines": [
           "#define LD2450_RX_PIN {{PIN_RX}}",
           "#define LD2450_TX_PIN {{PIN_TX}}"
         ],
-        "globals": [],
+        "globals": [
+          "SoftwareSerial ld2450Serial(LD2450_RX_PIN, LD2450_TX_PIN);"
+        ],
         "setup": [
-          "initLD2450(LD2450_RX_PIN, LD2450_TX_PIN); // Verify function signature in kcomp_LD2450.h"
+          "ld2450Serial.begin(256000); // Note: use HW-UART on ESP32-S3 for 256000 baud"
         ],
         "loop": [
-          "// Read multi-target XY tracking via kcomp_LD2450.h"
+          "// if (ld2450Serial.available()) { uint8_t b = ld2450Serial.read(); }"
         ]
       },
       "svgFile": "assets/components/ld2450.svg",
@@ -3192,10 +3198,13 @@
         ],
         "globals": [],
         "setup": [
-          "initESP8266(WIFI_RX_PIN, WIFI_TX_PIN); // Verify function signature in kcomp_esp8266.h (or kcomp_wifi.h)"
+          "if (!initESP8266(WIFI_RX_PIN, WIFI_TX_PIN, \"YOUR_SSID\", \"YOUR_PASS\", 9600)) {",
+          "  Serial.println(F(\"CRITICAL ERROR: ESP8266 WiFi init failed! Check S1-7/S1-8 & credentials.\"));",
+          "  while (1);",
+          "}"
         ],
         "loop": [
-          "// Handle WiFi communication via kcomp_esp8266.h"
+          "// if (getESP8266Available() > 0) { int c = readESP8266(); }"
         ]
       },
       "svgFile": "assets/components/esp8266.svg",
@@ -3315,7 +3324,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_servosg90.h>"
+          "#include <kcomp_servo_sg90.h>"
         ],
         "defines": [
           "#define SERVO180_PIN{{SUFFIX}} {{PIN_PWM}}"
@@ -3437,7 +3446,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_servosg90.h>"
+          "#include <kcomp_servo_sg90.h>"
         ],
         "defines": [
           "#define SERVO360_PIN{{SUFFIX}} {{PIN_PWM}}"
@@ -3613,7 +3622,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_servosg90.h>"
+          "#include <kcomp_servo_sg90.h>"
         ],
         "defines": [
           "#define RADAR_TRIG_PIN {{PIN_TRIG}}",
@@ -3754,18 +3763,18 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_VibrationMotor.h>"
+          "#include <kcomp_vibration_motor.h>"
         ],
         "defines": [
           "#define VIB_MOTOR_PIN{{SUFFIX}} {{PIN_PWM}}"
         ],
         "globals": [],
         "setup": [
-          "initVibration(VIB_MOTOR_PIN{{SUFFIX}});"
+          "initVibrationMotor(VIB_MOTOR_PIN{{SUFFIX}});"
         ],
         "loop": [
-          "pollVibration();",
-          "// vibratePulseNonBlocking(200, 200);"
+          "updateVibrationMotor();",
+          "// pulseVibrationMotor(200, 200);"
         ]
       },
       "svgFile": "assets/components/vib-motor.svg",
@@ -3951,17 +3960,17 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_MQSensors.h>"
+          "#include <kcomp_mq_sensors.h>"
         ],
         "defines": [
           "#define MQ135_PIN {{PIN_SIG}}"
         ],
         "globals": [],
         "setup": [
-          "initMQ(MQ135_PIN, SENSOR_MQ135);"
+          "initMQSensor(MQ135_PIN, SENSOR_MQ135);"
         ],
         "loop": [
-          "// uint8_t score = readSensorScore(MQ135_PIN); uint8_t status = readSensorStatus(MQ135_PIN);"
+          "// uint8_t score = getMQSensorScore(MQ135_PIN); uint8_t status = getMQSensorStatus(MQ135_PIN);"
         ]
       },
       "svgFile": "assets/components/mq135.svg",
@@ -4001,7 +4010,7 @@
         ],
         "tips": [
           "Gets noticeably warm — that’s normal! Its internal heater needs 1–3 minutes to stabilize.",
-          "Include <kcomp_MQSensors.h>."
+          "Include <kcomp_mq_sensors.h>."
         ]
       },
       "topic": "Environment",
@@ -4088,17 +4097,17 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_MQSensors.h>"
+          "#include <kcomp_mq_sensors.h>"
         ],
         "defines": [
           "#define MQ2_PIN {{PIN_SIG}}"
         ],
         "globals": [],
         "setup": [
-          "initMQ(MQ2_PIN, SENSOR_MQ2);"
+          "initMQSensor(MQ2_PIN, SENSOR_MQ2);"
         ],
         "loop": [
-          "// uint8_t score = readSensorScore(MQ2_PIN); uint8_t status = readSensorStatus(MQ2_PIN);"
+          "// uint8_t score = getMQSensorScore(MQ2_PIN); uint8_t status = getMQSensorStatus(MQ2_PIN);"
         ]
       },
       "svgFile": "assets/components/mq2.svg",
@@ -4225,17 +4234,17 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_MQSensors.h>"
+          "#include <kcomp_mq_sensors.h>"
         ],
         "defines": [
           "#define MQ7_PIN {{PIN_SIG}}"
         ],
         "globals": [],
         "setup": [
-          "initMQ7(MQ7_PIN); // Verify function signature in kcomp_MQSensors.h"
+          "initMQSensor(MQ7_PIN, SENSOR_MQ7);"
         ],
         "loop": [
-          "// Read MQ-7 CO level via kcomp_MQSensors.h"
+          "// uint8_t score = getMQSensorScore(MQ7_PIN); uint8_t status = getMQSensorStatus(MQ7_PIN);"
         ]
       },
       "svgFile": "assets/components/mq7.svg",
@@ -4362,17 +4371,17 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_MQSensors.h>"
+          "#include <kcomp_mq_sensors.h>"
         ],
         "defines": [
           "#define MQ3_PIN {{PIN_SIG}}"
         ],
         "globals": [],
         "setup": [
-          "initMQ(MQ3_PIN, SENSOR_MQ3);"
+          "initMQSensor(MQ3_PIN, SENSOR_MQ3);"
         ],
         "loop": [
-          "// uint8_t score = readSensorScore(MQ3_PIN); uint8_t status = readSensorStatus(MQ3_PIN);"
+          "// uint8_t score = getMQSensorScore(MQ3_PIN); uint8_t status = getMQSensorStatus(MQ3_PIN);"
         ]
       },
       "svgFile": "assets/components/mq3.svg",
@@ -4485,7 +4494,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_SoilSensor.h>"
+          "#include <kcomp_soil_sensor.h>"
         ],
         "defines": [
           "#define SOIL_PIN{{SUFFIX}} {{PIN_SIG}}"
@@ -4493,10 +4502,10 @@
         "globals": [],
         "setup": [
           "initSoilSensor(SOIL_PIN{{SUFFIX}});",
-          "setSoilCalibration(560, 220);"
+          "setSoilSensorCalibration(560, 220);"
         ],
         "loop": [
-          "// uint8_t moisture = readSoilMoisture();"
+          "// uint8_t moisture = getSoilSensorMoisture();"
         ]
       },
       "svgFile": "assets/components/soil-moisture.svg",
@@ -4599,18 +4608,18 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_KY039.h>"
+          "#include <kcomp_ky039.h>"
         ],
         "defines": [
           "#define KY039_PIN {{PIN_SIG}}"
         ],
         "globals": [],
         "setup": [
-          "initHeartbeat(KY039_PIN);"
+          "initKY039(KY039_PIN);"
         ],
         "loop": [
-          "heartbeat_data_t hb = updateHeartbeat();",
-          "// if (hb.beat_detected) { /* hb.bpm, hb.hrv_ms */ }"
+          "KY039Data hb = updateKY039();",
+          "// if (hb.beatDetected) { /* hb.bpm */ }"
         ]
       },
       "svgFile": "assets/components/ky039.svg",
@@ -5026,7 +5035,7 @@
           "initIRTransmitter(IR_TX_PIN);"
         ],
         "loop": [
-          "// send21Button(IR_BTN_POWER); // or sendSonyTV / sendSamsungTV / sendAcerBeamer"
+          "// sendIR21Button(IR_BTN_POWER); // or sendIRSonyTV / sendIRSamsungTV / sendIRAcerBeamer"
         ]
       },
       "svgFile": "assets/components/ir-tx.svg",
@@ -5391,7 +5400,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_DS18B20.h>"
+          "#include <kcomp_ds18b20.h>"
         ],
         "defines": [
           "#define DS18B20_PIN{{SUFFIX}} {{PIN_DQ}}"
@@ -5404,7 +5413,7 @@
           "}"
         ],
         "loop": [
-          "// requestDS18B20(); ds18b20_data_t t = readDS18B20(); // if (t.is_valid) t.temperature_c"
+          "// requestDS18B20(); DS18B20Data t = getDS18B20Data();"
         ]
       },
       "svgFile": "assets/components/ds18b20.svg",
@@ -5534,7 +5543,7 @@
       ],
       "code": {
         "includes": [
-          "#include <kcomp_HX711.h>"
+          "#include <kcomp_hx711.h>"
         ],
         "defines": [
           "#define HX711_DT_PIN {{PIN_DT}}",
@@ -5542,12 +5551,9 @@
         ],
         "globals": [],
         "setup": [
-          "if (!initHX711(HX711_DT_PIN, HX711_SCK_PIN)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: HX711 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}",
+          "initHX711(HX711_DT_PIN, HX711_SCK_PIN);",
           "tareHX711();",
-          "setHX711Scale(1.0f); // Calibrate with calibrateHX711(known_weight_g)"
+          "setHX711Scale(1.0f); // Calibrate with calibrateHX711(knownWeightGrams)"
         ],
         "loop": [
           "// if (isHX711Ready()) { float weight_g = getHX711Weight_g(5); }"
@@ -5579,7 +5585,7 @@
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
       "maxPerDesign": 1,
       "friendlyName": "Digital Scale / Weight Sensor",
-      "maxReason": "Uses 2 digital pins and a single calibration instance in kcomp_HX711.h.",
+      "maxReason": "Uses 2 digital pins and a single calibration instance in kcomp_hx711.h.",
       "studentInfo": {
         "whatItDoes": "Reads tiny voltage changes from metal load cells so you can build your own accurate digital kitchen or bathroom scale!",
         "howToConnect": "Connect VCC→5V, GND→GND, DT (Data) → D2, and SCK (Clock) → D8 (or any two free digital pins). Wire the load cells to E+/E−/A+/A−.",

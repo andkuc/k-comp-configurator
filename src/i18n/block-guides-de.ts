@@ -60,10 +60,10 @@ export default {
     what: 'Ereignisgesteuerte Taster-Abfrage: Statt selbst Pins zu entprellen, meldest du in setup() eine Funktion (onStartClicked) an. Sobald die Taste gedrückt wird, ruft der K-Comp deine Funktion automatisch exakt einmal auf.',
     uses: ['Spiel starten / neu starten (START)', 'Auswahl bestätigen (SELECT)', 'Saubere Modus-Umschaltung'],
     tips: [
-      'pollStartButton(); / pollSelectButton(); immer ganz oben in loop() stehen lassen!',
+      'updateButtonStart(); / updateButtonSelect(); immer ganz oben in loop() stehen lassen!',
       'Callback-Funktionen kurz halten — am besten nur Zustände oder Flags setzen.'
     ],
-    pattern: `void onStartClicked() { /* 1× pro Klick */ }\n\nvoid setup() {\n  initButtonStart();\n  attachButtonStartClick(onStartClicked);\n}\nvoid loop() { pollStartButton(); }`
+    pattern: `void onStartClicked() { /* 1× pro Klick */ }\n\nvoid setup() {\n  initButtonStart();\n  attachButtonStartClick(onStartClicked);\n}\nvoid loop() { updateButtonStart(); }`
   },
   oled_grid: {
     what: 'Verwandelt das 0.96"-OLED in ein fertiges Spielfeld- oder Kachel-Raster ohne Pixel-Kopfrechnen. Du zeichnest in drawPieces() nur, wie eine Zelle (1, 2, …) aussieht, und greifst per getGridCell(r, c) / setGridCell(r, c, wert) darauf zu.',
@@ -88,7 +88,7 @@ export default {
     uses: ['Cursor im OLED Grid steuern', 'Durch Menüs blättern', 'Auswahl in Spielen treffen'],
     tips: [
       'Ausschlag über ±250 löst 1 Schritt aus; Loslassen in die Mitte entsperrt den nächsten Schritt.',
-      'Ist die OLED Grid Engine aktiv, wird moveCursor() automatisch eingebaut!'
+      'Ist die OLED Grid Engine aktiv, wird moveGridCursor() automatisch eingebaut!'
     ],
     pattern: `if (joyNeutral) {\n  if (joyY < -250)      { /* HOCH   */ joyNeutral = false; }\n  else if (joyY > 250)  { /* RUNTER */ joyNeutral = false; }\n} else if (joyY > -150 && joyY < 150) {\n  joyNeutral = true; // wieder zentriert\n}`
   },
@@ -105,10 +105,10 @@ export default {
     what: 'Führt autonome Fahrschritte eines Roboters nacheinander über !isMotorBusy() aus. Sobald eine Bewegung (z. B. driveForward) im Hintergrund abgeschlossen ist, schaltet driveStep zum nächsten Schritt weiter — völlig ohne delay().',
     uses: ['Quadrat oder Achter autonom fahren', 'Hindernis-Ausweichmanöver', 'Zeitgesteuerte Förderband-Abläufe'],
     tips: [
-      'motorUpdate(); muss in loop() bleiben, damit die Bibliothek das Schritt-Ende erkennt.',
+      'updateMotors(); muss in loop() bleiben, damit die Bibliothek das Schritt-Ende erkennt.',
       'Erfordert TB6612FNG-Shield mit externer 6–12-V-Batterie an VM.'
     ],
-    pattern: `if (!isMotorBusy()) {\n  switch (driveStep) {\n    case 0: /* driveForward(100, 1000); */ driveStep = 1; break;\n    case 1: /* turnRight(80, 500);     */ driveStep = 0; break;\n  }\n}`
+    pattern: `if (!isMotorBusy()) {\n  switch (driveStep) {\n    case 0: /* driveMotorForward(100, 1000); */ driveStep = 1; break;\n    case 1: /* turnMotorRight(80, 500);     */ driveStep = 0; break;\n  }\n}`
   },
   hid_guard: {
     what: 'Eine Sicherheitskupplung („Totmannschalter“) für den CH9329 USB-Tastatur-/Maus-Adapter. Maus- und Tastaturbefehle werden nur gesendet, solange hidEnabled aktiv ist (umschaltbar per START-Taste) — so übernimmt das Board nach dem Upload nicht deinen Laptop.',
@@ -117,6 +117,6 @@ export default {
       'Immer mit bool hidEnabled = false; starten, damit der Mauszeiger nach dem Einstecken ruhig bleibt.',
       '1× START drückt scharf, nochmaliges START pausiert sofort.'
     ],
-    pattern: `bool hidEnabled = false; // START schaltet ein/aus\n\nif (hidEnabled) {\n  // Sicherer Bereich: moveMouse(dx, dy); / clickMouse();\n}`
+    pattern: `bool hidEnabled = false; // START schaltet ein/aus\n\nif (hidEnabled) {\n  // Sicherer Bereich: moveCH9329Mouse(dx, dy); / clickCH9329Mouse();\n}`
   }
 };

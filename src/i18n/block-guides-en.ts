@@ -60,10 +60,10 @@ export default {
     what: 'Event-driven button handling: instead of manually checking pins and fighting contact bounce, you register a function (onStartClicked) in setup(). Whenever the user clicks the button, the K-Comp calls your function automatically once.',
     uses: ['Start / Restart games', 'Confirm menu selection (SELECT)', 'Switch modes cleanly'],
     tips: [
-      'Always keep pollStartButton(); / pollSelectButton(); at the top of loop() so clicks are never missed.',
+      'Always keep updateButtonStart(); / updateButtonSelect(); at the top of loop() so clicks are never missed.',
       'Keep callback functions short — set flags or change states instead of long loops.'
     ],
-    pattern: `void onStartClicked() { /* runs once per click */ }\n\nvoid setup() {\n  initButtonStart();\n  attachButtonStartClick(onStartClicked);\n}\nvoid loop() { pollStartButton(); }`
+    pattern: `void onStartClicked() { /* runs once per click */ }\n\nvoid setup() {\n  initButtonStart();\n  attachButtonStartClick(onStartClicked);\n}\nvoid loop() { updateButtonStart(); }`
   },
   oled_grid: {
     what: 'Turns your 0.96" OLED into a complete game or dashboard grid without doing pixel math. You only write how cell values (1, 2, …) look in drawPieces(), and then read/write cells with simple getGridCell(r, c) / setGridCell(r, c, val) calls.',
@@ -88,7 +88,7 @@ export default {
     uses: ['Moving the OLED Grid cursor', 'Scrolling visual menus', 'Stepping through game choices'],
     tips: [
       'Tilt past ±250 triggers one move; returning near center unlocks the next move.',
-      'When combined with OLED Grid Engine, moveCursor() is wired in automatically!'
+      'When combined with OLED Grid Engine, moveGridCursor() is wired in automatically!'
     ],
     pattern: `if (joyNeutral) {\n  if (joyY < -250)      { /* UP   */ joyNeutral = false; }\n  else if (joyY > 250)  { /* DOWN */ joyNeutral = false; }\n} else if (joyY > -150 && joyY < 150) {\n  joyNeutral = true; // centered again\n}`
   },
@@ -105,10 +105,10 @@ export default {
     what: 'Executes autonomous robot driving steps one after another using !isMotorBusy(). As soon as one move (like driveForward) finishes in the background, driveStep advances to the next maneuver without ever calling delay().',
     uses: ['Autonomous square / figure-8 drive', 'Obstacle avoidance maneuver', 'Timed conveyor sequences'],
     tips: [
-      'Keep motorUpdate(); in loop() so the background motor timer knows when each step ends.',
+      'Keep updateMotors(); in loop() so the background motor timer knows when each step ends.',
       'Requires the TB6612FNG shield powered by an external 6–12 V battery on VM.'
     ],
-    pattern: `if (!isMotorBusy()) {\n  switch (driveStep) {\n    case 0: /* driveForward(100, 1000); */ driveStep = 1; break;\n    case 1: /* turnRight(80, 500);     */ driveStep = 0; break;\n  }\n}`
+    pattern: `if (!isMotorBusy()) {\n  switch (driveStep) {\n    case 0: /* driveMotorForward(100, 1000); */ driveStep = 1; break;\n    case 1: /* turnMotorRight(80, 500);     */ driveStep = 0; break;\n  }\n}`
   },
   hid_guard: {
     what: 'A mandatory safety clutch ("deadman switch") for the CH9329 USB Keyboard/Mouse adapter. Output commands only run while hidEnabled is true (toggled via the START button), so your board never hijacks your laptop cursor right after upload.',
@@ -117,6 +117,6 @@ export default {
       'Always start with bool hidEnabled = false; so the mouse stays calm right after plugging in.',
       'Press START once to activate USB HID, and press START again anytime to pause immediately.'
     ],
-    pattern: `bool hidEnabled = false; // START toggles on/off\n\nif (hidEnabled) {\n  // Safe zone: moveMouse(dx, dy); / clickMouse();\n}`
+    pattern: `bool hidEnabled = false; // START toggles on/off\n\nif (hidEnabled) {\n  // Safe zone: moveCH9329Mouse(dx, dy); / clickCH9329Mouse();\n}`
   }
 };

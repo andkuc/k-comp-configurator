@@ -13,6 +13,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        KCOMP_INDEX_URL: "${KCOMP_INDEX_URL:-https://raw.githubusercontent.com/andkuc/k-comp-next/refs/heads/main/package_kcomp_index.json}"
+        KCOMP_AVR_VERSION: "${KCOMP_AVR_VERSION:-2.0.0}"
     container_name: kcomp-compile-service
     restart: unless-stopped
     ports:

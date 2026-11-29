@@ -281,7 +281,7 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
     await addComponent('gy-neo6m', { skipUndo: true });
 
     const code = buildSketchString([]);
-    expect(code).toContain('#include <kcomp_GYBMI160.h>');
+    expect(code).toContain('#include <kcomp_bmi160.h>');
     expect(code).toContain('BETA: GY-BMI160');
     expect(code).toContain('ATmega328P-only');
     expect(code).toContain('Serial1.begin');

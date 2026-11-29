@@ -218,9 +218,11 @@ export function buildSketchModel(dipStates) {
 
     (c.includes || []).forEach((i) => pushInclude(i, null, hwId));
     (c.defines || []).forEach((d) => pushDefine(resolveVars(d, inst, def, suffixStr, thisServoSlot), null, hwId));
+    let i2cAddrMacro = '';
     if (inst.i2cAddrOverride && def.i2cAddr && inst.i2cAddrOverride !== def.i2cAddr) {
       const mBase = def.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_') + suffixStr;
-      pushDefine(`#define ${mBase}_I2C_ADDR ${inst.i2cAddrOverride} // Configured via address pin`, null, hwId);
+      i2cAddrMacro = `${mBase}_I2C_ADDR`;
+      pushDefine(`#define ${i2cAddrMacro} ${inst.i2cAddrOverride} // Configured via address pin`, null, hwId);
     }
     for (const optPin of def.pins) {
       if (optPin.tier !== 'optional' || !inst.pinMap[optPin.id]) continue;
@@ -367,11 +369,11 @@ export function buildSketchModel(dipStates) {
       helpers.push(makeLine('', bid));
     }
 
-    pushSetup(`initGrid(${cols}, ${rows}, ${cell}, ${cell}, ${offX}, ${offY}, gameMemory);`, bid);
+    pushSetup(`initGrid(${rows}, ${cols}, ${cell}, ${cell}, ${offX}, ${offY}, gameMemory);`, bid);
     pushSetup('attachGridRender(drawPieces);', bid);
     if (showCursor) {
-      pushSetup('attachCursorRender(drawCursor);', bid);
-      pushSetup('enableCursor(true);', bid);
+      pushSetup('attachGridCursorRender(drawCursor);', bid);
+      pushSetup('setGridCursorEnabled(true);', bid);
     }
   }
 
@@ -386,7 +388,7 @@ export function buildSketchModel(dipStates) {
         pushSetup('initButtonStart();', startOwner);
       }
       pushSetup('attachButtonStartClick(onStartClicked);', startOwner);
-      pushService('pollStartButton();', startOwner);
+      pushService('updateButtonStart();', startOwner);
 
       pushHint(helpers, '// [Button Callback: START]', startOwner);
       helpers.push(makeLine('void onStartClicked() {', startOwner));
@@ -413,13 +415,13 @@ export function buildSketchModel(dipStates) {
         pushSetup('initButtonSelect();', selOwner);
       }
       pushSetup('attachButtonSelectClick(onSelectClicked);', selOwner);
-      pushService('pollSelectButton();', selOwner);
+      pushService('updateButtonSelect();', selOwner);
 
       pushHint(helpers, '// [Button Callback: SELECT]', selOwner);
       helpers.push(makeLine('void onSelectClicked() {', selOwner));
       if (gridBlk) {
-        helpers.push(makeLine('  uint8_t row = getCursorRow();', selOwner));
-        helpers.push(makeLine('  uint8_t col = getCursorCol();', selOwner));
+        helpers.push(makeLine('  uint8_t row = getGridCursorRow();', selOwner));
+        helpers.push(makeLine('  uint8_t col = getGridCursorCol();', selOwner));
         helpers.push(makeLine('  if (getGridCell(row, col) == 0) {', selOwner));
         pushHint(helpers, '    // TODO: Place piece -> setGridCell(row, col, 1);', selOwner);
         helpers.push(makeLine('  }', selOwner));
@@ -492,16 +494,16 @@ export function buildSketchModel(dipStates) {
     inputSection.push(makeLine('int joyY = getJoystickYValue();', bid));
     inputSection.push(makeLine(`if (joyNeutral) {`, bid));
     inputSection.push(makeLine(`  if (joyY < -${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(-1, 0);' : '    // TODO: UP action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(-1, 0);' : '    // TODO: UP action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine(`  } else if (joyY > ${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(1, 0);' : '    // TODO: DOWN action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(1, 0);' : '    // TODO: DOWN action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine(`  } else if (joyX < -${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(0, -1);' : '    // TODO: LEFT action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(0, -1);' : '    // TODO: LEFT action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine(`  } else if (joyX > ${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(0, 1);' : '    // TODO: RIGHT action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(0, 1);' : '    // TODO: RIGHT action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine('  }', bid));
     inputSection.push(makeLine(`} else if (joyX > -${Math.round(thr * 0.6)} && joyX < ${Math.round(thr * 0.6)} && joyY > -${Math.round(thr * 0.6)} && joyY < ${Math.round(thr * 0.6)}) {`, bid));
@@ -580,7 +582,7 @@ export function buildSketchModel(dipStates) {
     for (let s = 0; s < steps; s++) {
       const nextStep = (s + 1) % steps;
       logicSection.push(makeLine(`    case ${s}:`, bid));
-      pushHint(logicSection, s % 2 === 0 ? '      // TODO: e.g. driveForward(100, 1000);' : '      // TODO: e.g. turnRight(80, 500);', bid);
+      pushHint(logicSection, s % 2 === 0 ? '      // TODO: e.g. driveMotorForward(100, 1000);' : '      // TODO: e.g. turnMotorRight(80, 500);', bid);
       logicSection.push(makeLine(`      driveStep = ${nextStep};`, bid));
       logicSection.push(makeLine('      break;', bid));
     }
@@ -593,7 +595,7 @@ export function buildSketchModel(dipStates) {
     const bid = hidBlk.blockId;
     pushHint(logicSection, '// [CH9329 Deadman Safety Guard]', bid);
     logicSection.push(makeLine('if (hidEnabled) {', bid));
-    pushHint(logicSection, '  // TODO: Send moveMouse(dx, dy) / clickMouse() safely while enabled', bid);
+    pushHint(logicSection, '  // TODO: Send moveCH9329Mouse(dx, dy) / clickCH9329Mouse(1) safely while enabled', bid);
     logicSection.push(makeLine('}', bid));
     logicSection.push(makeLine('', bid));
   }
@@ -611,7 +613,7 @@ export function buildSketchModel(dipStates) {
     } else {
       outputSection.push(makeLine('clearDisplay();', bid));
       outputSection.push(makeLine('renderGrid();', bid));
-      pushHint(outputSection, '  // TODO: Draw status text (setCursor / printText / printInt)', bid);
+      pushHint(outputSection, '  // TODO: Draw status text (setCursor / printText)', bid);
       outputSection.push(makeLine('updateDisplay();', bid));
     }
     outputSection.push(makeLine('', bid));
@@ -807,7 +809,7 @@ export function renderSketchCode(dipStates) {
 const CPP_KEYWORDS_RE = /^(?:void|int|bool|float|double|char|byte|long|short|unsigned|signed|const|static|struct|class|if|else|for|while|do|switch|case|default|break|continue|return|true|false|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|uint|ulong|float_t)$/;
 
 export function highlightCppCode(src) {
-  const tokenRe = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(^[ \t]*#[a-zA-Z_]+)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(<[A-Za-z0-9_./-]+\.h>)|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?[fFuUlL]*\b)|(\b(?:void|int|bool|float|double|char|byte|long|short|unsigned|signed|const|static|struct|class|if|else|for|while|do|switch|case|default|break|continue|return|true|false|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|uint|ulong|float_t)\b)|(\b(?:Serial|Wire|SoftwareSerial|RH_ASK|F|BMI160Data|GPSData|GPSCardinal|AS7343Data|GY302Mode|joystickState|GridRenderCallback|GridCursorCallback|[A-Za-z][A-Za-z0-9_]*_t)\b)|(\b[A-Z][A-Z0-9_]{2,}\b)|(\b[a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/gm;
+  const tokenRe = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(^[ \t]*#[a-zA-Z_]+)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(<[A-Za-z0-9_./-]+\.h>)|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?[fFuUlL]*\b)|(\b(?:void|int|bool|float|double|char|byte|long|short|unsigned|signed|const|static|struct|class|if|else|for|while|do|switch|case|default|break|continue|return|true|false|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|uint|ulong|float_t)\b)|(\b(?:Serial|Wire|SoftwareSerial|RH_ASK|F|BMI160Data|GPSData|GPSCardinal|AS7343Data|GY302Mode|DS18B20Data|SPS30Data|TOF400CData|TOF400CMode|KY039Data|JoystickState|JoystickDirection|ButtonCallback|GridRenderCallback|GridCursorCallback|[A-Za-z][A-Za-z0-9_]*_t)\b)|(\b[A-Z][A-Z0-9_]{2,}\b)|(\b[a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/gm;
   let out = '';
   let lastIdx = 0;
   let m;

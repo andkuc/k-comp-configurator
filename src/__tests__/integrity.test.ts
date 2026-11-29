@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { CATALOG } from '../catalog';
+import { CATALOG, KCOMP_DRIVER_MODULES, KCOMP_EXAMPLE_COLLECTIONS, KCOMP_MANIFEST, KCOMP_VALID_HEADERS } from '../catalog';
 import { LIBRARY_API } from '../catalog/library-api-data';
 import { COMPONENT_GUIDES } from '../catalog/component-guide-data';
 import en from '../i18n/en';
@@ -124,6 +124,50 @@ describe('i18n Locale Parity & Policy Compliance', () => {
         if (locName !== 'en') {
           expect(placeholders(v), `Placeholder mismatch in ${locName}.${k}`).toEqual(placeholders(en.strings[k]));
         }
+      }
+    }
+  });
+});
+
+describe('K-Comp v2 Library Manifest Sync Gate (kcomp-manifest.json)', () => {
+  it('filters out all ex_* example containers and validates every generated kcomp_*.h include across catalog, boards & API data', () => {
+    expect(KCOMP_MANIFEST.schema_version).toBe('2.0.0');
+    expect(KCOMP_DRIVER_MODULES.length).toBe(40);
+    expect(KCOMP_EXAMPLE_COLLECTIONS.length).toBe(9);
+    expect(KCOMP_DRIVER_MODULES.every((m) => !m.id.startsWith('ex_') && m.domain_code !== '99')).toBe(true);
+
+    for (const comp of CATALOG.components) {
+      for (const inc of comp.code?.includes || []) {
+        const m = inc.match(/<(kcomp_[A-Za-z0-9_]+\.h)>/);
+        if (m) {
+          expect(KCOMP_VALID_HEADERS.has(m[1]), `Unknown or wrong-case header "${m[1]}" in components.json (${comp.id})`).toBe(true);
+        }
+      }
+    }
+
+    for (const board of Object.values(BOARDS)) {
+      for (const ob of board.onboardPeripherals) {
+        const allIncs = [
+          ...(ob.code?.includes || []),
+          ...(ob.codeFull?.includes || []),
+          ...(ob.codePaged?.includes || [])
+        ];
+        for (const inc of allIncs) {
+          const m = inc.match(/<(kcomp_[A-Za-z0-9_]+\.h)>/);
+          if (m) {
+            expect(KCOMP_VALID_HEADERS.has(m[1]), `Unknown onboard header "${m[1]}" in ${board.id}.${ob.id}`).toBe(true);
+          }
+        }
+      }
+    }
+
+    for (const [key, entry] of Object.entries(LIBRARY_API)) {
+      const m = entry.header.match(/^(kcomp_[A-Za-z0-9_]+\.h)/);
+      if (m) {
+        expect(KCOMP_VALID_HEADERS.has(m[1]), `Unknown LIBRARY_API header "${m[1]}" for ${key}`).toBe(true);
+      }
+      if (entry.headerPaged) {
+        expect(KCOMP_VALID_HEADERS.has(entry.headerPaged), `Unknown headerPaged "${entry.headerPaged}" for ${key}`).toBe(true);
       }
     }
   });

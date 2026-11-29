@@ -21,7 +21,7 @@ export default {
       whatItDoes: 'Mat sa e lagësht është ajri (lagështia relative në %) së bashku me temperaturën e saktë të dhomës.',
       howToConnect: 'Lidhe VIN, GND, SCL dhe SDA me cilindo header të lirë I²C (H1–H3) në K-Comp.',
       ideas: ['Monitor inteligjent i komoditetit të ajrit', 'Kontrollues lagështie për serrë', 'Testues i lagështisë së frymëmarrjes'],
-      tips: ['Përdor adresën I²C 0x38.', 'Fryj lehtë afër tij për ta testuar — lagështia rritet menjëherë!', 'Përfshi <kcomp_AHT10.h> (me AHT10 të mëdha).']
+      tips: ['Përdor adresën I²C 0x38.', 'Fryj lehtë afër tij për ta testuar — lagështia rritet menjëherë!', 'Përfshi <kcomp_aht10.h>.']
     }
   },
   'max30102': {
@@ -146,7 +146,7 @@ export default {
       whatItDoes: 'Ushqen dhe kontrollon në mënyrë të sigurt shpejtësinë dhe drejtimin e 2 motorëve DC përmes I²C (deri në 4 motorë me dy shield-e!). Mikrokontrolluesit nuk mund të drejtojnë motorë drejtpërdrejt.',
       howToConnect: 'Lidhe 3V3 → K-Comp 3.3V (JO 5V!), RST → K-Comp RESET dhe GND/D1(SCL)/D2(SDA) në një header I²C. Ushqe motorët me bateri të jashtme 6–12V në terminalet VM/GND.',
       ideas: ['Makinë robotike autonome 2WD ose 4WD', 'Rover me telekomandë', 'Mini shirit transportues me motor'],
-      tips: ['KRITIKE: Logjika punon VETËM me 3.3V — kurrë mos lidh 5V në 3V3!', 'Gjithmonë lidhe RST → RESET dhe mbaje motorUpdate() në loop().', 'Për shield të dytë, saldo urën AD0 mbrapa për adresën 0x2F.']
+      tips: ['KRITIKE: Logjika punon VETËM me 3.3V — kurrë mos lidh 5V në 3V3!', 'Gjithmonë lidhe RST → RESET dhe mbaje updateMotors() në loop().', 'Për shield të dytë, saldo urën AD0 mbrapa për adresën 0x2F.']
     }
   },
   'drv2605l': {
@@ -339,7 +339,7 @@ export default {
       whatItDoes: 'Zbulon ajrin e ndenjur, gazet e lidhura me CO2, amoniakun, tymin dhe avujt duke matur ndryshimin e rezistencës së rrjetës së ngrohur.',
       howToConnect: 'Lidhe VCC→5V, GND→GND dhe AO (Dalja Analoge) → A3 (ose A0 nëse DIP S1-3 Potenciometri është OFF). Lëre DO pa lidhur.',
       ideas: ['Sinjal „Hap dritaren!“ në klasë', 'Semafor i cilësisë së ajrit në OLED', 'Detektor parfumi / deodoranti'],
-      tips: ['Ngrohet ndjeshëm — është normale! Ngrohësi i brendshëm kërkon 1–3 minuta për t’u stabilizuar.', 'Përfshi <kcomp_MQSensors.h>.']
+      tips: ['Ngrohet ndjeshëm — është normale! Ngrohësi i brendshëm kërkon 1–3 minuta për t’u stabilizuar.', 'Përfshi <kcomp_mq_sensors.h>.']
     }
   },
   'mq2': {
@@ -474,7 +474,7 @@ export default {
     friendlyName: 'Peshore Dixhitale / Sensor Peshe',
     subtitle: 'ADC 24-Bit për Qeliza Peshe (50 kg)',
     protoNote: 'Përdor fushën e kuqe Prototyping Area për të lidhur pastër 4 gjysmë-urat e peshës në një urë Wheatstone.',
-    maxReason: 'Përdor 2 pina dixhitalë dhe një instancë kalibrimi në kcomp_HX711.h.',
+    maxReason: 'Përdor 2 pina dixhitalë dhe një instancë kalibrimi në kcomp_hx711.h.',
     studentInfo: {
       whatItDoes: 'Lexon ndryshime të vogla tensioni nga qelizat metalike të peshës që të ndërtosh peshoren tënde të saktë dixhitale!',
       howToConnect: 'Lidhe VCC→5V, GND→GND, DT (Të dhëna) → D2 dhe SCK (Ora) → D8 (ose dy pina dixhitalë të lirë). Lidhe qelizat e peshës në E+/E−/A+/A−.',

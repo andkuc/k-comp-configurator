@@ -1,14 +1,15 @@
 # SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Multi-Stage Offline-Capable Compile Server Image (Node 22 LTS + Pinned AVR & ESP32-S3 Cores + K-Comp Libraries + Core Prewarm)
+# Multi-Stage Offline-Capable Compile Server Image (Node 22 LTS + K-Comp AVR v2 Board Package + Optional ESP32-S3 + Core Prewarm)
 
 FROM node:22-bookworm-slim AS toolchain-builder
 
 ARG ARDUINO_CLI_VERSION=1.1.1
+# Temporary staging index (k-comp-next); switch this single ARG to andkuc/k-comp when v2.0.0 is promoted.
+ARG KCOMP_INDEX_URL=https://raw.githubusercontent.com/andkuc/k-comp-next/refs/heads/main/package_kcomp_index.json
+ARG KCOMP_AVR_VERSION=2.0.0
 ARG AVR_CORE_VERSION=1.8.6
 ARG ESP32_CORE_VERSION=3.1.1
-ARG KCOMP_LIBS_REPO=https://github.com/andkuc/k-comp.git
-ARG KCOMP_LIBS_REF=main
 ARG INSTALL_ESP32_CORE=true
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -21,7 +22,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
-      git \
       python3 \
       python3-serial \
       tar \
@@ -42,24 +42,23 @@ RUN ARCH="$(dpkg --print-architecture)" \
     && rm -f /tmp/arduino-cli.tar.gz \
     && mkdir -p /opt/kcomp-cli/data /opt/kcomp-cli/user/libraries /opt/kcomp-cli/prewarm-cache
 
-# 2. Install pinned AVR & ESP32-S3 cores
+# 2. Install K-Comp AVR v2 board package (bundles all v2 kcomp_* libraries; user/libraries stays empty -> zero v1 shadowing)
 RUN arduino-cli config init --overwrite \
+    && arduino-cli config add board_manager.additional_urls "${KCOMP_INDEX_URL}" \
     && arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
     && arduino-cli core update-index \
-    && arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}" \
+    && arduino-cli core install "kcomp:avr@${KCOMP_AVR_VERSION}" \
+    && if grep -Eq 'build\.(core|variant)=arduino:' /opt/kcomp-cli/data/packages/kcomp/hardware/avr/*/boards.txt; then \
+         echo "[docker-build] Slim kcomp:avr package references arduino:avr core — installing arduino:avr@${AVR_CORE_VERSION}"; \
+         arduino-cli core install "arduino:avr@${AVR_CORE_VERSION}"; \
+       fi \
     && if [ "$INSTALL_ESP32_CORE" = "true" ]; then \
          arduino-cli core install "esp32:esp32@${ESP32_CORE_VERSION}"; \
        fi \
+    && arduino-cli core list \
     && rm -rf /tmp/cli-downloads
 
-# 3. Bake K-Comp C/C++ libraries from andkuc/k-comp into /opt/kcomp-cli/user/libraries
-RUN git clone --depth 1 --branch "${KCOMP_LIBS_REF}" "${KCOMP_LIBS_REPO}" /tmp/kcomp-repo \
-    && if [ -d /tmp/kcomp-repo/libraries ]; then \
-         cp -r /tmp/kcomp-repo/libraries/* /opt/kcomp-cli/user/libraries/; \
-       fi \
-    && rm -rf /tmp/kcomp-repo
-
-# 4. Copy service files & prewarm core build caches declaratively from boards.json
+# 3. Copy service files & prewarm core build caches declaratively from boards.json
 WORKDIR /app
 COPY package.json boards.json config.mjs prewarm.mjs ./
 
@@ -77,9 +76,9 @@ RUN PREWARM_LIST="$(if [ "$INSTALL_ESP32_CORE" = "true" ]; then echo ""; else ec
 FROM node:22-bookworm-slim AS runtime
 
 # Note: K-Comp service wrapper (/app/*.mjs) is PolyForm-Noncommercial-1.0.0; locally fetched upstream
-# toolchains and cores remain under their own licenses (GPL-3.0 / LGPL-2.1 / Apache-2.0 — see THIRD_PARTY_LICENSES.md).
+# toolchains and cores remain under their own licenses (GPL-3.0 / LGPL-2.1 / MIT / Apache-2.0 — see THIRD_PARTY_LICENSES.md).
 LABEL org.opencontainers.image.title="K-Comp Compile Server (Local Build)" \
-      org.opencontainers.image.description="Local zero-dependency HTTP compile server for K-Comp Configurator (ATmega328P & ESP32-S3)" \
+      org.opencontainers.image.description="Local zero-dependency HTTP compile server for K-Comp Configurator (ATmega328P via kcomp:avr & ESP32-S3)" \
       org.opencontainers.image.authors="Andreas Kucher" \
       org.opencontainers.image.source="https://github.com/andkuc/k-comp-configurator"
 
