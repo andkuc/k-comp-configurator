@@ -1,0 +1,61 @@
+# AGENTS.md — K-Comp Configurator Engineering Guide
+
+> **Read this file first** whenever starting a new development session or reviewing changes in `andkuc/k-comp-configurator`.
+> Also read `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, and `docs/BACKLOG.md`.
+
+---
+
+## 1. Project Identity & Pedagogical Vision
+
+- **Project:** K-Comp Configurator (`https://github.com/andkuc/k-comp-configurator`)
+- **Author & License:** Copyright (c) 2025–2026 **Andreas Kucher** — **PolyForm-Noncommercial-1.0.0** (school-neutral: **never** put school names anywhere in the repository).
+- **Companion Hardware & Library Repos:**
+  - Stable classroom repo: `https://github.com/andkuc/k-comp`
+  - Staging v2 libraries & board package (`kcomp:avr@2.0.0` + `kcomp-manifest.json`): `https://github.com/andkuc/k-comp-next`
+- **Pedagogical Core ("Opt-In Scaffolding" & "Sliding Scale of Abstraction"):**
+  - Make real hardware physics transparent (SRAM, clock, 3.3V/5V logic levels, I²C/UART buses, AVR Timer1/Timer2, ESP32-S3 strapping pins & ADC2/Wi-Fi conflicts) instead of hiding them behind black-box magic.
+  - Scaffolding stays strictly opt-in and vendor-neutral — scaling smoothly from visual blocks → scaffolded Flat-C → standard C/C++ → bare-metal, guided by skill presets (`Beginner` / `Intermediate` / `Professional`).
+  - Keep every release independently usable and productive (including **100% serverless mode** in the browser).
+
+---
+
+## 2. Non-Negotiable Rules & Guardrails
+
+1. **Automated CI Gates Must Always Pass (`npm run check`):**
+   - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, and zero legacy `window.KCOMP_*` globals.
+   - `npm run test:all`: runs all 15 Vitest frontend suites (`src/__tests__/`) **and** the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`).
+   - `npm run build`: `tsc --noEmit` + `tsc -p tsconfig.strict.json --noEmit` + `vite build`.
+2. **Strict TypeScript & Modularity:**
+   - Every new TypeScript file must be covered by `tsconfig.strict.json` (`strict: true`) and must never leak non-strict modules into the strict compilation graph.
+   - Favor small, single-responsibility files (< 350–450 lines) with explicit typed contracts and declarative registries (`BoardProfile`, `HardwareConstraintRule`, `FlashStrategy`, `ResetStrategy`, `CompilerProvider`, `WorkspaceModule`, `boards.json`) instead of scattered board-specific `if/else` switches.
+3. **Headless Domain Core (100% DOM-Free):**
+   - `src/types/`, `src/boards/`, `src/catalog/`, `src/store/`, `src/services/`, and domain logic in `src/core/` must remain free of `document.*` / DOM access and deterministically unit-testable.
+4. **UI, SVG & Licensing Hygiene:**
+   - **Zero "Arduino" and zero "SPI" mentions** in the configurator UI, generated `.ino` sketches, and SVG assets.
+   - **Inkscape-safe SVGs:** zero `<filter>` elements; UI chrome stripped cleanly on SVG export.
+   - **SPDX headers** on all code/script/workflow files:
+     ```ts
+     // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+     // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+     ```
+   - **No school names** anywhere in code, docs, comments, or tests.
+   - Keep the quiet attribution line at the very bottom of `README.md`:
+     `Built by Andreas Kucher with AI-assisted coding and documentation support (Google Gemini).`
+5. **Dependencies, Lazy Loading & Docker Compliance:**
+   - Never change `package.json` `dependencies` or `devDependencies` without explicit approval from the maintainer.
+   - Heavy modules (`esptool-js`, future CodeMirror 6, Blockly, PCB editor) must be strictly lazy-loaded via dynamic `import()` so the Hardware Workbench pays 0 KB overhead.
+   - `server/compile-service/` must remain **zero external npm dependencies** (Node 22 built-ins only). Docker images are built **locally only** (no automated public GHCR image publishing).
+   - Server profiles and optional Bearer tokens live **only** in browser `localStorage` (`settingsStore`) — never in `.kcomp.json` or `#cfg=` share links.
+6. **Clean Modernization (No Legacy Baggage):**
+   - Backwards compatibility to obsolete pre-v1 formats is not required; keep schemas clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-manifest.json` `2.0.0`).
+   - Every `kcomp_*.h` header emitted by the configurator must exist verbatim (exact lowercase) in `src/catalog/kcomp-manifest.json` (verified by `src/__tests__/integrity.test.ts`).
+
+---
+
+## 3. Collaboration Workflow (Human + LLM)
+
+1. **One Chat = One Focused Milestone or Ticket Batch** (e.g., `v0.4.6` stabilization vs. `v0.5.0` Program Workspace; `andkuc/k-comp-next` stays in its own chat).
+2. **Plan Before Patching:** Inspect affected files first, state a concise change plan, then implement.
+3. **Small, Focused Iterations:** Do not mix unrelated refactorings, bugfixes, and new features in the same patch. Deliver compact **Changed-Files-ZIPs** by default (full ZIP only on explicit request).
+4. **Regression Test Rule:** Every real-world bug fix should add or extend a deterministic Vitest or `node:test` case so it cannot regress.
+5. **Keep Living Docs Current:** Update `docs/BACKLOG.md` when closing tickets and `docs/ROADMAP.md` when completing milestones.

@@ -28,7 +28,8 @@
     "compiler:build": "docker compose -f server/compile-service/docker-compose.yml up --build -d",
     "compiler:up": "docker compose -f server/compile-service/docker-compose.yml up -d",
     "compiler:down": "docker compose -f server/compile-service/docker-compose.yml down",
-    "compiler:logs": "docker compose -f server/compile-service/docker-compose.yml logs -f"
+    "compiler:logs": "docker compose -f server/compile-service/docker-compose.yml logs -f",
+    "pack:snapshot": "node scripts/pack-snapshot.mjs"
   },
   "dependencies": {
     "esptool-js": "^0.5.0"
