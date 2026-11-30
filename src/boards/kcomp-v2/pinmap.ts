@@ -36,6 +36,13 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     "hasOnboardPeripherals": true,
     "hasWifi": false
   },
+  "mcuResources": {
+    "timerPwmPins": {
+      "timer0": ["D5", "D6"],
+      "timer1": ["D9", "D10"],
+      "timer2": ["D3", "D11"]
+    }
+  },
   "powerPinPriority": {
     "GND": [
       "PWR_GND1",

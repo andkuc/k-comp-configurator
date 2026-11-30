@@ -1,0 +1,452 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://k-comp.dev/schemas/kcomp-driver-pack-v3.schema.json",
+  "title": "K-Comp Driver Pack Core (kcomp-driver-pack/3)",
+  "description": "Language- and library-agnostic machine-readable contract for pluggable driver packs (pack-core.json), strictly separated from hardware physics and board/MCU profiles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "packId",
+    "packVersion",
+    "codeProfileId",
+    "language",
+    "ecosystem",
+    "license",
+    "sourceRepo",
+    "sourceRef",
+    "locales",
+    "supportedMcus",
+    "drivers"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kcomp-driver-pack/3"
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "Stable pack identifier, e.g. 'kcomp-avr-v2', 'micropython-esp32', 'avr-gcc-baremetal'."
+    },
+    "packVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+      "description": "Semantic version of this driver pack release."
+    },
+    "codeProfileId": {
+      "type": "string",
+      "enum": [
+        "kcomp-avr",
+        "generic-scaffold",
+        "kcomp-portable",
+        "oss-standard",
+        "bare-metal",
+        "python-node"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "enum": ["c", "cpp", "python", "asm"]
+    },
+    "ecosystem": {
+      "type": "string",
+      "minLength": 1
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "description": "SPDX license identifier for the driver pack contents (e.g. 'MIT')."
+    },
+    "sourceRepo": {
+      "type": "string",
+      "format": "uri"
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Git tag, branch, or commit SHA from which this pack was built."
+    },
+    "locales": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "contains": { "const": "en" },
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2}(?:-[A-Z]{2})?$"
+      }
+    },
+    "supportedMcus": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/mcuArchitecture"
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/driverSpec"
+      }
+    }
+  },
+  "$defs": {
+    "mcuArchitecture": {
+      "type": "string",
+      "enum": ["atmega328p", "esp32s3", "multi-node"]
+    },
+    "driverCompat": {
+      "type": "string",
+      "enum": ["verified", "portable-untested", "avr-only", "unsupported"]
+    },
+    "driverVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entrypoint"],
+      "properties": {
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sramBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flashBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "cardinalitySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxInstances", "multiInstanceMode"],
+      "properties": {
+        "maxInstances": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "Maximum simultaneous instances supported by this driver; null means unlimited by driver."
+        },
+        "multiInstanceMode": {
+          "type": "string",
+          "enum": ["singleton", "multi-pin", "multi-address", "multi-bus", "unlimited"]
+        },
+        "reasonCode": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        }
+      }
+    },
+    "footprintSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default"],
+      "properties": {
+        "default": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "mcuResourceClaim": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "disablesPwmOnTimers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "uarts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dips": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "interrupts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "fixedPinsByMcu": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "exclusiveGroups": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Named mutual-exclusion buckets (e.g. 'avr-timer1-isr'); two active drivers claiming the same group collide."
+        },
+        "usesAnalogWritePwm": {
+          "type": "boolean"
+        }
+      }
+    },
+    "pinConstraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pinId"],
+      "properties": {
+        "pinId": { "type": "string", "minLength": 1 },
+        "requiredCapabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "forbiddenPinsByMcu": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "fixedPinByMcu": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "noteCode": { "type": "string", "minLength": 1 }
+      }
+    },
+    "loopContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "blocking", "delaySensitive"],
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "description": "True if the driver requires a periodic update call inside the main loop."
+        },
+        "updateFn": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Canonical call expression for the update routine (required when required=true)."
+        },
+        "maxPeriodMs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minCallHz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "blocking": {
+          "type": "boolean",
+          "description": "True if primary read/act calls block the CPU for a noticeable duration."
+        },
+        "maxBlockingMs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "delaySensitive": {
+          "type": "boolean",
+          "description": "True if blocking delays in the main loop degrade or break this driver."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "required": { "const": true } } },
+          "then": { "required": ["updateFn"] }
+        }
+      ]
+    },
+    "apiParam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "defaultValue": { "type": "string" },
+        "optional": { "type": "boolean" }
+      }
+    },
+    "apiType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["struct", "enum", "typedef", "class"]
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "values": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "definition": { "type": "string" }
+      }
+    },
+    "apiFunction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sig", "call", "phase", "returns", "params"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "sig": { "type": "string", "minLength": 1 },
+        "call": { "type": "string", "minLength": 1 },
+        "phase": {
+          "type": "string",
+          "enum": ["init", "update", "read", "act", "config", "callback"]
+        },
+        "returns": { "type": "string", "minLength": 1 },
+        "params": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/apiParam" }
+        },
+        "blocking": { "type": "boolean" },
+        "maxBlockingMs": { "type": "number", "minimum": 0 },
+        "variant": { "type": "string", "minLength": 1 }
+      }
+    },
+    "apiSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["functions"],
+      "properties": {
+        "macros": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "types": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/apiType" }
+        },
+        "functions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/apiFunction" }
+        }
+      }
+    },
+    "codeTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includes": { "type": "array", "items": { "type": "string" } },
+        "imports": { "type": "array", "items": { "type": "string" } },
+        "defines": { "type": "array", "items": { "type": "string" } },
+        "globals": { "type": "array", "items": { "type": "string" } },
+        "setup": { "type": "array", "items": { "type": "string" } },
+        "loop": { "type": "array", "items": { "type": "string" } },
+        "helpers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "docRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug"],
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "pdfPath": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "driverSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "driverId",
+        "library",
+        "entrypoint",
+        "componentIds",
+        "targets",
+        "compatByMcu",
+        "cardinality",
+        "sramBytes",
+        "mcuResources",
+        "conflictsWith",
+        "pinConstraints",
+        "loopContract",
+        "depends",
+        "api"
+      ],
+      "properties": {
+        "driverId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "library": { "type": "string", "minLength": 1 },
+        "entrypoint": { "type": "string", "minLength": 1 },
+        "variants": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/driverVariant" }
+        },
+        "domainCode": { "type": "string", "pattern": "^[0-9]{2}$" },
+        "componentIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/mcuArchitecture" }
+        },
+        "compatByMcu": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/driverCompat" }
+        },
+        "cardinality": { "$ref": "#/$defs/cardinalitySpec" },
+        "sramBytes": { "$ref": "#/$defs/footprintSpec" },
+        "flashBytes": { "$ref": "#/$defs/footprintSpec" },
+        "mcuResources": { "$ref": "#/$defs/mcuResourceClaim" },
+        "conflictsWith": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "pinConstraints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pinConstraint" }
+        },
+        "loopContract": { "$ref": "#/$defs/loopContract" },
+        "depends": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "api": { "$ref": "#/$defs/apiSpec" },
+        "codeTemplates": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/codeTemplate" }
+        },
+        "docRef": { "$ref": "#/$defs/docRef" }
+      }
+    }
+  }
+}

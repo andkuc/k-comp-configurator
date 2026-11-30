@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://k-comp.dev/schemas/kcomp-driver-pack-l10n-v3.schema.json",
+  "title": "K-Comp Driver Pack Localization & Structured Docs Bundle (kcomp-driver-pack-l10n/3)",
+  "description": "Lazy-loaded per-locale text, pitfalls, and sanitized HTML documentation fragments split cleanly into Layer-1 hardware physics and Layer-3 driver documentation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "packId",
+    "locale",
+    "drivers"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kcomp-driver-pack-l10n/3"
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "locale": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(?:-[A-Z]{2})?$"
+    },
+    "physics": {
+      "type": "object",
+      "description": "Layer-1 hardware-physics guides keyed by canonical componentId (always rendered regardless of active driver pack).",
+      "additionalProperties": {
+        "$ref": "#/$defs/physicsGuide"
+      }
+    },
+    "drivers": {
+      "type": "object",
+      "description": "Layer-3 driver-pack-specific texts keyed by driverId.",
+      "additionalProperties": {
+        "$ref": "#/$defs/driverL10n"
+      }
+    }
+  },
+  "$defs": {
+    "pitfall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "severity", "text"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "warning", "tip"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["timing", "wiring", "power", "memory", "api", "physics"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "physicsGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["electrical", "flow", "flowDir"],
+      "properties": {
+        "electrical": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flowDir": {
+          "type": "string",
+          "enum": ["in", "out", "bi"]
+        },
+        "flow": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "flowNote": {
+          "type": "string"
+        },
+        "hardwarePitfalls": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pitfall" }
+        },
+        "guideHtml": {
+          "type": "string",
+          "description": "Sanitized Layer-1 HTML fragment built from the '## Hardware & Physics' Markdown section."
+        }
+      }
+    },
+    "apiFnDoc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["desc"],
+      "properties": {
+        "desc": {
+          "type": "string",
+          "minLength": 1
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "returns": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "driverL10n": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "summary", "apiDocs", "pitfalls"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string", "minLength": 1 },
+        "cardinalityNote": { "type": "string" },
+        "loopHint": { "type": "string" },
+        "apiDocs": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/apiFnDoc" }
+        },
+        "pitfalls": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pitfall" }
+        },
+        "guideHtml": {
+          "type": "string",
+          "description": "Sanitized Layer-3 HTML fragment built from the '## Driver & API' Markdown section."
+        },
+        "labTasksHtml": {
+          "type": "string",
+          "description": "Sanitized Layer-3 HTML fragment built from the '## Lab Tasks' Markdown section."
+        }
+      }
+    }
+  }
+}

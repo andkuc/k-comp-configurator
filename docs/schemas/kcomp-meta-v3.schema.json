@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://k-comp.dev/schemas/kcomp-meta-v3.schema.json",
+  "title": "K-Comp Per-Library Authoring Metadata (kcomp.meta.json v3)",
+  "description": "Declarative authoring metadata placed alongside each library header in andkuc/k-comp-next. Merged with parsed C header signatures by tools/generate_manifest.py to emit kcomp-driver-pack/3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "driverId",
+    "componentIds",
+    "targets",
+    "compatByMcu",
+    "cardinality",
+    "sramBytes",
+    "mcuResources",
+    "conflictsWith",
+    "pinConstraints",
+    "loopContract",
+    "functions",
+    "i18n"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kcomp-meta/3"
+    },
+    "driverId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "componentIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "variants": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entrypoint"],
+        "properties": {
+          "entrypoint": { "type": "string", "minLength": 1 },
+          "sramBytes": { "type": "integer", "minimum": 0 },
+          "flashBytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["atmega328p", "esp32s3", "multi-node"] }
+    },
+    "compatByMcu": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["verified", "portable-untested", "avr-only", "unsupported"]
+      }
+    },
+    "cardinality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxInstances", "multiInstanceMode"],
+      "properties": {
+        "maxInstances": { "type": ["integer", "null"], "minimum": 1 },
+        "multiInstanceMode": {
+          "type": "string",
+          "enum": ["singleton", "multi-pin", "multi-address", "multi-bus", "unlimited"]
+        },
+        "reasonCode": { "type": "string", "pattern": "^[a-z0-9_]+$" }
+      }
+    },
+    "sramBytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default"],
+      "properties": {
+        "default": { "type": "integer", "minimum": 0 },
+        "variants": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "flashBytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default"],
+      "properties": {
+        "default": { "type": "integer", "minimum": 0 },
+        "variants": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "mcuResources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timers": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "disablesPwmOnTimers": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "uarts": { "type": "integer", "minimum": 0 },
+        "dips": { "type": "array", "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+        "interrupts": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "fixedPinsByMcu": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+        },
+        "exclusiveGroups": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "usesAnalogWritePwm": { "type": "boolean" }
+      }
+    },
+    "conflictsWith": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "pinConstraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pinId"],
+        "properties": {
+          "pinId": { "type": "string", "minLength": 1 },
+          "requiredCapabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+          "forbiddenPinsByMcu": {
+            "type": "object",
+            "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+          },
+          "fixedPinByMcu": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          },
+          "noteCode": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "loopContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "blocking", "delaySensitive"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "updateFn": { "type": "string", "minLength": 1 },
+        "maxPeriodMs": { "type": "number", "exclusiveMinimum": 0 },
+        "minCallHz": { "type": "number", "exclusiveMinimum": 0 },
+        "blocking": { "type": "boolean" },
+        "maxBlockingMs": { "type": "number", "exclusiveMinimum": 0 },
+        "delaySensitive": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "required": { "const": true } } },
+          "then": { "required": ["updateFn"] }
+        }
+      ]
+    },
+    "depends": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "docRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug"],
+      "properties": {
+        "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+        "pdfPath": { "type": "string", "minLength": 1 }
+      }
+    },
+    "functions": {
+      "type": "object",
+      "description": "Per-function behavioral annotations keyed by exact C function name parsed from the header (CI fails on missing or stale keys).",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["phase"],
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": ["init", "update", "read", "act", "config", "callback"]
+          },
+          "call": { "type": "string", "minLength": 1 },
+          "blocking": { "type": "boolean" },
+          "maxBlockingMs": { "type": "number", "minimum": 0 },
+          "variant": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "codeTemplates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "includes": { "type": "array", "items": { "type": "string" } },
+          "imports": { "type": "array", "items": { "type": "string" } },
+          "defines": { "type": "array", "items": { "type": "string" } },
+          "globals": { "type": "array", "items": { "type": "string" } },
+          "setup": { "type": "array", "items": { "type": "string" } },
+          "loop": { "type": "array", "items": { "type": "string" } },
+          "helpers": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "description": "Localized driver metadata for EN, DE, and SQ (all 3 required by k-comp-next CI).",
+      "required": ["en", "de", "sq"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "$ref": "#/$defs/localeBlock" },
+        "de": { "$ref": "#/$defs/localeBlock" },
+        "sq": { "$ref": "#/$defs/localeBlock" }
+      }
+    }
+  },
+  "$defs": {
+    "localeBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "summary", "apiDocs", "pitfalls"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string", "minLength": 1 },
+        "cardinalityNote": { "type": "string" },
+        "loopHint": { "type": "string" },
+        "apiDocs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["desc"],
+            "properties": {
+              "desc": { "type": "string", "minLength": 1 },
+              "params": {
+                "type": "object",
+                "additionalProperties": { "type": "string", "minLength": 1 }
+              },
+              "returns": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "pitfalls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "severity", "text"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+              "severity": { "type": "string", "enum": ["critical", "warning", "tip"] },
+              "category": { "type": "string", "enum": ["timing", "wiring", "power", "memory", "api", "physics"] },
+              "text": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

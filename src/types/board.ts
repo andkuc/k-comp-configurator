@@ -240,6 +240,11 @@ export interface BoardTargetMeta {
   defaultBaud: number;
 }
 
+/** Declarative MCU-level hardware resource topology (e.g. AVR Timer-to-PWM-pin mapping). */
+export interface BoardMcuResourcesSpec {
+  readonly timerPwmPins?: Readonly<Record<string, ReadonlyArray<string>>>;
+}
+
 export interface BoardProfile {
   id: string;
   name: string;
@@ -251,6 +256,7 @@ export interface BoardProfile {
   canvasPlacement: BoardCanvasPlacement;
   electrical: BoardElectricalSpec;
   capabilities: BoardCapabilitiesSpec;
+  mcuResources?: BoardMcuResourcesSpec;
   powerPinPriority: BoardPowerPinPriority;
   i2cHeaderOrder: string[];
   defaultI2cPins?: { sda: string; scl: string };

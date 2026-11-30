@@ -13,6 +13,7 @@
     "src/boards/**/*.ts",
     "src/catalog/index.ts",
     "src/catalog/manifest.ts",
+    "src/catalog/driver-pack-validator.ts",
     "src/core/constants.ts",
     "src/core/proposal.ts",
     "src/core/code-profiles.ts",

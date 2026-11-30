@@ -427,6 +427,7 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
     const ROOT = process.cwd();
     const headlessFiles = [
       'src/catalog/manifest.ts',
+      'src/catalog/driver-pack-validator.ts',
       'src/core/code-blocks.ts',
       'src/core/code-blocks-sram.ts',
       'src/core/code-profiles.ts',
