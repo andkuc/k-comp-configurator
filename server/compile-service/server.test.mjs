@@ -62,6 +62,8 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
     assert.equal(boards.has('kcomp-v2'), true);
     assert.equal(boards.has('esp32-s3-devkit'), true);
     assert.equal(boards.get('kcomp-v2').artifactFormat, 'ihex');
+    assert.equal(boards.get('kcomp-v2').core, 'kcomp:avr');
+    assert.equal(boards.get('kcomp-v2').fqbn, 'kcomp:avr:kcomp_v2');
     assert.equal(boards.get('esp32-s3-devkit').artifactFormat, 'esp-segments');
   });
 

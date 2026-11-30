@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Suite (v0.4.0): WebSerialTransport, SimulatorTransport, DeviceSessionController & Monitor UI
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { addCodeBlock } from '../core/code-blocks';
 import { addComponent } from '../core/hardware';
@@ -27,6 +27,7 @@ import {
 import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { computeCursorMeasurement, computePlotYBounds, getPlotChannelColor, resolveHoverSampleIndex } from '../workspaces/views/device-plotter';
+import { evaluateAutoResetSupport } from '../workspaces/views/device/shared';
 
 function createMockSerialApi(chunks: string[], vendorId = 0x303a, productId = 0x1001) {
   const written: string[] = [];
@@ -454,5 +455,131 @@ describe('ECG Timebase, Hardware Timestamps, Measurement Cursor & Opt-In Radix-2
     // Return to Time mode cleanly
     stage.querySelector<HTMLButtonElement>('[data-plot-mode="time"]')!.click();
     expect(tbSel.classList.contains('hidden')).toBe(false);
+  });
+});
+
+describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () => {
+  const navRecord = navigator as unknown as Record<string, unknown>;
+  let origSerial: unknown;
+  let origHid: unknown;
+
+  beforeEach(async () => {
+    origSerial = navRecord.serial;
+    origHid = navRecord.hid;
+    delete navRecord.serial;
+    delete navRecord.hid;
+    await deviceSession.resetForTests();
+    setupDeviceDom('kcomp-v2');
+  });
+
+  afterEach(async () => {
+    if (origSerial === undefined) delete navRecord.serial;
+    else navRecord.serial = origSerial;
+    if (origHid === undefined) delete navRecord.hid;
+    else navRecord.hid = origHid;
+    await deviceSession.resetForTests();
+    resetWorkspaceShell();
+    document.body.innerHTML = '';
+  });
+
+  it('evaluates board auto-reset support declaratively from flashProfile.resetChain and browser APIs', () => {
+    expect(evaluateAutoResetSupport(KCOMP_V2_BOARD, { webSerial: true, webHid: true })).toEqual({
+      supported: true,
+      reason: 'supported-webhid',
+      requiresWebHid: true,
+      primaryStrategy: 'mcp2221-webhid'
+    });
+    expect(evaluateAutoResetSupport(KCOMP_V2_BOARD, { webSerial: true, webHid: false })).toEqual({
+      supported: false,
+      reason: 'unsupported-no-webhid',
+      requiresWebHid: true,
+      primaryStrategy: 'mcp2221-webhid'
+    });
+    expect(evaluateAutoResetSupport(KCOMP_V2_BOARD, { webSerial: false, webHid: false })).toEqual({
+      supported: false,
+      reason: 'unsupported-no-webserial',
+      requiresWebHid: true,
+      primaryStrategy: 'mcp2221-webhid'
+    });
+    expect(evaluateAutoResetSupport(ESP32_S3_DEVKIT_BOARD, { webSerial: true, webHid: false })).toEqual({
+      supported: true,
+      reason: 'supported-cdc',
+      requiresWebHid: false,
+      primaryStrategy: 'cdc-dtr-rts'
+    });
+    expect(evaluateAutoResetSupport(ESP32_S3_DEVKIT_BOARD, { webSerial: false, webHid: false })).toEqual({
+      supported: false,
+      reason: 'unsupported-no-webserial',
+      requiresWebHid: false,
+      primaryStrategy: 'cdc-dtr-rts'
+    });
+  });
+
+  it('groups toolbar into 3 zones, toggles Upload & Reset panel, and gates Auto-Reset controls by browser support', () => {
+    initWorkspaceShell();
+    setActiveWorkspace('device');
+
+    const stage = document.getElementById('workspaceStage')!;
+    expect(stage.querySelector('.dev-tb-conn')).not.toBeNull();
+    expect(stage.querySelector('.dev-tb-fw')).not.toBeNull();
+    expect(stage.querySelector('.dev-tb-view')).not.toBeNull();
+
+    // Collapsible Upload & Reset panel starts closed
+    const toggleBtn = stage.querySelector<HTMLButtonElement>('#btnDevUploadOpts')!;
+    const uploadPanel = stage.querySelector<HTMLElement>('#devUploadPanel')!;
+    expect(uploadPanel.classList.contains('hidden')).toBe(true);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+
+    toggleBtn.click();
+    expect(uploadPanel.classList.contains('hidden')).toBe(false);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+
+    // Without Web Serial / WebHID, Auto-Reset controls stay hidden and info explains why
+    const resetSel = stage.querySelector<HTMLSelectElement>('#devResetModeSelect')!;
+    const pairBtn = stage.querySelector<HTMLButtonElement>('#btnDevPairHid')!;
+    const infoEl = stage.querySelector<HTMLElement>('#devAutoResetInfo')!;
+    expect(resetSel.classList.contains('hidden')).toBe(true);
+    expect(pairBtn.classList.contains('hidden')).toBe(true);
+    expect(infoEl.textContent).toContain('Web Serial');
+
+    // Close panel cleanly
+    stage.querySelector<HTMLButtonElement>('#btnDevUploadPanelClose')!.click();
+    expect(uploadPanel.classList.contains('hidden')).toBe(true);
+
+    // With Web Serial + WebHID on K-Comp V2: Auto-Reset + MCP2221 pairing appear with GP3/S1-1 info
+    navRecord.serial = { requestPort: async () => ({}), getPorts: async () => [] };
+    navRecord.hid = { requestDevice: async () => [], getDevices: async () => [] };
+    resetWorkspaceShell();
+    initWorkspaceShell();
+    setActiveWorkspace('device');
+
+    const stage2 = document.getElementById('workspaceStage')!;
+    stage2.querySelector<HTMLButtonElement>('#btnDevUploadOpts')!.click();
+    expect(stage2.querySelector<HTMLSelectElement>('#devResetModeSelect')!.classList.contains('hidden')).toBe(false);
+    expect(stage2.querySelector<HTMLButtonElement>('#btnDevPairHid')!.classList.contains('hidden')).toBe(false);
+    expect(stage2.querySelector<HTMLElement>('#devAutoResetInfo')!.textContent).toContain('MCP2221');
+
+    // With Web Serial only (no WebHID) on K-Comp V2: Auto-Reset hides & info explains WebHID requirement
+    delete navRecord.hid;
+    resetWorkspaceShell();
+    initWorkspaceShell();
+    setActiveWorkspace('device');
+
+    const stage3 = document.getElementById('workspaceStage')!;
+    stage3.querySelector<HTMLButtonElement>('#btnDevUploadOpts')!.click();
+    expect(stage3.querySelector<HTMLSelectElement>('#devResetModeSelect')!.classList.contains('hidden')).toBe(true);
+    expect(stage3.querySelector<HTMLButtonElement>('#btnDevPairHid')!.classList.contains('hidden')).toBe(true);
+    expect(stage3.querySelector<HTMLElement>('#devAutoResetInfo')!.textContent).toContain('WebHID');
+
+    // On ESP32-S3 with Web Serial (no WebHID needed): Auto-Reset is visible with CDC DTR/RTS info
+    setupDeviceDom('esp32-s3-devkit');
+    initWorkspaceShell();
+    setActiveWorkspace('device');
+
+    const stage4 = document.getElementById('workspaceStage')!;
+    stage4.querySelector<HTMLButtonElement>('#btnDevUploadOpts')!.click();
+    expect(stage4.querySelector<HTMLSelectElement>('#devResetModeSelect')!.classList.contains('hidden')).toBe(false);
+    expect(stage4.querySelector<HTMLButtonElement>('#btnDevPairHid')!.classList.contains('hidden')).toBe(true);
+    expect(stage4.querySelector<HTMLElement>('#devAutoResetInfo')!.textContent).toContain('DTR/RTS');
   });
 });

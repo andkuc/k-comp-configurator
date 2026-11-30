@@ -3,6 +3,8 @@ node_modules/
 dist/
 .vite/
 coverage/
+dist-snapshots/
+k-comp-configurator-*.zip
 *.tsbuildinfo
 
 # Local secrets & environment overrides

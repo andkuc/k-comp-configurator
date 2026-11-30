@@ -9,25 +9,61 @@ import {
   resolveParserSource
 } from './code-blocks';
 import { getActiveBoard } from '../boards';
+import type {
+  ActiveComponentInstance,
+  CodeBlockInstance,
+  ComponentDef,
+  DipSwitchState,
+  OnboardCodeSnippet
+} from '../types';
 import { buildGenericScaffoldForComponent, getDriverCompat, normalizeCodeProfile } from './code-profiles';
 
-function makeLine(text, blockId = null, hwId = null) {
+export interface SketchLine {
+  text: string;
+  blockId: string | null;
+  hwId: string | null;
+  isTodo: boolean;
+}
+
+export interface SketchModel {
+  lines: SketchLine[];
+  plainText: string;
+}
+
+interface TimerBlockMeta {
+  blk: CodeBlockInstance;
+  base: string;
+  ms: number;
+  macro: string;
+  varName: string;
+}
+
+interface OneshotBlockMeta {
+  blk: CodeBlockInstance;
+  base: string;
+  ms: number;
+  macro: string;
+  startVar: string;
+  activeVar: string;
+}
+
+function makeLine(text: string, blockId: string | null = null, hwId: string | null = null): SketchLine {
   const trimmed = String(text).trim();
   const isTodo = /^\/\/\s*TODO\b/i.test(trimmed) || /\/\*\s*TODO\b/i.test(trimmed);
   return { text, blockId, hwId, isTodo };
 }
 
-function capFirst(str) {
+function capFirst(str: string): string {
   return str ? str[0].toUpperCase() + str.slice(1) : '';
 }
 
-export function buildSketchModel(dipStates) {
+export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): SketchModel {
   const hints = state.codeHints !== false;
-  const blocks = state.codeBlocks || [];
+  const blocks: CodeBlockInstance[] = state.codeBlocks || [];
   const hasBlocks = blocks.length > 0;
 
-  const findBlock = (type) => blocks.find((b) => b.type === type) || null;
-  const findBlocks = (type) => blocks.filter((b) => b.type === type);
+  const findBlock = (type: string): CodeBlockInstance | null => blocks.find((b) => b.type === type) || null;
+  const findBlocks = (type: string): CodeBlockInstance[] => blocks.filter((b) => b.type === type);
 
   const evaBlk = findBlock('eva');
   const fsmBlk = findBlock('fsm');
@@ -43,48 +79,50 @@ export function buildSketchModel(dipStates) {
   const motorBlk = findBlock('motor_seq');
   const hidBlk = findBlock('hid_guard');
 
-  // Section buffers: each entry is { text, blockId, isTodo }
-  const includes = [];
-  const includeSet = new Set();
-  const defines = [];
-  const globals = [];
-  const globalsSet = new Set();
-  const helpers = [];
-  const setupLines = [];
-  const serviceLoop = [];
-  const serviceSet = new Set();
-  const hwCommentLoop = [];
-  const hwCommentSet = new Set();
+  // Section buffers: each entry is { text, blockId, hwId, isTodo }
+  const includes: SketchLine[] = [];
+  const includeSet = new Set<string>();
+  const defines: SketchLine[] = [];
+  const globals: SketchLine[] = [];
+  const globalsSet = new Set<string>();
+  const helpers: SketchLine[] = [];
+  const setupLines: SketchLine[] = [];
+  const serviceLoop: SketchLine[] = [];
+  const serviceSet = new Set<string>();
+  const hwCommentLoop: SketchLine[] = [];
+  const hwCommentSet = new Set<string>();
 
   let wireBegun = false;
-  const pushInclude = (line, blockId = null, hwId = null) => {
+  const pushInclude = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
     if (!includeSet.has(line)) {
       includeSet.add(line);
       includes.push(makeLine(line, blockId, hwId));
     }
   };
-  const pushDefine = (line, blockId = null, hwId = null) => defines.push(makeLine(line, blockId, hwId));
-  const pushGlobal = (line, blockId = null, hwId = null) => {
+  const pushDefine = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
+    defines.push(makeLine(line, blockId, hwId));
+  };
+  const pushGlobal = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
     if (line === '') { globals.push(makeLine('', blockId, hwId)); return; }
     if (!globalsSet.has(line)) {
       globalsSet.add(line);
       globals.push(makeLine(line, blockId, hwId));
     }
   };
-  const pushSetup = (line, blockId = null, hwId = null) => {
+  const pushSetup = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
     if (line.trim() === 'Wire.begin();') {
       if (wireBegun) return;
       wireBegun = true;
     }
     setupLines.push(makeLine(line, blockId, hwId));
   };
-  const pushService = (line, blockId = null, hwId = null) => {
+  const pushService = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
     if (!serviceSet.has(line)) {
       serviceSet.add(line);
       serviceLoop.push(makeLine(line, blockId, hwId));
     }
   };
-  const pushHwLoop = (line, blockId = null, hwId = null) => {
+  const pushHwLoop = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
     if (!line.trim().startsWith('//')) {
       pushService(line, blockId, hwId);
     } else if (!hwCommentSet.has(line)) {
@@ -99,7 +137,7 @@ export function buildSketchModel(dipStates) {
   const activeOnboards = getActiveOnboardDefs();
 
   // Helper to check if an onboard peripheral is active (enabled + DIP ON)
-  const isOnboardActive = (obId) => {
+  const isOnboardActive = (obId: string): boolean => {
     if (!state.onboard[obId]) return false;
     const ob = activeOnboards.find((o) => o.id === obId);
     if (!ob) return false;
@@ -112,7 +150,7 @@ export function buildSketchModel(dipStates) {
   // =========================================================================
   for (const ob of activeOnboards) {
     if (!isOnboardActive(ob.id)) continue;
-    const tpl = ob.id === 'onboard_oled' ? (state.oledPaged ? ob.codePaged : ob.codeFull) : (ob.code || {});
+    const tpl: OnboardCodeSnippet = (ob.id === 'onboard_oled' ? (state.oledPaged ? ob.codePaged : ob.codeFull) : ob.code) || {};
     (tpl.includes || []).forEach((i) => pushInclude(i, null, ob.id));
     (tpl.defines || []).forEach((d) => pushDefine(d, null, ob.id));
     (tpl.setup || []).forEach((s) => pushSetup(s, null, ob.id));
@@ -135,7 +173,13 @@ export function buildSketchModel(dipStates) {
   // 2. EXTERNAL MODULES INITIALIZATION
   // =========================================================================
   let servoSlotIdx = 0;
-  const resolveVars = (str, inst, def, suffixStr, servoSlot) => {
+  const resolveVars = (
+    str: string,
+    inst: ActiveComponentInstance,
+    def: ComponentDef,
+    suffixStr: string,
+    servoSlot: number
+  ): string => {
     let out = str;
     for (const p of def.pins) {
       if (!p.codeKey) continue;
@@ -154,7 +198,7 @@ export function buildSketchModel(dipStates) {
   const combinedRf433 = hasRfTx && hasRfRx;
   let motorEmitted = false;
   let rfCombinedEmitted = false;
-  const seenCounts = {};
+  const seenCounts: Record<string, number> = {};
   const uartAssigns = computeUartAssignments();
 
   for (const inst of state.active) {
@@ -192,7 +236,8 @@ export function buildSketchModel(dipStates) {
       if (motorEmitted) continue;
       motorEmitted = true;
       (c.includes || []).forEach((i) => pushInclude(i, null, hwId));
-      const stLines = motorShieldCount >= 2 && c.setupDual ? c.setupDual : (c.setup || []);
+      const setupDual = Array.isArray(c.setupDual) ? (c.setupDual as string[]) : null;
+      const stLines: string[] = motorShieldCount >= 2 && setupDual ? setupDual : (c.setup || []);
       stLines.forEach((s) => pushSetup(s, null, hwId));
       (c.loop || []).forEach((l) => pushHwLoop(l, null, hwId));
       continue;
@@ -218,13 +263,16 @@ export function buildSketchModel(dipStates) {
 
     (c.includes || []).forEach((i) => pushInclude(i, null, hwId));
     (c.defines || []).forEach((d) => pushDefine(resolveVars(d, inst, def, suffixStr, thisServoSlot), null, hwId));
+    let i2cAddrMacro = '';
     if (inst.i2cAddrOverride && def.i2cAddr && inst.i2cAddrOverride !== def.i2cAddr) {
       const mBase = def.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_') + suffixStr;
-      pushDefine(`#define ${mBase}_I2C_ADDR ${inst.i2cAddrOverride} // Configured via address pin`, null, hwId);
+      i2cAddrMacro = `${mBase}_I2C_ADDR`;
+      pushDefine(`#define ${i2cAddrMacro} ${inst.i2cAddrOverride} // Configured via address pin`, null, hwId);
     }
     for (const optPin of def.pins) {
-      if (optPin.tier !== 'optional' || !inst.pinMap[optPin.id]) continue;
+      if (optPin.tier !== 'optional') continue;
       const bpId = inst.pinMap[optPin.id];
+      if (!bpId) continue;
       const pinVal = board.pins[bpId]?.pinNum || bpId;
       const mBase = def.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_') + suffixStr;
       const pMacro = `${mBase}_${optPin.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_PIN`;
@@ -240,11 +288,11 @@ export function buildSketchModel(dipStates) {
   // =========================================================================
   // 3. PROGRAM STRUCTURE BLOCKS (100% FLAT C, ZERO STUDENT ARRAYS)
   // =========================================================================
-  const inputSection = [];
-  const logicSection = [];
-  const outputSection = [];
+  const inputSection: SketchLine[] = [];
+  const logicSection: SketchLine[] = [];
+  const outputSection: SketchLine[] = [];
 
-  const pushHint = (arr, text, bid) => {
+  const pushHint = (arr: SketchLine[], text: string, bid: string | null): void => {
     if (hints) arr.push(makeLine(text, bid));
   };
 
@@ -275,8 +323,8 @@ export function buildSketchModel(dipStates) {
   }
 
   // --- D. Interval Timers (supports multiple instances with unique variable names) ---
-  const usedTimerNames = new Set();
-  const timerMeta = timerBlks.map((blk, idx) => {
+  const usedTimerNames = new Set<string>();
+  const timerMeta: TimerBlockMeta[] = timerBlks.map((blk, idx) => {
     let base = cleanIdent(blk.config?.name, idx === 0 ? 'tick' : `timer${idx + 1}`);
     if (usedTimerNames.has(base)) base = `${base}${idx + 1}`;
     usedTimerNames.add(base);
@@ -293,8 +341,8 @@ export function buildSketchModel(dipStates) {
   }
 
   // --- E. One-Shot / Splash Timers ---
-  const usedOneshotNames = new Set();
-  const oneshotMeta = oneshotBlks.map((blk, idx) => {
+  const usedOneshotNames = new Set<string>();
+  const oneshotMeta: OneshotBlockMeta[] = oneshotBlks.map((blk, idx) => {
     let base = cleanIdent(blk.config?.name, idx === 0 ? 'splash' : `oneshot${idx + 1}`);
     if (usedOneshotNames.has(base)) base = `${base}${idx + 1}`;
     usedOneshotNames.add(base);
@@ -367,26 +415,26 @@ export function buildSketchModel(dipStates) {
       helpers.push(makeLine('', bid));
     }
 
-    pushSetup(`initGrid(${cols}, ${rows}, ${cell}, ${cell}, ${offX}, ${offY}, gameMemory);`, bid);
+    pushSetup(`initGrid(${rows}, ${cols}, ${cell}, ${cell}, ${offX}, ${offY}, gameMemory);`, bid);
     pushSetup('attachGridRender(drawPieces);', bid);
     if (showCursor) {
-      pushSetup('attachCursorRender(drawCursor);', bid);
-      pushSetup('enableCursor(true);', bid);
+      pushSetup('attachGridCursorRender(drawCursor);', bid);
+      pushSetup('setGridCursorEnabled(true);', bid);
     }
   }
 
   // --- J. Button Callbacks (START / SELECT) ---
-  const needStartCb = (btnBlk && (btnBlk.config?.buttons || 'both') !== 'select') || !!hidBlk;
-  const needSelectCb = btnBlk && (btnBlk.config?.buttons || 'both') !== 'start';
+  const needStartCb = Boolean((btnBlk && (btnBlk.config?.buttons || 'both') !== 'select') || hidBlk);
+  const needSelectCb = Boolean(btnBlk && (btnBlk.config?.buttons || 'both') !== 'start');
   if (needStartCb || needSelectCb) {
-    const startOwner = btnBlk ? btnBlk.blockId : hidBlk.blockId;
+    const startOwner: string | null = btnBlk ? btnBlk.blockId : (hidBlk ? hidBlk.blockId : null);
     if (needStartCb) {
       pushInclude('#include <kcomp_button_start.h>', startOwner);
       if (!setupLines.some((l) => l.text.includes('initButtonStart()'))) {
         pushSetup('initButtonStart();', startOwner);
       }
       pushSetup('attachButtonStartClick(onStartClicked);', startOwner);
-      pushService('pollStartButton();', startOwner);
+      pushService('updateButtonStart();', startOwner);
 
       pushHint(helpers, '// [Button Callback: START]', startOwner);
       helpers.push(makeLine('void onStartClicked() {', startOwner));
@@ -406,20 +454,20 @@ export function buildSketchModel(dipStates) {
       helpers.push(makeLine('', startOwner));
     }
 
-    if (needSelectCb) {
+    if (needSelectCb && btnBlk) {
       const selOwner = btnBlk.blockId;
       pushInclude('#include <kcomp_button_select.h>', selOwner);
       if (!setupLines.some((l) => l.text.includes('initButtonSelect()'))) {
         pushSetup('initButtonSelect();', selOwner);
       }
       pushSetup('attachButtonSelectClick(onSelectClicked);', selOwner);
-      pushService('pollSelectButton();', selOwner);
+      pushService('updateButtonSelect();', selOwner);
 
       pushHint(helpers, '// [Button Callback: SELECT]', selOwner);
       helpers.push(makeLine('void onSelectClicked() {', selOwner));
       if (gridBlk) {
-        helpers.push(makeLine('  uint8_t row = getCursorRow();', selOwner));
-        helpers.push(makeLine('  uint8_t col = getCursorCol();', selOwner));
+        helpers.push(makeLine('  uint8_t row = getGridCursorRow();', selOwner));
+        helpers.push(makeLine('  uint8_t col = getGridCursorCol();', selOwner));
         helpers.push(makeLine('  if (getGridCell(row, col) == 0) {', selOwner));
         pushHint(helpers, '    // TODO: Place piece -> setGridCell(row, col, 1);', selOwner);
         helpers.push(makeLine('  }', selOwner));
@@ -492,16 +540,16 @@ export function buildSketchModel(dipStates) {
     inputSection.push(makeLine('int joyY = getJoystickYValue();', bid));
     inputSection.push(makeLine(`if (joyNeutral) {`, bid));
     inputSection.push(makeLine(`  if (joyY < -${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(-1, 0);' : '    // TODO: UP action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(-1, 0);' : '    // TODO: UP action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine(`  } else if (joyY > ${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(1, 0);' : '    // TODO: DOWN action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(1, 0);' : '    // TODO: DOWN action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine(`  } else if (joyX < -${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(0, -1);' : '    // TODO: LEFT action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(0, -1);' : '    // TODO: LEFT action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine(`  } else if (joyX > ${thr}) {`, bid));
-    inputSection.push(makeLine(gridBlk ? '    moveCursor(0, 1);' : '    // TODO: RIGHT action', bid));
+    inputSection.push(makeLine(gridBlk ? '    moveGridCursor(0, 1);' : '    // TODO: RIGHT action', bid));
     inputSection.push(makeLine('    joyNeutral = false;', bid));
     inputSection.push(makeLine('  }', bid));
     inputSection.push(makeLine(`} else if (joyX > -${Math.round(thr * 0.6)} && joyX < ${Math.round(thr * 0.6)} && joyY > -${Math.round(thr * 0.6)} && joyY < ${Math.round(thr * 0.6)}) {`, bid));
@@ -580,7 +628,7 @@ export function buildSketchModel(dipStates) {
     for (let s = 0; s < steps; s++) {
       const nextStep = (s + 1) % steps;
       logicSection.push(makeLine(`    case ${s}:`, bid));
-      pushHint(logicSection, s % 2 === 0 ? '      // TODO: e.g. driveForward(100, 1000);' : '      // TODO: e.g. turnRight(80, 500);', bid);
+      pushHint(logicSection, s % 2 === 0 ? '      // TODO: e.g. driveMotorForward(100, 1000);' : '      // TODO: e.g. turnMotorRight(80, 500);', bid);
       logicSection.push(makeLine(`      driveStep = ${nextStep};`, bid));
       logicSection.push(makeLine('      break;', bid));
     }
@@ -593,7 +641,7 @@ export function buildSketchModel(dipStates) {
     const bid = hidBlk.blockId;
     pushHint(logicSection, '// [CH9329 Deadman Safety Guard]', bid);
     logicSection.push(makeLine('if (hidEnabled) {', bid));
-    pushHint(logicSection, '  // TODO: Send moveMouse(dx, dy) / clickMouse() safely while enabled', bid);
+    pushHint(logicSection, '  // TODO: Send moveCH9329Mouse(dx, dy) / clickCH9329Mouse(1) safely while enabled', bid);
     logicSection.push(makeLine('}', bid));
     logicSection.push(makeLine('', bid));
   }
@@ -611,7 +659,7 @@ export function buildSketchModel(dipStates) {
     } else {
       outputSection.push(makeLine('clearDisplay();', bid));
       outputSection.push(makeLine('renderGrid();', bid));
-      pushHint(outputSection, '  // TODO: Draw status text (setCursor / printText / printInt)', bid);
+      pushHint(outputSection, '  // TODO: Draw status text (setCursor / printText)', bid);
       outputSection.push(makeLine('updateDisplay();', bid));
     }
     outputSection.push(makeLine('', bid));
@@ -641,7 +689,7 @@ export function buildSketchModel(dipStates) {
   }
 
   // Trim trailing empty lines inside sections
-  const trimEnd = (arr) => {
+  const trimEnd = (arr: SketchLine[]): SketchLine[] => {
     while (arr.length && arr[arr.length - 1].text === '') arr.pop();
     return arr;
   };
@@ -653,7 +701,7 @@ export function buildSketchModel(dipStates) {
   // =========================================================================
   // 4. ASSEMBLE FINAL SKETCH LINES
   // =========================================================================
-  const out = [];
+  const out: SketchLine[] = [];
   const dipSummary = dipStates.map((d) => `S1-${d.id}:${d.on ? 'ON' : 'OFF'}`).join(' ');
   // The name sits inside the header comment, so a "*/" or a line break in it
   // would end the comment early and break the sketch.
@@ -778,14 +826,14 @@ export function buildSketchModel(dipStates) {
   return { lines: out, plainText };
 }
 
-export function buildSketchString(dipStates) {
+export function buildSketchString(dipStates: ReadonlyArray<DipSwitchState>): string {
   return buildSketchModel(dipStates).plainText;
 }
 
-export function renderSketchCode(dipStates) {
+export function renderSketchCode(dipStates: ReadonlyArray<DipSwitchState>): void {
   const model = buildSketchModel(dipStates);
   state.latestSketch = model.plainText;
-  const codeEl = $('#codeOutput code');
+  const codeEl = $('#codeOutput code') as HTMLElement | null;
   if (!codeEl) return;
 
   // Render per-line spans with line numbers, Multi-Spot Hover Highlighting, TODO zones & jump anchors
@@ -808,11 +856,11 @@ export function renderSketchCode(dipStates) {
 
 const CPP_KEYWORDS_RE = /^(?:void|int|bool|float|double|char|byte|long|short|unsigned|signed|const|static|struct|class|if|else|for|while|do|switch|case|default|break|continue|return|true|false|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|uint|ulong|float_t)$/;
 
-export function highlightCppCode(src) {
-  const tokenRe = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(^[ \t]*#[a-zA-Z_]+)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(<[A-Za-z0-9_./-]+\.h>)|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?[fFuUlL]*\b)|(\b(?:void|int|bool|float|double|char|byte|long|short|unsigned|signed|const|static|struct|class|if|else|for|while|do|switch|case|default|break|continue|return|true|false|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|uint|ulong|float_t)\b)|(\b(?:Serial|Wire|SoftwareSerial|RH_ASK|F|BMI160Data|GPSData|GPSCardinal|AS7343Data|GY302Mode|joystickState|GridRenderCallback|GridCursorCallback|[A-Za-z][A-Za-z0-9_]*_t)\b)|(\b[A-Z][A-Z0-9_]{2,}\b)|(\b[a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/gm;
+export function highlightCppCode(src: string): string {
+  const tokenRe = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(^[ \t]*#[a-zA-Z_]+)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(<[A-Za-z0-9_./-]+\.h>)|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?[fFuUlL]*\b)|(\b(?:void|int|bool|float|double|char|byte|long|short|unsigned|signed|const|static|struct|class|if|else|for|while|do|switch|case|default|break|continue|return|true|false|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|uint|ulong|float_t)\b)|(\b(?:Serial|Wire|SoftwareSerial|RH_ASK|F|BMI160Data|GPSData|GPSCardinal|AS7343Data|GY302Mode|DS18B20Data|SPS30Data|TOF400CData|TOF400CMode|KY039Data|JoystickState|JoystickDirection|ButtonCallback|GridRenderCallback|GridCursorCallback|[A-Za-z][A-Za-z0-9_]*_t)\b)|(\b[A-Z][A-Z0-9_]{2,}\b)|(\b[a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/gm;
   let out = '';
   let lastIdx = 0;
-  let m;
+  let m: RegExpExecArray | null;
   while ((m = tokenRe.exec(src)) !== null) {
     if (m.index > lastIdx) {
       out += escapeHtml(src.slice(lastIdx, m.index));
@@ -838,7 +886,7 @@ export function highlightCppCode(src) {
 }
 
 // Highlights C/C++ function & macro prototypes including parameter variable names (.tok-var)
-export function highlightCppSignature(sig) {
+export function highlightCppSignature(sig: string): string {
   const openIdx = sig.indexOf('(');
   const closeIdx = sig.lastIndexOf(')');
   if (openIdx === -1 || closeIdx <= openIdx) {
@@ -853,8 +901,8 @@ export function highlightCppSignature(sig) {
   }
 
   const paramsHtml = paramStr.split(',').map((raw) => {
-    const lead = raw.match(/^\s*/)[0];
-    const trail = raw.match(/\s*$/)[0];
+    const lead = raw.match(/^\s*/)?.[0] ?? '';
+    const trail = raw.match(/\s*$/)?.[0] ?? '';
     const p = raw.trim();
     if (!p || p === 'void') return `${escapeHtml(lead)}${highlightCppCode(p)}${escapeHtml(trail)}`;
 

@@ -1,12 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Program Structure Blocks UI Panel (Active Chips, Inline Config Editor, Drag-and-Drop Palette & Code Spotlight)
+// Program Structure Blocks UI Panel (Active Chips, Inline Config Editor, Popup Trigger & Code Spotlight)
 import type { CodeBlockInstance } from '../types';
 import { state, $, escapeHtml } from '../core/state';
 import {
-  BLOCK_CATALOG,
-  BLOCK_GROUPS,
-  addCodeBlock,
   clampInt,
   getBlockDef,
   removeCodeBlock,
@@ -150,18 +147,11 @@ function isConfigurable(type: string): boolean {
 }
 
 export function renderCodeBlocksUI(): void {
-  const drawerBtn = $('#btnToggleBlocksDrawer') as HTMLElement | null;
-  const drawer = $('#codeBlocksDrawer') as HTMLElement | null;
   const hintsBtn = $('#btnCodeHints') as HTMLElement | null;
   const activeBar = $('#codeBlocksActive') as HTMLElement | null;
   const editorBox = $('#codeBlockEditor') as HTMLElement | null;
-  if (!drawer || !activeBar) return;
-
-  if (drawerBtn) {
-    drawerBtn.classList.toggle('is-open', !!state.blocksDrawerOpen);
-    drawerBtn.setAttribute('aria-expanded', String(!!state.blocksDrawerOpen));
-  }
-  drawer.classList.toggle('hidden', !state.blocksDrawerOpen);
+  const countBadge = $('#blocksCountBadge') as HTMLElement | null;
+  if (!activeBar) return;
 
   if (hintsBtn) {
     hintsBtn.classList.toggle('active', !!state.codeHints);
@@ -169,11 +159,16 @@ export function renderCodeBlocksUI(): void {
   }
 
   const blocks = state.codeBlocks || [];
+  if (countBadge) {
+    countBadge.textContent = String(blocks.length);
+    countBadge.classList.toggle('hidden', blocks.length === 0);
+  }
   if (!blocks.length) {
     activeBar.classList.add('is-empty');
+    activeBar.classList.toggle('is-collapsed-empty', Boolean(state.apiDrawerOpen));
     activeBar.innerHTML = `<span class="cb-drop-hint">${escapeHtml(t('cb.dropHint'))}</span>`;
   } else {
-    activeBar.classList.remove('is-empty');
+    activeBar.classList.remove('is-empty', 'is-collapsed-empty');
     activeBar.innerHTML = blocks.map((blk) => {
       const def = getBlockDef(blk.type);
       if (!def) return '';
@@ -252,99 +247,13 @@ export function renderCodeBlocksUI(): void {
       });
     }
   }
-
-  const groupsHtml = BLOCK_GROUPS.map((grp) => {
-    const items = BLOCK_CATALOG.filter((d) => d.group === grp && d.isVisible());
-    if (!items.length) return '';
-    items.sort((a, b) => (b.isRecommended() ? 1 : 0) - (a.isRecommended() ? 1 : 0));
-
-    const cards = items.map((d) => {
-      const cnt = blocks.filter((b) => b.type === d.type).length;
-      const maxed = cnt >= d.max;
-      const rec = d.isRecommended();
-      const ram = d.sram(d.defaultConfig(cnt));
-      const ramBadge = ram > 0 ? `+${ram}B` : '0B';
-      return `
-        <div class="cb-pal-item ${cnt ? 'is-added' : ''} ${maxed ? 'is-maxed' : ''} ${rec ? 'is-rec' : ''}"
-             style="--cb-accent:${d.color}"
-             draggable="${maxed ? 'false' : 'true'}"
-             data-cb-add="${d.type}"
-             title="${escapeHtml(t(`cb.${d.type}.desc`))}">
-          <span class="cb-pal-ico">${d.icon}</span>
-          <span class="cb-pal-name">${escapeHtml(t(`cb.${d.type}.short`))}${rec ? ' <span class="cb-star" title="★">★</span>' : ''}</span>
-          <span class="cb-pal-ram">${ramBadge}</span>
-          <button type="button" class="cb-pal-info-btn" data-cb-info="${d.type}" title="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${d.type}.name`) }))}">i</button>
-          <span class="cb-pal-plus">${maxed ? '✓' : (cnt ? `${cnt}/${d.max}` : '+')}</span>
-        </div>`;
-    }).join('');
-
-    return `
-      <div class="cb-pal-group">
-        <div class="cb-pal-group-lbl">${escapeHtml(t(`cb.group.${grp}`))}</div>
-        <div class="cb-pal-grid">${cards}</div>
-      </div>`;
-  }).join('');
-
-  const drawerHeadHtml = `
-    <div class="cb-drawer-head">
-      <span class="cb-drawer-hint">${escapeHtml(t('cb.btnBlocksTitle').split('(')[0].trim())}</span>
-      <button type="button" class="btn btn-ghost btn-sm cb-guide-btn" id="btnOpenBlocksGuide" title="${escapeHtml(t('bguide.btnGuideTitle'))}">${escapeHtml(t('bguide.btnGuide'))}</button>
-    </div>`;
-  drawer.innerHTML = drawerHeadHtml + groupsHtml;
-
-  drawer.querySelector<HTMLElement>('#btnOpenBlocksGuide')?.addEventListener('click', (e: MouseEvent) => {
-    e.stopPropagation();
-    appBus.emit('modal:openBlocksOverview');
-  });
-  drawer.querySelectorAll<HTMLElement>('[data-cb-info]').forEach((btn) => {
-    btn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      const type = btn.dataset.cbInfo;
-      if (type) appBus.emit('modal:openBlockInfo', { type });
-    });
-  });
-
-  drawer.querySelectorAll<HTMLElement>('[data-cb-add]').forEach((btn) => {
-    const btype = btn.dataset.cbAdd;
-    if (!btype) return;
-    btn.addEventListener('click', (e: MouseEvent) => {
-      const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('[data-cb-info]')) return;
-      addCodeBlock(btype);
-    });
-    btn.addEventListener('dragstart', (ev: DragEvent) => {
-      if (btn.classList.contains('is-maxed')) { ev.preventDefault(); return; }
-      if (ev.dataTransfer) {
-        ev.dataTransfer.effectAllowed = 'copy';
-        ev.dataTransfer.setData('text/x-kcomp-block', btype);
-        ev.dataTransfer.setData('text/plain', btype);
-      }
-      ($('#tabCode') as HTMLElement | null)?.classList.add('cb-dragging');
-    });
-    btn.addEventListener('dragend', () => {
-      ($('#tabCode') as HTMLElement | null)?.classList.remove('cb-dragging');
-      ($('#codeBlocksActive') as HTMLElement | null)?.classList.remove('is-drag-over');
-      ($('#codeOutput') as HTMLElement | null)?.classList.remove('is-drag-over');
-    });
-  });
 }
 
 export function bindCodeBlocksEvents(): void {
-  const drawerBtn = $('#btnToggleBlocksDrawer') as HTMLElement | null;
-  if (drawerBtn) {
-    drawerBtn.addEventListener('click', () => {
-      state.blocksDrawerOpen = !state.blocksDrawerOpen;
-      if (state.blocksDrawerOpen && state.apiDrawerOpen) {
-        state.apiDrawerOpen = false;
-        ($('#apiRefDrawer') as HTMLElement | null)?.classList.add('hidden');
-        ($('#apiCodeResizer') as HTMLElement | null)?.classList.add('hidden');
-        const apiBtn = $('#btnToggleApiDrawer') as HTMLElement | null;
-        if (apiBtn) {
-          apiBtn.classList.remove('is-open');
-          apiBtn.setAttribute('aria-expanded', 'false');
-        }
-      }
-      renderCodeBlocksUI();
+  const blocksBtn = $('#btnToggleBlocksDrawer') as HTMLElement | null;
+  if (blocksBtn) {
+    blocksBtn.addEventListener('click', () => {
+      appBus.emit('modal:openBlocksOverview');
     });
   }
 
@@ -353,30 +262,6 @@ export function bindCodeBlocksEvents(): void {
     hintsBtn.addEventListener('click', () => {
       state.codeHints = !state.codeHints;
       appBus.emit('workspace:recompute');
-    });
-  }
-
-  const dropTargets = [$('#codeBlocksActive') as HTMLElement | null, $('#codeOutput') as HTMLElement | null]
-    .filter((el): el is HTMLElement => Boolean(el));
-  for (const el of dropTargets) {
-    el.addEventListener('dragover', (ev: DragEvent) => {
-      const types = Array.from(ev.dataTransfer?.types || []);
-      if (!types.includes('text/x-kcomp-block') && !types.includes('text/plain')) return;
-      ev.preventDefault();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
-      el.classList.add('is-drag-over');
-    });
-    el.addEventListener('dragleave', () => {
-      el.classList.remove('is-drag-over');
-    });
-    el.addEventListener('drop', (ev: DragEvent) => {
-      const btype = ev.dataTransfer?.getData('text/x-kcomp-block') || ev.dataTransfer?.getData('text/plain');
-      el.classList.remove('is-drag-over');
-      ($('#tabCode') as HTMLElement | null)?.classList.remove('cb-dragging');
-      if (btype && getBlockDef(btype)) {
-        ev.preventDefault();
-        addCodeBlock(btype);
-      }
     });
   }
 }

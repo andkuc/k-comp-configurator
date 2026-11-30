@@ -156,7 +156,6 @@ export interface WorkbenchState {
   codeBlocks: CodeBlockInstance[];
   nextBlockInst: number;
   codeHints: boolean;
-  blocksDrawerOpen: boolean;
   editingBlockId: string | null;
   openBlockInfo: string | null;
   apiDrawerOpen: boolean;

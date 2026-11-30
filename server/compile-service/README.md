@@ -12,7 +12,7 @@ Enables 1-click **Verify** and **Build & Flash** directly from the browser for *
 - **Zero External npm Dependencies:** Built exclusively on Node 22 built-ins (`node:http`, `node:crypto`, `node:child_process`, `node:fs/promises`, `node:test`).
 - **Declarative Target Whitelist (`boards.json`):** Clients send only a canonical `boardId` (`kcomp-v2`, `esp32-s3-devkit`), never raw FQBNs or compiler flags. Adding a new board requires only one entry in `boards.json`.
 - **3-Stage Caching + Single-Flight Coalescing:**
-  1. **Build-Time Core Prewarm:** Cores and libraries are precompiled into the local image (`prewarm.mjs`) — 100% offline at runtime.
+  1. **Build-Time Core Prewarm:** The `kcomp:avr@2.0.0` board package (currently sourced via `KCOMP_INDEX_URL` from `andkuc/k-comp-next`) and optional ESP32-S3 core are precompiled into the local image (`prewarm.mjs`) with an empty `user/libraries` folder (zero v1 shadowing) — 100% offline at runtime.
   2. **Server Single-Flight & SHA-256 LRU Cache:** Identical concurrent requests coalesce into a single build; subsequent identical builds return in `< 5 ms`.
   3. **Browser In-Memory LRU Cache:** Keyed by source digest + `librariesHash` from `/api/v1/health`.
 - **Container Hardening:** Non-root user (`uid 10001`), `read_only: true` root filesystem with `noexec,nosuid` `tmpfs`, `execFile` with `shell: false`, strict filename whitelist, `#include` path-traversal guard, bounded worker queue (`HTTP 429`), CORS + Chrome Private Network Access (`Access-Control-Allow-Private-Network: true`).

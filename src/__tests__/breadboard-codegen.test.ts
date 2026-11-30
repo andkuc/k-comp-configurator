@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATALOG } from '../catalog';
 import { setActiveBoard } from '../boards';
 import { state, getActiveOnboardDefs } from '../core/state';
-import { projectStore } from '../store';
+import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { addComponent, computeDipStates } from '../core/hardware';
 import { allocateBreadboardRails } from '../core/breadboard';
 import { buildSketchString } from '../core/codegen';
 import { addCodeBlock } from '../core/code-blocks';
+import { bindCodeBlocksEvents, renderCodeBlocksUI } from '../ui/code-blocks-panel';
 
 function resetAll() {
   initI18n();
@@ -91,8 +94,8 @@ describe('Flat-C Sketch Code Generator', () => {
 
     const sketch = buildSketchString(computeDipStates());
     expect(sketch).toContain('#include <kcomp_oled_paged.h>');
-    expect(sketch).toContain('#include <kcomp_GYBMI160.h>');
-    expect(sketch).toContain('#include <kcomp_servosg90.h>');
+    expect(sketch).toContain('#include <kcomp_bmi160.h>');
+    expect(sketch).toContain('#include <kcomp_servo_sg90.h>');
     expect(sketch).toContain('UnitTestBot');
     expect(sketch).toContain('void setup()');
     expect(sketch).toContain('void loop()');
@@ -106,5 +109,46 @@ describe('Flat-C Sketch Code Generator', () => {
     const header = sketch.slice(0, sketch.indexOf('*/') + 2);
     expect(header).toContain(' * Project: Test * / int x = 1; /* second line');
     expect(header).toContain('Generated with');
+  });
+
+  it('opens the Blocks Guide popup directly from + Blocks without an inline dropdown drawer (#12)', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    expect(html).not.toContain('id="codeBlocksDrawer"');
+
+    document.body.innerHTML = `
+      <button id="btnToggleBlocksDrawer" type="button"><span id="blocksCountBadge" class="hidden">0</span></button>
+      <button id="btnCodeHints" type="button"></button>
+      <div id="codeBlocksActive" class="cb-active-bar is-empty is-collapsed-empty"></div>
+      <div id="codeBlockEditor" class="hidden"></div>`;
+
+    let openedPopup = 0;
+    const unsub = appBus.on('modal:openBlocksOverview', () => { openedPopup++; });
+
+    bindCodeBlocksEvents();
+    renderCodeBlocksUI();
+    expect(document.getElementById('blocksCountBadge')?.classList.contains('hidden')).toBe(true);
+
+    document.getElementById('btnToggleBlocksDrawer')!.click();
+    expect(openedPopup).toBe(1);
+
+    // Adding a block clears is-collapsed-empty so active chips always show up visibly
+    addCodeBlock('fsm');
+    renderCodeBlocksUI();
+    const activeBar = document.getElementById('codeBlocksActive')!;
+    expect(activeBar.classList.contains('is-collapsed-empty')).toBe(false);
+    expect(activeBar.classList.contains('is-empty')).toBe(false);
+    expect(document.getElementById('blocksCountBadge')?.classList.contains('hidden')).toBe(false);
+    expect(document.getElementById('blocksCountBadge')?.textContent).toBe('1');
+    expect(document.querySelectorAll('[data-cb-chip]').length).toBe(1);
+
+    // Clicking the chip's remove button removes the block cleanly
+    document.querySelector<HTMLButtonElement>('[data-cb-del]')!.click();
+    renderCodeBlocksUI();
+    expect(state.codeBlocks).toHaveLength(0);
+    expect(document.querySelectorAll('[data-cb-chip]').length).toBe(0);
+    expect(document.getElementById('blocksCountBadge')?.classList.contains('hidden')).toBe(true);
+
+    unsub();
+    document.body.innerHTML = '';
   });
 });

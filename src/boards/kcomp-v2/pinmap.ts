@@ -349,7 +349,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "initPotentiometer();"
         ],
         "loop": [
-          "// int val = getPotentiometerValue(); // 0..100%"
+          "// uint8_t val = getPotentiometerValue(); // 0..100%"
         ]
       },
       "shortName": "Pot",
@@ -377,7 +377,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "initButtonStart();"
         ],
         "loop": [
-          "pollStartButton();"
+          "updateButtonStart();"
         ]
       },
       "shortName": "START",
@@ -405,7 +405,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "initButtonSelect();"
         ],
         "loop": [
-          "pollSelectButton();"
+          "updateButtonSelect();"
         ]
       },
       "shortName": "SELECT",
@@ -433,7 +433,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "initBuzzer();"
         ],
         "loop": [
-          "updateMelody();"
+          "updateBuzzer();"
         ]
       },
       "shortName": "Buzzer",
@@ -461,7 +461,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "initDistanceSensor();"
         ],
         "loop": [
-          "// int distMM = getDistanceMM();"
+          "// int16_t distMM = getDistanceMM();"
         ]
       },
       "shortName": "Distance",

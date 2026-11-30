@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// K-Comp V2 Library API Reference Data — synced 1:1 with official 2-Page Word Docs (37 .docx files)
-// Preserves exact function order and student-facing wording (EN original + DE/SQ translations).
+// K-Comp Library API Reference Data — synchronized 1:1 with kcomp-manifest.json v2.0.0 (EN / DE / SQ).
 import type { LibraryApiEntry } from '../types';
 
 export const LIBRARY_API: Record<string, LibraryApiEntry> = {
@@ -21,7 +20,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initDisplay()",
+        "sig": "bool initDisplay(uint8_t address = OLED_I2C_ADDRESS)",
         "call": "if (!initDisplay()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -51,8 +50,28 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
+        "sig": "uint8_t getDisplayRotation()",
+        "call": "getDisplayRotation();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the current display rotation index (0..3).",
+          "de": "Gibt die aktuelle Display-Drehung (0..3) zurück.",
+          "sq": "Kthen rrotullimin aktual të ekranit (0..3)."
+        }
+      },
+      {
+        "sig": "void setDisplayRotation(uint8_t rotation)",
+        "call": "setDisplayRotation(rotation);",
+        "phase": "config",
+        "desc": {
+          "en": "Sets display orientation in 90-degree steps (0..3).",
+          "de": "Setzt die Display-Ausrichtung in 90°-Schritten (0..3).",
+          "sq": "Vendos orientimin e ekranit në hapa 90° (0..3)."
+        }
+      },
+      {
         "sig": "void invertDisplay(bool invert)",
-        "call": "invertDisplay(true);",
+        "call": "invertDisplay(invert);",
         "phase": "config",
         "desc": {
           "en": "Silicon Invert: Hardware command to instantly swap Black and White. • invert: true to invert colors, false for normal display.",
@@ -62,7 +81,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void dimDisplay(bool dim)",
-        "call": "dimDisplay(true);",
+        "call": "dimDisplay(dim);",
         "phase": "config",
         "desc": {
           "en": "Hardware Dimming: Drops physical voltage to dim the screen and save power. • dim: true to dim, false for full brightness.",
@@ -72,7 +91,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void drawPixel(int16_t x, int16_t y, uint8_t color)",
-        "call": "drawPixel(64, 32, OLED_COLOR_WHITE);",
+        "call": "drawPixel(x, y, color);",
         "phase": "output",
         "desc": {
           "en": "Dot: Turns on a single pixel. • x: Horizontal coordinate (0 to 127). • y: Vertical coordinate (0 to 63). • color: Pixel color state.",
@@ -81,8 +100,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
+        "sig": "bool getPixel(int16_t x, int16_t y)",
+        "call": "getPixel(x, y);",
+        "phase": "loop",
+        "desc": {
+          "en": "Reads whether the pixel at (x, y) is currently lit in the framebuffer.",
+          "de": "Prüft, ob das Pixel an (x, y) im Framebuffer gesetzt ist.",
+          "sq": "Kontrollon nëse pikseli në (x, y) është i ndezur në bufer."
+        }
+      },
+      {
         "sig": "void drawLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t color)",
-        "call": "drawLine(0, 0, 127, 63, OLED_COLOR_WHITE);",
+        "call": "drawLine(x0, y0, x1, y1, color);",
         "phase": "output",
         "desc": {
           "en": "Line: Draws a diagonal line. • x0, y0: Starting coordinates. • x1, y1: Ending coordinates. • color: Pixel color state.",
@@ -92,7 +121,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void drawFastVLine(int16_t x, int16_t y, int16_t h, uint8_t color)",
-        "call": "drawFastVLine(64, 0, 64, OLED_COLOR_WHITE);",
+        "call": "drawFastVLine(x, y, h, color);",
         "phase": "output",
         "desc": {
           "en": "Vertical Line: High-speed line. • x, y: Starting top coordinate. • h: Total height in pixels. • color: Pixel color state.",
@@ -102,7 +131,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void drawFastHLine(int16_t x, int16_t y, int16_t w, uint8_t color)",
-        "call": "drawFastHLine(0, 32, 128, OLED_COLOR_WHITE);",
+        "call": "drawFastHLine(x, y, w, color);",
         "phase": "output",
         "desc": {
           "en": "Horizontal Line: High-speed line. • x, y: Starting left coordinate. • w: Total width in pixels. • color: Pixel color state.",
@@ -112,7 +141,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void drawRect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color)",
-        "call": "drawRect(10, 10, 40, 20, OLED_COLOR_WHITE);",
+        "call": "drawRect(x, y, w, h, color);",
         "phase": "output",
         "desc": {
           "en": "Box (Outline): Draws an empty rectangle. • x, y: Top-left corner coordinate. • w: Width of the rectangle. • h: Height of the rectangle. • color: Line color state.",
@@ -122,7 +151,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t color)",
-        "call": "fillRect(10, 10, 40, 20, OLED_COLOR_WHITE);",
+        "call": "fillRect(x, y, w, h, color);",
         "phase": "output",
         "desc": {
           "en": "Box (Solid): Draws a filled rectangle. • x, y: Top-left corner coordinate. • w: Width of the rectangle. • h: Height of the rectangle. • color: Fill color state.",
@@ -132,7 +161,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void drawCircle(int16_t x0, int16_t y0, int16_t r, uint8_t color)",
-        "call": "drawCircle(64, 32, 12, OLED_COLOR_WHITE);",
+        "call": "drawCircle(x0, y0, r, color);",
         "phase": "output",
         "desc": {
           "en": "Circle (Outline): Draws a hollow circle. • x0, y0: Center coordinate of the circle. • r: Radius in pixels. • color: Line color state.",
@@ -142,7 +171,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void fillCircle(int16_t x0, int16_t y0, int16_t r, uint8_t color)",
-        "call": "fillCircle(64, 32, 12, OLED_COLOR_WHITE);",
+        "call": "fillCircle(x0, y0, r, color);",
         "phase": "output",
         "desc": {
           "en": "Circle (Solid): Draws a filled circle. • x0, y0: Center coordinate of the circle. • r: Radius in pixels. • color: Fill color state.",
@@ -152,7 +181,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void drawTriangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t color)",
-        "call": "drawTriangle(64, 10, 44, 50, 84, 50, OLED_COLOR_WHITE);",
+        "call": "drawTriangle(x0, y0, x1, y1, x2, y2, color);",
         "phase": "output",
         "desc": {
           "en": "Triangle (Outline): Draws a hollow triangle. • x0, y0: First point. • x1, y1: Second point. • x2, y2: Third point. • color: Line color state.",
@@ -162,7 +191,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void fillTriangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t color)",
-        "call": "fillTriangle(64, 10, 44, 50, 84, 50, OLED_COLOR_WHITE);",
+        "call": "fillTriangle(x0, y0, x1, y1, x2, y2, color);",
         "phase": "output",
         "desc": {
           "en": "Triangle (Solid): Draws a filled triangle. • x0, y0: First point. • x1, y1: Second point. • x2, y2: Third point. • color: Fill color state.",
@@ -172,7 +201,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setCursor(int16_t x, int16_t y)",
-        "call": "setCursor(0, 0);",
+        "call": "setCursor(x, y);",
         "phase": "output",
         "desc": {
           "en": "Position: Sets the starting coordinate. • x: Horizontal starting point (left edge of text). • y: Vertical starting point (top edge of text).",
@@ -181,18 +210,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void printChar(char c, uint8_t color, uint8_t size)",
-        "call": "printChar('A', OLED_COLOR_WHITE, OLED_TEXT_NORMAL);",
-        "phase": "output",
-        "desc": {
-          "en": "Write Character: Renders a single character. • c: The character to print (e.g., 'A'). • color: Character color state. • size: Text scaling multiplier. (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
-          "de": "Zeichen schreiben: Zeichnet ein einzelnes Zeichen. • c: Zeichen (z. B. 'A'). • color: Zeichenfarbe. • size: Textgröße (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
-          "sq": "Shkruaj Karakter: Vizaton një karakter të vetëm. • c: Karakteri (p.sh. 'A'). • color: Ngjyra. • size: Madhësia (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE)."
-        }
-      },
-      {
         "sig": "void printText(const char* text, uint8_t color, uint8_t size)",
-        "call": "printText(\"HELLO\", OLED_COLOR_WHITE, OLED_TEXT_NORMAL);",
+        "call": "printText(text, color, size);",
         "phase": "output",
         "desc": {
           "en": "Write String: Renders text. • text: The string to print (e.g., \"HELLO\"). • color: Text color state. • size: Text scaling multiplier (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
@@ -201,28 +220,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void printInt(long value, uint8_t color, uint8_t size)",
-        "call": "printInt(value, OLED_COLOR_WHITE, OLED_TEXT_NORMAL);",
+        "sig": "void printChar(char c, uint8_t color, uint8_t size)",
+        "call": "printChar(c, color, size);",
         "phase": "output",
         "desc": {
-          "en": "Write Integer: Renders a whole number. • value: The number to print. • color: Character color state. • size: Text scaling multiplier. (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
-          "de": "Ganzzahl schreiben: Zeichnet eine ganze Zahl. • value: Zahl. • color: Textfarbe. • size: Textgröße (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
-          "sq": "Shkruaj Numër të Plotë: Vizaton një numër të plotë. • value: Numri. • color: Ngjyra. • size: Madhësia (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE)."
+          "en": "Write Character: Renders a single character. • c: The character to print (e.g., 'A'). • color: Character color state. • size: Text scaling multiplier. (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
+          "de": "Zeichen schreiben: Zeichnet ein einzelnes Zeichen. • c: Zeichen (z. B. 'A'). • color: Zeichenfarbe. • size: Textgröße (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
+          "sq": "Shkruaj Karakter: Vizaton një karakter të vetëm. • c: Karakteri (p.sh. 'A'). • color: Ngjyra. • size: Madhësia (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE)."
         }
       },
       {
-        "sig": "void printFloat(float value, uint8_t decimalPlaces, uint8_t color, uint8_t size)",
-        "call": "printFloat(value, 1, OLED_COLOR_WHITE, OLED_TEXT_NORMAL);",
-        "phase": "output",
-        "desc": {
-          "en": "Write Decimal: Renders a floating-point number. • value: The decimal number to print. • decimalPlaces: Number of decimal places. • color: Character color state. • size: Text scaling multiplier. (OLED_TEXT_NORMAL, OLED_TEXT_LARGE, OLED_TEXT_HUGE).",
-          "de": "Kommazahl schreiben: Zeichnet eine Fließkommazahl. • value: Kommazahl. • decimalPlaces: Anzahl Nachkommastellen. • color: Textfarbe. • size: Textgröße.",
-          "sq": "Shkruaj Numër Dhjetor: Vizaton një numër dhjetor. • value: Numri dhjetor. • decimalPlaces: Shifrat pas presjes. • color: Ngjyra. • size: Madhësia."
-        }
-      },
-      {
-        "sig": "void drawBitmap(int16_t x, int16_t y, const uint8_t *bitmap, int16_t w, int16_t h, uint8_t color)",
-        "call": "drawBitmap(56, 24, icon, 16, 16, OLED_COLOR_WHITE);",
+        "sig": "void drawBitmap(int16_t x, int16_t y, const uint8_t* bitmap, int16_t w, int16_t h, uint8_t color)",
+        "call": "drawBitmap(x, y, bitmap, w, h, color);",
         "phase": "output",
         "desc": {
           "en": "Image: Renders a 1-bit array stored in PROGMEM. • x, y: Top-left corner coordinate. • bitmap: The name of the byte array. • w: Width of the graphic in pixels. • h: Height of the graphic in pixels. • color: Color to draw the ON pixels.",
@@ -231,103 +240,33 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "CURRENT_WIDTH",
-        "call": "CURRENT_WIDTH",
-        "phase": "config",
+        "sig": "void startScrollRight(uint8_t startPage, uint8_t endPage)",
+        "call": "startScrollRight(startPage, endPage);",
+        "phase": "loop",
         "desc": {
-          "en": "128 or 64 depending on the current screen orientation.",
-          "de": "128 oder 64 je nach aktueller Display-Ausrichtung.",
-          "sq": "128 ose 64 në varësi të orientimit aktual të ekranit."
+          "en": "Starts hardware horizontal scrolling to the right across the given page range.",
+          "de": "Startet Hardware-Scrollen nach rechts im angegebenen Seitenbereich.",
+          "sq": "Nis lëvizjen horizontale djathtas në faqet e dhëna."
         }
       },
       {
-        "sig": "CURRENT_HEIGHT",
-        "call": "CURRENT_HEIGHT",
-        "phase": "config",
+        "sig": "void startScrollLeft(uint8_t startPage, uint8_t endPage)",
+        "call": "startScrollLeft(startPage, endPage);",
+        "phase": "loop",
         "desc": {
-          "en": "128 or 64 depending on the current screen orientation.",
-          "de": "128 oder 64 je nach aktueller Display-Ausrichtung.",
-          "sq": "128 ose 64 në varësi të orientimit aktual të ekranit."
+          "en": "Starts hardware horizontal scrolling to the left across the given page range.",
+          "de": "Startet Hardware-Scrollen nach links im angegebenen Seitenbereich.",
+          "sq": "Nis lëvizjen horizontale majtas në faqet e dhëna."
         }
       },
       {
-        "sig": "OLED_PCT_X(percent)",
-        "call": "OLED_PCT_X(50)",
-        "phase": "config",
+        "sig": "void stopScroll()",
+        "call": "stopScroll();",
+        "phase": "loop",
         "desc": {
-          "en": "Calculate: Returns the exact X pixel coordinate at a given percentage of screen width. • percent: Integer from 0 to 100.",
-          "de": "Berechnen: Liefert die exakte X-Pixelkoordinate bei einem Prozentwert der Bildschirmbreite. • percent: Ganzzahl von 0 bis 100.",
-          "sq": "Llogarit: Kthen koordinatën e saktë X në piksel për një përqindje të gjerësisë së ekranit. • percent: 0 deri 100."
-        }
-      },
-      {
-        "sig": "OLED_PCT_Y(percent)",
-        "call": "OLED_PCT_Y(50)",
-        "phase": "config",
-        "desc": {
-          "en": "Calculate: Returns the exact Y pixel coordinate at a given percentage of screen height. • percent: Integer from 0 to 100.",
-          "de": "Berechnen: Liefert die exakte Y-Pixelkoordinate bei einem Prozentwert der Bildschirmhöhe. • percent: Ganzzahl von 0 bis 100.",
-          "sq": "Llogarit: Kthen koordinatën e saktë Y në piksel për një përqindje të lartësisë së ekranit. • percent: 0 deri 100."
-        }
-      },
-      {
-        "sig": "OLED_TEXT_WIDTH(charCount, size)",
-        "call": "OLED_TEXT_WIDTH(5, OLED_TEXT_NORMAL)",
-        "phase": "config",
-        "desc": {
-          "en": "Calculate: Returns the total horizontal pixel width of a text string based on the 6-pixel character footprint. • charCount: Total number of characters in your string. • size: The text size multiplier used.",
-          "de": "Berechnen: Liefert die Gesamtbreite eines Textes in Pixeln (Basis 6 px pro Zeichen). • charCount: Zeichenanzahl. • size: Textgrößen-Faktor.",
-          "sq": "Llogarit: Kthen gjerësinë totale në piksel të tekstit (bazuar në 6 piksel për karakter). • charCount: Numri i karaktereve. • size: Madhësia."
-        }
-      },
-      {
-        "sig": "OLED_TEXT_HEIGHT(size)",
-        "call": "OLED_TEXT_HEIGHT(OLED_TEXT_NORMAL)",
-        "phase": "config",
-        "desc": {
-          "en": "Calculate: Returns the total vertical pixel height of a text string based on the 8-pixel character footprint. • size: The text size multiplier used.",
-          "de": "Berechnen: Liefert die Gesamthöhe eines Textes in Pixeln (Basis 8 px). • size: Textgrößen-Faktor.",
-          "sq": "Llogarit: Kthen lartësinë totale në piksel të tekstit (bazuar në 8 piksel). • size: Madhësia."
-        }
-      },
-      {
-        "sig": "OLED_ALIGN_CENTER_X(charCount, size)",
-        "call": "OLED_ALIGN_CENTER_X(5, OLED_TEXT_NORMAL)",
-        "phase": "config",
-        "desc": {
-          "en": "Position: Calculates the X-coordinate to center text horizontally. • charCount: Total number of characters in your string. • size: The text size multiplier used.",
-          "de": "Position: Berechnet die X-Koordinate zum horizontalen Zentrieren von Text. • charCount: Zeichenanzahl. • size: Textgrößen-Faktor.",
-          "sq": "Pozicioni: Llogarit koordinatën X për qendërzimin horizontal të tekstit. • charCount: Numri i karaktereve. • size: Madhësia."
-        }
-      },
-      {
-        "sig": "OLED_ALIGN_RIGHT_X(charCount, size)",
-        "call": "OLED_ALIGN_RIGHT_X(5, OLED_TEXT_NORMAL)",
-        "phase": "config",
-        "desc": {
-          "en": "Position: Calculates the X-coordinate needed to flush-right align text against pixel 127. • charCount: Total number of characters in your string. • size: The text size multiplier used.",
-          "de": "Position: Berechnet die X-Koordinate für rechtsbündigen Text am rechten Rand (Pixel 127). • charCount: Zeichenanzahl. • size: Textgrößen-Faktor.",
-          "sq": "Pozicioni: Llogarit koordinatën X për rreshtim djathtas te pikseli 127. • charCount: Numri i karaktereve. • size: Madhësia."
-        }
-      },
-      {
-        "sig": "OLED_ALIGN_CENTER_Y(size)",
-        "call": "OLED_ALIGN_CENTER_Y(OLED_TEXT_NORMAL)",
-        "phase": "config",
-        "desc": {
-          "en": "Position: Calculates the exact Y-coordinate to center text vertically on the screen. • size: The text size multiplier used.",
-          "de": "Position: Berechnet die exakte Y-Koordinate zum vertikalen Zentrieren von Text. • size: Textgrößen-Faktor.",
-          "sq": "Pozicioni: Llogarit koordinatën e saktë Y për qendërzimin vertikal të tekstit. • size: Madhësia."
-        }
-      },
-      {
-        "sig": "OLED_ALIGN_BOTTOM_Y(size)",
-        "call": "OLED_ALIGN_BOTTOM_Y(OLED_TEXT_NORMAL)",
-        "phase": "config",
-        "desc": {
-          "en": "Position: Calculates the Y-coordinate to flush-bottom align text so the letters rest on the bottom edge (pixel 63). • size: The text size multiplier used.",
-          "de": "Position: Berechnet die Y-Koordinate für Text bündig am unteren Rand (Pixel 63). • size: Textgrößen-Faktor.",
-          "sq": "Pozicioni: Llogarit koordinatën Y për rreshtim në fund (pikseli 63). • size: Madhësia."
+          "en": "Stops active hardware display scrolling.",
+          "de": "Stoppt aktives Hardware-Scrollen auf dem Display.",
+          "sq": "Ndalon lëvizjen aktive harduerike në ekran."
         }
       },
       {
@@ -361,7 +300,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     "functions": [
       {
         "sig": "void initGrid(uint8_t rows, uint8_t cols, int16_t cellW, int16_t cellH, int16_t offsetX, int16_t offsetY, uint8_t* memoryPointer)",
-        "call": "initGrid(3, 3, 20, 20, 34, 2, gameMemory);",
+        "call": "initGrid(rows, cols, cellW, cellH, offsetX, offsetY, memoryPointer);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Binds your parameters and memory array to the engine. • rows, cols: Grid dimensions. • cellW, cellH: Width and height of a single cell in pixels. • offsetX, offsetY: Starting absolute pixel of the entire grid (Top-Left). • memoryPointer: The name of your GRID_MEM_SIZE array.",
@@ -371,7 +310,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void attachGridRender(GridRenderCallback callback)",
-        "call": "attachGridRender(drawPieces);",
+        "call": "attachGridRender(callback);",
         "phase": "setup",
         "desc": {
           "en": "Hook: Connects your custom piece-drawing function to the engine. • callback: The name of your custom function.",
@@ -380,8 +319,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachCursorRender(GridCursorCallback callback)",
-        "call": "attachCursorRender(drawCursor);",
+        "sig": "void attachGridCursorRender(GridCursorCallback callback)",
+        "call": "attachGridCursorRender(callback);",
         "phase": "setup",
         "desc": {
           "en": "Hook: Connects your custom UI cursor-drawing function to the engine. • callback: The name of your custom function.",
@@ -401,7 +340,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setGridCell(uint8_t row, uint8_t col, uint8_t state)",
-        "call": "setGridCell(row, col, 1);",
+        "call": "setGridCell(row, col, state);",
         "phase": "output",
         "desc": {
           "en": "Write: Changes the value of a specific cell. • row, col: Target coordinates. • state: An integer between 0 and 15.",
@@ -411,7 +350,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "uint8_t getGridCell(uint8_t row, uint8_t col)",
-        "call": "uint8_t val = getGridCell(row, col);",
+        "call": "getGridCell(row, col);",
         "phase": "input",
         "desc": {
           "en": "Read: Returns the current state of a cell. • Returns: 0 if empty, or 1 to 15.",
@@ -420,8 +359,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void enableCursor(bool enable)",
-        "call": "enableCursor(true);",
+        "sig": "void setGridCursorEnabled(bool enable)",
+        "call": "setGridCursorEnabled(enable);",
         "phase": "config",
         "desc": {
           "en": "Visibility: Turns the cursor rendering on or off. • enable: true to show, false to hide.",
@@ -430,8 +369,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setCursorPos(uint8_t row, uint8_t col)",
-        "call": "setCursorPos(0, 0);",
+        "sig": "void setGridCursor(uint8_t row, uint8_t col)",
+        "call": "setGridCursor(row, col);",
         "phase": "output",
         "desc": {
           "en": "Teleport: Instantly moves the cursor to a specific cell. • row, col: The target coordinates.",
@@ -440,8 +379,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void moveCursor(int8_t deltaRow, int8_t deltaCol)",
-        "call": "moveCursor(-1, 0);",
+        "sig": "void moveGridCursor(int8_t deltaRow, int8_t deltaCol)",
+        "call": "moveGridCursor(deltaRow, deltaCol);",
         "phase": "input",
         "desc": {
           "en": "Navigate: Moves the cursor relative to its current position (e.g., -1, 0 moves UP). Automatically constrained by grid edges. • deltaRow, deltaCol: The amount to move by.",
@@ -450,8 +389,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t getCursorRow()",
-        "call": "uint8_t row = getCursorRow();",
+        "sig": "uint8_t getGridCursorRow()",
+        "call": "getGridCursorRow();",
         "phase": "input",
         "desc": {
           "en": "Location: Returns the current row of the cursor.",
@@ -460,8 +399,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t getCursorCol()",
-        "call": "uint8_t col = getCursorCol();",
+        "sig": "uint8_t getGridCursorCol()",
+        "call": "getGridCursorCol();",
         "phase": "input",
         "desc": {
           "en": "Location: Returns the current column of the cursor.",
@@ -522,8 +461,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getJoystickXValue()",
-        "call": "int joyX = getJoystickXValue();",
+        "sig": "uint16_t getJoystickXRaw()",
+        "call": "getJoystickXRaw();",
+        "phase": "loop",
+        "desc": {
+          "en": "Reads the raw 10-bit ADC value (0..1023) of the joystick X axis.",
+          "de": "Liest den rohen 10-Bit-ADC-Wert (0..1023) der Joystick-X-Achse.",
+          "sq": "Lexon vlerën e papërpunuar ADC (0..1023) të boshtit X."
+        }
+      },
+      {
+        "sig": "int16_t getJoystickXValue()",
+        "call": "getJoystickXValue();",
         "phase": "input",
         "desc": {
           "en": "Description: Gets the position of the X-axis (horizontal). Returns: A value from -512 (left) and +511 (right).",
@@ -532,8 +481,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getJoystickYValue()",
-        "call": "int joyY = getJoystickYValue();",
+        "sig": "uint16_t getJoystickYRaw()",
+        "call": "getJoystickYRaw();",
+        "phase": "loop",
+        "desc": {
+          "en": "Reads the raw 10-bit ADC value (0..1023) of the joystick Y axis.",
+          "de": "Liest den rohen 10-Bit-ADC-Wert (0..1023) der Joystick-Y-Achse.",
+          "sq": "Lexon vlerën e papërpunuar ADC (0..1023) të boshtit Y."
+        }
+      },
+      {
+        "sig": "int16_t getJoystickYValue()",
+        "call": "getJoystickYValue();",
         "phase": "input",
         "desc": {
           "en": "Description: Gets the position of the Y-axis (vertical). Returns: A value from -512 (Down) and +511 (Up).",
@@ -542,8 +501,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "joystickState getJoystickState()",
-        "call": "joystickState js = getJoystickState();",
+        "sig": "JoystickDirection getJoystickDirection()",
+        "call": "getJoystickDirection();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the discrete 8-way or center joystick direction enum.",
+          "de": "Gibt die diskrete Richtung des Joysticks als Enum zurück.",
+          "sq": "Kthen drejtimin diskret të joystick-ut si enum."
+        }
+      },
+      {
+        "sig": "JoystickState getJoystickState()",
+        "call": "getJoystickState();",
         "phase": "input",
         "desc": {
           "en": "Read Everything: The \"All-in-One\" function. Returns: A joystickState structure containing both .direction and .intensity calculated for you.",
@@ -569,8 +538,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void ledOn(byte intensity)",
-        "call": "ledOn(100);",
+        "sig": "void setLed(uint8_t brightness)",
+        "call": "setLed(brightness);",
         "phase": "output",
         "desc": {
           "en": "Turn On: sets the brightness. • intensity is a number from 0 (OFF) to 100 (max brightness). (Note: The library maps this 0-100 input to the technical 0-255 PWM value automatically).",
@@ -579,8 +548,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void ledOff()",
-        "call": "ledOff();",
+        "sig": "void setLedOff()",
+        "call": "setLedOff();",
         "phase": "output",
         "desc": {
           "en": "Turn Off: Switches the LED off. It is the same as ledOn(0).",
@@ -589,8 +558,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void ledFadeIn(byte final, int duration)",
-        "call": "ledFadeIn(100, 1000);",
+        "sig": "void fadeLedInBlocking(uint8_t brightness, uint16_t durationMs)",
+        "call": "fadeLedInBlocking(brightness, durationMs);",
         "phase": "output",
         "desc": {
           "en": "Animation: smoothly brightens the LED. • final is the target brightness (0-100) • duration is time in milliseconds (e.g., 1000 = 1s).",
@@ -599,8 +568,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void ledFadeOut(byte start, int duration)",
-        "call": "ledFadeOut(100, 1000);",
+        "sig": "void fadeLedOutBlocking(uint8_t brightness, uint16_t durationMs)",
+        "call": "fadeLedOutBlocking(brightness, durationMs);",
         "phase": "output",
         "desc": {
           "en": "Animation: Smoothly dims the LED to darkness. • start is the starting brightness (0-100) • duration is time in ms.",
@@ -626,8 +595,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getPotentiometerRaw()",
-        "call": "int raw = getPotentiometerRaw();",
+        "sig": "uint16_t getPotentiometerRaw()",
+        "call": "getPotentiometerRaw();",
         "phase": "input",
         "desc": {
           "en": "Read Raw Value: Returns the precise position of the knob. Returns: An integer between 0 (Min) and 1023 (Max).",
@@ -636,8 +605,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getPotentiometerValue()",
-        "call": "int pot = getPotentiometerValue();",
+        "sig": "uint8_t getPotentiometerValue()",
+        "call": "getPotentiometerValue();",
         "phase": "input",
         "desc": {
           "en": "Read Percentage: Returns the position as a simple percentage. Returns: An integer between 0 and 100. (Useful for things like screen brightness or volume).",
@@ -664,7 +633,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool isButtonStartPressed()",
-        "call": "if (isButtonStartPressed()) { /* held */ }",
+        "call": "isButtonStartPressed();",
         "phase": "input",
         "desc": {
           "en": "Polling Method: Returns true if the button is currently held down, false otherwise.",
@@ -673,8 +642,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void pollStartButton()",
-        "call": "pollStartButton();",
+        "sig": "void updateButtonStart()",
+        "call": "updateButtonStart();",
         "phase": "service",
         "desc": {
           "en": "The Manager: Checks hardware, filters noise, and triggers events. Must be called continuously in loop() for Method B to work.",
@@ -683,8 +652,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachButtonStartClick(func)",
-        "call": "attachButtonStartClick(onStartClicked);",
+        "sig": "void attachButtonStartClick(ButtonCallback callback)",
+        "call": "attachButtonStartClick(callback);",
         "phase": "setup",
         "desc": {
           "en": "Event Setup: Registers func to run on a Single Click.",
@@ -693,8 +662,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachButtonStartDoubleClick(func)",
-        "call": "attachButtonStartDoubleClick(onStartDoubleClicked);",
+        "sig": "void attachButtonStartDoubleClick(ButtonCallback callback)",
+        "call": "attachButtonStartDoubleClick(callback);",
         "phase": "setup",
         "desc": {
           "en": "Event Setup: Registers func to run on a Double Click.",
@@ -703,13 +672,23 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachButtonStartLongPressed(func)",
-        "call": "attachButtonStartLongPressed(onStartLongPressed);",
+        "sig": "void attachButtonStartLongPressed(ButtonCallback callback)",
+        "call": "attachButtonStartLongPressed(callback);",
         "phase": "setup",
         "desc": {
           "en": "Event Setup: Registers func to run when the button is long-pressed.",
           "de": "Event-Setup: Registriert func für langes Gedrückthalten des Tasters.",
           "sq": "Setup Ngjarjeje: Regjistron func për mbajtje të gjatë të butonit."
+        }
+      },
+      {
+        "sig": "void attachButtonStartLongReleased(ButtonCallback callback)",
+        "call": "attachButtonStartLongReleased(callback);",
+        "phase": "setup",
+        "desc": {
+          "en": "Registers a callback triggered when the START button is released after a long press.",
+          "de": "Registriert einen Callback beim Loslassen nach langem Drücken von START.",
+          "sq": "Regjistron funksionin kur lëshohet butoni START pas shtypjes së gjatë."
         }
       }
     ]
@@ -731,7 +710,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool isButtonSelectPressed()",
-        "call": "if (isButtonSelectPressed()) { /* held */ }",
+        "call": "isButtonSelectPressed();",
         "phase": "input",
         "desc": {
           "en": "Polling Method: Returns true if the button is currently held down, false otherwise.",
@@ -740,8 +719,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void pollSelectButton()",
-        "call": "pollSelectButton();",
+        "sig": "void updateButtonSelect()",
+        "call": "updateButtonSelect();",
         "phase": "service",
         "desc": {
           "en": "The Manager: Checks hardware, filters noise, and triggers events. Must be called continuously in loop() for Method B to work.",
@@ -750,8 +729,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachButtonSelectClick(func)",
-        "call": "attachButtonSelectClick(onSelectClicked);",
+        "sig": "void attachButtonSelectClick(ButtonCallback callback)",
+        "call": "attachButtonSelectClick(callback);",
         "phase": "setup",
         "desc": {
           "en": "Event Setup: Registers func to run on a Single Click.",
@@ -760,8 +739,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachButtonSelectDoubleClick(func)",
-        "call": "attachButtonSelectDoubleClick(onSelectDoubleClicked);",
+        "sig": "void attachButtonSelectDoubleClick(ButtonCallback callback)",
+        "call": "attachButtonSelectDoubleClick(callback);",
         "phase": "setup",
         "desc": {
           "en": "Event Setup: Registers func to run on a Double Click.",
@@ -770,13 +749,23 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void attachButtonSelectLongPressed(func)",
-        "call": "attachButtonSelectLongPressed(onSelectLongPressed);",
+        "sig": "void attachButtonSelectLongPressed(ButtonCallback callback)",
+        "call": "attachButtonSelectLongPressed(callback);",
         "phase": "setup",
         "desc": {
           "en": "Event Setup: Registers func to run when the button is long-pressed.",
           "de": "Event-Setup: Registriert func für langes Gedrückthalten des Tasters.",
           "sq": "Setup Ngjarjeje: Regjistron func për mbajtje të gjatë të butonit."
+        }
+      },
+      {
+        "sig": "void attachButtonSelectLongReleased(ButtonCallback callback)",
+        "call": "attachButtonSelectLongReleased(callback);",
+        "phase": "setup",
+        "desc": {
+          "en": "Registers a callback triggered when the SELECT button is released after a long press.",
+          "de": "Registriert einen Callback beim Loslassen nach langem Drücken von SELECT.",
+          "sq": "Regjistron funksionin kur lëshohet butoni SELECT pas shtypjes së gjatë."
         }
       }
     ]
@@ -797,18 +786,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void buzzerBeepBlocking(uint freq)",
-        "call": "buzzerBeepBlocking(440);",
-        "phase": "output",
-        "desc": {
-          "en": "Manual Tone: Starts playing a tone at a frequency (Hz) and keeps playing it forever until you turn it off. • freq: Frequency in Hertz (e.g., 440).",
-          "de": "Dauerton: Spielt einen Ton mit der angegebenen Frequenz (Hz), bis er ausgeschaltet wird. • freq: Frequenz in Hertz (z. B. 440).",
-          "sq": "Ton i Vazhdueshëm: Luan një ton në frekuencën (Hz) derisa ta fikësh. • freq: Frekuenca në Hertz (p.sh. 440)."
-        }
-      },
-      {
-        "sig": "void buzzerOff()",
-        "call": "buzzerOff();",
+        "sig": "void stopBuzzer()",
+        "call": "stopBuzzer();",
         "phase": "output",
         "desc": {
           "en": "Silence: Stops any currently playing tone immediately.",
@@ -817,8 +796,28 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void buzzerBeepNonBlocking(uint freq, ulong duration)",
-        "call": "buzzerBeepNonBlocking(1000, 120);",
+        "sig": "void updateBuzzer()",
+        "call": "updateBuzzer();",
+        "phase": "service",
+        "desc": {
+          "en": "Checks if it's time to play the next note. Must be called in loop() if using non-blocking melodies.",
+          "de": "Prüft, ob die nächste Note fällig ist. Muss in loop() aufgerufen werden, wenn nicht-blockierende Melodien laufen.",
+          "sq": "Kontrollon nëse është koha për notën tjetër. Duhet thirrur në loop() për melodi jo-bllokuese."
+        }
+      },
+      {
+        "sig": "void playBuzzerTone(uint16_t frequency)",
+        "call": "playBuzzerTone(frequency);",
+        "phase": "loop",
+        "desc": {
+          "en": "Starts a continuous tone at the given frequency in Hz until stopBuzzer() is called.",
+          "de": "Startet einen Dauerton mit der angegebenen Frequenz in Hz bis stopBuzzer().",
+          "sq": "Nis një ton të vazhdueshëm në frekuencën e dhënë (Hz) deri te stopBuzzer()."
+        }
+      },
+      {
+        "sig": "void playBuzzerBeep(uint16_t frequency, uint16_t durationMs)",
+        "call": "playBuzzerBeep(frequency, durationMs);",
         "phase": "output",
         "desc": {
           "en": "Timed Beep: Plays a tone for a set time, then stops. • freq: Frequency in Hz. • duration: Time in milliseconds.",
@@ -827,8 +826,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void buzzerMelodyBlocking(uint notes[], uint durations[], byte length)",
-        "call": "buzzerMelodyBlocking(notes, durations, len);",
+        "sig": "void playBuzzerBeepBlocking(uint16_t frequency, uint16_t durationMs)",
+        "call": "playBuzzerBeepBlocking(frequency, durationMs);",
+        "phase": "output",
+        "desc": {
+          "en": "Manual Tone: Starts playing a tone at a frequency (Hz) and keeps playing it forever until you turn it off. • freq: Frequency in Hertz (e.g., 440).",
+          "de": "Dauerton: Spielt einen Ton mit der angegebenen Frequenz (Hz), bis er ausgeschaltet wird. • freq: Frequenz in Hertz (z. B. 440).",
+          "sq": "Ton i Vazhdueshëm: Luan një ton në frekuencën (Hz) derisa ta fikësh. • freq: Frekuenca në Hertz (p.sh. 440)."
+        }
+      },
+      {
+        "sig": "void playBuzzerMelodyBlocking(const uint16_t* notes, const uint16_t* durations, uint8_t length)",
+        "call": "playBuzzerMelodyBlocking(notes, durations, length);",
         "phase": "output",
         "desc": {
           "en": "Play Song (Wait): Plays a full melody. The processor freezes until the song is done. • notes: Array of note frequencies. • durations: Array of note lengths (4=quarter, etc.).",
@@ -837,8 +846,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void buzzerMelodyNonBlocking(uint notes[], uint durations[], byte length)",
-        "call": "buzzerMelodyNonBlocking(notes, durations, len);",
+        "sig": "void playBuzzerMelody(const uint16_t* notes, const uint16_t* durations, uint8_t length)",
+        "call": "playBuzzerMelody(notes, durations, length);",
         "phase": "output",
         "desc": {
           "en": "Play Song (Background): Plays a melody. The processor continues running your other code. (Requires updateMelody() in loop).",
@@ -847,13 +856,13 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void updateMelody()",
-        "call": "updateMelody();",
-        "phase": "service",
+        "sig": "bool isBuzzerPlaying()",
+        "call": "isBuzzerPlaying();",
+        "phase": "loop",
         "desc": {
-          "en": "Checks if it's time to play the next note. Must be called in loop() if using non-blocking melodies.",
-          "de": "Prüft, ob die nächste Note fällig ist. Muss in loop() aufgerufen werden, wenn nicht-blockierende Melodien laufen.",
-          "sq": "Kontrollon nëse është koha për notën tjetër. Duhet thirrur në loop() për melodi jo-bllokuese."
+          "en": "Returns true while a non-blocking beep or melody is currently active.",
+          "de": "Gibt true zurück, solange ein nicht-blockierender Ton oder eine Melodie läuft.",
+          "sq": "Kthen true sa kohë një ton ose melodi jo-bllokuese është aktive."
         }
       }
     ]
@@ -874,8 +883,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getDistanceMM()",
-        "call": "int distMM = getDistanceMM();",
+        "sig": "int16_t getDistanceMM()",
+        "call": "getDistanceMM();",
         "phase": "input",
         "desc": {
           "en": "Measure: Triggers a pulse, waits for the echo, and calculates the distance. Returns: The distance to the object in millimeters (mm) as an integer.",
@@ -886,12 +895,12 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "bmp280": {
-    "header": "kcomp_BMP280.h",
+    "header": "kcomp_bmp280.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "bool initBMP280()",
+        "sig": "bool initBMP280(uint8_t address = BMP280_ADDR_DEFAULT)",
         "call": "if (!initBMP280()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -902,7 +911,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getBMP280Temperature()",
-        "call": "float tempC = getBMP280Temperature();",
+        "call": "getBMP280Temperature();",
         "phase": "input",
         "desc": {
           "en": "Read Temp: Returns temperature in °C.",
@@ -912,7 +921,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getBMP280Pressure()",
-        "call": "float pressurePa = getBMP280Pressure();",
+        "call": "getBMP280Pressure();",
         "phase": "input",
         "desc": {
           "en": "Read Pressure: Returns absolute pressure in Pa. Divide by 100 to get hPa (hectopascals).",
@@ -921,8 +930,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "float getBMP280Altitude(float seaLevel)",
-        "call": "float altM = getBMP280Altitude(1013.25f);",
+        "sig": "float getBMP280Altitude(float seaLevelhPa = 1013.25f)",
+        "call": "getBMP280Altitude();",
         "phase": "input",
         "desc": {
           "en": "Read Altitude: Calculates height in m. • seaLevel: Pressure at sea level (usually ~1013.25 hPa).",
@@ -933,13 +942,13 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "aht10": {
-    "header": "kcomp_AHT10.h",
+    "header": "kcomp_aht10.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "void initAHT10()",
-        "call": "initAHT10();",
+        "sig": "bool initAHT10(uint8_t address = AHT10_ADDR_DEFAULT)",
+        "call": "if (!initAHT10()) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the I2C bus and sends a Calibration Command. Must be called once in setup().",
@@ -948,8 +957,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
+        "sig": "bool resetAHT10()",
+        "call": "resetAHT10();",
+        "phase": "config",
+        "desc": {
+          "en": "Reset: Performs a \"Soft Reset\" to reboot the sensor.",
+          "de": "Reset: Führt einen „Soft Reset“ zum Neustart des Sensors durch.",
+          "sq": "Reset: Kryen një „Soft Reset“ për të rinisur sensorin."
+        }
+      },
+      {
         "sig": "float getAHT10Temperature()",
-        "call": "float tempC = getAHT10Temperature();",
+        "call": "getAHT10Temperature();",
         "phase": "input",
         "desc": {
           "en": "Read Temp: Returns the current temperature in °C as a decimal number.",
@@ -959,33 +978,23 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getAHT10Humidity()",
-        "call": "float hum = getAHT10Humidity();",
+        "call": "getAHT10Humidity();",
         "phase": "input",
         "desc": {
           "en": "Read Humidity: Returns the current relative humidity in %.",
           "de": "Luftfeuchte lesen: Liefert die aktuelle relative Luftfeuchtigkeit in %.",
           "sq": "Lexo Lagështinë: Kthen lagështinë relative aktuale në %."
         }
-      },
-      {
-        "sig": "void resetAHT10()",
-        "call": "resetAHT10();",
-        "phase": "config",
-        "desc": {
-          "en": "Reset: Performs a \"Soft Reset\" to reboot the sensor.",
-          "de": "Reset: Führt einen „Soft Reset“ zum Neustart des Sensors durch.",
-          "sq": "Reset: Kryen një „Soft Reset“ për të rinisur sensorin."
-        }
       }
     ]
   },
   "max30102": {
-    "header": "kcomp_MAX30102.h",
+    "header": "kcomp_max30102.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "bool initMAX30102()",
+        "sig": "bool initMAX30102(uint8_t address = MAX30102_I2C_ADDR)",
         "call": "if (!initMAX30102()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -995,8 +1004,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void updateVitalSigns()",
-        "call": "updateVitalSigns();",
+        "sig": "void updateMAX30102()",
+        "call": "updateMAX30102();",
         "phase": "service",
         "desc": {
           "en": "The Worker: CRITICAL! Call this in your loop() as often as possible. If you don't call this, the math stops working.",
@@ -1005,8 +1014,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getHeartRate()",
-        "call": "int bpm = getHeartRate();",
+        "sig": "uint16_t getMAX30102HeartRate()",
+        "call": "getMAX30102HeartRate();",
         "phase": "input",
         "desc": {
           "en": "Read BPM: Returns your heart rate. Returns 0 if no finger is detected.",
@@ -1015,19 +1024,29 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getSPO2()",
-        "call": "int spo2 = getSPO2();",
+        "sig": "uint8_t getMAX30102SpO2()",
+        "call": "getMAX30102SpO2();",
         "phase": "input",
         "desc": {
           "en": "Read Oxygen: Returns the percentage of oxygen in your blood.",
           "de": "Sauerstoff lesen: Liefert die Blutsauerstoffsättigung (SpO2) in Prozent.",
           "sq": "Lexo Oksigjenin: Kthen përqindjen e oksigjenit në gjak (SpO2)."
         }
+      },
+      {
+        "sig": "void resetMAX30102()",
+        "call": "resetMAX30102();",
+        "phase": "config",
+        "desc": {
+          "en": "Performs a software reset of the MAX30102 sensor and internal pulse filters.",
+          "de": "Führt einen Software-Reset des MAX30102 und der internen Pulsfilter durch.",
+          "sq": "Kryen një rivendosje softuerike të MAX30102 dhe filtrave të pulsit."
+        }
       }
     ]
   },
   "gy302": {
-    "header": "kcomp_GY302.h",
+    "header": "kcomp_gy302.h",
     "verified": true,
     "macros": [
       "GY302_MODE_NORMAL",
@@ -1036,7 +1055,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initGY302()",
+        "sig": "bool initGY302(uint8_t address = GY302_ADDR_DEFAULT)",
         "call": "if (!initGY302()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1047,7 +1066,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getGY302Lux()",
-        "call": "float lux = getGY302Lux();",
+        "call": "getGY302Lux();",
         "phase": "input",
         "desc": {
           "en": "Read Lux: Returns the current light level in Lux as a decimal. Returns -1.0 if the reading failed.",
@@ -1057,7 +1076,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setGY302Mode(GY302Mode mode)",
-        "call": "setGY302Mode(GY302_MODE_NORMAL);",
+        "call": "setGY302Mode(mode);",
         "phase": "config",
         "desc": {
           "en": "Change Resolution/Speed: Changes the active measurement mode of the sensor. Accepts: • GY302_MODE_NORMAL: 1 Lux precision, ~120ms measurement time. • GY302_MODE_HIGH: 0.5 Lux precision for dark environments, ~120ms measurement time. • GY302_MODE_FAST: 4 Lux precision, ~16ms measurement time for quick updates.",
@@ -1068,7 +1087,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "paj7620u2": {
-    "header": "kcomp_PAJ7620U2.h",
+    "header": "kcomp_paj7620.h",
     "verified": true,
     "macros": [
       "GESTURE_NONE",
@@ -1084,7 +1103,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initPAJ7620()",
+        "sig": "bool initPAJ7620(uint8_t address = PAJ7620_I2C_ADDR)",
         "call": "if (!initPAJ7620()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1094,8 +1113,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
+        "sig": "bool updatePAJ7620()",
+        "call": "updatePAJ7620();",
+        "phase": "loop",
+        "desc": {
+          "en": "Polls the PAJ7620U2 sensor in loop() and returns true when a new gesture is latched.",
+          "de": "Fragt den PAJ7620U2 in loop() ab und liefert true bei einer neu erkannten Geste.",
+          "sq": "Kontrollon sensorin PAJ7620U2 në loop() dhe kthen true kur zbulohet një gjest i ri."
+        }
+      },
+      {
         "sig": "uint8_t getPAJ7620Gesture()",
-        "call": "uint8_t gesture = getPAJ7620Gesture();",
+        "call": "getPAJ7620Gesture();",
         "phase": "input",
         "desc": {
           "en": "Read: Returns the recognized gesture (e.g., GESTURE_LEFT).",
@@ -1105,7 +1134,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setPAJ7620FastMode(bool enable)",
-        "call": "setPAJ7620FastMode(true);",
+        "call": "setPAJ7620FastMode(enable);",
         "phase": "config",
         "desc": {
           "en": "Config: Pass true for 240fps rapid swipe detection, or false for standard 120fps tracking.",
@@ -1114,8 +1143,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setPAJ7620WaveTime(uint16_t cooldown_ms)",
-        "call": "setPAJ7620WaveTime(250);",
+        "sig": "void setPAJ7620CooldownMs(uint16_t cooldownMs)",
+        "call": "setPAJ7620CooldownMs(cooldownMs);",
         "phase": "config",
         "desc": {
           "en": "Config: Ignores new triggers for cooldown_ms milliseconds after a valid read to prevent rebound false positives. 250ms by default.",
@@ -1126,7 +1155,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "bmi160": {
-    "header": "kcomp_GYBMI160.h",
+    "header": "kcomp_bmi160.h",
     "verified": true,
     "macros": [],
     "fields": [
@@ -1142,7 +1171,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initBMI160()",
+        "sig": "bool initBMI160(uint8_t address = BMI160_ADDR_DEFAULT)",
         "call": "if (!initBMI160()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1152,8 +1181,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "BMI160Data readBMI160()",
-        "call": "BMI160Data data = readBMI160();",
+        "sig": "BMI160Data getBMI160Data()",
+        "call": "getBMI160Data();",
         "phase": "input",
         "desc": {
           "en": "Read: Returns the latest motion and angle data.",
@@ -1162,8 +1191,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void resetGyroZ()",
-        "call": "resetGyroZ();",
+        "sig": "void resetBMI160Yaw()",
+        "call": "resetBMI160Yaw();",
         "phase": "config",
         "desc": {
           "en": "Reset: Sets the Z-angle (Yaw) back to zero.",
@@ -1174,7 +1203,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "as7343": {
-    "header": "kcomp_AS7343.h",
+    "header": "kcomp_as7343.h",
     "verified": true,
     "macros": [],
     "fields": [
@@ -1195,7 +1224,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initAS7343()",
+        "sig": "bool initAS7343(uint8_t address = AS7343_I2C_ADDR)",
         "call": "if (!initAS7343()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1206,7 +1235,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool updateAS7343()",
-        "call": "if (updateAS7343()) { /* ready */ }",
+        "call": "updateAS7343();",
         "phase": "service",
         "desc": {
           "en": "The Worker: Tells the sensor to scan the light. Takes about ~150ms. Returns true when data is ready.",
@@ -1216,7 +1245,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "AS7343Data getAS7343Data()",
-        "call": "AS7343Data spec = getAS7343Data();",
+        "call": "getAS7343Data();",
         "phase": "input",
         "desc": {
           "en": "Returns the package of spectral data described above.",
@@ -1225,8 +1254,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setAS7343LED(bool enable, uint8_t mA)",
-        "call": "setAS7343LED(true, 4);",
+        "sig": "void setAS7343LED(bool enable, uint8_t current_mA = 10U)",
+        "call": "setAS7343LED(enable);",
         "phase": "config",
         "desc": {
           "en": "Config: Turns the onboard white LED on or off. • enable: true or false. • mA: Brightness from 4 to 10 (e.g., 4 is a safe default).",
@@ -1236,7 +1265,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setAS7343Gain(uint8_t gain_level)",
-        "call": "setAS7343Gain(6);",
+        "call": "setAS7343Gain(gain_level);",
         "phase": "config",
         "desc": {
           "en": "Config: Changes how sensitive the sensor is to light. • gain_level: 0 to 12. (e.g., 6 is a suitable default).",
@@ -1247,7 +1276,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "as7331": {
-    "header": "kcomp_AS7331.h",
+    "header": "kcomp_as7331.h",
     "verified": true,
     "macros": [
       "AS7331_GAIN_2048X",
@@ -1258,7 +1287,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initAS7331()",
+        "sig": "bool initAS7331(uint8_t address = AS7331_I2C_ADDR)",
         "call": "if (!initAS7331()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1269,7 +1298,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setAS7331Gain(uint8_t gainReg)",
-        "call": "setAS7331Gain(AS7331_GAIN_64X);",
+        "call": "setAS7331Gain(gainReg);",
         "phase": "config",
         "desc": {
           "en": "Set Sensitivity: Changes the sensor's hardware amplification. • gainReg: Use one of the built-in macros: AS7331_GAIN_2048X (Highest - Dark room), AS7331_GAIN_256X (High - Indoor), AS7331_GAIN_64X (Default - Mixed), AS7331_GAIN_16X (Low - Direct sunlight), AS7331_GAIN_1X (Lowest).",
@@ -1279,7 +1308,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getAS7331_UVA()",
-        "call": "float uva = getAS7331_UVA();",
+        "call": "getAS7331_UVA();",
         "phase": "input",
         "desc": {
           "en": "Read UV-A: UV-A intensity in µW/cm². (Passes through glass).",
@@ -1289,7 +1318,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getAS7331_UVB()",
-        "call": "float uvb = getAS7331_UVB();",
+        "call": "getAS7331_UVB();",
         "phase": "input",
         "desc": {
           "en": "Read UV-B: UV-B intensity in µW/cm². (Mostly blocked by glass).",
@@ -1299,18 +1328,48 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getAS7331_UVC()",
-        "call": "float uvc = getAS7331_UVC();",
+        "call": "getAS7331_UVC();",
         "phase": "input",
         "desc": {
           "en": "Read UV-C: UV-C intensity in µW/cm². (Blocked by the ozone layer).",
           "de": "UV-C lesen: UV-C-Intensität in µW/cm² (wird von der Ozonschicht blockiert).",
           "sq": "Lexo UV-C: Intensiteti UV-C në µW/cm² (bllokohet nga shtresa e ozonit)."
         }
+      },
+      {
+        "sig": "uint16_t getAS7331RawUVA()",
+        "call": "getAS7331RawUVA();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the raw 16-bit ADC count for the UV-A channel.",
+          "de": "Gibt den rohen 16-Bit-ADC-Zählwert für den UV-A-Kanal zurück.",
+          "sq": "Kthen vlerën e papërpunuar 16-bit ADC për kanalin UV-A."
+        }
+      },
+      {
+        "sig": "uint16_t getAS7331RawUVB()",
+        "call": "getAS7331RawUVB();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the raw 16-bit ADC count for the UV-B channel.",
+          "de": "Gibt den rohen 16-Bit-ADC-Zählwert für den UV-B-Kanal zurück.",
+          "sq": "Kthen vlerën e papërpunuar 16-bit ADC për kanalin UV-B."
+        }
+      },
+      {
+        "sig": "uint16_t getAS7331RawUVC()",
+        "call": "getAS7331RawUVC();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the raw 16-bit ADC count for the UV-C channel.",
+          "de": "Gibt den rohen 16-Bit-ADC-Zählwert für den UV-C-Kanal zurück.",
+          "sq": "Kthen vlerën e papërpunuar 16-bit ADC për kanalin UV-C."
+        }
       }
     ]
   },
   "sps30": {
-    "header": "kcomp_SPS30.h",
+    "header": "kcomp_sps30.h",
     "verified": true,
     "macros": [
       "SPS30_AQI_GOOD",
@@ -1331,7 +1390,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initSPS30()",
+        "sig": "bool initSPS30(uint8_t address = SPS30_I2C_ADDR)",
         "call": "if (!initSPS30()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1341,8 +1400,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "sps30_data_t readSPS30()",
-        "call": "sps30_data_t pm = readSPS30();",
+        "sig": "SPS30Data getSPS30Data()",
+        "call": "getSPS30Data();",
         "phase": "input",
         "desc": {
           "en": "Read Data: Asks the sensor for new data and returns the sps30_data_t struct described above.",
@@ -1351,8 +1410,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "SPS30_AQI_t getSPS30_AirQualityLevel()",
-        "call": "SPS30_AQI_t aqi = getSPS30_AirQualityLevel();",
+        "sig": "uint8_t getSPS30AirQualityLevel()",
+        "call": "getSPS30AirQualityLevel();",
         "phase": "input",
         "desc": {
           "en": "Smart AQI: Returns an enum representing the official US EPA air quality index (e.g., SPS30_AQI_GOOD).",
@@ -1361,8 +1420,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "SPS30_Source_t getSPS30_PollutionSource()",
-        "call": "SPS30_Source_t src = getSPS30_PollutionSource();",
+        "sig": "uint8_t getSPS30PollutionSource()",
+        "call": "getSPS30PollutionSource();",
         "phase": "input",
         "desc": {
           "en": "Smart Detective: Returns an enum guessing the pollution source (e.g., SPS30_SOURCE_COMBUSTION).",
@@ -1371,8 +1430,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t getSPS30_AirQualityScore()",
-        "call": "uint8_t score = getSPS30_AirQualityScore();",
+        "sig": "uint8_t getSPS30AirQualityScore()",
+        "call": "getSPS30AirQualityScore();",
         "phase": "input",
         "desc": {
           "en": "Clean Score: Returns a simple 0 (heavily polluted) to 100 (perfectly clean) integer score.",
@@ -1383,7 +1442,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "vl53l1x": {
-    "header": "kcomp_TOF400C.h",
+    "header": "kcomp_tof400c.h",
     "verified": true,
     "macros": [
       "TOF400C_MODE_SHORT",
@@ -1396,7 +1455,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initTOF400C()",
+        "sig": "bool initTOF400C(uint8_t address = TOF400C_I2C_ADDR)",
         "call": "if (!initTOF400C()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1406,8 +1465,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setTOF400CMode(TOF400C_Mode_t mode)",
-        "call": "setTOF400CMode(TOF400C_MODE_LONG);",
+        "sig": "void setTOF400CMode(TOF400CMode mode)",
+        "call": "setTOF400CMode(mode);",
         "phase": "config",
         "desc": {
           "en": "Configure: Changes the maximum range of the laser. • mode: Use TOF400C_MODE_SHORT, TOF400C_MODE_MEDIUM, or TOF400C_MODE_LONG.",
@@ -1416,8 +1475,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "tof400c_data_t readTOF400C()",
-        "call": "tof400c_data_t tof = readTOF400C();",
+        "sig": "TOF400CData getTOF400CData()",
+        "call": "getTOF400CData();",
         "phase": "input",
         "desc": {
           "en": "Read Data: Checks if a pulse has returned and provides the tof400c_data_t struct.",
@@ -1428,12 +1487,12 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "ina219": {
-    "header": "kcomp_INA219.h",
+    "header": "kcomp_ina219.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "bool initINA219(uint8_t address)",
+        "sig": "bool initINA219(uint8_t address = INA219_ADDR_DEFAULT)",
         "call": "if (!initINA219()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1444,7 +1503,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getINA219BusVoltage_V()",
-        "call": "float volts = getINA219BusVoltage_V();",
+        "call": "getINA219BusVoltage_V();",
         "phase": "input",
         "desc": {
           "en": "Measure Supply Voltage: Reads the voltage between VIN- and GND. Returns the voltage in Volts (V).",
@@ -1454,7 +1513,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getINA219ShuntVoltage_mV()",
-        "call": "float shuntMv = getINA219ShuntVoltage_mV();",
+        "call": "getINA219ShuntVoltage_mV();",
         "phase": "input",
         "desc": {
           "en": "Measure Shunt Drop: Reads the voltage drop across the 0.1 Ω resistor. Returns the drop in Millivolts (mV).",
@@ -1464,7 +1523,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getINA219Current_mA()",
-        "call": "float currentMa = getINA219Current_mA();",
+        "call": "getINA219Current_mA();",
         "phase": "input",
         "desc": {
           "en": "Measure Current: Calculates the current flowing from VIN+ to VIN-. Returns the current in Milliamps (mA).",
@@ -1474,7 +1533,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "float getINA219Power_mW()",
-        "call": "float powerMw = getINA219Power_mW();",
+        "call": "getINA219Power_mW();",
         "phase": "input",
         "desc": {
           "en": "Measure Power: Returns the consumed power in milliwatts (mW).",
@@ -1484,7 +1543,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setINA219HighPrecision(bool enable)",
-        "call": "setINA219HighPrecision(true);",
+        "call": "setINA219HighPrecision(enable);",
         "phase": "config",
         "desc": {
           "en": "Change Sensitivity: Pass true for High-Precision Mode (400 mA) or false for Standard Mode (3200 mA).",
@@ -1494,7 +1553,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool isINA219Overflow()",
-        "call": "if (isINA219Overflow()) { /* out of range */ }",
+        "call": "isINA219Overflow();",
         "phase": "input",
         "desc": {
           "en": "Check Range Limit: Returns true if the measured current or power exceeds the active measurement range.",
@@ -1505,7 +1564,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "tcs34725": {
-    "header": "kcomp_TCS34725.h",
+    "header": "kcomp_tcs34725.h",
     "verified": true,
     "macros": [
       "COLOR_TIME_2_4MS",
@@ -1523,7 +1582,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initColorSensor()",
+        "sig": "bool initColorSensor(uint8_t address = TCS34725_I2C_ADDR)",
         "call": "if (!initColorSensor()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1534,7 +1593,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setColorIntegrationTime(uint8_t timeSetting)",
-        "call": "setColorIntegrationTime(COLOR_TIME_101MS);",
+        "call": "setColorIntegrationTime(timeSetting);",
         "phase": "config",
         "desc": {
           "en": "Setup: Changes shutter speed. Expects a COLOR_TIME_... macro: COLOR_TIME_2_4MS, COLOR_TIME_24MS, COLOR_TIME_50MS, COLOR_TIME_101MS (best for general scanning), COLOR_TIME_154MS, COLOR_TIME_700MS.",
@@ -1543,18 +1602,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void calibrateColorEngine(uint16_t blackThreshold, uint16_t whiteThreshold)",
-        "call": "calibrateColorEngine(250, 10000);",
+        "sig": "void setColorGain(uint8_t gainSetting)",
+        "call": "setColorGain(gainSetting);",
         "phase": "config",
         "desc": {
-          "en": "Setup: Sets the raw channel limits to catch noise and glare. 250 and 10000 might do.",
-          "de": "Setup: Setzt die Rohwert-Grenzen gegen Rauschen und Überstrahlung (z. B. 250 und 10000).",
-          "sq": "Setup: Vendos kufijtë bazë për zhurmën dhe shkëlqimin (p.sh. 250 dhe 10000)."
+          "en": "Configures the TCS34725 analog gain (1x, 4x, 16x, 60x).",
+          "de": "Stellt die analoge Verstärkung des TCS34725 ein (1x, 4x, 16x, 60x).",
+          "sq": "Konfiguron fitimin analog të TCS34725 (1x, 4x, 16x, 60x)."
         }
       },
       {
-        "sig": "void pollColorSensor()",
-        "call": "pollColorSensor();",
+        "sig": "void updateColorSensor()",
+        "call": "updateColorSensor();",
         "phase": "service",
         "desc": {
           "en": "The Worker: Must be called in loop(). Checks hardware and updates memory.",
@@ -1563,8 +1622,38 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint16_t getRed()",
-        "call": "uint16_t r = getRed();",
+        "sig": "void calibrateColorEngine(uint16_t blackThreshold, uint16_t whiteThreshold)",
+        "call": "calibrateColorEngine(blackThreshold, whiteThreshold);",
+        "phase": "config",
+        "desc": {
+          "en": "Setup: Sets the raw channel limits to catch noise and glare. 250 and 10000 might do.",
+          "de": "Setup: Setzt die Rohwert-Grenzen gegen Rauschen und Überstrahlung (z. B. 250 und 10000).",
+          "sq": "Setup: Vendos kufijtë bazë për zhurmën dhe shkëlqimin (p.sh. 250 dhe 10000)."
+        }
+      },
+      {
+        "sig": "void calibrateWhiteBalance()",
+        "call": "calibrateWhiteBalance();",
+        "phase": "config",
+        "desc": {
+          "en": "Captures the current surface reading as white-balance reference.",
+          "de": "Speichert die aktuelle Messung als Weißabgleichs-Referenz.",
+          "sq": "Ruan matjen aktuale si referencë e balancës së së bardhës."
+        }
+      },
+      {
+        "sig": "void calibrateBlackLevel()",
+        "call": "calibrateBlackLevel();",
+        "phase": "config",
+        "desc": {
+          "en": "Captures the current dark reading as black-level reference.",
+          "de": "Speichert die aktuelle Dunkelmessung als Schwarzpunkt-Referenz.",
+          "sq": "Ruan matjen aktuale të errët si referencë e nivelit të zi."
+        }
+      },
+      {
+        "sig": "uint16_t getColorRed()",
+        "call": "getColorRed();",
         "phase": "input",
         "desc": {
           "en": "Returns the raw red count.",
@@ -1573,8 +1662,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint16_t getGreen()",
-        "call": "uint16_t g = getGreen();",
+        "sig": "uint16_t getColorGreen()",
+        "call": "getColorGreen();",
         "phase": "input",
         "desc": {
           "en": "Returns the raw green count.",
@@ -1583,8 +1672,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint16_t getBlue()",
-        "call": "uint16_t b = getBlue();",
+        "sig": "uint16_t getColorBlue()",
+        "call": "getColorBlue();",
         "phase": "input",
         "desc": {
           "en": "Returns the raw blue count.",
@@ -1593,8 +1682,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint16_t getClear()",
-        "call": "uint16_t c = getClear();",
+        "sig": "uint16_t getColorClear()",
+        "call": "getColorClear();",
         "phase": "input",
         "desc": {
           "en": "Returns total unfiltered brightness. Used for calibration.",
@@ -1603,8 +1692,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint16_t getLux()",
-        "call": "uint16_t lux = getLux();",
+        "sig": "uint16_t getColorLux()",
+        "call": "getColorLux();",
         "phase": "input",
         "desc": {
           "en": "Calculates human-perceived Illuminance (Lux).",
@@ -1614,7 +1703,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "uint16_t getColorTemperature()",
-        "call": "uint16_t kelvin = getColorTemperature();",
+        "call": "getColorTemperature();",
         "phase": "input",
         "desc": {
           "en": "Calculates light temperature in Kelvin (K).",
@@ -1623,8 +1712,38 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
+        "sig": "uint16_t getColorHue()",
+        "call": "getColorHue();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the computed HSV hue angle (0..359 degrees).",
+          "de": "Gibt den berechneten HSV-Farbtonwinkel (0..359°) zurück.",
+          "sq": "Kthen këndin e nuancës HSV (0..359 gradë)."
+        }
+      },
+      {
+        "sig": "uint8_t getColorSaturation()",
+        "call": "getColorSaturation();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the computed HSV color saturation (0..100%).",
+          "de": "Gibt die berechnete HSV-Farbsättigung (0..100 %) zurück.",
+          "sq": "Kthen ngopjen e ngjyrës HSV (0..100%)."
+        }
+      },
+      {
+        "sig": "uint8_t getColorBrightness()",
+        "call": "getColorBrightness();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the computed HSV brightness / value (0..100%).",
+          "de": "Gibt die berechnete HSV-Helligkeit (0..100 %) zurück.",
+          "sq": "Kthen ndriçimin HSV (0..100%)."
+        }
+      },
+      {
         "sig": "uint8_t estimateColor()",
-        "call": "uint8_t col = estimateColor();",
+        "call": "estimateColor();",
         "phase": "input",
         "desc": {
           "en": "Runs the estimation algorithm. Returns a macro (e.g., COLOR_RED = 4).",
@@ -1634,7 +1753,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "const char* getColorName(uint8_t colorCode)",
-        "call": "const char* name = getColorName(col);",
+        "call": "getColorName(colorCode);",
         "phase": "input",
         "desc": {
           "en": "Translates the macro into an English string.",
@@ -1659,8 +1778,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initMotorI2C(uint8_t addr1, uint8_t addr2)",
-        "call": "if (!initMotorI2C(0x30)) { while (1); }",
+        "sig": "bool initMotorI2C(uint8_t addr1 = MOTOR_ADDR_0x30, uint8_t addr2 = 0x00U)",
+        "call": "if (!initMotorI2C()) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Initializes up to two motor modules (addr1 defaults to 0x30 for Motors A & B; addr2 defaults to 0x00 for 2-motor mode, or e.g. 0x2D for Motors C & D). Returns true if successful.",
@@ -1669,28 +1788,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void motorUpdate()",
-        "call": "motorUpdate();",
-        "phase": "service",
-        "desc": {
-          "en": "Heartbeat: Must be called continuously inside loop(). Monitors non-blocking timers.",
-          "de": "Herzschlag: Muss laufend in loop() aufgerufen werden. Überwacht alle nicht-blockierenden Timer.",
-          "sq": "Ritmi: Duhet thirrur vazhdimisht në loop(). Monitoron timer-at jo-bllokues."
-        }
-      },
-      {
-        "sig": "void setMotorA(int16_t speed)",
-        "call": "setMotorA(80);",
-        "phase": "output",
-        "desc": {
-          "en": "Motor A (Endless): Sets Motor A speed from -100 to +100; 0 applies Short Brake.",
-          "de": "Motor A (Endlos): Setzt die Geschwindigkeit von Motor A (-100 bis +100; 0 = Kurzschlussbremse).",
-          "sq": "Motori A (Pa kufi): Vendos shpejtësinë e Motorit A nga -100 në +100; 0 aplikon frenimin."
-        }
-      },
-      {
-        "sig": "void setMotorA(int16_t speed, uint16_t time_ms)",
-        "call": "setMotorA(80, 1000);",
+        "sig": "void setMotorASpeed(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "setMotorASpeed(speed);",
         "phase": "output",
         "desc": {
           "en": "Motor A (Timed): Runs Motor A at speed (-100 to +100) for time_ms milliseconds without blocking.",
@@ -1699,18 +1798,38 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void driveForward(int16_t speed)",
-        "call": "driveForward(80);",
-        "phase": "output",
+        "sig": "void setMotorBSpeed(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "setMotorBSpeed(speed);",
+        "phase": "config",
         "desc": {
-          "en": "Drive Forward (Endless): Drives all initialized wheels forward at speed (0 to 100).",
-          "de": "Vorwärts fahren (Endlos): Fährt alle initialisierten Räder mit speed (0 bis 100) vorwärts.",
-          "sq": "Ec para (Pa kufi): Lëviz të gjitha rrotat përpara me shpejtësi (0 deri 100)."
+          "en": "Sets speed (-100..100) and optional run duration in ms for Motor B.",
+          "de": "Setzt Geschwindigkeit (-100..100) und optionale Laufzeit in ms für Motor B.",
+          "sq": "Vendos shpejtësinë (-100..100) dhe kohëzgjatjen opsionale (ms) për Motorin B."
         }
       },
       {
-        "sig": "void driveForward(int16_t speed, uint16_t time_ms)",
-        "call": "driveForward(80, 1000);",
+        "sig": "void setMotorCSpeed(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "setMotorCSpeed(speed);",
+        "phase": "config",
+        "desc": {
+          "en": "Sets speed (-100..100) and optional run duration in ms for Motor C (2nd shield).",
+          "de": "Setzt Geschwindigkeit (-100..100) und optionale Laufzeit in ms für Motor C (2. Shield).",
+          "sq": "Vendos shpejtësinë (-100..100) dhe kohëzgjatjen opsionale (ms) për Motorin C."
+        }
+      },
+      {
+        "sig": "void setMotorDSpeed(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "setMotorDSpeed(speed);",
+        "phase": "config",
+        "desc": {
+          "en": "Sets speed (-100..100) and optional run duration in ms for Motor D (2nd shield).",
+          "de": "Setzt Geschwindigkeit (-100..100) und optionale Laufzeit in ms für Motor D (2. Shield).",
+          "sq": "Vendos shpejtësinë (-100..100) dhe kohëzgjatjen opsionale (ms) për Motorin D."
+        }
+      },
+      {
+        "sig": "void driveMotorForward(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "driveMotorForward(speed);",
         "phase": "output",
         "desc": {
           "en": "Drive Forward (Timed): Drives forward at speed for time_ms milliseconds without blocking.",
@@ -1719,18 +1838,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void driveBackward(int16_t speed)",
-        "call": "driveBackward(80);",
-        "phase": "output",
-        "desc": {
-          "en": "Drive Backward (Endless): Drives all initialized wheels in reverse at speed (0 to 100).",
-          "de": "Rückwärts fahren (Endlos): Fährt alle initialisierten Räder mit speed (0 bis 100) rückwärts.",
-          "sq": "Ec prapa (Pa kufi): Lëviz të gjitha rrotat mbrapa me shpejtësi (0 deri 100)."
-        }
-      },
-      {
-        "sig": "void driveBackward(int16_t speed, uint16_t time_ms)",
-        "call": "driveBackward(80, 1000);",
+        "sig": "void driveMotorBackward(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "driveMotorBackward(speed);",
         "phase": "output",
         "desc": {
           "en": "Drive Backward (Timed): Drives backward at speed for time_ms milliseconds without blocking.",
@@ -1739,18 +1848,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void turnLeft(int16_t speed)",
-        "call": "turnLeft(70);",
-        "phase": "output",
-        "desc": {
-          "en": "Arc Turn Left (Endless): Stops the left side (A/C) and drives the right side (B/D) forward at speed.",
-          "de": "Linkskurve (Endlos): Stoppt die linke Seite (A/C) und treibt die rechte Seite (B/D) vorwärts an.",
-          "sq": "Kthesë Majtas (Pa kufi): Ndal anën e majtë (A/C) dhe lëviz anën e djathtë (B/D) përpara."
-        }
-      },
-      {
-        "sig": "void turnLeft(int16_t speed, uint16_t time_ms)",
-        "call": "turnLeft(70, 500);",
+        "sig": "void turnMotorLeft(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "turnMotorLeft(speed);",
         "phase": "output",
         "desc": {
           "en": "Arc Turn Left (Timed): Performs an arc turn left at speed for time_ms milliseconds without blocking.",
@@ -1759,18 +1858,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void turnRight(int16_t speed)",
-        "call": "turnRight(70);",
-        "phase": "output",
-        "desc": {
-          "en": "Arc Turn Right (Endless): Drives the left side (A/C) forward at speed and stops the right side (B/D).",
-          "de": "Rechtskurve (Endlos): Treibt die linke Seite (A/C) vorwärts an und stoppt die rechte Seite (B/D).",
-          "sq": "Kthesë Djathtas (Pa kufi): Lëviz anën e majtë (A/C) përpara dhe ndal anën e djathtë (B/D)."
-        }
-      },
-      {
-        "sig": "void turnRight(int16_t speed, uint16_t time_ms)",
-        "call": "turnRight(70, 500);",
+        "sig": "void turnMotorRight(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "turnMotorRight(speed);",
         "phase": "output",
         "desc": {
           "en": "Arc Turn Right (Timed): Performs an arc turn right at speed for time_ms milliseconds without blocking.",
@@ -1779,18 +1868,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void pivotLeft(int16_t speed)",
-        "call": "pivotLeft(60);",
-        "phase": "output",
-        "desc": {
-          "en": "Pivot Left (Endless): Spins the chassis counter-clockwise in place.",
-          "de": "Auf der Stelle links drehen (Endlos): Dreht das Fahrzeug gegen den Uhrzeigersinn auf der Stelle.",
-          "sq": "Rrotullo Majtas në vend (Pa kufi): Rrotullon robotin kundërorar në vend."
-        }
-      },
-      {
-        "sig": "void pivotLeft(int16_t speed, uint16_t time_ms)",
-        "call": "pivotLeft(60, 450);",
+        "sig": "void pivotMotorLeft(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "pivotMotorLeft(speed);",
         "phase": "output",
         "desc": {
           "en": "Pivot Left (Timed): Spins counter-clockwise in place at speed for time_ms milliseconds without blocking.",
@@ -1799,18 +1878,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void pivotRight(int16_t speed)",
-        "call": "pivotRight(60);",
-        "phase": "output",
-        "desc": {
-          "en": "Pivot Right (Endless): Spins the chassis clockwise in place.",
-          "de": "Auf der Stelle rechts drehen (Endlos): Dreht das Fahrzeug im Uhrzeigersinn auf der Stelle.",
-          "sq": "Rrotullo Djathtas në vend (Pa kufi): Rrotullon robotin orar në vend."
-        }
-      },
-      {
-        "sig": "void pivotRight(int16_t speed, uint16_t time_ms)",
-        "call": "pivotRight(60, 450);",
+        "sig": "void pivotMotorRight(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "pivotMotorRight(speed);",
         "phase": "output",
         "desc": {
           "en": "Pivot Right (Timed): Spins clockwise in place at speed for time_ms milliseconds without blocking.",
@@ -1819,8 +1888,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setTurnCalibration(uint16_t ms_for_90_deg, int16_t ref_speed)",
-        "call": "setTurnCalibration(450, 60);",
+        "sig": "void setMotorTurnCalibration(uint16_t msFor90Deg, int16_t refSpeed = 60)",
+        "call": "setMotorTurnCalibration(msFor90Deg);",
         "phase": "config",
         "desc": {
           "en": "Calibrate Chassis Turns: Sets how many milliseconds the robot needs for a 90° pivot at ref_speed (defaults: 450 ms at speed 60).",
@@ -1829,8 +1898,38 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setMotorInvert(bool invA, bool invB, bool invC, bool invD)",
-        "call": "setMotorInvert(false, true, false, false);",
+        "sig": "void turnMotorChassisAngle(int16_t degrees, int16_t speed = 60)",
+        "call": "turnMotorChassisAngle(degrees);",
+        "phase": "loop",
+        "desc": {
+          "en": "Rotates the robot chassis by a calibrated angle in degrees (non-blocking).",
+          "de": "Dreht das Fahrwerk um einen kalibrierten Winkel in Grad (nicht-blockierend).",
+          "sq": "Rrotullon shasinë me një kënd të kalibruar në gradë (jo-bllokues)."
+        }
+      },
+      {
+        "sig": "void setMotorRPM(uint16_t rpmAtFullSpeed)",
+        "call": "setMotorRPM(rpmAtFullSpeed);",
+        "phase": "config",
+        "desc": {
+          "en": "Configures the motor RPM at 100% speed for shaft-angle timing calculations.",
+          "de": "Konfiguriert die Motordrehzahl (RPM) bei 100 % für Winkelberechnungen.",
+          "sq": "Konfiguron rrotullimet (RPM) në shpejtësi 100% për llogaritjen e këndit."
+        }
+      },
+      {
+        "sig": "void turnMotorShaftAngle(uint8_t motorId, int16_t degrees, int16_t speed = 60)",
+        "call": "turnMotorShaftAngle(motorId, degrees);",
+        "phase": "loop",
+        "desc": {
+          "en": "Rotates an individual motor shaft by the specified angle in degrees.",
+          "de": "Dreht eine einzelne Motorwelle um den angegebenen Winkel in Grad.",
+          "sq": "Rrotullon boshtin e një motori me këndin e dhënë në gradë."
+        }
+      },
+      {
+        "sig": "void setMotorInvert(bool invA, bool invB, bool invC = false, bool invD = false)",
+        "call": "setMotorInvert(invA, invB);",
         "phase": "config",
         "desc": {
           "en": "Software Polarity Flip: Inverts the logical direction of individual motors in code (invC and invD default to false) to compensate for mirrored chassis mounting without rewiring.",
@@ -1840,7 +1939,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setMotorTrim(int8_t trim)",
-        "call": "setMotorTrim(0);",
+        "call": "setMotorTrim(trim);",
         "phase": "config",
         "desc": {
           "en": "Drift Compensation: Trims the left side (A/C) against the right side (B/D) from -100 to +100; negative values throttle left motors and positive values throttle right motors.",
@@ -1880,7 +1979,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool isMotorBusy()",
-        "call": "if (!isMotorBusy()) { /* next step */ }",
+        "call": "isMotorBusy();",
         "phase": "input",
         "desc": {
           "en": "Status Check: Returns true while any timed or angle-based command is still running; useful for state machines.",
@@ -1890,18 +1989,58 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "int16_t getMotorASpeed()",
-        "call": "int16_t spd = getMotorASpeed();",
+        "call": "getMotorASpeed();",
         "phase": "input",
         "desc": {
           "en": "Speed Getter (A): Returns the current target speed of Motor A (-100 to +100).",
           "de": "Geschwindigkeit lesen (A): Liefert die aktuelle Zielgeschwindigkeit von Motor A (-100 bis +100).",
           "sq": "Lexo Shpejtësinë (A): Kthen shpejtësinë aktuale të synuar të Motorit A (-100 deri +100)."
         }
+      },
+      {
+        "sig": "int16_t getMotorBSpeed()",
+        "call": "getMotorBSpeed();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the current commanded speed (-100..100) of Motor B.",
+          "de": "Gibt die aktuelle Sollgeschwindigkeit (-100..100) von Motor B zurück.",
+          "sq": "Kthen shpejtësinë aktuale (-100..100) të Motorit B."
+        }
+      },
+      {
+        "sig": "int16_t getMotorCSpeed()",
+        "call": "getMotorCSpeed();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the current commanded speed (-100..100) of Motor C.",
+          "de": "Gibt die aktuelle Sollgeschwindigkeit (-100..100) von Motor C zurück.",
+          "sq": "Kthen shpejtësinë aktuale (-100..100) të Motorit C."
+        }
+      },
+      {
+        "sig": "int16_t getMotorDSpeed()",
+        "call": "getMotorDSpeed();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the current commanded speed (-100..100) of Motor D.",
+          "de": "Gibt die aktuelle Sollgeschwindigkeit (-100..100) von Motor D zurück.",
+          "sq": "Kthen shpejtësinë aktuale (-100..100) të Motorit D."
+        }
+      },
+      {
+        "sig": "void updateMotors()",
+        "call": "updateMotors();",
+        "phase": "service",
+        "desc": {
+          "en": "Heartbeat: Must be called continuously inside loop(). Monitors non-blocking timers.",
+          "de": "Herzschlag: Muss laufend in loop() aufgerufen werden. Überwacht alle nicht-blockierenden Timer.",
+          "sq": "Ritmi: Duhet thirrur vazhdimisht në loop(). Monitoron timer-at jo-bllokues."
+        }
       }
     ]
   },
   "drv2605l": {
-    "header": "kcomp_DRV2605L.h",
+    "header": "kcomp_drv2605l.h",
     "verified": true,
     "macros": [
       "VIBE_HEARTBEAT",
@@ -1909,7 +2048,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initDRV2605L()",
+        "sig": "bool initDRV2605L(uint8_t address = DRV2605L_I2C_ADDR)",
         "call": "if (!initDRV2605L()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -1919,18 +2058,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void enableInternalROMMode()",
-        "call": "enableInternalROMMode();",
-        "phase": "config",
-        "desc": {
-          "en": "Config: Enables ROM mode for using haptic effects.",
-          "de": "Konfiguration: Aktiviert den internen ROM-Modus für vorgefertigte Haptik-Effekte.",
-          "sq": "Konfig: Aktivizon modalitetin ROM për efektet haptike të integruara."
-        }
-      },
-      {
-        "sig": "void playHapticEffect(uint8_t effectID)",
-        "call": "playHapticEffect(VIBE_HEARTBEAT);",
+        "sig": "void playDRV2605LEffect(uint8_t effectId)",
+        "call": "playDRV2605LEffect(effectId);",
         "phase": "output",
         "desc": {
           "en": "Action: Plays a single effect from the haptic effects list. • effectID: The predefined macro representing the physical effect (e.g., VIBE_HEARTBEAT).",
@@ -1939,28 +2068,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setHapticSequenceSlot(uint8_t slotNumber, uint8_t effectID)",
-        "call": "setHapticSequenceSlot(0, VIBE_HEARTBEAT);",
-        "phase": "config",
-        "desc": {
-          "en": "Config: Places a specific effect into an internal memory slot. • slotNumber: The specific memory slot to overwrite. Must be between 0 and 7. • effectID: The predefined macro to load.",
-          "de": "Konfiguration: Legt einen Effekt in einen internen Sequenz-Slot (0 bis 7). • effectID: Gewünschtes Effekt-Makro.",
-          "sq": "Konfig: Vendos një efekt në një slot memorie (0 deri 7). • effectID: Makroja e efektit."
-        }
-      },
-      {
-        "sig": "void playHapticSequence()",
-        "call": "playHapticSequence();",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Plays the chained sequence starting from slot 0. Rule: Ensure the slot after your last effect is set to VIBE_STOP (0)!",
-          "de": "Aktion: Spielt die Effekt-Sequenz ab Slot 0 ab. Regel: Den Slot nach dem letzten Effekt auf VIBE_STOP (0) setzen!",
-          "sq": "Veprim: Luan sekuencën duke filluar nga sloti 0. Rregull: Vendos VIBE_STOP (0) pas efektit të fundit!"
-        }
-      },
-      {
-        "sig": "void stopHaptic()",
-        "call": "stopHaptic();",
+        "sig": "void stopDRV2605L()",
+        "call": "stopDRV2605L();",
         "phase": "output",
         "desc": {
           "en": "Action: Cuts power to the motor and stops any effect.",
@@ -1969,8 +2078,28 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void enableAudioMode()",
-        "call": "enableAudioMode();",
+        "sig": "void setDRV2605LSequenceSlot(uint8_t slotNumber, uint8_t effectId)",
+        "call": "setDRV2605LSequenceSlot(slotNumber, effectId);",
+        "phase": "config",
+        "desc": {
+          "en": "Config: Places a specific effect into an internal memory slot. • slotNumber: The specific memory slot to overwrite. Must be between 0 and 7. • effectID: The predefined macro to load.",
+          "de": "Konfiguration: Legt einen Effekt in einen internen Sequenz-Slot (0 bis 7). • effectID: Gewünschtes Effekt-Makro.",
+          "sq": "Konfig: Vendos një efekt në një slot memorie (0 deri 7). • effectID: Makroja e efektit."
+        }
+      },
+      {
+        "sig": "void playDRV2605LSequence()",
+        "call": "playDRV2605LSequence();",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Plays the chained sequence starting from slot 0. Rule: Ensure the slot after your last effect is set to VIBE_STOP (0)!",
+          "de": "Aktion: Spielt die Effekt-Sequenz ab Slot 0 ab. Regel: Den Slot nach dem letzten Effekt auf VIBE_STOP (0) setzen!",
+          "sq": "Veprim: Luan sekuencën duke filluar nga sloti 0. Rregull: Vendos VIBE_STOP (0) pas efektit të fundit!"
+        }
+      },
+      {
+        "sig": "void setDRV2605LAudioMode()",
+        "call": "setDRV2605LAudioMode();",
         "phase": "config",
         "desc": {
           "en": "Config: Hands control over to the physical IN pin. Wire an audio source here, and the motor will pulse to the beat.",
@@ -1979,8 +2108,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void enableRealTimeMode()",
-        "call": "enableRealTimeMode();",
+        "sig": "void setDRV2605LRomMode()",
+        "call": "setDRV2605LRomMode();",
+        "phase": "config",
+        "desc": {
+          "en": "Config: Enables ROM mode for using haptic effects.",
+          "de": "Konfiguration: Aktiviert den internen ROM-Modus für vorgefertigte Haptik-Effekte.",
+          "sq": "Konfig: Aktivizon modalitetin ROM për efektet haptike të integruara."
+        }
+      },
+      {
+        "sig": "void setDRV2605LRealTimeMode()",
+        "call": "setDRV2605LRealTimeMode();",
         "phase": "config",
         "desc": {
           "en": "Config: Bypasses the ROM. The chip will hold whatever intensity you send it until you change it.",
@@ -1989,8 +2128,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setRealTimeIntensity(uint8_t intensity)",
-        "call": "setRealTimeIntensity(128);",
+        "sig": "void setDRV2605LIntensity(uint8_t intensity)",
+        "call": "setDRV2605LIntensity(intensity);",
         "phase": "output",
         "desc": {
           "en": "Description: Sets the raw motor power. • intensity: From 0 (off) to 255 (maximum power).",
@@ -2001,7 +2140,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "pn532": {
-    "header": "kcomp_PN532.h",
+    "header": "kcomp_pn532.h",
     "verified": true,
     "macros": [
       "PN532_OK",
@@ -2012,7 +2151,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initPN532()",
+        "sig": "bool initPN532(uint8_t address = PN532_I2C_ADDR)",
         "call": "if (!initPN532()) { while (1); }",
         "phase": "setup",
         "desc": {
@@ -2022,8 +2161,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int8_t scanForTag()",
-        "call": "if (scanForTag() == PN532_OK) { /* tag found */ }",
+        "sig": "int8_t scanPN532Tag()",
+        "call": "scanPN532Tag();",
         "phase": "input",
         "desc": {
           "en": "The Worker: Polls the physical environment for a tag. • Returns: PN532_OK if found, PN532_NO_CARD if empty.",
@@ -2032,8 +2171,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t getTagType()",
-        "call": "uint8_t type = getTagType();",
+        "sig": "uint8_t getPN532TagType()",
+        "call": "getPN532TagType();",
         "phase": "input",
         "desc": {
           "en": "Read: Returns the architecture (CARD_MIFARE_CLASSIC, CARD_NTAG, or CARD_UNKNOWN).",
@@ -2042,8 +2181,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void getUid(uint8_t array[])",
-        "call": "getUid(uid);",
+        "sig": "uint8_t getPN532UidLength()",
+        "call": "getPN532UidLength();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the byte length (4 or 7) of the last scanned NFC tag UID.",
+          "de": "Gibt die Byte-Länge (4 oder 7) der zuletzt gescannten NFC-Tag-UID zurück.",
+          "sq": "Kthen gjatësinë në bajt (4 ose 7) të UID-së së etiketës NFC."
+        }
+      },
+      {
+        "sig": "void getPN532Uid(uint8_t* uidArray, uint8_t maxLen = 7U)",
+        "call": "getPN532Uid(uidArray);",
         "phase": "input",
         "desc": {
           "en": "Read: Copies the tag's Serial Number into your array. • array: Array UID gets stored in. Must be at least 7 bytes long.",
@@ -2052,8 +2201,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int8_t readTagMemory(uint8_t slot, uint8_t buffer[])",
-        "call": "readTagMemory(4, buffer);",
+        "sig": "int8_t readPN532TagMemory(uint8_t slot, uint8_t* bufferArray)",
+        "call": "readPN532TagMemory(slot, bufferArray);",
         "phase": "input",
         "desc": {
           "en": "Action: Reads exactly 16 bytes from the slot into your buffer array. • slot: Memory slot which is read. • buffer: Buffer the memory slot is read in. Must be at least 16 bytes long.",
@@ -2062,19 +2211,29 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int8_t writeTagMemory(uint8_t slot, uint8_t data[])",
-        "call": "writeTagMemory(4, data);",
+        "sig": "int8_t writePN532TagMemory(uint8_t slot, const uint8_t* dataArray)",
+        "call": "writePN532TagMemory(slot, dataArray);",
         "phase": "output",
         "desc": {
           "en": "Action: Burns exactly 16 bytes from your data array permanently into the slot. • slot: Memory slot which is written. • data: The memory slot is filled with data. Must be at least 16 bytes long.",
           "de": "Aktion: Schreibt exakt 16 Bytes dauerhaft aus data in den gewählten Speicher-Slot (mind. 16 Bytes).",
           "sq": "Veprim: Shkruan përgjithmonë saktësisht 16 bajt nga data në slotin e zgjedhur (të paktën 16 bajt)."
         }
+      },
+      {
+        "sig": "void setPN532MifareKey(const uint8_t* keyArray)",
+        "call": "setPN532MifareKey(keyArray);",
+        "phase": "config",
+        "desc": {
+          "en": "Sets a custom 6-byte authentication key for MIFARE Classic NFC tags.",
+          "de": "Setzt einen eigenen 6-Byte-Schlüssel für MIFARE-Classic-NFC-Tags.",
+          "sq": "Vendos një çelës 6-bajtësh autentifikimi për etiketat MIFARE Classic."
+        }
       }
     ]
   },
   "gy-neo6m": {
-    "header": "kcomp_NEO6MGPS.h",
+    "header": "kcomp_neo6m_gps.h",
     "verified": true,
     "macros": [
       "CARDINAL_N",
@@ -2100,8 +2259,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initNEO6MGPS(rx, tx, baud)",
-        "call": "if (!initNEO6MGPS(GPS_RX_PIN, GPS_TX_PIN, 9600)) { while (1); }",
+        "sig": "bool initGPS(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = 9600UL)",
+        "call": "if (!initGPS(rxPin, txPin)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the module. • rx/tx: Pins (usually 6 and 7). • baud: Speed (usually 9600). Returns: true if successful.",
@@ -2121,7 +2280,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "GPSData getGPSData()",
-        "call": "GPSData gps = getGPSData();",
+        "call": "getGPSData();",
         "phase": "input",
         "desc": {
           "en": "Read: Returns the GPSData struct described above.",
@@ -2130,8 +2289,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setGPSOffset(int hours)",
-        "call": "setGPSOffset(1);",
+        "sig": "void setGPSTimezoneOffset(int8_t hours)",
+        "call": "setGPSTimezoneOffset(hours);",
         "phase": "config",
         "desc": {
           "en": "Config: Sets your time zone offset (e.g., 1 for Central Europe).",
@@ -2141,7 +2300,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void setGPSDST(bool enabled)",
-        "call": "setGPSDST(false);",
+        "call": "setGPSDST(enabled);",
         "phase": "config",
         "desc": {
           "en": "Config: Set to true if summer time is active.",
@@ -2150,8 +2309,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "double gps_distanceBetween(lat1, lon1, lat2, lon2)",
-        "call": "double distM = gps_distanceBetween(lat1, lon1, lat2, lon2);",
+        "sig": "void setGPSAutoTimezone(bool enable)",
+        "call": "setGPSAutoTimezone(enable);",
+        "phase": "config",
+        "desc": {
+          "en": "Enables automatic timezone estimation based on GPS longitude.",
+          "de": "Aktiviert die automatische Zeitzonenschätzung aus dem GPS-Längengrad.",
+          "sq": "Aktivizon llogaritjen automatike të zonës kohore nga gjatësia GPS."
+        }
+      },
+      {
+        "sig": "double getGPSDistanceMeters(double lat1, double lon1, double lat2, double lon2)",
+        "call": "getGPSDistanceMeters(lat1, lon1, lat2, lon2);",
         "phase": "input",
         "desc": {
           "en": "Math: Calculates distance in meters between two coordinates (lat1/lon1 and lat2/lon2).",
@@ -2160,8 +2329,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "GPSCardinal gps_cardinal(deg)",
-        "call": "GPSCardinal dir = gps_cardinal(deg);",
+        "sig": "double getGPSCourseDeg(double lat1, double lon1, double lat2, double lon2)",
+        "call": "getGPSCourseDeg(lat1, lon1, lat2, lon2);",
+        "phase": "loop",
+        "desc": {
+          "en": "Computes the compass bearing in degrees (0..360) between two coordinates.",
+          "de": "Berechnet den Kompasskurs in Grad (0..360) zwischen zwei Koordinaten.",
+          "sq": "Llogarit drejtimin e busullës në gradë (0..360) midis dy koordinatave."
+        }
+      },
+      {
+        "sig": "GPSCardinal getGPSCardinal(double courseDeg)",
+        "call": "getGPSCardinal(courseDeg);",
         "phase": "input",
         "desc": {
           "en": "Math: Converts a heading (0-360) into a direction (e.g., CARDINAL_N, CARDINAL_SW).",
@@ -2181,8 +2360,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void beginCH9329(int rxPin, int txPin)",
-        "call": "beginCH9329(HID_RX_PIN, HID_TX_PIN);",
+        "sig": "void initCH9329(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = CH9329_BAUD_DEFAULT)",
+        "call": "initCH9329(rxPin, txPin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the module. • rxPin / txPin: The pins connected to the module.",
@@ -2191,8 +2370,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void configureMode0()",
-        "call": "configureMode0();",
+        "sig": "void resetCH9329Mode()",
+        "call": "resetCH9329Mode();",
         "phase": "config",
         "desc": {
           "en": "Repair: Forces the chip into the correct operating mode (Mode 0). Only use this if the computer stops recognizing the chip as a keyboard. Wait 3 seconds after calling this for the chip to reboot.",
@@ -2201,58 +2380,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void typeText(const char* text)",
-        "call": "typeText(\"Hello!\");",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Automatically types out a full string. • Example: typeText(\"Hello!\");",
-          "de": "Aktion: Tippt automatisch eine ganze Zeichenkette. • Beispiel: typeText(\"Hello!\");",
-          "sq": "Veprim: Shkruan automatikisht një tekst të plotë. • Shembull: typeText(\"Hello!\");"
-        }
-      },
-      {
-        "sig": "size_t writeKey(uint8_t k)",
-        "call": "writeKey('a');",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Presses and releases a single key. • Example: writeKey('a');",
-          "de": "Aktion: Drückt eine einzelne Taste und lässt sie wieder los. • Beispiel: writeKey('a');",
-          "sq": "Veprim: Shtyp dhe lëshon një tast të vetëm. • Shembull: writeKey('a');"
-        }
-      },
-      {
-        "sig": "size_t pressKey(uint8_t k)",
-        "call": "pressKey(KEY_LEFT_CTRL);",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Presses and holds a key down. Useful for modifiers (Shift, Ctrl, Alt, Win/GUI).",
-          "de": "Aktion: Hält eine Taste gedrückt — ideal für Zusatztasten (Shift, Strg, Alt, Win/GUI).",
-          "sq": "Veprim: Mban një tast të shtypur — i dobishëm për Shift, Ctrl, Alt, Win/GUI."
-        }
-      },
-      {
-        "sig": "size_t releaseKey(uint8_t k)",
-        "call": "releaseKey(KEY_LEFT_CTRL);",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Releases a key that was held down.",
-          "de": "Aktion: Lässt eine zuvor gehaltene Taste wieder los.",
-          "sq": "Veprim: Lëshon një tast që mbahej i shtypur."
-        }
-      },
-      {
-        "sig": "void releaseAll()",
-        "call": "releaseAll();",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Lifts all fingers off the fake keyboard. Always call this after using pressKey().",
-          "de": "Aktion: Lässt alle Tasten gleichzeitig los. Nach pressKey() immer aufrufen!",
-          "sq": "Veprim: Lëshon të gjitha tastet. Thirre gjithmonë pasi përdor pressKey()."
-        }
-      },
-      {
-        "sig": "void moveMouse(int8_t x, int8_t y)",
-        "call": "moveMouse(dx, dy);",
+        "sig": "void moveCH9329Mouse(int8_t dx, int8_t dy)",
+        "call": "moveCH9329Mouse(dx, dy);",
         "phase": "output",
         "desc": {
           "en": "Action: Moves the mouse relative to its position. • x, y: Values from -128 to +127. Negative values = Left/Up. Positive = Right/Down.",
@@ -2261,18 +2390,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void moveMouseAbsolute(uint16_t x, uint16_t y)",
-        "call": "moveMouseAbsolute(2048, 2048);",
-        "phase": "output",
-        "desc": {
-          "en": "Action: Moves the mouse to a specific coordinate. • x, y: Values usually range from 0 to 4095.",
-          "de": "Aktion: Bewegt die Maus zu einer absoluten Koordinate (x, y meist von 0 bis 4095).",
-          "sq": "Veprim: Lëviz mausin në një koordinatë absolute (x, y zakonisht 0 deri 4095)."
-        }
-      },
-      {
-        "sig": "void clickMouse(uint8_t buttons)",
-        "call": "clickMouse(1);\ndelay(20);\nclickMouse(0);",
+        "sig": "void clickCH9329Mouse(uint8_t buttons)",
+        "call": "clickCH9329Mouse(buttons);",
         "phase": "output",
         "desc": {
           "en": "Action: Presses mouse buttons. • 1 = Left, 2 = Right, 4 = Middle, 0 = Release.",
@@ -2281,19 +2400,79 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void scrollMouse(int8_t wheel)",
-        "call": "scrollMouse(1);",
+        "sig": "void scrollCH9329Mouse(int8_t wheel)",
+        "call": "scrollCH9329Mouse(wheel);",
         "phase": "output",
         "desc": {
           "en": "Action: Scrolls the mouse wheel. • 1 = Up, -1 = Down.",
           "de": "Aktion: Dreht das Mausrad. • 1 = Hoch, -1 = Runter.",
           "sq": "Veprim: Rrotullon rrotën e mausit. • 1 = Lart, -1 = Poshtë."
         }
+      },
+      {
+        "sig": "void moveCH9329MouseAbsolute(uint16_t x, uint16_t y)",
+        "call": "moveCH9329MouseAbsolute(x, y);",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Moves the mouse to a specific coordinate. • x, y: Values usually range from 0 to 4095.",
+          "de": "Aktion: Bewegt die Maus zu einer absoluten Koordinate (x, y meist von 0 bis 4095).",
+          "sq": "Veprim: Lëviz mausin në një koordinatë absolute (x, y zakonisht 0 deri 4095)."
+        }
+      },
+      {
+        "sig": "size_t pressCH9329Key(uint8_t key)",
+        "call": "pressCH9329Key(key);",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Presses and holds a key down. Useful for modifiers (Shift, Ctrl, Alt, Win/GUI).",
+          "de": "Aktion: Hält eine Taste gedrückt — ideal für Zusatztasten (Shift, Strg, Alt, Win/GUI).",
+          "sq": "Veprim: Mban një tast të shtypur — i dobishëm për Shift, Ctrl, Alt, Win/GUI."
+        }
+      },
+      {
+        "sig": "size_t releaseCH9329Key(uint8_t key)",
+        "call": "releaseCH9329Key(key);",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Releases a key that was held down.",
+          "de": "Aktion: Lässt eine zuvor gehaltene Taste wieder los.",
+          "sq": "Veprim: Lëshon një tast që mbahej i shtypur."
+        }
+      },
+      {
+        "sig": "void releaseCH9329AllKeys()",
+        "call": "releaseCH9329AllKeys();",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Lifts all fingers off the fake keyboard. Always call this after using pressKey().",
+          "de": "Aktion: Lässt alle Tasten gleichzeitig los. Nach pressKey() immer aufrufen!",
+          "sq": "Veprim: Lëshon të gjitha tastet. Thirre gjithmonë pasi përdor pressKey()."
+        }
+      },
+      {
+        "sig": "size_t writeCH9329Key(uint8_t key)",
+        "call": "writeCH9329Key(key);",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Presses and releases a single key. • Example: writeCH9329Key('a');",
+          "de": "Aktion: Drückt eine einzelne Taste und lässt sie wieder los. • Beispiel: writeCH9329Key('a');",
+          "sq": "Veprim: Shtyp dhe lëshon një tast të vetëm. • Shembull: writeCH9329Key('a');"
+        }
+      },
+      {
+        "sig": "void typeCH9329Text(const char* text)",
+        "call": "typeCH9329Text(text);",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Automatically types out a full string. • Example: typeCH9329Text(\"Hello!\");",
+          "de": "Aktion: Tippt automatisch eine ganze Zeichenkette. • Beispiel: typeCH9329Text(\"Hello!\");",
+          "sq": "Veprim: Shkruan automatikisht një tekst të plotë. • Shembull: typeCH9329Text(\"Hello!\");"
+        }
       }
     ]
   },
   "as608": {
-    "header": "kcomp_AS608.h",
+    "header": "kcomp_as608.h",
     "verified": true,
     "macros": [
       "LED_BREATHING",
@@ -2305,8 +2484,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initAS608(rxPin, txPin, baud)",
-        "call": "if (!initAS608(FP_RX_PIN, FP_TX_PIN, 57600)) { while (1); }",
+        "sig": "bool initAS608(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = 57600UL)",
+        "call": "if (!initAS608(rxPin, txPin)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Initializes the Fingerprint Reader. • rx/tx: Pin 6 and Pin 7. • baud: Speed (usually 57600). Returns: true if successful.",
@@ -2315,8 +2494,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int16_t scanFingerprint()",
-        "call": "int16_t id = scanFingerprint();",
+        "sig": "bool isAS608Connected()",
+        "call": "isAS608Connected();",
+        "phase": "loop",
+        "desc": {
+          "en": "Verifies the UART handshake with the AS608 fingerprint sensor.",
+          "de": "Prüft den UART-Handshake mit dem AS608-Fingerabdrucksensor.",
+          "sq": "Verifikon lidhjen UART me sensorin e gjurmëve AS608."
+        }
+      },
+      {
+        "sig": "int16_t scanAS608Fingerprint()",
+        "call": "scanAS608Fingerprint();",
         "phase": "input",
         "desc": {
           "en": "Scan: Triggers the reader. Returns the matched User ID (0-127). Returns negative error codes if no match is found.",
@@ -2325,8 +2514,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int8_t enrollFingerprint(uint16_t id)",
-        "call": "enrollFingerprint(1);",
+        "sig": "int8_t enrollAS608Fingerprint(uint8_t targetId)",
+        "call": "enrollAS608Fingerprint(targetId);",
         "phase": "config",
         "desc": {
           "en": "Enroll: Blocking function. Prompts the user to place their finger twice to create a robust mathematical model, saving it to the specified id slot.",
@@ -2335,28 +2524,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int16_t getFingerprintCount()",
-        "call": "int16_t count = getFingerprintCount();",
-        "phase": "input",
-        "desc": {
-          "en": "Queries the sensor to see exactly how many fingerprints are currently stored in memory.",
-          "de": "Fragt ab, wie viele Fingerabdrücke aktuell im Sensor gespeichert sind.",
-          "sq": "Pyet sensorin sa gjurmë gishtash janë të ruajtura aktualisht në memorie."
-        }
-      },
-      {
-        "sig": "bool isSlotOccupied(uint16_t id)",
-        "call": "if (isSlotOccupied(1)) { /* taken */ }",
-        "phase": "input",
-        "desc": {
-          "en": "Checks if a specific ID slot is already taken before you accidentally overwrite it.",
-          "de": "Prüft vor dem Überschreiben, ob ein bestimmter ID-Slot bereits belegt ist.",
-          "sq": "Kontrollon nëse një slot ID është tashmë i zënë para se ta mbishkruash."
-        }
-      },
-      {
-        "sig": "int8_t deleteFingerprint(uint16_t id)",
-        "call": "deleteFingerprint(1);",
+        "sig": "int8_t deleteAS608Fingerprint(uint16_t id)",
+        "call": "deleteAS608Fingerprint(id);",
         "phase": "config",
         "desc": {
           "en": "Deletes a single fingerprint ID from the memory.",
@@ -2365,8 +2534,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "bool clearAllFingerprints()",
-        "call": "clearAllFingerprints();",
+        "sig": "bool clearAS608Fingerprints()",
+        "call": "clearAS608Fingerprints();",
         "phase": "config",
         "desc": {
           "en": "Performs a factory reset, instantly wiping all stored fingerprints.",
@@ -2375,25 +2544,55 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void controlLED(uint8_t mode, uint16_t color, uint16_t speed, uint16_t cycles)",
-        "call": "controlLED(LED_BREATHING, LED_BLUE, 100, 0);",
+        "sig": "int16_t getAS608FingerprintCount()",
+        "call": "getAS608FingerprintCount();",
+        "phase": "input",
+        "desc": {
+          "en": "Queries the sensor to see exactly how many fingerprints are currently stored in memory.",
+          "de": "Fragt ab, wie viele Fingerabdrücke aktuell im Sensor gespeichert sind.",
+          "sq": "Pyet sensorin sa gjurmë gishtash janë të ruajtura aktualisht në memorie."
+        }
+      },
+      {
+        "sig": "bool isAS608SlotOccupied(uint16_t id)",
+        "call": "isAS608SlotOccupied(id);",
+        "phase": "input",
+        "desc": {
+          "en": "Checks if a specific ID slot is already taken before you accidentally overwrite it.",
+          "de": "Prüft vor dem Überschreiben, ob ein bestimmter ID-Slot bereits belegt ist.",
+          "sq": "Kontrollon nëse një slot ID është tashmë i zënë para se ta mbishkruash."
+        }
+      },
+      {
+        "sig": "void setAS608Led(uint8_t mode, uint8_t color, uint8_t speed, uint8_t cycles)",
+        "call": "setAS608Led(mode, color, speed, cycles);",
         "phase": "output",
         "desc": {
           "en": "Hardware: Controls the LED ring (on R503 variants). Modes include LED_BREATHING, LED_FLASHING, LED_ALWAYS_ON. Colors include LED_RED, LED_BLUE, LED_PURPLE.",
           "de": "Hardware: Steuert den LED-Ring (R503-Varianten) mit Modus (LED_BREATHING/FLASHING/ALWAYS_ON) und Farbe (LED_RED/BLUE/PURPLE).",
           "sq": "Harduer: Kontrollon unazën LED (variantet R503) me modalitete (LED_BREATHING/FLASHING/ALWAYS_ON) dhe ngjyra (LED_RED/BLUE/PURPLE)."
         }
+      },
+      {
+        "sig": "bool getAS608Template(uint16_t id, uint8_t* buffer)",
+        "call": "getAS608Template(id, buffer);",
+        "phase": "loop",
+        "desc": {
+          "en": "Downloads a stored fingerprint template from the given slot into a buffer.",
+          "de": "Lädt ein gespeichertes Fingerabdruck-Template aus dem Slot in einen Puffer.",
+          "sq": "Shkarkon një shabllon të ruajtur gjurme nga sloti në një bufer."
+        }
       }
     ]
   },
   "ld2410c": {
-    "header": "kcomp_LD2410.h",
+    "header": "kcomp_ld2410.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "bool initLD2410(uint8_t rx, uint8_t tx, long baud)",
-        "call": "if (!initLD2410(LD2410_RX_PIN, LD2410_TX_PIN, 9600)) { while (1); }",
+        "sig": "bool initLD2410(uint8_t rxPin, uint8_t txPin, uint32_t baudRate = 9600UL)",
+        "call": "if (!initLD2410(rxPin, txPin)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the radar connection. • rx / tx: K-Comp pins (e.g., 6 and 7). • baud: Speed (Use 9600 for SoftwareSerial). • Returns: true if sensor is online.",
@@ -2412,8 +2611,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "bool isPresenceDetected()",
-        "call": "if (isPresenceDetected()) { /* someone here */ }",
+        "sig": "bool isLD2410PresenceDetected()",
+        "call": "isLD2410PresenceDetected();",
         "phase": "input",
         "desc": {
           "en": "Check: Returns true if anyone is there (Moving OR Sitting).",
@@ -2422,8 +2621,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "bool isMoving()",
-        "call": "if (isMoving()) { /* motion */ }",
+        "sig": "bool isLD2410Moving()",
+        "call": "isLD2410Moving();",
         "phase": "input",
         "desc": {
           "en": "Check: Returns true if walking/running is detected.",
@@ -2432,8 +2631,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "bool isStationary()",
-        "call": "if (isStationary()) { /* still */ }",
+        "sig": "bool isLD2410Stationary()",
+        "call": "isLD2410Stationary();",
         "phase": "input",
         "desc": {
           "en": "Check: Returns true if sitting/breathing is detected.",
@@ -2442,13 +2641,43 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int getDetectionDistance()",
-        "call": "int distCm = getDetectionDistance();",
+        "sig": "int16_t getLD2410DistanceCM()",
+        "call": "getLD2410DistanceCM();",
         "phase": "input",
         "desc": {
           "en": "Data: Returns distance to the target in cm.",
           "de": "Daten: Liefert die Entfernung zum Ziel in cm.",
           "sq": "Të dhëna: Kthen distancën deri te objektivi në cm."
+        }
+      },
+      {
+        "sig": "uint8_t getLD2410MovingEnergy()",
+        "call": "getLD2410MovingEnergy();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the moving target signal energy (0..100).",
+          "de": "Gibt die Signalenergie bewegter Ziele (0..100) zurück.",
+          "sq": "Kthen energjinë e sinjalit të objektivit në lëvizje (0..100)."
+        }
+      },
+      {
+        "sig": "uint8_t getLD2410StationaryEnergy()",
+        "call": "getLD2410StationaryEnergy();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the stationary target signal energy (0..100).",
+          "de": "Gibt die Signalenergie ruhender Ziele (0..100) zurück.",
+          "sq": "Kthen energjinë e sinjalit të objektivit statik (0..100)."
+        }
+      },
+      {
+        "sig": "void setLD2410BaudRate(uint32_t newBaud)",
+        "call": "setLD2410BaudRate(newBaud);",
+        "phase": "config",
+        "desc": {
+          "en": "Changes the persistent UART baud rate stored in the LD2410 radar module.",
+          "de": "Ändert die gespeicherte UART-Baudrate im LD2410-Radarmodul.",
+          "sq": "Ndryshon shpejtësinë UART të ruajtur në modulin radar LD2410."
         }
       }
     ]
@@ -2588,7 +2817,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "sg90-180": {
-    "header": "kcomp_servosg90.h",
+    "header": "kcomp_servo_sg90.h",
     "verified": true,
     "macros": [
       "SERVO_TYPE_180",
@@ -2596,8 +2825,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initServo(uint8_t id, int pin, uint8_t type)",
-        "call": "initServo(0, SERVO180_PIN, SERVO_TYPE_180);",
+        "sig": "bool initServo(uint8_t id, uint8_t pin, uint8_t type)",
+        "call": "if (!initServo(id, pin, type)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Attaches a servo to a specific pin. • id: The unique ID (0-3). • pin: Digital PWM pin number (e.g., 6). • type: Use SERVO_TYPE_180 or SERVO_TYPE_360.",
@@ -2606,8 +2835,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setServoAngle(uint8_t id, int angle)",
-        "call": "setServoAngle(0, 90);",
+        "sig": "void setServoAngle(uint8_t id, uint8_t angle)",
+        "call": "setServoAngle(id, angle);",
         "phase": "output",
         "desc": {
           "en": "Control (180° Only): Sets the target position. • angle: Target in degrees (0 to 180).",
@@ -2616,8 +2845,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setServoSpeed(uint8_t id, int speed)",
-        "call": "setServoSpeed(0, 50);",
+        "sig": "void setServoSpeed(uint8_t id, int8_t speed)",
+        "call": "setServoSpeed(id, speed);",
         "phase": "output",
         "desc": {
           "en": "Control (360° Only): Sets direction and speed. • speed: Percentage from -100 (backward) to 100 (forward). • 0 = Stop.",
@@ -2627,7 +2856,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void stopServo(uint8_t id)",
-        "call": "stopServo(0);",
+        "call": "stopServo(id);",
         "phase": "output",
         "desc": {
           "en": "Stop: Halts the motor immediately. • For 360°: Sets speed to 0. • For 180°: No effect (motor holds current angle).",
@@ -2638,7 +2867,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "sg90-360": {
-    "header": "kcomp_servosg90.h",
+    "header": "kcomp_servo_sg90.h",
     "verified": true,
     "macros": [
       "SERVO_TYPE_180",
@@ -2646,8 +2875,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initServo(uint8_t id, int pin, uint8_t type)",
-        "call": "initServo(0, SERVO360_PIN, SERVO_TYPE_360);",
+        "sig": "bool initServo(uint8_t id, uint8_t pin, uint8_t type)",
+        "call": "if (!initServo(id, pin, type)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Attaches a servo to a specific pin. • id: The unique ID (0-3). • pin: Digital PWM pin number (e.g., 6). • type: Use SERVO_TYPE_180 or SERVO_TYPE_360.",
@@ -2656,8 +2885,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setServoAngle(uint8_t id, int angle)",
-        "call": "setServoAngle(0, 90);",
+        "sig": "void setServoAngle(uint8_t id, uint8_t angle)",
+        "call": "setServoAngle(id, angle);",
         "phase": "output",
         "desc": {
           "en": "Control (180° Only): Sets the target position. • angle: Target in degrees (0 to 180).",
@@ -2666,8 +2895,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setServoSpeed(uint8_t id, int speed)",
-        "call": "setServoSpeed(0, 50);",
+        "sig": "void setServoSpeed(uint8_t id, int8_t speed)",
+        "call": "setServoSpeed(id, speed);",
         "phase": "output",
         "desc": {
           "en": "Control (360° Only): Sets direction and speed. • speed: Percentage from -100 (backward) to 100 (forward). • 0 = Stop.",
@@ -2677,7 +2906,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "void stopServo(uint8_t id)",
-        "call": "stopServo(0);",
+        "call": "stopServo(id);",
         "phase": "output",
         "desc": {
           "en": "Stop: Halts the motor immediately. • For 360°: Sets speed to 0. • For 180°: No effect (motor holds current angle).",
@@ -2688,13 +2917,13 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "vib-motor": {
-    "header": "kcomp_VibrationMotor.h",
+    "header": "kcomp_vibration_motor.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "void initVibration(uint8_t pin)",
-        "call": "initVibration(VIB_MOTOR_PIN);",
+        "sig": "void initVibrationMotor(uint8_t pin)",
+        "call": "initVibrationMotor(pin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Initializes the motor on the PWM pin specified.",
@@ -2703,8 +2932,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setVibration(uint8_t intensity)",
-        "call": "setVibration(200);",
+        "sig": "void setVibrationMotor(uint8_t intensity)",
+        "call": "setVibrationMotor(intensity);",
         "phase": "output",
         "desc": {
           "en": "Action: Turns the motor on at a specific speed. • intensity: 0 to 255.",
@@ -2713,8 +2942,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void stopVibration()",
-        "call": "stopVibration();",
+        "sig": "void stopVibrationMotor()",
+        "call": "stopVibrationMotor();",
         "phase": "output",
         "desc": {
           "en": "Action: Instantly cuts power to the motor.",
@@ -2723,8 +2952,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void vibratePulseNonBlocking(uint8_t intensity, uint16_t durationMs)",
-        "call": "vibratePulseNonBlocking(200, 200);",
+        "sig": "void pulseVibrationMotor(uint8_t intensity, uint16_t durationMs)",
+        "call": "pulseVibrationMotor(intensity, durationMs);",
         "phase": "output",
         "desc": {
           "en": "Action: Starts a temporary haptic pulse. • intensity: 0 to 255. • durationMs: Time in ms (e.g., 200 for a short click).",
@@ -2733,8 +2962,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void pollVibration()",
-        "call": "pollVibration();",
+        "sig": "void updateVibrationMotor()",
+        "call": "updateVibrationMotor();",
         "phase": "service",
         "desc": {
           "en": "The Worker: If you use the pulse function, you MUST call this constantly inside loop(). It checks the clock and turns the motor off when the time is up.",
@@ -2745,7 +2974,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "mq135": {
-    "header": "kcomp_MQSensors.h",
+    "header": "kcomp_mq_sensors.h",
     "verified": true,
     "macros": [
       "SENSOR_MQ2",
@@ -2757,8 +2986,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void initMQ(uint8_t pin, uint8_t sensor_type)",
-        "call": "initMQ(MQ135_PIN, SENSOR_MQ135);",
+        "sig": "bool initMQSensor(uint8_t pin, uint8_t sensorType)",
+        "call": "if (!initMQSensor(pin, sensorType)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Prepares the pin and loads the math for the sensor. • pin: Analog pin the sensor is connected to (e.g. A3). • sensor_type: Use SENSOR_MQ2, SENSOR_MQ3, or SENSOR_MQ135.",
@@ -2767,8 +2996,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void tuneSensitivity(uint8_t pin, float ratio)",
-        "call": "tuneSensitivity(MQ135_PIN, 5.0f);",
+        "sig": "void setMQSensorRatio(uint8_t pin, float customRatio)",
+        "call": "setMQSensorRatio(pin, customRatio);",
         "phase": "config",
         "desc": {
           "en": "Optional Tuning: Changes how easily the sensor triggers. • pin: Analog pin (e.g., A3). • ratio: A low number (e.g., 2.0) means high sensitivity; a high number (e.g., 10.0) means low sensitivity.",
@@ -2777,8 +3006,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void calibrateMQ(uint8_t pin)",
-        "call": "calibrateMQ(MQ135_PIN);",
+        "sig": "void calibrateMQSensor(uint8_t pin)",
+        "call": "calibrateMQSensor(pin);",
         "phase": "config",
         "desc": {
           "en": "Calibration: Measures the air to define the 0% baseline. ⚠ Must be run in clean, fresh air! • pin: Analog pin (e.g. A3).",
@@ -2787,8 +3016,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorScore(uint8_t pin)",
-        "call": "uint8_t score = readSensorScore(MQ135_PIN);",
+        "sig": "uint8_t getMQSensorScore(uint8_t pin)",
+        "call": "getMQSensorScore(pin);",
         "phase": "input",
         "desc": {
           "en": "Read Data: Returns a percentage from 0% (perfectly clean) to 100% (heavily saturated).",
@@ -2797,8 +3026,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorStatus(uint8_t pin)",
-        "call": "uint8_t status = readSensorStatus(MQ135_PIN);",
+        "sig": "uint8_t getMQSensorStatus(uint8_t pin)",
+        "call": "getMQSensorStatus(pin);",
         "phase": "input",
         "desc": {
           "en": "Status: Returns a simple category perfect for warning LEDs: • STATUS_CLEAN (0-33%) • STATUS_MODERATE (34-66%) • STATUS_HIGH (67-100%).",
@@ -2809,7 +3038,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "mq2": {
-    "header": "kcomp_MQSensors.h",
+    "header": "kcomp_mq_sensors.h",
     "verified": true,
     "macros": [
       "SENSOR_MQ2",
@@ -2821,8 +3050,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void initMQ(uint8_t pin, uint8_t sensor_type)",
-        "call": "initMQ(MQ2_PIN, SENSOR_MQ2);",
+        "sig": "bool initMQSensor(uint8_t pin, uint8_t sensorType)",
+        "call": "if (!initMQSensor(pin, sensorType)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Prepares the pin and loads the math for the sensor. • pin: Analog pin the sensor is connected to (e.g. A3). • sensor_type: Use SENSOR_MQ2, SENSOR_MQ3, or SENSOR_MQ135.",
@@ -2831,8 +3060,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void tuneSensitivity(uint8_t pin, float ratio)",
-        "call": "tuneSensitivity(MQ2_PIN, 5.0f);",
+        "sig": "void setMQSensorRatio(uint8_t pin, float customRatio)",
+        "call": "setMQSensorRatio(pin, customRatio);",
         "phase": "config",
         "desc": {
           "en": "Optional Tuning: Changes how easily the sensor triggers. • pin: Analog pin (e.g., A3). • ratio: A low number (e.g., 2.0) means high sensitivity; a high number (e.g., 10.0) means low sensitivity.",
@@ -2841,8 +3070,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void calibrateMQ(uint8_t pin)",
-        "call": "calibrateMQ(MQ2_PIN);",
+        "sig": "void calibrateMQSensor(uint8_t pin)",
+        "call": "calibrateMQSensor(pin);",
         "phase": "config",
         "desc": {
           "en": "Calibration: Measures the air to define the 0% baseline. ⚠ Must be run in clean, fresh air! • pin: Analog pin (e.g. A3).",
@@ -2851,8 +3080,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorScore(uint8_t pin)",
-        "call": "uint8_t score = readSensorScore(MQ2_PIN);",
+        "sig": "uint8_t getMQSensorScore(uint8_t pin)",
+        "call": "getMQSensorScore(pin);",
         "phase": "input",
         "desc": {
           "en": "Read Data: Returns a percentage from 0% (perfectly clean) to 100% (heavily saturated).",
@@ -2861,8 +3090,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorStatus(uint8_t pin)",
-        "call": "uint8_t status = readSensorStatus(MQ2_PIN);",
+        "sig": "uint8_t getMQSensorStatus(uint8_t pin)",
+        "call": "getMQSensorStatus(pin);",
         "phase": "input",
         "desc": {
           "en": "Status: Returns a simple category perfect for warning LEDs: • STATUS_CLEAN (0-33%) • STATUS_MODERATE (34-66%) • STATUS_HIGH (67-100%).",
@@ -2873,7 +3102,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "mq3": {
-    "header": "kcomp_MQSensors.h",
+    "header": "kcomp_mq_sensors.h",
     "verified": true,
     "macros": [
       "SENSOR_MQ2",
@@ -2885,8 +3114,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void initMQ(uint8_t pin, uint8_t sensor_type)",
-        "call": "initMQ(MQ3_PIN, SENSOR_MQ3);",
+        "sig": "bool initMQSensor(uint8_t pin, uint8_t sensorType)",
+        "call": "if (!initMQSensor(pin, sensorType)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Prepares the pin and loads the math for the sensor. • pin: Analog pin the sensor is connected to (e.g. A3). • sensor_type: Use SENSOR_MQ2, SENSOR_MQ3, or SENSOR_MQ135.",
@@ -2895,8 +3124,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void tuneSensitivity(uint8_t pin, float ratio)",
-        "call": "tuneSensitivity(MQ3_PIN, 5.0f);",
+        "sig": "void setMQSensorRatio(uint8_t pin, float customRatio)",
+        "call": "setMQSensorRatio(pin, customRatio);",
         "phase": "config",
         "desc": {
           "en": "Optional Tuning: Changes how easily the sensor triggers. • pin: Analog pin (e.g., A3). • ratio: A low number (e.g., 2.0) means high sensitivity; a high number (e.g., 10.0) means low sensitivity.",
@@ -2905,8 +3134,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void calibrateMQ(uint8_t pin)",
-        "call": "calibrateMQ(MQ3_PIN);",
+        "sig": "void calibrateMQSensor(uint8_t pin)",
+        "call": "calibrateMQSensor(pin);",
         "phase": "config",
         "desc": {
           "en": "Calibration: Measures the air to define the 0% baseline. ⚠ Must be run in clean, fresh air! • pin: Analog pin (e.g. A3).",
@@ -2915,8 +3144,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorScore(uint8_t pin)",
-        "call": "uint8_t score = readSensorScore(MQ3_PIN);",
+        "sig": "uint8_t getMQSensorScore(uint8_t pin)",
+        "call": "getMQSensorScore(pin);",
         "phase": "input",
         "desc": {
           "en": "Read Data: Returns a percentage from 0% (perfectly clean) to 100% (heavily saturated).",
@@ -2925,8 +3154,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorStatus(uint8_t pin)",
-        "call": "uint8_t status = readSensorStatus(MQ3_PIN);",
+        "sig": "uint8_t getMQSensorStatus(uint8_t pin)",
+        "call": "getMQSensorStatus(pin);",
         "phase": "input",
         "desc": {
           "en": "Status: Returns a simple category perfect for warning LEDs: • STATUS_CLEAN (0-33%) • STATUS_MODERATE (34-66%) • STATUS_HIGH (67-100%).",
@@ -2937,8 +3166,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "mq7": {
-    "header": "kcomp_MQSensors.h",
-    "verified": false,
+    "header": "kcomp_mq_sensors.h",
+    "verified": true,
     "macros": [
       "SENSOR_MQ2",
       "SENSOR_MQ3",
@@ -2949,8 +3178,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void initMQ(uint8_t pin, uint8_t sensor_type)",
-        "call": "initMQ(MQ7_PIN, SENSOR_MQ7);",
+        "sig": "bool initMQSensor(uint8_t pin, uint8_t sensorType)",
+        "call": "if (!initMQSensor(pin, sensorType)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Prepares the pin and loads the math for the sensor. • pin: Analog pin the sensor is connected to (e.g. A3). • sensor_type: Use SENSOR_MQ2, SENSOR_MQ3, or SENSOR_MQ135.",
@@ -2959,8 +3188,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void tuneSensitivity(uint8_t pin, float ratio)",
-        "call": "tuneSensitivity(MQ7_PIN, 5.0f);",
+        "sig": "void setMQSensorRatio(uint8_t pin, float customRatio)",
+        "call": "setMQSensorRatio(pin, customRatio);",
         "phase": "config",
         "desc": {
           "en": "Optional Tuning: Changes how easily the sensor triggers. • pin: Analog pin (e.g., A3). • ratio: A low number (e.g., 2.0) means high sensitivity; a high number (e.g., 10.0) means low sensitivity.",
@@ -2969,8 +3198,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void calibrateMQ(uint8_t pin)",
-        "call": "calibrateMQ(MQ7_PIN);",
+        "sig": "void calibrateMQSensor(uint8_t pin)",
+        "call": "calibrateMQSensor(pin);",
         "phase": "config",
         "desc": {
           "en": "Calibration: Measures the air to define the 0% baseline. ⚠ Must be run in clean, fresh air! • pin: Analog pin (e.g. A3).",
@@ -2979,8 +3208,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorScore(uint8_t pin)",
-        "call": "uint8_t score = readSensorScore(MQ7_PIN);",
+        "sig": "uint8_t getMQSensorScore(uint8_t pin)",
+        "call": "getMQSensorScore(pin);",
         "phase": "input",
         "desc": {
           "en": "Read Data: Returns a percentage from 0% (perfectly clean) to 100% (heavily saturated).",
@@ -2989,8 +3218,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSensorStatus(uint8_t pin)",
-        "call": "uint8_t status = readSensorStatus(MQ7_PIN);",
+        "sig": "uint8_t getMQSensorStatus(uint8_t pin)",
+        "call": "getMQSensorStatus(pin);",
         "phase": "input",
         "desc": {
           "en": "Status: Returns a simple category perfect for warning LEDs: • STATUS_CLEAN (0-33%) • STATUS_MODERATE (34-66%) • STATUS_HIGH (67-100%).",
@@ -3001,13 +3230,13 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "soil-moisture": {
-    "header": "kcomp_SoilSensor.h",
+    "header": "kcomp_soil_sensor.h",
     "verified": true,
     "macros": [],
     "functions": [
       {
         "sig": "void initSoilSensor(uint8_t pin)",
-        "call": "initSoilSensor(SOIL_PIN);",
+        "call": "initSoilSensor(pin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Initializes the specified analog pin (e.g., A3) as an input. Must be called once in setup().",
@@ -3016,18 +3245,18 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setSoilCalibration(uint16_t dry_value, uint16_t wet_value)",
-        "call": "setSoilCalibration(560, 220);",
+        "sig": "void setSoilSensorCalibration(uint16_t dryRaw, uint16_t wetRaw)",
+        "call": "setSoilSensorCalibration(dryRaw, wetRaw);",
         "phase": "config",
         "desc": {
-          "en": "Calibrate: Maps the sensor's unique raw voltages to 0% and 100%. Pass in the raw number when dry, and the raw number when submerged. Calling setSoilCalibration(560, 220); should give acceptable results.",
-          "de": "Kalibrieren: Ordnet den Trocken- und Nass-Rohwert 0 % bzw. 100 % zu. setSoilCalibration(560, 220); liefert gute Startwerte.",
-          "sq": "Kalibro: Lidh vlerat bazë të thatë dhe të lagësht me 0% dhe 100%. setSoilCalibration(560, 220); jep rezultate të mira."
+          "en": "Calibrate: Maps the sensor's unique raw voltages to 0% and 100%. Pass in the raw number when dry, and the raw number when submerged. Calling setSoilSensorCalibration(560, 220); should give acceptable results.",
+          "de": "Kalibrieren: Ordnet den Trocken- und Nass-Rohwert 0 % bzw. 100 % zu. setSoilSensorCalibration(560, 220); liefert gute Startwerte.",
+          "sq": "Kalibro: Lidh vlerat bazë të thatë dhe të lagësht me 0% dhe 100%. setSoilSensorCalibration(560, 220); jep rezultate të mira."
         }
       },
       {
-        "sig": "uint16_t readSoilRaw()",
-        "call": "uint16_t raw = readSoilRaw();",
+        "sig": "uint16_t getSoilSensorRaw()",
+        "call": "getSoilSensorRaw();",
         "phase": "input",
         "desc": {
           "en": "Read Raw: Returns the raw 10-bit analog voltage reading (0-1023) directly from the ATmega328P Analog Digital Converter (ADC).",
@@ -3036,8 +3265,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "uint8_t readSoilMoisture()",
-        "call": "uint8_t moisture = readSoilMoisture();",
+        "sig": "uint8_t getSoilSensorMoisture()",
+        "call": "getSoilSensorMoisture();",
         "phase": "input",
         "desc": {
           "en": "Read Moisture: Calculates and returns the calibrated moisture level as a percentage (0% to 100%).",
@@ -3048,7 +3277,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "ky039": {
-    "header": "kcomp_KY039.h",
+    "header": "kcomp_ky039.h",
     "verified": true,
     "macros": [],
     "fields": [
@@ -3059,8 +3288,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void initHeartbeat(uint8_t pin)",
-        "call": "initHeartbeat(KY039_PIN);",
+        "sig": "void initKY039(uint8_t pin)",
+        "call": "initKY039(pin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Initializes the sensor. Must be called in setup(). • pin: Analog Pin (e.g. A3).",
@@ -3069,8 +3298,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "heartbeat_data_t updateHeartbeat()",
-        "call": "heartbeat_data_t hb = updateHeartbeat();",
+        "sig": "KY039Data updateKY039()",
+        "call": "updateKY039();",
         "phase": "service",
         "desc": {
           "en": "The Worker: CRITICAL! Call this in your loop() as often as possible. If you don't call this, the math stops working.",
@@ -3100,8 +3329,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "void initIRReceiver(uint8_t interrupt_pin)",
-        "call": "initIRReceiver(IR_RX_PIN);",
+        "sig": "void initIRReceiver(uint8_t interruptPin)",
+        "call": "initIRReceiver(interruptPin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the background listening engine. MUST be attached to Pin 2 or 3. Call once in setup().",
@@ -3111,7 +3340,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool isIRAvailable()",
-        "call": "if (isIRAvailable()) {\n  uint32_t cmd = getIRCommand();\n}",
+        "call": "isIRAvailable();",
         "phase": "input",
         "desc": {
           "en": "Check: Returns true only if a brand new, complete 32-bit button command has been successfully captured.",
@@ -3121,7 +3350,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "uint32_t getIRCommand()",
-        "call": "uint32_t cmd = getIRCommand();",
+        "call": "getIRCommand();",
         "phase": "input",
         "desc": {
           "en": "Read: Retrieves the raw hex code of the last pressed button.",
@@ -3132,7 +3361,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "ds18b20": {
-    "header": "kcomp_DS18B20.h",
+    "header": "kcomp_ds18b20.h",
     "verified": true,
     "macros": [],
     "fields": [
@@ -3142,7 +3371,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     "functions": [
       {
         "sig": "bool initDS18B20(uint8_t pin)",
-        "call": "if (!initDS18B20(DS18B20_PIN)) { while (1); }",
+        "call": "if (!initDS18B20(pin)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the 1-Wire bus on a specific digital pin. • Returns true if connected, false if missing.",
@@ -3161,8 +3390,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "ds18b20_data_t readDS18B20()",
-        "call": "ds18b20_data_t tData = readDS18B20();",
+        "sig": "DS18B20Data getDS18B20Data()",
+        "call": "getDS18B20Data();",
         "phase": "input",
         "desc": {
           "en": "Read Data: Retrieves the data after a 750ms delay. If is_valid is false, it is still calculating.",
@@ -3173,7 +3402,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "hx711": {
-    "header": "kcomp_HX711.h",
+    "header": "kcomp_hx711.h",
     "verified": true,
     "macros": [
       "HX711_SCALE_1KG",
@@ -3183,8 +3412,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ],
     "functions": [
       {
-        "sig": "bool initHX711(uint8_t dout_pin, uint8_t sck_pin)",
-        "call": "if (!initHX711(HX711_DT_PIN, HX711_SCK_PIN)) { while (1); }",
+        "sig": "void initHX711(uint8_t doutPin, uint8_t sckPin)",
+        "call": "initHX711(doutPin, sckPin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Configures the DT and SCK pins, resets the chip, and returns true if the sensor responds.",
@@ -3194,7 +3423,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
       },
       {
         "sig": "bool isHX711Ready()",
-        "call": "if (isHX711Ready()) {\n  float weight_g = getHX711Weight_g(5);\n}",
+        "call": "isHX711Ready();",
         "phase": "input",
         "desc": {
           "en": "Check Ready: Returns true when the HX711 has finished a new measurement (DT pin is LOW).",
@@ -3203,8 +3432,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "int32_t getHX711Raw(uint8_t samples)",
-        "call": "int32_t raw = getHX711Raw(1);",
+        "sig": "int32_t getHX711Raw(uint8_t samples = 1U)",
+        "call": "getHX711Raw();",
         "phase": "input",
         "desc": {
           "en": "Read Raw ADC: Reads and averages samples (default 1) before tare or scale math.",
@@ -3213,7 +3442,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void tareHX711(uint8_t samples)",
+        "sig": "void tareHX711(uint8_t samples = 10U)",
         "call": "tareHX711();",
         "phase": "config",
         "desc": {
@@ -3223,8 +3452,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setHX711Scale(float scale_factor)",
-        "call": "setHX711Scale(HX711_SCALE_5KG);",
+        "sig": "void setHX711Scale(float scaleFactor)",
+        "call": "setHX711Scale(scaleFactor);",
         "phase": "config",
         "desc": {
           "en": "Set Calibration: Sets the division factor that converts raw sensor steps into grams: HX711_SCALE_1KG, HX711_SCALE_5KG, HX711_SCALE_10KG, HX711_SCALE_20KG.",
@@ -3233,8 +3462,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void calibrateHX711(float known_weight_g, uint8_t samples)",
-        "call": "calibrateHX711(500.0f, 10);",
+        "sig": "void calibrateHX711(float knownWeightGrams, uint8_t samples = 10U)",
+        "call": "calibrateHX711(knownWeightGrams);",
         "phase": "config",
         "desc": {
           "en": "Auto-Calibrate: Calculates the scale factor automatically using a known weight in grams on a tared scale.",
@@ -3243,8 +3472,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "float getHX711Weight_g(uint8_t samples)",
-        "call": "float weight_g = getHX711Weight_g(5);",
+        "sig": "float getHX711Weight_g(uint8_t samples = 1U)",
+        "call": "getHX711Weight_g();",
         "phase": "input",
         "desc": {
           "en": "Measure Weight: Averages samples readings (default 1) and returns the net weight in grams.",
@@ -3268,7 +3497,7 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     "functions": [
       {
         "sig": "void initIRTransmitter(uint8_t pin)",
-        "call": "initIRTransmitter(IR_TX_PIN);",
+        "call": "initIRTransmitter(pin);",
         "phase": "setup",
         "desc": {
           "en": "Setup: Initializes the digital pin connected to the IR LED. Must be called once in setup().",
@@ -3277,8 +3506,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void send21Button(uint32_t hexCode)",
-        "call": "send21Button(IR_BTN_POWER);",
+        "sig": "void sendIR21Button(uint32_t hexCode)",
+        "call": "sendIR21Button(hexCode);",
         "phase": "output",
         "desc": {
           "en": "Transmit: Sends a 32-bit NEC command, emulating the standard K-Comp 21-Button remote.",
@@ -3287,8 +3516,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void sendSonyTV(uint32_t hexCode)",
-        "call": "sendSonyTV(SONY_BTN_POWER);",
+        "sig": "void sendIRSonyTV(uint32_t hexCode)",
+        "call": "sendIRSonyTV(hexCode);",
         "phase": "output",
         "desc": {
           "en": "Transmit: Sends a 12-bit SIRC command three times in a row, emulating standard Sony TVs.",
@@ -3297,8 +3526,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void sendSamsungTV(uint32_t hexCode)",
-        "call": "sendSamsungTV(SAMSUNG_BTN_POWER);",
+        "sig": "void sendIRSamsungTV(uint32_t hexCode)",
+        "call": "sendIRSamsungTV(hexCode);",
         "phase": "output",
         "desc": {
           "en": "Transmit: Sends a 32-bit command tailored for Samsung displays.",
@@ -3307,8 +3536,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void sendAcerBeamer(uint32_t hexCode)",
-        "call": "sendAcerBeamer(ACER_BTN_POWER);",
+        "sig": "void sendIRAcerBeamer(uint32_t hexCode)",
+        "call": "sendIRAcerBeamer(hexCode);",
         "phase": "output",
         "desc": {
           "en": "Transmit: Sends an NEC-formatted command specifically timed for Acer projectors.",
@@ -3338,15 +3567,15 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "hcsr04-sg90": {
-    "header": "kcomp_servosg90.h",
+    "header": "kcomp_servo_sg90.h",
     "verified": true,
     "macros": [
       "SERVO_TYPE_180"
     ],
     "functions": [
       {
-        "sig": "bool initServo(uint8_t id, int pin, uint8_t type)",
-        "call": "initServo(0, RADAR_SERVO_PIN, SERVO_TYPE_180);",
+        "sig": "bool initServo(uint8_t id, uint8_t pin, uint8_t type)",
+        "call": "if (!initServo(id, pin, type)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Attaches the panning 180° radar servo to slot 0.",
@@ -3355,8 +3584,8 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "void setServoAngle(uint8_t id, int angle)",
-        "call": "setServoAngle(0, 90);",
+        "sig": "void setServoAngle(uint8_t id, uint8_t angle)",
+        "call": "setServoAngle(id, angle);",
         "phase": "output",
         "desc": {
           "en": "Control (180°): Aims the ultrasonic turret to target angle (0 to 180°).",
@@ -3365,13 +3594,23 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       },
       {
-        "sig": "unsigned long pulseIn(RADAR_ECHO_PIN, HIGH, 25000)",
-        "call": "digitalWrite(RADAR_TRIG_PIN, HIGH);\ndelayMicroseconds(10);\ndigitalWrite(RADAR_TRIG_PIN, LOW);\nfloat cm = pulseIn(RADAR_ECHO_PIN, HIGH, 25000) * 0.01715f;",
-        "phase": "input",
+        "sig": "void setServoSpeed(uint8_t id, int8_t speed)",
+        "call": "setServoSpeed(id, speed);",
+        "phase": "output",
         "desc": {
-          "en": "Measure: Triggers HC-SR04 ping and calculates distance in cm.",
-          "de": "Messen: Löst HC-SR04-Messung aus und berechnet die Entfernung in cm.",
-          "sq": "Mat: Nis pulsin HC-SR04 dhe llogarit distancën në cm."
+          "en": "Control (360° Only): Sets direction and speed. • speed: Percentage from -100 (backward) to 100 (forward). • 0 = Stop.",
+          "de": "Steuerung (nur 360°): Setzt Richtung und Geschwindigkeit. • speed: -100 (rückwärts) bis +100 (vorwärts), 0 = Stopp.",
+          "sq": "Kontroll (Vetëm 360°): Vendos drejtimin dhe shpejtësinë. • speed: -100 (prapa) deri +100 (para), 0 = Ndal."
+        }
+      },
+      {
+        "sig": "void stopServo(uint8_t id)",
+        "call": "stopServo(id);",
+        "phase": "output",
+        "desc": {
+          "en": "Stop: Halts the motor immediately. • For 360°: Sets speed to 0. • For 180°: No effect (motor holds current angle).",
+          "de": "Stopp: Hält den Motor sofort an. • Bei 360°: Geschwindigkeit auf 0. • Bei 180°: Hält aktuellen Winkel.",
+          "sq": "Ndal: Ndalon motorin menjëherë. • Për 360°: Shpejtësia 0. • Për 180°: Mban këndin aktual."
         }
       }
     ]
@@ -3453,13 +3692,43 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     "macros": [],
     "functions": [
       {
-        "sig": "void driveForward(int16_t speed, uint16_t time_ms)",
-        "call": "driveForward(80, 1000);",
+        "sig": "void setMotorASpeed(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "setMotorASpeed(speed);",
+        "phase": "output",
+        "desc": {
+          "en": "Motor A (Endless): Sets Motor A speed from -100 to +100; 0 applies Short Brake.",
+          "de": "Motor A (Endlos): Setzt die Geschwindigkeit von Motor A (-100 bis +100; 0 = Kurzschlussbremse).",
+          "sq": "Motori A (Pa kufi): Vendos shpejtësinë e Motorit A nga -100 në +100; 0 aplikon frenimin."
+        }
+      },
+      {
+        "sig": "void driveMotorForward(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "driveMotorForward(speed);",
         "phase": "output",
         "desc": {
           "en": "Motor Shield Required: Always drive DC motors through the TB6612FNG shield — never directly on K-Comp pins!",
           "de": "Motortreiber nötig: DC-Motoren immer über das TB6612FNG-Shield ansteuern — niemals direkt an K-Comp-Pins!",
           "sq": "Kërkohet Shield: Drejto motorët DC gjithmonë përmes TB6612FNG — kurrë direkt në pinat e K-Comp!"
+        }
+      },
+      {
+        "sig": "void stopMotors()",
+        "call": "stopMotors();",
+        "phase": "output",
+        "desc": {
+          "en": "Stop All: Stops all initialized motors (A to D) immediately using Short Brake.",
+          "de": "Alle stoppen: Stoppt alle initialisierten Motoren (A bis D) sofort mit Kurzschlussbremse.",
+          "sq": "Ndal Të Gjithë: Ndalon menjëherë të gjithë motorët (A deri D) me frenim."
+        }
+      },
+      {
+        "sig": "void updateMotors()",
+        "call": "updateMotors();",
+        "phase": "service",
+        "desc": {
+          "en": "Heartbeat: Must be called continuously inside loop(). Monitors non-blocking timers.",
+          "de": "Herzschlag: Muss laufend in loop() aufgerufen werden. Überwacht alle nicht-blockierenden Timer.",
+          "sq": "Ritmi: Duhet thirrur vazhdimisht në loop(). Monitoron timer-at jo-bllokues."
         }
       }
     ]
@@ -3484,35 +3753,135 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
     ]
   },
   "ld2450": {
-    "header": "kcomp_LD2450.h",
+    "header": "SoftwareSerial.h",
     "verified": false,
     "macros": [],
     "functions": [
       {
-        "sig": "void initLD2450(uint8_t rx, uint8_t tx)",
-        "call": "initLD2450(LD2450_RX_PIN, LD2450_TX_PIN);",
+        "sig": "void begin(long baud)",
+        "call": "ld2450Serial.begin(256000);",
         "phase": "setup",
         "desc": {
-          "en": "Setup: Starts the 24 GHz multi-target tracking radar UART link (beta header).",
-          "de": "Setup: Startet das 24-GHz-Mehrpersonen-Radar (Beta-Header).",
-          "sq": "Setup: Nis radarin 24 GHz me gjurmim shumë-objektivash (header beta)."
+          "en": "Starts UART communication with the HLK-LD2450 radar (use HardwareSerial on ESP32-S3 for 256000 baud).",
+          "de": "Startet die UART-Kommunikation mit dem HLK-LD2450-Radar (für 256000 Baud auf ESP32-S3 HardwareSerial nutzen).",
+          "sq": "Nis komunikimin UART me radarin HLK-LD2450 (përdor HardwareSerial në ESP32-S3 për 256000 baud)."
         }
       }
     ]
   },
   "esp8266": {
     "header": "kcomp_esp8266.h",
-    "verified": false,
+    "verified": true,
     "macros": [],
     "functions": [
       {
-        "sig": "void initESP8266(uint8_t rx, uint8_t tx)",
-        "call": "initESP8266(WIFI_RX_PIN, WIFI_TX_PIN);",
+        "sig": "bool setupESP8266BaudRate(uint8_t rxPin, uint8_t txPin)",
+        "call": "setupESP8266BaudRate(rxPin, txPin);",
+        "phase": "setup",
+        "desc": {
+          "en": "One-time helper that switches a factory 115200-baud ESP-01 down to 9600 baud.",
+          "de": "Einmaliger Helfer zum Umstellen eines neuen ESP-01 von 115200 auf 9600 Baud.",
+          "sq": "Ndihmës njëherësh për të ulur shpejtësinë e ESP-01 nga 115200 në 9600 baud."
+        }
+      },
+      {
+        "sig": "bool initESP8266(uint8_t rxPin, uint8_t txPin, const char* ssid, const char* pass, uint32_t baudRate = 9600UL)",
+        "call": "if (!initESP8266(rxPin, txPin, ssid, pass)) { while (1); }",
         "phase": "setup",
         "desc": {
           "en": "Setup: Starts the ESP-01 2.4 GHz Wi-Fi module on Wireless Slot S1-7/8 (beta header).",
           "de": "Setup: Startet das ESP-01 WLAN-Modul im Funk-Slot S1-7/8 (Beta-Header).",
           "sq": "Setup: Nis modulin Wi-Fi ESP-01 në folenë Wireless S1-7/8 (header beta)."
+        }
+      },
+      {
+        "sig": "void setESP8266Debug(bool enable)",
+        "call": "setESP8266Debug(enable);",
+        "phase": "config",
+        "desc": {
+          "en": "Enables or disables AT-command debug output on the USB serial monitor.",
+          "de": "Aktiviert oder deaktiviert AT-Befehls-Debug-Ausgaben am USB-Monitor.",
+          "sq": "Aktivizon ose çaktivizon daljen debug të komandave AT në monitorin serial."
+        }
+      },
+      {
+        "sig": "bool syncESP8266Time(int8_t timezoneHours)",
+        "call": "syncESP8266Time(timezoneHours);",
+        "phase": "loop",
+        "desc": {
+          "en": "Synchronizes date and time via NTP for the given UTC timezone offset.",
+          "de": "Synchronisiert Datum und Uhrzeit per NTP für die angegebene Zeitzone.",
+          "sq": "Sinkronizon datën dhe orën me NTP për zonën kohore të dhënë."
+        }
+      },
+      {
+        "sig": "bool setESP8266SSLBufferSize(uint16_t size)",
+        "call": "setESP8266SSLBufferSize(size);",
+        "phase": "config",
+        "desc": {
+          "en": "Configures the TLS/SSL receive buffer size on the ESP8266 module.",
+          "de": "Konfiguriert die TLS/SSL-Puffergröße auf dem ESP8266-Modul.",
+          "sq": "Konfiguron madhësinë e buferit TLS/SSL në modulin ESP8266."
+        }
+      },
+      {
+        "sig": "bool connectESP8266Server(const char* domain, uint16_t port)",
+        "call": "connectESP8266Server(domain, port);",
+        "phase": "loop",
+        "desc": {
+          "en": "Opens a TCP connection to the given host domain and port.",
+          "de": "Öffnet eine TCP-Verbindung zu Domain und Port.",
+          "sq": "Hap një lidhje TCP me domenin dhe portin e dhënë."
+        }
+      },
+      {
+        "sig": "bool printESP8266Line(const char* data)",
+        "call": "printESP8266Line(data);",
+        "phase": "loop",
+        "desc": {
+          "en": "Sends a line of text over the active TCP connection.",
+          "de": "Sendet eine Textzeile über die aktive TCP-Verbindung.",
+          "sq": "Dërgon një rresht teksti përmes lidhjes aktive TCP."
+        }
+      },
+      {
+        "sig": "int getESP8266Available()",
+        "call": "getESP8266Available();",
+        "phase": "loop",
+        "desc": {
+          "en": "Returns the number of unread response bytes waiting from the ESP8266.",
+          "de": "Gibt die Anzahl ungelesener Antwort-Bytes vom ESP8266 zurück.",
+          "sq": "Kthen numrin e bajteve të palexuara nga ESP8266."
+        }
+      },
+      {
+        "sig": "int readESP8266()",
+        "call": "readESP8266();",
+        "phase": "loop",
+        "desc": {
+          "en": "Reads the next byte from the ESP8266 serial receive buffer (-1 if empty).",
+          "de": "Liest das nächste Byte aus dem Empfangspuffer des ESP8266 (-1 wenn leer).",
+          "sq": "Lexon bajtin tjetër nga buferi marrës i ESP8266 (-1 nëse bosh)."
+        }
+      },
+      {
+        "sig": "void printESP8266WifiStatus()",
+        "call": "printESP8266WifiStatus();",
+        "phase": "loop",
+        "desc": {
+          "en": "Prints current Wi-Fi IP address and connection status to Serial.",
+          "de": "Gibt aktuelle WLAN-IP-Adresse und Verbindungsstatus über Serial aus.",
+          "sq": "Printon adresën IP Wi-Fi dhe statusin e lidhjes në Serial."
+        }
+      },
+      {
+        "sig": "void stopESP8266()",
+        "call": "stopESP8266();",
+        "phase": "loop",
+        "desc": {
+          "en": "Closes the active TCP connection cleanly.",
+          "de": "Schließt die aktive TCP-Verbindung sauber.",
+          "sq": "Mbyll lidhjen aktive TCP në mënyrë të rregullt."
         }
       }
     ]

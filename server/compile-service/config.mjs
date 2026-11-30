@@ -174,6 +174,9 @@ export function computeLibrariesHash(config, boardsMap) {
   for (const [id, spec] of Array.from(boardsMap.entries()).sort(([a], [b]) => a.localeCompare(b))) {
     hash.update(`${id}=${spec.fqbn}|${spec.artifactFormat}\n`);
   }
+  if (config.cliDataDir) {
+    hashDirectoryEntries(join(config.cliDataDir, 'packages', 'kcomp'), hash);
+  }
   if (config.cliUserDir) {
     hashDirectoryEntries(join(config.cliUserDir, 'libraries'), hash);
   }

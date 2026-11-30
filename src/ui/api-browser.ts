@@ -503,18 +503,10 @@ export function bindApiBrowserEvents() {
   if (!btn) return;
   btn.addEventListener('click', () => {
     state.apiDrawerOpen = !state.apiDrawerOpen;
-    if (state.apiDrawerOpen && state.blocksDrawerOpen) {
-      state.blocksDrawerOpen = false;
-      $('#codeBlocksDrawer')?.classList.add('hidden');
-      const blkBtn = $('#btnToggleBlocksDrawer');
-      if (blkBtn) {
-        blkBtn.classList.remove('is-open');
-        blkBtn.setAttribute('aria-expanded', 'false');
-      }
-      if (!(state.codeBlocks && state.codeBlocks.length)) {
-        $('#codeBlocksActive')?.classList.add('is-collapsed-empty');
-      }
-    }
+    $('#codeBlocksActive')?.classList.toggle(
+      'is-collapsed-empty',
+      Boolean(state.apiDrawerOpen) && !(state.codeBlocks && state.codeBlocks.length)
+    );
     renderApiBrowserUI();
   });
 }

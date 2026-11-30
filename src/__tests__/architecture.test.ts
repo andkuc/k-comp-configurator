@@ -426,6 +426,7 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
   it('keeps pure headless domain modules completely free of document.* DOM access', () => {
     const ROOT = process.cwd();
     const headlessFiles = [
+      'src/catalog/manifest.ts',
       'src/core/code-blocks.ts',
       'src/core/code-blocks-sram.ts',
       'src/core/code-profiles.ts',

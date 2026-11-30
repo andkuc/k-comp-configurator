@@ -21,7 +21,7 @@ export default {
       whatItDoes: 'Misst die relative Luftfeuchtigkeit (in %) sowie präzise Raumtemperaturen.',
       howToConnect: 'Verbinde VIN, GND, SCL und SDA mit einem freien I²C-Header (H1–H3) am K-Comp.',
       ideas: ['Smarter Raumklima-Monitor', 'Gewächshaus-Feuchtigkeitsregler', 'Atemfeuchte-Tester'],
-      tips: ['Nutzt I²C-Adresse 0x38.', 'Zum Testen sanft anhauchen — die Luftfeuchte steigt sofort stark an!', 'Include: <kcomp_AHT10.h> (großes AHT10).']
+      tips: ['Nutzt I²C-Adresse 0x38.', 'Zum Testen sanft anhauchen — die Luftfeuchte steigt sofort stark an!', 'Include: <kcomp_aht10.h>.']
     }
   },
   'max30102': {
@@ -146,7 +146,7 @@ export default {
       whatItDoes: 'Steuert sicher Geschwindigkeit und Drehrichtung von 2 DC-Motoren über I²C (bis zu 4 Motoren mit zwei Shields!). Mikrocontroller dürfen Motoren niemals direkt treiben.',
       howToConnect: 'Verbinde 3V3 → K-Comp 3.3V (NICHT 5V!), RST → K-Comp RESET sowie GND/D1(SCL)/D2(SDA) mit einem I²C-Header. Motoren über eine externe 6–12V-Batterie an den VM/GND-Klemmen versorgen.',
       ideas: ['2WD- oder 4WD-Roboterauto', 'Ferngesteuerter Rover', 'Motorisiertes Mini-Förderband'],
-      tips: ['KRITISCH: Logik läuft strikt mit 3,3V — niemals 5V an 3V3 anschließen!', 'Immer RST → RESET verbinden und motorUpdate() in loop() aufrufen.', 'Für ein 2. Shield auf der Rückseite AD0 verlöten (Adresse 0x2F).']
+      tips: ['KRITISCH: Logik läuft strikt mit 3,3V — niemals 5V an 3V3 anschließen!', 'Immer RST → RESET verbinden und updateMotors() in loop() aufrufen.', 'Für ein 2. Shield auf der Rückseite AD0 verlöten (Adresse 0x2F).']
     }
   },
   'drv2605l': {
@@ -339,7 +339,7 @@ export default {
       whatItDoes: 'Erkennt verbrauchte Luft, CO2-verwandte Gase, Ammoniak, Rauch und Dämpfe über die Widerstandsänderung eines beheizten Sensorgitters.',
       howToConnect: 'VCC→5V, GND→GND und AO (Analog-Ausgang) → A3 (oder A0 bei DIP S1-3 Potentiometer AUS). DO bleibt frei.',
       ideas: ['Klassenraum-Lüftungsampel („Fenster auf!“)', 'Luftgüte-Balkenanzeige am OLED', 'Parfüm- / Deo-Detektor'],
-      tips: ['Wird im Betrieb spürbar warm — das ist normal! Der Heizer braucht 1–3 Minuten zum Einpendeln.', 'Include: <kcomp_MQSensors.h>.']
+      tips: ['Wird im Betrieb spürbar warm — das ist normal! Der Heizer braucht 1–3 Minuten zum Einpendeln.', 'Include: <kcomp_mq_sensors.h>.']
     }
   },
   'mq2': {
@@ -474,7 +474,7 @@ export default {
     friendlyName: 'Digitale Waage / Wägezelle',
     subtitle: '24-Bit Wägezellen-ADC (+ 50-kg-Zellen)',
     protoNote: 'Das rote Prototyping-Steckfeld nutzen, um die 4 Halbbrücken-Wägezellen sauber zur Wheatstone-Brücke zu verbinden.',
-    maxReason: 'Nutzt 2 Digital-Pins und eine Kalibrierungs-Instanz in kcomp_HX711.h.',
+    maxReason: 'Nutzt 2 Digital-Pins und eine Kalibrierungs-Instanz in kcomp_hx711.h.',
     studentInfo: {
       whatItDoes: 'Liest winzige Spannungsänderungen von Metall-Wägezellen aus, sodass du deine eigene präzise digitale Küchen- oder Personenwaage bauen kannst!',
       howToConnect: 'VCC→5V, GND→GND, DT (Daten) → D2 und SCK (Takt) → D8 (oder zwei beliebige freie Digital-Pins). Wägezellen an E+/E−/A+/A− anschließen.',

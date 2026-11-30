@@ -178,16 +178,13 @@ function applyFeatureSettingsToDom() {
     if (!features.advancedWireTools) closeHudOptions();
   }
 
-  // Code Structure Blocks drawer & active chips bar
+  // Code Structure Blocks popup trigger & active chips bar
   const blocksBtn = $('#btnToggleBlocksDrawer');
   const blocksActive = $('#codeBlocksActive');
-  const blocksDrawer = $('#codeBlocksDrawer');
   const blockEditor = $('#codeBlockEditor');
   if (blocksBtn) blocksBtn.classList.toggle('hidden', !features.codeBlocks);
   if (!features.codeBlocks) {
-    state.blocksDrawerOpen = false;
     blocksActive?.classList.add('hidden');
-    blocksDrawer?.classList.add('hidden');
     blockEditor?.classList.add('hidden');
   } else {
     blocksActive?.classList.remove('hidden');
