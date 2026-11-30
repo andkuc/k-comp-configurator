@@ -257,13 +257,12 @@
           </div>
           <div class="code-actions-right">
             <button id="btnToggleApiDrawer" class="btn btn-ghost btn-sm api-toggle-btn" type="button" aria-expanded="false" data-i18n-title="api.btnApiTitle"><span data-i18n="api.btnApi">ƒx API</span><span id="apiCountBadge" class="btn-count-badge hidden">0</span></button>
-            <button id="btnToggleBlocksDrawer" class="btn btn-accent-ghost btn-sm" type="button" aria-expanded="false" data-i18n-title="cb.btnBlocksTitle"><span data-i18n="cb.btnBlocks">+ Blocks</span><span id="blocksCountBadge" class="btn-count-badge hidden">0</span></button>
+            <button id="btnToggleBlocksDrawer" class="btn btn-accent-ghost btn-sm" type="button" aria-haspopup="dialog" data-i18n-title="cb.btnBlocksTitle"><span data-i18n="cb.btnBlocks">+ Blocks</span><span id="blocksCountBadge" class="btn-count-badge hidden">0</span></button>
             <button id="btnCodeHints" class="btn btn-ghost btn-sm cb-hints-btn active" type="button" aria-pressed="true" data-i18n="cb.btnHints" data-i18n-title="cb.btnHintsTitle">Tips</button>
           </div>
         </div>
         <div id="codeBlocksActive" class="cb-active-bar is-empty"></div>
         <div id="codeBlockEditor" class="cb-editor hidden"></div>
-        <div id="codeBlocksDrawer" class="cb-drawer hidden"></div>
         <div id="apiRefDrawer" class="api-drawer hidden"></div>
         <div id="apiCodeResizer" class="api-code-resizer hidden" title="Drag to resize API / Code split" data-i18n-title="api.resizeTitle"></div>
         <div id="codeJumpBar" class="code-jump-bar" aria-label="Jump to code section">
@@ -342,6 +341,7 @@
           </div>
         </div>
         <div class="info-foot-right">
+          <button id="btnBlockModalRemove" class="btn btn-danger btn-sm hidden" type="button" data-i18n="inspector.remove">Remove</button>
           <button id="btnBlockModalAdd" class="btn btn-primary btn-sm hidden" type="button" data-i18n="bguide.btnAdd">+ Add to Code</button>
         </div>
       </div>

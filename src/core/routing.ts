@@ -3,7 +3,117 @@
 // Smart Orthogonal Perimeter Wire Routing & Classic Curved Routing
 import { getActiveBoard, getBoardGeometry } from '../boards';
 
-export function rotatePoint(x, y, cx, cy, deg) {
+export type RoutingEdge = 'top' | 'bottom' | 'left' | 'right';
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface BoundingBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+export interface RoutedWireGeometry {
+  d: string;
+  exitX: number;
+  vertical: boolean;
+}
+
+export interface RoutableBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  inst?: {
+    instanceId?: string;
+    rotation?: number;
+  } | null;
+  _isBreadboard?: boolean;
+  _curBpId?: string;
+}
+
+export interface BreadboardHoleTarget {
+  microDx?: number;
+  masterPt?: Point2D;
+}
+
+export interface BreadboardFeederRail {
+  bpId: string;
+  feederHole: {
+    masterPt: Point2D;
+  };
+  feederPathD?: string;
+  feederStartPt?: Point2D;
+}
+
+export interface OverlapWireJob {
+  bpId: string;
+  pts: Point2D[];
+}
+
+export interface SmartWireJob {
+  bpId: string;
+  box: {
+    inst: {
+      instanceId: string;
+    };
+  };
+  rb: BoundingBox;
+  start: Point2D;
+  end: Point2D;
+  bbHole?: BreadboardHoleTarget | null;
+  carrierApproach?: RoutingEdge | null;
+  isFeeder?: boolean;
+  cardSide?: RoutingEdge;
+  approach?: RoutingEdge;
+  targetOff?: number;
+  exitEdge?: RoutingEdge;
+  fanY?: number;
+  fanX?: number;
+  wrapY?: number;
+  wrapSide?: RoutingEdge;
+  leftX?: number;
+  rightX?: number;
+  topY?: number;
+  botY?: number;
+  exitX?: number;
+  vertical?: boolean;
+  pts?: Point2D[];
+  routed?: RoutedWireGeometry;
+}
+
+interface FeederWireJob {
+  isFeeder: true;
+  rail: BreadboardFeederRail;
+  bpId: string;
+  start: Point2D;
+  end: Point2D;
+  srcApproach: RoutingEdge;
+  cardSide: RoutingEdge;
+  approach: RoutingEdge;
+  leftX?: number;
+  rightX?: number;
+  topY?: number;
+  botY?: number;
+  pts?: Point2D[];
+}
+
+type CorridorWireJob = SmartWireJob | FeederWireJob;
+
+interface OrthoSegment {
+  wi: number;
+  i: number;
+  isInt: boolean;
+  c: number;
+  lo: number;
+  hi: number;
+}
+
+export function rotatePoint(x: number, y: number, cx: number, cy: number, deg: number): Point2D {
   if (!deg) return { x, y };
   const rad = (deg * Math.PI) / 180;
   const cos = Math.cos(rad);
@@ -13,7 +123,7 @@ export function rotatePoint(x, y, cx, cy, deg) {
   return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
 }
 
-export function getRotatedBoxBounds(b, rotOverride = null) {
+export function getRotatedBoxBounds(b: RoutableBox, rotOverride: number | null = null): BoundingBox {
   const rot = rotOverride !== null ? rotOverride : (b.inst ? (b.inst.rotation || 0) : 0);
   if (!rot) return { minX: b.x, minY: b.y, maxX: b.x + b.w, maxY: b.y + b.h };
   const cx = b.x + b.w / 2;
@@ -32,13 +142,13 @@ export function getRotatedBoxBounds(b, rotOverride = null) {
   };
 }
 
-export function boardToMaster(x, y) {
+export function boardToMaster(x: number, y: number): Point2D {
   const g = getBoardGeometry();
   return { x: g.tx + x * g.scale, y: g.ty + y * g.scale };
 }
 
-export function roundedOrthoPath(points, radius = 7) {
-  const pts = [];
+export function roundedOrthoPath(points: ReadonlyArray<Point2D>, radius = 7): string {
+  const pts: Point2D[] = [];
   for (const p of points) {
     if (!pts.length || Math.hypot(p.x - pts[pts.length - 1].x, p.y - pts[pts.length - 1].y) > 0.8) {
       pts.push(p);
@@ -71,7 +181,7 @@ export function roundedOrthoPath(points, radius = 7) {
   return d;
 }
 
-export function getBoardPinApproach(bpId) {
+export function getBoardPinApproach(bpId: string): RoutingEdge {
   const meta = getActiveBoard().pins[bpId];
   if (!meta) return 'bottom';
   if (meta.approach) return meta.approach;
@@ -84,12 +194,17 @@ export function getBoardPinApproach(bpId) {
   return 'bottom';
 }
 
-export function resolveSmartOverlaps(wireJobs, tol = 4.2, step = 5.5, passes = 8) {
+export function resolveSmartOverlaps(
+  wireJobs: ReadonlyArray<OverlapWireJob>,
+  tol = 4.2,
+  step = 5.5,
+  passes = 8
+): void {
   const bps = wireJobs.map((j) => j.bpId);
 
-  const collectSegs = () => {
-    const hs = [];
-    const vs = [];
+  const collectSegs = (): { hs: OrthoSegment[]; vs: OrthoSegment[] } => {
+    const hs: OrthoSegment[] = [];
+    const vs: OrthoSegment[] = [];
     for (let wi = 0; wi < wireJobs.length; wi++) {
       const pts = wireJobs[wi].pts;
       const n = pts.length;
@@ -107,7 +222,14 @@ export function resolveSmartOverlaps(wireJobs, tol = 4.2, step = 5.5, passes = 8
     return { hs, vs };
   };
 
-  const isFree = (segs, myIdx, cand, lo, hi, ignoreSameBp) => {
+  const isFree = (
+    segs: ReadonlyArray<OrthoSegment>,
+    myIdx: number,
+    cand: number,
+    lo: number,
+    hi: number,
+    ignoreSameBp: boolean
+  ): boolean => {
     const myW = segs[myIdx].wi;
     for (let k = 0; k < segs.length; k++) {
       if (k === myIdx || segs[k].wi === myW) continue;
@@ -171,9 +293,12 @@ export function resolveSmartOverlaps(wireJobs, tol = 4.2, step = 5.5, passes = 8
   }
 }
 
-export function routeSmartWires(wireJobs, rails) {
+export function routeSmartWires(
+  wireJobs: SmartWireJob[],
+  rails?: ReadonlyArray<BreadboardFeederRail> | null
+): void {
   const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry();
-  const byCard = new Map();
+  const byCard = new Map<string, SmartWireJob[]>();
   for (const j of wireJobs) {
     const rb = j.rb;
     if (rb.maxX <= BOARD_TX + 20) j.cardSide = 'left';
@@ -183,8 +308,12 @@ export function routeSmartWires(wireJobs, rails) {
     j.approach = j.bbHole ? 'top' : (j.carrierApproach || getBoardPinApproach(j.bpId));
     j.targetOff = 0;
     const cid = j.box.inst.instanceId;
-    if (!byCard.has(cid)) byCard.set(cid, []);
-    byCard.get(cid).push(j);
+    let list = byCard.get(cid);
+    if (!list) {
+      list = [];
+      byCard.set(cid, list);
+    }
+    list.push(j);
   }
 
   // 1. Detect coherent pin-header orientation per component card (never splits a pin column)
@@ -206,11 +335,11 @@ export function routeSmartWires(wireJobs, rails) {
       }
     } else if (spanY >= spanX) {
       const avgX = xs.reduce((a, b) => a + b, 0) / xs.length;
-      const edge = avgX >= cx ? 'right' : 'left';
+      const edge: RoutingEdge = avgX >= cx ? 'right' : 'left';
       for (const z of clist) z.exitEdge = edge;
     } else {
       const avgY = ys.reduce((a, b) => a + b, 0) / ys.length;
-      const edge = avgY >= cy ? 'bottom' : 'top';
+      const edge: RoutingEdge = avgY >= cy ? 'bottom' : 'top';
       for (const z of clist) z.exitEdge = edge;
     }
   }
@@ -228,11 +357,15 @@ export function routeSmartWires(wireJobs, rails) {
   }
 
   // 2. Per-card staggered exit fanout
-  const byCardEdge = new Map();
+  const byCardEdge = new Map<string, SmartWireJob[]>();
   for (const j of wireJobs) {
     const k = `${j.box.inst.instanceId}::${j.exitEdge}`;
-    if (!byCardEdge.has(k)) byCardEdge.set(k, []);
-    byCardEdge.get(k).push(j);
+    let list = byCardEdge.get(k);
+    if (!list) {
+      list = [];
+      byCardEdge.set(k, list);
+    }
+    list.push(j);
   }
   for (const lst of byCardEdge.values()) {
     const edge = lst[0].exitEdge;
@@ -258,7 +391,7 @@ export function routeSmartWires(wireJobs, rails) {
   }
 
   // 3. Build Feeder wire jobs (K-Comp shared pin -> Breadboard column hole 0) so they get their own dedicated corridor tracks!
-  const feederJobs = (rails || []).map((rail) => {
+  const feederJobs: FeederWireJob[] = (rails || []).map((rail) => {
     const raw = getActiveBoard().pins[rail.bpId];
     const srcPt = boardToMaster(raw.x, raw.y);
     const dstPt = rail.feederHole.masterPt;
@@ -276,7 +409,10 @@ export function routeSmartWires(wireJobs, rails) {
   });
 
   // 4. Assign non-overlapping perimeter corridor tracks across BOTH component wires AND feeder wires
-  const leftBus = [], rightBus = [], topBus = [], botBus = [];
+  const leftBus: CorridorWireJob[] = [];
+  const rightBus: CorridorWireJob[] = [];
+  const topBus: CorridorWireJob[] = [];
+  const botBus: CorridorWireJob[] = [];
   for (const j of wireJobs) {
     const cs = j.cardSide, ap = j.approach;
     if (cs === 'left') {
@@ -346,7 +482,7 @@ export function routeSmartWires(wireJobs, rails) {
   if (rightBus.length) {
     rightBus.sort((a, b) => {
       if (!!a.isFeeder !== !!b.isFeeder) return a.isFeeder ? -1 : 1;
-      const ord = (ap) => ap === 'right' ? 0 : (ap === 'top' ? 1 : 2);
+      const ord = (ap: RoutingEdge | undefined): number => ap === 'right' ? 0 : (ap === 'top' ? 1 : 2);
       if (ord(a.approach) !== ord(b.approach)) return ord(a.approach) - ord(b.approach);
       return Math.abs(a.end.y - b.end.y) > 1 ? (a.end.y - b.end.y) : (a.end.x - b.end.x);
     });
@@ -380,22 +516,26 @@ export function routeSmartWires(wireJobs, rails) {
   }
 
   // 5. Assemble orthogonal polylines for component wires
+  const allJobs: OverlapWireJob[] = [];
   for (const j of wireJobs) {
     const sx = j.start.x, sy = j.start.y;
     const ex = j.end.x, ey = j.end.y;
-    const cs = j.cardSide, ap = j.approach, toff = j.targetOff || 0;
-    const pts = [{ x: sx, y: sy }];
+    const cs: RoutingEdge = j.cardSide ?? 'bottom';
+    const ap: RoutingEdge = j.approach ?? 'bottom';
+    const toff = j.targetOff || 0;
+    const pts: Point2D[] = [{ x: sx, y: sy }];
     let curX = sx, curY = sy;
 
     if (j.exitEdge === 'bottom' || j.exitEdge === 'top') {
-      curY = j.fanY;
+      curY = j.fanY ?? curY;
       pts.push({ x: curX, y: curY });
     } else if (j.fanX !== undefined) {
-      pts.push({ x: j.fanX, y: curY }, { x: j.fanX, y: j.wrapY });
-      curX = j.fanX; curY = j.wrapY;
+      const wy = j.wrapY ?? curY;
+      pts.push({ x: j.fanX, y: curY }, { x: j.fanX, y: wy });
+      curX = j.fanX; curY = wy;
     }
 
-    const finishVertical = (trackY, fromTop) => {
+    const finishVertical = (trackY: number, fromTop: boolean): void => {
       if (j.bbHole) {
         // Dedicated vertical micro-lane into breadboard hole (zero overlap with feeder or sibling holes!)
         const tx = ex + (j.bbHole.microDx || 0);
@@ -411,115 +551,133 @@ export function routeSmartWires(wireJobs, rails) {
       if (Math.abs(toff) > 0.1) pts.push({ x: tx, y: fromTop ? ey - 10 : ey + 10 });
       pts.push({ x: ex, y: ey });
     };
-    const finishRight = (rx) => {
+    const finishRight = (rx: number): void => {
       pts.push({ x: rx, y: ey }, { x: ex, y: ey });
     };
-    const finishLeft = (lx) => {
+    const finishLeft = (lx: number): void => {
       pts.push({ x: lx, y: ey }, { x: ex, y: ey });
     };
 
+    const topY = j.topY ?? BOARD_TY - 14;
+    const botY = j.botY ?? BOARD_BOTTOM + 14;
+    const leftX = j.leftX ?? sx;
+    const rightX = j.rightX ?? sx;
+
     if (cs === 'left') {
-      const lx = j.leftX;
+      const lx = leftX;
       pts.push({ x: lx, y: curY });
       if (ap === 'left') finishLeft(lx);
-      else if (ap === 'top') { pts.push({ x: lx, y: j.topY }); finishVertical(j.topY, true); }
-      else if (ap === 'bottom') { pts.push({ x: lx, y: j.botY }); finishVertical(j.botY, false); }
+      else if (ap === 'top') { pts.push({ x: lx, y: topY }); finishVertical(topY, true); }
+      else if (ap === 'bottom') { pts.push({ x: lx, y: botY }); finishVertical(botY, false); }
       else if (ap === 'right') {
-        const wy = j.wrapSide === 'top' ? j.topY : j.botY;
-        pts.push({ x: lx, y: wy }, { x: j.rightX, y: wy });
-        finishRight(j.rightX);
+        const wy = j.wrapSide === 'top' ? topY : botY;
+        pts.push({ x: lx, y: wy }, { x: rightX, y: wy });
+        finishRight(rightX);
       }
       j.exitX = lx; j.vertical = false;
     } else if (cs === 'right') {
-      const rx = j.rightX;
+      const rx = rightX;
       pts.push({ x: rx, y: curY });
       if (ap === 'right') finishRight(rx);
       else if (ap === 'left') {
-        const wy = j.wrapSide === 'top' ? j.topY : j.botY;
-        pts.push({ x: rx, y: wy }, { x: j.leftX, y: wy });
-        finishLeft(j.leftX);
+        const wy = j.wrapSide === 'top' ? topY : botY;
+        pts.push({ x: rx, y: wy }, { x: leftX, y: wy });
+        finishLeft(leftX);
       }
-      else if (ap === 'top') { pts.push({ x: rx, y: j.topY }); finishVertical(j.topY, true); }
-      else if (ap === 'bottom') { pts.push({ x: rx, y: j.botY }); finishVertical(j.botY, false); }
+      else if (ap === 'top') { pts.push({ x: rx, y: topY }); finishVertical(topY, true); }
+      else if (ap === 'bottom') { pts.push({ x: rx, y: botY }); finishVertical(botY, false); }
       j.exitX = rx; j.vertical = false;
     } else if (cs === 'top') {
-      const ty = j.topY;
+      const ty = topY;
       pts.push({ x: curX, y: ty });
       if (ap === 'top') finishVertical(ty, true);
-      else if (ap === 'right') { pts.push({ x: j.rightX, y: ty }); finishRight(j.rightX); }
-      else if (ap === 'left') { pts.push({ x: j.leftX, y: ty }); finishLeft(j.leftX); }
+      else if (ap === 'right') { pts.push({ x: rightX, y: ty }); finishRight(rightX); }
+      else if (ap === 'left') { pts.push({ x: leftX, y: ty }); finishLeft(leftX); }
       else {
-        const wx = j.wrapSide === 'left' ? j.leftX : j.rightX;
-        pts.push({ x: wx, y: ty }, { x: wx, y: j.botY });
-        finishVertical(j.botY, false);
+        const wx = j.wrapSide === 'left' ? leftX : rightX;
+        pts.push({ x: wx, y: ty }, { x: wx, y: botY });
+        finishVertical(botY, false);
       }
       j.exitX = curX; j.vertical = true;
     } else {
-      const by = j.botY;
+      const by = botY;
       pts.push({ x: curX, y: by });
       if (ap === 'bottom') finishVertical(by, false);
-      else if (ap === 'right') { pts.push({ x: j.rightX, y: by }); finishRight(j.rightX); }
-      else if (ap === 'left') { pts.push({ x: j.leftX, y: by }); finishLeft(j.leftX); }
+      else if (ap === 'right') { pts.push({ x: rightX, y: by }); finishRight(rightX); }
+      else if (ap === 'left') { pts.push({ x: leftX, y: by }); finishLeft(leftX); }
       else {
-        const wx = j.wrapSide === 'left' ? j.leftX : j.rightX;
-        pts.push({ x: wx, y: by }, { x: wx, y: j.topY });
-        finishVertical(j.topY, true);
+        const wx = j.wrapSide === 'left' ? leftX : rightX;
+        pts.push({ x: wx, y: by }, { x: wx, y: topY });
+        finishVertical(topY, true);
       }
       j.exitX = curX; j.vertical = true;
     }
 
     j.pts = pts;
+    allJobs.push({ bpId: j.bpId, pts });
   }
 
   // 6. Assemble orthogonal polylines for Feeder wires (K-Comp shared pin -> Breadboard hole 0)
   for (const fj of feederJobs) {
     const sx = fj.start.x, sy = fj.start.y;
     const ex = fj.end.x, ey = fj.end.y;
+    const topY = fj.topY ?? BOARD_TY - 14;
+    const botY = fj.botY ?? BOARD_BOTTOM + 14;
+    const leftX = fj.leftX ?? sx;
+    const rightX = fj.rightX ?? sx;
+    let pts: Point2D[];
     if (fj.srcApproach === 'bottom') {
-      fj.pts = [
+      pts = [
         { x: sx, y: sy },
-        { x: sx, y: fj.botY },
-        { x: fj.leftX, y: fj.botY },
-        { x: fj.leftX, y: fj.topY },
-        { x: ex, y: fj.topY },
+        { x: sx, y: botY },
+        { x: leftX, y: botY },
+        { x: leftX, y: topY },
+        { x: ex, y: topY },
         { x: ex, y: ey }
       ];
     } else if (fj.srcApproach === 'right') {
-      fj.pts = [
+      pts = [
         { x: sx, y: sy },
-        { x: fj.rightX, y: sy },
-        { x: fj.rightX, y: fj.topY },
-        { x: ex, y: fj.topY },
+        { x: rightX, y: sy },
+        { x: rightX, y: topY },
+        { x: ex, y: topY },
         { x: ex, y: ey }
       ];
     } else {
-      fj.pts = [
+      pts = [
         { x: sx, y: sy },
-        { x: sx, y: fj.topY },
-        { x: ex, y: fj.topY },
+        { x: sx, y: topY },
+        { x: ex, y: topY },
         { x: ex, y: ey }
       ];
     }
+    fj.pts = pts;
+    allJobs.push({ bpId: fj.bpId, pts });
   }
 
   // 7. Global nearest-free-track overlap resolver across ALL wires (components + feeders)
-  const allJobs = [...wireJobs, ...feederJobs];
   resolveSmartOverlaps(allJobs);
 
   for (const j of wireJobs) {
     j.routed = {
-      d: roundedOrthoPath(j.pts, 7),
-      exitX: j.exitX,
-      vertical: j.vertical
+      d: roundedOrthoPath(j.pts ?? [], 7),
+      exitX: j.exitX ?? j.start.x,
+      vertical: Boolean(j.vertical)
     };
   }
   for (const fj of feederJobs) {
-    fj.rail.feederPathD = roundedOrthoPath(fj.pts, 7);
+    fj.rail.feederPathD = roundedOrthoPath(fj.pts ?? [], 7);
     fj.rail.feederStartPt = fj.start;
   }
 }
 
-export function buildCurvedWirePath(box, start, end, laneOffset, rotOverride = null) {
+export function buildCurvedWirePath(
+  box: RoutableBox,
+  start: Point2D,
+  end: Point2D,
+  laneOffset: number,
+  rotOverride: number | null = null
+): RoutedWireGeometry {
   const { left: BOARD_TX, right: BOARD_RIGHT } = getBoardGeometry();
   const rb = getRotatedBoxBounds(box, rotOverride);
   const cardLeftOfBoard = rb.maxX <= (BOARD_TX + 25);
@@ -552,7 +710,7 @@ export function buildCurvedWirePath(box, start, end, laneOffset, rotOverride = n
   };
 }
 
-export function buildCurvedFeederPath(rail, idx) {
+export function buildCurvedFeederPath(rail: BreadboardFeederRail, idx: number): { start: Point2D; d: string } {
   const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry();
   const raw = getActiveBoard().pins[rail.bpId];
   const start = boardToMaster(raw.x, raw.y);

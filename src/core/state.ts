@@ -64,7 +64,6 @@ export const state: WorkbenchState = {
   codeBlocks: [],
   nextBlockInst: 1,
   codeHints: true,
-  blocksDrawerOpen: false,
   editingBlockId: null,
   openBlockInfo: null,
   apiDrawerOpen: false,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Kurzinfo Popups & Overview Handbook for Program Structure Blocks (13 Techniques + Visual Diagrams)
 import { state, $, escapeHtml, isLightTheme } from '../core/state';
-import { BLOCK_CATALOG, BLOCK_GROUPS, getBlockDef, addCodeBlock } from '../core/code-blocks';
+import { BLOCK_CATALOG, BLOCK_GROUPS, getBlockDef, addCodeBlock, removeCodeBlock } from '../core/code-blocks';
 import { highlightCppCode } from '../core/codegen';
 import { t, tBlockGuide } from '../i18n/index';
 
@@ -290,6 +290,7 @@ export function openBlocksOverview() {
   $('#btnBlockBackOverview').classList.add('hidden');
   $('#blockNavGroup').classList.add('hidden');
   $('#btnBlockModalAdd').classList.add('hidden');
+  $('#btnBlockModalRemove')?.classList.add('hidden');
 
   const activeBlocks = state.codeBlocks || [];
   const sectionsHtml = BLOCK_GROUPS.map((grp) => {
@@ -391,6 +392,13 @@ export function openBlockInfo(type) {
     nextBtn.title = t(`cb.${nextDef.type}.name`);
   }
 
+  const removeBtn = $('#btnBlockModalRemove');
+  if (removeBtn) {
+    removeBtn.classList.toggle('hidden', cnt === 0);
+    removeBtn.dataset.blockType = type;
+    removeBtn.textContent = `✕ ${t('inspector.remove')}`;
+  }
+
   const addBtn = $('#btnBlockModalAdd');
   addBtn.classList.remove('hidden');
   addBtn.dataset.blockType = type;
@@ -421,6 +429,15 @@ export function bindBlockGuideEvents() {
   $('#btnBlockNext')?.addEventListener('click', () => {
     const tgt = $('#btnBlockNext')?.dataset.target;
     if (tgt) openBlockInfo(tgt);
+  });
+  $('#btnBlockModalRemove')?.addEventListener('click', () => {
+    const btype = $('#btnBlockModalRemove')?.dataset.blockType;
+    if (!btype) return;
+    const match = [...(state.codeBlocks || [])].reverse().find((b) => b.type === btype);
+    if (match) {
+      removeCodeBlock(match.blockId);
+      openBlockInfo(btype);
+    }
   });
   $('#btnBlockModalAdd')?.addEventListener('click', () => {
     const btype = $('#btnBlockModalAdd')?.dataset.blockType;
