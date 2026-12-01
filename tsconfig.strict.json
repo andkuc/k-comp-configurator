@@ -21,6 +21,7 @@
     "src/core/code-blocks-sram.ts",
     "src/core/code-blocks.ts",
     "src/core/codegen.ts",
+    "src/core/codegen/**/*.ts",
     "src/core/docs-discovery.ts",
     "src/core/netlist.ts",
     "src/core/routing.ts",

@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Shared types and section buffer accumulator for K-Comp sketch code generation
+import type { BoardProfile, CodeProfileId, DipSwitchState } from '../../types';
+
+export interface SketchLine {
+  text: string;
+  blockId: string | null;
+  hwId: string | null;
+  isTodo: boolean;
+}
+
+export interface SketchModel {
+  lines: SketchLine[];
+  plainText: string;
+}
+
+export interface SketchContext {
+  board: BoardProfile;
+  activeProfile: CodeProfileId;
+  isAvrKcomp: boolean;
+  hints: boolean;
+  dipStates: ReadonlyArray<DipSwitchState>;
+  isOnboardActive: (obId: string) => boolean;
+}
+
+export interface SketchBuffers {
+  includes: SketchLine[];
+  defines: SketchLine[];
+  globals: SketchLine[];
+  helpers: SketchLine[];
+  setupLines: SketchLine[];
+  serviceLoop: SketchLine[];
+  hwCommentLoop: SketchLine[];
+  markWireBegun: () => void;
+  pushInclude: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  pushDefine: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  pushGlobal: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  pushSetup: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  pushService: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  pushHwLoop: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  pushHint: (arr: SketchLine[], text: string, bid?: string | null) => void;
+}
+
+export function makeLine(text: string, blockId: string | null = null, hwId: string | null = null): SketchLine {
+  const trimmed = String(text).trim();
+  const isTodo = /^\/\/\s*TODO\b/i.test(trimmed) || /\/\*\s*TODO\b/i.test(trimmed);
+  return { text, blockId, hwId, isTodo };
+}
+
+export function capFirst(str: string): string {
+  return str ? str[0].toUpperCase() + str.slice(1) : '';
+}
+
+export function trimTrailingEmpty(arr: SketchLine[]): SketchLine[] {
+  while (arr.length && arr[arr.length - 1].text === '') arr.pop();
+  return arr;
+}
+
+export function createSketchBuffers(hints: boolean): SketchBuffers {
+  const includes: SketchLine[] = [];
+  const includeSet = new Set<string>();
+  const defines: SketchLine[] = [];
+  const globals: SketchLine[] = [];
+  const globalsSet = new Set<string>();
+  const helpers: SketchLine[] = [];
+  const setupLines: SketchLine[] = [];
+  const serviceLoop: SketchLine[] = [];
+  const serviceSet = new Set<string>();
+  const hwCommentLoop: SketchLine[] = [];
+  const hwCommentSet = new Set<string>();
+  let wireBegun = false;
+
+  const pushService = (line: string, blockId: string | null = null, hwId: string | null = null): void => {
+    if (!serviceSet.has(line)) {
+      serviceSet.add(line);
+      serviceLoop.push(makeLine(line, blockId, hwId));
+    }
+  };
+
+  return {
+    includes,
+    defines,
+    globals,
+    helpers,
+    setupLines,
+    serviceLoop,
+    hwCommentLoop,
+    markWireBegun: () => {
+      wireBegun = true;
+    },
+    pushInclude: (line, blockId = null, hwId = null) => {
+      if (!includeSet.has(line)) {
+        includeSet.add(line);
+        includes.push(makeLine(line, blockId, hwId));
+      }
+    },
+    pushDefine: (line, blockId = null, hwId = null) => {
+      defines.push(makeLine(line, blockId, hwId));
+    },
+    pushGlobal: (line, blockId = null, hwId = null) => {
+      if (line === '') {
+        globals.push(makeLine('', blockId, hwId));
+        return;
+      }
+      if (!globalsSet.has(line)) {
+        globalsSet.add(line);
+        globals.push(makeLine(line, blockId, hwId));
+      }
+    },
+    pushSetup: (line, blockId = null, hwId = null) => {
+      if (line.trim() === 'Wire.begin();') {
+        if (wireBegun) return;
+        wireBegun = true;
+      }
+      setupLines.push(makeLine(line, blockId, hwId));
+    },
+    pushService,
+    pushHwLoop: (line, blockId = null, hwId = null) => {
+      if (!line.trim().startsWith('//')) {
+        pushService(line, blockId, hwId);
+      } else if (!hwCommentSet.has(line)) {
+        hwCommentSet.add(line);
+        hwCommentLoop.push(makeLine(line, blockId, hwId));
+      }
+    },
+    pushHint: (arr, text, bid = null) => {
+      if (hints) arr.push(makeLine(text, bid));
+    }
+  };
+}

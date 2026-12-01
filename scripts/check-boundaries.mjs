@@ -14,7 +14,6 @@ const HARD_LOC_LIMIT = 550;
 const MAX_LINES_BASELINE = {
   'src/workspaces/views/device-plotter.ts': 1332,
   'src/ui/workbench/wire-layer.ts': 986,
-  'src/core/codegen.ts': 974,
   'src/ui/workbench/component-cards.ts': 871,
   'src/main.ts': 846,
   'src/ui/api-browser.ts': 760,

@@ -26,6 +26,7 @@ Central working list for bugfixes, UX improvements, and core refactoring.
 | `#08` | `P2` | Manifest / Sync | Once `andkuc/k-comp-next` is promoted to `andkuc/k-comp` (`v2.0.0`), switch `KCOMP_INDEX_URL` in `server/compile-service/Dockerfile` & `docker-compose.yml` and refresh `src/catalog/kcomp-manifest.json`. *(Currently pinned cleanly to `andkuc/k-comp-next@v2.0.0-rc4` in Docker & `kcomp-manifest.json`.)* | `open` |
 | `#09` | `P1` | Hardware / Docer | Compiling a ESP32 sample code fails. | `open` |
 | `#29` | `P1` | Tooling / DX | **Maintainability & Token-Efficiency Toolkit** — Add zero-dependency CLI tools (`scripts/inspect-pack.mjs`, `scripts/i18n-tool.mjs`) + regression suite (`scripts/scripts.test.mjs`), upgrade `scripts/check-boundaries.mjs` with Strict-TS, DOM-free core, and LOC (450 soft / 550 hard) ratchets, and update `AGENTS.md` & `docs/ARCHITECTURE.md` with Token/Context Navigation rules and Task→Files routing. | `done` |
+| `#30` | `P1` | Modularity | **Behavior-preserving split of `src/core/codegen.ts` (973 LOC)** into focused strict-TS submodules under `src/core/codegen/` (`types.ts`, `hardware-emitter.ts`, `block-emitter.ts`, `cpp-highlighter.ts`) orchestrated by a lean `src/core/codegen.ts` barrel, tightening the LOC ratchet (`MAX_LINES_BASELINE`). | `done` |
 
 ---
 

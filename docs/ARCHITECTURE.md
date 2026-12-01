@@ -88,12 +88,12 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **Inspect Driver API / Cardinality** | `npm run pack:inspect -- <driverId\|componentId> [--lang=de] [--full]` (avoid reading `pack-*.json` directly) | — |
 | **Add / Update a UI String** | `node scripts/i18n-tool.mjs set <key> --en ... --de ... --sq ...` | `npm run i18n:check` |
 | **Add a Second Language Pack (e.g. MicroPython)** | `docs/schemas/kcomp-driver-pack-v3.schema.json` → `src/catalog/packs/<packId>/` → `src/catalog/driver-pack-registry.ts` | `npm run check` |
-| **Modify Sketch Generation** | `src/core/codegen.ts` + `src/core/code-profiles.ts` + `src/__tests__/codegen.test.ts` | `npm run check` |
+| **Modify Sketch Generation** | `src/core/codegen.ts` + `src/core/codegen/` (`hardware-emitter.ts`, `block-emitter.ts`, `cpp-highlighter.ts`) + `src/core/code-profiles.ts` | `npm run check` |
 
 ---
 
 ## 4. Known Structural Debt (Tracked in `docs/BACKLOG.md`)
 
-- **Oversized Runtime Modules (`#07`):** `device-plotter.ts` (1332 LOC), `wire-layer.ts` (986 LOC), `codegen.ts` (974 LOC), `component-cards.ts` (871 LOC), and `main.ts` (846 LOC) are locked by the LOC ratchet in `scripts/check-boundaries.mjs` and targeted for incremental splits. *(Note: `device-view.ts` `#04` is already split into `src/workspaces/views/device/*`.)*
+- **Oversized Runtime Modules (`#07`):** `device-plotter.ts` (1332 LOC), `wire-layer.ts` (986 LOC), `component-cards.ts` (871 LOC), and `main.ts` (846 LOC) are locked by the LOC ratchet in `scripts/check-boundaries.mjs` and targeted for incremental splits. *(Note: `device-view.ts` `#04` and `codegen.ts` `#30` are already split into focused submodules.)*
 - **Remaining Non-Strict Files (`#07`):** 19 of 129 runtime TS files (mostly `src/ui/workbench/*`, `src/main.ts`, and `breadboard.ts`) remain outside `tsconfig.strict.json` and are locked by the strict-TS ratchet. *(`codegen.ts` and `routing.ts` `#05` are already strict.)*
 - **Completing Headless `src/core/` (`#06`):** 4 legacy files (`breadboard.ts`, `carrier-breadboard.ts`, `persistence.ts`, `state.ts`) still access `document.*`; all other core/service/store/catalog/board/type modules are enforced 100% DOM-free by `check-boundaries.mjs`.
