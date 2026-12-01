@@ -8,6 +8,14 @@ import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import {
+  clientToSvgWithVb,
+  clientToSvg,
+  capturePointerSafe,
+  releasePointerSafe
+} from './shared';
+
+export { clientToSvgWithVb, clientToSvg, capturePointerSafe, releasePointerSafe };
 
 export function applyViewBox() {
   const svg = $('#masterSvg');
@@ -19,23 +27,6 @@ export function applyViewBox() {
   const { x, y, w, h } = state.vb;
   svg.setAttribute('viewBox', `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
   $('#btnZoomPct').textContent = `${Math.round((BASE_VB.w / w) * 100)}%`;
-}
-
-export function clientToSvgWithVb(clientX, clientY, vb) {
-  const svg = $('#masterSvg');
-  const rect = svg.getBoundingClientRect();
-  if (!rect.width || !rect.height || !vb.w || !vb.h) return { x: 0, y: 0 };
-  const pxPerUnit = Math.min(rect.width / vb.w, rect.height / vb.h);
-  const offX = (rect.width - vb.w * pxPerUnit) / 2;
-  const offY = (rect.height - vb.h * pxPerUnit) / 2;
-  return {
-    x: vb.x + (clientX - rect.left - offX) / pxPerUnit,
-    y: vb.y + (clientY - rect.top - offY) / pxPerUnit
-  };
-}
-
-export function clientToSvg(clientX, clientY) {
-  return clientToSvgWithVb(clientX, clientY, state.vb);
 }
 
 export function zoomAt(factor, centerX, centerY) {
@@ -200,20 +191,6 @@ export function zoomToBoard() {
   const g = getBoardGeometry();
   state.vb = { x: Math.round(g.left - 32), y: Math.round(g.top - 18), w: Math.round(g.width + 64), h: Math.round(g.height + 36) };
   applyViewBox();
-}
-
-export function capturePointerSafe(pointerId) {
-  const svg = $('#masterSvg');
-  try { if (svg.setPointerCapture) svg.setPointerCapture(pointerId); } catch (_) {}
-}
-
-export function releasePointerSafe(pointerId) {
-  const svg = $('#masterSvg');
-  try {
-    if (pointerId !== undefined && svg.hasPointerCapture && svg.hasPointerCapture(pointerId)) {
-      svg.releasePointerCapture(pointerId);
-    }
-  } catch (_) {}
 }
 
 export function panToComponent(instanceId) {

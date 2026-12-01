@@ -1,0 +1,126 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Strict TypeScript Contracts for Workbench Wire Rendering, Highlighting & Drag-to-Rewire
+import type {
+  ActiveComponentInstance,
+  ComponentDef,
+  ComponentPinSpec,
+  PinAttachment,
+  UartAssignment
+} from '../../../types';
+import type {
+  BoundingBox,
+  Point2D,
+  RoutedWireGeometry,
+  RoutingEdge,
+  SmartWireJob
+} from '../../../core/routing';
+import type { BreadboardHoleAssignment } from '../../../core/breadboard';
+import type { CarrierHoleAssignment, CarrierSide } from '../../../core/carrier-breadboard';
+
+export interface WireDragMeta {
+  instanceId: string;
+  compPinId: string;
+  startPt: Point2D;
+  exitX: number;
+  vertical: boolean;
+}
+
+export interface WireDropTarget {
+  boardPinId: string;
+  label: string;
+  shortLabel: string;
+  snapLabel?: string;
+  masterPt: Point2D;
+  i2cHeader?: string;
+  forceBreadboard?: boolean;
+  isBreadboardTarget?: boolean;
+  isCarrierHole?: boolean;
+  isCarrierRailHole?: boolean;
+  carrierRowHoleIdx?: number;
+  carrierRailId?: string;
+  carrierRailHoleIdx?: number;
+}
+
+export interface LockedDropTarget {
+  boardPinId: string;
+  onboardId: string;
+  onboardName: string;
+  canToggle: boolean;
+  label: string;
+  shortLabel: string;
+  masterPt: Point2D;
+}
+
+export interface WireDragState {
+  instanceId: string;
+  pointerId: number;
+  compPinId: string;
+  color: string;
+  isI2C: boolean;
+  origHeader: string | null;
+  origPin: string | null | undefined;
+  startPt: Point2D;
+  exitX: number;
+  vertical: boolean;
+  validTargets: WireDropTarget[];
+  lockedTargets: LockedDropTarget[];
+  snappedTarget: WireDropTarget | null;
+  hoveredLocked: LockedDropTarget | null;
+  cursorPt: Point2D;
+}
+
+export interface PlacedComponentBox {
+  inst: ActiveComponentInstance;
+  side?: 'left' | 'right';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PlacedComponentEntry {
+  isBoardMounted?: boolean;
+  box: PlacedComponentBox;
+  def: ComponentDef;
+  scale: number;
+  drawX: number;
+  drawY: number;
+  cardG?: SVGGElement | null;
+}
+
+export interface NetMeta {
+  id: string;
+  label: string;
+}
+
+export interface WorkbenchWireJob extends SmartWireJob {
+  entry: PlacedComponentEntry;
+  box: PlacedComponentBox;
+  rb: BoundingBox;
+  def: ComponentDef;
+  p: ComponentPinSpec & { color: string };
+  bpId: string;
+  net: NetMeta;
+  rot: number;
+  start: Point2D;
+  end: Point2D;
+  isFocused: boolean;
+  uartInfo: UartAssignment | null;
+  wireColor: string;
+  wireDash: string | null;
+  forceBreadboard: boolean;
+  attachment: PinAttachment | null;
+  origBoardEnd?: Point2D;
+  bbHole?: BreadboardHoleAssignment;
+  carrierHole?: CarrierHoleAssignment;
+  carrierApproach?: CarrierSide & RoutingEdge;
+  routed?: RoutedWireGeometry;
+  [key: string]: unknown;
+}
+
+export interface WireRenderTheme {
+  light: boolean;
+  haloCol: string;
+  dotOutline: string;
+}

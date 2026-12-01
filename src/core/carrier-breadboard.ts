@@ -4,7 +4,7 @@
 import type { BoardCarrierPowerRailSpec, BoardPin, ComponentDef, PinAttachment } from '../types';
 import { state } from './state';
 import { getActiveBoard, isBoardCarrierActive } from '../boards';
-import { boardToMaster, type Point2D } from './routing';
+import { boardToMaster, roundedOrthoPath, type Point2D } from './routing';
 import { moduleSupports3v3, moduleSupportsDualPower } from './hardware';
 import { t } from '../i18n/index';
 
@@ -300,8 +300,8 @@ export function allocateCarrierBreadboardConnections(wireJobs: CarrierWireJob[])
       ];
       activeStrips.push({ x1: pinMeta.x, x2: rowHoleX, y: pinMeta.y, color: rail.color, netId: rail.netId });
     } else {
-      // Cross-board feeder (e.g. 5V_L on bottom-left -> Right +5V rail neatly routed along bottom margin y=496)
-      const botY = 496;
+      // Cross-board feeder (e.g. 5V_L on bottom-left -> Right +5V rail neatly routed at y=489 above the bottom label)
+      const botY = 489;
       ptsBoard = [
         { x: rowHoleX, y: pinMeta.y },
         { x: rowHoleX, y: botY },
@@ -312,9 +312,7 @@ export function allocateCarrierBreadboardConnections(wireJobs: CarrierWireJob[])
     }
 
     const ptsMaster = ptsBoard.map((pt) => boardToMaster(pt.x, pt.y));
-    const pathD = ptsMaster
-      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
-      .join(' ');
+    const pathD = roundedOrthoPath(ptsMaster, 6);
 
     feeders.push({
       railId: rail.id,
@@ -413,9 +411,11 @@ export function getCarrierPowerRailTargets(
     const sideLbl = rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight');
     const taken = occupiedRailHoles?.get(rail.id);
     const feederMeta = board.pins[rail.feederPinId];
-    const feederIdx = feederMeta
-      ? Math.max(0, Math.min(rail.ys.length - 1, Math.round((feederMeta.y - 76) / 19)))
-      : 0;
+    const feederIdx = !feederMeta
+      ? 0
+      : (feederMeta.approach && feederMeta.approach !== rail.side
+          ? rail.ys.length - 1
+          : Math.max(0, Math.min(rail.ys.length - 1, Math.round((feederMeta.y - 76) / 19))));
 
     for (let hIdx = 0; hIdx < rail.ys.length; hIdx++) {
       if (hIdx === feederIdx || (taken && taken.has(hIdx))) continue;

@@ -265,7 +265,7 @@ export function buildCarrierBreadboardLayer(container: SVGGElement): void {
 
   container.appendChild(createSvgEl('text', {
     x: 132,
-    y: bbBot - 15,
+    y: bbBot - 6,
     'text-anchor': 'middle',
     'font-family': 'Consolas, monospace',
     'font-size': 7.0,

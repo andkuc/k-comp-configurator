@@ -27,6 +27,7 @@
     "src/core/docs-discovery.ts",
     "src/core/netlist.ts",
     "src/core/routing.ts",
+    "src/core/routing/**/*.ts",
     "src/core/selftest.ts",
     "src/core/document.ts",
     "src/core/persistence.ts",
@@ -45,6 +46,8 @@
     "src/ui/workbench/shared.ts",
     "src/ui/workbench/breadboard-svg.ts",
     "src/ui/workbench/carrier-breadboard-svg.ts",
+    "src/ui/workbench/wire-layer.ts",
+    "src/ui/workbench/wires/**/*.ts",
     "src/ui/modals/settings.ts"
   ]
 }

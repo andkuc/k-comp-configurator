@@ -12,11 +12,9 @@ const HARD_LOC_LIMIT = 550;
 
 // Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
 const MAX_LINES_BASELINE = {
-  'src/ui/workbench/wire-layer.ts': 986,
   'src/ui/workbench/component-cards.ts': 871,
   'src/main.ts': 846,
   'src/ui/api-browser.ts': 760,
-  'src/core/routing.ts': 743,
   'src/services/device-session.ts': 648,
   'src/ui/charter.ts': 612,
   'src/services/compiler-http.ts': 595,
@@ -40,8 +38,7 @@ const LEGACY_NON_STRICT_FILES = new Set([
   'src/ui/workbench/component-cards.ts',
   'src/ui/workbench/events.ts',
   'src/ui/workbench/layout.ts',
-  'src/ui/workbench/svg-export.ts',
-  'src/ui/workbench/wire-layer.ts'
+  'src/ui/workbench/svg-export.ts'
 ]);
 
 // Headless layers that must stay 100% DOM-free (plus 2 legacy core files tracked for cleanup).

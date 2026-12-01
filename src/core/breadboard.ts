@@ -184,14 +184,15 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
     if (colsUsed.length === 1) {
       for (let i = 0; i < n; i++) {
         const row = i + 1;
-        const microDx = row === 1 ? -4.5 : (row === 2 ? 4.5 : -8.5);
+        // Stay strictly within half a breadboard column pitch (~5.46 px in master space) to never overlap adjacent columns
+        const microDx = row === 1 ? -3.6 : (row === 2 ? 3.6 : -5.0);
         branchSlots.push({ col: colsUsed[0], row, microDx });
       }
     } else {
       let bi = 0;
       for (const r of [1, 2]) {
         if (bi < n) {
-          branchSlots.push({ col: colsUsed[0], row: r, microDx: r === 1 ? -4.5 : 4.5 });
+          branchSlots.push({ col: colsUsed[0], row: r, microDx: r === 1 ? -3.6 : 3.6 });
           bi++;
         }
       }
@@ -207,7 +208,7 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
         });
         for (const r of [0, 1, 2]) {
           if (bi < n) {
-            const microDx = r === 0 ? 0 : (r === 1 ? 4.5 : 8.5);
+            const microDx = r === 0 ? 0 : (r === 1 ? 3.6 : 5.0);
             branchSlots.push({ col: curCol, row: r, microDx });
             bi++;
           }

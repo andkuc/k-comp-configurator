@@ -1,0 +1,217 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
+import { state, escapeHtml, isMobileViewport } from '../../../core/state';
+import { getDisplayLabel, deactivateOptionalPin, isOptionalPin } from '../../../core/hardware';
+import { getActiveBoard } from '../../../boards';
+import { t } from '../../../i18n/index';
+import { appBus } from '../../../store/bus';
+import { createSvgEl } from '../shared';
+import { setHoveredNet } from './net-highlight';
+import { startWireDrag } from './wire-drag';
+import type { WireRenderTheme, WorkbenchWireJob } from './types';
+
+const I2C_PIN_ROLES = ['I2C_VCC', 'I2C_GND', 'I2C_SCL', 'I2C_SDA'];
+
+export function renderComponentWiresAndHandles(
+  wiresLayer: SVGGElement,
+  handlesLayer: SVGGElement,
+  wireJobs: WorkbenchWireJob[],
+  netCounts: Record<string, number>,
+  dragInstId: string | null,
+  theme: WireRenderTheme
+): void {
+  const board = getActiveBoard();
+  const mobile = isMobileViewport();
+
+  for (const job of wireJobs) {
+    const {
+      box, def, p, bpId, net, start, end, isFocused,
+      routed, bbHole, carrierHole, uartInfo, wireColor, wireDash
+    } = job;
+    if (!routed) continue;
+
+    const drawCol = wireColor || p.color;
+    const wireKey = `${box.inst.instanceId}::${p.id}`;
+    const wireOp = state.focusedId && !isFocused ? 0.14 : 0.94;
+
+    const wg = createSvgEl('g', {
+      class: 'wire-net-group',
+      'data-net-id': net.id,
+      'data-inst-id': box.inst.instanceId
+    });
+
+    wg.appendChild(createSvgEl('path', {
+      d: routed.d,
+      fill: 'none',
+      stroke: theme.haloCol,
+      'stroke-width': isFocused ? '5.0' : '3.4',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: String(wireOp * 0.85),
+      class: 'wire-halo',
+      'pointer-events': 'none'
+    }));
+
+    const wireAttrs: Record<string, string | number> = {
+      d: routed.d,
+      fill: 'none',
+      stroke: drawCol,
+      'stroke-width': isFocused ? '2.6' : '1.8',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: String(wireOp),
+      class: 'wire-stroke',
+      'data-wire-key': wireKey,
+      'pointer-events': 'none'
+    };
+    if (wireDash) wireAttrs['stroke-dasharray'] = wireDash;
+    wg.appendChild(createSvgEl('path', wireAttrs));
+
+    if (!dragInstId) {
+      const wHit = createSvgEl('path', {
+        d: routed.d,
+        fill: 'none',
+        stroke: 'transparent',
+        'stroke-width': '11',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        class: 'wire-hit-path'
+      });
+      wHit.addEventListener('mouseenter', (ev: Event) => {
+        if (state.dragWire || state.dragComp || state.rotateComp) return;
+        setHoveredNet(net.id);
+        const bLbl = board.pins[bpId]?.label || bpId;
+        const uartSuffix = uartInfo ? ` · <strong>${escapeHtml(uartInfo.badgeLabel)}</strong>` : '';
+        const routeStr = bbHole
+          ? t('tip.wireHandleVia', { col: escapeHtml(bbHole.colName), hole: bbHole.holeNum, dest: escapeHtml(bLbl) })
+          : (carrierHole
+              ? `${escapeHtml(t('carrier.holeVia', { hole: carrierHole.label, dest: bLbl }))}${uartSuffix}`
+              : `${t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) })}${uartSuffix}`);
+        const cnt = netCounts[net.id] || 1;
+        appBus.emit('tooltip:showCustom', {
+          html: t('tip.wireHover', {
+            comp: escapeHtml(getDisplayLabel(def)),
+            pin: escapeHtml(p.id),
+            route: routeStr,
+            net: escapeHtml(net.label),
+            netCount: t('net.wireCount', { count: cnt })
+          }),
+          ev
+        });
+      });
+      wHit.addEventListener('mousemove', (ev: Event) => {
+        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
+          appBus.emit('tooltip:move', { ev });
+        }
+      });
+      wHit.addEventListener('mouseleave', () => {
+        setHoveredNet(null);
+        appBus.emit('tooltip:hide');
+      });
+      wHit.addEventListener('click', (ev: Event) => {
+        ev.stopPropagation();
+        if (state.suppressClick) return;
+        state.focusedId = state.focusedId === box.inst.instanceId ? null : box.inst.instanceId;
+        appBus.emit('workspace:recompute');
+      });
+      wg.appendChild(wHit);
+    }
+
+    wg.appendChild(createSvgEl('circle', {
+      cx: start.x.toFixed(1),
+      cy: start.y.toFixed(1),
+      r: isFocused ? '3.8' : '2.8',
+      fill: drawCol,
+      stroke: theme.dotOutline,
+      'stroke-width': '1.2',
+      opacity: String(wireOp),
+      'pointer-events': 'none'
+    }));
+
+    wiresLayer.appendChild(wg);
+
+    const isDraggable = Boolean(p.selectable || (def.i2cHeaderSelectable && I2C_PIN_ROLES.includes(p.role || '')));
+    const hG = createSvgEl('g', {
+      class: isDraggable ? 'wire-drag-handle wire-net-group' : 'wire-net-group',
+      'data-net-id': net.id,
+      'data-inst-id': box.inst.instanceId,
+      opacity: String(wireOp)
+    });
+
+    hG.appendChild(createSvgEl('circle', {
+      cx: end.x.toFixed(1),
+      cy: end.y.toFixed(1),
+      r: mobile ? '15' : '9',
+      fill: 'transparent'
+    }));
+
+    if (isDraggable) {
+      hG.appendChild(createSvgEl('circle', {
+        cx: end.x.toFixed(1),
+        cy: end.y.toFixed(1),
+        r: '7.5',
+        fill: 'none',
+        stroke: drawCol,
+        'stroke-width': '1.4',
+        class: 'drag-hover-ring',
+        'pointer-events': 'none'
+      }));
+    }
+
+    hG.appendChild(createSvgEl('circle', {
+      cx: end.x.toFixed(1),
+      cy: end.y.toFixed(1),
+      r: bbHole ? (isFocused ? '4.1' : '3.1') : (isFocused ? '4.8' : '3.4'),
+      fill: drawCol,
+      stroke: theme.light ? theme.dotOutline : '#ffffff',
+      'stroke-width': isFocused ? '1.5' : '1',
+      class: 'drag-dot'
+    }));
+
+    if (isDraggable && !dragInstId) {
+      hG.addEventListener('pointerdown', (ev: Event) => {
+        setHoveredNet(null);
+        startWireDrag(ev as PointerEvent, {
+          instanceId: box.inst.instanceId,
+          compPinId: p.id,
+          startPt: start,
+          exitX: routed.exitX,
+          vertical: routed.vertical
+        });
+      });
+      if (isOptionalPin(p) && p.tier === 'optional') {
+        hG.addEventListener('dblclick', (ev: Event) => {
+          ev.stopPropagation();
+          deactivateOptionalPin(box.inst.instanceId, p.id);
+        });
+      }
+      hG.addEventListener('mouseenter', (ev: Event) => {
+        if (state.dragWire || state.dragComp || state.rotateComp) return;
+        setHoveredNet(net.id);
+        const bLbl = board.pins[bpId]?.label || bpId;
+        const viaStr = bbHole
+          ? t('tip.wireHandleVia', { col: escapeHtml(bbHole.colName), hole: bbHole.holeNum, dest: escapeHtml(bLbl) })
+          : t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) });
+        const optHint = isOptionalPin(p) && p.tier === 'optional'
+          ? `<br><span class="tip-muted">${escapeHtml(t('tip.optPinDblClickOff'))}</span>`
+          : '';
+        appBus.emit('tooltip:showCustom', {
+          html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(p.id)}</strong><br>${viaStr}<br><span class="tip-accent">${escapeHtml(t('tip.wireHandleDragHint'))}</span>${optHint}`,
+          ev
+        });
+      });
+      hG.addEventListener('mousemove', (ev: Event) => {
+        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
+          appBus.emit('tooltip:move', { ev });
+        }
+      });
+      hG.addEventListener('mouseleave', () => {
+        setHoveredNet(null);
+        appBus.emit('tooltip:hide');
+      });
+    }
+
+    handlesLayer.appendChild(hG);
+  }
+}

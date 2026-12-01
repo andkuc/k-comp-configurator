@@ -90,7 +90,7 @@ export interface ComponentDef {
   code?: ComponentCodeSpec;
   svgFile: string;
   viewBox?: [number, number] | number[];
-  pinAnchors?: Record<string, { x: number; y: number }>;
+  pinAnchors?: Record<string, [number, number] | { x: number; y: number }>;
   docUrl?: string;
   docKeywords?: string[];
   docExclude?: string[];
