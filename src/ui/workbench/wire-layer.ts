@@ -24,7 +24,10 @@ import type { PlacedComponentEntry, WireRenderTheme, WorkbenchWireJob } from './
 export { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 export { renderDragOverlay } from './wires/drag-overlay';
 export { startWireDrag, onWireDragMove, onWireDragEnd } from './wires/wire-drag';
-export type { WireDragMeta, WireDropTarget, LockedDropTarget, WireDragState, WorkbenchWireJob } from './wires/types';
+export { startSegmentDrag, onSegmentDragMove, onSegmentDragEnd, resetWireWaypoints } from './wires/segment-drag';
+export type {
+  WireDragMeta, WireDropTarget, LockedDropTarget, WireDragState, WireSegmentDragState, WorkbenchWireJob
+} from './wires/types';
 
 export function renderWiresAndHandles(
   dragInstId: string | null = null,
@@ -101,9 +104,11 @@ export function renderWiresAndHandles(
       const wireDash = (uartInfo && uartInfo.kind === 'sw') ? '6,3.5' : null;
       const attachment = box.inst.attachments?.[p.id] || null;
       const forceBreadboard = attachment?.kind === 'board-breadboard';
+      const isActivelyRotating = isDragged && dragRot !== null && dragRot !== (entry.box.inst.rotation || 0);
+      const manualWaypoints = isActivelyRotating ? null : (box.inst.wireWaypoints?.[p.id] || null);
       wireJobs.push({
         entry, box, rb, def, p: pinWithColor, bpId, net, rot, start, end,
-        isFocused, uartInfo, wireColor, wireDash, forceBreadboard, attachment
+        isFocused, uartInfo, wireColor, wireDash, forceBreadboard, attachment, manualWaypoints
       });
     }
   }

@@ -11,8 +11,12 @@ import {
   type CarrierWireJob
 } from '../core/carrier-breadboard';
 import {
+  attachManualWaypoints,
   boardToMaster,
   buildCurvedWirePath,
+  dragOrthoSegment,
+  extractInteriorWaypoints,
+  extractOrthoSegments,
   resolveSmartOverlaps,
   roundedOrthoPath,
   routeSmartWires,
@@ -21,6 +25,8 @@ import {
   type Point2D,
   type SmartWireJob
 } from '../core/routing';
+import { validateProjectDocument } from '../core/document';
+import { serializeProjectDocument } from '../core/persistence';
 import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { renderCarrierFeeders } from '../ui/workbench/wires/feeder-svg';
@@ -379,5 +385,96 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     expect(layer.querySelector('.wire-hit-path')).not.toBeNull();
     expect(layer.querySelector('filter')).toBeNull();
     expect(layer.querySelector('circle')?.getAttribute('stroke')).toBe('#334155');
+  });
+
+  it('supports interactive Manhattan segment dragging, outer Z-jog splitting, rubber-banding, locked overlap protection & JSON round-trip', () => {
+    const isAllOrtho = (pts: ReadonlyArray<Point2D>): boolean => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = Math.abs(pts[i + 1].x - pts[i].x);
+        const dy = Math.abs(pts[i + 1].y - pts[i].y);
+        if (dx > 0.5 && dy > 0.5) return false;
+      }
+      return true;
+    };
+
+    // 1. Interior horizontal & vertical segment dragging preserves endpoints & 100% orthogonality
+    const basePts: Point2D[] = [
+      { x: 280, y: 220 },
+      { x: 320, y: 220 },
+      { x: 320, y: 110 },
+      { x: 520, y: 110 },
+      { x: 520, y: 170 }
+    ];
+    const segs = extractOrthoSegments(basePts);
+    expect(segs.length).toBe(4);
+
+    // Drag vertical corridor segment (segIdx=1, x=320 -> x=306)
+    const movedV = dragOrthoSegment(basePts, 1, 'v', 306);
+    expect(isAllOrtho(movedV)).toBe(true);
+    expect(movedV[0]).toEqual(basePts[0]);
+    expect(movedV[movedV.length - 1]).toEqual(basePts[basePts.length - 1]);
+    expect(movedV[1].x).toBe(306);
+    expect(movedV[2].x).toBe(306);
+
+    // Drag horizontal top segment (segIdx=2, y=110 -> y=96)
+    const movedH = dragOrthoSegment(movedV, 2, 'h', 96);
+    expect(isAllOrtho(movedH)).toBe(true);
+    expect(movedH[2].y).toBe(96);
+    expect(movedH[3].y).toBe(96);
+
+    // 2. Outer segment drag splits cleanly into an orthogonal Z-jog without moving pinned start/end
+    const outerJog = dragOrthoSegment(basePts, 0, 'h', 250);
+    expect(isAllOrtho(outerJog)).toBe(true);
+    expect(outerJog[0]).toEqual(basePts[0]);
+    expect(outerJog[outerJog.length - 1]).toEqual(basePts[basePts.length - 1]);
+    expect(outerJog.some((pt) => Math.abs(pt.y - 250) < 0.5)).toBe(true);
+
+    // 3. Rubber-banding when card moves: interior corridor stays pinned while stub re-attaches orthogonally
+    const waypoints = extractInteriorWaypoints(movedH);
+    const shiftedStart: Point2D = { x: 260, y: 244 };
+    const attached = attachManualWaypoints(shiftedStart, basePts[4], waypoints);
+    expect(isAllOrtho(attached)).toBe(true);
+    expect(attached[0]).toEqual(shiftedStart);
+    expect(attached[attached.length - 1]).toEqual(basePts[4]);
+    expect(attached.some((pt) => Math.abs(pt.x - 306) < 0.5)).toBe(true);
+    expect(attached.some((pt) => Math.abs(pt.y - 96) < 0.5)).toBe(true);
+
+    // 4. routeSmartWires locks manual waypoints against overlap displacement while auto wires dodge them
+    const k2 = setActiveBoard('kcomp-v2');
+    const rb: BoundingBox = { minX: 18, minY: 160, maxX: 296, maxY: 320 };
+    const manualJob = makeJob(
+      'm_1',
+      'D6',
+      rb,
+      { x: 280, y: 220 },
+      boardToMaster(k2.pins.D6.x, k2.pins.D6.y),
+      { manualWaypoints: waypoints }
+    );
+    const autoJob = makeJob(
+      'm_2',
+      'D7',
+      rb,
+      { x: 280, y: 240 },
+      boardToMaster(k2.pins.D7.x, k2.pins.D7.y)
+    );
+    routeSmartWires([manualJob, autoJob], []);
+    expect(manualJob.pts!.some((pt) => Math.abs(pt.x - 306) < 0.5)).toBe(true);
+    expect(manualJob.pts!.some((pt) => Math.abs(pt.y - 96) < 0.5)).toBe(true);
+
+    // 5. ProjectDocument v1 persistence round-trip preserves sanitized wireWaypoints
+    state.active = [{
+      instanceId: 'inst_wp_1',
+      compId: 'led-single',
+      i2cHeader: null,
+      pinMap: { SIG: 'D6', GND: 'PWR_GND1' },
+      attachments: {},
+      wireWaypoints: { SIG: waypoints },
+      customPos: null,
+      rotation: 0
+    }];
+    const doc = serializeProjectDocument();
+    const validated = validateProjectDocument(JSON.parse(JSON.stringify(doc)));
+    expect(validated.nodes[0].modules[0].wireWaypoints?.SIG).toEqual(waypoints);
+    state.active = [];
   });
 });

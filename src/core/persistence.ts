@@ -85,6 +85,15 @@ function buildActiveNodeSnapshot(): ProjectNode {
       ...(i.i2cAddrOverride ? { i2cAddrOverride: i.i2cAddrOverride } : {}),
       pinMap: { ...i.pinMap },
       ...(i.attachments && Object.keys(i.attachments).length ? { attachments: { ...i.attachments } } : {}),
+      ...(i.wireWaypoints && Object.keys(i.wireWaypoints).length
+        ? {
+            wireWaypoints: Object.fromEntries(
+              Object.entries(i.wireWaypoints)
+                .filter(([, pts]) => Array.isArray(pts) && pts.length > 0)
+                .map(([k, pts]) => [k, pts.map((pt) => ({ x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10 }))])
+            )
+          }
+        : {}),
       position: i.customPos
         ? {
             x: Math.round(i.customPos.x),
@@ -155,6 +164,13 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
       i2cAddrOverride: m.i2cAddrOverride || null,
       pinMap: { ...m.pinMap },
       attachments: m.attachments ? { ...m.attachments } : {},
+      ...(m.wireWaypoints && Object.keys(m.wireWaypoints).length
+        ? {
+            wireWaypoints: Object.fromEntries(
+              Object.entries(m.wireWaypoints).map(([k, pts]) => [k, pts.map((pt) => ({ x: pt.x, y: pt.y }))])
+            )
+          }
+        : {}),
       customPos: m.position ? { ...m.position } : null,
       rotation: Number(m.rotation) || 0
     });

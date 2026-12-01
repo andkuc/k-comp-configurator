@@ -207,6 +207,8 @@ export function onCompRotateEnd() {
   state.rotateComp = null;
 
   if (wasMoved) {
+    const rotInst = state.active.find((i) => i.instanceId === rc.instanceId);
+    if (rotInst) delete rotInst.wireWaypoints;
     if (rc.preSnap) {
       state.undoStack.push(rc.preSnap);
       if (state.undoStack.length > MAX_HISTORY) state.undoStack.shift();
@@ -223,11 +225,8 @@ export function quickRotateComponent(instId, deltaDeg = 90) {
   const inst = state.active.find((i) => i.instanceId === instId);
   if (!inst || getCompDef(inst.compId)?.onboardWirelessSlot) return;
   appBus.emit('history:push');
-  const cur = inst.rotation || 0;
-  let next = Math.round((cur + deltaDeg) / 90) * 90;
-  next = ((next % 360) + 360) % 360;
-  inst.rotation = next;
-  state.focusedId = instId;
+  const next = ((Math.round(((inst.rotation || 0) + deltaDeg) / 90) * 90) % 360 + 360) % 360;
+  inst.rotation = next; delete inst.wireWaypoints; state.focusedId = instId;
   updateResetPositionsVisibility();
   renderDockedComponentsAndWires();
 }

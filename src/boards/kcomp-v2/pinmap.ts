@@ -15,9 +15,9 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     "height": 358
   },
   "canvasPlacement": {
-    "tx": 354,
-    "ty": 134,
-    "scale": 1.15
+    "tx": 336,
+    "ty": 132,
+    "scale": 1.2
   },
   "electrical": {
     "logicVoltage": 5,
@@ -90,14 +90,14 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     ],
     "topY": [
       24,
-      36,
-      48,
-      58
+      35,
+      46,
+      57
     ],
     "botY": [
-      78,
+      79,
       90,
-      102,
+      101,
       112
     ]
   },
@@ -613,7 +613,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 53.0,
-      "y": 232.5
+      "y": 233.0
     },
     "EXT_GND": {
       "label": "EXT GND",
@@ -623,7 +623,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 61.0,
-      "y": 232.5
+      "y": 233.0
     },
     "TOP_SCL": {
       "label": "TOP SCL (A5)",
@@ -871,7 +871,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 145.0,
-      "y": 78.5,
+      "y": 81.0,
       "headerId": "H1",
       "headerRole": "VCC"
     },
@@ -884,7 +884,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 155.0,
-      "y": 78.5,
+      "y": 81.0,
       "headerId": "H1",
       "headerRole": "GND"
     },
@@ -897,7 +897,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 165.0,
-      "y": 78.5,
+      "y": 81.0,
       "headerId": "H1",
       "headerRole": "SCL"
     },
@@ -910,7 +910,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 175.0,
-      "y": 78.5,
+      "y": 81.0,
       "headerId": "H1",
       "headerRole": "SDA"
     },
@@ -919,7 +919,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "group": "power",
       "caps": [],
       "x": 131.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_IOREF": {
       "label": "IOREF",
@@ -928,7 +928,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "IOREF"
       ],
       "x": 141.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_RESET": {
       "label": "POWER RESET",
@@ -938,7 +938,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 151.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_3V3": {
       "label": "POWER 3.3V",
@@ -948,7 +948,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 161.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_5V": {
       "label": "POWER 5V",
@@ -958,7 +958,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 171.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_GND1": {
       "label": "POWER GND (1)",
@@ -968,7 +968,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 181.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_GND2": {
       "label": "POWER GND (2)",
@@ -978,7 +978,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 191.0,
-      "y": 184.5
+      "y": 185.0
     },
     "PWR_VIN": {
       "label": "POWER VIN",
@@ -988,7 +988,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "x": 201.0,
-      "y": 184.5
+      "y": 185.0
     },
     "A0": {
       "label": "A0 (Analog)",
@@ -1002,7 +1002,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "onboard": "potentiometer",
       "note": "Shared with Onboard Potentiometer (set S1-3 OFF for external use)",
       "x": 220.0,
-      "y": 184.5,
+      "y": 185.0,
       "signalPin": true
     },
     "A1": {
@@ -1015,7 +1015,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "blocked": true,
       "reason": "Hardwired to Onboard Joystick VRX (cannot disconnect via S1)",
       "x": 230.0,
-      "y": 184.5,
+      "y": 185.0,
       "signalPin": true
     },
     "A2": {
@@ -1028,7 +1028,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "blocked": true,
       "reason": "Hardwired to Onboard Joystick VRY (cannot disconnect via S1)",
       "x": 240.0,
-      "y": 184.5,
+      "y": 185.0,
       "signalPin": true
     },
     "A3": {
@@ -1042,7 +1042,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "freeDefault": true,
       "note": "Free by default (best primary analog pin)",
       "x": 250.0,
-      "y": 184.5,
+      "y": 185.0,
       "signalPin": true
     },
     "A4": {
@@ -1055,7 +1055,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "shared": true,
       "note": "I2C Bus SDA (shared with OLED & H1-H3)",
       "x": 260.0,
-      "y": 184.5
+      "y": 185.0
     },
     "A5": {
       "label": "A5 (I2C SCL)",
@@ -1067,7 +1067,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "shared": true,
       "note": "I2C Bus SCL (shared with OLED & H1-H3)",
       "x": 270.0,
-      "y": 184.5
+      "y": 185.0
     },
     "HC05_VCC": {
       "label": "HC-05 Slot VCC",
@@ -1075,7 +1075,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 200.0,
+      "x": 203.0,
       "y": 209.0
     },
     "HC05_GND": {
@@ -1084,7 +1084,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 200.0,
+      "x": 203.0,
       "y": 221.0
     },
     "HC05_TX": {
@@ -1093,7 +1093,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 200.0,
+      "x": 203.0,
       "y": 233.0
     },
     "HC05_RX": {
@@ -1102,7 +1102,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 200.0,
+      "x": 203.0,
       "y": 245.0
     },
     "ESP_GND": {
@@ -1111,7 +1111,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 226.0,
+      "x": 232.0,
       "y": 214.0
     },
     "ESP_TX": {
@@ -1120,7 +1120,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 234.0,
+      "x": 240.0,
       "y": 214.0
     },
     "ESP_CHPD": {
@@ -1129,14 +1129,14 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 226.0,
+      "x": 232.0,
       "y": 224.0
     },
     "ESP_NC1": {
       "label": "ESP8266 NC",
       "group": "slot_esp",
       "caps": [],
-      "x": 234.0,
+      "x": 240.0,
       "y": 224.0
     },
     "ESP_RES": {
@@ -1145,14 +1145,14 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 226.0,
+      "x": 232.0,
       "y": 234.0
     },
     "ESP_NC2": {
       "label": "ESP8266 NC",
       "group": "slot_esp",
       "caps": [],
-      "x": 234.0,
+      "x": 240.0,
       "y": 234.0
     },
     "ESP_3V3": {
@@ -1161,7 +1161,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 226.0,
+      "x": 232.0,
       "y": 244.0
     },
     "ESP_RX": {
@@ -1170,7 +1170,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 234.0,
+      "x": 240.0,
       "y": 244.0
     },
     "DIST_GND": {
@@ -1179,8 +1179,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_GND"
       ],
-      "x": 462.89,
-      "y": 76.69
+      "x": 463.0,
+      "y": 77.0
     },
     "DIST_ECHO": {
       "label": "DISTANCE ECHO",
@@ -1188,8 +1188,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_ECHO"
       ],
-      "x": 462.89,
-      "y": 86.69
+      "x": 463.0,
+      "y": 87.0
     },
     "DIST_TRIG": {
       "label": "DISTANCE TRIG",
@@ -1197,8 +1197,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_TRIG"
       ],
-      "x": 462.89,
-      "y": 96.69
+      "x": 463.0,
+      "y": 97.0
     },
     "DIST_VCC": {
       "label": "DISTANCE VCC",
@@ -1206,8 +1206,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_VCC"
       ],
-      "x": 462.89,
-      "y": 106.69
+      "x": 463.0,
+      "y": 107.0
     },
     "H2_SDA": {
       "label": "I2C H2 SDA",
@@ -1217,7 +1217,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_SDA"
       ],
       "shared": true,
-      "x": 414.5,
+      "x": 418.0,
       "y": 173.0,
       "headerId": "H2",
       "headerRole": "SDA"
@@ -1230,7 +1230,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_SCL"
       ],
       "shared": true,
-      "x": 414.5,
+      "x": 418.0,
       "y": 183.0,
       "headerId": "H2",
       "headerRole": "SCL"
@@ -1243,7 +1243,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_GND"
       ],
       "shared": true,
-      "x": 414.5,
+      "x": 418.0,
       "y": 193.0,
       "headerId": "H2",
       "headerRole": "GND"
@@ -1256,7 +1256,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_VCC"
       ],
       "shared": true,
-      "x": 414.5,
+      "x": 418.0,
       "y": 203.0,
       "headerId": "H2",
       "headerRole": "VCC"
@@ -1269,8 +1269,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_VCC"
       ],
       "shared": true,
-      "x": 454.5,
-      "y": 217.0,
+      "x": 457.0,
+      "y": 221.0,
       "headerId": "H3",
       "headerRole": "VCC"
     },
@@ -1282,8 +1282,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_GND"
       ],
       "shared": true,
-      "x": 454.5,
-      "y": 227.0,
+      "x": 457.0,
+      "y": 231.0,
       "headerId": "H3",
       "headerRole": "GND"
     },
@@ -1295,8 +1295,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_SCL"
       ],
       "shared": true,
-      "x": 454.5,
-      "y": 237.0,
+      "x": 457.0,
+      "y": 241.0,
       "headerId": "H3",
       "headerRole": "SCL"
     },
@@ -1308,8 +1308,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_SDA"
       ],
       "shared": true,
-      "x": 454.5,
-      "y": 247.0,
+      "x": 457.0,
+      "y": 251.0,
       "headerId": "H3",
       "headerRole": "SDA"
     }

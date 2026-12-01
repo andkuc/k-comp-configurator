@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canonical ProjectDocument v1 Schema Validator & Deflate-Raw Base64URL Hash Codec
-import type { PinAttachment, ProjectDocument, ProjectNode } from '../types';
+import type { PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
 import { hasProposalContent, normalizeProposal } from './proposal';
 
 export const PROJECT_SCHEMA_ID = 'kcomp-project/1' as const;
@@ -104,6 +104,25 @@ export function sanitizePinAttachment(raw: unknown): PinAttachment | null {
   return null;
 }
 
+export function sanitizeWireWaypoints(raw: unknown): Record<string, WireWaypoint[]> {
+  const out: Record<string, WireWaypoint[]> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [pinId, ptsRaw] of Object.entries(raw as Record<string, unknown>)) {
+    if (!pinId || !Array.isArray(ptsRaw) || ptsRaw.length === 0) continue;
+    const clean: WireWaypoint[] = [];
+    for (const pt of ptsRaw.slice(0, 32)) {
+      if (!pt || typeof pt !== 'object') continue;
+      const x = Number((pt as Record<string, unknown>).x);
+      const y = Number((pt as Record<string, unknown>).y);
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        clean.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+      }
+    }
+    if (clean.length > 0) out[pinId] = clean;
+  }
+  return out;
+}
+
 export function validateProjectDocument(raw: unknown): ProjectDocument {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid K-Comp project document');
@@ -128,12 +147,14 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
                 if (clean) attachments[k] = clean;
               }
             }
+            const wireWaypoints = sanitizeWireWaypoints(m.wireWaypoints);
             return {
               compId: String(m.compId),
               i2cHeader: typeof m.i2cHeader === 'string' ? m.i2cHeader : null,
               ...(typeof m.i2cAddrOverride === 'string' && m.i2cAddrOverride ? { i2cAddrOverride: m.i2cAddrOverride } : {}),
               pinMap: m.pinMap && typeof m.pinMap === 'object' ? { ...m.pinMap } : {},
               ...(Object.keys(attachments).length ? { attachments } : {}),
+              ...(Object.keys(wireWaypoints).length ? { wireWaypoints } : {}),
               position: m.position && typeof m.position === 'object' ? { ...m.position } : null,
               rotation: Number(m.rotation) || 0
             };

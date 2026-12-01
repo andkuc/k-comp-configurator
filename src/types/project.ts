@@ -30,6 +30,11 @@ export type PinAttachment =
   | { kind: 'carrier-row'; holeIndex?: number }
   | { kind: 'carrier-rail'; railId: string; holeIndex?: number };
 
+export interface WireWaypoint {
+  x: number;
+  y: number;
+}
+
 export interface ProposalWorkPackage {
   goal: string;
   hours: string;
@@ -57,6 +62,7 @@ export interface PlacedModuleRecord {
   i2cAddrOverride?: string | null;
   pinMap: Record<string, string | null>;
   attachments?: Record<string, PinAttachment>;
+  wireWaypoints?: Record<string, WireWaypoint[]>;
   position?: { x: number; y: number; w?: number; h?: number } | null;
   rotation?: number;
 }

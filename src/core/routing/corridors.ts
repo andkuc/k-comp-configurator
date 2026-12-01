@@ -28,6 +28,7 @@ export interface SmartWireJob {
   end: Point2D;
   bbHole?: BreadboardHoleTarget | null;
   carrierApproach?: RoutingEdge | null;
+  manualWaypoints?: Point2D[] | null;
   isFeeder?: boolean;
   cardSide?: RoutingEdge;
   approach?: RoutingEdge;

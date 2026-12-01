@@ -246,6 +246,13 @@ export function onWireDragEnd(): void {
       const newHdr = dw.snappedTarget.i2cHeader;
       if (newHdr !== dw.origHeader) {
         appBus.emit('history:push');
+        if (inst.wireWaypoints) {
+          for (const p of def.pins) {
+            if ((I2C_PIN_ROLES as readonly string[]).includes(p.role || '')) {
+              delete inst.wireWaypoints[p.id];
+            }
+          }
+        }
         applyI2CHeaderMapping(inst, def, newHdr);
         autoConnectPendingPins();
         showToast(t('toast.rewiredI2c', { comp: getDisplayLabel(def), header: newHdr }));
@@ -276,6 +283,7 @@ export function onWireDragEnd(): void {
       if (newPin !== dw.origPin || JSON.stringify(nextAtt) !== origAttJson) {
         appBus.emit('history:push');
         inst.pinMap[dw.compPinId] = newPin;
+        if (inst.wireWaypoints) delete inst.wireWaypoints[dw.compPinId];
         if (nextAtt === null) delete inst.attachments[dw.compPinId];
         else inst.attachments[dw.compPinId] = nextAtt;
         autoConnectPendingPins();
@@ -301,6 +309,7 @@ export function onWireDragEnd(): void {
             if (targetObId === 'onboard_wireless') state.onboard.onboard_wireless = false;
             else state.onboard[targetObId] = false;
             curInst.pinMap[targetCompPinId] = targetPin;
+            if (curInst.wireWaypoints) delete curInst.wireWaypoints[targetCompPinId];
             autoConnectPendingPins();
             showToast(t('toast.rewired', { comp: getDisplayLabel(def), pin: targetCompPinId, dest: targetPin }));
             appBus.emit('workspace:recompute');

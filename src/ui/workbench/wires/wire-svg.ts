@@ -3,12 +3,14 @@
 // Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
 import { state, escapeHtml, isMobileViewport } from '../../../core/state';
 import { getDisplayLabel, deactivateOptionalPin, isOptionalPin } from '../../../core/hardware';
+import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { createSvgEl } from '../shared';
 import { setHoveredNet } from './net-highlight';
 import { startWireDrag } from './wire-drag';
+import { resetWireWaypoints, startSegmentDrag } from './segment-drag';
 import type { WireRenderTheme, WorkbenchWireJob } from './types';
 
 const I2C_PIN_ROLES = ['I2C_VCC', 'I2C_GND', 'I2C_SCL', 'I2C_SDA'];
@@ -41,7 +43,7 @@ export function renderComponentWiresAndHandles(
       'data-inst-id': box.inst.instanceId
     });
 
-    wg.appendChild(createSvgEl('path', {
+    const haloEl = createSvgEl('path', {
       d: routed.d,
       fill: 'none',
       stroke: theme.haloCol,
@@ -51,7 +53,8 @@ export function renderComponentWiresAndHandles(
       opacity: String(wireOp * 0.85),
       class: 'wire-halo',
       'pointer-events': 'none'
-    }));
+    }) as SVGPathElement;
+    wg.appendChild(haloEl);
 
     const wireAttrs: Record<string, string | number> = {
       d: routed.d,
@@ -66,20 +69,14 @@ export function renderComponentWiresAndHandles(
       'pointer-events': 'none'
     };
     if (wireDash) wireAttrs['stroke-dasharray'] = wireDash;
-    wg.appendChild(createSvgEl('path', wireAttrs));
+    const wireEl = createSvgEl('path', wireAttrs) as SVGPathElement;
+    wg.appendChild(wireEl);
 
     if (!dragInstId) {
-      const wHit = createSvgEl('path', {
-        d: routed.d,
-        fill: 'none',
-        stroke: 'transparent',
-        'stroke-width': '11',
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        class: 'wire-hit-path'
-      });
-      wHit.addEventListener('mouseenter', (ev: Event) => {
-        if (state.dragWire || state.dragComp || state.rotateComp) return;
+      const hasManualRoute = Boolean(job.manualWaypoints && job.manualWaypoints.length > 0);
+      const canDragSegments = state.wireMode === 'smart' && Boolean(job.pts && job.pts.length >= 2);
+      const showWireTip = (ev: Event): void => {
+        if (state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp) return;
         setHoveredNet(net.id);
         const bLbl = board.pins[bpId]?.label || bpId;
         const uartSuffix = uartInfo ? ` · <strong>${escapeHtml(uartInfo.badgeLabel)}</strong>` : '';
@@ -89,6 +86,9 @@ export function renderComponentWiresAndHandles(
               ? `${escapeHtml(t('carrier.holeVia', { hole: carrierHole.label, dest: bLbl }))}${uartSuffix}`
               : `${t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) })}${uartSuffix}`);
         const cnt = netCounts[net.id] || 1;
+        const segHint = canDragSegments
+          ? `<br><span class="tip-muted">${escapeHtml(t(hasManualRoute ? 'tip.wireSegDragHint' : 'tip.wireSegAutoHint'))}</span>`
+          : '';
         appBus.emit('tooltip:showCustom', {
           html: t('tip.wireHover', {
             comp: escapeHtml(getDisplayLabel(def)),
@@ -96,26 +96,83 @@ export function renderComponentWiresAndHandles(
             route: routeStr,
             net: escapeHtml(net.label),
             netCount: t('net.wireCount', { count: cnt })
-          }),
+          }) + segHint,
           ev
         });
-      });
-      wHit.addEventListener('mousemove', (ev: Event) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
+      };
+      const moveWireTip = (ev: Event): void => {
+        if (!state.dragWire && !state.dragWireSeg && !state.dragComp && !state.rotateComp) {
           appBus.emit('tooltip:move', { ev });
         }
-      });
-      wHit.addEventListener('mouseleave', () => {
+      };
+      const leaveWireTip = (): void => {
+        if (state.dragWireSeg) return;
         setHoveredNet(null);
         appBus.emit('tooltip:hide');
-      });
-      wHit.addEventListener('click', (ev: Event) => {
+      };
+      const clickWire = (ev: Event): void => {
         ev.stopPropagation();
         if (state.suppressClick) return;
         state.focusedId = state.focusedId === box.inst.instanceId ? null : box.inst.instanceId;
         appBus.emit('workspace:recompute');
+      };
+      const dblClickWire = (ev: Event): void => {
+        ev.stopPropagation();
+        if (hasManualRoute) {
+          resetWireWaypoints(box.inst.instanceId, p.id);
+        }
+      };
+
+      const wHit = createSvgEl('path', {
+        d: routed.d,
+        fill: 'none',
+        stroke: 'transparent',
+        'stroke-width': '11',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        class: 'wire-hit-path'
       });
+      wHit.addEventListener('mouseenter', showWireTip);
+      wHit.addEventListener('mousemove', moveWireTip);
+      wHit.addEventListener('mouseleave', leaveWireTip);
+      wHit.addEventListener('click', clickWire);
+      wHit.addEventListener('dblclick', dblClickWire);
       wg.appendChild(wHit);
+
+      if (canDragSegments && job.pts) {
+        const basePts = job.pts;
+        for (const seg of extractOrthoSegments(basePts)) {
+          const segHit = createSvgEl('line', {
+            x1: seg.a.x.toFixed(1),
+            y1: seg.a.y.toFixed(1),
+            x2: seg.b.x.toFixed(1),
+            y2: seg.b.y.toFixed(1),
+            stroke: 'transparent',
+            'stroke-width': mobile ? '15' : '11',
+            'stroke-linecap': 'butt',
+            class: 'wire-seg-hit',
+            'data-axis': seg.axis,
+            'data-seg-idx': String(seg.segIdx)
+          });
+          segHit.addEventListener('pointerdown', (ev: Event) => {
+            startSegmentDrag(ev as PointerEvent, {
+              instanceId: box.inst.instanceId,
+              compPinId: p.id,
+              segIdx: seg.segIdx,
+              axis: seg.axis,
+              basePts,
+              wireEl,
+              haloEl
+            });
+          });
+          segHit.addEventListener('mouseenter', showWireTip);
+          segHit.addEventListener('mousemove', moveWireTip);
+          segHit.addEventListener('mouseleave', leaveWireTip);
+          segHit.addEventListener('click', clickWire);
+          segHit.addEventListener('dblclick', dblClickWire);
+          wg.appendChild(segHit);
+        }
+      }
     }
 
     wg.appendChild(createSvgEl('circle', {

@@ -379,6 +379,9 @@ export function reassignComponentPin(instanceId: string, compPinId: string, newP
   if (inst.attachments && inst.attachments[compPinId]) {
     delete inst.attachments[compPinId];
   }
+  if (inst.wireWaypoints && inst.wireWaypoints[compPinId]) {
+    delete inst.wireWaypoints[compPinId];
+  }
   autoConnectPendingPins();
   notifyToast(t('toast.rewired', {
     comp: getDisplayLabel(def),

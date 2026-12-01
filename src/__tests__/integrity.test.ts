@@ -115,6 +115,52 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
     }
   });
 
+  it('keeps K-Comp V2 SVG visible pins (.kcomp-pin) and hit targets (.kcomp-pin-hit) 1:1 synced with pinmap.ts on integer grid', () => {
+    const svgRaw = readFileSync(resolve(PUBLIC_DIR, KCOMP_V2_BOARD.svgAsset), 'utf-8');
+    const doc = new DOMParser().parseFromString(svgRaw, 'image/svg+xml');
+    const getTranslateOffset = (el: Element): { dx: number; dy: number } => {
+      let dx = 0;
+      let dy = 0;
+      let cur: Element | null = el.parentElement;
+      while (cur) {
+        const tr = cur.getAttribute('transform') || '';
+        const m = tr.match(/translate\(\s*([-\d.]+)(?:[\s,]+([-\d.]+))?\s*\)/);
+        if (m) {
+          dx += parseFloat(m[1]);
+          dy += m[2] ? parseFloat(m[2]) : 0;
+        }
+        cur = cur.parentElement;
+      }
+      return { dx, dy };
+    };
+
+    for (const [pinId, pinMeta] of Object.entries(KCOMP_V2_BOARD.pins)) {
+      const vis = doc.querySelector(`.kcomp-pin[data-pin="${pinId}"]`);
+      const hit = doc.querySelector(`.kcomp-pin-hit[data-pin="${pinId}"]`);
+      expect(vis, `Missing visible .kcomp-pin for ${pinId} in kcomp-v2.svg`).not.toBeNull();
+      expect(hit, `Missing hit .kcomp-pin-hit for ${pinId} in kcomp-v2.svg`).not.toBeNull();
+
+      const visOff = getTranslateOffset(vis!);
+      const hitOff = getTranslateOffset(hit!);
+      const visX = parseFloat(vis!.getAttribute('cx') || 'NaN') + visOff.dx;
+      const visY = parseFloat(vis!.getAttribute('cy') || 'NaN') + visOff.dy;
+      const hitX = parseFloat(hit!.getAttribute('cx') || 'NaN') + hitOff.dx;
+      const hitY = parseFloat(hit!.getAttribute('cy') || 'NaN') + hitOff.dy;
+
+      expect(Math.abs(visX - pinMeta.x), `${pinId} visible X drift`).toBeLessThanOrEqual(0.1);
+      expect(Math.abs(visY - pinMeta.y), `${pinId} visible Y drift`).toBeLessThanOrEqual(0.1);
+      expect(Math.abs(hitX - pinMeta.x), `${pinId} hit X drift`).toBeLessThanOrEqual(0.1);
+      expect(Math.abs(hitY - pinMeta.y), `${pinId} hit Y drift`).toBeLessThanOrEqual(0.1);
+      expect(Number.isInteger(pinMeta.x), `${pinId} pinmap X should be integer`).toBe(true);
+      expect(Number.isInteger(pinMeta.y), `${pinId} pinmap Y should be integer`).toBe(true);
+    }
+
+    // Option A canvas alignment: 10 SVG units -> exact 12 px GRID_SNAP on 24 px canvas grid
+    expect(KCOMP_V2_BOARD.canvasPlacement).toEqual({ tx: 336, ty: 132, scale: 1.2 });
+    expect(KCOMP_V2_BOARD.breadboard?.topY).toEqual([24, 35, 46, 57]);
+    expect(KCOMP_V2_BOARD.breadboard?.botY).toEqual([79, 90, 101, 112]);
+  });
+
   it('all presets reference valid boards, components, and pin overrides', () => {
     const compIds = new Set(CATALOG.components.map((c) => c.id));
     for (const preset of CATALOG.presets) {

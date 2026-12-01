@@ -76,6 +76,7 @@ export const state: WorkbenchState = {
   dragComp: null,
   rotateComp: null,
   dragWire: null,
+  dragWireSeg: null,
   mobileView: 'board',
   needsMobileFit: false,
   toastTimer: null

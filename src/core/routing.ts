@@ -17,6 +17,7 @@ import {
   type FeederWireJob,
   type SmartWireJob
 } from './routing/corridors';
+import { attachManualWaypoints } from './routing/waypoints';
 
 export {
   rotatePoint,
@@ -38,6 +39,14 @@ export {
   buildCurvedFeederPath,
   type BreadboardFeederRail
 } from './routing/curved';
+export {
+  extractOrthoSegments,
+  dragOrthoSegment,
+  attachManualWaypoints,
+  extractInteriorWaypoints,
+  type SegmentAxis,
+  type DraggableOrthoSegment
+} from './routing/waypoints';
 export type { BreadboardHoleTarget, SmartWireJob } from './routing/corridors';
 
 function classifyCardSide(rb: BoundingBox, boardRect: BoundingBox): RoutingEdge {
@@ -207,11 +216,33 @@ export function routeSmartWires(
     };
   });
 
-  // 4. Assign river-routed, gap-clamped perimeter corridor tracks
-  assignCorridorTracks(wireJobs, feederJobs, byCard, boardRect);
+  // Partition automatic vs. manually sculpted wires (manual wires stay locked and don't consume auto corridor lanes)
+  const autoWireJobs = wireJobs.filter((j) => !(j.manualWaypoints && j.manualWaypoints.length > 0));
+  const manualWireJobs = wireJobs.filter((j) => Boolean(j.manualWaypoints && j.manualWaypoints.length > 0));
 
-  // 5. Assemble simplified orthogonal polylines for all wires & feeders
-  const allJobs = assembleWirePolylines(wireJobs, feederJobs, boardRect);
+  // 4. Assign river-routed, gap-clamped perimeter corridor tracks for automatic wires + feeders
+  const autoByCard = new Map<string, SmartWireJob[]>();
+  for (const j of autoWireJobs) {
+    const cid = j.box.inst.instanceId;
+    const arr = autoByCard.get(cid) ?? [];
+    arr.push(j);
+    autoByCard.set(cid, arr);
+  }
+  assignCorridorTracks(autoWireJobs, feederJobs, autoByCard, boardRect);
+
+  // 5. Assemble simplified orthogonal polylines for automatic wires & feeders
+  const allJobs = assembleWirePolylines(autoWireJobs, feederJobs, boardRect);
+
+  // 5b. Attach manually positioned orthogonal waypoints (locked against auto-overlap displacement)
+  for (const mj of manualWireJobs) {
+    const pts = attachManualWaypoints(mj.start, mj.end, mj.manualWaypoints!);
+    mj.pts = pts;
+    const p0 = pts[0];
+    const p1 = pts[1] || mj.end;
+    mj.vertical = Math.abs(p1.x - p0.x) < 0.5;
+    mj.exitX = mj.vertical ? p0.x : p1.x;
+    allJobs.push({ bpId: mj.bpId, pts, locked: true });
+  }
 
   // 6. Global obstacle-aware nearest-free-track overlap resolver across ALL wires (components + feeders)
   const obstacles: BoundingBox[] = [

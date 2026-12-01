@@ -13,6 +13,7 @@ import type {
   Point2D,
   RoutedWireGeometry,
   RoutingEdge,
+  SegmentAxis,
   SmartWireJob
 } from '../../../core/routing';
 import type { BreadboardHoleAssignment } from '../../../core/breadboard';
@@ -123,4 +124,19 @@ export interface WireRenderTheme {
   light: boolean;
   haloCol: string;
   dotOutline: string;
+}
+
+export interface WireSegmentDragState {
+  instanceId: string;
+  compPinId: string;
+  pointerId: number;
+  segIdx: number;
+  axis: SegmentAxis;
+  startClientX: number;
+  startClientY: number;
+  basePts: Point2D[];
+  latestPts: Point2D[];
+  moved: boolean;
+  wireEl: SVGPathElement | null;
+  haloEl: SVGPathElement | null;
 }

@@ -45,7 +45,7 @@ export function renderPinFlags(): void {
   if (!layer) return;
   layer.innerHTML = '';
   // Strictly hover-only (never permanently stuck on focus, and completely hidden during any drag/rotate/pan!)
-  if (!state.hoveredNet || state.dragWire || state.dragComp || state.rotateComp || state.panning) return;
+  if (!state.hoveredNet || state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp || state.panning) return;
 
   const light = isLightTheme();
   const seen = new Map<string, PinFlagEntry>();

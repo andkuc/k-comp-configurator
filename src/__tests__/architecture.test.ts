@@ -444,6 +444,7 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
       'src/core/routing/geometry.ts',
       'src/core/routing/curved.ts',
       'src/core/routing/corridors.ts',
+      'src/core/routing/waypoints.ts',
       'src/core/selftest.ts',
       'src/core/proposal.ts',
       'src/core/hardware/catalog-queries.ts',

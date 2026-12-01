@@ -245,7 +245,9 @@ export function renderRotationBadge(cx, cy, deg) {
 }
 
 export function updateResetPositionsVisibility() {
-  const hasMoved = state.active.some((i) => !!i.customPos || !!(i.rotation && i.rotation % 360 !== 0));
+  const hasMoved = state.active.some(
+    (i) => !!i.customPos || !!(i.rotation && i.rotation % 360 !== 0) || !!(i.wireWaypoints && Object.keys(i.wireWaypoints).length > 0)
+  );
   const hasActive = state.active.some((i) => !getCompDef(i.compId)?.onboardWirelessSlot);
   const btn = $('#btnResetPositions');
   if (btn) btn.classList.toggle('hidden', !hasMoved);
@@ -301,6 +303,7 @@ export function autoLayoutComponents() {
       const y = Math.round(padTop + idx * slotH + (availH - count * slotH) / 2);
       inst.customPos = { x: cardX, y, w: cardW, h: cardH };
       inst.rotation = 0;
+      delete inst.wireWaypoints;
     });
   };
 

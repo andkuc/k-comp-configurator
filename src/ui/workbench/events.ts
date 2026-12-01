@@ -13,7 +13,7 @@ import {
   startCompRotate, onCompRotateMove, onCompRotateEnd,
   renderDockedComponentsAndWires
 } from './component-cards';
-import { setHoveredNet, onWireDragMove, onWireDragEnd } from './wire-layer';
+import { setHoveredNet, onWireDragMove, onWireDragEnd, onSegmentDragMove, onSegmentDragEnd } from './wire-layer';
 import { appBus } from '../../store/bus';
 
 export function startPinchZoom() {
@@ -119,10 +119,10 @@ export function bindViewportAndDragEvents() {
       }
     }
 
-    if ((e.pointerType !== 'touch' && e.button !== 0) || state.pinch || state.dragWire || state.dragComp || state.rotateComp || (state.resizingInspector || state.resizingSidebar)) return;
+    if ((e.pointerType !== 'touch' && e.button !== 0) || state.pinch || state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp || (state.resizingInspector || state.resizingSidebar)) return;
 
-    // 1. Wire drag handles take top priority (they have their own pointerdown listener that calls stopPropagation)
-    if (e.target.closest('.wire-drag-handle') || e.target.closest('[data-dip]')) return;
+    // 1. Wire drag handles & draggable Manhattan wire segments take top priority
+    if (e.target.closest('.wire-drag-handle') || e.target.closest('.wire-seg-hit') || e.target.closest('[data-dip]')) return;
 
     // 1a. Quick +90° rotate button on card header
     if (e.target.closest('.comp-quick-btn') || e.target.closest('.comp-quick-rotate')) return;
@@ -160,6 +160,7 @@ export function bindViewportAndDragEvents() {
     }
     if (state.pinch) { onPinchMove(); return; }
     if (state.dragWire) { if (e.pointerId === state.dragWire.pointerId) onWireDragMove(e); return; }
+    if (state.dragWireSeg) { if (e.pointerId === state.dragWireSeg.pointerId) onSegmentDragMove(e); return; }
     if (state.rotateComp) { if (e.pointerId === state.rotateComp.pointerId) onCompRotateMove(e); return; }
     if (state.dragComp) { if (e.pointerId === state.dragComp.pointerId) onCompDragMove(e); return; }
     if (!state.panning || e.pointerId !== state.panning.pointerId) return;
@@ -203,6 +204,7 @@ export function bindViewportAndDragEvents() {
     }
 
     if (state.dragWire && (!e || e.pointerId === state.dragWire.pointerId)) { onWireDragEnd(); return; }
+    if (state.dragWireSeg && (!e || e.pointerId === state.dragWireSeg.pointerId)) { onSegmentDragEnd(); return; }
     if (state.rotateComp && (!e || e.pointerId === state.rotateComp.pointerId)) { onCompRotateEnd(); return; }
     if (state.dragComp && (!e || e.pointerId === state.dragComp.pointerId)) { onCompDragEnd(); return; }
     if (state.panning && (!e || e.pointerId === state.panning.pointerId)) {
@@ -222,7 +224,7 @@ export function bindViewportAndDragEvents() {
   };
 
   svg.addEventListener('mouseleave', () => {
-    if (state.dragWire || state.dragComp || state.rotateComp) return;
+    if (state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp) return;
     setHoveredNet(null);
     appBus.emit('tooltip:hide');
   });
@@ -238,7 +240,7 @@ export function bindViewportAndDragEvents() {
   $('#btnZoomFit').addEventListener('click', resetViewFit);
   $('#btnZoomBoard').addEventListener('click', zoomToBoard);
   svg.addEventListener('dblclick', (e: any) => {
-    if (e.target.closest('.comp-card-svg') || e.target.closest('.wire-drag-handle') || e.target.closest('[data-dip]') || e.target.closest('.ob-pcb-hit')) return;
+    if (e.target.closest('.comp-card-svg') || e.target.closest('.wire-drag-handle') || e.target.closest('.wire-seg-hit') || e.target.closest('.wire-hit-path') || e.target.closest('[data-dip]') || e.target.closest('.ob-pcb-hit')) return;
     resetViewFit();
   });
 
@@ -246,7 +248,7 @@ export function bindViewportAndDragEvents() {
 
   $('#btnResetPositions').addEventListener('click', () => {
     appBus.emit('history:push');
-    state.active.forEach((i) => { i.customPos = null; i.rotation = 0; });
+    state.active.forEach((i) => { i.customPos = null; i.rotation = 0; delete i.wireWaypoints; });
     updateResetPositionsVisibility();
     resetViewFit();
     renderDockedComponentsAndWires();

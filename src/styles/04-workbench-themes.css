@@ -335,6 +335,20 @@
 .wire-hit-path {
   cursor: pointer;
 }
+.wire-seg-hit[data-axis="h"] {
+  cursor: ns-resize;
+}
+.wire-seg-hit[data-axis="v"] {
+  cursor: ew-resize;
+}
+#masterSvg.wire-seg-dragging-h,
+#masterSvg.wire-seg-dragging-h * {
+  cursor: ns-resize !important;
+}
+#masterSvg.wire-seg-dragging-v,
+#masterSvg.wire-seg-dragging-v * {
+  cursor: ew-resize !important;
+}
 #masterSvg.net-hovering .wire-net-group {
   opacity: 0.16;
   transition: opacity 0.1s ease;

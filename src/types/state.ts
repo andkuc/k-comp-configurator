@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { CatalogData, ComponentDef, ComponentPinSpec } from './catalog';
 import type { DipSwitchSpec } from './board';
-import type { CodeBlockInstance, PinAttachment, ProjectProposal } from './project';
+import type { CodeBlockInstance, PinAttachment, ProjectProposal, WireWaypoint } from './project';
 import type { CodeProfileId } from './codegen';
 
 export interface ActiveComponentInstance {
@@ -12,6 +12,7 @@ export interface ActiveComponentInstance {
   i2cAddrOverride?: string | null;
   pinMap: Record<string, string | null>;
   attachments?: Record<string, PinAttachment>;
+  wireWaypoints?: Record<string, WireWaypoint[]>;
   customPos: { x: number; y: number; w?: number; h?: number } | null;
   rotation: number;
 }
@@ -168,6 +169,7 @@ export interface WorkbenchState {
   dragComp: any;
   rotateComp: any;
   dragWire: any;
+  dragWireSeg: any;
   mobileView: string;
   needsMobileFit: boolean;
   toastTimer: ReturnType<typeof setTimeout> | null;

@@ -40,6 +40,7 @@ export interface RoutableBox {
 export interface OverlapWireJob {
   bpId: string;
   pts: Point2D[];
+  locked?: boolean;
 }
 
 interface OrthoSegment {
@@ -283,7 +284,9 @@ export function resolveSmartOverlaps(
         const s1 = hs[a], s2 = hs[b];
         if (s1.wi === s2.wi) continue;
         if (Math.abs(s1.c - s2.c) < tol && (Math.min(s1.hi, s2.hi) - Math.max(s1.lo, s2.lo)) > 3.0) {
-          const tIdx = s2.isInt ? b : (s1.isInt ? a : -1);
+          const s2CanMove = s2.isInt && !wireJobs[s2.wi].locked;
+          const s1CanMove = s1.isInt && !wireJobs[s1.wi].locked;
+          const tIdx = s2CanMove ? b : (s1CanMove ? a : -1);
           if (tIdx === -1) continue;
           const ts = hs[tIdx];
           for (const m of mults) {
@@ -305,7 +308,9 @@ export function resolveSmartOverlaps(
         const s1 = vs[a], s2 = vs[b];
         if (s1.wi === s2.wi || bps[s1.wi] === bps[s2.wi]) continue;
         if (Math.abs(s1.c - s2.c) < tol && (Math.min(s1.hi, s2.hi) - Math.max(s1.lo, s2.lo)) > 3.0) {
-          const tIdx = s2.isInt ? b : (s1.isInt ? a : -1);
+          const s2CanMove = s2.isInt && !wireJobs[s2.wi].locked;
+          const s1CanMove = s1.isInt && !wireJobs[s1.wi].locked;
+          const tIdx = s2CanMove ? b : (s1CanMove ? a : -1);
           if (tIdx === -1) continue;
           const ts = vs[tIdx];
           for (const m of mults) {

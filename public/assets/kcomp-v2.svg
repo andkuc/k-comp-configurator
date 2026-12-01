@@ -235,7 +235,7 @@
        x="48"
        y="228"
        width="18"
-       height="9"
+       height="10"
        rx="1.5"
        fill="#0f172a"
        stroke="#64748b"
@@ -243,7 +243,7 @@
        ry="1.5" />
     <circle
        cx="53"
-       cy="232.5"
+       cy="233"
        r="1.8"
        fill="#94a3b8"
        id="circle124"
@@ -251,14 +251,14 @@
        class="kcomp-pin" />
     <circle
        cx="61"
-       cy="232.5"
+       cy="233"
        r="1.8"
        fill="#94a3b8"
        id="circle125"
        data-pin="EXT_GND"
        class="kcomp-pin" />
     <text
-       x="-240"
+       x="-241"
        y="55"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
@@ -267,7 +267,7 @@
        text-anchor="end"
        id="text125">VIN</text>
     <text
-       x="-240"
+       x="-241"
        y="63"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
@@ -302,9 +302,9 @@
        text-anchor="middle"
        id="text127">RESET</text>
     <rect
-       x="86"
+       x="87"
        y="32"
-       width="104"
+       width="100"
        height="10"
        rx="1.5"
        fill="#0f172a"
@@ -317,10 +317,9 @@
        font-size="7px"
        font-weight="bold"
        text-anchor="end"
-       id="g137"
-       transform="translate(10)">
+       id="g137">
       <circle
-         cx="82"
+         cx="92"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -328,13 +327,13 @@
          data-pin="TOP_SCL"
          class="kcomp-pin" />
       <text
-         x="84"
+         x="94"
          y="45"
-         transform="rotate(-90,84,45)"
+         transform="rotate(-90,94,45)"
          id="text128"
          font-family="Arial, Helvetica, sans-serif">SCL</text>
       <circle
-         cx="92"
+         cx="102"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -342,13 +341,13 @@
          data-pin="TOP_SDA"
          class="kcomp-pin" />
       <text
-         x="94"
+         x="104"
          y="45"
-         transform="rotate(-90,94,45)"
+         transform="rotate(-90,104,45)"
          id="text129"
          font-family="Arial, Helvetica, sans-serif">SDA</text>
       <circle
-         cx="102"
+         cx="112"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -356,13 +355,13 @@
          data-pin="TOP_AREF"
          class="kcomp-pin" />
       <text
-         x="104"
+         x="114"
          y="45"
-         transform="rotate(-90,104,45)"
+         transform="rotate(-90,114,45)"
          id="text130"
          font-family="Arial, Helvetica, sans-serif">AREF</text>
       <circle
-         cx="112"
+         cx="122"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -370,13 +369,13 @@
          data-pin="TOP_GND"
          class="kcomp-pin" />
       <text
-         x="114"
+         x="124"
          y="45"
-         transform="rotate(-90,114,45)"
+         transform="rotate(-90,124,45)"
          id="text131"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="122"
+         cx="132"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -384,13 +383,13 @@
          data-pin="D13"
          class="kcomp-pin" />
       <text
-         x="124"
+         x="134"
          y="45"
-         transform="rotate(-90,124,45)"
+         transform="rotate(-90,134,45)"
          id="text132"
          font-family="Arial, Helvetica, sans-serif">13</text>
       <circle
-         cx="132"
+         cx="142"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -398,13 +397,13 @@
          data-pin="D12"
          class="kcomp-pin" />
       <text
-         x="134"
+         x="144"
          y="45"
-         transform="rotate(-90,134,45)"
+         transform="rotate(-90,144,45)"
          id="text133"
          font-family="Arial, Helvetica, sans-serif">12</text>
       <circle
-         cx="142"
+         cx="152"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -412,13 +411,13 @@
          data-pin="D11"
          class="kcomp-pin" />
       <text
-         x="144"
+         x="154"
          y="45"
-         transform="rotate(-90,144,45)"
+         transform="rotate(-90,154,45)"
          id="text134"
          font-family="Arial, Helvetica, sans-serif">~11</text>
       <circle
-         cx="152"
+         cx="162"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -426,13 +425,13 @@
          data-pin="D10"
          class="kcomp-pin" />
       <text
-         x="154"
+         x="164"
          y="45"
-         transform="rotate(-90,154,45)"
+         transform="rotate(-90,164,45)"
          id="text135"
          font-family="Arial, Helvetica, sans-serif">~10</text>
       <circle
-         cx="162"
+         cx="172"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -440,13 +439,13 @@
          data-pin="D9"
          class="kcomp-pin" />
       <text
-         x="164"
+         x="174"
          y="45"
-         transform="rotate(-90,164,45)"
+         transform="rotate(-90,174,45)"
          id="text136"
          font-family="Arial, Helvetica, sans-serif">~9</text>
       <circle
-         cx="172"
+         cx="182"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -454,16 +453,16 @@
          data-pin="D8"
          class="kcomp-pin" />
       <text
-         x="174"
+         x="184"
          y="45"
-         transform="rotate(-90,174,45)"
+         transform="rotate(-90,184,45)"
          id="text137"
          font-family="Arial, Helvetica, sans-serif">8</text>
     </g>
     <rect
-       x="198"
+       x="199"
        y="32"
-       width="84"
+       width="80"
        height="10"
        rx="1.5"
        fill="#0f172a"
@@ -476,10 +475,9 @@
        font-size="7px"
        font-weight="bold"
        text-anchor="end"
-       id="g145"
-       transform="translate(10)">
+       id="g145">
       <circle
-         cx="194"
+         cx="204"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -487,13 +485,13 @@
          data-pin="D7"
          class="kcomp-pin" />
       <text
-         x="196"
+         x="206"
          y="45"
-         transform="rotate(-90,196,45)"
+         transform="rotate(-90,206,45)"
          id="text138"
          font-family="Arial, Helvetica, sans-serif">7</text>
       <circle
-         cx="204"
+         cx="214"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -501,13 +499,13 @@
          data-pin="D6"
          class="kcomp-pin" />
       <text
-         x="206"
+         x="216"
          y="45"
-         transform="rotate(-90,206,45)"
+         transform="rotate(-90,216,45)"
          id="text139"
          font-family="Arial, Helvetica, sans-serif">~6</text>
       <circle
-         cx="214"
+         cx="224"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -515,13 +513,13 @@
          data-pin="D5"
          class="kcomp-pin" />
       <text
-         x="216"
+         x="226"
          y="45"
-         transform="rotate(-90,216,45)"
+         transform="rotate(-90,226,45)"
          id="text140"
          font-family="Arial, Helvetica, sans-serif">~5</text>
       <circle
-         cx="224"
+         cx="234"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -529,13 +527,13 @@
          data-pin="D4"
          class="kcomp-pin" />
       <text
-         x="226"
+         x="236"
          y="45"
-         transform="rotate(-90,226,45)"
+         transform="rotate(-90,236,45)"
          id="text141"
          font-family="Arial, Helvetica, sans-serif">4</text>
       <circle
-         cx="234"
+         cx="244"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -543,13 +541,13 @@
          data-pin="D3"
          class="kcomp-pin" />
       <text
-         x="236"
+         x="246"
          y="45"
-         transform="rotate(-90,236,45)"
+         transform="rotate(-90,246,45)"
          id="text142"
          font-family="Arial, Helvetica, sans-serif">~3</text>
       <circle
-         cx="244"
+         cx="254"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -557,13 +555,13 @@
          data-pin="D2"
          class="kcomp-pin" />
       <text
-         x="246"
+         x="256"
          y="45"
-         transform="rotate(-90,246,45)"
+         transform="rotate(-90,256,45)"
          id="text143"
          font-family="Arial, Helvetica, sans-serif">2</text>
       <circle
-         cx="254"
+         cx="264"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -571,13 +569,13 @@
          data-pin="D1"
          class="kcomp-pin" />
       <text
-         x="256"
+         x="266"
          y="45"
-         transform="rotate(-90,256,45)"
+         transform="rotate(-90,266,45)"
          id="text144"
          font-family="Arial, Helvetica, sans-serif">►1</text>
       <circle
-         cx="264"
+         cx="274"
          cy="37"
          r="1.8"
          fill="#94a3b8"
@@ -585,15 +583,15 @@
          data-pin="D0"
          class="kcomp-pin" />
       <text
-         x="266"
+         x="276"
          y="45"
-         transform="rotate(-90,266,45)"
+         transform="rotate(-90,276,45)"
          id="text145"
          font-family="Arial, Helvetica, sans-serif">◄0</text>
     </g>
     <text
-       x="188"
-       y="68"
+       x="184"
+       y="66"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="7.5px"
@@ -602,9 +600,9 @@
        id="text146">DIGITAL (PWM)~~</text>
     <rect
        x="140"
-       y="74"
+       y="76"
        width="40"
-       height="9"
+       height="10"
        rx="1.5"
        fill="#0f172a"
        stroke="#facc15"
@@ -613,7 +611,7 @@
        ry="1.5" />
     <circle
        cx="145"
-       cy="78.5"
+       cy="81"
        r="1.8"
        fill="#ef4444"
        id="circle146"
@@ -621,7 +619,7 @@
        class="kcomp-pin" />
     <circle
        cx="155"
-       cy="78.5"
+       cy="81"
        r="1.8"
        fill="#94a3b8"
        id="circle147"
@@ -629,7 +627,7 @@
        class="kcomp-pin" />
     <circle
        cx="165"
-       cy="78.5"
+       cy="81"
        r="1.8"
        fill="#facc15"
        id="circle148"
@@ -637,7 +635,7 @@
        class="kcomp-pin" />
     <circle
        cx="175"
-       cy="78.5"
+       cy="81"
        r="1.8"
        fill="#10b981"
        id="circle149"
@@ -649,36 +647,35 @@
        font-size="6.6px"
        font-weight="bold"
        text-anchor="end"
-       id="g152"
-       transform="translate(10)">
+       id="g152">
       <text
-         x="137"
-         y="86"
-         transform="rotate(-90,137,86)"
+         x="147"
+         y="89"
+         transform="rotate(-90,147,89)"
          id="text149"
          font-family="Arial, Helvetica, sans-serif">VCC</text>
       <text
-         x="147"
-         y="86"
-         transform="rotate(-90,147,86)"
+         x="157"
+         y="89"
+         transform="rotate(-90,157,89)"
          id="text150"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <text
-         x="157"
-         y="86"
-         transform="rotate(-90,157,86)"
+         x="167"
+         y="89"
+         transform="rotate(-90,167,89)"
          id="text151"
          font-family="Arial, Helvetica, sans-serif">SCL</text>
       <text
-         x="167"
-         y="86"
-         transform="rotate(-90,167,86)"
+         x="177"
+         y="89"
+         transform="rotate(-90,177,89)"
          id="text152"
          font-family="Arial, Helvetica, sans-serif">SDA</text>
     </g>
     <rect
-       x="244"
-       y="64"
+       x="238"
+       y="70"
        width="20"
        height="28"
        rx="2"
@@ -687,38 +684,38 @@
        id="rect152"
        ry="2" />
     <circle
-       cx="249"
-       cy="69"
+       cx="243"
+       cy="75"
        r="1.8"
        fill="#94a3b8"
        id="circle152" />
     <circle
-       cx="259"
-       cy="69"
+       cx="253"
+       cy="75"
        r="1.8"
        fill="#ef4444"
        id="circle153" />
     <circle
-       cx="249"
-       cy="78"
+       cx="243"
+       cy="84"
        r="1.8"
        fill="#94a3b8"
        id="circle154" />
     <circle
-       cx="259"
-       cy="78"
+       cx="253"
+       cy="84"
        r="1.8"
        fill="#94a3b8"
        id="circle155" />
     <circle
-       cx="249"
-       cy="87"
+       cx="243"
+       cy="93"
        r="1.8"
        fill="#94a3b8"
        id="circle156" />
     <circle
-       cx="259"
-       cy="87"
+       cx="253"
+       cy="93"
        r="1.8"
        fill="#94a3b8"
        id="circle157" />
@@ -726,44 +723,43 @@
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="6.4px"
-       id="g163"
-       transform="translate(10)">
+       id="g163">
       <text
-         x="231"
-         y="71"
+         x="235"
+         y="77"
          text-anchor="end"
          id="text157"
          font-family="Arial, Helvetica, sans-serif">12</text>
       <text
-         x="257"
-         y="71"
+         x="261"
+         y="77"
          id="text158"
          font-family="Arial, Helvetica, sans-serif">+5V</text>
       <text
-         x="231"
-         y="80"
+         x="235"
+         y="86"
          text-anchor="end"
          id="text159"
          font-family="Arial, Helvetica, sans-serif">13</text>
       <text
-         x="257"
-         y="80"
+         x="261"
+         y="86"
          id="text160"
          font-family="Arial, Helvetica, sans-serif">11~</text>
       <text
-         x="231"
-         y="89"
+         x="235"
+         y="95"
          text-anchor="end"
          id="text161"
          font-family="Arial, Helvetica, sans-serif">RESET</text>
       <text
-         x="257"
-         y="89"
+         x="261"
+         y="95"
          id="text162"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <text
-         x="244"
-         y="100"
+         x="248"
+         y="108"
          font-size="7.2px"
          font-weight="bold"
          text-anchor="middle"
@@ -772,9 +768,9 @@
     </g>
     <rect
        x="134"
-       y="110"
+       y="108"
        width="18"
-       height="36"
+       height="32"
        rx="2"
        fill="#1e293b"
        stroke="#0f172a"
@@ -782,11 +778,11 @@
        id="rect163"
        ry="2" />
     <text
-       x="-128"
+       x="-124"
        y="145"
        fill="#94a3b8"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
-       font-size="6.5px"
+       font-size="6.2px"
        font-weight="bold"
        text-anchor="middle"
        transform="rotate(-90)"
@@ -795,7 +791,7 @@
        x="192"
        y="78"
        width="20"
-       height="66"
+       height="62"
        rx="2"
        fill="#1e293b"
        stroke="#0f172a"
@@ -803,18 +799,18 @@
        id="rect164"
        ry="2" />
     <text
-       x="-111"
+       x="-109"
        y="204"
        fill="#e2e8f0"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
-       font-size="7.5px"
+       font-size="7.2px"
        font-weight="bold"
        text-anchor="middle"
        transform="rotate(-90)"
        id="text165">ATmega328P</text>
     <text
-       x="170"
-       y="154"
+       x="166"
+       y="151"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="7.5px"
@@ -822,10 +818,10 @@
        text-anchor="middle"
        id="text166">POWER</text>
     <rect
-       x="125"
+       x="126"
        y="180"
        width="80"
-       height="9"
+       height="10"
        rx="1.5"
        fill="#0f172a"
        stroke="#475569"
@@ -837,120 +833,119 @@
        font-size="6.6px"
        font-weight="bold"
        text-anchor="start"
-       id="g173"
-       transform="translate(10)">
+       id="g173">
       <circle
-         cx="121"
-         cy="184.5"
+         cx="131"
+         cy="185"
          r="1.6"
          fill="#64748b"
          id="circle166"
          data-pin="PWR_NC"
          class="kcomp-pin" />
       <circle
-         cx="131"
-         cy="184.5"
+         cx="141"
+         cy="185"
          r="1.6"
          fill="#94a3b8"
          id="circle167"
          data-pin="PWR_IOREF"
          class="kcomp-pin" />
       <text
-         x="133"
+         x="143"
          y="177"
-         transform="rotate(-90,133,177)"
+         transform="rotate(-90,143,177)"
          id="text167"
          font-family="Arial, Helvetica, sans-serif">IOREF</text>
       <circle
-         cx="141"
-         cy="184.5"
+         cx="151"
+         cy="185"
          r="1.6"
          fill="#94a3b8"
          id="circle168"
          data-pin="PWR_RESET"
          class="kcomp-pin" />
       <text
-         x="143"
+         x="153"
          y="177"
-         transform="rotate(-90,143,177)"
+         transform="rotate(-90,153,177)"
          id="text168"
          font-family="Arial, Helvetica, sans-serif">RESET</text>
       <circle
-         cx="151"
-         cy="184.5"
+         cx="161"
+         cy="185"
          r="1.6"
          fill="#fb923c"
          id="circle169"
          data-pin="PWR_3V3"
          class="kcomp-pin" />
       <text
-         x="153"
+         x="163"
          y="177"
          fill="#fdba74"
-         transform="rotate(-90,153,177)"
+         transform="rotate(-90,163,177)"
          id="text169"
          font-family="Arial, Helvetica, sans-serif">3V3</text>
       <circle
-         cx="161"
-         cy="184.5"
+         cx="171"
+         cy="185"
          r="2"
          fill="#ef4444"
          id="circle170"
          data-pin="PWR_5V"
          class="kcomp-pin" />
       <text
-         x="163"
+         x="173"
          y="177"
          fill="#fca5a5"
-         transform="rotate(-90,163,177)"
+         transform="rotate(-90,173,177)"
          id="text170"
          font-family="Arial, Helvetica, sans-serif">5V</text>
       <circle
-         cx="171"
-         cy="184.5"
+         cx="181"
+         cy="185"
          r="1.6"
          fill="#94a3b8"
          id="circle171"
          data-pin="PWR_GND1"
          class="kcomp-pin" />
       <text
-         x="173"
+         x="183"
          y="177"
-         transform="rotate(-90,173,177)"
+         transform="rotate(-90,183,177)"
          id="text171"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="181"
-         cy="184.5"
+         cx="191"
+         cy="185"
          r="1.6"
          fill="#94a3b8"
          id="circle172"
          data-pin="PWR_GND2"
          class="kcomp-pin" />
       <text
-         x="183"
+         x="193"
          y="177"
-         transform="rotate(-90,183,177)"
+         transform="rotate(-90,193,177)"
          id="text172"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="191"
-         cy="184.5"
+         cx="201"
+         cy="185"
          r="1.6"
          fill="#94a3b8"
          id="circle173"
          data-pin="PWR_VIN"
          class="kcomp-pin" />
       <text
-         x="193"
+         x="203"
          y="177"
-         transform="rotate(-90,193,177)"
+         transform="rotate(-90,203,177)"
          id="text173"
          font-family="Arial, Helvetica, sans-serif">VIN</text>
     </g>
     <text
-       x="244"
-       y="154"
+       x="245"
+       y="151"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="7.5px"
@@ -958,10 +953,10 @@
        text-anchor="middle"
        id="text174">ANALOG IN</text>
     <rect
-       x="214"
+       x="215"
        y="180"
        width="60"
-       height="9"
+       height="10"
        rx="1.5"
        fill="#0f172a"
        stroke="#475569"
@@ -973,90 +968,89 @@
        font-size="6.8px"
        font-weight="bold"
        text-anchor="start"
-       id="g180"
-       transform="translate(10)">
+       id="g180">
       <circle
-         cx="210"
-         cy="184.5"
+         cx="220"
+         cy="185"
          r="1.8"
          fill="#4ade80"
          id="circle174"
          data-pin="A0"
          class="kcomp-pin" />
       <text
-         x="212"
+         x="222"
          y="177"
-         transform="rotate(-90,212,177)"
+         transform="rotate(-90,222,177)"
          id="text175"
          font-family="Arial, Helvetica, sans-serif">A0</text>
       <circle
-         cx="220"
-         cy="184.5"
+         cx="230"
+         cy="185"
          r="1.8"
          fill="#4ade80"
          id="circle175"
          data-pin="A1"
          class="kcomp-pin" />
       <text
-         x="222"
+         x="232"
          y="177"
-         transform="rotate(-90,222,177)"
+         transform="rotate(-90,232,177)"
          id="text176"
          font-family="Arial, Helvetica, sans-serif">A1</text>
       <circle
-         cx="230"
-         cy="184.5"
+         cx="240"
+         cy="185"
          r="1.8"
          fill="#4ade80"
          id="circle176"
          data-pin="A2"
          class="kcomp-pin" />
       <text
-         x="232"
+         x="242"
          y="177"
-         transform="rotate(-90,232,177)"
+         transform="rotate(-90,242,177)"
          id="text177"
          font-family="Arial, Helvetica, sans-serif">A2</text>
       <circle
-         cx="240"
-         cy="184.5"
+         cx="250"
+         cy="185"
          r="1.8"
          fill="#4ade80"
          id="circle177"
          data-pin="A3"
          class="kcomp-pin" />
       <text
-         x="242"
+         x="252"
          y="177"
-         transform="rotate(-90,242,177)"
+         transform="rotate(-90,252,177)"
          id="text178"
          font-family="Arial, Helvetica, sans-serif">A3</text>
       <circle
-         cx="250"
-         cy="184.5"
+         cx="260"
+         cy="185"
          r="1.8"
          fill="#4ade80"
          id="circle178"
          data-pin="A4"
          class="kcomp-pin" />
       <text
-         x="252"
+         x="262"
          y="177"
-         transform="rotate(-90,252,177)"
+         transform="rotate(-90,262,177)"
          id="text179"
          font-family="Arial, Helvetica, sans-serif">A4</text>
       <circle
-         cx="260"
-         cy="184.5"
+         cx="270"
+         cy="185"
          r="1.8"
          fill="#4ade80"
          id="circle179"
          data-pin="A5"
          class="kcomp-pin" />
       <text
-         x="262"
+         x="272"
          y="177"
-         transform="rotate(-90,262,177)"
+         transform="rotate(-90,272,177)"
          id="text180"
          font-family="Arial, Helvetica, sans-serif">A5</text>
     </g>
@@ -1115,66 +1109,65 @@
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="6px"
        text-anchor="end"
-       id="g188"
-       transform="translate(10)">
+       id="g188">
       <circle
-         cx="101"
+         cx="111"
          cy="292"
          r="1.5"
          fill="#94a3b8"
          id="circle184" />
       <text
-         x="103"
+         x="113"
          y="298"
-         transform="rotate(-90,103,298)"
+         transform="rotate(-90,113,298)"
          id="text184"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="110"
+         cx="120"
          cy="292"
          r="1.5"
          fill="#94a3b8"
          id="circle185" />
       <text
-         x="112"
+         x="122"
          y="298"
-         transform="rotate(-90,112,298)"
+         transform="rotate(-90,122,298)"
          id="text185"
          font-family="Arial, Helvetica, sans-serif">+5V</text>
       <circle
-         cx="119"
+         cx="129"
          cy="292"
          r="1.5"
          fill="#4ade80"
          id="circle186" />
       <text
-         x="121"
+         x="131"
          y="298"
-         transform="rotate(-90,121,298)"
+         transform="rotate(-90,131,298)"
          id="text186"
          font-family="Arial, Helvetica, sans-serif">VRX</text>
       <circle
-         cx="128"
+         cx="138"
          cy="292"
          r="1.5"
          fill="#4ade80"
          id="circle187" />
       <text
-         x="130"
+         x="140"
          y="298"
-         transform="rotate(-90,130,298)"
+         transform="rotate(-90,140,298)"
          id="text187"
          font-family="Arial, Helvetica, sans-serif">VRY</text>
       <circle
-         cx="137"
+         cx="147"
          cy="292"
          r="1.5"
          fill="#94a3b8"
          id="circle188" />
       <text
-         x="139"
+         x="149"
          y="298"
-         transform="rotate(-90,139,298)"
+         transform="rotate(-90,149,298)"
          id="text188"
          font-family="Arial, Helvetica, sans-serif">SW</text>
     </g>
@@ -1190,7 +1183,7 @@
        id="rect188"
        ry="2" />
     <rect
-       x="196"
+       x="199"
        y="202"
        width="8"
        height="52"
@@ -1204,10 +1197,9 @@
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="6px"
        text-anchor="end"
-       id="g192"
-       transform="translate(16)">
+       id="g192">
       <circle
-         cx="184"
+         cx="203"
          cy="209"
          r="1.5"
          fill="#94a3b8"
@@ -1215,12 +1207,12 @@
          data-pin="HC05_VCC"
          class="kcomp-pin" />
       <text
-         x="177"
+         x="196"
          y="211"
          id="text189"
          font-family="Arial, Helvetica, sans-serif">VCC</text>
       <circle
-         cx="184"
+         cx="203"
          cy="221"
          r="1.5"
          fill="#94a3b8"
@@ -1228,12 +1220,12 @@
          data-pin="HC05_GND"
          class="kcomp-pin" />
       <text
-         x="177"
+         x="196"
          y="223"
          id="text190"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="184"
+         cx="203"
          cy="233"
          r="1.5"
          fill="#94a3b8"
@@ -1241,12 +1233,12 @@
          data-pin="HC05_TX"
          class="kcomp-pin" />
       <text
-         x="177"
+         x="196"
          y="235"
          id="text191"
          font-family="Arial, Helvetica, sans-serif">TX</text>
       <circle
-         cx="184"
+         cx="203"
          cy="245"
          r="1.5"
          fill="#94a3b8"
@@ -1254,13 +1246,13 @@
          data-pin="HC05_RX"
          class="kcomp-pin" />
       <text
-         x="177"
+         x="196"
          y="247"
          id="text192"
          font-family="Arial, Helvetica, sans-serif">RX</text>
     </g>
     <rect
-       x="222"
+       x="228"
        y="208"
        width="16"
        height="44"
@@ -1271,59 +1263,58 @@
        ry="1" />
     <g
        fill="#94a3b8"
-       id="g200"
-       transform="translate(16)">
+       id="g200">
       <circle
-         cx="210"
+         cx="232"
          cy="214"
          r="1.5"
          id="circle193"
          data-pin="ESP_GND"
          class="kcomp-pin" />
       <circle
-         cx="218"
+         cx="240"
          cy="214"
          r="1.5"
          id="circle194"
          data-pin="ESP_TX"
          class="kcomp-pin" />
       <circle
-         cx="210"
+         cx="232"
          cy="224"
          r="1.5"
          id="circle195"
          data-pin="ESP_CHPD"
          class="kcomp-pin" />
       <circle
-         cx="218"
+         cx="240"
          cy="224"
          r="1.5"
          id="circle196"
          data-pin="ESP_NC1"
          class="kcomp-pin" />
       <circle
-         cx="210"
+         cx="232"
          cy="234"
          r="1.5"
          id="circle197"
          data-pin="ESP_RES"
          class="kcomp-pin" />
       <circle
-         cx="218"
+         cx="240"
          cy="234"
          r="1.5"
          id="circle198"
          data-pin="ESP_NC2"
          class="kcomp-pin" />
       <circle
-         cx="210"
+         cx="232"
          cy="244"
          r="1.5"
          id="circle199"
          data-pin="ESP_3V3"
          class="kcomp-pin" />
       <circle
-         cx="218"
+         cx="240"
          cy="244"
          r="1.5"
          id="circle200"
@@ -1334,49 +1325,48 @@
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="5.6px"
-       id="g207"
-       transform="translate(16)">
+       id="g207">
       <text
-         x="204"
+         x="225"
          y="216"
          text-anchor="end"
          id="text200"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <text
-         x="224"
+         x="247"
          y="216"
          id="text201"
          font-family="Arial, Helvetica, sans-serif">TX</text>
       <text
-         x="204"
+         x="225"
          y="226"
          text-anchor="end"
          id="text202"
          font-family="Arial, Helvetica, sans-serif">CHPD</text>
       <text
-         x="224"
+         x="247"
          y="226"
          id="text203"
          font-family="Arial, Helvetica, sans-serif">NC</text>
       <text
-         x="204"
+         x="225"
          y="236"
          text-anchor="end"
          id="text204"
          font-family="Arial, Helvetica, sans-serif">RES</text>
       <text
-         x="224"
+         x="247"
          y="236"
          id="text205"
          font-family="Arial, Helvetica, sans-serif">NC</text>
       <text
-         x="204"
+         x="225"
          y="246"
          text-anchor="end"
          id="text206"
          font-family="Arial, Helvetica, sans-serif">+3V3</text>
       <text
-         x="224"
+         x="247"
          y="246"
          id="text207"
          font-family="Arial, Helvetica, sans-serif">RX</text>
@@ -1471,36 +1461,36 @@
        id="line213" />
     <line
        x1="292"
-       y1="36"
+       y1="35"
        x2="438"
-       y2="36"
+       y2="35"
        stroke="#450a0a"
        stroke-width="3"
        stroke-dasharray="3, 6.5"
        id="line214" />
     <line
        x1="292"
-       y1="48"
+       y1="46"
        x2="438"
-       y2="48"
+       y2="46"
        stroke="#450a0a"
        stroke-width="3"
        stroke-dasharray="3, 6.5"
        id="line215" />
     <line
        x1="292"
-       y1="58"
+       y1="57"
        x2="438"
-       y2="58"
+       y2="57"
        stroke="#450a0a"
        stroke-width="3"
        stroke-dasharray="3, 6.5"
        id="line216" />
     <line
        x1="292"
-       y1="78"
+       y1="79"
        x2="438"
-       y2="78"
+       y2="79"
        stroke="#450a0a"
        stroke-width="3"
        stroke-dasharray="3, 6.5"
@@ -1516,9 +1506,9 @@
        id="line218" />
     <line
        x1="292"
-       y1="102"
+       y1="101"
        x2="438"
-       y2="102"
+       y2="101"
        stroke="#450a0a"
        stroke-width="3"
        stroke-dasharray="3, 6.5"
@@ -1533,8 +1523,8 @@
        stroke-dasharray="3, 6.5"
        id="line220" />
     <text
-       x="-51.21349"
-       y="469.48956"
+       x="-50"
+       y="464"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="7.2px"
@@ -1543,9 +1533,9 @@
        text-anchor="middle"
        id="text220">DISTANCE</text>
     <rect
-       x="458.39499"
-       y="71.686493"
-       width="9"
+       x="458"
+       y="72"
+       width="10"
        height="40"
        rx="1.5"
        fill="#0f172a"
@@ -1556,59 +1546,58 @@
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="6px"
-       text-anchor="end"
-       id="g224"
-       transform="translate(10)">
+       text-anchor="start"
+       id="g224">
       <circle
-         cx="452.89499"
-         cy="76.686493"
+         cx="463"
+         cy="77"
          r="1.5"
          fill="#94a3b8"
          id="circle220"
          data-pin="DIST_GND"
          class="kcomp-pin" />
       <text
-         x="473.25229"
-         y="78.686493"
+         x="472"
+         y="79"
          id="text221"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="452.89499"
-         cy="86.686493"
+         cx="463"
+         cy="87"
          r="1.5"
          fill="#38bdf8"
          id="circle221"
          data-pin="DIST_ECHO"
          class="kcomp-pin" />
       <text
-         x="477.24667"
-         y="88.529648"
+         x="472"
+         y="89"
          id="text222"
          font-family="Arial, Helvetica, sans-serif">ECHO</text>
       <circle
-         cx="452.89499"
-         cy="96.686493"
+         cx="463"
+         cy="97"
          r="1.5"
          fill="#fb923c"
          id="circle222"
          data-pin="DIST_TRIG"
          class="kcomp-pin" />
       <text
-         x="474.64713"
-         y="98.686493"
+         x="472"
+         y="99"
          id="text223"
          font-family="Arial, Helvetica, sans-serif">TRIG</text>
       <circle
-         cx="452.89499"
-         cy="106.68649"
+         cx="463"
+         cy="107"
          r="1.5"
          fill="#ef4444"
          id="circle223"
          data-pin="DIST_VCC"
          class="kcomp-pin" />
       <text
-         x="473.8558"
-         y="108.68649"
+         x="472"
+         y="109"
          id="text224"
          font-family="Arial, Helvetica, sans-serif">VCC</text>
     </g>
@@ -1678,9 +1667,9 @@
       <line x1="368" y1="201.5" x2="368" y2="206.5" stroke="#fbbf24" stroke-width="0.6" opacity="0.65" />
     </g>
     <rect
-       x="410"
+       x="413"
        y="168"
-       width="9"
+       width="10"
        height="40"
        rx="1.5"
        fill="#0f172a"
@@ -1694,10 +1683,9 @@
        font-size="6.2px"
        font-weight="bold"
        text-anchor="end"
-       id="g242"
-       transform="translate(10)">
+       id="g242">
       <circle
-         cx="404.5"
+         cx="418"
          cy="173"
          r="1.6"
          fill="#10b981"
@@ -1705,12 +1693,12 @@
          data-pin="H2_SDA"
          class="kcomp-pin" />
       <text
-         x="398.52948"
+         x="410"
          y="175"
          id="text239"
          font-family="Arial, Helvetica, sans-serif">SDA</text>
       <circle
-         cx="404.5"
+         cx="418"
          cy="183"
          r="1.6"
          fill="#facc15"
@@ -1718,12 +1706,12 @@
          data-pin="H2_SCL"
          class="kcomp-pin" />
       <text
-         x="398.49026"
-         y="185.11763"
+         x="410"
+         y="185"
          id="text240"
          font-family="Arial, Helvetica, sans-serif">SCL</text>
       <circle
-         cx="404.5"
+         cx="418"
          cy="193"
          r="1.6"
          fill="#94a3b8"
@@ -1731,12 +1719,12 @@
          data-pin="H2_GND"
          class="kcomp-pin" />
       <text
-         x="398.76474"
-         y="195.03922"
+         x="410"
+         y="195"
          id="text241"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="404.5"
+         cx="418"
          cy="203"
          r="1.6"
          fill="#ef4444"
@@ -1744,8 +1732,8 @@
          data-pin="H2_VCC"
          class="kcomp-pin" />
       <text
-         x="398.5687"
-         y="205.11763"
+         x="410"
+         y="205"
          id="text242"
          font-family="Arial, Helvetica, sans-serif">VCC</text>
     </g>
@@ -1759,8 +1747,8 @@
        text-anchor="middle"
        id="text243">BUZZER</text>
     <text
-       x="304.08151"
-       y="300.52127"
+       x="304"
+       y="301"
        fill="#e9d5ff"
        font-family="Consolas, 'JetBrains Mono', 'Courier New', monospace"
        font-size="7.5px"
@@ -2030,9 +2018,9 @@
          font-family="Arial, Helvetica, sans-serif">8</text>
     </g>
     <rect
-       x="450"
-       y="212"
-       width="9"
+       x="452"
+       y="216"
+       width="10"
        height="40"
        rx="1.5"
        fill="#0f172a"
@@ -2046,58 +2034,57 @@
        font-size="6.2px"
        font-weight="bold"
        text-anchor="end"
-       id="g264"
-       transform="translate(10)">
+       id="g264">
       <circle
-         cx="444.5"
-         cy="217"
+         cx="457"
+         cy="221"
          r="1.6"
          fill="#ef4444"
          id="circle261"
          data-pin="H3_VCC"
          class="kcomp-pin" />
       <text
-         x="437"
-         y="219"
+         x="449"
+         y="223"
          id="text261"
          font-family="Arial, Helvetica, sans-serif">VCC</text>
       <circle
-         cx="444.5"
-         cy="227"
+         cx="457"
+         cy="231"
          r="1.6"
          fill="#94a3b8"
          id="circle262"
          data-pin="H3_GND"
          class="kcomp-pin" />
       <text
-         x="437"
-         y="229"
+         x="449"
+         y="233"
          id="text262"
          font-family="Arial, Helvetica, sans-serif">GND</text>
       <circle
-         cx="444.5"
-         cy="237"
+         cx="457"
+         cy="241"
          r="1.6"
          fill="#facc15"
          id="circle263"
          data-pin="H3_SCL"
          class="kcomp-pin" />
       <text
-         x="437"
-         y="239"
+         x="449"
+         y="243"
          id="text263"
          font-family="Arial, Helvetica, sans-serif">SCL</text>
       <circle
-         cx="444.5"
-         cy="247"
+         cx="457"
+         cy="251"
          r="1.6"
          fill="#10b981"
          id="circle264"
          data-pin="H3_SDA"
          class="kcomp-pin" />
       <text
-         x="437"
-         y="249"
+         x="449"
+         y="253"
          id="text264"
          font-family="Arial, Helvetica, sans-serif">SDA</text>
     </g>
@@ -2157,7 +2144,7 @@
        id="kcomp-header-tags">
       <text
          x="136"
-         y="80.5"
+         y="83"
          fill="#fde047"
          font-family="Consolas, monospace"
          font-size="5.8px"
@@ -2165,7 +2152,7 @@
          text-anchor="end"
          id="text1">I2C H1</text>
       <text
-         x="414.5"
+         x="418"
          y="164"
          fill="#fde047"
          font-family="Consolas, monospace"
@@ -2174,8 +2161,8 @@
          text-anchor="middle"
          id="text2">H2</text>
       <text
-         x="454.5"
-         y="208"
+         x="457"
+         y="212"
          fill="#fde047"
          font-family="Consolas, monospace"
          font-size="5.8px"
@@ -2374,10 +2361,10 @@
            stroke-width="2"
            id="rect14" />
         <rect
-           x="456.5"
+           x="456"
            y="70"
-           width="13"
-           height="43"
+           width="14"
+           height="44"
            rx="2.5"
            fill="none"
            stroke="#38bdf8"
@@ -2406,14 +2393,14 @@
        id="kcomp-pin-hits">
       <circle
          cx="53.0"
-         cy="232.5"
+         cy="233.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="EXT_VIN"
          id="circle16" />
       <circle
          cx="61.0"
-         cy="232.5"
+         cy="233.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="EXT_GND"
@@ -2546,294 +2533,294 @@
          id="circle35" />
       <circle
          cx="145.0"
-         cy="78.5"
+         cy="81.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H1_VCC"
          id="circle36" />
       <circle
          cx="155.0"
-         cy="78.5"
+         cy="81.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H1_GND"
          id="circle37" />
       <circle
          cx="165.0"
-         cy="78.5"
+         cy="81.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H1_SCL"
          id="circle38" />
       <circle
          cx="175.0"
-         cy="78.5"
+         cy="81.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H1_SDA"
          id="circle39" />
       <circle
          cx="131.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_NC"
          id="circle40" />
       <circle
          cx="141.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_IOREF"
          id="circle41" />
       <circle
          cx="151.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_RESET"
          id="circle42" />
       <circle
          cx="161.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_3V3"
          id="circle43" />
       <circle
          cx="171.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_5V"
          id="circle44" />
       <circle
          cx="181.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_GND1"
          id="circle45" />
       <circle
          cx="191.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_GND2"
          id="circle46" />
       <circle
          cx="201.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="PWR_VIN"
          id="circle47" />
       <circle
          cx="220.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="A0"
          id="circle48" />
       <circle
          cx="230.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="A1"
          id="circle49" />
       <circle
          cx="240.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="A2"
          id="circle50" />
       <circle
          cx="250.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="A3"
          id="circle51" />
       <circle
          cx="260.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="A4"
          id="circle52" />
       <circle
          cx="270.0"
-         cy="184.5"
+         cy="185.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="A5"
          id="circle53" />
       <circle
-         cx="200.0"
+         cx="203.0"
          cy="209.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="HC05_VCC"
          id="circle54" />
       <circle
-         cx="200.0"
+         cx="203.0"
          cy="221.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="HC05_GND"
          id="circle55" />
       <circle
-         cx="200.0"
+         cx="203.0"
          cy="233.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="HC05_TX"
          id="circle56" />
       <circle
-         cx="200.0"
+         cx="203.0"
          cy="245.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="HC05_RX"
          id="circle57" />
       <circle
-         cx="226.0"
+         cx="232.0"
          cy="214.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_GND"
          id="circle58" />
       <circle
-         cx="234.0"
+         cx="240.0"
          cy="214.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_TX"
          id="circle59" />
       <circle
-         cx="226.0"
+         cx="232.0"
          cy="224.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_CHPD"
          id="circle60" />
       <circle
-         cx="234.0"
+         cx="240.0"
          cy="224.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_NC1"
          id="circle61" />
       <circle
-         cx="226.0"
+         cx="232.0"
          cy="234.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_RES"
          id="circle62" />
       <circle
-         cx="234.0"
+         cx="240.0"
          cy="234.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_NC2"
          id="circle63" />
       <circle
-         cx="226.0"
+         cx="232.0"
          cy="244.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_3V3"
          id="circle64" />
       <circle
-         cx="234.0"
+         cx="240.0"
          cy="244.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="ESP_RX"
          id="circle65" />
       <circle
-         cx="462.89"
-         cy="76.69"
+         cx="463.0"
+         cy="77.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="DIST_GND"
          id="circle66" />
       <circle
-         cx="462.89"
-         cy="86.69"
+         cx="463.0"
+         cy="87.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="DIST_ECHO"
          id="circle67" />
       <circle
-         cx="462.89"
-         cy="96.69"
+         cx="463.0"
+         cy="97.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="DIST_TRIG"
          id="circle68" />
       <circle
-         cx="462.89"
-         cy="106.69"
+         cx="463.0"
+         cy="107.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="DIST_VCC"
          id="circle69" />
       <circle
-         cx="414.5"
+         cx="418.0"
          cy="173.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H2_SDA"
          id="circle70" />
       <circle
-         cx="414.5"
+         cx="418.0"
          cy="183.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H2_SCL"
          id="circle71" />
       <circle
-         cx="414.5"
+         cx="418.0"
          cy="193.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H2_GND"
          id="circle72" />
       <circle
-         cx="414.5"
+         cx="418.0"
          cy="203.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H2_VCC"
          id="circle73" />
       <circle
-         cx="454.5"
-         cy="217.0"
+         cx="457.0"
+         cy="221.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H3_VCC"
          id="circle74" />
       <circle
-         cx="454.5"
-         cy="227.0"
+         cx="457.0"
+         cy="231.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H3_GND"
          id="circle75" />
       <circle
-         cx="454.5"
-         cy="237.0"
+         cx="457.0"
+         cy="241.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H3_SCL"
          id="circle76" />
       <circle
-         cx="454.5"
-         cy="247.0"
+         cx="457.0"
+         cy="251.0"
          r="4.8"
          class="kcomp-pin-hit"
          data-pin="H3_SDA"
