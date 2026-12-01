@@ -10,6 +10,7 @@ import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { addComponent, computeDipStates } from '../core/hardware';
 import { allocateBreadboardRails } from '../core/breadboard';
+import { buildBreadboardBaseLayer, renderBreadboardActiveRails } from '../ui/workbench/breadboard-svg';
 import { buildSketchString } from '../core/codegen';
 import { addCodeBlock } from '../core/code-blocks';
 import { bindCodeBlocksEvents, renderCodeBlocksUI } from '../ui/code-blocks-panel';
@@ -79,6 +80,28 @@ describe('Breadboard Rail Allocator', () => {
       expect(r.half).toBe('B');
       expect(r.i2cHeader).toBe('H3');
     }
+  });
+
+  it('renders Inkscape-safe breadboard base and active rail layers (zero <filter>) via UI SVG module', () => {
+    const boardRoot = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const baseLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const railsLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    railsLayer.setAttribute('id', 'kcomp-breadboard-rails');
+    boardRoot.appendChild(baseLayer);
+    boardRoot.appendChild(railsLayer);
+    state.boardSvgEl = boardRoot;
+
+    buildBreadboardBaseLayer(baseLayer);
+    expect(baseLayer.querySelectorAll('.bb-col-hit').length).toBeGreaterThan(0);
+
+    const rails = allocateBreadboardRails([
+      { bpId: 'PWR_5V', p: { id: 'VCC', color: '#ef4444' }, start: { x: 100, y: 100 }, end: { x: 400, y: 400 } },
+      { bpId: 'PWR_5V', p: { id: 'VCC', color: '#ef4444' }, start: { x: 120, y: 100 }, end: { x: 400, y: 400 } }
+    ]);
+    renderBreadboardActiveRails(rails);
+    expect(railsLayer.querySelectorAll('.bb-rail-group').length).toBe(1);
+    expect(boardRoot.querySelectorAll('filter').length).toBe(0);
+    state.boardSvgEl = null;
   });
 });
 

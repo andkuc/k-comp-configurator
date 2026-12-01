@@ -9,11 +9,10 @@ import {
   autoConnectPendingPins, computeUartAssignments, getPinUsageCounts,
   deactivateOptionalPin, isOptionalPin, moduleSupportsDualPower
 } from '../../core/hardware';
-import { renderBreadboardActiveRails, allocateBreadboardRails, getBreadboardDropTarget } from '../../core/breadboard';
-import {
-  allocateCarrierBreadboardConnections, renderCarrierActiveOverlay,
-  getCarrierRowAnchorBoardPt, getCarrierRowHoleTargets, getCarrierPowerRailTargets
-} from '../../core/carrier-breadboard';
+import { allocateBreadboardRails, getBreadboardDropTarget } from '../../core/breadboard';
+import { allocateCarrierBreadboardConnections, getCarrierRowAnchorBoardPt, getCarrierRowHoleTargets, getCarrierPowerRailTargets } from '../../core/carrier-breadboard';
+import { renderBreadboardActiveRails } from './breadboard-svg';
+import { renderCarrierActiveOverlay } from './carrier-breadboard-svg';
 import {
   rotatePoint, getRotatedBoxBounds, boardToMaster,
   routeSmartWires, buildCurvedWirePath, buildCurvedFeederPath

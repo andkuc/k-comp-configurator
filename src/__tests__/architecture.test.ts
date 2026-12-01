@@ -432,6 +432,8 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
       'src/catalog/manifest.ts',
       'src/catalog/driver-pack-validator.ts',
       'src/catalog/driver-pack-registry.ts',
+      'src/core/breadboard.ts',
+      'src/core/carrier-breadboard.ts',
       'src/core/code-blocks.ts',
       'src/core/code-blocks-sram.ts',
       'src/core/code-profiles.ts',

@@ -23,7 +23,8 @@ import { buildSketchString } from '../core/codegen';
 import { CODE_PROFILES, getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { applyProjectDocument, getPresetsForBoard, loadPreset, serializeProjectDocument } from '../core/persistence';
 import { openPrintStopSheet } from '../ui/modals';
-import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCarrierRowHoleTargets, renderCarrierActiveOverlay } from '../core/carrier-breadboard';
+import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCarrierRowHoleTargets } from '../core/carrier-breadboard';
+import { buildCarrierBreadboardLayer, renderCarrierActiveOverlay } from '../ui/workbench/carrier-breadboard-svg';
 import { getBoardGeometry, isBoardCarrierActive } from '../boards';
 
 function resetForBoard(boardId: string) {
@@ -201,14 +202,20 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
       expect(Number.isFinite(st.x2)).toBe(true);
       expect(Number.isFinite(st.y)).toBe(true);
     }
-    // Render active overlay into real jsdom SVG layer — must not throw!
+    // Render carrier base & active overlay into real jsdom SVG layers — must not throw and must stay Inkscape-safe (0 <filter>)!
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const baseLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    baseLayer.setAttribute('id', 'kcomp-carrier-base');
     const activeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     activeLayer.setAttribute('id', 'kcomp-carrier-active');
+    svg.appendChild(baseLayer);
     svg.appendChild(activeLayer);
     document.body.appendChild(svg);
+    expect(() => buildCarrierBreadboardLayer(baseLayer)).not.toThrow();
+    expect(baseLayer.querySelectorAll('.carrier-rail-hit').length).toBe(ESP32_S3_DEVKIT_BOARD.carrier!.powerRails.length);
     expect(() => renderCarrierActiveOverlay(res.activeStrips, res.activeRailIds)).not.toThrow();
     expect(activeLayer.querySelectorAll('line').length).toBe(res.activeRailIds.size + res.activeStrips.length);
+    expect(svg.querySelectorAll('filter').length).toBe(0);
     svg.remove();
 
     // getNetMeta classifies all ESP32-S3 power/GND/I2C pins cleanly via board caps

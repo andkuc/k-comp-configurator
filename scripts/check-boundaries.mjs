@@ -12,13 +12,11 @@ const HARD_LOC_LIMIT = 550;
 
 // Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
 const MAX_LINES_BASELINE = {
-  'src/workspaces/views/device-plotter.ts': 1332,
   'src/ui/workbench/wire-layer.ts': 986,
   'src/ui/workbench/component-cards.ts': 871,
   'src/main.ts': 846,
   'src/ui/api-browser.ts': 760,
   'src/core/routing.ts': 743,
-  'src/core/carrier-breadboard.ts': 713,
   'src/services/device-session.ts': 648,
   'src/ui/charter.ts': 612,
   'src/services/compiler-http.ts': 595,
@@ -30,8 +28,6 @@ const LEGACY_NON_STRICT_FILES = new Set([
   'src/catalog/component-guide-data.ts',
   'src/catalog/lazy-data.ts',
   'src/catalog/library-api-data.ts',
-  'src/core/breadboard.ts',
-  'src/core/carrier-breadboard.ts',
   'src/main.ts',
   'src/ui/api-browser.ts',
   'src/ui/block-guide.ts',
@@ -48,11 +44,9 @@ const LEGACY_NON_STRICT_FILES = new Set([
   'src/ui/workbench/wire-layer.ts'
 ]);
 
-// Headless layers that must stay 100% DOM-free (plus 4 legacy core files tracked for cleanup).
+// Headless layers that must stay 100% DOM-free (plus 2 legacy core files tracked for cleanup).
 const HEADLESS_LAYERS = new Set(['types', 'boards', 'catalog', 'store', 'services', 'core']);
 const LEGACY_DOM_IN_CORE_FILES = new Set([
-  'src/core/breadboard.ts',
-  'src/core/carrier-breadboard.ts',
   'src/core/persistence.ts',
   'src/core/state.ts'
 ]);

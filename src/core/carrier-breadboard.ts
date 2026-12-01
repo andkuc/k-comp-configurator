@@ -1,40 +1,94 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Centered Breadboard Carrier Layer & Per-Hole Tie-Point / Power-Rail Allocator (Inkscape-Safe, zero <filter>)
-import { SVG_NS } from './constants';
-import type { PinAttachment } from '../types';
-import { state, escapeHtml, isLightTheme } from './state';
+// Centered Breadboard Carrier Geometry, Per-Hole Tie-Point & Power-Rail Allocator (100% DOM-Free)
+import type { BoardCarrierPowerRailSpec, BoardPin, ComponentDef, PinAttachment } from '../types';
+import { state } from './state';
 import { getActiveBoard, isBoardCarrierActive } from '../boards';
-import { boardToMaster } from './routing';
+import { boardToMaster, type Point2D } from './routing';
 import { moduleSupports3v3, moduleSupportsDualPower } from './hardware';
 import { t } from '../i18n/index';
-import { appBus } from '../store/bus';
+
+export type CarrierSide = 'left' | 'right';
 
 export interface CarrierFeederSpec {
   railId: string;
   netId: string;
   label: string;
   color: string;
-  side: 'left' | 'right';
+  side: CarrierSide;
   feederPinId: string;
   feederRowHoleIdx: number;
-  pointsBoard: Array<{ x: number; y: number }>;
-  pointsMaster: Array<{ x: number; y: number }>;
+  pointsBoard: Point2D[];
+  pointsMaster: Point2D[];
   pathD: string;
-  startMaster: { x: number; y: number };
-  endMaster: { x: number; y: number };
+  startMaster: Point2D;
+  endMaster: Point2D;
 }
 
-function createEl(tag: string, attrs: Record<string, string | number>, textContent?: string) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    el.setAttribute(k, String(v));
-  }
-  if (textContent !== undefined) el.textContent = textContent;
-  return el;
+export interface CarrierActiveStrip {
+  x1: number;
+  x2: number;
+  y: number;
+  color: string;
+  netId: string;
 }
 
-export function getCarrierColLetter(side: 'left' | 'right', holeIdx: number): string {
+export interface CarrierHoleBase {
+  holeIdx: number;
+  label: string;
+  boardPt: Point2D;
+  masterPt: Point2D;
+}
+
+export type CarrierHoleAssignment =
+  | (CarrierHoleBase & { kind: 'rail'; railId: string })
+  | (CarrierHoleBase & { kind: 'row'; bpId: string });
+
+export interface CarrierWireJob {
+  bpId: string;
+  p: { id: string; color: string; role?: string };
+  net: { id: string; label?: string };
+  start: Point2D;
+  end: Point2D;
+  wireColor?: string;
+  attachment?: PinAttachment | null;
+  origBoardEnd?: Point2D;
+  carrierApproach?: CarrierSide;
+  carrierHole?: CarrierHoleAssignment;
+  [key: string]: unknown;
+}
+
+export interface CarrierAllocationResult {
+  feeders: CarrierFeederSpec[];
+  activeStrips: CarrierActiveStrip[];
+  activeRailIds: Set<string>;
+}
+
+export interface CarrierDropTargetBase {
+  boardPinId: string;
+  isCarrierHole: true;
+  label: string;
+  shortLabel: string;
+  snapLabel: string;
+  masterPt: Point2D;
+}
+
+export interface CarrierRowHoleTarget extends CarrierDropTargetBase {
+  carrierRowHoleIdx: number;
+}
+
+export interface CarrierPowerRailTarget extends CarrierDropTargetBase {
+  carrierRailId: string;
+  carrierRailHoleIdx: number;
+  isCarrierRailHole: true;
+}
+
+export interface CarrierPinSpecLike {
+  role?: string;
+  allowedTypes?: string[];
+}
+
+export function getCarrierColLetter(side: CarrierSide, holeIdx: number): string {
   const letters = side === 'left' ? ['d', 'c', 'b', 'a'] : ['g', 'h', 'i', 'j'];
   return letters[holeIdx] || '';
 }
@@ -44,272 +98,9 @@ export function getCarrierRowNum(y: number): number {
 }
 
 /**
- * Renders the full Inkscape-safe breadboard carrier underneath the centered MCU board.
- * Left power rails: +3.3V (orange) & GND (blue).
- * Right power rails: +5V VBUS (red) & GND (blue).
- * Every MCU pin row has 4 exposed horizontal tie-point holes extending outward on its side.
- */
-export function buildCarrierBreadboardLayer(container: SVGGElement) {
-  container.innerHTML = '';
-  const board = getActiveBoard();
-  if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return;
-
-  const carrier = board.carrier;
-  const light = isLightTheme();
-  const b = carrier.localBounds;
-
-  const bodyFill = light ? '#f8fafc' : '#e2e8f0';
-  const bodyStroke = light ? '#94a3b8' : '#64748b';
-  const innerFill = light ? '#ffffff' : '#f1f5f9';
-  const grooveFill = light ? '#cbd5e1' : '#94a3b8';
-  const holeFill = '#1e293b';
-  const holeStroke = '#475569';
-  const railBg = light ? '#f1f5f9' : '#e2e8f0';
-  const stripStroke = 'rgba(100, 116, 139, 0.24)';
-
-  const bbTop = 44;
-  const bbBot = b.maxY - 6;
-  const bbH = bbBot - bbTop;
-  const bbW = b.maxX - b.minX;
-
-  container.appendChild(createEl('rect', {
-    x: b.minX,
-    y: bbTop,
-    width: bbW,
-    height: bbH,
-    rx: 8,
-    fill: bodyFill,
-    stroke: bodyStroke,
-    'stroke-width': 1.8
-  }));
-
-  container.appendChild(createEl('rect', {
-    x: -74,
-    y: bbTop + 12,
-    width: 412,
-    height: bbH - 24,
-    rx: 4,
-    fill: innerFill,
-    stroke: '#cbd5e1',
-    'stroke-width': 0.9
-  }));
-  container.appendChild(createEl('rect', {
-    x: b.minX + 6,
-    y: bbTop + 12,
-    width: 44,
-    height: bbH - 24,
-    rx: 4,
-    fill: railBg,
-    stroke: '#cbd5e1',
-    'stroke-width': 0.9
-  }));
-  container.appendChild(createEl('rect', {
-    x: 342,
-    y: bbTop + 12,
-    width: 44,
-    height: bbH - 24,
-    rx: 4,
-    fill: railBg,
-    stroke: '#cbd5e1',
-    'stroke-width': 0.9
-  }));
-
-  container.appendChild(createEl('rect', {
-    x: 124,
-    y: bbTop + 14,
-    width: 16,
-    height: bbH - 28,
-    rx: 3,
-    fill: grooveFill,
-    opacity: 0.45
-  }));
-
-  const leftColNames = ['d', 'c', 'b', 'a'];
-  carrier.leftHoleXs.forEach((hx, idx) => {
-    container.appendChild(createEl('text', {
-      x: hx,
-      y: bbTop + 23,
-      'text-anchor': 'middle',
-      'font-family': 'Consolas, monospace',
-      'font-size': 7.5,
-      'font-weight': 700,
-      fill: '#64748b'
-    }, leftColNames[idx] || ''));
-  });
-  const rightColNames = ['g', 'h', 'i', 'j'];
-  carrier.rightHoleXs.forEach((hx, idx) => {
-    container.appendChild(createEl('text', {
-      x: hx,
-      y: bbTop + 23,
-      'text-anchor': 'middle',
-      'font-family': 'Consolas, monospace',
-      'font-size': 7.5,
-      'font-weight': 700,
-      fill: '#64748b'
-    }, rightColNames[idx] || ''));
-  });
-
-  // Power Rails (Left: +3.3V & GND | Right: +5V & GND)
-  for (const rail of carrier.powerRails) {
-    const yMin = rail.ys[0];
-    const yMax = rail.ys[rail.ys.length - 1];
-    const stripeDx = rail.id.includes('GND') ? (rail.side === 'left' ? -7.5 : 7.5) : (rail.side === 'left' ? 7.5 : -7.5);
-
-    container.appendChild(createEl('line', {
-      x1: rail.x + stripeDx,
-      y1: yMin - 5,
-      x2: rail.x + stripeDx,
-      y2: yMax + 5,
-      stroke: rail.stripeColor,
-      'stroke-width': 2.0,
-      'stroke-linecap': 'round',
-      opacity: 0.85
-    }));
-
-    container.appendChild(createEl('line', {
-      x1: rail.x,
-      y1: yMin,
-      x2: rail.x,
-      y2: yMax,
-      stroke: rail.color,
-      'stroke-width': 2.2,
-      opacity: 0.2
-    }));
-
-    container.appendChild(createEl('text', {
-      x: rail.x,
-      y: bbTop + 22,
-      'text-anchor': 'middle',
-      'font-family': 'Consolas, monospace',
-      'font-size': 6.6,
-      'font-weight': 800,
-      fill: rail.stripeColor
-    }, rail.label));
-    container.appendChild(createEl('text', {
-      x: rail.x,
-      y: bbBot - 16,
-      'text-anchor': 'middle',
-      'font-family': 'Consolas, monospace',
-      'font-size': 6.6,
-      'font-weight': 800,
-      fill: rail.stripeColor
-    }, rail.label));
-
-    for (const hy of rail.ys) {
-      container.appendChild(createEl('rect', {
-        x: (rail.x - 2.3).toFixed(1),
-        y: (hy - 2.3).toFixed(1),
-        width: 4.6,
-        height: 4.6,
-        rx: 0.8,
-        fill: holeFill,
-        stroke: holeStroke,
-        'stroke-width': 0.5
-      }));
-    }
-
-    const hit = createEl('rect', {
-      class: 'kcomp-pin-hit carrier-rail-hit',
-      'data-carrier-rail': rail.id,
-      x: (rail.x - 6).toFixed(1),
-      y: (yMin - 6).toFixed(1),
-      width: 12,
-      height: (yMax - yMin + 12).toFixed(1),
-      rx: 4,
-      fill: 'transparent'
-    });
-    hit.addEventListener('mouseenter', (e: any) => {
-      if (state.dragWire || state.dragComp || state.rotateComp) return;
-      appBus.emit('tooltip:showCustom', { html: `<strong>${escapeHtml(t('carrier.railTipTitle', { label: rail.label }))}</strong><br>${escapeHtml(t('carrier.railTipSub', { side: rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight') }))}`, ev: e });
-    });
-    hit.addEventListener('mousemove', (e: any) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
-    });
-    hit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
-    container.appendChild(hit);
-  }
-
-  // Horizontal 4-Hole Signal Rows aligned 1:1 with every left & right MCU pin
-  for (const [bpId, meta] of Object.entries(board.pins)) {
-    const isLeft = meta.approach === 'left';
-    const isRight = meta.approach === 'right';
-    if (!isLeft && !isRight) continue;
-
-    const holeXs = isLeft ? carrier.leftHoleXs : carrier.rightHoleXs;
-    const rowIdx = getCarrierRowNum(meta.y);
-    const xStart = isLeft ? holeXs[holeXs.length - 1] : meta.x;
-    const xEnd = isLeft ? meta.x : holeXs[holeXs.length - 1];
-
-    container.appendChild(createEl('line', {
-      x1: xStart,
-      y1: meta.y,
-      x2: xEnd,
-      y2: meta.y,
-      stroke: stripStroke,
-      'stroke-width': 3.2,
-      'stroke-linecap': 'round'
-    }));
-
-    container.appendChild(createEl('text', {
-      x: isLeft ? (holeXs[holeXs.length - 1] - 8.5) : (holeXs[holeXs.length - 1] + 8.5),
-      y: (meta.y + 2.5).toFixed(1),
-      'text-anchor': 'middle',
-      'font-family': 'Consolas, monospace',
-      'font-size': 6.0,
-      'font-weight': 700,
-      fill: '#94a3b8'
-    }, String(rowIdx)));
-
-    for (const hx of holeXs) {
-      container.appendChild(createEl('rect', {
-        x: (hx - 2.4).toFixed(1),
-        y: (meta.y - 2.4).toFixed(1),
-        width: 4.8,
-        height: 4.8,
-        rx: 0.8,
-        fill: holeFill,
-        stroke: holeStroke,
-        'stroke-width': 0.55
-      }));
-    }
-
-    const rowMinX = Math.min(...holeXs) - 4;
-    const rowMaxX = Math.max(...holeXs) + 4;
-    const rowHit = createEl('rect', {
-      class: 'kcomp-pin-hit carrier-row-hit',
-      'data-pin': bpId,
-      x: rowMinX.toFixed(1),
-      y: (meta.y - 6.5).toFixed(1),
-      width: (rowMaxX - rowMinX).toFixed(1),
-      height: 13,
-      rx: 3,
-      fill: 'transparent'
-    });
-    rowHit.addEventListener('mouseenter', (e: any) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:showPin', { pinId: bpId, ev: e });
-    });
-    rowHit.addEventListener('mousemove', (e: any) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
-    });
-    rowHit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
-    container.appendChild(rowHit);
-  }
-
-  container.appendChild(createEl('text', {
-    x: 132,
-    y: bbBot - 15,
-    'text-anchor': 'middle',
-    'font-family': 'Consolas, monospace',
-    'font-size': 7.0,
-    'font-weight': 700,
-    fill: '#64748b'
-  }, 'BREADBOARD · LEFT 3.3V / GND · RIGHT 5V / GND'));
-}
-
-/**
  * Returns the primary breadboard tie-point coordinate (in board-local space) for pin flags / single anchors.
  */
-export function getCarrierRowAnchorBoardPt(bpId: string): { x: number; y: number } | null {
+export function getCarrierRowAnchorBoardPt(bpId: string): Point2D | null {
   const board = getActiveBoard();
   if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return null;
   const meta = board.pins[bpId];
@@ -333,45 +124,35 @@ function hasExplicitHole(att: PinAttachment | null | undefined): boolean {
  * Maps all external wire endpoints onto Breadboard Carrier tie-point holes & power rails.
  * Respects exact per-hole placements (e.g. 2a -> 1b) and power-rail placements (Left +3.3V/GND, Right +5V/GND).
  */
-export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
-  feeders: CarrierFeederSpec[];
-  activeStrips: Array<{ x1: number; x2: number; y: number; color: string; netId: string }>;
-  activeRailIds: Set<string>;
-} {
+export function allocateCarrierBreadboardConnections(wireJobs: CarrierWireJob[]): CarrierAllocationResult {
   const board = getActiveBoard();
-  const empty = { feeders: [], activeStrips: [], activeRailIds: new Set<string>() };
+  const empty: CarrierAllocationResult = { feeders: [], activeStrips: [], activeRailIds: new Set<string>() };
   if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return empty;
 
   const carrier = board.carrier;
-  const railById = new Map(carrier.powerRails.map((r) => [r.id, r]));
+  const railById = new Map<string, BoardCarrierPowerRailSpec>(carrier.powerRails.map((r) => [r.id, r]));
   const usedRailHoles = new Map<string, Set<number>>();
   const usedRowHoles = new Map<string, Set<number>>();
   const activeRailIds = new Set<string>();
-  const activeStrips: Array<{ x1: number; x2: number; y: number; color: string; netId: string }> = [];
+  const activeStrips: CarrierActiveStrip[] = [];
   const boardCenterMasterX = boardToMaster(132, 250).x;
 
-  const markRowHole = (bpId: string, idx: number) => {
-    if (!usedRowHoles.has(bpId)) usedRowHoles.set(bpId, new Set<number>());
-    usedRowHoles.get(bpId)!.add(idx);
-  };
-  const markRailHole = (railId: string, idx: number) => {
-    if (!usedRailHoles.has(railId)) usedRailHoles.set(railId, new Set<number>());
-    usedRailHoles.get(railId)!.add(idx);
+  const markRailHole = (railId: string, idx: number): void => {
+    const set = usedRailHoles.get(railId) ?? new Set<number>();
+    set.add(idx);
+    usedRailHoles.set(railId, set);
   };
 
-  const getFeederRailHoleIdx = (rail: any) => {
+  const getFeederRailHoleIdx = (rail: BoardCarrierPowerRailSpec): number => {
     const feederMeta = board.pins[rail.feederPinId];
     if (!feederMeta) return 0;
-    if (feederMeta.approach && feederMeta.approach !== rail.side) {
-      return rail.ys.length - 1;
-    }
+    if (feederMeta.approach && feederMeta.approach !== rail.side) return rail.ys.length - 1;
     return Math.max(0, Math.min(rail.ys.length - 1, Math.round((feederMeta.y - 76) / 19)));
   };
 
-  const reserveFeederRailHole = (railId: string) => {
+  const reserveFeederRailHole = (railId: string): void => {
     const rail = railById.get(railId);
-    if (!rail) return;
-    markRailHole(railId, getFeederRailHoleIdx(rail));
+    if (rail) markRailHole(railId, getFeederRailHoleIdx(rail));
   };
 
   const pickNearestFreeRailHole = (railId: string, desiredMasterY: number, preferredIdx?: number): number => {
@@ -386,12 +167,8 @@ export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
     let bestDist = Infinity;
     for (let i = 0; i < rail.ys.length; i++) {
       if (taken.has(i)) continue;
-      const my = boardToMaster(rail.x, rail.ys[i]).y;
-      const d = Math.abs(my - desiredMasterY);
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = i;
-      }
+      const d = Math.abs(boardToMaster(rail.x, rail.ys[i]).y - desiredMasterY);
+      if (d < bestDist) { bestDist = d; bestIdx = i; }
     }
     if (bestIdx === -1) bestIdx = 0;
     taken.add(bestIdx);
@@ -399,18 +176,15 @@ export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
   };
 
   const pickFreeRowHole = (bpId: string, holeCount: number, preferredIdx?: number): number => {
-    if (!usedRowHoles.has(bpId)) usedRowHoles.set(bpId, new Set<number>());
-    const taken = usedRowHoles.get(bpId)!;
+    let taken = usedRowHoles.get(bpId);
+    if (!taken) { taken = new Set<number>(); usedRowHoles.set(bpId, taken); }
     if (typeof preferredIdx === 'number' && preferredIdx >= 0 && preferredIdx < holeCount && !taken.has(preferredIdx)) {
       taken.add(preferredIdx);
       return preferredIdx;
     }
     // Prefer outermost free hole first (index 3 -> 2 -> 1 -> 0)
     for (let idx = holeCount - 1; idx >= 0; idx--) {
-      if (!taken.has(idx)) {
-        taken.add(idx);
-        return idx;
-      }
+      if (!taken.has(idx)) { taken.add(idx); return idx; }
     }
     return holeCount - 1;
   };
@@ -443,7 +217,7 @@ export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
         activeRailIds.add(rail.id);
         const prefHole = att?.kind === 'carrier-rail' ? att.holeIndex : undefined;
         const hIdx = pickNearestFreeRailHole(rail.id, job.start.y, prefHole);
-        const bPt = { x: rail.x, y: rail.ys[hIdx] };
+        const bPt: Point2D = { x: rail.x, y: rail.ys[hIdx] };
         const mPt = boardToMaster(bPt.x, bPt.y);
         job.origBoardEnd = job.end;
         job.end = mPt;
@@ -465,12 +239,12 @@ export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
     const isRight = meta.approach === 'right';
     if (!isLeft && !isRight) continue;
 
-    const side: 'left' | 'right' = isLeft ? 'left' : 'right';
+    const side: CarrierSide = isLeft ? 'left' : 'right';
     const holeXs = isLeft ? carrier.leftHoleXs : carrier.rightHoleXs;
     const prefRowHole = att?.kind === 'carrier-row' ? att.holeIndex : undefined;
     const holeIdx = pickFreeRowHole(job.bpId, holeXs.length, prefRowHole);
     const hx = holeXs[holeIdx];
-    const bPt = { x: hx, y: meta.y };
+    const bPt: Point2D = { x: hx, y: meta.y };
     const mPt = boardToMaster(bPt.x, bPt.y);
     const colLetter = getCarrierColLetter(side, holeIdx);
     const rowNum = getCarrierRowNum(meta.y);
@@ -512,7 +286,7 @@ export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
     const feederRowHoleIdx = pickFreeRowHole(rail.feederPinId, holeXs.length);
     const rowHoleX = holeXs[feederRowHoleIdx];
 
-    let ptsBoard: Array<{ x: number; y: number }>;
+    let ptsBoard: Point2D[];
     if (rail.side === 'left' && pinIsLeft) {
       ptsBoard = [
         { x: rowHoleX, y: pinMeta.y },
@@ -566,19 +340,19 @@ export function allocateCarrierBreadboardConnections(wireJobs: any[]): {
  */
 export function getCarrierRowHoleTargets(
   bpId: string,
-  meta: any,
+  meta: BoardPin,
   occupiedRowHoles?: Map<string, Set<number>>
-) {
+): CarrierRowHoleTarget[] {
   const board = getActiveBoard();
   if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return [];
   if (meta.approach !== 'left' && meta.approach !== 'right') return [];
 
-  const side: 'left' | 'right' = meta.approach;
+  const side: CarrierSide = meta.approach;
   const holeXs = side === 'left' ? board.carrier.leftHoleXs : board.carrier.rightHoleXs;
   const rowNum = getCarrierRowNum(meta.y);
   const taken = occupiedRowHoles?.get(bpId);
   const cleanPin = bpId.replace(/^PWR_/, '');
-  const targets = [];
+  const targets: CarrierRowHoleTarget[] = [];
 
   for (let holeIdx = 0; holeIdx < holeXs.length; holeIdx++) {
     if (taken && taken.has(holeIdx)) continue;
@@ -603,10 +377,10 @@ export function getCarrierRowHoleTargets(
  * (Left +3.3V / GND, Right +5V / GND).
  */
 export function getCarrierPowerRailTargets(
-  pinSpec: any,
-  compDef: any = null,
+  pinSpec: CarrierPinSpecLike,
+  compDef: ComponentDef | null = null,
   occupiedRailHoles?: Map<string, Set<number>>
-) {
+): CarrierPowerRailTarget[] {
   const board = getActiveBoard();
   if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return [];
 
@@ -633,7 +407,7 @@ export function getCarrierPowerRailTargets(
   if (allowed.has('5V')) wantedNets.add('NET_5V');
   if (!wantedNets.size) return [];
 
-  const out = [];
+  const out: CarrierPowerRailTarget[] = [];
   for (const rail of board.carrier.powerRails) {
     if (!wantedNets.has(rail.netId)) continue;
     const sideLbl = rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight');
@@ -660,53 +434,4 @@ export function getCarrierPowerRailTargets(
     }
   }
   return out;
-}
-
-/**
- * Highlights active horizontal breadboard copper strips & active vertical power rails inside #kcomp-carrier-active.
- */
-export function renderCarrierActiveOverlay(
-  activeStrips: Array<{ x1: number; x2: number; y: number; color: string; netId: string }>,
-  activeRailIds: Set<string>
-) {
-  const layer = document.querySelector<SVGGElement>('#kcomp-carrier-active');
-  if (!layer) return;
-  layer.innerHTML = '';
-
-  const board = getActiveBoard();
-  if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return;
-
-  for (const rail of board.carrier.powerRails) {
-    if (!activeRailIds.has(rail.id)) continue;
-    const g = createEl('g', { class: 'wire-net-group', 'data-net-id': rail.netId });
-    g.appendChild(createEl('line', {
-      x1: rail.x,
-      y1: rail.ys[0],
-      x2: rail.x,
-      y2: rail.ys[rail.ys.length - 1],
-      stroke: rail.color,
-      'stroke-width': 3.6,
-      'stroke-linecap': 'round',
-      opacity: 0.42,
-      'pointer-events': 'none'
-    }));
-    layer.appendChild(g);
-  }
-
-  for (const st of activeStrips) {
-    if (!Number.isFinite(st.x1) || !Number.isFinite(st.x2) || !Number.isFinite(st.y)) continue;
-    const g = createEl('g', { class: 'wire-net-group', 'data-net-id': st.netId });
-    g.appendChild(createEl('line', {
-      x1: st.x1.toFixed(1),
-      y1: st.y.toFixed(1),
-      x2: st.x2.toFixed(1),
-      y2: st.y.toFixed(1),
-      stroke: st.color,
-      'stroke-width': 3.4,
-      'stroke-linecap': 'round',
-      opacity: 0.55,
-      'pointer-events': 'none'
-    }));
-    layer.appendChild(g);
-  }
 }

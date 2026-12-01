@@ -16,6 +16,8 @@
     "src/catalog/driver-pack-validator.ts",
     "src/catalog/driver-pack-registry.ts",
     "src/core/constants.ts",
+    "src/core/breadboard.ts",
+    "src/core/carrier-breadboard.ts",
     "src/core/proposal.ts",
     "src/core/code-profiles.ts",
     "src/core/code-blocks-sram.ts",
@@ -41,6 +43,8 @@
     "src/ui/modals/about.ts",
     "src/ui/modals/svg-library.ts",
     "src/ui/workbench/shared.ts",
+    "src/ui/workbench/breadboard-svg.ts",
+    "src/ui/workbench/carrier-breadboard-svg.ts",
     "src/ui/modals/settings.ts"
   ]
 }

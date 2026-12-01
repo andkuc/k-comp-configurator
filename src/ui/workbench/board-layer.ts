@@ -7,8 +7,8 @@ import {
   getCompDef, getDisplayLabel, getExternalPinClaims, getOnboardPinUsage,
   getPendingPins, toggleDipSwitch, toggleOnboardComponent, computeDipStates
 } from '../../core/hardware';
-import { buildBreadboardBaseLayer } from '../../core/breadboard';
-import { buildCarrierBreadboardLayer } from '../../core/carrier-breadboard';
+import { buildBreadboardBaseLayer } from './breadboard-svg';
+import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
 import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry, isBoardCarrierActive } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
