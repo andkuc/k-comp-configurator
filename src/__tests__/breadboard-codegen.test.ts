@@ -103,6 +103,14 @@ describe('Flat-C Sketch Code Generator', () => {
     expect(sketch).not.toMatch(/Arduino/i);
   });
 
+  it('keeps the header comment intact when the project name contains */ or line breaks', () => {
+    state.projectName = 'Test */ int x = 1; /*\nsecond line';
+    const sketch = buildSketchString(computeDipStates());
+    const header = sketch.slice(0, sketch.indexOf('*/') + 2);
+    expect(header).toContain(' * Project: Test * / int x = 1; /* second line');
+    expect(header).toContain('Generated with');
+  });
+
   it('opens the Blocks Guide popup directly from + Blocks without an inline dropdown drawer (#12)', () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     expect(html).not.toContain('id="codeBlocksDrawer"');
