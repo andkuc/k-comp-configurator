@@ -1,11 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Automated Repository Data, Board Profile, SVG & Locale Integrity Suite
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARDS } from '../boards';
-import { CATALOG, KCOMP_DRIVER_MODULES, KCOMP_EXAMPLE_COLLECTIONS, KCOMP_MANIFEST, KCOMP_VALID_HEADERS } from '../catalog';
+import { BOARDS, KCOMP_V2_BOARD } from '../boards';
+import {
+  CATALOG,
+  KCOMP_AVR_V2_PACK,
+  KCOMP_DRIVER_MODULES,
+  KCOMP_EXAMPLE_COLLECTIONS,
+  KCOMP_MANIFEST,
+  KCOMP_VALID_HEADERS,
+  validateDriverPackCore,
+  validateDriverPackL10n
+} from '../catalog';
 import { LIBRARY_API } from '../catalog/library-api-data';
 import { COMPONENT_GUIDES } from '../catalog/component-guide-data';
 import en from '../i18n/en';
@@ -17,6 +27,11 @@ const PUBLIC_DIR = resolve(process.cwd(), 'public');
 describe('Catalog & SVG Asset Integrity', () => {
   it('every external component has an existing Inkscape-safe SVG (zero <filter>, zero Arduino/SPI), valid viewBox & pinAnchors', () => {
     expect(CATALOG.components.length).toBeGreaterThanOrEqual(43);
+    const packCompIds = new Set(KCOMP_AVR_V2_PACK.drivers.flatMap((d) => d.componentIds));
+    const packEnL10n = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'src/catalog/packs/kcomp-avr-v2/pack-l10n.en.json'), 'utf-8')
+    ) as { physics?: Record<string, unknown> };
+    const packPhysicsIds = new Set(Object.keys(packEnL10n.physics || {}));
 
     for (const comp of CATALOG.components) {
       expect(comp.id).toBeTruthy();
@@ -39,8 +54,19 @@ describe('Catalog & SVG Asset Integrity', () => {
         }
       }
 
-      expect(COMPONENT_GUIDES[comp.id], `Missing COMPONENT_GUIDES entry for ${comp.id}`).toBeDefined();
-      expect(LIBRARY_API[comp.id], `Missing LIBRARY_API entry for ${comp.id}`).toBeDefined();
+      // Every external component is covered by EITHER the DriverPack SSOT OR the slim non-K-Comp fallback (zero overlap!)
+      const hasGuide = packPhysicsIds.has(comp.id) || Boolean(COMPONENT_GUIDES[comp.id]);
+      const hasApi = packCompIds.has(comp.id) || Boolean(LIBRARY_API[comp.id]);
+      expect(hasGuide, `Missing physics/component guide for ${comp.id}`).toBe(true);
+      expect(hasApi, `Missing DriverPack or fallback API entry for ${comp.id}`).toBe(true);
+    }
+
+    // Zero redundant K-Comp v2 duplicates lingering in slim fallback datasets
+    for (const key of Object.keys(LIBRARY_API)) {
+      expect(packCompIds.has(key), `Redundant duplicate "${key}" in library-api-data.ts (already in DriverPack)`).toBe(false);
+    }
+    for (const key of Object.keys(COMPONENT_GUIDES)) {
+      expect(packPhysicsIds.has(key), `Redundant duplicate "${key}" in component-guide-data.ts (already in DriverPack)`).toBe(false);
     }
   });
 });
@@ -168,6 +194,61 @@ describe('K-Comp v2 Library Manifest Sync Gate (kcomp-manifest.json)', () => {
       }
       if (entry.headerPaged) {
         expect(KCOMP_VALID_HEADERS.has(entry.headerPaged), `Unknown headerPaged "${entry.headerPaged}" for ${key}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
+  it('validates synced pack-core.json, all EN/DE/SQ l10n bundles, SHA-256 lock hashes, and catalog/board bindings', () => {
+    const packDir = resolve(process.cwd(), 'src/catalog/packs/kcomp-avr-v2');
+    const lockPath = resolve(packDir, 'pack-lock.json');
+    expect(existsSync(lockPath), 'Missing pack-lock.json').toBe(true);
+
+    const coreRes = validateDriverPackCore(KCOMP_AVR_V2_PACK);
+    expect(coreRes.errors).toEqual([]);
+    expect(coreRes.valid).toBe(true);
+    expect(KCOMP_AVR_V2_PACK.drivers.length).toBeGreaterThanOrEqual(4);
+
+    const lock = JSON.parse(readFileSync(lockPath, 'utf-8')) as {
+      packId: string;
+      driverCount: number;
+      files: Record<string, { bytes: number; sha256: string }>;
+    };
+    expect(lock.packId).toBe(KCOMP_AVR_V2_PACK.packId);
+    expect(lock.driverCount).toBe(KCOMP_AVR_V2_PACK.drivers.length);
+
+    for (const [fname, meta] of Object.entries(lock.files)) {
+      const fpath = resolve(packDir, fname);
+      expect(existsSync(fpath), `Missing locked pack file ${fname}`).toBe(true);
+      const raw = readFileSync(fpath, 'utf-8');
+      const actualHash = createHash('sha256').update(raw, 'utf8').digest('hex');
+      expect(actualHash, `SHA-256 drift in ${fname}`).toBe(meta.sha256);
+    }
+
+    for (const locale of ['en', 'de', 'sq']) {
+      const l10nPath = resolve(packDir, `pack-l10n.${locale}.json`);
+      const l10n = JSON.parse(readFileSync(l10nPath, 'utf-8')) as unknown;
+      const l10nRes = validateDriverPackL10n(l10n, KCOMP_AVR_V2_PACK);
+      expect(l10nRes.errors, `Invalid pack-l10n.${locale}.json`).toEqual([]);
+      expect(l10nRes.valid).toBe(true);
+    }
+
+    const validCompIds = new Set<string>([
+      'oled_grid',
+      ...CATALOG.components.map((c) => c.id),
+      ...Object.values(BOARDS).flatMap((b) => b.onboardPeripherals.map((ob) => ob.id))
+    ]);
+    const avrTimers = new Set(Object.keys(KCOMP_V2_BOARD.mcuResources?.timerPwmPins || {}));
+
+    for (const drv of KCOMP_AVR_V2_PACK.drivers) {
+      for (const cid of drv.componentIds) {
+        expect(validCompIds.has(cid), `Unknown componentId "${cid}" in ${drv.driverId}`).toBe(true);
+      }
+      if (drv.targets.includes('atmega328p')) {
+        for (const t of [...(drv.mcuResources.timers || []), ...(drv.mcuResources.disablesPwmOnTimers || [])]) {
+          expect(avrTimers.has(t), `Unknown AVR timer "${t}" in ${drv.driverId}`).toBe(true);
+        }
       }
     }
   });

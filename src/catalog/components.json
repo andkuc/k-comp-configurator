@@ -9,7 +9,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x76",
-      "sram": 140,
+      "sram": 30,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -103,7 +103,7 @@
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
       "maxPerDesign": 2,
       "friendlyName": "Pressure & Temp Sensor",
-      "maxReason": "Uses fixed default I²C address 0x76 on the shared bus.",
+      "maxReason": "Hardware supports up to 2 modules via I²C addresses 0x76 (SDO=GND) and 0x77 (SDO=VCC).",
       "studentInfo": {
         "whatItDoes": "Measures air pressure (barometer) and temperature. Because air pressure drops as you go higher, it can also estimate your altitude above sea level!",
         "howToConnect": "Plug its 4 active pins (VCC, GND, SCL, SDA) into any K-Comp I²C header (H1, H2, or H3). Leave the grayed-out CSB and SDO pins unconnected.",
@@ -113,9 +113,9 @@
           "Storm pressure-drop alarm"
         ],
         "tips": [
-          "Default I²C address is 0x76.",
+          "Default I²C address is 0x76 (tie SDO to VCC for 0x77).",
           "Works with both 3.3V and 5V logic, so H1–H3 work directly.",
-          "Takes ~140 B of RAM."
+          "Uses ~30 B of RAM with the K-Comp v2 driver (singleton)."
         ]
       },
       "topic": "Environment",
@@ -155,7 +155,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x38",
-      "sram": 110,
+      "sram": 1,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -268,7 +268,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x57",
-      "sram": 185,
+      "sram": 58,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -401,7 +401,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x23",
-      "sram": 65,
+      "sram": 2,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -495,7 +495,7 @@
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
       "maxPerDesign": 2,
       "friendlyName": "Light Sensor (Lux)",
-      "maxReason": "Default I²C address 0x23 (leave ADDR unconnected).",
+      "maxReason": "Hardware supports up to 2 modules via I²C addresses 0x23 (ADDR=GND) and 0x5C (ADDR=VCC).",
       "studentInfo": {
         "whatItDoes": "Measures exact brightness around the board in Lux — from a dark room (1 lux) up to bright sunlight (50,000+ lux).",
         "howToConnect": "Connect VCC, GND, SCL, and SDA to any K-Comp I²C header (H1–H3). Leave ADDR unconnected.",
@@ -505,8 +505,8 @@
           "Laser tripwire alarm"
         ],
         "tips": [
-          "Super light on RAM (~65 B).",
-          "Cover the tiny sensor window with your hand to see values drop instantly."
+          "Ultra-light on RAM (~2 B with the K-Comp v2 driver).",
+          "Cover the tiny sensor window with your hand to test — the value drops instantly."
         ]
       },
       "topic": "Light & Distance",
@@ -546,7 +546,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x73",
-      "sram": 120,
+      "sram": 8,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -678,7 +678,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x69",
-      "sram": 150,
+      "sram": 12,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -768,7 +768,7 @@
           "}"
         ],
         "loop": [
-          "// BMI160Data imu = getBMI160Data();"
+          "// BMI160Data imu = getBMI160Data(); // imu.angleX (Pitch), imu.angleY (Roll), imu.angleZ (Yaw)"
         ]
       },
       "svgFile": "assets/components/bmi160.svg",
@@ -810,7 +810,7 @@
       "maxPerDesign": 2,
       "shortWarn": "Skip 3V3 pin between VIN & GND! Connect 5V to VIN.",
       "friendlyName": "Motion & Tilt Sensor (IMU)",
-      "maxReason": "Default I²C address 0x69 (shares 0x69 with SPS-30 unless SAO→GND).",
+      "maxReason": "Hardware supports up to 2 modules via I²C addresses 0x69 (default) and 0x68 (SAO=GND).",
       "studentInfo": {
         "whatItDoes": "Senses 3D tilt, acceleration (G-force), and rotation speed (gyroscope) — the same kind of chip inside smartphones and game controllers.",
         "howToConnect": "Seats nicely on the red Prototyping Area! Connect VIN→5V, GND→GND, SCL→SCL, SDA→SDA on H1–H3. IMPORTANT: skip the 3V3 pin right next to VIN!",
@@ -864,7 +864,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x39",
-      "sram": 175,
+      "sram": 30,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -976,7 +976,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x74",
-      "sram": 130,
+      "sram": 3,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1089,7 +1089,7 @@
       "interface": "I2C",
       "voltage": "5V",
       "i2cAddr": "0x69",
-      "sram": 220,
+      "sram": 24,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1137,7 +1137,7 @@
           "}"
         ],
         "loop": [
-          "// SPS30Data pm = getSPS30Data(); // pm.pm2_5, pm.pm10_0"
+          "// SPS30Data pm = getSPS30Data(); // if (pm.isValid) pm.pm2_5, pm.pm10_0"
         ]
       },
       "svgFile": "assets/components/sps30.svg",
@@ -1147,20 +1147,20 @@
       ],
       "pinAnchors": {
         "P1_VCC": [
-          47.0,
-          174.0
+          47,
+          174
         ],
         "P2_SDA": [
-          75.0,
-          174.0
+          75,
+          174
         ],
         "P3_SCL": [
-          103.0,
-          174.0
+          103,
+          174
         ],
         "P4_GND": [
-          159.0,
-          174.0
+          159,
+          174
         ]
       },
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
@@ -1203,7 +1203,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x29",
-      "sram": 165,
+      "sram": 6,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1264,7 +1264,7 @@
           "}"
         ],
         "loop": [
-          "// TOF400CData tof = getTOF400CData();"
+          "// TOF400CData tof = getTOF400CData(); // if (tof.isValid) tof.distanceMM"
         ]
       },
       "svgFile": "assets/components/vl53l1x.svg",
@@ -1274,7 +1274,7 @@
       ],
       "pinAnchors": {
         "VIN": [
-          52.0,
+          52,
           122
         ],
         "GND": [
@@ -1335,7 +1335,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x40",
-      "sram": 115,
+      "sram": 4,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1446,7 +1446,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x29",
-      "sram": 110,
+      "sram": 30,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1596,7 +1596,7 @@
       "interface": "I2C",
       "voltage": "3.3V Logic + Ext VM",
       "i2cAddr": "0x30",
-      "sram": 95,
+      "sram": 57,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1761,7 +1761,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x5A",
-      "sram": 105,
+      "sram": 1,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -1823,7 +1823,7 @@
           "setDRV2605LRomMode();"
         ],
         "loop": [
-          "// playDRV2605LEffect(1);"
+          "// playDRV2605LEffect(VIBE_STRONG_CLICK_100);"
         ]
       },
       "svgFile": "assets/components/drv2605l.svg",
@@ -1833,7 +1833,7 @@
       ],
       "pinAnchors": {
         "VIN": [
-          24.0,
+          24,
           146
         ],
         "GND": [
@@ -1841,7 +1841,7 @@
           146
         ],
         "SCL": [
-          67.0,
+          67,
           146
         ],
         "SDA": [
@@ -1953,20 +1953,20 @@
       ],
       "pinAnchors": {
         "GND": [
-          10.0,
-          46.0
+          10,
+          46
         ],
         "5V": [
-          10.0,
-          60.0
+          10,
+          60
         ],
         "SDA": [
-          10.0,
-          74.0
+          10,
+          74
         ],
         "SCL": [
-          10.0,
-          88.0
+          10,
+          88
         ]
       },
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
@@ -2010,7 +2010,7 @@
       "interface": "I2C",
       "voltage": "3.3V / 5V",
       "i2cAddr": "0x24",
-      "sram": 240,
+      "sram": 16,
       "i2cHeaderSelectable": true,
       "pins": [
         {
@@ -2057,7 +2057,7 @@
           "}"
         ],
         "loop": [
-          "// if (scanPN532Tag() > 0) { uint8_t type = getPN532TagType(); }"
+          "// if (scanPN532Tag() == PN532_OK) { uint8_t type = getPN532TagType(); }"
         ]
       },
       "svgFile": "assets/components/pn532.svg",
@@ -2087,7 +2087,7 @@
       "maxPerDesign": 1,
       "shortWarn": "Mode DIP on module: SW1=ON, SW2=OFF for I2C.",
       "friendlyName": "NFC / RFID Card Reader",
-      "maxReason": "Fixed I²C address 0x24 and uses ~240 B of SRAM.",
+      "maxReason": "Fixed I²C address 0x24 (~16 B RAM with the K-Comp v2 driver).",
       "studentInfo": {
         "whatItDoes": "Reads and writes contactless NFC keyfobs, smartcards, and student ID tags from a few centimeters away — the same technology as tap-to-pay!",
         "howToConnect": "Set the tiny mode switch on the red PCB to I²C (SW1 = ON, SW2 = OFF), then connect VCC, GND, SDA, and SCL to any K-Comp I²C header (H1–H3).",
@@ -2097,8 +2097,8 @@
           "NFC-triggered jukebox or game character"
         ],
         "tips": [
-          "90% of PN532 problems are the tiny mode switches — double-check SW1=ON, SW2=OFF!",
-          "Uses ~240 B RAM; consider switching OLED to Paged mode if RAM is tight."
+          "90% of PN532 errors are caused by the tiny mode DIP switches — check SW1=ON, SW2=OFF!",
+          "Uses only ~16 B of RAM with the K-Comp v2 driver."
         ]
       },
       "topic": "Wireless & Comms",
@@ -2123,7 +2123,7 @@
       "category": "UART Modules",
       "interface": "UART",
       "voltage": "3.3V / 5V",
-      "sram": 230,
+      "sram": 242,
       "pins": [
         {
           "id": "VCC",
@@ -2216,7 +2216,7 @@
       ],
       "pinAnchors": {
         "VCC": [
-          144.0,
+          144,
           148
         ],
         "RX": [
@@ -2224,7 +2224,7 @@
           148
         ],
         "TX": [
-          177.0,
+          177,
           148
         ],
         "GND": [
@@ -2271,7 +2271,7 @@
       "category": "UART Modules",
       "interface": "UART",
       "voltage": "5V",
-      "sram": 140,
+      "sram": 110,
       "pins": [
         {
           "id": "5V",
@@ -2414,7 +2414,7 @@
       "category": "UART Modules",
       "interface": "UART",
       "voltage": "3.3V / 5V",
-      "sram": 210,
+      "sram": 90,
       "pins": [
         {
           "id": "VCC",
@@ -2560,7 +2560,7 @@
       "category": "UART Modules",
       "interface": "UART",
       "voltage": "5V",
-      "sram": 170,
+      "sram": 176,
       "pins": [
         {
           "id": "VCC",
@@ -2818,20 +2818,20 @@
       ],
       "pinAnchors": {
         "5V": [
-          57.0,
-          124.0
+          57,
+          124
         ],
         "GND": [
-          91.0,
-          124.0
+          91,
+          124
         ],
         "TX": [
-          125.0,
-          124.0
+          125,
+          124
         ],
         "RX": [
-          159.0,
-          124.0
+          159,
+          124
         ]
       },
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
@@ -3149,7 +3149,7 @@
       "category": "UART Modules",
       "interface": "ONBOARD SLOT",
       "voltage": "3.3V Slot",
-      "sram": 160,
+      "sram": 140,
       "onboardWirelessSlot": "esp8266",
       "pins": [
         {
@@ -3275,7 +3275,7 @@
       "category": "PWM & Motion",
       "interface": "PWM",
       "voltage": "5V",
-      "sram": 65,
+      "sram": 36,
       "pins": [
         {
           "id": "PWM",
@@ -3397,7 +3397,7 @@
       "category": "PWM & Motion",
       "interface": "PWM",
       "voltage": "5V",
-      "sram": 65,
+      "sram": 36,
       "pins": [
         {
           "id": "PWM",
@@ -3519,7 +3519,7 @@
       "category": "PWM & Motion",
       "interface": "PWM / DIG",
       "voltage": "5V",
-      "sram": 85,
+      "sram": 36,
       "pins": [
         {
           "id": "VCC",
@@ -3714,7 +3714,7 @@
       "category": "PWM & Motion",
       "interface": "PWM",
       "voltage": "5V",
-      "sram": 10,
+      "sram": 8,
       "pins": [
         {
           "id": "IN",
@@ -3901,7 +3901,7 @@
       "category": "Analog Sensors",
       "interface": "ANALOG",
       "voltage": "5V",
-      "sram": 15,
+      "sram": 44,
       "pins": [
         {
           "id": "VCC",
@@ -3967,7 +3967,8 @@
         ],
         "globals": [],
         "setup": [
-          "initMQSensor(MQ135_PIN, SENSOR_MQ135);"
+          "initMQSensor(MQ135_PIN, MQ_SENSOR_MQ135);",
+          "calibrateMQSensor(MQ135_PIN);"
         ],
         "loop": [
           "// uint8_t score = getMQSensorScore(MQ135_PIN); uint8_t status = getMQSensorStatus(MQ135_PIN);"
@@ -4038,7 +4039,7 @@
       "category": "Analog Sensors",
       "interface": "ANALOG",
       "voltage": "5V",
-      "sram": 15,
+      "sram": 44,
       "pins": [
         {
           "id": "VCC",
@@ -4104,7 +4105,8 @@
         ],
         "globals": [],
         "setup": [
-          "initMQSensor(MQ2_PIN, SENSOR_MQ2);"
+          "initMQSensor(MQ2_PIN, MQ_SENSOR_MQ2);",
+          "calibrateMQSensor(MQ2_PIN);"
         ],
         "loop": [
           "// uint8_t score = getMQSensorScore(MQ2_PIN); uint8_t status = getMQSensorStatus(MQ2_PIN);"
@@ -4175,7 +4177,7 @@
       "category": "Analog Sensors",
       "interface": "ANALOG",
       "voltage": "5V",
-      "sram": 15,
+      "sram": 44,
       "pins": [
         {
           "id": "VCC",
@@ -4241,7 +4243,8 @@
         ],
         "globals": [],
         "setup": [
-          "initMQSensor(MQ7_PIN, SENSOR_MQ7);"
+          "initMQSensor(MQ7_PIN, MQ_SENSOR_MQ7);",
+          "calibrateMQSensor(MQ7_PIN);"
         ],
         "loop": [
           "// uint8_t score = getMQSensorScore(MQ7_PIN); uint8_t status = getMQSensorStatus(MQ7_PIN);"
@@ -4312,7 +4315,7 @@
       "category": "Analog Sensors",
       "interface": "ANALOG",
       "voltage": "5V",
-      "sram": 15,
+      "sram": 44,
       "pins": [
         {
           "id": "VCC",
@@ -4378,7 +4381,8 @@
         ],
         "globals": [],
         "setup": [
-          "initMQSensor(MQ3_PIN, SENSOR_MQ3);"
+          "initMQSensor(MQ3_PIN, MQ_SENSOR_MQ3);",
+          "calibrateMQSensor(MQ3_PIN);"
         ],
         "loop": [
           "// uint8_t score = getMQSensorScore(MQ3_PIN); uint8_t status = getMQSensorStatus(MQ3_PIN);"
@@ -4449,7 +4453,7 @@
       "category": "Analog Sensors",
       "interface": "ANALOG",
       "voltage": "5V",
-      "sram": 15,
+      "sram": 5,
       "pins": [
         {
           "id": "VCC",
@@ -4563,7 +4567,7 @@
       "category": "Analog Sensors",
       "interface": "ANALOG",
       "voltage": "5V",
-      "sram": 20,
+      "sram": 58,
       "pins": [
         {
           "id": "5V",
@@ -4858,7 +4862,7 @@
       "category": "Digital & 1-Wire",
       "interface": "INTERRUPT",
       "voltage": "5V",
-      "sram": 140,
+      "sram": 14,
       "pins": [
         {
           "id": "VCC",
@@ -4976,7 +4980,7 @@
       "category": "Digital & 1-Wire",
       "interface": "PWM / DIG",
       "voltage": "5V",
-      "sram": 90,
+      "sram": 1,
       "pins": [
         {
           "id": "VCC",
@@ -5352,7 +5356,7 @@
       "category": "Digital & 1-Wire",
       "interface": "1-WIRE",
       "voltage": "3.3V / 5V",
-      "sram": 95,
+      "sram": 12,
       "pins": [
         {
           "id": "5V",
@@ -5410,10 +5414,11 @@
           "if (!initDS18B20(DS18B20_PIN{{SUFFIX}})) {",
           "  Serial.println(F(\"CRITICAL ERROR: DS18B20{{SUFFIX}} init failed! Check wiring.\"));",
           "  while (1);",
-          "}"
+          "}",
+          "requestDS18B20();"
         ],
         "loop": [
-          "// requestDS18B20(); DS18B20Data t = getDS18B20Data();"
+          "// DS18B20Data ds = getDS18B20Data(); if (ds.isValid) { /* ds.temperatureC */ requestDS18B20(); }"
         ]
       },
       "svgFile": "assets/components/ds18b20.svg",
@@ -5479,7 +5484,7 @@
       "category": "Digital & 1-Wire",
       "interface": "DIGITAL",
       "voltage": "3.3V / 5V",
-      "sram": 80,
+      "sram": 12,
       "pins": [
         {
           "id": "VCC",
@@ -5552,8 +5557,8 @@
         "globals": [],
         "setup": [
           "initHX711(HX711_DT_PIN, HX711_SCK_PIN);",
-          "tareHX711();",
-          "setHX711Scale(1.0f); // Calibrate with calibrateHX711(knownWeightGrams)"
+          "setHX711Scale(HX711_SCALE_1KG); // Or calibrateHX711(knownWeightGrams)",
+          "tareHX711(10);"
         ],
         "loop": [
           "// if (isHX711Ready()) { float weight_g = getHX711Weight_g(5); }"
@@ -5683,20 +5688,20 @@
       ],
       "pinAnchors": {
         "VCC": [
-          35.0,
-          194.0
+          35,
+          194
         ],
         "GND": [
-          56.0,
-          194.0
+          56,
+          194
         ],
         "SCL": [
-          77.0,
-          194.0
+          77,
+          194
         ],
         "SDA": [
-          98.0,
-          194.0
+          98,
+          194
         ]
       },
       "docUrl": "https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation",
@@ -5715,7 +5720,7 @@
           "Expressive animated robot eye"
         ],
         "tips": [
-          "If using BOTH the onboard OLED and this Round TFT together, switch OLED to Paged mode to save 864 B of SRAM.",
+          "If using BOTH the onboard OLED and this Round TFT together, switch OLED to Paged mode to save 894 B of SRAM.",
           "I²C address is 0x3D (does not collide with onboard OLED at 0x3C)."
         ]
       },

@@ -3,9 +3,38 @@
 // Driver-Pack v3 (kcomp-driver-pack/3) Cross-Repo Contract & Multi-Pack Proof Test Suite
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { BOARDS, KCOMP_V2_BOARD } from '../boards';
-import { CATALOG, validateDriverPackCore, validateDriverPackL10n } from '../catalog';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import {
+  CATALOG,
+  KCOMP_AVR_V2_PACK,
+  getCachedPhysicsGuide,
+  getDriverForComponent,
+  getDriverPackForProfile,
+  loadDriverPackL10n,
+  registerDriverPack,
+  resetDriverPackRegistry,
+  resolveDriverPdfLink,
+  validateDriverPackCore,
+  validateDriverPackL10n
+} from '../catalog';
+import { buildSketchModel } from '../core/codegen';
+import { getDriverCompat } from '../core/code-profiles';
+import {
+  addComponent,
+  canAddComponent,
+  computeCriticalWarnings,
+  computeDipStates,
+  computeSramBreakdown,
+  evaluateConstraintRules,
+  driverCardinalityRule,
+  driverLoopCadenceRule,
+  driverResourcesRule,
+  getEffectiveMaxPerDesign,
+  reassignComponentPin
+} from '../core/hardware';
+import { state, getActiveOnboardDefs } from '../core/state';
+import { initI18n } from '../i18n';
 import {
   DRIVER_PACK_CORE_SCHEMA,
   DRIVER_PACK_L10N_SCHEMA,
@@ -545,7 +574,7 @@ describe('Driver-Pack v3 JSON Schemas & Multi-Pack Contract (#20)', () => {
         }
       ]
     };
-    const coreRes = validateDriverPackCore(badCore);
+    const coreRes = validateDriverPackCore(badCore, { requireInternalDepends: true });
     expect(coreRes.valid).toBe(false);
     expect(coreRes.errors.some((e) => e.includes('schema'))).toBe(true);
     expect(coreRes.errors.some((e) => e.includes('singleton'))).toBe(true);
@@ -575,5 +604,229 @@ describe('Driver-Pack v3 JSON Schemas & Multi-Pack Contract (#20)', () => {
     expect(l10nRes.errors.some((e) => e.includes('getBMP280Temperature'))).toBe(true);
     expect(l10nRes.errors.some((e) => e.includes('unsafe HTML'))).toBe(true);
     expect(l10nRes.errors.some((e) => e.includes('orphaned'))).toBe(true);
+  });
+});
+
+function setupLiveBoardEnv(boardId: 'kcomp-v2' | 'esp32-s3-devkit', codeProfile?: string) {
+  initI18n();
+  const board = setActiveBoard(boardId);
+  state.boardId = board.id;
+  state.codeProfile = (codeProfile as any) || board.defaultCodeProfile;
+  state.catalog = CATALOG;
+  state.active = [];
+  state.codeBlocks = [];
+  state.codeHints = true;
+  state.onboard = {};
+  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
+  state.svgCache.clear();
+  for (const comp of CATALOG.components) {
+    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+  }
+  return board;
+}
+
+describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof (#28)', () => {
+  afterEach(() => {
+    resetDriverPackRegistry();
+  });
+
+  it('loads real synced kcomp-avr-v2 pilot pack, lazy EN/DE/SQ l10n bundles, Layer-1 physics & localized PDF links', async () => {
+    const pack = getDriverPackForProfile('kcomp-avr', 'atmega328p');
+    expect(pack?.packId).toBe('kcomp-avr-v2');
+    expect(pack?.drivers.length).toBeGreaterThanOrEqual(4);
+
+    const bmp = getDriverForComponent('bmp280', 'kcomp-avr', 'atmega328p');
+    expect(bmp?.entrypoint).toBe('kcomp_bmp280.h');
+    expect(bmp?.cardinality.maxInstances).toBe(1);
+    expect(bmp?.sramBytes.default).toBe(30);
+
+    const startBtn = getDriverForComponent('onboard_start', 'kcomp-avr', 'atmega328p');
+    expect(startBtn?.loopContract.required).toBe(true);
+    expect(startBtn?.loopContract.updateFn).toBe('updateButtonStart()');
+    expect(startBtn?.loopContract.maxPeriodMs).toBe(20);
+
+    // Lazy locale load + Layer-1 physics extraction + localized PDF path resolution
+    const deL10n = await loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, 'de');
+    expect(deL10n?.locale).toBe('de');
+    const physDe = getCachedPhysicsGuide('bmp280', 'de');
+    expect(physDe?.flow[physDe.flow.length - 1]).toBe('MCU');
+    expect(physDe?.guideHtml).toContain('kcomp-physics-guide');
+
+    const pdfDe = resolveDriverPdfLink(KCOMP_AVR_V2_PACK, bmp!, 'de');
+    expect(pdfDe?.filename).toBe('bmp280.de.pdf');
+    expect(pdfDe?.url).toContain('/blob/');
+  });
+
+  it('enforces min(hardwareMax, driverMax) as hard add limit across all profiles and guards codegen on profile switch', async () => {
+    // 1. On kcomp-v2 (kcomp-avr-v2 singleton driver), 2nd BMP280 is blocked hard in all skill levels!
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    const effAvr = getEffectiveMaxPerDesign('bmp280');
+    expect(effAvr.hardwareMax).toBe(2);
+    expect(effAvr.driverMax).toBe(1);
+    expect(effAvr.max).toBe(1);
+    expect(effAvr.limitedByDriver).toBe(true);
+
+    await addComponent('bmp280', { skipUndo: true });
+    expect(canAddComponent('bmp280')).toBe(false);
+    await addComponent('bmp280', { skipUndo: true });
+    expect(state.active.filter((a) => a.compId === 'bmp280')).toHaveLength(1);
+
+    // 2. Defense-in-depth: if 2x BMP280 are loaded from a saved .kcomp.json into kcomp-avr,
+    //    driver-cardinality warns AND codegen emits #error instead of silent broken double initBMP280()!
+    state.active.push({
+      instanceId: 'inst_loaded_2',
+      compId: 'bmp280',
+      i2cHeader: 'H1',
+      i2cAddrOverride: '0x77',
+      pinMap: {},
+      attachments: {},
+      customPos: null,
+      rotation: 0
+    });
+    expect(state.active.filter((a) => a.compId === 'bmp280')).toHaveLength(2);
+
+    const avrWarns = computeCriticalWarnings();
+    expect(avrWarns.some((w) => w.critical && /kcomp-avr-v2/.test(w.text) && /singleton/i.test(w.text))).toBe(true);
+    const guardedSketch = buildSketchModel(computeDipStates()).plainText;
+    expect(guardedSketch).toContain('#error "kcomp-avr: BMP280 driver (kcomp_bmp280.h) supports at most 1 instance');
+    expect((guardedSketch.match(/initBMP280\(/g) || []).length).toBe(1);
+
+    // 3. Shared multi-component driver limit: servo_sg90 allows max 4 across sg90-180 + sg90-360
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    await addComponent('sg90-180', { skipUndo: true });
+    await addComponent('sg90-180', { skipUndo: true });
+    await addComponent('sg90-180', { skipUndo: true });
+    expect(canAddComponent('sg90-180')).toBe(false); // hardwareMax 3 reached
+    expect(canAddComponent('sg90-360')).toBe(true);  // 4th servo slot free
+    await addComponent('sg90-360', { skipUndo: true });
+    expect(canAddComponent('sg90-360')).toBe(false); // shared driverMax 4 reached
+
+    // 4. Register MicroPython mock pack (supports 2x BMP280 via multi-address) on ESP32-S3 -> 2x BMP280 allowed + ZERO warning!
+    registerDriverPack(MICROPYTHON_ESP32_MOCK);
+    setupLiveBoardEnv('esp32-s3-devkit', 'python-node');
+    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280', { skipUndo: true });
+    expect(state.active.filter((a) => a.compId === 'bmp280')).toHaveLength(2);
+
+    const mpPack = getDriverPackForProfile('python-node', 'esp32s3');
+    expect(mpPack?.packId).toBe('micropython-esp32');
+    const mpWarns = evaluateConstraintRules(
+      { board: ESP32_S3_DEVKIT_BOARD, active: state.active, onboard: state.onboard, extClaims: {}, codeProfileId: 'python-node', driverPack: mpPack },
+      [driverCardinalityRule]
+    );
+    expect(mpWarns).toHaveLength(0);
+
+    // Uncovered module (aht10) in partial MicroPython pack gracefully returns null (generic fallback)
+    expect(getDriverForComponent('aht10', 'python-node', 'esp32s3')).toBeNull();
+  });
+
+  it('evaluates driver-resources (Timer1 PWM, forbidden pins) & driver-loop-cadence dynamically across AVR packs', async () => {
+    // 1. Bare-metal AVR-GCC mock pack claims Timer1 for sg90-180 -> same generic rule catches D10 PWM conflict!
+    registerDriverPack(AVR_GCC_BAREMETAL_MOCK);
+    setupLiveBoardEnv('kcomp-v2', 'bare-metal');
+    await addComponent('sg90-180', { pinOverrides: { PWM: 'D6' }, skipUndo: true });
+    await addComponent('vib-motor', { pinOverrides: { IN: 'D10' }, skipUndo: true });
+
+    const bmPack = getDriverPackForProfile('bare-metal', 'atmega328p');
+    expect(bmPack?.packId).toBe('avr-gcc-baremetal');
+    const bmWarns = evaluateConstraintRules(
+      { board: KCOMP_V2_BOARD, active: state.active, onboard: state.onboard, extClaims: {}, codeProfileId: 'bare-metal', driverPack: bmPack },
+      [driverResourcesRule]
+    );
+    const t1Pwm = bmWarns.find((w) => w.critical && /avr-gcc-baremetal/.test(w.text) && /Timer1/.test(w.text) && /D10/.test(w.text));
+    expect(t1Pwm).toBeDefined();
+    expect(t1Pwm?.quickActions?.[0]?.pinReassign?.newPinId).toBeTruthy();
+
+    // 2. Real kcomp-avr-v2 driver pinConstraint forbids D0/D1 for ds18b20 on ATmega328P
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    await addComponent('ds18b20', { skipUndo: true });
+    const ds = state.active[0];
+    reassignComponentPin(ds.instanceId, 'DATA', 'D0');
+    const pinWarns = computeCriticalWarnings([driverResourcesRule]);
+    expect(pinWarns.some((w) => w.critical && /D0/.test(w.text))).toBe(true);
+
+    // 3. Loop-cadence advisory fires when a blocking driver (> 20 ms) is combined with delaySensitive onboard_start
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    state.onboard.onboard_start = true;
+    await addComponent('ds18b20', { skipUndo: true });
+    const loopWarns = evaluateConstraintRules(
+      {
+        board: KCOMP_V2_BOARD,
+        active: state.active,
+        onboard: state.onboard,
+        extClaims: {},
+        codeProfileId: 'kcomp-avr',
+        driverPack: KCOMP_AVR_V2_PILOT_CORE // fixture has ds18b20 maxBlockingMs: 750 vs button_start maxPeriodMs: 20
+      },
+      [driverLoopCadenceRule]
+    );
+    expect(loopWarns.some((w) => w.advisory && /750/.test(w.text) && /updateButtonStart\(\)/.test(w.text))).toBe(true);
+  });
+
+  it('uses real DriverPack SRAM, compatibility & loopContract hints in resources.ts, code-profiles.ts & codegen.ts', async () => {
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    state.onboard.onboard_start = true;
+    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('ds18b20', { skipUndo: true });
+
+    // Real audited SRAM from kcomp-avr-v2 (base 210 + button_start 26 + bmp280 30 + ds18b20 12 = 278 B)
+    const sram = computeSramBreakdown();
+    expect(sram.used).toBe(210 + 26 + 30 + 12);
+
+    // Compat queried from active DriverPack
+    expect(getDriverCompat('onboard_start', ESP32_S3_DEVKIT_BOARD, 'kcomp-portable')).toBe('avr-only');
+    expect(getDriverCompat('bmp280', KCOMP_V2_BOARD, 'kcomp-avr')).toBe('verified');
+
+    // Codegen emits updateButtonStart() and loop-cadence timing hint from loopContract
+    const model = buildSketchModel(computeDipStates());
+    expect(model.plainText).toContain('updateButtonStart();');
+    expect(model.plainText).toContain('<= 20 ms loop cadence');
+  });
+
+  it('keeps generated K-Comp v2 code, SRAM, enums, I2C addr overrides, and onboard pin roles 100% consistent with v2.0.0-rc4', async () => {
+    // 1. Zero SRAM drift across all 34 external + 8 onboard K-Comp v2 modules
+    for (const drv of KCOMP_AVR_V2_PACK.drivers) {
+      if (drv.driverId === 'oled_paged') continue;
+      for (const cid of drv.componentIds) {
+        const ext = CATALOG.components.find((c) => c.id === cid);
+        if (ext) {
+          expect(ext.sram, `SRAM mismatch on components.json.${cid}`).toBe(drv.sramBytes.default);
+        }
+        const ob = KCOMP_V2_BOARD.onboardPeripherals.find((o) => o.id === cid);
+        if (ob) {
+          expect(ob.sram, `SRAM mismatch on pinmap.${cid}`).toBe(drv.sramBytes.default);
+        }
+      }
+    }
+    const oledOb = KCOMP_V2_BOARD.onboardPeripherals.find((o) => o.id === 'onboard_oled')!;
+    expect(oledOb.sramPaged).toBe(136);
+
+    // 2. Onboard Joystick (A2=VRX, A1=VRY) & Distance (D11=TRIG, D10=ECHO) match kcomp_joystick.h & kcomp_distance.h
+    const joyOb = KCOMP_V2_BOARD.onboardPeripherals.find((o) => o.id === 'onboard_joystick')!;
+    expect(joyOb.pins?.find((p) => p.roleSuffix === 'VRX')?.pinId).toBe('A2');
+    expect(joyOb.pins?.find((p) => p.roleSuffix === 'VRY')?.pinId).toBe('A1');
+    const distOb = KCOMP_V2_BOARD.onboardPeripherals.find((o) => o.id === 'onboard_distance')!;
+    expect(distOb.pins?.find((p) => p.roleSuffix === 'TRIG')?.pinId).toBe('D11');
+    expect(distOb.pins?.find((p) => p.roleSuffix === 'ECHO')?.pinId).toBe('D10');
+
+    // 3. MQ sensors emit v2 MQ_SENSOR_* enum (never legacy SENSOR_MQ*), BMP280 passes alt I2C addr, KY039 emits single updateKY039(), PN532 checks == PN532_OK, DS18B20 triggers initial requestDS18B20()
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    await addComponent('mq135', { skipUndo: true });
+    await addComponent('bmp280', { i2cAddrOverride: '0x77', skipUndo: true });
+    await addComponent('ky039', { skipUndo: true });
+    await addComponent('pn532', { skipUndo: true });
+    await addComponent('ds18b20', { skipUndo: true });
+
+    const sketch = buildSketchModel(computeDipStates()).plainText;
+    expect(sketch).toContain('initMQSensor(MQ135_PIN, MQ_SENSOR_MQ135);');
+    expect(sketch).not.toMatch(/\bSENSOR_MQ135\b/);
+    expect(sketch).toContain('#define BMP280_I2C_ADDR 0x77');
+    expect(sketch).toContain('initBMP280(BMP280_I2C_ADDR)');
+    expect(sketch).toContain('scanPN532Tag() == PN532_OK');
+    expect(sketch).toContain('requestDS18B20();');
+    const kyExecCalls = sketch.split('\n').filter((l) => !l.trim().startsWith('//') && l.includes('updateKY039('));
+    expect(kyExecCalls).toHaveLength(1);
+    expect(kyExecCalls[0]).toContain('KY039Data hb = updateKY039();');
   });
 });

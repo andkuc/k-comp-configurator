@@ -5,9 +5,9 @@
 FROM node:22-bookworm-slim AS toolchain-builder
 
 ARG ARDUINO_CLI_VERSION=1.1.1
-# Temporary staging index (k-comp-next); switch this single ARG to andkuc/k-comp when v2.0.0 is promoted.
-ARG KCOMP_INDEX_URL=https://raw.githubusercontent.com/andkuc/k-comp-next/refs/heads/main/package_kcomp_index.json
-ARG KCOMP_AVR_VERSION=2.0.0
+# Pinned staging index on andkuc/k-comp-next (switch to andkuc/k-comp once promoted).
+ARG KCOMP_INDEX_URL=https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc4/package_kcomp_index.json
+ARG KCOMP_AVR_VERSION=2.0.0-rc4
 ARG AVR_CORE_VERSION=1.8.6
 ARG ESP32_CORE_VERSION=3.1.1
 ARG INSTALL_ESP32_CORE=true

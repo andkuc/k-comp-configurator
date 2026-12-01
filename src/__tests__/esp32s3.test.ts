@@ -278,7 +278,7 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
   it('supports opt-in kcomp-portable (Beta) with automatic fallback for AVR-only modules', async () => {
     state.codeProfile = 'kcomp-portable';
     await addComponent('bmi160', { skipUndo: true });
-    await addComponent('gy-neo6m', { skipUndo: true });
+    await addComponent('hc12', { skipUndo: true });
 
     const code = buildSketchString([]);
     expect(code).toContain('#include <kcomp_bmi160.h>');

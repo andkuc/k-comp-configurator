@@ -170,11 +170,14 @@ describe('Strict Workspace Module Lifecycle & Lazy Loading (v0.3.3)', () => {
 describe('Declarative Pluggable Hardware Constraint Rules (v0.3.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
 
-  it('registers all 11 built-in rules with unique IDs and supports custom board-scoped rule plugins', () => {
+  it('registers all 14 built-in rules with unique IDs and supports custom board-scoped rule plugins', () => {
     const ids = DEFAULT_CONSTRAINT_RULES.map((r) => r.id);
-    expect(ids.length).toBe(11);
-    expect(new Set(ids).size).toBe(11);
+    expect(ids.length).toBe(14);
+    expect(new Set(ids).size).toBe(14);
     expect(ids).toContain('avr-hardware-timers');
+    expect(ids).toContain('driver-cardinality');
+    expect(ids).toContain('driver-resources');
+    expect(ids).toContain('driver-loop-cadence');
 
     const customAvrRule: HardwareConstraintRule = {
       id: 'custom-avr-only-rule',
@@ -428,6 +431,7 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
     const headlessFiles = [
       'src/catalog/manifest.ts',
       'src/catalog/driver-pack-validator.ts',
+      'src/catalog/driver-pack-registry.ts',
       'src/core/code-blocks.ts',
       'src/core/code-blocks-sram.ts',
       'src/core/code-profiles.ts',
@@ -440,6 +444,9 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
       'src/core/hardware/pin-allocator.ts',
       'src/core/hardware/resources.ts',
       'src/core/hardware/mutations.ts',
+      'src/core/hardware/rules/driver-cardinality.ts',
+      'src/core/hardware/rules/driver-resources.ts',
+      'src/core/hardware/rules/driver-loop-cadence.ts',
       'src/services/compiler-provider.ts',
       'src/services/compiler-http.ts',
       'src/services/selftest-runner.ts',

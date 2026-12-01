@@ -245,8 +245,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "pinInfo": "I2C 0x3C (A4/A5)",
       "defaultEnabled": true,
       "hardwired": true,
-      "sram": 1024,
-      "sramPaged": 160,
+      "sram": 1030,
+      "sramPaged": 136,
       "modeToggle": true,
       "dip": null,
       "codeFull": {
@@ -272,7 +272,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "}"
         ],
         "loop": [
-          "// Use paged draw loop to save ~864 B SRAM"
+          "// Use paged draw loop to save ~894 B SRAM"
         ]
       },
       "shortName": "OLED",
@@ -283,10 +283,10 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     {
       "id": "onboard_joystick",
       "name": "Analog Joystick",
-      "pinInfo": "A1 (VRX) / A2 (VRY)",
+      "pinInfo": "A2 (VRX) / A1 (VRY)",
       "defaultEnabled": true,
       "hardwired": true,
-      "sram": 35,
+      "sram": 0,
       "dip": null,
       "code": {
         "includes": [
@@ -304,12 +304,12 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "currentMa": 5,
       "pins": [
         {
-          "pinId": "A1",
+          "pinId": "A2",
           "roleSuffix": "VRX",
           "hardwired": true
         },
         {
-          "pinId": "A2",
+          "pinId": "A1",
           "roleSuffix": "VRY",
           "hardwired": true
         }
@@ -321,7 +321,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "pinInfo": "~D5 (via S1-2)",
       "defaultEnabled": true,
       "dip": 2,
-      "sram": 12,
+      "sram": 0,
       "code": {
         "includes": [
           "#include <kcomp_led.h>"
@@ -347,7 +347,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "pinInfo": "A0 (via S1-3)",
       "defaultEnabled": true,
       "dip": 3,
-      "sram": 12,
+      "sram": 0,
       "code": {
         "includes": [
           "#include <kcomp_potentiometer.h>"
@@ -375,7 +375,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "pinInfo": "~D3 (via S1-4)",
       "defaultEnabled": true,
       "dip": 4,
-      "sram": 24,
+      "sram": 26,
       "code": {
         "includes": [
           "#include <kcomp_button_start.h>"
@@ -403,7 +403,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "pinInfo": "D4 (via S1-5)",
       "defaultEnabled": true,
       "dip": 5,
-      "sram": 24,
+      "sram": 26,
       "code": {
         "includes": [
           "#include <kcomp_button_select.h>"
@@ -431,7 +431,7 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "pinInfo": "~D9 (via S1-6)",
       "defaultEnabled": true,
       "dip": 6,
-      "sram": 38,
+      "sram": 16,
       "code": {
         "includes": [
           "#include <kcomp_buzzer.h>"
@@ -456,10 +456,10 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     {
       "id": "onboard_distance",
       "name": "Ultrasonic Slot",
-      "pinInfo": "TRIG D10 / ECHO D11",
+      "pinInfo": "TRIG D11 / ECHO D10",
       "defaultEnabled": true,
       "dip": null,
-      "sram": 30,
+      "sram": 0,
       "code": {
         "includes": [
           "#include <kcomp_distance.h>"
@@ -476,11 +476,11 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "currentMa": 15,
       "pins": [
         {
-          "pinId": "D10",
+          "pinId": "D11",
           "roleSuffix": "TRIG"
         },
         {
-          "pinId": "D11",
+          "pinId": "D10",
           "roleSuffix": "ECHO"
         }
       ],

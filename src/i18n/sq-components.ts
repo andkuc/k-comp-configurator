@@ -5,12 +5,12 @@ export default {
   'bmp280': {
     friendlyName: 'Sensor i Shtypjes & Temperaturës',
     subtitle: 'Temperaturë & Shtypje Barometrike',
-    maxReason: 'Përdor adresën fikse standarde I²C 0x76 në busin e përbashkët.',
+    maxReason: 'Hardueri mbështet deri në 2 module përmes adresave I²C 0x76 (SDO=GND) dhe 0x77 (SDO=VCC).',
     studentInfo: {
       whatItDoes: 'Mat shtypjen atmosferike (barometër) dhe temperaturën. Meqë shtypja e ajrit bie kur ngjitesh më lart, mund të vlerësojë edhe lartësinë mbi nivelin e detit!',
       howToConnect: 'Lidhe 4 pinat aktivë (VCC, GND, SCL, SDA) me cilindo header I²C të K-Comp (H1, H2 ose H3). Lëri pa lidhur pinat e hirtë CSB dhe SDO.',
       ideas: ['Stacion meteorologjik i klasës', 'Matës i katit të ashensorit / lartësisë', 'Alarm i rënies së shtypjes para stuhisë'],
-      tips: ['Adresa standarde I²C është 0x76.', 'Punon me logjikë 3.3V dhe 5V, ndaj H1–H3 funksionojnë drejtpërdrejt.', 'Zë rreth 140 B RAM.']
+      tips: ['Adresa standarde I²C është 0x76 (SDO → VCC për 0x77).', 'Punon me logjikë 3.3V dhe 5V, ndaj H1–H3 funksionojnë drejtpërdrejt.', 'Përdor vetëm ~30 B RAM me drejtuesin K-Comp v2 (singleton).']
     }
   },
   'aht10': {
@@ -38,12 +38,12 @@ export default {
   'gy302': {
     friendlyName: 'Sensor i Dritës (Lux)',
     subtitle: 'Intensiteti i Dritës së Ambientit (Lux)',
-    maxReason: 'Adresë standarde I²C 0x23 (lëre ADDR pa lidhur).',
+    maxReason: 'Hardueri mbështet deri në 2 module përmes adresave I²C 0x23 (ADDR=GND) dhe 0x5C (ADDR=VCC).',
     studentInfo: {
       whatItDoes: 'Mat saktë ndriçimin rreth pllakës në Lux — nga dhoma e errët (1 lux) deri te rrezet e forta të diellit (50,000+ lux).',
       howToConnect: 'Lidhe VCC, GND, SCL dhe SDA me cilindo header I²C të K-Comp (H1–H3). Lëre ADDR pa lidhur.',
       ideas: ['Dritë nate automatike', 'Demo e ndriçimit automatik të ekranit', 'Alarm me rreze lazer'],
-      tips: ['Shumë ekonomik në RAM (~65 B).', 'Mbuloje me dorë dritaren e vogël të sensorit për të parë vlerën të bjerë menjëherë.']
+      tips: ['Jashtëzakonisht ekonomik në RAM (~2 B me drejtuesin K-Comp v2).', 'Mbuloje me dorë dritaren e vogël të sensorit për të parë vlerën të bjerë menjëherë.']
     }
   },
   'paj7620u2': {
@@ -175,12 +175,12 @@ export default {
     friendlyName: 'Lexues Kartash NFC / RFID',
     subtitle: 'Lexues & Shkrues 13.56MHz RFID / NFC',
     shortWarn: 'Çelësi DIP në modul për I²C: SW1=ON, SW2=OFF.',
-    maxReason: 'Adresë fikse I²C 0x24 dhe përdor ~240 B SRAM.',
+    maxReason: 'Adresë fikse I²C 0x24 (~16 B SRAM me drejtuesin K-Comp v2).',
     studentInfo: {
       whatItDoes: 'Lexon dhe shkruan çelësa, karta inteligjente dhe karta nxënësish NFC pa kontakt nga disa centimetra larg — e njëjta teknologji si pagesa me kartë!',
       howToConnect: 'Vendose çelësin e vogël në pllakën e kuqe në modalitetin I²C (SW1 = ON, SW2 = OFF), pastaj lidhe VCC, GND, SDA dhe SCL në cilindo header I²C (H1–H3).',
       ideas: ['Sistem aksesi elektronik për dollap / derë', 'Skaner prezence në klasë', 'Jukebox ose figurina lojërash me NFC'],
-      tips: ['90% e problemeve me PN532 vijnë nga çelësat e vegjël — verifiko SW1=ON, SW2=OFF!', 'Përdor ~240 B RAM; kaloje OLED në modalitetin Paged nëse RAM-i ngushtohet.']
+      tips: ['90% e problemeve me PN532 vijnë nga çelësat e vegjël — verifiko SW1=ON, SW2=OFF!', 'Përdor vetëm ~16 B RAM me drejtuesin K-Comp v2.']
     }
   },
   'gy-neo6m': {
@@ -491,7 +491,7 @@ export default {
       whatItDoes: 'Një ekran rrethor 240×240 IPS me ngjyra të plota — ideal për faqe ore inteligjente, shpejtësimatës, tregues dhe sy roboti të animuar!',
       howToConnect: 'Lidhe 4 pinat aktivë I²C (VCC, GND, SCL, SDA) me cilindo header I²C të K-Comp (H1–H3). Lëri pa lidhur pinat e hirtë DC, CS dhe RST.',
       ideas: ['Faqe ore inteligjente / orë analoge', 'Shpejtësimatës makine ose matës pjerrësie', 'Sy roboti i animuar me shprehje'],
-      tips: ['Nëse përdor TË DY ekranet (OLED + TFT rrethor), kaloje OLED në modalitetin Paged për të kursyer 864 B SRAM.', 'Adresa I²C është 0x3D (nuk përplaset me OLED në 0x3C).']
+      tips: ['Nëse përdor TË DY ekranet (OLED + TFT rrethor), kaloje OLED në modalitetin Paged për të kursyer 894 B SRAM.', 'Adresa I²C është 0x3D (nuk përplaset me OLED në 0x3C).']
     }
   }
 };

@@ -6,3 +6,4 @@ import rawCatalog from './components.json';
 export const CATALOG: CatalogData = rawCatalog as unknown as CatalogData;
 export * from './manifest';
 export * from './driver-pack-validator';
+export * from './driver-pack-registry';

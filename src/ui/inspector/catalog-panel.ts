@@ -3,7 +3,7 @@
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
 import { state, $, escapeHtml, isMobileViewport, setMobileView } from '../../core/state';
-import { addComponent, countActiveByCompId, getDisplayLabel } from '../../core/hardware';
+import { addComponent, canAddComponent, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign } from '../../core/hardware';
 import { t, tComp, tCategory } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
@@ -68,12 +68,20 @@ export function renderCatalogList(): void {
   if (!container) return;
   container.innerHTML = list.map((c) => {
     const cnt = countActiveByCompId(c.id);
-    const max = c.maxPerDesign ?? 1;
-    const maxed = cnt >= max;
+    const eff = getEffectiveMaxPerDesign(c.id);
+    const max = eff.max;
+    const maxed = !canAddComponent(c.id);
     const btnText = maxed ? (max === 1 ? '✓' : `${cnt}/${max}`) : (cnt ? `${cnt}/${max}` : '+');
     const roleTitle = getDisplayLabel(c);
+    const limitReason = eff.limitedByDriver && eff.packId && eff.driverMax !== null
+      ? t('toast.driverLimitReason', {
+          pack: eff.packId,
+          max: eff.driverMax,
+          mode: eff.multiInstanceMode || 'singleton'
+        })
+      : (tComp(c, 'maxReason') || t('catalog.limitReached'));
     const limitTitle = maxed
-      ? t('catalog.maxTitle', { max, reason: tComp(c, 'maxReason') || t('catalog.limitReached') })
+      ? t('catalog.maxTitle', { max, reason: limitReason })
       : t('catalog.addTitle', { role: roleTitle, model: c.name });
     const secondBadge = c.protoArea
       ? `<span class="badge badge-proto" title="${escapeHtml(tComp(c, 'protoNote') || t('catalog.protoFallback'))}">PROTO</span>`

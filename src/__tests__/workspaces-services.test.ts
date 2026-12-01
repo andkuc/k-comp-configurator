@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { loadComponentGuides, loadLibraryApiData } from '../catalog/lazy-data';
+import { KCOMP_AVR_V2_PACK, loadDriverPackL10n } from '../catalog';
 import { state, getActiveOnboardDefs } from '../core/state';
 import { addComponent } from '../core/hardware';
 import { getLocale, initI18n, loadLocale, setLocaleAsync, t } from '../i18n';
@@ -62,11 +63,17 @@ describe('Lazy Loading (i18n Locales & Catalog Reference Chunks)', () => {
     expect(getLocale()).toBe('en');
   });
 
-  it('lazy-loads 52-library API data and component guides cleanly and caches both', async () => {
-    const [api, guides] = await Promise.all([loadLibraryApiData(), loadComponentGuides()]);
-    expect(Object.keys(api).length).toBeGreaterThanOrEqual(52);
-    expect(api.bmi160).toBeDefined();
-    expect(guides.bmi160).toBeDefined();
+  it('lazy-loads slim non-K-Comp fallback datasets and DriverPack v3 l10n bundles cleanly', async () => {
+    const [api, guides, packEn] = await Promise.all([
+      loadLibraryApiData(),
+      loadComponentGuides(),
+      loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, 'en')
+    ]);
+    expect(Object.keys(api).length).toBe(9);
+    expect(api.cardkb).toBeDefined();
+    expect(guides.cardkb).toBeDefined();
+    expect(packEn?.drivers.bmi160).toBeDefined();
+    expect(packEn?.physics?.bmi160).toBeDefined();
   });
 });
 

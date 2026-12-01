@@ -6,10 +6,88 @@ import { getCompDef, getDisplayLabel, computeDipStates } from '../core/hardware'
 import { hasBlockType } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
 import { getCachedLibraryApi, loadLibraryApiData } from '../catalog/lazy-data';
+import {
+  KCOMP_AVR_V2_PACK,
+  getCachedDriverPackL10n,
+  getDriverById,
+  getDriverForComponent,
+  getDriverPackForProfile,
+  loadDriverPackL10n,
+  resolveDriverPdfLink
+} from '../catalog';
 import { getActiveBoard } from '../boards';
-import { getDriverCompat } from '../core/code-profiles';
+import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
 import { appBus } from '../store/bus';
+
+function mapDriverPhaseToUiPhase(phase) {
+  if (phase === 'init' || phase === 'callback') return 'setup';
+  if (phase === 'update' || phase === 'read') return 'loop';
+  if (phase === 'config') return 'config';
+  return 'output';
+}
+
+function extractStructFields(driver) {
+  const fields = [];
+  for (const tp of (driver.api?.types || [])) {
+    if (tp.kind !== 'struct' || !Array.isArray(tp.fields)) continue;
+    for (const raw of tp.fields) {
+      const m = /([a-zA-Z_][a-zA-Z0-9_]*)\s*;?\s*$/.exec(String(raw).trim());
+      if (m) fields.push(m[1]);
+    }
+  }
+  return fields;
+}
+
+function resolvePackApiEntry(compKey, board, profileId, lang) {
+  const activePack = getDriverPackForProfile(profileId, board.mcu);
+  const pack = activePack || (profileId === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
+  if (!pack) return null;
+  let driver = activePack
+    ? getDriverForComponent(compKey, profileId, board.mcu)
+    : (pack.drivers.find((d) => d.componentIds.includes(compKey)) ?? null);
+  if (compKey === 'onboard_oled' && state.oledPaged) {
+    driver = getDriverById('oled_paged', pack.packId) ?? driver;
+  }
+  if (!driver) return null;
+  const l10n = getCachedDriverPackL10n(pack.packId, lang);
+  const drvL10n = l10n?.drivers?.[driver.driverId];
+
+  const functions = (driver.api?.functions || []).map((fn) => {
+    const fnDoc = drvL10n?.apiDocs?.[fn.name];
+    let descText = fnDoc?.desc || '';
+    if (fnDoc?.returns) {
+      descText = descText ? `${descText} • ${fnDoc.returns}` : fnDoc.returns;
+    }
+    return {
+      sig: fn.sig.replace(/;\s*$/, ''),
+      call: fn.call.endsWith(';') || pack.language === 'python' ? fn.call : `${fn.call};`,
+      phase: mapDriverPhaseToUiPhase(fn.phase),
+      desc: { [lang]: descText, en: descText }
+    };
+  });
+
+  const compat = driver.compatByMcu[board.mcu];
+  return {
+    pack,
+    driver,
+    header: driver.entrypoint,
+    verified: compat === 'verified' || (!compat && driver.targets.includes(board.mcu)),
+    macros: [...(driver.api?.macros || [])],
+    fields: extractStructFields(driver),
+    functions,
+    loopContract: driver.loopContract,
+    pdfLink: resolveDriverPdfLink(pack, driver, lang)
+  };
+}
+
+function buildLoopCadenceBadgeHtml(loopContract) {
+  if (!loopContract || !loopContract.required || !loopContract.updateFn || !loopContract.maxPeriodMs) {
+    return '';
+  }
+  const lbl = t('info.loopCadenceBadge', { fn: loopContract.updateFn, ms: loopContract.maxPeriodMs });
+  return `<span class="api-compat-badge is-beta" title="${escapeHtml(lbl)}">⏱ ${escapeHtml(lbl)}</span>`;
+}
 
 function getLocalizedDesc(descObj) {
   if (!descObj) return '';
@@ -140,38 +218,47 @@ function resolveActiveApiEntries() {
 
   // 1. Onboard Peripherals FIRST (sorted A-Z by localized title)
   const board = getActiveBoard();
+  const profileId = normalizeCodeProfile(state.codeProfile, board);
   const obEntries = [];
   const obSource = board.onboardPeripherals || [];
   for (const ob of obSource) {
     if (!showAll && !isOnboardActive(ob)) continue;
-    const api = LIBRARY_API[ob.id];
-    if (!api) continue;
-    const hdr = (ob.id === 'onboard_oled' && state.oledPaged && api.headerPaged) ? api.headerPaged : api.header;
+    const packHit = resolvePackApiEntry(ob.id, board, profileId, loc);
+    const api = packHit ? null : LIBRARY_API[ob.id];
+    if (!packHit && !api) continue;
+    const hdr = packHit
+      ? packHit.header
+      : ((ob.id === 'onboard_oled' && state.oledPaged && api.headerPaged) ? api.headerPaged : api.header);
     obEntries.push({
       key: ob.id,
       group: 'onboard',
       title: tOnboard(ob, 'name'),
       sub: ob.pinInfo || '',
       header: hdr,
-      verified: api.verified !== false,
-      macros: api.macros || [],
-      fields: api.fields || [],
-      functions: api.functions || []
+      verified: packHit ? packHit.verified : api.verified !== false,
+      macros: packHit ? packHit.macros : (api.macros || []),
+      fields: packHit ? packHit.fields : (api.fields || []),
+      functions: packHit ? packHit.functions : (api.functions || []),
+      loopContract: packHit?.loopContract || null,
+      pdfLink: packHit?.pdfLink || null
     });
 
     if (ob.id === 'onboard_oled' && (showAll || isOnboardActive(ob) || hasBlockType('oled_grid'))) {
-      const gridApi = LIBRARY_API.oled_grid;
-      if (gridApi) {
+      const gridPack = resolvePackApiEntry('oled_grid', board, profileId, loc);
+      const gridApi = gridPack ? null : LIBRARY_API.oled_grid;
+      if (gridPack || gridApi) {
         obEntries.push({
           key: 'oled_grid',
           group: 'onboard',
           title: t('cb.oled_grid.name'),
           sub: 'OLED 0.96"',
-          header: gridApi.header,
-          verified: true,
-          macros: gridApi.macros || [],
-          fields: gridApi.fields || [],
-          functions: gridApi.functions || []
+          header: gridPack ? gridPack.header : gridApi.header,
+          verified: gridPack ? gridPack.verified : true,
+          macros: gridPack ? gridPack.macros : (gridApi.macros || []),
+          fields: gridPack ? gridPack.fields : (gridApi.fields || []),
+          functions: gridPack ? gridPack.functions : (gridApi.functions || []),
+          loopContract: gridPack?.loopContract || null,
+          pdfLink: gridPack?.pdfLink || null
         });
       }
     }
@@ -188,18 +275,21 @@ function resolveActiveApiEntries() {
   for (const def of extList) {
     if (seenComp.has(def.id)) continue;
     seenComp.add(def.id);
-    const api = LIBRARY_API[def.id];
-    if (!api) continue;
+    const packHit = resolvePackApiEntry(def.id, board, profileId, loc);
+    const api = packHit ? null : LIBRARY_API[def.id];
+    if (!packHit && !api) continue;
     extEntries.push({
       key: def.id,
       group: 'external',
       title: getDisplayLabel(def),
       sub: def.name,
-      header: api.header,
-      verified: api.verified !== false,
-      macros: api.macros || [],
-      fields: api.fields || [],
-      functions: api.functions || []
+      header: packHit ? packHit.header : api.header,
+      verified: packHit ? packHit.verified : api.verified !== false,
+      macros: packHit ? packHit.macros : (api.macros || []),
+      fields: packHit ? packHit.fields : (api.fields || []),
+      functions: packHit ? packHit.functions : (api.functions || []),
+      loopContract: packHit?.loopContract || null,
+      pdfLink: packHit?.pdfLink || null
     });
   }
   extEntries.sort(byTitleAlpha);
@@ -271,9 +361,20 @@ export function renderApiBrowserUI() {
   if (resizer) resizer.classList.toggle('hidden', !state.apiDrawerOpen);
   if (!state.apiDrawerOpen) return;
 
-  if (!getCachedLibraryApi()) {
+  const activeBoard = getActiveBoard();
+  const activeProfile = normalizeCodeProfile(state.codeProfile, activeBoard);
+  const activePack = getDriverPackForProfile(activeProfile, activeBoard.mcu)
+    || (activeProfile === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
+  const activeLoc = getLocale();
+  const needsPackL10n = Boolean(activePack && !getCachedDriverPackL10n(activePack.packId, activeLoc));
+
+  if (!getCachedLibraryApi() || needsPackL10n) {
     drawer.innerHTML = `<div class="api-empty" style="padding:14px;">${escapeHtml(t('common.loading'))}</div>`;
-    void loadLibraryApiData().then(() => {
+    const loaders = [loadLibraryApiData()];
+    if (activePack && needsPackL10n) {
+      loaders.push(loadDriverPackL10n(activePack.packId, activeLoc) as any);
+    }
+    void Promise.all(loaders).then(() => {
       if (state.apiDrawerOpen) renderApiBrowserUI();
     });
     return;
@@ -344,9 +445,10 @@ export function renderApiBrowserUI() {
               ? `<button type="button" class="api-hdr-chip" data-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(e.header)}&gt;</span></button>`
               : `<span class="api-hdr-plain">${escapeHtml(e.header)}</span>`}
             ${(() => {
-              const doc = state.repoDocsMap.get(e.key);
+              const doc = e.pdfLink || state.repoDocsMap.get(e.key);
               return doc ? `<a class="api-pdf-link" href="${escapeHtml(doc.url)}" target="_blank" rel="noopener" title="${escapeHtml(t('info.docsOpenTitle', { file: doc.filename }))}" aria-label="${escapeHtml(doc.filename)}">📄</a>` : '';
             })()}
+            ${buildLoopCadenceBadgeHtml(e.loopContract)}
             ${(() => {
               const curBoard = getActiveBoard();
               if (curBoard.mcu !== 'atmega328p') {
@@ -514,17 +616,28 @@ export function bindApiBrowserEvents() {
 // Reusable expandable library reference card (functions, struct fields, #define macros & #include)
 // Used inside the Component Info popup with identical formatting & click-to-copy behavior as ƒx API
 export function buildComponentApiCardHtml(compKey) {
+  const board = getActiveBoard();
+  const profileId = normalizeCodeProfile(state.codeProfile, board);
+  const lang = getLocale();
+  const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
   const LIBRARY_API = getCachedLibraryApi();
-  const api = LIBRARY_API ? LIBRARY_API[compKey] : null;
-  if (!api) return '';
+  const api = packHit ? null : (LIBRARY_API ? LIBRARY_API[compKey] : null);
+  if (!packHit && !api) {
+    const activePack = getDriverPackForProfile(profileId, board.mcu);
+    if (activePack) {
+      return `<div class="info-api-hint">${escapeHtml(t('info.driverPackFallback', { pack: activePack.packId }))}</div>`;
+    }
+    return '';
+  }
 
   const entry = {
     key: compKey,
-    header: api.header || '',
-    verified: api.verified !== false,
-    macros: api.macros || [],
-    fields: api.fields || [],
-    functions: api.functions || []
+    header: packHit ? packHit.header : (api.header || ''),
+    verified: packHit ? packHit.verified : api.verified !== false,
+    macros: packHit ? packHit.macros : (api.macros || []),
+    fields: packHit ? packHit.fields : (api.fields || []),
+    functions: packHit ? packHit.functions : (api.functions || []),
+    loopContract: packHit?.loopContract || null
   };
   const isStdHeader = entry.header.endsWith('.h');
   const includeStmt = isStdHeader ? `#include <${entry.header}>` : '';
@@ -567,6 +680,7 @@ export function buildComponentApiCardHtml(compKey) {
         ${includeStmt
           ? `<button type="button" class="api-hdr-chip" data-info-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(entry.header)}&gt;</span></button>`
           : `<span class="api-hdr-plain">${escapeHtml(entry.header)}</span>`}
+        ${buildLoopCadenceBadgeHtml(entry.loopContract)}
         ${!entry.verified ? `<span class="api-beta-badge" title="${escapeHtml(t('api.betaHint'))}">BETA</span>` : ''}
         <span class="api-fn-count">${escapeHtml(countLabel)}</span>
       </div>
@@ -579,9 +693,13 @@ export function buildComponentApiCardHtml(compKey) {
 
 export function bindComponentApiCardEvents(containerEl, compKey) {
   if (!containerEl) return;
+  const board = getActiveBoard();
+  const profileId = normalizeCodeProfile(state.codeProfile, board);
+  const lang = getLocale();
+  const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
   const LIBRARY_API = getCachedLibraryApi();
-  const api = LIBRARY_API ? LIBRARY_API[compKey] : null;
-  if (!api) return;
+  const api = packHit ? null : (LIBRARY_API ? LIBRARY_API[compKey] : null);
+  if (!packHit && !api) return;
 
   const card = containerEl.querySelector(`[data-info-api-card="${compKey}"]`);
   if (!card) return;
@@ -622,7 +740,7 @@ export function bindComponentApiCardEvents(containerEl, compKey) {
     });
   });
 
-  const fns = api.functions || [];
+  const fns = (packHit ? packHit.functions : api.functions) || [];
   card.querySelectorAll('[data-info-api-fn]').forEach((row) => {
     row.addEventListener('click', () => {
       const fn = fns[parseInt(row.dataset.infoApiFn, 10)];

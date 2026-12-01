@@ -9,6 +9,7 @@ import {
   resolveParserSource
 } from './code-blocks';
 import { getActiveBoard } from '../boards';
+import { getDriverForComponent } from '../catalog';
 import type {
   ActiveComponentInstance,
   CodeBlockInstance,
@@ -145,6 +146,25 @@ export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): Sket
     return !dip || dip.on;
   };
 
+  // Helper: enforce driver-pack loopContract update routine & optional cadence hint
+  const applyDriverLoopContract = (compId: string, hwId: string): void => {
+    const drv = getDriverForComponent(compId, activeProfile, board.mcu);
+    if (!drv) return;
+    const lc = drv.loopContract;
+    if (lc.required && lc.updateFn) {
+      const fnStem = lc.updateFn.replace(/\([\s\S]*$/, '').trim();
+      const callStmt = lc.updateFn.endsWith(';') ? lc.updateFn : `${lc.updateFn};`;
+      const alreadyCalled = fnStem.length > 0 && serviceLoop.some((l) => l.text.includes(`${fnStem}(`));
+      if (!alreadyCalled) {
+        pushService(callStmt, null, hwId);
+      }
+      if (hints && lc.maxPeriodMs) {
+        const delayNote = lc.delaySensitive ? ' (avoid blocking delay())' : '';
+        pushHwLoop(`// Timing: ${lc.updateFn} requires <= ${lc.maxPeriodMs} ms loop cadence${delayNote}`, null, hwId);
+      }
+    }
+  };
+
   // =========================================================================
   // 1. ONBOARD HARDWARE INITIALIZATION
   // =========================================================================
@@ -155,6 +175,7 @@ export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): Sket
     (tpl.defines || []).forEach((d) => pushDefine(d, null, ob.id));
     (tpl.setup || []).forEach((s) => pushSetup(s, null, ob.id));
     (tpl.loop || []).forEach((l) => pushHwLoop(l, null, ob.id));
+    applyDriverLoopContract(ob.id, ob.id);
   }
 
   // On pin-mux boards (e.g. ESP32-S3), emit explicit I2C bus pin defines & Wire.begin(SDA, SCL) if any I2C device is connected
@@ -213,8 +234,8 @@ export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): Sket
 
     // Non-AVR CodeProfile Resolution ('generic-scaffold' or 'kcomp-portable' with auto-fallback for avr-only drivers)
     if (!isAvrKcomp) {
-      const compat = getDriverCompat(def.id, board);
-      const usePortableKcomp = activeProfile === 'kcomp-portable' && compat !== 'avr-only';
+      const compat = getDriverCompat(def.id, board, activeProfile);
+      const usePortableKcomp = activeProfile === 'kcomp-portable' && compat !== 'avr-only' && compat !== 'unsupported';
       if (!usePortableKcomp) {
         const gen = buildGenericScaffoldForComponent(def, inst, board, suffixStr, uartAssigns[inst.instanceId] || null);
         if (activeProfile === 'kcomp-portable' && compat === 'avr-only') {
@@ -238,8 +259,15 @@ export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): Sket
       (c.includes || []).forEach((i) => pushInclude(i, null, hwId));
       const setupDual = Array.isArray(c.setupDual) ? (c.setupDual as string[]) : null;
       const stLines: string[] = motorShieldCount >= 2 && setupDual ? setupDual : (c.setup || []);
-      stLines.forEach((s) => pushSetup(s, null, hwId));
+      const customMotorAddr = motorShieldCount === 1 && inst.i2cAddrOverride && inst.i2cAddrOverride !== def.i2cAddr
+        ? inst.i2cAddrOverride
+        : null;
+      stLines.forEach((s) => {
+        const line = customMotorAddr ? s.replaceAll('0x30', customMotorAddr) : s;
+        pushSetup(line, null, hwId);
+      });
       (c.loop || []).forEach((l) => pushHwLoop(l, null, hwId));
+      applyDriverLoopContract(inst.compId, hwId);
       continue;
     }
 
@@ -262,6 +290,20 @@ export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): Sket
     }
 
     (c.includes || []).forEach((i) => pushInclude(i, null, hwId));
+
+    // Defense-in-depth: never emit silent broken duplicate init*() calls when an active DriverPack
+    // limits this driver to fewer instances (e.g. singleton loaded from saved file or after profile switch).
+    const activeDriver = getDriverForComponent(inst.compId, activeProfile, board.mcu);
+    const driverMax = activeDriver?.cardinality.maxInstances ?? null;
+    if (activeDriver && driverMax !== null && seenCounts[inst.compId] > driverMax) {
+      pushGlobal(
+        `#error "${activeProfile}: ${def.name} driver (${activeDriver.entrypoint}) supports at most ${driverMax} instance(s) (${activeDriver.cardinality.multiInstanceMode}) — remove extra instances or switch code profile."`,
+        null,
+        hwId
+      );
+      continue;
+    }
+
     (c.defines || []).forEach((d) => pushDefine(resolveVars(d, inst, def, suffixStr, thisServoSlot), null, hwId));
     let i2cAddrMacro = '';
     if (inst.i2cAddrOverride && def.i2cAddr && inst.i2cAddrOverride !== def.i2cAddr) {
@@ -281,8 +323,19 @@ export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): Sket
       pushSetup(`pinMode(${pMacro}, ${isOut ? 'OUTPUT' : (optPin.role === 'INT' ? 'INPUT_PULLUP' : 'INPUT')}); // ${def.name} optional ${optPin.id}`, null, hwId);
     }
     (c.globals || []).forEach((g) => pushGlobal(resolveVars(g, inst, def, suffixStr, thisServoSlot), null, hwId));
-    (c.setup || []).forEach((s) => pushSetup(resolveVars(s, inst, def, suffixStr, thisServoSlot), null, hwId));
+    const packDrv = i2cAddrMacro ? getDriverForComponent(inst.compId, activeProfile, board.mcu) : null;
+    const initAddrFn = packDrv?.api.functions.find(
+      (f) => f.phase === 'init' && f.params.some((p) => /addr/i.test(p.name))
+    );
+    (c.setup || []).forEach((s) => {
+      let line = resolveVars(s, inst, def, suffixStr, thisServoSlot);
+      if (i2cAddrMacro && initAddrFn) {
+        line = line.replace(`${initAddrFn.name}()`, `${initAddrFn.name}(${i2cAddrMacro})`);
+      }
+      pushSetup(line, null, hwId);
+    });
     (c.loop || []).forEach((l) => pushHwLoop(resolveVars(l, inst, def, suffixStr, thisServoSlot), null, hwId));
+    applyDriverLoopContract(inst.compId, hwId);
   }
 
   // =========================================================================

@@ -4,11 +4,21 @@
 import { resolveAssetUrl } from '../../core/constants';
 import { state, $, escapeHtml, showToast } from '../../core/state';
 import {
-  getCompDef, countActiveByCompId, getDisplayLabel,
-  getExternalPinClaims, getOnboardPinUsage
+  canAddComponent, getCompDef, countActiveByCompId, getDisplayLabel,
+  getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
 } from '../../core/hardware';
 import { badgeClass } from '../inspector';
 import { getCachedComponentGuides, getCachedLibraryApi, loadComponentGuides, loadLibraryApiData } from '../../catalog/lazy-data';
+import {
+  KCOMP_AVR_V2_PACK,
+  getCachedDriverPackL10n,
+  getCachedPhysicsGuide,
+  getDriverForComponent,
+  getDriverPackForProfile,
+  loadDriverPackL10n,
+  resolveDriverPdfLink
+} from '../../catalog';
+import { normalizeCodeProfile } from '../../core/code-profiles';
 import { buildComponentApiCardHtml, bindComponentApiCardEvents } from '../api-browser';
 import { t, tComp, tCompInfo, getLocale } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
@@ -17,7 +27,12 @@ export function updateInfoModalDocLink(def) {
   if (!def) return;
   const docLink = $('#infoModalDocLink');
   if (!docLink) return;
-  const matchedPdf = state.repoDocsMap.get(def.id);
+  const board = getActiveBoard();
+  const profileId = normalizeCodeProfile(state.codeProfile, board);
+  const activePack = getDriverPackForProfile(profileId, board.mcu);
+  const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu) : null;
+  const packPdf = activePack && activeDriver ? resolveDriverPdfLink(activePack, activeDriver, getLocale()) : null;
+  const matchedPdf = packPdf || state.repoDocsMap.get(def.id);
   if (matchedPdf) {
     docLink.href = matchedPdf.url;
     docLink.textContent = `📄 ${matchedPdf.filename} ↗`;
@@ -136,10 +151,13 @@ function buildRichPinMappingHtml(def) {
     return `<span class="info-pin-chip is-free" title="${escapeHtml(t('info.pinTipFree', { pin: lbl }))}">${escapeHtml(lbl)}</span>`;
   };
 
+  const activeBoard = getActiveBoard();
   const renderI2cHeaderChips = () => {
+    const hdrKeys = activeBoard?.i2cHeaderOrder?.length ? activeBoard.i2cHeaderOrder : Object.keys(activeBoard?.i2cHeaders || {});
+    if (!hdrKeys.length) return '';
     hasLiveChips = true;
     hasI2cNote = true;
-    return ['H1', 'H2', 'H3'].map((hk) => {
+    return hdrKeys.map((hk) => {
       const holders = state.active.filter((i) => i.i2cHeader === hk);
       const assignedHere = holders.some((i) => i.compId === def.id);
       if (assignedHere) {
@@ -181,8 +199,13 @@ function buildRichPinMappingHtml(def) {
         destHtml = `<span class="info-pin-chip is-fixed">${escapeHtml(p.label)}</span>`;
       }
     } else if (p.role === 'I2C_SDA' || p.role === 'I2C_SCL') {
-      const busTag = p.role === 'I2C_SDA' ? 'SDA (A4)' : 'SCL (A5)';
-      destHtml = `<span class="info-pin-bus-tag">${busTag}</span><span class="info-pin-via">${escapeHtml(t('info.pinViaHeaders'))}</span>${renderI2cHeaderChips()}`;
+      const sdaLbl = activeBoard?.defaultI2cPins?.sda || 'A4';
+      const sclLbl = activeBoard?.defaultI2cPins?.scl || 'A5';
+      const busTag = p.role === 'I2C_SDA' ? `SDA (${sdaLbl})` : `SCL (${sclLbl})`;
+      const hdrChips = renderI2cHeaderChips();
+      destHtml = hdrChips
+        ? `<span class="info-pin-bus-tag">${escapeHtml(busTag)}</span><span class="info-pin-via">${escapeHtml(t('info.pinViaHeaders'))}</span>${hdrChips}`
+        : `<span class="info-pin-bus-tag">${escapeHtml(busTag)}</span>`;
     } else if (p.selectable) {
       if (p.role === 'ANALOG') hasAnalogNote = true;
       if (p.role === 'UART_RX') { hasUartNote = true; roleHint = '→ K-Comp RX'; }
@@ -238,32 +261,75 @@ function buildRichPinMappingHtml(def) {
 export function openComponentInfo(compId) {
   const def = getCompDef(compId);
   if (!def) return;
+  const board = getActiveBoard();
+  const profileId = normalizeCodeProfile(state.codeProfile, board);
+  const lang = getLocale();
+  const activePack = getDriverPackForProfile(profileId, board.mcu);
+  const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu) : null;
+
   const cachedGuides = getCachedComponentGuides();
   const cachedApi = getCachedLibraryApi();
-  if (!cachedGuides || !cachedApi) {
+  const needsActivePackL10n = Boolean(activePack && !getCachedDriverPackL10n(activePack.packId, lang));
+  const needsCanonicalPhysics = !getCachedDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang);
+
+  if (!cachedGuides || !cachedApi || needsActivePackL10n || needsCanonicalPhysics) {
     state.openInfoCompId = def.id;
-    void Promise.all([loadComponentGuides(), loadLibraryApiData()]).then(() => {
+    const loaders: Array<Promise<unknown>> = [loadComponentGuides(), loadLibraryApiData()];
+    if (activePack && needsActivePackL10n) loaders.push(loadDriverPackL10n(activePack.packId, lang));
+    if (needsCanonicalPhysics && activePack?.packId !== KCOMP_AVR_V2_PACK.packId) {
+      loaders.push(loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang));
+    }
+    void Promise.all(loaders).then(() => {
       if (state.openInfoCompId === def.id) openComponentInfo(def.id);
     });
   }
+
   const info = tCompInfo(def);
-  const lang = getLocale();
-  const guide = cachedGuides ? (cachedGuides[def.id] || null) : null;
+  const legacyGuide = cachedGuides ? (cachedGuides[def.id] || null) : null;
+  const physicsGuide = getCachedPhysicsGuide(def.id, lang, activePack?.packId);
+  const activeL10n = activePack ? getCachedDriverPackL10n(activePack.packId, lang) : null;
+  const driverL10n = activeDriver && activeL10n ? activeL10n.drivers[activeDriver.driverId] || null : null;
+
+  const guide = physicsGuide
+    ? {
+        dir: physicsGuide.flowDir,
+        electrical: { [lang]: physicsGuide.electrical, en: physicsGuide.electrical },
+        flow: { [lang]: physicsGuide.flow, en: physicsGuide.flow },
+        flowNote: physicsGuide.flowNote ? { [lang]: physicsGuide.flowNote, en: physicsGuide.flowNote } : null,
+        extraTips: null
+      }
+    : legacyGuide;
+
   const roleTitle = getDisplayLabel(def);
   const cnt = countActiveByCompId(def.id);
-  const max = def.maxPerDesign ?? 1;
-  const maxed = cnt >= max;
+  const effLimit = getEffectiveMaxPerDesign(def.id);
+  const max = effLimit.max;
+  const maxed = !canAddComponent(def.id);
+  const effectiveSram = activeDriver ? activeDriver.sramBytes.default : (def.sram || 0);
 
   $('#infoModalTitle').textContent = roleTitle;
   $('#infoModalModel').textContent = `${def.name} — ${tComp(def, 'subtitle')}`;
+
+  const driverCardBadge = activeDriver
+    ? (activeDriver.cardinality.maxInstances === 1
+        ? `<span class="badge badge-warn">${escapeHtml(t('info.cardinalitySingleton'))}</span>`
+        : (activeDriver.cardinality.maxInstances !== null
+            ? `<span class="badge">${escapeHtml(t('info.cardinalityMulti', { max: activeDriver.cardinality.maxInstances }))}</span>`
+            : ''))
+    : '';
+  const loopCadenceBadge = (activeDriver?.loopContract.required && activeDriver.loopContract.updateFn && activeDriver.loopContract.maxPeriodMs)
+    ? `<span class="badge badge-warn">⏱ ${escapeHtml(t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs }))}</span>`
+    : '';
 
   const badges = [
     `<span class="badge ${badgeClass(def.interface)}">${def.interface}</span>`,
     def.i2cAddr ? `<span class="badge">I²C ${def.i2cAddr}</span>` : '',
     `<span class="badge ${def.voltage.includes('ONLY') ? 'badge-warn' : ''}">${def.voltage}</span>`,
     `<span class="badge">~${def.currentMa || 0} mA</span>`,
-    `<span class="badge">~${def.sram || 0} B RAM</span>`,
+    `<span class="badge">~${effectiveSram} B RAM</span>`,
     `<span class="badge">Max ${max}×</span>`,
+    driverCardBadge,
+    loopCadenceBadge,
     def.protoArea ? `<span class="badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''
   ].filter(Boolean).join('');
   $('#infoModalBadges').innerHTML = badges;
@@ -282,22 +348,74 @@ export function openComponentInfo(compId) {
   const signalFlowHtml = buildSignalFlowHtml(guide, lang);
   const pinMappingHtml = buildRichPinMappingHtml(def);
 
-  const allTips = [...(info.tips || [])];
-  const locMaxReason = tComp(def, 'maxReason');
-  if (locMaxReason && !allTips.some((tp) => tp.toLowerCase().includes('max'))) {
-    allTips.push(t('info.maxPerBoard', { max, reason: locMaxReason }));
-  }
-  const extraTips = guide && guide.extraTips ? (guide.extraTips[lang] || guide.extraTips.en || []) : [];
-  for (const et of extraTips) {
-    if (et && !allTips.some((tp) => tp.toLowerCase() === et.toLowerCase())) {
-      allTips.push(et);
+  // Layer-1 Hardware & Physics pitfalls (always shown)
+  const hwTips: string[] = [];
+  if (physicsGuide?.hardwarePitfalls?.length) {
+    for (const pf of physicsGuide.hardwarePitfalls) {
+      hwTips.push(pf.text);
+    }
+  } else {
+    hwTips.push(...(info.tips || []));
+    const locMaxReason = tComp(def, 'maxReason');
+    if (locMaxReason && !hwTips.some((tp) => tp.toLowerCase().includes('max'))) {
+      hwTips.push(t('info.maxPerBoard', { max, reason: locMaxReason }));
+    }
+    const extraTips = legacyGuide && legacyGuide.extraTips ? (legacyGuide.extraTips[lang] || legacyGuide.extraTips.en || []) : [];
+    for (const et of extraTips) {
+      if (et && !hwTips.some((tp) => tp.toLowerCase() === et.toLowerCase())) {
+        hwTips.push(et);
+      }
     }
   }
-  const tipsHtml = allTips.length
-    ? `<ul class="info-tip-list">${allTips.map((tp) => `<li>${escapeHtml(tp)}</li>`).join('')}</ul>`
+  const tipsHtml = hwTips.length
+    ? `<ul class="info-tip-list">${hwTips.map((tp) => `<li>${escapeHtml(tp)}</li>`).join('')}</ul>`
     : '';
 
-  const incs = (def.code && def.code.includes) ? def.code.includes : [];
+  // Layer-3 Driver-Pack pitfalls & guided lab tasks (only shown when active pack covers this component)
+  const driverPitfallsHtml = driverL10n?.pitfalls?.length
+    ? `
+      <div class="info-section info-tips-box">
+        <h3>🧩 ${escapeHtml(t('info.driverPitfallsTitle', { pack: activePack?.packId || '' }))}</h3>
+        <ul class="info-tip-list">${driverL10n.pitfalls.map((pf) => `<li><strong>[${escapeHtml(pf.severity.toUpperCase())}]</strong> ${escapeHtml(pf.text)}</li>`).join('')}</ul>
+      </div>`
+    : '';
+
+  const physicsRefHtml = physicsGuide?.guideHtml
+    ? `
+      <details class="info-section info-doc-details">
+        <summary><strong>📘 ${escapeHtml(t('info.physicsRefTitle'))}</strong></summary>
+        <div class="info-doc-fragment">${physicsGuide.guideHtml}</div>
+      </details>`
+    : '';
+
+  const driverMetaParts: string[] = [];
+  if (driverL10n?.summary) driverMetaParts.push(`<p class="info-connect-summary">${escapeHtml(driverL10n.summary)}</p>`);
+  if (driverL10n?.cardinalityNote) driverMetaParts.push(`<p class="info-connect-summary"><strong>ℹ</strong> ${escapeHtml(driverL10n.cardinalityNote)}</p>`);
+  if (driverL10n?.loopHint) driverMetaParts.push(`<p class="info-connect-summary"><strong>⏱</strong> ${escapeHtml(driverL10n.loopHint)}</p>`);
+  const driverMetaHtml = driverMetaParts.join('');
+
+  const driverRefHtml = driverL10n?.guideHtml
+    ? `
+      <details class="info-section info-doc-details">
+        <summary><strong>📖 ${escapeHtml(t('info.driverRefTitle'))}</strong></summary>
+        <div class="info-doc-fragment">${driverL10n.guideHtml}</div>
+      </details>`
+    : '';
+
+  const labTasksHtml = driverL10n?.labTasksHtml
+    ? `
+      <details class="info-section info-lab-tasks">
+        <summary><strong>🧪 ${escapeHtml(t('info.labTasksTitle'))}</strong></summary>
+        <div class="info-doc-fragment">${driverL10n.labTasksHtml}</div>
+      </details>`
+    : '';
+
+  const packIncs = activeDriver?.codeTemplates?.default?.includes || activeDriver?.codeTemplates?.default?.imports || [];
+  const incs = packIncs.length
+    ? packIncs
+    : (activeDriver
+        ? [activeDriver.entrypoint.endsWith('.h') ? `#include <${activeDriver.entrypoint}>` : activeDriver.entrypoint]
+        : ((def.code && def.code.includes) ? def.code.includes : []));
   let libText = '';
   if (incs.length) {
     libText = incs.join('\n');
@@ -326,6 +444,7 @@ export function openComponentInfo(compId) {
 
     ${electricalHtml}
     ${signalFlowHtml}
+    ${physicsRefHtml}
 
     <div class="info-section">
       <h3>🔌 ${escapeHtml(t('info.pinMappingTitle'))}</h3>
@@ -335,18 +454,24 @@ export function openComponentInfo(compId) {
 
     ${tipsHtml ? `
       <div class="info-section info-tips-box">
-        <h3>⚠ ${escapeHtml(t('info.tips'))}</h3>
+        <h3>⚠ ${escapeHtml(physicsGuide?.hardwarePitfalls?.length ? t('info.hardwarePitfallsTitle') : t('info.tips'))}</h3>
         ${tipsHtml}
       </div>` : ''}
 
+    ${driverPitfallsHtml}
+
     <div class="info-section">
-      <h3>📚 ${escapeHtml(t('info.libApiSection'))}</h3>
+      <h3>📚 ${escapeHtml(activePack ? `${t('info.driverPackSection')} (${activePack.packId})` : t('info.libApiSection'))}</h3>
+      ${driverMetaHtml}
       <div class="info-lib-row">
         <code class="info-lib-code">${escapeHtml(libText)}</code>
         ${canCopyLib ? `<button id="btnInfoCopyLib" class="btn btn-ghost btn-sm info-copy-btn" type="button">${escapeHtml(t('info.copyInclude'))}</button>` : ''}
       </div>
       ${buildComponentApiCardHtml(def.id)}
-    </div>`;
+      ${driverRefHtml}
+    </div>
+
+    ${labTasksHtml}`;
 
   bodyEl.scrollTop = 0;
 

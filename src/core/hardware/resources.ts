@@ -3,6 +3,8 @@
 // Declarative DIP Switch Calculator, SRAM Breakdown & 5V USB Current Estimator
 import { state, getActiveOnboardDefs, formatRamAmount } from '../state';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
+import { normalizeCodeProfile } from '../code-profiles';
+import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard, tDipName } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type { DipSwitchState, SramBreakdown, UsbCurrentEstimate } from '../../types';
@@ -35,6 +37,7 @@ export function computeDipStates(): DipSwitchState[] {
 
 export function computeSramBreakdown(): SramBreakdown {
   const board = getActiveBoard();
+  const activeProfile = normalizeCodeProfile(state.codeProfile, board);
   const base = board.electrical.sramBaseOverheadBytes;
   const total = board.electrical.sramBytes;
   let used = base;
@@ -43,15 +46,21 @@ export function computeSramBreakdown(): SramBreakdown {
     t('sram.base', { bytes: total >= 16384 ? fmtBase : `${base} B` }).replace(' B B', ' B')
   ];
 
+  const activePack = getDriverPackForProfile(activeProfile, board.mcu);
   for (const ob of getActiveOnboardDefs()) {
     if (!state.onboard[ob.id]) continue;
+    const packDrv = getDriverForComponent(ob.id, activeProfile, board.mcu);
     if (ob.id === 'onboard_oled') {
-      const b = state.oledPaged ? (ob.sramPaged ?? ob.sram) : ob.sram;
+      const pagedDrv = activePack ? getDriverById('oled_paged', activePack.packId) : null;
+      const pagedFromPack = packDrv?.sramBytes.variants?.paged ?? pagedDrv?.sramBytes.default;
+      const b = state.oledPaged
+        ? (pagedFromPack ?? ob.sramPaged ?? ob.sram)
+        : (packDrv?.sramBytes.default ?? ob.sram);
       used += b;
       const modeLbl = state.oledPaged ? t('bottom.oledShortPaged') : t('bottom.oledShortFull');
       breakdown.push(t('sram.oledItem', { mode: modeLbl, bytes: b }));
     } else {
-      const b = ob.sram || 0;
+      const b = packDrv?.sramBytes.default ?? (ob.sram || 0);
       used += b;
       if (b > 0) {
         const bLbl = b >= 4096 ? `${(b / 1024).toFixed(1)} KB` : `${b} B`;
@@ -63,7 +72,8 @@ export function computeSramBreakdown(): SramBreakdown {
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
-    const b = def.sram || 0;
+    const packDrv = getDriverForComponent(inst.compId, activeProfile, board.mcu);
+    const b = packDrv?.sramBytes.default ?? (def.sram || 0);
     used += b;
     if (b > 0) breakdown.push(`${getDisplayLabel(def)}: ${b} B`);
   }

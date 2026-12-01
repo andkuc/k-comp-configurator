@@ -218,12 +218,14 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     state.onboard.onboard_oled = true;
     state.oledPaged = false;
     const fullOled = computeSramBreakdown();
-    expect(fullOled.used).toBe(210 + 1024);
+    // Real audited K-Comp v2 kcomp_oled.h SRAM (1030 B = 1024 B framebuffer + 6 B state)
+    expect(fullOled.used).toBe(210 + 1030);
 
     state.oledPaged = true;
     const pagedOled = computeSramBreakdown();
-    expect(pagedOled.used).toBe(210 + 160);
-    expect(fullOled.used - pagedOled.used).toBe(864);
+    // Real audited K-Comp v2 kcomp_oled_paged.h SRAM (136 B = 128 B page buffer + 8 B state)
+    expect(pagedOled.used).toBe(210 + 136);
+    expect(fullOled.used - pagedOled.used).toBe(894);
   });
 
   it('allows manually placing shared GND/5V pins on breadboard rails even when isolated pins are free', async () => {

@@ -72,7 +72,15 @@ function checkSanitizedHtml(html: unknown, path: string, errors: string[]): void
   }
 }
 
-export function validateDriverPackCore(input: unknown): DriverPackValidationResult {
+export interface ValidateDriverPackCoreOptions {
+  /** When true, every entry in driver.depends must match a driverId present in the same pack. */
+  readonly requireInternalDepends?: boolean;
+}
+
+export function validateDriverPackCore(
+  input: unknown,
+  options: ValidateDriverPackCoreOptions = {}
+): DriverPackValidationResult {
   const errors: string[] = [];
   if (!isRecord(input)) {
     return { valid: false, errors: ['pack-core root must be an object'] };
@@ -244,9 +252,11 @@ export function validateDriverPackCore(input: unknown): DriverPackValidationResu
     }
   }
 
-  for (const { driverId, dep } of pendingDeps) {
-    if (!seenDriverIds.has(dep)) {
-      errors.push(`drivers[${driverId}].depends: unknown internal driverId "${dep}"`);
+  if (options.requireInternalDepends) {
+    for (const { driverId, dep } of pendingDeps) {
+      if (!seenDriverIds.has(dep)) {
+        errors.push(`drivers[${driverId}].depends: unknown internal driverId "${dep}"`);
+      }
     }
   }
 

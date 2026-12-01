@@ -3,6 +3,8 @@
 // Pluggable Hardware Constraint Rule Registry & Evaluator
 import { state } from '../../state';
 import { getActiveBoard } from '../../../boards';
+import { getDriverPackForProfile } from '../../../catalog';
+import { normalizeCodeProfile } from '../../code-profiles';
 import type { WarningItem } from '../../../types';
 import { getExternalPinClaims } from '../pin-allocator';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
@@ -14,6 +16,9 @@ import { strappingPinRule } from './strapping';
 import { adc2WifiConflictRule } from './adc2-wifi';
 import { pendingPinsRule, usbPowerBudgetRule } from './pending-and-power';
 import { avrHardwareTimerRule } from './avr-timers';
+import { driverCardinalityRule } from './driver-cardinality';
+import { driverResourcesRule } from './driver-resources';
+import { driverLoopCadenceRule } from './driver-loop-cadence';
 
 export type { HardwareConstraintRule, HardwareRuleContext } from './types';
 export {
@@ -27,7 +32,10 @@ export {
   adc2WifiConflictRule,
   pendingPinsRule,
   usbPowerBudgetRule,
-  avrHardwareTimerRule
+  avrHardwareTimerRule,
+  driverCardinalityRule,
+  driverResourcesRule,
+  driverLoopCadenceRule
 };
 
 export const DEFAULT_CONSTRAINT_RULES: ReadonlyArray<HardwareConstraintRule> = [
@@ -40,6 +48,9 @@ export const DEFAULT_CONSTRAINT_RULES: ReadonlyArray<HardwareConstraintRule> = [
   strappingPinRule,
   adc2WifiConflictRule,
   avrHardwareTimerRule,
+  driverCardinalityRule,
+  driverResourcesRule,
+  driverLoopCadenceRule,
   pendingPinsRule,
   usbPowerBudgetRule
 ];
@@ -61,11 +72,15 @@ export function computeCriticalWarnings(
   rules: ReadonlyArray<HardwareConstraintRule> = DEFAULT_CONSTRAINT_RULES
 ): WarningItem[] {
   const board = getActiveBoard();
+  const codeProfileId = normalizeCodeProfile(state.codeProfile, board);
+  const driverPack = getDriverPackForProfile(codeProfileId, board.mcu);
   const ctx: HardwareRuleContext = {
     board,
     active: state.active,
     onboard: state.onboard,
-    extClaims: getExternalPinClaims()
+    extClaims: getExternalPinClaims(),
+    codeProfileId,
+    driverPack
   };
   return evaluateConstraintRules(ctx, rules);
 }

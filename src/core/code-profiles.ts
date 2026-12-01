@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Extensible Code Profile Registry & Driver Compatibility Engine
+import { getDriverCompatFromPack } from '../catalog';
 import type { BoardProfile, CodeProfileId, CodeProfileMeta, ComponentDef, DriverCompat, UartAssignment } from '../types';
 
 export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
@@ -106,7 +107,14 @@ const ESP32_COMPAT_MAP: Record<string, DriverCompat> = {
   onboard_rgb_led: 'verified'
 };
 
-export function getDriverCompat(compKey: string, board: BoardProfile): DriverCompat {
+export function getDriverCompat(
+  compKey: string,
+  board: BoardProfile,
+  profileId?: CodeProfileId | null
+): DriverCompat {
+  const activeProfile = normalizeCodeProfile(profileId, board);
+  const fromPack = getDriverCompatFromPack(compKey, activeProfile, board.mcu);
+  if (fromPack) return fromPack;
   if (board.mcu === 'atmega328p') return 'verified';
   return ESP32_COMPAT_MAP[compKey] || 'portable-untested';
 }

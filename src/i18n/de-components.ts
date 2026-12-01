@@ -5,12 +5,12 @@ export default {
   'bmp280': {
     friendlyName: 'Luftdruck- & Temperatursensor',
     subtitle: 'Temperatur & barometrischer Luftdruck',
-    maxReason: 'Verwendet die feste Standard-I²C-Adresse 0x76 am gemeinsamen Bus.',
+    maxReason: 'Hardware unterstützt bis zu 2 Module über die I²C-Adressen 0x76 (SDO=GND) und 0x77 (SDO=VCC).',
     studentInfo: {
       whatItDoes: 'Misst Luftdruck (Barometer) und Temperatur. Da der Luftdruck mit der Höhe abnimmt, kann er auch deine Seehöhe bzw. Stockwerke schätzen!',
       howToConnect: 'Verbinde die 4 aktiven Pins (VCC, GND, SCL, SDA) mit einem beliebigen K-Comp I²C-Header (H1, H2 oder H3). Die ausgegrauten Pins CSB und SDO bleiben frei.',
       ideas: ['Klassenraum-Wetterstation', 'Aufzug-Stockwerk- & Höhenmesser', 'Sturm- & Luftdruckabfall-Alarm'],
-      tips: ['Standard-I²C-Adresse ist 0x76.', 'Funktioniert mit 3,3V- und 5V-Logik — direkt an H1–H3 anschließbar.', 'Benötigt ca. 140 B RAM.']
+      tips: ['Standard-I²C-Adresse ist 0x76 (SDO → VCC für 0x77).', 'Funktioniert mit 3,3V- und 5V-Logik — direkt an H1–H3 anschließbar.', 'Benötigt nur ~30 B RAM mit dem K-Comp-v2-Treiber (Singleton).']
     }
   },
   'aht10': {
@@ -38,12 +38,12 @@ export default {
   'gy302': {
     friendlyName: 'Lichtsensor (Lux)',
     subtitle: 'Umgebungshelligkeit in Lux (BH1750)',
-    maxReason: 'Standard-I²C-Adresse 0x23 (ADDR offen lassen).',
+    maxReason: 'Hardware unterstützt bis zu 2 Module über die I²C-Adressen 0x23 (ADDR=GND) und 0x5C (ADDR=VCC).',
     studentInfo: {
       whatItDoes: 'Misst die exakte Helligkeit rund um das Board in Lux — vom dunklen Raum (1 Lux) bis zu hellem Sonnenlicht (50.000+ Lux).',
       howToConnect: 'Verbinde VCC, GND, SCL und SDA mit einem K-Comp I²C-Header (H1–H3). ADDR bleibt unbeschaltet.',
       ideas: ['Automatisches Nachtlicht', 'Automatische Display-Helligkeit', 'Laser-Lichtschranken-Alarm'],
-      tips: ['Sehr sparsam im RAM (~65 B).', 'Zum Testen das kleine Sensorfenster mit der Hand abdecken — der Wert fällt sofort.']
+      tips: ['Extrem sparsam im RAM (~2 B mit dem K-Comp-v2-Treiber).', 'Zum Testen das kleine Sensorfenster mit der Hand abdecken — der Wert fällt sofort.']
     }
   },
   'paj7620u2': {
@@ -175,12 +175,12 @@ export default {
     friendlyName: 'NFC / RFID-Kartenleser',
     subtitle: '13,56-MHz RFID- / NFC-Leser & Schreiber',
     shortWarn: 'Modus-DIP am Modul für I²C: SW1=ON, SW2=OFF.',
-    maxReason: 'Feste I²C-Adresse 0x24 und ca. 240 B SRAM-Bedarf.',
+    maxReason: 'Feste I²C-Adresse 0x24 (~16 B SRAM mit dem K-Comp-v2-Treiber).',
     studentInfo: {
       whatItDoes: 'Liest und beschreibt kontaktlose NFC-Schlüsselanhänger, Chipkarten und Schülerausweise aus wenigen Zentimetern Abstand — wie kontaktloses Bezahlen!',
       howToConnect: 'Stelle den kleinen Modus-Schalter auf der roten Platine auf I²C (SW1 = ON, SW2 = OFF) und verbinde VCC, GND, SDA und SCL mit einem I²C-Header (H1–H3).',
       ideas: ['Elektronisches Spind- oder Türschloss', 'Anwesenheits-Scanner im Labor', 'NFC-Jukebox oder Spielfiguren-Erkennung'],
-      tips: ['90 % aller PN532-Fehler liegen am Modus-Schalter — unbedingt SW1=ON, SW2=OFF prüfen!', 'Benötigt ~240 B RAM; bei knappem Speicher OLED auf Paged-Modus umschalten.']
+      tips: ['90 % aller PN532-Fehler liegen am Modus-Schalter — unbedingt SW1=ON, SW2=OFF prüfen!', 'Benötigt nur ~16 B RAM mit dem K-Comp-v2-Treiber.']
     }
   },
   'gy-neo6m': {
@@ -491,7 +491,7 @@ export default {
       whatItDoes: 'Ein gestochen scharfes rundes 240×240 Vollfarb-IPS-Display — ideal für Smartwatch-Zifferblätter, Tachometer, Instrumente und animierte Roboteraugen!',
       howToConnect: 'Die 4 aktiven I²C-Pins (VCC, GND, SCL, SDA) an einen beliebigen K-Comp I²C-Header (H1–H3) anschließen. Die ausgegrauten Pins DC, CS und RST bleiben frei.',
       ideas: ['Smartwatch / analoges Zifferblatt', 'Tachometer oder Neigungsanzeige', 'Animiertes Roboterauge'],
-      tips: ['Bei gleichzeitiger Nutzung von Onboard-OLED und rundem TFT: OLED auf Paged-Modus stellen (spart 864 B SRAM).', 'I²C-Adresse ist 0x3D (kollidiert nicht mit dem Onboard-OLED auf 0x3C).']
+      tips: ['Bei gleichzeitiger Nutzung von Onboard-OLED und rundem TFT: OLED auf Paged-Modus stellen (spart 894 B SRAM).', 'I²C-Adresse ist 0x3D (kollidiert nicht mit dem Onboard-OLED auf 0x3C).']
     }
   }
 };

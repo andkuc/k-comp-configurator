@@ -10,6 +10,7 @@ import {
   canAddComponent,
   getCompDef,
   getDisplayLabel,
+  getEffectiveMaxPerDesign,
   getInstanceAddress,
   getPrimaryPowerPin,
   isOptionalPin,
@@ -113,11 +114,18 @@ export async function addComponent(compId: string, opts: AddComponentOptions = {
       state.focusedId = existing.instanceId;
       appBus.emit('workspace:recompute');
     }
-    const max = def.maxPerDesign ?? 1;
+    const eff = getEffectiveMaxPerDesign(compId);
+    const reason = eff.limitedByDriver && eff.packId && eff.driverMax !== null
+      ? t('toast.driverLimitReason', {
+          pack: eff.packId,
+          max: eff.driverMax,
+          mode: eff.multiInstanceMode || 'singleton'
+        })
+      : (tComp(def, 'maxReason') || t('toast.hardwareLimit'));
     notifyToast(t('toast.maxComp', {
-      max,
+      max: eff.max,
       name: getDisplayLabel(def),
-      reason: tComp(def, 'maxReason') || t('toast.hardwareLimit')
+      reason
     }));
     return;
   }

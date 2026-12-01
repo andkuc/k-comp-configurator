@@ -22,13 +22,20 @@ export const avrHardwareTimerRule: HardwareConstraintRule = {
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     const warns: WarningItem[] = [];
 
-    const servoInsts = ctx.active.filter((i) => AVR_TIMER1_SERVO_IDS.has(i.compId));
-    const rf433Insts = ctx.active.filter((i) => AVR_TIMER1_RF433_IDS.has(i.compId));
+    const isPackManagedTimer1 = (compId: string): boolean => {
+      if (!ctx.driverPack) return false;
+      const drv = ctx.driverPack.drivers.find((d) => d.componentIds.includes(compId));
+      return Boolean(drv?.mcuResources.disablesPwmOnTimers?.includes('timer1'));
+    };
+
+    const servoInsts = ctx.active.filter((i) => AVR_TIMER1_SERVO_IDS.has(i.compId) && !isPackManagedTimer1(i.compId));
+    const rf433Insts = ctx.active.filter((i) => AVR_TIMER1_RF433_IDS.has(i.compId) && !isPackManagedTimer1(i.compId));
     const irTxInst = ctx.active.find((i) => i.compId === 'ir-tx') || null;
     const buzzerActive = Boolean(ctx.onboard.onboard_buzzer);
 
     const timer1OwnerInst = servoInsts[0] || rf433Insts[0] || null;
     const timer1Claimed = Boolean(timer1OwnerInst);
+    const timer1Busy = timer1Claimed || ctx.active.some((i) => isPackManagedTimer1(i.compId));
 
     // 1. CRITICAL: Servo (Timer1) + 433 MHz RH_ASK (Timer1) ISR collision (TIMER1_COMPA_vect)
     if (servoInsts.length > 0 && rf433Insts.length > 0) {
@@ -57,7 +64,7 @@ export const avrHardwareTimerRule: HardwareConstraintRule = {
       const strictSafe = cands.find((c) => {
         if (c.takenBy || c.onboardBy) return false;
         if (avoidPins.has(c.id)) return false;
-        if (timer1Claimed && AVR_TIMER1_PWM_PINS.has(c.id)) return false;
+        if (timer1Busy && AVR_TIMER1_PWM_PINS.has(c.id)) return false;
         if (buzzerActive && AVR_TIMER2_PWM_PINS.has(c.id)) return false;
         return true;
       });

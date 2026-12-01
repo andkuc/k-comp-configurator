@@ -1,0 +1,31 @@
+{
+  "schema": "kcomp-driver-pack-lock/1",
+  "packId": "kcomp-avr-v2",
+  "packVersion": "2.0.0",
+  "sourceRepo": "https://github.com/andkuc/k-comp-next",
+  "sourceRef": "v2.0.0-rc4",
+  "driverCount": 39,
+  "locales": [
+    "en",
+    "de",
+    "sq"
+  ],
+  "files": {
+    "pack-core.json": {
+      "bytes": 238617,
+      "sha256": "3083334708d8fa1abdb7b3f66e32505f8d4efc2cc2cd558697fcc72b2067a3cf"
+    },
+    "pack-l10n.en.json": {
+      "bytes": 635652,
+      "sha256": "d4ad1bb4fa391f149508577f99b9e9cda25feaa9bfba9f0d1db1ac7d2dd4e7a0"
+    },
+    "pack-l10n.de.json": {
+      "bytes": 646954,
+      "sha256": "0a33264672ac124a7011e79c0c59f5982e62532881ede08f99b1de40260ff965"
+    },
+    "pack-l10n.sq.json": {
+      "bytes": 653875,
+      "sha256": "48850a942719a242b47c2cc97aad9dcdb1fe0fccea8500038c7b0c258ba33b1a"
+    }
+  }
+}

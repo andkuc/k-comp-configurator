@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Component Catalog & Board-Aware Capability Queries (Optional Pins, I2C Addresses & Dual Power Rails)
 import { state } from '../state';
+import { normalizeCodeProfile } from '../code-profiles';
+import { getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { tComp } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type {
@@ -39,11 +41,56 @@ export function isRequiredPin(pinSpec: ComponentPinSpec | null | undefined): boo
   return Boolean(pinSpec && !isOptionalPin(pinSpec));
 }
 
+export interface EffectiveCardinalityLimit {
+  readonly max: number;
+  readonly hardwareMax: number;
+  readonly driverMax: number | null;
+  readonly limitedByDriver: boolean;
+  readonly packId: string | null;
+  readonly multiInstanceMode: string | null;
+  readonly activeForDriver: number;
+}
+
+/**
+ * Computes the effective placement limit for a component as min(hardwareMax, driverMax)
+ * based on the active BoardProfile and CodeProfileId's registered DriverPack.
+ */
+export function getEffectiveMaxPerDesign(compId: string): EffectiveCardinalityLimit {
+  const def = getCompDef(compId);
+  const hardwareMax = def?.maxPerDesign ?? 1;
+  const board = getActiveBoard();
+  const profileId = normalizeCodeProfile(state.codeProfile, board);
+  const pack = getDriverPackForProfile(profileId, board.mcu);
+  const drv = pack ? getDriverForComponent(compId, profileId, board.mcu) : null;
+  const driverMax = drv ? drv.cardinality.maxInstances : null;
+
+  let activeForDriver = countActiveByCompId(compId);
+  if (drv && drv.componentIds.length > 1) {
+    const sharedSet = new Set(drv.componentIds);
+    activeForDriver = state.active.filter((a) => sharedSet.has(a.compId)).length;
+  }
+
+  const max = driverMax !== null ? Math.min(hardwareMax, driverMax) : hardwareMax;
+  const limitedByDriver = Boolean(drv && driverMax !== null && (driverMax < hardwareMax || activeForDriver >= driverMax));
+
+  return {
+    max,
+    hardwareMax,
+    driverMax,
+    limitedByDriver,
+    packId: pack?.packId ?? null,
+    multiInstanceMode: drv?.cardinality.multiInstanceMode ?? null,
+    activeForDriver
+  };
+}
+
 export function canAddComponent(compId: string): boolean {
   const def = getCompDef(compId);
   if (!def) return false;
-  const max = def.maxPerDesign ?? 1;
-  return countActiveByCompId(compId) < max;
+  const eff = getEffectiveMaxPerDesign(compId);
+  if (countActiveByCompId(compId) >= eff.max) return false;
+  if (eff.driverMax !== null && eff.activeForDriver >= eff.driverMax) return false;
+  return true;
 }
 
 export function getInstanceAddress(inst: ActiveComponentInstance): string | null {
