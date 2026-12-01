@@ -3,6 +3,7 @@
 // Pluggable FlashStrategy Registry (STK500v1 for K-Comp V2 + Lazy EsptoolFlasher for ESP32-S3)
 import type { BoardProfile } from '../../types';
 import { EsptoolFlasher } from './esptool-flasher';
+import { MicroPythonReplFlasher } from './micropython-repl-flasher';
 import { Stk500v1Flasher } from './stk500v1-flasher';
 import type { FirmwareArtifact, FlashStrategy } from './types';
 
@@ -36,3 +37,4 @@ export class FlashStrategyRegistry {
 export const flashStrategyRegistry = new FlashStrategyRegistry();
 flashStrategyRegistry.register(new Stk500v1Flasher());
 flashStrategyRegistry.register(new EsptoolFlasher());
+flashStrategyRegistry.register(new MicroPythonReplFlasher());

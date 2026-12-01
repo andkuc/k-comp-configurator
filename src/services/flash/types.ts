@@ -33,7 +33,50 @@ export interface EspSegmentsFirmwareArtifact {
   readonly symbols?: Readonly<Record<string, number>>;
 }
 
-export type FirmwareArtifact = IHexFirmwareArtifact | EspSegmentsFirmwareArtifact;
+export interface MicroPythonScriptArtifact {
+  readonly format: 'micropython-script';
+  readonly filename: string;
+  /** Target path on the MicroPython filesystem (e.g. "main.py"), or null for RAM-only execution. */
+  readonly remotePath: string | null;
+  readonly source: string;
+  readonly byteLength: number;
+  readonly boardId?: string;
+  /** Trigger a soft reboot (Ctrl-D in normal REPL) after writing remotePath so main.py starts immediately. */
+  readonly runAfterWrite?: boolean;
+  /** Optional single-line command sent in friendly REPL after writing (e.g. "import _kcomp_selftest\r\n"). */
+  readonly execAfterWrite?: string;
+}
+
+export type CompiledFirmwareArtifact = IHexFirmwareArtifact | EspSegmentsFirmwareArtifact;
+
+export type FirmwareArtifact = CompiledFirmwareArtifact | MicroPythonScriptArtifact;
+
+export interface CreateMicroPythonArtifactOptions {
+  filename?: string;
+  remotePath?: string | null;
+  boardId?: string;
+  runAfterWrite?: boolean;
+  execAfterWrite?: string;
+}
+
+export function createMicroPythonScriptArtifact(
+  source: string,
+  opts: CreateMicroPythonArtifactOptions = {}
+): MicroPythonScriptArtifact {
+  const normalized = source.replace(/\r\n/g, '\n');
+  const bytes = new TextEncoder().encode(normalized);
+  const remotePath = opts.remotePath === undefined ? 'main.py' : opts.remotePath;
+  return {
+    format: 'micropython-script',
+    filename: opts.filename || remotePath || 'main.py',
+    remotePath,
+    source: normalized,
+    byteLength: bytes.length,
+    boardId: opts.boardId,
+    runAfterWrite: opts.runAfterWrite ?? (remotePath !== null && !opts.execAfterWrite),
+    execAfterWrite: opts.execAfterWrite
+  };
+}
 
 export type FlashResetPreference = 'auto' | BoardResetStrategyId;
 

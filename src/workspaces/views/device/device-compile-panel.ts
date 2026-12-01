@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Compile, Health-Check & Diagnostics Panel Submodule
 import { state, escapeHtml } from '../../../core/state';
+import { isCompiledCodeProfile } from '../../../core/code-profiles';
 import {
   deviceSession,
   getCompilerProvider,
@@ -139,24 +140,33 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
       }
     }
 
-    // 3. Verify & Build+Flash buttons (only visible when a CompilerProvider is active)
+    // 3. Verify & Build+Flash buttons (only visible for compiled profiles when a CompilerProvider is active)
+    const isCompiled = isCompiledCodeProfile(state.codeProfile, board);
+    const boardMissing = Boolean(
+      provider && compilerHealth?.online && compilerHealth.boards?.length && !compilerHealth.boards.includes(board.id)
+    );
+    const missingTitle = boardMissing
+      ? t('dev.compilerBoardMissing', { board: board.shortName, server: provider!.name, boards: compilerHealth!.boards!.join(', ') })
+      : '';
     const btnVerify = host.querySelector<HTMLButtonElement>('#btnDevVerify');
     if (btnVerify) {
-      btnVerify.classList.toggle('hidden', !provider);
-      btnVerify.disabled = !provider || compileActive || snap.flashActive;
+      btnVerify.classList.toggle('hidden', !provider || !isCompiled);
+      btnVerify.disabled = !provider || !isCompiled || compileActive || snap.flashActive;
+      btnVerify.title = !isCompiled ? t('dev.compileNotNeededMicroPython') : (missingTitle || t('dev.verifyTitle'));
     }
 
     const btnBuildFlash = host.querySelector<HTMLButtonElement>('#btnDevBuildFlash');
     if (btnBuildFlash) {
-      btnBuildFlash.classList.toggle('hidden', !provider);
+      btnBuildFlash.classList.toggle('hidden', !provider || !isCompiled);
       btnBuildFlash.disabled =
-        !provider || compileActive || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
+        !provider || !isCompiled || compileActive || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
+      btnBuildFlash.title = !isCompiled ? t('dev.compileNotNeededMicroPython') : (missingTitle || t('dev.buildFlashTitle'));
     }
 
     // 4. Target chip text
     const targetChip = host.querySelector<HTMLElement>('.dev-target-chip');
     if (targetChip) {
-      const proto = (board.targetMeta?.flashProtocol || 'none').toUpperCase();
+      const proto = !isCompiled ? 'RAW-REPL' : (board.targetMeta?.flashProtocol || 'none').toUpperCase();
       targetChip.textContent = `${board.shortName} · ${proto}`;
     }
 
@@ -277,6 +287,12 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
 
     const d = deps.getDerived() || context.getDerived();
     const targetBoard = d.board;
+    if (!customRequest && !isCompiledCodeProfile(state.codeProfile, targetBoard)) {
+      const msg = context.t('dev.compileNotNeededMicroPython');
+      deviceSession.logSystem(`[INFO] ${msg}`);
+      appBus.emit('ui:toast', { msg });
+      return;
+    }
     const req: CompileRequest = customRequest
       ? {
           boardId: targetBoard.id,

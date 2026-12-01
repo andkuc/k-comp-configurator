@@ -29,6 +29,7 @@
     "src/core/routing.ts",
     "src/core/routing/**/*.ts",
     "src/core/selftest.ts",
+    "src/core/selftest-micropython.ts",
     "src/core/document.ts",
     "src/core/persistence.ts",
     "src/core/state.ts",

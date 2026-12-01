@@ -52,6 +52,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           <div class="dev-tb-group dev-tb-fw" role="group" aria-label="${escapeHtml(t('dev.groupFwLabel'))}">
             <button type="button" id="btnDevVerify" class="btn btn-ghost btn-sm hidden" title="${escapeHtml(t('dev.verifyTitle'))}">✓ ${escapeHtml(t('dev.verify'))}</button>
             <button type="button" id="btnDevBuildFlash" class="btn btn-primary btn-sm dev-flash-btn hidden" title="${escapeHtml(t('dev.buildFlashTitle'))}">⚡ ${escapeHtml(t('dev.buildFlash'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span></button>
+            <button type="button" id="btnDevReplRun" class="btn btn-primary btn-sm dev-flash-btn hidden" title="${escapeHtml(t('dev.replUploadTitle'))}">▶ ${escapeHtml(t('dev.replUploadBtn'))}</button>
             <button type="button" id="btnDevFlashFile" class="btn btn-primary btn-sm dev-flash-btn" title="${escapeHtml(t('dev.flashHexTitle'))}">⚡ ${escapeHtml(t('dev.flashHex'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span></button>
             <input type="file" id="devFlashFileInput" accept=".hex,.ihex" hidden />
             <button type="button" id="btnDevUploadOpts" class="btn btn-ghost btn-sm dev-drawer-toggle" aria-expanded="false" aria-controls="devUploadPanel" title="${escapeHtml(t('dev.uploadOptsTitle'))}">

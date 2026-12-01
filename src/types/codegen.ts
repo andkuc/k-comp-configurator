@@ -3,9 +3,14 @@
 
 export type DriverCompat = 'verified' | 'portable-untested' | 'avr-only' | 'unsupported';
 
+export type CodeLanguage = 'cpp' | 'c' | 'python';
+
+export type CodeDeployMode = 'compile-flash' | 'micropython-repl' | 'host-runtime';
+
 export type CodeProfileId =
   | 'kcomp-avr'
   | 'generic-scaffold'
+  | 'micropython-esp32'
   | 'kcomp-portable'
   | 'oss-standard'
   | 'bare-metal'
@@ -18,4 +23,6 @@ export interface CodeProfileMeta {
   available: boolean;
   beta?: boolean;
   fileExt: string;
+  language: CodeLanguage;
+  deployMode?: CodeDeployMode;
 }

@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types and section buffer accumulator for K-Comp sketch code generation
-import type { BoardProfile, CodeProfileId, DipSwitchState } from '../../types';
+import type { BoardProfile, CodeBlockInstance, CodeLanguage, CodeProfileId, DipSwitchState } from '../../types';
+
+export type CodeJumpAnchor = 'includes' | 'setup' | 'loop';
 
 export interface SketchLine {
   text: string;
@@ -21,7 +23,20 @@ export interface SketchContext {
   isAvrKcomp: boolean;
   hints: boolean;
   dipStates: ReadonlyArray<DipSwitchState>;
+  blocks: ReadonlyArray<CodeBlockInstance>;
+  projTitle: string;
   isOnboardActive: (obId: string) => boolean;
+}
+
+export interface CodeEmitter {
+  readonly id: string;
+  readonly language: CodeLanguage;
+  readonly fileExt: string;
+  readonly importsJumpLabel: string;
+  matchesProfile(profileId: CodeProfileId): boolean;
+  buildModel(ctx: SketchContext): SketchModel;
+  highlightLine(line: string): string;
+  detectJumpAnchor(trimmedLine: string, seenImports: boolean): CodeJumpAnchor | null;
 }
 
 export interface SketchBuffers {
@@ -44,7 +59,8 @@ export interface SketchBuffers {
 
 export function makeLine(text: string, blockId: string | null = null, hwId: string | null = null): SketchLine {
   const trimmed = String(text).trim();
-  const isTodo = /^\/\/\s*TODO\b/i.test(trimmed) || /\/\*\s*TODO\b/i.test(trimmed);
+  const isTodo =
+    /^\/\/\s*TODO\b/i.test(trimmed) || /\/\*\s*TODO\b/i.test(trimmed) || /^#\s*TODO\b/i.test(trimmed);
   return { text, blockId, hwId, isTodo };
 }
 

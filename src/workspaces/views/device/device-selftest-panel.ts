@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace L0 Self-Test (@KTEST) Panel Submodule
 import { CATALOG } from '../../../catalog';
-import { buildSelfTestSpec, generateSelfTestSketch } from '../../../core/selftest';
+import { getCodeProfileMeta } from '../../../core/code-profiles';
+import { buildSelfTestSpec, generateMicroPythonSelfTest, generateSelfTestSketch } from '../../../core/selftest';
 import { state, escapeHtml, getProjectSlug } from '../../../core/state';
 import {
   deviceSession,
@@ -18,6 +19,7 @@ import { triggerDownload, type DeviceViewHostContext } from './shared';
 export interface DeviceSelfTestPanelDeps extends DeviceViewHostContext {
   isCompileActive(): boolean;
   onFlashSelfTestSketch(filename: string, content: string, label: string): void;
+  onRunMicroPythonSelfTest(filename: string, content: string): void;
 }
 
 export interface DeviceSelfTestPanelController {
@@ -111,11 +113,21 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
       });
     }
 
+    const isMicroPython = getCodeProfileMeta(state.codeProfile, derived.board).deployMode === 'micropython-repl';
     const btnFlashSt = panel.querySelector<HTMLButtonElement>('#btnDevSelfTestFlash');
     if (btnFlashSt) {
-      btnFlashSt.classList.toggle('hidden', !provider);
-      btnFlashSt.disabled =
-        !provider || deps.isCompileActive() || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
+      const showRunBtn = isMicroPython || Boolean(provider);
+      btnFlashSt.classList.toggle('hidden', !showRunBtn);
+      btnFlashSt.textContent = isMicroPython ? `⚡ ${t('dev.selfTestRunPyBtn')}` : `⚡ ${t('dev.selfTestFlashBtn')}`;
+      btnFlashSt.title = isMicroPython ? t('dev.selfTestRunPyTitle') : t('dev.selfTestFlashTitle');
+      btnFlashSt.disabled = isMicroPython
+        ? deps.isCompileActive() || snap.flashActive || (!webSerialOk && !simActive)
+        : !provider || deps.isCompileActive() || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
+    }
+
+    const btnDownloadSt = panel.querySelector<HTMLButtonElement>('#btnDevSelfTestDownload');
+    if (btnDownloadSt) {
+      btnDownloadSt.textContent = isMicroPython ? '⬇ .py' : '⬇ .ino';
     }
 
     const btnScan = panel.querySelector<HTMLButtonElement>('#btnDevSelfTestScan');
@@ -140,7 +152,9 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
 
     const noteEl = panel.querySelector<HTMLElement>('#devSelfTestFootNote');
     if (noteEl) {
-      if (spec.actuators.length > 0 && spec.deadmanPin) {
+      if (isMicroPython) {
+        noteEl.textContent = t('dev.selfTestStandalonePyNote');
+      } else if (spec.actuators.length > 0 && spec.deadmanPin) {
         noteEl.textContent = t('dev.selfTestDeadmanNote', { pin: spec.deadmanPin.label });
       } else {
         noteEl.textContent = t('dev.selfTestStandaloneNote');
@@ -159,13 +173,25 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
       update();
     });
 
+    const buildActiveSelfTest = (d: DerivedWorkspace): { isPy: boolean; code: string } => {
+      const spec = getCurrentSelfTestSpec(d);
+      const isPy = getCodeProfileMeta(state.codeProfile, d.board).deployMode === 'micropython-repl';
+      return {
+        isPy,
+        code: isPy ? generateMicroPythonSelfTest(spec) : generateSelfTestSketch(spec)
+      };
+    };
+
     host.querySelector<HTMLButtonElement>('#btnDevSelfTestFlash')?.addEventListener('click', () => {
       const context = deps.getContext();
       if (!context) return;
       const d = deps.getDerived() || context.getDerived();
-      const spec = getCurrentSelfTestSpec(d);
-      const sketch = generateSelfTestSketch(spec);
-      deps.onFlashSelfTestSketch('kcomp_selftest.ino', sketch, 'L0 Self-Test');
+      const { isPy, code } = buildActiveSelfTest(d);
+      if (isPy) {
+        deps.onRunMicroPythonSelfTest('_kcomp_selftest.py', code);
+      } else {
+        deps.onFlashSelfTestSketch('kcomp_selftest.ino', code, 'L0 Self-Test');
+      }
     });
 
     host.querySelector<HTMLButtonElement>('#btnDevSelfTestScan')?.addEventListener('click', () => {
@@ -182,9 +208,9 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
       const context = deps.getContext();
       if (!context) return;
       const d = deps.getDerived() || context.getDerived();
-      const sketch = generateSelfTestSketch(getCurrentSelfTestSpec(d));
+      const { code } = buildActiveSelfTest(d);
       try {
-        await navigator.clipboard.writeText(sketch);
+        await navigator.clipboard.writeText(code);
         appBus.emit('ui:toast', { msg: context.t('dev.selfTestCopied') });
       } catch {
         appBus.emit('ui:toast', { msg: context.t('dev.selfTestDownloadTitle') });
@@ -195,8 +221,9 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
       const context = deps.getContext();
       if (!context) return;
       const d = deps.getDerived() || context.getDerived();
-      const sketch = generateSelfTestSketch(getCurrentSelfTestSpec(d));
-      triggerDownload(`${getProjectSlug(d.board.id)}_selftest_l0.ino`, sketch, 'text/plain;charset=utf-8');
+      const { isPy, code } = buildActiveSelfTest(d);
+      const ext = isPy ? 'py' : 'ino';
+      triggerDownload(`${getProjectSlug(d.board.id)}_selftest_l0.${ext}`, code, 'text/plain;charset=utf-8');
     });
   }
 

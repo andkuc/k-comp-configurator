@@ -10,14 +10,27 @@ export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
     labelKey: 'codeProfile.kcompAvr',
     descKey: 'codeProfile.kcompAvrDesc',
     available: true,
-    fileExt: '.ino'
+    fileExt: '.ino',
+    language: 'cpp',
+    deployMode: 'compile-flash'
   },
   'generic-scaffold': {
     id: 'generic-scaffold',
     labelKey: 'codeProfile.genericScaffold',
     descKey: 'codeProfile.genericScaffoldDesc',
     available: true,
-    fileExt: '.ino'
+    fileExt: '.ino',
+    language: 'cpp',
+    deployMode: 'compile-flash'
+  },
+  'micropython-esp32': {
+    id: 'micropython-esp32',
+    labelKey: 'codeProfile.micropythonEsp32',
+    descKey: 'codeProfile.micropythonEsp32Desc',
+    available: true,
+    fileExt: '.py',
+    language: 'python',
+    deployMode: 'micropython-repl'
   },
   'kcomp-portable': {
     id: 'kcomp-portable',
@@ -25,28 +38,36 @@ export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
     descKey: 'codeProfile.kcompPortableDesc',
     available: true,
     beta: true,
-    fileExt: '.ino'
+    fileExt: '.ino',
+    language: 'cpp',
+    deployMode: 'compile-flash'
   },
   'oss-standard': {
     id: 'oss-standard',
     labelKey: 'codeProfile.ossStandard',
     descKey: 'codeProfile.ossStandardDesc',
     available: false,
-    fileExt: '.ino'
+    fileExt: '.ino',
+    language: 'cpp',
+    deployMode: 'compile-flash'
   },
   'bare-metal': {
     id: 'bare-metal',
     labelKey: 'codeProfile.bareMetal',
     descKey: 'codeProfile.bareMetalDesc',
     available: false,
-    fileExt: '.c'
+    fileExt: '.c',
+    language: 'c',
+    deployMode: 'compile-flash'
   },
   'python-node': {
     id: 'python-node',
     labelKey: 'codeProfile.pythonNode',
     descKey: 'codeProfile.pythonNodeDesc',
     available: false,
-    fileExt: '.py'
+    fileExt: '.py',
+    language: 'python',
+    deployMode: 'host-runtime'
   }
 };
 
@@ -130,6 +151,32 @@ export function normalizeCodeProfile(profileId: string | null | undefined, board
     return profileId as CodeProfileId;
   }
   return board.defaultCodeProfile;
+}
+
+export function getCodeProfileMeta(
+  profileId: string | null | undefined,
+  board: BoardProfile
+): CodeProfileMeta {
+  const normalized = normalizeCodeProfile(profileId, board);
+  return CODE_PROFILES[normalized] || CODE_PROFILES['generic-scaffold'];
+}
+
+export function getSketchDownloadFilename(
+  slug: string,
+  profileId: string | null | undefined,
+  board: BoardProfile
+): string {
+  const meta = getCodeProfileMeta(profileId, board);
+  const safeBase = slug.replace(/-/g, '_');
+  return `${safeBase}${meta.fileExt}`;
+}
+
+export function isCompiledCodeProfile(
+  profileId: string | null | undefined,
+  board: BoardProfile
+): boolean {
+  const meta = getCodeProfileMeta(profileId, board);
+  return meta.deployMode !== 'micropython-repl' && meta.deployMode !== 'host-runtime';
 }
 
 function toMacroPrefix(id: string): string {

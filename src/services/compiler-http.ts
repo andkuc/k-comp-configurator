@@ -22,7 +22,7 @@ import {
   createAbortError,
   createEspMultiSegmentArtifact,
   createIHexArtifact,
-  type FirmwareArtifact,
+  type CompiledFirmwareArtifact,
   type FirmwareSegment
 } from './flash';
 
@@ -140,7 +140,7 @@ function sanitizeSymbolsMap(raw?: Record<string, number>): Readonly<Record<strin
 export function decodeApiArtifactToFirmwareArtifact(
   payload: ApiV1ArtifactPayload,
   boardId?: string
-): { firmwareArtifact: FirmwareArtifact; artifacts: CompileArtifact[] } {
+): { firmwareArtifact: CompiledFirmwareArtifact; artifacts: CompileArtifact[] } {
   const filename = payload.filename || (payload.format === 'ihex' ? 'firmware.hex' : 'firmware.bin');
   const elf = payload.elfBase64 ? decodeBase64ToBytes(payload.elfBase64) : undefined;
   const symbols = sanitizeSymbolsMap(payload.symbols);
@@ -151,7 +151,7 @@ export function decodeApiArtifactToFirmwareArtifact(
       rawHex = bytesToUtf8(decodeBase64ToBytes(payload.segments[0].dataBase64));
     }
     const base = createIHexArtifact(rawHex, filename, boardId);
-    const firmwareArtifact: FirmwareArtifact = {
+    const firmwareArtifact: CompiledFirmwareArtifact = {
       ...base,
       ...(elf ? { elf } : {}),
       ...(symbols ? { symbols } : {})
@@ -182,7 +182,7 @@ export function decodeApiArtifactToFirmwareArtifact(
       ...(seg.sha256 ? { sha256: seg.sha256 } : {})
     }));
     const base = createEspMultiSegmentArtifact(segments, filename, boardId);
-    const firmwareArtifact: FirmwareArtifact = {
+    const firmwareArtifact: CompiledFirmwareArtifact = {
       ...base,
       ...(elf ? { elf } : {}),
       ...(symbols ? { symbols } : {})
@@ -517,7 +517,7 @@ export class HttpCompilerProvider implements CompilerProvider {
         ? Math.max(0, Math.round(payload.durationMs))
         : elapsedMs;
 
-      let firmwareArtifact: FirmwareArtifact | undefined;
+      let firmwareArtifact: CompiledFirmwareArtifact | undefined;
       let artifacts: CompileArtifact[] = [];
       if (payload.ok && payload.artifact) {
         const decoded = decodeApiArtifactToFirmwareArtifact(payload.artifact, payload.boardId || request.boardId);

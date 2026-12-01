@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Browser Flash Controls, WebHID Pairing & Flash Progress Submodule
-import { escapeHtml } from '../../../core/state';
+import { getCodeProfileMeta } from '../../../core/code-profiles';
+import { escapeHtml, state } from '../../../core/state';
 import {
   createEspSingleBinArtifact,
   createIHexArtifact,
+  createMicroPythonScriptArtifact,
   deviceSession,
   getCompilerProvider,
   hasPairedMcp2221WebHid,
@@ -58,17 +60,24 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
       uploadPanel.classList.toggle('hidden', !uploadPanelOpen);
     }
 
+    const btnReplRun = host.querySelector<HTMLButtonElement>('#btnDevReplRun');
     const btnFlashFile = host.querySelector<HTMLButtonElement>('#btnDevFlashFile');
     const flashInput = host.querySelector<HTMLInputElement>('#devFlashFileInput');
     const protoId = board.flashProfile?.protocol ?? board.targetMeta?.flashProtocol ?? 'none';
     const simActive = connected && snap.mode === 'simulator';
+    const isMicroPython = getCodeProfileMeta(state.codeProfile, board).deployMode === 'micropython-repl';
     const flashSupported = protoId === 'stk500v1' || protoId === 'esptool' || simActive;
     const isEspBoard = protoId === 'esptool';
+    if (btnReplRun) {
+      btnReplRun.classList.toggle('hidden', !isMicroPython);
+      btnReplRun.disabled = snap.flashActive || deps.isCompileActive() || (!webSerialOk && !simActive);
+    }
     if (btnFlashFile) {
       const flashLabel = isEspBoard ? t('dev.flashBin') : t('dev.flashHex');
       btnFlashFile.innerHTML = `⚡ ${escapeHtml(flashLabel)} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
-      btnFlashFile.classList.toggle('btn-primary', !hasCompiler);
-      btnFlashFile.classList.toggle('btn-ghost', hasCompiler);
+      const isSecondary = hasCompiler || isMicroPython;
+      btnFlashFile.classList.toggle('btn-primary', !isSecondary);
+      btnFlashFile.classList.toggle('btn-ghost', isSecondary);
       btnFlashFile.disabled =
         snap.flashActive || deps.isCompileActive() || !flashSupported || (!webSerialOk && !simActive);
       btnFlashFile.title = !flashSupported
@@ -261,6 +270,36 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
         }
       });
     }
+
+    host.querySelector<HTMLButtonElement>('#btnDevReplRun')?.addEventListener('click', async () => {
+      const context = deps.getContext();
+      if (!context) return;
+      const d = deps.getDerived() || context.getDerived();
+      const targetBoard = d.board;
+      const invoked = appBus.invoke('codegen:getSketch');
+      const source = typeof invoked === 'string' && invoked.length > 0 ? invoked : (state.latestSketch || '');
+      if (!source.trim()) return;
+      try {
+        const artifact = createMicroPythonScriptArtifact(source, {
+          filename: 'main.py',
+          remotePath: 'main.py',
+          boardId: targetBoard.id,
+          runAfterWrite: true
+        });
+        const res = await deviceSession.flashArtifact(artifact, targetBoard, { verify: true });
+        appBus.emit('ui:toast', {
+          msg: context.t('dev.replUploadSuccess', {
+            file: 'main.py',
+            bytes: res.bytesWritten,
+            board: targetBoard.shortName
+          })
+        });
+      } catch (err: unknown) {
+        if (!(err instanceof Error && (err.name === 'AbortError' || err.name === 'NotFoundError'))) {
+          appBus.emit('ui:toast', { msg: err instanceof Error ? err.message : String(err) });
+        }
+      }
+    });
 
     const flashFileInput = host.querySelector<HTMLInputElement>('#devFlashFileInput');
     host.querySelector<HTMLButtonElement>('#btnDevFlashFile')?.addEventListener('click', () => {

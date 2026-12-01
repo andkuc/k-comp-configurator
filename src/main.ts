@@ -5,7 +5,7 @@ import './styles/style.css';
 import { resolveAssetUrl } from './core/constants';
 import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, getActiveBoard, getBoardById, isBoardCarrierActive, listBoards, setActiveBoard, setActiveCarrierEnabled } from './boards';
-import { getSupportedProfiles, normalizeCodeProfile } from './core/code-profiles';
+import { getSketchDownloadFilename, getSupportedProfiles, normalizeCodeProfile } from './core/code-profiles';
 import {
   state, $, getProjectSlug, syncProjectNameUI, showToast, getActiveOnboardDefs,
   setMobileView, updateMobileNavIndicators, syncWorkbenchToggles, initTheme, applyThemeToDom, toggleTheme, loadLayoutPrefs, saveLayoutPrefs, applyPinLegendState,
@@ -700,7 +700,7 @@ function bindUIEvents() {
     const blob = new Blob([state.latestSketch || $('#codeOutput code').textContent], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `${getProjectSlug(`${getActiveBoard().id}_init`).replace(/-/g, '_')}.ino`; a.click();
+    a.href = url; a.download = getSketchDownloadFilename(getProjectSlug(`${getActiveBoard().id}_init`), state.codeProfile, getActiveBoard()); a.click();
     URL.revokeObjectURL(url);
   });
   $('#btnCodeToDevice')?.addEventListener('click', () => {

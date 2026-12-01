@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeLibrariesHash, loadBoardsWhitelist, loadConfig } from './config.mjs';
+import { computeLibrariesHash, loadBoardsWhitelist, loadConfig, partitionBoardsByInstalledCores } from './config.mjs';
 import { createCliCompileRunner, seedCoreCacheFromPrewarm, validateCompilePayload, ValidationError } from './compiler-runner.mjs';
 import { CompileCoordinator, computeBuildCacheKey, QueueFullError } from './queue-cache.mjs';
 
@@ -116,7 +116,11 @@ function readJsonBody(req, maxBodyBytes) {
  */
 export function createCompileServer(options = {}) {
   const config = options.config || loadConfig();
-  const boardsMap = options.boardsMap || loadBoardsWhitelist(config.boardsFile);
+  const allBoardsMap = options.boardsMap || loadBoardsWhitelist(config.boardsFile);
+  const { installedBoards: boardsMap, missingBoards } = partitionBoardsByInstalledCores(
+    allBoardsMap,
+    config.cliDataDir
+  );
   const librariesHash = options.librariesHash || computeLibrariesHash(config, boardsMap);
   const runner = options.runner || createCliCompileRunner(config);
   const coordinator =
@@ -199,10 +203,27 @@ export function createCompileServer(options = {}) {
 
       try {
         const body = await readJsonBody(req, config.maxBodyBytes);
-        const validated = validateCompilePayload(body, boardsMap, {
+        const validated = validateCompilePayload(body, allBoardsMap, {
           maxFilesPerRequest: config.maxFilesPerRequest,
           maxBodyBytes: config.maxBodyBytes
         });
+
+        if (missingBoards.has(validated.boardId)) {
+          const target = missingBoards.get(validated.boardId);
+          const hint =
+            target.mcu === 'esp32s3'
+              ? ' Rebuild the local compile server with "npm run compiler:build" (INSTALL_ESP32_CORE=true) to enable ESP32-S3 compilation.'
+              : '';
+          sendJson(res, 200, {
+            ok: false,
+            cached: false,
+            durationMs: 0,
+            boardId: validated.boardId,
+            diagnostics: [],
+            error: `Target "${validated.boardId}" (core ${target.core}) is not installed in this compile server image.${hint}`
+          });
+          return;
+        }
 
         const cacheKey = computeBuildCacheKey({
           boardId: validated.boardId,
@@ -241,14 +262,14 @@ export function createCompileServer(options = {}) {
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
 
-  return { server, config, boardsMap, librariesHash, coordinator };
+  return { server, config, boardsMap, missingBoards, librariesHash, coordinator };
 }
 
 const isDirectEntry =
   process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 
 if (isDirectEntry) {
-  const { server, config, boardsMap, librariesHash } = createCompileServer();
+  const { server, config, boardsMap, missingBoards, librariesHash } = createCompileServer();
   seedCoreCacheFromPrewarm(config, boardsMap)
     .then((seeded) => {
       if (seeded > 0) {
@@ -262,8 +283,14 @@ if (isDirectEntry) {
     const boardsList = Array.from(boardsMap.keys()).join(', ');
     console.log(
       `[k-comp-compile-service] v${config.serverVersion} listening on http://${config.host}:${config.port} ` +
-        `(boards: ${boardsList} | libs: ${librariesHash} | maxConcurrent: ${config.maxConcurrentBuilds} | auth: ${config.authToken ? 'bearer' : 'open'})`
+        `(boards: ${boardsList || 'none'} | libs: ${librariesHash} | maxConcurrent: ${config.maxConcurrentBuilds} | auth: ${config.authToken ? 'bearer' : 'open'})`
     );
+    if (missingBoards.size > 0) {
+      console.log(
+        `[k-comp-compile-service] Core(s) not installed in this image: ${Array.from(missingBoards.keys()).join(', ')} ` +
+          '(run "npm run compiler:build" to include ESP32-S3).'
+      );
+    }
   });
 
   const shutdown = (signal) => {

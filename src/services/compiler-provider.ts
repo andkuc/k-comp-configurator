@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pluggable CompilerProvider Contract (Multi-Server Profiles, Diagnostics Sanitizer & Build Cache Key)
 import type { CodeProfileId, McuArchitecture } from '../types';
-import type { FirmwareArtifact } from './flash/types';
+import type { CompiledFirmwareArtifact } from './flash/types';
 
 export interface CompilerServerProfile {
   id: string;
@@ -72,7 +72,7 @@ export interface CompileResult {
   diagnostics: CompileDiagnostic[];
   artifacts: CompileArtifact[];
   /** Canonical firmware artifact ready for DeviceSessionController.flashArtifact(). */
-  firmwareArtifact?: FirmwareArtifact;
+  firmwareArtifact?: CompiledFirmwareArtifact;
   memory?: CompileMemoryUsage;
   boardId?: string;
   flashBytesUsed?: number;

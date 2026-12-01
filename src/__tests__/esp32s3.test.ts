@@ -263,7 +263,11 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
     expect(CODE_PROFILES['oss-standard']).toBeDefined();
     expect(CODE_PROFILES['bare-metal']).toBeDefined();
     expect(CODE_PROFILES['python-node']).toBeDefined();
-    expect(getSupportedProfiles(ESP32_S3_DEVKIT_BOARD).map((p) => p.id)).toEqual(['generic-scaffold', 'kcomp-portable']);
+    expect(getSupportedProfiles(ESP32_S3_DEVKIT_BOARD).map((p) => p.id)).toEqual([
+      'generic-scaffold',
+      'micropython-esp32',
+      'kcomp-portable'
+    ]);
     expect(getDriverCompat('bmi160', ESP32_S3_DEVKIT_BOARD)).toBe('portable-untested');
     expect(getDriverCompat('sg90-180', ESP32_S3_DEVKIT_BOARD)).toBe('avr-only');
   });

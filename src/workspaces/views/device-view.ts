@@ -4,6 +4,7 @@
 import { state, escapeHtml, getProjectSlug } from '../../core/state';
 import {
   buildSimulatorContextFromBoard,
+  createMicroPythonScriptArtifact,
   deviceSession,
   isWebSerialAvailable,
   type DeviceSessionSnapshot
@@ -79,6 +80,34 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     isCompileActive: () => compilePanel.isCompileActive(),
     onFlashSelfTestSketch: (filename, content, label) => {
       void compilePanel.runCompileFlow(true, { filename, content, label });
+    },
+    onRunMicroPythonSelfTest: (filename, content) => {
+      if (!context) return;
+      const ctxRef = context;
+      const d = currentDerived || ctxRef.getDerived();
+      const artifact = createMicroPythonScriptArtifact(content, {
+        filename,
+        remotePath: filename,
+        boardId: d.board.id,
+        runAfterWrite: false,
+        execAfterWrite: "import sys; sys.modules.pop('_kcomp_selftest', None); import _kcomp_selftest\r\n"
+      });
+      void deviceSession
+        .flashArtifact(artifact, d.board, { verify: true })
+        .then((res) => {
+          appBus.emit('ui:toast', {
+            msg: ctxRef.t('dev.replUploadSuccess', {
+              file: filename,
+              bytes: res.bytesWritten,
+              board: d.board.shortName
+            })
+          });
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof Error && (err.name === 'AbortError' || err.name === 'NotFoundError'))) {
+            appBus.emit('ui:toast', { msg: err instanceof Error ? err.message : String(err) });
+          }
+        });
     }
   });
 

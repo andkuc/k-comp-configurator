@@ -31,17 +31,24 @@ export class SimulatorFlasher {
     const verify = options.verify ?? true;
     const signal = options.signal;
 
-    const steps: Array<{ phase: 'reset' | 'sync' | 'erase' | 'write' | 'verify'; pct: number; msg: string }> = [
-      { phase: 'reset', pct: 8, msg: `[SIM] Resetting ${board.shortName} into bootloader…` },
-      { phase: 'sync', pct: 18, msg: `[SIM] Bootloader synced (${board.flashProfile?.protocol ?? 'sim'}).` },
-      { phase: 'erase', pct: 28, msg: `[SIM] Preparing flash pages for ${artifact.filename}…` },
-      { phase: 'write', pct: 52, msg: `[SIM] Writing ${artifact.byteLength} B (50%)…` },
-      { phase: 'write', pct: 76, msg: `[SIM] Writing ${artifact.byteLength} B (100%)…` }
-    ];
-    if (verify) {
-      steps.push({ phase: 'verify', pct: 92, msg: `[SIM] Verifying ${artifact.byteLength} B checksum…` });
-    }
-    steps.push({ phase: 'reset', pct: 100, msg: `[SIM] Flash complete (${artifact.byteLength} B).` });
+    const isMicroPython = artifact.format === 'micropython-script';
+    const steps: Array<{ phase: 'reset' | 'sync' | 'erase' | 'write' | 'verify'; pct: number; msg: string }> = isMicroPython
+      ? [
+          { phase: 'sync', pct: 15, msg: `[SIM] Entering MicroPython Raw REPL on ${board.shortName}…` },
+          { phase: 'erase', pct: 30, msg: `[SIM] Opening ${artifact.remotePath || artifact.filename}…` },
+          { phase: 'write', pct: 60, msg: `[SIM] Writing ${artifact.byteLength} B via Raw REPL…` },
+          ...(verify ? [{ phase: 'verify' as const, pct: 88, msg: `[SIM] Verifying ${artifact.byteLength} B on filesystem…` }] : []),
+          { phase: 'reset', pct: 100, msg: `[SIM] Soft-reboot complete — running ${artifact.filename}.` }
+        ]
+      : [
+          { phase: 'reset', pct: 8, msg: `[SIM] Resetting ${board.shortName} into bootloader…` },
+          { phase: 'sync', pct: 18, msg: `[SIM] Bootloader synced (${board.flashProfile?.protocol ?? 'sim'}).` },
+          { phase: 'erase', pct: 28, msg: `[SIM] Preparing flash pages for ${artifact.filename}…` },
+          { phase: 'write', pct: 52, msg: `[SIM] Writing ${artifact.byteLength} B (50%)…` },
+          { phase: 'write', pct: 76, msg: `[SIM] Writing ${artifact.byteLength} B (100%)…` },
+          ...(verify ? [{ phase: 'verify' as const, pct: 92, msg: `[SIM] Verifying ${artifact.byteLength} B checksum…` }] : []),
+          { phase: 'reset', pct: 100, msg: `[SIM] Flash complete (${artifact.byteLength} B).` }
+        ];
 
     for (const s of steps) {
       throwIfAborted(signal);

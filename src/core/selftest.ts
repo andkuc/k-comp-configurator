@@ -22,6 +22,7 @@ import {
   type SelfTestUnconnectedPin
 } from '../services/selftest-runner';
 
+export { generateMicroPythonSelfTest } from './selftest-micropython';
 export interface BuildSelfTestSpecInput {
   board: BoardProfile;
   catalog: CatalogData;

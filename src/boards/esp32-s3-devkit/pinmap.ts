@@ -375,6 +375,7 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
   "defaultCodeProfile": "generic-scaffold",
   "supportedCodeProfiles": [
     "generic-scaffold",
+    "micropython-esp32",
     "kcomp-portable"
   ],
   "targetMeta": {

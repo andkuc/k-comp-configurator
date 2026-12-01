@@ -137,6 +137,9 @@ async function main() {
       const boards = Array.isArray(health.data?.boards) ? health.data.boards.join(', ') : '—';
       const ver = health.data?.serverVersion || '?';
       ok('Compile Server', `online at ${COMPILE_URL} (v${ver}, ${health.ms} ms, boards: ${boards})`);
+      if (Array.isArray(health.data?.boards) && !health.data.boards.includes('esp32-s3-devkit')) {
+        warn('ESP32-S3 Core', 'not installed in current AVR-only Docker image — run: npm run compiler:build');
+      }
     }
   } else {
     const port8787Free = await isPortFree(8787);

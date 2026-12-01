@@ -128,6 +128,50 @@ export function loadBoardsWhitelist(boardsFilePath) {
   return map;
 }
 
+/**
+ * Checks whether a `<vendor>:<arch>` core (e.g. `kcomp:avr`, `esp32:esp32`) is physically installed
+ * under `<cliDataDir>/packages/<vendor>/hardware/<arch>/<version>`.
+ */
+export function isCoreInstalled(cliDataDir, coreId) {
+  if (!cliDataDir || !coreId || !coreId.includes(':')) return false;
+  const [vendor, arch] = coreId.split(':', 2).map((s) => s.trim());
+  if (!vendor || !arch) return false;
+  const archDir = join(cliDataDir, 'packages', vendor, 'hardware', arch);
+  if (!existsSync(archDir)) return false;
+  try {
+    return readdirSync(archDir).some((entry) => {
+      if (entry.startsWith('.')) return false;
+      try {
+        return statSync(join(archDir, entry)).isDirectory();
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Partitions the declarative boards whitelist into physically installed vs. missing cores.
+ * When `cliDataDir` has no `packages/` directory (e.g. unit tests with mocked runner), returns all boards as installed.
+ */
+export function partitionBoardsByInstalledCores(boardsMap, cliDataDir) {
+  if (!cliDataDir || !existsSync(join(cliDataDir, 'packages'))) {
+    return { installedBoards: new Map(boardsMap), missingBoards: new Map() };
+  }
+  const installedBoards = new Map();
+  const missingBoards = new Map();
+  for (const [boardId, spec] of boardsMap.entries()) {
+    if (!spec.core || isCoreInstalled(cliDataDir, spec.core)) {
+      installedBoards.set(boardId, spec);
+    } else {
+      missingBoards.set(boardId, spec);
+    }
+  }
+  return { installedBoards, missingBoards };
+}
+
 function hashDirectoryEntries(rootDir, hash) {
   if (!rootDir || !existsSync(rootDir)) return;
   const walk = (dir) => {

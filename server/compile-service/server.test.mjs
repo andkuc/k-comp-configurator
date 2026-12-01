@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { loadBoardsWhitelist, loadConfig } from './config.mjs';
+import { loadBoardsWhitelist, loadConfig, partitionBoardsByInstalledCores } from './config.mjs';
 import {
   assertSafeIncludes,
   buildCliCompileInvocation,
@@ -214,6 +214,69 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  it('filters boards by physically installed cores and returns actionable rebuild hint for missing ESP32 core', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'kcomp-cores-test-'));
+    try {
+      await mkdir(join(root, 'packages', 'kcomp', 'hardware', 'avr', '2.0.0-rc4'), { recursive: true });
+      const cfg = loadConfig({ PORT: '0', HOST: '127.0.0.1', ARDUINO_DATA_DIR: root });
+      const allBoards = loadBoardsWhitelist(cfg.boardsFile);
+
+      const partAvrOnly = partitionBoardsByInstalledCores(allBoards, root);
+      assert.deepEqual(Array.from(partAvrOnly.installedBoards.keys()), ['kcomp-v2']);
+      assert.deepEqual(Array.from(partAvrOnly.missingBoards.keys()), ['esp32-s3-devkit']);
+
+      let cliInvoked = false;
+      const instance = createCompileServer({
+        config: cfg,
+        librariesHash: 'avr-only-hash',
+        runner: {
+          async compile() {
+            cliInvoked = true;
+            return { ok: true, cached: false, durationMs: 1, diagnostics: [] };
+          }
+        }
+      });
+      await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+      const { port } = instance.server.address();
+      try {
+        const health = await (await fetch(`http://127.0.0.1:${port}/api/v1/health`)).json();
+        assert.deepEqual(health.boards, ['kcomp-v2']);
+
+        const espRes = await (
+          await fetch(`http://127.0.0.1:${port}/api/v1/compile`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              boardId: 'esp32-s3-devkit',
+              files: [{ path: 'main.ino', content: 'void setup(){}\nvoid loop(){}' }]
+            })
+          })
+        ).json();
+        assert.equal(espRes.ok, false);
+        assert.equal(cliInvoked, false);
+        assert.match(espRes.error, /not installed in this compile server image/i);
+        assert.match(espRes.error, /npm run compiler:build/);
+      } finally {
+        await new Promise((resolve) => instance.server.close(resolve));
+      }
+
+      // Once esp32 core is present, both boards are reported as installed
+      await mkdir(join(root, 'packages', 'esp32', 'hardware', 'esp32', '3.1.1'), { recursive: true });
+      const partFull = partitionBoardsByInstalledCores(allBoards, root);
+      assert.deepEqual(Array.from(partFull.installedBoards.keys()), ['kcomp-v2', 'esp32-s3-devkit']);
+      assert.equal(partFull.missingBoards.size, 0);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps docker-compose tmpfs exec enabled on /tmp/kcomp-builds for ESP32 PyInstaller esptool (#09)', async () => {
+    const composePath = new URL('./docker-compose.yml', import.meta.url);
+    const composeYml = await readFile(composePath, 'utf-8');
+    assert.match(composeYml, /INSTALL_ESP32_CORE:\s*"\$\{INSTALL_ESP32_CORE:-true\}"/);
+    assert.match(composeYml, /\/tmp\/kcomp-builds:rw,exec,nosuid,nodev/);
   });
 });
 

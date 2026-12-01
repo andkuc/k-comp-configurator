@@ -88,7 +88,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **Inspect Driver API / Cardinality** | `npm run pack:inspect -- <driverId\|componentId> [--lang=de] [--full]` (avoid reading `pack-*.json` directly) | — |
 | **Add / Update a UI String** | `node scripts/i18n-tool.mjs set <key> --en ... --de ... --sq ...` | `npm run i18n:check` |
 | **Add a Second Language Pack (e.g. MicroPython)** | `docs/schemas/kcomp-driver-pack-v3.schema.json` → `src/catalog/packs/<packId>/` → `src/catalog/driver-pack-registry.ts` | `npm run check` |
-| **Modify Sketch Generation** | `src/core/codegen.ts` + `src/core/codegen/` (`hardware-emitter.ts`, `block-emitter.ts`, `cpp-highlighter.ts`) + `src/core/code-profiles.ts` | `npm run check` |
+| **Modify Sketch Generation** | `src/core/codegen.ts` + `src/core/codegen/` (`registry.ts`, `cpp-emitter.ts`, `micropython-emitter.ts`, `micropython-blocks.ts`, `hardware-emitter.ts`, `block-emitter.ts`, `cpp-highlighter.ts`, `python-highlighter.ts`) + `src/core/code-profiles.ts` | `npm run check` |
 
 ---
 

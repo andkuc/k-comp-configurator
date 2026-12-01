@@ -16,6 +16,7 @@ services:
       args:
         KCOMP_INDEX_URL: "${KCOMP_INDEX_URL:-https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc4/package_kcomp_index.json}"
         KCOMP_AVR_VERSION: "${KCOMP_AVR_VERSION:-2.0.0-rc4}"
+        INSTALL_ESP32_CORE: "${INSTALL_ESP32_CORE:-true}"
     container_name: kcomp-compile-service
     restart: unless-stopped
     ports:
@@ -30,11 +31,12 @@ services:
       AUTH_TOKEN: "${AUTH_TOKEN:-}"
     read_only: true
     tmpfs:
-      - /tmp/kcomp-builds:rw,noexec,nosuid,mode=1777,size=512m
-      - /var/cache/kcomp-compile:rw,noexec,nosuid,mode=1777,size=512m
+      # Explicit exec on /tmp/kcomp-builds: Docker defaults tmpfs to noexec, but ESP32's PyInstaller esptool extracts libz.so.1 into TMPDIR and needs mmap(PROT_EXEC)
+      - /tmp/kcomp-builds:rw,exec,nosuid,nodev,mode=1777,size=768m
+      - /var/cache/kcomp-compile:rw,noexec,nosuid,nodev,mode=1777,size=768m
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     pids_limit: 256
-    mem_limit: 2g
+    mem_limit: 3g
