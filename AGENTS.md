@@ -22,8 +22,8 @@
 ## 2. Non-Negotiable Rules & Guardrails
 
 1. **Automated CI Gates Must Always Pass (`npm run check`):**
-   - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, and zero legacy `window.KCOMP_*` globals.
-   - `npm run test:all`: runs all 15 Vitest frontend suites (`src/__tests__/`) **and** the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`).
+   - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, zero legacy `window.KCOMP_*` globals, **strict-TS ratchet**, **DOM-free core ratchet**, and **LOC budget** (450 soft / 550 hard for new runtime files).
+   - `npm run test:all`: runs all 16 Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suite (`scripts/scripts.test.mjs`).
    - `npm run build`: `tsc --noEmit` + `tsc -p tsconfig.strict.json --noEmit` + `vite build`.
 2. **Strict TypeScript & Modularity:**
    - Every new TypeScript file must be covered by `tsconfig.strict.json` (`strict: true`) and must never leak non-strict modules into the strict compilation graph.
@@ -59,3 +59,24 @@
 3. **Small, Focused Iterations:** Do not mix unrelated refactorings, bugfixes, and new features in the same patch. Deliver compact **Changed-Files-ZIPs** by default (full ZIP only on explicit request).
 4. **Regression Test Rule:** Every real-world bug fix should add or extend a deterministic Vitest or `node:test` case so it cannot regress.
 5. **Keep Living Docs Current:** Update `docs/BACKLOG.md` when closing tickets and `docs/ROADMAP.md` when completing milestones.
+
+---
+
+## 4. Token & Context Navigation (LLM + Human Efficiency)
+
+To preserve deep reasoning quality without wasting context tokens on megabyte data dumps:
+
+1. **Never Read Mega-Data Files Wholesale:** Do **not** read `src/catalog/packs/**/*.json` (230–640 KB each), `src/catalog/components.json` (155 KB), `src/catalog/kcomp-manifest.json` (55 KB), or full `src/i18n/{en,de,sq}.ts` (75 KB each) into context. Use the zero-dependency CLI tools instead:
+   - **Inspect a driver pack or single driver:**
+     - `npm run pack:inspect -- --summary`
+     - `npm run pack:inspect -- <driverId|componentId> [--lang=de] [--full]`
+     - `npm run pack:inspect -- --diff-catalog`
+     - `npm run pack:inspect -- --list [--cardinality=singleton|multi] [--loop-required]`
+   - **Inspect or edit UI translations atomically across EN/DE/SQ:**
+     - `npm run i18n:check`
+     - `node scripts/i18n-tool.mjs get <keyOrSubstr>`
+     - `node scripts/i18n-tool.mjs set <key> --en "..." --de "..." --sq "..." [--after <key>]`
+     - `node scripts/i18n-tool.mjs remove <key>`
+   - **Sync driver packs from `k-comp-next`:** `npm run pack:sync -- --ref=<tag>` (or `--local=<path>`).
+2. **Always Read Real Logic & Schemas Thoroughly:** The rule above applies **only** to tabular/generated data files — never skip reading actual application code (`src/core/`, `src/services/`, `src/ui/`, `src/workspaces/`) or JSON Schemas (`docs/schemas/`).
+3. **Scope Code Searches Cleanly:** Exclude `src/catalog/packs/` when grepping for TypeScript symbols so search output stays clean and noise-free. See the **Task → Files** table in `docs/ARCHITECTURE.md` for fast entry points.

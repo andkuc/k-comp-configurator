@@ -21,15 +21,15 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 │     src/store/        projectStore · appBus · settingsStore · nodes     │
 ├─────────────────────────────────────────────────────────────────────────┤
 │  2. Domain Core & Hardware Services (100% DOM-Free, Unit-Testable)      │
-│     src/core/         Pin solver · 11 rules · Netlist · Codegen ·       │
+│     src/core/         Pin solver · 14 rules · Netlist · Codegen ·       │
 │                       Routing · Persistence · L0 Self-Test (@KTEST)     │
 │     src/services/     Web Serial · Demo Simulator · Flashers (STK500v1/ │
 │                       MCP2221-WebHID/esptool) · HTTP Compiler · FFT     │
 ├─────────────────────────────────────────────────────────────────────────┤
 │  1. Declarative Data & Contracts (Single Source of Truth — DOM-Free)    │
 │     src/boards/       Board profiles (K-Comp V2, ESP32-S3 DevKitC-1)    │
-│     src/catalog/      components.json · kcomp-manifest.json (v2.0.0) ·  │
-│                       lazy-loaded API & guide datasets                  │
+│     src/catalog/      components.json · Driver Packs v3 (packs/) ·      │
+│                       driver-pack-registry/validator · kcomp-manifest   │
 │     src/types/        Strict shared TypeScript interfaces               │
 │     src/i18n/         EN default + lazy DE/SQ (100% key parity)         │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -50,8 +50,8 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **`src/main.ts`** | Application bootstrap: wires `projectStore`, `settingsStore`, `appBus`, `WorkspaceShell`, and global DOM shortcuts. | New global shortcuts, bus handlers, or startup hooks. |
 | **`src/types/`** | Shared strict TypeScript contracts (`BoardProfile`, `ComponentDef`, `ElectricalNetlist`, `ProjectDocument`). | Define new data fields before adding domain or UI logic. |
 | **`src/boards/`** | **Purely declarative board profiles** (`kcomp-v2/pinmap.ts`, `esp32-s3-devkit/pinmap.ts`) covering pins, electrical limits, DIPs, `flashProfile`, and `mechanical` (mm geometry for Shield PCB). | Add a new board (e.g., `kcomp-esp32-s3`) without adding engine branches. |
-| **`src/catalog/`** | Board-agnostic module catalog (`components.json`), imported **`kcomp-manifest.json` (v2.0.0)** + filter (`manifest.ts`), and lazy-loaded reference data (`library-api-data.ts`, `component-guide-data.ts`). | Add modules, sync library manifests, update API docs or component guides. |
-| **`src/core/hardware/`** | Wiring engine: `pin-allocator.ts` (automatic pin assignment), `resources.ts` (DIPs, SRAM, 5V USB budget), `mutations.ts` (add/rewire/remove), and **`rules/`** (11 pluggable constraint rules: I²C collision, 3.3V logic level, strapping pins, ADC2+Wi-Fi, AVR Timer1/2). | Add or refine an electrical constraint rule as a self-contained plugin under `rules/`. |
+| **`src/catalog/`** | Board-agnostic module catalog (`components.json`), Pluggable Driver Packs (`packs/kcomp-avr-v2/` via `driver-pack-registry.ts` & `driver-pack-validator.ts`), synced `kcomp-manifest.json` (`2.0.0`), and minimal non-K-Comp fallbacks (`library-api-data.ts`, `component-guide-data.ts`). | Add modules, sync driver packs (`npm run pack:sync`), register new language/driver packs. |
+| **`src/core/hardware/`** | Wiring engine: `pin-allocator.ts` (automatic pin assignment), `resources.ts` (DIPs, SRAM, 5V USB budget), `catalog-queries.ts` (effective Option-B cardinality), `mutations.ts` (add/rewire/remove), and **`rules/`** (14 pluggable constraint rules: hardware physics + driver cardinality, MCU resources, loop cadence). | Add or refine a hardware or driver constraint rule as a self-contained plugin under `rules/`. |
 | **`src/core/`** | Core algorithms: `netlist.ts` (`ElectricalNetlist`), `routing.ts` (wire routing), `breadboard.ts` & `carrier-breadboard.ts`, `codegen.ts` / `code-profiles.ts` / `code-blocks.ts` (sketch generation), `selftest.ts` (L0 `@KTEST`), `document.ts` & `persistence.ts` (`.kcomp.json` & `#cfg=`). | Sketch templates, wire routing, persistence schema, L0 self-test generation. |
 | **`src/store/`** | `projectStore` (single-pass `DerivedWorkspace` computation), `appBus` (typed event & command bus), `settingsStore` (skill presets + local-only compile server profiles in `localStorage`), `uiSessionStore`, `nodes.ts` (multi-node foundation). | Reactive state, feature flags, or cross-module bus events. |
 | **`src/services/`** | Headless hardware & protocol layer (100% DOM-free): `web-serial-transport.ts`, `simulator-transport.ts`, `device-session.ts` (persistent session + exclusive port lease), `signal-dsp.ts` (Radix-2 FFT), `compiler-provider.ts` & `compiler-http.ts`, `selftest-runner.ts`, `program-ir.ts`, and **`flash/`** (`stk500v1-flasher.ts`, `esptool-flasher.ts`, `reset-strategies.ts` incl. MCP2221 WebHID). | USB protocols, browser flashers, compile HTTP client, signal processing. |
@@ -60,7 +60,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **`src/i18n/`** | Internationalization: `en.ts` (bundled default), `de.ts` & `sq.ts` (lazy-loaded). 100% key and placeholder parity is verified by Vitest. | Keep UI strings synchronized across EN, DE, and SQ. |
 | **`public/assets/`** | 49 Inkscape-safe SVGs (2 boards + 47 external modules, strictly zero `<filter>` elements). | Add or refine board and component vector graphics. |
 | **`server/compile-service/`** | Standalone zero-dependency Node 22 HTTP server (`/api/v1/health`, `/api/v1/compile`) with declarative `boards.json` whitelist, single-flight + SHA-256 LRU cache, and local multi-stage `Dockerfile` (`kcomp:avr@2.0.0` + optional ESP32-S3). | Build targets, Docker toolchain, backend tests. |
-| **`scripts/`** | Zero-dependency automation: `check-boundaries.mjs`, `doctor.mjs`, `dev-full.mjs`, `pack-snapshot.mjs`. | Local developer workflow and architectural guards. |
+| **`scripts/`** | Zero-dependency automation: `check-boundaries.mjs` (layers, DAG, SPDX, strict/DOM/LOC ratchets), `sync-manifest.mjs`, `inspect-pack.mjs`, `i18n-tool.mjs`, `doctor.mjs`, `dev-full.mjs`, `pack-snapshot.mjs`. | Local developer workflow, pack inspection/sync, i18n CLI, and architectural guards. |
 
 ---
 
@@ -69,7 +69,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 ### A. Placing & Wiring a Module (Hardware Workspace)
 1. The user adds a module from the catalog (e.g., `BMP280`).
 2. `src/core/hardware/mutations.ts` calls `pin-allocator.ts` to assign compatible free pins on the active `BoardProfile`.
-3. `projectStore.recompute()` computes a single consistent `DerivedWorkspace` snapshot: `dipStates`, `uartAssignments`, all 11 `rules/` warnings, `sram`, `usbCurrent`, and `ElectricalNetlist`.
+3. `projectStore.recompute()` computes a single consistent `DerivedWorkspace` snapshot: `dipStates`, `uartAssignments`, all 14 `rules/` warnings, `sram`, `usbCurrent`, and `ElectricalNetlist`.
 4. All subscribed views (`workbench/`, `inspector/`, `codegen.ts`, active workspace) render deterministically from that snapshot.
 
 ### B. Compiling & Flashing Firmware (Device Workspace)
@@ -78,15 +78,22 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 3. `server/compile-service` validates the board whitelist and `#include` paths, applies single-flight coalescing + SHA-256 caching, compiles against `kcomp:avr:kcomp_v2` (or ESP32-S3), and returns a `FirmwareArtifact`, real Flash/RAM usage, and sanitized diagnostics.
 4. `DeviceSessionController.flashArtifact()` suspends any active Serial Monitor via the exclusive **port lease** (no second browser port picker), runs the board's `ResetStrategy` (e.g., MCP2221 WebHID GP3), flashes via `Stk500v1Flasher` or lazy-loaded `EsptoolFlasher`, and automatically resumes monitoring afterward.
 
-### C. Extending the System Cleanly
-- **Add a Board:** Create `src/boards/<id>/pinmap.ts`, register it in `src/boards/index.ts`, and optionally add a target entry in `server/compile-service/boards.json`.
-- **Add an Electrical Rule:** Add a small plugin file in `src/core/hardware/rules/` and register it in `rules/index.ts`.
-- **Sync a New K-Comp Library Release:** Update `src/catalog/kcomp-manifest.json` and run `npm run check` — `integrity.test.ts` immediately catches any mismatched or missing `kcomp_*.h` header.
+### C. Extending the System Cleanly (Task → Files Routing)
+
+| Task | Start Here (Primary Files / Commands) | Verification |
+| :--- | :--- | :--- |
+| **Add a Board** | `src/boards/<id>/pinmap.ts` → `src/boards/index.ts` → `server/compile-service/boards.json` | `npm run check` |
+| **Add a Hardware / Driver Rule** | `src/core/hardware/rules/<rule>.ts` → `rules/index.ts` → `src/__tests__/driver-pack-contract.test.ts` | `npm run check` |
+| **Sync a K-Comp Library Release** | `npm run pack:sync -- --ref=<tag>` → `npm run pack:inspect -- --diff-catalog` | `npm run check` |
+| **Inspect Driver API / Cardinality** | `npm run pack:inspect -- <driverId\|componentId> [--lang=de] [--full]` (avoid reading `pack-*.json` directly) | — |
+| **Add / Update a UI String** | `node scripts/i18n-tool.mjs set <key> --en ... --de ... --sq ...` | `npm run i18n:check` |
+| **Add a Second Language Pack (e.g. MicroPython)** | `docs/schemas/kcomp-driver-pack-v3.schema.json` → `src/catalog/packs/<packId>/` → `src/catalog/driver-pack-registry.ts` | `npm run check` |
+| **Modify Sketch Generation** | `src/core/codegen.ts` + `src/core/code-profiles.ts` + `src/__tests__/codegen.test.ts` | `npm run check` |
 
 ---
 
-## 4. Known Structural Debt (Tracked for `v0.4.6`)
+## 4. Known Structural Debt (Tracked in `docs/BACKLOG.md`)
 
-- **Oversized UI Modules:** `src/workspaces/views/device-view.ts` (~72 KB) and `device-plotter.ts` (~48 KB) should be split into small, focused submodules under `src/workspaces/views/device/` without changing behavior.
-- **Remaining Non-Strict Files:** 21 legacy files (notably `src/core/codegen.ts`, `src/core/routing.ts`, and `src/ui/workbench/*`) are not yet included in `tsconfig.strict.json`.
-- **Completing Headless `src/core/`:** `breadboard.ts` and `carrier-breadboard.ts` still create a few SVG DOM elements directly and should move their rendering helpers into `src/ui/workbench/`.
+- **Oversized Runtime Modules (`#07`):** `device-plotter.ts` (1332 LOC), `wire-layer.ts` (986 LOC), `codegen.ts` (974 LOC), `component-cards.ts` (871 LOC), and `main.ts` (846 LOC) are locked by the LOC ratchet in `scripts/check-boundaries.mjs` and targeted for incremental splits. *(Note: `device-view.ts` `#04` is already split into `src/workspaces/views/device/*`.)*
+- **Remaining Non-Strict Files (`#07`):** 19 of 129 runtime TS files (mostly `src/ui/workbench/*`, `src/main.ts`, and `breadboard.ts`) remain outside `tsconfig.strict.json` and are locked by the strict-TS ratchet. *(`codegen.ts` and `routing.ts` `#05` are already strict.)*
+- **Completing Headless `src/core/` (`#06`):** 4 legacy files (`breadboard.ts`, `carrier-breadboard.ts`, `persistence.ts`, `state.ts`) still access `document.*`; all other core/service/store/catalog/board/type modules are enforced 100% DOM-free by `check-boundaries.mjs`.
