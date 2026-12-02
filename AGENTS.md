@@ -23,7 +23,7 @@
 
 1. **Automated CI Gates Must Always Pass (`npm run check`):**
    - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, zero legacy `window.KCOMP_*` globals, **strict-TS ratchet**, **DOM-free core ratchet**, and **LOC budget** (450 soft / 550 hard for new runtime files).
-   - `npm run test:all`: runs all 16 Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suite (`scripts/scripts.test.mjs`).
+   - `npm run test:all`: runs all 20 Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suite (`scripts/scripts.test.mjs`).
    - `npm run build`: `tsc --noEmit` + `tsc -p tsconfig.strict.json --noEmit` + `vite build`.
 2. **Strict TypeScript & Modularity:**
    - Every new TypeScript file must be covered by `tsconfig.strict.json` (`strict: true`) and must never leak non-strict modules into the strict compilation graph.
