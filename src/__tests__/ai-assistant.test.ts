@@ -1,0 +1,247 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Deterministic Unit Tests for the Optional, Clean-Eject AI Assistant Extension
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  AI_STORAGE_KEY,
+  AI_TOKEN_STORAGE_KEY,
+  aiStore,
+  normalizeAiBaseUrl,
+  parseAiUrlParams
+} from '../extensions/ai-assistant/ai-store';
+import {
+  buildAiContextPacket,
+  buildSystemInstruction
+} from '../extensions/ai-assistant/context-builder';
+import {
+  createThinkingTagFilter,
+  probeAiServer,
+  streamAiChatCompletion
+} from '../extensions/ai-assistant/http-client';
+import { renderAssistantMarkdown } from '../extensions/ai-assistant/markdown-render';
+import { KCOMP_V2_BOARD } from '../boards/kcomp-v2/pinmap';
+import { getDriverForComponent } from '../catalog/driver-pack-registry';
+import type { DerivedWorkspace } from '../store/bus';
+
+function makeDerived(): DerivedWorkspace {
+  return {
+    board: KCOMP_V2_BOARD,
+    dipStates: [{ id: 1, pin: 'D2', name: 'START', defaultOn: true, on: true, reason: 'onboard' }],
+    uartAssignments: {},
+    warnings: [
+      { critical: false, text: 'Timer1 PWM on D9/D10 disabled while servo active' }
+    ],
+    sram: { used: 680, total: 2048, breakdown: [] },
+    usbCurrent: { total: 120, base: 45, onboardMa: 0, extMa: 75, breakdown: [] },
+    netlist: {
+      boardId: 'kcomp-v2',
+      logicVoltage: 5,
+      carrierEnabled: false,
+      nets: [],
+      unconnectedPins: [],
+      stats: { totalNets: 0, totalConnections: 0, powerNets: 0, i2cDevices: 0, uartChannels: 0 }
+    }
+  };
+}
+
+describe('AI Assistant — Store, Token Isolation & URL Safety', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    aiStore.reset();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    aiStore.reset();
+  });
+
+  it('defaults to disabled with zero profiles and normalizes OpenAI/Open-WebUI URLs safely', () => {
+    const snap = aiStore.init('');
+    expect(snap.enabled).toBe(false);
+    expect(snap.profiles).toHaveLength(0);
+    expect(aiStore.isReadyForToolbar()).toBe(false);
+
+    expect(normalizeAiBaseUrl('https://llm.example.org/api/')).toBe('https://llm.example.org/api');
+    expect(normalizeAiBaseUrl('http://localhost:11434/v1/')).toBe('http://localhost:11434/v1');
+    expect(normalizeAiBaseUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeAiBaseUrl('https://user:secret@llm.example.org/api')).toBeNull();
+  });
+
+  it('stores tokens in sessionStorage by default and clears both storages on logout', () => {
+    aiStore.init('');
+    aiStore.addProfile({ label: 'Lab LLM', baseUrl: 'https://llm.example.org/api', model: 'qwen-kcomp' });
+    aiStore.setToken('sk-student-123');
+
+    expect(sessionStorage.getItem(AI_TOKEN_STORAGE_KEY)).toBe('sk-student-123');
+    expect(localStorage.getItem(AI_TOKEN_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(AI_STORAGE_KEY)).not.toContain('sk-student-123');
+
+    aiStore.setRememberToken(true);
+    expect(localStorage.getItem(AI_TOKEN_STORAGE_KEY)).toBe('sk-student-123');
+
+    aiStore.clearToken();
+    expect(aiStore.getToken()).toBe('');
+    expect(sessionStorage.getItem(AI_TOKEN_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(AI_TOKEN_STORAGE_KEY)).toBeNull();
+  });
+
+  it('parses ?ai= URL params without ever reading tokens and requires explicit confirmation', () => {
+    const parsed = parseAiUrlParams('?ai=https%3A%2F%2Fllm.example.org%2Fapi&aiModel=kcomp-9b&aiLabel=ClassAI&token=should-ignore');
+    expect(parsed).toEqual({
+      baseUrl: 'https://llm.example.org/api',
+      model: 'kcomp-9b',
+      label: 'ClassAI'
+    });
+
+    aiStore.init('?ai=https%3A%2F%2Fllm.example.org%2Fapi&aiModel=kcomp-9b&aiLabel=ClassAI');
+    expect(aiStore.isReadyForToolbar()).toBe(false);
+    expect(aiStore.getPendingUrlConfig()?.baseUrl).toBe('https://llm.example.org/api');
+
+    const confirmed = aiStore.confirmPendingUrlConfig();
+    expect(confirmed?.model).toBe('kcomp-9b');
+    expect(aiStore.isReadyForToolbar()).toBe(true);
+    expect(aiStore.getToken()).toBe('');
+  });
+});
+
+describe('AI Assistant — Deterministic Workspace Context Packer', () => {
+  it('packs board, wired modules, warnings, placed-module APIs, sketch, compiler diagnostics & serial tail', () => {
+    const bmpDrv = getDriverForComponent('bmp280', 'kcomp-avr', 'atmega328p');
+    expect(bmpDrv).not.toBeNull();
+
+    const packet = buildAiContextPacket({
+      derived: makeDerived(),
+      activeModules: [
+        {
+          instanceId: 'm1',
+          compId: 'bmp280',
+          name: 'BMP280',
+          interfaceName: 'I2C',
+          i2cAddr: '0x76',
+          powerRail: '3V3',
+          pins: { sda: 'A4', scl: 'A5' },
+          driver: bmpDrv,
+          driverL10n: null
+        }
+      ],
+      onboardEnabled: ['onboard_oled'],
+      codeProfile: 'kcomp-avr',
+      codeBlocks: [{ blockId: 'b1', type: 'timer', config: { intervalMs: 250 } }],
+      generatedSketch: '#include <kcomp_bmp280.h>\nvoid setup() {}\nvoid loop() {}',
+      skillPreset: 'beginner',
+      locale: 'de',
+      activeWorkspace: 'device',
+      projectName: 'Weather Station',
+      compileSnapshot: {
+        ok: false,
+        boardId: 'kcomp-v2',
+        codeProfile: 'kcomp-avr',
+        sourceCode: 'void loop() { foo(); }',
+        diagnostics: [{ severity: 'error', file: 'main.ino', line: 12, message: "'foo' was not declared" }],
+        timestampMs: Date.now()
+      },
+      serialLines: ['@KTEST I2C FOUND 0x76'],
+      customCode: 'void loop() { /* custom */ }',
+      selection: { hardware: true, apis: true, code: true, compiler: true, serial: true, customCode: true }
+    });
+
+    expect(packet.sectionsIncluded).toEqual(['hardware', 'apis', 'code', 'compiler', 'serial', 'customCode']);
+    expect(packet.systemInstruction).toContain('Deutsch');
+    expect(packet.systemInstruction).toContain('BEGINNER');
+    expect(packet.systemInstruction).toContain('READ-ONLY');
+    expect(packet.contextMarkdown).toContain('K-Comp V2');
+    expect(packet.contextMarkdown).toContain('BMP280');
+    expect(packet.contextMarkdown).toContain('kcomp_bmp280.h');
+    expect(packet.contextMarkdown).toContain('initBMP280');
+    expect(packet.contextMarkdown).toContain('Timer1 PWM');
+    expect(packet.contextMarkdown).toContain("'foo' was not declared");
+    expect(packet.contextMarkdown).toContain('@KTEST I2C FOUND 0x76');
+    expect(packet.contextMarkdown).toContain('/* custom */');
+    expect(packet.estimatedTokens).toBeGreaterThan(50);
+  });
+
+  it('adapts system instructions across Beginner, Intermediate, and Professional presets', () => {
+    expect(buildSystemInstruction('beginner', 'de')).toContain('Socratic coach');
+    expect(buildSystemInstruction('intermediate', 'en')).toContain('INTERMEDIATE');
+    expect(buildSystemInstruction('professional', 'sq')).toContain('Shqip');
+    expect(buildSystemInstruction('professional', 'en')).toContain('PROFESSIONAL');
+  });
+});
+
+describe('AI Assistant — HTTP Client, SSE Streaming & Thinking Filter', () => {
+  it('strips <think>...</think> blocks cleanly even when split across SSE chunks', () => {
+    const filter = createThinkingTagFilter();
+    const out = [
+      filter.push('<thi'),
+      filter.push('nk>internal reasoning'),
+      filter.push('</thi'),
+      filter.push('nk>\nFinal answer'),
+      filter.flush()
+    ].join('');
+    expect(out).toBe('Final answer');
+  });
+
+  it('probes /models directly under configured /api baseUrl with Bearer token', async () => {
+    let seenUrl = '';
+    let seenAuth = '';
+    const mockFetch: typeof fetch = async (input, init) => {
+      seenUrl = String(input);
+      seenAuth = (init?.headers as Record<string, string>)?.Authorization || '';
+      return new Response(JSON.stringify({ data: [{ id: 'model-a' }, { id: 'model-b' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    };
+
+    const res = await probeAiServer('https://llm.example.org/api/', 'tok-xyz', { fetchImpl: mockFetch });
+    expect(seenUrl).toBe('https://llm.example.org/api/models');
+    expect(seenAuth).toBe('Bearer tok-xyz');
+    expect(res.online).toBe(true);
+    expect(res.models).toEqual(['model-a', 'model-b']);
+  });
+
+  it('streams OpenAI SSE deltas and classifies HTTP 401 auth errors cleanly', async () => {
+    const encoder = new TextEncoder();
+    const sseBody = new ReadableStream({
+      start(ctrl) {
+        ctrl.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"<think>plan</think>Hello "}}]}\n\n'));
+        ctrl.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"K-Comp!"}}]}\n\n'));
+        ctrl.enqueue(encoder.encode('data: [DONE]\n\n'));
+        ctrl.close();
+      }
+    });
+
+    const deltas: string[] = [];
+    const okRes = await streamAiChatCompletion({
+      profile: { id: 'p1', label: 'Lab', baseUrl: 'https://llm.example.org/api', model: 'qwen-9b', stripThinking: true },
+      token: 'tok-1',
+      messages: [{ role: 'user', content: 'Hi' }],
+      fetchImpl: async () => new Response(sseBody, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      onDelta: (chunk) => deltas.push(chunk)
+    });
+    expect(okRes.ok).toBe(true);
+    expect(okRes.content).toBe('Hello K-Comp!');
+    expect(deltas.join('')).toBe('Hello K-Comp!');
+
+    const errRes = await streamAiChatCompletion({
+      profile: { id: 'p1', label: 'Lab', baseUrl: 'https://llm.example.org/api', model: 'qwen-9b' },
+      token: 'bad-tok',
+      messages: [{ role: 'user', content: 'Hi' }],
+      fetchImpl: async () => new Response('Unauthorized', { status: 401 })
+    });
+    expect(errRes.ok).toBe(false);
+    expect(errRes.error?.code).toBe('auth');
+  });
+});
+
+describe('AI Assistant — XSS-Safe Markdown Renderer', () => {
+  it('escapes raw HTML tags and renders fenced code blocks with copy buttons', () => {
+    const html = renderAssistantMarkdown('## Title\n<script>alert(1)</script>\n```cpp\ninitBMP280();\n```', 'Copy');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).toContain('data-ai-copy="initBMP280()%3B"');
+    expect(html).toContain('Copy');
+  });
+});

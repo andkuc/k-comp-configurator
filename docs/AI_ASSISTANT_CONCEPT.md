@@ -168,16 +168,21 @@ Ein Zero-Dependency-CLI-Skript generiert aus dem bestehenden SSOT (`src/boards/`
 
 ---
 
-## 6. Technische Klärungs-Checkliste (vor Implementierungsstart)
+## 6. Technische Rahmenbedingungen & Verifikations-Checkliste
 
-Vor Phase 1 müssen folgende **6 Punkte** mit dem Cluster-Betreiber geklärt werden:
+### 6.1 Geklärte Annahmen (Ziel-Architektur)
+- **OpenAI-kompatible REST-Schnittstelle (`openai-completions`):** `http-client.ts` hängt `/chat/completions` und `/models` direkt an die konfigurierte `baseUrl` an (kein hartcodiertes `/v1`), sodass sowohl Open-WebUI-Pfade (`.../api`) als auch Standard-Gateways (`.../v1`) ohne Umbau funktionieren. Authentifizierung via `Authorization: Bearer <token>`.
+- **Zielmodell-Klasse:** Kompakte lokale Open-Weight-Modelle (z. B. 9B-Klasse wie Qwen3.5-9B, `reasoning: false`, großes technisches Kontextfenster ~128k, ~8k Max-Output; später nahtlos gegen größere Modelle hinter demselben Preset austauschbar). Sicherheitshalber unterstützt der Client optionales Ausblenden/Filtern von `<think>...</think>`-Blöcken bzw. `reasoning_content`.
+- **RAG & System-Prompt:** Knowledge Base wird serverseitig an ein festes **Model-Preset** gekoppelt; ein serverseitiger System-Prompt ist setzbar und kann durch Client-Instruktionen ergänzt werden.
+- **Upload-Format & Kapazität:** Direkter `.md`-Upload unterstützt (ideal für chunk-sauberes Retrieval), großzügiges Speicherlimit (>> 2 MB Gesamtgröße des K-Comp-Exports), Dateien sollen beim Release-Update sauber ersetzbar sein.
+- **Zugriff:** Individuelle Schüler-Access-Tokens mit Zugriff auf das freigegebene Model-Preset.
 
-1. **API-Endpoint & Auth-Format:** Läuft vor Ollama z. B. Open WebUI, LiteLLM oder eine eigene Gateway-API? Exakter Chat-Pfad (`/v1/chat/completions` vs. `/api/chat/completions`), Modell-Liste (`/models`) und Auth-Header (`Authorization: Bearer <token>`).
-2. **CORS-Freigabe:** Kann der Reverse-Proxy explizit `Access-Control-Allow-Origin` (für die gehostete Configurator-URL + `http://localhost:5173`) inkl. `Authorization`-Header und `OPTIONS`-Preflight freischalten?
-3. **Modell, Kontextfenster & Parallelität:** Konkretes Modell (z. B. `qwen2.5-coder:14b`, `gemma3:12b`, `llama3.1:8b`), eingestelltes `num_ctx` (8k / 16k / 32k) und maximale Parallelität (`OLLAMA_NUM_PARALLEL`) für Klassenbetrieb.
-4. **RAG-Aktivierung via API:** Erfolgt der Zugriff auf die hochgeladene Wissensbasis über ein festes **Model-Preset** (z. B. `model: "kcomp-assistant"`) oder über zusätzliche Felder im Request-Body (`collections` / `files`)?
-5. **System-Prompt-Verhalten:** Überschreibt eine vom Client gesendete `system`-Message den serverseitigen System-Prompt, oder wird sie ergänzt? *(Falls sie überschreibt, hängt `http-client.ts` den Live-Kontext stattdessen sauber als markierten Kontext-Block an die User-Message an.)*
-6. **Upload-Format & Limits:** Akzeptiert das Lehrer-Upload-Interface `.md`-Dateien direkt (bevorzugt) und gibt es Datei-/Größenlimits pro Knowledge Base?
+### 6.2 Noch live zu verifizieren (vor Produktiv-Einsatz von Phase 1)
+- [ ] **CORS aktiv am Reverse-Proxy / Open WebUI freischalten & testen:** Aktuell blockiert der `OPTIONS`-Preflight auf `/api/models` mit HTTP `400` (fehlender `Access-Control-Allow-Origin`-Header). Für Produktivbetrieb muss `CORS_ALLOW_ORIGIN` in Open WebUI bzw. am Reverse-Proxy die Configurator-Origin(s) + `Authorization, Content-Type` und `OPTIONS` → `204` zulassen.
+  - *Temporärer lokaler Test-Workaround (nur `npm run dev`):* Über `VITE_DEV_AI_PROXY_TARGET=https://<llm-host>/api` in der git-ignorierten `.env.local` stellt `vite.config.ts` den Same-Origin-Proxy `/_dev-ai` bereit (0 KB Auswirkung auf den Produktiv-Build). Nach produktiver CORS-Freigabe wird wieder direkt die HTTPS-Base-URL genutzt.
+- [ ] **Ungepuffertes SSE-Streaming testen:** Prüfen, ob `"stream": true` durch den Reverse-Proxy (z. B. `proxy_buffering off`) tatsächlich inkrementell im Browser ankommt und nicht erst am Ende gepuffert ausgeliefert wird.
+- [ ] **Schüler-Token-Smoke-Test:** Mit einem echten **Schüler-Token** (nicht nur Admin/Lehrer) prüfen, ob `GET <baseUrl>/models`, `POST <baseUrl>/chat/completions` auf das Model-Preset, serverseitiges RAG über die API sowie die System-Prompt-Ergänzung (statt Überschreibung) wie erwartet greifen.
+- [ ] **Re-Upload-Verhalten prüfen:** Beim Hochladen einer aktualisierten `.md`-Datei testen, ob alte Chunks ersetzt werden (keine v1/v2-Duplikate in der Collection).
 
 ---
 

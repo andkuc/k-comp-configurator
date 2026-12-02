@@ -27,14 +27,17 @@ const LEGACY_NON_STRICT_FILES = new Set([]);
 const HEADLESS_LAYERS = new Set(['types', 'boards', 'catalog', 'store', 'services', 'core']);
 const LEGACY_DOM_IN_CORE_FILES = new Set([]);
 
-// Strict dependency boundaries: lower domain/data layers must NEVER import UI or Workspaces.
+// Strict dependency boundaries: lower domain/data layers must NEVER import UI or Workspaces,
+// and NO core/UI/workspace layer may ever import optional extensions (clean-eject guarantee).
 const FORBIDDEN_LAYER_DEPS = {
-  types: new Set(['boards', 'catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui']),
-  boards: new Set(['catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui']),
-  catalog: new Set(['boards', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui']),
-  services: new Set(['core', 'store', 'i18n', 'workspaces', 'ui']),
-  core: new Set(['workspaces', 'ui']),
-  store: new Set(['workspaces', 'ui'])
+  types: new Set(['boards', 'catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
+  boards: new Set(['catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
+  catalog: new Set(['boards', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
+  services: new Set(['core', 'store', 'i18n', 'workspaces', 'ui', 'extensions']),
+  core: new Set(['workspaces', 'ui', 'extensions']),
+  store: new Set(['workspaces', 'ui', 'extensions']),
+  ui: new Set(['extensions']),
+  workspaces: new Set(['extensions'])
 };
 
 function walkTsFiles(dir, out = []) {

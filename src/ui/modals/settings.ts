@@ -14,6 +14,7 @@ import {
   type FeatureKey,
   type NamedSkillPreset
 } from '../../store/settings';
+import { appBus } from '../../store/bus';
 import { t } from '../../i18n/index';
 
 interface PresetCardMeta {
@@ -261,6 +262,7 @@ export function renderSettingsModalBody(): void {
     <div class="settings-groups-wrap">
       ${groupsHtml}
       ${compilerHtml}
+      <div id="settingsExtensionSlots" class="settings-extension-slots"></div>
     </div>
     <div class="settings-foot-row">
       <span class="settings-foot-note">${escapeHtml(t('settings.autoSavedNote'))}</span>
@@ -358,6 +360,11 @@ export function renderSettingsModalBody(): void {
     settingsStore.applyPreset(DEFAULT_SKILL_PRESET);
     renderSettingsModalBody();
   });
+
+  const extSlots = body.querySelector<HTMLElement>('#settingsExtensionSlots');
+  if (extSlots) {
+    appBus.emit('settings:renderExtensions', { container: extSlots });
+  }
 }
 
 export function openSettingsModal(): void {

@@ -320,6 +320,14 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
       lastCompileResult = result;
       compileActive = false;
       compileAbortController = null;
+      appBus.emit('device:compileResult', {
+        ok: result.ok,
+        boardId: targetBoard.id,
+        codeProfile: state.codeProfile,
+        sourceCode: req.files[0]?.content || '',
+        diagnostics: result.diagnostics,
+        ...(result.error ? { error: result.error } : {})
+      });
 
       if (result.ok) {
         const memNote = result.memory

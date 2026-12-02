@@ -19,6 +19,7 @@
     "check:arch": "node scripts/check-boundaries.mjs",
     "pack:sync": "node scripts/sync-manifest.mjs",
     "pack:inspect": "node scripts/inspect-pack.mjs",
+    "docs:export-rag": "node scripts/export-rag-docs.mjs",
     "i18n:check": "node scripts/i18n-tool.mjs check",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -61,6 +61,15 @@ export interface AppEventMap {
   'modal:openSettings': void;
   'modal:updateInfoDocLink': { def: ComponentDef };
   'preset:load': { presetId: string };
+  'settings:renderExtensions': { container: unknown };
+  'device:compileResult': {
+    ok: boolean;
+    boardId: string;
+    codeProfile: string;
+    sourceCode: string;
+    diagnostics: ReadonlyArray<{ severity: string; file: string; line: number; message: string }>;
+    error?: string;
+  };
 }
 
 export interface AppCommandMap {

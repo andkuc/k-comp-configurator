@@ -4,6 +4,7 @@ dist/
 .vite/
 coverage/
 dist-snapshots/
+dist-rag/
 k-comp-configurator-*.zip
 *.tsbuildinfo
 

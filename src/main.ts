@@ -252,6 +252,9 @@ async function init(): Promise<void> {
         onAction: () => { void activateWorkspace('device'); }
       });
     }
+    if (import.meta.env.VITE_ENABLE_AI_ASSISTANT !== 'false') {
+      void import('./extensions/ai-assistant').then((m) => m.mountAiAssistant());
+    }
     state.repoDocsPromise = discoverRepoDocumentationPdfs();
   } catch (err: any) {
     console.error('K-Comp Configurator init failed:', err);

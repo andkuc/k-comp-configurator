@@ -3,7 +3,7 @@
 // Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs & i18n-tool.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -24,6 +24,12 @@ import {
   setI18nKey,
   unescapeSingleQuoted
 } from './i18n-tool.mjs';
+import {
+  exportRagDocs,
+  htmlToMarkdown,
+  loadBoardProfiles,
+  loadPatternSpecs
+} from './export-rag-docs.mjs';
 
 test('inspect-pack: verifies installed kcomp-avr-v2 lockfile and summary', () => {
   const lock = verifyPackLock('kcomp-avr-v2');
@@ -130,4 +136,76 @@ test('i18n-tool: atomic set, update, escaping, placeholder check & remove work c
 test('i18n-tool: escape/unescape roundtrip preserves quotes, backslashes, and newlines', () => {
   const raw = "Board's path C:\\tmp\\test\nLine 2";
   assert.equal(unescapeSingleQuoted(escapeSingleQuoted(raw)), raw);
+});
+
+test('export-rag-docs: htmlToMarkdown converts headings, tables, lists, entities, and code blocks cleanly', () => {
+  const html =
+    '<h3>Sensor &amp; Pegel</h3><p>Spannung: <strong>3.3 V</strong> (&plusmn;5%)</p>' +
+    '<ul><li>Pin <code>SDA</code></li><li>Pin <code>SCL</code></li></ul>' +
+    '<table><tr><th>Pin</th><th>Wert</th></tr><tr><td><code>A4</code></td><td><code>&lt;SDA&gt;</code></td></tr></table>' +
+    '<pre><code class="language-cpp">if (x &lt; 10) {\n  run();\n}</code></pre>';
+  const md = htmlToMarkdown(html);
+  assert.match(md, /#### Sensor & Pegel/);
+  assert.match(md, /\*\*3\.3 V\*\* \(±5%\)/);
+  assert.match(md, /- Pin `SDA`/);
+  assert.match(md, /\| Pin \| Wert \|/);
+  assert.match(md, /\| `A4` \| `<SDA>` \|/);
+  assert.match(md, /```cpp\nif \(x < 10\) \{\n  run\(\);\n\}\n```/);
+});
+
+test('export-rag-docs: exports full structured & flat German RAG bundles from SSOT with zero Arduino mentions', () => {
+  const boards = loadBoardProfiles();
+  assert.ok(boards.length >= 2);
+  const patterns = loadPatternSpecs();
+  assert.equal(patterns.length, 23);
+
+  const dir = mkdtempSync(join(tmpdir(), 'kcomp-rag-test-'));
+  try {
+    const structuredOut = join(dir, 'structured');
+    const { manifest } = exportRagDocs({ lang: 'de', outDir: structuredOut, flat: false });
+    assert.equal(manifest.schema, 'kcomp-rag-export/1');
+    assert.equal(manifest.locale, 'de');
+    assert.equal(manifest.lockVerified, true);
+    assert.equal(manifest.counts.patterns, 23);
+    assert.ok(manifest.counts.boards >= 2);
+    assert.ok(manifest.counts.markdownFiles >= 70);
+
+    assert.equal(existsSync(join(structuredOut, '01-boards/01-board-kcomp-v2.md')), true);
+    assert.equal(existsSync(join(structuredOut, '01-boards/01-board-esp32-s3-devkit.md')), true);
+    assert.equal(existsSync(join(structuredOut, '02-catalog-overview.md')), true);
+    assert.equal(existsSync(join(structuredOut, '03-modules/03-module-bmp280.md')), true);
+    assert.equal(existsSync(join(structuredOut, '04-structure-patterns/04-pattern-timer.md')), true);
+    assert.equal(existsSync(join(structuredOut, '05-troubleshooting-and-selftest.md')), true);
+    assert.equal(existsSync(join(structuredOut, 'SYSTEM_PROMPT.txt')), true);
+    assert.equal(existsSync(join(structuredOut, '00-rag-manifest.json')), true);
+
+    const bmpMd = readFileSync(join(structuredOut, '03-modules/03-module-bmp280.md'), 'utf-8');
+    assert.match(bmpMd, /kcomp_bmp280\.h/);
+    assert.match(bmpMd, /`#include <kcomp_bmp280\.h>`/);
+    assert.match(bmpMd, /initBMP280/);
+    assert.match(bmpMd, /0x76/);
+    assert.match(bmpMd, /BMP280_ADDR_DEFAULT/);
+    assert.doesNotMatch(bmpMd, /<span\b/i);
+    assert.doesNotMatch(bmpMd, /<svg\b/i);
+
+    const timerMd = readFileSync(join(structuredOut, '04-structure-patterns/04-pattern-timer.md'), 'utf-8');
+    assert.match(timerMd, /millis\(\)/);
+    assert.match(timerMd, /Anti-Pattern/);
+
+    // Hygiene check across every exported markdown file
+    for (const f of manifest.files) {
+      const txt = readFileSync(join(structuredOut, f.path), 'utf-8');
+      assert.doesNotMatch(txt, /\bArduino\b/i, `Found forbidden Arduino mention in ${f.path}`);
+      assert.doesNotMatch(txt, /<span\s+class="tok-/i, `Found leaked syntax-highlight span in ${f.path}`);
+    }
+
+    // Flat mode puts all .md files directly in the output directory
+    const flatOut = join(dir, 'flat');
+    const flatRes = exportRagDocs({ lang: 'de', outDir: flatOut, flat: true });
+    assert.equal(flatRes.manifest.counts.markdownFiles, manifest.counts.markdownFiles);
+    assert.equal(existsSync(join(flatOut, '03-module-bmp280.md')), true);
+    assert.equal(existsSync(join(flatOut, '04-pattern-timer.md')), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
