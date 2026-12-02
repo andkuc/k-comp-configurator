@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wire Layer Orchestrator & Public Barrel (Rendering, Drag-to-Rewire, Net Highlighting & Pin Flags)
-import { state, $, isLightTheme, getNetMeta } from '../../core/state';
+import { state, isLightTheme, getNetMeta } from '../../core/state';
+import { $ } from '../dom-utils';
 import { computeUartAssignments } from '../../core/hardware';
 import { allocateBreadboardRails } from '../../core/breadboard';
 import { allocateCarrierBreadboardConnections, type CarrierHoleAssignment } from '../../core/carrier-breadboard';

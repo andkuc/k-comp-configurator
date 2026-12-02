@@ -1,34 +1,36 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Library API & Functions Browser (Onboard A-Z -> External A-Z, Strict Accordion, Resizable Split)
-import { state, $, escapeHtml, showToast, saveLayoutPrefs } from '../core/state';
+import { state, escapeHtml } from '../core/state';
+import { $, showToast } from './dom-utils';
+import { saveLayoutPrefs } from './chrome-prefs';
 import { getCompDef, getDisplayLabel, computeDipStates } from '../core/hardware';
 import { hasBlockType } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
 import { getCachedLibraryApi, loadLibraryApiData } from '../catalog/lazy-data';
 import {
-  KCOMP_AVR_V2_PACK,
-  getCachedDriverPackL10n,
-  getDriverById,
-  getDriverForComponent,
-  getDriverPackForProfile,
-  loadDriverPackL10n,
-  resolveDriverPdfLink
+  KCOMP_AVR_V2_PACK, getCachedDriverPackL10n, getDriverById, getDriverForComponent,
+  getDriverPackForProfile, loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
 import { getActiveBoard } from '../boards';
 import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
 import { appBus } from '../store/bus';
+import type { BoardOnboardPeripheral, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
 
-function mapDriverPhaseToUiPhase(phase) {
+interface ApiBrowserEntry {
+  key: string; group: 'onboard' | 'external'; title: string; sub: string; header: string; verified: boolean;
+  macros: string[]; fields: string[]; functions: Array<{ sig: string; call: string; phase?: string; desc?: Record<string, string | undefined> }>;
+  loopContract: DriverLoopContract | null; pdfLink: { url: string; filename: string } | null;
+}
+function mapDriverPhaseToUiPhase(phase: string): string {
   if (phase === 'init' || phase === 'callback') return 'setup';
   if (phase === 'update' || phase === 'read') return 'loop';
-  if (phase === 'config') return 'config';
-  return 'output';
+  return phase === 'config' ? 'config' : 'output';
 }
 
-function extractStructFields(driver) {
-  const fields = [];
+function extractStructFields(driver: DriverSpec): string[] {
+  const fields: string[] = [];
   for (const tp of (driver.api?.types || [])) {
     if (tp.kind !== 'struct' || !Array.isArray(tp.fields)) continue;
     for (const raw of tp.fields) {
@@ -39,7 +41,7 @@ function extractStructFields(driver) {
   return fields;
 }
 
-function resolvePackApiEntry(compKey, board, profileId, lang) {
+function resolvePackApiEntry(compKey: string, board: BoardProfile, profileId: CodeProfileId, lang: string) {
   const activePack = getDriverPackForProfile(profileId, board.mcu);
   const pack = activePack || (profileId === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
   if (!pack) return null;
@@ -81,7 +83,7 @@ function resolvePackApiEntry(compKey, board, profileId, lang) {
   };
 }
 
-function buildLoopCadenceBadgeHtml(loopContract) {
+function buildLoopCadenceBadgeHtml(loopContract: DriverLoopContract | null | undefined): string {
   if (!loopContract || !loopContract.required || !loopContract.updateFn || !loopContract.maxPeriodMs) {
     return '';
   }
@@ -89,16 +91,16 @@ function buildLoopCadenceBadgeHtml(loopContract) {
   return `<span class="api-compat-badge is-beta" title="${escapeHtml(lbl)}">⏱ ${escapeHtml(lbl)}</span>`;
 }
 
-function getLocalizedDesc(descObj) {
+function getLocalizedDesc(descObj: Record<string, string | undefined> | null | undefined): string {
   if (!descObj) return '';
   const lang = getLocale();
   return descObj[lang] || descObj.en || '';
 }
 
-function extractSigParamNames(sig) {
+function extractSigParamNames(sig: string): string[] {
   const m = String(sig || '').match(/\(([^)]*)\)/);
   if (!m) return [];
-  const names = [];
+  const names: string[] = [];
   for (const raw of m[1].split(',')) {
     const clean = raw.replace(/=[\s\S]*$/, '').replace(/\[[\s\S]*\]$/, '').trim();
     if (!clean || clean === 'void') continue;
@@ -113,7 +115,7 @@ function extractSigParamNames(sig) {
 
 // Formats API description text so constants, variables/params, pins, functions, types & hex values
 // render in the same monospace font and syntax-highlighting palette as the Code window.
-export function formatApiDescription(text, sig, entry) {
+export function formatApiDescription(text: string, sig: string, entry?: { fields?: string[]; macros?: string[] } | null): string {
   if (!text) return '';
   const sigParams = new Set(extractSigParamNames(sig));
   const structFields = new Set((entry && entry.fields) ? entry.fields : []);
@@ -202,11 +204,11 @@ export function formatApiDescription(text, sig, entry) {
   return out;
 }
 
-function resolveActiveApiEntries() {
+function resolveActiveApiEntries(): ApiBrowserEntry[] {
   const LIBRARY_API = getCachedLibraryApi();
   if (!LIBRARY_API) return [];
   const dipStates = computeDipStates();
-  const isOnboardActive = (ob) => {
+  const isOnboardActive = (ob: BoardOnboardPeripheral): boolean => {
     if (!state.onboard[ob.id]) return false;
     const dip = ob.dip ? dipStates.find((d) => d.id === ob.dip) : null;
     return !dip || dip.on;
@@ -214,12 +216,12 @@ function resolveActiveApiEntries() {
 
   const showAll = !!state.apiShowAll;
   const loc = getLocale();
-  const byTitleAlpha = (a, b) => a.title.localeCompare(b.title, loc, { sensitivity: 'base', numeric: true });
+  const byTitleAlpha = (a: ApiBrowserEntry, b: ApiBrowserEntry): number => a.title.localeCompare(b.title, loc, { sensitivity: 'base', numeric: true });
 
   // 1. Onboard Peripherals FIRST (sorted A-Z by localized title)
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
-  const obEntries = [];
+  const obEntries: ApiBrowserEntry[] = [];
   const obSource = board.onboardPeripherals || [];
   for (const ob of obSource) {
     if (!showAll && !isOnboardActive(ob)) continue;
@@ -228,17 +230,17 @@ function resolveActiveApiEntries() {
     if (!packHit && !api) continue;
     const hdr = packHit
       ? packHit.header
-      : ((ob.id === 'onboard_oled' && state.oledPaged && api.headerPaged) ? api.headerPaged : api.header);
+      : ((ob.id === 'onboard_oled' && state.oledPaged && api?.headerPaged) ? api.headerPaged : (api?.header || ''));
     obEntries.push({
       key: ob.id,
       group: 'onboard',
       title: tOnboard(ob, 'name'),
       sub: ob.pinInfo || '',
       header: hdr,
-      verified: packHit ? packHit.verified : api.verified !== false,
-      macros: packHit ? packHit.macros : (api.macros || []),
-      fields: packHit ? packHit.fields : (api.fields || []),
-      functions: packHit ? packHit.functions : (api.functions || []),
+      verified: packHit ? packHit.verified : api?.verified !== false,
+      macros: packHit ? packHit.macros : (api?.macros || []),
+      fields: packHit ? packHit.fields : (api?.fields || []),
+      functions: packHit ? packHit.functions : (api?.functions || []),
       loopContract: packHit?.loopContract || null,
       pdfLink: packHit?.pdfLink || null
     });
@@ -252,11 +254,11 @@ function resolveActiveApiEntries() {
           group: 'onboard',
           title: t('cb.kcomp_oled_grid.name'),
           sub: 'OLED 0.96"',
-          header: gridPack ? gridPack.header : gridApi.header,
+          header: gridPack ? gridPack.header : (gridApi?.header || ''),
           verified: gridPack ? gridPack.verified : true,
-          macros: gridPack ? gridPack.macros : (gridApi.macros || []),
-          fields: gridPack ? gridPack.fields : (gridApi.fields || []),
-          functions: gridPack ? gridPack.functions : (gridApi.functions || []),
+          macros: gridPack ? gridPack.macros : (gridApi?.macros || []),
+          fields: gridPack ? gridPack.fields : (gridApi?.fields || []),
+          functions: gridPack ? gridPack.functions : (gridApi?.functions || []),
           loopContract: gridPack?.loopContract || null,
           pdfLink: gridPack?.pdfLink || null
         });
@@ -266,11 +268,11 @@ function resolveActiveApiEntries() {
   obEntries.sort(byTitleAlpha);
 
   // 2. External Modules SECOND (sorted A-Z by localized title)
-  const extEntries = [];
-  const seenComp = new Set();
-  const extList = showAll
+  const extEntries: ApiBrowserEntry[] = [];
+  const seenComp = new Set<string>();
+  const extList: ComponentDef[] = showAll
     ? (state.catalog?.components || [])
-    : (state.active || []).map((i) => getCompDef(i.compId)).filter(Boolean);
+    : (state.active || []).map((i) => getCompDef(i.compId)).filter((d): d is ComponentDef => Boolean(d));
 
   for (const def of extList) {
     if (seenComp.has(def.id)) continue;
@@ -283,11 +285,11 @@ function resolveActiveApiEntries() {
       group: 'external',
       title: getDisplayLabel(def),
       sub: def.name,
-      header: packHit ? packHit.header : api.header,
-      verified: packHit ? packHit.verified : api.verified !== false,
-      macros: packHit ? packHit.macros : (api.macros || []),
-      fields: packHit ? packHit.fields : (api.fields || []),
-      functions: packHit ? packHit.functions : (api.functions || []),
+      header: packHit ? packHit.header : (api?.header || ''),
+      verified: packHit ? packHit.verified : api?.verified !== false,
+      macros: packHit ? packHit.macros : (api?.macros || []),
+      fields: packHit ? packHit.fields : (api?.fields || []),
+      functions: packHit ? packHit.functions : (api?.functions || []),
       loopContract: packHit?.loopContract || null,
       pdfLink: packHit?.pdfLink || null
     });
@@ -297,7 +299,7 @@ function resolveActiveApiEntries() {
   return [...obEntries, ...extEntries];
 }
 
-async function copyTextWithFeedback(text, btnEl, toastLabel) {
+async function copyTextWithFeedback(text: string, btnEl: HTMLElement | null, toastLabel: string): Promise<void> {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -383,7 +385,7 @@ export function renderApiBrowserUI() {
   const q = (state.apiSearch || '').trim().toLowerCase();
   const entries = resolveActiveApiEntries();
 
-  const filtered = entries.map((e) => {
+  const filtered: ApiBrowserEntry[] = entries.map((e): ApiBrowserEntry | null => {
     if (!q) return e;
     const headMatch = `${e.title} ${e.sub} ${e.header}`.toLowerCase().includes(q);
     const matchedFns = headMatch
@@ -397,14 +399,14 @@ export function renderApiBrowserUI() {
       : e.fields.filter((fl) => fl.toLowerCase().includes(q));
     if (!matchedFns.length && !matchedMacros.length && !matchedFields.length) return null;
     return { ...e, functions: matchedFns, macros: matchedMacros, fields: matchedFields };
-  }).filter(Boolean);
+  }).filter((e): e is ApiBrowserEntry => e !== null);
 
   // Strict single-open accordion: none expanded by default (state.apiExpandedKey === null)
   if (state.apiExpandedKey && !filtered.some((e) => e.key === state.apiExpandedKey)) {
     state.apiExpandedKey = null;
   }
 
-  const renderGroup = (grpKey, items) => {
+  const renderGroup = (grpKey: string, items: ApiBrowserEntry[]): string => {
     if (!items.length) return '';
     const cards = items.map((e) => {
       const isOpen = state.apiExpandedKey === e.key;
@@ -510,8 +512,8 @@ export function renderApiBrowserUI() {
   });
 
   // Strict single-open accordion + bidirectional hardware spotlight on hover/open
-  drawer.querySelectorAll('[data-api-toggle]').forEach((head) => {
-    const key = head.dataset.apiToggle;
+  drawer.querySelectorAll('[data-api-toggle]').forEach((head: HTMLElement) => {
+    const key = head.dataset.apiToggle || '';
     head.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: key }));
     head.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
     head.addEventListener('click', (ev: any) => {
@@ -531,29 +533,29 @@ export function renderApiBrowserUI() {
     });
   });
 
-  drawer.querySelectorAll('[data-api-inc]').forEach((btnInc) => {
+  drawer.querySelectorAll('[data-api-inc]').forEach((btnInc: HTMLElement) => {
     btnInc.addEventListener('click', (ev: any) => {
       ev.stopPropagation();
-      const inc = btnInc.dataset.apiInc;
-      copyTextWithFeedback(inc, btnInc, inc);
+      const inc = btnInc.dataset.apiInc || '';
+      void copyTextWithFeedback(inc, btnInc, inc);
     });
   });
 
   const entryMap = new Map(filtered.map((e) => [e.key, e]));
-  drawer.querySelectorAll('[data-api-copy-key]').forEach((row) => {
+  drawer.querySelectorAll('[data-api-copy-key]').forEach((row: HTMLElement) => {
     row.addEventListener('click', () => {
-      const ent = entryMap.get(row.dataset.apiCopyKey);
-      const fn = ent && ent.functions[parseInt(row.dataset.apiFnIdx, 10)];
+      const ent = entryMap.get(row.dataset.apiCopyKey || '');
+      const fn = ent && ent.functions[parseInt(row.dataset.apiFnIdx || '', 10)];
       if (!fn) return;
       const shortName = fn.sig.split('(')[0].trim().split(/\s+/).pop() + '()';
-      copyTextWithFeedback(fn.call, row, shortName);
+      void copyTextWithFeedback(fn.call, row, shortName);
     });
   });
 
-  drawer.querySelectorAll('[data-api-macro]').forEach((chip) => {
+  drawer.querySelectorAll('[data-api-macro]').forEach((chip: HTMLElement) => {
     chip.addEventListener('click', () => {
-      const mac = chip.dataset.apiMacro;
-      copyTextWithFeedback(mac, chip, mac);
+      const mac = chip.dataset.apiMacro || '';
+      void copyTextWithFeedback(mac, chip, mac);
     });
   });
 }
@@ -615,7 +617,7 @@ export function bindApiBrowserEvents() {
 
 // Reusable expandable library reference card (functions, struct fields, #define macros & #include)
 // Used inside the Component Info popup with identical formatting & click-to-copy behavior as ƒx API
-export function buildComponentApiCardHtml(compKey) {
+export function buildComponentApiCardHtml(compKey: string): string {
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
@@ -632,21 +634,17 @@ export function buildComponentApiCardHtml(compKey) {
 
   const entry = {
     key: compKey,
-    header: packHit ? packHit.header : (api.header || ''),
-    verified: packHit ? packHit.verified : api.verified !== false,
-    macros: packHit ? packHit.macros : (api.macros || []),
-    fields: packHit ? packHit.fields : (api.fields || []),
-    functions: packHit ? packHit.functions : (api.functions || []),
+    header: packHit ? packHit.header : (api?.header || ''),
+    verified: packHit ? packHit.verified : api?.verified !== false,
+    macros: packHit ? packHit.macros : (api?.macros || []),
+    fields: packHit ? packHit.fields : (api?.fields || []),
+    functions: packHit ? packHit.functions : (api?.functions || []),
     loopContract: packHit?.loopContract || null
   };
   const isStdHeader = entry.header.endsWith('.h');
   const includeStmt = isStdHeader ? `#include <${entry.header}>` : '';
 
-  const fnsHtml = entry.functions.map((f, idx) => `
-    <button type="button"
-            class="api-fn-row"
-            data-info-api-fn="${idx}"
-            title="${escapeHtml(t('api.clickCopyHint'))}">
+  const fnsHtml = entry.functions.map((f, idx) => `<button type="button" class="api-fn-row" data-info-api-fn="${idx}" title="${escapeHtml(t('api.clickCopyHint'))}">
       <div class="api-fn-top">
         <span class="api-phase api-phase-${escapeHtml(f.phase || 'output')}">${escapeHtml(t(`api.phase.${f.phase || 'output'}`))}</span>
         <code class="api-fn-sig">${highlightCppSignature(f.sig)}</code>
@@ -691,7 +689,7 @@ export function buildComponentApiCardHtml(compKey) {
     </div>`;
 }
 
-export function bindComponentApiCardEvents(containerEl, compKey) {
+export function bindComponentApiCardEvents(containerEl: HTMLElement | null, compKey: string): void {
   if (!containerEl) return;
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
@@ -708,6 +706,7 @@ export function bindComponentApiCardEvents(containerEl, compKey) {
   const caret = card.querySelector('.api-caret');
 
   const toggleCard = () => {
+    if (!body) return;
     const willOpen = body.classList.contains('hidden');
     body.classList.toggle('hidden', !willOpen);
     card.classList.toggle('is-open', willOpen);
@@ -732,28 +731,28 @@ export function bindComponentApiCardEvents(containerEl, compKey) {
     });
   }
 
-  card.querySelectorAll('[data-info-api-inc]').forEach((btnInc) => {
+  card.querySelectorAll<HTMLElement>('[data-info-api-inc]').forEach((btnInc) => {
     btnInc.addEventListener('click', (ev: any) => {
       ev.stopPropagation();
-      const inc = btnInc.dataset.infoApiInc;
-      copyTextWithFeedback(inc, btnInc, inc);
+      const inc = btnInc.dataset.infoApiInc || '';
+      void copyTextWithFeedback(inc, btnInc, inc);
     });
   });
 
-  const fns = (packHit ? packHit.functions : api.functions) || [];
-  card.querySelectorAll('[data-info-api-fn]').forEach((row) => {
+  const fns = (packHit ? packHit.functions : api?.functions) || [];
+  card.querySelectorAll<HTMLElement>('[data-info-api-fn]').forEach((row) => {
     row.addEventListener('click', () => {
-      const fn = fns[parseInt(row.dataset.infoApiFn, 10)];
+      const fn = fns[parseInt(row.dataset.infoApiFn || '', 10)];
       if (!fn) return;
       const shortName = fn.sig.split('(')[0].trim().split(/\s+/).pop() + '()';
-      copyTextWithFeedback(fn.call, row, shortName);
+      void copyTextWithFeedback(fn.call, row, shortName);
     });
   });
 
-  card.querySelectorAll('[data-info-api-macro]').forEach((chip) => {
+  card.querySelectorAll<HTMLElement>('[data-info-api-macro]').forEach((chip) => {
     chip.addEventListener('click', () => {
-      const mac = chip.dataset.infoApiMacro;
-      copyTextWithFeedback(mac, chip, mac);
+      const mac = chip.dataset.infoApiMacro || '';
+      void copyTextWithFeedback(mac, chip, mac);
     });
   });
 }

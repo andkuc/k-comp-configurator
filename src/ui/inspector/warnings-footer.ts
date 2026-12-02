@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Footer Resource Gauges (SRAM / 5V USB Current), Clickable Warnings Bar & Canvas Tooltips
-import { state, $, escapeHtml, formatRamAmount } from '../../core/state';
+import { state, escapeHtml, formatRamAmount } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   getExternalPinClaims,
   getOnboardPinUsage,

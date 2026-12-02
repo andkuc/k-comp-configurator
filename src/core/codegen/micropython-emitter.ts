@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Idiomatic ESP32-S3 MicroPython CodeEmitter (machine.Pin / I2C / ADC / PWM / UART + neopixel / network)
+// Pure Headless ESP32-S3 MicroPython CodeEmitter (Zero Global State)
 import { APP_VERSION } from '../constants';
-import { getActiveOnboardDefs, state } from '../state';
-import { computeUartAssignments, countActiveByCompId, getCompDef } from '../hardware';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, UartAssignment } from '../../types';
 import { emitPythonPatterns } from './patterns/python';
 import { highlightPythonCode } from './python-highlighter';
@@ -33,8 +31,10 @@ interface I2cExpectedDevice {
 }
 
 function buildMicroPythonModel(ctx: SketchContext): SketchModel {
-  const { board, activeProfile, hints, blocks, projTitle, isOnboardActive, patternCtx } = ctx;
-  const activeOnboards = getActiveOnboardDefs();
+  const { board, hardware, activeProfile, hints, blocks, projTitle, isOnboardActive, patternCtx } = ctx;
+  const activeOnboards = hardware.onboardDefs;
+  const getCompDef = (compId: string): ComponentDef | undefined => hardware.componentDefs.get(compId);
+  const countActiveByCompId = (compId: string): number => hardware.activeCountsByCompId.get(compId) || 0;
 
   const machineImports = new Set<string>();
   const stdImports = new Set<string>(['time']);
@@ -76,7 +76,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
   pat.pythonMeta.stdImports.forEach((m) => stdImports.add(m));
 
   const hasAnyI2c =
-    pat.pythonMeta.needsI2c || state.active.some((inst) => getCompDef(inst.compId)?.interface === 'I2C');
+    pat.pythonMeta.needsI2c || hardware.active.some((inst) => getCompDef(inst.compId)?.interface === 'I2C');
   if (hasAnyI2c && board.defaultI2cPins) {
     const sdaPin = board.pins[board.defaultI2cPins.sda]?.pinNum || board.defaultI2cPins.sda;
     const sclPin = board.pins[board.defaultI2cPins.scl]?.pinNum || board.defaultI2cPins.scl;
@@ -90,7 +90,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
 
   // 3. External modules
   const seenCounts: Record<string, number> = {};
-  const uartAssigns = computeUartAssignments();
+  const uartAssigns = hardware.uartAssignments;
 
   const emitOptionalPins = (def: ComponentDef, inst: ActiveComponentInstance, constBase: string, varBase: string, hwId: string): void => {
     for (const p of def.pins) {
@@ -109,7 +109,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
     }
   };
 
-  for (const inst of state.active) {
+  for (const inst of hardware.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
     seenCounts[inst.compId] = (seenCounts[inst.compId] || 0) + 1;

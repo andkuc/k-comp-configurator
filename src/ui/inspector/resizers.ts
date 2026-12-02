@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Left Sidebar & Right Inspector Resizable Splitters with Persisted Collapse State
-import { state, $, applyPanelCollapseState, saveLayoutPrefs } from '../../core/state';
+import { state } from '../../core/state';
+import { $ } from '../dom-utils';
+import { applyPanelCollapseState, saveLayoutPrefs } from '../chrome-prefs';
 import { appBus } from '../../store/bus';
 
 function getCssPxVar(name: string, fallback: number): number {

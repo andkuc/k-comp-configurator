@@ -3,8 +3,6 @@
 // Deutsch (DE) locale dictionary — K-Comp V2
 import deComponents from './de-components';
 
-import blockGuides from './block-guides-de';
-
 import type { LocaleDefinition } from '../types';
 
 const locale: LocaleDefinition = {
@@ -364,9 +362,6 @@ const locale: LocaleDefinition = {
     'cb.btnHintsTitle': 'Hilfreiche TODO-Kommentare und Strukturhinweise im .ino-Code ein-/ausblenden',
     'cb.dropHint': 'Auf „+ Muster“ klicken, um Struktur-Muster auszuwählen…',
     'cb.editTitle': 'Muster-Parameter anpassen',
-    'cb.group.flow': 'Programmablauf',
-    'cb.group.time': 'Zeitsteuerung (ohne delay)',
-    'cb.group.hw': 'Hardware-Struktur',
     'cb.group.structure': 'Programmstruktur & Ablauf',
     'cb.group.timing': 'Zeit & Taktung (Non-Blocking)',
     'cb.group.input': 'Eingabe, Interrupts & Protokolle',
@@ -404,15 +399,6 @@ const locale: LocaleDefinition = {
     'cb.kcomp_oled_grid.name': 'K-Comp OLED-Raster',
     'cb.kcomp_oled_grid.short': 'OLED-Raster',
     'cb.kcomp_oled_grid.desc': 'Full/Paged-sicheres kcomp_oled_grid.h-Zellenraster mit drawGridCell(), Cursor & renderGrid()',
-    'cb.debug_tick.name': 'Serial-Debug-Takt',
-    'cb.debug_tick.short': 'Debug-Takt',
-    'cb.debug_tick.desc': 'Eigener 500-ms-Takt für lesbare Serial-Monitor-Ausgaben ohne Überflutung',
-    'cb.btn_callbacks.name': 'Button-Callbacks',
-    'cb.btn_callbacks.short': 'Taster-Events',
-    'cb.btn_callbacks.desc': 'Ereignis-Funktionen onStartClicked() & onSelectClicked() inkl. setup()-Anbindung',
-    'cb.oled_grid.name': 'OLED Grid Engine',
-    'cb.oled_grid.short': 'OLED Grid',
-    'cb.oled_grid.desc': 'Full/Paged-sicheres kcomp_oled_grid.h-Gerüst mit drawPieces(), drawCursor() & renderGrid()',
     'cb.char_parser.name': 'Einzelzeichen-Parser',
     'cb.char_parser.short': 'Char-Parser',
     'cb.char_parser.desc': 'Array-freier 1-Zeichen-Verteiler (char cmd) für HC-12, HC-05, CardKB oder Serial',
@@ -452,12 +438,6 @@ const locale: LocaleDefinition = {
     'cb.ir_switch.name': 'IR-Tasten-Verteiler',
     'cb.ir_switch.short': 'IR-Verteiler',
     'cb.ir_switch.desc': 'Struct-freies switch (getIRCommand())-Gerüst für die 21-Tasten-Fernbedienung',
-    'cb.motor_seq.name': 'Motor-Schrittkette',
-    'cb.motor_seq.short': 'Schrittkette',
-    'cb.motor_seq.desc': 'Blockierungsfreie Fahrsequenz mit !isMotorBusy() für autonome Roboter',
-    'cb.hid_guard.name': 'USB-HID-Totmannschalter',
-    'cb.hid_guard.short': 'HID-Schutz',
-    'cb.hid_guard.desc': 'Sicherheitskupplung per START-Taste, damit CH9329 nicht den Laptop-Mauszeiger kapert',
     'cb.cfgStates': 'Zustände (durch Komma getrennt)',
     'cb.cfgFsmVarName': 'Name der Zustandsvariable',
     'cb.cfgVarName': 'Name der bool-Variable',
@@ -1343,8 +1323,7 @@ const locale: LocaleDefinition = {
     driver_license: { name: 'Starter-Labor (BMI160 + SG90 + CH9329)' },
     env_station: { name: 'Umweltstation (BMP280 + AHT10 + MQ-135 + DS18B20)' }
   },
-  components: deComponents,
-  blockGuides
+  components: deComponents
 };
 
 export default locale;

@@ -4,8 +4,8 @@
 import type { ActiveComponentInstance, PresetDef, ProjectDocument, ProjectNode } from '../types';
 import { MAX_HISTORY, APP_VERSION, COPYRIGHT_AUTHOR, CONFIGURATOR_REPO_URL } from './constants';
 import {
-  state, $, getCleanProjectName, getProjectSlug, syncProjectNameUI,
-  isMobileViewport, setMobileView, loadComponentSvg, syncWorkbenchToggles, getActiveOnboardDefs
+  state, getCleanProjectName, getProjectSlug,
+  isMobileViewport, loadComponentSvg, getActiveOnboardDefs
 } from './state';
 import { getCompDef, addComponent } from './hardware';
 import { t, tPreset } from '../i18n/index';
@@ -35,20 +35,13 @@ export function pushUndoState(): void {
   state.undoStack.push(captureSnapshot());
   if (state.undoStack.length > MAX_HISTORY) state.undoStack.shift();
   state.redoStack = [];
-  updateHistoryButtons();
-}
-
-export function updateHistoryButtons(): void {
-  const u = $('#btnUndo') as HTMLButtonElement | null;
-  const r = $('#btnRedo') as HTMLButtonElement | null;
-  if (u) u.disabled = state.undoStack.length === 0;
-  if (r) r.disabled = state.redoStack.length === 0;
+  appBus.emit('history:updateButtons');
 }
 
 export async function restoreSnapshot(snapJson: string): Promise<void> {
   const doc = validateProjectDocument(JSON.parse(snapJson));
   await applyProjectDocument(doc, false);
-  updateHistoryButtons();
+  appBus.emit('history:updateButtons');
 }
 
 export async function performUndo(): Promise<void> {
@@ -187,7 +180,7 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
 
   state.projectName = doc.name || '';
   state.proposal = normalizeProposal(doc.proposal);
-  syncProjectNameUI();
+  appBus.emit('ui:syncProjectName');
   state.oledPaged = board.onboardPeripherals.some((o) => o.modeToggle) ? Boolean(primaryNode.oledPaged) : false;
   state.wireMode = doc.uiPrefs.wireMode;
   state.snapToGrid = doc.uiPrefs.snapToGrid;
@@ -202,13 +195,13 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
     }));
   state.editingBlockId = null;
   state.focusedId = null;
-  syncWorkbenchToggles();
+  appBus.emit('ui:syncWorkbenchToggles');
   appBus.emit('viewport:resetFit');
   appBus.emit('workspace:recompute');
 }
 
-export function saveProjectFile(): void {
-  const doc: ProjectDocument = {
+export function buildProjectExportDocument(): ProjectDocument {
+  return {
     ...serializeProjectDocument(),
     meta: {
       generator: 'K-Comp Configurator',
@@ -216,16 +209,10 @@ export function saveProjectFile(): void {
       source: CONFIGURATOR_REPO_URL
     }
   };
-  const jsonStr = JSON.stringify(doc, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  const fname = `${getProjectSlug(`${getActiveBoard().id}-project`)}.kcomp.json`;
-  a.download = fname;
-  a.click();
-  URL.revokeObjectURL(url);
-  notifyToast(t('toast.saved', { file: fname }));
+}
+
+export function getProjectExportFilename(): string {
+  return `${getProjectSlug(`${getActiveBoard().id}-project`)}.kcomp.json`;
 }
 
 export async function shareConfigLink(): Promise<void> {
@@ -333,7 +320,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   if (getActiveBoard().capabilities.hasWirelessSlot) {
     state.onboard.onboard_wireless = false;
   }
-  syncProjectNameUI();
+  appBus.emit('ui:syncProjectName');
   clearAutoSaveDraft();
   try {
     if (window.location.hash.startsWith('#cfg=')) {
@@ -349,19 +336,6 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
 
 export function getPresetsForBoard(boardId: string = getActiveBoard().id): PresetDef[] {
   return (state.catalog?.presets || []).filter((p) => (p.boardId || DEFAULT_BOARD_ID) === boardId);
-}
-
-export function populatePresets(): void {
-  const sel = $('#presetSelect') as HTMLSelectElement | null;
-  if (!sel || !state.catalog) return;
-  const presets = getPresetsForBoard(getActiveBoard().id);
-  sel.innerHTML = `<option value="">${t('topbar.loadPreset')}</option>`;
-  for (const p of presets) {
-    const opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = tPreset(p, 'name');
-    sel.appendChild(opt);
-  }
 }
 
 export async function loadPreset(presetId: string): Promise<void> {
@@ -389,11 +363,11 @@ export async function loadPreset(presetId: string): Promise<void> {
   }
   state.oledPaged = board.onboardPeripherals.some((o) => o.modeToggle) ? Boolean(p.oledPaged) : false;
   state.projectName = tPreset(p, 'name').split('(')[0].trim();
-  syncProjectNameUI();
+  appBus.emit('ui:syncProjectName');
   for (const ext of p.external) await addComponent(ext.id, { ...ext, skipUndo: true });
   state.focusedId = null;
   state.needsMobileFit = false;
-  if (isMobileViewport()) setMobileView('board');
+  if (isMobileViewport()) appBus.emit('ui:setMobileView', { view: 'board' });
   appBus.emit('viewport:resetFit');
   appBus.emit('workspace:recompute');
   notifyToast(t('toast.presetLoaded', { name: state.projectName }), {

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Draggable/Rotatable External Component Cards & Onboard-Mounted Wireless Slot Modules
 import { SVG_NS, GRID_SNAP, MAX_HISTORY } from '../../core/constants';
-import { state, $, escapeHtml, isLightTheme, showToast, isMobileViewport } from '../../core/state';
+import { state, escapeHtml, isLightTheme, isMobileViewport } from '../../core/state';
+import { $, showToast } from '../dom-utils';
 import { activateOptionalPin, getCompDef, getDisplayLabel, getInstanceAddress, isRequiredPin, removeComponent } from '../../core/hardware';
 import { boardToMaster, rotatePoint } from '../../core/routing';
 import { getBoardGeometry } from '../../boards';
@@ -18,7 +19,7 @@ import { setHoveredNet, renderWiresAndHandles, startWireDrag } from './wire-laye
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 
-export function startCompDrag(ev, instId) {
+export function startCompDrag(ev: PointerEvent, instId: string): void {
   const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instId);
   if (!entry) return;
 
@@ -46,7 +47,7 @@ export function startCompDrag(ev, instId) {
   };
 }
 
-export function onCompDragMove(ev) {
+export function onCompDragMove(ev: PointerEvent): void {
   const dc = state.dragComp;
   if (!dc) return;
 
@@ -121,7 +122,7 @@ export function onCompDragEnd() {
   }
 }
 
-export function startCompRotate(ev, instId) {
+export function startCompRotate(ev: PointerEvent, instId: string): void {
   const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instId);
   if (!entry) return;
 
@@ -160,7 +161,7 @@ export function startCompRotate(ev, instId) {
   renderRotationBadge(cx, cy, origRot);
 }
 
-export function onCompRotateMove(ev) {
+export function onCompRotateMove(ev: PointerEvent): void {
   const rc = state.rotateComp;
   if (!rc) return;
 
@@ -221,7 +222,7 @@ export function onCompRotateEnd() {
   }
 }
 
-export function quickRotateComponent(instId, deltaDeg = 90) {
+export function quickRotateComponent(instId: string, deltaDeg = 90): void {
   const inst = state.active.find((i) => i.instanceId === instId);
   if (!inst || getCompDef(inst.compId)?.onboardWirelessSlot) return;
   appBus.emit('history:push');
@@ -231,7 +232,7 @@ export function quickRotateComponent(instId, deltaDeg = 90) {
   renderDockedComponentsAndWires();
 }
 
-function buildMountedHc05Art(g, rx, ry, rw, rh, isFocused, isConflict) {
+function buildMountedHc05Art(g: SVGElement, rx: number, ry: number, rw: number, rh: number, isFocused: boolean, isConflict: boolean): void {
   // Subtle shadow onto K-Comp PCB (pure vector, zero <filter>)
   g.appendChild(createSvgEl('rect', { x: rx + 2, y: ry + 2.2, width: rw, height: rh, rx: 3, fill: '#1e0338', opacity: 0.6 }));
   // Blue HC-05 carrier PCB
@@ -287,7 +288,7 @@ function buildMountedHc05Art(g, rx, ry, rw, rh, isFocused, isConflict) {
   }, 'BLUETOOTH'));
 }
 
-function buildMountedEsp01Art(g, rx, ry, rw, rh, isFocused, isConflict) {
+function buildMountedEsp01Art(g: SVGElement, rx: number, ry: number, rw: number, rh: number, isFocused: boolean, isConflict: boolean): void {
   // Subtle shadow onto K-Comp PCB (pure vector, zero <filter>)
   g.appendChild(createSvgEl('rect', { x: rx + 1.8, y: ry + 2.0, width: rw, height: rh, rx: 2.5, fill: '#1e0338', opacity: 0.6 }));
   // Matte-black ESP-01S PCB
@@ -340,7 +341,7 @@ function buildMountedEsp01Art(g, rx, ry, rw, rh, isFocused, isConflict) {
   }, 'ESP-01 · 3.3V'));
 }
 
-function renderMountedWirelessModules(compLayer) {
+function renderMountedWirelessModules(compLayer: Element): void {
   const mounted = state.active.filter((i) => getCompDef(i.compId)?.onboardWirelessSlot);
   if (!mounted.length) return;
   const isConflict = mounted.length > 1;
@@ -348,6 +349,7 @@ function renderMountedWirelessModules(compLayer) {
 
   mounted.forEach((inst, idx) => {
     const def = getCompDef(inst.compId);
+    if (!def) return;
     const isHc05 = inst.compId === 'hc05';
     const rx = isHc05 ? 194 : 220;
     const ry = (isHc05 ? 198 : 204) + (isConflict && idx > 0 ? 7 : 0);
@@ -430,6 +432,7 @@ export function renderDockedComponentsAndWires() {
 
   for (const box of placed) {
     const def = getCompDef(box.inst.compId);
+    if (!def) continue;
     const addr = getInstanceAddress(box.inst);
     const isFocused = !state.focusedId || state.focusedId === box.inst.instanceId;
     const cardOpacity = state.focusedId && !isFocused ? 0.42 : 1;
@@ -542,7 +545,7 @@ export function renderDockedComponentsAndWires() {
 
     // Helper for compact top-right card action buttons ([i] Info, [↻] Rotate, [×] Remove — stripped on SVG export)
     const qy = box.y + 3.5;
-    const makeCardActionBtn = (cls, bx, label, fontFam, fontStyle, fontSize, strokeCol, fillCol, txtCol, onClick, tipHtml) => {
+    const makeCardActionBtn = (cls: string, bx: number, label: string, fontFam: string, fontStyle: string, fontSize: string, strokeCol: string, fillCol: string, txtCol: string, onClick: (e: MouseEvent) => void, tipHtml: string): SVGGElement => {
       const g = document.createElementNS(SVG_NS, 'g');
       g.setAttribute('class', `comp-quick-btn ${cls}`);
       const r = document.createElementNS(SVG_NS, 'rect');
@@ -579,53 +582,28 @@ export function renderDockedComponentsAndWires() {
       return g;
     };
 
-    // 1. [i] Info button
+    // 1. [i] Info, 2. [↻] Quick +90° Rotate, 3. [✕] Remove buttons
     hdrContent.appendChild(makeCardActionBtn(
-      'comp-quick-info',
-      box.x + box.w - 58,
-      'i',
-      "Georgia, 'Times New Roman', serif",
-      'italic',
-      '11',
-      light ? '#cbd5e1' : '#384a63',
-      light ? '#ffffff' : '#0f172a',
-      light ? '#0369a1' : '#38bdf8',
+      'comp-quick-info', box.x + box.w - 58, 'i', "Georgia, 'Times New Roman', serif", 'italic', '11',
+      light ? '#cbd5e1' : '#384a63', light ? '#ffffff' : '#0f172a', light ? '#0369a1' : '#38bdf8',
       () => appBus.emit('modal:openComponentInfo', { compId: def.id }),
       t('card.infoTip', { name: escapeHtml(getDisplayLabel(def)) })
     ));
-
-    // 2. [↻] Quick +90° Rotate button
     hdrContent.appendChild(makeCardActionBtn(
-      'comp-quick-rotate',
-      box.x + box.w - 39,
-      '↻',
-      'system-ui, sans-serif',
-      '',
-      '11',
-      light ? '#cbd5e1' : '#384a63',
-      light ? '#ffffff' : '#0f172a',
-      light ? '#0f172a' : '#e0f2fe',
+      'comp-quick-rotate', box.x + box.w - 39, '↻', 'system-ui, sans-serif', '', '11',
+      light ? '#cbd5e1' : '#384a63', light ? '#ffffff' : '#0f172a', light ? '#0f172a' : '#e0f2fe',
       (e) => quickRotateComponent(box.inst.instanceId, e.shiftKey ? -90 : 90),
       t('card.rotTip')
     ));
-
-    // 3. [✕] Remove button
     hdrContent.appendChild(makeCardActionBtn(
-      'comp-quick-remove',
-      box.x + box.w - 20,
-      '✕',
-      'system-ui, sans-serif',
-      '',
-      '9.5',
-      light ? '#fca5a5' : '#7f1d1d',
-      light ? '#fef2f2' : '#1f0d12',
-      light ? '#b91c1c' : '#fca5a5',
+      'comp-quick-remove', box.x + box.w - 20, '✕', 'system-ui, sans-serif', '', '9.5',
+      light ? '#fca5a5' : '#7f1d1d', light ? '#fef2f2' : '#1f0d12', light ? '#b91c1c' : '#fca5a5',
       () => removeComponent(box.inst.instanceId),
       t('card.delTip', { name: escapeHtml(getDisplayLabel(def)) })
     ));
 
     // Upright (0°) standalone component SVG fit inside card
-    const [vw, vh] = def.viewBox;
+    const [vw, vh] = def.viewBox || [100, 100];
     const innerW = box.w - 20;
     const innerH = box.h - 32;
     const scale = Math.min(innerW / vw, innerH / vh, 1.05);
@@ -641,9 +619,10 @@ export function renderDockedComponentsAndWires() {
       innerG.setAttribute('transform', `translate(${drawX.toFixed(1)}, ${drawY.toFixed(1)}) scale(${scale.toFixed(4)})`);
       const uid = box.inst.instanceId + '_';
       const clone = document.importNode(svgDocEl, true);
-      clone.querySelectorAll('[id]').forEach((el) => el.setAttribute('id', uid + el.getAttribute('id')));
+      clone.querySelectorAll('[id]').forEach((el) => el.setAttribute('id', uid + (el.getAttribute('id') || '')));
       clone.querySelectorAll('[fill^="url(#"]').forEach((el) => {
-        el.setAttribute('fill', el.getAttribute('fill').replace('url(#', `url(#${uid}`));
+        const fill = el.getAttribute('fill');
+        if (fill) el.setAttribute('fill', fill.replace('url(#', `url(#${uid}`));
       });
       while (clone.firstChild) innerG.appendChild(clone.firstChild);
       cardG.appendChild(innerG);
@@ -677,10 +656,11 @@ export function renderDockedComponentsAndWires() {
       cardG.appendChild(warnLbl);
 
       for (const mp of missingPins) {
-        const anc = def.pinAnchors[mp.id];
+        const anc = def.pinAnchors?.[mp.id];
         if (!anc) continue;
-        const px = drawX + anc[0] * scale;
-        const py = drawY + anc[1] * scale;
+        const [ax, ay] = Array.isArray(anc) ? anc : [anc.x, anc.y];
+        const px = drawX + ax * scale;
+        const py = drawY + ay * scale;
         const ring = document.createElementNS(SVG_NS, 'circle');
         ring.setAttribute('cx', px.toFixed(1));
         ring.setAttribute('cy', py.toFixed(1));
@@ -692,7 +672,6 @@ export function renderDockedComponentsAndWires() {
       }
     }
 
-
     // Interactive Pull-to-Activate / 1-Click pads for inactive optional pins (stripped in SVG export)
     const inactiveOptPins = settingsStore.getFeature('optionalPins')
       ? def.pins.filter((p) => p.tier === 'optional' && !box.inst.pinMap[p.id])
@@ -700,8 +679,9 @@ export function renderDockedComponentsAndWires() {
     for (const op of inactiveOptPins) {
       const anc = def.pinAnchors?.[op.id];
       if (!anc) continue;
-      const px = drawX + anc[0] * scale;
-      const py = drawY + anc[1] * scale;
+      const [ax, ay] = Array.isArray(anc) ? anc : [anc.x, anc.y];
+      const px = drawX + ax * scale;
+      const py = drawY + ay * scale;
 
       const opG = document.createElementNS(SVG_NS, 'g');
       opG.setAttribute('class', 'opt-pin-pad');

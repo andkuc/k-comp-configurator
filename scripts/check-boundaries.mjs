@@ -13,7 +13,6 @@ const HARD_LOC_LIMIT = 550;
 // Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
 const MAX_LINES_BASELINE = {
   'src/ui/workbench/component-cards.ts': 871,
-  'src/main.ts': 846,
   'src/ui/api-browser.ts': 760,
   'src/services/device-session.ts': 648,
   'src/ui/charter.ts': 612,
@@ -21,31 +20,12 @@ const MAX_LINES_BASELINE = {
   'src/ui/inspector/wiring-panel.ts': 590
 };
 
-// Explicit ratchet allowlist for legacy files not yet in tsconfig.strict.json (new files MUST be strict).
-const LEGACY_NON_STRICT_FILES = new Set([
-  'src/catalog/component-guide-data.ts',
-  'src/catalog/lazy-data.ts',
-  'src/catalog/library-api-data.ts',
-  'src/main.ts',
-  'src/ui/api-browser.ts',
-  'src/ui/charter.ts',
-  'src/ui/modals.ts',
-  'src/ui/modals/component-info.ts',
-  'src/ui/modals/labsheet.ts',
-  'src/ui/workbench.ts',
-  'src/ui/workbench/board-layer.ts',
-  'src/ui/workbench/component-cards.ts',
-  'src/ui/workbench/events.ts',
-  'src/ui/workbench/layout.ts',
-  'src/ui/workbench/svg-export.ts'
-]);
+// 100% Strict TypeScript across the entire codebase (0 legacy non-strict exceptions remaining).
+const LEGACY_NON_STRICT_FILES = new Set([]);
 
-// Headless layers that must stay 100% DOM-free (plus 2 legacy core files tracked for cleanup).
+// Headless layers must stay 100% DOM-free (0 legacy exceptions remaining).
 const HEADLESS_LAYERS = new Set(['types', 'boards', 'catalog', 'store', 'services', 'core']);
-const LEGACY_DOM_IN_CORE_FILES = new Set([
-  'src/core/persistence.ts',
-  'src/core/state.ts'
-]);
+const LEGACY_DOM_IN_CORE_FILES = new Set([]);
 
 // Strict dependency boundaries: lower domain/data layers must NEVER import UI or Workspaces.
 const FORBIDDEN_LAYER_DEPS = {
@@ -107,20 +87,16 @@ function isLocExempt(relPath) {
   );
 }
 
-function matchesStrictPattern(relPath, pattern) {
-  if (pattern.endsWith('/**/*.ts')) {
-    const prefix = pattern.slice(0, -'/**/*.ts'.length) + '/';
-    return relPath.startsWith(prefix);
-  }
-  return relPath === pattern;
-}
-
 function stripComments(code) {
   return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 }
 
-const strictConfig = JSON.parse(readFileSync(resolve(ROOT, 'tsconfig.strict.json'), 'utf-8'));
-const strictIncludes = strictConfig.include || [];
+const tsconfig = JSON.parse(readFileSync(resolve(ROOT, 'tsconfig.json'), 'utf-8'));
+const compilerOpts = tsconfig.compilerOptions || {};
+const globalStrictEnabled =
+  compilerOpts.strict === true &&
+  compilerOpts.noImplicitAny !== false &&
+  compilerOpts.strictNullChecks !== false;
 
 const files = walkTsFiles(SRC_DIR);
 const errors = [];
@@ -128,6 +104,10 @@ const softWarnings = [];
 const tightenHints = [];
 const graph = new Map();
 const seenRuntimeFiles = new Set();
+
+if (!globalStrictEnabled) {
+  errors.push('[STRICT-TS] tsconfig.json must keep strict: true, noImplicitAny: true, strictNullChecks: true');
+}
 
 for (const file of files) {
   const rel = relative(ROOT, file).replaceAll('\\', '/');
@@ -147,13 +127,10 @@ for (const file of files) {
     errors.push(`[GLOBALS] Legacy window.KCOMP_/__KCOMP_ global found in ${rel}`);
   }
 
-  // 3. Strict-TS ratchet (all non-test TS files must be in tsconfig.strict.json unless in legacy allowlist)
+  // 3. Global Strict-TS guard (100% of runtime files are covered by strict tsconfig.json)
   if (layer !== 'test') {
     seenRuntimeFiles.add(rel);
-    const isStrict = strictIncludes.some((pat) => matchesStrictPattern(rel, pat));
-    if (!isStrict && !LEGACY_NON_STRICT_FILES.has(rel)) {
-      errors.push(`[STRICT-TS] ${rel} is not covered by tsconfig.strict.json (all new TS files must be strict)`);
-    } else if (isStrict && LEGACY_NON_STRICT_FILES.has(rel)) {
+    if (LEGACY_NON_STRICT_FILES.has(rel)) {
       tightenHints.push(`[STRICT-TS] ${rel} is now strict — remove from LEGACY_NON_STRICT_FILES`);
     }
   }

@@ -190,7 +190,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
 
     const vccPins = state.active.map((inst) => {
       const def = getCompDef(inst.compId);
-      const p5 = def.pins.find((p) => p.role === 'POWER_5V');
+      const p5 = def?.pins.find((p) => p.role === 'POWER_5V');
       return p5 ? inst.pinMap[p5.id] : null;
     });
     expect(new Set(vccPins).size).toBe(4);
@@ -239,7 +239,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(ir.pinMap.GND).toBe('PWR_GND2');
 
     // Simulate user manually dragging IR-RX GND onto the red Breadboard GND drop target!
-    const gndSpec = getCompDef('ir-rx').pins.find((p) => p.id === 'GND')!;
+    const gndSpec = getCompDef('ir-rx')!.pins.find((p) => p.id === 'GND')!;
     const bbTarget = getBreadboardDropTarget(gndSpec, []);
     expect(bbTarget).not.toBeNull();
     expect(bbTarget!.boardPinId).toBe('PWR_GND1');

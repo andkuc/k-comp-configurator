@@ -7,7 +7,7 @@
 //   2. Register a lazy loader in localeCatalog below
 import en from './en';
 import { getActiveBoard } from '../boards';
-import type { BlockGuideEntry, DipSwitchSpec, LocaleDefinition } from '../types';
+import type { DipSwitchSpec, LocaleDefinition } from '../types';
 
 const STORAGE_KEY = 'kcomp_lang';
 const FALLBACK_LOCALE = 'en';
@@ -241,14 +241,6 @@ export function tPreset(preset: Record<string, any> | null | undefined, field = 
     return entry[field] as string;
   }
   return String(preset[field] || '');
-}
-
-export function tBlockGuide(type: string): BlockGuideEntry {
-  const active = getLocaleDef(currentCode);
-  const fallback = registry.get(FALLBACK_LOCALE) || en;
-  const base = (fallback && fallback.blockGuides && fallback.blockGuides[type]) || {};
-  const loc = (active && active.blockGuides && active.blockGuides[type]) || {};
-  return { ...base, ...loc };
 }
 
 export function tCategory(rawName: string): string {

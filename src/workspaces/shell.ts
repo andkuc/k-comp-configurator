@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Top-Level Workspace Shell with Strict Module Lifecycle (mount/unmount/onProjectChange/onActiveNodeChange) & Lazy Loading
-import { $, escapeHtml } from '../core/state';
+import { escapeHtml } from '../core/state';
 import { appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { deviceSession } from '../services';
 import { t } from '../i18n/index';
@@ -108,7 +108,7 @@ export function getActiveWorkspace(): WorkspaceId {
 }
 
 export function renderWorkspaceSwitcher(): void {
-  const slot = $('#workspaceSwitchSlot') as HTMLElement | null;
+  const slot = document.querySelector<HTMLElement>('#workspaceSwitchSlot');
   if (!slot) return;
   const feats = settingsStore.get().features;
   const visibleWorkspaces = WORKSPACES.filter((w) => {
@@ -165,8 +165,8 @@ function mountResolvedModule(stage: HTMLElement, mod: WorkspaceModule, derived?:
 }
 
 export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
-  const hwMain = $('#workspace') as HTMLElement | null;
-  const stage = $('#workspaceStage') as HTMLElement | null;
+  const hwMain = document.querySelector<HTMLElement>('#workspace');
+  const stage = document.querySelector<HTMLElement>('#workspaceStage');
   if (!hwMain || !stage) return;
 
   const isHardware = activeWorkspaceId === 'hardware';

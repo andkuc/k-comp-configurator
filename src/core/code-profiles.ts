@@ -1,8 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Extensible Code Profile Registry & Driver Compatibility Engine
-import { getDriverCompatFromPack } from '../catalog';
-import type { BoardProfile, CodeProfileId, CodeProfileMeta, ComponentDef, DriverCompat, UartAssignment } from '../types';
+// Extensible Code Profile Registry & Declarative Driver Compatibility Engine
+import { CATALOG, getDriverCompatFromPack } from '../catalog';
+import type {
+  ActiveComponentInstance,
+  BoardProfile,
+  CodeProfileId,
+  CodeProfileMeta,
+  ComponentDef,
+  ComponentPinSpec,
+  DriverCompat,
+  UartAssignment
+} from '../types';
 
 export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
   'kcomp-avr': {
@@ -71,62 +80,10 @@ export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
   }
 };
 
-const ESP32_COMPAT_MAP: Record<string, DriverCompat> = {
-  bmp280: 'portable-untested',
-  aht10: 'portable-untested',
-  max30102: 'portable-untested',
-  gy302: 'portable-untested',
-  paj7620u2: 'portable-untested',
-  bmi160: 'portable-untested',
-  as7343: 'portable-untested',
-  as7331: 'portable-untested',
-  sps30: 'portable-untested',
-  vl53l1x: 'portable-untested',
-  ina219: 'portable-untested',
-  tcs34725: 'portable-untested',
-  tb6612fng: 'portable-untested',
-  drv2605l: 'portable-untested',
-  pn532: 'portable-untested',
-  cardkb: 'verified',
-  'tft-gc9a01': 'verified',
-  ad8232: 'verified',
-  'dc-motor': 'verified',
-  mq135: 'portable-untested',
-  mq2: 'portable-untested',
-  mq3: 'portable-untested',
-  mq7: 'portable-untested',
-  'soil-moisture': 'portable-untested',
-  ky039: 'portable-untested',
-  'vib-motor': 'portable-untested',
-  ds18b20: 'portable-untested',
-  hx711: 'portable-untested',
-  'gy-neo6m': 'avr-only',
-  ch9329: 'avr-only',
-  as608: 'avr-only',
-  ld2410c: 'avr-only',
-  ld2450: 'avr-only',
-  hc12: 'avr-only',
-  hc05: 'avr-only',
-  esp8266: 'avr-only',
-  'sg90-180': 'avr-only',
-  'sg90-360': 'avr-only',
-  'hcsr04-sg90': 'avr-only',
-  'ir-rx': 'avr-only',
-  'ir-tx': 'avr-only',
-  'rf433-tx': 'avr-only',
-  'rf433-rx': 'avr-only',
-  onboard_oled: 'avr-only',
-  oled_grid: 'avr-only',
-  onboard_joystick: 'avr-only',
-  onboard_led: 'avr-only',
-  onboard_pot: 'avr-only',
-  onboard_start: 'avr-only',
-  onboard_select: 'avr-only',
-  onboard_buzzer: 'avr-only',
-  onboard_distance: 'avr-only',
-  onboard_wifi: 'verified',
-  onboard_rgb_led: 'verified'
-};
+const CATALOG_BY_ID: ReadonlyMap<string, ComponentDef> = new Map(
+  CATALOG.components.map((c) => [c.id, c])
+);
+const AVR_ONLY_INCLUDE_RE = /\b(?:SoftwareSerial|RH_ASK)\.h\b/i;
 
 export function getDriverCompat(
   compKey: string,
@@ -134,10 +91,28 @@ export function getDriverCompat(
   profileId?: CodeProfileId | null
 ): DriverCompat {
   const activeProfile = normalizeCodeProfile(profileId, board);
-  const fromPack = getDriverCompatFromPack(compKey, activeProfile, board.mcu);
-  if (fromPack) return fromPack;
+  const fromActivePack = getDriverCompatFromPack(compKey, activeProfile, board.mcu);
+  if (fromActivePack) return fromActivePack;
   if (board.mcu === 'atmega328p') return 'verified';
-  return ESP32_COMPAT_MAP[compKey] || 'portable-untested';
+
+  // Native onboard peripherals of the active board (e.g. ESP32-S3 Wi-Fi / RGB LED)
+  if (board.onboardPeripherals.some((o) => o.id === compKey)) return 'verified';
+
+  // Consult canonical K-Comp DriverPack metadata even under generic scaffold profiles
+  const fromCanonicalPack = getDriverCompatFromPack(compKey, 'kcomp-avr', board.mcu);
+  if (fromCanonicalPack) return fromCanonicalPack;
+
+  // Declarative fallback derived from catalog component metadata (zero hardcoded ID map)
+  const def = CATALOG_BY_ID.get(compKey);
+  if (def) {
+    if (def.supportedBoards && !def.supportedBoards.includes(board.id)) return 'unsupported';
+    const includes = def.code?.includes || [];
+    if (includes.some((inc) => AVR_ONLY_INCLUDE_RE.test(inc))) return 'avr-only';
+    return 'verified';
+  }
+
+  if (compKey.startsWith('onboard_') || compKey === 'oled_grid') return 'avr-only';
+  return 'portable-untested';
 }
 
 export function getSupportedProfiles(board: BoardProfile): CodeProfileMeta[] {
@@ -195,7 +170,7 @@ export interface ResolvedComponentCode {
 
 export function buildGenericScaffoldForComponent(
   def: ComponentDef,
-  inst: any,
+  inst: ActiveComponentInstance,
   board: BoardProfile,
   suffixStr: string,
   uartAssign?: UartAssignment | null
@@ -208,7 +183,7 @@ export function buildGenericScaffoldForComponent(
   const loop: string[] = [];
   const compat = getDriverCompat(def.id, board);
 
-  const getPinVal = (p: any): string => {
+  const getPinVal = (p: ComponentPinSpec): string => {
     const bpId = inst.pinMap?.[p.id];
     const meta = bpId ? board.pins[bpId] : null;
     return meta?.pinNum || bpId || '/* unassigned */';

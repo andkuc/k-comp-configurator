@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Orthogonal (Manhattan) Wire Segment Dragging & Per-Wire Auto-Route Reset
 import { GRID_SNAP } from '../../../core/constants';
-import { state, $, showToast } from '../../../core/state';
+import { state } from '../../../core/state';
+import { $, showToast } from '../../dom-utils';
 import { getCompDef, getDisplayLabel } from '../../../core/hardware';
 import {
   dragOrthoSegment,

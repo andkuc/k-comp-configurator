@@ -59,10 +59,10 @@ describe('Breadboard Rail Allocator', () => {
 
     expect(vccRail).toBeDefined();
     expect(gndRail).toBeDefined();
-    expect(vccRail.half).toBe('T');
-    expect(gndRail.half).toBe('B');
-    expect(vccRail.isI2cExpansion).toBe(false);
-    expect(gndRail.isI2cExpansion).toBe(false);
+    expect(vccRail!.half).toBe('T');
+    expect(gndRail!.half).toBe('B');
+    expect(vccRail!.isI2cExpansion).toBe(false);
+    expect(gndRail!.isI2cExpansion).toBe(false);
   });
 
   it('allocates a dedicated bottom-half I2C hub when 2+ I2C modules share H3', () => {

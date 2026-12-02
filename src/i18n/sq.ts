@@ -3,8 +3,6 @@
 // Shqip (SQ) locale dictionary — K-Comp V2
 import sqComponents from './sq-components';
 
-import blockGuides from './block-guides-sq';
-
 import type { LocaleDefinition } from '../types';
 
 const locale: LocaleDefinition = {
@@ -364,9 +362,6 @@ const locale: LocaleDefinition = {
     'cb.btnHintsTitle': 'Shfaq/Fshih komentet ndihmëse TODO dhe shpjegimet e strukturës në kodin .ino',
     'cb.dropHint': 'Kliko „+ Modele“ për të zgjedhur dhe shtuar modele strukture…',
     'cb.editTitle': 'Konfiguro parametrat e modelit',
-    'cb.group.flow': 'Rrjedha e Programit',
-    'cb.group.time': 'Kohëmatja (pa delay)',
-    'cb.group.hw': 'Struktura e Harduerit',
     'cb.group.structure': 'Struktura & Rrjedha',
     'cb.group.timing': 'Kohëmatja (Jo-Bllokuese)',
     'cb.group.input': 'Hyrja, Interrupts & Protokollet',
@@ -404,15 +399,6 @@ const locale: LocaleDefinition = {
     'cb.kcomp_oled_grid.name': 'Rrjeta OLED K-Comp',
     'cb.kcomp_oled_grid.short': 'Rrjeta OLED',
     'cb.kcomp_oled_grid.desc': 'Matricë qelizash kcomp_oled_grid.h (Full/Paged) me drawGridCell(), kursor & renderGrid()',
-    'cb.debug_tick.name': 'Ritëm Serial Debug',
-    'cb.debug_tick.short': 'Debug Tick',
-    'cb.debug_tick.desc': 'Timer i veçantë 500ms për dalje të pastër në Serial Monitor pa mbingarkesë',
-    'cb.btn_callbacks.name': 'Callbacks të Butonave',
-    'cb.btn_callbacks.short': 'Butonat',
-    'cb.btn_callbacks.desc': 'Funksione ngjarjesh onStartClicked() & onSelectClicked() të lidhura në setup()',
-    'cb.oled_grid.name': 'OLED Grid Engine',
-    'cb.oled_grid.short': 'OLED Grid',
-    'cb.oled_grid.desc': 'Strukturë kcomp_oled_grid.h (Full/Paged) me drawPieces(), drawCursor() & renderGrid()',
     'cb.char_parser.name': 'Parser me 1 Karakter',
     'cb.char_parser.short': 'Char Parser',
     'cb.char_parser.desc': 'Switch komandash me 1 karakter (char cmd) pa array për HC-12, HC-05, CardKB ose Serial',
@@ -452,12 +438,6 @@ const locale: LocaleDefinition = {
     'cb.ir_switch.name': 'Shpërndarës IR',
     'cb.ir_switch.short': 'IR Switch',
     'cb.ir_switch.desc': 'Strukturë switch (getIRCommand()) pa struct për telekomandën me 21 butona',
-    'cb.motor_seq.name': 'Sekuencë Hapash Motori',
-    'cb.motor_seq.short': 'Hapa Motori',
-    'cb.motor_seq.desc': 'Sekuencë lëvizjeje jo-bllokuese me !isMotorBusy() për robotë autonomë',
-    'cb.hid_guard.name': 'Siguresë USB HID',
-    'cb.hid_guard.short': 'Mbrojtje HID',
-    'cb.hid_guard.desc': 'Çelës sigurie me START që mausi CH9329 të mos bllokojë laptopin gjatë ngarkimit',
     'cb.cfgStates': 'Gjendjet (të ndara me presje)',
     'cb.cfgFsmVarName': 'Emri i variablës së gjendjes',
     'cb.cfgVarName': 'Emri i variablës bool',
@@ -1343,8 +1323,7 @@ const locale: LocaleDefinition = {
     driver_license: { name: 'Laboratori Fillestar (BMI160 + SG90 + CH9329)' },
     env_station: { name: 'Stacioni Mjedisor (BMP280 + AHT10 + MQ-135 + DS18B20)' }
   },
-  components: sqComponents,
-  blockGuides
+  components: sqComponents
 };
 
 export default locale;

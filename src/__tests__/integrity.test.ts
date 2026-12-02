@@ -9,13 +9,15 @@ import { BOARDS, KCOMP_V2_BOARD } from '../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
-  KCOMP_DRIVER_MODULES,
-  KCOMP_EXAMPLE_COLLECTIONS,
-  KCOMP_MANIFEST,
-  KCOMP_VALID_HEADERS,
   validateDriverPackCore,
   validateDriverPackL10n
 } from '../catalog';
+import {
+  KCOMP_DRIVER_MODULES,
+  KCOMP_EXAMPLE_COLLECTIONS,
+  KCOMP_MANIFEST,
+  KCOMP_VALID_HEADERS
+} from '../catalog/manifest';
 import { LIBRARY_API } from '../catalog/library-api-data';
 import { COMPONENT_GUIDES } from '../catalog/component-guide-data';
 import en from '../i18n/en';

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // English (EN) locale dictionary — base fallback for all languages
-import blockGuides from './block-guides-en';
-
 import type { LocaleDefinition } from '../types';
 
 const locale: LocaleDefinition = {
@@ -362,9 +360,6 @@ const locale: LocaleDefinition = {
     'cb.btnHintsTitle': 'Toggle helpful TODO comments and structure explanations in generated .ino code',
     'cb.dropHint': 'Click “+ Patterns” to browse & add structure patterns…',
     'cb.editTitle': 'Configure pattern parameters',
-    'cb.group.flow': 'Program Flow',
-    'cb.group.time': 'Timing (non-blocking)',
-    'cb.group.hw': 'Hardware Structure',
     'cb.group.structure': 'Structure & Control Flow',
     'cb.group.timing': 'Timing (Non-Blocking)',
     'cb.group.input': 'Input, Interrupts & Protocols',
@@ -402,15 +397,6 @@ const locale: LocaleDefinition = {
     'cb.kcomp_oled_grid.name': 'K-Comp OLED Grid',
     'cb.kcomp_oled_grid.short': 'OLED Grid',
     'cb.kcomp_oled_grid.desc': 'Full/Paged-safe kcomp_oled_grid.h cell matrix with drawGridCell(), cursor & renderGrid()',
-    'cb.debug_tick.name': 'Serial Debug Heartbeat',
-    'cb.debug_tick.short': 'Debug Tick',
-    'cb.debug_tick.desc': 'Separate 500ms timer for clean Serial Monitor output without flooding',
-    'cb.btn_callbacks.name': 'Button Callbacks',
-    'cb.btn_callbacks.short': 'Buttons',
-    'cb.btn_callbacks.desc': 'Event functions onStartClicked() & onSelectClicked() wired in setup()',
-    'cb.oled_grid.name': 'OLED Grid Engine',
-    'cb.oled_grid.short': 'OLED Grid',
-    'cb.oled_grid.desc': 'Full/Paged-safe kcomp_oled_grid.h setup with drawPieces(), drawCursor() & renderGrid()',
     'cb.char_parser.name': 'Single-Char Parser',
     'cb.char_parser.short': 'Char Parser',
     'cb.char_parser.desc': 'Array-free 1-character command switch (char cmd) for HC-12, HC-05, CardKB or Serial',
@@ -450,12 +436,6 @@ const locale: LocaleDefinition = {
     'cb.ir_switch.name': 'IR Remote Switch',
     'cb.ir_switch.short': 'IR Switch',
     'cb.ir_switch.desc': 'Struct-free switch (getIRCommand()) scaffold for the 21-button NEC remote',
-    'cb.motor_seq.name': 'Motor Step Sequence',
-    'cb.motor_seq.short': 'Motor Steps',
-    'cb.motor_seq.desc': 'Non-blocking step chain using !isMotorBusy() for autonomous driving routines',
-    'cb.hid_guard.name': 'USB HID Deadman Guard',
-    'cb.hid_guard.short': 'HID Guard',
-    'cb.hid_guard.desc': 'Safety clutch toggled by START so CH9329 mouse/keyboard never hijacks your laptop',
     'cb.cfgStates': 'States (comma-separated)',
     'cb.cfgFsmVarName': 'State variable name',
     'cb.cfgVarName': 'Boolean variable name',
@@ -1330,8 +1310,7 @@ const locale: LocaleDefinition = {
     esp32_iot_starter: { name: 'IoT Sensor Node (BMI160 + AHT10 + GPS)', description: 'Clean 3.3V ESP32-S3 starter: shared I2C bus (GPIO8/9), Hardware UART1 (GPS) & active Wi-Fi/BLE.' },
     esp32_bio_lab: { name: 'Biometric & Dual-UART Lab (MAX30102 + AD8232 + GPS + AS608)', description: '3.3V-only ECG on Wi-Fi-safe ADC1, I2C pulse oximeter & 2 simultaneous Hardware UARTs.' }
   },
-  components: {},
-  blockGuides
+  components: {}
 };
 
 export default locale;

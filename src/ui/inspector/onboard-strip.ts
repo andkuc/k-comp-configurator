@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Auto-Wrapping 2-Row ONBOARD Peripheral Strip & DIP Switch Renderer
-import { state, $, escapeHtml, getActiveOnboardDefs } from '../../core/state';
+import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
+import { $ } from '../dom-utils';
 import { getExternalPinClaims, toggleDipSwitch, toggleOnboardComponent } from '../../core/hardware';
 import { t, tOnboard } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';

@@ -22,14 +22,14 @@
 ## 2. Non-Negotiable Rules & Guardrails
 
 1. **Automated CI Gates Must Always Pass (`npm run check`):**
-   - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, zero legacy `window.KCOMP_*` globals, **strict-TS ratchet**, **DOM-free core ratchet**, and **LOC budget** (450 soft / 550 hard for new runtime files).
+   - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, zero legacy `window.KCOMP_*` globals, **global `strict: true` guard**, **100% DOM-free headless core**, and **LOC budget** (450 soft / 550 hard for new runtime files).
    - `npm run test:all`: runs all 20 Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suite (`scripts/scripts.test.mjs`).
-   - `npm run build`: `tsc --noEmit` + `tsc -p tsconfig.strict.json --noEmit` + `vite build`.
+   - `npm run build`: `tsc --noEmit` (100% strict) + `vite build`.
 2. **Strict TypeScript & Modularity:**
-   - Every new TypeScript file must be covered by `tsconfig.strict.json` (`strict: true`) and must never leak non-strict modules into the strict compilation graph.
+   - The entire repository compiles under `strict: true`, `noImplicitAny: true`, and `strictNullChecks: true` in `tsconfig.json` (0 non-strict exceptions).
    - Favor small, single-responsibility files (< 350–450 lines) with explicit typed contracts and declarative registries (`BoardProfile`, `HardwareConstraintRule`, `FlashStrategy`, `ResetStrategy`, `CompilerProvider`, `WorkspaceModule`, `boards.json`) instead of scattered board-specific `if/else` switches.
 3. **Headless Domain Core (100% DOM-Free):**
-   - `src/types/`, `src/boards/`, `src/catalog/`, `src/store/`, `src/services/`, and domain logic in `src/core/` must remain free of `document.*` / DOM access and deterministically unit-testable.
+   - `src/types/`, `src/boards/`, `src/catalog/`, `src/store/`, `src/services/`, and `src/core/` must remain 100% free of `document.*` / DOM access and deterministically unit-testable.
 4. **UI, SVG & Licensing Hygiene:**
    - **Zero "Arduino" and zero "SPI" mentions** in the configurator UI, generated `.ino` sketches, and SVG assets.
    - **Inkscape-safe SVGs:** zero `<filter>` elements; UI chrome stripped cleanly on SVG export.

@@ -3,10 +3,10 @@
 // Right Wiring Inspector Panel (Active Module Cards, Empty-Start Onboarding & Grouped Board-Pins Matrix)
 import {
   state,
-  $,
   escapeHtml,
   getActiveOnboardDefs
 } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   activateOptionalPin,
   deactivateOptionalPin,

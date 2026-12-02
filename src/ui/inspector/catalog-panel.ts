@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
-import { state, $, escapeHtml, isMobileViewport, setMobileView } from '../../core/state';
+import { state, escapeHtml, isMobileViewport } from '../../core/state';
+import { $, setMobileView } from '../dom-utils';
 import { addComponent, canAddComponent, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign } from '../../core/hardware';
 import { t, tComp, tCategory } from '../../i18n/index';
 import { appBus } from '../../store/bus';

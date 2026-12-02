@@ -3,10 +3,6 @@
 
 export type LocaleCode = 'en' | 'de' | 'sq' | string;
 
-export interface BlockGuideEntry {
-  [key: string]: any;
-}
-
 export interface LocaleDefinition {
   code: string;
   label: string;
@@ -19,6 +15,5 @@ export interface LocaleDefinition {
   presets?: Record<string, { name: string; description?: string }>;
   categories?: Record<string, string>;
   components?: Record<string, Record<string, any>>;
-  blockGuides?: Record<string, BlockGuideEntry>;
   [key: string]: any;
 }

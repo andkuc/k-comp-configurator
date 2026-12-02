@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Multi-Board Printable Hardware Lab Sheet (BOM, Jumper Counts, Board Config & STOPP-Punkt Sign-Off)
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
-import { state, $, escapeHtml, getCleanProjectName, formatRamAmount, getActiveOnboardDefs } from '../../core/state';
+import { state, escapeHtml, getCleanProjectName, formatRamAmount, getActiveOnboardDefs } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   getCompDef, getDisplayLabel, computeDipStates, computeCriticalWarnings,
   computeSram, computeUsbCurrent, computeUartAssignments, moduleRequires5vLogicWarning
@@ -12,7 +13,7 @@ import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
 import { getActiveBoard, isBoardCarrierActive } from '../../boards';
 import { appBus } from '../../store/bus';
 
-function classifyWireColor(hex) {
+function classifyWireColor(hex: string | undefined) {
   const c = String(hex || '').toLowerCase();
   if (c === '#ef4444' || c === '#dc2626' || c === '#f43f5e') return { key: 'red', dot: '#ef4444', i18n: 'print.wireColorRed' };
   if (c === '#f97316' || c === '#fb923c' || c === '#ea580c') return { key: 'orange', dot: '#f97316', i18n: 'print.wireColorOrange' };
@@ -104,7 +105,7 @@ function buildBomData() {
   let ffCount = 0;
   let groveCount = 0;
   const colorCounts = new Map();
-  const addColor = (hex) => {
+  const addColor = (hex: string | undefined): void => {
     const bucket = classifyWireColor(hex);
     if (!colorCounts.has(bucket.key)) colorCounts.set(bucket.key, { ...bucket, count: 0 });
     colorCounts.get(bucket.key).count++;
@@ -249,7 +250,7 @@ export function openPrintStopSheet() {
     const clone = svg.cloneNode(true);
     clone.removeAttribute('id');
     clone.setAttribute('viewBox', `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
-    clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .wire-hit-path').forEach((n) => n.remove());
+    clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .wire-hit-path').forEach((n: Element) => n.remove());
     svgMarkup = new XMLSerializer().serializeToString(clone);
   }
 
@@ -449,7 +450,7 @@ export function openPrintStopSheet() {
 
   const safetyNotes = [
     ...warnings.map((w) => w.text),
-    ...state.active.filter((i) => getCompDef(i.compId)?.voltage?.includes('ONLY')).map((i) => t('print.strictlyVoltage', { name: getDisplayLabel(getCompDef(i.compId)), voltage: getCompDef(i.compId).voltage })),
+    ...state.active.filter((i) => getCompDef(i.compId)?.voltage?.includes('ONLY')).map((i) => t('print.strictlyVoltage', { name: getDisplayLabel(getCompDef(i.compId)), voltage: getCompDef(i.compId)?.voltage || '' })),
     ...state.active.filter((i) => getCompDef(i.compId)?.protoArea).map((i) => `${getDisplayLabel(getCompDef(i.compId))}: ${tComp(getCompDef(i.compId), 'protoNote') || t('info.protoDefault')}`)
   ];
 

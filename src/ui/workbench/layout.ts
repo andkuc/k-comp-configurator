@@ -2,12 +2,23 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workbench Viewport, Zoom/Pan Geometry, Card Layout & Orientation Helpers
 import { SVG_NS, BASE_VB } from '../../core/constants';
-import { state, $, showToast, syncWorkbenchToggles } from '../../core/state';
+import { state } from '../../core/state';
+import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
 import { getCompDef } from '../../core/hardware';
 import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import type { ActiveComponentInstance } from '../../types';
+
+export interface PlacedComponentBox {
+  inst: ActiveComponentInstance;
+  side: 'left' | 'right';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 import {
   clientToSvgWithVb,
   clientToSvg,
@@ -17,7 +28,7 @@ import {
 
 export { clientToSvgWithVb, clientToSvg, capturePointerSafe, releasePointerSafe };
 
-export function applyViewBox() {
+export function applyViewBox(): void {
   const svg = $('#masterSvg');
   if (!Number.isFinite(state.vb.x) || !Number.isFinite(state.vb.y) ||
       !Number.isFinite(state.vb.w) || !Number.isFinite(state.vb.h) ||
@@ -29,7 +40,7 @@ export function applyViewBox() {
   $('#btnZoomPct').textContent = `${Math.round((BASE_VB.w / w) * 100)}%`;
 }
 
-export function zoomAt(factor, centerX, centerY) {
+export function zoomAt(factor: number, centerX: number, centerY: number): void {
   const newW = Math.max(BASE_VB.w / 4.5, Math.min(BASE_VB.w / 0.4, state.vb.w * factor));
   const newH = newW * (BASE_VB.h / BASE_VB.w);
   const ratio = newW / state.vb.w;
@@ -40,21 +51,21 @@ export function zoomAt(factor, centerX, centerY) {
   applyViewBox();
 }
 
-export function prepareCardFlipTexts(cardG, box) {
-  const hdrContent = cardG.querySelector('.card-hdr-content');
+export function prepareCardFlipTexts(cardG: Element, box: PlacedComponentBox): void {
+  const hdrContent = cardG.querySelector<SVGElement>('.card-hdr-content');
   if (hdrContent) {
     hdrContent.dataset.flipCx = (box.x + box.w / 2).toFixed(1);
     hdrContent.dataset.flipCy = (box.y + 11.5).toFixed(1);
   }
 
-  cardG.querySelectorAll('.comp-svg-inner text').forEach((el) => {
+  cardG.querySelectorAll<SVGTextElement>('.comp-svg-inner text').forEach((el) => {
     const origTr = el.getAttribute('transform') || '';
     el.dataset.origTransform = origTr;
     const rotMatch = origTr.match(/rotate\(\s*([-\d.]+)/);
     el.dataset.origAngle = rotMatch ? String(parseFloat(rotMatch[1])) : '0';
 
-    let tx = null;
-    let ty = null;
+    let tx: number | null = null;
+    let ty: number | null = null;
     try {
       const bb = el.getBBox();
       if (bb && bb.width > 0 && bb.height > 0) {
@@ -77,12 +88,12 @@ export function prepareCardFlipTexts(cardG, box) {
   });
 }
 
-export function updateCardTextOrientations(cardG, deg) {
+export function updateCardTextOrientations(cardG: Element | null, deg: number): void {
   if (!cardG) return;
   const normDeg = ((deg % 360) + 360) % 360;
   const flipHdr = normDeg > 90 && normDeg < 270;
 
-  const hdrContent = cardG.querySelector('.card-hdr-content');
+  const hdrContent = cardG.querySelector<SVGElement>('.card-hdr-content');
   if (hdrContent) {
     if (flipHdr) {
       hdrContent.setAttribute('transform', `rotate(180, ${hdrContent.dataset.flipCx}, ${hdrContent.dataset.flipCy})`);
@@ -91,7 +102,7 @@ export function updateCardTextOrientations(cardG, deg) {
     }
   }
 
-  cardG.querySelectorAll('.comp-svg-inner text').forEach((el) => {
+  cardG.querySelectorAll<SVGTextElement>('.comp-svg-inner text').forEach((el) => {
     const origAngle = parseFloat(el.dataset.origAngle || '0');
     const netAngle = (((origAngle + normDeg) % 360) + 360) % 360;
     const shouldFlip = netAngle > 90 && netAngle < 270;
@@ -107,9 +118,9 @@ export function updateCardTextOrientations(cardG, deg) {
   });
 }
 
-export function computePlacedBoxes() {
-  const leftItems = [];
-  const rightItems = [];
+export function computePlacedBoxes(): PlacedComponentBox[] {
+  const leftItems: ActiveComponentInstance[] = [];
+  const rightItems: ActiveComponentInstance[] = [];
   state.active.forEach((inst) => {
     const def = getCompDef(inst.compId);
     if (!def || def.onboardWirelessSlot) return;
@@ -118,7 +129,7 @@ export function computePlacedBoxes() {
     else rightItems.push(inst);
   });
 
-  const dockLayout = (list, side) => {
+  const dockLayout = (list: ActiveComponentInstance[], side: 'left' | 'right'): PlacedComponentBox[] => {
     const count = list.length;
     if (!count) return [];
     const padTop = 18;
@@ -193,7 +204,7 @@ export function zoomToBoard() {
   applyViewBox();
 }
 
-export function panToComponent(instanceId) {
+export function panToComponent(instanceId: string): void {
   const entry = (state.placedEntries || []).find((e) => e.box.inst.instanceId === instanceId);
   if (!entry) return;
   const rb = getRotatedBoxBounds(entry.box, entry.box.inst.rotation || 0);
@@ -217,7 +228,7 @@ export function panToComponent(instanceId) {
   applyViewBox();
 }
 
-export function renderRotationBadge(cx, cy, deg) {
+export function renderRotationBadge(cx: number, cy: number, deg: number): void {
   const layer = $('#dragOverlayLayer');
   layer.innerHTML = '';
   const pw = 46;
@@ -264,8 +275,8 @@ export function autoLayoutComponents() {
 
   const g = getBoardGeometry();
   const boardMidX = g.left + g.width / 2;
-  const leftGroup = [];
-  const rightGroup = [];
+  const leftGroup: Array<{ inst: ActiveComponentInstance; avgY: number }> = [];
+  const rightGroup: Array<{ inst: ActiveComponentInstance; avgY: number }> = [];
 
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
@@ -290,7 +301,7 @@ export function autoLayoutComponents() {
   leftGroup.sort((a, b) => a.avgY - b.avgY);
   rightGroup.sort((a, b) => a.avgY - b.avgY);
 
-  const placeColumn = (list, side) => {
+  const placeColumn = (list: Array<{ inst: ActiveComponentInstance; avgY: number }>, side: 'left' | 'right'): void => {
     const count = list.length;
     if (!count) return;
     const padTop = 18;

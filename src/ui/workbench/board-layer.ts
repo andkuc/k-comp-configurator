@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // PCB SVG Mounting, Carrier Synchronization, Onboard Hit Targets & Live Pin Status Layer
 import { SVG_NS } from '../../core/constants';
-import { state, $, escapeHtml, getActiveOnboardDefs } from '../../core/state';
+import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   getCompDef, getDisplayLabel, getExternalPinClaims, getOnboardPinUsage,
   getPendingPins, toggleDipSwitch, toggleOnboardComponent, computeDipStates
@@ -15,8 +16,9 @@ import { t, tOnboard } from '../../i18n/index';
 import { getOnboardFlashRect } from './shared';
 import { panToComponent } from './layout';
 import { appBus } from '../../store/bus';
+import type { DipSwitchState, FlashTargetOptions } from '../../types';
 
-export function mountBoardSvg(svgText) {
+export function mountBoardSvg(svgText: string): void {
   const board = getActiveBoard();
   const geom = getBoardGeometry(board);
   const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
@@ -41,17 +43,17 @@ export function mountBoardSvg(svgText) {
   mount.appendChild(imported);
   state.boardSvgEl = imported;
 
-  imported.querySelectorAll('.kcomp-pin-hit').forEach((hit) => {
-    const pinId = hit.getAttribute('data-pin');
-    hit.addEventListener('mouseenter', (e: any) => { if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:showPin', { pinId: pinId, ev: e }); });
+  imported.querySelectorAll('.kcomp-pin-hit').forEach((hit: Element) => {
+    const pinId = hit.getAttribute('data-pin') || '';
+    hit.addEventListener('mouseenter', (e: any) => { if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:showPin', { pinId, ev: e }); });
     hit.addEventListener('mousemove', (e: any) => { if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e }); });
     hit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
   });
 
-  imported.querySelectorAll('[data-dip]').forEach((el) => {
+  imported.querySelectorAll('[data-dip]').forEach((el: Element) => {
     el.addEventListener('click', (e: any) => {
       e.stopPropagation();
-      toggleDipSwitch(parseInt(el.getAttribute('data-dip'), 10));
+      toggleDipSwitch(parseInt(el.getAttribute('data-dip') || '0', 10));
     });
   });
 
@@ -137,14 +139,14 @@ export function syncCarrierVisuals() {
   }
 }
 
-export function setHwHover(hwId) {
+export function setHwHover(hwId: string | null): void {
   const svg = $('#masterSvg');
   if (!svg) return;
   const norm = hwId === 'oled_grid' ? 'onboard_oled' : (hwId || null);
   if (state.hoveredHwId === norm) return;
   state.hoveredHwId = norm;
 
-  svg.querySelectorAll('.hw-hl').forEach((el) => el.classList.remove('hw-hl'));
+  svg.querySelectorAll('.hw-hl').forEach((el: Element) => el.classList.remove('hw-hl'));
   if (!norm) {
     svg.classList.remove('hw-hovering');
     return;
@@ -162,7 +164,7 @@ export function setHwHover(hwId) {
       ? [norm]
       : state.active.filter((i) => i.compId === norm).map((i) => i.instanceId);
     for (const id of instIds) {
-      svg.querySelectorAll(`[data-inst-id="${id}"]`).forEach((el) => {
+      svg.querySelectorAll(`[data-inst-id="${id}"]`).forEach((el: Element) => {
         el.classList.add('hw-hl');
         matched = true;
       });
@@ -173,14 +175,14 @@ export function setHwHover(hwId) {
 
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 
-export function flashTarget(opts: any = {}) {
+export function flashTarget(opts: FlashTargetOptions = {}): void {
   const svg = $('#masterSvg');
   if (!svg) return;
   if (opts.instanceId && opts.panIfOffscreen) {
     panToComponent(opts.instanceId);
   }
-  svg.querySelectorAll('.hw-flash-group').forEach((n) => n.remove());
-  clearTimeout(flashTimer);
+  svg.querySelectorAll('.hw-flash-group').forEach((n: Element) => n.remove());
+  if (flashTimer !== null) clearTimeout(flashTimer);
 
   const g = document.createElementNS(SVG_NS, 'g');
   g.setAttribute('class', 'hw-flash-group');
@@ -244,20 +246,21 @@ export function flashTarget(opts: any = {}) {
   }
 }
 
-export function updateBoardSvgState(dipStates) {
-  if (!state.boardSvgEl) return;
+export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): void {
+  const boardEl = state.boardSvgEl;
+  if (!boardEl) return;
 
-  const dipById = {};
+  const dipById: Record<number, DipSwitchState> = {};
   for (const d of dipStates) {
     dipById[d.id] = d;
-    const slider = state.boardSvgEl.querySelector<any>(`#dip-s1-${d.id}`);
+    const slider = boardEl.querySelector<any>(`#dip-s1-${d.id}`);
     if (!slider) continue;
     slider.setAttribute('y', d.on ? '0.5' : '7.5');
     slider.setAttribute('fill', d.on ? '#ffffff' : (d.forcedOff ? '#fde047' : '#fca5a5'));
   }
 
-  const setObHl = (id, isOn) => {
-    const g = state.boardSvgEl.querySelector<any>(`#ob-hl-${id}`);
+  const setObHl = (id: string, isOn: boolean): void => {
+    const g = boardEl.querySelector<any>(`#ob-hl-${id}`);
     if (g) g.classList.toggle('active', !!isOn);
   };
   const board = getActiveBoard();
@@ -269,13 +272,13 @@ export function updateBoardSvgState(dipStates) {
     setObHl('onboard_wireless', Boolean(dipById[7]?.on || dipById[8]?.on));
   }
 
-  const hl = state.boardSvgEl.querySelector<any>('#kcomp-pin-highlights');
+  const hl = boardEl.querySelector<any>('#kcomp-pin-highlights');
   hl.innerHTML = '';
 
   const extClaims = getExternalPinClaims();
   const obUsage = getOnboardPinUsage();
 
-  const drawPinCross = (pt, ringCol, crossCol, fillCol) => {
+  const drawPinCross = (pt: { x: number; y: number }, ringCol: string, crossCol: string, fillCol: string): void => {
     const r = document.createElementNS(SVG_NS, 'circle');
     r.setAttribute('cx', String(pt.x));
     r.setAttribute('cy', String(pt.y));
@@ -344,7 +347,7 @@ export function updateBoardSvgState(dipStates) {
       c.setAttribute('cx', String(pt.x));
       c.setAttribute('cy', String(pt.y));
       c.setAttribute('r', isFocused ? '3.4' : '2.4');
-      c.setAttribute('fill', p.color);
+      c.setAttribute('fill', p.color || '#38bdf8');
       c.setAttribute('stroke', '#ffffff');
       c.setAttribute('stroke-width', isFocused ? '1.1' : '0.6');
       c.setAttribute('opacity', isFocused ? '0.95' : '0.35');

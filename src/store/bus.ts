@@ -37,6 +37,9 @@ export interface AppEventMap {
   'settings:changed': { preset: string };
   'compiler:changed': { serverId: string | null };
   'ui:toast': { msg: string; opts?: ToastOptions | null };
+  'ui:syncProjectName': void;
+  'ui:syncWorkbenchToggles': void;
+  'ui:setMobileView': { view: string };
   'codeblock:spotlight': { blockId: string | null };
   'history:push': void;
   'history:undo': void;

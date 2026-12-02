@@ -8,7 +8,8 @@ import {
   type PatternSpec,
   type PatternTier
 } from '../../types';
-import { state, $, escapeHtml, isLightTheme } from '../../core/state';
+import { state, escapeHtml, isLightTheme } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   addCodeBlock,
   buildPatternEvalContextFromState,

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Standalone Inkscape-Safe SVG Library Gallery Modal
 import { resolveAssetUrl } from '../../core/constants';
-import { state, $, escapeHtml } from '../../core/state';
+import { state, escapeHtml } from '../../core/state';
+import { $ } from '../dom-utils';
 import { listBoards } from '../../boards';
 import { t } from '../../i18n/index';
 

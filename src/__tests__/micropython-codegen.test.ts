@@ -17,9 +17,9 @@ import { addComponent, computeDipStates } from '../core/hardware';
 import {
   buildSketchModel,
   getCodeEmitter,
-  highlightPythonCode,
-  renderSketchCode
+  highlightPythonCode
 } from '../core/codegen';
+import { renderSketchCode } from '../ui/code-preview';
 import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import { appBus, projectStore } from '../store';
 

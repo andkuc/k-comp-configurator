@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Settings Page Modal (Skill-Level Presets, Feature Toggles & Multi-Server Compile Profiles)
-import { $, escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   probeCompilerServer,
   type CompilerHealthStatus,

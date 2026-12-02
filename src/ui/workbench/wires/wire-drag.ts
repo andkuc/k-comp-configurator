@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Rewire State Machine, Drop-Target Discovery & Rewire Commit Actions
 import type { I2CHeaderPinRole, PinAttachment } from '../../../types';
-import { state, $, showToast } from '../../../core/state';
+import { state } from '../../../core/state';
+import { $, showToast } from '../../dom-utils';
 import {
   getCompDef, getDisplayLabel, getSuitableBoardPins, applyI2CHeaderMapping,
   autoConnectPendingPins, getPinUsageCounts, moduleSupportsDualPower

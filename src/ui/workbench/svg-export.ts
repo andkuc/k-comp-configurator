@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Inkscape-Safe Master SVG Export (Zero <filter>, UI Handles Stripped, RDF Authorship Metadata)
 import { COPYRIGHT_AUTHOR, COPYRIGHT_NOTICE, CONFIGURATOR_REPO_URL } from '../../core/constants';
-import { state, $, escapeHtml, getCleanProjectName, getProjectSlug, showToast } from '../../core/state';
+import { state, escapeHtml, getCleanProjectName, getProjectSlug } from '../../core/state';
+import { $, showToast } from '../dom-utils';
 import { computeDipStates } from '../../core/hardware';
 import { getActiveBoard } from '../../boards';
 import { t } from '../../i18n/index';
@@ -29,7 +30,7 @@ export function exportMasterSvg() {
   const clone = svg.cloneNode(true);
   clone.setAttribute('width', String(Math.round(bounds.w)));
   clone.setAttribute('height', String(Math.round(bounds.h)));
-  clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .opt-pin-pad, .wire-hit-path, .wire-seg-hit').forEach((n) => n.remove());
+  clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .opt-pin-pad, .wire-hit-path, .wire-seg-hit').forEach((n: Element) => n.remove());
 
   // Inject Inkscape-safe Dublin Core / RDF authorship metadata (zero <filter> tags)
   const boardTitle = getActiveBoard().shortName;

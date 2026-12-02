@@ -426,6 +426,20 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
     expect(projectStore.getLinks()[0].id).toBe('link_uart_1');
   });
 
+  it('emits decoupled UI sync events over appBus from headless persistence without touching DOM', async () => {
+    const events: string[] = [];
+    appBus.on('history:updateButtons', () => events.push('history:updateButtons'));
+    appBus.on('ui:syncProjectName', () => events.push('ui:syncProjectName'));
+    appBus.on('ui:syncWorkbenchToggles', () => events.push('ui:syncWorkbenchToggles'));
+
+    const doc = serializeProjectDocument();
+    await applyProjectDocument(doc, true);
+
+    expect(events).toContain('history:updateButtons');
+    expect(events).toContain('ui:syncProjectName');
+    expect(events).toContain('ui:syncWorkbenchToggles');
+  });
+
   it('keeps pure headless domain modules completely free of document.* DOM access', () => {
     const ROOT = process.cwd();
     const headlessFiles = [
@@ -448,6 +462,7 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
       'src/core/patterns/guide-snippets-core.ts',
       'src/core/patterns/guide-snippets-signal-hw.ts',
       'src/core/code-profiles.ts',
+      'src/core/codegen.ts',
       'src/core/codegen/types.ts',
       'src/core/codegen/cpp-highlighter.ts',
       'src/core/codegen/python-highlighter.ts',
@@ -467,6 +482,8 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
       'src/core/codegen/registry.ts',
       'src/core/docs-discovery.ts',
       'src/core/document.ts',
+      'src/core/persistence.ts',
+      'src/core/state.ts',
       'src/core/netlist.ts',
       'src/core/routing.ts',
       'src/core/routing/geometry.ts',
@@ -504,6 +521,22 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
     for (const rel of headlessFiles) {
       const code = readFileSync(resolve(ROOT, rel), 'utf-8');
       expect(code, `Unexpected document.* access in headless module ${rel}`).not.toMatch(/\bdocument\./);
+    }
+  });
+
+  it('keeps codegen emitters 100% pure functional without global state singleton imports', () => {
+    const ROOT = process.cwd();
+    const pureCodegenEmitters = [
+      'src/core/codegen/types.ts',
+      'src/core/codegen/hardware-emitter.ts',
+      'src/core/codegen/cpp-emitter.ts',
+      'src/core/codegen/micropython-emitter.ts',
+      'src/core/codegen/registry.ts'
+    ];
+    for (const rel of pureCodegenEmitters) {
+      const code = readFileSync(resolve(ROOT, rel), 'utf-8');
+      expect(code, `Unexpected global state import in ${rel}`).not.toMatch(/from\s+['"]\.\.\/state['"]/);
+      expect(code, `Unexpected global hardware import in ${rel}`).not.toMatch(/from\s+['"]\.\.\/hardware['"]/);
     }
   });
 });

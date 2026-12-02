@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workbench Pointer, Wheel, Pinch-to-Zoom & Canvas HUD Event Bindings
 import { BASE_VB } from '../../core/constants';
-import { state, $ } from '../../core/state';
+import { state } from '../../core/state';
+import { $ } from '../dom-utils';
 import {
   applyViewBox, clientToSvg, clientToSvgWithVb, zoomAt,
   resetViewFit, zoomToBoard, capturePointerSafe, releasePointerSafe,
@@ -154,7 +155,7 @@ export function bindViewportAndDragEvents() {
     svg.classList.add('panning');
   });
 
-  const handlePointerMove = (e) => {
+  const handlePointerMove = (e: PointerEvent): void => {
     if (e.pointerType === 'touch' && state.touchPointers.has(e.pointerId)) {
       state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     }
@@ -177,7 +178,7 @@ export function bindViewportAndDragEvents() {
     applyViewBox();
   };
 
-  const handlePointerUp = (e) => {
+  const handlePointerUp = (e: PointerEvent | null): void => {
     if (e && state.touchPointers.has(e.pointerId)) {
       state.touchPointers.delete(e.pointerId);
     }

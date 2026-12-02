@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared Workbench SVG Helpers, Pointer Utilities & Ephemeral Canvas State
 import { SVG_NS } from '../../core/constants';
-import { state, $ } from '../../core/state';
+import { state } from '../../core/state';
+import { $ } from '../dom-utils';
 import type { ViewBoxRect } from '../../types';
 import { getActiveBoard } from '../../boards';
 

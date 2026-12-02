@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Scrollable Student Component Info Modal (SVG Hero, Electrical Principle, Signal Flow, Live Pin Map & Inline API)
 import { resolveAssetUrl } from '../../core/constants';
-import { state, $, escapeHtml, showToast } from '../../core/state';
+import { state, escapeHtml } from '../../core/state';
+import { $, showToast } from '../dom-utils';
 import {
   canAddComponent, getCompDef, countActiveByCompId, getDisplayLabel,
   getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
@@ -22,8 +23,9 @@ import { normalizeCodeProfile } from '../../core/code-profiles';
 import { buildComponentApiCardHtml, bindComponentApiCardEvents } from '../api-browser';
 import { t, tComp, tCompInfo, getLocale } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
+import type { ComponentDef, ComponentPinSpec } from '../../types';
 
-export function updateInfoModalDocLink(def) {
+export function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
   if (!def) return;
   const docLink = $('#infoModalDocLink');
   if (!docLink) return;
@@ -50,7 +52,7 @@ const PIN_DISPLAY_ORDER = [
   'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'A0', 'A3'
 ];
 
-function shortBoardPinText(bpId, role) {
+function shortBoardPinText(bpId: string, role?: string): string {
   const meta = getActiveBoard()?.pins?.[bpId];
   if (!meta) return bpId;
   if (role === 'INT') {
@@ -61,14 +63,14 @@ function shortBoardPinText(bpId, role) {
   return hasPwm ? `~${bpId}` : bpId;
 }
 
-function getAllPossibleSignalPins(pinSpec) {
+function getAllPossibleSignalPins(pinSpec: ComponentPinSpec): string[] {
   const allowed = pinSpec.allowedTypes || [];
   const allPins = getActiveBoard()?.pins || {};
-  const list = [];
+  const list: string[] = [];
   for (const [bpId, meta] of Object.entries(allPins)) {
     if (meta.blocked) continue;
     const caps = meta.caps || [];
-    if (allowed.some((cap) => caps.includes(cap))) {
+    if (allowed.some((cap: string) => caps.includes(cap))) {
       list.push(bpId);
     }
   }
@@ -83,16 +85,16 @@ function getAllPossibleSignalPins(pinSpec) {
   return list;
 }
 
-function buildSignalFlowHtml(guide, lang) {
+function buildSignalFlowHtml(guide: any, lang: string): string {
   if (!guide) return '';
-  const steps = (guide.flow && (guide.flow[lang] || guide.flow.en)) || [];
+  const steps: string[] = (guide.flow && (guide.flow[lang] || guide.flow.en)) || [];
   if (!steps.length) return '';
   const dir = guide.dir || 'in';
   const arrow = dir === 'bi' ? '⇄' : '→';
   const dirLabel = dir === 'out' ? t('info.flowOut') : (dir === 'bi' ? t('info.flowBi') : t('info.flowIn'));
   const note = (guide.flowNote && (guide.flowNote[lang] || guide.flowNote.en)) || '';
 
-  const chainHtml = steps.map((step, idx) => {
+  const chainHtml = steps.map((step: string, idx: number) => {
     const isLast = idx === steps.length - 1;
     const isKcomp = /k-comp/i.test(step);
     const cls = `info-flow-node${isKcomp ? ' is-kcomp' : ''}${idx === 0 ? ' is-start' : ''}${isLast ? ' is-end' : ''}`;
@@ -110,7 +112,7 @@ function buildSignalFlowHtml(guide, lang) {
     </div>`;
 }
 
-function buildRichPinMappingHtml(def) {
+function buildRichPinMappingHtml(def: ComponentDef): string {
   if (!def.pins.length) {
     if (def.requiresDriver === 'tb6612fng') {
       return `
@@ -131,7 +133,7 @@ function buildRichPinMappingHtml(def) {
   let hasI2cNote = false;
   let hasUartNote = false;
 
-  const renderLivePinChip = (bpId, role, compPinId) => {
+  const renderLivePinChip = (bpId: string, role: string | undefined, compPinId: string): string => {
     hasLiveChips = true;
     const lbl = shortBoardPinText(bpId, role);
     const ext = extClaims[bpId];
@@ -171,12 +173,12 @@ function buildRichPinMappingHtml(def) {
     }).join('');
   };
 
-  const rowsHtml = def.pins.map((p) => {
+  const rowsHtml = def.pins.map((p: ComponentPinSpec) => {
     let destHtml = '';
     let roleHint = '';
 
     if (p.role === 'POWER_5V' || p.role === 'I2C_VCC') {
-      const is33 = def.voltage.includes('3.3V ONLY') || (p.label || '').includes('3.3V');
+      const is33 = (def.voltage || '').includes('3.3V ONLY') || (p.label || '').includes('3.3V');
       destHtml = is33
         ? `<span class="info-pin-chip is-power-warn">3.3V !</span>`
         : `<span class="info-pin-chip is-power">5V</span>`;
@@ -258,7 +260,7 @@ function buildRichPinMappingHtml(def) {
     ${notesHtml}`;
 }
 
-export function openComponentInfo(compId) {
+export function openComponentInfo(compId: string): void {
   const def = getCompDef(compId);
   if (!def) return;
   const board = getActiveBoard();
@@ -324,7 +326,7 @@ export function openComponentInfo(compId) {
   const badges = [
     `<span class="badge ${badgeClass(def.interface)}">${def.interface}</span>`,
     def.i2cAddr ? `<span class="badge">I²C ${def.i2cAddr}</span>` : '',
-    `<span class="badge ${def.voltage.includes('ONLY') ? 'badge-warn' : ''}">${def.voltage}</span>`,
+    `<span class="badge ${(def.voltage || '').includes('ONLY') ? 'badge-warn' : ''}">${def.voltage || ''}</span>`,
     `<span class="badge">~${def.currentMa || 0} mA</span>`,
     `<span class="badge">~${effectiveSram} B RAM</span>`,
     `<span class="badge">Max ${max}×</span>`,
@@ -335,7 +337,7 @@ export function openComponentInfo(compId) {
   $('#infoModalBadges').innerHTML = badges;
 
   const ideasHtml = (info.ideas && info.ideas.length)
-    ? `<div class="info-ideas">${info.ideas.map((id) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
+    ? `<div class="info-ideas">${info.ideas.map((id: string) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
     : '';
 
   const elecText = guide && guide.electrical ? (guide.electrical[lang] || guide.electrical.en || '') : '';

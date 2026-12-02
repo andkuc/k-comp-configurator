@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Shared DOM Query Helper, Status Toast & Workbench Chrome Sync Utilities
+import type { WarningItem } from '../types';
+import { getActiveBoard } from '../boards';
+import { escapeHtml, getCleanProjectName, state } from '../core/state';
+import { appBus, type ToastOptions } from '../store/bus';
+import { uiSessionStore } from '../store/ui-session';
+import { t } from '../i18n/index';
+
+export const $ = (sel: string): any => document.querySelector(sel);
+
+export function syncProjectNameUI(): void {
+  const inp = $('#projectNameInput') as HTMLInputElement | null;
+  if (inp && inp.value !== state.projectName) {
+    inp.value = state.projectName || '';
+  }
+  const clean = getCleanProjectName();
+  document.title = clean ? t('app.titleProject', { name: clean }) : t('app.title');
+}
+
+export function showToast(msg: string, opts: ToastOptions | null = null): void {
+  const el = $('#statusToast') as HTMLElement | null;
+  if (!el) return;
+  if (state.toastTimer !== null) clearTimeout(state.toastTimer);
+  if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
+    const onAction = opts.onAction;
+    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-action-btn">${escapeHtml(opts.actionLabel)}</button>`;
+    el.classList.add('has-action');
+    const btn = el.querySelector<HTMLButtonElement>('.toast-action-btn');
+    if (btn) {
+      btn.addEventListener('click', (e: MouseEvent) => {
+        e.stopPropagation();
+        if (state.toastTimer !== null) clearTimeout(state.toastTimer);
+        el.classList.add('hidden');
+        onAction();
+      });
+    }
+    el.classList.remove('hidden');
+    state.toastTimer = setTimeout(() => el.classList.add('hidden'), opts.duration || 4800);
+  } else {
+    el.classList.remove('has-action');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    state.toastTimer = setTimeout(() => el.classList.add('hidden'), (opts && opts.duration) || 2600);
+  }
+}
+
+export function setMobileView(view: string): void {
+  state.mobileView = view;
+  uiSessionStore.patch({ mobileView: view });
+  document.body.setAttribute('data-mobile-view', view);
+  document.querySelectorAll<HTMLElement>('.mnav-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mview === view);
+  });
+  const menu = $('#topbarActions') as HTMLElement | null;
+  const menuBtn = $('#btnMobileMenu') as HTMLElement | null;
+  if (menu) menu.classList.remove('open');
+  if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+
+  if (view === 'board') {
+    if (state.needsMobileFit) {
+      state.needsMobileFit = false;
+      if (state.active.length) appBus.emit('viewport:resetFit');
+      else appBus.emit('viewport:zoomToBoard');
+    } else {
+      appBus.emit('viewport:applyViewBox');
+    }
+  }
+}
+
+export function updateMobileNavIndicators(warnings: WarningItem[] | null | undefined): void {
+  const badge = $('#mnavCountBadge') as HTMLElement | null;
+  if (badge) {
+    const cnt = state.active.length;
+    badge.textContent = String(cnt);
+    badge.classList.toggle('hidden', cnt === 0);
+  }
+  const warnDot = $('#mnavWarnDot') as HTMLElement | null;
+  if (warnDot) {
+    warnDot.classList.toggle('hidden', !warnings || warnings.length === 0);
+  }
+}
+
+export function syncWorkbenchToggles(): void {
+  const wm = $('#btnWireMode') as HTMLElement | null;
+  if (wm) {
+    const val = wm.querySelector('.hud-opt-val');
+    const lbl = state.wireMode === 'smart' ? t('hud.smart') : t('hud.curved');
+    if (val) val.textContent = lbl;
+    else wm.textContent = lbl;
+    wm.classList.toggle('is-active', state.wireMode === 'smart');
+  }
+  const sg = $('#btnSnapGrid') as HTMLElement | null;
+  if (sg) {
+    const val = sg.querySelector('.hud-opt-val');
+    const lbl = state.snapToGrid ? t('hud.grid') : t('hud.free');
+    if (val) val.textContent = lbl;
+    else sg.textContent = lbl;
+    sg.classList.toggle('is-active', state.snapToGrid);
+  }
+  const prm = $('#btnPowerRailMode') as HTMLElement | null;
+  if (prm) {
+    const hasBb = !!getActiveBoard().breadboard;
+    prm.classList.toggle('hidden', !hasBb);
+    const val = prm.querySelector('.hud-opt-val');
+    const isRail = state.powerRailMode === 'rail';
+    const lbl = isRail ? t('hud.powerRailBb') : t('hud.powerRailSmart');
+    if (val) val.textContent = lbl;
+    else prm.textContent = lbl;
+    prm.classList.toggle('is-active', isRail);
+  }
+  const dot = $('#hudOptDot') as HTMLElement | null;
+  if (dot) {
+    const hasMoved = state.active.some((i) => !!i.customPos || !!(i.rotation && i.rotation % 360 !== 0));
+    const nonDefault = state.wireMode !== 'smart' || !state.snapToGrid || state.powerRailMode === 'rail' || hasMoved;
+    dot.classList.toggle('hidden', !nonDefault);
+  }
+}

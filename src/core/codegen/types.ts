@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types and section buffer accumulator for K-Comp sketch code generation
 import type {
+  ActiveComponentInstance,
+  BoardOnboardPeripheral,
   BoardProfile,
   CodeBlockInstance,
   CodeLanguage,
   CodeProfileId,
+  ComponentDef,
   DipSwitchState,
   PatternEvalContext,
-  SketchLine
+  SketchLine,
+  UartAssignment
 } from '../../types';
 
 export type { SketchLine };
@@ -20,8 +24,19 @@ export interface SketchModel {
   plainText: string;
 }
 
+export interface HardwareSnapshot {
+  readonly board: BoardProfile;
+  readonly onboardDefs: ReadonlyArray<BoardOnboardPeripheral>;
+  readonly active: ReadonlyArray<ActiveComponentInstance>;
+  readonly oledPaged: boolean;
+  readonly uartAssignments: Readonly<Record<string, UartAssignment>>;
+  readonly componentDefs: ReadonlyMap<string, ComponentDef>;
+  readonly activeCountsByCompId: ReadonlyMap<string, number>;
+}
+
 export interface SketchContext {
   board: BoardProfile;
+  hardware: HardwareSnapshot;
   activeProfile: CodeProfileId;
   isAvrKcomp: boolean;
   hints: boolean;

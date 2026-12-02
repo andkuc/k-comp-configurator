@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Structure Patterns UI Panel — Declarative Config-Schema Form Renderer, Active Chips & Code Spotlight
 import type { CodeBlockInstance, PatternConfigField, PatternEvalContext } from '../types';
-import { state, $, escapeHtml } from '../core/state';
+import { state, escapeHtml } from '../core/state';
+import { $ } from './dom-utils';
 import {
   buildPatternEvalContextFromState,
   getPatternSpec,
