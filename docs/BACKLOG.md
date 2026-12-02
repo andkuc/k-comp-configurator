@@ -73,3 +73,14 @@ Cross-repository architecture rework keeping **Hardware Physics** (`components.j
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `#31` | `P2` | MicroPython / Driver-Pack | **MicroPython `micropython-esp32` Driver-Pack v3 (`M3`) — Parked Pending Clarification:** Before authoring Python module drivers, clarify with practitioners: **(Q1)** driver distribution strategy (stock MicroPython built-ins only vs. curated MIT Pure-Python `/lib/*.py` with Raw-REPL auto-deploy vs. matching existing Thonny/`mip` package names — **no C-wrapper / custom firmware** around AVR `kcomp_*.h`), **(Q2)** idiomatic OOP Python API style, **(Q3)** concrete Wave-1 module list (6–12 classroom modules + check for missing catalog modules like external SSD1306 OLED, DHT22, standalone HC-SR04), and **(Q4)** SSOT repo location (in-repo pilot vs. companion repo). Full analysis, trade-offs & ready-to-wire touchpoints documented in [`docs/MICROPYTHON_M3_DECISIONS.md`](./MICROPYTHON_M3_DECISIONS.md). | `on-hold` |
+
+---
+
+## Parked / Decision-Gated — Optional Local-LLM AI Assistant & RAG Export (`#32`)
+
+> **Deliberately gated pending cluster API/CORS clarification & Phase-0 RAG pilot** — full concept, Clean-Eject isolation architecture, RAG export plan & checklist in [`docs/AI_ASSISTANT_CONCEPT.md`](./AI_ASSISTANT_CONCEPT.md).  
+> Designed as a **100% optional, vendor-/school-neutral, lazy-loaded extension (`src/extensions/ai-assistant/`)** with a build-time kill-switch (`VITE_ENABLE_AI_ASSISTANT=false`), runtime default-off, `sessionStorage`-default token handling, zero core imports, and clean removal in minutes.
+
+| ID | Prio | Area | Description | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `#32` | `P2` | Extension / AI / Docs | **Optional OpenAI-Compatible AI Assistant Console & SSOT RAG Exporter:** **(Phase 0)** Clarify cluster REST/CORS/RAG/system-prompt checklist & build zero-dep `scripts/export-rag-docs.mjs` (`npm run docs:export-rag`) exporting chunk-optimized Markdown (boards, catalog matrix, module physics+API+pitfalls, 23 structure patterns, `@KTEST` troubleshooting) for local LLM knowledge bases; **(Phase 1)** isolated, lazy-loaded Read-Only Side-Drawer (`src/extensions/ai-assistant/`) with skill-preset-adaptive prompting, deterministic live context chips (`< 1200` tokens), SSE streaming + abort lock, and `sessionStorage`-default tokens; **(Phase 2, `v0.5.0+`)** optional editor context hook & configurable user-confirmed snippet suggestions. | `on-hold` |
