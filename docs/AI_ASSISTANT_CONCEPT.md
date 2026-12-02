@@ -110,10 +110,25 @@ Der Assistent liest das aktive `SkillLevelPreset` aus `settingsStore` und passt 
 
 ## 4. Deterministisches Context-Packing & Schutz kleiner Cluster
 
+### 4.1 Vollständige Workspace-Kontext-Matrix (Read-Only-Quellen)
+
+Der Assistent erhält über `context-builder.ts` ein vollständiges, aber kompakt als Markdown verdichtetes Abbild des aktuellen Workspaces – ausschließlich über bestehende Read-Only-Verträge (ohne Kern-Abhängigkeiten):
+
+| Kontext-Bereich | Enthaltene Workspace-Informationen | Quelle (Read-Only) | Verfügbarkeit |
+| :--- | :--- | :--- | :--- |
+| **Board & Komponenten** | Aktives Board (MCU, Spannung, Takt), alle platzierten Module inkl. **exakter Pin-Belegung**, optionaler Pins, gewählter **I²C-Adresse**, **3.3 V / 5 V-Rail**, DIP-Schalter (`dipStates`), UART-Zuweisungen (`uartAssignments`), **alle Warnungen der 14 Regeln**, SRAM-Schätzung, USB-Strombudget & Netzliste | `projectStore.getDerived()` (`DerivedWorkspace`) + `state.active` | Sofort (Phase 1) |
+| **Modul-APIs & Pitfalls** | Exakte Header, Funktionssignaturen, `update*()`-Kadenz und bekannte Fallen **ausschließlich der aktuell platzierten Module** | `driver-pack-registry` (`kcomp-driver-pack/3`) | Sofort (Phase 1) |
+| **Code & Struktur-Muster** | Aktives **Code-Profil** (`kcomp-avr`, `micropython-esp32`, `generic-scaffold`, `bare-metal`), alle konfigurierten **Struktur-Muster** inkl. Parametern (`state.codeBlocks`) sowie der **komplette generierte Sketch** | `appBus.invoke('codegen:getSketch')` + `state.codeBlocks` / `state.codeProfile` | Sofort (Phase 1) |
+| **Einstellungen & UI-Kontext** | Aktives **Skill-Preset** (`Beginner` / `Intermediate` / `Professional` / `Custom`), relevante Feature-Flags (**niemals** Server-Tokens!), aktuelle **UI-Sprache** (`de` / `en` / `sq`) und aktiver **Workspace-Tab** (`hardware` / `program` / `device`) | `settingsStore.get()`, i18n-State, `workspace:changed` | Sofort (Phase 1) |
+| **Compiler- & Serial-Logs** | Letzte bereinigte Compiler-Diagnostik (`parseCompilerDiagnostics`) + letzte ~30 Zeilen Serial Monitor / `@KTEST`-Ausgabe | 2 generische, AI-freie Read-Only-Hooks am `appBus` (z. B. `device:compileResult`, `device:getSerialTail`) | Phase 1 (minimaler generischer Bus-Hook) |
+| **Eigener weiterbearbeiteter Code** | Extern in einer IDE angepasster Code (Phase 1: optionales Paste-/Datei-Feld im Chip „Eigener Code“ bzw. zuletzt im Device Workspace kompilierter Code; ab `v0.5.0`: direkt aus CodeMirror 6) | Drawer-Code-Chip (Phase 1) → Program-Workspace-Editor (Phase 2) | Phase 1 optional / Phase 2 automatisch |
+
+### 4.2 Kontext-Budget, Cluster-Schutz & Token-Sicherheit
+
 Kleine lokale Ollama-Cluster mit 20–30 gleichzeitigen Schülern reagieren extrem empfindlich auf aufgeblähte Prompts und Mehrfachklicks. Deshalb gelten harte technische Schutzmechanismen:
 
 1. **Kompaktes Kontext-Budget (`context-builder.ts`):**
-   - Zielgröße für den Live-Kontext: **600–1.200 Tokens** (kompaktes Markdown, niemals rohes JSON).
+   - Zielgröße für den Live-Kontext (ohne Voll-Code): **600–1.200 Tokens** als strukturiertes Markdown (niemals unkomprimiertes Roh-JSON). Der vollständige Code wird über den `[✓ Code]`-Chip sauber getrennt angehängt und in der *„Was wird gesendet?“*-Vorschau transparent angezeigt.
    - **Selektive API-Injektion:** Es werden ausschließlich die API-Signaturen und Pitfalls der aktuell platzierten 2–6 Module mitgeschickt – 0 % Retrieval-Fehler bei Pin- und Funktionsnamen, minimaler Token-Verbrauch.
    - **Sliding Window für Chat-Verlauf:** Standardmäßig die letzten 6–8 Turns (konfigurierbares Zeichen-/Token-Limit).
 2. **Cluster-Schutz im Client (`http-client.ts`):**
