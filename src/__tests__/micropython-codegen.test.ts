@@ -143,13 +143,13 @@ describe('MicroPython (ESP32-S3) Hardware & Structure Block Code Generation', ()
     expect(model.lines.some((l) => l.isTodo && l.text.includes('# TODO:'))).toBe(true);
   });
 
-  it('emits valid EVA, FSM, non-blocking ticks_ms timers, and global declarations for structure blocks', () => {
+  it('emits valid EVA, FSM, non-blocking ticks_ms timers, and global declarations for structure patterns', () => {
     state.codeBlocks = [
       { blockId: 'blk_eva', type: 'eva', config: {} },
-      { blockId: 'blk_fsm', type: 'fsm', config: { states: 'IDLE, RUN, DONE' } },
+      { blockId: 'blk_fsm', type: 'fsm', config: { states: 'IDLE, RUN, DONE', varName: 'systemState' } },
       { blockId: 'blk_timer', type: 'timer', config: { name: 'sensor', intervalMs: 500 } },
-      { blockId: 'blk_oneshot', type: 'oneshot', config: { name: 'splash', durationMs: 2000 } },
-      { blockId: 'blk_dbg', type: 'debug_tick', config: { intervalMs: 1000 } }
+      { blockId: 'blk_oneshot', type: 'oneshot', config: { name: 'timeout', durationMs: 2000 } },
+      { blockId: 'blk_tel', type: 'telemetry', config: { intervalMs: 1000, format: 'log' } }
     ];
 
     const model = buildSketchModel(computeDipStates());
@@ -157,16 +157,17 @@ describe('MicroPython (ESP32-S3) Hardware & Structure Block Code Generation', ()
 
     expect(code).toContain('STATE_IDLE = 0');
     expect(code).toContain('STATE_RUN = 1');
-    expect(code).toContain('game_state = STATE_IDLE');
+    expect(code).toContain('system_state = STATE_IDLE');
     expect(code).toContain('SENSOR_INTERVAL_MS = 500');
-    expect(code).toContain('SPLASH_DURATION_MS = 2000');
+    expect(code).toContain('TIMEOUT_DURATION_MS = 2000');
+    expect(code).toContain('TELEMETRY_INTERVAL_MS = 1000');
     expect(code).toContain('def read_inputs():');
     expect(code).toContain('def update_logic():');
     expect(code).toContain('def render_outputs():');
     expect(code).toContain('time.ticks_ms()');
     expect(code).toContain('time.ticks_diff(now, last_sensor_ms) >= SENSOR_INTERVAL_MS');
-    expect(code).toContain('global splash_active, game_state, last_sensor_ms');
-    expect(code).toContain('global last_debug_ms');
+    expect(code).toContain('global last_sensor_ms, timeout_active');
+    expect(code).toContain('global last_telemetry_ms');
     expect(model.lines.some((l) => l.blockId === 'blk_timer' && l.isTodo)).toBe(true);
   });
 });

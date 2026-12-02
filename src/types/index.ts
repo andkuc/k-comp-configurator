@@ -5,6 +5,7 @@ export * from './board';
 export * from './catalog';
 export * from './driver-pack';
 export * from './project';
+export * from './patterns';
 export * from './i18n';
 export * from './state';
 export * from './netlist';

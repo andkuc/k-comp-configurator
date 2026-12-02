@@ -26,3 +26,10 @@ export interface CodeProfileMeta {
   language: CodeLanguage;
   deployMode?: CodeDeployMode;
 }
+
+export interface SketchLine {
+  text: string;
+  blockId: string | null;
+  hwId: string | null;
+  isTodo: boolean;
+}

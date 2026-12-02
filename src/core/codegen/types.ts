@@ -1,16 +1,19 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types and section buffer accumulator for K-Comp sketch code generation
-import type { BoardProfile, CodeBlockInstance, CodeLanguage, CodeProfileId, DipSwitchState } from '../../types';
+import type {
+  BoardProfile,
+  CodeBlockInstance,
+  CodeLanguage,
+  CodeProfileId,
+  DipSwitchState,
+  PatternEvalContext,
+  SketchLine
+} from '../../types';
+
+export type { SketchLine };
 
 export type CodeJumpAnchor = 'includes' | 'setup' | 'loop';
-
-export interface SketchLine {
-  text: string;
-  blockId: string | null;
-  hwId: string | null;
-  isTodo: boolean;
-}
 
 export interface SketchModel {
   lines: SketchLine[];
@@ -26,6 +29,7 @@ export interface SketchContext {
   blocks: ReadonlyArray<CodeBlockInstance>;
   projTitle: string;
   isOnboardActive: (obId: string) => boolean;
+  patternCtx: PatternEvalContext;
 }
 
 export interface CodeEmitter {

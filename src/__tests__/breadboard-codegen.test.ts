@@ -122,7 +122,8 @@ describe('Flat-C Sketch Code Generator', () => {
     expect(sketch).toContain('UnitTestBot');
     expect(sketch).toContain('void setup()');
     expect(sketch).toContain('void loop()');
-    expect(sketch).toContain('uint8_t gameState = STATE_MENU;');
+    expect(sketch).toContain('#define STATE_IDLE 0');
+    expect(sketch).toContain('uint8_t systemState = STATE_IDLE;');
     expect(sketch).not.toMatch(/Arduino/i);
   });
 

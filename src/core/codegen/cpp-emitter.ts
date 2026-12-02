@@ -3,11 +3,12 @@
 // Flat-C / C++ CodeEmitter for K-Comp V2 (AVR) and Generic/Portable ESP32-S3 profiles
 import { APP_VERSION } from '../constants';
 import { emitHardwareInit } from './hardware-emitter';
-import { emitProgramStructureBlocks } from './block-emitter';
+import { emitCppPatterns } from './patterns/cpp';
 import { highlightCppCode } from './cpp-highlighter';
 import {
   createSketchBuffers,
   makeLine,
+  trimTrailingEmpty,
   type CodeEmitter,
   type SketchContext,
   type SketchLine,
@@ -15,17 +16,34 @@ import {
 } from './types';
 
 function buildCppSketchModel(ctx: SketchContext): SketchModel {
-  const { board, activeProfile, hints, dipStates, blocks, projTitle } = ctx;
-  const hasBlocks = blocks.length > 0;
+  const { board, activeProfile, hints, dipStates, blocks, projTitle, patternCtx } = ctx;
   const buf = createSketchBuffers(hints);
 
   // 1 & 2. Onboard + external hardware initialization
   emitHardwareInit(buf, ctx);
 
-  // 3. Program structure blocks (100% Flat-C)
-  const { evaBlk, inputSection, logicSection, outputSection } = emitProgramStructureBlocks(buf, blocks, ctx);
+  // 3. Declarative structure patterns (100% pure, orthogonal PatternContribution slots)
+  const pat = emitCppPatterns(blocks, patternCtx, hints);
+  const hasBlocks = pat.activePatternIds.length > 0;
 
-  // 4. Assemble final sketch lines
+  for (const ln of pat.includes) buf.pushInclude(ln.text, ln.blockId, ln.hwId);
+  for (const ln of pat.defines) buf.pushDefine(ln.text, ln.blockId, ln.hwId);
+  for (const ln of pat.globals) buf.pushGlobal(ln.text, ln.blockId, ln.hwId);
+  for (const ln of pat.helpers) buf.helpers.push(ln);
+  for (const ln of pat.setup) {
+    if (
+      (ln.text === 'initButtonStart();' || ln.text === 'initButtonSelect();') &&
+      buf.setupLines.some((existing) => existing.text.includes(ln.text))
+    ) {
+      continue;
+    }
+    buf.pushSetup(ln.text, ln.blockId, ln.hwId);
+  }
+  for (const ln of pat.service) buf.pushService(ln.text, ln.blockId, ln.hwId);
+  trimTrailingEmpty(buf.helpers);
+
+  // 4. Assemble final sketch lines in strict C declaration order:
+  // includes -> defines -> types (struct) -> globals -> isr -> helpers -> EVA -> setup -> loop
   const out: SketchLine[] = [];
   const dipSummary = dipStates.map((d) => `S1-${d.id}:${d.on ? 'ON' : 'OFF'}`).join(' ');
 
@@ -44,7 +62,7 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
     out.push(makeLine(` * Target: ${board.name} (${board.electrical.logicVoltage}V Logic) | Profile: ${activeProfile}`));
   }
   if (hasBlocks) {
-    out.push(makeLine(` * Structure Blocks: ${blocks.map((b) => b.type.toUpperCase()).join(' | ')}`));
+    out.push(makeLine(` * Structure Patterns: ${pat.activePatternIds.map((id) => id.toUpperCase()).join(' | ')}`));
   }
   out.push(makeLine(' * Program halts (while (1);) if any module fails to initialize.'));
   out.push(makeLine(` * Generated with K-Comp Configurator ${APP_VERSION}`));
@@ -53,15 +71,17 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
 
   if (buf.includes.length) out.push(...buf.includes, makeLine(''));
   if (buf.defines.length) out.push(...buf.defines, makeLine(''));
+  if (pat.types.length) out.push(...pat.types, makeLine(''));
   if (buf.globals.length) out.push(...buf.globals, makeLine(''));
+  if (pat.isr.length) out.push(...pat.isr, makeLine(''));
   if (buf.helpers.length) out.push(...buf.helpers, makeLine(''));
 
-  // Optional EVA helper functions when [EVA Functions] block is active
-  if (evaBlk) {
-    const ebid = evaBlk.blockId;
+  // Optional EVA helper functions when [EVA Functions] pattern is active
+  if (pat.evaBlk) {
+    const ebid = pat.evaBlk.blockId;
     out.push(makeLine('void readInputs() {', ebid));
-    if (inputSection.length) {
-      inputSection.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId || ebid)));
+    if (pat.input.length) {
+      pat.input.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId || ebid)));
     } else {
       buf.pushHint(out, '  // TODO: Read sensors & buttons here', ebid);
     }
@@ -69,8 +89,8 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
     out.push(makeLine('', ebid));
 
     out.push(makeLine('void updateLogic() {', ebid));
-    if (logicSection.length) {
-      logicSection.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId || ebid)));
+    if (pat.logic.length) {
+      pat.logic.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId || ebid)));
     } else {
       buf.pushHint(out, '  // TODO: Process data, rules & timers here', ebid);
     }
@@ -78,8 +98,8 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
     out.push(makeLine('', ebid));
 
     out.push(makeLine('void renderOutputs() {', ebid));
-    if (outputSection.length) {
-      outputSection.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId || ebid)));
+    if (pat.output.length) {
+      pat.output.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId || ebid)));
     } else {
       buf.pushHint(out, '  // TODO: Update display, LED, buzzer & actuators here', ebid);
     }
@@ -103,8 +123,8 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
 
   // loop()
   out.push(makeLine('void loop() {'));
-  if (evaBlk) {
-    const ebid = evaBlk.blockId;
+  if (pat.evaBlk) {
+    const ebid = pat.evaBlk.blockId;
     if (buf.serviceLoop.length) {
       buf.serviceLoop.forEach((l) => out.push(makeLine('  ' + l.text, l.blockId, l.hwId)));
       out.push(makeLine(''));
@@ -118,19 +138,19 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
       buf.serviceLoop.forEach((l) => out.push(makeLine('  ' + l.text, l.blockId, l.hwId)));
       emittedAny = true;
     }
-    if (inputSection.length) {
+    if (pat.input.length) {
       if (emittedAny) out.push(makeLine(''));
-      inputSection.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId)));
+      pat.input.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId)));
       emittedAny = true;
     }
-    if (logicSection.length) {
+    if (pat.logic.length) {
       if (emittedAny) out.push(makeLine(''));
-      logicSection.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId)));
+      pat.logic.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId)));
       emittedAny = true;
     }
-    if (outputSection.length) {
+    if (pat.output.length) {
       if (emittedAny) out.push(makeLine(''));
-      outputSection.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId)));
+      pat.output.forEach((l) => out.push(makeLine(l.text ? '  ' + l.text : '', l.blockId)));
       emittedAny = true;
     }
     if (!emittedAny) {

@@ -11,6 +11,7 @@ import { getCompDef, addComponent } from './hardware';
 import { t, tPreset } from '../i18n/index';
 import { DEFAULT_BOARD_ID, getActiveBoard, getBoardById, setActiveCarrierEnabled } from '../boards';
 import { normalizeCodeProfile } from './code-profiles';
+import { isPatternId } from './patterns';
 import { cloneProposal, createEmptyProposal, hasProposalContent, normalizeProposal } from './proposal';
 import {
   PROJECT_SCHEMA_ID,
@@ -192,11 +193,13 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
   state.snapToGrid = doc.uiPrefs.snapToGrid;
   state.codeHints = doc.uiPrefs.codeHints;
   state.active = validActive;
-  state.codeBlocks = primaryNode.codeBlocks.map((b) => ({
-    blockId: 'blk_' + state.nextBlockInst++,
-    type: b.type,
-    config: { ...b.config }
-  }));
+  state.codeBlocks = primaryNode.codeBlocks
+    .filter((b) => isPatternId(b.type))
+    .map((b) => ({
+      blockId: 'blk_' + state.nextBlockInst++,
+      type: b.type,
+      config: { ...b.config }
+    }));
   state.editingBlockId = null;
   state.focusedId = null;
   syncWorkbenchToggles();

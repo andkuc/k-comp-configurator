@@ -3,6 +3,7 @@
 // Canonical ProjectDocument v1 Schema Validator & Deflate-Raw Base64URL Hash Codec
 import type { PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
 import { hasProposalContent, normalizeProposal } from './proposal';
+import { isPatternId } from './patterns';
 
 export const PROJECT_SCHEMA_ID = 'kcomp-project/1' as const;
 
@@ -163,7 +164,7 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
 
     const codeBlocks = Array.isArray(n.codeBlocks)
       ? n.codeBlocks
-          .filter((b: any) => b && typeof b === 'object' && typeof b.type === 'string')
+          .filter((b: any) => b && typeof b === 'object' && typeof b.type === 'string' && isPatternId(b.type))
           .map((b: any) => ({
             type: String(b.type),
             config: b.config && typeof b.config === 'object' ? { ...b.config } : {}

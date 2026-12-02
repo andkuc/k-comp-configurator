@@ -28,7 +28,6 @@ const LEGACY_NON_STRICT_FILES = new Set([
   'src/catalog/library-api-data.ts',
   'src/main.ts',
   'src/ui/api-browser.ts',
-  'src/ui/block-guide.ts',
   'src/ui/charter.ts',
   'src/ui/modals.ts',
   'src/ui/modals/component-info.ts',

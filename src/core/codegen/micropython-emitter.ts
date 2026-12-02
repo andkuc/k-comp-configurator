@@ -5,7 +5,7 @@ import { APP_VERSION } from '../constants';
 import { getActiveOnboardDefs, state } from '../state';
 import { computeUartAssignments, countActiveByCompId, getCompDef } from '../hardware';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, UartAssignment } from '../../types';
-import { emitMicroPythonBlocks } from './micropython-blocks';
+import { emitPythonPatterns } from './patterns/python';
 import { highlightPythonCode } from './python-highlighter';
 import { makeLine, type CodeEmitter, type SketchContext, type SketchLine, type SketchModel } from './types';
 
@@ -33,8 +33,7 @@ interface I2cExpectedDevice {
 }
 
 function buildMicroPythonModel(ctx: SketchContext): SketchModel {
-  const { board, activeProfile, hints, blocks, projTitle, isOnboardActive } = ctx;
-  const hasBlocks = blocks.length > 0;
+  const { board, activeProfile, hints, blocks, projTitle, isOnboardActive, patternCtx } = ctx;
   const activeOnboards = getActiveOnboardDefs();
 
   const machineImports = new Set<string>();
@@ -70,10 +69,14 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
     }
   }
 
-  // 2. Shared I2C bus if any I2C module (or CardKB parser) is present
-  const blockRes = emitMicroPythonBlocks(blocks, ctx);
+  // 2. Declarative structure patterns + shared I2C bus if any I2C module (or CardKB parser) is present
+  const pat = emitPythonPatterns(blocks, patternCtx, hints);
+  const hasBlocks = pat.activePatternIds.length > 0;
+  pat.pythonMeta.machineImports.forEach((m) => machineImports.add(m));
+  pat.pythonMeta.stdImports.forEach((m) => stdImports.add(m));
+
   const hasAnyI2c =
-    blockRes.needsI2cCardkb || state.active.some((inst) => getCompDef(inst.compId)?.interface === 'I2C');
+    pat.pythonMeta.needsI2c || state.active.some((inst) => getCompDef(inst.compId)?.interface === 'I2C');
   if (hasAnyI2c && board.defaultI2cPins) {
     const sdaPin = board.pins[board.defaultI2cPins.sda]?.pinNum || board.defaultI2cPins.sda;
     const sclPin = board.pins[board.defaultI2cPins.scl]?.pinNum || board.defaultI2cPins.scl;
@@ -253,7 +256,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
   );
   out.push(makeLine(`# Target: ${board.name} (${board.electrical.logicVoltage}V Logic) | Profile: ${activeProfile}`));
   if (hasBlocks) {
-    out.push(makeLine(`# Structure Blocks: ${blocks.map((b) => b.type.toUpperCase()).join(' | ')}`));
+    out.push(makeLine(`# Structure Patterns: ${pat.activePatternIds.map((id) => id.toUpperCase()).join(' | ')}`));
   }
   out.push(makeLine(`# Generated with K-Comp Configurator ${APP_VERSION}`));
   out.push(makeLine('# =========================================================================='));
@@ -267,6 +270,9 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
   for (const mod of ['time', 'neopixel', 'network']) {
     if (stdImports.has(mod)) out.push(makeLine(`import ${mod}`));
   }
+  if (pat.includes.length) {
+    out.push(...pat.includes);
+  }
   out.push(makeLine(''));
 
   if (constants.length) {
@@ -279,17 +285,29 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
     out.push(...hwObjects, makeLine(''));
   }
 
-  if (blockRes.globals.length) {
-    out.push(...blockRes.globals, makeLine(''));
+  if (pat.defines.length) {
+    out.push(...pat.defines, makeLine(''));
   }
 
-  if (blockRes.helpers.length) {
-    out.push(...blockRes.helpers, makeLine(''));
+  if (pat.types.length) {
+    out.push(...pat.types, makeLine(''));
+  }
+
+  if (pat.globals.length) {
+    out.push(...pat.globals, makeLine(''));
+  }
+
+  if (pat.isr.length) {
+    out.push(...pat.isr, makeLine(''));
+  }
+
+  if (pat.helpers.length) {
+    out.push(...pat.helpers, makeLine(''));
   }
 
   // Optional EVA helper functions
-  if (blockRes.evaBlk) {
-    const ebid = blockRes.evaBlk.blockId;
+  if (pat.evaBlk) {
+    const ebid = pat.evaBlk.blockId;
     const emitEvaFn = (name: string, section: SketchLine[], globalsList: string[], emptyTodo: string): void => {
       out.push(makeLine(`def ${name}():`, ebid));
       if (globalsList.length) {
@@ -304,36 +322,40 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
       out.push(makeLine('', ebid));
     };
 
-    emitEvaFn('read_inputs', blockRes.inputSection, blockRes.inputGlobals, '# TODO: Read sensors & buttons here');
-    emitEvaFn('update_logic', blockRes.logicSection, blockRes.logicGlobals, '# TODO: Process data, rules & timers here');
+    emitEvaFn('read_inputs', pat.input, pat.pythonMeta.inputGlobals, '# TODO: Read sensors & buttons here');
+    emitEvaFn('update_logic', pat.logic, pat.pythonMeta.logicGlobals, '# TODO: Process data, rules & timers here');
     emitEvaFn(
       'render_outputs',
-      blockRes.outputSection,
-      blockRes.outputGlobals,
+      pat.output,
+      pat.pythonMeta.outputGlobals,
       '# TODO: Update display, LEDs & actuators here'
     );
   }
 
   // setup()
   out.push(makeLine('def setup():'));
-  if (blockRes.setupGlobals.length) {
-    out.push(makeLine(`    global ${blockRes.setupGlobals.join(', ')}`));
+  if (pat.pythonMeta.setupGlobals.length) {
+    out.push(makeLine(`    global ${pat.pythonMeta.setupGlobals.join(', ')}`));
   }
   hwSetup.forEach((l) => out.push(makeLine(l.text ? `    ${l.text}` : '', l.blockId, l.hwId)));
-  blockRes.setupLines.forEach((l) => out.push(makeLine(l.text ? `    ${l.text}` : '', l.blockId, l.hwId)));
+  pat.setup.forEach((l) => out.push(makeLine(l.text ? `    ${l.text}` : '', l.blockId, l.hwId)));
   out.push(makeLine(`    print("All ${board.shortName} modules initialized.")`));
   out.push(makeLine(''));
 
   // loop()
   out.push(makeLine('def loop():'));
-  if (blockRes.evaBlk) {
-    const ebid = blockRes.evaBlk.blockId;
+  if (pat.evaBlk) {
+    const ebid = pat.evaBlk.blockId;
     out.push(makeLine('    read_inputs()', ebid));
     out.push(makeLine('    update_logic()', ebid));
     out.push(makeLine('    render_outputs()', ebid));
   } else if (hasBlocks) {
     const loopGlobals = Array.from(
-      new Set([...blockRes.inputGlobals, ...blockRes.logicGlobals, ...blockRes.outputGlobals])
+      new Set([
+        ...pat.pythonMeta.inputGlobals,
+        ...pat.pythonMeta.logicGlobals,
+        ...pat.pythonMeta.outputGlobals
+      ])
     );
     if (loopGlobals.length) {
       out.push(makeLine(`    global ${loopGlobals.join(', ')}`));
@@ -345,9 +367,9 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
       sec.forEach((l) => out.push(makeLine(l.text ? `    ${l.text}` : '', l.blockId, l.hwId)));
       emittedAny = true;
     };
-    appendSection(blockRes.inputSection);
-    appendSection(blockRes.logicSection);
-    appendSection(blockRes.outputSection);
+    appendSection(pat.input);
+    appendSection(pat.logic);
+    appendSection(pat.output);
     if (!emittedAny) {
       out.push(makeLine('    # TODO: Add your main logic here'));
     }

@@ -37,7 +37,7 @@ Central working list for bugfixes, UX improvements, and core refactoring.
 | `#10` | `P1` | *(Area)* | *(Record new real-hardware observations, UI glitches, or ideas here…)* | `open` |
 | `#11` | `P1` | Modularity | Consider integration of a real signal analyzer communicating via usb and show a plot widget.  | `open` |
 | `#12` | `P1` | Code Blocks | Only leave Show Blocks and only make Blocks available via the already existing popup. | `done` |
-| `#13` | `P1` | Code Blocks | Develop a sound pedagogical concept for block categories and block types. | `open` |
+| `#13` | `P1` | Code Blocks | Develop a sound pedagogical concept for block categories and block types. *(Concept in [`docs/CODE_BLOCKS_CONCEPT.md`](./CODE_BLOCKS_CONCEPT.md); **P1–P3 shipped**: strict 23-pattern registry (`19 universal + 4 hw_context`), pure `PatternEvalContext`, `PatternNameScope`, `PatternContribution` assembler, C++/MicroPython emitters, declarative config editor, language-adaptive guide with Anti-Patterns, tier filter & Inkscape-safe SVGs, EN/DE/SQ "Struktur-Muster" i18n, and Python-AST contract gate. P4 `ProgramIR` bridge scoped for `v0.5.0`.)* | `done` |
 | `#14` | `P1` | UI | Show auto reset in the 'Device' UI only when supported by browser and display some info about it. | `done` |
 | `#15` | `P1` | UI | Restructure the 'Device' UI. Right now it is hard to understand even for a professional. | `done` |
 | `#16` | `P1` | UI | Update the Module information according to the new v2 library. *(Resolved via SSOT Driver-Pack v3 Epic `#20`–`#28`, synced from `k-comp-next@v2.0.0-rc4`.)* | `done` |

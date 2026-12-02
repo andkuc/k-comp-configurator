@@ -3,9 +3,10 @@
 // Multi-Language Code Generator — Pluggable CodeEmitter Orchestrator & Public Barrel
 import { $, escapeHtml, getActiveOnboardDefs, getCleanProjectName, state } from './state';
 import { getActiveBoard } from '../boards';
+import { getDriverPackForProfile } from '../catalog';
 import { t } from '../i18n';
-import { normalizeCodeProfile } from './code-profiles';
-import type { CodeBlockInstance, DipSwitchState } from '../types';
+import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
+import type { CodeBlockInstance, DipSwitchState, PatternEvalContext } from '../types';
 import { getCodeEmitter, listCodeEmitters, registerCodeEmitter } from './codegen/registry';
 import type { SketchContext, SketchModel } from './codegen/types';
 
@@ -19,6 +20,7 @@ function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): SketchCon
   const blocks: CodeBlockInstance[] = state.codeBlocks || [];
   const board = getActiveBoard();
   const activeProfile = normalizeCodeProfile(state.codeProfile, board);
+  const profileMeta = getCodeProfileMeta(activeProfile, board);
   const isAvrKcomp = board.mcu === 'atmega328p' && activeProfile === 'kcomp-avr';
   const activeOnboards = getActiveOnboardDefs();
 
@@ -30,6 +32,23 @@ function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): SketchCon
     return !dip || dip.on;
   };
 
+  const activeOnboardIds = new Set<string>();
+  for (const ob of activeOnboards) {
+    if (isOnboardActive(ob.id)) activeOnboardIds.add(ob.id);
+  }
+  const activeCompIds = new Set<string>(state.active.map((inst) => inst.compId));
+
+  const patternCtx: PatternEvalContext = {
+    board,
+    codeProfile: activeProfile,
+    language: profileMeta.language,
+    activeCompIds,
+    activeOnboardIds,
+    oledPaged: Boolean(state.oledPaged),
+    existingInstances: blocks,
+    driverPack: getDriverPackForProfile(activeProfile, board.mcu)
+  };
+
   return {
     board,
     activeProfile,
@@ -38,7 +57,8 @@ function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): SketchCon
     dipStates,
     blocks,
     projTitle: getCleanProjectName(),
-    isOnboardActive
+    isOnboardActive,
+    patternCtx
   };
 }
 

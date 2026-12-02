@@ -8,21 +8,6 @@ export interface CodeBlockInstance {
   config: Record<string, any>;
 }
 
-export interface CodeBlockDef {
-  type: string;
-  group: 'flow' | 'time' | 'hw';
-  icon: string;
-  max: number;
-  color: string;
-  contextOnly?: boolean;
-  defaultConfig: (existingCount: number) => Record<string, any>;
-  sram: (cfg: Record<string, any>) => number;
-  isVisible: () => boolean;
-  isRecommended: () => boolean;
-  hasWarning: (cfg: Record<string, any>) => string | null;
-  summary: (cfg: Record<string, any>) => string;
-}
-
 /** Typed wire attachment target replacing legacy string-encoded breadboard flags */
 export type PinAttachment =
   | { kind: 'board-pin' }

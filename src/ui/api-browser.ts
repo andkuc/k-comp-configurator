@@ -243,14 +243,14 @@ function resolveActiveApiEntries() {
       pdfLink: packHit?.pdfLink || null
     });
 
-    if (ob.id === 'onboard_oled' && (showAll || isOnboardActive(ob) || hasBlockType('oled_grid'))) {
+    if (ob.id === 'onboard_oled' && (showAll || isOnboardActive(ob) || hasBlockType('kcomp_oled_grid'))) {
       const gridPack = resolvePackApiEntry('oled_grid', board, profileId, loc);
       const gridApi = gridPack ? null : LIBRARY_API.oled_grid;
       if (gridPack || gridApi) {
         obEntries.push({
           key: 'oled_grid',
           group: 'onboard',
-          title: t('cb.oled_grid.name'),
+          title: t('cb.kcomp_oled_grid.name'),
           sub: 'OLED 0.96"',
           header: gridPack ? gridPack.header : gridApi.header,
           verified: gridPack ? gridPack.verified : true,
