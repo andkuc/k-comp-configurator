@@ -17,7 +17,9 @@ export function renderCategoryTabs(): void {
   if (!cats.includes(state.category)) state.category = 'All';
 
   document.querySelectorAll<HTMLElement>('.grp-mode-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.groupMode === state.groupMode);
+    const isActive = b.dataset.groupMode === state.groupMode;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-selected', String(isActive));
   });
 
   const container = $('#categoryTabs') as HTMLElement | null;

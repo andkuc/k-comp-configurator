@@ -42,12 +42,12 @@
   .brand-badge {
     width: 26px;
     height: 26px;
-    font-size: 12px;
+    font-size: var(--fs-md);
     flex-shrink: 0;
   }
 
   .topbar h1 {
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
     white-space: nowrap;
   }
 
@@ -67,7 +67,7 @@
     min-width: 112px;
     max-width: 185px;
     height: 34px;
-    font-size: 13px;
+    font-size: var(--fs-lg);
     padding: 4px 8px;
   }
 
@@ -108,7 +108,7 @@
   .topbar-actions .btn {
     justify-content: flex-start;
     padding: 9px 12px;
-    font-size: 13px;
+    font-size: var(--fs-lg);
   }
 
   /* Single-panel viewport workspace driven by data-mobile-view */
@@ -197,13 +197,13 @@
   .zoom-pct {
     min-width: 42px;
     height: 32px;
-    font-size: 11px;
+    font-size: var(--fs-sm);
   }
 
   .zoom-btn-text {
     height: 32px;
     padding: 0 8px;
-    font-size: 11px;
+    font-size: var(--fs-sm);
   }
 
   /* Compact multi-row Onboard strip on Board view (no horizontal scrollbar) */
@@ -214,76 +214,29 @@
 
   .ob-pill {
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: var(--fs-sm);
   }
 
-  /* Compact DIP S1 toggle + SRAM footer on Board view */
-  .bottom-bar {
-    padding: 6px 10px;
-    gap: 6px;
-  }
-
-  .hint-line {
-    display: none;
-  }
-
-  .bottom-right-controls {
-    width: 100%;
-    justify-content: space-between;
-    gap: 6px;
-  }
-
-  .mobile-dip-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 9px;
-    border-radius: 6px;
-    border: 1px solid var(--border-hi);
-    background: var(--surface-2);
-    color: #fde047;
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .dip-wrap {
-    display: none;
-    width: 100%;
-    order: 3;
-    padding-top: 4px;
-  }
-
-  .bottom-bar.dip-open .dip-wrap {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-
-  .bottom-bar.dip-open .dip-label {
-    display: none;
-  }
-
-  .dip-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    width: 100%;
+  .stage-resource-hud {
+    top: 8px;
+    right: 8px;
+    padding: 3px 5px;
+    backdrop-filter: none;
+    background: rgba(15, 23, 42, 0.94);
   }
 
   .dip-pill {
     padding: 5px 8px;
-    font-size: 11px;
+    font-size: var(--fs-sm);
   }
 
   .sram-pill {
-    font-size: 11px;
+    font-size: var(--fs-sm);
     padding: 4px 8px;
   }
 
   .btn-oled-mode {
-    font-size: 11px;
+    font-size: var(--fs-sm);
     padding: 4px 9px;
   }
   .cat-info-btn,
@@ -293,10 +246,10 @@
     font-size: 14px;
   }
   .cat-role {
-    font-size: 13px;
+    font-size: var(--fs-lg);
   }
   .cat-model {
-    font-size: 11px;
+    font-size: var(--fs-sm);
   }
 
   /* Parts Catalog mobile polish (16px input prevents iOS Safari auto-zoom) */
@@ -321,7 +274,7 @@
 
   .cat-btn {
     flex-shrink: 0;
-    font-size: 12px;
+    font-size: var(--fs-md);
     padding: 6px 11px;
     border-radius: 99px;
   }
@@ -352,13 +305,13 @@
   }
 
   .cat-name {
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
   }
 
   .cat-add-btn {
     min-width: 38px;
     height: 34px;
-    font-size: 13px;
+    font-size: var(--fs-lg);
     border-radius: 7px;
   }
 
@@ -377,7 +330,7 @@
   }
 
   .comp-card-title {
-    font-size: 13.5px;
+    font-size: var(--fs-lg);
   }
 
   .comp-card-body {
@@ -387,12 +340,12 @@
 
   .pin-row {
     padding: 7px 9px;
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     gap: 8px;
   }
 
   .pin-select {
-    font-size: 14px;
+    font-size: var(--fs-xl);
     padding: 6px 8px;
     max-width: 195px;
     min-height: 34px;
@@ -400,7 +353,7 @@
   }
 
   .pin-fixed {
-    font-size: 12px;
+    font-size: var(--fs-md);
     padding: 5px 8px;
   }
 
@@ -412,11 +365,11 @@
     flex: 1;
     justify-content: center;
     padding: 9px 12px;
-    font-size: 13px;
+    font-size: var(--fs-lg);
   }
 
   .code-block {
-    font-size: 12px;
+    font-size: var(--fs-code);
     line-height: 1.55;
     -webkit-overflow-scrolling: touch;
   }
@@ -424,7 +377,7 @@
   .empty-cta-btn {
     display: inline-flex;
     padding: 8px 14px;
-    font-size: 13px;
+    font-size: var(--fs-lg);
   }
 
   /* Fixed bottom app navigation bar */
@@ -450,7 +403,7 @@
     border-radius: 8px;
     padding: 6px 4px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -477,7 +430,7 @@
     background: #7c3aed;
     color: #fff;
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     display: grid;
     place-items: center;
@@ -497,7 +450,7 @@
   /* Toast sits cleanly right above bottom nav */
   .status-toast {
     bottom: calc(66px + env(safe-area-inset-bottom, 0px));
-    font-size: 12px;
+    font-size: var(--fs-md);
     padding: 7px 14px;
   }
 
@@ -522,7 +475,7 @@
     left: 6px;
     gap: 6px;
     padding: 3px 7px;
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
   }
 }
 

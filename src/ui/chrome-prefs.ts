@@ -9,8 +9,25 @@ import {
   state
 } from '../core/state';
 import { uiSessionStore } from '../store/ui-session';
+import {
+  detectMatchingUiScalePreset,
+  normalizeFontScale,
+  settingsStore
+} from '../store/settings';
 import { t } from '../i18n/index';
 import { $ } from './dom-utils';
+
+export function applyUiScaleToDom(
+  uiScale: number = settingsStore.getUiFontScale(),
+  codeScale: number = settingsStore.getCodeFontScale()
+): void {
+  const normUi = normalizeFontScale(uiScale);
+  const normCode = normalizeFontScale(codeScale);
+  const root = document.documentElement;
+  root.style.setProperty('--ui-font-scale', String(normUi));
+  root.style.setProperty('--code-font-scale', String(normCode));
+  root.setAttribute('data-ui-scale', detectMatchingUiScalePreset(normUi) ?? 'custom');
+}
 
 export function applyThemeToDom(theme: string = state.theme): void {
   state.theme = theme === 'light' ? 'light' : 'dark';
@@ -75,8 +92,8 @@ export function saveLayoutPrefs(): void {
   try {
     const cs = getComputedStyle(document.documentElement);
     const payload = {
-      sw: parseInt(cs.getPropertyValue('--sidebar-w'), 10) || 236,
-      iw: parseInt(cs.getPropertyValue('--inspector-w'), 10) || 330,
+      sw: parseInt(cs.getPropertyValue('--sidebar-w'), 10) || 244,
+      iw: parseInt(cs.getPropertyValue('--inspector-w'), 10) || 340,
       ah: parseInt(cs.getPropertyValue('--api-drawer-h'), 10) || 260,
       sc: !!state.sidebarCollapsed,
       ic: !!state.inspectorCollapsed,
@@ -124,9 +141,9 @@ export function syncAutoSaveUI(): void {
   if (!btn) return;
   const on = !!state.autoSaveEnabled;
   btn.classList.toggle('is-on', on);
-  btn.setAttribute('aria-pressed', String(on));
+  btn.setAttribute('aria-checked', String(on));
   btn.title = on ? t('bottom.autoSaveOnTitle') : t('bottom.autoSaveOffTitle');
-  if (lbl) lbl.textContent = on ? t('bottom.autoSaveOn') : t('bottom.autoSaveOff');
+  if (lbl) lbl.textContent = on ? t('menu.stateOn') : t('menu.stateOff');
 }
 
 export function setAutoSaveEnabled(enabled: boolean): void {

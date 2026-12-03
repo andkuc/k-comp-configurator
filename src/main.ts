@@ -7,7 +7,7 @@ import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCarrierEnabled } from './boards';
 import { state, getActiveOnboardDefs, detectInitialAutoSaveEnabled } from './core/state';
 import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
-import { initTheme, applyThemeToDom, loadLayoutPrefs, applyPinLegendState, syncAutoSaveUI } from './ui/chrome-prefs';
+import { initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, syncAutoSaveUI } from './ui/chrome-prefs';
 import { discoverRepoDocumentationPdfs } from './core/docs-discovery';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
 import {
@@ -92,6 +92,7 @@ projectStore.subscribe(renderWorkspaceViews);
 settingsStore.subscribe(() => {
   syncCompilerProviderFromSettings();
   applyFeatureSettingsToDom();
+  applyUiScaleToDom();
   if (state.bootComplete) recomputeAndRender();
 });
 appBus.on('ui:toast', ({ msg, opts }) => showToast(msg, opts ?? null));
@@ -164,6 +165,7 @@ async function init(): Promise<void> {
   try {
     await initI18nAsync();
     settingsStore.init();
+    applyUiScaleToDom();
     syncCompilerProviderFromSettings();
     initTheme();
     applyI18nToDom();

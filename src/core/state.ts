@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Workbench State, Electrical Net Classifier & Pure Formatting/Slug Utilities
 import { BASE_VB, resolveAssetUrl } from './constants';
-import type { BoardOnboardPeripheral, WorkbenchState } from '../types';
+import type { BoardOnboardPeripheral, CatalogGroupMode, WorkbenchState } from '../types';
 import { t } from '../i18n/index';
 import { DEFAULT_BOARD_ID, getActiveBoard } from '../boards';
 import { createEmptyProposal } from './proposal';
@@ -79,6 +79,10 @@ export const state: WorkbenchState = {
   needsMobileFit: false,
   toastTimer: null
 };
+
+export function isCatalogGroupMode(val: unknown): val is CatalogGroupMode {
+  return val === 'topic' || val === 'bus';
+}
 
 export function escapeHtml(str: unknown): string {
   return String(str)

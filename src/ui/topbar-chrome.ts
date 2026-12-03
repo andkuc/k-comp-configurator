@@ -30,6 +30,13 @@ export function closeHudOptions(): void {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+export function closeShortcutsHelp(): void {
+  const pop = $('#shortcutsPopover') as HTMLElement | null;
+  const btn = $('#btnShortcutsHelp') as HTMLElement | null;
+  if (pop) pop.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
 export function syncCarrierToggleUI(): void {
   const board = getActiveBoard();
   const btn = $('#btnCarrierToggle') as HTMLElement | null;

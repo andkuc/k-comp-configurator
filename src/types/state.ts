@@ -106,6 +106,8 @@ export interface ViewBoxRect {
   h: number;
 }
 
+export type CatalogGroupMode = 'topic' | 'bus';
+
 export interface WorkbenchState {
   boardId: string;
   codeProfile: CodeProfileId;
@@ -127,7 +129,7 @@ export interface WorkbenchState {
   carrierWireMap: Record<string, any>;
   focusedId: string | null;
   search: string;
-  groupMode: string;
+  groupMode: CatalogGroupMode;
   category: string;
   wireMode: string;
   powerRailMode: 'smart' | 'rail';

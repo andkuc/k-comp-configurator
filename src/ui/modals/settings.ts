@@ -9,10 +9,18 @@ import {
   type CompilerServerProfile
 } from '../../services';
 import {
+  DEFAULT_FONT_SCALE,
   DEFAULT_SKILL_PRESET,
+  FONT_SCALE_MAX,
+  FONT_SCALE_MIN,
+  FONT_SCALE_STEP,
+  UI_SCALE_FACTORS,
+  detectMatchingUiScalePreset,
+  normalizeFontScale,
   settingsStore,
   type FeatureKey,
-  type NamedSkillPreset
+  type NamedSkillPreset,
+  type UiScalePreset
 } from '../../store/settings';
 import { appBus } from '../../store/bus';
 import { t } from '../../i18n/index';
@@ -35,6 +43,17 @@ interface FeatureGroupMeta {
   titleKey: string;
   items: FeatureRowMeta[];
 }
+
+interface UiScaleOptionMeta {
+  id: UiScalePreset;
+  labelKey: string;
+}
+
+const UI_SCALE_OPTIONS: ReadonlyArray<UiScaleOptionMeta> = [
+  { id: 'compact', labelKey: 'settings.uiScaleCompact' },
+  { id: 'normal',  labelKey: 'settings.uiScaleNormal' },
+  { id: 'large',   labelKey: 'settings.uiScaleLarge' }
+];
 
 const PRESET_CARDS: ReadonlyArray<PresetCardMeta> = [
   { id: 'beginner',     icon: '🌱', titleKey: 'settings.presetBeginner',     descKey: 'settings.presetBeginnerDesc' },
@@ -102,6 +121,94 @@ function renderProbeFeedbackHtml(serverId: string): string {
       <strong>○ ${escapeHtml(t('settings.compilerOffline'))}</strong>
       <span>${escapeHtml(st.message || t('settings.compilerUnreachable'))}</span>
     </div>`;
+}
+
+type FontScaleKind = 'ui' | 'code';
+
+const MIN_PCT = Math.round(FONT_SCALE_MIN * 100);
+const MAX_PCT = Math.round(FONT_SCALE_MAX * 100);
+const STEP_PCT = Math.round(FONT_SCALE_STEP * 100);
+
+function renderFontScaleRowHtml(kind: FontScaleKind, labelKey: string, descKey: string, value: number): string {
+  const norm = normalizeFontScale(value);
+  const pct = Math.round(norm * 100);
+  const matched = detectMatchingUiScalePreset(norm);
+  const presetsHtml = UI_SCALE_OPTIONS.map((opt) => {
+    const active = matched === opt.id;
+    const optPct = Math.round(UI_SCALE_FACTORS[opt.id] * 100);
+    return `
+      <button type="button"
+              class="settings-scale-btn ${active ? 'active' : ''}"
+              data-scale-kind="${kind}"
+              data-scale-preset="${opt.id}"
+              aria-pressed="${String(active)}">
+        <span>${escapeHtml(t(opt.labelKey))}</span>
+        <span class="settings-scale-pct">${optPct}%</span>
+      </button>`;
+  }).join('');
+
+  return `
+    <div class="settings-row settings-row-scale" data-scale-row="${kind}">
+      <div class="settings-scale-top">
+        <div class="settings-row-info">
+          <div class="settings-row-title"><span>${escapeHtml(t(labelKey))}</span></div>
+          <div class="settings-row-desc">${escapeHtml(t(descKey))}</div>
+        </div>
+        <div class="settings-scale-group" role="group" aria-label="${escapeHtml(t(labelKey))}">
+          ${presetsHtml}
+        </div>
+      </div>
+      <div class="settings-scale-slider-row">
+        <button type="button"
+                class="settings-scale-step"
+                data-scale-kind="${kind}"
+                data-scale-delta="-1"
+                title="${escapeHtml(t('settings.scaleDecTitle'))}"
+                aria-label="${escapeHtml(t('settings.scaleDecTitle'))}"
+                ${pct <= MIN_PCT ? 'disabled' : ''}>A−</button>
+        <input type="range"
+               class="settings-scale-range"
+               data-scale-slider="${kind}"
+               min="${MIN_PCT}"
+               max="${MAX_PCT}"
+               step="${STEP_PCT}"
+               value="${pct}"
+               aria-label="${escapeHtml(t(labelKey))}" />
+        <button type="button"
+                class="settings-scale-step"
+                data-scale-kind="${kind}"
+                data-scale-delta="1"
+                title="${escapeHtml(t('settings.scaleIncTitle'))}"
+                aria-label="${escapeHtml(t('settings.scaleIncTitle'))}"
+                ${pct >= MAX_PCT ? 'disabled' : ''}>A+</button>
+        <output class="settings-scale-readout" data-scale-readout="${kind}">${pct}%</output>
+      </div>
+    </div>`;
+}
+
+function syncScaleRowDom(body: HTMLElement, kind: FontScaleKind, scale: number): void {
+  const row = body.querySelector<HTMLElement>(`[data-scale-row="${kind}"]`);
+  if (!row) return;
+  const norm = normalizeFontScale(scale);
+  const pct = Math.round(norm * 100);
+  const matched = detectMatchingUiScalePreset(norm);
+
+  const slider = row.querySelector<HTMLInputElement>(`[data-scale-slider="${kind}"]`);
+  if (slider && slider.value !== String(pct)) slider.value = String(pct);
+
+  const out = row.querySelector<HTMLElement>(`[data-scale-readout="${kind}"]`);
+  if (out) out.textContent = `${pct}%`;
+
+  row.querySelectorAll<HTMLButtonElement>(`[data-scale-preset]`).forEach((btn) => {
+    const active = btn.dataset.scalePreset === matched;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  const decBtn = row.querySelector<HTMLButtonElement>('[data-scale-delta="-1"]');
+  const incBtn = row.querySelector<HTMLButtonElement>('[data-scale-delta="1"]');
+  if (decBtn) decBtn.disabled = pct <= MIN_PCT;
+  if (incBtn) incBtn.disabled = pct >= MAX_PCT;
 }
 
 function renderCompilerSectionHtml(
@@ -249,6 +356,15 @@ export function renderSettingsModalBody(): void {
       </section>`;
   }).join('');
 
+  const displayGroupHtml = `
+    <section class="settings-group">
+      <h3 class="settings-group-title">${escapeHtml(t('settings.groupDisplay'))}</h3>
+      <div class="settings-group-list">
+        ${renderFontScaleRowHtml('ui', 'settings.uiScaleLabel', 'settings.uiScaleDesc', cur.uiFontScale)}
+        ${renderFontScaleRowHtml('code', 'settings.codeScaleLabel', 'settings.codeScaleDesc', cur.codeFontScale)}
+      </div>
+    </section>`;
+
   const compilerHtml = renderCompilerSectionHtml(cur.compilerServers, cur.activeCompilerServerId);
 
   body.innerHTML = `
@@ -260,6 +376,7 @@ export function renderSettingsModalBody(): void {
       ${presetsHtml}
     </div>
     <div class="settings-groups-wrap">
+      ${displayGroupHtml}
       ${groupsHtml}
       ${compilerHtml}
       <div id="settingsExtensionSlots" class="settings-extension-slots"></div>
@@ -276,6 +393,42 @@ export function renderSettingsModalBody(): void {
         settingsStore.applyPreset(p);
         renderSettingsModalBody();
       }
+    });
+  });
+
+  const applyScale = (kind: FontScaleKind, nextScale: number, persist: boolean): void => {
+    const norm = normalizeFontScale(nextScale);
+    if (kind === 'ui') settingsStore.setUiFontScale(norm, persist);
+    else settingsStore.setCodeFontScale(norm, persist);
+    syncScaleRowDom(body, kind, norm);
+  };
+
+  body.querySelectorAll<HTMLButtonElement>('[data-scale-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.scaleKind === 'code' ? 'code' : 'ui';
+      const p = btn.dataset.scalePreset;
+      if (p === 'compact' || p === 'normal' || p === 'large') {
+        applyScale(kind, UI_SCALE_FACTORS[p], true);
+      }
+    });
+  });
+
+  body.querySelectorAll<HTMLButtonElement>('[data-scale-delta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.scaleKind === 'code' ? 'code' : 'ui';
+      const delta = Number(btn.dataset.scaleDelta || 0);
+      const current = kind === 'ui' ? settingsStore.getUiFontScale() : settingsStore.getCodeFontScale();
+      applyScale(kind, current + delta * FONT_SCALE_STEP, true);
+    });
+  });
+
+  body.querySelectorAll<HTMLInputElement>('[data-scale-slider]').forEach((slider) => {
+    const kind: FontScaleKind = slider.dataset.scaleSlider === 'code' ? 'code' : 'ui';
+    slider.addEventListener('input', () => {
+      applyScale(kind, Number(slider.value) / 100, false);
+    });
+    slider.addEventListener('change', () => {
+      applyScale(kind, Number(slider.value) / 100, true);
     });
   });
 
@@ -358,6 +511,8 @@ export function renderSettingsModalBody(): void {
 
   body.querySelector<HTMLButtonElement>('#btnSettingsResetDefault')?.addEventListener('click', () => {
     settingsStore.applyPreset(DEFAULT_SKILL_PRESET);
+    settingsStore.setUiFontScale(DEFAULT_FONT_SCALE);
+    settingsStore.setCodeFontScale(DEFAULT_FONT_SCALE);
     renderSettingsModalBody();
   });
 

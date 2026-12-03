@@ -1,6 +1,7 @@
 # K-Comp Configurator — Konzept: Optionaler AI-Assistent & RAG-Wissensbasis (`#32`)
 
-> **Status:** `CONCEPT / DECISION-GATED` (getrackt in [`docs/BACKLOG.md`](./BACKLOG.md) als `#32`)  
+> **Status:** `FROZEN / ON HOLD` (getrackt in [`docs/BACKLOG.md`](./BACKLOG.md) als `#32` · Wiederaufnahme-Checkliste in [`TODO.md`](../TODO.md))  
+> **Eingefrorener Stand:** Phase 0 (`scripts/export-rag-docs.mjs`) und Phase 1 (`src/extensions/ai-assistant/`, inkl. optionalem Dev-Proxy `/_dev-ai`) sind umgesetzt und pausieren bis zur Klärung der offenen Cluster-/CORS-/Schüler-Token-Punkte (Abschnitt 6.2).  
 > **Leitprinzip:** **100 % optional, schul- & herstellerneutral, 0 KB Overhead wenn inaktiv und rückstandsfrei aus der Architektur herauslösbar („Clean-Eject-Design“).**
 
 ---

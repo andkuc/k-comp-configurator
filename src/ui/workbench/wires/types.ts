@@ -19,6 +19,29 @@ import type {
 import type { BreadboardHoleAssignment } from '../../../core/breadboard';
 import type { CarrierHoleAssignment, CarrierSide } from '../../../core/carrier-breadboard';
 
+export const WIRE_DASH_PATTERNS = {
+  swUart: '6,3.5',
+  i2c: '7,3,1.5,3'
+} as const;
+
+export function isI2cSignalRole(role: string | null | undefined): boolean {
+  return role === 'I2C_SDA' || role === 'I2C_SCL';
+}
+
+export function isI2cSignalNet(netId: string | null | undefined): boolean {
+  return netId === 'NET_I2C_SDA' || netId === 'NET_I2C_SCL';
+}
+
+export function getWireDashPattern(
+  role: string | null | undefined,
+  uartKind: UartAssignment['kind'] | null | undefined,
+  netId?: string | null
+): string | null {
+  if (uartKind === 'sw') return WIRE_DASH_PATTERNS.swUart;
+  if (isI2cSignalRole(role) || isI2cSignalNet(netId)) return WIRE_DASH_PATTERNS.i2c;
+  return null;
+}
+
 export interface WireDragMeta {
   instanceId: string;
   compPinId: string;

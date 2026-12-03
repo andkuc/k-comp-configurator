@@ -9,7 +9,7 @@ import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { createSvgEl } from '../shared';
 import { setHoveredNet } from './net-highlight';
-import type { WireRenderTheme } from './types';
+import { WIRE_DASH_PATTERNS, isI2cSignalNet, type WireRenderTheme } from './types';
 
 /**
  * Renders centered breadboard carrier power-rail feeder wires
@@ -129,7 +129,7 @@ export function renderBreadboardFeeders(
       'pointer-events': 'none'
     }));
 
-    fg.appendChild(createSvgEl('path', {
+    const feederStrokeAttrs: Record<string, string> = {
       d: rail.feederPathD,
       fill: 'none',
       stroke: rail.color,
@@ -140,7 +140,11 @@ export function renderBreadboardFeeders(
       class: 'wire-stroke',
       'data-wire-key': feederKey,
       'pointer-events': 'none'
-    }));
+    };
+    if (isI2cSignalNet(rail.netId)) {
+      feederStrokeAttrs['stroke-dasharray'] = WIRE_DASH_PATTERNS.i2c;
+    }
+    fg.appendChild(createSvgEl('path', feederStrokeAttrs));
 
     if (!dragInstId) {
       const fHit = createSvgEl('path', {

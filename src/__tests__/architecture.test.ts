@@ -6,7 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
+import { state, getActiveOnboardDefs, isCatalogGroupMode } from '../core/state';
 import {
   DEFAULT_CONSTRAINT_RULES,
   addComponent,
@@ -16,7 +16,11 @@ import {
   type HardwareConstraintRule
 } from '../core/hardware';
 import { initI18n } from '../i18n';
-import { DEFAULT_NODE_ID, appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
+import { DEFAULT_NODE_ID, UI_SCALE_FACTORS, appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
+import { SETTINGS_STORAGE_KEY } from '../store/settings';
+import { applyUiScaleToDom, syncAutoSaveUI } from '../ui/chrome-prefs';
+import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
+import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
 import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import {
   SerialLogRingBuffer,
@@ -595,6 +599,157 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     setActiveWorkspace('device');
     settingsStore.setFeature('deviceWorkspace', false, false);
     expect(getActiveWorkspace()).toBe('hardware');
+  });
+
+  it('persists and restores uiFontScale & codeFontScale (86%-130%, 2% steps), migrates legacy uiScale, and syncs DOM CSS vars', () => {
+    localStorage.removeItem(SETTINGS_STORAGE_KEY);
+    settingsStore.reset();
+    expect(settingsStore.getUiFontScale()).toBe(1);
+    expect(settingsStore.getCodeFontScale()).toBe(1);
+
+    // Independent UI (106%) and Code (124%) scales with 2% snapping & bounds clamping
+    settingsStore.setUiFontScale(1.061);
+    settingsStore.setCodeFontScale(1.24);
+    expect(settingsStore.getUiFontScale()).toBe(1.06);
+    expect(settingsStore.getCodeFontScale()).toBe(1.24);
+
+    applyUiScaleToDom();
+    expect(document.documentElement.style.getPropertyValue('--ui-font-scale')).toBe('1.06');
+    expect(document.documentElement.style.getPropertyValue('--code-font-scale')).toBe('1.24');
+    expect(document.documentElement.getAttribute('data-ui-scale')).toBe('custom');
+
+    // Persisted in localStorage and restored on init()
+    settingsStore.reset();
+    settingsStore.init();
+    expect(settingsStore.getUiFontScale()).toBe(1.06);
+    expect(settingsStore.getCodeFontScale()).toBe(1.24);
+
+    // Clamping at boundaries (0.5 -> 0.86, 2.0 -> 1.30) and preset tag detection
+    settingsStore.setUiFontScale(0.5);
+    settingsStore.setCodeFontScale(2.0);
+    expect(settingsStore.getUiFontScale()).toBe(0.86);
+    expect(settingsStore.getCodeFontScale()).toBe(1.3);
+
+    settingsStore.setUiFontScale(UI_SCALE_FACTORS.large);
+    applyUiScaleToDom();
+    expect(document.documentElement.getAttribute('data-ui-scale')).toBe('large');
+
+    // Legacy `uiScale` string migrates cleanly, invalid values safely fall back to 1
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ uiScale: 'compact', codeFontScale: 'broken' }));
+    settingsStore.reset();
+    settingsStore.init();
+    expect(settingsStore.getUiFontScale()).toBe(UI_SCALE_FACTORS.compact);
+    expect(settingsStore.getCodeFontScale()).toBe(1);
+    localStorage.removeItem(SETTINGS_STORAGE_KEY);
+  });
+
+  it('enforces SSOT CSS typography tokens (--fs-2xs..--fs-2xl, --fs-code, --ui-font-scale, --code-font-scale) and @media print reset', () => {
+    const stylesDir = resolve(process.cwd(), 'src/styles');
+    const baseCss = readFileSync(join(stylesDir, '01-base-layout.css'), 'utf-8');
+    for (const token of ['--ui-font-scale', '--code-font-scale', '--fs-2xs', '--fs-xs', '--fs-sm', '--fs-md', '--fs-lg', '--fs-xl', '--fs-2xl', '--fs-code']) {
+      expect(baseCss, `Missing typography token ${token} in 01-base-layout.css`).toContain(`${token}:`);
+    }
+
+    const printCss = readFileSync(join(stylesDir, '02-catalog-inspector.css'), 'utf-8');
+    expect(printCss).toMatch(/@media\s+print[\s\S]*--ui-font-scale:\s*0\.92/);
+    expect(printCss).toMatch(/@media\s+print[\s\S]*--code-font-scale:\s*0\.92/);
+
+    // Verify all 8 CSS partials use the semantic scale tokens and no rogue tiny (< 10px) px literals remain
+    const cssFiles = readdirSync(stylesDir).filter((f) => f.endsWith('.css') && f !== 'style.css');
+    const rogueTiny: string[] = [];
+    for (const f of cssFiles) {
+      const lines = readFileSync(join(stylesDir, f), 'utf-8').split(/\r?\n/);
+      let sel = '';
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].includes('{')) sel = lines[i].split('{')[0].trim();
+        const m = lines[i].match(/font-size\s*:\s*([0-9.]+)px/);
+        if (m && parseFloat(m[1]) < 10 && !sel.includes('.dev-caret')) {
+          rogueTiny.push(`${f}:${i + 1} (${m[1]}px)`);
+        }
+      }
+    }
+    expect(rogueTiny).toEqual([]);
+  });
+
+  it('switches catalog grouping cleanly between Topic and Bus (regression for #34) and places Lab Sheet & Auto-Save inside Project Menu', () => {
+    expect(isCatalogGroupMode('topic')).toBe(true);
+    expect(isCatalogGroupMode('bus')).toBe(true);
+    expect(isCatalogGroupMode('interface')).toBe(false);
+
+    // Verify index.html structure: #btnPrintStop and #btnAutoSaveToggle live inside #projectMenuPopover,
+    // #bottomBar is removed, ? help lives in .zoom-hud, and 5V/SRAM/OLED live in top-right #stageResourceHud
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    document.body.innerHTML = html.slice(html.indexOf('<header'), html.indexOf('</main>') + 7);
+    const projectMenu = document.querySelector('#projectMenuPopover');
+    const zoomHudWrap = document.querySelector('.zoom-hud-wrap');
+    const resourceHud = document.querySelector('#stageResourceHud');
+    expect(projectMenu?.querySelector('#btnPrintStop')).not.toBeNull();
+    expect(projectMenu?.querySelector('#btnAutoSaveToggle')).not.toBeNull();
+    expect(document.querySelector('#bottomBar')).toBeNull();
+    expect(zoomHudWrap?.querySelector('.zoom-hud #btnShortcutsHelp')).not.toBeNull();
+    expect(zoomHudWrap?.querySelector('#shortcutsPopover')).not.toBeNull();
+    expect(resourceHud?.querySelector('#currentText')).not.toBeNull();
+    expect(resourceHud?.querySelector('#sramText')).not.toBeNull();
+    expect(resourceHud?.querySelector('#btnOledMode')).not.toBeNull();
+
+    // Auto-Save menu item syncs aria-checked, .is-on, and ON/OFF badge
+    state.autoSaveEnabled = false;
+    syncAutoSaveUI();
+    const asBtn = document.querySelector<HTMLElement>('#btnAutoSaveToggle')!;
+    const asLbl = document.querySelector<HTMLElement>('#autoSaveLabel')!;
+    expect(asBtn.getAttribute('aria-checked')).toBe('false');
+    expect(asBtn.classList.contains('is-on')).toBe(false);
+    expect(asLbl.textContent).toBe('OFF');
+
+    state.autoSaveEnabled = true;
+    syncAutoSaveUI();
+    expect(asBtn.getAttribute('aria-checked')).toBe('true');
+    expect(asBtn.classList.contains('is-on')).toBe(true);
+    expect(asLbl.textContent).toBe('ON');
+    state.autoSaveEnabled = false;
+
+    // Catalog "By Bus" button switches state.groupMode to 'bus' and renders bus categories
+    const topicBtn = document.querySelector<HTMLButtonElement>('.grp-mode-btn[data-group-mode="topic"]')!;
+    const busBtn = document.querySelector<HTMLButtonElement>('.grp-mode-btn[data-group-mode="bus"]')!;
+    expect(topicBtn).not.toBeNull();
+    expect(busBtn).not.toBeNull();
+
+    state.groupMode = 'topic';
+    renderCategoryTabs();
+    const topicCats = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
+    expect(topicBtn.classList.contains('active')).toBe(true);
+    expect(busBtn.classList.contains('active')).toBe(false);
+
+    // Simulate click guard logic using canonical isCatalogGroupMode
+    expect(isCatalogGroupMode(busBtn.dataset.groupMode)).toBe(true);
+    if (isCatalogGroupMode(busBtn.dataset.groupMode)) state.groupMode = busBtn.dataset.groupMode;
+    renderCategoryTabs();
+    renderCatalogList();
+
+    const busCats = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
+    expect(state.groupMode).toBe('bus');
+    expect(busBtn.classList.contains('active')).toBe(true);
+    expect(busBtn.getAttribute('aria-selected')).toBe('true');
+    expect(topicBtn.classList.contains('active')).toBe(false);
+    expect(busCats).not.toEqual(topicCats);
+    expect(busCats.some((c) => /I2C/i.test(c || ''))).toBe(true);
+    expect(document.querySelectorAll('#catalogList .cat-item').length).toBeGreaterThan(0);
+
+    // I²C bus dash-dot wire styling SSOT & Pin Legend swatch (#36)
+    expect(getWireDashPattern('I2C_SDA', null)).toBe(WIRE_DASH_PATTERNS.i2c);
+    expect(getWireDashPattern('I2C_SCL', null)).toBe(WIRE_DASH_PATTERNS.i2c);
+    expect(getWireDashPattern('SIGNAL', null, 'NET_I2C_SDA')).toBe(WIRE_DASH_PATTERNS.i2c);
+    expect(getWireDashPattern('I2C_VCC', null, 'NET_5V')).toBeNull();
+    expect(getWireDashPattern('I2C_GND', null, 'NET_GND')).toBeNull();
+    expect(getWireDashPattern('UART_RX', 'sw')).toBe(WIRE_DASH_PATTERNS.swUart);
+    expect(getWireDashPattern('UART_RX', 'hw')).toBeNull();
+
+    const legHwUart = document.querySelector('#legHwUart');
+    const legSwUart = document.querySelector('#legSwUart');
+    const legI2c = document.querySelector('#legI2c');
+    expect(legHwUart?.querySelectorAll('svg.leg-wire-svg line').length).toBe(2);
+    expect(legSwUart?.querySelectorAll(`svg.leg-wire-svg line[stroke-dasharray="${WIRE_DASH_PATTERNS.swUart}"]`).length).toBe(2);
+    expect(legI2c?.querySelectorAll(`svg.leg-wire-svg line[stroke-dasharray="${WIRE_DASH_PATTERNS.i2c}"]`).length).toBe(2);
   });
 });
 

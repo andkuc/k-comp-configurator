@@ -1,7 +1,8 @@
 # TODO — Optionaler AI-Assistent (Lokaler Test & Live-Abnahme)
 
-> **Aktueller Stand:** Phase 0 (RAG-Exporter `scripts/export-rag-docs.mjs`) und Phase 1 (Clean-Eject Extension `src/extensions/ai-assistant/`) sind implementiert.  
-> **Aktueller Zwischenweg:** Solange CORS am Produktiv-Cluster noch nicht für die Browser-Origin freigeschaltet ist (`OPTIONS` → HTTP `400`), testen wir lokal über den optionalen **Vite Dev-Proxy (`/_dev-ai`)** in `vite.config.ts` (aktiviert ausschließlich über `.env.local`, 0 Auswirkung auf den Produktiv-Build). Details siehe [`docs/AI_ASSISTANT_CONCEPT.md`](./docs/AI_ASSISTANT_CONCEPT.md).
+> **Status: EINGEFROREN / ON HOLD**  
+> Der aktuelle Stand (Phase 0 RAG-Exporter `scripts/export-rag-docs.mjs` + Phase 1 Clean-Eject Extension `src/extensions/ai-assistant/` + optionaler Dev-Proxy `/_dev-ai`) wird **für den Moment bewusst eingefroren** und zu gegebener Zeit wieder aufgenommen, sobald alle externen Punkte mit dem Cluster-Betreiber (CORS, Streaming, Schüler-Token-Zugriff) geklärt sind.  
+> **Auswirkung auf die Kern-App:** Keine – die Extension ist standardmäßig aus (0 UI-Fußabdruck) und kann jederzeit per `VITE_ENABLE_AI_ASSISTANT=false` vollständig aus dem Build ausgeschlossen werden. Details siehe [`docs/AI_ASSISTANT_CONCEPT.md`](./docs/AI_ASSISTANT_CONCEPT.md) und [`docs/BACKLOG.md`](./docs/BACKLOG.md) (`#32`).
 
 ---
 

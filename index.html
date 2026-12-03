@@ -36,8 +36,6 @@
 
       <span class="topbar-sep" aria-hidden="true"></span>
       <div id="topbarActions" class="topbar-actions">
-        <button id="btnPrintStop" class="btn btn-stop-ghost" type="button" title="Printable STOPP-Punkt pre-flight check sheet" data-i18n="topbar.stopPrint" data-i18n-title="topbar.stopPrintTitle">Lab Sheet</button>
-
         <div class="project-menu-wrap">
           <button id="btnProjectMenu" class="btn btn-ghost project-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Save, load, share, export or reset project" data-i18n-title="topbar.projectMenuTitle">
             <span data-i18n="topbar.projectMenu">Project</span><span class="caret" aria-hidden="true">▾</span>
@@ -48,9 +46,11 @@
             <button id="btnSaveProject" class="pm-item" type="button" role="menuitem"><span>💾</span><span class="pm-label" data-i18n="menu.save">Save Project (.kcomp.json)</span><kbd class="pm-kbd">Ctrl+S</kbd></button>
             <button id="btnLoadProject" class="pm-item" type="button" role="menuitem"><span>📂</span><span class="pm-label" data-i18n="menu.load">Load Project (.kcomp.json)</span></button>
             <button id="btnShareLink" class="pm-item" type="button" role="menuitem"><span>🔗</span><span class="pm-label" data-i18n="menu.share">Copy Shareable Link</span></button>
-            <button id="btnProjectCharter" class="pm-item" type="button" role="menuitem"><span>📝</span><span class="pm-label" data-i18n="menu.projectCharter">Project Charter (Proposal)</span></button>
+            <button id="btnAutoSaveToggle" class="pm-item pm-autosave-item" type="button" role="menuitemcheckbox" aria-checked="false" title="Toggle automatic saving of your design in this browser" data-i18n-title="bottom.autoSaveToggleTitle"><span class="pm-autosave-dot" aria-hidden="true"></span><span class="pm-label" data-i18n="menu.autoSave">Auto-Save</span><span id="autoSaveLabel" class="pm-status-badge">OFF</span></button>
             <div class="pm-sep" role="separator"></div>
-            <div class="pm-group-lbl" data-i18n="menu.groupExport">Export</div>
+            <div class="pm-group-lbl" data-i18n="menu.groupExport">Print &amp; Export</div>
+            <button id="btnPrintStop" class="pm-item" type="button" role="menuitem" title="Printable Hardware Lab Sheet (BOM, Jumper Count, Wiring &amp; Pre-Flight Sign-Off)" data-i18n-title="topbar.stopPrintTitle"><span>📋</span><span class="pm-label" data-i18n="topbar.stopPrint">Lab Sheet</span></button>
+            <button id="btnProjectCharter" class="pm-item" type="button" role="menuitem"><span>📝</span><span class="pm-label" data-i18n="menu.projectCharter">Project Charter (Proposal)</span></button>
             <button id="btnExportDiagram" class="pm-item" type="button" role="menuitem"><span>📐</span><span class="pm-label" data-i18n="menu.exportSvg">Export Diagram (SVG)</span></button>
             <button id="btnSvgLibrary" class="pm-item" type="button" role="menuitem"><span>🗂</span><span class="pm-label" data-i18n="menu.svgLib">SVG Library (44 Files)</span></button>
             <div class="pm-sep" role="separator"></div>
@@ -87,8 +87,8 @@
           <input id="searchInput" type="search" placeholder="Search sensors &amp; actuators…" data-i18n-placeholder="catalog.searchPlaceholder" autocomplete="off" />
         </div>
         <div class="group-mode-row" role="tablist" aria-label="Component grouping mode" data-i18n-aria="catalog.groupAria">
-          <button class="grp-mode-btn active" data-group-mode="topic" type="button" data-i18n="catalog.byTopic">By Topic</button>
-          <button class="grp-mode-btn" data-group-mode="bus" type="button" data-i18n="catalog.byBus">By Bus</button>
+          <button class="grp-mode-btn active" data-group-mode="topic" type="button" role="tab" aria-selected="true" data-i18n="catalog.byTopic">By Topic</button>
+          <button class="grp-mode-btn" data-group-mode="bus" type="button" role="tab" aria-selected="false" data-i18n="catalog.byBus">By Bus</button>
         </div>
         <div id="categoryTabs" class="category-tabs"></div>
         <div id="catalogList" class="catalog-list"></div>
@@ -146,12 +146,22 @@
             <span class="leg-item"><span class="leg-dot leg-onboard">×</span><span data-i18n="legend.onboard">Onboard</span></span>
             <span class="leg-item"><span class="leg-dot leg-blocked">×</span><span data-i18n="legend.reserved">Reserved</span></span>
             <span class="leg-item"><span class="leg-dot leg-wired"></span><span data-i18n="legend.wired">Wired</span></span>
-            <span id="legHwUart" class="leg-item hidden" title="Hardware UART (dedicated peripheral controller)" data-i18n-title="legend.hwUartTitle"><span class="leg-wire-swatch is-hw-uart"></span><span data-i18n="legend.hwUart">HW-UART</span></span>
-            <span id="legSwUart" class="leg-item hidden" title="Software UART (bit-banged SoftwareSerial)" data-i18n-title="legend.swUartTitle"><span class="leg-wire-swatch is-sw-uart"></span><span data-i18n="legend.swUart">SW-UART</span></span>
+            <span id="legHwUart" class="leg-item hidden" title="Hardware UART (RX cyan / TX blue, solid lines)" data-i18n-title="legend.hwUartTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-hw-rx" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" /><line class="leg-hw-tx" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" /></svg><span data-i18n="legend.hwUart">HW-UART</span></span>
+            <span id="legSwUart" class="leg-item hidden" title="Software UART (RX purple / TX amber, dashed lines)" data-i18n-title="legend.swUartTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-sw-rx" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-dasharray="6,3.5" /><line class="leg-sw-tx" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-dasharray="6,3.5" /></svg><span data-i18n="legend.swUart">SW-UART</span></span>
+            <span id="legI2c" class="leg-item hidden" title="I²C bus (SDA green / SCL yellow, shared dash-dot bus lines)" data-i18n-title="legend.i2cTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-i2c-sda" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /><line class="leg-i2c-scl" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /></svg><span data-i18n="legend.i2c">I²C</span></span>
           </div>
         </div>
 
-        <!-- Floating Zoom & Workbench Controls -->
+        <!-- Floating Top-Right Hardware Resource HUD (5V Current, SRAM & OLED Mode — aligned with Pin Legend) -->
+        <div id="stageResourceHud" class="stage-resource-hud" aria-label="Hardware resource monitors">
+          <div class="sram-compact">
+            <span id="currentText" class="sram-pill current-pill" title="Estimated 5V USB current draw">5V ~0mA</span>
+            <span id="sramText" class="sram-pill">SRAM 0%</span>
+            <button id="btnOledMode" class="btn-oled-mode" type="button" title="Toggle OLED memory mode: Full (1024 B) vs Paged (160 B)">OLED: Full</button>
+          </div>
+        </div>
+
+        <!-- Floating Zoom, Options & Shortcuts Controls -->
         <div class="zoom-hud-wrap">
           <div id="hudOptionsPopover" class="hud-options-popover hidden" role="menu" aria-label="Workbench view options">
             <div class="hud-opt-head" data-i18n="hud.optionsTitle">Workbench Options</div>
@@ -178,6 +188,20 @@
             </button>
           </div>
 
+          <div id="shortcutsPopover" class="shortcuts-popover hidden" role="dialog" aria-label="Controls &amp; Shortcuts">
+            <div class="sp-title" data-i18n="help.title">Controls &amp; Shortcuts</div>
+            <div class="sp-grid">
+              <span class="sp-key" data-i18n="help.kDrag">Drag card</span><span data-i18n="help.vDrag">Move (Alt = free grid)</span>
+              <span class="sp-key">R / ↻</span><span data-i18n="help.vRotate">Rotate focused card +90°</span>
+              <span class="sp-key" data-i18n="help.kDot">Drag dot</span><span data-i18n="help.vDot">Rewire to another pin</span>
+              <span class="sp-key" data-i18n="help.kDbl">Double-click</span><span data-i18n="help.vDbl">Fit board view</span>
+              <span class="sp-key">Del</span><span data-i18n="help.vDel">Remove focused module</span>
+              <span class="sp-key">Ctrl+Z / Y</span><span data-i18n="help.vUndo">Undo / Redo</span>
+              <span class="sp-key">Ctrl+S</span><span data-i18n="help.vSave">Save .kcomp.json</span>
+              <span class="sp-key">Enter</span><span data-i18n="help.vEnter">Add top catalog search match</span>
+            </div>
+          </div>
+
           <div class="zoom-hud">
             <button id="btnZoomOut" class="zoom-btn" type="button" title="Zoom out" data-i18n-title="hud.zoomOut">−</button>
             <button id="btnZoomPct" class="zoom-pct" type="button" title="Reset zoom (100%)" data-i18n-title="hud.zoomReset">100%</button>
@@ -188,6 +212,7 @@
             <button id="btnZoomFit" class="zoom-btn-text" type="button" title="Fit board and all components" data-i18n="hud.fit" data-i18n-title="hud.fitTitle">Fit</button>
             <span class="zoom-sep"></span>
             <button id="btnHudOptions" class="zoom-btn hud-opt-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Routing, grid &amp; layout options" data-i18n-title="hud.optionsBtnTitle">⚙<span id="hudOptDot" class="hud-opt-dot hidden" aria-hidden="true"></span></button>
+            <button id="btnShortcutsHelp" class="zoom-btn hud-help-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Keyboard shortcuts &amp; mouse gestures" data-i18n-title="help.btnTitle">?</button>
           </div>
         </div>
 
@@ -198,37 +223,6 @@
       <div class="onboard-bar">
         <span class="bar-label" data-i18n="onboard.label">ONBOARD</span>
         <div id="onboardStrip" class="onboard-strip"></div>
-      </div>
-
-      <!-- COMPACT HINT + 5V CURRENT + SRAM + OLED MODE FOOTER -->
-      <div class="bottom-bar" id="bottomBar">
-        <div class="bottom-left-controls">
-          <div class="help-pop-wrap">
-            <button id="btnShortcutsHelp" class="btn-help-circle" type="button" aria-haspopup="true" aria-expanded="false" title="Keyboard shortcuts &amp; mouse gestures" data-i18n-title="help.btnTitle">?</button>
-            <div id="shortcutsPopover" class="shortcuts-popover hidden" role="dialog" aria-label="Controls &amp; Shortcuts">
-              <div class="sp-title" data-i18n="help.title">Controls &amp; Shortcuts</div>
-              <div class="sp-grid">
-                <span class="sp-key" data-i18n="help.kDrag">Drag card</span><span data-i18n="help.vDrag">Move (Alt = free grid)</span>
-                <span class="sp-key">R / ↻</span><span data-i18n="help.vRotate">Rotate focused card +90°</span>
-                <span class="sp-key" data-i18n="help.kDot">Drag dot</span><span data-i18n="help.vDot">Rewire to another pin</span>
-                <span class="sp-key" data-i18n="help.kDbl">Double-click</span><span data-i18n="help.vDbl">Fit board view</span>
-                <span class="sp-key">Del</span><span data-i18n="help.vDel">Remove focused module</span>
-                <span class="sp-key">Ctrl+Z / Y</span><span data-i18n="help.vUndo">Undo / Redo</span>
-                <span class="sp-key">Ctrl+S</span><span data-i18n="help.vSave">Save .kcomp.json</span>
-                <span class="sp-key">Enter</span><span data-i18n="help.vEnter">Add top catalog search match</span>
-              </div>
-            </div>
-          </div>
-          <button id="btnAutoSaveToggle" class="autosave-toggle" type="button" aria-pressed="false" title="Toggle automatic saving of your design in this browser" data-i18n-title="bottom.autoSaveToggleTitle"><span class="autosave-dot" aria-hidden="true"></span><span id="autoSaveLabel">Auto-Save: OFF</span></button>
-          <button id="btnFooterAbout" class="footer-credit-btn" type="button" title="About K-Comp Configurator" data-i18n-title="about.footerTitle">v0.4.5 · © Andreas Kucher</button>
-        </div>
-        <div class="bottom-right-controls">
-          <div class="sram-compact">
-            <span id="currentText" class="sram-pill current-pill" title="Estimated 5V USB current draw">5V ~0mA</span>
-            <span id="sramText" class="sram-pill">SRAM 0%</span>
-            <button id="btnOledMode" class="btn-oled-mode" type="button" title="Toggle OLED memory mode: Full (1024 B) vs Paged (160 B)">OLED: Full</button>
-          </div>
-        </div>
       </div>
     </section>
 

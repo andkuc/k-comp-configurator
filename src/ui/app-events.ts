@@ -16,7 +16,7 @@ import {
   scheduleAutoSave,
   shareConfigLink
 } from '../core/persistence';
-import { getProjectSlug, state } from '../core/state';
+import { getProjectSlug, isCatalogGroupMode, state } from '../core/state';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { activateWorkspace } from '../workspaces';
 import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
@@ -26,7 +26,7 @@ import { renderCatalogList, renderCategoryTabs } from './inspector';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
-import { closeHudOptions, closeMobileMenu, closeProjectMenu, syncCarrierToggleUI } from './topbar-chrome';
+import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, syncCarrierToggleUI } from './topbar-chrome';
 
 export interface AppEventDeps {
   recomputeAndRender: () => void;
@@ -183,6 +183,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   if (hudOptBtn && hudOptPop) {
     hudOptBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
+      closeShortcutsHelp();
       const willOpen = hudOptPop.classList.contains('hidden');
       hudOptPop.classList.toggle('hidden', !willOpen);
       hudOptBtn.setAttribute('aria-expanded', String(willOpen));
@@ -241,16 +242,14 @@ export function bindUIEvents(deps: AppEventDeps): void {
   if (helpBtn && helpPop) {
     helpBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
+      closeHudOptions();
       const willOpen = helpPop.classList.contains('hidden');
       helpPop.classList.toggle('hidden', !willOpen);
       helpBtn.setAttribute('aria-expanded', String(willOpen));
     });
     document.addEventListener('click', (e: MouseEvent) => {
       const target = e.target as Node | null;
-      if (target && !helpPop.contains(target) && target !== helpBtn) {
-        helpPop.classList.add('hidden');
-        helpBtn.setAttribute('aria-expanded', 'false');
-      }
+      if (target && !helpPop.contains(target) && target !== helpBtn) closeShortcutsHelp();
     });
   }
 
@@ -268,7 +267,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   document.querySelectorAll<HTMLElement>('.grp-mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.groupMode === 'topic' || btn.dataset.groupMode === 'interface') {
+      if (isCatalogGroupMode(btn.dataset.groupMode)) {
         state.groupMode = btn.dataset.groupMode;
       }
       state.category = 'All';
@@ -338,7 +337,6 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (e.target === $('#settingsModal')) deps.closeSettingsModal();
   });
   ($('#btnOpenAbout') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openAboutModal(); });
-  ($('#btnFooterAbout') as HTMLElement | null)?.addEventListener('click', () => deps.openAboutModal());
   ($('#btnCloseAboutModal') as HTMLElement | null)?.addEventListener('click', () => {
     ($('#aboutModal') as HTMLElement | null)?.classList.add('hidden');
   });
@@ -412,7 +410,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
     menuBox.addEventListener('click', (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest('.lang-menu-wrap') || el?.closest('#btnProjectMenu')) return;
+      if (el?.closest('.lang-menu-wrap') || el?.closest('#btnProjectMenu') || el?.closest('#btnAutoSaveToggle')) return;
       closeMobileMenu();
     });
     document.addEventListener('click', (e: MouseEvent) => {

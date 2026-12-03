@@ -19,7 +19,7 @@
   border-radius: 6px;
   padding: 4px 9px;
   font-family: var(--sans);
-  font-size: 12.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
   width: 175px;
   min-width: 110px;
@@ -50,7 +50,7 @@
     width: 132px;
     min-width: 92px;
     height: 34px;
-    font-size: 14px;
+    font-size: var(--fs-xl);
     padding: 4px 8px;
   }
   .project-name-input:focus {
@@ -101,7 +101,7 @@
 .code-block {
   background: #080d17;
   color: #d4d4d4;
-  font-size: 11.5px;
+  font-size: var(--fs-code);
   line-height: 1.55;
   tab-size: 2;
 }
@@ -114,16 +114,6 @@
 .code-block .tok-fn    { color: #dcdcaa; }                       /* initDisplay, println, setup, loop */
 .code-block .tok-num   { color: #b5cea8; }                       /* 115200, 0x30, 1.0f */
 .code-block .tok-const { color: #4fc1ff; }                       /* MQ135_PIN, SERVO_TYPE_180, HIGH, OUTPUT */
-
-@media (max-width: 960px) {
-  .bottom-right-controls {
-    justify-content: flex-end;
-  }
-  .sram-compact {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
 
 /* =========================================================================
    v18 CARD QUICK ACTIONS (i / ↻ / ×) & INTERACTIVE BREADBOARD STRIPS
@@ -176,7 +166,7 @@
   align-items: center;
 }
 .project-menu-trigger .caret {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   opacity: 0.78;
   margin-left: 1px;
 }
@@ -204,7 +194,7 @@
   background: transparent;
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 12.5px;
+  font-size: var(--fs-md);
   font-weight: 500;
   padding: 7px 10px;
   border-radius: 6px;
@@ -252,7 +242,7 @@
   background: transparent;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   padding: 3px 7px;
   border-radius: 4px;
@@ -301,7 +291,7 @@
   }
   .pm-item {
     padding: 9px 10px;
-    font-size: 13px;
+    font-size: var(--fs-lg);
     border-radius: 7px;
     background: var(--surface-2);
   }
@@ -317,7 +307,7 @@
   .topbar-actions .lang-btn {
     flex: 1;
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: var(--fs-md);
   }
 }
 /* =========================================================================
@@ -445,15 +435,6 @@ html[data-theme="light"] .btn-accent-ghost.active {
   color: #ffffff;
   border-color: #0284c7;
 }
-html[data-theme="light"] .btn-stop-ghost {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fca5a5;
-}
-html[data-theme="light"] .btn-stop-ghost:hover {
-  background: #dc2626;
-  color: #ffffff;
-}
 html[data-theme="light"] .project-name-input {
   background: #f8fafc;
   color: #0f172a;
@@ -485,6 +466,7 @@ html[data-theme="light"] .canvas-wrapper {
   background: #f8fafc;
 }
 html[data-theme="light"] .pin-legend,
+html[data-theme="light"] .stage-resource-hud,
 html[data-theme="light"] .zoom-hud {
   background: rgba(255, 255, 255, 0.94);
   border-color: #cbd5e1;
@@ -840,17 +822,17 @@ html[data-theme="light"] .inspector-resizer::after {
   padding: 5px 8px;
 }
 .lang-menu-trigger .lang-globe {
-  font-size: 12.5px;
+  font-size: var(--fs-md);
   line-height: 1;
 }
 .lang-menu-trigger .lang-code {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   letter-spacing: 0.3px;
 }
 .lang-menu-trigger .caret {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   opacity: 0.78;
 }
 .lang-menu-popover {
@@ -861,7 +843,7 @@ html[data-theme="light"] .inspector-resizer::after {
 }
 .lang-item .lang-tag {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
@@ -876,7 +858,7 @@ html[data-theme="light"] .inspector-resizer::after {
 .lang-item .lang-check {
   color: var(--accent);
   font-weight: 800;
-  font-size: 12px;
+  font-size: var(--fs-md);
   min-width: 12px;
   text-align: right;
 }
@@ -992,11 +974,11 @@ html[data-theme="light"] .board-tooltip strong      { color: #0f172a; }
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-md);
 }
 .print-jumper-split {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: #0369a1;
   background: #ffffff;
@@ -1013,7 +995,7 @@ html[data-theme="light"] .board-tooltip strong      { color: #0f172a; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: #1e293b;
   background: #ffffff;
   border: 1px solid #cbd5e1;

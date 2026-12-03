@@ -9,7 +9,7 @@ import { $ } from './dom-utils';
 import { hideTooltip } from './inspector';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
-import { closeHudOptions, closeMobileMenu, closeProjectMenu } from './topbar-chrome';
+import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
 
 export interface GlobalShortcutDeps {
   closeInfoModal: () => void;
@@ -37,8 +37,7 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       ($('#aboutModal') as HTMLElement | null)?.classList.add('hidden');
       deps.closeSettingsModal();
       closeBlockInfoModalSafe();
-      ($('#shortcutsPopover') as HTMLElement | null)?.classList.add('hidden');
-      ($('#btnShortcutsHelp') as HTMLElement | null)?.setAttribute('aria-expanded', 'false');
+      closeShortcutsHelp();
       deps.setHoveredNet(null);
       deps.setHwHover(null);
       hideTooltip();

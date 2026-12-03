@@ -20,7 +20,14 @@ import { renderDragOverlay } from './wires/drag-overlay';
 import { startWireDrag, onWireDragMove, onWireDragEnd } from './wires/wire-drag';
 import { renderCarrierFeeders, renderBreadboardFeeders } from './wires/feeder-svg';
 import { renderComponentWiresAndHandles } from './wires/wire-svg';
-import type { PlacedComponentEntry, WireRenderTheme, WorkbenchWireJob } from './wires/types';
+import {
+  getWireDashPattern,
+  isI2cSignalNet,
+  isI2cSignalRole,
+  type PlacedComponentEntry,
+  type WireRenderTheme,
+  type WorkbenchWireJob
+} from './wires/types';
 
 export { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 export { renderDragOverlay } from './wires/drag-overlay';
@@ -60,6 +67,7 @@ export function renderWiresAndHandles(
 
   const board = getActiveBoard();
   const wireJobs: WorkbenchWireJob[] = [];
+  let hasI2cSignal = false;
   for (const entry of (state.placedEntries as PlacedComponentEntry[])) {
     if (entry.isBoardMounted) continue;
     const { def, scale } = entry;
@@ -102,7 +110,8 @@ export function renderWiresAndHandles(
             ? (p.role === 'UART_RX' ? '#06b6d4' : '#0ea5e9')
             : (p.role === 'UART_RX' ? '#c084fc' : '#f59e0b'))
         : powerRailCol;
-      const wireDash = (uartInfo && uartInfo.kind === 'sw') ? '6,3.5' : null;
+      const wireDash = getWireDashPattern(p.role, uartInfo?.kind, net.id);
+      if (isI2cSignalRole(p.role) || isI2cSignalNet(net.id)) hasI2cSignal = true;
       const attachment = box.inst.attachments?.[p.id] || null;
       const forceBreadboard = attachment?.kind === 'board-breadboard';
       const isActivelyRotating = isDragged && dragRot !== null && dragRot !== (entry.box.inst.rotation || 0);
@@ -113,6 +122,8 @@ export function renderWiresAndHandles(
       });
     }
   }
+
+  ($('#legI2c') as HTMLElement | null)?.classList.toggle('hidden', !hasI2cSignal);
 
   // Promote shared pins used >= 2 times to dedicated breadboard distribution rails (Top half = Power, Bottom half = 4+ I²C Bus Expansion!)
   const rails = allocateBreadboardRails(wireJobs);

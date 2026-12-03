@@ -6,101 +6,53 @@ import {
   type CompilerServerProfile
 } from '../services/compiler-provider';
 import { appBus } from './bus';
+import {
+  DEFAULT_FONT_SCALE,
+  DEFAULT_LOCAL_COMPILER_SERVER,
+  DEFAULT_SKILL_PRESET,
+  FEATURE_KEYS,
+  FONT_SCALE_MAX,
+  FONT_SCALE_MIN,
+  FONT_SCALE_STEP,
+  SETTINGS_STORAGE_KEY,
+  SKILL_PRESETS,
+  UI_SCALE_FACTORS,
+  detectMatchingPreset,
+  detectMatchingUiScalePreset,
+  isNamedPreset,
+  normalizeFontScale,
+  type FeatureKey,
+  type FeatureSettings,
+  type NamedSkillPreset,
+  type SkillLevelPreset,
+  type UiScalePreset,
+  type UserSettingsState
+} from './settings-types';
 
-export type { CompilerServerProfile };
-
-export type SkillLevelPreset = 'beginner' | 'intermediate' | 'professional' | 'custom';
-export type NamedSkillPreset = Exclude<SkillLevelPreset, 'custom'>;
-
-export interface FeatureSettings {
-  /** Hardware & Pin Mapping */
-  optionalPins: boolean;
-  powerRailSwitch: boolean;
-  i2cAddressSwitch: boolean;
-  advancedWireTools: boolean;
-  /** Code & Reference */
-  codeBlocks: boolean;
-  apiBrowser: boolean;
-  codeProfiles: boolean;
-  /** Device & Telemetry */
-  deviceWorkspace: boolean;
-  plotterFft: boolean;
-  /** Preview Workspaces */
-  previewWorkspaces: boolean;
-}
-
-export type FeatureKey = keyof FeatureSettings;
-
-export interface UserSettingsState {
-  preset: SkillLevelPreset;
-  features: FeatureSettings;
-  /** Local-only compile server profiles (stored in localStorage, never in .kcomp.json or #cfg=). */
-  compilerServers: CompilerServerProfile[];
-  /** Active compile server profile ID, or null for serverless (local .hex/.bin upload only) mode. */
-  activeCompilerServerId: string | null;
-}
-
-export const SETTINGS_STORAGE_KEY = 'kcomp_settings_v1';
-export const DEFAULT_SKILL_PRESET: NamedSkillPreset = 'professional';
-
-export const DEFAULT_LOCAL_COMPILER_SERVER: Readonly<CompilerServerProfile> = {
-  id: 'local-docker',
-  label: 'Local (Docker)',
-  url: 'http://localhost:8787',
-  builtin: true
+export type {
+  CompilerServerProfile,
+  FeatureKey,
+  FeatureSettings,
+  NamedSkillPreset,
+  SkillLevelPreset,
+  UiScalePreset,
+  UserSettingsState
 };
-
-export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSettings>>> = {
-  beginner: {
-    optionalPins: false,
-    powerRailSwitch: false,
-    i2cAddressSwitch: false,
-    advancedWireTools: false,
-    codeBlocks: true,
-    apiBrowser: true,
-    codeProfiles: false,
-    deviceWorkspace: true,
-    plotterFft: false,
-    previewWorkspaces: false
-  },
-  intermediate: {
-    optionalPins: true,
-    powerRailSwitch: false,
-    i2cAddressSwitch: true,
-    advancedWireTools: true,
-    codeBlocks: true,
-    apiBrowser: true,
-    codeProfiles: false,
-    deviceWorkspace: true,
-    plotterFft: false,
-    previewWorkspaces: false
-  },
-  professional: {
-    optionalPins: true,
-    powerRailSwitch: true,
-    i2cAddressSwitch: true,
-    advancedWireTools: true,
-    codeBlocks: true,
-    apiBrowser: true,
-    codeProfiles: true,
-    deviceWorkspace: true,
-    plotterFft: true,
-    previewWorkspaces: true
-  }
+export {
+  DEFAULT_FONT_SCALE,
+  DEFAULT_LOCAL_COMPILER_SERVER,
+  DEFAULT_SKILL_PRESET,
+  FEATURE_KEYS,
+  FONT_SCALE_MAX,
+  FONT_SCALE_MIN,
+  FONT_SCALE_STEP,
+  SETTINGS_STORAGE_KEY,
+  SKILL_PRESETS,
+  UI_SCALE_FACTORS,
+  detectMatchingPreset,
+  detectMatchingUiScalePreset,
+  normalizeFontScale
 };
-
-export const FEATURE_KEYS: ReadonlyArray<FeatureKey> = [
-  'optionalPins',
-  'powerRailSwitch',
-  'i2cAddressSwitch',
-  'advancedWireTools',
-  'codeBlocks',
-  'apiBrowser',
-  'codeProfiles',
-  'deviceWorkspace',
-  'plotterFft',
-  'previewWorkspaces'
-];
 
 type SettingsListener = (state: Readonly<UserSettingsState>) => void;
 
@@ -154,20 +106,6 @@ function sanitizePersistedServers(raw: unknown): CompilerServerProfile[] {
   return out;
 }
 
-export function detectMatchingPreset(features: Readonly<FeatureSettings>): SkillLevelPreset {
-  for (const name of ['beginner', 'intermediate', 'professional'] as const) {
-    const ref = SKILL_PRESETS[name];
-    if (FEATURE_KEYS.every((k) => features[k] === ref[k])) {
-      return name;
-    }
-  }
-  return 'custom';
-}
-
-function isNamedPreset(val: string | null | undefined): val is NamedSkillPreset {
-  return val === 'beginner' || val === 'intermediate' || val === 'professional';
-}
-
 function detectUrlPreset(): NamedSkillPreset | null {
   try {
     if (typeof window === 'undefined') return null;
@@ -212,6 +150,8 @@ function loadPersistedSettings(): UserSettingsState {
   let activeServerId: string | null = null;
   let preset: SkillLevelPreset = DEFAULT_SKILL_PRESET;
   let features = cloneFeatures(SKILL_PRESETS[DEFAULT_SKILL_PRESET]);
+  let uiFontScale = DEFAULT_FONT_SCALE;
+  let codeFontScale = DEFAULT_FONT_SCALE;
 
   try {
     if (typeof localStorage !== 'undefined') {
@@ -220,9 +160,20 @@ function loadPersistedSettings(): UserSettingsState {
         const parsed = JSON.parse(raw) as {
           preset?: string;
           features?: Partial<Record<FeatureKey, unknown>>;
+          uiFontScale?: unknown;
+          codeFontScale?: unknown;
+          uiScale?: unknown;
           compilerServers?: unknown;
           activeCompilerServerId?: unknown;
         };
+        if (parsed.uiFontScale !== undefined) {
+          uiFontScale = normalizeFontScale(parsed.uiFontScale);
+        } else if (parsed.uiScale !== undefined) {
+          uiFontScale = normalizeFontScale(parsed.uiScale);
+        }
+        if (parsed.codeFontScale !== undefined) {
+          codeFontScale = normalizeFontScale(parsed.codeFontScale);
+        }
         servers = sanitizePersistedServers(parsed.compilerServers);
         if (typeof parsed.activeCompilerServerId === 'string') {
           const exists = servers.some((s) => s.id === parsed.activeCompilerServerId);
@@ -251,6 +202,8 @@ function loadPersistedSettings(): UserSettingsState {
   return {
     preset,
     features,
+    uiFontScale,
+    codeFontScale,
     compilerServers: servers,
     activeCompilerServerId: activeServerId
   };
@@ -267,6 +220,8 @@ function persistSettings(next: Readonly<UserSettingsState>): void {
 let currentState: UserSettingsState = {
   preset: DEFAULT_SKILL_PRESET,
   features: cloneFeatures(SKILL_PRESETS[DEFAULT_SKILL_PRESET]),
+  uiFontScale: DEFAULT_FONT_SCALE,
+  codeFontScale: DEFAULT_FONT_SCALE,
   compilerServers: defaultServers(),
   activeCompilerServerId: null
 };
@@ -277,6 +232,8 @@ function snapshot(): UserSettingsState {
   return {
     preset: currentState.preset,
     features: cloneFeatures(currentState.features),
+    uiFontScale: currentState.uiFontScale,
+    codeFontScale: currentState.codeFontScale,
     compilerServers: cloneServers(currentState.compilerServers),
     activeCompilerServerId: currentState.activeCompilerServerId
   };
@@ -314,6 +271,38 @@ export const settingsStore = {
 
   getFeature(key: FeatureKey): boolean {
     return currentState.features[key];
+  },
+
+  getUiFontScale(): number {
+    return currentState.uiFontScale;
+  },
+
+  setUiFontScale(scale: number, persist = true): UserSettingsState {
+    const nextVal = normalizeFontScale(scale);
+    if (currentState.uiFontScale === nextVal) {
+      if (persist) persistSettings(currentState);
+      return snapshot();
+    }
+    currentState = { ...currentState, uiFontScale: nextVal };
+    if (persist) persistSettings(currentState);
+    broadcast(false);
+    return snapshot();
+  },
+
+  getCodeFontScale(): number {
+    return currentState.codeFontScale;
+  },
+
+  setCodeFontScale(scale: number, persist = true): UserSettingsState {
+    const nextVal = normalizeFontScale(scale);
+    if (currentState.codeFontScale === nextVal) {
+      if (persist) persistSettings(currentState);
+      return snapshot();
+    }
+    currentState = { ...currentState, codeFontScale: nextVal };
+    if (persist) persistSettings(currentState);
+    broadcast(false);
+    return snapshot();
   },
 
   applyPreset(preset: NamedSkillPreset, persist = true): UserSettingsState {
@@ -503,6 +492,8 @@ export const settingsStore = {
     currentState = {
       preset,
       features: cloneFeatures(SKILL_PRESETS[preset]),
+      uiFontScale: DEFAULT_FONT_SCALE,
+      codeFontScale: DEFAULT_FONT_SCALE,
       compilerServers: defaultServers(),
       activeCompilerServerId: null
     };
