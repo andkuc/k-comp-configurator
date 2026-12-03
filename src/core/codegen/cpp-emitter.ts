@@ -6,6 +6,7 @@ import { emitHardwareInit } from './hardware-emitter';
 import { emitCppPatterns } from './patterns/cpp';
 import { highlightCppCode } from './cpp-highlighter';
 import {
+  attachHostConsoleHwId,
   createSketchBuffers,
   makeLine,
   trimTrailingEmpty,
@@ -166,6 +167,7 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
   }
   out.push(makeLine('}'));
 
+  attachHostConsoleHwId(out, 'cpp', board);
   const plainText = out.map((l) => l.text).join('\n');
   return { lines: out, plainText };
 }

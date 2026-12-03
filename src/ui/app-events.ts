@@ -229,6 +229,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
       if (!hwId) return;
       if (hwId.startsWith('onboard_')) {
         deps.flashTarget({ onboardId: hwId });
+      } else if (hwId.startsWith('board_')) {
+        deps.flashTarget({ boardAnchorId: hwId });
       } else {
         state.focusedId = hwId;
         deps.recomputeAndRender();

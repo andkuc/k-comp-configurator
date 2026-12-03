@@ -87,6 +87,26 @@ export interface BoardBreadboardSpec {
   botY: number[];
 }
 
+export const BOARD_USB_SERIAL_ANCHOR_ID = 'board_usb_serial';
+
+export interface BoardAnchorRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rx?: number;
+  /** Optional secondary visual indicator (e.g. Native USB-C alongside primary UART USB-C). */
+  secondary?: boolean;
+}
+
+export interface BoardHighlightAnchor {
+  id: string;
+  accent: string;
+  labelKey?: string;
+  descKey?: string;
+  rects: BoardAnchorRect[];
+}
+
 export interface BoardOnboardZone {
   id: string;
   x: number;
@@ -265,6 +285,7 @@ export interface BoardProfile {
   breadboard?: BoardBreadboardSpec;
   carrier?: BoardCarrierSpec;
   onboardZones?: BoardOnboardZone[];
+  boardAnchors?: BoardHighlightAnchor[];
   onboardPeripherals: BoardOnboardPeripheral[];
   defaultCodeProfile: CodeProfileId;
   supportedCodeProfiles: CodeProfileId[];

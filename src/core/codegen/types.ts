@@ -1,18 +1,19 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types and section buffer accumulator for K-Comp sketch code generation
-import type {
-  ActiveComponentInstance,
-  BoardOnboardPeripheral,
-  BoardProfile,
-  CodeBlockInstance,
-  CodeLanguage,
-  CodeProfileId,
-  ComponentDef,
-  DipSwitchState,
-  PatternEvalContext,
-  SketchLine,
-  UartAssignment
+import {
+  BOARD_USB_SERIAL_ANCHOR_ID,
+  type ActiveComponentInstance,
+  type BoardOnboardPeripheral,
+  type BoardProfile,
+  type CodeBlockInstance,
+  type CodeLanguage,
+  type CodeProfileId,
+  type ComponentDef,
+  type DipSwitchState,
+  type PatternEvalContext,
+  type SketchLine,
+  type UartAssignment
 } from '../../types';
 
 export type { SketchLine };
@@ -81,6 +82,33 @@ export function makeLine(text: string, blockId: string | null = null, hwId: stri
   const isTodo =
     /^\/\/\s*TODO\b/i.test(trimmed) || /\/\*\s*TODO\b/i.test(trimmed) || /^#\s*TODO\b/i.test(trimmed);
   return { text, blockId, hwId, isTodo };
+}
+
+const CPP_HOST_SERIAL_RE =
+  /\bSerial\.(?:begin|print|println|write|read|readString|readStringUntil|available|peek|flush|parseInt|parseFloat)\b/;
+const PY_HOST_CONSOLE_RE = /\b(?:print\s*\(|sys\.stdin\b|select\.poll\b)/;
+
+/**
+ * Tags unowned host-console Serial / REPL lines with `board_usb_serial` when the active board
+ * declares that passive anchor. Never overwrites a module-specific `hwId`.
+ */
+export function attachHostConsoleHwId(
+  lines: SketchLine[],
+  language: CodeLanguage,
+  board: BoardProfile
+): void {
+  if (!board.boardAnchors?.some((a) => a.id === BOARD_USB_SERIAL_ANCHOR_ID)) return;
+  const pattern = language === 'python' ? PY_HOST_CONSOLE_RE : CPP_HOST_SERIAL_RE;
+  const commentToken = language === 'python' ? '#' : '//';
+  for (const line of lines) {
+    if (line.hwId) continue;
+    const trimmed = line.text.trim();
+    if (!trimmed || trimmed.startsWith(commentToken)) continue;
+    const codePart = trimmed.split(commentToken)[0];
+    if (pattern.test(codePart)) {
+      line.hwId = BOARD_USB_SERIAL_ANCHOR_ID;
+    }
+  }
 }
 
 export function capFirst(str: string): string {

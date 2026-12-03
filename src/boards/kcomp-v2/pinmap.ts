@@ -238,6 +238,17 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       }
     }
   ],
+  "boardAnchors": [
+    {
+      "id": "board_usb_serial",
+      "accent": "#38bdf8",
+      "labelKey": "boardAnchor.usbSerialTitle",
+      "descKey": "boardAnchor.kcompUsbDesc",
+      "rects": [
+        { "x": 18, "y": 146, "w": 62, "h": 50, "rx": 5 }
+      ]
+    }
+  ],
   "onboardPeripherals": [
     {
       "id": "onboard_oled",

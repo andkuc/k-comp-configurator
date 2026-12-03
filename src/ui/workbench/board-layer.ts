@@ -112,14 +112,46 @@ export function mountBoardSvg(svgText: string): void {
     obHitG.appendChild(r);
   }
 
+  // Passive Board Highlight Anchors (e.g. USB-Serial / UART connectors — hover & code-click flash only, never toggled)
+  const anchorG = document.createElementNS(SVG_NS, 'g');
+  anchorG.setAttribute('id', 'kcomp-board-anchors-layer');
+  for (const anchor of (board.boardAnchors || [])) {
+    for (const rect of anchor.rects) {
+      const r = document.createElementNS(SVG_NS, 'rect');
+      r.setAttribute('class', rect.secondary ? 'board-anchor-hit is-secondary' : 'board-anchor-hit');
+      r.setAttribute('data-board-anchor', anchor.id);
+      r.setAttribute('x', String(rect.x));
+      r.setAttribute('y', String(rect.y));
+      r.setAttribute('width', String(rect.w));
+      r.setAttribute('height', String(rect.h));
+      r.setAttribute('rx', String(rect.rx ?? 4));
+      r.setAttribute('style', `--anchor-accent:${anchor.accent}`);
+      if (anchor.labelKey || anchor.descKey) {
+        r.addEventListener('mouseenter', (e: any) => {
+          if (state.dragWire || state.dragComp || state.rotateComp) return;
+          const title = anchor.labelKey ? `<strong>${escapeHtml(t(anchor.labelKey))}</strong>` : '';
+          const desc = anchor.descKey ? `${title ? '<br>' : ''}${escapeHtml(t(anchor.descKey))}` : '';
+          appBus.emit('tooltip:showCustom', { html: `${title}${desc}`, ev: e });
+        });
+        r.addEventListener('mousemove', (e: any) => {
+          if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
+        });
+        r.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+      }
+      anchorG.appendChild(r);
+    }
+  }
+
   if (pinHl && pinHl.parentNode) {
     pinHl.parentNode.insertBefore(bbBaseG, pinHl);
     pinHl.parentNode.insertBefore(bbRailsG, pinHl);
     pinHl.parentNode.insertBefore(obHitG, pinHl);
+    pinHl.parentNode.insertBefore(anchorG, pinHl);
   } else {
     imported.appendChild(bbBaseG);
     imported.appendChild(bbRailsG);
     imported.appendChild(obHitG);
+    imported.appendChild(anchorG);
   }
   buildBreadboardBaseLayer(bbBaseG);
 }
@@ -158,6 +190,11 @@ export function setHwHover(hwId: string | null): void {
     const obHit = state.boardSvgEl?.querySelector<any>(`[data-ob-hit="${norm}"]`);
     if (obHl) { obHl.classList.add('hw-hl'); matched = true; }
     if (obHit) { obHit.classList.add('hw-hl'); matched = true; }
+  } else if (norm.startsWith('board_')) {
+    state.boardSvgEl?.querySelectorAll(`[data-board-anchor="${norm}"]`).forEach((el: Element) => {
+      el.classList.add('hw-hl');
+      matched = true;
+    });
   } else {
     // Match either exact instanceId or all active instances of compId
     const instIds = state.active.some((i) => i.instanceId === norm)
@@ -215,6 +252,22 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
     r.setAttribute('rx', '8');
     r.setAttribute('class', 'hw-flash-ring');
     g.appendChild(r);
+  }
+  if (opts.boardAnchorId) {
+    const anchor = (getActiveBoard()?.boardAnchors || []).find((a) => a.id === opts.boardAnchorId);
+    const primaryRects = anchor ? anchor.rects.filter((rect) => !rect.secondary) : [];
+    for (const b of primaryRects) {
+      const tl = boardToMaster(b.x, b.y);
+      const br = boardToMaster(b.x + b.w, b.y + b.h);
+      const r = document.createElementNS(SVG_NS, 'rect');
+      r.setAttribute('x', (tl.x - 5).toFixed(1));
+      r.setAttribute('y', (tl.y - 5).toFixed(1));
+      r.setAttribute('width', (br.x - tl.x + 10).toFixed(1));
+      r.setAttribute('height', (br.y - tl.y + 10).toFixed(1));
+      r.setAttribute('rx', '8');
+      r.setAttribute('class', 'hw-flash-ring');
+      g.appendChild(r);
+    }
   }
   if (opts.pinId && getActiveBoard()?.pins?.[opts.pinId]) {
     const raw = getActiveBoard().pins[opts.pinId];

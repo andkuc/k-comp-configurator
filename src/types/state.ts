@@ -27,6 +27,7 @@ export interface FlashTargetOptions {
   instanceId?: string | null;
   pinId?: string | null;
   onboardId?: string | null;
+  boardAnchorId?: string | null;
   dipNum?: number | null;
   panIfOffscreen?: boolean;
 }

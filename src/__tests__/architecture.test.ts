@@ -18,8 +18,11 @@ import {
 import { initI18n } from '../i18n';
 import { DEFAULT_NODE_ID, UI_SCALE_FACTORS, appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { SETTINGS_STORAGE_KEY } from '../store/settings';
+import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
+import { buildSketchRenderData } from '../core/codegen';
 import { applyUiScaleToDom, syncAutoSaveUI } from '../ui/chrome-prefs';
 import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
+import { mountBoardSvg, setHwHover } from '../ui/workbench';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
 import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import {
@@ -750,6 +753,54 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(legHwUart?.querySelectorAll('svg.leg-wire-svg line').length).toBe(2);
     expect(legSwUart?.querySelectorAll(`svg.leg-wire-svg line[stroke-dasharray="${WIRE_DASH_PATTERNS.swUart}"]`).length).toBe(2);
     expect(legI2c?.querySelectorAll(`svg.leg-wire-svg line[stroke-dasharray="${WIRE_DASH_PATTERNS.i2c}"]`).length).toBe(2);
+  });
+
+  it('highlights passive board USB-Serial anchors from C++/MicroPython host-console lines without overriding module hwIds (#37)', async () => {
+    // 1. Declarative boardAnchors present on both K-Comp V2 (1 primary USB-B) and ESP32-S3 (primary UART + secondary USB)
+    const k2Usb = KCOMP_V2_BOARD.boardAnchors?.find((a) => a.id === BOARD_USB_SERIAL_ANCHOR_ID);
+    const espUsb = ESP32_S3_DEVKIT_BOARD.boardAnchors?.find((a) => a.id === BOARD_USB_SERIAL_ANCHOR_ID);
+    expect(k2Usb?.rects).toHaveLength(1);
+    expect(espUsb?.rects).toHaveLength(2);
+    expect(espUsb?.rects.filter((r) => !r.secondary)).toHaveLength(1);
+    expect(espUsb?.rects.filter((r) => r.secondary)).toHaveLength(1);
+
+    // 2. K-Comp V2 C++: host Serial.begin / Serial.println get board_usb_serial; combined RF433 Serial.println keeps module hwId!
+    resetArchEnv('kcomp-v2');
+    await addComponent('rf433-tx', { skipUndo: true });
+    await addComponent('rf433-rx', { skipUndo: true });
+    const rfInst = state.active.find((a) => a.compId === 'rf433-tx')!;
+    const cppRender = buildSketchRenderData([]);
+    const serialBegin = cppRender.model.lines.find((l) => l.text.includes('Serial.begin(115200)'));
+    const rfErrSerial = cppRender.model.lines.find((l) => l.text.includes('433MHz RF driver init failed'));
+    expect(serialBegin?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
+    expect(rfErrSerial?.hwId).toBe(rfInst.instanceId);
+
+    // 3. ESP32-S3 MicroPython: host print(...) gets board_usb_serial
+    resetArchEnv('esp32-s3-devkit');
+    state.codeProfile = 'micropython-esp32';
+    const pyRender = buildSketchRenderData([]);
+    const pyInitPrint = pyRender.model.lines.find((l) => l.text.includes('print("All ESP32-S3'));
+    expect(pyInitPrint?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
+
+    // 4. DOM mount + setHwHover highlights primary & secondary anchor rects on ESP32-S3 and clears cleanly
+    document.body.innerHTML = '<svg id="masterSvg"><g id="boardMount"></g></svg>';
+    const espSvg = readFileSync(resolve(process.cwd(), 'public/assets/esp32-s3-devkit.svg'), 'utf-8');
+    mountBoardSvg(espSvg);
+    const anchors = document.querySelectorAll(`[data-board-anchor="${BOARD_USB_SERIAL_ANCHOR_ID}"]`);
+    expect(anchors.length).toBe(2);
+
+    setHwHover(BOARD_USB_SERIAL_ANCHOR_ID);
+    expect(document.querySelectorAll(`[data-board-anchor="${BOARD_USB_SERIAL_ANCHOR_ID}"].hw-hl`).length).toBe(2);
+    expect(document.querySelector('#masterSvg')?.classList.contains('hw-hovering')).toBe(true);
+
+    setHwHover(null);
+    expect(document.querySelectorAll('.hw-hl').length).toBe(0);
+    expect(document.querySelector('#masterSvg')?.classList.contains('hw-hovering')).toBe(false);
+
+    // 5. Light-mode onboard pill dot specificity regression (#38): active dots must keep var(--ob-accent)
+    const themeCss = readFileSync(resolve(process.cwd(), 'src/styles/04-workbench-themes.css'), 'utf-8');
+    expect(themeCss).toMatch(/html\[data-theme="light"\]\s+\.ob-pill\.active\s+\.ob-dot\s*\{[\s\S]*?var\(--ob-accent/);
+    expect(themeCss).not.toMatch(/html\[data-theme="light"\]\s+\.ob-pill\s+\.ob-dot\s*\{/);
   });
 });
 

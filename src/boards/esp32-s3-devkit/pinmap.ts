@@ -321,6 +321,18 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
       }
     }
   ],
+  "boardAnchors": [
+    {
+      "id": "board_usb_serial",
+      "accent": "#38bdf8",
+      "labelKey": "boardAnchor.usbSerialTitle",
+      "descKey": "boardAnchor.esp32UsbDesc",
+      "rects": [
+        { "x": 146, "y": 456, "w": 48, "h": 48, "rx": 5 },
+        { "x": 70, "y": 456, "w": 48, "h": 48, "rx": 5, "secondary": true }
+      ]
+    }
+  ],
   "onboardPeripherals": [
     {
       "id": "onboard_wifi",

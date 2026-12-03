@@ -5,7 +5,7 @@ import { APP_VERSION } from '../constants';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, UartAssignment } from '../../types';
 import { emitPythonPatterns } from './patterns/python';
 import { highlightPythonCode } from './python-highlighter';
-import { makeLine, type CodeEmitter, type SketchContext, type SketchLine, type SketchModel } from './types';
+import { attachHostConsoleHwId, makeLine, type CodeEmitter, type SketchContext, type SketchLine, type SketchModel } from './types';
 
 function toConstPrefix(id: string): string {
   return id.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -387,6 +387,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
   out.push(makeLine('    while True:'));
   out.push(makeLine('        loop()'));
 
+  attachHostConsoleHwId(out, 'python', board);
   return { lines: out, plainText: out.map((l) => l.text).join('\n') };
 }
 

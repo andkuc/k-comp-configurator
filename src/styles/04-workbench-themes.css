@@ -627,8 +627,12 @@ html[data-theme="light"] .ob-pill {
 html[data-theme="light"] .ob-pill.active {
   background: #ffffff;
   color: #0f172a;
-  border-color: #94a3b8;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  border-color: var(--ob-accent, #0284c7);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] .ob-pill.active .ob-dot {
+  background: var(--ob-accent, #34d399);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08), 0 0 6px var(--ob-accent, #34d399);
 }
 html[data-theme="light"] .ob-dip-tag {
   background: #e2e8f0;
@@ -1115,8 +1119,11 @@ html[data-theme="light"] .onboard-bar {
 html[data-theme="light"] .bar-label {
   color: #6b21a8;
 }
-html[data-theme="light"] .ob-pill .ob-dot {
+html[data-theme="light"] .ob-pill:not(.active):not(.ext-blocked) .ob-dot {
   background: #94a3b8;
+}
+html[data-theme="light"] .ob-pill.ext-blocked .ob-dot {
+  background: #f59e0b;
 }
 html[data-theme="light"] .ob-pill.ext-blocked {
   background: #fff7ed;

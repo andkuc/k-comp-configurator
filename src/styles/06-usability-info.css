@@ -691,6 +691,30 @@ html[data-theme="light"] .pm-autosave-item.is-on .pm-status-badge {
   stroke: var(--ob-accent, #38bdf8);
 }
 
+/* Passive Board Connector Highlight Anchors (e.g. USB-Serial / UART ports) */
+.board-anchor-hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.2;
+  cursor: default;
+  transition: fill 0.14s ease, stroke 0.14s ease, stroke-opacity 0.14s ease;
+}
+.board-anchor-hit.is-secondary {
+  stroke-width: 1.5;
+  stroke-dasharray: 4, 2.5;
+}
+.board-anchor-hit:hover,
+.board-anchor-hit.hw-hl {
+  fill: rgba(56, 189, 248, 0.18);
+  stroke: var(--anchor-accent, #38bdf8);
+}
+.board-anchor-hit.is-secondary:hover,
+.board-anchor-hit.is-secondary.hw-hl {
+  fill: rgba(56, 189, 248, 0.08);
+  stroke: var(--anchor-accent, #38bdf8);
+  stroke-opacity: 0.72;
+}
+
 /* Improved Drag-to-Rewire Discoverability & Vivid Green Valid Targets */
 .wire-drag-handle .drag-hover-ring {
   opacity: 0;

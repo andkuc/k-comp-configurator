@@ -286,8 +286,8 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 }
 .ob-pill:hover { border-color: var(--border-hi); color: var(--ink-bright); }
 .ob-pill .ob-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: #334155; transition: 0.14s ease;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #334155; flex-shrink: 0; transition: 0.14s ease;
 }
 .ob-pill .ob-dip-tag {
   font-family: var(--mono); font-size: var(--fs-2xs); opacity: 0.72;
