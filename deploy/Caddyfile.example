@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Optional Caddy Self-Hosting Template for K-Comp Configurator + Allowlisted AI Proxy
+# Automatic HTTPS via Let's Encrypt (mandatory for Web Serial / WebHID).
+# See docs/SELF_HOSTING.md for full setup instructions and security checklist.
+
+kcomp.example.org {
+    # -------------------------------------------------------------------------
+    # 1. Allowlisted Same-Origin AI Proxy Routes (NO Open Proxy / SSRF-Safe)
+    #    Only `GET .../models` and `POST .../chat/completions` are forwarded.
+    #    Configure base URL in K-Comp Settings as `/ai-api/local-llm`.
+    # -------------------------------------------------------------------------
+    @local_llm_allowed {
+        method GET POST
+        path /ai-api/local-llm/models /ai-api/local-llm/chat/completions
+    }
+    handle @local_llm_allowed {
+        request_body {
+            max_size 256KB
+        }
+        uri strip_prefix /ai-api/local-llm
+        uri path_regexp ^/(.*)$ /api/$1
+        reverse_proxy https://llm-cluster.example.org {
+            header_up Host {upstream_hostport}
+            header_up Origin https://llm-cluster.example.org
+            flush_interval -1
+            transport http {
+                read_timeout 120s
+            }
+        }
+    }
+
+    # Optional additional allowlisted provider (uncomment if needed):
+    # @openrouter_allowed {
+    #     method GET POST
+    #     path /ai-api/openrouter/models /ai-api/openrouter/chat/completions
+    # }
+    # handle @openrouter_allowed {
+    #     request_body {
+    #         max_size 256KB
+    #     }
+    #     uri strip_prefix /ai-api/openrouter
+    #     uri path_regexp ^/(.*)$ /api/v1/$1
+    #     reverse_proxy https://openrouter.ai {
+    #         header_up Host {upstream_hostport}
+    #         flush_interval -1
+    #         transport http {
+    #             read_timeout 120s
+    #         }
+    #     }
+    # }
+
+    # Block all other paths under /ai-api/
+    handle /ai-api/* {
+        respond 404
+    }
+
+    # -------------------------------------------------------------------------
+    # 2. Static K-Comp Configurator Frontend (`dist/`)
+    # -------------------------------------------------------------------------
+    handle {
+        root * /srv/kcomp/dist
+        try_files {path} /index.html
+        file_server
+    }
+}

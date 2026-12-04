@@ -124,7 +124,7 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
         <div class="settings-srv-add-title">${escapeHtml(t('ai.addProfileTitle'))}</div>
         <div class="settings-srv-add-grid">
           <input id="aiProfLabel" type="text" class="settings-srv-input" placeholder="${escapeHtml(t('ai.labelPlaceholder'))}" maxlength="48" />
-          <input id="aiProfUrl" type="url" class="settings-srv-input" placeholder="https://host/api" required />
+          <input id="aiProfUrl" type="text" class="settings-srv-input" placeholder="https://host/api or /ai-api/local-llm" required />
           <input id="aiProfModel" type="text" class="settings-srv-input" list="aiDiscoveredModels" placeholder="${escapeHtml(t('ai.modelPlaceholder'))}" required />
         </div>
         ${datalistHtml}

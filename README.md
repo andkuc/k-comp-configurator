@@ -99,6 +99,8 @@ k-comp-configurator/
 │   └── compile-server.yml            # Zero-dep Node 22 tests for server/compile-service
 ├── .devcontainer/devcontainer.json   # Optional GitHub Codespaces setup
 ├── .vscode/tasks.json                # 1-click VS Code tasks (Doctor, Dev Full, Check All, Docker)
+├── deploy/                           # Optional Nginx & Caddy self-hosting + allowlisted AI proxy templates
+├── docs/                             # Architecture, roadmap, backlog, concepts & SELF_HOSTING.md
 ├── scripts/
 │   ├── check-boundaries.mjs          # Layer boundary, acyclic DAG & SPDX guard
 │   ├── doctor.mjs                    # Local environment & compile-server diagnostic
@@ -109,7 +111,8 @@ k-comp-configurator/
 └── LICENSE / NOTICE / THIRD_PARTY_LICENSES.md / CITATION.cff / CONTRIBUTING.md
 ```
 
-For GitHub Pages, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+For GitHub Pages, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.  
+For self-hosting `dist/` behind Nginx or Caddy (including HTTPS requirements for Web Serial/WebHID and optional allowlisted same-origin AI proxy routes), see [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).
 
 ---
 

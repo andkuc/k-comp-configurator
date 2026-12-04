@@ -65,6 +65,12 @@ describe('AI Assistant — Store, Token Isolation & URL Safety', () => {
 
     expect(normalizeAiBaseUrl('https://llm.example.org/api/')).toBe('https://llm.example.org/api');
     expect(normalizeAiBaseUrl('http://localhost:11434/v1/')).toBe('http://localhost:11434/v1');
+    expect(normalizeAiBaseUrl('/ai-api/local-llm/')).toBe('/ai-api/local-llm');
+    expect(normalizeAiBaseUrl('/_dev-ai')).toBe('/_dev-ai');
+    expect(normalizeAiBaseUrl('/')).toBeNull();
+    expect(normalizeAiBaseUrl('//evil.example.org/api')).toBeNull();
+    expect(normalizeAiBaseUrl('/ai-api/../admin')).toBeNull();
+    expect(normalizeAiBaseUrl('/ai-api/local-llm?token=1')).toBeNull();
     expect(normalizeAiBaseUrl('javascript:alert(1)')).toBeNull();
     expect(normalizeAiBaseUrl('https://user:secret@llm.example.org/api')).toBeNull();
   });
@@ -87,12 +93,16 @@ describe('AI Assistant — Store, Token Isolation & URL Safety', () => {
     expect(localStorage.getItem(AI_TOKEN_STORAGE_KEY)).toBeNull();
   });
 
-  it('parses ?ai= URL params without ever reading tokens and requires explicit confirmation', () => {
+  it('parses ?ai= URL params (full URLs and relative same-origin paths) without ever reading tokens', () => {
     const parsed = parseAiUrlParams('?ai=https%3A%2F%2Fllm.example.org%2Fapi&aiModel=kcomp-9b&aiLabel=ClassAI&token=should-ignore');
     expect(parsed).toEqual({
       baseUrl: 'https://llm.example.org/api',
       model: 'kcomp-9b',
       label: 'ClassAI'
+    });
+    expect(parseAiUrlParams('?ai=%2Fai-api%2Flocal-llm&aiModel=kcomp-9b')).toEqual({
+      baseUrl: '/ai-api/local-llm',
+      model: 'kcomp-9b'
     });
 
     aiStore.init('?ai=https%3A%2F%2Fllm.example.org%2Fapi&aiModel=kcomp-9b&aiLabel=ClassAI');

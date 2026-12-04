@@ -1328,7 +1328,7 @@ const locale: LocaleDefinition = {
     'ai.modelPlaceholder': 'Modell-ID (z. B. kcomp-assistant)',
     'ai.privacyNote': 'Nur lokal gespeichert — niemals in .kcomp.json oder Share-Links.',
     'ai.addProfileBtn': 'Profil hinzufügen',
-    'ai.invalidUrl': 'Bitte eine gültige http:// oder https:// Base-URL ohne Zugangsdaten eingeben.',
+    'ai.invalidUrl': 'Bitte eine gültige http(s):// Base-URL oder einen relativen /ai-api/...-Pfad ohne Zugangsdaten eingeben.',
     'ai.welcomeText': 'Stelle Fragen zu deiner Verkabelung, Warnungen, Modul-APIs, Struktur-Mustern oder Compiler-Fehlern. Über die Kontext-Chips unten steuerst du genau, was mitgesendet wird.',
     'ai.roleUser': 'Du',
     'ai.roleAssistant': 'Assistent',

@@ -31,12 +31,20 @@ interface PersistedAiConfig {
 type AiStoreListener = (snap: Readonly<AiExtensionState>) => void;
 
 /**
- * Normalizes an HTTP(S) OpenAI-compatible base URL (strips trailing slash, rejects embedded credentials).
- * Supports both `/api` (Open WebUI) and `/v1` (Ollama/vLLM/LiteLLM) base paths cleanly.
+ * Normalizes an OpenAI-compatible base URL:
+ * - Full `http://` or `https://` URLs (strips trailing slash, rejects embedded credentials), supporting `/api` and `/v1`.
+ * - Safe relative Same-Origin paths (e.g. `/ai-api/local-llm`, `/_dev-ai`, `/api`), rejecting protocol-relative `//`,
+ *   traversal segments `..`, whitespace, query strings, and fragments.
  */
 export function normalizeAiBaseUrl(raw: string): string | null {
   const trimmed = String(raw || '').trim();
   if (!trimmed) return null;
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || /[\s?#\\]/.test(trimmed)) return null;
+    const cleanPath = trimmed.replace(/\/+$/, '');
+    if (!cleanPath || /(^|\/)\.\.(\/|$)/.test(cleanPath)) return null;
+    return cleanPath;
+  }
   try {
     const u = new URL(trimmed);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;

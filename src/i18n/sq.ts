@@ -1328,7 +1328,7 @@ const locale: LocaleDefinition = {
     'ai.modelPlaceholder': 'ID e modelit (p.sh. kcomp-assistant)',
     'ai.privacyNote': 'Ruhet vetëm lokalisht — kurrë në .kcomp.json ose lidhje ndarjeje.',
     'ai.addProfileBtn': 'Shto profil',
-    'ai.invalidUrl': 'Ju lutem vendosni një URL bazë të vlefshme http:// ose https:// pa kredenciale.',
+    'ai.invalidUrl': 'Ju lutem vendosni një URL bazë http(s):// ose shteg relativ /ai-api/... pa kredenciale.',
     'ai.welcomeText': 'Pyet për lidhjet, paralajmërimet, API-të e moduleve, modelet strukturore ose gabimet e kompiluesit. Zgjidh çipat e kontekstit më poshtë për të kontrolluar çfarë dërgohet.',
     'ai.roleUser': 'Ti',
     'ai.roleAssistant': 'Asistenti',

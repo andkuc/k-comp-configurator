@@ -1326,7 +1326,7 @@ const locale: LocaleDefinition = {
     'ai.modelPlaceholder': 'Model ID (e.g. kcomp-assistant)',
     'ai.privacyNote': 'Stored locally only — never exported to .kcomp.json or share links.',
     'ai.addProfileBtn': 'Add Profile',
-    'ai.invalidUrl': 'Please enter a valid http:// or https:// base URL without credentials.',
+    'ai.invalidUrl': 'Please enter a valid http(s):// base URL or relative /ai-api/... path without credentials.',
     'ai.welcomeText': 'Ask about your wiring, hardware warnings, module APIs, structure patterns, or compiler errors. Toggle context chips below to control what is shared.',
     'ai.roleUser': 'You',
     'ai.roleAssistant': 'Assistant',

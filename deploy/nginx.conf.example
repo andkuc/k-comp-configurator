@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Optional Nginx Self-Hosting Template for K-Comp Configurator + Allowlisted AI Proxy
+# See docs/SELF_HOSTING.md for full setup instructions and security checklist.
+#
+# Usage:
+#   1. Build static frontend: `npm ci && npm run build` -> copy `dist/` to `/srv/kcomp/dist`
+#   2. Replace `kcomp.example.org`, TLS cert paths, and upstream URLs below.
+#   3. Remove any `/ai-api/<provider>` blocks you do not need.
+#   4. Never log `$http_authorization` in access logs.
+
+server {
+    listen 80;
+    server_name kcomp.example.org;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name kcomp.example.org;
+
+    # Valid TLS certificate (mandatory for browser Web Serial / WebHID access)
+    ssl_certificate     /etc/letsencrypt/live/kcomp.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/kcomp.example.org/privkey.pem;
+
+    # -------------------------------------------------------------------------
+    # 1. Static K-Comp Configurator Frontend (`dist/`)
+    # -------------------------------------------------------------------------
+    root /srv/kcomp/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Cache immutable Vite hashed assets aggressively
+    location /assets/ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # -------------------------------------------------------------------------
+    # 2. Allowlisted Same-Origin AI Proxy Routes (NO Open Proxy / SSRF-Safe)
+    #    Only `GET .../models` and `POST .../chat/completions` are forwarded.
+    #    Configure base URL in K-Comp Settings as e.g. `/ai-api/local-llm`.
+    # -------------------------------------------------------------------------
+
+    # Provider A: Local Open WebUI / Ollama / vLLM cluster
+    location ~ ^/ai-api/local-llm/(models|chat/completions)$ {
+        limit_except GET POST { deny all; }
+
+        proxy_pass https://llm-cluster.example.org/api/$1;
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_set_header Host llm-cluster.example.org;
+        proxy_set_header Origin https://llm-cluster.example.org;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Content-Type $http_content_type;
+
+        # Unbuffered SSE streaming + safety limits
+        proxy_buffering off;
+        proxy_cache off;
+        chunked_transfer_encoding on;
+        client_max_body_size 256k;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 120s;
+    }
+
+    # Provider B (optional): OpenAI-compatible cloud API (e.g. OpenRouter)
+    # Uncomment only if you explicitly want to allow this upstream.
+    # location ~ ^/ai-api/openrouter/(models|chat/completions)$ {
+    #     limit_except GET POST { deny all; }
+    #
+    #     proxy_pass https://openrouter.ai/api/v1/$1;
+    #     proxy_http_version 1.1;
+    #     proxy_ssl_server_name on;
+    #     proxy_set_header Host openrouter.ai;
+    #     proxy_set_header Authorization $http_authorization;
+    #     proxy_set_header Content-Type $http_content_type;
+    #
+    #     proxy_buffering off;
+    #     proxy_cache off;
+    #     chunked_transfer_encoding on;
+    #     client_max_body_size 256k;
+    #     proxy_read_timeout 120s;
+    # }
+
+    # Reject all other paths under /ai-api/ (prevents accessing admin/user APIs)
+    location /ai-api/ {
+        return 404;
+    }
+
+    # -------------------------------------------------------------------------
+    # 3. Optional: Central K-Comp Compile Service (`server/compile-service/`)
+    #    Configure compile server URL in K-Comp Settings as `/compile-api`.
+    # -------------------------------------------------------------------------
+    # location ~ ^/compile-api/api/v1/(health|compile)$ {
+    #     limit_except GET POST { deny all; }
+    #     proxy_pass http://127.0.0.1:8787/api/v1/$1;
+    #     proxy_http_version 1.1;
+    #     proxy_set_header Authorization $http_authorization;
+    #     client_max_body_size 512k;
+    #     proxy_read_timeout 120s;
+    # }
+}
