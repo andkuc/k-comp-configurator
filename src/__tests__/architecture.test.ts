@@ -5,7 +5,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
+import { CATALOG, KCOMP_AVR_V2_PACK, loadDriverPackL10n } from '../catalog';
+import { loadComponentGuides, loadLibraryApiData } from '../catalog/lazy-data';
+import { mergeInfoPitfalls, parseDriverGuideHtml, parsePhysicsGuideHtml } from '../core/doc-sections';
 import { state, getActiveOnboardDefs, isCatalogGroupMode } from '../core/state';
 import {
   DEFAULT_CONSTRAINT_RULES,
@@ -15,7 +17,7 @@ import {
   reassignComponentPin,
   type HardwareConstraintRule
 } from '../core/hardware';
-import { initI18n } from '../i18n';
+import { initI18n, loadLocale, setLocale } from '../i18n';
 import { DEFAULT_NODE_ID, UI_SCALE_FACTORS, appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { SETTINGS_STORAGE_KEY } from '../store/settings';
 import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
@@ -813,6 +815,8 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     // 1. K-Comp V2: Onboard tab lists all 9 onboard peripherals (8 + wireless) and onboard pills include tiny i buttons
     resetArchEnv('kcomp-v2');
     mountDom();
+    const k2Svg = readFileSync(resolve(process.cwd(), 'public/assets/kcomp-v2.svg'), 'utf-8');
+    mountBoardSvg(k2Svg);
     state.category = 'Onboard';
     state.search = '';
     renderCategoryTabs();
@@ -826,15 +830,25 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     const k2PillInfoBtns = document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]');
     expect(k2PillInfoBtns.length).toBe(9);
 
-    // Clicking / opening info modal for onboard_oled renders driver-pack header, badges, and Enable/Disable CTA
+    // Clicking / opening info modal for onboard_oled renders driver-pack header, cropped live board SVG (zero duplicate IDs), and Enable/Disable CTA
     openComponentInfo('onboard_oled');
     expect(document.querySelector('#compInfoModal')?.classList.contains('hidden')).toBe(false);
     expect(document.querySelector('#infoModalBody')?.textContent).toContain('kcomp_oled.h');
     expect((document.querySelector('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId).toBe('onboard_oled');
+    const k2Crop = document.querySelector('#infoModalBody .info-onboard-svg-stage svg.info-onboard-crop-svg');
+    expect(k2Crop).not.toBeNull();
+    expect(k2Crop?.querySelectorAll('[id]').length).toBe(0);
+    const k2Vb = (k2Crop?.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+    expect(k2Vb).toHaveLength(4);
+    expect(k2Vb[0]).toBeLessThan(321);
+    expect(k2Vb[0] + k2Vb[2]).toBeGreaterThan(321 + 76);
+    expect(k2Crop?.querySelectorAll('.ob-hl.active').length).toBe(1);
 
-    // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal cleanly
+    // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal with cropped board SVG
     resetArchEnv('esp32-s3-devkit');
     mountDom();
+    const espSvg = readFileSync(resolve(process.cwd(), 'public/assets/esp32-s3-devkit.svg'), 'utf-8');
+    mountBoardSvg(espSvg);
     state.category = 'All';
     state.search = 'wi-fi';
     renderCategoryTabs();
@@ -845,6 +859,11 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]').length).toBe(2);
     openComponentInfo('onboard_wifi');
     expect(document.querySelector('#infoModalBody')?.textContent).toContain('ADC2');
+    const espCrop = document.querySelector('#infoModalBody .info-onboard-svg-stage svg.info-onboard-crop-svg');
+    expect(espCrop).not.toBeNull();
+    expect(espCrop?.querySelectorAll('[id]').length).toBe(0);
+    const wifiGlow = espCrop?.querySelector<SVGElement>('.wifi-on');
+    expect(wifiGlow?.style.opacity).toBe('1');
   });
 
   it('ships 7 external base modules usable on ESP32-S3 in all presets while hiding duplicates on K-Comp V2 in Beginner mode (#40)', async () => {
@@ -910,6 +929,141 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
       expect(card, `Base module ${id} should be visible on K-Comp V2 in Professional mode`).not.toBeNull();
       expect(card?.querySelector('.badge-also-onboard')).not.toBeNull();
     }
+  });
+
+  it('unifies component & onboard info modal layout with structured k-comp-next sections, collapsed pitfalls/API/example, and zero lab tasks (#41)', async () => {
+    // 1. Validate doc-sections parser across ALL 43 physics & 39 driver guides in DE/EN/SQ
+    for (const loc of ['de', 'en', 'sq'] as const) {
+      const packL10n = await loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, loc);
+      expect(packL10n).not.toBeNull();
+      for (const [id, phys] of Object.entries(packL10n!.physics || {})) {
+        const parsed = parsePhysicsGuideHtml(phys.guideHtml);
+        expect(parsed.introHtml.length, `${loc} physics ${id} intro`).toBeGreaterThan(20);
+        expect(parsed.factsHtml, `${loc} physics ${id} must strip duplicate PDF SVG`).not.toContain('kcomp-signal-flow');
+      }
+      for (const [id, drv] of Object.entries(packL10n!.drivers)) {
+        const parsed = parseDriverGuideHtml(drv.guideHtml);
+        for (const sec of parsed.extraSections) {
+          expect(sec.titleText, `${loc} driver ${id} must omit duplicate Function Reference`).not.toMatch(/funktionsreferenz|function reference|referenca e funksioneve/i);
+        }
+        expect(parsed.examplePlainCode.length, `${loc} driver ${id} example plain code`).toBeGreaterThan(20);
+      }
+    }
+
+    // 2. Pitfall deduplication merges overlapping BMI160 HW + driver pitfalls cleanly
+    const deL10n = (await loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, 'de'))!;
+    const mergedBmiPitfalls = mergeInfoPitfalls(deL10n.physics?.bmi160?.hardwarePitfalls, deL10n.drivers.bmi160.pitfalls);
+    expect(mergedBmiPitfalls.length).toBe(4);
+
+    // 3. Render live BMI160 Info Modal on K-Comp V2 (DE) and verify exact section order & collapse states
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    const mountDom = () => {
+      document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    };
+    resetArchEnv('kcomp-v2');
+    mountDom();
+    await loadLocale('de');
+    setLocale('de');
+    openComponentInfo('bmi160');
+
+    const body = document.querySelector<HTMLElement>('#infoModalBody')!;
+    const heroText = body.querySelector('.info-hero-text')!;
+    expect(heroText.textContent).toContain('Inertialmesseinheit');
+    expect(heroText.querySelectorAll('.info-idea-chip').length).toBe(3);
+
+    // Direct open Electrical Explanation & combined Hardware Facts + Signal Flow (zero duplicate PDF SVG)
+    const elecBox = body.querySelector('.info-elec-box')!;
+    expect(elecBox.textContent).toContain('Beschleunigungssensor');
+    expect(elecBox.textContent).toContain('Gyroskop');
+    const factsCard = body.querySelector('.info-facts-card')!;
+    expect(factsCard.textContent).toContain('0x69');
+    expect(factsCard.querySelectorAll('.info-flow-node').length).toBe(5);
+    expect(body.querySelector('.kcomp-signal-flow')).toBeNull();
+
+    // Board-aware Pin Mapping header
+    expect(body.textContent).toContain('Pin-Mapping & alle möglichen K-Comp V2 Pins');
+
+    // Pitfalls collapsed by default
+    const pitfallsDetails = body.querySelector<HTMLDetailsElement>('.info-pitfalls-details')!;
+    expect(pitfallsDetails).not.toBeNull();
+    expect(pitfallsDetails.open).toBe(false);
+    expect(pitfallsDetails.querySelectorAll('.info-pitfall-item').length).toBe(4);
+
+    // Unified Library & API: collapsed interactive API card + Data Structure table + collapsed Example Program + ZERO duplicate Function Reference & ZERO lab tasks
+    const apiBody = body.querySelector('.info-api-body')!;
+    expect(apiBody.classList.contains('hidden')).toBe(true);
+    const libSection = body.querySelector('.info-library-section')!;
+    expect(libSection.textContent).toContain('Die Datenstruktur');
+    expect(libSection.textContent).toContain('angleX');
+    expect(libSection.textContent).not.toContain('Funktionsreferenz');
+    const exampleDetails = body.querySelector<HTMLDetailsElement>('.info-example-details')!;
+    expect(exampleDetails).not.toBeNull();
+    expect(exampleDetails.open).toBe(false);
+    expect(exampleDetails.querySelector('#btnInfoCopyExample')).not.toBeNull();
+    expect(body.querySelector('.info-lab-tasks')).toBeNull();
+
+    // 4. Same BMI160 on ESP32-S3: board-dependent pin heading, 3.3V power chip, zero K-Comp Prototyping/H1-H3 artifacts, valid API phase labels
+    resetArchEnv('esp32-s3-devkit');
+    mountDom();
+    openComponentInfo('bmi160');
+    const espBody = document.querySelector<HTMLElement>('#infoModalBody')!;
+    expect(espBody.textContent).toContain('ESP32-S3 DevKit Pins');
+    expect(espBody.textContent).not.toContain('Prototyping-Steckfeld');
+    expect(espBody.textContent).not.toContain('H1–H3');
+    expect(espBody.textContent).not.toContain('api.phase.loop');
+    expect(espBody.querySelector('.info-pin-chip.is-power')?.textContent).toBe('3.3V');
+
+    // 5. Full 61/61 parity sweep: EVERY external component (50) + EVERY onboard component (9 K-Comp V2 + 2 ESP32-S3)
+    await Promise.all([loadComponentGuides(), loadLibraryApiData()]);
+    resetArchEnv('kcomp-v2');
+    mountDom();
+    for (const def of CATALOG.components) {
+      openComponentInfo(def.id);
+      const b = document.querySelector<HTMLElement>('#infoModalBody')!;
+      expect(b.querySelectorAll('.info-idea-chip').length, `${def.id} ideas`).toBeGreaterThanOrEqual(2);
+      expect(b.querySelector('.info-elec-box'), `${def.id} electrical`).not.toBeNull();
+      expect(b.querySelector('.info-facts-card'), `${def.id} hardware facts`).not.toBeNull();
+      expect(b.querySelectorAll('.info-flow-node').length, `${def.id} signal flow`).toBeGreaterThanOrEqual(3);
+      expect(b.querySelector('.kcomp-signal-flow'), `${def.id} no duplicate PDF SVG`).toBeNull();
+      expect(b.querySelector('.info-lab-tasks'), `${def.id} no lab tasks`).toBeNull();
+      expect(b.textContent, `${def.id} no raw phase key`).not.toContain('api.phase.loop');
+      const pf = b.querySelector<HTMLDetailsElement>('.info-pitfalls-details');
+      if (pf) expect(pf.open, `${def.id} pitfalls collapsed`).toBe(false);
+      const ex = b.querySelector<HTMLDetailsElement>('.info-example-details');
+      if (ex) expect(ex.open, `${def.id} example collapsed`).toBe(false);
+      const api = b.querySelector('.info-api-body');
+      if (api) expect(api.classList.contains('hidden'), `${def.id} API collapsed`).toBe(true);
+    }
+
+    const k2ObIds = [...KCOMP_V2_BOARD.onboardPeripherals.map((o) => o.id), 'onboard_wireless'];
+    for (const obId of k2ObIds) {
+      openComponentInfo(obId);
+      const b = document.querySelector<HTMLElement>('#infoModalBody')!;
+      expect(b.querySelectorAll('.info-idea-chip').length, `${obId} ideas`).toBeGreaterThanOrEqual(2);
+      expect(b.querySelector('.info-elec-box'), `${obId} electrical`).not.toBeNull();
+      expect(b.querySelector('.info-facts-card'), `${obId} hardware facts`).not.toBeNull();
+      expect(b.querySelectorAll('.info-flow-node').length, `${obId} signal flow`).toBeGreaterThanOrEqual(3);
+      expect(b.querySelector('.info-lab-tasks'), `${obId} no lab tasks`).toBeNull();
+      const pf = b.querySelector<HTMLDetailsElement>('.info-pitfalls-details');
+      if (pf) expect(pf.open, `${obId} pitfalls collapsed`).toBe(false);
+      const ex = b.querySelector<HTMLDetailsElement>('.info-example-details');
+      if (ex) expect(ex.open, `${obId} example collapsed`).toBe(false);
+    }
+
+    resetArchEnv('esp32-s3-devkit');
+    mountDom();
+    for (const ob of ESP32_S3_DEVKIT_BOARD.onboardPeripherals) {
+      openComponentInfo(ob.id);
+      const b = document.querySelector<HTMLElement>('#infoModalBody')!;
+      expect(b.querySelectorAll('.info-idea-chip').length, `${ob.id} ideas`).toBeGreaterThanOrEqual(2);
+      expect(b.querySelector('.info-elec-box'), `${ob.id} electrical`).not.toBeNull();
+      expect(b.querySelector('.info-facts-card'), `${ob.id} hardware facts`).not.toBeNull();
+      expect(b.querySelectorAll('.info-flow-node').length, `${ob.id} signal flow`).toBeGreaterThanOrEqual(3);
+      expect(b.querySelector<HTMLDetailsElement>('.info-pitfalls-details')?.open, `${ob.id} pitfalls collapsed`).toBe(false);
+      expect(b.querySelector('.info-lab-tasks'), `${ob.id} no lab tasks`).toBeNull();
+    }
+
+    await setLocale('en');
   });
 });
 

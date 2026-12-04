@@ -3,7 +3,7 @@
 // Scrollable Student Component Info Modal (SVG Hero, Electrical Principle, Signal Flow, Live Pin Map & Inline API)
 import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml } from '../../core/state';
-import { $, showToast } from '../dom-utils';
+import { $ } from '../dom-utils';
 import {
   canAddComponent, getCompDef, countActiveByCompId, getDisplayLabel,
   getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
@@ -20,10 +20,10 @@ import {
   resolveDriverPdfLink
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
-import { buildComponentApiCardHtml, bindComponentApiCardEvents } from '../api-browser';
 import { t, tComp, tCompInfo, getLocale } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
-import type { ComponentDef, ComponentPinSpec } from '../../types';
+import type { BoardProfile, ComponentDef, ComponentPinSpec } from '../../types';
+import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 import { openOnboardInfo } from './onboard-info';
 
 export function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
@@ -86,31 +86,19 @@ function getAllPossibleSignalPins(pinSpec: ComponentPinSpec): string[] {
   return list;
 }
 
-function buildSignalFlowHtml(guide: any, lang: string): string {
-  if (!guide) return '';
-  const steps: string[] = (guide.flow && (guide.flow[lang] || guide.flow.en)) || [];
-  if (!steps.length) return '';
-  const dir = guide.dir || 'in';
-  const arrow = dir === 'bi' ? '⇄' : '→';
-  const dirLabel = dir === 'out' ? t('info.flowOut') : (dir === 'bi' ? t('info.flowBi') : t('info.flowIn'));
-  const note = (guide.flowNote && (guide.flowNote[lang] || guide.flowNote.en)) || '';
-
-  const chainHtml = steps.map((step: string, idx: number) => {
-    const isLast = idx === steps.length - 1;
-    const isKcomp = /k-comp/i.test(step);
-    const cls = `info-flow-node${isKcomp ? ' is-kcomp' : ''}${idx === 0 ? ' is-start' : ''}${isLast ? ' is-end' : ''}`;
-    return `<span class="${cls}">${escapeHtml(step)}</span>${isLast ? '' : `<span class="info-flow-arrow" aria-hidden="true">${arrow}</span>`}`;
-  }).join('');
-
-  return `
-    <div class="info-section info-flow-card">
-      <div class="info-sec-head">
-        <h3>🔀 ${escapeHtml(t('info.signalFlowTitle'))}</h3>
-        <span class="info-dir-badge is-${dir}">${escapeHtml(dirLabel)}</span>
-      </div>
-      <div class="info-flow-chain">${chainHtml}</div>
-      ${note ? `<p class="info-flow-note">${escapeHtml(note)}</p>` : ''}
-    </div>`;
+function resolveBoardConnectSummary(def: ComponentDef, board: BoardProfile, rawHowToConnect: string): string {
+  const isKcompSpecific = /\b(?:K-Comp|H1[–-]H3|Prototyping|Steckfeld|S1-[1-8])\b/i.test(rawHowToConnect);
+  if (!rawHowToConnect || (board.id !== 'kcomp-v2' && isKcompSpecific)) {
+    if (def.interface === 'I2C') {
+      return t('info.connectBoardI2c', {
+        board: board.shortName,
+        sda: board.defaultI2cPins?.sda || 'SDA',
+        scl: board.defaultI2cPins?.scl || 'SCL'
+      });
+    }
+    return t('info.connectDefault');
+  }
+  return rawHowToConnect;
 }
 
 function buildRichPinMappingHtml(def: ComponentDef): string {
@@ -179,10 +167,15 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
     let roleHint = '';
 
     if (p.role === 'POWER_5V' || p.role === 'I2C_VCC') {
-      const is33 = (def.voltage || '').includes('3.3V ONLY') || (p.label || '').includes('3.3V');
-      destHtml = is33
-        ? `<span class="info-pin-chip is-power-warn">3.3V !</span>`
-        : `<span class="info-pin-chip is-power">5V</span>`;
+      const is33Only = (def.voltage || '').includes('3.3V ONLY') || (p.label || '').includes('3.3V');
+      const supports33 = Array.isArray(def.supportedRails) && def.supportedRails.includes('3V3');
+      if (is33Only) {
+        destHtml = `<span class="info-pin-chip is-power-warn">3.3V !</span>`;
+      } else if (activeBoard.electrical.logicVoltage === 3.3 && supports33) {
+        destHtml = `<span class="info-pin-chip is-power">3.3V</span>`;
+      } else {
+        destHtml = `<span class="info-pin-chip is-power">5V</span>`;
+      }
     } else if (p.role === 'POWER_3V3') {
       destHtml = `<span class="info-pin-chip is-power-warn">3.3V !</span>`;
     } else if (p.role === 'GND' || p.role === 'I2C_GND') {
@@ -214,7 +207,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
       if (p.role === 'UART_RX') { hasUartNote = true; roleHint = '→ K-Comp RX'; }
       if (p.role === 'UART_TX') { hasUartNote = true; roleHint = '→ K-Comp TX'; }
       if (p.role === 'PWM') roleHint = 'PWM';
-      if (p.role === 'INT') roleHint = 'INT0/1';
+      if (p.role === 'INT') roleHint = activeBoard.mcu === 'atmega328p' ? 'INT0/1' : 'INT';
       const candidates = getAllPossibleSignalPins(p);
       destHtml = candidates.map((bpId) => renderLivePinChip(bpId, p.role, p.id)).join('');
     } else {
@@ -233,14 +226,16 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
   }).join('');
 
   const extraNotes = [];
-  if (hasAnalogNote) extraNotes.push(t('info.pinAnalogNote'));
-  if (hasI2cNote) extraNotes.push(t('info.pinI2cHubNote'));
-  if (hasUartNote) extraNotes.push(t('info.pinUartCross'));
+  if (hasAnalogNote && activeBoard.capabilities.hasDipSwitches) extraNotes.push(t('info.pinAnalogNote'));
+  if (hasI2cNote && activeBoard.capabilities.hasBreadboard && (activeBoard.i2cHeaderOrder?.length || 0) >= 3) {
+    extraNotes.push(t('info.pinI2cHubNote'));
+  }
+  if (hasUartNote && activeBoard.id === 'kcomp-v2') extraNotes.push(t('info.pinUartCross'));
 
   const legendHtml = hasLiveChips ? `
     <div class="info-pin-legend">
       <span class="ip-leg"><span class="ip-dot is-free"></span>${escapeHtml(t('info.pinLegendFree'))}</span>
-      <span class="ip-leg"><span class="ip-dot is-onboard"></span>${escapeHtml(t('info.pinLegendOnboard'))}</span>
+      ${activeBoard.capabilities.hasOnboardPeripherals ? `<span class="ip-leg"><span class="ip-dot is-onboard"></span>${escapeHtml(t(activeBoard.capabilities.hasDipSwitches ? 'info.pinLegendOnboard' : 'info.pinLegendOnboardNoDip'))}</span>` : ''}
       <span class="ip-leg"><span class="ip-dot is-used"></span>${escapeHtml(t('info.pinLegendUsed'))}</span>
       ${activeInsts.length ? `<span class="ip-leg"><span class="ip-dot is-assigned"></span>${escapeHtml(t('info.pinLegendAssigned'))}</span>` : ''}
     </div>` : '';
@@ -253,7 +248,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
     <div class="info-pin-grid">
       <div class="info-pin-grid-head">
         <span>${escapeHtml(t('info.pinColModule'))}</span>
-        <span>${escapeHtml(t('info.pinColKcomp'))}</span>
+        <span>${escapeHtml(t('info.pinColBoard', { board: activeBoard.shortName }))}</span>
       </div>
       ${rowsHtml}
     </div>
@@ -267,6 +262,7 @@ export function openComponentInfo(compId: string): void {
     openOnboardInfo(compId);
     return;
   }
+  if (!$('#infoModalTitle') || !$('#infoModalBody')) return;
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
@@ -327,6 +323,7 @@ export function openComponentInfo(compId: string): void {
     ? `<span class="badge badge-warn">⏱ ${escapeHtml(t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs }))}</span>`
     : '';
 
+  const showProtoNote = Boolean(def.protoArea && board.capabilities.hasBreadboard);
   const badges = [
     `<span class="badge ${badgeClass(def.interface)}">${def.interface}</span>`,
     def.i2cAddr ? `<span class="badge">I²C ${def.i2cAddr}</span>` : '',
@@ -336,7 +333,7 @@ export function openComponentInfo(compId: string): void {
     `<span class="badge">Max ${max}×</span>`,
     driverCardBadge,
     loopCadenceBadge,
-    def.protoArea ? `<span class="badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''
+    showProtoNote ? `<span class="badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''
   ].filter(Boolean).join('');
   $('#infoModalBadges').innerHTML = badges;
 
@@ -345,76 +342,39 @@ export function openComponentInfo(compId: string): void {
     : '';
 
   const elecText = guide && guide.electrical ? (guide.electrical[lang] || guide.electrical.en || '') : '';
-  const electricalHtml = elecText ? `
-    <div class="info-section info-elec-box">
-      <h3>⚡ ${escapeHtml(t('info.electricalTitle'))}</h3>
-      <p>${escapeHtml(elecText)}</p>
-    </div>` : '';
-
-  const signalFlowHtml = buildSignalFlowHtml(guide, lang);
-  const pinMappingHtml = buildRichPinMappingHtml(def);
-
-  // Layer-1 Hardware & Physics pitfalls (always shown)
-  const hwTips: string[] = [];
-  if (physicsGuide?.hardwarePitfalls?.length) {
-    for (const pf of physicsGuide.hardwarePitfalls) {
-      hwTips.push(pf.text);
-    }
-  } else {
-    hwTips.push(...(info.tips || []));
-    const locMaxReason = tComp(def, 'maxReason');
-    if (locMaxReason && !hwTips.some((tp) => tp.toLowerCase().includes('max'))) {
-      hwTips.push(t('info.maxPerBoard', { max, reason: locMaxReason }));
-    }
-    const extraTips = legacyGuide && legacyGuide.extraTips ? (legacyGuide.extraTips[lang] || legacyGuide.extraTips.en || []) : [];
-    for (const et of extraTips) {
-      if (et && !hwTips.some((tp) => tp.toLowerCase() === et.toLowerCase())) {
-        hwTips.push(et);
+  const rawFlowSteps: string[] = (guide && guide.flow && (guide.flow[lang] || guide.flow.en)) || [];
+  const flowSteps = board.id === 'kcomp-v2'
+    ? rawFlowSteps
+    : rawFlowSteps.map((s) => s.replace(/\bK-Comp(?:\s+V2)?\b/g, board.shortName));
+  const signalFlow: SignalFlowSpec | null = flowSteps.length
+    ? {
+        dir: (guide?.dir === 'out' || guide?.dir === 'bi' ? guide.dir : 'in'),
+        steps: flowSteps,
+        note: (guide?.flowNote && (guide.flowNote[lang] || guide.flowNote.en)) || ''
       }
+    : null;
+
+  const fallbackFacts: HardwareFactItem[] = [
+    { label: t('info.factInterface'), value: def.interface },
+    ...(def.i2cAddr
+      ? [{ label: t('info.factI2cAddr'), value: def.secondI2cAddr ? `${def.i2cAddr} (Alt: ${def.secondI2cAddr})` : def.i2cAddr }]
+      : []),
+    ...(def.voltage ? [{ label: t('info.factVoltage'), value: def.voltage }] : []),
+    { label: t('info.factCurrent'), value: `~${def.currentMa || 0} mA` },
+    ...(effectiveSram > 0 ? [{ label: t('info.factSram'), value: `~${effectiveSram} B` }] : [])
+  ];
+
+  const legacyTips: string[] = [...(info.tips || [])];
+  const locMaxReason = tComp(def, 'maxReason');
+  if (locMaxReason && !legacyTips.some((tp) => tp.toLowerCase().includes('max'))) {
+    legacyTips.push(t('info.maxPerBoard', { max, reason: locMaxReason }));
+  }
+  const extraTips = legacyGuide && legacyGuide.extraTips ? (legacyGuide.extraTips[lang] || legacyGuide.extraTips.en || []) : [];
+  for (const et of extraTips) {
+    if (et && !legacyTips.some((tp) => tp.toLowerCase() === et.toLowerCase())) {
+      legacyTips.push(et);
     }
   }
-  const tipsHtml = hwTips.length
-    ? `<ul class="info-tip-list">${hwTips.map((tp) => `<li>${escapeHtml(tp)}</li>`).join('')}</ul>`
-    : '';
-
-  // Layer-3 Driver-Pack pitfalls & guided lab tasks (only shown when active pack covers this component)
-  const driverPitfallsHtml = driverL10n?.pitfalls?.length
-    ? `
-      <div class="info-section info-tips-box">
-        <h3>🧩 ${escapeHtml(t('info.driverPitfallsTitle', { pack: activePack?.packId || '' }))}</h3>
-        <ul class="info-tip-list">${driverL10n.pitfalls.map((pf) => `<li><strong>[${escapeHtml(pf.severity.toUpperCase())}]</strong> ${escapeHtml(pf.text)}</li>`).join('')}</ul>
-      </div>`
-    : '';
-
-  const physicsRefHtml = physicsGuide?.guideHtml
-    ? `
-      <details class="info-section info-doc-details">
-        <summary><strong>📘 ${escapeHtml(t('info.physicsRefTitle'))}</strong></summary>
-        <div class="info-doc-fragment">${physicsGuide.guideHtml}</div>
-      </details>`
-    : '';
-
-  const driverMetaParts: string[] = [];
-  if (driverL10n?.summary) driverMetaParts.push(`<p class="info-connect-summary">${escapeHtml(driverL10n.summary)}</p>`);
-  if (driverL10n?.cardinalityNote) driverMetaParts.push(`<p class="info-connect-summary"><strong>ℹ</strong> ${escapeHtml(driverL10n.cardinalityNote)}</p>`);
-  if (driverL10n?.loopHint) driverMetaParts.push(`<p class="info-connect-summary"><strong>⏱</strong> ${escapeHtml(driverL10n.loopHint)}</p>`);
-  const driverMetaHtml = driverMetaParts.join('');
-
-  const driverRefHtml = driverL10n?.guideHtml
-    ? `
-      <details class="info-section info-doc-details">
-        <summary><strong>📖 ${escapeHtml(t('info.driverRefTitle'))}</strong></summary>
-        <div class="info-doc-fragment">${driverL10n.guideHtml}</div>
-      </details>`
-    : '';
-
-  const labTasksHtml = driverL10n?.labTasksHtml
-    ? `
-      <details class="info-section info-lab-tasks">
-        <summary><strong>🧪 ${escapeHtml(t('info.labTasksTitle'))}</strong></summary>
-        <div class="info-doc-fragment">${driverL10n.labTasksHtml}</div>
-      </details>`
-    : '';
 
   const packIncs = activeDriver?.codeTemplates?.default?.includes || activeDriver?.codeTemplates?.default?.imports || [];
   const incs = packIncs.length
@@ -432,66 +392,56 @@ export function openComponentInfo(compId: string): void {
   }
   const canCopyLib = incs.length > 0 || def.requiresDriver === 'tb6612fng';
 
+  const unified = buildUnifiedInfoSections({
+    compKey: def.id,
+    physicsGuide: physicsGuide || null,
+    fallbackElectricalText: elecText,
+    fallbackFacts,
+    signalFlow,
+    driverPack: activePack || null,
+    activeDriver: activeDriver || null,
+    driverL10n: driverL10n || null,
+    legacyTips,
+    libText,
+    canCopyLib
+  });
+
+  const pinMappingHtml = buildRichPinMappingHtml(def);
+  const connectSummary = resolveBoardConnectSummary(def, board, info.howToConnect || '');
+  const heroDescHtml = unified.heroIntroHtml
+    ? `<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
+    : `<p>${escapeHtml(info.whatItDoes || tComp(def, 'subtitle'))}</p>`;
+
   const bodyEl = $('#infoModalBody');
   bodyEl.innerHTML = `
     <div class="info-hero-grid">
       <div class="info-svg-stage">
         <img class="info-svg-preview" src="${resolveAssetUrl(def.svgFile)}" alt="${escapeHtml(roleTitle)}" />
-        ${def.protoArea ? `<span class="info-svg-tag badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''}
+        ${showProtoNote ? `<span class="info-svg-tag badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''}
       </div>
       <div class="info-hero-text">
         <h3>${escapeHtml(t('info.whatItDoes'))}</h3>
-        <p>${escapeHtml(info.whatItDoes || tComp(def, 'subtitle'))}</p>
+        ${heroDescHtml}
         ${ideasHtml}
       </div>
     </div>
 
-    ${def.protoArea ? `<div class="comp-warn-note danger">🔴 <strong>${escapeHtml(t('info.protoArea'))}</strong> ${escapeHtml(tComp(def, 'protoNote') || t('info.protoDefault'))}</div>` : ''}
+    ${showProtoNote ? `<div class="comp-warn-note danger">🔴 <strong>${escapeHtml(t('info.protoArea'))}</strong> ${escapeHtml(tComp(def, 'protoNote') || t('info.protoDefault'))}</div>` : ''}
 
-    ${electricalHtml}
-    ${signalFlowHtml}
-    ${physicsRefHtml}
+    ${unified.electricalHtml}
+    ${unified.factsAndFlowHtml}
 
     <div class="info-section">
-      <h3>🔌 ${escapeHtml(t('info.pinMappingTitle'))}</h3>
-      <p class="info-connect-summary">${escapeHtml(info.howToConnect || t('info.connectDefault'))}</p>
+      <h3>🔌 ${escapeHtml(t('info.pinMappingBoardTitle', { board: board.shortName }))}</h3>
+      <p class="info-connect-summary">${escapeHtml(connectSummary)}</p>
       ${pinMappingHtml}
     </div>
 
-    ${tipsHtml ? `
-      <div class="info-section info-tips-box">
-        <h3>⚠ ${escapeHtml(physicsGuide?.hardwarePitfalls?.length ? t('info.hardwarePitfallsTitle') : t('info.tips'))}</h3>
-        ${tipsHtml}
-      </div>` : ''}
-
-    ${driverPitfallsHtml}
-
-    <div class="info-section">
-      <h3>📚 ${escapeHtml(activePack ? `${t('info.driverPackSection')} (${activePack.packId})` : t('info.libApiSection'))}</h3>
-      ${driverMetaHtml}
-      <div class="info-lib-row">
-        <code class="info-lib-code">${escapeHtml(libText)}</code>
-        ${canCopyLib ? `<button id="btnInfoCopyLib" class="btn btn-ghost btn-sm info-copy-btn" type="button">${escapeHtml(t('info.copyInclude'))}</button>` : ''}
-      </div>
-      ${buildComponentApiCardHtml(def.id)}
-      ${driverRefHtml}
-    </div>
-
-    ${labTasksHtml}`;
+    ${unified.pitfallsHtml}
+    ${unified.librarySectionHtml}`;
 
   bodyEl.scrollTop = 0;
-
-  bodyEl.querySelector('#btnInfoCopyLib')?.addEventListener('click', async (e: any) => {
-    const btn = e.currentTarget;
-    try {
-      await navigator.clipboard.writeText(libText);
-      btn.textContent = t('info.copiedInclude');
-      showToast(t('api.toastCopied', { item: libText.split('\n')[0] }));
-      setTimeout(() => { btn.textContent = t('info.copyInclude'); }, 1200);
-    } catch (_) {}
-  });
-
-  bindComponentApiCardEvents(bodyEl, def.id);
+  bindUnifiedInfoSectionEvents(bodyEl, def.id, libText, unified.parsedDriver.examplePlainCode);
 
   state.openInfoCompId = def.id;
   updateInfoModalDocLink(def);

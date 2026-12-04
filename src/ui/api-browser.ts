@@ -25,7 +25,8 @@ interface ApiBrowserEntry {
 }
 function mapDriverPhaseToUiPhase(phase: string): string {
   if (phase === 'init' || phase === 'callback') return 'setup';
-  if (phase === 'update' || phase === 'read') return 'loop';
+  if (phase === 'update') return 'service';
+  if (phase === 'read') return 'input';
   return phase === 'config' ? 'config' : 'output';
 }
 

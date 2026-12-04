@@ -131,15 +131,18 @@
 .cat-item-onboard .cat-role {
   text-align: left;
 }
-.info-onboard-hero {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--ob-accent, #38bdf8);
+.info-onboard-svg-stage {
+  padding: 10px;
+  border-left: 3px solid var(--ob-accent, #38bdf8);
+  overflow: hidden;
+}
+.info-onboard-crop-svg {
+  width: 100%;
+  height: 132px;
+  max-width: 184px;
+  max-height: 144px;
+  border-radius: 6px;
+  pointer-events: none;
 }
 .info-onboard-emblem {
   width: 56px;

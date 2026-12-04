@@ -3,6 +3,7 @@
 // Onboard Peripheral Info Modal Renderer (Board Pin Bindings, DIP Switch, Driver Pack v3 API, Pitfalls & Guides)
 import { getActiveBoard } from '../../boards';
 import {
+  CATALOG,
   KCOMP_AVR_V2_PACK,
   getCachedDriverPackL10n,
   getCachedPhysicsGuide,
@@ -12,13 +13,14 @@ import {
   resolveDriverPdfLink
 } from '../../catalog';
 import { getCachedLibraryApi, loadLibraryApiData } from '../../catalog/lazy-data';
+import { SVG_NS } from '../../core/constants';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { computeDipStates, getExternalPinClaims } from '../../core/hardware';
 import { escapeHtml, getActiveOnboardDefs, state } from '../../core/state';
-import { getLocale, t, tOnboard } from '../../i18n/index';
-import type { BoardOnboardPeripheral, DipSwitchState } from '../../types';
-import { bindComponentApiCardEvents, buildComponentApiCardHtml } from '../api-browser';
-import { $, showToast } from '../dom-utils';
+import { getLocale, t, tCompInfo, tOnboard } from '../../i18n/index';
+import type { BoardOnboardPeripheral, BoardProfile, DipSwitchState } from '../../types';
+import { $ } from '../dom-utils';
+import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 
 export interface OnboardStatusSummary {
   isOn: boolean;
@@ -46,7 +48,7 @@ function getWirelessSlotStatus(dipStates: ReadonlyArray<DipSwitchState>): Onboar
   return { isOn, extBlocked, blockReason, dip: d7 || d8 };
 }
 
-function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral | null, isWirelessSlot: boolean): string {
+function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral | null, isWirelessSlot: boolean, boardName: string): string {
   const extClaims = getExternalPinClaims();
   if (isWirelessSlot) {
     const rows = [
@@ -71,7 +73,7 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral | null, isWirelessS
       <div class="info-pin-grid">
         <div class="info-pin-grid-head">
           <span>${escapeHtml(t('info.pinColModule'))}</span>
-          <span>${escapeHtml(t('info.pinColKcomp'))}</span>
+          <span>${escapeHtml(t('info.pinColBoard', { board: boardName }))}</span>
         </div>
         ${rows}
       </div>`;
@@ -104,10 +106,64 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral | null, isWirelessS
     <div class="info-pin-grid">
       <div class="info-pin-grid-head">
         <span>${escapeHtml(t('info.pinColModule'))}</span>
-        <span>${escapeHtml(t('info.pinColKcomp'))}</span>
+        <span>${escapeHtml(t('info.pinColBoard', { board: boardName }))}</span>
       </div>
       ${rowsHtml}
     </div>`;
+}
+
+function getOnboardIdeas(obId: string): string[] {
+  if (obId === 'onboard_wireless') return t('info.onboardWirelessIdeas').split('|').filter(Boolean);
+  if (obId === 'onboard_wifi') return t('info.onboardWifiIdeas').split('|').filter(Boolean);
+  if (obId === 'onboard_rgb_led') return t('info.onboardRgbLedIdeas').split('|').filter(Boolean);
+  const lookupId = obId === 'onboard_select' ? 'onboard_start' : obId;
+  const equiv = CATALOG.components.find((c) => c.onboardEquivalent === lookupId);
+  if (equiv) {
+    const info = tCompInfo(equiv);
+    if (info.ideas?.length) return info.ideas;
+  }
+  return [];
+}
+
+function getFallbackOnboardPhysics(obId: string, board: BoardProfile): {
+  electrical: string;
+  signalFlow: SignalFlowSpec | null;
+  tips: string[];
+} {
+  if (obId === 'onboard_wireless') {
+    return {
+      electrical: t('info.onboardWirelessElec'),
+      signalFlow: {
+        dir: 'bi',
+        steps: [board.shortName, 'DIP S1-7,8 (D6/D7)', 'HC-05 / ESP-01', 'Bluetooth / Wi-Fi'],
+        note: ''
+      },
+      tips: [t('info.onboardWirelessTip')]
+    };
+  }
+  if (obId === 'onboard_wifi') {
+    return {
+      electrical: t('info.onboardWifiElec'),
+      signalFlow: {
+        dir: 'bi',
+        steps: [board.shortName, '2.4 GHz RF Transceiver', 'PCB Antenna', 'Wi-Fi / BLE Network'],
+        note: ''
+      },
+      tips: [t('info.onboardWifiTip')]
+    };
+  }
+  if (obId === 'onboard_rgb_led') {
+    return {
+      electrical: t('info.onboardRgbLedElec'),
+      signalFlow: {
+        dir: 'out',
+        steps: [board.shortName, 'GPIO48 (800 kHz Data)', 'WS2812B Controller', 'RGB LED'],
+        note: ''
+      },
+      tips: [t('info.onboardRgbLedTip')]
+    };
+  }
+  return { electrical: '', signalFlow: null, tips: [] };
 }
 
 function getFallbackOnboardSummary(obId: string, ob: BoardOnboardPeripheral | null, boardName: string): string {
@@ -121,11 +177,66 @@ function getFallbackOnboardSummary(obId: string, ob: BoardOnboardPeripheral | nu
   });
 }
 
+function buildOnboardBoardCropSvg(board: BoardProfile, obId: string, ariaLabel: string): SVGSVGElement | null {
+  const zone = board.onboardZones?.find((z) => z.id === obId);
+  if (!zone || !state.boardSvgEl) return null;
+
+  const pad = Math.max(14, Math.round(Math.min(zone.w, zone.h) * 0.22));
+  let vx = zone.x - pad;
+  let vy = zone.y - pad;
+  let vw = zone.w + pad * 2;
+  let vh = zone.h + pad * 2;
+  // Keep very wide zones (e.g. ESP32-S3 Wi-Fi badge) comfortably framed inside the hero stage
+  const minHeight = Math.round(vw * 0.58);
+  if (vh < minHeight) {
+    const extraH = minHeight - vh;
+    vy -= extraH / 2;
+    vh = minHeight;
+  }
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.setAttribute('class', 'info-svg-preview info-onboard-crop-svg');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', ariaLabel);
+
+  const boardClone = state.boardSvgEl.cloneNode(true) as SVGGElement;
+  boardClone.querySelectorAll(
+    '#kcomp-pin-highlights, #kcomp-pin-hits, #kcomp-onboard-hit-layer, #kcomp-board-anchors-layer, #kcomp-breadboard-base, #kcomp-breadboard-rails, .kcomp-pin-hit, .hw-flash-group, .pin-drop-target, .pin-drop-snap'
+  ).forEach((el) => el.remove());
+
+  const targetHlId = `ob-hl-${obId}`;
+  boardClone.querySelectorAll<SVGElement>('.ob-hl, [id^="ob-hl-"]').forEach((el) => {
+    const isTarget = el.id === targetHlId;
+    el.classList.toggle('active', isTarget);
+    if (el.classList.contains('ob-hl')) {
+      el.style.opacity = isTarget ? '1' : '0';
+    } else {
+      el.querySelectorAll<SVGElement>('.wifi-on, .rgb-glow').forEach((glow) => {
+        glow.style.opacity = isTarget ? '1' : '0.16';
+      });
+    }
+  });
+
+  // Strip all DOM IDs and interactive attributes so the preview never collides with live workbench selectors
+  boardClone.removeAttribute('id');
+  boardClone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  boardClone.querySelectorAll('[data-dip], [data-pin], [data-ob-hit]').forEach((el) => {
+    el.removeAttribute('data-dip');
+    el.removeAttribute('data-pin');
+    el.removeAttribute('data-ob-hit');
+  });
+
+  svg.appendChild(boardClone);
+  return svg;
+}
+
 export function openOnboardInfo(obId: string): boolean {
   const board = getActiveBoard();
   const isWirelessSlot = obId === 'onboard_wireless' && Boolean(board.capabilities.hasWirelessSlot);
   const ob = getActiveOnboardDefs().find((o) => o.id === obId) || null;
-  if (!ob && !isWirelessSlot) return false;
+  if ((!ob && !isWirelessSlot) || !$('#infoModalTitle') || !$('#infoModalBody')) return false;
 
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
@@ -188,90 +299,91 @@ export function openOnboardInfo(obId: string): boolean {
   ].filter(Boolean).join('');
 
   const summaryText = driverL10n?.summary || getFallbackOnboardSummary(obId, ob, board.shortName);
-  const electricalHtml = physicsGuide?.electrical
-    ? `<div class="info-section info-elec-box"><h3>⚡ ${escapeHtml(t('info.electricalTitle'))}</h3><p>${escapeHtml(physicsGuide.electrical)}</p></div>`
-    : '';
-  const physicsRefHtml = physicsGuide?.guideHtml
-    ? `<details class="info-section info-doc-details"><summary><strong>📘 ${escapeHtml(t('info.physicsRefTitle'))}</strong></summary><div class="info-doc-fragment">${physicsGuide.guideHtml}</div></details>`
-    : '';
-  const driverPitfallsHtml = driverL10n?.pitfalls?.length
-    ? `<div class="info-section info-tips-box"><h3>🧩 ${escapeHtml(t('info.driverPitfallsTitle', { pack: activePack?.packId || '' }))}</h3><ul class="info-tip-list">${driverL10n.pitfalls.map((pf) => `<li><strong>[${escapeHtml(pf.severity.toUpperCase())}]</strong> ${escapeHtml(pf.text)}</li>`).join('')}</ul></div>`
-    : '';
-  const driverRefHtml = driverL10n?.guideHtml
-    ? `<details class="info-doc-details info-driver-details"><summary><strong>📖 ${escapeHtml(t('info.driverRefTitle'))}</strong></summary><div class="info-doc-fragment">${driverL10n.guideHtml}</div></details>`
-    : '';
-  const labTasksHtml = driverL10n?.labTasksHtml
-    ? `<details class="info-section info-doc-details"><summary><strong>🧪 ${escapeHtml(t('info.labTasksTitle'))}</strong></summary><div class="info-doc-fragment">${driverL10n.labTasksHtml}</div></details>`
-    : '';
-
   const incs = activeDriver
     ? [`#include <${activeDriver.entrypoint}>`]
     : (ob?.code?.[profileId]?.includes || ob?.code?.['kcomp-avr']?.includes || []);
   const libText = incs.length ? incs.join('\n') : t('info.noLibComment');
   const canCopyLib = incs.length > 0;
-  const apiHtml = buildComponentApiCardHtml(obId);
 
-  const driverMetaParts: string[] = [];
-  if (driverL10n?.cardinalityNote) {
-    driverMetaParts.push(`<p class="info-connect-summary"><strong>ℹ</strong> ${escapeHtml(driverL10n.cardinalityNote)}</p>`);
-  }
-  if (driverL10n?.loopHint) {
-    driverMetaParts.push(`<p class="info-connect-summary"><strong>⏱</strong> ${escapeHtml(driverL10n.loopHint)}</p>`);
-  }
+  const fallbackOb = getFallbackOnboardPhysics(obId, board);
+  const signalFlow: SignalFlowSpec | null = physicsGuide?.flow?.length
+    ? {
+        dir: physicsGuide.flowDir,
+        steps: physicsGuide.flow,
+        note: physicsGuide.flowNote || ''
+      }
+    : fallbackOb.signalFlow;
+
+  const fallbackFacts: HardwareFactItem[] = [
+    ...(pinInfo ? [{ label: t('info.factBoardPins'), value: pinInfo }] : []),
+    { label: t('info.factVoltage'), value: `${board.electrical.logicVoltage} V (${board.shortName})` },
+    ...(ob?.currentMa ? [{ label: t('info.factCurrent'), value: `~${ob.currentMa} mA` }] : []),
+    ...(effectiveSram > 0 ? [{ label: t('info.factSram'), value: `~${effectiveSram} B` }] : [])
+  ];
+
+  const unified = buildUnifiedInfoSections({
+    compKey: obId,
+    physicsGuide: physicsGuide || null,
+    fallbackElectricalText: physicsGuide?.electrical || fallbackOb.electrical,
+    fallbackFacts,
+    signalFlow,
+    driverPack: activePack || null,
+    activeDriver: activeDriver || null,
+    driverL10n: driverL10n || null,
+    legacyTips: fallbackOb.tips,
+    libText,
+    canCopyLib
+  });
+
+  const ideas = getOnboardIdeas(obId);
+  const ideasHtml = ideas.length
+    ? `<div class="info-ideas">${ideas.map((item) => `<span class="info-idea-chip">💡 ${escapeHtml(item)}</span>`).join('')}</div>`
+    : '';
+
+  const cropSvg = buildOnboardBoardCropSvg(board, obId, title);
+  const fallbackEmblemHtml = `
+    <div class="info-onboard-emblem" aria-hidden="true">
+      <span class="info-onboard-dot"></span>
+      <span class="info-onboard-tag">${escapeHtml(board.badge)}</span>
+    </div>`;
+  const heroDescHtml = unified.heroIntroHtml
+    ? `<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
+    : `<p>${escapeHtml(summaryText)}</p>`;
 
   const bodyEl = $('#infoModalBody') as HTMLElement;
   bodyEl.innerHTML = `
-    <div class="info-onboard-hero" style="--ob-accent:${escapeHtml(accent)}">
-      <div class="info-onboard-emblem" aria-hidden="true">
-        <span class="info-onboard-dot"></span>
-        <span class="info-onboard-tag">${escapeHtml(board.badge)}</span>
+    <div class="info-hero-grid">
+      <div class="info-svg-stage info-onboard-svg-stage" style="--ob-accent:${escapeHtml(accent)}">
+        ${cropSvg ? '' : fallbackEmblemHtml}
+        <span class="info-svg-tag badge badge-onboard" style="--ob-accent:${escapeHtml(accent)}">${escapeHtml(board.badge)}</span>
       </div>
       <div class="info-hero-text">
         <h3>${escapeHtml(t('info.whatItDoes'))}</h3>
-        <p>${escapeHtml(summaryText)}</p>
+        ${heroDescHtml}
+        ${ideasHtml}
       </div>
     </div>
 
     ${status.extBlocked ? `<div class="comp-warn-note danger">⚠ ${escapeHtml(t('onboard.disabledReason', { name: title, reason: status.blockReason }))}</div>` : ''}
 
-    ${electricalHtml}
-    ${physicsRefHtml}
+    ${unified.electricalHtml}
+    ${unified.factsAndFlowHtml}
 
     <div class="info-section">
       <h3>🔌 ${escapeHtml(t('info.onboardPinsTitle'))}</h3>
-      ${buildOnboardPinTableHtml(ob, isWirelessSlot)}
+      ${buildOnboardPinTableHtml(ob, isWirelessSlot, board.shortName)}
     </div>
 
-    ${driverPitfallsHtml}
+    ${unified.pitfallsHtml}
+    ${unified.librarySectionHtml}`;
 
-    <div class="info-section">
-      <h3>📚 ${escapeHtml(activePack && activeDriver ? `${t('info.driverPackSection')} (${activePack.packId})` : t('info.libApiSection'))}</h3>
-      ${driverMetaParts.join('')}
-      <div class="info-lib-row">
-        <code class="info-lib-code">${escapeHtml(libText)}</code>
-        ${canCopyLib ? `<button id="btnInfoCopyLib" class="btn btn-ghost btn-sm info-copy-btn" type="button">${escapeHtml(t('info.copyInclude'))}</button>` : ''}
-      </div>
-      ${apiHtml}
-      ${driverRefHtml}
-    </div>
-
-    ${labTasksHtml}`;
+  if (cropSvg) {
+    const stageEl = bodyEl.querySelector('.info-onboard-svg-stage');
+    stageEl?.insertBefore(cropSvg, stageEl.firstChild);
+  }
 
   bodyEl.scrollTop = 0;
-
-  bodyEl.querySelector('#btnInfoCopyLib')?.addEventListener('click', async (e: Event) => {
-    const btn = e.currentTarget as HTMLElement | null;
-    try {
-      await navigator.clipboard.writeText(libText);
-      if (btn) {
-        btn.textContent = t('info.copiedInclude');
-        setTimeout(() => { btn.textContent = t('info.copyInclude'); }, 1200);
-      }
-      showToast(t('api.toastCopied', { item: libText.split('\n')[0] }));
-    } catch (_) {}
-  });
-
-  bindComponentApiCardEvents(bodyEl, obId);
+  bindUnifiedInfoSectionEvents(bodyEl, obId, libText, unified.parsedDriver.examplePlainCode);
 
   state.openInfoCompId = obId;
   const docLink = $('#infoModalDocLink') as HTMLAnchorElement | null;
