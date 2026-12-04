@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2025-2026 Andreas Kucher | SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 156 168" width="156" height="168" id="comp-push-button">
+  <defs>
+    <linearGradient id="goldPad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <linearGradient id="btnCap" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="14" width="124" height="140" rx="8" fill="#1e293b" stroke="#475569" stroke-width="2.2"/>
+  <circle cx="30" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="30" cy="28" r="3.4" fill="#0f172a"/>
+  <circle cx="126" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="126" cy="28" r="3.4" fill="#0f172a"/>
+  <rect x="44" y="34" width="68" height="68" rx="6" fill="#334155" stroke="#94a3b8" stroke-width="1.8"/>
+  <circle cx="52" cy="42" r="3" fill="#cbd5e1"/><circle cx="104" cy="42" r="3" fill="#cbd5e1"/>
+  <circle cx="52" cy="94" r="3" fill="#cbd5e1"/><circle cx="104" cy="94" r="3" fill="#cbd5e1"/>
+  <circle cx="78" cy="68" r="24" fill="url(#btnCap)" stroke="#e0f2fe" stroke-width="2"/>
+  <circle cx="78" cy="68" r="16" fill="none" stroke="#bae6fd" stroke-width="1" opacity="0.65"/>
+  <text x="78" y="116" fill="#e2e8f0" font-family="monospace" font-size="7.4" font-weight="bold" text-anchor="middle">PUSH BUTTON</text>
+  <g data-pin="SIG" class="comp-pad"><circle cx="58.0" cy="140.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="58.0" cy="140.0" r="3.0" fill="#1e293b"/></g>
+  <text x="58" y="130" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">SIG</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="98.0" cy="140.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="98.0" cy="140.0" r="3.0" fill="#1e293b"/></g>
+  <text x="98" y="130" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">GND</text>
+</svg>

@@ -5740,6 +5740,777 @@
         "3V3",
         "5V"
       ]
+    },
+    {
+      "id": "oled-ssd1306",
+      "name": "OLED SSD1306 128x64",
+      "friendlyName": "OLED Display (SSD1306)",
+      "subtitle": "128×64 Monochrome I2C Display",
+      "category": "I2C Actuators & Input",
+      "topic": "Input & Display",
+      "interface": "I2C",
+      "voltage": "3.3V / 5V",
+      "supportedRails": [
+        "3V3",
+        "5V"
+      ],
+      "i2cAddr": "0x3C",
+      "i2cAddrOptions": [
+        {
+          "addr": "0x3C",
+          "tieTo": "NONE",
+          "note": "Default address jumper (0x3C)"
+        },
+        {
+          "addr": "0x3D",
+          "tieTo": "NONE",
+          "note": "Move rear SMD resistor to 0x3D for a second OLED"
+        }
+      ],
+      "sram": 1024,
+      "currentMa": 20,
+      "i2cHeaderSelectable": true,
+      "onboardEquivalent": "onboard_oled",
+      "maxPerDesign": 2,
+      "maxReason": "Two SSD1306 displays can share one I2C bus using addresses 0x3C and 0x3D.",
+      "pins": [
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "I2C_GND",
+          "color": "#334155",
+          "selectable": false
+        },
+        {
+          "id": "VCC",
+          "label": "VCC",
+          "role": "I2C_VCC",
+          "color": "#ef4444",
+          "selectable": false
+        },
+        {
+          "id": "SCL",
+          "label": "SCL",
+          "role": "I2C_SCL",
+          "color": "#eab308",
+          "selectable": false
+        },
+        {
+          "id": "SDA",
+          "label": "SDA",
+          "role": "I2C_SDA",
+          "color": "#10b981",
+          "selectable": false
+        }
+      ],
+      "warnings": [
+        "A full 128×64 monochrome framebuffer uses 1024 B of SRAM (fine on ESP32-S3; watch SRAM budget on ATmega328P)."
+      ],
+      "code": {
+        "includes": [
+          "#include <Wire.h>"
+        ],
+        "defines": [
+          "#define OLED_EXT_ADDR{{SUFFIX}} {{I2C_ADDR}}"
+        ],
+        "globals": [],
+        "setup": [
+          "Wire.begin(); // External SSD1306 OLED ready at {{I2C_ADDR}}"
+        ],
+        "loop": [
+          "// TODO: Render text or graphics to external SSD1306 OLED ({{I2C_ADDR}})"
+        ]
+      },
+      "svgFile": "assets/components/oled-ssd1306.svg",
+      "viewBox": [
+        166,
+        174
+      ],
+      "pinAnchors": {
+        "GND": [
+          50,
+          28
+        ],
+        "VCC": [
+          72,
+          28
+        ],
+        "SCL": [
+          94,
+          28
+        ],
+        "SDA": [
+          116,
+          28
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "Crisp self-lit 128×64 pixel monochrome OLED display controlled over the 2-wire I2C bus.",
+        "howToConnect": "Connect GND, VCC (3.3V or 5V), SCL, and SDA to the I2C bus.",
+        "ideas": [
+          "Sensor dashboard",
+          "Live bar graph",
+          "Menu UI"
+        ],
+        "tips": [
+          "Check whether your module pin order is GND-VCC-SCL-SDA or VCC-GND-SCL-SDA before powering up."
+        ]
+      }
+    },
+    {
+      "id": "led-single",
+      "name": "LED (5mm + 220Ω)",
+      "friendlyName": "LED Indicator",
+      "subtitle": "5mm Status LED with 220Ω Series Resistor",
+      "category": "PWM & Motion",
+      "topic": "Input & Display",
+      "interface": "PWM / DIG",
+      "voltage": "3.3V / 5V",
+      "sram": 0,
+      "currentMa": 15,
+      "onboardEquivalent": "onboard_led",
+      "maxPerDesign": 4,
+      "maxReason": "Up to 4 external status LEDs (stay well within per-pin and total GPIO current limits).",
+      "pins": [
+        {
+          "id": "SIG",
+          "label": "SIG+ (Anode via 220Ω)",
+          "role": "PWM",
+          "color": "#ef4444",
+          "selectable": true,
+          "allowedTypes": [
+            "PWM",
+            "DIGITAL"
+          ],
+          "preferred": [
+            "D5",
+            "D6",
+            "D9",
+            "D10",
+            "D11"
+          ],
+          "codeKey": "PIN"
+        },
+        {
+          "id": "GND",
+          "label": "GND (Cathode)",
+          "role": "GND",
+          "color": "#334155",
+          "selectable": true,
+          "allowedTypes": [
+            "GND"
+          ],
+          "defaultPin": "PWR_GND1"
+        }
+      ],
+      "warnings": [
+        "Always use a 220Ω–330Ω series resistor to limit LED current to ~10–15 mA and protect the GPIO pin."
+      ],
+      "code": {
+        "includes": [],
+        "defines": [
+          "#define EXT_LED_PIN{{SUFFIX}} {{PIN_PIN}}"
+        ],
+        "globals": [],
+        "setup": [
+          "pinMode(EXT_LED_PIN{{SUFFIX}}, OUTPUT);",
+          "digitalWrite(EXT_LED_PIN{{SUFFIX}}, LOW);"
+        ],
+        "loop": [
+          "// digitalWrite(EXT_LED_PIN{{SUFFIX}}, HIGH); // or analogWrite(EXT_LED_PIN{{SUFFIX}}, 128);"
+        ]
+      },
+      "svgFile": "assets/components/led-single.svg",
+      "viewBox": [
+        156,
+        168
+      ],
+      "pinAnchors": {
+        "SIG": [
+          58,
+          140
+        ],
+        "GND": [
+          98,
+          140
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "Single 5 mm indicator LED with series current-limiting resistor for binary ON/OFF or PWM dimming.",
+        "howToConnect": "Connect SIG+ to any digital or PWM GPIO pin and GND to ground.",
+        "ideas": [
+          "Traffic light",
+          "Status indicator",
+          "PWM breathing light"
+        ],
+        "tips": [
+          "Long leg = Anode (+), flat rim / short leg = Cathode (− to GND)."
+        ]
+      }
+    },
+    {
+      "id": "push-button",
+      "name": "Push-Button (Tactile)",
+      "friendlyName": "Push-Button",
+      "subtitle": "Momentary Tactile Switch (INPUT_PULLUP)",
+      "category": "Digital & 1-Wire",
+      "topic": "Input & Display",
+      "interface": "DIGITAL",
+      "voltage": "3.3V / 5V",
+      "sram": 0,
+      "currentMa": 1,
+      "onboardEquivalent": "onboard_start",
+      "maxPerDesign": 4,
+      "maxReason": "Up to 4 external tactile buttons using internal pull-up resistors.",
+      "pins": [
+        {
+          "id": "SIG",
+          "label": "SIG (Active-LOW)",
+          "role": "DIGITAL",
+          "color": "#38bdf8",
+          "selectable": true,
+          "allowedTypes": [
+            "DIGITAL"
+          ],
+          "preferred": [
+            "D2",
+            "D4",
+            "D8",
+            "D12"
+          ],
+          "codeKey": "PIN"
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "GND",
+          "color": "#334155",
+          "selectable": true,
+          "allowedTypes": [
+            "GND"
+          ],
+          "defaultPin": "PWR_GND1"
+        }
+      ],
+      "warnings": [
+        "Wired to GND with INPUT_PULLUP: button reads LOW when pressed and HIGH when released — debounce 20 ms in code."
+      ],
+      "code": {
+        "includes": [],
+        "defines": [
+          "#define EXT_BTN_PIN{{SUFFIX}} {{PIN_PIN}}"
+        ],
+        "globals": [],
+        "setup": [
+          "pinMode(EXT_BTN_PIN{{SUFFIX}}, INPUT_PULLUP);"
+        ],
+        "loop": [
+          "// bool pressed{{SUFFIX}} = (digitalRead(EXT_BTN_PIN{{SUFFIX}}) == LOW);"
+        ]
+      },
+      "svgFile": "assets/components/push-button.svg",
+      "viewBox": [
+        156,
+        168
+      ],
+      "pinAnchors": {
+        "SIG": [
+          58,
+          140
+        ],
+        "GND": [
+          98,
+          140
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "Momentary tactile switch that closes to GND when pressed; uses the MCU internal pull-up resistor.",
+        "howToConnect": "Connect SIG to any digital GPIO pin (configured with INPUT_PULLUP) and GND to ground.",
+        "ideas": [
+          "Mode selector",
+          "Reaction game",
+          "Emergency stop"
+        ],
+        "tips": [
+          "Mechanical contacts bounce for 5–20 ms — combine with the Debounce structure pattern for clean edge detection."
+        ]
+      }
+    },
+    {
+      "id": "potentiometer",
+      "name": "Potentiometer (10 kΩ)",
+      "friendlyName": "Rotary Potentiometer",
+      "subtitle": "10 kΩ Linear Analog Voltage Divider",
+      "category": "Analog Sensors",
+      "topic": "Input & Display",
+      "interface": "ANALOG",
+      "voltage": "3.3V / 5V",
+      "supportedRails": [
+        "3V3",
+        "5V"
+      ],
+      "sram": 0,
+      "currentMa": 1,
+      "onboardEquivalent": "onboard_pot",
+      "maxPerDesign": 3,
+      "maxReason": "Up to 3 rotary potentiometers (limited by free ADC channels).",
+      "pins": [
+        {
+          "id": "VCC",
+          "label": "VCC",
+          "role": "POWER_5V",
+          "color": "#ef4444",
+          "selectable": true,
+          "allowedTypes": [
+            "3V3",
+            "5V"
+          ],
+          "defaultPin": "PWR_5V"
+        },
+        {
+          "id": "SIG",
+          "label": "SIG (Wiper ADC)",
+          "role": "ANALOG",
+          "color": "#fbbf24",
+          "selectable": true,
+          "allowedTypes": [
+            "ANALOG"
+          ],
+          "preferred": [
+            "A0",
+            "A3",
+            "A1",
+            "A2"
+          ],
+          "codeKey": "PIN"
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "GND",
+          "color": "#334155",
+          "selectable": true,
+          "allowedTypes": [
+            "GND"
+          ],
+          "defaultPin": "PWR_GND1"
+        }
+      ],
+      "warnings": [
+        "Match VCC to the MCU logic voltage (3.3V on ESP32-S3, 5V on ATmega328P) so wiper voltage never exceeds ADC max."
+      ],
+      "code": {
+        "includes": [],
+        "defines": [
+          "#define EXT_POT_PIN{{SUFFIX}} {{PIN_PIN}}"
+        ],
+        "globals": [],
+        "setup": [
+          "pinMode(EXT_POT_PIN{{SUFFIX}}, INPUT);"
+        ],
+        "loop": [
+          "// int potRaw{{SUFFIX}} = analogRead(EXT_POT_PIN{{SUFFIX}});"
+        ]
+      },
+      "svgFile": "assets/components/potentiometer.svg",
+      "viewBox": [
+        166,
+        174
+      ],
+      "pinAnchors": {
+        "VCC": [
+          53,
+          146
+        ],
+        "SIG": [
+          83,
+          146
+        ],
+        "GND": [
+          113,
+          146
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "10 kΩ linear rotary knob acting as a continuous voltage divider from 0 V up to VCC.",
+        "howToConnect": "Connect outer pins to VCC (matching MCU voltage) and GND, and the center wiper (SIG) to an analog ADC pin.",
+        "ideas": [
+          "LED dimmer",
+          "Servo angle dial",
+          "Threshold adjuster"
+        ],
+        "tips": [
+          "On ESP32-S3, prefer ADC1 pins (GPIO1–GPIO10) so readings keep working when Wi-Fi is active."
+        ]
+      }
+    },
+    {
+      "id": "buzzer-passive",
+      "name": "Passive Buzzer (Piezo)",
+      "friendlyName": "Passive Buzzer",
+      "subtitle": "PWM Tone & Melody Piezo Transducer",
+      "category": "PWM & Motion",
+      "topic": "Input & Display",
+      "interface": "PWM",
+      "voltage": "3.3V / 5V",
+      "sram": 0,
+      "currentMa": 25,
+      "onboardEquivalent": "onboard_buzzer",
+      "maxPerDesign": 2,
+      "maxReason": "Up to 2 passive buzzers (note ATmega328P tone() uses Timer2 for one frequency at a time).",
+      "pins": [
+        {
+          "id": "SIG",
+          "label": "SIG (Tone / PWM)",
+          "role": "PWM",
+          "color": "#facc15",
+          "selectable": true,
+          "allowedTypes": [
+            "PWM",
+            "DIGITAL"
+          ],
+          "preferred": [
+            "D9",
+            "D5",
+            "D6",
+            "D3"
+          ],
+          "codeKey": "PIN"
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "GND",
+          "color": "#334155",
+          "selectable": true,
+          "allowedTypes": [
+            "GND"
+          ],
+          "defaultPin": "PWR_GND1"
+        }
+      ],
+      "warnings": [
+        "Passive buzzers require a square-wave frequency (tone() / PWM) to produce sound; DC HIGH alone will not beep."
+      ],
+      "code": {
+        "includes": [],
+        "defines": [
+          "#define EXT_BUZZER_PIN{{SUFFIX}} {{PIN_PIN}}"
+        ],
+        "globals": [],
+        "setup": [
+          "pinMode(EXT_BUZZER_PIN{{SUFFIX}}, OUTPUT);"
+        ],
+        "loop": [
+          "// tone(EXT_BUZZER_PIN{{SUFFIX}}, 1000, 120); // 1 kHz beep for 120 ms"
+        ]
+      },
+      "svgFile": "assets/components/buzzer-passive.svg",
+      "viewBox": [
+        156,
+        168
+      ],
+      "pinAnchors": {
+        "SIG": [
+          58,
+          140
+        ],
+        "GND": [
+          98,
+          140
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "Passive piezo transducer that plays arbitrary frequencies and melodies driven by a square wave (tone / PWM).",
+        "howToConnect": "Connect SIG (+) to a PWM/digital pin and GND (−) to ground.",
+        "ideas": [
+          "Alarm siren",
+          "Parking distance beep",
+          "Retro game melody"
+        ],
+        "tips": [
+          "Do not confuse with an active buzzer (which has a built-in oscillator and plays only one fixed pitch)."
+        ]
+      }
+    },
+    {
+      "id": "joystick-2axis",
+      "name": "2-Axis Joystick (KY-023)",
+      "friendlyName": "2-Axis Joystick",
+      "subtitle": "Dual Analog Potentiometer + Push Switch",
+      "category": "Analog Sensors",
+      "topic": "Input & Display",
+      "interface": "ANALOG / DIG",
+      "voltage": "3.3V / 5V",
+      "supportedRails": [
+        "3V3",
+        "5V"
+      ],
+      "sram": 0,
+      "currentMa": 2,
+      "onboardEquivalent": "onboard_joystick",
+      "maxPerDesign": 2,
+      "maxReason": "Each joystick consumes 2 analog ADC channels (VRX + VRY) plus an optional digital switch pin.",
+      "pins": [
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "GND",
+          "color": "#334155",
+          "selectable": true,
+          "allowedTypes": [
+            "GND"
+          ],
+          "defaultPin": "PWR_GND1"
+        },
+        {
+          "id": "VCC",
+          "label": "VCC",
+          "role": "POWER_5V",
+          "color": "#ef4444",
+          "selectable": true,
+          "allowedTypes": [
+            "3V3",
+            "5V"
+          ],
+          "defaultPin": "PWR_5V"
+        },
+        {
+          "id": "VRX",
+          "label": "VRX (X-Axis ADC)",
+          "role": "ANALOG",
+          "color": "#34d399",
+          "selectable": true,
+          "allowedTypes": [
+            "ANALOG"
+          ],
+          "preferred": [
+            "A0",
+            "A1",
+            "A2",
+            "A3"
+          ],
+          "codeKey": "VRX"
+        },
+        {
+          "id": "VRY",
+          "label": "VRY (Y-Axis ADC)",
+          "role": "ANALOG",
+          "color": "#10b981",
+          "selectable": true,
+          "allowedTypes": [
+            "ANALOG"
+          ],
+          "preferred": [
+            "A3",
+            "A2",
+            "A1",
+            "A0"
+          ],
+          "codeKey": "VRY"
+        },
+        {
+          "id": "SW",
+          "label": "SW (Click Button)",
+          "role": "DIGITAL",
+          "tier": "optional",
+          "color": "#38bdf8",
+          "selectable": true,
+          "allowedTypes": [
+            "DIGITAL"
+          ],
+          "preferred": [
+            "D2",
+            "D8",
+            "D12"
+          ],
+          "codeKey": "SW",
+          "note": "Optional center press switch (active-LOW with INPUT_PULLUP)"
+        }
+      ],
+      "warnings": [
+        "Supply VCC with the board logic level (3.3V on ESP32-S3, 5V on ATmega328P) and add a small center deadzone in code."
+      ],
+      "code": {
+        "includes": [],
+        "defines": [
+          "#define JOY_VRX_PIN{{SUFFIX}} {{PIN_VRX}}",
+          "#define JOY_VRY_PIN{{SUFFIX}} {{PIN_VRY}}"
+        ],
+        "globals": [],
+        "setup": [
+          "pinMode(JOY_VRX_PIN{{SUFFIX}}, INPUT);",
+          "pinMode(JOY_VRY_PIN{{SUFFIX}}, INPUT);"
+        ],
+        "loop": [
+          "// int joyX{{SUFFIX}} = analogRead(JOY_VRX_PIN{{SUFFIX}}), joyY{{SUFFIX}} = analogRead(JOY_VRY_PIN{{SUFFIX}});"
+        ]
+      },
+      "svgFile": "assets/components/joystick-2axis.svg",
+      "viewBox": [
+        176,
+        184
+      ],
+      "pinAnchors": {
+        "GND": [
+          38,
+          156
+        ],
+        "VCC": [
+          63,
+          156
+        ],
+        "VRX": [
+          88,
+          156
+        ],
+        "VRY": [
+          113,
+          156
+        ],
+        "SW": [
+          138,
+          156
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "Spring-centered dual-axis analog thumbstick (two 10 kΩ potentiometers) with an optional center click switch.",
+        "howToConnect": "Wire GND, VCC (matching board voltage), VRX and VRY to two ADC pins, and optionally SW to a digital pin.",
+        "ideas": [
+          "Robot remote control",
+          "Pan/tilt servo aim",
+          "OLED menu navigation"
+        ],
+        "tips": [
+          "Resting center ADC reading drifts slightly (~512 on 10-bit, ~2048 on 12-bit) — always apply a ±5% deadzone."
+        ]
+      }
+    },
+    {
+      "id": "hc-sr04",
+      "name": "HC-SR04 Ultrasonic",
+      "friendlyName": "Ultrasonic Distance (HC-SR04)",
+      "subtitle": "40 kHz Echo Time-of-Flight Ranging (2–400 cm)",
+      "category": "Digital & 1-Wire",
+      "topic": "Light & Distance",
+      "interface": "DIGITAL",
+      "voltage": "5V",
+      "sram": 0,
+      "currentMa": 15,
+      "onboardEquivalent": "onboard_distance",
+      "maxPerDesign": 2,
+      "maxReason": "Up to 2 standalone HC-SR04 sensors (trigger sequentially ≥ 60 ms apart to avoid acoustic crosstalk).",
+      "pins": [
+        {
+          "id": "VCC",
+          "label": "VCC (5V)",
+          "role": "POWER_5V",
+          "color": "#ef4444",
+          "selectable": true,
+          "allowedTypes": [
+            "5V"
+          ],
+          "defaultPin": "PWR_5V"
+        },
+        {
+          "id": "TRIG",
+          "label": "TRIG (10µs Pulse)",
+          "role": "DIGITAL",
+          "color": "#fb923c",
+          "selectable": true,
+          "allowedTypes": [
+            "DIGITAL"
+          ],
+          "preferred": [
+            "D10",
+            "D8",
+            "D2",
+            "D12"
+          ],
+          "codeKey": "TRIG"
+        },
+        {
+          "id": "ECHO",
+          "label": "ECHO (Pulse Width)",
+          "role": "DIGITAL",
+          "color": "#38bdf8",
+          "selectable": true,
+          "allowedTypes": [
+            "DIGITAL"
+          ],
+          "preferred": [
+            "D11",
+            "D12",
+            "D8",
+            "D2"
+          ],
+          "codeKey": "ECHO"
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "GND",
+          "color": "#334155",
+          "selectable": true,
+          "allowedTypes": [
+            "GND"
+          ],
+          "defaultPin": "PWR_GND1"
+        }
+      ],
+      "warnings": [
+        "Classic HC-SR04 outputs 5V on ECHO — on 3.3V boards (ESP32-S3), use a 1 kΩ / 2 kΩ resistor divider on ECHO (or use the 3.3V HC-SR04P variant)."
+      ],
+      "code": {
+        "includes": [],
+        "defines": [
+          "#define HCSR04_TRIG_PIN{{SUFFIX}} {{PIN_TRIG}}",
+          "#define HCSR04_ECHO_PIN{{SUFFIX}} {{PIN_ECHO}}"
+        ],
+        "globals": [],
+        "setup": [
+          "pinMode(HCSR04_TRIG_PIN{{SUFFIX}}, OUTPUT);",
+          "pinMode(HCSR04_ECHO_PIN{{SUFFIX}}, INPUT);"
+        ],
+        "loop": [
+          "// Trigger 10 us HIGH on TRIG, measure ECHO with pulseIn(..., HIGH, 30000), cm = us * 0.0343f / 2.0f;"
+        ]
+      },
+      "svgFile": "assets/components/hc-sr04.svg",
+      "viewBox": [
+        196,
+        146
+      ],
+      "pinAnchors": {
+        "VCC": [
+          62,
+          122
+        ],
+        "TRIG": [
+          86,
+          122
+        ],
+        "ECHO": [
+          110,
+          122
+        ],
+        "GND": [
+          134,
+          122
+        ]
+      },
+      "studentInfo": {
+        "whatItDoes": "Sends a 40 kHz ultrasonic burst and measures echo round-trip time to compute distance (2–400 cm).",
+        "howToConnect": "Connect VCC (5V), GND, TRIG, and ECHO (use a voltage divider on ECHO when connecting to a 3.3V MCU).",
+        "ideas": [
+          "Parking aid",
+          "Water tank level",
+          "Obstacle-avoiding robot"
+        ],
+        "tips": [
+          "Wait at least 60 ms between measurements so room echoes fade out before the next ping."
+        ]
+      }
     }
   ],
   "presets": [

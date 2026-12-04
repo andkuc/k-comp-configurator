@@ -634,6 +634,33 @@ html[data-theme="light"] .ob-pill.active .ob-dot {
   background: var(--ob-accent, #34d399);
   box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08), 0 0 6px var(--ob-accent, #34d399);
 }
+html[data-theme="light"] .ob-pill-info {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+html[data-theme="light"] .ob-pill-info:hover {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+html[data-theme="light"] .badge-onboard {
+  background: #f0f9ff;
+  color: #0369a1;
+  border-color: #7dd3fc;
+}
+html[data-theme="light"] .badge-also-onboard {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border-color: #c084fc;
+}
+html[data-theme="light"] .cat-item-onboard:not(.added) .ob-dot {
+  background: #94a3b8;
+}
+html[data-theme="light"] .info-onboard-emblem {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
 html[data-theme="light"] .ob-dip-tag {
   background: #e2e8f0;
   color: #334155;

@@ -310,5 +310,164 @@ export const LIBRARY_API: Record<string, LibraryApiEntry> = {
         }
       }
     ]
+  },
+  "oled-ssd1306": {
+    "header": "Wire.h",
+    "verified": true,
+    "macros": ["OLED_EXT_ADDR"],
+    "functions": [
+      {
+        "sig": "void Wire.begin()",
+        "call": "Wire.begin();",
+        "phase": "setup",
+        "desc": {
+          "en": "Initializes the I²C bus for the external 128×64 SSD1306 OLED (default address 0x3C).",
+          "de": "Initialisiert den I²C-Bus für das externe 128×64-SSD1306-OLED (Standardadresse 0x3C).",
+          "sq": "Inicializon busin I²C për ekranin e jashtëm SSD1306 OLED 128×64 (adresa 0x3C)."
+        }
+      },
+      {
+        "sig": "void display.clearDisplay() / display.display()",
+        "call": "display.clearDisplay(); display.setCursor(0, 0); display.println(\"Hello\"); display.display();",
+        "phase": "output",
+        "desc": {
+          "en": "Clears the framebuffer, draws text/graphics, and pushes the 1024-byte buffer over I²C.",
+          "de": "Leert den Framebuffer, zeichnet Text/Grafik und überträgt den 1024-Byte-Puffer per I²C.",
+          "sq": "Pastron buferin, vizaton tekst/grafikë dhe e dërgon në ekran përmes I²C."
+        }
+      }
+    ]
+  },
+  "led-single": {
+    "header": "Standard GPIO / PWM",
+    "verified": true,
+    "macros": ["EXT_LED_PIN"],
+    "functions": [
+      {
+        "sig": "void digitalWrite(uint8_t pin, uint8_t val)",
+        "call": "digitalWrite(EXT_LED_PIN, HIGH);",
+        "phase": "output",
+        "desc": {
+          "en": "Switches the external LED ON (HIGH) or OFF (LOW).",
+          "de": "Schaltet die externe LED EIN (HIGH) oder AUS (LOW).",
+          "sq": "Ndez (HIGH) ose fik (LOW) LED-in e jashtëm."
+        }
+      },
+      {
+        "sig": "void analogWrite(uint8_t pin, int duty)",
+        "call": "analogWrite(EXT_LED_PIN, 128);",
+        "phase": "output",
+        "desc": {
+          "en": "Dims the LED smoothly via PWM duty cycle (0 = off, 255 = full brightness).",
+          "de": "Dimmt die LED stufenlos per PWM-Tastgrad (0 = aus, 255 = volle Helligkeit).",
+          "sq": "Rregullon ndriçimin e LED-it me PWM (0 = fikur, 255 = maksimum)."
+        }
+      }
+    ]
+  },
+  "push-button": {
+    "header": "Standard GPIO (INPUT_PULLUP)",
+    "verified": true,
+    "macros": ["EXT_BTN_PIN"],
+    "functions": [
+      {
+        "sig": "void pinMode(uint8_t pin, INPUT_PULLUP)",
+        "call": "pinMode(EXT_BTN_PIN, INPUT_PULLUP);",
+        "phase": "setup",
+        "desc": {
+          "en": "Enables the internal pull-up resistor so the button reads LOW when pressed to GND.",
+          "de": "Aktiviert den internen Pull-Up-Widerstand — gedrückter Taster liest LOW gegen GND.",
+          "sq": "Aktivizon rezistorin e brendshëm pull-up — butoni i shtypur lexon LOW."
+        }
+      },
+      {
+        "sig": "int digitalRead(uint8_t pin)",
+        "call": "bool pressed = (digitalRead(EXT_BTN_PIN) == LOW);",
+        "phase": "input",
+        "desc": {
+          "en": "Reads the button logic level (LOW = pressed, HIGH = released; debounce 20 ms).",
+          "de": "Liest den Tasterzustand (LOW = gedrückt, HIGH = losgelassen; 20 ms entprellen).",
+          "sq": "Lexon gjendjen e butonit (LOW = shtypur, HIGH = lëshuar; filtroni 20 ms)."
+        }
+      }
+    ]
+  },
+  "potentiometer": {
+    "header": "Standard ADC (analogRead)",
+    "verified": true,
+    "macros": ["EXT_POT_PIN"],
+    "functions": [
+      {
+        "sig": "int analogRead(uint8_t pin)",
+        "call": "int raw = analogRead(EXT_POT_PIN);",
+        "phase": "input",
+        "desc": {
+          "en": "Reads the wiper voltage as a raw ADC integer (0–1023 on 10-bit AVR, 0–4095 on 12-bit ESP32-S3).",
+          "de": "Liest die Schleiferspannung als ADC-Rohwert (0–1023 bei 10-Bit-AVR, 0–4095 bei 12-Bit-ESP32-S3).",
+          "sq": "Lexon tensionin e potenciometrit si vlerë ADC (0–1023 në AVR, 0–4095 në ESP32-S3)."
+        }
+      }
+    ]
+  },
+  "buzzer-passive": {
+    "header": "Standard Tone / PWM",
+    "verified": true,
+    "macros": ["EXT_BUZZER_PIN"],
+    "functions": [
+      {
+        "sig": "void tone(uint8_t pin, unsigned int freqHz, unsigned long durationMs)",
+        "call": "tone(EXT_BUZZER_PIN, 1000, 120);",
+        "phase": "output",
+        "desc": {
+          "en": "Generates a square-wave audio tone at freqHz on the passive piezo transducer.",
+          "de": "Erzeugt eine Rechteck-Tonfrequenz (freqHz) am passiven Piezo-Summer.",
+          "sq": "Gjeneron ton audio me frekuencë freqHz në zilen pasive piezo."
+        }
+      },
+      {
+        "sig": "void noTone(uint8_t pin)",
+        "call": "noTone(EXT_BUZZER_PIN);",
+        "phase": "output",
+        "desc": {
+          "en": "Stops active tone playback immediately.",
+          "de": "Stoppt die laufende Tonausgabe sofort.",
+          "sq": "Ndërpret menjëherë tingullin aktiv."
+        }
+      }
+    ]
+  },
+  "joystick-2axis": {
+    "header": "Standard ADC + GPIO",
+    "verified": true,
+    "macros": ["JOY_VRX_PIN", "JOY_VRY_PIN"],
+    "functions": [
+      {
+        "sig": "int analogRead(uint8_t pin)",
+        "call": "int x = analogRead(JOY_VRX_PIN); int y = analogRead(JOY_VRY_PIN);",
+        "phase": "input",
+        "desc": {
+          "en": "Reads horizontal (VRX) and vertical (VRY) thumbstick axis positions.",
+          "de": "Liest die horizontale (VRX) und vertikale (VRY) Auslenkung des Joysticks.",
+          "sq": "Lexon pozicionin horizontal (VRX) dhe vertikal (VRY) të joystick-ut."
+        }
+      }
+    ]
+  },
+  "hc-sr04": {
+    "header": "Standard GPIO (pulseIn)",
+    "verified": true,
+    "macros": ["HCSR04_TRIG_PIN", "HCSR04_ECHO_PIN"],
+    "functions": [
+      {
+        "sig": "unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeoutUs)",
+        "call": "digitalWrite(HCSR04_TRIG_PIN, HIGH); delayMicroseconds(10); digitalWrite(HCSR04_TRIG_PIN, LOW); unsigned long us = pulseIn(HCSR04_ECHO_PIN, HIGH, 30000);",
+        "phase": "input",
+        "desc": {
+          "en": "Triggers a 10 µs ultrasonic burst and measures the ECHO pulse width in microseconds (cm = us * 0.0343 / 2).",
+          "de": "Löst einen 10-µs-Ultraschallimpuls aus und misst die ECHO-Dauer in Mikrosekunden (cm = us * 0,0343 / 2).",
+          "sq": "Dërgon një impuls 10 µs dhe mat gjerësinë e ECHO në mikrosekonda (cm = us * 0.0343 / 2)."
+        }
+      }
+    ]
   }
 };

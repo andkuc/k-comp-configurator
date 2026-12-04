@@ -278,13 +278,29 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   pointer-events: none;
 }
 .ob-pill {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 4px 8px; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 0 3px 0 0; border-radius: 6px;
   border: 1px solid var(--border); background: var(--surface-2);
   color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
-  cursor: pointer; white-space: nowrap; transition: 0.14s ease;
+  white-space: nowrap; transition: 0.14s ease;
 }
 .ob-pill:hover { border-color: var(--border-hi); color: var(--ink-bright); }
+.ob-pill-main {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 4px 4px 8px; border: none; background: transparent;
+  color: inherit; font: inherit; cursor: pointer; white-space: nowrap;
+}
+.ob-pill-info {
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 1px solid var(--border-hi); background: rgba(15, 23, 42, 0.55);
+  color: var(--muted); font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic; font-weight: 700; font-size: 10px; line-height: 1;
+  display: inline-grid; place-items: center; padding: 0; cursor: pointer;
+  flex-shrink: 0; transition: 0.13s ease;
+}
+.ob-pill-info:hover {
+  background: var(--accent); border-color: var(--accent); color: #090d16;
+}
 .ob-pill .ob-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: #334155; flex-shrink: 0; transition: 0.14s ease;

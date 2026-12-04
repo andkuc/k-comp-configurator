@@ -4,7 +4,7 @@
 import type { FlashTargetOptions } from '../types';
 import { getActiveBoard, setActiveCarrierEnabled } from '../boards';
 import { getSketchDownloadFilename, normalizeCodeProfile } from '../core/code-profiles';
-import { addComponent, computeDipStates } from '../core/hardware';
+import { addComponent, computeDipStates, toggleOnboardComponent } from '../core/hardware';
 import {
   applyProjectDocument,
   clearAutoSaveDraft,
@@ -60,6 +60,9 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (first?.dataset.add) {
       e.preventDefault();
       void addComponent(first.dataset.add);
+    } else if (first?.dataset.obCard) {
+      e.preventDefault();
+      toggleOnboardComponent(first.dataset.obCard);
     }
   });
 
@@ -297,7 +300,11 @@ export function bindUIEvents(deps: AppEventDeps): void {
     const cid = ($('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId;
     if (!cid) return;
     closeInfoModal();
-    await addComponent(cid);
+    if (cid.startsWith('onboard_')) {
+      toggleOnboardComponent(cid);
+    } else {
+      await addComponent(cid);
+    }
   });
 
   const projMenuBtn = $('#btnProjectMenu') as HTMLElement | null;

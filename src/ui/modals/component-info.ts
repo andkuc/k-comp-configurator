@@ -24,6 +24,7 @@ import { buildComponentApiCardHtml, bindComponentApiCardEvents } from '../api-br
 import { t, tComp, tCompInfo, getLocale } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type { ComponentDef, ComponentPinSpec } from '../../types';
+import { openOnboardInfo } from './onboard-info';
 
 export function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
   if (!def) return;
@@ -262,7 +263,10 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
 
 export function openComponentInfo(compId: string): void {
   const def = getCompDef(compId);
-  if (!def) return;
+  if (!def) {
+    openOnboardInfo(compId);
+    return;
+  }
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();

@@ -82,6 +82,8 @@ export interface ComponentDef {
   currentMa?: number;
   i2cHeaderSelectable?: boolean;
   onboardWirelessSlot?: boolean;
+  /** Optional onboard peripheral ID (e.g. `onboard_oled`) that this external module duplicates when present on the active board. */
+  onboardEquivalent?: string;
   protoArea?: boolean;
   maxPerDesign?: number;
   maxReason?: string;

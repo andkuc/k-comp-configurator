@@ -21,7 +21,8 @@ import { SETTINGS_STORAGE_KEY } from '../store/settings';
 import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
 import { buildSketchRenderData } from '../core/codegen';
 import { applyUiScaleToDom, syncAutoSaveUI } from '../ui/chrome-prefs';
-import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
+import { renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
+import { openComponentInfo } from '../ui/modals';
 import { mountBoardSvg, setHwHover } from '../ui/workbench';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
 import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
@@ -801,6 +802,114 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     const themeCss = readFileSync(resolve(process.cwd(), 'src/styles/04-workbench-themes.css'), 'utf-8');
     expect(themeCss).toMatch(/html\[data-theme="light"\]\s+\.ob-pill\.active\s+\.ob-dot\s*\{[\s\S]*?var\(--ob-accent/);
     expect(themeCss).not.toMatch(/html\[data-theme="light"\]\s+\.ob-pill\s+\.ob-dot\s*\{/);
+  });
+
+  it('exposes board onboard peripherals in catalog Onboard tab & search, renders tiny i buttons on onboard pills, and opens Onboard Info Modal (#39)', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    const mountDom = () => {
+      document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    };
+
+    // 1. K-Comp V2: Onboard tab lists all 9 onboard peripherals (8 + wireless) and onboard pills include tiny i buttons
+    resetArchEnv('kcomp-v2');
+    mountDom();
+    state.category = 'Onboard';
+    state.search = '';
+    renderCategoryTabs();
+    renderCatalogList();
+    renderOnboardBar([]);
+
+    const catTabs = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
+    expect(catTabs).toContain('Onboard');
+    const k2ObCards = document.querySelectorAll('#catalogList .cat-item-onboard');
+    expect(k2ObCards.length).toBe(9);
+    const k2PillInfoBtns = document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]');
+    expect(k2PillInfoBtns.length).toBe(9);
+
+    // Clicking / opening info modal for onboard_oled renders driver-pack header, badges, and Enable/Disable CTA
+    openComponentInfo('onboard_oled');
+    expect(document.querySelector('#compInfoModal')?.classList.contains('hidden')).toBe(false);
+    expect(document.querySelector('#infoModalBody')?.textContent).toContain('kcomp_oled.h');
+    expect((document.querySelector('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId).toBe('onboard_oled');
+
+    // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal cleanly
+    resetArchEnv('esp32-s3-devkit');
+    mountDom();
+    state.category = 'All';
+    state.search = 'wi-fi';
+    renderCategoryTabs();
+    renderCatalogList();
+    renderOnboardBar([]);
+
+    expect(document.querySelector('#catalogList .cat-item-onboard[data-ob-card="onboard_wifi"]')).not.toBeNull();
+    expect(document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]').length).toBe(2);
+    openComponentInfo('onboard_wifi');
+    expect(document.querySelector('#infoModalBody')?.textContent).toContain('ADC2');
+  });
+
+  it('ships 7 external base modules usable on ESP32-S3 in all presets while hiding duplicates on K-Comp V2 in Beginner mode (#40)', async () => {
+    const BASE_IDS = [
+      'oled-ssd1306', 'led-single', 'push-button', 'potentiometer',
+      'buzzer-passive', 'joystick-2axis', 'hc-sr04'
+    ];
+    for (const id of BASE_IDS) {
+      const def = CATALOG.components.find((c) => c.id === id);
+      expect(def, `Missing base module ${id}`).toBeDefined();
+      expect(def?.onboardEquivalent).toBeTruthy();
+    }
+
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    const mountDom = () => {
+      document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    };
+
+    // 1. ESP32-S3 Beginner: ALL 7 base modules visible with ZERO "Also onboard" badges & placeable on breadboard!
+    resetArchEnv('esp32-s3-devkit');
+    mountDom();
+    settingsStore.applyPreset('beginner', false);
+    state.category = 'All';
+    state.search = '';
+    renderCatalogList();
+    for (const id of BASE_IDS) {
+      const card = document.querySelector(`#catalogList .cat-item[data-add="${id}"]`);
+      expect(card, `Base module ${id} should be visible on ESP32-S3 in Beginner mode`).not.toBeNull();
+      expect(card?.querySelector('.badge-also-onboard')).toBeNull();
+    }
+
+    // Place OLED + Potentiometer + HC-SR04 on ESP32-S3 and verify 3.3V allocation + C++ & MicroPython codegen
+    await addComponent('oled-ssd1306', { skipUndo: true });
+    await addComponent('potentiometer', { skipUndo: true });
+    await addComponent('hc-sr04', { skipUndo: true });
+    const potInst = state.active.find((a) => a.compId === 'potentiometer')!;
+    expect(ESP32_S3_DEVKIT_BOARD.pins[potInst.pinMap.VCC || '']?.caps).toContain('3V3');
+    const cppOut = buildSketchRenderData([]).model.plainText;
+    expect(cppOut).toContain('OLED_SSD1306_ADDR');
+    expect(cppOut).toContain('POTENTIOMETER_SIG_PIN');
+    expect(cppOut).toContain('HC_SR04_TRIG_PIN');
+    expect(cppOut).not.toMatch(/Serial\.println\("[^"]*"\s*\(/);
+    state.codeProfile = 'micropython-esp32';
+    const pyOut = buildSketchRenderData([]).model.plainText;
+    expect(pyOut).toContain('OLED_SSD1306_ADDR');
+    expect(pyOut).toContain('HC_SR04_TRIG_PIN');
+
+    // 2. K-Comp V2: Beginner hides external onboard duplicates; Pro shows them with .badge-also-onboard!
+    resetArchEnv('kcomp-v2');
+    mountDom();
+    state.category = 'All';
+    state.search = '';
+    settingsStore.applyPreset('beginner', false);
+    renderCatalogList();
+    for (const id of BASE_IDS) {
+      expect(document.querySelector(`#catalogList .cat-item[data-add="${id}"]`)).toBeNull();
+    }
+
+    settingsStore.applyPreset('professional', false);
+    renderCatalogList();
+    for (const id of BASE_IDS) {
+      const card = document.querySelector(`#catalogList .cat-item[data-add="${id}"]`);
+      expect(card, `Base module ${id} should be visible on K-Comp V2 in Professional mode`).not.toBeNull();
+      expect(card?.querySelector('.badge-also-onboard')).not.toBeNull();
+    }
   });
 });
 

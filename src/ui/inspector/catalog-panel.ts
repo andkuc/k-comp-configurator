@@ -2,18 +2,38 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
-import { state, escapeHtml, isMobileViewport } from '../../core/state';
+import { state, escapeHtml, getActiveOnboardDefs, isMobileViewport } from '../../core/state';
 import { $, setMobileView } from '../dom-utils';
-import { addComponent, canAddComponent, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign } from '../../core/hardware';
-import { t, tComp, tCategory } from '../../i18n/index';
+import {
+  addComponent,
+  canAddComponent,
+  computeDipStates,
+  countActiveByCompId,
+  getDisplayLabel,
+  getEffectiveMaxPerDesign,
+  getExternalPinClaims,
+  toggleOnboardComponent
+} from '../../core/hardware';
+import { getActiveBoard } from '../../boards';
+import { t, tComp, tCategory, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
+import type { ComponentDef } from '../../types';
+
+const ONBOARD_CATEGORY = 'Onboard';
+
+export function hasBoardOnboardEquivalent(comp: ComponentDef): boolean {
+  if (!comp.onboardEquivalent) return false;
+  return getActiveOnboardDefs().some((ob) => ob.id === comp.onboardEquivalent);
+}
 
 export function renderCategoryTabs(): void {
   const field: 'topic' | 'category' = state.groupMode === 'topic' ? 'topic' : 'category';
   const components = state.catalog?.components || [];
   const rawCats = [...new Set(components.map((c) => c[field]).filter((v): v is string => Boolean(v)))];
-  const cats = ['All', ...rawCats];
+  const hasOnboard = getActiveOnboardDefs().length > 0 || Boolean(getActiveBoard().capabilities.hasWirelessSlot);
+  const cats = hasOnboard ? ['All', ONBOARD_CATEGORY, ...rawCats] : ['All', ...rawCats];
   if (!cats.includes(state.category)) state.category = 'All';
 
   document.querySelectorAll<HTMLElement>('.grp-mode-btn').forEach((b) => {
@@ -24,9 +44,10 @@ export function renderCategoryTabs(): void {
 
   const container = $('#categoryTabs') as HTMLElement | null;
   if (!container) return;
-  container.innerHTML = cats.map((c) =>
-    `<button class="cat-btn ${state.category === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(tCategory(c))}</button>`
-  ).join('');
+  container.innerHTML = cats.map((c) => {
+    const label = c === ONBOARD_CATEGORY ? t('catalog.catOnboard') : tCategory(c);
+    return `<button class="cat-btn ${state.category === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(label)}</button>`;
+  }).join('');
   container.querySelectorAll<HTMLElement>('.cat-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.category = btn.dataset.cat || 'All';
@@ -54,22 +75,128 @@ export function shortInterfaceLabel(iface: string): string {
   return iface;
 }
 
+function renderOnboardCatalogItemsHtml(query: string): string {
+  const board = getActiveBoard();
+  const obDefs = getActiveOnboardDefs();
+  const hasWireless = Boolean(board.capabilities.hasWirelessSlot);
+  if (!obDefs.length && !hasWireless) return '';
+
+  const dipStates = computeDipStates();
+  const dipById: Record<number, (typeof dipStates)[number]> = {};
+  dipStates.forEach((d) => { dipById[d.id] = d; });
+  const extClaims = getExternalPinClaims();
+
+  interface ObCardEntry {
+    id: string;
+    name: string;
+    pinInfo: string;
+    tag: string;
+    accent: string;
+    isOn: boolean;
+    extBlocked: boolean;
+    title: string;
+    searchBlob: string;
+  }
+
+  const entries: ObCardEntry[] = obDefs.map((ob) => {
+    const dip = ob.dip ? (dipById[ob.dip] || null) : null;
+    const claimedPin = Array.isArray(ob.pins) ? ob.pins.find((p) => Boolean(extClaims[p.pinId])) : null;
+    const extBlocked = Boolean((dip && dip.forcedOff) || claimedPin);
+    const isOn = dip ? dip.on : (!extBlocked && Boolean(state.onboard[ob.id]));
+    const obName = tOnboard(ob, 'name');
+    const obShort = tOnboard(ob, 'shortName') || obName;
+    const tag = ob.dip ? `S1-${ob.dip}` : (ob.pinInfo || '').split(' ')[0];
+    const blockReason = dip?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
+    const title = extBlocked
+      ? t('onboard.disabledReason', { name: obName, reason: blockReason })
+      : t('onboard.toggleTitle', {
+          name: obName,
+          pinInfo: ob.pinInfo || '',
+          action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable')
+        });
+    return {
+      id: ob.id,
+      name: obName,
+      pinInfo: ob.pinInfo || board.shortName,
+      tag: extBlocked ? 'EXT' : tag,
+      accent: ob.accent || '#38bdf8',
+      isOn,
+      extBlocked,
+      title,
+      searchBlob: `onboard ${ob.id} ${ob.name} ${obName} ${obShort} ${ob.pinInfo || ''} ${tag}`.toLowerCase()
+    };
+  });
+
+  if (hasWireless) {
+    const wForcedOff = Boolean(dipById[7]?.forcedOff || dipById[8]?.forcedOff);
+    const wActive = !wForcedOff && Boolean(dipById[7]?.on || dipById[8]?.on);
+    const wName = t('onboard.wireless');
+    entries.push({
+      id: 'onboard_wireless',
+      name: wName,
+      pinInfo: 'HC-05 / ESP-01 · D6/D7',
+      tag: wForcedOff ? 'EXT' : 'S1-7,8',
+      accent: '#c084fc',
+      isOn: wActive,
+      extBlocked: wForcedOff,
+      title: wForcedOff ? t('onboard.wirelessBlocked') : t('onboard.wirelessTitle'),
+      searchBlob: `onboard onboard_wireless wireless funk bluetooth wifi hc-05 esp-01 d6 d7 s1-7 s1-8 ${wName}`.toLowerCase()
+    });
+  }
+
+  const filtered = query ? entries.filter((e) => e.searchBlob.includes(query)) : entries;
+  return filtered.map((e) => {
+    const btnText = e.extBlocked ? '✕' : (e.isOn ? '✓' : '+');
+    return `
+      <div class="cat-item cat-item-onboard ${e.isOn ? 'added' : ''} ${e.extBlocked ? 'maxed' : ''}"
+           style="--ob-accent:${escapeHtml(e.accent)}"
+           data-ob-card="${escapeHtml(e.id)}"
+           title="${escapeHtml(e.title)}">
+        <div class="cat-card-top">
+          <div class="cat-badges-inline">
+            <span class="badge badge-onboard">${escapeHtml(t('onboard.label'))}</span>
+            ${e.tag ? `<span class="badge">${escapeHtml(e.tag)}</span>` : ''}
+          </div>
+          <div class="cat-card-actions">
+            <button class="cat-info-btn" type="button" data-info="${escapeHtml(e.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: e.name }))}">i</button>
+            <button class="cat-add-btn" type="button" ${e.extBlocked ? 'disabled' : ''} aria-label="${escapeHtml(e.title)}">${btnText}</button>
+          </div>
+        </div>
+        <div class="cat-ob-body">
+          <span class="ob-dot" aria-hidden="true"></span>
+          <div class="cat-ob-meta">
+            <div class="cat-role">${escapeHtml(e.name)}</div>
+            <div class="cat-model">${escapeHtml(e.pinInfo)}</div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
 export function renderCatalogList(): void {
   const q = state.search.trim().toLowerCase();
   const field: 'topic' | 'category' = state.groupMode === 'topic' ? 'topic' : 'category';
+  const showOnboard = state.category === ONBOARD_CATEGORY || (state.category === 'All' && q.length > 0);
+  const onboardHtml = showOnboard ? renderOnboardCatalogItemsHtml(q) : '';
+
+  const isBeginner = settingsStore.getPreset() === 'beginner';
   const components = state.catalog?.components || [];
-  const list = components.filter((c) => {
-    if (state.category !== 'All' && c[field] !== state.category) return false;
-    if (!q) return true;
-    const infoTxt = c.studentInfo ? String(c.studentInfo.whatItDoes || '') : '';
-    const locSub = tComp(c, 'subtitle');
-    const locName = getDisplayLabel(c);
-    return `${locName} ${locSub} ${c.friendlyName || ''} ${c.name} ${c.subtitle || ''} ${c.topic || ''} ${c.interface} ${c.i2cAddr || ''} ${infoTxt}`.toLowerCase().includes(q);
-  });
+  const list = state.category === ONBOARD_CATEGORY
+    ? []
+    : components.filter((c) => {
+        // On boards that already integrate this peripheral onboard (e.g. K-Comp V2), hide external duplicates in Beginner mode
+        if (isBeginner && hasBoardOnboardEquivalent(c) && countActiveByCompId(c.id) === 0) return false;
+        if (state.category !== 'All' && c[field] !== state.category) return false;
+        if (!q) return true;
+        const infoTxt = c.studentInfo ? String(c.studentInfo.whatItDoes || '') : '';
+        const locSub = tComp(c, 'subtitle');
+        const locName = getDisplayLabel(c);
+        return `${locName} ${locSub} ${c.friendlyName || ''} ${c.name} ${c.subtitle || ''} ${c.topic || ''} ${c.interface} ${c.i2cAddr || ''} ${infoTxt}`.toLowerCase().includes(q);
+      });
 
   const container = $('#catalogList') as HTMLElement | null;
   if (!container) return;
-  container.innerHTML = list.map((c) => {
+  const externalHtml = list.map((c) => {
     const cnt = countActiveByCompId(c.id);
     const eff = getEffectiveMaxPerDesign(c.id);
     const max = eff.max;
@@ -92,6 +219,10 @@ export function renderCatalogList(): void {
           ? `<span class="badge">${c.i2cAddr}</span>`
           : ((c.voltage || '').includes('ONLY') ? `<span class="badge badge-warn">3.3V!</span>` : ''));
 
+    const alsoOnboardBadge = hasBoardOnboardEquivalent(c)
+      ? `<span class="badge badge-also-onboard" title="${escapeHtml(t('catalog.alsoOnboardTitle'))}">${escapeHtml(t('catalog.alsoOnboard'))}</span>`
+      : '';
+
     const activeCountChip = cnt
       ? `<span class="cat-active-qty" title="${escapeHtml(t('catalog.placedCount', { count: cnt }))}">×${cnt}</span>`
       : '';
@@ -105,6 +236,7 @@ export function renderCatalogList(): void {
           <div class="cat-badges-inline">
             <span class="badge ${badgeClass(c.interface)}">${shortInterfaceLabel(c.interface)}</span>
             ${secondBadge}
+            ${alsoOnboardBadge}
           </div>
           <div class="cat-card-actions">
             ${locateBtn}
@@ -121,6 +253,7 @@ export function renderCatalogList(): void {
         </div>
       </div>`;
   }).join('');
+  container.innerHTML = onboardHtml + externalHtml;
 
   container.querySelectorAll<HTMLElement>('.cat-locate-btn').forEach((btn) => {
     btn.addEventListener('click', (e: MouseEvent) => {
@@ -147,7 +280,20 @@ export function renderCatalogList(): void {
     });
   });
 
-  container.querySelectorAll<HTMLElement>('.cat-item').forEach((item) => {
+  container.querySelectorAll<HTMLElement>('.cat-item[data-ob-card]').forEach((item) => {
+    const obId = item.dataset.obCard;
+    if (!obId) return;
+    item.addEventListener('click', (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('.cat-info-btn')) return;
+      toggleOnboardComponent(obId);
+      appBus.emit('target:flash', { onboardId: obId });
+    });
+    item.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: obId }));
+    item.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+  });
+
+  container.querySelectorAll<HTMLElement>('.cat-item[data-add]').forEach((item) => {
     const cid = item.dataset.add;
     if (!cid) return;
     item.addEventListener('click', (e: MouseEvent) => {

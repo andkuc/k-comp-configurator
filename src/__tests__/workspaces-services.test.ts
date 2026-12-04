@@ -69,9 +69,11 @@ describe('Lazy Loading (i18n Locales & Catalog Reference Chunks)', () => {
       loadComponentGuides(),
       loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, 'en')
     ]);
-    expect(Object.keys(api).length).toBe(9);
+    expect(Object.keys(api).length).toBe(16);
     expect(api.cardkb).toBeDefined();
+    expect(api['oled-ssd1306']).toBeDefined();
     expect(guides.cardkb).toBeDefined();
+    expect(guides['hc-sr04']).toBeDefined();
     expect(packEn?.drivers.bmi160).toBeDefined();
     expect(packEn?.physics?.bmi160).toBeDefined();
   });

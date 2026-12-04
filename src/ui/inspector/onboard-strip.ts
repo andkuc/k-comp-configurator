@@ -96,36 +96,54 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
       : t('onboard.toggleTitle', { name: obName, pinInfo: ob.pinInfo || '', action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable') });
 
     return `
-      <button class="ob-pill ${isOn ? 'active' : ''} ${extBlocked ? 'ext-blocked' : ''}"
-              style="--ob-accent:${ob.accent || '#38bdf8'}"
-              data-ob-toggle="${ob.id}" title="${escapeHtml(title)}">
-        <span class="ob-dot"></span>
-        <span>${escapeHtml(obShort)}</span>
-        <span class="ob-dip-tag">${extBlocked ? 'EXT' : escapeHtml(tag)}</span>
-      </button>`;
+      <div class="ob-pill ${isOn ? 'active' : ''} ${extBlocked ? 'ext-blocked' : ''}"
+           style="--ob-accent:${ob.accent || '#38bdf8'}"
+           data-ob-pill="${ob.id}">
+        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${escapeHtml(title)}">
+          <span class="ob-dot"></span>
+          <span>${escapeHtml(obShort)}</span>
+          <span class="ob-dip-tag">${extBlocked ? 'EXT' : escapeHtml(tag)}</span>
+        </button>
+        <button class="ob-pill-info" type="button" data-ob-info="${ob.id}" title="${escapeHtml(t('catalog.infoTitle', { role: obName }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: obName }))}">i</button>
+      </div>`;
   });
 
   if (board.capabilities.hasWirelessSlot) {
     const wForcedOff = Boolean(dipById[7]?.forcedOff || dipById[8]?.forcedOff);
     const wActive = !wForcedOff && Boolean(dipById[7]?.on || dipById[8]?.on);
+    const wName = t('onboard.wireless');
     chips.push(`
-      <button class="ob-pill ${wActive ? 'active' : ''} ${wForcedOff ? 'ext-blocked' : ''}"
-              style="--ob-accent:#c084fc"
-              data-ob-toggle="onboard_wireless"
-              title="${escapeHtml(wForcedOff ? t('onboard.wirelessBlocked') : t('onboard.wirelessTitle'))}">
-        <span class="ob-dot"></span>
-        <span>${escapeHtml(t('onboard.wireless'))}</span>
-        <span class="ob-dip-tag">${wForcedOff ? 'EXT' : 'S1-7,8'}</span>
-      </button>`);
+      <div class="ob-pill ${wActive ? 'active' : ''} ${wForcedOff ? 'ext-blocked' : ''}"
+           style="--ob-accent:#c084fc"
+           data-ob-pill="onboard_wireless">
+        <button class="ob-pill-main" type="button" data-ob-toggle="onboard_wireless" title="${escapeHtml(wForcedOff ? t('onboard.wirelessBlocked') : t('onboard.wirelessTitle'))}">
+          <span class="ob-dot"></span>
+          <span>${escapeHtml(wName)}</span>
+          <span class="ob-dip-tag">${wForcedOff ? 'EXT' : 'S1-7,8'}</span>
+        </button>
+        <button class="ob-pill-info" type="button" data-ob-info="onboard_wireless" title="${escapeHtml(t('catalog.infoTitle', { role: wName }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: wName }))}">i</button>
+      </div>`);
   }
 
   strip.innerHTML = chips.join('') + '<span class="ob-row-break hidden" aria-hidden="true"></span>';
+  strip.querySelectorAll<HTMLElement>('[data-ob-pill]').forEach((pill) => {
+    const obId = pill.dataset.obPill;
+    if (!obId) return;
+    pill.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: obId }));
+    pill.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+  });
   strip.querySelectorAll<HTMLElement>('[data-ob-toggle]').forEach((btn) => {
     const obId = btn.dataset.obToggle;
     if (!obId) return;
     btn.addEventListener('click', () => toggleOnboardComponent(obId));
-    btn.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: obId }));
-    btn.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+  });
+  strip.querySelectorAll<HTMLElement>('[data-ob-info]').forEach((btn) => {
+    const obId = btn.dataset.obInfo;
+    if (!obId) return;
+    btn.addEventListener('click', (e: MouseEvent) => {
+      e.stopPropagation();
+      appBus.emit('modal:openComponentInfo', { compId: obId });
+    });
   });
   ensureOnboardResizeObserver();
   syncOnboardWrapLayout(true);

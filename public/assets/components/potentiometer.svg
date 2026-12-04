@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2025-2026 Andreas Kucher | SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 166 174" width="166" height="174" id="comp-potentiometer">
+  <defs>
+    <linearGradient id="goldPad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <radialGradient id="potKnob" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="60%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+  </defs>
+  <rect x="14" y="14" width="138" height="146" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="2.2"/>
+  <circle cx="28" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="28" cy="28" r="3.4" fill="#0f172a"/>
+  <circle cx="138" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="138" cy="28" r="3.4" fill="#0f172a"/>
+  <circle cx="83" cy="68" r="37" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+  <path d="M 54 90 A 36 36 0 1 1 112 90" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="3,3"/>
+  <circle cx="83" cy="68" r="24" fill="url(#potKnob)" stroke="#cbd5e1" stroke-width="1.8"/>
+  <line x1="83" y1="68" x2="98" y2="52" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="83" cy="68" r="4" fill="#fde68a"/>
+  <text x="83" y="121" fill="#f8fafc" font-family="monospace" font-size="7.4" font-weight="bold" text-anchor="middle">POT 10 kΩ</text>
+  <g data-pin="VCC" class="comp-pad"><circle cx="53.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="53.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
+  <text x="53" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">VCC</text>
+  <g data-pin="SIG" class="comp-pad"><circle cx="83.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="83.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
+  <text x="83" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">SIG</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="113.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="113.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
+  <text x="113" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">GND</text>
+</svg>

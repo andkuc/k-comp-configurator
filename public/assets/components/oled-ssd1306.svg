@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2025-2026 Andreas Kucher | SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 166 174" width="166" height="174" id="comp-oled-ssd1306">
+  <defs>
+    <linearGradient id="goldPad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <linearGradient id="pcbBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="142" height="150" rx="8" fill="url(#pcbBlue)" stroke="#3b82f6" stroke-width="2"/>
+  <circle cx="24" cy="24" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="24" cy="24" r="3.4" fill="#0f172a"/>
+  <circle cx="142" cy="24" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="142" cy="24" r="3.4" fill="#0f172a"/>
+  <circle cx="24" cy="150" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="24" cy="150" r="3.4" fill="#0f172a"/>
+  <circle cx="142" cy="150" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="142" cy="150" r="3.4" fill="#0f172a"/>
+  <rect x="22" y="54" width="122" height="82" rx="4" fill="#020617" stroke="#64748b" stroke-width="1.5"/>
+  <rect x="28" y="60" width="110" height="64" rx="2" fill="#041526" stroke="#38bdf8" stroke-width="1"/>
+  <rect x="30" y="62" width="106" height="13" rx="1" fill="#082f49"/>
+  <text x="83" y="71.5" fill="#fde047" font-family="monospace" font-size="8" font-weight="bold" text-anchor="middle">SSD1306 128x64</text>
+  <text x="83" y="88" fill="#7dd3fc" font-family="monospace" font-size="8.5" font-weight="bold" text-anchor="middle">I2C 0x3C</text>
+  <rect x="40" y="98" width="10" height="18" rx="1" fill="#38bdf8" opacity="0.8"/>
+  <rect x="56" y="104" width="10" height="12" rx="1" fill="#38bdf8" opacity="0.75"/>
+  <rect x="72" y="94" width="10" height="22" rx="1" fill="#38bdf8" opacity="0.95"/>
+  <rect x="88" y="100" width="10" height="16" rx="1" fill="#38bdf8" opacity="0.8"/>
+  <rect x="104" y="96" width="10" height="20" rx="1" fill="#38bdf8" opacity="0.9"/>
+  <rect x="64" y="136" width="38" height="10" rx="1" fill="#b45309" stroke="#f59e0b" stroke-width="0.7"/>
+  <text x="83" y="156" fill="#cbd5e1" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">0.96" OLED</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="50.0" cy="28.0" r="5.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="50.0" cy="28.0" r="2.8" fill="#1e293b"/></g>
+  <text x="50" y="44" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">GND</text>
+  <g data-pin="VCC" class="comp-pad"><circle cx="72.0" cy="28.0" r="5.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="72.0" cy="28.0" r="2.8" fill="#1e293b"/></g>
+  <text x="72" y="44" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">VCC</text>
+  <g data-pin="SCL" class="comp-pad"><circle cx="94.0" cy="28.0" r="5.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="94.0" cy="28.0" r="2.8" fill="#1e293b"/></g>
+  <text x="94" y="44" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">SCL</text>
+  <g data-pin="SDA" class="comp-pad"><circle cx="116.0" cy="28.0" r="5.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="116.0" cy="28.0" r="2.8" fill="#1e293b"/></g>
+  <text x="116" y="44" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">SDA</text>
+</svg>
