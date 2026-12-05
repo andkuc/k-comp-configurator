@@ -16,8 +16,7 @@ const MAX_LINES_BASELINE = {
   'src/ui/api-browser.ts': 760,
   'src/services/device-session.ts': 648,
   'src/ui/charter.ts': 612,
-  'src/services/compiler-http.ts': 595,
-  'src/ui/inspector/wiring-panel.ts': 590
+  'src/services/compiler-http.ts': 595
 };
 
 // 100% Strict TypeScript across the entire codebase (0 legacy non-strict exceptions remaining).

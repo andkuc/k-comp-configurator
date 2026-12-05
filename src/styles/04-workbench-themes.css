@@ -724,6 +724,39 @@ html[data-theme="light"] .pin-group-head {
   background: #f8fafc;
   border-bottom-color: #e2e8f0;
 }
+html[data-theme="light"] .comp-card-icon,
+html[data-theme="light"] .ob-active-icon {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .comp-pin-pill {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .comp-pin-pill.is-missing {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+html[data-theme="light"] .active-onboard-section {
+  border-top-color: #cbd5e1;
+}
+html[data-theme="light"] .ob-active-row {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  border-left-color: var(--ob-accent, #0284c7);
+}
+html[data-theme="light"] .ob-active-row:hover {
+  background: #f1f5f9;
+  border-color: var(--ob-accent, #0284c7);
+}
+html[data-theme="light"] .ob-active-name {
+  color: #0f172a;
+}
+html[data-theme="light"] .ob-active-pin {
+  color: #475569;
+}
 html[data-theme="light"] .import-chip {
   background: #f1f5f9;
   color: #0369a1;

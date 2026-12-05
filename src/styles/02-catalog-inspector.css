@@ -43,7 +43,7 @@
 }
 .cat-thumb-stage {
   width: 100%;
-  height: 82px;
+  height: clamp(72px, calc((var(--sidebar-w) - 244px) * 0.58 + 82px), 240px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -233,6 +233,175 @@
   padding: 6px 9px;
   line-height: 1.35;
 }
+.active-external-section,
+.active-onboard-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.active-onboard-section {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-hi);
+}
+.comp-card-head:last-child {
+  border-bottom: none;
+}
+.comp-card-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: #0b1120;
+  border: 1px solid var(--border);
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.comp-card-svg-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.comp-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.comp-card-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.comp-card-top-row .comp-card-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.comp-card-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.comp-card-conn-badges {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-left: auto;
+}
+.comp-card-pins {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 2px;
+}
+.comp-pin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #0b1120;
+  border: 1px solid var(--border-hi);
+  color: var(--ink-bright);
+  line-height: 1.35;
+}
+.comp-pin-pill .pin-dot {
+  width: 6px;
+  height: 6px;
+}
+.comp-pin-pill.is-missing {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+.ob-active-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ob-active-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ob-accent, #38bdf8);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.ob-active-row:hover {
+  border-color: var(--ob-accent, #38bdf8);
+  background: #172338;
+}
+.ob-active-icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: #0b1120;
+  border: 1px solid var(--border-hi);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ob-active-icon .ob-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ob-accent, #38bdf8);
+  box-shadow: 0 0 6px var(--ob-accent, #38bdf8);
+}
+.ob-active-crop-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.ob-active-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ob-active-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-active-pin {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .comp-card-title-wrap {
   min-width: 0;
   display: flex;
@@ -243,11 +412,15 @@
   font-family: var(--mono);
   font-size: var(--fs-xs);
   color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .comp-card-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 .import-row {

@@ -51,7 +51,7 @@ export function bindSidebarResizer(): void {
     if (!state.resizingSidebar) return;
     const inspW = state.inspectorCollapsed ? 16 : getCssPxVar('--inspector-w', 330);
     const minW = 192;
-    const maxW = Math.max(minW, Math.min(440, window.innerWidth - inspW - 340));
+    const maxW = Math.max(minW, Math.min(520, window.innerWidth - inspW - 340));
     const newW = Math.max(minW, Math.min(maxW, e.clientX));
     document.documentElement.style.setProperty('--sidebar-w', `${Math.round(newW)}px`);
   });

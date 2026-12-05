@@ -23,7 +23,7 @@ import { SETTINGS_STORAGE_KEY } from '../store/settings';
 import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
 import { buildSketchRenderData } from '../core/codegen';
 import { applyUiScaleToDom, syncAutoSaveUI } from '../ui/chrome-prefs';
-import { renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
+import { renderActiveComponentsInspector, renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals';
 import { mountBoardSvg, setHwHover } from '../ui/workbench';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
@@ -756,6 +756,10 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(legHwUart?.querySelectorAll('svg.leg-wire-svg line').length).toBe(2);
     expect(legSwUart?.querySelectorAll(`svg.leg-wire-svg line[stroke-dasharray="${WIRE_DASH_PATTERNS.swUart}"]`).length).toBe(2);
     expect(legI2c?.querySelectorAll(`svg.leg-wire-svg line[stroke-dasharray="${WIRE_DASH_PATTERNS.i2c}"]`).length).toBe(2);
+
+    // Catalog SVG thumbnail stage scales dynamically with --sidebar-w (#42)
+    const catCss = readFileSync(resolve(process.cwd(), 'src/styles/02-catalog-inspector.css'), 'utf-8');
+    expect(catCss).toMatch(/\.cat-thumb-stage\s*\{[\s\S]*?height:\s*clamp\([^;]*var\(--sidebar-w\)/);
   });
 
   it('highlights passive board USB-Serial anchors from C++/MicroPython host-console lines without overriding module hwIds (#37)', async () => {
@@ -1064,6 +1068,44 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     }
 
     await setLocale('en');
+  }, 15000);
+
+  it('renders right-sidebar Modules tab with SVG icons, inline pin/address badges & always-visible compact Onboard section (#43)', async () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    resetArchEnv('kcomp-v2');
+    document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    const k2Svg43 = readFileSync(resolve(process.cwd(), 'public/assets/kcomp-v2.svg'), 'utf-8');
+    mountBoardSvg(k2Svg43);
+    state.onboard.onboard_oled = true;
+    state.onboard.onboard_led = true;
+    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('sg90-180', { skipUndo: true });
+    state.wiringSubTab = 'modules';
+    renderActiveComponentsInspector([]);
+
+    const modList = document.querySelector<HTMLElement>('#activeComponentsList')!;
+    const extCards = modList.querySelectorAll('.active-external-section .comp-card');
+    expect(extCards.length).toBe(2);
+    // Every external card has a left SVG icon; BMI160 always shows its I2C address + connector under [i] [x]; SG90 shows its assigned PWM pin
+    expect(modList.querySelectorAll('.comp-card .comp-card-icon img.comp-card-svg-icon').length).toBe(2);
+    const bmiCard = Array.from(extCards).find((c) => c.textContent?.includes('GY-BMI160'))!;
+    expect(bmiCard.querySelector('.comp-card-conn-badges .badge-i2c')?.textContent).toBe('0x69');
+    expect(bmiCard.querySelector('.comp-card-conn-badges .badge-conn')?.textContent).toMatch(/^H[1-3]$/);
+    const servoCard = Array.from(extCards).find((c) => c.textContent?.includes('SG90'))!;
+    expect(servoCard.querySelector('.comp-card-conn-badges .comp-pin-pill')?.textContent).toMatch(/PWM → ~?D\d+/);
+
+    // Separate compact Onboard section stays visible alongside external cards with live cropped board SVG icons & zero duplicate IDs
+    const obRows = modList.querySelectorAll('.active-onboard-section .ob-active-row');
+    expect(obRows.length).toBeGreaterThanOrEqual(2);
+    obRows.forEach((row) => expect(row.textContent).not.toMatch(/\(via\s*\)/i));
+    const ledRow = Array.from(obRows).find((r) => r.getAttribute('data-ob-flash') === 'onboard_led')!;
+    expect(ledRow.querySelector('.ob-active-pin')?.textContent).toBe('S1-2 · ~D5');
+    const obCropSvgs = modList.querySelectorAll('.ob-active-icon svg.ob-active-crop-svg');
+    expect(obCropSvgs.length).toBe(obRows.length);
+    obCropSvgs.forEach((svg) => expect(svg.querySelectorAll('[id]').length).toBe(0));
+
+    // Tab badge counts external + onboard modules together
+    expect(Number(modList.querySelector('.wsub-btn[data-wsub="modules"] .wsub-pill')?.textContent)).toBe(2 + obRows.length);
   });
 });
 

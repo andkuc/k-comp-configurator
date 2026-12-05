@@ -3,33 +3,28 @@
 // Right Wiring Inspector Panel (Active Module Cards, Empty-Start Onboarding & Grouped Board-Pins Matrix)
 import {
   state,
-  escapeHtml,
-  getActiveOnboardDefs
+  escapeHtml
 } from '../../core/state';
 import { $ } from '../dom-utils';
 import {
-  activateOptionalPin,
-  deactivateOptionalPin,
   getCompDef,
   getDisplayLabel,
   getInstanceAddress,
-  getInstancePowerRail,
   getExternalPinClaims,
   getOnboardPinUsage,
-  isRequiredPin,
-  moduleSupportsDualPower,
-  removeComponent,
-  setInstanceI2CAddress,
-  setInstancePowerRail,
-  toggleOnboardComponent,
-  computeUartAssignments
+  toggleOnboardComponent
 } from '../../core/hardware';
-import { t, tComp, tOnboard, tBlockedPin } from '../../i18n/index';
+import { t, tBlockedPin } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
-import { settingsStore } from '../../store/settings';
 import type { DipSwitchState } from '../../types';
+import {
+  bindActiveModulesEvents,
+  buildActiveModulesSectionHtml,
+  getActiveOnboardListEntries,
+  hydrateOnboardActiveIcons
+} from './active-modules-panel';
 
 export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
   const extClaims = getExternalPinClaims();
@@ -335,20 +330,25 @@ function countFreeIoPins(): number {
 export function renderActiveComponentsInspector(dipStates: DipSwitchState[]): void {
   const list = $('#activeComponentsList') as HTMLElement | null;
   if (!list) return;
+
+  const activeOnboardEntries = getActiveOnboardListEntries(dipStates);
+  const totalModules = state.active.length + activeOnboardEntries.length;
+  const badgeTip = t('inspector.modulesBadgeTitle', { ext: state.active.length, ob: activeOnboardEntries.length });
+
   const wiringBadge = $('#wiringTabBadge') as HTMLElement | null;
   if (wiringBadge) {
-    const cnt = state.active.length;
-    wiringBadge.textContent = String(cnt);
-    wiringBadge.classList.toggle('hidden', cnt === 0);
+    wiringBadge.textContent = String(totalModules);
+    wiringBadge.title = badgeTip;
+    wiringBadge.classList.toggle('hidden', totalModules === 0);
   }
 
   const freeIoCount = countFreeIoPins();
   const subTab = state.wiringSubTab === 'pins' ? 'pins' : 'modules';
   const subNavHtml = `
     <div class="wiring-subnav" role="tablist">
-      <button type="button" class="wsub-btn ${subTab === 'modules' ? 'active' : ''}" data-wsub="modules" role="tab" aria-selected="${subTab === 'modules'}">
+      <button type="button" class="wsub-btn ${subTab === 'modules' ? 'active' : ''}" data-wsub="modules" role="tab" aria-selected="${subTab === 'modules'}" title="${escapeHtml(badgeTip)}">
         <span>${escapeHtml(t('inspector.subModules'))}</span>
-        <span class="wsub-pill">${state.active.length}</span>
+        <span class="wsub-pill">${totalModules}</span>
       </button>
       <button type="button" class="wsub-btn ${subTab === 'pins' ? 'active' : ''}" data-wsub="pins" role="tab" aria-selected="${subTab === 'pins'}">
         <span>${escapeHtml(t('inspector.subPins'))}</span>
@@ -357,123 +357,20 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[]): vo
     </div>`;
 
   let bodyHtml = '';
+  let onboardToHydrate = activeOnboardEntries;
   if (subTab === 'pins') {
     bodyHtml = buildAllBoardPinsHtml(dipStates);
-  } else if (!state.active.length) {
-    const enabledOnboard = getActiveOnboardDefs().filter((ob) => {
-      if (!state.onboard[ob.id]) return false;
-      const dip = ob.dip ? dipStates.find((d) => d.id === ob.dip) : null;
-      return !dip || dip.on;
-    });
-    const obBadgeNote = enabledOnboard.length
-      ? `<div class="empty-ob-summary">✓ ${escapeHtml(t('empty.onboardActive', { count: enabledOnboard.length, list: enabledOnboard.map((o) => tOnboard(o, 'shortName')).join(', ') }))}</div>`
-      : '';
-
-    bodyHtml = `
-      <div class="empty-state empty-state-compact">
-        <div class="empty-state-msg">${escapeHtml(t('empty.noModules'))}</div>
-        ${obBadgeNote}
-      </div>`;
+    onboardToHydrate = [];
   } else {
-    const uartAssigns = computeUartAssignments();
-    const cardsHtml = state.active.map((inst) => {
-      const def = getCompDef(inst.compId);
-      if (!def) return '';
-      const uartInfo = uartAssigns[inst.instanceId] || null;
-      const uartBadgeHtml = uartInfo
-        ? `<span class="badge ${uartInfo.kind === 'hw' ? 'badge-uart-hw' : 'badge-uart-sw'}" title="${escapeHtml(uartInfo.kind === 'hw' ? t('uart.hwBadgeTitle', { ch: uartInfo.channel, baud: uartInfo.baud }) : t('uart.swBadgeTitle', { baud: uartInfo.baud }))}">${escapeHtml(uartInfo.badgeLabel)}</span>`
-        : '';
-      const roleTitle = getDisplayLabel(def);
-      const addr = getInstanceAddress(inst);
-      const isFocused = state.focusedId === inst.instanceId;
-
-      const warnText = tComp(def, 'shortWarn') || '';
-      const warnHtml = warnText
-        ? `<div class="comp-warn-note ${/ONLY|NEVER|Skip|DANGER|CRITICAL|MANDATORY|NUR|NIEMALS|überspringen|GEFAHR|KRITISCH|STRENG|VETËM|KURRË|Anashkalo|RREZIK|KRITIKE|DETYRUESHME|STRIKT/i.test(warnText) ? 'danger' : ''}">${escapeHtml(warnText)}</div>`
-        : '';
-
-      const unassigned = def.pins.filter((p) => p.selectable && isRequiredPin(p) && !inst.pinMap[p.id]);
-      const actionHtml = unassigned.length
-        ? `<div class="comp-action-note">${escapeHtml(t('inspector.actionRequired', {
-            caps: unassigned.map((p) => (p.allowedTypes || ['IO']).join('/')).join(', '),
-            pins: unassigned.map((p) => p.id).join(', ')
-          }))}</div>`
-        : '';
-
-      // Compact inline controls for Dual Power Rail (3.3V/5V), Configurable I2C Address & Optional Pins
-      const ctrlChunks: string[] = [];
-      if (settingsStore.getFeature('powerRailSwitch') && moduleSupportsDualPower(def)) {
-        const curRail = getInstancePowerRail(inst);
-        ctrlChunks.push(`
-          <div class="comp-rail-toggle" role="group" aria-label="${escapeHtml(t('inspector.powerRailLabel'))}">
-            <button type="button" class="rail-opt-btn is-3v3 ${curRail === '3V3' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="3V3" title="${escapeHtml(t('inspector.rail3v3Title'))}">3.3V</button>
-            <button type="button" class="rail-opt-btn is-5v ${curRail === '5V' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="5V" title="${escapeHtml(t('inspector.rail5vTitle'))}">5V</button>
-          </div>`);
-      }
-      if (settingsStore.getFeature('i2cAddressSwitch') && def.i2cAddrOptions && def.i2cAddrOptions.length > 1) {
-        const curAddr = (addr || def.i2cAddr || '').toLowerCase();
-        const addrBtns = def.i2cAddrOptions.map((o) => {
-          const isSel = o.addr.toLowerCase() === curAddr;
-          return `<button type="button" class="addr-opt-btn ${isSel ? 'active' : ''}" data-set-addr-inst="${inst.instanceId}" data-set-addr="${escapeHtml(o.addr)}" title="${escapeHtml(o.note || o.addr)}">${escapeHtml(o.addr)}</button>`;
-        }).join('');
-        ctrlChunks.push(`<div class="comp-addr-toggle" role="group" aria-label="${escapeHtml(t('inspector.i2cAddrLabel'))}">${addrBtns}</div>`);
-      }
-      const showAllOpt = settingsStore.getFeature('optionalPins');
-      const optPins = def.pins.filter((p) => p.tier === 'optional' && (showAllOpt || Boolean(inst.pinMap[p.id])));
-      if (optPins.length) {
-        const optBtns = optPins.map((op) => {
-          const wiredPin = inst.pinMap[op.id];
-          const isOn = Boolean(wiredPin);
-          const lbl = isOn ? `${op.id} → ${wiredPin}` : `+ ${op.id}`;
-          const tip = isOn
-            ? t('inspector.optPinOffTitle', { pin: op.id, dest: wiredPin })
-            : t('inspector.optPinOnTitle', { pin: op.id, note: op.note || '' });
-          return `<button type="button" class="opt-pin-chip ${isOn ? 'is-on' : ''}" data-opt-toggle-inst="${inst.instanceId}" data-opt-toggle-pin="${escapeHtml(op.id)}" title="${escapeHtml(tip)}">${escapeHtml(lbl)}${isOn ? ' <span class="opt-chip-x" aria-hidden="true">×</span>' : ''}</button>`;
-        }).join('');
-        ctrlChunks.push(`<div class="comp-opt-pins">${optBtns}</div>`);
-      }
-
-      const controlsHtml = ctrlChunks.length
-        ? `<div class="comp-card-controls">${ctrlChunks.join('')}</div>`
-        : '';
-
-      const cardBodyHtml = (controlsHtml || actionHtml || warnHtml)
-        ? `<div class="comp-card-body">${controlsHtml}${actionHtml}${warnHtml}</div>`
-        : '';
-
-      return `
-        <div class="comp-card ${isFocused ? 'focused' : ''} ${unassigned.length ? 'needs-action' : ''}" data-card-hover="${inst.instanceId}">
-          <div class="comp-card-head" data-focus="${inst.instanceId}">
-            <div class="comp-card-title-wrap">
-              <div class="comp-card-title">
-                <span>${escapeHtml(roleTitle)}</span>
-                ${addr ? `<span class="badge badge-i2c">${addr}</span>` : ''}
-                ${inst.i2cHeader ? `<span class="badge">${inst.i2cHeader}</span>` : ''}
-                ${uartBadgeHtml}
-                ${def.protoArea ? `<span class="badge badge-proto" title="${escapeHtml(tComp(def, 'protoNote') || t('catalog.protoFallback'))}">PROTO</span>` : ''}
-              </div>
-              <div class="comp-card-sub">${escapeHtml(def.name)} • ${escapeHtml(def.voltage || '')} • ~${def.currentMa || 0} mA</div>
-            </div>
-            <div class="comp-card-actions">
-              <button class="card-info-btn" type="button" data-card-info="${def.id}" title="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}">i</button>
-              <button class="btn btn-sm btn-danger-ghost" type="button" data-remove="${inst.instanceId}" title="${escapeHtml(t('inspector.remove'))}">✕</button>
-            </div>
-          </div>
-          ${cardBodyHtml}
-        </div>`;
-    }).join('');
-
-    bodyHtml = `
-      <div class="active-modules-wrap">
-        <div class="section-mini-head">
-          <span>${escapeHtml(t('inspector.activeHead', { count: state.active.length }))}</span>
-          <span>${escapeHtml(t('inspector.dragHint'))}</span>
-        </div>
-        ${cardsHtml}
-      </div>`;
+    const built = buildActiveModulesSectionHtml(dipStates);
+    bodyHtml = built.html;
+    onboardToHydrate = built.onboardEntries;
   }
 
   list.innerHTML = `${subNavHtml}${bodyHtml}`;
+  if (onboardToHydrate.length) {
+    hydrateOnboardActiveIcons(list, onboardToHydrate);
+  }
 
   list.querySelectorAll<HTMLElement>('[data-wsub]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -484,25 +381,9 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[]): vo
     });
   });
 
-  list.querySelectorAll<HTMLElement>('[data-card-hover]').forEach((card) => {
-    const id = card.dataset.cardHover;
-    if (!id) return;
-    card.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: id }));
-    card.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
-  });
-
-  list.querySelectorAll<HTMLElement>('[data-focus]').forEach((el) => {
-    el.addEventListener('click', (e: MouseEvent) => {
-      const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('[data-remove]') || target?.closest('[data-card-info]')) return;
-      const id = el.dataset.focus || null;
-      const next = state.focusedId === id ? null : id;
-      state.focusedId = next;
-      uiSessionStore.patch({ focusedId: next });
-      appBus.emit('workspace:recompute');
-      if (next) appBus.emit('viewport:panToComponent', { instanceId: next });
-    });
-  });
+  if (subTab === 'modules') {
+    bindActiveModulesEvents(list);
+  }
 
   list.querySelectorAll<HTMLElement>('[data-focus-pin]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -539,51 +420,6 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[]): vo
       if (state.collapsedPinGroups.has(grp)) state.collapsedPinGroups.delete(grp);
       else state.collapsedPinGroups.add(grp);
       appBus.emit('workspace:recompute');
-    });
-  });
-
-  list.querySelectorAll<HTMLElement>('[data-card-info]').forEach((btn) => {
-    btn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      const cid = btn.dataset.cardInfo;
-      if (cid) appBus.emit('modal:openComponentInfo', { compId: cid });
-    });
-  });
-
-  list.querySelectorAll<HTMLElement>('[data-set-rail]').forEach((btn) => {
-    btn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      const instId = btn.dataset.setRailInst;
-      const rail = btn.dataset.setRail === '3V3' ? '3V3' : '5V';
-      if (instId) setInstancePowerRail(instId, rail);
-    });
-  });
-
-  list.querySelectorAll<HTMLElement>('[data-set-addr]').forEach((btn) => {
-    btn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      const instId = btn.dataset.setAddrInst;
-      const addrVal = btn.dataset.setAddr;
-      if (instId && addrVal) setInstanceI2CAddress(instId, addrVal);
-    });
-  });
-
-  list.querySelectorAll<HTMLElement>('[data-opt-toggle-pin]').forEach((btn) => {
-    btn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      const instId = btn.dataset.optToggleInst;
-      const pinId = btn.dataset.optTogglePin;
-      if (!instId || !pinId) return;
-      const inst = state.active.find((i) => i.instanceId === instId);
-      if (inst?.pinMap[pinId]) deactivateOptionalPin(instId, pinId);
-      else activateOptionalPin(instId, pinId);
-    });
-  });
-
-  list.querySelectorAll<HTMLElement>('[data-remove]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const instId = btn.dataset.remove;
-      if (instId) removeComponent(instId);
     });
   });
 }

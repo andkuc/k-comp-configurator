@@ -114,7 +114,7 @@ export function loadLayoutPrefs(): void {
       return;
     }
     const p = JSON.parse(raw) as Record<string, unknown>;
-    if (typeof p.sw === 'number' && Number.isFinite(p.sw) && p.sw >= 192 && p.sw <= 440) {
+    if (typeof p.sw === 'number' && Number.isFinite(p.sw) && p.sw >= 192 && p.sw <= 520) {
       document.documentElement.style.setProperty('--sidebar-w', `${p.sw}px`);
     }
     if (typeof p.iw === 'number' && Number.isFinite(p.iw) && p.iw >= 240 && p.iw <= 720) {

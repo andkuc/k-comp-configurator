@@ -13,13 +13,13 @@ import {
   resolveDriverPdfLink
 } from '../../catalog';
 import { getCachedLibraryApi, loadLibraryApiData } from '../../catalog/lazy-data';
-import { SVG_NS } from '../../core/constants';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { computeDipStates, getExternalPinClaims } from '../../core/hardware';
 import { escapeHtml, getActiveOnboardDefs, state } from '../../core/state';
 import { getLocale, t, tCompInfo, tOnboard } from '../../i18n/index';
 import type { BoardOnboardPeripheral, BoardProfile, DipSwitchState } from '../../types';
 import { $ } from '../dom-utils';
+import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 
 export interface OnboardStatusSummary {
@@ -175,61 +175,6 @@ function getFallbackOnboardSummary(obId: string, ob: BoardOnboardPeripheral | nu
     board: boardName,
     pinInfo: ob?.pinInfo || '—'
   });
-}
-
-function buildOnboardBoardCropSvg(board: BoardProfile, obId: string, ariaLabel: string): SVGSVGElement | null {
-  const zone = board.onboardZones?.find((z) => z.id === obId);
-  if (!zone || !state.boardSvgEl) return null;
-
-  const pad = Math.max(14, Math.round(Math.min(zone.w, zone.h) * 0.22));
-  let vx = zone.x - pad;
-  let vy = zone.y - pad;
-  let vw = zone.w + pad * 2;
-  let vh = zone.h + pad * 2;
-  // Keep very wide zones (e.g. ESP32-S3 Wi-Fi badge) comfortably framed inside the hero stage
-  const minHeight = Math.round(vw * 0.58);
-  if (vh < minHeight) {
-    const extraH = minHeight - vh;
-    vy -= extraH / 2;
-    vh = minHeight;
-  }
-
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', `${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.setAttribute('class', 'info-svg-preview info-onboard-crop-svg');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', ariaLabel);
-
-  const boardClone = state.boardSvgEl.cloneNode(true) as SVGGElement;
-  boardClone.querySelectorAll(
-    '#kcomp-pin-highlights, #kcomp-pin-hits, #kcomp-onboard-hit-layer, #kcomp-board-anchors-layer, #kcomp-breadboard-base, #kcomp-breadboard-rails, .kcomp-pin-hit, .hw-flash-group, .pin-drop-target, .pin-drop-snap'
-  ).forEach((el) => el.remove());
-
-  const targetHlId = `ob-hl-${obId}`;
-  boardClone.querySelectorAll<SVGElement>('.ob-hl, [id^="ob-hl-"]').forEach((el) => {
-    const isTarget = el.id === targetHlId;
-    el.classList.toggle('active', isTarget);
-    if (el.classList.contains('ob-hl')) {
-      el.style.opacity = isTarget ? '1' : '0';
-    } else {
-      el.querySelectorAll<SVGElement>('.wifi-on, .rgb-glow').forEach((glow) => {
-        glow.style.opacity = isTarget ? '1' : '0.16';
-      });
-    }
-  });
-
-  // Strip all DOM IDs and interactive attributes so the preview never collides with live workbench selectors
-  boardClone.removeAttribute('id');
-  boardClone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-  boardClone.querySelectorAll('[data-dip], [data-pin], [data-ob-hit]').forEach((el) => {
-    el.removeAttribute('data-dip');
-    el.removeAttribute('data-pin');
-    el.removeAttribute('data-ob-hit');
-  });
-
-  svg.appendChild(boardClone);
-  return svg;
 }
 
 export function openOnboardInfo(obId: string): boolean {
