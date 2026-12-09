@@ -8,7 +8,6 @@ import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCa
 import { state, getActiveOnboardDefs, detectInitialAutoSaveEnabled } from './core/state';
 import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
 import { initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, syncAutoSaveUI } from './ui/chrome-prefs';
-import { discoverRepoDocumentationPdfs } from './core/docs-discovery';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
 import {
   mountBoardSvg, syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard,
@@ -27,7 +26,7 @@ import { renderSketchCode } from './ui/code-preview';
 import { renderCodeBlocksUI, bindCodeBlocksEvents, setSpotlightBlock } from './ui/code-blocks-panel';
 import { renderApiBrowserUI, bindApiBrowserEvents } from './ui/api-browser';
 import {
-  updateInfoModalDocLink, openComponentInfo, openPrintStopSheet, openSvgLibrary,
+  openComponentInfo, openPrintStopSheet, openSvgLibrary,
   openAboutModal, openSettingsModal, closeSettingsModal, renderSettingsModalBody
 } from './ui/modals';
 import {
@@ -107,9 +106,6 @@ appBus.on('modal:openComponentInfo', ({ compId }) => openComponentInfo(compId));
 appBus.on('modal:openBlockInfo', ({ type }) => openBlockInfoLazy(type));
 appBus.on('modal:openBlocksOverview', () => openBlocksOverviewLazy());
 appBus.on('modal:openSettings', () => openSettingsModal());
-appBus.on('modal:updateInfoDocLink', ({ def }) => {
-  if (!$('#compInfoModal')?.classList.contains('hidden')) updateInfoModalDocLink(def);
-});
 appBus.on('tooltip:showPin', ({ pinId, ev }) => showPinTooltip(pinId, ev));
 appBus.on('tooltip:showCustom', ({ html, ev }) => showCustomTooltip(html, ev));
 appBus.on('tooltip:move', ({ ev }) => moveTooltip(ev));
@@ -257,7 +253,6 @@ async function init(): Promise<void> {
     if (import.meta.env.VITE_ENABLE_AI_ASSISTANT !== 'false') {
       void import('./extensions/ai-assistant').then((m) => m.mountAiAssistant());
     }
-    state.repoDocsPromise = discoverRepoDocumentationPdfs();
   } catch (err: any) {
     console.error('K-Comp Configurator init failed:', err);
     const banner = $('#corsBanner');

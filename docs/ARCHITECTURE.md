@@ -1,6 +1,10 @@
 # K-Comp Configurator — Architecture & Codebase Guide
 
-This guide explains how **K-Comp Configurator** is organized so maintainers, contributors, and LLM assistants can navigate the repository confidently within minutes.
+This guide explains how **K-Comp Configurator** is organized today so maintainers, contributors, and LLM assistants can navigate the repository confidently within minutes.
+
+> **Related Maintenance Docs:**
+> - [`docs/howto/README.md`](./howto/README.md) — Short, task-focused English playbooks for recurring maintenance jobs (syncing driver packs, editing translations, updating module docs, adding modules/boards, Docker/offline builds).
+> - [`docs/ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md) — Approved SSOT consolidation blueprint & board/module contracts (`#44`–`#48`, validated against the K-Comp V2 + ESP32-S3 + TinyArcBuddy triangle).
 
 ---
 
@@ -31,7 +35,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 │  1. Declarative Data & Contracts (Single Source of Truth — DOM-Free)    │
 │     src/boards/       Board profiles (K-Comp V2, ESP32-S3 DevKitC-1)    │
 │     src/catalog/      components.json · Driver Packs v3 (packs/) ·      │
-│                       driver-pack-registry/validator · kcomp-manifest   │
+│                       driver-pack-registry/validator                    │
 │     src/types/        Strict shared TypeScript interfaces               │
 │     src/i18n/         EN default + lazy DE/SQ (100% key parity)         │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -52,7 +56,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **`src/main.ts`** | Application bootstrap: wires `projectStore`, `settingsStore`, `appBus`, `WorkspaceShell`, and global DOM shortcuts. | New global shortcuts, bus handlers, or startup hooks. |
 | **`src/types/`** | Shared strict TypeScript contracts (`BoardProfile`, `ComponentDef`, `ElectricalNetlist`, `ProjectDocument`, `PatternSpec` / `PatternContribution`). | Define new data fields before adding domain or UI logic. |
 | **`src/boards/`** | **Purely declarative board profiles** (`kcomp-v2/pinmap.ts`, `esp32-s3-devkit/pinmap.ts`) covering pins, electrical limits, DIPs, `flashProfile`, and `mechanical` (mm geometry for Shield PCB). | Add a new board (e.g., `kcomp-esp32-s3`) without adding engine branches. |
-| **`src/catalog/`** | Board-agnostic module catalog (`components.json`), Pluggable Driver Packs (`packs/kcomp-avr-v2/` via `driver-pack-registry.ts` & `driver-pack-validator.ts`), synced `kcomp-manifest.json` (`2.0.0`), and minimal non-K-Comp fallbacks (`library-api-data.ts`, `component-guide-data.ts`). | Add modules, sync driver packs (`npm run pack:sync`), register new language/driver packs. |
+| **`src/catalog/`** | Board-agnostic module catalog (`components.json`), Pluggable Driver Packs (`packs/kcomp-avr-v2/` via `driver-pack-registry.ts` & `driver-pack-validator.ts`), and minimal non-K-Comp fallbacks (`library-api-data.ts`, `component-guide-data.ts`). | Add modules, sync driver packs (`npm run pack:sync`), register new language/driver packs. |
 | **`src/core/hardware/`** | Wiring engine: `pin-allocator.ts` (automatic pin assignment), `resources.ts` (DIPs, SRAM, 5V USB budget), `catalog-queries.ts` (effective Option-B cardinality), `mutations.ts` (add/rewire/remove), and **`rules/`** (14 pluggable constraint rules: hardware physics + driver cardinality, MCU resources, loop cadence). | Add or refine a hardware or driver constraint rule as a self-contained plugin under `rules/`. |
 | **`src/core/`** | Core algorithms: `netlist.ts` (`ElectricalNetlist`), `routing.ts` + `routing/`, `breadboard.ts` & `carrier-breadboard.ts`, `codegen.ts` + `codegen/` (C++/MicroPython emitters + `codegen/patterns/`), **`patterns/`** (23 declarative Structure Patterns, `PatternNameScope`, `config-normalizer.ts`, `guide-snippets.ts`), `code-profiles.ts`, `selftest.ts` & `selftest-micropython.ts`, `document.ts` & `persistence.ts` (`.kcomp.json` & `#cfg=`). | Sketch templates, structure patterns, wire routing, persistence schema, L0 self-test generation. |
 | **`src/store/`** | `projectStore` (single-pass `DerivedWorkspace` computation), `appBus` (typed event & command bus), `settingsStore` (skill presets + local-only compile server profiles in `localStorage`), `uiSessionStore`, `nodes.ts` (multi-node foundation). | Reactive state, feature flags, or cross-module bus events. |

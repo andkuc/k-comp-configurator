@@ -7,7 +7,7 @@ import { CATALOG } from '../catalog';
 import { addCodeBlock } from '../core/code-blocks';
 import { addComponent } from '../core/hardware';
 import { state, getActiveOnboardDefs } from '../core/state';
-import { initI18n } from '../i18n';
+import { initI18n, setLocaleAsync } from '../i18n';
 import {
   DeviceSessionController,
   SimulatorTransport,
@@ -581,5 +581,53 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     expect(stage4.querySelector<HTMLSelectElement>('#devResetModeSelect')!.classList.contains('hidden')).toBe(false);
     expect(stage4.querySelector<HTMLButtonElement>('#btnDevPairHid')!.classList.contains('hidden')).toBe(true);
     expect(stage4.querySelector<HTMLElement>('#devAutoResetInfo')!.textContent).toContain('DTR/RTS');
+  });
+
+  it('re-renders topbar workspace switcher and mounted Device Workspace shell/plotter/modal immediately on live locale change (no F5)', async () => {
+    try {
+      await setLocaleAsync('en');
+      initWorkspaceShell();
+      setActiveWorkspace('device');
+
+      const switcher = document.getElementById('workspaceSwitchSlot')!;
+      const stage = document.getElementById('workspaceStage')!;
+
+      // Initial English labels
+      expect(switcher.querySelector('[data-ws-id="device"] .ws-tab-lbl')?.textContent).toBe('Device');
+      expect(switcher.querySelector('[data-ws-id="program"] .ws-tab-lbl')?.textContent).toBe('Program');
+      expect(stage.querySelector('#btnDevSend')?.textContent).toBe('Send');
+      expect(stage.querySelector('#btnDevUploadOpts')?.textContent).toContain('Upload');
+
+      // Preserve user state across live language switch: send draft, plotter timebase, open flash-info modal
+      const sendInput = stage.querySelector<HTMLInputElement>('#devSendInput')!;
+      sendInput.value = 'status?';
+      const tbSel = stage.querySelector<HTMLSelectElement>('#devPlotTimebaseSel')!;
+      tbSel.value = '30s';
+      tbSel.dispatchEvent(new Event('change'));
+      stage.querySelector<HTMLButtonElement>('#btnDevUploadOpts')!.click();
+      stage.querySelector<HTMLButtonElement>('#btnDevFlashInfo')!.click();
+      expect(stage.querySelector('#devFlashInfoModal')?.classList.contains('hidden')).toBe(false);
+
+      // Switch EN -> DE without reloading
+      await setLocaleAsync('de');
+
+      expect(switcher.querySelector('[data-ws-id="device"] .ws-tab-lbl')?.textContent).toBe('Gerät');
+      expect(switcher.querySelector('[data-ws-id="program"] .ws-tab-lbl')?.textContent).toBe('Programm');
+      expect(stage.querySelector('#btnDevSend')?.textContent).toBe('Senden');
+      expect(stage.querySelector('#btnDevConnect')?.textContent).toContain('USB verbinden');
+      expect(stage.querySelector('#btnDevUploadOpts')?.textContent).toContain('Upload');
+      expect(stage.querySelector('#devSendInput')?.getAttribute('placeholder')).toContain('Befehl');
+      expect(stage.querySelector<HTMLInputElement>('#devSendInput')?.value).toBe('status?');
+      expect(stage.querySelector<HTMLSelectElement>('#devPlotTimebaseSel')?.value).toBe('30s');
+      expect(stage.querySelector('#devFlashInfoModal')?.classList.contains('hidden')).toBe(false);
+      expect(stage.querySelector('#devFlashInfoTitle')?.textContent).toContain('Kompatibilität');
+
+      // Switch DE -> EN without reloading
+      await setLocaleAsync('en');
+      expect(switcher.querySelector('[data-ws-id="device"] .ws-tab-lbl')?.textContent).toBe('Device');
+      expect(stage.querySelector('#btnDevSend')?.textContent).toBe('Send');
+    } finally {
+      await setLocaleAsync('en');
+    }
   });
 });

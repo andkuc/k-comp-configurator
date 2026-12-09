@@ -94,8 +94,6 @@ export interface ComponentDef {
   viewBox?: [number, number] | number[];
   pinAnchors?: Record<string, [number, number] | { x: number; y: number }>;
   docUrl?: string;
-  docKeywords?: string[];
-  docExclude?: string[];
   studentInfo?: Record<string, any>;
   accessories?: Array<Record<string, any>>;
   [key: string]: any;
@@ -119,9 +117,6 @@ export interface PresetDef {
 
 export interface CatalogData {
   version: string;
-  docsRepoApi?: string;
-  docsRepoBlobBase?: string;
-  docsRepoTreeApi?: string;
   components: ComponentDef[];
   presets: PresetDef[];
 }

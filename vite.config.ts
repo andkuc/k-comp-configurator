@@ -1,9 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { copyFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+const PKG_VERSION: string = (
+  JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8')) as { version: string }
+).version;
 
 function buildOptionalDevAiProxy(rawTarget: string | undefined) {
   const trimmed = (rawTarget || '').trim();
@@ -51,6 +55,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    define: {
+      __APP_VERSION__: JSON.stringify(PKG_VERSION)
+    },
     plugins: [copyRootLegalFiles()],
     ...(proxy ? { server: { proxy } } : {}),
     build: {

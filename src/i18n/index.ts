@@ -172,9 +172,33 @@ export async function setLocaleAsync(code: string, notify = true): Promise<boole
   return true;
 }
 
+function getFallbackLocaleDef(): LocaleDefinition {
+  return registry.get(FALLBACK_LOCALE) || en;
+}
+
+function pickNonEmptyString(...values: unknown[]): string | null {
+  for (const v of values) {
+    if (typeof v === 'string' && v.trim().length > 0) return v;
+  }
+  return null;
+}
+
+function mergeDefinedRecord(
+  target: Record<string, any>,
+  source: Record<string, any> | null | undefined
+): void {
+  if (!source || typeof source !== 'object') return;
+  for (const [k, v] of Object.entries(source)) {
+    if (v === undefined || v === null) continue;
+    if (typeof v === 'string' && v.trim().length === 0) continue;
+    if (Array.isArray(v) && v.length === 0) continue;
+    target[k] = v;
+  }
+}
+
 export function t(key: string, params: Record<string, unknown> | null = null): string {
   const active = getLocaleDef(currentCode);
-  const fallback = registry.get(FALLBACK_LOCALE) || en;
+  const fallback = getFallbackLocaleDef();
   let raw = (active && active.strings && active.strings[key] !== undefined)
     ? active.strings[key]
     : (fallback && fallback.strings && fallback.strings[key] !== undefined ? fallback.strings[key] : key);
@@ -189,32 +213,48 @@ export function t(key: string, params: Record<string, unknown> | null = null): s
 
 export function tComp(def: Record<string, any> | null | undefined, field: string): string {
   if (!def) return '';
-  if (def.i18n && def.i18n[currentCode] && def.i18n[currentCode][field] !== undefined) {
-    return String(def.i18n[currentCode][field]);
-  }
   const active = getLocaleDef(currentCode);
-  if (active && active.components && active.components[def.id] && active.components[def.id][field] !== undefined) {
-    return String(active.components[def.id][field]);
-  }
-  return def[field] ? String(def[field]) : '';
+  const fallback = getFallbackLocaleDef();
+  return (
+    pickNonEmptyString(
+      def.i18n?.[currentCode]?.[field],
+      active?.components?.[def.id]?.[field],
+      def.i18n?.[FALLBACK_LOCALE]?.[field],
+      fallback?.components?.[def.id]?.[field],
+      def[field]
+    ) ?? ''
+  );
 }
 
 export function tCompInfo(def: Record<string, any> | null | undefined): Record<string, any> {
   if (!def) return {};
-  const base = def.studentInfo || {};
-  const inline = (def.i18n && def.i18n[currentCode] && def.i18n[currentCode].studentInfo) || {};
   const active = getLocaleDef(currentCode);
-  const dictInfo = (active && active.components && active.components[def.id] && active.components[def.id].studentInfo) || {};
-  return { ...base, ...dictInfo, ...inline };
+  const fallback = getFallbackLocaleDef();
+  const merged: Record<string, any> = { ...(def.studentInfo || {}) };
+  mergeDefinedRecord(merged, fallback?.components?.[def.id]?.studentInfo);
+  mergeDefinedRecord(merged, def.i18n?.[FALLBACK_LOCALE]?.studentInfo);
+  mergeDefinedRecord(merged, active?.components?.[def.id]?.studentInfo);
+  mergeDefinedRecord(merged, def.i18n?.[currentCode]?.studentInfo);
+  return merged;
 }
 
 export function tDipName(dip: Pick<DipSwitchSpec, 'id' | 'name'> | null | undefined, shortMode = false): string {
   if (!dip) return '';
   const active = getLocaleDef(currentCode);
-  const dipMap = (active as Record<string, any>).dipNames as Record<number, { name: string; short?: string }> | undefined;
-  const entry = dipMap ? dipMap[dip.id] : undefined;
-  if (entry) return shortMode ? (entry.short || entry.name) : entry.name;
-  return shortMode ? String(dip.name || '').split(' ')[0] : (dip.name || '');
+  const fallback = getFallbackLocaleDef();
+  const activeEntry = (active as Record<string, any>).dipNames?.[dip.id] as { name?: string; short?: string } | undefined;
+  const fallbackEntry = (fallback as Record<string, any>).dipNames?.[dip.id] as { name?: string; short?: string } | undefined;
+  if (shortMode) {
+    return (
+      pickNonEmptyString(
+        activeEntry?.short,
+        activeEntry?.name,
+        fallbackEntry?.short,
+        fallbackEntry?.name
+      ) ?? String(dip.name || '').split(' ')[0]
+    );
+  }
+  return pickNonEmptyString(activeEntry?.name, fallbackEntry?.name) ?? (dip.name || '');
 }
 
 export function tBlockedPin(bpId: string, longMode = false): string {
@@ -227,20 +267,39 @@ export function tBlockedPin(bpId: string, longMode = false): string {
 export function tOnboard(ob: Record<string, any> | null | undefined, field: string): string {
   if (!ob) return '';
   const active = getLocaleDef(currentCode);
-  if (active && active.onboard && active.onboard[ob.id] && active.onboard[ob.id][field] !== undefined) {
-    return active.onboard[ob.id][field];
-  }
-  return String(ob[field] || ob.name || '');
+  const fallback = getFallbackLocaleDef();
+  const direct = pickNonEmptyString(
+    ob.i18n?.[currentCode]?.[field],
+    active?.onboard?.[ob.id]?.[field],
+    ob.i18n?.[FALLBACK_LOCALE]?.[field],
+    fallback?.onboard?.[ob.id]?.[field],
+    ob[field]
+  );
+  if (direct !== null) return direct;
+  return (
+    pickNonEmptyString(
+      ob.i18n?.[currentCode]?.name,
+      active?.onboard?.[ob.id]?.name,
+      ob.i18n?.[FALLBACK_LOCALE]?.name,
+      fallback?.onboard?.[ob.id]?.name,
+      ob.name
+    ) ?? ''
+  );
 }
 
 export function tPreset(preset: Record<string, any> | null | undefined, field = 'name'): string {
   if (!preset) return '';
   const active = getLocaleDef(currentCode);
-  const entry = active?.presets?.[preset.id] as Record<string, string | undefined> | undefined;
-  if (entry && entry[field] !== undefined) {
-    return entry[field] as string;
-  }
-  return String(preset[field] || '');
+  const fallback = getFallbackLocaleDef();
+  return (
+    pickNonEmptyString(
+      preset.i18n?.[currentCode]?.[field],
+      (active?.presets?.[preset.id] as Record<string, unknown> | undefined)?.[field],
+      preset.i18n?.[FALLBACK_LOCALE]?.[field],
+      (fallback?.presets?.[preset.id] as Record<string, unknown> | undefined)?.[field],
+      preset[field]
+    ) ?? ''
+  );
 }
 
 export function tCategory(rawName: string): string {

@@ -453,7 +453,6 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
   it('keeps pure headless domain modules completely free of document.* DOM access', () => {
     const ROOT = process.cwd();
     const headlessFiles = [
-      'src/catalog/manifest.ts',
       'src/catalog/driver-pack-validator.ts',
       'src/catalog/driver-pack-registry.ts',
       'src/core/breadboard.ts',
@@ -490,7 +489,6 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
       'src/core/codegen/patterns/python/signal-safety.ts',
       'src/core/codegen/patterns/python/hw-context.ts',
       'src/core/codegen/registry.ts',
-      'src/core/docs-discovery.ts',
       'src/core/document.ts',
       'src/core/persistence.ts',
       'src/core/state.ts',

@@ -9,8 +9,9 @@ import { hasBlockType } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
 import { getCachedLibraryApi, loadLibraryApiData } from '../catalog/lazy-data';
 import {
-  KCOMP_AVR_V2_PACK, getCachedDriverPackL10n, getDriverById, getDriverForComponent,
-  getDriverPackForProfile, loadDriverPackL10n, resolveDriverPdfLink
+  KCOMP_AVR_V2_PACK, getDriverById, getDriverForComponent,
+  getDriverPackForProfile, getLocalizedDriverEntry, isDriverPackL10nLoaded,
+  loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
 import { getActiveBoard } from '../boards';
 import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
@@ -53,8 +54,7 @@ function resolvePackApiEntry(compKey: string, board: BoardProfile, profileId: Co
     driver = getDriverById('oled_paged', pack.packId) ?? driver;
   }
   if (!driver) return null;
-  const l10n = getCachedDriverPackL10n(pack.packId, lang);
-  const drvL10n = l10n?.drivers?.[driver.driverId];
+  const drvL10n = getLocalizedDriverEntry(pack.packId, driver.driverId, lang);
 
   const functions = (driver.api?.functions || []).map((fn) => {
     const fnDoc = drvL10n?.apiDocs?.[fn.name];
@@ -369,7 +369,7 @@ export function renderApiBrowserUI() {
   const activePack = getDriverPackForProfile(activeProfile, activeBoard.mcu)
     || (activeProfile === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
   const activeLoc = getLocale();
-  const needsPackL10n = Boolean(activePack && !getCachedDriverPackL10n(activePack.packId, activeLoc));
+  const needsPackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, activeLoc));
 
   if (!getCachedLibraryApi() || needsPackL10n) {
     drawer.innerHTML = `<div class="api-empty" style="padding:14px;">${escapeHtml(t('common.loading'))}</div>`;
@@ -447,10 +447,9 @@ export function renderApiBrowserUI() {
             ${includeStmt
               ? `<button type="button" class="api-hdr-chip" data-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(e.header)}&gt;</span></button>`
               : `<span class="api-hdr-plain">${escapeHtml(e.header)}</span>`}
-            ${(() => {
-              const doc = e.pdfLink || state.repoDocsMap.get(e.key);
-              return doc ? `<a class="api-pdf-link" href="${escapeHtml(doc.url)}" target="_blank" rel="noopener" title="${escapeHtml(t('info.docsOpenTitle', { file: doc.filename }))}" aria-label="${escapeHtml(doc.filename)}">📄</a>` : '';
-            })()}
+            ${e.pdfLink
+              ? `<a class="api-pdf-link" href="${escapeHtml(e.pdfLink.url)}" target="_blank" rel="noopener" title="${escapeHtml(t('info.docsOpenTitle', { file: e.pdfLink.filename }))}" aria-label="${escapeHtml(e.pdfLink.filename)}">📄</a>`
+              : ''}
             ${buildLoopCadenceBadgeHtml(e.loopContract)}
             ${(() => {
               const curBoard = getActiveBoard();

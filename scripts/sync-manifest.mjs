@@ -146,34 +146,6 @@ async function main() {
   const lockText = `${JSON.stringify(lockPayload, null, 2)}\n`;
   writeFileSync(join(outDir, 'pack-lock.json'), lockText, 'utf8');
 
-  // Optionally keep legacy kcomp-manifest.json synchronized from the same ref/local checkout
-  try {
-    let legacyText = null;
-    if (opts.localDir) {
-      const legacyPath = resolve(opts.localDir, 'kcomp-manifest.json');
-      if (existsSync(legacyPath)) legacyText = readFileSync(legacyPath, 'utf8');
-    } else {
-      const relManifestUrl = `https://github.com/${opts.repo}/releases/download/${encodeURIComponent(opts.ref)}/kcomp-manifest.json`;
-      try {
-        legacyText = await fetchText(relManifestUrl);
-      } catch (_) {
-        const rawManifestUrl = `https://raw.githubusercontent.com/${opts.repo}/${encodeURIComponent(opts.ref)}/kcomp-manifest.json`;
-        legacyText = await fetchText(rawManifestUrl);
-      }
-    }
-    if (legacyText) {
-      const parsedLegacy = JSON.parse(legacyText);
-      writeFileSync(
-        resolve(process.cwd(), 'src', 'catalog', 'kcomp-manifest.json'),
-        `${JSON.stringify(parsedLegacy, null, 2)}\n`,
-        'utf8'
-      );
-      console.log(`Updated src/catalog/kcomp-manifest.json (${parsedLegacy.module_count} entries).`);
-    }
-  } catch (err) {
-    console.warn(`Note: skipped optional kcomp-manifest.json sync (${err instanceof Error ? err.message : String(err)})`);
-  }
-
   console.log(`Synced ${coreJson.packId} v${coreJson.packVersion} (${coreJson.drivers.length} drivers, locales: ${coreJson.locales.join(', ')}) -> ${outDir}`);
 }
 

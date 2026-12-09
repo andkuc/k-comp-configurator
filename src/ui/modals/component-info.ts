@@ -12,10 +12,11 @@ import { badgeClass } from '../inspector';
 import { getCachedComponentGuides, getCachedLibraryApi, loadComponentGuides, loadLibraryApiData } from '../../catalog/lazy-data';
 import {
   KCOMP_AVR_V2_PACK,
-  getCachedDriverPackL10n,
   getCachedPhysicsGuide,
   getDriverForComponent,
   getDriverPackForProfile,
+  getLocalizedDriverEntry,
+  isDriverPackL10nLoaded,
   loadDriverPackL10n,
   resolveDriverPdfLink
 } from '../../catalog';
@@ -26,7 +27,7 @@ import type { BoardProfile, ComponentDef, ComponentPinSpec } from '../../types';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 import { openOnboardInfo } from './onboard-info';
 
-export function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
+function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
   if (!def) return;
   const docLink = $('#infoModalDocLink');
   if (!docLink) return;
@@ -35,15 +36,14 @@ export function updateInfoModalDocLink(def: ComponentDef | null | undefined): vo
   const activePack = getDriverPackForProfile(profileId, board.mcu);
   const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu) : null;
   const packPdf = activePack && activeDriver ? resolveDriverPdfLink(activePack, activeDriver, getLocale()) : null;
-  const matchedPdf = packPdf || state.repoDocsMap.get(def.id);
-  if (matchedPdf) {
-    docLink.href = matchedPdf.url;
-    docLink.textContent = `📄 ${matchedPdf.filename} ↗`;
-    docLink.title = t('info.docsOpenTitle', { file: matchedPdf.filename });
+  if (packPdf) {
+    docLink.href = packPdf.url;
+    docLink.textContent = `📄 ${packPdf.filename} ↗`;
+    docLink.title = t('info.docsOpenTitle', { file: packPdf.filename });
     docLink.className = 'btn btn-primary btn-sm';
   } else {
     docLink.href = def.docUrl || 'https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation';
-    docLink.textContent = state.repoDocsLoaded ? t('info.docsFolder') : t('info.docsChecking');
+    docLink.textContent = t('info.docsFolder');
     docLink.title = t('info.docsFolderTitle');
     docLink.className = 'btn btn-ghost btn-sm';
   }
@@ -271,8 +271,8 @@ export function openComponentInfo(compId: string): void {
 
   const cachedGuides = getCachedComponentGuides();
   const cachedApi = getCachedLibraryApi();
-  const needsActivePackL10n = Boolean(activePack && !getCachedDriverPackL10n(activePack.packId, lang));
-  const needsCanonicalPhysics = !getCachedDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang);
+  const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
+  const needsCanonicalPhysics = !isDriverPackL10nLoaded(KCOMP_AVR_V2_PACK.packId, lang);
 
   if (!cachedGuides || !cachedApi || needsActivePackL10n || needsCanonicalPhysics) {
     state.openInfoCompId = def.id;
@@ -289,8 +289,7 @@ export function openComponentInfo(compId: string): void {
   const info = tCompInfo(def);
   const legacyGuide = cachedGuides ? (cachedGuides[def.id] || null) : null;
   const physicsGuide = getCachedPhysicsGuide(def.id, lang, activePack?.packId);
-  const activeL10n = activePack ? getCachedDriverPackL10n(activePack.packId, lang) : null;
-  const driverL10n = activeDriver && activeL10n ? activeL10n.drivers[activeDriver.driverId] || null : null;
+  const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, lang) : null;
 
   const guide = physicsGuide
     ? {

@@ -5,10 +5,11 @@ import { getActiveBoard } from '../../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
-  getCachedDriverPackL10n,
   getCachedPhysicsGuide,
   getDriverForComponent,
   getDriverPackForProfile,
+  getLocalizedDriverEntry,
+  isDriverPackL10nLoaded,
   loadDriverPackL10n,
   resolveDriverPdfLink
 } from '../../catalog';
@@ -193,8 +194,8 @@ export function openOnboardInfo(obId: string): boolean {
   }
 
   const cachedApi = getCachedLibraryApi();
-  const needsActivePackL10n = Boolean(activePack && !getCachedDriverPackL10n(activePack.packId, lang));
-  const needsCanonicalPhysics = !getCachedDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang);
+  const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
+  const needsCanonicalPhysics = !isDriverPackL10nLoaded(KCOMP_AVR_V2_PACK.packId, lang);
   if (!cachedApi || needsActivePackL10n || needsCanonicalPhysics) {
     state.openInfoCompId = obId;
     const loaders: Array<Promise<unknown>> = [loadLibraryApiData()];
@@ -217,8 +218,7 @@ export function openOnboardInfo(obId: string): boolean {
     : (ob?.id === 'onboard_oled' ? (state.oledPaged ? 136 : 1030) : (ob?.sram || 0));
 
   const physicsGuide = getCachedPhysicsGuide(obId, lang, activePack?.packId);
-  const activeL10n = activePack ? getCachedDriverPackL10n(activePack.packId, lang) : null;
-  const driverL10n = activeDriver && activeL10n ? activeL10n.drivers[activeDriver.driverId] || null : null;
+  const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, lang) : null;
 
   $('#infoModalTitle')!.textContent = title;
   $('#infoModalModel')!.textContent = `${board.shortName} · ${t('onboard.label')}${pinInfo ? ` (${pinInfo})` : ''}`;

@@ -235,7 +235,6 @@ const locale: LocaleDefinition = {
     'info.noLibComment': '// No external library needed — uses direct K-Comp GPIO / analogRead()',
     'info.maxPerBoard': 'Max {max} per board: {reason}',
     'info.docsFolder': 'Module Docs Folder ↗',
-    'info.docsChecking': 'Checking PDF Docs…',
     'info.docsOpenTitle': 'Open direct PDF documentation: {file}',
     'info.docsFolderTitle': 'No dedicated PDF found yet — opens docs/ModuleDocumentation on GitHub',
     'info.btnAdd': '+ Add to Board',

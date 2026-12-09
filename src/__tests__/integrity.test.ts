@@ -2,29 +2,55 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Automated Repository Data, Board Profile, SVG & Locale Integrity Suite
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BOARDS, KCOMP_V2_BOARD } from '../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
+  listDriverPacks,
   validateDriverPackCore,
   validateDriverPackL10n
 } from '../catalog';
-import {
-  KCOMP_DRIVER_MODULES,
-  KCOMP_EXAMPLE_COLLECTIONS,
-  KCOMP_MANIFEST,
-  KCOMP_VALID_HEADERS
-} from '../catalog/manifest';
 import { LIBRARY_API } from '../catalog/library-api-data';
 import { COMPONENT_GUIDES } from '../catalog/component-guide-data';
+import { APP_VERSION, ASSET_VERSION } from '../core/constants';
 import en from '../i18n/en';
 import de from '../i18n/de';
 import sq from '../i18n/sq';
 
 const PUBLIC_DIR = resolve(process.cwd(), 'public');
+
+const SVG_XSS_CHECKS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+  { label: 'SVG <filter> element', pattern: /<\s*filter\b/i },
+  { label: 'policy-forbidden term (Arduino/SPI)', pattern: /\b(?:Arduino|SPI)\b/i },
+  { label: 'unsafe <script> or active embedded element', pattern: /<\s*(?:script|iframe|object|embed|foreignobject)\b/i },
+  { label: 'inline event handler (on*=)', pattern: /\bon[a-z]+\s*=/i },
+  { label: 'javascript: URI', pattern: /javascript\s*:/i }
+];
+
+function findSvgSecurityIssues(svgRaw: string): string[] {
+  return SVG_XSS_CHECKS.filter(({ pattern }) => pattern.test(svgRaw)).map(({ label }) => label);
+}
+
+function assertSafeSvg(svgRaw: string, assetLabel: string): void {
+  const issues = findSvgSecurityIssues(svgRaw);
+  expect(issues, `SVG security/hygiene violation(s) in ${assetLabel}: ${issues.join(', ')}`).toEqual([]);
+}
+
+function walkFilesByExt(dir: string, exts: ReadonlyArray<string>, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkFilesByExt(full, exts, out);
+    } else if (exts.some((ext) => entry.name.endsWith(ext))) {
+      out.push(full);
+    }
+  }
+  return out.sort();
+}
 
 describe('Catalog & SVG Asset Integrity', () => {
   it('every external component has an existing Inkscape-safe SVG (zero <filter>, zero Arduino/SPI), valid viewBox & pinAnchors', () => {
@@ -43,8 +69,7 @@ describe('Catalog & SVG Asset Integrity', () => {
       expect(existsSync(svgPath), `Missing SVG file: ${comp.svgFile}`).toBe(true);
 
       const svgRaw = readFileSync(svgPath, 'utf-8');
-      expect(svgRaw.toLowerCase()).not.toContain('<filter');
-      expect(svgRaw).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+      assertSafeSvg(svgRaw, comp.svgFile);
 
       expect(Array.isArray(comp.viewBox)).toBe(true);
       expect((comp.viewBox as number[]).length).toBe(2);
@@ -71,6 +96,21 @@ describe('Catalog & SVG Asset Integrity', () => {
       expect(packPhysicsIds.has(key), `Redundant duplicate "${key}" in component-guide-data.ts (already in DriverPack)`).toBe(false);
     }
   });
+
+  it('enforces SVG XSS security (<script>, on*=, javascript:) across all public/assets SVGs', () => {
+    // Self-check that the scanner reliably catches malicious SVG payloads
+    expect(findSvgSecurityIssues('<svg><script>alert(1)</script></svg>').length).toBeGreaterThan(0);
+    expect(findSvgSecurityIssues('<svg onload="alert(1)"></svg>').length).toBeGreaterThan(0);
+    expect(findSvgSecurityIssues('<svg><a href="javascript:alert(1)">x</a></svg>').length).toBeGreaterThan(0);
+    expect(findSvgSecurityIssues('<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')).toEqual([]);
+
+    const allSvgs = walkFilesByExt(resolve(PUBLIC_DIR, 'assets'), ['.svg']);
+    expect(allSvgs.length).toBeGreaterThanOrEqual(50);
+    for (const svgPath of allSvgs) {
+      const rel = relative(process.cwd(), svgPath).replaceAll('\\', '/');
+      assertSafeSvg(readFileSync(svgPath, 'utf-8'), rel);
+    }
+  });
 });
 
 describe('Board Profiles & Mechanical Geometry Integrity', () => {
@@ -82,8 +122,7 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
       const svgPath = resolve(PUBLIC_DIR, b.svgAsset);
       expect(existsSync(svgPath), `Missing board SVG: ${b.svgAsset}`).toBe(true);
       const svgRaw = readFileSync(svgPath, 'utf-8');
-      expect(svgRaw.toLowerCase()).not.toContain('<filter');
-      expect(svgRaw).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+      assertSafeSvg(svgRaw, b.svgAsset);
 
       for (const pinList of Object.values(b.powerPinPriority)) {
         for (const pinId of pinList) {
@@ -203,18 +242,33 @@ describe('i18n Locale Parity & Policy Compliance', () => {
   });
 });
 
-describe('K-Comp v2 Library Manifest Sync Gate (kcomp-manifest.json)', () => {
-  it('filters out all ex_* example containers and validates every generated kcomp_*.h include across catalog, boards & API data', () => {
-    expect(KCOMP_MANIFEST.schema_version).toBe('2.0.0');
-    expect(KCOMP_DRIVER_MODULES.length).toBe(40);
-    expect(KCOMP_EXAMPLE_COLLECTIONS.length).toBe(9);
-    expect(KCOMP_DRIVER_MODULES.every((m) => !m.id.startsWith('ex_') && m.domain_code !== '99')).toBe(true);
+describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
+  it('validates every generated kcomp_*.h include across catalog, boards, API fallbacks & DriverPacks directly against registered DriverPacks', () => {
+    const packs = listDriverPacks();
+    expect(packs.length).toBeGreaterThanOrEqual(1);
+
+    const validPackHeaders = new Set<string>();
+    for (const pack of packs) {
+      for (const drv of pack.drivers) {
+        if (drv.entrypoint.startsWith('kcomp_')) {
+          expect(drv.entrypoint, `Driver header must be lowercase: ${drv.entrypoint}`).toMatch(/^kcomp_[a-z0-9_]+\.h$/);
+        }
+        validPackHeaders.add(drv.entrypoint);
+        for (const variant of Object.values(drv.variants || {})) {
+          if (variant.entrypoint.startsWith('kcomp_')) {
+            expect(variant.entrypoint, `Variant header must be lowercase: ${variant.entrypoint}`).toMatch(/^kcomp_[a-z0-9_]+\.h$/);
+          }
+          validPackHeaders.add(variant.entrypoint);
+        }
+      }
+    }
+    expect(validPackHeaders.size).toBeGreaterThanOrEqual(39);
 
     for (const comp of CATALOG.components) {
       for (const inc of comp.code?.includes || []) {
         const m = inc.match(/<(kcomp_[A-Za-z0-9_]+\.h)>/);
         if (m) {
-          expect(KCOMP_VALID_HEADERS.has(m[1]), `Unknown or wrong-case header "${m[1]}" in components.json (${comp.id})`).toBe(true);
+          expect(validPackHeaders.has(m[1]), `Unknown or wrong-case header "${m[1]}" in components.json (${comp.id})`).toBe(true);
         }
       }
     }
@@ -229,7 +283,7 @@ describe('K-Comp v2 Library Manifest Sync Gate (kcomp-manifest.json)', () => {
         for (const inc of allIncs) {
           const m = inc.match(/<(kcomp_[A-Za-z0-9_]+\.h)>/);
           if (m) {
-            expect(KCOMP_VALID_HEADERS.has(m[1]), `Unknown onboard header "${m[1]}" in ${board.id}.${ob.id}`).toBe(true);
+            expect(validPackHeaders.has(m[1]), `Unknown onboard header "${m[1]}" in ${board.id}.${ob.id}`).toBe(true);
           }
         }
       }
@@ -238,11 +292,48 @@ describe('K-Comp v2 Library Manifest Sync Gate (kcomp-manifest.json)', () => {
     for (const [key, entry] of Object.entries(LIBRARY_API)) {
       const m = entry.header.match(/^(kcomp_[A-Za-z0-9_]+\.h)/);
       if (m) {
-        expect(KCOMP_VALID_HEADERS.has(m[1]), `Unknown LIBRARY_API header "${m[1]}" for ${key}`).toBe(true);
+        expect(validPackHeaders.has(m[1]), `Unknown LIBRARY_API header "${m[1]}" for ${key}`).toBe(true);
       }
       if (entry.headerPaged) {
-        expect(KCOMP_VALID_HEADERS.has(entry.headerPaged), `Unknown headerPaged "${entry.headerPaged}" for ${key}`).toBe(true);
+        expect(validPackHeaders.has(entry.headerPaged), `Unknown headerPaged "${entry.headerPaged}" for ${key}`).toBe(true);
       }
+    }
+
+    for (const pack of packs) {
+      for (const drv of pack.drivers) {
+        for (const tpl of Object.values(drv.codeTemplates || {})) {
+          for (const inc of tpl.includes || []) {
+            const m = inc.match(/<(kcomp_[A-Za-z0-9_]+\.h)>/);
+            if (m) {
+              expect(validPackHeaders.has(m[1]), `Unknown codeTemplates header "${m[1]}" in ${pack.packId}.${drv.driverId}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('retires legacy manifest/scraper files, enforces zero runtime GitHub API calls & injects version from package.json', () => {
+    expect(existsSync(resolve(process.cwd(), 'src/catalog/kcomp-manifest.json'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/catalog/manifest.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/core/docs-discovery.ts'))).toBe(false);
+
+    const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8')) as { version: string };
+    expect(APP_VERSION).toBe(pkg.version);
+    expect(ASSET_VERSION).toBe(pkg.version);
+    const constantsSrc = readFileSync(resolve(process.cwd(), 'src/core/constants.ts'), 'utf-8');
+    expect(constantsSrc).toContain('__APP_VERSION__');
+    expect(constantsSrc).not.toMatch(/APP_VERSION\s*=\s*['"][0-9]+\.[0-9]+\.[0-9]+/);
+
+    const runtimeFiles = walkFilesByExt(resolve(process.cwd(), 'src'), ['.ts', '.json']).filter(
+      (f) => !relative(process.cwd(), f).replaceAll('\\', '/').startsWith('src/__tests__/')
+    );
+    for (const f of runtimeFiles) {
+      const rel = relative(process.cwd(), f).replaceAll('\\', '/');
+      if (rel.startsWith('src/catalog/packs/')) continue;
+      const content = readFileSync(f, 'utf-8');
+      expect(content, `Unexpected runtime GitHub API reference in ${rel}`).not.toContain('api.github.com');
+      expect(content, `Unexpected docs-discovery reference in ${rel}`).not.toContain('docs-discovery');
     }
   });
 });

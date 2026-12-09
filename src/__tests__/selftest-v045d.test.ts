@@ -235,12 +235,13 @@ describe('Device Workspace Self-Test UI, Demo Simulator SCAN/ACT & Release 0.4.5
     expect(deviceSession.getSnapshot().latestSelfTestFrame?.act).toBe(true);
   });
 
-  it('keeps selftest modules 100% DOM-free and bumps release constants cleanly to 0.4.5', () => {
+  it('keeps selftest modules 100% DOM-free and injects APP_VERSION / ASSET_VERSION directly from package.json', () => {
     const coreCode = readFileSync(resolve(process.cwd(), 'src/core/selftest.ts'), 'utf-8');
     const runnerCode = readFileSync(resolve(process.cwd(), 'src/services/selftest-runner.ts'), 'utf-8');
+    const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8')) as { version: string };
     expect(coreCode).not.toMatch(/\bdocument\./);
     expect(runnerCode).not.toMatch(/\bdocument\./);
-    expect(APP_VERSION).toBe('0.4.5');
-    expect(ASSET_VERSION).toBe('0.4.5');
+    expect(APP_VERSION).toBe(pkg.version);
+    expect(ASSET_VERSION).toBe(pkg.version);
   });
 });

@@ -11,6 +11,8 @@ import {
   getCachedPhysicsGuide,
   getDriverForComponent,
   getDriverPackForProfile,
+  getLocalizedDriverEntry,
+  isDriverPackL10nLoaded,
   loadDriverPackL10n,
   registerDriverPack,
   resetDriverPackRegistry,
@@ -34,7 +36,16 @@ import {
   reassignComponentPin
 } from '../core/hardware';
 import { state, getActiveOnboardDefs } from '../core/state';
-import { initI18n } from '../i18n';
+import {
+  initI18n,
+  registerLocale,
+  setLocale,
+  tComp,
+  tCompInfo,
+  tDipName,
+  tOnboard,
+  tPreset
+} from '../i18n';
 import {
   DRIVER_PACK_CORE_SCHEMA,
   DRIVER_PACK_L10N_SCHEMA,
@@ -828,5 +839,139 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
     const kyExecCalls = sketch.split('\n').filter((l) => !l.trim().startsWith('//') && l.includes('updateKY039('));
     expect(kyExecCalls).toHaveLength(1);
     expect(kyExecCalls[0]).toContain('KY039Data hb = updateKY039();');
+  });
+
+  it('enforces automatic English (en) fallback across Board, Module, and DriverPack translations (#44)', async () => {
+    // 1. DriverPack EN fallback: partial DE bundle + EN-only pack + EN->DE reload detection
+    const enL10n = makePilotL10n('en');
+    const partialDeL10n: DriverPackL10n = {
+      schema: DRIVER_PACK_L10N_SCHEMA,
+      packId: KCOMP_AVR_V2_PILOT_CORE.packId,
+      locale: 'de',
+      physics: {},
+      drivers: {
+        bmp280: {
+          title: 'BMP280 Barometer (DE)',
+          summary: 'Deutscher Luftdruck-Treiber.',
+          apiDocs: {
+            initBMP280: { desc: 'Startet BMP280 auf I2C.' }
+            // getBMP280Temperature intentionally omitted -> must fall back to EN!
+          },
+          pitfalls: []
+        }
+        // ds18b20 & button_start intentionally omitted -> must fall back to EN!
+      }
+    };
+
+    expect(validateDriverPackL10n(partialDeL10n, KCOMP_AVR_V2_PILOT_CORE, { allowPartialNonEn: true }).valid).toBe(true);
+    const partialEnL10n: DriverPackL10n = { ...partialDeL10n, locale: 'en' };
+    expect(validateDriverPackL10n(partialEnL10n, KCOMP_AVR_V2_PILOT_CORE, { allowPartialNonEn: true }).valid).toBe(false);
+
+    const enWithPhysics: DriverPackL10n = {
+      ...enL10n,
+      physics: {
+        bmp280: {
+          electrical: 'Piezo-resistive membrane (EN fallback).',
+          flowDir: 'in',
+          flow: ['Pressure', 'MCU']
+        }
+      }
+    };
+    const customPack: DriverPackCore = {
+      ...KCOMP_AVR_V2_PILOT_CORE,
+      packId: 'test-fallback-pack',
+      locales: ['en', 'de']
+    };
+    registerDriverPack(customPack, {
+      en: async () => ({ ...enWithPhysics, packId: customPack.packId }),
+      de: async () => ({ ...partialDeL10n, packId: customPack.packId })
+    });
+
+    // Loading EN first must NOT falsely mark DE as loaded!
+    expect(isDriverPackL10nLoaded(customPack.packId, 'en')).toBe(false);
+    await loadDriverPackL10n(customPack.packId, 'en');
+    expect(isDriverPackL10nLoaded(customPack.packId, 'en')).toBe(true);
+    expect(isDriverPackL10nLoaded(customPack.packId, 'de')).toBe(false);
+
+    // Loading DE loads both DE and EN; translated fields stay DE, missing fields/drivers/physics fall back to EN
+    await loadDriverPackL10n(customPack.packId, 'de');
+    expect(isDriverPackL10nLoaded(customPack.packId, 'de')).toBe(true);
+    expect(isDriverPackL10nLoaded(customPack.packId, 'sq')).toBe(true); // no sq loader -> EN ready
+
+    const bmpDe = getLocalizedDriverEntry(customPack.packId, 'bmp280', 'de');
+    expect(bmpDe?.title).toBe('BMP280 Barometer (DE)');
+    expect(bmpDe?.apiDocs.initBMP280?.desc).toBe('Startet BMP280 auf I2C.');
+    expect(bmpDe?.apiDocs.getBMP280Temperature?.desc).toContain('temperature');
+
+    const dsDe = getLocalizedDriverEntry(customPack.packId, 'ds18b20', 'de');
+    expect(dsDe?.title).toBe(enL10n.drivers.ds18b20.title);
+
+    const physDe = getCachedPhysicsGuide('bmp280', 'de', customPack.packId);
+    expect(physDe?.electrical).toContain('EN fallback');
+
+    const enOnlyPack: DriverPackCore = { ...customPack, packId: 'test-en-only-pack', locales: ['en'] };
+    const pdfFallback = resolveDriverPdfLink(
+      enOnlyPack,
+      { ...customPack.drivers[0], docRef: { slug: 'bmp280', pdfPath: 'dist/docs/bmp280/bmp280.{locale}.pdf' } },
+      'de'
+    );
+    expect(pdfFallback?.filename).toBe('bmp280.en.pdf');
+
+    // 2. Board & Module EN fallback for partial/missing locale
+    registerLocale({
+      code: 'fr',
+      label: 'FR',
+      nativeName: 'Français',
+      strings: {},
+      dipNames: {
+        2: { name: 'LED Rouge (~D5)' }
+      },
+      onboard: {
+        onboard_oled: { shortName: 'OLED FR' }
+      },
+      presets: {
+        env_station: { name: 'Station Météo' }
+      },
+      components: {
+        bmp280: {
+          friendlyName: 'Capteur Pression',
+          subtitle: '',
+          studentInfo: { whatItDoes: 'Mesure la pression.', ideas: [] }
+        }
+      }
+    });
+
+    try {
+      setLocale('fr', false);
+      const bmpDef = CATALOG.components.find((c) => c.id === 'bmp280')!;
+      const ahtDef = CATALOG.components.find((c) => c.id === 'aht10')!;
+      const oledOb = KCOMP_V2_BOARD.onboardPeripherals.find((o) => o.id === 'onboard_oled')!;
+      const ledOb = KCOMP_V2_BOARD.onboardPeripherals.find((o) => o.id === 'onboard_led')!;
+      const dip2 = KCOMP_V2_BOARD.dipSwitches.find((d) => d.id === 2)!;
+      const dip3 = KCOMP_V2_BOARD.dipSwitches.find((d) => d.id === 3)!;
+      const envPreset = CATALOG.presets.find((p) => p.id === 'env_station')!;
+      const iotPreset = CATALOG.presets.find((p) => p.id === 'esp32_iot_starter')!;
+
+      // Module translation + EN fallback for empty/missing fields
+      expect(tComp(bmpDef, 'friendlyName')).toBe('Capteur Pression');
+      expect(tComp(bmpDef, 'subtitle')).toBe(bmpDef.subtitle);
+      expect(tComp(ahtDef, 'friendlyName')).toBe(ahtDef.friendlyName);
+      const bmpInfo = tCompInfo(bmpDef);
+      expect(bmpInfo.whatItDoes).toBe('Mesure la pression.');
+      expect(Array.isArray(bmpInfo.ideas) && bmpInfo.ideas.length > 0).toBe(true);
+
+      // Board DIP, onboard & preset translation + EN fallback
+      expect(tDipName(dip2, false)).toBe('LED Rouge (~D5)');
+      expect(tDipName(dip3, false)).toBe('Potentiometer (A0)');
+      expect(tDipName(dip3, true)).toBe('Pot');
+      expect(tOnboard(oledOb, 'shortName')).toBe('OLED FR');
+      expect(tOnboard(oledOb, 'name')).toBe(oledOb.name);
+      expect(tOnboard(ledOb, 'name')).toBe(ledOb.name);
+      expect(tPreset(envPreset, 'name')).toBe('Station Météo');
+      expect(tPreset(envPreset, 'description')).toBe(envPreset.description);
+      expect(tPreset(iotPreset, 'name')).toBe('IoT Sensor Node (BMI160 + AHT10 + GPS)');
+    } finally {
+      setLocale('en', false);
+    }
   });
 });

@@ -119,6 +119,7 @@ export function createAiDrawer(): AiDrawerController {
 
   function render(): void {
     if (!rootEl || !openState) return;
+    rootEl.setAttribute('aria-label', t('ai.drawerTitle'));
     const snap = aiStore.get();
     const profile = aiStore.getActiveProfile();
     const packet = collectLiveAiContextPacket();

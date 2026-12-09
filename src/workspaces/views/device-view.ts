@@ -222,7 +222,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     }
   }
 
-  function renderShell(derived: DerivedWorkspace): void {
+  function renderShell(derived: DerivedWorkspace, opts: { skipHealthRefresh?: boolean } = {}): void {
     if (!host || !context) return;
     const { t } = context;
     const board = derived.board;
@@ -325,7 +325,9 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     applyViewModeToDom();
     monitorPanel.renderQuickSendRow();
     updateLiveDom();
-    compilePanel.refreshHealth();
+    if (!opts.skipHealthRefresh) {
+      compilePanel.refreshHealth();
+    }
   }
 
   return {
@@ -405,6 +407,31 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     onActiveNodeChange(): void {
       if (context) {
         this.onProjectChange?.(context.getDerived());
+      }
+    },
+    onLocaleChange(): void {
+      if (!host || !context) return;
+      const sendDraft = host.querySelector<HTMLInputElement>('#devSendInput')?.value ?? '';
+      const wasFlashInfoOpen = flashInfoModal.isOpen();
+      const prevMode = plotter?.getAnalysisMode();
+      const prevTb = plotter?.getTimebase();
+      const prevScale = plotter ? { ...plotter.getScaleConfig() } : null;
+      const prevHidden = plotter ? Array.from(plotter.getHiddenChannels()) : [];
+      const prevFftCh = plotter?.getFftChannel() ?? null;
+
+      renderShell(currentDerived || context.getDerived(), { skipHealthRefresh: true });
+
+      const sendInp = host.querySelector<HTMLInputElement>('#devSendInput');
+      if (sendInp && sendDraft) sendInp.value = sendDraft;
+      if (plotter) {
+        if (prevTb) plotter.setTimebase(prevTb);
+        if (prevScale) plotter.setScaleConfig(prevScale);
+        for (const ch of prevHidden) plotter.toggleChannel(ch);
+        if (prevFftCh) plotter.setFftChannel(prevFftCh);
+        if (prevMode) plotter.setAnalysisMode(prevMode);
+      }
+      if (wasFlashInfoOpen) {
+        flashInfoModal.reopen();
       }
     }
   };

@@ -3,9 +3,10 @@
 // Live Workspace Context Collector (Reads Existing Read-Only Store/Bus Contracts, Zero DOM)
 import { state } from '../../core/state';
 import {
-  getCachedDriverPackL10n,
   getDriverForComponent,
   getDriverPackForProfile,
+  getLocalizedDriverEntry,
+  isDriverPackL10nLoaded,
   loadDriverPackL10n
 } from '../../catalog/driver-pack-registry';
 import { appBus, projectStore, settingsStore } from '../../store';
@@ -47,10 +48,9 @@ export function collectLiveAiContextPacket(): AiContextPacket {
   const derived = projectStore.getDerived();
   const locale = getLocale();
   const pack = getDriverPackForProfile(state.codeProfile, derived.board.mcu);
-  const packL10n = pack ? getCachedDriverPackL10n(pack.packId, locale) : null;
 
   // Trigger background l10n warm-up if needed without blocking synchronous preview
-  if (pack && !packL10n) {
+  if (pack && !isDriverPackL10nLoaded(pack.packId, locale)) {
     void loadDriverPackL10n(pack.packId, locale);
   }
 
@@ -58,7 +58,7 @@ export function collectLiveAiContextPacket(): AiContextPacket {
   const activeModules: AiPlacedModuleInfo[] = (state.active || []).map((inst) => {
     const def = catalogById.get(inst.compId);
     const driver = getDriverForComponent(inst.compId, state.codeProfile, derived.board.mcu);
-    const driverL10n = driver && packL10n ? packL10n.drivers[driver.driverId] ?? null : null;
+    const driverL10n = driver && pack ? getLocalizedDriverEntry(pack.packId, driver.driverId, locale) : null;
     const pins: Record<string, string> = {};
     let inferredRail: string | null = null;
     for (const [k, v] of Object.entries(inst.pinMap || {})) {

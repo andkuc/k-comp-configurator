@@ -188,11 +188,14 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
       const expectedKey = `${board.id}:${presets.map((p) => p.offset).join(',')}`;
       if (offsetSel.dataset.boardKey !== expectedKey) {
         offsetSel.dataset.boardKey = expectedKey;
+        const validValues = new Set(['auto', ...presets.map((p) => `0x${p.offset.toString(16)}`)]);
         offsetSel.innerHTML = [
           `<option value="auto">${escapeHtml(t('dev.flashOffsetAuto'))}</option>`,
           ...presets.map((p) => `<option value="0x${p.offset.toString(16)}">${escapeHtml(p.label)}</option>`)
         ].join('');
-        flashOffsetSelection = 'auto';
+        if (!validValues.has(flashOffsetSelection)) {
+          flashOffsetSelection = 'auto';
+        }
       }
       if (offsetSel.value !== flashOffsetSelection) {
         offsetSel.value = flashOffsetSelection;

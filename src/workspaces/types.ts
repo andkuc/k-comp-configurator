@@ -28,6 +28,7 @@ export interface WorkspaceModule {
   unmount(): void;
   onProjectChange?(derived: DerivedWorkspace): void;
   onActiveNodeChange?(nodeId: string): void;
+  onLocaleChange?(): void;
 }
 
 export type WorkspaceLoader = () => Promise<WorkspaceModule>;

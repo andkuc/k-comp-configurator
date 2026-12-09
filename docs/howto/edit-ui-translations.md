@@ -1,0 +1,45 @@
+# How To: Add or Edit UI Translations (EN / DE / SQ)
+
+Use this guide whenever you add, rename, or remove user-interface text in the configurator app (`src/i18n/{en,de,sq}.ts`).
+
+## Why This Matters
+
+The configurator UI enforces 100% key and `{placeholder}` parity across `en.ts`, `de.ts`, and `sq.ts` (verified by Vitest). Using `scripts/i18n-tool.mjs` edits all three files atomically without loading 100 KB translation files into memory or causing drift.
+
+## Steps
+
+### 1. Search existing keys first (avoid duplicates)
+
+```bash
+node scripts/i18n-tool.mjs get <keyOrSubstring>
+```
+
+### 2. Add or update a key atomically across EN, DE, and SQ
+
+```bash
+node scripts/i18n-tool.mjs set my.newKey \
+  --en "English label" \
+  --de "Deutsches Label" \
+  --sq "Etiketa shqip" \
+  --after existing.nearbyKey
+```
+
+- Keep all `{placeholders}` identical across all languages.
+- Keep UI labels concise (watch 1024 px laptop layouts).
+- Never mention vendor-locked names ("Arduino", "SPI") or school names.
+
+### 3. Remove an obsolete key
+
+```bash
+node scripts/i18n-tool.mjs remove my.obsoleteKey
+```
+
+### 4. Verify parity
+
+```bash
+npm run i18n:check
+```
+
+## Fallback Policy for Boards, Modules & Driver Packs
+
+Core UI strings maintain full EN/DE/SQ parity. For **board packages, external modules, and driver packs**, automatic English (`en`) fallback is enforced at runtime across `tComp`, `tCompInfo`, `tDipName`, `tOnboard`, `tPreset`, `getLocalizedDriverEntry`, `getCachedPhysicsGuide`, `loadDriverPackL10n`, and `resolveDriverPdfLink` whenever a target locale or individual translation entry is missing (shipped in `#44`, with per-folder board/module locale files arriving in `#46`–`#47`).

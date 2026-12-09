@@ -11,7 +11,7 @@
 - **Author & License:** Copyright (c) 2025–2026 **Andreas Kucher** — **PolyForm-Noncommercial-1.0.0** (school-neutral: **never** put school names anywhere in the repository).
 - **Companion Hardware & Library Repos:**
   - Stable classroom repo: `https://github.com/andkuc/k-comp`
-  - Staging v2 libraries & board package (`kcomp:avr@2.0.0` + `kcomp-manifest.json`): `https://github.com/andkuc/k-comp-next`
+  - Staging v2 libraries & board package (`kcomp:avr@2.0.0` + `kcomp-driver-pack/3`): `https://github.com/andkuc/k-comp-next`
 - **Pedagogical Core ("Opt-In Scaffolding" & "Sliding Scale of Abstraction"):**
   - Make real hardware physics transparent (SRAM, clock, 3.3V/5V logic levels, I²C/UART buses, AVR Timer1/Timer2, ESP32-S3 strapping pins & ADC2/Wi-Fi conflicts) instead of hiding them behind black-box magic.
   - Scaffolding stays strictly opt-in and vendor-neutral — scaling smoothly from visual blocks → scaffolded Flat-C → standard C/C++ → bare-metal, guided by skill presets (`Beginner` / `Intermediate` / `Professional`).
@@ -47,8 +47,8 @@
    - `server/compile-service/` must remain **zero external npm dependencies** (Node 22 built-ins only). Docker images are built **locally only** (no automated public GHCR image publishing).
    - Server profiles and optional Bearer tokens live **only** in browser `localStorage` (`settingsStore`) — never in `.kcomp.json` or `#cfg=` share links.
 6. **Clean Modernization (No Legacy Baggage):**
-   - Backwards compatibility to obsolete pre-v1 formats is not required; keep schemas clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-manifest.json` `2.0.0`).
-   - Every `kcomp_*.h` header emitted by the configurator must exist verbatim (exact lowercase) in `src/catalog/kcomp-manifest.json` (verified by `src/__tests__/integrity.test.ts`).
+   - Backwards compatibility to obsolete pre-v1 formats is not required; keep schemas clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-driver-pack/3`).
+   - Every `kcomp_*.h` header emitted by the configurator must exist verbatim (exact lowercase) in a registered `DriverPack` under `src/catalog/packs/` (verified by `src/__tests__/integrity.test.ts`).
 
 ---
 
@@ -66,7 +66,7 @@
 
 To preserve deep reasoning quality without wasting context tokens on megabyte data dumps:
 
-1. **Never Read Mega-Data Files Wholesale:** Do **not** read `src/catalog/packs/**/*.json` (230–640 KB each), `src/catalog/components.json` (155 KB), `src/catalog/kcomp-manifest.json` (55 KB), or full `src/i18n/{en,de,sq}.ts` (75 KB each) into context. Use the zero-dependency CLI tools instead:
+1. **Never Read Mega-Data Files Wholesale:** Do **not** read `src/catalog/packs/**/*.json` (230–640 KB each), `src/catalog/components.json` (155 KB), or full `src/i18n/{en,de,sq}.ts` (75 KB each) into context. Use the zero-dependency CLI tools instead:
    - **Inspect a driver pack or single driver:**
      - `npm run pack:inspect -- --summary`
      - `npm run pack:inspect -- <driverId|componentId> [--lang=de] [--full]`

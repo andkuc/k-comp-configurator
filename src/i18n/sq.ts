@@ -237,7 +237,6 @@ const locale: LocaleDefinition = {
     'info.noLibComment': '// Nuk nevojitet bibliotekë e jashtme — përdor GPIO / analogRead() direkt',
     'info.maxPerBoard': 'Maks. {max} për pllakë: {reason}',
     'info.docsFolder': 'Dosja e Dokumentacionit ↗',
-    'info.docsChecking': 'Duke kërkuar PDF…',
     'info.docsOpenTitle': 'Hap dokumentacionin PDF drejtpërdrejt: {file}',
     'info.docsFolderTitle': 'Nuk u gjet ende PDF i dedikuar — hap docs/ModuleDocumentation në GitHub',
     'info.btnAdd': '+ Shto në pllakë',

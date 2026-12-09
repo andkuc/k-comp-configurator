@@ -3,7 +3,6 @@
 // Strictly Typed Application Event & Command Bus
 import type {
   BoardProfile,
-  ComponentDef,
   DipSwitchState,
   ElectricalNetlist,
   FlashTargetOptions,
@@ -59,7 +58,6 @@ export interface AppEventMap {
   'modal:openBlockInfo': { type: string };
   'modal:openBlocksOverview': void;
   'modal:openSettings': void;
-  'modal:updateInfoDocLink': { def: ComponentDef };
   'preset:load': { presetId: string };
   'settings:renderExtensions': { container: unknown };
   'device:compileResult': {

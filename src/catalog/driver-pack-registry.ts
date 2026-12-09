@@ -33,6 +33,7 @@ const BUILTIN_L10N_LOADERS: Readonly<Record<string, DriverPackL10nLoader>> = {
 const packsById = new Map<string, RegisteredPack>();
 const l10nCache = new Map<string, DriverPackL10n>();
 const l10nInflight = new Map<string, Promise<DriverPackL10n | null>>();
+const l10nFailed = new Set<string>();
 
 function l10nCacheKey(packId: string, locale: string): string {
   return `${packId}:${locale}`;
@@ -78,12 +79,16 @@ export function unregisterDriverPack(packId: string): void {
   for (const key of Array.from(l10nInflight.keys())) {
     if (key.startsWith(`${packId}:`)) l10nInflight.delete(key);
   }
+  for (const key of Array.from(l10nFailed.keys())) {
+    if (key.startsWith(`${packId}:`)) l10nFailed.delete(key);
+  }
 }
 
 export function resetDriverPackRegistry(): void {
   packsById.clear();
   l10nCache.clear();
   l10nInflight.clear();
+  l10nFailed.clear();
   registerDriverPack(KCOMP_AVR_V2_PACK, BUILTIN_L10N_LOADERS);
 }
 
@@ -153,6 +158,49 @@ export function getDriverCompatFromPack(
   return drv.targets.includes(mcu) ? 'verified' : 'unsupported';
 }
 
+function loadSingleLocaleBundle(
+  reg: RegisteredPack,
+  packId: string,
+  locale: string
+): Promise<DriverPackL10n | null> {
+  const key = l10nCacheKey(packId, locale);
+  const cached = l10nCache.get(key);
+  if (cached) return Promise.resolve(cached);
+
+  const inflight = l10nInflight.get(key);
+  if (inflight) return inflight;
+
+  const loader = reg.l10nLoaders[locale];
+  if (!loader) return Promise.resolve(null);
+
+  const promise = loader()
+    .then((bundle) => {
+      l10nFailed.delete(key);
+      l10nCache.set(key, bundle);
+      return bundle;
+    })
+    .catch(() => {
+      l10nFailed.add(key);
+      return null;
+    })
+    .finally(() => {
+      l10nInflight.delete(key);
+    });
+
+  l10nInflight.set(key, promise);
+  return promise;
+}
+
+export function isDriverPackL10nLoaded(packId: string, locale: string): boolean {
+  const reg = packsById.get(packId);
+  if (!reg) return true;
+  const targetKey = l10nCacheKey(packId, locale);
+  const enKey = l10nCacheKey(packId, 'en');
+  const targetReady = !reg.l10nLoaders[locale] || l10nCache.has(targetKey) || l10nFailed.has(targetKey);
+  const enReady = !reg.l10nLoaders.en || l10nCache.has(enKey) || l10nFailed.has(enKey);
+  return targetReady && enReady;
+}
+
 export function getCachedDriverPackL10n(
   packId: string,
   locale: string
@@ -171,34 +219,24 @@ export async function loadDriverPackL10n(
   const reg = packsById.get(packId);
   if (!reg) return null;
 
-  const targetLocale = reg.l10nLoaders[locale]
-    ? locale
-    : (reg.l10nLoaders.en ? 'en' : null);
+  const hasTargetLoader = Boolean(reg.l10nLoaders[locale]);
+  const hasEnLoader = Boolean(reg.l10nLoaders.en);
 
-  if (!targetLocale) {
+  if (!hasTargetLoader && !hasEnLoader) {
     return getCachedDriverPackL10n(packId, locale);
   }
 
-  const key = l10nCacheKey(packId, targetLocale);
-  const cached = l10nCache.get(key);
-  if (cached) return cached;
+  if (locale === 'en' || !hasTargetLoader) {
+    const enBundle = hasEnLoader ? await loadSingleLocaleBundle(reg, packId, 'en') : null;
+    return enBundle ?? getCachedDriverPackL10n(packId, locale);
+  }
 
-  const inflight = l10nInflight.get(key);
-  if (inflight) return inflight;
+  const [locBundle, enBundle] = await Promise.all([
+    loadSingleLocaleBundle(reg, packId, locale),
+    hasEnLoader ? loadSingleLocaleBundle(reg, packId, 'en') : Promise.resolve(null)
+  ]);
 
-  const loader = reg.l10nLoaders[targetLocale];
-  const promise = loader()
-    .then((bundle) => {
-      l10nCache.set(key, bundle);
-      return bundle;
-    })
-    .catch(() => null)
-    .finally(() => {
-      l10nInflight.delete(key);
-    });
-
-  l10nInflight.set(key, promise);
-  return promise;
+  return locBundle ?? enBundle ?? getCachedDriverPackL10n(packId, locale);
 }
 
 export function getLocalizedDriverEntry(
@@ -206,31 +244,52 @@ export function getLocalizedDriverEntry(
   driverId: string,
   locale: string
 ): LocalizedDriverEntry | null {
-  const l10n = getCachedDriverPackL10n(packId, locale);
-  if (!l10n) return null;
-  return l10n.drivers[driverId] ?? null;
+  const locEntry = l10nCache.get(l10nCacheKey(packId, locale))?.drivers?.[driverId] ?? null;
+  const enEntry = locale !== 'en'
+    ? (l10nCache.get(l10nCacheKey(packId, 'en'))?.drivers?.[driverId] ?? null)
+    : null;
+
+  if (!locEntry) return enEntry;
+  if (!enEntry) return locEntry;
+
+  return {
+    ...enEntry,
+    ...locEntry,
+    title: locEntry.title || enEntry.title,
+    summary: locEntry.summary || enEntry.summary,
+    cardinalityNote: locEntry.cardinalityNote ?? enEntry.cardinalityNote,
+    loopHint: locEntry.loopHint ?? enEntry.loopHint,
+    apiDocs: { ...enEntry.apiDocs, ...locEntry.apiDocs },
+    pitfalls: locEntry.pitfalls ?? enEntry.pitfalls,
+    guideHtml: locEntry.guideHtml || enEntry.guideHtml,
+    labTasksHtml: locEntry.labTasksHtml || enEntry.labTasksHtml
+  };
 }
 
 /**
  * Layer-1 Hardware Physics guide lookup: tries the preferred pack first, then any loaded pack
- * (defaulting to the canonical student reference pack) so physics docs remain available across all profiles.
+ * (defaulting to the canonical student reference pack) in the target locale before falling back to EN.
  */
 export function getCachedPhysicsGuide(
   componentId: string,
   locale: string,
   preferredPackId?: string
 ): LocalizedPhysicsGuide | null {
-  if (preferredPackId) {
-    const pref = getCachedDriverPackL10n(preferredPackId, locale)?.physics?.[componentId];
-    if (pref) return pref;
-  }
-  const canonical = getCachedDriverPackL10n(KCOMP_AVR_V2_PACK.packId, locale)?.physics?.[componentId];
-  if (canonical) return canonical;
-  for (const packId of packsById.keys()) {
-    const hit = getCachedDriverPackL10n(packId, locale)?.physics?.[componentId];
-    if (hit) return hit;
-  }
-  return null;
+  const lookupInLocale = (targetLocale: string): LocalizedPhysicsGuide | null => {
+    if (preferredPackId) {
+      const pref = l10nCache.get(l10nCacheKey(preferredPackId, targetLocale))?.physics?.[componentId];
+      if (pref) return pref;
+    }
+    const canonical = l10nCache.get(l10nCacheKey(KCOMP_AVR_V2_PACK.packId, targetLocale))?.physics?.[componentId];
+    if (canonical) return canonical;
+    for (const packId of packsById.keys()) {
+      const hit = l10nCache.get(l10nCacheKey(packId, targetLocale))?.physics?.[componentId];
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  return lookupInLocale(locale) ?? (locale !== 'en' ? lookupInLocale('en') : null);
 }
 
 export function resolveDriverPdfLink(

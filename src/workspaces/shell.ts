@@ -4,7 +4,7 @@
 import { escapeHtml } from '../core/state';
 import { appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { deviceSession } from '../services';
-import { t } from '../i18n/index';
+import { onLocaleChange, t } from '../i18n/index';
 import {
   DEFAULT_WORKSPACE_ID,
   WORKSPACES,
@@ -26,6 +26,7 @@ let nodeBusUnsub: (() => void) | null = null;
 let deviceStatusUnsub: (() => void) | null = null;
 let lastDeviceConnected = false;
 let settingsUnsub: (() => void) | null = null;
+let localeUnsub: (() => void) | null = null;
 
 const builtinModules = new Map<WorkspaceId, WorkspaceModule>();
 const customModules = new Map<WorkspaceId, WorkspaceModule>();
@@ -88,6 +89,23 @@ function ensureNodeChangeListener(): void {
       }
       renderWorkspaceSwitcher();
     });
+  }
+  if (!localeUnsub) {
+    localeUnsub = onLocaleChange(() => {
+      refreshWorkspaceLocale();
+    });
+  }
+}
+
+export function refreshWorkspaceLocale(): void {
+  renderWorkspaceSwitcher();
+  if (!mountedModule || !mountedContainer) return;
+  if (mountedModule.onLocaleChange) {
+    mountedModule.onLocaleChange();
+  } else if (mountedModule.onProjectChange) {
+    mountedModule.onProjectChange(projectStore.getDerived());
+  } else {
+    mountedModule.mount(mountedContainer, createWorkspaceContext());
   }
 }
 
@@ -250,6 +268,10 @@ export function resetWorkspaceShell(): void {
   if (settingsUnsub) {
     settingsUnsub();
     settingsUnsub = null;
+  }
+  if (localeUnsub) {
+    localeUnsub();
+    localeUnsub = null;
   }
   lastDeviceConnected = false;
   builtinModules.clear();

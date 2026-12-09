@@ -121,12 +121,6 @@
       "topic": "Environment",
       "currentMa": 3,
       "protoArea": false,
-      "docKeywords": [
-        "bmp280",
-        "bmp-280",
-        "baromet"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -249,12 +243,6 @@
       "topic": "Environment",
       "currentMa": 4,
       "protoArea": false,
-      "docKeywords": [
-        "aht10",
-        "aht-10",
-        "aht20"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -381,13 +369,6 @@
       "topic": "Medical & Bio",
       "currentMa": 20,
       "protoArea": false,
-      "docKeywords": [
-        "max30102",
-        "max-30102",
-        "oximeter",
-        "spo2"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -512,12 +493,6 @@
       "topic": "Light & Distance",
       "currentMa": 2,
       "protoArea": false,
-      "docKeywords": [
-        "gy302",
-        "gy-302",
-        "bh1750"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -659,12 +634,6 @@
       "topic": "Light & Distance",
       "currentMa": 15,
       "protoArea": false,
-      "docKeywords": [
-        "paj7620",
-        "paj7620u2",
-        "gesture"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -828,14 +797,6 @@
       "currentMa": 4,
       "protoArea": true,
       "protoNote": "Seats directly in the red Prototyping Area for stable motion sensing (skip the 3V3 pin!).",
-      "docKeywords": [
-        "bmi160",
-        "bmi-160",
-        "gybmi160",
-        "gy-bmi160"
-      ],
-      "docExclude": [],
-      "knownDocPdf": "MotionSensor_BMI-160.pdf",
       "supportedRails": [
         "3V3",
         "5V"
@@ -957,12 +918,6 @@
       "topic": "Light & Distance",
       "currentMa": 15,
       "protoArea": false,
-      "docKeywords": [
-        "as7343",
-        "as-7343",
-        "spectrometer"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -1069,13 +1024,6 @@
       "topic": "Environment",
       "currentMa": 5,
       "protoArea": false,
-      "docKeywords": [
-        "as7331",
-        "as-7331",
-        "uvsensor",
-        "ultraviolet"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -1184,13 +1132,6 @@
       "topic": "Environment",
       "currentMa": 65,
       "protoArea": false,
-      "docKeywords": [
-        "sps30",
-        "sps-30",
-        "particulate",
-        "sensirion"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "5V"
       ]
@@ -1314,14 +1255,6 @@
       "topic": "Light & Distance",
       "currentMa": 20,
       "protoArea": false,
-      "docKeywords": [
-        "vl53l1x",
-        "vl53",
-        "tof400",
-        "tof0400",
-        "timeofflight"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -1428,11 +1361,6 @@
       "topic": "Motion & Motors",
       "currentMa": 5,
       "protoArea": false,
-      "docKeywords": [
-        "ina219",
-        "ina-219"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -1576,13 +1504,6 @@
       "topic": "Light & Distance",
       "currentMa": 15,
       "protoArea": false,
-      "docKeywords": [
-        "tcs34725",
-        "tcs-34725",
-        "colorsensor",
-        "rgbcolor"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -1738,17 +1659,6 @@
       "topic": "Motion & Motors",
       "currentMa": 10,
       "protoArea": false,
-      "docKeywords": [
-        "tb6612",
-        "hw648",
-        "hw-648",
-        "motordriver",
-        "motorshield",
-        "motori2c"
-      ],
-      "docExclude": [
-        "vibration"
-      ],
       "supportedRails": [
         "3V3"
       ]
@@ -1873,12 +1783,6 @@
       "topic": "Motion & Motors",
       "currentMa": 65,
       "protoArea": false,
-      "docKeywords": [
-        "drv2605",
-        "drv2605l",
-        "haptic"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -1989,15 +1893,6 @@
       "topic": "Input & Display",
       "currentMa": 15,
       "protoArea": false,
-      "docKeywords": [
-        "cardkb",
-        "m5stack",
-        "qwerty"
-      ],
-      "docExclude": [
-        "ch9329",
-        "hid"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -2104,13 +1999,6 @@
       "topic": "Wireless & Comms",
       "currentMa": 100,
       "protoArea": false,
-      "docKeywords": [
-        "pn532",
-        "pn-532",
-        "nfc",
-        "rfid"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -2252,13 +2140,6 @@
       "topic": "Wireless & Comms",
       "currentMa": 45,
       "protoArea": false,
-      "docKeywords": [
-        "neo6m",
-        "neo-6m",
-        "gyneo6m",
-        "gps"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -2396,13 +2277,6 @@
       "topic": "Input & Display",
       "currentMa": 25,
       "protoArea": false,
-      "docKeywords": [
-        "ch9329",
-        "ch-9329",
-        "hidmouse"
-      ],
-      "docExclude": [],
-      "knownDocPdf": "HID_Mouse_Keyboard_CH9329.pdf",
       "supportedRails": [
         "5V"
       ]
@@ -2542,12 +2416,6 @@
       "topic": "Medical & Bio",
       "currentMa": 75,
       "protoArea": false,
-      "docKeywords": [
-        "as608",
-        "as-608",
-        "fingerprint"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -2708,14 +2576,6 @@
       "topic": "Light & Distance",
       "currentMa": 80,
       "protoArea": false,
-      "docKeywords": [
-        "ld2410",
-        "ld2410c",
-        "hlkld2410"
-      ],
-      "docExclude": [
-        "ld2450"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -2855,13 +2715,6 @@
       "topic": "Light & Distance",
       "currentMa": 80,
       "protoArea": false,
-      "docKeywords": [
-        "ld2450",
-        "hlkld2450"
-      ],
-      "docExclude": [
-        "ld2410"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -3017,11 +2870,6 @@
       "topic": "Wireless & Comms",
       "currentMa": 100,
       "protoArea": false,
-      "docKeywords": [
-        "hc12",
-        "hc-12"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "5V"
       ]
@@ -3134,13 +2982,7 @@
       },
       "topic": "Wireless & Comms",
       "currentMa": 40,
-      "protoArea": false,
-      "docKeywords": [
-        "hc05",
-        "hc-05",
-        "bluetooth"
-      ],
-      "docExclude": []
+      "protoArea": false
     },
     {
       "id": "esp8266",
@@ -3258,15 +3100,7 @@
       },
       "topic": "Wireless & Comms",
       "currentMa": 170,
-      "protoArea": false,
-      "docKeywords": [
-        "esp8266",
-        "esp-8266",
-        "esp01",
-        "esp-01",
-        "wifi"
-      ],
-      "docExclude": []
+      "protoArea": false
     },
     {
       "id": "sg90-180",
@@ -3376,16 +3210,6 @@
       "topic": "Motion & Motors",
       "currentMa": 180,
       "protoArea": false,
-      "docKeywords": [
-        "sg90",
-        "sg-90",
-        "servosg90",
-        "servo180"
-      ],
-      "docExclude": [
-        "hcsr04",
-        "ultrasonic"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -3498,16 +3322,6 @@
       "topic": "Motion & Motors",
       "currentMa": 180,
       "protoArea": false,
-      "docKeywords": [
-        "sg90",
-        "sg-90",
-        "servosg90",
-        "servo360"
-      ],
-      "docExclude": [
-        "hcsr04",
-        "ultrasonic"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -3694,15 +3508,6 @@
       "topic": "Motion & Motors",
       "currentMa": 195,
       "protoArea": false,
-      "docKeywords": [
-        "hcsr04",
-        "hc-sr04",
-        "ultrasonic"
-      ],
-      "docExclude": [
-        "ld2410",
-        "ld2450"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -3815,14 +3620,6 @@
       "topic": "Motion & Motors",
       "currentMa": 70,
       "protoArea": false,
-      "docKeywords": [
-        "vibrationmotor",
-        "vibmotor",
-        "vibration"
-      ],
-      "docExclude": [
-        "drv2605"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -3884,15 +3681,7 @@
       },
       "topic": "Motion & Motors",
       "currentMa": 0,
-      "protoArea": false,
-      "docKeywords": [
-        "dcmotor",
-        "ttmotor"
-      ],
-      "docExclude": [
-        "tb6612",
-        "vibration"
-      ]
+      "protoArea": false
     },
     {
       "id": "mq135",
@@ -4017,17 +3806,6 @@
       "topic": "Environment",
       "currentMa": 150,
       "protoArea": false,
-      "docKeywords": [
-        "mq135",
-        "mq-135",
-        "mqsensor",
-        "mqsensors"
-      ],
-      "docExclude": [
-        "mq2",
-        "mq3",
-        "mq7"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -4155,17 +3933,6 @@
       "topic": "Environment",
       "currentMa": 150,
       "protoArea": false,
-      "docKeywords": [
-        "mq2",
-        "mq-2",
-        "mqsensor",
-        "mqsensors"
-      ],
-      "docExclude": [
-        "mq135",
-        "mq3",
-        "mq7"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -4293,17 +4060,6 @@
       "topic": "Environment",
       "currentMa": 150,
       "protoArea": false,
-      "docKeywords": [
-        "mq7",
-        "mq-7",
-        "mqsensor",
-        "mqsensors"
-      ],
-      "docExclude": [
-        "mq135",
-        "mq2",
-        "mq3"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -4431,17 +4187,6 @@
       "topic": "Environment",
       "currentMa": 150,
       "protoArea": false,
-      "docKeywords": [
-        "mq3",
-        "mq-3",
-        "mqsensor",
-        "mqsensors"
-      ],
-      "docExclude": [
-        "mq135",
-        "mq2",
-        "mq7"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -4551,11 +4296,6 @@
       "topic": "Environment",
       "currentMa": 5,
       "protoArea": false,
-      "docKeywords": [
-        "soil",
-        "moisture"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "5V"
       ]
@@ -4665,14 +4405,6 @@
       "topic": "Medical & Bio",
       "currentMa": 15,
       "protoArea": false,
-      "docKeywords": [
-        "ky039",
-        "ky-039",
-        "heartbeat"
-      ],
-      "docExclude": [
-        "max30102"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -4844,13 +4576,6 @@
       "currentMa": 5,
       "protoArea": true,
       "protoNote": "Seat in the red Prototyping Area to keep the 3.3V wiring and electrode jack stable.",
-      "docKeywords": [
-        "ad8232",
-        "ad-8232",
-        "ecg",
-        "ekg"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3"
       ]
@@ -4959,16 +4684,6 @@
       "topic": "Wireless & Comms",
       "currentMa": 5,
       "protoArea": false,
-      "docKeywords": [
-        "irreceiver",
-        "irrx",
-        "21button",
-        "infraredreceiver"
-      ],
-      "docExclude": [
-        "transmitter",
-        "irtx"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -5080,15 +4795,6 @@
       "topic": "Wireless & Comms",
       "currentMa": 30,
       "protoArea": false,
-      "docKeywords": [
-        "irtransmitter",
-        "irtx",
-        "infraredtransmitter"
-      ],
-      "docExclude": [
-        "receiver",
-        "irrx"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -5206,17 +4912,6 @@
       "currentMa": 20,
       "protoArea": true,
       "protoNote": "Seat in the red Prototyping Area for clean pin access and upright antenna placement.",
-      "docKeywords": [
-        "rf433tx",
-        "433tx",
-        "fs1000",
-        "rf433",
-        "433mhz"
-      ],
-      "docExclude": [
-        "mxrm",
-        "receiver"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -5334,17 +5029,6 @@
       "currentMa": 10,
       "protoArea": true,
       "protoNote": "Seat in the red Prototyping Area for clean pin access and antenna stability.",
-      "docKeywords": [
-        "rf433rx",
-        "433rx",
-        "mxrm",
-        "rf433",
-        "433mhz"
-      ],
-      "docExclude": [
-        "fs1000",
-        "transmitter"
-      ],
       "supportedRails": [
         "5V"
       ]
@@ -5461,17 +5145,6 @@
       "topic": "Environment",
       "currentMa": 3,
       "protoArea": false,
-      "docKeywords": [
-        "ds18b20",
-        "ds18",
-        "onewire",
-        "1wire",
-        "waterproof"
-      ],
-      "docExclude": [
-        "aht10",
-        "bmp280"
-      ],
       "supportedRails": [
         "3V3",
         "5V"
@@ -5608,13 +5281,6 @@
       "currentMa": 5,
       "protoArea": true,
       "protoNote": "Use the red Prototyping Area to connect the 4 half-bridge load cells cleanly into a Wheatstone bridge.",
-      "docKeywords": [
-        "hx711",
-        "hx-711",
-        "loadcell",
-        "weight"
-      ],
-      "docExclude": [],
       "supportedRails": [
         "3V3",
         "5V"
@@ -5727,15 +5393,6 @@
       "topic": "Input & Display",
       "currentMa": 45,
       "protoArea": false,
-      "docKeywords": [
-        "gc9a01",
-        "tft",
-        "roundtft",
-        "rounddisplay"
-      ],
-      "docExclude": [
-        "oled"
-      ],
       "supportedRails": [
         "3V3",
         "5V"
@@ -6656,8 +6313,5 @@
         }
       ]
     }
-  ],
-  "docsRepoApi": "https://api.github.com/repos/andkuc/k-comp/contents/docs/ModuleDocumentation",
-  "docsRepoBlobBase": "https://github.com/andkuc/k-comp/blob/main/",
-  "docsRepoTreeApi": "https://api.github.com/repos/andkuc/k-comp/git/trees/main?recursive=1"
+  ]
 }

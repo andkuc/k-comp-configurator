@@ -137,8 +137,6 @@ export interface WorkbenchState {
   snapToGrid: boolean;
   undoStack: string[];
   redoStack: string[];
-  repoDocsMap: Map<string, any>;
-  repoDocsLoaded: boolean;
   nextInst: number;
   vb: ViewBoxRect;
   panning: any;
@@ -166,7 +164,6 @@ export interface WorkbenchState {
   apiShowAll: boolean;
   apiSearch: string;
   apiExpandedKey: string | null;
-  repoDocsPromise: Promise<any> | null;
   openInfoCompId: string | null;
   suppressClick: boolean;
   dragComp: any;

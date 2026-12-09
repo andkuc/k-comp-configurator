@@ -6,6 +6,8 @@ import { isWebHidAvailable, isWebSerialAvailable } from '../../../services';
 import type { DeviceViewHostContext } from './shared';
 
 export interface DeviceFlashInfoModalController {
+  isOpen(): boolean;
+  reopen(): void;
   bind(host: HTMLElement): void;
   unmount(): void;
 }
@@ -132,6 +134,10 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
   }
 
   return {
+    isOpen: () => flashInfoModalOpen,
+    reopen: () => {
+      if (flashInfoModalOpen) openModal();
+    },
     bind,
     unmount
   };

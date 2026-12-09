@@ -263,9 +263,15 @@ export function validateDriverPackCore(
   return { valid: errors.length === 0, errors };
 }
 
+export interface ValidateDriverPackL10nOptions {
+  /** When true, non-"en" locales may omit untranslated drivers/functions and fall back to canonical "en" at runtime. */
+  readonly allowPartialNonEn?: boolean;
+}
+
 export function validateDriverPackL10n(
   input: unknown,
-  core?: DriverPackCore
+  core?: DriverPackCore,
+  options: ValidateDriverPackL10nOptions = {}
 ): DriverPackValidationResult {
   const errors: string[] = [];
   if (!isRecord(input)) {
@@ -369,16 +375,19 @@ export function validateDriverPackL10n(
   }
 
   if (core) {
+    const allowPartial = Boolean(options.allowPartialNonEn && input.locale !== 'en');
     const coreDriverIds = new Set(core.drivers.map((d) => d.driverId));
     for (const d of core.drivers) {
       const l10nEntry = input.drivers[d.driverId];
       if (!isRecord(l10nEntry)) {
-        errors.push(`drivers.${d.driverId}: missing localization entry`);
+        if (!allowPartial) {
+          errors.push(`drivers.${d.driverId}: missing localization entry`);
+        }
         continue;
       }
       const apiDocs = isRecord(l10nEntry.apiDocs) ? l10nEntry.apiDocs : {};
       for (const fn of d.api.functions) {
-        if (!apiDocs[fn.name]) {
+        if (!apiDocs[fn.name] && !allowPartial) {
           errors.push(`drivers.${d.driverId}.apiDocs.${fn.name}: missing localized function description`);
         }
       }
