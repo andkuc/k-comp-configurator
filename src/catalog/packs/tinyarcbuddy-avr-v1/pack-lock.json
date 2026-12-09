@@ -1,0 +1,31 @@
+{
+  "schema": "kcomp-driver-pack-lock/1",
+  "packId": "tinyarcbuddy-avr-v1",
+  "packVersion": "2.0.0",
+  "sourceRepo": "https://github.com/andkuc/TinyArcBuddy",
+  "sourceRef": "7a443fc",
+  "driverCount": 4,
+  "locales": [
+    "en",
+    "de",
+    "sq"
+  ],
+  "files": {
+    "pack-core.json": {
+      "bytes": 13833,
+      "sha256": "bb7a2e71c219d399e2dcf4683caa6aeb22183b3dee1fe09860cfc5c125e2e6d2"
+    },
+    "pack-l10n.en.json": {
+      "bytes": 5218,
+      "sha256": "7adaa37f67f00c9267831f40cb5737ecda551194bb45e7f2fa9b9f23b20f3b99"
+    },
+    "pack-l10n.de.json": {
+      "bytes": 5255,
+      "sha256": "f150ae9cbd071c0010da42996f1d6a81b5e666e36f084e90117597ea728cbd1a"
+    },
+    "pack-l10n.sq.json": {
+      "bytes": 5255,
+      "sha256": "64f23687cac1a5a2634338205b16fac4e14a04a275a0a54533bb486ed563f43d"
+    }
+  }
+}

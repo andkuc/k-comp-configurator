@@ -1,0 +1,565 @@
+{
+  "schema": "kcomp-driver-pack/3",
+  "packId": "tinyarcbuddy-avr-v1",
+  "packVersion": "2.0.0",
+  "codeProfileId": "board-driver-cpp",
+  "language": "cpp",
+  "ecosystem": "tinyarcbuddy-avr",
+  "license": "MIT",
+  "sourceRepo": "https://github.com/andkuc/TinyArcBuddy",
+  "sourceRef": "main",
+  "locales": [
+    "en",
+    "de",
+    "sq"
+  ],
+  "supportedMcus": [
+    "attiny85"
+  ],
+  "drivers": [
+    {
+      "driverId": "tab_oled",
+      "library": "TinyArcBuddy",
+      "entrypoint": "tab_oled.h",
+      "domainCode": "01",
+      "componentIds": [
+        "onboard_oled"
+      ],
+      "targets": [
+        "attiny85"
+      ],
+      "compatByMcu": {
+        "attiny85": "verified"
+      },
+      "cardinality": {
+        "maxInstances": 1,
+        "multiInstanceMode": "singleton",
+        "reasonCode": "fixed_onboard_hardware"
+      },
+      "sramBytes": {
+        "default": 0
+      },
+      "flashBytes": {
+        "default": 920
+      },
+      "mcuResources": {
+        "fixedPinsByMcu": {
+          "attiny85": [
+            "PB3",
+            "PB4"
+          ]
+        },
+        "exclusiveGroups": [
+          "tab-i2c-bitbang"
+        ]
+      },
+      "conflictsWith": [],
+      "pinConstraints": [
+        {
+          "pinId": "sda",
+          "requiredCapabilities": [
+            "digital_out"
+          ],
+          "fixedPinByMcu": {
+            "attiny85": "PB3"
+          },
+          "noteCode": "bitbang_i2c_sda"
+        },
+        {
+          "pinId": "scl",
+          "requiredCapabilities": [
+            "digital_out"
+          ],
+          "fixedPinByMcu": {
+            "attiny85": "PB4"
+          },
+          "noteCode": "bitbang_i2c_scl"
+        }
+      ],
+      "loopContract": {
+        "required": false,
+        "blocking": false,
+        "delaySensitive": false
+      },
+      "depends": [],
+      "api": {
+        "macros": [
+          "TAB_OLED_SDA",
+          "TAB_OLED_SCL",
+          "TAB_OLED_ADDR",
+          "TAB_OLED_WIDTH",
+          "TAB_OLED_HEIGHT"
+        ],
+        "functions": [
+          {
+            "name": "tabOledInit",
+            "sig": "void tabOledInit();",
+            "call": "tabOledInit();",
+            "phase": "init",
+            "returns": "void",
+            "params": []
+          },
+          {
+            "name": "oledClear",
+            "sig": "void oledClear();",
+            "call": "oledClear();",
+            "phase": "act",
+            "returns": "void",
+            "params": []
+          },
+          {
+            "name": "oledSetContrast",
+            "sig": "void oledSetContrast(uint8_t contrast);",
+            "call": "oledSetContrast(0xCF);",
+            "phase": "config",
+            "returns": "void",
+            "params": [
+              {
+                "name": "contrast",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledSetInverted",
+            "sig": "void oledSetInverted(bool inverted);",
+            "call": "oledSetInverted(false);",
+            "phase": "config",
+            "returns": "void",
+            "params": [
+              {
+                "name": "inverted",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "oledShake",
+            "sig": "void oledShake();",
+            "call": "oledShake();",
+            "phase": "act",
+            "returns": "void",
+            "params": [],
+            "blocking": true,
+            "maxBlockingMs": 240
+          }
+        ]
+      },
+      "codeTemplates": {
+        "default": {
+          "includes": [
+            "#include <TinyArcBuddy.h>"
+          ],
+          "setup": [
+            "buddyInit();",
+            "drawStringCenteredPGM(3, PSTR(\"HELLO!\"));"
+          ],
+          "loop": []
+        }
+      }
+    },
+    {
+      "driverId": "tab_input",
+      "library": "TinyArcBuddy",
+      "entrypoint": "tab_input.h",
+      "domainCode": "01",
+      "componentIds": [
+        "onboard_buttons"
+      ],
+      "targets": [
+        "attiny85"
+      ],
+      "compatByMcu": {
+        "attiny85": "verified"
+      },
+      "cardinality": {
+        "maxInstances": 1,
+        "multiInstanceMode": "singleton",
+        "reasonCode": "fixed_onboard_hardware"
+      },
+      "sramBytes": {
+        "default": 18
+      },
+      "flashBytes": {
+        "default": 360
+      },
+      "mcuResources": {
+        "fixedPinsByMcu": {
+          "attiny85": [
+            "PB0",
+            "PB2",
+            "PB5"
+          ]
+        }
+      },
+      "conflictsWith": [],
+      "pinConstraints": [
+        {
+          "pinId": "left",
+          "requiredCapabilities": [
+            "digital_in"
+          ],
+          "fixedPinByMcu": {
+            "attiny85": "PB0"
+          },
+          "noteCode": "active_high_10k_pulldown"
+        },
+        {
+          "pinId": "right",
+          "requiredCapabilities": [
+            "digital_in"
+          ],
+          "fixedPinByMcu": {
+            "attiny85": "PB2"
+          },
+          "noteCode": "active_high_10k_pulldown"
+        },
+        {
+          "pinId": "fire",
+          "requiredCapabilities": [
+            "analog_in"
+          ],
+          "fixedPinByMcu": {
+            "attiny85": "PB5"
+          },
+          "noteCode": "reset_adc0_10k_68k_divider"
+        }
+      ],
+      "loopContract": {
+        "required": true,
+        "updateFn": "tabInputUpdate()",
+        "maxPeriodMs": 20,
+        "blocking": false,
+        "delaySensitive": true
+      },
+      "depends": [],
+      "api": {
+        "macros": [
+          "TAB_KEY_LEFT",
+          "TAB_KEY_RIGHT",
+          "TAB_KEY_FIRE",
+          "TAB_FIRE_PRESS_THRESH"
+        ],
+        "functions": [
+          {
+            "name": "tabInputInit",
+            "sig": "void tabInputInit();",
+            "call": "tabInputInit();",
+            "phase": "init",
+            "returns": "void",
+            "params": []
+          },
+          {
+            "name": "tabInputUpdate",
+            "sig": "void tabInputUpdate();",
+            "call": "tabInputUpdate();",
+            "phase": "update",
+            "returns": "void",
+            "params": []
+          },
+          {
+            "name": "tabKeyPressed",
+            "sig": "uint8_t tabKeyPressed();",
+            "call": "uint8_t p = tabKeyPressed();",
+            "phase": "read",
+            "returns": "uint8_t",
+            "params": []
+          },
+          {
+            "name": "tabKeyShortClick",
+            "sig": "uint8_t tabKeyShortClick();",
+            "call": "uint8_t c = tabKeyShortClick();",
+            "phase": "read",
+            "returns": "uint8_t",
+            "params": []
+          },
+          {
+            "name": "tabKeyBack",
+            "sig": "bool tabKeyBack();",
+            "call": "bool back = tabKeyBack();",
+            "phase": "read",
+            "returns": "bool",
+            "params": []
+          },
+          {
+            "name": "readFireRaw",
+            "sig": "uint16_t readFireRaw();",
+            "call": "uint16_t adc = readFireRaw();",
+            "phase": "read",
+            "returns": "uint16_t",
+            "params": []
+          }
+        ]
+      },
+      "codeTemplates": {
+        "default": {
+          "includes": [
+            "#include <TinyArcBuddy.h>"
+          ],
+          "setup": [
+            "buddyInit();",
+            "tabInputInit();"
+          ],
+          "loop": [
+            "tabInputUpdate();",
+            "if (tabKeyShortClick() & TAB_KEY_FIRE) {",
+            "  tabSfxOk();",
+            "}"
+          ]
+        }
+      }
+    },
+    {
+      "driverId": "tab_audio",
+      "library": "TinyArcBuddy",
+      "entrypoint": "tab_audio.h",
+      "domainCode": "01",
+      "componentIds": [
+        "onboard_buzzer"
+      ],
+      "targets": [
+        "attiny85"
+      ],
+      "compatByMcu": {
+        "attiny85": "verified"
+      },
+      "cardinality": {
+        "maxInstances": 1,
+        "multiInstanceMode": "singleton",
+        "reasonCode": "fixed_onboard_hardware"
+      },
+      "sramBytes": {
+        "default": 1
+      },
+      "flashBytes": {
+        "default": 210
+      },
+      "mcuResources": {
+        "dips": [
+          1
+        ],
+        "fixedPinsByMcu": {
+          "attiny85": [
+            "PB1"
+          ]
+        }
+      },
+      "conflictsWith": [],
+      "pinConstraints": [
+        {
+          "pinId": "sig",
+          "requiredCapabilities": [
+            "digital_out"
+          ],
+          "fixedPinByMcu": {
+            "attiny85": "PB1"
+          },
+          "noteCode": "onboard_dip_s1_isp_isolation"
+        }
+      ],
+      "loopContract": {
+        "required": false,
+        "blocking": true,
+        "maxBlockingMs": 500,
+        "delaySensitive": false
+      },
+      "depends": [],
+      "api": {
+        "macros": [
+          "TAB_BUZZER",
+          "TAB_AUDIO_DEFAULT_ON"
+        ],
+        "functions": [
+          {
+            "name": "tabAudioInit",
+            "sig": "void tabAudioInit();",
+            "call": "tabAudioInit();",
+            "phase": "init",
+            "returns": "void",
+            "params": []
+          },
+          {
+            "name": "beep",
+            "sig": "void beep(int freq, int durationMs);",
+            "call": "beep(880, 60);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "freq",
+                "type": "int"
+              },
+              {
+                "name": "durationMs",
+                "type": "int"
+              }
+            ],
+            "blocking": true
+          },
+          {
+            "name": "playMelody",
+            "sig": "void playMelody(const int* notesPGM, const int* durationsPGM, uint8_t length);",
+            "call": "playMelody(notes, tempo, 4);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "notesPGM",
+                "type": "const int*"
+              },
+              {
+                "name": "durationsPGM",
+                "type": "const int*"
+              },
+              {
+                "name": "length",
+                "type": "uint8_t"
+              }
+            ],
+            "blocking": true
+          },
+          {
+            "name": "tabAudioSetMuted",
+            "sig": "void tabAudioSetMuted(bool muted);",
+            "call": "tabAudioSetMuted(false);",
+            "phase": "config",
+            "returns": "void",
+            "params": [
+              {
+                "name": "muted",
+                "type": "bool"
+              }
+            ]
+          }
+        ]
+      },
+      "codeTemplates": {
+        "default": {
+          "includes": [
+            "#include <TinyArcBuddy.h>"
+          ],
+          "setup": [
+            "buddyInit();",
+            "beep(880, 80);"
+          ],
+          "loop": []
+        }
+      }
+    },
+    {
+      "driverId": "tab_storage",
+      "library": "TinyArcBuddy",
+      "entrypoint": "tab_storage.h",
+      "domainCode": "02",
+      "componentIds": [
+        "onboard_eeprom"
+      ],
+      "targets": [
+        "attiny85"
+      ],
+      "compatByMcu": {
+        "attiny85": "verified"
+      },
+      "cardinality": {
+        "maxInstances": 1,
+        "multiInstanceMode": "singleton",
+        "reasonCode": "internal_mcu_eeprom"
+      },
+      "sramBytes": {
+        "default": 0
+      },
+      "flashBytes": {
+        "default": 160
+      },
+      "mcuResources": {},
+      "conflictsWith": [],
+      "pinConstraints": [],
+      "loopContract": {
+        "required": false,
+        "blocking": false,
+        "delaySensitive": false
+      },
+      "depends": [],
+      "api": {
+        "macros": [
+          "APP_ID_BRICKBREAKER",
+          "APP_ID_SPACEINVADERS",
+          "APP_ID_TETRIS",
+          "APP_ID_SNAKE"
+        ],
+        "functions": [
+          {
+            "name": "loadHighScore",
+            "sig": "int loadHighScore(uint8_t appId);",
+            "call": "int hi = loadHighScore(APP_ID_SNAKE);",
+            "phase": "read",
+            "returns": "int",
+            "params": [
+              {
+                "name": "appId",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "saveHighScore",
+            "sig": "void saveHighScore(uint8_t appId, int score);",
+            "call": "saveHighScore(APP_ID_SNAKE, score);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "appId",
+                "type": "uint8_t"
+              },
+              {
+                "name": "score",
+                "type": "int"
+              }
+            ]
+          },
+          {
+            "name": "tabLoadSettings",
+            "sig": "bool tabLoadSettings(TabSettings* out);",
+            "call": "tabLoadSettings(&cfg);",
+            "phase": "read",
+            "returns": "bool",
+            "params": [
+              {
+                "name": "out",
+                "type": "TabSettings*"
+              }
+            ]
+          },
+          {
+            "name": "tabSaveSettings",
+            "sig": "void tabSaveSettings(const TabSettings* settings);",
+            "call": "tabSaveSettings(&cfg);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "settings",
+                "type": "const TabSettings*"
+              }
+            ]
+          }
+        ]
+      },
+      "codeTemplates": {
+        "default": {
+          "includes": [
+            "#include <TinyArcBuddy.h>"
+          ],
+          "globals": [
+            "int highScore = 0;"
+          ],
+          "setup": [
+            "highScore = loadHighScore(APP_ID_SNAKE);"
+          ],
+          "loop": []
+        }
+      }
+    }
+  ]
+}

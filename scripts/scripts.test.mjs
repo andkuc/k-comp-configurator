@@ -280,7 +280,7 @@ test('sync-sources: syncs standalone TinyArcBuddy board-bundle + pack locally an
   const rootManifest = loadSyncSources();
   assert.equal(rootManifest.schema, 'kcomp-sync-sources/1');
   assert.ok(rootManifest.sources.some((s) => s.id === 'kcomp-avr-v2' && s.kind === 'driver-pack'));
-  assert.ok(rootManifest.sources.some((s) => s.id === 'tiny-arc-buddy' && s.kind === 'board-bundle'));
+  assert.ok(rootManifest.sources.some((s) => s.id === 'tinyarcbuddy' && s.kind === 'board-bundle'));
 
   const tmpRoot = mkdtempSync(join(tmpdir(), 'kcomp-sync-litmus-'));
   try {
@@ -388,14 +388,16 @@ test('verify-compile-smoke: builds golden + @KTEST cases for all boards and veri
   assert.ok(cases.some((c) => c.id === 'kcomp-v2:ktest'));
   assert.ok(cases.some((c) => c.id === 'esp32-s3-devkit:golden'));
   assert.ok(cases.some((c) => c.id === 'esp32-s3-devkit:ktest'));
+  assert.ok(cases.some((c) => c.id === 'tinyarcbuddy:golden'));
 
   const dry = await runCompileSmoke({ dryRun: true });
   assert.equal(dry.ok, true);
   assert.equal(dry.total, cases.length);
 
+  const uniqueBoards = [...new Set(cases.map((c) => c.boardId))];
   const mockFetch = async (url) => {
     if (String(url).endsWith('/api/v1/health')) {
-      return { ok: true, status: 200, async json() { return { ok: true, boards: ['kcomp-v2', 'esp32-s3-devkit'] }; } };
+      return { ok: true, status: 200, async json() { return { ok: true, boards: uniqueBoards }; } };
     }
     return {
       ok: true,

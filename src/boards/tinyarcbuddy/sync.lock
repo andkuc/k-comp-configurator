@@ -1,0 +1,29 @@
+{
+  "schema": "kcomp-board-sync-lock/1",
+  "boardId": "tinyarcbuddy",
+  "sourceId": "tinyarcbuddy",
+  "sourceRepo": "andkuc/TinyArcBuddy",
+  "sourceRef": "7a443fc",
+  "files": {
+    "board.json": {
+      "bytes": 13212,
+      "sha256": "5370e09169e31b04e9b5e88af39b231f3b5334c3a1aa29eebd4aa2b86463362b"
+    },
+    "board.svg": {
+      "bytes": 149614,
+      "sha256": "767397d803bf149a896bce0d5a06b984bb1d2e78c4066deb84fd14a0aebd9706"
+    },
+    "presets.json": {
+      "bytes": 885,
+      "sha256": "628da663e4901a3be34cd72d192c87c13420107eff2fdb956411d763c1d47359"
+    },
+    "l10n.de.json": {
+      "bytes": 3751,
+      "sha256": "c04ce4a4767496ae59c695c8dc736235894710659249065289845aef8cd6b417"
+    },
+    "l10n.sq.json": {
+      "bytes": 3714,
+      "sha256": "e83879a064944f33942acd5eb62d7b4a5f2342fbb0edd7e058509e4774a3f276"
+    }
+  }
+}

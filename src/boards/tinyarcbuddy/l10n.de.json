@@ -1,0 +1,86 @@
+{
+  "schema": "kcomp-board-l10n/1",
+  "boardId": "tinyarcbuddy",
+  "locale": "de",
+  "dipSwitches": {
+    "1": {
+      "name": "S1 Buzzer / ICSP-Trennung",
+      "shortName": "S1 Audio"
+    }
+  },
+  "onboard": {
+    "onboard_oled": {
+      "name": "0,96\" SSD1306 OLED (128x64, Pufferlos)",
+      "shortName": "OLED",
+      "info": {
+        "summary": "Pufferloses 0,96\" Monochrom-OLED (128x64, SSD1306) über O(1)-RAM Bit-Bang-I2C an PB3/PB4.",
+        "ideas": [
+          "Retro-Arcade-Spiele (Snake, Tetris, Space Invaders)",
+          "MINT-Taschenrechner für Geometrie, Physik & Algebra",
+          "Periodensystem-Nachschlagewerk mit 118 Elementen"
+        ],
+        "electrical": "Läuft direkt mit 3V aus der CR2032-Knopfzelle und schreibt Seiten (8 Pages x 128 Spalten) direkt ohne 1-KB-Framebuffer. SDA wird im 9. ACK-Takt auf Hi-Z geschaltet.",
+        "tips": [
+          "Die Rev.-1.1-Platine nutzt die Pinbelegung GND-VCC-SCL-SDA am OLED-Steckplatz.",
+          "Konstante Texte und Sprites im PROGMEM ablegen, um im 512-Byte-SRAM-Budget zu bleiben."
+        ]
+      }
+    },
+    "onboard_buttons": {
+      "name": "3-Tasten-Steuerung (LEFT, RIGHT, FIRE)",
+      "shortName": "Taster",
+      "info": {
+        "summary": "Drei taktile Arcade-Taster mit Entprellung, Kurzklick, Langdruck, Auto-Repeat und LEFT+RIGHT-Kombination.",
+        "ideas": [
+          "Links/Rechts-Steuerung mit Feuer-/Sprungtaste",
+          "Menüführung mit Kurzklick (OK) und Langdruck (Zurück)",
+          "Gleichzeitiges LEFT+RIGHT für Schnellabwurf oder Pause"
+        ],
+        "electrical": "LEFT (PB0) und RIGHT (PB2) arbeiten Active-HIGH mit 10-kOhm-Pull-downs. FIRE teilt sich den RESET-Pin (PB5/ADC0) über einen 10-kOhm/68-kOhm-Spannungsteiler (~892 ADC gedrückt), sodass kein ungewollter Reset ausgelöst wird.",
+        "tips": [
+          "tabInputUpdate() regelmäßig in loop() (<= 20 ms) aufrufen, wenn die nicht-blockierende Event-API genutzt wird."
+        ]
+      }
+    },
+    "onboard_buzzer": {
+      "name": "Passiver Piezo-Summer",
+      "shortName": "Summer",
+      "info": {
+        "summary": "12-mm-Passiv-Summer an PB1 hinter dem DIP-Trennschalter S1 für Rechtecktöne, Soundeffekte und PROGMEM-Melodien.",
+        "ideas": [
+          "Retro-8-Bit-Töne für Sprung, Treffer und Game Over",
+          "Akustisches Tastenklick-Feedback (tabSfxTick / tabSfxOk)",
+          "Hardware-Stummschaltung direkt über DIP-Schalter S1"
+        ],
+        "electrical": "Direkt an PB1 betrieben. Da PB1 beim Programmieren als ICSP-MISO dient, trennt der DIP-Schalter S1 den Summer elektrisch vom Programmierbus.",
+        "tips": [
+          "DIP-Schalter S1 vor dem Flashen über USBasp auf OFF stellen und danach wieder auf ON schalten."
+        ]
+      }
+    },
+    "onboard_eeprom": {
+      "name": "Internes EEPROM (512 B)",
+      "shortName": "EEPROM",
+      "info": {
+        "summary": "App-ID-markierter Highscore-Speicher und CRC-geschützte Einstellungen im 512-Byte-EEPROM des ATtiny85.",
+        "ideas": [
+          "Dauerhafte Highscores auch nach Batteriewechsel",
+          "Gespeicherter OLED-Kontrast & Software-Mute-Status",
+          "Saubere Trennung pro Spiel über eindeutige App-IDs"
+        ],
+        "electrical": "Nutzt den internen nichtflüchtigen Speicher mit verschleißarmen eeprom_update-Aufrufen sowie 2-Byte-Signatur/App-ID-Header.",
+        "tips": [
+          "Nur bei Game Over oder Einstellungsänderung schreiben, niemals in jedem loop()-Durchlauf."
+        ]
+      }
+    }
+  },
+  "presets": {
+    "tinyarc_arcade": {
+      "name": "Arcade-Konsole (OLED + 3 Taster + Summer + EEPROM)"
+    },
+    "tinyarc_pocket_tool": {
+      "name": "Leises Taschen-Tool (OLED + 3 Taster)"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "tinyarc_arcade",
+    "name": "Arcade Console (OLED + 3 Buttons + Buzzer + EEPROM)",
+    "description": "Full handheld game setup: bufferless 128x64 OLED, debounced LEFT/RIGHT/FIRE input, passive buzzer sound effects, and EEPROM high score storage.",
+    "onboard": {
+      "onboard_oled": true,
+      "onboard_buttons": true,
+      "onboard_buzzer": true,
+      "onboard_eeprom": true
+    },
+    "external": [],
+    "boardId": "tinyarcbuddy"
+  },
+  {
+    "id": "tinyarc_pocket_tool",
+    "name": "Silent Pocket Tool (OLED + 3 Buttons)",
+    "description": "Low-power classroom calculator or reference viewer with Buzzer disabled (S1 OFF) and minimal SRAM footprint.",
+    "onboard": {
+      "onboard_oled": true,
+      "onboard_buttons": true,
+      "onboard_buzzer": false,
+      "onboard_eeprom": false
+    },
+    "external": [],
+    "boardId": "tinyarcbuddy"
+  }
+]

@@ -13,16 +13,16 @@
       "description": "Primary K-Comp V2 (ATmega328P) flat-C driver pack v3 with codeTemplates, CI-compiled examples, and EN/DE/SQ docs."
     },
     {
-      "id": "tiny-arc-buddy",
+      "id": "tinyarcbuddy",
       "kind": "board-bundle",
       "repo": "andkuc/TinyArcBuddy",
-      "ref": "v1.0.0",
-      "boardId": "tiny-arc-buddy",
-      "packId": "tinyarc-avr-v1",
+      "ref": "7a443fc",
+      "boardId": "tinyarcbuddy",
+      "packId": "tinyarcbuddy-avr-v1",
       "sourcePath": "configurator",
       "locales": ["de", "sq"],
-      "enabled": false,
-      "description": "Standalone TinyArcBuddy (ATtiny85 + USBasp + OLED/Buttons/Buzzer) board package and tinyarc-avr-v1 driver pack."
+      "enabled": true,
+      "description": "Standalone Tiny Arc Buddy (ATtiny85 @ 8 MHz + USBasp + OLED/Buttons/Buzzer/EEPROM) board package and tinyarcbuddy-avr-v1 driver pack."
     }
   ]
 }

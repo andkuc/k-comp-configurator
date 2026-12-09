@@ -1,0 +1,86 @@
+{
+  "schema": "kcomp-board-l10n/1",
+  "boardId": "tinyarcbuddy",
+  "locale": "sq",
+  "dipSwitches": {
+    "1": {
+      "name": "S1 Zilja / Izolimi ICSP",
+      "shortName": "S1 Audio"
+    }
+  },
+  "onboard": {
+    "onboard_oled": {
+      "name": "OLED 0.96\" SSD1306 (128x64, Pa buffer)",
+      "shortName": "OLED",
+      "info": {
+        "summary": "Ekran monokrom 0.96\" SSD1306 (128x64) pa framebuffer me I2C në PB3/PB4 dhe përdorim O(1) të RAM-it.",
+        "ideas": [
+          "Lojëra klasike arcade (Snake, Tetris, Space Invaders)",
+          "Kalkulator xhepi për matematikë dhe fizikë",
+          "Tabela periodike me 118 elemente kimike"
+        ],
+        "electrical": "Punon me bateri 3V CR2032 duke shkruar drejtpërdrejt në 8 faqet e ekranit pa framebuffer 1 KB. Linja SDA lirohet në Hi-Z gjatë ciklit ACK.",
+        "tips": [
+          "Pllaka Rev. 1.1 përdor renditjen e pineve GND-VCC-SCL-SDA për ekranin OLED.",
+          "Ruani tekstet dhe grafikët konstantë në PROGMEM për të kursyer 512 bajtët e SRAM-it."
+        ]
+      }
+    },
+    "onboard_buttons": {
+      "name": "Kontroll me 3 butona (LEFT, RIGHT, FIRE)",
+      "shortName": "Butonat",
+      "info": {
+        "summary": "Tre butona taktilë me filtrim kundër dridhjes, klikim të shkurtër, mbajtje të gjatë, përsëritje automatike dhe kombinim LEFT+RIGHT.",
+        "ideas": [
+          "Lëvizje majtas/djathtas me buton veprimi FIRE",
+          "Navigim menyje me klikim të shkurtër (OK) dhe mbajtje të gjatë (Kthehu)",
+          "Kombinim LEFT+RIGHT për pauzë ose lëshim të shpejtë"
+        ],
+        "electrical": "LEFT (PB0) dhe RIGHT (PB2) janë Active-HIGH me rezistorë pull-down 10 kOhm. FIRE ndan pinin RESET (PB5/ADC0) përmes ndarësit 10 kOhm / 68 kOhm (~892 ADC kur shtypet) pa shkaktuar reset.",
+        "tips": [
+          "Thirrni tabInputUpdate() rregullisht në loop() (<= 20 ms) kur përdorni API-në jo-bllokuese të ngjarjeve."
+        ]
+      }
+    },
+    "onboard_buzzer": {
+      "name": "Zilja pasive Piezo",
+      "shortName": "Zilja",
+      "info": {
+        "summary": "Zile pasive 12 mm në PB1 pas çelësit izolues DIP S1 për tone, efekte zanore dhe melodi nga PROGMEM.",
+        "ideas": [
+          "Efekte zanore retro 8-bit për lojëra",
+          "Klikime të shkurtra për meny (tabSfxTick / tabSfxOk)",
+          "Heshtje harduerike përmes çelësit DIP S1"
+        ],
+        "electrical": "Drejtohet nga PB1. Meqë PB1 shërben edhe si MISO gjatë programimit ICSP, çelësi S1 izolon zilen gjatë ngarkimit të firmuerit.",
+        "tips": [
+          "Vendoseni çelësin S1 në OFF para programimit me USBasp dhe kthejeni në ON më pas."
+        ]
+      }
+    },
+    "onboard_eeprom": {
+      "name": "EEPROM i brendshëm (512 B)",
+      "shortName": "EEPROM",
+      "info": {
+        "summary": "Ruajtje e pikëve më të larta me App-ID dhe cilësimeve me CRC në 512 bajtët e EEPROM-it të ATtiny85.",
+        "ideas": [
+          "Ruajtje e përhershme e pikëve edhe pas ndërrimit të baterisë",
+          "Ruajtje e kontrastit OLED dhe gjendjes së zërit",
+          "Ndarje e sigurt midis lojërave me App-ID unike"
+        ],
+        "electrical": "Përdor memorien e brendshme jo-të-paqëndrueshme me shkrim të kursyer eeprom_update dhe mbrojtje me App-ID.",
+        "tips": [
+          "Shkruani në EEPROM vetëm në fund të lojës ose kur ndryshohen cilësimet, kurrë në çdo cikël të loop()."
+        ]
+      }
+    }
+  },
+  "presets": {
+    "tinyarc_arcade": {
+      "name": "Konzolë Arcade (OLED + 3 Butona + Zile + EEPROM)"
+    },
+    "tinyarc_pocket_tool": {
+      "name": "Mjet xhepi pa zë (OLED + 3 Butona)"
+    }
+  }
+}

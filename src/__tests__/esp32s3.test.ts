@@ -68,8 +68,9 @@ function resetForBoard(boardId: string) {
 describe('Declarative Multi-Board Schema & Mechanical Spec (v0.2.0)', () => {
   beforeEach(() => resetForBoard('esp32-s3-devkit'));
 
-  it('registers both K-Comp V2 and ESP32-S3 DevKitC-1 with complete mechanical geometry in mm', () => {
-    expect(Object.keys(BOARDS)).toEqual(['kcomp-v2', 'esp32-s3-devkit']);
+  it('registers K-Comp V2 and ESP32-S3 DevKitC-1 with complete mechanical geometry in mm', () => {
+    expect(Object.keys(BOARDS)).toContain('kcomp-v2');
+    expect(Object.keys(BOARDS)).toContain('esp32-s3-devkit');
     expect(KCOMP_V2_BOARD.mechanical?.widthMm).toBeGreaterThan(100);
     expect(KCOMP_V2_BOARD.mechanical?.headers.every((h) => h.pitchMm === 2.54)).toBe(true);
 

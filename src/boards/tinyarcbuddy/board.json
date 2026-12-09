@@ -1,0 +1,531 @@
+{
+  "schema": "kcomp-board/1",
+  "id": "tinyarcbuddy",
+  "name": "Tiny Arc Buddy (ATtiny85, 8 MHz)",
+  "shortName": "Tiny Arc Buddy",
+  "badge": "TAB",
+  "author": "Andreas Kucher",
+  "license": "MIT",
+  "aliases": [
+    "tiny-arc-buddy",
+    "tinyarc",
+    "attiny85"
+  ],
+  "svgFile": "board.svg",
+  "mcu": {
+    "id": "attiny85",
+    "family": "avr",
+    "adcBits": 10,
+    "adcRefV": 3
+  },
+  "viewBox": {
+    "width": 613,
+    "height": 572
+  },
+  "canvasPlacement": {
+    "tx": 372,
+    "ty": 108,
+    "scale": 0.9
+  },
+  "electrical": {
+    "logicVoltage": 3.3,
+    "sramBytes": 512,
+    "sramBaseOverheadBytes": 20,
+    "flashBytes": 8192,
+    "usbMaxMa": 30,
+    "baseCurrentMa": 4
+  },
+  "capabilities": {
+    "hasPinMux": false,
+    "hardwareUartCount": 0,
+    "hasDipSwitches": true,
+    "hasBreadboard": false,
+    "hasWirelessSlot": false,
+    "hasOnboardPeripherals": true,
+    "hasWifi": false,
+    "supportsExternalModules": false
+  },
+  "powerPinPriority": {
+    "GND": [
+      "GND"
+    ],
+    "POWER_5V": [],
+    "POWER_3V3": [
+      "VCC"
+    ],
+    "RESET": [
+      "PB5"
+    ]
+  },
+  "i2cHeaderOrder": [],
+  "defaultI2cPins": {
+    "sda": "PB3",
+    "scl": "PB4"
+  },
+  "i2cHeaders": {},
+  "dipSwitches": [
+    {
+      "id": 1,
+      "pin": "PB1",
+      "name": "S1 Buzzer / ICSP Isolation",
+      "shortName": "S1 Audio",
+      "defaultOn": true,
+      "onboardId": "onboard_buzzer",
+      "note": "Set S1 OFF before ICSP flashing via USBasp so the passive buzzer does not load MISO (PB1)."
+    }
+  ],
+  "onboardZones": [
+    {
+      "id": "onboard_oled",
+      "x": 176,
+      "y": 122,
+      "w": 252,
+      "h": 252,
+      "rx": 7,
+      "accent": "#38bdf8",
+      "flashRect": {
+        "x": 178,
+        "y": 124,
+        "w": 248,
+        "h": 248
+      }
+    },
+    {
+      "id": "onboard_buttons",
+      "x": 82,
+      "y": 410,
+      "w": 454,
+      "h": 74,
+      "rx": 8,
+      "accent": "#22c55e",
+      "flashRect": {
+        "x": 84,
+        "y": 412,
+        "w": 450,
+        "h": 70
+      }
+    },
+    {
+      "id": "onboard_buzzer",
+      "x": 437,
+      "y": 106,
+      "w": 124,
+      "h": 124,
+      "rx": 62,
+      "accent": "#facc15",
+      "flashRect": {
+        "x": 439,
+        "y": 108,
+        "w": 120,
+        "h": 120
+      }
+    },
+    {
+      "id": "onboard_eeprom",
+      "x": 70,
+      "y": 242,
+      "w": 96,
+      "h": 106,
+      "rx": 6,
+      "accent": "#c084fc",
+      "flashRect": {
+        "x": 72,
+        "y": 244,
+        "w": 92,
+        "h": 102
+      }
+    }
+  ],
+  "boardAnchors": [
+    {
+      "id": "board_power_switch",
+      "accent": "#22c55e",
+      "label": "Power Switch S4 & CR2032",
+      "desc": "3V CR2032 coin-cell power (switch S4 OFF before ICSP flashing via USBasp).",
+      "rects": [
+        {
+          "x": 334,
+          "y": 30,
+          "w": 120,
+          "h": 80,
+          "rx": 6
+        }
+      ]
+    }
+  ],
+  "onboardPeripherals": [
+    {
+      "id": "onboard_oled",
+      "name": "0.96\" SSD1306 OLED (128x64, Bufferless)",
+      "shortName": "OLED",
+      "pinInfo": "PB3 (SDA) / PB4 (SCL) · 0x3C",
+      "defaultEnabled": true,
+      "hardwired": true,
+      "sram": 0,
+      "dip": null,
+      "accent": "#38bdf8",
+      "currentMa": 12,
+      "i2cAddr": "0x3C",
+      "driverId": "tab_oled",
+      "selftestRole": "i2c",
+      "pins": [
+        {
+          "pinId": "PB3",
+          "roleLabel": "OLED SDA",
+          "roleSuffix": "SDA",
+          "hardwired": true
+        },
+        {
+          "pinId": "PB4",
+          "roleLabel": "OLED SCL",
+          "roleSuffix": "SCL",
+          "hardwired": true
+        }
+      ],
+      "info": {
+        "summary": "Bufferless 0.96\" monochrome 128x64 SSD1306 OLED driven via O(1)-RAM bit-banged I2C on PB3/PB4.",
+        "ideas": [
+          "Retro arcade games (Snake, Tetris, Space Invaders)",
+          "Pocket STEM formula & unit calculator",
+          "118-element Periodic Table reference viewer"
+        ],
+        "electrical": "Runs at 3V from the CR2032 coin cell using direct page writes (8 pages x 128 columns) without a 1 KB RAM framebuffer. SDA is released to Hi-Z on the 9th ACK clock pulse to prevent bus contention.",
+        "tips": [
+          "Rev. 1.1 PCB uses the GND-VCC-SCL-SDA OLED module header layout.",
+          "Keep constant strings and sprites in PROGMEM to stay within the 512-byte SRAM budget."
+        ],
+        "signalFlow": {
+          "dir": "out",
+          "steps": [
+            "ATtiny85 (PB3/PB4)",
+            "Bit-Bang I2C (0x3C)",
+            "SSD1306 128x64 OLED"
+          ],
+          "note": "Bufferless page streaming"
+        }
+      }
+    },
+    {
+      "id": "onboard_buttons",
+      "name": "3-Button Controls (LEFT, RIGHT, FIRE)",
+      "shortName": "Buttons",
+      "pinInfo": "PB0 / PB2 / PB5 (ADC0)",
+      "defaultEnabled": true,
+      "hardwired": true,
+      "sram": 18,
+      "dip": null,
+      "accent": "#22c55e",
+      "currentMa": 1,
+      "driverId": "tab_input",
+      "selftestRole": "digital-pullup",
+      "pins": [
+        {
+          "pinId": "PB0",
+          "roleLabel": "LEFT Button",
+          "roleSuffix": "LEFT",
+          "hardwired": true
+        },
+        {
+          "pinId": "PB2",
+          "roleLabel": "RIGHT Button",
+          "roleSuffix": "RIGHT",
+          "hardwired": true
+        },
+        {
+          "pinId": "PB5",
+          "roleLabel": "FIRE Button (ADC0)",
+          "roleSuffix": "FIRE",
+          "hardwired": true
+        }
+      ],
+      "info": {
+        "summary": "Three tactile arcade controls with debounced press, short-click, long-press, auto-repeat, and LEFT+RIGHT combo detection.",
+        "ideas": [
+          "Left/Right steering with Fire action button",
+          "Short-click OK and long-press BACK menu navigation",
+          "Simultaneous LEFT+RIGHT fast-drop or pause trigger"
+        ],
+        "electrical": "LEFT (PB0) and RIGHT (PB2) are active-HIGH with 10 kOhm external pull-downs. FIRE shares the hardware RESET pin (PB5/ADC0) via a 10 kOhm / 68 kOhm voltage divider (~892 ADC when pressed), keeping PB5 safely above the chip reset threshold.",
+        "tips": [
+          "Call tabInputUpdate() regularly inside loop() (<= 20 ms) when using the non-blocking event API."
+        ],
+        "signalFlow": {
+          "dir": "in",
+          "steps": [
+            "LEFT/RIGHT (PB0/PB2) + FIRE (ADC0)",
+            "Debounce & Hysteresis",
+            "tabInputUpdate() Events"
+          ],
+          "note": "18 B SRAM state"
+        }
+      }
+    },
+    {
+      "id": "onboard_buzzer",
+      "name": "Passive Piezo Buzzer",
+      "shortName": "Buzzer",
+      "pinInfo": "PB1 (via DIP S1)",
+      "defaultEnabled": true,
+      "hardwired": false,
+      "sram": 1,
+      "dip": 1,
+      "accent": "#facc15",
+      "currentMa": 8,
+      "driverId": "tab_audio",
+      "selftestRole": "buzzer",
+      "pins": [
+        {
+          "pinId": "PB1",
+          "roleLabel": "Buzzer Signal",
+          "roleSuffix": "SIG",
+          "dip": 1
+        }
+      ],
+      "info": {
+        "summary": "12 mm passive piezo buzzer on PB1 routed through DIP isolation switch S1 for tones, sound effects, and PROGMEM melodies.",
+        "ideas": [
+          "Retro 8-bit jump, hit, and game-over jingles",
+          "Audible UI click feedback (tabSfxTick / tabSfxOk)",
+          "Hardware mute via DIP switch S1"
+        ],
+        "electrical": "Driven directly from PB1 with square-wave timing. Because PB1 doubles as ICSP MISO during programming, switch S1 physically disconnects the piezo load during flashing.",
+        "tips": [
+          "Set DIP S1 to OFF before flashing via USBasp, then switch S1 back to ON for sound."
+        ],
+        "signalFlow": {
+          "dir": "out",
+          "steps": [
+            "ATtiny85 (PB1)",
+            "DIP Switch S1",
+            "Passive Buzzer (SP1)"
+          ],
+          "note": "S1 OFF during ICSP flash"
+        }
+      }
+    },
+    {
+      "id": "onboard_eeprom",
+      "name": "Internal EEPROM (512 B)",
+      "shortName": "EEPROM",
+      "pinInfo": "Internal 512 B Non-Volatile",
+      "defaultEnabled": false,
+      "hardwired": true,
+      "sram": 0,
+      "dip": null,
+      "accent": "#c084fc",
+      "currentMa": 1,
+      "driverId": "tab_storage",
+      "selftestRole": "none",
+      "info": {
+        "summary": "App-ID tagged high score storage and CRC-protected device settings inside the ATtiny85 internal 512-byte EEPROM.",
+        "ideas": [
+          "Persistent arcade high scores across battery swaps",
+          "Saved OLED contrast & software-mute preference",
+          "App-ID isolation so switching games never corrupts scores"
+        ],
+        "electrical": "Uses internal MCU non-volatile memory with wear-reducing eeprom_update writes and a 2-byte magic/App-ID header.",
+        "tips": [
+          "Write to EEPROM only on Game Over or settings changes, never inside a tight loop."
+        ],
+        "signalFlow": {
+          "dir": "bi",
+          "steps": [
+            "App Score / Settings",
+            "App-ID + CRC Guard",
+            "ATtiny85 512 B EEPROM"
+          ],
+          "note": "0 B persistent SRAM"
+        }
+      }
+    }
+  ],
+  "defaultCodeProfile": "board-driver-cpp",
+  "supportedCodeProfiles": [
+    "board-driver-cpp"
+  ],
+  "defaultDriverPackId": "tinyarcbuddy-avr-v1",
+  "targetMeta": {
+    "flashProtocol": "external-programmer"
+  },
+  "flashProfile": {
+    "protocol": "external-programmer",
+    "uploadBaud": 0,
+    "flashSizeBytes": 8192,
+    "pageSizeBytes": 64,
+    "signature": [
+      30,
+      147,
+      11
+    ],
+    "resetChain": [
+      "manual"
+    ],
+    "acceptedFileExtensions": [
+      ".hex",
+      ".ihex"
+    ],
+    "supportsVerify": true,
+    "programmerName": "USBasp (ICSP)",
+    "cliHint": "avrdude -c usbasp -p t85 -U flash:w:tinyarcbuddy.hex:i",
+    "guideHint": "Set DIP S1 (Buzzer) to OFF and Power S4 to OFF before connecting USBasp to the 6-pin ICSP pads (JP1). Switch S1 back to ON afterwards."
+  },
+  "compile": {
+    "core": "tinyarcbuddy:avr",
+    "coreVersion": "1.0.1",
+    "packageIndexUrl": "https://raw.githubusercontent.com/andkuc/TinyArcBuddy/main/package_tinyarcbuddy_index.json",
+    "toolchainGroup": "tiny",
+    "fqbn": "tinyarcbuddy:avr:tinyarcbuddy",
+    "artifactFormat": "ihex",
+    "outputFilename": "tinyarcbuddy.hex",
+    "flashMax": 8192,
+    "ramMax": 512,
+    "timeoutMs": 30000,
+    "prewarmSketch": "#include <TinyArcBuddy.h>\nvoid setup() { buddyInit(); }\nvoid loop() {}\n"
+  },
+  "mechanical": {
+    "widthMm": 53.6,
+    "heightMm": 49.5,
+    "cornerRadiusMm": 4,
+    "origin": "top-left",
+    "mountingHoles": [
+      {
+        "id": "MH1",
+        "xMm": 3.3,
+        "yMm": 3.3,
+        "drillMm": 2.5,
+        "plated": false
+      },
+      {
+        "id": "MH2",
+        "xMm": 49.9,
+        "yMm": 3.3,
+        "drillMm": 2.5,
+        "plated": false
+      },
+      {
+        "id": "MH3",
+        "xMm": 3.3,
+        "yMm": 46.9,
+        "drillMm": 2.5,
+        "plated": false
+      },
+      {
+        "id": "MH4",
+        "xMm": 50.9,
+        "yMm": 46.9,
+        "drillMm": 2.5,
+        "plated": false
+      }
+    ],
+    "headers": []
+  },
+  "pins": {
+    "PB0": {
+      "label": "PB0 (LEFT / MOSI)",
+      "group": "mcu",
+      "pinNum": "5",
+      "mcuExpr": "PB0",
+      "caps": [
+        "D",
+        "PWM"
+      ],
+      "onboard": "onboard_buttons",
+      "signalPin": true,
+      "x": 156,
+      "y": 333
+    },
+    "PB1": {
+      "label": "PB1 (Buzzer via S1 / MISO)",
+      "group": "mcu",
+      "pinNum": "6",
+      "mcuExpr": "PB1",
+      "caps": [
+        "D",
+        "PWM"
+      ],
+      "onboard": "onboard_buzzer",
+      "dip": 1,
+      "signalPin": true,
+      "x": 156,
+      "y": 308
+    },
+    "PB2": {
+      "label": "PB2 (RIGHT / SCK)",
+      "group": "mcu",
+      "pinNum": "7",
+      "mcuExpr": "PB2",
+      "caps": [
+        "D",
+        "A"
+      ],
+      "onboard": "onboard_buttons",
+      "signalPin": true,
+      "x": 156,
+      "y": 282
+    },
+    "PB3": {
+      "label": "PB3 (OLED SDA)",
+      "group": "mcu",
+      "pinNum": "2",
+      "mcuExpr": "PB3",
+      "caps": [
+        "D",
+        "I2C_SDA"
+      ],
+      "onboard": "onboard_oled",
+      "signalPin": true,
+      "x": 80,
+      "y": 282
+    },
+    "PB4": {
+      "label": "PB4 (OLED SCL)",
+      "group": "mcu",
+      "pinNum": "3",
+      "mcuExpr": "PB4",
+      "caps": [
+        "D",
+        "I2C_SCL"
+      ],
+      "onboard": "onboard_oled",
+      "signalPin": true,
+      "x": 80,
+      "y": 308
+    },
+    "PB5": {
+      "label": "PB5 (FIRE ADC0 / RESET)",
+      "group": "mcu",
+      "pinNum": "1",
+      "mcuExpr": "PB5",
+      "caps": [
+        "A",
+        "RESET"
+      ],
+      "onboard": "onboard_buttons",
+      "signalPin": true,
+      "x": 80,
+      "y": 257
+    },
+    "VCC": {
+      "label": "VCC (3V CR2032)",
+      "group": "power",
+      "pinNum": "8",
+      "caps": [
+        "3V3"
+      ],
+      "shared": true,
+      "x": 156,
+      "y": 257
+    },
+    "GND": {
+      "label": "GND",
+      "group": "power",
+      "pinNum": "4",
+      "caps": [
+        "GND"
+      ],
+      "shared": true,
+      "x": 80,
+      "y": 333
+    }
+  }
+}

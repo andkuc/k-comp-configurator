@@ -15,6 +15,12 @@
       "core": "esp32:esp32",
       "version": "3.1.1",
       "packageIndexUrl": "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+    },
+    {
+      "group": "tiny",
+      "core": "tinyarcbuddy:avr",
+      "version": "1.0.1",
+      "packageIndexUrl": "https://raw.githubusercontent.com/andkuc/TinyArcBuddy/main/package_tinyarcbuddy_index.json"
     }
   ],
   "boards": {
@@ -69,6 +75,19 @@
         }
       ],
       "prewarmSketch": "#include <Wire.h>\nvoid setup() { Serial.begin(115200); Wire.begin(8, 9); }\nvoid loop() {}\n"
+    },
+    "tinyarcbuddy": {
+      "label": "Tiny Arc Buddy (ATtiny85, 8 MHz)",
+      "mcu": "attiny85",
+      "core": "tinyarcbuddy:avr",
+      "toolchainGroup": "tiny",
+      "fqbn": "tinyarcbuddy:avr:tinyarcbuddy",
+      "artifactFormat": "ihex",
+      "outputFilename": "tinyarcbuddy.hex",
+      "flashMax": 8192,
+      "ramMax": 512,
+      "timeoutMs": 30000,
+      "prewarmSketch": "#include <TinyArcBuddy.h>\nvoid setup() { buddyInit(); }\nvoid loop() {}\n"
     }
   }
 }

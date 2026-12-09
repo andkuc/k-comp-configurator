@@ -1,0 +1,130 @@
+{
+  "schema": "kcomp-driver-pack-l10n/3",
+  "packId": "tinyarcbuddy-avr-v1",
+  "locale": "sq",
+  "drivers": {
+    "tab_oled": {
+      "title": "OLED 0.96\" SSD1306 (Pa buffer)",
+      "summary": "Drejtues I2C pa framebuffer për ekranin 128x64 në PB3 (SDA) dhe PB4 (SCL), i optimizuar për bateri 3V CR2032.",
+      "cardinalityNote": "I lidhur fiks me ekranin e integruar 128x64 OLED.",
+      "apiDocs": {
+        "tabOledInit": {
+          "desc": "Inicializon kontrolluesin SSD1306 në modalitetin e faqeve dhe pastron ekranin."
+        },
+        "oledClear": {
+          "desc": "Pastron të 8 faqet horizontale të ekranit (128x64 pikselë)."
+        },
+        "oledSetContrast": {
+          "desc": "Vendos kontrastin e ekranit OLED (0x00..0xFF)."
+        },
+        "oledSetInverted": {
+          "desc": "Kthen ngjyrat e ekranit në harduer pa rivizatuar pikselët."
+        },
+        "oledShake": {
+          "desc": "Kryen një efekt të shkurtër dridhjeje vertikale të ekranit."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "oled-no-framebuffer",
+          "severity": "warning",
+          "category": "memory",
+          "text": "ATtiny85 ka vetëm 512 bajt SRAM, ndaj nuk ka framebuffer 1 KB. Vizatoni direkt në faqet 0..7 dhe ruani tekstet statike në PROGMEM."
+        },
+        {
+          "id": "oled-pinout",
+          "severity": "critical",
+          "category": "wiring",
+          "text": "Pllaka Rev. 1.1 përdor renditjen GND-VCC-SCL-SDA në PB4 (SCL) dhe PB3 (SDA)."
+        }
+      ]
+    },
+    "tab_input": {
+      "title": "Menaxheri i 3 butonave (LEFT, RIGHT, FIRE)",
+      "summary": "Filtrim jo-bllokues me histerezë ADC0 për pinin e përbashkët RESET/FIRE, klikim i shkurtër, mbajtje e gjatë dhe kombinim L+R.",
+      "cardinalityNote": "I lidhur fiks me PB0 (LEFT), PB2 (RIGHT) dhe PB5/ADC0 (FIRE).",
+      "loopHint": "Thirrni tabInputUpdate() rregullisht në loop() (<= 20 ms) pa vonesa të gjata bllokuese.",
+      "apiDocs": {
+        "tabInputInit": {
+          "desc": "Inicializon gjendjen e butonave dhe injoron butonat e shtypur gjatë nisjes."
+        },
+        "tabInputUpdate": {
+          "desc": "Lexon të 3 butonat dhe përditëson ngjarjet e klikimit, mbajtjes së gjatë dhe përsëritjes."
+        },
+        "tabKeyPressed": {
+          "desc": "Kthen maskën e butonave të shtypur në ciklin aktual."
+        },
+        "tabKeyShortClick": {
+          "desc": "Kthen maskën e butonave të lëshuar para pragut të mbajtjes së gjatë."
+        },
+        "tabKeyBack": {
+          "desc": "Kthen true kur mbahet FIRE gjatë ose shtypen bashkë LEFT+RIGHT."
+        },
+        "readFireRaw": {
+          "desc": "Lexon vlerën e papërpunuar 10-bit ADC0 (~1023 i lirë, ~892 i shtypur me ndarësin 10k/68k)."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "fire-reset-divider",
+          "severity": "critical",
+          "category": "physics",
+          "text": "PB5 ndahet me pinin RESET. Mos e lidhni kurrë direkt me GND; ndarësi 10k/68k e mban tensionin mbi pragun e reset-it."
+        }
+      ]
+    },
+    "tab_audio": {
+      "title": "Zilja pasive (PB1 / DIP S1)",
+      "summary": "Gjenerator kompakt tonesh dhe melodish nga PROGMEM në PB1 me opsion heshtjeje në softuer.",
+      "cardinalityNote": "I lidhur fiks me zilen pasive pas çelësit izolues S1.",
+      "apiDocs": {
+        "tabAudioInit": {
+          "desc": "Konfiguron PB1 si dalje në gjendje të sigurt LOW."
+        },
+        "beep": {
+          "desc": "Luan një ton bllokues me frekuencën (Hz) dhe kohëzgjatjen (ms) e dhënë."
+        },
+        "playMelody": {
+          "desc": "Luan një varg notash dhe kohëzgjatjesh direkt nga PROGMEM."
+        },
+        "tabAudioSetMuted": {
+          "desc": "Aktivizon ose çaktivizon heshtjen e zërit në softuer."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "buzzer-dip-s1-isp",
+          "severity": "critical",
+          "category": "wiring",
+          "text": "Vendoseni çelësin DIP S1 në OFF para programimit ICSP që zilja të mos ngarkojë MISO (PB1). Kthejeni në ON pas programimit."
+        }
+      ]
+    },
+    "tab_storage": {
+      "title": "Ruajtja EEPROM e rezultateve dhe cilësimeve",
+      "summary": "Ruajtje e pikëve më të larta me App-ID dhe cilësime të mbrojtura me CRC në 512 bajt EEPROM të ATtiny85.",
+      "apiDocs": {
+        "loadHighScore": {
+          "desc": "Ngarkon rezultatin më të lartë nëse përputhen nënshkrimi dhe App-ID; përndryshe kthen 0."
+        },
+        "saveHighScore": {
+          "desc": "Përditëson rezultatin në EEPROM duke minimizuar ciklet e shkrimit."
+        },
+        "tabLoadSettings": {
+          "desc": "Ngarkon cilësimet e versionuara ose vendos vlerat parazgjedhje nëse janë të pavlefshme."
+        },
+        "tabSaveSettings": {
+          "desc": "Ruan cilësimet e versionuara me kontroll shume në EEPROM."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "eeprom-wear",
+          "severity": "tip",
+          "category": "memory",
+          "text": "Ruani pikët vetëm në fund të lojës ose kur ndryshohen cilësimet, kurrë në çdo cikël të loop()."
+        }
+      ]
+    }
+  }
+}

@@ -226,7 +226,8 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
 
       const partAvrOnly = partitionBoardsByInstalledCores(allBoards, root);
       assert.deepEqual(Array.from(partAvrOnly.installedBoards.keys()), ['kcomp-v2']);
-      assert.deepEqual(Array.from(partAvrOnly.missingBoards.keys()), ['esp32-s3-devkit']);
+      assert.equal(partAvrOnly.missingBoards.has('esp32-s3-devkit'), true);
+      assert.equal(partAvrOnly.missingBoards.size, allBoards.size - 1);
 
       let cliInvoked = false;
       const instance = createCompileServer({
@@ -263,10 +264,11 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
         await new Promise((resolve) => instance.server.close(resolve));
       }
 
-      // Once esp32 core is present, both boards are reported as installed
+      // Once esp32 and tinyarcbuddy cores are present, all boards are reported as installed
       await mkdir(join(root, 'packages', 'esp32', 'hardware', 'esp32', '3.1.1'), { recursive: true });
+      await mkdir(join(root, 'packages', 'tinyarcbuddy', 'hardware', 'avr', '1.0.1'), { recursive: true });
       const partFull = partitionBoardsByInstalledCores(allBoards, root);
-      assert.deepEqual(Array.from(partFull.installedBoards.keys()), ['kcomp-v2', 'esp32-s3-devkit']);
+      assert.deepEqual(Array.from(partFull.installedBoards.keys()), ['kcomp-v2', 'esp32-s3-devkit', 'tinyarcbuddy']);
       assert.equal(partFull.missingBoards.size, 0);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -379,7 +381,9 @@ describe('HTTP API /api/v1/health, /api/v1/compile, CORS + Chrome PNA & Bearer A
       const health = await healthRes.json();
       assert.equal(health.ok, true);
       assert.equal(health.apiVersion, '1');
-      assert.deepEqual(health.boards, ['kcomp-v2', 'esp32-s3-devkit']);
+      assert.equal(health.boards.includes('kcomp-v2'), true);
+      assert.equal(health.boards.includes('esp32-s3-devkit'), true);
+      assert.equal(health.boards.includes('tinyarcbuddy'), true);
       assert.equal(health.librariesHash, 'test-lib-hash-01');
       assert.equal(health.authRequired, false);
       assert.equal(health.queue.maxConcurrent, 2);

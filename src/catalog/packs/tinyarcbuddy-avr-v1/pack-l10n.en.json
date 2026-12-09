@@ -1,0 +1,130 @@
+{
+  "schema": "kcomp-driver-pack-l10n/3",
+  "packId": "tinyarcbuddy-avr-v1",
+  "locale": "en",
+  "drivers": {
+    "tab_oled": {
+      "title": "0.96\" SSD1306 OLED (Bufferless)",
+      "summary": "O(1)-RAM bit-banged I2C SSD1306 driver on PB3 (SDA) and PB4 (SCL) with ACK bus release for 3V CR2032 operation.",
+      "cardinalityNote": "Fixed to the single onboard 128x64 OLED display.",
+      "apiDocs": {
+        "tabOledInit": {
+          "desc": "Initializes the SSD1306 controller in page addressing mode and clears the screen."
+        },
+        "oledClear": {
+          "desc": "Clears all 8 horizontal display pages (128x64 pixels)."
+        },
+        "oledSetContrast": {
+          "desc": "Sets the OLED segment current contrast (0x00..0xFF)."
+        },
+        "oledSetInverted": {
+          "desc": "Toggles hardware display inversion without redrawing pixels."
+        },
+        "oledShake": {
+          "desc": "Performs a short vertical display offset shake effect."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "oled-no-framebuffer",
+          "severity": "warning",
+          "category": "memory",
+          "text": "The ATtiny85 has only 512 bytes of SRAM, so there is no 1 KB framebuffer. Draw directly to pages 0..7 and keep static text in PROGMEM."
+        },
+        {
+          "id": "oled-pinout",
+          "severity": "critical",
+          "category": "wiring",
+          "text": "The Rev. 1.1 PCB uses the GND-VCC-SCL-SDA OLED header layout on PB4 (SCL) and PB3 (SDA)."
+        }
+      ]
+    },
+    "tab_input": {
+      "title": "3-Button Input Manager (LEFT, RIGHT, FIRE)",
+      "summary": "Non-blocking debounced button manager with hysteresis ADC0 detection for the shared RESET/FIRE pin, short-click, long-press, auto-repeat, and L+R combo.",
+      "cardinalityNote": "Fixed to PB0 (LEFT), PB2 (RIGHT), and PB5/ADC0 (FIRE).",
+      "loopHint": "Call tabInputUpdate() regularly inside loop() (<= 20 ms) without long blocking delays.",
+      "apiDocs": {
+        "tabInputInit": {
+          "desc": "Initializes debounce state and ignores buttons held during startup."
+        },
+        "tabInputUpdate": {
+          "desc": "Samples all 3 buttons and updates press, release, click, long-press, repeat, and combo flags."
+        },
+        "tabKeyPressed": {
+          "desc": "Returns bitmask of buttons pressed on the current update tick."
+        },
+        "tabKeyShortClick": {
+          "desc": "Returns bitmask of buttons released before the long-press threshold."
+        },
+        "tabKeyBack": {
+          "desc": "Returns true on FIRE long-press or simultaneous LEFT+RIGHT combo."
+        },
+        "readFireRaw": {
+          "desc": "Reads the raw 10-bit ADC0 value (~1023 idle, ~892 pressed via 10k/68k divider)."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "fire-reset-divider",
+          "severity": "critical",
+          "category": "physics",
+          "text": "PB5 is shared with the hardware RESET pin. Never pull PB5 straight to GND; the 10k/68k voltage divider keeps it safely above the reset threshold."
+        }
+      ]
+    },
+    "tab_audio": {
+      "title": "Passive Buzzer Audio (PB1 / DIP S1)",
+      "summary": "Compact square-wave tone and PROGMEM melody player on PB1 with software mute support.",
+      "cardinalityNote": "Fixed to the onboard passive buzzer behind isolation switch S1.",
+      "apiDocs": {
+        "tabAudioInit": {
+          "desc": "Configures PB1 as output in safe LOW state."
+        },
+        "beep": {
+          "desc": "Plays a blocking square-wave tone at the given frequency (Hz) and duration (ms)."
+        },
+        "playMelody": {
+          "desc": "Plays a sequence of PROGMEM frequencies and durations."
+        },
+        "tabAudioSetMuted": {
+          "desc": "Enables or disables software audio muting."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "buzzer-dip-s1-isp",
+          "severity": "critical",
+          "category": "wiring",
+          "text": "Switch DIP S1 to OFF before flashing via ICSP so the passive buzzer does not load MISO (PB1). Switch S1 back to ON for sound."
+        }
+      ]
+    },
+    "tab_storage": {
+      "title": "EEPROM Highscore & Settings Storage",
+      "summary": "App-ID tagged high score persistence and CRC-checked board settings inside the ATtiny85's 512-byte internal EEPROM.",
+      "apiDocs": {
+        "loadHighScore": {
+          "desc": "Loads the stored high score if the magic byte and appId match; returns 0 otherwise."
+        },
+        "saveHighScore": {
+          "desc": "Updates the EEPROM high score using wear-reducing eeprom_update calls."
+        },
+        "tabLoadSettings": {
+          "desc": "Loads versioned settings from EEPROM or fills defaults if invalid."
+        },
+        "tabSaveSettings": {
+          "desc": "Persists versioned settings with XOR checksum to EEPROM."
+        }
+      },
+      "pitfalls": [
+        {
+          "id": "eeprom-wear",
+          "severity": "tip",
+          "category": "memory",
+          "text": "Save high scores only on Game Over or settings change, never on every loop tick, to preserve EEPROM write endurance."
+        }
+      ]
+    }
+  }
+}
