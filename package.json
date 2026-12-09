@@ -21,6 +21,7 @@
     "pack:inspect": "node scripts/inspect-pack.mjs",
     "docs:export-rag": "node scripts/export-rag-docs.mjs",
     "i18n:check": "node scripts/i18n-tool.mjs check",
+    "l10n:stale": "node scripts/l10n-stale.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:backend": "node --test server/compile-service/server.test.mjs",

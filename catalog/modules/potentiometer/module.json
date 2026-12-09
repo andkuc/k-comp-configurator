@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "potentiometer",
+  "name": "Potentiometer (10 kΩ)",
+  "category": "Analog Sensors",
+  "topic": "Input & Display",
+  "interface": "ANALOG",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "sram": 0,
+  "currentMa": 1,
+  "onboardEquivalent": "onboard_pot",
+  "maxPerDesign": 3,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "3V3",
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "SIG",
+      "label": "SIG (Wiper ADC)",
+      "role": "ANALOG",
+      "color": "#fbbf24",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A0",
+        "A3",
+        "A1",
+        "A2"
+      ],
+      "codeKey": "PIN"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    166,
+    174
+  ],
+  "pinAnchors": {
+    "VCC": [
+      53,
+      146
+    ],
+    "SIG": [
+      83,
+      146
+    ],
+    "GND": [
+      113,
+      146
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define EXT_POT_PIN{{SUFFIX}} {{PIN_PIN}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(EXT_POT_PIN{{SUFFIX}}, INPUT);"
+    ],
+    "loop": [
+      "// int potRaw{{SUFFIX}} = analogRead(EXT_POT_PIN{{SUFFIX}});"
+    ]
+  },
+  "portableApi": {
+    "header": "Standard ADC (analogRead)",
+    "verified": true,
+    "macros": [
+      "EXT_POT_PIN"
+    ],
+    "functions": [
+      {
+        "sig": "int analogRead(uint8_t pin)",
+        "call": "int raw = analogRead(EXT_POT_PIN);",
+        "phase": "input",
+        "desc": {
+          "en": "Reads the wiper voltage as a raw ADC integer (0–1023 on 10-bit AVR, 0–4095 on 12-bit ESP32-S3).",
+          "de": "Liest die Schleiferspannung als ADC-Rohwert (0–1023 bei 10-Bit-AVR, 0–4095 bei 12-Bit-ESP32-S3).",
+          "sq": "Lexon tensionin e potenciometrit si vlerë ADC (0–1023 në AVR, 0–4095 në ESP32-S3)."
+        }
+      }
+    ]
+  }
+}

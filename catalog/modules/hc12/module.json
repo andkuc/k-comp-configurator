@@ -1,0 +1,203 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "hc12",
+  "name": "HC-12 433MHz",
+  "category": "UART Modules",
+  "topic": "Wireless & Comms",
+  "interface": "UART",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 125,
+  "currentMa": 100,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "TXD",
+      "label": "TXD (→ K-Comp RX)",
+      "role": "UART_RX",
+      "color": "#0284c7",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D6",
+        "D8",
+        "D2",
+        "D12",
+        "D4",
+        "D10"
+      ],
+      "codeKey": "RX"
+    },
+    {
+      "id": "RXD",
+      "label": "RXD (→ K-Comp TX)",
+      "role": "UART_TX",
+      "color": "#10b981",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D7",
+        "D12",
+        "D8",
+        "D2",
+        "D13",
+        "D4"
+      ],
+      "codeKey": "TX"
+    },
+    {
+      "id": "SET",
+      "label": "SET (AT Config)",
+      "role": "DIGITAL",
+      "tier": "optional",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "codeKey": "SET",
+      "note": "Pull LOW to enter AT configuration mode (channel / power / baud)"
+    }
+  ],
+  "viewBox": [
+    204,
+    174
+  ],
+  "pinAnchors": {
+    "VCC": [
+      26,
+      150
+    ],
+    "GND": [
+      49,
+      150
+    ],
+    "RXD": [
+      72,
+      150
+    ],
+    "TXD": [
+      95,
+      150
+    ],
+    "SET": [
+      118,
+      150
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <SoftwareSerial.h>"
+    ],
+    "defines": [
+      "#define HC12_RX_PIN {{PIN_RX}}",
+      "#define HC12_TX_PIN {{PIN_TX}}"
+    ],
+    "globals": [
+      "SoftwareSerial hc12(HC12_RX_PIN, HC12_TX_PIN);"
+    ],
+    "setup": [
+      "hc12.begin(9600);"
+    ],
+    "loop": [
+      "// if (hc12.available()) { Serial.write(hc12.read()); }"
+    ]
+  },
+  "portableApi": {
+    "header": "SoftwareSerial.h",
+    "verified": true,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "SoftwareSerial(uint8_t receivePin, uint8_t transmitPin)",
+        "call": "SoftwareSerial hc12(HC12_RX_PIN, HC12_TX_PIN);",
+        "phase": "setup",
+        "desc": {
+          "en": "Setup: Constructor to create a virtual serial port object. • receivePin: The digital pin receiving data (RX). • transmitPin: The digital pin sending data (TX).",
+          "de": "Setup: Erzeugt einen virtuellen seriellen Port. • receivePin: Empfangspin (RX). • transmitPin: Sendepin (TX).",
+          "sq": "Setup: Krijon portën virtuale seriale. • receivePin: Pini marrës (RX). • transmitPin: Pini dërgues (TX)."
+        }
+      },
+      {
+        "sig": "void begin(long speed)",
+        "call": "hc12.begin(9600);",
+        "phase": "setup",
+        "desc": {
+          "en": "Setup: Starts the serial connection. • speed: The baud rate (must be 9600 for HC-12).",
+          "de": "Setup: Startet die serielle Funkverbindung. • speed: Baudrate (muss 9600 für HC-12 sein).",
+          "sq": "Setup: Nis lidhjen seriale. • speed: Shpejtësia baud (duhet 9600 për HC-12)."
+        }
+      },
+      {
+        "sig": "int available()",
+        "call": "if (hc12.available()) { /* data ready */ }",
+        "phase": "input",
+        "desc": {
+          "en": "Check: Returns the number of bytes (characters) currently waiting in the receive buffer.",
+          "de": "Prüfen: Liefert die Anzahl der Bytes (Zeichen), die im Empfangspuffer warten.",
+          "sq": "Kontroll: Kthen numrin e bajtëve (karaktereve) që presin në buferin marrës."
+        }
+      },
+      {
+        "sig": "int read()",
+        "call": "char c = hc12.read();",
+        "phase": "input",
+        "desc": {
+          "en": "Action: Plucks exactly one character out of the incoming data stream. Returns -1 if no data is available.",
+          "de": "Aktion: Liest exakt ein Zeichen aus dem Empfangsstrom (oder -1 wenn nichts vorliegt).",
+          "sq": "Veprim: Merr saktësisht një karakter nga rrjedha hyrëse (ose -1 nëse nuk ka të dhëna)."
+        }
+      },
+      {
+        "sig": "size_t print(const char* text)",
+        "call": "hc12.print(\"S\");",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Sends text wirelessly via 433 MHz radio. Returns the number of bytes written.",
+          "de": "Aktion: Sendet Text drahtlos über 433-MHz-Funk. Liefert die Anzahl gesendeter Bytes.",
+          "sq": "Veprim: Dërgon tekst pa tela përmes radios 433 MHz. Kthen numrin e bajtëve të dërguar."
+        }
+      },
+      {
+        "sig": "int strcmp(const char* str1, const char* str2)",
+        "call": "if (strcmp(buf, \"ON\") == 0) { /* match */ }",
+        "phase": "input",
+        "desc": {
+          "en": "Math: Compares two C-strings. Returns 0 if they match.",
+          "de": "Vergleich: Vergleicht zwei C-Strings. Liefert 0 bei exakter Übereinstimmung.",
+          "sq": "Krahasim: Krahason dy C-stringje. Kthen 0 nëse përputhen."
+        }
+      }
+    ]
+  }
+}

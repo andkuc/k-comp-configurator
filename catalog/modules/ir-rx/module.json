@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ir-rx",
+  "name": "IR Receiver 940nm",
+  "category": "Digital & 1-Wire",
+  "topic": "Wireless & Comms",
+  "interface": "INTERRUPT",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 14,
+  "currentMa": 5,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "OUT",
+      "label": "OUT (INT0/INT1)",
+      "role": "INT",
+      "color": "#06b6d4",
+      "selectable": true,
+      "allowedTypes": [
+        "INT"
+      ],
+      "preferred": [
+        "D2",
+        "D3"
+      ],
+      "codeKey": "OUT"
+    }
+  ],
+  "viewBox": [
+    160,
+    152
+  ],
+  "pinAnchors": {
+    "OUT": [
+      46,
+      126
+    ],
+    "VCC": [
+      80,
+      126
+    ],
+    "GND": [
+      114,
+      126
+    ]
+  }
+}

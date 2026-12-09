@@ -7,11 +7,10 @@ import { saveLayoutPrefs } from './chrome-prefs';
 import { getCompDef, getDisplayLabel, computeDipStates } from '../core/hardware';
 import { hasBlockType } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
-import { getCachedLibraryApi, loadLibraryApiData } from '../catalog/lazy-data';
 import {
   KCOMP_AVR_V2_PACK, getDriverById, getDriverForComponent,
-  getDriverPackForProfile, getLocalizedDriverEntry, isDriverPackL10nLoaded,
-  loadDriverPackL10n, resolveDriverPdfLink
+  getDriverPackForProfile, getLocalizedDriverEntry, getPortableApi,
+  isDriverPackL10nLoaded, loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
 import { getActiveBoard } from '../boards';
 import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
@@ -206,8 +205,6 @@ export function formatApiDescription(text: string, sig: string, entry?: { fields
 }
 
 function resolveActiveApiEntries(): ApiBrowserEntry[] {
-  const LIBRARY_API = getCachedLibraryApi();
-  if (!LIBRARY_API) return [];
   const dipStates = computeDipStates();
   const isOnboardActive = (ob: BoardOnboardPeripheral): boolean => {
     if (!state.onboard[ob.id]) return false;
@@ -227,7 +224,7 @@ function resolveActiveApiEntries(): ApiBrowserEntry[] {
   for (const ob of obSource) {
     if (!showAll && !isOnboardActive(ob)) continue;
     const packHit = resolvePackApiEntry(ob.id, board, profileId, loc);
-    const api = packHit ? null : LIBRARY_API[ob.id];
+    const api = packHit ? null : getPortableApi(ob.id);
     if (!packHit && !api) continue;
     const hdr = packHit
       ? packHit.header
@@ -248,7 +245,7 @@ function resolveActiveApiEntries(): ApiBrowserEntry[] {
 
     if (ob.id === 'onboard_oled' && (showAll || isOnboardActive(ob) || hasBlockType('kcomp_oled_grid'))) {
       const gridPack = resolvePackApiEntry('oled_grid', board, profileId, loc);
-      const gridApi = gridPack ? null : LIBRARY_API.oled_grid;
+      const gridApi = gridPack ? null : getPortableApi('oled_grid');
       if (gridPack || gridApi) {
         obEntries.push({
           key: 'oled_grid',
@@ -279,7 +276,7 @@ function resolveActiveApiEntries(): ApiBrowserEntry[] {
     if (seenComp.has(def.id)) continue;
     seenComp.add(def.id);
     const packHit = resolvePackApiEntry(def.id, board, profileId, loc);
-    const api = packHit ? null : LIBRARY_API[def.id];
+    const api = packHit ? null : getPortableApi(def.id);
     if (!packHit && !api) continue;
     extEntries.push({
       key: def.id,
@@ -321,27 +318,11 @@ async function copyTextWithFeedback(text: string, btnEl: HTMLElement | null, toa
 }
 
 function countActiveBoardApis() {
-  if (getCachedLibraryApi()) {
-    const prev = state.apiShowAll;
-    state.apiShowAll = false;
-    const n = resolveActiveApiEntries().length;
-    state.apiShowAll = prev;
-    return n;
-  }
-  // Lightweight pre-load count (avoids loading 163 KB library-api-data until user opens ƒx API!)
-  const board = getActiveBoard();
-  const dipStates = computeDipStates();
-  let count = 0;
-  for (const ob of (board.onboardPeripherals || [])) {
-    if (!state.onboard[ob.id]) continue;
-    const dip = ob.dip ? dipStates.find((d) => d.id === ob.dip) : null;
-    if (!dip || dip.on) {
-      count++;
-      if (ob.id === 'onboard_oled') count++;
-    }
-  }
-  const uniqueExt = new Set((state.active || []).map((i) => i.compId));
-  return count + uniqueExt.size;
+  const prev = state.apiShowAll;
+  state.apiShowAll = false;
+  const n = resolveActiveApiEntries().length;
+  state.apiShowAll = prev;
+  return n;
 }
 
 export function renderApiBrowserUI() {
@@ -371,13 +352,9 @@ export function renderApiBrowserUI() {
   const activeLoc = getLocale();
   const needsPackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, activeLoc));
 
-  if (!getCachedLibraryApi() || needsPackL10n) {
+  if (activePack && needsPackL10n) {
     drawer.innerHTML = `<div class="api-empty" style="padding:14px;">${escapeHtml(t('common.loading'))}</div>`;
-    const loaders = [loadLibraryApiData()];
-    if (activePack && needsPackL10n) {
-      loaders.push(loadDriverPackL10n(activePack.packId, activeLoc) as any);
-    }
-    void Promise.all(loaders).then(() => {
+    void loadDriverPackL10n(activePack.packId, activeLoc).then(() => {
       if (state.apiDrawerOpen) renderApiBrowserUI();
     });
     return;
@@ -622,8 +599,7 @@ export function buildComponentApiCardHtml(compKey: string): string {
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
   const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
-  const LIBRARY_API = getCachedLibraryApi();
-  const api = packHit ? null : (LIBRARY_API ? LIBRARY_API[compKey] : null);
+  const api = packHit ? null : getPortableApi(compKey);
   if (!packHit && !api) {
     const activePack = getDriverPackForProfile(profileId, board.mcu);
     if (activePack) {
@@ -695,8 +671,7 @@ export function bindComponentApiCardEvents(containerEl: HTMLElement | null, comp
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
   const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
-  const LIBRARY_API = getCachedLibraryApi();
-  const api = packHit ? null : (LIBRARY_API ? LIBRARY_API[compKey] : null);
+  const api = packHit ? null : getPortableApi(compKey);
   if (!packHit && !api) return;
 
   const card = containerEl.querySelector(`[data-info-api-card="${compKey}"]`);

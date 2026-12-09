@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
-import { loadComponentGuides, loadLibraryApiData } from '../catalog/lazy-data';
-import { KCOMP_AVR_V2_PACK, loadDriverPackL10n } from '../catalog';
+import { CATALOG, KCOMP_AVR_V2_PACK, getModuleGuide, listPortableApis, loadDriverPackL10n, loadModuleGuides } from '../catalog';
 import { state, getActiveOnboardDefs } from '../core/state';
 import { addComponent } from '../core/hardware';
 import { getLocale, initI18n, loadLocale, setLocaleAsync, t } from '../i18n';
@@ -63,19 +61,33 @@ describe('Lazy Loading (i18n Locales & Catalog Reference Chunks)', () => {
     expect(getLocale()).toBe('en');
   });
 
-  it('lazy-loads slim non-K-Comp fallback datasets and DriverPack v3 l10n bundles cleanly', async () => {
-    const [api, guides, packEn] = await Promise.all([
-      loadLibraryApiData(),
-      loadComponentGuides(),
+  it('lazy-loads modular DE/SQ guides, exposes 16 portable APIs from module.json, and loads DriverPack v3 l10n bundles cleanly', async () => {
+    const [, , packEn] = await Promise.all([
+      loadModuleGuides('de'),
+      loadModuleGuides('sq'),
       loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, 'en')
     ]);
+    const api = listPortableApis();
     expect(Object.keys(api).length).toBe(16);
     expect(api.cardkb).toBeDefined();
     expect(api['oled-ssd1306']).toBeDefined();
-    expect(guides.cardkb).toBeDefined();
-    expect(guides['hc-sr04']).toBeDefined();
+    expect(getModuleGuide('cardkb', 'de')?.friendlyName).toBeTruthy();
+    expect(getModuleGuide('hc-sr04', 'sq')?.friendlyName).toBeTruthy();
     expect(packEn?.drivers.bmi160).toBeDefined();
-    expect(packEn?.physics?.bmi160).toBeDefined();
+    expect(packEn?.physics?.onboard_oled).toBeDefined();
+  });
+
+  it('mounts lazy split-screen ?doc-editor preview cleanly across form and raw markdown modes (#46)', async () => {
+    document.body.innerHTML = '';
+    const { mountDocEditor } = await import('../ui/doc-editor');
+    await mountDocEditor('bmp280');
+    const overlay = document.getElementById('kcompDocEditorOverlay');
+    expect(overlay).not.toBeNull();
+    expect(overlay?.querySelector<HTMLSelectElement>('#deModSelect')?.value).toBe('bmp280');
+    expect(overlay?.querySelector('#dePreviewPane')?.textContent).toContain('BMP280');
+    overlay?.querySelector<HTMLButtonElement>('[data-de-mode="raw"]')?.click();
+    expect(overlay?.querySelector<HTMLTextAreaElement>('#deRawTextarea')?.value).toContain('friendlyName:');
+    overlay?.remove();
   });
 });
 

@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "paj7620u2",
+  "name": "PAJ7620U2",
+  "category": "I2C Sensors",
+  "topic": "Light & Distance",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x73",
+  "sram": 8,
+  "currentMa": 15,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "INT",
+      "label": "INT (Gesture Interrupt)",
+      "role": "INT",
+      "tier": "optional",
+      "color": "#e879f9",
+      "selectable": true,
+      "allowedTypes": [
+        "INT",
+        "DIGITAL"
+      ],
+      "codeKey": "INT",
+      "note": "Active-low interrupt triggered when a gesture is recognized"
+    }
+  ],
+  "viewBox": [
+    176,
+    160
+  ],
+  "pinAnchors": {
+    "VCC": [
+      26,
+      28
+    ],
+    "GND": [
+      26,
+      53
+    ],
+    "SCL": [
+      26,
+      78
+    ],
+    "SDA": [
+      26,
+      103
+    ],
+    "INT": [
+      26,
+      128
+    ]
+  }
+}

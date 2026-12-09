@@ -66,12 +66,14 @@
 
 To preserve deep reasoning quality without wasting context tokens on megabyte data dumps:
 
-1. **Never Read Mega-Data Files Wholesale:** Do **not** read `src/catalog/packs/**/*.json` (230–640 KB each), `src/catalog/components.json` (155 KB), or full `src/i18n/{en,de,sq}.ts` (75 KB each) into context. Use the zero-dependency CLI tools instead:
+1. **Never Read Mega-Data Files Wholesale:** Do **not** read `src/catalog/packs/**/*.json` (230–640 KB each) or full `src/i18n/{en,de,sq}.ts` (75 KB each) into context. Individual external modules live compactly under `catalog/modules/<id>/`. Use the zero-dependency CLI tools for packs and translations:
    - **Inspect a driver pack or single driver:**
      - `npm run pack:inspect -- --summary`
      - `npm run pack:inspect -- <driverId|componentId> [--lang=de] [--full]`
      - `npm run pack:inspect -- --diff-catalog`
      - `npm run pack:inspect -- --list [--cardinality=singleton|multi] [--loop-required]`
+   - **Check outdated module guide translations (`sourceHash`):**
+     - `npm run l10n:stale` (or `--strict` for CI)
    - **Inspect or edit UI translations atomically across EN/DE/SQ:**
      - `npm run i18n:check`
      - `node scripts/i18n-tool.mjs get <keyOrSubstr>`

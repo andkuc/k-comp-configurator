@@ -82,11 +82,14 @@ function renderElectricalBlockHtml(
   fallbackText: string
 ): string {
   if (sections && sections.length) {
-    const blocks = sections.map((sec) => `
+    const blocks = sections.map((sec) => {
+      const heading = sec.title?.trim() || `⚡ ${t('info.electricalTitle')}`;
+      return `
       <div class="info-elec-subsection">
-        <h3>${escapeHtml(sec.title)}</h3>
+        <h3>${escapeHtml(heading)}</h3>
         <div class="info-doc-fragment">${sec.bodyHtml}</div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     return `<div class="info-section info-elec-box">${blocks}</div>`;
   }
   if (!fallbackText) return '';

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shqip (SQ) locale dictionary — K-Comp V2
-import sqComponents from './sq-components';
 
 import type { LocaleDefinition } from '../types';
 
@@ -346,8 +345,8 @@ const locale: LocaleDefinition = {
     'print.wireColorBlue': 'Blu/Tjetër (Sinjal)',
     'print.signTeacher': 'Nënshkrimi i Mësuesit (STOPP-Punkt)',
 
-    'svgLib.title': 'Biblioteka e Pavarur SVG (44 Skedarë)',
-    'svgLib.subtitle': '<code>assets/kcomp-v2.svg</code> + 43 skedarë SVG komponentësh në <code>assets/components/</code>',
+    'svgLib.title': 'Biblioteka e Pavarur SVG',
+    'svgLib.subtitle': 'Skedarë SVG të sigurt për Inkscape të pllakave &amp; moduleve nga <code>catalog/modules/</code>',
     'svgLib.boardName': 'Pllaka K-Comp V2',
 
     'toast.undo': 'U zhbë',
@@ -1451,7 +1450,7 @@ const locale: LocaleDefinition = {
     driver_license: { name: 'Laboratori Fillestar (BMI160 + SG90 + CH9329)' },
     env_station: { name: 'Stacioni Mjedisor (BMP280 + AHT10 + MQ-135 + DS18B20)' }
   },
-  components: sqComponents
+  components: {}
 };
 
 export default locale;

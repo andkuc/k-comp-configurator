@@ -1,0 +1,109 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "cardkb",
+  "name": "QWERTY CardKB",
+  "category": "I2C Actuators & Input",
+  "topic": "Input & Display",
+  "interface": "I2C",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "i2cAddr": "0x5F",
+  "sram": 60,
+  "currentMa": 15,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "5V",
+      "label": "5V",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    }
+  ],
+  "viewBox": [
+    252,
+    152
+  ],
+  "pinAnchors": {
+    "GND": [
+      10,
+      46
+    ],
+    "5V": [
+      10,
+      60
+    ],
+    "SDA": [
+      10,
+      74
+    ],
+    "SCL": [
+      10,
+      88
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <Wire.h>"
+    ],
+    "globals": [
+      "#define CARDKB_ADDR 0x5F"
+    ],
+    "setup": [
+      "Wire.begin();",
+      "Wire.beginTransmission(CARDKB_ADDR);",
+      "if (Wire.endTransmission() != 0) {",
+      "  Serial.println(F(\"CRITICAL ERROR: CardKB (0x5F) not found! Check wiring.\"));",
+      "  while (1);",
+      "}"
+    ],
+    "loop": [
+      "// Wire.requestFrom(CARDKB_ADDR, 1); if (Wire.available()) { char c = Wire.read(); }"
+    ]
+  },
+  "portableApi": {
+    "header": "Wire.h",
+    "verified": true,
+    "macros": [
+      "CARDKB_ADDR"
+    ],
+    "functions": [
+      {
+        "sig": "Wire.requestFrom(CARDKB_ADDR, 1)",
+        "call": "Wire.requestFrom(CARDKB_ADDR, 1);\nif (Wire.available()) {\n  char key = Wire.read();\n}",
+        "phase": "input",
+        "desc": {
+          "en": "Read Key: Requests 1 ASCII byte from CardKB at 0x5F (returns 0 if no key was pressed).",
+          "de": "Taste lesen: Fragt 1 ASCII-Zeichen vom CardKB (0x5F) ab (liefert 0, wenn keine Taste gedrückt).",
+          "sq": "Lexo Tastin: Kërkon 1 bajt ASCII nga CardKB në 0x5F (kthen 0 nëse asnjë tast nuk është shtypur)."
+        }
+      }
+    ]
+  }
+}

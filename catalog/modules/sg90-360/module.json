@@ -1,0 +1,78 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "sg90-360",
+  "name": "Servo SG90 (360°)",
+  "category": "PWM & Motion",
+  "topic": "Motion & Motors",
+  "interface": "PWM",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 36,
+  "currentMa": 180,
+  "protoArea": false,
+  "maxPerDesign": 3,
+  "pins": [
+    {
+      "id": "PWM",
+      "label": "PWM (PWM ~)",
+      "role": "PWM",
+      "color": "#f97316",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM"
+      ],
+      "preferred": [
+        "D9",
+        "D3",
+        "D5",
+        "D6",
+        "D10",
+        "D11"
+      ],
+      "codeKey": "PWM"
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#78350f",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    230,
+    156
+  ],
+  "pinAnchors": {
+    "PWM": [
+      208,
+      64
+    ],
+    "5V": [
+      208,
+      92
+    ],
+    "GND": [
+      208,
+      120
+    ]
+  }
+}

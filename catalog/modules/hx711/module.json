@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "hx711",
+  "name": "HX711 + 50kg Cells",
+  "category": "Digital & 1-Wire",
+  "topic": "Motion & Motors",
+  "interface": "DIGITAL",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "sram": 12,
+  "currentMa": 5,
+  "protoArea": true,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "DT",
+      "label": "DT / DOUT",
+      "role": "DIGITAL",
+      "color": "#10b981",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D2",
+        "D8",
+        "D12",
+        "D4"
+      ],
+      "codeKey": "DT"
+    },
+    {
+      "id": "SCK",
+      "label": "SCK (Clock)",
+      "role": "DIGITAL",
+      "color": "#eab308",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D8",
+        "D12",
+        "D13",
+        "D2"
+      ],
+      "codeKey": "SCK"
+    }
+  ],
+  "viewBox": [
+    236,
+    152
+  ],
+  "pinAnchors": {
+    "VCC": [
+      208,
+      36
+    ],
+    "SCK": [
+      208,
+      62
+    ],
+    "DT": [
+      208,
+      88
+    ],
+    "GND": [
+      208,
+      114
+    ]
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "oled-ssd1306",
+  "name": "OLED SSD1306 128x64",
+  "category": "I2C Actuators & Input",
+  "topic": "Input & Display",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x3C",
+  "i2cAddrOptions": [
+    {
+      "addr": "0x3C",
+      "tieTo": "NONE",
+      "note": "Default address jumper (0x3C)"
+    },
+    {
+      "addr": "0x3D",
+      "tieTo": "NONE",
+      "note": "Move rear SMD resistor to 0x3D for a second OLED"
+    }
+  ],
+  "sram": 1024,
+  "currentMa": 20,
+  "i2cHeaderSelectable": true,
+  "onboardEquivalent": "onboard_oled",
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    }
+  ],
+  "viewBox": [
+    166,
+    174
+  ],
+  "pinAnchors": {
+    "GND": [
+      50,
+      28
+    ],
+    "VCC": [
+      72,
+      28
+    ],
+    "SCL": [
+      94,
+      28
+    ],
+    "SDA": [
+      116,
+      28
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <Wire.h>"
+    ],
+    "defines": [
+      "#define OLED_EXT_ADDR{{SUFFIX}} {{I2C_ADDR}}"
+    ],
+    "globals": [],
+    "setup": [
+      "Wire.begin(); // External SSD1306 OLED ready at {{I2C_ADDR}}"
+    ],
+    "loop": [
+      "// TODO: Render text or graphics to external SSD1306 OLED ({{I2C_ADDR}})"
+    ]
+  },
+  "portableApi": {
+    "header": "Wire.h",
+    "verified": true,
+    "macros": [
+      "OLED_EXT_ADDR"
+    ],
+    "functions": [
+      {
+        "sig": "void Wire.begin()",
+        "call": "Wire.begin();",
+        "phase": "setup",
+        "desc": {
+          "en": "Initializes the I²C bus for the external 128×64 SSD1306 OLED (default address 0x3C).",
+          "de": "Initialisiert den I²C-Bus für das externe 128×64-SSD1306-OLED (Standardadresse 0x3C).",
+          "sq": "Inicializon busin I²C për ekranin e jashtëm SSD1306 OLED 128×64 (adresa 0x3C)."
+        }
+      },
+      {
+        "sig": "void display.clearDisplay() / display.display()",
+        "call": "display.clearDisplay(); display.setCursor(0, 0); display.println(\"Hello\"); display.display();",
+        "phase": "output",
+        "desc": {
+          "en": "Clears the framebuffer, draws text/graphics, and pushes the 1024-byte buffer over I²C.",
+          "de": "Leert den Framebuffer, zeichnet Text/Grafik und überträgt den 1024-Byte-Puffer per I²C.",
+          "sq": "Pastron buferin, vizaton tekst/grafikë dhe e dërgon në ekran përmes I²C."
+        }
+      }
+    ]
+  }
+}

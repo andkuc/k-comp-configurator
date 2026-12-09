@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deutsch (DE) locale dictionary — K-Comp V2
-import deComponents from './de-components';
 
 import type { LocaleDefinition } from '../types';
 
@@ -346,8 +345,8 @@ const locale: LocaleDefinition = {
     'print.wireColorBlue': 'Blau/Sonst. (Signal)',
     'print.signTeacher': 'Freigabe Lehrkraft (STOPP-Punkt)',
 
-    'svgLib.title': 'Eigenständige SVG-Bibliothek (44 Dateien)',
-    'svgLib.subtitle': '<code>assets/kcomp-v2.svg</code> + 43 Bauteil-SVGs in <code>assets/components/</code>',
+    'svgLib.title': 'Eigenständige SVG-Bibliothek',
+    'svgLib.subtitle': 'Inkscape-sichere Board- &amp; Modul-SVGs aus <code>catalog/modules/</code>',
     'svgLib.boardName': 'K-Comp V2 Board',
 
     'toast.undo': 'Rückgängig',
@@ -1451,7 +1450,7 @@ const locale: LocaleDefinition = {
     driver_license: { name: 'Starter-Labor (BMI160 + SG90 + CH9329)' },
     env_station: { name: 'Umweltstation (BMP280 + AHT10 + MQ-135 + DS18B20)' }
   },
-  components: deComponents
+  components: {}
 };
 
 export default locale;

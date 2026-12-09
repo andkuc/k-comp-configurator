@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "gy302",
+  "name": "GY-302 (BH1750)",
+  "category": "I2C Sensors",
+  "topic": "Light & Distance",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x23",
+  "secondI2cAddr": "0x5C",
+  "i2cAddrOptions": [
+    {
+      "addr": "0x23",
+      "configPin": "ADDR",
+      "tieTo": "NONE",
+      "note": "Default (ADDR open / GND)"
+    },
+    {
+      "addr": "0x5C",
+      "configPin": "ADDR",
+      "tieTo": "VCC",
+      "note": "Alt address (ADDR → VCC/3.3V)"
+    }
+  ],
+  "sram": 2,
+  "currentMa": 2,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "ADDR",
+      "label": "ADDR (I2C Addr Select)",
+      "role": "POWER_3V3",
+      "tier": "config",
+      "color": "#93c5fd",
+      "selectable": true,
+      "allowedTypes": [
+        "3V3",
+        "5V",
+        "GND"
+      ],
+      "note": "Tie to VCC/3.3V to change I2C address from 0x23 to 0x5C"
+    }
+  ],
+  "viewBox": [
+    158,
+    168
+  ],
+  "pinAnchors": {
+    "VCC": [
+      28,
+      30
+    ],
+    "GND": [
+      28,
+      56
+    ],
+    "SCL": [
+      28,
+      82
+    ],
+    "SDA": [
+      28,
+      108
+    ],
+    "ADDR": [
+      28,
+      134
+    ]
+  }
+}

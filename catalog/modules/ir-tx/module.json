@@ -1,0 +1,78 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ir-tx",
+  "name": "IR Transmitter 940nm",
+  "category": "Digital & 1-Wire",
+  "topic": "Wireless & Comms",
+  "interface": "PWM / DIG",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 1,
+  "currentMa": 30,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "DAT",
+      "label": "DAT (Carrier PWM)",
+      "role": "PWM",
+      "color": "#ec4899",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM"
+      ],
+      "preferred": [
+        "D3",
+        "D9",
+        "D5",
+        "D6",
+        "D10",
+        "D11"
+      ],
+      "codeKey": "DAT"
+    }
+  ],
+  "viewBox": [
+    160,
+    160
+  ],
+  "pinAnchors": {
+    "DAT": [
+      46,
+      132
+    ],
+    "VCC": [
+      80,
+      132
+    ],
+    "GND": [
+      114,
+      132
+    ]
+  }
+}

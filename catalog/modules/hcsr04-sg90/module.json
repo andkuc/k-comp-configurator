@@ -1,0 +1,148 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "hcsr04-sg90",
+  "name": "HC-SR04 + SG90 Radar",
+  "category": "PWM & Motion",
+  "topic": "Motion & Motors",
+  "interface": "PWM / DIG",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 36,
+  "currentMa": 195,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "HC-SR04 VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "HC-SR04 GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "TRIG",
+      "label": "HC-SR04 TRIG",
+      "role": "DIGITAL",
+      "color": "#fb923c",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D10",
+        "D8",
+        "D2",
+        "D12"
+      ],
+      "codeKey": "TRIG"
+    },
+    {
+      "id": "ECHO",
+      "label": "HC-SR04 ECHO",
+      "role": "DIGITAL",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D11",
+        "D12",
+        "D8",
+        "D2"
+      ],
+      "codeKey": "ECHO"
+    },
+    {
+      "id": "SERVO_PWM",
+      "label": "SG90 Pan PWM (~)",
+      "role": "PWM",
+      "color": "#f97316",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM"
+      ],
+      "preferred": [
+        "D9",
+        "D3",
+        "D5",
+        "D6"
+      ],
+      "codeKey": "PWM"
+    },
+    {
+      "id": "SERVO_5V",
+      "label": "SG90 5V (Red)",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "SERVO_GND",
+      "label": "SG90 GND (Brown)",
+      "role": "GND",
+      "color": "#78350f",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND2"
+    }
+  ],
+  "viewBox": [
+    236,
+    186
+  ],
+  "pinAnchors": {
+    "VCC": [
+      216,
+      28
+    ],
+    "TRIG": [
+      216,
+      46
+    ],
+    "ECHO": [
+      216,
+      64
+    ],
+    "GND": [
+      216,
+      82
+    ],
+    "SERVO_PWM": [
+      216,
+      126
+    ],
+    "SERVO_5V": [
+      216,
+      144
+    ],
+    "SERVO_GND": [
+      216,
+      162
+    ]
+  }
+}

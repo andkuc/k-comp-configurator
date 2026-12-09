@@ -33,9 +33,10 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 │                       HTTP Compiler · FFT                               │
 ├─────────────────────────────────────────────────────────────────────────┤
 │  1. Declarative Data & Contracts (Single Source of Truth — DOM-Free)    │
+│     catalog/          modules/<id>/ (module.json, module.svg, guide.*)  │
 │     src/boards/       Board profiles (K-Comp V2, ESP32-S3 DevKitC-1)    │
-│     src/catalog/      components.json · Driver Packs v3 (packs/) ·      │
-│                       driver-pack-registry/validator                    │
+│     src/catalog/      Modular catalog/guide loaders · Driver Packs v3   │
+│                       (packs/) · validators & registries                │
 │     src/types/        Strict shared TypeScript interfaces               │
 │     src/i18n/         EN default + lazy DE/SQ (100% key parity)         │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -56,7 +57,8 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **`src/main.ts`** | Application bootstrap: wires `projectStore`, `settingsStore`, `appBus`, `WorkspaceShell`, and global DOM shortcuts. | New global shortcuts, bus handlers, or startup hooks. |
 | **`src/types/`** | Shared strict TypeScript contracts (`BoardProfile`, `ComponentDef`, `ElectricalNetlist`, `ProjectDocument`, `PatternSpec` / `PatternContribution`). | Define new data fields before adding domain or UI logic. |
 | **`src/boards/`** | **Purely declarative board profiles** (`kcomp-v2/pinmap.ts`, `esp32-s3-devkit/pinmap.ts`) covering pins, electrical limits, DIPs, `flashProfile`, and `mechanical` (mm geometry for Shield PCB). | Add a new board (e.g., `kcomp-esp32-s3`) without adding engine branches. |
-| **`src/catalog/`** | Board-agnostic module catalog (`components.json`), Pluggable Driver Packs (`packs/kcomp-avr-v2/` via `driver-pack-registry.ts` & `driver-pack-validator.ts`), and minimal non-K-Comp fallbacks (`library-api-data.ts`, `component-guide-data.ts`). | Add modules, sync driver packs (`npm run pack:sync`), register new language/driver packs. |
+| **`catalog/`** | Board- & language-agnostic external module SSOT: 50 self-contained folders under `catalog/modules/<id>/` (`module.json` + `$schema`, `module.svg`, EN-first `guide.{en,de,sq}.md` with `sourceHash`), `catalog/presets.json` (until `#47`), and preserved `catalog/accessories/*.svg`. | Add/update external hardware modules (`docs/howto/add-or-update-module.md`) or refine EN-first guides (`npm run l10n:stale`, `?doc-editor`). |
+| **`src/catalog/`** | Headless Vite-glob loaders (`module-catalog.ts`, `module-guides.ts`, `module-guide-parser.ts`, `module-validator.ts`) and Pluggable Driver Packs (`packs/kcomp-avr-v2/` via `driver-pack-registry.ts` & `driver-pack-validator.ts`). | Sync driver packs (`npm run pack:sync`), register new language/driver packs, or extend catalog validators. |
 | **`src/core/hardware/`** | Wiring engine: `pin-allocator.ts` (automatic pin assignment), `resources.ts` (DIPs, SRAM, 5V USB budget), `catalog-queries.ts` (effective Option-B cardinality), `mutations.ts` (add/rewire/remove), and **`rules/`** (14 pluggable constraint rules: hardware physics + driver cardinality, MCU resources, loop cadence). | Add or refine a hardware or driver constraint rule as a self-contained plugin under `rules/`. |
 | **`src/core/`** | Core algorithms: `netlist.ts` (`ElectricalNetlist`), `routing.ts` + `routing/`, `breadboard.ts` & `carrier-breadboard.ts`, `codegen.ts` + `codegen/` (C++/MicroPython emitters + `codegen/patterns/`), **`patterns/`** (23 declarative Structure Patterns, `PatternNameScope`, `config-normalizer.ts`, `guide-snippets.ts`), `code-profiles.ts`, `selftest.ts` & `selftest-micropython.ts`, `document.ts` & `persistence.ts` (`.kcomp.json` & `#cfg=`). | Sketch templates, structure patterns, wire routing, persistence schema, L0 self-test generation. |
 | **`src/store/`** | `projectStore` (single-pass `DerivedWorkspace` computation), `appBus` (typed event & command bus), `settingsStore` (skill presets + local-only compile server profiles in `localStorage`), `uiSessionStore`, `nodes.ts` (multi-node foundation). | Reactive state, feature flags, or cross-module bus events. |
@@ -64,9 +66,9 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **`src/workspaces/`** | Top-level workspace switcher (`shell.ts`, `registry.ts`) and views under `views/`: `device-view.ts` + `device/`, `device-plotter.ts` + `device/plotter/`, plus preview views `program-view.ts` and `shield-view.ts`. | Device, Program (`v0.5`), or Shield PCB (`v0.6`) workspace development. |
 | **`src/ui/`** | Hardware workspace UI: `dom-utils.ts`, `chrome-prefs.ts`, `project-actions.ts`, `code-preview.ts`, `topbar-chrome.ts`, `lazy-modals.ts`, `board-switcher.ts`, `shortcuts.ts`, `app-events.ts`, `workbench/` (board SVG, component cards, `wires/`, SVG export), `inspector/` (catalog, wiring panel, warnings), `code-blocks-panel.ts` (declarative config editor), **`patterns/`** (`guide-modal.ts`, `diagram-primitives.ts`, `diagrams*.ts`, lazy-loaded via `block-guide.ts`), `api-browser.ts`, `charter.ts`, and `modals/` (`settings.ts`, `labsheet.ts`, `component-info.ts`, `about.ts`). | Visual polish, interactive controls, pattern guide & diagrams, modals, printable sheets. |
 | **`src/i18n/`** | Internationalization: `en.ts` (bundled default), `de.ts` & `sq.ts` (lazy-loaded). 100% key and placeholder parity is verified by Vitest. | Keep UI strings synchronized across EN, DE, and SQ. |
-| **`public/assets/`** | 49 Inkscape-safe SVGs (2 boards + 47 external modules, strictly zero `<filter>` elements). | Add or refine board and component vector graphics. |
+| **`public/assets/`** | Inkscape-safe board SVGs (`kcomp-v2.svg`, `esp32-s3-devkit.svg`, strictly zero `<filter>` elements; module SVGs live directly under `catalog/modules/<id>/module.svg`). | Refine board vector graphics (migrating to `src/boards/<id>/board.svg` in `#47`). |
 | **`server/compile-service/`** | Standalone zero-dependency Node 22 HTTP server (`/api/v1/health`, `/api/v1/compile`) with declarative `boards.json` whitelist, single-flight + SHA-256 LRU cache, and local multi-stage `Dockerfile` (`kcomp:avr@2.0.0` + optional ESP32-S3). | Build targets, Docker toolchain, backend tests. |
-| **`scripts/`** | Zero-dependency automation: `check-boundaries.mjs` (layers, DAG, SPDX, strict/DOM/LOC ratchets), `sync-manifest.mjs`, `inspect-pack.mjs`, `i18n-tool.mjs`, `doctor.mjs`, `dev-full.mjs`, `pack-snapshot.mjs`. | Local developer workflow, pack inspection/sync, i18n CLI, and architectural guards. |
+| **`scripts/`** | Zero-dependency automation: `check-boundaries.mjs` (layers, DAG, SPDX, strict/DOM/LOC ratchets), `sync-manifest.mjs`, `inspect-pack.mjs`, `l10n-stale.mjs`, `export-rag-docs.mjs`, `i18n-tool.mjs`, `doctor.mjs`, `dev-full.mjs`, `pack-snapshot.mjs`. | Local developer workflow, pack inspection/sync, guide staleness & i18n CLIs, and architectural guards. |
 
 ---
 
@@ -92,6 +94,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **Add a Hardware / Driver Rule** | `src/core/hardware/rules/<rule>.ts` → `rules/index.ts` → `src/__tests__/driver-pack-contract.test.ts` | `npm run check` |
 | **Sync a K-Comp Library Release** | `npm run pack:sync -- --ref=<tag>` → `npm run pack:inspect -- --diff-catalog` | `npm run check` |
 | **Inspect Driver API / Cardinality** | `npm run pack:inspect -- <driverId\|componentId> [--lang=de] [--full]` (avoid reading `pack-*.json` directly) | — |
+| **Add / Update External Module** | `catalog/modules/<id>/{module.json,module.svg,guide.en.md}` → `npm run l10n:stale` | `npm run check` |
 | **Add / Update a UI String** | `node scripts/i18n-tool.mjs set <key> --en ... --de ... --sq ...` | `npm run i18n:check` |
 | **Add a Second Language Pack (e.g. MicroPython)** | `docs/schemas/kcomp-driver-pack-v3.schema.json` → `src/catalog/packs/<packId>/` → `src/catalog/driver-pack-registry.ts` | `npm run check` |
 | **Modify Sketch Generation** | `src/core/codegen.ts` + `src/core/codegen/` (`registry.ts`, `cpp-emitter.ts`, `micropython-emitter.ts`, `hardware-emitter.ts`, `patterns/`, `cpp-highlighter.ts`, `python-highlighter.ts`) + `src/core/code-profiles.ts` | `npm run check` |

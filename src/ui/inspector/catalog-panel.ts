@@ -15,13 +15,16 @@ import {
   toggleOnboardComponent
 } from '../../core/hardware';
 import { getActiveBoard } from '../../boards';
-import { t, tComp, tCategory, tOnboard } from '../../i18n/index';
+import { getModuleGuide } from '../../catalog';
+import { getLocale, t, tComp, tCategory, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
 import type { ComponentDef } from '../../types';
 
 const ONBOARD_CATEGORY = 'Onboard';
+const PREFERRED_TOPIC_ORDER = ['Environment', 'Medical & Bio', 'Light & Distance', 'Motion & Motors', 'Input & Display', 'Wireless & Comms'];
+const PREFERRED_BUS_ORDER = ['I2C Sensors', 'I2C Actuators & Input', 'UART Modules', 'PWM & Motion', 'Analog Sensors', 'Digital & 1-Wire'];
 
 export function hasBoardOnboardEquivalent(comp: ComponentDef): boolean {
   if (!comp.onboardEquivalent) return false;
@@ -30,8 +33,15 @@ export function hasBoardOnboardEquivalent(comp: ComponentDef): boolean {
 
 export function renderCategoryTabs(): void {
   const field: 'topic' | 'category' = state.groupMode === 'topic' ? 'topic' : 'category';
+  const order = field === 'topic' ? PREFERRED_TOPIC_ORDER : PREFERRED_BUS_ORDER;
   const components = state.catalog?.components || [];
-  const rawCats = [...new Set(components.map((c) => c[field]).filter((v): v is string => Boolean(v)))];
+  const rawCats = [...new Set(components.map((c) => c[field]).filter((v): v is string => Boolean(v)))].sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    const ra = ia === -1 ? order.length : ia;
+    const rb = ib === -1 ? order.length : ib;
+    return ra !== rb ? ra - rb : a.localeCompare(b);
+  });
   const hasOnboard = getActiveOnboardDefs().length > 0 || Boolean(getActiveBoard().capabilities.hasWirelessSlot);
   const cats = hasOnboard ? ['All', ONBOARD_CATEGORY, ...rawCats] : ['All', ...rawCats];
   if (!cats.includes(state.category)) state.category = 'All';
@@ -188,10 +198,10 @@ export function renderCatalogList(): void {
         if (isBeginner && hasBoardOnboardEquivalent(c) && countActiveByCompId(c.id) === 0) return false;
         if (state.category !== 'All' && c[field] !== state.category) return false;
         if (!q) return true;
-        const infoTxt = c.studentInfo ? String(c.studentInfo.whatItDoes || '') : '';
+        const guideSummary = getModuleGuide(c.id, getLocale())?.summary || '';
         const locSub = tComp(c, 'subtitle');
         const locName = getDisplayLabel(c);
-        return `${locName} ${locSub} ${c.friendlyName || ''} ${c.name} ${c.subtitle || ''} ${c.topic || ''} ${c.interface} ${c.i2cAddr || ''} ${infoTxt}`.toLowerCase().includes(q);
+        return `${locName} ${locSub} ${c.friendlyName || ''} ${c.name} ${c.subtitle || ''} ${c.topic || ''} ${c.interface} ${c.i2cAddr || ''} ${guideSummary}`.toLowerCase().includes(q);
       });
 
   const container = $('#catalogList') as HTMLElement | null;

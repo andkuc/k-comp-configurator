@@ -1,0 +1,119 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ld2410c",
+  "name": "HLK-LD2410C Radar",
+  "category": "UART Modules",
+  "topic": "Light & Distance",
+  "interface": "UART",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 176,
+  "currentMa": 80,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "TX",
+      "label": "TX (→ K-Comp RX)",
+      "role": "UART_RX",
+      "color": "#0284c7",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D6",
+        "D8",
+        "D2",
+        "D12",
+        "D4",
+        "D10"
+      ],
+      "codeKey": "RX"
+    },
+    {
+      "id": "RX",
+      "label": "RX (→ K-Comp TX)",
+      "role": "UART_TX",
+      "color": "#10b981",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D7",
+        "D12",
+        "D8",
+        "D2",
+        "D13",
+        "D4"
+      ],
+      "codeKey": "TX"
+    },
+    {
+      "id": "OUT",
+      "label": "OUT (Presence Digital)",
+      "role": "DIGITAL",
+      "tier": "optional",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL",
+        "INT"
+      ],
+      "codeKey": "OUT",
+      "note": "HIGH while human presence is detected (usable even without UART)"
+    }
+  ],
+  "viewBox": [
+    196,
+    158
+  ],
+  "pinAnchors": {
+    "TX": [
+      38,
+      26
+    ],
+    "RX": [
+      68,
+      26
+    ],
+    "GND": [
+      128,
+      26
+    ],
+    "VCC": [
+      158,
+      26
+    ],
+    "OUT": [
+      98,
+      26
+    ]
+  }
+}

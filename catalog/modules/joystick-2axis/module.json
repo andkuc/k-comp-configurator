@@ -1,0 +1,156 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "joystick-2axis",
+  "name": "2-Axis Joystick (KY-023)",
+  "category": "Analog Sensors",
+  "topic": "Input & Display",
+  "interface": "ANALOG / DIG",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "sram": 0,
+  "currentMa": 2,
+  "onboardEquivalent": "onboard_joystick",
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "3V3",
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "VRX",
+      "label": "VRX (X-Axis ADC)",
+      "role": "ANALOG",
+      "color": "#34d399",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A0",
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "codeKey": "VRX"
+    },
+    {
+      "id": "VRY",
+      "label": "VRY (Y-Axis ADC)",
+      "role": "ANALOG",
+      "color": "#10b981",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A3",
+        "A2",
+        "A1",
+        "A0"
+      ],
+      "codeKey": "VRY"
+    },
+    {
+      "id": "SW",
+      "label": "SW (Click Button)",
+      "role": "DIGITAL",
+      "tier": "optional",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D2",
+        "D8",
+        "D12"
+      ],
+      "codeKey": "SW",
+      "note": "Optional center press switch (active-LOW with INPUT_PULLUP)"
+    }
+  ],
+  "viewBox": [
+    176,
+    184
+  ],
+  "pinAnchors": {
+    "GND": [
+      38,
+      156
+    ],
+    "VCC": [
+      63,
+      156
+    ],
+    "VRX": [
+      88,
+      156
+    ],
+    "VRY": [
+      113,
+      156
+    ],
+    "SW": [
+      138,
+      156
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define JOY_VRX_PIN{{SUFFIX}} {{PIN_VRX}}",
+      "#define JOY_VRY_PIN{{SUFFIX}} {{PIN_VRY}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(JOY_VRX_PIN{{SUFFIX}}, INPUT);",
+      "pinMode(JOY_VRY_PIN{{SUFFIX}}, INPUT);"
+    ],
+    "loop": [
+      "// int joyX{{SUFFIX}} = analogRead(JOY_VRX_PIN{{SUFFIX}}), joyY{{SUFFIX}} = analogRead(JOY_VRY_PIN{{SUFFIX}});"
+    ]
+  },
+  "portableApi": {
+    "header": "Standard ADC + GPIO",
+    "verified": true,
+    "macros": [
+      "JOY_VRX_PIN",
+      "JOY_VRY_PIN"
+    ],
+    "functions": [
+      {
+        "sig": "int analogRead(uint8_t pin)",
+        "call": "int x = analogRead(JOY_VRX_PIN); int y = analogRead(JOY_VRY_PIN);",
+        "phase": "input",
+        "desc": {
+          "en": "Reads horizontal (VRX) and vertical (VRY) thumbstick axis positions.",
+          "de": "Liest die horizontale (VRX) und vertikale (VRY) Auslenkung des Joysticks.",
+          "sq": "Lexon pozicionin horizontal (VRX) dhe vertikal (VRY) të joystick-ut."
+        }
+      }
+    ]
+  }
+}

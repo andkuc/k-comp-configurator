@@ -1,0 +1,103 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "led-single",
+  "name": "LED (5mm + 220Ω)",
+  "category": "PWM & Motion",
+  "topic": "Input & Display",
+  "interface": "PWM / DIG",
+  "voltage": "3.3V / 5V",
+  "sram": 0,
+  "currentMa": 15,
+  "onboardEquivalent": "onboard_led",
+  "maxPerDesign": 4,
+  "pins": [
+    {
+      "id": "SIG",
+      "label": "SIG+ (Anode via 220Ω)",
+      "role": "PWM",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM",
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D5",
+        "D6",
+        "D9",
+        "D10",
+        "D11"
+      ],
+      "codeKey": "PIN"
+    },
+    {
+      "id": "GND",
+      "label": "GND (Cathode)",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    156,
+    168
+  ],
+  "pinAnchors": {
+    "SIG": [
+      58,
+      140
+    ],
+    "GND": [
+      98,
+      140
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define EXT_LED_PIN{{SUFFIX}} {{PIN_PIN}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(EXT_LED_PIN{{SUFFIX}}, OUTPUT);",
+      "digitalWrite(EXT_LED_PIN{{SUFFIX}}, LOW);"
+    ],
+    "loop": [
+      "// digitalWrite(EXT_LED_PIN{{SUFFIX}}, HIGH); // or analogWrite(EXT_LED_PIN{{SUFFIX}}, 128);"
+    ]
+  },
+  "portableApi": {
+    "header": "Standard GPIO / PWM",
+    "verified": true,
+    "macros": [
+      "EXT_LED_PIN"
+    ],
+    "functions": [
+      {
+        "sig": "void digitalWrite(uint8_t pin, uint8_t val)",
+        "call": "digitalWrite(EXT_LED_PIN, HIGH);",
+        "phase": "output",
+        "desc": {
+          "en": "Switches the external LED ON (HIGH) or OFF (LOW).",
+          "de": "Schaltet die externe LED EIN (HIGH) oder AUS (LOW).",
+          "sq": "Ndez (HIGH) ose fik (LOW) LED-in e jashtëm."
+        }
+      },
+      {
+        "sig": "void analogWrite(uint8_t pin, int duty)",
+        "call": "analogWrite(EXT_LED_PIN, 128);",
+        "phase": "output",
+        "desc": {
+          "en": "Dims the LED smoothly via PWM duty cycle (0 = off, 255 = full brightness).",
+          "de": "Dimmt die LED stufenlos per PWM-Tastgrad (0 = aus, 255 = volle Helligkeit).",
+          "sq": "Rregullon ndriçimin e LED-it me PWM (0 = fikur, 255 = maksimum)."
+        }
+      }
+    ]
+  }
+}

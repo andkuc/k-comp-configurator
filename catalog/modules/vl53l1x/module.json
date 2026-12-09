@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "vl53l1x",
+  "name": "VL53L1X (TOF0400C)",
+  "category": "I2C Sensors",
+  "topic": "Light & Distance",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x29",
+  "sram": 6,
+  "currentMa": 20,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "INT",
+      "label": "INT (Measurement Ready)",
+      "role": "INT",
+      "tier": "optional",
+      "color": "#c084fc",
+      "selectable": true,
+      "allowedTypes": [
+        "INT",
+        "DIGITAL"
+      ],
+      "codeKey": "INT",
+      "note": "Interrupt output when a new laser ranging sample is ready"
+    }
+  ],
+  "viewBox": [
+    196,
+    146
+  ],
+  "pinAnchors": {
+    "VIN": [
+      52,
+      122
+    ],
+    "GND": [
+      70.4,
+      122
+    ],
+    "SDA": [
+      88.8,
+      122
+    ],
+    "SCL": [
+      107.2,
+      122
+    ],
+    "INT": [
+      125.6,
+      122
+    ]
+  }
+}

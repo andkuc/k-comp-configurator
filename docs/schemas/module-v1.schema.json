@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://k-comp.dev/schemas/module-v1.schema.json",
+  "title": "K-Comp External Hardware Module Specification (kcomp-module/1)",
+  "description": "Board- and language-agnostic hardware physics specification for an external module under catalog/modules/<id>/module.json. Didactic guides and localized labels live in sibling guide.<lang>.md files; driver APIs and code templates for pack-covered modules live in src/catalog/packs/<packId>/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "category",
+    "topic",
+    "interface",
+    "voltage",
+    "pins",
+    "viewBox",
+    "pinAnchors"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional relative or canonical URI pointing to module-v1.schema.json for editor validation."
+    },
+    "schema": {
+      "const": "kcomp-module/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "Canonical lowercase hyphenated module ID matching the parent folder name catalog/modules/<id>/."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical hardware model or IC designation (e.g. 'BMP280', 'GY-BMI160')."
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Electrical/bus grouping category (e.g. 'I2C Sensors', 'UART Modules', 'PWM & Motion')."
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Classroom topic grouping (e.g. 'Environment', 'Medical & Bio', 'Motion & Motors')."
+    },
+    "interface": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Primary electrical interface label (e.g. 'I2C', 'UART', 'PWM', 'ANALOG', 'DIGITAL', '1-WIRE')."
+    },
+    "voltage": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable operating voltage specification (e.g. '3.3V / 5V', '3.3V ONLY', '5V')."
+    },
+    "supportedRails": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["3V3", "5V"]
+      },
+      "description": "Power rails supported safely by the breakout board."
+    },
+    "i2cAddr": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9A-Fa-f]{2}$",
+      "description": "Default 7-bit I2C address in hex (e.g. '0x76')."
+    },
+    "secondI2cAddr": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9A-Fa-f]{2}$",
+      "description": "Optional alternate 7-bit I2C address."
+    },
+    "i2cAddrOptions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/i2cAddrOption"
+      },
+      "description": "Selectable hardware I2C addresses and their configuration pin strapping."
+    },
+    "sram": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Baseline AVR SRAM footprint estimate in bytes (synced with active DriverPack for pack-covered modules)."
+    },
+    "currentMa": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Typical operating current draw in milliamperes."
+    },
+    "i2cHeaderSelectable": {
+      "type": "boolean",
+      "description": "True when the module plugs into standard board I2C headers (e.g. H1-H3)."
+    },
+    "onboardWirelessSlot": {
+      "type": "boolean",
+      "description": "True for modules designed to plug directly into a board's dedicated wireless slot."
+    },
+    "onboardEquivalent": {
+      "type": "string",
+      "pattern": "^onboard_[a-z0-9_]+$",
+      "description": "Optional onboard peripheral ID that this external module duplicates when present on the active board."
+    },
+    "protoArea": {
+      "type": "boolean",
+      "description": "True when the module is typically seated in a board prototyping/breadboard area."
+    },
+    "requiresDriver": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "Optional companion driver module ID required to drive this actuator (e.g. 'tb6612fng')."
+    },
+    "supportedBoards": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Optional whitelist of supported board IDs; omit if board-agnostic."
+    },
+    "maxPerDesign": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Hardware-level maximum simultaneous instances per design (may be capped further by the active DriverPack)."
+    },
+    "pins": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pinSpec"
+      }
+    },
+    "viewBox": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Width and height matching catalog/modules/<id>/module.svg."
+    },
+    "pinAnchors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "number" },
+          { "type": "number" }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "SVG coordinate [x, y] anchor for each pin ID in module.svg coordinates."
+    },
+    "code": {
+      "$ref": "#/$defs/codeSpec",
+      "description": "Optional fallback C++ init snippet ONLY for non-pack modules (forbidden when covered by a registered DriverPack)."
+    },
+    "portableApi": {
+      "$ref": "#/$defs/portableApiSpec",
+      "description": "Optional portable/fallback API reference ONLY for non-pack modules (forbidden when covered by a registered DriverPack)."
+    }
+  },
+  "$defs": {
+    "i2cAddrOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["addr"],
+      "properties": {
+        "addr": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{2}$"
+        },
+        "configPin": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tieTo": {
+          "type": "string",
+          "enum": ["GND", "VCC", "NONE"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "pinSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "tier": {
+          "type": "string",
+          "enum": ["required", "optional", "config", "unused"]
+        },
+        "color": { "type": "string", "minLength": 1 },
+        "selectable": { "type": "boolean" },
+        "fixedPin": { "type": "string", "minLength": 1 },
+        "defaultPin": { "type": "string", "minLength": 1 },
+        "allowedTypes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "preferred": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "codeKey": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "codeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includes": { "type": "array", "items": { "type": "string" } },
+        "defines": { "type": "array", "items": { "type": "string" } },
+        "globals": { "type": "array", "items": { "type": "string" } },
+        "setup": { "type": "array", "items": { "type": "string" } },
+        "loop": { "type": "array", "items": { "type": "string" } },
+        "helpers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "localizedText": {
+      "type": "object",
+      "required": ["en"],
+      "properties": {
+        "en": { "type": "string", "minLength": 1 },
+        "de": { "type": "string", "minLength": 1 },
+        "sq": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "portableApiFunction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sig", "call", "desc"],
+      "properties": {
+        "sig": { "type": "string", "minLength": 1 },
+        "call": { "type": "string", "minLength": 1 },
+        "phase": {
+          "type": "string",
+          "enum": ["setup", "input", "output", "service", "config"]
+        },
+        "desc": { "$ref": "#/$defs/localizedText" }
+      }
+    },
+    "portableApiSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["header", "functions"],
+      "properties": {
+        "header": { "type": "string", "minLength": 1 },
+        "headerPaged": { "type": "string", "minLength": 1 },
+        "verified": { "type": "boolean" },
+        "macros": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "functions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/portableApiFunction" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "tcs34725",
+  "name": "TCS34725 RGB Color",
+  "category": "I2C Sensors",
+  "topic": "Light & Distance",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x29",
+  "sram": 30,
+  "currentMa": 15,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "LED",
+      "label": "LED (White Illumination)",
+      "role": "DIGITAL",
+      "tier": "optional",
+      "color": "#c084fc",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL",
+        "PWM"
+      ],
+      "codeKey": "LED",
+      "note": "Drive LOW to turn off the onboard white measurement LED"
+    },
+    {
+      "id": "INT",
+      "label": "INT (Color Threshold)",
+      "role": "INT",
+      "tier": "optional",
+      "color": "#a855f7",
+      "selectable": true,
+      "allowedTypes": [
+        "INT",
+        "DIGITAL"
+      ],
+      "codeKey": "INT",
+      "note": "Active-low color threshold / integration complete interrupt"
+    }
+  ],
+  "viewBox": [
+    178,
+    174
+  ],
+  "pinAnchors": {
+    "SDA": [
+      68,
+      148
+    ],
+    "SCL": [
+      89,
+      148
+    ],
+    "GND": [
+      131,
+      148
+    ],
+    "VIN": [
+      152,
+      148
+    ],
+    "LED": [
+      26,
+      148
+    ],
+    "INT": [
+      47,
+      148
+    ]
+  }
+}

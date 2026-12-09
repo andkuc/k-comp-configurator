@@ -33,4 +33,4 @@ This runs layer/DAG/SPDX/strict-TS/LOC checks (`check:arch`), all Vitest fronten
 
 - **One task per change:** Avoid mixing unrelated refactors, bug fixes, and new features.
 - **Keep guides current:** Whenever a consolidation step (`#44`–`#48`) simplifies a workflow, update the matching `docs/howto/*.md` file in the same commit.
-- **Never read mega-data files wholesale with an LLM:** Use `npm run pack:inspect` and `scripts/i18n-tool.mjs` instead of opening full `pack-*.json`, `components.json`, or `src/i18n/{en,de,sq}.ts` files.
+- **Never read mega-data files wholesale with an LLM:** Use `npm run pack:inspect`, `npm run l10n:stale`, and `scripts/i18n-tool.mjs` instead of opening full `pack-*.json` or `src/i18n/{en,de,sq}.ts` files. External modules live individually under `catalog/modules/<id>/`.

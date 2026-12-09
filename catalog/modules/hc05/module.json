@@ -1,0 +1,156 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "hc05",
+  "name": "HC-05 Bluetooth",
+  "category": "UART Modules",
+  "topic": "Wireless & Comms",
+  "interface": "ONBOARD SLOT",
+  "voltage": "3.3V Slot",
+  "sram": 125,
+  "currentMa": 40,
+  "onboardWirelessSlot": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC (Onboard BT Slot)",
+      "role": "SLOT",
+      "color": "#ef4444",
+      "selectable": false,
+      "fixedPin": "HC05_VCC"
+    },
+    {
+      "id": "GND",
+      "label": "GND (Onboard BT Slot)",
+      "role": "SLOT",
+      "color": "#334155",
+      "selectable": false,
+      "fixedPin": "HC05_GND"
+    },
+    {
+      "id": "TX",
+      "label": "TX → D6 via S1-7 ON",
+      "role": "SLOT",
+      "color": "#0284c7",
+      "selectable": false,
+      "fixedPin": "HC05_TX"
+    },
+    {
+      "id": "RX",
+      "label": "RX → D7 via S1-8 ON",
+      "role": "SLOT",
+      "color": "#10b981",
+      "selectable": false,
+      "fixedPin": "HC05_RX"
+    }
+  ],
+  "viewBox": [
+    236,
+    126
+  ],
+  "pinAnchors": {
+    "VCC": [
+      222,
+      36
+    ],
+    "GND": [
+      222,
+      54
+    ],
+    "TX": [
+      222,
+      72
+    ],
+    "RX": [
+      222,
+      90
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <SoftwareSerial.h>"
+    ],
+    "defines": [
+      "#define BT_RX_PIN 6 // S1-7 ON",
+      "#define BT_TX_PIN 7 // S1-8 ON"
+    ],
+    "globals": [
+      "SoftwareSerial btSerial(BT_RX_PIN, BT_TX_PIN);"
+    ],
+    "setup": [
+      "btSerial.begin(9600);"
+    ],
+    "loop": [
+      "// if (btSerial.available()) { char c = btSerial.read(); }"
+    ]
+  },
+  "portableApi": {
+    "header": "SoftwareSerial.h",
+    "verified": true,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "SoftwareSerial(uint8_t receivePin, uint8_t transmitPin)",
+        "call": "SoftwareSerial btSerial(BT_RX_PIN, BT_TX_PIN);",
+        "phase": "setup",
+        "desc": {
+          "en": "Setup: Constructor to create a virtual serial port object. • receivePin: The digital pin receiving data (RX). • transmitPin: The digital pin sending data (TX).",
+          "de": "Setup: Erzeugt einen virtuellen seriellen Port. • receivePin: Empfangspin (RX). • transmitPin: Sendepin (TX).",
+          "sq": "Setup: Krijon portën virtuale seriale. • receivePin: Pini marrës (RX). • transmitPin: Pini dërgues (TX)."
+        }
+      },
+      {
+        "sig": "void begin(long speed)",
+        "call": "btSerial.begin(9600);",
+        "phase": "setup",
+        "desc": {
+          "en": "Setup: Starts the serial connection. • speed: The baud rate (must be 9600 for HC-05).",
+          "de": "Setup: Startet die Bluetooth-Verbindung. • speed: Baudrate (muss 9600 für HC-05 sein).",
+          "sq": "Setup: Nis lidhjen Bluetooth. • speed: Shpejtësia baud (duhet 9600 për HC-05)."
+        }
+      },
+      {
+        "sig": "int available()",
+        "call": "if (btSerial.available()) { /* data ready */ }",
+        "phase": "input",
+        "desc": {
+          "en": "Check: Returns the number of bytes (characters) currently waiting in the receive buffer.",
+          "de": "Prüfen: Liefert die Anzahl der Bytes (Zeichen), die im Empfangspuffer warten.",
+          "sq": "Kontroll: Kthen numrin e bajtëve (karaktereve) që presin në buferin marrës."
+        }
+      },
+      {
+        "sig": "int read()",
+        "call": "char c = btSerial.read();",
+        "phase": "input",
+        "desc": {
+          "en": "Action: Plucks exactly one character out of the incoming data stream. Returns -1 if no data is available.",
+          "de": "Aktion: Liest exakt ein Zeichen aus dem Empfangsstrom (oder -1 wenn nichts vorliegt).",
+          "sq": "Veprim: Merr saktësisht një karakter nga rrjedha hyrëse (ose -1 nëse nuk ka të dhëna)."
+        }
+      },
+      {
+        "sig": "size_t print(const char* text)",
+        "call": "btSerial.print(\"Hello\");",
+        "phase": "output",
+        "desc": {
+          "en": "Action: Sends text wirelessly to the smartphone screen. Returns the number of bytes written.",
+          "de": "Aktion: Sendet Text drahtlos an das Smartphone-Terminal. Liefert die Anzahl gesendeter Bytes.",
+          "sq": "Veprim: Dërgon tekst pa tela në ekranin e smartfonit. Kthen numrin e bajtëve të shkruar."
+        }
+      },
+      {
+        "sig": "int strcmp(const char* str1, const char* str2)",
+        "call": "if (strcmp(buf, \"ON\") == 0) { /* match */ }",
+        "phase": "input",
+        "desc": {
+          "en": "Math: Compares two C-strings. Returns 0 if they match.",
+          "de": "Vergleich: Vergleicht zwei C-Strings. Liefert 0 bei exakter Übereinstimmung.",
+          "sq": "Krahasim: Krahason dy C-stringje. Kthen 0 nëse përputhen."
+        }
+      }
+    ]
+  }
+}

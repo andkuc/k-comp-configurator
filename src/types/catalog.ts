@@ -65,6 +65,75 @@ export interface ComponentCodeSpec {
   [key: string]: any;
 }
 
+export const MODULE_SCHEMA_ID = 'kcomp-module/1' as const;
+
+export type ModuleDocQuality = 'draft' | 'reviewed';
+
+export interface ModuleGuidePitfall {
+  readonly id: string;
+  readonly severity: 'critical' | 'warning' | 'tip';
+  readonly category?: 'timing' | 'wiring' | 'power' | 'memory' | 'api' | 'physics';
+  readonly text: string;
+}
+
+export interface ModuleGuideSection {
+  readonly id?: string;
+  readonly title: string;
+  readonly markdown: string;
+}
+
+export interface ModuleGuideDoc {
+  readonly moduleId: string;
+  readonly locale: string;
+  readonly docQuality?: ModuleDocQuality;
+  readonly sourceHash?: string;
+  readonly friendlyName?: string;
+  readonly subtitle?: string;
+  readonly maxReason?: string;
+  readonly shortWarn?: string;
+  readonly protoNote?: string;
+  readonly howToConnect?: string;
+  readonly summary: string;
+  readonly ideas: ReadonlyArray<string>;
+  readonly flowDir: 'in' | 'out' | 'bi';
+  readonly flow: ReadonlyArray<string>;
+  readonly flowNote?: string;
+  readonly hardwarePitfalls: ReadonlyArray<ModuleGuidePitfall>;
+  /** Canonical Markdown body (operating principle, may include ### subsections). */
+  readonly principleMarkdown: string;
+  /** Parsed Markdown subsections split on ### headings (empty if body has no ### headings). */
+  readonly principleSections: ReadonlyArray<ModuleGuideSection>;
+}
+
+export interface ModuleJsonSpec {
+  $schema?: string;
+  schema: typeof MODULE_SCHEMA_ID;
+  id: string;
+  name: string;
+  category: string;
+  topic: string;
+  interface: string;
+  voltage: string;
+  supportedRails?: PowerRailChoice[];
+  i2cAddr?: string | null;
+  secondI2cAddr?: string | null;
+  i2cAddrOptions?: I2CAddrOption[];
+  sram?: number;
+  currentMa?: number;
+  i2cHeaderSelectable?: boolean;
+  onboardWirelessSlot?: boolean;
+  onboardEquivalent?: string;
+  protoArea?: boolean;
+  requiresDriver?: string;
+  supportedBoards?: string[];
+  maxPerDesign?: number;
+  pins: ComponentPinSpec[];
+  viewBox: [number, number];
+  pinAnchors: Record<string, [number, number]>;
+  code?: ComponentCodeSpec;
+  portableApi?: LibraryApiEntry;
+}
+
 export interface ComponentDef {
   id: string;
   name: string;
@@ -85,11 +154,16 @@ export interface ComponentDef {
   /** Optional onboard peripheral ID (e.g. `onboard_oled`) that this external module duplicates when present on the active board. */
   onboardEquivalent?: string;
   protoArea?: boolean;
+  requiresDriver?: string;
+  supportedBoards?: string[];
   maxPerDesign?: number;
   maxReason?: string;
+  shortWarn?: string;
+  protoNote?: string;
   pins: ComponentPinSpec[];
-  warnings?: string[];
   code?: ComponentCodeSpec;
+  portableApi?: LibraryApiEntry;
+  /** Resolved SVG asset URL from catalog/modules/<id>/module.svg (?url). */
   svgFile: string;
   viewBox?: [number, number] | number[];
   pinAnchors?: Record<string, [number, number] | { x: number; y: number }>;

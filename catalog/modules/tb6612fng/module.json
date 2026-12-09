@@ -1,0 +1,111 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "tb6612fng",
+  "name": "TB6612FNG (HW-648)",
+  "category": "I2C Actuators & Input",
+  "topic": "Motion & Motors",
+  "interface": "I2C",
+  "voltage": "3.3V Logic + Ext VM",
+  "supportedRails": [
+    "3V3"
+  ],
+  "i2cAddr": "0x30",
+  "secondI2cAddr": "0x2F",
+  "sram": 57,
+  "currentMa": 10,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "3V3",
+      "label": "3V3 (Logic Power → 3.3V!)",
+      "role": "POWER_3V3",
+      "color": "#fb923c",
+      "selectable": true,
+      "allowedTypes": [
+        "3V3"
+      ],
+      "defaultPin": "PWR_3V3"
+    },
+    {
+      "id": "RST",
+      "label": "RST (→ POWER RESET)",
+      "role": "RESET",
+      "color": "#a855f7",
+      "selectable": true,
+      "allowedTypes": [
+        "RESET"
+      ],
+      "defaultPin": "PWR_RESET"
+    },
+    {
+      "id": "GND",
+      "label": "GND (Common Ground)",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "D1",
+      "label": "D1 (SCL → I2C SCL)",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "D2",
+      "label": "D2 (SDA → I2C SDA)",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    }
+  ],
+  "viewBox": [
+    220,
+    240
+  ],
+  "pinAnchors": {
+    "RST": [
+      28,
+      36
+    ],
+    "3V3": [
+      28,
+      176
+    ],
+    "D1": [
+      192,
+      76
+    ],
+    "D2": [
+      192,
+      96
+    ],
+    "GND": [
+      192,
+      156
+    ],
+    "M_VM": [
+      38,
+      210
+    ],
+    "M_A1": [
+      86,
+      210
+    ],
+    "M_A2": [
+      110,
+      210
+    ],
+    "M_B2": [
+      134,
+      210
+    ],
+    "M_B1": [
+      158,
+      210
+    ]
+  }
+}

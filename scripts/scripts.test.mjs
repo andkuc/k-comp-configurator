@@ -3,7 +3,7 @@
 // Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs & i18n-tool.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -30,6 +30,12 @@ import {
   loadBoardProfiles,
   loadPatternSpecs
 } from './export-rag-docs.mjs';
+import {
+  checkStaleModuleGuides,
+  computeGuideSourceHash,
+  formatStaleReport,
+  loadModularCatalog
+} from './l10n-stale.mjs';
 
 test('inspect-pack: verifies installed kcomp-avr-v2 lockfile and summary', () => {
   const lock = verifyPackLock('kcomp-avr-v2');
@@ -65,12 +71,53 @@ test('inspect-pack: resolves drivers by driverId, header, and componentId + form
   assert.match(loopList, /Total: \d+ driver\(s\)/);
 });
 
-test('inspect-pack: diffPackWithCatalog passes with 0 SRAM/duplicate code mismatches', () => {
+test('inspect-pack: diffPackWithCatalog passes with 0 SRAM/duplicate code/portableApi mismatches', () => {
   const { core } = loadPack('kcomp-avr-v2');
   const diff = diffPackWithCatalog(core);
   assert.equal(diff.ok, true, diff.text);
   assert.match(diff.text, /SRAM mismatches: 0/);
   assert.match(diff.text, /Duplicate catalog code blocks: 0/);
+  assert.match(diff.text, /Duplicate catalog portableApi blocks: 0/);
+});
+
+test('l10n-stale: real catalog/modules passes with 0 stale/missing guides and catches stale/missing/noHash in temp dir', () => {
+  const catalog = loadModularCatalog();
+  assert.equal(catalog.components.length, 50);
+
+  const realRes = checkStaleModuleGuides();
+  assert.equal(realRes.ok, true, formatStaleReport(realRes));
+  assert.equal(realRes.totalModules, 50);
+  assert.equal(realRes.checkedFiles, 100);
+
+  const dir = mkdtempSync(join(tmpdir(), 'kcomp-l10n-stale-test-'));
+  try {
+    const modDir = join(dir, 'catalog/modules/demo-sensor');
+    mkdirSync(modDir, { recursive: true });
+    const enMd = '---\nsummary: Demo EN\n---\n\nPrinciple body.\n';
+    const enHash = computeGuideSourceHash(enMd);
+    writeFileSync(join(modDir, 'guide.en.md'), enMd, 'utf-8');
+    writeFileSync(join(modDir, 'guide.de.md'), `---\nsourceHash: ${enHash}\nsummary: Demo DE\n---\n\nPrinzip.\n`, 'utf-8');
+    // sq missing -> detected as missing
+    const missRes = checkStaleModuleGuides({ root: dir });
+    assert.equal(missRes.ok, false);
+    assert.equal(missRes.missing.length, 1);
+    assert.equal(missRes.stale.length, 0);
+
+    // sq with outdated hash -> detected as stale
+    writeFileSync(join(modDir, 'guide.sq.md'), '---\nsourceHash: deadbeef\nsummary: Demo SQ\n---\n\nParimi.\n', 'utf-8');
+    const staleRes = checkStaleModuleGuides({ root: dir });
+    assert.equal(staleRes.ok, false);
+    assert.equal(staleRes.stale.length, 1);
+    assert.equal(staleRes.stale[0].expectedHash, enHash);
+
+    // sq without sourceHash -> detected as noHash
+    writeFileSync(join(modDir, 'guide.sq.md'), '---\nsummary: Demo SQ\n---\n\nParimi.\n', 'utf-8');
+    const noHashRes = checkStaleModuleGuides({ root: dir });
+    assert.equal(noHashRes.ok, false);
+    assert.equal(noHashRes.noHash.length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('i18n-tool: real EN/DE/SQ files pass 100% key and placeholder parity', () => {
@@ -189,6 +236,11 @@ test('export-rag-docs: exports full structured & flat German RAG bundles from SS
     assert.match(bmpMd, /BMP280_ADDR_DEFAULT/);
     assert.doesNotMatch(bmpMd, /<span\b/i);
     assert.doesNotMatch(bmpMd, /<svg\b/i);
+
+    // Non-pack module exported cleanly from catalog/modules/<id>/guide.de.md
+    const cardkbMd = readFileSync(join(structuredOut, '03-modules/03-module-cardkb.md'), 'utf-8');
+    assert.match(cardkbMd, /0x5F/);
+    assert.match(cardkbMd, /Tastatur-Controller|Matrix/);
 
     const timerMd = readFileSync(join(structuredOut, '04-structure-patterns/04-pattern-timer.md'), 'utf-8');
     assert.match(timerMd, /millis\(\)/);

@@ -1,0 +1,123 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "rf433-tx",
+  "name": "433 MHz Transmitter",
+  "category": "Digital & 1-Wire",
+  "topic": "Wireless & Comms",
+  "interface": "DIGITAL",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 95,
+  "currentMa": 20,
+  "protoArea": true,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC (5V)",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "DATA",
+      "label": "DATA (TX)",
+      "role": "DIGITAL",
+      "color": "#22c55e",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D12",
+        "D8",
+        "D2",
+        "D4"
+      ],
+      "codeKey": "TX"
+    }
+  ],
+  "viewBox": [
+    152,
+    166
+  ],
+  "pinAnchors": {
+    "DATA": [
+      42,
+      140
+    ],
+    "VCC": [
+      76,
+      140
+    ],
+    "GND": [
+      110,
+      140
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <RH_ASK.h>"
+    ],
+    "defines": [
+      "#define RF433_TX_PIN {{PIN_TX}}"
+    ],
+    "globals": [
+      "RH_ASK rfTx(2000, 0, RF433_TX_PIN, 0);"
+    ],
+    "setup": [
+      "if (!rfTx.init()) {",
+      "  Serial.println(F(\"CRITICAL ERROR: 433MHz Transmitter init failed! Check wiring.\"));",
+      "  while (1);",
+      "}"
+    ],
+    "loop": [
+      "// rfTx.send((uint8_t*)msg, strlen(msg)); rfTx.waitPacketSent();"
+    ]
+  },
+  "portableApi": {
+    "header": "RH_ASK.h",
+    "verified": true,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "bool rfTx.init()",
+        "call": "if (!rfTx.init()) { while (1); }",
+        "phase": "setup",
+        "desc": {
+          "en": "Setup: Initializes the 433 MHz ASK transmitter driver.",
+          "de": "Setup: Initialisiert den 433-MHz-ASK-Funksender.",
+          "sq": "Setup: Inicializon dhënësin radio 433 MHz ASK."
+        }
+      },
+      {
+        "sig": "bool rfTx.send(uint8_t* data, uint8_t len)",
+        "call": "uint8_t code = 'A';\nrfTx.send(&code, 1);\nrfTx.waitPacketSent();",
+        "phase": "output",
+        "desc": {
+          "en": "Transmit: Sends 1 byte (or packet) over 433 MHz and waits until transmission completes.",
+          "de": "Senden: Überträgt 1 Byte (oder Paket) per 433-MHz-Funk und wartet auf Abschluss.",
+          "sq": "Transmeto: Dërgon 1 bajt (ose paketë) përmes 433 MHz dhe pret përfundimin."
+        }
+      }
+    ]
+  }
+}

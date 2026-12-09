@@ -344,8 +344,8 @@ const locale: LocaleDefinition = {
     'print.wireColorBlue': 'Blue/Other (Signal)',
     'print.signTeacher': 'Teacher STOPP-Punkt Sign-Off',
 
-    'svgLib.title': 'Standalone SVG Library (44 Files)',
-    'svgLib.subtitle': '<code>assets/kcomp-v2.svg</code> + 43 component SVGs in <code>assets/components/</code>',
+    'svgLib.title': 'Standalone SVG Library',
+    'svgLib.subtitle': 'Inkscape-safe board &amp; module SVGs from <code>catalog/modules/</code>',
     'svgLib.boardName': 'K-Comp V2 Board',
 
     'toast.undo': 'Undo',

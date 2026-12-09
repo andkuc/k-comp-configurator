@@ -1,0 +1,72 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ina219",
+  "name": "INA219 Power Monitor",
+  "category": "I2C Sensors",
+  "topic": "Motion & Motors",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x40",
+  "sram": 4,
+  "currentMa": 5,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    }
+  ],
+  "viewBox": [
+    186,
+    176
+  ],
+  "pinAnchors": {
+    "VCC": [
+      48,
+      148
+    ],
+    "GND": [
+      66,
+      148
+    ],
+    "SCL": [
+      84,
+      148
+    ],
+    "SDA": [
+      102,
+      148
+    ]
+  }
+}

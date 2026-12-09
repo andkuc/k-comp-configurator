@@ -9,19 +9,20 @@ import {
   getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
 } from '../../core/hardware';
 import { badgeClass } from '../inspector';
-import { getCachedComponentGuides, getCachedLibraryApi, loadComponentGuides, loadLibraryApiData } from '../../catalog/lazy-data';
 import {
-  KCOMP_AVR_V2_PACK,
-  getCachedPhysicsGuide,
   getDriverForComponent,
   getDriverPackForProfile,
   getLocalizedDriverEntry,
+  getModuleGuide,
+  getModulePhysicsGuide,
   isDriverPackL10nLoaded,
+  isModuleGuidesLoaded,
   loadDriverPackL10n,
+  loadModuleGuides,
   resolveDriverPdfLink
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
-import { t, tComp, tCompInfo, getLocale } from '../../i18n/index';
+import { t, tComp, getLocale } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type { BoardProfile, ComponentDef, ComponentPinSpec } from '../../types';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
@@ -269,37 +270,23 @@ export function openComponentInfo(compId: string): void {
   const activePack = getDriverPackForProfile(profileId, board.mcu);
   const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu) : null;
 
-  const cachedGuides = getCachedComponentGuides();
-  const cachedApi = getCachedLibraryApi();
+  const needsGuides = !isModuleGuidesLoaded(lang);
   const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
-  const needsCanonicalPhysics = !isDriverPackL10nLoaded(KCOMP_AVR_V2_PACK.packId, lang);
 
-  if (!cachedGuides || !cachedApi || needsActivePackL10n || needsCanonicalPhysics) {
+  if (needsGuides || needsActivePackL10n) {
     state.openInfoCompId = def.id;
-    const loaders: Array<Promise<unknown>> = [loadComponentGuides(), loadLibraryApiData()];
+    const loaders: Array<Promise<unknown>> = [];
+    if (needsGuides) loaders.push(loadModuleGuides(lang));
     if (activePack && needsActivePackL10n) loaders.push(loadDriverPackL10n(activePack.packId, lang));
-    if (needsCanonicalPhysics && activePack?.packId !== KCOMP_AVR_V2_PACK.packId) {
-      loaders.push(loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang));
-    }
     void Promise.all(loaders).then(() => {
       if (state.openInfoCompId === def.id) openComponentInfo(def.id);
     });
   }
 
-  const info = tCompInfo(def);
-  const legacyGuide = cachedGuides ? (cachedGuides[def.id] || null) : null;
-  const physicsGuide = getCachedPhysicsGuide(def.id, lang, activePack?.packId);
+  // Layer-1 Hardware Physics SSOT: strictly from catalog/modules/<id>/guide.<lang>.md (EN-first fallback)
+  const modGuide = getModuleGuide(def.id, lang);
+  const physicsGuide = getModulePhysicsGuide(def.id, lang);
   const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, lang) : null;
-
-  const guide = physicsGuide
-    ? {
-        dir: physicsGuide.flowDir,
-        electrical: { [lang]: physicsGuide.electrical, en: physicsGuide.electrical },
-        flow: { [lang]: physicsGuide.flow, en: physicsGuide.flow },
-        flowNote: physicsGuide.flowNote ? { [lang]: physicsGuide.flowNote, en: physicsGuide.flowNote } : null,
-        extraTips: null
-      }
-    : legacyGuide;
 
   const roleTitle = getDisplayLabel(def);
   const cnt = countActiveByCompId(def.id);
@@ -336,21 +323,21 @@ export function openComponentInfo(compId: string): void {
   ].filter(Boolean).join('');
   $('#infoModalBadges').innerHTML = badges;
 
-  const ideasList = physicsGuide?.ideas?.length ? physicsGuide.ideas : (info.ideas || []);
+  const ideasList = physicsGuide?.ideas?.length ? physicsGuide.ideas : (modGuide?.ideas || []);
   const ideasHtml = ideasList.length
     ? `<div class="info-ideas">${ideasList.map((id: string) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
     : '';
 
-  const elecText = guide && guide.electrical ? (guide.electrical[lang] || guide.electrical.en || '') : '';
-  const rawFlowSteps: string[] = (guide && guide.flow && (guide.flow[lang] || guide.flow.en)) || [];
+  const elecText = physicsGuide?.electrical || '';
+  const rawFlowSteps: ReadonlyArray<string> = physicsGuide?.flow || [];
   const flowSteps = board.id === 'kcomp-v2'
-    ? rawFlowSteps
+    ? [...rawFlowSteps]
     : rawFlowSteps.map((s) => s.replace(/\bK-Comp(?:\s+V2)?\b/g, board.shortName));
   const signalFlow: SignalFlowSpec | null = flowSteps.length
     ? {
-        dir: (guide?.dir === 'out' || guide?.dir === 'bi' ? guide.dir : 'in'),
+        dir: (physicsGuide?.flowDir === 'out' || physicsGuide?.flowDir === 'bi' ? physicsGuide.flowDir : 'in'),
         steps: flowSteps,
-        note: (guide?.flowNote && (guide.flowNote[lang] || guide.flowNote.en)) || ''
+        note: physicsGuide?.flowNote || ''
       }
     : null;
 
@@ -364,16 +351,10 @@ export function openComponentInfo(compId: string): void {
     ...(effectiveSram > 0 ? [{ label: t('info.factSram'), value: `~${effectiveSram} B` }] : [])
   ];
 
-  const legacyTips: string[] = [...(info.tips || [])];
+  const legacyTips: string[] = [];
   const locMaxReason = tComp(def, 'maxReason');
-  if (locMaxReason && !legacyTips.some((tp) => tp.toLowerCase().includes('max'))) {
+  if (locMaxReason) {
     legacyTips.push(t('info.maxPerBoard', { max, reason: locMaxReason }));
-  }
-  const extraTips = legacyGuide && legacyGuide.extraTips ? (legacyGuide.extraTips[lang] || legacyGuide.extraTips.en || []) : [];
-  for (const et of extraTips) {
-    if (et && !legacyTips.some((tp) => tp.toLowerCase() === et.toLowerCase())) {
-      legacyTips.push(et);
-    }
   }
 
   const packTpl = activeDriver?.codeTemplates?.[def.id] || activeDriver?.codeTemplates?.default;
@@ -408,10 +389,10 @@ export function openComponentInfo(compId: string): void {
   });
 
   const pinMappingHtml = buildRichPinMappingHtml(def);
-  const connectSummary = resolveBoardConnectSummary(def, board, info.howToConnect || '');
+  const connectSummary = resolveBoardConnectSummary(def, board, modGuide?.howToConnect || '');
   const heroDescHtml = unified.heroIntroHtml
     ? `<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
-    : `<p>${escapeHtml(info.whatItDoes || tComp(def, 'subtitle'))}</p>`;
+    : `<p>${escapeHtml(modGuide?.summary || tComp(def, 'subtitle'))}</p>`;
 
   const bodyEl = $('#infoModalBody');
   bodyEl.innerHTML = `

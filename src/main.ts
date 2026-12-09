@@ -253,6 +253,11 @@ async function init(): Promise<void> {
     if (import.meta.env.VITE_ENABLE_AI_ASSISTANT !== 'false') {
       void import('./extensions/ai-assistant').then((m) => m.mountAiAssistant());
     }
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('doc-editor')) {
+      const targetMod = urlParams.get('doc-editor') || undefined;
+      void import('./ui/doc-editor').then((m) => m.mountDocEditor(targetMod));
+    }
   } catch (err: any) {
     console.error('K-Comp Configurator init failed:', err);
     const banner = $('#corsBanner');

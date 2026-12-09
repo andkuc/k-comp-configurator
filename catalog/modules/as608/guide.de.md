@@ -1,0 +1,30 @@
+---
+docQuality: reviewed
+sourceHash: d4d1be7a
+friendlyName: Fingerabdruck-Scanner
+subtitle: Optischer biometrischer Fingerabdruck-Sensor
+maxReason: Nutzt SoftwareSerial (UART — nur ein aktiver Empfänger gleichzeitig).
+howToConnect: VCC→5V, GND→GND verbinden und TX → K-Comp RX sowie RX → K-Comp TX kreuzen (zwei freie Digital-Pins).
+summary: Der AS608 ist ein biometrischer optischer Scanner. Er besitzt einen internen Digitalen Signalprozessor (DSP), der einen Fingerabdruck analysiert, dessen Geometrie in ein mathematisches 512-Byte-Modell umwandelt und im eigenen Onboard-Flash-Speicher ablegt.
+ideas:
+  - Biometrische Schatzkiste oder Spindschloss
+  - Geheimer PC-Login-Entsperrer (mit CH9329)
+  - Mehrbenutzer-Zutrittsalarm
+flowDir: in
+flow:
+  - LED-Blitz
+  - Bildaufnahme
+  - DSP-Analyse
+  - UART-Pakete
+  - MCU
+flowNote: Der integrierte DSP wandelt den Fingerabdruck in ein 512-Byte-Template im Sensor-Flash um.
+hardwarePitfalls:
+  - critical: Der AS608-Chip arbeitet strikt mit 3,3V; ein Anschluss von VCC oder UART an 5V zerstört den Sensor sofort.
+  - critical: "Die serielle Leitung muss gekreuzt werden: MCU-RX an Sensor-TX und MCU-TX an Sensor-RX am 3,3V-Erweiterungsport."
+  - warning: Während LED-Beleuchtung und DSP-Abgleich zieht das Modul bis zu ~120 mA Spitzenstrom.
+---
+
+Das Modul kommuniziert über eine serielle Schnittstelle (UART). Auf Befehl beleuchtet eine helle LED das Glasprisma. Der interne Prozessor nimmt das Bild auf, vermisst die Minuzien (Linienenden und Verzweigungen) und vergleicht sie mit seiner internen Datenbank.
+
+- **Stromversorgung:** Der Silizium-Chip arbeitet strikt mit **3,3V** – wenn du `VCC` an `5V` anschließt, wird der Chip sofort zerstört.
+- **Stromaufnahme:** Wenn die LED aufleuchtet und der interne Prozessor rechnet, zieht der Sensor bis zu `~120 mA`.

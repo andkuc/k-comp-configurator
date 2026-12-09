@@ -1,0 +1,102 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "as608",
+  "name": "AS608 Fingerprint",
+  "category": "UART Modules",
+  "topic": "Medical & Bio",
+  "interface": "UART",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "sram": 90,
+  "currentMa": 75,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "TX",
+      "label": "TX (→ K-Comp RX)",
+      "role": "UART_RX",
+      "color": "#0284c7",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D6",
+        "D8",
+        "D2",
+        "D12",
+        "D4",
+        "D10"
+      ],
+      "codeKey": "RX"
+    },
+    {
+      "id": "RX",
+      "label": "RX (→ K-Comp TX)",
+      "role": "UART_TX",
+      "color": "#10b981",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D7",
+        "D12",
+        "D8",
+        "D2",
+        "D13",
+        "D4"
+      ],
+      "codeKey": "TX"
+    }
+  ],
+  "viewBox": [
+    196,
+    174
+  ],
+  "pinAnchors": {
+    "VCC": [
+      50,
+      158
+    ],
+    "GND": [
+      82,
+      158
+    ],
+    "TX": [
+      114,
+      158
+    ],
+    "RX": [
+      146,
+      158
+    ]
+  }
+}

@@ -13,7 +13,6 @@ import {
   loadDriverPackL10n,
   resolveDriverPdfLink
 } from '../../catalog';
-import { getCachedLibraryApi, loadLibraryApiData } from '../../catalog/lazy-data';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { computeDipStates, getExternalPinClaims } from '../../core/hardware';
 import { escapeHtml, getActiveOnboardDefs, state } from '../../core/state';
@@ -193,12 +192,11 @@ export function openOnboardInfo(obId: string): boolean {
     if (pagedDrv) activeDriver = pagedDrv;
   }
 
-  const cachedApi = getCachedLibraryApi();
   const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
   const needsCanonicalPhysics = !isDriverPackL10nLoaded(KCOMP_AVR_V2_PACK.packId, lang);
-  if (!cachedApi || needsActivePackL10n || needsCanonicalPhysics) {
+  if (needsActivePackL10n || needsCanonicalPhysics) {
     state.openInfoCompId = obId;
-    const loaders: Array<Promise<unknown>> = [loadLibraryApiData()];
+    const loaders: Array<Promise<unknown>> = [];
     if (activePack && needsActivePackL10n) loaders.push(loadDriverPackL10n(activePack.packId, lang));
     if (needsCanonicalPhysics && activePack?.packId !== KCOMP_AVR_V2_PACK.packId) {
       loaders.push(loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang));

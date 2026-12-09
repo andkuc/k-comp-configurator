@@ -1,0 +1,136 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ld2450",
+  "name": "HLK-LD2450 Radar",
+  "category": "UART Modules",
+  "topic": "Light & Distance",
+  "interface": "UART",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 180,
+  "currentMa": 80,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "5V",
+      "label": "5V",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "TX",
+      "label": "TX (→ K-Comp RX)",
+      "role": "UART_RX",
+      "color": "#0284c7",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D6",
+        "D8",
+        "D2",
+        "D12",
+        "D4",
+        "D10"
+      ],
+      "codeKey": "RX"
+    },
+    {
+      "id": "RX",
+      "label": "RX (→ K-Comp TX)",
+      "role": "UART_TX",
+      "color": "#10b981",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D7",
+        "D12",
+        "D8",
+        "D2",
+        "D13",
+        "D4"
+      ],
+      "codeKey": "TX"
+    }
+  ],
+  "viewBox": [
+    216,
+    152
+  ],
+  "pinAnchors": {
+    "5V": [
+      57,
+      124
+    ],
+    "GND": [
+      91,
+      124
+    ],
+    "TX": [
+      125,
+      124
+    ],
+    "RX": [
+      159,
+      124
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <SoftwareSerial.h>"
+    ],
+    "defines": [
+      "#define LD2450_RX_PIN {{PIN_RX}}",
+      "#define LD2450_TX_PIN {{PIN_TX}}"
+    ],
+    "globals": [
+      "SoftwareSerial ld2450Serial(LD2450_RX_PIN, LD2450_TX_PIN);"
+    ],
+    "setup": [
+      "ld2450Serial.begin(256000); // Note: use HW-UART on ESP32-S3 for 256000 baud"
+    ],
+    "loop": [
+      "// if (ld2450Serial.available()) { uint8_t b = ld2450Serial.read(); }"
+    ]
+  },
+  "portableApi": {
+    "header": "SoftwareSerial.h",
+    "verified": false,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "void begin(long baud)",
+        "call": "ld2450Serial.begin(256000);",
+        "phase": "setup",
+        "desc": {
+          "en": "Starts UART communication with the HLK-LD2450 radar (use HardwareSerial on ESP32-S3 for 256000 baud).",
+          "de": "Startet die UART-Kommunikation mit dem HLK-LD2450-Radar (für 256000 Baud auf ESP32-S3 HardwareSerial nutzen).",
+          "sq": "Nis komunikimin UART me radarin HLK-LD2450 (përdor HardwareSerial në ESP32-S3 për 256000 baud)."
+        }
+      }
+    ]
+  }
+}

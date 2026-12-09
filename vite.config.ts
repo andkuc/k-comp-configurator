@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadEnv } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 const PKG_VERSION: string = (
@@ -49,6 +49,70 @@ function copyRootLegalFiles() {
   };
 }
 
+function kcompDevDocEditorPlugin(): Plugin {
+  const MOD_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+  const LOC_RE = /^[a-z]{2}$/;
+  const FORBIDDEN_RE = /\b(?:Arduino|SPI)\b/i;
+  const UNSAFE_HTML_RE = /<\s*(?:script|iframe|object|embed|svg|style|filter)\b|javascript\s*:|\bon[a-z]+\s*=/i;
+
+  return {
+    name: 'kcomp-dev-doc-editor',
+    configureServer(server) {
+      server.middlewares.use('/__kcomp-dev/doc-editor/ping', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ ok: true }));
+      });
+      server.middlewares.use('/__kcomp-dev/doc-editor/save', (req, res) => {
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.end('Method Not Allowed');
+          return;
+        }
+        let body = '';
+        req.on('data', (chunk) => {
+          body += String(chunk);
+          if (body.length > 256 * 1024) {
+            res.statusCode = 413;
+            res.end('Payload Too Large');
+            req.destroy();
+          }
+        });
+        req.on('end', () => {
+          try {
+            const parsed = JSON.parse(body) as { moduleId?: string; locale?: string; content?: string };
+            const moduleId = String(parsed.moduleId || '').trim();
+            const locale = String(parsed.locale || '').trim().toLowerCase();
+            const content = String(parsed.content || '');
+            if (!MOD_ID_RE.test(moduleId) || !LOC_RE.test(locale)) {
+              res.statusCode = 400;
+              res.end('Invalid moduleId or locale');
+              return;
+            }
+            if (!content.trim() || FORBIDDEN_RE.test(content) || UNSAFE_HTML_RE.test(content)) {
+              res.statusCode = 400;
+              res.end('Guide content failed policy or safety validation');
+              return;
+            }
+            const modDir = resolve(__dirname, 'catalog', 'modules', moduleId);
+            if (!existsSync(modDir)) {
+              res.statusCode = 404;
+              res.end(`Unknown module "${moduleId}"`);
+              return;
+            }
+            const normalized = `${content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd()}\n`;
+            writeFileSync(resolve(modDir, `guide.${locale}.md`), normalized, 'utf-8');
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: true }));
+          } catch (err) {
+            res.statusCode = 400;
+            res.end(err instanceof Error ? err.message : 'Invalid request');
+          }
+        });
+      });
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const proxy = buildOptionalDevAiProxy(env.VITE_DEV_AI_PROXY_TARGET);
@@ -58,7 +122,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(PKG_VERSION)
     },
-    plugins: [copyRootLegalFiles()],
+    plugins: [copyRootLegalFiles(), kcompDevDocEditorPlugin()],
     ...(proxy ? { server: { proxy } } : {}),
     build: {
       outDir: 'dist',
@@ -68,9 +132,15 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             const norm = id.replace(/\\/g, '/');
-            if (norm.includes('/src/catalog/library-api-data')) return 'chunk-library-api';
-            if (norm.includes('/src/catalog/component-guide-data')) return 'chunk-component-guides';
-            if (norm.includes('/src/catalog/components.json') || norm.includes('/src/catalog/packs/kcomp-avr-v2/pack-core.json')) {
+            const guideMatch = norm.match(/\/catalog\/modules\/[^/]+\/guide\.([a-z]{2})\.md/);
+            if (guideMatch) {
+              return guideMatch[1] === 'en' ? 'chunk-catalog-data' : `chunk-module-guides-${guideMatch[1]}`;
+            }
+            if (
+              (norm.includes('/catalog/modules/') && (norm.endsWith('/module.json') || norm.includes('/module.svg'))) ||
+              norm.includes('/catalog/presets.json') ||
+              norm.includes('/src/catalog/packs/kcomp-avr-v2/pack-core.json')
+            ) {
               return 'chunk-catalog-data';
             }
             if (norm.includes('/src/i18n/de')) return 'chunk-i18n-de';

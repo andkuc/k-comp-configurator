@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { loadPack, loadPackL10n, verifyPackLock } from './inspect-pack.mjs';
 import { LOCALES, parseLocaleFile } from './i18n-tool.mjs';
+import { loadModularCatalog, loadModuleGuideWithFallback } from './l10n-stale.mjs';
 
 const DEFAULT_ROOT = process.cwd();
 const DEFAULT_PACK = 'kcomp-avr-v2';
@@ -371,7 +372,7 @@ function renderBoardDoc(board, lang) {
   return `${lines.join('\n').trim()}\n`;
 }
 
-function renderCatalogOverview(catalog, driverByCompId, packL10n, lang) {
+function renderCatalogOverview(catalog, driverByCompId, packL10n, lang, root) {
   const L = getLabels(lang);
   const lines = [
     `# ${L.catalogTitle}`,
@@ -389,7 +390,8 @@ function renderCatalogOverview(catalog, driverByCompId, packL10n, lang) {
   for (const c of comps) {
     const drv = driverByCompId.get(c.id);
     const ld = drv ? packL10n?.drivers?.[drv.driverId] : null;
-    const title = ld?.title || c.friendlyName || c.name;
+    const guide = loadModuleGuideWithFallback(c.id, lang, root);
+    const title = guide?.friendlyName || ld?.title || c.friendlyName || c.name;
     const header = drv ? `\`${drv.entrypoint}\`` : '-';
     const card = drv
       ? drv.cardinality?.maxInstances === 1
@@ -414,11 +416,12 @@ function renderCatalogOverview(catalog, driverByCompId, packL10n, lang) {
   return `${lines.join('\n').trim()}\n`;
 }
 
-function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
+function renderModuleDoc(comp, driver, packCore, packL10n, lang, root) {
   const L = getLabels(lang);
   const ld = driver ? packL10n?.drivers?.[driver.driverId] : null;
-  const phys = comp ? packL10n?.physics?.[comp.id] : null;
-  const title = ld?.title || comp?.friendlyName || comp?.name || driver?.driverId;
+  const modGuide = comp ? loadModuleGuideWithFallback(comp.id, lang, root) : null;
+  const phys = comp ? null : (driver ? packL10n?.physics?.[driver.componentIds?.[0] || driver.driverId] : null);
+  const title = modGuide?.friendlyName || ld?.title || comp?.friendlyName || comp?.name || driver?.driverId;
   const id = comp?.id || driver?.driverId;
 
   const metaParts = [`ID: \`${id}\``];
@@ -435,10 +438,12 @@ function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
     ''
   ];
 
-  if (ld?.summary) {
+  if (modGuide?.summary) {
+    lines.push(modGuide.summary, '');
+  } else if (ld?.summary) {
     lines.push(ld.summary, '');
-  } else if (comp?.subtitle) {
-    lines.push(comp.subtitle, '');
+  } else if (modGuide?.subtitle || comp?.subtitle) {
+    lines.push(modGuide?.subtitle || comp.subtitle, '');
   }
 
   // Hardware & Pins
@@ -473,8 +478,19 @@ function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
     lines.push('');
   }
 
-  // Physics Guide (structured v3 fields)
-  if (phys) {
+  // Physics Guide (Layer-1 SSOT from catalog/modules/<id>/guide.<lang>.md for external modules; pack-l10n.physics for onboard drivers)
+  if (modGuide) {
+    lines.push(`## ${L.physicsSection}`, '');
+    if (modGuide.principleMarkdown) lines.push(modGuide.principleMarkdown, '');
+    if (Array.isArray(modGuide.flow) && modGuide.flow.length > 0) {
+      lines.push(`- **Signalfluss:** ${modGuide.flow.join(' → ')}`);
+    }
+    if (modGuide.flowNote) lines.push(`- **Hinweis:** ${modGuide.flowNote}`);
+    if (Array.isArray(modGuide.ideas) && modGuide.ideas.length > 0) {
+      lines.push(`- **Projektideen:** ${modGuide.ideas.join(' · ')}`);
+    }
+    lines.push('');
+  } else if (phys) {
     lines.push(`## ${L.physicsSection}`, '');
     if (phys.summary) lines.push(phys.summary, '');
     if (phys.electrical) lines.push(`- **Elektrisch:** ${phys.electrical}`);
@@ -616,17 +632,21 @@ function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
     }
 
     // Pitfalls (hardware + driver)
-    const allPitfalls = [...(phys?.hardwarePitfalls || []), ...(ld?.pitfalls || [])];
+    const hwPitfalls = modGuide?.hardwarePitfalls || phys?.hardwarePitfalls || [];
+    const allPitfalls = [...hwPitfalls, ...(ld?.pitfalls || [])];
     if (allPitfalls.length > 0) {
       lines.push('', `## ${L.pitfallsSection}`, '');
       for (const p of allPitfalls) {
         lines.push(`- **[${(p.severity || 'info').toUpperCase()}]** ${p.text}`);
       }
     }
-  } else if (phys?.hardwarePitfalls?.length) {
-    lines.push(`## ${L.pitfallsSection}`, '');
-    for (const p of phys.hardwarePitfalls) {
-      lines.push(`- **[${(p.severity || 'info').toUpperCase()}]** ${p.text}`);
+  } else {
+    const hwPitfalls = modGuide?.hardwarePitfalls || phys?.hardwarePitfalls || [];
+    if (hwPitfalls.length) {
+      lines.push(`## ${L.pitfallsSection}`, '');
+      for (const p of hwPitfalls) {
+        lines.push(`- **[${(p.severity || 'info').toUpperCase()}]** ${p.text}`);
+      }
     }
   }
 
@@ -811,7 +831,7 @@ export function exportRagDocs({
   const { core: packCore } = loadPack(packId, root);
   const packL10n = loadPackL10n(packId, lang, root) || loadPackL10n(packId, 'en', root);
   const lockCheck = verifyPackLock(packId, root);
-  const catalog = JSON.parse(readFileSync(resolve(root, 'src/catalog/components.json'), 'utf-8'));
+  const catalog = loadModularCatalog(root);
   const boards = loadBoardProfiles(root);
   const patterns = loadPatternSpecs(root);
   const i18nParsed = parseLocaleFile(resolve(root, 'src/i18n', `${lang}.ts`));
@@ -840,19 +860,19 @@ export function exportRagDocs({
   }
 
   // 2. Catalog Overview Matrix
-  writeDoc('', '02-catalog-overview.md', renderCatalogOverview(catalog, driverByCompId, packL10n, lang));
+  writeDoc('', '02-catalog-overview.md', renderCatalogOverview(catalog, driverByCompId, packL10n, lang, root));
 
   // 3. Modules (External components + linked drivers)
   for (const comp of catalog.components || []) {
     const drv = driverByCompId.get(comp.id) || null;
     if (drv) coveredDriverIds.add(drv.driverId);
-    writeDoc('03-modules', `03-module-${comp.id}.md`, renderModuleDoc(comp, drv, packCore, packL10n, lang));
+    writeDoc('03-modules', `03-module-${comp.id}.md`, renderModuleDoc(comp, drv, packCore, packL10n, lang, root));
   }
 
   // 3b. Standalone / onboard drivers not mapped to an external componentId
   for (const drv of packCore.drivers) {
     if (coveredDriverIds.has(drv.driverId)) continue;
-    writeDoc('03-modules', `03-driver-${drv.driverId}.md`, renderModuleDoc(null, drv, packCore, packL10n, lang));
+    writeDoc('03-modules', `03-driver-${drv.driverId}.md`, renderModuleDoc(null, drv, packCore, packL10n, lang, root));
   }
 
   // 4. Structure Patterns (all 23)

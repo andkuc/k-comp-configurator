@@ -13,7 +13,7 @@ const HARD_LOC_LIMIT = 550;
 // Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
 const MAX_LINES_BASELINE = {
   'src/ui/workbench/component-cards.ts': 871,
-  'src/ui/api-browser.ts': 760,
+  'src/ui/api-browser.ts': 735,
   'src/services/device-session.ts': 648,
   'src/ui/charter.ts': 612,
   'src/services/compiler-http.ts': 595
@@ -83,8 +83,6 @@ function isLocExempt(relPath) {
     relPath.startsWith('src/__tests__/') ||
     relPath.startsWith('src/i18n/') ||
     /^src\/boards\/[^/]+\/pinmap\.ts$/.test(relPath) ||
-    relPath === 'src/catalog/library-api-data.ts' ||
-    relPath === 'src/catalog/component-guide-data.ts' ||
     relPath === 'src/vite-env.d.ts'
   );
 }

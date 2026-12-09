@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { loadModularCatalog } from './l10n-stale.mjs';
 
 const DEFAULT_ROOT = process.cwd();
 const DEFAULT_PACK = 'kcomp-avr-v2';
@@ -171,13 +172,13 @@ export function formatDriverDetail(core, driver, l10n, { full = false, includeHt
 }
 
 export function diffPackWithCatalog(core, root = DEFAULT_ROOT) {
-  const catalogPath = resolve(root, 'src/catalog/components.json');
-  const catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'));
+  const catalog = loadModularCatalog(root);
   const compById = new Map((catalog.components || []).map((c) => [c.id, c]));
 
   const VIRTUAL_COMPONENT_IDS = new Set(['oled_grid', 'oled_paged']);
   const sramMismatches = [];
   const duplicateCodeBlocks = [];
+  const duplicatePortableApis = [];
   const stricterCardinality = [];
   const unmappedInCatalog = [];
 
@@ -195,7 +196,10 @@ export function diffPackWithCatalog(core, root = DEFAULT_ROOT) {
         sramMismatches.push(`${compId} (${d.driverId}): catalog=${comp.sram}B vs pack=${packSram}B`);
       }
       if (comp.code && Object.keys(comp.code).length > 0) {
-        duplicateCodeBlocks.push(`${compId} (${d.driverId}): stale components.json.code duplicates pack codeTemplates`);
+        duplicateCodeBlocks.push(`${compId} (${d.driverId}): stale module.json.code duplicates pack codeTemplates`);
+      }
+      if (comp.portableApi && Object.keys(comp.portableApi).length > 0) {
+        duplicatePortableApis.push(`${compId} (${d.driverId}): stale module.json.portableApi duplicates pack api`);
       }
       const hwMax = comp.maxPerDesign;
       const drvMax = d.cardinality?.maxInstances;
@@ -206,18 +210,24 @@ export function diffPackWithCatalog(core, root = DEFAULT_ROOT) {
   }
 
   const lines = [
-    `Catalog Diff (${core.packId} vs src/catalog/components.json):`,
+    `Catalog Diff (${core.packId} vs catalog/modules/*/module.json):`,
     `  SRAM mismatches: ${sramMismatches.length}`,
     ...sramMismatches.map((s) => `    - ${s}`),
     `  Duplicate catalog code blocks: ${duplicateCodeBlocks.length}`,
     ...duplicateCodeBlocks.map((s) => `    - ${s}`),
+    `  Duplicate catalog portableApi blocks: ${duplicatePortableApis.length}`,
+    ...duplicatePortableApis.map((s) => `    - ${s}`),
     `  Unmapped external componentIds: ${unmappedInCatalog.length}`,
     ...unmappedInCatalog.map((s) => `    - ${s}`),
     `  Driver-capped cardinality (Option B active): ${stricterCardinality.length}`,
     ...stricterCardinality.map((s) => `    - ${s}`)
   ];
   return {
-    ok: sramMismatches.length === 0 && duplicateCodeBlocks.length === 0 && unmappedInCatalog.length === 0,
+    ok:
+      sramMismatches.length === 0 &&
+      duplicateCodeBlocks.length === 0 &&
+      duplicatePortableApis.length === 0 &&
+      unmappedInCatalog.length === 0,
     text: lines.join('\n')
   };
 }
@@ -248,7 +258,7 @@ function main() {
       'Usage: node scripts/inspect-pack.mjs [driverId|componentId] [options]',
       '  --summary                    Overview of all installed packs & lockfile status',
       '  --list                       Compact table of drivers (--cardinality=singleton|multi, --loop-required)',
-      '  --diff-catalog               Compare pack-core.json against src/catalog/components.json',
+      '  --diff-catalog               Compare pack-core.json against catalog/modules/*/module.json',
       '  --pack=<id>                  Pack ID (default: kcomp-avr-v2)',
       '  --lang=<en|de|sq>            Locale for L10N fields (default: en)',
       '  --full                       Include pitfalls, codeTemplates, example, docRef (add --html for section bodyHtml)'

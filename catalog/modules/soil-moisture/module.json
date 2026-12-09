@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "soil-moisture",
+  "name": "Soil Moisture (Cap.)",
+  "category": "Analog Sensors",
+  "topic": "Environment",
+  "interface": "ANALOG",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 5,
+  "currentMa": 5,
+  "protoArea": false,
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "AOUT",
+      "label": "AOUT (Analog)",
+      "role": "ANALOG",
+      "color": "#22c55e",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A3",
+        "A0"
+      ],
+      "codeKey": "SIG"
+    }
+  ],
+  "viewBox": [
+    236,
+    118
+  ],
+  "pinAnchors": {
+    "AOUT": [
+      222,
+      42
+    ],
+    "VCC": [
+      222,
+      59
+    ],
+    "GND": [
+      222,
+      76
+    ]
+  }
+}

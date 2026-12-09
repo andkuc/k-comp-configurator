@@ -1,0 +1,92 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "mq135",
+  "name": "MQ-135 Air Quality",
+  "category": "Analog Sensors",
+  "topic": "Environment",
+  "interface": "ANALOG",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 44,
+  "currentMa": 150,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "AO",
+      "label": "AO (Analog)",
+      "role": "ANALOG",
+      "color": "#22c55e",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A3",
+        "A0"
+      ],
+      "codeKey": "SIG"
+    },
+    {
+      "id": "DO",
+      "label": "DO (Digital Threshold)",
+      "role": "DIGITAL",
+      "tier": "optional",
+      "color": "#a78bfa",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL",
+        "INT"
+      ],
+      "codeKey": "DO",
+      "note": "Comparator digital alarm output (potentiometer threshold)"
+    }
+  ],
+  "viewBox": [
+    160,
+    196
+  ],
+  "pinAnchors": {
+    "VCC": [
+      38,
+      168
+    ],
+    "GND": [
+      66,
+      168
+    ],
+    "AO": [
+      122,
+      168
+    ],
+    "DO": [
+      94,
+      168
+    ]
+  }
+}

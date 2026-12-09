@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ky039",
+  "name": "KY-039 Heartbeat",
+  "category": "Analog Sensors",
+  "topic": "Medical & Bio",
+  "interface": "ANALOG",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 58,
+  "currentMa": 15,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "5V",
+      "label": "5V",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "SIG",
+      "label": "SIG (Analog)",
+      "role": "ANALOG",
+      "color": "#22c55e",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A3",
+        "A0"
+      ],
+      "codeKey": "SIG"
+    }
+  ],
+  "viewBox": [
+    166,
+    152
+  ],
+  "pinAnchors": {
+    "SIG": [
+      28,
+      44
+    ],
+    "5V": [
+      28,
+      76
+    ],
+    "GND": [
+      28,
+      108
+    ]
+  }
+}

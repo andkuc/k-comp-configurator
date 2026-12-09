@@ -1,0 +1,166 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "ad8232",
+  "name": "AD8232 ECG Monitor",
+  "category": "Analog Sensors",
+  "topic": "Medical & Bio",
+  "interface": "ANALOG / DIG",
+  "voltage": "3.3V ONLY!",
+  "supportedRails": [
+    "3V3"
+  ],
+  "sram": 35,
+  "currentMa": 5,
+  "protoArea": true,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "3V3",
+      "label": "3.3V (STRICTLY 3.3V!)",
+      "role": "POWER_3V3",
+      "color": "#fb923c",
+      "selectable": true,
+      "allowedTypes": [
+        "3V3"
+      ],
+      "defaultPin": "PWR_3V3"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "OUTPUT",
+      "label": "OUTPUT (ECG Analog)",
+      "role": "ANALOG",
+      "color": "#22c55e",
+      "selectable": true,
+      "allowedTypes": [
+        "ANALOG"
+      ],
+      "preferred": [
+        "A3",
+        "A0"
+      ],
+      "codeKey": "OUT"
+    },
+    {
+      "id": "LO+",
+      "label": "LO+ (Lead-Off +)",
+      "role": "DIGITAL",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D7",
+        "D8",
+        "D2",
+        "D12"
+      ],
+      "codeKey": "LOP"
+    },
+    {
+      "id": "LO-",
+      "label": "LO- (Lead-Off -)",
+      "role": "DIGITAL",
+      "color": "#a855f7",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D6",
+        "D12",
+        "D8",
+        "D4"
+      ],
+      "codeKey": "LOM"
+    },
+    {
+      "id": "SDN",
+      "label": "SDN (Shutdown)",
+      "role": "DIGITAL",
+      "tier": "optional",
+      "color": "#fca5a5",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "codeKey": "SDN",
+      "note": "Pull LOW to put ECG front-end into low-power shutdown"
+    }
+  ],
+  "viewBox": [
+    196,
+    206
+  ],
+  "pinAnchors": {
+    "GND": [
+      28,
+      62
+    ],
+    "3V3": [
+      28,
+      81
+    ],
+    "OUTPUT": [
+      28,
+      100
+    ],
+    "LO-": [
+      28,
+      119
+    ],
+    "LO+": [
+      28,
+      138
+    ],
+    "SDN": [
+      28,
+      157
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define ECG_OUT_PIN {{PIN_OUT}}",
+      "#define ECG_LO_PLUS {{PIN_LOP}}",
+      "#define ECG_LO_MINUS {{PIN_LOM}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(ECG_LO_PLUS, INPUT);",
+      "pinMode(ECG_LO_MINUS, INPUT);"
+    ],
+    "loop": [
+      "// if (digitalRead(ECG_LO_PLUS) || digitalRead(ECG_LO_MINUS)) { /* leads off */ } else { int ecg = analogRead(ECG_OUT_PIN); }"
+    ]
+  },
+  "portableApi": {
+    "header": "Direct GPIO / ADC",
+    "verified": true,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "int analogRead(ECG_OUT_PIN)",
+        "call": "if (digitalRead(ECG_LO_PLUS) || digitalRead(ECG_LO_MINUS)) {\n  // leads off\n} else {\n  int ecg = analogRead(ECG_OUT_PIN);\n}",
+        "phase": "input",
+        "desc": {
+          "en": "Read ECG: Checks lead-off pins LO+/LO- and reads the 10-bit ECG signal (0..1023).",
+          "de": "EKG lesen: Prüft Elektrodenkontakt (LO+/LO−) und liest das 10-Bit-EKG-Signal (0–1023).",
+          "sq": "Lexo EKG: Kontrollon elektrodat (LO+/LO−) dhe lexon sinjalin 10-bit EKG (0–1023)."
+        }
+      }
+    ]
+  }
+}

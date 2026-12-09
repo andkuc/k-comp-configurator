@@ -1,0 +1,101 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "buzzer-passive",
+  "name": "Passive Buzzer (Piezo)",
+  "category": "PWM & Motion",
+  "topic": "Input & Display",
+  "interface": "PWM",
+  "voltage": "3.3V / 5V",
+  "sram": 0,
+  "currentMa": 25,
+  "onboardEquivalent": "onboard_buzzer",
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "SIG",
+      "label": "SIG (Tone / PWM)",
+      "role": "PWM",
+      "color": "#facc15",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM",
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D9",
+        "D5",
+        "D6",
+        "D3"
+      ],
+      "codeKey": "PIN"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    156,
+    168
+  ],
+  "pinAnchors": {
+    "SIG": [
+      58,
+      140
+    ],
+    "GND": [
+      98,
+      140
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define EXT_BUZZER_PIN{{SUFFIX}} {{PIN_PIN}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(EXT_BUZZER_PIN{{SUFFIX}}, OUTPUT);"
+    ],
+    "loop": [
+      "// tone(EXT_BUZZER_PIN{{SUFFIX}}, 1000, 120); // 1 kHz beep for 120 ms"
+    ]
+  },
+  "portableApi": {
+    "header": "Standard Tone / PWM",
+    "verified": true,
+    "macros": [
+      "EXT_BUZZER_PIN"
+    ],
+    "functions": [
+      {
+        "sig": "void tone(uint8_t pin, unsigned int freqHz, unsigned long durationMs)",
+        "call": "tone(EXT_BUZZER_PIN, 1000, 120);",
+        "phase": "output",
+        "desc": {
+          "en": "Generates a square-wave audio tone at freqHz on the passive piezo transducer.",
+          "de": "Erzeugt eine Rechteck-Tonfrequenz (freqHz) am passiven Piezo-Summer.",
+          "sq": "Gjeneron ton audio me frekuencë freqHz në zilen pasive piezo."
+        }
+      },
+      {
+        "sig": "void noTone(uint8_t pin)",
+        "call": "noTone(EXT_BUZZER_PIN);",
+        "phase": "output",
+        "desc": {
+          "en": "Stops active tone playback immediately.",
+          "de": "Stoppt die laufende Tonausgabe sofort.",
+          "sq": "Ndërpret menjëherë tingullin aktiv."
+        }
+      }
+    ]
+  }
+}

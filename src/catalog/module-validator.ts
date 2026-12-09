@@ -1,0 +1,166 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Zero-Dependency Headless Validator for catalog/modules/<id>/module.json (kcomp-module/1) & guide.<lang>.md
+import { MODULE_SCHEMA_ID, type ModuleGuideDoc } from '../types';
+
+const MODULE_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+const HEX_ADDR_RE = /^0x[0-9A-Fa-f]{2}$/;
+const SOURCE_HASH_RE = /^[0-9a-f]{8}$/;
+const VALID_RAILS = new Set(['3V3', '5V']);
+const VALID_PIN_TIERS = new Set(['required', 'optional', 'config', 'unused']);
+const VALID_FLOW_DIRS = new Set(['in', 'out', 'bi']);
+const FORBIDDEN_TERM_RE = /\b(?:Arduino|SPI)\b/i;
+const RAW_HTML_TAG_RE = /<\s*(?:script|iframe|object|embed|svg|style|filter|div|span|table|p|ul|ol|li|h[1-6])\b|javascript\s*:|\bon[a-z]+\s*=/i;
+
+export interface ModuleValidationResult {
+  readonly valid: boolean;
+  readonly errors: ReadonlyArray<string>;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isNonEmptyString(v: unknown): v is string {
+  return typeof v === 'string' && v.trim().length > 0;
+}
+
+export function validateModuleJson(input: unknown, expectedId?: string): ModuleValidationResult {
+  const errors: string[] = [];
+  if (!isRecord(input)) {
+    return { valid: false, errors: ['module.json root must be an object'] };
+  }
+
+  if (input.schema !== MODULE_SCHEMA_ID) {
+    errors.push(`schema: expected "${MODULE_SCHEMA_ID}"`);
+  }
+  if (!isNonEmptyString(input.id) || !MODULE_ID_RE.test(input.id)) {
+    errors.push('id: invalid lowercase hyphenated module ID');
+  } else if (expectedId && input.id !== expectedId) {
+    errors.push(`id: "${input.id}" does not match folder "${expectedId}"`);
+  }
+
+  for (const reqField of ['name', 'category', 'topic', 'interface', 'voltage'] as const) {
+    if (!isNonEmptyString(input[reqField])) {
+      errors.push(`${reqField}: required non-empty string`);
+    } else if (FORBIDDEN_TERM_RE.test(input[reqField] as string)) {
+      errors.push(`${reqField}: contains policy-forbidden term`);
+    }
+  }
+
+  if (input.supportedRails !== undefined) {
+    if (
+      !Array.isArray(input.supportedRails) ||
+      input.supportedRails.length === 0 ||
+      !input.supportedRails.every((r) => typeof r === 'string' && VALID_RAILS.has(r))
+    ) {
+      errors.push('supportedRails: must be non-empty array of "3V3" | "5V"');
+    }
+  }
+
+  if (input.i2cAddr !== undefined && input.i2cAddr !== null) {
+    if (typeof input.i2cAddr !== 'string' || !HEX_ADDR_RE.test(input.i2cAddr)) {
+      errors.push('i2cAddr: expected hex string like "0x76" or null');
+    }
+  }
+  if (input.secondI2cAddr !== undefined && input.secondI2cAddr !== null) {
+    if (typeof input.secondI2cAddr !== 'string' || !HEX_ADDR_RE.test(input.secondI2cAddr)) {
+      errors.push('secondI2cAddr: expected hex string like "0x77" or null');
+    }
+  }
+
+  if (
+    !Array.isArray(input.viewBox) ||
+    input.viewBox.length !== 2 ||
+    !input.viewBox.every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)
+  ) {
+    errors.push('viewBox: must be [width, height] with positive numbers');
+  }
+
+  if (!isRecord(input.pinAnchors)) {
+    errors.push('pinAnchors: must be an object');
+  } else {
+    for (const [pinId, pt] of Object.entries(input.pinAnchors)) {
+      if (
+        !Array.isArray(pt) ||
+        pt.length !== 2 ||
+        !pt.every((n) => typeof n === 'number' && Number.isFinite(n))
+      ) {
+        errors.push(`pinAnchors.${pinId}: must be [x, y]`);
+      }
+    }
+  }
+
+  if (!Array.isArray(input.pins)) {
+    errors.push('pins: must be an array');
+  } else {
+    const anchors = isRecord(input.pinAnchors) ? input.pinAnchors : {};
+    for (let i = 0; i < input.pins.length; i++) {
+      const p = input.pins[i];
+      if (!isRecord(p) || !isNonEmptyString(p.id)) {
+        errors.push(`pins[${i}]: missing id`);
+        continue;
+      }
+      if (p.tier !== undefined && (typeof p.tier !== 'string' || !VALID_PIN_TIERS.has(p.tier))) {
+        errors.push(`pins[${p.id}].tier: invalid tier "${String(p.tier)}"`);
+      }
+      if (!input.onboardWirelessSlot && anchors[p.id] === undefined) {
+        errors.push(`pinAnchors: missing anchor for pin "${p.id}"`);
+      }
+    }
+  }
+
+  // Reject retired legacy fields in canonical kcomp-module/1
+  for (const retired of ['svgFile', 'studentInfo', 'warnings', 'docUrl', 'friendlyName', 'subtitle', 'maxReason', 'shortWarn', 'protoNote']) {
+    if (retired in input) {
+      errors.push(`${retired}: retired field must not appear in module.json (belongs in module.svg or guide.<lang>.md)`);
+    }
+  }
+
+  if (input.portableApi !== undefined) {
+    if (!isRecord(input.portableApi) || !isNonEmptyString(input.portableApi.header) || !Array.isArray(input.portableApi.functions)) {
+      errors.push('portableApi: must define header and functions[]');
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+export function validateModuleGuideDoc(doc: ModuleGuideDoc, isCanonicalEn: boolean): ModuleValidationResult {
+  const errors: string[] = [];
+  const checkClean = (field: string, val?: string): void => {
+    if (!val) return;
+    if (FORBIDDEN_TERM_RE.test(val)) errors.push(`${field}: contains policy-forbidden term`);
+    if (RAW_HTML_TAG_RE.test(val)) errors.push(`${field}: must not contain raw HTML tags or unsafe URIs`);
+  };
+
+  if (isCanonicalEn) {
+    if (!doc.friendlyName?.trim()) errors.push('friendlyName: required in guide.en.md');
+    if (!doc.subtitle?.trim()) errors.push('subtitle: required in guide.en.md');
+    if (!doc.summary.trim()) errors.push('summary: required in guide.en.md');
+    if (doc.ideas.length < 2) errors.push('ideas: must contain at least 2 project ideas in guide.en.md');
+    if (doc.flow.length < 3) errors.push('flow: must contain at least 3 signal-flow steps in guide.en.md');
+    if (!doc.principleMarkdown.trim()) errors.push('body: operating principle Markdown body required in guide.en.md');
+  } else if (doc.sourceHash && !SOURCE_HASH_RE.test(doc.sourceHash)) {
+    errors.push(`sourceHash: expected 8-char lowercase hex hash, got "${doc.sourceHash}"`);
+  }
+
+  if (!VALID_FLOW_DIRS.has(doc.flowDir)) {
+    errors.push(`flowDir: invalid "${String(doc.flowDir)}"`);
+  }
+
+  checkClean('friendlyName', doc.friendlyName);
+  checkClean('subtitle', doc.subtitle);
+  checkClean('maxReason', doc.maxReason);
+  checkClean('shortWarn', doc.shortWarn);
+  checkClean('protoNote', doc.protoNote);
+  checkClean('howToConnect', doc.howToConnect);
+  checkClean('summary', doc.summary);
+  checkClean('flowNote', doc.flowNote);
+  checkClean('body', doc.principleMarkdown);
+  for (const idea of doc.ideas) checkClean('ideas', idea);
+  for (const step of doc.flow) checkClean('flow', step);
+  for (const pf of doc.hardwarePitfalls) checkClean(`hardwarePitfalls[${pf.id}]`, pf.text);
+
+  return { valid: errors.length === 0, errors };
+}

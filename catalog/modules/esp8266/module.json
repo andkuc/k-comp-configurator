@@ -1,0 +1,79 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "esp8266",
+  "name": "ESP-8266 (ESP-01)",
+  "category": "UART Modules",
+  "topic": "Wireless & Comms",
+  "interface": "ONBOARD SLOT",
+  "voltage": "3.3V Slot",
+  "sram": 140,
+  "currentMa": 170,
+  "onboardWirelessSlot": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "3V3",
+      "label": "3V3 (Onboard WiFi Slot)",
+      "role": "SLOT",
+      "color": "#fb923c",
+      "selectable": false,
+      "fixedPin": "ESP_3V3"
+    },
+    {
+      "id": "GND",
+      "label": "GND (Onboard WiFi Slot)",
+      "role": "SLOT",
+      "color": "#334155",
+      "selectable": false,
+      "fixedPin": "ESP_GND"
+    },
+    {
+      "id": "TX",
+      "label": "TX → D6 via S1-7 ON",
+      "role": "SLOT",
+      "color": "#0284c7",
+      "selectable": false,
+      "fixedPin": "ESP_TX"
+    },
+    {
+      "id": "RX",
+      "label": "RX → D7 via S1-8 ON",
+      "role": "SLOT",
+      "color": "#10b981",
+      "selectable": false,
+      "fixedPin": "ESP_RX"
+    }
+  ],
+  "viewBox": [
+    154,
+    198
+  ],
+  "pinAnchors": {
+    "GND": [
+      47,
+      152
+    ],
+    "CHPD": [
+      67,
+      152
+    ],
+    "RES": [
+      87,
+      152
+    ],
+    "3V3": [
+      107,
+      152
+    ],
+    "TX": [
+      47,
+      170
+    ],
+    "RX": [
+      107,
+      170
+    ]
+  }
+}

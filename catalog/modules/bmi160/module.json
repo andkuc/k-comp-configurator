@@ -1,0 +1,141 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "bmi160",
+  "name": "GY-BMI160",
+  "category": "I2C Sensors",
+  "topic": "Motion & Motors",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x69",
+  "secondI2cAddr": "0x68",
+  "i2cAddrOptions": [
+    {
+      "addr": "0x69",
+      "configPin": "SAO",
+      "tieTo": "NONE",
+      "note": "Default (SAO open / HIGH)"
+    },
+    {
+      "addr": "0x68",
+      "configPin": "SAO",
+      "tieTo": "GND",
+      "note": "Alt address (SAO → GND, avoids SPS-30 0x69)"
+    }
+  ],
+  "sram": 12,
+  "currentMa": 4,
+  "i2cHeaderSelectable": true,
+  "protoArea": true,
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "INT1",
+      "label": "INT1 (Motion Interrupt 1)",
+      "role": "INT",
+      "tier": "optional",
+      "color": "#a78bfa",
+      "selectable": true,
+      "allowedTypes": [
+        "INT",
+        "DIGITAL"
+      ],
+      "codeKey": "INT1",
+      "note": "Configurable tap / step / any-motion interrupt output"
+    },
+    {
+      "id": "INT2",
+      "label": "INT2 (Motion Interrupt 2)",
+      "role": "INT",
+      "tier": "optional",
+      "color": "#818cf8",
+      "selectable": true,
+      "allowedTypes": [
+        "INT",
+        "DIGITAL"
+      ],
+      "codeKey": "INT2",
+      "note": "Secondary IMU interrupt output"
+    },
+    {
+      "id": "SAO",
+      "label": "SAO (I2C Addr Select)",
+      "role": "GND",
+      "tier": "config",
+      "color": "#94a3b8",
+      "selectable": true,
+      "allowedTypes": [
+        "GND",
+        "3V3",
+        "5V"
+      ],
+      "note": "Tie to GND to change I2C address from 0x69 to 0x68"
+    }
+  ],
+  "viewBox": [
+    178,
+    212
+  ],
+  "pinAnchors": {
+    "VIN": [
+      150,
+      30
+    ],
+    "GND": [
+      150,
+      78
+    ],
+    "SCL": [
+      150,
+      102
+    ],
+    "SDA": [
+      150,
+      126
+    ],
+    "INT1": [
+      26,
+      102
+    ],
+    "INT2": [
+      26,
+      79
+    ],
+    "SAO": [
+      150,
+      174
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "vib-motor",
+  "name": "Vibration Motor",
+  "category": "PWM & Motion",
+  "topic": "Motion & Motors",
+  "interface": "PWM",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 8,
+  "currentMa": 70,
+  "protoArea": false,
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "IN",
+      "label": "IN (PWM ~)",
+      "role": "PWM",
+      "color": "#f59e0b",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM"
+      ],
+      "preferred": [
+        "D9",
+        "D3",
+        "D5",
+        "D6",
+        "D10",
+        "D11"
+      ],
+      "codeKey": "PWM"
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#78350f",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    166,
+    174
+  ],
+  "pinAnchors": {
+    "GND": [
+      58,
+      146
+    ],
+    "VCC": [
+      83,
+      146
+    ],
+    "IN": [
+      108,
+      146
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "drv2605l",
+  "name": "DRV2605L + Motor",
+  "category": "I2C Actuators & Input",
+  "topic": "Motion & Motors",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x5A",
+  "sram": 1,
+  "currentMa": 65,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "IN",
+      "label": "IN/TRIG (Haptic Trigger)",
+      "role": "PWM",
+      "tier": "optional",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "PWM",
+        "DIGITAL"
+      ],
+      "codeKey": "IN",
+      "note": "External trigger or PWM/audio-to-vibe input"
+    }
+  ],
+  "viewBox": [
+    196,
+    174
+  ],
+  "pinAnchors": {
+    "VIN": [
+      24,
+      146
+    ],
+    "GND": [
+      45.5,
+      146
+    ],
+    "SCL": [
+      67,
+      146
+    ],
+    "SDA": [
+      88.5,
+      146
+    ],
+    "IN": [
+      110,
+      146
+    ]
+  }
+}

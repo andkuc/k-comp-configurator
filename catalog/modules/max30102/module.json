@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "max30102",
+  "name": "MAX30102",
+  "category": "I2C Sensors",
+  "topic": "Medical & Bio",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x57",
+  "sram": 58,
+  "currentMa": 20,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "INT",
+      "label": "INT (FIFO Interrupt)",
+      "role": "INT",
+      "tier": "optional",
+      "color": "#c084fc",
+      "selectable": true,
+      "allowedTypes": [
+        "INT",
+        "DIGITAL"
+      ],
+      "codeKey": "INT",
+      "note": "Active-low data-ready / FIFO almost-full interrupt"
+    }
+  ],
+  "viewBox": [
+    166,
+    166
+  ],
+  "pinAnchors": {
+    "VIN": [
+      28,
+      30
+    ],
+    "GND": [
+      28,
+      56
+    ],
+    "SCL": [
+      28,
+      82
+    ],
+    "SDA": [
+      28,
+      108
+    ],
+    "INT": [
+      28,
+      134
+    ]
+  }
+}

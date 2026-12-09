@@ -1,0 +1,129 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "hc-sr04",
+  "name": "HC-SR04 Ultrasonic",
+  "category": "Digital & 1-Wire",
+  "topic": "Light & Distance",
+  "interface": "DIGITAL",
+  "voltage": "5V",
+  "sram": 0,
+  "currentMa": 15,
+  "onboardEquivalent": "onboard_distance",
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC (5V)",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "TRIG",
+      "label": "TRIG (10µs Pulse)",
+      "role": "DIGITAL",
+      "color": "#fb923c",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D10",
+        "D8",
+        "D2",
+        "D12"
+      ],
+      "codeKey": "TRIG"
+    },
+    {
+      "id": "ECHO",
+      "label": "ECHO (Pulse Width)",
+      "role": "DIGITAL",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D11",
+        "D12",
+        "D8",
+        "D2"
+      ],
+      "codeKey": "ECHO"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    196,
+    146
+  ],
+  "pinAnchors": {
+    "VCC": [
+      62,
+      122
+    ],
+    "TRIG": [
+      86,
+      122
+    ],
+    "ECHO": [
+      110,
+      122
+    ],
+    "GND": [
+      134,
+      122
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define HCSR04_TRIG_PIN{{SUFFIX}} {{PIN_TRIG}}",
+      "#define HCSR04_ECHO_PIN{{SUFFIX}} {{PIN_ECHO}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(HCSR04_TRIG_PIN{{SUFFIX}}, OUTPUT);",
+      "pinMode(HCSR04_ECHO_PIN{{SUFFIX}}, INPUT);"
+    ],
+    "loop": [
+      "// Trigger 10 us HIGH on TRIG, measure ECHO with pulseIn(..., HIGH, 30000), cm = us * 0.0343f / 2.0f;"
+    ]
+  },
+  "portableApi": {
+    "header": "Standard GPIO (pulseIn)",
+    "verified": true,
+    "macros": [
+      "HCSR04_TRIG_PIN",
+      "HCSR04_ECHO_PIN"
+    ],
+    "functions": [
+      {
+        "sig": "unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeoutUs)",
+        "call": "digitalWrite(HCSR04_TRIG_PIN, HIGH); delayMicroseconds(10); digitalWrite(HCSR04_TRIG_PIN, LOW); unsigned long us = pulseIn(HCSR04_ECHO_PIN, HIGH, 30000);",
+        "phase": "input",
+        "desc": {
+          "en": "Triggers a 10 µs ultrasonic burst and measures the ECHO pulse width in microseconds (cm = us * 0.0343 / 2).",
+          "de": "Löst einen 10-µs-Ultraschallimpuls aus und misst die ECHO-Dauer in Mikrosekunden (cm = us * 0,0343 / 2).",
+          "sq": "Dërgon një impuls 10 µs dhe mat gjerësinë e ECHO në mikrosekonda (cm = us * 0.0343 / 2)."
+        }
+      }
+    ]
+  }
+}

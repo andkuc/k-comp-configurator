@@ -9,12 +9,18 @@ import { BOARDS, KCOMP_V2_BOARD } from '../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
+  getModuleGuide,
   listDriverPacks,
+  listPortableApis,
+  loadModuleGuides,
+  parseModuleGuideMarkdown,
+  renderGuideMarkdownToSafeHtml,
+  serializeModuleGuideMarkdown,
   validateDriverPackCore,
-  validateDriverPackL10n
+  validateDriverPackL10n,
+  validateModuleGuideDoc,
+  validateModuleJson
 } from '../catalog';
-import { LIBRARY_API } from '../catalog/library-api-data';
-import { COMPONENT_GUIDES } from '../catalog/component-guide-data';
 import { APP_VERSION, ASSET_VERSION } from '../core/constants';
 import en from '../i18n/en';
 import de from '../i18n/de';
@@ -53,59 +59,95 @@ function walkFilesByExt(dir: string, exts: ReadonlyArray<string>, out: string[] 
 }
 
 describe('Catalog & SVG Asset Integrity', () => {
-  it('every external component has an existing Inkscape-safe SVG (zero <filter>, zero Arduino/SPI), valid viewBox & pinAnchors', () => {
-    expect(CATALOG.components.length).toBeGreaterThanOrEqual(43);
+  it('every external module under catalog/modules/<id>/ has valid module.json (kcomp-module/1), Inkscape-safe module.svg, EN/DE/SQ guides with valid sourceHash & zero pack overlap (#46)', async () => {
+    expect(CATALOG.components.length).toBeGreaterThanOrEqual(50);
+    await Promise.all([loadModuleGuides('de'), loadModuleGuides('sq')]);
+
     const packCompIds = new Set(KCOMP_AVR_V2_PACK.drivers.flatMap((d) => d.componentIds));
-    const packEnL10n = JSON.parse(
-      readFileSync(resolve(process.cwd(), 'src/catalog/packs/kcomp-avr-v2/pack-l10n.en.json'), 'utf-8')
-    ) as { physics?: Record<string, unknown> };
-    const packPhysicsIds = new Set(Object.keys(packEnL10n.physics || {}));
+    const modulesRoot = resolve(process.cwd(), 'catalog/modules');
+    const folderIds = readdirSync(modulesRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort();
+    expect(folderIds.length).toBe(CATALOG.components.length);
+
+    const hashLf = (raw: string): string => {
+      const norm = `${raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trimEnd()}\n`;
+      return createHash('sha256').update(norm, 'utf8').digest('hex').slice(0, 8);
+    };
 
     for (const comp of CATALOG.components) {
       expect(comp.id).toBeTruthy();
-      expect(comp.svgFile).toMatch(/^assets\/components\/.+\.svg$/);
+      expect(comp.svgFile).toBeTruthy();
 
-      const svgPath = resolve(PUBLIC_DIR, comp.svgFile);
-      expect(existsSync(svgPath), `Missing SVG file: ${comp.svgFile}`).toBe(true);
+      const modDir = resolve(modulesRoot, comp.id);
+      const modJsonPath = resolve(modDir, 'module.json');
+      const svgPath = resolve(modDir, 'module.svg');
+      expect(existsSync(modJsonPath), `Missing module.json for ${comp.id}`).toBe(true);
+      expect(existsSync(svgPath), `Missing module.svg for ${comp.id}`).toBe(true);
+
+      const modRaw = JSON.parse(readFileSync(modJsonPath, 'utf-8')) as unknown;
+      const modVal = validateModuleJson(modRaw, comp.id);
+      expect(modVal.errors, `Invalid module.json for ${comp.id}`).toEqual([]);
+      expect(modVal.valid).toBe(true);
 
       const svgRaw = readFileSync(svgPath, 'utf-8');
-      assertSafeSvg(svgRaw, comp.svgFile);
+      assertSafeSvg(svgRaw, `catalog/modules/${comp.id}/module.svg`);
 
       expect(Array.isArray(comp.viewBox)).toBe(true);
       expect((comp.viewBox as number[]).length).toBe(2);
 
-      if (!comp.onboardWirelessSlot && comp.pins.length > 0) {
-        for (const p of comp.pins) {
-          const anchor = (comp.pinAnchors as Record<string, any>)?.[p.id];
-          expect(anchor, `Missing pinAnchor for ${comp.id}.${p.id}`).toBeDefined();
-        }
+      // Every external module has canonical guide.en.md + synced guide.de.md & guide.sq.md
+      const enPath = resolve(modDir, 'guide.en.md');
+      expect(existsSync(enPath), `Missing guide.en.md for ${comp.id}`).toBe(true);
+      const enRaw = readFileSync(enPath, 'utf-8');
+      const expectedHash = hashLf(enRaw);
+      const enDoc = parseModuleGuideMarkdown(enRaw, comp.id, 'en');
+      const enVal = validateModuleGuideDoc(enDoc, true);
+      expect(enVal.errors, `Invalid guide.en.md for ${comp.id}`).toEqual([]);
+
+      for (const loc of ['de', 'sq'] as const) {
+        const locPath = resolve(modDir, `guide.${loc}.md`);
+        expect(existsSync(locPath), `Missing guide.${loc}.md for ${comp.id}`).toBe(true);
+        const locDoc = parseModuleGuideMarkdown(readFileSync(locPath, 'utf-8'), comp.id, loc);
+        const locVal = validateModuleGuideDoc(locDoc, false);
+        expect(locVal.errors, `Invalid guide.${loc}.md for ${comp.id}`).toEqual([]);
+        expect(locDoc.sourceHash, `Stale sourceHash in ${comp.id}/guide.${loc}.md`).toBe(expectedHash);
+        expect(getModuleGuide(comp.id, loc)?.friendlyName).toBeTruthy();
       }
 
-      // Every external component is covered by EITHER the DriverPack SSOT OR the slim non-K-Comp fallback (zero overlap!)
-      const hasGuide = packPhysicsIds.has(comp.id) || Boolean(COMPONENT_GUIDES[comp.id]);
-      const hasApi = packCompIds.has(comp.id) || Boolean(LIBRARY_API[comp.id]);
-      expect(hasGuide, `Missing physics/component guide for ${comp.id}`).toBe(true);
-      expect(hasApi, `Missing DriverPack or fallback API entry for ${comp.id}`).toBe(true);
+      // Every external module has API coverage via EITHER DriverPack OR module.json.portableApi (zero overlap!)
+      const inPack = packCompIds.has(comp.id);
+      if (inPack) {
+        expect(comp.portableApi, `Pack-backed module "${comp.id}" must not carry duplicate portableApi`).toBeUndefined();
+      } else {
+        expect(comp.portableApi, `Non-pack module "${comp.id}" must define module.json.portableApi`).toBeDefined();
+      }
     }
 
-    // Zero redundant K-Comp v2 duplicates lingering in slim fallback datasets
-    for (const key of Object.keys(LIBRARY_API)) {
-      expect(packCompIds.has(key), `Redundant duplicate "${key}" in library-api-data.ts (already in DriverPack)`).toBe(false);
-    }
-    for (const key of Object.keys(COMPONENT_GUIDES)) {
-      expect(packPhysicsIds.has(key), `Redundant duplicate "${key}" in component-guide-data.ts (already in DriverPack)`).toBe(false);
-    }
+    // Round-trip & XSS escape sanity check on guide parser/renderer
+    const sampleEn = getModuleGuide('bmp280', 'en')!;
+    const roundTripped = parseModuleGuideMarkdown(serializeModuleGuideMarkdown(sampleEn), 'bmp280', 'en');
+    expect(roundTripped.summary).toBe(sampleEn.summary);
+    expect(roundTripped.ideas).toEqual(sampleEn.ideas);
+    expect(roundTripped.flow).toEqual(sampleEn.flow);
+    expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).not.toContain('<script>');
+    expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).toContain('<strong>safe</strong>');
   });
 
-  it('enforces SVG XSS security (<script>, on*=, javascript:) across all public/assets SVGs', () => {
+  it('enforces SVG XSS security (<script>, on*=, javascript:) across all board, module, and accessory SVGs', () => {
     // Self-check that the scanner reliably catches malicious SVG payloads
     expect(findSvgSecurityIssues('<svg><script>alert(1)</script></svg>').length).toBeGreaterThan(0);
     expect(findSvgSecurityIssues('<svg onload="alert(1)"></svg>').length).toBeGreaterThan(0);
     expect(findSvgSecurityIssues('<svg><a href="javascript:alert(1)">x</a></svg>').length).toBeGreaterThan(0);
     expect(findSvgSecurityIssues('<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')).toEqual([]);
 
-    const allSvgs = walkFilesByExt(resolve(PUBLIC_DIR, 'assets'), ['.svg']);
-    expect(allSvgs.length).toBeGreaterThanOrEqual(50);
+    const allSvgs = [
+      ...walkFilesByExt(resolve(PUBLIC_DIR, 'assets'), ['.svg']),
+      ...walkFilesByExt(resolve(process.cwd(), 'catalog/modules'), ['.svg']),
+      ...walkFilesByExt(resolve(process.cwd(), 'catalog/accessories'), ['.svg'])
+    ];
+    expect(allSvgs.length).toBeGreaterThanOrEqual(56);
     for (const svgPath of allSvgs) {
       const rel = relative(process.cwd(), svgPath).replaceAll('\\', '/');
       assertSafeSvg(readFileSync(svgPath, 'utf-8'), rel);
@@ -289,10 +331,10 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
       }
     }
 
-    for (const [key, entry] of Object.entries(LIBRARY_API)) {
+    for (const [key, entry] of Object.entries(listPortableApis())) {
       const m = entry.header.match(/^(kcomp_[A-Za-z0-9_]+\.h)/);
       if (m) {
-        expect(validPackHeaders.has(m[1]), `Unknown LIBRARY_API header "${m[1]}" for ${key}`).toBe(true);
+        expect(validPackHeaders.has(m[1]), `Unknown portableApi header "${m[1]}" for ${key}`).toBe(true);
       }
       if (entry.headerPaged) {
         expect(validPackHeaders.has(entry.headerPaged), `Unknown headerPaged "${entry.headerPaged}" for ${key}`).toBe(true);
@@ -312,13 +354,14 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
       }
     }
 
-    // #45 SSOT guard: pack-backed external components and K-Comp V2 onboards must not duplicate codeTemplates in components.json / pinmap.ts
+    // #45/#46 SSOT guard: pack-backed external modules and K-Comp V2 onboards must not duplicate codeTemplates/portableApi
     const kcompAvrPack = packs.find((p) => p.packId === 'kcomp-avr-v2');
     expect(kcompAvrPack).toBeDefined();
     const packCompIds = new Set(kcompAvrPack!.drivers.flatMap((d) => d.componentIds));
     for (const comp of CATALOG.components) {
       if (packCompIds.has(comp.id)) {
-        expect(comp.code, `Pack-backed component "${comp.id}" must not carry duplicate components.json.code`).toBeUndefined();
+        expect(comp.code, `Pack-backed module "${comp.id}" must not carry duplicate module.json.code`).toBeUndefined();
+        expect(comp.portableApi, `Pack-backed module "${comp.id}" must not carry duplicate module.json.portableApi`).toBeUndefined();
       }
     }
     const kcompV2 = BOARDS['kcomp-v2'];
@@ -331,10 +374,17 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
     }
   });
 
-  it('retires legacy manifest/scraper files, enforces zero runtime GitHub API calls & injects version from package.json', () => {
+  it('retires legacy manifest/scraper/catalog files, enforces zero runtime GitHub API calls & injects version from package.json', () => {
     expect(existsSync(resolve(process.cwd(), 'src/catalog/kcomp-manifest.json'))).toBe(false);
     expect(existsSync(resolve(process.cwd(), 'src/catalog/manifest.ts'))).toBe(false);
     expect(existsSync(resolve(process.cwd(), 'src/core/docs-discovery.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/catalog/components.json'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/catalog/component-guide-data.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/catalog/library-api-data.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/catalog/lazy-data.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/i18n/de-components.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/i18n/sq-components.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'public/assets/components'))).toBe(false);
 
     const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8')) as { version: string };
     expect(APP_VERSION).toBe(pkg.version);

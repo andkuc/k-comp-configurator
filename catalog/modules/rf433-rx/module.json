@@ -1,0 +1,123 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "rf433-rx",
+  "name": "433 MHz Receiver",
+  "category": "Digital & 1-Wire",
+  "topic": "Wireless & Comms",
+  "interface": "DIGITAL",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "sram": 110,
+  "currentMa": 10,
+  "protoArea": true,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC (5V)",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "DATA",
+      "label": "DATA (RX)",
+      "role": "DIGITAL",
+      "color": "#eab308",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D2",
+        "D8",
+        "D12",
+        "D4"
+      ],
+      "codeKey": "RX"
+    }
+  ],
+  "viewBox": [
+    164,
+    166
+  ],
+  "pinAnchors": {
+    "VCC": [
+      44,
+      140
+    ],
+    "DATA": [
+      82,
+      140
+    ],
+    "GND": [
+      120,
+      140
+    ]
+  },
+  "code": {
+    "includes": [
+      "#include <RH_ASK.h>"
+    ],
+    "defines": [
+      "#define RF433_RX_PIN {{PIN_RX}}"
+    ],
+    "globals": [
+      "RH_ASK rfRx(2000, RF433_RX_PIN, 0, 0);"
+    ],
+    "setup": [
+      "if (!rfRx.init()) {",
+      "  Serial.println(F(\"CRITICAL ERROR: 433MHz Receiver init failed! Check wiring.\"));",
+      "  while (1);",
+      "}"
+    ],
+    "loop": [
+      "// uint8_t buf[12]; uint8_t len = sizeof(buf); if (rfRx.recv(buf, &len)) { /* handle */ }"
+    ]
+  },
+  "portableApi": {
+    "header": "RH_ASK.h",
+    "verified": true,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "bool rfRx.init()",
+        "call": "if (!rfRx.init()) { while (1); }",
+        "phase": "setup",
+        "desc": {
+          "en": "Setup: Initializes the 433 MHz ASK receiver driver.",
+          "de": "Setup: Initialisiert den 433-MHz-ASK-Funkempfänger.",
+          "sq": "Setup: Inicializon marrësin radio 433 MHz ASK."
+        }
+      },
+      {
+        "sig": "bool rfRx.recv(uint8_t* buf, uint8_t* len)",
+        "call": "uint8_t code = 0;\nuint8_t len = 1;\nif (rfRx.recv(&code, &len)) {\n  // handle code\n}",
+        "phase": "input",
+        "desc": {
+          "en": "Receive: Non-blocking check for incoming 433 MHz packets.",
+          "de": "Empfangen: Prüft nicht-blockierend auf eingehende 433-MHz-Pakete.",
+          "sq": "Merr: Kontroll jo-bllokues për paketa hyrëse 433 MHz."
+        }
+      }
+    ]
+  }
+}

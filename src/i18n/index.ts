@@ -3,10 +3,11 @@
 // Extensible Internationalization (i18n) Registry
 // Default language: English (en)
 // To add a future language (e.g., sl, hr, fr, it):
-//   1. Create src/i18n/<lang>.ts (plus optional <lang>-components.ts)
+//   1. Create src/i18n/<lang>.ts (and optional catalog/modules/<id>/guide.<lang>.md)
 //   2. Register a lazy loader in localeCatalog below
 import en from './en';
 import { getActiveBoard } from '../boards';
+import { getModuleGuide, loadModuleGuides } from '../catalog';
 import type { DipSwitchSpec, LocaleDefinition } from '../types';
 
 const STORAGE_KEY = 'kcomp_lang';
@@ -58,15 +59,21 @@ export function isSupportedLocale(code: string): boolean {
 export async function loadLocale(code: string): Promise<LocaleDefinition> {
   const norm = String(code || '').toLowerCase();
   const cached = registry.get(norm);
-  if (cached) return cached;
+  if (cached) {
+    await loadModuleGuides(norm);
+    return cached;
+  }
   const fallback = registry.get(FALLBACK_LOCALE) || en;
   const meta = localeCatalog.find((m) => m.code === norm);
-  if (!meta || !meta.loader) return fallback;
+  if (!meta || !meta.loader) {
+    await loadModuleGuides(norm);
+    return fallback;
+  }
 
   const existing = pendingLoads.get(norm);
   if (existing) return existing;
 
-  const promise = meta.loader().then((mod) => {
+  const promise = Promise.all([meta.loader(), loadModuleGuides(norm)]).then(([mod]) => {
     const def = (mod && mod.default ? mod.default : mod) as LocaleDefinition;
     registerLocale(def);
     pendingLoads.delete(norm);
@@ -215,10 +222,12 @@ export function tComp(def: Record<string, any> | null | undefined, field: string
   if (!def) return '';
   const active = getLocaleDef(currentCode);
   const fallback = getFallbackLocaleDef();
+  const guide = typeof def.id === 'string' ? (getModuleGuide(def.id, currentCode) as Record<string, any> | null) : null;
   return (
     pickNonEmptyString(
       def.i18n?.[currentCode]?.[field],
       active?.components?.[def.id]?.[field],
+      guide?.[field],
       def.i18n?.[FALLBACK_LOCALE]?.[field],
       fallback?.components?.[def.id]?.[field],
       def[field]
@@ -230,7 +239,18 @@ export function tCompInfo(def: Record<string, any> | null | undefined): Record<s
   if (!def) return {};
   const active = getLocaleDef(currentCode);
   const fallback = getFallbackLocaleDef();
-  const merged: Record<string, any> = { ...(def.studentInfo || {}) };
+  const guide = typeof def.id === 'string' ? getModuleGuide(def.id, currentCode) : null;
+  const merged: Record<string, any> = {
+    ...(guide
+      ? {
+          whatItDoes: guide.summary,
+          ...(guide.howToConnect ? { howToConnect: guide.howToConnect } : {}),
+          ...(guide.ideas.length ? { ideas: [...guide.ideas] } : {}),
+          ...(guide.hardwarePitfalls.length ? { tips: guide.hardwarePitfalls.map((p) => p.text) } : {})
+        }
+      : {}),
+    ...(def.studentInfo || {})
+  };
   mergeDefinedRecord(merged, fallback?.components?.[def.id]?.studentInfo);
   mergeDefinedRecord(merged, def.i18n?.[FALLBACK_LOCALE]?.studentInfo);
   mergeDefinedRecord(merged, active?.components?.[def.id]?.studentInfo);

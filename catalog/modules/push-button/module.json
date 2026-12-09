@@ -1,0 +1,100 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "push-button",
+  "name": "Push-Button (Tactile)",
+  "category": "Digital & 1-Wire",
+  "topic": "Input & Display",
+  "interface": "DIGITAL",
+  "voltage": "3.3V / 5V",
+  "sram": 0,
+  "currentMa": 1,
+  "onboardEquivalent": "onboard_start",
+  "maxPerDesign": 4,
+  "pins": [
+    {
+      "id": "SIG",
+      "label": "SIG (Active-LOW)",
+      "role": "DIGITAL",
+      "color": "#38bdf8",
+      "selectable": true,
+      "allowedTypes": [
+        "DIGITAL"
+      ],
+      "preferred": [
+        "D2",
+        "D4",
+        "D8",
+        "D12"
+      ],
+      "codeKey": "PIN"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
+    }
+  ],
+  "viewBox": [
+    156,
+    168
+  ],
+  "pinAnchors": {
+    "SIG": [
+      58,
+      140
+    ],
+    "GND": [
+      98,
+      140
+    ]
+  },
+  "code": {
+    "includes": [],
+    "defines": [
+      "#define EXT_BTN_PIN{{SUFFIX}} {{PIN_PIN}}"
+    ],
+    "globals": [],
+    "setup": [
+      "pinMode(EXT_BTN_PIN{{SUFFIX}}, INPUT_PULLUP);"
+    ],
+    "loop": [
+      "// bool pressed{{SUFFIX}} = (digitalRead(EXT_BTN_PIN{{SUFFIX}}) == LOW);"
+    ]
+  },
+  "portableApi": {
+    "header": "Standard GPIO (INPUT_PULLUP)",
+    "verified": true,
+    "macros": [
+      "EXT_BTN_PIN"
+    ],
+    "functions": [
+      {
+        "sig": "void pinMode(uint8_t pin, INPUT_PULLUP)",
+        "call": "pinMode(EXT_BTN_PIN, INPUT_PULLUP);",
+        "phase": "setup",
+        "desc": {
+          "en": "Enables the internal pull-up resistor so the button reads LOW when pressed to GND.",
+          "de": "Aktiviert den internen Pull-Up-Widerstand — gedrückter Taster liest LOW gegen GND.",
+          "sq": "Aktivizon rezistorin e brendshëm pull-up — butoni i shtypur lexon LOW."
+        }
+      },
+      {
+        "sig": "int digitalRead(uint8_t pin)",
+        "call": "bool pressed = (digitalRead(EXT_BTN_PIN) == LOW);",
+        "phase": "input",
+        "desc": {
+          "en": "Reads the button logic level (LOW = pressed, HIGH = released; debounce 20 ms).",
+          "de": "Liest den Tasterzustand (LOW = gedrückt, HIGH = losgelassen; 20 ms entprellen).",
+          "sq": "Lexon gjendjen e butonit (LOW = shtypur, HIGH = lëshuar; filtroni 20 ms)."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "dc-motor",
+  "name": "DC Motor / Wheel",
+  "category": "PWM & Motion",
+  "topic": "Motion & Motors",
+  "interface": "DRIVER ONLY",
+  "voltage": "3–6V via Driver",
+  "sram": 0,
+  "currentMa": 0,
+  "protoArea": false,
+  "requiresDriver": "tb6612fng",
+  "maxPerDesign": 4,
+  "pins": [],
+  "viewBox": [
+    226,
+    168
+  ],
+  "pinAnchors": {
+    "M_POS": [
+      204,
+      118
+    ],
+    "M_NEG": [
+      204,
+      142
+    ]
+  },
+  "code": {
+    "includes": [],
+    "globals": [
+      "// Drive this DC motor via TB6612FNG (add TB6612FNG shield to generate motor code)"
+    ],
+    "setup": [],
+    "loop": []
+  },
+  "portableApi": {
+    "header": "kcomp_motor_i2c.h (via TB6612FNG)",
+    "verified": true,
+    "macros": [],
+    "functions": [
+      {
+        "sig": "void setMotorASpeed(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "setMotorASpeed(speed);",
+        "phase": "output",
+        "desc": {
+          "en": "Motor A (Endless): Sets Motor A speed from -100 to +100; 0 applies Short Brake.",
+          "de": "Motor A (Endlos): Setzt die Geschwindigkeit von Motor A (-100 bis +100; 0 = Kurzschlussbremse).",
+          "sq": "Motori A (Pa kufi): Vendos shpejtësinë e Motorit A nga -100 në +100; 0 aplikon frenimin."
+        }
+      },
+      {
+        "sig": "void driveMotorForward(int16_t speed, uint16_t timeMs = 0U)",
+        "call": "driveMotorForward(speed);",
+        "phase": "output",
+        "desc": {
+          "en": "Motor Shield Required: Always drive DC motors through the TB6612FNG shield — never directly on K-Comp pins!",
+          "de": "Motortreiber nötig: DC-Motoren immer über das TB6612FNG-Shield ansteuern — niemals direkt an K-Comp-Pins!",
+          "sq": "Kërkohet Shield: Drejto motorët DC gjithmonë përmes TB6612FNG — kurrë direkt në pinat e K-Comp!"
+        }
+      },
+      {
+        "sig": "void stopMotors()",
+        "call": "stopMotors();",
+        "phase": "output",
+        "desc": {
+          "en": "Stop All: Stops all initialized motors (A to D) immediately using Short Brake.",
+          "de": "Alle stoppen: Stoppt alle initialisierten Motoren (A bis D) sofort mit Kurzschlussbremse.",
+          "sq": "Ndal Të Gjithë: Ndalon menjëherë të gjithë motorët (A deri D) me frenim."
+        }
+      },
+      {
+        "sig": "void updateMotors()",
+        "call": "updateMotors();",
+        "phase": "service",
+        "desc": {
+          "en": "Heartbeat: Must be called continuously inside loop(). Monitors non-blocking timers.",
+          "de": "Herzschlag: Muss laufend in loop() aufgerufen werden. Überwacht alle nicht-blockierenden Timer.",
+          "sq": "Ritmi: Duhet thirrur vazhdimisht në loop(). Monitoron timer-at jo-bllokues."
+        }
+      }
+    ]
+  }
+}

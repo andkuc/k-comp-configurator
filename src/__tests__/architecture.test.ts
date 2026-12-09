@@ -5,8 +5,14 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
-import { CATALOG, KCOMP_AVR_V2_PACK, loadDriverPackL10n } from '../catalog';
-import { loadComponentGuides, loadLibraryApiData } from '../catalog/lazy-data';
+import {
+  CATALOG,
+  KCOMP_AVR_V2_PACK,
+  clearRuntimeModuleGuideOverrides,
+  loadDriverPackL10n,
+  loadModuleGuides,
+  setRuntimeModuleGuideOverride
+} from '../catalog';
 import { mergeInfoPitfalls } from '../core/doc-sections';
 import { state, getActiveOnboardDefs, isCatalogGroupMode } from '../core/state';
 import {
@@ -455,6 +461,11 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
     const headlessFiles = [
       'src/catalog/driver-pack-validator.ts',
       'src/catalog/driver-pack-registry.ts',
+      'src/catalog/module-guide-parser.ts',
+      'src/catalog/module-markdown.ts',
+      'src/catalog/module-guides.ts',
+      'src/catalog/module-catalog.ts',
+      'src/catalog/module-validator.ts',
       'src/core/breadboard.ts',
       'src/core/carrier-breadboard.ts',
       'src/core/code-blocks.ts',
@@ -1025,7 +1036,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(espBody.querySelector('.info-pin-chip.is-power')?.textContent).toBe('3.3V');
 
     // 5. Full 61/61 parity sweep: EVERY external component (50) + EVERY onboard component (9 K-Comp V2 + 2 ESP32-S3)
-    await Promise.all([loadComponentGuides(), loadLibraryApiData()]);
+    await Promise.all([loadModuleGuides('de'), loadModuleGuides('sq')]);
     resetArchEnv('kcomp-v2');
     mountDom();
     for (const def of CATALOG.components) {
@@ -1072,6 +1083,43 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
       expect(b.querySelectorAll('.info-flow-node').length, `${ob.id} signal flow`).toBeGreaterThanOrEqual(3);
       expect(b.querySelector<HTMLDetailsElement>('.info-pitfalls-details')?.open, `${ob.id} pitfalls collapsed`).toBe(false);
       expect(b.querySelector('.info-lab-tasks'), `${ob.id} no lab tasks`).toBeNull();
+    }
+
+    // 6. Layer-1 SSOT priority (#46): catalog/modules/<id>/guide.<lang>.md overrides pack-l10n.physics for external modules
+    resetArchEnv('kcomp-v2');
+    mountDom();
+    await setLocale('en');
+    try {
+      setRuntimeModuleGuideOverride(
+        'bmp280',
+        'en',
+        [
+          '---',
+          'docQuality: reviewed',
+          'friendlyName: Custom Barometer Override',
+          'subtitle: Override Subtitle',
+          'summary: Live override summary from guide.en.md SSOT.',
+          'ideas:',
+          '  - Idea A',
+          '  - Idea B',
+          'flowDir: in',
+          'flow:',
+          '  - Air',
+          '  - Sensor',
+          '  - MCU',
+          'hardwarePitfalls:',
+          '  - warning: Custom hardware pitfall.',
+          '---',
+          '',
+          'Custom operating principle from guide.en.md.'
+        ].join('\n')
+      );
+      openComponentInfo('bmp280');
+      const ovBody = document.querySelector<HTMLElement>('#infoModalBody')!;
+      expect(ovBody.textContent).toContain('Live override summary from guide.en.md SSOT.');
+      expect(ovBody.textContent).toContain('Custom operating principle from guide.en.md.');
+    } finally {
+      clearRuntimeModuleGuideOverrides();
     }
 
     await setLocale('en');

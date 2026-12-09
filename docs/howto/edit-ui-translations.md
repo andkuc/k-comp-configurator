@@ -42,4 +42,4 @@ npm run i18n:check
 
 ## Fallback Policy for Boards, Modules & Driver Packs
 
-Core UI strings maintain full EN/DE/SQ parity. For **board packages, external modules, and driver packs**, automatic English (`en`) fallback is enforced at runtime across `tComp`, `tCompInfo`, `tDipName`, `tOnboard`, `tPreset`, `getLocalizedDriverEntry`, `getCachedPhysicsGuide`, `loadDriverPackL10n`, and `resolveDriverPdfLink` whenever a target locale or individual translation entry is missing (shipped in `#44`, with per-folder board/module locale files arriving in `#46`–`#47`).
+Core UI strings maintain full EN/DE/SQ parity. For **external modules (`catalog/modules/<id>/guide.<lang>.md`), board packages, and driver packs**, automatic English (`en`) fallback is enforced at runtime across `tComp`, `tCompInfo`, `getModuleGuide`, `tDipName`, `tOnboard`, `tPreset`, `getLocalizedDriverEntry`, `getCachedPhysicsGuide`, `loadDriverPackL10n`, and `resolveDriverPdfLink` whenever a target locale or individual translation entry is missing (use `npm run l10n:stale` to track outdated module guide translations; per-folder board locale files arrive in `#47`).

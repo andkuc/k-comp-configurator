@@ -156,10 +156,32 @@ export function isMobileViewport(): boolean {
   return typeof window !== 'undefined' && window.innerWidth <= 960;
 }
 
+function decodeSvgDataUrl(dataUrl: string): string | null {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) return null;
+  const meta = dataUrl.slice(0, commaIdx);
+  const payload = dataUrl.slice(commaIdx + 1);
+  if (/;base64/i.test(meta)) {
+    return typeof atob === 'function' ? atob(payload) : null;
+  }
+  try {
+    return decodeURIComponent(payload);
+  } catch {
+    return payload;
+  }
+}
+
 export async function loadComponentSvg(svgFile: string): Promise<SVGElement | undefined> {
   if (state.svgCache.has(svgFile)) return state.svgCache.get(svgFile);
-  const res = await fetch(resolveAssetUrl(svgFile));
-  const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
+  let svgText: string | null = null;
+  if (/^data:image\/svg\+xml/i.test(svgFile)) {
+    svgText = decodeSvgDataUrl(svgFile);
+  }
+  if (svgText === null) {
+    const res = await fetch(resolveAssetUrl(svgFile));
+    svgText = await res.text();
+  }
+  const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   const el = doc.documentElement as unknown as SVGElement;
   state.svgCache.set(svgFile, el);
   return el;

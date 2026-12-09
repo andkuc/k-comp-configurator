@@ -1,0 +1,71 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "sps30",
+  "name": "SPS-30 Particulate",
+  "category": "I2C Sensors",
+  "topic": "Environment",
+  "interface": "I2C",
+  "voltage": "5V",
+  "supportedRails": [
+    "5V"
+  ],
+  "i2cAddr": "0x69",
+  "sram": 24,
+  "currentMa": 65,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 1,
+  "pins": [
+    {
+      "id": "P1_VCC",
+      "label": "P1_VCC",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "P4_GND",
+      "label": "P4_GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "P3_SCL",
+      "label": "P3_SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "P2_SDA",
+      "label": "P2_SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    }
+  ],
+  "viewBox": [
+    206,
+    190
+  ],
+  "pinAnchors": {
+    "P1_VCC": [
+      47,
+      174
+    ],
+    "P2_SDA": [
+      75,
+      174
+    ],
+    "P3_SCL": [
+      103,
+      174
+    ],
+    "P4_GND": [
+      159,
+      174
+    ]
+  }
+}

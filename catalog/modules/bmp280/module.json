@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../docs/schemas/module-v1.schema.json",
+  "schema": "kcomp-module/1",
+  "id": "bmp280",
+  "name": "BMP280",
+  "category": "I2C Sensors",
+  "topic": "Environment",
+  "interface": "I2C",
+  "voltage": "3.3V / 5V",
+  "supportedRails": [
+    "3V3",
+    "5V"
+  ],
+  "i2cAddr": "0x76",
+  "secondI2cAddr": "0x77",
+  "i2cAddrOptions": [
+    {
+      "addr": "0x76",
+      "configPin": "SDO",
+      "tieTo": "NONE",
+      "note": "Default (SDO open / GND)"
+    },
+    {
+      "addr": "0x77",
+      "configPin": "SDO",
+      "tieTo": "VCC",
+      "note": "Alt address (SDO → VCC/3.3V)"
+    }
+  ],
+  "sram": 30,
+  "currentMa": 3,
+  "i2cHeaderSelectable": true,
+  "protoArea": false,
+  "maxPerDesign": 2,
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "I2C_VCC",
+      "color": "#ef4444",
+      "selectable": false
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "I2C_GND",
+      "color": "#334155",
+      "selectable": false
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "role": "I2C_SCL",
+      "color": "#eab308",
+      "selectable": false
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
+      "selectable": false
+    },
+    {
+      "id": "SDO",
+      "label": "SDO (I2C Addr Select)",
+      "role": "POWER_3V3",
+      "tier": "config",
+      "color": "#a78bfa",
+      "selectable": true,
+      "allowedTypes": [
+        "3V3",
+        "5V",
+        "GND"
+      ],
+      "note": "Tie to VCC/3.3V to change I2C address from 0x76 to 0x77"
+    }
+  ],
+  "viewBox": [
+    158,
+    178
+  ],
+  "pinAnchors": {
+    "VCC": [
+      128,
+      26
+    ],
+    "GND": [
+      128,
+      50
+    ],
+    "SCL": [
+      128,
+      74
+    ],
+    "SDA": [
+      128,
+      98
+    ],
+    "SDO": [
+      128,
+      146
+    ]
+  }
+}
