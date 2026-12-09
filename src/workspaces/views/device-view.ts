@@ -314,7 +314,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
 
     host.querySelector<HTMLButtonElement>('#btnDevReset')?.addEventListener('click', () => {
       const d = currentDerived || context?.getDerived();
-      if (d) void deviceSession.resetBoard(d.board.mcu);
+      if (d) void deviceSession.resetBoard(d.board.mcu.id);
     });
 
     flashControls.bind(host);

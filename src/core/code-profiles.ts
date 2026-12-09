@@ -14,10 +14,10 @@ import type {
 } from '../types';
 
 export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
-  'kcomp-avr': {
-    id: 'kcomp-avr',
-    labelKey: 'codeProfile.kcompAvr',
-    descKey: 'codeProfile.kcompAvrDesc',
+  'board-driver-cpp': {
+    id: 'board-driver-cpp',
+    labelKey: 'codeProfile.boardDriverCpp',
+    descKey: 'codeProfile.boardDriverCppDesc',
     available: true,
     fileExt: '.ino',
     language: 'cpp',
@@ -91,15 +91,15 @@ export function getDriverCompat(
   profileId?: CodeProfileId | null
 ): DriverCompat {
   const activeProfile = normalizeCodeProfile(profileId, board);
-  const fromActivePack = getDriverCompatFromPack(compKey, activeProfile, board.mcu);
+  const fromActivePack = getDriverCompatFromPack(compKey, activeProfile, board.mcu, board.defaultDriverPackId);
   if (fromActivePack) return fromActivePack;
-  if (board.mcu === 'atmega328p') return 'verified';
+  if (board.mcu.family === 'avr' && activeProfile === 'board-driver-cpp') return 'verified';
 
   // Native onboard peripherals of the active board (e.g. ESP32-S3 Wi-Fi / RGB LED)
   if (board.onboardPeripherals.some((o) => o.id === compKey)) return 'verified';
 
-  // Consult canonical K-Comp DriverPack metadata even under generic scaffold profiles
-  const fromCanonicalPack = getDriverCompatFromPack(compKey, 'kcomp-avr', board.mcu);
+  // Consult canonical board driver pack metadata even under generic scaffold profiles
+  const fromCanonicalPack = getDriverCompatFromPack(compKey, 'board-driver-cpp', board.mcu, board.defaultDriverPackId);
   if (fromCanonicalPack) return fromCanonicalPack;
 
   // Declarative fallback derived from catalog component metadata (zero hardcoded ID map)

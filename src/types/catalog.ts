@@ -185,7 +185,7 @@ export interface PresetDef {
   name: string;
   description: string;
   onboard: Record<string, boolean>;
-  oledPaged?: boolean;
+  onboardVariants?: Record<string, string>;
   external: PresetExternalItem[];
 }
 

@@ -73,7 +73,7 @@ export function computeCriticalWarnings(
 ): WarningItem[] {
   const board = getActiveBoard();
   const codeProfileId = normalizeCodeProfile(state.codeProfile, board);
-  const driverPack = getDriverPackForProfile(codeProfileId, board.mcu);
+  const driverPack = getDriverPackForProfile(codeProfileId, board.mcu, board.defaultDriverPackId);
   const ctx: HardwareRuleContext = {
     board,
     active: state.active,

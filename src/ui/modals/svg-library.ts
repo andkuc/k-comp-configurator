@@ -10,7 +10,7 @@ import { t } from '../../i18n/index';
 export function openSvgLibrary(): void {
   const boardItems = listBoards().map((b) => ({
     id: b.id,
-    name: b.id === 'kcomp-v2' ? t('svgLib.boardName') : b.name,
+    name: b.name,
     file: b.svgAsset
   }));
   const compItems = (state.catalog?.components || []).map((c) => ({

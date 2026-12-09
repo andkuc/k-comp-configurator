@@ -160,13 +160,9 @@ export function loadBoardProfiles(root = DEFAULT_ROOT) {
   const boards = [];
   for (const entry of readdirSync(boardsDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const pinmapPath = join(boardsDir, entry.name, 'pinmap.ts');
-    if (!existsSync(pinmapPath)) continue;
-    const raw = readFileSync(pinmapPath, 'utf-8');
-    const eqIdx = raw.indexOf('= {');
-    if (eqIdx === -1) continue;
-    const jsonLike = raw.slice(eqIdx + 2).replace(/;\s*$/, '');
-    const board = vm.runInNewContext(`(${jsonLike})`);
+    const boardJsonPath = join(boardsDir, entry.name, 'board.json');
+    if (!existsSync(boardJsonPath)) continue;
+    const board = JSON.parse(readFileSync(boardJsonPath, 'utf-8'));
     if (board && board.id) boards.push(board);
   }
   return boards.sort((a, b) => a.id.localeCompare(b.id));
@@ -290,15 +286,16 @@ function renderBoardDoc(board, lang) {
   const L = getLabels(lang);
   const el = board.electrical || {};
   const cap = board.capabilities || {};
+  const mcuLabel = typeof board.mcu === 'string' ? board.mcu : (board.mcu?.id || '?');
   const lines = [
     `# ${L.boardTitle}: ${board.name}`,
     '',
-    `> Board-ID: \`${board.id}\` | MCU: \`${board.mcu}\` | Logic: **${el.logicVoltage ?? '?'} V** | SRAM: **${el.sramBytes ?? '?'} B** | Flash: **${el.flashBytes ?? '?'} B**`,
+    `> Board-ID: \`${board.id}\` | MCU: \`${mcuLabel}\` | Logic: **${el.logicVoltage ?? '?'} V** | SRAM: **${el.sramBytes ?? '?'} B** | Flash: **${el.flashBytes ?? '?'} B**`,
     '',
     `## ${L.specs}`,
     '',
     `- **Board:** ${board.name} (\`${board.id}\`)`,
-    `- **MCU:** \`${board.mcu}\``,
+    `- **MCU:** \`${mcuLabel}\``,
     `- **Logikpegel / Logic Voltage:** ${el.logicVoltage ?? '?'} V`,
     `- **SRAM:** ${el.sramBytes ?? '?'} Bytes (Basis-Overhead ca. ${el.sramBaseOverheadBytes ?? 0} Bytes)`,
     `- **Flash:** ${el.flashBytes ?? '?'} Bytes` + (el.psramBytes ? ` | **PSRAM:** ${el.psramBytes} Bytes` : ''),

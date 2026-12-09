@@ -111,7 +111,7 @@ describe('HttpCompilerProvider Contract, LRU Cache, Base64->FirmwareArtifact & A
   const kcompReq: CompileRequest = {
     boardId: 'kcomp-v2',
     mcu: 'atmega328p',
-    codeProfile: 'kcomp-avr',
+    codeProfile: 'board-driver-cpp',
     files: [{ path: 'main.ino', content: 'void setup() {} void loop() {}' }],
     libraries: ['Wire.h'],
     optimizeForSize: false

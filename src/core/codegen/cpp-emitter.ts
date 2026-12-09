@@ -109,16 +109,21 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
   }
 
   // setup()
+  const hasHostSerial = board.capabilities.hardwareUartCount > 0;
   out.push(makeLine('void setup() {'));
-  out.push(makeLine('  Serial.begin(115200);'));
+  if (hasHostSerial) {
+    out.push(makeLine('  Serial.begin(115200);'));
+  }
   buf.setupLines.forEach((l) => out.push(makeLine('  ' + l.text, l.blockId, l.hwId)));
-  out.push(
-    makeLine(
-      board.mcu === 'atmega328p'
-        ? '  Serial.println(F("All K-Comp V2 modules initialized."));'
-        : `  Serial.println("All ${board.shortName} modules initialized.");`
-    )
-  );
+  if (hasHostSerial) {
+    out.push(
+      makeLine(
+        board.mcu.family === 'avr'
+          ? `  Serial.println(F("All ${board.shortName} modules initialized."));`
+          : `  Serial.println("All ${board.shortName} modules initialized.");`
+      )
+    );
+  }
   out.push(makeLine('}'));
   out.push(makeLine(''));
 
@@ -178,7 +183,7 @@ export const cppEmitter: CodeEmitter = {
   fileExt: '.ino',
   importsJumpLabel: '#include',
   matchesProfile: (profileId) =>
-    profileId === 'kcomp-avr' ||
+    profileId === 'board-driver-cpp' ||
     profileId === 'generic-scaffold' ||
     profileId === 'kcomp-portable' ||
     profileId === 'oss-standard' ||

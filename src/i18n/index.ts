@@ -6,9 +6,9 @@
 //   1. Create src/i18n/<lang>.ts (and optional catalog/modules/<id>/guide.<lang>.md)
 //   2. Register a lazy loader in localeCatalog below
 import en from './en';
-import { getActiveBoard } from '../boards';
+import { getActiveBoard, getBoardL10n, loadBoardL10n } from '../boards';
 import { getModuleGuide, loadModuleGuides } from '../catalog';
-import type { DipSwitchSpec, LocaleDefinition } from '../types';
+import type { BoardOnboardInfoSpec, BoardOnboardPeripheral, DipSwitchSpec, LocaleDefinition } from '../types';
 
 const STORAGE_KEY = 'kcomp_lang';
 const FALLBACK_LOCALE = 'en';
@@ -60,20 +60,20 @@ export async function loadLocale(code: string): Promise<LocaleDefinition> {
   const norm = String(code || '').toLowerCase();
   const cached = registry.get(norm);
   if (cached) {
-    await loadModuleGuides(norm);
+    await Promise.all([loadModuleGuides(norm), loadBoardL10n(norm)]);
     return cached;
   }
   const fallback = registry.get(FALLBACK_LOCALE) || en;
   const meta = localeCatalog.find((m) => m.code === norm);
   if (!meta || !meta.loader) {
-    await loadModuleGuides(norm);
+    await Promise.all([loadModuleGuides(norm), loadBoardL10n(norm)]);
     return fallback;
   }
 
   const existing = pendingLoads.get(norm);
   if (existing) return existing;
 
-  const promise = Promise.all([meta.loader(), loadModuleGuides(norm)]).then(([mod]) => {
+  const promise = Promise.all([meta.loader(), loadModuleGuides(norm), loadBoardL10n(norm)]).then(([mod]) => {
     const def = (mod && mod.default ? mod.default : mod) as LocaleDefinition;
     registerLocale(def);
     pendingLoads.delete(norm);
@@ -258,65 +258,81 @@ export function tCompInfo(def: Record<string, any> | null | undefined): Record<s
   return merged;
 }
 
-export function tDipName(dip: Pick<DipSwitchSpec, 'id' | 'name'> | null | undefined, shortMode = false): string {
+export function tDipName(dip: Pick<DipSwitchSpec, 'id' | 'name' | 'shortName'> | null | undefined, shortMode = false): string {
   if (!dip) return '';
-  const active = getLocaleDef(currentCode);
-  const fallback = getFallbackLocaleDef();
-  const activeEntry = (active as Record<string, any>).dipNames?.[dip.id] as { name?: string; short?: string } | undefined;
-  const fallbackEntry = (fallback as Record<string, any>).dipNames?.[dip.id] as { name?: string; short?: string } | undefined;
+  const board = getActiveBoard();
+  const boardL10n = board ? getBoardL10n(board.id, currentCode) : null;
+  const boardDip = boardL10n?.dipSwitches?.[String(dip.id)];
   if (shortMode) {
     return (
       pickNonEmptyString(
-        activeEntry?.short,
-        activeEntry?.name,
-        fallbackEntry?.short,
-        fallbackEntry?.name
+        boardDip?.shortName,
+        boardDip?.name,
+        dip.shortName
       ) ?? String(dip.name || '').split(' ')[0]
     );
   }
-  return pickNonEmptyString(activeEntry?.name, fallbackEntry?.name) ?? (dip.name || '');
+  return pickNonEmptyString(boardDip?.name, dip.name) ?? '';
 }
 
 export function tBlockedPin(bpId: string, longMode = false): string {
-  const suffix = longMode ? 'Reason' : 'Short';
-  const key = `pin.blocked${bpId}${suffix}`;
-  const res = t(key);
-  return res !== key ? res : (getActiveBoard()?.pins?.[bpId]?.reason || bpId);
+  const board = getActiveBoard();
+  const pin = board?.pins?.[bpId];
+  const boardL10n = board ? getBoardL10n(board.id, currentCode) : null;
+  const locPin = boardL10n?.blockedPins?.[bpId];
+  if (longMode) {
+    return pickNonEmptyString(locPin?.reason, pin?.blockedReason, pin?.reason, locPin?.short, pin?.blockedShort) ?? bpId;
+  }
+  return pickNonEmptyString(locPin?.short, pin?.blockedShort, locPin?.reason, pin?.blockedReason, pin?.reason) ?? bpId;
 }
 
 export function tOnboard(ob: Record<string, any> | null | undefined, field: string): string {
   if (!ob) return '';
-  const active = getLocaleDef(currentCode);
-  const fallback = getFallbackLocaleDef();
+  const board = getActiveBoard();
+  const boardL10n = board ? getBoardL10n(board.id, currentCode) : null;
+  const locOb = boardL10n?.onboard?.[ob.id] as Record<string, any> | undefined;
   const direct = pickNonEmptyString(
     ob.i18n?.[currentCode]?.[field],
-    active?.onboard?.[ob.id]?.[field],
+    locOb?.[field],
     ob.i18n?.[FALLBACK_LOCALE]?.[field],
-    fallback?.onboard?.[ob.id]?.[field],
     ob[field]
   );
   if (direct !== null) return direct;
   return (
     pickNonEmptyString(
       ob.i18n?.[currentCode]?.name,
-      active?.onboard?.[ob.id]?.name,
+      locOb?.name,
       ob.i18n?.[FALLBACK_LOCALE]?.name,
-      fallback?.onboard?.[ob.id]?.name,
       ob.name
     ) ?? ''
   );
 }
 
+export function tOnboardInfo(ob: BoardOnboardPeripheral | null | undefined, boardId?: string): BoardOnboardInfoSpec {
+  if (!ob) return {};
+  const bid = boardId || getActiveBoard()?.id || '';
+  const boardL10n = bid ? getBoardL10n(bid, currentCode) : null;
+  const locInfo = boardL10n?.onboard?.[ob.id]?.info;
+  const base = ob.info || {};
+  return {
+    summary: pickNonEmptyString(locInfo?.summary, base.summary) ?? undefined,
+    electrical: pickNonEmptyString(locInfo?.electrical, base.electrical) ?? undefined,
+    ideas: locInfo?.ideas?.length ? locInfo.ideas : base.ideas,
+    tips: locInfo?.tips?.length ? locInfo.tips : base.tips,
+    signalFlow: locInfo?.signalFlow || base.signalFlow
+  };
+}
+
 export function tPreset(preset: Record<string, any> | null | undefined, field = 'name'): string {
   if (!preset) return '';
-  const active = getLocaleDef(currentCode);
-  const fallback = getFallbackLocaleDef();
+  const bid = typeof preset.boardId === 'string' && preset.boardId ? preset.boardId : getActiveBoard()?.id;
+  const boardL10n = bid ? getBoardL10n(bid, currentCode) : null;
+  const locPreset = boardL10n?.presets?.[preset.id] as Record<string, unknown> | undefined;
   return (
     pickNonEmptyString(
       preset.i18n?.[currentCode]?.[field],
-      (active?.presets?.[preset.id] as Record<string, unknown> | undefined)?.[field],
+      locPreset?.[field],
       preset.i18n?.[FALLBACK_LOCALE]?.[field],
-      (fallback?.presets?.[preset.id] as Record<string, unknown> | undefined)?.[field],
       preset[field]
     ) ?? ''
   );

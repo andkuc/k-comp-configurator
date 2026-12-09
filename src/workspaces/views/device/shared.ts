@@ -87,3 +87,22 @@ export function triggerDataUrlDownload(filename: string, dataUrl: string): void 
   a.download = filename;
   a.click();
 }
+
+export function triggerBinaryDownload(filename: string, data: Uint8Array, mime = 'application/octet-stream'): void {
+  const copy = new Uint8Array(data.byteLength);
+  copy.set(data);
+  const blob = new Blob([copy], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function formatExternalProgrammerCli(board: BoardProfile, filename?: string): string {
+  const template = board.flashProfile?.cliHint || '';
+  if (!template) return '';
+  const targetFile = filename || board.compile?.outputFilename || `${board.id}.hex`;
+  return template.replaceAll('{file}', targetFile);
+}

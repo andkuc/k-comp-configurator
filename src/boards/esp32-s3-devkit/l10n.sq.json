@@ -1,0 +1,45 @@
+{
+  "schema": "kcomp-board-l10n/1",
+  "boardId": "esp32-s3-devkit",
+  "locale": "sq",
+  "onboard": {
+    "onboard_wifi": {
+      "info": {
+        "summary": "Radio e integruar 2.4 GHz Wi-Fi & BLE në ESP32-S3. Shënim: Wi-Fi aktiv bllokon ADC2 — përdor ADC1 (GPIO1–GPIO10) për sensorë analogë.",
+        "ideas": [
+          "Server ueb Wi-Fi për sensorë",
+          "Nyje telemetrie MQTT Smart-Home",
+          "Kontroll me BLE dhe aplikacion"
+        ],
+        "electrical": "ESP32-S3 integron transmetuesin 2.4 GHz Wi-Fi (802.11 b/g/n) dhe Bluetooth 5 LE direkt në SoC, të lidhur me antenën e pllakës. Radioja ndan harduerin e brendshëm ADC2.",
+        "tips": [
+          "Wi-Fi aktiv bllokon pinat ADC2 (GPIO11–GPIO20) për lexim analog — lidhni sensorët analogë te ADC1 (GPIO1–GPIO10) dhe mbani zonën e antenës të lirë nga metali."
+        ]
+      }
+    },
+    "onboard_rgb_led": {
+      "info": {
+        "summary": "LED RGB e adresueshme WS2812 në GPIO48 (3.3 V). Ideale për sinjalizim statusi pa kabllo të jashtme.",
+        "ideas": [
+          "Semafor statusi për Wi-Fi dhe gabime",
+          "Indikator ylberi dhe pulsimi",
+          "Ndryshim ngjyre sipas temperaturës"
+        ],
+        "electrical": "LED-i inteligjent WS2812B kombinon diodat R/G/B me një kontrollues PWM të integruar. Një linjë e vetme dixhitale 800 kHz në GPIO48 dërgon ngjyra 24-bit.",
+        "tips": [
+          "Mbani ndriçimin mesatar (p.sh. 20–60 nga 255) — e bardha e plotë është shumë verbuese dhe konsumon rreth 45 mA."
+        ]
+      }
+    }
+  },
+  "presets": {
+    "esp32_iot_starter": {
+      "name": "Nyje Sensorësh IoT (BMI160 + AHT10 + GPS)",
+      "description": "Fillim i pastër 3.3V ESP32-S3: bus I²C (GPIO8/9), Hardware-UART1 (GPS) & Wi-Fi/BLE aktiv."
+    },
+    "esp32_bio_lab": {
+      "name": "Laboratori Biometrik & Dual-UART (MAX30102 + AD8232 + GPS + AS608)",
+      "description": "EKG 3.3V në ADC1 të sigurt për Wi-Fi, pulsoksimetër I²C & 2 Hardware UART njëkohësisht."
+    }
+  }
+}

@@ -34,8 +34,8 @@ function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
   if (!docLink) return;
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
-  const activePack = getDriverPackForProfile(profileId, board.mcu);
-  const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu) : null;
+  const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
+  const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu, board.defaultDriverPackId) : null;
   const packPdf = activePack && activeDriver ? resolveDriverPdfLink(activePack, activeDriver, getLocale()) : null;
   if (packPdf) {
     docLink.href = packPdf.url;
@@ -89,7 +89,7 @@ function getAllPossibleSignalPins(pinSpec: ComponentPinSpec): string[] {
 
 function resolveBoardConnectSummary(def: ComponentDef, board: BoardProfile, rawHowToConnect: string): string {
   const isKcompSpecific = /\b(?:K-Comp|H1[–-]H3|Prototyping|Steckfeld|S1-[1-8])\b/i.test(rawHowToConnect);
-  if (!rawHowToConnect || (board.id !== 'kcomp-v2' && isKcompSpecific)) {
+  if (!rawHowToConnect || (!board.capabilities.hasDipSwitches && isKcompSpecific)) {
     if (def.interface === 'I2C') {
       return t('info.connectBoardI2c', {
         board: board.shortName,
@@ -208,7 +208,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
       if (p.role === 'UART_RX') { hasUartNote = true; roleHint = '→ K-Comp RX'; }
       if (p.role === 'UART_TX') { hasUartNote = true; roleHint = '→ K-Comp TX'; }
       if (p.role === 'PWM') roleHint = 'PWM';
-      if (p.role === 'INT') roleHint = activeBoard.mcu === 'atmega328p' ? 'INT0/1' : 'INT';
+      if (p.role === 'INT') roleHint = activeBoard.mcu.family === 'avr' ? 'INT0/1' : 'INT';
       const candidates = getAllPossibleSignalPins(p);
       destHtml = candidates.map((bpId) => renderLivePinChip(bpId, p.role, p.id)).join('');
     } else {
@@ -231,7 +231,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
   if (hasI2cNote && activeBoard.capabilities.hasBreadboard && (activeBoard.i2cHeaderOrder?.length || 0) >= 3) {
     extraNotes.push(t('info.pinI2cHubNote'));
   }
-  if (hasUartNote && activeBoard.id === 'kcomp-v2') extraNotes.push(t('info.pinUartCross'));
+  if (hasUartNote && activeBoard.capabilities.hardwareUartCount <= 1) extraNotes.push(t('info.pinUartCross'));
 
   const legendHtml = hasLiveChips ? `
     <div class="info-pin-legend">
@@ -267,8 +267,8 @@ export function openComponentInfo(compId: string): void {
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
-  const activePack = getDriverPackForProfile(profileId, board.mcu);
-  const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu) : null;
+  const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
+  const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu, board.defaultDriverPackId) : null;
 
   const needsGuides = !isModuleGuidesLoaded(lang);
   const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
@@ -330,9 +330,7 @@ export function openComponentInfo(compId: string): void {
 
   const elecText = physicsGuide?.electrical || '';
   const rawFlowSteps: ReadonlyArray<string> = physicsGuide?.flow || [];
-  const flowSteps = board.id === 'kcomp-v2'
-    ? [...rawFlowSteps]
-    : rawFlowSteps.map((s) => s.replace(/\bK-Comp(?:\s+V2)?\b/g, board.shortName));
+  const flowSteps = rawFlowSteps.map((s) => s.replace(/\bK-Comp(?:\s+V2)?\b/g, board.shortName));
   const signalFlow: SignalFlowSpec | null = flowSteps.length
     ? {
         dir: (physicsGuide?.flowDir === 'out' || physicsGuide?.flowDir === 'bi' ? physicsGuide.flowDir : 'in'),

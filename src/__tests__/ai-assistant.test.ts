@@ -19,7 +19,7 @@ import {
   streamAiChatCompletion
 } from '../extensions/ai-assistant/http-client';
 import { renderAssistantMarkdown } from '../extensions/ai-assistant/markdown-render';
-import { KCOMP_V2_BOARD } from '../boards/kcomp-v2/pinmap';
+import { KCOMP_V2_BOARD } from '../boards';
 import { getDriverForComponent } from '../catalog/driver-pack-registry';
 import type { DerivedWorkspace } from '../store/bus';
 
@@ -118,7 +118,7 @@ describe('AI Assistant — Store, Token Isolation & URL Safety', () => {
 
 describe('AI Assistant — Deterministic Workspace Context Packer', () => {
   it('packs board, wired modules, warnings, placed-module APIs, sketch, compiler diagnostics & serial tail', () => {
-    const bmpDrv = getDriverForComponent('bmp280', 'kcomp-avr', 'atmega328p');
+    const bmpDrv = getDriverForComponent('bmp280', 'board-driver-cpp', 'atmega328p');
     expect(bmpDrv).not.toBeNull();
 
     const packet = buildAiContextPacket({
@@ -137,7 +137,7 @@ describe('AI Assistant — Deterministic Workspace Context Packer', () => {
         }
       ],
       onboardEnabled: ['onboard_oled'],
-      codeProfile: 'kcomp-avr',
+      codeProfile: 'board-driver-cpp',
       codeBlocks: [{ blockId: 'b1', type: 'timer', config: { intervalMs: 250 } }],
       generatedSketch: '#include <kcomp_bmp280.h>\nvoid setup() {}\nvoid loop() {}',
       skillPreset: 'beginner',
@@ -147,7 +147,7 @@ describe('AI Assistant — Deterministic Workspace Context Packer', () => {
       compileSnapshot: {
         ok: false,
         boardId: 'kcomp-v2',
-        codeProfile: 'kcomp-avr',
+        codeProfile: 'board-driver-cpp',
         sourceCode: 'void loop() { foo(); }',
         diagnostics: [{ severity: 'error', file: 'main.ino', line: 12, message: "'foo' was not declared" }],
         timestampMs: Date.now()

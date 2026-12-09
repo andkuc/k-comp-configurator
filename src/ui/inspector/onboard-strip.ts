@@ -5,7 +5,7 @@ import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
 import { $ } from '../dom-utils';
 import { getExternalPinClaims, toggleDipSwitch, toggleOnboardComponent } from '../../core/hardware';
 import { t, tOnboard } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
+import { getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import { appBus } from '../../store/bus';
 import type { DipSwitchState } from '../../types';
 
@@ -77,23 +77,28 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
   const dipById: Record<number, DipSwitchState> = {};
   dipStates.forEach((d) => { dipById[d.id] = d; });
 
-  const board = getActiveBoard();
   const extClaims = getExternalPinClaims();
   const obDefs = getActiveOnboardDefs();
   const chips = obDefs.map((ob) => {
-    const dip = ob.dip ? (dipById[ob.dip] || null) : null;
+    const dipIds = getOnboardDipIds(ob);
+    const dips = dipIds.map((id) => dipById[id]).filter((d): d is DipSwitchState => Boolean(d));
     const claimedPin = Array.isArray(ob.pins) ? ob.pins.find((p) => Boolean(extClaims[p.pinId])) : null;
-    const extBlocked = Boolean((dip && dip.forcedOff) || claimedPin);
-    const isOn = dip ? dip.on : (!extBlocked && !!state.onboard[ob.id]);
+    const extBlocked = Boolean(dips.some((d) => d.forcedOff) || (!dips.length && claimedPin));
+    const isOn = dips.length ? (!extBlocked && dips.some((d) => d.on)) : (!extBlocked && Boolean(state.onboard[ob.id]));
     const obName = tOnboard(ob, 'name');
     const obShort = tOnboard(ob, 'shortName') || obName;
-    const tag = ob.dip
-      ? `S1-${ob.dip}`
-      : (ob.id === 'onboard_oled' ? (state.oledPaged ? t('bottom.oledShortPaged') : t('bottom.oledShortFull')) : (ob.pinInfo || '').split(' ')[0]);
-    const blockReason = dip?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
+    const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
+    const tag = dipIds.length
+      ? `S1-${dipIds.join(',')}`
+      : (activeVariant
+          ? (activeVariant.shortLabelKey ? t(activeVariant.shortLabelKey) : activeVariant.shortLabel)
+          : (ob.pinInfo || '').split(' ')[0]);
+    const blockReason = dips.find((d) => d.forcedOff)?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
     const title = extBlocked
-      ? t('onboard.disabledReason', { name: obName, reason: blockReason })
-      : t('onboard.toggleTitle', { name: obName, pinInfo: ob.pinInfo || '', action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable') });
+      ? (ob.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: obName, reason: blockReason }))
+      : (ob.isWirelessSlot
+          ? t('onboard.wirelessTitle')
+          : t('onboard.toggleTitle', { name: obName, pinInfo: ob.pinInfo || '', action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable') }));
 
     return `
       <div class="ob-pill ${isOn ? 'active' : ''} ${extBlocked ? 'ext-blocked' : ''}"
@@ -107,23 +112,6 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
         <button class="ob-pill-info" type="button" data-ob-info="${ob.id}" title="${escapeHtml(t('catalog.infoTitle', { role: obName }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: obName }))}">i</button>
       </div>`;
   });
-
-  if (board.capabilities.hasWirelessSlot) {
-    const wForcedOff = Boolean(dipById[7]?.forcedOff || dipById[8]?.forcedOff);
-    const wActive = !wForcedOff && Boolean(dipById[7]?.on || dipById[8]?.on);
-    const wName = t('onboard.wireless');
-    chips.push(`
-      <div class="ob-pill ${wActive ? 'active' : ''} ${wForcedOff ? 'ext-blocked' : ''}"
-           style="--ob-accent:#c084fc"
-           data-ob-pill="onboard_wireless">
-        <button class="ob-pill-main" type="button" data-ob-toggle="onboard_wireless" title="${escapeHtml(wForcedOff ? t('onboard.wirelessBlocked') : t('onboard.wirelessTitle'))}">
-          <span class="ob-dot"></span>
-          <span>${escapeHtml(wName)}</span>
-          <span class="ob-dip-tag">${wForcedOff ? 'EXT' : 'S1-7,8'}</span>
-        </button>
-        <button class="ob-pill-info" type="button" data-ob-info="onboard_wireless" title="${escapeHtml(t('catalog.infoTitle', { role: wName }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: wName }))}">i</button>
-      </div>`);
-  }
 
   strip.innerHTML = chips.join('') + '<span class="ob-row-break hidden" aria-hidden="true"></span>';
   strip.querySelectorAll<HTMLElement>('[data-ob-pill]').forEach((pill) => {

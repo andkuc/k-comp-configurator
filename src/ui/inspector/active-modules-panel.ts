@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Sidebar Active Modules Panel (External Module Cards with SVG Icons & Inline Pin/Address Badges + Separate Compact Onboard Section)
 
-import { getActiveBoard } from '../../boards';
+import { getActiveBoard, getOnboardDipIds } from '../../boards';
 import { resolveAssetUrl } from '../../core/constants';
 import {
   activateOptionalPin,
@@ -45,7 +45,7 @@ interface CardPinChip {
 function formatBoardPinLabel(bpId: string, board: BoardProfile): string {
   const meta = board.pins[bpId];
   if (!meta) return bpId;
-  const hasPwm = board.mcu === 'atmega328p' && (meta.caps || []).includes('PWM');
+  const hasPwm = board.mcu.family === 'avr' && (meta.caps || []).includes('PWM');
   return hasPwm ? `~${bpId}` : bpId;
 }
 
@@ -76,24 +76,27 @@ function collectExternalSignalPins(
 }
 
 export function getActiveOnboardListEntries(dipStates: DipSwitchState[]): ActiveOnboardListEntry[] {
-  const board = getActiveBoard();
   const dipById = new Map<number, DipSwitchState>(dipStates.map((d) => [d.id, d]));
   const entries: ActiveOnboardListEntry[] = [];
 
   for (const ob of getActiveOnboardDefs()) {
-    const dip = ob.dip ? dipById.get(ob.dip) || null : null;
-    const isOn = dip ? dip.on : Boolean(state.onboard[ob.id]);
+    const dipIds = getOnboardDipIds(ob);
+    const dips = dipIds.map((id) => dipById.get(id)).filter((d): d is DipSwitchState => Boolean(d));
+    const forcedOff = dips.some((d) => d.forcedOff);
+    const isOn = dips.length ? (!forcedOff && dips.some((d) => d.on)) : Boolean(state.onboard[ob.id]);
     if (!isOn) continue;
 
     const pinParts: string[] = [];
-    if (ob.dip) pinParts.push(`S1-${ob.dip}`);
+    const dipTag = dipIds.length ? `S1-${dipIds.join(',')}` : '';
+    if (dipTag) pinParts.push(dipTag);
     if (ob.pinInfo) {
-      const cleaned = ob.dip
-        ? ob.pinInfo
-            .replace(new RegExp(`\\s*\\((?:via\\s+)?S1-${ob.dip}\\)`, 'i'), '')
-            .replace(new RegExp(`\\bS1-${ob.dip}\\b\\s*[·•-]?\\s*`, 'i'), '')
-            .trim()
-        : ob.pinInfo;
+      let cleaned = ob.pinInfo;
+      if (dipTag) {
+        cleaned = cleaned
+          .replace(new RegExp(`\\s*\\((?:via\\s+)?${dipTag}\\)`, 'i'), '')
+          .replace(new RegExp(`\\b${dipTag}\\b\\s*[·•-]?\\s*`, 'i'), '')
+          .trim();
+      }
       if (cleaned) pinParts.push(cleaned);
     }
 
@@ -104,21 +107,6 @@ export function getActiveOnboardListEntries(dipStates: DipSwitchState[]): Active
       accent: ob.accent || '#38bdf8',
       canDisable: true
     });
-  }
-
-  if (board.capabilities.hasWirelessSlot) {
-    const d7 = dipById.get(7);
-    const d8 = dipById.get(8);
-    const forcedOff = Boolean(d7?.forcedOff || d8?.forcedOff);
-    if (!forcedOff && Boolean(d7?.on || d8?.on)) {
-      entries.push({
-        id: 'onboard_wireless',
-        name: t('onboard.wireless'),
-        pinBadge: 'S1-7,8 · D6/D7',
-        accent: '#c084fc',
-        canDisable: true
-      });
-    }
   }
 
   return entries;

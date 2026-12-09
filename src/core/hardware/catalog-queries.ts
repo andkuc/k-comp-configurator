@@ -60,8 +60,8 @@ export function getEffectiveMaxPerDesign(compId: string): EffectiveCardinalityLi
   const hardwareMax = def?.maxPerDesign ?? 1;
   const board = getActiveBoard();
   const profileId = normalizeCodeProfile(state.codeProfile, board);
-  const pack = getDriverPackForProfile(profileId, board.mcu);
-  const drv = pack ? getDriverForComponent(compId, profileId, board.mcu) : null;
+  const pack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
+  const drv = pack ? getDriverForComponent(compId, profileId, board.mcu, board.defaultDriverPackId) : null;
   const driverMax = drv ? drv.cardinality.maxInstances : null;
 
   let activeForDriver = countActiveByCompId(compId);

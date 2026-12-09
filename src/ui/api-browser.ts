@@ -12,7 +12,7 @@ import {
   getDriverPackForProfile, getLocalizedDriverEntry, getPortableApi,
   isDriverPackL10nLoaded, loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
-import { getActiveBoard } from '../boards';
+import { getActiveBoard, getActiveOnboardVariant } from '../boards';
 import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
 import { appBus } from '../store/bus';
@@ -43,15 +43,15 @@ function extractStructFields(driver: DriverSpec): string[] {
 }
 
 function resolvePackApiEntry(compKey: string, board: BoardProfile, profileId: CodeProfileId, lang: string) {
-  const activePack = getDriverPackForProfile(profileId, board.mcu);
+  const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
   const pack = activePack || (profileId === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
   if (!pack) return null;
-  let driver = activePack
-    ? getDriverForComponent(compKey, profileId, board.mcu)
-    : (pack.drivers.find((d) => d.componentIds.includes(compKey)) ?? null);
-  if (compKey === 'onboard_oled' && state.oledPaged) {
-    driver = getDriverById('oled_paged', pack.packId) ?? driver;
-  }
+  const ob = board.onboardPeripherals.find((o) => o.id === compKey);
+  const activeVariant = ob ? getActiveOnboardVariant(ob, state.onboardVariants) : null;
+  const preferredId = activeVariant?.driverId || ob?.driverId;
+  const driver = (preferredId ? getDriverById(preferredId, pack.packId) : null)
+    || (activePack ? getDriverForComponent(compKey, profileId, board.mcu, board.defaultDriverPackId) : null)
+    || (pack.drivers.find((d) => d.componentIds.includes(compKey)) ?? null);
   if (!driver) return null;
   const drvL10n = getLocalizedDriverEntry(pack.packId, driver.driverId, lang);
 
@@ -69,12 +69,12 @@ function resolvePackApiEntry(compKey: string, board: BoardProfile, profileId: Co
     };
   });
 
-  const compat = driver.compatByMcu[board.mcu];
+  const compat = driver.compatByMcu[board.mcu.id];
   return {
     pack,
     driver,
     header: driver.entrypoint,
-    verified: compat === 'verified' || (!compat && driver.targets.includes(board.mcu)),
+    verified: compat === 'verified' || (!compat && driver.targets.includes(board.mcu.id)),
     macros: [...(driver.api?.macros || [])],
     fields: extractStructFields(driver),
     functions,
@@ -226,9 +226,10 @@ function resolveActiveApiEntries(): ApiBrowserEntry[] {
     const packHit = resolvePackApiEntry(ob.id, board, profileId, loc);
     const api = packHit ? null : getPortableApi(ob.id);
     if (!packHit && !api) continue;
+    const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
     const hdr = packHit
       ? packHit.header
-      : ((ob.id === 'onboard_oled' && state.oledPaged && api?.headerPaged) ? api.headerPaged : (api?.header || ''));
+      : ((activeVariant?.isLowMemory && api?.headerPaged) ? api.headerPaged : (api?.header || ''));
     obEntries.push({
       key: ob.id,
       group: 'onboard',
@@ -347,7 +348,7 @@ export function renderApiBrowserUI() {
 
   const activeBoard = getActiveBoard();
   const activeProfile = normalizeCodeProfile(state.codeProfile, activeBoard);
-  const activePack = getDriverPackForProfile(activeProfile, activeBoard.mcu)
+  const activePack = getDriverPackForProfile(activeProfile, activeBoard.mcu, activeBoard.defaultDriverPackId)
     || (activeProfile === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
   const activeLoc = getLocale();
   const needsPackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, activeLoc));
@@ -430,7 +431,7 @@ export function renderApiBrowserUI() {
             ${buildLoopCadenceBadgeHtml(e.loopContract)}
             ${(() => {
               const curBoard = getActiveBoard();
-              if (curBoard.mcu !== 'atmega328p') {
+              if (curBoard.mcu.family !== 'avr') {
                 const compat = getDriverCompat(e.key, curBoard);
                 if (compat === 'avr-only') return `<span class="api-compat-badge is-avr" title="${escapeHtml(t('api.compatAvrOnlyTitle'))}">${escapeHtml(t('api.compatAvrOnly'))}</span>`;
                 if (compat === 'portable-untested') return `<span class="api-compat-badge is-beta" title="${escapeHtml(t('api.compatUntestedTitle'))}">${escapeHtml(t('api.compatUntested'))}</span>`;
@@ -601,7 +602,7 @@ export function buildComponentApiCardHtml(compKey: string): string {
   const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
   const api = packHit ? null : getPortableApi(compKey);
   if (!packHit && !api) {
-    const activePack = getDriverPackForProfile(profileId, board.mcu);
+    const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
     if (activePack) {
       return `<div class="info-api-hint">${escapeHtml(t('info.driverPackFallback', { pack: activePack.packId }))}</div>`;
     }

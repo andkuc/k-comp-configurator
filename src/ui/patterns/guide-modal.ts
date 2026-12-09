@@ -58,7 +58,7 @@ function highlightForLang(code: string, isPython: boolean): string {
 
 function getProfileBadgeLabel(ctx: PatternEvalContext): string {
   if (ctx.language === 'python') return t('bguide.badgeMicroPython');
-  if (ctx.codeProfile === 'kcomp-avr') return t('bguide.badgeFlatC');
+  if (ctx.codeProfile === 'board-driver-cpp') return t('bguide.badgeFlatC');
   return t('bguide.badgeCpp');
 }
 

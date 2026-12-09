@@ -17,6 +17,7 @@ import {
   validateCompilePayload
 } from './compiler-runner.mjs';
 import { CompileCoordinator, computeBuildCacheKey, QueueFullError } from './queue-cache.mjs';
+import { installToolchainsFromManifest, resolveRequestedGroups, selectToolchains } from './install-toolchains.mjs';
 import { createCompileServer } from './server.mjs';
 
 const SAMPLE_IHEX = [
@@ -505,5 +506,22 @@ describe('HTTP API /api/v1/health, /api/v1/compile, CORS + Chrome PNA & Bearer A
     } finally {
       await srv.close();
     }
+  });
+});
+
+describe('Declarative Toolchain Installer (install-toolchains.mjs, #47)', () => {
+  it('selects toolchain groups declaratively from boards.json for INSTALL_GROUPS=all, avr, and legacy INSTALL_ESP32_CORE=false', () => {
+    const allDry = installToolchainsFromManifest({ env: { INSTALL_GROUPS: 'all' }, dryRun: true });
+    assert.ok(allDry.selected.some((tc) => tc.group === 'avr' && tc.core === 'kcomp:avr'));
+    assert.ok(allDry.selected.some((tc) => tc.group === 'esp32' && tc.core === 'esp32:esp32'));
+
+    const avrOnly = installToolchainsFromManifest({ env: { INSTALL_GROUPS: 'avr' }, dryRun: true });
+    assert.equal(avrOnly.selected.length, 1);
+    assert.equal(avrOnly.selected[0].core, 'kcomp:avr');
+    assert.equal(avrOnly.commands.some((c) => c.join(' ').includes('esp32:esp32')), false);
+
+    const legacyGroups = resolveRequestedGroups({ INSTALL_ESP32_CORE: 'false' });
+    assert.deepEqual(Array.from(legacyGroups), ['avr']);
+    assert.equal(selectToolchains({ toolchains: allDry.selected }, { INSTALL_ESP32_CORE: 'false' }).length, 1);
   });
 });

@@ -29,7 +29,7 @@ export interface HardwareSnapshot {
   readonly board: BoardProfile;
   readonly onboardDefs: ReadonlyArray<BoardOnboardPeripheral>;
   readonly active: ReadonlyArray<ActiveComponentInstance>;
-  readonly oledPaged: boolean;
+  readonly onboardVariants: Readonly<Record<string, string>>;
   readonly uartAssignments: Readonly<Record<string, UartAssignment>>;
   readonly componentDefs: ReadonlyMap<string, ComponentDef>;
   readonly activeCountsByCompId: ReadonlyMap<string, number>;
@@ -39,7 +39,7 @@ export interface SketchContext {
   board: BoardProfile;
   hardware: HardwareSnapshot;
   activeProfile: CodeProfileId;
-  isAvrKcomp: boolean;
+  useBoardDriverPack: boolean;
   hints: boolean;
   dipStates: ReadonlyArray<DipSwitchState>;
   blocks: ReadonlyArray<CodeBlockInstance>;

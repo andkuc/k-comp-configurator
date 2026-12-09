@@ -10,7 +10,7 @@ import {
 } from '../../core/hardware';
 import { computeLayoutBounds, updateBoardSvgState, renderDockedComponentsAndWires } from '../workbench';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
-import { getActiveBoard, isBoardCarrierActive } from '../../boards';
+import { getActiveBoard, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
 import { appBus } from '../../store/bus';
 
 function classifyWireColor(hex: string | undefined) {
@@ -222,7 +222,8 @@ export function openPrintStopSheet() {
   const prevFocused = state.focusedId;
   const prevVb = { ...state.vb };
   const board = getActiveBoard();
-  const hasModeToggle = board.onboardPeripherals.some((o) => o.modeToggle);
+  const modeOb = board.onboardPeripherals.find((o) => o.modeVariants?.length);
+  const hasModeToggle = Boolean(modeOb);
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
   const maxMa = board.electrical.usbMaxMa;
 
@@ -477,7 +478,7 @@ export function openPrintStopSheet() {
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiJumpers'))}</div><div class="print-kpi-val">${escapeHtml(jumperKpiVal)}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiCurrent'))}</div><div class="print-kpi-val">~${cur.total} mA / ${maxMa} mA</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiSram'))}</div><div class="print-kpi-val">${sramPct}% (${escapeHtml(ramFmt.usedStr)} / ${escapeHtml(ramFmt.totalStr)})</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(hasModeToggle ? t('print.kpiOled') : t('print.kpiLogic'))}</div><div class="print-kpi-val">${escapeHtml(hasModeToggle ? (state.onboard.onboard_oled ? (state.oledPaged ? t('print.oledPagedVal') : t('print.oledFullVal')) : t('print.oledDisabled')) : `${board.electrical.logicVoltage}V Logic${carrierActive ? ' · Breadboard' : ''}`)}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(hasModeToggle ? t('print.kpiOled') : t('print.kpiLogic'))}</div><div class="print-kpi-val">${escapeHtml(hasModeToggle && modeOb ? (state.onboard[modeOb.id] ? (getActiveOnboardVariant(modeOb, state.onboardVariants)?.isLowMemory ? t('print.oledPagedVal') : t('print.oledFullVal')) : t('print.oledDisabled')) : `${board.electrical.logicVoltage}V Logic${carrierActive ? ' · Breadboard' : ''}`)}</div></div>
     </div>
 
     <div class="print-svg-box">${svgMarkup}</div>

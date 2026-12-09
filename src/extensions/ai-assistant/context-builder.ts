@@ -99,7 +99,7 @@ export function buildAiContextPacket(input: AiContextInput): AiContextPacket {
     [
       '## K-Comp Live Workspace Context',
       `- Project: ${input.projectName?.trim() || 'Untitled'} | Active Tab: ${input.activeWorkspace} | Locale: ${input.locale} | Skill: ${input.skillPreset}`,
-      `- Board: **${board.name}** (\`${board.id}\`, MCU \`${board.mcu}\`, ${board.electrical.logicVoltage} V, SRAM est. ${input.derived.sram.used}/${input.derived.sram.total} B, USB est. ${input.derived.usbCurrent.total}/${board.electrical.usbMaxMa} mA)`,
+      `- Board: **${board.name}** (\`${board.id}\`, MCU \`${board.mcu.id}\`, ${board.electrical.logicVoltage} V, SRAM est. ${input.derived.sram.used}/${input.derived.sram.total} B, USB est. ${input.derived.usbCurrent.total}/${board.electrical.usbMaxMa} mA)`,
       `- Code Profile: \`${input.codeProfile}\``
     ].join('\n')
   );

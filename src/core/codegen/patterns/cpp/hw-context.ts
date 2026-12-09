@@ -87,8 +87,9 @@ export function emitCppKcompOledGrid({ instance, config, ctx, scope, hints }: Pa
     pushLine(c.setup, 'setGridCursorEnabled(true);', bid);
   }
 
-  pushHint(c.output, hints, `// [OLED Grid Engine (${ctx.oledPaged ? 'Paged' : 'Full'} mode)]`, bid);
-  if (ctx.oledPaged) {
+  const oledPaged = ctx.onboardVariants?.onboard_oled === 'paged';
+  pushHint(c.output, hints, `// [OLED Grid Engine (${oledPaged ? 'Paged' : 'Full'} mode)]`, bid);
+  if (oledPaged) {
     pushLine(c.output, 'firstPage();', bid);
     pushLine(c.output, 'do {', bid);
     pushLine(c.output, '  renderGrid();', bid);

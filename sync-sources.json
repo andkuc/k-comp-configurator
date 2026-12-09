@@ -1,0 +1,28 @@
+{
+  "$schema": "./docs/schemas/sync-sources-v1.schema.json",
+  "schema": "kcomp-sync-sources/1",
+  "sources": [
+    {
+      "id": "kcomp-avr-v2",
+      "kind": "driver-pack",
+      "repo": "andkuc/k-comp-next",
+      "ref": "v2.0.0-rc5",
+      "packId": "kcomp-avr-v2",
+      "sourcePath": "dist/packs/kcomp-avr-v2",
+      "enabled": true,
+      "description": "Primary K-Comp V2 (ATmega328P) flat-C driver pack v3 with codeTemplates, CI-compiled examples, and EN/DE/SQ docs."
+    },
+    {
+      "id": "tiny-arc-buddy",
+      "kind": "board-bundle",
+      "repo": "andkuc/TinyArcBuddy",
+      "ref": "v1.0.0",
+      "boardId": "tiny-arc-buddy",
+      "packId": "tinyarc-avr-v1",
+      "sourcePath": "configurator",
+      "locales": ["de", "sq"],
+      "enabled": false,
+      "description": "Standalone TinyArcBuddy (ATtiny85 + USBasp + OLED/Buttons/Buzzer) board package and tinyarc-avr-v1 driver pack."
+    }
+  ]
+}

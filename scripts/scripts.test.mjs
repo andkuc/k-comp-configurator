@@ -263,3 +263,147 @@ test('export-rag-docs: exports full structured & flat German RAG bundles from SS
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('sync-server-boards: server/compile-service/boards.json stays in sync with src/boards/*/board.json (#47)', async () => {
+  const { buildServerBoardsManifest, syncServerBoards } = await import('./sync-server-boards.mjs');
+  const manifest = buildServerBoardsManifest();
+  assert.equal(manifest.schema, 'kcomp-compile-boards/2');
+  assert.ok(manifest.toolchains.length >= 2);
+  assert.ok(manifest.boards['kcomp-v2']);
+  assert.ok(manifest.boards['esp32-s3-devkit']);
+  const check = syncServerBoards({ checkOnly: true });
+  assert.equal(check.inSync, true);
+});
+
+test('sync-sources: syncs standalone TinyArcBuddy board-bundle + pack locally and updates server boards.json (#48)', async () => {
+  const { loadSyncSources, syncSource } = await import('./sync-sources.mjs');
+  const rootManifest = loadSyncSources();
+  assert.equal(rootManifest.schema, 'kcomp-sync-sources/1');
+  assert.ok(rootManifest.sources.some((s) => s.id === 'kcomp-avr-v2' && s.kind === 'driver-pack'));
+  assert.ok(rootManifest.sources.some((s) => s.id === 'tiny-arc-buddy' && s.kind === 'board-bundle'));
+
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'kcomp-sync-litmus-'));
+  try {
+    const upstreamDir = join(tmpRoot, 'upstream-tinyarc', 'configurator');
+    const upstreamPack = join(upstreamDir, 'pack');
+    const targetApp = join(tmpRoot, 'target-app');
+    mkdirSync(upstreamPack, { recursive: true });
+    mkdirSync(join(targetApp, 'server', 'compile-service'), { recursive: true });
+
+    const tinyBoard = {
+      schema: 'kcomp-board/1',
+      id: 'tiny-arc-buddy',
+      name: 'TinyArcBuddy (ATtiny85)',
+      shortName: 'TinyArcBuddy',
+      badge: 'TAB',
+      author: 'Andreas Kucher',
+      license: 'PolyForm-Noncommercial-1.0.0',
+      mcu: { id: 'attiny85', family: 'avr', adcBits: 10, adcRefV: 5 },
+      viewBox: { width: 200, height: 140 },
+      canvasPlacement: { tx: 400, ty: 150, scale: 1.5 },
+      electrical: { logicVoltage: 5, sramBytes: 512, sramBaseOverheadBytes: 64, flashBytes: 8192, usbMaxMa: 500, baseCurrentMa: 25 },
+      capabilities: { hasPinMux: false, hardwareUartCount: 0, hasDipSwitches: false, hasBreadboard: false, hasWirelessSlot: false, hasOnboardPeripherals: true, supportsExternalModules: false },
+      powerPinPriority: { GND: [], POWER_5V: [], POWER_3V3: [], RESET: [] },
+      i2cHeaderOrder: [],
+      i2cHeaders: {},
+      dipSwitches: [],
+      onboardPeripherals: [],
+      defaultCodeProfile: 'board-driver-cpp',
+      supportedCodeProfiles: ['board-driver-cpp'],
+      defaultDriverPackId: 'tinyarc-avr-v1',
+      compile: {
+        core: 'tinyarc:avr',
+        coreVersion: '1.0.0',
+        packageIndexUrl: 'https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.0/package_tinyarc_index.json',
+        toolchainGroup: 'tiny',
+        fqbn: 'tinyarc:avr:tinyarcbuddy',
+        artifactFormat: 'ihex',
+        outputFilename: 'tiny-arc-buddy.hex',
+        flashMax: 8192,
+        ramMax: 512,
+        timeoutMs: 30000,
+        prewarmSketch: 'void setup(){}\nvoid loop(){}\n'
+      },
+      pins: { PB0: { label: 'PB0', group: 'i2c', caps: ['I2C_SDA'], x: 40, y: 40 } }
+    };
+    const tinyPackCore = {
+      schema: 'kcomp-driver-pack/3',
+      packId: 'tinyarc-avr-v1',
+      packVersion: '1.0.0',
+      codeProfileId: 'board-driver-cpp',
+      language: 'cpp',
+      ecosystem: 'tinyarc',
+      license: 'PolyForm-Noncommercial-1.0.0',
+      sourceRepo: 'andkuc/TinyArcBuddy',
+      sourceRef: 'v1.0.0',
+      locales: ['en'],
+      supportedMcus: ['attiny85'],
+      drivers: []
+    };
+    const tinyPackL10nEn = {
+      schema: 'kcomp-driver-pack-l10n/3',
+      packId: 'tinyarc-avr-v1',
+      locale: 'en',
+      drivers: {}
+    };
+
+    writeFileSync(join(upstreamDir, 'board.json'), JSON.stringify(tinyBoard, null, 2), 'utf-8');
+    writeFileSync(join(upstreamDir, 'board.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 140"></svg>\n', 'utf-8');
+    writeFileSync(join(upstreamDir, 'presets.json'), '[]\n', 'utf-8');
+    writeFileSync(join(upstreamPack, 'pack-core.json'), JSON.stringify(tinyPackCore, null, 2), 'utf-8');
+    writeFileSync(join(upstreamPack, 'pack-l10n.en.json'), JSON.stringify(tinyPackL10nEn, null, 2), 'utf-8');
+
+    const res = await syncSource(
+      {
+        id: 'tiny-arc-buddy',
+        kind: 'board-bundle',
+        repo: 'andkuc/TinyArcBuddy',
+        ref: 'v1.0.0',
+        boardId: 'tiny-arc-buddy',
+        packId: 'tinyarc-avr-v1',
+        sourcePath: 'configurator'
+      },
+      { rootDir: targetApp, localDir: join(tmpRoot, 'upstream-tinyarc') }
+    );
+
+    assert.equal(res.board.boardId, 'tiny-arc-buddy');
+    assert.equal(res.pack.packId, 'tinyarc-avr-v1');
+    assert.equal(existsSync(join(targetApp, 'src/boards/tiny-arc-buddy/board.json')), true);
+    assert.equal(existsSync(join(targetApp, 'src/boards/tiny-arc-buddy/board.svg')), true);
+    assert.equal(existsSync(join(targetApp, 'src/boards/tiny-arc-buddy/sync.lock')), true);
+    assert.equal(existsSync(join(targetApp, 'src/catalog/packs/tinyarc-avr-v1/pack-lock.json')), true);
+
+    const genBoards = JSON.parse(readFileSync(join(targetApp, 'server/compile-service/boards.json'), 'utf-8'));
+    assert.equal(genBoards.boards['tiny-arc-buddy'].fqbn, 'tinyarc:avr:tinyarcbuddy');
+    assert.equal(genBoards.toolchains[0].group, 'tiny');
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('verify-compile-smoke: builds golden + @KTEST cases for all boards and verifies mocked compile server (#48)', async () => {
+  const { buildSmokeTestCases, runCompileSmoke } = await import('./verify-compile-smoke.mjs');
+  const cases = buildSmokeTestCases();
+  assert.ok(cases.some((c) => c.id === 'kcomp-v2:golden'));
+  assert.ok(cases.some((c) => c.id === 'kcomp-v2:ktest'));
+  assert.ok(cases.some((c) => c.id === 'esp32-s3-devkit:golden'));
+  assert.ok(cases.some((c) => c.id === 'esp32-s3-devkit:ktest'));
+
+  const dry = await runCompileSmoke({ dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.total, cases.length);
+
+  const mockFetch = async (url) => {
+    if (String(url).endsWith('/api/v1/health')) {
+      return { ok: true, status: 200, async json() { return { ok: true, boards: ['kcomp-v2', 'esp32-s3-devkit'] }; } };
+    }
+    return {
+      ok: true,
+      status: 200,
+      async json() { return { ok: true, durationMs: 42, memory: { flashUsed: 1200, flashMax: 32256, ramUsed: 200, ramMax: 2048 } }; }
+    };
+  };
+  const live = await runCompileSmoke({ fetchImpl: mockFetch });
+  assert.equal(live.ok, true);
+  assert.equal(live.passed, cases.length);
+});

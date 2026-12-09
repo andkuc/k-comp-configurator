@@ -11,7 +11,7 @@ import {
 import { buildBreadboardBaseLayer } from './breadboard-svg';
 import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
 import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
-import { getActiveBoard, getBoardGeometry, isBoardCarrierActive } from '../../boards';
+import { getActiveBoard, getBoardGeometry, getOnboardDipIds, isBoardCarrierActive } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
 import { getOnboardFlashRect } from './shared';
 import { panToComponent } from './layout';
@@ -86,23 +86,16 @@ export function mountBoardSvg(svgText: string): void {
       if (state.dragWire || state.dragComp || state.rotateComp) return;
       const dipStates = computeDipStates();
       const obDef = getActiveOnboardDefs().find((o) => o.id === z.id);
-      if (z.id === 'onboard_wireless') {
-        const d7 = dipStates.find((d) => d.id === 7);
-        const d8 = dipStates.find((d) => d.id === 8);
-        const blocked = d7?.forcedOff || d8?.forcedOff;
-        const isOn = !blocked && (d7?.on || d8?.on);
+      if (obDef) {
+        const dipIds = getOnboardDipIds(obDef);
+        const dips = dipIds.map((id) => dipStates.find((d) => d.id === id)).filter((d): d is DipSwitchState => Boolean(d));
+        const blockedDip = dips.find((d) => d.forcedOff);
+        const blocked = Boolean(blockedDip);
+        const isOn = dips.length ? (!blocked && dips.some((d) => d.on)) : Boolean(state.onboard[obDef.id]);
         const status = blocked
-          ? escapeHtml(t('onboard.wirelessBlocked'))
+          ? escapeHtml(obDef.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: tOnboard(obDef, 'name'), reason: blockedDip?.reason || '' }))
           : `<span class="tip-accent">${escapeHtml(isOn ? t('onboard.pcbClickDisable') : t('onboard.pcbClickEnable'))}</span>`;
-        appBus.emit('tooltip:showCustom', { html: `<strong>${escapeHtml(t('onboard.wireless'))}</strong> (S1-7,8 · D6/D7)<br>${status}`, ev: e });
-      } else if (obDef) {
-        const dip = obDef.dip ? dipStates.find((d) => d.id === obDef.dip) : null;
-        const blocked = dip && dip.forcedOff;
-        const isOn = dip ? dip.on : !!state.onboard[obDef.id];
-        const status = blocked
-          ? escapeHtml(t('onboard.disabledReason', { name: tOnboard(obDef, 'name'), reason: dip.reason }))
-          : `<span class="tip-accent">${escapeHtml(isOn ? t('onboard.pcbClickDisable') : t('onboard.pcbClickEnable'))}</span>`;
-        appBus.emit('tooltip:showCustom', { html: `<strong>${escapeHtml(tOnboard(obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo)})<br>${status}`, ev: e });
+        appBus.emit('tooltip:showCustom', { html: `<strong>${escapeHtml(tOnboard(obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}`, ev: e });
       }
     });
     r.addEventListener('mousemove', (e: any) => {
@@ -126,11 +119,13 @@ export function mountBoardSvg(svgText: string): void {
       r.setAttribute('height', String(rect.h));
       r.setAttribute('rx', String(rect.rx ?? 4));
       r.setAttribute('style', `--anchor-accent:${anchor.accent}`);
-      if (anchor.labelKey || anchor.descKey) {
+      if (anchor.labelKey || anchor.descKey || anchor.label || anchor.desc) {
         r.addEventListener('mouseenter', (e: any) => {
           if (state.dragWire || state.dragComp || state.rotateComp) return;
-          const title = anchor.labelKey ? `<strong>${escapeHtml(t(anchor.labelKey))}</strong>` : '';
-          const desc = anchor.descKey ? `${title ? '<br>' : ''}${escapeHtml(t(anchor.descKey))}` : '';
+          const rawTitle = anchor.labelKey ? t(anchor.labelKey) : (anchor.label || '');
+          const rawDesc = anchor.descKey ? t(anchor.descKey) : (anchor.desc || '');
+          const title = rawTitle ? `<strong>${escapeHtml(rawTitle)}</strong>` : '';
+          const desc = rawDesc ? `${title ? '<br>' : ''}${escapeHtml(rawDesc)}` : '';
           appBus.emit('tooltip:showCustom', { html: `${title}${desc}`, ev: e });
         });
         r.addEventListener('mousemove', (e: any) => {
@@ -318,11 +313,10 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
   };
   const board = getActiveBoard();
   for (const ob of getActiveOnboardDefs()) {
-    const dip = ob.dip ? dipById[ob.dip] : null;
-    setObHl(ob.id, dip ? dip.on : Boolean(state.onboard[ob.id]));
-  }
-  if (board.capabilities.hasWirelessSlot) {
-    setObHl('onboard_wireless', Boolean(dipById[7]?.on || dipById[8]?.on));
+    const dipIds = getOnboardDipIds(ob);
+    const dips = dipIds.map((id) => dipById[id]).filter((d): d is DipSwitchState => Boolean(d));
+    const isOn = dips.length ? dips.some((d) => d.on) : Boolean(state.onboard[ob.id]);
+    setObHl(ob.id, isOn);
   }
 
   const hl = boardEl.querySelector<any>('#kcomp-pin-highlights');

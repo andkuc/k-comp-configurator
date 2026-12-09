@@ -2,17 +2,34 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { CodeProfileId } from './codegen';
 
-export type McuArchitecture = 'atmega328p' | 'esp32s3' | 'multi-node';
+export const BOARD_SCHEMA_ID = 'kcomp-board/1' as const;
+export const BOARD_L10N_SCHEMA_ID = 'kcomp-board-l10n/1' as const;
+
+/** Open MCU identifier (e.g. 'atmega328p', 'esp32s3', 'attiny85'). */
+export type McuArchitecture = string;
+
+export interface BoardMcuSpec {
+  id: McuArchitecture;
+  family: string;
+  adcBits: number;
+  adcRefV: number;
+}
+
 export type I2CHeaderPinRole = 'VCC' | 'GND' | 'SCL' | 'SDA';
+export type BoardFlashProtocol = 'stk500v1' | 'esptool' | 'external-programmer' | 'none';
+export type BoardOnboardSelftestRole = 'i2c' | 'led' | 'buzzer' | 'analog' | 'digital-pullup' | 'none';
 
 export interface BoardPin {
   label: string;
   group: string;
   pinNum?: string;
+  /** Optional explicit C/C++ MCU pin expression for codegen & self-test (e.g. "A0", "8", "PB3"). */
+  mcuExpr?: string;
   caps: string[];
   shared?: boolean;
   freeDefault?: boolean;
   blocked?: boolean;
+  blockedShort?: string;
   blockedReason?: string;
   reason?: string;
   onboard?: string;
@@ -35,6 +52,7 @@ export interface DipSwitchSpec {
   id: number;
   pin: string;
   name: string;
+  shortName?: string;
   defaultOn: boolean;
   lockedOn?: boolean;
   onboardId?: string;
@@ -102,6 +120,8 @@ export interface BoardAnchorRect {
 export interface BoardHighlightAnchor {
   id: string;
   accent: string;
+  label?: string;
+  desc?: string;
   labelKey?: string;
   descKey?: string;
   rects: BoardAnchorRect[];
@@ -126,6 +146,33 @@ export interface BoardOnboardPinBinding {
   hardwired?: boolean;
 }
 
+export interface BoardOnboardSignalFlow {
+  dir: 'in' | 'out' | 'bi';
+  steps: string[];
+  note?: string;
+}
+
+export interface BoardOnboardInfoSpec {
+  summary?: string;
+  ideas?: string[];
+  electrical?: string;
+  tips?: string[];
+  signalFlow?: BoardOnboardSignalFlow;
+}
+
+export interface BoardOnboardModeVariant {
+  id: string;
+  label: string;
+  shortLabel: string;
+  labelKey?: string;
+  shortLabelKey?: string;
+  titleKey?: string;
+  sramBytes: number;
+  driverId?: string;
+  isLowMemory?: boolean;
+  code?: Record<string, any>;
+}
+
 export interface BoardOnboardPeripheral {
   id: string;
   name: string;
@@ -134,19 +181,33 @@ export interface BoardOnboardPeripheral {
   defaultEnabled?: boolean;
   hardwired?: boolean;
   sram: number;
-  sramPaged?: number;
-  modeToggle?: boolean;
   dip?: number | null;
+  dipIds?: number[];
   accent?: string;
   currentMa?: number;
   i2cAddr?: string;
+  driverId?: string;
+  selftestRole?: BoardOnboardSelftestRole;
   conflictPins?: string[];
   conflictWarningKey?: string;
   pins?: BoardOnboardPinBinding[];
   isWifiRadio?: boolean;
+  isWirelessSlot?: boolean;
+  modeVariants?: BoardOnboardModeVariant[];
+  info?: BoardOnboardInfoSpec;
   code?: Record<string, any>;
-  codeFull?: Record<string, any>;
-  codePaged?: Record<string, any>;
+}
+
+export interface BoardDeadmanPinSpec {
+  boardPinId: string;
+  mcuPinExpr?: string;
+  label: string;
+  activeLow?: boolean;
+  dipId?: number;
+}
+
+export interface BoardSelfTestConfig {
+  deadmanPin?: BoardDeadmanPinSpec;
 }
 
 /** Optional mechanical geometry (in mm) for 2-layer plug-in shield PCB design & Gerber export */
@@ -190,7 +251,7 @@ export interface BoardMechanicalSpec {
 }
 
 export interface BoardElectricalSpec {
-  logicVoltage: 5 | 3.3;
+  logicVoltage: 5 | 3.3 | 1.8;
   sramBytes: number;
   sramBaseOverheadBytes: number;
   flashBytes: number;
@@ -210,6 +271,8 @@ export interface BoardCapabilitiesSpec {
   hasWirelessSlot: boolean;
   hasOnboardPeripherals: boolean;
   hasWifi?: boolean;
+  /** Defaults to true when omitted; set false on standalone onboard-only boards (e.g. TinyArcBuddy). */
+  supportsExternalModules?: boolean;
 }
 
 export interface BoardPowerPinPriority {
@@ -231,32 +294,30 @@ export interface BoardFlashOffsetPreset {
   offset: number;
 }
 
-/** Declarative browser-flashing profile per board (zero hardcoded board switches in flash services). */
+/** Declarative browser-flashing / external-programmer profile per board. */
 export interface BoardFlashProfile {
-  protocol: 'stk500v1' | 'esptool' | 'none';
+  protocol: BoardFlashProtocol;
   uploadBaud: number;
-  /** Optional fallback bootloader baud rates probed if primary uploadBaud fails sync (e.g. [57600] for AVR). */
   fallbackUploadBauds?: ReadonlyArray<number>;
   flashSizeBytes: number;
   pageSizeBytes?: number;
   defaultAppOffset?: number;
-  /** Expected target chip family prefix for ROM bootloader verification (e.g. 'ESP32-S3'). */
   chipFamily?: string;
-  /** Expected 3-byte MCU signature (e.g. ATmega328P: [0x1e, 0x95, 0x0f]). */
   signature?: readonly [number, number, number];
-  /** Ordered cascade of reset strategies before bootloader sync. */
   resetChain: ReadonlyArray<BoardResetStrategyId>;
-  /** Optional DIP switch ID that physically gates auto-reset (e.g. K-Comp V2 S1-1). */
   autoResetDipSwitchId?: number;
   usbFilters?: ReadonlyArray<BoardUsbFilter>;
-  /** Optional selectable flash offset presets for single-binary uploads (e.g. 0x10000 App vs 0x0 Merged). */
   flashOffsetPresets?: ReadonlyArray<BoardFlashOffsetPreset>;
   acceptedFileExtensions: ReadonlyArray<string>;
   supportsVerify: boolean;
+  /** Human-readable programmer label when protocol === 'external-programmer' (e.g. 'USBasp (ISP)'). */
+  programmerName?: string;
+  /** CLI command template when protocol === 'external-programmer' (supports `{file}` placeholder). */
+  cliHint?: string;
 }
 
 export interface BoardTargetMeta {
-  flashProtocol: 'stk500v1' | 'esptool' | 'none';
+  flashProtocol: BoardFlashProtocol;
   defaultBaud: number;
 }
 
@@ -265,12 +326,63 @@ export interface BoardMcuResourcesSpec {
   readonly timerPwmPins?: Readonly<Record<string, ReadonlyArray<string>>>;
 }
 
+export interface BoardCompileEspSegment {
+  label: string;
+  offset: number;
+  suffix?: string;
+  filename?: string;
+  optional?: boolean;
+}
+
+export interface BoardCompileSpec {
+  core: string;
+  coreVersion: string;
+  packageIndexUrl?: string;
+  extraCore?: string;
+  extraCoreVersion?: string;
+  toolchainGroup: string;
+  fqbn: string;
+  artifactFormat: 'ihex' | 'esp-segments';
+  outputFilename: string;
+  flashMax: number;
+  ramMax: number;
+  timeoutMs: number;
+  espSegments?: BoardCompileEspSegment[];
+  prewarmSketch: string;
+}
+
+export interface BoardL10nBundle {
+  schema?: typeof BOARD_L10N_SCHEMA_ID;
+  boardId: string;
+  locale: string;
+  name?: string;
+  shortName?: string;
+  dipSwitches?: Record<string, { name?: string; shortName?: string }>;
+  blockedPins?: Record<string, { short?: string; reason?: string }>;
+  onboard?: Record<
+    string,
+    {
+      name?: string;
+      shortName?: string;
+      pinInfo?: string;
+      info?: Partial<BoardOnboardInfoSpec>;
+      modeVariants?: Record<string, { label?: string; shortLabel?: string }>;
+    }
+  >;
+  presets?: Record<string, { name?: string; desc?: string }>;
+}
+
 export interface BoardProfile {
+  schema?: typeof BOARD_SCHEMA_ID;
   id: string;
   name: string;
   shortName: string;
   badge: string;
-  mcu: McuArchitecture;
+  author: string;
+  license: string;
+  aliases?: string[];
+  mcu: BoardMcuSpec;
+  svgFile?: string;
   svgAsset: string;
   viewBox: { width: number; height: number };
   canvasPlacement: BoardCanvasPlacement;
@@ -287,10 +399,13 @@ export interface BoardProfile {
   onboardZones?: BoardOnboardZone[];
   boardAnchors?: BoardHighlightAnchor[];
   onboardPeripherals: BoardOnboardPeripheral[];
+  selftest?: BoardSelfTestConfig;
   defaultCodeProfile: CodeProfileId;
   supportedCodeProfiles: CodeProfileId[];
+  defaultDriverPackId?: string;
   targetMeta?: BoardTargetMeta;
   flashProfile?: BoardFlashProfile;
+  compile?: BoardCompileSpec;
   mechanical?: BoardMechanicalSpec;
   pins: Record<string, BoardPin>;
 }

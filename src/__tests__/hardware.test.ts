@@ -30,7 +30,7 @@ function resetWorkbenchState() {
   initI18n();
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
-  state.codeProfile = 'kcomp-avr';
+  state.codeProfile = 'board-driver-cpp';
   state.catalog = CATALOG;
   state.active = [];
   state.placedEntries = [];
@@ -39,7 +39,7 @@ function resetWorkbenchState() {
   state.powerRailMode = 'smart';
   state.focusedId = null;
   state.nextInst = 1;
-  state.oledPaged = false;
+  state.onboardVariants = {};
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) {
     state.onboard[ob.id] = false;
@@ -216,12 +216,12 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(empty.total).toBe(2048);
 
     state.onboard.onboard_oled = true;
-    state.oledPaged = false;
+    state.onboardVariants = {};
     const fullOled = computeSramBreakdown();
     // Real audited K-Comp v2 kcomp_oled.h SRAM (1030 B = 1024 B framebuffer + 6 B state)
     expect(fullOled.used).toBe(210 + 1030);
 
-    state.oledPaged = true;
+    state.onboardVariants.onboard_oled = 'paged';
     const pagedOled = computeSramBreakdown();
     // Real audited K-Comp v2 kcomp_oled_paged.h SRAM (136 B = 128 B page buffer + 8 B state)
     expect(pagedOled.used).toBe(210 + 136);

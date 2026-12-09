@@ -14,15 +14,17 @@ const SEMVER_RE = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
 const LOCALE_RE = /^[a-z]{2}(?:-[A-Z]{2})?$/;
 
 const VALID_CODE_PROFILES = new Set([
+  'board-driver-cpp',
   'kcomp-avr',
   'generic-scaffold',
+  'micropython-esp32',
   'kcomp-portable',
   'oss-standard',
   'bare-metal',
   'python-node'
 ]);
 const VALID_LANGUAGES = new Set(['c', 'cpp', 'python', 'asm']);
-const VALID_MCUS = new Set(['atmega328p', 'esp32s3', 'multi-node']);
+const MCU_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const VALID_COMPATS = new Set(['verified', 'portable-untested', 'avr-only', 'unsupported']);
 const VALID_MULTI_MODES = new Set(['singleton', 'multi-pin', 'multi-address', 'multi-bus', 'unlimited']);
 const VALID_PHASES = new Set(['init', 'update', 'read', 'act', 'config', 'callback']);
@@ -165,7 +167,7 @@ export function validateDriverPackCore(
     errors.push('supportedMcus: must be a non-empty array of unique MCU architectures');
   } else {
     for (const mcu of input.supportedMcus) {
-      if (!VALID_MCUS.has(mcu)) errors.push(`supportedMcus: unknown MCU "${mcu}"`);
+      if (!MCU_ID_RE.test(mcu)) errors.push(`supportedMcus: invalid MCU "${mcu}"`);
     }
   }
 
@@ -203,7 +205,7 @@ export function validateDriverPackCore(
       errors.push(`${dLabel}.targets: must be a non-empty array of unique MCU targets`);
     } else {
       for (const mcu of d.targets) {
-        if (!VALID_MCUS.has(mcu)) errors.push(`${dLabel}.targets: unknown MCU "${mcu}"`);
+        if (!MCU_ID_RE.test(mcu)) errors.push(`${dLabel}.targets: invalid MCU "${mcu}"`);
       }
     }
 
@@ -211,7 +213,7 @@ export function validateDriverPackCore(
       errors.push(`${dLabel}.compatByMcu: must be an object`);
     } else {
       for (const [mcu, compat] of Object.entries(d.compatByMcu)) {
-        if (!VALID_MCUS.has(mcu)) errors.push(`${dLabel}.compatByMcu.${mcu}: unknown MCU`);
+        if (!MCU_ID_RE.test(mcu)) errors.push(`${dLabel}.compatByMcu.${mcu}: invalid MCU`);
         if (typeof compat !== 'string' || !VALID_COMPATS.has(compat)) {
           errors.push(`${dLabel}.compatByMcu.${mcu}: invalid compatibility status`);
         }

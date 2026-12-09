@@ -28,12 +28,15 @@ export function getExternalPinClaims(
 ): Record<string, PinClaim> {
   const board = getActiveBoard();
   const claims: Record<string, PinClaim> = {};
+  const wirelessOb = board.onboardPeripherals.find((o) => o.isWirelessSlot);
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
-    if (def.onboardWirelessSlot && board.capabilities.hasWirelessSlot) {
-      claims['D6'] = { instanceId: inst.instanceId, compName: def.name, compPinId: 'TX' };
-      claims['D7'] = { instanceId: inst.instanceId, compName: def.name, compPinId: 'RX' };
+    if (def.onboardWirelessSlot && wirelessOb?.pins?.length) {
+      for (const wp of wirelessOb.pins) {
+        const compPinId = wp.roleSuffix === 'RX' ? 'TX' : wp.roleSuffix === 'TX' ? 'RX' : (wp.roleSuffix || wp.pinId);
+        claims[wp.pinId] = { instanceId: inst.instanceId, compName: def.name, compPinId };
+      }
     }
     for (const [cpId, bpId] of Object.entries(inst.pinMap || {})) {
       if (!bpId) continue;
@@ -50,28 +53,21 @@ export function getExternalPinClaims(
 export function getOnboardPinUsage(): Record<string, OnboardPinUsageEntry> {
   const board = getActiveBoard();
   const used: Record<string, OnboardPinUsageEntry> = {};
+  const hasWirelessComp = state.active.some((i) => getCompDef(i.compId)?.onboardWirelessSlot);
 
   for (const ob of (board.onboardPeripherals || [])) {
-    if (!state.onboard[ob.id]) continue;
+    const isSlotLocked = Boolean(ob.isWirelessSlot && hasWirelessComp);
+    if (!state.onboard[ob.id] && !isSlotLocked) continue;
     const baseName = tOnboard(ob, 'name');
     for (const p of (ob.pins || [])) {
-      const label = p.roleLabel || (p.roleSuffix ? `${baseName} ${p.roleSuffix}` : baseName);
+      const label = p.roleSuffix ? `${baseName} ${p.roleSuffix}` : (p.roleLabel || baseName);
       used[p.pinId] = {
         onboardId: ob.id,
         name: label,
         dip: p.dip ?? ob.dip ?? null,
         color: ob.accent || '#38bdf8',
-        hardwired: Boolean(p.hardwired ?? ob.hardwired)
+        ...(isSlotLocked ? { lockedBySlot: true } : { hardwired: Boolean(p.hardwired ?? ob.hardwired) })
       };
-    }
-  }
-
-  if (board.capabilities.hasWirelessSlot) {
-    const hasWirelessComp = state.active.some((i) => getCompDef(i.compId)?.onboardWirelessSlot);
-    if (state.onboard.onboard_wireless || hasWirelessComp) {
-      const wl = t('onboard.wireless');
-      used['D6'] = { onboardId: 'onboard_wireless', name: `${wl} RX`, dip: 7, color: '#c084fc', lockedBySlot: hasWirelessComp };
-      used['D7'] = { onboardId: 'onboard_wireless', name: `${wl} TX`, dip: 8, color: '#c084fc', lockedBySlot: hasWirelessComp };
     }
   }
 
@@ -335,9 +331,10 @@ export function getSuitableBoardPins(
     });
   }
 
-  // On ATmega328P, auto-deprioritize Timer1 (~D9/~D10) or Timer2 (~D3/~D11) PWM pins when that timer is busy
+  // On AVR boards with Timer1/Timer2 PWM maps, auto-deprioritize PWM pins on busy hardware timers
   const avrAvoidPwmPins = new Set<string>();
-  if (board.mcu === 'atmega328p' && pinSpec.role === 'PWM') {
+  const timerPins = board.mcuResources?.timerPwmPins;
+  if (board.mcu.family === 'avr' && timerPins && pinSpec.role === 'PWM') {
     const isServoOrIrTx = Boolean(compDef && (compDef.id === 'sg90-180' || compDef.id === 'sg90-360' || compDef.id === 'hcsr04-sg90' || compDef.id === 'ir-tx'));
     if (!isServoOrIrTx) {
       const hasTimer1Owner = state.active.some((i) =>
@@ -345,12 +342,10 @@ export function getSuitableBoardPins(
         (i.compId === 'sg90-180' || i.compId === 'sg90-360' || i.compId === 'hcsr04-sg90' || i.compId === 'rf433-tx' || i.compId === 'rf433-rx')
       );
       if (hasTimer1Owner) {
-        avrAvoidPwmPins.add('D9');
-        avrAvoidPwmPins.add('D10');
+        for (const p of timerPins.timer1 || []) avrAvoidPwmPins.add(p);
       }
       if (state.onboard.onboard_buzzer) {
-        avrAvoidPwmPins.add('D3');
-        avrAvoidPwmPins.add('D11');
+        for (const p of timerPins.timer2 || []) avrAvoidPwmPins.add(p);
       }
     }
   }

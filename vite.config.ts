@@ -136,10 +136,16 @@ export default defineConfig(({ mode }) => {
             if (guideMatch) {
               return guideMatch[1] === 'en' ? 'chunk-catalog-data' : `chunk-module-guides-${guideMatch[1]}`;
             }
+            const boardL10nMatch = norm.match(/\/src\/boards\/[^/]+\/l10n\.([a-z]{2})\.json$/);
+            if (boardL10nMatch) {
+              return `chunk-i18n-${boardL10nMatch[1]}`;
+            }
+            if (norm.includes('/src/boards/') && (norm.endsWith('/board.json') || norm.endsWith('/presets.json'))) {
+              return 'chunk-boards-data';
+            }
             if (
               (norm.includes('/catalog/modules/') && (norm.endsWith('/module.json') || norm.includes('/module.svg'))) ||
-              norm.includes('/catalog/presets.json') ||
-              norm.includes('/src/catalog/packs/kcomp-avr-v2/pack-core.json')
+              /\/src\/catalog\/packs\/[^/]+\/pack-core\.json$/.test(norm)
             ) {
               return 'chunk-catalog-data';
             }

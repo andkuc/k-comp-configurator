@@ -343,7 +343,7 @@ export function buildSimulatorContextFromBoard(
     boardId: board.id,
     boardName: board.name,
     boardShortName: board.shortName,
-    mcu: board.mcu,
+    mcu: board.mcu.id,
     activeCompIds: [...activeCompIds],
     onboardIds: Object.entries(onboardMap).filter(([, on]) => Boolean(on)).map(([id]) => id),
     ...(extras?.expectedI2cAddrs ? { expectedI2cAddrs: [...extras.expectedI2cAddrs] } : {}),

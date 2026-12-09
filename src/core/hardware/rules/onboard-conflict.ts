@@ -11,10 +11,15 @@ export const wirelessSlotRule: HardwareConstraintRule = {
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     const wirelessInsts = ctx.active.filter((i) => getCompDef(i.compId)?.onboardWirelessSlot);
     if (wirelessInsts.length <= 1) return [];
+    const wirelessObId = ctx.board.onboardPeripherals.find((o) => o.isWirelessSlot)?.id;
     return [{
       critical: true,
       text: t('warn.wirelessConflict'),
-      target: { instanceId: wirelessInsts[1].instanceId, onboardId: 'onboard_wireless', panIfOffscreen: true }
+      target: {
+        instanceId: wirelessInsts[1].instanceId,
+        ...(wirelessObId ? { onboardId: wirelessObId } : {}),
+        panIfOffscreen: true
+      }
     }];
   }
 };

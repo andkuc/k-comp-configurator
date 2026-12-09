@@ -208,7 +208,10 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
   const i2cExtNames = state.active
     .filter((i) => getCompDef(i.compId)?.interface === 'I2C')
     .map((i) => getDisplayLabel(getCompDef(i.compId)));
-  const i2cUsers = [...(state.onboard.onboard_oled ? ['OLED'] : []), ...i2cExtNames];
+  const i2cOnboardNames = getActiveBoard().onboardPeripherals
+    .filter((o) => Boolean(o.i2cAddr && state.onboard[o.id]))
+    .map((o) => o.shortName || o.name);
+  const i2cUsers = [...i2cOnboardNames, ...i2cExtNames];
   const i2cSummary = i2cUsers.length
     ? t('inspector.i2cBusUsed', { count: i2cUsers.length, list: `${i2cUsers.slice(0, 2).join(', ')}${i2cUsers.length > 2 ? '…' : ''}` })
     : t('inspector.i2cBusFree');

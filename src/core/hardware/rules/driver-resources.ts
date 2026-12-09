@@ -151,7 +151,7 @@ export const driverResourcesRule: HardwareConstraintRule = {
     for (const timerId of claimedTimers.keys()) {
       for (const pin of timerPwmPins[timerId] || []) allBlockedTimerPins.add(pin);
     }
-    if (ctx.board.mcu === 'atmega328p' && ctx.onboard.onboard_buzzer) {
+    if (ctx.board.mcu.family === 'avr' && ctx.onboard.onboard_buzzer) {
       for (const pin of timerPwmPins.timer2 || []) allBlockedTimerPins.add(pin);
     }
 
@@ -201,7 +201,7 @@ export const driverResourcesRule: HardwareConstraintRule = {
     for (const hit of activeHits) {
       if (!hit.instance || !hit.driver.pinConstraints.length) continue;
       for (const constraint of hit.driver.pinConstraints) {
-        const forbidden = constraint.forbiddenPinsByMcu?.[ctx.board.mcu];
+        const forbidden = constraint.forbiddenPinsByMcu?.[ctx.board.mcu.id];
         if (!forbidden?.length) continue;
         const forbiddenSet = new Set(forbidden);
 

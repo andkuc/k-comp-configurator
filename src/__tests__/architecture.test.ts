@@ -197,7 +197,7 @@ describe('Declarative Pluggable Hardware Constraint Rules (v0.3.3)', () => {
 
     const customAvrRule: HardwareConstraintRule = {
       id: 'custom-avr-only-rule',
-      appliesTo: (b) => b.mcu === 'atmega328p',
+      appliesTo: (b) => b.mcu.id === 'atmega328p',
       evaluate: () => [{ critical: false, advisory: true, text: 'AVR custom advisory' }]
     };
 
@@ -800,7 +800,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
 
     // 4. DOM mount + setHwHover highlights primary & secondary anchor rects on ESP32-S3 and clears cleanly
     document.body.innerHTML = '<svg id="masterSvg"><g id="boardMount"></g></svg>';
-    const espSvg = readFileSync(resolve(process.cwd(), 'public/assets/esp32-s3-devkit.svg'), 'utf-8');
+    const espSvg = readFileSync(resolve(process.cwd(), 'src/boards/esp32-s3-devkit/board.svg'), 'utf-8');
     mountBoardSvg(espSvg);
     const anchors = document.querySelectorAll(`[data-board-anchor="${BOARD_USB_SERIAL_ANCHOR_ID}"]`);
     expect(anchors.length).toBe(2);
@@ -828,7 +828,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     // 1. K-Comp V2: Onboard tab lists all 9 onboard peripherals (8 + wireless) and onboard pills include tiny i buttons
     resetArchEnv('kcomp-v2');
     mountDom();
-    const k2Svg = readFileSync(resolve(process.cwd(), 'public/assets/kcomp-v2.svg'), 'utf-8');
+    const k2Svg = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
     mountBoardSvg(k2Svg);
     state.category = 'Onboard';
     state.search = '';
@@ -860,7 +860,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal with cropped board SVG
     resetArchEnv('esp32-s3-devkit');
     mountDom();
-    const espSvg = readFileSync(resolve(process.cwd(), 'public/assets/esp32-s3-devkit.svg'), 'utf-8');
+    const espSvg = readFileSync(resolve(process.cwd(), 'src/boards/esp32-s3-devkit/board.svg'), 'utf-8');
     mountBoardSvg(espSvg);
     state.category = 'All';
     state.search = 'wi-fi';
@@ -1057,7 +1057,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
       if (api) expect(api.classList.contains('hidden'), `${def.id} API collapsed`).toBe(true);
     }
 
-    const k2ObIds = [...KCOMP_V2_BOARD.onboardPeripherals.map((o) => o.id), 'onboard_wireless'];
+    const k2ObIds = KCOMP_V2_BOARD.onboardPeripherals.map((o) => o.id);
     for (const obId of k2ObIds) {
       openComponentInfo(obId);
       const b = document.querySelector<HTMLElement>('#infoModalBody')!;
@@ -1129,7 +1129,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     resetArchEnv('kcomp-v2');
     document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
-    const k2Svg43 = readFileSync(resolve(process.cwd(), 'public/assets/kcomp-v2.svg'), 'utf-8');
+    const k2Svg43 = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
     mountBoardSvg(k2Svg43);
     state.onboard.onboard_oled = true;
     state.onboard.onboard_led = true;

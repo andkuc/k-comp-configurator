@@ -2,30 +2,59 @@
 
 Use this guide when adding a new development board (e.g., an ESP32 board) or integrating an external standalone board repository (such as `andkuc/TinyArcBuddy` or future `k-comp-esp32`).
 
-## Two Board Origins, One Goal
+## Two Board Origins, One Contract (`kcomp-board/1`)
 
 - **Native Dev Boards** *(e.g., ESP32-S3 DevKitC-1, standard ESP32 boards)* live directly under `src/boards/<boardId>/`.
 - **Standalone Board Repos** *(e.g., `andkuc/k-comp`, `andkuc/TinyArcBuddy`)* stay 100% self-contained in their own repos (schematics, PCB, board package, library) and export a lightweight schema-validated `configurator/` bundle synced into `src/boards/<boardId>/` + `src/catalog/packs/<packId>/`.
 
-## Current Workflow (Before `#47`–`#48` Consolidation)
+Both use the **exact same 1-folder format** (`docs/schemas/board-v1.schema.json`), auto-discovered by Vite `import.meta.glob` in `src/boards/index.ts` — **0 Core, UI, i18n, or Dockerfile edits required**.
 
-1. **Board graphic:** Create an Inkscape-safe SVG at `public/assets/<boardId>.svg` (zero `<filter>`, zero forbidden brand/bus strings, clear pin coordinates).
-2. **Board profile:** Create `src/boards/<boardId>/pinmap.ts` implementing `BoardProfile` (`src/types/board.ts`):
-   - `electrical` (logic voltage, SRAM/Flash/USB current limits), `capabilities`, `pins` (with exact SVG `x`/`y` coordinates and capabilities), `powerPinPriority`, `i2cHeaders`, `onboardPeripherals` & `onboardZones`, `boardAnchors`, `flashProfile`, `mechanical` (mm geometry for Shield PCB).
-3. **Register the board:** Export and add it to `BOARDS` in `src/boards/index.ts`.
-4. **Add MCU / Flasher / Profile hooks if new:**
-   - Check `McuArchitecture` & `BoardFlashProfile` in `src/types/board.ts`.
-   - Check `src/core/selftest.ts`, `src/core/code-profiles.ts`, and `src/ui/modals/onboard-info.ts` for any board- or MCU-specific assumptions.
-5. **Add compile target (optional, for Build & Verify):**
-   - Add the board entry to `server/compile-service/boards.json` and install the required board package in `server/compile-service/Dockerfile`.
-6. **Verify everything:**
+## Folder Layout (`src/boards/<boardId>/`)
+
+```text
+src/boards/<boardId>/
+├── board.json          # Canonical kcomp-board/1 contract (+ $schema, mandatory author + SPDX license)
+├── board.svg           # Inkscape-safe PCB SVG (loaded directly via Vite ?url — zero public/assets/ copy)
+├── presets.json        # Optional board-specific starter presets
+├── l10n.de.json        # Optional German board strings (automatic EN fallback from board.json)
+└── l10n.sq.json        # Optional Albanian board strings (automatic EN fallback from board.json)
+```
+
+## Steps to Add or Update a Board
+
+1. **Create `src/boards/<boardId>/board.svg`:** Inkscape-safe SVG (zero `<filter>`, zero `<script>`/`on*=`/`javascript:`, zero forbidden brand/bus strings; visible pins `.kcomp-pin[data-pin]` and hit targets `.kcomp-pin-hit[data-pin]` matching `board.json` `pins`).
+2. **Create `src/boards/<boardId>/board.json`:** Reference `"$schema": "../../../docs/schemas/board-v1.schema.json"` and `"schema": "kcomp-board/1"` for live editor validation:
+   - Mandatory metadata: `id`, `name`, `shortName`, `badge`, `author`, `license` (SPDX), optional `aliases[]` (for `?board=<alias>` URL resolution).
+   - Open MCU descriptor: `mcu: { id, family, adcBits, adcRefV }` plus optional per-pin `mcuExpr` (no closed MCU enum).
+   - Electrical & capabilities: `electrical`, `capabilities` (set `supportsExternalModules: false` for onboard-only boards like `TinyArcBuddy`), `mcuResources`, `powerPinPriority`, `i2cHeaders`, `dipSwitches`, `onboardZones`, `boardAnchors`.
+   - Self-describing `onboardPeripherals[]`: declare `driverId`, `selftestRole`, optional `dipIds[]`, optional `modeVariants[]` (generalizing multi-mode peripherals like OLED Full/Paged), and 5-field `info` (`summary`, `ideas`, `electrical`, `tips`, `signalFlow`).
+   - Code & flash profiles: `defaultCodeProfile` (e.g., `"board-driver-cpp"` or `"generic-scaffold"`), `supportedCodeProfiles`, optional `defaultDriverPackId`, `flashProfile`:
+     - Browser serial flashing (`"stk500v1"` / `"esptool"`), OR
+     - **External programmer** (`"external-programmer"` with `programmerName`, e.g., `"USBasp (ISP)"`, and `cliHint`, e.g., `"avrdude -c usbasp -p t85 -U flash:w:{file}:i"`) so the Device Workspace cleanly offers **Build & Download** + copyable CLI command.
+   - Optional `compile` block: `core`, `coreVersion`, `packageIndexUrl`, `toolchainGroup`, `fqbn`, `artifactFormat`, `outputFilename`, `flashMax`, `ramMax`, `timeoutMs`, `espSegments?`, `prewarmSketch`.
+   - `mechanical` geometry in mm (for Shield PCB v1) and `pins`.
+3. **Optional `presets.json` and `l10n.<lang>.json`:** Add starter presets (`onboardVariants` instead of board-specific flags) and localized DIP/onboard/blocked-pin/preset overrides (`schema: "kcomp-board-l10n/1"`). Missing translations automatically fall back to English in `board.json`.
+4. **Sync compile-server manifest (zero Dockerfile edits):**
+   ```bash
+   npm run boards:sync-server
+   ```
+   This regenerates `server/compile-service/boards.json` including its deduplicated `toolchains[]` array consumed by `server/compile-service/install-toolchains.mjs`.
+5. **Verify everything:**
    ```bash
    npm run check
    ```
 
-## Target Workflow (After `#47`–`#48` — 1-Folder `board-v1` Contract)
+## Syncing an External Standalone Board Repository (e.g., `TinyArcBuddy`)
 
-Once `#47` and `#48` complete, adding a board requires **zero Core, UI, i18n, or Dockerfile edits**:
-- **Native Dev Board:** Create `src/boards/<boardId>/board.json` (`$schema` gives live VS Code validation), `board.svg`, and optional `presets.json` / `l10n.<lang>.json` -> run `npm run boards:sync-server && npm run check`.
-- **External Repo (e.g., TinyArcBuddy):** Maintain hardware, library, and `configurator/` export inside the board repo -> tag a release -> run `npm run sync -- --source <name> --ref <tag>` (or `--local ../<repo>`) -> run `npm run check`.
-- **External Programmers (e.g., TinyArcBuddy USBasp):** Set `flashProfile.protocol: "external-programmer"` with `programmerName` and `cliHint` so the Device workspace offers clean `.hex` download + copyable flash command.
+1. Export `configurator/{board.json, board.svg, presets.json?, l10n.<lang>.json?, pack/{pack-core.json, pack-l10n.en.json}}` inside the board repository.
+2. Add or enable the entry in [`sync-sources.json`](../../sync-sources.json) and sync:
+   ```bash
+   npm run sync -- --source tiny-arc-buddy --local ../TinyArcBuddy
+   # or from a tagged release:
+   npm run sync -- --source tiny-arc-buddy --ref v1.0.0
+   ```
+3. Verify zero Core/Dockerfile drift and run the optional compile smoke check:
+   ```bash
+   npm run check
+   npm run verify:compile-smoke -- --board tiny-arc-buddy
+   ```

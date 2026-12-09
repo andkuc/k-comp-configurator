@@ -14,7 +14,7 @@ import {
   getExternalPinClaims,
   toggleOnboardComponent
 } from '../../core/hardware';
-import { getActiveBoard } from '../../boards';
+import { boardSupportsExternalModules, getActiveBoard, getOnboardDipIds } from '../../boards';
 import { getModuleGuide } from '../../catalog';
 import { getLocale, t, tComp, tCategory, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
@@ -34,7 +34,8 @@ export function hasBoardOnboardEquivalent(comp: ComponentDef): boolean {
 export function renderCategoryTabs(): void {
   const field: 'topic' | 'category' = state.groupMode === 'topic' ? 'topic' : 'category';
   const order = field === 'topic' ? PREFERRED_TOPIC_ORDER : PREFERRED_BUS_ORDER;
-  const components = state.catalog?.components || [];
+  const supportsExternal = boardSupportsExternalModules(getActiveBoard());
+  const components = supportsExternal ? (state.catalog?.components || []) : [];
   const rawCats = [...new Set(components.map((c) => c[field]).filter((v): v is string => Boolean(v)))].sort((a, b) => {
     const ia = order.indexOf(a);
     const ib = order.indexOf(b);
@@ -42,9 +43,11 @@ export function renderCategoryTabs(): void {
     const rb = ib === -1 ? order.length : ib;
     return ra !== rb ? ra - rb : a.localeCompare(b);
   });
-  const hasOnboard = getActiveOnboardDefs().length > 0 || Boolean(getActiveBoard().capabilities.hasWirelessSlot);
-  const cats = hasOnboard ? ['All', ONBOARD_CATEGORY, ...rawCats] : ['All', ...rawCats];
-  if (!cats.includes(state.category)) state.category = 'All';
+  const hasOnboard = getActiveOnboardDefs().length > 0;
+  const cats = !supportsExternal && hasOnboard
+    ? [ONBOARD_CATEGORY]
+    : (hasOnboard ? ['All', ONBOARD_CATEGORY, ...rawCats] : ['All', ...rawCats]);
+  if (!cats.includes(state.category)) state.category = cats[0] || 'All';
 
   document.querySelectorAll<HTMLElement>('.grp-mode-btn').forEach((b) => {
     const isActive = b.dataset.groupMode === state.groupMode;
@@ -88,8 +91,7 @@ export function shortInterfaceLabel(iface: string): string {
 function renderOnboardCatalogItemsHtml(query: string): string {
   const board = getActiveBoard();
   const obDefs = getActiveOnboardDefs();
-  const hasWireless = Boolean(board.capabilities.hasWirelessSlot);
-  if (!obDefs.length && !hasWireless) return '';
+  if (!obDefs.length) return '';
 
   const dipStates = computeDipStates();
   const dipById: Record<number, (typeof dipStates)[number]> = {};
@@ -109,21 +111,24 @@ function renderOnboardCatalogItemsHtml(query: string): string {
   }
 
   const entries: ObCardEntry[] = obDefs.map((ob) => {
-    const dip = ob.dip ? (dipById[ob.dip] || null) : null;
+    const dipIds = getOnboardDipIds(ob);
+    const dips = dipIds.map((id) => dipById[id]).filter((d): d is (typeof dipStates)[number] => Boolean(d));
     const claimedPin = Array.isArray(ob.pins) ? ob.pins.find((p) => Boolean(extClaims[p.pinId])) : null;
-    const extBlocked = Boolean((dip && dip.forcedOff) || claimedPin);
-    const isOn = dip ? dip.on : (!extBlocked && Boolean(state.onboard[ob.id]));
+    const extBlocked = Boolean(dips.some((d) => d.forcedOff) || (!dips.length && claimedPin));
+    const isOn = dips.length ? (!extBlocked && dips.some((d) => d.on)) : (!extBlocked && Boolean(state.onboard[ob.id]));
     const obName = tOnboard(ob, 'name');
     const obShort = tOnboard(ob, 'shortName') || obName;
-    const tag = ob.dip ? `S1-${ob.dip}` : (ob.pinInfo || '').split(' ')[0];
-    const blockReason = dip?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
+    const tag = dipIds.length ? `S1-${dipIds.join(',')}` : (ob.pinInfo || '').split(' ')[0];
+    const blockReason = dips.find((d) => d.forcedOff)?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
     const title = extBlocked
-      ? t('onboard.disabledReason', { name: obName, reason: blockReason })
-      : t('onboard.toggleTitle', {
-          name: obName,
-          pinInfo: ob.pinInfo || '',
-          action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable')
-        });
+      ? (ob.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: obName, reason: blockReason }))
+      : (ob.isWirelessSlot
+          ? t('onboard.wirelessTitle')
+          : t('onboard.toggleTitle', {
+              name: obName,
+              pinInfo: ob.pinInfo || '',
+              action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable')
+            }));
     return {
       id: ob.id,
       name: obName,
@@ -133,26 +138,9 @@ function renderOnboardCatalogItemsHtml(query: string): string {
       isOn,
       extBlocked,
       title,
-      searchBlob: `onboard ${ob.id} ${ob.name} ${obName} ${obShort} ${ob.pinInfo || ''} ${tag}`.toLowerCase()
+      searchBlob: `onboard ${ob.id} ${ob.name} ${obName} ${obShort} ${ob.pinInfo || ''} ${tag} ${ob.info?.summary || ''}`.toLowerCase()
     };
   });
-
-  if (hasWireless) {
-    const wForcedOff = Boolean(dipById[7]?.forcedOff || dipById[8]?.forcedOff);
-    const wActive = !wForcedOff && Boolean(dipById[7]?.on || dipById[8]?.on);
-    const wName = t('onboard.wireless');
-    entries.push({
-      id: 'onboard_wireless',
-      name: wName,
-      pinInfo: 'HC-05 / ESP-01 · D6/D7',
-      tag: wForcedOff ? 'EXT' : 'S1-7,8',
-      accent: '#c084fc',
-      isOn: wActive,
-      extBlocked: wForcedOff,
-      title: wForcedOff ? t('onboard.wirelessBlocked') : t('onboard.wirelessTitle'),
-      searchBlob: `onboard onboard_wireless wireless funk bluetooth wifi hc-05 esp-01 d6 d7 s1-7 s1-8 ${wName}`.toLowerCase()
-    });
-  }
 
   const filtered = query ? entries.filter((e) => e.searchBlob.includes(query)) : entries;
   return filtered.map((e) => {
@@ -190,7 +178,8 @@ export function renderCatalogList(): void {
   const onboardHtml = showOnboard ? renderOnboardCatalogItemsHtml(q) : '';
 
   const isBeginner = settingsStore.getPreset() === 'beginner';
-  const components = state.catalog?.components || [];
+  const supportsExternal = boardSupportsExternalModules(getActiveBoard());
+  const components = supportsExternal ? (state.catalog?.components || []) : [];
   const list = state.category === ONBOARD_CATEGORY
     ? []
     : components.filter((c) => {
@@ -263,7 +252,10 @@ export function renderCatalogList(): void {
         </div>
       </div>`;
   }).join('');
-  container.innerHTML = onboardHtml + externalHtml;
+  const onboardOnlyBanner = !supportsExternal
+    ? `<div class="cat-empty-hint">${escapeHtml(t('catalog.onboardOnlyHint'))}</div>`
+    : '';
+  container.innerHTML = onboardOnlyBanner + onboardHtml + externalHtml;
 
   container.querySelectorAll<HTMLElement>('.cat-locate-btn').forEach((btn) => {
     btn.addEventListener('click', (e: MouseEvent) => {

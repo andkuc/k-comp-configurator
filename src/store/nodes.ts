@@ -13,7 +13,7 @@ function cloneNode(node: ProjectNode): ProjectNode {
     carrierId: node.carrierId,
     powerDistribution: node.powerDistribution,
     onboard: { ...node.onboard },
-    oledPaged: Boolean(node.oledPaged),
+    ...(node.onboardVariants && Object.keys(node.onboardVariants).length ? { onboardVariants: { ...node.onboardVariants } } : {}),
     modules: node.modules.map((m) => ({
       ...m,
       pinMap: { ...m.pinMap },
@@ -36,7 +36,6 @@ function createEmptyNode(id: string, boardId: string = DEFAULT_BOARD_ID): Projec
     carrierId: board?.carrier?.defaultEnabled ? board.carrier.id : null,
     powerDistribution: 'smart',
     onboard: {},
-    oledPaged: false,
     modules: [],
     codeBlocks: []
   };

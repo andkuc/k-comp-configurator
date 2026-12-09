@@ -58,8 +58,8 @@ describe('MicroPython Profile Registry & Board Scoping', () => {
     expect(isCompiledCodeProfile('micropython-esp32', ESP32_S3_DEVKIT_BOARD)).toBe(false);
     expect(isCompiledCodeProfile('generic-scaffold', ESP32_S3_DEVKIT_BOARD)).toBe(true);
 
-    // ATmega328P does not run MicroPython -> falls back to kcomp-avr
-    expect(normalizeCodeProfile('micropython-esp32', KCOMP_V2_BOARD)).toBe('kcomp-avr');
+    // ATmega328P does not run MicroPython -> falls back to board-driver-cpp
+    expect(normalizeCodeProfile('micropython-esp32', KCOMP_V2_BOARD)).toBe('board-driver-cpp');
     expect(getSupportedProfiles(KCOMP_V2_BOARD).map((p) => p.id)).not.toContain('micropython-esp32');
 
     // Download filename honors active profile extension

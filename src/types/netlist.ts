@@ -34,7 +34,7 @@ export interface UnconnectedPinRef {
 
 export interface ElectricalNetlist {
   boardId: string;
-  logicVoltage: 5 | 3.3;
+  logicVoltage: 5 | 3.3 | 1.8;
   carrierEnabled: boolean;
   nets: ElectricalNet[];
   unconnectedPins: UnconnectedPinRef[];

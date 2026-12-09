@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARDS, KCOMP_V2_BOARD } from '../boards';
+import { BOARDS, KCOMP_V2_BOARD, listAllPresets, validateBoardJson } from '../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
@@ -144,6 +144,7 @@ describe('Catalog & SVG Asset Integrity', () => {
 
     const allSvgs = [
       ...walkFilesByExt(resolve(PUBLIC_DIR, 'assets'), ['.svg']),
+      ...walkFilesByExt(resolve(process.cwd(), 'src/boards'), ['.svg']),
       ...walkFilesByExt(resolve(process.cwd(), 'catalog/modules'), ['.svg']),
       ...walkFilesByExt(resolve(process.cwd(), 'catalog/accessories'), ['.svg'])
     ];
@@ -156,15 +157,24 @@ describe('Catalog & SVG Asset Integrity', () => {
 });
 
 describe('Board Profiles & Mechanical Geometry Integrity', () => {
-  it('every registered board has an existing Inkscape-safe PCB SVG, valid pin references & mechanical spec in mm', () => {
+  it('every registered board package under src/boards/<id>/ validates against kcomp-board/1, carries author+SPDX, Inkscape-safe board.svg & mechanical spec (#47)', () => {
     const boards = Object.values(BOARDS);
     expect(boards.length).toBeGreaterThanOrEqual(2);
 
     for (const b of boards) {
-      const svgPath = resolve(PUBLIC_DIR, b.svgAsset);
-      expect(existsSync(svgPath), `Missing board SVG: ${b.svgAsset}`).toBe(true);
+      const boardJsonPath = resolve(process.cwd(), 'src/boards', b.id, 'board.json');
+      expect(existsSync(boardJsonPath), `Missing board.json for ${b.id}`).toBe(true);
+      const rawBoard = JSON.parse(readFileSync(boardJsonPath, 'utf-8')) as unknown;
+      const val = validateBoardJson(rawBoard);
+      expect(val.errors, `Invalid board.json for ${b.id}`).toEqual([]);
+      expect(val.valid).toBe(true);
+      expect(b.author.trim().length).toBeGreaterThan(0);
+      expect(b.license.trim().length).toBeGreaterThan(0);
+
+      const svgPath = resolve(process.cwd(), 'src/boards', b.id, 'board.svg');
+      expect(existsSync(svgPath), `Missing board SVG: src/boards/${b.id}/board.svg`).toBe(true);
       const svgRaw = readFileSync(svgPath, 'utf-8');
-      assertSafeSvg(svgRaw, b.svgAsset);
+      assertSafeSvg(svgRaw, `src/boards/${b.id}/board.svg`);
 
       for (const pinList of Object.values(b.powerPinPriority)) {
         for (const pinId of pinList) {
@@ -198,8 +208,8 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
     }
   });
 
-  it('keeps K-Comp V2 SVG visible pins (.kcomp-pin) and hit targets (.kcomp-pin-hit) 1:1 synced with pinmap.ts on integer grid', () => {
-    const svgRaw = readFileSync(resolve(PUBLIC_DIR, KCOMP_V2_BOARD.svgAsset), 'utf-8');
+  it('keeps K-Comp V2 SVG visible pins (.kcomp-pin) and hit targets (.kcomp-pin-hit) 1:1 synced with board.json on integer grid', () => {
+    const svgRaw = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
     const doc = new DOMParser().parseFromString(svgRaw, 'image/svg+xml');
     const getTranslateOffset = (el: Element): { dx: number; dy: number } => {
       let dx = 0;
@@ -246,7 +256,9 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
 
   it('all presets reference valid boards, components, and pin overrides', () => {
     const compIds = new Set(CATALOG.components.map((c) => c.id));
-    for (const preset of CATALOG.presets) {
+    const allPresets = listAllPresets();
+    expect(allPresets.length).toBeGreaterThanOrEqual(4);
+    for (const preset of allPresets) {
       const boardId = preset.boardId || 'kcomp-v2';
       const board = BOARDS[boardId];
       expect(board, `Preset ${preset.id} references unknown board ${boardId}`).toBeDefined();
@@ -319,8 +331,7 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
       for (const ob of board.onboardPeripherals) {
         const allIncs = [
           ...(ob.code?.includes || []),
-          ...(ob.codeFull?.includes || []),
-          ...(ob.codePaged?.includes || [])
+          ...(ob.modeVariants || []).flatMap((v) => v.code?.includes || [])
         ];
         for (const inc of allIncs) {
           const m = inc.match(/<(kcomp_[A-Za-z0-9_]+\.h)>/);
@@ -367,14 +378,20 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
     const kcompV2 = BOARDS['kcomp-v2'];
     for (const ob of kcompV2.onboardPeripherals) {
       if (packCompIds.has(ob.id)) {
-        expect(ob.code, `K-Comp V2 onboard "${ob.id}" must not carry duplicate pinmap.ts code`).toBeUndefined();
-        expect(ob.codeFull, `K-Comp V2 onboard "${ob.id}" must not carry duplicate pinmap.ts codeFull`).toBeUndefined();
-        expect(ob.codePaged, `K-Comp V2 onboard "${ob.id}" must not carry duplicate pinmap.ts codePaged`).toBeUndefined();
+        expect(ob.code, `K-Comp V2 onboard "${ob.id}" must not carry duplicate board.json code`).toBeUndefined();
+        for (const mv of ob.modeVariants || []) {
+          expect(mv.code, `K-Comp V2 onboard "${ob.id}" variant "${mv.id}" must not carry duplicate board.json code`).toBeUndefined();
+        }
       }
     }
   });
 
-  it('retires legacy manifest/scraper/catalog files, enforces zero runtime GitHub API calls & injects version from package.json', () => {
+  it('retires legacy manifest/scraper/catalog/pinmap files, enforces zero runtime GitHub API calls & injects version from package.json', () => {
+    expect(existsSync(resolve(process.cwd(), 'src/boards/kcomp-v2/pinmap.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'src/boards/esp32-s3-devkit/pinmap.ts'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'public/assets/kcomp-v2.svg'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'public/assets/esp32-s3-devkit.svg'))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), 'catalog/presets.json'))).toBe(false);
     expect(existsSync(resolve(process.cwd(), 'src/catalog/kcomp-manifest.json'))).toBe(false);
     expect(existsSync(resolve(process.cwd(), 'src/catalog/manifest.ts'))).toBe(false);
     expect(existsSync(resolve(process.cwd(), 'src/core/docs-discovery.ts'))).toBe(false);
@@ -457,6 +474,82 @@ describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
           expect(avrTimers.has(t), `Unknown AVR timer "${t}" in ${drv.driverId}`).toBe(true);
         }
       }
+    }
+  });
+
+  it('validates board-v1 external-programmer contract (ATtiny85/USBasp) and keeps server/compile-service/boards.json in sync (#47)', () => {
+    const tinyArcMock = {
+      schema: 'kcomp-board/1',
+      id: 'tiny-arc-buddy',
+      name: 'TinyArcBuddy (ATtiny85)',
+      shortName: 'TinyArcBuddy',
+      badge: 'TAB',
+      author: 'Andreas Kucher',
+      license: 'PolyForm-Noncommercial-1.0.0',
+      mcu: { id: 'attiny85', family: 'avr', adcBits: 10, adcRefV: 5 },
+      viewBox: { width: 200, height: 140 },
+      canvasPlacement: { tx: 400, ty: 150, scale: 1.5 },
+      electrical: { logicVoltage: 5, sramBytes: 512, sramBaseOverheadBytes: 64, flashBytes: 8192, usbMaxMa: 500, baseCurrentMa: 25 },
+      capabilities: {
+        hasPinMux: false,
+        hardwareUartCount: 0,
+        hasDipSwitches: false,
+        hasBreadboard: false,
+        hasWirelessSlot: false,
+        hasOnboardPeripherals: true,
+        supportsExternalModules: false
+      },
+      powerPinPriority: { GND: [], POWER_5V: [], POWER_3V3: [], RESET: [] },
+      i2cHeaderOrder: [],
+      i2cHeaders: {},
+      dipSwitches: [],
+      onboardPeripherals: [
+        { id: 'onboard_oled', name: 'OLED 128x64', sram: 136, selftestRole: 'i2c', i2cAddr: '0x3C' }
+      ],
+      defaultCodeProfile: 'board-driver-cpp',
+      supportedCodeProfiles: ['board-driver-cpp'],
+      defaultDriverPackId: 'tinyarc-avr-v1',
+      flashProfile: {
+        protocol: 'external-programmer',
+        uploadBaud: 0,
+        flashSizeBytes: 8192,
+        resetChain: ['manual'],
+        acceptedFileExtensions: ['.hex'],
+        supportsVerify: false,
+        programmerName: 'USBasp (ISP)',
+        cliHint: 'avrdude -c usbasp -p t85 -U flash:w:{file}:i'
+      },
+      pins: {
+        PB0: { label: 'PB0 (SDA)', group: 'i2c', mcuExpr: '0', caps: ['I2C_SDA', 'DIGITAL'], x: 50, y: 50 }
+      }
+    };
+    expect(validateBoardJson(tinyArcMock).errors).toEqual([]);
+    expect(validateBoardJson(tinyArcMock).valid).toBe(true);
+
+    // Rejects missing author/license and incomplete external-programmer metadata
+    const invalidBoard = {
+      ...tinyArcMock,
+      author: '',
+      license: '',
+      flashProfile: { ...tinyArcMock.flashProfile, programmerName: '', cliHint: '' }
+    };
+    const badRes = validateBoardJson(invalidBoard);
+    expect(badRes.valid).toBe(false);
+    expect(badRes.errors.some((e) => e.includes('author'))).toBe(true);
+    expect(badRes.errors.some((e) => e.includes('license'))).toBe(true);
+    expect(badRes.errors.some((e) => e.includes('programmerName'))).toBe(true);
+    expect(badRes.errors.some((e) => e.includes('cliHint'))).toBe(true);
+
+    // Zero drift between src/boards/*/board.json and server/compile-service/boards.json
+    const srvBoards = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'server/compile-service/boards.json'), 'utf-8')
+    ) as { schema: string; toolchains: Array<{ group: string; core: string }>; boards: Record<string, { fqbn: string; mcu: string }> };
+    expect(srvBoards.schema).toBe('kcomp-compile-boards/2');
+    expect(srvBoards.toolchains.length).toBeGreaterThanOrEqual(2);
+    for (const board of Object.values(BOARDS)) {
+      if (!board.compile) continue;
+      expect(srvBoards.boards[board.id]?.fqbn).toBe(board.compile.fqbn);
+      expect(srvBoards.boards[board.id]?.mcu).toBe(board.mcu.id);
     }
   });
 });

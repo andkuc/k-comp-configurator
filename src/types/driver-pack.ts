@@ -145,7 +145,7 @@ export interface DriverPackCore {
   readonly schema: typeof DRIVER_PACK_CORE_SCHEMA;
   readonly packId: string;
   readonly packVersion: string;
-  readonly codeProfileId: CodeProfileId;
+  readonly codeProfileId: CodeProfileId | string;
   readonly language: DriverPackLanguage;
   readonly ecosystem: string;
   readonly license: string;

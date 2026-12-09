@@ -307,8 +307,7 @@ export function onWireDragEnd(): void {
             const curInst = state.active.find((i) => i.instanceId === targetInstId);
             if (!curInst) return;
             appBus.emit('history:push');
-            if (targetObId === 'onboard_wireless') state.onboard.onboard_wireless = false;
-            else state.onboard[targetObId] = false;
+            state.onboard[targetObId] = false;
             curInst.pinMap[targetCompPinId] = targetPin;
             if (curInst.wireWaypoints) delete curInst.wireWaypoints[targetCompPinId];
             autoConnectPendingPins();

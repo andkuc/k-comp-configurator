@@ -25,7 +25,7 @@ export function emitCppPinInterrupt({ instance, config, ctx, scope, hints }: Pat
   const pinNum = resolveBoardPinNumber(config.pin, ctx);
   const edge = String(config.edge || 'FALLING');
   const isCounter = config.mode === 'counter';
-  const isEsp32 = ctx.board.mcu === 'esp32s3';
+  const isEsp32 = ctx.board.mcu.family === 'esp32';
 
   const pinMacro = scope.claimMacro(`${toUpperMacro(base, 'IRQ')}_PIN`, 'IRQ_PIN');
   const isrFn = scope.claimFn(`on${capFirst(base)}Isr`, 'onIrqIsr', 'camel');
@@ -244,7 +244,7 @@ export function emitCppLookupTable({ instance, config, ctx, scope, hints }: Patt
   pushHint(
     c.globals,
     hints,
-    ctx.board.mcu === 'atmega328p'
+    ctx.board.mcu.family === 'avr'
       ? `// [Lookup Table (${vals.length} B)] Tip: For large AVR tables (>64 B), store in Flash with PROGMEM & pgm_read_byte()`
       : `// [Lookup Table (${vals.length} entries)]`,
     bid

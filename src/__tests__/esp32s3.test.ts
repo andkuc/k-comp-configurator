@@ -42,7 +42,7 @@ function resetForBoard(boardId: string) {
   state.codeBlocks = [];
   state.focusedId = null;
   state.nextInst = 1;
-  state.oledPaged = false;
+  state.onboardVariants = {};
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) {
     state.onboard[ob.id] = false;

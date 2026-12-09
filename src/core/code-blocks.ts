@@ -58,9 +58,9 @@ export function buildPatternEvalContextFromState(): PatternEvalContext {
     language: profileMeta.language,
     activeCompIds,
     activeOnboardIds,
-    oledPaged: Boolean(state.oledPaged),
+    onboardVariants: { ...(state.onboardVariants || {}) },
     existingInstances: state.codeBlocks || [],
-    driverPack: getDriverPackForProfile(codeProfile, board.mcu)
+    driverPack: getDriverPackForProfile(codeProfile, board.mcu, board.defaultDriverPackId)
   };
 }
 

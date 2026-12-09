@@ -122,7 +122,7 @@ export interface WorkbenchState {
   hoveredNet: string | null;
   svgCache: Map<string, SVGElement>;
   onboard: Record<string, boolean>;
-  oledPaged: boolean;
+  onboardVariants: Record<string, string>;
   active: ActiveComponentInstance[];
   placedEntries: any[];
   breadboardRails: any[];

@@ -171,14 +171,23 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
           }))
       : [];
 
+    const onboardVariants: Record<string, string> = {};
+    if (n.onboardVariants && typeof n.onboardVariants === 'object') {
+      for (const [k, v] of Object.entries(n.onboardVariants)) {
+        if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
+          onboardVariants[k] = v.trim();
+        }
+      }
+    }
+
     return {
       id: typeof n.id === 'string' && n.id ? n.id : `node_${idx}`,
       boardId: n.boardId,
-      codeProfile: typeof n.codeProfile === 'string' ? n.codeProfile : 'kcomp-avr',
+      codeProfile: typeof n.codeProfile === 'string' ? n.codeProfile : 'board-driver-cpp',
       carrierId: typeof n.carrierId === 'string' ? n.carrierId : null,
       powerDistribution: n.powerDistribution === 'rail' ? 'rail' : 'smart',
       onboard: n.onboard && typeof n.onboard === 'object' ? { ...n.onboard } : {},
-      oledPaged: Boolean(n.oledPaged),
+      ...(Object.keys(onboardVariants).length ? { onboardVariants } : {}),
       modules,
       codeBlocks
     };

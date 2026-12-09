@@ -107,6 +107,7 @@ export function loadBoardsWhitelist(boardsFilePath) {
         label: typeof spec.label === 'string' ? spec.label : boardId,
         mcu: typeof spec.mcu === 'string' ? spec.mcu : '',
         core: typeof spec.core === 'string' ? spec.core : '',
+        toolchainGroup: typeof spec.toolchainGroup === 'string' ? spec.toolchainGroup : '',
         fqbn: spec.fqbn.trim(),
         artifactFormat: spec.artifactFormat,
         outputFilename:
@@ -219,7 +220,13 @@ export function computeLibrariesHash(config, boardsMap) {
     hash.update(`${id}=${spec.fqbn}|${spec.artifactFormat}\n`);
   }
   if (config.cliDataDir) {
-    hashDirectoryEntries(join(config.cliDataDir, 'packages', 'kcomp'), hash);
+    const packagesRoot = join(config.cliDataDir, 'packages');
+    if (existsSync(packagesRoot)) {
+      for (const vendor of readdirSync(packagesRoot).sort()) {
+        if (vendor.startsWith('.')) continue;
+        hashDirectoryEntries(join(packagesRoot, vendor), hash);
+      }
+    }
   }
   if (config.cliUserDir) {
     hashDirectoryEntries(join(config.cliUserDir, 'libraries'), hash);

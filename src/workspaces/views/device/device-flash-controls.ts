@@ -66,6 +66,7 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     const protoId = board.flashProfile?.protocol ?? board.targetMeta?.flashProtocol ?? 'none';
     const simActive = connected && snap.mode === 'simulator';
     const isMicroPython = getCodeProfileMeta(state.codeProfile, board).deployMode === 'micropython-repl';
+    const isExtProgrammer = protoId === 'external-programmer';
     const flashSupported = protoId === 'stk500v1' || protoId === 'esptool' || simActive;
     const isEspBoard = protoId === 'esptool';
     if (btnReplRun) {
@@ -73,6 +74,7 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
       btnReplRun.disabled = snap.flashActive || deps.isCompileActive() || (!webSerialOk && !simActive);
     }
     if (btnFlashFile) {
+      btnFlashFile.classList.toggle('hidden', isExtProgrammer);
       const flashLabel = isEspBoard ? t('dev.flashBin') : t('dev.flashHex');
       btnFlashFile.innerHTML = `⚡ ${escapeHtml(flashLabel)} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
       const isSecondary = hasCompiler || isMicroPython;

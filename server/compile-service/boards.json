@@ -1,10 +1,28 @@
 {
-  "schema": "kcomp-compile-boards/1",
+  "schema": "kcomp-compile-boards/2",
+  "generatedBy": "scripts/sync-server-boards.mjs",
+  "toolchains": [
+    {
+      "group": "avr",
+      "core": "kcomp:avr",
+      "version": "2.0.0-rc4",
+      "packageIndexUrl": "https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc4/package_kcomp_index.json",
+      "extraCore": "arduino:avr",
+      "extraCoreVersion": "1.8.6"
+    },
+    {
+      "group": "esp32",
+      "core": "esp32:esp32",
+      "version": "3.1.1",
+      "packageIndexUrl": "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+    }
+  ],
   "boards": {
     "kcomp-v2": {
       "label": "K-Comp V2 (ATmega328P)",
       "mcu": "atmega328p",
       "core": "kcomp:avr",
+      "toolchainGroup": "avr",
       "fqbn": "kcomp:avr:kcomp_v2",
       "artifactFormat": "ihex",
       "outputFilename": "kcomp-v2.hex",
@@ -17,6 +35,7 @@
       "label": "ESP32-S3 DevKitC-1 (N16R8)",
       "mcu": "esp32s3",
       "core": "esp32:esp32",
+      "toolchainGroup": "esp32",
       "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,USBMode=hwcdc,CDCOnBoot=cdc",
       "artifactFormat": "esp-segments",
       "outputFilename": "esp32-s3-devkit.bin",

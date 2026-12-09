@@ -18,7 +18,8 @@ export function isAnalogWritePwmConsumer(compId: string): boolean {
 
 export const avrHardwareTimerRule: HardwareConstraintRule = {
   id: 'avr-hardware-timers',
-  appliesTo: (board: BoardProfile) => board.mcu === 'atmega328p',
+  appliesTo: (board: BoardProfile) =>
+    board.mcu.family === 'avr' && Boolean(board.mcuResources?.timerPwmPins?.timer1?.length),
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     const warns: WarningItem[] = [];
 

@@ -162,8 +162,17 @@ export function loadModularCatalog(root = DEFAULT_ROOT) {
       });
     }
   }
-  const presetsPath = resolve(root, 'catalog/presets.json');
-  const presets = existsSync(presetsPath) ? JSON.parse(readFileSync(presetsPath, 'utf-8')) : [];
+  const presets = [];
+  const boardsDir = resolve(root, 'src/boards');
+  if (existsSync(boardsDir)) {
+    for (const entry of readdirSync(boardsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory()) continue;
+      const pPath = join(boardsDir, entry.name, 'presets.json');
+      if (!existsSync(pPath)) continue;
+      const list = JSON.parse(readFileSync(pPath, 'utf-8'));
+      if (Array.isArray(list)) presets.push(...list);
+    }
+  }
   return { version: '1.0.0', components, presets };
 }
 

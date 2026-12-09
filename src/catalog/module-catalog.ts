@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Modular Hardware Catalog Loader (catalog/modules/<id>/module.json + module.svg?url + guide.en.md)
-import type { CatalogData, ComponentDef, LibraryApiEntry, ModuleJsonSpec, PresetDef } from '../types';
-import rawPresets from '../../catalog/presets.json';
+import type { CatalogData, ComponentDef, LibraryApiEntry, ModuleJsonSpec } from '../types';
 import { getExactModuleGuide } from './module-guides';
 
 const moduleJsonGlob = import.meta.glob('../../catalog/modules/*/module.json', {
@@ -78,12 +77,11 @@ function buildCatalog(): {
     return a.id.localeCompare(b.id);
   });
 
-  const presets = (Array.isArray(rawPresets) ? rawPresets : []) as unknown as PresetDef[];
   return {
     catalog: {
       version: '1.0.0',
       components,
-      presets
+      presets: []
     },
     portableApis,
     svgUrlsById

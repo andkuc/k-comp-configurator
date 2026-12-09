@@ -1,15 +1,24 @@
-// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Standard ESP32-S3-DevKitC-1 (N16R8, 44-Pin) Complete Declarative BoardProfile
-import type { BoardProfile } from '../../types';
-
-export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
+{
+  "$schema": "../../../docs/schemas/board-v1.schema.json",
+  "schema": "kcomp-board/1",
   "id": "esp32-s3-devkit",
   "name": "ESP32-S3 DevKitC-1 (N16R8)",
   "shortName": "ESP32-S3 DevKit",
   "badge": "S3",
-  "mcu": "esp32s3",
-  "svgAsset": "assets/esp32-s3-devkit.svg",
+  "author": "Andreas Kucher",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "aliases": [
+    "esp32",
+    "esp32s3",
+    "s3"
+  ],
+  "svgFile": "board.svg",
+  "mcu": {
+    "id": "esp32s3",
+    "family": "esp32",
+    "adcBits": 12,
+    "adcRefV": 3.3
+  },
   "viewBox": {
     "width": 264,
     "height": 516
@@ -63,7 +72,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
     "hasBreadboard": false,
     "hasWirelessSlot": false,
     "hasOnboardPeripherals": true,
-    "hasWifi": true
+    "hasWifi": true,
+    "supportsExternalModules": true
   },
   "powerPinPriority": {
     "GND": [
@@ -127,28 +137,28 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
       327
     ],
     "rowYs": [
-      76.0,
-      95.0,
-      114.0,
-      133.0,
-      152.0,
-      171.0,
-      190.0,
-      209.0,
-      228.0,
-      247.0,
-      266.0,
-      285.0,
-      304.0,
-      323.0,
-      342.0,
-      361.0,
-      380.0,
-      399.0,
-      418.0,
-      437.0,
-      456.0,
-      475.0
+      76,
+      95,
+      114,
+      133,
+      152,
+      171,
+      190,
+      209,
+      228,
+      247,
+      266,
+      285,
+      304,
+      323,
+      342,
+      361,
+      380,
+      399,
+      418,
+      437,
+      456,
+      475
     ],
     "powerRails": [
       {
@@ -160,28 +170,28 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "stripeColor": "#f97316",
         "x": -92,
         "ys": [
-          76.0,
-          95.0,
-          114.0,
-          133.0,
-          152.0,
-          171.0,
-          190.0,
-          209.0,
-          228.0,
-          247.0,
-          266.0,
-          285.0,
-          304.0,
-          323.0,
-          342.0,
-          361.0,
-          380.0,
-          399.0,
-          418.0,
-          437.0,
-          456.0,
-          475.0
+          76,
+          95,
+          114,
+          133,
+          152,
+          171,
+          190,
+          209,
+          228,
+          247,
+          266,
+          285,
+          304,
+          323,
+          342,
+          361,
+          380,
+          399,
+          418,
+          437,
+          456,
+          475
         ],
         "feederPinId": "3V3_L1"
       },
@@ -194,28 +204,28 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "stripeColor": "#3b82f6",
         "x": -110,
         "ys": [
-          76.0,
-          95.0,
-          114.0,
-          133.0,
-          152.0,
-          171.0,
-          190.0,
-          209.0,
-          228.0,
-          247.0,
-          266.0,
-          285.0,
-          304.0,
-          323.0,
-          342.0,
-          361.0,
-          380.0,
-          399.0,
-          418.0,
-          437.0,
-          456.0,
-          475.0
+          76,
+          95,
+          114,
+          133,
+          152,
+          171,
+          190,
+          209,
+          228,
+          247,
+          266,
+          285,
+          304,
+          323,
+          342,
+          361,
+          380,
+          399,
+          418,
+          437,
+          456,
+          475
         ],
         "feederPinId": "GND_L1"
       },
@@ -228,28 +238,28 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "stripeColor": "#ef4444",
         "x": 356,
         "ys": [
-          76.0,
-          95.0,
-          114.0,
-          133.0,
-          152.0,
-          171.0,
-          190.0,
-          209.0,
-          228.0,
-          247.0,
-          266.0,
-          285.0,
-          304.0,
-          323.0,
-          342.0,
-          361.0,
-          380.0,
-          399.0,
-          418.0,
-          437.0,
-          456.0,
-          475.0
+          76,
+          95,
+          114,
+          133,
+          152,
+          171,
+          190,
+          209,
+          228,
+          247,
+          266,
+          285,
+          304,
+          323,
+          342,
+          361,
+          380,
+          399,
+          418,
+          437,
+          456,
+          475
         ],
         "feederPinId": "5V_L"
       },
@@ -262,28 +272,28 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "stripeColor": "#3b82f6",
         "x": 374,
         "ys": [
-          76.0,
-          95.0,
-          114.0,
-          133.0,
-          152.0,
-          171.0,
-          190.0,
-          209.0,
-          228.0,
-          247.0,
-          266.0,
-          285.0,
-          304.0,
-          323.0,
-          342.0,
-          361.0,
-          380.0,
-          399.0,
-          418.0,
-          437.0,
-          456.0,
-          475.0
+          76,
+          95,
+          114,
+          133,
+          152,
+          171,
+          190,
+          209,
+          228,
+          247,
+          266,
+          285,
+          304,
+          323,
+          342,
+          361,
+          380,
+          399,
+          418,
+          437,
+          456,
+          475
         ],
         "feederPinId": "GND_R2"
       }
@@ -328,8 +338,21 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
       "labelKey": "boardAnchor.usbSerialTitle",
       "descKey": "boardAnchor.esp32UsbDesc",
       "rects": [
-        { "x": 146, "y": 456, "w": 48, "h": 48, "rx": 5 },
-        { "x": 70, "y": 456, "w": 48, "h": 48, "rx": 5, "secondary": true }
+        {
+          "x": 146,
+          "y": 456,
+          "w": 48,
+          "h": 48,
+          "rx": 5
+        },
+        {
+          "x": 70,
+          "y": 456,
+          "w": 48,
+          "h": 48,
+          "rx": 5,
+          "secondary": true
+        }
       ]
     }
   ],
@@ -354,6 +377,29 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
           "WiFi.mode(WIFI_STA); // Note: ADC2 pins cannot be used while Wi-Fi is active"
         ],
         "loop": []
+      },
+      "selftestRole": "none",
+      "info": {
+        "summary": "Built-in 2.4 GHz Wi-Fi & Bluetooth Low Energy radio on the ESP32-S3 SoC. Note: Enabling Wi-Fi locks ADC2 channels — use ADC1 (GPIO1–GPIO10) for analog sensors.",
+        "ideas": [
+          "Live Wi-Fi sensor web server",
+          "MQTT smart-home telemetry node",
+          "BLE beacon & smartphone app control"
+        ],
+        "electrical": "The ESP32-S3 integrates a 2.4 GHz 802.11 b/g/n Wi-Fi transceiver and Bluetooth 5 LE radio directly inside the SoC, connected to the PCB meander antenna inside the top keep-out zone. Both radios share the 2.4 GHz RF front-end and internal ADC2 hardware.",
+        "tips": [
+          "Enabling Wi-Fi locks all ADC2 pins (GPIO11–GPIO20) for analogRead() — always wire analog sensors to ADC1 (GPIO1–GPIO10) and keep metal objects away from the top antenna keep-out zone."
+        ],
+        "signalFlow": {
+          "dir": "bi",
+          "steps": [
+            "ESP32-S3 DevKit",
+            "2.4 GHz RF Transceiver",
+            "PCB Antenna",
+            "Wi-Fi / BLE Network"
+          ],
+          "note": ""
+        }
       }
     },
     {
@@ -381,6 +427,29 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
           "// rgbLedWrite(ONBOARD_RGB_PIN, 0, 16, 32); // Built-in addressable RGB LED"
         ],
         "loop": []
+      },
+      "selftestRole": "none",
+      "info": {
+        "summary": "Built-in addressable WS2812 RGB LED on GPIO48 (3.3 V logic). Ideal for status signaling without external wiring.",
+        "ideas": [
+          "Wi-Fi & error status traffic light",
+          "Smooth rainbow / breathing indicator",
+          "Temperature-to-color ambient feedback"
+        ],
+        "electrical": "The onboard WS2812B-compatible smart LED combines red, green, and blue emitters with an integrated constant-current PWM controller IC. A single 800 kHz digital data line on GPIO48 shifts 24-bit color values (8 bits per channel) with exact pulse-width timing.",
+        "tips": [
+          "Keep brightness moderate (e.g. 20–60 out of 255) — full white at 255 is dazzlingly bright on the desk and draws ~45 mA on its own."
+        ],
+        "signalFlow": {
+          "dir": "out",
+          "steps": [
+            "ESP32-S3 DevKit",
+            "GPIO48 (800 kHz Data)",
+            "WS2812B Controller",
+            "RGB LED"
+          ],
+          "note": ""
+        }
       }
     }
   ],
@@ -398,24 +467,83 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
     "protocol": "esptool",
     "uploadBaud": 460800,
     "flashSizeBytes": 16777216,
-    "defaultAppOffset": 0x10000,
+    "defaultAppOffset": 65536,
     "chipFamily": "ESP32-S3",
-    "resetChain": ["cdc-dtr-rts", "manual"],
+    "resetChain": [
+      "cdc-dtr-rts",
+      "manual"
+    ],
     "usbFilters": [
-      { "vendorId": 0x303a, "productId": 0x1001 },
-      { "vendorId": 0x10c4, "productId": 0xea60 },
-      { "vendorId": 0x1a86, "productId": 0x55d3 }
+      {
+        "vendorId": 12346,
+        "productId": 4097
+      },
+      {
+        "vendorId": 4292,
+        "productId": 60000
+      },
+      {
+        "vendorId": 6790,
+        "productId": 21971
+      }
     ],
     "flashOffsetPresets": [
-      { "label": "0x10000 (App)", "offset": 0x10000 },
-      { "label": "0x0 (Merged)", "offset": 0x0 }
+      {
+        "label": "0x10000 (App)",
+        "offset": 65536
+      },
+      {
+        "label": "0x0 (Merged)",
+        "offset": 0
+      }
     ],
-    "acceptedFileExtensions": [".bin"],
+    "acceptedFileExtensions": [
+      ".bin"
+    ],
     "supportsVerify": true
+  },
+  "compile": {
+    "core": "esp32:esp32",
+    "coreVersion": "3.1.1",
+    "packageIndexUrl": "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+    "toolchainGroup": "esp32",
+    "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,USBMode=hwcdc,CDCOnBoot=cdc",
+    "artifactFormat": "esp-segments",
+    "outputFilename": "esp32-s3-devkit.bin",
+    "flashMax": 3145728,
+    "ramMax": 327680,
+    "timeoutMs": 90000,
+    "espSegments": [
+      {
+        "label": "bootloader",
+        "offset": 0,
+        "suffix": ".ino.bootloader.bin",
+        "optional": true
+      },
+      {
+        "label": "partitions",
+        "offset": 32768,
+        "suffix": ".ino.partitions.bin",
+        "optional": true
+      },
+      {
+        "label": "boot_app0",
+        "offset": 57344,
+        "filename": "boot_app0.bin",
+        "optional": true
+      },
+      {
+        "label": "app",
+        "offset": 65536,
+        "suffix": ".ino.bin",
+        "optional": false
+      }
+    ],
+    "prewarmSketch": "#include <Wire.h>\nvoid setup() { Serial.begin(115200); Wire.begin(8, 9); }\nvoid loop() {}\n"
   },
   "mechanical": {
     "widthMm": 27.94,
-    "heightMm": 69.0,
+    "heightMm": 69,
     "cornerRadiusMm": 1.5,
     "origin": "top-left",
     "mountingHoles": [
@@ -521,9 +649,9 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "id": "ANTENNA_KEEPOUT",
         "reason": "2.4 GHz Wi-Fi/BLE PCB antenna — no copper pour",
         "xMm": 4.5,
-        "yMm": 0.0,
+        "yMm": 0,
         "widthMm": 18.94,
-        "heightMm": 8.0,
+        "heightMm": 8,
         "side": "both"
       }
     ]
@@ -536,8 +664,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "3V3"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 76.0,
+      "x": 28,
+      "y": 76,
       "shared": true
     },
     "3V3_L2": {
@@ -547,8 +675,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "3V3"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 95.0,
+      "x": 28,
+      "y": 95,
       "shared": true
     },
     "RST": {
@@ -558,8 +686,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "RESET"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 114.0,
+      "x": 28,
+      "y": 114,
       "shared": true,
       "note": "Hardware Reset (EN)"
     },
@@ -573,8 +701,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 133.0,
+      "x": 28,
+      "y": 133,
       "pinNum": "4",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -591,8 +719,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 152.0,
+      "x": 28,
+      "y": 152,
       "pinNum": "5",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -609,8 +737,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 171.0,
+      "x": 28,
+      "y": 171,
       "pinNum": "6",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -627,8 +755,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 190.0,
+      "x": 28,
+      "y": 190,
       "pinNum": "7",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -645,8 +773,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 209.0,
+      "x": 28,
+      "y": 209,
       "pinNum": "15",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -663,8 +791,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 228.0,
+      "x": 28,
+      "y": 228,
       "pinNum": "16",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -681,8 +809,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 247.0,
+      "x": 28,
+      "y": 247,
       "pinNum": "17",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -699,8 +827,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 266.0,
+      "x": 28,
+      "y": 266,
       "pinNum": "18",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -718,8 +846,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 285.0,
+      "x": 28,
+      "y": 285,
       "pinNum": "8",
       "signalPin": false,
       "shared": true,
@@ -737,8 +865,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 304.0,
+      "x": 28,
+      "y": 304,
       "pinNum": "3",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -754,8 +882,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 323.0,
+      "x": 28,
+      "y": 323,
       "pinNum": "46",
       "signalPin": true,
       "strapping": true,
@@ -773,8 +901,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 342.0,
+      "x": 28,
+      "y": 342,
       "pinNum": "9",
       "signalPin": false,
       "shared": true,
@@ -792,8 +920,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 361.0,
+      "x": 28,
+      "y": 361,
       "pinNum": "10",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -810,8 +938,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 380.0,
+      "x": 28,
+      "y": 380,
       "pinNum": "11",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -828,8 +956,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 399.0,
+      "x": 28,
+      "y": 399,
       "pinNum": "12",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -846,8 +974,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 418.0,
+      "x": 28,
+      "y": 418,
       "pinNum": "13",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -864,8 +992,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 437.0,
+      "x": 28,
+      "y": 437,
       "pinNum": "14",
       "signalPin": true,
       "adcChannel": "ADC2",
@@ -879,8 +1007,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "5V"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 456.0,
+      "x": 28,
+      "y": 456,
       "shared": true,
       "note": "5V supply only — GPIOs are strictly 3.3V logic!"
     },
@@ -891,8 +1019,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "GND"
       ],
       "approach": "left",
-      "x": 28.0,
-      "y": 475.0,
+      "x": 28,
+      "y": 475,
       "shared": true
     },
     "GND_R1": {
@@ -902,8 +1030,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "GND"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 76.0,
+      "x": 236,
+      "y": 76,
       "shared": true
     },
     "GPIO43": {
@@ -913,8 +1041,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 95.0,
+      "x": 236,
+      "y": 95,
       "pinNum": "43",
       "signalPin": true,
       "blocked": true,
@@ -928,8 +1056,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 114.0,
+      "x": 236,
+      "y": 114,
       "pinNum": "44",
       "signalPin": true,
       "blocked": true,
@@ -946,8 +1074,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 133.0,
+      "x": 236,
+      "y": 133,
       "pinNum": "1",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -964,8 +1092,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "ANALOG"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 152.0,
+      "x": 236,
+      "y": 152,
       "pinNum": "2",
       "signalPin": true,
       "adcChannel": "ADC1",
@@ -981,8 +1109,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 171.0,
+      "x": 236,
+      "y": 171,
       "pinNum": "42",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -997,8 +1125,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 190.0,
+      "x": 236,
+      "y": 190,
       "pinNum": "41",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -1013,8 +1141,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 209.0,
+      "x": 236,
+      "y": 209,
       "pinNum": "40",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -1029,8 +1157,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 228.0,
+      "x": 236,
+      "y": 228,
       "pinNum": "39",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -1045,8 +1173,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 247.0,
+      "x": 236,
+      "y": 247,
       "pinNum": "38",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -1059,8 +1187,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 266.0,
+      "x": 236,
+      "y": 266,
       "pinNum": "37",
       "signalPin": true,
       "blocked": true,
@@ -1074,8 +1202,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 285.0,
+      "x": 236,
+      "y": 285,
       "pinNum": "36",
       "signalPin": true,
       "blocked": true,
@@ -1089,8 +1217,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 304.0,
+      "x": 236,
+      "y": 304,
       "pinNum": "35",
       "signalPin": true,
       "blocked": true,
@@ -1106,8 +1234,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 323.0,
+      "x": 236,
+      "y": 323,
       "pinNum": "0",
       "signalPin": true,
       "strapping": true,
@@ -1123,8 +1251,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 342.0,
+      "x": 236,
+      "y": 342,
       "pinNum": "45",
       "signalPin": true,
       "strapping": true,
@@ -1140,8 +1268,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 361.0,
+      "x": 236,
+      "y": 361,
       "pinNum": "48",
       "signalPin": true,
       "onboard": "rgb_led",
@@ -1157,8 +1285,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 380.0,
+      "x": 236,
+      "y": 380,
       "pinNum": "47",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -1173,8 +1301,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "INT"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 399.0,
+      "x": 236,
+      "y": 399,
       "pinNum": "21",
       "signalPin": true,
       "capHint": "PWM/INT",
@@ -1187,8 +1315,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 418.0,
+      "x": 236,
+      "y": 418,
       "pinNum": "20",
       "signalPin": true,
       "blocked": true,
@@ -1202,8 +1330,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "DIGITAL"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 437.0,
+      "x": 236,
+      "y": 437,
       "pinNum": "19",
       "signalPin": true,
       "blocked": true,
@@ -1217,8 +1345,8 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "GND"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 456.0,
+      "x": 236,
+      "y": 456,
       "shared": true
     },
     "GND_R3": {
@@ -1228,9 +1356,9 @@ export const ESP32_S3_DEVKIT_BOARD: BoardProfile = {
         "GND"
       ],
       "approach": "right",
-      "x": 236.0,
-      "y": 475.0,
+      "x": 236,
+      "y": 475,
       "shared": true
     }
   }
-};
+}

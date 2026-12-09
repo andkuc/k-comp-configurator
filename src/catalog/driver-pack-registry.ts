@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Pluggable Driver-Pack Registry (kcomp-driver-pack/3, Lazy Locale Loader, Zero DOM)
 import type {
+  BoardMcuSpec,
   CodeProfileId,
   DriverCompat,
   DriverPackCore,
@@ -11,8 +12,6 @@ import type {
   LocalizedPhysicsGuide,
   McuArchitecture
 } from '../types';
-import rawKcompAvrV2Core from './packs/kcomp-avr-v2/pack-core.json';
-
 export type DriverPackL10nLoader = () => Promise<DriverPackL10n>;
 
 interface RegisteredPack {
@@ -22,13 +21,50 @@ interface RegisteredPack {
   readonly l10nLoaders: Readonly<Record<string, DriverPackL10nLoader>>;
 }
 
-export const KCOMP_AVR_V2_PACK: DriverPackCore = rawKcompAvrV2Core as unknown as DriverPackCore;
+type RawPackCoreMod = { default: DriverPackCore } | DriverPackCore;
+type RawPackL10nMod = { default: DriverPackL10n } | DriverPackL10n;
 
-const BUILTIN_L10N_LOADERS: Readonly<Record<string, DriverPackL10nLoader>> = {
-  en: () => import('./packs/kcomp-avr-v2/pack-l10n.en.json').then((m) => m.default as unknown as DriverPackL10n),
-  de: () => import('./packs/kcomp-avr-v2/pack-l10n.de.json').then((m) => m.default as unknown as DriverPackL10n),
-  sq: () => import('./packs/kcomp-avr-v2/pack-l10n.sq.json').then((m) => m.default as unknown as DriverPackL10n)
-};
+const discoveredPackCores = import.meta.glob('./packs/*/pack-core.json', { eager: true }) as Record<
+  string,
+  RawPackCoreMod
+>;
+const discoveredPackL10ns = import.meta.glob('./packs/*/pack-l10n.*.json') as Record<
+  string,
+  () => Promise<RawPackL10nMod>
+>;
+
+interface DiscoveredBuiltinPack {
+  readonly core: DriverPackCore;
+  readonly l10nLoaders: Readonly<Record<string, DriverPackL10nLoader>>;
+}
+
+const BUILTIN_PACKS: DiscoveredBuiltinPack[] = (() => {
+  const l10nByFolder = new Map<string, Record<string, DriverPackL10nLoader>>();
+  for (const [path, loader] of Object.entries(discoveredPackL10ns)) {
+    const m = path.match(/^\.\/packs\/([^/]+)\/pack-l10n\.([a-z0-9-]+)\.json$/i);
+    if (!m) continue;
+    const folder = m[1];
+    const loc = m[2].toLowerCase();
+    const map = l10nByFolder.get(folder) || {};
+    map[loc] = () => loader().then((mod) => ((mod as { default?: DriverPackL10n })?.default ?? mod) as DriverPackL10n);
+    l10nByFolder.set(folder, map);
+  }
+
+  const out: DiscoveredBuiltinPack[] = [];
+  for (const [path, mod] of Object.entries(discoveredPackCores)) {
+    const m = path.match(/^\.\/packs\/([^/]+)\/pack-core\.json$/i);
+    if (!m) continue;
+    const folder = m[1];
+    const core = ((mod as { default?: DriverPackCore })?.default ?? mod) as DriverPackCore;
+    if (!core?.packId) continue;
+    out.push({ core, l10nLoaders: l10nByFolder.get(folder) || {} });
+  }
+  out.sort((a, b) => a.core.packId.localeCompare(b.core.packId));
+  return out;
+})();
+
+export const KCOMP_AVR_V2_PACK: DriverPackCore =
+  BUILTIN_PACKS.find((p) => p.core.packId === 'kcomp-avr-v2')?.core ?? BUILTIN_PACKS[0].core;
 
 const packsById = new Map<string, RegisteredPack>();
 const l10nCache = new Map<string, DriverPackL10n>();
@@ -89,7 +125,9 @@ export function resetDriverPackRegistry(): void {
   l10nCache.clear();
   l10nInflight.clear();
   l10nFailed.clear();
-  registerDriverPack(KCOMP_AVR_V2_PACK, BUILTIN_L10N_LOADERS);
+  for (const bp of BUILTIN_PACKS) {
+    registerDriverPack(bp.core, bp.l10nLoaders);
+  }
 }
 
 // Register canonical student reference pack on module load
@@ -103,17 +141,39 @@ export function getDriverPackById(packId: string): DriverPackCore | null {
   return packsById.get(packId)?.core ?? null;
 }
 
+export function normalizeMcuId(mcu?: McuArchitecture | BoardMcuSpec | null): string | undefined {
+  if (!mcu) return undefined;
+  return typeof mcu === 'string' ? mcu : mcu.id;
+}
+
+function packMatchesProfile(packProfileId: string, profileId: CodeProfileId): boolean {
+  if (packProfileId === profileId) return true;
+  // Pre-1.0 canonical board-driver-cpp profile matches existing AVR packs whose pack-core still declares kcomp-avr
+  if (profileId === 'board-driver-cpp' && packProfileId === 'kcomp-avr') return true;
+  return false;
+}
+
 /**
- * Resolves the registered DriverPack matching the active CodeProfileId (and optional MCU).
+ * Resolves the registered DriverPack matching the active CodeProfileId (and optional MCU / board defaultDriverPackId).
  * Also binds `kcomp-portable` to the canonical K-Comp pack when no separate portable pack is registered.
  */
 export function getDriverPackForProfile(
   profileId: CodeProfileId,
-  mcu?: McuArchitecture
+  mcu?: McuArchitecture | BoardMcuSpec,
+  preferredPackId?: string | null
 ): DriverPackCore | null {
+  const mcuId = normalizeMcuId(mcu);
+
+  if (preferredPackId && profileId === 'board-driver-cpp') {
+    const preferred = packsById.get(preferredPackId);
+    if (preferred && (!mcuId || preferred.core.supportedMcus.includes(mcuId))) {
+      return preferred.core;
+    }
+  }
+
   const candidates: RegisteredPack[] = [];
   for (const reg of packsById.values()) {
-    if (reg.core.codeProfileId === profileId) {
+    if (packMatchesProfile(reg.core.codeProfileId, profileId)) {
       candidates.push(reg);
     }
   }
@@ -122,8 +182,8 @@ export function getDriverPackForProfile(
     if (kcomp) candidates.push(kcomp);
   }
   if (!candidates.length) return null;
-  if (mcu) {
-    const exact = candidates.find((c) => c.core.supportedMcus.includes(mcu));
+  if (mcuId) {
+    const exact = candidates.find((c) => c.core.supportedMcus.includes(mcuId));
     if (exact) return exact.core;
   }
   return candidates[0].core;
@@ -132,9 +192,10 @@ export function getDriverPackForProfile(
 export function getDriverForComponent(
   componentId: string,
   profileId: CodeProfileId,
-  mcu?: McuArchitecture
+  mcu?: McuArchitecture | BoardMcuSpec,
+  preferredPackId?: string | null
 ): DriverSpec | null {
-  const pack = getDriverPackForProfile(profileId, mcu);
+  const pack = getDriverPackForProfile(profileId, mcu, preferredPackId);
   if (!pack) return null;
   return packsById.get(pack.packId)?.byComponentId.get(componentId) ?? null;
 }
@@ -149,13 +210,16 @@ export function getDriverById(
 export function getDriverCompatFromPack(
   componentId: string,
   profileId: CodeProfileId,
-  mcu: McuArchitecture
+  mcu: McuArchitecture | BoardMcuSpec,
+  preferredPackId?: string | null
 ): DriverCompat | null {
-  const drv = getDriverForComponent(componentId, profileId, mcu);
+  const mcuId = normalizeMcuId(mcu);
+  if (!mcuId) return null;
+  const drv = getDriverForComponent(componentId, profileId, mcuId, preferredPackId);
   if (!drv) return null;
-  const explicit = drv.compatByMcu[mcu];
+  const explicit = drv.compatByMcu[mcuId];
   if (explicit) return explicit;
-  return drv.targets.includes(mcu) ? 'verified' : 'unsupported';
+  return drv.targets.includes(mcuId) ? 'verified' : 'unsupported';
 }
 
 function loadSingleLocaleBundle(

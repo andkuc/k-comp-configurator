@@ -1,26 +1,35 @@
-# How To: Sync a Driver Pack Release
+# How To: Sync External Driver Packs & Board Bundles
 
-Use this guide whenever a companion library repository (currently `andkuc/k-comp-next`, later `andkuc/k-comp` and `andkuc/TinyArcBuddy`) publishes updated headers, driver metadata, or localized documentation.
+Use this guide whenever a companion repository (`andkuc/k-comp-next`, `andkuc/k-comp`, `andkuc/TinyArcBuddy`, or future community boards) publishes updated headers, driver metadata, board SVGs, or localized docs.
 
 ## Why This Matters
 
-Driver packs (`src/catalog/packs/<packId>/`) are pinned to an exact upstream tag/commit with SHA-256 verification (`pack-lock.json`). Pulling via the sync script keeps API signatures, cardinality rules, loop contracts, and docs reproducible without manual edits.
+All external sources are declared in [`sync-sources.json`](../../sync-sources.json) (`docs/schemas/sync-sources-v1.schema.json`) and pinned with SHA-256 lockfiles (`pack-lock.json` / `sync.lock`). Because both `src/boards/` and `src/catalog/packs/` are auto-discovered via Vite globs, syncing a new board bundle + driver pack requires **zero Core, UI, or Dockerfile edits**.
 
 ## Steps
 
-### 1. Sync from a tagged GitHub release (standard)
+### 1. List registered external sources
 
 ```bash
-npm run pack:sync -- --ref v2.0.0-rc4
+npm run sync -- --list
 ```
 
-*(For a non-default repo or pack, pass `--repo <owner>/<repo> --pack <packId>`.)*
-
-### 2. Or sync from a local checkout (fast iteration before tagging)
+### 2. Sync all enabled sources (or a single source by ID)
 
 ```bash
-npm run pack:sync -- --local ../k-comp-next
+# Sync all enabled sources from sync-sources.json
+npm run sync
+
+# Sync one specific source at an exact tag
+npm run sync -- --source kcomp-avr-v2 --ref v2.0.0-rc5
+
+# Sync a standalone board bundle (board.json + board.svg + pack/) from a local checkout
+npm run sync -- --source tiny-arc-buddy --local ../TinyArcBuddy
 ```
+
+When syncing a `board-bundle` source, `npm run sync` automatically validates `board.json` (`kcomp-board/1`), checks `board.svg` security/Inkscape hygiene, writes SHA-256 `sync.lock` & `pack-lock.json`, and regenerates `server/compile-service/boards.json`.
+
+*(Legacy shortcut `npm run pack:sync -- --ref <tag>` / `--local <dir>` remains available for single driver-pack pulls.)*
 
 ### 3. Inspect the synced pack & check catalog parity
 
@@ -41,8 +50,8 @@ npm run pack:inspect -- bmp280 --lang=de --full
 npm run check
 ```
 
-If `--diff-catalog` reports SRAM, header, or unmapped component mismatches, fix them in the relevant module/pack before committing.
+If a local Docker compile server is running, also run the pre-release compile smoke gate across all boards:
 
----
-
-> **Status & Planned Simplification (`#45`, `#48`):** Legacy `kcomp-manifest.json` was retired in `#44` — header integrity is now validated directly against registered `DriverPack`s. Once `#48` introduces `sync-sources.json`, a single unified `npm run sync` command will sync both driver packs and external board repos (including `TinyArcBuddy`) using the same lockfile flow.
+```bash
+npm run verify:compile-smoke
+```

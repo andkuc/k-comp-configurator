@@ -145,14 +145,6 @@ const locale: LocaleDefinition = {
     'inspector.headerBotRight': 'Bot-Right',
     'inspector.autoReset': 'Auto-Reset',
 
-    'pin.blockedD0Short': 'USB Serial RX',
-    'pin.blockedD1Short': 'USB Serial TX',
-    'pin.blockedA1Short': 'Joystick VRX',
-    'pin.blockedA2Short': 'Joystick VRY',
-    'pin.blockedD0Reason': 'Reserved for USB Optiboot Serial RX',
-    'pin.blockedD1Reason': 'Reserved for USB Optiboot Serial TX',
-    'pin.blockedA1Reason': 'Hardwired to Onboard Joystick VRX (cannot disconnect via S1)',
-    'pin.blockedA2Reason': 'Hardwired to Onboard Joystick VRY (cannot disconnect via S1)',
 
     'dip.autoResetLocked': 'USB Upload Auto-Reset (Always ON)',
     'dip.wirelessActive': 'Onboard Wireless Module active',
@@ -244,18 +236,6 @@ const locale: LocaleDefinition = {
     'info.onboardPinsTitle': 'Onboard Pin & DIP Assignment',
     'info.onboardHardwired': 'hardwired',
     'info.onboardNoPinsNote': 'Internal board peripheral — no external signal header wiring required.',
-    'info.onboardWirelessDesc': 'Onboard 4-pin wireless socket for HC-05 Bluetooth or ESP-01 Wi-Fi modules (routed to D6/D7 via DIP switches S1-7 & S1-8).',
-    'info.onboardWirelessElec': 'The 4-pin wireless socket routes 5V/3.3V power and UART serial lines (RX/TX) through DIP switches S1-7 and S1-8 directly to D6 and D7, letting you plug in an HC-05 Bluetooth or ESP-01 Wi-Fi module without loose jumper wires.',
-    'info.onboardWirelessTip': 'DIP switches S1-7 and S1-8 must be ON to use the wireless slot; when external modules use D6 or D7, the slot is automatically disconnected.',
-    'info.onboardWirelessIdeas': 'Smartphone Bluetooth remote control|Wireless sensor telemetry logger|Wi-Fi web dashboard via ESP-01',
-    'info.onboardWifiDesc': 'Built-in 2.4 GHz Wi-Fi & Bluetooth Low Energy radio on the ESP32-S3 SoC. Note: Enabling Wi-Fi locks ADC2 channels — use ADC1 (GPIO1–GPIO10) for analog sensors.',
-    'info.onboardWifiElec': 'The ESP32-S3 integrates a 2.4 GHz 802.11 b/g/n Wi-Fi transceiver and Bluetooth 5 LE radio directly inside the SoC, connected to the PCB meander antenna inside the top keep-out zone. Both radios share the 2.4 GHz RF front-end and internal ADC2 hardware.',
-    'info.onboardWifiTip': 'Enabling Wi-Fi locks all ADC2 pins (GPIO11–GPIO20) for analogRead() — always wire analog sensors to ADC1 (GPIO1–GPIO10) and keep metal objects away from the top antenna keep-out zone.',
-    'info.onboardWifiIdeas': 'Live Wi-Fi sensor web server|MQTT smart-home telemetry node|BLE beacon & smartphone app control',
-    'info.onboardRgbLedDesc': 'Built-in addressable WS2812 RGB LED on GPIO48 (3.3 V logic). Ideal for status signaling without external wiring.',
-    'info.onboardRgbLedElec': 'The onboard WS2812B-compatible smart LED combines red, green, and blue emitters with an integrated constant-current PWM controller IC. A single 800 kHz digital data line on GPIO48 shifts 24-bit color values (8 bits per channel) with exact pulse-width timing.',
-    'info.onboardRgbLedTip': 'Keep brightness moderate (e.g. 20–60 out of 255) — full white at 255 is dazzlingly bright on the desk and draws ~45 mA on its own.',
-    'info.onboardRgbLedIdeas': 'Wi-Fi & error status traffic light|Smooth rainbow / breathing indicator|Temperature-to-color ambient feedback',
     'info.onboardGenericDesc': '{name} integrated directly on {board} ({pinInfo}). Toggle it on the board or onboard bar without external jumper wires.',
     'info.btnEnableOnboard': 'Enable Onboard Module',
     'info.btnDisableOnboard': 'Disable Onboard Module',
@@ -812,6 +792,12 @@ const locale: LocaleDefinition = {
     'dev.resetModeManual': 'Manual RESET',
     'dev.resetModeLabel': 'Bootloader reset mode',
     'dev.flashUnsupportedBoard': 'Direct browser flashing for this target protocol arrives in Phase v0.4.5-b.',
+    'dev.extProgBannerTitle': 'External Programmer ({programmer})',
+    'dev.extProgBuildAndDownload': 'Build & Download',
+    'dev.extProgDownloadHex': 'Download Firmware ({file})',
+    'dev.extProgCopyCli': 'Copy CLI Command',
+    'dev.extProgCliCopied': 'Programmer CLI command copied',
+    'dev.extProgNoBuildYet': 'Click Verify or Build & Download to compile the firmware image for {programmer}.',
     'dev.flashSuccess': 'Flashed {bytes} B to {board}',
     'dev.replUploadSuccess': 'Uploaded {file} ({bytes} B) to {board} via MicroPython REPL.',
     'dev.flashBin': 'Flash .bin',
@@ -936,10 +922,11 @@ const locale: LocaleDefinition = {
     'topbar.boardSelectTitle': 'Switch target microcontroller board',
     'board.switchConfirm': 'Switch board to "{board}"? Current external modules and wiring will be cleared.',
     'toast.boardSwitched': 'Switched target board to {board}.',
+    'toast.unknownBoardFallback': 'Unknown board {board} in project - opened on {fallback} instead.',
     'toast.slotUnsupported': '{name} requires the K-Comp V2 onboard wireless slot (not available on {board}).',
     'codeProfile.selectTitle': 'Select generated code profile',
-    'codeProfile.kcompAvr': 'K-Comp C-API (AVR)',
-    'codeProfile.kcompAvrDesc': 'Verified ATmega328P K-Comp V2 flat-C headers',
+    'codeProfile.boardDriverCpp': 'Board Driver C-API',
+    'codeProfile.boardDriverCppDesc': 'Verified board driver pack flat-C/C++ headers',
     'codeProfile.genericScaffold': 'Pin & Bus Scaffold',
     'codeProfile.genericScaffoldDesc': 'Board-honest pin defines, Wire.begin(SDA, SCL) & HardwareSerial',
     'codeProfile.micropythonEsp32': 'MicroPython (ESP32)',
@@ -1407,6 +1394,8 @@ const locale: LocaleDefinition = {
     'ai.errRateLimit': 'The LLM server is currently busy (429/503). Please wait a few seconds and try again.',
     'ai.errAborted': 'Generation cancelled.',
     'ai.errNetwork': 'Could not reach the AI server (check URL, HTTPS, or reverse-proxy CORS headers).',
+    'toast.unknownModulesSkipped': 'Skipped {count} unknown module(s): {list}',
+    'catalog.onboardOnlyHint': 'This board uses onboard peripherals only (no external module header).',
   },
   categories: {
     'All': 'All',
@@ -1422,23 +1411,7 @@ const locale: LocaleDefinition = {
     'Light & Distance': 'Light/Dist',
     'Wireless & Comms': 'Wireless',
     'Input & Display': 'Display/HID'
-  },
-  dipNames: {
-    1: { name: 'Auto-Reset (MCP2221)', short: 'Reset' },
-    2: { name: 'Red LED (~D5)', short: 'LED' },
-    3: { name: 'Potentiometer (A0)', short: 'Pot' },
-    4: { name: 'START Button (~D3)', short: 'START' },
-    5: { name: 'SELECT Button (D4)', short: 'SELECT' },
-    6: { name: 'Buzzer (~D9)', short: 'Buzzer' },
-    7: { name: 'Wireless RX (D6)', short: 'RX' },
-    8: { name: 'Wireless TX (D7)', short: 'TX' }
-  },
-  onboard: {},
-  presets: {
-    esp32_iot_starter: { name: 'IoT Sensor Node (BMI160 + AHT10 + GPS)', description: 'Clean 3.3V ESP32-S3 starter: shared I2C bus (GPIO8/9), Hardware UART1 (GPS) & active Wi-Fi/BLE.' },
-    esp32_bio_lab: { name: 'Biometric & Dual-UART Lab (MAX30102 + AD8232 + GPS + AS608)', description: '3.3V-only ECG on Wi-Fi-safe ADC1, I2C pulse oximeter & 2 simultaneous Hardware UARTs.' }
-  },
-  components: {}
+  }
 };
 
 export default locale;

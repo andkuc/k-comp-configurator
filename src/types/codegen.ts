@@ -8,7 +8,7 @@ export type CodeLanguage = 'cpp' | 'c' | 'python';
 export type CodeDeployMode = 'compile-flash' | 'micropython-repl' | 'host-runtime';
 
 export type CodeProfileId =
-  | 'kcomp-avr'
+  | 'board-driver-cpp'
   | 'generic-scaffold'
   | 'micropython-esp32'
   | 'kcomp-portable'

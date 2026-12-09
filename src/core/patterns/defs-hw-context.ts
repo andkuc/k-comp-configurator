@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Declarative Pattern Specifications — Layer 2 Dynamic Hardware-Context Patterns (strictly K-Comp AVR scoped)
-import type { PatternSpec } from '../../types';
+// Declarative Pattern Specifications — Layer 2 Dynamic Hardware-Context Patterns (DriverPack-capability scoped)
+import type { PatternEvalContext, PatternSpec } from '../../types';
+
+function packHasAnyDriver(ctx: PatternEvalContext, driverIds: ReadonlyArray<string>): boolean {
+  const pack = ctx.driverPack;
+  if (!pack) return false;
+  return pack.drivers.some((d) => driverIds.includes(d.driverId));
+}
 
 export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
   {
@@ -12,7 +18,7 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
     icon: '🔘',
     color: '#10b981',
     maxInstances: 1,
-    supportedProfiles: ['kcomp-avr'],
+    requiredDrivers: ['button_start', 'button_select'],
     configSchema: [
       {
         key: 'buttons',
@@ -27,13 +33,13 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
       }
     ],
     isAvailable: (ctx) =>
-      ctx.codeProfile === 'kcomp-avr' &&
+      packHasAnyDriver(ctx, ['button_start', 'button_select']) &&
       (ctx.activeOnboardIds.has('onboard_start') || ctx.activeOnboardIds.has('onboard_select')),
     isRecommended: (ctx) =>
-      ctx.codeProfile === 'kcomp-avr' &&
+      packHasAnyDriver(ctx, ['button_start', 'button_select']) &&
       (ctx.activeOnboardIds.has('onboard_start') || ctx.activeOnboardIds.has('onboard_select')),
     validate: (_cfg, ctx) => {
-      if (ctx.codeProfile !== 'kcomp-avr') return { key: 'cb.warnWrongProfile' };
+      if (!packHasAnyDriver(ctx, ['button_start', 'button_select'])) return { key: 'cb.warnWrongProfile' };
       if (!ctx.activeOnboardIds.has('onboard_start') && !ctx.activeOnboardIds.has('onboard_select')) {
         return { key: 'cb.warnNoButtons' };
       }
@@ -50,7 +56,7 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
     icon: '🧩',
     color: '#0ea5e9',
     maxInstances: 1,
-    supportedProfiles: ['kcomp-avr'],
+    requiredDrivers: ['oled_grid'],
     configSchema: [
       {
         key: 'cols',
@@ -89,10 +95,10 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
         defaultValue: true
       }
     ],
-    isAvailable: (ctx) => ctx.codeProfile === 'kcomp-avr' && ctx.activeOnboardIds.has('onboard_oled'),
-    isRecommended: (ctx) => ctx.codeProfile === 'kcomp-avr' && ctx.activeOnboardIds.has('onboard_oled'),
+    isAvailable: (ctx) => packHasAnyDriver(ctx, ['oled_grid']) && ctx.activeOnboardIds.has('onboard_oled'),
+    isRecommended: (ctx) => packHasAnyDriver(ctx, ['oled_grid']) && ctx.activeOnboardIds.has('onboard_oled'),
     validate: (_cfg, ctx) => {
-      if (ctx.codeProfile !== 'kcomp-avr') return { key: 'cb.warnWrongProfile' };
+      if (!packHasAnyDriver(ctx, ['oled_grid'])) return { key: 'cb.warnWrongProfile' };
       if (!ctx.activeOnboardIds.has('onboard_oled')) return { key: 'cb.warnNoOled' };
       return null;
     },
@@ -111,7 +117,7 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
     icon: '🕹',
     color: '#34d399',
     maxInstances: 1,
-    supportedProfiles: ['kcomp-avr'],
+    requiredDrivers: ['joystick'],
     configSchema: [
       {
         key: 'threshold',
@@ -123,10 +129,10 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
         step: 10
       }
     ],
-    isAvailable: (ctx) => ctx.codeProfile === 'kcomp-avr' && ctx.activeOnboardIds.has('onboard_joystick'),
-    isRecommended: (ctx) => ctx.codeProfile === 'kcomp-avr' && ctx.activeOnboardIds.has('onboard_joystick'),
+    isAvailable: (ctx) => packHasAnyDriver(ctx, ['joystick']) && ctx.activeOnboardIds.has('onboard_joystick'),
+    isRecommended: (ctx) => packHasAnyDriver(ctx, ['joystick']) && ctx.activeOnboardIds.has('onboard_joystick'),
     validate: (_cfg, ctx) => {
-      if (ctx.codeProfile !== 'kcomp-avr') return { key: 'cb.warnWrongProfile' };
+      if (!packHasAnyDriver(ctx, ['joystick'])) return { key: 'cb.warnWrongProfile' };
       if (!ctx.activeOnboardIds.has('onboard_joystick')) return { key: 'cb.warnNoJoystick' };
       return null;
     },
@@ -141,12 +147,12 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
     icon: '📡',
     color: '#818cf8',
     maxInstances: 1,
-    supportedProfiles: ['kcomp-avr'],
+    requiredDrivers: ['ir_receiver_21_button'],
     configSchema: [],
-    isAvailable: (ctx) => ctx.codeProfile === 'kcomp-avr' && ctx.activeCompIds.has('ir-rx'),
-    isRecommended: (ctx) => ctx.codeProfile === 'kcomp-avr' && ctx.activeCompIds.has('ir-rx'),
+    isAvailable: (ctx) => packHasAnyDriver(ctx, ['ir_receiver_21_button']) && ctx.activeCompIds.has('ir-rx'),
+    isRecommended: (ctx) => packHasAnyDriver(ctx, ['ir_receiver_21_button']) && ctx.activeCompIds.has('ir-rx'),
     validate: (_cfg, ctx) => {
-      if (ctx.codeProfile !== 'kcomp-avr') return { key: 'cb.warnWrongProfile' };
+      if (!packHasAnyDriver(ctx, ['ir_receiver_21_button'])) return { key: 'cb.warnWrongProfile' };
       if (!ctx.activeCompIds.has('ir-rx')) return { key: 'cb.warnMissingHw', params: { hw: 'IR Receiver' } };
       return null;
     },

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Global Hardware Workbench DOM Event & Keyboard Shortcut Bindings
 import type { FlashTargetOptions } from '../types';
-import { getActiveBoard, setActiveCarrierEnabled } from '../boards';
+import { getActiveBoard, getActiveOnboardVariant, getNextOnboardVariantId, setActiveCarrierEnabled } from '../boards';
 import { getSketchDownloadFilename, normalizeCodeProfile } from '../core/code-profiles';
 import { addComponent, computeDipStates, toggleOnboardComponent } from '../core/hardware';
 import {
@@ -282,9 +282,14 @@ export function bindUIEvents(deps: AppEventDeps): void {
   });
 
   ($('#btnOledMode') as HTMLElement | null)?.addEventListener('click', () => {
+    const modeOb = getActiveBoard().onboardPeripherals.find((o) => o.modeVariants?.length && state.onboard[o.id]);
+    if (!modeOb) return;
+    const nextId = getNextOnboardVariantId(modeOb, state.onboardVariants);
+    if (!nextId) return;
     pushUndoState();
-    state.oledPaged = !state.oledPaged;
-    showToast(state.oledPaged ? t('toast.oledPaged') : t('toast.oledFull'));
+    state.onboardVariants[modeOb.id] = nextId;
+    const nextVariant = getActiveOnboardVariant(modeOb, state.onboardVariants);
+    showToast(nextVariant?.isLowMemory ? t('toast.oledPaged') : t('toast.oledFull'));
     deps.recomputeAndRender();
   });
 

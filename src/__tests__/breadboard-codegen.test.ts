@@ -19,13 +19,13 @@ function resetAll() {
   initI18n();
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
-  state.codeProfile = 'kcomp-avr';
+  state.codeProfile = 'board-driver-cpp';
   state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.nextInst = 1;
   state.nextBlockInst = 1;
-  state.oledPaged = false;
+  state.onboardVariants = {};
   state.projectName = 'UnitTestBot';
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) {
@@ -110,7 +110,7 @@ describe('Flat-C Sketch Code Generator', () => {
 
   it('generates clean .ino sketch with OLED paged toggle, fail-fast checks, and structure blocks', async () => {
     state.onboard.onboard_oled = true;
-    state.oledPaged = true;
+    state.onboardVariants.onboard_oled = 'paged';
     await addComponent('bmi160', { skipUndo: true });
     await addComponent('sg90-180', { pinOverrides: { PWM: 'D9' }, skipUndo: true });
     addCodeBlock('fsm');

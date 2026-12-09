@@ -1,0 +1,115 @@
+{
+  "schema": "kcomp-board-l10n/1",
+  "boardId": "kcomp-v2",
+  "locale": "sq",
+  "dipSwitches": {
+    "1": {
+      "name": "Auto-Reset (MCP2221)",
+      "shortName": "Reset"
+    },
+    "2": {
+      "name": "LED i kuq (~D5)",
+      "shortName": "LED"
+    },
+    "3": {
+      "name": "Potenciometër (A0)",
+      "shortName": "Poti"
+    },
+    "4": {
+      "name": "Butoni START (~D3)",
+      "shortName": "START"
+    },
+    "5": {
+      "name": "Butoni SELECT (D4)",
+      "shortName": "SELECT"
+    },
+    "6": {
+      "name": "Sinjalizues (~D9)",
+      "shortName": "Buzzer"
+    },
+    "7": {
+      "name": "Foleja Wireless RX (D6)",
+      "shortName": "RX"
+    },
+    "8": {
+      "name": "Foleja Wireless TX (D7)",
+      "shortName": "TX"
+    }
+  },
+  "blockedPins": {
+    "D0": {
+      "short": "USB Serial RX",
+      "reason": "I rezervuar për USB Optiboot Serial RX"
+    },
+    "D1": {
+      "short": "USB Serial TX",
+      "reason": "I rezervuar për USB Optiboot Serial TX"
+    },
+    "A1": {
+      "short": "Joystick VRX",
+      "reason": "I lidhur fort me Joystick VRX në pllakë (nuk shkëputet me S1)"
+    },
+    "A2": {
+      "short": "Joystick VRY",
+      "reason": "I lidhur fort me Joystick VRY në pllakë (nuk shkëputet me S1)"
+    }
+  },
+  "onboard": {
+    "onboard_oled": {
+      "shortName": "OLED",
+      "name": "Ekran OLED 0.96\""
+    },
+    "onboard_joystick": {
+      "shortName": "Joystick",
+      "name": "Joystick Analog"
+    },
+    "onboard_led": {
+      "shortName": "LED i kuq",
+      "name": "LED i kuq"
+    },
+    "onboard_pot": {
+      "shortName": "Poti",
+      "name": "Potenciometër"
+    },
+    "onboard_start": {
+      "shortName": "START",
+      "name": "Butoni START"
+    },
+    "onboard_select": {
+      "shortName": "SELECT",
+      "name": "Butoni SELECT"
+    },
+    "onboard_buzzer": {
+      "shortName": "Buzzer",
+      "name": "Sinjalizues Pasiv"
+    },
+    "onboard_distance": {
+      "shortName": "Ultrazë",
+      "name": "Foleja e Ultrazërit"
+    },
+    "onboard_wireless": {
+      "name": "Wireless",
+      "shortName": "Wireless",
+      "info": {
+        "summary": "Foleja wireless në pllakë për module HC-05 Bluetooth ose ESP-01 Wi-Fi (përmes S1-7 & S1-8 në D6/D7).",
+        "ideas": [
+          "Telekomandë Bluetooth me telefon",
+          "Regjistrues telemetrie pa tela",
+          "Panel ueb Wi-Fi me ESP-01"
+        ],
+        "electrical": "Foleja 4-pin wireless lidh furnizimin dhe linjat serike UART (RX/TX) përmes çelësave DIP S1-7 dhe S1-8 direkt te D6 dhe D7 për module HC-05 Bluetooth ose ESP-01 Wi-Fi pa tela jumper.",
+        "tips": [
+          "S1-7 dhe S1-8 duhet të jenë ON për folenë wireless; kur module të jashtme përdorin D6 ose D7, foleja shkëputet automatikisht."
+        ]
+      }
+    }
+  },
+  "presets": {
+    "driver_license": {
+      "name": "Laboratori Fillestar (BMI160 + SG90 + CH9329)"
+    },
+    "env_station": {
+      "name": "Stacioni Mjedisor (BMP280 + AHT10 + MQ-135 + DS18B20)"
+    }
+  }
+}

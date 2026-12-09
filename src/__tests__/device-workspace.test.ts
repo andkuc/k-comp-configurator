@@ -8,6 +8,7 @@ import { addCodeBlock } from '../core/code-blocks';
 import { addComponent } from '../core/hardware';
 import { state, getActiveOnboardDefs } from '../core/state';
 import { initI18n, setLocaleAsync } from '../i18n';
+import { appBus } from '../store';
 import {
   DeviceSessionController,
   SimulatorTransport,
@@ -27,7 +28,9 @@ import {
 import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { computeCursorMeasurement, computePlotYBounds, getPlotChannelColor, resolveHoverSampleIndex } from '../workspaces/views/device-plotter';
-import { evaluateAutoResetSupport } from '../workspaces/views/device/shared';
+import { evaluateAutoResetSupport, formatExternalProgrammerCli } from '../workspaces/views/device/shared';
+import { applyProjectDocument } from '../core/persistence';
+import { PROJECT_SCHEMA_ID } from '../core/document';
 
 function createMockSerialApi(chunks: string[], vendorId = 0x303a, productId = 0x1001) {
   const written: string[] = [];
@@ -629,5 +632,56 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     } finally {
       await setLocaleAsync('en');
     }
+  });
+
+  it('formats external-programmer CLI hints and warns explicitly on unknown boardId/compId in applyProjectDocument (#47)', async () => {
+    const extBoard = {
+      ...KCOMP_V2_BOARD,
+      id: 'tiny-arc-buddy',
+      flashProfile: {
+        ...KCOMP_V2_BOARD.flashProfile!,
+        protocol: 'external-programmer' as const,
+        programmerName: 'USBasp (ISP)',
+        cliHint: 'avrdude -c usbasp -p t85 -U flash:w:{file}:i'
+      },
+      compile: {
+        ...KCOMP_V2_BOARD.compile!,
+        outputFilename: 'tiny-arc-buddy.hex'
+      }
+    };
+    expect(formatExternalProgrammerCli(extBoard)).toBe('avrdude -c usbasp -p t85 -U flash:w:tiny-arc-buddy.hex:i');
+    expect(formatExternalProgrammerCli(extBoard, 'custom.hex')).toBe('avrdude -c usbasp -p t85 -U flash:w:custom.hex:i');
+
+    const toasts: string[] = [];
+    const unsub = appBus.on('ui:toast', ({ msg }) => toasts.push(msg));
+    try {
+      await applyProjectDocument(
+        {
+          schema: PROJECT_SCHEMA_ID,
+          appVersion: '0.4.6',
+          name: 'UnknownTest',
+          nodes: [
+            {
+              id: 'node_0',
+              boardId: 'nonexistent-board-xyz',
+              codeProfile: 'board-driver-cpp',
+              carrierId: null,
+              powerDistribution: 'smart',
+              onboard: {},
+              modules: [{ compId: 'mystery-sensor-99', pinMap: {} }],
+              codeBlocks: []
+            }
+          ],
+          links: [],
+          uiPrefs: { wireMode: 'smart', snapToGrid: true, codeHints: true }
+        },
+        false
+      );
+    } finally {
+      unsub();
+    }
+
+    expect(toasts.some((m) => m.includes('nonexistent-board-xyz'))).toBe(true);
+    expect(toasts.some((m) => m.includes('mystery-sensor-99'))).toBe(true);
   });
 });

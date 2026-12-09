@@ -19,6 +19,8 @@ import { settingsStore } from '../../../store/settings';
 import {
   extractSketchLibraries,
   formatByteCount,
+  formatExternalProgrammerCli,
+  triggerBinaryDownload,
   type DeviceViewHostContext
 } from './shared';
 
@@ -46,7 +48,7 @@ function buildCurrentCompileRequest(derived: DerivedWorkspace): CompileRequest {
   const source = typeof invoked === 'string' && invoked.length > 0 ? invoked : (state.latestSketch || '');
   return {
     boardId: derived.board.id,
-    mcu: derived.board.mcu,
+    mcu: derived.board.mcu.id,
     codeProfile: state.codeProfile,
     files: [{ path: 'main.ino', content: source }],
     libraries: extractSketchLibraries(source),
@@ -97,6 +99,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
     const webSerialOk = isWebSerialAvailable();
     const simActive = snap.portState === 'monitoring' && snap.mode === 'simulator';
     const protoId = board.flashProfile?.protocol ?? board.targetMeta?.flashProtocol ?? 'none';
+    const isExtProgrammer = protoId === 'external-programmer';
     const flashSupported = protoId === 'stk500v1' || protoId === 'esptool' || simActive;
 
     // 1. Pending ?compiler= URL confirmation banner
@@ -158,9 +161,42 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
     const btnBuildFlash = host.querySelector<HTMLButtonElement>('#btnDevBuildFlash');
     if (btnBuildFlash) {
       btnBuildFlash.classList.toggle('hidden', !provider || !isCompiled);
-      btnBuildFlash.disabled =
-        !provider || !isCompiled || compileActive || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
+      if (isExtProgrammer) {
+        btnBuildFlash.innerHTML = `⬇ ${escapeHtml(t('dev.extProgBuildAndDownload'))}`;
+        btnBuildFlash.disabled = !provider || !isCompiled || compileActive || snap.flashActive;
+      } else {
+        btnBuildFlash.innerHTML = `⚡ ${escapeHtml(t('dev.buildFlash'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
+        btnBuildFlash.disabled =
+          !provider || !isCompiled || compileActive || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
+      }
       btnBuildFlash.title = !isCompiled ? t('dev.compileNotNeededMicroPython') : (missingTitle || t('dev.buildFlashTitle'));
+    }
+
+    const extBanner = host.querySelector<HTMLElement>('#devExtProgBanner');
+    if (extBanner) {
+      extBanner.classList.toggle('hidden', !isExtProgrammer);
+      if (isExtProgrammer) {
+        const programmer = board.flashProfile?.programmerName || 'ISP';
+        const compiledArt = lastCompileResult?.ok ? lastCompileResult.artifacts[0] : undefined;
+        const filename = compiledArt?.filename || board.compile?.outputFilename || `${board.id}.hex`;
+        const cliCmd = formatExternalProgrammerCli(board, filename);
+        const titleEl = extBanner.querySelector<HTMLElement>('#devExtProgTitle');
+        const cliEl = extBanner.querySelector<HTMLElement>('#devExtProgCli');
+        const hintEl = extBanner.querySelector<HTMLElement>('#devExtProgHint');
+        const dlBtn = extBanner.querySelector<HTMLButtonElement>('#btnDevExtProgDownload');
+        const cpBtn = extBanner.querySelector<HTMLButtonElement>('#btnDevExtProgCopyCli');
+        if (titleEl) titleEl.textContent = `🔌 ${t('dev.extProgBannerTitle', { programmer })}`;
+        if (cliEl) cliEl.textContent = cliCmd;
+        if (hintEl) hintEl.textContent = compiledArt ? '' : t('dev.extProgNoBuildYet', { programmer });
+        if (dlBtn) {
+          dlBtn.textContent = `⬇ ${t('dev.extProgDownloadHex', { file: filename })}`;
+          dlBtn.disabled = compileActive || (!compiledArt && !provider);
+        }
+        if (cpBtn) {
+          cpBtn.textContent = `📋 ${t('dev.extProgCopyCli')}`;
+          cpBtn.disabled = !cliCmd;
+        }
+      }
     }
 
     // 4. Target chip text
@@ -296,7 +332,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
     const req: CompileRequest = customRequest
       ? {
           boardId: targetBoard.id,
-          mcu: targetBoard.mcu,
+          mcu: targetBoard.mcu.id,
           codeProfile: state.codeProfile,
           files: [{ path: customRequest.filename, content: customRequest.content }],
           libraries: extractSketchLibraries(customRequest.content),
@@ -360,6 +396,16 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
 
       if (!alsoFlash) {
         appBus.emit('ui:toast', { msg: context.t('dev.compileOk', { ms: result.durationMs }) });
+        return;
+      }
+
+      const targetProto = targetBoard.flashProfile?.protocol ?? targetBoard.targetMeta?.flashProtocol ?? 'none';
+      if (targetProto === 'external-programmer') {
+        const art = result.artifacts[0];
+        if (art) {
+          triggerBinaryDownload(art.filename, art.data);
+          appBus.emit('ui:toast', { msg: context.t('dev.extProgDownloadHex', { file: art.filename }) });
+        }
         return;
       }
 
@@ -437,6 +483,26 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
         appBus.emit('ui:toast', { msg: context.t('compiler.urlConfirmActivated', { label: added.label }) });
       }
       update();
+    });
+
+    host.querySelector<HTMLButtonElement>('#btnDevExtProgDownload')?.addEventListener('click', () => {
+      const art = lastCompileResult?.ok ? lastCompileResult.artifacts[0] : undefined;
+      if (art) {
+        triggerBinaryDownload(art.filename, art.data);
+      } else {
+        void runCompileFlow(true);
+      }
+    });
+
+    host.querySelector<HTMLButtonElement>('#btnDevExtProgCopyCli')?.addEventListener('click', () => {
+      const ctx = deps.getContext();
+      const d = deps.getDerived() || ctx?.getDerived();
+      if (!d || !ctx) return;
+      const art = lastCompileResult?.ok ? lastCompileResult.artifacts[0] : undefined;
+      const cli = formatExternalProgrammerCli(d.board, art?.filename);
+      if (!cli) return;
+      void navigator.clipboard?.writeText(cli);
+      appBus.emit('ui:toast', { msg: ctx.t('dev.extProgCliCopied') });
     });
 
     host.querySelector<HTMLButtonElement>('#btnDevDismissCompilerUrl')?.addEventListener('click', () => {

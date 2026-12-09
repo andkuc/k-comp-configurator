@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Headless Onboard & External Hardware Initialization Emitter (Zero Global State)
-import { getDriverForComponent, getDriverPackForProfile } from '../../catalog';
+import { getActiveOnboardVariant } from '../../boards';
+import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { buildGenericScaffoldForComponent, getDriverCompat } from '../code-profiles';
 import type {
   ActiveComponentInstance,
@@ -50,13 +51,13 @@ function resolveVars(
 }
 
 export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
-  const { board, hardware, activeProfile, isAvrKcomp, hints, isOnboardActive } = ctx;
+  const { board, hardware, activeProfile, useBoardDriverPack, hints, isOnboardActive } = ctx;
   const activeOnboards = hardware.onboardDefs;
   const getCompDef = (compId: string): ComponentDef | undefined => hardware.componentDefs.get(compId);
   const countActiveByCompId = (compId: string): number => hardware.activeCountsByCompId.get(compId) || 0;
 
   const applyDriverLoopContract = (compId: string, hwId: string): void => {
-    const drv = getDriverForComponent(compId, activeProfile, board.mcu);
+    const drv = getDriverForComponent(compId, activeProfile, board.mcu, board.defaultDriverPackId);
     if (!drv) return;
     const lc = drv.loopContract;
     if (lc.required && lc.updateFn) {
@@ -74,21 +75,22 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
   };
 
   // 1. Onboard hardware initialization (DriverPack.codeTemplates first, BoardProfile fallback for non-pack onboards)
-  const activePack = getDriverPackForProfile(activeProfile, board.mcu);
+  const activePack = getDriverPackForProfile(activeProfile, board.mcu, board.defaultDriverPackId);
   for (const ob of activeOnboards) {
     if (!isOnboardActive(ob.id)) continue;
+    const activeVariant = getActiveOnboardVariant(ob, hardware.onboardVariants);
     let obDriver: DriverSpec | null = null;
     if (activePack) {
-      if (ob.id === 'onboard_oled' && hardware.oledPaged) {
-        obDriver = activePack.drivers.find((d) => d.driverId === 'oled_paged') ?? null;
+      const desiredDriverId = activeVariant?.driverId || ob.driverId;
+      if (desiredDriverId) {
+        obDriver = getDriverById(desiredDriverId, activePack.packId);
       }
       if (!obDriver) {
-        obDriver = getDriverForComponent(ob.id, activeProfile, board.mcu);
+        obDriver = getDriverForComponent(ob.id, activeProfile, board.mcu, board.defaultDriverPackId);
       }
     }
-    const packTpl = resolveDriverTemplate(obDriver, ob.id);
-    const fallbackTpl: OnboardCodeSnippet =
-      (ob.id === 'onboard_oled' ? (hardware.oledPaged ? ob.codePaged : ob.codeFull) : ob.code) || {};
+    const packTpl = resolveDriverTemplate(obDriver, ob.id, activeVariant?.id);
+    const fallbackTpl: OnboardCodeSnippet = (activeVariant?.code || ob.code) || {};
     const tpl: DriverCodeTemplate = packTpl || fallbackTpl;
 
     (tpl.includes || []).forEach((i) => buf.pushInclude(i, null, ob.id));
@@ -126,15 +128,15 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
   for (const inst of hardware.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
-    const activeDriver = getDriverForComponent(inst.compId, activeProfile, board.mcu);
+    const activeDriver = getDriverForComponent(inst.compId, activeProfile, board.mcu, board.defaultDriverPackId);
     seenCounts[inst.compId] = (seenCounts[inst.compId] || 0) + 1;
     const suffixStr = countActiveByCompId(inst.compId) > 1 ? `_${seenCounts[inst.compId]}` : '';
     const isServo = inst.compId === 'sg90-180' || inst.compId === 'sg90-360' || inst.compId === 'hcsr04-sg90';
     const thisServoSlot = isServo ? servoSlotIdx++ : 0;
     const hwId = inst.instanceId;
 
-    // Non-AVR CodeProfile resolution ('generic-scaffold' or 'kcomp-portable' with auto-fallback for avr-only drivers)
-    if (!isAvrKcomp) {
+    // Non-board-driver CodeProfile resolution ('generic-scaffold' or 'kcomp-portable' with auto-fallback for avr-only drivers)
+    if (!useBoardDriverPack) {
       const compat = getDriverCompat(def.id, board, activeProfile);
       const usePortableKcomp = activeProfile === 'kcomp-portable' && compat !== 'avr-only' && compat !== 'unsupported';
       if (!usePortableKcomp) {

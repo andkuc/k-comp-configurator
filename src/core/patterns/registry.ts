@@ -67,8 +67,16 @@ export function getPatternSpec(id: string): PatternSpec | null {
 }
 
 export function isPatternProfileCompatible(spec: PatternSpec, ctx: PatternEvalContext): boolean {
-  if (!spec.supportedProfiles || spec.supportedProfiles.length === 0) return true;
-  return spec.supportedProfiles.includes(ctx.codeProfile);
+  if (spec.supportedProfiles && spec.supportedProfiles.length > 0 && !spec.supportedProfiles.includes(ctx.codeProfile)) {
+    return false;
+  }
+  if (spec.requiredDrivers && spec.requiredDrivers.length > 0) {
+    const pack = ctx.driverPack;
+    if (!pack || !pack.drivers.some((d) => spec.requiredDrivers!.includes(d.driverId))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function listAvailablePatterns(ctx: PatternEvalContext): PatternSpec[] {

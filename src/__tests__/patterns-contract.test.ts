@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
+import { CATALOG, getDriverPackForProfile } from '../catalog';
 import { initI18n } from '../i18n';
 import en from '../i18n/en';
 import de from '../i18n/de';
@@ -49,7 +49,7 @@ function makeEvalCtx(opts: {
   language?: CodeLanguage;
   comps?: string[];
   onboards?: string[];
-  oledPaged?: boolean;
+  onboardVariants?: Record<string, string>;
   existing?: CodeBlockInstance[];
 } = {}): PatternEvalContext {
   const board = opts.board || KCOMP_V2_BOARD;
@@ -61,8 +61,9 @@ function makeEvalCtx(opts: {
     language,
     activeCompIds: new Set(opts.comps || []),
     activeOnboardIds: new Set(opts.onboards || []),
-    oledPaged: Boolean(opts.oledPaged),
-    existingInstances: opts.existing || []
+    onboardVariants: opts.onboardVariants || {},
+    existingInstances: opts.existing || [],
+    driverPack: getDriverPackForProfile(codeProfile, board.mcu, board.defaultDriverPackId)
   };
 }
 
@@ -76,7 +77,7 @@ function resetWorkbenchForCodegen(boardId: 'kcomp-v2' | 'esp32-s3-devkit', profi
   state.active = [];
   state.codeBlocks = [];
   state.codeHints = true;
-  state.oledPaged = false;
+  state.onboardVariants = {};
   state.projectName = 'ContractTest';
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
@@ -96,7 +97,7 @@ describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard
 
     const avrCtx = makeEvalCtx({
       board: KCOMP_V2_BOARD,
-      codeProfile: 'kcomp-avr',
+      codeProfile: 'board-driver-cpp',
       comps: ['ir-rx'],
       onboards: ['onboard_start', 'onboard_select', 'onboard_oled', 'onboard_joystick']
     });
@@ -168,7 +169,7 @@ describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard
   });
 
   it('resolves board-aware defaults for ADC range, hysteresis thresholds, and interrupt pins (AVR vs ESP32-S3)', () => {
-    const avrCtx = makeEvalCtx({ board: KCOMP_V2_BOARD, codeProfile: 'kcomp-avr' });
+    const avrCtx = makeEvalCtx({ board: KCOMP_V2_BOARD, codeProfile: 'board-driver-cpp' });
     const espCtx = makeEvalCtx({ board: ESP32_S3_DEVKIT_BOARD, codeProfile: 'generic-scaffold' });
 
     const mapSpec = getPatternSpec('map_clamp')!;
@@ -350,7 +351,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     { blockId: 'b_ir', type: 'ir_switch', config: {} }
   ];
 
-  beforeEach(() => resetWorkbenchForCodegen('kcomp-v2', 'kcomp-avr'));
+  beforeEach(() => resetWorkbenchForCodegen('kcomp-v2', 'board-driver-cpp'));
 
   it('emits all 23 patterns combined on K-Comp V2 (AVR) in strict C order (includes < defines < types < globals < isr < helpers < EVA < setup < loop)', () => {
     state.onboard.onboard_start = true;
@@ -482,7 +483,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
   it('renders declarative config editor HTML directly from PatternSpec.configSchema for all 23 patterns', () => {
     const ctx = makeEvalCtx({
       board: KCOMP_V2_BOARD,
-      codeProfile: 'kcomp-avr',
+      codeProfile: 'board-driver-cpp',
       onboards: ['onboard_oled', 'onboard_start', 'onboard_joystick']
     });
 
@@ -521,7 +522,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
       </div>`;
 
     // 1. K-Comp V2 with OLED shows all 19 universal + kcomp_oled_grid in hw_context
-    resetWorkbenchForCodegen('kcomp-v2', 'kcomp-avr');
+    resetWorkbenchForCodegen('kcomp-v2', 'board-driver-cpp');
     state.onboard.onboard_oled = true;
     openBlocksOverview();
     expect(document.querySelectorAll('[data-bguide-open]').length).toBe(20);

@@ -59,7 +59,7 @@ export interface ProjectNode {
   carrierId: string | null;
   powerDistribution: 'smart' | 'rail';
   onboard: Record<string, boolean>;
-  oledPaged: boolean;
+  onboardVariants?: Record<string, string>;
   modules: PlacedModuleRecord[];
   codeBlocks: Array<{ type: string; config: Record<string, any> }>;
 }

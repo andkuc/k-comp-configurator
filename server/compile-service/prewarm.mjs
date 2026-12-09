@@ -5,10 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { computeLibrariesHash, loadBoardsWhitelist, loadConfig } from './config.mjs';
+import { computeLibrariesHash, loadBoardsWhitelist, loadConfig, partitionBoardsByInstalledCores } from './config.mjs';
 
 const config = loadConfig();
-const boardsMap = loadBoardsWhitelist(config.boardsFile);
+const allBoardsMap = loadBoardsWhitelist(config.boardsFile);
+const { installedBoards: boardsMap } = partitionBoardsByInstalledCores(allBoardsMap, config.cliDataDir);
 const filterRaw = (process.env.PREWARM_BOARDS || '').trim();
 const allowedSet = filterRaw ? new Set(filterRaw.split(',').map((s) => s.trim()).filter(Boolean)) : null;
 

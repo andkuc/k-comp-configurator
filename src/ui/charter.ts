@@ -84,7 +84,7 @@ function buildLivePinManagementHtml(): string {
     }).join('');
 
     const i2cUsers = [
-      ...(state.onboard.onboard_oled ? ['OLED (0x3C)'] : []),
+      ...board.onboardPeripherals.filter((o) => o.i2cAddr && state.onboard[o.id]).map((o) => `${o.shortName || o.name} (${o.i2cAddr})`),
       ...state.active
         .filter((i) => getCompDef(i.compId)?.interface === 'I2C')
         .map((i) => {

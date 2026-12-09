@@ -1,0 +1,45 @@
+{
+  "schema": "kcomp-board-l10n/1",
+  "boardId": "esp32-s3-devkit",
+  "locale": "de",
+  "onboard": {
+    "onboard_wifi": {
+      "info": {
+        "summary": "Integriertes 2,4-GHz-Wi-Fi- & Bluetooth-LE-Funkmodul im ESP32-S3 SoC. Hinweis: Aktives Wi-Fi sperrt ADC2-Kanäle — für analoge Sensoren ADC1 (GPIO1–GPIO10) verwenden.",
+        "ideas": [
+          "Live-WLAN-Sensor-Webserver",
+          "MQTT-Smart-Home-Sensorknoten",
+          "BLE-Beacon & Smartphone-Steuerung"
+        ],
+        "electrical": "Der ESP32-S3 integriert einen 2,4-GHz-WLAN-Transceiver (802.11 b/g/n) und Bluetooth 5 LE direkt im SoC, gekoppelt an die Platinen-Mäanderantenne im oberen Keep-Out-Bereich. Das Funkmodul teilt sich die interne ADC2-Hardware mit den ADC2-Pins.",
+        "tips": [
+          "Aktives WLAN sperrt alle ADC2-Pins (GPIO11–GPIO20) für analogRead() — analoge Sensoren immer an ADC1 (GPIO1–GPIO10) anschließen und die Antennenzone oben frei von Metall halten."
+        ]
+      }
+    },
+    "onboard_rgb_led": {
+      "info": {
+        "summary": "Integrierte adressierbare WS2812-RGB-LED an GPIO48 (3,3-V-Logik). Ideal für Statusanzeigen ohne externe Verkabelung.",
+        "ideas": [
+          "WLAN- & Fehler-Statusampel",
+          "Sanfte Regenbogen- & Puls-Anzeige",
+          "Temperatur-Farbverlauf als Feedback"
+        ],
+        "electrical": "Die integrierte WS2812B-kompatible Smart-LED vereint rote, grüne und blaue Leuchtdioden mit einem eingebauten PWM-Controller-IC. Über eine einzige 800-kHz-Datenleitung an GPIO48 werden 24-Bit-Farbwerte (je 8 Bit pro Kanal) per zeitkritischem Impulsprotokoll übertragen.",
+        "tips": [
+          "Helligkeit moderat halten (z. B. 20–60 von 255) — volles Weiß bei 255 blendet am Schreibtisch stark und zieht allein ca. 45 mA."
+        ]
+      }
+    }
+  },
+  "presets": {
+    "esp32_iot_starter": {
+      "name": "IoT-Sensorknoten (BMI160 + AHT10 + GPS)",
+      "description": "Sauberer 3,3V ESP32-S3 Einstieg: gemeinsamer I²C-Bus (GPIO8/9), Hardware-UART1 (GPS) & aktives WLAN/BLE."
+    },
+    "esp32_bio_lab": {
+      "name": "Biometrie- & Dual-UART-Labor (MAX30102 + AD8232 + GPS + AS608)",
+      "description": "3,3V-EKG an WLAN-sicherem ADC1, I²C-Pulsoximeter & 2 parallele Hardware-UARTs."
+    }
+  }
+}

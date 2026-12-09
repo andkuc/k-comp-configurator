@@ -144,6 +144,18 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           </div>
         </div>
 
+        <div id="devExtProgBanner" class="dev-compiler-url-banner hidden" role="region" aria-label="External Programmer">
+          <div class="dev-compiler-url-txt">
+            <strong id="devExtProgTitle"></strong>
+            <code id="devExtProgCli"></code>
+            <span id="devExtProgHint"></span>
+          </div>
+          <div class="dev-compiler-url-actions">
+            <button type="button" id="btnDevExtProgDownload" class="btn btn-primary btn-sm"></button>
+            <button type="button" id="btnDevExtProgCopyCli" class="btn btn-ghost btn-sm"></button>
+          </div>
+        </div>
+
         <div id="devFlashBanner" class="dev-flash-banner hidden" role="status" aria-live="polite">
           <span id="devFlashPhase" class="dev-flash-phase">SYNC</span>
           <div class="dev-flash-bar-track" aria-hidden="true"><div id="devFlashBarFill" class="dev-flash-bar-fill"></div></div>

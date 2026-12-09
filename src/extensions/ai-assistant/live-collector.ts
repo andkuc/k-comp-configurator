@@ -47,7 +47,7 @@ export function setCustomCodeDraft(code: string): void {
 export function collectLiveAiContextPacket(): AiContextPacket {
   const derived = projectStore.getDerived();
   const locale = getLocale();
-  const pack = getDriverPackForProfile(state.codeProfile, derived.board.mcu);
+  const pack = getDriverPackForProfile(state.codeProfile, derived.board.mcu, derived.board.defaultDriverPackId);
 
   // Trigger background l10n warm-up if needed without blocking synchronous preview
   if (pack && !isDriverPackL10nLoaded(pack.packId, locale)) {
@@ -57,7 +57,7 @@ export function collectLiveAiContextPacket(): AiContextPacket {
   const catalogById = new Map((state.catalog?.components || []).map((c) => [c.id, c]));
   const activeModules: AiPlacedModuleInfo[] = (state.active || []).map((inst) => {
     const def = catalogById.get(inst.compId);
-    const driver = getDriverForComponent(inst.compId, state.codeProfile, derived.board.mcu);
+    const driver = getDriverForComponent(inst.compId, state.codeProfile, derived.board.mcu, derived.board.defaultDriverPackId);
     const driverL10n = driver && pack ? getLocalizedDriverEntry(pack.packId, driver.driverId, locale) : null;
     const pins: Record<string, string> = {};
     let inferredRail: string | null = null;

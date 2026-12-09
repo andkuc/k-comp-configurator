@@ -41,16 +41,19 @@ const ACTUATOR_COMP_IDS = new Set(['sg90-180', 'sg90-360', 'hcsr04-sg90', 'vib-m
 export function boardPinToMcuExpr(boardPinId: string, board: BoardProfile): string | null {
   const pinMeta = board.pins[boardPinId];
   if (!pinMeta) return null;
-  if (board.mcu === 'esp32s3') {
-    const m = boardPinId.match(/^GPIO(\d+)$/i);
-    if (m) return m[1];
+  if (pinMeta.mcuExpr) return pinMeta.mcuExpr;
+  if (board.mcu.family === 'avr') {
+    if (/^A[0-7]$/.test(boardPinId)) return boardPinId;
+    const dm = boardPinId.match(/^D(\d+)$/);
+    if (dm) return dm[1];
+    const pbm = boardPinId.match(/^PB(\d+)$/i);
+    if (pbm) return pbm[1];
     if (pinMeta.pinNum && /^\d+$/.test(pinMeta.pinNum)) return pinMeta.pinNum;
     return null;
   }
-  // ATmega328P / K-Comp V2
-  if (/^A[0-7]$/.test(boardPinId)) return boardPinId;
-  const dm = boardPinId.match(/^D(\d+)$/);
-  if (dm) return dm[1];
+  const m = boardPinId.match(/^GPIO(\d+)$/i);
+  if (m) return m[1];
+  if (pinMeta.pinNum && /^\d+$/.test(pinMeta.pinNum)) return pinMeta.pinNum;
   return null;
 }
 
@@ -96,10 +99,10 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
   const { board, catalog, active, onboard, dipStates, netlist } = input;
   const compById = new Map<string, ComponentDef>(catalog.components.map((c) => [c.id, c]));
 
-  const sdaPin = board.defaultI2cPins?.sda || (board.mcu === 'esp32s3' ? 'GPIO8' : 'A4');
-  const sclPin = board.defaultI2cPins?.scl || (board.mcu === 'esp32s3' ? 'GPIO9' : 'A5');
-  const sdaExpr = boardPinToMcuExpr(sdaPin, board) || (board.mcu === 'esp32s3' ? '8' : 'A4');
-  const sclExpr = boardPinToMcuExpr(sclPin, board) || (board.mcu === 'esp32s3' ? '9' : 'A5');
+  const sdaPin = board.defaultI2cPins?.sda || 'A4';
+  const sclPin = board.defaultI2cPins?.scl || 'A5';
+  const sdaExpr = boardPinToMcuExpr(sdaPin, board) || sdaPin;
+  const sclExpr = boardPinToMcuExpr(sclPin, board) || sclPin;
 
   const expectedI2c: SelfTestExpectedI2cDevice[] = [];
   const inputPins: SelfTestPinCheck[] = [];
@@ -119,7 +122,7 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
     actuators.push(act);
   };
 
-  // 1. Onboard peripherals (I2C, inputs, actuators)
+  // 1. Onboard peripherals (declarative selftestRole + I2C address)
   for (const ob of board.onboardPeripherals) {
     if (!onboard[ob.id]) continue;
     const obAddr = parseHexAddr(ob.i2cAddr);
@@ -135,27 +138,18 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
       continue;
     }
 
-    if (ob.id === 'onboard_led') {
-      const bp = ob.pins?.[0]?.pinId || 'D5';
-      const expr = boardPinToMcuExpr(bp, board);
-      if (expr) pushActuator({ boardPinId: bp, mcuPinExpr: expr, label: ob.shortName || ob.name, kind: 'led', source: 'onboard' });
-    } else if (ob.id === 'onboard_buzzer') {
-      const bp = ob.pins?.[0]?.pinId || 'D9';
-      const expr = boardPinToMcuExpr(bp, board);
-      if (expr) pushActuator({ boardPinId: bp, mcuPinExpr: expr, label: ob.shortName || ob.name, kind: 'buzzer', source: 'onboard' });
-    } else if (ob.id === 'onboard_pot') {
-      const bp = ob.pins?.[0]?.pinId || 'A0';
-      const expr = boardPinToMcuExpr(bp, board);
-      if (expr) pushInputPin({ boardPinId: bp, mcuPinExpr: expr, label: ob.shortName || ob.name, mode: 'analog', source: 'onboard' });
-    } else if (ob.id === 'onboard_joystick') {
-      for (const p of ob.pins || [{ pinId: 'A1', roleLabel: 'Joy X' }, { pinId: 'A2', roleLabel: 'Joy Y' }]) {
-        const expr = boardPinToMcuExpr(p.pinId, board);
-        if (expr) pushInputPin({ boardPinId: p.pinId, mcuPinExpr: expr, label: p.roleLabel || 'Joystick', mode: 'analog', source: 'onboard' });
+    const role = ob.selftestRole;
+    if (!role || role === 'none' || role === 'i2c') continue;
+    const obPins = ob.pins || [];
+    for (const p of obPins) {
+      const expr = boardPinToMcuExpr(p.pinId, board);
+      if (!expr) continue;
+      const lbl = obPins.length > 1 ? (p.roleLabel || `${ob.shortName || ob.name} ${p.roleSuffix || p.pinId}`.trim()) : (ob.shortName || ob.name);
+      if (role === 'led' || role === 'buzzer') {
+        pushActuator({ boardPinId: p.pinId, mcuPinExpr: expr, label: lbl, kind: role, source: 'onboard' });
+      } else if (role === 'analog' || role === 'digital-pullup') {
+        pushInputPin({ boardPinId: p.pinId, mcuPinExpr: expr, label: lbl, mode: role, source: 'onboard' });
       }
-    } else if (ob.id === 'onboard_start' || ob.id === 'onboard_select') {
-      const bp = ob.pins?.[0]?.pinId || (ob.id === 'onboard_start' ? 'D3' : 'D4');
-      const expr = boardPinToMcuExpr(bp, board);
-      if (expr) pushInputPin({ boardPinId: bp, mcuPinExpr: expr, label: ob.shortName || ob.name, mode: 'digital-pullup', source: 'onboard' });
     }
   }
 
@@ -221,20 +215,22 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
     }
   }
 
-  // 3. Hardware deadman switch (K-Comp V2 START button on D3 unless D3 is claimed by an external module)
+  // 3. Hardware deadman switch (declarative board.selftest.deadmanPin unless claimed by an external module)
   let deadmanPin: SelfTestDeadmanPin | undefined;
-  if (board.id === 'kcomp-v2') {
-    const s1Start = dipStates.find((d) => d.id === 4);
-    const d3BlockedExternally =
-      Boolean(s1Start?.forcedOff) ||
-      seenActuatorPins.has('D3') ||
-      inputPins.some((p) => p.boardPinId === 'D3' && p.source === 'external');
-    if (!d3BlockedExternally) {
+  const dmSpec = board.selftest?.deadmanPin;
+  if (dmSpec) {
+    const dmDip = dmSpec.dipId !== undefined ? dipStates.find((d) => d.id === dmSpec.dipId) : undefined;
+    const dmBlockedExternally =
+      Boolean(dmDip?.forcedOff) ||
+      seenActuatorPins.has(dmSpec.boardPinId) ||
+      inputPins.some((p) => p.boardPinId === dmSpec.boardPinId && p.source === 'external');
+    const expr = dmSpec.mcuPinExpr || boardPinToMcuExpr(dmSpec.boardPinId, board);
+    if (!dmBlockedExternally && expr) {
       deadmanPin = {
-        boardPinId: 'D3',
-        mcuPinExpr: '3',
-        label: 'START (D3)',
-        activeLow: true
+        boardPinId: dmSpec.boardPinId,
+        mcuPinExpr: expr,
+        label: dmSpec.label,
+        activeLow: dmSpec.activeLow !== false
       };
     }
   }
@@ -274,7 +270,9 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
     boardId: board.id,
     boardName: board.name,
     boardShortName: board.shortName,
-    mcu: board.mcu,
+    mcu: board.mcu.id,
+    mcuFamily: board.mcu.family,
+    hasPinMux: board.capabilities.hasPinMux,
     baudRate: board.targetMeta?.defaultBaud || 115200,
     i2cPins: { sda: sdaPin, scl: sclPin, sdaExpr, sclExpr },
     ...(deadmanPin ? { deadmanPin } : {}),
@@ -293,10 +291,10 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
  */
 export function generateSelfTestSketch(spec: SelfTestSpec): string {
   const lines: string[] = [];
-  const wireBeginStmt =
-    spec.mcu === 'esp32s3'
-      ? `Wire.begin(${spec.i2cPins.sdaExpr}, ${spec.i2cPins.sclExpr});`
-      : 'Wire.begin();';
+  const useExplicitI2cPins = spec.hasPinMux ?? (spec.mcuFamily === 'esp32' || spec.mcu.startsWith('esp32'));
+  const wireBeginStmt = useExplicitI2cPins
+    ? `Wire.begin(${spec.i2cPins.sdaExpr}, ${spec.i2cPins.sclExpr});`
+    : 'Wire.begin();';
 
   lines.push(`// K-Comp Layer-0 Hardware Self-Test (${spec.boardName})`);
   lines.push('// Standalone diagnostic sketch: zero external kcomp_*.h dependencies.');
@@ -372,7 +370,7 @@ export function generateSelfTestSketch(spec: SelfTestSpec): string {
   // setup()
   lines.push('void setup() {');
   lines.push(`  Serial.begin(${spec.baudRate});`);
-  if (spec.mcu === 'esp32s3') {
+  if (spec.mcuFamily === 'esp32' || spec.mcu.startsWith('esp32')) {
     lines.push('  delay(250);');
   }
   lines.push(`  ${wireBeginStmt}`);

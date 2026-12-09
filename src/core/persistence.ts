@@ -9,7 +9,14 @@ import {
 } from './state';
 import { getCompDef, addComponent } from './hardware';
 import { t, tPreset } from '../i18n/index';
-import { DEFAULT_BOARD_ID, getActiveBoard, getBoardById, setActiveCarrierEnabled } from '../boards';
+import {
+  DEFAULT_BOARD_ID,
+  getActiveBoard,
+  getBoardById,
+  getBoardPresets,
+  listAllPresets,
+  setActiveCarrierEnabled
+} from '../boards';
 import { normalizeCodeProfile } from './code-profiles';
 import { isPatternId } from './patterns';
 import { cloneProposal, createEmptyProposal, hasProposalContent, normalizeProposal } from './proposal';
@@ -65,6 +72,15 @@ function buildActiveNodeSnapshot(): ProjectNode {
   const profile = normalizeCodeProfile(state.codeProfile, board);
   const activeNodeId = uiSessionStore.getActiveNodeId() || DEFAULT_NODE_ID;
 
+  const cleanVariants: Record<string, string> = {};
+  for (const ob of board.onboardPeripherals) {
+    if (!ob.modeVariants?.length) continue;
+    const v = state.onboardVariants?.[ob.id];
+    if (v && ob.modeVariants.some((mv) => mv.id === v)) {
+      cleanVariants[ob.id] = v;
+    }
+  }
+
   return {
     id: activeNodeId,
     boardId: board.id,
@@ -72,7 +88,7 @@ function buildActiveNodeSnapshot(): ProjectNode {
     carrierId: board.carrier && state.carrierEnabled ? board.carrier.id : null,
     powerDistribution: state.powerRailMode === 'rail' ? 'rail' : 'smart',
     onboard: { ...state.onboard },
-    oledPaged: Boolean(state.oledPaged),
+    ...(Object.keys(cleanVariants).length ? { onboardVariants: cleanVariants } : {}),
     modules: state.active.map((i) => ({
       compId: i.compId,
       i2cHeader: i.i2cHeader || null,
@@ -135,21 +151,30 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
   nodeGraphStore.syncFromDocument(doc);
   uiSessionStore.setActiveNodeId(primaryNode.id || DEFAULT_NODE_ID);
 
-  const resolvedBoardId = getBoardById(primaryNode.boardId) ? primaryNode.boardId : DEFAULT_BOARD_ID;
+  const boardKnown = Boolean(getBoardById(primaryNode.boardId));
+  const resolvedBoardId = boardKnown ? primaryNode.boardId : DEFAULT_BOARD_ID;
   if (resolvedBoardId !== state.boardId) {
     await appBus.invoke('board:switch', { boardId: resolvedBoardId, opts: { force: true, skipUndo: true, preserveState: true } });
   }
 
   const board = getActiveBoard();
+  if (!boardKnown) {
+    notifyToast(t('toast.unknownBoardFallback', { board: primaryNode.boardId, fallback: board.shortName }));
+  }
+
   state.codeProfile = normalizeCodeProfile(primaryNode.codeProfile, board);
   state.carrierEnabled = Boolean(board.carrier && primaryNode.carrierId === board.carrier.id);
   setActiveCarrierEnabled(state.carrierEnabled);
   state.powerRailMode = primaryNode.powerDistribution === 'rail' ? 'rail' : 'smart';
 
   const validActive: ActiveComponentInstance[] = [];
+  const unknownModules: string[] = [];
   for (const m of primaryNode.modules) {
     const def = getCompDef(m.compId);
-    if (!def) continue;
+    if (!def) {
+      unknownModules.push(m.compId);
+      continue;
+    }
     await loadComponentSvg(def.svgFile);
     validActive.push({
       instanceId: 'inst_' + state.nextInst++,
@@ -170,18 +195,25 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
     });
   }
 
+  if (unknownModules.length > 0) {
+    notifyToast(t('toast.unknownModulesSkipped', { count: unknownModules.length, list: unknownModules.join(', ') }));
+  }
+
   state.onboard = {};
+  state.onboardVariants = {};
   for (const ob of getActiveOnboardDefs()) {
     state.onboard[ob.id] = Boolean(primaryNode.onboard[ob.id]);
-  }
-  if (board.capabilities.hasWirelessSlot) {
-    state.onboard.onboard_wireless = Boolean(primaryNode.onboard.onboard_wireless);
+    if (ob.modeVariants?.length) {
+      const requested = primaryNode.onboardVariants?.[ob.id];
+      if (requested && ob.modeVariants.some((v) => v.id === requested)) {
+        state.onboardVariants[ob.id] = requested;
+      }
+    }
   }
 
   state.projectName = doc.name || '';
   state.proposal = normalizeProposal(doc.proposal);
   appBus.emit('ui:syncProjectName');
-  state.oledPaged = board.onboardPeripherals.some((o) => o.modeToggle) ? Boolean(primaryNode.oledPaged) : false;
   state.wireMode = doc.uiPrefs.wireMode;
   state.snapToGrid = doc.uiPrefs.snapToGrid;
   state.codeHints = doc.uiPrefs.codeHints;
@@ -313,13 +345,10 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   state.focusedId = null;
   state.projectName = '';
   state.proposal = createEmptyProposal();
-  state.oledPaged = false;
+  state.onboardVariants = {};
   state.powerRailMode = 'smart';
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
-  if (getActiveBoard().capabilities.hasWirelessSlot) {
-    state.onboard.onboard_wireless = false;
-  }
   appBus.emit('ui:syncProjectName');
   clearAutoSaveDraft();
   try {
@@ -335,11 +364,11 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
 }
 
 export function getPresetsForBoard(boardId: string = getActiveBoard().id): PresetDef[] {
-  return (state.catalog?.presets || []).filter((p) => (p.boardId || DEFAULT_BOARD_ID) === boardId);
+  return getBoardPresets(boardId);
 }
 
 export async function loadPreset(presetId: string): Promise<void> {
-  const p = state.catalog?.presets.find((x) => x.id === presetId);
+  const p = listAllPresets().find((x) => x.id === presetId);
   if (!p) return;
   pushUndoState();
 
@@ -348,20 +377,19 @@ export async function loadPreset(presetId: string): Promise<void> {
     await appBus.invoke('board:switch', { boardId: targetBoardId, opts: { force: true, skipUndo: true, silent: true } });
   }
 
-  const board = getActiveBoard();
   nodeGraphStore.reset();
   uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
   state.active = [];
   state.focusedId = null;
   state.powerRailMode = 'smart';
   state.onboard = {};
+  state.onboardVariants = {};
   for (const ob of getActiveOnboardDefs()) {
     state.onboard[ob.id] = Boolean(p.onboard && p.onboard[ob.id]);
+    if (ob.modeVariants?.length && p.onboardVariants?.[ob.id]) {
+      state.onboardVariants[ob.id] = p.onboardVariants[ob.id];
+    }
   }
-  if (board.capabilities.hasWirelessSlot) {
-    state.onboard.onboard_wireless = false;
-  }
-  state.oledPaged = board.onboardPeripherals.some((o) => o.modeToggle) ? Boolean(p.oledPaged) : false;
   state.projectName = tPreset(p, 'name').split('(')[0].trim();
   appBus.emit('ui:syncProjectName');
   for (const ext of p.external) await addComponent(ext.id, { ...ext, skipUndo: true });

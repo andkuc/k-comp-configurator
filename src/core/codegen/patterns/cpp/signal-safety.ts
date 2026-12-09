@@ -187,7 +187,7 @@ export function emitCppTelemetry({ instance, config, ctx, scope, hints }: Patter
   const format = config.format === 'log' ? 'log' : 'plotter';
   const macro = scope.claimMacro('TELEMETRY_INTERVAL_MS', 'TELEMETRY_INTERVAL_MS');
   const lastVar = scope.claimVar('lastTelemetryTime', 'lastTelemetryTime', 'camel');
-  const isAvr = ctx.board.mcu === 'atmega328p';
+  const isAvr = ctx.board.mcu.family === 'avr';
   const strLit = (s: string): string => (isAvr ? `F("${s}")` : `"${s}"`);
 
   pushHint(c.globals, hints, `// [Telemetry & Plotter Tick (${ms} ms, ${format})]`, bid);

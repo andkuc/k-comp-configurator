@@ -6,7 +6,7 @@ import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard, tDipName } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
+import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import type { DipSwitchState, SramBreakdown, UsbCurrentEstimate } from '../../types';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 import { getExternalPinClaims } from './pin-allocator';
@@ -17,14 +17,16 @@ export function computeDipStates(): DipSwitchState[] {
   const extClaims = getExternalPinClaims();
   const hasWirelessComp = state.active.some((i) => getCompDef(i.compId)?.onboardWirelessSlot);
 
+  const obById = new Map(getActiveOnboardDefs().map((o) => [o.id, o]));
   return board.dipSwitches.map((d) => {
     if (d.lockedOn) return { ...d, on: true, reason: t('dip.autoResetLocked') };
-    if (d.id === 7 || d.id === 8) {
+    const ob = d.onboardId ? obById.get(d.onboardId) : undefined;
+    if (ob?.isWirelessSlot) {
       if (hasWirelessComp) return { ...d, on: true, reason: t('dip.wirelessActive') };
       if (extClaims[d.pin]) {
         return { ...d, on: false, forcedOff: true, reason: t('dip.external', { comp: extClaims[d.pin].compName }) };
       }
-      const wOn = !!state.onboard.onboard_wireless;
+      const wOn = Boolean(state.onboard[ob.id]);
       return { ...d, on: wOn, reason: wOn ? t('dip.wirelessEnabled') : t('dip.off') };
     }
     if (extClaims[d.pin]) {
@@ -46,19 +48,22 @@ export function computeSramBreakdown(): SramBreakdown {
     t('sram.base', { bytes: total >= 16384 ? fmtBase : `${base} B` }).replace(' B B', ' B')
   ];
 
-  const activePack = getDriverPackForProfile(activeProfile, board.mcu);
+  const activePack = getDriverPackForProfile(activeProfile, board.mcu, board.defaultDriverPackId);
+  let hasLowMemoryTip = false;
   for (const ob of getActiveOnboardDefs()) {
     if (!state.onboard[ob.id]) continue;
-    const packDrv = getDriverForComponent(ob.id, activeProfile, board.mcu);
-    if (ob.id === 'onboard_oled') {
-      const pagedDrv = activePack ? getDriverById('oled_paged', activePack.packId) : null;
-      const pagedFromPack = packDrv?.sramBytes.variants?.paged ?? pagedDrv?.sramBytes.default;
-      const b = state.oledPaged
-        ? (pagedFromPack ?? ob.sramPaged ?? ob.sram)
-        : (packDrv?.sramBytes.default ?? ob.sram);
+    const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
+    const packDrv = getDriverForComponent(ob.id, activeProfile, board.mcu, board.defaultDriverPackId);
+    if (activeVariant && ob.modeVariants?.length) {
+      const varDrv = activePack && activeVariant.driverId ? getDriverById(activeVariant.driverId, activePack.packId) : null;
+      const fromPack = packDrv?.sramBytes.variants?.[activeVariant.id] ?? varDrv?.sramBytes.default;
+      const b = fromPack ?? activeVariant.sramBytes;
       used += b;
-      const modeLbl = state.oledPaged ? t('bottom.oledShortPaged') : t('bottom.oledShortFull');
+      const modeLbl = activeVariant.shortLabelKey ? t(activeVariant.shortLabelKey) : activeVariant.shortLabel;
       breakdown.push(t('sram.oledItem', { mode: modeLbl, bytes: b }));
+      if (!activeVariant.isLowMemory && ob.modeVariants.some((v) => v.isLowMemory)) {
+        hasLowMemoryTip = true;
+      }
     } else {
       const b = packDrv?.sramBytes.default ?? (ob.sram || 0);
       used += b;
@@ -72,7 +77,7 @@ export function computeSramBreakdown(): SramBreakdown {
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
-    const packDrv = getDriverForComponent(inst.compId, activeProfile, board.mcu);
+    const packDrv = getDriverForComponent(inst.compId, activeProfile, board.mcu, board.defaultDriverPackId);
     const b = packDrv?.sramBytes.default ?? (def.sram || 0);
     used += b;
     if (b > 0) breakdown.push(`${getDisplayLabel(def)}: ${b} B`);
@@ -84,7 +89,7 @@ export function computeSramBreakdown(): SramBreakdown {
     breakdown.push(t('sram.blocksItem', { bytes: blkBytes }));
   }
 
-  if (board.onboardPeripherals.some((o) => o.modeToggle && state.onboard[o.id]) && !state.oledPaged) {
+  if (hasLowMemoryTip) {
     breakdown.push(t('sram.oledSaveTip'));
   }
 

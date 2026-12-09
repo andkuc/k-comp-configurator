@@ -12,12 +12,14 @@ export const i2cCollisionRule: HardwareConstraintRule = {
     const warns: WarningItem[] = [];
     const addrMap: Record<string, string[]> = {};
     const addrInst: Record<string, string | null> = {};
+    const addrOnboard: Record<string, string> = {};
 
     for (const ob of (ctx.board.onboardPeripherals || [])) {
       if (ob.i2cAddr && ctx.onboard[ob.id]) {
         if (!addrMap[ob.i2cAddr]) addrMap[ob.i2cAddr] = [];
         addrMap[ob.i2cAddr].push(ob.shortName || ob.name);
         if (addrInst[ob.i2cAddr] === undefined) addrInst[ob.i2cAddr] = null;
+        if (!addrOnboard[ob.i2cAddr]) addrOnboard[ob.i2cAddr] = ob.id;
       }
     }
 
@@ -37,7 +39,7 @@ export const i2cCollisionRule: HardwareConstraintRule = {
         warns.push({
           critical: true,
           text: t('warn.i2cCollision', { addr, names: names.join(' + ') }),
-          target: hitInst ? { instanceId: hitInst, panIfOffscreen: true } : { onboardId: 'onboard_oled' }
+          target: hitInst ? { instanceId: hitInst, panIfOffscreen: true } : { onboardId: addrOnboard[addr] }
         });
       }
     }

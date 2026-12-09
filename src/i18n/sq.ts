@@ -146,14 +146,6 @@ const locale: LocaleDefinition = {
     'inspector.headerBotRight': 'Poshtë djathtas',
     'inspector.autoReset': 'Auto-Reset',
 
-    'pin.blockedD0Short': 'USB Serial RX',
-    'pin.blockedD1Short': 'USB Serial TX',
-    'pin.blockedA1Short': 'Joystick VRX',
-    'pin.blockedA2Short': 'Joystick VRY',
-    'pin.blockedD0Reason': 'I rezervuar për USB Optiboot Serial RX',
-    'pin.blockedD1Reason': 'I rezervuar për USB Optiboot Serial TX',
-    'pin.blockedA1Reason': 'I lidhur fort me Joystick VRX në pllakë (nuk shkëputet me S1)',
-    'pin.blockedA2Reason': 'I lidhur fort me Joystick VRY në pllakë (nuk shkëputet me S1)',
 
     'dip.autoResetLocked': 'Auto-Reset për ngarkim USB (Gjithmonë ON)',
     'dip.wirelessActive': 'Moduli Wireless në pllakë aktiv',
@@ -245,18 +237,6 @@ const locale: LocaleDefinition = {
     'info.onboardPinsTitle': 'Caktimi i Pineve & DIP në Pllakë',
     'info.onboardHardwired': 'e lidhur fikse',
     'info.onboardNoPinsNote': 'Periferik i brendshëm i pllakës — nuk kërkon lidhje të jashtme.',
-    'info.onboardWirelessDesc': 'Foleja wireless në pllakë për module HC-05 Bluetooth ose ESP-01 Wi-Fi (përmes S1-7 & S1-8 në D6/D7).',
-    'info.onboardWirelessElec': 'Foleja 4-pin wireless lidh furnizimin dhe linjat serike UART (RX/TX) përmes çelësave DIP S1-7 dhe S1-8 direkt te D6 dhe D7 për module HC-05 Bluetooth ose ESP-01 Wi-Fi pa tela jumper.',
-    'info.onboardWirelessTip': 'S1-7 dhe S1-8 duhet të jenë ON për folenë wireless; kur module të jashtme përdorin D6 ose D7, foleja shkëputet automatikisht.',
-    'info.onboardWirelessIdeas': 'Telekomandë Bluetooth me telefon|Regjistrues telemetrie pa tela|Panel ueb Wi-Fi me ESP-01',
-    'info.onboardWifiDesc': 'Radio e integruar 2.4 GHz Wi-Fi & BLE në ESP32-S3. Shënim: Wi-Fi aktiv bllokon ADC2 — përdor ADC1 (GPIO1–GPIO10) për sensorë analogë.',
-    'info.onboardWifiElec': 'ESP32-S3 integron transmetuesin 2.4 GHz Wi-Fi (802.11 b/g/n) dhe Bluetooth 5 LE direkt në SoC, të lidhur me antenën e pllakës. Radioja ndan harduerin e brendshëm ADC2.',
-    'info.onboardWifiTip': 'Wi-Fi aktiv bllokon pinat ADC2 (GPIO11–GPIO20) për lexim analog — lidhni sensorët analogë te ADC1 (GPIO1–GPIO10) dhe mbani zonën e antenës të lirë nga metali.',
-    'info.onboardWifiIdeas': 'Server ueb Wi-Fi për sensorë|Nyje telemetrie MQTT Smart-Home|Kontroll me BLE dhe aplikacion',
-    'info.onboardRgbLedDesc': 'LED RGB e adresueshme WS2812 në GPIO48 (3.3 V). Ideale për sinjalizim statusi pa kabllo të jashtme.',
-    'info.onboardRgbLedElec': 'LED-i inteligjent WS2812B kombinon diodat R/G/B me një kontrollues PWM të integruar. Një linjë e vetme dixhitale 800 kHz në GPIO48 dërgon ngjyra 24-bit.',
-    'info.onboardRgbLedTip': 'Mbani ndriçimin mesatar (p.sh. 20–60 nga 255) — e bardha e plotë është shumë verbuese dhe konsumon rreth 45 mA.',
-    'info.onboardRgbLedIdeas': 'Semafor statusi për Wi-Fi dhe gabime|Indikator ylberi dhe pulsimi|Ndryshim ngjyre sipas temperaturës',
     'info.onboardGenericDesc': '{name} është i integruar në {board} ({pinInfo}) dhe mund të aktivizohet direkt pa kabllo jumper.',
     'info.btnEnableOnboard': 'Aktivizo modulin në pllakë',
     'info.btnDisableOnboard': 'Çaktivizo modulin në pllakë',
@@ -813,6 +793,12 @@ const locale: LocaleDefinition = {
     'dev.resetModeManual': 'RESET manual',
     'dev.resetModeLabel': 'Mënyra e reset-it të bootloader-it',
     'dev.flashUnsupportedBoard': 'Flashimi direkt në shfletues për këtë protokoll vjen në fazën v0.4.5-b.',
+    'dev.extProgBannerTitle': 'Programues i Jashtëm ({programmer})',
+    'dev.extProgBuildAndDownload': 'Kompilo & Shkarko',
+    'dev.extProgDownloadHex': 'Shkarko Firmware ({file})',
+    'dev.extProgCopyCli': 'Kopjo Komandën CLI',
+    'dev.extProgCliCopied': 'Komanda CLI e programuesit u kopjua',
+    'dev.extProgNoBuildYet': 'Kliko Verifiko ose Kompilo & Shkarko për të gjeneruar firmware-in për {programmer}.',
     'dev.flashSuccess': 'U flashuan {bytes} B në {board}',
     'dev.replUploadSuccess': 'U ngarkua {file} ({bytes} B) në {board} përmes MicroPython REPL.',
     'dev.flashBin': 'Flashto .bin',
@@ -937,10 +923,11 @@ const locale: LocaleDefinition = {
     'topbar.boardSelectTitle': 'Ndrysho pllakën e mikrokontrollerit',
     'board.switchConfirm': 'Të kalohet te "{board}"? Modulet aktuale të jashtme dhe lidhjet do të pastrohen.',
     'toast.boardSwitched': 'Pllaka e synuar u ndryshua në {board}.',
+    'toast.unknownBoardFallback': 'Pllakë e panjohur {board} në projekt - u hap në {fallback}.',
     'toast.slotUnsupported': '{name} kërkon folenë e integruar Wireless të K-Comp V2 (nuk disponohet në {board}).',
     'codeProfile.selectTitle': 'Zgjidh profilin e gjenerimit të kodit',
-    'codeProfile.kcompAvr': 'K-Comp C-API (AVR)',
-    'codeProfile.kcompAvrDesc': 'Header-at e verifikuar K-Comp V2 për ATmega328P',
+    'codeProfile.boardDriverCpp': 'C-API e Drejtuesve të Pllakës',
+    'codeProfile.boardDriverCppDesc': 'Header-at e verifikuar Flat-C/C++ të paketës së pllakës',
     'codeProfile.genericScaffold': 'Skelet Pin & Bus',
     'codeProfile.genericScaffoldDesc': 'Përkufizime pinash, Wire.begin(SDA, SCL) & HardwareSerial',
     'codeProfile.micropythonEsp32': 'MicroPython (ESP32)',
@@ -1408,6 +1395,8 @@ const locale: LocaleDefinition = {
     'ai.errRateLimit': 'Serveri LLM është i zënë (429/503). Prit disa sekonda dhe provo përsëri.',
     'ai.errAborted': 'Gjenerimi u anulua.',
     'ai.errNetwork': 'Nuk u arrit serveri AI (kontrollo URL-në, HTTPS ose CORS).',
+    'toast.unknownModulesSkipped': 'U anashkaluan {count} modul(e) të panjohura: {list}',
+    'catalog.onboardOnlyHint': 'Kjo pllakë përdor vetëm periferikë në pllakë (pa module të jashtme).',
   },
   categories: {
     'All': 'Të gjitha',
@@ -1423,34 +1412,7 @@ const locale: LocaleDefinition = {
     'Light & Distance': 'Dritë/Dist.',
     'Wireless & Comms': 'Wireless',
     'Input & Display': 'Hyrje/Ekran'
-  },
-  dipNames: {
-    1: { name: 'Auto-Reset (MCP2221)', short: 'Reset' },
-    2: { name: 'LED i kuq (~D5)', short: 'LED' },
-    3: { name: 'Potenciometër (A0)', short: 'Poti' },
-    4: { name: 'Butoni START (~D3)', short: 'START' },
-    5: { name: 'Butoni SELECT (D4)', short: 'SELECT' },
-    6: { name: 'Sinjalizues (~D9)', short: 'Buzzer' },
-    7: { name: 'Foleja Wireless RX (D6)', short: 'RX' },
-    8: { name: 'Foleja Wireless TX (D7)', short: 'TX' }
-  },
-  onboard: {
-    onboard_oled: { shortName: 'OLED', name: 'Ekran OLED 0.96"' },
-    onboard_joystick: { shortName: 'Joystick', name: 'Joystick Analog' },
-    onboard_led: { shortName: 'LED i kuq', name: 'LED i kuq' },
-    onboard_pot: { shortName: 'Poti', name: 'Potenciometër' },
-    onboard_start: { shortName: 'START', name: 'Butoni START' },
-    onboard_select: { shortName: 'SELECT', name: 'Butoni SELECT' },
-    onboard_buzzer: { shortName: 'Buzzer', name: 'Sinjalizues Pasiv' },
-    onboard_distance: { shortName: 'Ultrazë', name: 'Foleja e Ultrazërit' }
-  },
-  presets: {
-    esp32_iot_starter: { name: 'Nyje Sensorësh IoT (BMI160 + AHT10 + GPS)', description: 'Fillim i pastër 3.3V ESP32-S3: bus I²C (GPIO8/9), Hardware-UART1 (GPS) & Wi-Fi/BLE aktiv.' },
-    esp32_bio_lab: { name: 'Laboratori Biometrik & Dual-UART (MAX30102 + AD8232 + GPS + AS608)', description: 'EKG 3.3V në ADC1 të sigurt për Wi-Fi, pulsoksimetër I²C & 2 Hardware UART njëkohësisht.' },
-    driver_license: { name: 'Laboratori Fillestar (BMI160 + SG90 + CH9329)' },
-    env_station: { name: 'Stacioni Mjedisor (BMP280 + AHT10 + MQ-135 + DS18B20)' }
-  },
-  components: {}
+  }
 };
 
 export default locale;

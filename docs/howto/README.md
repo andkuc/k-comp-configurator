@@ -10,7 +10,7 @@ Short, task-focused playbooks for every recurring maintenance job in **K-Comp Co
 
 | Task | Guide | Typical Time |
 | :--- | :--- | :--- |
-| **Sync a driver pack release** (`k-comp-next`, future external packs) | [`sync-driver-pack.md`](./sync-driver-pack.md) | ~2–5 min |
+| **Sync driver packs & external board bundles** (`sync-sources.json`, `npm run sync`) | [`sync-driver-pack.md`](./sync-driver-pack.md) | ~2–5 min |
 | **Add or edit UI translations** (EN / DE / SQ) | [`edit-ui-translations.md`](./edit-ui-translations.md) | ~2 min |
 | **Improve module documentation** (EN-first + LLM translation sync) | [`edit-module-docs.md`](./edit-module-docs.md) | ~5–10 min |
 | **Add or update an external hardware module** (specs, SVG, docs, API) | [`add-or-update-module.md`](./add-or-update-module.md) | ~15–20 min |

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Multi-Language Code Generator — Pluggable CodeEmitter Orchestrator & Public Barrel
 import { getActiveOnboardDefs, getCleanProjectName, state } from './state';
-import { getActiveBoard } from '../boards';
+import { getActiveBoard, getOnboardDipIds } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
 import { computeUartAssignments, getCompDef } from './hardware';
 import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
@@ -34,7 +34,7 @@ export function buildHardwareSnapshot(): HardwareSnapshot {
     board,
     onboardDefs,
     active,
-    oledPaged: Boolean(state.oledPaged),
+    onboardVariants: { ...(state.onboardVariants || {}) },
     uartAssignments: computeUartAssignments(),
     componentDefs,
     activeCountsByCompId
@@ -48,14 +48,17 @@ export function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): Sk
   const { board, onboardDefs } = hardware;
   const activeProfile = normalizeCodeProfile(state.codeProfile, board);
   const profileMeta = getCodeProfileMeta(activeProfile, board);
-  const isAvrKcomp = board.mcu === 'atmega328p' && activeProfile === 'kcomp-avr';
+  const activePack = getDriverPackForProfile(activeProfile, board.mcu, board.defaultDriverPackId);
+  const useBoardDriverPack = activeProfile === 'board-driver-cpp' && Boolean(activePack);
 
   const isOnboardActive = (obId: string): boolean => {
     if (!state.onboard[obId]) return false;
     const ob = onboardDefs.find((o) => o.id === obId);
     if (!ob) return false;
-    const dip = ob.dip ? dipStates.find((d) => d.id === ob.dip) : null;
-    return !dip || dip.on;
+    const dipIds = getOnboardDipIds(ob);
+    if (!dipIds.length) return true;
+    const dips = dipIds.map((id) => dipStates.find((d) => d.id === id)).filter((d): d is DipSwitchState => Boolean(d));
+    return !dips.length || dips.some((d) => d.on);
   };
 
   const activeOnboardIds = new Set<string>();
@@ -70,16 +73,16 @@ export function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): Sk
     language: profileMeta.language,
     activeCompIds,
     activeOnboardIds,
-    oledPaged: hardware.oledPaged,
+    onboardVariants: hardware.onboardVariants,
     existingInstances: blocks,
-    driverPack: getDriverPackForProfile(activeProfile, board.mcu)
+    driverPack: activePack
   };
 
   return {
     board,
     hardware,
     activeProfile,
-    isAvrKcomp,
+    useBoardDriverPack,
     hints,
     dipStates,
     blocks,

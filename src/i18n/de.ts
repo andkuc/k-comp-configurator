@@ -146,14 +146,6 @@ const locale: LocaleDefinition = {
     'inspector.headerBotRight': 'Unten rechts',
     'inspector.autoReset': 'Auto-Reset',
 
-    'pin.blockedD0Short': 'USB Seriell RX',
-    'pin.blockedD1Short': 'USB Seriell TX',
-    'pin.blockedA1Short': 'Joystick VRX',
-    'pin.blockedA2Short': 'Joystick VRY',
-    'pin.blockedD0Reason': 'Reserviert für USB-Optiboot Seriell RX',
-    'pin.blockedD1Reason': 'Reserviert für USB-Optiboot Seriell TX',
-    'pin.blockedA1Reason': 'Fest verdrahtet mit Onboard-Joystick VRX (nicht über S1 trennbar)',
-    'pin.blockedA2Reason': 'Fest verdrahtet mit Onboard-Joystick VRY (nicht über S1 trennbar)',
 
     'dip.autoResetLocked': 'USB-Upload Auto-Reset (Immer EIN)',
     'dip.wirelessActive': 'Onboard-Funkmodul aktiv',
@@ -245,18 +237,6 @@ const locale: LocaleDefinition = {
     'info.onboardPinsTitle': 'Onboard-Pin- & DIP-Belegung',
     'info.onboardHardwired': 'fest verdrahtet',
     'info.onboardNoPinsNote': 'Interne Board-Peripherie — keine externe Pin-Verdrahtung erforderlich.',
-    'info.onboardWirelessDesc': 'Onboard-Funk-Steckplatz für HC-05 Bluetooth- oder ESP-01 Wi-Fi-Module (über DIP-Schalter S1-7 & S1-8 an D6/D7 angeschlossen).',
-    'info.onboardWirelessElec': 'Der 4-polige Funk-Steckplatz führt Versorgung und die seriellen UART-Leitungen (RX/TX) über die DIP-Schalter S1-7 und S1-8 direkt zu D6 und D7. So lassen sich HC-05-Bluetooth- oder ESP-01-Wi-Fi-Module ohne lose Jumper-Kabel stecken.',
-    'info.onboardWirelessTip': 'Für den Wireless-Slot müssen S1-7 und S1-8 auf ON stehen; nutzen externe Module D6 oder D7, wird der Steckplatz automatisch getrennt.',
-    'info.onboardWirelessIdeas': 'Smartphone-Bluetooth-Fernsteuerung|Kabelloser Sensordaten-Logger|WLAN-Webdashboard über ESP-01',
-    'info.onboardWifiDesc': 'Integriertes 2,4-GHz-Wi-Fi- & Bluetooth-LE-Funkmodul im ESP32-S3 SoC. Hinweis: Aktives Wi-Fi sperrt ADC2-Kanäle — für analoge Sensoren ADC1 (GPIO1–GPIO10) verwenden.',
-    'info.onboardWifiElec': 'Der ESP32-S3 integriert einen 2,4-GHz-WLAN-Transceiver (802.11 b/g/n) und Bluetooth 5 LE direkt im SoC, gekoppelt an die Platinen-Mäanderantenne im oberen Keep-Out-Bereich. Das Funkmodul teilt sich die interne ADC2-Hardware mit den ADC2-Pins.',
-    'info.onboardWifiTip': 'Aktives WLAN sperrt alle ADC2-Pins (GPIO11–GPIO20) für analogRead() — analoge Sensoren immer an ADC1 (GPIO1–GPIO10) anschließen und die Antennenzone oben frei von Metall halten.',
-    'info.onboardWifiIdeas': 'Live-WLAN-Sensor-Webserver|MQTT-Smart-Home-Sensorknoten|BLE-Beacon & Smartphone-Steuerung',
-    'info.onboardRgbLedDesc': 'Integrierte adressierbare WS2812-RGB-LED an GPIO48 (3,3-V-Logik). Ideal für Statusanzeigen ohne externe Verkabelung.',
-    'info.onboardRgbLedElec': 'Die integrierte WS2812B-kompatible Smart-LED vereint rote, grüne und blaue Leuchtdioden mit einem eingebauten PWM-Controller-IC. Über eine einzige 800-kHz-Datenleitung an GPIO48 werden 24-Bit-Farbwerte (je 8 Bit pro Kanal) per zeitkritischem Impulsprotokoll übertragen.',
-    'info.onboardRgbLedTip': 'Helligkeit moderat halten (z. B. 20–60 von 255) — volles Weiß bei 255 blendet am Schreibtisch stark und zieht allein ca. 45 mA.',
-    'info.onboardRgbLedIdeas': 'WLAN- & Fehler-Statusampel|Sanfte Regenbogen- & Puls-Anzeige|Temperatur-Farbverlauf als Feedback',
     'info.onboardGenericDesc': '{name} ist direkt auf dem {board} integriert ({pinInfo}) und kann ohne externe Jumper-Kabel direkt aktiviert werden.',
     'info.btnEnableOnboard': 'Onboard-Modul aktivieren',
     'info.btnDisableOnboard': 'Onboard-Modul deaktivieren',
@@ -813,6 +793,12 @@ const locale: LocaleDefinition = {
     'dev.resetModeManual': 'Manueller RESET',
     'dev.resetModeLabel': 'Bootloader-Reset-Modus',
     'dev.flashUnsupportedBoard': 'Direktes Browser-Flashen für dieses Zielprotokoll folgt in Phase v0.4.5-b.',
+    'dev.extProgBannerTitle': 'Externer Programmer ({programmer})',
+    'dev.extProgBuildAndDownload': 'Kompilieren & Laden',
+    'dev.extProgDownloadHex': 'Firmware laden ({file})',
+    'dev.extProgCopyCli': 'CLI-Befehl kopieren',
+    'dev.extProgCliCopied': 'Programmer-CLI-Befehl kopiert',
+    'dev.extProgNoBuildYet': 'Klicke auf Prüfen oder Kompilieren & Laden, um das Firmware-Image für {programmer} zu erzeugen.',
     'dev.flashSuccess': '{bytes} B auf {board} geflasht',
     'dev.replUploadSuccess': '{file} ({bytes} B) per MicroPython-REPL auf {board} übertragen.',
     'dev.flashBin': '.bin flashen',
@@ -937,10 +923,11 @@ const locale: LocaleDefinition = {
     'topbar.boardSelectTitle': 'Ziel-Mikrocontroller-Board wechseln',
     'board.switchConfirm': 'Auf „{board}“ wechseln? Aktuelle externe Module und Verbindungen werden dabei zurückgesetzt.',
     'toast.boardSwitched': 'Ziel-Board gewechselt auf {board}.',
+    'toast.unknownBoardFallback': 'Unbekanntes Board {board} im Projekt - stattdessen auf {fallback} geöffnet.',
     'toast.slotUnsupported': '{name} benötigt den K-Comp-V2-Wireless-Slot (auf {board} nicht vorhanden).',
     'codeProfile.selectTitle': 'Code-Generator-Profil wählen',
-    'codeProfile.kcompAvr': 'K-Comp C-API (AVR)',
-    'codeProfile.kcompAvrDesc': 'Verifizierte ATmega328P K-Comp-V2 Flat-C-Header',
+    'codeProfile.boardDriverCpp': 'Board-Treiber C-API',
+    'codeProfile.boardDriverCppDesc': 'Verifizierte Board-Treiberpaket Flat-C/C++-Header',
     'codeProfile.genericScaffold': 'Pin- & Bus-Gerüst',
     'codeProfile.genericScaffoldDesc': 'Board-ehrliche Pin-Defines, Wire.begin(SDA, SCL) & HardwareSerial',
     'codeProfile.micropythonEsp32': 'MicroPython (ESP32)',
@@ -1408,6 +1395,8 @@ const locale: LocaleDefinition = {
     'ai.errRateLimit': 'Der LLM-Server ist gerade ausgelastet (429/503). Bitte kurz warten und erneut versuchen.',
     'ai.errAborted': 'Antwort abgebrochen.',
     'ai.errNetwork': 'KI-Server nicht erreichbar (URL, HTTPS oder Reverse-Proxy-CORS-Header prüfen).',
+    'toast.unknownModulesSkipped': '{count} unbekannte(s) Modul(e) übersprungen: {list}',
+    'catalog.onboardOnlyHint': 'Dieses Board nutzt nur Onboard-Peripherie (keine externen Modul-Header).',
   },
   categories: {
     'All': 'Alle',
@@ -1423,34 +1412,7 @@ const locale: LocaleDefinition = {
     'Light & Distance': 'Licht/Dist.',
     'Wireless & Comms': 'Funk/Komm.',
     'Input & Display': 'Eing./Anz.'
-  },
-  dipNames: {
-    1: { name: 'Auto-Reset (MCP2221)', short: 'Reset' },
-    2: { name: 'Rote LED (~D5)', short: 'LED' },
-    3: { name: 'Potentiometer (A0)', short: 'Poti' },
-    4: { name: 'START-Taster (~D3)', short: 'START' },
-    5: { name: 'SELECT-Taster (D4)', short: 'SELECT' },
-    6: { name: 'Summer (~D9)', short: 'Summer' },
-    7: { name: 'Funk-Slot RX (D6)', short: 'Funk RX' },
-    8: { name: 'Funk-Slot TX (D7)', short: 'Funk TX' }
-  },
-  onboard: {
-    onboard_oled: { shortName: 'OLED', name: 'OLED-Display 0.96"' },
-    onboard_joystick: { shortName: 'Joystick', name: 'Analog-Joystick' },
-    onboard_led: { shortName: 'Rote LED', name: 'Rote LED' },
-    onboard_pot: { shortName: 'Poti', name: 'Potentiometer' },
-    onboard_start: { shortName: 'START', name: 'START-Taster' },
-    onboard_select: { shortName: 'SELECT', name: 'SELECT-Taster' },
-    onboard_buzzer: { shortName: 'Summer', name: 'Passiv-Summer' },
-    onboard_distance: { shortName: 'Ultraschall', name: 'Ultraschall-Slot' }
-  },
-  presets: {
-    esp32_iot_starter: { name: 'IoT-Sensorknoten (BMI160 + AHT10 + GPS)', description: 'Sauberer 3,3V ESP32-S3 Einstieg: gemeinsamer I²C-Bus (GPIO8/9), Hardware-UART1 (GPS) & aktives WLAN/BLE.' },
-    esp32_bio_lab: { name: 'Biometrie- & Dual-UART-Labor (MAX30102 + AD8232 + GPS + AS608)', description: '3,3V-EKG an WLAN-sicherem ADC1, I²C-Pulsoximeter & 2 parallele Hardware-UARTs.' },
-    driver_license: { name: 'Starter-Labor (BMI160 + SG90 + CH9329)' },
-    env_station: { name: 'Umweltstation (BMP280 + AHT10 + MQ-135 + DS18B20)' }
-  },
-  components: {}
+  }
 };
 
 export default locale;

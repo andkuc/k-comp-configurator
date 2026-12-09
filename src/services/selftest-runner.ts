@@ -56,6 +56,8 @@ export interface SelfTestSpec {
   readonly boardName: string;
   readonly boardShortName: string;
   readonly mcu: McuArchitecture;
+  readonly mcuFamily?: string;
+  readonly hasPinMux?: boolean;
   readonly baudRate: number;
   readonly i2cPins: {
     readonly sda: string;

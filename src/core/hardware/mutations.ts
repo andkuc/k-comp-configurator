@@ -3,7 +3,7 @@
 // Workbench Hardware Mutations (Add/Remove/Rewire Modules, Optional Pins, I2C Address & Dual Power Rails)
 import { state, isMobileViewport, loadComponentSvg, getActiveOnboardDefs } from '../state';
 import { t, tComp, tOnboard, tDipName } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
+import { getActiveBoard, getNextOnboardVariantId, getOnboardDipIds } from '../../boards';
 import { appBus, type ToastOptions } from '../../store/bus';
 import type { ActiveComponentInstance, ComponentPinSpec, PowerRailChoice } from '../../types';
 import {
@@ -403,20 +403,21 @@ export function toggleDipSwitch(dipNum: number): void {
   }
 
   const extClaims = getExternalPinClaims();
-  if (dip.id === 7 || dip.id === 8) {
+  const ob = dip.onboardId ? getActiveOnboardDefs().find((o) => o.id === dip.onboardId) : null;
+  if (ob?.isWirelessSlot) {
     const hasWirelessComp = state.active.some((i) => getCompDef(i.compId)?.onboardWirelessSlot);
     if (hasWirelessComp) {
       notifyToast(t('toast.dipWirelessLocked'));
       return;
     }
-    if (extClaims['D6'] || extClaims['D7']) {
-      const who = (extClaims['D6'] || extClaims['D7']).compName;
-      notifyToast(t('toast.dipWirelessExternal', { who }));
+    const blockedPin = (ob.pins || []).find((p) => Boolean(extClaims[p.pinId]));
+    if (blockedPin) {
+      notifyToast(t('toast.dipWirelessExternal', { who: extClaims[blockedPin.pinId].compName }));
       return;
     }
     appBus.emit('history:push');
-    state.onboard.onboard_wireless = !state.onboard.onboard_wireless;
-    const autoConn = !state.onboard.onboard_wireless ? autoConnectPendingPins() : [];
+    state.onboard[ob.id] = !state.onboard[ob.id];
+    const autoConn = !state.onboard[ob.id] ? autoConnectPendingPins() : [];
     if (autoConn.length) notifyToast(t('toast.autoConnected', { list: autoConn.join(', ') }));
     appBus.emit('workspace:recompute');
     return;
@@ -437,14 +438,11 @@ export function toggleDipSwitch(dipNum: number): void {
 
 export function toggleOnboardComponent(obId: string): void {
   const board = getActiveBoard();
-  if (obId === 'onboard_wireless' && board.capabilities.hasDipSwitches) {
-    toggleDipSwitch(7);
-    return;
-  }
   const ob = getActiveOnboardDefs().find((o) => o.id === obId);
   if (!ob) return;
-  if (ob.dip && board.capabilities.hasDipSwitches) {
-    toggleDipSwitch(ob.dip);
+  const dipIds = getOnboardDipIds(ob);
+  if (dipIds.length > 0 && board.capabilities.hasDipSwitches) {
+    toggleDipSwitch(dipIds[0]);
     return;
   }
 
@@ -462,5 +460,15 @@ export function toggleOnboardComponent(obId: string): void {
   state.onboard[obId] = !state.onboard[obId];
   const autoConn = !state.onboard[obId] ? autoConnectPendingPins() : [];
   if (autoConn.length) notifyToast(t('toast.autoConnected', { list: autoConn.join(', ') }));
+  appBus.emit('workspace:recompute');
+}
+
+export function cycleOnboardVariant(obId: string): void {
+  const ob = getActiveOnboardDefs().find((o) => o.id === obId);
+  if (!ob) return;
+  const nextId = getNextOnboardVariantId(ob, state.onboardVariants);
+  if (!nextId) return;
+  appBus.emit('history:push');
+  state.onboardVariants[ob.id] = nextId;
   appBus.emit('workspace:recompute');
 }

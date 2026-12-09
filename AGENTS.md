@@ -79,6 +79,7 @@ To preserve deep reasoning quality without wasting context tokens on megabyte da
      - `node scripts/i18n-tool.mjs get <keyOrSubstr>`
      - `node scripts/i18n-tool.mjs set <key> --en "..." --de "..." --sq "..." [--after <key>]`
      - `node scripts/i18n-tool.mjs remove <key>`
+   - **Sync server compile-service `boards.json` from `src/boards/*/board.json`:** `npm run boards:sync-server` (or `--check` for CI drift verification).
    - **Sync driver packs from `k-comp-next`:** `npm run pack:sync -- --ref=<tag>` (or `--local=<path>`).
 2. **Always Read Real Logic & Schemas Thoroughly:** The rule above applies **only** to tabular/generated data files — never skip reading actual application code (`src/core/`, `src/services/`, `src/ui/`, `src/workspaces/`) or JSON Schemas (`docs/schemas/`).
 3. **Scope Code Searches Cleanly:** Exclude `src/catalog/packs/` when grepping for TypeScript symbols so search output stays clean and noise-free. See the **Task → Files** table in `docs/ARCHITECTURE.md` for fast entry points.

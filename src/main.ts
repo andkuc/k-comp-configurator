@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // K-Comp Configurator — TypeScript + Vite Entrypoint & Application Bootstrap
 import './styles/style.css';
-import { resolveAssetUrl } from './core/constants';
 import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCarrierEnabled } from './boards';
-import { state, getActiveOnboardDefs, detectInitialAutoSaveEnabled } from './core/state';
+import { state, fetchSvgAssetText, getActiveOnboardDefs, detectInitialAutoSaveEnabled } from './core/state';
 import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
 import { initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, syncAutoSaveUI } from './ui/chrome-prefs';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
@@ -177,17 +176,14 @@ async function init(): Promise<void> {
     state.codeProfile = boardProfile.defaultCodeProfile;
     state.carrierEnabled = detectInitialCarrier(boardProfile);
     setActiveCarrierEnabled(state.carrierEnabled);
-    const boardRes = await fetch(resolveAssetUrl(boardProfile.svgAsset));
-    if (!boardRes.ok) throw new Error('HTTP load failed');
+    const boardSvgText = await fetchSvgAssetText(boardProfile.svgAsset);
     state.catalog = CATALOG;
-    mountBoardSvg(await boardRes.text());
+    mountBoardSvg(boardSvgText);
 
     state.onboard = {};
+    state.onboardVariants = {};
     for (const ob of getActiveOnboardDefs()) {
       state.onboard[ob.id] = false;
-    }
-    if (boardProfile.capabilities.hasWirelessSlot) {
-      state.onboard.onboard_wireless = false;
     }
     syncBoardHeaderUI();
 

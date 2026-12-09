@@ -114,7 +114,7 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
       ? initialModuleId
       : (modules[0]?.id || 'bmp280');
   let curLocale: (typeof SUPPORTED_LOCALES)[number] = 'en';
-  let curBoardId = boards[0]?.id || 'kcomp-v2';
+  let curBoardId = boards[0]?.id || '';
   let editMode: 'form' | 'raw' = 'form';
   let canSaveToDisk = await probeDevSaveSupport();
   const drafts = new Map<string, string>();
@@ -187,7 +187,7 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
     const def: ComponentDef | undefined = modules.find((m) => m.id === curModuleId);
     if (!def) return;
     const board = boards.find((b) => b.id === curBoardId) || boards[0];
-    const activePack = getDriverPackForProfile(board.defaultCodeProfile, board.mcu);
+    const activePack = getDriverPackForProfile(board.defaultCodeProfile, board.mcu, board.defaultDriverPackId);
     if (activePack) {
       await loadDriverPackL10n(activePack.packId, curLocale);
     }
@@ -218,14 +218,12 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
     }
 
     const physicsGuide = moduleGuideToPhysicsGuide(effective);
-    const activeDriver = activePack ? getDriverForComponent(def.id, board.defaultCodeProfile, board.mcu) : null;
+    const activeDriver = activePack ? getDriverForComponent(def.id, board.defaultCodeProfile, board.mcu, board.defaultDriverPackId) : null;
     const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, curLocale) : null;
     const effectiveSram = activeDriver ? activeDriver.sramBytes.default : (def.sram || 0);
 
     const rawFlowSteps = physicsGuide.flow || [];
-    const flowSteps = board.id === 'kcomp-v2'
-      ? [...rawFlowSteps]
-      : rawFlowSteps.map((s) => s.replace(/\bK-Comp(?:\s+V2)?\b/g, board.shortName));
+    const flowSteps = rawFlowSteps.map((s) => s.replace(/\bK-Comp(?:\s+V2)?\b/g, board.shortName));
     const signalFlow: SignalFlowSpec | null = flowSteps.length
       ? { dir: physicsGuide.flowDir, steps: flowSteps, note: physicsGuide.flowNote || '' }
       : null;

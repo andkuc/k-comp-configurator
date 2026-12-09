@@ -38,15 +38,23 @@ What it verifies:
 
 ## 4. Build & Manage Local Docker Compile Service
 
-Docker images are always built **locally** (no public GHCR publishing):
+Docker images are always built **locally** (no public GHCR publishing). `server/compile-service/boards.json` (generated via `npm run boards:sync-server` from `src/boards/*/board.json`) carries a deduplicated `toolchains[]` array consumed by `server/compile-service/install-toolchains.mjs` — adding new boards requires **zero `Dockerfile` edits**:
 
-- **AVR only (fast, lightweight build):**
+- **AVR only (fast, lightweight build — `INSTALL_GROUPS=avr`):**
   ```bash
   npm run compiler:avr
   ```
-- **Full build (AVR + ESP32-S3):**
+- **Full build (all declared toolchain groups — `INSTALL_GROUPS=all`):**
   ```bash
   npm run compiler:build
+  ```
+- **Custom toolchain group subset (e.g., `avr,tiny`):**
+  ```bash
+  docker compose -f server/compile-service/docker-compose.yml build --build-arg INSTALL_GROUPS=avr,tiny
+  ```
+- **Verify `boards.json` stays in sync with `src/boards/*/board.json`:**
+  ```bash
+  npm run boards:sync-server -- --check
   ```
 - **Start / inspect logs / stop:**
   ```bash
@@ -62,4 +70,17 @@ Docker images are always built **locally** (no public GHCR publishing):
 
 ---
 
-> **Planned Additions (`#47`, `#48`):** Declarative `toolchains[]` in generated `boards.json` will allow selecting toolchain groups (e.g., `avr,tiny,esp32`) without editing `Dockerfile`, and `npm run verify:compile-smoke` will compile one golden sketch + `@KTEST` per board as a pre-release smoke check.
+## 6. Pre-Release End-to-End Compile Smoke Gate
+
+Before tagging a release, verify that every compilable board's golden sketch and Layer-0 `@KTEST` diagnostic sketch compile cleanly against the running local Docker compile service:
+
+```bash
+# Dry-run check (validates generated smoke cases without a running server)
+npm run verify:compile-smoke -- --dry-run
+
+# Live compile smoke test against local Docker compile service (default http://127.0.0.1:8787)
+npm run verify:compile-smoke
+
+# Filter to a single board or custom URL / Bearer token
+npm run verify:compile-smoke -- --board kcomp-v2 --url http://127.0.0.1:8787
+```

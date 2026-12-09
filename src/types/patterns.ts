@@ -65,7 +65,7 @@ export interface PatternEvalContext {
   readonly language: CodeLanguage;
   readonly activeCompIds: ReadonlySet<string>;
   readonly activeOnboardIds: ReadonlySet<string>;
-  readonly oledPaged: boolean;
+  readonly onboardVariants: Readonly<Record<string, string>>;
   readonly existingInstances: ReadonlyArray<CodeBlockInstance>;
   readonly driverPack?: DriverPackCore | null;
 }
@@ -117,6 +117,7 @@ export interface PatternSpec {
   readonly color: string;
   readonly maxInstances: number;
   readonly supportedProfiles?: ReadonlyArray<CodeProfileId>;
+  readonly requiredDrivers?: ReadonlyArray<string>;
   readonly configSchema: ReadonlyArray<PatternConfigField>;
   readonly isAvailable: (ctx: PatternEvalContext) => boolean;
   readonly isRecommended: (ctx: PatternEvalContext) => boolean;

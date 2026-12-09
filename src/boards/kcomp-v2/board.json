@@ -1,15 +1,24 @@
-// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
-// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// K-Comp V2 (ATmega328P) Complete Declarative BoardProfile (Zero Hardcoded Engine Rules)
-import type { BoardProfile } from '../../types';
-
-export const KCOMP_V2_BOARD: BoardProfile = {
+{
+  "$schema": "../../../docs/schemas/board-v1.schema.json",
+  "schema": "kcomp-board/1",
   "id": "kcomp-v2",
   "name": "K-Comp V2 (ATmega328P)",
   "shortName": "K-Comp V2",
   "badge": "K2",
-  "mcu": "atmega328p",
-  "svgAsset": "assets/kcomp-v2.svg",
+  "author": "Andreas Kucher",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "aliases": [
+    "kcomp",
+    "avr",
+    "kcomp2"
+  ],
+  "svgFile": "board.svg",
+  "mcu": {
+    "id": "atmega328p",
+    "family": "avr",
+    "adcBits": 10,
+    "adcRefV": 5
+  },
   "viewBox": {
     "width": 532,
     "height": 358
@@ -34,13 +43,23 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     "hasBreadboard": true,
     "hasWirelessSlot": true,
     "hasOnboardPeripherals": true,
-    "hasWifi": false
+    "hasWifi": false,
+    "supportsExternalModules": true
   },
   "mcuResources": {
     "timerPwmPins": {
-      "timer0": ["D5", "D6"],
-      "timer1": ["D9", "D10"],
-      "timer2": ["D3", "D11"]
+      "timer0": [
+        "D5",
+        "D6"
+      ],
+      "timer1": [
+        "D9",
+        "D10"
+      ],
+      "timer2": [
+        "D3",
+        "D11"
+      ]
     }
   },
   "powerPinPriority": {
@@ -68,25 +87,125 @@ export const KCOMP_V2_BOARD: BoardProfile = {
     "sda": "A4",
     "scl": "A5"
   },
+  "i2cHeaders": {
+    "H1": {
+      "label": "I2C Header H1 (Top-Left)",
+      "VCC": "H1_VCC",
+      "GND": "H1_GND",
+      "SCL": "H1_SCL",
+      "SDA": "H1_SDA",
+      "supportsBreadboardHub": true
+    },
+    "H2": {
+      "label": "I2C Header H2 (Mid-Right)",
+      "VCC": "H2_VCC",
+      "GND": "H2_GND",
+      "SCL": "H2_SCL",
+      "SDA": "H2_SDA",
+      "supportsBreadboardHub": true
+    },
+    "H3": {
+      "label": "I2C Header H3 (Bottom-Right)",
+      "VCC": "H3_VCC",
+      "GND": "H3_GND",
+      "SCL": "H3_SCL",
+      "SDA": "H3_SDA",
+      "supportsBreadboardHub": true
+    }
+  },
+  "dipSwitches": [
+    {
+      "id": 1,
+      "pin": "RESET",
+      "name": "Auto-Reset (MCP2221)",
+      "defaultOn": true,
+      "lockedOn": true,
+      "note": "Keep ON for USB Sketch Upload!",
+      "shortName": "Reset"
+    },
+    {
+      "id": 2,
+      "pin": "D5",
+      "name": "Red LED (~D5)",
+      "defaultOn": true,
+      "onboardId": "onboard_led",
+      "note": "OFF if ~D5 is used externally",
+      "shortName": "LED"
+    },
+    {
+      "id": 3,
+      "pin": "A0",
+      "name": "Potentiometer (A0)",
+      "defaultOn": true,
+      "onboardId": "onboard_pot",
+      "note": "OFF if A0 is used externally",
+      "shortName": "Pot"
+    },
+    {
+      "id": 4,
+      "pin": "D3",
+      "name": "START Button (~D3)",
+      "defaultOn": true,
+      "onboardId": "onboard_start",
+      "note": "OFF if ~D3 is used externally",
+      "shortName": "START"
+    },
+    {
+      "id": 5,
+      "pin": "D4",
+      "name": "SELECT Button (D4)",
+      "defaultOn": true,
+      "onboardId": "onboard_select",
+      "note": "OFF if D4 is used externally",
+      "shortName": "SELECT"
+    },
+    {
+      "id": 6,
+      "pin": "D9",
+      "name": "Buzzer (~D9)",
+      "defaultOn": true,
+      "onboardId": "onboard_buzzer",
+      "note": "OFF if ~D9 is used externally (e.g. Servo)",
+      "shortName": "Buzzer"
+    },
+    {
+      "id": 7,
+      "pin": "D6",
+      "name": "Wireless Slot RX (~D6)",
+      "defaultOn": true,
+      "onboardId": "onboard_wireless",
+      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D6",
+      "shortName": "RX"
+    },
+    {
+      "id": 8,
+      "pin": "D7",
+      "name": "Wireless Slot TX (D7)",
+      "defaultOn": true,
+      "onboardId": "onboard_wireless",
+      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D7",
+      "shortName": "TX"
+    }
+  ],
   "breadboard": {
     "cols": 16,
     "colX": [
       293.5,
-      303.0,
+      303,
       312.5,
-      322.0,
+      322,
       331.5,
-      341.0,
+      341,
       350.5,
-      360.0,
+      360,
       369.5,
-      379.0,
+      379,
       388.5,
-      398.0,
+      398,
       407.5,
-      417.0,
+      417,
       426.5,
-      436.0
+      436
     ],
     "topY": [
       24,
@@ -245,7 +364,13 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "labelKey": "boardAnchor.usbSerialTitle",
       "descKey": "boardAnchor.kcompUsbDesc",
       "rects": [
-        { "x": 18, "y": 146, "w": 62, "h": 50, "rx": 5 }
+        {
+          "x": 18,
+          "y": 146,
+          "w": 62,
+          "h": 50,
+          "rx": 5
+        }
       ]
     }
   ],
@@ -257,13 +382,36 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "hardwired": true,
       "sram": 1030,
-      "sramPaged": 136,
-      "modeToggle": true,
       "dip": null,
       "shortName": "OLED",
       "accent": "#38bdf8",
       "currentMa": 20,
-      "i2cAddr": "0x3C"
+      "i2cAddr": "0x3C",
+      "driverId": "oled",
+      "selftestRole": "i2c",
+      "modeVariants": [
+        {
+          "id": "full",
+          "label": "OLED: Full (1 KB)",
+          "shortLabel": "Full",
+          "labelKey": "bottom.oledFull",
+          "shortLabelKey": "bottom.oledShortFull",
+          "titleKey": "bottom.oledFullTitle",
+          "sramBytes": 1030,
+          "driverId": "oled"
+        },
+        {
+          "id": "paged",
+          "label": "OLED: Paged (136 B)",
+          "shortLabel": "Paged",
+          "labelKey": "bottom.oledPaged",
+          "shortLabelKey": "bottom.oledShortPaged",
+          "titleKey": "bottom.oledPagedTitle",
+          "sramBytes": 136,
+          "driverId": "oled_paged",
+          "isLowMemory": true
+        }
+      ]
     },
     {
       "id": "onboard_joystick",
@@ -280,14 +428,18 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         {
           "pinId": "A2",
           "roleSuffix": "VRX",
-          "hardwired": true
+          "hardwired": true,
+          "roleLabel": "Joy X"
         },
         {
           "pinId": "A1",
           "roleSuffix": "VRY",
-          "hardwired": true
+          "hardwired": true,
+          "roleLabel": "Joy Y"
         }
-      ]
+      ],
+      "driverId": "joystick",
+      "selftestRole": "analog"
     },
     {
       "id": "onboard_led",
@@ -304,7 +456,9 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "pinId": "D5",
           "dip": 2
         }
-      ]
+      ],
+      "driverId": "led",
+      "selftestRole": "led"
     },
     {
       "id": "onboard_pot",
@@ -321,7 +475,9 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "pinId": "A0",
           "dip": 3
         }
-      ]
+      ],
+      "driverId": "potentiometer",
+      "selftestRole": "analog"
     },
     {
       "id": "onboard_start",
@@ -338,7 +494,9 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "pinId": "D3",
           "dip": 4
         }
-      ]
+      ],
+      "driverId": "button_start",
+      "selftestRole": "digital-pullup"
     },
     {
       "id": "onboard_select",
@@ -355,7 +513,9 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "pinId": "D4",
           "dip": 5
         }
-      ]
+      ],
+      "driverId": "button_select",
+      "selftestRole": "digital-pullup"
     },
     {
       "id": "onboard_buzzer",
@@ -372,7 +532,9 @@ export const KCOMP_V2_BOARD: BoardProfile = {
           "pinId": "D9",
           "dip": 6
         }
-      ]
+      ],
+      "driverId": "buzzer",
+      "selftestRole": "buzzer"
     },
     {
       "id": "onboard_distance",
@@ -398,13 +560,76 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "D10",
         "D11"
       ],
-      "conflictWarningKey": "warn.ultrasonicConflict"
+      "conflictWarningKey": "warn.ultrasonicConflict",
+      "driverId": "ultrasonic",
+      "selftestRole": "none"
+    },
+    {
+      "id": "onboard_wireless",
+      "name": "Wireless",
+      "shortName": "Wireless",
+      "pinInfo": "S1-7,8 · D6/D7",
+      "defaultEnabled": false,
+      "sram": 0,
+      "dipIds": [
+        7,
+        8
+      ],
+      "accent": "#c084fc",
+      "selftestRole": "none",
+      "isWirelessSlot": true,
+      "pins": [
+        {
+          "pinId": "D6",
+          "roleLabel": "RX (Wireless Slot)",
+          "roleSuffix": "RX",
+          "dip": 7
+        },
+        {
+          "pinId": "D7",
+          "roleLabel": "TX (Wireless Slot)",
+          "roleSuffix": "TX",
+          "dip": 8
+        }
+      ],
+      "info": {
+        "summary": "Onboard 4-pin wireless socket for HC-05 Bluetooth or ESP-01 Wi-Fi modules (routed to D6/D7 via DIP switches S1-7 & S1-8).",
+        "ideas": [
+          "Smartphone Bluetooth remote control",
+          "Wireless sensor telemetry logger",
+          "Wi-Fi web dashboard via ESP-01"
+        ],
+        "electrical": "The 4-pin wireless socket routes 5V/3.3V power and UART serial lines (RX/TX) through DIP switches S1-7 and S1-8 directly to D6 and D7, letting you plug in an HC-05 Bluetooth or ESP-01 Wi-Fi module without loose jumper wires.",
+        "tips": [
+          "DIP switches S1-7 and S1-8 must be ON to use the wireless slot; when external modules use D6 or D7, the slot is automatically disconnected."
+        ],
+        "signalFlow": {
+          "dir": "bi",
+          "steps": [
+            "K-Comp V2",
+            "DIP S1-7,8 (D6/D7)",
+            "HC-05 / ESP-01",
+            "Bluetooth / Wi-Fi"
+          ],
+          "note": ""
+        }
+      }
     }
   ],
-  "defaultCodeProfile": "kcomp-avr",
+  "selftest": {
+    "deadmanPin": {
+      "boardPinId": "D3",
+      "mcuPinExpr": "3",
+      "label": "START (D3)",
+      "activeLow": true,
+      "dipId": 4
+    }
+  },
+  "defaultCodeProfile": "board-driver-cpp",
   "supportedCodeProfiles": [
-    "kcomp-avr"
+    "board-driver-cpp"
   ],
+  "defaultDriverPackId": "kcomp-avr-v2",
   "targetMeta": {
     "flashProtocol": "stk500v1",
     "defaultBaud": 115200
@@ -412,22 +637,53 @@ export const KCOMP_V2_BOARD: BoardProfile = {
   "flashProfile": {
     "protocol": "stk500v1",
     "uploadBaud": 115200,
-    "fallbackUploadBauds": [57600],
+    "fallbackUploadBauds": [
+      57600
+    ],
     "flashSizeBytes": 32256,
     "pageSizeBytes": 128,
-    "signature": [0x1e, 0x95, 0x0f],
-    "resetChain": ["mcp2221-webhid", "cdc-dtr", "manual"],
+    "signature": [
+      30,
+      149,
+      15
+    ],
+    "resetChain": [
+      "mcp2221-webhid",
+      "cdc-dtr",
+      "manual"
+    ],
     "autoResetDipSwitchId": 1,
     "usbFilters": [
-      { "vendorId": 0x04d8, "productId": 0x00dd }
+      {
+        "vendorId": 1240,
+        "productId": 221
+      }
     ],
-    "acceptedFileExtensions": [".hex", ".ihex"],
+    "acceptedFileExtensions": [
+      ".hex",
+      ".ihex"
+    ],
     "supportsVerify": true
   },
+  "compile": {
+    "core": "kcomp:avr",
+    "coreVersion": "2.0.0-rc4",
+    "packageIndexUrl": "https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc4/package_kcomp_index.json",
+    "extraCore": "arduino:avr",
+    "extraCoreVersion": "1.8.6",
+    "toolchainGroup": "avr",
+    "fqbn": "kcomp:avr:kcomp_v2",
+    "artifactFormat": "ihex",
+    "outputFilename": "kcomp-v2.hex",
+    "flashMax": 32256,
+    "ramMax": 2048,
+    "timeoutMs": 30000,
+    "prewarmSketch": "#include <Wire.h>\n#include <kcomp_led.h>\n#include <kcomp_bmp280.h>\nvoid setup() { Serial.begin(115200); Wire.begin(); initLed(); }\nvoid loop() {}\n"
+  },
   "mechanical": {
-    "widthMm": 135.0,
-    "heightMm": 91.0,
-    "cornerRadiusMm": 2.0,
+    "widthMm": 135,
+    "heightMm": 91,
+    "cornerRadiusMm": 2,
     "origin": "top-left",
     "mountingHoles": [
       {
@@ -522,8 +778,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "VIN"
       ],
       "shared": true,
-      "x": 53.0,
-      "y": 233.0
+      "x": 53,
+      "y": 233
     },
     "EXT_GND": {
       "label": "EXT GND",
@@ -532,8 +788,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "GND"
       ],
       "shared": true,
-      "x": 61.0,
-      "y": 233.0
+      "x": 61,
+      "y": 233
     },
     "TOP_SCL": {
       "label": "TOP SCL (A5)",
@@ -543,8 +799,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "I2C_SCL"
       ],
       "shared": true,
-      "x": 92.0,
-      "y": 37.0
+      "x": 92,
+      "y": 37
     },
     "TOP_SDA": {
       "label": "TOP SDA (A4)",
@@ -554,8 +810,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "I2C_SDA"
       ],
       "shared": true,
-      "x": 102.0,
-      "y": 37.0
+      "x": 102,
+      "y": 37
     },
     "TOP_AREF": {
       "label": "AREF",
@@ -563,8 +819,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "AREF"
       ],
-      "x": 112.0,
-      "y": 37.0
+      "x": 112,
+      "y": 37
     },
     "TOP_GND": {
       "label": "TOP GND",
@@ -573,8 +829,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "GND"
       ],
       "shared": true,
-      "x": 122.0,
-      "y": 37.0
+      "x": 122,
+      "y": 37
     },
     "D13": {
       "label": "D13",
@@ -585,8 +841,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "freeDefault": true,
       "note": "Free by default",
-      "x": 132.0,
-      "y": 37.0,
+      "x": 132,
+      "y": 37,
       "signalPin": true
     },
     "D12": {
@@ -598,8 +854,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "freeDefault": true,
       "note": "Free by default",
-      "x": 142.0,
-      "y": 37.0,
+      "x": 142,
+      "y": 37,
       "signalPin": true
     },
     "D11": {
@@ -612,8 +868,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "onboardSlot": "distance_echo",
       "note": "Shared with onboard Ultrasonic ECHO",
-      "x": 152.0,
-      "y": 37.0,
+      "x": 152,
+      "y": 37,
       "signalPin": true
     },
     "D10": {
@@ -626,8 +882,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "onboardSlot": "distance_trig",
       "note": "Shared with onboard Ultrasonic TRIG / Joystick SW",
-      "x": 162.0,
-      "y": 37.0,
+      "x": 162,
+      "y": 37,
       "signalPin": true
     },
     "D9": {
@@ -641,8 +897,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 6,
       "onboard": "buzzer",
       "note": "Shared with Onboard Buzzer (set S1-6 OFF for external use)",
-      "x": 172.0,
-      "y": 37.0,
+      "x": 172,
+      "y": 37,
       "signalPin": true
     },
     "D8": {
@@ -654,8 +910,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "freeDefault": true,
       "note": "Free by default",
-      "x": 182.0,
-      "y": 37.0,
+      "x": 182,
+      "y": 37,
       "signalPin": true
     },
     "D7": {
@@ -668,8 +924,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 8,
       "onboard": "wireless_tx",
       "note": "Shared with Wireless Slot TX (set S1-8 OFF for external use)",
-      "x": 204.0,
-      "y": 37.0,
+      "x": 204,
+      "y": 37,
       "signalPin": true
     },
     "D6": {
@@ -683,8 +939,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 7,
       "onboard": "wireless_rx",
       "note": "Shared with Wireless Slot RX (set S1-7 OFF for external use)",
-      "x": 214.0,
-      "y": 37.0,
+      "x": 214,
+      "y": 37,
       "signalPin": true
     },
     "D5": {
@@ -698,8 +954,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 2,
       "onboard": "red_led",
       "note": "Shared with Red LED (set S1-2 OFF for external use)",
-      "x": 224.0,
-      "y": 37.0,
+      "x": 224,
+      "y": 37,
       "signalPin": true
     },
     "D4": {
@@ -712,8 +968,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 5,
       "onboard": "select_btn",
       "note": "Shared with SELECT button (set S1-5 OFF for external use)",
-      "x": 234.0,
-      "y": 37.0,
+      "x": 234,
+      "y": 37,
       "signalPin": true
     },
     "D3": {
@@ -728,8 +984,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 4,
       "onboard": "start_btn",
       "note": "Shared with START button (set S1-4 OFF for external use)",
-      "x": 244.0,
-      "y": 37.0,
+      "x": 244,
+      "y": 37,
       "signalPin": true
     },
     "D2": {
@@ -742,8 +998,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "freeDefault": true,
       "note": "Free by default; Hardware Interrupt INT0",
-      "x": 254.0,
-      "y": 37.0,
+      "x": 254,
+      "y": 37,
       "signalPin": true
     },
     "D1": {
@@ -755,9 +1011,11 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "blocked": true,
       "reason": "Reserved for USB Optiboot Serial TX",
-      "x": 264.0,
-      "y": 37.0,
-      "signalPin": true
+      "x": 264,
+      "y": 37,
+      "signalPin": true,
+      "blockedShort": "USB Serial TX",
+      "blockedReason": "Reserved for USB Optiboot Serial TX"
     },
     "D0": {
       "label": "D0 (RX)",
@@ -768,9 +1026,11 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "blocked": true,
       "reason": "Reserved for USB Optiboot Serial RX",
-      "x": 274.0,
-      "y": 37.0,
-      "signalPin": true
+      "x": 274,
+      "y": 37,
+      "signalPin": true,
+      "blockedShort": "USB Serial RX",
+      "blockedReason": "Reserved for USB Optiboot Serial RX"
     },
     "H1_VCC": {
       "label": "I2C H1 VCC (5V)",
@@ -780,8 +1040,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H1_VCC"
       ],
       "shared": true,
-      "x": 145.0,
-      "y": 81.0,
+      "x": 145,
+      "y": 81,
       "headerId": "H1",
       "headerRole": "VCC"
     },
@@ -793,8 +1053,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H1_GND"
       ],
       "shared": true,
-      "x": 155.0,
-      "y": 81.0,
+      "x": 155,
+      "y": 81,
       "headerId": "H1",
       "headerRole": "GND"
     },
@@ -806,8 +1066,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H1_SCL"
       ],
       "shared": true,
-      "x": 165.0,
-      "y": 81.0,
+      "x": 165,
+      "y": 81,
       "headerId": "H1",
       "headerRole": "SCL"
     },
@@ -819,8 +1079,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H1_SDA"
       ],
       "shared": true,
-      "x": 175.0,
-      "y": 81.0,
+      "x": 175,
+      "y": 81,
       "headerId": "H1",
       "headerRole": "SDA"
     },
@@ -828,8 +1088,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "label": "NC",
       "group": "power",
       "caps": [],
-      "x": 131.0,
-      "y": 185.0
+      "x": 131,
+      "y": 185
     },
     "PWR_IOREF": {
       "label": "IOREF",
@@ -837,8 +1097,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "IOREF"
       ],
-      "x": 141.0,
-      "y": 185.0
+      "x": 141,
+      "y": 185
     },
     "PWR_RESET": {
       "label": "POWER RESET",
@@ -847,8 +1107,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "RESET"
       ],
       "shared": true,
-      "x": 151.0,
-      "y": 185.0
+      "x": 151,
+      "y": 185
     },
     "PWR_3V3": {
       "label": "POWER 3.3V",
@@ -857,8 +1117,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "3V3"
       ],
       "shared": true,
-      "x": 161.0,
-      "y": 185.0
+      "x": 161,
+      "y": 185
     },
     "PWR_5V": {
       "label": "POWER 5V",
@@ -867,8 +1127,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "5V"
       ],
       "shared": true,
-      "x": 171.0,
-      "y": 185.0
+      "x": 171,
+      "y": 185
     },
     "PWR_GND1": {
       "label": "POWER GND (1)",
@@ -877,8 +1137,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "GND"
       ],
       "shared": true,
-      "x": 181.0,
-      "y": 185.0
+      "x": 181,
+      "y": 185
     },
     "PWR_GND2": {
       "label": "POWER GND (2)",
@@ -887,8 +1147,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "GND"
       ],
       "shared": true,
-      "x": 191.0,
-      "y": 185.0
+      "x": 191,
+      "y": 185
     },
     "PWR_VIN": {
       "label": "POWER VIN",
@@ -897,8 +1157,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "VIN"
       ],
       "shared": true,
-      "x": 201.0,
-      "y": 185.0
+      "x": 201,
+      "y": 185
     },
     "A0": {
       "label": "A0 (Analog)",
@@ -911,8 +1171,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "dip": 3,
       "onboard": "potentiometer",
       "note": "Shared with Onboard Potentiometer (set S1-3 OFF for external use)",
-      "x": 220.0,
-      "y": 185.0,
+      "x": 220,
+      "y": 185,
       "signalPin": true
     },
     "A1": {
@@ -924,9 +1184,11 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "blocked": true,
       "reason": "Hardwired to Onboard Joystick VRX (cannot disconnect via S1)",
-      "x": 230.0,
-      "y": 185.0,
-      "signalPin": true
+      "x": 230,
+      "y": 185,
+      "signalPin": true,
+      "blockedShort": "Joystick VRX",
+      "blockedReason": "Hardwired to Onboard Joystick VRX (cannot disconnect via S1)"
     },
     "A2": {
       "label": "A2 (Joystick Y)",
@@ -937,9 +1199,11 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "blocked": true,
       "reason": "Hardwired to Onboard Joystick VRY (cannot disconnect via S1)",
-      "x": 240.0,
-      "y": 185.0,
-      "signalPin": true
+      "x": 240,
+      "y": 185,
+      "signalPin": true,
+      "blockedShort": "Joystick VRY",
+      "blockedReason": "Hardwired to Onboard Joystick VRY (cannot disconnect via S1)"
     },
     "A3": {
       "label": "A3 (Analog)",
@@ -951,8 +1215,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "freeDefault": true,
       "note": "Free by default (best primary analog pin)",
-      "x": 250.0,
-      "y": 185.0,
+      "x": 250,
+      "y": 185,
       "signalPin": true
     },
     "A4": {
@@ -964,8 +1228,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "note": "I2C Bus SDA (shared with OLED & H1-H3)",
-      "x": 260.0,
-      "y": 185.0
+      "x": 260,
+      "y": 185
     },
     "A5": {
       "label": "A5 (I2C SCL)",
@@ -976,8 +1240,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       ],
       "shared": true,
       "note": "I2C Bus SCL (shared with OLED & H1-H3)",
-      "x": 270.0,
-      "y": 185.0
+      "x": 270,
+      "y": 185
     },
     "HC05_VCC": {
       "label": "HC-05 Slot VCC",
@@ -985,8 +1249,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 203.0,
-      "y": 209.0
+      "x": 203,
+      "y": 209
     },
     "HC05_GND": {
       "label": "HC-05 Slot GND",
@@ -994,8 +1258,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 203.0,
-      "y": 221.0
+      "x": 203,
+      "y": 221
     },
     "HC05_TX": {
       "label": "HC-05 Slot TX",
@@ -1003,8 +1267,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 203.0,
-      "y": 233.0
+      "x": 203,
+      "y": 233
     },
     "HC05_RX": {
       "label": "HC-05 Slot RX",
@@ -1012,8 +1276,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_HC05"
       ],
-      "x": 203.0,
-      "y": 245.0
+      "x": 203,
+      "y": 245
     },
     "ESP_GND": {
       "label": "ESP8266 Slot GND",
@@ -1021,8 +1285,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 232.0,
-      "y": 214.0
+      "x": 232,
+      "y": 214
     },
     "ESP_TX": {
       "label": "ESP8266 Slot TX",
@@ -1030,8 +1294,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 240.0,
-      "y": 214.0
+      "x": 240,
+      "y": 214
     },
     "ESP_CHPD": {
       "label": "ESP8266 Slot CHPD",
@@ -1039,15 +1303,15 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 232.0,
-      "y": 224.0
+      "x": 232,
+      "y": 224
     },
     "ESP_NC1": {
       "label": "ESP8266 NC",
       "group": "slot_esp",
       "caps": [],
-      "x": 240.0,
-      "y": 224.0
+      "x": 240,
+      "y": 224
     },
     "ESP_RES": {
       "label": "ESP8266 Slot RES",
@@ -1055,15 +1319,15 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 232.0,
-      "y": 234.0
+      "x": 232,
+      "y": 234
     },
     "ESP_NC2": {
       "label": "ESP8266 NC",
       "group": "slot_esp",
       "caps": [],
-      "x": 240.0,
-      "y": 234.0
+      "x": 240,
+      "y": 234
     },
     "ESP_3V3": {
       "label": "ESP8266 Slot 3V3",
@@ -1071,8 +1335,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 232.0,
-      "y": 244.0
+      "x": 232,
+      "y": 244
     },
     "ESP_RX": {
       "label": "ESP8266 Slot RX",
@@ -1080,8 +1344,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "SLOT_ESP"
       ],
-      "x": 240.0,
-      "y": 244.0
+      "x": 240,
+      "y": 244
     },
     "DIST_GND": {
       "label": "DISTANCE GND",
@@ -1089,8 +1353,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_GND"
       ],
-      "x": 463.0,
-      "y": 77.0
+      "x": 463,
+      "y": 77
     },
     "DIST_ECHO": {
       "label": "DISTANCE ECHO",
@@ -1098,8 +1362,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_ECHO"
       ],
-      "x": 463.0,
-      "y": 87.0
+      "x": 463,
+      "y": 87
     },
     "DIST_TRIG": {
       "label": "DISTANCE TRIG",
@@ -1107,8 +1371,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_TRIG"
       ],
-      "x": 463.0,
-      "y": 97.0
+      "x": 463,
+      "y": 97
     },
     "DIST_VCC": {
       "label": "DISTANCE VCC",
@@ -1116,8 +1380,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "caps": [
         "DIST_VCC"
       ],
-      "x": 463.0,
-      "y": 107.0
+      "x": 463,
+      "y": 107
     },
     "H2_SDA": {
       "label": "I2C H2 SDA",
@@ -1127,8 +1391,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_SDA"
       ],
       "shared": true,
-      "x": 418.0,
-      "y": 173.0,
+      "x": 418,
+      "y": 173,
       "headerId": "H2",
       "headerRole": "SDA"
     },
@@ -1140,8 +1404,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_SCL"
       ],
       "shared": true,
-      "x": 418.0,
-      "y": 183.0,
+      "x": 418,
+      "y": 183,
       "headerId": "H2",
       "headerRole": "SCL"
     },
@@ -1153,8 +1417,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_GND"
       ],
       "shared": true,
-      "x": 418.0,
-      "y": 193.0,
+      "x": 418,
+      "y": 193,
       "headerId": "H2",
       "headerRole": "GND"
     },
@@ -1166,8 +1430,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H2_VCC"
       ],
       "shared": true,
-      "x": 418.0,
-      "y": 203.0,
+      "x": 418,
+      "y": 203,
       "headerId": "H2",
       "headerRole": "VCC"
     },
@@ -1179,8 +1443,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_VCC"
       ],
       "shared": true,
-      "x": 457.0,
-      "y": 221.0,
+      "x": 457,
+      "y": 221,
       "headerId": "H3",
       "headerRole": "VCC"
     },
@@ -1192,8 +1456,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_GND"
       ],
       "shared": true,
-      "x": 457.0,
-      "y": 231.0,
+      "x": 457,
+      "y": 231,
       "headerId": "H3",
       "headerRole": "GND"
     },
@@ -1205,8 +1469,8 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_SCL"
       ],
       "shared": true,
-      "x": 457.0,
-      "y": 241.0,
+      "x": 457,
+      "y": 241,
       "headerId": "H3",
       "headerRole": "SCL"
     },
@@ -1218,102 +1482,10 @@ export const KCOMP_V2_BOARD: BoardProfile = {
         "H3_SDA"
       ],
       "shared": true,
-      "x": 457.0,
-      "y": 251.0,
+      "x": 457,
+      "y": 251,
       "headerId": "H3",
       "headerRole": "SDA"
     }
-  },
-  "dipSwitches": [
-    {
-      "id": 1,
-      "pin": "RESET",
-      "name": "Auto-Reset (MCP2221)",
-      "defaultOn": true,
-      "lockedOn": true,
-      "note": "Keep ON for USB Sketch Upload!"
-    },
-    {
-      "id": 2,
-      "pin": "D5",
-      "name": "Red LED (~D5)",
-      "defaultOn": true,
-      "onboardId": "onboard_led",
-      "note": "OFF if ~D5 is used externally"
-    },
-    {
-      "id": 3,
-      "pin": "A0",
-      "name": "Potentiometer (A0)",
-      "defaultOn": true,
-      "onboardId": "onboard_pot",
-      "note": "OFF if A0 is used externally"
-    },
-    {
-      "id": 4,
-      "pin": "D3",
-      "name": "START Button (~D3)",
-      "defaultOn": true,
-      "onboardId": "onboard_start",
-      "note": "OFF if ~D3 is used externally"
-    },
-    {
-      "id": 5,
-      "pin": "D4",
-      "name": "SELECT Button (D4)",
-      "defaultOn": true,
-      "onboardId": "onboard_select",
-      "note": "OFF if D4 is used externally"
-    },
-    {
-      "id": 6,
-      "pin": "D9",
-      "name": "Buzzer (~D9)",
-      "defaultOn": true,
-      "onboardId": "onboard_buzzer",
-      "note": "OFF if ~D9 is used externally (e.g. Servo)"
-    },
-    {
-      "id": 7,
-      "pin": "D6",
-      "name": "Wireless Slot RX (~D6)",
-      "defaultOn": true,
-      "onboardId": "wireless_rx",
-      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D6"
-    },
-    {
-      "id": 8,
-      "pin": "D7",
-      "name": "Wireless Slot TX (D7)",
-      "defaultOn": true,
-      "onboardId": "wireless_tx",
-      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D7"
-    }
-  ],
-  "i2cHeaders": {
-    "H1": {
-      "label": "I2C Header H1 (Top-Left)",
-      "VCC": "H1_VCC",
-      "GND": "H1_GND",
-      "SCL": "H1_SCL",
-      "SDA": "H1_SDA",
-      "supportsBreadboardHub": true
-    },
-    "H2": {
-      "label": "I2C Header H2 (Mid-Right)",
-      "VCC": "H2_VCC",
-      "GND": "H2_GND",
-      "SCL": "H2_SCL",
-      "SDA": "H2_SDA",
-      "supportsBreadboardHub": true
-    },
-    "H3": {
-      "label": "I2C Header H3 (Bottom-Right)",
-      "VCC": "H3_VCC",
-      "GND": "H3_GND",
-      "SCL": "H3_SCL",
-      "SDA": "H3_SDA",
-      "supportsBreadboardHub": true
-    }
   }
-};
+}

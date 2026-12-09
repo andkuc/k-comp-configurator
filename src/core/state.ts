@@ -13,7 +13,7 @@ export const AUTOSAVE_PREF_KEY = 'kcomp_autosave_enabled';
 
 export const state: WorkbenchState = {
   boardId: DEFAULT_BOARD_ID,
-  codeProfile: 'kcomp-avr',
+  codeProfile: 'board-driver-cpp',
   carrierEnabled: false,
   catalog: null,
   boardSvgEl: null,
@@ -24,7 +24,7 @@ export const state: WorkbenchState = {
   hoveredNet: null,
   svgCache: new Map(),
   onboard: {},
-  oledPaged: false,
+  onboardVariants: {},
   active: [],
   placedEntries: [],
   breadboardRails: [],
@@ -171,16 +171,19 @@ function decodeSvgDataUrl(dataUrl: string): string | null {
   }
 }
 
+export async function fetchSvgAssetText(svgAsset: string): Promise<string> {
+  if (/^data:image\/svg\+xml/i.test(svgAsset)) {
+    const decoded = decodeSvgDataUrl(svgAsset);
+    if (decoded !== null) return decoded;
+  }
+  const res = await fetch(resolveAssetUrl(svgAsset));
+  if (!res.ok) throw new Error(`SVG load failed (${res.status})`);
+  return res.text();
+}
+
 export async function loadComponentSvg(svgFile: string): Promise<SVGElement | undefined> {
   if (state.svgCache.has(svgFile)) return state.svgCache.get(svgFile);
-  let svgText: string | null = null;
-  if (/^data:image\/svg\+xml/i.test(svgFile)) {
-    svgText = decodeSvgDataUrl(svgFile);
-  }
-  if (svgText === null) {
-    const res = await fetch(resolveAssetUrl(svgFile));
-    svgText = await res.text();
-  }
+  const svgText = await fetchSvgAssetText(svgFile);
   const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   const el = doc.documentElement as unknown as SVGElement;
   state.svgCache.set(svgFile, el);

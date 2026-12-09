@@ -1,0 +1,587 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/andkuc/k-comp-configurator/blob/main/docs/schemas/board-v1.schema.json",
+  "title": "K-Comp Declarative Board Package (kcomp-board/1)",
+  "description": "Canonical schema for self-contained board packages under src/boards/<boardId>/board.json (native dev boards and externally synced boards).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "shortName",
+    "badge",
+    "author",
+    "license",
+    "mcu",
+    "viewBox",
+    "canvasPlacement",
+    "electrical",
+    "capabilities",
+    "powerPinPriority",
+    "i2cHeaderOrder",
+    "i2cHeaders",
+    "dipSwitches",
+    "onboardPeripherals",
+    "defaultCodeProfile",
+    "supportedCodeProfiles",
+    "pins"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": "kcomp-board/1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "shortName": { "type": "string", "minLength": 1 },
+    "badge": { "type": "string", "minLength": 1, "maxLength": 12 },
+    "author": { "type": "string", "minLength": 1 },
+    "license": { "type": "string", "minLength": 1 },
+    "aliases": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "svgFile": { "type": "string", "minLength": 1 },
+    "mcu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "family", "adcBits", "adcRefV"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$" },
+        "family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$" },
+        "adcBits": { "type": "integer", "minimum": 6, "maximum": 24 },
+        "adcRefV": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "viewBox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "canvasPlacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tx", "ty", "scale"],
+      "properties": {
+        "tx": { "type": "number" },
+        "ty": { "type": "number" },
+        "scale": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "electrical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["logicVoltage", "sramBytes", "sramBaseOverheadBytes", "flashBytes", "usbMaxMa", "baseCurrentMa"],
+      "properties": {
+        "logicVoltage": { "type": "number", "enum": [1.8, 3.3, 5] },
+        "sramBytes": { "type": "integer", "minimum": 1 },
+        "sramBaseOverheadBytes": { "type": "integer", "minimum": 0 },
+        "flashBytes": { "type": "integer", "minimum": 1 },
+        "psramBytes": { "type": "integer", "minimum": 0 },
+        "usbMaxMa": { "type": "integer", "minimum": 1 },
+        "baseCurrentMa": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hasPinMux",
+        "hardwareUartCount",
+        "hasDipSwitches",
+        "hasBreadboard",
+        "hasWirelessSlot",
+        "hasOnboardPeripherals"
+      ],
+      "properties": {
+        "hasPinMux": { "type": "boolean" },
+        "hardwareUartCount": { "type": "integer", "minimum": 0 },
+        "strappingPins": { "type": "array", "items": { "type": "string" } },
+        "adc1Pins": { "type": "array", "items": { "type": "string" } },
+        "adc2WifiConflictPins": { "type": "array", "items": { "type": "string" } },
+        "hasDipSwitches": { "type": "boolean" },
+        "hasBreadboard": { "type": "boolean" },
+        "hasWirelessSlot": { "type": "boolean" },
+        "hasOnboardPeripherals": { "type": "boolean" },
+        "hasWifi": { "type": "boolean" },
+        "supportsExternalModules": { "type": "boolean" }
+      }
+    },
+    "mcuResources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timerPwmPins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "powerPinPriority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["GND", "POWER_5V", "POWER_3V3", "RESET"],
+      "properties": {
+        "GND": { "type": "array", "items": { "type": "string" } },
+        "POWER_5V": { "type": "array", "items": { "type": "string" } },
+        "POWER_3V3": { "type": "array", "items": { "type": "string" } },
+        "RESET": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "i2cHeaderOrder": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "defaultI2cPins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sda", "scl"],
+      "properties": {
+        "sda": { "type": "string", "minLength": 1 },
+        "scl": { "type": "string", "minLength": 1 }
+      }
+    },
+    "i2cHeaders": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "VCC", "GND", "SCL", "SDA"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "locationKey": { "type": "string" },
+          "supportsBreadboardHub": { "type": "boolean" },
+          "VCC": { "type": "string", "minLength": 1 },
+          "GND": { "type": "string", "minLength": 1 },
+          "SCL": { "type": "string", "minLength": 1 },
+          "SDA": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "dipSwitches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "pin", "name", "defaultOn"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "pin": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "shortName": { "type": "string", "minLength": 1 },
+          "defaultOn": { "type": "boolean" },
+          "lockedOn": { "type": "boolean" },
+          "onboardId": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "breadboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cols", "colX", "topY", "botY"],
+      "properties": {
+        "cols": { "type": "integer", "minimum": 1 },
+        "colX": { "type": "array", "items": { "type": "number" } },
+        "topY": { "type": "array", "items": { "type": "number" } },
+        "botY": { "type": "array", "items": { "type": "number" } }
+      }
+    },
+    "carrier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "defaultEnabled", "localBounds", "canvasPlacement", "leftHoleXs", "rightHoleXs", "rowYs", "powerRails"],
+      "properties": {
+        "id": { "const": "breadboard-center" },
+        "defaultEnabled": { "type": "boolean" },
+        "localBounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minX", "minY", "maxX", "maxY"],
+          "properties": {
+            "minX": { "type": "number" },
+            "minY": { "type": "number" },
+            "maxX": { "type": "number" },
+            "maxY": { "type": "number" }
+          }
+        },
+        "canvasPlacement": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tx", "ty", "scale"],
+          "properties": {
+            "tx": { "type": "number" },
+            "ty": { "type": "number" },
+            "scale": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "leftHoleXs": { "type": "array", "items": { "type": "number" } },
+        "rightHoleXs": { "type": "array", "items": { "type": "number" } },
+        "rowYs": { "type": "array", "items": { "type": "number" } },
+        "powerRails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "side", "netId", "label", "color", "stripeColor", "x", "ys", "feederPinId"],
+            "properties": {
+              "id": { "type": "string" },
+              "side": { "enum": ["left", "right"] },
+              "netId": { "type": "string" },
+              "label": { "type": "string" },
+              "color": { "type": "string" },
+              "stripeColor": { "type": "string" },
+              "x": { "type": "number" },
+              "ys": { "type": "array", "items": { "type": "number" } },
+              "feederPinId": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "onboardZones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "x", "y", "w", "h", "rx", "accent"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "w": { "type": "number", "exclusiveMinimum": 0 },
+          "h": { "type": "number", "exclusiveMinimum": 0 },
+          "rx": { "type": "number", "minimum": 0 },
+          "accent": { "type": "string", "minLength": 1 },
+          "flashRect": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "w", "h"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "w": { "type": "number", "exclusiveMinimum": 0 },
+              "h": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "boardAnchors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "accent", "rects"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "accent": { "type": "string", "minLength": 1 },
+          "label": { "type": "string" },
+          "desc": { "type": "string" },
+          "labelKey": { "type": "string" },
+          "descKey": { "type": "string" },
+          "rects": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "w", "h"],
+              "properties": {
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "w": { "type": "number", "exclusiveMinimum": 0 },
+                "h": { "type": "number", "exclusiveMinimum": 0 },
+                "rx": { "type": "number", "minimum": 0 },
+                "secondary": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "onboardPeripherals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "sram"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$" },
+          "name": { "type": "string", "minLength": 1 },
+          "shortName": { "type": "string" },
+          "pinInfo": { "type": "string" },
+          "defaultEnabled": { "type": "boolean" },
+          "hardwired": { "type": "boolean" },
+          "sram": { "type": "integer", "minimum": 0 },
+          "dip": { "type": ["integer", "null"] },
+          "dipIds": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+          "accent": { "type": "string" },
+          "currentMa": { "type": "integer", "minimum": 0 },
+          "i2cAddr": { "type": "string" },
+          "driverId": { "type": "string" },
+          "selftestRole": { "enum": ["i2c", "led", "buzzer", "analog", "digital-pullup", "none"] },
+          "conflictPins": { "type": "array", "items": { "type": "string" } },
+          "conflictWarningKey": { "type": "string" },
+          "isWifiRadio": { "type": "boolean" },
+          "isWirelessSlot": { "type": "boolean" },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["pinId"],
+              "properties": {
+                "pinId": { "type": "string", "minLength": 1 },
+                "roleLabel": { "type": "string" },
+                "roleSuffix": { "type": "string" },
+                "dip": { "type": ["integer", "null"] },
+                "hardwired": { "type": "boolean" }
+              }
+            }
+          },
+          "modeVariants": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label", "shortLabel", "sramBytes"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "label": { "type": "string", "minLength": 1 },
+                "shortLabel": { "type": "string", "minLength": 1 },
+                "labelKey": { "type": "string" },
+                "shortLabelKey": { "type": "string" },
+                "titleKey": { "type": "string" },
+                "sramBytes": { "type": "integer", "minimum": 0 },
+                "driverId": { "type": "string" },
+                "isLowMemory": { "type": "boolean" },
+                "code": { "$ref": "#/$defs/codeTemplate" }
+              }
+            }
+          },
+          "info": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "summary": { "type": "string" },
+              "ideas": { "type": "array", "items": { "type": "string" } },
+              "electrical": { "type": "string" },
+              "tips": { "type": "array", "items": { "type": "string" } },
+              "signalFlow": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["dir", "steps"],
+                "properties": {
+                  "dir": { "enum": ["in", "out", "bi"] },
+                  "steps": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                  "note": { "type": "string" }
+                }
+              }
+            }
+          },
+          "code": { "$ref": "#/$defs/codeTemplate" }
+        }
+      }
+    },
+    "selftest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deadmanPin": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["boardPinId", "label"],
+          "properties": {
+            "boardPinId": { "type": "string", "minLength": 1 },
+            "mcuPinExpr": { "type": "string" },
+            "label": { "type": "string", "minLength": 1 },
+            "activeLow": { "type": "boolean" },
+            "dipId": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "defaultCodeProfile": { "type": "string", "minLength": 1 },
+    "supportedCodeProfiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "defaultDriverPackId": { "type": "string", "minLength": 1 },
+    "targetMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["flashProtocol", "defaultBaud"],
+      "properties": {
+        "flashProtocol": { "enum": ["stk500v1", "esptool", "external-programmer", "none"] },
+        "defaultBaud": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "flashProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "uploadBaud", "flashSizeBytes", "resetChain", "acceptedFileExtensions", "supportsVerify"],
+      "properties": {
+        "protocol": { "enum": ["stk500v1", "esptool", "external-programmer", "none"] },
+        "uploadBaud": { "type": "integer", "minimum": 0 },
+        "fallbackUploadBauds": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "flashSizeBytes": { "type": "integer", "minimum": 1 },
+        "pageSizeBytes": { "type": "integer", "minimum": 1 },
+        "defaultAppOffset": { "type": "integer", "minimum": 0 },
+        "chipFamily": { "type": "string" },
+        "signature": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "resetChain": {
+          "type": "array",
+          "items": { "enum": ["mcp2221-webhid", "cdc-dtr", "cdc-dtr-rts", "manual"] }
+        },
+        "autoResetDipSwitchId": { "type": "integer", "minimum": 1 },
+        "usbFilters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["vendorId"],
+            "properties": {
+              "vendorId": { "type": "integer", "minimum": 0 },
+              "productId": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "flashOffsetPresets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "offset"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "offset": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "acceptedFileExtensions": { "type": "array", "items": { "type": "string" } },
+        "supportsVerify": { "type": "boolean" },
+        "programmerName": { "type": "string" },
+        "cliHint": { "type": "string" }
+      }
+    },
+    "compile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["core", "coreVersion", "toolchainGroup", "fqbn", "artifactFormat", "outputFilename", "flashMax", "ramMax", "timeoutMs", "prewarmSketch"],
+      "properties": {
+        "core": { "type": "string", "minLength": 1 },
+        "coreVersion": { "type": "string", "minLength": 1 },
+        "packageIndexUrl": { "type": "string", "format": "uri" },
+        "extraCore": { "type": "string" },
+        "extraCoreVersion": { "type": "string" },
+        "toolchainGroup": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+        "fqbn": { "type": "string", "minLength": 1 },
+        "artifactFormat": { "enum": ["ihex", "esp-segments"] },
+        "outputFilename": { "type": "string", "minLength": 1 },
+        "flashMax": { "type": "integer", "minimum": 1 },
+        "ramMax": { "type": "integer", "minimum": 1 },
+        "timeoutMs": { "type": "integer", "minimum": 5000 },
+        "espSegments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "offset"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "offset": { "type": "integer", "minimum": 0 },
+              "suffix": { "type": "string" },
+              "filename": { "type": "string" },
+              "optional": { "type": "boolean" }
+            }
+          }
+        },
+        "prewarmSketch": { "type": "string", "minLength": 1 }
+      }
+    },
+    "mechanical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["widthMm", "heightMm", "mountingHoles", "headers"],
+      "properties": {
+        "widthMm": { "type": "number", "exclusiveMinimum": 0 },
+        "heightMm": { "type": "number", "exclusiveMinimum": 0 },
+        "cornerRadiusMm": { "type": "number", "minimum": 0 },
+        "origin": { "enum": ["top-left", "bottom-left"] },
+        "mountingHoles": { "type": "array", "items": { "type": "object" } },
+        "headers": { "type": "array", "items": { "type": "object" } },
+        "keepOutZones": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "pins": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "group", "caps", "x", "y"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "group": { "type": "string", "minLength": 1 },
+          "pinNum": { "type": "string" },
+          "mcuExpr": { "type": "string" },
+          "caps": { "type": "array", "items": { "type": "string" } },
+          "shared": { "type": "boolean" },
+          "freeDefault": { "type": "boolean" },
+          "blocked": { "type": "boolean" },
+          "blockedShort": { "type": "string" },
+          "blockedReason": { "type": "string" },
+          "reason": { "type": "string" },
+          "onboard": { "type": "string" },
+          "onboardSlot": { "type": "string" },
+          "dip": { "type": "integer" },
+          "note": { "type": "string" },
+          "approach": { "enum": ["top", "bottom", "left", "right"] },
+          "adcChannel": { "enum": ["ADC1", "ADC2"] },
+          "strapping": { "type": "boolean" },
+          "strappingNote": { "type": "string" },
+          "capHint": { "type": "string" },
+          "signalPin": { "type": "boolean" },
+          "headerId": { "type": "string" },
+          "headerRole": { "enum": ["VCC", "GND", "SCL", "SDA"] },
+          "x": { "type": "number" },
+          "y": { "type": "number" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "codeTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includes": { "type": "array", "items": { "type": "string" } },
+        "imports": { "type": "array", "items": { "type": "string" } },
+        "defines": { "type": "array", "items": { "type": "string" } },
+        "globals": { "type": "array", "items": { "type": "string" } },
+        "setup": { "type": "array", "items": { "type": "string" } },
+        "loop": { "type": "array", "items": { "type": "string" } },
+        "helpers": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

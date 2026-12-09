@@ -82,7 +82,6 @@ function isLocExempt(relPath) {
   return (
     relPath.startsWith('src/__tests__/') ||
     relPath.startsWith('src/i18n/') ||
-    /^src\/boards\/[^/]+\/pinmap\.ts$/.test(relPath) ||
     relPath === 'src/vite-env.d.ts'
   );
 }

@@ -3,9 +3,8 @@
 // Board Profile Switching Orchestrator (SVG Asset Load, State Reset & Workspace Sync)
 import { getActiveBoard, getBoardById, setActiveBoard, setActiveCarrierEnabled } from '../boards';
 import { normalizeCodeProfile } from '../core/code-profiles';
-import { resolveAssetUrl } from '../core/constants';
 import { pushUndoState } from '../core/persistence';
-import { getActiveOnboardDefs, state } from '../core/state';
+import { fetchSvgAssetText, getActiveOnboardDefs, state } from '../core/state';
 import { t } from '../i18n/index';
 import { renderActiveWorkspaceStage, renderWorkspaceSwitcher } from '../workspaces';
 import { showToast } from './dom-utils';
@@ -51,9 +50,7 @@ export async function switchBoard(
 
   if (!opts.skipUndo && state.bootComplete) pushUndoState();
 
-  const boardRes = await fetch(resolveAssetUrl(target.svgAsset));
-  if (!boardRes.ok) throw new Error('Board SVG load failed');
-  const svgText = await boardRes.text();
+  const svgText = await fetchSvgAssetText(target.svgAsset);
 
   setActiveBoard(target.id);
   state.boardId = target.id;
@@ -68,13 +65,10 @@ export async function switchBoard(
     state.breadboardRails = [];
     state.focusedId = null;
     state.onboard = {};
+    state.onboardVariants = {};
     for (const ob of getActiveOnboardDefs()) {
       state.onboard[ob.id] = false;
     }
-    if (target.capabilities.hasWirelessSlot) {
-      state.onboard.onboard_wireless = false;
-    }
-    state.oledPaged = false;
   }
 
   deps.mountBoardSvg(svgText);

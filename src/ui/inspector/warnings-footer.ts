@@ -10,7 +10,7 @@ import {
   toggleOnboardComponent
 } from '../../core/hardware';
 import { t, tBlockedPin } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
+import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import type { SramBreakdown, UsbCurrentEstimate, WarningItem } from '../../types';
@@ -35,13 +35,16 @@ export function renderSram(sramInfo: SramBreakdown | number | null | undefined):
 
   const oledBtn = $('#btnOledMode') as HTMLElement | null;
   if (oledBtn) {
-    const oledOn = getActiveBoard().onboardPeripherals.some((o) => o.modeToggle && state.onboard[o.id]);
-    oledBtn.classList.toggle('hidden', !oledOn);
-    if (oledOn) {
-      const suggest = !state.oledPaged && pct >= 70;
-      oledBtn.textContent = state.oledPaged ? t('bottom.oledPaged') : (suggest ? t('bottom.oledSuggest') : t('bottom.oledFull'));
-      oledBtn.className = 'btn-oled-mode' + (state.oledPaged ? ' is-paged' : (suggest ? ' suggest-paged' : ''));
-      oledBtn.title = state.oledPaged ? t('bottom.oledPagedTitle') : t('bottom.oledFullTitle');
+    const modeOb = getActiveBoard().onboardPeripherals.find((o) => o.modeVariants?.length && state.onboard[o.id]);
+    oledBtn.classList.toggle('hidden', !modeOb);
+    if (modeOb) {
+      const activeVar = getActiveOnboardVariant(modeOb, state.onboardVariants);
+      const isLowMem = Boolean(activeVar?.isLowMemory);
+      const suggest = !isLowMem && pct >= 70 && Boolean(modeOb.modeVariants?.some((v) => v.isLowMemory));
+      const baseLbl = activeVar?.labelKey ? t(activeVar.labelKey) : (activeVar?.label || '');
+      oledBtn.textContent = suggest ? t('bottom.oledSuggest') : baseLbl;
+      oledBtn.className = 'btn-oled-mode' + (isLowMem ? ' is-paged' : (suggest ? ' suggest-paged' : ''));
+      oledBtn.title = activeVar?.titleKey ? t(activeVar.titleKey) : baseLbl;
     }
   }
 }
