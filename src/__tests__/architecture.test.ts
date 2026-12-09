@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
 import { CATALOG, KCOMP_AVR_V2_PACK, loadDriverPackL10n } from '../catalog';
 import { loadComponentGuides, loadLibraryApiData } from '../catalog/lazy-data';
-import { mergeInfoPitfalls, parseDriverGuideHtml, parsePhysicsGuideHtml } from '../core/doc-sections';
+import { mergeInfoPitfalls } from '../core/doc-sections';
 import { state, getActiveOnboardDefs, isCatalogGroupMode } from '../core/state';
 import {
   DEFAULT_CONSTRAINT_RULES,
@@ -933,22 +933,31 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     }
   });
 
-  it('unifies component & onboard info modal layout with structured k-comp-next sections, collapsed pitfalls/API/example, and zero lab tasks (#41)', async () => {
-    // 1. Validate doc-sections parser across ALL 43 physics & 39 driver guides in DE/EN/SQ
+  it('unifies component & onboard info modal layout with structured k-comp-next sections, collapsed pitfalls/API/example, and zero lab tasks (#41, #45)', async () => {
+    // 1. Validate structured v3 pack-l10n & DriverSpec.example across ALL 43 physics & 39 driver guides in DE/EN/SQ (zero HTML regex scraping)
     for (const loc of ['de', 'en', 'sq'] as const) {
       const packL10n = await loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, loc);
       expect(packL10n).not.toBeNull();
       for (const [id, phys] of Object.entries(packL10n!.physics || {})) {
-        const parsed = parsePhysicsGuideHtml(phys.guideHtml);
-        expect(parsed.introHtml.length, `${loc} physics ${id} intro`).toBeGreaterThan(20);
-        expect(parsed.factsHtml, `${loc} physics ${id} must strip duplicate PDF SVG`).not.toContain('kcomp-signal-flow');
-      }
-      for (const [id, drv] of Object.entries(packL10n!.drivers)) {
-        const parsed = parseDriverGuideHtml(drv.guideHtml);
-        for (const sec of parsed.extraSections) {
-          expect(sec.titleText, `${loc} driver ${id} must omit duplicate Function Reference`).not.toMatch(/funktionsreferenz|function reference|referenca e funksioneve/i);
+        expect(phys.guideHtml, `${loc} physics ${id} must omit legacy guideHtml`).toBeUndefined();
+        expect((phys.summary || '').length, `${loc} physics ${id} summary`).toBeGreaterThan(20);
+        expect(phys.electricalSections?.length || 0, `${loc} physics ${id} electricalSections`).toBeGreaterThanOrEqual(1);
+        for (const sec of phys.electricalSections || []) {
+          expect(sec.bodyHtml, `${loc} physics ${id} must omit PDF SVG`).not.toContain('kcomp-signal-flow');
+          expect(sec.bodyHtml.toLowerCase(), `${loc} physics ${id} must omit embedded SVG`).not.toContain('<svg');
         }
-        expect(parsed.examplePlainCode.length, `${loc} driver ${id} example plain code`).toBeGreaterThan(20);
+        expect(phys.ideas?.length || 0, `${loc} physics ${id} ideas`).toBeGreaterThanOrEqual(2);
+      }
+      for (const drvCore of KCOMP_AVR_V2_PACK.drivers) {
+        const drv = packL10n!.drivers[drvCore.driverId];
+        expect(drv, `${loc} missing driver ${drvCore.driverId}`).toBeDefined();
+        expect(drv.guideHtml, `${loc} driver ${drvCore.driverId} must omit legacy guideHtml`).toBeUndefined();
+        expect(drv.labTasksHtml, `${loc} driver ${drvCore.driverId} must omit legacy labTasksHtml`).toBeUndefined();
+        for (const sec of drv.sections || []) {
+          expect(sec.title, `${loc} driver ${drvCore.driverId} must omit duplicate Function Reference`).not.toMatch(/funktionsreferenz|function reference|referenca e funksioneve/i);
+          expect(sec.title, `${loc} driver ${drvCore.driverId} must omit Sample Program`).not.toMatch(/beispielprogramm|sample program|program shembull/i);
+        }
+        expect((drvCore.example?.code || '').length, `driver ${drvCore.driverId} DriverSpec.example.code`).toBeGreaterThan(20);
       }
     }
 

@@ -1,10 +1,29 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Headless Onboard & External Hardware Initialization Emitter (Zero Global State)
-import { getDriverForComponent } from '../../catalog';
+import { getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { buildGenericScaffoldForComponent, getDriverCompat } from '../code-profiles';
-import type { ActiveComponentInstance, BoardProfile, ComponentDef, OnboardCodeSnippet } from '../../types';
+import type {
+  ActiveComponentInstance,
+  BoardProfile,
+  ComponentDef,
+  DriverCodeTemplate,
+  DriverSpec,
+  OnboardCodeSnippet
+} from '../../types';
 import { makeLine, type SketchBuffers, type SketchContext } from './types';
+
+function resolveDriverTemplate(
+  driver: DriverSpec | null | undefined,
+  compId: string,
+  variantKey?: string
+): DriverCodeTemplate | null {
+  const templates = driver?.codeTemplates;
+  if (!templates) return null;
+  if (variantKey && templates[variantKey]) return templates[variantKey];
+  if (templates[compId]) return templates[compId];
+  return templates.default ?? null;
+}
 
 function resolveVars(
   str: string,
@@ -12,7 +31,8 @@ function resolveVars(
   inst: ActiveComponentInstance,
   def: ComponentDef,
   suffixStr: string,
-  servoSlot: number
+  servoSlot: number,
+  i2cAddrToken = ''
 ): string {
   let out = str;
   for (const p of def.pins) {
@@ -23,6 +43,9 @@ function resolveVars(
   }
   out = out.replaceAll('{{SUFFIX}}', suffixStr);
   out = out.replaceAll('{{SERVO_SLOT}}', String(servoSlot));
+  if (i2cAddrToken) {
+    out = out.replaceAll('{{I2C_ADDR}}', i2cAddrToken);
+  }
   return out;
 }
 
@@ -50,13 +73,28 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
     }
   };
 
-  // 1. Onboard hardware initialization
+  // 1. Onboard hardware initialization (DriverPack.codeTemplates first, BoardProfile fallback for non-pack onboards)
+  const activePack = getDriverPackForProfile(activeProfile, board.mcu);
   for (const ob of activeOnboards) {
     if (!isOnboardActive(ob.id)) continue;
-    const tpl: OnboardCodeSnippet =
+    let obDriver: DriverSpec | null = null;
+    if (activePack) {
+      if (ob.id === 'onboard_oled' && hardware.oledPaged) {
+        obDriver = activePack.drivers.find((d) => d.driverId === 'oled_paged') ?? null;
+      }
+      if (!obDriver) {
+        obDriver = getDriverForComponent(ob.id, activeProfile, board.mcu);
+      }
+    }
+    const packTpl = resolveDriverTemplate(obDriver, ob.id);
+    const fallbackTpl: OnboardCodeSnippet =
       (ob.id === 'onboard_oled' ? (hardware.oledPaged ? ob.codePaged : ob.codeFull) : ob.code) || {};
+    const tpl: DriverCodeTemplate = packTpl || fallbackTpl;
+
     (tpl.includes || []).forEach((i) => buf.pushInclude(i, null, ob.id));
     (tpl.defines || []).forEach((d) => buf.pushDefine(d, null, ob.id));
+    (tpl.globals || []).forEach((g) => buf.pushGlobal(g, null, ob.id));
+    (tpl.helpers || []).forEach((h) => buf.helpers.push(makeLine(h, null, ob.id)));
     (tpl.setup || []).forEach((s) => buf.pushSetup(s, null, ob.id));
     (tpl.loop || []).forEach((l) => buf.pushHwLoop(l, null, ob.id));
     applyDriverLoopContract(ob.id, ob.id);
@@ -88,7 +126,7 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
   for (const inst of hardware.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
-    const c = def.code || {};
+    const activeDriver = getDriverForComponent(inst.compId, activeProfile, board.mcu);
     seenCounts[inst.compId] = (seenCounts[inst.compId] || 0) + 1;
     const suffixStr = countActiveByCompId(inst.compId) > 1 ? `_${seenCounts[inst.compId]}` : '';
     const isServo = inst.compId === 'sg90-180' || inst.compId === 'sg90-360' || inst.compId === 'hcsr04-sg90';
@@ -123,9 +161,17 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
     if (inst.compId === 'tb6612fng') {
       if (motorEmitted) continue;
       motorEmitted = true;
+      const motorTpl = resolveDriverTemplate(activeDriver, inst.compId, motorShieldCount >= 2 ? 'dual' : undefined);
+      const fallbackCode = def.code || {};
+      const c: DriverCodeTemplate = motorTpl || fallbackCode;
       (c.includes || []).forEach((i) => buf.pushInclude(i, null, hwId));
-      const setupDual = Array.isArray(c.setupDual) ? (c.setupDual as string[]) : null;
-      const stLines: string[] = motorShieldCount >= 2 && setupDual ? setupDual : c.setup || [];
+      (c.defines || []).forEach((d) => buf.pushDefine(d, null, hwId));
+      (c.globals || []).forEach((g) => buf.pushGlobal(g, null, hwId));
+      (c.helpers || []).forEach((h) => buf.helpers.push(makeLine(h, null, hwId)));
+      const fallbackDual = Array.isArray(fallbackCode.setupDual) ? (fallbackCode.setupDual as string[]) : null;
+      const stLines: ReadonlyArray<string> = motorTpl
+        ? (motorTpl.setup || [])
+        : (motorShieldCount >= 2 && fallbackDual ? fallbackDual : fallbackCode.setup || []);
       const customMotorAddr =
         motorShieldCount === 1 && inst.i2cAddrOverride && inst.i2cAddrOverride !== def.i2cAddr
           ? inst.i2cAddrOverride
@@ -140,6 +186,8 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
     }
 
     if (inst.compId === 'dc-motor' && motorShieldCount > 0) continue;
+
+    const c: DriverCodeTemplate = resolveDriverTemplate(activeDriver, inst.compId) || def.code || {};
 
     if (combinedRf433 && (inst.compId === 'rf433-tx' || inst.compId === 'rf433-rx')) {
       (c.includes || []).forEach((i) => buf.pushInclude(i, null, hwId));
@@ -165,7 +213,6 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
 
     // Defense-in-depth: never emit silent broken duplicate init*() calls when an active DriverPack
     // limits this driver to fewer instances (e.g. singleton loaded from saved file or after profile switch).
-    const activeDriver = getDriverForComponent(inst.compId, activeProfile, board.mcu);
     const driverMax = activeDriver?.cardinality.maxInstances ?? null;
     if (activeDriver && driverMax !== null && seenCounts[inst.compId] > driverMax) {
       buf.pushGlobal(
@@ -183,6 +230,7 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
       i2cAddrMacro = `${mBase}_I2C_ADDR`;
       buf.pushDefine(`#define ${i2cAddrMacro} ${inst.i2cAddrOverride} // Configured via address pin`, null, hwId);
     }
+    const i2cAddrToken = i2cAddrMacro || def.i2cAddr || '';
     for (const optPin of def.pins) {
       if (optPin.tier !== 'optional') continue;
       const bpId = inst.pinMap[optPin.id];
@@ -198,19 +246,19 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
         hwId
       );
     }
-    (c.globals || []).forEach((g) => buf.pushGlobal(resolveVars(g, board, inst, def, suffixStr, thisServoSlot), null, hwId));
-    const packDrv = i2cAddrMacro ? getDriverForComponent(inst.compId, activeProfile, board.mcu) : null;
-    const initAddrFn = packDrv?.api.functions.find(
-      (f) => f.phase === 'init' && f.params.some((p) => /addr/i.test(p.name))
-    );
+    (c.globals || []).forEach((g) => buf.pushGlobal(resolveVars(g, board, inst, def, suffixStr, thisServoSlot, i2cAddrToken), null, hwId));
+    (c.helpers || []).forEach((h) => buf.helpers.push(makeLine(resolveVars(h, board, inst, def, suffixStr, thisServoSlot, i2cAddrToken), null, hwId)));
+    const initAddrFn = i2cAddrMacro
+      ? activeDriver?.api.functions.find((f) => f.phase === 'init' && f.params.some((p) => /addr/i.test(p.name)))
+      : null;
     (c.setup || []).forEach((s) => {
-      let line = resolveVars(s, board, inst, def, suffixStr, thisServoSlot);
-      if (i2cAddrMacro && initAddrFn) {
+      let line = resolveVars(s, board, inst, def, suffixStr, thisServoSlot, i2cAddrToken);
+      if (i2cAddrMacro && initAddrFn && !s.includes('{{I2C_ADDR}}')) {
         line = line.replace(`${initAddrFn.name}()`, `${initAddrFn.name}(${i2cAddrMacro})`);
       }
       buf.pushSetup(line, null, hwId);
     });
-    (c.loop || []).forEach((l) => buf.pushHwLoop(resolveVars(l, board, inst, def, suffixStr, thisServoSlot), null, hwId));
+    (c.loop || []).forEach((l) => buf.pushHwLoop(resolveVars(l, board, inst, def, suffixStr, thisServoSlot, i2cAddrToken), null, hwId));
     applyDriverLoopContract(inst.compId, hwId);
   }
 }

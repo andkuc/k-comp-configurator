@@ -311,6 +311,24 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
         }
       }
     }
+
+    // #45 SSOT guard: pack-backed external components and K-Comp V2 onboards must not duplicate codeTemplates in components.json / pinmap.ts
+    const kcompAvrPack = packs.find((p) => p.packId === 'kcomp-avr-v2');
+    expect(kcompAvrPack).toBeDefined();
+    const packCompIds = new Set(kcompAvrPack!.drivers.flatMap((d) => d.componentIds));
+    for (const comp of CATALOG.components) {
+      if (packCompIds.has(comp.id)) {
+        expect(comp.code, `Pack-backed component "${comp.id}" must not carry duplicate components.json.code`).toBeUndefined();
+      }
+    }
+    const kcompV2 = BOARDS['kcomp-v2'];
+    for (const ob of kcompV2.onboardPeripherals) {
+      if (packCompIds.has(ob.id)) {
+        expect(ob.code, `K-Comp V2 onboard "${ob.id}" must not carry duplicate pinmap.ts code`).toBeUndefined();
+        expect(ob.codeFull, `K-Comp V2 onboard "${ob.id}" must not carry duplicate pinmap.ts codeFull`).toBeUndefined();
+        expect(ob.codePaged, `K-Comp V2 onboard "${ob.id}" must not carry duplicate pinmap.ts codePaged`).toBeUndefined();
+      }
+    }
   });
 
   it('retires legacy manifest/scraper files, enforces zero runtime GitHub API calls & injects version from package.json', () => {

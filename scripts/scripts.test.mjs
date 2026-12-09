@@ -53,22 +53,24 @@ test('inspect-pack: resolves drivers by driverId, header, and componentId + form
   const compact = formatDriverDetail(core, byId, l10nDe, { full: false });
   assert.match(compact, /Macros \(2\): BMP280_ADDR_DEFAULT, BMP280_ADDR_ALT/);
   assert.match(compact, /Cardinality: maxInstances=1 \(singleton/);
+  assert.match(compact, /Sections: \d+ \| Example: \d+ lines \(CI-compiled\)/);
   assert.doesNotMatch(compact, /CodeTemplates:/);
 
   const full = formatDriverDetail(core, byId, l10nDe, { full: true });
   assert.match(full, /CodeTemplates:/);
+  assert.match(full, /Example \(/);
   assert.match(full, /Pitfall Details:/);
 
   const loopList = formatDriverList(core, { loopRequired: true });
   assert.match(loopList, /Total: \d+ driver\(s\)/);
 });
 
-test('inspect-pack: diffPackWithCatalog passes with 0 SRAM/header mismatches', () => {
+test('inspect-pack: diffPackWithCatalog passes with 0 SRAM/duplicate code mismatches', () => {
   const { core } = loadPack('kcomp-avr-v2');
   const diff = diffPackWithCatalog(core);
   assert.equal(diff.ok, true, diff.text);
   assert.match(diff.text, /SRAM mismatches: 0/);
-  assert.match(diff.text, /Header mismatches: 0/);
+  assert.match(diff.text, /Duplicate catalog code blocks: 0/);
 });
 
 test('i18n-tool: real EN/DE/SQ files pass 100% key and placeholder parity', () => {

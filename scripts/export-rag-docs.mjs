@@ -473,17 +473,28 @@ function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
     lines.push('');
   }
 
-  // Physics Guide
+  // Physics Guide (structured v3 fields)
   if (phys) {
     lines.push(`## ${L.physicsSection}`, '');
+    if (phys.summary) lines.push(phys.summary, '');
     if (phys.electrical) lines.push(`- **Elektrisch:** ${phys.electrical}`);
     if (Array.isArray(phys.flow) && phys.flow.length > 0) {
       lines.push(`- **Signalfluss:** ${phys.flow.join(' → ')}`);
     }
     if (phys.flowNote) lines.push(`- **Hinweis:** ${phys.flowNote}`);
-    if (phys.guideHtml) {
-      const md = htmlToMarkdown(phys.guideHtml);
-      if (md) lines.push('', md);
+    if (Array.isArray(phys.facts) && phys.facts.length > 0) {
+      for (const f of phys.facts) {
+        if (f.label && f.value) lines.push(`- **${f.label}:** ${f.value}`);
+      }
+    }
+    if (Array.isArray(phys.ideas) && phys.ideas.length > 0) {
+      lines.push(`- **Projektideen:** ${phys.ideas.join(' · ')}`);
+    }
+    if (Array.isArray(phys.electricalSections)) {
+      for (const sec of phys.electricalSections) {
+        const md = htmlToMarkdown(sec.bodyHtml);
+        if (md) lines.push('', `### ${sec.title}`, '', md);
+      }
     }
     lines.push('');
   }
@@ -565,31 +576,42 @@ function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
       }
     }
 
-    // Driver Guide HTML (if present and distinct)
-    if (ld?.guideHtml) {
-      const md = htmlToMarkdown(ld.guideHtml);
-      if (md) lines.push('', '### Treiber-Anleitung', '', md);
+    // Structured Driver Intro & Value-Add Reference Sections
+    if (ld?.intro && ld.intro !== ld.summary) {
+      lines.push('', ld.intro);
+    }
+    if (Array.isArray(ld?.sections)) {
+      for (const sec of ld.sections) {
+        const md = htmlToMarkdown(sec.bodyHtml);
+        if (md) lines.push('', `### ${sec.title}`, '', md);
+      }
     }
 
-    // Code template minimal example
-    const tpl = driver.codeTemplates?.default || Object.values(driver.codeTemplates || {})[0];
-    if (tpl) {
-      const codeLines = [];
-      for (const l of tpl.includes || []) codeLines.push(l);
-      for (const l of tpl.defines || []) codeLines.push(l);
-      for (const l of tpl.globals || []) codeLines.push(l);
-      if ((tpl.setup || []).length > 0) {
-        codeLines.push('', 'void setup() {');
-        for (const l of tpl.setup) codeLines.push(`  ${l}`);
-        codeLines.push('}');
-      }
-      if ((tpl.loop || []).length > 0) {
-        codeLines.push('', 'void loop() {');
-        for (const l of tpl.loop) codeLines.push(`  ${l}`);
-        codeLines.push('}');
-      }
-      if (codeLines.length > 0) {
-        lines.push('', `## ${L.exampleSection}`, '', '```cpp', codeLines.join('\n').trim(), '```');
+    // Standalone Minimal Example (DriverSpec.example preferred, codeTemplates fallback)
+    if (driver.example?.code) {
+      lines.push('', `## ${L.exampleSection}`, '');
+      if (ld?.exampleNote) lines.push(ld.exampleNote, '');
+      lines.push('```cpp', driver.example.code.trim(), '```');
+    } else {
+      const tpl = driver.codeTemplates?.default || Object.values(driver.codeTemplates || {})[0];
+      if (tpl) {
+        const codeLines = [];
+        for (const l of tpl.includes || []) codeLines.push(l);
+        for (const l of tpl.defines || []) codeLines.push(l);
+        for (const l of tpl.globals || []) codeLines.push(l);
+        if ((tpl.setup || []).length > 0) {
+          codeLines.push('', 'void setup() {');
+          for (const l of tpl.setup) codeLines.push(`  ${l}`);
+          codeLines.push('}');
+        }
+        if ((tpl.loop || []).length > 0) {
+          codeLines.push('', 'void loop() {');
+          for (const l of tpl.loop) codeLines.push(`  ${l}`);
+          codeLines.push('}');
+        }
+        if (codeLines.length > 0) {
+          lines.push('', `## ${L.exampleSection}`, '', '```cpp', codeLines.join('\n').trim(), '```');
+        }
       }
     }
 
@@ -600,12 +622,6 @@ function renderModuleDoc(comp, driver, packCore, packL10n, lang) {
       for (const p of allPitfalls) {
         lines.push(`- **[${(p.severity || 'info').toUpperCase()}]** ${p.text}`);
       }
-    }
-
-    // Lab tasks
-    if (ld?.labTasksHtml) {
-      const md = htmlToMarkdown(ld.labTasksHtml);
-      if (md) lines.push('', `## ${L.labSection}`, '', md);
     }
   } else if (phys?.hardwarePitfalls?.length) {
     lines.push(`## ${L.pitfallsSection}`, '');

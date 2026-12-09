@@ -58,21 +58,6 @@
       "warnings": [
         "Leave CSB & SDO unconnected for default I2C address 0x76 (tie SDO→VCC for 0x77)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_bmp280.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initBMP280()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: BMP280 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// float tempC = getBMP280Temperature(); float pa = getBMP280Pressure();"
-        ]
-      },
       "svgFile": "assets/components/bmp280.svg",
       "viewBox": [
         158,
@@ -184,21 +169,6 @@
       "warnings": [
         "Fixed I2C address 0x38 (can be moved to 0x39 via PCB solder bridge)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_aht10.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initAHT10()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: AHT10 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// float tempC = getAHT10Temperature(); float hum = getAHT10Humidity();"
-        ]
-      },
       "svgFile": "assets/components/aht10.svg",
       "viewBox": [
         152,
@@ -305,22 +275,6 @@
       "warnings": [
         "Rest fingertip gently on optical sensor—pressing too hard restricts blood flow."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_max30102.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initMAX30102()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: MAX30102 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "updateMAX30102();",
-          "// uint16_t bpm = getMAX30102HeartRate(); uint8_t spo2 = getMAX30102SpO2();"
-        ]
-      },
       "svgFile": "assets/components/max30102.svg",
       "viewBox": [
         166,
@@ -431,21 +385,6 @@
       "warnings": [
         "Leave ADDR open/GND for 0x23 (connect ADDR→VCC for 0x5C)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_gy302.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initGY302()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: GY-302 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// float lux = getGY302Lux();"
-        ]
-      },
       "svgFile": "assets/components/gy302.svg",
       "viewBox": [
         158,
@@ -570,23 +509,6 @@
       "warnings": [
         "Optimal hand gesture distance is 5–15 cm above the optical window."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_paj7620.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initPAJ7620()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: PAJ7620U2 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}",
-          "setPAJ7620CooldownMs(250);"
-        ],
-        "loop": [
-          "updatePAJ7620();",
-          "// uint8_t gesture = getPAJ7620Gesture();"
-        ]
-      },
       "svgFile": "assets/components/paj7620u2.svg",
       "viewBox": [
         176,
@@ -725,21 +647,6 @@
         "IMPORTANT: Skip the 3V3 pin between VIN and GND! Connect 5V strictly to VIN.",
         "Seats cleanly in the K-Comp red Prototyping Area. Tie SAO→GND to switch address from 0x69 to 0x68 (if paired with SPS-30)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_bmi160.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initBMI160()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: GY-BMI160 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// BMI160Data imu = getBMI160Data(); // imu.angleX (Pitch), imu.angleY (Roll), imu.angleZ (Yaw)"
-        ]
-      },
       "svgFile": "assets/components/bmi160.svg",
       "viewBox": [
         178,
@@ -860,21 +767,6 @@
       "warnings": [
         "Onboard illumination LED can be controlled via I2C registers."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_as7343.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initAS7343()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: AS7343 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// if (updateAS7343()) { AS7343Data spec = getAS7343Data(); }"
-        ]
-      },
       "svgFile": "assets/components/as7343.svg",
       "viewBox": [
         186,
@@ -966,21 +858,6 @@
       "warnings": [
         "Leave REA (Ready) unconnected unless using hardware-timed measurements."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_as7331.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initAS7331()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: AS7331 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// float uva = getAS7331_UVA(); float uvb = getAS7331_UVB();"
-        ]
-      },
       "svgFile": "assets/components/as7331.svg",
       "viewBox": [
         160,
@@ -1073,21 +950,6 @@
         "Connects directly to any K-Comp I2C header (H1–H3) via 4 pins (VCC, SDA, SCL, GND).",
         "Shares I2C address 0x69 with GY-BMI160 — tie BMI160 SAO→GND if using both."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_sps30.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initSPS30()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: SPS-30 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// SPS30Data pm = getSPS30Data(); // if (pm.isValid) pm.pm2_5, pm.pm10_0"
-        ]
-      },
       "svgFile": "assets/components/sps30.svg",
       "viewBox": [
         206,
@@ -1193,21 +1055,6 @@
       "warnings": [
         "Remove protective yellow film over the optical lens before measuring. Shares address 0x29 with TCS34725!"
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_tof400c.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initTOF400C()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: TOF400C (VL53L1X) init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// TOF400CData tof = getTOF400CData(); // if (tof.isValid) tof.distanceMM"
-        ]
-      },
       "svgFile": "assets/components/vl53l1x.svg",
       "viewBox": [
         196,
@@ -1303,21 +1150,6 @@
       "warnings": [
         "Wire measured load in SERIES through the green VIN+ / VIN- screw terminal (max 26V / 3.2A)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ina219.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initINA219()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: INA219 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// float v = getINA219BusVoltage_V(); float mA = getINA219Current_mA();"
-        ]
-      },
       "svgFile": "assets/components/ina219.svg",
       "viewBox": [
         186,
@@ -1437,22 +1269,6 @@
       "warnings": [
         "Fixed I2C address 0x29 — cannot share the bus with VL53L1X unless VL53L1X SHUT pin is used."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_tcs34725.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initColorSensor()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: TCS34725 init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "updateColorSensor();",
-          "// uint8_t col = estimateColor(); const char* name = getColorName(col);"
-        ]
-      },
       "svgFile": "assets/components/tcs34725.svg",
       "viewBox": [
         178,
@@ -1568,27 +1384,6 @@
         "CRITICAL: Supply shield logic via 3V3 (NOT 5V) and connect RST → K-Comp POWER RESET!",
         "Motors require external 6–12V battery on VM/GND screw terminals. Verify back jumper STBY = I2C."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_motor_i2c.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initMotorI2C(0x30)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: TB6612FNG (0x30) init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "setupDual": [
-          "if (!initMotorI2C(0x30, 0x2F)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: TB6612FNG 4WD (0x30 + 0x2F) init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "updateMotors();"
-        ]
-      },
       "svgFile": "assets/components/tb6612fng.svg",
       "viewBox": [
         220,
@@ -1720,22 +1515,6 @@
       "warnings": [
         "123 built-in haptic waveform effects (clicks, buzzes, ramps). Solder ERM motor leads to +/- pads."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_drv2605l.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initDRV2605L()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: DRV2605L init failed! Check wiring.\"));",
-          "  while (1);",
-          "}",
-          "setDRV2605LRomMode();"
-        ],
-        "loop": [
-          "// playDRV2605LEffect(VIBE_STRONG_CLICK_100);"
-        ]
-      },
       "svgFile": "assets/components/drv2605l.svg",
       "viewBox": [
         196,
@@ -1940,21 +1719,6 @@
       "warnings": [
         "Set onboard 2-way mode DIP switches to I2C mode: SW1 = ON (1), SW2 = OFF (0)!"
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_pn532.h>"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initPN532()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: PN532 NFC init failed! Check I2C mode DIP.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// if (scanPN532Tag() == PN532_OK) { uint8_t type = getPN532TagType(); }"
-        ]
-      },
       "svgFile": "assets/components/pn532.svg",
       "viewBox": [
         196,
@@ -2077,26 +1841,6 @@
       "warnings": [
         "Cross TX→K-Comp RX and RX→K-Comp TX! Needs outdoor sky view for initial satellite fix."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_neo6m_gps.h>"
-        ],
-        "defines": [
-          "#define GPS_RX_PIN {{PIN_RX}}",
-          "#define GPS_TX_PIN {{PIN_TX}}"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initGPS(GPS_RX_PIN, GPS_TX_PIN, 9600)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: GY-NEO6M GPS init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "updateGPS();",
-          "// GPSData gps = getGPSData(); // if (gps.valid) gps.latitude, gps.longitude"
-        ]
-      },
       "svgFile": "assets/components/gy-neo6m.svg",
       "viewBox": [
         236,
@@ -2218,22 +1962,6 @@
       "warnings": [
         "Do NOT move the yellow configuration jumpers! Cross Module TX→K-Comp RX and Module RX→K-Comp TX."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ch9329_hid.h>"
-        ],
-        "defines": [
-          "#define HID_RX_PIN {{PIN_RX}}",
-          "#define HID_TX_PIN {{PIN_TX}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initCH9329(HID_RX_PIN, HID_TX_PIN);"
-        ],
-        "loop": [
-          "// moveCH9329Mouse(dx, dy); // or typeCH9329Text(\"Hi\");"
-        ]
-      },
       "svgFile": "assets/components/ch9329.svg",
       "viewBox": [
         236,
@@ -2354,25 +2082,6 @@
       "warnings": [
         "Default baud rate is 57600. Keep jumper wires short for clean SoftwareSerial timing."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_as608.h>"
-        ],
-        "defines": [
-          "#define FP_RX_PIN {{PIN_RX}}",
-          "#define FP_TX_PIN {{PIN_TX}}"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initAS608(FP_RX_PIN, FP_TX_PIN, 57600)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: AS608 Fingerprint init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// int16_t id = scanAS608Fingerprint();"
-        ]
-      },
       "svgFile": "assets/components/as608.svg",
       "viewBox": [
         196,
@@ -2508,26 +2217,6 @@
       "warnings": [
         "Factory baud is 256000 (too fast for SoftwareSerial on 16MHz AVR — configure module to 9600/19200 baud via BLE app or use OUT digital pin!)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ld2410.h>"
-        ],
-        "defines": [
-          "#define LD2410_RX_PIN {{PIN_RX}}",
-          "#define LD2410_TX_PIN {{PIN_TX}}"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initLD2410(LD2410_RX_PIN, LD2410_TX_PIN, 9600)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: HLK-LD2410C init failed! Check wiring.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "updateLD2410();",
-          "// if (isLD2410PresenceDetected()) { int16_t cm = getLD2410DistanceCM(); }"
-        ]
-      },
       "svgFile": "assets/components/ld2410c.svg",
       "viewBox": [
         196,
@@ -3030,25 +2719,6 @@
       "warnings": [
         "Plug directly into the 2×4 ESP8266 onboard socket (3.3V regulated). DIP S1-7 & S1-8 must be ON (reserves D6 & D7). Cannot coexist with HC-05."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_esp8266.h>"
-        ],
-        "defines": [
-          "#define WIFI_RX_PIN 6 // S1-7 ON",
-          "#define WIFI_TX_PIN 7 // S1-8 ON"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initESP8266(WIFI_RX_PIN, WIFI_TX_PIN, \"YOUR_SSID\", \"YOUR_PASS\", 9600)) {",
-          "  Serial.println(F(\"CRITICAL ERROR: ESP8266 WiFi init failed! Check S1-7/S1-8 & credentials.\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// if (getESP8266Available() > 0) { int c = readESP8266(); }"
-        ]
-      },
       "svgFile": "assets/components/esp8266.svg",
       "viewBox": [
         154,
@@ -3156,21 +2826,6 @@
       "warnings": [
         "Orange=PWM (~pin), Red=5V, Brown=GND. If assigned to ~D9, S1-6 (Buzzer) is automatically switched OFF."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_servo_sg90.h>"
-        ],
-        "defines": [
-          "#define SERVO180_PIN{{SUFFIX}} {{PIN_PWM}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initServo({{SERVO_SLOT}}, SERVO180_PIN{{SUFFIX}}, SERVO_TYPE_180);"
-        ],
-        "loop": [
-          "// setServoAngle({{SERVO_SLOT}}, 90);"
-        ]
-      },
       "svgFile": "assets/components/sg90-180.svg",
       "viewBox": [
         230,
@@ -3268,21 +2923,6 @@
       "warnings": [
         "360° servo controls SPEED & DIRECTION (90=stop, <90=CW, >90=CCW), not fixed angle."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_servo_sg90.h>"
-        ],
-        "defines": [
-          "#define SERVO360_PIN{{SUFFIX}} {{PIN_PWM}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initServo({{SERVO_SLOT}}, SERVO360_PIN{{SUFFIX}}, SERVO_TYPE_360);"
-        ],
-        "loop": [
-          "// setServoSpeed({{SERVO_SLOT}}, 0);"
-        ]
-      },
       "svgFile": "assets/components/sg90-360.svg",
       "viewBox": [
         230,
@@ -3434,25 +3074,6 @@
       "warnings": [
         "Combines Ultrasonic TRIG/ECHO + SG90 Pan Servo. Wait ~30ms between pings to avoid echo crosstalk."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_servo_sg90.h>"
-        ],
-        "defines": [
-          "#define RADAR_TRIG_PIN {{PIN_TRIG}}",
-          "#define RADAR_ECHO_PIN {{PIN_ECHO}}",
-          "#define RADAR_SERVO_PIN {{PIN_PWM}}"
-        ],
-        "globals": [],
-        "setup": [
-          "pinMode(RADAR_TRIG_PIN, OUTPUT);",
-          "pinMode(RADAR_ECHO_PIN, INPUT);",
-          "initServo({{SERVO_SLOT}}, RADAR_SERVO_PIN, SERVO_TYPE_180);"
-        ],
-        "loop": [
-          "// setServoAngle({{SERVO_SLOT}}, 90); digitalWrite(RADAR_TRIG_PIN, HIGH); delayMicroseconds(10); digitalWrite(RADAR_TRIG_PIN, LOW);"
-        ]
-      },
       "svgFile": "assets/components/hcsr04-sg90.svg",
       "viewBox": [
         236,
@@ -3566,22 +3187,6 @@
       "warnings": [
         "Built-in MOSFET driver allows direct analogWrite(pin, 0..255) intensity control from any PWM pin."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_vibration_motor.h>"
-        ],
-        "defines": [
-          "#define VIB_MOTOR_PIN{{SUFFIX}} {{PIN_PWM}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initVibrationMotor(VIB_MOTOR_PIN{{SUFFIX}});"
-        ],
-        "loop": [
-          "updateVibrationMotor();",
-          "// pulseVibrationMotor(200, 200);"
-        ]
-      },
       "svgFile": "assets/components/vib-motor.svg",
       "viewBox": [
         166,
@@ -3747,22 +3352,6 @@
       "warnings": [
         "Internal heater draws ~150mA and warms up noticeably (allow 1–3 min stabilization)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_mq_sensors.h>"
-        ],
-        "defines": [
-          "#define MQ135_PIN {{PIN_SIG}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initMQSensor(MQ135_PIN, MQ_SENSOR_MQ135);",
-          "calibrateMQSensor(MQ135_PIN);"
-        ],
-        "loop": [
-          "// uint8_t score = getMQSensorScore(MQ135_PIN); uint8_t status = getMQSensorStatus(MQ135_PIN);"
-        ]
-      },
       "svgFile": "assets/components/mq135.svg",
       "viewBox": [
         160,
@@ -3874,22 +3463,6 @@
       "warnings": [
         "Heater coil becomes warm during operation (~150mA). Avoid running multiple MQ sensors off USB alone."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_mq_sensors.h>"
-        ],
-        "defines": [
-          "#define MQ2_PIN {{PIN_SIG}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initMQSensor(MQ2_PIN, MQ_SENSOR_MQ2);",
-          "calibrateMQSensor(MQ2_PIN);"
-        ],
-        "loop": [
-          "// uint8_t score = getMQSensorScore(MQ2_PIN); uint8_t status = getMQSensorStatus(MQ2_PIN);"
-        ]
-      },
       "svgFile": "assets/components/mq2.svg",
       "viewBox": [
         160,
@@ -4001,22 +3574,6 @@
       "warnings": [
         "Educational sensor only — NOT certified for life-safety CO alarms! Draws ~150mA heater current."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_mq_sensors.h>"
-        ],
-        "defines": [
-          "#define MQ7_PIN {{PIN_SIG}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initMQSensor(MQ7_PIN, MQ_SENSOR_MQ7);",
-          "calibrateMQSensor(MQ7_PIN);"
-        ],
-        "loop": [
-          "// uint8_t score = getMQSensorScore(MQ7_PIN); uint8_t status = getMQSensorStatus(MQ7_PIN);"
-        ]
-      },
       "svgFile": "assets/components/mq7.svg",
       "viewBox": [
         160,
@@ -4128,22 +3685,6 @@
       "warnings": [
         "Heater coil warms up (~150mA). Allow 60s preheat for stable baseline readings."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_mq_sensors.h>"
-        ],
-        "defines": [
-          "#define MQ3_PIN {{PIN_SIG}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initMQSensor(MQ3_PIN, MQ_SENSOR_MQ3);",
-          "calibrateMQSensor(MQ3_PIN);"
-        ],
-        "loop": [
-          "// uint8_t score = getMQSensorScore(MQ3_PIN); uint8_t status = getMQSensorStatus(MQ3_PIN);"
-        ]
-      },
       "svgFile": "assets/components/mq3.svg",
       "viewBox": [
         160,
@@ -4241,22 +3782,6 @@
       "warnings": [
         "Do NOT submerge electronics above the white dashed line! Lower ADC value = wetter soil."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_soil_sensor.h>"
-        ],
-        "defines": [
-          "#define SOIL_PIN{{SUFFIX}} {{PIN_SIG}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initSoilSensor(SOIL_PIN{{SUFFIX}});",
-          "setSoilSensorCalibration(560, 220);"
-        ],
-        "loop": [
-          "// uint8_t moisture = getSoilSensorMoisture();"
-        ]
-      },
       "svgFile": "assets/components/soil-moisture.svg",
       "viewBox": [
         236,
@@ -4350,22 +3875,6 @@
       "warnings": [
         "Shield finger from bright fluorescent/LED ambient light to prevent 50Hz optical noise."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ky039.h>"
-        ],
-        "defines": [
-          "#define KY039_PIN {{PIN_SIG}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initKY039(KY039_PIN);"
-        ],
-        "loop": [
-          "KY039Data hb = updateKY039();",
-          "// if (hb.beatDetected) { /* hb.bpm */ }"
-        ]
-      },
       "svgFile": "assets/components/ky039.svg",
       "viewBox": [
         166,
@@ -4630,21 +4139,6 @@
       "warnings": [
         "Restricted to hardware interrupt pins D2 (INT0) or ~D3 (INT1) for jitter-free 38kHz decoding."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ir_receiver_21_button.h>"
-        ],
-        "defines": [
-          "#define IR_RX_PIN {{PIN_OUT}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initIRReceiver(IR_RX_PIN);"
-        ],
-        "loop": [
-          "// if (isIRAvailable()) { uint32_t cmd = getIRCommand(); /* IR_BTN_POWER, ... */ }"
-        ]
-      },
       "svgFile": "assets/components/ir-rx.svg",
       "viewBox": [
         160,
@@ -4742,21 +4236,6 @@
       "warnings": [
         "IRremote defaults to Timer2 PWM on pin ~D3 (selectable to any PWM pin in IRremote v4+)."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ir_transmitter.h>"
-        ],
-        "defines": [
-          "#define IR_TX_PIN {{PIN_DAT}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initIRTransmitter(IR_TX_PIN);"
-        ],
-        "loop": [
-          "// sendIR21Button(IR_BTN_POWER); // or sendIRSonyTV / sendIRSamsungTV / sendIRAcerBeamer"
-        ]
-      },
       "svgFile": "assets/components/ir-tx.svg",
       "viewBox": [
         160,
@@ -5086,25 +4565,6 @@
       "warnings": [
         "Pre-equipped with its 4.7kΩ pull-up resistor — connect directly to 5V, GND, and a free digital pin."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_ds18b20.h>"
-        ],
-        "defines": [
-          "#define DS18B20_PIN{{SUFFIX}} {{PIN_DQ}}"
-        ],
-        "globals": [],
-        "setup": [
-          "if (!initDS18B20(DS18B20_PIN{{SUFFIX}})) {",
-          "  Serial.println(F(\"CRITICAL ERROR: DS18B20{{SUFFIX}} init failed! Check wiring.\"));",
-          "  while (1);",
-          "}",
-          "requestDS18B20();"
-        ],
-        "loop": [
-          "// DS18B20Data ds = getDS18B20Data(); if (ds.isValid) { /* ds.temperatureC */ requestDS18B20(); }"
-        ]
-      },
       "svgFile": "assets/components/ds18b20.svg",
       "viewBox": [
         236,
@@ -5219,24 +4679,6 @@
       "warnings": [
         "Wire the 4 half-bridge 50kg load cells in a Wheatstone bridge to E+/E-/A+/A- before calling scale.tare()."
       ],
-      "code": {
-        "includes": [
-          "#include <kcomp_hx711.h>"
-        ],
-        "defines": [
-          "#define HX711_DT_PIN {{PIN_DT}}",
-          "#define HX711_SCK_PIN {{PIN_SCK}}"
-        ],
-        "globals": [],
-        "setup": [
-          "initHX711(HX711_DT_PIN, HX711_SCK_PIN);",
-          "setHX711Scale(HX711_SCALE_1KG); // Or calibrateHX711(knownWeightGrams)",
-          "tareHX711(10);"
-        ],
-        "loop": [
-          "// if (isHX711Ready()) { float weight_g = getHX711Weight_g(5); }"
-        ]
-      },
       "svgFile": "assets/components/hx711.svg",
       "viewBox": [
         236,

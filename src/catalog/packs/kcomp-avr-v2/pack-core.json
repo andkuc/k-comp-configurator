@@ -7,7 +7,7 @@
   "ecosystem": "K-Comp",
   "license": "MIT",
   "sourceRepo": "https://github.com/andkuc/k-comp-next",
-  "sourceRef": "2d5bf9e",
+  "sourceRef": "5be5665",
   "locales": [
     "en",
     "de",
@@ -179,32 +179,19 @@
           ],
           "defines": [],
           "globals": [],
-          "helpers": [
-            "void onSelectClick() {",
-            "  Serial.println(\"SELECT clicked\");",
-            "}"
-          ],
-          "setup": [
-            "initButtonSelect();",
-            "attachButtonSelectClick(onSelectClick);"
-          ],
-          "loop": [
-            "updateButtonSelect();"
-          ]
-        },
-        "polling": {
-          "includes": [
-            "#include <kcomp_button_select.h>"
-          ],
+          "helpers": [],
           "setup": [
             "initButtonSelect();"
           ],
           "loop": [
-            "if (isButtonSelectPressed()) {",
-            "  Serial.println(\"SELECT held\");",
-            "}"
+            "updateButtonSelect();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_button_select.h>\n\n// --- Step 1: Define Your Action Functions ---\nvoid onSingleClick() { Serial.println(\"Action: Single Click!\"); }\n\nvoid setup() {\n  Serial.begin(115200);\n  initButtonSelect(); // Initialize Hardware (make sure DIP S1-5 is ON!)\n\n  // --- Step 2: Attach Functions to Events ---\n  // Note: Write the function name WITHOUT \"()\" brackets here!\n  attachButtonSelectClick(onSingleClick);\n\n  Serial.println(\"System Ready. Click the button!\");\n}\n\nvoid loop() {\n  // --- Step 3: Run the Manager ---\n  // You must call this frequently (at least every 20ms)!\n  updateButtonSelect();\n\n  // You can do other work here, and the button will still respond.\n  delay(10);\n}\n",
+        "sourceFile": "docs/modules/button_select/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "button_select",
@@ -372,32 +359,19 @@
           ],
           "defines": [],
           "globals": [],
-          "helpers": [
-            "void onStartClick() {",
-            "  Serial.println(\"START clicked\");",
-            "}"
-          ],
-          "setup": [
-            "initButtonStart();",
-            "attachButtonStartClick(onStartClick);"
-          ],
-          "loop": [
-            "updateButtonStart();"
-          ]
-        },
-        "polling": {
-          "includes": [
-            "#include <kcomp_button_start.h>"
-          ],
+          "helpers": [],
           "setup": [
             "initButtonStart();"
           ],
           "loop": [
-            "if (isButtonStartPressed()) {",
-            "  Serial.println(\"START held\");",
-            "}"
+            "updateButtonStart();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_button_start.h>\n\n// --- Step 1: Define Your Action Functions ---\nvoid onSingleClick() { Serial.println(\"Action: Single Click!\"); }\n\nvoid setup() {\n  Serial.begin(115200);\n  initButtonStart(); // Initialize Hardware (make sure DIP S1-4 is ON!)\n\n  // --- Step 2: Attach Functions to Events ---\n  // Note: Write the function name WITHOUT \"()\" brackets here!\n  attachButtonStartClick(onSingleClick);\n\n  Serial.println(\"System Ready. Click the button!\");\n}\n\nvoid loop() {\n  // --- Step 3: Run the Manager ---\n  // You must call this frequently (at least every 20ms)!\n  updateButtonStart();\n\n  // You can do other work here, and the button will still respond.\n  delay(10);\n}\n",
+        "sourceFile": "docs/modules/button_start/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "button_start",
@@ -703,30 +677,20 @@
             "#include <kcomp_buzzer.h>"
           ],
           "defines": [],
-          "globals": [
-            "const uint16_t melody[] = { NOTE_C4, NOTE_E4, NOTE_G4, NOTE_C5 };",
-            "const uint16_t durations[] = { 8, 8, 8, 4 };"
-          ],
+          "globals": [],
+          "helpers": [],
           "setup": [
-            "initBuzzer();",
-            "playBuzzerMelody(melody, durations, 4);"
-          ],
-          "loop": [
-            "updateBuzzer();"
-          ]
-        },
-        "beep": {
-          "includes": [
-            "#include <kcomp_buzzer.h>"
-          ],
-          "setup": [
-            "initBuzzer();",
-            "playBuzzerBeep(NOTE_E6, 200);"
+            "initBuzzer();"
           ],
           "loop": [
             "updateBuzzer();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_buzzer.h>\n\n// --- Global Variables (Melody Data) ---\n// We must define these outside setup/loop so they aren't deleted!\nuint16_t melody[] = { NOTE_C4, NOTE_E4, NOTE_G4, NOTE_C5 };\nuint16_t durations[] = { 8, 8, 8, 4 }; // 8=eighth note, 4=quarter note\n\nvoid setup() {\n  Serial.begin(115200);\n  initBuzzer(); // Initialize Hardware (make sure DIP S1-6 is ON!)\n\n  // --- Demo 1: Manual Blocking Tone ---\n  Serial.println(\"Test 1: Manual Beep (1 second)\");\n  playBuzzerTone(NOTE_A4); // Turn sound ON (440Hz)\n  delay(1000);             // Wait 1s (Processor is blocked)\n  stopBuzzer();            // Turn sound OFF manually\n  delay(500);\n\n  // --- Demo 2: Non-Blocking Sound Effect ---\n  Serial.println(\"Test 2: Coin Sound (Non-Blocking)\");\n  // Play a high pitch for 200ms. Code continues IMMEDIATELY.\n  playBuzzerBeep(NOTE_E6, 200);\n  delay(1000); // We wait just so you can hear it clearly\n\n  // --- Demo 3: Background Melody ---\n  Serial.println(\"Test 3: Playing Melody in Background...\");\n  // Start the global melody (4 notes long)\n  playBuzzerMelody(melody, durations, 4);\n}\n\nvoid loop() {\n  // --- Essential: Keep the Music Playing ---\n  // This function checks the clock and advances the melody if needed.\n  updateBuzzer();\n\n  // You can do other work here (like checking buttons or sensors)\n  // and the music will keep playing automatically!\n  delay(10);\n}\n",
+        "sourceFile": "docs/modules/buzzer/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "buzzer",
@@ -828,18 +792,19 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initDistanceSensor();"
           ],
           "loop": [
-            "int16_t distMM = getDistanceMM();",
-            "if (distMM >= 0) {",
-            "  Serial.print(distMM);",
-            "  Serial.println(\" mm\");",
-            "}",
-            "delay(60);"
+            "// int16_t distMM = getDistanceMM();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_distance.h> // 1. Include the library\n\nvoid setup() {\n  Serial.begin(115200);\n  initDistanceSensor();   // 2. Initialize the sensor hardware\n  Serial.println(\"Sensor Ready!\");\n}\n\nvoid loop() {\n  // 3. Get the distance in millimeters (-1 if out of range)\n  int16_t distMM = getDistanceMM();\n\n  // 4. Print the result\n  if (distMM >= 0) {\n    Serial.print(\"Object is \");\n    Serial.print(distMM);\n    Serial.println(\" mm away.\");\n  } else {\n    Serial.println(\"Out of range (no echo).\");\n  }\n\n  // 5. Wait a bit (important for sound waves to clear!)\n  delay(500);\n}\n",
+        "sourceFile": "docs/modules/distance/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "distance",
@@ -1009,16 +974,19 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initJoystick();"
           ],
           "loop": [
-            "JoystickState joy = getJoystickState();",
-            "if (joy.direction == JOYSTICK_UP) {",
-            "  Serial.println(joy.intensity);",
-            "}"
+            "// int x = getJoystickXValue(); int y = getJoystickYValue();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_joystick.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  initJoystick(); // Initialize the hardware\n  Serial.println(\"Joystick Ready!\");\n}\n\nvoid loop() {\n  // Get the calculated state (Direction + Intensity)\n  JoystickState state = getJoystickState();\n\n  // Print Intensity (0% to 100%)\n  Serial.print(\"Speed: \");\n  Serial.print(state.intensity);\n  Serial.print(\"%\");\n\n  // Check specific directions\n  if (state.direction == JOYSTICK_UP) {\n    Serial.println(\" -> Moving UP\");\n  } else if (state.direction == JOYSTICK_CENTER) {\n    Serial.println(\" -> Stopped\");\n  } else {\n    Serial.println();\n  }\n\n  delay(200);\n}\n",
+        "sourceFile": "docs/modules/joystick/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "joystick",
@@ -1166,28 +1134,17 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initLed();"
           ],
-          "loop": [
-            "setLed(50);",
-            "delay(500);",
-            "setLedOff();",
-            "delay(500);"
-          ]
-        },
-        "fade": {
-          "includes": [
-            "#include <kcomp_led.h>"
-          ],
-          "setup": [
-            "initLed();"
-          ],
-          "loop": [
-            "fadeLedInBlocking(100, 1000);",
-            "fadeLedOutBlocking(100, 1000);"
-          ]
+          "loop": []
         }
+      },
+      "example": {
+        "code": "#include <kcomp_led.h> // 1. Include the library\n\nvoid setup() {\n  Serial.begin(115200);\n  initLed();         // 2. Initialize the LED pin (make sure DIP S1-2 is ON!)\n  Serial.println(\"LED Ready!\");\n}\n\nvoid loop() {\n  // Turn LED on at 50% brightness\n  setLed(50);\n  delay(1000);       // Wait 1 second\n\n  // Smoothly fade out to 0 over 1 second (Blocking!)\n  fadeLedOutBlocking(50, 1000);\n  delay(1000);       // Wait before starting again\n}\n",
+        "sourceFile": "docs/modules/led/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "led",
@@ -1826,19 +1783,20 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
             "if (!initDisplay()) {",
-            "  Serial.println(\"OLED not found!\");",
+            "  Serial.println(F(\"CRITICAL ERROR: OLED init failed!\"));",
+            "  while (1);",
             "}"
           ],
-          "loop": [
-            "clearDisplay();",
-            "setCursor(OLED_ALIGN_CENTER_X(11, 1), 5);",
-            "printText(\"HELLO WORLD\", OLED_COLOR_WHITE, OLED_TEXT_NORMAL);",
-            "updateDisplay();",
-            "delay(100);"
-          ]
+          "loop": []
         }
+      },
+      "example": {
+        "code": "#include <kcomp_oled.h>\n\nint radius = 2;\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initDisplay()) {\n    Serial.println(\"OLED not found!\");\n    while (1);\n  }\n}\n\nvoid loop() {\n  clearDisplay(); // 1. Erase the virtual buffer\n\n  // 2. Draw text centered at the top (11 characters)\n  setCursor(OLED_ALIGN_CENTER_X(11, 1), 5);\n  printText(\"HELLO WORLD\", OLED_COLOR_WHITE, OLED_TEXT_NORMAL);\n\n  // 3. Draw a growing circle in the center of the screen\n  drawCircle(64, 32, radius, OLED_COLOR_WHITE);\n  radius++;\n  if (radius > 20) radius = 2;\n\n  updateDisplay(); // 4. Push everything to the physical screen!\n  delay(50);\n}\n",
+        "sourceFile": "docs/modules/oled/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "oled",
@@ -2102,35 +2060,18 @@
             "#include <kcomp_oled_grid.h>"
           ],
           "defines": [],
-          "globals": [
-            "uint8_t myGameMemory[GRID_MEM_SIZE(3, 3)] = {0};"
-          ],
-          "helpers": [
-            "void drawPieces(int16_t anchorX, int16_t anchorY, int16_t w, int16_t h, uint8_t state) {",
-            "  if (state == 1) {",
-            "    drawLine(anchorX, anchorY, anchorX + w, anchorY + h, OLED_COLOR_WHITE);",
-            "    drawLine(anchorX + w, anchorY, anchorX, anchorY + h, OLED_COLOR_WHITE);",
-            "  }",
-            "}",
-            "void drawMyCursor(int16_t anchorX, int16_t anchorY, int16_t w, int16_t h) {",
-            "  drawRect(anchorX, anchorY, w, h, OLED_COLOR_INVERT);",
-            "}"
-          ],
-          "setup": [
-            "initDisplay();",
-            "initGrid(3, 3, 20, 20, 34, 2, myGameMemory);",
-            "attachGridRender(drawPieces);",
-            "attachGridCursorRender(drawMyCursor);",
-            "setGridCursorEnabled(true);",
-            "setGridCell(0, 0, 1);"
-          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [],
           "loop": [
-            "firstPage();",
-            "do {",
-            "  renderGrid();",
-            "} while (nextPage());"
+            "// Configure grid with initGrid(...) and call renderGrid() inside your display loop"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_oled_paged.h>\n#include <kcomp_oled_grid.h>\n#include <kcomp_joystick.h>\n\n// 1. Claim the system memory for a 3x3 grid\nuint8_t myGameMemory[GRID_MEM_SIZE(3, 3)] = {0};\n\n// 2. Define how game pieces look (Triggered automatically by the engine)\nvoid drawPieces(int16_t anchorX, int16_t anchorY, int16_t w, int16_t h, uint8_t state) {\n  if (state == 1) {\n    // Draw an 'X' using the anchor points\n    drawLine(anchorX, anchorY, anchorX + w, anchorY + h, OLED_COLOR_WHITE);\n    drawLine(anchorX + w, anchorY, anchorX, anchorY + h, OLED_COLOR_WHITE);\n  }\n}\n\n// 3. Define how the selection cursor looks\nvoid drawMyCursor(int16_t anchorX, int16_t anchorY, int16_t w, int16_t h) {\n  drawRect(anchorX, anchorY, w, h, OLED_COLOR_INVERT);\n}\n\nvoid setup() {\n  initDisplay();\n  initJoystick();\n\n  // Bind the settings and memory to the engine\n  initGrid(3, 3, 20, 20, 34, 2, myGameMemory);\n\n  // Attach rendering functions\n  attachGridRender(drawPieces);\n  attachGridCursorRender(drawMyCursor);\n  setGridCursorEnabled(true);\n\n  // Place a test piece in Row 0, Col 0\n  setGridCell(0, 0, 1);\n}\n\nvoid loop() {\n  // --- INPUT LAYER ---\n  int16_t joyX = getJoystickXValue();\n  int16_t joyY = getJoystickYValue();\n  if (joyX > 250)  moveGridCursor(0, 1);  // Right\n  if (joyX < -250) moveGridCursor(0, -1); // Left\n  if (joyY > 250)  moveGridCursor(-1, 0); // Up\n  if (joyY < -250) moveGridCursor(1, 0);  // Down\n\n  // --- RENDERING LAYER ---\n  firstPage();\n  do {\n    renderGrid();\n  } while (nextPage());\n  delay(120);\n}\n",
+        "sourceFile": "docs/modules/oled_grid/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "oled_grid",
@@ -2752,20 +2693,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
             "if (!initDisplay()) {",
-            "  Serial.println(\"OLED not found!\");",
+            "  Serial.println(F(\"CRITICAL ERROR: OLED (paged) init failed!\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "firstPage();",
-            "do {",
-            "  setCursor(OLED_ALIGN_CENTER_X(11, 1), 5);",
-            "  printText(\"HELLO WORLD\", OLED_COLOR_WHITE, OLED_TEXT_NORMAL);",
-            "} while (nextPage());",
-            "delay(100);"
+            "// Use paged draw loop to save ~894 B SRAM"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_oled_paged.h> // Use the paged library header\n\nint radius = 2; // Global state variables stay safely outside the loops\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initDisplay()) { // Setup: Initializes the screen\n    Serial.println(\"OLED not found!\");\n    while (1);\n  }\n}\n\nvoid loop() {\n  // --- RENDERING LAYER ---\n  // The controller runs this block 8 times to construct the full frame\n  firstPage();\n  do {\n    // Draw text centered horizontally at the top\n    setCursor(OLED_ALIGN_CENTER_X(11, 1), 5);\n    printText(\"HELLO WORLD\", OLED_COLOR_WHITE, OLED_TEXT_NORMAL);\n\n    // Draw the growing circle in the center\n    drawCircle(64, 32, radius, OLED_COLOR_WHITE);\n\n    // CRITICAL: Do NOT modify variables or counters here!\n  } while (nextPage()); // Pushes the slice data to the physical screen\n\n  // --- LOGIC LAYER (SAFE ZONE) ---\n  // Modify your variables exactly ONCE per complete frame update\n  radius++;\n  if (radius > 20) radius = 2;\n\n  delay(50);\n}\n",
+        "sourceFile": "docs/modules/oled_paged/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "oled_paged",
@@ -2865,18 +2808,19 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initPotentiometer();"
           ],
           "loop": [
-            "uint16_t raw = getPotentiometerRaw();",
-            "uint8_t percent = getPotentiometerValue();",
-            "Serial.print(raw);",
-            "Serial.print(\" | \");",
-            "Serial.println(percent);",
-            "delay(200);"
+            "// uint8_t val = getPotentiometerValue(); // 0..100%"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_potentiometer.h> // 1. Include the library\n\nvoid setup() {\n  Serial.begin(115200);\n  initPotentiometer();      // 2. Initialize the hardware (make sure DIP S1-3 is ON!)\n  Serial.println(\"Potentiometer Ready!\");\n}\n\nvoid loop() {\n  // 3. Read the raw precision value (0-1023)\n  uint16_t raw = getPotentiometerRaw();\n\n  // 4. Read the simple percentage value (0-100)\n  uint8_t percent = getPotentiometerValue();\n\n  Serial.print(\"Raw: \");\n  Serial.print(raw);\n  Serial.print(\" | Percent: \");\n  Serial.println(percent);\n\n  delay(500); // Wait 0.5s so the screen doesn't scroll too fast\n}\n",
+        "sourceFile": "docs/modules/potentiometer/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "potentiometer",
@@ -3007,16 +2951,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initAHT10(AHT10_ADDR_DEFAULT)) {",
-            "  Serial.println(\"AHT10 not found on I2C bus\");",
+            "if (!initAHT10()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: AHT10 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "float tempC = getAHT10Temperature();",
-            "float humidityPct = getAHT10Humidity();"
+            "// float tempC = getAHT10Temperature(); float hum = getAHT10Humidity();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_aht10.h>\n\nvoid setup() {\n    Serial.begin(115200);\n\n    // 1. Initialize the sensor hardware\n    if (!initAHT10()) {\n        Serial.println(\"Error: AHT10 not found on I2C bus.\");\n        while (1);\n    }\n\n    Serial.println(\"AHT10 System Online!\");\n}\n\nvoid loop() {\n    // 2. Read the Temperature\n    float temp = getAHT10Temperature();\n\n    // 3. Read the Humidity\n    float hum = getAHT10Humidity();\n\n    // 4. Output results\n    Serial.print(\"Room Temp: \");\n    Serial.print(temp);\n    Serial.println(\" *C\");\n\n    Serial.print(\"Humidity:  \");\n    Serial.print(hum);\n    Serial.println(\" %\");\n    Serial.println(\"--------------------\");\n\n    // Wait 2 seconds to prevent self-heating\n    delay(2000);\n}\n",
+        "sourceFile": "docs/modules/aht10/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "aht10",
@@ -3153,17 +3103,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initBMP280(BMP280_ADDR_DEFAULT)) {",
-            "  Serial.println(\"BMP280 not found on I2C bus\");",
+            "if (!initBMP280()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: BMP280 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "float tempC = getBMP280Temperature();",
-            "float pressureHpa = getBMP280Pressure() / 100.0f;",
-            "float altitudeM = getBMP280Altitude(1013.25f);"
+            "// float tempC = getBMP280Temperature(); float pa = getBMP280Pressure();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_bmp280.h>\n\nvoid setup() {\n  Serial.begin(115200);\n\n  // 1. Initialize sensor (0x76 default; BMP280_ADDR_ALT for 0x77)\n  if (!initBMP280()) {\n    Serial.println(\"Error: BMP280 not found.\");\n    while(1); // Stop here\n  }\n  Serial.println(\"BMP280 System Online!\");\n}\n\nvoid loop() {\n  // 2. Read Values\n  float temp  = getBMP280Temperature();\n  float press = getBMP280Pressure();\n\n  // To get accurate altitude, update 1013.25 with the actual pressure\n  float alt   = getBMP280Altitude(1013.25);\n\n  // 3. Output results\n  Serial.print(\"Temp: \");\n  Serial.print(temp);\n  Serial.println(\" *C\");\n\n  Serial.print(\"Pressure: \");\n  Serial.print(press / 100.0); // Convert Pa to hPa\n  Serial.println(\" hPa\");\n\n  Serial.print(\"Approx Alt: \");\n  Serial.print(alt);\n  Serial.println(\" m\");\n\n  // Wait 2 seconds\n  delay(2000);\n}\n",
+        "sourceFile": "docs/modules/bmp280/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "bmp280",
@@ -3272,24 +3227,26 @@
             "#include <kcomp_ds18b20.h>"
           ],
           "defines": [
-            "#define DS18B20_PIN 12"
+            "#define DS18B20_PIN{{SUFFIX}} {{PIN_DQ}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initDS18B20(DS18B20_PIN)) {",
-            "  Serial.println(\"DS18B20 not found (check 4.7k pull-up)\");",
-            "} else {",
-            "  requestDS18B20();",
-            "}"
+            "if (!initDS18B20(DS18B20_PIN{{SUFFIX}})) {",
+            "  Serial.println(F(\"CRITICAL ERROR: DS18B20{{SUFFIX}} init failed! Check wiring.\"));",
+            "  while (1);",
+            "}",
+            "requestDS18B20();"
           ],
           "loop": [
-            "DS18B20Data ds = getDS18B20Data();",
-            "if (ds.isValid) {",
-            "  Serial.println(ds.temperatureC);",
-            "  requestDS18B20();",
-            "}"
+            "// DS18B20Data ds = getDS18B20Data(); if (ds.isValid) { /* ds.temperatureC */ requestDS18B20(); }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ds18b20.h>\n\n// We are connecting the Yellow Data wire to Digital Pin 12\n#define TEMP_PIN 12\n\nvoid setup() {\n  Serial.begin(115200);\n  delay(1000);\n\n  Serial.println(\"K-Comp Thermometer Online\");\n\n  if (!initDS18B20(TEMP_PIN)) {\n    Serial.println(\"DS18B20 not found! 4.7k resistor betw. 5V and DQ?\");\n    while(1);\n  }\n\n  requestDS18B20(); // Ask the sensor to start measuring\n}\n\nvoid loop() {\n  // Check if the sensor has finished its 750ms calculation\n  DS18B20Data temp_sensor = getDS18B20Data();\n\n  if (temp_sensor.isValid) {\n    Serial.print(\"Temperature: \");\n    Serial.print(temp_sensor.temperatureC); Serial.println(\" *C\");\n    // Immediately ask it to start the NEXT measurement\n    requestDS18B20();\n  }\n  // Your K-Comp is free to run other code without blocking!\n}\n",
+        "sourceFile": "docs/modules/ds18b20/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ds18b20",
@@ -3456,19 +3413,91 @@
             "#include <kcomp_mq_sensors.h>"
           ],
           "defines": [
-            "#define MQ_PIN A3",
-            "#define ACTIVE_MQ_SENSOR MQ_SENSOR_MQ135"
+            "#define MQ135_PIN {{PIN_SIG}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "initMQSensor(MQ_PIN, ACTIVE_MQ_SENSOR);",
-            "calibrateMQSensor(MQ_PIN);"
+            "initMQSensor(MQ135_PIN, MQ_SENSOR_MQ135);",
+            "calibrateMQSensor(MQ135_PIN);"
           ],
           "loop": [
-            "uint8_t score = getMQSensorScore(MQ_PIN);",
-            "uint8_t status = getMQSensorStatus(MQ_PIN);"
+            "// uint8_t score = getMQSensorScore(MQ135_PIN); uint8_t status = getMQSensorStatus(MQ135_PIN);"
+          ]
+        },
+        "mq2": {
+          "includes": [
+            "#include <kcomp_mq_sensors.h>"
+          ],
+          "defines": [
+            "#define MQ2_PIN {{PIN_SIG}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "initMQSensor(MQ2_PIN, MQ_SENSOR_MQ2);",
+            "calibrateMQSensor(MQ2_PIN);"
+          ],
+          "loop": [
+            "// uint8_t score = getMQSensorScore(MQ2_PIN); uint8_t status = getMQSensorStatus(MQ2_PIN);"
+          ]
+        },
+        "mq3": {
+          "includes": [
+            "#include <kcomp_mq_sensors.h>"
+          ],
+          "defines": [
+            "#define MQ3_PIN {{PIN_SIG}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "initMQSensor(MQ3_PIN, MQ_SENSOR_MQ3);",
+            "calibrateMQSensor(MQ3_PIN);"
+          ],
+          "loop": [
+            "// uint8_t score = getMQSensorScore(MQ3_PIN); uint8_t status = getMQSensorStatus(MQ3_PIN);"
+          ]
+        },
+        "mq7": {
+          "includes": [
+            "#include <kcomp_mq_sensors.h>"
+          ],
+          "defines": [
+            "#define MQ7_PIN {{PIN_SIG}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "initMQSensor(MQ7_PIN, MQ_SENSOR_MQ7);",
+            "calibrateMQSensor(MQ7_PIN);"
+          ],
+          "loop": [
+            "// uint8_t score = getMQSensorScore(MQ7_PIN); uint8_t status = getMQSensorStatus(MQ7_PIN);"
+          ]
+        },
+        "mq135": {
+          "includes": [
+            "#include <kcomp_mq_sensors.h>"
+          ],
+          "defines": [
+            "#define MQ135_PIN {{PIN_SIG}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "initMQSensor(MQ135_PIN, MQ_SENSOR_MQ135);",
+            "calibrateMQSensor(MQ135_PIN);"
+          ],
+          "loop": [
+            "// uint8_t score = getMQSensorScore(MQ135_PIN); uint8_t status = getMQSensorStatus(MQ135_PIN);"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_mq_sensors.h>\n#include <kcomp_button_start.h>\n\n// Choose your sensor type here: MQ_SENSOR_MQ2, MQ_SENSOR_MQ3, or MQ_SENSOR_MQ135\nconst uint8_t ACTIVE_SENSOR = MQ_SENSOR_MQ135;\n#define MQ_PIN A3\n\nvoid onStartClicked() {\n    Serial.println(\"\\n[!] CALIBRATION STARTED...\");\n    calibrateMQSensor(MQ_PIN);\n    Serial.println(\"    Baseline Reset to 0% (Fresh Air).\");\n}\n\nvoid setup() {\n    Serial.begin(115200);\n    initMQSensor(MQ_PIN, ACTIVE_SENSOR);\n    initButtonStart();\n\n    // Optional: Make the sensor more reactive\n    // setMQSensorRatio(MQ_PIN, 2.5);\n\n    // Start the calibration process when the start button was clicked\n    attachButtonStartClick(onStartClicked);\n    Serial.println(\"Press the START button in FRESH AIR to calibrate!\");\n}\n\nvoid loop() {\n    updateButtonStart();\n\n    // Print every second\n    static unsigned long lastPrint = 0;\n    if (millis() - lastPrint > 1000) {\n        lastPrint = millis();\n\n        uint8_t score = getMQSensorScore(MQ_PIN);\n        uint8_t status = getMQSensorStatus(MQ_PIN);\n\n        Serial.print(\"Intensity Score: \");\n        Serial.print(score);\n        Serial.print(\"%  |  Status: \");\n\n        if (status == MQ_STATUS_CLEAN) Serial.println(\"CLEAN\");\n        if (status == MQ_STATUS_MODERATE) Serial.println(\"MODERATE\");\n        if (status == MQ_STATUS_HIGH) Serial.println(\"HIGH WARNING\");\n    }\n}\n",
+        "sourceFile": "docs/modules/mq_sensors/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "mq_sensors",
@@ -3581,18 +3610,23 @@
             "#include <kcomp_soil_sensor.h>"
           ],
           "defines": [
-            "#define SOIL_PIN A0"
+            "#define SOIL_PIN{{SUFFIX}} {{PIN_SIG}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "initSoilSensor(SOIL_PIN);",
+            "initSoilSensor(SOIL_PIN{{SUFFIX}});",
             "setSoilSensorCalibration(560, 220);"
           ],
           "loop": [
-            "uint16_t rawVal = getSoilSensorRaw();",
-            "uint8_t moisturePct = getSoilSensorMoisture();"
+            "// uint8_t moisture = getSoilSensorMoisture();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_soil_sensor.h>\n\nvoid setup() {\n    Serial.begin(115200);\n\n    // 1. Initialize the sensor on Analog Pin 0\n    initSoilSensor(A0);\n\n    // 2. Set your custom calibration values!\n    // Example Values: Dry Air = 560, Glass of Water = 220\n    setSoilSensorCalibration(560, 220);\n\n    Serial.println(\"K-Comp Soil Monitor Online!\");\n}\n\nvoid loop() {\n    // 3. Read the Raw Hardware Value\n    uint16_t raw_val = getSoilSensorRaw();\n\n    // 4. Read the Calculated Percentage\n    uint8_t moisture = getSoilSensorMoisture();\n\n    // 5. Output results\n    Serial.print(\"Raw Analog: \");\n    Serial.print(raw_val);\n    Serial.print(\"  |  Moisture: \");\n    Serial.print(moisture);\n    Serial.println(\" %\");\n\n    // Wait 1 second before checking again\n    delay(1000);\n}\n",
+        "sourceFile": "docs/modules/soil_sensor/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "soil_sensor",
@@ -3769,19 +3803,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initSPS30(SPS30_I2C_ADDR)) {",
-            "  Serial.println(\"SPS30 not found on I2C bus (check 5V & SEL->GND)\");",
+            "if (!initSPS30()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: SPS-30 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "SPS30Data air = getSPS30Data();",
-            "if (air.isValid) {",
-            "  uint8_t score = getSPS30AirQualityScore();",
-            "  uint8_t source = getSPS30PollutionSource();",
-            "}"
+            "// SPS30Data pm = getSPS30Data(); // if (pm.isValid) pm.pm2_5, pm.pm10_0"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_sps30.h>\n\nvoid setup() {\n  Serial.begin(115200); delay(1000);\n  Serial.println(\"K-Comp Smart Air Quality Monitor\");\n  if (!initSPS30()) { // 1. Initialize the sensor hardware\n    Serial.println(\"Error: SPS30 not found. Check wiring!\");\n    while(1); // Stop here\n  }\n}\n\nvoid loop() {\n  // 2. Read Values\n  SPS30Data air = getSPS30Data();\n  // Only process if the data is fresh and valid\n  if (air.isValid) {\n    Serial.print(\"\\nPM2.5 Level: \"); // 3. Print the Raw PM2.5 Data\n    Serial.print(air.pm2_5); Serial.println(\" ug/m3\");\n    Serial.print(\"Quality Score: \"); // 4. Print the \"Clean Score\" (0-100)\n    Serial.print(getSPS30AirQualityScore()); Serial.println(\" / 100\");\n    // 5. Use the Smart Detective Enum to trigger warnings!\n    uint8_t source = getSPS30PollutionSource();\n    if (source == SPS30_SOURCE_COMBUSTION) {\n      Serial.println(\"Warning: Smoke or Exhaust detected!\");\n    } // ... more categories available\n  }\n  delay(500); // Wait half a second before checking again\n}\n",
+        "sourceFile": "docs/modules/sps30/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "sps30",
@@ -3975,18 +4012,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initAS7331(AS7331_I2C_ADDR)) {",
-            "  Serial.println(\"AS7331 not found on I2C bus\");",
-            "}",
-            "setAS7331Gain(AS7331_GAIN_64X);"
+            "if (!initAS7331()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: AS7331 init failed! Check wiring.\"));",
+            "  while (1);",
+            "}"
           ],
           "loop": [
-            "float uva = getAS7331_UVA();",
-            "float uvb = getAS7331_UVB();",
-            "float uvc = getAS7331_UVC();"
+            "// float uva = getAS7331_UVA(); float uvb = getAS7331_UVB();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_as7331.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  delay(1000);\n\n  // 1. Initialize the sensor hardware\n  if (!initAS7331()) {\n    Serial.println(\"Error: AS7331 not found. Check I2C wiring!\");\n    while(1);  // Stop here\n  }\n  Serial.println(\"AS7331 Online!\");\n\n  // Optional: Set Gain (Sensitivity)\n  setAS7331Gain(AS7331_GAIN_64X);\n}\n\nvoid loop() {\n  // 2. Read Values\n  float uva = getAS7331_UVA();\n  float uvb = getAS7331_UVB();\n  float uvc = getAS7331_UVC();\n\n  // 3. Output results\n  Serial.print(\"UVA: \"); Serial.print(uva); Serial.print(\" uW/cm2  |  \");\n  Serial.print(\"UVB: \"); Serial.print(uvb); Serial.print(\" uW/cm2  |  \");\n  Serial.print(\"UVC: \"); Serial.print(uvc); Serial.println(\" uW/cm2\");\n\n  // Wait 1 second before taking the next reading\n  delay(1000);\n}\n",
+        "sourceFile": "docs/modules/as7331/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "as7331",
@@ -4165,20 +4206,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initAS7343(AS7343_I2C_ADDR)) {",
-            "  Serial.println(\"AS7343 not found on I2C bus\");",
-            "}",
-            "setAS7343Gain(6);",
-            "setAS7343LED(true, 10);"
+            "if (!initAS7343()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: AS7343 init failed! Check wiring.\"));",
+            "  while (1);",
+            "}"
           ],
           "loop": [
-            "if (updateAS7343()) {",
-            "  AS7343Data spec = getAS7343Data();",
-            "  Serial.println(spec.clear);",
-            "}"
+            "// if (updateAS7343()) { AS7343Data spec = getAS7343Data(); }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_as7343.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initAS7343()) {\n    Serial.println(\"❌ ERROR: Sensor not found. Are the wires plugged in?\");\n    while (1) { delay(100); }\n  }\n  setAS7343Gain(6);\n  setAS7343LED(true, 12);\n}\n\nvoid loop() {\n  if (updateAS7343()) {\n    AS7343Data lightData = getAS7343Data();\n\n    // The Brightness Reading\n    Serial.print(\"☀️ Total Brightness: \"); Serial.println(lightData.clear);\n    Serial.println(\"\\n🔬 Raw Spectral Data (Yellow, Orange, & Red)\");\n\n    // Yellow, Orange, & Red\n    Serial.print(\"555nm: \"); Serial.print(lightData.fy_555nm); Serial.print(\"\\t\");\n    Serial.print(\"600nm: \"); Serial.print(lightData.fxl_600nm); Serial.print(\"\\t\");\n    Serial.print(\"640nm: \"); Serial.print(lightData.f6_640nm); Serial.println();\n  } else {\n    Serial.println(\"⚠️ Oops! Couldn't read the sensor. Is a wire loose?\");\n  }\n  delay(1000);\n}\n",
+        "sourceFile": "docs/modules/as7343/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "as7343",
@@ -4314,16 +4357,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initGY302(GY302_ADDR_DEFAULT)) {",
-            "  Serial.println(\"GY-302 not found on I2C bus\");",
+            "if (!initGY302()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: GY-302 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "float lux = getGY302Lux();",
-            "Serial.println(lux);"
+            "// float lux = getGY302Lux();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_gy302.h>\n\nvoid setup() {\n  Serial.begin(115200);\n\n  // 1. Initialize the sensor hardware using the default address\n  if (initGY302()) {\n    Serial.println(\"GY-302 System Online!\");\n  } else {\n    Serial.println(\"Failed to connect to GY-302.\");\n  }\n}\n\nvoid loop() {\n  // 2. Read the Light Intensity\n  float lux = getGY302Lux();\n\n  // 3. Output results\n  Serial.print(\"Ambient Light: \");\n  Serial.print(lux);\n  Serial.println(\" Lux\");\n  Serial.println(\"--------------------\");\n\n  // Wait 1 second before the next read\n  delay(1000);\n}\n",
+        "sourceFile": "docs/modules/gy302/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "gy302",
@@ -4483,18 +4532,24 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initPAJ7620(PAJ7620_I2C_ADDR)) {",
-            "  Serial.println(\"PAJ7620U2 not found on I2C bus\");",
-            "}"
+            "if (!initPAJ7620()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: PAJ7620U2 init failed! Check wiring.\"));",
+            "  while (1);",
+            "}",
+            "setPAJ7620CooldownMs(250);"
           ],
           "loop": [
-            "if (updatePAJ7620()) {",
-            "  uint8_t gesture = getPAJ7620Gesture();",
-            "  Serial.println(gesture);",
-            "}"
+            "updatePAJ7620();",
+            "// uint8_t gesture = getPAJ7620Gesture();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_paj7620.h>\n\nvoid setup() {\n  Serial.begin(115200);\n\n  if (!initPAJ7620()) {\n    Serial.println(\"Error: PAJ7620U2 not found! Check I2C wiring.\");\n    while (1);\n  }\n  Serial.println(\"PAJ7620U2 Online! Swipe your hand over the sensor...\");\n}\n\nvoid loop() {\n  if (updatePAJ7620()) { // Poll the sensor for a new gesture\n    uint8_t gesture = getPAJ7620Gesture();\n\n    switch (gesture) {\n      case PAJ7620_GESTURE_UP: Serial.println(\"Gesture: UP\");\n        break;\n      case PAJ7620_GESTURE_DOWN: Serial.println(\"Gesture: DOWN\");\n        break;\n      case PAJ7620_GESTURE_LEFT: Serial.println(\"Gesture: LEFT\");\n        break;\n      case PAJ7620_GESTURE_RIGHT: Serial.println(\"Gesture: RIGHT\");\n        break;\n      case PAJ7620_GESTURE_FORWARD: Serial.println(\"Gesture: FORWARD\");\n        break;\n      case PAJ7620_GESTURE_BACKWARD: Serial.println(\"Gesture: BACKWARD\");\n        break;\n      case PAJ7620_GESTURE_CLOCKWISE: Serial.println(\"Gesture: C-WISE\");\n        break;\n      case PAJ7620_GESTURE_COUNTER_CLOCKWISE:\n        Serial.println(\"Gesture: COUNTER-CLOCKWISE\");\n        break;\n      case PAJ7620_GESTURE_WAVE: Serial.println(\"Gesture: WAVE\");\n        break;\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/paj7620/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "paj7620",
@@ -4815,19 +4870,23 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initColorSensor(TCS34725_I2C_ADDR)) {",
-            "  Serial.println(\"TCS34725 not found on I2C bus\");",
-            "}",
-            "setColorIntegrationTime(COLOR_TIME_101MS);",
-            "calibrateColorEngine(250, 10000);"
+            "if (!initColorSensor()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: TCS34725 init failed! Check wiring.\"));",
+            "  while (1);",
+            "}"
           ],
           "loop": [
             "updateColorSensor();",
-            "uint8_t code = estimateColor();",
-            "Serial.println(getColorName(code));"
+            "// uint8_t col = estimateColor(); const char* name = getColorName(col);"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_tcs34725.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initColorSensor()) {\n    Serial.println(\"Hardware Error: Sensor not found. Check wiring!\");\n    while(1); // Halt the processor\n  }\n  setColorIntegrationTime(COLOR_TIME_101MS);\n  // STANDARD CALIBRATION: Black Threshold: 250 | White Threshold: 10000\n  calibrateColorEngine(250, 10000);\n  Serial.println(\"--- Sensor Initialized & Calibrated ---\");\n}\n\nvoid loop() {\n  // 1. Keep the internal state machine running constantly\n  updateColorSensor();\n\n  // 2. Trigger a scan every 2000 milliseconds (2 seconds)\n  static unsigned long lastScan = 0;\n  if (millis() - lastScan >= 2000) {\n    lastScan = millis();\n    // Fetch and print all telemetry in a single line\n    Serial.print(\"RGB: \");\n    Serial.print(getColorRed()); Serial.print(\", \");\n    Serial.print(getColorGreen()); Serial.print(\", \");\n    Serial.print(getColorBlue());\n    Serial.print(\" | Clear: \"); Serial.print(getColorClear());\n    Serial.print(\" | Lux: \"); Serial.print(getColorLux());\n    Serial.print(\" | Temp [K]: \"); Serial.print(getColorTemperature());\n    Serial.print(\" Est.: \"); Serial.println(getColorName(estimateColor()));\n  }\n}\n",
+        "sourceFile": "docs/modules/tcs34725/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "tcs34725",
@@ -4966,18 +5025,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initBMI160(BMI160_ADDR_DEFAULT)) {",
-            "  Serial.println(\"BMI160 not found on I2C bus\");",
+            "if (!initBMI160()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: GY-BMI160 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "BMI160Data imu = getBMI160Data();",
-            "Serial.print(\"Pitch: \"); Serial.print(imu.angleX);",
-            "Serial.print(\" | Roll: \"); Serial.print(imu.angleY);",
-            "Serial.print(\" | Yaw: \"); Serial.println(imu.angleZ);"
+            "// BMI160Data imu = getBMI160Data(); // imu.angleX (Pitch), imu.angleY (Roll), imu.angleZ (Yaw)"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_bmi160.h>\n\nvoid setup() {\n  Serial.begin(115200);\n\n  // --- THE INITIALIZATION CHECK ---\n  // initBMI160() returns 'true' if the Chip ID (0xD1) is found.\n  // We stop the program if the sensor is missing.\n  if (!initBMI160()) {\n    Serial.println(\"CRITICAL ERROR: BMI160 sensor not found!\");\n    Serial.println(\"1. Check SDA/SCL wiring.\");\n    Serial.println(\"2. Check if the module has power (VCC/GND).\");\n    // Stop the program here (infinite loop).\n    while(1);\n  }\n  Serial.println(\"Motion Sensor Ready!\");\n}\n\nvoid loop() {\n  // 1. Get the latest data\n  BMI160Data data = getBMI160Data();\n\n  // 2. Print the angles\n  Serial.print(\"Pitch: \"); Serial.print(data.angleX);\n  Serial.print(\" | Roll: \"); Serial.println(data.angleY);\n\n  // 3. Logic Example: Tilt-to-Action\n  if (data.angleX > 30) { Serial.println(\"Action: MOVING FORWARD\"); }\n  else if (data.angleX < -30) { Serial.println(\"Action: BRAKING\"); }\n\n  // IMPORTANT: For accurate Z-angle (Yaw), keep the loop fast!\n  delay(50);\n}\n",
+        "sourceFile": "docs/modules/bmi160/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "bmi160",
@@ -5175,22 +5238,25 @@
             "#include <kcomp_hx711.h>"
           ],
           "defines": [
-            "#define HX711_DT_PIN 3",
-            "#define HX711_SCK_PIN 8"
+            "#define HX711_DT_PIN {{PIN_DT}}",
+            "#define HX711_SCK_PIN {{PIN_SCK}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initHX711(HX711_DT_PIN, HX711_SCK_PIN);",
-            "setHX711Scale(HX711_SCALE_1KG);",
+            "setHX711Scale(HX711_SCALE_1KG); // Or calibrateHX711(knownWeightGrams)",
             "tareHX711(10);"
           ],
           "loop": [
-            "if (isHX711Ready()) {",
-            "  float weight_g = getHX711Weight_g(1);",
-            "  Serial.print(weight_g, 1); Serial.println(\" g\");",
-            "}"
+            "// if (isHX711Ready()) { float weight_g = getHX711Weight_g(5); }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_hx711.h> // 1. Include the library\n\n#define HX711_DT_PIN  3\n#define HX711_SCK_PIN 8\n\nvoid setup() {\n  Serial.begin(115200);\n\n  // 2. Initialize the sensor hardware on Digital Pins D3 and D8\n  initHX711(HX711_DT_PIN, HX711_SCK_PIN);\n\n  // 3. Set the calibration for the 1kg load cell\n  setHX711Scale(HX711_SCALE_1KG);\n\n  // 4. Zero the scale (keep the platform empty during startup!)\n  tareHX711(10);\n  Serial.println(\"Scale Ready!\");\n}\n\nvoid loop() {\n  // 5. Measure the weight in grams (averaged over 5 readings)\n  float weight_g = getHX711Weight_g(5);\n\n  // 6. Print the result to the Serial Monitor\n  Serial.print(weight_g, 1); Serial.println(\" g\");\n\n  // 7. Wait 250ms before the next reading\n  delay(250);\n}\n",
+        "sourceFile": "docs/modules/hx711/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "hx711",
@@ -5357,17 +5423,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initINA219(INA219_ADDR_DEFAULT)) {",
-            "  Serial.println(\"INA219 not found on I2C bus\");",
+            "if (!initINA219()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: INA219 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "float busV = getINA219BusVoltage_V();",
-            "float currentMa = getINA219Current_mA();",
-            "float powerMw = getINA219Power_mW();"
+            "// float v = getINA219BusVoltage_V(); float mA = getINA219Current_mA();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ina219.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initINA219()) {\n    Serial.println(\"Error: INA219 not found! Check I2C wiring.\");\n    while (1);\n  }\n  Serial.println(\"INA219 Power Monitor Online!\");\n}\n\nvoid loop() {\n  float busVoltage_V = getINA219BusVoltage_V();\n  float shuntVolt_mV = getINA219ShuntVoltage_mV();\n  float current_mA   = getINA219Current_mA();\n  float power_mW     = getINA219Power_mW();\n\n  Serial.print(\"Bus: \"); Serial.print(busVoltage_V, 2);\n  Serial.print(\" V | Shunt: \"); Serial.print(shuntVolt_mV, 2);\n  Serial.print(\" mV | Current: \"); Serial.print(current_mA, 1);\n  Serial.print(\" mA | Power: \"); Serial.print(power_mW, 1);\n  Serial.println(\" mW\");\n  delay(500);\n}\n",
+        "sourceFile": "docs/modules/ina219/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ina219",
@@ -5560,23 +5631,27 @@
             "#include <kcomp_ld2410.h>"
           ],
           "defines": [
-            "#define LD2410_RX_PIN 6",
-            "#define LD2410_TX_PIN 7"
+            "#define LD2410_RX_PIN {{PIN_RX}}",
+            "#define LD2410_TX_PIN {{PIN_TX}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initLD2410(LD2410_RX_PIN, LD2410_TX_PIN, 9600UL)) {",
-            "  Serial.println(\"LD2410 radar not responding at 9600 baud\");",
+            "if (!initLD2410(LD2410_RX_PIN, LD2410_TX_PIN, 9600)) {",
+            "  Serial.println(F(\"CRITICAL ERROR: HLK-LD2410C init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "if (updateLD2410()) {",
-            "  if (isLD2410PresenceDetected()) {",
-            "    Serial.print(\"Target: \"); Serial.print(getLD2410DistanceCM()); Serial.println(\" cm\");",
-            "  }",
-            "}"
+            "updateLD2410();",
+            "// if (isLD2410PresenceDetected()) { int16_t cm = getLD2410DistanceCM(); }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ld2410.h>\n\n#define RX_PIN 6 // Remember: TX connects to RX,\n#define TX_PIN 7 //           RX connects to TX!\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initLD2410(RX_PIN, TX_PIN, 9600)) { // Initialize at 9600 baud\n    Serial.println(\"CRITICAL ERROR: Sensor not found!\");\n    while(1); // Stop\n  }\n  Serial.println(\"Radar System Online.\");\n}\n\nvoid loop() {\n  // 1. Read Data (Must be called fast!)\n  if (updateLD2410()) {\n    // 2. Logic - Print distance and state if detected\n    if (isLD2410PresenceDetected()) {\n      Serial.print(\"Target at: \");\n      Serial.print(getLD2410DistanceCM());\n      Serial.print(\" cm\");\n      if (isLD2410Stationary()) Serial.println(\" [Sitting]\");\n      else Serial.println(\" [Moving]\");\n    } else {\n      // 3. Print room empty message\n      Serial.println(\"Room Empty.\");\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/ld2410/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ld2410",
@@ -5719,18 +5794,22 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initTOF400C(TOF400C_I2C_ADDR)) {",
-            "  Serial.println(\"TOF400C not found on I2C bus\");",
+            "if (!initTOF400C()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: TOF400C (VL53L1X) init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "TOF400CData laser = getTOF400CData();",
-            "if (laser.isValid) {",
-            "  Serial.print(\"Distance: \"); Serial.print(laser.distanceMM); Serial.println(\" mm\");",
-            "}"
+            "// TOF400CData tof = getTOF400CData(); // if (tof.isValid) tof.distanceMM"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_tof400c.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  delay(1000);\n  Serial.println(\"K-Comp Laser LIDAR System\");\n\n  if (!initTOF400C()) { // 1. Initialize the sensor hardware\n    Serial.println(\"Error: TOF400C not found. Check I2C wiring!\");\n    while(1); // Stop here\n  }\n  // setTOF400CMode(TOF400C_MODE_SHORT); // Optional: Set to short/medium\n}\n\nvoid loop() {\n  // 2. Read the sensor; automatically runs the background state-machine\n  TOF400CData laser = getTOF400CData();\n\n  // 3. Only print if a new pulse has successfully bounced back\n  if (laser.isValid) {\n    Serial.print(\"Distance: \"); Serial.print(laser.distanceMM);\n    Serial.println(\" mm\");\n  }\n  // No delay() needed! The isValid check handles the timing naturally.\n}\n",
+        "sourceFile": "docs/modules/tof400c/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "tof400c",
@@ -5989,24 +6068,26 @@
             "#include <kcomp_as608.h>"
           ],
           "defines": [
-            "#define AS608_RX_PIN 6",
-            "#define AS608_TX_PIN 7",
-            "#define AS608_BAUD 57600UL"
+            "#define FP_RX_PIN {{PIN_RX}}",
+            "#define FP_TX_PIN {{PIN_TX}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initAS608(AS608_RX_PIN, AS608_TX_PIN, AS608_BAUD)) {",
-            "  Serial.println(\"AS608 not found (check 3.3V and RX/TX crossover)\");",
+            "if (!initAS608(FP_RX_PIN, FP_TX_PIN, 57600)) {",
+            "  Serial.println(F(\"CRITICAL ERROR: AS608 Fingerprint init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "int16_t id = scanAS608Fingerprint();",
-            "if (id >= 0) {",
-            "  Serial.print(\"Matched fingerprint ID: \");",
-            "  Serial.println(id);",
-            "}"
+            "// int16_t id = scanAS608Fingerprint();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_as608.h>\n\n#define RX_PIN 6   // Connect to Sensor TX\n#define TX_PIN 7   // Connect to Sensor RX\n#define BAUD 57600 // Change to 9600 if it fails to connect!\n\nvoid setup() {\n  Serial.begin(115200);\n  while (!Serial);\n\n  Serial.println(\"Connecting to Sensor...\");\n  if (initAS608(RX_PIN, TX_PIN, BAUD)) {\n    Serial.println(\"[SUCCESS] Sensor Ready!\");\n  } else {\n    Serial.println(\"[ERROR] Sensor not found. Check RX/TX crossover.\");\n    while (1); // Halt\n  }\n}\n\nvoid loop() {\n  Serial.println(\"\\n--- MAIN MENU ---\");\n  Serial.println(\"1: Scan Finger\");\n  Serial.println(\"2: Enroll New User\");\n  Serial.println(\"3: Check Capacity\");\n  Serial.println(\"Type your choice and press Enter:\");\n\n  // Wait for user input\n  while (!Serial.available());\n  int choice = Serial.parseInt();\n\n  // Clean up the 'Enter' key press from the buffer\n  delay(10);\n  while (Serial.available()) Serial.read();\n\n  if (choice == 1) {\n    Serial.println(\"\\n[SCAN MODE] Place finger on glass...\");\n    int16_t id = -1;\n    while (id == -1) { id = scanAS608Fingerprint(); } // Wait for scan\n    if (id >= 0) {\n      Serial.print(\"ACCESS GRANTED! ID: \");\n      Serial.println(id);\n    } else {\n      Serial.println(\"ACCESS DENIED.\");\n    }\n  } else if (choice == 2) {\n    Serial.println(\"\\n[ENROLL MODE] Enter a User ID (1-127):\");\n    while (!Serial.available());\n    int target = Serial.parseInt();\n    if (enrollAS608Fingerprint(target) == AS608_OK) {\n      Serial.println(\"Successfully Enrolled!\");\n    } else {\n      Serial.println(\"Enrollment Failed.\");\n    }\n  } else if (choice == 3) {\n    Serial.print(\"\\nTotal Users Stored: \");\n    Serial.println(getAS608FingerprintCount());\n  }\n\n  delay(2000); // Give user time to read output before showing menu again\n}\n",
+        "sourceFile": "docs/modules/as608/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "as608",
@@ -6102,23 +6183,23 @@
             "#include <kcomp_ky039.h>"
           ],
           "defines": [
-            "#define KY039_PIN A0"
+            "#define KY039_PIN {{PIN_SIG}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initKY039(KY039_PIN);"
           ],
           "loop": [
-            "KY039Data pulse = updateKY039();",
-            "if (pulse.beatDetected) {",
-            "  Serial.print(\"BPM: \");",
-            "  Serial.print(pulse.bpm);",
-            "  Serial.print(\" | HRV: \");",
-            "  Serial.print(pulse.intervalDiffMs);",
-            "  Serial.println(\" ms\");",
-            "}"
+            "KY039Data hb = updateKY039();",
+            "// if (hb.beatDetected) { /* hb.bpm */ }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ky039.h>\n\n#define PULSE_PIN A0 // Connect the KY-039 'S' Pin to Analog 0\n\nvoid setup() {\n  Serial.begin(115200);\n  initKY039(PULSE_PIN);\n  Serial.println(\"K-Comp EKG System Online\");\n  Serial.println(\"Please place finger LIGHTLY on the sensor...\");\n}\n\nvoid loop() {\n  // 1. Run the DSP engine at maximum speed\n  KY039Data heart = updateKY039();\n\n  // 2. Only output data when the wave hits its peak!\n  if (heart.beatDetected) {\n    Serial.print(\"❤️ BEAT! | BPM: \");\n    Serial.print(heart.bpm);\n    Serial.print(\" | HRV: \");\n    Serial.print(heart.intervalDiffMs);\n    Serial.println(\" ms\");\n  } // Notice: There is absolutely NO delay() in this loop!\n}\n",
+        "sourceFile": "docs/modules/ky039/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ky039",
@@ -6256,27 +6337,24 @@
             "#include <kcomp_max30102.h>"
           ],
           "defines": [],
-          "globals": [
-            "unsigned long max30102LastPrint = 0;"
-          ],
+          "globals": [],
+          "helpers": [],
           "setup": [
             "if (!initMAX30102()) {",
-            "  Serial.println(\"MAX30102 not found on I2C bus (0x57)\");",
+            "  Serial.println(F(\"CRITICAL ERROR: MAX30102 init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
             "updateMAX30102();",
-            "if (millis() - max30102LastPrint >= 1000UL) {",
-            "  max30102LastPrint = millis();",
-            "  uint16_t bpm = getMAX30102HeartRate();",
-            "  uint8_t spo2 = getMAX30102SpO2();",
-            "  if (bpm > 0) {",
-            "    Serial.print(\"BPM: \"); Serial.print(bpm);",
-            "    Serial.print(\" | SpO2: \"); Serial.print(spo2); Serial.println(\"%\");",
-            "  }",
-            "}"
+            "// uint16_t bpm = getMAX30102HeartRate(); uint8_t spo2 = getMAX30102SpO2();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_max30102.h>\n\n// Keeps track of the last time data was printed to the serial monitor\nunsigned long last_print = 0;\n\nvoid setup() {\n  // Initialize the serial communication at 115200 baud rate\n  Serial.begin(115200);\n\n  // Initialize the MAX30102 sensor. Halt the program if it fails.\n  if (!initMAX30102()) {\n    Serial.println(\"Sensor Error!\");\n    while (1);\n  }\n  Serial.println(\"Place finger on sensor...\");\n}\n\nvoid loop() {\n  // Continually update the vital signs using the sensor data\n  updateMAX30102();\n\n  // Print the data to the serial monitor once every second\n  if (millis() - last_print > 1000) {\n    // Update the time of the last print operation\n    last_print = millis();\n\n    // Get the current heart rate and SpO2 values\n    int bpm = getMAX30102HeartRate();\n    int spo2 = getMAX30102SpO2();\n\n    // If a valid heart rate is detected, print the BPM and SpO2 values\n    if (bpm > 0) {\n      Serial.print(\"BPM: \"); Serial.print(bpm);\n      Serial.print(\" | SpO2: \"); Serial.print(spo2);\n      Serial.println(\"%\");\n    } else {\n      // If no valid heart rate is detected, prompt the user\n      Serial.println(\"Reading... (Keep Still)\");\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/max30102/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "max30102",
@@ -6510,16 +6588,23 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initDRV2605L(DRV2605L_I2C_ADDR)) {",
-            "  Serial.println(\"DRV2605L not found on I2C bus (0x5A)\");",
-            "}"
+            "if (!initDRV2605L()) {",
+            "  Serial.println(F(\"CRITICAL ERROR: DRV2605L init failed! Check wiring.\"));",
+            "  while (1);",
+            "}",
+            "setDRV2605LRomMode();"
           ],
           "loop": [
-            "playDRV2605LEffect(VIBE_STRONG_CLICK_100);",
-            "delay(1000);"
+            "// playDRV2605LEffect(VIBE_STRONG_CLICK_100);"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_drv2605l.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initDRV2605L()) {\n    Serial.println(\"Hardware Error: DRV2605L not found. Check wiring!\");\n    while(1);\n  }\n  Serial.println(\"--- Tactile Interface Ready ---\");\n  Serial.println(\"1: Play 8-Slot Complex Sequence (Fire and Forget)\");\n  Serial.println(\"2: Enter Audio-to-Vibe Mode (Sensory Substitution)\");\n  Serial.println(\"4: Real-Time Playback (3-Second Custom Vibe)\");\n  Serial.println(\"0: Exit Audio Mode / Stop Motor\");\n}\n\nvoid loop() {\n  if (Serial.available() > 0) {\n    char cmd = Serial.read();\n    while(Serial.available()) Serial.read(); // Clear buffer\n\n    if (cmd == '1') {\n      Serial.println(\">> Playing 8-Slot Complex Sequence...\");\n      setDRV2605LRomMode(); // Ensure we are in standard code mode\n      // Build a sequence\n      setDRV2605LSequenceSlot(0, VIBE_SOFT_BUMP_100);   // 1. Gentle start\n      setDRV2605LSequenceSlot(1, VIBE_SHARP_TICK_100);  // 2. Quick tick\n      setDRV2605LSequenceSlot(2, VIBE_RAMP_UP_SHORT);   // 3. Build up power\n      setDRV2605LSequenceSlot(3, VIBE_RAMP_DOWN_SHORT); // 4. Fade out\n      setDRV2605LSequenceSlot(4, VIBE_STOP);            // 5. End marker\n      playDRV2605LSequence();\n    }\n    else if (cmd == '2') {\n      Serial.println(\">> AUDIO MODE. Send audio into the 'IN' pin.\");\n      setDRV2605LAudioMode();\n    }\n    else if (cmd == '4') {\n      Serial.println(\">> Bypassing ROM: Starting 3-second vibration...\");\n      setDRV2605LRealTimeMode(); // 1. Switch the chip into Real-Time Mode\n      setDRV2605LIntensity(127); // 2. Turn the motor on at 50% power\n      delay(3000);               // 3. You are responsible for the timing!\n      setDRV2605LIntensity(0);   // 4. Turn the motor off\n      setDRV2605LRomMode();      // 5. Return to ROM mode so '1' works again\n      Serial.println(\">> Done.\");\n    }\n    else if (cmd == '0') {\n      Serial.println(\">> Stopped. Returned to standard mode.\");\n      setDRV2605LRomMode();\n      stopDRV2605L();\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/drv2605l/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "drv2605l",
@@ -7061,15 +7146,39 @@
           ],
           "defines": [],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initMotorI2C(MOTOR_ADDR_0x30)) {",
-            "  Serial.println(\"I2C Motor Shield not found at 0x30\");",
+            "if (!initMotorI2C(0x30)) {",
+            "  Serial.println(F(\"CRITICAL ERROR: TB6612FNG (0x30) init failed! Check wiring.\"));",
+            "  while (1);",
+            "}"
+          ],
+          "loop": [
+            "updateMotors();"
+          ]
+        },
+        "dual": {
+          "includes": [
+            "#include <kcomp_motor_i2c.h>"
+          ],
+          "defines": [],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "if (!initMotorI2C(0x30, 0x2F)) {",
+            "  Serial.println(F(\"CRITICAL ERROR: TB6612FNG 4WD (0x30 + 0x2F) init failed! Check wiring.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
             "updateMotors();"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_motor_i2c.h>\n\nvoid setup() {\n    Serial.begin(115200);\n    // 1. Initialize the motor shield at default address 0x30\n    if (!initMotorI2C(MOTOR_ADDR_0x30)) {\n        Serial.println(\"Hardware Error: Motor Shield not found at 0x30!\");\n        while (1); // Halt if wiring is wrong\n    }\n    // Optional: flip Motor B in code if mounted mirrored on a chassis\n    // setMotorInvert(false, true);\n    Serial.println(\"Motor Shield Ready!\");\n}\n\nvoid loop() {\n    updateMotors(); // Keep the shield awake (prevents standby lockup)\n    Serial.println(\"Driving forward...\");\n    driveMotorForward(60); // 2. Drive forward at 60% speed for 1.5 s\n    delay(1500);\n    stopMotors(); // 3. Stop briefly\n    delay(500);\n    Serial.println(\"Driving backward...\");\n    driveMotorBackward(60); // 4. Drive backward at 60% speed for 1.5 s\n    delay(1500);\n    Serial.println(\"Pivoting right...\");\n    pivotMotorRight(60); // 5. Pivot right in place at 60% speed for 1 s\n    delay(1000);\n    Serial.println(\"Stopped.\");\n    stopMotors(); // 6. Stop and pause for 2 s before repeating\n    delay(2000);\n}\n",
+        "sourceFile": "docs/modules/motor_i2c/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "motor_i2c",
@@ -7228,21 +7337,74 @@
             "#include <kcomp_servo_sg90.h>"
           ],
           "defines": [
-            "#define SERVO0_ID 0",
-            "#define SERVO0_PIN 6"
+            "#define SERVO180_PIN{{SUFFIX}} {{PIN_PWM}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "initServo(SERVO0_ID, SERVO0_PIN, SERVO_TYPE_180);",
-            "setServoAngle(SERVO0_ID, 90);"
+            "initServo({{SERVO_SLOT}}, SERVO180_PIN{{SUFFIX}}, SERVO_TYPE_180);"
           ],
           "loop": [
-            "setServoAngle(SERVO0_ID, 0);",
-            "delay(1000);",
-            "setServoAngle(SERVO0_ID, 180);",
-            "delay(1000);"
+            "// setServoAngle({{SERVO_SLOT}}, 90);"
+          ]
+        },
+        "sg90-180": {
+          "includes": [
+            "#include <kcomp_servo_sg90.h>"
+          ],
+          "defines": [
+            "#define SERVO180_PIN{{SUFFIX}} {{PIN_PWM}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "initServo({{SERVO_SLOT}}, SERVO180_PIN{{SUFFIX}}, SERVO_TYPE_180);"
+          ],
+          "loop": [
+            "// setServoAngle({{SERVO_SLOT}}, 90);"
+          ]
+        },
+        "sg90-360": {
+          "includes": [
+            "#include <kcomp_servo_sg90.h>"
+          ],
+          "defines": [
+            "#define SERVO360_PIN{{SUFFIX}} {{PIN_PWM}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "initServo({{SERVO_SLOT}}, SERVO360_PIN{{SUFFIX}}, SERVO_TYPE_360);"
+          ],
+          "loop": [
+            "// setServoSpeed({{SERVO_SLOT}}, 0);"
+          ]
+        },
+        "hcsr04-sg90": {
+          "includes": [
+            "#include <kcomp_servo_sg90.h>"
+          ],
+          "defines": [
+            "#define RADAR_TRIG_PIN {{PIN_TRIG}}",
+            "#define RADAR_ECHO_PIN {{PIN_ECHO}}",
+            "#define RADAR_SERVO_PIN {{PIN_PWM}}"
+          ],
+          "globals": [],
+          "helpers": [],
+          "setup": [
+            "pinMode(RADAR_TRIG_PIN, OUTPUT);",
+            "pinMode(RADAR_ECHO_PIN, INPUT);",
+            "initServo({{SERVO_SLOT}}, RADAR_SERVO_PIN, SERVO_TYPE_180);"
+          ],
+          "loop": [
+            "// setServoAngle({{SERVO_SLOT}}, 90); digitalWrite(RADAR_TRIG_PIN, HIGH); delayMicroseconds(10); digitalWrite(RADAR_TRIG_PIN, LOW);"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_servo_sg90.h>\n\n#define MY_SERVO_PIN  6\n#define MY_SERVO_ID   0\n\nvoid setup() {\n  Serial.begin(115200);\n\n  // Initialize servo 0 on Pin 6 as a 180-degree type\n  initServo(MY_SERVO_ID, MY_SERVO_PIN, SERVO_TYPE_180);\n  Serial.println(\"Servo Ready!\");\n}\n\nvoid loop() {\n  // Move to 0 degrees\n  setServoAngle(MY_SERVO_ID, 0);\n  delay(1000); // Wait for the arm to get there\n\n  // Move to 90 degrees (Middle)\n  setServoAngle(MY_SERVO_ID, 90);\n  delay(1000);\n\n  // Move to 180 degrees\n  setServoAngle(MY_SERVO_ID, 180);\n  delay(1000);\n}\n",
+        "sourceFile": "docs/modules/servo_sg90/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "servo_sg90",
@@ -7375,16 +7537,23 @@
             "#include <kcomp_vibration_motor.h>"
           ],
           "defines": [
-            "#define VIB_PIN 6"
+            "#define VIB_MOTOR_PIN{{SUFFIX}} {{PIN_PWM}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "initVibrationMotor(VIB_PIN);"
+            "initVibrationMotor(VIB_MOTOR_PIN{{SUFFIX}});"
           ],
           "loop": [
-            "updateVibrationMotor();"
+            "updateVibrationMotor();",
+            "// pulseVibrationMotor(200, 200);"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_vibration_motor.h>\n\n#define VIB_PIN 6 // Must be a PWM capable pin\n\nvoid setup() {\n  Serial.begin(115200);\n  initVibrationMotor(VIB_PIN);\n  Serial.println(\"Send '1' for a short click.\");\n  Serial.println(\"Send '2' for a long, heavy rumble.\");\n  Serial.println(\"Send '3' to turn ON permanently at 50% power.\");\n  Serial.println(\"Send '0' to stop all vibration.\");\n}\n\nvoid loop() {\n  // CRITICAL: Must be called in loop IF you use pulseVibrationMotor!\n  updateVibrationMotor();\n\n  if (Serial.available() > 0) {\n    char cmd = Serial.read();\n    while(Serial.available()) Serial.read(); // Clear the serial buffer\n\n    if (cmd == '1') {\n      Serial.println(\"Short Click (Max Power, 100ms)\");\n      pulseVibrationMotor(255, 100);\n    } else if (cmd == '2') {\n      Serial.println(\"Heavy Rumble (Power 150, 800ms)\");\n      pulseVibrationMotor(150, 800);\n    } else if (cmd == '3') {\n      Serial.println(\"Permanent ON (Power 127)\");\n      setVibrationMotor(127); // 127 is exactly half of 255\n    } else if (cmd == '0') {\n      Serial.println(\"Emergency Stop.\");\n      stopVibrationMotor();\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/vibration_motor/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "vibration_motor",
@@ -7685,19 +7854,23 @@
             "#include <kcomp_ch9329_hid.h>"
           ],
           "defines": [
-            "#define CH9329_RX_PIN 6",
-            "#define CH9329_TX_PIN 7"
+            "#define HID_RX_PIN {{PIN_RX}}",
+            "#define HID_TX_PIN {{PIN_TX}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
-            "initCH9329(CH9329_RX_PIN, CH9329_TX_PIN);"
+            "initCH9329(HID_RX_PIN, HID_TX_PIN);"
           ],
           "loop": [
-            "typeCH9329Text(\"Hello from K-Comp\");",
-            "writeCH9329Key(KEY_RETURN);",
-            "delay(3000);"
+            "// moveCH9329Mouse(dx, dy); // or typeCH9329Text(\"Hi\");"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ch9329_hid.h>\n\n#define RX_PIN 6\n#define TX_PIN 7\n\nvoid setup() {\n  Serial.begin(115200);\n  initCH9329(RX_PIN, TX_PIN);\n\n  Serial.println(\"--- CH9329 HID Controller ---\");\n  Serial.println(\"Type '1' to draw a square with the mouse.\");\n  Serial.println(\"Type '2' to type a message.\");\n}\n\nvoid loop() {\n  if (Serial.available() > 0) {\n    char cmd = Serial.read();\n    while (Serial.available()) Serial.read(); // Clear buffer\n\n    if (cmd == '1') {\n      Serial.println(\"Moving Mouse...\");\n      for (int i = 0; i < 10; i++) { moveCH9329Mouse(10, 0); delay(20); }  // Right\n      for (int i = 0; i < 10; i++) { moveCH9329Mouse(0, 10); delay(20); }  // Down\n      for (int i = 0; i < 10; i++) { moveCH9329Mouse(-10, 0); delay(20); } // Left\n      for (int i = 0; i < 10; i++) { moveCH9329Mouse(0, -10); delay(20); } // Up\n    }\n    else if (cmd == '2') {\n      Serial.println(\"Make sure a text window is active!\");\n      delay(2000); // Give user 2 seconds to click into a text box\n      typeCH9329Text(\"Hello from the K Comp\");\n      writeCH9329Key(KEY_RETURN); // Press Enter\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/ch9329_hid/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ch9329_hid",
@@ -7954,29 +8127,26 @@
             "#include <kcomp_esp8266.h>"
           ],
           "defines": [
-            "#define ESP8266_RX_PIN 7",
-            "#define ESP8266_TX_PIN 6"
+            "#define WIFI_RX_PIN 7 // S1-8 ON (MCU RX <- ESP TX)",
+            "#define WIFI_TX_PIN 6 // S1-7 ON (MCU TX -> ESP RX)"
           ],
-          "globals": [
-            "const char* WIFI_SSID = \"your_ssid\";",
-            "const char* WIFI_PASS = \"your_password\";"
-          ],
+          "globals": [],
+          "helpers": [],
           "setup": [
-            "if (!initESP8266(ESP8266_RX_PIN, ESP8266_TX_PIN, WIFI_SSID, WIFI_PASS)) {",
-            "  Serial.println(\"ESP8266 WiFi failed\");",
+            "if (!initESP8266(WIFI_RX_PIN, WIFI_TX_PIN, \"YOUR_SSID\", \"YOUR_PASS\", 9600)) {",
+            "  Serial.println(F(\"CRITICAL ERROR: ESP8266 WiFi init failed! Check S1-7/S1-8 & credentials.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "if (connectESP8266Server(\"httpbin.org\", 80)) {",
-            "  printESP8266Line(\"GET /get HTTP/1.1\");",
-            "  printESP8266Line(\"Host: httpbin.org\");",
-            "  printESP8266Line(\"Connection: close\");",
-            "  printESP8266Line(\"\");",
-            "  stopESP8266();",
-            "}",
-            "delay(10000);"
+            "// if (getESP8266Available() > 0) { int c = readESP8266(); }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_esp8266.h>\n\n#define ESP8266_RX_PIN 7\n#define ESP8266_TX_PIN 6\n\nconst char* WIFI_SSID = \"your_ssid\";\nconst char* WIFI_PASS = \"your_password\";\n\nvoid setup() {\n  Serial.begin(115200);\n  delay(2000);\n\n  if (!initESP8266(ESP8266_RX_PIN, ESP8266_TX_PIN, WIFI_SSID, WIFI_PASS)) {\n    Serial.println(\"Error: WiFi failed! Check credentials & 9600 baud.\");\n    while (1) { delay(100); }\n  }\n  syncESP8266Time(1);            // Required for HTTPS (port 443)\n  setESP8266SSLBufferSize(8192);\n  printESP8266WifiStatus();\n}\n\nvoid loop() {\n  if (connectESP8266Server(\"httpbin.org\", 80)) {\n    printESP8266Line(\"GET /get HTTP/1.1\");\n    printESP8266Line(\"Host: httpbin.org\");\n    printESP8266Line(\"Connection: close\");\n    printESP8266Line(\"\");\n\n    unsigned long t = millis();\n    while (millis() - t < 5000) {\n      while (getESP8266Available()) {\n        Serial.write(readESP8266());\n        t = millis();\n      }\n    }\n    stopESP8266();\n  }\n  delay(10000);\n}\n",
+        "sourceFile": "docs/modules/esp8266/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "esp8266",
@@ -8100,19 +8270,22 @@
             "#include <kcomp_ir_receiver_21_button.h>"
           ],
           "defines": [
-            "#define IR_RX_PIN 2"
+            "#define IR_RX_PIN {{PIN_OUT}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initIRReceiver(IR_RX_PIN);"
           ],
           "loop": [
-            "if (isIRAvailable()) {",
-            "  uint32_t code = getIRCommand();",
-            "  Serial.println(code, HEX);",
-            "}"
+            "// if (isIRAvailable()) { uint32_t cmd = getIRCommand(); /* IR_BTN_POWER, ... */ }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ir_receiver_21_button.h>\n#include <kcomp_buzzer.h>\n#include <kcomp_led.h>\n\n#define IR_PIN 2 // The IR Receiver MUST be on Pin 2 or 3\n\nvoid setup() {\n  Serial.begin(115200);\n  initBuzzer();\n  initLed();              // 1. Initialize the K-Comp hardware\n  initIRReceiver(IR_PIN); // 2. Initialize the background IR Engine\n  Serial.println(\"IR System Online! Press a button...\");\n}\n\nvoid loop() {\n  updateBuzzer(); // Keep the audio engine running in the background\n\n  // 3. Check if a new button was pressed\n  if (isIRAvailable()) {\n    // 4. Retrieve the button code\n    uint32_t irCommand = getIRCommand();\n\n    // 5. Evaluate the command using the built-in dictionary\n    switch (irCommand) {\n      case IR_BTN_POWER:\n        Serial.println(\"POWER Pressed!\");\n        setLedOff();\n        playBuzzerBeep(200, 500); // Low, long tone\n        break;\n      case IR_BTN_VOL_UP:\n        Serial.println(\"VOLUME UP Pressed!\");\n        setLed(100);\n        playBuzzerBeep(1200, 100); // High, short tone\n        break;\n      case IR_BTN_VOL_DOWN:\n        Serial.println(\"VOLUME DOWN Pressed!\");\n        setLed(10);\n        playBuzzerBeep(400, 100); // Mid, short tone\n        break;\n      default: // Ignore unknown or held buttons\n        setLedOff();\n        break;\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/ir_receiver_21_button/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ir_receiver_21_button",
@@ -8290,17 +8463,22 @@
             "#include <kcomp_ir_transmitter.h>"
           ],
           "defines": [
-            "#define IR_TX_PIN 2"
+            "#define IR_TX_PIN {{PIN_DAT}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
             "initIRTransmitter(IR_TX_PIN);"
           ],
           "loop": [
-            "sendIRSamsungTV(SAMSUNG_BTN_POWER);",
-            "delay(2000);"
+            "// sendIR21Button(IR_BTN_POWER); // or sendIRSonyTV / sendIRSamsungTV / sendIRAcerBeamer"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_ir_transmitter.h>\n\n#define IR_TX_PIN 2 // Any digital output pin works!\n\nvoid setup() {\n  Serial.begin(115200);\n  initIRTransmitter(IR_TX_PIN);\n  Serial.println(\"--- IR Transmitter Ready ---\");\n  Serial.println(\"Send '1'=Samsung Power, '2'=Sony Mute, '3'=NEC Power\");\n}\n\nvoid loop() {\n  if (Serial.available() > 0) {\n    char cmd = Serial.read();\n    if (cmd == '1') {\n      Serial.println(\"Sending Samsung TV POWER...\");\n      sendIRSamsungTV(SAMSUNG_BTN_POWER);\n    } else if (cmd == '2') {\n      Serial.println(\"Sending Sony TV MUTE...\");\n      sendIRSonyTV(SONY_BTN_MUTE);\n    } else if (cmd == '3') {\n      Serial.println(\"Sending 21-Button NEC POWER...\");\n      sendIR21Button(IR_BTN_POWER);\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/ir_transmitter/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "ir_transmitter",
@@ -8576,26 +8754,27 @@
             "#include <kcomp_neo6m_gps.h>"
           ],
           "defines": [
-            "#define GPS_RX_PIN 6",
-            "#define GPS_TX_PIN 7"
+            "#define GPS_RX_PIN {{PIN_RX}}",
+            "#define GPS_TX_PIN {{PIN_TX}}"
           ],
           "globals": [],
+          "helpers": [],
           "setup": [
             "if (!initGPS(GPS_RX_PIN, GPS_TX_PIN, 9600)) {",
-            "  Serial.println(\"GPS Error: Check wiring!\");",
-            "}",
-            "setGPSTimezoneOffset(1);",
-            "setGPSDST(false);"
+            "  Serial.println(F(\"CRITICAL ERROR: GY-NEO6M GPS init failed! Check wiring.\"));",
+            "  while (1);",
+            "}"
           ],
           "loop": [
-            "if (updateGPS()) {",
-            "  GPSData gps = getGPSData();",
-            "  Serial.print(gps.latitude, 6);",
-            "  Serial.print(\", \");",
-            "  Serial.println(gps.longitude, 6);",
-            "}"
+            "updateGPS();",
+            "// GPSData gps = getGPSData(); // if (gps.valid) gps.latitude, gps.longitude"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_neo6m_gps.h>\n\nvoid setup() {\n  Serial.begin(115200);\n  if (!initGPS(6, 7, 9600)) { // 1. Init GPS on Pins 6 (RX) and 7 (TX)\n                              // GPS RX connects to Pin D7 on K-Comp\n                              // GPS TX connects to Pin D6 on K-Comp\n    Serial.println(\"GPS Error: Check wiring!\");\n    while (1);\n  }\n  setGPSTimezoneOffset(1);    // 2. Configure Timezone (e.g., UTC+1 for Vienna/Berlin)\n  setGPSDST(false);           // Set true in Summer\n  Serial.println(\"Waiting for Satellite Fix (Go Outside!)...\");\n}\n\nvoid loop() {\n  // --- Step 1: Keep the GPS \"Fed\" ---\n  // We want to print every 1 second, but we cannot sleep!\n  // We loop for 1000ms, constantly calling updateGPS().\n  unsigned long start = millis();\n  while (millis() - start < 1000) {\n    updateGPS();\n  }\n\n  // --- Step 2: Read Data ---\n  GPSData gps = getGPSData();\n  if (gps.valid) {\n    // Print Location\n    Serial.print(\"Lat: \"); Serial.print(gps.latitude, 6);\n    Serial.print(\" | Lon: \"); Serial.println(gps.longitude, 6);\n  } else {\n    Serial.print(\"Searching... Satellites visible: \");\n    Serial.println(gps.satellites);\n  }\n}\n",
+        "sourceFile": "docs/modules/neo6m_gps/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "neo6m_gps",
@@ -8809,26 +8988,24 @@
           "includes": [
             "#include <kcomp_pn532.h>"
           ],
-          "defines": [
-            "#define PN532_TARGET_SLOT 4"
-          ],
-          "globals": [
-            "uint8_t dataBuffer[16];"
-          ],
+          "defines": [],
+          "globals": [],
+          "helpers": [],
           "setup": [
             "if (!initPN532()) {",
-            "  Serial.println(\"PN532 not found! Check I2C wiring & DIP switches.\");",
+            "  Serial.println(F(\"CRITICAL ERROR: PN532 NFC init failed! Check I2C mode DIP.\"));",
+            "  while (1);",
             "}"
           ],
           "loop": [
-            "if (scanPN532Tag() == PN532_OK) {",
-            "  if (readPN532TagMemory(PN532_TARGET_SLOT, dataBuffer) == PN532_OK) {",
-            "    Serial.println(\"Tag read OK!\");",
-            "  }",
-            "  delay(1000);",
-            "}"
+            "// if (scanPN532Tag() == PN532_OK) { uint8_t type = getPN532TagType(); }"
           ]
         }
+      },
+      "example": {
+        "code": "#include <kcomp_pn532.h>\n\n#define TARGET_SLOT 4 // Safe user memory page\n\n// Gets written to the EEPROM. MUST be at least 16 bytes.\nuint8_t globalData[16] = \"Hello, K-Comp!!\";\n// Buffer for reading a Slot. MUST be at least 16 bytes.\nuint8_t dataBuffer[16];\n\nvoid setup() {\n  Serial.begin(115200);\n  while (!Serial);\n\n  if (!initPN532()) {\n    Serial.println(\"PN532 Error: Check wiring or 5V power!\");\n    while (1);\n  }\n  Serial.println(\"\\n--- MAIN MENU ---\");\n  Serial.println(\"[ r ] Read data from tag\");\n  Serial.println(\"[ w ] Write global data to tag\");\n}\n\nvoid loop() {\n  if (Serial.available() > 0) {\n    char command = Serial.read();\n    while (Serial.available() > 0) { Serial.read(); delay(2); } // Purge buffer\n\n    if (command == 'r' || command == 'R') {\n      Serial.println(\"\\n>> READ MODE: Place tag on sensor...\");\n      while (scanPN532Tag() != PN532_OK) { delay(100); }\n      if (readPN532TagMemory(TARGET_SLOT, dataBuffer) == PN532_OK) {\n        Serial.print(\">> Data in Slot 4: [ \");\n        for (int i = 0; i < 16; i++) Serial.print((char)dataBuffer[i]);\n        Serial.println(\" ]\");\n      } else {\n        Serial.println(\">> [!] Read Failed.\");\n      }\n      delay(2000);\n    }\n    else if (command == 'w' || command == 'W') {\n      Serial.println(\"\\n>> WRITE MODE: Place tag on sensor...\");\n      while (scanPN532Tag() != PN532_OK) { delay(100); }\n      if (writePN532TagMemory(TARGET_SLOT, globalData) == PN532_OK) {\n        Serial.println(\">> [SUCCESS] Data burned to tag.\");\n      } else {\n        Serial.println(\">> [!] Write Failed.\");\n      }\n      delay(2000);\n    }\n  }\n}\n",
+        "sourceFile": "docs/modules/pn532/en.md",
+        "ciCompiled": true
       },
       "docRef": {
         "slug": "pn532",

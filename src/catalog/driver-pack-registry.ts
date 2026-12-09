@@ -257,10 +257,14 @@ export function getLocalizedDriverEntry(
     ...locEntry,
     title: locEntry.title || enEntry.title,
     summary: locEntry.summary || enEntry.summary,
+    intro: locEntry.intro ?? enEntry.intro,
     cardinalityNote: locEntry.cardinalityNote ?? enEntry.cardinalityNote,
     loopHint: locEntry.loopHint ?? enEntry.loopHint,
     apiDocs: { ...enEntry.apiDocs, ...locEntry.apiDocs },
     pitfalls: locEntry.pitfalls ?? enEntry.pitfalls,
+    sections: locEntry.sections ?? enEntry.sections,
+    exampleTitle: locEntry.exampleTitle ?? enEntry.exampleTitle,
+    exampleNote: locEntry.exampleNote ?? enEntry.exampleNote,
     guideHtml: locEntry.guideHtml || enEntry.guideHtml,
     labTasksHtml: locEntry.labTasksHtml || enEntry.labTasksHtml
   };

@@ -58,7 +58,7 @@ function hasUniqueStrings(arr: unknown): arr is string[] {
   return true;
 }
 
-function checkSanitizedHtml(html: unknown, path: string, errors: string[]): void {
+function checkSanitizedHtml(html: unknown, path: string, errors: string[], forbidSvg = false): void {
   if (html === undefined) return;
   if (typeof html !== 'string') {
     errors.push(`${path}: must be a string`);
@@ -67,8 +67,54 @@ function checkSanitizedHtml(html: unknown, path: string, errors: string[]): void
   if (UNSAFE_HTML_RE.test(html)) {
     errors.push(`${path}: contains unsafe HTML construct or SVG <filter>`);
   }
+  if (forbidSvg && (/<svg\b/i.test(html) || html.includes('kcomp-signal-flow'))) {
+    errors.push(`${path}: embedded SVG or static PDF signal-flow wrapper is forbidden`);
+  }
   if (FORBIDDEN_TERM_RE.test(html)) {
     errors.push(`${path}: contains policy-forbidden term`);
+  }
+}
+
+function checkDocSections(sections: unknown, path: string, errors: string[]): void {
+  if (sections === undefined) return;
+  if (!Array.isArray(sections)) {
+    errors.push(`${path}: must be an array`);
+    return;
+  }
+  for (let i = 0; i < sections.length; i++) {
+    const sec = sections[i];
+    const sp = `${path}[${i}]`;
+    if (!isRecord(sec)) {
+      errors.push(`${sp}: must be an object`);
+      continue;
+    }
+    if (sec.id !== undefined && (!isNonEmptyString(sec.id) || !DRIVER_ID_RE.test(sec.id))) {
+      errors.push(`${sp}.id: invalid identifier`);
+    }
+    if (!isNonEmptyString(sec.title)) errors.push(`${sp}.title: required`);
+    else if (FORBIDDEN_TERM_RE.test(sec.title)) errors.push(`${sp}.title: policy-forbidden term`);
+    if (!isNonEmptyString(sec.bodyHtml)) errors.push(`${sp}.bodyHtml: required`);
+    else checkSanitizedHtml(sec.bodyHtml, `${sp}.bodyHtml`, errors, true);
+  }
+}
+
+function checkFactItems(facts: unknown, path: string, errors: string[]): void {
+  if (facts === undefined) return;
+  if (!Array.isArray(facts)) {
+    errors.push(`${path}: must be an array`);
+    return;
+  }
+  for (let i = 0; i < facts.length; i++) {
+    const f = facts[i];
+    const fp = `${path}[${i}]`;
+    if (!isRecord(f)) {
+      errors.push(`${fp}: must be an object`);
+      continue;
+    }
+    if (!isNonEmptyString(f.label)) errors.push(`${fp}.label: required`);
+    else if (FORBIDDEN_TERM_RE.test(f.label)) errors.push(`${fp}.label: policy-forbidden term`);
+    if (!isNonEmptyString(f.value)) errors.push(`${fp}.value: required`);
+    else if (FORBIDDEN_TERM_RE.test(f.value)) errors.push(`${fp}.value: policy-forbidden term`);
   }
 }
 
@@ -250,6 +296,24 @@ export function validateDriverPackCore(
         }
       }
     }
+
+    if (d.example !== undefined) {
+      if (!isRecord(d.example)) {
+        errors.push(`${dLabel}.example: must be an object`);
+      } else {
+        if (!isNonEmptyString(d.example.code)) {
+          errors.push(`${dLabel}.example.code: required non-empty string`);
+        } else if (FORBIDDEN_TERM_RE.test(d.example.code)) {
+          errors.push(`${dLabel}.example.code: contains policy-forbidden term`);
+        }
+        if (d.example.sourceFile !== undefined && !isNonEmptyString(d.example.sourceFile)) {
+          errors.push(`${dLabel}.example.sourceFile: must be a non-empty string`);
+        }
+        if (d.example.ciCompiled !== undefined && typeof d.example.ciCompiled !== 'boolean') {
+          errors.push(`${dLabel}.example.ciCompiled: must be a boolean`);
+        }
+      }
+    }
   }
 
   if (options.requireInternalDepends) {
@@ -307,8 +371,21 @@ export function validateDriverPackL10n(
           errors.push(`${gp}: must be an object`);
           continue;
         }
+        if (guide.summary !== undefined) {
+          if (!isNonEmptyString(guide.summary)) errors.push(`${gp}.summary: must be a non-empty string`);
+          else if (FORBIDDEN_TERM_RE.test(guide.summary)) errors.push(`${gp}.summary: policy-forbidden term`);
+        }
+        if (guide.ideas !== undefined) {
+          if (!Array.isArray(guide.ideas) || !guide.ideas.every(isNonEmptyString)) {
+            errors.push(`${gp}.ideas: must be an array of non-empty strings`);
+          } else if (guide.ideas.some((it) => FORBIDDEN_TERM_RE.test(it))) {
+            errors.push(`${gp}.ideas: policy-forbidden term`);
+          }
+        }
         if (!isNonEmptyString(guide.electrical)) errors.push(`${gp}.electrical: required`);
         else if (FORBIDDEN_TERM_RE.test(guide.electrical)) errors.push(`${gp}.electrical: policy-forbidden term`);
+        checkDocSections(guide.electricalSections, `${gp}.electricalSections`, errors);
+        checkFactItems(guide.facts, `${gp}.facts`, errors);
         if (typeof guide.flowDir !== 'string' || !VALID_FLOW_DIRS.has(guide.flowDir)) {
           errors.push(`${gp}.flowDir: expected in, out, or bi`);
         }
@@ -338,6 +415,19 @@ export function validateDriverPackL10n(
     else if (FORBIDDEN_TERM_RE.test(entry.title)) errors.push(`${dp}.title: policy-forbidden term`);
     if (!isNonEmptyString(entry.summary)) errors.push(`${dp}.summary: required`);
     else if (FORBIDDEN_TERM_RE.test(entry.summary)) errors.push(`${dp}.summary: policy-forbidden term`);
+    if (entry.intro !== undefined) {
+      if (!isNonEmptyString(entry.intro)) errors.push(`${dp}.intro: must be a non-empty string`);
+      else if (FORBIDDEN_TERM_RE.test(entry.intro)) errors.push(`${dp}.intro: policy-forbidden term`);
+    }
+    if (entry.exampleTitle !== undefined) {
+      if (!isNonEmptyString(entry.exampleTitle)) errors.push(`${dp}.exampleTitle: must be a non-empty string`);
+      else if (FORBIDDEN_TERM_RE.test(entry.exampleTitle)) errors.push(`${dp}.exampleTitle: policy-forbidden term`);
+    }
+    if (entry.exampleNote !== undefined) {
+      if (!isNonEmptyString(entry.exampleNote)) errors.push(`${dp}.exampleNote: must be a non-empty string`);
+      else if (FORBIDDEN_TERM_RE.test(entry.exampleNote)) errors.push(`${dp}.exampleNote: policy-forbidden term`);
+    }
+    checkDocSections(entry.sections, `${dp}.sections`, errors);
 
     if (!isRecord(entry.apiDocs)) {
       errors.push(`${dp}.apiDocs: must be an object`);

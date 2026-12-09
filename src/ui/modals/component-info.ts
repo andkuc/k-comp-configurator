@@ -336,8 +336,9 @@ export function openComponentInfo(compId: string): void {
   ].filter(Boolean).join('');
   $('#infoModalBadges').innerHTML = badges;
 
-  const ideasHtml = (info.ideas && info.ideas.length)
-    ? `<div class="info-ideas">${info.ideas.map((id: string) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
+  const ideasList = physicsGuide?.ideas?.length ? physicsGuide.ideas : (info.ideas || []);
+  const ideasHtml = ideasList.length
+    ? `<div class="info-ideas">${ideasList.map((id: string) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
     : '';
 
   const elecText = guide && guide.electrical ? (guide.electrical[lang] || guide.electrical.en || '') : '';
@@ -375,7 +376,8 @@ export function openComponentInfo(compId: string): void {
     }
   }
 
-  const packIncs = activeDriver?.codeTemplates?.default?.includes || activeDriver?.codeTemplates?.default?.imports || [];
+  const packTpl = activeDriver?.codeTemplates?.[def.id] || activeDriver?.codeTemplates?.default;
+  const packIncs = packTpl?.includes || packTpl?.imports || [];
   const incs = packIncs.length
     ? packIncs
     : (activeDriver
@@ -440,7 +442,7 @@ export function openComponentInfo(compId: string): void {
     ${unified.librarySectionHtml}`;
 
   bodyEl.scrollTop = 0;
-  bindUnifiedInfoSectionEvents(bodyEl, def.id, libText, unified.parsedDriver.examplePlainCode);
+  bindUnifiedInfoSectionEvents(bodyEl, def.id, libText, unified.examplePlainCode);
 
   state.openInfoCompId = def.id;
   updateInfoModalDocLink(def);

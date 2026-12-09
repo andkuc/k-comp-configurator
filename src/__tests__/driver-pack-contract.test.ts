@@ -657,12 +657,18 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
     expect(startBtn?.loopContract.updateFn).toBe('updateButtonStart()');
     expect(startBtn?.loopContract.maxPeriodMs).toBe(20);
 
-    // Lazy locale load + Layer-1 physics extraction + localized PDF path resolution
+    // Lazy locale load + structured Layer-1 physics + standalone DriverSpec.example + localized PDF link
     const deL10n = await loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, 'de');
     expect(deL10n?.locale).toBe('de');
     const physDe = getCachedPhysicsGuide('bmp280', 'de');
     expect(physDe?.flow[physDe.flow.length - 1]).toBe('MCU');
-    expect(physDe?.guideHtml).toContain('kcomp-physics-guide');
+    expect(physDe?.guideHtml).toBeUndefined();
+    expect((physDe?.summary || '').length).toBeGreaterThan(20);
+    expect(physDe?.electricalSections?.length).toBeGreaterThanOrEqual(1);
+    expect(physDe?.facts?.length).toBeGreaterThanOrEqual(2);
+    expect(physDe?.ideas?.length).toBeGreaterThanOrEqual(2);
+    expect(bmp?.example?.code).toContain('#include <kcomp_bmp280.h>');
+    expect(bmp?.example?.ciCompiled).toBe(true);
 
     const pdfDe = resolveDriverPdfLink(KCOMP_AVR_V2_PACK, bmp!, 'de');
     expect(pdfDe?.filename).toBe('bmp280.de.pdf');
@@ -973,5 +979,56 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
     } finally {
       setLocale('en', false);
     }
+  });
+
+  it('emits code directly from DriverPack.codeTemplates (onboard OLED full/paged, MQ variants, SG90 slots, dual TB6612FNG) and validates structured docs (#45)', async () => {
+    setupLiveBoardEnv('kcomp-v2', 'kcomp-avr');
+    state.onboard.onboard_oled = true;
+    state.oledPaged = false;
+    await addComponent('mq2', { skipUndo: true });
+    await addComponent('sg90-360', { skipUndo: true });
+    await addComponent('tb6612fng', { skipUndo: true });
+    await addComponent('tb6612fng', { skipUndo: true });
+
+    const fullCode = buildSketchModel(computeDipStates()).plainText;
+    expect(fullCode).toContain('#include <kcomp_oled.h>');
+    expect(fullCode).toContain('CRITICAL ERROR: OLED init failed!');
+    expect(fullCode).toContain('initMQSensor(MQ2_PIN, MQ_SENSOR_MQ2);');
+    expect(fullCode).toContain('initServo(0, SERVO360_PIN, SERVO_TYPE_360);');
+    expect(fullCode).toContain('if (!initMotorI2C(0x30, 0x2F))');
+    expect(fullCode).toContain('updateMotors();');
+
+    state.oledPaged = true;
+    const pagedCode = buildSketchModel(computeDipStates()).plainText;
+    expect(pagedCode).toContain('#include <kcomp_oled_paged.h>');
+    expect(pagedCode).toContain('CRITICAL ERROR: OLED (paged) init failed!');
+
+    // Validator rejects embedded SVG in structured electricalSections and forbidden terms in DriverSpec.example.code
+    const badExampleCore = {
+      ...KCOMP_AVR_V2_PILOT_CORE,
+      drivers: KCOMP_AVR_V2_PILOT_CORE.drivers.map((d) =>
+        d.driverId === 'bmp280' ? { ...d, example: { code: '// Tested on Arduino Uno\nvoid setup(){}\nvoid loop(){}' } } : d
+      )
+    };
+    const exRes = validateDriverPackCore(badExampleCore);
+    expect(exRes.valid).toBe(false);
+    expect(exRes.errors.some((e) => e.includes('example.code') && e.includes('forbidden'))).toBe(true);
+
+    const badSvgL10n = {
+      ...makePilotL10n('en'),
+      physics: {
+        bmp280: {
+          electrical: '3.3V/5V I2C',
+          flowDir: 'in',
+          flow: ['Air', 'MCU'],
+          electricalSections: [
+            { id: 'electrical', title: 'Electrical', bodyHtml: '<div class="kcomp-signal-flow"><svg></svg></div>' }
+          ]
+        }
+      }
+    };
+    const svgRes = validateDriverPackL10n(badSvgL10n, KCOMP_AVR_V2_PILOT_CORE);
+    expect(svgRes.valid).toBe(false);
+    expect(svgRes.errors.some((e) => e.includes('electricalSections[0].bodyHtml') && e.includes('SVG'))).toBe(true);
   });
 });

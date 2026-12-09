@@ -349,6 +349,7 @@
     "codeTemplate": {
       "type": "object",
       "additionalProperties": false,
+      "description": "Parameterized configurator initialization template (fail-fast setup, non-blocking loop hints, {{PIN_*}}, {{SUFFIX}}, {{SERVO_SLOT}}, {{I2C_ADDR}} placeholders).",
       "properties": {
         "includes": { "type": "array", "items": { "type": "string" } },
         "imports": { "type": "array", "items": { "type": "string" } },
@@ -357,6 +358,25 @@
         "setup": { "type": "array", "items": { "type": "string" } },
         "loop": { "type": "array", "items": { "type": "string" } },
         "helpers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exampleSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "description": "Standalone minimal runnable example sketch for documentation modals and RAG export (kept strictly separate from configurator codeTemplates).",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceFile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ciCompiled": {
+          "type": "boolean"
+        }
       }
     },
     "docRef": {
@@ -445,6 +465,7 @@
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/codeTemplate" }
         },
+        "example": { "$ref": "#/$defs/exampleSpec" },
         "docRef": { "$ref": "#/$defs/docRef" }
       }
     }

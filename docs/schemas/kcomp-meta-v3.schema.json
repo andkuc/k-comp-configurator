@@ -195,6 +195,7 @@
     },
     "codeTemplates": {
       "type": "object",
+      "description": "Parameterized configurator initialization templates keyed by 'default', '<compId>', or variant (e.g. 'dual').",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -207,6 +208,17 @@
           "loop": { "type": "array", "items": { "type": "string" } },
           "helpers": { "type": "array", "items": { "type": "string" } }
         }
+      }
+    },
+    "example": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "description": "Standalone CI-compiled minimal example sketch (strictly separate from configurator codeTemplates).",
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "sourceFile": { "type": "string", "minLength": 1 },
+        "ciCompiled": { "type": "boolean" }
       }
     },
     "i18n": {
@@ -229,8 +241,11 @@
       "properties": {
         "title": { "type": "string", "minLength": 1 },
         "summary": { "type": "string", "minLength": 1 },
+        "intro": { "type": "string", "minLength": 1 },
         "cardinalityNote": { "type": "string" },
         "loopHint": { "type": "string" },
+        "exampleTitle": { "type": "string", "minLength": 1 },
+        "exampleNote": { "type": "string", "minLength": 1 },
         "apiDocs": {
           "type": "object",
           "additionalProperties": {

@@ -107,6 +107,12 @@ export interface DriverCodeTemplate {
   readonly helpers?: ReadonlyArray<string>;
 }
 
+export interface DriverExampleSpec {
+  readonly code: string;
+  readonly sourceFile?: string;
+  readonly ciCompiled?: boolean;
+}
+
 export interface DriverDocRef {
   readonly slug: string;
   readonly pdfPath?: string;
@@ -131,6 +137,7 @@ export interface DriverSpec {
   readonly depends: ReadonlyArray<string>;
   readonly api: DriverApiSpec;
   readonly codeTemplates?: Readonly<Record<string, DriverCodeTemplate>>;
+  readonly example?: DriverExampleSpec;
   readonly docRef?: DriverDocRef;
 }
 
@@ -156,8 +163,23 @@ export interface LocalizedPitfall {
   readonly text: string;
 }
 
+export interface LocalizedDocSection {
+  readonly id?: string;
+  readonly title: string;
+  readonly bodyHtml: string;
+}
+
+export interface LocalizedFactItem {
+  readonly label: string;
+  readonly value: string;
+}
+
 export interface LocalizedPhysicsGuide {
+  readonly summary?: string;
+  readonly ideas?: ReadonlyArray<string>;
   readonly electrical: string;
+  readonly electricalSections?: ReadonlyArray<LocalizedDocSection>;
+  readonly facts?: ReadonlyArray<LocalizedFactItem>;
   readonly flowDir: SignalFlowDirection;
   readonly flow: ReadonlyArray<string>;
   readonly flowNote?: string;
@@ -174,10 +196,14 @@ export interface LocalizedApiFnDoc {
 export interface LocalizedDriverEntry {
   readonly title: string;
   readonly summary: string;
+  readonly intro?: string;
   readonly cardinalityNote?: string;
   readonly loopHint?: string;
   readonly apiDocs: Readonly<Record<string, LocalizedApiFnDoc>>;
   readonly pitfalls: ReadonlyArray<LocalizedPitfall>;
+  readonly sections?: ReadonlyArray<LocalizedDocSection>;
+  readonly exampleTitle?: string;
+  readonly exampleNote?: string;
   readonly guideHtml?: string;
   readonly labTasksHtml?: string;
 }

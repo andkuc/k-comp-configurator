@@ -260,32 +260,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "sramPaged": 136,
       "modeToggle": true,
       "dip": null,
-      "codeFull": {
-        "includes": [
-          "#include <kcomp_oled.h>"
-        ],
-        "setup": [
-          "if (!initDisplay()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: OLED init failed!\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": []
-      },
-      "codePaged": {
-        "includes": [
-          "#include <kcomp_oled_paged.h>"
-        ],
-        "setup": [
-          "if (!initDisplay()) {",
-          "  Serial.println(F(\"CRITICAL ERROR: OLED (paged) init failed!\"));",
-          "  while (1);",
-          "}"
-        ],
-        "loop": [
-          "// Use paged draw loop to save ~894 B SRAM"
-        ]
-      },
       "shortName": "OLED",
       "accent": "#38bdf8",
       "currentMa": 20,
@@ -299,17 +273,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "hardwired": true,
       "sram": 0,
       "dip": null,
-      "code": {
-        "includes": [
-          "#include <kcomp_joystick.h>"
-        ],
-        "setup": [
-          "initJoystick();"
-        ],
-        "loop": [
-          "// int x = getJoystickXValue(); int y = getJoystickYValue();"
-        ]
-      },
       "shortName": "Joystick",
       "accent": "#34d399",
       "currentMa": 5,
@@ -333,15 +296,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "dip": 2,
       "sram": 0,
-      "code": {
-        "includes": [
-          "#include <kcomp_led.h>"
-        ],
-        "setup": [
-          "initLed();"
-        ],
-        "loop": []
-      },
       "shortName": "Red LED",
       "accent": "#ef4444",
       "currentMa": 15,
@@ -359,17 +313,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "dip": 3,
       "sram": 0,
-      "code": {
-        "includes": [
-          "#include <kcomp_potentiometer.h>"
-        ],
-        "setup": [
-          "initPotentiometer();"
-        ],
-        "loop": [
-          "// uint8_t val = getPotentiometerValue(); // 0..100%"
-        ]
-      },
       "shortName": "Pot",
       "accent": "#fbbf24",
       "currentMa": 2,
@@ -387,17 +330,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "dip": 4,
       "sram": 26,
-      "code": {
-        "includes": [
-          "#include <kcomp_button_start.h>"
-        ],
-        "setup": [
-          "initButtonStart();"
-        ],
-        "loop": [
-          "updateButtonStart();"
-        ]
-      },
       "shortName": "START",
       "accent": "#22c55e",
       "currentMa": 1,
@@ -415,17 +347,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "dip": 5,
       "sram": 26,
-      "code": {
-        "includes": [
-          "#include <kcomp_button_select.h>"
-        ],
-        "setup": [
-          "initButtonSelect();"
-        ],
-        "loop": [
-          "updateButtonSelect();"
-        ]
-      },
       "shortName": "SELECT",
       "accent": "#0ea5e9",
       "currentMa": 1,
@@ -443,17 +364,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "dip": 6,
       "sram": 16,
-      "code": {
-        "includes": [
-          "#include <kcomp_buzzer.h>"
-        ],
-        "setup": [
-          "initBuzzer();"
-        ],
-        "loop": [
-          "updateBuzzer();"
-        ]
-      },
       "shortName": "Buzzer",
       "accent": "#facc15",
       "currentMa": 25,
@@ -471,17 +381,6 @@ export const KCOMP_V2_BOARD: BoardProfile = {
       "defaultEnabled": true,
       "dip": null,
       "sram": 0,
-      "code": {
-        "includes": [
-          "#include <kcomp_distance.h>"
-        ],
-        "setup": [
-          "initDistanceSensor();"
-        ],
-        "loop": [
-          "// int16_t distMM = getDistanceMM();"
-        ]
-      },
       "shortName": "Distance",
       "accent": "#38bdf8",
       "currentMa": 15,

@@ -1,19 +1,20 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Shared Unified Info Modal Section Renderers (Hardware/Physics, Signal Flow, Collapsible Pitfalls, Unified Library & API)
+// Shared Unified Info Modal Section Renderers (Structured Physics, Signal Flow, Pitfalls, Library, API & Example)
 
-import {
-  mergeInfoPitfalls,
-  parseDriverGuideHtml,
-  parsePhysicsGuideHtml,
-  type DocHtmlSection,
-  type MergedInfoPitfall,
-  type ParsedDriverGuide,
-  type ParsedPhysicsGuide
-} from '../../core/doc-sections';
+import { highlightCppCode } from '../../core/codegen/cpp-highlighter';
+import { mergeInfoPitfalls, type MergedInfoPitfall } from '../../core/doc-sections';
 import { escapeHtml } from '../../core/state';
 import { t } from '../../i18n/index';
-import type { DriverPackCore, DriverSpec, LocalizedDriverEntry, LocalizedPhysicsGuide, SignalFlowDirection } from '../../types';
+import type {
+  DriverPackCore,
+  DriverSpec,
+  LocalizedDocSection,
+  LocalizedDriverEntry,
+  LocalizedFactItem,
+  LocalizedPhysicsGuide,
+  SignalFlowDirection
+} from '../../types';
 import { bindComponentApiCardEvents, buildComponentApiCardHtml } from '../api-browser';
 import { showToast } from '../dom-utils';
 
@@ -48,8 +49,7 @@ export interface UnifiedInfoSectionsOutput {
   factsAndFlowHtml: string;
   pitfallsHtml: string;
   librarySectionHtml: string;
-  parsedPhysics: ParsedPhysicsGuide;
-  parsedDriver: ParsedDriverGuide;
+  examplePlainCode: string;
   pitfalls: MergedInfoPitfall[];
 }
 
@@ -77,11 +77,14 @@ function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): string {
     </div>`;
 }
 
-function renderElectricalBlockHtml(sections: DocHtmlSection[], fallbackText: string): string {
-  if (sections.length) {
+function renderElectricalBlockHtml(
+  sections: ReadonlyArray<LocalizedDocSection> | undefined,
+  fallbackText: string
+): string {
+  if (sections && sections.length) {
     const blocks = sections.map((sec) => `
       <div class="info-elec-subsection">
-        <h3>${sec.titleHtml}</h3>
+        <h3>${escapeHtml(sec.title)}</h3>
         <div class="info-doc-fragment">${sec.bodyHtml}</div>
       </div>`).join('');
     return `<div class="info-section info-elec-box">${blocks}</div>`;
@@ -94,7 +97,7 @@ function renderElectricalBlockHtml(sections: DocHtmlSection[], fallbackText: str
     </div>`;
 }
 
-function buildFallbackFactsHtml(items: HardwareFactItem[] | undefined): string {
+function buildFactsListHtml(items: ReadonlyArray<LocalizedFactItem | HardwareFactItem> | undefined): string {
   if (!items || !items.length) return '';
   const lis = items
     .filter((f) => f.label && f.value)
@@ -104,11 +107,11 @@ function buildFallbackFactsHtml(items: HardwareFactItem[] | undefined): string {
 }
 
 function renderFactsAndFlowHtml(
-  parsedPhysics: ParsedPhysicsGuide,
+  structuredFacts: ReadonlyArray<LocalizedFactItem> | undefined,
   fallbackFacts: HardwareFactItem[] | undefined,
   signalFlow: SignalFlowSpec | null
 ): string {
-  const factsHtml = parsedPhysics.factsHtml || buildFallbackFactsHtml(fallbackFacts);
+  const factsHtml = buildFactsListHtml(structuredFacts) || buildFactsListHtml(fallbackFacts);
   const flowHtml = buildSignalFlowChainHtml(signalFlow);
   if (!factsHtml && !flowHtml) return '';
 
@@ -116,10 +119,9 @@ function renderFactsAndFlowHtml(
     return `<div class="info-section info-flow-card">${flowHtml}</div>`;
   }
 
-  const titleHtml = parsedPhysics.factsTitleHtml || escapeHtml(t('info.hardwareFactsTitle'));
   return `
     <div class="info-section info-facts-card">
-      <h3>📋 ${titleHtml}</h3>
+      <h3>📋 ${escapeHtml(t('info.hardwareFactsTitle'))}</h3>
       <div class="info-doc-fragment info-facts-list">${factsHtml}</div>
       ${flowHtml}
     </div>`;
@@ -151,15 +153,16 @@ function renderPitfallsDetailsHtml(pitfalls: MergedInfoPitfall[]): string {
 
 function renderUnifiedLibrarySectionHtml(
   input: UnifiedInfoSectionsInput,
-  parsedDriver: ParsedDriverGuide
+  examplePlainCode: string
 ): string {
   const sectionTitle = input.driverPack && input.activeDriver
     ? `${t('info.driverPackSection')} (${input.driverPack.packId})`
     : t('info.libApiSection');
 
-  const introHtml = parsedDriver.introHtml
-    ? `<div class="info-doc-fragment info-driver-intro">${parsedDriver.introHtml}</div>`
-    : (input.driverL10n?.summary ? `<p class="info-connect-summary">${escapeHtml(input.driverL10n.summary)}</p>` : '');
+  const introText = input.driverL10n?.intro || input.driverL10n?.summary || '';
+  const introHtml = introText
+    ? `<p class="info-connect-summary info-driver-intro">${escapeHtml(introText)}</p>`
+    : '';
 
   const metaHints: string[] = [];
   if (input.driverL10n?.cardinalityNote) {
@@ -171,23 +174,29 @@ function renderUnifiedLibrarySectionHtml(
 
   const apiCardHtml = buildComponentApiCardHtml(input.compKey);
 
-  const extraRefsHtml = parsedDriver.extraSections.map((sec) => `
+  const extraRefsHtml = (input.driverL10n?.sections || []).map((sec) => `
     <div class="info-driver-ref-block">
-      <h4>${sec.titleHtml}</h4>
+      <h4>${escapeHtml(sec.title)}</h4>
       <div class="info-doc-fragment">${sec.bodyHtml}</div>
     </div>`).join('');
 
-  const exampleTitleHtml = parsedDriver.exampleTitleHtml || `📝 ${escapeHtml(t('info.exampleShow'))}`;
-  const exampleHtml = parsedDriver.exampleHtml ? `
+  const exampleTitleHtml = input.driverL10n?.exampleTitle
+    ? escapeHtml(input.driverL10n.exampleTitle)
+    : `📝 ${escapeHtml(t('info.exampleShow'))}`;
+  const exampleNoteHtml = input.driverL10n?.exampleNote
+    ? `<p>${escapeHtml(input.driverL10n.exampleNote)}</p>`
+    : '';
+  const exampleHtml = examplePlainCode ? `
     <details class="info-example-details">
       <summary class="info-details-summary">
         <span class="info-details-caret" aria-hidden="true">▸</span>
         <span class="info-details-title">${exampleTitleHtml}</span>
-        ${parsedDriver.examplePlainCode
-          ? `<button id="btnInfoCopyExample" class="btn btn-ghost btn-sm info-copy-btn info-example-copy-btn" type="button">${escapeHtml(t('info.copyExample'))}</button>`
-          : ''}
+        <button id="btnInfoCopyExample" class="btn btn-ghost btn-sm info-copy-btn info-example-copy-btn" type="button">${escapeHtml(t('info.copyExample'))}</button>
       </summary>
-      <div class="info-doc-fragment info-example-body">${parsedDriver.exampleHtml}</div>
+      <div class="info-doc-fragment info-example-body">
+        ${exampleNoteHtml}
+        <pre><code class="language-cpp">${highlightCppCode(examplePlainCode)}</code></pre>
+      </div>
     </details>` : '';
 
   return `
@@ -206,22 +215,23 @@ function renderUnifiedLibrarySectionHtml(
 }
 
 export function buildUnifiedInfoSections(input: UnifiedInfoSectionsInput): UnifiedInfoSectionsOutput {
-  const parsedPhysics = parsePhysicsGuideHtml(input.physicsGuide?.guideHtml);
-  const parsedDriver = parseDriverGuideHtml(input.driverL10n?.guideHtml);
   const pitfalls = mergeInfoPitfalls(
     input.physicsGuide?.hardwarePitfalls,
     input.driverL10n?.pitfalls,
     input.legacyTips
   );
+  const examplePlainCode = (input.activeDriver?.example?.code || '').trim();
+  const heroIntroHtml = input.physicsGuide?.summary
+    ? `<p>${escapeHtml(input.physicsGuide.summary)}</p>`
+    : '';
 
   return {
-    heroIntroHtml: parsedPhysics.introHtml,
-    electricalHtml: renderElectricalBlockHtml(parsedPhysics.electricalSections, input.fallbackElectricalText),
-    factsAndFlowHtml: renderFactsAndFlowHtml(parsedPhysics, input.fallbackFacts, input.signalFlow),
+    heroIntroHtml,
+    electricalHtml: renderElectricalBlockHtml(input.physicsGuide?.electricalSections, input.fallbackElectricalText),
+    factsAndFlowHtml: renderFactsAndFlowHtml(input.physicsGuide?.facts, input.fallbackFacts, input.signalFlow),
     pitfallsHtml: renderPitfallsDetailsHtml(pitfalls),
-    librarySectionHtml: renderUnifiedLibrarySectionHtml(input, parsedDriver),
-    parsedPhysics,
-    parsedDriver,
+    librarySectionHtml: renderUnifiedLibrarySectionHtml(input, examplePlainCode),
+    examplePlainCode,
     pitfalls
   };
 }

@@ -12,20 +12,20 @@ Good student module docs answer four questions quickly without walls of text:
 
 Pin tables, voltage/current specs, board warnings, and API reference cards are derived automatically from structured data — do not duplicate them in prose.
 
-## Current Workflow (Before `#45`–`#46` Consolidation)
+## Current Workflow (After `#45`, Before `#46` Hardware-Catalog Migration)
 
 1. Check where a module's docs currently live:
    ```bash
    npm run pack:inspect -- <moduleId> --lang=en
    ```
 2. **If covered by `kcomp-avr-v2` (34 external + K-Comp onboard modules):**
-   - Edit the source Markdown/metadata in `andkuc/k-comp-next`.
-   - Rebuild the pack in `k-comp-next` and pull it into the configurator via [`sync-driver-pack.md`](./sync-driver-pack.md).
+   - Edit the source Markdown/metadata in `andkuc/k-comp-next` (`docs/modules/<slug>/{en,de,sq}.md` + `avr/libraries/kcomp_*/kcomp.meta.json`).
+   - Rebuild the pack in `k-comp-next` (structured `pack-l10n` fields + CI-compiled `DriverSpec.example` + parameterized `codeTemplates`) and pull it into the configurator via [`sync-driver-pack.md`](./sync-driver-pack.md).
 3. **If not in `kcomp-avr-v2` (non-pack fallback modules):**
    - Edit the entry in `src/catalog/component-guide-data.ts` (physics guide) and/or `src/catalog/library-api-data.ts` (portable API), plus short card labels in `src/catalog/components.json` / `src/i18n/{de,sq}-components.ts`.
 4. Run `npm run check` to verify full-catalog info-modal parity across EN/DE/SQ.
 
-## Target Workflow (After `#45`–`#46` — EN-First + `guide.<lang>.md`)
+## Target Workflow (After `#46` — EN-First + `guide.<lang>.md`)
 
 Once `#46` migrates the hardware catalog to `catalog/modules/<id>/`:
 1. Edit **only English** in `catalog/modules/<id>/guide.en.md` (clean YAML frontmatter + short Markdown body — comfortable in **Obsidian** or **VS Code**, or via the optional dev-only preview editor).

@@ -142,21 +142,29 @@ export function formatDriverDetail(core, driver, l10n, { full = false, includeHt
   if (ld) {
     lines.push(`L10N (${l10n.locale}): ${ld.title || driver.driverId}`);
     if (ld.summary) lines.push(`  Summary: ${ld.summary}`);
+    if (ld.intro) lines.push(`  Intro: ${ld.intro}`);
     if (ld.cardinalityNote) lines.push(`  CardinalityNote: ${ld.cardinalityNote}`);
     if (ld.loopHint) lines.push(`  LoopHint: ${ld.loopHint}`);
     const pitfalls = ld.pitfalls || [];
-    lines.push(`  Pitfalls: ${pitfalls.length} | guideHtml: ${(ld.guideHtml || '').length} chars | labTasksHtml: ${(ld.labTasksHtml || '').length} chars`);
+    const sections = ld.sections || [];
+    const exLines = driver.example?.code ? driver.example.code.trim().split('\n').length : 0;
+    lines.push(
+      `  Pitfalls: ${pitfalls.length} | Sections: ${sections.length}` +
+        ` | Example: ${exLines} lines${driver.example?.ciCompiled ? ' (CI-compiled)' : ''}`
+    );
     if (full && pitfalls.length > 0) {
       lines.push(`  Pitfall Details:`);
       for (const p of pitfalls) lines.push(`    - [${p.severity || 'info'}] ${p.text || p.title || JSON.stringify(p)}`);
     }
-    if (full && includeHtml) {
-      if (ld.guideHtml) lines.push(`  --- guideHtml ---\n${ld.guideHtml}`);
-      if (ld.labTasksHtml) lines.push(`  --- labTasksHtml ---\n${ld.labTasksHtml}`);
+    if (full && includeHtml && sections.length > 0) {
+      for (const sec of sections) {
+        lines.push(`  --- section: ${sec.id || sec.title} (${sec.title}) ---\n${sec.bodyHtml}`);
+      }
     }
   }
   if (full) {
     if (driver.codeTemplates) lines.push(`CodeTemplates:\n${JSON.stringify(driver.codeTemplates, null, 2)}`);
+    if (driver.example) lines.push(`Example (${driver.example.sourceFile || 'inline'}):\n${driver.example.code}`);
     if (driver.docRef) lines.push(`DocRef: ${JSON.stringify(driver.docRef)}`);
   }
   return lines.join('\n');
@@ -169,7 +177,7 @@ export function diffPackWithCatalog(core, root = DEFAULT_ROOT) {
 
   const VIRTUAL_COMPONENT_IDS = new Set(['oled_grid', 'oled_paged']);
   const sramMismatches = [];
-  const headerMismatches = [];
+  const duplicateCodeBlocks = [];
   const stricterCardinality = [];
   const unmappedInCatalog = [];
 
@@ -186,9 +194,8 @@ export function diffPackWithCatalog(core, root = DEFAULT_ROOT) {
       if (typeof packSram === 'number' && typeof comp.sram === 'number' && packSram !== comp.sram) {
         sramMismatches.push(`${compId} (${d.driverId}): catalog=${comp.sram}B vs pack=${packSram}B`);
       }
-      const compHeaders = comp.code?.headers || [];
-      if (d.entrypoint && compHeaders.length > 0 && !compHeaders.includes(d.entrypoint)) {
-        headerMismatches.push(`${compId} (${d.driverId}): catalog=[${compHeaders.join(',')}] missing ${d.entrypoint}`);
+      if (comp.code && Object.keys(comp.code).length > 0) {
+        duplicateCodeBlocks.push(`${compId} (${d.driverId}): stale components.json.code duplicates pack codeTemplates`);
       }
       const hwMax = comp.maxPerDesign;
       const drvMax = d.cardinality?.maxInstances;
@@ -202,15 +209,15 @@ export function diffPackWithCatalog(core, root = DEFAULT_ROOT) {
     `Catalog Diff (${core.packId} vs src/catalog/components.json):`,
     `  SRAM mismatches: ${sramMismatches.length}`,
     ...sramMismatches.map((s) => `    - ${s}`),
-    `  Header mismatches: ${headerMismatches.length}`,
-    ...headerMismatches.map((s) => `    - ${s}`),
+    `  Duplicate catalog code blocks: ${duplicateCodeBlocks.length}`,
+    ...duplicateCodeBlocks.map((s) => `    - ${s}`),
     `  Unmapped external componentIds: ${unmappedInCatalog.length}`,
     ...unmappedInCatalog.map((s) => `    - ${s}`),
     `  Driver-capped cardinality (Option B active): ${stricterCardinality.length}`,
     ...stricterCardinality.map((s) => `    - ${s}`)
   ];
   return {
-    ok: sramMismatches.length === 0 && headerMismatches.length === 0 && unmappedInCatalog.length === 0,
+    ok: sramMismatches.length === 0 && duplicateCodeBlocks.length === 0 && unmappedInCatalog.length === 0,
     text: lines.join('\n')
   };
 }
@@ -244,7 +251,7 @@ function main() {
       '  --diff-catalog               Compare pack-core.json against src/catalog/components.json',
       '  --pack=<id>                  Pack ID (default: kcomp-avr-v2)',
       '  --lang=<en|de|sq>            Locale for L10N fields (default: en)',
-      '  --full                       Include pitfalls, codeTemplates, docRef (add --html for guideHtml)'
+      '  --full                       Include pitfalls, codeTemplates, example, docRef (add --html for section bodyHtml)'
     ].join('\n'));
     return;
   }

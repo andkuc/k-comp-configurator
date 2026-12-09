@@ -280,7 +280,7 @@ export function openOnboardInfo(obId: string): boolean {
     canCopyLib
   });
 
-  const ideas = getOnboardIdeas(obId);
+  const ideas = physicsGuide?.ideas?.length ? physicsGuide.ideas : getOnboardIdeas(obId);
   const ideasHtml = ideas.length
     ? `<div class="info-ideas">${ideas.map((item) => `<span class="info-idea-chip">💡 ${escapeHtml(item)}</span>`).join('')}</div>`
     : '';
@@ -328,7 +328,7 @@ export function openOnboardInfo(obId: string): boolean {
   }
 
   bodyEl.scrollTop = 0;
-  bindUnifiedInfoSectionEvents(bodyEl, obId, libText, unified.parsedDriver.examplePlainCode);
+  bindUnifiedInfoSectionEvents(bodyEl, obId, libText, unified.examplePlainCode);
 
   state.openInfoCompId = obId;
   const docLink = $('#infoModalDocLink') as HTMLAnchorElement | null;

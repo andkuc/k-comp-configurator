@@ -62,14 +62,68 @@
         }
       }
     },
+    "docSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "bodyHtml"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bodyHtml": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "factItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "value"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "physicsGuide": {
       "type": "object",
       "additionalProperties": false,
       "required": ["electrical", "flow", "flowDir"],
       "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Concise 1-2 sentence overview of what the module does (structured replacement for guideHtml intro)."
+        },
+        "ideas": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Optional classroom project ideas (3 concise bullets)."
+        },
         "electrical": {
           "type": "string",
           "minLength": 1
+        },
+        "electricalSections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/docSection" },
+          "description": "Structured electrical/operating-principle subsections (zero H3 regex parsing)."
+        },
+        "facts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/factItem" },
+          "description": "Structured key-value hardware facts (replaces scraped Key Hardware Facts list and embedded PDF signal-flow SVG)."
         },
         "flowDir": {
           "type": "string",
@@ -89,7 +143,7 @@
         },
         "guideHtml": {
           "type": "string",
-          "description": "Sanitized Layer-1 HTML fragment built from the '## Hardware & Physics' Markdown section."
+          "description": "Transitional legacy HTML fragment; retired once structured fields are synced in #45."
         }
       }
     },
@@ -122,6 +176,11 @@
       "properties": {
         "title": { "type": "string", "minLength": 1 },
         "summary": { "type": "string", "minLength": 1 },
+        "intro": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional concise driver overview paragraph (structured replacement for guideHtml intro)."
+        },
         "cardinalityNote": { "type": "string" },
         "loopHint": { "type": "string" },
         "apiDocs": {
@@ -132,13 +191,28 @@
           "type": "array",
           "items": { "$ref": "#/$defs/pitfall" }
         },
+        "sections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/docSection" },
+          "description": "Structured value-add driver reference sections (e.g. Data Structure tables, Enums, Musical Notes) without Function Reference or Sample Program."
+        },
+        "exampleTitle": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional localized heading for the standalone DriverSpec.example sketch."
+        },
+        "exampleNote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional localized 1-sentence explanation shown above DriverSpec.example.code."
+        },
         "guideHtml": {
           "type": "string",
-          "description": "Sanitized Layer-3 HTML fragment built from the '## Driver & API' Markdown section."
+          "description": "Transitional legacy HTML fragment; retired once structured fields + DriverSpec.example are synced in #45."
         },
         "labTasksHtml": {
           "type": "string",
-          "description": "Sanitized Layer-3 HTML fragment built from the '## Lab Tasks' Markdown section."
+          "description": "Transitional legacy HTML fragment; retired in #45 (already hidden since #41)."
         }
       }
     }
