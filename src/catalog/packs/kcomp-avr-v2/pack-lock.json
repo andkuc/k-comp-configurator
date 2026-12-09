@@ -3,7 +3,7 @@
   "packId": "kcomp-avr-v2",
   "packVersion": "2.0.0",
   "sourceRepo": "https://github.com/andkuc/k-comp-next",
-  "sourceRef": "local:5be5665",
+  "sourceRef": "v2.0.0-rc5",
   "driverCount": 39,
   "locales": [
     "en",
