@@ -4,80 +4,83 @@
   "locale": "de",
   "dipSwitches": {
     "1": {
-      "name": "S1 Buzzer / ICSP-Trennung",
-      "shortName": "S1 Audio"
+      "name": "S1 Buzzer / Programmier-Trennung",
+      "shortName": "S1 Sound"
     }
   },
   "onboard": {
     "onboard_oled": {
-      "name": "0,96\" SSD1306 OLED (128x64, Pufferlos)",
+      "name": "0,96\" OLED-Display (128x64)",
       "shortName": "OLED",
       "info": {
-        "summary": "Pufferloses 0,96\" Monochrom-OLED (128x64, SSD1306) über O(1)-RAM Bit-Bang-I2C an PB3/PB4.",
+        "summary": "Dein Mini-Bildschirm mit 128 x 64 leuchtenden Bildpunkten, aufgeteilt in 8 einfache Textzeilen (Zeile 0 bis 7). Ideal für Texte, Punktestände, eigene Figuren und Fortschrittsbalken.",
         "ideas": [
-          "Retro-Arcade-Spiele (Snake, Tetris, Space Invaders)",
-          "MINT-Taschenrechner für Geometrie, Physik & Algebra",
-          "Periodensystem-Nachschlagewerk mit 118 Elementen"
+          "Persönliches Namensschild mit eigenem 8x8-Smiley oder Symbol",
+          "Klick-Zähler mit Fortschrittsbalken",
+          "Klassische Arcade-Spiele (Snake, Tetris, Brick Breaker, Space Invaders)"
         ],
-        "electrical": "Läuft direkt mit 3V aus der CR2032-Knopfzelle und schreibt Seiten (8 Pages x 128 Spalten) direkt ohne 1-KB-Framebuffer. SDA wird im 9. ACK-Takt auf Hi-Z geschaltet.",
+        "electrical": "Läuft direkt mit der 3V-Knopfzelle. Jeder helle Bildpunkt leuchtet selbst, während schwarze Punkte komplett aus bleiben und Batterie sparen. Weil der kleine Chip nur 512 Byte Arbeitsspeicher (RAM) hat, schickt die Bibliothek jede Zeile (0 bis 7) direkt über zwei Leitungen (PB3 SDA und PB4 SCL, Adresse 0x3C) ans Display, statt ein ganzes Bild im RAM zu speichern.",
         "tips": [
-          "Die Rev.-1.1-Platine nutzt die Pinbelegung GND-VCC-SCL-SDA am OLED-Steckplatz.",
-          "Konstante Texte und Sprites im PROGMEM ablegen, um im 512-Byte-SRAM-Budget zu bleiben."
+          "Die Zeilen reichen von 0 (oben) bis 7 (unten). Pro Zeile passen bis zu 21 Zeichen, Kleinbuchstaben werden automatisch groß dargestellt.",
+          "Wenn du eine größere Zahl mit einer kleineren überschreibst, nutze clearChars bei oledNumber(x, row, wert, 2), damit alte Ziffern sauber verschwinden.",
+          "In größeren Programmen schreibst du feste Texte mit F(\"TEXT\"), damit sie im Programmspeicher statt im knappen RAM liegen."
         ]
       }
     },
     "onboard_buttons": {
-      "name": "3-Tasten-Steuerung (LEFT, RIGHT, FIRE)",
+      "name": "3 Taster (LEFT, RIGHT, FIRE)",
       "shortName": "Taster",
       "info": {
-        "summary": "Drei taktile Arcade-Taster mit Entprellung, Kurzklick, Langdruck, Auto-Repeat und LEFT+RIGHT-Kombination.",
+        "summary": "Deine drei Spieltasten zum Steuern, Auswählen und Bestätigen. Die Bibliothek erkennt automatisch Halten, einzelnes Drücken, Kurzklick, Langdruck und Weiterzählen beim Gedrückthalten.",
         "ideas": [
-          "Links/Rechts-Steuerung mit Feuer-/Sprungtaste",
-          "Menüführung mit Kurzklick (OK) und Langdruck (Zurück)",
-          "Gleichzeitiges LEFT+RIGHT für Schnellabwurf oder Pause"
+          "Spielfigur nach links und rechts bewegen und mit FIRE springen oder schießen",
+          "Klick-Zähler oder Reaktionsspiel bauen",
+          "Durch Menüs blättern (kurz drücken = OK, lange halten = Zurück)"
         ],
-        "electrical": "LEFT (PB0) und RIGHT (PB2) arbeiten Active-HIGH mit 10-kOhm-Pull-downs. FIRE teilt sich den RESET-Pin (PB5/ADC0) über einen 10-kOhm/68-kOhm-Spannungsteiler (~892 ADC gedrückt), sodass kein ungewollter Reset ausgelöst wird.",
+        "electrical": "LEFT (PB0) und RIGHT (PB2) funktionieren wie einfache Lichtschalter: Wenn du drückst, liegen 3V am Pin an (ein). Lässt du los, zieht ein 10-kOhm-Widerstand den Pin wieder sauber auf 0V (aus). FIRE (PB5) nutzt einen schlauen Trick, weil sich der Pin seinen Anschluss mit dem Neustart-Eingang (RESET) teilt: Zwei Widerstände (10 kOhm und 68 kOhm) senken die Spannung beim Drücken nur leicht ab (von 3V auf ca. 2,6V). Der Chip misst diesen Unterschied zuverlässig – ohne neu zu starten.",
         "tips": [
-          "tabInputUpdate() regelmäßig in loop() (<= 20 ms) aufrufen, wenn die nicht-blockierende Event-API genutzt wird."
+          "Rufe btnUpdate() einmal pro loop()-Durchlauf auf, damit Tastendrücke sofort und zuverlässig erkannt werden.",
+          "Vermeide lange delay()-Pausen während der Tastenabfrage – sonst reagiert die Taste erst danach oder geht verloren."
         ]
       }
     },
     "onboard_buzzer": {
-      "name": "Passiver Piezo-Summer",
-      "shortName": "Summer",
+      "name": "Passiver Buzzer (Mini-Lautsprecher)",
+      "shortName": "Buzzer",
       "info": {
-        "summary": "12-mm-Passiv-Summer an PB1 hinter dem DIP-Trennschalter S1 für Rechtecktöne, Soundeffekte und PROGMEM-Melodien.",
+        "summary": "Mini-Lautsprecher für Retro-Soundeffekte und eigene Melodien mit fertigen Notennamen wie NOTE_C5 oder NOTE_A4. Über den Schalter S1 jederzeit stummschaltbar.",
         "ideas": [
-          "Retro-8-Bit-Töne für Sprung, Treffer und Game Over",
-          "Akustisches Tastenklick-Feedback (tabSfxTick / tabSfxOk)",
-          "Hardware-Stummschaltung direkt über DIP-Schalter S1"
+          "Eigene Gewinn- oder Game-Over-Melodie mit NOTE_*-Noten komponieren",
+          "Kurze Klick-, OK- und Fehler-Töne mit soundOk() und soundError() spielen",
+          "Kleines Taschen-Klavier mit LEFT, RIGHT und FIRE programmieren"
         ],
-        "electrical": "Direkt an PB1 betrieben. Da PB1 beim Programmieren als ICSP-MISO dient, trennt der DIP-Schalter S1 den Summer elektrisch vom Programmierbus.",
+        "electrical": "Ein passiver Buzzer funktioniert wie ein kleiner Lautsprecher an Pin PB1: Schaltet der Chip den Pin hunderte Male pro Sekunde ein und aus, schwingt die Membran und erzeugt einen Ton (z. B. 440 Mal pro Sekunde = Ton A4). Da PB1 beim Übertragen neuer Programme mitgenutzt wird, trennt der DIP-Schalter S1 den Buzzer beim Flashen ab – und dient im Alltag als Stumm-Schalter.",
         "tips": [
-          "DIP-Schalter S1 vor dem Flashen über USBasp auf OFF stellen und danach wieder auf ON schalten."
+          "Stelle den DIP-Schalter S1 vor dem Flashen über USBasp auf OFF und danach wieder auf ON, damit du Töne hörst.",
+          "Halte Soundeffekte im Spiel kurz (10 bis 40 ms), da das Programm kurz wartet, während ein Ton gespielt wird."
         ]
       }
     },
     "onboard_eeprom": {
-      "name": "Internes EEPROM (512 B)",
+      "name": "Dauerspeicher EEPROM (512 B)",
       "shortName": "EEPROM",
       "info": {
-        "summary": "App-ID-markierter Highscore-Speicher und CRC-geschützte Einstellungen im 512-Byte-EEPROM des ATtiny85.",
+        "summary": "512 Byte eingebauter Dauerspeicher direkt im Chip. Highscores und Einstellungen bleiben erhalten – selbst wenn du ausschaltest oder die Batterie wechselst.",
         "ideas": [
-          "Dauerhafte Highscores auch nach Batteriewechsel",
-          "Gespeicherter OLED-Kontrast & Software-Mute-Status",
-          "Saubere Trennung pro Spiel über eindeutige App-IDs"
+          "Persönliche Highscores dauerhaft speichern",
+          "Eigene Display-Helligkeit oder Stummschaltung merken",
+          "Eigene Spiele mit einer App-ID trennen, damit sich Punktestände nie vermischen"
         ],
-        "electrical": "Nutzt den internen nichtflüchtigen Speicher mit verschleißarmen eeprom_update-Aufrufen sowie 2-Byte-Signatur/App-ID-Header.",
+        "electrical": "Anders als der normale Arbeitsspeicher (RAM) vergisst der eingebaute EEPROM seine Daten auch ohne Strom nicht. Jeder Highscore bekommt eine kleine App-ID-Kennung, damit verschiedene Spiele ihre Rekorde sauber trennen, und unveränderte Daten werden nicht unnötig neu geschrieben.",
         "tips": [
-          "Nur bei Game Over oder Einstellungsänderung schreiben, niemals in jedem loop()-Durchlauf."
+          "Speichere den Highscore nur bei Game Over oder bei einem neuen Rekord – niemals in jedem loop()-Durchlauf."
         ]
       }
     }
   },
   "presets": {
     "tinyarc_arcade": {
-      "name": "Arcade-Konsole (OLED + 3 Taster + Summer + EEPROM)"
+      "name": "Arcade-Konsole (OLED + 3 Taster + Buzzer + EEPROM)"
     },
     "tinyarc_pocket_tool": {
       "name": "Leises Taschen-Tool (OLED + 3 Taster)"

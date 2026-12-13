@@ -28,7 +28,7 @@
     "scale": 0.9
   },
   "electrical": {
-    "logicVoltage": 3.3,
+    "logicVoltage": 3,
     "sramBytes": 512,
     "sramBaseOverheadBytes": 20,
     "flashBytes": 8192,
@@ -183,25 +183,26 @@
         }
       ],
       "info": {
-        "summary": "Bufferless 0.96\" monochrome 128x64 SSD1306 OLED driven via O(1)-RAM bit-banged I2C on PB3/PB4.",
+        "summary": "Your mini screen with 128 x 64 glowing dots, arranged into 8 simple text rows (row 0 to 7). Great for text, scores, custom pixel sprites, and progress bars.",
         "ideas": [
-          "Retro arcade games (Snake, Tetris, Space Invaders)",
-          "Pocket STEM formula & unit calculator",
-          "118-element Periodic Table reference viewer"
+          "Personal name badge with your own 8x8 smiley or icon",
+          "Live click counter with a filling progress bar",
+          "Classic arcade games (Snake, Tetris, Brick Breaker, Space Invaders)"
         ],
-        "electrical": "Runs at 3V from the CR2032 coin cell using direct page writes (8 pages x 128 columns) without a 1 KB RAM framebuffer. SDA is released to Hi-Z on the 9th ACK clock pulse to prevent bus contention.",
+        "electrical": "Runs directly from the 3V coin cell. Each bright pixel lights up on its own while black pixels stay completely off to save battery. Because the small chip only has 512 bytes of RAM, the library sends rows 0..7 directly over two wires (PB3 SDA and PB4 SCL, address 0x3C) without storing a full image in RAM.",
         "tips": [
-          "Rev. 1.1 PCB uses the GND-VCC-SCL-SDA OLED module header layout.",
-          "Keep constant strings and sprites in PROGMEM to stay within the 512-byte SRAM budget."
+          "Rows go from 0 (top) to 7 (bottom); up to 21 characters fit on one row and lowercase letters automatically appear uppercase.",
+          "When overwriting a longer number with a shorter one, use clearChars in oledNumber(x, row, value, 2) so old digits disappear cleanly.",
+          "In larger sketches, wrap fixed text in F(\"TEXT\") so it stays in Flash memory instead of using RAM."
         ],
         "signalFlow": {
           "dir": "out",
           "steps": [
-            "ATtiny85 (PB3/PB4)",
-            "Bit-Bang I2C (0x3C)",
-            "SSD1306 128x64 OLED"
+            "oledText() / oledSprite()",
+            "2-Wire I2C (PB3/PB4)",
+            "128x64 OLED (8 Rows)"
           ],
-          "note": "Bufferless page streaming"
+          "note": "0 B screen RAM"
         }
       }
     },
@@ -239,24 +240,25 @@
         }
       ],
       "info": {
-        "summary": "Three tactile arcade controls with debounced press, short-click, long-press, auto-repeat, and LEFT+RIGHT combo detection.",
+        "summary": "Your three game buttons (LEFT, RIGHT, FIRE) for steering, selecting, and confirming. The library automatically detects held buttons, single presses, short clicks, long presses, and auto-repeat.",
         "ideas": [
-          "Left/Right steering with Fire action button",
-          "Short-click OK and long-press BACK menu navigation",
-          "Simultaneous LEFT+RIGHT fast-drop or pause trigger"
+          "Move a character left and right and jump or shoot with FIRE",
+          "Build a click counter or reaction-time game",
+          "Browse menus (short click = OK, long hold = Back)"
         ],
-        "electrical": "LEFT (PB0) and RIGHT (PB2) are active-HIGH with 10 kOhm external pull-downs. FIRE shares the hardware RESET pin (PB5/ADC0) via a 10 kOhm / 68 kOhm voltage divider (~892 ADC when pressed), keeping PB5 safely above the chip reset threshold.",
+        "electrical": "LEFT (PB0) and RIGHT (PB2) work like simple light switches: pressing connects the pin to 3V (on), and letting go lets a 10 kOhm resistor pull it cleanly back to 0V (off). FIRE (PB5) uses a clever trick because the chip shares that pin with RESET: two resistors (10 kOhm and 68 kOhm) lower the voltage only slightly when pressed (from 3V to about 2.6V), which the chip measures reliably without resetting.",
         "tips": [
-          "Call tabInputUpdate() regularly inside loop() (<= 20 ms) when using the non-blocking event API."
+          "Call btnUpdate() once on every loop() pass so button presses and clicks are detected immediately.",
+          "Avoid long delay() pauses while reading buttons, otherwise presses feel sluggish or get missed."
         ],
         "signalFlow": {
           "dir": "in",
           "steps": [
-            "LEFT/RIGHT (PB0/PB2) + FIRE (ADC0)",
-            "Debounce & Hysteresis",
-            "tabInputUpdate() Events"
+            "Buttons (LEFT, RIGHT, FIRE)",
+            "Measure & Smooth",
+            "btnHeld() / btnClicked()"
           ],
-          "note": "18 B SRAM state"
+          "note": "18 B RAM state"
         }
       }
     },
@@ -282,24 +284,25 @@
         }
       ],
       "info": {
-        "summary": "12 mm passive piezo buzzer on PB1 routed through DIP isolation switch S1 for tones, sound effects, and PROGMEM melodies.",
+        "summary": "Mini loudspeaker for retro sound effects and your own melodies using musical note names like NOTE_C5 or NOTE_A4. Can be muted anytime via switch S1.",
         "ideas": [
-          "Retro 8-bit jump, hit, and game-over jingles",
-          "Audible UI click feedback (tabSfxTick / tabSfxOk)",
-          "Hardware mute via DIP switch S1"
+          "Compose your own victory or game-over melody with NOTE_* constants",
+          "Play crisp click, OK, and error effects with soundOk() / soundError()",
+          "Build a mini pocket piano controlled with LEFT, RIGHT, and FIRE"
         ],
-        "electrical": "Driven directly from PB1 with square-wave timing. Because PB1 doubles as ICSP MISO during programming, switch S1 physically disconnects the piezo load during flashing.",
+        "electrical": "A passive buzzer works like a tiny speaker on pin PB1: switching the pin on and off hundreds of times per second makes it vibrate at a musical pitch (for example 440 times per second = note A4). Because PB1 is also used while flashing new code, slide switch S1 disconnects the buzzer during upload and doubles as a hardware mute switch.",
         "tips": [
-          "Set DIP S1 to OFF before flashing via USBasp, then switch S1 back to ON for sound."
+          "Set DIP switch S1 to OFF before flashing via USBasp, then switch S1 back to ON for sound.",
+          "Keep in-game sound effects short (10 to 40 ms) because the program pauses while a tone plays."
         ],
         "signalFlow": {
           "dir": "out",
           "steps": [
-            "ATtiny85 (PB1)",
-            "DIP Switch S1",
+            "soundTone() / soundMelody()",
+            "PB1 via DIP Switch S1",
             "Passive Buzzer (SP1)"
           ],
-          "note": "S1 OFF during ICSP flash"
+          "note": "S1 OFF during upload"
         }
       }
     },
@@ -317,24 +320,24 @@
       "driverId": "tab_storage",
       "selftestRole": "none",
       "info": {
-        "summary": "App-ID tagged high score storage and CRC-protected device settings inside the ATtiny85 internal 512-byte EEPROM.",
+        "summary": "Permanent 512-byte memory built right into the chip. High scores and settings stay saved even when you switch off power or replace the battery.",
         "ideas": [
-          "Persistent arcade high scores across battery swaps",
-          "Saved OLED contrast & software-mute preference",
-          "App-ID isolation so switching games never corrupts scores"
+          "Save your personal high score across battery swaps",
+          "Store your preferred display brightness and mute setting",
+          "Give your own game an App ID so scores never mix with other games"
         ],
-        "electrical": "Uses internal MCU non-volatile memory with wear-reducing eeprom_update writes and a 2-byte magic/App-ID header.",
+        "electrical": "Unlike regular RAM, the built-in EEPROM keeps its data without power. Each saved high score includes a small App ID tag so switching games does not show a wrong score, and the library skips unchanged bytes to keep the memory healthy for years.",
         "tips": [
-          "Write to EEPROM only on Game Over or settings changes, never inside a tight loop."
+          "Save high scores only on Game Over or when a new record is set, never inside every loop() pass."
         ],
         "signalFlow": {
           "dir": "bi",
           "steps": [
-            "App Score / Settings",
-            "App-ID + CRC Guard",
-            "ATtiny85 512 B EEPROM"
+            "storageLoadScore() / Save",
+            "App-ID Protection",
+            "512 B Permanent Memory"
           ],
-          "note": "0 B persistent SRAM"
+          "note": "0 B RAM, survives power off"
         }
       }
     }
@@ -371,7 +374,7 @@
   },
   "compile": {
     "core": "tinyarcbuddy:avr",
-    "coreVersion": "1.0.1",
+    "coreVersion": "1.0.2",
     "packageIndexUrl": "https://raw.githubusercontent.com/andkuc/TinyArcBuddy/main/package_tinyarcbuddy_index.json",
     "toolchainGroup": "tiny",
     "fqbn": "tinyarcbuddy:avr:tinyarcbuddy",

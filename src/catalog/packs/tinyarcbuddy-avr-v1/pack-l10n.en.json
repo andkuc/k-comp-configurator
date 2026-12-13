@@ -4,24 +4,57 @@
   "locale": "en",
   "drivers": {
     "tab_oled": {
-      "title": "0.96\" SSD1306 OLED (Bufferless)",
-      "summary": "O(1)-RAM bit-banged I2C SSD1306 driver on PB3 (SDA) and PB4 (SCL) with ACK bus release for 3V CR2032 operation.",
-      "cardinalityNote": "Fixed to the single onboard 128x64 OLED display.",
+      "title": "0.96\" OLED Display (128x64)",
+      "summary": "Draws text, numbers, sprites, frames, blocks, and progress bars directly onto 8 rows (0..7) without needing screen RAM.",
+      "cardinalityNote": "Fixed to the onboard 128x64 OLED display on PB3 (SDA) and PB4 (SCL).",
       "apiDocs": {
-        "tabOledInit": {
-          "desc": "Initializes the SSD1306 controller in page addressing mode and clears the screen."
+        "oledInit": {
+          "desc": "Starts the OLED display and clears the screen."
         },
         "oledClear": {
-          "desc": "Clears all 8 horizontal display pages (128x64 pixels)."
+          "desc": "Erases the entire screen (all 8 rows)."
         },
-        "oledSetContrast": {
-          "desc": "Sets the OLED segment current contrast (0x00..0xFF)."
+        "oledClearRow": {
+          "desc": "Erases one full text row (0..7)."
         },
-        "oledSetInverted": {
-          "desc": "Toggles hardware display inversion without redrawing pixels."
+        "oledText": {
+          "desc": "Writes text at pixel column x (0..127) and row (0..7); accepts \"TEXT\" or F(\"TEXT\")."
+        },
+        "oledTextCenter": {
+          "desc": "Writes centered text on the given row (0..7)."
+        },
+        "oledBar": {
+          "desc": "Draws a full-width centered banner bar (inverted = white bar with black text)."
+        },
+        "oledNumber": {
+          "desc": "Displays an integer; optional clearChars erases leftover digits on the right."
+        },
+        "oledFixed": {
+          "desc": "Displays a scaled integer as a decimal number (e.g. 314 with 2 decimals -> 3.14)."
+        },
+        "oledSprite": {
+          "desc": "Draws an 8-pixel-tall PROGMEM sprite; optional eraseMargin clears movement trails."
+        },
+        "oledErase": {
+          "desc": "Clears a horizontal area of the given pixel width on one row."
+        },
+        "oledProgress": {
+          "desc": "Draws a framed progress bar (0..100%) on one row."
+        },
+        "oledFrame": {
+          "desc": "Draws a rectangular border box spanning one or more rows."
+        },
+        "oledBlock": {
+          "desc": "Draws or erases a filled rectangle (1..8 px tall) at any pixel y (0..63)."
+        },
+        "oledContrast": {
+          "desc": "Sets display brightness (0..255)."
+        },
+        "oledInvert": {
+          "desc": "Swaps black and white pixels across the whole screen."
         },
         "oledShake": {
-          "desc": "Performs a short vertical display offset shake effect."
+          "desc": "Plays a short screen-shake effect (great for game hits)."
         }
       },
       "pitfalls": [
@@ -29,66 +62,96 @@
           "id": "oled-no-framebuffer",
           "severity": "warning",
           "category": "memory",
-          "text": "The ATtiny85 has only 512 bytes of SRAM, so there is no 1 KB framebuffer. Draw directly to pages 0..7 and keep static text in PROGMEM."
+          "text": "The chip only has 512 bytes of RAM, so there is no full-screen image buffer. Draw directly into rows 0..7 and wrap fixed text in F(\"TEXT\") in larger apps."
         },
         {
-          "id": "oled-pinout",
-          "severity": "critical",
-          "category": "wiring",
-          "text": "The Rev. 1.1 PCB uses the GND-VCC-SCL-SDA OLED header layout on PB4 (SCL) and PB3 (SDA)."
+          "id": "oled-leftover-digits",
+          "severity": "tip",
+          "category": "memory",
+          "text": "When overwriting a longer number like 100 with 9, the trailing zeros stay on screen unless you pass clearChars to oledNumber(x, row, value, 2) or clear the row."
         }
       ]
     },
     "tab_input": {
-      "title": "3-Button Input Manager (LEFT, RIGHT, FIRE)",
-      "summary": "Non-blocking debounced button manager with hysteresis ADC0 detection for the shared RESET/FIRE pin, short-click, long-press, auto-repeat, and L+R combo.",
+      "title": "3 Buttons (LEFT, RIGHT, FIRE)",
+      "summary": "Reads all three game buttons cleanly and detects held buttons, single presses, short clicks, long presses, auto-repeat, and LEFT+RIGHT.",
       "cardinalityNote": "Fixed to PB0 (LEFT), PB2 (RIGHT), and PB5/ADC0 (FIRE).",
-      "loopHint": "Call tabInputUpdate() regularly inside loop() (<= 20 ms) without long blocking delays.",
+      "loopHint": "Call btnUpdate() regularly inside loop() (about <= 20 ms) without long delay() pauses.",
       "apiDocs": {
-        "tabInputInit": {
-          "desc": "Initializes debounce state and ignores buttons held during startup."
+        "btnInit": {
+          "desc": "Prepares all 3 buttons and ignores any button already held at startup."
         },
-        "tabInputUpdate": {
-          "desc": "Samples all 3 buttons and updates press, release, click, long-press, repeat, and combo flags."
+        "btnUpdate": {
+          "desc": "Reads all 3 buttons and updates held, press, click, long-press, and repeat states."
         },
-        "tabKeyPressed": {
-          "desc": "Returns bitmask of buttons pressed on the current update tick."
+        "btnHeld": {
+          "desc": "Returns true as long as the chosen button (BTN_LEFT, BTN_RIGHT, BTN_FIRE) is held down."
         },
-        "tabKeyShortClick": {
-          "desc": "Returns bitmask of buttons released before the long-press threshold."
+        "btnPressed": {
+          "desc": "Returns true once in the exact moment the button is pressed."
         },
-        "tabKeyBack": {
-          "desc": "Returns true on FIRE long-press or simultaneous LEFT+RIGHT combo."
+        "btnClicked": {
+          "desc": "Returns true once after a short click (ideal for OK / confirm)."
         },
-        "readFireRaw": {
-          "desc": "Reads the raw 10-bit ADC0 value (~1023 idle, ~892 pressed via 10k/68k divider)."
+        "btnLongPressed": {
+          "desc": "Returns true once when a button is held longer than half a second."
+        },
+        "btnRepeat": {
+          "desc": "Fires on press and repeats while held (ideal for menus and changing numbers)."
+        },
+        "btnBack": {
+          "desc": "Returns true on a long FIRE hold or when LEFT and RIGHT are pressed together."
+        },
+        "btnWaitFire": {
+          "desc": "Waits with a short beep until FIRE is pressed and released."
+        },
+        "btnFireAdc": {
+          "desc": "Reads the raw voltage value on FIRE (~1023 idle, ~892 pressed; useful for testing)."
         }
       },
       "pitfalls": [
         {
-          "id": "fire-reset-divider",
+          "id": "buttons-missing-update",
           "severity": "critical",
-          "category": "physics",
-          "text": "PB5 is shared with the hardware RESET pin. Never pull PB5 straight to GND; the 10k/68k voltage divider keeps it safely above the reset threshold."
+          "category": "timing",
+          "text": "If btnUpdate() is missing from loop() or delayed by long delay() pauses, btnPressed(), btnClicked(), and btnLongPressed() will miss inputs or feel sluggish."
+        },
+        {
+          "id": "buttons-edge-vs-held",
+          "severity": "tip",
+          "category": "timing",
+          "text": "btnPressed() and btnClicked() are only true for a single loop() pass (great for counting or jumping). Use btnHeld() for smooth continuous movement."
         }
       ]
     },
     "tab_audio": {
-      "title": "Passive Buzzer Audio (PB1 / DIP S1)",
-      "summary": "Compact square-wave tone and PROGMEM melody player on PB1 with software mute support.",
-      "cardinalityNote": "Fixed to the onboard passive buzzer behind isolation switch S1.",
+      "title": "Passive Buzzer (Mini Speaker)",
+      "summary": "Plays retro sound effects, tones using musical NOTE_* names, and compact melodies on PB1 behind mute switch S1.",
+      "cardinalityNote": "Fixed to the onboard passive buzzer on PB1 behind DIP switch S1.",
       "apiDocs": {
-        "tabAudioInit": {
-          "desc": "Configures PB1 as output in safe LOW state."
+        "soundInit": {
+          "desc": "Prepares the buzzer pin PB1 in a quiet, safe state."
         },
-        "beep": {
-          "desc": "Plays a blocking square-wave tone at the given frequency (Hz) and duration (ms)."
+        "soundTone": {
+          "desc": "Plays a tone at the given frequency or NOTE_* constant for durationMs milliseconds."
         },
-        "playMelody": {
-          "desc": "Plays a sequence of PROGMEM frequencies and durations."
+        "soundMelody": {
+          "desc": "Plays a PROGMEM array of TabNote { note, ms } entries."
         },
-        "tabAudioSetMuted": {
-          "desc": "Enables or disables software audio muting."
+        "soundClick": {
+          "desc": "Plays a very short menu tick sound."
+        },
+        "soundOk": {
+          "desc": "Plays a friendly confirmation beep."
+        },
+        "soundBack": {
+          "desc": "Plays a lower back/cancel beep."
+        },
+        "soundError": {
+          "desc": "Plays a deep error tone."
+        },
+        "soundMute": {
+          "desc": "Mutes or unmutes all sound output in software."
         }
       },
       "pitfalls": [
@@ -96,25 +159,31 @@
           "id": "buzzer-dip-s1-isp",
           "severity": "critical",
           "category": "wiring",
-          "text": "Switch DIP S1 to OFF before flashing via ICSP so the passive buzzer does not load MISO (PB1). Switch S1 back to ON for sound."
+          "text": "Switch DIP S1 to OFF before flashing via USBasp so the buzzer does not disturb programming. Switch S1 back to ON afterwards or the buzzer stays silent."
+        },
+        {
+          "id": "buzzer-blocking-tone",
+          "severity": "warning",
+          "category": "timing",
+          "text": "soundTone() and soundMelody() pause the sketch while playing. Keep in-game effects short (10..40 ms) so motion and buttons stay responsive."
         }
       ]
     },
     "tab_storage": {
-      "title": "EEPROM Highscore & Settings Storage",
-      "summary": "App-ID tagged high score persistence and CRC-checked board settings inside the ATtiny85's 512-byte internal EEPROM.",
+      "title": "Permanent EEPROM Storage (512 B)",
+      "summary": "Saves App-ID tagged high scores and settings inside the chip's 512-byte permanent memory so data survives battery swaps.",
       "apiDocs": {
-        "loadHighScore": {
-          "desc": "Loads the stored high score if the magic byte and appId match; returns 0 otherwise."
+        "storageLoadScore": {
+          "desc": "Loads the saved high score for the given App ID, or returns 0 if none is stored yet."
         },
-        "saveHighScore": {
-          "desc": "Updates the EEPROM high score using wear-reducing eeprom_update calls."
+        "storageSaveScore": {
+          "desc": "Saves a high score (0..9999) for the given App ID without wearing out unchanged bytes."
         },
-        "tabLoadSettings": {
-          "desc": "Loads versioned settings from EEPROM or fills defaults if invalid."
+        "storageLoadSettings": {
+          "desc": "Loads saved device settings or fills default values if none are stored yet."
         },
-        "tabSaveSettings": {
-          "desc": "Persists versioned settings with XOR checksum to EEPROM."
+        "storageSaveSettings": {
+          "desc": "Saves device settings with an integrity check into EEPROM."
         }
       },
       "pitfalls": [
@@ -122,7 +191,7 @@
           "id": "eeprom-wear",
           "severity": "tip",
           "category": "memory",
-          "text": "Save high scores only on Game Over or settings change, never on every loop tick, to preserve EEPROM write endurance."
+          "text": "Permanent memory supports a finite number of writes. Save high scores only on Game Over or a new record, never on every loop() pass."
         }
       ]
     }

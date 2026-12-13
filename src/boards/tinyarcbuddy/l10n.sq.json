@@ -4,73 +4,76 @@
   "locale": "sq",
   "dipSwitches": {
     "1": {
-      "name": "S1 Zilja / Izolimi ICSP",
-      "shortName": "S1 Audio"
+      "name": "S1 Zilja / Izolimi i programimit",
+      "shortName": "S1 Zëri"
     }
   },
   "onboard": {
     "onboard_oled": {
-      "name": "OLED 0.96\" SSD1306 (128x64, Pa buffer)",
+      "name": "Ekran OLED 0.96\" (128x64)",
       "shortName": "OLED",
       "info": {
-        "summary": "Ekran monokrom 0.96\" SSD1306 (128x64) pa framebuffer me I2C në PB3/PB4 dhe përdorim O(1) të RAM-it.",
+        "summary": "Mini-ekrani yt me 128 x 64 pika drite, i ndarë në 8 rreshta të thjeshtë teksti (rreshti 0 deri në 7). Ideal për tekste, pikë loje, figura dhe shirita progresi.",
         "ideas": [
-          "Lojëra klasike arcade (Snake, Tetris, Space Invaders)",
-          "Kalkulator xhepi për matematikë dhe fizikë",
-          "Tabela periodike me 118 elemente kimike"
+          "Etiketë personale emri me figurën tënde 8x8",
+          "Numërues klikimesh me shirit progresi",
+          "Lojëra klasike arcade (Snake, Tetris, Brick Breaker, Space Invaders)"
         ],
-        "electrical": "Punon me bateri 3V CR2032 duke shkruar drejtpërdrejt në 8 faqet e ekranit pa framebuffer 1 KB. Linja SDA lirohet në Hi-Z gjatë ciklit ACK.",
+        "electrical": "Punon direkt me baterinë 3V. Çdo pikë e ndezur ndriçon vetë, ndërsa pikat e zeza mbeten plotësisht të fikura dhe kursejnë baterinë. Meqë çipi ka vetëm 512 bajt RAM, biblioteka i dërgon rreshtat 0..7 direkt përmes dy telave (PB3 SDA dhe PB4 SCL, adresa 0x3C) pa ruajtur gjithë figurën në RAM.",
         "tips": [
-          "Pllaka Rev. 1.1 përdor renditjen e pineve GND-VCC-SCL-SDA për ekranin OLED.",
-          "Ruani tekstet dhe grafikët konstantë në PROGMEM për të kursyer 512 bajtët e SRAM-it."
+          "Rreshtat shkojnë nga 0 (lart) deri në 7 (poshtë); në një rresht nxënë deri në 21 karaktere dhe shkronjat e vogla shfaqen automatikisht të mëdha.",
+          "Kur zëvendëson një numër më të gjatë me një më të shkurtër, përdor clearChars te oledNumber(x, row, vlera, 2) që shifrat e vjetra të fshihen.",
+          "Në programe më të mëdha vendos tekstet fikse brenda F(\"TEXT\") që të qëndrojnë në Flash dhe jo në RAM."
         ]
       }
     },
     "onboard_buttons": {
-      "name": "Kontroll me 3 butona (LEFT, RIGHT, FIRE)",
+      "name": "3 Butona (LEFT, RIGHT, FIRE)",
       "shortName": "Butonat",
       "info": {
-        "summary": "Tre butona taktilë me filtrim kundër dridhjes, klikim të shkurtër, mbajtje të gjatë, përsëritje automatike dhe kombinim LEFT+RIGHT.",
+        "summary": "Tre butonat e lojës për drejtim, zgjedhje dhe konfirmim. Biblioteka njeh automatikisht mbajtjen, shtypjen e vetme, klikimin e shkurtër, mbajtjen e gjatë dhe përsëritjen.",
         "ideas": [
-          "Lëvizje majtas/djathtas me buton veprimi FIRE",
-          "Navigim menyje me klikim të shkurtër (OK) dhe mbajtje të gjatë (Kthehu)",
-          "Kombinim LEFT+RIGHT për pauzë ose lëshim të shpejtë"
+          "Lëviz figurën majtas/djathtas dhe kërce ose gjuaj me FIRE",
+          "Ndërto një numërues klikimesh ose lojë reagimi",
+          "Lëviz në meny (klikim i shkurtër = OK, mbajtje e gjatë = Kthehu)"
         ],
-        "electrical": "LEFT (PB0) dhe RIGHT (PB2) janë Active-HIGH me rezistorë pull-down 10 kOhm. FIRE ndan pinin RESET (PB5/ADC0) përmes ndarësit 10 kOhm / 68 kOhm (~892 ADC kur shtypet) pa shkaktuar reset.",
+        "electrical": "LEFT (PB0) dhe RIGHT (PB2) punojnë si çelësa të thjeshtë: kur i shtyp japin 3V (ndezur), dhe kur i lëshon një rezistor 10 kOhm i kthen pastër në 0V (fikur). FIRE (PB5) përdor një zgjidhje të zgjuar sepse ndan pinin me RESET: dy rezistorë (10 kOhm dhe 68 kOhm) ulin tensionin vetëm pak kur shtypet (nga 3V në rreth 2.6V), mjaftueshëm që çipi ta masë saktë pa u rinisur.",
         "tips": [
-          "Thirrni tabInputUpdate() rregullisht në loop() (<= 20 ms) kur përdorni API-në jo-bllokuese të ngjarjeve."
+          "Thirr btnUpdate() një herë në çdo cikël të loop() që shtypjet e butonave të njihen menjëherë.",
+          "Shmang vonesat e gjata me delay() gjatë leximit të butonave, përndryshe shtypjet vonohen ose humbasin."
         ]
       }
     },
     "onboard_buzzer": {
-      "name": "Zilja pasive Piezo",
+      "name": "Zilja pasive (Mini-altoparlant)",
       "shortName": "Zilja",
       "info": {
-        "summary": "Zile pasive 12 mm në PB1 pas çelësit izolues DIP S1 për tone, efekte zanore dhe melodi nga PROGMEM.",
+        "summary": "Mini-altoparlant për efekte zanore retro dhe melodi me emra notash muzikore si NOTE_C5 ose NOTE_A4. Mund të heshtet në çdo kohë me çelësin S1.",
         "ideas": [
-          "Efekte zanore retro 8-bit për lojëra",
-          "Klikime të shkurtra për meny (tabSfxTick / tabSfxOk)",
-          "Heshtje harduerike përmes çelësit DIP S1"
+          "Kompozo melodinë tënde të fitores ose fundit të lojës me konstante NOTE_*",
+          "Luaj tinguj të shkurtër klikimi, OK ose gabimi me soundOk() / soundError()",
+          "Ndërto një mini-piano xhepi me LEFT, RIGHT dhe FIRE"
         ],
-        "electrical": "Drejtohet nga PB1. Meqë PB1 shërben edhe si MISO gjatë programimit ICSP, çelësi S1 izolon zilen gjatë ngarkimit të firmuerit.",
+        "electrical": "Zilja pasive punon si një altoparlant i vogël në pinin PB1: kur çipi e ndez dhe e fik qindra herë në sekondë, membrana dridhet dhe prodhon tonin (p.sh. 440 herë në sekondë = nota A4). Meqë PB1 përdoret edhe gjatë ngarkimit të programit, çelësi DIP S1 e shkëput zilen gjatë programimit dhe shërben si çelës heshtjeje.",
         "tips": [
-          "Vendoseni çelësin S1 në OFF para programimit me USBasp dhe kthejeni në ON më pas."
+          "Vendose çelësin DIP S1 në OFF para programimit me USBasp dhe ktheje në ON më pas që të dëgjosh tingujt.",
+          "Mbaji efektet e lojës të shkurtra (10 deri 40 ms) sepse programi pret shkurt sa luhet toni."
         ]
       }
     },
     "onboard_eeprom": {
-      "name": "EEPROM i brendshëm (512 B)",
+      "name": "Memoria e përhershme EEPROM (512 B)",
       "shortName": "EEPROM",
       "info": {
-        "summary": "Ruajtje e pikëve më të larta me App-ID dhe cilësimeve me CRC në 512 bajtët e EEPROM-it të ATtiny85.",
+        "summary": "512 bajt memorie e përhershme brenda çipit. Pikët më të larta dhe cilësimet ruhen edhe kur e fik pajisjen ose ndërron baterinë.",
         "ideas": [
-          "Ruajtje e përhershme e pikëve edhe pas ndërrimit të baterisë",
-          "Ruajtje e kontrastit OLED dhe gjendjes së zërit",
-          "Ndarje e sigurt midis lojërave me App-ID unike"
+          "Ruaj pikët më të larta edhe pas ndërrimit të baterisë",
+          "Ruaj ndriçimin e ekranit dhe gjendjen e zërit",
+          "Përdor App-ID unike që lojërat e ndryshme të mos ngatërrojnë pikët"
         ],
-        "electrical": "Përdor memorien e brendshme jo-të-paqëndrueshme me shkrim të kursyer eeprom_update dhe mbrojtje me App-ID.",
+        "electrical": "Ndryshe nga RAM-i, memoria EEPROM i ruan të dhënat edhe pa rrymë. Çdo rezultat ruhet me një shenjë App-ID që lojërat të mos mbishkruajnë njëra-tjetrën, dhe bajtet e pandryshuara nuk rishkruhen pa nevojë.",
         "tips": [
-          "Shkruani në EEPROM vetëm në fund të lojës ose kur ndryshohen cilësimet, kurrë në çdo cikël të loop()."
+          "Ruaj rezultatin vetëm në fund të lojës ose kur thyhet rekordi, kurrë në çdo cikël të loop()."
         ]
       }
     }

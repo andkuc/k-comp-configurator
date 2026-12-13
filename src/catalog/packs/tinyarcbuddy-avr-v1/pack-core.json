@@ -1,7 +1,7 @@
 {
   "schema": "kcomp-driver-pack/3",
   "packId": "tinyarcbuddy-avr-v1",
-  "packVersion": "2.0.0",
+  "packVersion": "3.0.0",
   "codeProfileId": "board-driver-cpp",
   "language": "cpp",
   "ecosystem": "tinyarcbuddy-avr",
@@ -40,7 +40,7 @@
         "default": 0
       },
       "flashBytes": {
-        "default": 920
+        "default": 980
       },
       "mcuResources": {
         "fixedPinsByMcu": {
@@ -84,17 +84,18 @@
       "depends": [],
       "api": {
         "macros": [
+          "TAB_OLED_WIDTH",
+          "TAB_OLED_HEIGHT",
+          "TAB_OLED_ROWS",
           "TAB_OLED_SDA",
           "TAB_OLED_SCL",
-          "TAB_OLED_ADDR",
-          "TAB_OLED_WIDTH",
-          "TAB_OLED_HEIGHT"
+          "TAB_OLED_ADDR"
         ],
         "functions": [
           {
-            "name": "tabOledInit",
-            "sig": "void tabOledInit();",
-            "call": "tabOledInit();",
+            "name": "oledInit",
+            "sig": "void oledInit();",
+            "call": "oledInit();",
             "phase": "init",
             "returns": "void",
             "params": []
@@ -108,9 +109,264 @@
             "params": []
           },
           {
-            "name": "oledSetContrast",
-            "sig": "void oledSetContrast(uint8_t contrast);",
-            "call": "oledSetContrast(0xCF);",
+            "name": "oledClearRow",
+            "sig": "void oledClearRow(uint8_t row);",
+            "call": "oledClearRow(3);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "row",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledText",
+            "sig": "uint8_t oledText(uint8_t x, uint8_t row, const char* text);",
+            "call": "oledText(4, 2, \"HELLO!\");",
+            "phase": "act",
+            "returns": "uint8_t",
+            "params": [
+              {
+                "name": "x",
+                "type": "uint8_t"
+              },
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "text",
+                "type": "const char*"
+              }
+            ]
+          },
+          {
+            "name": "oledTextCenter",
+            "sig": "void oledTextCenter(uint8_t row, const char* text);",
+            "call": "oledTextCenter(0, \"HELLO!\");",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "text",
+                "type": "const char*"
+              }
+            ]
+          },
+          {
+            "name": "oledBar",
+            "sig": "void oledBar(uint8_t row, const char* text, bool inverted = true);",
+            "call": "oledBar(0, \"MENU\", true);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "text",
+                "type": "const char*"
+              },
+              {
+                "name": "inverted",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "oledNumber",
+            "sig": "uint8_t oledNumber(uint8_t x, uint8_t row, int32_t value, uint8_t clearChars = 0);",
+            "call": "oledNumber(52, 2, score, 3);",
+            "phase": "act",
+            "returns": "uint8_t",
+            "params": [
+              {
+                "name": "x",
+                "type": "uint8_t"
+              },
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "value",
+                "type": "int32_t"
+              },
+              {
+                "name": "clearChars",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledFixed",
+            "sig": "uint8_t oledFixed(uint8_t x, uint8_t row, int32_t scaledValue, uint8_t decimals, uint8_t clearChars = 0);",
+            "call": "oledFixed(4, 3, 314, 2);",
+            "phase": "act",
+            "returns": "uint8_t",
+            "params": [
+              {
+                "name": "x",
+                "type": "uint8_t"
+              },
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "scaledValue",
+                "type": "int32_t"
+              },
+              {
+                "name": "decimals",
+                "type": "uint8_t"
+              },
+              {
+                "name": "clearChars",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledSprite",
+            "sig": "void oledSprite(int16_t x, uint8_t row, const uint8_t* spritePGM, uint8_t width, uint8_t eraseMargin = 0);",
+            "call": "oledSprite(60, 5, smiley, 8, 2);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "x",
+                "type": "int16_t"
+              },
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "spritePGM",
+                "type": "const uint8_t*"
+              },
+              {
+                "name": "width",
+                "type": "uint8_t"
+              },
+              {
+                "name": "eraseMargin",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledErase",
+            "sig": "void oledErase(int16_t x, uint8_t row, uint8_t width);",
+            "call": "oledErase(60, 5, 8);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "x",
+                "type": "int16_t"
+              },
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "width",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledProgress",
+            "sig": "void oledProgress(uint8_t x, uint8_t row, uint8_t width, uint8_t percent);",
+            "call": "oledProgress(4, 4, 120, 50);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "x",
+                "type": "uint8_t"
+              },
+              {
+                "name": "row",
+                "type": "uint8_t"
+              },
+              {
+                "name": "width",
+                "type": "uint8_t"
+              },
+              {
+                "name": "percent",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledFrame",
+            "sig": "void oledFrame(uint8_t x, uint8_t topRow, uint8_t width, uint8_t rows);",
+            "call": "oledFrame(32, 1, 64, 5);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "x",
+                "type": "uint8_t"
+              },
+              {
+                "name": "topRow",
+                "type": "uint8_t"
+              },
+              {
+                "name": "width",
+                "type": "uint8_t"
+              },
+              {
+                "name": "rows",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "oledBlock",
+            "sig": "void oledBlock(int16_t x, int16_t y, uint8_t width, uint8_t height, bool on);",
+            "call": "oledBlock(62, 30, 4, 4, true);",
+            "phase": "act",
+            "returns": "void",
+            "params": [
+              {
+                "name": "x",
+                "type": "int16_t"
+              },
+              {
+                "name": "y",
+                "type": "int16_t"
+              },
+              {
+                "name": "width",
+                "type": "uint8_t"
+              },
+              {
+                "name": "height",
+                "type": "uint8_t"
+              },
+              {
+                "name": "on",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "oledContrast",
+            "sig": "void oledContrast(uint8_t contrast);",
+            "call": "oledContrast(0xCF);",
             "phase": "config",
             "returns": "void",
             "params": [
@@ -121,9 +377,9 @@
             ]
           },
           {
-            "name": "oledSetInverted",
-            "sig": "void oledSetInverted(bool inverted);",
-            "call": "oledSetInverted(false);",
+            "name": "oledInvert",
+            "sig": "void oledInvert(bool inverted);",
+            "call": "oledInvert(false);",
             "phase": "config",
             "returns": "void",
             "params": [
@@ -151,8 +407,8 @@
             "#include <TinyArcBuddy.h>"
           ],
           "setup": [
-            "buddyInit();",
-            "drawStringCenteredPGM(3, PSTR(\"HELLO!\"));"
+            "oledInit();",
+            "oledTextCenter(3, \"HELLO!\");"
           ],
           "loop": []
         }
@@ -181,7 +437,7 @@
         "default": 18
       },
       "flashBytes": {
-        "default": 360
+        "default": 380
       },
       "mcuResources": {
         "fixedPinsByMcu": {
@@ -227,7 +483,7 @@
       ],
       "loopContract": {
         "required": true,
-        "updateFn": "tabInputUpdate()",
+        "updateFn": "btnUpdate()",
         "maxPeriodMs": 20,
         "blocking": false,
         "delaySensitive": true
@@ -235,56 +491,114 @@
       "depends": [],
       "api": {
         "macros": [
-          "TAB_KEY_LEFT",
-          "TAB_KEY_RIGHT",
-          "TAB_KEY_FIRE",
+          "BTN_LEFT",
+          "BTN_RIGHT",
+          "BTN_FIRE",
           "TAB_FIRE_PRESS_THRESH"
         ],
         "functions": [
           {
-            "name": "tabInputInit",
-            "sig": "void tabInputInit();",
-            "call": "tabInputInit();",
+            "name": "btnInit",
+            "sig": "void btnInit();",
+            "call": "btnInit();",
             "phase": "init",
             "returns": "void",
             "params": []
           },
           {
-            "name": "tabInputUpdate",
-            "sig": "void tabInputUpdate();",
-            "call": "tabInputUpdate();",
+            "name": "btnUpdate",
+            "sig": "void btnUpdate();",
+            "call": "btnUpdate();",
             "phase": "update",
             "returns": "void",
             "params": []
           },
           {
-            "name": "tabKeyPressed",
-            "sig": "uint8_t tabKeyPressed();",
-            "call": "uint8_t p = tabKeyPressed();",
+            "name": "btnHeld",
+            "sig": "bool btnHeld(uint8_t btn);",
+            "call": "if (btnHeld(BTN_LEFT)) {}",
             "phase": "read",
-            "returns": "uint8_t",
-            "params": []
+            "returns": "bool",
+            "params": [
+              {
+                "name": "btn",
+                "type": "uint8_t"
+              }
+            ]
           },
           {
-            "name": "tabKeyShortClick",
-            "sig": "uint8_t tabKeyShortClick();",
-            "call": "uint8_t c = tabKeyShortClick();",
+            "name": "btnPressed",
+            "sig": "bool btnPressed(uint8_t btn);",
+            "call": "if (btnPressed(BTN_FIRE)) {}",
             "phase": "read",
-            "returns": "uint8_t",
-            "params": []
+            "returns": "bool",
+            "params": [
+              {
+                "name": "btn",
+                "type": "uint8_t"
+              }
+            ]
           },
           {
-            "name": "tabKeyBack",
-            "sig": "bool tabKeyBack();",
-            "call": "bool back = tabKeyBack();",
+            "name": "btnClicked",
+            "sig": "bool btnClicked(uint8_t btn);",
+            "call": "if (btnClicked(BTN_FIRE)) {}",
+            "phase": "read",
+            "returns": "bool",
+            "params": [
+              {
+                "name": "btn",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "btnLongPressed",
+            "sig": "bool btnLongPressed(uint8_t btn);",
+            "call": "if (btnLongPressed(BTN_FIRE)) {}",
+            "phase": "read",
+            "returns": "bool",
+            "params": [
+              {
+                "name": "btn",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "btnRepeat",
+            "sig": "bool btnRepeat(uint8_t btn);",
+            "call": "if (btnRepeat(BTN_RIGHT)) {}",
+            "phase": "read",
+            "returns": "bool",
+            "params": [
+              {
+                "name": "btn",
+                "type": "uint8_t"
+              }
+            ]
+          },
+          {
+            "name": "btnBack",
+            "sig": "bool btnBack();",
+            "call": "if (btnBack()) {}",
             "phase": "read",
             "returns": "bool",
             "params": []
           },
           {
-            "name": "readFireRaw",
-            "sig": "uint16_t readFireRaw();",
-            "call": "uint16_t adc = readFireRaw();",
+            "name": "btnWaitFire",
+            "sig": "void btnWaitFire();",
+            "call": "btnWaitFire();",
+            "phase": "act",
+            "returns": "void",
+            "params": [],
+            "blocking": true
+          },
+          {
+            "name": "btnFireAdc",
+            "sig": "uint16_t btnFireAdc();",
+            "call": "uint16_t adc = btnFireAdc();",
             "phase": "read",
             "returns": "uint16_t",
             "params": []
@@ -297,13 +611,12 @@
             "#include <TinyArcBuddy.h>"
           ],
           "setup": [
-            "buddyInit();",
-            "tabInputInit();"
+            "btnInit();"
           ],
           "loop": [
-            "tabInputUpdate();",
-            "if (tabKeyShortClick() & TAB_KEY_FIRE) {",
-            "  tabSfxOk();",
+            "btnUpdate();",
+            "if (btnClicked(BTN_FIRE)) {",
+            "  // Action on FIRE click",
             "}"
           ]
         }
@@ -332,7 +645,7 @@
         "default": 1
       },
       "flashBytes": {
-        "default": 210
+        "default": 220
       },
       "mcuResources": {
         "dips": [
@@ -367,49 +680,52 @@
       "api": {
         "macros": [
           "TAB_BUZZER",
-          "TAB_AUDIO_DEFAULT_ON"
+          "NOTE_C4",
+          "NOTE_D4",
+          "NOTE_E4",
+          "NOTE_G4",
+          "NOTE_A4",
+          "NOTE_C5",
+          "NOTE_PAUSE",
+          "TAB_MELODY_LEN"
         ],
         "functions": [
           {
-            "name": "tabAudioInit",
-            "sig": "void tabAudioInit();",
-            "call": "tabAudioInit();",
+            "name": "soundInit",
+            "sig": "void soundInit();",
+            "call": "soundInit();",
             "phase": "init",
             "returns": "void",
             "params": []
           },
           {
-            "name": "beep",
-            "sig": "void beep(int freq, int durationMs);",
-            "call": "beep(880, 60);",
+            "name": "soundTone",
+            "sig": "void soundTone(uint16_t freqHz, uint16_t durationMs);",
+            "call": "soundTone(NOTE_C5, 100);",
             "phase": "act",
             "returns": "void",
             "params": [
               {
-                "name": "freq",
-                "type": "int"
+                "name": "freqHz",
+                "type": "uint16_t"
               },
               {
                 "name": "durationMs",
-                "type": "int"
+                "type": "uint16_t"
               }
             ],
             "blocking": true
           },
           {
-            "name": "playMelody",
-            "sig": "void playMelody(const int* notesPGM, const int* durationsPGM, uint8_t length);",
-            "call": "playMelody(notes, tempo, 4);",
+            "name": "soundMelody",
+            "sig": "void soundMelody(const TabNote* notesPGM, uint8_t length);",
+            "call": "soundMelody(myMelody, TAB_MELODY_LEN(myMelody));",
             "phase": "act",
             "returns": "void",
             "params": [
               {
                 "name": "notesPGM",
-                "type": "const int*"
-              },
-              {
-                "name": "durationsPGM",
-                "type": "const int*"
+                "type": "const TabNote*"
               },
               {
                 "name": "length",
@@ -419,9 +735,45 @@
             "blocking": true
           },
           {
-            "name": "tabAudioSetMuted",
-            "sig": "void tabAudioSetMuted(bool muted);",
-            "call": "tabAudioSetMuted(false);",
+            "name": "soundClick",
+            "sig": "void soundClick();",
+            "call": "soundClick();",
+            "phase": "act",
+            "returns": "void",
+            "params": [],
+            "blocking": true
+          },
+          {
+            "name": "soundOk",
+            "sig": "void soundOk();",
+            "call": "soundOk();",
+            "phase": "act",
+            "returns": "void",
+            "params": [],
+            "blocking": true
+          },
+          {
+            "name": "soundBack",
+            "sig": "void soundBack();",
+            "call": "soundBack();",
+            "phase": "act",
+            "returns": "void",
+            "params": [],
+            "blocking": true
+          },
+          {
+            "name": "soundError",
+            "sig": "void soundError();",
+            "call": "soundError();",
+            "phase": "act",
+            "returns": "void",
+            "params": [],
+            "blocking": true
+          },
+          {
+            "name": "soundMute",
+            "sig": "void soundMute(bool muted);",
+            "call": "soundMute(false);",
             "phase": "config",
             "returns": "void",
             "params": [
@@ -439,8 +791,8 @@
             "#include <TinyArcBuddy.h>"
           ],
           "setup": [
-            "buddyInit();",
-            "beep(880, 80);"
+            "soundInit();",
+            "soundTone(NOTE_C5, 100);"
           ],
           "loop": []
         }
@@ -485,15 +837,16 @@
           "APP_ID_BRICKBREAKER",
           "APP_ID_SPACEINVADERS",
           "APP_ID_TETRIS",
-          "APP_ID_SNAKE"
+          "APP_ID_SNAKE",
+          "APP_ID_CUSTOM"
         ],
         "functions": [
           {
-            "name": "loadHighScore",
-            "sig": "int loadHighScore(uint8_t appId);",
-            "call": "int hi = loadHighScore(APP_ID_SNAKE);",
+            "name": "storageLoadScore",
+            "sig": "int16_t storageLoadScore(uint8_t appId);",
+            "call": "int16_t hi = storageLoadScore(APP_ID_CUSTOM);",
             "phase": "read",
-            "returns": "int",
+            "returns": "int16_t",
             "params": [
               {
                 "name": "appId",
@@ -502,9 +855,9 @@
             ]
           },
           {
-            "name": "saveHighScore",
-            "sig": "void saveHighScore(uint8_t appId, int score);",
-            "call": "saveHighScore(APP_ID_SNAKE, score);",
+            "name": "storageSaveScore",
+            "sig": "void storageSaveScore(uint8_t appId, int16_t score);",
+            "call": "storageSaveScore(APP_ID_CUSTOM, score);",
             "phase": "act",
             "returns": "void",
             "params": [
@@ -514,14 +867,14 @@
               },
               {
                 "name": "score",
-                "type": "int"
+                "type": "int16_t"
               }
             ]
           },
           {
-            "name": "tabLoadSettings",
-            "sig": "bool tabLoadSettings(TabSettings* out);",
-            "call": "tabLoadSettings(&cfg);",
+            "name": "storageLoadSettings",
+            "sig": "bool storageLoadSettings(TabSettings* out);",
+            "call": "storageLoadSettings(&cfg);",
             "phase": "read",
             "returns": "bool",
             "params": [
@@ -532,9 +885,9 @@
             ]
           },
           {
-            "name": "tabSaveSettings",
-            "sig": "void tabSaveSettings(const TabSettings* settings);",
-            "call": "tabSaveSettings(&cfg);",
+            "name": "storageSaveSettings",
+            "sig": "void storageSaveSettings(const TabSettings* settings);",
+            "call": "storageSaveSettings(&cfg);",
             "phase": "act",
             "returns": "void",
             "params": [
@@ -552,10 +905,10 @@
             "#include <TinyArcBuddy.h>"
           ],
           "globals": [
-            "int highScore = 0;"
+            "int16_t highScore = 0;"
           ],
           "setup": [
-            "highScore = loadHighScore(APP_ID_SNAKE);"
+            "highScore = storageLoadScore(APP_ID_CUSTOM);"
           ],
           "loop": []
         }

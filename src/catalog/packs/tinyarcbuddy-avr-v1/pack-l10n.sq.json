@@ -4,24 +4,57 @@
   "locale": "sq",
   "drivers": {
     "tab_oled": {
-      "title": "OLED 0.96\" SSD1306 (Pa buffer)",
-      "summary": "Drejtues I2C pa framebuffer për ekranin 128x64 në PB3 (SDA) dhe PB4 (SCL), i optimizuar për bateri 3V CR2032.",
-      "cardinalityNote": "I lidhur fiks me ekranin e integruar 128x64 OLED.",
+      "title": "Ekran OLED 0.96\" (128x64)",
+      "summary": "Vizaton tekste, numra, figura, korniza, blloqe dhe shirita progresi direkt në 8 rreshta (0..7) pa pasur nevojë për memorie ekrani në RAM.",
+      "cardinalityNote": "I lidhur fiks me ekranin OLED 128x64 në PB3 (SDA) dhe PB4 (SCL).",
       "apiDocs": {
-        "tabOledInit": {
-          "desc": "Inicializon kontrolluesin SSD1306 në modalitetin e faqeve dhe pastron ekranin."
+        "oledInit": {
+          "desc": "Nis ekranin OLED dhe pastron të gjithë pamjen."
         },
         "oledClear": {
-          "desc": "Pastron të 8 faqet horizontale të ekranit (128x64 pikselë)."
+          "desc": "Pastron të gjithë ekranin (të 8 rreshtat)."
         },
-        "oledSetContrast": {
-          "desc": "Vendos kontrastin e ekranit OLED (0x00..0xFF)."
+        "oledClearRow": {
+          "desc": "Pastron një rresht të plotë teksti (0..7)."
         },
-        "oledSetInverted": {
-          "desc": "Kthen ngjyrat e ekranit në harduer pa rivizatuar pikselët."
+        "oledText": {
+          "desc": "Shkruan tekst në kolonën x (0..127) dhe rreshtin row (0..7); pranon \"TEXT\" ose F(\"TEXT\")."
+        },
+        "oledTextCenter": {
+          "desc": "Shkruan tekst të qendërzuar në rreshtin e zgjedhur (0..7)."
+        },
+        "oledBar": {
+          "desc": "Vizaton një shirit të qendërzuar në gjithë gjerësinë (inverted = shirit i bardhë me tekst të zi)."
+        },
+        "oledNumber": {
+          "desc": "Shfaq një numër të plotë; clearChars pastron shifrat e vjetra djathtas."
+        },
+        "oledFixed": {
+          "desc": "Shfaq një numër me presje dhjetore (p.sh. 314 me 2 shifra -> 3.14)."
+        },
+        "oledSprite": {
+          "desc": "Vizaton një figurë 8 pikselë të lartë nga PROGMEM; eraseMargin fshin gjurmët gjatë lëvizjes."
+        },
+        "oledErase": {
+          "desc": "Pastron një zonë horizontale me gjerësinë e dhënë në një rresht."
+        },
+        "oledProgress": {
+          "desc": "Vizaton një shirit progresi me kornizë (0..100%) në një rresht."
+        },
+        "oledFrame": {
+          "desc": "Vizaton një kornizë drejtkëndëshe në një ose më shumë rreshta."
+        },
+        "oledBlock": {
+          "desc": "Vizaton ose fshin një drejtkëndësh të mbushur (1..8 px i lartë) në çdo pozicion y (0..63)."
+        },
+        "oledContrast": {
+          "desc": "Vendos ndriçimin e ekranit (0..255)."
+        },
+        "oledInvert": {
+          "desc": "Ndërron pikat e bardha dhe të zeza në gjithë ekranin."
         },
         "oledShake": {
-          "desc": "Kryen një efekt të shkurtër dridhjeje vertikale të ekranit."
+          "desc": "Kryen një efekt të shkurtër dridhjeje të ekranit (ideal për goditje në lojë)."
         }
       },
       "pitfalls": [
@@ -29,66 +62,96 @@
           "id": "oled-no-framebuffer",
           "severity": "warning",
           "category": "memory",
-          "text": "ATtiny85 ka vetëm 512 bajt SRAM, ndaj nuk ka framebuffer 1 KB. Vizatoni direkt në faqet 0..7 dhe ruani tekstet statike në PROGMEM."
+          "text": "Çipi ka vetëm 512 bajt RAM dhe nuk ka memorie të plotë figure. Vizato direkt në rreshtat 0..7 dhe vendos tekstet fikse brenda F(\"TEXT\") në programe më të mëdha."
         },
         {
-          "id": "oled-pinout",
-          "severity": "critical",
-          "category": "wiring",
-          "text": "Pllaka Rev. 1.1 përdor renditjen GND-VCC-SCL-SDA në PB4 (SCL) dhe PB3 (SDA)."
+          "id": "oled-leftover-digits",
+          "severity": "tip",
+          "category": "memory",
+          "text": "Kur zëvendëson 100 me 9, zerot e vjetra mbeten në ekran nëse nuk përdor clearChars te oledNumber(x, row, vlera, 2) ose nuk pastron rreshtin."
         }
       ]
     },
     "tab_input": {
-      "title": "Menaxheri i 3 butonave (LEFT, RIGHT, FIRE)",
-      "summary": "Filtrim jo-bllokues me histerezë ADC0 për pinin e përbashkët RESET/FIRE, klikim i shkurtër, mbajtje e gjatë dhe kombinim L+R.",
+      "title": "3 Butona (LEFT, RIGHT, FIRE)",
+      "summary": "Lexon pastër tre butonat e lojës dhe njeh mbajtjen, shtypjen e vetme, klikimin e shkurtër, mbajtjen e gjatë, përsëritjen dhe LEFT+RIGHT.",
       "cardinalityNote": "I lidhur fiks me PB0 (LEFT), PB2 (RIGHT) dhe PB5/ADC0 (FIRE).",
-      "loopHint": "Thirrni tabInputUpdate() rregullisht në loop() (<= 20 ms) pa vonesa të gjata bllokuese.",
+      "loopHint": "Thirr btnUpdate() rregullisht në loop() (rreth <= 20 ms) pa vonesa të gjata me delay().",
       "apiDocs": {
-        "tabInputInit": {
-          "desc": "Inicializon gjendjen e butonave dhe injoron butonat e shtypur gjatë nisjes."
+        "btnInit": {
+          "desc": "Përgatit të 3 butonat dhe injoron butonat që janë të shtypur gjatë ndezjes."
         },
-        "tabInputUpdate": {
-          "desc": "Lexon të 3 butonat dhe përditëson ngjarjet e klikimit, mbajtjes së gjatë dhe përsëritjes."
+        "btnUpdate": {
+          "desc": "Lexon të 3 butonat dhe përditëson mbajtjen, shtypjen, klikimin, mbajtjen e gjatë dhe përsëritjen."
         },
-        "tabKeyPressed": {
-          "desc": "Kthen maskën e butonave të shtypur në ciklin aktual."
+        "btnHeld": {
+          "desc": "Kthen true për sa kohë mbahet i shtypur butoni i zgjedhur (BTN_LEFT, BTN_RIGHT, BTN_FIRE)."
         },
-        "tabKeyShortClick": {
-          "desc": "Kthen maskën e butonave të lëshuar para pragut të mbajtjes së gjatë."
+        "btnPressed": {
+          "desc": "Kthen true vetëm një herë në çastin kur shtypet butoni."
         },
-        "tabKeyBack": {
-          "desc": "Kthen true kur mbahet FIRE gjatë ose shtypen bashkë LEFT+RIGHT."
+        "btnClicked": {
+          "desc": "Kthen true një herë pas një klikimi të shkurtër (ideal për OK / Konfirmo)."
         },
-        "readFireRaw": {
-          "desc": "Lexon vlerën e papërpunuar 10-bit ADC0 (~1023 i lirë, ~892 i shtypur me ndarësin 10k/68k)."
+        "btnLongPressed": {
+          "desc": "Kthen true një herë kur butoni mbahet i shtypur më shumë se gjysmë sekonde."
+        },
+        "btnRepeat": {
+          "desc": "Aktivizohet në shtypje dhe përsëritet gjatë mbajtjes (ideal për meny dhe numra)."
+        },
+        "btnBack": {
+          "desc": "Kthen true kur mbahet gjatë FIRE ose kur shtypen bashkë LEFT dhe RIGHT."
+        },
+        "btnWaitFire": {
+          "desc": "Pret me një tingull të shkurtër derisa FIRE të shtypet dhe të lëshohet."
+        },
+        "btnFireAdc": {
+          "desc": "Lexon vlerën e tensionit në FIRE (~1023 i lirë, ~892 i shtypur; i dobishëm për testim)."
         }
       },
       "pitfalls": [
         {
-          "id": "fire-reset-divider",
+          "id": "buttons-missing-update",
           "severity": "critical",
-          "category": "physics",
-          "text": "PB5 ndahet me pinin RESET. Mos e lidhni kurrë direkt me GND; ndarësi 10k/68k e mban tensionin mbi pragun e reset-it."
+          "category": "timing",
+          "text": "Nëse btnUpdate() mungon në loop() ose vonohet nga delay() të gjata, btnPressed(), btnClicked() dhe btnLongPressed() humbasin shtypjet ose reagojnë ngadalë."
+        },
+        {
+          "id": "buttons-edge-vs-held",
+          "severity": "tip",
+          "category": "timing",
+          "text": "btnPressed() dhe btnClicked() janë true vetëm për një cikël të loop() (për numërim ose kërcim). Përdor btnHeld() për lëvizje të vazhdueshme."
         }
       ]
     },
     "tab_audio": {
-      "title": "Zilja pasive (PB1 / DIP S1)",
-      "summary": "Gjenerator kompakt tonesh dhe melodish nga PROGMEM në PB1 me opsion heshtjeje në softuer.",
-      "cardinalityNote": "I lidhur fiks me zilen pasive pas çelësit izolues S1.",
+      "title": "Zilja pasive (Mini-altoparlant)",
+      "summary": "Luan efekte zanore retro, tone me emra notash NOTE_* dhe melodi kompakte në PB1 pas çelësit S1.",
+      "cardinalityNote": "E lidhur fiks me zilen pasive në PB1 pas çelësit DIP S1.",
       "apiDocs": {
-        "tabAudioInit": {
-          "desc": "Konfiguron PB1 si dalje në gjendje të sigurt LOW."
+        "soundInit": {
+          "desc": "Përgatit pinin e ziles PB1 në gjendje të qetë dhe të sigurt."
         },
-        "beep": {
-          "desc": "Luan një ton bllokues me frekuencën (Hz) dhe kohëzgjatjen (ms) e dhënë."
+        "soundTone": {
+          "desc": "Luan një ton me frekuencën ose konstanten NOTE_* për durationMs milisekonda."
         },
-        "playMelody": {
-          "desc": "Luan një varg notash dhe kohëzgjatjesh direkt nga PROGMEM."
+        "soundMelody": {
+          "desc": "Luan një varg me TabNote { nota, kohëzgjatja } direkt nga PROGMEM."
         },
-        "tabAudioSetMuted": {
-          "desc": "Aktivizon ose çaktivizon heshtjen e zërit në softuer."
+        "soundClick": {
+          "desc": "Luan një klikim shumë të shkurtër për meny."
+        },
+        "soundOk": {
+          "desc": "Luan një tingull të shkurtër konfirmimi."
+        },
+        "soundBack": {
+          "desc": "Luan një tingull më të ulët për kthim mbrapa."
+        },
+        "soundError": {
+          "desc": "Luan një tingull të thellë gabimi."
+        },
+        "soundMute": {
+          "desc": "Hesht ose aktivizon zërin në softuer."
         }
       },
       "pitfalls": [
@@ -96,25 +159,31 @@
           "id": "buzzer-dip-s1-isp",
           "severity": "critical",
           "category": "wiring",
-          "text": "Vendoseni çelësin DIP S1 në OFF para programimit ICSP që zilja të mos ngarkojë MISO (PB1). Kthejeni në ON pas programimit."
+          "text": "Vendos çelësin DIP S1 në OFF para programimit me USBasp që zilja të mos pengojë ngarkimin. Ktheje në ON më pas, përndryshe mbetet pa zë."
+        },
+        {
+          "id": "buzzer-blocking-tone",
+          "severity": "warning",
+          "category": "timing",
+          "text": "soundTone() dhe soundMelody() e ndalin shkurt programin derisa luhet toni. Mbaji efektet e lojës të shkurtra (10..40 ms) që lëvizja të mbetet e rrjedhshme."
         }
       ]
     },
     "tab_storage": {
-      "title": "Ruajtja EEPROM e rezultateve dhe cilësimeve",
-      "summary": "Ruajtje e pikëve më të larta me App-ID dhe cilësime të mbrojtura me CRC në 512 bajt EEPROM të ATtiny85.",
+      "title": "Memoria e përhershme EEPROM (512 B)",
+      "summary": "Ruan pikët më të larta me App-ID dhe cilësimet në 512 bajtët e memories së përhershme të çipit – ruhen edhe pas ndërrimit të baterisë.",
       "apiDocs": {
-        "loadHighScore": {
-          "desc": "Ngarkon rezultatin më të lartë nëse përputhen nënshkrimi dhe App-ID; përndryshe kthen 0."
+        "storageLoadScore": {
+          "desc": "Ngarkon rezultatin e ruajtur për App-ID e dhënë, ose kthen 0 nëse nuk ka ende rezultat."
         },
-        "saveHighScore": {
-          "desc": "Përditëson rezultatin në EEPROM duke minimizuar ciklet e shkrimit."
+        "storageSaveScore": {
+          "desc": "Ruan rezultatin (0..9999) për App-ID pa rishkruar bajtet e pandryshuara."
         },
-        "tabLoadSettings": {
-          "desc": "Ngarkon cilësimet e versionuara ose vendos vlerat parazgjedhje nëse janë të pavlefshme."
+        "storageLoadSettings": {
+          "desc": "Ngarkon cilësimet e ruajtura ose vendos vlerat bazë nëse nuk janë ruajtur ende."
         },
-        "tabSaveSettings": {
-          "desc": "Ruan cilësimet e versionuara me kontroll shume në EEPROM."
+        "storageSaveSettings": {
+          "desc": "Ruan cilësimet me kontroll integriteti në EEPROM."
         }
       },
       "pitfalls": [
@@ -122,7 +191,7 @@
           "id": "eeprom-wear",
           "severity": "tip",
           "category": "memory",
-          "text": "Ruani pikët vetëm në fund të lojës ose kur ndryshohen cilësimet, kurrë në çdo cikël të loop()."
+          "text": "Memoria e përhershme ka një numër të kufizuar shkrimesh. Ruaj rezultatin vetëm në fund të lojës ose në rekord të ri, kurrë në çdo cikël të loop()."
         }
       ]
     }

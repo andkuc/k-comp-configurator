@@ -4,24 +4,57 @@
   "locale": "de",
   "drivers": {
     "tab_oled": {
-      "title": "0,96\" SSD1306 OLED (Pufferlos)",
-      "summary": "Pufferloser I2C-Bitbang-Treiber für das 128x64-OLED an PB3 (SDA) und PB4 (SCL) mit sauberem ACK-Hi-Z für 3V-CR2032-Betrieb.",
-      "cardinalityNote": "Fest an das einzelne Onboard-OLED-Display gebunden.",
+      "title": "0,96\" OLED-Display (128x64)",
+      "summary": "Zeichnet Texte, Zahlen, Figuren, Rahmen, Blöcke und Fortschrittsbalken direkt in 8 Zeilen (0..7) ohne Bildspeicher im RAM.",
+      "cardinalityNote": "Fest mit dem Onboard-OLED (128x64) an PB3 (SDA) und PB4 (SCL) verbunden.",
       "apiDocs": {
-        "tabOledInit": {
-          "desc": "Initialisiert den SSD1306 im Page-Addressing-Modus und löscht den Bildschirm."
+        "oledInit": {
+          "desc": "Startet das OLED-Display und löscht den Bildschirm."
         },
         "oledClear": {
-          "desc": "Löscht alle 8 horizontalen Display-Seiten (128x64 Pixel)."
+          "desc": "Löscht den gesamten Bildschirm (alle 8 Zeilen)."
         },
-        "oledSetContrast": {
-          "desc": "Stellt den OLED-Kontrast (0x00..0xFF) ein."
+        "oledClearRow": {
+          "desc": "Löscht eine komplette Textzeile (0..7)."
         },
-        "oledSetInverted": {
-          "desc": "Invertiert die Anzeige per Hardware ohne Neuzeichnen."
+        "oledText": {
+          "desc": "Schreibt Text ab Spalte x (0..127) in Zeile row (0..7); akzeptiert \"TEXT\" oder F(\"TEXT\")."
+        },
+        "oledTextCenter": {
+          "desc": "Schreibt Text zentriert in die gewählte Zeile (0..7)."
+        },
+        "oledBar": {
+          "desc": "Zeichnet einen zentrierten Balken über die ganze Breite (inverted = weißer Balken mit schwarzem Text)."
+        },
+        "oledNumber": {
+          "desc": "Zeigt eine ganze Zahl an; optional löscht clearChars alte Ziffern rechts dahinter."
+        },
+        "oledFixed": {
+          "desc": "Zeigt eine skalierte Zahl mit Komma an (z. B. 314 mit 2 Nachkommastellen -> 3.14)."
+        },
+        "oledSprite": {
+          "desc": "Zeichnet eine 8 Pixel hohe Figur aus dem PROGMEM; eraseMargin löscht Spuren beim Bewegen."
+        },
+        "oledErase": {
+          "desc": "Löscht einen rechteckigen Bereich mit der angegebenen Breite in einer Zeile."
+        },
+        "oledProgress": {
+          "desc": "Zeichnet einen gerahmten Fortschrittsbalken (0..100 %) in einer Zeile."
+        },
+        "oledFrame": {
+          "desc": "Zeichnet einen rechteckigen Rahmen über eine oder mehrere Zeilen."
+        },
+        "oledBlock": {
+          "desc": "Zeichnet oder löscht ein ausgefülltes Rechteck (1..8 px hoch) an beliebiger Position y (0..63)."
+        },
+        "oledContrast": {
+          "desc": "Stellt die Helligkeit des Displays ein (0..255)."
+        },
+        "oledInvert": {
+          "desc": "Vertauscht Schwarz und Weiß auf dem gesamten Bildschirm."
         },
         "oledShake": {
-          "desc": "Erzeugt einen kurzen vertikalen Display-Shake-Effekt."
+          "desc": "Lässt den Bildschirm kurz wackeln (ideal bei Treffern im Spiel)."
         }
       },
       "pitfalls": [
@@ -29,66 +62,96 @@
           "id": "oled-no-framebuffer",
           "severity": "warning",
           "category": "memory",
-          "text": "Der ATtiny85 hat nur 512 Byte SRAM und keinen 1-KB-Framebuffer. Direkt in Pages 0..7 zeichnen und konstante Texte im PROGMEM ablegen."
+          "text": "Der Chip hat nur 512 Byte RAM und keinen großen Bildspeicher. Zeichne direkt in Zeilen 0..7 und schreibe feste Texte in größeren Programmen mit F(\"TEXT\")."
         },
         {
-          "id": "oled-pinout",
-          "severity": "critical",
-          "category": "wiring",
-          "text": "Die Rev.-1.1-Platine nutzt die Pinbelegung GND-VCC-SCL-SDA an PB4 (SCL) und PB3 (SDA)."
+          "id": "oled-leftover-digits",
+          "severity": "tip",
+          "category": "memory",
+          "text": "Wenn du eine längere Zahl wie 100 mit 9 überschreibst, bleiben alte Nullen stehen. Nutze clearChars bei oledNumber(x, row, wert, 2) oder lösche vorher die Zeile."
         }
       ]
     },
     "tab_input": {
-      "title": "3-Tasten-Eingabemanager (LEFT, RIGHT, FIRE)",
-      "summary": "Nicht-blockierende Entprellung mit ADC0-Hysterese für den RESET/FIRE-Pin, Kurzklick, Langdruck, Auto-Repeat und L+R-Kombination.",
-      "cardinalityNote": "Fest an PB0 (LEFT), PB2 (RIGHT) und PB5/ADC0 (FIRE) gebunden.",
-      "loopHint": "tabInputUpdate() regelmäßig in loop() (<= 20 ms) ohne lange blockierende Pausen aufrufen.",
+      "title": "3 Taster (LEFT, RIGHT, FIRE)",
+      "summary": "Liest die drei Tasten sauber ein und erkennt Halten, einzelnes Drücken, Kurzklick, Langdruck, automatisches Weiterzählen und LEFT+RIGHT.",
+      "cardinalityNote": "Fest mit PB0 (LEFT), PB2 (RIGHT) und PB5/ADC0 (FIRE) verbunden.",
+      "loopHint": "btnUpdate() regelmäßig in loop() (etwa <= 20 ms) ohne lange delay()-Pausen aufrufen.",
       "apiDocs": {
-        "tabInputInit": {
-          "desc": "Initialisiert den Entprellzustand und ignoriert beim Start gehaltene Tasten."
+        "btnInit": {
+          "desc": "Bereitet alle 3 Taster vor und ignoriert Tasten, die beim Einschalten schon gedrückt sind."
         },
-        "tabInputUpdate": {
-          "desc": "Liest alle 3 Tasten ein und aktualisiert Flanken-, Klick-, Langdruck-, Repeat- und Kombo-Flags."
+        "btnUpdate": {
+          "desc": "Liest alle 3 Taster neu ein und aktualisiert Halten, Drücken, Klick, Langdruck und Repeat."
         },
-        "tabKeyPressed": {
-          "desc": "Liefert die Bitmaske der im aktuellen Takt neu gedrückten Tasten."
+        "btnHeld": {
+          "desc": "Gibt true zurück, solange die gewählte Taste (BTN_LEFT, BTN_RIGHT, BTN_FIRE) gedrückt bleibt."
         },
-        "tabKeyShortClick": {
-          "desc": "Liefert die Bitmaske kurz geklickter Tasten (vor Langdruck-Schwelle losgelassen)."
+        "btnPressed": {
+          "desc": "Gibt genau einmal true zurück, in dem Moment, in dem die Taste gedrückt wird."
         },
-        "tabKeyBack": {
-          "desc": "Liefert true bei langem Druck auf FIRE oder gleichzeitigem LEFT+RIGHT."
+        "btnClicked": {
+          "desc": "Gibt einmal true zurück nach einem kurzen Klick (ideal für OK / Bestätigen)."
         },
-        "readFireRaw": {
-          "desc": "Liest den 10-Bit-Rohwert an ADC0 (~1023 unbetätigt, ~892 gedrückt über 10k/68k-Teiler)."
+        "btnLongPressed": {
+          "desc": "Gibt einmal true zurück, wenn eine Taste länger als eine halbe Sekunde gehalten wird."
+        },
+        "btnRepeat": {
+          "desc": "Löst beim Drücken aus und wiederholt sich beim Gedrückthalten (ideal für Menüs und Zahlen)."
+        },
+        "btnBack": {
+          "desc": "Gibt true zurück bei langem Druck auf FIRE oder wenn LEFT und RIGHT gleichzeitig gedrückt werden."
+        },
+        "btnWaitFire": {
+          "desc": "Wartet mit kurzem Bestätigungston, bis FIRE einmal gedrückt und wieder losgelassen wurde."
+        },
+        "btnFireAdc": {
+          "desc": "Liest den Spannungswert am FIRE-Pin (ca. 1023 ungedrückt, ca. 892 gedrückt – nützlich zum Testen)."
         }
       },
       "pitfalls": [
         {
-          "id": "fire-reset-divider",
+          "id": "buttons-missing-update",
           "severity": "critical",
-          "category": "physics",
-          "text": "PB5 teilt sich den Pin mit RESET. PB5 niemals direkt nach GND ziehen; der 10k/68k-Spannungsteiler hält den Pegel sicher über der Reset-Schwelle."
+          "category": "timing",
+          "text": "Wenn btnUpdate() in loop() fehlt oder durch lange delay()-Pausen verzögert wird, reagieren btnPressed(), btnClicked() und btnLongPressed() gar nicht oder nur träge."
+        },
+        {
+          "id": "buttons-edge-vs-held",
+          "severity": "tip",
+          "category": "timing",
+          "text": "btnPressed() und btnClicked() sind nur für einen einzigen loop()-Durchlauf true (ideal zum Zählen oder Springen). Für flüssiges Bewegen nutze btnHeld()."
         }
       ]
     },
     "tab_audio": {
-      "title": "Passiver Buzzer (PB1 / DIP S1)",
-      "summary": "Kompakter Rechteckton- und PROGMEM-Melodie-Player an PB1 mit Software-Stummschaltung.",
-      "cardinalityNote": "Fest an den Onboard-Buzzer hinter dem Trennschalter S1 gebunden.",
+      "title": "Passiver Buzzer (Mini-Lautsprecher)",
+      "summary": "Spielt Retro-Soundeffekte, Töne mit musikalischen NOTE_*-Namen und kompakte Melodien über PB1 hinter dem Stumm-Schalter S1.",
+      "cardinalityNote": "Fest mit dem Onboard-Buzzer an PB1 hinter dem DIP-Schalter S1 verbunden.",
       "apiDocs": {
-        "tabAudioInit": {
-          "desc": "Konfiguriert PB1 als Ausgang im sicheren LOW-Zustand."
+        "soundInit": {
+          "desc": "Bereitet den Buzzer-Anschluss PB1 in einem ruhigen, sicheren Zustand vor."
         },
-        "beep": {
-          "desc": "Spielt einen blockierenden Rechteckton mit Frequenz (Hz) und Dauer (ms)."
+        "soundTone": {
+          "desc": "Spielt einen Ton mit der angegebenen Frequenz oder NOTE_*-Konstante für durationMs Millisekunden."
         },
-        "playMelody": {
-          "desc": "Spielt eine Noten- und Dauer-Sequenz direkt aus dem PROGMEM."
+        "soundMelody": {
+          "desc": "Spielt eine Melodie aus TabNote { Note, Dauer }-Einträgen direkt aus dem PROGMEM."
         },
-        "tabAudioSetMuted": {
-          "desc": "Schaltet die Software-Stummschaltung ein oder aus."
+        "soundClick": {
+          "desc": "Spielt ein sehr kurzes Menü-Klicken."
+        },
+        "soundOk": {
+          "desc": "Spielt einen kurzen Bestätigungston."
+        },
+        "soundBack": {
+          "desc": "Spielt einen tieferen Zurück-Ton."
+        },
+        "soundError": {
+          "desc": "Spielt einen tiefen Fehler-Ton."
+        },
+        "soundMute": {
+          "desc": "Schaltet alle Töne per Software stumm oder wieder ein."
         }
       },
       "pitfalls": [
@@ -96,25 +159,31 @@
           "id": "buzzer-dip-s1-isp",
           "severity": "critical",
           "category": "wiring",
-          "text": "DIP-Schalter S1 vor dem Flashen über ICSP auf OFF stellen, damit der Buzzer MISO (PB1) nicht belastet. Danach wieder auf ON stellen."
+          "text": "Stelle DIP-Schalter S1 vor dem Flashen über USBasp auf OFF, damit der Buzzer die Übertragung nicht stört. Danach wieder auf ON stellen – sonst bleibt er stumm."
+        },
+        {
+          "id": "buzzer-blocking-tone",
+          "severity": "warning",
+          "category": "timing",
+          "text": "soundTone() und soundMelody() pausieren das Programm, solange der Ton läuft. Halte Spiel-Effekte kurz (10..40 ms), damit alles flüssig bleibt."
         }
       ]
     },
     "tab_storage": {
-      "title": "EEPROM Highscore- & Einstellungs-Speicher",
-      "summary": "App-ID-markierte Highscores und CRC-gesicherte Geräteeinstellungen im 512-Byte-EEPROM des ATtiny85.",
+      "title": "Dauerspeicher EEPROM (512 B)",
+      "summary": "Speichert Highscores mit App-ID und Einstellungen im 512-Byte-Dauerspeicher des Chips – bleibt auch beim Batteriewechsel erhalten.",
       "apiDocs": {
-        "loadHighScore": {
-          "desc": "Lädt den gespeicherten Highscore bei passender Signatur und App-ID; sonst 0."
+        "storageLoadScore": {
+          "desc": "Lädt den gespeicherten Highscore für die angegebene App-ID oder liefert 0, falls noch keiner existiert."
         },
-        "saveHighScore": {
-          "desc": "Speichert den Highscore verschleißarm via eeprom_update."
+        "storageSaveScore": {
+          "desc": "Speichert den Highscore (0..9999) für die App-ID und überspringt unveränderte Bytes."
         },
-        "tabLoadSettings": {
-          "desc": "Lädt versionierte Einstellungen oder setzt Standardwerte bei ungültiger Prüfsumme."
+        "storageLoadSettings": {
+          "desc": "Lädt gespeicherte Einstellungen oder füllt Standardwerte, falls noch nichts gespeichert wurde."
         },
-        "tabSaveSettings": {
-          "desc": "Speichert versionierte Einstellungen inkl. Prüfsumme im EEPROM."
+        "storageSaveSettings": {
+          "desc": "Speichert Einstellungen mit Prüfsummen-Schutz dauerhaft im EEPROM."
         }
       },
       "pitfalls": [
@@ -122,7 +191,7 @@
           "id": "eeprom-wear",
           "severity": "tip",
           "category": "memory",
-          "text": "Highscores nur bei Game Over oder Einstellungsänderung schreiben, niemals in jedem Schleifendurchlauf."
+          "text": "Der Dauerspeicher verträgt nicht unendlich viele Schreibvorgänge. Speichere Highscores nur bei Game Over oder neuem Rekord – niemals in jedem loop()-Durchlauf."
         }
       ]
     }

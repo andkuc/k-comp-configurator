@@ -1,9 +1,9 @@
 {
   "schema": "kcomp-driver-pack-lock/1",
   "packId": "tinyarcbuddy-avr-v1",
-  "packVersion": "2.0.0",
+  "packVersion": "3.0.0",
   "sourceRepo": "https://github.com/andkuc/TinyArcBuddy",
-  "sourceRef": "7a443fc",
+  "sourceRef": "v1.0.2",
   "driverCount": 4,
   "locales": [
     "en",
@@ -12,20 +12,20 @@
   ],
   "files": {
     "pack-core.json": {
-      "bytes": 13833,
-      "sha256": "bb7a2e71c219d399e2dcf4683caa6aeb22183b3dee1fe09860cfc5c125e2e6d2"
+      "bytes": 23582,
+      "sha256": "44e6182ba34abd18747f3544c1c6f14024af92aeff8dd1d3ee91b755e6d492a1"
     },
     "pack-l10n.en.json": {
-      "bytes": 5218,
-      "sha256": "7adaa37f67f00c9267831f40cb5737ecda551194bb45e7f2fa9b9f23b20f3b99"
+      "bytes": 8106,
+      "sha256": "509f5010a7a5f6338ab7d56f1cf90e4e44881385f24df2aed5507e94b3c5dcd6"
     },
     "pack-l10n.de.json": {
-      "bytes": 5255,
-      "sha256": "f150ae9cbd071c0010da42996f1d6a81b5e666e36f084e90117597ea728cbd1a"
+      "bytes": 8742,
+      "sha256": "5e453d8bcc36b0f09b24d795e5d0431a5fcfb5ac3b73465579cc659cc22e3ff4"
     },
     "pack-l10n.sq.json": {
-      "bytes": 5255,
-      "sha256": "64f23687cac1a5a2634338205b16fac4e14a04a275a0a54533bb486ed563f43d"
+      "bytes": 8555,
+      "sha256": "17080f28c26203bd5c64d34207dc0cbaf00206d269951807f569c62311828207"
     }
   }
 }

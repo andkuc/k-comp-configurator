@@ -3,11 +3,11 @@
   "boardId": "tinyarcbuddy",
   "sourceId": "tinyarcbuddy",
   "sourceRepo": "andkuc/TinyArcBuddy",
-  "sourceRef": "7a443fc",
+  "sourceRef": "v1.0.2",
   "files": {
     "board.json": {
-      "bytes": 13212,
-      "sha256": "5370e09169e31b04e9b5e88af39b231f3b5334c3a1aa29eebd4aa2b86463362b"
+      "bytes": 14591,
+      "sha256": "37c2c78642a43f3ed8b983e207dec9dd279c7a80619eb7b2d1f455a029743965"
     },
     "board.svg": {
       "bytes": 149614,
@@ -18,12 +18,12 @@
       "sha256": "628da663e4901a3be34cd72d192c87c13420107eff2fdb956411d763c1d47359"
     },
     "l10n.de.json": {
-      "bytes": 3751,
-      "sha256": "c04ce4a4767496ae59c695c8dc736235894710659249065289845aef8cd6b417"
+      "bytes": 5547,
+      "sha256": "9f59cc0f33896068c9c45875a95280816aa9ad4fa4cafb117dfa2c5295375bba"
     },
     "l10n.sq.json": {
-      "bytes": 3714,
-      "sha256": "e83879a064944f33942acd5eb62d7b4a5f2342fbb0edd7e058509e4774a3f276"
+      "bytes": 5181,
+      "sha256": "f7596d604b95334752dc5d423bdc9d22046c5d441603cfaef353990f0f3f0197"
     }
   }
 }
