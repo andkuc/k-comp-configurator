@@ -4,22 +4,29 @@
 import { state, escapeHtml } from '../../../core/state';
 import { isCompiledCodeProfile } from '../../../core/code-profiles';
 import {
+  boardSupportsUsbasp,
+  createIHexArtifact,
   deviceSession,
   getCompilerProvider,
   isWebSerialAvailable,
-  type CompileDiagnostic,
+  isWebUsbAvailable,
   type CompileMemoryUsage,
   type CompileRequest,
   type CompileResult,
   type CompilerHealthStatus,
-  type FlashResetPreference
+  type FlashResetPreference,
+  type IHexFirmwareArtifact,
+  type WebUsbDeviceLike
 } from '../../../services';
+import type { BoardProfile } from '../../../types';
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
 import {
   extractSketchLibraries,
   formatByteCount,
   formatExternalProgrammerCli,
+  renderDiagnosticRowHtml,
+  renderMemoryMeterHtml,
   triggerBinaryDownload,
   type DeviceViewHostContext
 } from './shared';
@@ -32,6 +39,8 @@ export interface CustomCompileRequest {
 
 export interface DeviceCompilePanelDeps extends DeviceViewHostContext {
   getResetPreference(): FlashResetPreference;
+  acquireUsbaspForGesture?: (board: BoardProfile) => Promise<WebUsbDeviceLike | null>;
+  flashViaUsbasp?: (board: BoardProfile, artifact: IHexFirmwareArtifact, dev?: WebUsbDeviceLike | null) => Promise<void>;
 }
 
 export interface DeviceCompilePanelController {
@@ -54,28 +63,6 @@ function buildCurrentCompileRequest(derived: DerivedWorkspace): CompileRequest {
     libraries: extractSketchLibraries(source),
     optimizeForSize: false
   };
-}
-
-function renderMemoryMeterHtml(label: string, used: number, max: number): string {
-  const pct = Math.max(0, Math.min(100, Math.round((used / Math.max(1, max)) * 100)));
-  const levelCls = pct >= 90 ? 'is-crit' : (pct >= 75 ? 'is-warn' : 'is-ok');
-  return `
-      <div class="dev-mem-meter ${levelCls}">
-        <span class="dev-mem-lbl">${escapeHtml(label)}</span>
-        <div class="dev-mem-track" aria-hidden="true"><div class="dev-mem-fill" style="width:${pct}%"></div></div>
-        <span class="dev-mem-val">${escapeHtml(formatByteCount(used))} / ${escapeHtml(formatByteCount(max))} (${pct}%)</span>
-      </div>`;
-}
-
-function renderDiagnosticRowHtml(diag: CompileDiagnostic): string {
-  const loc = diag.column ? `${diag.file}:${diag.line}:${diag.column}` : `${diag.file}:${diag.line}`;
-  const tag = diag.severity === 'error' ? 'ERR' : (diag.severity === 'warning' ? 'WARN' : 'NOTE');
-  return `
-      <div class="dev-diag-row is-${diag.severity}">
-        <span class="dev-diag-sev">${tag}</span>
-        <code class="dev-diag-loc">${escapeHtml(loc)}</code>
-        <span class="dev-diag-msg">${escapeHtml(diag.message)}</span>
-      </div>`;
 }
 
 export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCompilePanelController {
@@ -161,7 +148,11 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
     const btnBuildFlash = host.querySelector<HTMLButtonElement>('#btnDevBuildFlash');
     if (btnBuildFlash) {
       btnBuildFlash.classList.toggle('hidden', !provider || !isCompiled);
-      if (isExtProgrammer) {
+      const usbaspDirect = isExtProgrammer && boardSupportsUsbasp(board) && isWebUsbAvailable();
+      if (usbaspDirect) {
+        btnBuildFlash.innerHTML = `⚡ ${escapeHtml(t('dev.usbaspBuildFlash'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
+        btnBuildFlash.disabled = !provider || !isCompiled || compileActive || snap.flashActive;
+      } else if (isExtProgrammer) {
         btnBuildFlash.innerHTML = `⬇ ${escapeHtml(t('dev.extProgBuildAndDownload'))}`;
         btnBuildFlash.disabled = !provider || !isCompiled || compileActive || snap.flashActive;
       } else {
@@ -340,6 +331,23 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
         }
       : buildCurrentCompileRequest(d);
     const ac = new AbortController();
+    // Acquire WebUSB USBasp device BEFORE async compile so Chrome's click gesture stays valid!
+    const isExtUsbasp =
+      alsoFlash &&
+      (targetBoard.flashProfile?.protocol ?? targetBoard.targetMeta?.flashProtocol) === 'external-programmer' &&
+      boardSupportsUsbasp(targetBoard) &&
+      isWebUsbAvailable() &&
+      Boolean(deps.acquireUsbaspForGesture && deps.flashViaUsbasp);
+    let preAcquiredUsbasp: WebUsbDeviceLike | null = null;
+    if (isExtUsbasp) {
+      try {
+        preAcquiredUsbasp = await deps.acquireUsbaspForGesture!(targetBoard);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'NotFoundError') return;
+        appBus.emit('ui:toast', { msg: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+    }
     compileAbortController = ac;
     compileActive = true;
     compilePanelVisible = true;
@@ -401,6 +409,18 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
 
       const targetProto = targetBoard.flashProfile?.protocol ?? targetBoard.targetMeta?.flashProtocol ?? 'none';
       if (targetProto === 'external-programmer') {
+        if (isExtUsbasp && deps.flashViaUsbasp) {
+          const ihexArt =
+            result.firmwareArtifact?.format === 'ihex'
+              ? result.firmwareArtifact
+              : (result.artifacts[0]
+                  ? createIHexArtifact(new TextDecoder().decode(result.artifacts[0].data), result.artifacts[0].filename, targetBoard.id)
+                  : null);
+          if (ihexArt) {
+            await deps.flashViaUsbasp(targetBoard, ihexArt, preAcquiredUsbasp);
+            return;
+          }
+        }
         const art = result.artifacts[0];
         if (art) {
           triggerBinaryDownload(art.filename, art.data);
@@ -455,45 +475,22 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
   }
 
   function bind(host: HTMLElement): void {
-    host.querySelector<HTMLButtonElement>('#btnDevCompilerChip')?.addEventListener('click', () => {
-      appBus.emit('modal:openSettings');
-    });
-
-    host.querySelector<HTMLButtonElement>('#btnDevVerify')?.addEventListener('click', () => {
-      void runCompileFlow(false);
-    });
-
-    host.querySelector<HTMLButtonElement>('#btnDevBuildFlash')?.addEventListener('click', () => {
-      void runCompileFlow(true);
-    });
-
-    host.querySelector<HTMLButtonElement>('#btnDevCompileCancel')?.addEventListener('click', () => {
-      compileAbortController?.abort();
-    });
-
-    host.querySelector<HTMLButtonElement>('#btnDevCompileClose')?.addEventListener('click', () => {
-      compilePanelVisible = false;
-      update();
-    });
-
+    host.querySelector<HTMLButtonElement>('#btnDevCompilerChip')?.addEventListener('click', () => appBus.emit('modal:openSettings'));
+    host.querySelector<HTMLButtonElement>('#btnDevVerify')?.addEventListener('click', () => { void runCompileFlow(false); });
+    host.querySelector<HTMLButtonElement>('#btnDevBuildFlash')?.addEventListener('click', () => { void runCompileFlow(true); });
+    host.querySelector<HTMLButtonElement>('#btnDevCompileCancel')?.addEventListener('click', () => { compileAbortController?.abort(); });
+    host.querySelector<HTMLButtonElement>('#btnDevCompileClose')?.addEventListener('click', () => { compilePanelVisible = false; update(); });
     host.querySelector<HTMLButtonElement>('#btnDevConfirmCompilerUrl')?.addEventListener('click', () => {
       const added = settingsStore.confirmPendingCompilerUrl();
       const context = deps.getContext();
-      if (added && context) {
-        appBus.emit('ui:toast', { msg: context.t('compiler.urlConfirmActivated', { label: added.label }) });
-      }
+      if (added && context) appBus.emit('ui:toast', { msg: context.t('compiler.urlConfirmActivated', { label: added.label }) });
       update();
     });
-
     host.querySelector<HTMLButtonElement>('#btnDevExtProgDownload')?.addEventListener('click', () => {
       const art = lastCompileResult?.ok ? lastCompileResult.artifacts[0] : undefined;
-      if (art) {
-        triggerBinaryDownload(art.filename, art.data);
-      } else {
-        void runCompileFlow(true);
-      }
+      if (art) triggerBinaryDownload(art.filename, art.data);
+      else void runCompileFlow(true);
     });
-
     host.querySelector<HTMLButtonElement>('#btnDevExtProgCopyCli')?.addEventListener('click', () => {
       const ctx = deps.getContext();
       const d = deps.getDerived() || ctx?.getDerived();
@@ -504,7 +501,6 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
       void navigator.clipboard?.writeText(cli);
       appBus.emit('ui:toast', { msg: ctx.t('dev.extProgCliCopied') });
     });
-
     host.querySelector<HTMLButtonElement>('#btnDevDismissCompilerUrl')?.addEventListener('click', () => {
       settingsStore.dismissPendingCompilerUrl();
       update();
@@ -512,14 +508,10 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
   }
 
   function unmount(): void {
-    if (compileAbortController) {
-      compileAbortController.abort();
-      compileAbortController = null;
-    }
-    if (healthAbortController) {
-      healthAbortController.abort();
-      healthAbortController = null;
-    }
+    compileAbortController?.abort();
+    compileAbortController = null;
+    healthAbortController?.abort();
+    healthAbortController = null;
     compileActive = false;
     compilerChecking = false;
   }

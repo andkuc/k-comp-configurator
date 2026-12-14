@@ -294,6 +294,23 @@ export interface BoardFlashOffsetPreset {
   offset: number;
 }
 
+export type BoardWebUsbProgrammerId = 'usbasp';
+
+/** Declarative AVR fuse & lock-bit configuration for ICSP flashing (USBasp via WebUSB). */
+export interface BoardFuseSpec {
+  low: number;
+  high: number;
+  extended: number;
+  /** Bitmask applied when verifying extended fuse readback (e.g. 0x07 on ATmega328P where upper bits are unused). */
+  extendedMask?: number;
+  unlock?: number;
+  lock?: number;
+  /** Bitmask applied when verifying lock bits readback (e.g. 0x3F on ATmega328P). */
+  lockMask?: number;
+  /** Optional human-readable summary (e.g. "8 MHz internal RC" or "16 MHz crystal + Optiboot 512 B"). */
+  note?: string;
+}
+
 /** Declarative browser-flashing / external-programmer profile per board. */
 export interface BoardFlashProfile {
   protocol: BoardFlashProtocol;
@@ -310,10 +327,18 @@ export interface BoardFlashProfile {
   flashOffsetPresets?: ReadonlyArray<BoardFlashOffsetPreset>;
   acceptedFileExtensions: ReadonlyArray<string>;
   supportsVerify: boolean;
-  /** Human-readable programmer label when protocol === 'external-programmer' (e.g. 'USBasp (ISP)'). */
+  /** Human-readable programmer label when protocol === 'external-programmer' (e.g. 'USBasp (ICSP)'). */
   programmerName?: string;
   /** CLI command template when protocol === 'external-programmer' (supports `{file}` placeholder). */
   cliHint?: string;
+  /** Optional hardware pre-flight instructions shown before ICSP programming. */
+  guideHint?: string;
+  /** Optional direct browser WebUSB ICSP programmer support (e.g. 'usbasp'). */
+  webUsbProgrammer?: BoardWebUsbProgrammerId;
+  /** Declarative MCU fuses & lock bits for Burn Bootloader / First-Time Chip Setup via ICSP. */
+  fuses?: BoardFuseSpec;
+  /** Optional relative Intel HEX filename inside the board package (e.g. 'bootloader.hex') for Burn Bootloader. */
+  bootloaderHexFile?: string;
 }
 
 export interface BoardTargetMeta {

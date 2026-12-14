@@ -368,9 +368,16 @@
       ".ihex"
     ],
     "supportsVerify": true,
+    "webUsbProgrammer": "usbasp",
     "programmerName": "USBasp (ICSP)",
     "cliHint": "avrdude -c usbasp -p t85 -U flash:w:tinyarcbuddy.hex:i",
-    "guideHint": "Set DIP S1 (Buzzer) to OFF and Power S4 to OFF before connecting USBasp to the 6-pin ICSP pads (JP1). Switch S1 back to ON afterwards."
+    "guideHint": "Set DIP S1 (Buzzer) to OFF and Power S4 to OFF before connecting USBasp to the 6-pin ICSP pads (JP1). Switch S1 back to ON afterwards.",
+    "fuses": {
+      "low": 226,
+      "high": 223,
+      "extended": 255,
+      "note": "8 MHz internal RC oscillator (3V CR2032, no clock divide)"
+    }
   },
   "compile": {
     "core": "tinyarcbuddy:avr",

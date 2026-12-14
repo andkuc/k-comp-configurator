@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types, host access contracts & pure helper utilities for Device Workspace submodules
+import { escapeHtml } from '../../../core/state';
 import type { BoardProfile, BoardResetStrategyId } from '../../../types';
-import { isWebHidAvailable, isWebSerialAvailable } from '../../../services';
+import { isWebHidAvailable, isWebSerialAvailable, type CompileDiagnostic } from '../../../services';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 
@@ -105,4 +106,26 @@ export function formatExternalProgrammerCli(board: BoardProfile, filename?: stri
   if (!template) return '';
   const targetFile = filename || board.compile?.outputFilename || `${board.id}.hex`;
   return template.replaceAll('{file}', targetFile);
+}
+
+export function renderMemoryMeterHtml(label: string, used: number, max: number): string {
+  const pct = Math.max(0, Math.min(100, Math.round((used / Math.max(1, max)) * 100)));
+  const levelCls = pct >= 90 ? 'is-crit' : (pct >= 75 ? 'is-warn' : 'is-ok');
+  return `
+      <div class="dev-mem-meter ${levelCls}">
+        <span class="dev-mem-lbl">${escapeHtml(label)}</span>
+        <div class="dev-mem-track" aria-hidden="true"><div class="dev-mem-fill" style="width:${pct}%"></div></div>
+        <span class="dev-mem-val">${escapeHtml(formatByteCount(used))} / ${escapeHtml(formatByteCount(max))} (${pct}%)</span>
+      </div>`;
+}
+
+export function renderDiagnosticRowHtml(diag: CompileDiagnostic): string {
+  const loc = diag.column ? `${diag.file}:${diag.line}:${diag.column}` : `${diag.file}:${diag.line}`;
+  const tag = diag.severity === 'error' ? 'ERR' : (diag.severity === 'warning' ? 'WARN' : 'NOTE');
+  return `
+      <div class="dev-diag-row is-${diag.severity}">
+        <span class="dev-diag-sev">${tag}</span>
+        <code class="dev-diag-loc">${escapeHtml(loc)}</code>
+        <span class="dev-diag-msg">${escapeHtml(diag.message)}</span>
+      </div>`;
 }

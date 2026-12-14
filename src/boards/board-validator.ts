@@ -107,6 +107,29 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
           errors.push('flashProfile.cliHint: required for external-programmer');
         }
       }
+      if (raw.flashProfile.webUsbProgrammer !== undefined && raw.flashProfile.webUsbProgrammer !== 'usbasp') {
+        errors.push(`flashProfile.webUsbProgrammer: unsupported "${String(raw.flashProfile.webUsbProgrammer)}"`);
+      }
+      if (raw.flashProfile.fuses !== undefined) {
+        if (!isRecord(raw.flashProfile.fuses)) {
+          errors.push('flashProfile.fuses: must be an object');
+        } else {
+          for (const k of ['low', 'high', 'extended'] as const) {
+            const v = raw.flashProfile.fuses[k];
+            if (!isNonNegInt(v) || v > 255) errors.push(`flashProfile.fuses.${k}: byte integer 0..255 required`);
+          }
+          for (const k of ['extendedMask', 'unlock', 'lock', 'lockMask'] as const) {
+            const v = raw.flashProfile.fuses[k];
+            if (v !== undefined && (!isNonNegInt(v) || v > 255)) {
+              errors.push(`flashProfile.fuses.${k}: byte integer 0..255 required`);
+            }
+          }
+          checkNoForbiddenTerm(raw.flashProfile.fuses.note, 'flashProfile.fuses.note', errors);
+        }
+      }
+      if (raw.flashProfile.bootloaderHexFile !== undefined && !isNonEmptyString(raw.flashProfile.bootloaderHexFile)) {
+        errors.push('flashProfile.bootloaderHexFile: non-empty filename required');
+      }
     }
   }
 

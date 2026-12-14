@@ -20,6 +20,7 @@ import { createDeviceFlashInfoModal } from './device/device-flash-info-modal';
 import { createDeviceMonitorPanel } from './device/device-monitor-panel';
 import { createDeviceSelfTestPanel, getCurrentSelfTestSpec } from './device/device-selftest-panel';
 import { buildDeviceShellHtml } from './device/device-shell-template';
+import { createDeviceUsbaspControls } from './device/device-usbasp-controls';
 import {
   triggerDataUrlDownload,
   type DeviceViewHostContext,
@@ -72,7 +73,14 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
 
   const compilePanel = createDeviceCompilePanel({
     ...hostContext,
-    getResetPreference: () => flashControls.getResetPreference()
+    getResetPreference: () => flashControls.getResetPreference(),
+    acquireUsbaspForGesture: (b) => usbaspControls.acquireForGesture(b),
+    flashViaUsbasp: (b, art, dev) => usbaspControls.flashArtifactViaUsbasp(b, art, dev)
+  });
+
+  const usbaspControls = createDeviceUsbaspControls({
+    ...hostContext,
+    isCompileActive: () => compilePanel.isCompileActive()
   });
 
   const selfTestPanel = createDeviceSelfTestPanel({
@@ -113,7 +121,8 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
 
   const flashControls = createDeviceFlashControls({
     ...hostContext,
-    isCompileActive: () => compilePanel.isCompileActive()
+    isCompileActive: () => compilePanel.isCompileActive(),
+    flashViaUsbasp: (b, art) => usbaspControls.flashArtifactViaUsbasp(b, art)
   });
 
   const flashInfoModal = createDeviceFlashInfoModal(hostContext);
@@ -195,6 +204,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
 
     // 2. Delegate focused DOM updates to submodules
     flashControls.update(snap, derived);
+    usbaspControls.update(derived);
     compilePanel.update();
     selfTestPanel.update();
     monitorPanel.update(snap, derived);
@@ -258,6 +268,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
 
     // Bind top-level view-mode and connection controls
     compilePanel.bind(host);
+    usbaspControls.bind(host);
     selfTestPanel.bind(host);
 
     host.querySelectorAll<HTMLButtonElement>('[data-dev-view-mode]').forEach((btn) => {

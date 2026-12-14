@@ -480,7 +480,25 @@
         "acceptedFileExtensions": { "type": "array", "items": { "type": "string" } },
         "supportsVerify": { "type": "boolean" },
         "programmerName": { "type": "string" },
-        "cliHint": { "type": "string" }
+        "cliHint": { "type": "string" },
+        "guideHint": { "type": "string" },
+        "webUsbProgrammer": { "enum": ["usbasp"] },
+        "fuses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["low", "high", "extended"],
+          "properties": {
+            "low": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "high": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "extended": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "extendedMask": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "unlock": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "lock": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "lockMask": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "note": { "type": "string" }
+          }
+        },
+        "bootloaderHexFile": { "type": "string", "minLength": 1 }
       }
     },
     "compile": {

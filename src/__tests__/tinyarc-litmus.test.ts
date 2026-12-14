@@ -91,12 +91,13 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
       expect(validateDriverPackL10n(l10n!, pack!).errors).toEqual([]);
     }
 
-    // Codegen emits <TinyArcBuddy.h> + buddyInit() + tabInputUpdate() with ZERO Serial.begin (hardwareUartCount = 0)
+    // Codegen emits <TinyArcBuddy.h> + v3 oledInit()/btnInit()/btnUpdate()/soundInit() with ZERO Serial.begin (hardwareUartCount = 0)
     const model = buildSketchModel(computeDipStates());
     expect(model.plainText).toContain('#include <TinyArcBuddy.h>');
-    expect(model.plainText).toContain('buddyInit();');
-    expect(model.plainText).toContain('tabInputInit();');
-    expect(model.plainText).toContain('tabInputUpdate();');
+    expect(model.plainText).toContain('oledInit();');
+    expect(model.plainText).toContain('btnInit();');
+    expect(model.plainText).toContain('btnUpdate();');
+    expect(model.plainText).toContain('soundInit();');
     expect(model.plainText).not.toContain('Serial.begin');
     expect(model.plainText).not.toMatch(/\b(?:Arduino|SPI)\b/i);
 

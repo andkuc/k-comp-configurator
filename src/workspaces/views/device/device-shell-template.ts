@@ -141,6 +141,16 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
               </div>
               <p class="dev-up-card-hint">${escapeHtml(t('dev.uploadCardOffsetHint'))}</p>
             </div>
+
+            <div id="devUsbaspCard" class="dev-up-card hidden">
+              <div class="dev-up-card-head">
+                <span class="dev-up-card-label">${escapeHtml(t('dev.usbaspCardTitle'))}</span>
+              </div>
+              <div class="dev-up-card-row">
+                <button type="button" id="btnDevUsbaspBurn" class="btn btn-ghost btn-sm"></button>
+              </div>
+              <p id="devUsbaspHint" class="dev-up-card-hint"></p>
+            </div>
           </div>
         </div>
 
@@ -151,6 +161,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
             <span id="devExtProgHint"></span>
           </div>
           <div class="dev-compiler-url-actions">
+            <button type="button" id="btnDevExtProgFuses" class="btn btn-ghost btn-sm hidden"></button>
             <button type="button" id="btnDevExtProgDownload" class="btn btn-primary btn-sm"></button>
             <button type="button" id="btnDevExtProgCopyCli" class="btn btn-ghost btn-sm"></button>
           </div>

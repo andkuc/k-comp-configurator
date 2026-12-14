@@ -24,6 +24,11 @@ const rawPresetModules = import.meta.glob('./*/presets.json', { eager: true }) a
   { default: PresetDef[] } | PresetDef[]
 >;
 
+const rawBootloaderHexLoaders = import.meta.glob('./*/bootloader.hex', {
+  query: '?raw',
+  import: 'default'
+}) as Record<string, () => Promise<string>>;
+
 const PREFERRED_BOARD_ORDER = ['kcomp-v2', 'esp32-s3-devkit'];
 
 function extractFolderId(globPath: string): string {
@@ -35,6 +40,20 @@ const svgByFolder = new Map<string, string>();
 for (const [path, url] of Object.entries(rawBoardSvgUrls)) {
   const folder = extractFolderId(path);
   if (folder) svgByFolder.set(folder, url);
+}
+
+const bootloaderHexByFolder = new Map<string, () => Promise<string>>();
+for (const [path, loader] of Object.entries(rawBootloaderHexLoaders)) {
+  const folder = extractFolderId(path);
+  if (folder) bootloaderHexByFolder.set(folder, loader);
+}
+
+/** Lazy-loads a board's bundled bootloader Intel HEX image (0 KB overhead until Burn Bootloader is invoked). */
+export async function loadBoardBootloaderHex(boardId: string): Promise<string | null> {
+  const loader = bootloaderHexByFolder.get(boardId);
+  if (!loader) return null;
+  const raw = await loader();
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw : null;
 }
 
 const presetsByBoardId = new Map<string, PresetDef[]>();

@@ -663,7 +663,20 @@
       ".hex",
       ".ihex"
     ],
-    "supportsVerify": true
+    "supportsVerify": true,
+    "webUsbProgrammer": "usbasp",
+    "guideHint": "Connect USBasp to the 6-pin ICSP header on K-Comp V2 and disconnect external loads on D11/D12/D13 before burning the Optiboot bootloader.",
+    "fuses": {
+      "low": 255,
+      "high": 222,
+      "extended": 253,
+      "extendedMask": 7,
+      "unlock": 63,
+      "lock": 15,
+      "lockMask": 63,
+      "note": "16 MHz external crystal + Optiboot 512 B (115200 baud)"
+    },
+    "bootloaderHexFile": "bootloader.hex"
   },
   "compile": {
     "core": "kcomp:avr",

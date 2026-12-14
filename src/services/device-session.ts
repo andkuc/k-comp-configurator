@@ -585,61 +585,56 @@ export class DeviceSessionController {
     }
   }
 
-  clearSelfTestFrame(): void {
-    if (!this.latestSelfTestFrame) return;
-    this.latestSelfTestFrame = null;
-    this.notify();
-  }
-
-  clear(): void {
-    this.entries = [];
-    this.rawRing.clear();
-    this.plotRing.clear();
-    this.rxBytesTotal = 0;
-    this.rxLinesTotal = 0;
-    this.latestSelfTestFrame = null;
-    this.notify();
-  }
-
-  exportLogText(): string {
-    return this.entries
-      .map((e) => {
-        const prefix = this.showTimestamps ? `[${formatTimestampMs(e.timestampMs)}] ` : '';
-        const tag = e.dir === 'tx' ? '> ' : '';
-        return `${prefix}${tag}${e.text}`;
-      })
-      .join('\n');
-  }
-
-  exportPlotCsv(): string {
-    const channels = this.plotRing.getChannels();
-    const samples = this.plotRing.getSamples();
-    if (!channels.length || !samples.length) return '';
-    const header = ['timestamp_ms', ...channels].join(',');
-    const rows = samples.map((s) => {
-      const vals = channels.map((ch) => (ch in s.channels ? String(s.channels[ch]) : ''));
-      return [String(s.timestampMs), ...vals].join(',');
-    });
-    return [header, ...rows].join('\n');
-  }
-
-  async resetForTests(): Promise<void> {
-    if (this.flashAbortController) {
-      this.flashAbortController.abort();
-      this.flashAbortController = null;
-    }
-    this.flashActive = false;
-    this.flashProgress = null;
-    this.latestSelfTestFrame = null;
-    await this.disconnect();
-    this.clear();
-    this.txHistory = [];
-    this.paused = false;
-    this.showTimestamps = true;
-    this.lineEnding = 'lf';
-    this.baudRate = 115200;
+  /** Runs a non-serial flash workflow (e.g. WebUSB USBasp) inside the shared flashActive/progress/abort lifecycle. */
+  async runExternalFlash<T>(
+    run: (hooks: Pick<FlashRunOptions, 'signal' | 'onProgress' | 'onLog'>) => Promise<T>,
+    externalSignal?: AbortSignal
+  ): Promise<T> {
+    if (this.flashActive) throw new Error('A firmware upload is already in progress.');
+    const ac = new AbortController();
+    const onExt = (): void => ac.abort();
+    if (externalSignal) { if (externalSignal.aborted) ac.abort(); else externalSignal.addEventListener('abort', onExt, { once: true }); }
+    this.flashActive = true;
+    this.flashAbortController = ac;
     this.lastError = null;
-    this.listeners.clear();
+    this.flashProgress = { phase: 'sync', percent: 0, message: 'Preparing programmer…' };
+    this.notify();
+    try {
+      return await run({
+        signal: ac.signal,
+        onProgress: (p) => { this.flashProgress = { ...p }; this.notify(); },
+        onLog: (m, lvl = 'sys') => { this.appendEntry(lvl === 'err' ? 'err' : 'sys', m); this.notify(); }
+      });
+    } catch (err: unknown) {
+      const n = err instanceof Error ? err.name : '';
+      if (n === 'AbortError') this.appendEntry('sys', '[FLASH] Upload aborted.');
+      else if (n === 'NotFoundError') this.appendEntry('sys', '[FLASH] USB programmer selection canceled.');
+      else { const msg = err instanceof Error ? err.message : String(err); this.lastError = msg; this.appendEntry('err', `[FLASH ERROR] ${msg}`); }
+      throw err;
+    } finally {
+      if (externalSignal) externalSignal.removeEventListener('abort', onExt);
+      this.flashActive = false;
+      this.flashAbortController = null;
+      this.notify();
+    }
+  }
+
+  clearSelfTestFrame(): void { if (!this.latestSelfTestFrame) return; this.latestSelfTestFrame = null; this.notify(); }
+  clear(): void { this.entries = []; this.rawRing.clear(); this.plotRing.clear(); this.rxBytesTotal = 0; this.rxLinesTotal = 0; this.latestSelfTestFrame = null; this.notify(); }
+  exportLogText(): string {
+    return this.entries.map((e) => `${this.showTimestamps ? `[${formatTimestampMs(e.timestampMs)}] ` : ''}${e.dir === 'tx' ? '> ' : ''}${e.text}`).join('\n');
+  }
+  exportPlotCsv(): string {
+    const ch = this.plotRing.getChannels();
+    const s = this.plotRing.getSamples();
+    if (!ch.length || !s.length) return '';
+    return [['timestamp_ms', ...ch].join(','), ...s.map((x) => [String(x.timestampMs), ...ch.map((c) => (c in x.channels ? String(x.channels[c]) : ''))].join(','))].join('\n');
+  }
+  async resetForTests(): Promise<void> {
+    if (this.flashAbortController) { this.flashAbortController.abort(); this.flashAbortController = null; }
+    this.flashActive = false; this.flashProgress = null; this.latestSelfTestFrame = null;
+    await this.disconnect(); this.clear(); this.txHistory = []; this.paused = false;
+    this.showTimestamps = true; this.lineEnding = 'lf'; this.baudRate = 115200; this.lastError = null; this.listeners.clear();
   }
 }
 

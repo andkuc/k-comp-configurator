@@ -4,6 +4,7 @@
 import { getCodeProfileMeta } from '../../../core/code-profiles';
 import { escapeHtml, state } from '../../../core/state';
 import {
+  boardSupportsUsbasp,
   createEspSingleBinArtifact,
   createIHexArtifact,
   createMicroPythonScriptArtifact,
@@ -13,18 +14,22 @@ import {
   inspectEspBinary,
   isWebHidAvailable,
   isWebSerialAvailable,
+  isWebUsbAvailable,
   parseFlashOffset,
   requestMcp2221WebHidPairing,
   type DeviceSessionSnapshot,
   type FirmwareArtifact,
-  type FlashResetPreference
+  type FlashResetPreference,
+  type IHexFirmwareArtifact
 } from '../../../services';
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
+import type { BoardProfile } from '../../../types';
 import { evaluateAutoResetSupport, type DeviceViewHostContext } from './shared';
 
 export interface DeviceFlashControlsDeps extends DeviceViewHostContext {
   isCompileActive(): boolean;
+  flashViaUsbasp?: (board: BoardProfile, artifact: IHexFirmwareArtifact) => Promise<void>;
 }
 
 export interface DeviceFlashControlsController {
@@ -67,21 +72,22 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     const simActive = connected && snap.mode === 'simulator';
     const isMicroPython = getCodeProfileMeta(state.codeProfile, board).deployMode === 'micropython-repl';
     const isExtProgrammer = protoId === 'external-programmer';
-    const flashSupported = protoId === 'stk500v1' || protoId === 'esptool' || simActive;
+    const usbaspDirectOk = isExtProgrammer && boardSupportsUsbasp(board) && isWebUsbAvailable();
+    const flashSupported = protoId === 'stk500v1' || protoId === 'esptool' || usbaspDirectOk || simActive;
     const isEspBoard = protoId === 'esptool';
     if (btnReplRun) {
       btnReplRun.classList.toggle('hidden', !isMicroPython);
       btnReplRun.disabled = snap.flashActive || deps.isCompileActive() || (!webSerialOk && !simActive);
     }
     if (btnFlashFile) {
-      btnFlashFile.classList.toggle('hidden', isExtProgrammer);
-      const flashLabel = isEspBoard ? t('dev.flashBin') : t('dev.flashHex');
+      btnFlashFile.classList.toggle('hidden', isExtProgrammer && !usbaspDirectOk);
+      const flashLabel = usbaspDirectOk ? t('dev.usbaspFlashHex') : (isEspBoard ? t('dev.flashBin') : t('dev.flashHex'));
       btnFlashFile.innerHTML = `⚡ ${escapeHtml(flashLabel)} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
       const isSecondary = hasCompiler || isMicroPython;
       btnFlashFile.classList.toggle('btn-primary', !isSecondary);
       btnFlashFile.classList.toggle('btn-ghost', isSecondary);
       btnFlashFile.disabled =
-        snap.flashActive || deps.isCompileActive() || !flashSupported || (!webSerialOk && !simActive);
+        snap.flashActive || deps.isCompileActive() || !flashSupported || (!usbaspDirectOk && !webSerialOk && !simActive);
       btnFlashFile.title = !flashSupported
         ? t('dev.flashUnsupportedBoard')
         : (isEspBoard ? t('dev.flashBinTitle') : t('dev.flashHexTitle'));
@@ -334,6 +340,10 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
         } else {
           const rawText = await file.text();
           artifact = createIHexArtifact(rawText, file.name, targetBoard.id);
+        }
+        if (proto === 'external-programmer' && boardSupportsUsbasp(targetBoard) && artifact.format === 'ihex' && deps.flashViaUsbasp) {
+          await deps.flashViaUsbasp(targetBoard, artifact);
+          return;
         }
         const autoResetDipId = targetBoard.flashProfile?.autoResetDipSwitchId;
         const s1 = autoResetDipId !== undefined
