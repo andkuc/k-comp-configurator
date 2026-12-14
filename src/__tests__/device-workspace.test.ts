@@ -153,10 +153,15 @@ describe('WebSerialTransport & USB Bridge Identification (v0.4.0)', () => {
     await transport.writeText('STATUS\n');
     expect(mock.written).toEqual(['STATUS\n']);
 
+    // connect() deasserts DTR/RTS so CH343/CP2102 bridges never hold EN low
+    expect(mock.signals).toEqual([{ dataTerminalReady: false, requestToSend: false }]);
+
     await transport.resetBoard('esp32s3');
-    expect(mock.signals.length).toBe(2);
-    expect(mock.signals[0]).toEqual({ dataTerminalReady: false, requestToSend: true });
-    expect(mock.signals[1]).toEqual({ dataTerminalReady: false, requestToSend: false });
+    expect(mock.signals).toEqual([
+      { dataTerminalReady: false, requestToSend: false },
+      { dataTerminalReady: false, requestToSend: true },
+      { dataTerminalReady: false, requestToSend: false }
+    ]);
 
     await transport.disconnect();
     expect(transport.getState()).toBe('disconnected');

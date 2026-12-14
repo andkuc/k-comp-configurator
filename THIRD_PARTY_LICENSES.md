@@ -26,6 +26,7 @@ When a user builds the optional compile container locally (`npm run compiler:avr
 | `arduino-cli` | **GPL-3.0-only** | Arduino S.r.l. — https://github.com/arduino/arduino-cli |
 | `arduino:avr` Core & `avr-gcc` | **LGPL-2.1-or-later** / **GPL-3.0** (with GCC Runtime Library Exception) | Arduino S.r.l. & GNU Project |
 | `esp32:esp32` Core & `xtensa-gcc` | **LGPL-2.1-or-later** / **Apache-2.0** / **GPL-3.0** (with GCC Runtime Library Exception) | Espressif Systems — https://github.com/espressif/arduino-esp32 |
+| MicroPython ESP32-S3 Firmware *(optional local cache)* | **MIT** (MicroPython) / **Apache-2.0** (ESP-IDF) | MicroPython Project & Espressif Systems — https://micropython.org/download/ESP32_GENERIC_S3/ |
 | `caddy:2-alpine` *(optional prod compose)* | **Apache-2.0** | Caddy Server — https://github.com/caddyserver/caddy |
 
 > **Important for Self-Hosting / Redistribution:** Building the container locally for personal or internal educational use downloads upstream components directly to your host. If you ever redistribute a built container image publicly, you are responsible for complying with all upstream license obligations (including GPL-3.0 source availability requirements).
@@ -34,4 +35,4 @@ When a user builds the optional compile container locally (`npm run compiler:avr
 
 ## 3. Trademark Notice
 
-All third-party product names, logos, and trademarks mentioned in technical build recipes or documentation — including **Arduino®** (a registered trademark of Arduino S.r.l.), **ESP32™ / Espressif®** (trademarks of Espressif Systems), and **Docker®** — are the property of their respective owners. K-Comp Configurator is an independent project and is not affiliated with, sponsored by, or endorsed by any of those organizations.
+All third-party product names, logos, and trademarks mentioned in technical build recipes or documentation — including **Arduino®** (a registered trademark of Arduino S.r.l.), **ESP32™ / Espressif®** (trademarks of Espressif Systems), **MicroPython®** (a trademark of Damien George / MicroPython Project), and **Docker®** — are the property of their respective owners. K-Comp Configurator is an independent project and is not affiliated with, sponsored by, or endorsed by any of those organizations.

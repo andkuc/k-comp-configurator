@@ -83,6 +83,8 @@ export type FlashResetPreference = 'auto' | BoardResetStrategyId;
 export interface FlashRunOptions {
   /** Whether to read back flash pages after programming (default: true). */
   verify?: boolean;
+  /** Erase entire chip flash before writing (recommended when switching C++ -> MicroPython on ESP32-S3). */
+  eraseAll?: boolean;
   /** Override reset chain ('auto' uses BoardProfile.flashProfile.resetChain). */
   resetPreference?: FlashResetPreference;
   /** Pre-flight hint from hardware configurator (e.g. K-Comp V2 S1-1 DIP is OFF). */

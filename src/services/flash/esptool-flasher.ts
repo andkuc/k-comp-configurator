@@ -38,7 +38,7 @@ export interface EsptoolWriteFlashOptionsLike {
 export interface EsptoolLoaderLike {
   main(mode?: string): Promise<string>;
   writeFlash(options: EsptoolWriteFlashOptionsLike): Promise<void>;
-  after?(mode?: string, reboot?: boolean): Promise<void>;
+  after?(mode?: string, usingUsbOtg?: boolean): Promise<void>;
   hardReset?(): Promise<void>;
 }
 
@@ -72,6 +72,8 @@ export function isEspNativeUsbPort(port: WebSerialPortLike): boolean {
 export interface EsptoolFlasherOptions {
   loader?: EsptoolModuleLoader;
   romBaudrate?: number;
+  /** Duration in ms to hold RTS=true (EN=LOW) for the post-flash hardware reset pulse (default 120). */
+  hardResetPulseMs?: number;
 }
 
 export class EsptoolFlasher implements FlashStrategy {
@@ -79,10 +81,12 @@ export class EsptoolFlasher implements FlashStrategy {
   readonly protocol = 'esptool' as const;
   private readonly loadEsptool: EsptoolModuleLoader;
   private readonly romBaudrate: number;
+  private readonly hardResetPulseMs: number;
 
   constructor(options: EsptoolFlasherOptions = {}) {
     this.loadEsptool = options.loader ?? defaultEsptoolLoader;
     this.romBaudrate = options.romBaudrate ?? 115200;
+    this.hardResetPulseMs = options.hardResetPulseMs ?? 120;
   }
 
   supports(board: BoardProfile, artifact: FirmwareArtifact): boolean {
@@ -199,8 +203,16 @@ export class EsptoolFlasher implements FlashStrategy {
           );
         }
       }
+      const eraseAll = Boolean(options.eraseAll);
       emitLog?.(`[FLASH] Connected to ${chipLabel || board.shortName} @ ${profile.uploadBaud} baud.`, 'sys');
-      emitProgress?.({ phase: 'erase', percent: 18, message: `Preparing ${artifact.segments.length} flash segment(s)…` });
+      if (eraseAll) {
+        emitLog?.('[FLASH] Full flash erase enabled (clean install for MicroPython / merged firmware)…', 'sys');
+      }
+      emitProgress?.({
+        phase: 'erase',
+        percent: 18,
+        message: eraseAll ? 'Erasing full flash memory…' : `Preparing ${artifact.segments.length} flash segment(s)…`
+      });
 
       // 2. Build binary-string fileArray + weighted byte progress across all segments
       const segmentSizes = artifact.segments.map((s) => s.data.byteLength);
@@ -221,7 +233,7 @@ export class EsptoolFlasher implements FlashStrategy {
         flashSize: 'keep',
         flashMode: 'keep',
         flashFreq: 'keep',
-        eraseAll: false,
+        eraseAll,
         compress: true,
         reportProgress: (fileIndex: number, written: number, total: number) => {
           if (signal?.aborted) return;
@@ -247,12 +259,25 @@ export class EsptoolFlasher implements FlashStrategy {
         emitProgress?.({ phase: 'verify', percent: 96, message: 'MD5 flash verification complete.' });
       }
 
-      // 3. Hard reset MCU out of ROM bootloader into freshly flashed application
+      // 3. Hard reset MCU out of ROM bootloader / RAM stub into freshly flashed application
       emitProgress?.({ phase: 'reset', percent: 98, message: 'Resetting ESP32-S3 into application…' });
       if (typeof esploader.after === 'function') {
-        await esploader.after('hard_reset', true);
+        await esploader.after('hard_reset', nativeUsb);
       } else if (typeof esploader.hardReset === 'function') {
         await esploader.hardReset();
+      }
+      // Workaround for esptool-js@0.5.0 HardReset.reset(), which omits setRTS(true) before
+      // setRTS(false) and leaves UART-bridge ESP32-S3 boards stuck in the RAM flasher stub.
+      if (!manualReset && typeof port.setSignals === 'function') {
+        try {
+          await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+          if (this.hardResetPulseMs > 0) {
+            await new Promise((r) => setTimeout(r, this.hardResetPulseMs));
+          }
+          await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        } catch (_) {
+          // Native USB-Serial/JTAG ports may re-enumerate immediately during the RTS reset pulse.
+        }
       }
 
       if (terminalBuf.trim()) flushTerminalLine(terminalBuf);

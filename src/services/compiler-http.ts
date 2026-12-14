@@ -31,6 +31,7 @@ export interface ApiV1HealthResponse {
   apiVersion?: string;
   serverVersion?: string;
   boards?: string[];
+  micropythonBoards?: string[];
   librariesHash?: string;
   queue?: CompilerQueueStatus;
   authRequired?: boolean;
@@ -389,14 +390,10 @@ export class HttpCompilerProvider implements CompilerProvider {
       }
 
       const data = (await res.json()) as ApiV1HealthResponse;
-      const boards = Array.isArray(data.boards)
-        ? data.boards.filter((b): b is string => typeof b === 'string' && b.length > 0)
-        : [];
+      const boards = Array.isArray(data.boards) ? data.boards.filter((b): b is string => typeof b === 'string' && b.length > 0) : [];
+      const micropythonBoards = Array.isArray(data.micropythonBoards) ? data.micropythonBoards.filter((b): b is string => typeof b === 'string' && b.length > 0) : [];
       const nextLibHash = typeof data.librariesHash === 'string' && data.librariesHash ? data.librariesHash : 'unknown';
-
-      if (this.librariesHash !== 'unknown' && nextLibHash !== this.librariesHash) {
-        this.cache.clear();
-      }
+      if (this.librariesHash !== 'unknown' && nextLibHash !== this.librariesHash) this.cache.clear();
       this.librariesHash = nextLibHash;
       this.supportedBoards = boards;
 
@@ -407,6 +404,7 @@ export class HttpCompilerProvider implements CompilerProvider {
         apiVersion: data.apiVersion,
         serverVersion: data.serverVersion,
         boards,
+        ...(micropythonBoards.length > 0 ? { micropythonBoards } : {}),
         librariesHash: nextLibHash,
         queue: data.queue,
         authRequired: Boolean(data.authRequired),

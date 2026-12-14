@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Unit & HTTP Integration Tests for K-Comp Compile Service (Node 22 built-in node:test)
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +18,7 @@ import {
   validateCompilePayload
 } from './compiler-runner.mjs';
 import { CompileCoordinator, computeBuildCacheKey, QueueFullError } from './queue-cache.mjs';
-import { installToolchainsFromManifest, resolveRequestedGroups, selectToolchains } from './install-toolchains.mjs';
+import { downloadMicropythonFirmwares, installToolchainsFromManifest, resolveRequestedGroups, selectToolchains } from './install-toolchains.mjs';
 import { createCompileServer } from './server.mjs';
 
 const SAMPLE_IHEX = [
@@ -66,6 +67,7 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
     assert.equal(boards.get('kcomp-v2').core, 'kcomp:avr');
     assert.equal(boards.get('kcomp-v2').fqbn, 'kcomp:avr:kcomp_v2');
     assert.equal(boards.get('esp32-s3-devkit').artifactFormat, 'esp-segments');
+    assert.match(boards.get('esp32-s3-devkit').fqbn, /CDCOnBoot=default/);
   });
 
   it('rejects unknown boardIds, unsafe filenames, and #include path traversal attempts', () => {
@@ -527,5 +529,107 @@ describe('Declarative Toolchain Installer (install-toolchains.mjs, #47)', () => 
     const legacyGroups = resolveRequestedGroups({ INSTALL_ESP32_CORE: 'false' });
     assert.deepEqual(Array.from(legacyGroups), ['avr']);
     assert.equal(selectToolchains({ toolchains: allDry.selected }, { INSTALL_ESP32_CORE: 'false' }).length, 1);
+  });
+
+  it('downloads & SHA-256-verifies MicroPython firmware into local cache and serves GET /api/v1/firmware/:boardId/micropython', async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), 'kcomp-mpfw-test-'));
+    try {
+      const fakeBin = Buffer.alloc(8192, 0xaa);
+      fakeBin[0] = 0xe9; // ESP32-S3 image magic
+      const goodSha = createHash('sha256').update(fakeBin).digest('hex');
+      const boardsPath = join(tmpRoot, 'boards.json');
+      const fwDir = join(tmpRoot, 'firmware');
+
+      await writeFile(
+        boardsPath,
+        JSON.stringify({
+          schema: 'kcomp-compile-boards/2',
+          toolchains: [{ group: 'esp32', core: 'esp32:esp32', version: '3.1.1' }],
+          boards: {
+            'esp32-s3-devkit': {
+              label: 'ESP32-S3',
+              mcu: 'esp32s3',
+              core: 'esp32:esp32',
+              toolchainGroup: 'esp32',
+              fqbn: 'esp32:esp32:esp32s3',
+              artifactFormat: 'esp-segments',
+              outputFilename: 'esp32-s3-devkit.bin',
+              flashMax: 3145728,
+              ramMax: 327680,
+              timeoutMs: 90000,
+              micropythonFirmware: {
+                version: '1.29.0',
+                variant: 'ESP32_GENERIC_S3-SPIRAM_OCT',
+                filename: 'ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin',
+                downloadPageUrl: 'https://micropython.org/download/ESP32_GENERIC_S3/',
+                directUrl: 'https://micropython.org/resources/firmware/mock.bin',
+                flashOffset: 0,
+                eraseAll: true,
+                sha256: goodSha,
+                license: 'MIT'
+              }
+            }
+          }
+        }),
+        'utf-8'
+      );
+
+      // 1. Tampered binary is strictly rejected at build time
+      await assert.rejects(
+        () =>
+          downloadMicropythonFirmwares({
+            boardsFile: boardsPath,
+            firmwareCacheDir: fwDir,
+            env: { INSTALL_GROUPS: 'all' },
+            fetchImpl: async () => ({ ok: true, status: 200, async arrayBuffer() { return Buffer.from('tampered').buffer; } })
+          }),
+        /SHA-256 mismatch/i
+      );
+
+      // 2. Valid binary passes SHA-256 verification and is cached
+      const dl = await downloadMicropythonFirmwares({
+        boardsFile: boardsPath,
+        firmwareCacheDir: fwDir,
+        env: { INSTALL_GROUPS: 'all' },
+        fetchImpl: async () => ({ ok: true, status: 200, async arrayBuffer() { return fakeBin.buffer.slice(fakeBin.byteOffset, fakeBin.byteOffset + fakeBin.byteLength); } })
+      });
+      assert.equal(dl.length, 1);
+      assert.equal(dl[0].sha256, goodSha);
+
+      // 3. HTTP server advertises micropythonBoards on /api/v1/health & serves verified binary on /api/v1/firmware/:boardId/micropython
+      const cfg = loadConfig({ PORT: '0', HOST: '127.0.0.1', BOARDS_FILE: boardsPath, FIRMWARE_CACHE_DIR: fwDir, AUTH_TOKEN: 'lab-secret' });
+      const instance = createCompileServer({ config: cfg, librariesHash: 'mp-test' });
+      await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+      const { port } = instance.server.address();
+      try {
+        const unauth = await fetch(`http://127.0.0.1:${port}/api/v1/firmware/esp32-s3-devkit/micropython`);
+        assert.equal(unauth.status, 401);
+
+        const health = await (
+          await fetch(`http://127.0.0.1:${port}/api/v1/health`, { headers: { Authorization: 'Bearer lab-secret' } })
+        ).json();
+        assert.deepEqual(health.micropythonBoards, ['esp32-s3-devkit']);
+
+        const fwRes = await fetch(`http://127.0.0.1:${port}/api/v1/firmware/esp32-s3-devkit/micropython`, {
+          headers: { Authorization: 'Bearer lab-secret' }
+        });
+        assert.equal(fwRes.status, 200);
+        assert.equal(fwRes.headers.get('x-firmware-sha256'), goodSha);
+        assert.equal(fwRes.headers.get('x-firmware-version'), '1.29.0');
+        assert.equal(fwRes.headers.get('x-firmware-offset'), '0');
+        assert.match(fwRes.headers.get('access-control-expose-headers') || '', /X-Firmware-Sha256/);
+        const downloaded = Buffer.from(await fwRes.arrayBuffer());
+        assert.equal(downloaded.byteLength, fakeBin.byteLength);
+
+        const missing = await fetch(`http://127.0.0.1:${port}/api/v1/firmware/kcomp-v2/micropython`, {
+          headers: { Authorization: 'Bearer lab-secret' }
+        });
+        assert.equal(missing.status, 404);
+      } finally {
+        await new Promise((resolve) => instance.server.close(resolve));
+      }
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
   });
 });

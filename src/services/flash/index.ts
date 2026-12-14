@@ -9,6 +9,7 @@ export * from './reset-strategies';
 export * from './stk500v1-flasher';
 export * from './esptool-flasher';
 export * from './micropython-repl-flasher';
+export * from './micropython-firmware';
 export * from './usbasp-protocol';
 export * from './usbasp-flasher';
 export * from './simulator-flasher';

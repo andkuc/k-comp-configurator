@@ -3,6 +3,7 @@
 // Zero-Dependency Serverless MicroPython Raw-REPL Upload & Execution Strategy (Web Serial)
 import type { BoardProfile } from '../../types';
 import type { WebSerialPortLike } from '../web-serial-types';
+import { isEspNativeUsbPort } from './esptool-flasher';
 import {
   createAbortError,
   sleepAbortable,
@@ -52,6 +53,7 @@ class ReplStreamChannel {
   private readonly encoder = new TextEncoder();
   private readonly decoder = new TextDecoder();
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  private inFlightRead: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
   private pending = '';
 
   constructor(port: WebSerialPortLike) {
@@ -127,6 +129,10 @@ class ReplStreamChannel {
     timeoutMs: number,
     signal?: AbortSignal
   ): Promise<Uint8Array | null> {
+    if (!this.inFlightRead) {
+      this.inFlightRead = reader.read();
+    }
+    const readPromise = this.inFlightRead;
     return new Promise<Uint8Array | null>((resolve, reject) => {
       let settled = false;
       const cleanup = (): void => {
@@ -137,6 +143,7 @@ class ReplStreamChannel {
         if (settled) return;
         settled = true;
         cleanup();
+        this.inFlightRead = null;
         void reader.cancel().catch(() => {});
         reject(createAbortError());
       };
@@ -149,14 +156,25 @@ class ReplStreamChannel {
 
       signal?.addEventListener('abort', onAbort, { once: true });
 
-      reader.read().then(
+      readPromise.then(
         (res) => {
-          if (settled) return;
+          if (this.inFlightRead === readPromise) {
+            this.inFlightRead = null;
+          }
+          if (settled) {
+            if (!res.done && res.value) {
+              this.pending += this.decoder.decode(res.value, { stream: true });
+            }
+            return;
+          }
           settled = true;
           cleanup();
           resolve(res.done ? null : (res.value ?? new Uint8Array(0)));
         },
         (err) => {
+          if (this.inFlightRead === readPromise) {
+            this.inFlightRead = null;
+          }
           if (settled) return;
           settled = true;
           cleanup();
@@ -167,6 +185,7 @@ class ReplStreamChannel {
   }
 
   async release(): Promise<void> {
+    this.inFlightRead = null;
     if (!this.reader) return;
     const r = this.reader;
     this.reader = null;
@@ -205,10 +224,29 @@ export class MicroPythonReplFlasher implements FlashStrategy {
     );
   }
 
-  private async enterRawRepl(channel: ReplStreamChannel, signal?: AbortSignal): Promise<void> {
+  private async enterRawRepl(
+    channel: ReplStreamChannel,
+    port: WebSerialPortLike,
+    signal?: AbortSignal
+  ): Promise<void> {
     let lastErr: unknown = null;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       throwIfAborted(signal);
+      if (
+        attempt === 3 &&
+        this.settleDelayMs >= 10 &&
+        !isEspNativeUsbPort(port) &&
+        typeof port.setSignals === 'function'
+      ) {
+        // Last-resort recovery for UART-bridge ESP32-S3 boards left stuck in ROM/stub mode:
+        // pulse EN=LOW -> EN=HIGH with GPIO0=HIGH and allow MicroPython to boot.
+        try {
+          await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+          await sleepAbortable(100, signal);
+          await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+          await sleepAbortable(900, signal);
+        } catch (_) {}
+      }
       channel.clearBuffer();
       // Interrupt any running user loop (double Ctrl-C)
       await channel.writeBytes(new Uint8Array([0x0d, CTRL_C, CTRL_C]), signal);
@@ -216,7 +254,8 @@ export class MicroPythonReplFlasher implements FlashStrategy {
       // Enter Raw REPL (Ctrl-A)
       await channel.writeBytes(new Uint8Array([0x0d, CTRL_A]), signal);
       try {
-        await channel.readUntil(`${RAW_REPL_BANNER}\r\n>`, this.enterTimeoutMs, signal);
+        await channel.readUntil(RAW_REPL_BANNER, this.enterTimeoutMs, signal);
+        await channel.readUntil('>', this.enterTimeoutMs, signal);
         return;
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') throw err;
@@ -273,12 +312,18 @@ export class MicroPythonReplFlasher implements FlashStrategy {
 
     options.onProgress?.({ phase: 'sync', percent: 5, message: `Opening serial port @ ${baudRate} baud…` });
     await port.open({ baudRate });
+    if (typeof port.setSignals === 'function') {
+      try {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      } catch (_) {}
+    }
+    await sleepAbortable(this.settleDelayMs, signal);
 
     const channel = new ReplStreamChannel(port);
     let verified = false;
     try {
       options.onProgress?.({ phase: 'sync', percent: 12, message: 'Interrupting board & entering MicroPython Raw REPL…' });
-      await this.enterRawRepl(channel, signal);
+      await this.enterRawRepl(channel, port, signal);
       options.onLog?.(`[REPL] Raw REPL synced on ${board.shortName} @ ${baudRate} baud.`, 'sys');
 
       const payloadBytes = new TextEncoder().encode(pyArtifact.source);

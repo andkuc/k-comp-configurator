@@ -90,6 +90,7 @@ export interface CompilerHealthStatus {
   apiVersion?: string;
   serverVersion?: string;
   boards?: string[];
+  micropythonBoards?: string[];
   librariesHash?: string;
   queue?: CompilerQueueStatus;
   authRequired?: boolean;

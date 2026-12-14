@@ -12,8 +12,8 @@ export const USBASP_FUNC_CONNECT = 1;
 export const USBASP_FUNC_DISCONNECT = 2;
 export const USBASP_FUNC_TRANSMIT = 3;
 export const USBASP_FUNC_READFLASH = 4;
-export const USBASP_FUNC_ENABLEPROG = 6;
-export const USBASP_FUNC_WRITEFLASH = 5;
+export const USBASP_FUNC_ENABLEPROG = 5;
+export const USBASP_FUNC_WRITEFLASH = 6;
 export const USBASP_FUNC_SETLONGADDRESS = 9;
 export const USBASP_FUNC_SETISPSCK = 10;
 
@@ -98,6 +98,21 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const REQUEST_NAMES: Readonly<Record<number, string>> = {
+  [USBASP_FUNC_CONNECT]: 'CONNECT',
+  [USBASP_FUNC_DISCONNECT]: 'DISCONNECT',
+  [USBASP_FUNC_TRANSMIT]: 'TRANSMIT',
+  [USBASP_FUNC_READFLASH]: 'READFLASH',
+  [USBASP_FUNC_WRITEFLASH]: 'WRITEFLASH',
+  [USBASP_FUNC_ENABLEPROG]: 'ENABLEPROG',
+  [USBASP_FUNC_SETLONGADDRESS]: 'SETLONGADDRESS',
+  [USBASP_FUNC_SETISPSCK]: 'SETISPSCK'
+};
+
+function requestLabel(req: number): string {
+  return REQUEST_NAMES[req] ? `${REQUEST_NAMES[req]}(${req})` : `REQ(${req})`;
+}
+
 export class UsbaspProtocol {
   private readonly device: WebUsbDeviceLike;
   private readonly stepDelayMs: number;
@@ -147,47 +162,64 @@ export class UsbaspProtocol {
   }
 
   private async ctrlIn(request: number, value: number, index: number, length: number): Promise<Uint8Array> {
-    const res = await this.device.controlTransferIn(
-      { requestType: 'vendor', recipient: 'device', request, value: value & 0xffff, index: index & 0xffff },
-      length
-    );
-    if (res.status !== 'ok') {
-      throw new Error(`USBasp controlTransferIn(${request}) failed with status "${res.status}".`);
+    if (length <= 0) {
+      throw new Error(`Internal USBasp error: ctrlIn(${requestLabel(request)}) requires length > 0 on WinUSB.`);
     }
-    if (!res.data || length === 0) return new Uint8Array(0);
+    let res;
+    try {
+      res = await this.device.controlTransferIn(
+        { requestType: 'vendor', recipient: 'device', request, value: value & 0xffff, index: index & 0xffff },
+        length
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`USBasp ${requestLabel(request)} IN(${length}) transfer failed: ${msg}`);
+    }
+    if (res.status !== 'ok') {
+      throw new Error(`USBasp ${requestLabel(request)} IN(${length}) returned status "${res.status}".`);
+    }
+    if (!res.data) return new Uint8Array(0);
     return new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
   }
 
-  private async ctrlOut(request: number, value: number, index: number, data: Uint8Array): Promise<void> {
-    const res = await this.device.controlTransferOut(
-      { requestType: 'vendor', recipient: 'device', request, value: value & 0xffff, index: index & 0xffff },
-      data as unknown as BufferSource
-    );
+  private async ctrlOut(request: number, value: number, index: number, data?: Uint8Array): Promise<void> {
+    let res;
+    try {
+      res = await this.device.controlTransferOut(
+        { requestType: 'vendor', recipient: 'device', request, value: value & 0xffff, index: index & 0xffff },
+        data ? (data as unknown as BufferSource) : undefined
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`USBasp ${requestLabel(request)} OUT(${data?.byteLength ?? 0}) transfer failed: ${msg}`);
+    }
     if (res.status !== 'ok') {
-      throw new Error(`USBasp controlTransferOut(${request}) failed with status "${res.status}".`);
+      throw new Error(`USBasp ${requestLabel(request)} OUT(${data?.byteLength ?? 0}) returned status "${res.status}".`);
     }
   }
 
   async setIspSck(sckOption: number): Promise<boolean> {
     try {
-      const res = await this.ctrlIn(USBASP_FUNC_SETISPSCK, sckOption, 0, 1);
+      const res = await this.ctrlIn(USBASP_FUNC_SETISPSCK, sckOption, 0, 4);
       return res.length > 0 && res[0] === 0;
     } catch {
-      // Some clone firmwares ignore SETISPSCK and auto-negotiate clock
+      // Older USBasp clone firmwares ignore/stall SETISPSCK and auto-negotiate clock
+      if (this.stepDelayMs > 0) await sleep(this.stepDelayMs);
       return false;
     }
   }
 
   async connect(): Promise<void> {
-    await this.ctrlIn(USBASP_FUNC_CONNECT, 0, 0, 0);
+    // USB 2.0 / WinUSB requires OUT direction (or length > 0) for no-data control transfers!
+    await this.ctrlOut(USBASP_FUNC_CONNECT, 0, 0);
   }
 
   async disconnect(): Promise<void> {
-    await this.ctrlIn(USBASP_FUNC_DISCONNECT, 0, 0, 0);
+    await this.ctrlOut(USBASP_FUNC_DISCONNECT, 0, 0);
   }
 
   async enableProg(): Promise<boolean> {
-    const res = await this.ctrlIn(USBASP_FUNC_ENABLEPROG, 0, 0, 1);
+    const res = await this.ctrlIn(USBASP_FUNC_ENABLEPROG, 0, 0, 4);
     return res.length > 0 && res[0] === 0;
   }
 
@@ -222,7 +254,7 @@ export class UsbaspProtocol {
       }
       await this.setIspSck(opt);
       await this.connect();
-      if (this.stepDelayMs > 0) await sleep(this.stepDelayMs);
+      if (this.stepDelayMs > 0) await sleep(Math.max(this.stepDelayMs, 50));
       if (await this.enableProg()) {
         return { sckOption: opt, sckLabel: label };
       }
@@ -283,7 +315,7 @@ export class UsbaspProtocol {
 
   async writeFlashPage(address: number, pageData: Uint8Array, pageSize: number): Promise<void> {
     if (address >= 0x10000) {
-      await this.ctrlIn(USBASP_FUNC_SETLONGADDRESS, address & 0xffff, (address >>> 16) & 0xffff, 0);
+      await this.ctrlOut(USBASP_FUNC_SETLONGADDRESS, address & 0xffff, (address >>> 16) & 0xffff);
     }
     const total = pageData.byteLength;
     for (let off = 0; off < total; off += USBASP_MAX_BLOCK) {
@@ -300,7 +332,7 @@ export class UsbaspProtocol {
 
   async readFlashRange(address: number, length: number): Promise<Uint8Array> {
     if (address >= 0x10000) {
-      await this.ctrlIn(USBASP_FUNC_SETLONGADDRESS, address & 0xffff, (address >>> 16) & 0xffff, 0);
+      await this.ctrlOut(USBASP_FUNC_SETLONGADDRESS, address & 0xffff, (address >>> 16) & 0xffff);
     }
     const out = new Uint8Array(length);
     for (let off = 0; off < length; off += USBASP_MAX_BLOCK) {

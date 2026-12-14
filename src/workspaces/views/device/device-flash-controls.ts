@@ -12,6 +12,7 @@ import {
   getCompilerProvider,
   hasPairedMcp2221WebHid,
   inspectEspBinary,
+  isMicropythonReplMissingError,
   isWebHidAvailable,
   isWebSerialAvailable,
   isWebUsbAvailable,
@@ -30,6 +31,7 @@ import { evaluateAutoResetSupport, type DeviceViewHostContext } from './shared';
 export interface DeviceFlashControlsDeps extends DeviceViewHostContext {
   isCompileActive(): boolean;
   flashViaUsbasp?: (board: BoardProfile, artifact: IHexFirmwareArtifact) => Promise<void>;
+  onMicropythonReplMissing?: () => void;
 }
 
 export interface DeviceFlashControlsController {
@@ -306,6 +308,9 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
           })
         });
       } catch (err: unknown) {
+        if (isMicropythonReplMissingError(err)) {
+          deps.onMicropythonReplMissing?.();
+        }
         if (!(err instanceof Error && (err.name === 'AbortError' || err.name === 'NotFoundError'))) {
           appBus.emit('ui:toast', { msg: err instanceof Error ? err.message : String(err) });
         }
@@ -358,6 +363,9 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
           msg: context.t('dev.flashSuccess', { bytes: res.bytesWritten, board: targetBoard.shortName })
         });
       } catch (err: unknown) {
+        if (isMicropythonReplMissingError(err)) {
+          deps.onMicropythonReplMissing?.();
+        }
         if (!(err instanceof Error && (err.name === 'AbortError' || err.name === 'NotFoundError'))) {
           appBus.emit('ui:toast', { msg: err instanceof Error ? err.message : String(err) });
         }

@@ -44,6 +44,7 @@ function createMockEspSerial(opts: {
   const productId = opts.productId ?? 0xea60;
   let requestPortCount = 0;
   let openCount = 0;
+  const signalCalls: Array<{ dataTerminalReady?: boolean; requestToSend?: boolean }> = [];
   let readableStream: ReadableStream<Uint8Array> | null = null;
   let writableStream: WritableStream<Uint8Array> | null = null;
 
@@ -69,7 +70,9 @@ function createMockEspSerial(opts: {
       readableStream = null;
       writableStream = null;
     },
-    async setSignals() {}
+    async setSignals(signals) {
+      signalCalls.push({ ...signals });
+    }
   };
 
   const api: WebSerialNavigatorApi = {
@@ -85,6 +88,7 @@ function createMockEspSerial(opts: {
   return {
     port,
     api,
+    signalCalls,
     getRequestPortCount: () => requestPortCount,
     getOpenCount: () => openCount
   };
@@ -99,7 +103,7 @@ function createMockEsptoolModule(opts: {
     loaderInits: [] as EsptoolLoaderInitLike[],
     writeFlashOpts: [] as EsptoolWriteFlashOptionsLike[],
     md5Computed: [] as string[],
-    afterCalls: [] as Array<{ mode?: string; reboot?: boolean }>,
+    afterCalls: [] as Array<{ mode?: string; usingUsbOtg?: boolean }>,
     disconnectCount: 0
   };
 
@@ -137,8 +141,8 @@ function createMockEsptoolModule(opts: {
         }
       }
     }
-    async after(mode?: string, reboot?: boolean): Promise<void> {
-      calls.afterCalls.push({ mode, reboot });
+    async after(mode?: string, usingUsbOtg?: boolean): Promise<void> {
+      calls.afterCalls.push({ mode, usingUsbOtg });
     }
   }
 
@@ -252,7 +256,7 @@ describe('Lazy EsptoolFlasher Strategy, Chip-Family Guard & Registry (v0.4.5-b)'
     expect(flashStrategyRegistry.resolve(KCOMP_V2_BOARD, artifact)).toBeNull();
 
     const mockMod = createMockEsptoolModule({ chipName: 'ESP32-S3 (QFN56) (revision v0.2)' });
-    const flasher = new EsptoolFlasher({ loader: mockMod.loader });
+    const flasher = new EsptoolFlasher({ loader: mockMod.loader, hardResetPulseMs: 1 });
     expect(mockMod.getLoadCount()).toBe(0); // Strictly lazy until flash() is called!
 
     const serial = createMockEspSerial({ vendorId: 0x10c4, productId: 0xea60 });
@@ -277,7 +281,13 @@ describe('Lazy EsptoolFlasher Strategy, Chip-Family Guard & Registry (v0.4.5-b)'
     expect(mockMod.calls.writeFlashOpts[0].compress).toBe(true);
     expect(mockMod.calls.writeFlashOpts[0].fileArray.map((f) => f.address)).toEqual([0x0, 0x8000, 0x10000]);
     expect(mockMod.calls.md5Computed).toHaveLength(3);
-    expect(mockMod.calls.afterCalls).toEqual([{ mode: 'hard_reset', reboot: true }]);
+    expect(mockMod.calls.afterCalls).toEqual([{ mode: 'hard_reset', usingUsbOtg: false }]);
+    // Regression guard: esptool-js@0.5.0 HardReset.reset() omits setRTS(true) before setRTS(false),
+    // so EsptoolFlasher must explicitly pulse RTS=true -> RTS=false (DTR=false) to boot the app!
+    expect(serial.signalCalls).toEqual([
+      { dataTerminalReady: false, requestToSend: true },
+      { dataTerminalReady: false, requestToSend: false }
+    ]);
     expect(mockMod.calls.disconnectCount).toBe(1);
     expect(progressPct[progressPct.length - 1]).toBe(100);
     expect(logs.some((l) => l.includes('ESP32-S3'))).toBe(true);
@@ -296,16 +306,18 @@ describe('Lazy EsptoolFlasher Strategy, Chip-Family Guard & Registry (v0.4.5-b)'
     expect(wrongChip.calls.writeFlashOpts).toHaveLength(0);
     expect(wrongChip.calls.disconnectCount).toBe(1);
 
-    // 2. Manual reset mode passes 'no_reset' to esploader.main()
+    // 2. Manual reset mode passes 'no_reset' to esploader.main() and does NOT pulse RTS
+    const manualSerial = createMockEspSerial({ vendorId: 0x1a86, productId: 0x55d3 });
     const manualMod = createMockEsptoolModule({ chipName: 'ESP32-S3' });
-    const manualFlasher = new EsptoolFlasher({ loader: manualMod.loader });
-    const manualRes = await manualFlasher.flash(serial.port, ESP32_S3_DEVKIT_BOARD, artifact, {
+    const manualFlasher = new EsptoolFlasher({ loader: manualMod.loader, hardResetPulseMs: 1 });
+    const manualRes = await manualFlasher.flash(manualSerial.port, ESP32_S3_DEVKIT_BOARD, artifact, {
       resetPreference: 'manual',
       verify: false
     });
     expect(manualRes.resetUsed).toBe('manual');
     expect(manualMod.calls.mainModes).toEqual(['no_reset']);
     expect(manualMod.calls.md5Computed).toHaveLength(0);
+    expect(manualSerial.signalCalls).toEqual([]);
 
     // 3. Oversized segment (> 16 MB) fails before loading esptool-js
     const hugeArtifact = createEspSingleBinArtifact(new Uint8Array(128), 16777216, 'too-big.bin');
@@ -357,9 +369,10 @@ describe('ESP32-S3 Port-Lease (UART & Native USB-JTAG) + Device Workspace UI (v0
 
     await session.connectWebSerial(115200, { serialApi: nativeSerial.api });
     const res2 = await session.flashArtifact(artifact, ESP32_S3_DEVKIT_BOARD, {
-      strategy: new EsptoolFlasher({ loader: nativeMod.loader })
+      strategy: new EsptoolFlasher({ loader: nativeMod.loader, hardResetPulseMs: 1 })
     });
     expect(res2.ok).toBe(true);
+    expect(nativeMod.calls.afterCalls).toEqual([{ mode: 'hard_reset', usingUsbOtg: true }]);
     expect(session.getSnapshot().lastError).toBeNull();
     expect(session.exportLogText()).toContain('Native USB device restarted after flash');
     await session.disconnect();

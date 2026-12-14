@@ -41,7 +41,7 @@ RUN ARCH="$(dpkg --print-architecture)" \
     && tar -xzf /tmp/arduino-cli.tar.gz -C /usr/local/bin arduino-cli \
     && chmod +x /usr/local/bin/arduino-cli \
     && rm -f /tmp/arduino-cli.tar.gz \
-    && mkdir -p /opt/kcomp-cli/data /opt/kcomp-cli/user/libraries /opt/kcomp-cli/prewarm-cache
+    && mkdir -p /opt/kcomp-cli/data /opt/kcomp-cli/user/libraries /opt/kcomp-cli/prewarm-cache /opt/kcomp-cli/firmware
 
 # 2. Copy declarative boards.json + service scripts & install selected toolchain groups
 WORKDIR /app
@@ -51,6 +51,7 @@ RUN INSTALL_GROUPS="${INSTALL_GROUPS}" \
     INSTALL_ESP32_CORE="${INSTALL_ESP32_CORE}" \
     KCOMP_INDEX_URL="${KCOMP_INDEX_URL}" \
     KCOMP_AVR_VERSION="${KCOMP_AVR_VERSION}" \
+    FIRMWARE_CACHE_DIR=/opt/kcomp-cli/firmware \
     node install-toolchains.mjs \
     && rm -rf /tmp/cli-downloads
 
@@ -99,6 +100,7 @@ ENV NODE_ENV=production \
     ARDUINO_USER_DIR=/opt/kcomp-cli/user \
     ARDUINO_DIRECTORIES_DOWNLOADS=/tmp/kcomp-builds/downloads \
     PREWARM_CACHE_DIR=/opt/kcomp-cli/prewarm-cache \
+    FIRMWARE_CACHE_DIR=/opt/kcomp-cli/firmware \
     CORE_CACHE_DIR=/var/cache/kcomp-compile/core-cache \
     BUILD_ROOT_DIR=/tmp/kcomp-builds \
     LIBRARIES_HASH_FILE=/opt/kcomp-cli/.libraries-hash \

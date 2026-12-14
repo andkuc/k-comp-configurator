@@ -45,6 +45,7 @@ export interface DeviceCompilePanelDeps extends DeviceViewHostContext {
 
 export interface DeviceCompilePanelController {
   isCompileActive(): boolean;
+  getLastHealth(): CompilerHealthStatus | null;
   refreshHealth(): void;
   update(): void;
   runCompileFlow(alsoFlash: boolean, customRequest?: CustomCompileRequest): Promise<void>;
@@ -291,6 +292,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
         compilerChecking = false;
         compilerHealth = status;
         update();
+        deps.updateLiveDom();
       })
       .catch(() => {
         if (healthAbortController !== ac) return;
@@ -518,6 +520,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
 
   return {
     isCompileActive: () => compileActive,
+    getLastHealth: () => compilerHealth,
     refreshHealth,
     update,
     runCompileFlow,

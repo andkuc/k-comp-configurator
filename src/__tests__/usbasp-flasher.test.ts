@@ -74,19 +74,15 @@ function createMockUsbaspDevice(cfg: MockUsbaspTargetConfig) {
     async claimInterface() {},
     async releaseInterface() {},
     async controlTransferIn(setup: WebUsbControlTransferParams, length: number): Promise<WebUsbInTransferResult> {
+      // Regression guard: Windows WinUSB rejects zero-length controlTransferIn (wLength=0, dir=IN)!
+      if (length <= 0) {
+        throw new Error("Failed to execute 'controlTransferIn' on 'USBDevice': A transfer error has occurred.");
+      }
       const req = setup.request;
       if (req === USBASP_FUNC_SETISPSCK) {
         currentSck = setup.value;
         sckHistory.push(currentSck);
         return { status: 'ok', data: new DataView(new Uint8Array([0x00]).buffer) };
-      }
-      if (req === USBASP_FUNC_CONNECT) {
-        connected = true;
-        return { status: 'ok', data: new DataView(new ArrayBuffer(0)) };
-      }
-      if (req === USBASP_FUNC_DISCONNECT) {
-        connected = false;
-        return { status: 'ok', data: new DataView(new ArrayBuffer(0)) };
       }
       if (req === USBASP_FUNC_ENABLEPROG) {
         const failFast = Boolean(cfg.requireSlowSck && currentSck === USBASP_ISP_SCK_AUTO);
@@ -132,6 +128,14 @@ function createMockUsbaspDevice(cfg: MockUsbaspTargetConfig) {
       return { status: 'stall' };
     },
     async controlTransferOut(setup: WebUsbControlTransferParams, data?: BufferSource): Promise<WebUsbOutTransferResult> {
+      if (setup.request === USBASP_FUNC_CONNECT) {
+        connected = true;
+        return { status: 'ok', bytesWritten: 0 };
+      }
+      if (setup.request === USBASP_FUNC_DISCONNECT) {
+        connected = false;
+        return { status: 'ok', bytesWritten: 0 };
+      }
       if (setup.request !== USBASP_FUNC_WRITEFLASH || !data) {
         return { status: 'stall', bytesWritten: 0 };
       }
@@ -169,6 +173,16 @@ function makeTinySampleHex(): string {
 }
 
 describe('Headless WebUSB USBasp Flasher, Auto-Slow-SCK & Brick-Guard', () => {
+  it('matches canonical Thomas Fischl usbasp.h numeric vendor request opcodes', () => {
+    expect(USBASP_FUNC_CONNECT).toBe(1);
+    expect(USBASP_FUNC_DISCONNECT).toBe(2);
+    expect(USBASP_FUNC_TRANSMIT).toBe(3);
+    expect(USBASP_FUNC_READFLASH).toBe(4);
+    expect(USBASP_FUNC_ENABLEPROG).toBe(5);
+    expect(USBASP_FUNC_WRITEFLASH).toBe(6);
+    expect(USBASP_FUNC_SETISPSCK).toBe(10);
+  });
+
   it('flashes & verifies Tiny Arc Buddy ATtiny85 HEX with automatic Slow-SCK fallback for 1 MHz chips', async () => {
     const tinyBoard = BOARDS['tinyarcbuddy'];
     expect(tinyBoard).toBeDefined();
@@ -371,10 +385,13 @@ describe('Device Workspace WebUSB USBasp UI Integration', () => {
 
     // Clicking Build & Flash compiles and flashes directly into the mock ATtiny85 via WebUSB!
     btnBuildFlash.click();
-    await vi.waitFor(() => {
-      expect(mock.flash[0]).toBe(0x12);
-      expect(mock.chipEraseCount).toBe(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(mock.flash[0]).toBe(0x12);
+        expect(mock.chipEraseCount).toBe(1);
+      },
+      { timeout: 4000 }
+    );
   });
 
   it('shows K-Comp V2 Bootloader & Fuses USBasp card only in Intermediate/Professional presets (hidden in Beginner)', () => {

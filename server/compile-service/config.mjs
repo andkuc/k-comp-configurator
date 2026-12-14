@@ -61,6 +61,7 @@ export function loadConfig(env = process.env) {
     buildRootDir: resolve(env.BUILD_ROOT_DIR || join(tmpdir(), 'kcomp-builds')),
     coreCacheDir: resolve(env.CORE_CACHE_DIR || join(tmpdir(), 'kcomp-core-cache')),
     prewarmCacheDir: env.PREWARM_CACHE_DIR ? resolve(env.PREWARM_CACHE_DIR) : '',
+    firmwareCacheDir: env.FIRMWARE_CACHE_DIR ? resolve(env.FIRMWARE_CACHE_DIR) : '',
     librariesHashFile: env.LIBRARIES_HASH_FILE ? resolve(env.LIBRARIES_HASH_FILE) : '',
     librariesHashOverride: (env.LIBRARIES_HASH || '').trim(),
     maxConcurrentBuilds: parseIntEnv(env, 'MAX_CONCURRENT_BUILDS', 2, 1, 16),
@@ -118,6 +119,7 @@ export function loadBoardsWhitelist(boardsFilePath) {
         ramMax: Number.isFinite(spec.ramMax) && spec.ramMax > 0 ? Math.floor(spec.ramMax) : 2048,
         timeoutMs: Number.isFinite(spec.timeoutMs) && spec.timeoutMs >= 5000 ? Math.floor(spec.timeoutMs) : 45000,
         espSegments: Array.isArray(spec.espSegments) ? Object.freeze(spec.espSegments.map((s) => Object.freeze({ ...s }))) : [],
+        micropythonFirmware: spec.micropythonFirmware && typeof spec.micropythonFirmware === 'object' ? Object.freeze({ ...spec.micropythonFirmware }) : null,
         prewarmSketch: typeof spec.prewarmSketch === 'string' ? spec.prewarmSketch : 'void setup(){}\nvoid loop(){}\n'
       })
     );

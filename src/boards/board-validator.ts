@@ -130,6 +130,21 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
       if (raw.flashProfile.bootloaderHexFile !== undefined && !isNonEmptyString(raw.flashProfile.bootloaderHexFile)) {
         errors.push('flashProfile.bootloaderHexFile: non-empty filename required');
       }
+      if (raw.flashProfile.micropythonFirmware !== undefined) {
+        const mp = raw.flashProfile.micropythonFirmware;
+        if (!isRecord(mp)) {
+          errors.push('flashProfile.micropythonFirmware: must be an object');
+        } else {
+          for (const k of ['version', 'variant', 'filename', 'downloadPageUrl', 'directUrl', 'license'] as const) {
+            if (!isNonEmptyString(mp[k])) errors.push(`flashProfile.micropythonFirmware.${k}: required`);
+          }
+          if (!isNonNegInt(mp.flashOffset)) errors.push('flashProfile.micropythonFirmware.flashOffset: non-negative integer required');
+          if (typeof mp.eraseAll !== 'boolean') errors.push('flashProfile.micropythonFirmware.eraseAll: boolean required');
+          if (typeof mp.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(mp.sha256)) {
+            errors.push('flashProfile.micropythonFirmware.sha256: 64-char hex SHA-256 required');
+          }
+        }
+      }
     }
   }
 

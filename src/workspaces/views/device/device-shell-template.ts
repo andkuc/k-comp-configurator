@@ -151,6 +151,16 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
               </div>
               <p id="devUsbaspHint" class="dev-up-card-hint"></p>
             </div>
+
+            <div id="devMpFwCard" class="dev-up-card hidden">
+              <div class="dev-up-card-head">
+                <span class="dev-up-card-label">${escapeHtml(t('dev.mpFwCardTitle'))}</span>
+              </div>
+              <div class="dev-up-card-row">
+                <button type="button" id="btnDevMpFwOpen" class="btn btn-ghost btn-sm"></button>
+              </div>
+              <p id="devMpFwCardHint" class="dev-up-card-hint"></p>
+            </div>
           </div>
         </div>
 
@@ -164,6 +174,21 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
             <button type="button" id="btnDevExtProgFuses" class="btn btn-ghost btn-sm hidden"></button>
             <button type="button" id="btnDevExtProgDownload" class="btn btn-primary btn-sm"></button>
             <button type="button" id="btnDevExtProgCopyCli" class="btn btn-ghost btn-sm"></button>
+          </div>
+        </div>
+
+        <div id="devMpFwBanner" class="dev-compiler-url-banner hidden" role="region" aria-label="MicroPython Firmware">
+          <div class="dev-compiler-url-txt">
+            <strong id="devMpFwTitle"></strong>
+            <span id="devMpFwMsg"></span>
+            <small id="devMpFwLicense" style="opacity:0.78"></small>
+          </div>
+          <div class="dev-compiler-url-actions">
+            <button type="button" id="btnDevMpFwServerInstall" class="btn btn-primary btn-sm hidden"></button>
+            <a id="btnDevMpFwDownload" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer"></a>
+            <button type="button" id="btnDevMpFwSelectBin" class="btn btn-primary btn-sm"></button>
+            <input type="file" id="devMpFwFileInput" accept=".bin" hidden />
+            <button type="button" id="btnDevMpFwClose" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
           </div>
         </div>
 

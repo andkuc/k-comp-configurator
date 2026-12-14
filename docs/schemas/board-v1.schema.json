@@ -498,7 +498,23 @@
             "note": { "type": "string" }
           }
         },
-        "bootloaderHexFile": { "type": "string", "minLength": 1 }
+        "bootloaderHexFile": { "type": "string", "minLength": 1 },
+        "micropythonFirmware": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "variant", "filename", "downloadPageUrl", "directUrl", "flashOffset", "eraseAll", "sha256", "license"],
+          "properties": {
+            "version": { "type": "string", "minLength": 1 },
+            "variant": { "type": "string", "minLength": 1 },
+            "filename": { "type": "string", "minLength": 1 },
+            "downloadPageUrl": { "type": "string", "format": "uri" },
+            "directUrl": { "type": "string", "format": "uri" },
+            "flashOffset": { "type": "integer", "minimum": 0 },
+            "eraseAll": { "type": "boolean" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "license": { "type": "string", "minLength": 1 }
+          }
+        }
       }
     },
     "compile": {

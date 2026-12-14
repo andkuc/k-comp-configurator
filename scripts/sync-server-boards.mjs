@@ -44,6 +44,7 @@ export function buildServerBoardsManifest(rootDir = process.cwd()) {
       ramMax: c.ramMax,
       timeoutMs: c.timeoutMs,
       ...(Array.isArray(c.espSegments) && c.espSegments.length ? { espSegments: c.espSegments } : {}),
+      ...(raw.flashProfile?.micropythonFirmware ? { micropythonFirmware: raw.flashProfile.micropythonFirmware } : {}),
       prewarmSketch: c.prewarmSketch
     };
 

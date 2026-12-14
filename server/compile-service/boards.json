@@ -42,7 +42,7 @@
       "mcu": "esp32s3",
       "core": "esp32:esp32",
       "toolchainGroup": "esp32",
-      "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,USBMode=hwcdc,CDCOnBoot=cdc",
+      "fqbn": "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,USBMode=hwcdc,CDCOnBoot=default",
       "artifactFormat": "esp-segments",
       "outputFilename": "esp32-s3-devkit.bin",
       "flashMax": 3145728,
@@ -74,6 +74,17 @@
           "optional": false
         }
       ],
+      "micropythonFirmware": {
+        "version": "1.29.0",
+        "variant": "ESP32_GENERIC_S3-SPIRAM_OCT",
+        "filename": "ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin",
+        "downloadPageUrl": "https://micropython.org/download/ESP32_GENERIC_S3/",
+        "directUrl": "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin",
+        "flashOffset": 0,
+        "eraseAll": true,
+        "sha256": "ab24eadfe3ef0e6ee38834d730e648def7cd82f3fa51ee0bbc59c29a6e1bd176",
+        "license": "MIT (MicroPython) / Apache-2.0 (ESP-IDF)"
+      },
       "prewarmSketch": "#include <Wire.h>\nvoid setup() { Serial.begin(115200); Wire.begin(8, 9); }\nvoid loop() {}\n"
     },
     "tinyarcbuddy": {

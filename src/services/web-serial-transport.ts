@@ -157,6 +157,13 @@ export class WebSerialTransport implements DeviceTransport {
     this.readLoopPromise = run();
   }
 
+  private async deassertControlLines(port: WebSerialPortLike): Promise<void> {
+    if (typeof port.setSignals !== 'function') return;
+    try {
+      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    } catch (_) {}
+  }
+
   async connect(baudRate: number): Promise<DeviceInfo> {
     const api = this.resolveSerialApi();
     if (!api) {
@@ -171,6 +178,7 @@ export class WebSerialTransport implements DeviceTransport {
     try {
       const port = await api.requestPort();
       await port.open({ baudRate });
+      await this.deassertControlLines(port);
 
       const rawInfo = typeof port.getInfo === 'function' ? port.getInfo() : {};
       const label = identifyUsbSerialChip(rawInfo.usbVendorId, rawInfo.usbProductId);
@@ -327,6 +335,7 @@ export class WebSerialTransport implements DeviceTransport {
     }
     try {
       await port.open({ baudRate });
+      await this.deassertControlLines(port);
       if (this.deviceInfo) {
         this.deviceInfo = { ...this.deviceInfo, baudRate };
       }

@@ -6,6 +6,7 @@ import {
   buildSimulatorContextFromBoard,
   createMicroPythonScriptArtifact,
   deviceSession,
+  isMicropythonReplMissingError,
   isWebSerialAvailable,
   type DeviceSessionSnapshot
 } from '../../services';
@@ -20,6 +21,7 @@ import { createDeviceFlashInfoModal } from './device/device-flash-info-modal';
 import { createDeviceMonitorPanel } from './device/device-monitor-panel';
 import { createDeviceSelfTestPanel, getCurrentSelfTestSpec } from './device/device-selftest-panel';
 import { buildDeviceShellHtml } from './device/device-shell-template';
+import { createDeviceMicropythonFirmware } from './device/device-micropython-firmware';
 import { createDeviceUsbaspControls } from './device/device-usbasp-controls';
 import {
   triggerDataUrlDownload,
@@ -83,6 +85,13 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     isCompileActive: () => compilePanel.isCompileActive()
   });
 
+  const mpFirmware = createDeviceMicropythonFirmware({
+    ...hostContext,
+    isCompileActive: () => compilePanel.isCompileActive(),
+    getResetPreference: () => flashControls.getResetPreference(),
+    getCompilerHealth: () => compilePanel.getLastHealth()
+  });
+
   const selfTestPanel = createDeviceSelfTestPanel({
     ...hostContext,
     isCompileActive: () => compilePanel.isCompileActive(),
@@ -112,6 +121,9 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
           });
         })
         .catch((err: unknown) => {
+          if (isMicropythonReplMissingError(err)) {
+            mpFirmware.notifyReplMissing();
+          }
           if (!(err instanceof Error && (err.name === 'AbortError' || err.name === 'NotFoundError'))) {
             appBus.emit('ui:toast', { msg: err instanceof Error ? err.message : String(err) });
           }
@@ -122,7 +134,8 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
   const flashControls = createDeviceFlashControls({
     ...hostContext,
     isCompileActive: () => compilePanel.isCompileActive(),
-    flashViaUsbasp: (b, art) => usbaspControls.flashArtifactViaUsbasp(b, art)
+    flashViaUsbasp: (b, art) => usbaspControls.flashArtifactViaUsbasp(b, art),
+    onMicropythonReplMissing: () => mpFirmware.notifyReplMissing()
   });
 
   const flashInfoModal = createDeviceFlashInfoModal(hostContext);
@@ -205,6 +218,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     // 2. Delegate focused DOM updates to submodules
     flashControls.update(snap, derived);
     usbaspControls.update(derived);
+    mpFirmware.update(derived);
     compilePanel.update();
     selfTestPanel.update();
     monitorPanel.update(snap, derived);
@@ -269,6 +283,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     // Bind top-level view-mode and connection controls
     compilePanel.bind(host);
     usbaspControls.bind(host);
+    mpFirmware.bind(host);
     selfTestPanel.bind(host);
 
     host.querySelectorAll<HTMLButtonElement>('[data-dev-view-mode]').forEach((btn) => {

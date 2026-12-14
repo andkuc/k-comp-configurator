@@ -471,6 +471,7 @@ export class DeviceSessionController {
 
     const runOpts: FlashRunOptions = {
       verify: opts.verify,
+      eraseAll: opts.eraseAll,
       resetPreference: opts.resetPreference,
       autoResetDipOff: opts.autoResetDipOff,
       hidApi: opts.hidApi,

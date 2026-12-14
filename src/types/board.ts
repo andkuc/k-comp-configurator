@@ -311,6 +311,19 @@ export interface BoardFuseSpec {
   note?: string;
 }
 
+/** Declarative upstream MicroPython firmware reference (no third-party binaries stored in repo). */
+export interface BoardMicroPythonFirmwareSpec {
+  readonly version: string;
+  readonly variant: string;
+  readonly filename: string;
+  readonly downloadPageUrl: string;
+  readonly directUrl: string;
+  readonly flashOffset: number;
+  readonly eraseAll: boolean;
+  readonly sha256: string;
+  readonly license: string;
+}
+
 /** Declarative browser-flashing / external-programmer profile per board. */
 export interface BoardFlashProfile {
   protocol: BoardFlashProtocol;
@@ -339,6 +352,8 @@ export interface BoardFlashProfile {
   fuses?: BoardFuseSpec;
   /** Optional relative Intel HEX filename inside the board package (e.g. 'bootloader.hex') for Burn Bootloader. */
   bootloaderHexFile?: string;
+  /** Optional upstream MicroPython firmware metadata (guided browser install + optional local server cache). */
+  micropythonFirmware?: BoardMicroPythonFirmwareSpec;
 }
 
 export interface BoardTargetMeta {

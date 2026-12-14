@@ -10,15 +10,21 @@ import { addComponent, computeDipStates } from '../core/hardware';
 import { buildSketchString } from '../core/codegen';
 import { buildSelfTestSpec, generateMicroPythonSelfTest } from '../core/selftest';
 import {
+  EsptoolFlasher,
   MicroPythonReplFlasher,
   bytesToBase64,
+  computeSha256Hex,
+  createEspSingleBinArtifact,
   createMicroPythonScriptArtifact,
   deviceSession,
+  fetchCachedMicropythonFirmware,
   flashStrategyRegistry,
+  isMicropythonReplMissingError,
   registerCompilerProvider,
+  verifyMicropythonBinary,
   type WebSerialPortLike
 } from '../services';
-import { appBus, projectStore } from '../store';
+import { appBus, projectStore, settingsStore } from '../store';
 import { createDeviceWorkspaceModule } from '../workspaces/views/device-view';
 
 interface MockReplState {
@@ -32,6 +38,8 @@ interface MockReplState {
   softRebooted: boolean;
   injectExecError: string | null;
   silent: boolean;
+  ignoreFirstCtrlA: number;
+  signalCalls: Array<{ dataTerminalReady?: boolean; requestToSend?: boolean }>;
 }
 
 function concatBytes(chunks: ReadonlyArray<Uint8Array>): Uint8Array {
@@ -45,7 +53,11 @@ function concatBytes(chunks: ReadonlyArray<Uint8Array>): Uint8Array {
   return out;
 }
 
-function createMockMicroPythonPort(opts: { injectExecError?: string | null; silent?: boolean } = {}): {
+function createMockMicroPythonPort(opts: {
+  injectExecError?: string | null;
+  silent?: boolean;
+  ignoreFirstCtrlA?: number;
+} = {}): {
   port: WebSerialPortLike;
   repl: MockReplState;
 } {
@@ -61,7 +73,9 @@ function createMockMicroPythonPort(opts: { injectExecError?: string | null; sile
     postExitTx: '',
     softRebooted: false,
     injectExecError: opts.injectExecError ?? null,
-    silent: Boolean(opts.silent)
+    silent: Boolean(opts.silent),
+    ignoreFirstCtrlA: opts.ignoreFirstCtrlA ?? 0,
+    signalCalls: []
   };
 
   let rxController: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -136,6 +150,10 @@ function createMockMicroPythonPort(opts: { injectExecError?: string | null; sile
           for (const b of chunk) {
             if (!repl.inRawRepl) {
               if (b === 0x01) {
+                if (repl.ignoreFirstCtrlA > 0) {
+                  repl.ignoreFirstCtrlA--;
+                  continue;
+                }
                 repl.inRawRepl = true;
                 rawCmdBuf = '';
                 pushRx('raw REPL; CTRL-B to exit\r\n>');
@@ -168,6 +186,9 @@ function createMockMicroPythonPort(opts: { injectExecError?: string | null; sile
       rxController = null;
       readable = null;
       writable = null;
+    },
+    async setSignals(signals) {
+      repl.signalCalls.push({ ...signals });
     },
     getInfo() {
       return { usbVendorId: 0x303a, usbProductId: 0x1001 };
@@ -293,6 +314,15 @@ describe('MicroPython Raw-REPL Protocol Flasher (Serverless M2)', () => {
       /No MicroPython REPL detected/i
     );
     expect(silentRepl.closed).toBe(true);
+    expect(silentRepl.signalCalls[0]).toEqual({ dataTerminalReady: false, requestToSend: false });
+
+    // Regression guard: a delayed first boot (e.g., LittleFS formatting after erase_flash) causes
+    // attempt 1 to time out; attempt 2 must reuse the in-flight reader without dropping the REPL banner.
+    const { port: slowPort, repl: slowRepl } = createMockMicroPythonPort({ ignoreFirstCtrlA: 1 });
+    const slowRes = await flasher.flash(slowPort, ESP32_S3_DEVKIT_BOARD, artifact);
+    expect(slowRes.ok).toBe(true);
+    expect(slowRepl.signalCalls[0]).toEqual({ dataTerminalReady: false, requestToSend: false });
+    expect(slowRepl.closed).toBe(true);
   });
 });
 
@@ -384,5 +414,123 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
     expect(simRes.bytesWritten).toBe(artifact.byteLength);
 
     mod.unmount();
+  });
+
+  it('verifies MicroPython .bin images, passes eraseAll=true to esptool-js & renders Option A + Option B guided installer UI', async () => {
+    // 1. Binary verification catches invalid/tiny files and accepts valid 0xE9 ESP32-S3 images
+    const badCheck = await verifyMicropythonBinary(new Uint8Array([0x00, 0x01, 0x02]), ESP32_S3_DEVKIT_BOARD);
+    expect(badCheck.ok).toBe(false);
+
+    const validBin = new Uint8Array(8192).fill(0x55);
+    validBin[0] = 0xe9;
+    const goodCheck = await verifyMicropythonBinary(validBin, ESP32_S3_DEVKIT_BOARD);
+    expect(goodCheck.ok).toBe(true);
+    expect(goodCheck.recommendedOffset).toBe(0);
+
+    // 2. fetchCachedMicropythonFirmware validates X-Firmware-Sha256 cleanly
+    const actualSha = (await computeSha256Hex(validBin)) || '';
+    const fetched = await fetchCachedMicropythonFirmware(
+      { id: 'lab', label: 'Lab', url: 'http://localhost:8787' },
+      ESP32_S3_DEVKIT_BOARD,
+      {
+        fetchImpl: (async () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers({
+            'x-firmware-sha256': actualSha,
+            'x-firmware-version': '1.29.0',
+            'x-firmware-offset': '0',
+            'x-firmware-filename': 'mp.bin'
+          }),
+          async arrayBuffer() {
+            return validBin.buffer.slice(validBin.byteOffset, validBin.byteOffset + validBin.byteLength);
+          }
+        })) as unknown as typeof fetch
+      }
+    );
+    expect(fetched.bytes.byteLength).toBe(8192);
+    expect(fetched.eraseAll).toBe(true);
+    expect(fetched.flashOffset).toBe(0);
+    expect(isMicropythonReplMissingError(new Error('No MicroPython REPL detected (timeout).'))).toBe(true);
+
+    // 3. EsptoolFlasher forwards eraseAll: true to esploader.writeFlash()
+    let seenEraseAll = false;
+    const flasher = new EsptoolFlasher({
+      loader: async () => ({
+        Transport: class {
+          async disconnect() {}
+        } as never,
+        ESPLoader: class {
+          async main() {
+            return 'ESP32-S3';
+          }
+          async writeFlash(opts: { eraseAll: boolean }) {
+            seenEraseAll = opts.eraseAll;
+          }
+          async after() {}
+        } as never
+      })
+    });
+    const fakePort: WebSerialPortLike = {
+      readable: null,
+      writable: null,
+      async open() {},
+      async close() {},
+      async setSignals() {},
+      getInfo: () => ({ usbVendorId: 0x1a86, usbProductId: 0x55d3 })
+    };
+    const mpArt = createEspSingleBinArtifact(validBin, 0, 'mp.bin', 'esp32-s3-devkit');
+    await flasher.flash(fakePort, ESP32_S3_DEVKIT_BOARD, mpArt, { verify: false, eraseAll: true });
+    expect(seenEraseAll).toBe(true);
+
+    // 4. Device Workspace UI: Option A serverless installer card + Option B 1-click server button
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const mod = createDeviceWorkspaceModule();
+    const derived = projectStore.recompute();
+
+    settingsStore.reset();
+    settingsStore.setActiveCompilerServer('local-docker', true);
+    registerCompilerProvider({
+      id: 'local-docker',
+      name: 'Local Lab',
+      listSupportedBoards: () => ['esp32-s3-devkit'],
+      async checkHealth() {
+        return {
+          online: true,
+          providerName: 'Local Lab',
+          boards: ['esp32-s3-devkit'],
+          micropythonBoards: ['esp32-s3-devkit']
+        };
+      },
+      async compile() {
+        return { ok: true, durationMs: 1, diagnostics: [], artifacts: [] };
+      }
+    });
+
+    mod.mount(container, {
+      getDerived: () => derived,
+      getActiveNodeId: () => 'node_0',
+      switchWorkspace: async (id) => id,
+      openHardwareCodeTab: () => {},
+      t
+    });
+    await new Promise((r) => setTimeout(r, 25));
+
+    // Upload drawer shows MicroPython firmware card; clicking opens banner with official micropython.org link + 1-click Server button
+    const mpCard = container.querySelector<HTMLElement>('#devMpFwCard')!;
+    expect(mpCard.classList.contains('hidden')).toBe(false);
+    container.querySelector<HTMLButtonElement>('#btnDevMpFwOpen')!.click();
+
+    const banner = container.querySelector<HTMLElement>('#devMpFwBanner')!;
+    expect(banner.classList.contains('hidden')).toBe(false);
+    const dlLink = banner.querySelector<HTMLAnchorElement>('#btnDevMpFwDownload')!;
+    expect(dlLink.href).toBe('https://micropython.org/download/ESP32_GENERIC_S3/');
+    const srvBtn = banner.querySelector<HTMLButtonElement>('#btnDevMpFwServerInstall')!;
+    expect(srvBtn.classList.contains('hidden')).toBe(false);
+    expect(srvBtn.textContent).toContain('1.29.0');
+
+    mod.unmount();
+    registerCompilerProvider(null);
   });
 });

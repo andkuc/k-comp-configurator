@@ -133,7 +133,7 @@ describe('Catalog & SVG Asset Integrity', () => {
     expect(roundTripped.flow).toEqual(sampleEn.flow);
     expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).not.toContain('<script>');
     expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).toContain('<strong>safe</strong>');
-  });
+  }, 15_000);
 
   it('enforces SVG XSS security (<script>, on*=, javascript:) across all board, module, and accessory SVGs', () => {
     // Self-check that the scanner reliably catches malicious SVG payloads

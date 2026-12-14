@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency HTTP Compile Server (/api/v1/health, /api/v1/compile, CORS + Chrome PNA, Bearer Auth)
 import { timingSafeEqual } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { computeLibrariesHash, loadBoardsWhitelist, loadConfig, partitionBoardsByInstalledCores } from './config.mjs';
 import { createCliCompileRunner, seedCoreCacheFromPrewarm, validateCompilePayload, ValidationError } from './compiler-runner.mjs';
@@ -38,6 +39,7 @@ function applySecurityAndCorsHeaders(req, res, corsConfig) {
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Expose-Headers', 'X-Firmware-Sha256, X-Firmware-Version, X-Firmware-Offset, X-Firmware-Filename');
   res.setHeader('Access-Control-Max-Age', '86400');
 
   // Chrome Private Network Access (PNA): allows HTTPS origins (e.g. GitHub Pages) to call localhost / LAN compile servers
@@ -111,6 +113,17 @@ function readJsonBody(req, maxBodyBytes) {
   });
 }
 
+function listCachedMicropythonBoards(allBoardsMap, firmwareCacheDir) {
+  if (!firmwareCacheDir) return [];
+  const available = [];
+  for (const boardId of allBoardsMap.keys()) {
+    if (existsSync(join(firmwareCacheDir, boardId, 'micropython.bin'))) {
+      available.push(boardId);
+    }
+  }
+  return available;
+}
+
 /**
  * Factory creating a testable, zero-dependency HTTP compile server instance.
  */
@@ -171,11 +184,13 @@ export function createCompileServer(options = {}) {
         return;
       }
       const q = coordinator.getStats();
+      const micropythonBoards = listCachedMicropythonBoards(allBoardsMap, config.firmwareCacheDir);
       sendJson(res, 200, {
         ok: true,
         apiVersion: config.apiVersion,
         serverVersion: config.serverVersion,
         boards: boardIds,
+        ...(micropythonBoards.length > 0 ? { micropythonBoards } : {}),
         librariesHash,
         queue: {
           active: q.active,
@@ -184,6 +199,50 @@ export function createCompileServer(options = {}) {
         },
         authRequired
       });
+      return;
+    }
+
+    // Versioned API: GET /api/v1/firmware/:boardId/micropython (serves locally cached official MicroPython binary)
+    const fwMatch = urlPath.match(/^\/api\/v1\/firmware\/([a-z0-9][a-z0-9_-]{1,63})\/micropython$/);
+    if (fwMatch) {
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, error: 'Method not allowed. Use GET.' });
+        return;
+      }
+      if (!verifyBearerToken(req, config.authToken)) {
+        sendJson(res, 401, { ok: false, error: 'Unauthorized: valid Authorization Bearer token required.' });
+        return;
+      }
+      const targetId = fwMatch[1];
+      const boardSpec = allBoardsMap.get(targetId);
+      if (!boardSpec || !config.firmwareCacheDir) {
+        sendJson(res, 404, { ok: false, error: `MicroPython firmware not available for "${targetId}".` });
+        return;
+      }
+      const binPath = join(config.firmwareCacheDir, targetId, 'micropython.bin');
+      if (!existsSync(binPath)) {
+        sendJson(res, 404, { ok: false, error: `MicroPython firmware is not cached for "${targetId}" in this image.` });
+        return;
+      }
+      const metaPath = join(config.firmwareCacheDir, targetId, 'meta.json');
+      let meta = boardSpec.micropythonFirmware || {};
+      if (existsSync(metaPath)) {
+        try {
+          meta = { ...meta, ...JSON.parse(readFileSync(metaPath, 'utf-8')) };
+        } catch {
+          // Use boardSpec metadata fallback
+        }
+      }
+      const binBuf = readFileSync(binPath);
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': binBuf.byteLength,
+        'X-Firmware-Sha256': String(meta.sha256 || ''),
+        'X-Firmware-Version': String(meta.version || ''),
+        'X-Firmware-Offset': String(meta.flashOffset ?? 0),
+        'X-Firmware-Filename': String(meta.filename || `${targetId}-micropython.bin`)
+      });
+      res.end(binBuf);
       return;
     }
 
