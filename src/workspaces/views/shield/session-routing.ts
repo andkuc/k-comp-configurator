@@ -62,7 +62,7 @@ export interface RouteSessionHost {
   activeLayer: CopperLayerId;
   kneeMode: KneeMode;
   toolMode: 'select' | 'route' | 'via';
-  viewMode: '2d' | 'schematic' | 'stackup';
+  viewMode: '2d' | '3d' | 'stackup';
   routeDraft: ActiveRouteDraft | null;
   astarPreview: AStarPreviewState | null;
   statusMessage: string | null;

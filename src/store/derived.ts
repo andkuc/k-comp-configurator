@@ -12,6 +12,7 @@ import {
   computeUsbCurrent
 } from '../core/hardware';
 import { deriveElectricalNetlist } from '../core/netlist';
+import { summarizeCircuitDocument } from '../core/circuit-summary';
 import { summarizeShieldDocument } from '../core/shield-summary';
 import type { DerivedWorkspace } from './bus';
 
@@ -32,9 +33,11 @@ export function deriveWorkspace(): DerivedWorkspace {
     uartAssignments,
     carrierWireMap: state.carrierWireMap,
     breadboardRails: state.breadboardRails,
+    circuit: state.circuit,
     shield: state.shield
   });
 
+  const circuitSummary = summarizeCircuitDocument(state.circuit, board);
   const shieldSummary = summarizeShieldDocument(state.shield, board);
 
   return {
@@ -45,6 +48,7 @@ export function deriveWorkspace(): DerivedWorkspace {
     sram,
     usbCurrent,
     netlist,
+    circuitSummary,
     shieldSummary
   };
 }

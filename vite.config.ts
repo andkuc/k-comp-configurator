@@ -153,6 +153,7 @@ export default defineConfig(({ mode }) => {
             if (norm.includes('/src/i18n/sq')) return 'chunk-i18n-sq';
             if (norm.includes('/node_modules/esptool-js')) return 'chunk-esptool';
             if (norm.includes('/node_modules/clipper2-ts')) return 'chunk-shield-clipper';
+            if (norm.includes('/node_modules/three')) return 'chunk-shield-3d';
             return undefined;
           }
         }

@@ -6,6 +6,7 @@ import { getActiveBoard, getOnboardDipIds } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
 import { computeUartAssignments, getCompDef } from './hardware';
 import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
+import { mergeLogicalSignals, synthesizeCircuitLogicalSignals } from './circuit-summary';
 import { synthesizeShieldLogicalSignals } from './shield-summary';
 import type { CodeBlockInstance, ComponentDef, DipSwitchState, PatternEvalContext } from '../types';
 import { getCodeEmitter, listCodeEmitters, registerCodeEmitter } from './codegen/registry';
@@ -39,7 +40,10 @@ export function buildHardwareSnapshot(): HardwareSnapshot {
     uartAssignments: computeUartAssignments(),
     componentDefs,
     activeCountsByCompId,
-    shieldSignals: synthesizeShieldLogicalSignals(state.shield, board)
+    shieldSignals: mergeLogicalSignals(
+      synthesizeCircuitLogicalSignals(state.circuit, board),
+      synthesizeShieldLogicalSignals(state.shield, board)
+    )
   };
 }
 

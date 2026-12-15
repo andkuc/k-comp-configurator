@@ -5,6 +5,7 @@ import type {
   ActiveComponentInstance,
   BoardProfile,
   CatalogData,
+  CircuitDocument,
   ElectricalNet,
   ElectricalNetKind,
   ElectricalNetlist,
@@ -12,6 +13,7 @@ import type {
   UartAssignment,
   UnconnectedPinRef
 } from '../types';
+import { mergeLogicalSignals, summarizeCircuitDocument } from './circuit-summary';
 import { summarizeShieldDocument } from './shield-summary';
 
 export interface DeriveNetlistInput {
@@ -23,6 +25,7 @@ export interface DeriveNetlistInput {
   uartAssignments?: Record<string, UartAssignment>;
   carrierWireMap?: Record<string, { kind: string; label?: string }>;
   breadboardRails?: Array<{ bpId: string }>;
+  circuit?: CircuitDocument | null;
   shield?: ShieldDocument | null;
 }
 
@@ -121,13 +124,54 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     }
   }
 
-  // Merge discrete Shield PCB sub-nets, pad endpoints & synthesized logical signals
+  // Merge discrete CircuitDocument & Shield PCB sub-nets, endpoints & synthesized logical signals
+  const circuitDoc = input.circuit && input.circuit.boardId === board.id ? input.circuit : null;
+  const circuitSummary = summarizeCircuitDocument(circuitDoc, board);
+  const circuitPartIds = new Set<string>();
+  if (circuitDoc) {
+    const circuitNetDefs = new Map(circuitDoc.nets.map((n) => [n.id, n]));
+    for (const part of circuitDoc.parts) {
+      circuitPartIds.add(part.id);
+      for (const [pinId, netId] of Object.entries(part.pinNets)) {
+        if (!netId) continue;
+        let net = netMap.get(netId);
+        if (!net) {
+          const cDef = circuitNetDefs.get(netId);
+          net = {
+            id: netId,
+            label: cDef?.label || netId,
+            kind: cDef?.kind || 'signal',
+            scope: cDef?.scope === 'board' ? 'board' : 'shield-internal',
+            boardPinIds: cDef ? [...cDef.boardPinIds] : [],
+            endpoints: [],
+            shieldEndpoints: [],
+            usesBreadboard: false,
+            ...(cDef?.maxCurrentMa !== undefined ? { maxCurrentMa: cDef.maxCurrentMa } : {}),
+            ...(cDef?.nominalVoltageV !== undefined ? { nominalVoltageV: cDef.nominalVoltageV } : {})
+          };
+          netMap.set(netId, net);
+        }
+        if (!net.shieldEndpoints) net.shieldEndpoints = [];
+        net.shieldEndpoints.push({
+          partId: part.id,
+          refDes: part.refDes,
+          footprintId: part.preferredPackageId || part.partDefId,
+          padId: pinId,
+          ...(part.patternInstanceId ? { patternInstanceId: part.patternInstanceId } : {})
+        });
+        totalConnections++;
+      }
+    }
+  }
+
   const shieldDoc = input.shield && input.shield.boardId === board.id ? input.shield : null;
   const shieldSummary = summarizeShieldDocument(shieldDoc, board);
   if (shieldDoc) {
     const shieldNetDefs = new Map(shieldDoc.nets.map((n) => [n.id, n]));
     for (const part of shieldDoc.parts) {
       if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
+      if (part.sourceCircuitPartId && circuitPartIds.has(part.sourceCircuitPartId)) continue;
+      if (circuitPartIds.has(part.id)) continue;
       for (const [padId, netId] of Object.entries(part.padNets)) {
         if (!netId) continue;
         let net = netMap.get(netId);
@@ -160,6 +204,12 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     }
   }
 
+  const mergedSignals = mergeLogicalSignals(
+    circuitSummary?.logicalSignals || [],
+    shieldSummary?.logicalSignals || []
+  );
+  const mergedCurrentMa = mergedSignals.reduce((sum, s) => sum + s.estimatedCurrentMa, 0);
+
   const nets = Array.from(netMap.values()).sort((a, b) => a.id.localeCompare(b.id));
   const powerNets = nets.filter((n) => n.kind === 'power' || n.kind === 'gnd').length;
 
@@ -169,8 +219,8 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     carrierEnabled,
     nets,
     unconnectedPins,
-    ...(shieldSummary?.logicalSignals.length ? { shieldSignals: shieldSummary.logicalSignals } : {}),
-    ...(shieldSummary && shieldSummary.estimatedCurrentMa > 0 ? { shieldCurrentMa: shieldSummary.estimatedCurrentMa } : {}),
+    ...(mergedSignals.length ? { shieldSignals: mergedSignals } : {}),
+    ...(mergedCurrentMa > 0 ? { shieldCurrentMa: mergedCurrentMa } : {}),
     stats: {
       totalNets: nets.length,
       totalConnections,

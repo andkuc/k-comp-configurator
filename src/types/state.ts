@@ -4,6 +4,7 @@ import type { CatalogData, ComponentDef, ComponentPinSpec } from './catalog';
 import type { DipSwitchSpec } from './board';
 import type { CodeBlockInstance, PinAttachment, ProjectProposal, WireWaypoint } from './project';
 import type { CodeProfileId } from './codegen';
+import type { CircuitDocument } from './circuit';
 import type { ShieldDocument } from './shield';
 
 export interface ActiveComponentInstance {
@@ -157,6 +158,7 @@ export interface WorkbenchState {
   autoSaveEnabled: boolean;
   latestSketch: string;
   codeBlocks: CodeBlockInstance[];
+  circuit: CircuitDocument | null;
   shield: ShieldDocument | null;
   nextBlockInst: number;
   codeHints: boolean;

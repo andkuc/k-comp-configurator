@@ -40,6 +40,7 @@ function resetBoard(boardId: string) {
   for (const ob of board.onboardPeripherals) {
     state.onboard[ob.id] = Boolean(ob.defaultEnabled);
   }
+  state.circuit = null;
   state.shield = null;
   const dummySvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   for (const c of CATALOG.components) {
@@ -215,8 +216,8 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
     expect(py).toContain('ADC(Pin(SHIELD_BATT_VOLTAGE_PIN), atten=ADC.ATTN_11DB)');
   });
 
-  it('renders Patterns, Modules & Logical Signals tabs cleanly in the lazy Shield Workspace UI', async () => {
-    resetBoard('kcomp-v2');
+  it('auto-syncs Hardware modules & discrete CircuitDocument parts into the 4-phase Shield Layout UI', async () => {
+    const board = resetBoard('kcomp-v2');
     resetWorkspaceShell();
     settingsStore.applyPreset('professional', false);
     document.body.innerHTML = `
@@ -224,18 +225,23 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
       <main id="workspace"></main>
       <section id="workspaceStage" class="hidden"></section>
     `;
+    const { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } = await import('../core/circuit');
     await addComponent('bmp280', { skipUndo: true });
+    let cDoc = createEmptyCircuit('kcomp-v2');
+    const r = addDiscretePart(cDoc, 'resistor', { params: { resistanceOhm: 330 } });
+    const led = addDiscretePart(r.doc, 'led', { params: { color: 'green' } });
+    cDoc = assignPartPinNet(led.doc, board, r.part.id, '1', { kind: 'board-pin', boardPinId: 'D8' });
+    cDoc = assignPartPinNet(cDoc, board, led.part.id, 'K', { kind: 'board-pin', boardPinId: 'GND' });
+    state.circuit = connectPartPins(cDoc, r.part.id, '2', led.part.id, 'A').doc;
     projectStore.recompute();
     initWorkspaceShell();
 
     await activateWorkspace('shield');
     const stage = document.getElementById('workspaceStage')!;
-    expect(stage.innerHTML).toContain('Status LED + E24 Resistor');
-    expect(stage.innerHTML).toContain('N-MOSFET Low-Side Power Stage');
-    expect(stage.innerHTML).toContain('Modules (1)');
-
-    // Click "+ Add" on Status LED pattern -> updates Logical Signals readout live
-    stage.querySelector<HTMLButtonElement>('[data-add-pattern="status-led"]')?.click();
-    expect(state.shield?.patterns.some((p) => p.patternId === 'status-led')).toBe(true);
+    expect(stage.innerHTML).toContain('BMP280');
+    expect(stage.innerHTML).toContain('1. Place');
+    expect(stage.innerHTML).toContain('2. Route');
+    expect(state.shield?.parts.some((p) => p.partDefId === 'resistor')).toBe(true);
+    expect(state.shield?.parts.some((p) => p.sourceModuleCompId === 'bmp280')).toBe(true);
   });
 });

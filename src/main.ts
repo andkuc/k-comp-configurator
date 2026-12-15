@@ -37,6 +37,7 @@ import {
   applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
 } from './ui/topbar-chrome';
 import { openBlockInfoLazy, openBlocksOverviewLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
+import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/circuit-bridge';
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
@@ -76,6 +77,7 @@ function renderWorkspaceViews(derived: DerivedWorkspace): void {
   renderCurrent(usbCurrent);
   renderWarnings(warnings);
   renderActiveComponentsInspector(dipStates);
+  syncHardwareCircuitUi(derived);
   renderCodeBlocksUI();
   renderApiBrowserUI();
   renderSketchCode(dipStates);
@@ -135,6 +137,7 @@ function refreshLanguageUI(): void {
     showToast(t('toast.langSwitched', { name: loc.nativeName }));
   });
   recomputeAndRender();
+  notifyHardwareCircuitLocaleChange();
 
   if (state.openInfoCompId && !$('#compInfoModal')?.classList.contains('hidden')) {
     openComponentInfo(state.openInfoCompId);
@@ -238,6 +241,7 @@ async function init(): Promise<void> {
     applyFeatureSettingsToDom();
     initWorkspaceShell();
     recomputeAndRender();
+  notifyHardwareCircuitLocaleChange();
 
     if (settingsStore.getPendingCompilerUrl()) {
       showToast(t('compiler.urlPendingToast'), {

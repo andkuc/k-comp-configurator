@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// HiDPI Canvas 2D Renderer for 2-Layer Plug-In Shield PCB Editor (Dark & WCAG-AA Light Mode)
+// HiDPI Canvas 2D Renderer for 2-Layer Plug-In Shield PCB Editor (Refined CAD Mode & Realistic Soldermask Board Preview)
 import type {
   FootprintDef,
   IntUm,
@@ -13,7 +13,7 @@ import {
   drawDrcMarkers,
   drawLiveRouteAndAStar,
   drawRatsnest,
-  drawSilkGraphicsAndMultimeter,
+  drawSilkGraphics,
   drawTracesAndVias,
   getOverlayPalette
 } from './overlay-renderer';
@@ -41,63 +41,115 @@ interface ThemePalette {
   copperTop: string;
   copperBottom: string;
   padGold: string;
+  padRing: string;
   drillHole: string;
   silkTop: string;
   silkBottom: string;
   courtyard: string;
   selection: string;
+  netHighlight: string;
   collision: string;
   label: string;
+  pinLabel: string;
 }
 
-function getPalette(light: boolean): ThemePalette {
+const HUMAN_KEEPOUT_LABELS: Readonly<Record<string, string>> = {
+  OLED_DISPLAY: 'OLED Display',
+  JOYSTICK_AREA: 'Joystick',
+  USB_B_PORT: 'USB-B Port',
+  POTENTIOMETER: 'Potentiometer',
+  BUTTONS_AREA: 'Buttons',
+  ANTENNA_KEEPOUT: '2.4 GHz Antenna (No Copper)',
+  ESP32_MODULE: 'ESP32 Module',
+  USB_C_PORTS: 'USB-C Ports'
+};
+
+export function formatKeepOutLabel(id: string): string {
+  return HUMAN_KEEPOUT_LABELS[id] || id.replaceAll('_', ' ');
+}
+
+function getPalette(light: boolean, preview: boolean): ThemePalette {
+  if (preview) {
+    return {
+      bg: light ? '#e2e8f0' : '#090e1a',
+      gridDot: 'transparent',
+      baseOutlineStroke: light ? 'rgba(71, 85, 105, 0.35)' : 'rgba(148, 163, 184, 0.25)',
+      baseOutlineFill: light ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.06)',
+      shieldFill: '#0f5132',
+      shieldStroke: '#22c55e',
+      cutoutFill: light ? '#e2e8f0' : '#090e1a',
+      cutoutStroke: '#86efac',
+      keepoutCopper: 'transparent',
+      keepoutHeight: 'transparent',
+      keepoutAccess: 'transparent',
+      copperTop: '#eab308',
+      copperBottom: '#ca8a04',
+      padGold: '#eab308',
+      padRing: '#fef08a',
+      drillHole: light ? '#cbd5e1' : '#090e1a',
+      silkTop: '#f8fafc',
+      silkBottom: 'rgba(248, 250, 252, 0.32)',
+      courtyard: 'transparent',
+      selection: '#38bdf8',
+      netHighlight: '#38bdf8',
+      collision: '#ef4444',
+      label: '#f8fafc',
+      pinLabel: '#e2e8f0'
+    };
+  }
   if (light) {
     return {
       bg: '#f1f5f9',
       gridDot: 'rgba(15, 23, 42, 0.16)',
       baseOutlineStroke: 'rgba(100, 116, 139, 0.55)',
       baseOutlineFill: 'rgba(148, 163, 184, 0.14)',
-      shieldFill: 'rgba(22, 101, 52, 0.16)',
+      shieldFill: 'rgba(22, 101, 52, 0.14)',
       shieldStroke: '#15803d',
-      cutoutFill: 'rgba(241, 245, 249, 0.92)',
+      cutoutFill: 'rgba(241, 245, 249, 0.94)',
       cutoutStroke: '#b45309',
       keepoutCopper: 'rgba(220, 38, 38, 0.16)',
-      keepoutHeight: 'rgba(217, 119, 6, 0.16)',
-      keepoutAccess: 'rgba(2, 132, 199, 0.13)',
+      keepoutHeight: 'rgba(217, 119, 6, 0.15)',
+      keepoutAccess: 'rgba(2, 132, 199, 0.12)',
       copperTop: '#dc2626',
       copperBottom: '#2563eb',
-      padGold: '#b45309',
+      padGold: '#ca8a04',
+      padRing: '#854d0e',
       drillHole: '#f8fafc',
       silkTop: '#0f172a',
       silkBottom: '#4338ca',
-      courtyard: 'rgba(15, 23, 42, 0.25)',
+      courtyard: 'rgba(15, 23, 42, 0.22)',
       selection: '#0284c7',
+      netHighlight: '#0284c7',
       collision: '#dc2626',
-      label: '#0f172a'
+      label: '#0f172a',
+      pinLabel: '#334155'
     };
   }
   return {
     bg: '#0b1120',
-    gridDot: 'rgba(148, 163, 184, 0.22)',
+    gridDot: 'rgba(148, 163, 184, 0.20)',
     baseOutlineStroke: 'rgba(148, 163, 184, 0.42)',
     baseOutlineFill: 'rgba(99, 102, 241, 0.08)',
-    shieldFill: 'rgba(16, 185, 129, 0.14)',
+    shieldFill: 'rgba(16, 120, 78, 0.20)',
     shieldStroke: '#34d399',
-    cutoutFill: 'rgba(11, 17, 32, 0.9)',
+    cutoutFill: 'rgba(11, 17, 32, 0.92)',
     cutoutStroke: '#f59e0b',
     keepoutCopper: 'rgba(239, 68, 68, 0.18)',
     keepoutHeight: 'rgba(245, 158, 11, 0.16)',
     keepoutAccess: 'rgba(56, 189, 248, 0.12)',
     copperTop: '#f87171',
     copperBottom: '#60a5fa',
-    padGold: '#f59e0b',
+    padGold: '#eab308',
+    padRing: '#fde047',
     drillHole: '#0b1120',
     silkTop: '#e2e8f0',
     silkBottom: '#a78bfa',
-    courtyard: 'rgba(226, 232, 240, 0.22)',
+    courtyard: 'rgba(226, 232, 240, 0.20)',
     selection: '#38bdf8',
+    netHighlight: '#38bdf8',
     collision: '#ef4444',
-    label: '#f1f5f9'
+    label: '#f1f5f9',
+    pinLabel: '#cbd5e1'
   };
 }
 
@@ -114,6 +166,7 @@ function tracePolygon(ctx: CanvasRenderingContext2D, store: ShieldSessionStore, 
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, store: ShieldSessionStore, widthCss: number, heightCss: number, pal: ThemePalette): void {
+  if (pal.gridDot === 'transparent') return;
   let stepUm = store.gridUm;
   while ((stepUm / 1000) * store.viewport.pxPerMm < 9) {
     stepUm *= 2;
@@ -139,14 +192,15 @@ function drawPart(
   part: PlacedShieldPart,
   fp: FootprintDef,
   pal: ThemePalette,
-  opts: { isSelected: boolean; isHovered: boolean; hasCollision: boolean; ghost?: boolean }
+  opts: { isSelected: boolean; isHovered: boolean; hasCollision: boolean; isPreview: boolean; ghost?: boolean }
 ): void {
   const scale = store.viewport.pxPerMm / 1000;
+  const activeNet = store.routeDraft?.netId || store.hoveredNetId || null;
   ctx.save();
   if (opts.ghost) ctx.globalAlpha = 0.58;
 
-  // Courtyard
-  if (store.showCourtyards || opts.isSelected || opts.hasCollision) {
+  // Courtyard (hidden in realistic Board Preview unless selected/colliding)
+  if ((!opts.isPreview && store.showCourtyards) || opts.isSelected || opts.hasCollision) {
     const c = fp.courtyardUm;
     const pts = [
       transformLocalToWorldUm(c.xUm, c.yUm, part),
@@ -164,7 +218,7 @@ function drawPart(
 
   // Silkscreen primitives
   ctx.strokeStyle = part.side === 'top' ? pal.silkTop : pal.silkBottom;
-  ctx.lineWidth = Math.max(1, 160 * scale);
+  ctx.lineWidth = Math.max(1.1, 170 * scale);
   for (const s of fp.silkscreen) {
     if (s.kind === 'line') {
       const a = transformLocalToWorldUm(s.x1Um, s.y1Um, part);
@@ -193,12 +247,16 @@ function drawPart(
     }
   }
 
-  // Pads & drills
+  // Pads, drills, net highlight & base-header pin labels
+  const isBaseHeader = part.role === 'base-header';
+  const showPinNames = store.viewport.pxPerMm >= 3.2 && (isBaseHeader || part.role === 'module-bridge' || opts.isSelected);
   for (const pad of fp.pads) {
     const wp = transformLocalToWorldUm(pad.xUm, pad.yUm, part);
     const sp = store.worldToScreenPx(wp.xUm, wp.yUm);
-    const pw = Math.max(2, pad.widthUm * scale);
-    const ph = Math.max(2, pad.heightUm * scale);
+    const pw = Math.max(2.4, pad.widthUm * scale);
+    const ph = Math.max(2.4, pad.heightUm * scale);
+    const padNet = part.padNets[pad.id] || '';
+    const isNetHi = Boolean(activeNet && padNet === activeNet);
 
     if (pad.kind === 'npth') {
       ctx.beginPath();
@@ -211,7 +269,22 @@ function drawPart(
       continue;
     }
 
-    ctx.fillStyle = pad.kind === 'tht' ? pal.padGold : (part.side === 'top' ? pal.copperTop : pal.copperBottom);
+    if (isNetHi) {
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, Math.max(pw, ph) / 2 + 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+      ctx.fill();
+      ctx.strokeStyle = pal.netHighlight;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle =
+      opts.isPreview
+        ? pal.padGold
+        : pad.kind === 'tht'
+          ? pal.padGold
+          : (part.side === 'top' ? pal.copperTop : pal.copperBottom);
     if (pad.shape === 'rect' || pad.shape === 'roundrect') {
       ctx.save();
       ctx.translate(sp.x, sp.y);
@@ -226,21 +299,32 @@ function drawPart(
 
     if (pad.drillUm) {
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, Math.max(1, pad.drillUm * 0.5 * scale), 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, Math.max(1.1, pad.drillUm * 0.5 * scale), 0, Math.PI * 2);
       ctx.fillStyle = pal.drillHole;
       ctx.fill();
     }
+
+    // Readable pin label on base-board headers & sockets (e.g. D2, 5V, GND, SDA)
+    if (showPinNames && pad.name) {
+      const shortPin = pad.name.replace(/^GPIO/, 'G').slice(0, 5);
+      ctx.font = `700 ${Math.max(7.5, Math.min(9.5, store.viewport.pxPerMm * 1.15))}px ui-monospace, Consolas, monospace`;
+      ctx.fillStyle = isNetHi ? pal.netHighlight : pal.pinLabel;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shortPin, sp.x, sp.y + ph / 2 + 2);
+    }
   }
 
-  // Label (RefDes + lock badge centered over part courtyard)
-  if (store.viewport.pxPerMm >= 3.2) {
+  // Component RefDes (+ compact value when zoomed in)
+  if (store.viewport.pxPerMm >= 3.0) {
     const cb = getPartCourtyardBoundsUm(part, fp);
     const lblPt = store.worldToScreenPx(Math.round((cb.minX + cb.maxX) / 2), cb.minY);
-    ctx.font = `600 ${Math.max(9, Math.min(12, store.viewport.pxPerMm * 1.45))}px ui-monospace, Consolas, monospace`;
+    ctx.font = `700 ${Math.max(9, Math.min(11.5, store.viewport.pxPerMm * 1.4))}px ui-monospace, Consolas, monospace`;
     ctx.fillStyle = opts.hasCollision ? pal.collision : (opts.isSelected ? pal.selection : pal.label);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    const tag = part.locked ? `🔒 ${part.refDes}` : part.refDes;
+    const valSuffix = !part.locked && part.valueLabel && store.viewport.pxPerMm >= 4.5 ? ` · ${part.valueLabel.slice(0, 12)}` : '';
+    const tag = part.locked ? (opts.isPreview ? part.refDes : `🔒 ${part.refDes}`) : `${part.refDes}${valSuffix}`;
     ctx.fillText(tag, lblPt.x, lblPt.y - 3);
   }
 
@@ -267,7 +351,8 @@ export function renderShieldCanvas2D(
 
   ctx.save();
   ctx.scale(dpr, dpr);
-  const pal = getPalette(renderState.lightTheme);
+  const isPreview = store.canvasStyle === 'preview';
+  const pal = getPalette(renderState.lightTheme, isPreview);
 
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, widthCss, heightCss);
@@ -275,8 +360,8 @@ export function renderShieldCanvas2D(
 
   const mech = store.board.mechanical;
 
-  // 1. Base-board X-Ray ghost outline & Keep-Out zones
-  if (store.showXRay) {
+  // 1. Base-board X-Ray ghost outline & human-readable Keep-Out zones
+  if (store.showXRay && !isPreview) {
     const basePoly: PointUm[] = [
       { xUm: 0, yUm: 0 },
       { xUm: mmToUm(mech.widthMm), yUm: 0 },
@@ -292,7 +377,6 @@ export function renderShieldCanvas2D(
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Baseboard label
     const bTop = store.worldToScreenPx(mmToUm(mech.widthMm / 2), 0);
     ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = pal.baseOutlineStroke;
@@ -301,7 +385,7 @@ export function renderShieldCanvas2D(
     ctx.fillText(`${store.board.shortName} (${mech.widthMm} × ${mech.heightMm} mm)`, bTop.x, bTop.y - 4);
   }
 
-  if (store.showKeepOuts && mech.keepOutZones?.length) {
+  if (store.showKeepOuts && !isPreview && mech.keepOutZones?.length) {
     for (const z of mech.keepOutZones) {
       const p0 = store.worldToScreenPx(mmToUm(z.xMm), mmToUm(z.yMm));
       const wPx = z.widthMm * store.viewport.pxPerMm;
@@ -315,21 +399,21 @@ export function renderShieldCanvas2D(
       ctx.strokeRect(p0.x, p0.y, wPx, hPx);
       ctx.setLineDash([]);
       if (wPx > 36 && hPx > 14) {
-        ctx.font = '500 9px ui-monospace, Consolas, monospace';
+        ctx.font = '600 9px ui-sans-serif, system-ui, sans-serif';
         ctx.fillStyle = pal.baseOutlineStroke;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(z.id.replaceAll('_', ' '), p0.x + wPx / 2, p0.y + hPx / 2);
+        ctx.fillText(formatKeepOutLabel(z.id), p0.x + wPx / 2, p0.y + hPx / 2);
       }
     }
   }
 
-  // 2. Shield PCB Outline & Cutouts
+  // 2. Shield PCB Outline & Cutouts (subtle depth rim in Board Preview)
   tracePolygon(ctx, store, store.doc.outline.polygon);
   ctx.fillStyle = pal.shieldFill;
   ctx.fill();
   ctx.strokeStyle = pal.shieldStroke;
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = isPreview ? 2.6 : 2.2;
   ctx.stroke();
 
   for (const cut of store.doc.outline.cutouts) {
@@ -338,13 +422,13 @@ export function renderShieldCanvas2D(
     ctx.fill();
     ctx.strokeStyle = pal.cutoutStroke;
     ctx.lineWidth = 1.4;
-    ctx.setLineDash([5, 3]);
+    ctx.setLineDash(isPreview ? [] : [5, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // 2b. Copper Pours (B.Cu / F.Cu with Thermal Reliefs) & Routed Traces / Vias
-  const ovPal = getOverlayPalette(renderState.lightTheme);
+  // 2b. Copper Pours & Routed Traces / Vias
+  const ovPal = getOverlayPalette(renderState.lightTheme, isPreview);
   drawCopperPours(ctx, store, ovPal);
   drawTracesAndVias(ctx, store, ovPal);
 
@@ -367,15 +451,18 @@ export function renderShieldCanvas2D(
     drawPart(ctx, store, part, fp, pal, {
       isSelected: store.selectedPartId === part.id,
       isHovered: store.hoveredPartId === part.id,
-      hasCollision: collidingIds.has(part.id)
+      hasCollision: collidingIds.has(part.id),
+      isPreview
     });
   }
 
-  // 5. MST Ratsnest, Live 45° Route + Clearance Halo, A* Assist Preview, Silkscreen QR, Multimeter & DRC Markers
-  drawRatsnest(ctx, store, ovPal);
-  drawLiveRouteAndAStar(ctx, store, ovPal);
-  drawSilkGraphicsAndMultimeter(ctx, store, renderState.lightTheme);
-  drawDrcMarkers(ctx, store, ovPal);
+  // 5. Overlays (Ratsnest, Live Route, A* Assist, Silkscreen Graphics & DRC Markers)
+  if (!isPreview) {
+    drawRatsnest(ctx, store, ovPal);
+    drawLiveRouteAndAStar(ctx, store, ovPal);
+    drawDrcMarkers(ctx, store, ovPal);
+  }
+  drawSilkGraphics(ctx, store, renderState.lightTheme, isPreview);
 
   // 6. Placement ghost preview
   if (store.placingFootprintId && renderState.ghostWorldUm) {
@@ -396,6 +483,7 @@ export function renderShieldCanvas2D(
         isSelected: true,
         isHovered: false,
         hasCollision: false,
+        isPreview,
         ghost: true
       });
     }

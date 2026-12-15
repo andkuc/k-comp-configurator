@@ -52,6 +52,7 @@ function resetBoard(boardId: string) {
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
+  state.circuit = null;
   state.shield = null;
   return board;
 }
@@ -379,20 +380,29 @@ describe('Lazy Shield Workspace v0.5.0-c UI Integration (Routing, GND Pour, A* A
     `;
   });
 
-  it('renders routing toolbar, Pre-Flight Coach, GND Pour & A* Assist controls and applies 1-click actions', async () => {
+  it('renders 4-phase routing, Pre-Flight Coach, GND Pour & A* Assist controls and applies 1-click actions', async () => {
+    const { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } = await import('../core/circuit');
+    const board = setActiveBoard('kcomp-v2');
+    const r = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor', { params: { resistanceOhm: 330 } });
+    const led = addDiscretePart(r.doc, 'led', { params: { color: 'green' } });
+    let cDoc = assignPartPinNet(led.doc, board, r.part.id, '1', { kind: 'board-pin', boardPinId: 'D8' });
+    cDoc = assignPartPinNet(cDoc, board, led.part.id, 'K', { kind: 'board-pin', boardPinId: 'GND' });
+    state.circuit = connectPartPins(cDoc, r.part.id, '2', led.part.id, 'A').doc;
     projectStore.recompute();
     initWorkspaceShell();
     await activateWorkspace('shield');
 
     const stage = document.getElementById('workspaceStage')!;
+    // Switch to Phase 3 (Check) -> verify Pre-Flight Coach & 1-click GND Pour fix
+    stage.querySelector<HTMLButtonElement>('[data-shield-phase="check"]')?.click();
+    expect(stage.innerHTML).toContain('Pre-Flight Coach');
+    expect(stage.innerHTML).toContain('IPC-2221');
+    expect(stage.innerHTML).toContain('Enable B.Cu GND Pour');
+
+    // Switch to Phase 2 (Route) -> verify A* Assist & GND Pour controls
+    stage.querySelector<HTMLButtonElement>('[data-shield-phase="route"]')?.click();
     expect(stage.innerHTML).toContain('A* Assist');
     expect(stage.innerHTML).toContain('GND Pour');
-    expect(stage.innerHTML).toContain('IPC-2221');
-    expect(stage.innerHTML).toContain('Pre-Flight Coach');
-
-    // Add Status LED pattern -> Pre-Flight Coach reports open airwires & 1-click GND Pour fix
-    stage.querySelector<HTMLButtonElement>('[data-add-pattern="status-led"]')?.click();
-    expect(stage.innerHTML).toContain('Enable B.Cu GND Pour');
 
     // Click GND Pour toggle -> B.Cu zone added cleanly
     stage.querySelector<HTMLButtonElement>('[data-act="gnd-pour"]')?.click();

@@ -3,6 +3,7 @@
 // Strictly Typed Application Event & Command Bus
 import type {
   BoardProfile,
+  CircuitSummary,
   DipSwitchState,
   ElectricalNetlist,
   FlashTargetOptions,
@@ -27,6 +28,7 @@ export interface DerivedWorkspace {
   sram: SramBreakdown;
   usbCurrent: UsbCurrentEstimate;
   netlist: ElectricalNetlist;
+  circuitSummary?: CircuitSummary | null;
   shieldSummary?: ShieldSummary | null;
 }
 

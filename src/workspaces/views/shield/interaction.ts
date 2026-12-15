@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Interactive Canvas Pointer & Keyboard Controller (Part Drag, 45° Routing, Via Flip, Knee Toggle & A* Shortcuts)
+// Interactive Canvas Pointer & Keyboard Controller (Part Drag, 45° Routing, Via Flip, Hover Net Highlight & Tooltips)
 import type { IntUm } from '../../../types';
-import { snapUm, umToMm } from '../../../core/shield';
+import { mmToUm, snapUm, umToMm } from '../../../core/shield';
+import { formatKeepOutLabel } from './canvas-renderer';
 import type { ShieldSessionStore } from './session-store';
 
 export interface ShieldInteractionState {
@@ -14,8 +15,9 @@ export interface ShieldInteractionState {
 export interface ShieldInteractionCallbacks {
   drawCanvas: () => void;
   refreshPanels: () => void;
-  refreshToolbar: () => void;
+  refreshHeader: () => void;
   getCursorEl: () => HTMLElement | null;
+  getTooltipEl: () => HTMLElement | null;
 }
 
 export interface ShieldInteractionController {
@@ -41,10 +43,31 @@ export function createShieldInteractionController(
     curYUm: IntUm;
   } | null = null;
 
+  const hideTooltip = (): void => {
+    const tip = cb.getTooltipEl();
+    if (tip) {
+      tip.classList.add('hidden');
+      tip.textContent = '';
+    }
+  };
+
+  const showTooltip = (cssX: number, cssY: number, text: string): void => {
+    const tip = cb.getTooltipEl();
+    if (!tip) return;
+    tip.textContent = text;
+    tip.style.left = `${Math.round(cssX + 12)}px`;
+    tip.style.top = `${Math.round(Math.max(8, cssY - 28))}px`;
+    tip.classList.remove('hidden');
+  };
+
   const resetTransient = (): void => {
     ghostWorldUm = null;
     panDrag = null;
     partDrag = null;
+    store.hoveredPad = null;
+    store.hoveredNetId = null;
+    store.hoveredKeepOutLabel = null;
+    hideTooltip();
   };
 
   const bindCanvas = (cv: HTMLCanvasElement): void => {
@@ -97,18 +120,17 @@ export function createShieldInteractionController(
       if (store.toolMode === 'route') {
         store.startOrAdvanceRoute(world.xUm, world.yUm);
         cb.refreshPanels();
-        cb.refreshToolbar();
+        cb.refreshHeader();
         return;
       }
 
       if (store.toolMode === 'via') {
         store.dropViaAndFlipLayer(world.xUm, world.yUm);
         cb.refreshPanels();
-        cb.refreshToolbar();
+        cb.refreshHeader();
         return;
       }
 
-      // Select / Move mode: try discrete part first, then copper trace/via
       const hitPart = store.hitTestPart(world.xUm, world.yUm);
       if (hitPart) {
         store.selectedPartId = hitPart.id;
@@ -150,6 +172,7 @@ export function createShieldInteractionController(
       const cy = ev.clientY - rect.top;
 
       if (panDrag) {
+        hideTooltip();
         store.viewport.panXUm = panDrag.startPanXUm - ((ev.clientX - panDrag.startClientX) / store.viewport.pxPerMm) * 1000;
         store.viewport.panYUm = panDrag.startPanYUm - ((ev.clientY - panDrag.startClientY) / store.viewport.pxPerMm) * 1000;
         cb.drawCanvas();
@@ -166,6 +189,7 @@ export function createShieldInteractionController(
       }
 
       if (partDrag) {
+        hideTooltip();
         partDrag.curXUm = snapUm(world.xUm - partDrag.grabOffXUm, store.gridUm);
         partDrag.curYUm = snapUm(world.yUm - partDrag.grabOffYUm, store.gridUm);
         cb.drawCanvas();
@@ -173,6 +197,7 @@ export function createShieldInteractionController(
       }
 
       if (store.placingFootprintId) {
+        hideTooltip();
         ghostWorldUm = { xUm: snapUm(world.xUm, store.gridUm), yUm: snapUm(world.yUm, store.gridUm) };
         cb.drawCanvas();
         return;
@@ -184,10 +209,53 @@ export function createShieldInteractionController(
         return;
       }
 
+      // Hover pad -> live net highlight + informative tooltip
+      const prevNet = store.hoveredNetId;
+      const prevPart = store.hoveredPartId;
+      const hitPad = store.hitTestPad(world.xUm, world.yUm);
+      if (hitPad) {
+        store.hoveredPad = hitPad;
+        store.hoveredNetId = hitPad.netId || null;
+        const netLbl = hitPad.netId
+          ? store.doc?.nets.find((n) => n.id === hitPad.netId)?.label || hitPad.netId.replace(/^NET_/, '')
+          : 'Unconnected';
+        const padTag = hitPad.padName || hitPad.padId;
+        showTooltip(cx, cy, `${hitPad.refDes} · Pin ${padTag} → ${netLbl}`);
+      } else {
+        store.hoveredPad = null;
+        const hitCopper = store.hitTestCopper(world.xUm, world.yUm);
+        if (hitCopper) {
+          const nid = hitCopper.kind === 'trace' ? hitCopper.trace.netId : hitCopper.via.netId;
+          store.hoveredNetId = nid;
+          const netLbl = store.doc?.nets.find((n) => n.id === nid)?.label || nid.replace(/^NET_/, '');
+          const detail =
+            hitCopper.kind === 'trace'
+              ? `${hitCopper.trace.layer} · ${(hitCopper.trace.widthUm / 1000).toFixed(2)} mm`
+              : 'Via';
+          showTooltip(cx, cy, `${netLbl} (${detail})`);
+        } else {
+          store.hoveredNetId = null;
+          // Check keep-out hover hint
+          const ko = store.showKeepOuts && store.canvasStyle === 'cad'
+            ? (store.board?.mechanical?.keepOutZones || []).find(
+                (z) =>
+                  world.xUm >= mmToUm(z.xMm) &&
+                  world.xUm <= mmToUm(z.xMm + z.widthMm) &&
+                  world.yUm >= mmToUm(z.yMm) &&
+                  world.yUm <= mmToUm(z.yMm + z.heightMm)
+              )
+            : null;
+          if (ko) {
+            showTooltip(cx, cy, `Keep-Out: ${formatKeepOutLabel(ko.id)}`);
+          } else {
+            hideTooltip();
+          }
+        }
+      }
+
       const hover = store.hitTestPart(world.xUm, world.yUm);
-      const nextHover = hover ? hover.id : null;
-      if (nextHover !== store.hoveredPartId) {
-        store.hoveredPartId = nextHover;
+      store.hoveredPartId = hover ? hover.id : null;
+      if (store.hoveredNetId !== prevNet || store.hoveredPartId !== prevPart) {
         cb.drawCanvas();
       }
     });
@@ -202,7 +270,14 @@ export function createShieldInteractionController(
       }
     };
     cv.addEventListener('pointerup', finishDrag);
-    cv.addEventListener('pointerleave', finishDrag);
+    cv.addEventListener('pointerleave', () => {
+      finishDrag();
+      hideTooltip();
+      if (store.hoveredNetId) {
+        store.hoveredNetId = null;
+        cb.drawCanvas();
+      }
+    });
     cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
   };
 
@@ -221,24 +296,26 @@ export function createShieldInteractionController(
         store.setToolMode('select');
       }
       cb.refreshPanels();
-      cb.refreshToolbar();
+      cb.refreshHeader();
     } else if (ev.key === 'Enter' && store.astarPreview) {
       ev.preventDefault();
       store.acceptAStarPreview();
       cb.refreshPanels();
+      cb.refreshHeader();
     } else if ((ev.key === ' ' || ev.key === '/') && store.routeDraft) {
       ev.preventDefault();
       store.toggleKneeMode();
       cb.drawCanvas();
     } else if (k === 'w' && !ev.ctrlKey && !ev.metaKey) {
-      store.setToolMode(store.toolMode === 'route' ? 'select' : 'route');
-      store.viewMode = '2d';
+      const nextMode = store.toolMode === 'route' ? 'select' : 'route';
+      if (nextMode === 'route') store.setPhase('route');
+      store.setToolMode(nextMode);
       cb.refreshPanels();
-      cb.refreshToolbar();
+      cb.refreshHeader();
     } else if (k === 'v' && !ev.ctrlKey && !ev.metaKey) {
       store.dropViaAndFlipLayer();
       cb.refreshPanels();
-      cb.refreshToolbar();
+      cb.refreshHeader();
     } else if (k === 'r' && !ev.ctrlKey && !ev.metaKey) {
       store.rotateSelected(90);
       cb.refreshPanels();
@@ -253,10 +330,12 @@ export function createShieldInteractionController(
       if (ev.shiftKey) store.redo();
       else store.undo();
       cb.refreshPanels();
+      cb.refreshHeader();
     } else if ((ev.ctrlKey || ev.metaKey) && k === 'y') {
       ev.preventDefault();
       store.redo();
       cb.refreshPanels();
+      cb.refreshHeader();
     }
   };
 

@@ -1,0 +1,138 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Integration Tests for Paket 2: Opt-In Hardware Discrete Circuit UI, Live Resistor Color Bands, Pin-to-Pin Wiring & Schematic+Multimeter
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setActiveBoard } from '../boards';
+import { CATALOG } from '../catalog';
+import { state } from '../core/state';
+import { deriveWorkspace, settingsStore } from '../store';
+import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
+
+function mountMinimalHardwareDom(): void {
+  document.body.innerHTML = `
+    <aside class="sidebar">
+      <div id="catalogSourceSwitch" class="hidden">
+        <button data-cat-src="modules" class="active">Modules</button>
+        <button data-cat-src="circuit">Discrete</button>
+      </div>
+      <div id="modulesCatalogBody"></div>
+      <div id="circuitCatalogPanel" class="hidden"></div>
+    </aside>
+    <div class="canvas-wrapper">
+      <svg id="masterSvg" viewBox="0 0 1320 690">
+        <g id="circuitWiresLayer"></g>
+        <g id="circuitLayer"></g>
+      </svg>
+      <div id="hwStageModeSwitch" class="hidden">
+        <button data-hw-stage="workbench" class="active">Workbench</button>
+        <button data-hw-stage="schematic">Schematic</button>
+      </div>
+      <div id="hwSchematicOverlay" class="hidden"></div>
+      <div id="circuitWireBanner" class="hidden"></div>
+    </div>
+    <aside class="inspector">
+      <div id="circuitInspectorSlot" class="hidden"></div>
+    </aside>
+  `;
+}
+
+beforeEach(() => {
+  setActiveBoard('kcomp-v2');
+  state.catalog = CATALOG;
+  state.active = [];
+  state.circuit = null;
+  state.shield = null;
+  mountMinimalHardwareDom();
+});
+
+afterEach(() => {
+  settingsStore.applyPreset('beginner');
+  state.circuit = null;
+  state.shield = null;
+  state.active = [];
+  document.body.innerHTML = '';
+});
+
+describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', () => {
+  it('stays completely hidden in Beginner mode (0 UI clutter)', () => {
+    settingsStore.applyPreset('beginner');
+    syncHardwareCircuitUi(deriveWorkspace());
+
+    expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(true);
+    expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(true);
+    expect(document.getElementById('circuitInspectorSlot')?.classList.contains('hidden')).toBe(true);
+    expect(document.getElementById('circuitLayer')?.innerHTML).toBe('');
+  });
+
+  it('lazy-loads Discrete Circuit UI in Professional mode, renders live 4-band resistor SVG, wires pin-to-pin & opens Auto-Schematic', async () => {
+    settingsStore.applyPreset('professional');
+    await syncHardwareCircuitUi(deriveWorkspace());
+
+    expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(false);
+    expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(false);
+
+    // Switch left catalog to Discrete Circuit -> zero patterns, 5 categories, 22 standard parts
+    document.querySelector<HTMLElement>('[data-cat-src="circuit"]')?.click();
+    const pal = document.getElementById('circuitCatalogPanel')!;
+    expect(pal.classList.contains('hidden')).toBe(false);
+    expect(pal.querySelectorAll('[data-hw-add-pattern]').length).toBe(0);
+    expect(pal.querySelectorAll('[data-hw-add-part]').length).toBe(22);
+    expect(pal.querySelectorAll('[data-circuit-cat]').length).toBe(6);
+
+    // Place a Resistor and an LED
+    pal.querySelector<HTMLElement>('[data-hw-add-part="resistor"]')?.click();
+    syncHardwareCircuitUi(deriveWorkspace());
+    pal.querySelector<HTMLElement>('[data-hw-add-part="led"]')?.click();
+    syncHardwareCircuitUi(deriveWorkspace());
+
+    expect(state.circuit?.parts.length).toBe(2);
+    const circuitLayer = document.getElementById('circuitLayer')!;
+    expect(circuitLayer.querySelectorAll('[data-circuit-card]').length).toBe(2);
+
+    // Select R1 and change value to 4k7 -> verify live 4-band colors (Yellow #eab308, Violet #7c3aed, Red #dc2626)
+    const r1 = state.circuit!.parts.find((p) => p.partDefId === 'resistor')!;
+    const d1 = state.circuit!.parts.find((p) => p.partDefId === 'led')!;
+    document.querySelector<HTMLElement>(`[data-select-cpart="${r1.id}"]`)?.click();
+    const ohmInput = document.querySelector<HTMLInputElement>(`[data-part-ohm="${r1.id}"]`)!;
+    ohmInput.value = '4k7';
+    ohmInput.dispatchEvent(new Event('change'));
+    syncHardwareCircuitUi(deriveWorkspace());
+
+    expect(state.circuit!.parts.find((p) => p.id === r1.id)?.valueLabel).toBe('4.7 kΩ 1%');
+    expect(circuitLayer.innerHTML).toContain('#eab308');
+    expect(circuitLayer.innerHTML).toContain('#7c3aed');
+    expect(circuitLayer.innerHTML).toContain('#6cb4ee');
+
+    // Pin-to-pin canvas wiring: click R1 Pin 2 then LED Anode (A) -> creates NET_K1
+    circuitLayer.querySelector(`[data-circuit-pin="${r1.id}"][data-pin-id="2"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.getElementById('circuitWireBanner')?.classList.contains('hidden')).toBe(false);
+    circuitLayer.querySelector(`[data-circuit-pin="${d1.id}"][data-pin-id="A"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    syncHardwareCircuitUi(deriveWorkspace());
+
+    expect(state.circuit!.nets.some((n) => n.id === 'NET_K1')).toBe(true);
+    expect(document.getElementById('circuitWiresLayer')?.innerHTML).toContain('K1');
+
+    // Right-click on frameless resistor rotates it by +90° cleanly
+    const r1Card = circuitLayer.querySelector(`[data-circuit-card="${r1.id}"]`)!;
+    r1Card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await syncHardwareCircuitUi(deriveWorkspace());
+    expect(state.circuit!.parts.find((p) => p.id === r1.id)?.rotation).toBe(90);
+
+    // Click Manhattan wire to select it -> shows inline delete button -> click deletes NET_K1 cleanly
+    const wireLayer = document.getElementById('circuitWiresLayer')!;
+    const wireHit = wireLayer.querySelector('[data-circuit-wire] path[stroke="transparent"]')!;
+    wireHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const delBtn = wireLayer.querySelector('[data-del-circuit-wire]');
+    expect(delBtn).not.toBeNull();
+    delBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await syncHardwareCircuitUi(deriveWorkspace());
+    expect(state.circuit!.nets.some((n) => n.id === 'NET_K1')).toBe(false);
+
+    // Switch stage to Schematic & Virtual DC Multimeter overlay
+    document.querySelector<HTMLElement>('[data-hw-stage="schematic"]')?.click();
+    const overlay = document.getElementById('hwSchematicOverlay')!;
+    expect(overlay.classList.contains('hidden')).toBe(false);
+    expect(overlay.innerHTML).toContain('shield-schem-svg');
+    expect(overlay.innerHTML).toContain('shield-meter-bar');
+  });
+});

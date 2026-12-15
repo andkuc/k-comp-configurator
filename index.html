@@ -83,15 +83,22 @@
     <!-- LEFT SIDEBAR: EXTERNAL COMPONENTS -->
     <aside class="sidebar">
       <div class="catalog-section">
-        <div class="search-row">
-          <input id="searchInput" type="search" placeholder="Search sensors &amp; actuators…" data-i18n-placeholder="catalog.searchPlaceholder" autocomplete="off" />
+        <div id="catalogSourceSwitch" class="catalog-source-switch hidden" role="tablist" aria-label="Catalog source">
+          <button type="button" class="cat-src-btn active" data-cat-src="modules" role="tab" aria-selected="true" data-i18n="circuit.srcModules">Modules</button>
+          <button type="button" class="cat-src-btn" data-cat-src="circuit" role="tab" aria-selected="false" data-i18n="circuit.srcDiscrete">Discrete</button>
         </div>
-        <div class="group-mode-row" role="tablist" aria-label="Component grouping mode" data-i18n-aria="catalog.groupAria">
-          <button class="grp-mode-btn active" data-group-mode="topic" type="button" role="tab" aria-selected="true" data-i18n="catalog.byTopic">By Topic</button>
-          <button class="grp-mode-btn" data-group-mode="bus" type="button" role="tab" aria-selected="false" data-i18n="catalog.byBus">By Bus</button>
+        <div id="modulesCatalogBody" class="modules-catalog-body">
+          <div class="search-row">
+            <input id="searchInput" type="search" placeholder="Search sensors &amp; actuators…" data-i18n-placeholder="catalog.searchPlaceholder" autocomplete="off" />
+          </div>
+          <div class="group-mode-row" role="tablist" aria-label="Component grouping mode" data-i18n-aria="catalog.groupAria">
+            <button class="grp-mode-btn active" data-group-mode="topic" type="button" role="tab" aria-selected="true" data-i18n="catalog.byTopic">By Topic</button>
+            <button class="grp-mode-btn" data-group-mode="bus" type="button" role="tab" aria-selected="false" data-i18n="catalog.byBus">By Bus</button>
+          </div>
+          <div id="categoryTabs" class="category-tabs"></div>
+          <div id="catalogList" class="catalog-list"></div>
         </div>
-        <div id="categoryTabs" class="category-tabs"></div>
-        <div id="catalogList" class="catalog-list"></div>
+        <div id="circuitCatalogPanel" class="circuit-catalog-panel hidden"></div>
       </div>
     </aside>
 
@@ -125,6 +132,10 @@
           <!-- Jumper Wires -->
           <g id="wiresLayer"></g>
 
+          <!-- Opt-In Lazy Discrete Circuit Wires & Graphic Cards -->
+          <g id="circuitWiresLayer"></g>
+          <g id="circuitLayer"></g>
+
           <!-- Draggable Board Pin Handles -->
           <g id="handlesLayer"></g>
 
@@ -151,6 +162,14 @@
             <span id="legI2c" class="leg-item hidden" title="I²C bus (SDA green / SCL yellow, shared dash-dot bus lines)" data-i18n-title="legend.i2cTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-i2c-sda" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /><line class="leg-i2c-scl" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /></svg><span data-i18n="legend.i2c">I²C</span></span>
           </div>
         </div>
+
+        <!-- Opt-In Floating Workbench / Schematic+Multimeter Switch (hidden when discrete circuits disabled) -->
+        <div id="hwStageModeSwitch" class="hw-stage-mode-switch hidden" role="tablist" aria-label="Hardware view mode">
+          <button type="button" class="hw-stage-btn active" data-hw-stage="workbench" role="tab" aria-selected="true">⊞ <span data-i18n="circuit.stageWorkbench">Workbench</span></button>
+          <button type="button" class="hw-stage-btn" data-hw-stage="schematic" role="tab" aria-selected="false">⏚ <span data-i18n="circuit.stageSchematic">Schematic &amp; Meter</span></button>
+        </div>
+        <div id="hwSchematicOverlay" class="hw-schematic-overlay hidden"></div>
+        <div id="circuitWireBanner" class="circuit-wire-banner hidden" role="status"></div>
 
         <!-- Floating Top-Right Hardware Resource HUD (5V Current, SRAM & OLED Mode — aligned with Pin Legend) -->
         <div id="stageResourceHud" class="stage-resource-hud" aria-label="Hardware resource monitors">
@@ -239,6 +258,7 @@
       </div>
 
       <div id="tabPins" class="tab-panel active">
+        <div id="circuitInspectorSlot" class="circuit-inspector-slot hidden"></div>
         <div id="activeComponentsList" class="active-list"></div>
       </div>
 

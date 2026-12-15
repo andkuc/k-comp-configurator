@@ -305,13 +305,14 @@ describe('Zero-Dependency PKZIP Manufacturing Bundle & Lazy Shield UI Export (v0
     `;
   });
 
-  it('renders Manufacturing & Lab Export buttons cleanly in the lazy Shield Workspace UI', async () => {
+  it('renders guided Manufacturing & Lab Export cards in Phase 4 of the lazy Shield Workspace UI', async () => {
     projectStore.recompute();
     initWorkspaceShell();
     await activateWorkspace('shield');
 
     const stage = document.getElementById('workspaceStage')!;
-    expect(stage.innerHTML).toContain('Manufacturing &amp; Lab Export');
+    stage.querySelector<HTMLButtonElement>('[data-shield-phase="fabricate"]')?.click();
+    expect(stage.innerHTML).toContain('Step 1');
     expect(stage.querySelector('[data-shield-export="zip"]')).not.toBeNull();
     expect(stage.querySelector('[data-shield-export="paper-print"]')).not.toBeNull();
     expect(stage.querySelector('[data-shield-export="ibom"]')).not.toBeNull();

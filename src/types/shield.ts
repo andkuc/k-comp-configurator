@@ -52,6 +52,9 @@ export type ElectricalModelKind =
   | 'switch-momentary'
   | 'switch-spdt'
   | 'buzzer'
+  | 'relay'
+  | 'regulator'
+  | 'opamp'
   | 'connector'
   | 'ic-generic'
   | 'testpoint'
@@ -147,6 +150,10 @@ export interface PlacedShieldPart {
   readonly role?: 'base-header' | 'mounting-hole' | 'module-bridge' | 'discrete' | 'testpoint';
   readonly baseHeaderId?: string;
   readonly sourceModuleCompId?: string;
+  readonly sourceModuleInstanceId?: string;
+  readonly moduleBridgeMode?: 'socket-on-shield' | 'cable-breakout';
+  readonly sourceCircuitPartId?: string;
+  readonly partDefId?: string;
   readonly patternInstanceId?: string;
   readonly padNets: Readonly<Record<string, string>>;
   readonly electricalParams?: Readonly<Record<string, number | string | boolean>>;

@@ -1,15 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Lazy Shield PCB Workspace Session Store (Commands, Viewport, Spatial Index, Pours, Coach & Persistence Sync)
+// Lazy Shield PCB Workspace Session Store (Auto Live-Sync, 4-Phase State, Package/Mount Switching & Spatial Index)
 import type {
-  ActiveComponentInstance,
   BoardProfile,
-  ComponentDef,
   CopperLayerId,
   FabProfileId,
   IntUm,
   MechanicalAssemblyIR,
-  ModuleShieldBridgeMode,
   MountingSide,
   PlacedShieldPart,
   ShieldCopperZone,
@@ -18,53 +15,54 @@ import type {
   ShieldVia
 } from '../../../types';
 import {
+  syncHardwareAndCircuitToShield,
+  type ShieldSyncSummary
+} from '../../../core/circuit';
+import {
   ShieldCommandStack,
   UniformSpatialGrid,
   boardSupportsShield,
   buildMechanicalAssemblyIR,
-  buildModuleGraduationCommand,
-  cmdAddPatternBundle,
   cmdAddRoute,
   cmdChangeDesignRules,
   cmdChangePreset,
   cmdDeletePart,
   cmdDeleteTrace,
   cmdDeleteVia,
-  cmdExplodePattern,
   cmdFlipPartSide,
   cmdMovePart,
   cmdPlacePart,
   cmdRotatePart,
   cmdUpdatePartProps,
-  cmdUpsertGraphic,
   computeShieldCopperPours,
   createPlacedPart,
-  createShieldFromBoard,
   distPointsUm,
   getDesignRulesPreset,
   getFootprintDef,
   getOutlineBoundsUm,
   getPartCourtyardBoundsUm,
-  instantiateCircuitPattern,
   mmToUm,
   pointToSegmentDistUm,
   resolveAllPads,
   runShieldPreflightCheck,
   snapUm,
-  solveShieldDcOperatingPoint,
-  syncBoardBaseHeaders,
   type ComputedCopperPourReport,
-  type DcSimulationReport,
   type KneeMode,
   type PreflightCoachReport,
   type ResolvedPad,
   type ShieldCoachQuickFix,
-  type ShieldCommand,
-  type ShieldPatternId
+  type ShieldCommand
 } from '../../../core/shield';
+import { CATALOG } from '../../../catalog';
 import { state } from '../../../core/state';
 import { scheduleAutoSave } from '../../../core/persistence';
 import { appBus } from '../../../store/bus';
+import {
+  addSilkscreenTextAction,
+  changeModuleBridgeModeAction,
+  changePartPackageAction,
+  toggleSilkscreenQrAction
+} from './session-actions';
 import {
   applyCoachQuickFixAction,
   performViaAndLayerFlip,
@@ -78,9 +76,10 @@ import {
 } from './session-routing';
 
 export type { AStarPreviewState, ActiveRouteDraft };
-export type ShieldViewMode = '2d' | 'schematic' | 'stackup';
+export type ShieldPhase = 'place' | 'route' | 'check' | 'fabricate';
+export type ShieldViewMode = '2d' | '3d' | 'stackup';
+export type ShieldCanvasStyle = 'cad' | 'preview';
 export type StackupAxis = 'front' | 'side';
-export type ShieldPaletteTab = 'patterns' | 'modules' | 'parts';
 export type ShieldToolMode = 'select' | 'route' | 'via';
 
 export interface ShieldViewport {
@@ -94,11 +93,8 @@ export class ShieldSessionStore {
   assembly: MechanicalAssemblyIR | null = null;
   pours: ComputedCopperPourReport | null = null;
   preflight: PreflightCoachReport | null = null;
-  dcReport: DcSimulationReport | null = null;
+  lastSync: ShieldSyncSummary | null = null;
   cachedPads: ReadonlyArray<ResolvedPad> = [];
-  dcPinOutputs: Record<string, boolean | number> = {};
-  dcExternalVoltages: Record<string, number> = {};
-  dcPressedSwitches = new Set<string>();
   board: BoardProfile | null = null;
   readonly commands = new ShieldCommandStack(100);
   readonly gridIndex = new UniformSpatialGrid<PlacedShieldPart>(2540);
@@ -110,13 +106,19 @@ export class ShieldSessionStore {
   selectedViaId: string | null = null;
   focusedIssueId: string | null = null;
   hoveredPartId: string | null = null;
+  hoveredPad: ResolvedPad | null = null;
+  hoveredNetId: string | null = null;
+  hoveredKeepOutLabel: string | null = null;
   placingFootprintId: string | null = null;
 
+  phase: ShieldPhase = 'place';
   toolMode: ShieldToolMode = 'select';
   activeLayer: CopperLayerId = 'F.Cu';
   kneeMode: KneeMode = 'hv-first';
   activeSide: MountingSide = 'top';
   viewMode: ShieldViewMode = '2d';
+  explodeFactor = 0;
+  canvasStyle: ShieldCanvasStyle = 'cad';
   stackupAxis: StackupAxis = 'front';
   showXRay = true;
   showKeepOuts = true;
@@ -124,10 +126,7 @@ export class ShieldSessionStore {
   showRatsnest = true;
   showCopperPours = true;
   showIpcOverlay = false;
-  showMultimeter = false;
   showDrcMarkers = true;
-  paletteTab: ShieldPaletteTab = 'patterns';
-  paletteCategory = 'all';
 
   routeDraft: ActiveRouteDraft | null = null;
   astarPreview: AStarPreviewState | null = null;
@@ -136,6 +135,7 @@ export class ShieldSessionStore {
   private syncTimer: ReturnType<typeof setTimeout> | null = null;
 
   hydrateForBoard(board: BoardProfile): void {
+    const boardChanged = this.board?.id !== board.id;
     this.board = board;
     if (!boardSupportsShield(board)) {
       this.doc = null;
@@ -149,29 +149,54 @@ export class ShieldSessionStore {
       this.gridIndex.clear();
       return;
     }
-    if (state.shield && state.shield.boardId === board.id) {
-      const synced = syncBoardBaseHeaders(state.shield, board);
-      if (this.doc !== synced) {
-        this.doc = synced;
-        if (synced !== state.shield) state.shield = synced;
-        this.commands.clear();
-        this.cancelDrafts();
-        this.rebuildDerived();
-      }
-      return;
+
+    const existing = state.shield && state.shield.boardId === board.id ? state.shield : (boardChanged ? null : this.doc);
+    const synced = syncHardwareAndCircuitToShield({
+      board,
+      catalog: state.catalog || CATALOG,
+      activeModules: state.active,
+      circuit: state.circuit,
+      existingShield: existing
+    });
+
+    this.lastSync = synced.summary;
+    const isFresh = boardChanged || !this.doc;
+    this.doc = synced.doc;
+    state.shield = synced.doc;
+    if (isFresh) {
+      this.commands.clear();
+      this.selectedPartId = null;
+      this.placingFootprintId = null;
+      this.cancelDrafts();
+    } else if (this.selectedPartId && !this.doc.parts.some((p) => p.id === this.selectedPartId)) {
+      this.selectedPartId = null;
     }
-    this.doc = createShieldFromBoard(board);
-    this.commands.clear();
-    this.selectedPartId = null;
-    this.placingFootprintId = null;
-    this.cancelDrafts();
     this.rebuildDerived();
-    this.commitToGlobalState(false);
+  }
+
+  setPhase(next: ShieldPhase): void {
+    this.phase = next;
+    this.placingFootprintId = null;
+    if (next === 'place') {
+      this.toolMode = 'select';
+      this.routeDraft = null;
+      this.viewMode = '2d';
+    } else if (next === 'route') {
+      this.viewMode = '2d';
+      this.canvasStyle = 'cad';
+    } else if (next === 'check') {
+      this.toolMode = 'select';
+      this.routeDraft = null;
+    } else if (next === 'fabricate') {
+      this.toolMode = 'select';
+      this.routeDraft = null;
+      this.viewMode = '2d';
+    }
   }
 
   fitToCanvas(canvasWidthCss: number, canvasHeightCss: number): void {
     if (!this.board?.mechanical || !this.doc) return;
-    const padPx = 42;
+    const padPx = 44;
     const ob = getOutlineBoundsUm(this.doc.outline.polygon);
     const minX = Math.min(0, ob.minX);
     const minY = Math.min(0, ob.minY);
@@ -179,12 +204,24 @@ export class ShieldSessionStore {
     const maxY = Math.max(mmToUm(this.board.mechanical.heightMm), ob.maxY);
     const wMm = Math.max(20, (maxX - minX) / 1000);
     const hMm = Math.max(20, (maxY - minY) / 1000);
-    const pxPerMm = Math.max(1.5, Math.min(18, Math.min(Math.max(120, canvasWidthCss - padPx * 2) / wMm, Math.max(120, canvasHeightCss - padPx * 2) / hMm)));
+    const pxPerMm = Math.max(
+      1.5,
+      Math.min(18, Math.min(Math.max(120, canvasWidthCss - padPx * 2) / wMm, Math.max(120, canvasHeightCss - padPx * 2) / hMm))
+    );
     this.viewport = {
       pxPerMm,
       panXUm: (minX + maxX) / 2 - (canvasWidthCss / 2 / pxPerMm) * 1000,
       panYUm: (minY + maxY) / 2 - (canvasHeightCss / 2 / pxPerMm) * 1000
     };
+  }
+
+  zoomBy(factor: number, canvasWidthCss: number, canvasHeightCss: number): void {
+    const cx = canvasWidthCss / 2;
+    const cy = canvasHeightCss / 2;
+    const before = this.screenToWorldUm(cx, cy);
+    this.viewport.pxPerMm = Math.max(1.2, Math.min(28, this.viewport.pxPerMm * factor));
+    this.viewport.panXUm = before.xUm - (cx / this.viewport.pxPerMm) * 1000;
+    this.viewport.panYUm = before.yUm - (cy / this.viewport.pxPerMm) * 1000;
   }
 
   panToWorldUm(xUm: IntUm, yUm: IntUm, canvasWidthCss: number, canvasHeightCss: number): void {
@@ -210,6 +247,20 @@ export class ShieldSessionStore {
     const hits = this.gridIndex.queryPoint(xUm, yUm, 400);
     if (hits.length === 0) return null;
     return (hits.find((h) => !h.item.locked) || hits[0]).item;
+  }
+
+  hitTestPad(xUm: IntUm, yUm: IntUm): ResolvedPad | null {
+    let best: ResolvedPad | null = null;
+    let bestD = 1200;
+    for (const pad of this.cachedPads) {
+      const r = Math.max(pad.widthUm, pad.heightUm) / 2 + 300;
+      const d = distPointsUm(xUm, yUm, pad.xUm, pad.yUm);
+      if (d <= r && d < bestD) {
+        best = pad;
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   hitTestCopper(xUm: IntUm, yUm: IntUm): { kind: 'via'; via: ShieldVia } | { kind: 'trace'; trace: ShieldTraceSegment } | null {
@@ -240,6 +291,7 @@ export class ShieldSessionStore {
       this.selectedPartId = null;
       this.selectedTraceId = null;
       this.selectedViaId = null;
+      this.canvasStyle = 'cad';
     }
   }
 
@@ -292,58 +344,19 @@ export class ShieldSessionStore {
   }
 
   toggleSilkscreenQr(text: string): void {
-    if (!this.doc) return;
-    const existing = this.doc.graphics.find((g) => g.kind === 'qr-project') || null;
-    if (existing) {
-      this.execute(cmdUpsertGraphic(existing, null, 'Remove Silkscreen QR'));
-      return;
-    }
-    const ob = getOutlineBoundsUm(this.doc.outline.polygon);
-    const sizeUm = 9000;
-    this.execute(
-      cmdUpsertGraphic(
-        null,
-        {
-          id: 'qr_project_1',
-          layer: 'F.SilkS',
-          kind: 'qr-project',
-          xUm: Math.max(ob.minX + 2000, ob.maxX - sizeUm - 2500),
-          yUm: ob.minY + 2500,
-          sizeUm,
-          text: text.slice(0, 120)
-        },
-        'Add Silkscreen QR'
-      )
-    );
+    toggleSilkscreenQrAction(this, text);
   }
 
-  setMultimeterVoltage(netId: string, volts: number): void {
-    this.dcExternalVoltages[netId] = volts;
-    this.refreshDcSimulation();
+  addSilkscreenText(labelText: string): void {
+    addSilkscreenTextAction(this, labelText);
   }
 
-  toggleMultimeterPin(pinId: string): void {
-    const cur = this.dcPinOutputs[pinId] ?? true;
-    this.dcPinOutputs[pinId] = !cur;
-    this.refreshDcSimulation();
+  changePartPackage(partId: string, nextFootprintId: string): void {
+    changePartPackageAction(this, partId, nextFootprintId);
   }
 
-  toggleMultimeterSwitch(partId: string): void {
-    if (this.dcPressedSwitches.has(partId)) this.dcPressedSwitches.delete(partId);
-    else this.dcPressedSwitches.add(partId);
-    this.refreshDcSimulation();
-  }
-
-  private refreshDcSimulation(): void {
-    if (!this.doc || !this.board) {
-      this.dcReport = null;
-      return;
-    }
-    this.dcReport = solveShieldDcOperatingPoint(this.doc, this.board, {
-      pinOutputs: this.dcPinOutputs,
-      externalVoltages: this.dcExternalVoltages,
-      pressedSwitches: this.dcPressedSwitches
-    });
+  changeModuleBridgeMode(partId: string, nextMode: 'socket-on-shield' | 'cable-breakout'): void {
+    changeModuleBridgeModeAction(this, partId, nextMode);
   }
 
   execute(cmd: ShieldCommand): void {
@@ -355,7 +368,9 @@ export class ShieldSessionStore {
 
   placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm): PlacedShieldPart | null {
     if (!this.doc) return null;
-    const part = createPlacedPart(this.doc, footprintId, snapUm(rawXUm, this.gridUm), snapUm(rawYUm, this.gridUm), { side: this.activeSide });
+    const part = createPlacedPart(this.doc, footprintId, snapUm(rawXUm, this.gridUm), snapUm(rawYUm, this.gridUm), {
+      side: this.activeSide
+    });
     if (!part) return null;
     this.execute(cmdPlacePart(part));
     this.selectedPartId = part.id;
@@ -396,48 +411,12 @@ export class ShieldSessionStore {
       return;
     }
     const part = this.getSelectedPart();
-    if (part && !part.locked) {
+    // Only mechanical / standalone items can be deleted directly in Shield (electrical parts are owned by Hardware)
+    const isElectricalSynced = Boolean(part?.sourceModuleInstanceId || part?.sourceCircuitPartId);
+    if (part && !part.locked && !isElectricalSynced) {
       this.execute(cmdDeletePart(part));
       this.selectedPartId = null;
     }
-  }
-
-  placeCircuitPattern(patternId: ShieldPatternId, label: string, boardPinId?: string): void {
-    if (!this.doc || !this.board) return;
-    const ob = getOutlineBoundsUm(this.doc.outline.polygon);
-    const offset = (this.doc.patterns.length % 4) * 5080;
-    const bundle = instantiateCircuitPattern({
-      doc: this.doc,
-      board: this.board,
-      patternId,
-      label,
-      boardPinId,
-      originXUm: Math.round((ob.minX + ob.maxX) / 2) - 5080 + offset,
-      originYUm: Math.round((ob.minY + ob.maxY) / 2) - 5080 + offset
-    });
-    this.execute(cmdAddPatternBundle(bundle.instance, bundle.parts, bundle.newNets));
-    if (bundle.parts[0]) this.selectedPartId = bundle.parts[0].id;
-  }
-
-  explodePattern(patternInstanceId: string): void {
-    const inst = this.doc?.patterns.find((p) => p.id === patternInstanceId);
-    if (inst) this.execute(cmdExplodePattern(inst));
-  }
-
-  graduateModule(inst: ActiveComponentInstance, def: ComponentDef, mode: ModuleShieldBridgeMode): void {
-    if (!this.doc || !this.board) return;
-    const ob = getOutlineBoundsUm(this.doc.outline.polygon);
-    const count = this.doc.parts.filter((p) => p.role === 'module-bridge').length;
-    const cmd = buildModuleGraduationCommand(
-      this.doc,
-      this.board,
-      inst,
-      def,
-      mode,
-      ob.minX + 10160 + (count % 3) * 12700,
-      Math.round((ob.minY + ob.maxY) / 2) + Math.floor(count / 3) * 10160
-    );
-    if (cmd) this.execute(cmd);
   }
 
   changePreset(presetId: string): void {
@@ -491,7 +470,6 @@ export class ShieldSessionStore {
     this.assembly = buildMechanicalAssemblyIR(this.board, this.doc);
     this.pours = computeShieldCopperPours(this.doc, this.board);
     this.preflight = runShieldPreflightCheck(this.doc, this.board, { assembly: this.assembly, pours: this.pours });
-    this.refreshDcSimulation();
   }
 
   private commitToGlobalState(recomputeBus: boolean): void {

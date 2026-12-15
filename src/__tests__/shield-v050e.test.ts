@@ -223,6 +223,7 @@ describe('Lazy Shield Workspace v0.5.0-e UI (Auto-Schematic, Multimeter, Silkscr
     state.boardId = board.id;
     state.catalog = CATALOG;
     state.active = [];
+    state.circuit = null;
     state.shield = null;
     document.body.innerHTML = `
       <div id="workspaceSwitchSlot"></div>
@@ -231,22 +232,35 @@ describe('Lazy Shield Workspace v0.5.0-e UI (Auto-Schematic, Multimeter, Silkscr
     `;
   });
 
-  it('switches into live Auto-Schematic + Virtual DC Multimeter view and toggles Silkscreen QR & KiCad controls', async () => {
+  it('switches Board Preview, Silkscreen QR, Package THT->SMD & KiCad controls in the 4-phase Shield UI', async () => {
+    const { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } = await import('../core/circuit');
+    const board = setActiveBoard('kcomp-v2');
+    const r = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor', { params: { resistanceOhm: 330 } });
+    const led = addDiscretePart(r.doc, 'led', { params: { color: 'green' } });
+    let cDoc = assignPartPinNet(led.doc, board, r.part.id, '1', { kind: 'board-pin', boardPinId: 'D8' });
+    cDoc = assignPartPinNet(cDoc, board, led.part.id, 'K', { kind: 'board-pin', boardPinId: 'GND' });
+    state.circuit = connectPartPins(cDoc, r.part.id, '2', led.part.id, 'A').doc;
     projectStore.recompute();
     initWorkspaceShell();
     await activateWorkspace('shield');
 
     const stage = document.getElementById('workspaceStage')!;
-    stage.querySelector<HTMLButtonElement>('[data-add-pattern="status-led"]')?.click();
+    // 1-click Board Preview mode toggle in floating Canvas HUD
+    stage.querySelector<HTMLButtonElement>('[data-canvas-style="preview"]')?.click();
+    expect(stage.querySelector('[data-canvas-style="preview"]')?.classList.contains('active')).toBe(true);
 
-    // Switch to Schematic view -> renders single-graph SVG & interactive Virtual DC Multimeter
-    stage.querySelector<HTMLButtonElement>('[data-view-mode="schematic"]')?.click();
-    expect(stage.innerHTML).toContain('shield-schem-svg');
-    expect(stage.innerHTML).toContain('Virtual DC Multimeter');
-    expect(stage.innerHTML).toContain('LIT');
+    // Select synced resistor in left BOM & switch physical package THT -> SMD 0805
+    const resPart = state.shield!.parts.find((p) => p.partDefId === 'resistor')!;
+    stage.querySelector<HTMLButtonElement>(`[data-select-shield-part="${resPart.id}"]`)?.click();
+    const pkgSel = stage.querySelector<HTMLSelectElement>(`[data-change-pkg="${resPart.id}"]`)!;
+    expect(pkgSel).not.toBeNull();
+    pkgSel.value = 'R_SMD_0805';
+    pkgSel.dispatchEvent(new Event('change'));
+    expect(state.shield?.parts.find((p) => p.id === resPart.id)?.footprintId).toBe('R_SMD_0805');
 
-    // Toggle Silkscreen QR graphic -> added to ShieldDocument.graphics
-    stage.querySelector<HTMLButtonElement>('[data-shield-export="qr"]')?.click();
+    // Toggle Silkscreen QR graphic & verify KiCad export in Phase 4 (Fabricate)
+    stage.querySelector<HTMLButtonElement>('[data-shield-phase="fabricate"]')?.click();
+    stage.querySelector<HTMLButtonElement>('.shield-inspector [data-shield-export="qr"]')?.click();
     expect(state.shield?.graphics.some((g) => g.kind === 'qr-project')).toBe(true);
     expect(stage.querySelector('[data-shield-export="kicad"]')).not.toBeNull();
   });

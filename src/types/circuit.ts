@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Canonical DOM-Free Contracts for Electrical Discrete Circuits (kcomp-circuit/1) & Extensible Part Definitions (kcomp-part/1)
+import type {
+  ElectricalModelKind,
+  FootprintDef,
+  PadElectricalRole,
+  ShieldLogicalSignal
+} from './shield';
+
+export const CIRCUIT_SCHEMA_ID = 'kcomp-circuit/1' as const;
+export const PART_SCHEMA_ID = 'kcomp-part/1' as const;
+
+export type DiscretePartCategory = 'passive' | 'semiconductor' | 'electromech' | 'connector' | 'ic';
+
+export type DiscreteGraphicKind =
+  | 'resistor-axial'
+  | 'led'
+  | 'rgb-led'
+  | 'capacitor-ceramic'
+  | 'capacitor-elec'
+  | 'inductor'
+  | 'button'
+  | 'switch'
+  | 'buzzer'
+  | 'relay'
+  | 'diode'
+  | 'bjt-npn'
+  | 'bjt-pnp'
+  | 'nmos'
+  | 'potentiometer'
+  | 'regulator'
+  | 'opamp-quad'
+  | 'pin-header'
+  | 'terminal'
+  | 'testpoint'
+  | 'generic-ic';
+
+export interface DiscretePartPinDef {
+  readonly id: string;
+  readonly name: string;
+  readonly electricalRole: PadElectricalRole;
+}
+
+export interface DiscretePartParamOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface DiscretePartParamSpec {
+  readonly key: string;
+  readonly label: string;
+  readonly kind: 'ohm' | 'number' | 'select' | 'boolean';
+  readonly unit?: string;
+  readonly min?: number;
+  readonly max?: number;
+  readonly step?: number;
+  readonly options?: ReadonlyArray<DiscretePartParamOption>;
+  readonly defaultValue: number | string | boolean;
+}
+
+/**
+ * Pure electrical & didactic part definition separated cleanly from physical PCB footprints.
+ * Enables zero-core-edit expansion and project-embedded custom parts (`CircuitDocument.customParts`).
+ */
+export interface DiscretePartDef {
+  readonly schema: typeof PART_SCHEMA_ID;
+  readonly id: string;
+  readonly name: string;
+  readonly category: DiscretePartCategory;
+  readonly refPrefix: string;
+  readonly modelKind: ElectricalModelKind;
+  readonly graphicKind: DiscreteGraphicKind;
+  readonly polarized?: boolean;
+  readonly pins: ReadonlyArray<DiscretePartPinDef>;
+  readonly paramsSchema: ReadonlyArray<DiscretePartParamSpec>;
+  readonly defaultParams: Readonly<Record<string, number | string | boolean>>;
+  readonly defaultValueLabel: string;
+  /** Compatible physical footprint IDs (`FootprintDef.id`), ordered with recommended default first. */
+  readonly supportedPackages: ReadonlyArray<string>;
+  readonly defaultPackageId: string;
+  /** Optional per-package mapping from logical `DiscretePartPinDef.id` to physical `FootprintPadDef.id`. */
+  readonly pinPadMaps?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+export interface CircuitPartInstance {
+  readonly id: string;
+  readonly refDes: string;
+  readonly partDefId: string;
+  readonly valueLabel: string;
+  readonly params: Readonly<Record<string, number | string | boolean>>;
+  /** Maps logical pin ID (`DiscretePartPinDef.id`) to canonical net ID (e.g. `NET_D8`, `NET_GND`, `NET_NODE_1`). */
+  readonly pinNets: Readonly<Record<string, string>>;
+  /** Physical footprint package chosen by user (primarily edited in Shield PCB Inspector). */
+  readonly preferredPackageId?: string;
+  readonly patternInstanceId?: string;
+  /** Optional 2D position on the Hardware Workbench SVG canvas. */
+  readonly workbenchPos?: { readonly x: number; readonly y: number } | null;
+  /** Optional clockwise rotation on the Hardware Workbench SVG canvas (0 | 90 | 180 | 270). */
+  readonly rotation?: number;
+  /** Optional manual Manhattan wire waypoints keyed by pin/wire key (`pinId` or `node:<netId>`). */
+  readonly wireWaypoints?: Readonly<Record<string, ReadonlyArray<{ readonly x: number; readonly y: number }>>>;
+}
+
+export interface CircuitPatternRecord {
+  readonly id: string;
+  readonly patternId: string;
+  readonly label: string;
+  readonly boundBoardPins: Readonly<Record<string, string>>;
+  readonly params: Readonly<Record<string, number | string | boolean>>;
+  readonly partIds: ReadonlyArray<string>;
+}
+
+export interface CircuitNetDef {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: 'power' | 'gnd' | 'i2c' | 'uart' | 'reset' | 'signal';
+  readonly scope: 'board' | 'circuit-internal';
+  readonly boardPinIds: ReadonlyArray<string>;
+  readonly maxCurrentMa?: number;
+  readonly nominalVoltageV?: number;
+}
+
+/**
+ * Single Source of Truth for discrete electrical circuits authored in the Hardware Workspace.
+ * Drives ElectricalNetlist, Codegen, @KTEST, Auto-Schematic, Virtual DC Multimeter & Shield PCB Live-Sync.
+ */
+export interface CircuitDocument {
+  readonly schema: typeof CIRCUIT_SCHEMA_ID;
+  readonly boardId: string;
+  readonly parts: ReadonlyArray<CircuitPartInstance>;
+  readonly patterns: ReadonlyArray<CircuitPatternRecord>;
+  readonly nets: ReadonlyArray<CircuitNetDef>;
+  /** Long-term self-service seam: project-embedded custom electrical part definitions (100% portable). */
+  readonly customParts?: ReadonlyArray<DiscretePartDef>;
+  /** Long-term self-service seam: project-embedded custom PCB footprints (e.g. parametric or .kicad_mod). */
+  readonly customFootprints?: ReadonlyArray<FootprintDef>;
+}
+
+export interface CircuitSummary {
+  readonly boardId: string;
+  readonly partCount: number;
+  readonly patternCount: number;
+  readonly internalNetCount: number;
+  readonly claimedBoardPinIds: ReadonlyArray<string>;
+  readonly logicalSignals: ReadonlyArray<ShieldLogicalSignal>;
+  readonly estimatedCurrentMa: number;
+}

@@ -181,15 +181,17 @@ for (const file of files) {
       errors.push(`[BOUNDARY] Layer "${layer}" (${rel}) must not import layer "${targetLayer}" (${targetRel})`);
     }
 
-    // Lazy-Isolation Guard: keep heavy Shield PCB engine strictly out of the always-loaded Hardware Workbench bundle
-    if (
-      layer !== 'test' &&
-      targetRel.startsWith('src/core/shield/') &&
-      !rel.startsWith('src/core/shield/') &&
-      !rel.startsWith('src/workspaces/views/shield/')
-    ) {
+    // Lazy-Isolation Guard: keep heavy Shield PCB & Discrete Circuit engines strictly out of the always-loaded Hardware Workbench bundle
+    const isLazyTarget =
+      targetRel.startsWith('src/core/shield/') || targetRel.startsWith('src/core/circuit/');
+    const isLazyConsumer =
+      rel.startsWith('src/core/shield/') ||
+      rel.startsWith('src/core/circuit/') ||
+      rel.startsWith('src/workspaces/views/shield/') ||
+      rel.startsWith('src/ui/circuit/');
+    if (layer !== 'test' && isLazyTarget && !isLazyConsumer) {
       errors.push(
-        `[LAZY-BOUNDARY] "${rel}" must not import lazy Shield PCB core "${targetRel}" (use src/types/shield.ts or src/core/shield-summary.ts)`
+        `[LAZY-BOUNDARY] "${rel}" must not import lazy engine "${targetRel}" (use src/types/{shield,circuit}.ts or src/core/{shield,circuit}-summary.ts)`
       );
     }
   }
@@ -200,6 +202,15 @@ for (const file of files) {
   ) {
     errors.push(
       `[LAZY-BOUNDARY] "${rel}" must not import "clipper2-ts" outside src/core/shield/ (keep 0 KB overhead in Hardware Workbench)`
+    );
+  }
+  if (
+    layer !== 'test' &&
+    !rel.startsWith('src/workspaces/views/shield/viewer3d/') &&
+    /(?:from\s+|import\s*\(\s*)['"]three(?:\/[^'"]*)?['"]/.test(stripComments(code))
+  ) {
+    errors.push(
+      `[LAZY-BOUNDARY] "${rel}" must not import "three" outside src/workspaces/views/shield/viewer3d/ (keep 0 KB overhead when 3D view is unused)`
     );
   }
   if (layer !== 'test') {

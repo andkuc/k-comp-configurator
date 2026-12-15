@@ -10,3 +10,4 @@ export * from './i18n';
 export * from './state';
 export * from './netlist';
 export * from './shield';
+export * from './circuit';

@@ -11,8 +11,11 @@ import {
   type MechanicalHoleSpec
 } from '../../types';
 import { CORE_FOOTPRINTS } from './footprints-data';
+import { EXTRA_FOOTPRINTS } from './footprints-extra';
+import { synthesizeParametricConnectorFootprint } from './parametric-footprints';
 
-const coreMap = new Map<string, FootprintDef>(CORE_FOOTPRINTS.map((f) => [f.id, f]));
+const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS];
+const coreMap = new Map<string, FootprintDef>(ALL_STATIC_FOOTPRINTS.map((f) => [f.id, f]));
 const dynamicCache = new Map<string, FootprintDef>();
 
 const SKILL_RANK: Readonly<Record<string, number>> = {
@@ -187,12 +190,17 @@ export function getFootprintDef(id: string): FootprintDef | null {
       plated: holeMatch[3] === 'PTH'
     });
   }
+  const paramFp = synthesizeParametricConnectorFootprint(id);
+  if (paramFp) {
+    dynamicCache.set(id, paramFp);
+    return paramFp;
+  }
   return null;
 }
 
 export function listPlaceableFootprints(skillPreset: string = 'professional'): ReadonlyArray<FootprintDef> {
   const maxRank = SKILL_RANK[skillPreset] ?? 2;
-  return CORE_FOOTPRINTS.filter((f) => {
+  return ALL_STATIC_FOOTPRINTS.filter((f) => {
     const req = SKILL_RANK[f.minSkillLevel || 'beginner'] ?? 0;
     return req <= maxRank;
   });

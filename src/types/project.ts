@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { CodeProfileId } from './codegen';
+import type { CircuitDocument } from './circuit';
 import type { ShieldDocument } from './shield';
 
 export interface CodeBlockInstance {
@@ -63,6 +64,7 @@ export interface ProjectNode {
   onboardVariants?: Record<string, string>;
   modules: PlacedModuleRecord[];
   codeBlocks: Array<{ type: string; config: Record<string, any> }>;
+  circuit?: CircuitDocument | null;
   shield?: ShieldDocument | null;
 }
 

@@ -4,6 +4,7 @@
 import type { PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
 import { hasProposalContent, normalizeProposal } from './proposal';
 import { isPatternId } from './patterns';
+import { sanitizeCircuitDocument } from './circuit-summary';
 import { sanitizeShieldDocument } from './shield-summary';
 
 export const PROJECT_SCHEMA_ID = 'kcomp-project/1' as const;
@@ -241,6 +242,7 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
       }
     }
 
+    const circuit = sanitizeCircuitDocument(n.circuit);
     const shield = sanitizeShieldDocument(n.shield);
 
     return {
@@ -253,6 +255,7 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
       ...(Object.keys(onboardVariants).length ? { onboardVariants } : {}),
       modules,
       codeBlocks,
+      ...(circuit ? { circuit } : {}),
       ...(shield ? { shield } : {})
     };
   });

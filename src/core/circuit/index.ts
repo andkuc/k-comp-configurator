@@ -1,0 +1,7 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Public Barrel for Lazy-Loaded Discrete Circuit Domain Core (100% DOM-Free)
+export * from './resistor-color';
+export * from './parts-registry';
+export * from './circuit-ops';
+export * from './shield-sync';

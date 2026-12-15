@@ -5,7 +5,11 @@ import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 
-export function renderPourControlsHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+export function renderPourControlsHtml(
+  store: ShieldSessionStore,
+  t: WorkspaceContext['t'],
+  isPro = true
+): string {
   const doc = store.doc;
   if (!doc) return '';
   const botZone = doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === 'B.Cu');
@@ -18,12 +22,13 @@ export function renderPourControlsHtml(store: ShieldSessionStore, t: WorkspaceCo
       ? `<div class="shield-kv"><span>${escapeHtml(t('shield.pourArea'))}</span><strong>${pour.totalAreaMm2.toFixed(1)} mm² · ${pour.islands.length}×${pour.removedDeadIslands > 0 ? ` (−${pour.removedDeadIslands} dead)` : ''}</strong></div>`
       : '';
 
-  const optsHtml = activeZone
-    ? `<div class="shield-pour-opts">
-         <label class="shield-chk"><input type="checkbox" data-pour-opt="thermal" ${activeZone.thermalRelief ? 'checked' : ''} /> ${escapeHtml(t('shield.thermalReliefs'))}</label>
-         <label class="shield-chk"><input type="checkbox" data-pour-opt="dead" ${activeZone.removeDeadCopper ? 'checked' : ''} /> ${escapeHtml(t('shield.deadCopper'))}</label>
-       </div>`
-    : '';
+  const optsHtml =
+    activeZone && isPro
+      ? `<div class="shield-pour-opts">
+           <label class="shield-chk"><input type="checkbox" data-pour-opt="thermal" ${activeZone.thermalRelief ? 'checked' : ''} /> ${escapeHtml(t('shield.thermalReliefs'))}</label>
+           <label class="shield-chk"><input type="checkbox" data-pour-opt="dead" ${activeZone.removeDeadCopper ? 'checked' : ''} /> ${escapeHtml(t('shield.deadCopper'))}</label>
+         </div>`
+      : '';
 
   return `
     <div class="shield-section">

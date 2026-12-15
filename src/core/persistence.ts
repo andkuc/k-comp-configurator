@@ -118,6 +118,7 @@ function buildActiveNodeSnapshot(): ProjectNode {
       type: b.type,
       config: { ...(b.config || {}) }
     })),
+    ...(state.circuit && state.circuit.boardId === board.id ? { circuit: state.circuit } : {}),
     ...(state.shield && state.shield.boardId === board.id ? { shield: state.shield } : {})
   };
 }
@@ -226,6 +227,7 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
       type: b.type,
       config: { ...b.config }
     }));
+  state.circuit = primaryNode.circuit && primaryNode.circuit.boardId === board.id ? primaryNode.circuit : null;
   state.shield = primaryNode.shield && primaryNode.shield.boardId === board.id ? primaryNode.shield : null;
   state.editingBlockId = null;
   state.focusedId = null;
@@ -334,6 +336,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   const hasAnything = Boolean(
     state.active.length ||
     state.codeBlocks.length ||
+    Boolean(state.circuit) ||
     Boolean(state.shield) ||
     state.projectName.trim() ||
     anyOnboardOn ||
@@ -345,6 +348,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
   state.active = [];
   state.codeBlocks = [];
+  state.circuit = null;
   state.shield = null;
   state.editingBlockId = null;
   state.focusedId = null;

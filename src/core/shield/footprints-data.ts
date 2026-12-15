@@ -85,21 +85,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
       { kind: 'line', x1Um: 3200, y1Um: 0, x2Um: 4100, y2Um: 0 }
     ],
     electrical: { modelKind: 'resistor', defaultValueLabel: '10k Ω', defaults: { resistanceOhm: 10000, powerRatingW: 0.25 } },
-    body3d: [{ shape: 'box', xUm: -3200, yUm: -1200, zUm: 0, widthUm: 6400, depthUm: 2400, heightUm: 2600, colorHex: '#d97706' }]
-  },
-  {
-    schema: FOOTPRINT_SCHEMA_ID,
-    id: 'R_Axial_Vert_RM2.54',
-    name: 'Resistor Vertical (RM 2.54 mm)',
-    category: 'passive',
-    mountType: 'tht',
-    refPrefix: 'R',
-    minSkillLevel: 'beginner',
-    pads: [thtPad('1', -1270, 0, 1700, 800, 'passive'), thtPad('2', 1270, 0, 1700, 800, 'passive')],
-    courtyardUm: { xUm: -2600, yUm: -1800, widthUm: 5200, heightUm: 3600 },
-    silkscreen: [{ kind: 'circle', cxUm: -1270, cyUm: 0, rUm: 1350 }],
-    electrical: { modelKind: 'resistor', defaultValueLabel: '330 Ω', defaults: { resistanceOhm: 330, powerRatingW: 0.25 } },
-    body3d: [{ shape: 'cylinder', xUm: -1270, yUm: 0, zUm: 0, diameterUm: 2500, heightUm: 8000, colorHex: '#d97706' }]
+    body3d: [{ shape: 'box', xUm: -3200, yUm: -1200, zUm: 0, widthUm: 6400, depthUm: 2400, heightUm: 2600, colorHex: '#6cb4ee' }]
   },
   {
     schema: FOOTPRINT_SCHEMA_ID,
