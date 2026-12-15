@@ -1,6 +1,24 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { CodeProfileId } from './codegen';
+import type { BoardMechanicalSpec } from './mechanical';
+
+export type {
+  BoardConnectorKind,
+  BoardMechanicalSpec,
+  Body3dPrimitive,
+  EnclosureAccessFace,
+  EnclosureFeatureHint,
+  EnclosureFeatureKind,
+  IntUm,
+  MechanicalHeaderSpec,
+  MechanicalHoleSpec,
+  MechanicalKeepOutKind,
+  MechanicalKeepOutZone,
+  ShieldMountingTopology,
+  ShieldOutlineCutoutPreset,
+  ShieldOutlinePreset
+} from './mechanical';
 
 export const BOARD_SCHEMA_ID = 'kcomp-board/1' as const;
 export const BOARD_L10N_SCHEMA_ID = 'kcomp-board-l10n/1' as const;
@@ -210,45 +228,7 @@ export interface BoardSelfTestConfig {
   deadmanPin?: BoardDeadmanPinSpec;
 }
 
-/** Optional mechanical geometry (in mm) for 2-layer plug-in shield PCB design & Gerber export */
-export interface MechanicalHoleSpec {
-  id: string;
-  xMm: number;
-  yMm: number;
-  drillMm: number;
-  plated?: boolean;
-}
 
-export interface MechanicalHeaderSpec {
-  id: string;
-  label: string;
-  xMm: number;
-  yMm: number;
-  pitchMm: number;
-  pinCount: number;
-  orientationDeg: 0 | 90 | 180 | 270;
-  pins: string[];
-}
-
-export interface MechanicalKeepOutZone {
-  id: string;
-  reason: string;
-  xMm: number;
-  yMm: number;
-  widthMm: number;
-  heightMm: number;
-  side?: 'top' | 'bottom' | 'both';
-}
-
-export interface BoardMechanicalSpec {
-  widthMm: number;
-  heightMm: number;
-  cornerRadiusMm?: number;
-  origin?: 'top-left' | 'bottom-left';
-  mountingHoles: MechanicalHoleSpec[];
-  headers: MechanicalHeaderSpec[];
-  keepOutZones?: MechanicalKeepOutZone[];
-}
 
 export interface BoardElectricalSpec {
   logicVoltage: 5 | 3.3 | 1.8;

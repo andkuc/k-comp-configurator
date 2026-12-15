@@ -96,5 +96,15 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "replace-with-discrete",
+    "discretePatternId": "debounced-button",
+    "physicalMm": {
+      "widthMm": 12,
+      "heightMm": 16,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 7
+    }
   }
 }

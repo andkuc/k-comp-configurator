@@ -6,6 +6,7 @@ import type {
   DipSwitchState,
   ElectricalNetlist,
   FlashTargetOptions,
+  ShieldSummary,
   SramBreakdown,
   UartAssignment,
   UsbCurrentEstimate,
@@ -26,6 +27,7 @@ export interface DerivedWorkspace {
   sram: SramBreakdown;
   usbCurrent: UsbCurrentEstimate;
   netlist: ElectricalNetlist;
+  shieldSummary?: ShieldSummary | null;
 }
 
 export interface AppEventMap {

@@ -10,6 +10,7 @@ import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import type { DipSwitchState, SramBreakdown, UsbCurrentEstimate } from '../../types';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 import { getExternalPinClaims } from './pin-allocator';
+import { summarizeShieldDocument } from '../shield-summary';
 
 export function computeDipStates(): DipSwitchState[] {
   const board = getActiveBoard();
@@ -120,6 +121,12 @@ export function computeUsbCurrent(): UsbCurrentEstimate {
     const m = def.currentMa || 0;
     extMa += m;
     if (m > 0) breakdown.push(`${getDisplayLabel(def)}: ${m} mA`);
+  }
+
+  const shieldSum = summarizeShieldDocument(state.shield, board);
+  if (shieldSum && shieldSum.estimatedCurrentMa > 0) {
+    extMa += shieldSum.estimatedCurrentMa;
+    breakdown.push(`Shield PCB: ${shieldSum.estimatedCurrentMa} mA`);
   }
 
   return { total: base + onboardMa + extMa, base, onboardMa, extMa, breakdown };

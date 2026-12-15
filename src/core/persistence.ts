@@ -23,7 +23,7 @@ import { cloneProposal, createEmptyProposal, hasProposalContent, normalizePropos
 import {
   PROJECT_SCHEMA_ID,
   decodeDocumentFromHashPayload,
-  encodeDocumentToHashPayload,
+  encodeShareDocumentWithShieldGuard,
   validateProjectDocument
 } from './document';
 import { appBus, type ToastOptions } from '../store/bus';
@@ -117,7 +117,8 @@ function buildActiveNodeSnapshot(): ProjectNode {
     codeBlocks: (state.codeBlocks || []).map((b) => ({
       type: b.type,
       config: { ...(b.config || {}) }
-    }))
+    })),
+    ...(state.shield && state.shield.boardId === board.id ? { shield: state.shield } : {})
   };
 }
 
@@ -225,6 +226,7 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true):
       type: b.type,
       config: { ...b.config }
     }));
+  state.shield = primaryNode.shield && primaryNode.shield.boardId === board.id ? primaryNode.shield : null;
   state.editingBlockId = null;
   state.focusedId = null;
   appBus.emit('ui:syncWorkbenchToggles');
@@ -249,13 +251,14 @@ export function getProjectExportFilename(): string {
 
 export async function shareConfigLink(): Promise<void> {
   try {
-    const encoded = await encodeDocumentToHashPayload(serializeProjectDocument());
+    const { encoded, strippedShieldRouting } = await encodeShareDocumentWithShieldGuard(serializeProjectDocument());
     const base = window.location.href.split('#')[0];
     const fullUrl = `${base}#cfg=${encoded}`;
     try { window.history.replaceState(null, '', `#cfg=${encoded}`); } catch (_) {}
+    const doneMsg = strippedShieldRouting ? t('shield.shareStrippedRouting') : t('toast.shareCopied');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(fullUrl);
-      notifyToast(t('toast.shareCopied'));
+      notifyToast(doneMsg);
     } else {
       window.prompt(t('toast.sharePrompt'), fullUrl);
     }
@@ -294,7 +297,7 @@ export function scheduleAutoSave(immediate = false): void {
       const doc = serializeProjectDocument();
       const node = doc.nodes[0];
       const hasAnyOnboard = Object.values(node.onboard).some((v) => v === true);
-      const isEmpty = doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !doc.name && !hasAnyOnboard && !doc.proposal;
+      const isEmpty = doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !node.shield && !doc.name && !hasAnyOnboard && !doc.proposal;
       if (isEmpty) localStorage.removeItem(AUTOSAVE_KEY);
       else localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(doc));
     } catch (_) {}
@@ -311,7 +314,7 @@ export async function tryLoadFromAutoSave(): Promise<boolean> {
     const doc = validateProjectDocument(JSON.parse(raw));
     const node = doc.nodes[0];
     const hasAnyOnboard = Object.values(node.onboard).some((v) => v === true);
-    if (doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !doc.name && !hasAnyOnboard && !doc.proposal) {
+    if (doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !node.shield && !doc.name && !hasAnyOnboard && !doc.proposal) {
       return false;
     }
     await applyProjectDocument(doc, false);
@@ -331,6 +334,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   const hasAnything = Boolean(
     state.active.length ||
     state.codeBlocks.length ||
+    Boolean(state.shield) ||
     state.projectName.trim() ||
     anyOnboardOn ||
     hasProposalContent(state.proposal)
@@ -341,6 +345,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
   state.active = [];
   state.codeBlocks = [];
+  state.shield = null;
   state.editingBlockId = null;
   state.focusedId = null;
   state.projectName = '';

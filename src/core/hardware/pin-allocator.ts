@@ -15,6 +15,7 @@ import type {
   SuitableBoardPin
 } from '../../types';
 import { getCompDef, getDisplayLabel, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
+import { summarizeShieldDocument } from '../shield-summary';
 
 type PowerRoleKey = keyof BoardPowerPinPriority;
 
@@ -44,6 +45,20 @@ export function getExternalPinClaims(
       const bMeta = board.pins[bpId];
       if (bMeta && !bMeta.shared) {
         claims[bpId] = { instanceId: inst.instanceId, compName: def.name, compPinId: cpId };
+      }
+    }
+  }
+  const shieldSummary = summarizeShieldDocument(state.shield, board);
+  if (shieldSummary) {
+    for (const sig of shieldSummary.logicalSignals) {
+      if (!sig.boardPinId || sig.kind === 'i2c-bus-tap' || sig.kind === 'power-input') continue;
+      const bMeta = board.pins[sig.boardPinId];
+      if (bMeta && !bMeta.shared && !claims[sig.boardPinId]) {
+        claims[sig.boardPinId] = {
+          instanceId: `shield:${sig.id}`,
+          compName: `Shield (${sig.label})`,
+          compPinId: sig.boardPinId
+        };
       }
     }
   }

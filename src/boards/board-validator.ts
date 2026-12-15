@@ -12,6 +12,12 @@ const BOARD_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const MCU_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const VALID_FLASH_PROTOCOLS = new Set(['stk500v1', 'esptool', 'external-programmer', 'none']);
 const VALID_SELFTEST_ROLES = new Set(['i2c', 'led', 'buzzer', 'analog', 'digital-pullup', 'none']);
+const VALID_SHIELD_TOPOLOGIES = new Set(['top-shield', 'carrier-baseboard', 'wing-carrier']);
+const VALID_CONNECTOR_KINDS = new Set(['female-up', 'male-down', 'male-up', 'solder-pads']);
+const VALID_KEEPOUT_KINDS = new Set(['copper', 'height', 'access', 'all']);
+const VALID_ENCLOSURE_KINDS = new Set(['side-port', 'top-window', 'top-actuator', 'acoustic', 'sensor-exposure', 'rf-keepout', 'mount-boss']);
+const VALID_ENCLOSURE_FACES = new Set(['top', 'bottom', 'north', 'south', 'east', 'west']);
+const VALID_ORIENTATIONS = new Set([0, 90, 180, 270]);
 const FORBIDDEN_UI_TERM_RE = /\b(?:Arduino|SPI)\b/i;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -33,6 +39,152 @@ function isNonNegInt(v: unknown): v is number {
 function checkNoForbiddenTerm(value: unknown, path: string, errors: string[]): void {
   if (typeof value === 'string' && FORBIDDEN_UI_TERM_RE.test(value)) {
     errors.push(`${path}: contains policy-forbidden term`);
+  }
+}
+
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function validateMechanicalSpec(rawMech: unknown, pinMap: Record<string, unknown> | null, errors: string[]): void {
+  if (!isRecord(rawMech)) {
+    errors.push('mechanical: must be an object');
+    return;
+  }
+  if (!isPosNum(rawMech.widthMm)) errors.push('mechanical.widthMm: positive number required');
+  if (!isPosNum(rawMech.heightMm)) errors.push('mechanical.heightMm: positive number required');
+  if (rawMech.pcbThicknessMm !== undefined && !isPosNum(rawMech.pcbThicknessMm)) {
+    errors.push('mechanical.pcbThicknessMm: positive number required');
+  }
+  if (rawMech.supportsShield !== undefined && typeof rawMech.supportsShield !== 'boolean') {
+    errors.push('mechanical.supportsShield: boolean required');
+  }
+  if (rawMech.defaultShieldTopology !== undefined && (!isNonEmptyString(rawMech.defaultShieldTopology) || !VALID_SHIELD_TOPOLOGIES.has(rawMech.defaultShieldTopology))) {
+    errors.push(`mechanical.defaultShieldTopology: invalid "${String(rawMech.defaultShieldTopology)}"`);
+  }
+
+  const holeIds = new Set<string>();
+  if (!Array.isArray(rawMech.mountingHoles)) {
+    errors.push('mechanical.mountingHoles: array required');
+  } else {
+    rawMech.mountingHoles.forEach((h, i) => {
+      const p = `mechanical.mountingHoles[${i}]`;
+      if (!isRecord(h)) {
+        errors.push(`${p}: object required`);
+        return;
+      }
+      if (!isNonEmptyString(h.id)) errors.push(`${p}.id: required`);
+      else holeIds.add(h.id);
+      if (!isFiniteNum(h.xMm) || !isFiniteNum(h.yMm)) errors.push(`${p}: finite xMm/yMm required`);
+      if (!isPosNum(h.drillMm)) errors.push(`${p}.drillMm: positive number required`);
+    });
+  }
+
+  const headerIds = new Set<string>();
+  if (!Array.isArray(rawMech.headers)) {
+    errors.push('mechanical.headers: array required');
+  } else {
+    rawMech.headers.forEach((hdr, i) => {
+      const p = `mechanical.headers[${i}]`;
+      if (!isRecord(hdr)) {
+        errors.push(`${p}: object required`);
+        return;
+      }
+      if (!isNonEmptyString(hdr.id)) errors.push(`${p}.id: required`);
+      else headerIds.add(hdr.id);
+      if (!isNonEmptyString(hdr.label)) errors.push(`${p}.label: required`);
+      else checkNoForbiddenTerm(hdr.label, `${p}.label`, errors);
+      if (!isFiniteNum(hdr.xMm) || !isFiniteNum(hdr.yMm)) errors.push(`${p}: finite xMm/yMm required`);
+      if (!isPosNum(hdr.pitchMm)) errors.push(`${p}.pitchMm: positive number required`);
+      if (!isNonNegInt(hdr.pinCount) || hdr.pinCount < 1) errors.push(`${p}.pinCount: integer >= 1 required`);
+      if (!VALID_ORIENTATIONS.has(hdr.orientationDeg as number)) errors.push(`${p}.orientationDeg: must be 0, 90, 180 or 270`);
+      if (hdr.boardConnectorKind !== undefined && (!isNonEmptyString(hdr.boardConnectorKind) || !VALID_CONNECTOR_KINDS.has(hdr.boardConnectorKind))) {
+        errors.push(`${p}.boardConnectorKind: invalid "${String(hdr.boardConnectorKind)}"`);
+      }
+      if (!Array.isArray(hdr.pins) || hdr.pins.length !== hdr.pinCount) {
+        errors.push(`${p}.pins: length must match pinCount`);
+      } else if (pinMap) {
+        for (const pinId of hdr.pins) {
+          if (typeof pinId !== 'string' || !(pinId in pinMap)) {
+            errors.push(`${p}.pins: unknown pin "${String(pinId)}"`);
+          }
+        }
+      }
+    });
+  }
+
+  if (Array.isArray(rawMech.keepOutZones)) {
+    rawMech.keepOutZones.forEach((z, i) => {
+      const p = `mechanical.keepOutZones[${i}]`;
+      if (!isRecord(z)) {
+        errors.push(`${p}: object required`);
+        return;
+      }
+      if (!isNonEmptyString(z.id)) errors.push(`${p}.id: required`);
+      if (!isNonEmptyString(z.reason)) errors.push(`${p}.reason: required`);
+      else checkNoForbiddenTerm(z.reason, `${p}.reason`, errors);
+      if (!isFiniteNum(z.xMm) || !isFiniteNum(z.yMm) || !isPosNum(z.widthMm) || !isPosNum(z.heightMm)) {
+        errors.push(`${p}: valid xMm/yMm and positive widthMm/heightMm required`);
+      }
+      if (z.kind !== undefined && (!isNonEmptyString(z.kind) || !VALID_KEEPOUT_KINDS.has(z.kind))) {
+        errors.push(`${p}.kind: invalid "${String(z.kind)}"`);
+      }
+    });
+  }
+
+  if (Array.isArray(rawMech.shieldPresets)) {
+    rawMech.shieldPresets.forEach((pr, i) => {
+      const p = `mechanical.shieldPresets[${i}]`;
+      if (!isRecord(pr)) {
+        errors.push(`${p}: object required`);
+        return;
+      }
+      if (!isNonEmptyString(pr.id)) errors.push(`${p}.id: required`);
+      if (!isNonEmptyString(pr.label)) errors.push(`${p}.label: required`);
+      else checkNoForbiddenTerm(pr.label, `${p}.label`, errors);
+      if (!isNonEmptyString(pr.topology) || !VALID_SHIELD_TOPOLOGIES.has(pr.topology)) {
+        errors.push(`${p}.topology: invalid "${String(pr.topology)}"`);
+      }
+      if (!Array.isArray(pr.outlinePolygonMm) || pr.outlinePolygonMm.length < 3) {
+        errors.push(`${p}.outlinePolygonMm: polygon with >= 3 vertices required`);
+      }
+      if (!Array.isArray(pr.includeHeaderIds)) {
+        errors.push(`${p}.includeHeaderIds: array required`);
+      } else {
+        for (const hid of pr.includeHeaderIds) {
+          if (typeof hid !== 'string' || !headerIds.has(hid)) {
+            errors.push(`${p}.includeHeaderIds: unknown header "${String(hid)}"`);
+          }
+        }
+      }
+      if (Array.isArray(pr.includeMountingHoleIds)) {
+        for (const mhid of pr.includeMountingHoleIds) {
+          if (typeof mhid !== 'string' || !holeIds.has(mhid)) {
+            errors.push(`${p}.includeMountingHoleIds: unknown mounting hole "${String(mhid)}"`);
+          }
+        }
+      }
+    });
+  }
+
+  if (Array.isArray(rawMech.enclosureFeatures)) {
+    rawMech.enclosureFeatures.forEach((f, i) => {
+      const p = `mechanical.enclosureFeatures[${i}]`;
+      if (!isRecord(f)) {
+        errors.push(`${p}: object required`);
+        return;
+      }
+      if (!isNonEmptyString(f.id)) errors.push(`${p}.id: required`);
+      if (!isNonEmptyString(f.kind) || !VALID_ENCLOSURE_KINDS.has(f.kind)) {
+        errors.push(`${p}.kind: invalid "${String(f.kind)}"`);
+      }
+      if (!isNonEmptyString(f.accessFace) || !VALID_ENCLOSURE_FACES.has(f.accessFace)) {
+        errors.push(`${p}.accessFace: invalid "${String(f.accessFace)}"`);
+      }
+      if (!isPosNum(f.widthUm) || !isPosNum(f.heightUm)) {
+        errors.push(`${p}: positive widthUm/heightUm required`);
+      }
+    });
   }
 }
 
@@ -210,6 +362,10 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
       }
       if (!isNonEmptyString(raw.compile.prewarmSketch)) errors.push('compile.prewarmSketch: required');
     }
+  }
+
+  if (raw.mechanical !== undefined) {
+    validateMechanicalSpec(raw.mechanical, isRecord(raw.pins) ? raw.pins : null, errors);
   }
 
   return { valid: errors.length === 0, errors };

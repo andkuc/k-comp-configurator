@@ -30,12 +30,17 @@ Goal: Polish real-world reliability (K-Comp V2 + ESP32-S3 + local Docker) and co
 
 ---
 
-## Upcoming Major Milestones
+## Completed — `v0.5.0` (2-Layer Plug-In Shield PCB Editor & Manufacturing Pipeline)
 
-### `v0.5.0` — 2-Layer Plug-In Shield PCB Editor (v1, Before Program Workspace)
-- Deliberately scoped as a **Plug-In Shield Builder** (not a KiCad clone) built before Program Workspace so discrete shield circuits clearly inform what hardware signals programming needs.
-- Geometrically accurate plug-in shields derived from `BoardProfile.mechanical` (mm outline, 2.54 mm headers, mounting holes, keep-out zones) + `ElectricalNetlist` (ratsnest) + core discrete parts (resistor, LED, button, capacitor, transistor/MOSFET, pin header/terminal, basic IC socket).
-- Lazy-loaded Canvas 2D editor, DOM-free DRC, JLCPCB-ready Gerber/Excellon export, and clean logical-signal propagation back into `ElectricalNetlist`.
+- **Mechanically Verified Board Presets (`Pre-a` / `v0.5.0-a`):** Verified CAD header/hole/keep-out/3D-envelope specs on K-Comp V2 (`Compact Header Shield` keeping OLED/Joystick/USB/Buttons clear + `Full Cutout Shield`), ESP32-S3 DevKitC-1 (`Wing/Carrier Baseboard` with 2.4 GHz `ANTENNA_KEEPOUT`), and graceful non-shield handling on Tiny Arc Buddy; lazy-loaded Canvas 2D & 2.5D X-Ray Stack-Up workspace (`0 KB` Hardware Workbench overhead, enforced by `scripts/check-boundaries.mjs`), transactional Command-Pattern Undo/Redo, `UniformSpatialGrid`, and canonical `MechanicalAssemblyIR` (`kcomp-assembly/1`) 3D collision & enclosure-feature seam.
+- **Intent-First Circuit Patterns, Breadboard Bridge & Logical Signals (`v0.5.0-b`):** 6 physics-calculated Circuit Patterns (Status LED + E24, N-MOSFET Low-Side Power Stage, Scaled ADC Voltage Divider, Debounced Button, I²C Bus Tap, Protected Power Input) with 1-click Opt-In Explode; 1-click Breadboard-to-Shield module graduation (`socket-on-shield`, `cable-breakout`, `replace-with-discrete`); bidirectional `ShieldLogicalSignal` propagation into `ElectricalNetlist`, DIP/USB/pin rules, C++/MicroPython codegen, and Layer-0 `@KTEST` self-tests.
+- **2-Layer Routing, Copper Pours (`clipper2-ts`), ERC/DRC & Pre-Flight Coach (`v0.5.0-c`):** 45°-snap interactive router with knee flip (`Space`/`/`), Via + Layer Flip (`V`), Prim MST Ratsnest, live clearance halo, optional single-net 2-layer A* assist; lazy `clipper2-ts` integer GND Copper Pour engine with Thermal Reliefs and Dead-Copper filter (derived polygons never persisted); pure DOM-free ERC, DRC (`fab-standard-2layer` & `lab-cnc-mill`), IPC-2221 trace-heating overlay with 1-click net-width fix, and didactic Pre-Flight Coach.
+- **Serverless Manufacturing & Lab Documentation (`v0.5.0-d`):** 7-layer Gerber RS-274X (`%FSLAX46Y46*%`, `G36`/`G37`, `%LPD*%`/`%LPC*%`), Excellon PTH/NPTH, BOM/CPL CSV, offline interactive single-file iBOM HTML, Inkscape-safe CNC Isolation SVGs, calibrated 1:1 Paper Test-Fit template (`50.0 mm` rulers + Pin-1 anti-mirror markers), and zero-dependency PKZIP 1-click manufacturing bundle verified by golden CRC-32 tests.
+- **Virtual DC Multimeter, Auto-Schematic, Silkscreen QR & KiCad Escape Hatch (`v0.5.0-e`):** Pure DC/Logic operating-point solver (live voltages, LED/MOSFET currents & scaled MCU ADC readouts), single-graph Inkscape-safe Auto-Schematic view (`0%` sync drift), zero-dependency ISO/IEC 18004 vector Silkscreen QR codes, zero-dependency KiCad `.kicad_pcb` S-Expression exporter, and automatic 6 KB `#cfg=` share-link routing-geometry guard.
+
+---
+
+## Upcoming Major Milestones
 
 ### `v0.6.0` → `v0.6.x` — Program Workspace (C-Honest Embedded IDE)
 - Shared typed **`ProgramIR` (AST)** as single source of truth across hardware wiring, discrete shield signals, visual blocks, and C++ source.

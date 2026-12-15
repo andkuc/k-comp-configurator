@@ -559,11 +559,117 @@
       "properties": {
         "widthMm": { "type": "number", "exclusiveMinimum": 0 },
         "heightMm": { "type": "number", "exclusiveMinimum": 0 },
+        "pcbThicknessMm": { "type": "number", "exclusiveMinimum": 0 },
         "cornerRadiusMm": { "type": "number", "minimum": 0 },
         "origin": { "enum": ["top-left", "bottom-left"] },
-        "mountingHoles": { "type": "array", "items": { "type": "object" } },
-        "headers": { "type": "array", "items": { "type": "object" } },
-        "keepOutZones": { "type": "array", "items": { "type": "object" } }
+        "supportsShield": { "type": "boolean" },
+        "defaultShieldTopology": { "enum": ["top-shield", "carrier-baseboard", "wing-carrier"] },
+        "shieldPresets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "topology", "outlinePolygonMm", "includeHeaderIds"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "labelKey": { "type": "string" },
+              "topology": { "enum": ["top-shield", "carrier-baseboard", "wing-carrier"] },
+              "outlinePolygonMm": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "prefixItems": [{ "type": "number" }, { "type": "number" }],
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "cutoutsMm": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "polygonMm"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "reason": { "type": "string" },
+                    "polygonMm": {
+                      "type": "array",
+                      "minItems": 3,
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [{ "type": "number" }, { "type": "number" }],
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                }
+              },
+              "cornerRadiusMm": { "type": "number", "minimum": 0 },
+              "includeHeaderIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "includeMountingHoleIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "extraMountingHoles": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/mechanicalHole" }
+              }
+            }
+          }
+        },
+        "mountingHoles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mechanicalHole" }
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "xMm", "yMm", "pitchMm", "pinCount", "orientationDeg", "pins"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "xMm": { "type": "number" },
+              "yMm": { "type": "number" },
+              "pitchMm": { "type": "number", "exclusiveMinimum": 0 },
+              "pinCount": { "type": "integer", "minimum": 1 },
+              "rows": { "enum": [1, 2] },
+              "rowPitchMm": { "type": "number", "exclusiveMinimum": 0 },
+              "orientationDeg": { "enum": [0, 90, 180, 270] },
+              "boardConnectorKind": { "enum": ["female-up", "male-down", "male-up", "solder-pads"] },
+              "matingStackHeightMm": { "type": "number", "exclusiveMinimum": 0 },
+              "pins": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            }
+          }
+        },
+        "keepOutZones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "reason", "xMm", "yMm", "widthMm", "heightMm"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 },
+              "xMm": { "type": "number" },
+              "yMm": { "type": "number" },
+              "widthMm": { "type": "number", "exclusiveMinimum": 0 },
+              "heightMm": { "type": "number", "exclusiveMinimum": 0 },
+              "side": { "enum": ["top", "bottom", "both"] },
+              "kind": { "enum": ["copper", "height", "access", "all"] },
+              "componentHeightMm": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "baseBoardBody3d": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/body3dPrimitive" }
+        },
+        "enclosureFeatures": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/enclosureFeatureHint" }
+        }
       }
     },
     "pins": {
@@ -604,6 +710,72 @@
     }
   },
   "$defs": {
+    "mechanicalHole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "xMm", "yMm", "drillMm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "xMm": { "type": "number" },
+        "yMm": { "type": "number" },
+        "drillMm": { "type": "number", "exclusiveMinimum": 0 },
+        "plated": { "type": "boolean" },
+        "keepOutDiamMm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "body3dPrimitive": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "xUm", "yUm", "zUm", "widthUm", "depthUm", "heightUm"],
+          "properties": {
+            "shape": { "const": "box" },
+            "xUm": { "type": "integer" },
+            "yUm": { "type": "integer" },
+            "zUm": { "type": "integer" },
+            "widthUm": { "type": "integer", "minimum": 1 },
+            "depthUm": { "type": "integer", "minimum": 1 },
+            "heightUm": { "type": "integer", "minimum": 1 },
+            "label": { "type": "string" },
+            "colorHex": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "xUm", "yUm", "zUm", "diameterUm", "heightUm"],
+          "properties": {
+            "shape": { "const": "cylinder" },
+            "xUm": { "type": "integer" },
+            "yUm": { "type": "integer" },
+            "zUm": { "type": "integer" },
+            "diameterUm": { "type": "integer", "minimum": 1 },
+            "heightUm": { "type": "integer", "minimum": 1 },
+            "axis": { "enum": ["z", "x", "y"] },
+            "label": { "type": "string" },
+            "colorHex": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "enclosureFeatureHint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "accessFace", "xUm", "yUm", "zUm", "widthUm", "heightUm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["side-port", "top-window", "top-actuator", "acoustic", "sensor-exposure", "rf-keepout", "mount-boss"] },
+        "accessFace": { "enum": ["top", "bottom", "north", "south", "east", "west"] },
+        "xUm": { "type": "integer" },
+        "yUm": { "type": "integer" },
+        "zUm": { "type": "integer" },
+        "widthUm": { "type": "integer", "minimum": 1 },
+        "heightUm": { "type": "integer", "minimum": 1 },
+        "clearanceUm": { "type": "integer", "minimum": 0 },
+        "label": { "type": "string" }
+      }
+    },
     "codeTemplate": {
       "type": "object",
       "additionalProperties": false,

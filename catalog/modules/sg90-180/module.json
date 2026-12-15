@@ -74,5 +74,14 @@
       208,
       120
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "cable-breakout",
+    "physicalMm": {
+      "widthMm": 23,
+      "heightMm": 12.2,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 29
+    }
   }
 }

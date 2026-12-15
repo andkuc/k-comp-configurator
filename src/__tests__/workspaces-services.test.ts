@@ -15,6 +15,7 @@ import {
 import { projectStore } from '../store';
 import {
   WORKSPACES,
+  activateWorkspace,
   getActiveWorkspace,
   initWorkspaceShell,
   setActiveWorkspace
@@ -139,12 +140,12 @@ describe('Top-Level Workspace Shell (Hardware / Program / Device / Shield PCB)',
     await addComponent('bmi160', { skipUndo: true });
     projectStore.recompute();
 
-    // Switch to Shield PCB workspace -> displays live ESP32-S3 mechanical dimensions & netlist stats
-    setActiveWorkspace('shield');
+    // Switch to Shield PCB workspace (lazy-loaded!) -> displays live ESP32-S3 mechanical dimensions & netlist stats
+    await activateWorkspace('shield');
     expect(getActiveWorkspace()).toBe('shield');
     expect(document.getElementById('workspace')?.classList.contains('hidden')).toBe(true);
     const stageHtml = document.getElementById('workspaceStage')!.innerHTML;
-    expect(stageHtml).toContain('27.9 × 69.0 mm');
+    expect(stageHtml).toContain('25.4 × 69.0 mm');
     expect(stageHtml).toContain('2.54mm');
     expect(stageHtml).toContain('Nets');
 

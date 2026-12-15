@@ -58,6 +58,7 @@ export const state: WorkbenchState = {
   autoSaveEnabled: false,
   latestSketch: '',
   codeBlocks: [],
+  shield: null,
   nextBlockInst: 1,
   codeHints: true,
   editingBlockId: null,

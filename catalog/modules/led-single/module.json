@@ -99,5 +99,15 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "replace-with-discrete",
+    "discretePatternId": "status-led",
+    "physicalMm": {
+      "widthMm": 10,
+      "heightMm": 18,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 9
+    }
   }
 }

@@ -4,6 +4,7 @@
 import type { PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
 import { hasProposalContent, normalizeProposal } from './proposal';
 import { isPatternId } from './patterns';
+import { sanitizeShieldDocument } from './shield-summary';
 
 export const PROJECT_SCHEMA_ID = 'kcomp-project/1' as const;
 
@@ -31,15 +32,36 @@ export function decodeBase64Url(b64: string): string {
   return new TextDecoder().decode(decodeBase64UrlBytes(b64));
 }
 
+async function drainReadableBytes(readable: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      total += value.length;
+    }
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.length;
+  }
+  return out;
+}
+
 async function deflateRawBytes(input: Uint8Array): Promise<Uint8Array | null> {
   if (typeof CompressionStream === 'undefined') return null;
   try {
     const cs = new CompressionStream('deflate-raw');
     const writer = cs.writable.getWriter();
-    await writer.write(new Uint8Array(input));
-    await writer.close();
-    const out = await new Response(cs.readable).arrayBuffer();
-    return new Uint8Array(out);
+    const readP = drainReadableBytes(cs.readable);
+    const writeP = writer.write(new Uint8Array(input)).then(() => writer.close());
+    const [out] = await Promise.all([readP, writeP]);
+    return out;
   } catch (_) {
     return null;
   }
@@ -51,10 +73,49 @@ async function inflateRawBytes(input: Uint8Array): Promise<Uint8Array> {
   }
   const ds = new DecompressionStream('deflate-raw');
   const writer = ds.writable.getWriter();
-  await writer.write(new Uint8Array(input));
-  await writer.close();
-  const out = await new Response(ds.readable).arrayBuffer();
-  return new Uint8Array(out);
+  const readP = drainReadableBytes(ds.readable);
+  const writeP = writer.write(new Uint8Array(input)).then(() => writer.close());
+  const [out] = await Promise.all([readP, writeP]);
+  return out;
+}
+
+export const SHARE_URL_MAX_PAYLOAD_CHARS = 6144;
+
+export interface GuardedShareHashResult {
+  readonly encoded: string;
+  readonly strippedShieldRouting: boolean;
+  readonly fullLength: number;
+}
+
+/**
+ * Encodes a ProjectDocument for a `#cfg=` URL hash with Decision 4A size guard (~6 KB):
+ * standard classroom shields fit completely; if a dense routed PCB exceeds the budget,
+ * strips routing geometry (`traces`/`vias`/`zones`) while preserving parts, patterns & nets.
+ */
+export async function encodeShareDocumentWithShieldGuard(
+  doc: ProjectDocument,
+  maxChars = SHARE_URL_MAX_PAYLOAD_CHARS
+): Promise<GuardedShareHashResult> {
+  const full = await encodeDocumentToHashPayload(doc);
+  if (full.length <= maxChars) {
+    return { encoded: full, strippedShieldRouting: false, fullLength: full.length };
+  }
+  const hasShieldRouting = doc.nodes.some(
+    (n) => Boolean(n.shield && (n.shield.traces.length > 0 || n.shield.vias.length > 0 || n.shield.zones.length > 0))
+  );
+  if (!hasShieldRouting) {
+    return { encoded: full, strippedShieldRouting: false, fullLength: full.length };
+  }
+  const slimDoc: ProjectDocument = {
+    ...doc,
+    nodes: doc.nodes.map((n) =>
+      n.shield
+        ? { ...n, shield: { ...n.shield, traces: [], vias: [], zones: [] } }
+        : n
+    )
+  };
+  const slim = await encodeDocumentToHashPayload(slimDoc);
+  return { encoded: slim, strippedShieldRouting: true, fullLength: full.length };
 }
 
 /**
@@ -180,6 +241,8 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
       }
     }
 
+    const shield = sanitizeShieldDocument(n.shield);
+
     return {
       id: typeof n.id === 'string' && n.id ? n.id : `node_${idx}`,
       boardId: n.boardId,
@@ -189,7 +252,8 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
       onboard: n.onboard && typeof n.onboard === 'object' ? { ...n.onboard } : {},
       ...(Object.keys(onboardVariants).length ? { onboardVariants } : {}),
       modules,
-      codeBlocks
+      codeBlocks,
+      ...(shield ? { shield } : {})
     };
   });
 

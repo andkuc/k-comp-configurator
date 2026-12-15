@@ -11,13 +11,13 @@ import {
   detectInitialWorkspaceId,
   getWorkspaceLoader,
   isValidWorkspaceId,
+  registerWorkspaceLoader,
   resetWorkspaceLoaders,
   type WorkspaceId
 } from './registry';
 import type { WorkspaceContext, WorkspaceModule } from './types';
 import { createProgramWorkspaceModule } from './views/program-view';
 import { createDeviceWorkspaceModule } from './views/device-view';
-import { createShieldWorkspaceModule } from './views/shield-view';
 
 let activeWorkspaceId: WorkspaceId = DEFAULT_WORKSPACE_ID;
 let mountedModule: WorkspaceModule | null = null;
@@ -32,14 +32,19 @@ const builtinModules = new Map<WorkspaceId, WorkspaceModule>();
 const customModules = new Map<WorkspaceId, WorkspaceModule>();
 const pendingLoads = new Map<WorkspaceId, Promise<WorkspaceModule | null>>();
 
+function ensureBuiltinLazyLoaders(): void {
+  if (!getWorkspaceLoader('shield')) {
+    registerWorkspaceLoader('shield', () =>
+      import('./views/shield/index').then((m) => m.createShieldWorkspaceModule())
+    );
+  }
+}
+
 function getOrCreateBuiltinModule(wsId: WorkspaceId): WorkspaceModule | null {
-  if (wsId === 'hardware') return null;
+  if (wsId === 'hardware' || wsId === 'shield') return null;
   const existing = builtinModules.get(wsId);
   if (existing) return existing;
-  let mod: WorkspaceModule;
-  if (wsId === 'program') mod = createProgramWorkspaceModule();
-  else if (wsId === 'device') mod = createDeviceWorkspaceModule();
-  else mod = createShieldWorkspaceModule();
+  const mod: WorkspaceModule = wsId === 'program' ? createProgramWorkspaceModule() : createDeviceWorkspaceModule();
   builtinModules.set(wsId, mod);
   return mod;
 }
@@ -197,9 +202,16 @@ export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
     return;
   }
 
+  ensureBuiltinLazyLoaders();
   const mod = customModules.get(activeWorkspaceId) || getOrCreateBuiltinModule(activeWorkspaceId);
   if (mod) {
     mountResolvedModule(stage, mod, derived);
+    return;
+  }
+  const loader = getWorkspaceLoader(activeWorkspaceId);
+  if (loader) {
+    stage.innerHTML = `<div class="ws-stage-card"><p class="shield-loading-msg">${escapeHtml(t('shield.loading'))}</p></div>`;
+    void activateWorkspace(activeWorkspaceId);
   }
 }
 
@@ -213,6 +225,7 @@ export function setActiveWorkspace(nextId: string): WorkspaceId {
 }
 
 export async function activateWorkspace(nextId: string): Promise<WorkspaceId> {
+  ensureBuiltinLazyLoaders();
   const resolved: WorkspaceId = isValidWorkspaceId(nextId) ? nextId : DEFAULT_WORKSPACE_ID;
   activeWorkspaceId = resolved;
   uiSessionStore.patch({ activeWorkspace: resolved });

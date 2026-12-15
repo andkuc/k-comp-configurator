@@ -8,9 +8,11 @@ import type {
   ElectricalNet,
   ElectricalNetKind,
   ElectricalNetlist,
+  ShieldDocument,
   UartAssignment,
   UnconnectedPinRef
 } from '../types';
+import { summarizeShieldDocument } from './shield-summary';
 
 export interface DeriveNetlistInput {
   board: BoardProfile;
@@ -21,6 +23,7 @@ export interface DeriveNetlistInput {
   uartAssignments?: Record<string, UartAssignment>;
   carrierWireMap?: Record<string, { kind: string; label?: string }>;
   breadboardRails?: Array<{ bpId: string }>;
+  shield?: ShieldDocument | null;
 }
 
 function classifyPinNet(bpId: string, board: BoardProfile): { id: string; label: string; kind: ElectricalNetKind } {
@@ -118,6 +121,45 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     }
   }
 
+  // Merge discrete Shield PCB sub-nets, pad endpoints & synthesized logical signals
+  const shieldDoc = input.shield && input.shield.boardId === board.id ? input.shield : null;
+  const shieldSummary = summarizeShieldDocument(shieldDoc, board);
+  if (shieldDoc) {
+    const shieldNetDefs = new Map(shieldDoc.nets.map((n) => [n.id, n]));
+    for (const part of shieldDoc.parts) {
+      if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
+      for (const [padId, netId] of Object.entries(part.padNets)) {
+        if (!netId) continue;
+        let net = netMap.get(netId);
+        if (!net) {
+          const sDef = shieldNetDefs.get(netId);
+          net = {
+            id: netId,
+            label: sDef?.label || netId,
+            kind: sDef?.kind || 'signal',
+            scope: sDef?.scope || 'shield-internal',
+            boardPinIds: sDef ? [...sDef.boardPinIds] : [],
+            endpoints: [],
+            shieldEndpoints: [],
+            usesBreadboard: false,
+            ...(sDef?.maxCurrentMa !== undefined ? { maxCurrentMa: sDef.maxCurrentMa } : {}),
+            ...(sDef?.nominalVoltageV !== undefined ? { nominalVoltageV: sDef.nominalVoltageV } : {})
+          };
+          netMap.set(netId, net);
+        }
+        if (!net.shieldEndpoints) net.shieldEndpoints = [];
+        net.shieldEndpoints.push({
+          partId: part.id,
+          refDes: part.refDes,
+          footprintId: part.footprintId,
+          padId,
+          ...(part.patternInstanceId ? { patternInstanceId: part.patternInstanceId } : {})
+        });
+        totalConnections++;
+      }
+    }
+  }
+
   const nets = Array.from(netMap.values()).sort((a, b) => a.id.localeCompare(b.id));
   const powerNets = nets.filter((n) => n.kind === 'power' || n.kind === 'gnd').length;
 
@@ -127,6 +169,8 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     carrierEnabled,
     nets,
     unconnectedPins,
+    ...(shieldSummary?.logicalSignals.length ? { shieldSignals: shieldSummary.logicalSignals } : {}),
+    ...(shieldSummary && shieldSummary.estimatedCurrentMa > 0 ? { shieldCurrentMa: shieldSummary.estimatedCurrentMa } : {}),
     stats: {
       totalNets: nets.length,
       totalConnections,

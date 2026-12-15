@@ -553,40 +553,14 @@
     "prewarmSketch": "#include <Wire.h>\nvoid setup() { Serial.begin(115200); Wire.begin(8, 9); }\nvoid loop() {}\n"
   },
   "mechanical": {
-    "widthMm": 27.94,
+    "widthMm": 25.4,
     "heightMm": 69,
+    "pcbThicknessMm": 1.6,
     "cornerRadiusMm": 1.5,
     "origin": "top-left",
-    "mountingHoles": [
-      {
-        "id": "MH1",
-        "xMm": 2.5,
-        "yMm": 2.5,
-        "drillMm": 2.2,
-        "plated": false
-      },
-      {
-        "id": "MH2",
-        "xMm": 25.44,
-        "yMm": 2.5,
-        "drillMm": 2.2,
-        "plated": false
-      },
-      {
-        "id": "MH3",
-        "xMm": 2.5,
-        "yMm": 66.5,
-        "drillMm": 2.2,
-        "plated": false
-      },
-      {
-        "id": "MH4",
-        "xMm": 25.44,
-        "yMm": 66.5,
-        "drillMm": 2.2,
-        "plated": false
-      }
-    ],
+    "supportsShield": true,
+    "defaultShieldTopology": "wing-carrier",
+    "mountingHoles": [],
     "headers": [
       {
         "id": "J1",
@@ -596,6 +570,8 @@
         "pitchMm": 2.54,
         "pinCount": 22,
         "orientationDeg": 90,
+        "boardConnectorKind": "male-down",
+        "matingStackHeightMm": 8.5,
         "pins": [
           "3V3_L1",
           "3V3_L2",
@@ -624,11 +600,13 @@
       {
         "id": "J3",
         "label": "Right 22-Pin Header",
-        "xMm": 26.67,
+        "xMm": 24.13,
         "yMm": 11.43,
         "pitchMm": 2.54,
         "pinCount": 22,
         "orientationDeg": 90,
+        "boardConnectorKind": "male-down",
+        "matingStackHeightMm": 8.5,
         "pins": [
           "GND_R1",
           "GPIO43",
@@ -658,12 +636,178 @@
     "keepOutZones": [
       {
         "id": "ANTENNA_KEEPOUT",
-        "reason": "2.4 GHz Wi-Fi/BLE PCB antenna — no copper pour",
-        "xMm": 4.5,
+        "reason": "2.4 GHz Wi-Fi/BLE PCB antenna — keep free of copper pours and metal",
+        "xMm": 3.7,
         "yMm": 0,
-        "widthMm": 18.94,
-        "heightMm": 8,
-        "side": "both"
+        "widthMm": 18,
+        "heightMm": 8.5,
+        "side": "both",
+        "kind": "copper",
+        "componentHeightMm": 3.5
+      },
+      {
+        "id": "USB_C_PORTS",
+        "reason": "Dual USB-C connectors (UART & Native USB) at south edge",
+        "xMm": 4.2,
+        "yMm": 61.5,
+        "widthMm": 17,
+        "heightMm": 8.5,
+        "side": "top",
+        "kind": "access",
+        "componentHeightMm": 4.5
+      },
+      {
+        "id": "RST_BOOT_BUTTONS",
+        "reason": "Onboard RST & BOOT tactile buttons",
+        "xMm": 5,
+        "yMm": 52,
+        "widthMm": 15.4,
+        "heightMm": 7,
+        "side": "top",
+        "kind": "access",
+        "componentHeightMm": 3.5
+      }
+    ],
+    "shieldPresets": [
+      {
+        "id": "wing-carrier-70x76",
+        "label": "Wing Carrier Baseboard (70 × 76 mm, 22.86 mm DevKitC-1)",
+        "topology": "wing-carrier",
+        "outlinePolygonMm": [
+          [-22.3, -2],
+          [47.7, -2],
+          [47.7, 74],
+          [-22.3, 74]
+        ],
+        "cornerRadiusMm": 2,
+        "includeHeaderIds": [
+          "J1",
+          "J3"
+        ],
+        "extraMountingHoles": [
+          {
+            "id": "CMH1",
+            "xMm": -18.3,
+            "yMm": 2,
+            "drillMm": 3.2,
+            "plated": false,
+            "keepOutDiamMm": 6.2
+          },
+          {
+            "id": "CMH2",
+            "xMm": 43.7,
+            "yMm": 2,
+            "drillMm": 3.2,
+            "plated": false,
+            "keepOutDiamMm": 6.2
+          },
+          {
+            "id": "CMH3",
+            "xMm": -18.3,
+            "yMm": 70,
+            "drillMm": 3.2,
+            "plated": false,
+            "keepOutDiamMm": 6.2
+          },
+          {
+            "id": "CMH4",
+            "xMm": 43.7,
+            "yMm": 70,
+            "drillMm": 3.2,
+            "plated": false,
+            "keepOutDiamMm": 6.2
+          }
+        ]
+      },
+      {
+        "id": "compact-carrier-35x72",
+        "label": "Compact Carrier Baseboard (35 × 72 mm)",
+        "topology": "carrier-baseboard",
+        "outlinePolygonMm": [
+          [-4.8, -1],
+          [30.2, -1],
+          [30.2, 71],
+          [-4.8, 71]
+        ],
+        "cornerRadiusMm": 2,
+        "includeHeaderIds": [
+          "J1",
+          "J3"
+        ]
+      }
+    ],
+    "baseBoardBody3d": [
+      {
+        "shape": "box",
+        "xUm": 3700,
+        "yUm": 7500,
+        "zUm": 0,
+        "widthUm": 18000,
+        "depthUm": 18000,
+        "heightUm": 3500,
+        "label": "ESP32-S3-WROOM-1 Shield Can",
+        "colorHex": "#cbd5e1"
+      },
+      {
+        "shape": "box",
+        "xUm": 4200,
+        "yUm": 61500,
+        "zUm": 0,
+        "widthUm": 17000,
+        "depthUm": 8500,
+        "heightUm": 4000,
+        "label": "Dual USB-C Ports",
+        "colorHex": "#94a3b8"
+      }
+    ],
+    "enclosureFeatures": [
+      {
+        "id": "ENC_ESP_ANTENNA",
+        "kind": "rf-keepout",
+        "accessFace": "north",
+        "xUm": 3700,
+        "yUm": 0,
+        "zUm": 0,
+        "widthUm": 18000,
+        "heightUm": 8500,
+        "clearanceUm": 1000,
+        "label": "2.4 GHz PCB Antenna"
+      },
+      {
+        "id": "ENC_ESP_USBC_USB",
+        "kind": "side-port",
+        "accessFace": "south",
+        "xUm": 4200,
+        "yUm": 69000,
+        "zUm": 0,
+        "widthUm": 9000,
+        "heightUm": 4000,
+        "clearanceUm": 600,
+        "label": "USB-C (Native USB)"
+      },
+      {
+        "id": "ENC_ESP_USBC_UART",
+        "kind": "side-port",
+        "accessFace": "south",
+        "xUm": 13500,
+        "yUm": 69000,
+        "zUm": 0,
+        "widthUm": 9000,
+        "heightUm": 4000,
+        "clearanceUm": 600,
+        "label": "USB-C (UART)"
+      },
+      {
+        "id": "ENC_ESP_BUTTONS",
+        "kind": "top-actuator",
+        "accessFace": "top",
+        "xUm": 5000,
+        "yUm": 52000,
+        "zUm": 3500,
+        "widthUm": 15400,
+        "heightUm": 7000,
+        "clearanceUm": 500,
+        "label": "RST / BOOT Buttons"
       }
     ]
   },

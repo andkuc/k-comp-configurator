@@ -41,6 +41,7 @@
     "pack:snapshot": "node scripts/pack-snapshot.mjs"
   },
   "dependencies": {
+    "clipper2-ts": "^3.0.0",
     "esptool-js": "^0.5.0"
   },
   "devDependencies": {

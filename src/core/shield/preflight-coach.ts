@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Didactic Pre-Flight Coach Orchestrator (Combines ERC, DRC, IPC-2221, Ratsnest, Copper Pours & 3D Assembly)
+import type { BoardProfile, FabProfileId, MechanicalAssemblyIR, ShieldDocument } from '../../types';
+import { buildMechanicalAssemblyIR } from './assembly-ir';
+import { computeShieldCopperPours, type ComputedCopperPourReport } from './copper-pour';
+import { analyzeIpc2221Traces, type Ipc2221Report } from './drc/ipc2221';
+import { runShieldDrc } from './drc/drc';
+import { runShieldErc } from './drc/erc';
+import type { ShieldDiagnosticIssue } from './drc/types';
+import { computeShieldConnectivity, type ConnectivityReport } from './routing/connectivity';
+
+export type PreflightStatus = 'ready' | 'warnings' | 'blocked';
+
+export interface PreflightCoachReport {
+  readonly status: PreflightStatus;
+  readonly profileId: FabProfileId;
+  readonly errorCount: number;
+  readonly warningCount: number;
+  readonly infoCount: number;
+  readonly issues: ReadonlyArray<ShieldDiagnosticIssue>;
+  readonly connectivity: ConnectivityReport;
+  readonly ipc2221: Ipc2221Report;
+  readonly pours: ComputedCopperPourReport;
+  readonly assembly: MechanicalAssemblyIR;
+  readonly coachSummary: string;
+}
+
+export interface PreflightOptions {
+  readonly assembly?: MechanicalAssemblyIR | null;
+  readonly pours?: ComputedCopperPourReport | null;
+}
+
+/**
+ * Runs the complete DOM-free Shield PCB verification pipeline and translates raw CAD checks
+ * into prioritized, plain-language student guidance with 1-click fixes.
+ */
+export function runShieldPreflightCheck(
+  doc: ShieldDocument,
+  board: BoardProfile,
+  opts?: PreflightOptions
+): PreflightCoachReport {
+  const assembly = opts?.assembly ?? buildMechanicalAssemblyIR(board, doc);
+  const pours = opts?.pours ?? computeShieldCopperPours(doc, board);
+  const connectivity = computeShieldConnectivity(doc, pours.islands);
+  const ercIssues = runShieldErc(doc, connectivity);
+  const drcIssues = runShieldDrc(doc, board);
+  const ipc2221 = analyzeIpc2221Traces(doc, 10);
+
+  const mechIssues: ShieldDiagnosticIssue[] = assembly.collisions.map((c, idx) => ({
+    id: `mech_col_${idx}_${c.bodyAId}`,
+    code: 'MECH_3D_COLLISION',
+    category: 'mechanics',
+    severity: c.severity,
+    title: '3D mechanical clearance collision',
+    explanation: c.message,
+    partId: c.bodyAId,
+    fix: {
+      kind: 'switch-view-stackup',
+      label: 'Inspect in 2.5D Stack-Up'
+    }
+  }));
+
+  const severityOrder: Readonly<Record<ShieldDiagnosticIssue['severity'], number>> = {
+    error: 0,
+    warning: 1,
+    info: 2
+  };
+
+  const issues = [...ercIssues, ...drcIssues, ...ipc2221.issues, ...mechIssues].sort(
+    (a, b) => severityOrder[a.severity] - severityOrder[b.severity]
+  );
+
+  const errorCount = issues.filter((i) => i.severity === 'error').length;
+  const warningCount = issues.filter((i) => i.severity === 'warning').length;
+  const infoCount = issues.filter((i) => i.severity === 'info').length;
+
+  const status: PreflightStatus =
+    errorCount > 0 ? 'blocked' : (warningCount > 0 ? 'warnings' : 'ready');
+
+  const profileLabel = doc.rules.profileId === 'lab-cnc-mill' ? 'Lab CNC Mill' : 'Fab 2-Layer';
+  let coachSummary: string;
+  if (status === 'ready') {
+    coachSummary =
+      connectivity.totalRoutableNets === 0
+        ? `Board outline & ${profileLabel} rules ready. Add a Circuit Pattern or module to start routing.`
+        : `Ready for ${profileLabel}: ${connectivity.routedNetCount}/${connectivity.totalRoutableNets} nets routed, 0 DRC/ERC errors, IPC-2221 OK.`;
+  } else if (status === 'warnings') {
+    coachSummary = `${warningCount} warning(s) to review for ${profileLabel} (${connectivity.routedNetCount}/${connectivity.totalRoutableNets} nets routed).`;
+  } else {
+    coachSummary = `${errorCount} blocking issue(s) found for ${profileLabel} — use 1-click fixes or resolve open airwires before export.`;
+  }
+
+  return {
+    status,
+    profileId: doc.rules.profileId,
+    errorCount,
+    warningCount,
+    infoCount,
+    issues,
+    connectivity,
+    ipc2221,
+    pours,
+    assembly,
+    coachSummary
+  };
+}

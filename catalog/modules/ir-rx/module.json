@@ -70,5 +70,28 @@
       114,
       126
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 11,
+      "heightMm": 18,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 10
+    },
+    "enclosureFeatures": [
+      {
+        "id": "ir_win",
+        "kind": "sensor-exposure",
+        "accessFace": "top",
+        "xUm": -3500,
+        "yUm": -3500,
+        "zUm": 10000,
+        "widthUm": 7000,
+        "heightUm": 7000,
+        "clearanceUm": 500,
+        "label": "IR Receiver"
+      }
+    ]
   }
 }

@@ -1,0 +1,334 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Canonical DOM-Free Contracts for 2-Layer Plug-In Shield PCB Editor (kcomp-shield/1) & 3D Assembly IR (kcomp-assembly/1)
+import type {
+  Body3dPrimitive,
+  EnclosureFeatureHint,
+  IntUm,
+  ShieldMountingTopology
+} from './mechanical';
+
+export const SHIELD_SCHEMA_ID = 'kcomp-shield/1' as const;
+export const FOOTPRINT_SCHEMA_ID = 'kcomp-footprint/1' as const;
+export const ASSEMBLY_IR_SCHEMA_ID = 'kcomp-assembly/1' as const;
+
+export type CopperLayerId = 'F.Cu' | 'B.Cu';
+export type MountingSide = 'top' | 'bottom';
+export type PadShape = 'circle' | 'rect' | 'roundrect' | 'oval';
+export type PadKind = 'tht' | 'smd' | 'npth';
+export type FabProfileId = 'fab-standard-2layer' | 'lab-cnc-mill' | 'custom';
+
+export type PadElectricalRole =
+  | 'passive'
+  | 'anode'
+  | 'cathode'
+  | 'gate'
+  | 'drain'
+  | 'source'
+  | 'base'
+  | 'collector'
+  | 'emitter'
+  | 'vcc'
+  | 'gnd'
+  | 'in'
+  | 'out'
+  | 'io'
+  | 'wiper'
+  | 'nc'
+  | 'mech';
+
+export type ElectricalModelKind =
+  | 'resistor'
+  | 'capacitor'
+  | 'inductor'
+  | 'potentiometer'
+  | 'led'
+  | 'diode'
+  | 'zener'
+  | 'nmos'
+  | 'pmos'
+  | 'npn'
+  | 'pnp'
+  | 'switch-momentary'
+  | 'switch-spdt'
+  | 'buzzer'
+  | 'connector'
+  | 'ic-generic'
+  | 'testpoint'
+  | 'mechanical';
+
+export interface PointUm {
+  readonly xUm: IntUm;
+  readonly yUm: IntUm;
+}
+
+export interface FootprintPadDef {
+  readonly id: string;
+  readonly name?: string;
+  readonly kind: PadKind;
+  readonly shape: PadShape;
+  readonly xUm: IntUm;
+  readonly yUm: IntUm;
+  readonly widthUm: IntUm;
+  readonly heightUm: IntUm;
+  readonly drillUm?: IntUm;
+  readonly slotLengthUm?: IntUm;
+  readonly cornerRatio?: number;
+  readonly layers: ReadonlyArray<CopperLayerId>;
+  readonly pin1?: boolean;
+  readonly electricalRole?: PadElectricalRole;
+}
+
+export type FootprintSilkPrimitive =
+  | { readonly kind: 'line'; readonly x1Um: IntUm; readonly y1Um: IntUm; readonly x2Um: IntUm; readonly y2Um: IntUm; readonly widthUm?: IntUm }
+  | { readonly kind: 'rect'; readonly xUm: IntUm; readonly yUm: IntUm; readonly widthUm: IntUm; readonly heightUm: IntUm; readonly widthStrokeUm?: IntUm }
+  | { readonly kind: 'circle'; readonly cxUm: IntUm; readonly cyUm: IntUm; readonly rUm: IntUm; readonly widthStrokeUm?: IntUm };
+
+export interface FootprintElectricalDefaults {
+  readonly modelKind: ElectricalModelKind;
+  readonly polarized?: boolean;
+  readonly defaultValueLabel?: string;
+  readonly defaults?: Readonly<Record<string, number | string | boolean>>;
+}
+
+export interface FootprintDef {
+  readonly schema: typeof FOOTPRINT_SCHEMA_ID;
+  readonly id: string;
+  readonly name: string;
+  readonly category: 'passive' | 'semiconductor' | 'ic' | 'electromech' | 'connector' | 'mechanical';
+  readonly mountType: 'tht' | 'smd' | 'mechanical';
+  readonly refPrefix: string;
+  readonly minSkillLevel?: 'beginner' | 'intermediate' | 'professional';
+  readonly pads: ReadonlyArray<FootprintPadDef>;
+  readonly courtyardUm: { readonly xUm: IntUm; readonly yUm: IntUm; readonly widthUm: IntUm; readonly heightUm: IntUm };
+  readonly silkscreen: ReadonlyArray<FootprintSilkPrimitive>;
+  readonly electrical: FootprintElectricalDefaults;
+  readonly body3d: ReadonlyArray<Body3dPrimitive>;
+  readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
+}
+
+export interface ShieldDesignRules {
+  readonly profileId: FabProfileId;
+  readonly minTraceWidthUm: IntUm;
+  readonly defaultTraceWidthUm: IntUm;
+  readonly powerTraceWidthUm: IntUm;
+  readonly minClearanceUm: IntUm;
+  readonly minEdgeClearanceUm: IntUm;
+  readonly minViaDrillUm: IntUm;
+  readonly minViaDiameterUm: IntUm;
+  readonly minAnnularRingUm: IntUm;
+  readonly minDrillToDrillUm: IntUm;
+  readonly copperWeightOz: 1 | 2;
+}
+
+export interface ShieldBoardOutline {
+  readonly presetId: string;
+  readonly topology: ShieldMountingTopology;
+  readonly thicknessUm: IntUm;
+  readonly cornerRadiusUm: IntUm;
+  readonly polygon: ReadonlyArray<PointUm>;
+  readonly cutouts: ReadonlyArray<{
+    readonly id: string;
+    readonly reason?: string;
+    readonly polygon: ReadonlyArray<PointUm>;
+  }>;
+}
+
+export interface PlacedShieldPart {
+  readonly id: string;
+  readonly refDes: string;
+  readonly footprintId: string;
+  readonly valueLabel: string;
+  readonly xUm: IntUm;
+  readonly yUm: IntUm;
+  readonly rotationDeg: number;
+  readonly side: MountingSide;
+  readonly locked?: boolean;
+  readonly role?: 'base-header' | 'mounting-hole' | 'module-bridge' | 'discrete' | 'testpoint';
+  readonly baseHeaderId?: string;
+  readonly sourceModuleCompId?: string;
+  readonly patternInstanceId?: string;
+  readonly padNets: Readonly<Record<string, string>>;
+  readonly electricalParams?: Readonly<Record<string, number | string | boolean>>;
+}
+
+export interface CircuitPatternInstance {
+  readonly id: string;
+  readonly patternId: string;
+  readonly label: string;
+  readonly boundBoardPins: Readonly<Record<string, string>>;
+  readonly params: Readonly<Record<string, number | string | boolean>>;
+  readonly partIds: ReadonlyArray<string>;
+}
+
+export interface ShieldNetDef {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: 'power' | 'gnd' | 'i2c' | 'uart' | 'reset' | 'signal';
+  readonly scope: 'board' | 'shield-internal';
+  readonly boardPinIds: ReadonlyArray<string>;
+  readonly maxCurrentMa?: number;
+  readonly nominalVoltageV?: number;
+  readonly traceWidthOverrideUm?: IntUm;
+}
+
+export interface ShieldTraceSegment {
+  readonly id: string;
+  readonly netId: string;
+  readonly layer: CopperLayerId;
+  readonly x1Um: IntUm;
+  readonly y1Um: IntUm;
+  readonly x2Um: IntUm;
+  readonly y2Um: IntUm;
+  readonly widthUm: IntUm;
+}
+
+export interface ShieldVia {
+  readonly id: string;
+  readonly netId: string;
+  readonly xUm: IntUm;
+  readonly yUm: IntUm;
+  readonly drillUm: IntUm;
+  readonly diameterUm: IntUm;
+}
+
+export interface ShieldCopperZone {
+  readonly id: string;
+  readonly netId: string;
+  readonly layer: CopperLayerId;
+  readonly priority: number;
+  readonly clearanceUm: IntUm;
+  readonly thermalRelief: boolean;
+  readonly thermalSpokeWidthUm: IntUm;
+  readonly thermalGapUm: IntUm;
+  readonly removeDeadCopper: boolean;
+  readonly polygon: ReadonlyArray<PointUm>;
+}
+
+export interface ShieldGraphicItem {
+  readonly id: string;
+  readonly layer: 'F.SilkS' | 'B.SilkS';
+  readonly kind: 'text' | 'qr-project' | 'line' | 'rect';
+  readonly xUm: IntUm;
+  readonly yUm: IntUm;
+  readonly rotationDeg?: number;
+  readonly text?: string;
+  readonly heightUm?: IntUm;
+  readonly strokeWidthUm?: IntUm;
+  readonly sizeUm?: IntUm;
+}
+
+export interface ShieldDocument {
+  readonly schema: typeof SHIELD_SCHEMA_ID;
+  readonly boardId: string;
+  readonly rules: ShieldDesignRules;
+  readonly outline: ShieldBoardOutline;
+  readonly nets: ReadonlyArray<ShieldNetDef>;
+  readonly parts: ReadonlyArray<PlacedShieldPart>;
+  readonly patterns: ReadonlyArray<CircuitPatternInstance>;
+  readonly traces: ReadonlyArray<ShieldTraceSegment>;
+  readonly vias: ReadonlyArray<ShieldVia>;
+  readonly zones: ReadonlyArray<ShieldCopperZone>;
+  readonly graphics: ReadonlyArray<ShieldGraphicItem>;
+}
+
+export type ShieldLogicalSignalKind =
+  | 'digital-input'
+  | 'digital-output'
+  | 'pwm-output'
+  | 'pwm-power-stage'
+  | 'analog-input'
+  | 'scaled-analog-input'
+  | 'i2c-bus-tap'
+  | 'uart-bus-tap'
+  | 'power-input';
+
+export interface ShieldLogicalSignal {
+  readonly id: string;
+  readonly label: string;
+  readonly boardPinId: string;
+  readonly kind: ShieldLogicalSignalKind;
+  readonly activeLow?: boolean;
+  readonly pullMode?: 'none' | 'internal-pullup' | 'external-pullup' | 'external-pulldown';
+  readonly dividerRatio?: number;
+  readonly unit?: string;
+  readonly maxInputV?: number;
+  readonly inductiveLoad?: boolean;
+  readonly estimatedCurrentMa: number;
+  readonly sourcePatternId?: string;
+  readonly partIds: ReadonlyArray<string>;
+}
+
+export interface ShieldSummary {
+  readonly boardId: string;
+  readonly partCount: number;
+  readonly discretePartCount: number;
+  readonly traceCount: number;
+  readonly viaCount: number;
+  readonly internalNetCount: number;
+  readonly claimedBoardPinIds: ReadonlyArray<string>;
+  readonly logicalSignals: ReadonlyArray<ShieldLogicalSignal>;
+  readonly estimatedCurrentMa: number;
+}
+
+export interface Aabb3dUm {
+  readonly minX: IntUm;
+  readonly minY: IntUm;
+  readonly minZ: IntUm;
+  readonly maxX: IntUm;
+  readonly maxY: IntUm;
+  readonly maxZ: IntUm;
+}
+
+export interface AssemblyBoardLayer {
+  readonly id: 'base-board' | 'shield-pcb';
+  readonly zBottomUm: IntUm;
+  readonly thicknessUm: IntUm;
+  readonly cornerRadiusUm: IntUm;
+  readonly outlinePolygon: ReadonlyArray<PointUm>;
+  readonly cutouts: ReadonlyArray<ReadonlyArray<PointUm>>;
+  readonly mountingHoles: ReadonlyArray<{
+    readonly id: string;
+    readonly xUm: IntUm;
+    readonly yUm: IntUm;
+    readonly drillUm: IntUm;
+    readonly keepOutDiamUm: IntUm;
+  }>;
+}
+
+export interface AssemblySolidBody {
+  readonly id: string;
+  readonly owner: 'base-board' | 'shield-part' | 'shield-module';
+  readonly refDes?: string;
+  readonly label: string;
+  readonly colorHex?: string;
+  readonly primitives: ReadonlyArray<Body3dPrimitive>;
+  readonly aabbUm: Aabb3dUm;
+}
+
+export interface AssemblyCollisionIssue {
+  readonly severity: 'error' | 'warning';
+  readonly bodyAId: string;
+  readonly bodyBId: string;
+  readonly overlapVolumeUm3: number;
+  readonly message: string;
+}
+
+export interface WorldEnclosureFeature extends EnclosureFeatureHint {
+  readonly ownerId: string;
+  readonly worldXUm: IntUm;
+  readonly worldYUm: IntUm;
+  readonly worldZUm: IntUm;
+}
+
+export interface MechanicalAssemblyIR {
+  readonly schema: typeof ASSEMBLY_IR_SCHEMA_ID;
+  readonly boardId: string;
+  readonly topology: ShieldMountingTopology;
+  readonly stackHeightUm: IntUm;
+  readonly layers: ReadonlyArray<AssemblyBoardLayer>;
+  readonly bodies: ReadonlyArray<AssemblySolidBody>;
+  readonly enclosureFeatures: ReadonlyArray<WorldEnclosureFeature>;
+  readonly overallBoundsUm: Aabb3dUm;
+  readonly collisions: ReadonlyArray<AssemblyCollisionIssue>;
+}

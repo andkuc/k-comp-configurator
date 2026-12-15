@@ -12,6 +12,7 @@ import {
   type ComponentDef,
   type DipSwitchState,
   type PatternEvalContext,
+  type ShieldLogicalSignal,
   type SketchLine,
   type UartAssignment
 } from '../../types';
@@ -33,6 +34,7 @@ export interface HardwareSnapshot {
   readonly uartAssignments: Readonly<Record<string, UartAssignment>>;
   readonly componentDefs: ReadonlyMap<string, ComponentDef>;
   readonly activeCountsByCompId: ReadonlyMap<string, number>;
+  readonly shieldSignals?: ReadonlyArray<ShieldLogicalSignal>;
 }
 
 export interface SketchContext {

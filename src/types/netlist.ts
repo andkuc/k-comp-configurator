@@ -2,7 +2,19 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure, DOM-free Electrical Netlist Schema (shared foundation for Workbench, Codegen, Blockly & 2-Layer Shield PCB Editor)
 
+import type { ShieldLogicalSignal } from './shield';
+
 export type ElectricalNetKind = 'power' | 'gnd' | 'i2c' | 'uart' | 'reset' | 'signal';
+export type ElectricalNetScope = 'board' | 'shield-internal';
+
+export interface ShieldNetEndpoint {
+  partId: string;
+  refDes: string;
+  footprintId: string;
+  padId: string;
+  electricalRole?: string;
+  patternInstanceId?: string;
+}
 
 export interface NetlistEndpoint {
   instanceId: string;
@@ -18,11 +30,15 @@ export interface ElectricalNet {
   id: string;
   label: string;
   kind: ElectricalNetKind;
+  scope?: ElectricalNetScope;
   boardPinIds: string[];
   endpoints: NetlistEndpoint[];
+  shieldEndpoints?: ShieldNetEndpoint[];
   usesBreadboard: boolean;
   uartKind?: 'hw' | 'sw';
   uartChannel?: number;
+  maxCurrentMa?: number;
+  nominalVoltageV?: number;
 }
 
 export interface UnconnectedPinRef {
@@ -38,6 +54,8 @@ export interface ElectricalNetlist {
   carrierEnabled: boolean;
   nets: ElectricalNet[];
   unconnectedPins: UnconnectedPinRef[];
+  shieldSignals?: ReadonlyArray<ShieldLogicalSignal>;
+  shieldCurrentMa?: number;
   stats: {
     totalNets: number;
     totalConnections: number;

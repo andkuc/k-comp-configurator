@@ -137,5 +137,21 @@
       150,
       174
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "socketFootprintId": "I2C_Socket_4P_2.54mm",
+    "padPinMap": {
+      "VIN": "1",
+      "GND": "2",
+      "SCL": "3",
+      "SDA": "4"
+    },
+    "physicalMm": {
+      "widthMm": 13,
+      "heightMm": 18,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.5
+    }
   }
 }

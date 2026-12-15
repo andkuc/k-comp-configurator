@@ -122,9 +122,11 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
     actuators.push(act);
   };
 
-  // 1. Onboard peripherals (declarative selftestRole + I2C address)
+  // 1. Onboard peripherals (declarative selftestRole + I2C address; skip pins whose DIP was forced OFF by external/Shield)
+  const forcedOffDipIds = new Set(dipStates.filter((d) => d.forcedOff).map((d) => d.id));
   for (const ob of board.onboardPeripherals) {
     if (!onboard[ob.id]) continue;
+    if (ob.dip != null && forcedOffDipIds.has(ob.dip)) continue;
     const obAddr = parseHexAddr(ob.i2cAddr);
     if (obAddr !== null) {
       expectedI2c.push({
@@ -212,6 +214,29 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
           source: 'external'
         });
       }
+    }
+  }
+
+  // 2b. Discrete Plug-In Shield logical signals (buttons, LEDs, MOSFET power stages & scaled ADCs)
+  for (const sig of netlist.shieldSignals || []) {
+    if (sig.kind === 'i2c-bus-tap' || sig.kind === 'power-input') continue;
+    const expr = boardPinToMcuExpr(sig.boardPinId, board);
+    if (!expr) continue;
+    if (sig.kind === 'digital-output') {
+      pushActuator({ boardPinId: sig.boardPinId, mcuPinExpr: expr, label: `Shield ${sig.label}`, kind: 'led', source: 'external' });
+    } else if (sig.kind === 'pwm-output' || sig.kind === 'pwm-power-stage') {
+      pushActuator({ boardPinId: sig.boardPinId, mcuPinExpr: expr, label: `Shield ${sig.label}`, kind: 'pwm', source: 'external' });
+    } else if (sig.kind === 'scaled-analog-input' || sig.kind === 'analog-input') {
+      const scaleTag = sig.dividerRatio ? ` (×${sig.dividerRatio.toFixed(2)})` : '';
+      pushInputPin({ boardPinId: sig.boardPinId, mcuPinExpr: expr, label: `Shield ${sig.label}${scaleTag}`, mode: 'analog', source: 'external' });
+    } else if (sig.kind === 'digital-input') {
+      pushInputPin({
+        boardPinId: sig.boardPinId,
+        mcuPinExpr: expr,
+        label: `Shield ${sig.label}`,
+        mode: sig.pullMode === 'internal-pullup' ? 'digital-pullup' : 'digital-in',
+        source: 'external'
+      });
     }
   }
 

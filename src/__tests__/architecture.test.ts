@@ -267,7 +267,7 @@ describe('Layered Architecture Boundaries & Acyclic Module Graph (v0.3.3)', () =
       expect(code, `Legacy window global found in ${rel}`).not.toMatch(/window\.(?:KCOMP_|__KCOMP_)/);
 
       const specs: string[] = [];
-      const re = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+      const re = /(?:^|\r?\n)\s*(?:import|export)\s+(?:type\s+)?(?:[^;'"]*?\bfrom\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
       let m: RegExpExecArray | null;
       while ((m = re.exec(code)) !== null) {
         const s = m[1] || m[2];

@@ -395,39 +395,83 @@
   "mechanical": {
     "widthMm": 53.6,
     "heightMm": 49.5,
+    "pcbThicknessMm": 1.6,
     "cornerRadiusMm": 4,
     "origin": "top-left",
+    "supportsShield": false,
     "mountingHoles": [
       {
         "id": "MH1",
         "xMm": 3.3,
         "yMm": 3.3,
         "drillMm": 2.5,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 5
       },
       {
         "id": "MH2",
         "xMm": 49.9,
         "yMm": 3.3,
         "drillMm": 2.5,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 5
       },
       {
         "id": "MH3",
         "xMm": 3.3,
         "yMm": 46.9,
         "drillMm": 2.5,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 5
       },
       {
         "id": "MH4",
         "xMm": 50.9,
         "yMm": 46.9,
         "drillMm": 2.5,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 5
       }
     ],
-    "headers": []
+    "headers": [],
+    "enclosureFeatures": [
+      {
+        "id": "ENC_TAB_OLED",
+        "kind": "top-window",
+        "accessFace": "top",
+        "xUm": 14800,
+        "yUm": 10000,
+        "zUm": 6000,
+        "widthUm": 24000,
+        "heightUm": 24000,
+        "clearanceUm": 500,
+        "label": "OLED 0.96\""
+      },
+      {
+        "id": "ENC_TAB_BUTTONS",
+        "kind": "top-actuator",
+        "accessFace": "top",
+        "xUm": 7000,
+        "yUm": 36000,
+        "zUm": 5000,
+        "widthUm": 39600,
+        "heightUm": 7000,
+        "clearanceUm": 500,
+        "label": "3× Arcade Buttons"
+      },
+      {
+        "id": "ENC_TAB_BUZZER",
+        "kind": "acoustic",
+        "accessFace": "top",
+        "xUm": 38500,
+        "yUm": 9000,
+        "zUm": 7000,
+        "widthUm": 12000,
+        "heightUm": 12000,
+        "clearanceUm": 400,
+        "label": "Passive Buzzer"
+      }
+    ]
   },
   "pins": {
     "PB0": {

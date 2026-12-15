@@ -125,5 +125,28 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "cable-breakout",
+    "physicalMm": {
+      "widthMm": 45,
+      "heightMm": 20,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 15.5
+    },
+    "enclosureFeatures": [
+      {
+        "id": "us_transducers",
+        "kind": "sensor-exposure",
+        "accessFace": "north",
+        "xUm": -21000,
+        "yUm": -9000,
+        "zUm": 0,
+        "widthUm": 42000,
+        "heightUm": 18000,
+        "clearanceUm": 800,
+        "label": "HC-SR04"
+      }
+    ]
   }
 }

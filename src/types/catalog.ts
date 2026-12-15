@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+import type { EnclosureFeatureHint } from './mechanical';
+
 export interface OnboardCodeSnippet {
   includes?: string[];
   defines?: string[];
@@ -105,6 +107,22 @@ export interface ModuleGuideDoc {
   readonly principleSections: ReadonlyArray<ModuleGuideSection>;
 }
 
+export type ModuleShieldBridgeMode = 'socket-on-shield' | 'cable-breakout' | 'replace-with-discrete';
+
+export interface ModuleShieldBridgeSpec {
+  readonly defaultMode: ModuleShieldBridgeMode;
+  readonly socketFootprintId?: string;
+  readonly padPinMap?: Readonly<Record<string, string>>;
+  readonly discretePatternId?: string;
+  readonly physicalMm?: {
+    readonly widthMm: number;
+    readonly heightMm: number;
+    readonly thicknessMm: number;
+    readonly maxHeightMm: number;
+  };
+  readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
+}
+
 export interface ModuleJsonSpec {
   $schema?: string;
   schema: typeof MODULE_SCHEMA_ID;
@@ -132,6 +150,7 @@ export interface ModuleJsonSpec {
   pinAnchors: Record<string, [number, number]>;
   code?: ComponentCodeSpec;
   portableApi?: LibraryApiEntry;
+  shieldBridge?: ModuleShieldBridgeSpec;
 }
 
 export interface ComponentDef {
@@ -163,6 +182,7 @@ export interface ComponentDef {
   pins: ComponentPinSpec[];
   code?: ComponentCodeSpec;
   portableApi?: LibraryApiEntry;
+  shieldBridge?: ModuleShieldBridgeSpec;
   /** Resolved SVG asset URL from catalog/modules/<id>/module.svg (?url). */
   svgFile: string;
   viewBox?: [number, number] | number[];

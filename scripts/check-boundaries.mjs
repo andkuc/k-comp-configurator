@@ -180,6 +180,27 @@ for (const file of files) {
     if (forbidden && forbidden.has(targetLayer)) {
       errors.push(`[BOUNDARY] Layer "${layer}" (${rel}) must not import layer "${targetLayer}" (${targetRel})`);
     }
+
+    // Lazy-Isolation Guard: keep heavy Shield PCB engine strictly out of the always-loaded Hardware Workbench bundle
+    if (
+      layer !== 'test' &&
+      targetRel.startsWith('src/core/shield/') &&
+      !rel.startsWith('src/core/shield/') &&
+      !rel.startsWith('src/workspaces/views/shield/')
+    ) {
+      errors.push(
+        `[LAZY-BOUNDARY] "${rel}" must not import lazy Shield PCB core "${targetRel}" (use src/types/shield.ts or src/core/shield-summary.ts)`
+      );
+    }
+  }
+  if (
+    layer !== 'test' &&
+    !rel.startsWith('src/core/shield/') &&
+    /(?:from\s+|import\s*\(\s*)['"]clipper2-ts(?:\/[^'"]*)?['"]/.test(stripComments(code))
+  ) {
+    errors.push(
+      `[LAZY-BOUNDARY] "${rel}" must not import "clipper2-ts" outside src/core/shield/ (keep 0 KB overhead in Hardware Workbench)`
+    );
   }
   if (layer !== 'test') {
     graph.set(rel, targets);

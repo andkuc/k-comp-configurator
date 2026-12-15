@@ -21,7 +21,7 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     labelKey: 'ws.program',
     titleKey: 'ws.programTitle',
     status: 'preview',
-    targetVersion: 'v0.5'
+    targetVersion: 'v0.6'
   },
   {
     id: 'device',
@@ -36,7 +36,7 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     labelKey: 'ws.shield',
     titleKey: 'ws.shieldTitle',
     status: 'preview',
-    targetVersion: 'v0.6'
+    targetVersion: 'v0.5'
   }
 ];
 

@@ -4,6 +4,7 @@
 import { APP_VERSION } from '../constants';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, UartAssignment } from '../../types';
 import { emitPythonPatterns } from './patterns/python';
+import { emitMicroPythonShieldSignals } from './shield-emitter';
 import { highlightPythonCode } from './python-highlighter';
 import { attachHostConsoleHwId, makeLine, type CodeEmitter, type SketchContext, type SketchLine, type SketchModel } from './types';
 
@@ -230,6 +231,8 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
       hwLoopHints.push(makeLine(`# TODO: Poll or drive ${def.name}`, null, hwId));
     }
   }
+
+  emitMicroPythonShieldSignals({ machineImports, constants, hwObjects, hwLoopHints }, board, hardware.shieldSignals || []);
 
   // I2C startup bus scan & device presence check
   if (expectedI2c.length > 0) {

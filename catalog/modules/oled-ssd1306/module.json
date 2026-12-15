@@ -124,5 +124,35 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "socketFootprintId": "I2C_Socket_4P_2.54mm",
+    "padPinMap": {
+      "VCC": "1",
+      "GND": "2",
+      "SCL": "3",
+      "SDA": "4"
+    },
+    "physicalMm": {
+      "widthMm": 27,
+      "heightMm": 27,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 12.5
+    },
+    "enclosureFeatures": [
+      {
+        "id": "oled_win",
+        "kind": "top-window",
+        "accessFace": "top",
+        "xUm": -12000,
+        "yUm": -8000,
+        "zUm": 12500,
+        "widthUm": 24000,
+        "heightUm": 16000,
+        "clearanceUm": 500,
+        "label": "OLED 0.96\""
+      }
+    ]
   }
 }

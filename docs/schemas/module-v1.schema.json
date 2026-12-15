@@ -165,6 +165,38 @@
     "portableApi": {
       "$ref": "#/$defs/portableApiSpec",
       "description": "Optional portable/fallback API reference ONLY for non-pack modules (forbidden when covered by a registered DriverPack)."
+    },
+    "shieldBridge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["defaultMode"],
+      "properties": {
+        "defaultMode": {
+          "enum": ["socket-on-shield", "cable-breakout", "replace-with-discrete"]
+        },
+        "socketFootprintId": { "type": "string", "minLength": 1 },
+        "padPinMap": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "discretePatternId": { "type": "string", "minLength": 1 },
+        "physicalMm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["widthMm", "heightMm", "thicknessMm", "maxHeightMm"],
+          "properties": {
+            "widthMm": { "type": "number", "exclusiveMinimum": 0 },
+            "heightMm": { "type": "number", "exclusiveMinimum": 0 },
+            "thicknessMm": { "type": "number", "exclusiveMinimum": 0 },
+            "maxHeightMm": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "enclosureFeatures": {
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      },
+      "description": "Optional Shield PCB graduation metadata (socket/breakout envelope, discrete pattern replacement, 3D enclosure hints)."
     }
   },
   "$defs": {

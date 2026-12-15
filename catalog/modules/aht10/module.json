@@ -68,5 +68,35 @@
       119,
       150
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "socketFootprintId": "I2C_Socket_4P_2.54mm",
+    "padPinMap": {
+      "VIN": "1",
+      "GND": "2",
+      "SCL": "3",
+      "SDA": "4"
+    },
+    "physicalMm": {
+      "widthMm": 10.5,
+      "heightMm": 15.2,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.5
+    },
+    "enclosureFeatures": [
+      {
+        "id": "hum_vent",
+        "kind": "sensor-exposure",
+        "accessFace": "top",
+        "xUm": -4000,
+        "yUm": -4000,
+        "zUm": 11500,
+        "widthUm": 8000,
+        "heightUm": 8000,
+        "clearanceUm": 500,
+        "label": "AHT10 Vent"
+      }
+    ]
   }
 }

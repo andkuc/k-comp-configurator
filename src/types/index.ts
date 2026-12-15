@@ -9,3 +9,4 @@ export * from './patterns';
 export * from './i18n';
 export * from './state';
 export * from './netlist';
+export * from './shield';

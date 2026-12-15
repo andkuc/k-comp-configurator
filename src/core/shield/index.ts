@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Lazy-Loaded Headless Shield PCB Domain Core Barrel (100% DOM-Free)
+export * from './design-rules';
+export * from './footprints-data';
+export * from './footprints';
+export * from './model';
+export * from './commands';
+export * from './commands-routing';
+export * from './spatial-grid';
+export * from './assembly-ir';
+export * from './patterns/e24';
+export * from './patterns/defs';
+export * from './breadboard-bridge';
+export * from './routing/geom';
+export * from './routing/connectivity';
+export * from './routing/router45';
+export * from './routing/astar-assist';
+export * from './copper-pour';
+export * from './drc/types';
+export * from './drc/ipc2221';
+export * from './drc/erc';
+export * from './drc/drc';
+export * from './preflight-coach';
+export * from './export/coords';
+export * from './export/gerber';
+export * from './export/excellon';
+export * from './export/bom-cpl';
+export * from './export/ibom';
+export * from './export/cnc-svg';
+export * from './export/paper-template';
+export * from './export/zip';
+export * from './export/qr-silkscreen';
+export * from './export/kicad-pcb';
+export * from './dc-solver';
+export * from './auto-schematic';

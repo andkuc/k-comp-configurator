@@ -9,6 +9,7 @@ const SOURCE_HASH_RE = /^[0-9a-f]{8}$/;
 const VALID_RAILS = new Set(['3V3', '5V']);
 const VALID_PIN_TIERS = new Set(['required', 'optional', 'config', 'unused']);
 const VALID_FLOW_DIRS = new Set(['in', 'out', 'bi']);
+const VALID_SHIELD_BRIDGE_MODES = new Set(['socket-on-shield', 'cable-breakout', 'replace-with-discrete']);
 const FORBIDDEN_TERM_RE = /\b(?:Arduino|SPI)\b/i;
 const RAW_HTML_TAG_RE = /<\s*(?:script|iframe|object|embed|svg|style|filter|div|span|table|p|ul|ol|li|h[1-6])\b|javascript\s*:|\bon[a-z]+\s*=/i;
 
@@ -114,6 +115,27 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
   for (const retired of ['svgFile', 'studentInfo', 'warnings', 'docUrl', 'friendlyName', 'subtitle', 'maxReason', 'shortWarn', 'protoNote']) {
     if (retired in input) {
       errors.push(`${retired}: retired field must not appear in module.json (belongs in module.svg or guide.<lang>.md)`);
+    }
+  }
+
+  if (input.shieldBridge !== undefined) {
+    if (!isRecord(input.shieldBridge)) {
+      errors.push('shieldBridge: must be an object');
+    } else {
+      if (typeof input.shieldBridge.defaultMode !== 'string' || !VALID_SHIELD_BRIDGE_MODES.has(input.shieldBridge.defaultMode)) {
+        errors.push('shieldBridge.defaultMode: must be socket-on-shield | cable-breakout | replace-with-discrete');
+      }
+      if (input.shieldBridge.physicalMm !== undefined) {
+        const pm = input.shieldBridge.physicalMm;
+        if (
+          !isRecord(pm) ||
+          !['widthMm', 'heightMm', 'thicknessMm', 'maxHeightMm'].every(
+            (k) => typeof pm[k] === 'number' && Number.isFinite(pm[k] as number) && (pm[k] as number) > 0
+          )
+        ) {
+          errors.push('shieldBridge.physicalMm: positive widthMm, heightMm, thicknessMm, maxHeightMm required');
+        }
+      }
     }
   }
 

@@ -106,5 +106,15 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "socketFootprintId": "Pot_Trimmer_RM2.54",
+    "physicalMm": {
+      "widthMm": 14,
+      "heightMm": 22,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 15
+    }
   }
 }

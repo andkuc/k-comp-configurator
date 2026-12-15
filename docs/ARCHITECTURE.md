@@ -5,6 +5,7 @@ This guide explains how **K-Comp Configurator** is organized today so maintainer
 > **Related Maintenance Docs:**
 > - [`docs/howto/README.md`](./howto/README.md) — Short, task-focused English playbooks for recurring maintenance jobs (syncing driver packs, editing translations, updating module docs, adding modules/boards, Docker/offline builds).
 > - [`docs/ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md) — Approved SSOT consolidation blueprint & board/module contracts (`#44`–`#48`, validated against the K-Comp V2 + ESP32-S3 + TinyArcBuddy triangle).
+> - [`docs/SHIELD_EDITOR_ARCHITECTURE.md`](./SHIELD_EDITOR_ARCHITECTURE.md) — Approved architecture, contracts, use cases & milestone blueprint for the `v0.5.0` 2-Layer Plug-In Shield PCB Editor (with extension seams for Browser Emulator & 3D Enclosures).
 
 ---
 

@@ -695,48 +695,73 @@
   },
   "mechanical": {
     "widthMm": 135,
-    "heightMm": 91,
-    "cornerRadiusMm": 2,
+    "heightMm": 100,
+    "pcbThicknessMm": 1.6,
+    "cornerRadiusMm": 1,
     "origin": "top-left",
+    "supportsShield": true,
+    "defaultShieldTopology": "top-shield",
     "mountingHoles": [
       {
         "id": "MH1",
-        "xMm": 4.5,
-        "yMm": 4.5,
+        "xMm": 4,
+        "yMm": 4.08,
         "drillMm": 3.2,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 6.2
       },
       {
         "id": "MH2",
-        "xMm": 130.5,
-        "yMm": 4.5,
+        "xMm": 70.635,
+        "yMm": 4.08,
         "drillMm": 3.2,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 6.2
       },
       {
         "id": "MH3",
-        "xMm": 4.5,
-        "yMm": 86.5,
+        "xMm": 131,
+        "yMm": 4.08,
         "drillMm": 3.2,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 6.2
       },
       {
         "id": "MH4",
-        "xMm": 130.5,
-        "yMm": 86.5,
+        "xMm": 4,
+        "yMm": 96.08,
         "drillMm": 3.2,
-        "plated": false
+        "plated": false,
+        "keepOutDiamMm": 6.2
+      },
+      {
+        "id": "MH5",
+        "xMm": 70.635,
+        "yMm": 96.08,
+        "drillMm": 3.2,
+        "plated": false,
+        "keepOutDiamMm": 6.2
+      },
+      {
+        "id": "MH6",
+        "xMm": 131,
+        "yMm": 96.08,
+        "drillMm": 3.2,
+        "plated": false,
+        "keepOutDiamMm": 6.2
       }
     ],
     "headers": [
       {
-        "id": "HDR_DIGITAL_TOP",
-        "label": "Top Digital & I2C Header",
-        "xMm": 23.37,
-        "yMm": 9.4,
+        "id": "HDR_IO_H",
+        "label": "Top High Digital & I2C Header (10-pin)",
+        "xMm": 17.78,
+        "yMm": 9.91,
         "pitchMm": 2.54,
-        "pinCount": 18,
+        "pinCount": 10,
         "orientationDeg": 0,
+        "boardConnectorKind": "female-up",
+        "matingStackHeightMm": 11,
         "pins": [
           "TOP_SCL",
           "TOP_SDA",
@@ -747,7 +772,20 @@
           "D11",
           "D10",
           "D9",
-          "D8",
+          "D8"
+        ]
+      },
+      {
+        "id": "HDR_IO_L",
+        "label": "Top Low Digital Header (8-pin)",
+        "xMm": 45.72,
+        "yMm": 9.91,
+        "pitchMm": 2.54,
+        "pinCount": 8,
+        "orientationDeg": 0,
+        "boardConnectorKind": "female-up",
+        "matingStackHeightMm": 11,
+        "pins": [
           "D7",
           "D6",
           "D5",
@@ -759,20 +797,37 @@
         ]
       },
       {
-        "id": "HDR_POWER_ANALOG",
-        "label": "Power & Analog Header",
-        "xMm": 28.45,
-        "yMm": 46.86,
+        "id": "HDR_POWER",
+        "label": "Bottom Power Header (8-pin)",
+        "xMm": 27.94,
+        "yMm": 58.17,
         "pitchMm": 2.54,
-        "pinCount": 12,
+        "pinCount": 8,
         "orientationDeg": 0,
+        "boardConnectorKind": "female-up",
+        "matingStackHeightMm": 11,
         "pins": [
+          "PWR_NC",
+          "PWR_IOREF",
           "PWR_RESET",
           "PWR_3V3",
           "PWR_5V",
           "PWR_GND1",
           "PWR_GND2",
-          "PWR_VIN",
+          "PWR_VIN"
+        ]
+      },
+      {
+        "id": "HDR_ANALOG",
+        "label": "Bottom Analog Header (6-pin)",
+        "xMm": 50.8,
+        "yMm": 58.17,
+        "pitchMm": 2.54,
+        "pinCount": 6,
+        "orientationDeg": 0,
+        "boardConnectorKind": "female-up",
+        "matingStackHeightMm": 11,
+        "pins": [
           "A0",
           "A1",
           "A2",
@@ -780,6 +835,418 @@
           "A4",
           "A5"
         ]
+      }
+    ],
+    "keepOutZones": [
+      {
+        "id": "DC_JACK",
+        "reason": "9V DC barrel jack (tall west-edge connector)",
+        "xMm": 0,
+        "yMm": 8.8,
+        "widthMm": 10.3,
+        "heightMm": 9.1,
+        "side": "bottom",
+        "kind": "height",
+        "componentHeightMm": 11
+      },
+      {
+        "id": "POWER_SWITCH",
+        "reason": "USB/EXT slide switch (west-edge user access)",
+        "xMm": 0,
+        "yMm": 21.7,
+        "widthMm": 10.8,
+        "heightMm": 13.2,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 8.5
+      },
+      {
+        "id": "REGULATORS_TO220",
+        "reason": "Standing TO-220 voltage regulators LM7805 / LD1117V33 (~19.5 mm tall)",
+        "xMm": 3.8,
+        "yMm": 37.2,
+        "widthMm": 10.2,
+        "heightMm": 10.4,
+        "side": "both",
+        "kind": "height",
+        "componentHeightMm": 19.5
+      },
+      {
+        "id": "USB_B",
+        "reason": "USB-B connector (tall west-edge port)",
+        "xMm": 0,
+        "yMm": 52.1,
+        "widthMm": 11.8,
+        "heightMm": 12.1,
+        "side": "bottom",
+        "kind": "height",
+        "componentHeightMm": 11
+      },
+      {
+        "id": "H1_I2C_HEADER",
+        "reason": "Onboard I2C Header H1 (avoid bottom-side parts; keep clear if H1 is cabled)",
+        "xMm": 28.2,
+        "yMm": 18.1,
+        "widthMm": 10.3,
+        "heightMm": 3.9,
+        "side": "bottom",
+        "kind": "height",
+        "componentHeightMm": 8.5
+      },
+      {
+        "id": "ICSP_HEADER",
+        "reason": "2x3 ICSP header (avoid tall bottom-side parts on shield)",
+        "xMm": 60.6,
+        "yMm": 15.9,
+        "widthMm": 9.3,
+        "heightMm": 7.7,
+        "side": "bottom",
+        "kind": "height",
+        "componentHeightMm": 8.5
+      },
+      {
+        "id": "BREADBOARD",
+        "reason": "Onboard mini breadboard (user prototyping area)",
+        "xMm": 72.2,
+        "yMm": 1.6,
+        "widthMm": 49.1,
+        "heightMm": 35.1,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 9
+      },
+      {
+        "id": "OLED_DISPLAY",
+        "reason": "0.96\" OLED display (must remain visible)",
+        "xMm": 83,
+        "yMm": 41.3,
+        "widthMm": 25.1,
+        "heightMm": 25.1,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 12
+      },
+      {
+        "id": "JOYSTICK",
+        "reason": "Analog joystick KY-023 (~27 mm tall user actuator)",
+        "xMm": 13.6,
+        "yMm": 60.7,
+        "widthMm": 26.1,
+        "heightMm": 36.5,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 27
+      },
+      {
+        "id": "WIRELESS_SLOT",
+        "reason": "HC-05 / ESP-01 wireless slot (RF & module clearance)",
+        "xMm": 43.1,
+        "yMm": 63.8,
+        "widthMm": 34.4,
+        "heightMm": 17.9,
+        "side": "both",
+        "kind": "all",
+        "componentHeightMm": 12
+      },
+      {
+        "id": "POTENTIOMETER",
+        "reason": "Onboard potentiometer knob (~15 mm tall)",
+        "xMm": 48.1,
+        "yMm": 88.3,
+        "widthMm": 16.8,
+        "heightMm": 11.7,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 15
+      },
+      {
+        "id": "DIP_S1",
+        "reason": "8-way DIP switch S1 (user access)",
+        "xMm": 85.7,
+        "yMm": 70.2,
+        "widthMm": 20.4,
+        "heightMm": 7.7,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 5.5
+      },
+      {
+        "id": "BUTTONS_START_SELECT",
+        "reason": "START & SELECT tactile buttons (user access)",
+        "xMm": 90,
+        "yMm": 87.1,
+        "widthMm": 25.7,
+        "heightMm": 6.2,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 7.5
+      },
+      {
+        "id": "BUZZER_ULTRASONIC",
+        "reason": "Passive buzzer & HC-SR04 ultrasonic slot",
+        "xMm": 120,
+        "yMm": 6.4,
+        "widthMm": 15,
+        "heightMm": 52.4,
+        "side": "both",
+        "kind": "access",
+        "componentHeightMm": 16
+      }
+    ],
+    "shieldPresets": [
+      {
+        "id": "compact-header",
+        "label": "Compact Header Shield (54 × 54.5 mm)",
+        "topology": "top-shield",
+        "outlinePolygonMm": [
+          [14.5, 6.5],
+          [68.5, 6.5],
+          [68.5, 61],
+          [14.5, 61]
+        ],
+        "cornerRadiusMm": 2,
+        "includeHeaderIds": [
+          "HDR_IO_H",
+          "HDR_IO_L",
+          "HDR_POWER",
+          "HDR_ANALOG"
+        ]
+      },
+      {
+        "id": "full-cutout",
+        "label": "Full Board Overlay Shield with Cutouts (135 × 100 mm)",
+        "topology": "top-shield",
+        "outlinePolygonMm": [
+          [0, 0],
+          [135, 0],
+          [135, 100],
+          [0, 100]
+        ],
+        "cutoutsMm": [
+          {
+            "id": "CUTOUT_WEST_REGULATORS",
+            "reason": "Clearance for standing TO-220 regulators, DC jack, switch & USB-B",
+            "polygonMm": [
+              [0, 8],
+              [14.2, 8],
+              [14.2, 65],
+              [0, 65]
+            ]
+          },
+          {
+            "id": "CUTOUT_JOYSTICK",
+            "reason": "Open window for analog joystick",
+            "polygonMm": [
+              [13, 60.5],
+              [40.5, 60.5],
+              [40.5, 98],
+              [13, 98]
+            ]
+          },
+          {
+            "id": "CUTOUT_OLED_UI",
+            "reason": "Open window for OLED display, DIP S1 and START/SELECT buttons",
+            "polygonMm": [
+              [82, 40.5],
+              [117, 40.5],
+              [117, 94.5],
+              [82, 94.5]
+            ]
+          }
+        ],
+        "cornerRadiusMm": 1,
+        "includeHeaderIds": [
+          "HDR_IO_H",
+          "HDR_IO_L",
+          "HDR_POWER",
+          "HDR_ANALOG"
+        ],
+        "includeMountingHoleIds": [
+          "MH1",
+          "MH2",
+          "MH3",
+          "MH4",
+          "MH5",
+          "MH6"
+        ]
+      }
+    ],
+    "baseBoardBody3d": [
+      {
+        "shape": "box",
+        "xUm": 0,
+        "yUm": 8800,
+        "zUm": 0,
+        "widthUm": 10300,
+        "depthUm": 9100,
+        "heightUm": 11000,
+        "label": "9V DC Jack",
+        "colorHex": "#1e293b"
+      },
+      {
+        "shape": "box",
+        "xUm": 0,
+        "yUm": 52100,
+        "zUm": 0,
+        "widthUm": 11800,
+        "depthUm": 12100,
+        "heightUm": 11000,
+        "label": "USB-B Port",
+        "colorHex": "#cbd5e1"
+      },
+      {
+        "shape": "box",
+        "xUm": 3800,
+        "yUm": 37200,
+        "zUm": 0,
+        "widthUm": 10200,
+        "depthUm": 10400,
+        "heightUm": 19500,
+        "label": "LM7805 / LD1117V33",
+        "colorHex": "#475569"
+      },
+      {
+        "shape": "box",
+        "xUm": 83000,
+        "yUm": 41300,
+        "zUm": 0,
+        "widthUm": 25100,
+        "depthUm": 25100,
+        "heightUm": 12000,
+        "label": "OLED 0.96\"",
+        "colorHex": "#0f172a"
+      },
+      {
+        "shape": "box",
+        "xUm": 13600,
+        "yUm": 60700,
+        "zUm": 0,
+        "widthUm": 26100,
+        "depthUm": 36500,
+        "heightUm": 27000,
+        "label": "Analog Joystick",
+        "colorHex": "#334155"
+      },
+      {
+        "shape": "box",
+        "xUm": 72200,
+        "yUm": 1600,
+        "zUm": 0,
+        "widthUm": 49100,
+        "depthUm": 35100,
+        "heightUm": 9000,
+        "label": "Mini Breadboard",
+        "colorHex": "#e2e8f0"
+      }
+    ],
+    "enclosureFeatures": [
+      {
+        "id": "ENC_USB_B",
+        "kind": "side-port",
+        "accessFace": "west",
+        "xUm": 0,
+        "yUm": 52100,
+        "zUm": 0,
+        "widthUm": 12100,
+        "heightUm": 11000,
+        "clearanceUm": 600,
+        "label": "USB-B"
+      },
+      {
+        "id": "ENC_DC_JACK",
+        "kind": "side-port",
+        "accessFace": "west",
+        "xUm": 0,
+        "yUm": 8800,
+        "zUm": 0,
+        "widthUm": 9100,
+        "heightUm": 11000,
+        "clearanceUm": 600,
+        "label": "9V DC"
+      },
+      {
+        "id": "ENC_PWR_SWITCH",
+        "kind": "side-port",
+        "accessFace": "west",
+        "xUm": 0,
+        "yUm": 21700,
+        "zUm": 0,
+        "widthUm": 13200,
+        "heightUm": 8500,
+        "clearanceUm": 500,
+        "label": "USB/EXT Switch"
+      },
+      {
+        "id": "ENC_OLED",
+        "kind": "top-window",
+        "accessFace": "top",
+        "xUm": 83000,
+        "yUm": 41300,
+        "zUm": 12000,
+        "widthUm": 25100,
+        "heightUm": 25100,
+        "clearanceUm": 500,
+        "label": "OLED Display"
+      },
+      {
+        "id": "ENC_JOYSTICK",
+        "kind": "top-actuator",
+        "accessFace": "top",
+        "xUm": 13600,
+        "yUm": 60700,
+        "zUm": 14000,
+        "widthUm": 26100,
+        "heightUm": 36500,
+        "clearanceUm": 1000,
+        "label": "Analog Joystick"
+      },
+      {
+        "id": "ENC_POT",
+        "kind": "top-actuator",
+        "accessFace": "top",
+        "xUm": 48100,
+        "yUm": 88300,
+        "zUm": 10000,
+        "widthUm": 16800,
+        "heightUm": 11700,
+        "clearanceUm": 800,
+        "label": "Potentiometer"
+      },
+      {
+        "id": "ENC_START_SELECT",
+        "kind": "top-actuator",
+        "accessFace": "top",
+        "xUm": 90000,
+        "yUm": 87100,
+        "zUm": 7500,
+        "widthUm": 25700,
+        "heightUm": 6200,
+        "clearanceUm": 600,
+        "label": "START / SELECT"
+      },
+      {
+        "id": "ENC_BUZZER",
+        "kind": "acoustic",
+        "accessFace": "top",
+        "xUm": 120000,
+        "yUm": 48600,
+        "zUm": 9500,
+        "widthUm": 10200,
+        "heightUm": 10200,
+        "clearanceUm": 400,
+        "label": "Passive Buzzer"
+      },
+      {
+        "id": "ENC_ULTRASONIC",
+        "kind": "sensor-exposure",
+        "accessFace": "east",
+        "xUm": 135000,
+        "yUm": 6400,
+        "zUm": 0,
+        "widthUm": 44200,
+        "heightUm": 16000,
+        "clearanceUm": 1000,
+        "label": "Ultrasonic Slot"
       }
     ]
   },

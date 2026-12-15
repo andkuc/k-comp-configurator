@@ -23,7 +23,8 @@ function cloneNode(node: ProjectNode): ProjectNode {
     codeBlocks: node.codeBlocks.map((b) => ({
       type: b.type,
       config: { ...b.config }
-    }))
+    })),
+    ...(node.shield ? { shield: JSON.parse(JSON.stringify(node.shield)) } : {})
   };
 }
 

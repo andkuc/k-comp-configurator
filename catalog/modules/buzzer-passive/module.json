@@ -97,5 +97,15 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "socketFootprintId": "Buzzer_12mm",
+    "physicalMm": {
+      "widthMm": 14,
+      "heightMm": 18,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 10
+    }
   }
 }

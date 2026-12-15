@@ -6,13 +6,16 @@ This repository does **not** redistribute compiled third-party toolchains or pre
 
 ---
 
-## 1. Frontend Runtime Dependency (Bundled on Demand)
+## 1. Frontend Runtime Dependencies (Bundled on Demand)
 
 | Package | Version | License | Copyright / Upstream |
 | :--- | :--- | :--- | :--- |
 | `esptool-js` | `^0.5.0` | **Apache-2.0** | Espressif Systems (Shanghai) Co., Ltd. — https://github.com/espressif/esptool-js |
+| `clipper2-ts` | `^3.0.0` | **BSL-1.0** | Angus Johnson (Clipper2) / Jeremy Tribby (TypeScript port) — https://github.com/countertype/clipper2-ts |
 
 `esptool-js` is lazy-loaded strictly when flashing ESP32-S3 targets via Web Serial and remains licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+`clipper2-ts` is lazy-loaded strictly inside the Shield PCB workspace chunk (`src/core/shield/`) for integer copper-pour clipping, thermal reliefs, and isolation offsetting, and remains licensed under the Boost Software License 1.0 (https://www.boost.org/LICENSE_1_0.txt).
 
 ---
 

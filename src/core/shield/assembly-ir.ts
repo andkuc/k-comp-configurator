@@ -1,0 +1,290 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Pure DOM-Free MechanicalAssemblyIR Emitter & 3D Stack-Up Collision Engine (kcomp-assembly/1)
+import {
+  ASSEMBLY_IR_SCHEMA_ID,
+  type Aabb3dUm,
+  type AssemblyBoardLayer,
+  type AssemblyCollisionIssue,
+  type AssemblySolidBody,
+  type BoardProfile,
+  type Body3dPrimitive,
+  type IntUm,
+  type MechanicalAssemblyIR,
+  type PlacedShieldPart,
+  type ShieldDocument,
+  type WorldEnclosureFeature
+} from '../../types';
+import { getFootprintDef } from './footprints';
+import { mmToUm, transformLocalToWorldUm } from './model';
+
+function primitiveAabb(p: Body3dPrimitive): Aabb3dUm {
+  if (p.shape === 'box') {
+    return {
+      minX: p.xUm,
+      minY: p.yUm,
+      minZ: p.zUm,
+      maxX: p.xUm + p.widthUm,
+      maxY: p.yUm + p.depthUm,
+      maxZ: p.zUm + p.heightUm
+    };
+  }
+  const r = Math.round(p.diameterUm / 2);
+  return {
+    minX: p.xUm - r,
+    minY: p.yUm - r,
+    minZ: p.zUm,
+    maxX: p.xUm + r,
+    maxY: p.yUm + r,
+    maxZ: p.zUm + p.heightUm
+  };
+}
+
+function unionAabb(list: ReadonlyArray<Aabb3dUm>): Aabb3dUm {
+  if (list.length === 0) return { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
+  return {
+    minX: Math.min(...list.map((a) => a.minX)),
+    minY: Math.min(...list.map((a) => a.minY)),
+    minZ: Math.min(...list.map((a) => a.minZ)),
+    maxX: Math.max(...list.map((a) => a.maxX)),
+    maxY: Math.max(...list.map((a) => a.maxY)),
+    maxZ: Math.max(...list.map((a) => a.maxZ))
+  };
+}
+
+function overlapVolumeUm3(a: Aabb3dUm, b: Aabb3dUm): number {
+  const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+  const oy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+  const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
+  if (ox <= 100 || oy <= 100 || oz <= 100) return 0; // 0.1 mm tolerance
+  return ox * oy * oz;
+}
+
+function transformPartPrimitiveToWorld(
+  prim: Body3dPrimitive,
+  part: PlacedShieldPart,
+  shieldZBottomUm: IntUm,
+  shieldZTopUm: IntUm
+): Body3dPrimitive {
+  if (prim.shape === 'box') {
+    const corners = [
+      transformLocalToWorldUm(prim.xUm, prim.yUm, part),
+      transformLocalToWorldUm(prim.xUm + prim.widthUm, prim.yUm, part),
+      transformLocalToWorldUm(prim.xUm + prim.widthUm, prim.yUm + prim.depthUm, part),
+      transformLocalToWorldUm(prim.xUm, prim.yUm + prim.depthUm, part)
+    ];
+    const minX = Math.min(...corners.map((c) => c.xUm));
+    const maxX = Math.max(...corners.map((c) => c.xUm));
+    const minY = Math.min(...corners.map((c) => c.yUm));
+    const maxY = Math.max(...corners.map((c) => c.yUm));
+    const zUm = part.side === 'top' ? shieldZTopUm + prim.zUm : shieldZBottomUm - prim.zUm - prim.heightUm;
+    return {
+      shape: 'box',
+      xUm: minX,
+      yUm: minY,
+      zUm,
+      widthUm: Math.max(1, maxX - minX),
+      depthUm: Math.max(1, maxY - minY),
+      heightUm: prim.heightUm,
+      ...(prim.label ? { label: prim.label } : {}),
+      ...(prim.colorHex ? { colorHex: prim.colorHex } : {})
+    };
+  }
+
+  const center = transformLocalToWorldUm(prim.xUm, prim.yUm, part);
+  const zUm = part.side === 'top' ? shieldZTopUm + prim.zUm : shieldZBottomUm - prim.zUm - prim.heightUm;
+  return {
+    shape: 'cylinder',
+    xUm: center.xUm,
+    yUm: center.yUm,
+    zUm,
+    diameterUm: prim.diameterUm,
+    heightUm: prim.heightUm,
+    axis: prim.axis || 'z',
+    ...(prim.label ? { label: prim.label } : {}),
+    ...(prim.colorHex ? { colorHex: prim.colorHex } : {})
+  };
+}
+
+/**
+ * Emits a canonical, DOM-free MechanicalAssemblyIR (`kcomp-assembly/1`) combining the active
+ * base board, the plug-in shield PCB, all 3D bodies, enclosure access features, and live Z-collisions.
+ */
+export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDocument): MechanicalAssemblyIR {
+  const mech = board.mechanical!;
+  const topology = shield.outline.topology;
+  const baseThickUm = mmToUm(mech.pcbThicknessMm ?? 1.6);
+  const shieldThickUm = shield.outline.thicknessUm || 1600;
+  const stackHeightUm = mmToUm(mech.headers[0]?.matingStackHeightMm ?? (topology === 'top-shield' ? 11 : 8.5));
+
+  // Z = 0 is ALWAYS top surface of the lower PCB in the mated assembly
+  const isTopShield = topology === 'top-shield';
+  const baseZBottomUm = isTopShield ? -baseThickUm : stackHeightUm;
+  const baseZTopUm = baseZBottomUm + baseThickUm;
+  const shieldZBottomUm = isTopShield ? stackHeightUm : -shieldThickUm;
+  const shieldZTopUm = shieldZBottomUm + shieldThickUm;
+
+  const baseLayer: AssemblyBoardLayer = {
+    id: 'base-board',
+    zBottomUm: baseZBottomUm,
+    thicknessUm: baseThickUm,
+    cornerRadiusUm: mmToUm(mech.cornerRadiusMm ?? 1.5),
+    outlinePolygon: [
+      { xUm: 0, yUm: 0 },
+      { xUm: mmToUm(mech.widthMm), yUm: 0 },
+      { xUm: mmToUm(mech.widthMm), yUm: mmToUm(mech.heightMm) },
+      { xUm: 0, yUm: mmToUm(mech.heightMm) }
+    ],
+    cutouts: [],
+    mountingHoles: mech.mountingHoles.map((h) => ({
+      id: h.id,
+      xUm: mmToUm(h.xMm),
+      yUm: mmToUm(h.yMm),
+      drillUm: mmToUm(h.drillMm),
+      keepOutDiamUm: mmToUm(h.keepOutDiamMm ?? h.drillMm * 2)
+    }))
+  };
+
+  const shieldLayer: AssemblyBoardLayer = {
+    id: 'shield-pcb',
+    zBottomUm: shieldZBottomUm,
+    thicknessUm: shieldThickUm,
+    cornerRadiusUm: shield.outline.cornerRadiusUm,
+    outlinePolygon: shield.outline.polygon,
+    cutouts: shield.outline.cutouts.map((c) => c.polygon),
+    mountingHoles: shield.parts
+      .filter((p) => p.role === 'mounting-hole')
+      .map((p) => {
+        const fp = getFootprintDef(p.footprintId);
+        const pad = fp?.pads[0];
+        return {
+          id: p.refDes,
+          xUm: p.xUm,
+          yUm: p.yUm,
+          drillUm: pad?.drillUm ?? 3200,
+          keepOutDiamUm: pad?.widthUm ?? 6200
+        };
+      })
+  };
+
+  const bodies: AssemblySolidBody[] = [];
+  const enclosureFeatures: WorldEnclosureFeature[] = [];
+
+  // Base-board 3D solid bodies (offset by baseZTopUm)
+  (mech.baseBoardBody3d || []).forEach((prim, idx) => {
+    const shifted: Body3dPrimitive = { ...prim, zUm: baseZTopUm + prim.zUm };
+    bodies.push({
+      id: `base_body_${idx}`,
+      owner: 'base-board',
+      label: prim.label || `Base #${idx + 1}`,
+      colorHex: prim.colorHex,
+      primitives: [shifted],
+      aabbUm: primitiveAabb(shifted)
+    });
+  });
+
+  // Base-board enclosure features
+  for (const feat of mech.enclosureFeatures || []) {
+    enclosureFeatures.push({
+      ...feat,
+      ownerId: board.id,
+      worldXUm: feat.xUm,
+      worldYUm: feat.yUm,
+      worldZUm: baseZTopUm + feat.zUm
+    });
+  }
+
+  // Shield parts 3D solid bodies & enclosure features
+  for (const part of shield.parts) {
+    if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
+    const fp = getFootprintDef(part.footprintId);
+    if (!fp) continue;
+    const worldPrims = fp.body3d.map((pr) => transformPartPrimitiveToWorld(pr, part, shieldZBottomUm, shieldZTopUm));
+    if (worldPrims.length > 0) {
+      bodies.push({
+        id: part.id,
+        owner: part.role === 'module-bridge' ? 'shield-module' : 'shield-part',
+        refDes: part.refDes,
+        label: `${part.refDes} (${part.valueLabel})`,
+        colorHex: worldPrims[0].colorHex,
+        primitives: worldPrims,
+        aabbUm: unionAabb(worldPrims.map(primitiveAabb))
+      });
+    }
+    for (const feat of fp.enclosureFeatures || []) {
+      const pt = transformLocalToWorldUm(feat.xUm, feat.yUm, part);
+      enclosureFeatures.push({
+        ...feat,
+        id: `${part.refDes}_${feat.id}`,
+        ownerId: part.id,
+        worldXUm: pt.xUm,
+        worldYUm: pt.yUm,
+        worldZUm: part.side === 'top' ? shieldZTopUm + feat.zUm : shieldZBottomUm - feat.zUm
+      });
+    }
+  }
+
+  // Live 3D AABB collision checks:
+  // 1) Shield parts vs Base-board solid bodies
+  // 2) Shield parts vs Shield parts
+  // 3) Shield PCB itself vs Base-board tall components (when a preset overlaps a tall component!)
+  const collisions: AssemblyCollisionIssue[] = [];
+  const shieldBodies = bodies.filter((b) => b.owner !== 'base-board');
+  const baseBodies = bodies.filter((b) => b.owner === 'base-board');
+
+  for (const sb of shieldBodies) {
+    for (const bb of baseBodies) {
+      const vol = overlapVolumeUm3(sb.aabbUm, bb.aabbUm);
+      if (vol > 0) {
+        collisions.push({
+          severity: 'error',
+          bodyAId: sb.id,
+          bodyBId: bb.id,
+          overlapVolumeUm3: vol,
+          message: `${sb.label} collides mechanically with base-board ${bb.label}`
+        });
+      }
+    }
+  }
+
+  for (let i = 0; i < shieldBodies.length; i++) {
+    for (let j = i + 1; j < shieldBodies.length; j++) {
+      const a = shieldBodies[i];
+      const b = shieldBodies[j];
+      const vol = overlapVolumeUm3(a.aabbUm, b.aabbUm);
+      if (vol > 0) {
+        collisions.push({
+          severity: 'error',
+          bodyAId: a.id,
+          bodyBId: b.id,
+          overlapVolumeUm3: vol,
+          message: `${a.label} overlaps 3D envelope of ${b.label}`
+        });
+      }
+    }
+  }
+
+  const allBounds: Aabb3dUm[] = [
+    ...bodies.map((b) => b.aabbUm),
+    ...[baseLayer, shieldLayer].map((layer) => ({
+      minX: Math.min(...layer.outlinePolygon.map((p) => p.xUm)),
+      minY: Math.min(...layer.outlinePolygon.map((p) => p.yUm)),
+      minZ: layer.zBottomUm,
+      maxX: Math.max(...layer.outlinePolygon.map((p) => p.xUm)),
+      maxY: Math.max(...layer.outlinePolygon.map((p) => p.yUm)),
+      maxZ: layer.zBottomUm + layer.thicknessUm
+    }))
+  ];
+
+  return {
+    schema: ASSEMBLY_IR_SCHEMA_ID,
+    boardId: board.id,
+    topology,
+    stackHeightUm,
+    layers: [baseLayer, shieldLayer],
+    bodies,
+    enclosureFeatures,
+    overallBoundsUm: unionAabb(allBounds),
+    collisions
+  };
+}

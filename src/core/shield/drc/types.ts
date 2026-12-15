@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Pure DOM-Free Diagnostic, IPC-2221 & Pre-Flight Coach Contracts for Shield PCB Editor
+import type { CopperLayerId, IntUm } from '../../../types';
+
+export type ShieldIssueSeverity = 'error' | 'warning' | 'info';
+
+export type ShieldIssueCategory = 'erc' | 'drc' | 'ipc2221' | 'connectivity' | 'mechanics';
+
+export type ShieldCoachQuickFix =
+  | {
+      readonly kind: 'widen-net';
+      readonly netId: string;
+      readonly targetWidthUm: IntUm;
+      readonly label: string;
+    }
+  | {
+      readonly kind: 'normalize-traces';
+      readonly minWidthUm: IntUm;
+      readonly label: string;
+    }
+  | {
+      readonly kind: 'normalize-vias';
+      readonly label: string;
+    }
+  | {
+      readonly kind: 'enable-gnd-pour';
+      readonly layer: CopperLayerId;
+      readonly label: string;
+    }
+  | {
+      readonly kind: 'sync-pour-rules';
+      readonly zoneId: string;
+      readonly label: string;
+    }
+  | {
+      readonly kind: 'switch-view-stackup';
+      readonly label: string;
+    };
+
+export interface ShieldDiagnosticIssue {
+  readonly id: string;
+  readonly code: string;
+  readonly category: ShieldIssueCategory;
+  readonly severity: ShieldIssueSeverity;
+  readonly title: string;
+  readonly explanation: string;
+  readonly xUm?: IntUm;
+  readonly yUm?: IntUm;
+  readonly layer?: CopperLayerId;
+  readonly netId?: string;
+  readonly partId?: string;
+  readonly traceId?: string;
+  readonly viaId?: string;
+  readonly fix?: ShieldCoachQuickFix;
+}
