@@ -466,6 +466,13 @@ export function renderDockedComponentsAndWires() {
         renderDockedComponentsAndWires();
       }
     });
+    cardG.addEventListener('contextmenu', (e: any) => {
+      if (e.target.closest('.comp-quick-btn') || e.target.closest('.opt-pin-pad')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      appBus.emit('tooltip:hide');
+      quickRotateComponent(box.inst.instanceId, 90);
+    });
 
     const light = isLightTheme();
     // Vector shadow (Inkscape-safe, no <filter>)

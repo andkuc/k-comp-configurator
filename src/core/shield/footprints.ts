@@ -12,7 +12,7 @@ import {
 } from '../../types';
 import { CORE_FOOTPRINTS } from './footprints-data';
 import { EXTRA_FOOTPRINTS } from './footprints-extra';
-import { synthesizeParametricConnectorFootprint } from './parametric-footprints';
+import { buildCableBreakoutFootprint, synthesizeParametricConnectorFootprint } from './parametric-footprints';
 
 const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS];
 const coreMap = new Map<string, FootprintDef>(ALL_STATIC_FOOTPRINTS.map((f) => [f.id, f]));
@@ -175,7 +175,13 @@ export function getCachedFootprintDef(id: string): FootprintDef | null {
 export function getFootprintDef(id: string): FootprintDef | null {
   const direct = coreMap.get(id) || dynamicCache.get(id);
   if (direct) return direct;
-  const headerMatch = id.match(/^(?:BaseHeader|ModSock|ModCable)_(.+)_(\d+)p$/);
+  const cableMatch = id.match(/^ModCable_(.+)_(\d+)p$/);
+  if (cableMatch) {
+    const count = Number(cableMatch[2]);
+    const names = Array.from({ length: count }, (_, i) => String(i + 1));
+    return registerDynamicFootprint(buildCableBreakoutFootprint(id, cableMatch[1], names));
+  }
+  const headerMatch = id.match(/^(?:BaseHeader|ModSock|ModSolder)_(.+)_(\d+)p$/);
   if (headerMatch) {
     return buildParametricHeaderFootprint(id, Number(headerMatch[2]), 2540);
   }

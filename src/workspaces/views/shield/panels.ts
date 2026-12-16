@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Layout-Only Shield Left Sidebar (Synced BOM + Mechanics) & Contextual Phase-Driven Right Inspector
+import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
 import { getFootprintDef, umToMm } from '../../../core/shield';
 import { escapeHtml, state } from '../../../core/state';
@@ -30,7 +31,11 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
             const activeCls = store.selectedPartId === p.id ? 'active' : '';
             const badge =
               p.role === 'module-bridge'
-                ? (p.moduleBridgeMode === 'cable-breakout' ? t('shield.modeCable') : t('shield.modeSocket'))
+                ? (p.moduleBridgeMode === 'cable-breakout'
+                    ? t('shield.modeCable')
+                    : p.moduleBridgeMode === 'solder-on-shield'
+                      ? t('shield.modeSolder')
+                      : t('shield.modeSocket'))
                 : (fp?.mountType.toUpperCase() || 'THT');
             return `
               <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${escapeHtml(p.id)}">
@@ -99,14 +104,30 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       </label>`;
   }
 
-  // Module Mounting Mode Switcher (Socket on Shield <-> Cable Breakout)
+  // Module Mounting Mode Switcher (Socket on Shield <-> Direct Solder with Pin Header <-> Cable Breakout)
+  const modDef = part.sourceModuleCompId
+    ? (state.catalog || CATALOG).components.find((c) => c.id === part.sourceModuleCompId)
+    : undefined;
+  const canDirectSolder = Boolean(
+    modDef &&
+      (modDef.shieldBridge?.defaultMode === 'socket-on-shield' ||
+        modDef.shieldBridge?.defaultMode === 'solder-on-shield' ||
+        modDef.interface === 'I2C' ||
+        modDef.protoArea)
+  );
+  const curModMode = part.moduleBridgeMode || 'socket-on-shield';
   const mountModeHtml =
     part.role === 'module-bridge'
       ? `<div class="shield-field">
            <span>${escapeHtml(t('shield.mountModeLabel'))}</span>
            <div class="shield-prop-actions">
-             <button type="button" class="btn btn-xs ${part.moduleBridgeMode !== 'cable-breakout' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="socket-on-shield">${escapeHtml(t('shield.modeSocket'))}</button>
-             <button type="button" class="btn btn-xs ${part.moduleBridgeMode === 'cable-breakout' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="cable-breakout">${escapeHtml(t('shield.modeCable'))}</button>
+             <button type="button" class="btn btn-xs ${curModMode === 'socket-on-shield' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="socket-on-shield" title="${escapeHtml(t('shield.modeSocketTip'))}">${escapeHtml(t('shield.modeSocket'))}</button>
+             ${
+               canDirectSolder
+                 ? `<button type="button" class="btn btn-xs ${curModMode === 'solder-on-shield' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="solder-on-shield" title="${escapeHtml(t('shield.modeSolderTip'))}">${escapeHtml(t('shield.modeSolder'))}</button>`
+                 : ''
+             }
+             <button type="button" class="btn btn-xs ${curModMode === 'cable-breakout' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="cable-breakout" title="${escapeHtml(t('shield.modeCableTip'))}">${escapeHtml(t('shield.modeCable'))}</button>
            </div>
          </div>`
       : '';

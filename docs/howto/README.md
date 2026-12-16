@@ -14,6 +14,7 @@ Short, task-focused playbooks for every recurring maintenance job in **K-Comp Co
 | **Add or edit UI translations** (EN / DE / SQ) | [`edit-ui-translations.md`](./edit-ui-translations.md) | ~2 min |
 | **Improve module documentation** (EN-first + LLM translation sync) | [`edit-module-docs.md`](./edit-module-docs.md) | ~5–10 min |
 | **Add or update an external hardware module** (specs, SVG, docs, API) | [`add-or-update-module.md`](./add-or-update-module.md) | ~15–20 min |
+| **Model a physical 2D/3D Shield breakout module** (SVG scale, pins, 3D bodies) | [`model-shield-module-3d.md`](./model-shield-module-3d.md) | ~5–10 min |
 | **Add or update a board** (dev board or external repo like TinyArcBuddy) | [`add-or-update-board.md`](./add-or-update-board.md) | ~20–60 min |
 | **Verify, build Docker compile service & run offline** | [`release-and-offline-docker.md`](./release-and-offline-docker.md) | ~5–10 min |
 

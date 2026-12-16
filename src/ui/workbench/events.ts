@@ -122,8 +122,15 @@ export function bindViewportAndDragEvents() {
 
     if ((e.pointerType !== 'touch' && e.button !== 0) || state.pinch || state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp || (state.resizingInspector || state.resizingSidebar)) return;
 
-    // 1. Wire drag handles & draggable Manhattan wire segments take top priority
-    if (e.target.closest('.wire-drag-handle') || e.target.closest('.wire-seg-hit') || e.target.closest('[data-dip]')) return;
+    // 1. Wire drag handles, discrete circuit parts/pins/wires & draggable Manhattan wire segments take top priority
+    if (
+      e.target.closest('.wire-drag-handle') ||
+      e.target.closest('.wire-seg-hit') ||
+      e.target.closest('.circuit-card-group') ||
+      e.target.closest('.circuit-pin-hit') ||
+      e.target.closest('.circuit-wire-group') ||
+      e.target.closest('[data-dip]')
+    ) return;
 
     // 1a. Quick +90° rotate button on card header
     if (e.target.closest('.comp-quick-btn') || e.target.closest('.comp-quick-rotate')) return;
@@ -241,7 +248,16 @@ export function bindViewportAndDragEvents() {
   $('#btnZoomFit').addEventListener('click', resetViewFit);
   $('#btnZoomBoard').addEventListener('click', zoomToBoard);
   svg.addEventListener('dblclick', (e: any) => {
-    if (e.target.closest('.comp-card-svg') || e.target.closest('.wire-drag-handle') || e.target.closest('.wire-seg-hit') || e.target.closest('.wire-hit-path') || e.target.closest('[data-dip]') || e.target.closest('.ob-pcb-hit')) return;
+    if (
+      e.target.closest('.comp-card-svg') ||
+      e.target.closest('.circuit-card-group') ||
+      e.target.closest('.circuit-wire-group') ||
+      e.target.closest('.wire-drag-handle') ||
+      e.target.closest('.wire-seg-hit') ||
+      e.target.closest('.wire-hit-path') ||
+      e.target.closest('[data-dip]') ||
+      e.target.closest('.ob-pcb-hit')
+    ) return;
     resetViewFit();
   });
 

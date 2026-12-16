@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Tests for Lazy Three.js 3D PCB Mesh Builders & Graceful WebGL Fallback
 import { describe, it, expect, beforeEach } from 'vitest';
+import * as THREE from 'three';
 import { BOARDS, setActiveBoard } from '../boards';
+import { CATALOG } from '../catalog';
+import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import {
   buildMechanicalAssemblyIR,
   createPlacedPart,
   createShieldFromBoard,
   getFootprintDef
 } from '../core/shield';
+import { buildSyncedModule3D } from '../workspaces/views/shield/viewer3d/module-meshes';
 import {
   buildExtrudedPcbMesh,
   buildMatingHeaders,
@@ -92,8 +96,15 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     const shieldLayer = asm.layers.find((l) => l.id === 'shield-pcb')!;
 
     const { lowerHeaders, upperPins, alignmentGuides } = buildMatingHeaders(doc, baseLayer, shieldLayer, 40, 40);
-    expect(lowerHeaders.children.length).toBeGreaterThan(10);
+    expect(lowerHeaders.children.length).toBeGreaterThan(20);
     expect(upperPins.children.length).toBe(lowerHeaders.children.length);
+    // Verify through-hole pins protrude visibly ABOVE the upper PCB top surface!
+    const upperTopY = Math.max(
+      (baseLayer.zBottomUm + baseLayer.thicknessUm) / 1000,
+      (shieldLayer.zBottomUm + shieldLayer.thicknessUm) / 1000
+    );
+    const upperBox = new THREE.Box3().setFromObject(upperPins);
+    expect(upperBox.max.y).toBeGreaterThan(upperTopY + 1.0);
     expect(alignmentGuides.children.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -123,5 +134,194 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
 
     ws.unmount();
     host.remove();
+  });
+
+  it('syncs GY-BMI160 with exact 12-pin physical footprint (10.16 mm row pitch, 3V3 gap, M2 holes) & builds realistic 3D module', () => {
+    const board = BOARDS['kcomp-v2'];
+    const bmiDef = CATALOG.components.find((c) => c.id === 'bmi160')!;
+    const synced = syncHardwareAndCircuitToShield({
+      board,
+      catalog: CATALOG,
+      activeModules: [
+        {
+          instanceId: 'inst_bmi_1',
+          compId: 'bmi160',
+          i2cHeader: 'H1',
+          pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', INT1: 'D2' },
+          customPos: null,
+          rotation: 0
+        }
+      ],
+      circuit: null
+    });
+
+    const modPart = synced.doc.parts.find((p) => p.sourceModuleCompId === 'bmi160')!;
+    expect(modPart).toBeDefined();
+    expect(modPart.footprintId).toBe('ModSock_bmi160_12p');
+
+    const fp = getFootprintDef(modPart.footprintId)!;
+    expect(fp.pads.length).toBe(12);
+    const vinPad = fp.pads.find((p) => p.id === 'VIN')!;
+    const gndPad = fp.pads.find((p) => p.id === 'GND')!;
+    const int1Pad = fp.pads.find((p) => p.id === 'INT1')!;
+    // 3V3 sits between VIN (-7.62 mm) and GND (-2.54 mm) -> 5.08 mm spacing!
+    expect(gndPad.yUm - vinPad.yUm).toBe(5080);
+    // Exact 10.16 mm (4 x 2.54 mm) spacing between right 7-pin row and left 5-pin row!
+    expect(vinPad.xUm - int1Pad.xUm).toBe(10160);
+    // Wired nets map cleanly onto exact named pads while 3V3 stays NC
+    expect(modPart.padNets['VIN']).toBe('NET_5V');
+    expect(modPart.padNets['3V3']).toBeUndefined();
+    expect(modPart.padNets['GND']).toBe('NET_GND');
+    expect(modPart.padNets['INT1']).toBe('NET_D2');
+
+    // Realistic 3D module: 12 sockets + 12 through-hole gold pins + 12 solder fillets + 1 extruded PCB + 4 SMD bodies = 41 meshes
+    const grp3d = buildSyncedModule3D(modPart, fp, bmiDef, null, 12.6, 11.0, 40, 40, false);
+    expect(grp3d.children.length).toBe(41);
+    const modBox = new THREE.Box3().setFromObject(grp3d);
+    // Pins protrude visibly above module PCB top (12.6 + 8.5 + 1.6 = 22.7 mm -> max.y >= 24.0 mm)
+    expect(modBox.max.y).toBeGreaterThan(23.8);
+
+    // Direct Solder mode lowers the module by ~6 mm (2.54 mm pin-header spacer instead of 8.5 mm female socket)
+    const solderPart = { ...modPart, moduleBridgeMode: 'solder-on-shield' as const };
+    const grpSolder = buildSyncedModule3D(solderPart, fp, bmiDef, null, 12.6, 11.0, 40, 40, false);
+    const solderBox = new THREE.Box3().setFromObject(grpSolder);
+    expect(modBox.max.y - solderBox.max.y).toBeCloseTo(5.96, 1);
+  });
+
+  it('maintains exact SVG-to-3D pin alignment, aspect ratio parity & 3D geometry across all physically modeled modules', () => {
+    const board = BOARDS['kcomp-v2'];
+    const cases: Array<{ id: string; expectedPads: number; pinMap: Record<string, string> }> = [
+      { id: 'bmi160', expectedPads: 12, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', INT1: 'D2' } },
+      { id: 'bmp280', expectedPads: 6, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      { id: 'aht10', expectedPads: 4, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      { id: 'oled-ssd1306', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      { id: 'ina219', expectedPads: 6, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } }
+    ];
+
+    for (const tc of cases) {
+      const def = CATALOG.components.find((c) => c.id === tc.id)!;
+      const pm = def.shieldBridge?.physicalMm;
+      expect(pm, `${tc.id} should define shieldBridge.physicalMm`).toBeDefined();
+      expect(pm!.svgCropRect, `${tc.id} should define svgCropRect`).toBeDefined();
+      expect(pm!.pins?.length, `${tc.id} physical pin count`).toBe(tc.expectedPads);
+
+      // 1. Uniform aspect ratio between SVG crop box and physical PCB dimensions
+      const crop = pm!.svgCropRect!;
+      const scaleX = crop.w / pm!.widthMm;
+      const scaleY = crop.h / pm!.heightMm;
+      expect(Math.abs(scaleX - scaleY), `${tc.id} uniform px/mm scale`).toBeLessThan(0.02);
+
+      // 2. Every electrical pinAnchor in module.json aligns within 0.15 px of the projected physical 3D pin
+      const cxSvg = crop.x + crop.w * 0.5;
+      const cySvg = crop.y + crop.h * 0.5;
+      for (const p of pm!.pins!) {
+        const anchor = def.pinAnchors?.[p.id];
+        if (!anchor) continue;
+        const expectedSvgX = cxSvg + p.xMm * scaleX;
+        const expectedSvgY = cySvg + p.yMm * scaleY;
+        const anchorX = Array.isArray(anchor) ? anchor[0] : anchor.x;
+        const anchorY = Array.isArray(anchor) ? anchor[1] : anchor.y;
+        expect(Math.abs(anchorX - expectedSvgX), `${tc.id}.${p.id} X alignment`).toBeLessThan(0.15);
+        expect(Math.abs(anchorY - expectedSvgY), `${tc.id}.${p.id} Y alignment`).toBeLessThan(0.15);
+      }
+
+      // 3. Shield sync emits exact footprint pad count and builds valid 3D meshes in both Socket & Direct Solder modes
+      const synced = syncHardwareAndCircuitToShield({
+        board,
+        catalog: CATALOG,
+        activeModules: [
+          {
+            instanceId: `inst_${tc.id}`,
+            compId: tc.id,
+            i2cHeader: 'H1',
+            pinMap: tc.pinMap,
+            customPos: null,
+            rotation: 0
+          }
+        ],
+        circuit: null
+      });
+      const modPart = synced.doc.parts.find((p) => p.sourceModuleCompId === tc.id)!;
+      expect(modPart).toBeDefined();
+      const fp = getFootprintDef(modPart.footprintId)!;
+      expect(fp.pads.length).toBe(tc.expectedPads);
+
+      const grpSock = buildSyncedModule3D(modPart, fp, def, null, 12.6, 11.0, 40, 40, false);
+      const grpSolder = buildSyncedModule3D(
+        { ...modPart, moduleBridgeMode: 'solder-on-shield' },
+        fp,
+        def,
+        null,
+        12.6,
+        11.0,
+        40,
+        40,
+        false
+      );
+      expect(grpSock.children.length).toBeGreaterThan(tc.expectedPads * 3);
+      expect(grpSolder.children.length).toBeGreaterThan(tc.expectedPads * 3);
+      const sockBox = new THREE.Box3().setFromObject(grpSock);
+      const solderBox = new THREE.Box3().setFromObject(grpSolder);
+      expect(sockBox.max.y).toBeGreaterThan(23.5);
+      expect(sockBox.max.y - solderBox.max.y).toBeCloseTo(5.96, 1);
+    }
+  });
+
+  it('builds centered cable-breakout footprint in physical pin order with 14 mm clearance & 3D Dupont cable harness', () => {
+    const board = BOARDS['kcomp-v2'];
+    const oledDef = CATALOG.components.find((c) => c.id === 'oled-ssd1306')!;
+    const activeModules = [
+      {
+        instanceId: 'inst_oled_cable',
+        compId: 'oled-ssd1306',
+        i2cHeader: 'H1' as const,
+        pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' },
+        customPos: null,
+        rotation: 0
+      }
+    ];
+
+    const initial = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules, circuit: null });
+    const patched = {
+      ...initial.doc,
+      parts: initial.doc.parts.map((p) =>
+        p.sourceModuleCompId === 'oled-ssd1306' ? { ...p, moduleBridgeMode: 'cable-breakout' as const } : p
+      )
+    };
+    const cableSynced = syncHardwareAndCircuitToShield({
+      board,
+      catalog: CATALOG,
+      activeModules,
+      circuit: null,
+      existingShield: patched
+    });
+
+    const cablePart = cableSynced.doc.parts.find((p) => p.sourceModuleCompId === 'oled-ssd1306')!;
+    expect(cablePart.moduleBridgeMode).toBe('cable-breakout');
+    expect(cablePart.footprintId).toMatch(/^ModCable_oled-ssd1306_/);
+
+    const fp = getFootprintDef(cablePart.footprintId)!;
+    expect(fp.pads.length).toBe(4);
+    // Centered symmetrically around X = 0 (no sideways jump when switching Socket <-> Cable)
+    const minX = Math.min(...fp.pads.map((p) => p.xUm));
+    const maxX = Math.max(...fp.pads.map((p) => p.xUm));
+    expect(minX + maxX).toBe(0);
+    // Physical OLED header pin order preserved (GND, VCC, SCL, SDA) for straight 1:1 ribbon cable
+    expect(fp.pads.map((p) => p.name)).toEqual(['GND', 'VCC', 'SCL', 'SDA']);
+    expect(cablePart.padNets['1']).toBe('NET_GND');
+    expect(cablePart.padNets['2']).toBe('NET_5V');
+    // Realistic 14 mm mechanical clearance (2.54 mm header + 11.5 mm Dupont shell)
+    const maxBodyZ = Math.max(...fp.body3d.map((b) => b.zUm + b.heightUm));
+    expect(maxBodyZ).toBeGreaterThanOrEqual(14000);
+
+    // 3D builder emits header + through-hole pins + solder fillets + Dupont shells + curved colored jumper wires
+    const grp = buildSyncedModule3D(cablePart, fp, oledDef, null, 12.6, 11.0, 40, 40, false);
+    const grpCollide = buildSyncedModule3D(cablePart, fp, oledDef, null, 12.6, 11.0, 40, 40, true);
+    expect(grp.children.length).toBeGreaterThanOrEqual(4 * 7);
+    expect(grpCollide.children.length).toBe(grp.children.length + 1);
+    const box = new THREE.Box3().setFromObject(grp);
+    // Solder tails extend below Shield PCB top (12.6 mm) and curved Dupont jumper cables rise well above
+    expect(box.min.y).toBeLessThan(12.2);
+    expect(box.max.y).toBeGreaterThan(32.0);
   });
 });

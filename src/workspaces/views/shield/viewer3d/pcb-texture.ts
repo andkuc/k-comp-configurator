@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type {
   AssemblyBoardLayer,
   BoardProfile,
+  ComponentDef,
   CopperLayerId,
   IntUm,
   PointUm,
@@ -297,6 +298,53 @@ export async function loadBaseboardSvgTexture(board: BoardProfile): Promise<THRE
       ctx.fillStyle = '#0f2942';
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
+      return makeCanvasTexture(canvas);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads and crops a breakout module's real `module.svg` illustration into a crisp CanvasTexture
+ * matching the physical PCB outline (`svgCropRect`), so 3D plugged-in modules look 1:1 like real hardware.
+ */
+export async function loadModuleSvgTexture(def: ComponentDef): Promise<THREE.CanvasTexture | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined' || !def.svgFile) return null;
+  try {
+    const svgText = await fetchSvgAssetText(def.svgFile);
+    if (!svgText) return null;
+    const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Module SVG rasterize error'));
+        el.src = url;
+      });
+      const phys = def.shieldBridge?.physicalMm;
+      const vbW = def.viewBox?.[0] || img.naturalWidth || 100;
+      const vbH = def.viewBox?.[1] || img.naturalHeight || 100;
+      const crop = phys?.svgCropRect || { x: 0, y: 0, w: vbW, h: vbH };
+      const sx = (crop.x / vbW) * (img.naturalWidth || vbW);
+      const sy = (crop.y / vbH) * (img.naturalHeight || vbH);
+      const sw = (crop.w / vbW) * (img.naturalWidth || vbW);
+      const sh = (crop.h / vbH) * (img.naturalHeight || vbH);
+
+      const ratio = phys ? phys.widthMm / Math.max(1, phys.heightMm) : crop.w / Math.max(1, crop.h);
+      const w = 512;
+      const h = Math.max(128, Math.round(w / Math.max(0.25, ratio)));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = phys?.pcbColorHex || '#1e3a8a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
       return makeCanvasTexture(canvas);
     } finally {
       URL.revokeObjectURL(url);

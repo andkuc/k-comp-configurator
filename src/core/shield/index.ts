@@ -4,6 +4,7 @@
 export * from './design-rules';
 export * from './footprints-data';
 export * from './footprints';
+export { buildCableBreakoutFootprint } from './parametric-footprints';
 export * from './model';
 export * from './commands';
 export * from './commands-routing';

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Loaded 4-Phase 2-Layer Plug-In Shield PCB Layout Workspace Module
-import type { CopperLayerId, FabProfileId } from '../../../types';
+import type { CopperLayerId, FabProfileId, ShieldModuleMountMode } from '../../../types';
 import { escapeHtml, isLightTheme } from '../../../core/state';
 import { settingsStore } from '../../../store';
 import type { DerivedWorkspace } from '../../../store/bus';
@@ -394,7 +394,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     host.querySelectorAll<HTMLElement>('[data-change-mod-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const pid = btn.dataset.changeModMode;
-        const mode = btn.dataset.modMode as 'socket-on-shield' | 'cable-breakout' | undefined;
+        const mode = btn.dataset.modMode as ShieldModuleMountMode | undefined;
         if (pid && mode) {
           store.changeModuleBridgeMode(pid, mode);
           refreshPanels(derived);

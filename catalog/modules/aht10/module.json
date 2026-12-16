@@ -53,36 +53,47 @@
   ],
   "pinAnchors": {
     "VIN": [
-      32,
+      37.9,
       150
     ],
     "GND": [
-      61,
+      63.3,
       150
     ],
     "SCL": [
-      90,
+      88.7,
       150
     ],
     "SDA": [
-      119,
+      114.1,
       150
     ]
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
-    "socketFootprintId": "I2C_Socket_4P_2.54mm",
-    "padPinMap": {
-      "VIN": "1",
-      "GND": "2",
-      "SCL": "3",
-      "SDA": "4"
-    },
     "physicalMm": {
       "widthMm": 10.5,
       "heightMm": 15.2,
       "thicknessMm": 1.6,
-      "maxHeightMm": 11.5
+      "maxHeightMm": 11.7,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "svgCropRect": { "x": 23.5, "y": 13, "w": 105, "h": 152 },
+      "pins": [
+        { "id": "VIN", "xMm": -3.81, "yMm": 6.1, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -1.27, "yMm": 6.1, "role": "gnd" },
+        { "id": "SCL", "xMm":  1.27, "yMm": 6.1, "role": "io" },
+        { "id": "SDA", "xMm":  3.81, "yMm": 6.1, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": 2.6, "yMm": -4.5, "drillMm": 3.0 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -4200, "yUm": -6200, "zUm": 0, "widthUm": 4000, "depthUm": 5000, "heightUm": 1600, "colorHex": "#f1f5f9", "label": "AHT10 Sensor" },
+        { "shape": "box", "xUm": 1500, "yUm": -500, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "662K LDO" },
+        { "shape": "box", "xUm": -4200, "yUm": -100, "zUm": 0, "widthUm": 1400, "depthUm": 700, "heightUm": 650, "colorHex": "#b45309", "label": "C1" },
+        { "shape": "box", "xUm": -2200, "yUm": -100, "zUm": 0, "widthUm": 1400, "depthUm": 700, "heightUm": 650, "colorHex": "#b45309", "label": "C2" }
+      ]
     },
     "enclosureFeatures": [
       {

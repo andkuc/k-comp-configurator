@@ -13,11 +13,12 @@ import {
   type IntUm,
   type PlacedShieldPart,
   type ShieldDocument,
+  type ShieldModuleMountMode,
   type ShieldNetDef
 } from '../../types';
 import {
   allocateNextRefDes,
-  buildParametricHeaderFootprint,
+  buildCableBreakoutFootprint,
   createShieldFromBoard,
   getCachedFootprintDef,
   getFootprintDef,
@@ -84,23 +85,93 @@ function resolveBoardPinNetId(bpId: string, board: BoardProfile): string {
 function ensureSyncedModuleFootprint(
   def: ComponentDef,
   pinNames: ReadonlyArray<string>,
-  mode: 'socket-on-shield' | 'cable-breakout'
+  mode: ShieldModuleMountMode
 ): FootprintDef {
   if (mode === 'cable-breakout') {
-    return buildParametricHeaderFootprint(
-      `ModCable_${def.id}_${pinNames.length}p`,
-      pinNames.length,
-      2540,
-      'male-up',
-      pinNames
-    );
+    const sig = pinNames.map((p) => p.replace(/[^A-Za-z0-9]/g, '')).join('-');
+    const fpId = `ModCable_${def.id}_${sig}_${pinNames.length}p`;
+    return getCachedFootprintDef(fpId) || registerDynamicFootprint(buildCableBreakoutFootprint(fpId, def.name, pinNames));
   }
+  const isDirectSolder = mode === 'solder-on-shield';
+  const idPrefix = isDirectSolder ? 'ModSolder' : 'ModSock';
   const bridge = def.shieldBridge;
-  if (bridge?.socketFootprintId && !bridge.physicalMm) {
+  const phys = bridge?.physicalMm;
+  if (!isDirectSolder && bridge?.socketFootprintId && !phys) {
     const existing = getFootprintDef(bridge.socketFootprintId);
     if (existing) return existing;
   }
-  const fpId = `ModSock_${def.id}_${pinNames.length}p`;
+
+  // Exact physical breakout footprint when module.json defines real physical pin coordinates (e.g. GY-BMI160)
+  if (phys?.pins && phys.pins.length > 0) {
+    const fpId = `${idPrefix}_${def.id}_${phys.pins.length}p`;
+    const cached = getCachedFootprintDef(fpId);
+    if (cached) return cached;
+
+    const pads: FootprintPadDef[] = phys.pins.map((p, idx) => ({
+      id: p.id,
+      name: p.id,
+      kind: 'tht',
+      shape: p.pin1 || idx === 0 ? 'rect' : 'circle',
+      xUm: mmToUm(p.xMm),
+      yUm: mmToUm(p.yMm),
+      widthUm: 1750,
+      heightUm: 1750,
+      drillUm: mmToUm(p.drillMm ?? 1.0),
+      layers: ['F.Cu', 'B.Cu'],
+      ...(p.pin1 || idx === 0 ? { pin1: true } : {}),
+      electricalRole: p.role || (p.id === 'GND' ? 'gnd' : (p.id === 'VCC' || p.id === 'VIN' || p.id === '3V3' ? 'vcc' : 'io'))
+    }));
+
+    const physW = mmToUm(phys.widthMm);
+    const physH = mmToUm(phys.heightMm);
+    const x0 = -Math.round(physW / 2);
+    const y0 = -Math.round(physH / 2);
+    const standoffUm = isDirectSolder ? 2540 : mmToUm(phys.standoffHeightMm ?? 8.5);
+    const thickUm = mmToUm(phys.thicknessMm ?? 1.6);
+    const pcbTopZ = standoffUm + thickUm;
+
+    const silkscreen: Array<FootprintDef['silkscreen'][number]> = [
+      { kind: 'rect', xUm: x0, yUm: y0, widthUm: physW, heightUm: physH },
+      ...(phys.mountingHoles || []).map((mh) => ({
+        kind: 'circle' as const,
+        cxUm: mmToUm(mh.xMm),
+        cyUm: mmToUm(mh.yMm),
+        rUm: Math.round(mmToUm(mh.drillMm) / 2)
+      }))
+    ];
+
+    const body3d = [
+      {
+        shape: 'box' as const,
+        xUm: x0,
+        yUm: y0,
+        zUm: standoffUm,
+        widthUm: physW,
+        depthUm: physH,
+        heightUm: thickUm,
+        label: def.name,
+        colorHex: phys.pcbColorHex || '#0ea5e9'
+      },
+      ...(phys.topBodies3d || []).map((b) => ({ ...b, zUm: pcbTopZ + b.zUm }))
+    ];
+
+    return registerDynamicFootprint({
+      schema: FOOTPRINT_SCHEMA_ID,
+      id: fpId,
+      name: `${def.name} ${isDirectSolder ? 'Direct Solder' : 'Socket'} (${phys.pins.length}p)`,
+      category: 'connector',
+      mountType: 'tht',
+      refPrefix: 'M',
+      pads,
+      courtyardUm: { xUm: x0 - 400, yUm: y0 - 400, widthUm: physW + 800, heightUm: physH + 800 },
+      silkscreen,
+      electrical: { modelKind: 'connector', defaultValueLabel: def.name },
+      body3d,
+      ...(bridge?.enclosureFeatures ? { enclosureFeatures: bridge.enclosureFeatures } : {})
+    });
+  }
+
+  const fpId = `${idPrefix}_${def.id}_${pinNames.length}p`;
   const cached = getCachedFootprintDef(fpId);
   if (cached) return cached;
 
@@ -121,9 +192,9 @@ function ensureSyncedModuleFootprint(
   }));
 
   const hdrSpanUm = Math.max(pitchUm, pinNames.length * pitchUm);
-  const physW = bridge?.physicalMm ? mmToUm(bridge.physicalMm.widthMm) : hdrSpanUm + 1200;
-  const physH = bridge?.physicalMm ? mmToUm(bridge.physicalMm.heightMm) : 4000;
-  const maxZ = bridge?.physicalMm ? mmToUm(bridge.physicalMm.maxHeightMm) : 9500;
+  const physW = phys ? mmToUm(phys.widthMm) : hdrSpanUm + 1200;
+  const physH = phys ? mmToUm(phys.heightMm) : 4000;
+  const maxZ = isDirectSolder ? 5200 : (phys ? mmToUm(phys.maxHeightMm) : 9500);
   const centerX = Math.round(((pinNames.length - 1) * pitchUm) / 2);
   const x0 = centerX - Math.round(physW / 2);
   const y0 = -Math.round(physH / 2);
@@ -131,7 +202,7 @@ function ensureSyncedModuleFootprint(
   return registerDynamicFootprint({
     schema: FOOTPRINT_SCHEMA_ID,
     id: fpId,
-    name: `${def.name} Breakout Socket (${pinNames.length}p)`,
+    name: `${def.name} ${isDirectSolder ? 'Direct Solder' : 'Breakout Socket'} (${pinNames.length}p)`,
     category: 'connector',
     mountType: 'tht',
     refPrefix: 'M',
@@ -259,19 +330,42 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       existingModules.find((p) => p.sourceModuleInstanceId === inst.instanceId && !matchedExistingIds.has(p.id)) ||
       existingModules.find((p) => p.sourceModuleCompId === inst.compId && !matchedExistingIds.has(p.id));
 
-    const defaultMode: 'socket-on-shield' | 'cable-breakout' =
-      def.shieldBridge?.defaultMode === 'socket-on-shield' || def.interface === 'I2C'
-        ? 'socket-on-shield'
-        : 'cable-breakout';
+    const defaultMode: ShieldModuleMountMode =
+      def.shieldBridge?.defaultMode === 'solder-on-shield'
+        ? 'solder-on-shield'
+        : def.shieldBridge?.defaultMode === 'socket-on-shield' || def.interface === 'I2C'
+          ? 'socket-on-shield'
+          : 'cable-breakout';
     const mode = existing?.moduleBridgeMode || defaultMode;
-    const pinNames = usedPins.map((p) => p.id);
+    // For cable headers, match the real physical breakout header order when known (straight 1:1 Dupont ribbon!)
+    const physPins = def.shieldBridge?.physicalMm?.pins;
+    const orderedPins =
+      mode === 'cable-breakout' && physPins && physPins.length > 0
+        ? [...usedPins].sort((a, b) => {
+            const ia = physPins.findIndex((p) => p.id === a.id);
+            const ib = physPins.findIndex((p) => p.id === b.id);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          })
+        : usedPins;
+    const pinNames = orderedPins.map((p) => p.id);
     const fp = ensureSyncedModuleFootprint(def, pinNames, mode);
 
     const padNets: Record<string, string> = {};
-    usedPins.forEach((p, idx) => {
-      const bpId = inst.pinMap[p.id];
-      if (bpId) padNets[String(idx + 1)] = resolveBoardPinNetId(bpId, board);
-    });
+    const hasPhysicalPins = mode !== 'cable-breakout' && Boolean(physPins?.length);
+    if (hasPhysicalPins) {
+      const validPadIds = new Set(fp.pads.map((pad) => pad.id));
+      for (const p of orderedPins) {
+        const bpId = inst.pinMap[p.id];
+        if (bpId && validPadIds.has(p.id)) {
+          padNets[p.id] = resolveBoardPinNetId(bpId, board);
+        }
+      }
+    } else {
+      orderedPins.forEach((p, idx) => {
+        const bpId = inst.pinMap[p.id];
+        if (bpId) padNets[String(idx + 1)] = resolveBoardPinNetId(bpId, board);
+      });
+    }
 
     if (existing) {
       matchedExistingIds.add(existing.id);

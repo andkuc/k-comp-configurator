@@ -3,15 +3,17 @@
 // Strictly Lazy-Loaded Interactive Three.js WebGL 3D PCB Assembly Viewer (chunk-shield-3d)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CATALOG } from '../../../../catalog';
 import { getFootprintDef } from '../../../../core/shield';
 import type { ShieldSessionStore } from '../session-store';
+import { buildSyncedModule3D } from './module-meshes';
 import {
   buildBaseboardBodiesGroup,
   buildExtrudedPcbMesh,
   buildMatingHeaders,
   buildShieldPart3D
 } from './part-meshes';
-import { createShieldPcbTextures, loadBaseboardSvgTexture } from './pcb-texture';
+import { createShieldPcbTextures, loadBaseboardSvgTexture, loadModuleSvgTexture } from './pcb-texture';
 
 export type Camera3DPreset = 'iso' | 'top' | 'front' | 'side';
 
@@ -106,10 +108,13 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
   let disposed = false;
   let rafId = 0;
 
-  // Cached rasterized baseboard SVG texture per boardId
+  // Cached rasterized SVG textures (baseboard + breakout modules)
   let cachedBaseBoardId: string | null = null;
   let cachedBaseTex: THREE.CanvasTexture | null = null;
   let pendingBaseFetchId: string | null = null;
+  const cachedModTex = new Map<string, THREE.CanvasTexture | null>();
+  const pendingModFetch = new Set<string>();
+  const compById = new Map(CATALOG.components.map((c) => [c.id, c]));
   let lastStore: ShieldSessionStore | null = null;
   let lastLightTheme = false;
 
@@ -178,6 +183,7 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
 
     const keepTex = new Set<THREE.Texture>();
     if (cachedBaseTex) keepTex.add(cachedBaseTex);
+    for (const mt of cachedModTex.values()) if (mt) keepTex.add(mt);
     disposeObjectTree(rootGroup, keepTex);
     rootGroup.clear();
     upperBoardGroup = null;
@@ -254,14 +260,32 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
     alignmentGuidesGroup = alignmentGuides;
     rootGroup.add(alignmentGuides);
 
-    // 4. Shield placed electronic components
+    // 4. Shield placed electronic components & realistic synced breakout modules
     const shieldZBotMm = shieldLayer.zBottomUm / 1000;
     const shieldZTopMm = (shieldLayer.zBottomUm + shieldLayer.thicknessUm) / 1000;
     for (const part of doc.parts) {
       if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
       const fp = getFootprintDef(part.footprintId);
       if (!fp) continue;
-      shieldGroup.add(buildShieldPart3D(part, fp, shieldZTopMm, shieldZBotMm, cxMm, cyMm, collidingIds.has(part.id)));
+      if (part.role === 'module-bridge' && part.sourceModuleCompId) {
+        const modDef = compById.get(part.sourceModuleCompId);
+        if (modDef && !cachedModTex.has(modDef.id) && !pendingModFetch.has(modDef.id)) {
+          pendingModFetch.add(modDef.id);
+          void loadModuleSvgTexture(modDef).then((tex) => {
+            pendingModFetch.delete(modDef.id);
+            if (disposed) {
+              tex?.dispose();
+              return;
+            }
+            cachedModTex.set(modDef.id, tex);
+            if (lastStore) rebuildScene(lastStore, lastLightTheme);
+          });
+        }
+        const mTex = modDef ? cachedModTex.get(modDef.id) || null : null;
+        shieldGroup.add(buildSyncedModule3D(part, fp, modDef, mTex, shieldZTopMm, shieldZBotMm, cxMm, cyMm, collidingIds.has(part.id)));
+      } else {
+        shieldGroup.add(buildShieldPart3D(part, fp, shieldZTopMm, shieldZBotMm, cxMm, cyMm, collidingIds.has(part.id)));
+      }
     }
 
     rootGroup.add(baseGroup);
@@ -309,6 +333,8 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
       disposeObjectTree(rootGroup, new Set());
       cachedBaseTex?.dispose();
       cachedBaseTex = null;
+      for (const mt of cachedModTex.values()) mt?.dispose();
+      cachedModTex.clear();
       if (gridHelper) {
         gridHelper.geometry.dispose();
         const mats = Array.isArray(gridHelper.material) ? gridHelper.material : [gridHelper.material];

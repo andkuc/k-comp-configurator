@@ -441,11 +441,13 @@ export function renderFramelessCircuitPartSvg(
             : netId
               ? '#22c55e'
               : '#38bdf8';
+      const netAttr = netId ? ` data-net-id="${escapeHtml(netId)}"` : '';
+      const cls = netId ? 'circuit-pin-hit wire-net-group' : 'circuit-pin-hit';
       return `
-        <g class="circuit-pin-hit" data-circuit-pin="${escapeHtml(part.id)}" data-pin-id="${escapeHtml(p.pinId)}" style="cursor:crosshair">
-          <title>${escapeHtml(p.pinName)}</title>
-          <circle cx="${p.localX}" cy="${p.localY}" r="8.5" fill="transparent"/>
-          <circle cx="${p.localX}" cy="${p.localY}" r="${isPending ? 5.8 : 3.8}" fill="${dotFill}" stroke="${opts.lightTheme ? '#ffffff' : '#0b1120'}" stroke-width="1.4"/>
+        <g class="${cls}${isPending ? ' is-pending' : ''}" data-circuit-pin="${escapeHtml(part.id)}" data-pin-id="${escapeHtml(p.pinId)}" data-pin-name="${escapeHtml(p.pinName)}"${netAttr} style="cursor:grab">
+          <circle cx="${p.localX}" cy="${p.localY}" r="9.5" fill="transparent"/>
+          <circle class="circuit-pin-ring" cx="${p.localX}" cy="${p.localY}" r="7.5" fill="none" stroke="${dotFill}" stroke-width="1.6" pointer-events="none"/>
+          <circle class="circuit-pin-dot drag-dot" cx="${p.localX}" cy="${p.localY}" r="${isPending ? 5.8 : 4.1}" fill="${dotFill}" stroke="${opts.lightTheme ? '#ffffff' : '#0b1120'}" stroke-width="1.4"/>
         </g>`;
     })
     .join('');

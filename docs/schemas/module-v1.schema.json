@@ -172,7 +172,7 @@
       "required": ["defaultMode"],
       "properties": {
         "defaultMode": {
-          "enum": ["socket-on-shield", "cable-breakout", "replace-with-discrete"]
+          "enum": ["socket-on-shield", "solder-on-shield", "cable-breakout", "replace-with-discrete"]
         },
         "socketFootprintId": { "type": "string", "minLength": 1 },
         "padPinMap": {
@@ -188,7 +188,53 @@
             "widthMm": { "type": "number", "exclusiveMinimum": 0 },
             "heightMm": { "type": "number", "exclusiveMinimum": 0 },
             "thicknessMm": { "type": "number", "exclusiveMinimum": 0 },
-            "maxHeightMm": { "type": "number", "exclusiveMinimum": 0 }
+            "maxHeightMm": { "type": "number", "exclusiveMinimum": 0 },
+            "standoffHeightMm": { "type": "number", "minimum": 0 },
+            "pcbColorHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "svgCropRect": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "w", "h"],
+              "properties": {
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "w": { "type": "number", "exclusiveMinimum": 0 },
+                "h": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            },
+            "pins": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "xMm", "yMm"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "xMm": { "type": "number" },
+                  "yMm": { "type": "number" },
+                  "drillMm": { "type": "number", "exclusiveMinimum": 0 },
+                  "pin1": { "type": "boolean" },
+                  "role": { "type": "string" }
+                }
+              }
+            },
+            "mountingHoles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["xMm", "yMm", "drillMm"],
+                "properties": {
+                  "xMm": { "type": "number" },
+                  "yMm": { "type": "number" },
+                  "drillMm": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            },
+            "topBodies3d": {
+              "type": "array",
+              "items": { "type": "object" }
+            }
           }
         },
         "enclosureFeatures": {

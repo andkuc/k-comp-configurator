@@ -137,6 +137,8 @@ export interface ShieldBoardOutline {
   }>;
 }
 
+export type ShieldModuleMountMode = 'socket-on-shield' | 'solder-on-shield' | 'cable-breakout';
+
 export interface PlacedShieldPart {
   readonly id: string;
   readonly refDes: string;
@@ -151,7 +153,7 @@ export interface PlacedShieldPart {
   readonly baseHeaderId?: string;
   readonly sourceModuleCompId?: string;
   readonly sourceModuleInstanceId?: string;
-  readonly moduleBridgeMode?: 'socket-on-shield' | 'cable-breakout';
+  readonly moduleBridgeMode?: ShieldModuleMountMode;
   readonly sourceCircuitPartId?: string;
   readonly partDefId?: string;
   readonly patternInstanceId?: string;

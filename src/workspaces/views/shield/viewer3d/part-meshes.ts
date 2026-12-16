@@ -142,17 +142,33 @@ export function buildMatingHeaders(
   const upperPins = new THREE.Group();
   const alignmentGuides = new THREE.Group();
 
-  const lowerTopY = (Math.min(baseLayer.zBottomUm, shieldLayer.zBottomUm) + baseLayer.thicknessUm) / 1000;
-  const upperBotY = Math.max(baseLayer.zBottomUm, shieldLayer.zBottomUm) / 1000;
+  const lowerLayer = baseLayer.zBottomUm <= shieldLayer.zBottomUm ? baseLayer : shieldLayer;
+  const upperLayer = baseLayer.zBottomUm <= shieldLayer.zBottomUm ? shieldLayer : baseLayer;
+  const lowerBotY = lowerLayer.zBottomUm / 1000;
+  const lowerTopY = (lowerLayer.zBottomUm + lowerLayer.thicknessUm) / 1000;
+  const upperBotY = upperLayer.zBottomUm / 1000;
+  const upperTopY = (upperLayer.zBottomUm + upperLayer.thicknessUm) / 1000;
   const gapMm = Math.max(2, upperBotY - lowerTopY);
   const housingH = Math.min(8.5, gapMm * 0.78);
-  const pinLen = Math.min(gapMm + 0.5, housingH + 2.5);
+
+  // Upper male pin extends from inside the lower socket ALL THE WAY through the upper PCB + 1.5 mm solder tip on top!
+  const pinBelowMm = Math.min(gapMm + 0.5, housingH + 2.2);
+  const pinProtrudeTopMm = 1.5;
+  const pinTotalLen = pinBelowMm + (upperTopY - upperBotY) + pinProtrudeTopMm;
+  const pinCenterY = upperBotY - pinBelowMm + pinTotalLen / 2;
+
+  // Lower socket solder tail protrudes slightly below the lower PCB for underside inspection
+  const tailLen = lowerTopY - lowerBotY + 0.9;
+  const tailCenterY = lowerTopY - tailLen / 2;
 
   const blackPlastic = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.05 });
   const goldMetal = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.85 });
+  const solderMetal = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.92 });
   const guideMat = new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 1.2, gapSize: 0.9, transparent: true, opacity: 0.55 });
 
-  const pinGeom = new THREE.BoxGeometry(0.64, pinLen, 0.64);
+  const pinGeom = new THREE.BoxGeometry(0.64, pinTotalLen, 0.64);
+  const tailGeom = new THREE.BoxGeometry(0.62, tailLen, 0.62);
+  const solderFilletGeom = new THREE.CylinderGeometry(0.42, 0.86, 0.85, 10);
   const housingUnitGeom = new THREE.BoxGeometry(2.5, housingH, 2.5);
 
   for (const part of doc.parts) {
@@ -171,9 +187,18 @@ export function buildMatingHeaders(
       house.castShadow = true;
       lowerHeaders.add(house);
 
+      const tail = new THREE.Mesh(tailGeom, goldMetal);
+      tail.position.set(px, tailCenterY, pz);
+      lowerHeaders.add(tail);
+
       const pin = new THREE.Mesh(pinGeom, goldMetal);
-      pin.position.set(px, upperBotY - pinLen / 2, pz);
+      pin.position.set(px, pinCenterY, pz);
       upperPins.add(pin);
+
+      // Visible solder fillet around the through-hole pin protruding on top of the upper PCB
+      const fillet = new THREE.Mesh(solderFilletGeom, solderMetal);
+      fillet.position.set(px, upperTopY + 0.42, pz);
+      upperPins.add(fillet);
 
       if (idx === 0 || idx === fp.pads.length - 1) {
         const lineGeo = new THREE.BufferGeometry().setFromPoints([

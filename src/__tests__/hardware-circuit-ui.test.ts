@@ -22,6 +22,8 @@ function mountMinimalHardwareDom(): void {
       <svg id="masterSvg" viewBox="0 0 1320 690">
         <g id="circuitWiresLayer"></g>
         <g id="circuitLayer"></g>
+        <g id="pinFlagsLayer"></g>
+        <g id="dragOverlayLayer"></g>
       </svg>
       <div id="hwStageModeSwitch" class="hidden">
         <button data-hw-stage="workbench" class="active">Workbench</button>
@@ -103,14 +105,26 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     expect(circuitLayer.innerHTML).toContain('#7c3aed');
     expect(circuitLayer.innerHTML).toContain('#6cb4ee');
 
-    // Pin-to-pin canvas wiring: click R1 Pin 2 then LED Anode (A) -> creates NET_K1
+    // Pin-to-pin canvas wiring: click R1 Pin 2 -> shows live rubberband + green drop rings on #dragOverlayLayer
     circuitLayer.querySelector(`[data-circuit-pin="${r1.id}"][data-pin-id="2"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(document.getElementById('circuitWireBanner')?.classList.contains('hidden')).toBe(false);
+    document.getElementById('masterSvg')?.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 200, clientY: 200 }));
+    expect(document.getElementById('dragOverlayLayer')?.querySelectorAll('.pin-drop-target, .pin-drop-snap').length).toBeGreaterThan(5);
     circuitLayer.querySelector(`[data-circuit-pin="${d1.id}"][data-pin-id="A"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     syncHardwareCircuitUi(deriveWorkspace());
 
     expect(state.circuit!.nets.some((n) => n.id === 'NET_K1')).toBe(true);
     expect(document.getElementById('circuitWiresLayer')?.innerHTML).toContain('K1');
+
+    // Hovering a discrete wire activates global #masterSvg.net-hovering & highlights all wire/pin elements on NET_K1
+    const wireLayer = document.getElementById('circuitWiresLayer')!;
+    const wireHit = wireLayer.querySelector('[data-circuit-wire] path[stroke="transparent"]')!;
+    wireHit.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    expect(document.getElementById('masterSvg')?.classList.contains('net-hovering')).toBe(true);
+    expect(wireLayer.querySelector('[data-net-id="NET_K1"]')?.classList.contains('net-active')).toBe(true);
+    expect(circuitLayer.querySelectorAll('[data-net-id="NET_K1"].net-active').length).toBe(2);
+    wireHit.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    expect(document.getElementById('masterSvg')?.classList.contains('net-hovering')).toBe(false);
 
     // Right-click on frameless resistor rotates it by +90° cleanly
     const r1Card = circuitLayer.querySelector(`[data-circuit-card="${r1.id}"]`)!;
@@ -119,9 +133,8 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     expect(state.circuit!.parts.find((p) => p.id === r1.id)?.rotation).toBe(90);
 
     // Click Manhattan wire to select it -> shows inline delete button -> click deletes NET_K1 cleanly
-    const wireLayer = document.getElementById('circuitWiresLayer')!;
-    const wireHit = wireLayer.querySelector('[data-circuit-wire] path[stroke="transparent"]')!;
-    wireHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const wireHitAfter = wireLayer.querySelector('[data-circuit-wire] path[stroke="transparent"]')!;
+    wireHitAfter.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const delBtn = wireLayer.querySelector('[data-del-circuit-wire]');
     expect(delBtn).not.toBeNull();
     delBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));

@@ -11,6 +11,7 @@ import type {
   PlacedShieldPart,
   ShieldCopperZone,
   ShieldDocument,
+  ShieldModuleMountMode,
   ShieldTraceSegment,
   ShieldVia
 } from '../../../types';
@@ -355,7 +356,7 @@ export class ShieldSessionStore {
     changePartPackageAction(this, partId, nextFootprintId);
   }
 
-  changeModuleBridgeMode(partId: string, nextMode: 'socket-on-shield' | 'cable-breakout'): void {
+  changeModuleBridgeMode(partId: string, nextMode: ShieldModuleMountMode): void {
     changeModuleBridgeModeAction(this, partId, nextMode);
   }
 

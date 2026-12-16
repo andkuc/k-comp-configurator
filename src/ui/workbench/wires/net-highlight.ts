@@ -76,6 +76,24 @@ export function renderPinFlags(): void {
     }
   }
 
+  // Also show board pin flags for discrete circuit board nets (e.g. R1 -> D8)
+  if (state.circuit && state.circuit.boardId === board.id) {
+    for (const net of state.circuit.nets) {
+      if (net.id !== state.hoveredNet || net.scope !== 'board') continue;
+      for (const bpId of net.boardPinIds) {
+        if (seen.has(bpId)) continue;
+        const raw = board.pins[bpId];
+        if (!raw) continue;
+        const anchor = getCarrierRowAnchorBoardPt(bpId) || raw;
+        const mPt = boardToMaster(anchor.x, anchor.y);
+        const shortLbl = (raw.label || bpId).replace(/^PWR_/, '').replace(/^TOP_/, '').replace(/^EXT_/, '');
+        const dir: -1 | 1 = raw.y < 145 ? -1 : 1;
+        const col = net.id === 'NET_5V' ? '#ef4444' : (net.id === 'NET_GND' ? '#94a3b8' : '#38bdf8');
+        seen.set(bpId, { pt: mPt, dir, label: shortLbl, color: col });
+      }
+    }
+  }
+
   const placedLabels: PlacedFlagBox[] = [];
   for (const { pt, dir, label, color } of seen.values()) {
     const w = Math.max(22, label.length * 5.6 + 9);

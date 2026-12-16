@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Package Switching, Module Mount-Mode Switching & Silkscreen Graphic Helpers for ShieldSessionStore
-import type { BoardProfile, ShieldDocument } from '../../../types';
+import type { BoardProfile, ShieldDocument, ShieldModuleMountMode } from '../../../types';
 import { CATALOG } from '../../../catalog';
 import {
   getDiscretePartDef,
@@ -106,7 +106,7 @@ export function changePartPackageAction(
 export function changeModuleBridgeModeAction(
   host: ShieldActionHost,
   partId: string,
-  nextMode: 'socket-on-shield' | 'cable-breakout'
+  nextMode: ShieldModuleMountMode
 ): void {
   if (!host.doc || !host.board) return;
   const part = host.doc.parts.find((p) => p.id === partId);

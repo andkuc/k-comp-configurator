@@ -8,6 +8,7 @@ import {
   createEmptyCircuit,
   disconnectCircuitInternalEdge,
   disconnectCircuitPin,
+  getDiscretePartDef,
   removeCircuitPart,
   rotateCircuitPart,
   setCircuitWireWaypoints,
@@ -18,10 +19,18 @@ import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
-import { renderCircuitWorkbenchLayer } from './canvas-layer';
+import { clientToSvg } from '../workbench/shared';
+import { getCircuitPartWorkbenchPos, renderCircuitWorkbenchLayer } from './canvas-layer';
 import { bindCircuitInspectorEvents, renderCircuitInspectorHtml } from './inspector-panel';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
+import { getWorldCircuitPartPins } from './part-svg';
 import { renderHardwareSchematicOverlay, type SchematicMeterState } from './schematic-panel';
+import {
+  clearCircuitDragOverlay,
+  collectCircuitWireDropTargets,
+  findNearestCircuitDropTarget,
+  renderCircuitDragOverlay
+} from './wire-drag';
 import type { SelectedCircuitWire } from './wire-renderer';
 
 export interface HardwareCircuitController {
@@ -79,12 +88,49 @@ export function createHardwareCircuitController(): HardwareCircuitController {
     commitCircuit(next);
   }
 
+  function connectPinToBoard(partId: string, pinId: string, bpId: string): void {
+    if (!lastDerived) return;
+    const doc = ensureCircuit(lastDerived.board);
+    const next = assignPartPinNet(doc, lastDerived.board, partId, pinId, {
+      kind: 'board-pin',
+      boardPinId: bpId
+    });
+    const part = doc.parts.find((p) => p.id === partId);
+    appBus.emit('ui:toast', {
+      msg: t('circuit.pinConnected', { a: `${part?.refDes || ''}:${pinId}`, b: bpId, net: bpId })
+    });
+    pendingWire = null;
+    clearCircuitDragOverlay();
+    commitCircuit(next);
+  }
+
+  function connectTwoPartPins(partAId: string, pinAId: string, partBId: string, pinBId: string): void {
+    if (!lastDerived) return;
+    const doc = ensureCircuit(lastDerived.board);
+    const res = connectPartPins(doc, partAId, pinAId, partBId, pinBId);
+    const pA = doc.parts.find((p) => p.id === partAId);
+    const pB = doc.parts.find((p) => p.id === partBId);
+    const netLbl = res.doc.nets.find((n) => n.id === res.netId)?.label || res.netId;
+    pendingWire = null;
+    selectedPartId = partBId;
+    clearCircuitDragOverlay();
+    appBus.emit('ui:toast', {
+      msg: t('circuit.pinConnected', {
+        a: `${pA?.refDes || ''}:${pinAId}`,
+        b: `${pB?.refDes || ''}:${pinBId}`,
+        net: netLbl
+      })
+    });
+    commitCircuit(res.doc);
+  }
+
   function updateWireBanner(): void {
     const banner = $('#circuitWireBanner') as HTMLElement | null;
     if (!banner) return;
     if (!pendingWire || !state.circuit) {
       banner.classList.add('hidden');
       banner.innerHTML = '';
+      clearCircuitDragOverlay();
       return;
     }
     const part = state.circuit.parts.find((p) => p.id === pendingWire?.partId);
@@ -118,6 +164,29 @@ export function createHardwareCircuitController(): HardwareCircuitController {
     });
 
     const masterSvg = $('#masterSvg') as SVGSVGElement | null;
+    masterSvg?.addEventListener('pointermove', (ev) => {
+      if (!pendingWire || !state.circuit || stageMode !== 'workbench') return;
+      const doc = state.circuit;
+      const pIdx = doc.parts.findIndex((p) => p.id === pendingWire?.partId);
+      const part = pIdx >= 0 ? doc.parts[pIdx] : null;
+      const def = part ? getDiscretePartDef(part.partDefId, doc.customParts) : null;
+      if (!part || !def) return;
+      const pos = getCircuitPartWorkbenchPos(part, pIdx);
+      const wp = getWorldCircuitPartPins(def, pos, part.rotation || 0, part.params).find((x) => x.pinId === pendingWire?.pinId);
+      if (!wp) return;
+      const getPos = (id: string, idx: number) => getCircuitPartWorkbenchPos(doc.parts.find((x) => x.id === id) || doc.parts[idx], idx);
+      const targets = collectCircuitWireDropTargets(doc, part.id, wp.pinId, getPos);
+      const cursorPt = clientToSvg(ev.clientX, ev.clientY);
+      const snapped = findNearestCircuitDropTarget(targets, cursorPt);
+      masterSvg.classList.add('wiring-drag');
+      renderCircuitDragOverlay(
+        { partId: part.id, pinId: wp.pinId, startPt: { x: wp.x, y: wp.y }, exitDir: wp.exitDir, color: '#38bdf8' },
+        targets,
+        cursorPt,
+        snapped
+      );
+    });
+
     masterSvg?.addEventListener('click', (ev) => {
       if (!lastDerived) return;
       const target = ev.target as Element | null;
@@ -126,21 +195,16 @@ export function createHardwareCircuitController(): HardwareCircuitController {
         const bpId = pinHit.getAttribute('data-pin');
         if (bpId) {
           ev.stopPropagation();
-          const doc = ensureCircuit(lastDerived.board);
-          const next = assignPartPinNet(doc, lastDerived.board, pendingWire.partId, pendingWire.pinId, {
-            kind: 'board-pin',
-            boardPinId: bpId
-          });
-          const part = doc.parts.find((p) => p.id === pendingWire?.partId);
-          appBus.emit('ui:toast', {
-            msg: t('circuit.pinConnected', { a: `${part?.refDes || ''}:${pendingWire.pinId}`, b: bpId, net: bpId })
-          });
-          pendingWire = null;
-          commitCircuit(next);
+          connectPinToBoard(pendingWire.partId, pendingWire.pinId, bpId);
           return;
         }
       }
-      // Clicking empty canvas background clears selected discrete wire
+      if (pendingWire && !target?.closest('[data-circuit-pin]')) {
+        pendingWire = null;
+        clearCircuitDragOverlay();
+        renderAll(lastDerived);
+        return;
+      }
       if (selectedWire && !target?.closest('[data-circuit-wire]') && !target?.closest('[data-circuit-card]')) {
         selectedWire = null;
         renderAll(lastDerived);
@@ -184,20 +248,8 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       return;
     }
     const fromPinId = pendingWire.pinId;
-    const res = connectPartPins(doc, pendingWire.partId, fromPinId, partId, pinId);
-    const pA = doc.parts.find((p) => p.id === pendingWire?.partId);
-    const pB = doc.parts.find((p) => p.id === partId);
-    const netLbl = res.doc.nets.find((n) => n.id === res.netId)?.label || res.netId;
-    pendingWire = null;
-    selectedPartId = partId;
-    appBus.emit('ui:toast', {
-      msg: t('circuit.pinConnected', {
-        a: `${pA?.refDes || ''}:${fromPinId}`,
-        b: `${pB?.refDes || ''}:${pinId}`,
-        net: netLbl
-      })
-    });
-    commitCircuit(res.doc);
+    const fromPartId = pendingWire.partId;
+    connectTwoPartPins(fromPartId, fromPinId, partId, pinId);
   }
 
   function renderAll(derived: DerivedWorkspace): void {
@@ -278,6 +330,8 @@ export function createHardwareCircuitController(): HardwareCircuitController {
         commitCircuit(rotateCircuitPart(doc, partId, 90));
       },
       onClickPartPin: handlePinClick,
+      onConnectBoardPin: connectPinToBoard,
+      onConnectPartPin: connectTwoPartPins,
       onMovePart: (partId, x, y) => {
         if (!doc) return;
         const next: CircuitDocument = {

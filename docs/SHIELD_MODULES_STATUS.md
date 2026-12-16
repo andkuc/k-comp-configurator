@@ -1,0 +1,109 @@
+# Shield PCB — Physical 2D/3D Module Model Status
+
+Central tracking list for bringing all 50 external catalog modules (`catalog/modules/<id>/`) to exact physical 2D Shield footprints, scale-accurate `module.svg` artwork, and realistic lightweight Three.js 3D models.
+
+> **Progress:** **5 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`) · **34** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
+> **Step-by-Step Playbook:** See [`docs/howto/model-shield-module-3d.md`](./howto/model-shield-module-3d.md) for the complete 5–10 min workflow, SVG↔3D coordinate formulas, copy-paste JSON template, and automated test registration.
+
+---
+
+## 1. Golden Physical Modeling Standard
+
+Every module marked **Done** satisfies all of the following criteria (automatically verified by `src/__tests__/integrity.test.ts` and `src/__tests__/shield-3d.test.ts`):
+
+1. **Exact Uniform Scale (`module.svg`):**
+   - Pick one uniform scale `scalePxPerMm` identical in X and Y (e.g., `10.0 px/mm` for compact ~10–18 mm breakouts; `5.4–6.4 px/mm` for ~22–28 mm breakouts).
+   - Center the PCB outline around `(cx, cy)` with exact width `widthMm × scale` and height `heightMm × scale`.
+   - Inkscape-safe: zero `<filter>` elements, zero `"Arduino"` / `"SPI"` text, clean copper pads and mounting-hole rings at exact physical positions.
+2. **Zero-Drift `svgCropRect` + `pinAnchors` (`module.json`):**
+   - `shieldBridge.physicalMm.svgCropRect` matches `{ x: cx - w/2, y: cy - h/2, w: widthMm * scale, h: heightMm * scale }`, keeping `(crop.w / crop.h)` equal to `(widthMm / heightMm)` within `0.01`.
+   - Every electrical pin in `pinAnchors[id]` matches `(cx + xMm * scale, cy + yMm * scale)` within `0.15 px` so 3D through-hole pins pierce the exact center of the SVG copper pads.
+3. **Complete Physical Geometry (`shieldBridge.physicalMm`):**
+   - `widthMm`, `heightMm`, `thicknessMm` (typically `1.6`), `standoffHeightMm` (typically `8.5` for female socket; `solder-on-shield` automatically lowers to `2.54 mm`), `pcbColorHex`.
+   - `pins[]`: **all** physical PCB header holes (including non-wired `NC` / `3V3` / `CSB` / `SDO` pins so footprints and 3D pin rows match the real hardware 1:1).
+   - `mountingHoles[]`: exact hole coordinates and diameters (`M2`, `M2.5`, `M3`), extruded cleanly through the 3D PCB mesh.
+   - `topBodies3d[]`: lightweight primitive boxes/cylinders (sensor cans, OLED bezels, screw terminals, ICs, SMD caps) positioned in exact local mm coordinates (`xMm`, `yMm`, `wMm`, `dMm`, `hMm`).
+
+---
+
+## 2. Completed Modules (`5 / 50`)
+
+| Module ID | Name | Bus | PCB Size (mm) | Physical Pins | Mounting Holes | Scale (`px/mm`) | 3D Details | Status |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
+| `bmi160` | GY-BMI160 (6-Axis IMU) | I²C | `13.2 × 18.0` | `12` (7R + 5L, 10.16 mm row pitch) | 2× M2 | `10.0` | BMI160 LGA-14 IC, 662K LDO, SMD caps | `done` |
+| `bmp280` | BMP280 (Barometer) | I²C | `11.5 × 15.2` | `6` (right edge, 2.54 mm) | 2× M2.5 | `10.0` | Silver metal sensor can, 662K LDO, SMD caps | `done` |
+| `aht10` | AHT10 (Temp & Humidity) | I²C | `10.5 × 15.2` | `4` (bottom edge, 2.54 mm) | 1× M3 | `10.0` | White AHT10 sensor housing, 662K LDO, SMD caps | `done` |
+| `oled-ssd1306` | OLED SSD1306 128×64 | I²C | `27.3 × 27.8` | `4` (top edge, 2.54 mm) | 4× M2 | `5.4` | 4-sided raised OLED bezel (SVG artwork visible), copper FPC ribbon | `done` |
+| `ina219` | INA219 Power Monitor | I²C | `25.4 × 22.3` | `6` (bottom edge, 2.54 mm) | 4× M2.5 | `6.4` | Green 2P 5.08 mm screw terminal + screws, R100 shunt, SOIC-8 IC | `done` |
+
+---
+
+## 3. Pending — Shield-Mountable Breakout PCBs (`34`)
+
+Suggested rollout order by classroom frequency (high-use I²C/sensor breakouts first):
+
+### Wave A — High-Use Classroom Sensors & Actuators
+| Module ID | Name | Bus | Elec. Pins | Notes / Typical Form Factor | Status |
+| :--- | :--- | :--- | :---: | :--- | :---: |
+| `gy302` | GY-302 (BH1750 Lux) | I²C | 5 | Compact blue breakout (`13.9 × 18.5 mm`, 5-pin header, 2× M3) | `todo` |
+| `vl53l1x` | VL53L1X (TOF0400C) | I²C | 5 | Purple/blue ToF breakout (`13.0 × 20.5 mm`, optical sensor package) | `todo` |
+| `tcs34725` | TCS34725 RGB Color | I²C | 6 | Breakout with white illumination LED + RGB sensor | `todo` |
+| `max30102` | MAX30102 Pulse Oximeter | I²C | 5 | Compact breakout with dual-window optical sensor | `todo` |
+| `hx711` | HX711 Load Cell Amp | DIGITAL | 4 | Green breakout (4-pin MCU side + 6-pin load-cell header) | `todo` |
+| `tb6612fng` | TB6612FNG (HW-648) | I²C / PWM | 5 | Dual 8-pin motor driver breakout (16 physical pins) | `todo` |
+| `hc-sr04` | HC-SR04 Ultrasonic | DIGITAL | 4 | `45.0 × 20.0 mm` PCB with 2× Ø16 mm aluminum transducers (`cable-breakout` default, socket optional) | `todo` |
+| `joystick-2axis` | 2-Axis Joystick (KY-023) | ANALOG / DIG | 5 | `26.0 × 34.0 mm` PCB with thumbstick dome + 5-pin right-angle header | `todo` |
+
+### Wave B — Specialized I²C / Optical / RF / UART Breakouts
+| Module ID | Name | Bus | Elec. Pins | Notes | Status |
+| :--- | :--- | :--- | :---: | :--- | :---: |
+| `ad8232` | AD8232 ECG Monitor | ANALOG / DIG | 6 | Red SparkFun-style breakout + 3.5 mm audio jack | `todo` |
+| `as7331` | AS7331 UV Sensor | I²C | 4 | Compact UV sensor breakout | `todo` |
+| `as7343` | AS7343 Spectrometer | I²C | 4 | 14-channel spectral breakout | `todo` |
+| `drv2605l` | DRV2605L Haptic Driver | I²C | 5 | Compact breakout + 2-pin motor pads | `todo` |
+| `paj7620u2` | PAJ7620U2 Gesture | I²C | 5 | Purple breakout with IR gesture optics | `todo` |
+| `pn532` | PN532 NFC | I²C | 4 | Red PCB (`42.7 × 40.4 mm`) with PCB loop antenna + DIP switch | `todo` |
+| `gy-neo6m` | GY-NEO6M GPS | UART | 4 | Blue breakout with u-blox metal shield + backup battery + u.FL | `todo` |
+| `hc12` | HC-12 433 MHz UART | UART | 5 | Compact RF module with spring antenna / u.FL | `todo` |
+| `rf433-rx` | 433 MHz Receiver | DIGITAL | 3 | Green superregenerative RX board (`30 × 14 mm`) | `todo` |
+| `rf433-tx` | 433 MHz Transmitter | DIGITAL | 3 | Square green TX board (`19 × 19 mm`) with SAW resonator | `todo` |
+| `ld2410c` | HLK-LD2410C Radar | UART | 5 | `16 × 22 mm` 24 GHz mmWave patch-antenna PCB | `todo` |
+| `ld2450` | HLK-LD2450 Radar | UART | 4 | `15 × 44 mm` 24 GHz multi-target radar PCB | `todo` |
+| `ch9329` | CH9329 USB HID | UART | 4 | Compact UART-to-USB-A dongle/breakout | `todo` |
+| `cardkb` | QWERTY CardKB | I²C | 4 | Mini keyboard module (`88 × 54 mm`, typically cable-mounted) | `todo` |
+| `tft-gc9a01` | 1.28" Round TFT Display | I²C | 4 | Round LCD glass on square/octagonal carrier PCB | `todo` |
+
+### Wave C — Gas, Analog & Simple Sensor Breakouts
+| Module ID | Name | Bus | Elec. Pins | Notes | Status |
+| :--- | :--- | :--- | :---: | :--- | :---: |
+| `mq2` | MQ-2 Smoke & Gas | ANALOG | 4 | `32 × 20 mm` PCB + Ø16.8 mm stainless mesh gas cylinder + trimpot | `todo` |
+| `mq3` | MQ-3 Ethanol / Alcohol | ANALOG | 4 | Same MQ carrier form factor as `mq2` | `todo` |
+| `mq7` | MQ-7 Carbon Monoxide | ANALOG | 4 | Same MQ carrier form factor as `mq2` | `todo` |
+| `mq135` | MQ-135 Air Quality | ANALOG | 4 | Same MQ carrier form factor as `mq2` | `todo` |
+| `ky039` | KY-039 Heartbeat | ANALOG | 3 | `18.5 × 15 mm` 3-pin KY-series sensor PCB | `todo` |
+| `ir-rx` | IR Receiver 940 nm | INTERRUPT | 3 | `11 × 18 mm` breakout with VS1838B shielded dome | `todo` |
+| `ir-tx` | IR Transmitter 940 nm | PWM / DIG | 3 | 3-pin breakout with 5 mm IR LED | `todo` |
+| `buzzer-passive` | Passive Buzzer (Piezo) | PWM | 2 | `14 × 18 mm` breakout with Ø12 mm piezo cylinder | `todo` |
+| `potentiometer` | Potentiometer (10 kΩ) | ANALOG | 3 | `14 × 22 mm` breakout with rotary shaft | `todo` |
+| `soil-moisture` | Soil Moisture (Cap.) | ANALOG | 3 | Long capacitive probe PCB (`98 × 23 mm`, cable-breakout recommended) | `todo` |
+| `ds18b20` | DS18B20 Temperature | 1-WIRE | 3 | TO-92 / waterproof probe (`cable-breakout` default) | `todo` |
+
+---
+
+## 4. Onboard-Slot, Cable-Only & Discrete-Equivalent Modules (`11`)
+
+These modules do **not** require a dedicated breakout PCB socket on the Shield (they either plug into the baseboard's wireless slot, connect via cable/header only, or are replaced directly by standard discrete THT components):
+
+| Module ID | Name | Category | Shield Handling |
+| :--- | :--- | :--- | :--- |
+| `hc05` | HC-05 Bluetooth | Onboard Wireless Slot | Plugs into baseboard wireless slot (`onboardWirelessSlot`) |
+| `esp8266` | ESP-8266 (ESP-01) | Onboard Wireless Slot | Plugs into baseboard wireless slot (`onboardWirelessSlot`) |
+| `led-single` | LED (5 mm + 220 Ω) | Discrete Equivalent | `replace-with-discrete` (`LED_D5mm` + `R_Axial_RM10.16`) |
+| `push-button` | Push-Button (Tactile) | Discrete Equivalent | `replace-with-discrete` (`SW_Tactile_6mm`) |
+| `sg90-180` | Servo SG90 (180°) | Cable Actuator | `cable-breakout` (3-pin 2.54 mm servo header on Shield) |
+| `sg90-360` | Servo SG90 (360°) | Cable Actuator | `cable-breakout` (3-pin 2.54 mm servo header on Shield) |
+| `hcsr04-sg90` | HC-SR04 + SG90 Radar | Cable Assembly | `cable-breakout` (off-board mechanical assembly) |
+| `dc-motor` | DC Motor / Wheel | Driver Only | Connects to motor driver terminals (0 MCU pins) |
+| `vib-motor` | Vibration Motor | Cable Actuator | `cable-breakout` (coin motor on flying leads) |
+| `as608` | AS608 Fingerprint | Cable Optical Module | `cable-breakout` (JST cable optical head) |
+| `sps30` | SPS-30 Particulate | Cable Sensor Box | `cable-breakout` (large fan-equipped enclosure, JST-ZHR-5 cable) |

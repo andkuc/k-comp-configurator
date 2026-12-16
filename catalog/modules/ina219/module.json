@@ -53,20 +53,53 @@
   ],
   "pinAnchors": {
     "VCC": [
-      48,
-      148
+      52.36,
+      146.24
     ],
     "GND": [
-      66,
-      148
+      68.62,
+      146.24
     ],
     "SCL": [
-      84,
-      148
+      84.87,
+      146.24
     ],
     "SDA": [
-      102,
-      148
+      101.13,
+      146.24
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 25.4,
+      "heightMm": 22.3,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 20.1,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#0369a1",
+      "svgCropRect": { "x": 11.72, "y": 16.64, "w": 162.56, "h": 142.72 },
+      "pins": [
+        { "id": "VCC",  "xMm": -6.35, "yMm": 9.1, "pin1": true, "role": "vcc" },
+        { "id": "GND",  "xMm": -3.81, "yMm": 9.1, "role": "gnd" },
+        { "id": "SCL",  "xMm": -1.27, "yMm": 9.1, "role": "io" },
+        { "id": "SDA",  "xMm":  1.27, "yMm": 9.1, "role": "io" },
+        { "id": "VIN-", "xMm":  3.81, "yMm": 9.1, "role": "nc" },
+        { "id": "VIN+", "xMm":  6.35, "yMm": 9.1, "role": "nc" }
+      ],
+      "mountingHoles": [
+        { "xMm": -10.2, "yMm": -8.7, "drillMm": 2.5 },
+        { "xMm":  10.2, "yMm": -8.7, "drillMm": 2.5 },
+        { "xMm": -10.2, "yMm":  8.7, "drillMm": 2.5 },
+        { "xMm":  10.2, "yMm":  8.7, "drillMm": 2.5 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -5100, "yUm": -10200, "zUm": 0, "widthUm": 10200, "depthUm": 7600, "heightUm": 10000, "colorHex": "#16a34a", "label": "Screw Terminal 2P" },
+        { "shape": "cylinder", "xUm": -2540, "yUm": -6400, "zUm": 10000, "diameterUm": 2800, "heightUm": 600, "colorHex": "#cbd5e1", "label": "Screw 1" },
+        { "shape": "cylinder", "xUm": 2540, "yUm": -6400, "zUm": 10000, "diameterUm": 2800, "heightUm": 600, "colorHex": "#cbd5e1", "label": "Screw 2" },
+        { "shape": "box", "xUm": -7200, "yUm": -1600, "zUm": 0, "widthUm": 6400, "depthUm": 3200, "heightUm": 800, "colorHex": "#0f172a", "label": "R100 Shunt" },
+        { "shape": "box", "xUm": 2200, "yUm": -2000, "zUm": 0, "widthUm": 5000, "depthUm": 4000, "heightUm": 1500, "colorHex": "#1e293b", "label": "INA219 SOIC-8" }
+      ]
+    }
   }
 }

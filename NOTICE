@@ -14,7 +14,14 @@ License:
 
 Attribution:
   Copies, forks, and noncommercial deployments of this configurator must
-  retain this NOTICE file, LICENSE, and source SPDX copyright headers.
-  The name "K-Comp" identifies the separate hardware ecosystem by Andreas
-  Kucher (https://github.com/andkuc/k-comp) and is not granted as a
-  trademark by this license.
+  retain this NOTICE file, LICENSE, THIRD_PARTY_LICENSES.md, and source SPDX
+  copyright headers. The name "K-Comp" identifies the separate hardware
+  ecosystem by Andreas Kucher (https://github.com/andkuc/k-comp) and is not
+  granted as a trademark by this license.
+
+Third-Party Open-Source Components:
+  Lazy-loaded frontend bundles include third-party open-source libraries
+  (esptool-js, clipper2-ts, three, and transitive dependencies pako,
+  atob-lite, tslib) under their own permissive licenses (Apache-2.0, BSL-1.0,
+  MIT, Zlib, 0BSD). Full copyright notices and license texts are provided in
+  THIRD_PARTY_LICENSES.md.

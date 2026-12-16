@@ -65,20 +65,20 @@
   ],
   "pinAnchors": {
     "GND": [
-      50,
-      28
+      62.43,
+      23.28
     ],
     "VCC": [
-      72,
-      28
+      76.14,
+      23.28
     ],
     "SCL": [
-      94,
-      28
+      89.86,
+      23.28
     ],
     "SDA": [
-      116,
-      28
+      103.57,
+      23.28
     ]
   },
   "code": {
@@ -127,18 +127,33 @@
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
-    "socketFootprintId": "I2C_Socket_4P_2.54mm",
-    "padPinMap": {
-      "VCC": "1",
-      "GND": "2",
-      "SCL": "3",
-      "SDA": "4"
-    },
     "physicalMm": {
-      "widthMm": 27,
-      "heightMm": 27,
+      "widthMm": 27.3,
+      "heightMm": 27.8,
       "thicknessMm": 1.6,
-      "maxHeightMm": 12.5
+      "maxHeightMm": 12.1,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1e3a8a",
+      "svgCropRect": { "x": 9.29, "y": 11.94, "w": 147.42, "h": 150.12 },
+      "pins": [
+        { "id": "GND", "xMm": -3.81, "yMm": -11.8, "pin1": true, "role": "gnd" },
+        { "id": "VCC", "xMm": -1.27, "yMm": -11.8, "role": "vcc" },
+        { "id": "SCL", "xMm":  1.27, "yMm": -11.8, "role": "io" },
+        { "id": "SDA", "xMm":  3.81, "yMm": -11.8, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": -11.2, "yMm": -11.5, "drillMm": 2.2 },
+        { "xMm":  11.2, "yMm": -11.5, "drillMm": 2.2 },
+        { "xMm": -11.2, "yMm":  11.5, "drillMm": 2.2 },
+        { "xMm":  11.2, "yMm":  11.5, "drillMm": 2.2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -12400, "yUm": -6200, "zUm": 0, "widthUm": 24800, "depthUm": 1200, "heightUm": 1800, "colorHex": "#0f172a", "label": "OLED Bezel Top" },
+        { "shape": "box", "xUm": -12400, "yUm": 8200, "zUm": 0, "widthUm": 24800, "depthUm": 1200, "heightUm": 1800, "colorHex": "#0f172a", "label": "OLED Bezel Bottom" },
+        { "shape": "box", "xUm": -12400, "yUm": -5000, "zUm": 0, "widthUm": 1200, "depthUm": 13200, "heightUm": 1800, "colorHex": "#0f172a", "label": "OLED Bezel Left" },
+        { "shape": "box", "xUm": 11200, "yUm": -5000, "zUm": 0, "widthUm": 1200, "depthUm": 13200, "heightUm": 1800, "colorHex": "#0f172a", "label": "OLED Bezel Right" },
+        { "shape": "box", "xUm": -3500, "yUm": 9400, "zUm": 0, "widthUm": 7000, "depthUm": 2000, "heightUm": 600, "colorHex": "#b45309", "label": "FPC Ribbon" }
+      ]
     },
     "enclosureFeatures": [
       {

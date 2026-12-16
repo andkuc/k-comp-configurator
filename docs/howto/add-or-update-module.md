@@ -18,7 +18,8 @@ Adding or updating a module requires touching **one single folder** under `catal
    - If the module is **not covered by a `DriverPack`**: add optional fallback `code` and `portableApi` directly in `module.json`.
 3. **Create `catalog/modules/<id>/guide.en.md`:** Canonical English 5-field didactic guide (YAML frontmatter + concise HTML-free Markdown body — see [`edit-module-docs.md`](./edit-module-docs.md)).
 4. **Add `guide.de.md` and `guide.sq.md` (with `sourceHash`):** Run `npm run l10n:stale` to see the exact 8-char `sourceHash` of `guide.en.md` and generate/sync the DE/SQ translations (missing translations fall back automatically to English).
-5. **Verify integrity, staleness & full-catalog tests:**
+5. **Optional — Physical 2D/3D Shield Footprint & 3D Model:** If the module is a Shield-mountable breakout PCB, follow [`model-shield-module-3d.md`](./model-shield-module-3d.md) to align `module.svg` to an exact uniform `px/mm` scale and populate `shieldBridge.physicalMm` (no core code changes required).
+6. **Verify integrity, staleness & full-catalog tests:**
    ```bash
    npm run l10n:stale -- --strict
    npm run pack:inspect -- --diff-catalog

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Manhattan Orthogonal Wire Router, Draggable Segments, Wire Selection & Deletion for Discrete Circuit Wires
+// Manhattan Orthogonal Wire Router, Global Net Highlighting, Tooltips, Draggable Segments & Rewire End-Handles
 import { getActiveBoard } from '../../boards';
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import {
@@ -15,9 +15,14 @@ import {
   type Point2D,
   type RoutingEdge
 } from '../../core/routing';
-import { isLightTheme, state } from '../../core/state';
+import { escapeHtml, isLightTheme, state } from '../../core/state';
+import { t } from '../../i18n/index';
+import { appBus } from '../../store/bus';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
+import { clientToSvg } from '../workbench/shared';
+import { setHoveredNet } from '../workbench/wires/net-highlight';
+import { startCircuitWireDrag } from './wire-drag';
 
 export type SelectedCircuitWire =
   | { readonly kind: 'board'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partId: string; readonly pinId: string }
@@ -26,6 +31,7 @@ export type SelectedCircuitWire =
 export interface CircuitPinWorldRef {
   readonly part: CircuitPartInstance;
   readonly pinId: string;
+  readonly pinName: string;
   readonly x: number;
   readonly y: number;
   readonly exitDir: RoutingEdge;
@@ -33,9 +39,12 @@ export interface CircuitPinWorldRef {
 
 export interface CircuitWireRenderCallbacks {
   readonly getSelectedWire: () => SelectedCircuitWire | null;
+  readonly getPartPos: (partId: string, idx: number) => Point2D;
   readonly onSelectWire: (wire: SelectedCircuitWire | null) => void;
   readonly onDeleteWire: (wire: SelectedCircuitWire) => void;
   readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
+  readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
+  readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
 }
 
 const NODE_COLORS = ['#0ea5e9', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
@@ -105,14 +114,6 @@ function resolveBoardPinForNet(netId: string, doc: CircuitDocument): string | nu
   return null;
 }
 
-function svgPointFromEvent(svg: SVGSVGElement, clientX: number, clientY: number): Point2D {
-  const rect = svg.getBoundingClientRect();
-  const vb = state.vb;
-  const rx = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
-  const ry = rect.height > 0 ? (clientY - rect.top) / rect.height : 0;
-  return { x: vb.x + rx * vb.w, y: vb.y + ry * vb.h };
-}
-
 function midpointOfPolyline(pts: ReadonlyArray<Point2D>): Point2D {
   if (pts.length === 0) return { x: 0, y: 0 };
   const midIdx = Math.floor(pts.length / 2);
@@ -143,10 +144,13 @@ export function renderCircuitWiresLayer(
     readonly color: string;
     readonly dashed: boolean;
     readonly ownerPartId: string;
+    readonly ownerPinId: string;
     readonly wireKey: string;
     readonly savedWaypoints?: ReadonlyArray<Point2D>;
     readonly trackOffset: number;
+    readonly tipTitle: string;
     readonly nodePillLabel?: string;
+    readonly boardHandleEnd?: boolean;
   }): void => {
     const isSel = selected?.wireId === spec.wire.wireId;
     const basePts =
@@ -156,37 +160,60 @@ export function renderCircuitWiresLayer(
     const pathD = isCurved ? buildCurvedPathD(spec.start, spec.end) : roundedOrthoPath(basePts, 7);
 
     const grp = document.createElementNS(SVG_NS, 'g');
-    grp.setAttribute('class', `circuit-wire-group ${isSel ? 'is-selected' : ''}`);
+    grp.setAttribute('class', `wire-net-group circuit-wire-group ${isSel ? 'is-selected' : ''}`);
+    grp.setAttribute('data-net-id', spec.wire.netId);
     grp.setAttribute('data-circuit-wire', spec.wire.wireId);
 
-    // Selection/hover halo
     const halo = document.createElementNS(SVG_NS, 'path');
+    halo.setAttribute('class', 'wire-halo');
     halo.setAttribute('d', pathD);
     halo.setAttribute('fill', 'none');
-    halo.setAttribute('stroke', isSel ? '#38bdf8' : (light ? 'rgba(255,255,255,0.7)' : 'rgba(11,17,32,0.7)'));
-    halo.setAttribute('stroke-width', isSel ? '6.5' : '4.5');
+    halo.setAttribute('stroke', isSel ? '#38bdf8' : (light ? 'rgba(255,255,255,0.82)' : 'rgba(11,17,32,0.82)'));
+    halo.setAttribute('stroke-width', isSel ? '6.8' : '4.8');
     halo.setAttribute('stroke-linecap', 'round');
     halo.setAttribute('stroke-linejoin', 'round');
+    halo.setAttribute('pointer-events', 'none');
     grp.appendChild(halo);
 
-    // Visible wire stroke
     const vis = document.createElementNS(SVG_NS, 'path');
+    vis.setAttribute('class', 'wire-stroke');
     vis.setAttribute('d', pathD);
     vis.setAttribute('fill', 'none');
     vis.setAttribute('stroke', spec.color);
-    vis.setAttribute('stroke-width', isSel ? '3.0' : '2.3');
+    vis.setAttribute('stroke-width', isSel ? '3.2' : '2.4');
     vis.setAttribute('stroke-linecap', 'round');
     vis.setAttribute('stroke-linejoin', 'round');
+    vis.setAttribute('pointer-events', 'none');
     if (spec.dashed) vis.setAttribute('stroke-dasharray', '6,3.5');
     grp.appendChild(vis);
 
-    // Wide invisible click/contextmenu hit target
+    const showWireTip = (ev: Event): void => {
+      if (state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp) return;
+      setHoveredNet(spec.wire.netId);
+      appBus.emit('tooltip:showCustom', {
+        html: `<strong>${escapeHtml(spec.tipTitle)}</strong> <span class="badge">${escapeHtml(spec.wire.netLabel)}</span><br><span class="tip-muted">${escapeHtml(t('circuit.tipWireActions'))}</span>`,
+        ev
+      });
+    };
+    const moveWireTip = (ev: Event): void => {
+      if (!state.dragWire && !state.dragWireSeg && !state.dragComp && !state.rotateComp) {
+        appBus.emit('tooltip:move', { ev });
+      }
+    };
+    const leaveWireTip = (): void => {
+      setHoveredNet(null);
+      appBus.emit('tooltip:hide');
+    };
+
     const hit = document.createElementNS(SVG_NS, 'path');
     hit.setAttribute('d', pathD);
     hit.setAttribute('fill', 'none');
     hit.setAttribute('stroke', 'transparent');
     hit.setAttribute('stroke-width', '12');
     hit.style.cursor = 'pointer';
+    hit.addEventListener('mouseenter', showWireTip);
+    hit.addEventListener('mousemove', moveWireTip);
+    hit.addEventListener('mouseleave', leaveWireTip);
     hit.addEventListener('click', (ev) => {
       ev.stopPropagation();
       cb.onSelectWire(isSel ? null : spec.wire);
@@ -200,15 +227,15 @@ export function renderCircuitWiresLayer(
     hit.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      leaveWireTip();
       cb.onDeleteWire(spec.wire);
     });
     grp.appendChild(hit);
 
-    // Draggable Manhattan segments (identical feel to module wires!)
     if (!isCurved && masterSvg) {
-      const segs = extractOrthoSegments(basePts);
-      for (const seg of segs) {
+      for (const seg of extractOrthoSegments(basePts)) {
         const segHit = document.createElementNS(SVG_NS, 'line');
+        segHit.setAttribute('class', 'wire-seg-hit');
         segHit.setAttribute('x1', String(seg.a.x));
         segHit.setAttribute('y1', String(seg.a.y));
         segHit.setAttribute('x2', String(seg.b.x));
@@ -217,9 +244,13 @@ export function renderCircuitWiresLayer(
         segHit.setAttribute('stroke-width', '11');
         segHit.style.cursor = seg.axis === 'h' ? 'ns-resize' : 'ew-resize';
 
+        segHit.addEventListener('mouseenter', showWireTip);
+        segHit.addEventListener('mousemove', moveWireTip);
+        segHit.addEventListener('mouseleave', leaveWireTip);
         segHit.addEventListener('pointerdown', (ev) => {
           if (ev.button !== 0) return;
           ev.stopPropagation();
+          appBus.emit('tooltip:hide');
           let moved = false;
           let latestPts = basePts.map((p) => ({ ...p }));
           const startX = ev.clientX;
@@ -228,7 +259,7 @@ export function renderCircuitWiresLayer(
           const onMove = (me: PointerEvent): void => {
             if (!moved && Math.hypot(me.clientX - startX, me.clientY - startY) <= 3.5) return;
             moved = true;
-            const cur = svgPointFromEvent(masterSvg, me.clientX, me.clientY);
+            const cur = clientToSvg(me.clientX, me.clientY);
             let targetCoord = seg.axis === 'h' ? cur.y : cur.x;
             if (state.snapToGrid && !me.altKey) {
               targetCoord = Math.round(targetCoord / FINE_GRID) * FINE_GRID;
@@ -253,7 +284,6 @@ export function renderCircuitWiresLayer(
           window.addEventListener('pointermove', onMove);
           window.addEventListener('pointerup', onUp);
         });
-
         segHit.addEventListener('dblclick', (ev) => {
           ev.stopPropagation();
           if (spec.savedWaypoints && spec.savedWaypoints.length > 0) {
@@ -263,24 +293,62 @@ export function renderCircuitWiresLayer(
         segHit.addEventListener('contextmenu', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          leaveWireTip();
           cb.onDeleteWire(spec.wire);
         });
         grp.appendChild(segHit);
       }
     }
 
-    // Internal node badge (e.g. K1)
+    // Rewireable Board-Pin End-Handle (identical glowing drag-handle feel to external module wires!)
+    if (spec.boardHandleEnd) {
+      const hG = document.createElementNS(SVG_NS, 'g');
+      hG.setAttribute('class', 'wire-drag-handle');
+      hG.innerHTML = `
+        <circle cx="${spec.end.x}" cy="${spec.end.y}" r="9" fill="transparent"/>
+        <circle class="drag-hover-ring" cx="${spec.end.x}" cy="${spec.end.y}" r="7.5" fill="none" stroke="${spec.color}" stroke-width="1.5" pointer-events="none"/>
+        <circle class="drag-dot" cx="${spec.end.x}" cy="${spec.end.y}" r="4.5" fill="${spec.color}" stroke="${light ? '#334155' : '#ffffff'}" stroke-width="1.3"/>`;
+      hG.addEventListener('mouseenter', showWireTip);
+      hG.addEventListener('mousemove', moveWireTip);
+      hG.addEventListener('mouseleave', leaveWireTip);
+      hG.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        startCircuitWireDrag(
+          ev,
+          doc,
+          {
+            partId: spec.ownerPartId,
+            pinId: spec.ownerPinId,
+            startPt: spec.start,
+            exitDir: spec.startDir,
+            color: spec.color
+          },
+          {
+            getPartPos: cb.getPartPos,
+            onConnectBoardPin: cb.onConnectBoardPin,
+            onConnectPartPin: cb.onConnectPartPin
+          }
+        );
+      });
+      hG.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        leaveWireTip();
+        cb.onDeleteWire(spec.wire);
+      });
+      grp.appendChild(hG);
+    }
+
     const mid = midpointOfPolyline(basePts);
     if (spec.nodePillLabel && !isSel) {
       const pill = document.createElementNS(SVG_NS, 'g');
       pill.setAttribute('pointer-events', 'none');
       pill.innerHTML = `
         <rect x="${mid.x - 16}" y="${mid.y - 8}" width="32" height="15" rx="7" fill="${spec.color}"/>
-        <text x="${mid.x}" y="${mid.y + 3}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="ui-monospace,Consolas,monospace" fill="#ffffff">${spec.nodePillLabel.slice(0, 6)}</text>`;
+        <text x="${mid.x}" y="${mid.y + 3}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="ui-monospace,Consolas,monospace" fill="#ffffff">${escapeHtml(spec.nodePillLabel.slice(0, 6))}</text>`;
       grp.appendChild(pill);
     }
 
-    // When wire is selected, show crisp inline Delete (✕) pill right at the midpoint!
     if (isSel) {
       const delBtn = document.createElementNS(SVG_NS, 'g');
       delBtn.setAttribute('class', 'circuit-wire-del-btn');
@@ -291,6 +359,7 @@ export function renderCircuitWiresLayer(
         <text x="${mid.x}" y="${mid.y + 3.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">✕</text>`;
       delBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
+        leaveWireTip();
         cb.onDeleteWire(spec.wire);
       });
       grp.appendChild(delBtn);
@@ -312,6 +381,7 @@ export function renderCircuitWiresLayer(
 
     if (bpId && boardPt) {
       const approach = getBoardPinApproach(bpId);
+      const bLbl = boardPin?.label || bpId;
       for (const ref of pins) {
         const wireId = `bwire::${ref.part.id}::${ref.pinId}`;
         renderSingleWire({
@@ -323,9 +393,12 @@ export function renderCircuitWiresLayer(
           color: col,
           dashed: false,
           ownerPartId: ref.part.id,
+          ownerPinId: ref.pinId,
           wireKey: ref.pinId,
           savedWaypoints: ref.part.wireWaypoints?.[ref.pinId],
-          trackOffset: (trackIdx++ % 4) * 6
+          trackOffset: (trackIdx++ % 4) * 6,
+          tipTitle: `${ref.part.refDes}:${ref.pinName} → ${bLbl}`,
+          boardHandleEnd: true
         });
       }
     } else if (pins.length >= 2) {
@@ -352,9 +425,11 @@ export function renderCircuitWiresLayer(
           color: col,
           dashed: true,
           ownerPartId: b.part.id,
+          ownerPinId: b.pinId,
           wireKey,
           savedWaypoints: b.part.wireWaypoints?.[wireKey],
           trackOffset: (trackIdx++ % 4) * 6,
+          tipTitle: `${a.part.refDes}:${a.pinName} ↔ ${b.part.refDes}:${b.pinName}`,
           nodePillLabel: i === 1 ? netLabel : undefined
         });
       }

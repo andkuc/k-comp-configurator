@@ -1,0 +1,170 @@
+# How To: Model a Physical 2D/3D Breakout Module for the Shield Editor
+
+Use this playbook to upgrade any external breakout module under `catalog/modules/<id>/` to an exact physical 2D Shield footprint, scale-accurate `module.svg` artwork, and a realistic, lightweight Three.js 3D model (with automatic support for **Socket**, **Direct Solder**, and **Cable Breakout** modes — **zero Shield core or 3D viewer code edits required**).
+
+> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`) and the prioritized backlog of remaining modules.
+
+---
+
+## Files Touched per Module
+
+1. `catalog/modules/<id>/module.svg` — scale-exact top-view artwork (used in Hardware Workbench **and** projected onto the 3D PCB top face)
+2. `catalog/modules/<id>/module.json` — synchronized `pinAnchors` + declarative `shieldBridge.physicalMm` block
+3. `src/__tests__/shield-3d.test.ts` — add 1 entry to the alignment regression table (`cases[]`)
+4. `docs/SHIELD_MODULES_STATUS.md` — move module from pending to completed table
+
+---
+
+## Step 1 — Gather Real Breakout PCB Dimensions
+
+Measure a physical board (or check its mechanical drawing) using a **board-centered coordinate system** where `(0, 0)` is the exact geometric center of the breakout PCB (`+X` right, `+Y` down):
+
+- **Outline:** `widthMm`, `heightMm`, `thicknessMm` (usually `1.6`), `pcbColorHex` (e.g. `#1d4ed8` blue, `#5b21b6` purple, `#0f172a` matte black, `#166534` green).
+- **All physical header pins (`pins[]`):**
+  - Include **every physical through-hole pad** on the PCB — even non-wired or optional ones (`3V3`, `CSB`, `SDO`, `NC`) so the Shield footprint and 3D pin rows match the real board 1:1.
+  - Use exact `2.54 mm` pitch (multiples of `2.54 mm`, e.g. `-3.81, -1.27, +1.27, +3.81` for a centered 4-pin row; `-6.35, -3.81, -1.27, +1.27, +3.81, +6.35` for 6 pins).
+  - Order pins in the **physical header order** (Pin 1 first with `"pin1": true`) — **Cable Breakout** automatically reuses this exact order so students can plug a straight 1:1 Dupont ribbon cable without crossing wires.
+- **Mounting holes (`mountingHoles[]`):** exact `(xMm, yMm)` centers and `drillMm` (`2.0` / `2.2` for M2, `2.5` for M2.5, `3.0` / `3.2` for M3). The 3D viewer extrudes real open holes through the PCB mesh at these coordinates.
+- **Key 3D top components (`topBodies3d[]`):** 3–8 lightweight boxes/cylinders (sensor can, main IC, LDO regulator, screw terminal, display bezel, SMD caps) in **micrometers (`µm`)** relative to the PCB center, with `zUm: 0` sitting flush on top of the module PCB.
+
+---
+
+## Step 2 — Pick One Exact Uniform SVG Scale (`px/mm`)
+
+> **Golden Rule (Zero Pin Drift):** If `module.svg` is stretched differently in X and Y, or pads are placed by hand instead of exact `2.54 mm × scale`, the 3D through-hole pins will miss the SVG copper pads. Always derive **every** SVG coordinate from one uniform scale `S` (`scalePxPerMm`).
+
+- Compact breakouts (`10–18 mm`): use **`S = 10.0 px/mm`** (e.g., `bmi160`, `bmp280`, `aht10`).
+- Medium breakouts (`22–28 mm`): use **`S = 5.4` to `6.4 px/mm`** (e.g., `oled-ssd1306` = `5.4`, `ina219` = `6.4`) so the card stays crisp inside the Hardware Workbench `viewBox` (`~160–185 px`).
+
+Choose the SVG board center `(cx, cy)` inside `viewBox = [vbW, vbH]` (leaving ~10–15 px margin around the PCB for pins/labels) and compute every coordinate mechanically:
+
+```text
+pcbW   = widthMm  * S
+pcbH   = heightMm * S
+cropX  = cx - pcbW / 2
+cropY  = cy - pcbH / 2
+
+svgCropRect = { x: cropX, y: cropY, w: pcbW, h: pcbH }
+
+For every pin (xMm, yMm):
+  svgPinX = cx + xMm * S
+  svgPinY = cy + yMm * S
+  pinAnchors[pin.id] = [round1(svgPinX), round1(svgPinY)]
+
+For every mounting hole (xMm, yMm, drillMm):
+  svgHoleX = cx + xMm * S
+  svgHoleY = cy + yMm * S
+  svgHoleR = (drillMm / 2) * S
+```
+
+---
+
+## Step 3 — Update `catalog/modules/<id>/module.svg`
+
+- Keep the exact `viewBox="0 0 <vbW> <vbH>"` matching `module.json`'s `"viewBox"`.
+- Draw the rounded PCB `<rect x="cropX" y="cropY" width="pcbW" height="pcbH" rx="..." />`.
+- Place every copper pad ring + dark drill circle at the exact `(svgPinX, svgPinY)` computed above (`r ≈ 0.85 × S` for gold pad, `r ≈ 0.48 × S` for drill).
+- Place every mounting hole ring + dark drill circle at `(svgHoleX, svgHoleY)`.
+- **Hygiene guards (enforced by CI):**
+  - Zero `<filter>` elements (Inkscape-safe).
+  - Zero `<script>`, `on*=`, or `javascript:` URIs.
+  - Zero `"Arduino"` or `"SPI"` text labels.
+- **Display tip (OLED / TFT):** Keep the crisp screen graphics inside `module.svg` and model only a **4-sided hollow bezel frame** in `topBodies3d` (as in `oled-ssd1306`) so the SVG screen artwork stays clearly visible in 3D instead of being covered by a solid box.
+
+---
+
+## Step 4 — Add `shieldBridge.physicalMm` in `catalog/modules/<id>/module.json`
+
+Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgPinX, svgPinY]` values from Step 2, and add/update `"shieldBridge"`:
+
+```json
+"shieldBridge": {
+  "defaultMode": "socket-on-shield",
+  "physicalMm": {
+    "widthMm": 11.5,
+    "heightMm": 15.2,
+    "thicknessMm": 1.6,
+    "maxHeightMm": 11.3,
+    "standoffHeightMm": 8.5,
+    "pcbColorHex": "#5b21b6",
+    "svgCropRect": { "x": 21.5, "y": 13, "w": 115, "h": 152 },
+    "pins": [
+      { "id": "VCC", "xMm": 4.45, "yMm": -6.35, "pin1": true, "role": "vcc" },
+      { "id": "GND", "xMm": 4.45, "yMm": -3.81, "role": "gnd" },
+      { "id": "SCL", "xMm": 4.45, "yMm": -1.27, "role": "io" },
+      { "id": "SDA", "xMm": 4.45, "yMm":  1.27, "role": "io" },
+      { "id": "CSB", "xMm": 4.45, "yMm":  3.81, "role": "nc" },
+      { "id": "SDO", "xMm": 4.45, "yMm":  6.35, "role": "io" }
+    ],
+    "mountingHoles": [
+      { "xMm": -3.0, "yMm": -5.0, "drillMm": 2.5 },
+      { "xMm": -3.0, "yMm":  5.0, "drillMm": 2.5 }
+    ],
+    "topBodies3d": [
+      {
+        "shape": "box",
+        "xUm": -4750, "yUm": -1250, "zUm": 0,
+        "widthUm": 2500, "depthUm": 2500, "heightUm": 950,
+        "colorHex": "#cbd5e1", "label": "Sensor Can"
+      },
+      {
+        "shape": "cylinder",
+        "xUm": 0, "yUm": 0, "zUm": 0,
+        "diameterUm": 2200, "heightUm": 1200,
+        "colorHex": "#94a3b8", "label": "Screw"
+      }
+    ]
+  }
+}
+```
+
+### Coordinate & Unit Quick-Reference
+
+| Field | Unit | Origin / Meaning |
+| :--- | :---: | :--- |
+| `pins[].xMm`, `yMm` | `mm` | Pin center relative to PCB center (`+X` right, `+Y` down) |
+| `mountingHoles[].xMm`, `yMm` | `mm` | Hole center relative to PCB center |
+| `topBodies3d[]` (`shape: "box"`) | `µm` | `xUm`, `yUm` = **top-left corner** (`(centerMm - sizeMm/2) * 1000`); `zUm: 0` = PCB top surface |
+| `topBodies3d[]` (`shape: "cylinder"`) | `µm` | `xUm`, `yUm` = **cylinder center**; `diameterUm`, `heightUm`; `zUm: 0` = PCB top surface |
+| `standoffHeightMm` | `mm` | `8.5` for female socket (`solder-on-shield` automatically lowers to `2.54 mm`) |
+| `maxHeightMm` | `mm` | `standoffHeightMm + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions) |
+
+> **Reference Examples:**
+> - Dual-row breakout with NC gap: `catalog/modules/bmi160/`
+> - Compact 6-pin vertical row: `catalog/modules/bmp280/`
+> - Compact 4-pin bottom row: `catalog/modules/aht10/`
+> - Display with hollow 3D bezel: `catalog/modules/oled-ssd1306/`
+> - Breakout with 5.08 mm screw terminal & cylinders: `catalog/modules/ina219/`
+
+---
+
+## Step 5 — Register in the Automated Alignment Guard & Tracker
+
+1. Add one row to `cases` in `src/__tests__/shield-3d.test.ts` (under `'maintains exact SVG-to-3D pin alignment...'`):
+   ```ts
+   { id: '<module-id>', expectedPads: <totalPhysicalPins>, pinMap: { VCC: '5V', GND: 'GND', ... } }
+   ```
+   This automatically verifies:
+   - uniform `px/mm` aspect ratio (`|scaleX - scaleY| < 0.02`),
+   - every `pinAnchors[id]` matches the projected 3D pin center within **`0.15 px`**,
+   - exact synced pad count and valid 3D meshes in both **Socket** and **Direct Solder** modes.
+2. Move the module to the **Completed Modules** table in [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md).
+
+---
+
+## Step 6 — Verify & Visual Check
+
+Run the targeted checks first, then the full gate:
+
+```bash
+npx vitest run src/__tests__/integrity.test.ts src/__tests__/shield-3d.test.ts
+npm run check
+```
+
+Finally, do a quick 30-second visual sanity check in the browser (`npm run dev`):
+1. **Hardware Workbench:** Verify wires still attach cleanly to the updated `pinAnchors` on the module card (including after right-click `90°` rotation).
+2. **Shield 2D:** Verify all physical pads + mounting hole rings + pin names match the real PCB.
+3. **Shield 3D:**
+   - **Sockel (`socket-on-shield`):** Through-hole gold pins + solder fillets pierce the exact center of every SVG pad; mounting holes are punched cleanly; `topBodies3d` sit directly over their SVG silkscreen footprints.
+   - **Direkt verlötet (`solder-on-shield`):** Module drops cleanly onto the low-profile `2.54 mm` header spacer.
+   - **Kabel (`cable-breakout`):** Centered `1×N` header with plugged Dupont connector and color-coded jumper wires in physical pin order.

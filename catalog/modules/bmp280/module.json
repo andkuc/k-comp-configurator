@@ -82,40 +82,54 @@
   ],
   "pinAnchors": {
     "VCC": [
-      128,
-      26
+      123.5,
+      25.5
     ],
     "GND": [
-      128,
-      50
+      123.5,
+      50.9
     ],
     "SCL": [
-      128,
-      74
+      123.5,
+      76.3
     ],
     "SDA": [
-      128,
-      98
+      123.5,
+      101.7
     ],
     "SDO": [
-      128,
-      146
+      123.5,
+      152.5
     ]
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
-    "socketFootprintId": "I2C_Socket_4P_2.54mm",
-    "padPinMap": {
-      "VCC": "1",
-      "GND": "2",
-      "SCL": "3",
-      "SDA": "4"
-    },
     "physicalMm": {
       "widthMm": 11.5,
-      "heightMm": 15,
+      "heightMm": 15.2,
       "thicknessMm": 1.6,
-      "maxHeightMm": 11.5
+      "maxHeightMm": 11.3,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#5b21b6",
+      "svgCropRect": { "x": 21.5, "y": 13, "w": 115, "h": 152 },
+      "pins": [
+        { "id": "VCC", "xMm": 4.45, "yMm": -6.35, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": 4.45, "yMm": -3.81, "role": "gnd" },
+        { "id": "SCL", "xMm": 4.45, "yMm": -1.27, "role": "io" },
+        { "id": "SDA", "xMm": 4.45, "yMm":  1.27, "role": "io" },
+        { "id": "CSB", "xMm": 4.45, "yMm":  3.81, "role": "nc" },
+        { "id": "SDO", "xMm": 4.45, "yMm":  6.35, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": -3.0, "yMm": -5.0, "drillMm": 2.5 },
+        { "xMm": -3.0, "yMm":  5.0, "drillMm": 2.5 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -4750, "yUm": -1250, "zUm": 0, "widthUm": 2500, "depthUm": 2500, "heightUm": 950, "colorHex": "#cbd5e1", "label": "BMP280 Sensor" },
+        { "shape": "box", "xUm": -900, "yUm": -4500, "zUm": 0, "widthUm": 1400, "depthUm": 700, "heightUm": 550, "colorHex": "#0f172a", "label": "R1" },
+        { "shape": "box", "xUm": -900, "yUm": -3100, "zUm": 0, "widthUm": 1400, "depthUm": 700, "heightUm": 550, "colorHex": "#0f172a", "label": "R2" },
+        { "shape": "box", "xUm": -900, "yUm": 700, "zUm": 0, "widthUm": 1400, "depthUm": 700, "heightUm": 650, "colorHex": "#b45309", "label": "C1" }
+      ]
     },
     "enclosureFeatures": [
       {

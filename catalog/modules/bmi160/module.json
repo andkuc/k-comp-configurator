@@ -110,48 +110,68 @@
   ],
   "pinAnchors": {
     "VIN": [
-      150,
-      30
+      139.8,
+      29.8
     ],
     "GND": [
-      150,
-      78
+      139.8,
+      80.6
     ],
     "SCL": [
-      150,
-      102
+      139.8,
+      106
     ],
     "SDA": [
-      150,
-      126
+      139.8,
+      131.4
     ],
     "INT1": [
-      26,
-      102
+      38.2,
+      106
     ],
     "INT2": [
-      26,
-      79
+      38.2,
+      80.6
     ],
     "SAO": [
-      150,
-      174
+      139.8,
+      182.2
     ]
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
-    "socketFootprintId": "I2C_Socket_4P_2.54mm",
-    "padPinMap": {
-      "VIN": "1",
-      "GND": "2",
-      "SCL": "3",
-      "SDA": "4"
-    },
     "physicalMm": {
-      "widthMm": 13,
-      "heightMm": 18,
+      "widthMm": 13.2,
+      "heightMm": 18.0,
       "thicknessMm": 1.6,
-      "maxHeightMm": 11.5
+      "maxHeightMm": 11.4,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#581c87",
+      "svgCropRect": { "x": 23, "y": 16, "w": 132, "h": 180 },
+      "pins": [
+        { "id": "VIN",  "xMm": 5.08,  "yMm": -7.62, "pin1": true, "role": "vcc" },
+        { "id": "3V3",  "xMm": 5.08,  "yMm": -5.08, "role": "vcc" },
+        { "id": "GND",  "xMm": 5.08,  "yMm": -2.54, "role": "gnd" },
+        { "id": "SCL",  "xMm": 5.08,  "yMm":  0.0,  "role": "io" },
+        { "id": "SDA",  "xMm": 5.08,  "yMm":  2.54, "role": "io" },
+        { "id": "CS",   "xMm": 5.08,  "yMm":  5.08, "role": "nc" },
+        { "id": "SAO",  "xMm": 5.08,  "yMm":  7.62, "role": "io" },
+        { "id": "OCS",  "xMm": -5.08, "yMm": -5.08, "role": "nc" },
+        { "id": "INT2", "xMm": -5.08, "yMm": -2.54, "role": "io" },
+        { "id": "INT1", "xMm": -5.08, "yMm":  0.0,  "role": "io" },
+        { "id": "SCX",  "xMm": -5.08, "yMm":  2.54, "role": "nc" },
+        { "id": "SDX",  "xMm": -5.08, "yMm":  5.08, "role": "nc" }
+      ],
+      "mountingHoles": [
+        { "xMm": -1.8, "yMm": -6.8, "drillMm": 2.2 },
+        { "xMm": -1.8, "yMm":  6.8, "drillMm": 2.2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -1500, "yUm": -1500, "zUm": 0, "widthUm": 3000, "depthUm": 3000, "heightUm": 950, "colorHex": "#1e293b", "label": "BMI160 LGA-14" },
+        { "shape": "box", "xUm": 200, "yUm": -7300, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "662K 3.3V LDO" },
+        { "shape": "box", "xUm": -800, "yUm": -3400, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C1" },
+        { "shape": "box", "xUm": -800, "yUm": 2600, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C2" }
+      ]
     }
   }
 }

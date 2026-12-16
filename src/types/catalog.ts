@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-import type { EnclosureFeatureHint } from './mechanical';
+import type { Body3dPrimitive, EnclosureFeatureHint } from './mechanical';
+import type { PadElectricalRole } from './shield';
 
 export interface OnboardCodeSnippet {
   includes?: string[];
@@ -107,19 +108,48 @@ export interface ModuleGuideDoc {
   readonly principleSections: ReadonlyArray<ModuleGuideSection>;
 }
 
-export type ModuleShieldBridgeMode = 'socket-on-shield' | 'cable-breakout' | 'replace-with-discrete';
+export type ModuleShieldBridgeMode = 'socket-on-shield' | 'solder-on-shield' | 'cable-breakout' | 'replace-with-discrete';
+
+export interface ModulePhysicalPinSpec {
+  readonly id: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly drillMm?: number;
+  readonly pin1?: boolean;
+  readonly role?: PadElectricalRole;
+}
+
+export interface ModulePhysicalHoleSpec {
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly drillMm: number;
+}
+
+export interface ModulePhysicalGeometrySpec {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly thicknessMm: number;
+  readonly maxHeightMm: number;
+  /** Vertical clearance from Shield PCB top surface to underside of plugged-in module PCB (e.g. 8.5 mm for female header). */
+  readonly standoffHeightMm?: number;
+  /** Soldermask color of the breakout PCB (e.g. '#581c87' for GY-BMI160). */
+  readonly pcbColorHex?: string;
+  /** Optional crop rectangle in module.svg viewBox coordinates mapping the exact PCB edges for 3D texture projection. */
+  readonly svgCropRect?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** Exact physical THT header pads in mm relative to module center (0, 0), including NC/mechanical pins. */
+  readonly pins?: ReadonlyArray<ModulePhysicalPinSpec>;
+  /** Optional physical mounting holes on the breakout PCB in mm relative to module center (0, 0). */
+  readonly mountingHoles?: ReadonlyArray<ModulePhysicalHoleSpec>;
+  /** Lightweight procedural 3D bodies sitting on top of the module PCB (zUm=0 is module PCB top surface). */
+  readonly topBodies3d?: ReadonlyArray<Body3dPrimitive>;
+}
 
 export interface ModuleShieldBridgeSpec {
   readonly defaultMode: ModuleShieldBridgeMode;
   readonly socketFootprintId?: string;
   readonly padPinMap?: Readonly<Record<string, string>>;
   readonly discretePatternId?: string;
-  readonly physicalMm?: {
-    readonly widthMm: number;
-    readonly heightMm: number;
-    readonly thicknessMm: number;
-    readonly maxHeightMm: number;
-  };
+  readonly physicalMm?: ModulePhysicalGeometrySpec;
   readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
 }
 
