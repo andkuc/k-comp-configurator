@@ -7,6 +7,7 @@ import { CATALOG } from '../../../../catalog';
 import { getFootprintDef } from '../../../../core/shield';
 import type { ShieldSessionStore } from '../session-store';
 import { buildSyncedModule3D } from './module-meshes';
+import { buildStandoff3D } from './standoff-meshes';
 import {
   buildBaseboardBodiesGroup,
   buildExtrudedPcbMesh,
@@ -264,7 +265,14 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
     const shieldZBotMm = shieldLayer.zBottomUm / 1000;
     const shieldZTopMm = (shieldLayer.zBottomUm + shieldLayer.thicknessUm) / 1000;
     for (const part of doc.parts) {
-      if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
+      if (part.role === 'base-header') continue;
+      if (part.standoff) {
+        shieldGroup.add(
+          buildStandoff3D(part, part.standoff, shieldZTopMm, shieldZBotMm, cxMm, cyMm, collidingIds.has(part.id))
+        );
+        continue;
+      }
+      if (part.role === 'mounting-hole') continue;
       const fp = getFootprintDef(part.footprintId);
       if (!fp) continue;
       if (part.role === 'module-bridge' && part.sourceModuleCompId) {

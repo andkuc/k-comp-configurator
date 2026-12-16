@@ -1,7 +1,16 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Package Switching, Module Mount-Mode Switching & Silkscreen Graphic Helpers for ShieldSessionStore
-import type { BoardProfile, ShieldDocument, ShieldModuleMountMode } from '../../../types';
+import type {
+  BoardProfile,
+  IntUm,
+  MetricThreadSize,
+  MountingSide,
+  PlacedShieldPart,
+  ShieldDocument,
+  ShieldModuleMountMode,
+  ShieldStandoffParams
+} from '../../../types';
 import { CATALOG } from '../../../catalog';
 import {
   getDiscretePartDef,
@@ -9,7 +18,20 @@ import {
   setPartPreferredPackage,
   syncHardwareAndCircuitToShield
 } from '../../../core/circuit';
-import { cmdUpsertGraphic, getOutlineBoundsUm, type ShieldCommand } from '../../../core/shield';
+import {
+  buildMountingHoleFootprintId,
+  buildStandoffFootprintId,
+  cmdUpsertGraphic,
+  formatStandoffLabel,
+  getFootprintDef,
+  getOutlineBoundsUm,
+  inferThreadFromDrillMm,
+  makeDefaultStandoffParams,
+  mmToUm,
+  normalizeStandoffParams,
+  transformLocalToWorldUm,
+  type ShieldCommand
+} from '../../../core/shield';
 import { state } from '../../../core/state';
 
 export interface ShieldActionHost {
@@ -128,4 +150,156 @@ export function changeModuleBridgeModeAction(
     apply: () => synced.doc,
     undo: () => prevDoc
   });
+}
+
+function getBoardStackHeightMm(board: BoardProfile | null, doc: ShieldDocument | null): number {
+  const mech = board?.mechanical;
+  const isTopShield = (doc?.outline.topology ?? 'top-shield') === 'top-shield';
+  return mech?.headers[0]?.matingStackHeightMm ?? (isTopShield ? 11 : 8.5);
+}
+
+export function changeMountingHoleThreadAction(
+  host: ShieldActionHost,
+  partId: string,
+  thread: MetricThreadSize
+): void {
+  if (!host.doc) return;
+  const part = host.doc.parts.find((p) => p.id === partId);
+  if (!part || part.locked || part.role !== 'mounting-hole') return;
+  const nextFpId = buildMountingHoleFootprintId(thread);
+  getFootprintDef(nextFpId);
+  const prev = part;
+  const next: PlacedShieldPart = { ...part, footprintId: nextFpId, valueLabel: thread };
+  host.execute({
+    label: `Change Hole ${part.refDes} -> ${thread}`,
+    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
+    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
+  });
+}
+
+export function equipHoleWithStandoffAction(host: ShieldActionHost, partId: string): void {
+  if (!host.doc) return;
+  const part = host.doc.parts.find((p) => p.id === partId);
+  if (!part || (part.role !== 'mounting-hole' && part.role !== 'standoff')) return;
+  const fp = getFootprintDef(part.footprintId);
+  const thread = inferThreadFromDrillMm((fp?.pads[0]?.drillUm ?? 3200) / 1000);
+  const stackMm = getBoardStackHeightMm(host.board, host.doc);
+  const standoff = makeDefaultStandoffParams(stackMm, thread);
+  const side: MountingSide = host.doc.outline.topology === 'top-shield' ? 'bottom' : 'top';
+  const nextFpId = part.locked ? part.footprintId : buildStandoffFootprintId(standoff);
+  getFootprintDef(nextFpId);
+  const prev = part;
+  const next: PlacedShieldPart = {
+    ...part,
+    footprintId: nextFpId,
+    role: part.locked ? 'mounting-hole' : 'standoff',
+    side,
+    valueLabel: formatStandoffLabel(standoff),
+    standoff
+  };
+  host.execute({
+    label: `Equip Standoff ${part.refDes}`,
+    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
+    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
+  });
+}
+
+export function removeStandoffFromHoleAction(host: ShieldActionHost, partId: string): void {
+  if (!host.doc) return;
+  const part = host.doc.parts.find((p) => p.id === partId);
+  if (!part || !part.locked || !part.standoff) return;
+  const fp = getFootprintDef(part.footprintId);
+  const thread = inferThreadFromDrillMm((fp?.pads[0]?.drillUm ?? 3200) / 1000);
+  const prev = part;
+  const { standoff: _removed, ...rest } = part;
+  const next: PlacedShieldPart = { ...rest, side: 'top', valueLabel: thread };
+  host.execute({
+    label: `Remove Standoff ${part.refDes}`,
+    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
+    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
+  });
+}
+
+export function updateStandoffAction(
+  host: ShieldActionHost,
+  partId: string,
+  patch: Partial<ShieldStandoffParams>,
+  nextSide?: MountingSide
+): void {
+  if (!host.doc) return;
+  const part = host.doc.parts.find((p) => p.id === partId);
+  if (!part || !part.standoff) return;
+  const nextSpec = normalizeStandoffParams({ ...part.standoff, ...patch });
+  const nextFpId = part.locked ? part.footprintId : buildStandoffFootprintId(nextSpec);
+  getFootprintDef(nextFpId);
+  const prev = part;
+  const next: PlacedShieldPart = {
+    ...part,
+    footprintId: nextFpId,
+    side: nextSide ?? part.side,
+    valueLabel: formatStandoffLabel(nextSpec),
+    standoff: nextSpec
+  };
+  host.execute({
+    label: `Update Standoff ${part.refDes}`,
+    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
+    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
+  });
+}
+
+export function equipAllBoardHolesAction(host: ShieldActionHost): void {
+  if (!host.doc) return;
+  const boardHoles = host.doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked);
+  if (boardHoles.length === 0) return;
+  const stackMm = getBoardStackHeightMm(host.board, host.doc);
+  const side: MountingSide = host.doc.outline.topology === 'top-shield' ? 'bottom' : 'top';
+  const prevDoc = host.doc;
+  const nextDoc: ShieldDocument = {
+    ...host.doc,
+    parts: host.doc.parts.map((p) => {
+      if (p.role !== 'mounting-hole' || !p.locked) return p;
+      const fp = getFootprintDef(p.footprintId);
+      const thread = inferThreadFromDrillMm((fp?.pads[0]?.drillUm ?? 3200) / 1000);
+      const standoff = p.standoff ? normalizeStandoffParams(p.standoff) : makeDefaultStandoffParams(stackMm, thread);
+      return { ...p, side, valueLabel: formatStandoffLabel(standoff), standoff };
+    })
+  };
+  host.execute({
+    label: `Equip All Board Holes (${boardHoles.length}×)`,
+    apply: () => nextDoc,
+    undo: () => prevDoc
+  });
+}
+
+/**
+ * Magnetically snaps a newly placed Standoff/Spacer onto nearby existing mounting holes
+ * (including breakout module M2/M2.5/M3 holes) and adopts the hole's matching thread size.
+ */
+export function findMagneticHoleTarget(
+  doc: ShieldDocument,
+  rawXUm: IntUm,
+  rawYUm: IntUm
+): { xUm: IntUm; yUm: IntUm; thread: MetricThreadSize; existingHoleId?: string } | null {
+  const snapDistUm = 3000;
+  let best: { dist: number; xUm: IntUm; yUm: IntUm; thread: MetricThreadSize; existingHoleId?: string } | null = null;
+  const consider = (xUm: IntUm, yUm: IntUm, drillMm: number, existingHoleId?: string): void => {
+    const d = Math.hypot(rawXUm - xUm, rawYUm - yUm);
+    if (d <= snapDistUm && (!best || d < best.dist)) {
+      best = { dist: d, xUm, yUm, thread: inferThreadFromDrillMm(drillMm), existingHoleId };
+    }
+  };
+
+  for (const p of doc.parts) {
+    if (p.role === 'mounting-hole') {
+      const fp = getFootprintDef(p.footprintId);
+      consider(p.xUm, p.yUm, (fp?.pads[0]?.drillUm ?? 3200) / 1000, p.id);
+    } else if (p.role === 'module-bridge' && p.sourceModuleCompId && p.moduleBridgeMode !== 'cable-breakout') {
+      const comp = (state.catalog || CATALOG).components.find((c) => c.id === p.sourceModuleCompId);
+      for (const mh of comp?.shieldBridge?.physicalMm?.mountingHoles || []) {
+        const w = transformLocalToWorldUm(mmToUm(mh.xMm), mmToUm(mh.yMm), p);
+        consider(w.xUm, w.yUm, mh.drillMm);
+      }
+    }
+  }
+  return best;
 }

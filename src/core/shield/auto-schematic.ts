@@ -140,7 +140,9 @@ export function renderAutoSchematicSvg(
   const dc = opts.dcReport || null;
   const netLabels = new Map(doc.nets.map((n) => [n.id, n.label]));
 
-  const userParts = doc.parts.filter((p) => p.role !== 'base-header' && p.role !== 'mounting-hole');
+  const userParts = doc.parts.filter(
+    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff'
+  );
 
   // Collect base-board pins actively used by shield parts
   const activeBoardNetIds = new Set<string>();

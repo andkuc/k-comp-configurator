@@ -23,6 +23,7 @@ import {
   ensureMountingHoleFootprint,
   getFootprintDef
 } from './footprints';
+import { formatStandoffLabel, parseStandoffFootprintId } from './standoffs';
 
 export function mmToUm(mm: number): IntUm {
   return Math.round(mm * 1000);
@@ -202,7 +203,9 @@ export function createShieldFromBoard(
 export function applyPresetToShield(doc: ShieldDocument, board: BoardProfile, presetId: string): ShieldDocument {
   const preset = resolveDefaultPreset(board, presetId);
   const { outline, boardParts, boardNets } = buildOutlineAndBoardParts(board, preset);
-  const userParts = doc.parts.filter((p) => p.role !== 'base-header' && p.role !== 'mounting-hole');
+  const userParts = doc.parts.filter(
+    (p) => p.role !== 'base-header' && !(p.role === 'mounting-hole' && p.locked)
+  );
   const internalNets = doc.nets.filter((n) => n.scope === 'shield-internal');
   return {
     ...doc,
@@ -313,23 +316,32 @@ export function createPlacedPart(
   footprintId: string,
   xUm: IntUm,
   yUm: IntUm,
-  opts?: { side?: MountingSide; rotationDeg?: number; valueLabel?: string }
+  opts?: { side?: MountingSide; rotationDeg?: number; valueLabel?: string; standoff?: PlacedShieldPart['standoff'] }
 ): PlacedShieldPart | null {
   const fp = getFootprintDef(footprintId);
   if (!fp) return null;
+  const parsedStandoff = opts?.standoff ?? parseStandoffFootprintId(fp.id);
   const refDes = allocateNextRefDes(doc, fp.refPrefix);
   const id = `part_${refDes.toLowerCase()}_${Date.now().toString(36)}_${Math.floor(Math.random() * 1000)}`;
+  const role: PlacedShieldPart['role'] = parsedStandoff
+    ? 'standoff'
+    : fp.electrical.modelKind === 'testpoint'
+      ? 'testpoint'
+      : fp.category === 'mechanical'
+        ? 'mounting-hole'
+        : 'discrete';
   return {
     id,
     refDes,
     footprintId: fp.id,
-    valueLabel: opts?.valueLabel || fp.electrical.defaultValueLabel || fp.name,
+    valueLabel: opts?.valueLabel || (parsedStandoff ? formatStandoffLabel(parsedStandoff) : fp.electrical.defaultValueLabel || fp.name),
     xUm: Math.round(xUm),
     yUm: Math.round(yUm),
     rotationDeg: opts?.rotationDeg ?? 0,
-    side: opts?.side ?? 'top',
-    role: fp.electrical.modelKind === 'testpoint' ? 'testpoint' : (fp.category === 'mechanical' ? 'mounting-hole' : 'discrete'),
+    side: opts?.side ?? (parsedStandoff ? 'bottom' : 'top'),
+    role,
     padNets: {},
-    ...(fp.electrical.defaults ? { electricalParams: { ...fp.electrical.defaults } } : {})
+    ...(fp.electrical.defaults ? { electricalParams: { ...fp.electrical.defaults } } : {}),
+    ...(parsedStandoff ? { standoff: parsedStandoff } : {})
   };
 }

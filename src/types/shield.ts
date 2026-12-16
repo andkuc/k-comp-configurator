@@ -139,6 +139,21 @@ export interface ShieldBoardOutline {
 
 export type ShieldModuleMountMode = 'socket-on-shield' | 'solder-on-shield' | 'cable-breakout';
 
+export type MetricThreadSize = 'M2' | 'M2.5' | 'M3' | 'M4' | 'M5';
+export type StandoffForm = 'hex' | 'round';
+export type StandoffThreadGender = 'ff' | 'mf' | 'mm' | 'through';
+export type StandoffMaterial = 'brass' | 'nylon-black' | 'nylon-white' | 'steel';
+
+export interface ShieldStandoffParams {
+  readonly thread: MetricThreadSize;
+  readonly form: StandoffForm;
+  readonly gender: StandoffThreadGender;
+  readonly lengthMm: number;
+  readonly material: StandoffMaterial;
+  readonly flipStud?: boolean;
+  readonly includeFasteners?: boolean;
+}
+
 export interface PlacedShieldPart {
   readonly id: string;
   readonly refDes: string;
@@ -149,7 +164,7 @@ export interface PlacedShieldPart {
   readonly rotationDeg: number;
   readonly side: MountingSide;
   readonly locked?: boolean;
-  readonly role?: 'base-header' | 'mounting-hole' | 'module-bridge' | 'discrete' | 'testpoint';
+  readonly role?: 'base-header' | 'mounting-hole' | 'standoff' | 'module-bridge' | 'discrete' | 'testpoint';
   readonly baseHeaderId?: string;
   readonly sourceModuleCompId?: string;
   readonly sourceModuleInstanceId?: string;
@@ -159,6 +174,7 @@ export interface PlacedShieldPart {
   readonly patternInstanceId?: string;
   readonly padNets: Readonly<Record<string, string>>;
   readonly electricalParams?: Readonly<Record<string, number | string | boolean>>;
+  readonly standoff?: ShieldStandoffParams;
 }
 
 export interface CircuitPatternInstance {

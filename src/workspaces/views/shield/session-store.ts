@@ -7,11 +7,13 @@ import type {
   FabProfileId,
   IntUm,
   MechanicalAssemblyIR,
+  MetricThreadSize,
   MountingSide,
   PlacedShieldPart,
   ShieldCopperZone,
   ShieldDocument,
   ShieldModuleMountMode,
+  ShieldStandoffParams,
   ShieldTraceSegment,
   ShieldVia
 } from '../../../types';
@@ -61,9 +63,16 @@ import { appBus } from '../../../store/bus';
 import {
   addSilkscreenTextAction,
   changeModuleBridgeModeAction,
+  changeMountingHoleThreadAction,
   changePartPackageAction,
-  toggleSilkscreenQrAction
+  equipAllBoardHolesAction,
+  equipHoleWithStandoffAction,
+  findMagneticHoleTarget,
+  removeStandoffFromHoleAction,
+  toggleSilkscreenQrAction,
+  updateStandoffAction
 } from './session-actions';
+import { buildStandoffFootprintId, makeDefaultStandoffParams, parseStandoffFootprintId } from '../../../core/shield';
 import {
   applyCoachQuickFixAction,
   performViaAndLayerFlip,
@@ -360,6 +369,26 @@ export class ShieldSessionStore {
     changeModuleBridgeModeAction(this, partId, nextMode);
   }
 
+  changeMountingHoleThread(partId: string, thread: MetricThreadSize): void {
+    changeMountingHoleThreadAction(this, partId, thread);
+  }
+
+  equipHoleWithStandoff(partId: string): void {
+    equipHoleWithStandoffAction(this, partId);
+  }
+
+  removeStandoffFromHole(partId: string): void {
+    removeStandoffFromHoleAction(this, partId);
+  }
+
+  updateStandoff(partId: string, patch: Partial<ShieldStandoffParams>, side?: MountingSide): void {
+    updateStandoffAction(this, partId, patch, side);
+  }
+
+  equipAllBoardHoles(): void {
+    equipAllBoardHolesAction(this);
+  }
+
   execute(cmd: ShieldCommand): void {
     if (!this.doc) return;
     this.doc = this.commands.execute(this.doc, cmd);
@@ -369,8 +398,34 @@ export class ShieldSessionStore {
 
   placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm): PlacedShieldPart | null {
     if (!this.doc) return null;
-    const part = createPlacedPart(this.doc, footprintId, snapUm(rawXUm, this.gridUm), snapUm(rawYUm, this.gridUm), {
-      side: this.activeSide
+    const isStandoffFp = Boolean(parseStandoffFootprintId(footprintId));
+    let xUm = snapUm(rawXUm, this.gridUm);
+    let yUm = snapUm(rawYUm, this.gridUm);
+    let resolvedFpId = footprintId;
+    let side: MountingSide = isStandoffFp
+      ? (this.doc.outline.topology === 'top-shield' ? 'bottom' : 'top')
+      : this.activeSide;
+    let standoffOverride: ShieldStandoffParams | undefined;
+
+    if (isStandoffFp) {
+      const snapTarget = findMagneticHoleTarget(this.doc, rawXUm, rawYUm);
+      if (snapTarget) {
+        if (snapTarget.existingHoleId) {
+          this.equipHoleWithStandoff(snapTarget.existingHoleId);
+          this.selectedPartId = snapTarget.existingHoleId;
+          return this.doc.parts.find((p) => p.id === snapTarget.existingHoleId) || null;
+        }
+        xUm = snapTarget.xUm;
+        yUm = snapTarget.yUm;
+        side = 'top';
+        standoffOverride = makeDefaultStandoffParams(8.5, snapTarget.thread);
+        resolvedFpId = buildStandoffFootprintId(standoffOverride);
+      }
+    }
+
+    const part = createPlacedPart(this.doc, resolvedFpId, xUm, yUm, {
+      side,
+      ...(standoffOverride ? { standoff: standoffOverride } : {})
     });
     if (!part) return null;
     this.execute(cmdPlacePart(part));

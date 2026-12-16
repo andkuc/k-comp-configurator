@@ -8,11 +8,21 @@ import { CATALOG } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import {
   buildMechanicalAssemblyIR,
+  buildShieldBomRows,
+  buildShieldCplRows,
+  buildStandoffFootprintId,
   createPlacedPart,
   createShieldFromBoard,
-  getFootprintDef
+  deriveStandoffFasteners,
+  getFootprintDef,
+  getMetricHardwareSpec,
+  makeDefaultStandoffParams,
+  METRIC_THREAD_SIZES
 } from '../core/shield';
 import { buildSyncedModule3D } from '../workspaces/views/shield/viewer3d/module-meshes';
+import { buildStandoff3D } from '../workspaces/views/shield/viewer3d/standoff-meshes';
+import { drawStandoff2D } from '../workspaces/views/shield/overlay-renderer';
+import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import {
   buildExtrudedPcbMesh,
   buildMatingHeaders,
@@ -323,5 +333,101 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     // Solder tails extend below Shield PCB top (12.6 mm) and curved Dupont jumper cables rise well above
     expect(box.min.y).toBeLessThan(12.2);
     expect(box.max.y).toBeGreaterThan(32.0);
+  });
+
+  it('synthesizes M2..M5 hex standoffs & round spacers (F/F, M/F, M/M, through), auto BOM fasteners, stack mismatch warnings & 3D meshes', () => {
+    // 1. All 5 metric thread sizes M2..M5 have monotonically increasing ISO drills & wrench flats
+    expect(METRIC_THREAD_SIZES).toEqual(['M2', 'M2.5', 'M3', 'M4', 'M5']);
+    let prevDrill = 0;
+    for (const th of METRIC_THREAD_SIZES) {
+      const spec = getMetricHardwareSpec(th);
+      expect(spec.drillMm).toBeGreaterThan(prevDrill);
+      expect(spec.hexAcrossCornersMm).toBeGreaterThan(spec.hexAcrossFlatsMm);
+      prevDrill = spec.drillMm;
+      const holeFp = getFootprintDef(`MountingHole_${th}`)!;
+      expect(holeFp).not.toBeNull();
+      expect(holeFp.pads[0].drillUm).toBe(Math.round(spec.drillMm * 1000));
+    }
+
+    // 2. Parametric hex standoff (6-segment hex silkscreen) & round spacer footprints
+    const ffSpec = makeDefaultStandoffParams(11, 'M3');
+    const ffFp = getFootprintDef(buildStandoffFootprintId(ffSpec))!;
+    expect(ffFp.id).toBe('Standoff_Hex_FF_M3_L11mm');
+    expect(ffFp.silkscreen.filter((s) => s.kind === 'line').length).toBe(6);
+
+    const mfSpec = { ...ffSpec, gender: 'mf' as const, thread: 'M5' as const, lengthMm: 15, material: 'steel' as const };
+    const mfFp = getFootprintDef(buildStandoffFootprintId(mfSpec))!;
+    expect(mfFp.id).toBe('Standoff_Hex_MF_M5_L15mm');
+    expect(mfFp.pads[0].drillUm).toBe(5300);
+
+    const roundSpec = { ...ffSpec, form: 'round' as const, gender: 'through' as const, thread: 'M2' as const, lengthMm: 8.5, material: 'nylon-black' as const };
+    const roundFp = getFootprintDef(buildStandoffFootprintId(roundSpec))!;
+    expect(roundFp.id).toBe('Spacer_Round_M2_L8.5mm');
+    expect(roundFp.silkscreen.filter((s) => s.kind === 'circle').length).toBe(2);
+
+    // 3. Auto fastener derivation matches physical thread gender
+    expect(deriveStandoffFasteners(ffSpec).map((f) => [f.quantity, f.comment])).toEqual([[2, 'Pan-Head Screw M3 × 6 mm (Steel)']]);
+    expect(deriveStandoffFasteners(mfSpec).length).toBe(2); // 1 screw + 1 nut
+    expect(deriveStandoffFasteners({ ...ffSpec, gender: 'mm' }).map((f) => f.quantity)).toEqual([2]); // 2 nuts
+    expect(deriveStandoffFasteners(roundSpec).length).toBe(2); // 1 long through-screw + 1 nut
+    expect(deriveStandoffFasteners({ ...ffSpec, includeFasteners: false })).toEqual([]);
+
+    // 4. Assembly IR punches mounting hole, flags bottom stack-height mismatch, and BOM includes standoff + auto fasteners while CPL excludes it
+    const board = BOARDS['kcomp-v2'];
+    const baseDoc = createShieldFromBoard(board)!;
+    const mismatchPart = createPlacedPart(baseDoc, 'Standoff_Hex_MF_M3_L15mm', 40000, 40000, { side: 'bottom' })!;
+    expect(mismatchPart.role).toBe('standoff');
+    const doc = { ...baseDoc, parts: [...baseDoc.parts, mismatchPart] };
+
+    const asm = buildMechanicalAssemblyIR(board, doc);
+    expect(asm.collisions.some((c) => c.severity === 'warning' && c.bodyAId === mismatchPart.id)).toBe(true);
+
+    const bom = buildShieldBomRows(doc);
+    expect(bom.some((r) => r.role === 'standoff' && r.comment.includes('M3 × 15 mm M/F'))).toBe(true);
+    expect(bom.some((r) => r.role === 'fastener' && r.comment.includes('Pan-Head Screw M3'))).toBe(true);
+    expect(bom.some((r) => r.role === 'fastener' && r.comment.includes('Hex Nut M3'))).toBe(true);
+    expect(buildShieldCplRows(doc).some((r) => r.designator === mismatchPart.refDes)).toBe(false);
+
+    // 5. 3D standoff mesh builds hex body + stud + fasteners + optional collision cage
+    const grpMf = buildStandoff3D(mismatchPart, mismatchPart.standoff!, 12.6, 11.0, 40, 40, false);
+    const grpNoFast = buildStandoff3D(
+      mismatchPart,
+      { ...mismatchPart.standoff!, includeFasteners: false },
+      12.6,
+      11.0,
+      40,
+      40,
+      true
+    );
+    expect(grpMf.children.length).toBeGreaterThan(6);
+    expect(grpNoFast.children.length).toBeGreaterThan(2);
+
+    // 6. 2D Canvas renderer draws high-contrast hex & round standoffs (including dark nylon & male stud indicator)
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(board);
+    let fillCalls = 0;
+    let strokeCalls = 0;
+    let arcCalls = 0;
+    const mockCtx = {
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      setLineDash: () => {},
+      arc: () => { arcCalls++; },
+      fill: () => { fillCalls++; },
+      stroke: () => { strokeCalls++; },
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      globalAlpha: 1
+    } as unknown as CanvasRenderingContext2D;
+
+    drawStandoff2D(mockCtx, store, mismatchPart, false, false);
+    expect(fillCalls).toBeGreaterThanOrEqual(3); // hex body + bore + male stud dot
+    expect(strokeCalls).toBeGreaterThanOrEqual(3);
+    expect(arcCalls).toBeGreaterThanOrEqual(2);
   });
 });

@@ -133,7 +133,9 @@ export function summarizeShieldDocument(doc: ShieldDocument | null | undefined, 
   if (!doc) return null;
   if (board && doc.boardId !== board.id) return null;
 
-  const discreteParts = doc.parts.filter((p) => p.role !== 'base-header' && p.role !== 'mounting-hole');
+  const discreteParts = doc.parts.filter(
+    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff'
+  );
   const logicalSignals = synthesizeShieldLogicalSignals(doc, board);
 
   const activeNetIds = new Set<string>();

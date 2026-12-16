@@ -13,6 +13,7 @@ import {
 import { CORE_FOOTPRINTS } from './footprints-data';
 import { EXTRA_FOOTPRINTS } from './footprints-extra';
 import { buildCableBreakoutFootprint, synthesizeParametricConnectorFootprint } from './parametric-footprints';
+import { synthesizeMechanicalFootprint } from './standoffs';
 
 const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS];
 const coreMap = new Map<string, FootprintDef>(ALL_STATIC_FOOTPRINTS.map((f) => [f.id, f]));
@@ -195,6 +196,11 @@ export function getFootprintDef(id: string): FootprintDef | null {
       keepOutDiamMm: Number(holeMatch[2]) / 1000,
       plated: holeMatch[3] === 'PTH'
     });
+  }
+  const mechFp = synthesizeMechanicalFootprint(id);
+  if (mechFp) {
+    dynamicCache.set(id, mechFp);
+    return mechFp;
   }
   const paramFp = synthesizeParametricConnectorFootprint(id);
   if (paramFp) {

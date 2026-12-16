@@ -169,7 +169,7 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
   if (shieldDoc) {
     const shieldNetDefs = new Map(shieldDoc.nets.map((n) => [n.id, n]));
     for (const part of shieldDoc.parts) {
-      if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
+      if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff') continue;
       if (part.sourceCircuitPartId && circuitPartIds.has(part.sourceCircuitPartId)) continue;
       if (circuitPartIds.has(part.id)) continue;
       for (const [padId, netId] of Object.entries(part.padNets)) {

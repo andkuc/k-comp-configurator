@@ -3,17 +3,18 @@
 // Pure Layout-Only Shield Left Sidebar (Synced BOM + Mechanics) & Contextual Phase-Driven Right Inspector
 import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
-import { getFootprintDef, umToMm } from '../../../core/shield';
+import { buildStandoffFootprintId, getFootprintDef, makeDefaultStandoffParams, umToMm } from '../../../core/shield';
 import { escapeHtml, state } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { PlacedShieldPart } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import { renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
 import { renderExportSectionHtml } from './export-panel';
+import { renderMechPartControlsHtml } from './mech-inspector';
 import type { ShieldSessionStore } from './session-store';
 
 function isElectricalPart(part: PlacedShieldPart): boolean {
-  return part.role !== 'base-header' && part.role !== 'mounting-hole' && part.role !== 'testpoint';
+  return part.role !== 'base-header' && part.role !== 'mounting-hole' && part.role !== 'standoff' && part.role !== 'testpoint';
 }
 
 export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
@@ -50,6 +51,25 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
 
   const hasQr = doc.graphics.some((g) => g.kind === 'qr-project');
   const existingLabel = doc.graphics.find((g) => g.kind === 'text')?.text || '';
+  const stackMm = store.assembly ? Math.round((store.assembly.stackHeightUm / 1000) * 10) / 10 : 11;
+  const defaultStandoffFp = buildStandoffFootprintId(makeDefaultStandoffParams(stackMm, 'M3'));
+  const boardHoleCount = doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked).length;
+  const equippedHoleCount = doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked && p.standoff).length;
+  const placedMechItems = doc.parts
+    .filter((p) => p.role === 'standoff' || (p.role === 'mounting-hole' && (!p.locked || Boolean(p.standoff))))
+    .map((p) => {
+      const activeCls = store.selectedPartId === p.id ? 'active' : '';
+      const icon = p.standoff ? (p.standoff.form === 'hex' ? '⬡' : '◯') : '◎';
+      const detail = p.standoff
+        ? `${p.standoff.thread} × ${p.standoff.lengthMm} mm${p.standoff.form === 'hex' ? ` ${p.standoff.gender.toUpperCase()}` : ''} · ${p.side === 'bottom' ? 'Bot' : 'Top'}`
+        : p.valueLabel || p.footprintId;
+      return `
+        <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${escapeHtml(p.id)}">
+          <span class="shield-part-name">${icon} ${escapeHtml(p.refDes)} · ${escapeHtml(detail)}</span>
+          <span class="shield-part-meta"><span>${escapeHtml(p.standoff ? p.standoff.material : 'NPTH')}</span><span class="shield-badge">MECH</span></span>
+        </button>`;
+    })
+    .join('');
 
   return `
     <div class="shield-panel-head">
@@ -60,9 +80,21 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
       ${bomItems}
       <div class="shield-mech-section">
         <div class="shield-mech-title">${escapeHtml(t('shield.mechTitle'))}</div>
+        <button type="button" class="shield-part-btn ${store.placingFootprintId === defaultStandoffFp ? 'active' : ''}" data-place-fp="${escapeHtml(defaultStandoffFp)}">
+          <span class="shield-part-name">⬡ ${escapeHtml(t('shield.addStandoff'))}</span>
+          <span class="shield-part-meta"><span>M2–M5 · ${stackMm} mm</span><span class="shield-badge">MECH</span></span>
+        </button>
+        ${
+          boardHoleCount > 0
+            ? `<button type="button" class="shield-part-btn ${equippedHoleCount === boardHoleCount ? 'active' : ''}" data-mech-equip-all>
+                 <span class="shield-part-name">⬡ ${escapeHtml(t('shield.equipAllHoles'))}</span>
+                 <span class="shield-part-meta"><span>${equippedHoleCount}/${boardHoleCount} · M3 × ${stackMm} mm</span><span class="shield-badge">1-CLICK</span></span>
+               </button>`
+            : ''
+        }
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'MountingHole_M3' ? 'active' : ''}" data-place-fp="MountingHole_M3">
           <span class="shield-part-name">◎ ${escapeHtml(t('shield.addM3Hole'))}</span>
-          <span class="shield-part-meta"><span>NPTH 3.2 mm</span><span class="shield-badge">MECH</span></span>
+          <span class="shield-part-meta"><span>NPTH M2–M5</span><span class="shield-badge">MECH</span></span>
         </button>
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'TestPoint_1mm' ? 'active' : ''}" data-place-fp="TestPoint_1mm">
           <span class="shield-part-name">◉ ${escapeHtml(t('shield.addTestPoint'))}</span>
@@ -76,6 +108,7 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
           <input type="text" class="shield-silk-input" data-silk-text-input value="${escapeHtml(existingLabel)}" placeholder="${escapeHtml(t('shield.silkTextPlaceholder'))}" maxlength="32"/>
           <button type="button" class="btn btn-xs" data-silk-text-apply>${escapeHtml(t('shield.addSilkText'))}</button>
         </div>
+        ${placedMechItems}
       </div>
     </div>`;
 }
@@ -141,6 +174,7 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       <div class="shield-prop-sub">${escapeHtml(part.valueLabel || fp?.name || part.footprintId)}</div>
       ${packageSelectorHtml}
       ${mountModeHtml}
+      ${renderMechPartControlsHtml(part, store, t)}
       <div class="shield-prop-coords">
         <span>X: ${umToMm(part.xUm).toFixed(2)} mm</span>
         <span>Y: ${umToMm(part.yUm).toFixed(2)} mm</span>

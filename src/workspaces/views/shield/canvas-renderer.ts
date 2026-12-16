@@ -7,13 +7,20 @@ import type {
   PlacedShieldPart,
   PointUm
 } from '../../../types';
-import { getFootprintDef, getPartCourtyardBoundsUm, mmToUm, transformLocalToWorldUm } from '../../../core/shield';
+import {
+  getFootprintDef,
+  getPartCourtyardBoundsUm,
+  mmToUm,
+  parseStandoffFootprintId,
+  transformLocalToWorldUm
+} from '../../../core/shield';
 import {
   drawCopperPours,
   drawDrcMarkers,
   drawLiveRouteAndAStar,
   drawRatsnest,
   drawSilkGraphics,
+  drawStandoff2D,
   drawTracesAndVias,
   getOverlayPalette
 } from './overlay-renderer';
@@ -192,7 +199,7 @@ function drawPart(
   part: PlacedShieldPart,
   fp: FootprintDef,
   pal: ThemePalette,
-  opts: { isSelected: boolean; isHovered: boolean; hasCollision: boolean; isPreview: boolean; ghost?: boolean }
+  opts: { isSelected: boolean; isHovered: boolean; hasCollision: boolean; isPreview: boolean; lightTheme: boolean; ghost?: boolean }
 ): void {
   const scale = store.viewport.pxPerMm / 1000;
   const activeNet = store.routeDraft?.netId || store.hoveredNetId || null;
@@ -315,6 +322,11 @@ function drawPart(
     }
   }
 
+  // High-contrast 2D Standoff / Spacer body drawn crisply on top of mounting-hole pads
+  if (part.standoff) {
+    drawStandoff2D(ctx, store, part, opts.lightTheme, opts.isPreview);
+  }
+
   // Component RefDes (+ compact value when zoomed in)
   if (store.viewport.pxPerMm >= 3.0) {
     const cb = getPartCourtyardBoundsUm(part, fp);
@@ -323,8 +335,13 @@ function drawPart(
     ctx.fillStyle = opts.hasCollision ? pal.collision : (opts.isSelected ? pal.selection : pal.label);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    const valSuffix = !part.locked && part.valueLabel && store.viewport.pxPerMm >= 4.5 ? ` · ${part.valueLabel.slice(0, 12)}` : '';
-    const tag = part.locked ? (opts.isPreview ? part.refDes : `🔒 ${part.refDes}`) : `${part.refDes}${valSuffix}`;
+    const stSuffix = part.standoff
+      ? ` · ${part.standoff.form === 'hex' ? '⬡' : '◯'} ${part.standoff.thread}×${part.standoff.lengthMm}`
+      : '';
+    const valSuffix = !part.locked && !part.standoff && part.valueLabel && store.viewport.pxPerMm >= 4.5 ? ` · ${part.valueLabel.slice(0, 12)}` : '';
+    const tag = part.locked
+      ? (opts.isPreview ? `${part.refDes}${stSuffix}` : `🔒 ${part.refDes}${stSuffix}`)
+      : `${part.refDes}${stSuffix || valSuffix}`;
     ctx.fillText(tag, lblPt.x, lblPt.y - 3);
   }
 
@@ -452,7 +469,8 @@ export function renderShieldCanvas2D(
       isSelected: store.selectedPartId === part.id,
       isHovered: store.hoveredPartId === part.id,
       hasCollision: collidingIds.has(part.id),
-      isPreview
+      isPreview,
+      lightTheme: renderState.lightTheme
     });
   }
 
@@ -468,6 +486,7 @@ export function renderShieldCanvas2D(
   if (store.placingFootprintId && renderState.ghostWorldUm) {
     const fp = getFootprintDef(store.placingFootprintId);
     if (fp) {
+      const ghostStandoff = parseStandoffFootprintId(fp.id) || undefined;
       const ghostPart: PlacedShieldPart = {
         id: '__ghost__',
         refDes: `${fp.refPrefix}?`,
@@ -476,14 +495,16 @@ export function renderShieldCanvas2D(
         xUm: renderState.ghostWorldUm.xUm,
         yUm: renderState.ghostWorldUm.yUm,
         rotationDeg: 0,
-        side: store.activeSide,
-        padNets: {}
+        side: ghostStandoff ? (store.doc.outline.topology === 'top-shield' ? 'bottom' : 'top') : store.activeSide,
+        padNets: {},
+        ...(ghostStandoff ? { standoff: ghostStandoff } : {})
       };
       drawPart(ctx, store, ghostPart, fp, pal, {
         isSelected: true,
         isHovered: false,
         hasCollision: false,
         isPreview,
+        lightTheme: renderState.lightTheme,
         ghost: true
       });
     }

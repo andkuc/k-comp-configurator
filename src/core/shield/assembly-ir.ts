@@ -17,6 +17,7 @@ import {
 } from '../../types';
 import { getFootprintDef } from './footprints';
 import { mmToUm, transformLocalToWorldUm } from './model';
+import { buildStandoffBody3d, formatStandoffLabel } from './standoffs';
 
 function primitiveAabb(p: Body3dPrimitive): Aabb3dUm {
   if (p.shape === 'box') {
@@ -153,7 +154,7 @@ export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDoc
     outlinePolygon: shield.outline.polygon,
     cutouts: shield.outline.cutouts.map((c) => c.polygon),
     mountingHoles: shield.parts
-      .filter((p) => p.role === 'mounting-hole')
+      .filter((p) => p.role === 'mounting-hole' || p.role === 'standoff')
       .map((p) => {
         const fp = getFootprintDef(p.footprintId);
         const pad = fp?.pads[0];
@@ -196,16 +197,19 @@ export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDoc
 
   // Shield parts 3D solid bodies & enclosure features
   for (const part of shield.parts) {
-    if (part.role === 'base-header' || part.role === 'mounting-hole') continue;
+    if (part.role === 'base-header') continue;
+    if (part.role === 'mounting-hole' && !part.standoff) continue;
     const fp = getFootprintDef(part.footprintId);
     if (!fp) continue;
-    const worldPrims = fp.body3d.map((pr) => transformPartPrimitiveToWorld(pr, part, shieldZBottomUm, shieldZTopUm));
+    const localPrims = part.standoff ? buildStandoffBody3d(part.standoff) : fp.body3d;
+    const worldPrims = localPrims.map((pr) => transformPartPrimitiveToWorld(pr, part, shieldZBottomUm, shieldZTopUm));
     if (worldPrims.length > 0) {
+      const label = part.standoff ? `${part.refDes} (${formatStandoffLabel(part.standoff)})` : `${part.refDes} (${part.valueLabel})`;
       bodies.push({
         id: part.id,
         owner: part.role === 'module-bridge' ? 'shield-module' : 'shield-part',
         refDes: part.refDes,
-        label: `${part.refDes} (${part.valueLabel})`,
+        label,
         colorHex: worldPrims[0].colorHex,
         primitives: worldPrims,
         aabbUm: unionAabb(worldPrims.map(primitiveAabb))
@@ -231,6 +235,23 @@ export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDoc
   const collisions: AssemblyCollisionIssue[] = [];
   const shieldBodies = bodies.filter((b) => b.owner !== 'base-board');
   const baseBodies = bodies.filter((b) => b.owner === 'base-board');
+
+  // Check standoff length against mating board-to-shield stack height when placed between boards
+  const betweenSide = isTopShield ? 'bottom' : 'top';
+  const stackMm = stackHeightUm / 1000;
+  for (const part of shield.parts) {
+    if (!part.standoff || part.side !== betweenSide) continue;
+    const diffMm = Math.abs(part.standoff.lengthMm - stackMm);
+    if (diffMm > 0.6) {
+      collisions.push({
+        severity: 'warning',
+        bodyAId: part.id,
+        bodyBId: 'base-board',
+        overlapVolumeUm3: Math.round(diffMm * 1000),
+        message: `${part.refDes}: Standoff length ${part.standoff.lengthMm} mm differs from board stack height ${stackMm.toFixed(1)} mm`
+      });
+    }
+  }
 
   for (const sb of shieldBodies) {
     for (const bb of baseBodies) {

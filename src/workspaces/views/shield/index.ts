@@ -17,6 +17,7 @@ import {
 import { ShieldSessionStore, type ShieldPhase, type ShieldToolMode, type ShieldViewMode } from './session-store';
 import { renderShieldStackupView } from './stackup-view';
 import { renderCanvasHudHtml, renderShieldHeaderHtml } from './toolbar-template';
+import { bindMechInspectorEvents } from './mech-inspector';
 import type { Camera3DPreset, Shield3DViewerHandle } from './viewer3d/index';
 
 export function createShieldWorkspaceModule(): WorkspaceModule {
@@ -370,8 +371,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     host.querySelectorAll<HTMLElement>('[data-place-fp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const fpId = btn.dataset.placeFp || null;
+        const wasSame = store.placingFootprintId === fpId;
         store.setToolMode('select');
-        store.placingFootprintId = store.placingFootprintId === fpId ? null : fpId;
+        store.placingFootprintId = wasSame ? null : fpId;
         if (store.placingFootprintId) store.viewMode = '2d';
         refreshPanels(derived);
       });
@@ -410,6 +412,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         refreshPanels(derived);
       });
     });
+    bindMechInspectorEvents(host, store, () => refreshPanels(derived));
     host.querySelectorAll<HTMLElement>('[data-toggle-pour]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const layer = btn.dataset.togglePour as CopperLayerId;
