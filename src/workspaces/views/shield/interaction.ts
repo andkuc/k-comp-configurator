@@ -1,15 +1,26 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Canvas Pointer & Keyboard Controller (Part Drag, 45° Routing, Via Flip, Hover Net Highlight & Tooltips)
-import type { IntUm } from '../../../types';
-import { mmToUm, snapUm, umToMm } from '../../../core/shield';
+import type { IntUm, ShieldDocument, ShieldOutlineRectUm } from '../../../types';
+import {
+  applyHandleDragToRectUm,
+  getEditableBaseRectUm,
+  mmToUm,
+  snapUm,
+  umToMm,
+  type OutlineResizeHandle
+} from '../../../core/shield';
 import { formatKeepOutLabel } from './canvas-renderer';
+import { getOutlineHandleCursor, hitTestOutlineHandle } from './outline-handles';
 import type { ShieldSessionStore } from './session-store';
 
 export interface ShieldInteractionState {
   ghostWorldUm: { xUm: IntUm; yUm: IntUm } | null;
+  ghostRotationDeg: number;
   draggingPartId: string | null;
   dragPreviewPosUm: { xUm: IntUm; yUm: IntUm } | null;
+  activeOutlineHandle: OutlineResizeHandle | null;
+  hoveredOutlineHandle: OutlineResizeHandle | null;
 }
 
 export interface ShieldInteractionCallbacks {
@@ -32,7 +43,24 @@ export function createShieldInteractionController(
   cb: ShieldInteractionCallbacks
 ): ShieldInteractionController {
   let ghostWorldUm: { xUm: IntUm; yUm: IntUm } | null = null;
-  let panDrag: { startClientX: number; startClientY: number; startPanXUm: number; startPanYUm: number } | null = null;
+  let ghostRotationDeg = 0;
+  let hoveredOutlineHandle: OutlineResizeHandle | null = null;
+  let outlineDrag: {
+    handle: OutlineResizeHandle;
+    origDoc: ShieldDocument;
+    origRect: ShieldOutlineRectUm;
+    curRect: ShieldOutlineRectUm;
+  } | null = null;
+  let panDrag: {
+    startClientX: number;
+    startClientY: number;
+    startPanXUm: number;
+    startPanYUm: number;
+    isRightBtn: boolean;
+    moved: boolean;
+    worldXUm: IntUm;
+    worldYUm: IntUm;
+  } | null = null;
   let partDrag: {
     partId: string;
     origXUm: IntUm;
@@ -62,6 +90,9 @@ export function createShieldInteractionController(
 
   const resetTransient = (): void => {
     ghostWorldUm = null;
+    ghostRotationDeg = 0;
+    hoveredOutlineHandle = null;
+    outlineDrag = null;
     panDrag = null;
     partDrag = null;
     store.hoveredPad = null;
@@ -95,6 +126,11 @@ export function createShieldInteractionController(
       const world = store.screenToWorldUm(ev.clientX - rect.left, ev.clientY - rect.top);
 
       if (ev.button === 1 || ev.button === 2 || ev.shiftKey) {
+        if (ev.button === 2 && store.placingFootprintId) {
+          ghostRotationDeg = (ghostRotationDeg + 90) % 360;
+          cb.drawCanvas();
+          return;
+        }
         if (ev.button === 2 && store.routeDraft) {
           store.routeDraft = null;
           cb.refreshPanels();
@@ -104,15 +140,20 @@ export function createShieldInteractionController(
           startClientX: ev.clientX,
           startClientY: ev.clientY,
           startPanXUm: store.viewport.panXUm,
-          startPanYUm: store.viewport.panYUm
+          startPanYUm: store.viewport.panYUm,
+          isRightBtn: ev.button === 2 && !ev.shiftKey,
+          moved: false,
+          worldXUm: world.xUm,
+          worldYUm: world.yUm
         };
         return;
       }
 
       if (store.placingFootprintId) {
-        store.placeNewPart(store.placingFootprintId, world.xUm, world.yUm);
+        store.placeNewPart(store.placingFootprintId, world.xUm, world.yUm, ghostRotationDeg);
         store.placingFootprintId = null;
         ghostWorldUm = null;
+        ghostRotationDeg = 0;
         cb.refreshPanels();
         return;
       }
@@ -128,6 +169,17 @@ export function createShieldInteractionController(
         store.dropViaAndFlipLayer(world.xUm, world.yUm);
         cb.refreshPanels();
         cb.refreshHeader();
+        return;
+      }
+
+      const hitOutline = hitTestOutlineHandle(store, ev.clientX - rect.left, ev.clientY - rect.top);
+      if (hitOutline && store.doc) {
+        const origRect = getEditableBaseRectUm(store.doc.outline);
+        outlineDrag = { handle: hitOutline, origDoc: store.doc, origRect, curRect: origRect };
+        store.selectedPartId = null;
+        store.selectedTraceId = null;
+        store.selectedViaId = null;
+        cb.drawCanvas();
         return;
       }
 
@@ -173,8 +225,11 @@ export function createShieldInteractionController(
 
       if (panDrag) {
         hideTooltip();
-        store.viewport.panXUm = panDrag.startPanXUm - ((ev.clientX - panDrag.startClientX) / store.viewport.pxPerMm) * 1000;
-        store.viewport.panYUm = panDrag.startPanYUm - ((ev.clientY - panDrag.startClientY) / store.viewport.pxPerMm) * 1000;
+        const dx = ev.clientX - panDrag.startClientX;
+        const dy = ev.clientY - panDrag.startClientY;
+        if (Math.hypot(dx, dy) >= 5) panDrag.moved = true;
+        store.viewport.panXUm = panDrag.startPanXUm - (dx / store.viewport.pxPerMm) * 1000;
+        store.viewport.panYUm = panDrag.startPanYUm - (dy / store.viewport.pxPerMm) * 1000;
         cb.drawCanvas();
         return;
       }
@@ -186,6 +241,23 @@ export function createShieldInteractionController(
           ? ` · ${store.routeDraft.netLabel} (${store.routeDraft.layer})`
           : '';
         cursorEl.textContent = `X ${umToMm(world.xUm).toFixed(2)} · Y ${umToMm(world.yUm).toFixed(2)} mm${draftInfo}`;
+      }
+
+      if (outlineDrag && store.board) {
+        hideTooltip();
+        const snapStep = Math.min(1000, store.gridUm) >= 500 ? 1000 : store.gridUm;
+        outlineDrag.curRect = applyHandleDragToRectUm(
+          outlineDrag.origRect,
+          outlineDrag.handle,
+          world.xUm,
+          world.yUm,
+          snapStep,
+          outlineDrag.origDoc,
+          store.board
+        );
+        store.previewOutlineRect(outlineDrag.origDoc, outlineDrag.curRect);
+        cb.drawCanvas();
+        return;
       }
 
       if (partDrag) {
@@ -253,6 +325,13 @@ export function createShieldInteractionController(
         }
       }
 
+      const nextHandle = hitTestOutlineHandle(store, cx, cy);
+      if (nextHandle !== hoveredOutlineHandle) {
+        hoveredOutlineHandle = nextHandle;
+        cv.style.cursor = getOutlineHandleCursor(nextHandle);
+        cb.drawCanvas();
+      }
+
       const hover = store.hitTestPart(world.xUm, world.yUm);
       store.hoveredPartId = hover ? hover.id : null;
       if (store.hoveredNetId !== prevNet || store.hoveredPartId !== prevPart) {
@@ -260,8 +339,34 @@ export function createShieldInteractionController(
       }
     });
 
-    const finishDrag = (): void => {
+    const finishDrag = (isLeave = false): void => {
+      const pd = panDrag;
       panDrag = null;
+      if (!isLeave && pd && pd.isRightBtn && !pd.moved && !store.placingFootprintId && !store.routeDraft) {
+        const hitPart = store.hitTestPart(pd.worldXUm, pd.worldYUm);
+        if (hitPart && !hitPart.locked) {
+          store.selectedPartId = hitPart.id;
+          store.rotatePart(hitPart.id, 90);
+          cb.refreshPanels();
+          return;
+        }
+      }
+      if (outlineDrag) {
+        const od = outlineDrag;
+        outlineDrag = null;
+        const changed =
+          od.curRect.minX !== od.origRect.minX ||
+          od.curRect.minY !== od.origRect.minY ||
+          od.curRect.maxX !== od.origRect.maxX ||
+          od.curRect.maxY !== od.origRect.maxY;
+        if (changed) {
+          store.applyOutlineRect(od.curRect, od.origDoc);
+        } else {
+          store.doc = od.origDoc;
+        }
+        cb.refreshPanels();
+        return;
+      }
       if (partDrag) {
         const d = partDrag;
         partDrag = null;
@@ -269,9 +374,9 @@ export function createShieldInteractionController(
         cb.refreshPanels();
       }
     };
-    cv.addEventListener('pointerup', finishDrag);
+    cv.addEventListener('pointerup', () => finishDrag(false));
     cv.addEventListener('pointerleave', () => {
-      finishDrag();
+      finishDrag(true);
       hideTooltip();
       if (store.hoveredNetId) {
         store.hoveredNetId = null;
@@ -317,8 +422,13 @@ export function createShieldInteractionController(
       cb.refreshPanels();
       cb.refreshHeader();
     } else if (k === 'r' && !ev.ctrlKey && !ev.metaKey) {
-      store.rotateSelected(90);
-      cb.refreshPanels();
+      if (store.placingFootprintId) {
+        ghostRotationDeg = (ghostRotationDeg + 90) % 360;
+        cb.drawCanvas();
+      } else {
+        store.rotateSelected(90);
+        cb.refreshPanels();
+      }
     } else if (k === 'f' && !ev.ctrlKey && !ev.metaKey) {
       store.flipSelectedSide();
       cb.refreshPanels();
@@ -343,8 +453,11 @@ export function createShieldInteractionController(
     get state(): ShieldInteractionState {
       return {
         ghostWorldUm,
+        ghostRotationDeg,
         draggingPartId: partDrag?.partId || null,
-        dragPreviewPosUm: partDrag ? { xUm: partDrag.curXUm, yUm: partDrag.curYUm } : null
+        dragPreviewPosUm: partDrag ? { xUm: partDrag.curXUm, yUm: partDrag.curYUm } : null,
+        activeOutlineHandle: outlineDrag?.handle || null,
+        hoveredOutlineHandle
       };
     },
     bindCanvas,

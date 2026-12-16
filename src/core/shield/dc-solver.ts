@@ -168,7 +168,7 @@ export function solveShieldDcOperatingPoint(
     const branches: BranchElem[] = [];
 
     for (const part of doc.parts) {
-      if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff') continue;
+      if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || part.role === 'jumper') continue;
       const fp = getFootprintDef(part.footprintId);
       if (!fp) continue;
       const kind = fp.electrical.modelKind;
@@ -257,7 +257,7 @@ export function solveShieldDcOperatingPoint(
 
   const partStates = new Map<string, PartDcState>();
   for (const part of doc.parts) {
-    if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff') continue;
+    if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || part.role === 'jumper') continue;
     const fp = getFootprintDef(part.footprintId);
     if (!fp) continue;
     const kind = fp.electrical.modelKind;

@@ -7,17 +7,27 @@ import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import {
+  applyHandleDragToRectUm,
+  buildCustomMountingHoleFootprintId,
+  buildJumperFootprintId,
   buildMechanicalAssemblyIR,
   buildShieldBomRows,
   buildShieldCplRows,
   buildStandoffFootprintId,
+  computeFullBoardOutlineRectUm,
+  computeShieldConnectivity,
   createPlacedPart,
   createShieldFromBoard,
   deriveStandoffFasteners,
+  getEditableBaseRectUm,
   getFootprintDef,
   getMetricHardwareSpec,
+  listOverlappingCutoutZones,
   makeDefaultStandoffParams,
-  METRIC_THREAD_SIZES
+  METRIC_THREAD_SIZES,
+  pointInBoardUm,
+  rebuildShieldOutlineFromRect,
+  runShieldErc
 } from '../core/shield';
 import { buildSyncedModule3D } from '../workspaces/views/shield/viewer3d/module-meshes';
 import { buildStandoff3D } from '../workspaces/views/shield/viewer3d/standoff-meshes';
@@ -429,5 +439,87 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     expect(fillCalls).toBeGreaterThanOrEqual(3); // hex body + bore + male stud dot
     expect(strokeCalls).toBeGreaterThanOrEqual(3);
     expect(arcCalls).toBeGreaterThanOrEqual(2);
+  });
+
+  it('supports custom hole diameters (1..15 mm) and single-sided Wire Jumpers (0 Ohm bridge connectivity, ERC-clean & 3D arch)', () => {
+    // 1. Custom mounting hole diameters
+    expect(buildCustomMountingHoleFootprintId(3.2)).toBe('MountingHole_M3');
+    const customFpId = buildCustomMountingHoleFootprintId(6.5);
+    expect(customFpId).toBe('MountingHole_Custom_D6500');
+    const customFp = getFootprintDef(customFpId)!;
+    expect(customFp.pads[0].drillUm).toBe(6500);
+    expect(customFp.pads[0].kind).toBe('npth');
+
+    // 2. Wire Jumper (Lötbrücke) parametric footprint, 3D arch, ERC-clean & single-sided B.Cu connectivity
+    const board = BOARDS['kcomp-v2'];
+    const baseDoc = createShieldFromBoard(board)!;
+    const jmpFpId = buildJumperFootprintId(10.16);
+    expect(jmpFpId).toBe('Jumper_Wire_RM10.16mm');
+    const jmpFp = getFootprintDef(jmpFpId)!;
+    expect(jmpFp.pads.length).toBe(2);
+
+    const r1 = createPlacedPart(baseDoc, 'R_Axial_RM10.16', 25400, 30480, { side: 'top' })!;
+    const r2 = createPlacedPart(baseDoc, 'R_Axial_RM10.16', 55880, 30480, { side: 'top' })!;
+    const jp = createPlacedPart(baseDoc, jmpFpId, 40640, 30480, { side: 'top', rotationDeg: 0 })!;
+    expect(jp.role).toBe('jumper');
+
+    const netId = 'NET_TEST_BRIDGE';
+    const doc = {
+      ...baseDoc,
+      nets: [...baseDoc.nets, { id: netId, label: 'SIG_BRIDGE', kind: 'signal' as const, scope: 'shield-internal' as const, boardPinIds: [] }],
+      parts: [
+        ...baseDoc.parts,
+        { ...r1, padNets: { '1': netId, '2': 'NET_GND' } },
+        { ...r2, padNets: { '1': netId, '2': 'NET_GND' } },
+        { ...jp, padNets: { '1': netId, '2': netId } }
+      ],
+      traces: [
+        // Two separate single-sided B.Cu traces stopping at Pad 1 (-5080) and Pad 2 (+5080) of JP1!
+        { id: 'tr1', netId, layer: 'B.Cu' as const, x1Um: 25400 - 5080, y1Um: 30480, x2Um: 40640 - 5080, y2Um: 30480, widthUm: 600 },
+        { id: 'tr2', netId, layer: 'B.Cu' as const, x1Um: 40640 + 5080, y1Um: 30480, x2Um: 55880 - 5080, y2Um: 30480, widthUm: 600 }
+      ]
+    };
+
+    const conn = computeShieldConnectivity(doc);
+    const bridgeStat = conn.netStats.find((s) => s.netId === netId)!;
+    expect(bridgeStat.unroutedCount).toBe(0); // Bridged cleanly across the 0 Ohm wire jumper on B.Cu only!
+
+    // ERC must NOT flag the jumper as a shorted 2-pin part
+    const ercIssues = runShieldErc(doc, conn);
+    expect(ercIssues.some((i) => i.partId === jp.id)).toBe(false);
+
+    // 3D Wire Jumper renders arch wire + orange insulation sleeve + 2 solder fillets = 4 meshes
+    const grp3d = buildShieldPart3D(jp, jmpFp, 12.6, 11.0, 40, 40, false);
+    expect(grp3d.children.length).toBe(4);
+  });
+
+  it('resizes Shield outline with Clipper2 auto-cutouts around Joystick/OLED, protects base headers & auto-syncs board holes', () => {
+    const board = BOARDS['kcomp-v2'];
+    const baseDoc = createShieldFromBoard(board)!;
+
+    // 1. Expanding to full baseboard automatically carves out Joystick & OLED (and notches edge keep-outs)
+    const fullRect = computeFullBoardOutlineRectUm(baseDoc, board);
+    const expanded = rebuildShieldOutlineFromRect(baseDoc, board, fullRect);
+    expect(expanded.outline.presetId).toBe('custom');
+    // Joystick center (26.6, 79.0 mm) and OLED center (95.5, 53.8 mm) must be carved out of the PCB!
+    expect(pointInBoardUm(26600, 79000, expanded.outline)).toBe(false);
+    expect(pointInBoardUm(95500, 53800, expanded.outline)).toBe(false);
+    // Locked baseboard mounting holes (MH1..MH6) inside the expanded board are automatically added
+    const mhIds = expanded.parts.filter((p) => p.role === 'mounting-hole' && p.locked).map((p) => p.refDes);
+    expect(mhIds.length).toBeGreaterThanOrEqual(4);
+
+    // 2. Overlapping keep-out list includes JOYSTICK & OLED_DISPLAY; ignoring JOYSTICK bridges over it cleanly
+    const zones = listOverlappingCutoutZones(expanded, board);
+    expect(zones.some((z) => z.id === 'JOYSTICK' && z.cutoutActive)).toBe(true);
+    expect(zones.some((z) => z.id === 'OLED_DISPLAY' && z.cutoutActive)).toBe(true);
+
+    const bridgedJoy = rebuildShieldOutlineFromRect(expanded, board, fullRect, { ignoredCutoutZoneIds: ['JOYSTICK'] });
+    expect(pointInBoardUm(26600, 79000, bridgedJoy.outline)).toBe(true);
+    expect(pointInBoardUm(95500, 53800, bridgedJoy.outline)).toBe(false);
+
+    // 3. Dragging east edge inward stops safely outside locked mating headers (cannot slice off base headers)
+    const origRect = getEditableBaseRectUm(baseDoc.outline);
+    const dragged = applyHandleDragToRectUm(origRect, 'e', 5000, 30000, 1000, baseDoc, board);
+    expect(dragged.maxX).toBeGreaterThan(50000);
   });
 });

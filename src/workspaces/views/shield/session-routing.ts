@@ -125,8 +125,36 @@ export function startOrAdvanceDraftRoute(host: RouteSessionHost, rawXUm: IntUm, 
 
   updateDraftCursor(host, snap.xUm, snap.yUm, false);
   const segs = host.routeDraft.previewSegments;
-  if (segs.length > 0) {
-    host.execute(cmdAddRoute(segs, [], `Route ${host.routeDraft.netLabel}`));
+  const assignJumperId =
+    snap.snappedTo === 'pad' && snap.partRole === 'jumper' && snap.partId && !snap.netId ? snap.partId : null;
+  const activeNetId = host.routeDraft.netId;
+  const activeNetLabel = host.routeDraft.netLabel;
+
+  if (segs.length > 0 && assignJumperId) {
+    const prevPart = host.doc.parts.find((p) => p.id === assignJumperId);
+    const prevPads = prevPart?.padNets || {};
+    const addCmd = cmdAddRoute(segs, [], `Route ${activeNetLabel} -> Jumper`);
+    host.execute({
+      label: `Route ${activeNetLabel} -> Jumper`,
+      apply: (d) => {
+        const routed = addCmd.apply(d);
+        return {
+          ...routed,
+          parts: routed.parts.map((p) =>
+            p.id === assignJumperId ? { ...p, padNets: { '1': activeNetId, '2': activeNetId } } : p
+          )
+        };
+      },
+      undo: (d) => {
+        const unrouted = addCmd.undo(d);
+        return {
+          ...unrouted,
+          parts: unrouted.parts.map((p) => (p.id === assignJumperId ? { ...p, padNets: prevPads } : p))
+        };
+      }
+    });
+  } else if (segs.length > 0) {
+    host.execute(cmdAddRoute(segs, [], `Route ${activeNetLabel}`));
   }
 
   const landed =

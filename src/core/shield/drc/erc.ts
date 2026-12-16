@@ -65,7 +65,7 @@ export function runShieldErc(
 
   // 2. Floating / unassigned pads on discrete & module-bridge parts
   for (const p of pads) {
-    if (p.partRole === 'base-header' || p.partRole === 'mounting-hole' || p.partRole === 'standoff') continue;
+    if (p.partRole === 'base-header' || p.partRole === 'mounting-hole' || p.partRole === 'standoff' || p.partRole === 'jumper') continue;
     if (p.kind === 'npth' || p.electricalRole === 'mech' || p.electricalRole === 'nc') continue;
     if (!p.netId) {
       issues.push({
@@ -94,7 +94,7 @@ export function runShieldErc(
   }
 
   for (const part of doc.parts) {
-    if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff') continue;
+    if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || part.role === 'jumper') continue;
     const fp = getFootprintDef(part.footprintId);
     if (!fp) continue;
 

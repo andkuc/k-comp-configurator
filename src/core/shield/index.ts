@@ -5,8 +5,16 @@ export * from './design-rules';
 export * from './footprints-data';
 export * from './footprints';
 export * from './standoffs';
-export { buildCableBreakoutFootprint } from './parametric-footprints';
+export {
+  buildCableBreakoutFootprint,
+  buildCustomMountingHoleFootprintId,
+  buildJumperFootprintId,
+  clampCustomHoleDiameterMm,
+  JUMPER_PITCH_PRESETS_MM,
+  parseJumperPitchMm
+} from './parametric-footprints';
 export * from './model';
+export * from './outline-editor';
 export * from './commands';
 export * from './commands-routing';
 export * from './spatial-grid';

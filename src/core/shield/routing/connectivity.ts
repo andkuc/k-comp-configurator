@@ -217,6 +217,15 @@ export function computeShieldConnectivity(
       dsu.union(baseHeaderPadIndices[0], baseHeaderPadIndices[i]);
     }
 
+    // Wire-jumper (0 Ohm bridge) pads on the same jumper are physically shorted by the top wire bridge
+    const jumperFirstPad = new Map<string, number>();
+    pads.forEach((p, idx) => {
+      if (p.partRole !== 'jumper') return;
+      const prev = jumperFirstPad.get(p.partId);
+      if (prev === undefined) jumperFirstPad.set(p.partId, idx);
+      else dsu.union(prev, idx);
+    });
+
     // Trace <-> Trace
     for (let i = 0; i < traces.length; i++) {
       for (let j = i + 1; j < traces.length; j++) {

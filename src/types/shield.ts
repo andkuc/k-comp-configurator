@@ -57,6 +57,7 @@ export type ElectricalModelKind =
   | 'opamp'
   | 'connector'
   | 'ic-generic'
+  | 'jumper'
   | 'testpoint'
   | 'mechanical';
 
@@ -124,6 +125,13 @@ export interface ShieldDesignRules {
   readonly copperWeightOz: 1 | 2;
 }
 
+export interface ShieldOutlineRectUm {
+  readonly minX: IntUm;
+  readonly minY: IntUm;
+  readonly maxX: IntUm;
+  readonly maxY: IntUm;
+}
+
 export interface ShieldBoardOutline {
   readonly presetId: string;
   readonly topology: ShieldMountingTopology;
@@ -135,6 +143,9 @@ export interface ShieldBoardOutline {
     readonly reason?: string;
     readonly polygon: ReadonlyArray<PointUm>;
   }>;
+  readonly baseRectUm?: ShieldOutlineRectUm;
+  readonly ignoredCutoutZoneIds?: ReadonlyArray<string>;
+  readonly autoCutoutKeepOuts?: boolean;
 }
 
 export type ShieldModuleMountMode = 'socket-on-shield' | 'solder-on-shield' | 'cable-breakout';
@@ -164,7 +175,7 @@ export interface PlacedShieldPart {
   readonly rotationDeg: number;
   readonly side: MountingSide;
   readonly locked?: boolean;
-  readonly role?: 'base-header' | 'mounting-hole' | 'standoff' | 'module-bridge' | 'discrete' | 'testpoint';
+  readonly role?: 'base-header' | 'mounting-hole' | 'standoff' | 'jumper' | 'module-bridge' | 'discrete' | 'testpoint';
   readonly baseHeaderId?: string;
   readonly sourceModuleCompId?: string;
   readonly sourceModuleInstanceId?: string;

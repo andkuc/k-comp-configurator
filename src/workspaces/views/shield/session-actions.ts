@@ -9,6 +9,7 @@ import type {
   PlacedShieldPart,
   ShieldDocument,
   ShieldModuleMountMode,
+  ShieldOutlineRectUm,
   ShieldStandoffParams
 } from '../../../types';
 import { CATALOG } from '../../../catalog';
@@ -19,16 +20,28 @@ import {
   syncHardwareAndCircuitToShield
 } from '../../../core/circuit';
 import {
+  buildCustomMountingHoleFootprintId,
+  buildJumperFootprintId,
   buildMountingHoleFootprintId,
   buildStandoffFootprintId,
+  clampCustomHoleDiameterMm,
+  cmdPlacePart,
   cmdUpsertGraphic,
+  computeCompactOutlineRectUm,
+  computeFullBoardOutlineRectUm,
+  createPlacedPart,
   formatStandoffLabel,
+  getEditableBaseRectUm,
   getFootprintDef,
   getOutlineBoundsUm,
   inferThreadFromDrillMm,
   makeDefaultStandoffParams,
   mmToUm,
   normalizeStandoffParams,
+  parseJumperPitchMm,
+  parseStandoffFootprintId,
+  rebuildShieldOutlineFromRect,
+  snapUm,
   transformLocalToWorldUm,
   type ShieldCommand
 } from '../../../core/shield';
@@ -177,6 +190,62 @@ export function changeMountingHoleThreadAction(
   });
 }
 
+export function changeMountingHoleDiameterAction(
+  host: ShieldActionHost,
+  partId: string,
+  rawDrillMm: number
+): void {
+  if (!host.doc) return;
+  const part = host.doc.parts.find((p) => p.id === partId);
+  if (!part || part.locked || part.role !== 'mounting-hole') return;
+  const drillMm = clampCustomHoleDiameterMm(rawDrillMm);
+  const nextFpId = buildCustomMountingHoleFootprintId(drillMm);
+  const fp = getFootprintDef(nextFpId);
+  const prev = part;
+  const next: PlacedShieldPart = {
+    ...part,
+    footprintId: nextFpId,
+    valueLabel: fp?.electrical.defaultValueLabel || `Ø${drillMm.toFixed(1)} mm`
+  };
+  host.execute({
+    label: `Change Hole ${part.refDes} -> Ø${drillMm.toFixed(1)} mm`,
+    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
+    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
+  });
+}
+
+export function updateJumperAction(
+  host: ShieldActionHost,
+  partId: string,
+  opts: { pitchMm?: number; netId?: string | null }
+): void {
+  if (!host.doc) return;
+  const part = host.doc.parts.find((p) => p.id === partId);
+  if (!part || part.role !== 'jumper') return;
+  const curPitch = parseJumperPitchMm(part.footprintId) ?? 10.16;
+  const nextPitch = opts.pitchMm ?? curPitch;
+  const nextFpId = buildJumperFootprintId(nextPitch);
+  const fp = getFootprintDef(nextFpId);
+  const nextPadNets: Readonly<Record<string, string>> =
+    opts.netId === undefined
+      ? part.padNets
+      : opts.netId
+        ? { '1': opts.netId, '2': opts.netId }
+        : {};
+  const prev = part;
+  const next: PlacedShieldPart = {
+    ...part,
+    footprintId: nextFpId,
+    valueLabel: fp?.electrical.defaultValueLabel || `0 Ω (RM ${nextPitch})`,
+    padNets: nextPadNets
+  };
+  host.execute({
+    label: `Update Jumper ${part.refDes}`,
+    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
+    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
+  });
+}
+
 export function equipHoleWithStandoffAction(host: ShieldActionHost, partId: string): void {
   if (!host.doc) return;
   const part = host.doc.parts.find((p) => p.id === partId);
@@ -302,4 +371,103 @@ export function findMagneticHoleTarget(
     }
   }
   return best;
+}
+
+export function placePartWithSnapAction(
+  host: ShieldActionHost,
+  footprintId: string,
+  rawXUm: IntUm,
+  rawYUm: IntUm,
+  gridUm: IntUm,
+  activeSide: MountingSide,
+  rotationDeg = 0
+): PlacedShieldPart | null {
+  if (!host.doc) return null;
+  const isStandoffFp = Boolean(parseStandoffFootprintId(footprintId));
+  let xUm = snapUm(rawXUm, gridUm);
+  let yUm = snapUm(rawYUm, gridUm);
+  let resolvedFpId = footprintId;
+  let side: MountingSide = isStandoffFp
+    ? (host.doc.outline.topology === 'top-shield' ? 'bottom' : 'top')
+    : activeSide;
+  let standoffOverride: ShieldStandoffParams | undefined;
+
+  if (isStandoffFp) {
+    const snapTarget = findMagneticHoleTarget(host.doc, rawXUm, rawYUm);
+    if (snapTarget) {
+      if (snapTarget.existingHoleId) {
+        equipHoleWithStandoffAction(host, snapTarget.existingHoleId);
+        return host.doc.parts.find((p) => p.id === snapTarget.existingHoleId) || null;
+      }
+      xUm = snapTarget.xUm;
+      yUm = snapTarget.yUm;
+      side = 'top';
+      standoffOverride = makeDefaultStandoffParams(8.5, snapTarget.thread);
+      resolvedFpId = buildStandoffFootprintId(standoffOverride);
+    }
+  }
+
+  const part = createPlacedPart(host.doc, resolvedFpId, xUm, yUm, {
+    side,
+    rotationDeg: ((rotationDeg % 360) + 360) % 360,
+    ...(standoffOverride ? { standoff: standoffOverride } : {})
+  });
+  if (!part) return null;
+  host.execute(cmdPlacePart(part));
+  return part;
+}
+
+export function applyCustomOutlineAction(
+  host: ShieldActionHost,
+  nextRect: ShieldOutlineRectUm,
+  opts?: {
+    readonly ignoredCutoutZoneIds?: ReadonlyArray<string>;
+    readonly autoCutoutKeepOuts?: boolean;
+    readonly cornerRadiusUm?: IntUm;
+    readonly label?: string;
+    readonly prevDocOverride?: ShieldDocument;
+  }
+): void {
+  if (!host.doc || !host.board) return;
+  const prevDoc = opts?.prevDocOverride || host.doc;
+  const nextDoc = rebuildShieldOutlineFromRect(prevDoc, host.board, nextRect, opts);
+  host.execute({
+    label: opts?.label || 'Resize Shield Outline',
+    apply: () => nextDoc,
+    undo: () => prevDoc
+  });
+}
+
+export function toggleCutoutZoneAction(host: ShieldActionHost, zoneId: string): void {
+  if (!host.doc || !host.board) return;
+  const curIgnored = new Set(host.doc.outline.ignoredCutoutZoneIds || []);
+  if (curIgnored.has(zoneId)) curIgnored.delete(zoneId);
+  else curIgnored.add(zoneId);
+  applyCustomOutlineAction(host, getEditableBaseRectUm(host.doc.outline), {
+    ignoredCutoutZoneIds: Array.from(curIgnored),
+    autoCutoutKeepOuts: true,
+    label: `Toggle Keep-Out Cutout (${zoneId})`
+  });
+}
+
+export function toggleAutoCutoutAction(host: ShieldActionHost, enabled: boolean): void {
+  if (!host.doc || !host.board) return;
+  applyCustomOutlineAction(host, getEditableBaseRectUm(host.doc.outline), {
+    autoCutoutKeepOuts: enabled,
+    label: enabled ? 'Enable Auto Keep-Out Cutouts' : 'Disable Auto Keep-Out Cutouts'
+  });
+}
+
+export function fitOutlineToBaseboardAction(host: ShieldActionHost): void {
+  if (!host.doc || !host.board) return;
+  applyCustomOutlineAction(host, computeFullBoardOutlineRectUm(host.doc, host.board), {
+    label: 'Fit Shield to Baseboard'
+  });
+}
+
+export function compactOutlineToPartsAction(host: ShieldActionHost): void {
+  if (!host.doc || !host.board) return;
+  applyCustomOutlineAction(host, computeCompactOutlineRectUm(host.doc, host.board), {
+    label: 'Compact Shield to Parts'
+  });
 }

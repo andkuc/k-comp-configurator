@@ -325,11 +325,13 @@ export function createPlacedPart(
   const id = `part_${refDes.toLowerCase()}_${Date.now().toString(36)}_${Math.floor(Math.random() * 1000)}`;
   const role: PlacedShieldPart['role'] = parsedStandoff
     ? 'standoff'
-    : fp.electrical.modelKind === 'testpoint'
-      ? 'testpoint'
-      : fp.category === 'mechanical'
-        ? 'mounting-hole'
-        : 'discrete';
+    : fp.electrical.modelKind === 'jumper'
+      ? 'jumper'
+      : fp.electrical.modelKind === 'testpoint'
+        ? 'testpoint'
+        : fp.category === 'mechanical'
+          ? 'mounting-hole'
+          : 'discrete';
   return {
     id,
     refDes,

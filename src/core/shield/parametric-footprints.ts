@@ -8,6 +8,31 @@ import {
   type FootprintDef,
   type FootprintPadDef
 } from '../../types';
+import { buildMountingHoleFootprintId, METRIC_HARDWARE_TABLE, METRIC_THREAD_SIZES } from './standoffs';
+
+export const JUMPER_PITCH_PRESETS_MM: ReadonlyArray<number> = [5.08, 7.62, 10.16, 12.7, 15.24, 20.32];
+
+export function clampCustomHoleDiameterMm(mm: number): number {
+  if (!Number.isFinite(mm)) return 3.2;
+  return Math.round(Math.max(1.0, Math.min(15.0, mm)) * 10) / 10;
+}
+
+export function buildCustomMountingHoleFootprintId(drillMm: number): string {
+  const clamped = clampCustomHoleDiameterMm(drillMm);
+  const exactMetric = METRIC_THREAD_SIZES.find((th) => Math.abs(METRIC_HARDWARE_TABLE[th].drillMm - clamped) < 0.04);
+  if (exactMetric) return buildMountingHoleFootprintId(exactMetric);
+  return `MountingHole_Custom_D${Math.round(clamped * 1000)}`;
+}
+
+export function buildJumperFootprintId(pitchMm = 10.16): string {
+  const clamped = Math.round(Math.max(2.54, Math.min(30.48, pitchMm)) * 100) / 100;
+  return `Jumper_Wire_RM${clamped.toFixed(2).replace(/\.?0+$/, '')}mm`;
+}
+
+export function parseJumperPitchMm(id: string): number | null {
+  const m = id.match(/^Jumper_Wire_RM(\d+(?:\.\d+)?)mm$/);
+  return m ? Number(m[1]) : null;
+}
 
 const BOTH: ReadonlyArray<'F.Cu' | 'B.Cu'> = ['F.Cu', 'B.Cu'];
 
@@ -207,6 +232,56 @@ export function synthesizeParametricConnectorFootprint(id: string): FootprintDef
       silkscreen: [{ kind: 'rect', xUm: -3300, yUm: y0, widthUm: 6600, heightUm: bodyH }],
       electrical: { modelKind: 'ic-generic', defaultValueLabel: `DIP-${pinCount}` },
       body3d: [{ shape: 'box', xUm: -3400, yUm: y0, zUm: 0, widthUm: 6800, depthUm: bodyH, heightUm: 7200, colorHex: '#1e293b' }]
+    };
+  }
+
+  // 4. Parametric Wire Jumper (0 Ohm single-sided PCB bridge)
+  const jumperPitchMm = parseJumperPitchMm(id);
+  if (jumperPitchMm !== null) {
+    const pitchUm = Math.round(jumperPitchMm * 1000);
+    const halfPitch = Math.round(pitchUm / 2);
+    return {
+      schema: FOOTPRINT_SCHEMA_ID,
+      id,
+      name: `Wire Jumper RM${jumperPitchMm.toFixed(2).replace(/\.?0+$/, '')} mm (0 Ω)`,
+      category: 'connector',
+      mountType: 'tht',
+      refPrefix: 'JP',
+      pads: [
+        { id: '1', name: 'A', kind: 'tht', shape: 'circle', xUm: -halfPitch, yUm: 0, widthUm: 1850, heightUm: 1850, drillUm: 950, layers: BOTH, pin1: true, electricalRole: 'io' },
+        { id: '2', name: 'B', kind: 'tht', shape: 'circle', xUm: halfPitch, yUm: 0, widthUm: 1850, heightUm: 1850, drillUm: 950, layers: BOTH, electricalRole: 'io' }
+      ],
+      courtyardUm: { xUm: -halfPitch - 1350, yUm: -1400, widthUm: pitchUm + 2700, heightUm: 2800 },
+      silkscreen: [
+        { kind: 'line', x1Um: -halfPitch + 1050, y1Um: 0, x2Um: halfPitch - 1050, y2Um: 0 },
+        { kind: 'line', x1Um: -halfPitch + 1350, y1Um: -550, x2Um: halfPitch - 1350, y2Um: -550 },
+        { kind: 'line', x1Um: -halfPitch + 1350, y1Um: 550, x2Um: halfPitch - 1350, y2Um: 550 }
+      ],
+      electrical: { modelKind: 'jumper', defaultValueLabel: `0 Ω (RM ${jumperPitchMm.toFixed(2).replace(/\.?0+$/, '')})` },
+      body3d: [{ shape: 'box', xUm: -halfPitch, yUm: -450, zUm: 0, widthUm: pitchUm, depthUm: 900, heightUm: 3200, label: `Jumper RM${jumperPitchMm}`, colorHex: '#f97316' }]
+    };
+  }
+
+  // 5. Custom-Diameter Mounting Hole (1.0 .. 15.0 mm)
+  const customMhMatch = id.match(/^MountingHole_Custom_D(\d+)$/);
+  if (customMhMatch) {
+    const drillUm = Math.max(1000, Math.min(15000, Number(customMhMatch[1])));
+    const drillMm = drillUm / 1000;
+    const keepOutUm = Math.round(Math.max(drillMm + 2.4, drillMm * 1.45) * 1000);
+    const half = Math.round(keepOutUm / 2);
+    return {
+      schema: FOOTPRINT_SCHEMA_ID,
+      id,
+      name: `Mounting Hole Ø${drillMm.toFixed(1)} mm`,
+      category: 'mechanical',
+      mountType: 'mechanical',
+      refPrefix: 'H',
+      pads: [{ id: '1', kind: 'npth', shape: 'circle', xUm: 0, yUm: 0, widthUm: keepOutUm, heightUm: keepOutUm, drillUm, layers: BOTH, electricalRole: 'mech' }],
+      courtyardUm: { xUm: -half - 200, yUm: -half - 200, widthUm: keepOutUm + 400, heightUm: keepOutUm + 400 },
+      silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: half }],
+      electrical: { modelKind: 'mechanical', defaultValueLabel: `Ø${drillMm.toFixed(1)} mm` },
+      body3d: [],
+      enclosureFeatures: [{ id: 'mount_boss', kind: 'mount-boss', accessFace: 'bottom', xUm: -half, yUm: -half, zUm: 0, widthUm: keepOutUm, heightUm: keepOutUm, label: `Hole Ø${drillMm.toFixed(1)} mm` }]
     };
   }
 

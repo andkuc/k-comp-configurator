@@ -35,6 +35,8 @@ export interface RouteSnapResult {
   readonly yUm: IntUm;
   readonly snappedTo: 'pad' | 'via' | 'trace' | 'grid';
   readonly netId: string | null;
+  readonly partId?: string;
+  readonly partRole?: string;
   readonly label?: string;
 }
 
@@ -175,7 +177,7 @@ export function snapRouteTarget(
   let bestPadDist = snapRadiusUm;
   for (const p of pads) {
     if (p.kind === 'npth' || !p.layers.includes(activeLayer)) continue;
-    if (activeNetId && p.netId !== activeNetId) continue;
+    if (activeNetId && p.netId !== activeNetId && !(p.partRole === 'jumper' && !p.netId)) continue;
     const d = distPointsUm(rawXUm, rawYUm, p.xUm, p.yUm);
     if (d <= bestPadDist) {
       bestPadDist = d;
@@ -188,6 +190,8 @@ export function snapRouteTarget(
       yUm: bestPad.yUm,
       snappedTo: 'pad',
       netId: bestPad.netId || null,
+      partId: bestPad.partId,
+      ...(bestPad.partRole ? { partRole: bestPad.partRole } : {}),
       label: `${bestPad.refDes}.${bestPad.padName}`
     };
   }
@@ -293,7 +297,7 @@ export function evaluateLiveRouteClearance(
     // 3. Foreign pads & NPTH mounting holes
     for (const p of pads) {
       if (!p.layers.includes(seg.layer)) continue;
-      if (p.kind !== 'npth' && p.netId === netId) continue;
+      if (p.kind !== 'npth' && (p.netId === netId || (p.partRole === 'jumper' && !p.netId))) continue;
       const clr = distSegmentToPadCopperUm(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um, p) - halfW;
       const req = p.kind === 'npth' ? r.minEdgeClearanceUm : r.minClearanceUm;
       minObserved = Math.min(minObserved, clr);

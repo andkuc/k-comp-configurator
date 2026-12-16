@@ -13,6 +13,7 @@ import type {
   ShieldCopperZone,
   ShieldDocument,
   ShieldModuleMountMode,
+  ShieldOutlineRectUm,
   ShieldStandoffParams,
   ShieldTraceSegment,
   ShieldVia
@@ -46,6 +47,7 @@ import {
   getPartCourtyardBoundsUm,
   mmToUm,
   pointToSegmentDistUm,
+  rebuildShieldOutlineFromRect,
   resolveAllPads,
   runShieldPreflightCheck,
   snapUm,
@@ -62,17 +64,23 @@ import { scheduleAutoSave } from '../../../core/persistence';
 import { appBus } from '../../../store/bus';
 import {
   addSilkscreenTextAction,
+  applyCustomOutlineAction,
   changeModuleBridgeModeAction,
+  changeMountingHoleDiameterAction,
   changeMountingHoleThreadAction,
   changePartPackageAction,
+  compactOutlineToPartsAction,
   equipAllBoardHolesAction,
   equipHoleWithStandoffAction,
-  findMagneticHoleTarget,
+  fitOutlineToBaseboardAction,
+  placePartWithSnapAction,
   removeStandoffFromHoleAction,
+  toggleAutoCutoutAction,
+  toggleCutoutZoneAction,
   toggleSilkscreenQrAction,
+  updateJumperAction,
   updateStandoffAction
 } from './session-actions';
-import { buildStandoffFootprintId, makeDefaultStandoffParams, parseStandoffFootprintId } from '../../../core/shield';
 import {
   applyCoachQuickFixAction,
   performViaAndLayerFlip,
@@ -373,6 +381,14 @@ export class ShieldSessionStore {
     changeMountingHoleThreadAction(this, partId, thread);
   }
 
+  changeMountingHoleDiameter(partId: string, drillMm: number): void {
+    changeMountingHoleDiameterAction(this, partId, drillMm);
+  }
+
+  updateJumper(partId: string, opts: { pitchMm?: number; netId?: string | null }): void {
+    updateJumperAction(this, partId, opts);
+  }
+
   equipHoleWithStandoff(partId: string): void {
     equipHoleWithStandoffAction(this, partId);
   }
@@ -385,9 +401,18 @@ export class ShieldSessionStore {
     updateStandoffAction(this, partId, patch, side);
   }
 
-  equipAllBoardHoles(): void {
-    equipAllBoardHolesAction(this);
+  equipAllBoardHoles(): void { equipAllBoardHolesAction(this); }
+  applyOutlineRect(nextRect: ShieldOutlineRectUm, prevDoc?: ShieldDocument, cornerRadiusUm?: IntUm): void {
+    applyCustomOutlineAction(this, nextRect, { ...(prevDoc ? { prevDocOverride: prevDoc } : {}), ...(cornerRadiusUm !== undefined ? { cornerRadiusUm } : {}) });
   }
+  previewOutlineRect(origDoc: ShieldDocument, nextRect: ShieldOutlineRectUm): void {
+    if (!this.board) return;
+    this.doc = rebuildShieldOutlineFromRect(origDoc, this.board, nextRect);
+  }
+  toggleCutoutZone(zoneId: string): void { toggleCutoutZoneAction(this, zoneId); }
+  toggleAutoCutout(enabled: boolean): void { toggleAutoCutoutAction(this, enabled); }
+  fitOutlineToBaseboard(): void { fitOutlineToBaseboardAction(this); }
+  compactOutlineToParts(): void { compactOutlineToPartsAction(this); }
 
   execute(cmd: ShieldCommand): void {
     if (!this.doc) return;
@@ -396,45 +421,19 @@ export class ShieldSessionStore {
     this.commitToGlobalState(true);
   }
 
-  placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm): PlacedShieldPart | null {
-    if (!this.doc) return null;
-    const isStandoffFp = Boolean(parseStandoffFootprintId(footprintId));
-    let xUm = snapUm(rawXUm, this.gridUm);
-    let yUm = snapUm(rawYUm, this.gridUm);
-    let resolvedFpId = footprintId;
-    let side: MountingSide = isStandoffFp
-      ? (this.doc.outline.topology === 'top-shield' ? 'bottom' : 'top')
-      : this.activeSide;
-    let standoffOverride: ShieldStandoffParams | undefined;
-
-    if (isStandoffFp) {
-      const snapTarget = findMagneticHoleTarget(this.doc, rawXUm, rawYUm);
-      if (snapTarget) {
-        if (snapTarget.existingHoleId) {
-          this.equipHoleWithStandoff(snapTarget.existingHoleId);
-          this.selectedPartId = snapTarget.existingHoleId;
-          return this.doc.parts.find((p) => p.id === snapTarget.existingHoleId) || null;
-        }
-        xUm = snapTarget.xUm;
-        yUm = snapTarget.yUm;
-        side = 'top';
-        standoffOverride = makeDefaultStandoffParams(8.5, snapTarget.thread);
-        resolvedFpId = buildStandoffFootprintId(standoffOverride);
-      }
-    }
-
-    const part = createPlacedPart(this.doc, resolvedFpId, xUm, yUm, {
-      side,
-      ...(standoffOverride ? { standoff: standoffOverride } : {})
-    });
-    if (!part) return null;
-    this.execute(cmdPlacePart(part));
-    this.selectedPartId = part.id;
+  placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm, rotationDeg = 0): PlacedShieldPart | null {
+    const part = placePartWithSnapAction(this, footprintId, rawXUm, rawYUm, this.gridUm, this.activeSide, rotationDeg);
+    if (part) this.selectedPartId = part.id;
     return part;
   }
 
   movePart(partId: string, fromXUm: IntUm, fromYUm: IntUm, toXUm: IntUm, toYUm: IntUm): void {
     if (fromXUm !== toXUm || fromYUm !== toYUm) this.execute(cmdMovePart(partId, fromXUm, fromYUm, toXUm, toYUm));
+  }
+
+  rotatePart(partId: string, deltaDeg = 90): void {
+    const part = this.doc?.parts.find((p) => p.id === partId);
+    if (part && !part.locked) this.execute(cmdRotatePart(part.id, part.rotationDeg, part.rotationDeg + deltaDeg));
   }
 
   rotateSelected(deltaDeg = 90): void {

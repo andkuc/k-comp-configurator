@@ -66,8 +66,45 @@ export function buildShieldPart3D(
   const hdrMatch = fpId.match(/^(PinHeader|PinSocket)_1x(\d+)_P2\.54mm_(Vertical|Horizontal)$/);
   const termMatch = fpId.match(/^Terminal_5\.08mm_(\d+)P$/);
   const dipMatch = fpId.match(/^DIP_(\d+)_W7\.62mm$/);
+  const jumperMatch = fpId.match(/^Jumper_Wire_RM(\d+(?:\.\d+)?)mm$/);
 
-  if (fpId === 'R_Axial_RM10.16') {
+  if (jumperMatch) {
+    const pitchMm = Number(jumperMatch[1]);
+    const half = pitchMm / 2;
+    const archH = Math.min(3.6, Math.max(2.2, 1.8 + pitchMm * 0.08));
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-half, -0.7, 0),
+      new THREE.Vector3(-half, archH * 0.72, 0),
+      new THREE.Vector3(-half + 1.1, archH, 0),
+      new THREE.Vector3(half - 1.1, archH, 0),
+      new THREE.Vector3(half, archH * 0.72, 0),
+      new THREE.Vector3(half, -0.7, 0)
+    ]);
+    const wireMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 24, 0.34, 10, false),
+      metalMat
+    );
+    wireMesh.castShadow = true;
+    group.add(wireMesh);
+
+    // Colored insulation sleeve along the top span (classic classroom wire bridge look)
+    const sleeveLen = Math.max(1.8, pitchMm - 2.6);
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, metalness: 0.06 });
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, sleeveLen, 14), sleeveMat);
+    sleeve.rotation.z = Math.PI / 2;
+    sleeve.position.set(0, archH, 0);
+    sleeve.castShadow = true;
+    group.add(sleeve);
+
+    // Shiny silver solder fillets at both ends
+    const filletMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.92 });
+    const filletGeom = new THREE.CylinderGeometry(0.45, 0.85, 0.65, 10);
+    for (const dir of [-1, 1]) {
+      const fillet = new THREE.Mesh(filletGeom, filletMat);
+      fillet.position.set(dir * half, 0.32, 0);
+      group.add(fillet);
+    }
+  } else if (fpId === 'R_Axial_RM10.16') {
     const ohms = typeof part.electricalParams?.resistanceOhm === 'number'
       ? part.electricalParams.resistanceOhm
       : parseResistanceOhm(part.valueLabel) ?? 330;

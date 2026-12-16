@@ -12,8 +12,10 @@ import {
   getPartCourtyardBoundsUm,
   mmToUm,
   parseStandoffFootprintId,
-  transformLocalToWorldUm
+  transformLocalToWorldUm,
+  type OutlineResizeHandle
 } from '../../../core/shield';
+import { drawOutlineResizeHandles } from './outline-handles';
 import {
   drawCopperPours,
   drawDrcMarkers,
@@ -29,8 +31,11 @@ import type { ShieldSessionStore } from './session-store';
 export interface ShieldRenderState {
   lightTheme: boolean;
   ghostWorldUm?: { xUm: IntUm; yUm: IntUm } | null;
+  ghostRotationDeg?: number;
   draggingPartId?: string | null;
   dragPreviewPosUm?: { xUm: IntUm; yUm: IntUm } | null;
+  activeOutlineHandle?: OutlineResizeHandle | null;
+  hoveredOutlineHandle?: OutlineResizeHandle | null;
 }
 
 interface ThemePalette {
@@ -62,13 +67,26 @@ interface ThemePalette {
 
 const HUMAN_KEEPOUT_LABELS: Readonly<Record<string, string>> = {
   OLED_DISPLAY: 'OLED Display',
+  JOYSTICK: 'Joystick (KY-023)',
   JOYSTICK_AREA: 'Joystick',
+  REGULATORS_TO220: 'Regulators TO-220',
+  DC_JACK: '9V DC Jack',
+  POWER_SWITCH: 'Power Switch',
+  USB_B: 'USB-B Port',
   USB_B_PORT: 'USB-B Port',
+  BREADBOARD: 'Mini Breadboard',
+  WIRELESS_SLOT: 'Wireless Slot',
   POTENTIOMETER: 'Potentiometer',
+  DIP_S1: 'DIP Switch S1',
+  BUTTONS_START_SELECT: 'START / SELECT Buttons',
   BUTTONS_AREA: 'Buttons',
+  BUZZER_ULTRASONIC: 'Buzzer & Ultrasonic',
+  H1_I2C_HEADER: 'I²C Header H1',
+  ICSP_HEADER: 'ICSP Header',
   ANTENNA_KEEPOUT: '2.4 GHz Antenna (No Copper)',
   ESP32_MODULE: 'ESP32 Module',
-  USB_C_PORTS: 'USB-C Ports'
+  USB_C_PORTS: 'USB-C Ports',
+  RST_BOOT_BUTTONS: 'RST / BOOT Buttons'
 };
 
 export function formatKeepOutLabel(id: string): string {
@@ -482,6 +500,15 @@ export function renderShieldCanvas2D(
   }
   drawSilkGraphics(ctx, store, renderState.lightTheme, isPreview);
 
+  // 5b. Interactive Board Edge & Corner Resize Handles (in Place phase)
+  drawOutlineResizeHandles(
+    ctx,
+    store,
+    renderState.activeOutlineHandle ?? null,
+    renderState.hoveredOutlineHandle ?? null,
+    renderState.lightTheme
+  );
+
   // 6. Placement ghost preview
   if (store.placingFootprintId && renderState.ghostWorldUm) {
     const fp = getFootprintDef(store.placingFootprintId);
@@ -494,7 +521,7 @@ export function renderShieldCanvas2D(
         valueLabel: '',
         xUm: renderState.ghostWorldUm.xUm,
         yUm: renderState.ghostWorldUm.yUm,
-        rotationDeg: 0,
+        rotationDeg: renderState.ghostRotationDeg ?? 0,
         side: ghostStandoff ? (store.doc.outline.topology === 'top-shield' ? 'bottom' : 'top') : store.activeSide,
         padNets: {},
         ...(ghostStandoff ? { standoff: ghostStandoff } : {})

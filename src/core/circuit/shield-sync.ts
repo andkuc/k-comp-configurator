@@ -262,9 +262,9 @@ function findCollisionFreeSpot(
   return { xUm: cx, yUm: cy };
 }
 
+const MECH_ROLES = new Set(['base-header', 'mounting-hole', 'standoff', 'jumper', 'testpoint']);
 function isMechanicalRole(part: PlacedShieldPart): boolean {
-  if (part.sourceCircuitPartId || part.sourceModuleInstanceId || part.patternInstanceId) return false;
-  return part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || part.role === 'testpoint';
+  return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && !part.patternInstanceId && Boolean(part.role && MECH_ROLES.has(part.role));
 }
 
 function samePadNets(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {

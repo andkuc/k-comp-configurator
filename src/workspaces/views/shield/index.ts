@@ -18,6 +18,7 @@ import { ShieldSessionStore, type ShieldPhase, type ShieldToolMode, type ShieldV
 import { renderShieldStackupView } from './stackup-view';
 import { renderCanvasHudHtml, renderShieldHeaderHtml } from './toolbar-template';
 import { bindMechInspectorEvents } from './mech-inspector';
+import { bindOutlineInspectorEvents } from './outline-inspector';
 import type { Camera3DPreset, Shield3DViewerHandle } from './viewer3d/index';
 
 export function createShieldWorkspaceModule(): WorkspaceModule {
@@ -100,8 +101,11 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       renderShieldCanvas2D(canvas, store, {
         lightTheme: isLightTheme(),
         ghostWorldUm: ist.ghostWorldUm,
+        ghostRotationDeg: ist.ghostRotationDeg,
         draggingPartId: ist.draggingPartId,
-        dragPreviewPosUm: ist.dragPreviewPosUm
+        dragPreviewPosUm: ist.dragPreviewPosUm,
+        activeOutlineHandle: ist.activeOutlineHandle,
+        hoveredOutlineHandle: ist.hoveredOutlineHandle
       });
     }
   };
@@ -413,6 +417,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       });
     });
     bindMechInspectorEvents(host, store, () => refreshPanels(derived));
+    bindOutlineInspectorEvents(host, store, () => refreshPanels(derived));
     host.querySelectorAll<HTMLElement>('[data-toggle-pour]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const layer = btn.dataset.togglePour as CopperLayerId;

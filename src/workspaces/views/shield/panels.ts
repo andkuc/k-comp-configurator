@@ -11,10 +11,17 @@ import type { WorkspaceContext } from '../../types';
 import { renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
 import { renderExportSectionHtml } from './export-panel';
 import { renderMechPartControlsHtml } from './mech-inspector';
+import { renderOutlineInspectorHtml } from './outline-inspector';
 import type { ShieldSessionStore } from './session-store';
 
 function isElectricalPart(part: PlacedShieldPart): boolean {
-  return part.role !== 'base-header' && part.role !== 'mounting-hole' && part.role !== 'standoff' && part.role !== 'testpoint';
+  return (
+    part.role !== 'base-header' &&
+    part.role !== 'mounting-hole' &&
+    part.role !== 'standoff' &&
+    part.role !== 'jumper' &&
+    part.role !== 'testpoint'
+  );
 }
 
 export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
@@ -56,17 +63,25 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
   const boardHoleCount = doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked).length;
   const equippedHoleCount = doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked && p.standoff).length;
   const placedMechItems = doc.parts
-    .filter((p) => p.role === 'standoff' || (p.role === 'mounting-hole' && (!p.locked || Boolean(p.standoff))))
+    .filter(
+      (p) =>
+        p.role === 'standoff' ||
+        p.role === 'jumper' ||
+        (p.role === 'mounting-hole' && (!p.locked || Boolean(p.standoff)))
+    )
     .map((p) => {
       const activeCls = store.selectedPartId === p.id ? 'active' : '';
-      const icon = p.standoff ? (p.standoff.form === 'hex' ? '⬡' : '◯') : '◎';
-      const detail = p.standoff
-        ? `${p.standoff.thread} × ${p.standoff.lengthMm} mm${p.standoff.form === 'hex' ? ` ${p.standoff.gender.toUpperCase()}` : ''} · ${p.side === 'bottom' ? 'Bot' : 'Top'}`
-        : p.valueLabel || p.footprintId;
+      const icon = p.role === 'jumper' ? '⌒' : p.standoff ? (p.standoff.form === 'hex' ? '⬡' : '◯') : '◎';
+      const detail =
+        p.role === 'jumper'
+          ? `${p.valueLabel}${p.padNets['1'] ? ` · ${p.padNets['1'].replace(/^NET_/, '')}` : ''}`
+          : p.standoff
+            ? `${p.standoff.thread} × ${p.standoff.lengthMm} mm${p.standoff.form === 'hex' ? ` ${p.standoff.gender.toUpperCase()}` : ''} · ${p.side === 'bottom' ? 'Bot' : 'Top'}`
+            : p.valueLabel || p.footprintId;
       return `
         <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${escapeHtml(p.id)}">
           <span class="shield-part-name">${icon} ${escapeHtml(p.refDes)} · ${escapeHtml(detail)}</span>
-          <span class="shield-part-meta"><span>${escapeHtml(p.standoff ? p.standoff.material : 'NPTH')}</span><span class="shield-badge">MECH</span></span>
+          <span class="shield-part-meta"><span>${escapeHtml(p.role === 'jumper' ? '0 Ω' : p.standoff ? p.standoff.material : 'NPTH')}</span><span class="shield-badge">${p.role === 'jumper' ? 'JP' : 'MECH'}</span></span>
         </button>`;
     })
     .join('');
@@ -94,7 +109,11 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
         }
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'MountingHole_M3' ? 'active' : ''}" data-place-fp="MountingHole_M3">
           <span class="shield-part-name">◎ ${escapeHtml(t('shield.addM3Hole'))}</span>
-          <span class="shield-part-meta"><span>NPTH M2–M5</span><span class="shield-badge">MECH</span></span>
+          <span class="shield-part-meta"><span>NPTH M2–M5 / Ø</span><span class="shield-badge">MECH</span></span>
+        </button>
+        <button type="button" class="shield-part-btn ${store.placingFootprintId === 'Jumper_Wire_RM10.16mm' ? 'active' : ''}" data-place-fp="Jumper_Wire_RM10.16mm">
+          <span class="shield-part-name">⌒ ${escapeHtml(t('shield.addJumper'))}</span>
+          <span class="shield-part-meta"><span>THT RM 5–20 mm</span><span class="shield-badge">0 Ω</span></span>
         </button>
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'TestPoint_1mm' ? 'active' : ''}" data-place-fp="TestPoint_1mm">
           <span class="shield-part-name">◉ ${escapeHtml(t('shield.addTestPoint'))}</span>
@@ -236,6 +255,7 @@ export function renderShieldInspectorHtml(
            </div>`;
     phaseBody = `
       ${selectedHtml || `<p class="shield-muted">${escapeHtml(t('shield.selectHint'))}</p>`}
+      ${renderOutlineInspectorHtml(store, t)}
       <div class="shield-section">
         <div class="shield-kv"><span>Hardware Sync</span><strong>${escapeHtml(t('shield.syncStatus', { count: syncCount }))}</strong></div>
         <div class="shield-kv"><span>${escapeHtml(t('ws.kpiNetlist'))}</span><strong>${net.stats.totalNets} Nets · ${net.stats.totalConnections} Wires</strong></div>

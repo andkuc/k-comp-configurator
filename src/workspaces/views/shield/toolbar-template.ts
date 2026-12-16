@@ -17,7 +17,7 @@ export function renderShieldHeaderHtml(
   if (!doc || !mech) return '';
 
   const syncedPartsCount = doc.parts.filter(
-    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'testpoint'
+    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper' && p.role !== 'testpoint'
   ).length;
   const openAir = store.preflight?.connectivity.totalAirwires ?? 0;
   const totalRoutable = store.preflight?.connectivity.totalRoutableNets ?? 0;
@@ -156,7 +156,7 @@ export function renderCanvasHudHtml(
   t: WorkspaceContext['t']
 ): string {
   const electricalCount = (store.doc?.parts || []).filter(
-    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'testpoint'
+    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper' && p.role !== 'testpoint'
   ).length;
 
   const legendHtml =
