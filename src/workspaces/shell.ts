@@ -88,7 +88,11 @@ function ensureNodeChangeListener(): void {
         setActiveWorkspace('hardware');
         return;
       }
-      if ((activeWorkspaceId === 'program' || activeWorkspaceId === 'shield') && !feats.previewWorkspaces) {
+      if (activeWorkspaceId === 'shield' && !feats.shieldWorkspace) {
+        setActiveWorkspace('hardware');
+        return;
+      }
+      if (activeWorkspaceId === 'program' && !feats.previewWorkspaces) {
         setActiveWorkspace('hardware');
         return;
       }
@@ -137,6 +141,7 @@ export function renderWorkspaceSwitcher(): void {
   const visibleWorkspaces = WORKSPACES.filter((w) => {
     if (w.id === 'hardware') return true;
     if (w.id === 'device') return feats.deviceWorkspace || activeWorkspaceId === 'device';
+    if (w.id === 'shield') return feats.shieldWorkspace || activeWorkspaceId === 'shield';
     return feats.previewWorkspaces || activeWorkspaceId === w.id;
   });
   slot.classList.toggle('hidden', visibleWorkspaces.length <= 1);

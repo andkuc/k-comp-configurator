@@ -16,11 +16,11 @@ let loadingPromise: Promise<LazyCircuitUiController> | null = null;
 let latestDerived: DerivedWorkspace | null = null;
 
 /**
- * Discrete Circuit UI is strictly opt-in (currently preview-gated alongside Preview Workspaces)
+ * Discrete Circuit UI is opt-in (enabled by default in Professional preset via `discreteCircuits`)
  * or auto-activated when opening a project that already contains discrete circuit parts.
  */
 export function isDiscreteCircuitUiEnabled(): boolean {
-  if (settingsStore.getFeature('previewWorkspaces')) return true;
+  if (settingsStore.getFeature('discreteCircuits')) return true;
   return Boolean(state.circuit && state.circuit.parts.length > 0);
 }
 

@@ -6,12 +6,14 @@ import type { FabProfileId, ShieldDesignRules } from '../../types';
 export const FAB_STANDARD_RULES: Readonly<ShieldDesignRules> = {
   profileId: 'fab-standard-2layer',
   minTraceWidthUm: 200,
-  defaultTraceWidthUm: 300,
+  defaultTraceWidthUm: 406,
   powerTraceWidthUm: 600,
   minClearanceUm: 200,
   minEdgeClearanceUm: 300,
   minViaDrillUm: 300,
   minViaDiameterUm: 600,
+  defaultViaDrillUm: 508,
+  defaultViaDiameterUm: 1016,
   minAnnularRingUm: 150,
   minDrillToDrillUm: 250,
   copperWeightOz: 1
@@ -26,6 +28,8 @@ export const LAB_CNC_RULES: Readonly<ShieldDesignRules> = {
   minEdgeClearanceUm: 500,
   minViaDrillUm: 800,
   minViaDiameterUm: 1800,
+  defaultViaDrillUm: 800,
+  defaultViaDiameterUm: 1800,
   minAnnularRingUm: 450,
   minDrillToDrillUm: 500,
   copperWeightOz: 1

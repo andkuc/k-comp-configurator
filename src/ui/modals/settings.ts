@@ -68,7 +68,8 @@ const FEATURE_GROUPS: ReadonlyArray<FeatureGroupMeta> = [
       { key: 'optionalPins',      labelKey: 'settings.featOptionalPins',      descKey: 'settings.featOptionalPinsDesc',      tag: 'advanced' },
       { key: 'powerRailSwitch',   labelKey: 'settings.featPowerRail',         descKey: 'settings.featPowerRailDesc',         tag: 'advanced' },
       { key: 'i2cAddressSwitch',  labelKey: 'settings.featI2cAddr',           descKey: 'settings.featI2cAddrDesc',           tag: 'advanced' },
-      { key: 'advancedWireTools', labelKey: 'settings.featWireTools',         descKey: 'settings.featWireToolsDesc' }
+      { key: 'advancedWireTools', labelKey: 'settings.featWireTools',         descKey: 'settings.featWireToolsDesc' },
+      { key: 'discreteCircuits',  labelKey: 'settings.featDiscreteCircuits',  descKey: 'settings.featDiscreteCircuitsDesc',  tag: 'advanced' }
     ]
   },
   {
@@ -84,6 +85,7 @@ const FEATURE_GROUPS: ReadonlyArray<FeatureGroupMeta> = [
     items: [
       { key: 'deviceWorkspace',   labelKey: 'settings.featDeviceWs',          descKey: 'settings.featDeviceWsDesc' },
       { key: 'plotterFft',        labelKey: 'settings.featPlotterFft',        descKey: 'settings.featPlotterFftDesc',        tag: 'advanced' },
+      { key: 'shieldWorkspace',   labelKey: 'settings.featShieldWs',          descKey: 'settings.featShieldWsDesc',          tag: 'advanced' },
       { key: 'previewWorkspaces', labelKey: 'settings.featPreviewWs',         descKey: 'settings.featPreviewWsDesc',         tag: 'beta' }
     ]
   }

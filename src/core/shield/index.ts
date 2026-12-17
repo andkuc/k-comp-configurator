@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Loaded Headless Shield PCB Domain Core Barrel (100% DOM-Free)
 export * from './design-rules';
+export * from './grid';
 export * from './footprints-data';
 export * from './footprints';
 export * from './standoffs';
@@ -15,8 +16,17 @@ export {
 } from './parametric-footprints';
 export * from './model';
 export * from './outline-editor';
+export * from './vector-font';
+export * from './graphics-geom';
+export * from './svg-importer';
+export * from './svg-presets';
+export * from './edge-cuts';
 export * from './commands';
 export * from './commands-routing';
+export * from './commands-graphics';
+export * from './commands-edit';
+export * from './cli-parse';
+export * from './cli';
 export * from './spatial-grid';
 export * from './assembly-ir';
 export * from './patterns/e24';

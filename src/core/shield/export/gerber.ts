@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Gerber RS-274X 7-Layer Exporter (%FSLAX46Y46*%, G36/G37, %LPD*%/%LPC*%, JLCPCB/PCBWay/Aisler Ready)
-import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldDocument } from '../../../types';
+import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldDocument, ShieldLayerId } from '../../../types';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
+import { flattenGraphicItem } from '../graphics-geom';
 import { getPartCourtyardBoundsUm, transformLocalToWorldUm } from '../model';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import {
@@ -13,7 +15,6 @@ import {
   toFabPolygon,
   type FabFrame
 } from './coords';
-import { buildQrSilkscreenRectsUm } from './qr-silkscreen';
 
 export interface GerberLayerSet {
   readonly fCu: string;
@@ -169,6 +170,28 @@ function emitPadFlash(writer: GerberWriter, pad: ResolvedPad, frame: FabFrame, e
   writer.region(corners);
 }
 
+function emitLayerGraphics(
+  writer: GerberWriter,
+  doc: ShieldDocument,
+  layer: ShieldLayerId,
+  frame: FabFrame
+): void {
+  writer.setPolarity('D');
+  for (const g of doc.graphics) {
+    if (g.layer !== layer) continue;
+    const flat = flattenGraphicItem(g);
+    for (const seg of flat.segments) {
+      const a = toFabCoordsUm(seg.x1Um, seg.y1Um, frame);
+      const b = toFabCoordsUm(seg.x2Um, seg.y2Um, frame);
+      writer.selectCircle(seg.widthUm);
+      writer.line(a.xUm, a.yUm, b.xUm, b.yUm);
+    }
+    for (const poly of flat.filledPolygons) {
+      if (poly.length >= 3) writer.region(toFabPolygon(poly, frame));
+    }
+  }
+}
+
 function emitCopperLayer(
   doc: ShieldDocument,
   pads: ReadonlyArray<ResolvedPad>,
@@ -202,14 +225,17 @@ function emitCopperLayer(
     w.line(a.xUm, a.yUm, b.xUm, b.yUm);
   }
 
-  // 3. Vias
+  // 3. Free copper graphics on this layer (Wire, Arc, Circle, Polygon, Text, SVG/Logo)
+  emitLayerGraphics(w, doc, layer, frame);
+
+  // 4. Vias
   for (const v of doc.vias) {
     const p = toFabCoordsUm(v.xUm, v.yUm, frame);
     w.selectCircle(v.diameterUm);
     w.flash(p.xUm, p.yUm);
   }
 
-  // 4. Pads (THT & SMD on this layer; exclude NPTH mechanical holes)
+  // 5. Pads (THT & SMD on this layer; exclude NPTH mechanical holes)
   for (const pad of pads) {
     if (pad.kind === 'npth' || !pad.layers.includes(layer)) continue;
     emitPadFlash(w, pad, frame, 0);
@@ -294,32 +320,7 @@ function emitSilkscreenLayer(
     }
   }
 
-  for (const g of doc.graphics) {
-    if (g.layer !== silkLayer || !g.text) continue;
-    if (g.kind === 'text') {
-      const fabPos = toFabCoordsUm(g.xUm, g.yUm, frame);
-      w.selectCircle(g.strokeWidthUm ?? 160);
-      for (const seg of buildVectorTextSegmentsFab(g.text, fabPos.xUm, fabPos.yUm, g.heightUm ?? 1100)) {
-        w.line(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um);
-      }
-    } else if (g.kind === 'qr-project') {
-      const qr = buildQrSilkscreenRectsUm(g.text, g.xUm, g.yUm, g.sizeUm ?? 9000);
-      w.setPolarity('D');
-      for (const rc of qr.rects) {
-        w.region(
-          toFabPolygon(
-            [
-              { xUm: rc.xUm, yUm: rc.yUm },
-              { xUm: rc.xUm + rc.widthUm, yUm: rc.yUm },
-              { xUm: rc.xUm + rc.widthUm, yUm: rc.yUm + rc.heightUm },
-              { xUm: rc.xUm, yUm: rc.yUm + rc.heightUm }
-            ],
-            frame
-          )
-        );
-      }
-    }
-  }
+  emitLayerGraphics(w, doc, silkLayer, frame);
 
   const fn = side === 'top' ? 'Legend,Top' : 'Legend,Bot';
   return w.emit(fn, `${silkLayer} Silkscreen`);
@@ -327,11 +328,19 @@ function emitSilkscreenLayer(
 
 function emitEdgeCutsLayer(doc: ShieldDocument, frame: FabFrame): string {
   const w = new GerberWriter();
+  const eff = resolveEffectiveOutline(doc);
   w.selectCircle(150);
-  w.polygonOutline(toFabPolygon(doc.outline.polygon, frame));
-  for (const cut of doc.outline.cutouts) {
+  w.polygonOutline(toFabPolygon(eff.outline.polygon, frame));
+  for (const cut of eff.outline.cutouts) {
     if (cut.polygon.length >= 3) {
       w.polygonOutline(toFabPolygon(cut.polygon, frame));
+    }
+  }
+  for (const chain of eff.openChains) {
+    for (let i = 0; i < chain.length - 1; i++) {
+      const a = toFabCoordsUm(chain[i].xUm, chain[i].yUm, frame);
+      const b = toFabCoordsUm(chain[i + 1].xUm, chain[i + 1].yUm, frame);
+      w.line(a.xUm, a.yUm, b.xUm, b.yUm);
     }
   }
   return w.emit('Profile,NP', 'Edge.Cuts Board Outline & Cutouts');

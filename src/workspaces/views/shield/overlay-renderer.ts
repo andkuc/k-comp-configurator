@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canvas 2D Copper Pour, 2-Layer Trace/Via (with Layer Dimming & Hover Net Glow), Ratsnest, Silkscreen & DRC Renderer
 import type { CopperLayerId, PlacedShieldPart, PointUm, ShieldTraceSegment } from '../../../types';
-import { buildQrSilkscreenRectsUm, getMetricHardwareSpec } from '../../../core/shield';
+import { getMetricHardwareSpec } from '../../../core/shield';
 import type { ShieldSessionStore } from './session-store';
 
 export interface ShieldOverlayPalette {
@@ -115,9 +115,11 @@ export function drawCopperPours(
 ): void {
   if (!store.showCopperPours || !store.pours || store.pours.islands.length === 0) return;
 
-  const dimInactive = store.canvasStyle === 'cad' && (store.phase === 'route' || store.toolMode === 'route');
+  const isPreview = store.canvasStyle === 'preview';
+  const dimInactive = !isPreview && store.dimInactiveLayers && (store.phase === 'route' || store.toolMode === 'route');
   const layers: ReadonlyArray<CopperLayerId> = store.activeLayer === 'B.Cu' ? ['F.Cu', 'B.Cu'] : ['B.Cu', 'F.Cu'];
   for (const layer of layers) {
+    if (!isPreview && !store.layerVisibility[layer]) continue;
     const isTop = layer === 'F.Cu';
     const layerIslands = store.pours.islands.filter((isl) => isl.layer === layer);
     if (layerIslands.length === 0) continue;
@@ -184,11 +186,12 @@ export function drawTracesAndVias(
   const scale = store.viewport.pxPerMm / 1000;
   const metrics = store.preflight?.ipc2221.traceMetrics;
   const isPreview = store.canvasStyle === 'preview';
-  const dimInactive = !isPreview && (store.phase === 'route' || store.toolMode === 'route');
+  const dimInactive = !isPreview && store.dimInactiveLayers && (store.phase === 'route' || store.toolMode === 'route');
   const activeNet = store.routeDraft?.netId || store.hoveredNetId || null;
   const layers: ReadonlyArray<CopperLayerId> = store.activeLayer === 'B.Cu' ? ['F.Cu', 'B.Cu'] : ['B.Cu', 'F.Cu'];
 
   for (const layer of layers) {
+    if (!isPreview && !store.layerVisibility[layer]) continue;
     for (const tr of store.doc.traces) {
       if (tr.layer !== layer) continue;
       let color = layer === 'F.Cu' ? pal.copperTop : pal.copperBottom;
@@ -370,46 +373,6 @@ export function drawDrcMarkers(
     ctx.globalAlpha = 1;
     ctx.stroke();
     ctx.restore();
-  }
-}
-
-export function drawSilkGraphics(
-  ctx: CanvasRenderingContext2D,
-  store: ShieldSessionStore,
-  lightTheme: boolean,
-  isPreview = false
-): void {
-  if (!store.doc) return;
-  const scale = store.viewport.pxPerMm / 1000;
-
-  for (const g of store.doc.graphics) {
-    const fgColor =
-      isPreview
-        ? '#f8fafc'
-        : g.layer === 'F.SilkS'
-          ? (lightTheme ? '#0f172a' : '#f1f5f9')
-          : '#8b5cf6';
-
-    if (g.kind === 'qr-project' && g.text) {
-      const qr = buildQrSilkscreenRectsUm(g.text, g.xUm, g.yUm, g.sizeUm ?? 9000);
-      ctx.save();
-      ctx.fillStyle = fgColor;
-      for (const rc of qr.rects) {
-        const sp = store.worldToScreenPx(rc.xUm, rc.yUm);
-        ctx.fillRect(sp.x, sp.y, Math.max(0.8, rc.widthUm * scale), Math.max(0.8, rc.heightUm * scale));
-      }
-      ctx.restore();
-    } else if (g.kind === 'text' && g.text) {
-      const sp = store.worldToScreenPx(g.xUm, g.yUm);
-      const pxH = Math.max(10, (g.heightUm ?? 1500) * scale);
-      ctx.save();
-      ctx.font = `700 ${Math.min(22, pxH)}px ui-monospace, Consolas, monospace`;
-      ctx.fillStyle = fgColor;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(g.text, sp.x, sp.y);
-      ctx.restore();
-    }
   }
 }
 

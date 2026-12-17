@@ -14,6 +14,8 @@ import {
 } from 'clipper2-ts';
 import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldDocument } from '../../../types';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
+import { resolveEffectiveOutline } from '../edge-cuts';
+import { flattenGraphicItem } from '../graphics-geom';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import { createFabFrame } from './coords';
 
@@ -110,8 +112,9 @@ export function generateShieldCncIsolationSvg(
   const passes = opts.passes ?? 1;
 
   const pads = resolveAllPads(doc);
+  const effOutline = resolveEffectiveOutline(doc).outline;
   const islands = (opts.cachedIslands ?? computeShieldCopperPours(doc, board).islands).filter((i) => i.layer === layer);
-  const boardClip: Paths64 = [doc.outline.polygon.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) }))];
+  const boardClip: Paths64 = [effOutline.polygon.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) }))];
 
   // Group all copper geometry on this layer by netId so connected copper merges cleanly before isolation offsetting
   const copperByNet = new Map<string, Paths64>();
@@ -143,6 +146,20 @@ export function generateShieldCncIsolationSvg(
   }
   for (const isl of islands) {
     addPoly(isl.netId, isl.outer.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) })));
+  }
+  for (const g of doc.graphics) {
+    if (g.layer !== layer) continue;
+    const gKey = g.netId || `gfx_${g.id}`;
+    const flat = flattenGraphicItem(g);
+    for (const seg of flat.segments) {
+      const line: Path64 = [{ x: seg.x1Um, y: seg.y1Um }, { x: seg.x2Um, y: seg.y2Um }];
+      for (const p of inflatePaths([line], Math.round(seg.widthUm / 2), JoinType.Round, EndType.Round, 2, 120)) {
+        addPoly(gKey, p);
+      }
+    }
+    for (const poly of flat.filledPolygons) {
+      if (poly.length >= 3) addPoly(gKey, poly.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) })));
+    }
   }
 
   const refPaths: string[] = [];
@@ -183,8 +200,8 @@ export function generateShieldCncIsolationSvg(
     drillElems.push(`<circle cx="${mapX(v.xUm)}" cy="${mapY(v.yUm)}" r="${(v.drillUm / 2000).toFixed(3)}"/>`);
   }
 
-  const outlineD = polyUmToSvgD(doc.outline.polygon, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX);
-  const cutoutDs = doc.outline.cutouts
+  const outlineD = polyUmToSvgD(effOutline.polygon, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX);
+  const cutoutDs = effOutline.cutouts
     .map((c) => polyUmToSvgD(c.polygon, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX))
     .filter(Boolean)
     .map((d) => `<path d="${d}"/>`)

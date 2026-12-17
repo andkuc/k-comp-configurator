@@ -163,6 +163,26 @@ export function updateDiscretePartParams(
   };
 }
 
+export function updateDiscretePartMeta(
+  doc: CircuitDocument,
+  partId: string,
+  patch: { readonly refDes?: string; readonly valueLabel?: string }
+): CircuitDocument {
+  const nextRef = patch.refDes?.trim();
+  const hasVal = patch.valueLabel !== undefined;
+  return {
+    ...doc,
+    parts: doc.parts.map((p) => {
+      if (p.id !== partId) return p;
+      return {
+        ...p,
+        ...(nextRef ? { refDes: nextRef } : {}),
+        ...(hasVal ? { valueLabel: patch.valueLabel!.trim() } : {})
+      };
+    })
+  };
+}
+
 export function setPartPreferredPackage(
   doc: CircuitDocument,
   partId: string,

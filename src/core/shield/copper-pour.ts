@@ -28,6 +28,8 @@ import type {
   ShieldCopperZone,
   ShieldDocument
 } from '../../types';
+import { resolveEffectiveOutline } from './edge-cuts';
+import { flattenGraphicItem } from './graphics-geom';
 import {
   getCopperKeepOutRectsUm,
   keepOutAppliesToLayer,
@@ -177,14 +179,15 @@ export function computeShieldCopperPours(
   const allPads = resolveAllPads(doc);
   const keepOuts = getCopperKeepOutRectsUm(board);
   const edgeClr = Math.max(100, doc.rules.minEdgeClearanceUm);
+  const effectiveOutline = resolveEffectiveOutline(doc).outline;
 
-  const boardInset = inflatePaths([toPath64(doc.outline.polygon)], -edgeClr, JoinType.Miter, EndType.Polygon);
+  const boardInset = inflatePaths([toPath64(effectiveOutline.polygon)], -edgeClr, JoinType.Miter, EndType.Polygon);
   if (boardInset.length === 0) {
     return { islands: [], removedDeadIslands: 0, totalAreaMm2: 0 };
   }
 
   const cutoutObstacles: Paths64 = [];
-  for (const c of doc.outline.cutouts) {
+  for (const c of effectiveOutline.cutouts) {
     if (c.polygon.length < 3) continue;
     const expanded = inflatePaths([toPath64(c.polygon)], edgeClr, JoinType.Miter, EndType.Polygon);
     for (const p of expanded) cutoutObstacles.push(p);
@@ -197,7 +200,7 @@ export function computeShieldCopperPours(
   let seq = 0;
 
   for (const zone of sortedZones) {
-    if (zone.polygon.length < 3) continue;
+    if (zone.polygon.length < 3 || zone.poured === false) continue;
     const zoneClr = Math.max(doc.rules.minClearanceUm, zone.clearanceUm);
 
     // 1. Intersect zone polygon with inset board outline
@@ -243,6 +246,28 @@ export function computeShieldCopperPours(
     for (const v of doc.vias) {
       if (v.netId === zone.netId) continue;
       obstacles.push(makeCirclePath64(v.xUm, v.yUm, Math.round(v.diameterUm / 2 + zoneClr), 16));
+    }
+
+    // Subtract foreign free copper graphics on this layer
+    for (const g of doc.graphics) {
+      if (g.layer !== zone.layer) continue;
+      if (g.netId && g.netId === zone.netId) continue;
+      const flat = flattenGraphicItem(g);
+      for (const seg of flat.segments) {
+        const line: Path64 = [
+          { x: seg.x1Um, y: seg.y1Um },
+          { x: seg.x2Um, y: seg.y2Um }
+        ];
+        for (const p of inflatePaths([line], Math.round(seg.widthUm / 2 + zoneClr), JoinType.Round, EndType.Round, 2, 120)) {
+          obstacles.push(p);
+        }
+      }
+      for (const poly of flat.filledPolygons) {
+        if (poly.length < 3) continue;
+        for (const p of inflatePaths([toPath64(poly)], zoneClr, JoinType.Round, EndType.Polygon, 2, 120)) {
+          obstacles.push(p);
+        }
+      }
     }
 
     const mergedObstacles = obstacles.length > 0 ? union(obstacles, FillRule.NonZero) : [];

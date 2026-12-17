@@ -7,6 +7,7 @@ import type { ShieldSessionStore } from './session-store';
 export function isOutlineResizeEnabled(store: ShieldSessionStore): boolean {
   return (
     Boolean(store.doc) &&
+    (store.doc?.outline.mode ?? 'parametric') === 'parametric' &&
     store.viewMode === '2d' &&
     store.phase === 'place' &&
     store.toolMode === 'select' &&

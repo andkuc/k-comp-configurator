@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Geometric Design Rule Check (DRC) Engine (Fab-Standard & Lab-CNC Profiles, IntUm)
 import type { BoardProfile, CopperLayerId, IntUm, ShieldDocument, ShieldTraceSegment, ShieldVia } from '../../../types';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { UniformSpatialGrid } from '../spatial-grid';
+import { runGraphicAndEdgeCutsDrc } from './drc-graphics';
 import {
   distPadToPadCopperUm,
   distPointToBoardEdgeUm,
@@ -105,6 +107,8 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
   const r = doc.rules;
   const pads = resolveAllPads(doc);
   const keepOuts = getCopperKeepOutRectsUm(board);
+  const effective = resolveEffectiveOutline(doc);
+  const effOutline = effective.outline;
 
   // 1. Minimum trace width check
   const narrowTraces = doc.traces.filter((t) => t.widthUm < r.minTraceWidthUm);
@@ -159,8 +163,8 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
     const halfW = tr.widthUm / 2;
     const mx = Math.round((tr.x1Um + tr.x2Um) / 2);
     const my = Math.round((tr.y1Um + tr.y2Um) / 2);
-    const inside = pointInBoardUm(tr.x1Um, tr.y1Um, doc.outline) && pointInBoardUm(tr.x2Um, tr.y2Um, doc.outline) && pointInBoardUm(mx, my, doc.outline);
-    const edgeClr = distSegmentToBoardEdgeUm(tr.x1Um, tr.y1Um, tr.x2Um, tr.y2Um, doc.outline) - halfW;
+    const inside = pointInBoardUm(tr.x1Um, tr.y1Um, effOutline) && pointInBoardUm(tr.x2Um, tr.y2Um, effOutline) && pointInBoardUm(mx, my, effOutline);
+    const edgeClr = distSegmentToBoardEdgeUm(tr.x1Um, tr.y1Um, tr.x2Um, tr.y2Um, effOutline) - halfW;
     if (!inside || edgeClr < r.minEdgeClearanceUm - 2) {
       issues.push({
         id: `drc_edge_tr_${tr.id}`,
@@ -201,8 +205,8 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
 
   for (const v of doc.vias) {
     const vr = v.diameterUm / 2;
-    const edgeClr = distPointToBoardEdgeUm(v.xUm, v.yUm, doc.outline) - vr;
-    if (!pointInBoardUm(v.xUm, v.yUm, doc.outline) || edgeClr < r.minEdgeClearanceUm - 2) {
+    const edgeClr = distPointToBoardEdgeUm(v.xUm, v.yUm, effOutline) - vr;
+    if (!pointInBoardUm(v.xUm, v.yUm, effOutline) || edgeClr < r.minEdgeClearanceUm - 2) {
       issues.push({
         id: `drc_edge_via_${v.id}`,
         code: 'DRC_EDGE_CLEARANCE',
@@ -368,6 +372,9 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
       });
     }
   }
+
+  // 7. Free copper graphics clearance & Edge.Cuts contour validation
+  issues.push(...runGraphicAndEdgeCutsDrc(doc, board, effective, pads));
 
   return issues;
 }

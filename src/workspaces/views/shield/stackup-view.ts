@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // 2.5D X-Ray Side/Front Stack-Up Canvas Renderer (Driven Directly by DOM-Free MechanicalAssemblyIR)
 import { getPartCourtyardBoundsUm } from '../../../core/shield';
+import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 
 export function renderShieldStackupView(
   canvas: HTMLCanvasElement,
   store: ShieldSessionStore,
-  lightTheme: boolean
+  lightTheme: boolean,
+  t?: WorkspaceContext['t']
 ): void {
   const ctx = canvas.getContext('2d');
   const asm = store.assembly;
@@ -152,11 +154,13 @@ export function renderShieldStackupView(
   ctx.fillStyle = axisCol;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(
-    `${isFront ? 'Front Elevation (X–Z)' : 'Side Elevation (Y–Z)'} · ${asm.collisions.length} Collision(s)`,
-    16,
-    12
-  );
+  const axisCaption = isFront
+    ? (t ? t('shield.stackupFrontCaption') : 'Front Elevation (X–Z)')
+    : (t ? t('shield.stackupSideCaption') : 'Side Elevation (Y–Z)');
+  const colCaption = t
+    ? t('shield.stackupCollisions', { count: asm.collisions.length })
+    : `${asm.collisions.length} Collision(s)`;
+  ctx.fillText(`${axisCaption} · ${colCaption}`, 16, 12);
 
   ctx.restore();
 }

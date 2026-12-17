@@ -3,16 +3,18 @@
 // Pure Layout-Only Shield Left Sidebar (Synced BOM + Mechanics) & Contextual Phase-Driven Right Inspector
 import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
-import { buildStandoffFootprintId, getFootprintDef, makeDefaultStandoffParams, umToMm } from '../../../core/shield';
+import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams } from '../../../core/shield';
 import { escapeHtml, state } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
-import type { PlacedShieldPart } from '../../../types';
+import type { CopperLayerId, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import { renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
-import { renderExportSectionHtml } from './export-panel';
-import { renderMechPartControlsHtml } from './mech-inspector';
-import { renderOutlineInspectorHtml } from './outline-inspector';
+import { renderExportSectionHtml, type ShieldExportAction } from './export-panel';
+import { bindSelectedGraphicCardEvents, renderSelectedGraphicCardHtml } from './graphic-inspector';
+import { bindMechInspectorEvents, renderMechPartControlsHtml } from './mech-inspector';
+import { bindOutlineInspectorEvents, renderOutlineInspectorHtml } from './outline-inspector';
 import type { ShieldSessionStore } from './session-store';
+import type { ShieldSkillCapabilities } from './skill-capabilities';
 
 function isElectricalPart(part: PlacedShieldPart): boolean {
   return (
@@ -56,8 +58,6 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
           })
           .join('');
 
-  const hasQr = doc.graphics.some((g) => g.kind === 'qr-project');
-  const existingLabel = doc.graphics.find((g) => g.kind === 'text')?.text || '';
   const stackMm = store.assembly ? Math.round((store.assembly.stackHeightUm / 1000) * 10) / 10 : 11;
   const defaultStandoffFp = buildStandoffFootprintId(makeDefaultStandoffParams(stackMm, 'M3'));
   const boardHoleCount = doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked).length;
@@ -89,7 +89,10 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
   return `
     <div class="shield-panel-head">
       <strong>${escapeHtml(t('shield.bomTitle'))}</strong>
-      <span class="shield-badge">${electricalParts.length}</span>
+      <div class="shield-panel-head-r">
+        <span class="shield-badge">${electricalParts.length}</span>
+        <button type="button" class="btn btn-xs shield-panel-close" data-toggle-bom title="${escapeHtml(t('shield.toggleBomPanel'))}" aria-label="Close">✕</button>
+      </div>
     </div>
     <div class="shield-part-list">
       ${bomItems}
@@ -119,14 +122,6 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
           <span class="shield-part-name">◉ ${escapeHtml(t('shield.addTestPoint'))}</span>
           <span class="shield-part-meta"><span>THT 1.0 mm</span><span class="shield-badge">TP</span></span>
         </button>
-        <button type="button" class="shield-part-btn ${hasQr ? 'active' : ''}" data-shield-export="qr">
-          <span class="shield-part-name">⊞ ${escapeHtml(t('shield.toggleQr'))}</span>
-          <span class="shield-part-meta"><span>F.SilkS</span><span class="shield-badge">${hasQr ? 'ON' : 'OFF'}</span></span>
-        </button>
-        <div class="shield-silk-box">
-          <input type="text" class="shield-silk-input" data-silk-text-input value="${escapeHtml(existingLabel)}" placeholder="${escapeHtml(t('shield.silkTextPlaceholder'))}" maxlength="32"/>
-          <button type="button" class="btn btn-xs" data-silk-text-apply>${escapeHtml(t('shield.addSilkText'))}</button>
-        </div>
         ${placedMechItems}
       </div>
     </div>`;
@@ -195,8 +190,8 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       ${mountModeHtml}
       ${renderMechPartControlsHtml(part, store, t)}
       <div class="shield-prop-coords">
-        <span>X: ${umToMm(part.xUm).toFixed(2)} mm</span>
-        <span>Y: ${umToMm(part.yUm).toFixed(2)} mm</span>
+        <span>X: ${formatShieldCoordValue(part.xUm, store.gridConfig.unit)} ${store.gridConfig.unit}</span>
+        <span>Y: ${formatShieldCoordValue(part.yUm, store.gridConfig.unit)} ${store.gridConfig.unit}</span>
         <span>${part.rotationDeg}°</span>
       </div>
       ${
@@ -215,13 +210,13 @@ export function renderShieldInspectorHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t'],
   derived: DerivedWorkspace,
-  isPro: boolean
+  caps: ShieldSkillCapabilities
 ): string {
   const asm = store.assembly;
   const collisions = asm?.collisions || [];
   const net = derived.netlist;
   const signals = net.shieldSignals || [];
-  const selectedHtml = renderSelectedPartCardHtml(store, t);
+  const selectedHtml = renderSelectedPartCardHtml(store, t) || renderSelectedGraphicCardHtml(store, caps, t);
 
   const collisionHtml =
     collisions.length === 0
@@ -274,7 +269,7 @@ export function renderShieldInspectorHtml(
           <strong>${conn ? `${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${escapeHtml(t('shield.airwires'))}` : '—'}</strong>
         </div>
       </div>
-      ${renderPourControlsHtml(store, t, isPro)}`;
+      ${renderPourControlsHtml(store, t, caps.allowPourAdvancedOptions)}`;
   } else if (store.phase === 'check') {
     phaseBody = `
       ${selectedHtml}
@@ -282,7 +277,7 @@ export function renderShieldInspectorHtml(
       ${assemblyHtml}`;
   } else {
     phaseBody = `
-      ${renderExportSectionHtml(store, t, isPro)}
+      ${renderExportSectionHtml(store, t, caps.allowCncFabProfile)}
       ${selectedHtml}`;
   }
 
@@ -310,4 +305,124 @@ export function renderUnsupportedShieldHtml(derived: DerivedWorkspace, t: Worksp
         <div class="ws-kpi"><span class="ws-kpi-lbl">${escapeHtml(t('shield.enclosureHints'))}</span><strong>${mech?.enclosureFeatures?.length || 0}×</strong></div>
       </div>
     </div>`;
+}
+
+export interface ShieldPanelEventHandlers {
+  onRefresh: () => void;
+  onCloseBom: () => void;
+  onPanTo: (xUm: number, yUm: number) => void;
+  onExport: (act: ShieldExportAction) => void;
+  onReturnHardware: () => void;
+}
+
+export function bindShieldPanelEvents(
+  host: HTMLElement,
+  store: ShieldSessionStore,
+  handlers: ShieldPanelEventHandlers
+): void {
+  host.querySelector<HTMLElement>('.shield-palette [data-toggle-bom]')?.addEventListener('click', handlers.onCloseBom);
+  host.querySelectorAll<HTMLElement>('[data-select-shield-part]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.selectShieldPart;
+      const part = store.doc?.parts.find((p) => p.id === pid);
+      if (!part) return;
+      store.selectedPartId = part.id;
+      store.viewMode = '2d';
+      handlers.onPanTo(part.xUm, part.yUm);
+      handlers.onRefresh();
+    });
+  });
+  host.querySelectorAll<HTMLElement>('[data-place-fp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fpId = btn.dataset.placeFp || null;
+      const wasSame = store.placingFootprintId === fpId;
+      store.setToolMode('select');
+      store.placingFootprintId = wasSame ? null : fpId;
+      if (store.placingFootprintId) store.viewMode = '2d';
+      handlers.onRefresh();
+    });
+  });
+  host.querySelector<HTMLSelectElement>('[data-change-pkg]')?.addEventListener('change', (ev) => {
+    const sel = ev.currentTarget as HTMLSelectElement;
+    const pid = sel.dataset.changePkg;
+    if (pid && sel.value) {
+      store.changePartPackage(pid, sel.value);
+      handlers.onRefresh();
+    }
+  });
+  host.querySelectorAll<HTMLElement>('[data-change-mod-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.changeModMode;
+      const mode = btn.dataset.modMode as ShieldModuleMountMode | undefined;
+      if (pid && mode) {
+        store.changeModuleBridgeMode(pid, mode);
+        handlers.onRefresh();
+      }
+    });
+  });
+  host.querySelectorAll<HTMLElement>('.shield-inspector [data-part-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.partAct;
+      if (act === 'rotate') store.rotateSelected(90);
+      else if (act === 'flip') store.flipSelectedSide();
+      else if (act === 'delete') store.deleteSelected();
+      handlers.onRefresh();
+    });
+  });
+  bindMechInspectorEvents(host, store, handlers.onRefresh);
+  bindSelectedGraphicCardEvents(host, store, handlers.onRefresh);
+  bindOutlineInspectorEvents(host, store, handlers.onRefresh);
+  host.querySelectorAll<HTMLElement>('[data-toggle-pour]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.toggleGndPour(btn.dataset.togglePour as CopperLayerId);
+      handlers.onRefresh();
+    });
+  });
+  host.querySelectorAll<HTMLInputElement>('[data-pour-opt]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const patch = chk.dataset.pourOpt === 'thermal' ? { thermalRelief: chk.checked } : { removeDeadCopper: chk.checked };
+      for (const z of store.doc?.zones || []) {
+        if (z.netId === 'NET_GND') store.updateGndPourOption(z.layer, patch);
+      }
+      handlers.onRefresh();
+    });
+  });
+  host.querySelectorAll<HTMLElement>('[data-astar-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.astarAct === 'accept') store.acceptAStarPreview();
+      else store.cancelDrafts();
+      handlers.onRefresh();
+    });
+  });
+  host.querySelectorAll<HTMLElement>('[data-coach-fix]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const iss = store.preflight?.issues.find((i) => i.id === btn.dataset.coachFix);
+      if (iss?.fix) {
+        store.applyCoachFix(iss.fix);
+        handlers.onRefresh();
+      }
+    });
+  });
+  host.querySelectorAll<HTMLElement>('[data-coach-focus]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const iss = store.preflight?.issues.find((i) => i.id === card.dataset.coachFocus);
+      if (!iss) return;
+      store.focusedIssueId = iss.id;
+      if (iss.xUm !== undefined && iss.yUm !== undefined) {
+        store.viewMode = '2d';
+        handlers.onPanTo(iss.xUm, iss.yUm);
+      }
+      handlers.onRefresh();
+    });
+  });
+  host.querySelectorAll<HTMLElement>('.shield-palette [data-shield-export], .shield-inspector [data-shield-export]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.shieldExport as ShieldExportAction | undefined;
+      if (act) handlers.onExport(act);
+    });
+  });
+  host.querySelectorAll<HTMLElement>('.shield-palette [data-ws-return]').forEach((btn) => {
+    btn.addEventListener('click', handlers.onReturnHardware);
+  });
 }

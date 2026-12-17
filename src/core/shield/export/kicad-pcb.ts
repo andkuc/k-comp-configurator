@@ -3,7 +3,9 @@
 // Zero-Dependency KiCad 8 (.kicad_pcb) S-Expression Exporter (Decision 6A — Zero-Lock-In Escape Hatch)
 import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
+import { flattenGraphicItem } from '../graphics-geom';
 import { getOutlineBoundsUm } from '../model';
 import { buildQrSilkscreenRectsUm } from './qr-silkscreen';
 
@@ -32,7 +34,8 @@ export function generateShieldKicadPcb(
   board: BoardProfile,
   cachedIslands?: ReadonlyArray<ComputedPourIsland>
 ): string {
-  const ob = getOutlineBoundsUm(doc.outline.polygon);
+  const eff = resolveEffectiveOutline(doc);
+  const ob = getOutlineBoundsUm(eff.outline.polygon);
   // Shift onto positive KiCad A4 sheet origin (50 mm, 50 mm); KiCad uses Y-down just like ShieldDocument!
   const offXUm = 50000 - ob.minX;
   const offYUm = 50000 - ob.minY;
@@ -149,24 +152,71 @@ export function generateShieldKicadPcb(
       );
     }
   };
-  emitPolyLines(doc.outline.polygon, 'Edge.Cuts', 150);
-  for (const c of doc.outline.cutouts) {
+  emitPolyLines(eff.outline.polygon, 'Edge.Cuts', 150);
+  for (const c of eff.outline.cutouts) {
     if (c.polygon.length >= 3) emitPolyLines(c.polygon, 'Edge.Cuts', 150);
   }
-
-  // 4. Silkscreen Graphics (Text & Vector QR Codes)
-  for (const g of doc.graphics) {
-    if (g.kind === 'text' && g.text) {
-      const h = fmtMm(g.heightUm ?? 1100);
-      const sw = fmtMm(g.strokeWidthUm ?? 160);
+  for (const chain of eff.openChains) {
+    for (let i = 0; i < chain.length - 1; i++) {
       lines.push(
-        `  (gr_text "${escSexp(g.text)}" (at ${mapX(g.xUm)} ${mapY(g.yUm)}) (layer "${g.layer}") (effects (font (size ${h} ${h}) (thickness ${sw}))))`
+        `  (gr_line (start ${mapX(chain[i].xUm)} ${mapY(chain[i].yUm)}) (end ${mapX(chain[i + 1].xUm)} ${mapY(chain[i + 1].yUm)}) (stroke (width 0.1500) (type solid)) (layer "Edge.Cuts"))`
+      );
+    }
+  }
+
+  // 4. Generic 5-Layer Graphics (Text, QR, Wire, Arc, Circle, Polygon, Flattened SVG/Logo)
+  for (const g of doc.graphics) {
+    if (g.layer === 'Edge.Cuts') continue; // Already emitted via effective outline & open chains above
+    const sw = fmtMm(g.strokeWidthUm ?? 180);
+    if (g.kind === 'text' && g.text) {
+      const h = fmtMm(g.heightUm ?? 1200);
+      const rot = ((360 - ((g.rotationDeg ?? 0) % 360)) + 360) % 360;
+      const justifyParts: string[] = [];
+      if (g.align === 'left') justifyParts.push('left');
+      else if (g.align === 'right') justifyParts.push('right');
+      if (g.mirror ?? (g.layer === 'B.SilkS' || g.layer === 'B.Cu')) justifyParts.push('mirror');
+      const justSpec = justifyParts.length > 0 ? ` (justify ${justifyParts.join(' ')})` : '';
+      lines.push(
+        `  (gr_text "${escSexp(g.text)}" (at ${mapX(g.xUm)} ${mapY(g.yUm)}${rot ? ` ${rot}` : ''}) (layer "${g.layer}") (effects (font (size ${h} ${h}) (thickness ${sw}))${justSpec}))`
       );
     } else if (g.kind === 'qr-project' && g.text) {
       const qr = buildQrSilkscreenRectsUm(g.text, g.xUm, g.yUm, g.sizeUm ?? 9000);
       for (const rc of qr.rects) {
         lines.push(
           `  (gr_rect (start ${mapX(rc.xUm)} ${mapY(rc.yUm)}) (end ${mapX(rc.xUm + rc.widthUm)} ${mapY(rc.yUm + rc.heightUm)}) (stroke (width 0.05) (type solid)) (fill solid) (layer "${g.layer}"))`
+        );
+      }
+    } else if (g.kind === 'circle') {
+      const r = Math.max(50, g.radiusUm ?? 1500);
+      lines.push(
+        `  (gr_circle (center ${mapX(g.xUm)} ${mapY(g.yUm)}) (end ${mapX(g.xUm + r)} ${mapY(g.yUm)}) (stroke (width ${sw}) (type solid)) (fill ${g.filled ? 'solid' : 'none'}) (layer "${g.layer}"))`
+      );
+    } else if (g.kind === 'arc') {
+      const r = Math.max(50, g.radiusUm ?? 2000);
+      const a0 = ((g.startAngleDeg ?? 0) * Math.PI) / 180;
+      const a1 = ((g.endAngleDeg ?? 90) * Math.PI) / 180;
+      let sweep = g.ccw ? -((((g.startAngleDeg ?? 0) - (g.endAngleDeg ?? 90)) % 360 + 360) % 360) : ((((g.endAngleDeg ?? 90) - (g.startAngleDeg ?? 0)) % 360 + 360) % 360);
+      if (Math.abs(sweep) < 0.01) sweep = g.ccw ? -360 : 360;
+      const aMid = a0 + ((sweep * Math.PI) / 180) * 0.5;
+      const sx = Math.round(g.xUm + Math.cos(a0) * r);
+      const sy = Math.round(g.yUm + Math.sin(a0) * r);
+      const mx = Math.round(g.xUm + Math.cos(aMid) * r);
+      const my = Math.round(g.yUm + Math.sin(aMid) * r);
+      const ex = Math.round(g.xUm + Math.cos(a1) * r);
+      const ey = Math.round(g.yUm + Math.sin(a1) * r);
+      lines.push(
+        `  (gr_arc (start ${mapX(sx)} ${mapY(sy)}) (mid ${mapX(mx)} ${mapY(my)}) (end ${mapX(ex)} ${mapY(ey)}) (stroke (width ${sw}) (type solid)) (layer "${g.layer}"))`
+      );
+    } else {
+      const flat = flattenGraphicItem(g);
+      for (const poly of flat.filledPolygons) {
+        if (poly.length < 3) continue;
+        const pStr = poly.map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
+        lines.push(`  (gr_poly (pts ${pStr}) (stroke (width 0.05) (type solid)) (fill solid) (layer "${g.layer}"))`);
+      }
+      for (const seg of flat.segments) {
+        lines.push(
+          `  (gr_line (start ${mapX(seg.x1Um)} ${mapY(seg.y1Um)}) (end ${mapX(seg.x2Um)} ${mapY(seg.y2Um)}) (stroke (width ${fmtMm(seg.widthUm)}) (type solid)) (layer "${g.layer}"))`
         );
       }
     }

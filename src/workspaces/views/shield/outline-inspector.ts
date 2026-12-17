@@ -4,7 +4,8 @@
 import {
   getEditableBaseRectUm,
   listOverlappingCutoutZones,
-  mmToUm
+  mmToUm,
+  resolveEffectiveOutline
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
@@ -19,11 +20,26 @@ export function renderOutlineInspectorHtml(
   const board = store.board;
   if (!doc || !board) return '';
 
-  const rect = getEditableBaseRectUm(doc.outline);
+  const mode = doc.outline.mode ?? 'parametric';
+  const eff = resolveEffectiveOutline(doc);
+  const rect = getEditableBaseRectUm(eff.outline);
   const wMm = ((rect.maxX - rect.minX) / 1000).toFixed(1);
   const hMm = ((rect.maxY - rect.minY) / 1000).toFixed(1);
   const autoOn = doc.outline.autoCutoutKeepOuts !== false;
   const zones = listOverlappingCutoutZones(doc, board);
+
+  const edgeStatusHtml =
+    eff.issues.length > 0
+      ? `<div class="shield-check-warn" style="margin:4px 0">⚠ ${escapeHtml(eff.issues[0].message)}</div>`
+      : eff.userCutoutPolygons.length > 0
+        ? `<div class="shield-check-ok" style="margin:4px 0">✓ ${escapeHtml(t('shield.outlineUserCutouts', { count: eff.userCutoutPolygons.length }))}</div>`
+        : '';
+
+  const modeSwitcherHtml = `
+    <div class="shield-outline-mode-bar" role="group" aria-label="Outline Mode">
+      <button type="button" class="btn btn-xs ${mode === 'parametric' ? 'btn-primary' : ''}" data-outline-mode="parametric">${escapeHtml(t('shield.outlineModeParametric'))}</button>
+      <button type="button" class="btn btn-xs ${mode === 'custom-edge-cuts' ? 'btn-primary' : ''}" data-outline-mode="custom-edge-cuts">${escapeHtml(t('shield.outlineModeCustom'))}</button>
+    </div>`;
 
   const zonesHtml =
     zones.length === 0
@@ -46,26 +62,32 @@ export function renderOutlineInspectorHtml(
   return `
     <div class="shield-section" data-outline-inspector>
       <h4>${escapeHtml(t('shield.outlineTitle'))}</h4>
-      <p class="shield-muted" style="margin:0 0 6px;font-size:var(--fs-2xs)">${escapeHtml(t('shield.outlineDragHint'))}</p>
-      <div class="shield-prop-actions" style="gap:6px;margin-bottom:6px">
-        <label class="shield-field" style="flex:1;margin:0">
-          <span>${escapeHtml(t('shield.outlineWidth'))}</span>
-          <input type="number" class="shield-silk-input" min="15" max="220" step="1" value="${wMm}" data-outline-w/>
-        </label>
-        <label class="shield-field" style="flex:1;margin:0">
-          <span>${escapeHtml(t('shield.outlineHeight'))}</span>
-          <input type="number" class="shield-silk-input" min="15" max="220" step="1" value="${hMm}" data-outline-h/>
-        </label>
-      </div>
-      <div class="shield-prop-actions" style="margin-bottom:6px">
-        <button type="button" class="btn btn-xs" data-outline-fit>⬚ ${escapeHtml(t('shield.outlineFitBoard'))}</button>
-        <button type="button" class="btn btn-xs" data-outline-compact>⤢ ${escapeHtml(t('shield.outlineCompact'))}</button>
-      </div>
-      <label class="shield-field" style="flex-direction:row;align-items:center;gap:6px;cursor:pointer;margin:0">
-        <input type="checkbox" data-outline-auto-cutout ${autoOn ? 'checked' : ''}/>
-        <span>${escapeHtml(t('shield.outlineAutoCutout'))}</span>
-      </label>
-      ${zonesHtml}
+      ${modeSwitcherHtml}
+      ${edgeStatusHtml}
+      ${
+        mode === 'custom-edge-cuts'
+          ? `<p class="shield-muted" style="margin:4px 0 0;font-size:var(--fs-2xs)">${escapeHtml(t('shield.outlineCustomHint'))}</p>`
+          : `<p class="shield-muted" style="margin:4px 0 6px;font-size:var(--fs-2xs)">${escapeHtml(t('shield.outlineDragHint'))}</p>
+             <div class="shield-prop-actions" style="gap:6px;margin-bottom:6px">
+               <label class="shield-field" style="flex:1;margin:0">
+                 <span>${escapeHtml(t('shield.outlineWidth'))}</span>
+                 <input type="number" class="shield-silk-input" min="15" max="220" step="1" value="${wMm}" data-outline-w/>
+               </label>
+               <label class="shield-field" style="flex:1;margin:0">
+                 <span>${escapeHtml(t('shield.outlineHeight'))}</span>
+                 <input type="number" class="shield-silk-input" min="15" max="220" step="1" value="${hMm}" data-outline-h/>
+               </label>
+             </div>
+             <div class="shield-prop-actions" style="margin-bottom:6px">
+               <button type="button" class="btn btn-xs" data-outline-fit>⬚ ${escapeHtml(t('shield.outlineFitBoard'))}</button>
+               <button type="button" class="btn btn-xs" data-outline-compact>⤢ ${escapeHtml(t('shield.outlineCompact'))}</button>
+             </div>
+             <label class="shield-field" style="flex-direction:row;align-items:center;gap:6px;cursor:pointer;margin:0">
+               <input type="checkbox" data-outline-auto-cutout ${autoOn ? 'checked' : ''}/>
+               <span>${escapeHtml(t('shield.outlineAutoCutout'))}</span>
+             </label>
+             ${zonesHtml}`
+      }
     </div>`;
 }
 
@@ -92,6 +114,13 @@ export function bindOutlineInspectorEvents(
     store.applyOutlineRect({ minX: cx - hw, minY: cy - hh, maxX: cx + hw, maxY: cy + hh });
     onChanged();
   };
+
+  root.querySelectorAll<HTMLElement>('[data-outline-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextMode = btn.dataset.outlineMode === 'custom-edge-cuts' ? 'custom-edge-cuts' : 'parametric';
+      if (store.switchOutlineMode(nextMode)) onChanged();
+    });
+  });
 
   root.querySelector<HTMLInputElement>('[data-outline-w]')?.addEventListener('change', commitSize);
   root.querySelector<HTMLInputElement>('[data-outline-h]')?.addEventListener('change', commitSize);

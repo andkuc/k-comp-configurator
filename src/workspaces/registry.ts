@@ -35,8 +35,7 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     icon: '⬡',
     labelKey: 'ws.shield',
     titleKey: 'ws.shieldTitle',
-    status: 'preview',
-    targetVersion: 'v0.5'
+    status: 'active'
   }
 ];
 

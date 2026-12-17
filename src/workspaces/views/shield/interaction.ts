@@ -4,15 +4,33 @@
 import type { IntUm, ShieldDocument, ShieldOutlineRectUm } from '../../../types';
 import {
   applyHandleDragToRectUm,
+  formatShieldCoordPair,
+  formatShieldCoordValue,
   getEditableBaseRectUm,
-  mmToUm,
   snapUm,
-  umToMm,
   type OutlineResizeHandle
 } from '../../../core/shield';
-import { formatKeepOutLabel } from './canvas-renderer';
+import {
+  commitActiveDrawDraft,
+  createDrawTransientState,
+  finishDrawDrag,
+  handleDrawToolPointerDown,
+  handleDrawToolPointerMove,
+  handleDrawToolRightClick,
+  resetDrawTransientState,
+  type ShieldDrawDraft
+} from './interaction-draw';
+import { dispatchShieldKeyDown } from './interaction-keys';
+import {
+  createV1bTransientState,
+  finishV1bToolDrag,
+  handleV1bToolPointerDown,
+  handleV1bToolPointerMove,
+  resetV1bTransientState,
+  resolveShieldHoverTooltip
+} from './interaction-tools';
 import { getOutlineHandleCursor, hitTestOutlineHandle } from './outline-handles';
-import type { ShieldSessionStore } from './session-store';
+import type { ShieldSessionStore, ShieldToolId } from './session-store';
 
 export interface ShieldInteractionState {
   ghostWorldUm: { xUm: IntUm; yUm: IntUm } | null;
@@ -21,12 +39,22 @@ export interface ShieldInteractionState {
   dragPreviewPosUm: { xUm: IntUm; yUm: IntUm } | null;
   activeOutlineHandle: OutlineResizeHandle | null;
   hoveredOutlineHandle: OutlineResizeHandle | null;
+  groupBoxUm: { x1Um: IntUm; y1Um: IntUm; x2Um: IntUm; y2Um: IntUm } | null;
+  groupDragDeltaUm: { dxUm: IntUm; dyUm: IntUm } | null;
+  activeRulerUm: { x1Um: IntUm; y1Um: IntUm; x2Um: IntUm; y2Um: IntUm } | null;
+  drawDraft: ShieldDrawDraft | null;
+  draggingGraphicId: string | null;
+  graphicDragDeltaUm: { dxUm: IntUm; dyUm: IntUm } | null;
 }
 
 export interface ShieldInteractionCallbacks {
   drawCanvas: () => void;
   refreshPanels: () => void;
   refreshHeader: () => void;
+  allowAltGrid: () => boolean;
+  canUseTool: (id: ShieldToolId) => boolean;
+  focusMetaInput: () => void;
+  focusCommandLine?: () => boolean;
   getCursorEl: () => HTMLElement | null;
   getTooltipEl: () => HTMLElement | null;
 }
@@ -35,6 +63,8 @@ export interface ShieldInteractionController {
   readonly state: ShieldInteractionState;
   bindCanvas(canvas: HTMLCanvasElement): void;
   onKeyDown(ev: KeyboardEvent): void;
+  onKeyUp(ev: KeyboardEvent): void;
+  onWindowBlur(): void;
   resetTransient(): void;
 }
 
@@ -70,6 +100,8 @@ export function createShieldInteractionController(
     curXUm: IntUm;
     curYUm: IntUm;
   } | null = null;
+  const v1b = createV1bTransientState();
+  const drawSt = createDrawTransientState();
 
   const hideTooltip = (): void => {
     const tip = cb.getTooltipEl();
@@ -95,6 +127,8 @@ export function createShieldInteractionController(
     outlineDrag = null;
     panDrag = null;
     partDrag = null;
+    resetV1bTransientState(v1b);
+    resetDrawTransientState(drawSt);
     store.hoveredPad = null;
     store.hoveredNetId = null;
     store.hoveredKeepOutLabel = null;
@@ -121,21 +155,26 @@ export function createShieldInteractionController(
     );
 
     cv.addEventListener('pointerdown', (ev) => {
+      if (store.openPopover !== 'none') {
+        store.openPopover = 'none';
+        cb.refreshHeader();
+      }
       if (store.viewMode !== '2d') return;
       const rect = cv.getBoundingClientRect();
       const world = store.screenToWorldUm(ev.clientX - rect.left, ev.clientY - rect.top);
 
-      if (ev.button === 1 || ev.button === 2 || ev.shiftKey) {
+      if (ev.button === 1 || ev.button === 2 || (ev.shiftKey && store.toolMode !== 'group')) {
         if (ev.button === 2 && store.placingFootprintId) {
           ghostRotationDeg = (ghostRotationDeg + 90) % 360;
           cb.drawCanvas();
           return;
         }
         if (ev.button === 2 && store.routeDraft) {
-          store.routeDraft = null;
-          cb.refreshPanels();
+          store.toggleKneeMode();
+          cb.refreshHeader();
           return;
         }
+        if (ev.button === 2 && handleDrawToolRightClick(store, drawSt, cb)) return;
         panDrag = {
           startClientX: ev.clientX,
           startClientY: ev.clientY,
@@ -172,6 +211,13 @@ export function createShieldInteractionController(
         return;
       }
 
+      if (handleV1bToolPointerDown(store, world, ev, v1b, cb)) {
+        return;
+      }
+      if (handleDrawToolPointerDown(store, world, drawSt, cb)) {
+        return;
+      }
+
       const hitOutline = hitTestOutlineHandle(store, ev.clientX - rect.left, ev.clientY - rect.top);
       if (hitOutline && store.doc) {
         const origRect = getEditableBaseRectUm(store.doc.outline);
@@ -204,13 +250,28 @@ export function createShieldInteractionController(
       }
 
       const hitCopper = store.hitTestCopper(world.xUm, world.yUm);
+      if (hitCopper) {
+        store.selectedPartId = null;
+        store.selectedGraphicId = null;
+        store.selectedTraceId = hitCopper.kind === 'trace' ? hitCopper.trace.id : null;
+        store.selectedViaId = hitCopper.kind === 'via' ? hitCopper.via.id : null;
+        cb.refreshPanels();
+        return;
+      }
+
+      const hitGfx = store.hitTestGraphic(world.xUm, world.yUm);
       store.selectedPartId = null;
-      store.selectedTraceId = hitCopper?.kind === 'trace' ? hitCopper.trace.id : null;
-      store.selectedViaId = hitCopper?.kind === 'via' ? hitCopper.via.id : null;
+      store.selectedTraceId = null;
+      store.selectedViaId = null;
+      store.selectedGraphicId = hitGfx ? hitGfx.id : null;
+      if (hitGfx) {
+        drawSt.graphicDrag = { graphicId: hitGfx.id, startXUm: world.xUm, startYUm: world.yUm, dxUm: 0, dyUm: 0 };
+      }
       cb.refreshPanels();
     });
 
     cv.addEventListener('dblclick', () => {
+      if (commitActiveDrawDraft(store, drawSt, cb)) return;
       if (store.routeDraft) {
         store.routeDraft = null;
         cb.refreshPanels();
@@ -237,10 +298,19 @@ export function createShieldInteractionController(
       const world = store.screenToWorldUm(cx, cy);
       const cursorEl = cb.getCursorEl();
       if (cursorEl) {
+        const u = store.gridConfig.unit;
+        const relInfo = store.markOriginUm
+          ? ` (Δ ${formatShieldCoordValue(world.xUm - store.markOriginUm.xUm, u)}, ${formatShieldCoordValue(world.yUm - store.markOriginUm.yUm, u)})`
+          : '';
         const draftInfo = store.routeDraft
           ? ` · ${store.routeDraft.netLabel} (${store.routeDraft.layer})`
           : '';
-        cursorEl.textContent = `X ${umToMm(world.xUm).toFixed(2)} · Y ${umToMm(world.yUm).toFixed(2)} mm${draftInfo}`;
+        cursorEl.textContent = `${formatShieldCoordPair(world.xUm, world.yUm, u)}${relInfo}${draftInfo}`;
+      }
+
+      if (handleV1bToolPointerMove(store, world, v1b, cb) || handleDrawToolPointerMove(store, world, drawSt, cb)) {
+        hideTooltip();
+        return;
       }
 
       if (outlineDrag && store.board) {
@@ -281,68 +351,30 @@ export function createShieldInteractionController(
         return;
       }
 
-      // Hover pad -> live net highlight + informative tooltip
-      const prevNet = store.hoveredNetId;
-      const prevPart = store.hoveredPartId;
-      const hitPad = store.hitTestPad(world.xUm, world.yUm);
-      if (hitPad) {
-        store.hoveredPad = hitPad;
-        store.hoveredNetId = hitPad.netId || null;
-        const netLbl = hitPad.netId
-          ? store.doc?.nets.find((n) => n.id === hitPad.netId)?.label || hitPad.netId.replace(/^NET_/, '')
-          : 'Unconnected';
-        const padTag = hitPad.padName || hitPad.padId;
-        showTooltip(cx, cy, `${hitPad.refDes} · Pin ${padTag} → ${netLbl}`);
-      } else {
-        store.hoveredPad = null;
-        const hitCopper = store.hitTestCopper(world.xUm, world.yUm);
-        if (hitCopper) {
-          const nid = hitCopper.kind === 'trace' ? hitCopper.trace.netId : hitCopper.via.netId;
-          store.hoveredNetId = nid;
-          const netLbl = store.doc?.nets.find((n) => n.id === nid)?.label || nid.replace(/^NET_/, '');
-          const detail =
-            hitCopper.kind === 'trace'
-              ? `${hitCopper.trace.layer} · ${(hitCopper.trace.widthUm / 1000).toFixed(2)} mm`
-              : 'Via';
-          showTooltip(cx, cy, `${netLbl} (${detail})`);
-        } else {
-          store.hoveredNetId = null;
-          // Check keep-out hover hint
-          const ko = store.showKeepOuts && store.canvasStyle === 'cad'
-            ? (store.board?.mechanical?.keepOutZones || []).find(
-                (z) =>
-                  world.xUm >= mmToUm(z.xMm) &&
-                  world.xUm <= mmToUm(z.xMm + z.widthMm) &&
-                  world.yUm >= mmToUm(z.yMm) &&
-                  world.yUm <= mmToUm(z.yMm + z.heightMm)
-              )
-            : null;
-          if (ko) {
-            showTooltip(cx, cy, `Keep-Out: ${formatKeepOutLabel(ko.id)}`);
-          } else {
-            hideTooltip();
-          }
-        }
-      }
+      const hoverRes = resolveShieldHoverTooltip(store, world);
+      if (hoverRes.tooltip) showTooltip(cx, cy, hoverRes.tooltip);
+      else hideTooltip();
 
       const nextHandle = hitTestOutlineHandle(store, cx, cy);
       if (nextHandle !== hoveredOutlineHandle) {
         hoveredOutlineHandle = nextHandle;
         cv.style.cursor = getOutlineHandleCursor(nextHandle);
         cb.drawCanvas();
-      }
-
-      const hover = store.hitTestPart(world.xUm, world.yUm);
-      store.hoveredPartId = hover ? hover.id : null;
-      if (store.hoveredNetId !== prevNet || store.hoveredPartId !== prevPart) {
+      } else if (hoverRes.changed) {
         cb.drawCanvas();
       }
     });
 
     const finishDrag = (isLeave = false): void => {
+      if (finishV1bToolDrag(store, v1b, cb) || finishDrawDrag(store, drawSt, cb)) return;
       const pd = panDrag;
       panDrag = null;
       if (!isLeave && pd && pd.isRightBtn && !pd.moved && !store.placingFootprintId && !store.routeDraft) {
+        if (store.toolMode === 'route') {
+          store.toggleKneeMode();
+          cb.refreshHeader();
+          return;
+        }
         const hitPart = store.hitTestPart(pd.worldXUm, pd.worldYUm);
         if (hitPart && !hitPart.locked) {
           store.selectedPartId = hitPart.id;
@@ -387,64 +419,26 @@ export function createShieldInteractionController(
   };
 
   const onKeyDown = (ev: KeyboardEvent): void => {
-    if (!store.doc) return;
-    const tag = (ev.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    dispatchShieldKeyDown(ev, {
+      store,
+      drawSt,
+      getGhostRotationDeg: () => ghostRotationDeg,
+      setGhostRotationDeg: (deg) => { ghostRotationDeg = deg; },
+      clearGhostWorld: () => { ghostWorldUm = null; },
+      ...cb
+    });
+  };
 
-    const k = ev.key.toLowerCase();
-    if (ev.key === 'Escape') {
-      store.placingFootprintId = null;
-      ghostWorldUm = null;
-      if (store.routeDraft || store.astarPreview) {
-        store.cancelDrafts();
-      } else if (store.toolMode !== 'select') {
-        store.setToolMode('select');
-      }
-      cb.refreshPanels();
+  const onKeyUp = (ev: KeyboardEvent): void => {
+    if (ev.key === 'Alt' && store.altGridActive) {
+      store.altGridActive = false;
       cb.refreshHeader();
-    } else if (ev.key === 'Enter' && store.astarPreview) {
-      ev.preventDefault();
-      store.acceptAStarPreview();
-      cb.refreshPanels();
-      cb.refreshHeader();
-    } else if ((ev.key === ' ' || ev.key === '/') && store.routeDraft) {
-      ev.preventDefault();
-      store.toggleKneeMode();
-      cb.drawCanvas();
-    } else if (k === 'w' && !ev.ctrlKey && !ev.metaKey) {
-      const nextMode = store.toolMode === 'route' ? 'select' : 'route';
-      if (nextMode === 'route') store.setPhase('route');
-      store.setToolMode(nextMode);
-      cb.refreshPanels();
-      cb.refreshHeader();
-    } else if (k === 'v' && !ev.ctrlKey && !ev.metaKey) {
-      store.dropViaAndFlipLayer();
-      cb.refreshPanels();
-      cb.refreshHeader();
-    } else if (k === 'r' && !ev.ctrlKey && !ev.metaKey) {
-      if (store.placingFootprintId) {
-        ghostRotationDeg = (ghostRotationDeg + 90) % 360;
-        cb.drawCanvas();
-      } else {
-        store.rotateSelected(90);
-        cb.refreshPanels();
-      }
-    } else if (k === 'f' && !ev.ctrlKey && !ev.metaKey) {
-      store.flipSelectedSide();
-      cb.refreshPanels();
-    } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
-      store.deleteSelected();
-      cb.refreshPanels();
-    } else if ((ev.ctrlKey || ev.metaKey) && k === 'z') {
-      ev.preventDefault();
-      if (ev.shiftKey) store.redo();
-      else store.undo();
-      cb.refreshPanels();
-      cb.refreshHeader();
-    } else if ((ev.ctrlKey || ev.metaKey) && k === 'y') {
-      ev.preventDefault();
-      store.redo();
-      cb.refreshPanels();
+    }
+  };
+
+  const onWindowBlur = (): void => {
+    if (store.altGridActive) {
+      store.altGridActive = false;
       cb.refreshHeader();
     }
   };
@@ -457,11 +451,19 @@ export function createShieldInteractionController(
         draggingPartId: partDrag?.partId || null,
         dragPreviewPosUm: partDrag ? { xUm: partDrag.curXUm, yUm: partDrag.curYUm } : null,
         activeOutlineHandle: outlineDrag?.handle || null,
-        hoveredOutlineHandle
+        hoveredOutlineHandle,
+        groupBoxUm: v1b.groupBox,
+        groupDragDeltaUm: v1b.groupDrag ? { dxUm: v1b.groupDrag.dxUm, dyUm: v1b.groupDrag.dyUm } : null,
+        activeRulerUm: v1b.rulerDrag,
+        drawDraft: drawSt.draft,
+        draggingGraphicId: drawSt.graphicDrag?.graphicId || null,
+        graphicDragDeltaUm: drawSt.graphicDrag ? { dxUm: drawSt.graphicDrag.dxUm, dyUm: drawSt.graphicDrag.dyUm } : null
       };
     },
     bindCanvas,
     onKeyDown,
+    onKeyUp,
+    onWindowBlur,
     resetTransient
   };
 }

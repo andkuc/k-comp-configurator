@@ -2610,8 +2610,94 @@ html[data-theme="light"] .dev-ar-badge.is-warn {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 224px minmax(340px, 1fr) 244px;
+  grid-template-columns: 44px 218px minmax(320px, 1fr) 244px;
   gap: 8px;
+}
+.shield-body.is-bom-collapsed {
+  grid-template-columns: 44px minmax(340px, 1fr) 244px;
+}
+.shield-palette.hidden {
+  display: none;
+}
+.shield-rail-slot {
+  display: flex;
+  min-height: 0;
+}
+.shield-tool-rail {
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow-y: auto;
+}
+.shield-rail-btn {
+  position: relative;
+  width: 34px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-bright);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+.shield-rail-btn:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: var(--border-hi);
+  opacity: 1;
+}
+.shield-rail-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+  opacity: 1;
+}
+.shield-rail-btn.is-phase-dim:not(.active) {
+  opacity: 0.68;
+}
+.shield-rail-btn.is-upcoming {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+.shield-rail-sep {
+  width: 22px;
+  height: 1px;
+  flex: 0 0 auto;
+  background: var(--border);
+  margin: 2px 0;
+}
+.shield-rail-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 14px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #7dd3fc;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  line-height: 13px;
+  font-weight: 700;
+}
+.shield-panel-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.shield-panel-close {
+  padding: 0 5px;
+  min-width: 22px;
 }
 .shield-palette,
 .shield-inspector {
@@ -2855,13 +2941,45 @@ html[data-theme="light"] .shield-part-btn.active {
 }
 @media (max-width: 1080px) {
   .shield-body {
-    grid-template-columns: 196px minmax(300px, 1fr) 216px;
+    grid-template-columns: 42px 192px minmax(280px, 1fr) 216px;
+  }
+  .shield-body.is-bom-collapsed {
+    grid-template-columns: 42px minmax(300px, 1fr) 216px;
+  }
+  .shield-header-top {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .shield-step-btn {
+    padding: 0 7px;
+  }
+  .shield-options-bar {
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .shield-status-hint {
+    display: none;
+  }
+  .shield-cli-feedback {
+    max-width: 210px;
   }
 }
 @media (max-width: 860px) {
-  .shield-body {
+  .shield-body,
+  .shield-body.is-bom-collapsed {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(320px, 1fr) auto;
+    grid-template-rows: auto auto minmax(320px, 1fr) auto;
+  }
+  .shield-tool-rail {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .shield-rail-sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 2px;
   }
 }
 
@@ -3671,14 +3789,298 @@ html[data-theme="light"] .circuit-insp-box {
   align-items: center;
   gap: 5px;
 }
-.shield-context-bar {
+.shield-context-bar,
+.shield-options-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
   background: var(--surface-2);
-  min-height: 34px;
+  min-height: 36px;
+}
+.shield-active-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(2, 132, 199, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: var(--ink-bright);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.shield-active-tool-chip kbd,
+.shield-pop-head kbd,
+.shield-pop-lbl-row kbd {
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+.shield-options-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.shield-opt-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.shield-opt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-opt-pill strong {
+  color: var(--ink-bright);
+}
+.shield-opt-hint {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-opt-select {
+  height: 24px;
+  max-width: 132px;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-opt-num,
+.shield-opt-text {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-opt-num {
+  width: 64px;
+}
+.shield-opt-num-xs {
+  width: 48px;
+}
+.shield-opt-text {
+  width: 124px;
+}
+.shield-opt-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.shield-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.shield-outline-mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+/* Status Bar Triggers & Anchored Grid / Layer Popovers */
+.shield-status-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shield-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.shield-status-btn:hover {
+  border-color: var(--accent);
+}
+.shield-status-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.shield-status-btn.is-alt {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+.shield-status-pill-badge {
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fbbf24;
+  font-size: var(--fs-2xs);
+}
+.shield-popover-anchor {
+  position: absolute;
+  left: 8px;
+  bottom: 34px;
+  z-index: 20;
+  pointer-events: none;
+}
+.shield-popover {
+  pointer-events: auto;
+  width: 288px;
+  max-width: calc(100vw - 32px);
+  border-radius: 9px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.48);
+  overflow: hidden;
+}
+.shield-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-pop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+}
+.shield-pop-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.shield-pop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-pop-lbl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shield-pop-num {
+  width: 78px;
+  height: 23px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-pop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shield-pop-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+.shield-pop-subtitle {
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.shield-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shield-layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shield-layer-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.35);
+  flex: 0 0 auto;
+}
+.shield-layer-id {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-layer-desc {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-overlay-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+}
+html[data-theme="light"] .shield-active-tool-chip {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0c4a6e;
+}
+html[data-theme="light"] .shield-rail-btn.active,
+html[data-theme="light"] .shield-status-btn.active {
+  background: #0369a1;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+html[data-theme="light"] .shield-rail-count {
+  background: #0f172a;
+  color: #ffffff;
+}
+html[data-theme="light"] .shield-status-btn.is-alt {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+html[data-theme="light"] .shield-popover {
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
 }
 .shield-tb-sep {
   width: 1px;
@@ -4013,4 +4415,137 @@ html[data-theme="light"] .circuit-cat-pill.active {
   stroke: #38bdf8;
   stroke-width: 7.5;
   opacity: 0.45;
+}
+
+/* =========================================================================
+   SHIELD PCB EDITOR — EAGLE-STYLE COMMAND LINE BAR (v3, Dark & Light Mode)
+   ========================================================================= */
+.shield-canvas-wrap.has-cli-open .shield-hud-layer {
+  bottom: 58px;
+}
+.shield-canvas-wrap.has-cli-open .shield-popover-anchor {
+  bottom: 68px;
+}
+.shield-cli-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border-hi);
+  background: var(--surface-2);
+}
+.shield-cli-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.shield-cli-prompt {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--accent);
+  flex: 0 0 auto;
+  user-select: none;
+}
+.shield-cli-input {
+  flex: 1 1 180px;
+  min-width: 120px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-cli-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.shield-cli-feedback {
+  flex: 0 1 320px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-cli-feedback.is-ok {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+}
+.shield-cli-feedback.is-info {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+}
+.shield-cli-feedback.is-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+}
+.shield-cli-feedback.is-error {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+.shield-cli-close {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 0 5px;
+}
+.shield-cli-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 16px;
+}
+.shield-cli-chip {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.shield-cli-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+html[data-theme="light"] .shield-cli-bar {
+  background: #f8fafc;
+}
+html[data-theme="light"] .shield-cli-feedback.is-ok {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+html[data-theme="light"] .shield-cli-feedback.is-info {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+html[data-theme="light"] .shield-cli-feedback.is-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+html[data-theme="light"] .shield-cli-feedback.is-error {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
 }

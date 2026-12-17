@@ -12,20 +12,26 @@ import {
   getPartCourtyardBoundsUm,
   mmToUm,
   parseStandoffFootprintId,
+  resolveEffectiveOutline,
   transformLocalToWorldUm,
   type OutlineResizeHandle
 } from '../../../core/shield';
+import { formatKeepOutLabel, getShieldCanvasPalette, type ShieldCanvasPalette } from './canvas-palette';
+import { drawActiveDrawDraft2D, drawShieldGraphics2D } from './graphics-renderer';
+export { formatKeepOutLabel };
+import { drawShieldGrid } from './grid-renderer';
+import type { ShieldDrawDraft } from './interaction-draw';
 import { drawOutlineResizeHandles } from './outline-handles';
 import {
   drawCopperPours,
   drawDrcMarkers,
   drawLiveRouteAndAStar,
   drawRatsnest,
-  drawSilkGraphics,
   drawStandoff2D,
   drawTracesAndVias,
   getOverlayPalette
 } from './overlay-renderer';
+import { drawShieldToolOverlays } from './tool-overlay-renderer';
 import type { ShieldSessionStore } from './session-store';
 
 export interface ShieldRenderState {
@@ -36,146 +42,12 @@ export interface ShieldRenderState {
   dragPreviewPosUm?: { xUm: IntUm; yUm: IntUm } | null;
   activeOutlineHandle?: OutlineResizeHandle | null;
   hoveredOutlineHandle?: OutlineResizeHandle | null;
-}
-
-interface ThemePalette {
-  bg: string;
-  gridDot: string;
-  baseOutlineStroke: string;
-  baseOutlineFill: string;
-  shieldFill: string;
-  shieldStroke: string;
-  cutoutFill: string;
-  cutoutStroke: string;
-  keepoutCopper: string;
-  keepoutHeight: string;
-  keepoutAccess: string;
-  copperTop: string;
-  copperBottom: string;
-  padGold: string;
-  padRing: string;
-  drillHole: string;
-  silkTop: string;
-  silkBottom: string;
-  courtyard: string;
-  selection: string;
-  netHighlight: string;
-  collision: string;
-  label: string;
-  pinLabel: string;
-}
-
-const HUMAN_KEEPOUT_LABELS: Readonly<Record<string, string>> = {
-  OLED_DISPLAY: 'OLED Display',
-  JOYSTICK: 'Joystick (KY-023)',
-  JOYSTICK_AREA: 'Joystick',
-  REGULATORS_TO220: 'Regulators TO-220',
-  DC_JACK: '9V DC Jack',
-  POWER_SWITCH: 'Power Switch',
-  USB_B: 'USB-B Port',
-  USB_B_PORT: 'USB-B Port',
-  BREADBOARD: 'Mini Breadboard',
-  WIRELESS_SLOT: 'Wireless Slot',
-  POTENTIOMETER: 'Potentiometer',
-  DIP_S1: 'DIP Switch S1',
-  BUTTONS_START_SELECT: 'START / SELECT Buttons',
-  BUTTONS_AREA: 'Buttons',
-  BUZZER_ULTRASONIC: 'Buzzer & Ultrasonic',
-  H1_I2C_HEADER: 'I²C Header H1',
-  ICSP_HEADER: 'ICSP Header',
-  ANTENNA_KEEPOUT: '2.4 GHz Antenna (No Copper)',
-  ESP32_MODULE: 'ESP32 Module',
-  USB_C_PORTS: 'USB-C Ports',
-  RST_BOOT_BUTTONS: 'RST / BOOT Buttons'
-};
-
-export function formatKeepOutLabel(id: string): string {
-  return HUMAN_KEEPOUT_LABELS[id] || id.replaceAll('_', ' ');
-}
-
-function getPalette(light: boolean, preview: boolean): ThemePalette {
-  if (preview) {
-    return {
-      bg: light ? '#e2e8f0' : '#090e1a',
-      gridDot: 'transparent',
-      baseOutlineStroke: light ? 'rgba(71, 85, 105, 0.35)' : 'rgba(148, 163, 184, 0.25)',
-      baseOutlineFill: light ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.06)',
-      shieldFill: '#0f5132',
-      shieldStroke: '#22c55e',
-      cutoutFill: light ? '#e2e8f0' : '#090e1a',
-      cutoutStroke: '#86efac',
-      keepoutCopper: 'transparent',
-      keepoutHeight: 'transparent',
-      keepoutAccess: 'transparent',
-      copperTop: '#eab308',
-      copperBottom: '#ca8a04',
-      padGold: '#eab308',
-      padRing: '#fef08a',
-      drillHole: light ? '#cbd5e1' : '#090e1a',
-      silkTop: '#f8fafc',
-      silkBottom: 'rgba(248, 250, 252, 0.32)',
-      courtyard: 'transparent',
-      selection: '#38bdf8',
-      netHighlight: '#38bdf8',
-      collision: '#ef4444',
-      label: '#f8fafc',
-      pinLabel: '#e2e8f0'
-    };
-  }
-  if (light) {
-    return {
-      bg: '#f1f5f9',
-      gridDot: 'rgba(15, 23, 42, 0.16)',
-      baseOutlineStroke: 'rgba(100, 116, 139, 0.55)',
-      baseOutlineFill: 'rgba(148, 163, 184, 0.14)',
-      shieldFill: 'rgba(22, 101, 52, 0.14)',
-      shieldStroke: '#15803d',
-      cutoutFill: 'rgba(241, 245, 249, 0.94)',
-      cutoutStroke: '#b45309',
-      keepoutCopper: 'rgba(220, 38, 38, 0.16)',
-      keepoutHeight: 'rgba(217, 119, 6, 0.15)',
-      keepoutAccess: 'rgba(2, 132, 199, 0.12)',
-      copperTop: '#dc2626',
-      copperBottom: '#2563eb',
-      padGold: '#ca8a04',
-      padRing: '#854d0e',
-      drillHole: '#f8fafc',
-      silkTop: '#0f172a',
-      silkBottom: '#4338ca',
-      courtyard: 'rgba(15, 23, 42, 0.22)',
-      selection: '#0284c7',
-      netHighlight: '#0284c7',
-      collision: '#dc2626',
-      label: '#0f172a',
-      pinLabel: '#334155'
-    };
-  }
-  return {
-    bg: '#0b1120',
-    gridDot: 'rgba(148, 163, 184, 0.20)',
-    baseOutlineStroke: 'rgba(148, 163, 184, 0.42)',
-    baseOutlineFill: 'rgba(99, 102, 241, 0.08)',
-    shieldFill: 'rgba(16, 120, 78, 0.20)',
-    shieldStroke: '#34d399',
-    cutoutFill: 'rgba(11, 17, 32, 0.92)',
-    cutoutStroke: '#f59e0b',
-    keepoutCopper: 'rgba(239, 68, 68, 0.18)',
-    keepoutHeight: 'rgba(245, 158, 11, 0.16)',
-    keepoutAccess: 'rgba(56, 189, 248, 0.12)',
-    copperTop: '#f87171',
-    copperBottom: '#60a5fa',
-    padGold: '#eab308',
-    padRing: '#fde047',
-    drillHole: '#0b1120',
-    silkTop: '#e2e8f0',
-    silkBottom: '#a78bfa',
-    courtyard: 'rgba(226, 232, 240, 0.20)',
-    selection: '#38bdf8',
-    netHighlight: '#38bdf8',
-    collision: '#ef4444',
-    label: '#f1f5f9',
-    pinLabel: '#cbd5e1'
-  };
+  groupBoxUm?: { x1Um: IntUm; y1Um: IntUm; x2Um: IntUm; y2Um: IntUm } | null;
+  groupDragDeltaUm?: { dxUm: IntUm; dyUm: IntUm } | null;
+  activeRulerUm?: { x1Um: IntUm; y1Um: IntUm; x2Um: IntUm; y2Um: IntUm } | null;
+  drawDraft?: ShieldDrawDraft | null;
+  draggingGraphicId?: string | null;
+  graphicDragDeltaUm?: { dxUm: IntUm; dyUm: IntUm } | null;
 }
 
 function tracePolygon(ctx: CanvasRenderingContext2D, store: ShieldSessionStore, pts: ReadonlyArray<PointUm>): void {
@@ -190,33 +62,12 @@ function tracePolygon(ctx: CanvasRenderingContext2D, store: ShieldSessionStore, 
   ctx.closePath();
 }
 
-function drawGrid(ctx: CanvasRenderingContext2D, store: ShieldSessionStore, widthCss: number, heightCss: number, pal: ThemePalette): void {
-  if (pal.gridDot === 'transparent') return;
-  let stepUm = store.gridUm;
-  while ((stepUm / 1000) * store.viewport.pxPerMm < 9) {
-    stepUm *= 2;
-  }
-  const tl = store.screenToWorldUm(0, 0);
-  const br = store.screenToWorldUm(widthCss, heightCss);
-  const startX = Math.floor(tl.xUm / stepUm) * stepUm;
-  const startY = Math.floor(tl.yUm / stepUm) * stepUm;
-
-  ctx.fillStyle = pal.gridDot;
-  for (let x = startX; x <= br.xUm; x += stepUm) {
-    const sx = ((x - store.viewport.panXUm) / 1000) * store.viewport.pxPerMm;
-    for (let y = startY; y <= br.yUm; y += stepUm) {
-      const sy = ((y - store.viewport.panYUm) / 1000) * store.viewport.pxPerMm;
-      ctx.fillRect(sx - 0.75, sy - 0.75, 1.5, 1.5);
-    }
-  }
-}
-
 function drawPart(
   ctx: CanvasRenderingContext2D,
   store: ShieldSessionStore,
   part: PlacedShieldPart,
   fp: FootprintDef,
-  pal: ThemePalette,
+  pal: ShieldCanvasPalette,
   opts: { isSelected: boolean; isHovered: boolean; hasCollision: boolean; isPreview: boolean; lightTheme: boolean; ghost?: boolean }
 ): void {
   const scale = store.viewport.pxPerMm / 1000;
@@ -241,34 +92,37 @@ function drawPart(
     ctx.setLineDash([]);
   }
 
-  // Silkscreen primitives
-  ctx.strokeStyle = part.side === 'top' ? pal.silkTop : pal.silkBottom;
-  ctx.lineWidth = Math.max(1.1, 170 * scale);
-  for (const s of fp.silkscreen) {
-    if (s.kind === 'line') {
-      const a = transformLocalToWorldUm(s.x1Um, s.y1Um, part);
-      const b = transformLocalToWorldUm(s.x2Um, s.y2Um, part);
-      const pa = store.worldToScreenPx(a.xUm, a.yUm);
-      const pb = store.worldToScreenPx(b.xUm, b.yUm);
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
-    } else if (s.kind === 'rect') {
-      const pts = [
-        transformLocalToWorldUm(s.xUm, s.yUm, part),
-        transformLocalToWorldUm(s.xUm + s.widthUm, s.yUm, part),
-        transformLocalToWorldUm(s.xUm + s.widthUm, s.yUm + s.heightUm, part),
-        transformLocalToWorldUm(s.xUm, s.yUm + s.heightUm, part)
-      ];
-      tracePolygon(ctx, store, pts);
-      ctx.stroke();
-    } else if (s.kind === 'circle') {
-      const ctr = transformLocalToWorldUm(s.cxUm, s.cyUm, part);
-      const sc = store.worldToScreenPx(ctr.xUm, ctr.yUm);
-      ctx.beginPath();
-      ctx.arc(sc.x, sc.y, Math.max(1.5, s.rUm * scale), 0, Math.PI * 2);
-      ctx.stroke();
+  // Silkscreen primitives (respects F.SilkS / B.SilkS layer visibility in CAD mode)
+  const silkLayer = part.side === 'top' ? 'F.SilkS' : 'B.SilkS';
+  if (opts.isPreview || store.layerVisibility[silkLayer]) {
+    ctx.strokeStyle = part.side === 'top' ? pal.silkTop : pal.silkBottom;
+    ctx.lineWidth = Math.max(1.1, 170 * scale);
+    for (const s of fp.silkscreen) {
+      if (s.kind === 'line') {
+        const a = transformLocalToWorldUm(s.x1Um, s.y1Um, part);
+        const b = transformLocalToWorldUm(s.x2Um, s.y2Um, part);
+        const pa = store.worldToScreenPx(a.xUm, a.yUm);
+        const pb = store.worldToScreenPx(b.xUm, b.yUm);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+      } else if (s.kind === 'rect') {
+        const pts = [
+          transformLocalToWorldUm(s.xUm, s.yUm, part),
+          transformLocalToWorldUm(s.xUm + s.widthUm, s.yUm, part),
+          transformLocalToWorldUm(s.xUm + s.widthUm, s.yUm + s.heightUm, part),
+          transformLocalToWorldUm(s.xUm, s.yUm + s.heightUm, part)
+        ];
+        tracePolygon(ctx, store, pts);
+        ctx.stroke();
+      } else if (s.kind === 'circle') {
+        const ctr = transformLocalToWorldUm(s.cxUm, s.cyUm, part);
+        const sc = store.worldToScreenPx(ctr.xUm, ctr.yUm);
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y, Math.max(1.5, s.rUm * scale), 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
   }
 
@@ -276,6 +130,10 @@ function drawPart(
   const isBaseHeader = part.role === 'base-header';
   const showPinNames = store.viewport.pxPerMm >= 3.2 && (isBaseHeader || part.role === 'module-bridge' || opts.isSelected);
   for (const pad of fp.pads) {
+    if (!opts.isPreview && pad.kind === 'smd') {
+      const smdLayer = part.side === 'top' ? 'F.Cu' : 'B.Cu';
+      if (!store.layerVisibility[smdLayer]) continue;
+    }
     const wp = transformLocalToWorldUm(pad.xUm, pad.yUm, part);
     const sp = store.worldToScreenPx(wp.xUm, wp.yUm);
     const pw = Math.max(2.4, pad.widthUm * scale);
@@ -387,11 +245,11 @@ export function renderShieldCanvas2D(
   ctx.save();
   ctx.scale(dpr, dpr);
   const isPreview = store.canvasStyle === 'preview';
-  const pal = getPalette(renderState.lightTheme, isPreview);
+  const pal = getShieldCanvasPalette(renderState.lightTheme, isPreview);
 
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, widthCss, heightCss);
-  drawGrid(ctx, store, widthCss, heightCss, pal);
+  drawShieldGrid(ctx, store, widthCss, heightCss, renderState.lightTheme, isPreview);
 
   const mech = store.board.mechanical;
 
@@ -443,23 +301,28 @@ export function renderShieldCanvas2D(
     }
   }
 
-  // 2. Shield PCB Outline & Cutouts (subtle depth rim in Board Preview)
-  tracePolygon(ctx, store, store.doc.outline.polygon);
+  // 2. Effective Shield PCB Outline & Cutouts (includes closed user Edge.Cuts cutouts & custom outline mode)
+  const effOutline = resolveEffectiveOutline(store.doc).outline;
+  tracePolygon(ctx, store, effOutline.polygon);
   ctx.fillStyle = pal.shieldFill;
   ctx.fill();
-  ctx.strokeStyle = pal.shieldStroke;
-  ctx.lineWidth = isPreview ? 2.6 : 2.2;
-  ctx.stroke();
+  if (isPreview || store.layerVisibility['Edge.Cuts']) {
+    ctx.strokeStyle = pal.shieldStroke;
+    ctx.lineWidth = isPreview ? 2.6 : 2.2;
+    ctx.stroke();
+  }
 
-  for (const cut of store.doc.outline.cutouts) {
+  for (const cut of effOutline.cutouts) {
     tracePolygon(ctx, store, cut.polygon);
     ctx.fillStyle = pal.cutoutFill;
     ctx.fill();
-    ctx.strokeStyle = pal.cutoutStroke;
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash(isPreview ? [] : [5, 3]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (isPreview || store.layerVisibility['Edge.Cuts']) {
+      ctx.strokeStyle = pal.cutoutStroke;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash(isPreview ? [] : [5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   }
 
   // 2b. Copper Pours & Routed Traces / Vias
@@ -492,15 +355,23 @@ export function renderShieldCanvas2D(
     });
   }
 
-  // 5. Overlays (Ratsnest, Live Route, A* Assist, Silkscreen Graphics & DRC Markers)
+  // 5. Overlays (Ratsnest, Live Route, A* Assist, Generic 5-Layer Graphics & DRC Markers)
   if (!isPreview) {
     drawRatsnest(ctx, store, ovPal);
     drawLiveRouteAndAStar(ctx, store, ovPal);
     drawDrcMarkers(ctx, store, ovPal);
   }
-  drawSilkGraphics(ctx, store, renderState.lightTheme, isPreview);
+  drawShieldGraphics2D(ctx, store, {
+    lightTheme: renderState.lightTheme,
+    isPreview,
+    draggingGraphicId: renderState.draggingGraphicId,
+    graphicDragDeltaUm: renderState.graphicDragDeltaUm
+  });
+  if (!isPreview) {
+    drawActiveDrawDraft2D(ctx, store, renderState.drawDraft ?? null, renderState.lightTheme);
+  }
 
-  // 5b. Interactive Board Edge & Corner Resize Handles (in Place phase)
+  // 5b. Interactive Board Edge & Corner Resize Handles (in Place phase) + v1b Tool Overlays
   drawOutlineResizeHandles(
     ctx,
     store,
@@ -508,6 +379,13 @@ export function renderShieldCanvas2D(
     renderState.hoveredOutlineHandle ?? null,
     renderState.lightTheme
   );
+  drawShieldToolOverlays(ctx, store, {
+    lightTheme: renderState.lightTheme,
+    isPreview,
+    groupBoxUm: renderState.groupBoxUm,
+    groupDragDeltaUm: renderState.groupDragDeltaUm,
+    activeRulerUm: renderState.activeRulerUm
+  });
 
   // 6. Placement ghost preview
   if (store.placingFootprintId && renderState.ghostWorldUm) {

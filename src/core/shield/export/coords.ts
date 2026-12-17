@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared Cartesian Manufacturing Coordinate Frame (Bottom-Left First-Quadrant Origin) & Minimal Stroke Font
 import type { IntUm, PointUm, ShieldDocument } from '../../../types';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { getOutlineBoundsUm, type RectBoundsUm } from '../model';
 
 export interface FabFrame {
@@ -13,7 +14,8 @@ export interface FabFrame {
 }
 
 export function createFabFrame(doc: ShieldDocument): FabFrame {
-  const bounds = getOutlineBoundsUm(doc.outline.polygon);
+  const eff = resolveEffectiveOutline(doc).outline;
+  const bounds = getOutlineBoundsUm(eff.polygon);
   const widthUm = Math.max(1000, bounds.maxX - bounds.minX);
   const heightUm = Math.max(1000, bounds.maxY - bounds.minY);
   return {

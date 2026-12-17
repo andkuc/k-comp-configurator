@@ -12,12 +12,12 @@ import type {
   ShieldDocument
 } from '../../../../types';
 import {
-  buildQrSilkscreenRectsUm,
   getFootprintDef,
   transformLocalToWorldUm,
   type ComputedCopperPourReport
 } from '../../../../core/shield';
 import { fetchSvgAssetText } from '../../../../core/state';
+import { drawLayerGraphicsToTexture } from '../graphics-renderer';
 
 export interface LayerBoundsMm {
   readonly minX: number;
@@ -125,6 +125,9 @@ function renderShieldSideCanvas(
   }
   ctx.restore();
 
+  // 3b. Free copper graphics on this layer (lighter emerald copper relief under soldermask)
+  drawLayerGraphicsToTexture(ctx, doc, copperLayer, toX, toY, scaleUm, '#1f8a58');
+
   // 4. Vias (ENIG gold annular ring + dark drill)
   for (const via of doc.vias) {
     const vx = toX(via.xUm);
@@ -221,23 +224,8 @@ function renderShieldSideCanvas(
     }
   }
 
-  // 6. Custom silkscreen text & QR codes
-  for (const g of doc.graphics) {
-    if (g.layer !== silkLayer) continue;
-    if (g.kind === 'qr-project' && g.text) {
-      const qr = buildQrSilkscreenRectsUm(g.text, g.xUm, g.yUm, g.sizeUm ?? 9000);
-      ctx.fillStyle = '#f8fafc';
-      for (const rc of qr.rects) {
-        ctx.fillRect(toX(rc.xUm), toY(rc.yUm), Math.max(1, rc.widthUm * scaleUm), Math.max(1, rc.heightUm * scaleUm));
-      }
-    } else if (g.kind === 'text' && g.text) {
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = `700 ${Math.max(12, Math.round((g.heightUm ?? 1500) * scaleUm))}px ui-monospace, Consolas, monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(g.text, toX(g.xUm), toY(g.yUm));
-    }
-  }
+  // 6. Custom 5-layer silkscreen graphics (wire, arc, circle, polygon, vector stroke text, SVG logos & QR)
+  drawLayerGraphicsToTexture(ctx, doc, silkLayer, toX, toY, scaleUm, '#f8fafc');
 
   return canvas;
 }

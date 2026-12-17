@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Calibrated 1:1 Paper Test-Fit Template Exporter (Decision 7A, Exact mm, Inkscape-Safe, Zero <filter>)
 import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
+import { flattenGraphicItem } from '../graphics-geom';
 import { getPartCourtyardBoundsUm, mmToUm } from '../model';
 import { resolveAllPads } from '../routing/geom';
 import { createFabFrame } from './coords';
@@ -81,14 +83,32 @@ export function generateShieldPaperTemplateSvg(
     }
   }
 
-  // 4. Shield cutting outline & cutouts
-  const outlinePoly = `<polygon points="${mapPolyPoints(doc.outline.polygon, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.35"/>`;
-  const cutoutPolys = doc.outline.cutouts
+  // 4. Shield cutting outline & cutouts (including closed user Edge.Cuts loops)
+  const eff = resolveEffectiveOutline(doc);
+  const outlinePoly = `<polygon points="${mapPolyPoints(eff.outline.polygon, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.35"/>`;
+  const cutoutPolys = eff.outline.cutouts
     .map(
       (c) =>
         `<polygon points="${mapPolyPoints(c.polygon, offX, offY)}" fill="none" stroke="#b45309" stroke-width="0.30" stroke-dasharray="2.2,1.2"/>`
     )
     .join('\n    ');
+
+  // 4b. Top silkscreen custom graphics (text, wires, arcs, circles, polygons, SVG logos)
+  const silkElems: string[] = [];
+  for (const g of doc.graphics) {
+    if (g.layer !== 'F.SilkS') continue;
+    const flat = flattenGraphicItem(g);
+    for (const seg of flat.segments) {
+      silkElems.push(
+        `<line x1="${mapX(seg.x1Um).toFixed(3)}" y1="${mapY(seg.y1Um).toFixed(3)}" x2="${mapX(seg.x2Um).toFixed(3)}" y2="${mapY(seg.y2Um).toFixed(3)}" stroke="#1e293b" stroke-width="${Math.max(0.12, seg.widthUm / 1000).toFixed(3)}" stroke-linecap="round"/>`
+      );
+    }
+    for (const poly of flat.filledPolygons) {
+      if (poly.length >= 3) {
+        silkElems.push(`<polygon points="${mapPolyPoints(poly, offX, offY)}" fill="#1e293b" stroke="none"/>`);
+      }
+    }
+  }
 
   // 5. Locked header & mounting-hole precision drill crosshairs
   const pads = resolveAllPads(doc);
@@ -154,6 +174,9 @@ export function generateShieldPaperTemplateSvg(
   <g id="layer-shield-cut">
     ${outlinePoly}
     ${cutoutPolys}
+  </g>
+  <g id="layer-silkscreen">
+    ${silkElems.join('\n    ')}
   </g>
   <g id="layer-parts">
     ${partOutlines.join('\n    ')}

@@ -32,6 +32,8 @@ import {
   type ShieldCommand
 } from '../../../core/shield';
 
+import type { ShieldToolId } from './tool-registry';
+
 export interface ActiveRouteDraft {
   netId: string;
   netLabel: string;
@@ -61,7 +63,11 @@ export interface RouteSessionHost {
   gridUm: IntUm;
   activeLayer: CopperLayerId;
   kneeMode: KneeMode;
-  toolMode: 'select' | 'route' | 'via';
+  routeWidthUm: IntUm | null;
+  viaNetId: string | null;
+  viaDrillUm: IntUm | null;
+  viaDiameterUm: IntUm | null;
+  toolMode: ShieldToolId;
   viewMode: '2d' | '3d' | 'stackup';
   routeDraft: ActiveRouteDraft | null;
   astarPreview: AStarPreviewState | null;
@@ -115,7 +121,7 @@ export function startOrAdvanceDraftRoute(host: RouteSessionHost, rawXUm: IntUm, 
       cursorXUm: snap.xUm,
       cursorYUm: snap.yUm,
       layer: host.activeLayer,
-      widthUm: getDefaultTraceWidthForNet(host.doc, snap.netId),
+      widthUm: host.routeWidthUm ?? getDefaultTraceWidthForNet(host.doc, snap.netId),
       previewSegments: [],
       clearance: null
     };
@@ -177,12 +183,22 @@ export function startOrAdvanceDraftRoute(host: RouteSessionHost, rawXUm: IntUm, 
   return true;
 }
 
+function buildConfiguredVia(host: RouteSessionHost, netId: string, xUm: IntUm, yUm: IntUm): ShieldVia {
+  const base = createRuleVia(host.doc!, netId, xUm, yUm);
+  const drillUm = host.viaDrillUm !== null ? Math.max(150, Math.round(host.viaDrillUm)) : base.drillUm;
+  const diameterUm =
+    host.viaDiameterUm !== null
+      ? Math.max(drillUm + 150, Math.round(host.viaDiameterUm))
+      : Math.max(base.diameterUm, drillUm + 2 * host.doc!.rules.minAnnularRingUm);
+  return { ...base, drillUm, diameterUm };
+}
+
 export function performViaAndLayerFlip(host: RouteSessionHost, rawXUm?: IntUm, rawYUm?: IntUm): boolean {
   if (!host.doc) return false;
   if (host.routeDraft) {
     const vx = host.routeDraft.cursorXUm;
     const vy = host.routeDraft.cursorYUm;
-    const via = createRuleVia(host.doc, host.routeDraft.netId, vx, vy);
+    const via = buildConfiguredVia(host, host.routeDraft.netId, vx, vy);
     host.execute(cmdAddRoute(host.routeDraft.previewSegments, [via], `Via + Layer Flip (${host.routeDraft.netLabel})`));
     host.activeLayer = host.routeDraft.layer === 'F.Cu' ? 'B.Cu' : 'F.Cu';
     host.routeDraft = {
@@ -199,8 +215,8 @@ export function performViaAndLayerFlip(host: RouteSessionHost, rawXUm?: IntUm, r
   }
   if (rawXUm !== undefined && rawYUm !== undefined && host.toolMode === 'via') {
     const snap = snapRouteTarget(host.doc, rawXUm, rawYUm, host.gridUm, host.activeLayer, null, 1200, host.cachedPads);
-    const netId = snap.netId || 'NET_GND';
-    const via = createRuleVia(host.doc, netId, snap.xUm, snap.yUm);
+    const netId = host.viaNetId || snap.netId || 'NET_GND';
+    const via = buildConfiguredVia(host, netId, snap.xUm, snap.yUm);
     host.execute(cmdAddRoute([], [via], `Place Via (${netId})`));
   }
   host.activeLayer = host.activeLayer === 'F.Cu' ? 'B.Cu' : 'F.Cu';

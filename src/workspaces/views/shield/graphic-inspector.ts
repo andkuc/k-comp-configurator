@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Selected Graphic Item Property Card for the Shield PCB Right Inspector
+import type { ShieldLayerId } from '../../../types';
+import { formatShieldCoordValue, umToUnit, unitToUm } from '../../../core/shield';
+import { escapeHtml } from '../../../core/state';
+import type { WorkspaceContext } from '../../types';
+import type { ShieldSessionStore } from './session-store';
+import type { ShieldSkillCapabilities } from './skill-capabilities';
+
+export function renderSelectedGraphicCardHtml(
+  store: ShieldSessionStore,
+  caps: ShieldSkillCapabilities,
+  t: WorkspaceContext['t']
+): string {
+  const g = store.getSelectedGraphic();
+  if (!g) return '';
+  const unit = caps.allowMilUnit ? store.gridConfig.unit : 'mm';
+  const dec = unit === 'mil' ? 1 : 2;
+  const layerOpts = caps.availableLayers
+    .filter((l) => (l !== 'F.Cu' && l !== 'B.Cu') || caps.allowFreeCopperLayers || g.layer === l)
+    .map((l) => `<option value="${l}" ${l === g.layer ? 'selected' : ''}>${l}</option>`)
+    .join('');
+
+  const textField =
+    g.kind === 'text'
+      ? `<label class="shield-field"><span>${escapeHtml(t('shield.toolText'))}</span>
+           <input type="text" class="shield-silk-input" maxlength="48" value="${escapeHtml(g.text || '')}" data-gfx-text/>
+         </label>
+         <label class="shield-field"><span>H (${unit})</span>
+           <input type="number" class="shield-silk-input" min="0.4" max="200" step="${unit === 'mil' ? '5' : '0.1'}" value="${Number(umToUnit(g.heightUm ?? 1400, unit).toFixed(dec))}" data-gfx-height/>
+         </label>`
+      : '';
+
+  const fillToggle =
+    (g.kind === 'circle' || g.kind === 'polygon') && g.layer !== 'Edge.Cuts'
+      ? `<label class="shield-chk"><input type="checkbox" data-gfx-filled ${g.filled ? 'checked' : ''}/> ${escapeHtml(t('shield.drawFilled'))}</label>`
+      : '';
+
+  const strokeField =
+    g.kind !== 'qr-project'
+      ? `<label class="shield-field"><span>${escapeHtml(t('shield.optWidthShort'))} (${unit})</span>
+           <input type="number" class="shield-silk-input" min="0.08" max="200" step="${unit === 'mil' ? '1' : '0.05'}" value="${Number(umToUnit(g.strokeWidthUm ?? 200, unit).toFixed(dec))}" data-gfx-stroke/>
+         </label>`
+      : '';
+
+  return `
+    <div class="shield-prop-card" data-selected-graphic-card>
+      <div class="shield-prop-head">
+        <strong>${escapeHtml(g.label || g.kind.toUpperCase())}</strong>
+        <span class="shield-badge">${escapeHtml(g.layer)}</span>
+      </div>
+      <label class="shield-field">
+        <span>${escapeHtml(t('shield.drawLayerShort'))}</span>
+        <select class="shield-select shield-select-full" data-gfx-layer>${layerOpts}</select>
+      </label>
+      ${textField}
+      ${strokeField}
+      ${fillToggle}
+      <div class="shield-prop-coords">
+        <span>X: ${formatShieldCoordValue(g.xUm, unit)} ${unit}</span>
+        <span>Y: ${formatShieldCoordValue(g.yUm, unit)} ${unit}</span>
+        <span>${g.rotationDeg ?? 0}°</span>
+      </div>
+      <div class="shield-prop-actions">
+        <button type="button" class="btn btn-xs" data-gfx-act="rotate">↻ 90° (R)</button>
+        <button type="button" class="btn btn-xs" data-gfx-act="flip">⇅ Top/Bot (F)</button>
+        <button type="button" class="btn btn-xs btn-danger" data-gfx-act="delete">✕</button>
+      </div>
+    </div>`;
+}
+
+export function bindSelectedGraphicCardEvents(
+  host: HTMLElement,
+  store: ShieldSessionStore,
+  onChanged: () => void
+): void {
+  const card = host.querySelector<HTMLElement>('[data-selected-graphic-card]');
+  const g = store.getSelectedGraphic();
+  if (!card || !g) return;
+  const unit = store.gridConfig.unit;
+
+  card.querySelector<HTMLSelectElement>('[data-gfx-layer]')?.addEventListener('change', (ev) => {
+    const nextLayer = (ev.currentTarget as HTMLSelectElement).value as ShieldLayerId;
+    const isBot = nextLayer === 'B.SilkS' || nextLayer === 'B.Cu';
+    store.updateGraphic(g.id, {
+      layer: nextLayer,
+      ...(g.kind === 'text' || g.kind === 'svg-vector' ? { mirror: isBot } : {}),
+      ...(nextLayer === 'Edge.Cuts' ? { filled: false } : {})
+    });
+    onChanged();
+  });
+  card.querySelector<HTMLInputElement>('[data-gfx-text]')?.addEventListener('change', (ev) => {
+    const val = (ev.currentTarget as HTMLInputElement).value.trim();
+    if (val) {
+      store.updateGraphic(g.id, { text: val.slice(0, 48) });
+      onChanged();
+    }
+  });
+  card.querySelector<HTMLInputElement>('[data-gfx-height]')?.addEventListener('change', (ev) => {
+    const v = Number((ev.currentTarget as HTMLInputElement).value);
+    if (Number.isFinite(v) && v > 0) {
+      store.updateGraphic(g.id, { heightUm: Math.max(400, unitToUm(v, unit)) });
+      onChanged();
+    }
+  });
+  card.querySelector<HTMLInputElement>('[data-gfx-stroke]')?.addEventListener('change', (ev) => {
+    const v = Number((ev.currentTarget as HTMLInputElement).value);
+    if (Number.isFinite(v) && v > 0) {
+      store.updateGraphic(g.id, { strokeWidthUm: Math.max(80, unitToUm(v, unit)) });
+      onChanged();
+    }
+  });
+  card.querySelector<HTMLInputElement>('[data-gfx-filled]')?.addEventListener('change', (ev) => {
+    store.updateGraphic(g.id, { filled: (ev.currentTarget as HTMLInputElement).checked });
+    onChanged();
+  });
+  card.querySelectorAll<HTMLElement>('[data-gfx-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const a = btn.dataset.gfxAct;
+      if (a === 'rotate') store.rotateGraphic(g.id, store.rotateStepDeg);
+      else if (a === 'flip') store.flipGraphic(g.id);
+      else if (a === 'delete') store.deleteGraphic(g.id);
+      onChanged();
+    });
+  });
+}

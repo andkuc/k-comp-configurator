@@ -24,13 +24,15 @@ export interface FeatureSettings {
   powerRailSwitch: boolean;
   i2cAddressSwitch: boolean;
   advancedWireTools: boolean;
+  discreteCircuits: boolean;
   /** Code & Reference */
   codeBlocks: boolean;
   apiBrowser: boolean;
   codeProfiles: boolean;
-  /** Device & Telemetry */
+  /** Device & Workspaces */
   deviceWorkspace: boolean;
   plotterFft: boolean;
+  shieldWorkspace: boolean;
   /** Preview Workspaces */
   previewWorkspaces: boolean;
 }
@@ -66,11 +68,13 @@ export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSe
     powerRailSwitch: false,
     i2cAddressSwitch: false,
     advancedWireTools: false,
+    discreteCircuits: false,
     codeBlocks: true,
     apiBrowser: true,
     codeProfiles: false,
     deviceWorkspace: true,
     plotterFft: false,
+    shieldWorkspace: false,
     previewWorkspaces: false
   },
   intermediate: {
@@ -78,11 +82,13 @@ export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSe
     powerRailSwitch: false,
     i2cAddressSwitch: true,
     advancedWireTools: true,
+    discreteCircuits: false,
     codeBlocks: true,
     apiBrowser: true,
     codeProfiles: false,
     deviceWorkspace: true,
     plotterFft: false,
+    shieldWorkspace: true,
     previewWorkspaces: false
   },
   professional: {
@@ -90,11 +96,13 @@ export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSe
     powerRailSwitch: true,
     i2cAddressSwitch: true,
     advancedWireTools: true,
+    discreteCircuits: true,
     codeBlocks: true,
     apiBrowser: true,
     codeProfiles: true,
     deviceWorkspace: true,
     plotterFft: true,
+    shieldWorkspace: true,
     previewWorkspaces: true
   }
 };
@@ -104,11 +112,13 @@ export const FEATURE_KEYS: ReadonlyArray<FeatureKey> = [
   'powerRailSwitch',
   'i2cAddressSwitch',
   'advancedWireTools',
+  'discreteCircuits',
   'codeBlocks',
   'apiBrowser',
   'codeProfiles',
   'deviceWorkspace',
   'plotterFft',
+  'shieldWorkspace',
   'previewWorkspaces'
 ];
 

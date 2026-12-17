@@ -10,9 +10,13 @@ import type {
   MetricThreadSize,
   MountingSide,
   PlacedShieldPart,
+  PointUm,
   ShieldCopperZone,
   ShieldDocument,
+  ShieldGraphicItem,
+  ShieldLayerId,
   ShieldModuleMountMode,
+  ShieldOutlineMode,
   ShieldOutlineRectUm,
   ShieldStandoffParams,
   ShieldTraceSegment,
@@ -23,8 +27,11 @@ import {
   type ShieldSyncSummary
 } from '../../../core/circuit';
 import {
+  DEFAULT_SHIELD_LAYER_VISIBILITY,
+  EMPTY_GROUP_SELECTION,
   ShieldCommandStack,
   UniformSpatialGrid,
+  applyLayerVisibilityPreset,
   boardSupportsShield,
   buildMechanicalAssemblyIR,
   cmdAddRoute,
@@ -35,76 +42,57 @@ import {
   cmdDeleteVia,
   cmdFlipPartSide,
   cmdMovePart,
-  cmdPlacePart,
   cmdRotatePart,
-  cmdUpdatePartProps,
   computeShieldCopperPours,
-  createPlacedPart,
-  distPointsUm,
   getDesignRulesPreset,
+  getEffectiveGridStepUm,
   getFootprintDef,
-  getOutlineBoundsUm,
   getPartCourtyardBoundsUm,
-  mmToUm,
-  pointToSegmentDistUm,
+  isGroupSelectionEmpty,
+  normalizeGridConfig,
   rebuildShieldOutlineFromRect,
   resolveAllPads,
   runShieldPreflightCheck,
-  snapUm,
   type ComputedCopperPourReport,
   type KneeMode,
   type PreflightCoachReport,
   type ResolvedPad,
   type ShieldCoachQuickFix,
-  type ShieldCommand
+  type ShieldCommand,
+  type ShieldGridConfig,
+  type ShieldGroupSelection,
+  type ShieldLayerPresetId,
+  type ShieldLayerVisibility
 } from '../../../core/shield';
 import { CATALOG } from '../../../catalog';
 import { state } from '../../../core/state';
 import { scheduleAutoSave } from '../../../core/persistence';
 import { appBus } from '../../../store/bus';
+import * as act from './session-actions';
+import * as gfx from './session-graphics';
+import * as rt from './session-routing';
+import * as tls from './session-tools';
 import {
-  addSilkscreenTextAction,
-  applyCustomOutlineAction,
-  changeModuleBridgeModeAction,
-  changeMountingHoleDiameterAction,
-  changeMountingHoleThreadAction,
-  changePartPackageAction,
-  compactOutlineToPartsAction,
-  equipAllBoardHolesAction,
-  equipHoleWithStandoffAction,
-  fitOutlineToBaseboardAction,
-  placePartWithSnapAction,
-  removeStandoffFromHoleAction,
-  toggleAutoCutoutAction,
-  toggleCutoutZoneAction,
-  toggleSilkscreenQrAction,
-  updateJumperAction,
-  updateStandoffAction
-} from './session-actions';
-import {
-  applyCoachQuickFixAction,
-  performViaAndLayerFlip,
-  runAStarAssistAction,
-  startOrAdvanceDraftRoute,
-  toggleGndPourAction,
-  updateDraftCursor,
-  updateGndPourOptionAction,
-  type AStarPreviewState,
-  type ActiveRouteDraft
-} from './session-routing';
+  computeFitViewport,
+  hitTestCopperInDoc,
+  hitTestPadInList,
+  loadPersistedGridConfig,
+  savePersistedGridConfig,
+  screenToWorldUm,
+  worldToScreenPx,
+  type ShieldViewport
+} from './session-viewport';
+import type { ShieldPhase, ShieldToolId } from './tool-registry';
 
-export type { AStarPreviewState, ActiveRouteDraft };
-export type ShieldPhase = 'place' | 'route' | 'check' | 'fabricate';
+export type AStarPreviewState = rt.AStarPreviewState;
+export type ActiveRouteDraft = rt.ActiveRouteDraft;
+export type ShieldRipupMode = tls.ShieldRipupMode;
+export type { ShieldPhase, ShieldToolId, ShieldViewport };
 export type ShieldViewMode = '2d' | '3d' | 'stackup';
 export type ShieldCanvasStyle = 'cad' | 'preview';
 export type StackupAxis = 'front' | 'side';
-export type ShieldToolMode = 'select' | 'route' | 'via';
-
-export interface ShieldViewport {
-  panXUm: number;
-  panYUm: number;
-  pxPerMm: number;
-}
+export type ShieldToolMode = ShieldToolId;
+export type ShieldPopoverId = 'none' | 'grid' | 'layers';
 
 export class ShieldSessionStore {
   doc: ShieldDocument | null = null;
@@ -118,10 +106,27 @@ export class ShieldSessionStore {
   readonly gridIndex = new UniformSpatialGrid<PlacedShieldPart>(2540);
 
   viewport: ShieldViewport = { panXUm: 0, panYUm: 0, pxPerMm: 6 };
-  gridUm: IntUm = 2540;
+  gridConfig: ShieldGridConfig = loadPersistedGridConfig();
+  altGridActive = false;
+  layerVisibility: ShieldLayerVisibility = { ...DEFAULT_SHIELD_LAYER_VISIBILITY };
+  dimInactiveLayers = true;
+  bomPanelOpen = true;
+  openPopover: ShieldPopoverId = 'none';
   selectedPartId: string | null = null;
   selectedTraceId: string | null = null;
   selectedViaId: string | null = null;
+  selectedGraphicId: string | null = null;
+  drawConfig: gfx.ShieldDrawToolConfig = gfx.createDefaultDrawConfig();
+  groupSelection: ShieldGroupSelection = EMPTY_GROUP_SELECTION;
+  ripupMode: ShieldRipupMode = 'segment';
+  rotateStepDeg = 90;
+  routeWidthUm: IntUm | null = null;
+  viaNetId: string | null = null;
+  viaDrillUm: IntUm | null = null;
+  viaDiameterUm: IntUm | null = null;
+  rulerMode: 'measure' | 'mark' = 'measure';
+  markOriginUm: PointUm | null = null;
+  lastRuler: { readonly x1Um: IntUm; readonly y1Um: IntUm; readonly x2Um: IntUm; readonly y2Um: IntUm } | null = null;
   focusedIssueId: string | null = null;
   hoveredPartId: string | null = null;
   hoveredPad: ResolvedPad | null = null;
@@ -192,9 +197,21 @@ export class ShieldSessionStore {
     this.rebuildDerived();
   }
 
+  get gridUm(): IntUm { return getEffectiveGridStepUm(this.gridConfig, this.altGridActive); }
+  set gridUm(nextUm: IntUm) { this.updateGridConfig({ sizeUm: nextUm }); }
+  updateGridConfig(patch: Partial<ShieldGridConfig>): void {
+    this.gridConfig = normalizeGridConfig({ ...this.gridConfig, ...patch });
+    savePersistedGridConfig(this.gridConfig);
+  }
+  setLayerVisible(layer: ShieldLayerId, visible: boolean): void { this.layerVisibility = { ...this.layerVisibility, [layer]: visible }; }
+  applyLayerPreset(preset: ShieldLayerPresetId): void { this.layerVisibility = applyLayerVisibilityPreset(preset); }
+  togglePopover(which: Exclude<ShieldPopoverId, 'none'>): void { this.openPopover = this.openPopover === which ? 'none' : which; }
+
   setPhase(next: ShieldPhase): void {
     this.phase = next;
     this.placingFootprintId = null;
+    this.openPopover = 'none';
+    this.bomPanelOpen = next === 'place';
     if (next === 'place') {
       this.toolMode = 'select';
       this.routeDraft = null;
@@ -213,24 +230,9 @@ export class ShieldSessionStore {
   }
 
   fitToCanvas(canvasWidthCss: number, canvasHeightCss: number): void {
-    if (!this.board?.mechanical || !this.doc) return;
-    const padPx = 44;
-    const ob = getOutlineBoundsUm(this.doc.outline.polygon);
-    const minX = Math.min(0, ob.minX);
-    const minY = Math.min(0, ob.minY);
-    const maxX = Math.max(mmToUm(this.board.mechanical.widthMm), ob.maxX);
-    const maxY = Math.max(mmToUm(this.board.mechanical.heightMm), ob.maxY);
-    const wMm = Math.max(20, (maxX - minX) / 1000);
-    const hMm = Math.max(20, (maxY - minY) / 1000);
-    const pxPerMm = Math.max(
-      1.5,
-      Math.min(18, Math.min(Math.max(120, canvasWidthCss - padPx * 2) / wMm, Math.max(120, canvasHeightCss - padPx * 2) / hMm))
-    );
-    this.viewport = {
-      pxPerMm,
-      panXUm: (minX + maxX) / 2 - (canvasWidthCss / 2 / pxPerMm) * 1000,
-      panYUm: (minY + maxY) / 2 - (canvasHeightCss / 2 / pxPerMm) * 1000
-    };
+    if (!this.board || !this.doc) return;
+    const next = computeFitViewport(this.board, this.doc, canvasWidthCss, canvasHeightCss);
+    if (next) this.viewport = next;
   }
 
   zoomBy(factor: number, canvasWidthCss: number, canvasHeightCss: number): void {
@@ -247,98 +249,68 @@ export class ShieldSessionStore {
     this.viewport.panYUm = yUm - (canvasHeightCss / 2 / this.viewport.pxPerMm) * 1000;
   }
 
-  screenToWorldUm(cssX: number, cssY: number): { xUm: IntUm; yUm: IntUm } {
-    return {
-      xUm: Math.round(this.viewport.panXUm + (cssX / this.viewport.pxPerMm) * 1000),
-      yUm: Math.round(this.viewport.panYUm + (cssY / this.viewport.pxPerMm) * 1000)
-    };
-  }
-
-  worldToScreenPx(xUm: IntUm, yUm: IntUm): { x: number; y: number } {
-    return {
-      x: ((xUm - this.viewport.panXUm) / 1000) * this.viewport.pxPerMm,
-      y: ((yUm - this.viewport.panYUm) / 1000) * this.viewport.pxPerMm
-    };
-  }
-
+  screenToWorldUm(cssX: number, cssY: number): { xUm: IntUm; yUm: IntUm } { return screenToWorldUm(this.viewport, cssX, cssY); }
+  worldToScreenPx(xUm: IntUm, yUm: IntUm): { x: number; y: number } { return worldToScreenPx(this.viewport, xUm, yUm); }
   hitTestPart(xUm: IntUm, yUm: IntUm): PlacedShieldPart | null {
     const hits = this.gridIndex.queryPoint(xUm, yUm, 400);
-    if (hits.length === 0) return null;
-    return (hits.find((h) => !h.item.locked) || hits[0]).item;
+    return hits.length === 0 ? null : (hits.find((h) => !h.item.locked) || hits[0]).item;
   }
-
-  hitTestPad(xUm: IntUm, yUm: IntUm): ResolvedPad | null {
-    let best: ResolvedPad | null = null;
-    let bestD = 1200;
-    for (const pad of this.cachedPads) {
-      const r = Math.max(pad.widthUm, pad.heightUm) / 2 + 300;
-      const d = distPointsUm(xUm, yUm, pad.xUm, pad.yUm);
-      if (d <= r && d < bestD) {
-        best = pad;
-        bestD = d;
-      }
-    }
-    return best;
-  }
-
+  hitTestPad(xUm: IntUm, yUm: IntUm): ResolvedPad | null { return hitTestPadInList(this.cachedPads, xUm, yUm); }
   hitTestCopper(xUm: IntUm, yUm: IntUm): { kind: 'via'; via: ShieldVia } | { kind: 'trace'; trace: ShieldTraceSegment } | null {
-    if (!this.doc) return null;
-    for (const v of this.doc.vias) {
-      if (distPointsUm(xUm, yUm, v.xUm, v.yUm) <= Math.max(600, v.diameterUm / 2 + 250)) {
-        return { kind: 'via', via: v };
-      }
-    }
-    const ordered = [...this.doc.traces].sort((a, b) => Number(b.layer === this.activeLayer) - Number(a.layer === this.activeLayer));
-    for (const tr of ordered) {
-      if (pointToSegmentDistUm(xUm, yUm, tr.x1Um, tr.y1Um, tr.x2Um, tr.y2Um) <= Math.max(450, tr.widthUm / 2 + 250)) {
-        return { kind: 'trace', trace: tr };
-      }
-    }
-    return null;
+    return this.doc ? hitTestCopperInDoc(this.doc, this.activeLayer, xUm, yUm) : null;
   }
-
+  hitTestGraphic(xUm: IntUm, yUm: IntUm): ShieldGraphicItem | null {
+    return this.doc ? gfx.hitTestGraphicInDoc(this.doc, xUm, yUm, this.layerVisibility) : null;
+  }
   getSelectedPart(): PlacedShieldPart | null {
     return this.doc && this.selectedPartId ? this.doc.parts.find((p) => p.id === this.selectedPartId) || null : null;
+  }
+  getSelectedGraphic(): ShieldGraphicItem | null {
+    return this.doc && this.selectedGraphicId ? this.doc.graphics.find((g) => g.id === this.selectedGraphicId) || null : null;
   }
 
   setToolMode(mode: ShieldToolMode): void {
     this.toolMode = mode;
     this.placingFootprintId = null;
     this.routeDraft = null;
-    if (mode !== 'select') {
+    if (mode !== 'group') this.groupSelection = EMPTY_GROUP_SELECTION;
+    if (mode !== 'select' && mode !== 'name' && mode !== 'value' && mode !== 'rotate' && mode !== 'group') {
       this.selectedPartId = null;
       this.selectedTraceId = null;
       this.selectedViaId = null;
+      this.selectedGraphicId = null;
       this.canvasStyle = 'cad';
     }
   }
 
+  setRouteWidthUm(widthUm: IntUm | null): void {
+    this.routeWidthUm = widthUm !== null && Number.isFinite(widthUm) ? Math.max(100, Math.round(widthUm)) : null;
+    if (this.routeDraft && this.doc) {
+      this.routeDraft = {
+        ...this.routeDraft,
+        widthUm: this.routeWidthUm ?? this.doc.rules.defaultTraceWidthUm
+      };
+      rt.updateDraftCursor(this, this.routeDraft.cursorXUm, this.routeDraft.cursorYUm, false);
+    }
+  }
+
   toggleKneeMode(): void {
-    this.kneeMode = this.kneeMode === 'hv-first' ? 'diag-first' : 'hv-first';
-    if (this.routeDraft) updateDraftCursor(this, this.routeDraft.cursorXUm, this.routeDraft.cursorYUm, false);
+    const order: ReadonlyArray<KneeMode> = ['hv-first', 'diag-first', 'ortho-hv', 'ortho-vh', 'free'];
+    const idx = order.indexOf(this.kneeMode);
+    this.kneeMode = order[(idx + 1) % order.length];
+    if (this.routeDraft) rt.updateDraftCursor(this, this.routeDraft.cursorXUm, this.routeDraft.cursorYUm, false);
   }
 
-  cancelDrafts(): void {
-    this.routeDraft = null;
-    this.astarPreview = null;
-    this.statusMessage = null;
+  setKneeMode(mode: KneeMode): void {
+    this.kneeMode = mode;
+    if (this.routeDraft) rt.updateDraftCursor(this, this.routeDraft.cursorXUm, this.routeDraft.cursorYUm, false);
   }
 
-  startOrAdvanceRoute(rawXUm: IntUm, rawYUm: IntUm): boolean {
-    return startOrAdvanceDraftRoute(this, rawXUm, rawYUm);
-  }
-
-  updateRouteDraftCursor(rawXUm: IntUm, rawYUm: IntUm, applySnap = true): void {
-    updateDraftCursor(this, rawXUm, rawYUm, applySnap);
-  }
-
-  dropViaAndFlipLayer(rawXUm?: IntUm, rawYUm?: IntUm): boolean {
-    return performViaAndLayerFlip(this, rawXUm, rawYUm);
-  }
-
-  runAStarAssist(airwireId?: string): boolean {
-    return runAStarAssistAction(this, airwireId);
-  }
+  cancelDrafts(): void { this.routeDraft = null; this.astarPreview = null; this.statusMessage = null; }
+  startOrAdvanceRoute(rawXUm: IntUm, rawYUm: IntUm): boolean { return rt.startOrAdvanceDraftRoute(this, rawXUm, rawYUm); }
+  updateRouteDraftCursor(rawXUm: IntUm, rawYUm: IntUm, applySnap = true): void { rt.updateDraftCursor(this, rawXUm, rawYUm, applySnap); }
+  dropViaAndFlipLayer(rawXUm?: IntUm, rawYUm?: IntUm): boolean { return rt.performViaAndLayerFlip(this, rawXUm, rawYUm); }
+  runAStarAssist(airwireId?: string): boolean { return rt.runAStarAssistAction(this, airwireId); }
 
   acceptAStarPreview(): boolean {
     if (!this.astarPreview) return false;
@@ -349,70 +321,55 @@ export class ShieldSessionStore {
     return true;
   }
 
-  toggleGndPour(layer: CopperLayerId): void {
-    toggleGndPourAction(this, layer);
-  }
-
-  updateGndPourOption(layer: CopperLayerId, patch: Partial<Pick<ShieldCopperZone, 'thermalRelief' | 'removeDeadCopper'>>): void {
-    updateGndPourOptionAction(this, layer, patch);
-  }
-
-  applyCoachFix(fix: ShieldCoachQuickFix): void {
-    applyCoachQuickFixAction(this, fix);
-  }
-
-  toggleSilkscreenQr(text: string): void {
-    toggleSilkscreenQrAction(this, text);
-  }
-
-  addSilkscreenText(labelText: string): void {
-    addSilkscreenTextAction(this, labelText);
-  }
-
-  changePartPackage(partId: string, nextFootprintId: string): void {
-    changePartPackageAction(this, partId, nextFootprintId);
-  }
-
-  changeModuleBridgeMode(partId: string, nextMode: ShieldModuleMountMode): void {
-    changeModuleBridgeModeAction(this, partId, nextMode);
-  }
-
-  changeMountingHoleThread(partId: string, thread: MetricThreadSize): void {
-    changeMountingHoleThreadAction(this, partId, thread);
-  }
-
-  changeMountingHoleDiameter(partId: string, drillMm: number): void {
-    changeMountingHoleDiameterAction(this, partId, drillMm);
-  }
-
-  updateJumper(partId: string, opts: { pitchMm?: number; netId?: string | null }): void {
-    updateJumperAction(this, partId, opts);
-  }
-
-  equipHoleWithStandoff(partId: string): void {
-    equipHoleWithStandoffAction(this, partId);
-  }
-
-  removeStandoffFromHole(partId: string): void {
-    removeStandoffFromHoleAction(this, partId);
-  }
-
-  updateStandoff(partId: string, patch: Partial<ShieldStandoffParams>, side?: MountingSide): void {
-    updateStandoffAction(this, partId, patch, side);
-  }
-
-  equipAllBoardHoles(): void { equipAllBoardHolesAction(this); }
+  toggleGndPour(layer: CopperLayerId): void { rt.toggleGndPourAction(this, layer); }
+  updateGndPourOption(layer: CopperLayerId, patch: Partial<Pick<ShieldCopperZone, 'thermalRelief' | 'removeDeadCopper'>>): void { rt.updateGndPourOptionAction(this, layer, patch); }
+  applyCoachFix(fix: ShieldCoachQuickFix): void { rt.applyCoachQuickFixAction(this, fix); }
+  toggleSilkscreenQr(text: string): void { act.toggleSilkscreenQrAction(this, text); }
+  addSilkscreenText(labelText: string): void { act.addSilkscreenTextAction(this, labelText); }
+  changePartPackage(partId: string, nextFootprintId: string): void { act.changePartPackageAction(this, partId, nextFootprintId); }
+  changeModuleBridgeMode(partId: string, nextMode: ShieldModuleMountMode): void { act.changeModuleBridgeModeAction(this, partId, nextMode); }
+  changeMountingHoleThread(partId: string, thread: MetricThreadSize): void { act.changeMountingHoleThreadAction(this, partId, thread); }
+  changeMountingHoleDiameter(partId: string, drillMm: number): void { act.changeMountingHoleDiameterAction(this, partId, drillMm); }
+  updateJumper(partId: string, opts: { pitchMm?: number; netId?: string | null }): void { act.updateJumperAction(this, partId, opts); }
+  equipHoleWithStandoff(partId: string): void { act.equipHoleWithStandoffAction(this, partId); }
+  removeStandoffFromHole(partId: string): void { act.removeStandoffFromHoleAction(this, partId); }
+  updateStandoff(partId: string, patch: Partial<ShieldStandoffParams>, side?: MountingSide): void { act.updateStandoffAction(this, partId, patch, side); }
+  equipAllBoardHoles(): void { act.equipAllBoardHolesAction(this); }
   applyOutlineRect(nextRect: ShieldOutlineRectUm, prevDoc?: ShieldDocument, cornerRadiusUm?: IntUm): void {
-    applyCustomOutlineAction(this, nextRect, { ...(prevDoc ? { prevDocOverride: prevDoc } : {}), ...(cornerRadiusUm !== undefined ? { cornerRadiusUm } : {}) });
+    act.applyCustomOutlineAction(this, nextRect, { ...(prevDoc ? { prevDocOverride: prevDoc } : {}), ...(cornerRadiusUm !== undefined ? { cornerRadiusUm } : {}) });
   }
   previewOutlineRect(origDoc: ShieldDocument, nextRect: ShieldOutlineRectUm): void {
-    if (!this.board) return;
-    this.doc = rebuildShieldOutlineFromRect(origDoc, this.board, nextRect);
+    if (this.board) this.doc = rebuildShieldOutlineFromRect(origDoc, this.board, nextRect);
   }
-  toggleCutoutZone(zoneId: string): void { toggleCutoutZoneAction(this, zoneId); }
-  toggleAutoCutout(enabled: boolean): void { toggleAutoCutoutAction(this, enabled); }
-  fitOutlineToBaseboard(): void { fitOutlineToBaseboardAction(this); }
-  compactOutlineToParts(): void { compactOutlineToPartsAction(this); }
+  toggleCutoutZone(zoneId: string): void { act.toggleCutoutZoneAction(this, zoneId); }
+  toggleAutoCutout(enabled: boolean): void { act.toggleAutoCutoutAction(this, enabled); }
+  fitOutlineToBaseboard(): void { act.fitOutlineToBaseboardAction(this); }
+  compactOutlineToParts(): void { act.compactOutlineToPartsAction(this); }
+
+  ripupAtPoint(xUm: IntUm, yUm: IntUm, overrideMode?: ShieldRipupMode): boolean { return tls.ripupAtPointAction(this, xUm, yUm, overrideMode); }
+  ripupAll(): boolean { return tls.ripupAllAction(this); }
+  repourAllZones(): boolean { return tls.repourAllZonesAction(this); }
+  selectGroupRect(x1Um: IntUm, y1Um: IntUm, x2Um: IntUm, y2Um: IntUm, toggle = false): ShieldGroupSelection { return tls.selectGroupRectAction(this, x1Um, y1Um, x2Um, y2Um, toggle); }
+  clearGroupSelection(): void { this.groupSelection = EMPTY_GROUP_SELECTION; }
+  moveGroup(dxUm: IntUm, dyUm: IntUm): boolean { return tls.moveGroupAction(this, dxUm, dyUm); }
+  rotateGroup(deltaDeg = 90): boolean { return tls.rotateGroupAction(this, deltaDeg); }
+  flipGroup(): boolean { return tls.flipGroupAction(this); }
+  deleteGroup(): boolean { return tls.deleteGroupAction(this); }
+  ripupGroupCopper(): boolean { return tls.ripupGroupCopperAction(this); }
+  setPartCoords(partId: string, xUm: IntUm, yUm: IntUm): boolean { return tls.setPartCoordsAction(this, partId, xUm, yUm); }
+  updatePartMeta(partId: string, patch: { readonly refDes?: string; readonly valueLabel?: string }): boolean { return tls.updatePartMetaBidirectionalAction(this, partId, patch); }
+  commitPolygonTool(points: ReadonlyArray<PointUm>): ShieldCopperZone | ShieldGraphicItem | null { return gfx.commitPolygonToolAction(this, points); }
+  commitWireTool(points: ReadonlyArray<PointUm>, closed = false): ShieldGraphicItem | null { return gfx.commitWireToolAction(this, points, closed); }
+  commitArcTool(p: { cxUm: IntUm; cyUm: IntUm; radiusUm: IntUm; startAngleDeg: number; endAngleDeg: number; ccw: boolean }): ShieldGraphicItem | null { return gfx.commitArcToolAction(this, p); }
+  commitCircleTool(cxUm: IntUm, cyUm: IntUm, radiusUm: IntUm): ShieldGraphicItem | null { return gfx.commitCircleToolAction(this, cxUm, cyUm, radiusUm); }
+  commitTextTool(xUm: IntUm, yUm: IntUm): ShieldGraphicItem | null { return gfx.commitTextToolAction(this, xUm, yUm); }
+  commitSvgTool(xUm: IntUm, yUm: IntUm): ShieldGraphicItem | null { return gfx.commitSvgToolAction(this, xUm, yUm); }
+  moveGraphic(id: string, dxUm: IntUm, dyUm: IntUm): boolean { return gfx.moveGraphicAction(this, id, dxUm, dyUm); }
+  rotateGraphic(id: string, deltaDeg = 90): boolean { return gfx.rotateGraphicAction(this, id, deltaDeg); }
+  flipGraphic(id: string): boolean { return gfx.flipGraphicAction(this, id); }
+  updateGraphic(id: string, patch: Partial<ShieldGraphicItem>): boolean { return gfx.updateGraphicAction(this, id, patch); }
+  deleteGraphic(id: string): boolean { return gfx.deleteGraphicAction(this, id); }
+  switchOutlineMode(nextMode: ShieldOutlineMode): boolean { return gfx.switchOutlineModeAction(this, nextMode); }
 
   execute(cmd: ShieldCommand): void {
     if (!this.doc) return;
@@ -422,7 +379,7 @@ export class ShieldSessionStore {
   }
 
   placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm, rotationDeg = 0): PlacedShieldPart | null {
-    const part = placePartWithSnapAction(this, footprintId, rawXUm, rawYUm, this.gridUm, this.activeSide, rotationDeg);
+    const part = act.placePartWithSnapAction(this, footprintId, rawXUm, rawYUm, this.gridUm, this.activeSide, rotationDeg);
     if (part) this.selectedPartId = part.id;
     return part;
   }
@@ -437,22 +394,43 @@ export class ShieldSessionStore {
   }
 
   rotateSelected(deltaDeg = 90): void {
+    if (this.selectedGraphicId) {
+      this.rotateGraphic(this.selectedGraphicId, deltaDeg);
+      return;
+    }
     const part = this.getSelectedPart();
     if (part && !part.locked) this.execute(cmdRotatePart(part.id, part.rotationDeg, part.rotationDeg + deltaDeg));
   }
 
   flipSelectedSide(): void {
+    if (this.selectedGraphicId) {
+      this.flipGraphic(this.selectedGraphicId);
+      return;
+    }
     const part = this.getSelectedPart();
     if (part && !part.locked) this.execute(cmdFlipPartSide(part.id, part.side, part.side === 'top' ? 'bottom' : 'top'));
   }
 
   updateSelectedProps(next: Partial<Pick<PlacedShieldPart, 'refDes' | 'valueLabel'>>): void {
+    if (this.selectedGraphicId) {
+      if (next.valueLabel !== undefined) {
+        const g = this.getSelectedGraphic();
+        if (g?.kind === 'text' && next.valueLabel.trim()) {
+          this.updateGraphic(g.id, { text: next.valueLabel.trim().slice(0, 48) });
+        }
+      }
+      return;
+    }
     const part = this.getSelectedPart();
-    if (part) this.execute(cmdUpdatePartProps(part.id, { refDes: part.refDes, valueLabel: part.valueLabel }, next));
+    if (part) this.updatePartMeta(part.id, next);
   }
 
   deleteSelected(): void {
     if (!this.doc) return;
+    if (!isGroupSelectionEmpty(this.groupSelection)) {
+      this.deleteGroup();
+      return;
+    }
     if (this.selectedTraceId) {
       const tr = this.doc.traces.find((t) => t.id === this.selectedTraceId);
       if (tr) this.execute(cmdDeleteTrace(tr));
@@ -463,6 +441,10 @@ export class ShieldSessionStore {
       const v = this.doc.vias.find((x) => x.id === this.selectedViaId);
       if (v) this.execute(cmdDeleteVia(v));
       this.selectedViaId = null;
+      return;
+    }
+    if (this.selectedGraphicId) {
+      this.deleteGraphic(this.selectedGraphicId);
       return;
     }
     const part = this.getSelectedPart();
@@ -494,6 +476,7 @@ export class ShieldSessionStore {
     if (this.selectedPartId && !this.doc.parts.some((p) => p.id === this.selectedPartId)) this.selectedPartId = null;
     if (this.selectedTraceId && !this.doc.traces.some((t) => t.id === this.selectedTraceId)) this.selectedTraceId = null;
     if (this.selectedViaId && !this.doc.vias.some((v) => v.id === this.selectedViaId)) this.selectedViaId = null;
+    if (this.selectedGraphicId && !this.doc.graphics.some((g) => g.id === this.selectedGraphicId)) this.selectedGraphicId = null;
     this.rebuildDerived();
     this.commitToGlobalState(true);
     return true;

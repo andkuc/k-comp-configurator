@@ -570,25 +570,32 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(settingsStore.getFeature('powerRailSwitch')).toBe(true);
     expect(settingsStore.getFeature('i2cAddressSwitch')).toBe(true);
     expect(settingsStore.getFeature('plotterFft')).toBe(true);
+    expect(settingsStore.getFeature('shieldWorkspace')).toBe(true);
+    expect(settingsStore.getFeature('discreteCircuits')).toBe(true);
     expect(settingsStore.getFeature('previewWorkspaces')).toBe(true);
     expect(settingsStore.getFeature('codeProfiles')).toBe(true);
     expect(settingsStore.getFeature('deviceWorkspace')).toBe(true);
 
-    // Beginner hides advanced pin, power, address, FFT & preview controls for a clutter-free start
+    // Beginner hides advanced pin, power, address, FFT, Shield PCB, Discrete Circuits & preview controls for a clutter-free start
     settingsStore.applyPreset('beginner', false);
     expect(settingsStore.getPreset()).toBe('beginner');
     expect(settingsStore.getFeature('optionalPins')).toBe(false);
     expect(settingsStore.getFeature('powerRailSwitch')).toBe(false);
     expect(settingsStore.getFeature('i2cAddressSwitch')).toBe(false);
     expect(settingsStore.getFeature('plotterFft')).toBe(false);
+    expect(settingsStore.getFeature('shieldWorkspace')).toBe(false);
+    expect(settingsStore.getFeature('discreteCircuits')).toBe(false);
     expect(settingsStore.getFeature('previewWorkspaces')).toBe(false);
     expect(settingsStore.getFeature('deviceWorkspace')).toBe(true);
 
-    // Intermediate unlocks optional pins & I2C address switcher without exposing power rail or FFT
+    // Intermediate unlocks optional pins, I2C address switcher & Shield PCB Editor without Discrete Circuits, power rail, FFT or Program preview
     settingsStore.applyPreset('intermediate', false);
     expect(settingsStore.getPreset()).toBe('intermediate');
     expect(settingsStore.getFeature('optionalPins')).toBe(true);
     expect(settingsStore.getFeature('i2cAddressSwitch')).toBe(true);
+    expect(settingsStore.getFeature('shieldWorkspace')).toBe(true);
+    expect(settingsStore.getFeature('discreteCircuits')).toBe(false);
+    expect(settingsStore.getFeature('previewWorkspaces')).toBe(false);
     expect(settingsStore.getFeature('powerRailSwitch')).toBe(false);
     expect(settingsStore.getFeature('plotterFft')).toBe(false);
 
@@ -598,17 +605,27 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(settingsStore.getFeature('plotterFft')).toBe(true);
   });
 
-  it('gates Preview Workspace tabs in the topbar switcher based on settingsStore.previewWorkspaces', () => {
+  it('gates Workspace tabs in the topbar switcher across Beginner, Intermediate & Professional presets', () => {
     initWorkspaceShell();
     const getTabIds = () =>
       Array.from(document.querySelectorAll<HTMLElement>('#workspaceSwitchSlot [data-ws-id]')).map((el) => el.dataset.wsId);
 
-    // Professional default shows all 4 workspace tabs
+    // Professional default shows all 4 workspace tabs (including Program preview)
     expect(getTabIds()).toEqual(['hardware', 'program', 'device', 'shield']);
 
-    // Beginner hides preview workspaces (Program & Shield PCB) so topbar stays compact on small monitors
+    // Intermediate graduates Shield PCB while keeping Program v0.6 preview hidden
+    settingsStore.applyPreset('intermediate', false);
+    expect(getTabIds()).toEqual(['hardware', 'device', 'shield']);
+
+    // Beginner hides Shield PCB & Program preview so topbar stays compact on small monitors
     settingsStore.applyPreset('beginner', false);
     expect(getTabIds()).toEqual(['hardware', 'device']);
+
+    // Disabling Shield PCB while active returns safely to Hardware
+    settingsStore.applyPreset('intermediate', false);
+    setActiveWorkspace('shield');
+    settingsStore.setFeature('shieldWorkspace', false, false);
+    expect(getActiveWorkspace()).toBe('hardware');
 
     // Disabling Device while active returns safely to Hardware
     setActiveWorkspace('device');

@@ -15,6 +15,7 @@ import {
   type ShieldDocument,
   type WorldEnclosureFeature
 } from '../../types';
+import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { mmToUm, transformLocalToWorldUm } from './model';
 import { buildStandoffBody3d, formatStandoffLabel } from './standoffs';
@@ -146,13 +147,14 @@ export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDoc
     }))
   };
 
+  const effOutline = resolveEffectiveOutline(shield).outline;
   const shieldLayer: AssemblyBoardLayer = {
     id: 'shield-pcb',
     zBottomUm: shieldZBottomUm,
     thicknessUm: shieldThickUm,
-    cornerRadiusUm: shield.outline.cornerRadiusUm,
-    outlinePolygon: shield.outline.polygon,
-    cutouts: shield.outline.cutouts.map((c) => c.polygon),
+    cornerRadiusUm: effOutline.cornerRadiusUm,
+    outlinePolygon: effOutline.polygon,
+    cutouts: effOutline.cutouts.map((c) => c.polygon),
     mountingHoles: shield.parts
       .filter((p) => p.role === 'mounting-hole' || p.role === 'standoff')
       .map((p) => {

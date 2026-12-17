@@ -28,7 +28,7 @@ import {
   type ResolvedPad
 } from './geom';
 
-export type KneeMode = 'hv-first' | 'diag-first';
+export type KneeMode = 'hv-first' | 'diag-first' | 'ortho-hv' | 'ortho-vh' | 'free';
 
 export interface RouteSnapResult {
   readonly xUm: IntUm;
@@ -73,10 +73,32 @@ export function build45PolylineUm(
 
   if (sx === ex && sy === ey) return [{ xUm: sx, yUm: sy }];
 
+  if (kneeMode === 'free') {
+    return [
+      { xUm: sx, yUm: sy },
+      { xUm: ex, yUm: ey }
+    ];
+  }
+
   const dx = ex - sx;
   const dy = ey - sy;
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
+
+  if (kneeMode === 'ortho-hv' || kneeMode === 'ortho-vh') {
+    if (adx === 0 || ady === 0) {
+      return [
+        { xUm: sx, yUm: sy },
+        { xUm: ex, yUm: ey }
+      ];
+    }
+    const corner: PointUm = kneeMode === 'ortho-hv' ? { xUm: ex, yUm: sy } : { xUm: sx, yUm: ey };
+    return [
+      { xUm: sx, yUm: sy },
+      corner,
+      { xUm: ex, yUm: ey }
+    ];
+  }
 
   if (adx === 0 || ady === 0 || adx === ady) {
     return [
@@ -130,8 +152,12 @@ export function polylineToTraceSegments(
 
 export function createRuleVia(doc: ShieldDocument, netId: string, xUm: IntUm, yUm: IntUm): ShieldVia {
   const r = doc.rules;
-  const drillUm = r.minViaDrillUm;
-  const diameterUm = Math.max(r.minViaDiameterUm, drillUm + 2 * r.minAnnularRingUm);
+  const drillUm = Math.max(r.minViaDrillUm, r.defaultViaDrillUm ?? r.minViaDrillUm);
+  const diameterUm = Math.max(
+    r.minViaDiameterUm,
+    r.defaultViaDiameterUm ?? r.minViaDiameterUm,
+    drillUm + 2 * r.minAnnularRingUm
+  );
   return {
     id: `via_${Date.now().toString(36)}_${Math.floor(Math.random() * 10000)}`,
     netId,

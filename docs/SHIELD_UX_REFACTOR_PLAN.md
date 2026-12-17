@@ -1,6 +1,6 @@
 # K-Comp Configurator — Shield PCB & Discrete Circuit UX/Architecture Refactoring Plan
 
-> **Status:** Approved Design Blueprint (following `v0.5.0-a..e` functional baseline)  
+> **Status:** Completed & Graduated (`v0.5.0` Paket 1–4 + Shield Tooling `v1a` / `v1b` / `v2` / `v3`, Preview Gate activated)  
 > **Related Docs:** [`AGENTS.md`](../AGENTS.md) · [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) · [`docs/SHIELD_EDITOR_ARCHITECTURE.md`](./SHIELD_EDITOR_ARCHITECTURE.md)
 
 ---

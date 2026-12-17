@@ -13,6 +13,7 @@ export const FOOTPRINT_SCHEMA_ID = 'kcomp-footprint/1' as const;
 export const ASSEMBLY_IR_SCHEMA_ID = 'kcomp-assembly/1' as const;
 
 export type CopperLayerId = 'F.Cu' | 'B.Cu';
+export type ShieldLayerId = 'F.Cu' | 'B.Cu' | 'F.SilkS' | 'B.SilkS' | 'Edge.Cuts';
 export type MountingSide = 'top' | 'bottom';
 export type PadShape = 'circle' | 'rect' | 'roundrect' | 'oval';
 export type PadKind = 'tht' | 'smd' | 'npth';
@@ -120,6 +121,8 @@ export interface ShieldDesignRules {
   readonly minEdgeClearanceUm: IntUm;
   readonly minViaDrillUm: IntUm;
   readonly minViaDiameterUm: IntUm;
+  readonly defaultViaDrillUm?: IntUm;
+  readonly defaultViaDiameterUm?: IntUm;
   readonly minAnnularRingUm: IntUm;
   readonly minDrillToDrillUm: IntUm;
   readonly copperWeightOz: 1 | 2;
@@ -132,8 +135,11 @@ export interface ShieldOutlineRectUm {
   readonly maxY: IntUm;
 }
 
+export type ShieldOutlineMode = 'parametric' | 'custom-edge-cuts';
+
 export interface ShieldBoardOutline {
   readonly presetId: string;
+  readonly mode?: ShieldOutlineMode;
   readonly topology: ShieldMountingTopology;
   readonly thicknessUm: IntUm;
   readonly cornerRadiusUm: IntUm;
@@ -238,20 +244,62 @@ export interface ShieldCopperZone {
   readonly thermalSpokeWidthUm: IntUm;
   readonly thermalGapUm: IntUm;
   readonly removeDeadCopper: boolean;
+  readonly poured?: boolean;
   readonly polygon: ReadonlyArray<PointUm>;
+}
+
+export type ShieldGraphicKind =
+  | 'wire'
+  | 'arc'
+  | 'circle'
+  | 'polygon'
+  | 'text'
+  | 'svg-vector'
+  | 'qr-project'
+  | 'line'
+  | 'rect';
+
+export type ShieldTextAlign = 'left' | 'center' | 'right';
+
+export interface ShieldVectorSubpath {
+  readonly points: ReadonlyArray<PointUm>;
+  readonly closed: boolean;
+  readonly filled: boolean;
+  readonly strokeWidthUm?: IntUm;
 }
 
 export interface ShieldGraphicItem {
   readonly id: string;
-  readonly layer: 'F.SilkS' | 'B.SilkS';
-  readonly kind: 'text' | 'qr-project' | 'line' | 'rect';
+  readonly layer: ShieldLayerId;
+  readonly kind: ShieldGraphicKind;
   readonly xUm: IntUm;
   readonly yUm: IntUm;
   readonly rotationDeg?: number;
+  readonly strokeWidthUm?: IntUm;
+  readonly filled?: boolean;
+  readonly closed?: boolean;
+  /** Optional net binding when placed on F.Cu / B.Cu (undefined = floating copper checked by DRC against all nets). */
+  readonly netId?: string;
+  /** World-space vertices for `wire` & `polygon` (and legacy `line`). */
+  readonly points?: ReadonlyArray<PointUm>;
+  /** Radius in micrometers for `circle` & `arc` (center = xUm, yUm). */
+  readonly radiusUm?: IntUm;
+  /** Arc angles in degrees (0° = +X, positive = CW in screen Y-down coordinates). */
+  readonly startAngleDeg?: number;
+  readonly endAngleDeg?: number;
+  readonly ccw?: boolean;
+  /** Text payload (for `text` & `qr-project`). */
   readonly text?: string;
   readonly heightUm?: IntUm;
-  readonly strokeWidthUm?: IntUm;
+  readonly align?: ShieldTextAlign;
+  readonly mirror?: boolean;
+  /** Square size for `qr-project` or bounding width/height for `svg-vector` / `rect`. */
   readonly sizeUm?: IntUm;
+  readonly widthUm?: IntUm;
+  /** Local flattened vector geometry in `IntUm` (relative to xUm, yUm) for `svg-vector`. */
+  readonly presetId?: string;
+  readonly label?: string;
+  readonly paths?: ReadonlyArray<ShieldVectorSubpath>;
 }
 
 export interface ShieldDocument {
