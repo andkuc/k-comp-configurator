@@ -20,7 +20,7 @@
       "group": "tiny",
       "core": "tinyarcbuddy:avr",
       "version": "1.0.2",
-      "packageIndexUrl": "https://raw.githubusercontent.com/andkuc/TinyArcBuddy/main/package_tinyarcbuddy_index.json"
+      "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.2/package_tinyarcbuddy_index.json"
     }
   ],
   "boards": {

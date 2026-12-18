@@ -16,7 +16,7 @@
       "id": "tinyarcbuddy",
       "kind": "board-bundle",
       "repo": "andkuc/TinyArcBuddy",
-      "ref": "0693112",
+      "ref": "9f9929a",
       "boardId": "tinyarcbuddy",
       "packId": "tinyarcbuddy-avr-v1",
       "sourcePath": "configurator",
