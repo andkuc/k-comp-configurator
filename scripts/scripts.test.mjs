@@ -20,6 +20,7 @@ import {
 import {
   checkI18nParity,
   escapeSingleQuoted,
+  findUnusedI18nKeys,
   getI18nEntries,
   removeI18nKey,
   setI18nKey,
@@ -180,6 +181,33 @@ test('i18n-tool: atomic set, update, escaping, placeholder check & remove work c
     assert.equal(checkI18nParity(dir).ok, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('i18n-tool: unused finds unreferenced keys, honours dynamic prefixes and skips dictionaries, tests and packs', () => {
+  const real = findUnusedI18nKeys();
+  assert.deepEqual(real.unused, [], `Unused i18n keys (remove via i18n-tool remove): ${real.unused.join(', ')}`);
+
+  const root = mkdtempSync(join(tmpdir(), 'kcomp-i18n-unused-'));
+  try {
+    const i18nDir = join(root, 'src/i18n');
+    mkdirSync(i18nDir, { recursive: true });
+    const keys = ['a.literal', 'a.inIndex', 'dyn.one', 'cat.two', 'b.onlyTest', 'b.onlyPack', 'b.dead'];
+    const dict = `const locale = {\n  strings: {\n${keys.map((k) => `    '${k}': 'x',`).join('\n')}\n  },\n};\n`;
+    for (const l of ['en', 'de', 'sq']) writeFileSync(join(i18nDir, `${l}.ts`), dict, 'utf-8');
+    writeFileSync(join(i18nDir, 'index.ts'), "t('a.inIndex');\n", 'utf-8');
+    mkdirSync(join(root, 'src/ui'), { recursive: true });
+    writeFileSync(join(root, 'src/ui/view.ts'), "t('a.literal'); t(`dyn.${id}`); t('cat.' + id);\n", 'utf-8');
+    mkdirSync(join(root, 'src/__tests__'), { recursive: true });
+    writeFileSync(join(root, 'src/__tests__/x.test.ts'), "t('b.onlyTest');\n", 'utf-8');
+    mkdirSync(join(root, 'src/catalog/packs/p'), { recursive: true });
+    writeFileSync(join(root, 'src/catalog/packs/p/pack-core.json'), '{"k":"b.onlyPack"}', 'utf-8');
+
+    const res = findUnusedI18nKeys({ root });
+    assert.deepEqual(res.unused, ['b.onlyTest', 'b.onlyPack', 'b.dead']);
+    assert.deepEqual(res.dynamicPrefixes, ['cat.', 'dyn.']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

@@ -216,7 +216,7 @@ Damit das System auch bei 25+ Mustern, weiteren Boards (z. B. `kcomp-esp32-s3`),
 ### 7.1 Kein verstreutes `if/else` — Typisierte Registry + Compile-Time-Vollständigkeit
 - Alle kanonischen Muster-IDs bilden einen strikten Union-Typ **`PatternId`** (`src/types/patterns.ts`).
 - Statt `if (blk.type === ...)` über 6 verschiedene Dateien zu verteilen, wird jedes Muster über eine deklarative **`PatternSpec`**-Definition beschrieben und per `satisfies Record<PatternId, ...>` an die Sprach-Emitter (`cpp`, `python`) und Diagramm-Renderer gebunden.
-- **Konsequenz:** Wer künftig ein neues Muster ergänzt, wird bereits beim Typecheck (`tsc -p tsconfig.strict.json`) und in den Contract-Tests darauf hingewiesen, falls C++-Emitter, MicroPython-Emitter, SRAM-Formel, SVG-Diagramm oder i18n-Keys fehlen.
+- **Konsequenz:** Wer künftig ein neues Muster ergänzt, wird bereits beim Typecheck (`npm run typecheck`) und in den Contract-Tests darauf hingewiesen, falls C++-Emitter, MicroPython-Emitter, SRAM-Formel, SVG-Diagramm oder i18n-Keys fehlen.
 
 ### 7.2 100 % Reiner Domain-Kern — Null Abhängigkeit vom globalen `state`-Singleton
 - Die bisherige Kopplung in `src/core/code-blocks.ts` (direkter Zugriff auf globales `state.active`, `state.onboard`, `state.oledPaged`) wird vollständig abgelöst.
@@ -249,7 +249,7 @@ Damit das System auch bei 25+ Mustern, weiteren Boards (z. B. `kcomp-esp32-s3`),
 - In `en.ts` / `de.ts` / `sq.ts` (gepflegt via `node scripts/i18n-tool.mjs`, geprüft durch `npm run i18n:check`) stehen ausschließlich die kurzen Prosatexte (Name, Kurzbeschreibung, Erklärung, Anti-Pattern-Begründung, Tipps). Das hält die i18n-Dateien schlank und verhindert veralteten Code in Übersetzungen.
 
 ### 7.6 Strikte Modul-Struktur, LOC-Budget & 3-stufiges Test-Gate
-Alle neuen Dateien liegen unter `tsconfig.strict.json` (`strict: true`), 100 % DOM-frei im Core, mit klaren Einzeldurchmessern deutlich unter dem `AGENTS.md`-Budget (< 350 LOC pro Datei) und ohne neue npm-Abhängigkeiten:
+Alle neuen Dateien kompilieren unter `strict: true` (`tsconfig.json`), 100 % DOM-frei im Core, mit klaren Einzeldurchmessern deutlich unter dem `AGENTS.md`-Budget (< 350 LOC pro Datei) und ohne neue npm-Abhängigkeiten:
 
 ```text
 src/

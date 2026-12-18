@@ -91,11 +91,11 @@ dazu den Eintrag in [`registry.ts`](../src/workspaces/registry.ts). Mit `feature
 
 **Lücken in der CI** ([`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)):
 
-> **Status (2026-12-18): die ersten beiden Punkte sind behoben** (BACKLOG `#52` Teil 3). [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) führt bei jedem Pull Request `npm run check` (also auch `test:backend` und `test:scripts`) sowie `boards:sync-server --check`, `l10n:stale --strict` und `i18n:check` aus. `deploy.yml` ruft denselben Workflow vor dem Deploy auf, `compile-server.yml` ist entfallen. Alle Actions laufen auf Node 24 (`checkout@v7`, `setup-node@v7`, `upload-pages-artifact@v5`, `deploy-pages@v5`). Der Playwright-Punkt ist weiterhin offen.
+> **Status (2026-12-18): die ersten beiden Punkte sind behoben** (BACKLOG `#52` Teil 3). [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) führt bei jedem Pull Request `npm run check` (also auch `test:backend` und `test:scripts`) sowie `boards:sync-server --check`, `l10n:stale --strict` und `i18n:check` aus. `deploy.yml` ruft denselben Workflow vor dem Deploy auf, `compile-server.yml` ist entfallen. Die nie lauffähige Playwright-Suite (`e2e/`, `playwright.config.ts`) wurde gelöscht (BACKLOG `#59`). Alle Actions laufen auf Node 24 (`checkout@v7`, `setup-node@v7`, `upload-pages-artifact@v5`, `deploy-pages@v5`).
 
 - Sie läuft **nur bei Push auf `main`**, nicht bei Pull Requests. Der Maker-Checker-Workflow aus `CLAUDE.md` (Feature-Branches) ist damit nicht abgesichert.
 - Sie führt `check:arch`, `npm test` und `build` aus, aber **nicht** `test:scripts` (darin u. a. die Board-Sync-Prüfung), `l10n:stale --strict` und `boards:sync-server --check`. `test:backend` läuft nur bei Pfad-Treffern in `compile-server.yml`.
-- [`e2e/smoke.spec.ts`](../e2e/smoke.spec.ts) ist eine Playwright-Suite, aber Playwright ist weder Abhängigkeit noch npm-Skript noch CI-Schritt. Sie läuft also nirgends. Eine Abhängigkeit hinzuzufügen braucht laut `AGENTS.md` die Freigabe des Maintainers.
+- `e2e/smoke.spec.ts` (inzwischen gelöscht, `#59`) war eine Playwright-Suite, aber Playwright ist weder Abhängigkeit noch npm-Skript noch CI-Schritt. Sie läuft also nirgends. Eine Abhängigkeit hinzuzufügen braucht laut `AGENTS.md` die Freigabe des Maintainers.
 
 ---
 

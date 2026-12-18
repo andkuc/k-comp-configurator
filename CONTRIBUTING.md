@@ -14,8 +14,8 @@ This repository is licensed under the **PolyForm Noncommercial License 1.0.0** (
 3. **Attribution:** Contributors are credited in Git history and release notes while overall project authorship remains with Andreas Kucher.
 
 ## Technical Guidelines
-- Keep the codebase cleanly layered (`src/types`, `src/boards`, `src/catalog`, `src/core`, `src/i18n`, `src/ui`, `public/assets`) with a strictly acyclic module graph.
-- Run `npm test` and `npm run build` before opening a pull request.
+- Keep the codebase cleanly layered (`src/types`, `src/boards`, `src/catalog`, `src/core`, `src/store`, `src/services`, `src/i18n`, `src/ui`, `src/workspaces`; see `docs/ARCHITECTURE.md`) with a strictly acyclic module graph.
+- Run `npm run check` before opening a pull request.
 - Keep all SVGs **Inkscape-safe** (zero `<filter>` elements).
 - Synchronize all 3 locales (`en`, `de`, `sq`) and both themes (Dark Mode & WCAG-AA White Mode).
 - Preserve SPDX headers (`SPDX-FileCopyrightText` / `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`) on source files.

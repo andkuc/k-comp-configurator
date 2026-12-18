@@ -219,7 +219,6 @@ export interface ComponentDef {
   pinAnchors?: Record<string, [number, number] | { x: number; y: number }>;
   docUrl?: string;
   studentInfo?: Record<string, any>;
-  accessories?: Array<Record<string, any>>;
   [key: string]: any;
 }
 
