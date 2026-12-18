@@ -533,6 +533,30 @@ describe('Declarative Toolchain Installer (install-toolchains.mjs, #47)', () => 
     assert.equal(selectToolchains({ toolchains: allDry.selected }, { INSTALL_ESP32_CORE: 'false' }).length, 1);
   });
 
+  it('installs every core exactly as pinned in boards.json, with no per-core env overrides (#08)', async () => {
+    // Former kcomp:avr-only overrides must have no effect: boards.json is the single source of the pins.
+    const env = {
+      INSTALL_GROUPS: 'all',
+      KCOMP_INDEX_URL: 'https://example.invalid/package_kcomp_index.json',
+      KCOMP_AVR_VERSION: '9.9.9'
+    };
+    const { selected, commands } = installToolchainsFromManifest({ env, dryRun: true });
+    const lines = commands.map((c) => c.join(' '));
+    assert.ok(selected.length >= 3, 'expected avr, esp32 and tiny toolchains in boards.json');
+    for (const tc of selected) {
+      assert.ok(lines.includes(`core install ${tc.core}@${tc.version}`), `${tc.core}@${tc.version} not installed`);
+      assert.ok(lines.includes(`config add board_manager.additional_urls ${tc.packageIndexUrl}`), `${tc.packageIndexUrl} not added`);
+    }
+    assert.equal(lines.some((l) => l.includes('example.invalid') || l.includes('9.9.9')), false);
+
+    const installer = await readFile(new URL('./install-toolchains.mjs', import.meta.url), 'utf-8');
+    assert.doesNotMatch(installer, /'kcomp:avr'|KCOMP_INDEX_URL|KCOMP_AVR_VERSION/);
+    for (const file of ['./Dockerfile', './docker-compose.yml']) {
+      const text = await readFile(new URL(file, import.meta.url), 'utf-8');
+      assert.doesNotMatch(text, /KCOMP_INDEX_URL|KCOMP_AVR_VERSION/, `${file} still forwards a kcomp:avr override`);
+    }
+  });
+
   it('downloads & SHA-256-verifies MicroPython firmware into local cache and serves GET /api/v1/firmware/:boardId/micropython', async () => {
     const tmpRoot = await mkdtemp(join(tmpdir(), 'kcomp-mpfw-test-'));
     try {

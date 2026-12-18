@@ -8,9 +8,8 @@ ARG ARDUINO_CLI_VERSION=1.1.1
 # Declarative toolchain group selector (reads toolchains[] from generated boards.json — 0 Dockerfile edits per new board).
 # Examples: INSTALL_GROUPS=all (default) | INSTALL_GROUPS=avr | INSTALL_GROUPS=avr,tiny | INSTALL_GROUPS=avr,esp32
 ARG INSTALL_GROUPS=all
-# Optional overrides for staging K-Comp AVR releases or legacy single-flag invocations
-ARG KCOMP_INDEX_URL=
-ARG KCOMP_AVR_VERSION=
+# Core versions and package index URLs are pinned in boards.json only (no per-core overrides, #08).
+# Legacy single-flag invocation (INSTALL_ESP32_CORE=false = INSTALL_GROUPS=avr):
 ARG INSTALL_ESP32_CORE=true
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -49,8 +48,6 @@ COPY package.json boards.json config.mjs install-toolchains.mjs prewarm.mjs ./
 
 RUN INSTALL_GROUPS="${INSTALL_GROUPS}" \
     INSTALL_ESP32_CORE="${INSTALL_ESP32_CORE}" \
-    KCOMP_INDEX_URL="${KCOMP_INDEX_URL}" \
-    KCOMP_AVR_VERSION="${KCOMP_AVR_VERSION}" \
     FIRMWARE_CACHE_DIR=/opt/kcomp-cli/firmware \
     node install-toolchains.mjs \
     && rm -rf /tmp/cli-downloads

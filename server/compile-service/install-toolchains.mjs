@@ -70,23 +70,21 @@ export function installToolchainsFromManifest({
     return { selected, commands: [] };
   }
 
+  // Index URL and core version come only from boards.json (generated from the pinned board.json compile
+  // blocks): no per-core env overrides, so the compiled core always matches the synced driver-pack headers (#08).
   const commands = [['config', 'init', '--overwrite']];
   const seenUrls = new Set();
   for (const tc of selected) {
-    const urlOverride =
-      tc.core === 'kcomp:avr' && env.KCOMP_INDEX_URL ? String(env.KCOMP_INDEX_URL).trim() : tc.packageIndexUrl;
-    if (urlOverride && !seenUrls.has(urlOverride)) {
-      seenUrls.add(urlOverride);
-      commands.push(['config', 'add', 'board_manager.additional_urls', urlOverride]);
+    if (tc.packageIndexUrl && !seenUrls.has(tc.packageIndexUrl)) {
+      seenUrls.add(tc.packageIndexUrl);
+      commands.push(['config', 'add', 'board_manager.additional_urls', tc.packageIndexUrl]);
     }
   }
   commands.push(['core', 'update-index']);
 
   const installedExtras = new Set();
   for (const tc of selected) {
-    const verOverride =
-      tc.core === 'kcomp:avr' && env.KCOMP_AVR_VERSION ? String(env.KCOMP_AVR_VERSION).trim() : tc.version;
-    commands.push(['core', 'install', `${tc.core}@${verOverride}`]);
+    commands.push(['core', 'install', `${tc.core}@${tc.version}`]);
   }
 
   if (dryRun) {
