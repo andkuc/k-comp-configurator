@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Full quality gate for every pull request; also called by deploy.yml before publishing Pages.
+name: CI Checks
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Arch, tests, build & sync/l10n gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify server boards.json is in sync with src/boards/*/board.json
+        run: npm run boards:sync-server -- --check
+
+      - name: Verify module guide translations are fresh (sourceHash)
+        run: npm run l10n:stale -- --strict
+
+      - name: Verify EN/DE/SQ UI translation parity
+        run: npm run i18n:check
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Architecture, all test suites & production build (npm run check)
+        run: npm run check

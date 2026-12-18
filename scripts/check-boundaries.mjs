@@ -12,11 +12,11 @@ const HARD_LOC_LIMIT = 550;
 
 // Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
 const MAX_LINES_BASELINE = {
-  'src/ui/workbench/component-cards.ts': 871,
+  'src/ui/workbench/component-cards.ts': 857,
   'src/ui/api-browser.ts': 735,
-  'src/services/device-session.ts': 648,
-  'src/ui/charter.ts': 612,
-  'src/services/compiler-http.ts': 595
+  'src/services/device-session.ts': 644,
+  'src/ui/charter.ts': 611,
+  'src/services/compiler-http.ts': 593
 };
 
 // 100% Strict TypeScript across the entire codebase (0 legacy non-strict exceptions remaining).

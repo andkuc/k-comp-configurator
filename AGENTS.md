@@ -21,7 +21,7 @@
 
 ## 2. Non-Negotiable Rules & Guardrails
 
-1. **Automated CI Gates Must Always Pass (`npm run check`):**
+1. **Automated CI Gates Must Always Pass (`npm run check`):** enforced on every pull request by `.github/workflows/ci.yml` (`npm run check` + `npm run boards:sync-server -- --check` + `npm run l10n:stale -- --strict` + `npm run i18n:check`). `deploy.yml` calls the same workflow before publishing GitHub Pages on `push: main`.
    - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, zero legacy `window.KCOMP_*` globals, **global `strict: true` guard**, **100% DOM-free headless core**, and **LOC budget** (450 soft / 550 hard for new runtime files).
    - `npm run test:all`: runs all 20 Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suite (`scripts/scripts.test.mjs`).
    - `npm run build`: `tsc --noEmit` (100% strict) + `vite build`.
