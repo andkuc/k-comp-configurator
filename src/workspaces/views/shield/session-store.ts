@@ -92,7 +92,7 @@ export type ShieldViewMode = '2d' | '3d' | 'stackup';
 export type ShieldCanvasStyle = 'cad' | 'preview';
 export type StackupAxis = 'front' | 'side';
 export type ShieldToolMode = ShieldToolId;
-export type ShieldPopoverId = 'none' | 'grid' | 'layers';
+export type ShieldPopoverId = 'none' | 'grid' | 'layers' | 'outline';
 
 export class ShieldSessionStore {
   doc: ShieldDocument | null = null;

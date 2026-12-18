@@ -22,6 +22,7 @@ export interface ShieldKeyHandlerContext {
   readonly canUseTool: (id: ShieldToolId) => boolean;
   readonly focusMetaInput: () => void;
   readonly focusCommandLine?: () => boolean;
+  readonly captureCommandLineKey?: (char: string) => boolean;
 }
 
 export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerContext): void {
@@ -32,8 +33,9 @@ export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerCo
     ctx.refreshHeader();
     return;
   }
-  const tag = (ev.target as HTMLElement | null)?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+  const target = ev.target as HTMLElement | null;
+  const tag = target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
     if (ev.key === 'Escape' && store.openPopover !== 'none') {
       store.openPopover = 'none';
       ctx.refreshHeader();
@@ -69,12 +71,25 @@ export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerCo
     store.acceptAStarPreview();
     ctx.refreshPanels();
     ctx.refreshHeader();
-  } else if (ev.key === ':' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ctx.focusCommandLine?.()) {
+  } else if (
+    ((k === 'k' && (ev.ctrlKey || ev.metaKey) && !ev.altKey) ||
+      (ev.key === ':' && !ev.ctrlKey && !ev.metaKey && !ev.altKey)) &&
+    ctx.focusCommandLine?.()
+  ) {
     ev.preventDefault();
   } else if ((ev.key === ' ' || ev.key === '/') && store.routeDraft) {
     ev.preventDefault();
     store.toggleKneeMode();
     ctx.drawCanvas();
+  } else if (
+    !ev.ctrlKey &&
+    !ev.metaKey &&
+    !ev.altKey &&
+    ev.key.length === 1 &&
+    ev.key !== ' ' &&
+    ctx.captureCommandLineKey?.(ev.key)
+  ) {
+    ev.preventDefault();
   } else if (k === 'g' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
     ev.preventDefault();
     store.togglePopover('grid');

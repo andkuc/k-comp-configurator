@@ -55,6 +55,7 @@ export interface ShieldInteractionCallbacks {
   canUseTool: (id: ShieldToolId) => boolean;
   focusMetaInput: () => void;
   focusCommandLine?: () => boolean;
+  captureCommandLineKey?: (char: string) => boolean;
   getCursorEl: () => HTMLElement | null;
   getTooltipEl: () => HTMLElement | null;
 }

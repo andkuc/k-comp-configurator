@@ -5,9 +5,24 @@ import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../type
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
-import { getPartCourtyardBoundsUm, mmToUm } from '../model';
-import { resolveAllPads } from '../routing/geom';
+import { getPartCourtyardBoundsUm, type RectBoundsUm } from '../model';
+import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import { createFabFrame } from './coords';
+
+type FlattenedGraphic = ReturnType<typeof flattenGraphicItem>;
+
+interface BoundsMm {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+interface PaperTemplateResult {
+  readonly svg: string;
+  readonly sheetW: number;
+  readonly sheetH: number;
+}
 
 function escXml(raw: string): string {
   return raw
@@ -21,38 +36,193 @@ function mapPolyPoints(pts: ReadonlyArray<PointUm>, offXMm: number, offYMm: numb
   return pts.map((p) => `${(p.xUm / 1000 + offXMm).toFixed(3)},${(p.yUm / 1000 + offYMm).toFixed(3)}`).join(' ');
 }
 
-/**
- * Generates a calibrated 1:1 millimeter SVG paper test-fit sheet (`1 user unit = 1.000 mm`)
- * with 50 mm horizontal & vertical verification rulers, exact header drill crosshairs,
- * board cutouts, mounting holes, and base-board keep-out outlines (Decision 7A).
- */
-export function generateShieldPaperTemplateSvg(
+function expandBounds(b: BoundsMm, minX: number, minY: number, maxX: number, maxY: number): void {
+  if (minX < b.minX) b.minX = minX;
+  if (minY < b.minY) b.minY = minY;
+  if (maxX > b.maxX) b.maxX = maxX;
+  if (maxY > b.maxY) b.maxY = maxY;
+}
+
+function wrapTextLines(text: string, maxChars: number): string[] {
+  const limit = Math.max(12, Math.floor(maxChars));
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines: string[] = [];
+  let current = '';
+
+  const pushWord = (word: string): void => {
+    if (word.length <= limit) {
+      if (!current) {
+        current = word;
+      } else if (current.length + 1 + word.length <= limit) {
+        current = `${current} ${word}`;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+      return;
+    }
+    if (current) {
+      lines.push(current);
+      current = '';
+    }
+    for (let i = 0; i < word.length; i += limit) {
+      const chunk = word.slice(i, i + limit);
+      if (chunk.length === limit) {
+        lines.push(chunk);
+      } else {
+        current = chunk;
+      }
+    }
+  };
+
+  for (const word of words) pushWord(word);
+  if (current) lines.push(current);
+  return lines.length > 0 ? lines : [''];
+}
+
+function computeContentBoundsMm(
+  outlineBoundsUm: RectBoundsUm,
+  cutoutPolys: ReadonlyArray<ReadonlyArray<PointUm>>,
+  doc: ShieldDocument,
+  pads: ReadonlyArray<ResolvedPad>,
+  silkFlattened: ReadonlyArray<FlattenedGraphic>
+): BoundsMm {
+  const b: BoundsMm = {
+    minX: outlineBoundsUm.minX / 1000,
+    minY: outlineBoundsUm.minY / 1000,
+    maxX: outlineBoundsUm.maxX / 1000,
+    maxY: outlineBoundsUm.maxY / 1000
+  };
+
+  for (const poly of cutoutPolys) {
+    for (const p of poly) {
+      const px = p.xUm / 1000;
+      const py = p.yUm / 1000;
+      expandBounds(b, px, py, px, py);
+    }
+  }
+
+  for (const part of doc.parts) {
+    const fp = getFootprintDef(part.footprintId);
+    const cb = getPartCourtyardBoundsUm(part, fp);
+    const minX = cb.minX / 1000;
+    const minY = cb.minY / 1000;
+    const maxX = cb.maxX / 1000;
+    const maxY = cb.maxY / 1000;
+    const cx = (minX + maxX) / 2;
+    const halfLabelW = (part.refDes.length * 1.3) / 2;
+    expandBounds(b, Math.min(minX, cx - halfLabelW), minY - 3.0, Math.max(maxX, cx + halfLabelW), maxY);
+  }
+
+  for (const pad of pads) {
+    if (!pad.drillUm || pad.drillUm <= 0) continue;
+    const cx = pad.xUm / 1000;
+    const cy = pad.yUm / 1000;
+    const r = pad.drillUm / 2000;
+    const cross = Math.max(0.9, r + 0.45);
+    const pin1 = pad.partRole === 'base-header' && pad.padId === '1' ? 1.2 : 0;
+    const ext = Math.max(cross, pin1);
+    expandBounds(b, cx - ext, cy - ext, cx + ext, cy + ext);
+  }
+
+  for (const flat of silkFlattened) {
+    for (const seg of flat.segments) {
+      const halfStroke = Math.max(0.12, seg.widthUm / 1000) / 2;
+      expandBounds(
+        b,
+        Math.min(seg.x1Um, seg.x2Um) / 1000 - halfStroke,
+        Math.min(seg.y1Um, seg.y2Um) / 1000 - halfStroke,
+        Math.max(seg.x1Um, seg.x2Um) / 1000 + halfStroke,
+        Math.max(seg.y1Um, seg.y2Um) / 1000 + halfStroke
+      );
+    }
+    for (const poly of flat.filledPolygons) {
+      for (const p of poly) {
+        const px = p.xUm / 1000;
+        const py = p.yUm / 1000;
+        expandBounds(b, px, py, px, py);
+      }
+    }
+  }
+
+  return b;
+}
+
+function buildShieldPaperTemplate(
   doc: ShieldDocument,
   board: BoardProfile,
   projectName = 'K-Comp Shield'
-): string {
+): PaperTemplateResult {
   const frame = createFabFrame(doc);
+  const eff = resolveEffectiveOutline(doc);
   const mech = board.mechanical;
+  const pads = resolveAllPads(doc);
 
-  // Frame covers the shield outline with generous margins for 50 mm calibration bars & cut marks
+  const silkFlattened: FlattenedGraphic[] = [];
+  for (const g of doc.graphics) {
+    if (g.layer === 'F.SilkS') silkFlattened.push(flattenGraphicItem(g));
+  }
+
+  const contentBounds = computeContentBoundsMm(
+    frame.bounds,
+    eff.outline.cutouts.map((c) => c.polygon),
+    doc,
+    pads,
+    silkFlattened
+  );
+  const contentW = Math.max(1, contentBounds.maxX - contentBounds.minX);
+  const contentH = Math.max(1, contentBounds.maxY - contentBounds.minY);
+
+  // Frame covers the full shield content with generous margins for 50 mm rulers & wrapped calibration header
   const marginLeft = 18;
-  const marginTop = 26;
   const marginRight = 14;
-  const marginBottom = 18;
+  const marginBottom = 16;
 
-  const minXMm = frame.bounds.minX / 1000;
-  const minYMm = frame.bounds.minY / 1000;
-  const offX = marginLeft - minXMm;
-  const offY = marginTop - minYMm;
+  const sheetW = Math.max(122, Number((contentW + marginLeft + marginRight).toFixed(2)));
+  const availTextW = Math.max(60, sheetW - marginLeft - marginRight);
 
-  const sheetW = Math.max(92, Number((frame.widthMm + marginLeft + marginRight).toFixed(2)));
-  const sheetH = Math.max(88, Number((frame.heightMm + marginTop + marginBottom).toFixed(2)));
+  const headerLine = `1:1 PAPER TEST-FIT — ${projectName} (${board.shortName}, ${frame.widthMm.toFixed(1)} × ${frame.heightMm.toFixed(1)} mm)`;
+  const calNote =
+    'Print at 100% / Actual Size (disable Fit-to-Page). Verify 50.0 mm rulers before cutting & dry-fitting onto base board.';
+
+  const headerLines = wrapTextLines(headerLine, availTextW / (3.0 * 0.68));
+  const calNoteLines = wrapTextLines(calNote, availTextW / (2.1 * 0.66));
+
+  const headerStartY = 6.2;
+  const headerStepY = 3.8;
+  const headerLastY = headerStartY + (headerLines.length - 1) * headerStepY;
+  const noteStartY = headerLastY + 3.4;
+  const noteStepY = 2.9;
+  const noteLastY = noteStartY + (calNoteLines.length - 1) * noteStepY;
+
+  const hCalY = Number((noteLastY + 6.4).toFixed(2));
+  const marginTop = Number((hCalY + 8.5).toFixed(2));
+
+  const offX = marginLeft - contentBounds.minX;
+  const offY = marginTop - contentBounds.minY;
+
+  const vCalX = 10;
+  const vCalY0 = marginTop;
+  const sheetH = Math.max(
+    Number((vCalY0 + 56).toFixed(2)),
+    Number((contentH + marginTop + marginBottom).toFixed(2))
+  );
 
   const mapX = (xUm: IntUm): number => xUm / 1000 + offX;
   const mapY = (yUm: IntUm): number => yUm / 1000 + offY;
 
-  // 1. Horizontal 50.0 mm calibration ruler (with 10 mm graduations)
-  const hCalY = 16;
+  // 1. Wrapped calibration header & instructions
+  const headerTextElems = headerLines.map(
+    (line, idx) =>
+      `<text x="${marginLeft}" y="${(headerStartY + idx * headerStepY).toFixed(2)}" font-family="sans-serif" font-size="3.0" font-weight="700" fill="#0f172a">${escXml(line)}</text>`
+  );
+  const noteTextElems = calNoteLines.map(
+    (line, idx) =>
+      `<text x="${marginLeft}" y="${(noteStartY + idx * noteStepY).toFixed(2)}" font-family="sans-serif" font-size="2.1" fill="#475569">${escXml(line)}</text>`
+  );
+
+  // 2. Horizontal 50.0 mm calibration ruler (with 10 mm graduations)
   const hCalTicks: string[] = [];
   for (let mm = 0; mm <= 50; mm += 10) {
     const tx = marginLeft + mm;
@@ -60,9 +230,7 @@ export function generateShieldPaperTemplateSvg(
     hCalTicks.push(`<text x="${tx.toFixed(2)}" y="${(hCalY - 3.2).toFixed(2)}" text-anchor="middle" font-family="monospace" font-size="2.3" fill="#0f172a">${mm}</text>`);
   }
 
-  // 2. Vertical 50.0 mm calibration ruler
-  const vCalX = 10;
-  const vCalY0 = marginTop;
+  // 3. Vertical 50.0 mm calibration ruler
   const vCalTicks: string[] = [];
   for (let mm = 0; mm <= 50; mm += 10) {
     const ty = vCalY0 + mm;
@@ -70,21 +238,30 @@ export function generateShieldPaperTemplateSvg(
     vCalTicks.push(`<text x="${(vCalX - 2.8).toFixed(2)}" y="${(ty + 0.8).toFixed(2)}" text-anchor="end" font-family="monospace" font-size="2.1" fill="#0f172a">${mm}</text>`);
   }
 
-  // 3. Base-board reference keep-outs (clipped loosely to sheet visibility)
+  // 4. Base-board reference keep-outs (clipped strictly to shield outline so compact shields never collide with rulers or clip off-sheet)
   const keepOutElems: string[] = [];
   if (mech?.keepOutZones) {
+    const outMinX = frame.bounds.minX / 1000;
+    const outMinY = frame.bounds.minY / 1000;
+    const outMaxX = frame.bounds.maxX / 1000;
+    const outMaxY = frame.bounds.maxY / 1000;
     for (const z of mech.keepOutZones) {
-      const rx = mapX(mmToUm(z.xMm));
-      const ry = mapY(mmToUm(z.yMm));
-      if (rx + z.widthMm < 0 || ry + z.heightMm < 0 || rx > sheetW || ry > sheetH) continue;
+      const ix1 = Math.max(z.xMm, outMinX);
+      const iy1 = Math.max(z.yMm, outMinY);
+      const ix2 = Math.min(z.xMm + z.widthMm, outMaxX);
+      const iy2 = Math.min(z.yMm + z.heightMm, outMaxY);
+      const rw = ix2 - ix1;
+      const rh = iy2 - iy1;
+      if (rw < 0.2 || rh < 0.2) continue;
+      const rx = ix1 + offX;
+      const ry = iy1 + offY;
       keepOutElems.push(
-        `<rect x="${rx.toFixed(3)}" y="${ry.toFixed(3)}" width="${z.widthMm.toFixed(3)}" height="${z.heightMm.toFixed(3)}" fill="none" stroke="#94a3b8" stroke-width="0.18" stroke-dasharray="1.5,1.2"/>`
+        `<rect x="${rx.toFixed(3)}" y="${ry.toFixed(3)}" width="${rw.toFixed(3)}" height="${rh.toFixed(3)}" fill="none" stroke="#94a3b8" stroke-width="0.18" stroke-dasharray="1.5,1.2"/>`
       );
     }
   }
 
-  // 4. Shield cutting outline & cutouts (including closed user Edge.Cuts loops)
-  const eff = resolveEffectiveOutline(doc);
+  // 5. Shield cutting outline & cutouts (including closed user Edge.Cuts loops)
   const outlinePoly = `<polygon points="${mapPolyPoints(eff.outline.polygon, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.35"/>`;
   const cutoutPolys = eff.outline.cutouts
     .map(
@@ -93,11 +270,9 @@ export function generateShieldPaperTemplateSvg(
     )
     .join('\n    ');
 
-  // 4b. Top silkscreen custom graphics (text, wires, arcs, circles, polygons, SVG logos)
+  // 5b. Top silkscreen custom graphics (text, wires, arcs, circles, polygons, SVG logos)
   const silkElems: string[] = [];
-  for (const g of doc.graphics) {
-    if (g.layer !== 'F.SilkS') continue;
-    const flat = flattenGraphicItem(g);
+  for (const flat of silkFlattened) {
     for (const seg of flat.segments) {
       silkElems.push(
         `<line x1="${mapX(seg.x1Um).toFixed(3)}" y1="${mapY(seg.y1Um).toFixed(3)}" x2="${mapX(seg.x2Um).toFixed(3)}" y2="${mapY(seg.y2Um).toFixed(3)}" stroke="#1e293b" stroke-width="${Math.max(0.12, seg.widthUm / 1000).toFixed(3)}" stroke-linecap="round"/>`
@@ -110,8 +285,7 @@ export function generateShieldPaperTemplateSvg(
     }
   }
 
-  // 5. Locked header & mounting-hole precision drill crosshairs
-  const pads = resolveAllPads(doc);
+  // 6. Locked header & mounting-hole precision drill crosshairs
   const drillMarkers: string[] = [];
   for (const pad of pads) {
     if (!pad.drillUm || pad.drillUm <= 0) continue;
@@ -134,7 +308,7 @@ export function generateShieldPaperTemplateSvg(
     }
   }
 
-  // 6. Component courtyards & RefDes
+  // 7. Component courtyards & RefDes
   const partOutlines: string[] = [];
   for (const part of doc.parts) {
     const fp = getFootprintDef(part.footprintId);
@@ -152,20 +326,17 @@ export function generateShieldPaperTemplateSvg(
     );
   }
 
-  const headerLine = `1:1 PAPER TEST-FIT — ${projectName} (${board.shortName}, ${frame.widthMm.toFixed(1)} × ${frame.heightMm.toFixed(1)} mm)`;
-  const calNote = 'Print at 100% / Actual Size (disable Fit-to-Page). Verify 50.0 mm rulers before cutting & dry-fitting onto base board.';
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">
   <title>${escXml(headerLine)}</title>
   <rect x="0" y="0" width="${sheetW.toFixed(2)}" height="${sheetH.toFixed(2)}" fill="#ffffff"/>
   <g id="layer-calibration">
-    <text x="${marginLeft}" y="5.8" font-family="sans-serif" font-size="3.0" font-weight="700" fill="#0f172a">${escXml(headerLine)}</text>
-    <text x="${marginLeft}" y="9.5" font-family="sans-serif" font-size="2.1" fill="#475569">${escXml(calNote)}</text>
+    ${headerTextElems.join('\n    ')}
+    ${noteTextElems.join('\n    ')}
     <line x1="${marginLeft}" y1="${hCalY}" x2="${marginLeft + 50}" y2="${hCalY}" stroke="#0f172a" stroke-width="0.45"/>
     ${hCalTicks.join('\n    ')}
-    <text x="${marginLeft + 52}" y="${hCalY + 0.8}" font-family="monospace" font-size="2.3" font-weight="700" fill="#0f172a">50.0 mm CHECK</text>
-    <line x1="${vCalX}" y1="${vCalY0}" x2="${vCalX}" y2="${vCalY0 + 50}" stroke="#0f172a" stroke-width="0.45"/>
+    <text x="${marginLeft + 52}" y="${(hCalY + 0.8).toFixed(2)}" font-family="monospace" font-size="2.3" font-weight="700" fill="#0f172a">50.0 mm CHECK</text>
+    <line x1="${vCalX}" y1="${vCalY0}" x2="${vCalX}" y2="${(vCalY0 + 50).toFixed(2)}" stroke="#0f172a" stroke-width="0.45"/>
     ${vCalTicks.join('\n    ')}
   </g>
   <g id="layer-base-keepouts">
@@ -186,6 +357,21 @@ export function generateShieldPaperTemplateSvg(
   </g>
 </svg>
 `;
+
+  return { svg, sheetW, sheetH };
+}
+
+/**
+ * Generates a calibrated 1:1 millimeter SVG paper test-fit sheet (`1 user unit = 1.000 mm`)
+ * with 50 mm horizontal & vertical verification rulers, exact header drill crosshairs,
+ * board cutouts, mounting holes, and base-board keep-out outlines (Decision 7A).
+ */
+export function generateShieldPaperTemplateSvg(
+  doc: ShieldDocument,
+  board: BoardProfile,
+  projectName = 'K-Comp Shield'
+): string {
+  return buildShieldPaperTemplate(doc, board, projectName).svg;
 }
 
 /** Wraps the calibrated 1:1 SVG into a clean print-ready A4 HTML wrapper enforcing exact physical mm dimensions. */
@@ -194,19 +380,21 @@ export function generatePrintablePaperTemplateHtml(
   board: BoardProfile,
   projectName = 'K-Comp Shield'
 ): string {
-  const svg = generateShieldPaperTemplateSvg(doc, board, projectName);
+  const { svg, sheetW, sheetH } = buildShieldPaperTemplate(doc, board, projectName);
+  const pageSize = sheetW > 186 && sheetW > sheetH ? 'A4 landscape' : 'A4';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <title>${escXml(projectName)} — 1:1 Paper Test-Fit</title>
 <style>
-  @page { size: A4; margin: 10mm; }
+  @page { size: ${pageSize}; margin: 10mm; }
   body { margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
   .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   button { padding: 6px 12px; border-radius: 6px; border: 1px solid #0284c7; background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }
   .sheet { background: #fff; display: inline-block; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }
-  @media print { body { background: #fff; padding: 0; } .bar { display: none; } .sheet { box-shadow: none; } }
+  .sheet svg { display: block; }
+  @media print { body { background: #fff; padding: 0; } .bar { display: none; } .sheet { box-shadow: none; } .sheet svg { max-width: none; } }
 </style>
 </head>
 <body>

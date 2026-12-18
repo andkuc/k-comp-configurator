@@ -5,6 +5,7 @@ import type { ShieldLayerId } from '../../../types';
 import { formatShieldCoordValue, umToUnit, unitToUm } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
+import { formatShieldLayerName } from './layer-popover';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
@@ -19,7 +20,7 @@ export function renderSelectedGraphicCardHtml(
   const dec = unit === 'mil' ? 1 : 2;
   const layerOpts = caps.availableLayers
     .filter((l) => (l !== 'F.Cu' && l !== 'B.Cu') || caps.allowFreeCopperLayers || g.layer === l)
-    .map((l) => `<option value="${l}" ${l === g.layer ? 'selected' : ''}>${l}</option>`)
+    .map((l) => `<option value="${l}" ${l === g.layer ? 'selected' : ''}>${escapeHtml(formatShieldLayerName(l, t))}</option>`)
     .join('');
 
   const textField =
@@ -48,7 +49,7 @@ export function renderSelectedGraphicCardHtml(
     <div class="shield-prop-card" data-selected-graphic-card>
       <div class="shield-prop-head">
         <strong>${escapeHtml(g.label || g.kind.toUpperCase())}</strong>
-        <span class="shield-badge">${escapeHtml(g.layer)}</span>
+        <span class="shield-badge" title="${escapeHtml(g.layer)}">${escapeHtml(formatShieldLayerName(g.layer, t))}</span>
       </div>
       <label class="shield-field">
         <span>${escapeHtml(t('shield.drawLayerShort'))}</span>

@@ -34,8 +34,8 @@ export function renderPourControlsHtml(
     <div class="shield-section">
       <h4>${escapeHtml(t('shield.gndPourTitle'))}</h4>
       <div class="shield-prop-actions">
-        <button type="button" class="btn btn-xs ${botZone ? 'btn-primary' : ''}" data-toggle-pour="B.Cu">B.Cu GND</button>
-        <button type="button" class="btn btn-xs ${topZone ? 'btn-primary' : ''}" data-toggle-pour="F.Cu">F.Cu GND</button>
+        <button type="button" class="btn btn-xs ${botZone ? 'btn-primary' : ''}" data-toggle-pour="B.Cu">${escapeHtml(t('shield.pourBotBtn'))}</button>
+        <button type="button" class="btn btn-xs ${topZone ? 'btn-primary' : ''}" data-toggle-pour="F.Cu">${escapeHtml(t('shield.pourTopBtn'))}</button>
       </div>
       ${optsHtml}
       ${statsLine}

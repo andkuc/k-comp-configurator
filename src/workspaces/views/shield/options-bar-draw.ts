@@ -10,6 +10,7 @@ import {
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
+import { formatShieldLayerName } from './layer-popover';
 import {
   getAllowedDrawLayersForTool,
   loadCustomSvgIntoDrawConfig,
@@ -30,10 +31,11 @@ function fmtNum(val: number, decimals: number): string {
 
 function renderLayerSelectHtml(
   allowed: ReadonlyArray<ShieldLayerId>,
-  selected: ShieldLayerId
+  selected: ShieldLayerId,
+  t: WorkspaceContext['t']
 ): string {
   const opts = allowed
-    .map((l) => `<option value="${l}" ${l === selected ? 'selected' : ''}>${l}</option>`)
+    .map((l) => `<option value="${l}" ${l === selected ? 'selected' : ''}>${escapeHtml(formatShieldLayerName(l, t))}</option>`)
     .join('');
   return `<select class="shield-select shield-opt-select" data-draw-layer aria-label="Draw Layer">${opts}</select>`;
 }
@@ -60,7 +62,7 @@ export function renderShieldDrawOptionsHtml(
   const allowedLayers = getAllowedDrawLayersForTool(tool, caps);
   const effLayer = normalizeDrawLayerForTool(tool, cfg.layer, caps, store.activeLayer);
   cfg.layer = effLayer;
-  const layerSelect = renderLayerSelectHtml(allowedLayers, effLayer);
+  const layerSelect = renderLayerSelectHtml(allowedLayers, effLayer, t);
 
   if (tool === 'polygon') {
     const isCopper = effLayer === 'F.Cu' || effLayer === 'B.Cu';
@@ -94,7 +96,7 @@ export function renderShieldDrawOptionsHtml(
                <button type="button" class="btn btn-xs ${!cfg.filled ? 'btn-primary' : ''}" data-draw-fill="0">${escapeHtml(t('shield.drawOutline'))}</button>
                <button type="button" class="btn btn-xs ${cfg.filled ? 'btn-primary' : ''}" data-draw-fill="1">${escapeHtml(t('shield.drawFilled'))}</button>
              </div>`
-          : `<span class="shield-opt-pill">Edge.Cuts</span>`
+          : `<span class="shield-opt-pill">${escapeHtml(t('shield.layerEdge'))}</span>`
       }
       <span class="shield-opt-hint">${escapeHtml(t('shield.drawPolyHint'))}</span>`;
   }
@@ -143,7 +145,7 @@ export function renderShieldDrawOptionsHtml(
                <button type="button" class="btn btn-xs ${!cfg.filled ? 'btn-primary' : ''}" data-draw-fill="0">${escapeHtml(t('shield.drawOutline'))}</button>
                <button type="button" class="btn btn-xs ${cfg.filled ? 'btn-primary' : ''}" data-draw-fill="1">${escapeHtml(t('shield.drawFilled'))}</button>
              </div>`
-          : `<span class="shield-opt-pill">Edge.Cuts Cutout</span>`
+          : `<span class="shield-opt-pill">${escapeHtml(t('shield.outlineCutoutBadge'))}</span>`
       }
       <span class="shield-opt-hint">${escapeHtml(t('shield.drawCircleHint'))}</span>`;
   }

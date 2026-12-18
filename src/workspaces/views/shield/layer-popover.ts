@@ -16,6 +16,11 @@ const LAYER_META: Readonly<Record<ShieldLayerId, { swatch: string; labelKey: str
   'Edge.Cuts': { swatch: '#22c55e', labelKey: 'shield.layerEdge' }
 };
 
+/** Returns an intuitive localized display name for any `ShieldLayerId` (instead of raw CAD codes like `F.SilkS`). */
+export function formatShieldLayerName(layer: ShieldLayerId, t: WorkspaceContext['t']): string {
+  return t(LAYER_META[layer].labelKey);
+}
+
 export function renderShieldLayerPopoverHtml(
   store: ShieldSessionStore,
   caps: ShieldSkillCapabilities,
@@ -31,11 +36,10 @@ export function renderShieldLayerPopoverHtml(
       const isActive = isCopper && store.activeLayer === id;
       return `
         <div class="shield-layer-row">
-          <label class="shield-chk">
+          <label class="shield-chk" title="${escapeHtml(id)}">
             <input type="checkbox" data-layer-vis="${id}" ${visible ? 'checked' : ''} />
             <span class="shield-layer-swatch" style="background:${meta.swatch}"></span>
-            <span class="shield-layer-id">${id}</span>
-            <span class="shield-layer-desc">${escapeHtml(t(meta.labelKey))}</span>
+            <span class="shield-layer-name">${escapeHtml(t(meta.labelKey))}</span>
           </label>
           ${
             isCopper

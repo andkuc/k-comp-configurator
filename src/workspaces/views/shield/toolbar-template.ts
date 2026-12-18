@@ -72,10 +72,6 @@ export function renderCanvasHudHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t']
 ): string {
-  const electricalCount = (store.doc?.parts || []).filter(
-    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper' && p.role !== 'testpoint'
-  ).length;
-
   const legItems: string[] = [];
   if (store.layerVisibility['F.Cu']) {
     legItems.push(`<span class="shield-leg-item"><span class="shield-leg-dot is-top"></span>${escapeHtml(t('shield.legendTop'))}</span>`);
@@ -90,14 +86,6 @@ export function renderCanvasHudHtml(
   const legendHtml =
     store.viewMode === '2d' && store.canvasStyle === 'cad' && legItems.length > 0
       ? `<div class="shield-canvas-legend" aria-label="Layer legend">${legItems.join('')}</div>`
-      : '';
-
-  const emptyHintHtml =
-    electricalCount === 0 && store.viewMode === '2d'
-      ? `<div class="shield-empty-banner">
-           <span>${escapeHtml(t('shield.emptyCanvasHint'))}</span>
-           <button type="button" class="btn btn-xs btn-primary" data-ws-return="hardware">← ${escapeHtml(t('shield.goToHardware'))}</button>
-         </div>`
       : '';
 
   const viewControls =
@@ -122,7 +110,6 @@ export function renderCanvasHudHtml(
 
   return `
     ${legendHtml}
-    ${emptyHintHtml}
     <div class="shield-canvas-tooltip hidden" data-shield-tooltip></div>
     <div class="shield-canvas-hud">
       <button type="button" class="shield-hud-btn ${store.viewMode === '2d' ? 'active' : ''}" data-view-mode="2d">2D</button>

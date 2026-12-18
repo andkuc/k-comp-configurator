@@ -2564,7 +2564,15 @@ html[data-theme="light"] .dev-ar-badge.is-warn {
   color: var(--muted);
   font-size: var(--fs-md);
 }
+body[data-workspace="shield"] .workspace-stage {
+  padding: 0;
+  overflow: hidden;
+  align-items: stretch;
+  justify-content: stretch;
+}
 .shield-ws-shell {
+  flex: 1 1 auto;
+  width: 100%;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -2795,7 +2803,7 @@ html[data-theme="light"] .dev-ar-badge.is-warn {
 .shield-canvas-wrap {
   position: relative;
   min-width: 0;
-  min-height: 360px;
+  min-height: 220px;
   border-radius: 9px;
   border: 1px solid var(--border);
   overflow: hidden;
@@ -3710,12 +3718,19 @@ html[data-theme="light"] .circuit-insp-box {
    SHIELD PCB EDITOR — 4-PHASE STEPPER, FLOATING HUD & GUIDED FAB (Paket 3)
    ========================================================================= */
 .shield-header-bar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 14;
   display: flex;
   flex-direction: column;
   border-radius: 9px;
   background: var(--surface);
   border: 1px solid var(--border);
-  overflow: hidden;
+  overflow: visible;
+}
+.shield-header-bar > [data-shield-header-slot],
+.shield-header-bar > [data-shield-options-slot] {
+  flex: 0 0 auto;
 }
 .shield-header-top {
   display: flex;
@@ -3725,6 +3740,7 @@ html[data-theme="light"] .circuit-insp-box {
   gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
 }
 .shield-stepper {
   display: inline-flex;
@@ -3798,6 +3814,7 @@ html[data-theme="light"] .circuit-insp-box {
   padding: 5px 10px;
   background: var(--surface-2);
   min-height: 36px;
+  border-radius: 0 0 8px 8px;
 }
 .shield-active-tool-chip {
   display: inline-flex;
@@ -3859,8 +3876,7 @@ html[data-theme="light"] .circuit-insp-box {
 }
 .shield-opt-select {
   height: 24px;
-  max-width: 132px;
-  font-family: var(--mono);
+  max-width: 176px;
   font-size: var(--fs-2xs);
 }
 .shield-opt-num,
@@ -3898,7 +3914,59 @@ html[data-theme="light"] .circuit-insp-box {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  margin-bottom: 6px;
+}
+.shield-outline-dd-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.shield-outline-dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.shield-outline-dd-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.shield-outline-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 28;
+  width: 312px;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+.shield-outline-dd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.shield-outline-zones-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.shield-outline-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.shield-layer-name {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-bright);
+}
+html[data-theme="light"] .shield-outline-dd-btn.active {
+  background: #0369a1;
+  border-color: #0284c7;
+  color: #ffffff;
 }
 
 /* Status Bar Triggers & Anchored Grid / Layer Popovers */
@@ -4499,6 +4567,21 @@ html[data-theme="light"] .circuit-cat-pill.active {
   background: rgba(239, 68, 68, 0.15);
   color: #f87171;
 }
+.shield-cli-autotype {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  opacity: 0.72;
+}
+.shield-cli-autotype.active {
+  opacity: 1;
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
 .shield-cli-close {
   flex: 0 0 auto;
   min-width: 22px;
@@ -4543,6 +4626,11 @@ html[data-theme="light"] .shield-cli-feedback.is-warn {
   background: #fef3c7;
   border-color: #f59e0b;
   color: #92400e;
+}
+html[data-theme="light"] .shield-cli-autotype.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
 }
 html[data-theme="light"] .shield-cli-feedback.is-error {
   background: #fee2e2;

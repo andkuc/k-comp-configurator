@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Unit & Integration Tests for Shield PCB Editor v3 (Eagle CLI, Autocomplete, History, QA Fixes, Board Matrix & Preview Graduation)
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
@@ -24,9 +26,12 @@ import { WORKSPACES } from '../workspaces/registry';
 import { buildShieldCliAutocompleteContext, createShieldCliHost } from '../workspaces/views/shield/cli-host';
 import { createShieldCommandBarController, renderShieldCommandBarHtml } from '../workspaces/views/shield/command-bar';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
+import { formatShieldLayerName, renderShieldLayerPopoverHtml } from '../workspaces/views/shield/layer-popover';
+import { renderShieldOptionsBarHtml } from '../workspaces/views/shield/options-bar';
+import { renderShieldInspectorHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
-import { renderShieldStatusBarHtml } from '../workspaces/views/shield/toolbar-template';
+import { renderCanvasHudHtml, renderShieldStatusBarHtml } from '../workspaces/views/shield/toolbar-template';
 
 const tMock = (key: string, vars?: Record<string, unknown> | null): string =>
   vars ? `${key}:${JSON.stringify(vars)}` : key;
@@ -390,6 +395,115 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     mod.onProjectChange?.(makeDerived('tinyarcbuddy'));
     expect(host.innerHTML).toContain('shield.unsupportedTitle');
     expect(host.querySelector('[data-shield-cli-input]')).toBeNull();
+
+    mod.unmount();
+  });
+
+  it('keeps empty canvas free of empty-banner, moves Outline & Keep-Out checkboxes into Options Bar dropdown, uses intuitive layer names & prevents options-bar clipping', () => {
+    const derived = makeDerived('kcomp-v2');
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(derived.board);
+    const pro = getShieldSkillCapabilities('professional');
+
+    // 1. No empty-state banner on the PCB canvas when zero parts are placed
+    const hudHtml = renderCanvasHudHtml(store, tMock);
+    expect(hudHtml).not.toContain('shield-empty-banner');
+    expect(hudHtml).not.toContain('shield.emptyCanvasHint');
+
+    // 2. Right Inspector is decluttered (no outline W/H, mode, or keep-out checkboxes)
+    const inspHtml = renderShieldInspectorHtml(store, tMock, derived, pro);
+    expect(inspHtml).not.toContain('data-outline-w');
+    expect(inspHtml).not.toContain('data-outline-zone');
+    expect(inspHtml).not.toContain('data-outline-inspector');
+
+    // 3. Top Options Bar carries inline W/H + clickable Keep-Outs & Outline checkbox dropdown
+    store.changePreset('full-cutout');
+    const optClosed = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    expect(optClosed).toContain('data-outline-w');
+    expect(optClosed).toContain('data-outline-h');
+    expect(optClosed).toContain('data-toggle-outline-menu');
+    expect(optClosed).not.toContain('data-shield-outline-dropdown');
+
+    store.togglePopover('outline');
+    const optOpen = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    expect(optOpen).toContain('data-shield-outline-dropdown');
+    expect(optOpen).toContain('data-outline-auto-cutout');
+    expect(optOpen).toContain('data-outline-zone=');
+
+    // 4. Intuitive localized layer names (no raw F.SilkS / Edge.Cuts as primary option text)
+    expect(formatShieldLayerName('F.SilkS', tMock)).toBe('shield.layerFSilk');
+    expect(formatShieldLayerName('Edge.Cuts', tMock)).toBe('shield.layerEdge');
+    store.openPopover = 'layers';
+    const layerPopHtml = renderShieldLayerPopoverHtml(store, pro, tMock);
+    expect(layerPopHtml).toContain('>shield.layerFSilk<');
+    expect(layerPopHtml).not.toContain('<span class="shield-layer-id">F.SilkS</span>');
+
+    store.setToolMode('text');
+    const textOptHtml = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    expect(textOptHtml).toContain('>shield.layerFSilk</option>');
+    expect(textOptHtml).not.toContain('>F.SilkS</option>');
+
+    // 5. CSS regression guard: .shield-header-bar stays non-shrinking & overflow:visible so options bar never clips
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/08-workspaces.css'), 'utf-8');
+    expect(css).toMatch(/\.shield-header-bar\s*\{[^}]*flex:\s*0\s+0\s+auto[^}]*overflow:\s*visible/s);
+    expect(css).toMatch(/body\[data-workspace="shield"\]\s+\.workspace-stage\s*\{[^}]*align-items:\s*stretch/s);
+  });
+
+  it('supports Eagle Auto-Type when CLI is open, toggles cleanly to single-key shortcuts, respects open modals & opens/focuses via Ctrl+K', () => {
+    settingsStore.applyPreset('professional', false);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const mod = createShieldWorkspaceModule();
+    mod.mount(host, {
+      getDerived: () => makeDerived('kcomp-v2'),
+      getActiveNodeId: () => 'main',
+      switchWorkspace: async () => 'hardware',
+      openHardwareCodeTab: () => {},
+      t: tMock
+    });
+
+    const inp = host.querySelector<HTMLInputElement>('[data-shield-cli-input]')!;
+    const autoBtn = host.querySelector<HTMLButtonElement>('[data-shield-cli-autotype]')!;
+    expect(inp).not.toBeNull();
+    expect(autoBtn.classList.contains('active')).toBe(true);
+    expect(autoBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // 1. Typing directly on the board (without clicking input) goes straight into the CLI
+    inp.blur();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+    expect(document.activeElement).toBe(inp);
+    expect(inp.value).toBe('g');
+    expect(host.querySelector('[data-shield-grid-dialog]')).toBeNull();
+
+    // 2. Escape clears text first, second Escape blurs input
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(inp.value).toBe('');
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement).not.toBe(inp);
+
+    // 3. While a modal is open, Auto-Type must NOT hijack keystrokes
+    const modal = document.createElement('div');
+    modal.className = 'modal-backdrop open';
+    document.body.appendChild(modal);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+    expect(inp.value).toBe('');
+    modal.remove();
+
+    // 4. Turning Auto-Type OFF restores single-key tool shortcuts ('g' opens Grid popover)
+    autoBtn.click();
+    expect(autoBtn.classList.contains('active')).toBe(false);
+    expect(autoBtn.getAttribute('aria-pressed')).toBe('false');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+    expect(inp.value).toBe('');
+    expect(host.querySelector('[data-shield-grid-dialog]')).not.toBeNull();
+
+    // 5. Closing CLI & pressing Ctrl+K re-opens and focuses the CLI immediately
+    host.querySelector<HTMLButtonElement>('[data-shield-cli-close]')?.click();
+    expect(host.querySelector('[data-shield-cli-input]')).toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    const reopened = host.querySelector<HTMLInputElement>('[data-shield-cli-input]');
+    expect(reopened).not.toBeNull();
+    expect(document.activeElement).toBe(reopened);
 
     mod.unmount();
   });

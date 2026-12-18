@@ -16,6 +16,7 @@ import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';
 import { bindShieldDrawOptionsEvents, renderShieldDrawOptionsHtml } from './options-bar-draw';
+import { bindShieldOutlineBarEvents, renderShieldOutlineBarControlsHtml } from './outline-inspector';
 import type { ShieldRipupMode, ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 import { getShieldToolDef } from './tool-registry';
@@ -199,6 +200,8 @@ export function renderShieldOptionsBarHtml(
       : '';
     controlsHtml = `
       ${presets.length ? `<label class="shield-opt-group"><span>${escapeHtml(t('shield.optBoardPreset'))}</span><select class="shield-select" data-shield-preset aria-label="Shield Preset">${presetOpts}</select></label>` : ''}
+      ${renderShieldOutlineBarControlsHtml(store, t)}
+      <span class="shield-tb-sep"></span>
       <button type="button" class="btn btn-xs" data-shield-side title="${escapeHtml(t('shield.toggleSide'))}">${escapeHtml(t('shield.optSide'))}: ${store.activeSide === 'top' ? 'Top' : 'Bot'}</button>
       ${selQuick}`;
   } else if (store.phase === 'route') {
@@ -416,6 +419,7 @@ export function bindShieldOptionsBarEvents(
       handlers.onChanged();
     });
   });
+  bindShieldOutlineBarEvents(slot, store, handlers.onChanged, handlers.onHeaderRefresh);
   bindShieldDrawOptionsEvents(slot, store, handlers, t);
   slot.querySelectorAll<HTMLElement>('[data-shield-export]').forEach((btn) => {
     btn.addEventListener('click', () => {

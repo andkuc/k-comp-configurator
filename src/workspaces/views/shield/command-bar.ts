@@ -21,20 +21,24 @@ export interface ShieldCommandBarCallbacks {
 
 export interface ShieldCommandBarController {
   isOpen(caps: ShieldSkillCapabilities): boolean;
+  isAutoTypeEnabled(caps: ShieldSkillCapabilities): boolean;
   toggle(caps: ShieldSkillCapabilities): boolean;
+  toggleAutoType(): boolean;
   renderInto(slot: HTMLElement, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): void;
   focus(slot: HTMLElement | null, caps: ShieldSkillCapabilities): boolean;
+  captureKey(slot: HTMLElement | null, caps: ShieldSkillCapabilities, char: string): boolean;
   reset(): void;
 }
 
 export function renderShieldCommandBarHtml(params: {
   readonly open: boolean;
+  readonly autoType?: boolean;
   readonly caps: ShieldSkillCapabilities;
   readonly feedback: ShieldCliResult | null;
   readonly candidates: ReadonlyArray<string>;
   readonly t: WorkspaceContext['t'];
 }): string {
-  const { open, caps, feedback, candidates, t } = params;
+  const { open, autoType = true, caps, feedback, candidates, t } = params;
   if (!caps.showCommandLineToggle || !open) return '';
 
   const candHtml =
@@ -47,6 +51,7 @@ export function renderShieldCommandBarHtml(params: {
 
   const fbCls = feedback ? `is-${feedback.severity}` : '';
   const fbText = feedback ? feedback.message : t('shield.cliReadyHint');
+  const autoTip = autoType ? t('shield.cliAutoTypeTipOn') : t('shield.cliAutoTypeTipOff');
 
   return `
     <div class="shield-cli-bar" data-shield-cli-bar>
@@ -62,6 +67,7 @@ export function renderShieldCommandBarHtml(params: {
           aria-label="${escapeHtml(t('shield.cliLabel'))}"
         />
         <span class="shield-cli-feedback ${fbCls}" data-shield-cli-feedback role="status">${escapeHtml(fbText)}</span>
+        <button type="button" class="btn btn-xs shield-cli-autotype ${autoType ? 'active' : ''}" data-shield-cli-autotype aria-pressed="${autoType}" title="${escapeHtml(autoTip)}">${escapeHtml(t('shield.cliAutoTypeBtn'))}</button>
         <button type="button" class="btn btn-xs shield-cli-close" data-shield-cli-close title="${escapeHtml(t('shield.cliToggleTip'))}" aria-label="Close">✕</button>
       </div>
       ${candHtml}
@@ -76,6 +82,7 @@ export function createShieldCommandBarController(
   const history = new ShieldCliHistory(60);
   let lastSkillLevel: ShieldSkillLevel | null = null;
   let openOverride: boolean | null = null;
+  let autoType = true;
   let lastFeedback: ShieldCliResult | null = null;
   let lastCandidates: ReadonlyArray<string> = [];
 
@@ -88,6 +95,8 @@ export function createShieldCommandBarController(
     return openOverride !== null ? openOverride : caps.commandLineDefaultOpen;
   };
 
+  const isAutoTypeEnabled = (caps: ShieldSkillCapabilities): boolean => isOpen(caps) && autoType;
+
   const toggle = (caps: ShieldSkillCapabilities): boolean => {
     if (!caps.showCommandLineToggle) return false;
     const next = !isOpen(caps);
@@ -96,11 +105,23 @@ export function createShieldCommandBarController(
     return next;
   };
 
+  const toggleAutoType = (): boolean => {
+    autoType = !autoType;
+    return autoType;
+  };
+
   const updateInlineUi = (slot: HTMLElement, t: WorkspaceContext['t']): void => {
     const fbEl = slot.querySelector<HTMLElement>('[data-shield-cli-feedback]');
     if (fbEl) {
       fbEl.className = `shield-cli-feedback ${lastFeedback ? `is-${lastFeedback.severity}` : ''}`;
       fbEl.textContent = lastFeedback ? lastFeedback.message : t('shield.cliReadyHint');
+    }
+    const autoBtn = slot.querySelector<HTMLButtonElement>('[data-shield-cli-autotype]');
+    if (autoBtn) {
+      autoBtn.classList.toggle('active', autoType);
+      autoBtn.setAttribute('aria-pressed', String(autoType));
+      autoBtn.title = autoType ? t('shield.cliAutoTypeTipOn') : t('shield.cliAutoTypeTipOff');
+      autoBtn.textContent = t('shield.cliAutoTypeBtn');
     }
     const bar = slot.querySelector<HTMLElement>('[data-shield-cli-bar]');
     if (!bar) return;
@@ -160,6 +181,7 @@ export function createShieldCommandBarController(
 
     slot.innerHTML = renderShieldCommandBarHtml({
       open,
+      autoType,
       caps,
       feedback: lastFeedback,
       candidates: lastCandidates,
@@ -167,7 +189,13 @@ export function createShieldCommandBarController(
     });
 
     const inp = slot.querySelector<HTMLInputElement>('[data-shield-cli-input]');
+    const autoBtn = slot.querySelector<HTMLButtonElement>('[data-shield-cli-autotype]');
     const closeBtn = slot.querySelector<HTMLElement>('[data-shield-cli-close]');
+
+    autoBtn?.addEventListener('click', () => {
+      autoType = !autoType;
+      updateInlineUi(slot, t);
+    });
 
     closeBtn?.addEventListener('click', () => {
       openOverride = false;
@@ -213,6 +241,9 @@ export function createShieldCommandBarController(
         if (lastCandidates.length > 0) {
           lastCandidates = [];
           updateInlineUi(slot, t);
+        } else if (inp.value.length > 0) {
+          inp.value = '';
+          history.resetNavigation();
         } else {
           inp.blur();
         }
@@ -243,11 +274,29 @@ export function createShieldCommandBarController(
     return true;
   };
 
+  const captureKey = (slot: HTMLElement | null, caps: ShieldSkillCapabilities, char: string): boolean => {
+    if (!slot || !isAutoTypeEnabled(caps) || char.length !== 1) return false;
+    if (typeof document !== 'undefined' && document.querySelector('.modal-backdrop.open, [aria-modal="true"]:not(.hidden)')) {
+      return false;
+    }
+    const inp = slot.querySelector<HTMLInputElement>('[data-shield-cli-input]');
+    if (!inp) return false;
+    inp.focus();
+    const start = inp.selectionStart ?? inp.value.length;
+    const end = inp.selectionEnd ?? inp.value.length;
+    inp.value = `${inp.value.slice(0, start)}${char}${inp.value.slice(end)}`;
+    const nextPos = start + char.length;
+    inp.setSelectionRange(nextPos, nextPos);
+    history.resetNavigation();
+    lastCandidates = [];
+    return true;
+  };
+
   const reset = (): void => {
     lastFeedback = null;
     lastCandidates = [];
     history.resetNavigation();
   };
 
-  return { isOpen, toggle, renderInto, focus, reset };
+  return { isOpen, isAutoTypeEnabled, toggle, toggleAutoType, renderInto, focus, captureKey, reset };
 }

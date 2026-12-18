@@ -285,6 +285,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       }
     },
     focusCommandLine: () => cliBar.focus(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps()),
+    captureCommandLineKey: (ch) => cliBar.captureKey(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps(), ch),
     getCursorEl: () => host?.querySelector<HTMLElement>('[data-shield-cursor]') || null,
     getTooltipEl: () => host?.querySelector<HTMLElement>('[data-shield-tooltip]') || null
   });

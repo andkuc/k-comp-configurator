@@ -12,7 +12,6 @@ import { renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml
 import { renderExportSectionHtml, type ShieldExportAction } from './export-panel';
 import { bindSelectedGraphicCardEvents, renderSelectedGraphicCardHtml } from './graphic-inspector';
 import { bindMechInspectorEvents, renderMechPartControlsHtml } from './mech-inspector';
-import { bindOutlineInspectorEvents, renderOutlineInspectorHtml } from './outline-inspector';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
@@ -250,7 +249,6 @@ export function renderShieldInspectorHtml(
            </div>`;
     phaseBody = `
       ${selectedHtml || `<p class="shield-muted">${escapeHtml(t('shield.selectHint'))}</p>`}
-      ${renderOutlineInspectorHtml(store, t)}
       <div class="shield-section">
         <div class="shield-kv"><span>Hardware Sync</span><strong>${escapeHtml(t('shield.syncStatus', { count: syncCount }))}</strong></div>
         <div class="shield-kv"><span>${escapeHtml(t('ws.kpiNetlist'))}</span><strong>${net.stats.totalNets} Nets · ${net.stats.totalConnections} Wires</strong></div>
@@ -371,7 +369,6 @@ export function bindShieldPanelEvents(
   });
   bindMechInspectorEvents(host, store, handlers.onRefresh);
   bindSelectedGraphicCardEvents(host, store, handlers.onRefresh);
-  bindOutlineInspectorEvents(host, store, handlers.onRefresh);
   host.querySelectorAll<HTMLElement>('[data-toggle-pour]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.toggleGndPour(btn.dataset.togglePour as CopperLayerId);

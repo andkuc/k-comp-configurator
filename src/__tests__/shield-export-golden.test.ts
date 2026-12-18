@@ -254,6 +254,122 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
     expect(paperSvg).not.toMatch(/\b(?:Arduino|SPI)\b/i);
     expect(paperHtml).toContain('@page { size: A4;');
   });
+
+  it('never clips text, keep-outs, rulers, or overhanging headers on 1:1 Paper Test-Fit when Shield is smaller than the base board', () => {
+    const assertNoPaperClipping = (svg: string): { w: number; h: number } => {
+      const dim = svg.match(/width="([0-9.]+)mm"\s+height="([0-9.]+)mm"\s+viewBox="0 0 ([0-9.]+) ([0-9.]+)"/);
+      expect(dim).not.toBeNull();
+      const w = Number(dim![1]);
+      const h = Number(dim![2]);
+      expect(w).toBeCloseTo(Number(dim![3]), 2);
+      expect(h).toBeCloseTo(Number(dim![4]), 2);
+
+      // Exact 50.0 mm horizontal & vertical calibration rulers inside the sheet
+      const hRuler = svg.match(/<line x1="18" y1="([0-9.]+)" x2="68" y2="([0-9.]+)" stroke="#0f172a" stroke-width="0\.45"\/>/);
+      const vRuler = svg.match(/<line x1="10" y1="([0-9.]+)" x2="10" y2="([0-9.]+)" stroke="#0f172a" stroke-width="0\.45"\/>/);
+      expect(hRuler).not.toBeNull();
+      expect(vRuler).not.toBeNull();
+      const vTop = Number(vRuler![1]);
+      const vBot = Number(vRuler![2]);
+      expect(vBot - vTop).toBeCloseTo(50, 2);
+      expect(vBot).toBeLessThan(h - 2);
+
+      // Every polygon point inside [0, w] x [0, h]
+      for (const m of svg.matchAll(/<polygon\s+points="([^"]+)"/g)) {
+        for (const pair of m[1].trim().split(/\s+/)) {
+          const [px, py] = pair.split(',').map(Number);
+          expect(px).toBeGreaterThanOrEqual(0);
+          expect(px).toBeLessThanOrEqual(w + 0.01);
+          expect(py).toBeGreaterThanOrEqual(0);
+          expect(py).toBeLessThanOrEqual(h + 0.01);
+        }
+      }
+
+      // Every rect inside [0, w] x [0, h]
+      for (const m of svg.matchAll(/<rect\s+x="(-?[0-9.]+)"\s+y="(-?[0-9.]+)"\s+width="([0-9.]+)"\s+height="([0-9.]+)"/g)) {
+        const rx = Number(m[1]);
+        const ry = Number(m[2]);
+        const rw = Number(m[3]);
+        const rh = Number(m[4]);
+        expect(rx).toBeGreaterThanOrEqual(0);
+        expect(ry).toBeGreaterThanOrEqual(0);
+        expect(rx + rw).toBeLessThanOrEqual(w + 0.01);
+        expect(ry + rh).toBeLessThanOrEqual(h + 0.01);
+      }
+
+      // Base keep-outs must never overlap the vertical/horizontal rulers or extend past sheet bounds
+      const koBlock = svg.match(/<g id="layer-base-keepouts">([\s\S]*?)<\/g>/);
+      expect(koBlock).not.toBeNull();
+      for (const m of koBlock![1].matchAll(/<rect\s+x="(-?[0-9.]+)"\s+y="(-?[0-9.]+)"\s+width="([0-9.]+)"\s+height="([0-9.]+)"/g)) {
+        const rx = Number(m[1]);
+        const ry = Number(m[2]);
+        const rw = Number(m[3]);
+        const rh = Number(m[4]);
+        expect(rx).toBeGreaterThanOrEqual(17.99);
+        expect(ry).toBeGreaterThanOrEqual(vTop - 0.01);
+        expect(rx + rw).toBeLessThanOrEqual(w - 13.99);
+        expect(ry + rh).toBeLessThanOrEqual(h - 15.99);
+      }
+
+      // Every calibration header & note line wraps cleanly within available width (no right-edge clipping)
+      const calBlock = svg.match(/<g id="layer-calibration">([\s\S]*?)<\/g>/);
+      expect(calBlock).not.toBeNull();
+      const availTextW = w - 18 - 14;
+      for (const m of calBlock![1].matchAll(/<text x="18" y="[0-9.]+" font-family="sans-serif" font-size="([0-9.]+)"[^>]*>([^<]+)<\/text>/g)) {
+        const fs = Number(m[1]);
+        const content = m[2].replaceAll('&amp;', '&');
+        expect(content.length * fs * 0.66).toBeLessThanOrEqual(availTextW + 0.01);
+      }
+
+      // Every circle & line stays inside [0, w] x [0, h]
+      for (const m of svg.matchAll(/<circle\s+cx="(-?[0-9.]+)"\s+cy="(-?[0-9.]+)"\s+r="([0-9.]+)"/g)) {
+        const cx = Number(m[1]);
+        const cy = Number(m[2]);
+        const r = Number(m[3]);
+        expect(cx - r).toBeGreaterThanOrEqual(0);
+        expect(cy - r).toBeGreaterThanOrEqual(0);
+        expect(cx + r).toBeLessThanOrEqual(w + 0.01);
+        expect(cy + r).toBeLessThanOrEqual(h + 0.01);
+      }
+      for (const m of svg.matchAll(/<line\s+x1="(-?[0-9.]+)"\s+y1="(-?[0-9.]+)"\s+x2="(-?[0-9.]+)"\s+y2="(-?[0-9.]+)"/g)) {
+        const x1 = Number(m[1]);
+        const y1 = Number(m[2]);
+        const x2 = Number(m[3]);
+        const y2 = Number(m[4]);
+        expect(Math.min(x1, x2)).toBeGreaterThanOrEqual(0);
+        expect(Math.min(y1, y2)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(x1, x2)).toBeLessThanOrEqual(w + 0.01);
+        expect(Math.max(y1, y2)).toBeLessThanOrEqual(h + 0.01);
+      }
+
+      expect(svg).not.toMatch(/<filter\b/i);
+      expect(svg).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+      return { w, h };
+    };
+
+    // Case 1: Default K-Comp V2 compact-header (54 x 54.5 mm) vs 135 x 100 mm base board
+    const { board, doc } = buildSampleKcompShield();
+    const compactSvg = generateShieldPaperTemplateSvg(doc, board, 'K-Comp V2 Compact Sensor Shield');
+    const compactDims = assertNoPaperClipping(compactSvg);
+    expect(compactDims.w).toBeGreaterThanOrEqual(112);
+
+    // Case 2: Manually shrunk 30 x 28 mm outline smaller than both the base board and its locked headers
+    const shrunkDoc: typeof doc = {
+      ...doc,
+      outline: {
+        ...doc.outline,
+        polygon: [
+          { xUm: 25000, yUm: 20000 },
+          { xUm: 55000, yUm: 20000 },
+          { xUm: 55000, yUm: 48000 },
+          { xUm: 25000, yUm: 48000 }
+        ]
+      }
+    };
+    const shrunkSvg = generateShieldPaperTemplateSvg(shrunkDoc, board, 'Mini Shield');
+    assertNoPaperClipping(shrunkSvg);
+    expect(shrunkSvg).toContain('30.0 × 28.0 mm');
+  });
 });
 
 describe('Zero-Dependency PKZIP Manufacturing Bundle & Lazy Shield UI Export (v0.5.0-d)', () => {
