@@ -12,6 +12,7 @@ k-comp-configurator-*.zip
 .env
 .env.local
 server/compile-service/.env
+.claude/settings.local.json
 
 # OS & Editor files
 .DS_Store

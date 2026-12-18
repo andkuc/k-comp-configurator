@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./server/compile-service/.env)",
+      "Read(./package-lock.json)",
+      "Read(./dist/**)",
+      "Read(./dist-rag/**)",
+      "Read(./src/catalog/packs/**)"
+    ]
+  }
+}
