@@ -52,7 +52,7 @@
 ### E. Tote oder widersprüchliche Artefakte
 
 - **Ungenutzte Brücken-Datei:** `TinyArcBuddy:board-package/kcomp-board-profile.json` (`tinyarcbuddy-kcomp-bridge/1`) wird nirgends referenziert und widerspricht `board.json`: `protocol: usbasp-isp` statt `external-programmer`, Fuses als Hex-Strings statt als Zahlen.
-- **Retiriertes Manifest wird weiter erzeugt:** `k-comp-next:kcomp-manifest.json` (56 KB) wird noch erzeugt und veröffentlicht, obwohl es laut [`ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md) §7 (`#44`) retiriert ist. Die README von k-comp-next nennt es noch als Vertrag für den Configurator und behauptet, `dist/` sei git-ignored. Tatsächlich ist `dist/` eingecheckt.
+- **Retiriertes Manifest wird weiter erzeugt:** `k-comp-next:kcomp-manifest.json` (56 KB) wird noch erzeugt und veröffentlicht, obwohl es laut [`ARCHITECTURE_TARGET.md`](./archive/ARCHITECTURE_TARGET.md) §7 (`#44`) retiriert ist. Die README von k-comp-next nennt es noch als Vertrag für den Configurator und behauptet, `dist/` sei git-ignored. Tatsächlich ist `dist/` eingecheckt.
 - **Doppelte Release-Pfade in k-comp-next:** Der Job `release` in `ci.yml` (bei Tag-Push) und `prerelease.yml` (`workflow_dispatch`) teilen sich etwa 80 % der Schritte. Bei einem manuell gepushten Tag würde `ci.yml` die eingecheckten Packs ohne Release-Stempel (`sourceRef`) veröffentlichen. *(Stempel behoben 2026-12-18, `#58`: `k-comp-next` PR #1 stempelt Tag-Builds in beiden Workflows mit dem Tag, das eingecheckte `dist/` trägt `unreleased`. Die doppelten Schritte bestehen weiter.)*
 - **Drei Listen verbotener Begriffe mit unterschiedlichem Inhalt:** `FORBIDDEN_TERM_RE` in [`scripts/sync-sources.mjs`](../scripts/sync-sources.mjs), `k-comp-next:tools/hygiene.py` und `TinyArcBuddy:scripts/build_driver_pack.py`. Die TinyArcBuddy-Variante enthält die Schulnamen selbst als Klartext-Regex.
 
@@ -100,7 +100,7 @@ Gut gelöst ist bereits: Boards, Packs und Module werden über Vite-Globs automa
 6. **Die Doku zur Doku ist veraltet.**
    - [`ARCHITECTURE.md`](./ARCHITECTURE.md) nennt noch `pinmap.ts`, `public/assets/`-SVGs und die Zeile „Add a Board → `pinmap.ts` → `boards.json` (manuell)“. Das widerspricht [`howto/add-or-update-board.md`](./howto/add-or-update-board.md).
    - [`howto/add-or-update-board.md`](./howto/add-or-update-board.md) und [`howto/sync-driver-pack.md`](./howto/sync-driver-pack.md) verwenden die Source-ID `tiny-arc-buddy`. In `sync-sources.json` heißt sie `tinyarcbuddy`, der Befehl schlägt also fehl.
-   - [`ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md) nennt das Pack `tinyarc-avr-v1`, tatsächlich heißt es `tinyarcbuddy-avr-v1`.
+   - [`ARCHITECTURE_TARGET.md`](./archive/ARCHITECTURE_TARGET.md) nennt das Pack `tinyarc-avr-v1`, tatsächlich heißt es `tinyarcbuddy-avr-v1`.
    - Für LLM-Agents ist das besonders teuer, weil sie den Docs vertrauen.
 
 ---

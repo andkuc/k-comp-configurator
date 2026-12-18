@@ -1,6 +1,6 @@
 # K-Comp Configurator — Target Architecture, SSOT Contracts & Maintenance Model
 
-> **Status:** Approved target architecture blueprint (consolidation epic `#44`–`#48` in [`BACKLOG.md`](./BACKLOG.md))  
+> **Status:** Archived — implemented by the consolidation epic `#44`–`#48` (closed, see [`BACKLOG_DONE.md`](../BACKLOG_DONE.md)). The current layout is described in [`ARCHITECTURE.md`](../ARCHITECTURE.md).  
 > **Guiding Principle:** Calm, low-friction maintenance for a solo maintainer (+ LLM assistance), strict Single Source of Truth ("1 fact = 1 place"), 100% offline capability, and clean extensibility across curated boards and future community contributions.
 
 ---
@@ -160,15 +160,15 @@ TinyArcBuddy/
 
 ## 6. Human-First Maintenance Playbooks (`docs/howto/`)
 
-All recurring maintenance tasks live in [`docs/howto/`](./howto/README.md) as short, single-task English playbooks designed for both a solo maintainer returning after months away and LLM coding assistants:
+All recurring maintenance tasks live in [`docs/howto/`](../howto/README.md) as short, single-task English playbooks designed for both a solo maintainer returning after months away and LLM coding assistants:
 
-- [`docs/howto/README.md`](./howto/README.md) — Task index & quick routing
-- [`docs/howto/sync-driver-pack.md`](./howto/sync-driver-pack.md) — Syncing driver packs & board packages from external repos
-- [`docs/howto/add-or-update-module.md`](./howto/add-or-update-module.md) — Adding or updating an external hardware module
-- [`docs/howto/edit-module-docs.md`](./howto/edit-module-docs.md) — Improving module documentation (EN-first) & syncing DE/SQ translations
-- [`docs/howto/add-or-update-board.md`](./howto/add-or-update-board.md) — Adding a new dev board or syncing an external board repo (e.g., TinyArcBuddy)
-- [`docs/howto/edit-ui-translations.md`](./howto/edit-ui-translations.md) — Adding or editing UI strings across EN/DE/SQ
-- [`docs/howto/release-and-offline-docker.md`](./howto/release-and-offline-docker.md) — Running CI gates, Docker compile builds & offline classroom bundles
+- [`docs/howto/README.md`](../howto/README.md) — Task index & quick routing
+- [`docs/howto/sync-driver-pack.md`](../howto/sync-driver-pack.md) — Syncing driver packs & board packages from external repos
+- [`docs/howto/add-or-update-module.md`](../howto/add-or-update-module.md) — Adding or updating an external hardware module
+- [`docs/howto/edit-module-docs.md`](../howto/edit-module-docs.md) — Improving module documentation (EN-first) & syncing DE/SQ translations
+- [`docs/howto/add-or-update-board.md`](../howto/add-or-update-board.md) — Adding a new dev board or syncing an external board repo (e.g., TinyArcBuddy)
+- [`docs/howto/edit-ui-translations.md`](../howto/edit-ui-translations.md) — Adding or editing UI strings across EN/DE/SQ
+- [`docs/howto/release-and-offline-docker.md`](../howto/release-and-offline-docker.md) — Running CI gates, Docker compile builds & offline classroom bundles
 
 **Rule:** Whenever a consolidation step (`#44`–`#48`) simplifies a workflow, that same commit updates the corresponding `docs/howto/<task>.md` so documentation never drifts from reality.
 

@@ -1,7 +1,7 @@
 # AGENTS.md — K-Comp Configurator Engineering Guide
 
 > **Read this file first** whenever starting a new development session or reviewing changes in `andkuc/k-comp-configurator`.
-> Also read `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, and `docs/BACKLOG.md`.
+> Also read `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, and `docs/BACKLOG.md` (open tickets only; closed ones are in `docs/BACKLOG_DONE.md`, read on demand).
 
 ---
 
@@ -58,7 +58,7 @@
 2. **Plan Before Patching:** Inspect affected files first, state a concise change plan, then implement.
 3. **Small, Focused Iterations:** Do not mix unrelated refactorings, bugfixes, and new features in the same patch. Deliver compact **Changed-Files-ZIPs** by default (full ZIP only on explicit request).
 4. **Regression Test Rule:** Every real-world bug fix should add or extend a deterministic Vitest or `node:test` case so it cannot regress.
-5. **Keep Living Docs Current:** Update `docs/BACKLOG.md` when closing tickets and `docs/ROADMAP.md` when completing milestones.
+5. **Keep Living Docs Current:** When closing a ticket, move its row (status `done`, with the resolution note) from `docs/BACKLOG.md` to the same section in `docs/BACKLOG_DONE.md`; update `docs/ROADMAP.md` when completing milestones. Implemented plans and concepts go to `docs/archive/`.
 
 ---
 

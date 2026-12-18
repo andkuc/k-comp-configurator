@@ -2,7 +2,7 @@
 
 Short, task-focused playbooks for every recurring maintenance job in **K-Comp Configurator**. Each guide is designed so a solo maintainer (or an LLM assistant) can execute a task safely in minutes without guessing which files or commands are involved.
 
-> **Architecture Reference:** See [`../ARCHITECTURE.md`](../ARCHITECTURE.md) for the current codebase layout and [`../ARCHITECTURE_TARGET.md`](../ARCHITECTURE_TARGET.md) for the approved SSOT consolidation blueprint (`#44`–`#48`).
+> **Architecture Reference:** See [`../ARCHITECTURE.md`](../ARCHITECTURE.md) for the current codebase layout and [`../archive/ARCHITECTURE_TARGET.md`](../archive/ARCHITECTURE_TARGET.md) for the archived approved SSOT consolidation blueprint (`#44`–`#48`).
 
 ---
 

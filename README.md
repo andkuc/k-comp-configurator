@@ -116,7 +116,7 @@ k-comp-configurator/
 ├── .vscode/tasks.json                # 1-click VS Code tasks (Doctor, Dev Full, Check All, Docker)
 ├── catalog/modules/<id>/             # 50 self-contained external modules (module.json, module.svg, guide.{en,de,sq}.md)
 ├── deploy/                           # Optional Nginx & Caddy self-hosting + allowlisted AI proxy templates
-├── docs/                             # Architecture, roadmap, backlog, schemas, howto/ playbooks & SHIELD_MODULES_STATUS.md
+├── docs/                             # Architecture, roadmap, backlog (+ BACKLOG_DONE), schemas, howto/ playbooks, archive/
 ├── scripts/                          # Zero-dep CLI tools (check-boundaries, i18n-tool, inspect-pack, sync-sources, doctor)
 ├── server/compile-service/           # Optional local Zero-Dep Node 22 Docker compile server
 ├── src/
