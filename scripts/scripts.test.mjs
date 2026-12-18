@@ -432,6 +432,60 @@ test('sync-sources: syncs a driver-pack source locally with normalized files and
   }
 });
 
+test('sync-sources: release-tag driver packs come from the stamped release assets, never from the "unreleased" tree', async () => {
+  const { packStampProblem, sourceFileUrls, syncSource } = await import('./sync-sources.mjs');
+  const base = { repo: 'o/next', ref: 'v2.0.0-rc7', basePaths: ['dist/packs/p', ''], filename: 'pack-core.json' };
+  const release = 'https://github.com/o/next/releases/download/v2.0.0-rc7/pack-core.json';
+  const tree = 'https://raw.githubusercontent.com/o/next/v2.0.0-rc7/dist/packs/p/pack-core.json';
+  assert.deepEqual(sourceFileUrls({ ...base, releaseFirst: true }).slice(0, 2), [release, tree]);
+  assert.deepEqual(sourceFileUrls(base).slice(0, 1), [tree]);
+  assert.equal(sourceFileUrls(base).at(-1), release);
+
+  const stamped = { sourceRef: 'v2.0.0-rc7', packVersion: '2.0.0-rc7' };
+  assert.equal(packStampProblem(stamped, 'v2.0.0-rc7'), null);
+  assert.equal(packStampProblem({ sourceRef: 'main', packVersion: 'x' }, '9f9929a'), null, 'commit pins are not stamp-checked');
+  assert.match(packStampProblem({ ...stamped, sourceRef: 'unreleased' }, 'v2.0.0-rc7'), /sourceRef is "unreleased", expected "v2\.0\.0-rc7"/);
+  assert.match(packStampProblem({ ...stamped, sourceRef: '5be5665' }, 'v2.0.0-rc7'), /sourceRef is "5be5665"/);
+  assert.match(packStampProblem({ ...stamped, packVersion: '2.0.0' }, 'v2.0.0-rc7'), /packVersion is "2\.0\.0", expected "2\.0\.0-rc7"/);
+
+  const core = (sourceRef) => ({
+    schema: 'kcomp-driver-pack/3',
+    packId: 'p',
+    packVersion: '2.0.0-rc7',
+    sourceRef,
+    locales: ['en'],
+    drivers: []
+  });
+  const l10n = { schema: 'kcomp-driver-pack-l10n/3', packId: 'p', locale: 'en', drivers: {} };
+  const realFetch = globalThis.fetch;
+  const fetched = [];
+  const serve = (files) => {
+    globalThis.fetch = async (url) => {
+      fetched.push(url);
+      const body = files[url];
+      return body ? { ok: true, status: 200, text: async () => JSON.stringify(body) } : { ok: false, status: 404 };
+    };
+  };
+  const source = { id: 'p', kind: 'driver-pack', repo: 'o/next', ref: 'v2.0.0-rc7', packId: 'p', sourcePath: 'dist/packs/p' };
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'kcomp-sync-release-'));
+  try {
+    serve({
+      [release]: core('v2.0.0-rc7'),
+      'https://github.com/o/next/releases/download/v2.0.0-rc7/pack-l10n.en.json': l10n,
+      [tree]: core('unreleased')
+    });
+    const ok = await syncSource(source, { rootDir: tmpRoot, dryRun: true });
+    assert.equal(ok.pack.packVersion, '2.0.0-rc7');
+    assert.equal(fetched[0], release, 'release-tag pins read the release asset first');
+
+    serve({ [tree]: core('unreleased'), 'https://raw.githubusercontent.com/o/next/v2.0.0-rc7/dist/packs/p/pack-l10n.en.json': l10n });
+    await assert.rejects(syncSource(source, { rootDir: tmpRoot, dryRun: true }), /sourceRef is "unreleased".*read from https:\/\/raw/);
+  } finally {
+    globalThis.fetch = realFetch;
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
 test('sync-sources: resolveSyncTargets pins every run to sync-sources.json and pack:sync is only an alias (#52 part 2b)', async () => {
   const { resolveSyncTargets } = await import('./sync-sources.mjs');
   const manifest = {

@@ -643,6 +643,20 @@ describe('Upstream Version-Pin Consistency (#52 part 2: one ref per upstream rep
     }
   });
 
+  it('syncs release-tag driver packs from the release build of exactly that tag (sourceRef drives the PDF doc links)', () => {
+    const tagPinned = sources.filter((s) => s.kind === 'driver-pack' && s.packId && RELEASE_TAG_RE.test(s.ref));
+    expect(tagPinned.length, 'expected kcomp-avr-v2 to be pinned to a release tag').toBeGreaterThanOrEqual(1);
+    for (const s of tagPinned) {
+      const dir = resolve(process.cwd(), 'src/catalog/packs', s.packId!);
+      const core = JSON.parse(readFileSync(join(dir, 'pack-core.json'), 'utf-8')) as { sourceRef?: string; packVersion?: string };
+      const lock = JSON.parse(readFileSync(join(dir, 'pack-lock.json'), 'utf-8')) as { packVersion?: string };
+      const hint = `${s.packId} must come from the ${s.ref} release assets (npm run sync -- --source ${s.id})`;
+      expect(core.sourceRef, hint).toBe(s.ref);
+      expect(core.packVersion, hint).toBe(s.ref.slice(1));
+      expect(lock.packVersion, hint).toBe(s.ref.slice(1));
+    }
+  });
+
   it('pins every board compile core from a synced repo (no moving branch; release tags follow coreVersion and release sync refs)', () => {
     let checked = 0;
     for (const board of Object.values(BOARDS)) {
