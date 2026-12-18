@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Automated Repository Data, Board Profile, SVG & Locale Integrity Suite
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BOARDS, KCOMP_V2_BOARD, listAllPresets, validateBoardJson } from '../boards';
@@ -423,8 +424,119 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
   });
 });
 
+/**
+ * Verifies every file listed in a sync lock (`kcomp-board-sync-lock/1` or
+ * `kcomp-driver-pack-lock/1`) against its recorded byte size and SHA-256.
+ * Returns human-readable problems; an empty array means the lock matches.
+ */
+function verifyLockFile(dir: string, lockName: string): string[] {
+  const lockPath = join(dir, lockName);
+  if (!existsSync(lockPath)) return [`Missing lock file ${lockPath}`];
+  const lock = JSON.parse(readFileSync(lockPath, 'utf-8')) as {
+    files?: Record<string, { bytes: number; sha256: string }>;
+  };
+  const entries = Object.entries(lock.files ?? {});
+  if (entries.length === 0) return [`${lockName} in ${dir} lists no files`];
+  const problems: string[] = [];
+  for (const [fname, meta] of entries) {
+    const fpath = join(dir, fname);
+    if (!existsSync(fpath)) {
+      problems.push(`Missing locked file ${fname} (${lockName})`);
+      continue;
+    }
+    const raw = readFileSync(fpath);
+    if (raw.byteLength !== meta.bytes) {
+      problems.push(`Byte-size drift in ${fname}: lock ${meta.bytes}, actual ${raw.byteLength}`);
+    }
+    const actual = createHash('sha256').update(raw).digest('hex');
+    if (actual !== meta.sha256) {
+      problems.push(`SHA-256 drift in ${fname}: lock ${meta.sha256.slice(0, 12)}…, actual ${actual.slice(0, 12)}…`);
+    }
+  }
+  return problems;
+}
+
+/** Lists `<root>/<subdir>` folders that contain `lockName` (folders without a lock are skipped). */
+function findLockedDirs(root: string, lockName: string): string[] {
+  return readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(root, e.name, lockName)))
+    .map((e) => join(root, e.name));
+}
+
+describe('Sync Lock Gate (all src/boards/*/sync.lock and src/catalog/packs/*/pack-lock.json)', () => {
+  const boardsRoot = resolve(process.cwd(), 'src/boards');
+  const packsRoot = resolve(process.cwd(), 'src/catalog/packs');
+  const lockTargets = [
+    ...findLockedDirs(boardsRoot, 'sync.lock').map((dir) => ({ dir, lockName: 'sync.lock' })),
+    ...findLockedDirs(packsRoot, 'pack-lock.json').map((dir) => ({ dir, lockName: 'pack-lock.json' }))
+  ];
+
+  it('has a lock file for every enabled source in sync-sources.json', () => {
+    const sources = JSON.parse(readFileSync(resolve(process.cwd(), 'sync-sources.json'), 'utf-8')) as {
+      sources: Array<{ id: string; kind: string; enabled?: boolean; boardId?: string; packId?: string }>;
+    };
+    for (const src of sources.sources.filter((s) => s.enabled !== false)) {
+      if (src.kind === 'board-bundle') {
+        expect(existsSync(join(boardsRoot, src.boardId ?? src.id, 'sync.lock')), `Missing sync.lock for ${src.id}`).toBe(true);
+      }
+      if (src.packId) {
+        expect(existsSync(join(packsRoot, src.packId, 'pack-lock.json')), `Missing pack-lock.json for ${src.packId}`).toBe(true);
+      }
+    }
+    expect(lockTargets.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(lockTargets.map((t) => [relative(process.cwd(), join(t.dir, t.lockName)).replaceAll('\\', '/'), t] as const))(
+    '%s matches the synced files byte-for-byte',
+    (_label, { dir, lockName }) => {
+      expect(verifyLockFile(dir, lockName)).toEqual([]);
+    }
+  );
+
+  it('detects tampered, resized and missing locked files (negative fixture)', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'kcomp-lock-gate-'));
+    try {
+      const content = '{\n  "id": "fixture"\n}\n';
+      writeFileSync(join(tmp, 'board.json'), content, 'utf-8');
+      writeFileSync(join(tmp, 'board.svg'), '<svg/>\n', 'utf-8');
+      const lockFor = (text: string) => ({
+        bytes: Buffer.byteLength(text, 'utf8'),
+        sha256: createHash('sha256').update(text, 'utf8').digest('hex')
+      });
+      writeFileSync(
+        join(tmp, 'sync.lock'),
+        JSON.stringify({
+          schema: 'kcomp-board-sync-lock/1',
+          files: { 'board.json': lockFor(content), 'board.svg': lockFor('<svg/>\n') }
+        }),
+        'utf-8'
+      );
+      expect(verifyLockFile(tmp, 'sync.lock')).toEqual([]);
+
+      // Same length, different content → hash drift only.
+      writeFileSync(join(tmp, 'board.json'), content.replace('fixture', 'fixturX'), 'utf-8');
+      const tampered = verifyLockFile(tmp, 'sync.lock');
+      expect(tampered).toHaveLength(1);
+      expect(tampered[0]).toMatch(/^SHA-256 drift in board\.json/);
+
+      // Hand-added field → size and hash drift.
+      writeFileSync(join(tmp, 'board.json'), content.replace('}', '  ,"extra": true\n}'), 'utf-8');
+      const grown = verifyLockFile(tmp, 'sync.lock');
+      expect(grown.some((p) => p.startsWith('Byte-size drift in board.json'))).toBe(true);
+      expect(grown.some((p) => p.startsWith('SHA-256 drift in board.json'))).toBe(true);
+
+      rmSync(join(tmp, 'board.svg'));
+      expect(verifyLockFile(tmp, 'sync.lock')).toContain('Missing locked file board.svg (sync.lock)');
+
+      expect(verifyLockFile(tmp, 'pack-lock.json')[0]).toMatch(/^Missing lock file/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
-  it('validates synced pack-core.json, all EN/DE/SQ l10n bundles, SHA-256 lock hashes, and catalog/board bindings', () => {
+  it('validates synced pack-core.json, all EN/DE/SQ l10n bundles, lock metadata, and catalog/board bindings', () => {
     const packDir = resolve(process.cwd(), 'src/catalog/packs/kcomp-avr-v2');
     const lockPath = resolve(packDir, 'pack-lock.json');
     expect(existsSync(lockPath), 'Missing pack-lock.json').toBe(true);
@@ -442,13 +554,7 @@ describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
     expect(lock.packId).toBe(KCOMP_AVR_V2_PACK.packId);
     expect(lock.driverCount).toBe(KCOMP_AVR_V2_PACK.drivers.length);
 
-    for (const [fname, meta] of Object.entries(lock.files)) {
-      const fpath = resolve(packDir, fname);
-      expect(existsSync(fpath), `Missing locked pack file ${fname}`).toBe(true);
-      const raw = readFileSync(fpath, 'utf-8');
-      const actualHash = createHash('sha256').update(raw, 'utf8').digest('hex');
-      expect(actualHash, `SHA-256 drift in ${fname}`).toBe(meta.sha256);
-    }
+    // Per-file SHA-256 verification lives in the generic "Sync Lock Gate" below.
 
     for (const locale of ['en', 'de', 'sq']) {
       const l10nPath = resolve(packDir, `pack-l10n.${locale}.json`);

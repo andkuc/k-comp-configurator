@@ -7,7 +7,7 @@
 
 **Die zwei dringendsten Befunde** (der nächste Sync oder Compile macht sie sichtbar):
 
-- **Lokale Änderungen an einer synchronisierten Datei:** Die TinyArcBuddy-`board.json` im Configurator wurde von Hand erweitert. Der nächste `npm run sync` hätte diese Felder ohne Warnung überschrieben. *(Datenabweichung am 2026-12-18 behoben, siehe 1A; das Test-Gate fehlt noch.)*
+- **Lokale Änderungen an einer synchronisierten Datei:** Die TinyArcBuddy-`board.json` im Configurator wurde von Hand erweitert. Der nächste `npm run sync` hätte diese Felder ohne Warnung überschrieben. *(Datenabweichung am 2026-12-18 behoben, siehe 1A; das Test-Gate ist seit 2026-12-18 aktiv.)*
 - **Zwei verschiedene Versionen für dasselbe Upstream-Repo:** Das Driver-Pack ist auf `rc5` gepinnt, das Board-Paket im Docker-Compiler auf `rc4`.
 
 ---
@@ -16,7 +16,7 @@
 
 ### A. Lokale Änderungen an synchronisierten Dateien werden nicht erkannt (höchstes Risiko)
 
-> **Status (2026-12-18): Datenabweichung behoben**, das fehlende Test-Gate ist weiterhin offen (Empfehlung #1). Die Felder stehen jetzt upstream in `TinyArcBuddy@0693112`, `sync-sources.json` zeigt auf `0693112`, und `sync.lock` passt wieder zu allen Dateien.
+> **Status (2026-12-18): Datenabweichung behoben, Test-Gate aktiv** (Empfehlung #1). Der Block „Sync Lock Gate“ in `src/__tests__/integrity.test.ts` prüft jetzt jede `src/boards/*/sync.lock` und jedes `src/catalog/packs/*/pack-lock.json` (Bytes und SHA-256). Außerdem verlangt er für jede aktive Quelle in `sync-sources.json` ein Lock. Offen ist noch das Zeilenende-Risiko bei frischen Windows-Clones (BACKLOG `#56`). Die Felder stehen jetzt upstream in `TinyArcBuddy@0693112`, `sync-sources.json` zeigt auf `0693112`, und `sync.lock` passt wieder zu allen Dateien.
 
 - [`src/boards/tinyarcbuddy/board.json`](../src/boards/tinyarcbuddy/board.json) enthielt Felder, die im Upstream-Stand `TinyArcBuddy@fbff984` fehlten: `mechanical.pcbThicknessMm`, `mechanical.supportsShield`, `mechanical.mountingHoles[].keepOutDiamMm` und `mechanical.enclosureFeatures`.
 - *Korrektur gegenüber der ersten Fassung:* `flashProfile.webUsbProgrammer` und `flashProfile.fuses` waren upstream bereits in `fbff984` vorhanden. Sie schienen nur deshalb zu fehlen, weil die lokale TinyArcBuddy-Arbeitskopie (`270af84`) hinter `origin/main` zurücklag. Auch die Aussage „TinyArcBuddy ist schon weiter als der Sync-Ref“ war aus demselben Grund falsch: `fbff984` war neuer als die lokale Kopie.
@@ -105,7 +105,7 @@ Gut gelöst ist bereits: Boards, Packs und Module werden über Vite-Globs automa
 
 | # | Maßnahme | Aufwand | Wirkung |
 | :--- | :--- | :---: | :--- |
-| 1 | **Lock-Gate für alle Sync-Ziele:** den Integritätstest auf jede `src/boards/*/sync.lock` und jedes `src/catalog/packs/*/pack-lock.json` verallgemeinern. Vorher die lokal ergänzten TinyArcBuddy-Felder upstream in `TinyArcBuddy:configurator/board.json` übernehmen und neu synchronisieren *(erledigt am 2026-12-18, `TinyArcBuddy@0693112`)*. | **S** | Verhindert stille Überschreibungen, die heute schon real sind. |
+| 1 | **Lock-Gate für alle Sync-Ziele:** den Integritätstest auf jede `src/boards/*/sync.lock` und jedes `src/catalog/packs/*/pack-lock.json` verallgemeinern. Vorher die lokal ergänzten TinyArcBuddy-Felder upstream in `TinyArcBuddy:configurator/board.json` übernehmen und neu synchronisieren *(erledigt am 2026-12-18, `TinyArcBuddy@0693112`; Gate erledigt am 2026-12-18)*. | **S** | Verhindert stille Überschreibungen, die heute schon real sind. |
 | 2 | **Doku-Drift beheben und absichern:** `ARCHITECTURE.md` (pinmap, public/assets, Task-Tabelle), Howto-IDs, README von k-comp-next und `AGENTS.md` §4 auf `npm run sync` umstellen. Dazu ein kleiner Test, der in Markdown erwähnte `npm run`-Skripte und `sync-sources`-IDs gegen die Realität prüft. | **S** | Agents folgen keinen falschen Anleitungen mehr. |
 | 3 | **Eine Quelle pro Upstream-Version:** Ein Test prüft, dass `compile.coreVersion` und `packageIndexUrl` zum `ref` in `sync-sources.json` passen. Außerdem `pack:sync` auf `sync --source kcomp-avr-v2` reduzieren (`sync-manifest.mjs` entfernen) und keine Fallbacks auf `main` mehr zulassen. | **S** | Behebt die `rc4`/`rc5`-Abweichung, und es bleibt nur ein Sync-Pfad. |
 | 4 | **Ein Schema-Besitzer und Validierung beim Erzeuger:** Der Configurator veröffentlicht versionierte Schemas (`$id`-URL). k-comp-next (hat `jsonschema` schon) und TinyArcBuddy validieren `pack-core` und `board.json` in ihrer CI dagegen. Die Kopien in `k-comp-next:schemas/` entfallen oder bekommen einen Drift-Check. k-comp-next liefert `board-driver-cpp`, danach den Alias `kcomp-avr` löschen. | **M** | Fehler fallen schon beim Erzeuger auf statt erst beim Sync. |
