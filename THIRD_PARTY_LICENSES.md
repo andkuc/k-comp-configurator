@@ -1,6 +1,6 @@
 # Third-Party Licenses & Notices
 
-**K-Comp Configurator** itself (frontend source code under `src/`, modular board packages under `src/boards/`, external module specs, guides, and vector graphics under `catalog/` and `public/assets/`, CLI scripts under `scripts/`, and the zero-dependency HTTP service wrapper under `server/compile-service/*.mjs`) is copyright (c) 2025–2026 **Andreas Kucher** and licensed under **PolyForm-Noncommercial-1.0.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+**K-Comp Configurator** itself (frontend source code under `src/`, modular board packages under `src/boards/`, external module specs, guides, and vector graphics under `catalog/`, CLI scripts under `scripts/`, and the zero-dependency HTTP service wrapper under `server/compile-service/*.mjs`) is copyright (c) 2025–2026 **Andreas Kucher** and licensed under **PolyForm-Noncommercial-1.0.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
 
 This repository does **not** redistribute compiled third-party toolchains or prebuilt container images. All third-party open-source libraries bundled on demand in the frontend, used for development/testing, or fetched locally by users are documented below under their own respective licenses (and remain governed solely by those licenses — **not** by PolyForm-Noncommercial-1.0.0).
 

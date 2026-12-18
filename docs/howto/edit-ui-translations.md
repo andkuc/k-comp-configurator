@@ -34,6 +34,8 @@ node scripts/i18n-tool.mjs set my.newKey \
 node scripts/i18n-tool.mjs remove my.obsoleteKey
 ```
 
+To find keys that no source references any more (literal or via a dynamic `` `prefix.${…}` `` key), run `node scripts/i18n-tool.mjs unused`. `npm run test:scripts` fails while any such key exists.
+
 ### 4. Verify parity
 
 ```bash

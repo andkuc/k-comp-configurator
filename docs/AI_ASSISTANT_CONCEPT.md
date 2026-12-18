@@ -76,7 +76,7 @@ Der AI-Assistent wird **nicht** über `core/`, `store/`, `workspaces/` oder `ui/
 **Weitere Repo-Regeln (`AGENTS.md`):**
 - **Zero neue npm-Dependencies:** Reines Browser-`fetch()`, `ReadableStream` (SSE-Streaming) und `AbortController`.
 - **Schul- & Anbieterneutral:** Kein harter Servername, kein Marken-/Produkt-Lock-in und kein Schulname im Code oder in Docs. Ein konkretes Cluster-Preset wird ausschließlich als benutzerdefiniertes Profil bzw. per `?ai=...`-Link konfiguriert.
-- **Strict TS & DOM-Free Core:** `src/extensions/**/*.ts` vollständig unter `tsconfig.strict.json`; `types.ts`, `context-builder.ts`, `http-client.ts` und `ai-store.ts` bleiben 100 % DOM-frei und deterministisch unit-testbar.
+- **Strict TS & DOM-Free Core:** `src/extensions/**/*.ts` vollständig unter `strict: true` (`tsconfig.json`); `types.ts`, `context-builder.ts`, `http-client.ts` und `ai-store.ts` bleiben 100 % DOM-frei und deterministisch unit-testbar.
 
 ---
 

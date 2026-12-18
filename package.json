@@ -15,7 +15,6 @@
     "dev:full": "node scripts/dev-full.mjs",
     "doctor": "node scripts/doctor.mjs",
     "typecheck": "tsc --noEmit",
-    "typecheck:strict": "tsc --noEmit",
     "check:arch": "node scripts/check-boundaries.mjs",
     "boards:sync-server": "node scripts/sync-server-boards.mjs",
     "sync": "node scripts/sync-sources.mjs",

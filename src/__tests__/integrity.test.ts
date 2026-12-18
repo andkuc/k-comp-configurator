@@ -27,8 +27,6 @@ import en from '../i18n/en';
 import de from '../i18n/de';
 import sq from '../i18n/sq';
 
-const PUBLIC_DIR = resolve(process.cwd(), 'public');
-
 const SVG_XSS_CHECKS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: 'SVG <filter> element', pattern: /<\s*filter\b/i },
   { label: 'policy-forbidden term (Arduino/SPI)', pattern: /\b(?:Arduino|SPI)\b/i },
@@ -144,7 +142,6 @@ describe('Catalog & SVG Asset Integrity', () => {
     expect(findSvgSecurityIssues('<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')).toEqual([]);
 
     const allSvgs = [
-      ...walkFilesByExt(resolve(PUBLIC_DIR, 'assets'), ['.svg']),
       ...walkFilesByExt(resolve(process.cwd(), 'src/boards'), ['.svg']),
       ...walkFilesByExt(resolve(process.cwd(), 'catalog/modules'), ['.svg']),
       ...walkFilesByExt(resolve(process.cwd(), 'catalog/accessories'), ['.svg'])

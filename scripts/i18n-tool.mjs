@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency CLI to inspect, validate, and atomically update EN/DE/SQ i18n keys without loading 225 KB into context.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -184,13 +184,59 @@ export function removeI18nKey(key, { i18nDir = resolve(process.cwd(), 'src/i18n'
   return removed;
 }
 
+const USAGE_SCAN_DIRS = ['src', 'catalog'];
+const USAGE_SCAN_FILES = ['index.html'];
+const USAGE_SCAN_EXT_RE = /\.(?:ts|mjs|js|html|json|md)$/;
+const USAGE_SKIP_DIRS = new Set(['node_modules', '__tests__', 'packs']);
+// `prefix.${...}` template literals and 'prefix.' + concatenation build keys at runtime.
+const DYNAMIC_PREFIX_RE = /[`'"]([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*\.)(?:\$\{|['"]\s*\+)/g;
+
+function collectUsageSources(root, skipFiles) {
+  const out = [];
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!USAGE_SKIP_DIRS.has(e.name)) walk(p);
+      } else if (USAGE_SCAN_EXT_RE.test(e.name) && !skipFiles.has(resolve(p))) {
+        out.push(p);
+      }
+    }
+  };
+  for (const d of USAGE_SCAN_DIRS) walk(join(root, d));
+  for (const f of USAGE_SCAN_FILES) if (existsSync(join(root, f))) out.push(join(root, f));
+  return out;
+}
+
+/**
+ * Lists EN keys that no runtime source references, neither literally nor via a dynamic key prefix.
+ * Scans src/ (minus the locale dictionaries, tests and synced driver packs), catalog/ and index.html.
+ */
+export function findUnusedI18nKeys({ root = process.cwd(), i18nDir = resolve(root, 'src/i18n') } = {}) {
+  const keys = [...parseLocaleFile(join(i18nDir, 'en.ts')).map.keys()];
+  const dictionaries = new Set(LOCALES.map((l) => resolve(i18nDir, `${l}.ts`)));
+  const corpus = collectUsageSources(root, dictionaries)
+    .map((f) => readFileSync(f, 'utf-8'))
+    .join('\n');
+  const prefixes = [...new Set([...corpus.matchAll(DYNAMIC_PREFIX_RE)].map((m) => m[1]))];
+  const unused = keys.filter((k) => !corpus.includes(k) && !prefixes.some((p) => k.startsWith(p)));
+  return { keyCount: keys.length, dynamicPrefixes: prefixes.sort(), unused };
+}
+
 function parseCliArgs(argv) {
-  const opts = { dir: resolve(process.cwd(), 'src/i18n'), exact: false, all: false, after: null };
+  const opts = { dir: resolve(process.cwd(), 'src/i18n'), exact: false, all: false, after: null, strict: false };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--exact') opts.exact = true;
     else if (a === '--all') opts.all = true;
+    else if (a === '--strict') opts.strict = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a.startsWith('--dir=')) opts.dir = resolve(a.slice(6));
     else if (a === '--en' || a === '--de' || a === '--sq' || a === '--after') {
@@ -213,8 +259,23 @@ function main() {
       '  check                                            Verify EN/DE/SQ key & placeholder parity',
       '  get <keyOrSubstr> [--exact] [--all]              Inspect matching keys across EN/DE/SQ',
       '  set <key> --en "..." --de "..." --sq "..." [--after <key>]  Add/update key atomically',
-      '  remove <key>                                     Remove key across EN/DE/SQ'
+      '  remove <key>                                     Remove key across EN/DE/SQ',
+      '  unused [--strict]                                List keys no source references (--strict: exit 1 if any)'
     ].join('\n'));
+    return;
+  }
+
+  if (cmd === 'unused') {
+    const res = findUnusedI18nKeys({ i18nDir: opts.dir });
+    if (res.unused.length === 0) {
+      console.log(`i18n unused PASSED: all ${res.keyCount} keys are referenced (${res.dynamicPrefixes.length} dynamic prefixes).`);
+      return;
+    }
+    const log = opts.strict ? console.error : console.log;
+    log(`i18n unused: ${res.unused.length} of ${res.keyCount} key(s) are not referenced anywhere:`);
+    for (const k of res.unused) log('  -', k);
+    log('Remove them with: node scripts/i18n-tool.mjs remove <key>');
+    if (opts.strict) process.exit(1);
     return;
   }
 
