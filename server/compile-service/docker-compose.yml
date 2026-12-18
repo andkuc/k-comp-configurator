@@ -16,8 +16,6 @@ services:
       args:
         INSTALL_GROUPS: "${INSTALL_GROUPS:-all}"
         INSTALL_ESP32_CORE: "${INSTALL_ESP32_CORE:-true}"
-        KCOMP_INDEX_URL: "${KCOMP_INDEX_URL:-}"
-        KCOMP_AVR_VERSION: "${KCOMP_AVR_VERSION:-}"
     container_name: kcomp-compile-service
     restart: unless-stopped
     ports:

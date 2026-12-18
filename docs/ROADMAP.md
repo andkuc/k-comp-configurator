@@ -26,7 +26,7 @@ Goal: Polish real-world reliability (K-Comp V2 + ESP32-S3 + local Docker) and co
    - Migrate hardware physics & didactic guides into modular `catalog/modules/<id>/` (`module.json` + `module.svg` + `guide.{en,de,sq}.md` with EN-first `sourceHash` sync, `#46`).
    - Harden the declarative 1-folder `board-v1` contract (`src/boards/<id>/board.json`), decouple Core/UI/i18n/patterns, and auto-generate `server/compile-service/boards.json` + Docker `toolchains[]` (`#47`).
    - Validate the full cross-repo workflow on **TinyArcBuddy** (`ATtiny85`, `USBasp`, 3 buttons + buzzer + 128×64 OLED) as a live litmus test and add `npm run verify:compile-smoke` (`#48`).
-3. **K-Comp v2 Production Promotion (once `k-comp-next` is finalized):** Switch `KCOMP_INDEX_URL` in `server/compile-service/` to the stable `andkuc/k-comp` `v2.0.0` release (`#08`).
+3. **K-Comp v2 Production Promotion (once `k-comp-next` is finalized):** Point the `kcomp-avr-v2` sync source and the `kcomp-v2` `compile` pins at the stable `andkuc/k-comp` `v2.0.0` release; the Docker image follows via `boards.json` with no Docker edits (`#08`).
 
 ---
 
