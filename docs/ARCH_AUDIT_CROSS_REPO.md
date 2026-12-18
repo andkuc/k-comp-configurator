@@ -26,6 +26,8 @@
 
 ### B. Ein Upstream-Repo, mehrere Versions-Pins, die auseinanderlaufen
 
+> **Status (2026-12-18): K-Comp-Pins angeglichen** (BACKLOG `#52` Teil 2a). `kcomp-v2/board.json` und `server/compile-service/boards.json` stehen jetzt auf `rc5`. Ein Probe-Sync hat bestätigt, dass das Pack im Repo byte-identisch zum `rc5`-Release ist. Der Test „Upstream Version-Pin Consistency“ in `src/__tests__/integrity.test.ts` erzwingt einen Ref pro Upstream-Repo: in `sync-sources.json`, in den Lock-Stempeln und in jeder `packageIndexUrl`, die auf ein synchronisiertes Repo zeigt. Offen sind noch der TinyArcBuddy-Pin auf `main` (`#57`) und der Sonderfall für `kcomp:avr` in `install-toolchains.mjs` (`#08`). Nebenbefund: `pack-core.json` aus `k-comp-next@v2.0.0-rc5` trägt noch den Stempel `sourceRef: 5be5665` (den `rc4`-Commit). Das ist ein Fehler beim Release-Stempel im Erzeuger, siehe E.
+
 - [`sync-sources.json`](../sync-sources.json) pinnt das Pack auf `v2.0.0-rc5`.
 - [`src/boards/kcomp-v2/board.json:683`](../src/boards/kcomp-v2/board.json#L683) pinnt `coreVersion` und `packageIndexUrl` auf `rc4`. Diesen Wert übernimmt der Docker-Compiler. Die Header, gegen die generiert wird, und die Header, gegen die kompiliert wird, können sich also unterscheiden.
 - `rc4` ist zusätzlich fest eingetragen in [`server/compile-service/server.test.mjs:225`](../server/compile-service/server.test.mjs#L225) und in BACKLOG `#08` (`KCOMP_INDEX_URL`).

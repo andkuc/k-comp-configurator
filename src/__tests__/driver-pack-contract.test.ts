@@ -801,7 +801,7 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
     expect(model.plainText).toContain('<= 20 ms loop cadence');
   });
 
-  it('keeps generated K-Comp v2 code, SRAM, enums, I2C addr overrides, and onboard pin roles 100% consistent with v2.0.0-rc4', async () => {
+  it('keeps generated K-Comp v2 code, SRAM, enums, I2C addr overrides, and onboard pin roles 100% consistent with the pinned k-comp-next release', async () => {
     // 1. Zero SRAM drift across all 34 external + 8 onboard K-Comp v2 modules
     for (const drv of KCOMP_AVR_V2_PACK.drivers) {
       if (drv.driverId === 'oled_paged') continue;

@@ -577,6 +577,86 @@ describe('Sync Lock Gate (all src/boards/*/sync.lock and src/catalog/packs/*/pac
   });
 });
 
+/** Extracts `<owner>/<repo>` and the pinned ref from a GitHub-hosted board-manager package index URL. */
+function parseGithubIndexPin(url: string): { repo: string; ref: string; kind: 'release' | 'raw' } | null {
+  const rel = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\//.exec(url);
+  if (rel) return { repo: rel[1], ref: rel[2], kind: 'release' };
+  const raw = /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\//.exec(url);
+  if (raw) return { repo: raw[1], ref: raw[2], kind: 'raw' };
+  return null;
+}
+
+/**
+ * Boards whose `compile.packageIndexUrl` is still not pinned to their sync-sources ref.
+ * Ratchet: remove an entry once fixed upstream (the test fails while an entry is stale).
+ */
+const UNPINNED_INDEX_BASELINE: Record<string, string> = {
+  tinyarcbuddy: '#57: packageIndexUrl points at TinyArcBuddy@main; pin it upstream in TinyArcBuddy:configurator/board.json'
+};
+
+describe('Upstream Version-Pin Consistency (#52 part 2: one ref per upstream repo)', () => {
+  const sources = (
+    JSON.parse(readFileSync(resolve(process.cwd(), 'sync-sources.json'), 'utf-8')) as {
+      sources: Array<{ id: string; kind: string; repo: string; ref: string; enabled?: boolean; boardId?: string; packId?: string }>;
+    }
+  ).sources.filter((s) => s.enabled !== false);
+  const refByRepo = new Map(sources.map((s) => [s.repo, s.ref]));
+
+  it('keeps one ref per upstream repo across sync-sources.json', () => {
+    for (const s of sources) {
+      expect(refByRepo.get(s.repo), `Conflicting refs for ${s.repo} in sync-sources.json`).toBe(s.ref);
+    }
+  });
+
+  it('stamps every sync.lock / pack-lock.json with the ref pinned in sync-sources.json', () => {
+    for (const s of sources) {
+      const locks = [
+        ...(s.kind === 'board-bundle' ? [join('src/boards', s.boardId ?? s.id, 'sync.lock')] : []),
+        ...(s.packId ? [join('src/catalog/packs', s.packId, 'pack-lock.json')] : [])
+      ];
+      for (const rel of locks) {
+        const lock = JSON.parse(readFileSync(resolve(process.cwd(), rel), 'utf-8')) as { sourceRef?: string };
+        expect(lock.sourceRef, `${rel} was not synced from ${s.repo}@${s.ref} (re-run npm run sync -- --source ${s.id})`).toBe(s.ref);
+      }
+    }
+  });
+
+  it('pins every board compile core from a synced repo to that same ref (compiler headers == generator headers)', () => {
+    let checked = 0;
+    for (const board of Object.values(BOARDS)) {
+      const url = board.compile?.packageIndexUrl;
+      const pin = url ? parseGithubIndexPin(url) : null;
+      const syncRef = pin ? refByRepo.get(pin.repo) : undefined;
+      if (!board.compile || !pin || syncRef === undefined) continue; // third-party cores (e.g. espressif) are out of scope
+      const label = `${board.id}: compile.packageIndexUrl ${url}`;
+      if (UNPINNED_INDEX_BASELINE[board.id]) {
+        expect(pin.ref, `${board.id} is pinned now; remove it from UNPINNED_INDEX_BASELINE`).not.toBe(syncRef);
+        continue;
+      }
+      expect(pin.ref, `${label} must use the sync-sources.json ref ${syncRef}`).toBe(syncRef);
+      if (pin.kind === 'release') {
+        expect(board.compile.coreVersion, `${board.id}: compile.coreVersion must match release tag ${pin.ref}`).toBe(pin.ref.replace(/^v/, ''));
+      }
+      checked++;
+    }
+    expect(checked, 'No board compile core is pinned against a synced repo').toBeGreaterThan(0);
+  });
+
+  it('parses GitHub release and raw index URLs (and ignores other hosts)', () => {
+    expect(parseGithubIndexPin('https://github.com/o/r/releases/download/v1.2.3/package_x_index.json')).toEqual({
+      repo: 'o/r',
+      ref: 'v1.2.3',
+      kind: 'release'
+    });
+    expect(parseGithubIndexPin('https://raw.githubusercontent.com/o/r/main/package_x_index.json')).toEqual({
+      repo: 'o/r',
+      ref: 'main',
+      kind: 'raw'
+    });
+    expect(parseGithubIndexPin('https://espressif.github.io/arduino-esp32/package_esp32_index.json')).toBeNull();
+  });
+});
+
 describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
   it('validates synced pack-core.json, all EN/DE/SQ l10n bundles, lock metadata, and catalog/board bindings', () => {
     const packDir = resolve(process.cwd(), 'src/catalog/packs/kcomp-avr-v2');
