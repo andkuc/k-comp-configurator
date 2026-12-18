@@ -222,8 +222,10 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
   it('filters boards by physically installed cores and returns actionable rebuild hint for missing ESP32 core', async () => {
     const root = await mkdtemp(join(tmpdir(), 'kcomp-cores-test-'));
     try {
-      await mkdir(join(root, 'packages', 'kcomp', 'hardware', 'avr', '2.0.0-rc4'), { recursive: true });
       const cfg = loadConfig({ PORT: '0', HOST: '127.0.0.1', ARDUINO_DATA_DIR: root });
+      const { toolchains } = JSON.parse(await readFile(cfg.boardsFile, 'utf-8'));
+      const avrVersion = toolchains.find((tc) => tc.core === 'kcomp:avr').version;
+      await mkdir(join(root, 'packages', 'kcomp', 'hardware', 'avr', avrVersion), { recursive: true });
       const allBoards = loadBoardsWhitelist(cfg.boardsFile);
 
       const partAvrOnly = partitionBoardsByInstalledCores(allBoards, root);

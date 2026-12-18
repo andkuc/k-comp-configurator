@@ -680,8 +680,8 @@
   },
   "compile": {
     "core": "kcomp:avr",
-    "coreVersion": "2.0.0-rc4",
-    "packageIndexUrl": "https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc4/package_kcomp_index.json",
+    "coreVersion": "2.0.0-rc5",
+    "packageIndexUrl": "https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc5/package_kcomp_index.json",
     "extraCore": "arduino:avr",
     "extraCoreVersion": "1.8.6",
     "toolchainGroup": "avr",
