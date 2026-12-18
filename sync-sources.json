@@ -6,7 +6,7 @@
       "id": "kcomp-avr-v2",
       "kind": "driver-pack",
       "repo": "andkuc/k-comp-next",
-      "ref": "v2.0.0-rc5",
+      "ref": "v2.0.0-rc7",
       "packId": "kcomp-avr-v2",
       "sourcePath": "dist/packs/kcomp-avr-v2",
       "enabled": true,

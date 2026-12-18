@@ -9,6 +9,8 @@ import { syncServerBoards } from './sync-server-boards.mjs';
 
 const SVG_UNSAFE_RE = /<\s*(?:script|iframe|object|embed|foreignobject|filter)\b|javascript\s*:|\bon[a-z]+\s*=/i;
 const FORBIDDEN_TERM_RE = /\b(?:Arduino|SPI)\b/i;
+// Same shape as RELEASE_TAG_RE in src/__tests__/integrity.test.ts.
+const RELEASE_TAG_RE = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 function sha256Hex(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -37,7 +39,38 @@ export function loadSyncSources(rootDir = process.cwd()) {
   return parsed;
 }
 
-async function readSourceFile({ localDir, repo, ref, basePaths, filename, optional = false }) {
+/**
+ * Ordered remote URLs for one upstream file: raw tree paths at `ref`, plus the release asset.
+ * With `releaseFirst` (release-tag pins of driver packs) the release asset comes first: only
+ * release builds stamp `pack-core.sourceRef` with the tag, the tree carries "unreleased".
+ */
+export function sourceFileUrls({ repo, ref, basePaths, filename, releaseFirst = false }) {
+  const raw = basePaths.map(
+    (bp) => `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${[bp, filename].filter(Boolean).join('/')}`
+  );
+  const release = `https://github.com/${repo}/releases/download/${encodeURIComponent(ref)}/${encodeURIComponent(filename)}`;
+  return releaseFirst ? [release, ...raw] : [...raw, release];
+}
+
+/**
+ * A driver pack synced at a release tag must be the release build of exactly that tag
+ * (`sourceRef` drives the module PDF links `${sourceRepo}/blob/${sourceRef}/...`).
+ */
+export function packStampProblem(core, ref) {
+  if (!RELEASE_TAG_RE.test(ref)) return null;
+  if (core.sourceRef !== ref) {
+    return (
+      `pack-core.json sourceRef is "${core.sourceRef}", expected "${ref}": sync release tags from the release ` +
+      'assets (published by the upstream prerelease workflow), not from the source tree'
+    );
+  }
+  if (core.packVersion !== ref.slice(1)) {
+    return `pack-core.json packVersion is "${core.packVersion}", expected "${ref.slice(1)}" for ${ref}`;
+  }
+  return null;
+}
+
+async function readSourceFile({ localDir, repo, ref, basePaths, filename, optional = false, releaseFirst = false }) {
   if (localDir) {
     for (const bp of basePaths) {
       const candidate = bp ? resolve(localDir, bp, filename) : resolve(localDir, filename);
@@ -49,23 +82,16 @@ async function readSourceFile({ localDir, repo, ref, basePaths, filename, option
     throw new Error(`Missing local file "${filename}" under ${localDir} (checked: ${basePaths.join(', ')})`);
   }
 
-  let lastErr = null;
-  for (const bp of basePaths) {
-    const cleanRel = [bp, filename].filter(Boolean).join('/');
-    const rawUrl = `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${cleanRel}`;
+  const errors = [];
+  for (const url of sourceFileUrls({ repo, ref, basePaths, filename, releaseFirst })) {
     try {
-      return { text: await fetchText(rawUrl), origin: rawUrl };
+      return { text: await fetchText(url), origin: url };
     } catch (err) {
-      lastErr = err;
+      errors.push(err instanceof Error ? err.message : String(err));
     }
   }
-  const relUrl = `https://github.com/${repo}/releases/download/${encodeURIComponent(ref)}/${encodeURIComponent(filename)}`;
-  try {
-    return { text: await fetchText(relUrl), origin: relUrl };
-  } catch (_) {
-    if (optional) return null;
-    throw lastErr || new Error(`Failed to fetch "${filename}" from ${repo}@${ref}`);
-  }
+  if (optional) return null;
+  throw new Error(`Failed to fetch "${filename}" from ${repo}@${ref}: ${errors.join('; ')}`);
 }
 
 function assertValidPackCore(core) {
@@ -101,10 +127,12 @@ function assertValidBoardBundle(boardJson, svgText) {
   }
 }
 
-async function syncDriverPackInternal({ rootDir, packId, repo, ref, localDir, basePaths, dryRun }) {
-  const coreRes = await readSourceFile({ localDir, repo, ref, basePaths, filename: 'pack-core.json' });
+async function syncDriverPackInternal({ rootDir, packId, repo, ref, localDir, basePaths, dryRun, releaseFirst = false }) {
+  const coreRes = await readSourceFile({ localDir, repo, ref, basePaths, filename: 'pack-core.json', releaseFirst });
   const coreJson = JSON.parse(coreRes.text);
   assertValidPackCore(coreJson);
+  const stampProblem = releaseFirst && !localDir ? packStampProblem(coreJson, ref) : null;
+  if (stampProblem) throw new Error(`${stampProblem} (read from ${coreRes.origin})`);
   const resolvedPackId = packId || coreJson.packId;
 
   const files = {
@@ -112,7 +140,7 @@ async function syncDriverPackInternal({ rootDir, packId, repo, ref, localDir, ba
   };
   for (const locale of coreJson.locales) {
     const fname = `pack-l10n.${locale}.json`;
-    const locRes = await readSourceFile({ localDir, repo, ref, basePaths, filename: fname });
+    const locRes = await readSourceFile({ localDir, repo, ref, basePaths, filename: fname, releaseFirst });
     const locJson = JSON.parse(locRes.text);
     assertValidPackL10n(locJson, coreJson.packId, locale);
     files[fname] = normalizeJsonText(locJson);
@@ -170,7 +198,9 @@ export async function syncSource(source, opts = {}) {
       ref,
       localDir,
       basePaths,
-      dryRun
+      dryRun,
+      // Release-tag pins read the release build, whose sourceRef is stamped with the tag.
+      releaseFirst: RELEASE_TAG_RE.test(ref)
     });
     return { id: source.id, kind: source.kind, dryRun, pack: packResult };
   }

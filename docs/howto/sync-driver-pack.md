@@ -21,7 +21,7 @@ npm run sync -- --list
 npm run sync
 
 # Sync one specific source at an exact tag
-npm run sync -- --source kcomp-avr-v2 --ref v2.0.0-rc5
+npm run sync -- --source kcomp-avr-v2 --ref v2.0.0-rc7
 
 # Sync a standalone board bundle (board.json + board.svg + pack/) from a local checkout
 npm run sync -- --source tinyarcbuddy --local ../TinyArcBuddy
@@ -30,6 +30,8 @@ npm run sync -- --source tinyarcbuddy --local ../TinyArcBuddy
 When syncing a `board-bundle` source, `npm run sync` automatically validates `board.json` (`kcomp-board/1`), checks `board.svg` security/Inkscape hygiene, writes SHA-256 `sync.lock` & `pack-lock.json`, and regenerates `server/compile-service/boards.json`.
 
 *`npm run pack:sync` is only a shortcut for `npm run sync -- --source kcomp-avr-v2`; there is no separate script and no unpinned `main` fallback. `--ref` requires `--source` and warns when it differs from `sync-sources.json`: bump `ref` there (and the board `compile` pins) before committing, otherwise the "Upstream Version-Pin Consistency" test fails. Locks written from `--local` are stamped `local:<ref>` and fail that test too, so never commit a local sync.*
+
+*A driver pack pinned to a release tag is read from that tag's release assets first (raw tree only as fallback). Only release builds stamp `pack-core.sourceRef` with the tag; the upstream tree carries `"unreleased"`. The sync fails when `sourceRef` or `packVersion` do not match the tag, and `integrity.test.ts` checks the committed pack the same way.*
 
 ### 3. Inspect the synced pack & check catalog parity
 
