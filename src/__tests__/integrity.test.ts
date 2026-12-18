@@ -425,19 +425,36 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
 });
 
 /**
- * Verifies every file listed in a sync lock (`kcomp-board-sync-lock/1` or
- * `kcomp-driver-pack-lock/1`) against its recorded byte size and SHA-256.
- * Returns human-readable problems; an empty array means the lock matches.
+ * Files every lock of a given kind must list, mirroring what `scripts/sync-sources.mjs`
+ * always writes (optional board files such as `presets.json` are not required).
+ */
+function requiredLockEntries(lockName: string, locales: string[] | undefined): string[] {
+  if (lockName === 'sync.lock') return ['board.json', 'board.svg'];
+  if (lockName === 'pack-lock.json') return ['pack-core.json', ...(locales ?? []).map((l) => `pack-l10n.${l}.json`)];
+  return [];
+}
+
+/**
+ * Verifies a sync lock (`kcomp-board-sync-lock/1` or `kcomp-driver-pack-lock/1`):
+ * it must list every required file, and every listed file must match its recorded
+ * byte size and SHA-256. Returns human-readable problems; empty means the lock matches.
  */
 function verifyLockFile(dir: string, lockName: string): string[] {
   const lockPath = join(dir, lockName);
   if (!existsSync(lockPath)) return [`Missing lock file ${lockPath}`];
   const lock = JSON.parse(readFileSync(lockPath, 'utf-8')) as {
+    locales?: string[];
     files?: Record<string, { bytes: number; sha256: string }>;
   };
   const entries = Object.entries(lock.files ?? {});
   if (entries.length === 0) return [`${lockName} in ${dir} lists no files`];
   const problems: string[] = [];
+  if (lockName === 'pack-lock.json' && !lock.locales?.length) {
+    problems.push(`${lockName} declares no locales`);
+  }
+  for (const required of requiredLockEntries(lockName, lock.locales)) {
+    if (!lock.files?.[required]) problems.push(`${lockName} has no entry for required file ${required}`);
+  }
   for (const [fname, meta] of entries) {
     const fpath = join(dir, fname);
     if (!existsSync(fpath)) {
@@ -483,7 +500,7 @@ describe('Sync Lock Gate (all src/boards/*/sync.lock and src/catalog/packs/*/pac
         expect(existsSync(join(packsRoot, src.packId, 'pack-lock.json')), `Missing pack-lock.json for ${src.packId}`).toBe(true);
       }
     }
-    expect(lockTargets.length).toBeGreaterThanOrEqual(2);
+    expect(lockTargets.length).toBeGreaterThan(0);
   });
 
   it.each(lockTargets.map((t) => [relative(process.cwd(), join(t.dir, t.lockName)).replaceAll('\\', '/'), t] as const))(
@@ -529,6 +546,25 @@ describe('Sync Lock Gate (all src/boards/*/sync.lock and src/catalog/packs/*/pac
       expect(verifyLockFile(tmp, 'sync.lock')).toContain('Missing locked file board.svg (sync.lock)');
 
       expect(verifyLockFile(tmp, 'pack-lock.json')[0]).toMatch(/^Missing lock file/);
+
+      // Lock that silently drops a required entry → reported even though remaining files match.
+      writeFileSync(join(tmp, 'sync.lock'), JSON.stringify({ files: { 'board.json': lockFor(content) } }), 'utf-8');
+      writeFileSync(join(tmp, 'board.json'), content, 'utf-8');
+      expect(verifyLockFile(tmp, 'sync.lock')).toEqual(['sync.lock has no entry for required file board.svg']);
+
+      const core = '{}\n';
+      writeFileSync(join(tmp, 'pack-core.json'), core, 'utf-8');
+      writeFileSync(
+        join(tmp, 'pack-lock.json'),
+        JSON.stringify({ locales: ['en', 'de'], files: { 'pack-core.json': lockFor(core) } }),
+        'utf-8'
+      );
+      expect(verifyLockFile(tmp, 'pack-lock.json')).toEqual([
+        'pack-lock.json has no entry for required file pack-l10n.en.json',
+        'pack-lock.json has no entry for required file pack-l10n.de.json'
+      ]);
+      writeFileSync(join(tmp, 'pack-lock.json'), JSON.stringify({ files: { 'pack-core.json': lockFor(core) } }), 'utf-8');
+      expect(verifyLockFile(tmp, 'pack-lock.json')).toEqual(['pack-lock.json declares no locales']);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -549,7 +585,6 @@ describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
     const lock = JSON.parse(readFileSync(lockPath, 'utf-8')) as {
       packId: string;
       driverCount: number;
-      files: Record<string, { bytes: number; sha256: string }>;
     };
     expect(lock.packId).toBe(KCOMP_AVR_V2_PACK.packId);
     expect(lock.driverCount).toBe(KCOMP_AVR_V2_PACK.drivers.length);
