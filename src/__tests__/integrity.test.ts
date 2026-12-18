@@ -467,7 +467,8 @@ function verifyLockFile(dir: string, lockName: string): string[] {
     }
     const actual = createHash('sha256').update(raw).digest('hex');
     if (actual !== meta.sha256) {
-      problems.push(`SHA-256 drift in ${fname}: lock ${meta.sha256.slice(0, 12)}…, actual ${actual.slice(0, 12)}…`);
+      const crlfHint = raw.includes('\r\n') ? ' (file has CRLF line endings; locks hash LF, see .gitattributes / #56)' : '';
+      problems.push(`SHA-256 drift in ${fname}: lock ${meta.sha256.slice(0, 12)}…, actual ${actual.slice(0, 12)}…${crlfHint}`);
     }
   }
   return problems;
@@ -535,6 +536,11 @@ describe('Sync Lock Gate (all src/boards/*/sync.lock and src/catalog/packs/*/pac
       const tampered = verifyLockFile(tmp, 'sync.lock');
       expect(tampered).toHaveLength(1);
       expect(tampered[0]).toMatch(/^SHA-256 drift in board\.json/);
+
+      // CRLF checkout (core.autocrlf=true without .gitattributes) → drift with an explicit hint.
+      writeFileSync(join(tmp, 'board.json'), content.replaceAll('\n', '\r\n'), 'utf-8');
+      expect(verifyLockFile(tmp, 'sync.lock').some((p) => p.includes('CRLF line endings'))).toBe(true);
+      expect(tampered[0]).not.toContain('CRLF');
 
       // Hand-added field → size and hash drift.
       writeFileSync(join(tmp, 'board.json'), content.replace('}', '  ,"extra": true\n}'), 'utf-8');
