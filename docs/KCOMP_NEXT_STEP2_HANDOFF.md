@@ -245,9 +245,10 @@ Replace monolithic `guideHtml` / `labTasksHtml` blobs in `pack-l10n.{en,de,sq}.j
 ### Back in `andkuc/k-comp-configurator` (Clean-Break Completion of `#45`):
 1. Pull the updated pack:
    ```bash
-   npm run pack:sync -- --ref v2.0.0-rc5
+   # bump "ref" for kcomp-avr-v2 in sync-sources.json to v2.0.0-rc5, then:
+   npm run pack:sync
    ```
-   *(or `npm run pack:sync -- --local ../k-comp-next` during local testing)*
+   *(or `npm run pack:sync -- --local ../k-comp-next` during local testing; never commit a `local:` lock)*
 2. Wire `src/core/codegen/hardware-emitter.ts` directly to `DriverPack.codeTemplates` (with `helpers`, `{{I2C_ADDR}}`, `dual`, `<compId>`, and `oled_paged` support).
 3. Delete all **34** duplicate `code` blocks from `src/catalog/components.json` and all **8** K-Comp-V2 onboard `code`/`codeFull`/`codePaged` blocks from `src/boards/kcomp-v2/pinmap.ts` (retaining only the 16 non-pack external modules and 2 ESP32-S3 onboards).
 4. Switch `src/ui/modals/info-sections.ts` and `scripts/export-rag-docs.mjs` directly onto the structured fields + `DriverSpec.example`, and delete HTML regex scraping in `src/core/doc-sections.ts` (moving `mergeInfoPitfalls` to a pure DOM-free utility).

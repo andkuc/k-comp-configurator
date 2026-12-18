@@ -24,12 +24,12 @@ npm run sync
 npm run sync -- --source kcomp-avr-v2 --ref v2.0.0-rc5
 
 # Sync a standalone board bundle (board.json + board.svg + pack/) from a local checkout
-npm run sync -- --source tiny-arc-buddy --local ../TinyArcBuddy
+npm run sync -- --source tinyarcbuddy --local ../TinyArcBuddy
 ```
 
 When syncing a `board-bundle` source, `npm run sync` automatically validates `board.json` (`kcomp-board/1`), checks `board.svg` security/Inkscape hygiene, writes SHA-256 `sync.lock` & `pack-lock.json`, and regenerates `server/compile-service/boards.json`.
 
-*(Legacy shortcut `npm run pack:sync -- --ref <tag>` / `--local <dir>` remains available for single driver-pack pulls.)*
+*`npm run pack:sync` is only a shortcut for `npm run sync -- --source kcomp-avr-v2`; there is no separate script and no unpinned `main` fallback. `--ref` requires `--source` and warns when it differs from `sync-sources.json`: bump `ref` there (and the board `compile` pins) before committing, otherwise the "Upstream Version-Pin Consistency" test fails. Locks written from `--local` are stamped `local:<ref>` and fail that test too, so never commit a local sync.*
 
 ### 3. Inspect the synced pack & check catalog parity
 

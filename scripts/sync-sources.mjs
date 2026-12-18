@@ -272,6 +272,36 @@ export async function syncSource(source, opts = {}) {
   throw new Error(`Unsupported sync source kind "${source.kind}"`);
 }
 
+/**
+ * Resolves which sources a CLI run syncs and guards against unpinned or drifting refs.
+ * - `--ref` without `--source` is rejected: one ref cannot pin several upstream repos.
+ * - A `--ref` that differs from `sync-sources.json` is allowed (e.g. trying a new tag) but warns,
+ *   because committing it requires bumping `ref` in sync-sources.json (and board compile pins).
+ * There is deliberately no fallback to an unpinned branch such as `main`.
+ */
+export function resolveSyncTargets(manifest, { sourceId = null, ref = null } = {}) {
+  if (ref && !sourceId) {
+    throw new Error('--ref requires --source <id>: a single ref cannot pin several upstream repos');
+  }
+  const targets = sourceId
+    ? manifest.sources.filter((s) => s.id === sourceId)
+    : manifest.sources.filter((s) => s.enabled !== false);
+  if (!targets.length) {
+    throw new Error(sourceId ? `Unknown sync source "${sourceId}"` : 'No enabled sync sources in sync-sources.json');
+  }
+  const warnings = [];
+  for (const s of targets) {
+    if (!s.ref) throw new Error(`Sync source "${s.id}" has no pinned "ref" in sync-sources.json`);
+    if (ref && ref !== s.ref) {
+      warnings.push(
+        `--ref ${ref} differs from sync-sources.json (${s.id}: ${s.ref}). Before committing, set "ref" to ${ref} in sync-sources.json ` +
+          'and align board compile pins; the "Upstream Version-Pin Consistency" test in integrity.test.ts enforces this.'
+      );
+    }
+  }
+  return { targets, warnings };
+}
+
 function parseCliArgs(argv) {
   const opts = {
     sourceId: null,
@@ -312,12 +342,13 @@ if (isCli) {
     process.exit(0);
   }
 
-  const targets = cli.sourceId
-    ? manifest.sources.filter((s) => s.id === cli.sourceId)
-    : manifest.sources.filter((s) => s.enabled !== false);
-
-  if (!targets.length) {
-    console.error(cli.sourceId ? `Unknown sync source "${cli.sourceId}"` : 'No enabled sync sources in sync-sources.json');
+  let targets;
+  try {
+    const resolved = resolveSyncTargets(manifest, { sourceId: cli.sourceId, ref: cli.ref });
+    targets = resolved.targets;
+    for (const w of resolved.warnings) console.warn(`[sync] WARNING: ${w}`);
+  } catch (err) {
+    console.error(`[sync] ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   }
 

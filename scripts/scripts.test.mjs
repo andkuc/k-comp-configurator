@@ -381,6 +381,80 @@ test('sync-sources: syncs standalone TinyArcBuddy board-bundle + pack locally an
   }
 });
 
+test('sync-sources: syncs a driver-pack source locally with normalized files and a local:-stamped lock (#52 part 2b)', async () => {
+  const { syncSource } = await import('./sync-sources.mjs');
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'kcomp-sync-pack-'));
+  try {
+    const upstreamPackDir = join(tmpRoot, 'upstream', 'dist', 'packs', 'demo-pack');
+    const targetApp = join(tmpRoot, 'target-app');
+    mkdirSync(upstreamPackDir, { recursive: true });
+    mkdirSync(targetApp, { recursive: true });
+    const core = {
+      schema: 'kcomp-driver-pack/3',
+      packId: 'demo-pack',
+      packVersion: '1.0.0',
+      sourceRepo: 'andkuc/demo',
+      sourceRef: 'abc1234',
+      locales: ['en', 'de'],
+      drivers: []
+    };
+    writeFileSync(join(upstreamPackDir, 'pack-core.json'), JSON.stringify(core), 'utf-8');
+    for (const locale of core.locales) {
+      writeFileSync(
+        join(upstreamPackDir, `pack-l10n.${locale}.json`),
+        JSON.stringify({ schema: 'kcomp-driver-pack-l10n/3', packId: 'demo-pack', locale, drivers: {} }),
+        'utf-8'
+      );
+    }
+
+    const source = { id: 'demo-pack', kind: 'driver-pack', repo: 'andkuc/demo', ref: 'v1.0.0', packId: 'demo-pack' };
+    const res = await syncSource(source, { rootDir: targetApp, localDir: join(tmpRoot, 'upstream') });
+    assert.equal(res.pack.packId, 'demo-pack');
+    assert.equal(res.pack.driverCount, 0);
+
+    const outDir = join(targetApp, 'src', 'catalog', 'packs', 'demo-pack');
+    const lock = JSON.parse(readFileSync(join(outDir, 'pack-lock.json'), 'utf-8'));
+    assert.equal(lock.schema, 'kcomp-driver-pack-lock/1');
+    assert.equal(lock.sourceRef, 'local:abc1234', 'local syncs must never look like a pinned release');
+    assert.deepEqual(Object.keys(lock.files).sort(), ['pack-core.json', 'pack-l10n.de.json', 'pack-l10n.en.json']);
+    const written = readFileSync(join(outDir, 'pack-core.json'), 'utf-8');
+    assert.equal(written, `${JSON.stringify(core, null, 2)}\n`, 'pack-core.json is normalized to 2-space JSON + LF');
+    assert.equal(lock.files['pack-core.json'].bytes, Buffer.byteLength(written, 'utf8'));
+
+    const dryTarget = join(tmpRoot, 'dry-target');
+    const dry = await syncSource(source, { rootDir: dryTarget, localDir: join(tmpRoot, 'upstream'), dryRun: true });
+    assert.equal(dry.dryRun, true);
+    assert.equal(dry.pack.driverCount, 0);
+    assert.equal(existsSync(dryTarget), false, '--dry-run must not write anything');
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('sync-sources: resolveSyncTargets pins every run to sync-sources.json and pack:sync is only an alias (#52 part 2b)', async () => {
+  const { resolveSyncTargets } = await import('./sync-sources.mjs');
+  const manifest = {
+    sources: [
+      { id: 'a', kind: 'driver-pack', repo: 'o/a', ref: 'v1.0.0', packId: 'a' },
+      { id: 'b', kind: 'board-bundle', repo: 'o/b', ref: 'abc1234', enabled: false },
+      { id: 'c', kind: 'driver-pack', repo: 'o/c', packId: 'c' }
+    ]
+  };
+
+  assert.deepEqual(resolveSyncTargets(manifest, { sourceId: 'a' }), { targets: [manifest.sources[0]], warnings: [] });
+  assert.throws(() => resolveSyncTargets(manifest, { ref: 'v2.0.0' }), /--ref requires --source/);
+  assert.throws(() => resolveSyncTargets(manifest, { sourceId: 'zzz' }), /Unknown sync source "zzz"/);
+  assert.throws(() => resolveSyncTargets(manifest, {}), /"c" has no pinned "ref"/);
+  assert.equal(resolveSyncTargets(manifest, { sourceId: 'a', ref: 'v1.0.0' }).warnings.length, 0);
+  const drift = resolveSyncTargets(manifest, { sourceId: 'a', ref: 'main' });
+  assert.equal(drift.warnings.length, 1);
+  assert.match(drift.warnings[0], /--ref main differs from sync-sources\.json \(a: v1\.0\.0\)/);
+
+  const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
+  assert.equal(pkg.scripts['pack:sync'], 'node scripts/sync-sources.mjs --source kcomp-avr-v2');
+  assert.equal(existsSync('scripts/sync-manifest.mjs'), false, 'legacy unpinned sync-manifest.mjs must stay retired');
+});
+
 test('verify-compile-smoke: builds golden + @KTEST cases for all boards and verifies mocked compile server (#48)', async () => {
   const { buildSmokeTestCases, runCompileSmoke } = await import('./verify-compile-smoke.mjs');
   const cases = buildSmokeTestCases();

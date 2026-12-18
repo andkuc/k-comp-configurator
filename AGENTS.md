@@ -80,6 +80,6 @@ To preserve deep reasoning quality without wasting context tokens on megabyte da
      - `node scripts/i18n-tool.mjs set <key> --en "..." --de "..." --sq "..." [--after <key>]`
      - `node scripts/i18n-tool.mjs remove <key>`
    - **Sync server compile-service `boards.json` from `src/boards/*/board.json`:** `npm run boards:sync-server` (or `--check` for CI drift verification).
-   - **Sync driver packs from `k-comp-next`:** `npm run pack:sync -- --ref=<tag>` (or `--local=<path>`).
+   - **Sync driver packs & board bundles (pinned in `sync-sources.json`):** `npm run sync` (all enabled sources) or `npm run sync -- --source <id> [--dry-run] [--local=<path>]`. `npm run pack:sync` is a shortcut for `--source kcomp-avr-v2`. To move to a new upstream release, bump `ref` in `sync-sources.json` (and matching board `compile` pins) first; `--ref=<tag>` without that bump only warns and fails the version-pin test.
 2. **Always Read Real Logic & Schemas Thoroughly:** The rule above applies **only** to tabular/generated data files — never skip reading actual application code (`src/core/`, `src/services/`, `src/ui/`, `src/workspaces/`) or JSON Schemas (`docs/schemas/`).
 3. **Scope Code Searches Cleanly:** Exclude `src/catalog/packs/` when grepping for TypeScript symbols so search output stays clean and noise-free. See the **Task → Files** table in `docs/ARCHITECTURE.md` for fast entry points.
