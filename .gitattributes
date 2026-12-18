@@ -1,0 +1,4 @@
+# Normalize all text files to LF in the repository and in every working copy,
+# regardless of core.autocrlf. Synced board/pack files are SHA-256-locked as LF
+# (sync.lock / pack-lock.json), so CRLF checkouts would break the Sync Lock Gate (#56).
+* text=auto eol=lf
