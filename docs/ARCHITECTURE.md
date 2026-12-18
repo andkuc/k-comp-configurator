@@ -69,7 +69,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | **`src/i18n/`** | Internationalization: `en.ts` (bundled default), `de.ts` & `sq.ts` (lazy-loaded). 100% key and placeholder parity is verified by Vitest. | Keep UI strings synchronized across EN, DE, and SQ. |
 | **`public/assets/`** | Inkscape-safe board SVGs (`kcomp-v2.svg`, `esp32-s3-devkit.svg`, strictly zero `<filter>` elements; module SVGs live directly under `catalog/modules/<id>/module.svg`). | Refine board vector graphics (migrating to `src/boards/<id>/board.svg` in `#47`). |
 | **`server/compile-service/`** | Standalone zero-dependency Node 22 HTTP server (`/api/v1/health`, `/api/v1/compile`) with declarative `boards.json` whitelist, single-flight + SHA-256 LRU cache, and local multi-stage `Dockerfile` (`kcomp:avr@2.0.0` + optional ESP32-S3). | Build targets, Docker toolchain, backend tests. |
-| **`scripts/`** | Zero-dependency automation: `check-boundaries.mjs` (layers, DAG, SPDX, strict/DOM/LOC ratchets), `sync-manifest.mjs`, `inspect-pack.mjs`, `l10n-stale.mjs`, `export-rag-docs.mjs`, `i18n-tool.mjs`, `doctor.mjs`, `dev-full.mjs`, `pack-snapshot.mjs`. | Local developer workflow, pack inspection/sync, guide staleness & i18n CLIs, and architectural guards. |
+| **`scripts/`** | Zero-dependency automation: `check-boundaries.mjs` (layers, DAG, SPDX, strict/DOM/LOC ratchets), `sync-sources.mjs` (single pinned sync path for packs & board bundles), `inspect-pack.mjs`, `l10n-stale.mjs`, `export-rag-docs.mjs`, `i18n-tool.mjs`, `doctor.mjs`, `dev-full.mjs`, `pack-snapshot.mjs`. | Local developer workflow, pack inspection/sync, guide staleness & i18n CLIs, and architectural guards. |
 
 ---
 
@@ -93,7 +93,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | :--- | :--- | :--- |
 | **Add a Board** | `src/boards/<id>/pinmap.ts` → `src/boards/index.ts` → `server/compile-service/boards.json` | `npm run check` |
 | **Add a Hardware / Driver Rule** | `src/core/hardware/rules/<rule>.ts` → `rules/index.ts` → `src/__tests__/driver-pack-contract.test.ts` | `npm run check` |
-| **Sync a K-Comp Library Release** | `npm run pack:sync -- --ref=<tag>` → `npm run pack:inspect -- --diff-catalog` | `npm run check` |
+| **Sync a K-Comp Library Release** | bump `ref` in `sync-sources.json` + `kcomp-v2/board.json` `compile` pins → `npm run pack:sync` (= `npm run sync -- --source kcomp-avr-v2`) → `npm run boards:sync-server` → `npm run pack:inspect -- --diff-catalog` | `npm run check` |
 | **Inspect Driver API / Cardinality** | `npm run pack:inspect -- <driverId\|componentId> [--lang=de] [--full]` (avoid reading `pack-*.json` directly) | — |
 | **Add / Update External Module** | `catalog/modules/<id>/{module.json,module.svg,guide.en.md}` → `npm run l10n:stale` | `npm run check` |
 | **Add / Update a UI String** | `node scripts/i18n-tool.mjs set <key> --en ... --de ... --sq ...` | `npm run i18n:check` |

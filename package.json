@@ -19,7 +19,7 @@
     "check:arch": "node scripts/check-boundaries.mjs",
     "boards:sync-server": "node scripts/sync-server-boards.mjs",
     "sync": "node scripts/sync-sources.mjs",
-    "pack:sync": "node scripts/sync-manifest.mjs",
+    "pack:sync": "node scripts/sync-sources.mjs --source kcomp-avr-v2",
     "pack:inspect": "node scripts/inspect-pack.mjs",
     "verify:compile-smoke": "node scripts/verify-compile-smoke.mjs",
     "docs:export-rag": "node scripts/export-rag-docs.mjs",
