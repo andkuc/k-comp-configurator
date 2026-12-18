@@ -586,13 +586,35 @@ function parseGithubIndexPin(url: string): { repo: string; ref: string; kind: 'r
   return null;
 }
 
+const RELEASE_TAG_RE = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const COMMIT_REF_RE = /^[0-9a-f]{7,40}$/;
+
 /**
- * Boards whose `compile.packageIndexUrl` is still not pinned to their sync-sources ref.
- * Ratchet: remove an entry once fixed upstream (the test fails while an entry is stale).
+ * Version-pin rules for a board compile core whose package index lives in a synced upstream repo:
+ * - the index URL never uses a moving branch (only a release tag or a commit);
+ * - a release-asset URL must belong to `v{compile.coreVersion}`;
+ * - when the sync source itself is pinned to a release tag (k-comp-next), the compile core must use
+ *   that same tag, so compiler headers == generator headers. Commit-pinned bundles (TinyArcBuddy)
+ *   sync configurator data from a later commit than the core release, so no equality applies there.
  */
-const UNPINNED_INDEX_BASELINE: Record<string, string> = {
-  tinyarcbuddy: '#57: packageIndexUrl points at TinyArcBuddy@main; pin it upstream in TinyArcBuddy:configurator/board.json'
-};
+function compilePinProblems(
+  boardId: string,
+  coreVersion: string,
+  pin: { repo: string; ref: string; kind: 'release' | 'raw' },
+  syncRef: string
+): string[] {
+  const problems: string[] = [];
+  if (!RELEASE_TAG_RE.test(pin.ref) && !COMMIT_REF_RE.test(pin.ref)) {
+    problems.push(`${boardId}: packageIndexUrl uses the moving ref "${pin.ref}"; pin a release tag or commit`);
+  }
+  if (pin.kind === 'release' && pin.ref !== `v${coreVersion}`) {
+    problems.push(`${boardId}: compile.coreVersion ${coreVersion} must match release tag ${pin.ref}`);
+  }
+  if (RELEASE_TAG_RE.test(syncRef) && pin.ref !== syncRef) {
+    problems.push(`${boardId}: packageIndexUrl must use the sync-sources.json release ref ${syncRef}, got ${pin.ref}`);
+  }
+  return problems;
+}
 
 describe('Upstream Version-Pin Consistency (#52 part 2: one ref per upstream repo)', () => {
   const sources = (
@@ -621,25 +643,36 @@ describe('Upstream Version-Pin Consistency (#52 part 2: one ref per upstream rep
     }
   });
 
-  it('pins every board compile core from a synced repo to that same ref (compiler headers == generator headers)', () => {
+  it('pins every board compile core from a synced repo (no moving branch; release tags follow coreVersion and release sync refs)', () => {
     let checked = 0;
     for (const board of Object.values(BOARDS)) {
       const url = board.compile?.packageIndexUrl;
       const pin = url ? parseGithubIndexPin(url) : null;
       const syncRef = pin ? refByRepo.get(pin.repo) : undefined;
       if (!board.compile || !pin || syncRef === undefined) continue; // third-party cores (e.g. espressif) are out of scope
-      const label = `${board.id}: compile.packageIndexUrl ${url}`;
-      if (UNPINNED_INDEX_BASELINE[board.id]) {
-        expect(pin.ref, `${board.id} is pinned now; remove it from UNPINNED_INDEX_BASELINE`).not.toBe(syncRef);
-        continue;
-      }
-      expect(pin.ref, `${label} must use the sync-sources.json ref ${syncRef}`).toBe(syncRef);
-      if (pin.kind === 'release') {
-        expect(board.compile.coreVersion, `${board.id}: compile.coreVersion must match release tag ${pin.ref}`).toBe(pin.ref.replace(/^v/, ''));
-      }
+      expect(compilePinProblems(board.id, board.compile.coreVersion, pin, syncRef), `${board.id}: ${url}`).toEqual([]);
       checked++;
     }
-    expect(checked, 'No board compile core is pinned against a synced repo').toBeGreaterThan(0);
+    expect(checked, 'expected the K-Comp and TinyArcBuddy cores to be checked').toBeGreaterThanOrEqual(2);
+  });
+
+  it('compilePinProblems rejects moving branches, tag/coreVersion mismatches and release-ref drift', () => {
+    const rel = (repo: string, ref: string) => ({ repo, ref, kind: 'release' as const });
+    const raw = (repo: string, ref: string) => ({ repo, ref, kind: 'raw' as const });
+    // Accepted: K-Comp (release sync ref == core tag) and TinyArcBuddy (commit-pinned bundle, core release tag).
+    expect(compilePinProblems('kcomp-v2', '2.0.0-rc5', rel('o/next', 'v2.0.0-rc5'), 'v2.0.0-rc5')).toEqual([]);
+    expect(compilePinProblems('tab', '1.0.2', rel('o/tab', 'v1.0.2'), '9f9929a')).toEqual([]);
+    expect(compilePinProblems('tab', '1.0.2', raw('o/tab', '9f9929a'), '9f9929a')).toEqual([]);
+    // Rejected.
+    expect(compilePinProblems('tab', '1.0.2', raw('o/tab', 'main'), '9f9929a')).toEqual([
+      'tab: packageIndexUrl uses the moving ref "main"; pin a release tag or commit'
+    ]);
+    expect(compilePinProblems('tab', '1.0.2', rel('o/tab', 'v1.0.1'), '9f9929a')).toEqual([
+      'tab: compile.coreVersion 1.0.2 must match release tag v1.0.1'
+    ]);
+    expect(compilePinProblems('kcomp-v2', '2.0.0-rc4', rel('o/next', 'v2.0.0-rc4'), 'v2.0.0-rc5')).toEqual([
+      'kcomp-v2: packageIndexUrl must use the sync-sources.json release ref v2.0.0-rc5, got v2.0.0-rc4'
+    ]);
   });
 
   it('parses GitHub release and raw index URLs (and ignores other hosts)', () => {
