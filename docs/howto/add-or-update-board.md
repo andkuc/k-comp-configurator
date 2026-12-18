@@ -49,12 +49,12 @@ src/boards/<boardId>/
 1. Export `configurator/{board.json, board.svg, presets.json?, l10n.<lang>.json?, pack/{pack-core.json, pack-l10n.en.json}}` inside the board repository.
 2. Add or enable the entry in [`sync-sources.json`](../../sync-sources.json) and sync:
    ```bash
-   npm run sync -- --source tiny-arc-buddy --local ../TinyArcBuddy
-   # or from a tagged release:
-   npm run sync -- --source tiny-arc-buddy --ref v1.0.0
+   npm run sync -- --source tinyarcbuddy --local ../TinyArcBuddy
+   # or from the ref pinned in sync-sources.json (bump "ref" there first to move to a new upstream state):
+   npm run sync -- --source tinyarcbuddy
    ```
 3. Verify zero Core/Dockerfile drift and run the optional compile smoke check:
    ```bash
    npm run check
-   npm run verify:compile-smoke -- --board tiny-arc-buddy
+   npm run verify:compile-smoke -- --board tinyarcbuddy
    ```

@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs & i18n-tool.mjs)
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
 import {
   diffPackWithCatalog,
   findDriver,
@@ -482,4 +483,139 @@ test('verify-compile-smoke: builds golden + @KTEST cases for all boards and veri
   const live = await runCompileSmoke({ fetchImpl: mockFetch });
   assert.equal(live.ok, true);
   assert.equal(live.passed, cases.length);
+});
+
+/**
+ * Living docs that must match the repo as it is today. Audits, handoffs and BACKLOG.md are
+ * historical records of earlier states and are deliberately excluded (#52 part 4).
+ */
+function listLivingDocs(rootDir) {
+  const howtoDir = join(rootDir, 'docs', 'howto');
+  const howtos = existsSync(howtoDir)
+    ? readdirSync(howtoDir).filter((f) => f.endsWith('.md')).map((f) => `docs/howto/${f}`)
+    : [];
+  return ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/ARCHITECTURE.md', ...howtos].filter((f) => existsSync(join(rootDir, f)));
+}
+
+/** Paths a living doc mentions on purpose although they do not exist (e.g. "no duplicate under X"). */
+const DOC_PATH_ALLOWLIST = new Set(['public/assets/components/']);
+
+/**
+ * Builds an existence check over repository paths only (files plus their parent folders),
+ * so local leftovers such as git-ignored folders cannot hide drift that CI would report.
+ */
+function makeTrackedExists(trackedFiles) {
+  const known = new Set();
+  for (const file of trackedFiles) {
+    const parts = file.replaceAll('\\', '/').split('/');
+    for (let i = 1; i <= parts.length; i++) known.add(parts.slice(0, i).join('/'));
+  }
+  return (rel) => known.has(normalize(rel).replaceAll('\\', '/').replace(/\/+$/, ''));
+}
+
+/**
+ * Lightweight doc-drift linter: npm scripts, their flags, sync source / board IDs,
+ * `node scripts/*.mjs` entry points, repo paths in backticks and relative Markdown links.
+ * `exists` decides whether a repo-relative path exists (default: the file system).
+ */
+function lintLivingDocs(rootDir, docFiles, { pathAllowlist = DOC_PATH_ALLOWLIST, exists = (rel) => existsSync(join(rootDir, rel)) } = {}) {
+  const read = (rel) => readFileSync(join(rootDir, rel), 'utf-8');
+  const scripts = JSON.parse(read('package.json')).scripts || {};
+  const sourceIds = new Set(JSON.parse(read('sync-sources.json')).sources.map((s) => s.id));
+  const boardsDir = join(rootDir, 'src', 'boards');
+  const boardIds = new Set(
+    existsSync(boardsDir) ? readdirSync(boardsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : []
+  );
+  const problems = [];
+  for (const doc of docFiles) {
+    read(doc)
+      .split(/\r?\n/)
+      .forEach((line, idx) => {
+        const at = `${doc}:${idx + 1}`;
+        for (const m of line.matchAll(/npm run ([a-z0-9:_-]+)(?: -- ([^`|)]*))?/gi)) {
+          const command = scripts[m[1]];
+          if (!command) {
+            problems.push(`${at} unknown npm script "${m[1]}"`);
+            continue;
+          }
+          const args = m[2] || '';
+          const target = /node (scripts\/[a-z0-9_-]+\.mjs)/.exec(command)?.[1];
+          if (target && existsSync(join(rootDir, target))) {
+            const code = read(target);
+            for (const f of args.matchAll(/--([a-z][a-z-]*)/g)) {
+              if (!code.includes(`'--${f[1]}`)) problems.push(`${at} "--${f[1]}" is not a flag of ${target}`);
+            }
+          }
+          for (const s of args.matchAll(/--source[ =]([a-z0-9_-]+)/gi)) {
+            if (!sourceIds.has(s[1])) problems.push(`${at} unknown sync source "${s[1]}"`);
+          }
+          for (const b of args.matchAll(/--board[ =]([a-z0-9_-]+)/gi)) {
+            if (!boardIds.has(b[1])) problems.push(`${at} unknown board "${b[1]}"`);
+          }
+        }
+        for (const m of line.matchAll(/node (scripts\/[a-z0-9_-]+\.mjs)/g)) {
+          if (!exists(m[1])) problems.push(`${at} missing script ${m[1]}`);
+        }
+        for (const m of line.matchAll(/`((?:src|scripts|server|docs|catalog|public|e2e|deploy|\.github)\/[^`\s*<>{}|]+?)`/g)) {
+          const rel = m[1].replace(/[.,;:)]+$/, '');
+          if (!pathAllowlist.has(rel) && !exists(rel)) problems.push(`${at} missing path ${rel}`);
+        }
+        for (const m of line.matchAll(/\]\(((?!https?:|#|mailto:)[^)\s#]+)(?:#[^)]*)?\)/g)) {
+          const rel = normalize(join(dirname(doc), decodeURIComponent(m[1])));
+          if (!exists(rel)) problems.push(`${at} dead link ${m[1]}`);
+        }
+      });
+  }
+  return problems;
+}
+
+test('doc-drift: living docs only reference existing npm scripts, flags, sync sources, boards, paths and links (#52 part 4)', () => {
+  const docs = listLivingDocs(process.cwd());
+  assert.ok(docs.length >= 5, 'expected AGENTS/CLAUDE/README/ARCHITECTURE and howto docs');
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf-8' }).split('\0').filter(Boolean);
+  assert.ok(tracked.includes('package.json'), 'git ls-files must list the repository files');
+  assert.deepEqual(lintLivingDocs(process.cwd(), docs, { exists: makeTrackedExists(tracked) }), []);
+});
+
+test('doc-drift: linter reports every drift kind in a temp fixture', () => {
+  const root = mkdtempSync(join(tmpdir(), 'kcomp-doc-drift-'));
+  try {
+    mkdirSync(join(root, 'scripts'), { recursive: true });
+    mkdirSync(join(root, 'src', 'boards', 'real-board'), { recursive: true });
+    mkdirSync(join(root, 'docs', 'howto'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { sync: 'node scripts/sync.mjs' } }), 'utf-8');
+    writeFileSync(join(root, 'sync-sources.json'), JSON.stringify({ sources: [{ id: 'real-src' }] }), 'utf-8');
+    writeFileSync(join(root, 'scripts', 'sync.mjs'), "if (a === '--source' || a === '--board') {}\n", 'utf-8');
+    writeFileSync(
+      join(root, 'docs', 'howto', 'guide.md'),
+      [
+        'OK: `npm run sync -- --source real-src --board real-board` and [ok](../../package.json)',
+        '`npm run gone`',
+        '`npm run sync -- --source old-src`',
+        '`npm run sync -- --board old-board --renamed-flag`',
+        '`node scripts/removed.mjs`',
+        'See `src/boards/missing.json` and `public/assets/components/` (allowlisted).',
+        'Broken [link](./nope.md).',
+        'Local-only leftover `public/assets/` is not part of the repo.'
+      ].join('\n'),
+      'utf-8'
+    );
+    mkdirSync(join(root, 'public', 'assets'), { recursive: true });
+    const tracked = ['package.json', 'sync-sources.json', 'scripts/sync.mjs', 'src/boards/real-board/board.json', 'docs/howto/guide.md'];
+    const problems = lintLivingDocs(root, listLivingDocs(root), { exists: makeTrackedExists(tracked) });
+    assert.deepEqual(problems, [
+      'docs/howto/guide.md:2 unknown npm script "gone"',
+      'docs/howto/guide.md:3 unknown sync source "old-src"',
+      'docs/howto/guide.md:4 "--renamed-flag" is not a flag of scripts/sync.mjs',
+      'docs/howto/guide.md:4 unknown board "old-board"',
+      'docs/howto/guide.md:5 missing script scripts/removed.mjs',
+      'docs/howto/guide.md:6 missing path src/boards/missing.json',
+      'docs/howto/guide.md:7 dead link ./nope.md',
+      'docs/howto/guide.md:8 missing path public/assets/'
+    ]);
+    assert.deepEqual(lintLivingDocs(root, ['docs/howto/guide.md']).filter((p) => p.includes('public/assets/')), [],
+      'the plain file-system check would miss the git-ignored leftover; that is why the real test uses git ls-files');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

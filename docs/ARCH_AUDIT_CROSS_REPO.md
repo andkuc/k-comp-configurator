@@ -38,7 +38,7 @@
 
 > **Status (2026-12-18): behoben** (BACKLOG `#52` Teil 2b). `scripts/sync-manifest.mjs` ist entfernt. `npm run pack:sync` ist nur noch eine Abkürzung für `npm run sync -- --source kcomp-avr-v2`, ohne Fallback auf `main`. `--ref` verlangt `--source` und warnt bei Abweichung von `sync-sources.json`. Ein echter `pack:sync`-Lauf reproduziert den committeten Pack-Stand byte-genau. `AGENTS.md` §4, `ARCHITECTURE.md` und die Howto-Anleitung sind angepasst. Die Workflow-Zusammenfassung in `k-comp-next:prerelease.yml` funktioniert über die Abkürzung weiter.
 
-- [`scripts/sync-manifest.mjs`](../scripts/sync-manifest.mjs) (`pack:sync`) und [`scripts/sync-sources.mjs`](../scripts/sync-sources.mjs) (`sync`) enthalten fast denselben Code (fetch, Validierung, Lock-Erzeugung).
+- `scripts/sync-manifest.mjs` (`pack:sync`, seit `#52` Teil 2b entfernt) und [`scripts/sync-sources.mjs`](../scripts/sync-sources.mjs) (`sync`) enthalten fast denselben Code (fetch, Validierung, Lock-Erzeugung).
 - `pack:sync` nimmt ohne Angabe standardmäßig `ref=main`, also ungepinnt, und ignoriert `sync-sources.json`.
 - Trotzdem nennen [`AGENTS.md`](../AGENTS.md) §4, [`ARCHITECTURE.md`](./ARCHITECTURE.md) und die Job-Zusammenfassung in `k-comp-next:.github/workflows/prerelease.yml` weiterhin `pack:sync` als Standardweg.
 
