@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs & i18n-tool.mjs)
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -500,10 +501,24 @@ function listLivingDocs(rootDir) {
 const DOC_PATH_ALLOWLIST = new Set(['public/assets/components/']);
 
 /**
+ * Builds an existence check over repository paths only (files plus their parent folders),
+ * so local leftovers such as git-ignored folders cannot hide drift that CI would report.
+ */
+function makeTrackedExists(trackedFiles) {
+  const known = new Set();
+  for (const file of trackedFiles) {
+    const parts = file.replaceAll('\\', '/').split('/');
+    for (let i = 1; i <= parts.length; i++) known.add(parts.slice(0, i).join('/'));
+  }
+  return (rel) => known.has(normalize(rel).replaceAll('\\', '/').replace(/\/+$/, ''));
+}
+
+/**
  * Lightweight doc-drift linter: npm scripts, their flags, sync source / board IDs,
  * `node scripts/*.mjs` entry points, repo paths in backticks and relative Markdown links.
+ * `exists` decides whether a repo-relative path exists (default: the file system).
  */
-function lintLivingDocs(rootDir, docFiles, pathAllowlist = DOC_PATH_ALLOWLIST) {
+function lintLivingDocs(rootDir, docFiles, { pathAllowlist = DOC_PATH_ALLOWLIST, exists = (rel) => existsSync(join(rootDir, rel)) } = {}) {
   const read = (rel) => readFileSync(join(rootDir, rel), 'utf-8');
   const scripts = JSON.parse(read('package.json')).scripts || {};
   const sourceIds = new Set(JSON.parse(read('sync-sources.json')).sources.map((s) => s.id));
@@ -539,15 +554,15 @@ function lintLivingDocs(rootDir, docFiles, pathAllowlist = DOC_PATH_ALLOWLIST) {
           }
         }
         for (const m of line.matchAll(/node (scripts\/[a-z0-9_-]+\.mjs)/g)) {
-          if (!existsSync(join(rootDir, m[1]))) problems.push(`${at} missing script ${m[1]}`);
+          if (!exists(m[1])) problems.push(`${at} missing script ${m[1]}`);
         }
         for (const m of line.matchAll(/`((?:src|scripts|server|docs|catalog|public|e2e|deploy|\.github)\/[^`\s*<>{}|]+?)`/g)) {
           const rel = m[1].replace(/[.,;:)]+$/, '');
-          if (!pathAllowlist.has(rel) && !existsSync(join(rootDir, rel))) problems.push(`${at} missing path ${rel}`);
+          if (!pathAllowlist.has(rel) && !exists(rel)) problems.push(`${at} missing path ${rel}`);
         }
         for (const m of line.matchAll(/\]\(((?!https?:|#|mailto:)[^)\s#]+)(?:#[^)]*)?\)/g)) {
           const rel = normalize(join(dirname(doc), decodeURIComponent(m[1])));
-          if (!existsSync(join(rootDir, rel))) problems.push(`${at} dead link ${m[1]}`);
+          if (!exists(rel)) problems.push(`${at} dead link ${m[1]}`);
         }
       });
   }
@@ -557,7 +572,9 @@ function lintLivingDocs(rootDir, docFiles, pathAllowlist = DOC_PATH_ALLOWLIST) {
 test('doc-drift: living docs only reference existing npm scripts, flags, sync sources, boards, paths and links (#52 part 4)', () => {
   const docs = listLivingDocs(process.cwd());
   assert.ok(docs.length >= 5, 'expected AGENTS/CLAUDE/README/ARCHITECTURE and howto docs');
-  assert.deepEqual(lintLivingDocs(process.cwd(), docs), []);
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf-8' }).split('\0').filter(Boolean);
+  assert.ok(tracked.includes('package.json'), 'git ls-files must list the repository files');
+  assert.deepEqual(lintLivingDocs(process.cwd(), docs, { exists: makeTrackedExists(tracked) }), []);
 });
 
 test('doc-drift: linter reports every drift kind in a temp fixture', () => {
@@ -578,11 +595,14 @@ test('doc-drift: linter reports every drift kind in a temp fixture', () => {
         '`npm run sync -- --board old-board --renamed-flag`',
         '`node scripts/removed.mjs`',
         'See `src/boards/missing.json` and `public/assets/components/` (allowlisted).',
-        'Broken [link](./nope.md).'
+        'Broken [link](./nope.md).',
+        'Local-only leftover `public/assets/` is not part of the repo.'
       ].join('\n'),
       'utf-8'
     );
-    const problems = lintLivingDocs(root, listLivingDocs(root));
+    mkdirSync(join(root, 'public', 'assets'), { recursive: true });
+    const tracked = ['package.json', 'sync-sources.json', 'scripts/sync.mjs', 'src/boards/real-board/board.json', 'docs/howto/guide.md'];
+    const problems = lintLivingDocs(root, listLivingDocs(root), { exists: makeTrackedExists(tracked) });
     assert.deepEqual(problems, [
       'docs/howto/guide.md:2 unknown npm script "gone"',
       'docs/howto/guide.md:3 unknown sync source "old-src"',
@@ -590,8 +610,11 @@ test('doc-drift: linter reports every drift kind in a temp fixture', () => {
       'docs/howto/guide.md:4 unknown board "old-board"',
       'docs/howto/guide.md:5 missing script scripts/removed.mjs',
       'docs/howto/guide.md:6 missing path src/boards/missing.json',
-      'docs/howto/guide.md:7 dead link ./nope.md'
+      'docs/howto/guide.md:7 dead link ./nope.md',
+      'docs/howto/guide.md:8 missing path public/assets/'
     ]);
+    assert.deepEqual(lintLivingDocs(root, ['docs/howto/guide.md']).filter((p) => p.includes('public/assets/')), [],
+      'the plain file-system check would miss the git-ignored leftover; that is why the real test uses git ls-files');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
