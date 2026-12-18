@@ -269,10 +269,9 @@ export function createCompileServer(options = {}) {
 
         if (missingBoards.has(validated.boardId)) {
           const target = missingBoards.get(validated.boardId);
-          const hint =
-            target.mcu === 'esp32s3'
-              ? ' Rebuild the local compile server with "npm run compiler:build" (INSTALL_ESP32_CORE=true) to enable ESP32-S3 compilation.'
-              : '';
+          const hint = target.toolchainGroup
+            ? ` Rebuild the local compile server with "npm run compiler:build" (INSTALL_GROUPS=all, or a list that includes "${target.toolchainGroup}") to enable ${target.label || validated.boardId} compilation.`
+            : '';
           sendJson(res, 200, {
             ok: false,
             cached: false,

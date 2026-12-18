@@ -1,8 +1,8 @@
 # K-Comp Configurator — Architektur- & Produktkonzept: 2-Layer Plug-In Shield PCB Editor (`v0.5.0`)
 
-> **Status:** Verbindliches Architektur- & Produktkonzept (abgestimmt auf Basis der Entscheidungen `1A–8A`)
+> **Status:** Archiviert — umgesetzt in `v0.5.0` (siehe [`ROADMAP.md`](../ROADMAP.md)). Die gültige Kurzfassung der Circuit-/Shield-Architektur steht in [`ARCHITECTURE.md`](../ARCHITECTURE.md) §3.D. Ursprünglich: verbindliches Architektur- & Produktkonzept (Entscheidungen `1A–8A`).
 > **Ziel-Milestone:** `v0.5.0` (bewusst **vor** Program Workspace `v0.6.0`, mit stabilen Extension Seams für Browser-Emulator & 3D-Gehäuse-Integration in `v0.7.0+`)
-> **Verwandte Dokumente:** [`AGENTS.md`](../AGENTS.md) · [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md) · [`docs/ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md) · [`docs/ROADMAP.md`](./ROADMAP.md) · [`docs/BACKLOG.md`](./BACKLOG.md)
+> **Verwandte Dokumente:** [`AGENTS.md`](../../AGENTS.md) · [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) · [`docs/ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md) · [`docs/ROADMAP.md`](../ROADMAP.md) · [`docs/BACKLOG.md`](../BACKLOG.md)
 
 ---
 

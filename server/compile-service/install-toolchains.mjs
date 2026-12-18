@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Parses `INSTALL_GROUPS` (e.g. "avr,esp32", "avr", "all") with clean fallback for legacy `INSTALL_ESP32_CORE=false`.
+ * Parses `INSTALL_GROUPS` (e.g. "avr,esp32", "avr", "all"); unset means all declared groups.
  */
 export function resolveRequestedGroups(env = process.env) {
   const raw = String(env.INSTALL_GROUPS || '').trim();
@@ -22,10 +22,6 @@ export function resolveRequestedGroups(env = process.env) {
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean)
     );
-  }
-  const espFlag = String(env.INSTALL_ESP32_CORE || '').trim().toLowerCase();
-  if (espFlag === 'false' || espFlag === '0' || espFlag === 'no') {
-    return new Set(['avr']);
   }
   return null; // install all declared groups by default
 }

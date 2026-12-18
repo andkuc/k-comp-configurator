@@ -17,7 +17,7 @@ Every release remains independently usable, productive, and verified by `npm run
 
 ## Current Milestone — `v0.4.6` (Consolidation, SSOT Hardening & Maintainability)
 
-Goal: Polish real-world reliability (K-Comp V2 + ESP32-S3 + local Docker) and complete the 5-step SSOT & Board-Contract consolidation ([`docs/ARCHITECTURE_TARGET.md`](./ARCHITECTURE_TARGET.md), `#44`–`#48`) so maintenance stays effortless before starting major new workspaces.
+Goal: Polish real-world reliability (K-Comp V2 + ESP32-S3 + local Docker) and complete the 5-step SSOT & Board-Contract consolidation ([`docs/archive/ARCHITECTURE_TARGET.md`](./archive/ARCHITECTURE_TARGET.md), `#44`–`#48`) so maintenance stays effortless before starting major new workspaces.
 
 1. **Real-Hardware QA & UX Fixes:** Systematic pass across K-Comp V2, ESP32-S3, Dark & Light Mode, EN/DE/SQ, serverless & Docker modes — track every finding in `docs/BACKLOG.md` and pair each fix with a regression test.
 2. **SSOT & Maintainability Consolidation (`#44`–`#48`):**

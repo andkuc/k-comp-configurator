@@ -264,6 +264,7 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
         assert.equal(cliInvoked, false);
         assert.match(espRes.error, /not installed in this compile server image/i);
         assert.match(espRes.error, /npm run compiler:build/);
+        assert.match(espRes.error, /INSTALL_GROUPS=all, or a list that includes "esp32"\) to enable ESP32-S3 DevKitC-1/);
       } finally {
         await new Promise((resolve) => instance.server.close(resolve));
       }
@@ -282,7 +283,7 @@ describe('Boards Whitelist, Validation, Diagnostics Hygiene & Artifact Collector
   it('keeps docker-compose tmpfs exec enabled on /tmp/kcomp-builds for ESP32 PyInstaller esptool (#09)', async () => {
     const composePath = new URL('./docker-compose.yml', import.meta.url);
     const composeYml = await readFile(composePath, 'utf-8');
-    assert.match(composeYml, /INSTALL_ESP32_CORE:\s*"\$\{INSTALL_ESP32_CORE:-true\}"/);
+    assert.match(composeYml, /INSTALL_GROUPS:\s*"\$\{INSTALL_GROUPS:-all\}"/);
     assert.match(composeYml, /\/tmp\/kcomp-builds:rw,exec,nosuid,nodev/);
   });
 });
@@ -518,7 +519,7 @@ describe('HTTP API /api/v1/health, /api/v1/compile, CORS + Chrome PNA & Bearer A
 });
 
 describe('Declarative Toolchain Installer (install-toolchains.mjs, #47)', () => {
-  it('selects toolchain groups declaratively from boards.json for INSTALL_GROUPS=all, avr, and legacy INSTALL_ESP32_CORE=false', () => {
+  it('selects toolchain groups declaratively from boards.json for INSTALL_GROUPS=all and avr, ignoring the retired INSTALL_ESP32_CORE flag', () => {
     const allDry = installToolchainsFromManifest({ env: { INSTALL_GROUPS: 'all' }, dryRun: true });
     assert.ok(allDry.selected.some((tc) => tc.group === 'avr' && tc.core === 'kcomp:avr'));
     assert.ok(allDry.selected.some((tc) => tc.group === 'esp32' && tc.core === 'esp32:esp32'));
@@ -528,9 +529,12 @@ describe('Declarative Toolchain Installer (install-toolchains.mjs, #47)', () => 
     assert.equal(avrOnly.selected[0].core, 'kcomp:avr');
     assert.equal(avrOnly.commands.some((c) => c.join(' ').includes('esp32:esp32')), false);
 
-    const legacyGroups = resolveRequestedGroups({ INSTALL_ESP32_CORE: 'false' });
-    assert.deepEqual(Array.from(legacyGroups), ['avr']);
-    assert.equal(selectToolchains({ toolchains: allDry.selected }, { INSTALL_ESP32_CORE: 'false' }).length, 1);
+    assert.deepEqual(Array.from(resolveRequestedGroups({ INSTALL_GROUPS: ' AVR , tiny ' })), ['avr', 'tiny']);
+    assert.equal(resolveRequestedGroups({}), null);
+
+    // #61: the legacy single flag is gone; only INSTALL_GROUPS selects groups.
+    assert.equal(resolveRequestedGroups({ INSTALL_ESP32_CORE: 'false' }), null);
+    assert.equal(selectToolchains({ toolchains: allDry.selected }, { INSTALL_ESP32_CORE: 'false' }).length, allDry.selected.length);
   });
 
   it('installs every core exactly as pinned in boards.json, with no per-core env overrides (#08)', async () => {
@@ -550,10 +554,10 @@ describe('Declarative Toolchain Installer (install-toolchains.mjs, #47)', () => 
     assert.equal(lines.some((l) => l.includes('example.invalid') || l.includes('9.9.9')), false);
 
     const installer = await readFile(new URL('./install-toolchains.mjs', import.meta.url), 'utf-8');
-    assert.doesNotMatch(installer, /'kcomp:avr'|KCOMP_INDEX_URL|KCOMP_AVR_VERSION/);
-    for (const file of ['./Dockerfile', './docker-compose.yml']) {
+    assert.doesNotMatch(installer, /'kcomp:avr'|KCOMP_INDEX_URL|KCOMP_AVR_VERSION|INSTALL_ESP32_CORE/);
+    for (const file of ['./Dockerfile', './docker-compose.yml', './server.mjs']) {
       const text = await readFile(new URL(file, import.meta.url), 'utf-8');
-      assert.doesNotMatch(text, /KCOMP_INDEX_URL|KCOMP_AVR_VERSION/, `${file} still forwards a kcomp:avr override`);
+      assert.doesNotMatch(text, /KCOMP_INDEX_URL|KCOMP_AVR_VERSION|INSTALL_ESP32_CORE/, `${file} still uses a retired toolchain override`);
     }
   });
 

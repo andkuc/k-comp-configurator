@@ -15,7 +15,6 @@ services:
       dockerfile: Dockerfile
       args:
         INSTALL_GROUPS: "${INSTALL_GROUPS:-all}"
-        INSTALL_ESP32_CORE: "${INSTALL_ESP32_CORE:-true}"
     container_name: kcomp-compile-service
     restart: unless-stopped
     ports:

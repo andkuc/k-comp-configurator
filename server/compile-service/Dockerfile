@@ -9,8 +9,6 @@ ARG ARDUINO_CLI_VERSION=1.1.1
 # Examples: INSTALL_GROUPS=all (default) | INSTALL_GROUPS=avr | INSTALL_GROUPS=avr,tiny | INSTALL_GROUPS=avr,esp32
 ARG INSTALL_GROUPS=all
 # Core versions and package index URLs are pinned in boards.json only (no per-core overrides, #08).
-# Legacy single-flag invocation (INSTALL_ESP32_CORE=false = INSTALL_GROUPS=avr):
-ARG INSTALL_ESP32_CORE=true
 
 ENV DEBIAN_FRONTEND=noninteractive \
     ARDUINO_DIRECTORIES_DATA=/opt/kcomp-cli/data \
@@ -47,7 +45,6 @@ WORKDIR /app
 COPY package.json boards.json config.mjs install-toolchains.mjs prewarm.mjs ./
 
 RUN INSTALL_GROUPS="${INSTALL_GROUPS}" \
-    INSTALL_ESP32_CORE="${INSTALL_ESP32_CORE}" \
     FIRMWARE_CACHE_DIR=/opt/kcomp-cli/firmware \
     node install-toolchains.mjs \
     && rm -rf /tmp/cli-downloads
