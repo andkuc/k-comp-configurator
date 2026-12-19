@@ -3,11 +3,11 @@
   "boardId": "tinyarcbuddy",
   "sourceId": "tinyarcbuddy",
   "sourceRepo": "andkuc/TinyArcBuddy",
-  "sourceRef": "9f9929a",
+  "sourceRef": "f34a099",
   "files": {
     "board.json": {
       "bytes": 15848,
-      "sha256": "218a064ee4c929b5b85ac2040ca01a157667b1673af8e1f506f37d2d74085fb1"
+      "sha256": "3f92fe2da631b7eaf79b9bb54819261ddf932892e571ddefd9ce025c6ee666b4"
     },
     "board.svg": {
       "bytes": 149614,

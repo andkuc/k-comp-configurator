@@ -1,13 +1,13 @@
 {
   "schema": "kcomp-driver-pack/3",
   "packId": "kcomp-avr-v2",
-  "packVersion": "2.0.0-rc7",
+  "packVersion": "2.0.0-rc8",
   "codeProfileId": "kcomp-avr",
   "language": "c",
   "ecosystem": "K-Comp",
   "license": "MIT",
   "sourceRepo": "https://github.com/andkuc/k-comp-next",
-  "sourceRef": "v2.0.0-rc7",
+  "sourceRef": "v2.0.0-rc8",
   "locales": [
     "en",
     "de",
