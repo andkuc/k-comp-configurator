@@ -5,8 +5,8 @@
     {
       "group": "avr",
       "core": "kcomp:avr",
-      "version": "2.0.0-rc7",
-      "packageIndexUrl": "https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc7/package_kcomp_index.json",
+      "version": "2.0.0-rc8",
+      "packageIndexUrl": "https://github.com/andkuc/k-comp-next/releases/download/v2.0.0-rc8/package_kcomp_index.json",
       "extraCore": "arduino:avr",
       "extraCoreVersion": "1.8.6"
     },
@@ -19,8 +19,8 @@
     {
       "group": "tiny",
       "core": "tinyarcbuddy:avr",
-      "version": "1.0.2",
-      "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.2/package_tinyarcbuddy_index.json"
+      "version": "1.0.3",
+      "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.3/package_tinyarcbuddy_index.json"
     }
   ],
   "boards": {
