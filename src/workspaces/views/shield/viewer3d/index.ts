@@ -229,9 +229,13 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
 
     // 1. Baseboard extruded PCB + SVG artwork texture + base 3D bodies
     const baseTex = cachedBaseBoardId === board.id ? cachedBaseTex : null;
+    const baseHex = board.mechanical?.pcbColorHex
+      ? new THREE.Color(board.mechanical.pcbColorHex).getHex()
+      : 0x0f2942;
+    const baseBotHex = new THREE.Color(baseHex).multiplyScalar(0.8).getHex();
     const baseBoardMesh = buildExtrudedPcbMesh(baseLayer, cxMm, cyMm, baseTex, null, {
-      topColor: 0x0f2942,
-      botColor: 0x0c2136,
+      topColor: baseHex,
+      botColor: baseBotHex,
       edgeColor: 0xb8a376
     });
     baseGroup.add(baseBoardMesh);

@@ -522,4 +522,35 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     const dragged = applyHandleDragToRectUm(origRect, 'e', 5000, 30000, 1000, baseDoc, board);
     expect(dragged.maxX).toBeGreaterThan(50000);
   });
+
+  it('hides pluggable HC-SR04 3D module bodies when onboard_distance is inactive in Hardware while keeping its fixed PCB socket', () => {
+    const board = BOARDS['kcomp-v2'];
+    const doc = createShieldFromBoard(board)!;
+
+    const asmOff = buildMechanicalAssemblyIR(board, doc, { onboard_distance: false });
+    const labelsOff = asmOff.bodies.map((b) => b.label);
+    expect(labelsOff).toContain('HC-SR04 Socket');
+    expect(labelsOff).not.toContain('HC-SR04 PCB');
+    expect(labelsOff.some((l) => l.includes('HC-SR04 Transducer'))).toBe(false);
+
+    const asmOn = buildMechanicalAssemblyIR(board, doc, { onboard_distance: true });
+    const labelsOn = asmOn.bodies.map((b) => b.label);
+    expect(labelsOn).toContain('HC-SR04 Socket');
+    expect(labelsOn).toContain('HC-SR04 PCB');
+    expect(labelsOn.filter((l) => l.includes('HC-SR04 Transducer')).length).toBe(2);
+
+    // Distinct K-Comp V2 baseboard assemblies (e.g. Passive Buzzer vs HC-SR04) must have zero 3D AABB overlaps
+    const baseBodies = asmOn.bodies.filter((b) => b.owner === 'base-board');
+    for (let i = 0; i < baseBodies.length; i++) {
+      for (let j = i + 1; j < baseBodies.length; j++) {
+        const a = baseBodies[i];
+        const b = baseBodies[j];
+        if (a.label.split(' ')[0] === b.label.split(' ')[0]) continue;
+        const ox = Math.min(a.aabbUm.maxX, b.aabbUm.maxX) - Math.max(a.aabbUm.minX, b.aabbUm.minX);
+        const oy = Math.min(a.aabbUm.maxY, b.aabbUm.maxY) - Math.max(a.aabbUm.minY, b.aabbUm.minY);
+        const oz = Math.min(a.aabbUm.maxZ, b.aabbUm.maxZ) - Math.max(a.aabbUm.minZ, b.aabbUm.minZ);
+        expect(ox > 50 && oy > 50 && oz > 50, `Overlap ${a.label} <-> ${b.label}`).toBe(false);
+      }
+    }
+  });
 });

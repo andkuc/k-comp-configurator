@@ -6,7 +6,7 @@ import type { BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, Pre
 export { validateBoardJson, isValidBoardProfile, type BoardValidationResult } from './board-validator';
 export { getBoardL10n, isBoardL10nLoaded, loadBoardL10n, registerBoardL10n } from './board-l10n';
 
-type RawBoardJson = Omit<BoardProfile, 'svgAsset'> & { svgFile?: string };
+type RawBoardJson = Omit<BoardProfile, 'svgAsset' | 'svg3dAsset'> & { svgFile?: string };
 
 const rawBoardModules = import.meta.glob('./*/board.json', { eager: true }) as Record<
   string,
@@ -14,6 +14,12 @@ const rawBoardModules = import.meta.glob('./*/board.json', { eager: true }) as R
 >;
 
 const rawBoardSvgUrls = import.meta.glob('./*/board.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default'
+}) as Record<string, string>;
+
+const rawBoard3dSvgUrls = import.meta.glob('./*/board-3d.svg', {
   eager: true,
   query: '?url',
   import: 'default'
@@ -40,6 +46,12 @@ const svgByFolder = new Map<string, string>();
 for (const [path, url] of Object.entries(rawBoardSvgUrls)) {
   const folder = extractFolderId(path);
   if (folder) svgByFolder.set(folder, url);
+}
+
+const svg3dByFolder = new Map<string, string>();
+for (const [path, url] of Object.entries(rawBoard3dSvgUrls)) {
+  const folder = extractFolderId(path);
+  if (folder) svg3dByFolder.set(folder, url);
 }
 
 const bootloaderHexByFolder = new Map<string, () => Promise<string>>();
@@ -73,9 +85,11 @@ for (const [path, mod] of Object.entries(rawBoardModules)) {
   const raw = ((mod as { default?: RawBoardJson })?.default ?? mod) as RawBoardJson;
   if (!raw || !raw.id) continue;
   const svgAsset = svgByFolder.get(folder) || raw.svgFile || `src/boards/${folder}/board.svg`;
+  const svg3dAsset = svg3dByFolder.get(folder);
   discoveredBoards.push({
     ...raw,
-    svgAsset
+    svgAsset,
+    ...(svg3dAsset ? { svg3dAsset } : {})
   });
 }
 

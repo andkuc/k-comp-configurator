@@ -149,9 +149,9 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     const w1 = {
       bpId: 'D6',
       pts: [
-        { x: 300, y: 200 },
-        { x: 330, y: 200 },
-        { x: 330, y: g.top - 6 },
+        { x: g.left - 36, y: 200 },
+        { x: g.left - 6, y: 200 },
+        { x: g.left - 6, y: g.top - 6 },
         { x: 520, y: g.top - 6 },
         { x: 520, y: g.top + 20 }
       ]
@@ -159,9 +159,9 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     const w2 = {
       bpId: 'D7',
       pts: [
-        { x: 300, y: 220 },
-        { x: 320, y: 220 },
-        { x: 320, y: g.top - 6 },
+        { x: g.left - 36, y: 220 },
+        { x: g.left - 16, y: 220 },
+        { x: g.left - 16, y: g.top - 6 },
         { x: 560, y: g.top - 6 },
         { x: 560, y: g.top + 20 }
       ]

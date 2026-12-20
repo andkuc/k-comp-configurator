@@ -222,19 +222,30 @@ export function buildBaseboardBodiesGroup(
   collidingBodyIds: ReadonlySet<string>
 ): THREE.Group {
   const group = new THREE.Group();
+  const matCache = new Map<string, THREE.MeshStandardMaterial>();
   for (const body of assembly.bodies) {
     if (body.owner !== 'base-board') continue;
     const isHit = collidingBodyIds.has(body.id);
     for (const prim of body.primitives) {
       const baseColor = isHit ? 0xef4444 : prim.colorHex ? new THREE.Color(prim.colorHex).getHex() : 0x64748b;
-      const isMetal = /usb|esp32|rf|shield/i.test(body.label || '') && !isHit;
-      const mat = new THREE.MeshStandardMaterial({
-        color: baseColor,
-        roughness: isMetal ? 0.3 : 0.55,
-        metalness: isMetal ? 0.78 : 0.1,
-        transparent: isHit,
-        opacity: isHit ? 0.75 : 1
-      });
+      const lbl = body.label || '';
+      const isNylon = /nylon/i.test(lbl);
+      const isMetal =
+        !isHit &&
+        !isNylon &&
+        /usb|esp32|rf|shield|spacer|nut|tab|heatsink|crystal|transducer|shaft|metal|lever|pin|shell|stud/i.test(lbl);
+      const matKey = `${baseColor}|${isMetal ? 1 : 0}|${isNylon ? 1 : 0}|${isHit ? 1 : 0}`;
+      let mat = matCache.get(matKey);
+      if (!mat) {
+        mat = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          roughness: isMetal ? 0.28 : isNylon ? 0.68 : 0.55,
+          metalness: isMetal ? 0.84 : isNylon ? 0.04 : 0.1,
+          transparent: isHit,
+          opacity: isHit ? 0.75 : 1
+        });
+        matCache.set(matKey, mat);
+      }
       const shifted: Body3dPrimitive =
         prim.shape === 'box'
           ? { ...prim, xUm: prim.xUm - cxMm * 1000, yUm: prim.yUm - cyMm * 1000 }

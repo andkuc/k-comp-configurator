@@ -93,9 +93,11 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     expect(k2Crop).not.toBeNull();
     expect(k2Crop?.querySelectorAll('[id]').length).toBe(0);
     const k2Vb = (k2Crop?.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+    const oledZone = KCOMP_V2_BOARD.onboardZones?.find((z) => z.id === 'onboard_oled');
+    expect(oledZone).toBeDefined();
     expect(k2Vb).toHaveLength(4);
-    expect(k2Vb[0]).toBeLessThan(321);
-    expect(k2Vb[0] + k2Vb[2]).toBeGreaterThan(321 + 76);
+    expect(k2Vb[0]).toBeLessThan(oledZone!.x);
+    expect(k2Vb[0] + k2Vb[2]).toBeGreaterThan(oledZone!.x + oledZone!.w);
     expect(k2Crop?.querySelectorAll('.ob-hl.active').length).toBe(1);
 
     // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal with cropped board SVG

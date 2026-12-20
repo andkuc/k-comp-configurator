@@ -250,6 +250,18 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
     expect(KCOMP_V2_BOARD.canvasPlacement).toEqual({ tx: 336, ty: 132, scale: 1.2 });
     expect(KCOMP_V2_BOARD.breadboard?.topY).toEqual([24, 35, 46, 57]);
     expect(KCOMP_V2_BOARD.breadboard?.botY).toEqual([79, 90, 101, 112]);
+    // Regression guard: interactive pin highlight container must exist in board.svg
+    expect(doc.querySelector('#kcomp-pin-highlights')).not.toBeNull();
+    // Real PCB silkscreen order: H3 is Mid-Right beside OLED, H2 is Bottom-Right
+    expect(KCOMP_V2_BOARD.i2cHeaders.H3.label).toContain('Mid-Right');
+    expect(KCOMP_V2_BOARD.i2cHeaders.H2.label).toContain('Bottom-Right');
+    expect(KCOMP_V2_BOARD.pins.H3_SDA.x).toBeLessThan(KCOMP_V2_BOARD.pins.H2_VCC.x);
+    // Dedicated true-1:1 Eagle PCB 3D artwork SVG auto-discovered & Inkscape/policy-safe
+    expect(KCOMP_V2_BOARD.svg3dAsset).toBeTruthy();
+    const svg3d = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board-3d.svg'), 'utf-8');
+    expect(svg3d).toContain('viewBox="0 0 135 100"');
+    expect(svg3d).not.toMatch(/<filter\b/i);
+    expect(svg3d).not.toMatch(/\b(?:Arduino|SPI)\b/i);
   });
 
   it('all presets reference valid boards, components, and pin overrides', () => {

@@ -320,6 +320,7 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
   }
 
   const hl = boardEl.querySelector<any>('#kcomp-pin-highlights');
+  if (!hl) return;
   hl.innerHTML = '';
 
   const extClaims = getExternalPinClaims();

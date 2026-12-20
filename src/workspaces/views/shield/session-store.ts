@@ -337,7 +337,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
       this.gridIndex.insert({ id: part.id, bounds: getPartCourtyardBoundsUm(part, getFootprintDef(part.footprintId)), item: part });
     }
     this.cachedPads = resolveAllPads(this.doc);
-    this.assembly = buildMechanicalAssemblyIR(this.board, this.doc);
+    this.assembly = buildMechanicalAssemblyIR(this.board, this.doc, state.onboard);
     this.pours = computeShieldCopperPours(this.doc, this.board);
     this.preflight = runShieldPreflightCheck(this.doc, this.board, { assembly: this.assembly, pours: this.pours });
   }

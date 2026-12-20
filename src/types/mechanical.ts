@@ -23,6 +23,8 @@ export type Body3dPrimitive =
       readonly heightUm: IntUm;
       readonly label?: string;
       readonly colorHex?: string;
+      /** Optional board onboard peripheral ID; when set, this pluggable 3D body is shown only while active in Hardware. */
+      readonly onboardId?: string;
     }
   | {
       readonly shape: 'cylinder';
@@ -32,8 +34,11 @@ export type Body3dPrimitive =
       readonly diameterUm: IntUm;
       readonly heightUm: IntUm;
       readonly axis?: 'z' | 'x' | 'y';
+      readonly sides?: number;
       readonly label?: string;
       readonly colorHex?: string;
+      /** Optional board onboard peripheral ID; when set, this pluggable 3D body is shown only while active in Hardware. */
+      readonly onboardId?: string;
     };
 
 /** Semantic user/cable/sensor/RF access hint for 2.5D clearance & future parametric 3D enclosures. */
@@ -127,6 +132,10 @@ export interface BoardMechanicalSpec {
   pcbThicknessMm?: number;
   cornerRadiusMm?: number;
   origin?: 'top-left' | 'bottom-left';
+  /** Optional PCB face crop rectangle in `board.svg` viewBox coordinates for exact 1:1 3D texture alignment. */
+  svgCropRect?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** Optional solder-mask hex color for 3D PCB rendering (e.g. `#580a82`). */
+  pcbColorHex?: string;
   /** Defaults to headers.length > 0 when omitted. */
   supportsShield?: boolean;
   defaultShieldTopology?: ShieldMountingTopology;

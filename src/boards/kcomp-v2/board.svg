@@ -1690,7 +1690,7 @@
          r="1.6"
          fill="#10b981"
          id="circle238"
-         data-pin="H2_SDA"
+         data-pin="H3_SDA"
          class="kcomp-pin" />
       <text
          x="410"
@@ -1703,7 +1703,7 @@
          r="1.6"
          fill="#facc15"
          id="circle239"
-         data-pin="H2_SCL"
+         data-pin="H3_SCL"
          class="kcomp-pin" />
       <text
          x="410"
@@ -1716,7 +1716,7 @@
          r="1.6"
          fill="#94a3b8"
          id="circle240"
-         data-pin="H2_GND"
+         data-pin="H3_GND"
          class="kcomp-pin" />
       <text
          x="410"
@@ -1729,7 +1729,7 @@
          r="1.6"
          fill="#ef4444"
          id="circle241"
-         data-pin="H2_VCC"
+         data-pin="H3_VCC"
          class="kcomp-pin" />
       <text
          x="410"
@@ -2041,7 +2041,7 @@
          r="1.6"
          fill="#ef4444"
          id="circle261"
-         data-pin="H3_VCC"
+         data-pin="H2_VCC"
          class="kcomp-pin" />
       <text
          x="449"
@@ -2054,7 +2054,7 @@
          r="1.6"
          fill="#94a3b8"
          id="circle262"
-         data-pin="H3_GND"
+         data-pin="H2_GND"
          class="kcomp-pin" />
       <text
          x="449"
@@ -2067,7 +2067,7 @@
          r="1.6"
          fill="#facc15"
          id="circle263"
-         data-pin="H3_SCL"
+         data-pin="H2_SCL"
          class="kcomp-pin" />
       <text
          x="449"
@@ -2080,7 +2080,7 @@
          r="1.6"
          fill="#10b981"
          id="circle264"
-         data-pin="H3_SDA"
+         data-pin="H2_SDA"
          class="kcomp-pin" />
       <text
          x="449"
@@ -2159,7 +2159,7 @@
          font-size="5.8px"
          font-weight="bold"
          text-anchor="middle"
-         id="text2">H2</text>
+         id="text2">H3</text>
       <text
          x="457"
          y="212"
@@ -2168,7 +2168,7 @@
          font-size="5.8px"
          font-weight="bold"
          text-anchor="middle"
-         id="text3">H3</text>
+         id="text3">H2</text>
     </g>
     <g
        id="kcomp-onboard-highlights">
@@ -2774,56 +2774,56 @@
          cy="173.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H2_SDA"
+         data-pin="H3_SDA"
          id="circle70" />
       <circle
          cx="418.0"
          cy="183.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H2_SCL"
+         data-pin="H3_SCL"
          id="circle71" />
       <circle
          cx="418.0"
          cy="193.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H2_GND"
+         data-pin="H3_GND"
          id="circle72" />
       <circle
          cx="418.0"
          cy="203.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H2_VCC"
+         data-pin="H3_VCC"
          id="circle73" />
       <circle
          cx="457.0"
          cy="221.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H3_VCC"
+         data-pin="H2_VCC"
          id="circle74" />
       <circle
          cx="457.0"
          cy="231.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H3_GND"
+         data-pin="H2_GND"
          id="circle75" />
       <circle
          cx="457.0"
          cy="241.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H3_SCL"
+         data-pin="H2_SCL"
          id="circle76" />
       <circle
          cx="457.0"
          cy="251.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="H3_SDA"
+         data-pin="H2_SDA"
          id="circle77" />
     </g>
   </g>

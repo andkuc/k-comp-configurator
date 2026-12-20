@@ -32,6 +32,28 @@ function primitiveAabb(p: Body3dPrimitive): Aabb3dUm {
     };
   }
   const r = Math.round(p.diameterUm / 2);
+  if (p.axis === 'x') {
+    const halfLen = Math.round(p.heightUm / 2);
+    return {
+      minX: p.xUm - halfLen,
+      minY: p.yUm - r,
+      minZ: p.zUm,
+      maxX: p.xUm + halfLen,
+      maxY: p.yUm + r,
+      maxZ: p.zUm + p.diameterUm
+    };
+  }
+  if (p.axis === 'y') {
+    const halfLen = Math.round(p.heightUm / 2);
+    return {
+      minX: p.xUm - r,
+      minY: p.yUm - halfLen,
+      minZ: p.zUm,
+      maxX: p.xUm + r,
+      maxY: p.yUm + halfLen,
+      maxZ: p.zUm + p.diameterUm
+    };
+  }
   return {
     minX: p.xUm - r,
     minY: p.yUm - r,
@@ -103,6 +125,7 @@ function transformPartPrimitiveToWorld(
     diameterUm: prim.diameterUm,
     heightUm: prim.heightUm,
     axis: prim.axis || 'z',
+    ...(prim.sides ? { sides: prim.sides } : {}),
     ...(prim.label ? { label: prim.label } : {}),
     ...(prim.colorHex ? { colorHex: prim.colorHex } : {})
   };
@@ -112,7 +135,11 @@ function transformPartPrimitiveToWorld(
  * Emits a canonical, DOM-free MechanicalAssemblyIR (`kcomp-assembly/1`) combining the active
  * base board, the plug-in shield PCB, all 3D bodies, enclosure access features, and live Z-collisions.
  */
-export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDocument): MechanicalAssemblyIR {
+export function buildMechanicalAssemblyIR(
+  board: BoardProfile,
+  shield: ShieldDocument,
+  activeOnboard?: Readonly<Record<string, boolean>>
+): MechanicalAssemblyIR {
   const mech = board.mechanical!;
   const topology = shield.outline.topology;
   const baseThickUm = mmToUm(mech.pcbThicknessMm ?? 1.6);
@@ -173,8 +200,9 @@ export function buildMechanicalAssemblyIR(board: BoardProfile, shield: ShieldDoc
   const bodies: AssemblySolidBody[] = [];
   const enclosureFeatures: WorldEnclosureFeature[] = [];
 
-  // Base-board 3D solid bodies (offset by baseZTopUm)
+  // Base-board 3D solid bodies (offset by baseZTopUm; skip pluggable onboard bodies when inactive in Hardware)
   (mech.baseBoardBody3d || []).forEach((prim, idx) => {
+    if (prim.onboardId && activeOnboard && !activeOnboard[prim.onboardId]) return;
     const shifted: Body3dPrimitive = { ...prim, zUm: baseZTopUm + prim.zUm };
     bodies.push({
       id: `base_body_${idx}`,

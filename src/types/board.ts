@@ -404,6 +404,8 @@ export interface BoardProfile {
   mcu: BoardMcuSpec;
   svgFile?: string;
   svgAsset: string;
+  /** Optional true-1:1 physical PCB artwork SVG (`src/boards/<id>/board-3d.svg`) used exclusively by the 3D PCB viewer. */
+  svg3dAsset?: string;
   viewBox: { width: number; height: number };
   canvasPlacement: BoardCanvasPlacement;
   electrical: BoardElectricalSpec;

@@ -562,6 +562,18 @@
         "pcbThicknessMm": { "type": "number", "exclusiveMinimum": 0 },
         "cornerRadiusMm": { "type": "number", "minimum": 0 },
         "origin": { "enum": ["top-left", "bottom-left"] },
+        "svgCropRect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "w", "h"],
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "w": { "type": "number", "exclusiveMinimum": 0 },
+            "h": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "pcbColorHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
         "supportsShield": { "type": "boolean" },
         "defaultShieldTopology": { "enum": ["top-shield", "carrier-baseboard", "wing-carrier"] },
         "shieldPresets": {
@@ -738,7 +750,8 @@
             "depthUm": { "type": "integer", "minimum": 1 },
             "heightUm": { "type": "integer", "minimum": 1 },
             "label": { "type": "string" },
-            "colorHex": { "type": "string" }
+            "colorHex": { "type": "string" },
+            "onboardId": { "type": "string", "minLength": 1 }
           }
         },
         {
@@ -753,8 +766,10 @@
             "diameterUm": { "type": "integer", "minimum": 1 },
             "heightUm": { "type": "integer", "minimum": 1 },
             "axis": { "enum": ["z", "x", "y"] },
+            "sides": { "type": "integer", "minimum": 3, "maximum": 64 },
             "label": { "type": "string" },
-            "colorHex": { "type": "string" }
+            "colorHex": { "type": "string" },
+            "onboardId": { "type": "string", "minLength": 1 }
           }
         }
       ]

@@ -261,9 +261,10 @@ export function createShieldPcbTextures(
  * into a crisp CanvasTexture so students immediately recognize their physical board underneath the shield.
  */
 export async function loadBaseboardSvgTexture(board: BoardProfile): Promise<THREE.CanvasTexture | null> {
-  if (typeof document === 'undefined' || typeof Image === 'undefined' || !board.svgAsset) return null;
+  const targetAsset = board.svg3dAsset || board.svgAsset;
+  if (typeof document === 'undefined' || typeof Image === 'undefined' || !targetAsset) return null;
   try {
-    const svgText = await fetchSvgAssetText(board.svgAsset);
+    const svgText = await fetchSvgAssetText(targetAsset);
     if (!svgText) return null;
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -275,17 +276,26 @@ export async function loadBaseboardSvgTexture(board: BoardProfile): Promise<THRE
         el.src = url;
       });
       const mech = board.mechanical;
-      const ratio = mech ? mech.widthMm / Math.max(1, mech.heightMm) : (img.naturalWidth || 1) / Math.max(1, img.naturalHeight || 1);
-      const w = 1024;
+      const useDedicated3d = Boolean(board.svg3dAsset);
+      const vbW = useDedicated3d ? (img.naturalWidth || mech?.widthMm || 1) : (board.viewBox?.width || img.naturalWidth || 1);
+      const vbH = useDedicated3d ? (img.naturalHeight || mech?.heightMm || 1) : (board.viewBox?.height || img.naturalHeight || 1);
+      const crop = !useDedicated3d && mech?.svgCropRect ? mech.svgCropRect : { x: 0, y: 0, w: vbW, h: vbH };
+      const sx = (crop.x / vbW) * (img.naturalWidth || vbW);
+      const sy = (crop.y / vbH) * (img.naturalHeight || vbH);
+      const sw = (crop.w / vbW) * (img.naturalWidth || vbW);
+      const sh = (crop.h / vbH) * (img.naturalHeight || vbH);
+
+      const ratio = mech ? mech.widthMm / Math.max(1, mech.heightMm) : crop.w / Math.max(1, crop.h);
+      const w = 1536;
       const h = Math.max(256, Math.round(w / Math.max(0.25, ratio)));
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
-      ctx.fillStyle = '#0f2942';
+      ctx.fillStyle = mech?.pcbColorHex || '#0f2942';
       ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
       return makeCanvasTexture(canvas);
     } finally {
       URL.revokeObjectURL(url);

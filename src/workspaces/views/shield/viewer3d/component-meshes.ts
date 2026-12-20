@@ -34,8 +34,13 @@ export function buildPrimitiveMesh(prim: Body3dPrimitive, mat: THREE.Material): 
   }
   const r = Math.max(0.3, prim.diameterUm / 2000);
   const h = Math.max(0.4, prim.heightUm / 1000);
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat);
-  mesh.position.set(prim.xUm / 1000, (prim.zUm + prim.heightUm / 2) / 1000, prim.yUm / 1000);
+  const sides = Math.max(3, Math.round(prim.sides || 20));
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, sides), mat);
+  const cyMm =
+    prim.axis === 'x' || prim.axis === 'y'
+      ? (prim.zUm + prim.diameterUm / 2) / 1000
+      : (prim.zUm + prim.heightUm / 2) / 1000;
+  mesh.position.set(prim.xUm / 1000, cyMm, prim.yUm / 1000);
   if (prim.axis === 'x') mesh.rotation.z = Math.PI / 2;
   else if (prim.axis === 'y') mesh.rotation.x = Math.PI / 2;
   mesh.castShadow = true;
