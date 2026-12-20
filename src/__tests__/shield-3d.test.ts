@@ -31,7 +31,7 @@ import {
 } from '../core/shield';
 import { buildSyncedModule3D } from '../workspaces/views/shield/viewer3d/module-meshes';
 import { buildStandoff3D } from '../workspaces/views/shield/viewer3d/standoff-meshes';
-import { drawStandoff2D } from '../workspaces/views/shield/overlay-renderer';
+import { drawStandoff2D } from '../workspaces/views/shield/standoff-renderer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import {
   buildExtrudedPcbMesh,

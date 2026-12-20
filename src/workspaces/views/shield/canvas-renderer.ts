@@ -22,15 +22,15 @@ export { formatKeepOutLabel };
 import { drawShieldGrid } from './grid-renderer';
 import type { ShieldDrawDraft } from './interaction-draw';
 import { drawOutlineResizeHandles } from './outline-handles';
+import { getOverlayPalette } from './overlay-palette';
 import {
   drawCopperPours,
   drawDrcMarkers,
   drawLiveRouteAndAStar,
   drawRatsnest,
-  drawStandoff2D,
-  drawTracesAndVias,
-  getOverlayPalette
+  drawTracesAndVias
 } from './overlay-renderer';
+import { drawStandoff2D } from './standoff-renderer';
 import { drawShieldToolOverlays } from './tool-overlay-renderer';
 import type { ShieldSessionStore } from './session-store';
 import { partSideDrawRank, viewSideLayerAlpha } from './view-side';
