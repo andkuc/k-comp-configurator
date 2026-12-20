@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Settings › Experience Level: preset cards, "Based on … · n changes · Restore" and the Customize switches with B/I/P level dots (#65, #66)
+// Settings › Experience Level: preset cards, "Based on … · n changes · Restore" and the Customize switches with per-preset icon dots (#65, #66)
 import { escapeHtml } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import {
@@ -91,13 +91,12 @@ function presetTitle(id: NamedSkillPreset): string {
   return card ? t(card.titleKey) : id;
 }
 
-function renderLevelDotsHtml(key: FeatureKey, base: NamedSkillPreset): string {
+function renderLevelDotsHtml(key: FeatureKey): string {
   const onIn = PRESET_CARDS.filter((c) => SKILL_PRESETS[c.id][key]);
   const label = t('settings.levelOnIn', { levels: onIn.map((c) => t(c.titleKey)).join(', ') });
   const dots = PRESET_CARDS.map((c) => {
     const on = SKILL_PRESETS[c.id][key];
-    const cls = `settings-lvl-dot${on ? ' is-on' : ''}${c.id === base ? ' is-base' : ''}`;
-    return `<span class="${cls}" data-lvl="${c.id}">${escapeHtml(t(c.titleKey).charAt(0))}</span>`;
+    return `<span class="settings-lvl-dot${on ? ' is-on' : ''}" data-lvl="${c.id}">${c.icon}</span>`;
   }).join('');
   return `<span class="settings-lvl-dots" role="img" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${dots}</span>`;
 }
@@ -119,7 +118,7 @@ function renderFeatureGroupsHtml(cur: Readonly<UserSettingsState>, overrides: Re
             </div>
             <div class="settings-row-desc">${escapeHtml(t(item.descKey))}</div>
           </div>
-          ${renderLevelDotsHtml(item.key, cur.basePreset)}
+          ${renderLevelDotsHtml(item.key)}
           <button type="button"
                   class="settings-switch ${on ? 'is-on' : ''}"
                   role="switch"
@@ -193,6 +192,22 @@ export function renderLevelSectionHtml(cur: Readonly<UserSettingsState>): string
     </div>`;
 }
 
+/**
+ * Re-renders and keeps the toggled row at the same screen position with its switch focused: the full re-render
+ * resets the panel scroll and the "Based on …" row can appear or vanish above, which otherwise moves a different
+ * switch under the pointer so the next click toggles the wrong feature.
+ */
+function rerenderKeepingRow(body: HTMLElement, key: FeatureKey, rerender: () => void): void {
+  const rowSel = `[data-feature-row="${key}"]`;
+  const before = body.querySelector<HTMLElement>(rowSel)?.getBoundingClientRect().top;
+  rerender();
+  const row = body.querySelector<HTMLElement>(rowSel);
+  const scroller = body.querySelector<HTMLElement>('.settings-panels');
+  if (!row) return;
+  if (before !== undefined && scroller) scroller.scrollTop += row.getBoundingClientRect().top - before;
+  row.querySelector<HTMLButtonElement>('[data-settings-feature]')?.focus({ preventScroll: true });
+}
+
 export function bindLevelSection(body: HTMLElement, rerender: () => void): void {
   body.querySelectorAll<HTMLButtonElement>('[data-settings-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -210,7 +225,7 @@ export function bindLevelSection(body: HTMLElement, rerender: () => void): void 
       if (!k) return;
       customizeOpen = true;
       settingsStore.setFeature(k, !settingsStore.getFeature(k));
-      rerender();
+      rerenderKeepingRow(body, k, rerender);
     });
   });
 

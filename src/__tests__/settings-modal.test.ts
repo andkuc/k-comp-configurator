@@ -168,7 +168,7 @@ describe('Settings › Experience Level: Customize, level dots and Based-on/Rest
     expect(levelPanel().querySelector('[data-settings-preset="professional"] .sp-card-check')).not.toBeNull();
   });
 
-  it('shows per feature in which presets it is on and outlines the base preset', () => {
+  it('shows per feature in which presets it is on', () => {
     settingsStore.applyPreset('intermediate', false);
     openSettingsModal('level');
     for (const key of FEATURE_KEYS) {
@@ -176,12 +176,11 @@ describe('Settings › Experience Level: Customize, level dots and Based-on/Rest
       for (const lvl of ['beginner', 'intermediate', 'professional'] as const) {
         const dot = row.querySelector<HTMLElement>(`.settings-lvl-dot[data-lvl="${lvl}"]`)!;
         expect(dot.classList.contains('is-on'), `${key}/${lvl}`).toBe(SKILL_PRESETS[lvl][key]);
-        expect(dot.classList.contains('is-base'), `${key}/${lvl} base`).toBe(lvl === 'intermediate');
       }
     }
     const fftDots = levelPanel().querySelector('[data-feature-row="plotterFft"] .settings-lvl-dots')!;
     expect(fftDots.getAttribute('aria-label')).toBe('On in: Professional');
-    expect(Array.from(fftDots.children).map((d) => d.textContent)).toEqual(['B', 'I', 'P']);
+    expect(Array.from(fftDots.children).map((d) => d.textContent)).toEqual(['🌱', '🔧', '🚀']);
   });
 
   it('marks overrides, keeps Customize open, shows "Based on … · n changes" and restores the base preset', () => {
@@ -211,6 +210,42 @@ describe('Settings › Experience Level: Customize, level dots and Based-on/Rest
     expect(levelPanel().querySelector('.settings-base-row')).toBeNull();
     expect(levelPanel().querySelectorAll('.settings-row.is-override').length).toBe(0);
     expect(levelPanel().querySelector('[data-settings-preset="beginner"] .sp-card-check')).not.toBeNull();
+  });
+
+  it('keeps the toggled switch under the pointer and focused when the re-render shifts the layout', () => {
+    // jsdom has no layout: simulate a scrollable panel where the "Based on …" row (50px) pushes the rows down
+    const scrollTops = new WeakMap<Element, number>();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+      configurable: true,
+      get(this: HTMLElement) { return scrollTops.get(this) ?? 0; },
+      set(this: HTMLElement, v: number) { scrollTops.set(this, v); }
+    });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const scroller = document.querySelector<HTMLElement>('.settings-panels');
+      const shift = document.querySelector('.settings-base-row') ? 50 : 0;
+      const top = this.matches('[data-feature-row]') ? 300 + shift - (scroller?.scrollTop ?? 0) : 0;
+      return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      customize().open = true;
+      document.querySelector<HTMLElement>('.settings-panels')!.scrollTop = 120;
+      const rowTop = (): number => levelPanel().querySelector<HTMLElement>('[data-feature-row="i2cAddressSwitch"]')!.getBoundingClientRect().top;
+      const before = rowTop();
+
+      levelPanel().querySelector<HTMLButtonElement>('[data-settings-feature="i2cAddressSwitch"]')!.click();
+      expect(levelPanel().querySelector('.settings-base-row')).not.toBeNull();
+      expect(document.querySelector<HTMLElement>('.settings-panels')!.scrollTop).toBe(170);
+      expect(rowTop()).toBe(before);
+      expect((document.activeElement as HTMLElement | null)?.dataset.settingsFeature).toBe('i2cAddressSwitch');
+
+      // Clicking the same spot again toggles the same feature back (and the "Based on …" row disappears)
+      levelPanel().querySelector<HTMLButtonElement>('[data-settings-feature="i2cAddressSwitch"]')!.click();
+      expect(settingsStore.getOverrides()).toEqual([]);
+      expect(rowTop()).toBe(before);
+    } finally {
+      rectSpy.mockRestore();
+      delete (HTMLElement.prototype as { scrollTop?: number }).scrollTop;
+    }
   });
 
   it('opens Customize automatically for a customized level but remembers when the user collapses it', () => {

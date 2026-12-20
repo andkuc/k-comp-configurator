@@ -121,6 +121,7 @@ export function renderSettingsModalBody(): void {
   if (!body) return;
   const cur = settingsStore.get();
   const rerender = (): void => renderSettingsModalBody();
+  const prevScroll = body.querySelector<HTMLElement>('.settings-panels')?.scrollTop ?? 0;
 
   body.innerHTML = `
     <div class="settings-layout">
@@ -136,6 +137,9 @@ export function renderSettingsModalBody(): void {
     <div class="settings-foot-row">
       <span class="settings-foot-note">${escapeHtml(t('settings.autoSavedNote'))}</span>
     </div>`;
+  // A re-render after a click must not jump the section back to the top
+  const panels = body.querySelector<HTMLElement>('.settings-panels');
+  if (panels) panels.scrollTop = prevScroll;
 
   bindNav(body);
   bindLevelSection(body, rerender);

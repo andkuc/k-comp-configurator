@@ -1247,28 +1247,23 @@ html[data-theme="light"] .dev-legend-chip.is-fft-selected {
   flex-shrink: 0;
 }
 .settings-lvl-dot {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
+  font-size: 12px;
+  line-height: 1;
   color: var(--muted);
   border: 1px solid var(--border);
-  opacity: 0.55;
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 .settings-lvl-dot.is-on {
   opacity: 1;
-  color: #0c4a6e;
-  background: #7dd3fc;
-  border-color: #7dd3fc;
-}
-.settings-lvl-dot.is-base {
-  opacity: 1;
-  box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px #38bdf8;
+  filter: none;
+  border-color: #38bdf8;
 }
 .settings-row.is-override {
   background: rgba(168, 85, 247, 0.07);
@@ -1653,12 +1648,7 @@ html[data-theme="light"] .settings-lvl-dot {
   border-color: #cbd5e1;
 }
 html[data-theme="light"] .settings-lvl-dot.is-on {
-  color: #ffffff;
-  background: #0284c7;
   border-color: #0284c7;
-}
-html[data-theme="light"] .settings-lvl-dot.is-base {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #0369a1;
 }
 html[data-theme="light"] .settings-row.is-override {
   background: #faf5ff;
