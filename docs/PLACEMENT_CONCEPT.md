@@ -1,6 +1,6 @@
 # Click-to-Place for Modules & Discrete Parts — Concept (`#69`–`#72`)
 
-Status: **decisions agreed with the maintainer on 2026-12-20** (§10); `#69` (headless planning), `#70` (modules, desktop) and `#71` (discrete parts with repeat mode) done 2026-12-20, `#72` open.
+Status: **decisions agreed with the maintainer on 2026-12-20** (§10); `#69` (headless planning), `#70` (modules, desktop), `#71` (discrete parts with repeat mode) and `#72` (touch, keyboard & mobile) done 2026-12-20 — the batch is complete; §8 stays for later.
 
 ## 1. Today
 
@@ -41,7 +41,7 @@ Resulting problems:
 ```text
            click catalog item                click on canvas
   idle ───────────────────────▶ positioning ─────────────────▶ placed (inspector card focused) ──▶ idle
-   ▲                               │  Esc / right-click / ✕
+   ▲                               │  Esc / ✕
    └───────────────────────────────┘  (nothing changed)
 ```
 
@@ -51,9 +51,9 @@ Resulting problems:
 - **Ghost:** the real card rendering at reduced opacity with a dashed outline, grabbed at its centre, plus **dashed preview wires** to the planned board pins in their real wire colours. (Inkscape-safe: opacity and dash only, no `<filter>`.)
 - **Suggested slot:** a dashed outline shows the auto-dock slot the module would get today. Within a snap radius (about 40 SVG units) the ghost snaps into it and is committed with `customPos: null`, so it stays auto-docked and the tidy two-column layout keeps working. Anywhere else it becomes a free position (`customPos`), using the existing 12-unit grid snap (`Alt` disables it, as when dragging).
 - **Invalid zone:** over the board outline (`getBoardGeometry()`) the ghost turns red with the hint "not on the board"; a click there does nothing. Overlapping other cards is allowed (it is possible today as well) but shown with an amber outline.
-- **While positioning:** `R` rotates by 90°; wheel zoom and canvas panning keep working (a drag of more than 4 px pans, only a click without movement places — the same threshold as today).
+- **While positioning:** `R` or a right-click rotates by 90° (`Shift`: back; changed 2026-12-20, the right-click used to cancel); wheel zoom and canvas panning keep working (a drag of more than 4 px pans, only a click without movement places — the same threshold as today).
 - **Leaving the canvas:** the ghost is hidden, the session stays open. Clicking another catalog item switches the ghost; clicking the same item again cancels.
-- **Cancel:** `Esc`, right-click or ✕ in the hint bar. Nothing is changed and no undo entry is created.
+- **Cancel:** `Esc` or ✕ in the hint bar. Nothing is changed and no undo entry is created.
 - **Hint bar** (floating at the bottom of the canvas, `aria-live`): "Click to place · R rotate · Esc cancel" with a ✕ button (plus ✓ on touch, §5).
 
 ### 3.2 After Placing — Settings in the Inspector
@@ -72,6 +72,7 @@ The same session with a second target adapter:
 - Ghost: the frameless part graphic (`renderFramelessCircuitPartSvg()`), no preview wires (a new part is unconnected).
 - Commit: `addDiscretePart(doc, defId, { workbenchPos })`.
 - The same invalid zone and rotation rules apply.
+- **Start rotation (2026-12-20, maintainer):** one rule — pin 1 on top, pins read top to bottom (current flows downwards). New parts start at **90°**: two-pin parts stand upright (resistor, capacitors, inductor, LED, diode, buzzer, push button; anode / + on top), parts with legs at the bottom lie with the legs to the left (transistors C–B–E, MOSFET G–D–S, regulators IN–GND–OUT, potentiometer, slide switch, RGB LED, pin headers and screw terminals pin 1 first). **0°:** relay (coil left, contacts right), DIP ICs (pin rows top and bottom as in the datasheet), test point. The same for `Shift`+click; the table is exhaustive over the graphic kinds (`START_ROTATION` in `placement-host.ts`).
 
 ### 4.1 Repeat Mode — several parts in a row
 
@@ -80,13 +81,13 @@ Discrete parts are usually needed several times (resistors, LEDs, capacitors), s
 ```text
   click palette item ──▶ positioning ──click──▶ R1 placed ──▶ ghost R2 ──click──▶ R2 placed ──▶ ghost R3 …
                               ▲                                                                     │
-                              └──── Esc / right-click / ✕ Done / same palette item again ◀──────────┘
+                              └──── Esc / ✕ Done / same palette item again ◀──────────┘
 ```
 
 - **Each click places one part** and a new ghost of the same type follows the pointer immediately. The ghost shows the next reference designator (`R2`, `R3`, …), so the student sees what is created next.
 - **The next part copies the parameters of the last placed one** (e.g. 220 Ω): choose the value once in the circuit inspector (the ghost is hidden while the pointer is over the inspector, the session stays open), then keep placing.
 - **Ending the mode uses the same gestures as cancelling** — they cancel only the ghost; parts already placed stay:
-  - `Esc` or right-click on the canvas,
+  - `Esc`,
   - **✕ Done** in the hint bar,
   - clicking the same palette item again (toggle; the palette item stays highlighted while the mode is on),
   - clicking another palette item switches to that part (the mode stays on), clicking a catalog module switches to single module placement.
@@ -97,8 +98,9 @@ Discrete parts are usually needed several times (resistors, LEDs, capacitors), s
 
 ## 5. Touch, Keyboard & Mobile
 
-- **Touch** (no hover): tapping a catalog item switches to the board view on mobile and shows the ghost at the suggested slot (or the centre of the visible area). Dragging the ghost with one finger moves it, dragging elsewhere pans, pinch zooms. The hint bar shows **✓ Place** and **✕ Cancel** (in repeat mode **✓ Place** keeps the mode open and **✕ Done** ends it).
-- **Keyboard:** `Enter` on a catalog item or in the search shows the ghost at the suggested slot; arrow keys move it by one grid step (`Shift` = 5 steps), `R` rotates, `Enter` places (in repeat mode the next ghost appears at the next grid position), `Esc` cancels or ends the repeat mode. After placing, focus moves to the new inspector card; hint changes are announced via `aria-live`.
+- **Touch** (no hover): tapping a catalog item switches to the board view on mobile and shows the ghost at the suggested slot (or the centre of the visible area, moved beside the board if it would touch it). Dragging the ghost with one finger moves it, dragging elsewhere pans, pinch zooms; a tap never places. The hint bar shows **✓ Place** (disabled over the board) and **✕ Cancel** (in repeat mode **✓ Place** keeps the mode open and **✕ Done** ends it).
+- **Keyboard:** `Enter` on a catalog item or in the search shows the ghost at the suggested slot and moves focus to the hint bar, so the next `Enter` places; arrow keys move it by one grid step (`Shift` = 5 steps; the slot only snaps when the ghost is exactly on it), `R` rotates, `Enter` places (in repeat mode the next ghost appears at the next grid position — one footprint across the narrow side: a standing part beside it, away from the board, a lying part one row lower; the other way when that would touch the board), `Esc` cancels or ends the repeat mode and hands focus back to the catalog item. After placing a module, focus moves to the new inspector card; hint changes are announced via `aria-live`.
+- **Mixed input:** a mouse move over the canvas, a finger or an arrow key switches the open session to that input (hint text and ✓ follow).
 - **Quick add:** `Shift`+click on a catalog item keeps today's behaviour (immediate placement in the suggested slot) for power users and live demonstrations.
 
 ## 6. Architecture
@@ -145,7 +147,7 @@ Discrete parts are usually needed several times (resistors, LEDs, capacitors), s
 | :--- | :--- | :--- |
 | `#69` | Core: split `addComponent()` into plan + commit (`instance-planner.ts`), no behaviour change; tests prove that planning does not mutate state and that `addComponent()` results are unchanged. | — |
 | `#70` | Placement session for modules (desktop): ghost incl. extracted `renderComponentCard()`, preview wires, suggested-slot snap, invalid zone, `R`, `Esc`, hint bar, `Shift`+click quick add. | `#69` |
-| `#71` | Discrete parts adapter (ghost, commit with `workbenchPos`) with **repeat mode** (§4.1: next reference designator in the ghost, parameters copied from the last part, end via `Esc` / right-click / ✕ Done / same palette item, undo per part), selection in the circuit inspector when the mode ends. | `#70` |
+| `#71` | Discrete parts adapter (ghost, commit with `workbenchPos`) with **repeat mode** (§4.1: next reference designator in the ghost, parameters copied from the last part, end via `Esc` / ✕ Done / same palette item, undo per part), selection in the circuit inspector when the mode ends. | `#70` |
 | `#72` | Touch and keyboard placement, mobile view, accessibility. | `#70` |
 
 Each ticket adds Vitest cases (session state machine, commit / cancel / undo semantics) plus a real-pointer check in headless Chrome, as for the Customize-switch fix.
@@ -158,5 +160,5 @@ Each ticket adds Vitest cases (session state machine, commit / cancel / undo sem
 | 2 | Free position vs. auto-dock | **Both:** snapping into the suggested slot keeps auto-docking, elsewhere free (grid). |
 | 3 | Keep immediate placement as a shortcut? | **Yes,** `Shift`+click on a catalog item. |
 | 4 | Dropping onto the board / onto cards | **Board blocked** (red ghost, click ignored); overlapping cards allowed with an amber outline. |
-| 5 | Stay in placement mode after placing? | **Modules: no** (one module per click). **Discrete parts: yes**, repeat mode (§4.1), ended via `Esc`, right-click, ✕ Done or the same palette item. |
+| 5 | Stay in placement mode after placing? | **Modules: no** (one module per click). **Discrete parts: yes**, repeat mode (§4.1), ended via `Esc`, ✕ Done or the same palette item (right-click rotates instead since 2026-12-20). |
 | 6 | Position-aware pin allocation | Later, separate decision (§8). |

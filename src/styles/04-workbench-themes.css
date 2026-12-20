@@ -1396,6 +1396,71 @@ body.is-placing #masterSvg.panning {
   padding: 0 10px;
   white-space: nowrap;
 }
+/* Touch & keyboard (#72): ✓ Place / ✕ Cancel as finger-sized buttons, focus ring for the keyboard hint */
+.placement-hint-confirm {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #16a34a;
+  border-radius: 999px;
+  background: #15803d;
+  color: #f0fdf4;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.placement-hint-confirm.hidden {
+  display: none;
+}
+.placement-hint-confirm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.placement-hint-confirm:hover:not(:disabled),
+.placement-hint-confirm:focus-visible {
+  background: #16a34a;
+}
+.placement-hint.is-touch {
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+}
+.placement-hint.is-touch .placement-hint-confirm,
+.placement-hint.is-touch .placement-hint-cancel {
+  width: auto;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 14px;
+  font-size: var(--fs-sm, 13px);
+  white-space: nowrap;
+}
+.placement-hint-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Mobile (#72): full-width bar above the zoom HUD, so the hint wraps into lines instead of a narrow column */
+@media (max-width: 960px) {
+  .placement-hint {
+    left: 8px;
+    right: 8px;
+    bottom: 58px;
+    max-width: none;
+    transform: none;
+    border-radius: 14px;
+  }
+}
+.placement-hint:focus {
+  outline: none;
+}
+.placement-hint:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cat-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .comp-card.placement-flash {
   animation: placementFlash 1.4s ease-out;
 }

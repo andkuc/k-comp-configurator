@@ -56,7 +56,14 @@ export interface AppEventMap {
    */
   'design:replaced': { reason?: 'history' } | undefined;
   /** Click-to-place entry point (#70/#71): catalog item, search `Enter`, component info **Add**, circuit palette part. */
-  'placement:request': { kind?: 'module' | 'discrete'; id: string; quick?: boolean; repeatConfirms?: boolean };
+  'placement:request': {
+    kind?: 'module' | 'discrete';
+    id: string;
+    quick?: boolean;
+    repeatConfirms?: boolean;
+    input?: 'pointer' | 'touch' | 'keyboard';
+    mobile?: boolean;
+  };
   'history:undo': void;
   'history:updateButtons': void;
   'viewport:applyViewBox': void;

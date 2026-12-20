@@ -223,7 +223,16 @@ export function zoomToBoard() {
 export function panToComponent(instanceId: string): void {
   const entry = (state.placedEntries || []).find((e) => e.box.inst.instanceId === instanceId);
   if (!entry) return;
-  const rb = getRotatedBoxBounds(entry.box, entry.box.inst.rotation || 0);
+  panToBounds(getRotatedBoxBounds(entry.box, entry.box.inst.rotation || 0));
+}
+
+/** Centre of the visible canvas area in SVG master coordinates (#72: start of a touch / keyboard ghost). */
+export function getVisibleCanvasCentre(): { x: number; y: number } {
+  return { x: state.vb.x + state.vb.w / 2, y: state.vb.y + state.vb.h / 2 };
+}
+
+/** Pans (or fits, if it is larger than the view) so that `rb` is fully visible; no change while it already is. */
+export function panToBounds(rb: { minX: number; minY: number; maxX: number; maxY: number }): void {
   const pad = 36;
   const inView = rb.minX >= state.vb.x + pad &&
     rb.maxX <= state.vb.x + state.vb.w - pad &&

@@ -18,6 +18,7 @@ import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
+import { placementInputFor } from '../workbench/placement/input';
 import { cancelPlacement, getPlacementSnapshot, isPlacementActive, markPlacementSource } from '../workbench/placement/session';
 import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { clientToSvg } from '../workbench/shared';
@@ -296,8 +297,10 @@ export function createHardwareCircuitController(): HardwareCircuitController {
             activeCategory = cat;
             if (lastDerived) renderAll(lastDerived);
           },
-          onAddPart: (partDefId: string, quick: boolean) => {
-            appBus.emit('placement:request', { kind: 'discrete', id: partDefId, quick: quick || isMobileViewport() });
+          onAddPart: (partDefId: string, ev: MouseEvent) => {
+            appBus.emit('placement:request', {
+              kind: 'discrete', id: partDefId, quick: ev.shiftKey, input: placementInputFor(ev), mobile: isMobileViewport()
+            });
           }
         });
         markPlacementSource();

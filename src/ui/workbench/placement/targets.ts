@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Click-to-Place Target Registry (#70/#71): what a placement session places. One declarative adapter per kind
+// Click-to-Place Target Registry (#70–#72): what a placement session places. One declarative adapter per kind
 // (`module` here, `discrete` in target-discrete.ts), so the session itself has no per-kind branches.
 import {
   addComponent,
@@ -12,27 +12,48 @@ import {
   prepareModulePlacement
 } from '../../../core/hardware';
 import { getActiveBoard } from '../../../boards';
+import { t } from '../../../i18n/index';
+import { appBus } from '../../../store/bus';
 import { boardToMaster } from '../../../core/routing';
 import type { ActiveComponentInstance, ComponentDef } from '../../../types';
 import { renderGhostCard } from '../component-cards';
 import { computeSuggestedSlot } from '../layout';
+import { focusElement } from './focus';
 import type { GhostPlacement } from './geometry';
 import { DISCRETE_PLACEMENT_TARGET } from './target-discrete';
-import type { PlacementKind, PlacementTarget, PreparedPlacement, PreviewWire } from './types';
+import type { PlacementCommitOptions, PlacementKind, PlacementTarget, PreparedPlacement, PreviewWire } from './types';
 
 export type { PlacementBuildContext, PlacementKind, PlacementTarget, PreparedPlacement, PreviewWire } from './types';
 
 const GHOST_INSTANCE_ID = 'placement-ghost';
 
-/** Settings stay in the inspector: scroll the new (focused) module card into view and flash it. */
-function revealInspectorCard(instanceId: string): void {
+/**
+ * Settings stay in the inspector: scroll the new (focused) module card into view and flash it; after a keyboard
+ * placement (#72) the card also takes the focus.
+ */
+function revealInspectorCard(instanceId: string, focus = false): void {
   window.setTimeout(() => {
     const card = document.querySelector<HTMLElement>(`.comp-card[data-card-hover="${instanceId}"]`);
     if (!card) return;
     card.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     card.classList.add('placement-flash');
     window.setTimeout(() => card.classList.remove('placement-flash'), 1400);
+    if (focus) focusElement(card);
   }, 40);
+}
+
+/** Mobile (§3.2): the view stays on the board; the toast offers a jump to the inspector card. */
+function offerInspectorJump(instanceId: string, name: string, focus: boolean): void {
+  appBus.emit('ui:toast', {
+    msg: t('placement.placedMobile', { name }),
+    opts: {
+      actionLabel: t('placement.openSettings'),
+      onAction: () => {
+        appBus.emit('ui:setMobileView', { view: 'wiring' });
+        revealInspectorCard(instanceId, focus);
+      }
+    }
+  });
 }
 
 function wireColorFor(pinRole: string | undefined, pinColor: string | undefined, boardPinCaps: readonly string[]): string {
@@ -76,13 +97,16 @@ function buildModulePlacement(compId: string): PreparedPlacement | null {
     renderGhost: () => renderGhostCard(ghostBox, def).cardG,
     wires: collectPreviewWires(def, plan.draft, probe.drawX, probe.drawY, probe.scale),
     placedCount: 0,
-    commit(placement: GhostPlacement, rotation: number): string | null {
+    commit(placement: GhostPlacement, rotation: number, opts: PlacementCommitOptions = {}): string | null {
       // Re-plan at commit: the design may have changed while the ghost was on screen.
       const fresh = planModulePlacement(compId);
       if (fresh.blockedReason) return null;
       const inst = placePlannedComponent(fresh, { customPos: placement.customPos, rotation });
-      if (inst) revealInspectorCard(inst.instanceId);
-      return inst ? inst.instanceId : null;
+      if (!inst) return null;
+      // A missing pin keeps its own toast (it names the pins); otherwise mobile gets the jump to the inspector.
+      if (opts.mobile && !fresh.unassignedPins.length) offerInspectorJump(inst.instanceId, getDisplayLabel(def), Boolean(opts.focus));
+      else revealInspectorCard(inst.instanceId, Boolean(opts.focus));
+      return inst.instanceId;
     }
   };
 }

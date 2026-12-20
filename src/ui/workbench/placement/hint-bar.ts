@@ -1,30 +1,38 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Click-to-Place Hint Bar (#70/#71): floating, aria-live hint at the bottom of the canvas with a ✕ cancel button
-// (✕ Done in repeat mode, where the hint also counts the parts placed so far).
+// Click-to-Place Hint Bar (#70–#72): floating, aria-live hint at the bottom of the canvas with a ✕ cancel button
+// (✕ Done in repeat mode, where the hint also counts the parts placed so far). Touch adds ✓ Place (#72); the
+// text follows the input (mouse, touch, keyboard), so each one names its own gestures.
 import { t } from '../../../i18n/index';
 import type { GhostVisualState } from './ghost';
+import type { PlacementInput } from './input';
 
 export type PlacementHintTone = GhostVisualState;
 
 let onCancel: (() => void) | null = null;
+let onConfirm: (() => void) | null = null;
 let lastText = '';
 
 function getBar(): HTMLElement | null {
   return document.getElementById('placementHint');
 }
 
-/** Wires the ✕ button once; `cancel` is called on click. */
-export function bindPlacementHint(cancel: () => void): void {
+function bindButton(id: string, run: () => void): void {
+  const btn = document.getElementById(id);
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = '1';
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    run();
+  });
+}
+
+/** Wires ✕ (`cancel`) and ✓ (`confirm`) once. */
+export function bindPlacementHint(cancel: () => void, confirm: () => void = () => {}): void {
   onCancel = cancel;
-  const btn = document.getElementById('btnPlacementCancel');
-  if (btn && !btn.dataset.bound) {
-    btn.dataset.bound = '1';
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      onCancel?.();
-    });
-  }
+  onConfirm = confirm;
+  bindButton('btnPlacementCancel', () => onCancel?.());
+  bindButton('btnPlacementConfirm', () => onConfirm?.());
 }
 
 /** Repeat mode (discrete parts): how many parts of this session are placed. */
@@ -32,33 +40,81 @@ export interface PlacementHintRepeat {
   placed: number;
 }
 
-export function getPlacementHintText(tone: PlacementHintTone, name: string, repeat: PlacementHintRepeat | null = null): string {
+interface HintKeys {
+  free: string;
+  slot: string;
+  overlap: string;
+  repeat: string;
+  repeatOverlap: string;
+}
+
+/** Hint texts per input (literal keys, so `i18n-tool unused` sees them). */
+const HINT_KEYS: Readonly<Record<PlacementInput, HintKeys>> = {
+  pointer: {
+    free: 'placement.hint', slot: 'placement.hintSlot', overlap: 'placement.hintOverlap',
+    repeat: 'placement.hintRepeat', repeatOverlap: 'placement.hintRepeatOverlap'
+  },
+  touch: {
+    free: 'placement.hintTouch', slot: 'placement.hintTouchSlot', overlap: 'placement.hintTouchOverlap',
+    repeat: 'placement.hintTouchRepeat', repeatOverlap: 'placement.hintTouchRepeatOverlap'
+  },
+  keyboard: {
+    free: 'placement.hintKeys', slot: 'placement.hintKeysSlot', overlap: 'placement.hintKeysOverlap',
+    repeat: 'placement.hintKeysRepeat', repeatOverlap: 'placement.hintKeysRepeatOverlap'
+  }
+};
+
+export function getPlacementHintText(
+  tone: PlacementHintTone,
+  name: string,
+  repeat: PlacementHintRepeat | null = null,
+  input: PlacementInput = 'pointer'
+): string {
   if (tone === 'blocked') return t('placement.hintBlocked', { name });
+  const keys = HINT_KEYS[input];
   if (repeat) {
     const count = repeat.placed;
-    return tone === 'overlap' ? t('placement.hintRepeatOverlap', { name, count }) : t('placement.hintRepeat', { name, count });
+    return tone === 'overlap' ? t(keys.repeatOverlap, { name, count }) : t(keys.repeat, { name, count });
   }
-  if (tone === 'slot') return t('placement.hintSlot', { name });
-  if (tone === 'overlap') return t('placement.hintOverlap', { name });
-  return t('placement.hint', { name });
+  if (tone === 'slot') return t(keys.slot, { name });
+  if (tone === 'overlap') return t(keys.overlap, { name });
+  return t(keys.free, { name });
+}
+
+function setFace(btn: HTMLElement, face: string, title: string): void {
+  btn.setAttribute('aria-label', title);
+  btn.setAttribute('title', title);
+  if (btn.textContent !== face) btn.textContent = face;
 }
 
 /** Shows the hint for `tone`; the live region only changes when the text does (no chatter on every move). */
-export function showPlacementHint(tone: PlacementHintTone, name: string, repeat: PlacementHintRepeat | null = null): void {
+export function showPlacementHint(
+  tone: PlacementHintTone,
+  name: string,
+  repeat: PlacementHintRepeat | null = null,
+  input: PlacementInput = 'pointer'
+): void {
   const bar = getBar();
   if (!bar) return;
-  const text = getPlacementHintText(tone, name, repeat);
+  const touch = input === 'touch';
+  const text = getPlacementHintText(tone, name, repeat, input);
   bar.classList.remove('hidden');
   bar.dataset.tone = tone;
+  bar.dataset.input = input;
   bar.classList.toggle('is-repeat', Boolean(repeat));
-  const btn = document.getElementById('btnPlacementCancel');
-  if (btn) {
+  bar.classList.toggle('is-touch', touch);
+  const cancel = document.getElementById('btnPlacementCancel');
+  if (cancel) {
     const title = repeat ? t('placement.doneTitle') : t('placement.cancel');
-    btn.setAttribute('aria-label', title);
-    btn.setAttribute('title', title);
-    const face = repeat ? `✕ ${t('placement.done')}` : '✕';
-    if (btn.textContent !== face) btn.textContent = face;
-    btn.classList.toggle('is-done', Boolean(repeat));
+    const face = repeat ? `✕ ${t('placement.done')}` : touch ? `✕ ${t('placement.cancelShort')}` : '✕';
+    setFace(cancel, face, title);
+    cancel.classList.toggle('is-done', Boolean(repeat));
+  }
+  const confirm = document.getElementById('btnPlacementConfirm');
+  if (confirm) {
+    confirm.classList.toggle('hidden', !touch);
+    setFace(confirm, `✓ ${t('placement.confirm')}`, t('placement.confirmTitle', { name }));
+    (confirm as HTMLButtonElement).disabled = tone === 'blocked';
   }
   if (text === lastText) return;
   lastText = text;
@@ -70,8 +126,10 @@ export function hidePlacementHint(): void {
   const bar = getBar();
   if (bar) {
     bar.classList.add('hidden');
-    bar.classList.remove('is-repeat');
+    bar.classList.remove('is-repeat', 'is-touch');
     delete bar.dataset.tone;
+    delete bar.dataset.input;
   }
+  document.getElementById('btnPlacementConfirm')?.classList.add('hidden');
   lastText = '';
 }

@@ -1,25 +1,45 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Click-to-Place Session (#70/#71): the single entry point for placing a new item on the workbench.
+// Click-to-Place Session (#70–#72): the single entry point for placing a new item on the workbench.
 // State machine idle → positioning → idle; the ghost follows the pointer until a click places it. Targets with
-// `repeat` (discrete parts, §4.1) stay positioning after each click until Esc / right-click / ✕ Done / same item.
+// `repeat` (discrete parts, §4.1) stay positioning after each click until Esc / ✕ Done / same item.
+// A right-click (like `R`) rotates the ghost by 90°.
+// Touch and keyboard (#72, §5) start the ghost at the suggested slot (or the middle of the view); one finger drags
+// it, arrow keys move it by grid steps, ✓ / Enter place it.
 import { getActiveBoard, getBoardGeometry } from '../../../boards';
+import { GRID_SNAP } from '../../../core/constants';
 import { appBus } from '../../../store/bus';
-import { getCardGridSnap, getPlacedCardBounds } from '../layout';
-import { resolveGhostPlacement, type GhostPlacement, type PlacementPoint } from './geometry';
+import { getCardGridSnap, getPlacedCardBounds, getVisibleCanvasCentre, panToBounds } from '../layout';
+import { focusPlacementHint, type RestorePlacementFocus } from './focus';
+import {
+  freeStartPoint, nextRepeatPoint, resolveGhostPlacement, rotatedRectBounds,
+  type GhostPlacement, type PlacementBounds, type PlacementPoint
+} from './geometry';
 import { clearPlacementGhost, getGhostVisualState, mountPlacementGhost, updatePlacementGhost, type GhostVisualState } from './ghost';
 import { bindPlacementHint, hidePlacementHint, showPlacementHint } from './hint-bar';
+import { trackPlacementInput, type PlacementInput } from './input';
 import { PLACEMENT_TARGETS } from './targets';
 import type { PlacementKind, PreparedPlacement } from './types';
+
+export type { PlacementInput } from './input';
 
 export interface PlacementRequest {
   kind?: PlacementKind;
   id: string;
-  /** Today's immediate add (`Shift`+click, touch-only devices, mobile viewports). */
+  /** Today's immediate add (`Shift`+click / `Shift`+`Enter`). */
   quick?: boolean;
   /** Repeating the request for the item being positioned places it (search `Enter`) instead of cancelling. */
   repeatConfirms?: boolean;
+  /** What started it (#72): mouse / pen follow the pointer; touch and keyboard start at the slot or view centre. */
+  input?: PlacementInput;
+  /** Mobile viewport: switch to the board view before the ghost appears. */
+  mobile?: boolean;
 }
+
+/** Extra reach (SVG units) around the ghost that still grabs it with a finger. */
+export const GHOST_TOUCH_PAD = 16;
+/** Arrow keys with `Shift` move this many grid steps. */
+export const NUDGE_BIG_STEPS = 5;
 
 interface PlacementSession {
   kind: PlacementKind;
@@ -39,6 +59,15 @@ interface PlacementSession {
   tone: GhostVisualState;
   /** Undo / redo restored the design: select the last placed part again after the next re-plan. */
   reselect: boolean;
+  /** Current input (#72); a mouse move, a finger or an arrow key switches it. */
+  input: PlacementInput;
+  /** Keyboard position: the suggested slot only snaps when the ghost is exactly on it (12-unit steps < 40 radius). */
+  precise: boolean;
+  /** Finger drag: offset from the finger to the ghost centre, so the ghost does not jump under the finger. */
+  grab: PlacementPoint | null;
+  mobile: boolean;
+  /** Hands keyboard focus back to the source item (keyboard start only). */
+  restoreFocus: RestorePlacementFocus | null;
 }
 
 export type PlaceResult = 'placed' | 'blocked' | 'idle';
@@ -60,6 +89,7 @@ export function getPlacementSnapshot(): {
   visible: boolean;
   placed: readonly string[];
   placement: GhostPlacement;
+  input: PlacementInput;
 } | null {
   if (!session) return null;
   return {
@@ -69,26 +99,31 @@ export function getPlacementSnapshot(): {
     rotation: session.rotation,
     visible: session.visible,
     placed: [...session.placed],
-    placement: resolveCurrent(session)
+    placement: resolveCurrent(session),
+    input: session.input
   };
 }
 
-/** Pointer placement needs a fine pointer (mouse, pen, trackpad); touch-only devices keep the immediate add (#72). */
-function supportsPointerPlacement(): boolean {
-  return typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches;
+function boardBounds(): PlacementBounds {
+  const geom = getBoardGeometry();
+  return { minX: geom.left, minY: geom.top, maxX: geom.right, maxY: geom.bottom };
 }
 
 function resolveCurrent(s: PlacementSession): GhostPlacement {
-  const geom = getBoardGeometry();
   return resolveGhostPlacement({
     pointer: s.pointer,
     size: s.prepared.size,
     rotation: s.rotation,
     slot: s.prepared.slot,
-    board: { minX: geom.left, minY: geom.top, maxX: geom.right, maxY: geom.bottom },
+    board: boardBounds(),
     others: [...getPlacedCardBounds(), ...(s.prepared.obstacles || [])],
-    gridSnap: s.altKey ? null : getCardGridSnap()
+    gridSnap: s.altKey ? null : getCardGridSnap(),
+    snapRadius: s.precise ? 0.5 : undefined
   });
+}
+
+function boxCentre(placement: GhostPlacement): PlacementPoint {
+  return { x: placement.box.x + placement.box.w / 2, y: placement.box.y + placement.box.h / 2 };
 }
 
 function render(): void {
@@ -97,7 +132,19 @@ function render(): void {
   updatePlacementGhost(placement, session.rotation);
   if (placement) session.tone = getGhostVisualState(placement);
   const repeat = PLACEMENT_TARGETS[session.kind].repeat ? { placed: session.prepared.placedCount } : null;
-  showPlacementHint(session.tone, session.prepared.label, repeat);
+  showPlacementHint(session.tone, session.prepared.label, repeat, session.input);
+}
+
+/** Touch / keyboard: keep the ghost on screen (it does not follow a pointer the user could move there). */
+function keepGhostInView(s: PlacementSession): void {
+  if (session !== s || s.input === 'pointer') return;
+  panToBounds(rotatedRectBounds(resolveCurrent(s).box, s.rotation));
+}
+
+/** Without a pointer the ghost starts at the suggested slot, or — without one — in the middle of the view. */
+function placeWithoutPointer(s: PlacementSession): void {
+  s.pointer = s.prepared.slot ? null : freeStartPoint(getVisibleCanvasCentre(), s.prepared.size, s.rotation, boardBounds());
+  s.visible = true;
 }
 
 /** Highlights the source item (catalog item or palette part) of the open session, or clears it when idle. */
@@ -115,12 +162,14 @@ export function markPlacementSource(): void {
   }
 }
 
-function endSession(): PlacementSession | null {
+/** Ends the session; with `restoreFocus` a keyboard session hands focus back to its source item. */
+function endSession(restoreFocus = true): PlacementSession | null {
   const ended = session;
   session = null;
   clearPlacementGhost();
   hidePlacementHint();
   markPlacementSource();
+  if (ended && restoreFocus) ended.restoreFocus?.();
   return ended;
 }
 
@@ -130,9 +179,12 @@ function endSession(): PlacementSession | null {
  */
 export function cancelPlacement(): boolean {
   requestToken++;
-  const ended = endSession();
-  if (ended && ended.placed.length) PLACEMENT_TARGETS[ended.kind].selectLast?.(ended.placed);
-  return ended !== null;
+  const ended = endSession(false);
+  if (!ended) return false;
+  if (ended.placed.length) PLACEMENT_TARGETS[ended.kind].selectLast?.(ended.placed);
+  // After the selection: it may re-render the palette, and focus must land on the new source item.
+  ended.restoreFocus?.();
+  return true;
 }
 
 /** Starts, switches, toggles off or (quick) bypasses a placement for `req.id`. */
@@ -146,7 +198,7 @@ export async function requestPlacement(req: PlacementRequest): Promise<void> {
   }
   cancelPlacement();
   const token = requestToken;
-  if (req.quick || !supportsPointerPlacement()) {
+  if (req.quick) {
     await target.addImmediately(req.id);
     return;
   }
@@ -157,24 +209,106 @@ export async function requestPlacement(req: PlacementRequest): Promise<void> {
     await target.addImmediately(req.id);
     return;
   }
-  session = { kind, id: req.id, prepared, boardId: getActiveBoard().id, rotation: 0, pointer: null, visible: true, altKey: false, placed: [], tone: 'free', reselect: false };
+  const input = req.input || 'pointer';
+  // §7: on mobile the board view comes first, so the ghost starts in the view the user will see.
+  if (req.mobile) appBus.emit('ui:setMobileView', { view: 'board' });
+  const s: PlacementSession = {
+    kind, id: req.id, prepared, boardId: getActiveBoard().id, rotation: prepared.startRotation ?? 0, pointer: null, visible: true, altKey: false,
+    placed: [], tone: 'free', reselect: false, input, precise: input === 'keyboard', grab: null,
+    mobile: Boolean(req.mobile), restoreFocus: null
+  };
+  session = s;
+  if (input !== 'pointer') placeWithoutPointer(s);
   mountPlacementGhost(prepared);
   markPlacementSource();
   appBus.emit('tooltip:hide');
   render();
+  // After render(): the hint bar is visible (focusable) only now.
+  if (input === 'keyboard') s.restoreFocus = focusPlacementHint({ selector: target.sourceSelector, attr: target.sourceAttr, id: req.id });
+  keepGhostInView(s);
 }
 
-/** Moves the ghost to `pt` (SVG master coordinates), or hides it with `null` (pointer left the canvas). */
+/**
+ * Moves the ghost to `pt` (SVG master coordinates; mouse / pen), or hides it with `null` (pointer left the canvas).
+ * A touch or keyboard ghost has no pointer to follow back, so it stays visible.
+ */
 export function movePlacement(pt: PlacementPoint | null, altKey = false): void {
   if (!session) return;
   if (pt) {
     session.pointer = pt;
     session.visible = true;
-  } else {
+    session.input = 'pointer';
+    session.precise = false;
+    session.grab = null;
+  } else if (session.input === 'pointer') {
     session.visible = false;
+  } else {
+    return;
   }
   session.altKey = altKey;
   render();
+}
+
+/** A finger touched the canvas: a mouse ghost (maybe hidden off-canvas) becomes a touch ghost with ✓ / ✕. */
+export function notePlacementTouch(): void {
+  const s = session;
+  if (!s || s.input === 'touch') return;
+  const wasHidden = !s.visible;
+  s.input = 'touch';
+  s.precise = false;
+  if (wasHidden) placeWithoutPointer(s);
+  render();
+  if (wasHidden) keepGhostInView(s);
+}
+
+/** Whether `pt` (SVG master coordinates) is on the visible ghost, with some extra reach for a finger. */
+export function hitsPlacementGhost(pt: PlacementPoint, pad = GHOST_TOUCH_PAD): boolean {
+  if (!session || !session.visible) return false;
+  const b = rotatedRectBounds(resolveCurrent(session).box, session.rotation);
+  return pt.x >= b.minX - pad && pt.x <= b.maxX + pad && pt.y >= b.minY - pad && pt.y <= b.maxY + pad;
+}
+
+/** One-finger drag (#72): starts when `pt` is on the ghost; returns whether it did (otherwise the finger pans). */
+export function beginPlacementDrag(pt: PlacementPoint): boolean {
+  const s = session;
+  if (!s || !hitsPlacementGhost(pt)) return false;
+  const centre = boxCentre(resolveCurrent(s));
+  s.grab = { x: centre.x - pt.x, y: centre.y - pt.y };
+  s.input = 'touch';
+  s.precise = false;
+  render();
+  return true;
+}
+
+export function dragPlacement(pt: PlacementPoint): void {
+  const s = session;
+  if (!s || !s.grab) return;
+  s.pointer = { x: pt.x + s.grab.x, y: pt.y + s.grab.y };
+  s.visible = true;
+  render();
+}
+
+export function endPlacementDrag(): void {
+  if (session) session.grab = null;
+}
+
+/** Arrow keys (#72): move the ghost by `dx` / `dy` grid steps (`big` = 5 steps); the view follows. */
+export function nudgePlacement(dx: number, dy: number, big = false): void {
+  const s = session;
+  if (!s) return;
+  const step = getCardGridSnap() ?? GRID_SNAP;
+  const k = (big ? NUDGE_BIG_STEPS : 1) * step;
+  // From the slot centre (or the pointer) rather than the snapped box, so stepping back lands exactly on the slot.
+  const base = s.pointer ?? (s.prepared.slot
+    ? { x: s.prepared.slot.x + s.prepared.slot.w / 2, y: s.prepared.slot.y + s.prepared.slot.h / 2 }
+    : boxCentre(resolveCurrent(s)));
+  s.pointer = { x: base.x + dx * k, y: base.y + dy * k };
+  s.input = 'keyboard';
+  s.precise = true;
+  s.visible = true;
+  s.altKey = false;
+  render();
+  keepGhostInView(s);
 }
 
 export function rotatePlacement(deltaDeg = 90): void {
@@ -201,24 +335,35 @@ export function placeGhost(pt: PlacementPoint | null, altKey = false): PlaceResu
     return 'blocked';
   }
   if (PLACEMENT_TARGETS[session.kind].repeat) return placeAndRepeat(session, placement);
-  const ended = endSession();
+  const focus = session.input === 'keyboard';
+  // A keyboard placement hands focus to the new inspector card instead of back to the catalog item.
+  const ended = endSession(!focus);
   if (!ended) return 'idle';
   requestToken++;
-  const instanceId = ended.prepared.commit(placement, ended.rotation);
+  const instanceId = ended.prepared.commit(placement, ended.rotation, { focus, mobile: ended.mobile });
   // The design changed so that it is no longer allowed (e.g. maximum reached): the immediate add shows why.
-  if (!instanceId) void PLACEMENT_TARGETS[ended.kind].addImmediately(ended.id);
+  if (!instanceId) {
+    ended.restoreFocus?.();
+    void PLACEMENT_TARGETS[ended.kind].addImmediately(ended.id);
+  }
   return 'placed';
 }
 
 function placeAndRepeat(s: PlacementSession, placement: GhostPlacement): PlaceResult {
-  const placedId = s.prepared.commit(placement, s.rotation);
+  const placedId = s.prepared.commit(placement, s.rotation, { mobile: s.mobile });
   if (session !== s) return placedId ? 'placed' : 'idle'; // the commit ended the session (design replaced)
   if (!placedId) {
     cancelPlacement();
     return 'idle';
   }
   s.placed.push(placedId);
+  // Touch ✓ / keyboard Enter: the next ghost waits on the next grid position instead of on top of this part.
+  if (s.input !== 'pointer') {
+    s.pointer = nextRepeatPoint(placement.box, s.rotation, getCardGridSnap() ?? GRID_SNAP, boardBounds());
+    s.visible = true;
+  }
   refreshPlacement();
+  keepGhostInView(s);
   return 'placed';
 }
 
@@ -256,7 +401,8 @@ function onDesignReplaced(reason: 'history' | undefined): void {
 /** Subscribes the session to the app bus (idempotent); returns the unsubscribe for tests. */
 export function bindPlacementSession(): () => void {
   if (unbind) return unbind;
-  bindPlacementHint(() => { cancelPlacement(); });
+  trackPlacementInput();
+  bindPlacementHint(() => { cancelPlacement(); }, () => { placeGhost(null); });
   const offs = [
     appBus.on('placement:request', (req) => { void requestPlacement(req); }),
     appBus.on('design:replaced', (e) => onDesignReplaced(e?.reason)),

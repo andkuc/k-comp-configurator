@@ -10,6 +10,8 @@ export interface DiscreteGhostPreview {
   /** Next reference designator, e.g. `R3`. */
   readonly refDes: string;
   readonly size: { w: number; h: number };
+  /** Rotation the ghost starts with (upright parts with legs at the bottom start lying). */
+  readonly startRotation?: number;
   readonly obstacles: readonly PlacementBounds[];
   /** Frameless part graphic (local coordinates, drawn rotated by `rotation`, labels upright). */
   renderGhost(rotation: number): SVGGElement;
@@ -25,7 +27,7 @@ export interface DiscretePlacementHost {
   preview(defId: string, copyFrom: string | null): DiscreteGhostPreview | null;
   /** Adds the part at `pos` (top-left, SVG master coordinates) with one undo step and selects it; returns its id. */
   place(defId: string, pos: PlacementPoint, rotation: number, copyFrom: string | null): string | null;
-  /** Today's immediate add at the default grid position (quick add, touch). */
+  /** Today's immediate add at the default grid position (`Shift` quick add). */
   addImmediately(defId: string): void;
   /** Selects the part in the circuit inspector. */
   select(partId: string): void;
@@ -55,6 +57,7 @@ function buildDiscretePlacement(defId: string, ctx: PlacementBuildContext): Prep
     id: defId,
     label: preview.refDes,
     size: preview.size,
+    startRotation: preview.startRotation,
     slot: null,
     selfRotating: true,
     renderGhost: preview.renderGhost,

@@ -169,8 +169,9 @@
         </div>
         <div id="hwSchematicOverlay" class="hw-schematic-overlay hidden"></div>
         <div id="circuitWireBanner" class="circuit-wire-banner hidden" role="status"></div>
-        <div id="placementHint" class="placement-hint hidden" role="status" aria-live="polite">
+        <div id="placementHint" class="placement-hint hidden" role="status" aria-live="polite" tabindex="-1">
           <span class="placement-hint-text"></span>
+          <button id="btnPlacementConfirm" class="placement-hint-confirm hidden" type="button" aria-label="Place here" title="Place here">✓</button>
           <button id="btnPlacementCancel" class="placement-hint-cancel" type="button" aria-label="Cancel placement (Esc)" title="Cancel placement (Esc)">✕</button>
         </div>
 
@@ -214,8 +215,10 @@
             <div class="sp-title" data-i18n="help.title">Controls &amp; Shortcuts</div>
             <div class="sp-grid">
               <span class="sp-key" data-i18n="help.kDrag">Drag card</span><span data-i18n="help.vDrag">Move (Alt = free grid)</span>
-              <span class="sp-key" data-i18n="help.kPlace">Click module</span><span data-i18n="help.vPlace">Ghost follows the pointer, click the canvas to place (R rotate, Esc cancel)</span>
+              <span class="sp-key" data-i18n="help.kPlace">Click module</span><span data-i18n="help.vPlace">Ghost follows the pointer, click the canvas to place (R / right-click rotate, Esc cancel)</span>
               <span class="sp-key" data-i18n="help.kShiftClick">Shift+click</span><span data-i18n="help.vShiftClick">Add module immediately (suggested slot)</span>
+              <span class="sp-key" data-i18n="help.kTouchPlace">Tap module (touch)</span><span data-i18n="help.vTouchPlace">Ghost at the suggested slot: drag it with one finger, ✓ places, ✕ cancels</span>
+              <span class="sp-key">← ↑ → ↓</span><span data-i18n="help.vArrows">Move the placement ghost by one grid step (Shift = 5), Enter places</span>
               <span class="sp-key">R / ↻</span><span data-i18n="help.vRotate">Rotate focused card +90°</span>
               <span class="sp-key" data-i18n="help.kDot">Drag dot</span><span data-i18n="help.vDot">Rewire to another pin</span>
               <span class="sp-key" data-i18n="help.kDbl">Double-click</span><span data-i18n="help.vDbl">Fit board view</span>

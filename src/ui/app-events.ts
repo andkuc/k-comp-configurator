@@ -28,6 +28,7 @@ import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, syncCarrierToggleUI } from './topbar-chrome';
+import { placementInputFor } from './workbench/placement/input';
 
 export interface AppEventDeps {
   recomputeAndRender: () => void;
@@ -60,8 +61,11 @@ export function bindUIEvents(deps: AppEventDeps): void {
     const first = $('#catalogList .cat-item:not(.maxed)') as HTMLElement | null;
     if (first?.dataset.add) {
       e.preventDefault();
-      // Click-to-place (#70): Enter starts placing the top match, Enter again places it; Shift+Enter adds immediately.
-      appBus.emit('placement:request', { id: first.dataset.add, quick: e.shiftKey || isMobileViewport(), repeatConfirms: true });
+      // Click-to-place (#70/#72): Enter starts placing the top match at its suggested slot (focus moves to the hint
+      // bar, arrow keys move it), Enter again places it; Shift+Enter adds immediately.
+      appBus.emit('placement:request', {
+        id: first.dataset.add, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isMobileViewport()
+      });
     } else if (first?.dataset.obCard) {
       e.preventDefault();
       toggleOnboardComponent(first.dataset.obCard);
@@ -301,7 +305,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (cid.startsWith('onboard_')) {
       toggleOnboardComponent(cid);
     } else {
-      appBus.emit('placement:request', { id: cid, quick: e.shiftKey || isMobileViewport() });
+      appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isMobileViewport() });
     }
   });
 

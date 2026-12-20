@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Click-to-Place Contracts (#70/#71): what a placement target provides to the session, ghost and hint bar.
+// Click-to-Place Contracts (#70–#72): what a placement target provides to the session, ghost and hint bar.
 // Kept apart from the registry so that target adapters can implement them without an import cycle.
 import type { GhostPlacement, PlacementBounds, PlacementPoint, PlacementRect } from './geometry';
 
@@ -27,6 +27,8 @@ export interface PreparedPlacement {
   /** Name in the hint (module label, or the next reference designator such as `R3`). */
   readonly label: string;
   readonly size: { w: number; h: number };
+  /** Rotation a new session starts with (default 0); kept from then on, also across repeat-mode parts. */
+  readonly startRotation?: number;
   /** Suggested auto-dock slot (SVG master coordinates). */
   readonly slot: PlacementRect | null;
   /**
@@ -41,7 +43,15 @@ export interface PreparedPlacement {
   /** Items of this session still in the design (repeat mode hint: "2 placed"). */
   readonly placedCount: number;
   /** Commits at `placement` (one undo step); returns the new item id, or `null` if the design no longer allows it. */
-  commit(placement: GhostPlacement, rotation: number): string | null;
+  commit(placement: GhostPlacement, rotation: number, opts?: PlacementCommitOptions): string | null;
+}
+
+/** How the placement was made (#72), for what happens right after the commit. */
+export interface PlacementCommitOptions {
+  /** Keyboard placement: move focus to the new inspector card. */
+  focus?: boolean;
+  /** Mobile viewport (board view): the toast offers a jump to the inspector view. */
+  mobile?: boolean;
 }
 
 export interface PlacementTarget {
@@ -55,7 +65,7 @@ export interface PlacementTarget {
   load(id: string): Promise<boolean>;
   /** Builds the placement from the current design (called again after every design change). */
   build(id: string, ctx: PlacementBuildContext): PreparedPlacement | null;
-  /** Today's immediate add (quick add, touch, modules without a card, blocked ids for their toast). */
+  /** Today's immediate add (`Shift` quick add, modules without a card, blocked ids for their toast). */
   addImmediately(id: string): Promise<void>;
   /** Repeat mode: selects the last placed item still in the design in the inspector (mode end, after undo / redo). */
   selectLast?(placed: readonly string[]): void;

@@ -16,7 +16,10 @@ import {
 } from './component-cards';
 import { setHoveredNet, onWireDragMove, onWireDragEnd, onSegmentDragMove, onSegmentDragEnd } from './wire-layer';
 import { appBus } from '../../store/bus';
-import { bindPlacementSession, cancelPlacement, isPlacementActive, movePlacement, placeGhost } from './placement/session';
+import {
+  beginPlacementDrag, bindPlacementSession, dragPlacement, endPlacementDrag,
+  isPlacementActive, movePlacement, notePlacementTouch, placeGhost, rotatePlacement
+} from './placement/session';
 
 export function startPinchZoom() {
   if (state.touchPointers.size < 2) return;
@@ -114,13 +117,35 @@ export function bindViewportAndDragEvents() {
     if (isPlacementActive()) movePlacement(pt, e.altKey);
   }, { passive: false });
 
-  // Click-to-place (#70): an open placement session owns mouse and pen input on the canvas (capture phase, before
-  // cards, pins, DIP switches and optional-pin pads): a click places, a drag > 4 px pans, a right-click cancels.
+  // Click-to-place (#70): an open placement session owns canvas input (capture phase, before cards, pins, DIP
+  // switches and optional-pin pads). Mouse / pen: a click places, a drag > 4 px pans, a right-click rotates by 90°
+  // (`Shift`: −90°, like `R` / `Shift+R`); the context menu stays closed.
+  // Touch (#72): one finger on the ghost drags it, elsewhere it pans (also over cards), two fingers pinch-zoom;
+  // a tap never places — ✓ in the hint bar does.
   bindPlacementSession();
   let placementPointerId: number | null = null;
+  let placementDragId: number | null = null;
   const swallowUntil = { click: 0, contextmenu: 0, dblclick: 0 };
+  const onPlacementTouchDown = (e: PointerEvent): void => {
+    state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    notePlacementTouch();
+    if (state.touchPointers.size >= 2 || state.pinch) {
+      // §7: a second finger turns the ghost drag (or pan) into a pinch zoom; the ghost stays where it was.
+      if (placementDragId !== null) {
+        placementDragId = null;
+        endPlacementDrag();
+      }
+      if (state.touchPointers.size === 2 && !state.pinch) startPinchZoom();
+      return;
+    }
+    if (beginPlacementDrag(clientToSvg(e.clientX, e.clientY))) {
+      placementDragId = e.pointerId;
+      return;
+    }
+    startCanvasPan(svg, e);
+  };
   svg.addEventListener('pointerdown', (e: PointerEvent) => {
-    if (!isPlacementActive() || e.pointerType === 'touch' || state.pinch) return;
+    if (!isPlacementActive() || (e.pointerType !== 'touch' && state.pinch)) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     appBus.emit('tooltip:hide');
@@ -128,8 +153,12 @@ export function bindViewportAndDragEvents() {
     swallowUntil.click = now + 1000;
     swallowUntil.contextmenu = now + 1000;
     swallowUntil.dblclick = now + 700;
+    if (e.pointerType === 'touch') {
+      onPlacementTouchDown(e);
+      return;
+    }
     if (e.button === 2) {
-      cancelPlacement();
+      rotatePlacement(e.shiftKey ? -90 : 90);
       return;
     }
     if (e.button !== 0) return;
@@ -148,8 +177,8 @@ export function bindViewportAndDragEvents() {
   svg.addEventListener('pointermove', (e: PointerEvent) => {
     if (isPlacementActive() && e.pointerType !== 'touch') movePlacement(clientToSvg(e.clientX, e.clientY), e.altKey);
   });
-  svg.addEventListener('pointerleave', () => {
-    if (isPlacementActive() && !state.panning) movePlacement(null);
+  svg.addEventListener('pointerleave', (e: PointerEvent) => {
+    if (isPlacementActive() && e.pointerType !== 'touch' && !state.panning) movePlacement(null);
   });
 
   // Prevent iOS Safari native gesture hijack on the SVG workbench
@@ -212,6 +241,10 @@ export function bindViewportAndDragEvents() {
       state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     }
     if (state.pinch) { onPinchMove(); return; }
+    if (placementDragId !== null) {
+      if (e.pointerId === placementDragId) dragPlacement(clientToSvg(e.clientX, e.clientY));
+      return;
+    }
     if (state.dragWire) { if (e.pointerId === state.dragWire.pointerId) onWireDragMove(e); return; }
     if (state.dragWireSeg) { if (e.pointerId === state.dragWireSeg.pointerId) onSegmentDragMove(e); return; }
     if (state.rotateComp) { if (e.pointerId === state.rotateComp.pointerId) onCompRotateMove(e); return; }
@@ -260,6 +293,11 @@ export function bindViewportAndDragEvents() {
     if (state.dragWireSeg && (!e || e.pointerId === state.dragWireSeg.pointerId)) { onSegmentDragEnd(); return; }
     if (state.rotateComp && (!e || e.pointerId === state.rotateComp.pointerId)) { onCompRotateEnd(); return; }
     if (state.dragComp && (!e || e.pointerId === state.dragComp.pointerId)) { onCompDragEnd(); return; }
+    if (placementDragId !== null && (!e || e.pointerId === placementDragId)) {
+      placementDragId = null;
+      endPlacementDrag();
+      return;
+    }
     if (placementPointerId !== null && (!e || e.pointerId === placementPointerId)) {
       placementPointerId = null;
       // A press without movement places the ghost; a drag only panned the canvas.

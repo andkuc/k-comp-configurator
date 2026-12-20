@@ -4,6 +4,7 @@
 import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml, getActiveOnboardDefs, isMobileViewport } from '../../core/state';
 import { $, setMobileView } from '../dom-utils';
+import { placementInputFor } from '../workbench/placement/input';
 import {
   canAddComponent,
   computeDipStates,
@@ -229,7 +230,7 @@ export function renderCatalogList(): void {
       : '';
 
     return `
-      <div class="cat-item ${cnt ? 'added' : ''} ${maxed ? 'maxed' : ''} ${document.body.dataset.placingId === c.id ? 'is-placing' : ''}" data-add="${c.id}" title="${escapeHtml(limitTitle)}">
+      <div class="cat-item ${cnt ? 'added' : ''} ${maxed ? 'maxed' : ''} ${document.body.dataset.placingId === c.id ? 'is-placing' : ''}" data-add="${c.id}" tabindex="0" title="${escapeHtml(limitTitle)}">
         <div class="cat-card-top">
           <div class="cat-badges-inline">
             <span class="badge ${badgeClass(c.interface)}">${shortInterfaceLabel(c.interface)}</span>
@@ -300,8 +301,18 @@ export function renderCatalogList(): void {
     item.addEventListener('click', (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('.cat-info-btn') || target?.closest('.cat-locate-btn')) return;
-      // Click-to-place (#70): the ghost follows the pointer; Shift+click (and mobile, #72) adds immediately.
-      appBus.emit('placement:request', { id: cid, quick: e.shiftKey || isMobileViewport() });
+      // Click-to-place (#70/#72): the ghost follows the mouse, or starts at the suggested slot on touch (mobile: in
+      // the board view); Shift+click adds immediately.
+      appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isMobileViewport() });
+    });
+    // Keyboard (#72): Enter / Space on the focused item start the ghost at its slot, again places it.
+    item.addEventListener('keydown', (e: KeyboardEvent) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== item || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      appBus.emit('placement:request', {
+        id: cid, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isMobileViewport()
+      });
     });
     if (item.classList.contains('added')) {
       item.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: cid }));

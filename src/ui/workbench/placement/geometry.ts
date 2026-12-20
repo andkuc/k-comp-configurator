@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Click-to-Place Ghost Geometry (#70): suggested-slot snap, grid snap, blocked board zone and card overlap.
+// Click-to-Place Ghost Geometry (#70): suggested-slot snap, grid snap, blocked board zone and card overlap;
+// start and repeat positions without a pointer (touch, keyboard, #72).
 // Pure functions over SVG master coordinates, so the session logic stays unit-testable.
 
 export interface PlacementPoint {
@@ -103,4 +104,53 @@ export function resolveGhostPlacement(input: GhostPlacementInput): GhostPlacemen
   const blocked = !inSlot && boundsIntersect(bounds, input.board);
   const overlaps = !inSlot && input.others.some((other) => boundsIntersect(bounds, other));
   return { box, snapped: inSlot, blocked, overlaps, customPos: inSlot ? null : { ...box } };
+}
+
+/** Gap (SVG units) between the board outline and a ghost moved beside it (covers the grid-snap rounding). */
+export const BESIDE_BOARD_GAP = 24;
+
+function centredRect(centre: PlacementPoint, size: { w: number; h: number }): PlacementRect {
+  return { x: centre.x - size.w / 2, y: centre.y - size.h / 2, w: size.w, h: size.h };
+}
+
+/**
+ * Where a ghost without a pointer starts (touch, keyboard, #72): at `centre` (the middle of the visible area),
+ * moved beside the board — to the nearer side — when it would touch the board there.
+ */
+export function freeStartPoint(
+  centre: PlacementPoint,
+  size: { w: number; h: number },
+  rotation: number,
+  board: PlacementBounds
+): PlacementPoint {
+  const bounds = rotatedRectBounds(centredRect(centre, size), rotation);
+  if (!boundsIntersect(bounds, board)) return { ...centre };
+  const halfW = (bounds.maxX - bounds.minX) / 2;
+  const left = board.minX - BESIDE_BOARD_GAP - halfW;
+  const right = board.maxX + BESIDE_BOARD_GAP + halfW;
+  return { x: centre.x - left <= right - centre.x ? left : right, y: centre.y };
+}
+
+function shifted(b: PlacementBounds, dx: number, dy: number): PlacementBounds {
+  return { minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy };
+}
+
+/**
+ * The next grid position after placing at `box` in repeat mode without a pointer (touch ✓, keyboard `Enter`, #72):
+ * one footprint (rounded up to whole grid steps, plus one step) across the narrow side — a standing part goes
+ * sideways (away from the board), a lying part one row down — or the other way when that would touch the board.
+ */
+export function nextRepeatPoint(box: PlacementRect, rotation: number, step: number, board: PlacementBounds): PlacementPoint {
+  const bounds = rotatedRectBounds(box, rotation);
+  const advance = (len: number): number => Math.ceil((len + step) / step) * step;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const w = bounds.maxX - bounds.minX;
+  const h = bounds.maxY - bounds.minY;
+  const dx = (cx < (board.minX + board.maxX) / 2 ? -1 : 1) * advance(w);
+  const dy = advance(h);
+  const sideways = { x: cx + dx, y: cy };
+  const down = { x: cx, y: cy + dy };
+  const [first, second] = w < h ? [sideways, down] : [down, sideways];
+  return boundsIntersect(shifted(bounds, first.x - cx, first.y - cy), board) ? second : first;
 }

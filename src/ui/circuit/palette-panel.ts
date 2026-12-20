@@ -8,8 +8,11 @@ import type { CircuitDocument, DiscretePartCategory } from '../../types';
 import { renderPartThumbSvg } from './part-svg';
 
 export interface PalettePanelCallbacks {
-  /** `quick` (`Shift`+click): add immediately instead of starting click-to-place (#71). */
-  readonly onAddPart: (partDefId: string, quick: boolean) => void;
+  /**
+   * A palette part was activated (click, touch or keyboard, #72): the event tells the placement how;
+   * `Shift` adds immediately instead of starting click-to-place (#71).
+   */
+  readonly onAddPart: (partDefId: string, ev: MouseEvent) => void;
   readonly onSelectCategory: (cat: DiscretePartCategory | 'all') => void;
 }
 
@@ -82,7 +85,7 @@ export function bindCircuitPaletteEvents(
   host.querySelectorAll<HTMLElement>('[data-hw-add-part]').forEach((btn) => {
     btn.addEventListener('click', (ev) => {
       const defId = btn.dataset.hwAddPart;
-      if (defId) cb.onAddPart(defId, ev.shiftKey);
+      if (defId) cb.onAddPart(defId, ev);
     });
   });
 }

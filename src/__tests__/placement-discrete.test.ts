@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardGeometry, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
+import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import { GRID_SNAP } from '../core/constants';
 import { buildProjectExportDocument, captureSnapshot, performRedo, performUndo, pushUndoState } from '../core/persistence';
 import { getActiveOnboardDefs, state } from '../core/state';
@@ -16,6 +16,7 @@ import { deriveWorkspace, projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { CIRCUIT_PART_H, CIRCUIT_PART_W } from '../ui/circuit/part-svg';
+import { getStartRotation } from '../ui/circuit/placement-host';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
 import {
@@ -207,19 +208,20 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
 
   it('R rotates only the ghost (label stays upright); the placed part keeps the rotation of its ghost', async () => {
     bindShortcutsOnce();
+    // The resistor starts standing (90°, #72 follow-up); R turns the ghost on to 180°.
     await startRepeat();
     placeGhost(spot(0));
     key('r');
-    expect(getPlacementSnapshot()!.rotation).toBe(90);
+    expect(getPlacementSnapshot()!.rotation).toBe(180);
     // The selected R1 must not turn with it (the circuit controller's own R shortcut stays silent).
-    expect(parts()[0].rotation || 0).toBe(0);
+    expect(parts()[0].rotation || 0).toBe(90);
     const outline = layer().querySelector('.placement-ghost-outline')!;
-    expect(outline.getAttribute('transform')).toBe(`rotate(90, ${(CIRCUIT_PART_W / 2).toFixed(1)}, ${(CIRCUIT_PART_H / 2).toFixed(1)})`);
+    expect(outline.getAttribute('transform')).toBe(`rotate(180, ${(CIRCUIT_PART_W / 2).toFixed(1)}, ${(CIRCUIT_PART_H / 2).toFixed(1)})`);
     expect(layer().querySelector('.placement-ghost')!.getAttribute('transform')).not.toContain('rotate');
-    expect(layer().querySelector('.circuit-ghost')!.innerHTML).toContain('rotate(90,');
+    expect(layer().querySelector('.circuit-ghost')!.innerHTML).toContain('rotate(180,');
 
     placeGhost(spot(1));
-    expect(parts()[1].rotation).toBe(90);
+    expect(parts()[1].rotation).toBe(180);
   });
 
   it('undo / redo remove and restore the last part while the mode stays open', async () => {
@@ -256,13 +258,11 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(isPlacementActive()).toBe(false);
   });
 
-  it('ends with Esc, ✕ Done, right-click and the same palette item; parts stay and the last one is selected', async () => {
+  it('ends with Esc, ✕ Done and the same palette item; parts stay and the last one is selected', async () => {
     bindShortcutsOnce();
-    bindViewportAndDragEvents();
     const endings: Array<() => void> = [
       () => key('Escape'),
       () => doneBtn().click(),
-      () => document.getElementById('masterSvg')!.dispatchEvent(new MouseEvent('pointerdown', { button: 2, bubbles: true, cancelable: true })),
       () => palette('resistor').click()
     ];
     for (const [i, end] of endings.entries()) {
@@ -282,7 +282,54 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
       expect(hint().classList.contains('hidden')).toBe(true);
       expect(palette('resistor').classList.contains('is-placing')).toBe(false);
     }
-    expect(state.undoStack).toHaveLength(4);
+    expect(state.undoStack).toHaveLength(3);
+  });
+
+  it('right-click rotates the ghost by 90° (Shift: back), keeps the mode open and swallows the context menu', async () => {
+    bindViewportAndDragEvents();
+    const svg = document.getElementById('masterSvg')!;
+    const rightDown = (shiftKey = false): void => {
+      svg.dispatchEvent(new MouseEvent('pointerdown', { button: 2, shiftKey, bubbles: true, cancelable: true }));
+    };
+    await startRepeat('relay'); // starts at 0°
+    rightDown();
+    expect(getPlacementSnapshot()?.rotation).toBe(90);
+    rightDown();
+    expect(getPlacementSnapshot()?.rotation).toBe(180);
+    rightDown(true);
+    expect(getPlacementSnapshot()?.rotation).toBe(90);
+    const menu = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+    svg.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    expect(isPlacementActive()).toBe(true);
+    expect(parts()).toHaveLength(0);
+    placeGhost(spot(0));
+    expect(parts()[0].rotation).toBe(90);
+    // The next ghost keeps the rotation (several parts in a row turned the same way).
+    expect(getPlacementSnapshot()?.rotation).toBe(90);
+  });
+
+  it('new parts start turned per kind (pin 1 on top: C–B–E, + on top); relay / DIP IC at 0°; also with Shift+click', async () => {
+    // C, B, E are drawn left to right: at 90° (clockwise) they read top to bottom.
+    expect(getDiscretePartDef('npn')!.pins.map((p) => p.id)).toEqual(['C', 'B', 'E']);
+    for (const defId of ['resistor', 'capacitor-ceramic', 'capacitor-electrolytic', 'inductor', 'npn', 'pnp', 'pin-header', 'terminal']) {
+      expect(getStartRotation(getDiscretePartDef(defId)!), defId).toBe(90);
+    }
+    for (const defId of ['relay', 'lm324', 'dip-ic', 'testpoint']) {
+      expect(getStartRotation(getDiscretePartDef(defId)!), defId).toBe(0);
+    }
+    await startRepeat('npn');
+    expect(getPlacementSnapshot()?.rotation).toBe(90);
+    placeGhost(spot(0));
+    expect(parts()[0].rotation).toBe(90);
+    expect(getPlacementSnapshot()?.rotation).toBe(90);
+    // Switching starts the other part at its own rotation.
+    await startRepeat('relay');
+    expect(getPlacementSnapshot()?.rotation).toBe(0);
+    cancelPlacement();
+    palette('pin-header').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    await vi.waitFor(() => expect(parts().map((p) => p.partDefId)).toContain('pin-header'));
+    expect(parts().find((p) => p.partDefId === 'pin-header')?.rotation).toBe(90);
   });
 
   it('cancels without a trace when nothing was placed', async () => {

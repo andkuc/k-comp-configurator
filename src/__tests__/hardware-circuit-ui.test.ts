@@ -130,11 +130,12 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     wireHit.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
     expect(document.getElementById('masterSvg')?.classList.contains('net-hovering')).toBe(false);
 
-    // Right-click on frameless resistor rotates it by +90° cleanly
+    // Right-click on frameless resistor rotates it by +90° cleanly (it starts standing at 90°, #72 follow-up)
     const r1Card = circuitLayer.querySelector(`[data-circuit-card="${r1.id}"]`)!;
+    const r1Before = state.circuit!.parts.find((p) => p.id === r1.id)?.rotation || 0;
     r1Card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await syncHardwareCircuitUi(deriveWorkspace());
-    expect(state.circuit!.parts.find((p) => p.id === r1.id)?.rotation).toBe(90);
+    expect(state.circuit!.parts.find((p) => p.id === r1.id)?.rotation || 0).toBe((r1Before + 90) % 360);
 
     // Click Manhattan wire to select it -> shows inline delete button -> click deletes NET_K1 cleanly
     const wireHitAfter = wireLayer.querySelector('[data-circuit-wire] path[stroke="transparent"]')!;

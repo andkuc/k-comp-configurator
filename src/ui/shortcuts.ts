@@ -10,7 +10,15 @@ import { hideTooltip } from './inspector';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
-import { cancelPlacement, isPlacementActive, placeGhost, rotatePlacement } from './workbench/placement/session';
+import { cancelPlacement, isPlacementActive, nudgePlacement, placeGhost, rotatePlacement } from './workbench/placement/session';
+
+/** Arrow keys while placing (#72): one grid step per press, `Shift` = 5 steps. */
+const NUDGE_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1]
+};
 
 export interface GlobalShortcutDeps {
   closeInfoModal: () => void;
@@ -56,6 +64,12 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
     if (inInput) return;
 
     if (isPlacementActive() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const nudge = NUDGE_KEYS[e.key];
+      if (nudge) {
+        e.preventDefault();
+        nudgePlacement(nudge[0], nudge[1], e.shiftKey);
+        return;
+      }
       if (e.key.toLowerCase() === 'r') {
         e.preventDefault();
         rotatePlacement(e.shiftKey ? -90 : 90);
