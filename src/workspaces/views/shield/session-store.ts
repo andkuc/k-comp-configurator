@@ -51,6 +51,8 @@ import { scheduleAutoSave } from '../../../core/persistence';
 import { appBus } from '../../../store/bus';
 import * as act from './session-actions';
 import * as gfx from './session-graphics';
+import * as mnt from './session-mounting';
+import * as outl from './session-outline';
 import * as rt from './session-routing';
 import * as tls from './session-tools';
 import { ShieldSessionViewState, type ShieldRipupMode } from './session-view-state';
@@ -158,23 +160,23 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   addSilkscreenText(labelText: string): void { act.addSilkscreenTextAction(this, labelText); }
   changePartPackage(partId: string, nextFootprintId: string): void { act.changePartPackageAction(this, partId, nextFootprintId); }
   changeModuleBridgeMode(partId: string, nextMode: ShieldModuleMountMode): void { act.changeModuleBridgeModeAction(this, partId, nextMode); }
-  changeMountingHoleThread(partId: string, thread: MetricThreadSize): void { act.changeMountingHoleThreadAction(this, partId, thread); }
-  changeMountingHoleDiameter(partId: string, drillMm: number): void { act.changeMountingHoleDiameterAction(this, partId, drillMm); }
-  updateJumper(partId: string, opts: { pitchMm?: number; netId?: string | null }): void { act.updateJumperAction(this, partId, opts); }
-  equipHoleWithStandoff(partId: string): void { act.equipHoleWithStandoffAction(this, partId); }
-  removeStandoffFromHole(partId: string): void { act.removeStandoffFromHoleAction(this, partId); }
-  updateStandoff(partId: string, patch: Partial<ShieldStandoffParams>, side?: MountingSide): void { act.updateStandoffAction(this, partId, patch, side); }
-  equipAllBoardHoles(): void { act.equipAllBoardHolesAction(this); }
+  changeMountingHoleThread(partId: string, thread: MetricThreadSize): void { mnt.changeMountingHoleThreadAction(this, partId, thread); }
+  changeMountingHoleDiameter(partId: string, drillMm: number): void { mnt.changeMountingHoleDiameterAction(this, partId, drillMm); }
+  updateJumper(partId: string, opts: { pitchMm?: number; netId?: string | null }): void { mnt.updateJumperAction(this, partId, opts); }
+  equipHoleWithStandoff(partId: string): void { mnt.equipHoleWithStandoffAction(this, partId); }
+  removeStandoffFromHole(partId: string): void { mnt.removeStandoffFromHoleAction(this, partId); }
+  updateStandoff(partId: string, patch: Partial<ShieldStandoffParams>, side?: MountingSide): void { mnt.updateStandoffAction(this, partId, patch, side); }
+  equipAllBoardHoles(): void { mnt.equipAllBoardHolesAction(this); }
   applyOutlineRect(nextRect: ShieldOutlineRectUm, prevDoc?: ShieldDocument, cornerRadiusUm?: IntUm): void {
-    act.applyCustomOutlineAction(this, nextRect, { ...(prevDoc ? { prevDocOverride: prevDoc } : {}), ...(cornerRadiusUm !== undefined ? { cornerRadiusUm } : {}) });
+    outl.applyCustomOutlineAction(this, nextRect, { ...(prevDoc ? { prevDocOverride: prevDoc } : {}), ...(cornerRadiusUm !== undefined ? { cornerRadiusUm } : {}) });
   }
   previewOutlineRect(origDoc: ShieldDocument, nextRect: ShieldOutlineRectUm): void {
     if (this.board) this.doc = rebuildShieldOutlineFromRect(origDoc, this.board, nextRect);
   }
-  toggleCutoutZone(zoneId: string): void { act.toggleCutoutZoneAction(this, zoneId); }
-  toggleAutoCutout(enabled: boolean): void { act.toggleAutoCutoutAction(this, enabled); }
-  fitOutlineToBaseboard(): void { act.fitOutlineToBaseboardAction(this); }
-  compactOutlineToParts(): void { act.compactOutlineToPartsAction(this); }
+  toggleCutoutZone(zoneId: string): void { outl.toggleCutoutZoneAction(this, zoneId); }
+  toggleAutoCutout(enabled: boolean): void { outl.toggleAutoCutoutAction(this, enabled); }
+  fitOutlineToBaseboard(): void { outl.fitOutlineToBaseboardAction(this); }
+  compactOutlineToParts(): void { outl.compactOutlineToPartsAction(this); }
 
   ripupAtPoint(xUm: IntUm, yUm: IntUm, overrideMode?: ShieldRipupMode): boolean { return tls.ripupAtPointAction(this, xUm, yUm, overrideMode); }
   ripupAll(): boolean { return tls.ripupAllAction(this); }

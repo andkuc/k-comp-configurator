@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Package Switching, Module Mount-Mode Switching & Silkscreen Graphic Helpers for ShieldSessionStore
+// Silkscreen Graphics, Package / Module Mount-Mode Switching & Snapped Part Placement for ShieldSessionStore
 import type {
   BoardProfile,
   IntUm,
@@ -9,7 +9,6 @@ import type {
   PlacedShieldPart,
   ShieldDocument,
   ShieldModuleMountMode,
-  ShieldOutlineRectUm,
   ShieldStandoffParams
 } from '../../../types';
 import { CATALOG } from '../../../catalog';
@@ -20,32 +19,22 @@ import {
   syncHardwareAndCircuitToShield
 } from '../../../core/circuit';
 import {
-  buildCustomMountingHoleFootprintId,
-  buildJumperFootprintId,
-  buildMountingHoleFootprintId,
   buildStandoffFootprintId,
-  clampCustomHoleDiameterMm,
   cmdPlacePart,
   cmdUpsertGraphic,
-  computeCompactOutlineRectUm,
-  computeFullBoardOutlineRectUm,
   createPlacedPart,
-  formatStandoffLabel,
-  getEditableBaseRectUm,
   getFootprintDef,
   getOutlineBoundsUm,
   inferThreadFromDrillMm,
   makeDefaultStandoffParams,
   mmToUm,
-  normalizeStandoffParams,
-  parseJumperPitchMm,
   parseStandoffFootprintId,
-  rebuildShieldOutlineFromRect,
   snapUm,
   transformLocalToWorldUm,
   type ShieldCommand
 } from '../../../core/shield';
 import { state } from '../../../core/state';
+import { equipHoleWithStandoffAction } from './session-mounting';
 
 export interface ShieldActionHost {
   doc: ShieldDocument | null;
@@ -165,181 +154,6 @@ export function changeModuleBridgeModeAction(
   });
 }
 
-function getBoardStackHeightMm(board: BoardProfile | null, doc: ShieldDocument | null): number {
-  const mech = board?.mechanical;
-  const isTopShield = (doc?.outline.topology ?? 'top-shield') === 'top-shield';
-  return mech?.headers[0]?.matingStackHeightMm ?? (isTopShield ? 11 : 8.5);
-}
-
-export function changeMountingHoleThreadAction(
-  host: ShieldActionHost,
-  partId: string,
-  thread: MetricThreadSize
-): void {
-  if (!host.doc) return;
-  const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || part.locked || part.role !== 'mounting-hole') return;
-  const nextFpId = buildMountingHoleFootprintId(thread);
-  getFootprintDef(nextFpId);
-  const prev = part;
-  const next: PlacedShieldPart = { ...part, footprintId: nextFpId, valueLabel: thread };
-  host.execute({
-    label: `Change Hole ${part.refDes} -> ${thread}`,
-    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
-    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
-  });
-}
-
-export function changeMountingHoleDiameterAction(
-  host: ShieldActionHost,
-  partId: string,
-  rawDrillMm: number
-): void {
-  if (!host.doc) return;
-  const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || part.locked || part.role !== 'mounting-hole') return;
-  const drillMm = clampCustomHoleDiameterMm(rawDrillMm);
-  const nextFpId = buildCustomMountingHoleFootprintId(drillMm);
-  const fp = getFootprintDef(nextFpId);
-  const prev = part;
-  const next: PlacedShieldPart = {
-    ...part,
-    footprintId: nextFpId,
-    valueLabel: fp?.electrical.defaultValueLabel || `Ø${drillMm.toFixed(1)} mm`
-  };
-  host.execute({
-    label: `Change Hole ${part.refDes} -> Ø${drillMm.toFixed(1)} mm`,
-    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
-    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
-  });
-}
-
-export function updateJumperAction(
-  host: ShieldActionHost,
-  partId: string,
-  opts: { pitchMm?: number; netId?: string | null }
-): void {
-  if (!host.doc) return;
-  const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || part.role !== 'jumper') return;
-  const curPitch = parseJumperPitchMm(part.footprintId) ?? 10.16;
-  const nextPitch = opts.pitchMm ?? curPitch;
-  const nextFpId = buildJumperFootprintId(nextPitch);
-  const fp = getFootprintDef(nextFpId);
-  const nextPadNets: Readonly<Record<string, string>> =
-    opts.netId === undefined
-      ? part.padNets
-      : opts.netId
-        ? { '1': opts.netId, '2': opts.netId }
-        : {};
-  const prev = part;
-  const next: PlacedShieldPart = {
-    ...part,
-    footprintId: nextFpId,
-    valueLabel: fp?.electrical.defaultValueLabel || `0 Ω (RM ${nextPitch})`,
-    padNets: nextPadNets
-  };
-  host.execute({
-    label: `Update Jumper ${part.refDes}`,
-    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
-    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
-  });
-}
-
-export function equipHoleWithStandoffAction(host: ShieldActionHost, partId: string): void {
-  if (!host.doc) return;
-  const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || (part.role !== 'mounting-hole' && part.role !== 'standoff')) return;
-  const fp = getFootprintDef(part.footprintId);
-  const thread = inferThreadFromDrillMm((fp?.pads[0]?.drillUm ?? 3200) / 1000);
-  const stackMm = getBoardStackHeightMm(host.board, host.doc);
-  const standoff = makeDefaultStandoffParams(stackMm, thread);
-  const side: MountingSide = host.doc.outline.topology === 'top-shield' ? 'bottom' : 'top';
-  const nextFpId = part.locked ? part.footprintId : buildStandoffFootprintId(standoff);
-  getFootprintDef(nextFpId);
-  const prev = part;
-  const next: PlacedShieldPart = {
-    ...part,
-    footprintId: nextFpId,
-    role: part.locked ? 'mounting-hole' : 'standoff',
-    side,
-    valueLabel: formatStandoffLabel(standoff),
-    standoff
-  };
-  host.execute({
-    label: `Equip Standoff ${part.refDes}`,
-    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
-    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
-  });
-}
-
-export function removeStandoffFromHoleAction(host: ShieldActionHost, partId: string): void {
-  if (!host.doc) return;
-  const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || !part.locked || !part.standoff) return;
-  const fp = getFootprintDef(part.footprintId);
-  const thread = inferThreadFromDrillMm((fp?.pads[0]?.drillUm ?? 3200) / 1000);
-  const prev = part;
-  const { standoff: _removed, ...rest } = part;
-  const next: PlacedShieldPart = { ...rest, side: 'top', valueLabel: thread };
-  host.execute({
-    label: `Remove Standoff ${part.refDes}`,
-    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
-    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
-  });
-}
-
-export function updateStandoffAction(
-  host: ShieldActionHost,
-  partId: string,
-  patch: Partial<ShieldStandoffParams>,
-  nextSide?: MountingSide
-): void {
-  if (!host.doc) return;
-  const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || !part.standoff) return;
-  const nextSpec = normalizeStandoffParams({ ...part.standoff, ...patch });
-  const nextFpId = part.locked ? part.footprintId : buildStandoffFootprintId(nextSpec);
-  getFootprintDef(nextFpId);
-  const prev = part;
-  const next: PlacedShieldPart = {
-    ...part,
-    footprintId: nextFpId,
-    side: nextSide ?? part.side,
-    valueLabel: formatStandoffLabel(nextSpec),
-    standoff: nextSpec
-  };
-  host.execute({
-    label: `Update Standoff ${part.refDes}`,
-    apply: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? next : p)) }),
-    undo: (d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? prev : p)) })
-  });
-}
-
-export function equipAllBoardHolesAction(host: ShieldActionHost): void {
-  if (!host.doc) return;
-  const boardHoles = host.doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked);
-  if (boardHoles.length === 0) return;
-  const stackMm = getBoardStackHeightMm(host.board, host.doc);
-  const side: MountingSide = host.doc.outline.topology === 'top-shield' ? 'bottom' : 'top';
-  const prevDoc = host.doc;
-  const nextDoc: ShieldDocument = {
-    ...host.doc,
-    parts: host.doc.parts.map((p) => {
-      if (p.role !== 'mounting-hole' || !p.locked) return p;
-      const fp = getFootprintDef(p.footprintId);
-      const thread = inferThreadFromDrillMm((fp?.pads[0]?.drillUm ?? 3200) / 1000);
-      const standoff = p.standoff ? normalizeStandoffParams(p.standoff) : makeDefaultStandoffParams(stackMm, thread);
-      return { ...p, side, valueLabel: formatStandoffLabel(standoff), standoff };
-    })
-  };
-  host.execute({
-    label: `Equip All Board Holes (${boardHoles.length}×)`,
-    apply: () => nextDoc,
-    undo: () => prevDoc
-  });
-}
-
 /**
  * Magnetically snaps a newly placed Standoff/Spacer onto nearby existing mounting holes
  * (including breakout module M2/M2.5/M3 holes) and adopts the hole's matching thread size.
@@ -415,59 +229,4 @@ export function placePartWithSnapAction(
   if (!part) return null;
   host.execute(cmdPlacePart(part));
   return part;
-}
-
-export function applyCustomOutlineAction(
-  host: ShieldActionHost,
-  nextRect: ShieldOutlineRectUm,
-  opts?: {
-    readonly ignoredCutoutZoneIds?: ReadonlyArray<string>;
-    readonly autoCutoutKeepOuts?: boolean;
-    readonly cornerRadiusUm?: IntUm;
-    readonly label?: string;
-    readonly prevDocOverride?: ShieldDocument;
-  }
-): void {
-  if (!host.doc || !host.board) return;
-  const prevDoc = opts?.prevDocOverride || host.doc;
-  const nextDoc = rebuildShieldOutlineFromRect(prevDoc, host.board, nextRect, opts);
-  host.execute({
-    label: opts?.label || 'Resize Shield Outline',
-    apply: () => nextDoc,
-    undo: () => prevDoc
-  });
-}
-
-export function toggleCutoutZoneAction(host: ShieldActionHost, zoneId: string): void {
-  if (!host.doc || !host.board) return;
-  const curIgnored = new Set(host.doc.outline.ignoredCutoutZoneIds || []);
-  if (curIgnored.has(zoneId)) curIgnored.delete(zoneId);
-  else curIgnored.add(zoneId);
-  applyCustomOutlineAction(host, getEditableBaseRectUm(host.doc.outline), {
-    ignoredCutoutZoneIds: Array.from(curIgnored),
-    autoCutoutKeepOuts: true,
-    label: `Toggle Keep-Out Cutout (${zoneId})`
-  });
-}
-
-export function toggleAutoCutoutAction(host: ShieldActionHost, enabled: boolean): void {
-  if (!host.doc || !host.board) return;
-  applyCustomOutlineAction(host, getEditableBaseRectUm(host.doc.outline), {
-    autoCutoutKeepOuts: enabled,
-    label: enabled ? 'Enable Auto Keep-Out Cutouts' : 'Disable Auto Keep-Out Cutouts'
-  });
-}
-
-export function fitOutlineToBaseboardAction(host: ShieldActionHost): void {
-  if (!host.doc || !host.board) return;
-  applyCustomOutlineAction(host, computeFullBoardOutlineRectUm(host.doc, host.board), {
-    label: 'Fit Shield to Baseboard'
-  });
-}
-
-export function compactOutlineToPartsAction(host: ShieldActionHost): void {
-  if (!host.doc || !host.board) return;
-  applyCustomOutlineAction(host, computeCompactOutlineRectUm(host.doc, host.board), {
-    label: 'Compact Shield to Parts'
-  });
 }
