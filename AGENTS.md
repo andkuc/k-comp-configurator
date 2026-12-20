@@ -54,7 +54,7 @@
 
 ## 3. Collaboration Workflow (Human + LLM)
 
-1. **One Chat = One Focused Milestone or Ticket Batch** (e.g., `v0.4.6` stabilization vs. `v0.5.0` Program Workspace; `andkuc/k-comp-next` stays in its own chat).
+1. **One Chat = One Focused Milestone or Ticket Batch** (e.g., `v0.5.x` stabilization vs. `v0.6.0` Program Workspace; `andkuc/k-comp-next` stays in its own chat).
 2. **Plan Before Patching:** Inspect affected files first, state a concise change plan, then implement.
 3. **Small, Focused Iterations:** Do not mix unrelated refactorings, bugfixes, and new features in the same patch. Deliver compact **Changed-Files-ZIPs** by default (full ZIP only on explicit request).
 4. **Regression Test Rule:** Every real-world bug fix should add or extend a deterministic Vitest or `node:test` case so it cannot regress.

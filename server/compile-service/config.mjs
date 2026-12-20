@@ -41,7 +41,7 @@ function parseCorsOrigins(raw) {
 /** Loads runtime configuration from process.env (or a custom env object in unit tests). */
 export function loadConfig(env = process.env) {
   const pkgPath = join(MODULE_DIR, 'package.json');
-  let serverVersion = '0.4.5';
+  let serverVersion = '0.5.0';
   try {
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'));
     if (typeof pkg.version === 'string' && pkg.version) serverVersion = pkg.version;
