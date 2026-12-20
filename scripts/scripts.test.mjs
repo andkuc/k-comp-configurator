@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs & i18n-tool.mjs)
+// Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs, i18n-tool.mjs, boundary-rules.mjs & more)
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,6 +38,7 @@ import {
   formatStaleReport,
   loadModularCatalog
 } from './l10n-stale.mjs';
+import { STATE_MODULE, detectBrowserTokens, evaluateRatchets } from './boundary-rules.mjs';
 
 test('inspect-pack: verifies installed kcomp-avr-v2 lockfile and summary', () => {
   const lock = verifyPackLock('kcomp-avr-v2');
@@ -700,4 +701,92 @@ test('doc-drift: linter reports every drift kind in a temp fixture', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them in codegen, services and catalog (#53)', () => {
+  const rec = (rel, targets = [STATE_MODULE]) => ({ rel, layer: rel.split('/')[1], code: '', targets });
+  const empty = { coreStoreBaseline: new Set(), headlessBaseline: {} };
+
+  const atCeiling = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
+  assert.deepEqual(atCeiling.errors, []);
+  assert.deepEqual(atCeiling.hints, []);
+  assert.equal(atCeiling.stateImporterCount, 2);
+
+  const grown = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts'), rec('src/ui/c.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
+  assert.equal(grown.errors.length, 1);
+  assert.match(grown.errors[0], /\[STATE-RATCHET\] 3 files import core\/state \(ratchet ceiling: 2\)/);
+
+  const shrunk = evaluateRatchets([rec('src/ui/a.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
+  assert.deepEqual(shrunk.errors, []);
+  assert.match(shrunk.hints[0], /lower STATE_IMPORT_CEILING from 2/);
+
+  for (const rel of ['src/core/codegen/new-emitter.ts', 'src/services/new-service.ts', 'src/catalog/new-loader.ts']) {
+    const zoned = evaluateRatchets([rec(rel)], { ...empty, stateCeiling: 10, stateZoneBaseline: new Set() });
+    assert.equal(zoned.errors.length, 1, rel);
+    assert.match(zoned.errors[0], new RegExp(`\\[STATE-RATCHET\\] ${rel} must not import core/state`));
+  }
+  const legacyZone = evaluateRatchets([rec('src/core/codegen/old.ts')], { ...empty, stateCeiling: 1, stateZoneBaseline: new Set(['src/core/codegen/old.ts']) });
+  assert.deepEqual(legacyZone.errors, []);
+  const cleanedZone = evaluateRatchets([rec('src/core/codegen/old.ts', [])], { ...empty, stateCeiling: 0, stateZoneBaseline: new Set(['src/core/codegen/old.ts']) });
+  assert.match(cleanedZone.hints[0], /old\.ts no longer imports core\/state — remove from STATE_ZONE_BASELINE/);
+});
+
+test('boundary-rules: [LAYER] core ↛ store allows only the baseline files and hints when one is cleaned up (#53)', () => {
+  const base = { stateCeiling: 0, stateZoneBaseline: new Set(), headlessBaseline: {} };
+  const coreStoreBaseline = new Set(['src/core/legacy.ts']);
+  const records = [
+    { rel: 'src/core/legacy.ts', layer: 'core', code: '', targets: ['src/store/index.ts'] },
+    { rel: 'src/ui/view.ts', layer: 'ui', code: '', targets: ['src/store/index.ts'] }
+  ];
+  assert.deepEqual(evaluateRatchets(records, { ...base, coreStoreBaseline }).errors, []);
+
+  const added = evaluateRatchets([...records, { rel: 'src/core/fresh.ts', layer: 'core', code: '', targets: ['src/store/bus.ts'] }], { ...base, coreStoreBaseline });
+  assert.equal(added.errors.length, 1);
+  assert.match(added.errors[0], /\[LAYER\] core must not import store \(src\/core\/fresh\.ts\)/);
+
+  const cleaned = evaluateRatchets([{ rel: 'src/core/legacy.ts', layer: 'core', code: '', targets: [] }], { ...base, coreStoreBaseline });
+  assert.deepEqual(cleaned.errors, []);
+  assert.match(cleaned.hints[0], /legacy\.ts no longer imports store — remove from CORE_STORE_BASELINE/);
+});
+
+test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types in headless layers beyond the baseline (#53)', () => {
+  assert.deepEqual(detectBrowserTokens('const w = window.innerWidth; localStorage.getItem("k");'), ['localStorage', 'window']);
+  assert.deepEqual(detectBrowserTokens('let el: HTMLDivElement | SVGGElement; sessionStorage.clear();'), ['HTML*Element', 'SVG*Element', 'sessionStorage']);
+  // Prose such as "the sync window." inside a string and a bare typeof guard are not browser access.
+  assert.deepEqual(detectBrowserTokens('const msg = `tap RESET during the sync window.`; typeof window;'), []);
+
+  const base = { stateCeiling: 0, stateZoneBaseline: new Set(), coreStoreBaseline: new Set() };
+  const headlessBaseline = { 'src/store/settings.ts': ['localStorage'] };
+  const ok = evaluateRatchets([
+    { rel: 'src/store/settings.ts', layer: 'store', code: 'localStorage.getItem("x")', targets: [] },
+    { rel: 'src/ui/view.ts', layer: 'ui', code: 'window.alert(1); let e: HTMLElement;', targets: [] }
+  ], { ...base, headlessBaseline });
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(ok.hints, []);
+
+  const extraToken = evaluateRatchets([
+    { rel: 'src/store/settings.ts', layer: 'store', code: 'localStorage.getItem("x"); window.location.search', targets: [] }
+  ], { ...base, headlessBaseline });
+  assert.equal(extraToken.errors.length, 1);
+  assert.match(extraToken.errors[0], /\[HEADLESS\+\] Headless layer "store" \(src\/store\/settings\.ts\) must not use window/);
+
+  const unlisted = evaluateRatchets([
+    { rel: 'src/core/fresh.ts', layer: 'core', code: 'const el = {} as SVGPathElement;', targets: [] }
+  ], { ...base, headlessBaseline: {} });
+  assert.match(unlisted.errors[0], /src\/core\/fresh\.ts\) must not use SVG\*Element/);
+
+  const tightened = evaluateRatchets([
+    { rel: 'src/store/settings.ts', layer: 'store', code: 'const x = 1;', targets: [] }
+  ], { ...base, headlessBaseline });
+  assert.deepEqual(tightened.errors, []);
+  assert.match(tightened.hints[0], /no longer uses localStorage — tighten HEADLESS_PLUS_BASELINE/);
+
+  const removed = evaluateRatchets([], { ...base, headlessBaseline });
+  assert.match(removed.hints[0], /settings\.ts no longer exists — remove from HEADLESS_PLUS_BASELINE/);
+});
+
+test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53)', () => {
+  const out = execFileSync(process.execPath, ['scripts/check-boundaries.mjs'], { encoding: 'utf-8' });
+  assert.match(out, /Architecture check PASSED/);
+  assert.doesNotMatch(out, /\[(?:STATE-RATCHET|LAYER|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
 });

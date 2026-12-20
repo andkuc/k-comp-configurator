@@ -1,0 +1,160 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Onboard Peripheral UI Regressions: USB-Serial anchors, Onboard catalog tab & info modal, Modules tab onboard section (#37, #39, #43; split from architecture.test.ts in #53)
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD } from '../boards';
+import { buildSketchRenderData } from '../core/codegen';
+import { addComponent } from '../core/hardware';
+import { state } from '../core/state';
+import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
+import { renderActiveComponentsInspector, renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
+import { openComponentInfo } from '../ui/modals';
+import { mountBoardSvg, setHwHover } from '../ui/workbench';
+import { resetArchEnv } from './helpers/test-env';
+
+describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
+  beforeEach(() => resetArchEnv('esp32-s3-devkit'));
+
+  it('highlights passive board USB-Serial anchors from C++/MicroPython host-console lines without overriding module hwIds (#37)', async () => {
+    // 1. Declarative boardAnchors present on both K-Comp V2 (1 primary USB-B) and ESP32-S3 (primary UART + secondary USB)
+    const k2Usb = KCOMP_V2_BOARD.boardAnchors?.find((a) => a.id === BOARD_USB_SERIAL_ANCHOR_ID);
+    const espUsb = ESP32_S3_DEVKIT_BOARD.boardAnchors?.find((a) => a.id === BOARD_USB_SERIAL_ANCHOR_ID);
+    expect(k2Usb?.rects).toHaveLength(1);
+    expect(espUsb?.rects).toHaveLength(2);
+    expect(espUsb?.rects.filter((r) => !r.secondary)).toHaveLength(1);
+    expect(espUsb?.rects.filter((r) => r.secondary)).toHaveLength(1);
+
+    // 2. K-Comp V2 C++: host Serial.begin / Serial.println get board_usb_serial; combined RF433 Serial.println keeps module hwId!
+    resetArchEnv('kcomp-v2');
+    await addComponent('rf433-tx', { skipUndo: true });
+    await addComponent('rf433-rx', { skipUndo: true });
+    const rfInst = state.active.find((a) => a.compId === 'rf433-tx')!;
+    const cppRender = buildSketchRenderData([]);
+    const serialBegin = cppRender.model.lines.find((l) => l.text.includes('Serial.begin(115200)'));
+    const rfErrSerial = cppRender.model.lines.find((l) => l.text.includes('433MHz RF driver init failed'));
+    expect(serialBegin?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
+    expect(rfErrSerial?.hwId).toBe(rfInst.instanceId);
+
+    // 3. ESP32-S3 MicroPython: host print(...) gets board_usb_serial
+    resetArchEnv('esp32-s3-devkit');
+    state.codeProfile = 'micropython-esp32';
+    const pyRender = buildSketchRenderData([]);
+    const pyInitPrint = pyRender.model.lines.find((l) => l.text.includes('print("All ESP32-S3'));
+    expect(pyInitPrint?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
+
+    // 4. DOM mount + setHwHover highlights primary & secondary anchor rects on ESP32-S3 and clears cleanly
+    document.body.innerHTML = '<svg id="masterSvg"><g id="boardMount"></g></svg>';
+    const espSvg = readFileSync(resolve(process.cwd(), 'src/boards/esp32-s3-devkit/board.svg'), 'utf-8');
+    mountBoardSvg(espSvg);
+    const anchors = document.querySelectorAll(`[data-board-anchor="${BOARD_USB_SERIAL_ANCHOR_ID}"]`);
+    expect(anchors.length).toBe(2);
+
+    setHwHover(BOARD_USB_SERIAL_ANCHOR_ID);
+    expect(document.querySelectorAll(`[data-board-anchor="${BOARD_USB_SERIAL_ANCHOR_ID}"].hw-hl`).length).toBe(2);
+    expect(document.querySelector('#masterSvg')?.classList.contains('hw-hovering')).toBe(true);
+
+    setHwHover(null);
+    expect(document.querySelectorAll('.hw-hl').length).toBe(0);
+    expect(document.querySelector('#masterSvg')?.classList.contains('hw-hovering')).toBe(false);
+  });
+
+  it('exposes board onboard peripherals in catalog Onboard tab & search, renders tiny i buttons on onboard pills, and opens Onboard Info Modal (#39)', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    const mountDom = () => {
+      document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    };
+
+    // 1. K-Comp V2: Onboard tab lists all 9 onboard peripherals (8 + wireless) and onboard pills include tiny i buttons
+    resetArchEnv('kcomp-v2');
+    mountDom();
+    const k2Svg = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
+    mountBoardSvg(k2Svg);
+    state.category = 'Onboard';
+    state.search = '';
+    renderCategoryTabs();
+    renderCatalogList();
+    renderOnboardBar([]);
+
+    const catTabs = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
+    expect(catTabs).toContain('Onboard');
+    const k2ObCards = document.querySelectorAll('#catalogList .cat-item-onboard');
+    expect(k2ObCards.length).toBe(9);
+    const k2PillInfoBtns = document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]');
+    expect(k2PillInfoBtns.length).toBe(9);
+
+    // Clicking / opening info modal for onboard_oled renders driver-pack header, cropped live board SVG (zero duplicate IDs), and Enable/Disable CTA
+    openComponentInfo('onboard_oled');
+    expect(document.querySelector('#compInfoModal')?.classList.contains('hidden')).toBe(false);
+    expect(document.querySelector('#infoModalBody')?.textContent).toContain('kcomp_oled.h');
+    expect((document.querySelector('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId).toBe('onboard_oled');
+    const k2Crop = document.querySelector('#infoModalBody .info-onboard-svg-stage svg.info-onboard-crop-svg');
+    expect(k2Crop).not.toBeNull();
+    expect(k2Crop?.querySelectorAll('[id]').length).toBe(0);
+    const k2Vb = (k2Crop?.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+    expect(k2Vb).toHaveLength(4);
+    expect(k2Vb[0]).toBeLessThan(321);
+    expect(k2Vb[0] + k2Vb[2]).toBeGreaterThan(321 + 76);
+    expect(k2Crop?.querySelectorAll('.ob-hl.active').length).toBe(1);
+
+    // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal with cropped board SVG
+    resetArchEnv('esp32-s3-devkit');
+    mountDom();
+    const espSvg = readFileSync(resolve(process.cwd(), 'src/boards/esp32-s3-devkit/board.svg'), 'utf-8');
+    mountBoardSvg(espSvg);
+    state.category = 'All';
+    state.search = 'wi-fi';
+    renderCategoryTabs();
+    renderCatalogList();
+    renderOnboardBar([]);
+
+    expect(document.querySelector('#catalogList .cat-item-onboard[data-ob-card="onboard_wifi"]')).not.toBeNull();
+    expect(document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]').length).toBe(2);
+    openComponentInfo('onboard_wifi');
+    expect(document.querySelector('#infoModalBody')?.textContent).toContain('ADC2');
+    const espCrop = document.querySelector('#infoModalBody .info-onboard-svg-stage svg.info-onboard-crop-svg');
+    expect(espCrop).not.toBeNull();
+    expect(espCrop?.querySelectorAll('[id]').length).toBe(0);
+    const wifiGlow = espCrop?.querySelector<SVGElement>('.wifi-on');
+    expect(wifiGlow?.style.opacity).toBe('1');
+  });
+
+  it('renders right-sidebar Modules tab with SVG icons, inline pin/address badges & always-visible compact Onboard section (#43)', async () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    resetArchEnv('kcomp-v2');
+    document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    const k2Svg43 = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
+    mountBoardSvg(k2Svg43);
+    state.onboard.onboard_oled = true;
+    state.onboard.onboard_led = true;
+    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('sg90-180', { skipUndo: true });
+    state.wiringSubTab = 'modules';
+    renderActiveComponentsInspector([]);
+
+    const modList = document.querySelector<HTMLElement>('#activeComponentsList')!;
+    const extCards = modList.querySelectorAll('.active-external-section .comp-card');
+    expect(extCards.length).toBe(2);
+    // Every external card has a left SVG icon; BMI160 always shows its I2C address + connector under [i] [x]; SG90 shows its assigned PWM pin
+    expect(modList.querySelectorAll('.comp-card .comp-card-icon img.comp-card-svg-icon').length).toBe(2);
+    const bmiCard = Array.from(extCards).find((c) => c.textContent?.includes('GY-BMI160'))!;
+    expect(bmiCard.querySelector('.comp-card-conn-badges .badge-i2c')?.textContent).toBe('0x69');
+    expect(bmiCard.querySelector('.comp-card-conn-badges .badge-conn')?.textContent).toMatch(/^H[1-3]$/);
+    const servoCard = Array.from(extCards).find((c) => c.textContent?.includes('SG90'))!;
+    expect(servoCard.querySelector('.comp-card-conn-badges .comp-pin-pill')?.textContent).toMatch(/PWM → ~?D\d+/);
+
+    // Separate compact Onboard section stays visible alongside external cards with live cropped board SVG icons & zero duplicate IDs
+    const obRows = modList.querySelectorAll('.active-onboard-section .ob-active-row');
+    expect(obRows.length).toBeGreaterThanOrEqual(2);
+    obRows.forEach((row) => expect(row.textContent).not.toMatch(/\(via\s*\)/i));
+    const ledRow = Array.from(obRows).find((r) => r.getAttribute('data-ob-flash') === 'onboard_led')!;
+    expect(ledRow.querySelector('.ob-active-pin')?.textContent).toBe('S1-2 · ~D5');
+    const obCropSvgs = modList.querySelectorAll('.ob-active-icon svg.ob-active-crop-svg');
+    expect(obCropSvgs.length).toBe(obRows.length);
+    obCropSvgs.forEach((svg) => expect(svg.querySelectorAll('[id]').length).toBe(0));
+
+    // Tab badge counts external + onboard modules together
+    expect(Number(modList.querySelector('.wsub-btn[data-wsub="modules"] .wsub-pill')?.textContent)).toBe(2 + obRows.length);
+  });
+});
