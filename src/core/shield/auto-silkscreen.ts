@@ -4,6 +4,7 @@
 import type {
   BoardProfile,
   IntUm,
+  PlacedShieldPart,
   PointUm,
   ShieldBoardOutline,
   ShieldDocument,
@@ -16,6 +17,7 @@ import {
   shortenBoardPinLabel,
   shortenConnectorPinLabel
 } from './auto-silkscreen-text';
+import { footprintSilkBodyLocalUm, padToBodyEdgeUm } from './auto-silkscreen-body';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { getOutlineBoundsUm, getPartCourtyardBoundsUm, type RectBoundsUm } from './model';
@@ -49,6 +51,8 @@ const SILK_TO_PAD_CLEARANCE_UM = 150;
 const LABEL_TO_LABEL_GAP_UM = 100;
 const BOARD_EDGE_INSET_UM = 250;
 const PIN_LABEL_OFFSET_UM = 1900;
+/** Gap between a connector's own silkscreen body and its pin labels (#76). */
+const BODY_TO_PIN_LABEL_GAP_UM = 200;
 const COURTYARD_GAPS_UM: ReadonlyArray<IntUm> = [150, 300, 1000, 2000];
 const NO_LABEL_ROLES: ReadonlySet<string> = new Set(['mounting-hole', 'standoff', 'base-header']);
 const CONNECTOR_FP_RE = /^(?:PinHeader|PinSocket|Terminal_)/;
@@ -218,8 +222,8 @@ function normalRotationDeg(n: Vec): number {
   return a < 0 ? a + 360 : a;
 }
 
-/** Origin that puts the label's near edge `PIN_LABEL_OFFSET_UM` from the pad centre along `dir`, centred across it. */
-function pinOrigin(pad: ResolvedPad, dir: Vec, box: RectBoundsUm): Vec {
+/** Origin that puts the label's near edge `offsetUm` from the pad centre along `dir`, centred across it. */
+function pinOrigin(pad: ResolvedPad, dir: Vec, box: RectBoundsUm, offsetUm = PIN_LABEL_OFFSET_UM): Vec {
   const perp = { x: -dir.y, y: dir.x };
   const corners: ReadonlyArray<Vec> = [
     { x: box.minX, y: box.minY },
@@ -229,9 +233,29 @@ function pinOrigin(pad: ResolvedPad, dir: Vec, box: RectBoundsUm): Vec {
   ];
   const along = corners.map((c) => c.x * dir.x + c.y * dir.y);
   const across = corners.map((c) => c.x * perp.x + c.y * perp.y);
-  const shift = PIN_LABEL_OFFSET_UM - Math.min(...along);
+  const shift = offsetUm - Math.min(...along);
   const mid = (Math.min(...across) + Math.max(...across)) / 2;
   return { x: pad.xUm + dir.x * shift - perp.x * mid, y: pad.yUm + dir.y * shift - perp.y * mid };
+}
+
+/** Pin label offset along `dir`: 1.9 mm, or just past the part's own silkscreen body if that reaches further (#76). */
+function bodyAwareOffsetUm(part: PlacedShieldPart, body: RectBoundsUm | null, pad: ResolvedPad, dir: Vec): number {
+  const edgeUm = body ? padToBodyEdgeUm(part, body, pad, dir) : 0;
+  return edgeUm > 0 ? Math.max(PIN_LABEL_OFFSET_UM, edgeUm + BODY_TO_PIN_LABEL_GAP_UM) : PIN_LABEL_OFFSET_UM;
+}
+
+/**
+ * Connector pin label candidates (#76): just past the body along `dir`. If the body is shorter on the
+ * other side (90° header: housing and pins run one way), that side comes first, so the label stays
+ * next to its pad and is not covered by a mated plug; the far side is the fallback.
+ */
+function connectorPinCandidates(part: PlacedShieldPart, body: RectBoundsUm | null, pad: ResolvedPad, dir: Vec, box: RectBoundsUm): Vec[] {
+  const fwdUm = bodyAwareOffsetUm(part, body, pad, dir);
+  const main = pinOrigin(pad, dir, box, fwdUm);
+  if (fwdUm === PIN_LABEL_OFFSET_UM) return [main];
+  const back = { x: -dir.x, y: -dir.y };
+  const backUm = bodyAwareOffsetUm(part, body, pad, back);
+  return backUm < fwdUm ? [pinOrigin(pad, back, box, backUm), main] : [main];
 }
 
 function rowGeometry(pads: ReadonlyArray<ResolvedPad>, toward: PointUm): { normal: Vec; centroid: Vec } {
@@ -295,6 +319,9 @@ function placeConnectorPins(ctx: Ctx, doc: ShieldDocument, padsByPart: Map<strin
     const pads = (padsByPart.get(part.id) ?? []).filter((p) => p.kind !== 'npth');
     if (pads.length === 0) continue;
     const layer: AutoSilkscreenLayer = part.side === 'bottom' ? 'B.SilkS' : 'F.SilkS';
+    // #76: connector labels clear the part's own body; module sockets keep the 1.9 mm rule (inside their outline)
+    const fp = part.role === 'module-bridge' ? null : getFootprintDef(part.footprintId);
+    const body = fp ? footprintSilkBodyLocalUm(fp) : null;
     const { normal, centroid } = rowGeometry(pads, center);
     const rotationDeg = normalRotationDeg(normal);
     for (const pad of pads) {
@@ -303,7 +330,7 @@ function placeConnectorPins(ctx: Ctx, doc: ShieldDocument, padsByPart: Map<strin
       const away = normal.x * (pad.xUm - centroid.x) + normal.y * (pad.yUm - centroid.y);
       const dir = away < -50 ? { x: -normal.x, y: -normal.y } : normal;
       const shape = makeShape(text, 'pin', rotationDeg, part.side === 'bottom');
-      const p = tryPlace(ctx, layer, shape, [pinOrigin(pad, dir, shape.box)], part.id);
+      const p = tryPlace(ctx, layer, shape, connectorPinCandidates(part, body, pad, dir, shape.box), part.id);
       if (p) commit(ctx, `${part.id}:pin:${pad.padId}`, part.id, layer, shape, p);
     }
   }

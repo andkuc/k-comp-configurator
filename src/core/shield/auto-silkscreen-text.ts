@@ -50,14 +50,17 @@ export function shortenBoardPinLabel(pinId: string): string | null {
 /**
  * Picks and shortens the label of a connector or module pin: a meaningful pad name (`VCC`, `SDA`)
  * wins, otherwise the label of the pad's net (`I2C_SCL` → `SCL`, `+12V_LOAD` → `LOAD`).
+ * Bracket notes and the PWM tilde of board net labels go first (#77): `~D9 (PWM)` → `D9`,
+ * `GPIO17 (UART1 TX)` → `IO17`; a space separates words like `_` does: `POWER VIN` → `VIN`.
  */
 export function shortenConnectorPinLabel(padName: string, netLabel?: string): string | null {
   const name = padName.trim();
   const raw = name && !/^\d+$/.test(name) ? name : (netLabel ?? '').trim();
   if (!raw) return null;
-  let s = raw.replace(/^NET_/i, '').replace(/^(?:I2C|UART)_/i, '');
-  if (s.length > PIN_LABEL_MAX && s.includes('_')) {
-    const tail = s.slice(s.lastIndexOf('_') + 1);
+  let s = raw.replace(/\([^)]*\)?/g, ' ').replace(/\s+/g, ' ').trim().replace(/^~\s*/, '');
+  s = s.replace(/^NET_/i, '').replace(/^(?:I2C|UART)_/i, '');
+  if (s.length > PIN_LABEL_MAX && /[_ ]/.test(s)) {
+    const tail = s.slice(s.search(/[_ ][^_ ]*$/) + 1);
     if (tail) s = tail;
   }
   return shortenBoardPinLabel(s);

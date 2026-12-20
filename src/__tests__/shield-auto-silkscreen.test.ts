@@ -6,11 +6,9 @@ import { BOARDS } from '../boards';
 import { sanitizeShieldDocument } from '../core/shield-summary';
 import { state } from '../core/state';
 import {
-  ShieldCommandStack,
   autoSilkscreenLabelToGraphic,
   buildAutoSilkscreenLabels,
   buildVectorTextSegmentsWorld,
-  cmdAddPatternBundle,
   cmdPlacePart,
   cmdSetSilkscreenOptions,
   compactSilkValueLabel,
@@ -21,37 +19,21 @@ import {
   generateShieldKicadPcb,
   generateShieldPaperTemplateSvg,
   getAutoSilkscreenLabelBoundsUm,
-  instantiateCircuitPattern,
   measureVectorTextDescentUm,
-  pointInBoardUm,
-  resolveAllPads,
-  resolveEffectiveOutline,
   sanitizeSilkText,
   shortenBoardPinLabel,
   shortenConnectorPinLabel,
-  type AutoSilkscreenLabel,
-  type RectBoundsUm,
-  type ResolvedPad
+  type AutoSilkscreenLabel
 } from '../core/shield';
-import type { BoardProfile, ShieldDocument, ShieldSilkscreenOptions } from '../types';
+import type { ShieldDocument, ShieldSilkscreenOptions } from '../types';
 import { renderShieldCanvas2D } from '../workspaces/views/shield/canvas-renderer';
 import { bindShieldLayerPopoverEvents, renderShieldLayerPopoverHtml } from '../workspaces/views/shield/layer-popover';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
+import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
 
 const FORBIDDEN_RE = /\b(?:Arduino|SPI)\b/i;
 const tMock = (key: string): string => key;
-
-function buildKcompSample(): { board: BoardProfile; doc: ShieldDocument } {
-  const board = BOARDS['kcomp-v2'];
-  let doc = createShieldFromBoard(board);
-  const stack = new ShieldCommandStack();
-  const mos = instantiateCircuitPattern({ doc, board, patternId: 'nmos-lowside', label: 'fanCtrl', boardPinId: 'D10', originXUm: 25400, originYUm: 25400 });
-  doc = stack.execute(doc, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets));
-  const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'runLed', boardPinId: 'D8', originXUm: 45720, originYUm: 25400 });
-  doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
-  return { board, doc };
-}
 
 function freshStore(): ShieldSessionStore {
   state.shield = null;
@@ -64,10 +46,6 @@ function withOptions(doc: ShieldDocument, opts: ShieldSilkscreenOptions): Shield
   return cmdSetSilkscreenOptions(doc.silkscreenOptions, opts).apply(doc);
 }
 
-function texts(labels: ReadonlyArray<AutoSilkscreenLabel>, kind?: AutoSilkscreenLabel['kind']): string[] {
-  return labels.filter((l) => !kind || l.kind === kind).map((l) => l.text);
-}
-
 function segCount(labels: ReadonlyArray<AutoSilkscreenLabel>, layer: AutoSilkscreenLabel['layer']): number {
   return labels
     .filter((l) => l.layer === layer)
@@ -76,45 +54,6 @@ function segCount(labels: ReadonlyArray<AutoSilkscreenLabel>, layer: AutoSilkscr
 
 function d01(gerber: string): number {
   return (gerber.match(/D01\*/g) ?? []).length;
-}
-
-function overlaps(a: RectBoundsUm, b: RectBoundsUm): boolean {
-  return a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
-}
-
-function padAndDrillRects(p: ResolvedPad): RectBoundsUm[] {
-  const swap = ((p.rotationDeg % 180) + 180) % 180 === 90;
-  const hw = (p.shape === 'circle' ? Math.max(p.widthUm, p.heightUm) : swap ? p.heightUm : p.widthUm) / 2;
-  const hh = (p.shape === 'circle' ? Math.max(p.widthUm, p.heightUm) : swap ? p.widthUm : p.heightUm) / 2;
-  const hd = p.drillUm / 2;
-  return [
-    { minX: p.xUm - hw, minY: p.yUm - hh, maxX: p.xUm + hw, maxY: p.yUm + hh },
-    { minX: p.xUm - hd, minY: p.yUm - hd, maxX: p.xUm + hd, maxY: p.yUm + hd }
-  ];
-}
-
-function expectFabSafe(doc: ShieldDocument, labels: ReadonlyArray<AutoSilkscreenLabel>): void {
-  const outline = resolveEffectiveOutline(doc).outline;
-  const pads = resolveAllPads(doc);
-  const rects = labels.map(getAutoSilkscreenLabelBoundsUm);
-  labels.forEach((label, i) => {
-    const b = rects[i];
-    for (const [x, y] of [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]) {
-      expect(pointInBoardUm(x, y, outline), `${label.id} corner outside the board`).toBe(true);
-    }
-    for (const pad of pads) {
-      const onLayer = pad.kind !== 'smd' || pad.layers.includes(label.layer === 'F.SilkS' ? 'F.Cu' : 'B.Cu');
-      if (!onLayer) continue;
-      for (const r of padAndDrillRects(pad)) {
-        expect(overlaps(b, r), `${label.id} "${label.text}" overlaps pad ${pad.key}`).toBe(false);
-      }
-    }
-    rects.forEach((other, j) => {
-      if (j > i && labels[j].layer === label.layer) {
-        expect(overlaps(b, other), `${label.id} overlaps ${labels[j].id}`).toBe(false);
-      }
-    });
-  });
 }
 
 describe('#75 text rules & vector font', () => {
@@ -144,6 +83,14 @@ describe('#75 text rules & vector font', () => {
     expect(sanitizeSilkText('SPI Flash')).toBe('Flash');
     expect(compactSilkValueLabel('ABCDEF SPIN')).not.toMatch(FORBIDDEN_RE);
     expect(sanitizeSilkText('arduino Header')).toBe('Header');
+  });
+
+  it('#77: drops bracket notes and the PWM tilde of board net labels before shortening', () => {
+    const cases = [['~D9 (PWM)', 'D9'], ['~D10 (PWM)', 'D10'], ['~D3 (PWM/INT1)', 'D3'], ['GPIO17 (UART1 TX)', 'IO17'], ['~D9 (PWM', 'D9'], ['(PWM)', null], ['POWER VIN', 'VIN']] as const;
+    for (const [net, want] of cases) expect(shortenConnectorPinLabel('3', net), net).toBe(want);
+    expect(shortenConnectorPinLabel('~D10 (PWM)')).toBe('D10');
+    const vin = createShieldFromBoard(BOARDS['kcomp-v2']).nets.find((n) => n.id === 'NET_PWR_VIN');
+    expect(shortenConnectorPinLabel('1', vin?.label)).toBe('VIN'); // label "POWER VIN"
   });
 
   it('prints lowercase as typed, maps umlauts to lowercase and measures descenders', () => {
