@@ -1,6 +1,6 @@
 # K-Comp Configurator
 
-**Version `0.4.5`** — A browser-based interactive multi-board hardware configurator, pin-constraint solver, discrete-circuit & Shield PCB designer (with interactive 3D preview), C/C++ & MicroPython scaffold generator, USB serial monitor/plotter, and browser flasher for the **K-Comp** ecosystem (**K-Comp V2 / ATmega328P**, **ESP32-S3 DevKitC-1 N16R8**, and **TinyArcBuddy / ATtiny85**), built with **TypeScript, Vite, and Vitest**.
+**Version `0.5.0`** — A browser-based interactive multi-board hardware configurator, pin-constraint solver, discrete-circuit & Shield PCB designer (with interactive 3D preview), C/C++ & MicroPython scaffold generator, USB serial monitor/plotter, and browser flasher for the **K-Comp** ecosystem (**K-Comp V2 / ATmega328P**, **ESP32-S3 DevKitC-1 N16R8**, and **TinyArcBuddy / ATtiny85**), built with **TypeScript, Vite, and Vitest**.
 
 The web application runs **100% client-side** with zero required backend (hardware wiring, code generation, Shield PCB & 3D layout, Gerber/KiCad export, local `.hex`/`.bin`/`.py` browser flashing, Web Serial monitor, live plotter, and FFT all work directly in Chrome/Edge), plus an optional locally-built Docker compile server for 1-click **Verify** and **Build & Flash**.
 

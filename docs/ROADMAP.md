@@ -15,22 +15,26 @@ Every release remains independently usable, productive, and verified by `npm run
 
 ---
 
-## Current Milestone — `v0.4.6` (Consolidation, SSOT Hardening & Maintainability)
+## Completed — `v0.4.6` (Consolidation, SSOT Hardening & Maintainability)
 
-Goal: Polish real-world reliability (K-Comp V2 + ESP32-S3 + local Docker) and complete the 5-step SSOT & Board-Contract consolidation ([`docs/archive/ARCHITECTURE_TARGET.md`](./archive/ARCHITECTURE_TARGET.md), `#44`–`#48`) so maintenance stays effortless before starting major new workspaces.
+Goal reached: real-world reliability polish (K-Comp V2 + ESP32-S3 + local Docker) and the 5-step SSOT & Board-Contract consolidation ([`docs/archive/ARCHITECTURE_TARGET.md`](./archive/ARCHITECTURE_TARGET.md), `#44`–`#48`), so maintenance stays effortless for the new workspaces.
 
-1. **Real-Hardware QA & UX Fixes:** Systematic pass across K-Comp V2, ESP32-S3, Dark & Light Mode, EN/DE/SQ, serverless & Docker modes — track every finding in `docs/BACKLOG.md` and pair each fix with a regression test.
+1. **Real-Hardware QA & UX Fixes (`#33`–`#43`):** SSOT CSS typography scale, Project Menu & catalog "By Bus" fix, bottom-bar removal, I²C dash-dot wires & bus legend, passive board USB-Serial anchors, Light-Mode onboard dots, onboard peripherals in catalog & info modal, 7 board-aware base modules, unified 61/61 structured info pages, responsive catalog previews and the redesigned Modules tab — each paired with a regression test.
 2. **SSOT & Maintainability Consolidation (`#44`–`#48`):**
-   - Retire legacy `kcomp-manifest.json`, `manifest.ts`, and live GitHub scraper `docs-discovery.ts`; enforce automatic EN fallback for board/module/pack locales and SVG XSS checks (`#44`).
-   - Switch codegen to `DriverPack.codeTemplates` and migrate driver docs to the uniform 5-field structured model while keeping existing `k-comp-next` PDFs active during the transition (`#45`).
-   - Migrate hardware physics & didactic guides into modular `catalog/modules/<id>/` (`module.json` + `module.svg` + `guide.{en,de,sq}.md` with EN-first `sourceHash` sync, `#46`).
-   - Harden the declarative 1-folder `board-v1` contract (`src/boards/<id>/board.json`), decouple Core/UI/i18n/patterns, and auto-generate `server/compile-service/boards.json` + Docker `toolchains[]` (`#47`).
-   - Validate the full cross-repo workflow on **TinyArcBuddy** (`ATtiny85`, `USBasp`, 3 buttons + buzzer + 128×64 OLED) as a live litmus test and add `npm run verify:compile-smoke` (`#48`).
-3. **K-Comp v2 Production Promotion (once `k-comp-next` is finalized):** Point the `kcomp-avr-v2` sync source and the `kcomp-v2` `compile` pins at the stable `andkuc/k-comp` `v2.0.0` release; the Docker image follows via `boards.json` with no Docker edits (`#08`).
+   - Retired legacy `kcomp-manifest.json`, `manifest.ts` and the live GitHub scraper `docs-discovery.ts`; automatic EN fallback for board/module/pack locales and SVG XSS checks (`#44`).
+   - Codegen driven by `DriverPack.codeTemplates` and driver docs on the uniform 5-field structured model (`#45`).
+   - Hardware physics & didactic guides in modular `catalog/modules/<id>/` (`module.json` + `module.svg` + `guide.{en,de,sq}.md` with EN-first `sourceHash` sync, `#46`).
+   - Declarative 1-folder `board-v1` contract (`src/boards/<id>/board.json`), decoupled Core/UI/i18n/patterns, and auto-generated `server/compile-service/boards.json` + Docker `toolchains[]` (`#47`).
+   - Full cross-repo workflow validated on **TinyArcBuddy** (`ATtiny85`, `USBasp`) as a live litmus test, plus `npm run verify:compile-smoke` (`#48`).
+3. **Safety Net & PR-CI (`#52`):** pinned sync parity, PR-CI (`.github/workflows/ci.yml`), doc-drift linter, and tightened `check-boundaries.mjs` LOC ratchets.
+
+**Carried over (still open in [`docs/BACKLOG.md`](./BACKLOG.md)):**
+- **K-Comp v2 Production Promotion (`#08`, once `k-comp-next` is finalized):** point the `kcomp-avr-v2` sync source and the `kcomp-v2` `compile` pins at the stable `andkuc/k-comp` `v2.0.0` release; the Docker image follows via `boards.json` with no Docker edits.
+- End-to-end real-hardware verification (`#01`–`#03`) continues as ongoing QA.
 
 ---
 
-## Completed — `v0.5.0` (2-Layer Plug-In Shield PCB Editor & Manufacturing Pipeline)
+## Current Release — `v0.5.0` (2-Layer Plug-In Shield PCB Editor & Manufacturing Pipeline)
 
 - **Mechanically Verified Board Presets (`Pre-a` / `v0.5.0-a`):** Verified CAD header/hole/keep-out/3D-envelope specs on K-Comp V2 (`Compact Header Shield` keeping OLED/Joystick/USB/Buttons clear + `Full Cutout Shield`), ESP32-S3 DevKitC-1 (`Wing/Carrier Baseboard` with 2.4 GHz `ANTENNA_KEEPOUT`), and graceful non-shield handling on Tiny Arc Buddy; lazy-loaded Canvas 2D & 2.5D X-Ray Stack-Up workspace (`0 KB` Hardware Workbench overhead, enforced by `scripts/check-boundaries.mjs`), transactional Command-Pattern Undo/Redo, `UniformSpatialGrid`, and canonical `MechanicalAssemblyIR` (`kcomp-assembly/1`) 3D collision & enclosure-feature seam.
 - **Intent-First Circuit Patterns, Breadboard Bridge & Logical Signals (`v0.5.0-b`):** 6 physics-calculated Circuit Patterns (Status LED + E24, N-MOSFET Low-Side Power Stage, Scaled ADC Voltage Divider, Debounced Button, I²C Bus Tap, Protected Power Input) with 1-click Opt-In Explode; 1-click Breadboard-to-Shield module graduation (`socket-on-shield`, `cable-breakout`, `replace-with-discrete`); bidirectional `ShieldLogicalSignal` propagation into `ElectricalNetlist`, DIP/USB/pin rules, C++/MicroPython codegen, and Layer-0 `@KTEST` self-tests.
