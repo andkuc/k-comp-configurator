@@ -6,12 +6,14 @@ import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import {
   attachManualWaypoints,
   boardToMaster,
+  buildCircuitCurvedPathD,
   dragOrthoSegment,
   extractInteriorWaypoints,
   extractOrthoSegments,
   getBoardPinApproach,
   roundedOrthoPath,
-  simplifyOrthoPoints,
+  routeCircuitWire,
+  type BoundingBox,
   type Point2D,
   type RoutingEdge
 } from '../../core/routing';
@@ -35,6 +37,8 @@ export interface CircuitPinWorldRef {
   readonly x: number;
   readonly y: number;
   readonly exitDir: RoutingEdge;
+  /** World-space bounds of the (rotated) part card; wires never route through it. */
+  readonly bounds: BoundingBox;
 }
 
 export interface CircuitWireRenderCallbacks {
@@ -57,45 +61,6 @@ function netWireColor(netId: string, nodeIndex: number): string {
   if (netId === 'NET_I2C_SDA') return '#10b981';
   if (netId === 'NET_I2C_SCL') return '#eab308';
   return NODE_COLORS[nodeIndex % NODE_COLORS.length];
-}
-
-function stepOut(pt: Point2D, dir: RoutingEdge, dist: number): Point2D {
-  if (dir === 'left') return { x: pt.x - dist, y: pt.y };
-  if (dir === 'right') return { x: pt.x + dist, y: pt.y };
-  if (dir === 'top') return { x: pt.x, y: pt.y - dist };
-  return { x: pt.x, y: pt.y + dist };
-}
-
-function buildAutoManhattanPoints(
-  start: Point2D,
-  startDir: RoutingEdge,
-  end: Point2D,
-  endDir: RoutingEdge,
-  trackOffset = 0
-): Point2D[] {
-  const s1 = stepOut(start, startDir, 18 + trackOffset);
-  const e1 = stepOut(end, endDir, 18 + trackOffset);
-  const startHoriz = startDir === 'left' || startDir === 'right';
-  const endHoriz = endDir === 'left' || endDir === 'right';
-
-  let raw: Point2D[];
-  if (startHoriz && endHoriz) {
-    const midX = Math.round((s1.x + e1.x) / 2);
-    raw = [start, s1, { x: midX, y: s1.y }, { x: midX, y: e1.y }, e1, end];
-  } else if (!startHoriz && !endHoriz) {
-    const midY = Math.round((s1.y + e1.y) / 2);
-    raw = [start, s1, { x: s1.x, y: midY }, { x: e1.x, y: midY }, e1, end];
-  } else if (startHoriz) {
-    raw = [start, s1, { x: e1.x, y: s1.y }, e1, end];
-  } else {
-    raw = [start, s1, { x: s1.x, y: e1.y }, e1, end];
-  }
-  return simplifyOrthoPoints(raw);
-}
-
-function buildCurvedPathD(start: Point2D, end: Point2D): string {
-  const midX = Math.round((start.x + end.x) / 2);
-  return `M ${start.x} ${start.y} C ${midX} ${start.y}, ${midX} ${end.y}, ${end.x} ${end.y}`;
 }
 
 function resolveBoardPinForNet(netId: string, doc: CircuitDocument): string | null {
@@ -141,6 +106,7 @@ export function renderCircuitWiresLayer(
     readonly startDir: RoutingEdge;
     readonly end: Point2D;
     readonly endDir: RoutingEdge;
+    readonly obstacles: ReadonlyArray<BoundingBox>;
     readonly color: string;
     readonly dashed: boolean;
     readonly ownerPartId: string;
@@ -156,8 +122,10 @@ export function renderCircuitWiresLayer(
     const basePts =
       !isCurved && spec.savedWaypoints && spec.savedWaypoints.length > 0
         ? attachManualWaypoints(spec.start, spec.end, spec.savedWaypoints)
-        : buildAutoManhattanPoints(spec.start, spec.startDir, spec.end, spec.endDir, spec.trackOffset);
-    const pathD = isCurved ? buildCurvedPathD(spec.start, spec.end) : roundedOrthoPath(basePts, 7);
+        : routeCircuitWire(spec.start, spec.startDir, spec.end, spec.endDir, spec.obstacles, { stub: 18 + spec.trackOffset });
+    const pathD = isCurved
+      ? buildCircuitCurvedPathD(spec.start, spec.startDir, spec.end, spec.endDir)
+      : roundedOrthoPath(basePts, 7);
 
     const grp = document.createElementNS(SVG_NS, 'g');
     grp.setAttribute('class', `wire-net-group circuit-wire-group ${isSel ? 'is-selected' : ''}`);
@@ -390,6 +358,7 @@ export function renderCircuitWiresLayer(
           startDir: ref.exitDir,
           end: boardPt,
           endDir: approach,
+          obstacles: [ref.bounds],
           color: col,
           dashed: false,
           ownerPartId: ref.part.id,
@@ -422,6 +391,7 @@ export function renderCircuitWiresLayer(
           startDir: a.exitDir,
           end: { x: b.x, y: b.y },
           endDir: b.exitDir,
+          obstacles: a.part.id === b.part.id ? [a.bounds] : [a.bounds, b.bounds],
           color: col,
           dashed: true,
           ownerPartId: b.part.id,

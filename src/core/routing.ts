@@ -48,6 +48,13 @@ export {
   type DraggableOrthoSegment
 } from './routing/waypoints';
 export type { BreadboardHoleTarget, SmartWireJob } from './routing/corridors';
+export {
+  routeCircuitWire,
+  buildCircuitCurvedPathD,
+  segmentHitsBox,
+  stepOutFrom,
+  type CircuitRouteOptions
+} from './routing/circuit-route';
 
 function classifyCardSide(rb: BoundingBox, boardRect: BoundingBox): RoutingEdge {
   if (rb.maxX <= boardRect.minX) return 'left';

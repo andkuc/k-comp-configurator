@@ -3,7 +3,7 @@
 // Interactive SVG Canvas Layer (#circuitLayer & #circuitWiresLayer) with Module-Grade Pin Hover, Tooltips, Drag-to-Wire & Net Highlight
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import { getDiscretePartDef } from '../../core/circuit';
-import type { Point2D } from '../../core/routing';
+import { getRotatedBoxBounds, type Point2D } from '../../core/routing';
 import { escapeHtml, isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
@@ -98,6 +98,7 @@ export function renderCircuitWorkbenchLayer(
         ? { ...p, wireWaypoints: undefined }
         : p;
       const worldPins = getWorldCircuitPartPins(def, pos, p.rotation || 0, p.params);
+      const bounds = getRotatedBoxBounds({ x: pos.x, y: pos.y, w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, p.rotation || 0);
       for (const wp of worldPins) {
         const nid = p.pinNets[wp.pinId];
         if (!nid) continue;
@@ -106,7 +107,7 @@ export function renderCircuitWorkbenchLayer(
           list = [];
           map.set(nid, list);
         }
-        list.push({ part: effectivePart, pinId: wp.pinId, pinName: wp.pinName, x: wp.x, y: wp.y, exitDir: wp.exitDir });
+        list.push({ part: effectivePart, pinId: wp.pinId, pinName: wp.pinName, x: wp.x, y: wp.y, exitDir: wp.exitDir, bounds });
       }
     });
     return map;
