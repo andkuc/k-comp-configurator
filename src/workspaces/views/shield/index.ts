@@ -6,6 +6,13 @@ import { settingsStore } from '../../../store';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
 import { renderShieldCanvas2D } from './canvas-renderer';
+import {
+  bindShieldHeaderEvents,
+  bindShieldHudEvents,
+  bindShieldRailEvents,
+  bindShieldStatusBarEvents,
+  type ShieldChromeHost
+} from './chrome-events';
 import { createShieldCliHost } from './cli-host';
 import { createShieldCommandBarController } from './command-bar';
 import { runShieldExportAction, type ShieldExportAction } from './export-panel';
@@ -19,13 +26,7 @@ import {
   renderShieldPaletteHtml,
   renderUnsupportedShieldHtml
 } from './panels';
-import {
-  ShieldSessionStore,
-  type ShieldPhase,
-  type ShieldPopoverId,
-  type ShieldToolMode,
-  type ShieldViewMode
-} from './session-store';
+import { ShieldSessionStore } from './session-store';
 import { getShieldSkillCapabilities, meetsShieldSkill, type ShieldSkillCapabilities } from './skill-capabilities';
 import { renderShieldStackupView } from './stackup-view';
 import { getShieldToolDef, renderShieldToolRailHtml } from './tool-registry';
@@ -34,7 +35,7 @@ import {
   renderShieldHeaderHtml,
   renderShieldStatusBarHtml
 } from './toolbar-template';
-import type { Camera3DPreset, Shield3DViewerHandle } from './viewer3d/index';
+import { createShield3DHost } from './viewer3d-host';
 
 export function createShieldWorkspaceModule(): WorkspaceModule {
   const store = new ShieldSessionStore();
@@ -42,8 +43,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   let context: WorkspaceContext | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let slot3d: HTMLElement | null = null;
-  let viewer3d: Shield3DViewerHandle | null = null;
-  let loading3d = false;
   let resizeObs: ResizeObserver | null = null;
 
   const getCaps = (): ShieldSkillCapabilities => getShieldSkillCapabilities(settingsStore.getBasePreset());
@@ -82,50 +81,16 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         p.role !== 'testpoint'
     ).length;
 
-  const dispose3D = (): void => {
-    if (viewer3d) {
-      viewer3d.dispose();
-      viewer3d = null;
+  const viewer3dHost = createShield3DHost(store, {
+    getSlot: () => slot3d,
+    getContext: () => context,
+    isLightTheme,
+    renderLoadingHtml: (text) => `<div class="shield-3d-loading">${escapeHtml(text)}</div>`,
+    onFallback: () => {
+      refreshChrome();
+      drawCanvas();
     }
-    loading3d = false;
-  };
-
-  const ensure3DViewer = (): void => {
-    if (!slot3d || !context || !store.doc) return;
-    if (viewer3d) {
-      viewer3d.update(store, isLightTheme());
-      viewer3d.setExplode(store.explodeFactor);
-      viewer3d.resize();
-      return;
-    }
-    if (loading3d) return;
-    loading3d = true;
-    slot3d.innerHTML = `<div class="shield-3d-loading">${escapeHtml(context.t('shield.loading3d'))}</div>`;
-    void import('./viewer3d/index')
-      .then((mod) => {
-        loading3d = false;
-        if (!slot3d || !context || store.viewMode !== '3d') return;
-        const handle = mod.createShield3DViewer(slot3d);
-        if (!handle) {
-          store.viewMode = 'stackup';
-          store.statusMessage = context.t('shield.webglFallback');
-          refreshChrome();
-          drawCanvas();
-          return;
-        }
-        viewer3d = handle;
-        viewer3d.update(store, isLightTheme());
-        viewer3d.setExplode(store.explodeFactor);
-      })
-      .catch(() => {
-        loading3d = false;
-        if (!context) return;
-        store.viewMode = 'stackup';
-        store.statusMessage = context.t('shield.webglFallback');
-        refreshChrome();
-        drawCanvas();
-      });
-  };
+  });
 
   const drawCanvas = (): void => {
     if (!store.doc || !canvas) return;
@@ -137,7 +102,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       hintEl.textContent = is3d ? context.t('shield.view3dHint') : context.t('shield.shortcutBar');
     }
     if (is3d) {
-      ensure3DViewer();
+      viewer3dHost.ensure();
       return;
     }
     if (store.viewMode === 'stackup') {
@@ -200,7 +165,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
     if (hdrSlot) {
       hdrSlot.innerHTML = renderShieldHeaderHtml(store, derived, context.t);
-      bindHeaderEvents(hdrSlot, derived);
+      bindShieldHeaderEvents(hdrSlot, derived, chromeHost);
     }
     if (optSlot) {
       optSlot.innerHTML = renderShieldOptionsBarHtml(store, derived, caps, context.t);
@@ -227,11 +192,11 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         caps,
         t: context.t
       });
-      bindRailEvents(railSlot, derived);
+      bindShieldRailEvents(railSlot, derived, chromeHost);
     }
     if (hudSlot) {
       hudSlot.innerHTML = renderCanvasHudHtml(store, context.t);
-      bindHudEvents(hudSlot, derived);
+      bindShieldHudEvents(hudSlot, derived, chromeHost);
     }
     if (popSlot) {
       popSlot.innerHTML =
@@ -253,7 +218,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       stSlot.innerHTML = renderShieldStatusBarHtml(store, caps, context.t, cliOpen);
       const curEl = stSlot.querySelector<HTMLElement>('[data-shield-cursor]');
       if (curEl && prevCursor !== '—') curEl.textContent = prevCursor;
-      bindStatusBarEvents(stSlot, derived);
+      bindShieldStatusBarEvents(stSlot, derived, chromeHost);
     }
     syncBomLayout();
     syncStatusBar();
@@ -270,6 +235,22 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     refreshChrome(derived);
     bindPanelEvents(derived);
     drawCanvas();
+  };
+
+  const chromeHost: ShieldChromeHost = {
+    store,
+    cliBar,
+    getCaps,
+    getHost: () => host,
+    getCanvasSize: () => (canvas ? { width: canvas.clientWidth || 800, height: canvas.clientHeight || 520 } : null),
+    getViewer3d: () => viewer3dHost.get(),
+    refreshChrome: (derived) => refreshChrome(derived),
+    refreshPanels: (derived) => refreshPanels(derived),
+    drawCanvas: () => drawCanvas(),
+    toggleViewFromBelow: () => toggleViewFromBelow(),
+    returnToHardware: () => {
+      void context?.switchWorkspace('hardware');
+    }
   };
 
   const interaction = createShieldInteractionController(store, {
@@ -308,7 +289,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
   function renderFull(derived: DerivedWorkspace, fitAfter = false): void {
     if (!host || !context) return;
-    dispose3D();
+    viewer3dHost.dispose();
     const { t } = context;
     const caps = getCaps();
     store.hydrateForBoard(derived.board);
@@ -357,115 +338,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     }
   }
 
-  function bindHeaderEvents(slot: HTMLElement, derived: DerivedWorkspace): void {
-    slot.querySelectorAll<HTMLElement>('[data-shield-phase]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const ph = btn.dataset.shieldPhase as ShieldPhase | undefined;
-        if (!ph) return;
-        store.setPhase(ph);
-        refreshPanels(derived);
-      });
-    });
-    slot.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const a = btn.dataset.act;
-        if (a === 'undo') store.undo();
-        else if (a === 'redo') store.redo();
-        refreshPanels(derived);
-      });
-    });
-    slot.querySelectorAll<HTMLElement>('[data-ws-return]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        void context?.switchWorkspace('hardware');
-      });
-    });
-  }
-
-  function bindRailEvents(slot: HTMLElement, derived: DerivedWorkspace): void {
-    slot.querySelector<HTMLElement>('[data-toggle-bom]')?.addEventListener('click', () => {
-      store.bomPanelOpen = !store.bomPanelOpen;
-      refreshChrome(derived);
-      drawCanvas();
-    });
-    slot.querySelectorAll<HTMLElement>('[data-tool-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mode = btn.dataset.toolMode as ShieldToolMode | undefined;
-        if (!mode) return;
-        store.setToolMode(mode);
-        store.viewMode = '2d';
-        refreshChrome(derived);
-        drawCanvas();
-      });
-    });
-  }
-
-  function bindStatusBarEvents(slot: HTMLElement, derived: DerivedWorkspace): void {
-    slot.querySelectorAll<HTMLElement>('[data-toggle-popover]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const which = btn.dataset.togglePopover as Exclude<ShieldPopoverId, 'none'> | undefined;
-        if (!which) return;
-        store.togglePopover(which);
-        refreshChrome(derived);
-      });
-    });
-    slot.querySelector<HTMLElement>('[data-toggle-cli]')?.addEventListener('click', () => {
-      const nowOpen = cliBar.toggle(getCaps());
-      refreshChrome(derived);
-      if (nowOpen) cliBar.focus(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps());
-      drawCanvas();
-    });
-  }
-
-  function bindHudEvents(slot: HTMLElement, derived: DerivedWorkspace): void {
-    slot.querySelectorAll<HTMLElement>('[data-view-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const next = btn.dataset.viewMode as ShieldViewMode | undefined;
-        store.viewMode = next === '3d' || next === 'stackup' ? next : '2d';
-        refreshChrome(derived);
-        drawCanvas();
-      });
-    });
-    slot.querySelectorAll<HTMLElement>('[data-canvas-style]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        store.canvasStyle = btn.dataset.canvasStyle === 'preview' ? 'preview' : 'cad';
-        refreshChrome(derived);
-        drawCanvas();
-      });
-    });
-    slot.querySelector<HTMLElement>('[data-stackup-axis]')?.addEventListener('click', () => {
-      store.stackupAxis = store.stackupAxis === 'front' ? 'side' : 'front';
-      refreshChrome(derived);
-      drawCanvas();
-    });
-    slot.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!canvas) return;
-        const a = btn.dataset.act;
-        if (a === 'zoom-in') store.zoomBy(1.22, canvas.clientWidth || 800, canvas.clientHeight || 520);
-        else if (a === 'zoom-out') store.zoomBy(1 / 1.22, canvas.clientWidth || 800, canvas.clientHeight || 520);
-        else if (a === 'fit') store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520);
-        else if (a === 'view-below') return toggleViewFromBelow();
-        drawCanvas();
-      });
-    });
-    slot.querySelectorAll<HTMLElement>('[data-cam3d]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const preset = btn.dataset.cam3d as Camera3DPreset | undefined;
-        if (preset) viewer3d?.setCameraPreset(preset);
-      });
-    });
-    slot.querySelector<HTMLInputElement>('[data-shield-explode]')?.addEventListener('input', (ev) => {
-      const val = Number((ev.currentTarget as HTMLInputElement).value) || 0;
-      store.explodeFactor = Math.max(0, Math.min(1, val / 100));
-      viewer3d?.setExplode(store.explodeFactor);
-    });
-    slot.querySelectorAll<HTMLElement>('[data-ws-return]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        void context?.switchWorkspace('hardware');
-      });
-    });
-  }
-
   function bindPanelEvents(derived: DerivedWorkspace): void {
     if (!host) return;
     bindShieldPanelEvents(host, store, {
@@ -510,7 +382,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       }
       interaction.resetTransient();
       cliBar.reset();
-      dispose3D();
+      viewer3dHost.dispose();
       store.dispose();
       canvas = null;
       slot3d = null;
