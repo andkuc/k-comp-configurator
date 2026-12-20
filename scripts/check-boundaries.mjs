@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Zero-Dependency Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free & LOC-Ratchet Verification Script
+// Zero-Dependency Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free, LOC & Rule-Based Ratchet Verification Script
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { evaluateRatchets } from './boundary-rules.mjs';
 
 const ROOT = process.cwd();
 const SRC_DIR = resolve(ROOT, 'src');
@@ -102,6 +103,7 @@ const errors = [];
 const softWarnings = [];
 const tightenHints = [];
 const graph = new Map();
+const ratchetRecords = [];
 const seenRuntimeFiles = new Set();
 
 if (!globalStrictEnabled) {
@@ -215,10 +217,16 @@ for (const file of files) {
   }
   if (layer !== 'test') {
     graph.set(rel, targets);
+    ratchetRecords.push({ rel, layer, code: stripComments(code), targets });
   }
 }
 
-// 7. Acyclic Module Graph (DAG) check across non-test runtime modules
+// 7. Rule-based ratchets: [STATE-RATCHET], [LAYER] core ↛ store, [HEADLESS+] (baselines in scripts/boundary-rules.mjs)
+const ratchets = evaluateRatchets(ratchetRecords);
+errors.push(...ratchets.errors);
+tightenHints.push(...ratchets.hints);
+
+// 8. Acyclic Module Graph (DAG) check across non-test runtime modules
 const stateMap = new Map(); // 0=unvisited, 1=visiting, 2=done
 const stack = [];
 function dfs(node) {
@@ -251,7 +259,7 @@ if (errors.length > 0) {
 
 const strictCount = seenRuntimeFiles.size - LEGACY_NON_STRICT_FILES.size;
 console.log(
-  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK).`
+  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK, core/state importers ${ratchets.stateImporterCount}).`
 );
 if (softWarnings.length > 0) {
   console.log(`Soft LOC advisories (${softWarnings.length} file(s) in ${SOFT_LOC_LIMIT + 1}-${HARD_LOC_LIMIT} lines):`);
