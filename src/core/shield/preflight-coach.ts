@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Didactic Pre-Flight Coach Orchestrator (Combines ERC, DRC, IPC-2221, Ratsnest, Copper Pours & 3D Assembly)
+// Didactic Pre-Flight Coach Orchestrator (Combines ERC, DRC, IPC-2221, Ratsnest, Copper Pours, 3D Assembly & Silkscreen Hints)
 import type { BoardProfile, FabProfileId, MechanicalAssemblyIR, ShieldDocument } from '../../types';
 import { buildMechanicalAssemblyIR } from './assembly-ir';
 import { computeShieldCopperPours, type ComputedCopperPourReport } from './copper-pour';
 import { analyzeIpc2221Traces, type Ipc2221Report } from './drc/ipc2221';
 import { runShieldDrc } from './drc/drc';
 import { runShieldErc } from './drc/erc';
+import { checkAutoSilkscreenOmissions } from './drc/silkscreen';
 import type { ShieldDiagnosticIssue } from './drc/types';
 import { computeShieldConnectivity, type ConnectivityReport } from './routing/connectivity';
 
@@ -67,7 +68,10 @@ export function runShieldPreflightCheck(
     info: 2
   };
 
-  const issues = [...ercIssues, ...drcIssues, ...ipc2221.issues, ...mechIssues].sort(
+  // #79: labels omitted for space are `info` hints only, so they never change the export status
+  const silkIssues = checkAutoSilkscreenOmissions(doc, board);
+
+  const issues = [...ercIssues, ...drcIssues, ...ipc2221.issues, ...mechIssues, ...silkIssues].sort(
     (a, b) => severityOrder[a.severity] - severityOrder[b.severity]
   );
 

@@ -5,7 +5,7 @@ import type { CopperLayerId, IntUm } from '../../../types';
 
 export type ShieldIssueSeverity = 'error' | 'warning' | 'info';
 
-export type ShieldIssueCategory = 'erc' | 'drc' | 'ipc2221' | 'connectivity' | 'mechanics';
+export type ShieldIssueCategory = 'erc' | 'drc' | 'ipc2221' | 'connectivity' | 'mechanics' | 'silkscreen';
 
 export type ShieldCoachQuickFix =
   | {

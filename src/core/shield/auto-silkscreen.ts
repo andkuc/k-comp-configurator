@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure DOM-Free Automatic Silkscreen Labels (#75): RefDes, Compact Values & Pinout, Collision-Free and Inside the Board
+// Pure DOM-Free Automatic Silkscreen Labels (#75): RefDes, Compact Values & Pinout, Collision-Free and Inside the Board (+ Omissions, #79)
 import type {
   BoardProfile,
   IntUm,
-  PlacedShieldPart,
   PointUm,
   ShieldBoardOutline,
   ShieldDocument,
@@ -17,7 +16,8 @@ import {
   shortenBoardPinLabel,
   shortenConnectorPinLabel
 } from './auto-silkscreen-text';
-import { footprintSilkBodyLocalUm, padToBodyEdgeUm } from './auto-silkscreen-body';
+import { footprintSilkBodyLocalUm } from './auto-silkscreen-body';
+import { connectorPinCandidates, normalRotationDeg, pinOrigin, rowGeometry, type Vec } from './auto-silkscreen-pins';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { getOutlineBoundsUm, getPartCourtyardBoundsUm, type RectBoundsUm } from './model';
@@ -42,6 +42,19 @@ export interface AutoSilkscreenLabel {
   readonly mirror: boolean;
 }
 
+/** A label the generator found no free spot for (pads, other labels, board edge); reported by the pre-flight (#79). */
+export interface AutoSilkscreenOmission {
+  readonly id: string;
+  readonly partId: string;
+  readonly kind: AutoSilkscreenLabelKind;
+  readonly text: string;
+}
+
+export interface AutoSilkscreenLayout {
+  readonly labels: ReadonlyArray<AutoSilkscreenLabel>;
+  readonly omitted: ReadonlyArray<AutoSilkscreenOmission>;
+}
+
 const LABEL_SIZES: Readonly<Record<AutoSilkscreenLabelKind, { readonly heightUm: IntUm; readonly strokeUm: IntUm }>> = {
   refdes: { heightUm: 950, strokeUm: 150 },
   value: { heightUm: 850, strokeUm: 150 },
@@ -50,15 +63,10 @@ const LABEL_SIZES: Readonly<Record<AutoSilkscreenLabelKind, { readonly heightUm:
 const SILK_TO_PAD_CLEARANCE_UM = 150;
 const LABEL_TO_LABEL_GAP_UM = 100;
 const BOARD_EDGE_INSET_UM = 250;
-const PIN_LABEL_OFFSET_UM = 1900;
-/** Gap between a connector's own silkscreen body and its pin labels (#76). */
-const BODY_TO_PIN_LABEL_GAP_UM = 200;
 const COURTYARD_GAPS_UM: ReadonlyArray<IntUm> = [150, 300, 1000, 2000];
 const NO_LABEL_ROLES: ReadonlySet<string> = new Set(['mounting-hole', 'standoff', 'base-header']);
-const CONNECTOR_FP_RE = /^(?:PinHeader|PinSocket|Terminal_)/;
 
 type Side = 'N' | 'S' | 'E' | 'W';
-interface Vec { readonly x: number; readonly y: number }
 interface Shape {
   readonly text: string;
   readonly kind: AutoSilkscreenLabelKind;
@@ -74,6 +82,7 @@ interface Ctx {
   readonly hard: Record<AutoSilkscreenLayer, RectBoundsUm[]>;
   readonly soft: Record<AutoSilkscreenLayer, Array<{ readonly partId: string; readonly rect: RectBoundsUm }>>;
   readonly out: AutoSilkscreenLabel[];
+  readonly omitted: AutoSilkscreenOmission[];
 }
 
 function overlaps(a: RectBoundsUm, b: RectBoundsUm): boolean {
@@ -213,69 +222,20 @@ function commit(ctx: Ctx, id: string, partId: string, layer: AutoSilkscreenLayer
   });
 }
 
-/** Text direction along a header normal, normalised to (-90°, 90°] so labels never read upside down. */
-function normalRotationDeg(n: Vec): number {
-  let a = (Math.atan2(n.y, n.x) * 180) / Math.PI;
-  while (a <= -90) a += 180;
-  while (a > 90) a -= 180;
-  a = Math.round(a * 1000) / 1000 + 0; // `+ 0` turns -0 into 0
-  return a < 0 ? a + 360 : a;
-}
-
-/** Origin that puts the label's near edge `offsetUm` from the pad centre along `dir`, centred across it. */
-function pinOrigin(pad: ResolvedPad, dir: Vec, box: RectBoundsUm, offsetUm = PIN_LABEL_OFFSET_UM): Vec {
-  const perp = { x: -dir.y, y: dir.x };
-  const corners: ReadonlyArray<Vec> = [
-    { x: box.minX, y: box.minY },
-    { x: box.maxX, y: box.minY },
-    { x: box.maxX, y: box.maxY },
-    { x: box.minX, y: box.maxY }
-  ];
-  const along = corners.map((c) => c.x * dir.x + c.y * dir.y);
-  const across = corners.map((c) => c.x * perp.x + c.y * perp.y);
-  const shift = offsetUm - Math.min(...along);
-  const mid = (Math.min(...across) + Math.max(...across)) / 2;
-  return { x: pad.xUm + dir.x * shift - perp.x * mid, y: pad.yUm + dir.y * shift - perp.y * mid };
-}
-
-/** Pin label offset along `dir`: 1.9 mm, or just past the part's own silkscreen body if that reaches further (#76). */
-function bodyAwareOffsetUm(part: PlacedShieldPart, body: RectBoundsUm | null, pad: ResolvedPad, dir: Vec): number {
-  const edgeUm = body ? padToBodyEdgeUm(part, body, pad, dir) : 0;
-  return edgeUm > 0 ? Math.max(PIN_LABEL_OFFSET_UM, edgeUm + BODY_TO_PIN_LABEL_GAP_UM) : PIN_LABEL_OFFSET_UM;
-}
-
-/**
- * Connector pin label candidates (#76): just past the body along `dir`. If the body is shorter on the
- * other side (90° header: housing and pins run one way), that side comes first, so the label stays
- * next to its pad and is not covered by a mated plug; the far side is the fallback.
- */
-function connectorPinCandidates(part: PlacedShieldPart, body: RectBoundsUm | null, pad: ResolvedPad, dir: Vec, box: RectBoundsUm): Vec[] {
-  const fwdUm = bodyAwareOffsetUm(part, body, pad, dir);
-  const main = pinOrigin(pad, dir, box, fwdUm);
-  if (fwdUm === PIN_LABEL_OFFSET_UM) return [main];
-  const back = { x: -dir.x, y: -dir.y };
-  const backUm = bodyAwareOffsetUm(part, body, pad, back);
-  return backUm < fwdUm ? [pinOrigin(pad, back, box, backUm), main] : [main];
-}
-
-function rowGeometry(pads: ReadonlyArray<ResolvedPad>, toward: PointUm): { normal: Vec; centroid: Vec } {
-  const centroid = {
-    x: pads.reduce((s, p) => s + p.xUm, 0) / pads.length,
-    y: pads.reduce((s, p) => s + p.yUm, 0) / pads.length
-  };
-  let far = pads[0];
-  let best = 0;
-  for (const p of pads) {
-    const d = Math.hypot(p.xUm - pads[0].xUm, p.yUm - pads[0].yUm);
-    if (d > best) {
-      best = d;
-      far = p;
-    }
-  }
-  const axis = best > 0 ? { x: (far.xUm - pads[0].xUm) / best, y: (far.yUm - pads[0].yUm) / best } : { x: 1, y: 0 };
-  let normal = { x: -axis.y, y: axis.x };
-  if (normal.x * (toward.xUm - centroid.x) + normal.y * (toward.yUm - centroid.y) < 0) normal = { x: -normal.x, y: -normal.y };
-  return { normal, centroid };
+/** `tryPlace` + `commit`; a label without a fitting candidate is recorded as omitted (#79). */
+function place(
+  ctx: Ctx,
+  id: string,
+  partId: string,
+  layer: AutoSilkscreenLayer,
+  shape: Shape,
+  candidates: ReadonlyArray<Vec>,
+  ownPartId: string | null
+): Placement | null {
+  const p = tryPlace(ctx, layer, shape, candidates, ownPartId);
+  if (p) commit(ctx, id, partId, layer, shape, p);
+  else ctx.omitted.push({ id, partId, kind: shape.kind, text: shape.text });
+  return p;
 }
 
 function sideOrigin(cb: RectBoundsUm, side: Side, gap: number, box: RectBoundsUm): Vec {
@@ -305,8 +265,7 @@ function placeBaseHeaderPins(ctx: Ctx, doc: ShieldDocument, board: BoardProfile,
       const shape = makeShape(text, 'pin', rotationDeg, false);
       const opposite = { x: -normal.x, y: -normal.y };
       const candidates = [pinOrigin(pad, normal, shape.box), pinOrigin(pad, opposite, shape.box)];
-      const p = tryPlace(ctx, 'F.SilkS', shape, candidates, part.id);
-      if (p) commit(ctx, `${part.id}:pin:${pad.padId}`, part.id, 'F.SilkS', shape, p);
+      place(ctx, `${part.id}:pin:${pad.padId}`, part.id, 'F.SilkS', shape, candidates, part.id);
     }
   }
 }
@@ -315,13 +274,14 @@ function placeConnectorPins(ctx: Ctx, doc: ShieldDocument, padsByPart: Map<strin
   const netLabels = new Map(doc.nets.map((n) => [n.id, n.label || n.id]));
   for (const part of doc.parts) {
     if (part.role === 'base-header') continue;
-    if (part.role !== 'module-bridge' && !CONNECTOR_FP_RE.test(part.footprintId)) continue;
+    // #78: every connector by its electrical model (jumpers and test points are not), plus every module bridge
+    const fp = getFootprintDef(part.footprintId);
+    if (part.role !== 'module-bridge' && fp?.electrical.modelKind !== 'connector') continue;
     const pads = (padsByPart.get(part.id) ?? []).filter((p) => p.kind !== 'npth');
     if (pads.length === 0) continue;
     const layer: AutoSilkscreenLayer = part.side === 'bottom' ? 'B.SilkS' : 'F.SilkS';
     // #76: connector labels clear the part's own body; module sockets keep the 1.9 mm rule (inside their outline)
-    const fp = part.role === 'module-bridge' ? null : getFootprintDef(part.footprintId);
-    const body = fp ? footprintSilkBodyLocalUm(fp) : null;
+    const body = fp && part.role !== 'module-bridge' ? footprintSilkBodyLocalUm(fp) : null;
     const { normal, centroid } = rowGeometry(pads, center);
     const rotationDeg = normalRotationDeg(normal);
     for (const pad of pads) {
@@ -330,8 +290,7 @@ function placeConnectorPins(ctx: Ctx, doc: ShieldDocument, padsByPart: Map<strin
       const away = normal.x * (pad.xUm - centroid.x) + normal.y * (pad.yUm - centroid.y);
       const dir = away < -50 ? { x: -normal.x, y: -normal.y } : normal;
       const shape = makeShape(text, 'pin', rotationDeg, part.side === 'bottom');
-      const p = tryPlace(ctx, layer, shape, connectorPinCandidates(part, body, pad, dir, shape.box), part.id);
-      if (p) commit(ctx, `${part.id}:pin:${pad.padId}`, part.id, layer, shape, p);
+      place(ctx, `${part.id}:pin:${pad.padId}`, part.id, layer, shape, connectorPinCandidates(part, body, pad, dir, shape.box), part.id);
     }
   }
 }
@@ -350,11 +309,10 @@ function placeNamesAndValues(ctx: Ctx, doc: ShieldDocument): void {
     let refRect: RectBoundsUm | null = null;
     if (ref) {
       const shape = makeShape(ref, 'refdes', 0, mirror);
-      const p = tryPlace(ctx, layer, shape, ringCandidates(cb, allSides, COURTYARD_GAPS_UM, shape.box), null);
+      const p = place(ctx, `${part.id}:refdes`, part.id, layer, shape, ringCandidates(cb, allSides, COURTYARD_GAPS_UM, shape.box), null);
       if (p) {
         refSide = allSides[p.index % allSides.length];
         refRect = p.rect;
-        commit(ctx, `${part.id}:refdes`, part.id, layer, shape, p);
       }
     }
     const value = compactSilkValueLabel(part.valueLabel);
@@ -369,12 +327,11 @@ function placeNamesAndValues(ctx: Ctx, doc: ShieldDocument): void {
       });
     }
     cands.push(...ringCandidates(cb, sides, COURTYARD_GAPS_UM.slice(1), shape.box));
-    const p = tryPlace(ctx, layer, shape, cands, null);
-    if (p) commit(ctx, `${part.id}:value`, part.id, layer, shape, p);
+    place(ctx, `${part.id}:value`, part.id, layer, shape, cands, null);
   }
 }
 
-function placeAllLabels(doc: ShieldDocument, board: BoardProfile): AutoSilkscreenLabel[] {
+function placeAllLabels(doc: ShieldDocument, board: BoardProfile): Ctx {
   const outline = resolveEffectiveOutline(doc).outline;
   const ob = getOutlineBoundsUm(outline.polygon);
   const center: PointUm = { xUm: Math.round((ob.minX + ob.maxX) / 2), yUm: Math.round((ob.minY + ob.maxY) / 2) };
@@ -383,7 +340,8 @@ function placeAllLabels(doc: ShieldDocument, board: BoardProfile): AutoSilkscree
     outlineVerts: [...outline.polygon, ...outline.cutouts.flatMap((c) => c.polygon)],
     hard: { 'F.SilkS': [], 'B.SilkS': [] },
     soft: { 'F.SilkS': [], 'B.SilkS': [] },
-    out: []
+    out: [],
+    omitted: []
   };
 
   const pads = resolveAllPads(doc);
@@ -411,7 +369,16 @@ function placeAllLabels(doc: ShieldDocument, board: BoardProfile): AutoSilkscree
   placeBaseHeaderPins(ctx, doc, board, padsByPart, center);
   placeConnectorPins(ctx, doc, padsByPart, center);
   placeNamesAndValues(ctx, doc);
-  return ctx.out;
+  return ctx;
+}
+
+/** Placed and omitted labels, both filtered by `doc.silkscreenOptions` (a kind switched off is neither printed nor reported). */
+function buildLayout(doc: ShieldDocument, board: BoardProfile): { labels: AutoSilkscreenLabel[]; omitted: AutoSilkscreenOmission[] } {
+  const opts = resolveSilkscreenOptions(doc);
+  const shown = (kind: AutoSilkscreenLabelKind): boolean =>
+    kind === 'pin' ? opts.showPinLabels : kind === 'refdes' ? opts.showNames : opts.showValues;
+  const ctx = placeAllLabels(doc, board);
+  return { labels: ctx.out.filter((l) => shown(l.kind)), omitted: ctx.omitted.filter((o) => shown(o.kind)) };
 }
 
 /**
@@ -420,19 +387,21 @@ function placeAllLabels(doc: ShieldDocument, board: BoardProfile): AutoSilkscree
  * moves the others. Placement order: base-header pins, connector/module pins, RefDes + value.
  */
 export function buildAutoSilkscreenLabels(doc: ShieldDocument, board: BoardProfile): AutoSilkscreenLabel[] {
-  const opts = resolveSilkscreenOptions(doc);
-  return placeAllLabels(doc, board).filter((l) =>
-    l.kind === 'pin' ? opts.showPinLabels : l.kind === 'refdes' ? opts.showNames : opts.showValues
-  );
+  return buildLayout(doc, board).labels;
 }
 
-const LABEL_CACHE = new WeakMap<ShieldDocument, { readonly board: BoardProfile; readonly labels: ReadonlyArray<AutoSilkscreenLabel> }>();
+const LAYOUT_CACHE = new WeakMap<ShieldDocument, { readonly board: BoardProfile; readonly layout: AutoSilkscreenLayout }>();
 
-/** Memoised `buildAutoSilkscreenLabels` (one computation per immutable document version and board). */
+/** Memoised placed + omitted labels (one computation per immutable document version and board). */
+export function getAutoSilkscreenLayout(doc: ShieldDocument, board: BoardProfile): AutoSilkscreenLayout {
+  const hit = LAYOUT_CACHE.get(doc);
+  if (hit && hit.board === board) return hit.layout;
+  const layout = buildLayout(doc, board);
+  LAYOUT_CACHE.set(doc, { board, layout });
+  return layout;
+}
+
+/** Memoised `buildAutoSilkscreenLabels`. */
 export function getAutoSilkscreenLabels(doc: ShieldDocument, board: BoardProfile): ReadonlyArray<AutoSilkscreenLabel> {
-  const hit = LABEL_CACHE.get(doc);
-  if (hit && hit.board === board) return hit.labels;
-  const labels = buildAutoSilkscreenLabels(doc, board);
-  LABEL_CACHE.set(doc, { board, labels });
-  return labels;
+  return getAutoSilkscreenLayout(doc, board).labels;
 }

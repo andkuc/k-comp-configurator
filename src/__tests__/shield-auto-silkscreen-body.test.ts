@@ -1,17 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #76 Connector Pin Labels Outside the Part Body: Screw Terminals, 90° Headers, Unchanged Headers & Module Sockets
+// #78 Pin Labels for Every Connector Footprint (I2C Socket), None for Wire Jumpers & Test Points
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { CATALOG } from '../catalog';
 import {
   buildAutoSilkscreenLabels,
+  buildJumperFootprintId,
   buildModuleGraduationCommand,
+  cmdAddPatternBundle,
   cmdPlacePart,
   createPlacedPart,
   createShieldFromBoard,
   getAutoSilkscreenLabelBoundsUm,
   getFootprintDef,
+  instantiateCircuitPattern,
   resolveAllPads,
   transformLocalToWorldUm,
   type AutoSilkscreenLabel,
@@ -20,6 +24,29 @@ import {
 } from '../core/shield';
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../types';
 import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
+
+/** World bounds of the part's silkscreen body rectangle, stroke included (parts at 90° steps). */
+function silkBodyWorld(part: PlacedShieldPart): RectBoundsUm {
+  const r = getFootprintDef(part.footprintId)!.silkscreen[0];
+  if (r.kind !== 'rect') throw new Error(`${part.footprintId}: expected a rect body`);
+  const hs = (r.widthStrokeUm ?? 150) / 2;
+  const a = transformLocalToWorldUm(r.xUm - hs, r.yUm - hs, part);
+  const b = transformLocalToWorldUm(r.xUm + r.widthUm + hs, r.yUm + r.heightUm + hs, part);
+  return { minX: Math.min(a.xUm, b.xUm), minY: Math.min(a.yUm, b.yUm), maxX: Math.max(a.xUm, b.xUm), maxY: Math.max(a.yUm, b.yUm) };
+}
+
+/** Signed gap between two rectangles (> 0: apart). */
+function rectGapUm(a: RectBoundsUm, b: RectBoundsUm): number {
+  return Math.max(b.minX - a.maxX, a.minX - b.maxX, b.minY - a.maxY, a.minY - b.maxY);
+}
+
+/** Distance from the label's own pad centre to the label's near edge. */
+function padGapUm(label: AutoSilkscreenLabel, pads: ReadonlyArray<ResolvedPad>): number {
+  const padId = label.id.slice(label.id.lastIndexOf(':') + 1);
+  const pad = pads.find((p) => p.partId === label.partId && p.padId === padId)!;
+  const pt = { minX: pad.xUm, minY: pad.yUm, maxX: pad.xUm, maxY: pad.yUm };
+  return rectGapUm(getAutoSilkscreenLabelBoundsUm(label), pt);
+}
 
 describe('#76 connector pin labels outside the part body', () => {
   /** Sample plus a rotated 3P terminal, a mirrored bottom terminal, a vertical pin header and a BMP280 module socket. */
@@ -38,29 +65,6 @@ describe('#76 connector pin labels outside the part body', () => {
     const inst = { instanceId: 'bmp', compId: 'bmp280', i2cHeader: null, pinMap: { VCC: 'PWR_5V', GND: 'PWR_GND1', SCL: 'TOP_SCL', SDA: 'TOP_SDA' }, customPos: null, rotation: 0 };
     doc = buildModuleGraduationCommand(doc, sample.board, inst, bmp, 'socket-on-shield', 30480, 40640)!.apply(doc);
     return { board: sample.board, doc };
-  }
-
-  /** World bounds of the part's silkscreen body rectangle, stroke included (parts at 90° steps). */
-  function silkBodyWorld(part: PlacedShieldPart): RectBoundsUm {
-    const r = getFootprintDef(part.footprintId)!.silkscreen[0];
-    if (r.kind !== 'rect') throw new Error(`${part.footprintId}: expected a rect body`);
-    const hs = (r.widthStrokeUm ?? 150) / 2;
-    const a = transformLocalToWorldUm(r.xUm - hs, r.yUm - hs, part);
-    const b = transformLocalToWorldUm(r.xUm + r.widthUm + hs, r.yUm + r.heightUm + hs, part);
-    return { minX: Math.min(a.xUm, b.xUm), minY: Math.min(a.yUm, b.yUm), maxX: Math.max(a.xUm, b.xUm), maxY: Math.max(a.yUm, b.yUm) };
-  }
-
-  /** Signed gap between two rectangles (> 0: apart). */
-  function rectGapUm(a: RectBoundsUm, b: RectBoundsUm): number {
-    return Math.max(b.minX - a.maxX, a.minX - b.maxX, b.minY - a.maxY, a.minY - b.maxY);
-  }
-
-  /** Distance from the label's own pad centre to the label's near edge. */
-  function padGapUm(label: AutoSilkscreenLabel, pads: ReadonlyArray<ResolvedPad>): number {
-    const padId = label.id.slice(label.id.lastIndexOf(':') + 1);
-    const pad = pads.find((p) => p.partId === label.partId && p.padId === padId)!;
-    const pt = { minX: pad.xUm, minY: pad.yUm, maxX: pad.xUm, maxY: pad.yUm };
-    return rectGapUm(getAutoSilkscreenLabelBoundsUm(label), pt);
   }
 
   it('screw-terminal pin labels clear the body by the gap, stay on the board and none is dropped (any rotation, both sides)', () => {
@@ -142,6 +146,37 @@ describe('#76 connector pin labels outside the part body', () => {
         expect(rectGapUm(r, body), `case ${i} ${l.text} vs. body`).toBeGreaterThanOrEqual(199);
       }
     });
+    expectFabSafe(doc, labels);
+  });
+});
+
+describe('#78 pin labels for every connector footprint', () => {
+  it('the I2C tap socket prints VCC/GND/SCL/SDA 1.9 mm from its pads; wire jumpers and test points stay unlabelled', () => {
+    const board = BOARDS['kcomp-v2'];
+    let doc = createShieldFromBoard(board);
+    const tap = instantiateCircuitPattern({ doc, board, patternId: 'i2c-bus-tap', label: 'tap', originXUm: 40640, originYUm: 33020 });
+    doc = cmdAddPatternBundle(tap.instance, tap.parts, tap.newNets).apply(doc);
+    const add = (fpId: string, x: number, y: number, padNets: Record<string, string>): string => {
+      const part = createPlacedPart(doc, fpId, x, y)!;
+      doc = cmdPlacePart({ ...part, padNets }).apply(doc);
+      return part.id;
+    };
+    const jumperId = add(buildJumperFootprintId(7.62), 30480, 45720, { '1': 'NET_5V', '2': 'NET_5V' });
+    const tpId = add('TestPoint_1mm', 50800, 45720, { '1': 'NET_GND' });
+    const labels = buildAutoSilkscreenLabels(doc, board);
+    const pads = resolveAllPads(doc);
+    const socket = doc.parts.find((p) => p.footprintId === 'I2C_Socket_4P_2.54mm')!;
+    const own = labels.filter((l) => l.partId === socket.id && l.kind === 'pin');
+    expect(own.map((l) => l.text)).toEqual(['VCC', 'GND', 'SCL', 'SDA']);
+    for (const l of own) {
+      expect(padGapUm(l, pads), l.text).toBeGreaterThanOrEqual(1899);
+      expect(padGapUm(l, pads), l.text).toBeLessThanOrEqual(1901);
+      expect(rectGapUm(getAutoSilkscreenLabelBoundsUm(l), silkBodyWorld(socket))).toBeGreaterThan(0);
+    }
+    for (const id of [jumperId, tpId]) {
+      expect(labels.filter((l) => l.partId === id && l.kind === 'pin'), id).toEqual([]);
+      expect(labels.some((l) => l.partId === id && l.kind === 'refdes'), id).toBe(true);
+    }
     expectFabSafe(doc, labels);
   });
 });
