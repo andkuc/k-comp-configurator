@@ -4415,6 +4415,28 @@ html[data-theme="light"] .shield-popover {
 .shield-leg-dot.is-top { background: #ef4444; }
 .shield-leg-dot.is-bot { background: #3b82f6; }
 .shield-leg-dot.is-air { background: #eab308; }
+/* Solder-side view hint (#73): the mirrored 2D view must never be mistaken for the top side */
+.shield-view-below-badge {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(120, 53, 15, 0.92);
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+html[data-theme="light"] .shield-view-below-badge {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+}
 
 .shield-canvas-hud {
   position: absolute;

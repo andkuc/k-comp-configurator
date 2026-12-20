@@ -4,6 +4,7 @@
 import type { CopperLayerId, PlacedShieldPart, PointUm, ShieldTraceSegment } from '../../../types';
 import { getMetricHardwareSpec } from '../../../core/shield';
 import type { ShieldSessionStore } from './session-store';
+import { copperLayerDrawOrder, viewSideLayerAlpha } from './view-side';
 
 export interface ShieldOverlayPalette {
   copperTop: string;
@@ -117,7 +118,7 @@ export function drawCopperPours(
 
   const isPreview = store.canvasStyle === 'preview';
   const dimInactive = !isPreview && store.dimInactiveLayers && (store.phase === 'route' || store.toolMode === 'route');
-  const layers: ReadonlyArray<CopperLayerId> = store.activeLayer === 'B.Cu' ? ['F.Cu', 'B.Cu'] : ['B.Cu', 'F.Cu'];
+  const layers: ReadonlyArray<CopperLayerId> = copperLayerDrawOrder(store);
   for (const layer of layers) {
     if (!isPreview && !store.layerVisibility[layer]) continue;
     const isTop = layer === 'F.Cu';
@@ -125,7 +126,7 @@ export function drawCopperPours(
     if (layerIslands.length === 0) continue;
 
     ctx.save();
-    if (dimInactive && layer !== store.activeLayer) ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = (dimInactive && layer !== store.activeLayer ? 0.35 : 1) * viewSideLayerAlpha(store, layer);
     ctx.fillStyle = isTop ? pal.pourTopFill : pal.pourBotFill;
     ctx.strokeStyle = isTop ? pal.pourTopStroke : pal.pourBotStroke;
     ctx.lineWidth = 1;
@@ -188,7 +189,7 @@ export function drawTracesAndVias(
   const isPreview = store.canvasStyle === 'preview';
   const dimInactive = !isPreview && store.dimInactiveLayers && (store.phase === 'route' || store.toolMode === 'route');
   const activeNet = store.routeDraft?.netId || store.hoveredNetId || null;
-  const layers: ReadonlyArray<CopperLayerId> = store.activeLayer === 'B.Cu' ? ['F.Cu', 'B.Cu'] : ['B.Cu', 'F.Cu'];
+  const layers: ReadonlyArray<CopperLayerId> = copperLayerDrawOrder(store);
 
   for (const layer of layers) {
     if (!isPreview && !store.layerVisibility[layer]) continue;
@@ -200,7 +201,7 @@ export function drawTracesAndVias(
         color = metric.status === 'critical' ? pal.ipcCrit : (metric.status === 'warn' ? pal.ipcWarn : pal.ipcOk);
       }
       const isHi = store.selectedTraceId === tr.id || Boolean(activeNet && tr.netId === activeNet);
-      const alpha = isHi ? 1 : (dimInactive && layer !== store.activeLayer ? 0.35 : 1);
+      const alpha = isHi ? 1 : (dimInactive && layer !== store.activeLayer ? 0.35 : 1) * viewSideLayerAlpha(store, layer);
       drawTraceSegment(ctx, store, tr, color, scale, isHi, pal.selection, alpha);
 
       if (metric && metric.status !== 'ok' && store.viewport.pxPerMm >= 3.5) {

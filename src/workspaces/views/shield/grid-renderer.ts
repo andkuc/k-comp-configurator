@@ -23,8 +23,12 @@ export function drawShieldGrid(
   const mult = Math.max(1, cfg.multiple);
   const majorStepUm = stepUm * mult;
 
-  const tl = store.screenToWorldUm(0, 0);
-  const br = store.screenToWorldUm(widthCss, heightCss);
+  // Visible world range (x is reversed on screen in the mirrored solder-side view, #73)
+  const c0 = store.screenToWorldUm(0, 0);
+  const c1 = store.screenToWorldUm(widthCss, heightCss);
+  const tl = { xUm: Math.min(c0.xUm, c1.xUm), yUm: Math.min(c0.yUm, c1.yUm) };
+  const br = { xUm: Math.max(c0.xUm, c1.xUm), yUm: Math.max(c0.yUm, c1.yUm) };
+  const sxOf = (xUm: number): number => store.worldToScreenPx(xUm, 0).x;
   const startX = Math.floor(tl.xUm / stepUm) * stepUm;
   const startY = Math.floor(tl.yUm / stepUm) * stepUm;
 
@@ -39,7 +43,7 @@ export function drawShieldGrid(
     ctx.beginPath();
     for (let x = startX; x <= br.xUm; x += stepUm) {
       if (mult > 1 && Math.abs(x % majorStepUm) < 1) continue;
-      const sx = Math.round(((x - store.viewport.panXUm) / 1000) * store.viewport.pxPerMm) + 0.5;
+      const sx = Math.round(sxOf(x)) + 0.5;
       ctx.moveTo(sx, 0);
       ctx.lineTo(sx, heightCss);
     }
@@ -57,7 +61,7 @@ export function drawShieldGrid(
       const majStartX = Math.floor(tl.xUm / majorStepUm) * majorStepUm;
       const majStartY = Math.floor(tl.yUm / majorStepUm) * majorStepUm;
       for (let x = majStartX; x <= br.xUm; x += majorStepUm) {
-        const sx = Math.round(((x - store.viewport.panXUm) / 1000) * store.viewport.pxPerMm) + 0.5;
+        const sx = Math.round(sxOf(x)) + 0.5;
         ctx.moveTo(sx, 0);
         ctx.lineTo(sx, heightCss);
       }
@@ -75,7 +79,7 @@ export function drawShieldGrid(
   // Dots mode
   ctx.save();
   for (let x = startX; x <= br.xUm; x += stepUm) {
-    const sx = ((x - store.viewport.panXUm) / 1000) * store.viewport.pxPerMm;
+    const sx = sxOf(x);
     const isMajorX = mult > 1 && Math.abs(x % majorStepUm) < 1;
     for (let y = startY; y <= br.yUm; y += stepUm) {
       const sy = ((y - store.viewport.panYUm) / 1000) * store.viewport.pxPerMm;

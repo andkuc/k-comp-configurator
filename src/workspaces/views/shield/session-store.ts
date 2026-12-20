@@ -73,13 +73,17 @@ import * as gfx from './session-graphics';
 import * as rt from './session-routing';
 import * as tls from './session-tools';
 import {
+  centerViewportOn,
   computeFitViewport,
   hitTestCopperInDoc,
   hitTestPadInList,
   loadPersistedGridConfig,
   savePersistedGridConfig,
   screenToWorldUm,
+  setViewportMirror,
+  worldRectToScreenPx,
   worldToScreenPx,
+  zoomViewportAt,
   type ShieldViewport
 } from './session-viewport';
 import type { ShieldPhase, ShieldToolId } from './tool-registry';
@@ -231,26 +235,29 @@ export class ShieldSessionStore {
 
   fitToCanvas(canvasWidthCss: number, canvasHeightCss: number): void {
     if (!this.board || !this.doc) return;
-    const next = computeFitViewport(this.board, this.doc, canvasWidthCss, canvasHeightCss);
+    const axis = this.viewFromBelow && this.board.mechanical ? (this.board.mechanical.widthMm * 1000) / 2 : null;
+    const next = computeFitViewport(this.board, this.doc, canvasWidthCss, canvasHeightCss, axis);
     if (next) this.viewport = next;
   }
 
-  zoomBy(factor: number, canvasWidthCss: number, canvasHeightCss: number): void {
-    const cx = canvasWidthCss / 2;
-    const cy = canvasHeightCss / 2;
-    const before = this.screenToWorldUm(cx, cy);
-    this.viewport.pxPerMm = Math.max(1.2, Math.min(28, this.viewport.pxPerMm * factor));
-    this.viewport.panXUm = before.xUm - (cx / this.viewport.pxPerMm) * 1000;
-    this.viewport.panYUm = before.yUm - (cy / this.viewport.pxPerMm) * 1000;
-  }
+  zoomBy(factor: number, canvasWidthCss: number, canvasHeightCss: number): void { zoomViewportAt(this.viewport, canvasWidthCss / 2, canvasHeightCss / 2, factor); }
+  zoomAt(cssX: number, cssY: number, factor: number): void { zoomViewportAt(this.viewport, cssX, cssY, factor); }
+  panToWorldUm(xUm: IntUm, yUm: IntUm, canvasWidthCss: number, canvasHeightCss: number): void { centerViewportOn(this.viewport, xUm, yUm, canvasWidthCss, canvasHeightCss); }
 
-  panToWorldUm(xUm: IntUm, yUm: IntUm, canvasWidthCss: number, canvasHeightCss: number): void {
-    this.viewport.panXUm = xUm - (canvasWidthCss / 2 / this.viewport.pxPerMm) * 1000;
-    this.viewport.panYUm = yUm - (canvasHeightCss / 2 / this.viewport.pxPerMm) * 1000;
+  /** Solder-side view (#73): view-only mirror around the board's vertical centre line; never stored in the document. */
+  get viewFromBelow(): boolean { return this.viewport.mirrorAxisXUm != null; }
+  setViewFromBelow(on: boolean, canvasWidthCss: number, canvasHeightCss: number): void {
+    const axis = on && this.board?.mechanical ? (this.board.mechanical.widthMm * 1000) / 2 : null;
+    setViewportMirror(this.viewport, axis, canvasWidthCss, canvasHeightCss);
   }
+  /** World rotation step that looks like `deltaDeg` (clockwise) on screen, also in the mirrored view. */
+  screenRotationDeg(deltaDeg: number): number { return this.viewFromBelow ? -deltaDeg : deltaDeg; }
 
   screenToWorldUm(cssX: number, cssY: number): { xUm: IntUm; yUm: IntUm } { return screenToWorldUm(this.viewport, cssX, cssY); }
   worldToScreenPx(xUm: IntUm, yUm: IntUm): { x: number; y: number } { return worldToScreenPx(this.viewport, xUm, yUm); }
+  worldRectToScreenPx(minXUm: number, minYUm: number, maxXUm: number, maxYUm: number): { x: number; y: number; w: number; h: number } {
+    return worldRectToScreenPx(this.viewport, minXUm, minYUm, maxXUm, maxYUm);
+  }
   hitTestPart(xUm: IntUm, yUm: IntUm): PlacedShieldPart | null {
     const hits = this.gridIndex.queryPoint(xUm, yUm, 400);
     return hits.length === 0 ? null : (hits.find((h) => !h.item.locked) || hits[0]).item;

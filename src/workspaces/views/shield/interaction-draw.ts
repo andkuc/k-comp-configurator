@@ -251,12 +251,12 @@ export function handleDrawToolRightClick(
     return true;
   }
   if (store.toolMode === 'text') {
-    store.drawConfig.textRotationDeg = (store.drawConfig.textRotationDeg + 90) % 360;
+    store.drawConfig.textRotationDeg = (store.drawConfig.textRotationDeg + store.screenRotationDeg(90) + 360) % 360;
     cb.refreshHeader();
     return true;
   }
   if (store.toolMode === 'svg') {
-    store.drawConfig.svgRotationDeg = (store.drawConfig.svgRotationDeg + 90) % 360;
+    store.drawConfig.svgRotationDeg = (store.drawConfig.svgRotationDeg + store.screenRotationDeg(90) + 360) % 360;
     cb.refreshHeader();
     return true;
   }
@@ -280,17 +280,17 @@ export function handleDrawToolShortcut(
 
   if (k === 'r') {
     if (store.toolMode === 'text') {
-      store.drawConfig.textRotationDeg = (store.drawConfig.textRotationDeg + 90) % 360;
+      store.drawConfig.textRotationDeg = (store.drawConfig.textRotationDeg + store.screenRotationDeg(90) + 360) % 360;
       cb.refreshHeader();
       return true;
     }
     if (store.toolMode === 'svg') {
-      store.drawConfig.svgRotationDeg = (store.drawConfig.svgRotationDeg + 90) % 360;
+      store.drawConfig.svgRotationDeg = (store.drawConfig.svgRotationDeg + store.screenRotationDeg(90) + 360) % 360;
       cb.refreshHeader();
       return true;
     }
     if (store.selectedGraphicId) {
-      store.rotateGraphic(store.selectedGraphicId, store.rotateStepDeg);
+      store.rotateGraphic(store.selectedGraphicId, store.screenRotationDeg(store.rotateStepDeg));
       cb.refreshPanels();
       return true;
     }

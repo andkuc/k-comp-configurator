@@ -64,10 +64,9 @@ export function drawShieldToolOverlays(
     for (const part of store.doc.parts) {
       if (!partSet.has(part.id)) continue;
       const cb = getPartCourtyardBoundsUm(part, getFootprintDef(part.footprintId));
-      const tl = store.worldToScreenPx(cb.minX + dx, cb.minY + dy);
-      const br = store.worldToScreenPx(cb.maxX + dx, cb.maxY + dy);
-      ctx.fillRect(tl.x - 2, tl.y - 2, br.x - tl.x + 4, br.y - tl.y + 4);
-      ctx.strokeRect(tl.x - 2, tl.y - 2, br.x - tl.x + 4, br.y - tl.y + 4);
+      const r = store.worldRectToScreenPx(cb.minX + dx, cb.minY + dy, cb.maxX + dx, cb.maxY + dy);
+      ctx.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+      ctx.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
     }
 
     ctx.lineCap = 'round';

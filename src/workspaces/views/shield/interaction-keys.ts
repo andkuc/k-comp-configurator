@@ -23,6 +23,7 @@ export interface ShieldKeyHandlerContext {
   readonly focusMetaInput: () => void;
   readonly focusCommandLine?: () => boolean;
   readonly captureCommandLineKey?: (char: string) => boolean;
+  readonly toggleViewFromBelow?: () => void;
 }
 
 export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerContext): void {
@@ -98,6 +99,9 @@ export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerCo
     ev.preventDefault();
     store.togglePopover('layers');
     ctx.refreshHeader();
+  } else if (k === 'b' && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey && store.viewMode === '2d' && ctx.toggleViewFromBelow) {
+    ev.preventDefault();
+    ctx.toggleViewFromBelow();
   } else if ((k === 's' || k === 'm') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
     store.setToolMode('select');
     ctx.refreshPanels();
@@ -121,10 +125,10 @@ export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerCo
     ctx.refreshHeader();
   } else if (k === 'r' && !ev.ctrlKey && !ev.metaKey) {
     if (store.placingFootprintId) {
-      ctx.setGhostRotationDeg((ctx.getGhostRotationDeg() + 90) % 360);
+      ctx.setGhostRotationDeg((ctx.getGhostRotationDeg() + store.screenRotationDeg(90) + 360) % 360);
       ctx.drawCanvas();
     } else if (store.getSelectedPart()) {
-      store.rotateSelected(store.rotateStepDeg);
+      store.rotateSelected(store.screenRotationDeg(store.rotateStepDeg));
       ctx.refreshPanels();
     } else {
       store.setToolMode(store.toolMode === 'rotate' ? 'select' : 'rotate');

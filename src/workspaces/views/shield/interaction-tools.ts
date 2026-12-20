@@ -49,7 +49,7 @@ export function handleV1bToolPointerDown(
       store.selectedPartId = hitRotPart.id;
       store.selectedTraceId = null;
       store.selectedViaId = null;
-      if (!hitRotPart.locked) store.rotatePart(hitRotPart.id, store.rotateStepDeg);
+      if (!hitRotPart.locked) store.rotatePart(hitRotPart.id, store.screenRotationDeg(store.rotateStepDeg));
       cb.refreshPanels();
     }
     return true;

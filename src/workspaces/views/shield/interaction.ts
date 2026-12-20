@@ -56,6 +56,8 @@ export interface ShieldInteractionCallbacks {
   focusMetaInput: () => void;
   focusCommandLine?: () => boolean;
   captureCommandLineKey?: (char: string) => boolean;
+  /** Toggles the mirrored solder-side view (#73, `Shift+B`). */
+  toggleViewFromBelow?: () => void;
   getCursorEl: () => HTMLElement | null;
   getTooltipEl: () => HTMLElement | null;
 }
@@ -145,11 +147,7 @@ export function createShieldInteractionController(
         const rect = cv.getBoundingClientRect();
         const cx = ev.clientX - rect.left;
         const cy = ev.clientY - rect.top;
-        const before = store.screenToWorldUm(cx, cy);
-        const factor = ev.deltaY < 0 ? 1.15 : 1 / 1.15;
-        store.viewport.pxPerMm = Math.max(1.2, Math.min(28, store.viewport.pxPerMm * factor));
-        store.viewport.panXUm = before.xUm - (cx / store.viewport.pxPerMm) * 1000;
-        store.viewport.panYUm = before.yUm - (cy / store.viewport.pxPerMm) * 1000;
+        store.zoomAt(cx, cy, ev.deltaY < 0 ? 1.15 : 1 / 1.15);
         cb.drawCanvas();
       },
       { passive: false }
@@ -166,7 +164,7 @@ export function createShieldInteractionController(
 
       if (ev.button === 1 || ev.button === 2 || (ev.shiftKey && store.toolMode !== 'group')) {
         if (ev.button === 2 && store.placingFootprintId) {
-          ghostRotationDeg = (ghostRotationDeg + 90) % 360;
+          ghostRotationDeg = (ghostRotationDeg + store.screenRotationDeg(90) + 360) % 360;
           cb.drawCanvas();
           return;
         }
@@ -359,7 +357,7 @@ export function createShieldInteractionController(
       const nextHandle = hitTestOutlineHandle(store, cx, cy);
       if (nextHandle !== hoveredOutlineHandle) {
         hoveredOutlineHandle = nextHandle;
-        cv.style.cursor = getOutlineHandleCursor(nextHandle);
+        cv.style.cursor = getOutlineHandleCursor(nextHandle, store.viewFromBelow);
         cb.drawCanvas();
       } else if (hoverRes.changed) {
         cb.drawCanvas();
@@ -379,7 +377,7 @@ export function createShieldInteractionController(
         const hitPart = store.hitTestPart(pd.worldXUm, pd.worldYUm);
         if (hitPart && !hitPart.locked) {
           store.selectedPartId = hitPart.id;
-          store.rotatePart(hitPart.id, 90);
+          store.rotatePart(hitPart.id, store.screenRotationDeg(90));
           cb.refreshPanels();
           return;
         }

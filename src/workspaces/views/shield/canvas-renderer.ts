@@ -33,6 +33,7 @@ import {
 } from './overlay-renderer';
 import { drawShieldToolOverlays } from './tool-overlay-renderer';
 import type { ShieldSessionStore } from './session-store';
+import { partSideDrawRank, viewSideLayerAlpha } from './view-side';
 
 export interface ShieldRenderState {
   lightTheme: boolean;
@@ -94,7 +95,9 @@ function drawPart(
 
   // Silkscreen primitives (respects F.SilkS / B.SilkS layer visibility in CAD mode)
   const silkLayer = part.side === 'top' ? 'F.SilkS' : 'B.SilkS';
+  const baseAlpha = ctx.globalAlpha;
   if (opts.isPreview || store.layerVisibility[silkLayer]) {
+    ctx.globalAlpha = baseAlpha * viewSideLayerAlpha(store, silkLayer);
     ctx.strokeStyle = part.side === 'top' ? pal.silkTop : pal.silkBottom;
     ctx.lineWidth = Math.max(1.1, 170 * scale);
     for (const s of fp.silkscreen) {
@@ -126,7 +129,9 @@ function drawPart(
     }
   }
 
-  // Pads, drills, net highlight & base-header pin labels
+  // Pads, drills, net highlight & base-header pin labels (SMD pads follow their copper layer's view-side dimming)
+  ctx.globalAlpha = baseAlpha;
+  const smdAlpha = baseAlpha * viewSideLayerAlpha(store, part.side === 'top' ? 'F.Cu' : 'B.Cu');
   const isBaseHeader = part.role === 'base-header';
   const showPinNames = store.viewport.pxPerMm >= 3.2 && (isBaseHeader || part.role === 'module-bridge' || opts.isSelected);
   for (const pad of fp.pads) {
@@ -140,6 +145,7 @@ function drawPart(
     const ph = Math.max(2.4, pad.heightUm * scale);
     const padNet = part.padNets[pad.id] || '';
     const isNetHi = Boolean(activeNet && padNet === activeNet);
+    ctx.globalAlpha = pad.kind === 'smd' ? smdAlpha : baseAlpha;
 
     if (pad.kind === 'npth') {
       ctx.beginPath();
@@ -171,7 +177,7 @@ function drawPart(
     if (pad.shape === 'rect' || pad.shape === 'roundrect') {
       ctx.save();
       ctx.translate(sp.x, sp.y);
-      ctx.rotate((part.rotationDeg * Math.PI) / 180);
+      ctx.rotate((store.screenRotationDeg(part.rotationDeg) * Math.PI) / 180);
       ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
       ctx.restore();
     } else {
@@ -198,6 +204,7 @@ function drawPart(
     }
   }
 
+  ctx.globalAlpha = baseAlpha;
   // High-contrast 2D Standoff / Spacer body drawn crisply on top of mounting-hole pads
   if (part.standoff) {
     drawStandoff2D(ctx, store, part, opts.lightTheme, opts.isPreview);
@@ -280,9 +287,10 @@ export function renderShieldCanvas2D(
 
   if (store.showKeepOuts && !isPreview && mech.keepOutZones?.length) {
     for (const z of mech.keepOutZones) {
-      const p0 = store.worldToScreenPx(mmToUm(z.xMm), mmToUm(z.yMm));
-      const wPx = z.widthMm * store.viewport.pxPerMm;
-      const hPx = z.heightMm * store.viewport.pxPerMm;
+      const r = store.worldRectToScreenPx(mmToUm(z.xMm), mmToUm(z.yMm), mmToUm(z.xMm + z.widthMm), mmToUm(z.yMm + z.heightMm));
+      const p0 = { x: r.x, y: r.y };
+      const wPx = r.w;
+      const hPx = r.h;
       ctx.fillStyle =
         z.kind === 'copper' ? pal.keepoutCopper : (z.kind === 'height' ? pal.keepoutHeight : pal.keepoutAccess);
       ctx.fillRect(p0.x, p0.y, wPx, hPx);
@@ -337,8 +345,12 @@ export function renderShieldCanvas2D(
     collidingIds.add(c.bodyBId);
   }
 
-  // 4. Placed parts (base headers first, then discrete parts)
-  const ordered = [...store.doc.parts].sort((a, b) => Number(Boolean(b.locked)) - Number(Boolean(a.locked)));
+  // 4. Placed parts (far side first, #73; then base headers before discrete parts)
+  const ordered = [...store.doc.parts].sort(
+    (a, b) =>
+      partSideDrawRank(store, a.side) - partSideDrawRank(store, b.side) ||
+      Number(Boolean(b.locked)) - Number(Boolean(a.locked))
+  );
   for (const rawPart of ordered) {
     const fp = getFootprintDef(rawPart.footprintId);
     if (!fp) continue;

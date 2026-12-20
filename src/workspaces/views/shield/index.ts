@@ -47,6 +47,13 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   let resizeObs: ResizeObserver | null = null;
 
   const getCaps = (): ShieldSkillCapabilities => getShieldSkillCapabilities(settingsStore.getBasePreset());
+  // Solder-side view (#73): view-only mirror, session state only (never in the project or share links)
+  const toggleViewFromBelow = (): void => {
+    if (!canvas) return;
+    store.setViewFromBelow(!store.viewFromBelow, canvas.clientWidth || 800, canvas.clientHeight || 520);
+    refreshChrome();
+    drawCanvas();
+  };
 
   const cliHost = createShieldCliHost(store, getCaps, {
     fitCanvas: () => { if (canvas) store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520); },
@@ -286,6 +293,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     },
     focusCommandLine: () => cliBar.focus(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps()),
     captureCommandLineKey: (ch) => cliBar.captureKey(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps(), ch),
+    toggleViewFromBelow: () => toggleViewFromBelow(),
     getCursorEl: () => host?.querySelector<HTMLElement>('[data-shield-cursor]') || null,
     getTooltipEl: () => host?.querySelector<HTMLElement>('[data-shield-tooltip]') || null
   });
@@ -436,6 +444,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         if (a === 'zoom-in') store.zoomBy(1.22, canvas.clientWidth || 800, canvas.clientHeight || 520);
         else if (a === 'zoom-out') store.zoomBy(1 / 1.22, canvas.clientWidth || 800, canvas.clientHeight || 520);
         else if (a === 'fit') store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520);
+        else if (a === 'view-below') return toggleViewFromBelow();
         drawCanvas();
       });
     });

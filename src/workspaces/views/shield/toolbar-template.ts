@@ -92,6 +92,7 @@ export function renderCanvasHudHtml(
     store.viewMode === '2d'
       ? `<button type="button" class="shield-hud-btn ${store.canvasStyle === 'cad' ? 'active' : ''}" data-canvas-style="cad">${escapeHtml(t('shield.viewCad'))}</button>
          <button type="button" class="shield-hud-btn ${store.canvasStyle === 'preview' ? 'active' : ''}" data-canvas-style="preview">${escapeHtml(t('shield.viewBoardPreview'))}</button>
+         <button type="button" class="shield-hud-btn ${store.viewFromBelow ? 'active' : ''}" data-act="view-below" aria-pressed="${store.viewFromBelow}" title="${escapeHtml(t('shield.viewFromBelowTip'))}">⇋ ${escapeHtml(t('shield.viewFromBelow'))}</button>
          <span class="shield-hud-sep"></span>
          <button type="button" class="shield-hud-btn" data-act="zoom-out" title="Zoom out">−</button>
          <button type="button" class="shield-hud-btn" data-act="zoom-in" title="Zoom in">+</button>
@@ -108,8 +109,15 @@ export function renderCanvasHudHtml(
            </label>`
         : `<button type="button" class="shield-hud-btn" data-stackup-axis>${store.stackupAxis === 'front' ? 'X–Z Front' : 'Y–Z Side'}</button>`;
 
+  // Unmissable hint so the mirrored solder-side view (#73) is never mistaken for the top side
+  const belowBadge =
+    store.viewMode === '2d' && store.viewFromBelow
+      ? `<div class="shield-view-below-badge" role="status" data-shield-view-below>⇋ ${escapeHtml(t('shield.viewFromBelowBadge'))}</div>`
+      : '';
+
   return `
     ${legendHtml}
+    ${belowBadge}
     <div class="shield-canvas-tooltip hidden" data-shield-tooltip></div>
     <div class="shield-canvas-hud">
       <button type="button" class="shield-hud-btn ${store.viewMode === '2d' ? 'active' : ''}" data-view-mode="2d">2D</button>

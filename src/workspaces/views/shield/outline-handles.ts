@@ -16,12 +16,13 @@ export function isOutlineResizeEnabled(store: ShieldSessionStore): boolean {
   );
 }
 
-export function getOutlineHandleCursor(handle: OutlineResizeHandle | null): string {
+export function getOutlineHandleCursor(handle: OutlineResizeHandle | null, mirrored = false): string {
   if (!handle) return '';
   if (handle === 'n' || handle === 's') return 'ns-resize';
   if (handle === 'e' || handle === 'w') return 'ew-resize';
-  if (handle === 'nw' || handle === 'se') return 'nwse-resize';
-  return 'nesw-resize';
+  // In the mirrored solder-side view (#73) the world nw/se corners appear at the top-right/bottom-left
+  if (handle === 'nw' || handle === 'se') return mirrored ? 'nesw-resize' : 'nwse-resize';
+  return mirrored ? 'nwse-resize' : 'nesw-resize';
 }
 
 /**
@@ -48,9 +49,10 @@ export function hitTestOutlineHandle(
     if (Math.hypot(cssX - c.x, cssY - c.y) <= cornerTol) return c.id;
   }
 
+  // Corners keep their world meaning; only the screen spans are normalized (x is reversed when mirrored, #73)
   const edgeTol = 8;
-  const inX = cssX >= tl.x - edgeTol && cssX <= br.x + edgeTol;
-  const inY = cssY >= tl.y - edgeTol && cssY <= br.y + edgeTol;
+  const inX = cssX >= Math.min(tl.x, br.x) - edgeTol && cssX <= Math.max(tl.x, br.x) + edgeTol;
+  const inY = cssY >= Math.min(tl.y, br.y) - edgeTol && cssY <= Math.max(tl.y, br.y) + edgeTol;
   if (inX && Math.abs(cssY - tl.y) <= edgeTol) return 'n';
   if (inX && Math.abs(cssY - br.y) <= edgeTol) return 's';
   if (inY && Math.abs(cssX - tl.x) <= edgeTol) return 'w';

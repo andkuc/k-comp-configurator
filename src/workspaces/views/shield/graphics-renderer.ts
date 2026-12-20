@@ -15,6 +15,7 @@ import {
 import type { ShieldDrawDraft } from './interaction-draw';
 import { buildSvgGraphicPreview } from './session-graphics';
 import type { ShieldSessionStore } from './session-store';
+import { graphicLayerDrawOrder, viewSideLayerAlpha } from './view-side';
 
 export interface ShieldGraphicsRenderOpts {
   readonly lightTheme: boolean;
@@ -94,11 +95,12 @@ export function drawShieldGraphics2D(
   const selColor = opts.lightTheme ? '#0284c7' : '#38bdf8';
   const groupSet = new Set(store.groupSelection.graphicIds ?? []);
 
-  // Draw bottom layers first, then top layers & Edge.Cuts on top
-  const order: ReadonlyArray<ShieldLayerId> = ['B.Cu', 'B.SilkS', 'F.Cu', 'F.SilkS', 'Edge.Cuts'];
+  // Draw the far side first, then the side facing the viewer & Edge.Cuts on top (#73 solder-side view)
+  const order: ReadonlyArray<ShieldLayerId> = graphicLayerDrawOrder(store);
   for (const layer of order) {
     if (!opts.isPreview && !store.layerVisibility[layer]) continue;
     const color = getLayerColor(layer, opts.lightTheme, opts.isPreview);
+    const layerAlpha = viewSideLayerAlpha(store, layer);
 
     for (const raw of store.doc.graphics) {
       if (raw.layer !== layer) continue;
@@ -107,17 +109,16 @@ export function drawShieldGraphics2D(
         ? translateGraphicItem(raw, opts.graphicDragDeltaUm!.dxUm, opts.graphicDragDeltaUm!.dyUm)
         : raw;
       const isSelected = !opts.isPreview && (store.selectedGraphicId === raw.id || groupSet.has(raw.id));
-      drawFlattenedGraphic(ctx, item, toScreen, scale, color, isDragging ? 0.72 : 1);
+      drawFlattenedGraphic(ctx, item, toScreen, scale, color, (isDragging ? 0.72 : 1) * layerAlpha);
 
       if (isSelected) {
         const b = getGraphicBoundsUm(item);
-        const tl = toScreen(b.minX, b.minY);
-        const br = toScreen(b.maxX, b.maxY);
+        const r = store.worldRectToScreenPx(b.minX, b.minY, b.maxX, b.maxY);
         ctx.save();
         ctx.strokeStyle = selColor;
         ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 3]);
-        ctx.strokeRect(tl.x - 4, tl.y - 4, Math.max(8, br.x - tl.x + 8), Math.max(8, br.y - tl.y + 8));
+        ctx.strokeRect(r.x - 4, r.y - 4, Math.max(8, r.w + 8), Math.max(8, r.h + 8));
         ctx.restore();
       }
     }
