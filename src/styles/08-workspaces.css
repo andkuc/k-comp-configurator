@@ -1190,17 +1190,88 @@ html[data-theme="light"] .dev-legend-chip.is-fft-selected {
   letter-spacing: 0.05em;
   color: var(--muted);
 }
-.settings-custom-pill {
-  padding: 2px 8px;
+/* #66: "+n" on the base preset card, "changed" row tag and the "Based on … · Restore" row share the purple override accent */
+.sp-card-mod,
+.settings-override-tag {
+  padding: 1px 7px;
   border-radius: 999px;
   font-family: var(--mono);
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: none;
-  letter-spacing: 0;
   background: rgba(168, 85, 247, 0.2);
   color: #e9d5ff;
   border: 1px solid rgba(168, 85, 247, 0.45);
+}
+.sp-card-mod {
+  margin-left: auto;
+}
+.settings-preset-card.active.is-modified {
+  border-style: dashed;
+}
+.settings-base-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.1);
+  font-size: var(--fs-sm);
+  color: var(--ink-bright);
+}
+.settings-customize {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0 12px;
+}
+.settings-customize[open] {
+  padding-bottom: 12px;
+}
+.settings-customize-summary {
+  padding: 9px 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink-bright);
+  cursor: pointer;
+}
+.settings-customize-hint {
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.settings-lvl-dots {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.settings-lvl-dot {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  opacity: 0.55;
+}
+.settings-lvl-dot.is-on {
+  opacity: 1;
+  color: #0c4a6e;
+  background: #7dd3fc;
+  border-color: #7dd3fc;
+}
+.settings-lvl-dot.is-base {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px #38bdf8;
+}
+.settings-row.is-override {
+  background: rgba(168, 85, 247, 0.07);
 }
 .settings-preset-grid {
   display: grid;
@@ -1528,10 +1599,37 @@ html[data-theme="light"] .settings-tag.is-beta {
   color: #6b21a8;
   border-color: #d8b4fe;
 }
-html[data-theme="light"] .settings-custom-pill {
+html[data-theme="light"] .sp-card-mod,
+html[data-theme="light"] .settings-override-tag {
   background: #f3e8ff;
   color: #6b21a8;
   border-color: #c084fc;
+}
+html[data-theme="light"] .settings-base-row {
+  background: #faf5ff;
+  border-color: #c084fc;
+  color: #0f172a;
+}
+html[data-theme="light"] .settings-customize {
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .settings-customize-summary {
+  color: #0f172a;
+}
+html[data-theme="light"] .settings-lvl-dot {
+  color: #64748b;
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .settings-lvl-dot.is-on {
+  color: #ffffff;
+  background: #0284c7;
+  border-color: #0284c7;
+}
+html[data-theme="light"] .settings-lvl-dot.is-base {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #0369a1;
+}
+html[data-theme="light"] .settings-row.is-override {
+  background: #faf5ff;
 }
 html[data-theme="light"] .settings-scale-group {
   background: #f1f5f9;
