@@ -177,7 +177,7 @@ export function renderCatalogList(): void {
   const showOnboard = state.category === ONBOARD_CATEGORY || (state.category === 'All' && q.length > 0);
   const onboardHtml = showOnboard ? renderOnboardCatalogItemsHtml(q) : '';
 
-  const isBeginner = settingsStore.getPreset() === 'beginner';
+  const isBeginner = settingsStore.getBasePreset() === 'beginner';
   const supportsExternal = boardSupportsExternalModules(getActiveBoard());
   const components = supportsExternal ? (state.catalog?.components || []) : [];
   const list = state.category === ONBOARD_CATEGORY

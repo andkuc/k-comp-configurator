@@ -103,7 +103,7 @@ export function mountAiAssistant(): void {
       opts: {
         actionLabel: t('menu.settings'),
         duration: 8000,
-        onAction: () => appBus.emit('modal:openSettings')
+        onAction: () => appBus.emit('modal:openSettings', { section: 'extensions' })
       }
     });
   }

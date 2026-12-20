@@ -14,22 +14,28 @@ import {
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
   FONT_SCALE_STEP,
+  SETTINGS_SECTION_IDS,
   SETTINGS_STORAGE_KEY,
   SKILL_PRESETS,
   UI_SCALE_FACTORS,
   detectMatchingPreset,
   detectMatchingUiScalePreset,
+  diffFromPreset,
   isNamedPreset,
+  nearestNamedPreset,
+  resolvePresetLabel,
   normalizeFontScale,
   type FeatureKey,
   type FeatureSettings,
   type NamedSkillPreset,
+  type SettingsSectionId,
   type SkillLevelPreset,
   type UiScalePreset,
   type UserSettingsState
 } from './settings-types';
 
 export type {
+  SettingsSectionId,
   CompilerServerProfile,
   FeatureKey,
   FeatureSettings,
@@ -46,11 +52,13 @@ export {
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
   FONT_SCALE_STEP,
+  SETTINGS_SECTION_IDS,
   SETTINGS_STORAGE_KEY,
   SKILL_PRESETS,
   UI_SCALE_FACTORS,
   detectMatchingPreset,
   detectMatchingUiScalePreset,
+  diffFromPreset,
   normalizeFontScale
 };
 
@@ -148,7 +156,7 @@ function loadPersistedSettings(): UserSettingsState {
   const fromUrl = detectUrlPreset();
   let servers = defaultServers();
   let activeServerId: string | null = null;
-  let preset: SkillLevelPreset = DEFAULT_SKILL_PRESET;
+  let basePreset: NamedSkillPreset = DEFAULT_SKILL_PRESET;
   let features = cloneFeatures(SKILL_PRESETS[DEFAULT_SKILL_PRESET]);
   let uiFontScale = DEFAULT_FONT_SCALE;
   let codeFontScale = DEFAULT_FONT_SCALE;
@@ -159,6 +167,7 @@ function loadPersistedSettings(): UserSettingsState {
       if (raw) {
         const parsed = JSON.parse(raw) as {
           preset?: string;
+          basePreset?: string;
           features?: Partial<Record<FeatureKey, unknown>>;
           uiFontScale?: unknown;
           codeFontScale?: unknown;
@@ -179,8 +188,10 @@ function loadPersistedSettings(): UserSettingsState {
           const exists = servers.some((s) => s.id === parsed.activeCompilerServerId);
           activeServerId = exists ? parsed.activeCompilerServerId : null;
         }
-        const basePreset: NamedSkillPreset = isNamedPreset(parsed.preset) ? parsed.preset : DEFAULT_SKILL_PRESET;
-        const merged = cloneFeatures(SKILL_PRESETS[basePreset]);
+        const storedBase: NamedSkillPreset | null = isNamedPreset(parsed.basePreset)
+          ? parsed.basePreset
+          : (isNamedPreset(parsed.preset) ? parsed.preset : null);
+        const merged = cloneFeatures(SKILL_PRESETS[storedBase ?? DEFAULT_SKILL_PRESET]);
         if (parsed.features && typeof parsed.features === 'object') {
           for (const k of FEATURE_KEYS) {
             if (typeof parsed.features[k] === 'boolean') {
@@ -188,19 +199,20 @@ function loadPersistedSettings(): UserSettingsState {
             }
           }
         }
-        preset = detectMatchingPreset(merged);
+        basePreset = storedBase ?? nearestNamedPreset(merged);
         features = merged;
       }
     }
   } catch (_) {}
 
   if (fromUrl) {
-    preset = fromUrl;
+    basePreset = fromUrl;
     features = cloneFeatures(SKILL_PRESETS[fromUrl]);
   }
 
   return {
-    preset,
+    preset: resolvePresetLabel(basePreset, features),
+    basePreset,
     features,
     uiFontScale,
     codeFontScale,
@@ -219,6 +231,7 @@ function persistSettings(next: Readonly<UserSettingsState>): void {
 
 let currentState: UserSettingsState = {
   preset: DEFAULT_SKILL_PRESET,
+  basePreset: DEFAULT_SKILL_PRESET,
   features: cloneFeatures(SKILL_PRESETS[DEFAULT_SKILL_PRESET]),
   uiFontScale: DEFAULT_FONT_SCALE,
   codeFontScale: DEFAULT_FONT_SCALE,
@@ -231,6 +244,7 @@ const listeners = new Set<SettingsListener>();
 function snapshot(): UserSettingsState {
   return {
     preset: currentState.preset,
+    basePreset: currentState.basePreset,
     features: cloneFeatures(currentState.features),
     uiFontScale: currentState.uiFontScale,
     codeFontScale: currentState.codeFontScale,
@@ -267,6 +281,20 @@ export const settingsStore = {
 
   getPreset(): SkillLevelPreset {
     return currentState.preset;
+  },
+
+  /** The chosen experience level; use this (not `getPreset()`) for any behaviour beyond the feature flags (#64). */
+  getBasePreset(): NamedSkillPreset {
+    return currentState.basePreset;
+  },
+
+  /** Feature keys the user changed relative to the base preset. */
+  getOverrides(): FeatureKey[] {
+    return diffFromPreset(currentState.basePreset, currentState.features);
+  },
+
+  restoreBasePreset(persist = true): UserSettingsState {
+    return this.applyPreset(currentState.basePreset, persist);
   },
 
   getFeature(key: FeatureKey): boolean {
@@ -309,6 +337,7 @@ export const settingsStore = {
     currentState = {
       ...currentState,
       preset,
+      basePreset: preset,
       features: cloneFeatures(SKILL_PRESETS[preset])
     };
     if (persist) persistSettings(currentState);
@@ -323,7 +352,7 @@ export const settingsStore = {
     nextFeatures[key] = nextVal;
     currentState = {
       ...currentState,
-      preset: detectMatchingPreset(nextFeatures),
+      preset: resolvePresetLabel(currentState.basePreset, nextFeatures),
       features: nextFeatures
     };
     if (persist) persistSettings(currentState);
@@ -491,6 +520,7 @@ export const settingsStore = {
   reset(preset: NamedSkillPreset = DEFAULT_SKILL_PRESET): void {
     currentState = {
       preset,
+      basePreset: preset,
       features: cloneFeatures(SKILL_PRESETS[preset]),
       uiFontScale: DEFAULT_FONT_SCALE,
       codeFontScale: DEFAULT_FONT_SCALE,

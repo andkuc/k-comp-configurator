@@ -1110,14 +1110,72 @@ html[data-theme="light"] .dev-legend-chip.is-fft-selected {
 }
 
 .settings-modal-card {
-  width: min(640px, 94vw);
-  max-height: 88vh;
+  width: min(860px, 94vw);
+  height: min(720px, 88vh);
   display: flex;
   flex-direction: column;
 }
 .settings-modal-body {
-  padding: 16px 20px 18px;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* #65: left section navigation + one scrollable panel per section (fixed modal height, no jumping between sections) */
+.settings-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 18px;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+.settings-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.settings-nav-btn:hover {
+  color: var(--ink-bright);
+  background: rgba(56, 189, 248, 0.08);
+}
+.settings-nav-btn.active {
+  color: var(--ink-bright);
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(2, 132, 199, 0.18);
+}
+.settings-nav-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+.settings-nav-ico {
+  width: 18px;
+  text-align: center;
+}
+.settings-panels {
+  min-height: 0;
   overflow-y: auto;
+  padding-right: 4px;
+}
+.settings-panel {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1429,6 +1487,21 @@ html[data-theme="light"] .settings-preset-card.active {
 }
 html[data-theme="light"] .sp-card-check {
   color: #0369a1;
+}
+html[data-theme="light"] .settings-nav {
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .settings-nav-btn {
+  color: #475569;
+}
+html[data-theme="light"] .settings-nav-btn:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+html[data-theme="light"] .settings-nav-btn.active {
+  color: #0f172a;
+  background: #e0f2fe;
+  border-color: #0284c7;
 }
 html[data-theme="light"] .settings-group-list {
   background: #ffffff;
@@ -1777,6 +1850,25 @@ html[data-theme="light"] .dev-info-foot-note {
 @media (max-width: 640px) {
   .settings-preset-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* #65: narrow screens put the section navigation in a scrollable row above the panel */
+@media (max-width: 720px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 0 0 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-nav-btn {
+    flex: 0 0 auto;
   }
 }
 

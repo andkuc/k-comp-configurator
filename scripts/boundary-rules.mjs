@@ -7,16 +7,13 @@
 export const STATE_MODULE = 'src/core/state.ts';
 
 /** [STATE-RATCHET] Ceiling for non-test files importing `core/state` (may only shrink). */
-export const STATE_IMPORT_CEILING = 101;
+export const STATE_IMPORT_CEILING = 98;
 
 /** [STATE-RATCHET] Zones where importing `core/state` is forbidden outright (pure codegen, headless services, catalog loaders). */
 export const STATE_FORBIDDEN_ZONES = ['src/core/codegen/', 'src/services/', 'src/catalog/'];
 
 /** [STATE-RATCHET] Legacy files inside a forbidden zone that still import `core/state`. */
-export const STATE_ZONE_BASELINE = new Set([
-  'src/core/codegen/cpp-highlighter.ts',
-  'src/core/codegen/python-highlighter.ts'
-]);
+export const STATE_ZONE_BASELINE = new Set([]);
 
 /** [LAYER] `core ↛ store`: the only core files still allowed to import the store layer. */
 export const CORE_STORE_BASELINE = new Set([

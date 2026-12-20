@@ -32,12 +32,11 @@ const TIERS: ReadonlyArray<PatternTier> = ['L1', 'L2', 'L3'];
 let activeTierFilter: TierFilter = 'all';
 let activeGroupMode: GroupMode = 'category';
 
-function getRecommendedTier(): PatternTier | null {
-  const preset = settingsStore.getPreset();
+function getRecommendedTier(): PatternTier {
+  const preset = settingsStore.getBasePreset();
   if (preset === 'beginner') return 'L1';
   if (preset === 'intermediate') return 'L2';
-  if (preset === 'professional') return 'L3';
-  return null;
+  return 'L3';
 }
 
 function splitI18nList(key: string): string[] {

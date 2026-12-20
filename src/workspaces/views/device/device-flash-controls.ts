@@ -188,7 +188,7 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     const offsetSel = host.querySelector<HTMLSelectElement>('#devFlashOffsetSelect');
     const presets = board.flashProfile?.flashOffsetPresets ?? [];
     const showOffsetSel =
-      isEspBoard && presets.length > 0 && settingsStore.get().preset !== 'beginner';
+      isEspBoard && presets.length > 0 && settingsStore.getBasePreset() !== 'beginner';
     if (offsetSection) {
       offsetSection.classList.toggle('hidden', !showOffsetSel);
     }

@@ -83,14 +83,8 @@ export function isCatalogGroupMode(val: unknown): val is CatalogGroupMode {
   return val === 'topic' || val === 'bus';
 }
 
-export function escapeHtml(str: unknown): string {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+/** Re-exported for existing callers; new code imports `escapeHtml` from `./html` to stay off the state ratchet. */
+export { escapeHtml } from './html';
 
 export function isLightTheme(): boolean {
   return state.theme === 'light';

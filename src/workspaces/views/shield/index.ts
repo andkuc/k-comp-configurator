@@ -46,7 +46,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   let loading3d = false;
   let resizeObs: ResizeObserver | null = null;
 
-  const getCaps = (): ShieldSkillCapabilities => getShieldSkillCapabilities(settingsStore.get().preset);
+  const getCaps = (): ShieldSkillCapabilities => getShieldSkillCapabilities(settingsStore.getBasePreset());
 
   const cliHost = createShieldCliHost(store, getCaps, {
     fitCanvas: () => { if (canvas) store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520); },

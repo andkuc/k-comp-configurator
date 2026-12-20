@@ -7,6 +7,10 @@ export type SkillLevelPreset = 'beginner' | 'intermediate' | 'professional' | 'c
 export type NamedSkillPreset = Exclude<SkillLevelPreset, 'custom'>;
 export type UiScalePreset = 'compact' | 'normal' | 'large';
 
+/** Sections of the Settings modal, in navigation order (`docs/SETTINGS_CONCEPT.md`, #65). */
+export const SETTINGS_SECTION_IDS = ['level', 'display', 'compile', 'extensions'] as const;
+export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];
+
 export const FONT_SCALE_MIN = 0.86;
 export const FONT_SCALE_MAX = 1.3;
 export const FONT_SCALE_STEP = 0.02;
@@ -40,7 +44,10 @@ export interface FeatureSettings {
 export type FeatureKey = keyof FeatureSettings;
 
 export interface UserSettingsState {
+  /** Derived label: `basePreset` while the features match it, otherwise `'custom'`. */
   preset: SkillLevelPreset;
+  /** The experience level the user chose; every behaviour beyond the 12 feature flags follows it (#64). */
+  basePreset: NamedSkillPreset;
   features: FeatureSettings;
   /** Local-only UI typography scale multiplier (0.86–1.30 in 0.02 steps). */
   uiFontScale: number;
@@ -146,6 +153,31 @@ export function detectMatchingUiScalePreset(scale: number): UiScalePreset | null
     if (Math.abs(UI_SCALE_FACTORS[key] - norm) < 0.001) return key;
   }
   return null;
+}
+
+/** Feature keys whose value differs from the given preset, in `FEATURE_KEYS` order. */
+export function diffFromPreset(preset: NamedSkillPreset, features: Readonly<FeatureSettings>): FeatureKey[] {
+  const ref = SKILL_PRESETS[preset];
+  return FEATURE_KEYS.filter((k) => features[k] !== ref[k]);
+}
+
+/** `base` while `features` equal its preset, otherwise `'custom'`. */
+export function resolvePresetLabel(base: NamedSkillPreset, features: Readonly<FeatureSettings>): SkillLevelPreset {
+  return diffFromPreset(base, features).length === 0 ? base : 'custom';
+}
+
+/** Named preset with the fewest differing flags; ties go to the higher level (legacy `custom` migration, #64). */
+export function nearestNamedPreset(features: Readonly<FeatureSettings>): NamedSkillPreset {
+  let best: NamedSkillPreset = 'professional';
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (const name of ['professional', 'intermediate', 'beginner'] as const) {
+    const diff = diffFromPreset(name, features).length;
+    if (diff < bestDiff) {
+      best = name;
+      bestDiff = diff;
+    }
+  }
+  return best;
 }
 
 export function detectMatchingPreset(features: Readonly<FeatureSettings>): SkillLevelPreset {

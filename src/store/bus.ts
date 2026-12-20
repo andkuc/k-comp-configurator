@@ -13,6 +13,7 @@ import type {
   UsbCurrentEstimate,
   WarningItem
 } from '../types';
+import type { SettingsSectionId } from './settings-types';
 
 export interface ToastOptions {
   actionLabel?: string;
@@ -61,7 +62,7 @@ export interface AppEventMap {
   'modal:openComponentInfo': { compId: string };
   'modal:openBlockInfo': { type: string };
   'modal:openBlocksOverview': void;
-  'modal:openSettings': void;
+  'modal:openSettings': { section?: SettingsSectionId };
   'preset:load': { presetId: string };
   'settings:renderExtensions': { container: unknown };
   'device:compileResult': {

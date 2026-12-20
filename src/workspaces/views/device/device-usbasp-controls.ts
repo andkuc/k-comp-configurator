@@ -128,7 +128,7 @@ export function createDeviceUsbaspControls(deps: DeviceUsbaspControlsDeps): Devi
     const supportsFuses = boardHasUsbaspFuseConfig(board);
     const isExtProg = (board.flashProfile?.protocol ?? board.targetMeta?.flashProtocol) === 'external-programmer';
     const hasBoot = Boolean(board.flashProfile?.bootloaderHexFile);
-    const isBeginner = settingsStore.get().preset === 'beginner';
+    const isBeginner = settingsStore.getBasePreset() === 'beginner';
 
     // Show USBasp card in Upload drawer for all external-programmer boards, and for non-beginner K-Comp V2 maintenance
     const showCard = supportsFuses && (isExtProg || !isBeginner);

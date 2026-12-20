@@ -222,7 +222,7 @@ export function createAiDrawer(): AiDrawerController {
   function bindDrawerEvents(host: HTMLElement): void {
     host.querySelector<HTMLButtonElement>('#btnAiClose')?.addEventListener('click', close);
     host.querySelector<HTMLButtonElement>('#btnAiDrawerSettings')?.addEventListener('click', () => {
-      appBus.emit('modal:openSettings');
+      appBus.emit('modal:openSettings', { section: 'extensions' });
     });
     host.querySelector<HTMLButtonElement>('#btnAiDrawerLogout')?.addEventListener('click', () => {
       aiStore.clearToken();

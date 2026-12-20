@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Python / MicroPython syntax highlighter (reuses Dark+/Light+ .tok-* CSS classes)
-import { escapeHtml } from '../state';
+import { escapeHtml } from '../html';
 
 export function highlightPythonCode(src: string): string {
   const tokenRe =

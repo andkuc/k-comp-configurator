@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Skill-Level Presets, Feature Gating, Font Scales & CSS Typography Token Contract (v0.4.3, split from architecture.test.ts in #53)
+// Skill-Level Presets, Base Preset + Overrides (#64), Feature Gating, Font Scales & CSS Typography Token Contract (v0.4.3, split from architecture.test.ts in #53)
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { UI_SCALE_FACTORS, settingsStore } from '../store';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { state } from '../core/state';
+import { SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore } from '../store';
 import { SETTINGS_STORAGE_KEY } from '../store/settings';
 import { applyUiScaleToDom } from '../ui/chrome-prefs';
+import { renderCatalogList } from '../ui/inspector';
 import { getActiveWorkspace, initWorkspaceShell, setActiveWorkspace } from '../workspaces';
+import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { resetArchEnv } from './helpers/test-env';
 
 describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
@@ -146,5 +149,92 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
       }
     }
     expect(rogueTiny).toEqual([]);
+  });
+});
+
+describe('Base Preset + Overrides: one extra switch never changes the experience level (#64)', () => {
+  beforeEach(() => {
+    resetArchEnv('kcomp-v2');
+    localStorage.removeItem(SETTINGS_STORAGE_KEY);
+    settingsStore.reset();
+  });
+  afterEach(() => {
+    localStorage.removeItem(SETTINGS_STORAGE_KEY);
+    settingsStore.reset();
+  });
+
+  it('keeps the base preset through feature overrides, reports them and restores the base on demand', () => {
+    settingsStore.applyPreset('beginner', false);
+    expect(settingsStore.getBasePreset()).toBe('beginner');
+    expect(settingsStore.getOverrides()).toEqual([]);
+
+    settingsStore.setFeature('i2cAddressSwitch', true, false);
+    expect(settingsStore.getPreset()).toBe('custom');
+    expect(settingsStore.getBasePreset()).toBe('beginner');
+    expect(settingsStore.getOverrides()).toEqual(['i2cAddressSwitch']);
+    expect(settingsStore.get().basePreset).toBe('beginner');
+
+    // Toggling until the flags equal another preset still keeps the chosen base level
+    for (const k of ['optionalPins', 'advancedWireTools', 'shieldWorkspace'] as const) settingsStore.setFeature(k, true, false);
+    expect(settingsStore.get().features).toEqual(SKILL_PRESETS.intermediate);
+    expect(settingsStore.getPreset()).toBe('custom');
+    expect(settingsStore.getBasePreset()).toBe('beginner');
+
+    // Undoing every override brings the label back without a preset click
+    for (const k of ['i2cAddressSwitch', 'optionalPins', 'advancedWireTools', 'shieldWorkspace'] as const) settingsStore.setFeature(k, false, false);
+    expect(settingsStore.getPreset()).toBe('beginner');
+
+    settingsStore.setFeature('plotterFft', true, false);
+    settingsStore.restoreBasePreset(false);
+    expect(settingsStore.getPreset()).toBe('beginner');
+    expect(settingsStore.getOverrides()).toEqual([]);
+  });
+
+  it('gives a customized Beginner the Beginner Shield tools and catalog, not the Professional ones', () => {
+    settingsStore.applyPreset('beginner', false);
+    settingsStore.setFeature('i2cAddressSwitch', true, false);
+    expect(getShieldSkillCapabilities(settingsStore.getBasePreset()).isBeginner).toBe(true);
+
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+    state.category = 'All';
+    state.search = '';
+    renderCatalogList();
+    // K-Comp V2 Beginner hides external duplicates of onboard peripherals (#40) — also after a single override
+    expect(document.querySelector('#catalogList .cat-item[data-add="oled-ssd1306"]')).toBeNull();
+    expect(document.querySelectorAll('#catalogList .cat-item').length).toBeGreaterThan(0);
+  });
+
+  it('persists basePreset and migrates legacy kcomp_settings_v1 entries', () => {
+    const load = (stored: unknown) => {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(stored));
+      settingsStore.reset();
+      settingsStore.init();
+      return { preset: settingsStore.getPreset(), base: settingsStore.getBasePreset(), overrides: settingsStore.getOverrides() };
+    };
+
+    // Round trip: a customized Beginner is stored with its base level
+    settingsStore.applyPreset('beginner');
+    settingsStore.setFeature('plotterFft', true);
+    expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}').basePreset).toBe('beginner');
+    settingsStore.reset();
+    settingsStore.init();
+    expect(settingsStore.getBasePreset()).toBe('beginner');
+    expect(settingsStore.getOverrides()).toEqual(['plotterFft']);
+
+    // Legacy named preset becomes the base
+    expect(load({ preset: 'intermediate', features: { ...SKILL_PRESETS.intermediate } })).toEqual({ preset: 'intermediate', base: 'intermediate', overrides: [] });
+
+    // Legacy "custom" takes the nearest preset by differing flags
+    expect(load({ preset: 'custom', features: { ...SKILL_PRESETS.beginner, i2cAddressSwitch: true } }))
+      .toEqual({ preset: 'custom', base: 'beginner', overrides: ['i2cAddressSwitch'] });
+
+    // Ties go to the higher level: Beginner + 2 of the 4 Beginner/Intermediate flags is 2 away from both
+    const between = { ...SKILL_PRESETS.beginner, optionalPins: true, i2cAddressSwitch: true };
+    expect(load({ preset: 'custom', features: between })).toEqual({ preset: 'custom', base: 'intermediate', overrides: ['advancedWireTools', 'shieldWorkspace'] });
+
+    // Stored basePreset wins over the label
+    expect(load({ preset: 'custom', basePreset: 'intermediate', features: { ...SKILL_PRESETS.intermediate, plotterFft: true } }))
+      .toEqual({ preset: 'custom', base: 'intermediate', overrides: ['plotterFft'] });
   });
 });

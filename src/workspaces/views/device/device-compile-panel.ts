@@ -477,7 +477,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
   }
 
   function bind(host: HTMLElement): void {
-    host.querySelector<HTMLButtonElement>('#btnDevCompilerChip')?.addEventListener('click', () => appBus.emit('modal:openSettings'));
+    host.querySelector<HTMLButtonElement>('#btnDevCompilerChip')?.addEventListener('click', () => appBus.emit('modal:openSettings', { section: 'compile' }));
     host.querySelector<HTMLButtonElement>('#btnDevVerify')?.addEventListener('click', () => { void runCompileFlow(false); });
     host.querySelector<HTMLButtonElement>('#btnDevBuildFlash')?.addEventListener('click', () => { void runCompileFlow(true); });
     host.querySelector<HTMLButtonElement>('#btnDevCompileCancel')?.addEventListener('click', () => { compileAbortController?.abort(); });
