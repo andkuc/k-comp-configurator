@@ -50,10 +50,13 @@ export interface AppEventMap {
   'ui:setAutoSave': { enabled: boolean };
   'codeblock:spotlight': { blockId: string | null };
   'history:push': void;
-  /** The design is about to be replaced (undo/redo, project or preset load, new design, board switch). */
-  'design:replaced': void;
-  /** Click-to-place entry point (#70): catalog item, search `Enter`, component info **Add**. */
-  'placement:request': { kind?: 'module'; id: string; quick?: boolean; repeatConfirms?: boolean };
+  /**
+   * The design is about to be replaced (undo/redo, project or preset load, new design, board switch).
+   * `reason: 'history'` marks undo / redo, which keeps a repeat-mode placement open (#71).
+   */
+  'design:replaced': { reason?: 'history' } | undefined;
+  /** Click-to-place entry point (#70/#71): catalog item, search `Enter`, component info **Add**, circuit palette part. */
+  'placement:request': { kind?: 'module' | 'discrete'; id: string; quick?: boolean; repeatConfirms?: boolean };
   'history:undo': void;
   'history:updateButtons': void;
   'viewport:applyViewBox': void;
@@ -118,7 +121,11 @@ class TypedAppBus {
   }
 
   emit<K extends keyof AppEventMap>(
-    ...args: AppEventMap[K] extends void ? [event: K] : [event: K, payload: AppEventMap[K]]
+    ...args: AppEventMap[K] extends void
+      ? [event: K]
+      : undefined extends AppEventMap[K]
+        ? [event: K, payload?: AppEventMap[K]]
+        : [event: K, payload: AppEventMap[K]]
   ): void {
     const [event, payload] = args as [K, AppEventMap[K]];
     const set = this.listeners.get(event);

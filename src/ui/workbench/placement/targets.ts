@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Click-to-Place Target Registry (#70): what a placement session places. One declarative adapter per kind
-// (`module` now; `discrete` follows in #71), so the session itself has no per-kind branches.
+// Click-to-Place Target Registry (#70/#71): what a placement session places. One declarative adapter per kind
+// (`module` here, `discrete` in target-discrete.ts), so the session itself has no per-kind branches.
 import {
   addComponent,
   getAddBlockedReason,
@@ -16,42 +16,11 @@ import { boardToMaster } from '../../../core/routing';
 import type { ActiveComponentInstance, ComponentDef } from '../../../types';
 import { renderGhostCard } from '../component-cards';
 import { computeSuggestedSlot } from '../layout';
-import type { GhostPlacement, PlacementPoint, PlacementRect } from './geometry';
+import type { GhostPlacement } from './geometry';
+import { DISCRETE_PLACEMENT_TARGET } from './target-discrete';
+import type { PlacementKind, PlacementTarget, PreparedPlacement, PreviewWire } from './types';
 
-export type PlacementKind = 'module';
-
-/** A preview wire from a card pin (local, unrotated card coordinates) to its planned board pin. */
-export interface PreviewWire {
-  local: PlacementPoint;
-  /** Board pin in SVG master coordinates; `null` = no free pin (drawn as a red stub). */
-  to: PlacementPoint | null;
-  color: string;
-}
-
-/** A ready-to-show placement: ghost graphic, preview wires and the commit for one planned item. */
-export interface PreparedPlacement {
-  readonly kind: PlacementKind;
-  readonly id: string;
-  readonly label: string;
-  readonly size: { w: number; h: number };
-  /** Suggested auto-dock slot (SVG master coordinates). */
-  readonly slot: PlacementRect | null;
-  /** Ghost graphic in local coordinates (card at 0,0, unrotated). */
-  renderGhost(): SVGGElement;
-  readonly wires: readonly PreviewWire[];
-  /** Commits at `placement` (one undo step); returns the new instance id, or `null` if the design no longer allows it. */
-  commit(placement: GhostPlacement, rotation: number): string | null;
-}
-
-export interface PlacementTarget {
-  readonly kind: PlacementKind;
-  /** Loads what the ghost needs; `false` = no ghost for this id (add immediately, which also shows the usual toasts). */
-  load(id: string): Promise<boolean>;
-  /** Builds the placement from the current design (called again after every design change). */
-  build(id: string): PreparedPlacement | null;
-  /** Today's immediate add (quick add, touch, modules without a card, blocked ids for their toast). */
-  addImmediately(id: string): Promise<void>;
-}
+export type { PlacementBuildContext, PlacementKind, PlacementTarget, PreparedPlacement, PreviewWire } from './types';
 
 const GHOST_INSTANCE_ID = 'placement-ghost';
 
@@ -106,6 +75,7 @@ function buildModulePlacement(compId: string): PreparedPlacement | null {
     slot: { x: slotBox.x, y: slotBox.y, ...size },
     renderGhost: () => renderGhostCard(ghostBox, def).cardG,
     wires: collectPreviewWires(def, plan.draft, probe.drawX, probe.drawY, probe.scale),
+    placedCount: 0,
     commit(placement: GhostPlacement, rotation: number): string | null {
       // Re-plan at commit: the design may have changed while the ghost was on screen.
       const fresh = planModulePlacement(compId);
@@ -119,6 +89,9 @@ function buildModulePlacement(compId: string): PreparedPlacement | null {
 
 export const MODULE_PLACEMENT_TARGET: PlacementTarget = {
   kind: 'module',
+  repeat: false,
+  sourceSelector: '.cat-item[data-add]',
+  sourceAttr: 'data-add',
   async load(compId: string): Promise<boolean> {
     const def = getCompDef(compId);
     if (!def || def.onboardWirelessSlot || getAddBlockedReason(compId)) return false;
@@ -130,5 +103,6 @@ export const MODULE_PLACEMENT_TARGET: PlacementTarget = {
 };
 
 export const PLACEMENT_TARGETS: Readonly<Record<PlacementKind, PlacementTarget>> = {
-  module: MODULE_PLACEMENT_TARGET
+  module: MODULE_PLACEMENT_TARGET,
+  discrete: DISCRETE_PLACEMENT_TARGET
 };

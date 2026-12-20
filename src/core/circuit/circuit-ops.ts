@@ -95,6 +95,8 @@ export interface AddDiscretePartOptions {
   readonly pinNets?: Readonly<Record<string, string>>;
   readonly preferredPackageId?: string;
   readonly workbenchPos?: { readonly x: number; readonly y: number } | null;
+  /** Rotation in 90° steps (click-to-place `R`, #71); 0 is not stored. */
+  readonly rotation?: number;
 }
 
 export function addDiscretePart(
@@ -106,6 +108,7 @@ export function addDiscretePart(
   const prefix = def?.refPrefix || 'X';
   const refDes = opts?.refDes?.trim() || allocateNextCircuitRefDes(doc, prefix);
   const { params, valueLabel } = normalizePartParamsAndLabel(def, opts?.params || {});
+  const rotation = ((Math.round((opts?.rotation || 0) / 90) * 90) % 360 + 360) % 360;
   const part: CircuitPartInstance = {
     id: `cpart_${refDes.toLowerCase()}_${Date.now().toString(36)}_${doc.parts.length}`,
     refDes,
@@ -114,7 +117,8 @@ export function addDiscretePart(
     params,
     pinNets: opts?.pinNets ? { ...opts.pinNets } : {},
     ...(opts?.preferredPackageId ? { preferredPackageId: opts.preferredPackageId } : {}),
-    ...(opts?.workbenchPos ? { workbenchPos: opts.workbenchPos } : {})
+    ...(opts?.workbenchPos ? { workbenchPos: opts.workbenchPos } : {}),
+    ...(rotation ? { rotation } : {})
   };
   return {
     doc: {

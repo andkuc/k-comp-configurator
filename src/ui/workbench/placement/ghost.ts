@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Click-to-Place Ghost Layer (#70): suggested-slot outline, translucent ghost card with a dashed state outline
 // and dashed preview wires in #placementLayer (opacity and dashes only, no <filter>; stripped on SVG export).
+// Self-rotating ghosts (discrete parts, #71) draw their own rotation so labels stay upright; only the outline turns.
 import { SVG_NS } from '../../../core/constants';
 import { rotatePoint } from '../../../core/routing';
 import type { GhostPlacement } from './geometry';
-import type { PreparedPlacement } from './targets';
+import type { PreparedPlacement } from './types';
 
 export const GHOST_STATE_COLORS = {
   free: '#38bdf8',
@@ -23,7 +24,12 @@ interface MountedGhost {
   wiresG: SVGGElement;
   wrapper: SVGGElement;
   outline: SVGRectElement;
+  card: SVGGElement;
+  /** Rotation the card graphic was drawn with (self-rotating ghosts only). */
+  cardRotation: number;
 }
+
+const GHOST_OPACITY = '0.62';
 
 let mounted: MountedGhost | null = null;
 
@@ -53,8 +59,8 @@ export function mountPlacementGhost(prepared: PreparedPlacement): void {
     : null;
   const wiresG = svgEl('g', { class: 'placement-wires' });
   const wrapper = svgEl('g', { class: 'placement-ghost', 'data-placement-kind': prepared.kind });
-  const card = prepared.renderGhost();
-  card.setAttribute('opacity', '0.62');
+  const card = prepared.renderGhost(0);
+  card.setAttribute('opacity', GHOST_OPACITY);
   wrapper.appendChild(card);
   const outline = svgEl('rect', {
     class: 'placement-ghost-outline',
@@ -65,7 +71,7 @@ export function mountPlacementGhost(prepared: PreparedPlacement): void {
   if (slotEl) layer.appendChild(slotEl);
   layer.appendChild(wiresG);
   layer.appendChild(wrapper);
-  mounted = { layer, prepared, slotEl, wiresG, wrapper, outline };
+  mounted = { layer, prepared, slotEl, wiresG, wrapper, outline, card, cardRotation: 0 };
   updatePlacementGhost(null, 0);
 }
 
@@ -106,9 +112,21 @@ export function updatePlacementGhost(placement: GhostPlacement | null, rotation:
   if (!placement) return;
   const { box } = placement;
   const visual = getGhostVisualState(placement);
-  m.wrapper.setAttribute('transform', rotation
-    ? `translate(${box.x}, ${box.y}) rotate(${rotation}, ${(box.w / 2).toFixed(1)}, ${(box.h / 2).toFixed(1)})`
-    : `translate(${box.x}, ${box.y})`);
+  const turn = rotation ? ` rotate(${rotation}, ${(box.w / 2).toFixed(1)}, ${(box.h / 2).toFixed(1)})` : '';
+  if (m.prepared.selfRotating) {
+    m.wrapper.setAttribute('transform', `translate(${box.x}, ${box.y})`);
+    if (turn) m.outline.setAttribute('transform', turn.trim());
+    else m.outline.removeAttribute('transform');
+    if (m.cardRotation !== rotation) {
+      const card = m.prepared.renderGhost(rotation);
+      card.setAttribute('opacity', GHOST_OPACITY);
+      m.wrapper.replaceChild(card, m.card);
+      m.card = card;
+      m.cardRotation = rotation;
+    }
+  } else {
+    m.wrapper.setAttribute('transform', `translate(${box.x}, ${box.y})${turn}`);
+  }
   m.wrapper.setAttribute('data-state', visual);
   m.outline.setAttribute('stroke', GHOST_STATE_COLORS[visual]);
   if (m.slotEl) {

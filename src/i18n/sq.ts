@@ -1674,7 +1674,11 @@ const locale: LocaleDefinition = {
     'placement.hintSlot': 'Vend i sugjeruar: {name} mbetet i ankoruar automatikisht · kliko për ta vendosur',
     'placement.hintBlocked': 'Jo mbi pllakë – vendose {name} pranë saj',
     'placement.hintOverlap': 'Mbivendoset me një kartë tjetër – kliko për ta vendosur {name} gjithsesi',
+    'placement.hintRepeat': 'Klikimi vendos {name} · {count} të vendosura · R rrotullo · Esc mbaro',
+    'placement.hintRepeatOverlap': 'Mbivendoset me një pjesë tjetër – klikimi vendos {name} gjithsesi · {count} të vendosura · Esc mbaro',
     'placement.cancel': 'Anulo vendosjen (Esc)',
+    'placement.done': 'Mbaro',
+    'placement.doneTitle': 'Përfundo vendosjen e pjesëve (Esc)',
   },
   categories: {
     'All': 'Të gjitha',

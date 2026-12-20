@@ -47,7 +47,7 @@ export function pushUndoState(): void {
 
 export async function restoreSnapshot(snapJson: string): Promise<void> {
   const doc = validateProjectDocument(JSON.parse(snapJson));
-  await applyProjectDocument(doc, false);
+  await applyProjectDocument(doc, false, 'history');
   appBus.emit('history:updateButtons');
 }
 
@@ -144,9 +144,10 @@ export function serializeProjectDocument(): ProjectDocument {
   };
 }
 
-export async function applyProjectDocument(rawDoc: unknown, pushHistory = true): Promise<void> {
+/** `reason: 'history'` = undo / redo (passed on with `design:replaced`, so a repeat placement stays open, #71). */
+export async function applyProjectDocument(rawDoc: unknown, pushHistory = true, reason?: 'history'): Promise<void> {
   const doc = validateProjectDocument(rawDoc);
-  appBus.emit('design:replaced');
+  appBus.emit('design:replaced', reason ? { reason } : undefined);
   const primaryNode = doc.nodes[0];
   if (pushHistory) pushUndoState();
 

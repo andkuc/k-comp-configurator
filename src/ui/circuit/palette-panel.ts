@@ -8,7 +8,8 @@ import type { CircuitDocument, DiscretePartCategory } from '../../types';
 import { renderPartThumbSvg } from './part-svg';
 
 export interface PalettePanelCallbacks {
-  readonly onAddPart: (partDefId: string) => void;
+  /** `quick` (`Shift`+click): add immediately instead of starting click-to-place (#71). */
+  readonly onAddPart: (partDefId: string, quick: boolean) => void;
   readonly onSelectCategory: (cat: DiscretePartCategory | 'all') => void;
 }
 
@@ -79,9 +80,9 @@ export function bindCircuitPaletteEvents(
     });
   });
   host.querySelectorAll<HTMLElement>('[data-hw-add-part]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (ev) => {
       const defId = btn.dataset.hwAddPart;
-      if (defId) cb.onAddPart(defId);
+      if (defId) cb.onAddPart(defId, ev.shiftKey);
     });
   });
 }

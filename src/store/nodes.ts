@@ -24,6 +24,8 @@ function cloneNode(node: ProjectNode): ProjectNode {
       type: b.type,
       config: { ...b.config }
     })),
+    // The discrete circuit travels with its node like the shield (undo / redo, save, share link, auto-save; #71).
+    ...(node.circuit ? { circuit: JSON.parse(JSON.stringify(node.circuit)) } : {}),
     ...(node.shield ? { shield: JSON.parse(JSON.stringify(node.shield)) } : {})
   };
 }

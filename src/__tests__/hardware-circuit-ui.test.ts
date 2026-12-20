@@ -7,6 +7,7 @@ import { CATALOG } from '../catalog';
 import { state } from '../core/state';
 import { deriveWorkspace, settingsStore } from '../store';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
+import { bindPlacementSession } from '../ui/workbench/placement/session';
 
 function mountMinimalHardwareDom(): void {
   document.body.innerHTML = `
@@ -81,11 +82,14 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     expect(pal.querySelectorAll('[data-hw-add-part]').length).toBe(22);
     expect(pal.querySelectorAll('[data-circuit-cat]').length).toBe(6);
 
-    // Place a Resistor and an LED
-    pal.querySelector<HTMLElement>('[data-hw-add-part="resistor"]')?.click();
+    // Place a Resistor and an LED (Shift+click = immediate add at the default grid position, #71)
+    const unbindPlacement = bindPlacementSession();
+    const quickClick = (sel: string) => pal.querySelector<HTMLElement>(sel)?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    quickClick('[data-hw-add-part="resistor"]');
     syncHardwareCircuitUi(deriveWorkspace());
-    pal.querySelector<HTMLElement>('[data-hw-add-part="led"]')?.click();
+    quickClick('[data-hw-add-part="led"]');
     syncHardwareCircuitUi(deriveWorkspace());
+    unbindPlacement();
 
     expect(state.circuit?.parts.length).toBe(2);
     const circuitLayer = document.getElementById('circuitLayer')!;

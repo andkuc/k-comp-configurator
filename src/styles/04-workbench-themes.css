@@ -1316,7 +1316,7 @@ html[data-theme="light"] .topbar-actions {
 }
 
 /* =========================================================================
-   CLICK-TO-PLACE (#70): hint bar, placing cursor, catalog source item, inspector flash
+   CLICK-TO-PLACE (#70/#71): hint bar, placing cursor, catalog / palette source item, inspector flash
    ========================================================================= */
 .placement-hint {
   position: absolute;
@@ -1385,9 +1385,16 @@ body.is-placing #masterSvg {
 body.is-placing #masterSvg.panning {
   cursor: grabbing;
 }
-.cat-item.is-placing {
+.cat-item.is-placing,
+.circuit-std-btn.is-placing {
   outline: 2px dashed var(--accent);
   outline-offset: -2px;
+}
+/* Repeat mode (#71): "✕ Done" instead of the round ✕ */
+.placement-hint-cancel.is-done {
+  width: auto;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 .comp-card.placement-flash {
   animation: placementFlash 1.4s ease-out;

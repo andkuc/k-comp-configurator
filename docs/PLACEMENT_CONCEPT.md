@@ -1,6 +1,6 @@
 # Click-to-Place for Modules & Discrete Parts — Concept (`#69`–`#72`)
 
-Status: **decisions agreed with the maintainer on 2026-12-20** (§10); `#69` (headless planning) and `#70` (modules, desktop) done 2026-12-20, `#71`–`#72` open.
+Status: **decisions agreed with the maintainer on 2026-12-20** (§10); `#69` (headless planning), `#70` (modules, desktop) and `#71` (discrete parts with repeat mode) done 2026-12-20, `#72` open.
 
 ## 1. Today
 
@@ -112,6 +112,7 @@ Discrete parts are usually needed several times (resistors, LEDs, capacitors), s
 2. **UI in a new folder `src/ui/workbench/placement/`:**
    - `session.ts` — the state machine (`idle → positioning → idle`), the single entry point for the catalog, search, info modal and shortcuts.
    - `targets.ts` — declarative `PlacementTarget` registry (`module`, `discrete`): ghost size, ghost rendering, preview wires, commit, post-placement focus. No `if/else` per kind in the session.
+   - `target-discrete.ts` (`#71`) — the `discrete` adapter; the lazy circuit UI registers a host (`placement-host.ts` in `src/ui/circuit/`) that owns the circuit document. Repeat mode is the declarative `repeat` flag of a target; undo / redo are told apart by `design:replaced { reason: 'history' }`.
    - `ghost.ts` — renders into a dedicated `#placementLayer` above the components.
    - `hint-bar.ts` — the floating hint with ✕ / ✓.
 3. **Card rendering:** `renderDockedComponentsAndWires()` in `src/ui/workbench/component-cards.ts` is one function of about 430 lines (file: 856 lines). A `renderComponentCard(box, opts)` has to be extracted first so the ghost uses the real card look without placing a draft into `state.active`.

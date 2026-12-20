@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Loaded Hardware Discrete Circuit Controller (Frameless Rotatable Parts, Manhattan Wires, Value/Net Editor & Schematic)
 import {
-  addDiscretePart,
   assignPartPinNet,
   connectPartPins,
   createEmptyCircuit,
@@ -14,16 +13,19 @@ import {
   setCircuitWireWaypoints,
   updateDiscretePartParams
 } from '../../core/circuit';
-import { escapeHtml, state } from '../../core/state';
+import { escapeHtml, isLightTheme, isMobileViewport, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
+import { cancelPlacement, getPlacementSnapshot, isPlacementActive, markPlacementSource } from '../workbench/placement/session';
+import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { clientToSvg } from '../workbench/shared';
 import { getCircuitPartWorkbenchPos, renderCircuitWorkbenchLayer } from './canvas-layer';
 import { bindCircuitInspectorEvents, renderCircuitInspectorHtml } from './inspector-panel';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
 import { getWorldCircuitPartPins } from './part-svg';
+import { createDiscretePlacementHost } from './placement-host';
 import { renderHardwareSchematicOverlay, type SchematicMeterState } from './schematic-panel';
 import {
   clearCircuitDragOverlay,
@@ -69,6 +71,16 @@ export function createHardwareCircuitController(): HardwareCircuitController {
     state.circuit = next;
     appBus.emit('workspace:recompute');
   }
+
+  // Click-to-place (#71): the placement session reaches the circuit document only through this host.
+  const selectPart = (partId: string): void => { selectedPartId = partId; selectedWire = null; pendingWire = null; };
+  registerDiscretePlacementHost(createDiscretePlacementHost({
+    getDoc: () => (lastDerived && state.circuit?.boardId === lastDerived.board.id ? state.circuit : null),
+    ensureDoc: () => (lastDerived ? ensureCircuit(lastDerived.board) : null),
+    commit: (next, partId) => { selectPart(partId); commitCircuit(next); },
+    select: (partId) => { selectPart(partId); if (lastDerived) renderAll(lastDerived); },
+    isLightTheme
+  }));
 
   function deleteWire(wire: SelectedCircuitWire): void {
     if (!lastDerived || !state.circuit) return;
@@ -215,6 +227,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       const tag = (ev.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (!lastDerived || !state.circuit || stageMode !== 'workbench') return;
+      if (isPlacementActive()) return; // Esc / R / Enter belong to the placement session (#71)
 
       if (ev.key === 'Escape') {
         if (pendingWire || selectedWire) {
@@ -283,14 +296,11 @@ export function createHardwareCircuitController(): HardwareCircuitController {
             activeCategory = cat;
             if (lastDerived) renderAll(lastDerived);
           },
-          onAddPart: (partDefId: string) => {
-            const cur = ensureCircuit(board);
-            const res = addDiscretePart(cur, partDefId);
-            selectedPartId = res.part.id;
-            selectedWire = null;
-            commitCircuit(res.doc);
+          onAddPart: (partDefId: string, quick: boolean) => {
+            appBus.emit('placement:request', { kind: 'discrete', id: partDefId, quick: quick || isMobileViewport() });
           }
         });
+        markPlacementSource();
       }
     }
 
@@ -404,6 +414,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       renderAll(derived);
     },
     setDisabled(): void {
+      if (getPlacementSnapshot()?.kind === 'discrete') cancelPlacement();
       catalogSource = 'modules';
       stageMode = 'workbench';
       pendingWire = null;

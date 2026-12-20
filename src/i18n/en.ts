@@ -1673,7 +1673,11 @@ const locale: LocaleDefinition = {
     'placement.hintSlot': 'Suggested slot: {name} stays auto-docked · click to place',
     'placement.hintBlocked': 'Not on the board — place {name} next to it',
     'placement.hintOverlap': 'Overlaps another card — click to place {name} anyway',
+    'placement.hintRepeat': 'Click places {name} · {count} placed · R rotate · Esc done',
+    'placement.hintRepeatOverlap': 'Overlaps another part — click places {name} anyway · {count} placed · Esc done',
     'placement.cancel': 'Cancel placement (Esc)',
+    'placement.done': 'Done',
+    'placement.doneTitle': 'Done placing parts (Esc)',
   },
   categories: {
     'All': 'All',

@@ -1674,7 +1674,11 @@ const locale: LocaleDefinition = {
     'placement.hintSlot': 'Vorgeschlagener Platz: {name} bleibt automatisch angedockt · klicken zum Platzieren',
     'placement.hintBlocked': 'Nicht auf dem Board – {name} daneben platzieren',
     'placement.hintOverlap': 'Überlappt eine andere Karte – klicken, um {name} trotzdem zu platzieren',
+    'placement.hintRepeat': 'Klick setzt {name} · {count} gesetzt · R drehen · Esc fertig',
+    'placement.hintRepeatOverlap': 'Überlappt ein anderes Bauteil – Klick setzt {name} trotzdem · {count} gesetzt · Esc fertig',
     'placement.cancel': 'Platzieren abbrechen (Esc)',
+    'placement.done': 'Fertig',
+    'placement.doneTitle': 'Platzieren beenden (Esc)',
   },
   categories: {
     'All': 'Alle',
