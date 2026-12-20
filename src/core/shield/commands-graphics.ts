@@ -6,7 +6,8 @@ import type {
   IntUm,
   ShieldDocument,
   ShieldGraphicItem,
-  ShieldOutlineMode
+  ShieldOutlineMode,
+  ShieldSilkscreenOptions
 } from '../../types';
 import type { ShieldCommand } from './commands';
 import { convertOutlineToCustomEdgeCuts, restoreParametricOutline } from './edge-cuts';
@@ -79,6 +80,22 @@ export function cmdFlipGraphic(graphicId: string): ShieldCommand {
     label: `Flip Graphic ${graphicId}`,
     apply: toggle,
     undo: toggle
+  };
+}
+
+/** Switches the automatic silkscreen labels (#75); `undefined` options mean "all on". */
+export function cmdSetSilkscreenOptions(
+  prev: ShieldSilkscreenOptions | undefined,
+  next: ShieldSilkscreenOptions | undefined
+): ShieldCommand {
+  const withOptions = (doc: ShieldDocument, opts: ShieldSilkscreenOptions | undefined): ShieldDocument => {
+    const { silkscreenOptions: _drop, ...rest } = doc;
+    return opts ? { ...rest, silkscreenOptions: opts } : rest;
+  };
+  return {
+    label: 'Change Silkscreen Labels',
+    apply: (doc) => withOptions(doc, next),
+    undo: (doc) => withOptions(doc, prev)
   };
 }
 

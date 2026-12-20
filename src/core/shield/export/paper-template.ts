@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Calibrated 1:1 Paper Test-Fit Template Exporter (Decision 7A, Exact mm, Inkscape-Safe, Zero <filter>)
 import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
+import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
@@ -86,7 +87,8 @@ function computeContentBoundsMm(
   cutoutPolys: ReadonlyArray<ReadonlyArray<PointUm>>,
   doc: ShieldDocument,
   pads: ReadonlyArray<ResolvedPad>,
-  silkFlattened: ReadonlyArray<FlattenedGraphic>
+  silkFlattened: ReadonlyArray<FlattenedGraphic>,
+  headerIdBelow: ReadonlySet<string>
 ): BoundsMm {
   const b: BoundsMm = {
     minX: outlineBoundsUm.minX / 1000,
@@ -110,9 +112,15 @@ function computeContentBoundsMm(
     const minY = cb.minY / 1000;
     const maxX = cb.maxX / 1000;
     const maxY = cb.maxY / 1000;
+    if (part.role !== 'base-header') {
+      expandBounds(b, minX, minY, maxX, maxY);
+      continue;
+    }
+    // Only base headers keep a printed (red) header-ID fit aid above their courtyard
     const cx = (minX + maxX) / 2;
     const halfLabelW = (part.refDes.length * 1.3) / 2;
-    expandBounds(b, Math.min(minX, cx - halfLabelW), minY - 3.0, Math.max(maxX, cx + halfLabelW), maxY);
+    const below = headerIdBelow.has(part.id);
+    expandBounds(b, Math.min(minX, cx - halfLabelW), below ? minY : minY - 3.0, Math.max(maxX, cx + halfLabelW), below ? maxY + 3.0 : maxY);
   }
 
   for (const pad of pads) {
@@ -163,13 +171,25 @@ function buildShieldPaperTemplate(
   for (const g of doc.graphics) {
     if (g.layer === 'F.SilkS') silkFlattened.push(flattenGraphicItem(g));
   }
+  // Automatic RefDes / value / pinout labels (#75), printed in the same vector font as Gerber
+  const autoSilk = getAutoSilkscreenLabels(doc, board)
+    .filter((l) => l.layer === 'F.SilkS')
+    .map((l) => ({ text: l.text, flat: flattenGraphicItem(autoSilkscreenLabelToGraphic(l)) }));
+  silkFlattened.push(...autoSilk.map((a) => a.flat));
+  // A header whose pin labels point up (toward the board centre) gets its red ID below the courtyard instead
+  const headerIdBelow = new Set<string>();
+  for (const l of getAutoSilkscreenLabels(doc, board)) {
+    const part = l.kind === 'pin' ? doc.parts.find((p) => p.id === l.partId && p.role === 'base-header') : undefined;
+    if (part && l.yUm < getPartCourtyardBoundsUm(part).minY) headerIdBelow.add(part.id);
+  }
 
   const contentBounds = computeContentBoundsMm(
     frame.bounds,
     eff.outline.cutouts.map((c) => c.polygon),
     doc,
     pads,
-    silkFlattened
+    silkFlattened,
+    headerIdBelow
   );
   const contentW = Math.max(1, contentBounds.maxX - contentBounds.minX);
   const contentH = Math.max(1, contentBounds.maxY - contentBounds.minY);
@@ -270,19 +290,25 @@ function buildShieldPaperTemplate(
     )
     .join('\n    ');
 
-  // 5b. Top silkscreen custom graphics (text, wires, arcs, circles, polygons, SVG logos)
+  // 5b. Top silkscreen: custom graphics (text, wires, arcs, circles, polygons, SVG logos) + automatic labels
   const silkElems: string[] = [];
-  for (const flat of silkFlattened) {
+  const pushFlatSilk = (flat: FlattenedGraphic, out: string[]): void => {
     for (const seg of flat.segments) {
-      silkElems.push(
+      out.push(
         `<line x1="${mapX(seg.x1Um).toFixed(3)}" y1="${mapY(seg.y1Um).toFixed(3)}" x2="${mapX(seg.x2Um).toFixed(3)}" y2="${mapY(seg.y2Um).toFixed(3)}" stroke="#1e293b" stroke-width="${Math.max(0.12, seg.widthUm / 1000).toFixed(3)}" stroke-linecap="round"/>`
       );
     }
     for (const poly of flat.filledPolygons) {
       if (poly.length >= 3) {
-        silkElems.push(`<polygon points="${mapPolyPoints(poly, offX, offY)}" fill="#1e293b" stroke="none"/>`);
+        out.push(`<polygon points="${mapPolyPoints(poly, offX, offY)}" fill="#1e293b" stroke="none"/>`);
       }
     }
+  };
+  for (const flat of silkFlattened.slice(0, silkFlattened.length - autoSilk.length)) pushFlatSilk(flat, silkElems);
+  for (const a of autoSilk) {
+    const segs: string[] = [];
+    pushFlatSilk(a.flat, segs);
+    silkElems.push(`<g data-silk-label="${escXml(a.text)}">${segs.join('')}</g>`);
   }
 
   // 6. Locked header & mounting-hole precision drill crosshairs
@@ -308,7 +334,7 @@ function buildShieldPaperTemplate(
     }
   }
 
-  // 7. Component courtyards & RefDes
+  // 7. Component courtyards (+ red header-ID fit aid on base headers; all other names are vector silk labels)
   const partOutlines: string[] = [];
   for (const part of doc.parts) {
     const fp = getFootprintDef(part.footprintId);
@@ -321,9 +347,12 @@ function buildShieldPaperTemplate(
     partOutlines.push(
       `<rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" fill="none" stroke="${isHdr ? '#dc2626' : '#64748b'}" stroke-width="${isHdr ? '0.24' : '0.16'}" stroke-dasharray="${isHdr ? '' : '1.0,0.8'}"/>`
     );
-    partOutlines.push(
-      `<text x="${(x + w / 2).toFixed(3)}" y="${(y - 0.8).toFixed(3)}" text-anchor="middle" font-family="monospace" font-size="2.0" fill="${isHdr ? '#b91c1c' : '#334155'}">${escXml(part.refDes)}</text>`
-    );
+    if (isHdr) {
+      const ty = headerIdBelow.has(part.id) ? y + h + 2.4 : y - 0.8;
+      partOutlines.push(
+        `<text x="${(x + w / 2).toFixed(3)}" y="${ty.toFixed(3)}" text-anchor="middle" font-family="monospace" font-size="2.0" fill="#b91c1c">${escXml(part.refDes)}</text>`
+      );
+    }
   }
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>

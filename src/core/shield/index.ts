@@ -18,6 +18,8 @@ export * from './model';
 export * from './outline-editor';
 export * from './vector-font';
 export * from './graphics-geom';
+export * from './auto-silkscreen-text';
+export * from './auto-silkscreen';
 export * from './svg-importer';
 export * from './svg-presets';
 export * from './edge-cuts';

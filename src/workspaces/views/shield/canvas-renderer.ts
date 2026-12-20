@@ -129,11 +129,10 @@ function drawPart(
     }
   }
 
-  // Pads, drills, net highlight & base-header pin labels (SMD pads follow their copper layer's view-side dimming)
+  // Pads, drills, net highlight & pad names of the selected part (printed pinout = WYSIWYG silk labels, #75)
   ctx.globalAlpha = baseAlpha;
   const smdAlpha = baseAlpha * viewSideLayerAlpha(store, part.side === 'top' ? 'F.Cu' : 'B.Cu');
-  const isBaseHeader = part.role === 'base-header';
-  const showPinNames = store.viewport.pxPerMm >= 3.2 && (isBaseHeader || part.role === 'module-bridge' || opts.isSelected);
+  const showPinNames = store.viewport.pxPerMm >= 3.2 && opts.isSelected;
   for (const pad of fp.pads) {
     if (!opts.isPreview && pad.kind === 'smd') {
       const smdLayer = part.side === 'top' ? 'F.Cu' : 'B.Cu';
@@ -193,7 +192,7 @@ function drawPart(
       ctx.fill();
     }
 
-    // Readable pin label on base-board headers & sockets (e.g. D2, 5V, GND, SDA)
+    // Editor aid: pad name of the selected part (e.g. D2, 5V, GND, SDA)
     if (showPinNames && pad.name) {
       const shortPin = pad.name.replace(/^GPIO/, 'G').slice(0, 5);
       ctx.font = `700 ${Math.max(7.5, Math.min(9.5, store.viewport.pxPerMm * 1.15))}px ui-monospace, Consolas, monospace`;
@@ -210,21 +209,16 @@ function drawPart(
     drawStandoff2D(ctx, store, part, opts.lightTheme, opts.isPreview);
   }
 
-  // Component RefDes (+ compact value when zoomed in)
-  if (store.viewport.pxPerMm >= 3.0) {
+  // Editor aids on mechanical parts only (🔒, standoff size); RefDes & values are WYSIWYG silk labels (#75)
+  const stTag = part.standoff ? `${part.standoff.form === 'hex' ? '⬡' : '◯'} ${part.standoff.thread}×${part.standoff.lengthMm}` : '';
+  const tag = [part.locked ? '🔒' : '', stTag].filter(Boolean).join(' ');
+  if (!opts.isPreview && tag && store.viewport.pxPerMm >= 3.0) {
     const cb = getPartCourtyardBoundsUm(part, fp);
     const lblPt = store.worldToScreenPx(Math.round((cb.minX + cb.maxX) / 2), cb.minY);
     ctx.font = `700 ${Math.max(9, Math.min(11.5, store.viewport.pxPerMm * 1.4))}px ui-monospace, Consolas, monospace`;
     ctx.fillStyle = opts.hasCollision ? pal.collision : (opts.isSelected ? pal.selection : pal.label);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    const stSuffix = part.standoff
-      ? ` · ${part.standoff.form === 'hex' ? '⬡' : '◯'} ${part.standoff.thread}×${part.standoff.lengthMm}`
-      : '';
-    const valSuffix = !part.locked && !part.standoff && part.valueLabel && store.viewport.pxPerMm >= 4.5 ? ` · ${part.valueLabel.slice(0, 12)}` : '';
-    const tag = part.locked
-      ? (opts.isPreview ? `${part.refDes}${stSuffix}` : `🔒 ${part.refDes}${stSuffix}`)
-      : `${part.refDes}${stSuffix || valSuffix}`;
     ctx.fillText(tag, lblPt.x, lblPt.y - 3);
   }
 
@@ -373,11 +367,18 @@ export function renderShieldCanvas2D(
     drawLiveRouteAndAStar(ctx, store, ovPal);
     drawDrcMarkers(ctx, store, ovPal);
   }
+  const dragPart = renderState.draggingPartId ? store.doc.parts.find((p) => p.id === renderState.draggingPartId) : undefined;
+  const groupDrag = !dragPart && renderState.groupDragDeltaUm ? renderState.groupDragDeltaUm : null;
   drawShieldGraphics2D(ctx, store, {
     lightTheme: renderState.lightTheme,
     isPreview,
     draggingGraphicId: renderState.draggingGraphicId,
-    graphicDragDeltaUm: renderState.graphicDragDeltaUm
+    graphicDragDeltaUm: renderState.graphicDragDeltaUm,
+    draggedPartIds: dragPart ? new Set([dragPart.id]) : groupDrag ? new Set(store.groupSelection.partIds) : null,
+    partDragDeltaUm:
+      dragPart && renderState.dragPreviewPosUm
+        ? { dxUm: renderState.dragPreviewPosUm.xUm - dragPart.xUm, dyUm: renderState.dragPreviewPosUm.yUm - dragPart.yUm }
+        : groupDrag
   });
   if (!isPreview) {
     drawActiveDrawDraft2D(ctx, store, renderState.drawDraft ?? null, renderState.lightTheme);

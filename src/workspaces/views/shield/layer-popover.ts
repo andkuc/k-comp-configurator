@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Layer & Overlay Visibility Popover Manager (F.Cu, B.Cu, F.SilkS, B.SilkS, Edge.Cuts + Visual Overlays)
-import type { CopperLayerId, ShieldLayerId } from '../../../types';
-import type { ShieldLayerPresetId } from '../../../core/shield';
+import type { CopperLayerId, ShieldLayerId, ShieldSilkscreenOptions } from '../../../types';
+import { resolveSilkscreenOptions, type ShieldLayerPresetId } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
@@ -17,6 +17,13 @@ const LAYER_META: Readonly<Record<ShieldLayerId, { swatch: string; labelKey: str
 };
 
 /** Returns an intuitive localized display name for any `ShieldLayerId` (instead of raw CAD codes like `F.SilkS`). */
+/** Automatic silkscreen label switches (#75): checkbox id → document option key. */
+const SILK_OPTIONS: ReadonlyArray<{ readonly id: string; readonly key: keyof ShieldSilkscreenOptions; readonly labelKey: string }> = [
+  { id: 'names', key: 'showNames', labelKey: 'shield.silkAutoNames' },
+  { id: 'values', key: 'showValues', labelKey: 'shield.silkAutoValues' },
+  { id: 'pins', key: 'showPinLabels', labelKey: 'shield.silkAutoPins' }
+];
+
 export function formatShieldLayerName(layer: ShieldLayerId, t: WorkspaceContext['t']): string {
   return t(LAYER_META[layer].labelKey);
 }
@@ -50,6 +57,12 @@ export function renderShieldLayerPopoverHtml(
     })
     .join('');
 
+  const silk = resolveSilkscreenOptions(store.doc);
+  const silkHtml = SILK_OPTIONS.map(
+    (o) =>
+      `<label class="shield-chk"><input type="checkbox" data-silk-opt="${o.id}" ${silk[o.key] ? 'checked' : ''} /> ${escapeHtml(t(o.labelKey))}</label>`
+  ).join('');
+
   return `
     <div class="shield-popover shield-layer-popover" role="dialog" aria-label="${escapeHtml(t('shield.layersDialogTitle'))}" data-shield-layer-popover>
       <div class="shield-pop-head">
@@ -64,6 +77,9 @@ export function renderShieldLayerPopoverHtml(
           <button type="button" class="btn btn-xs" data-layer-preset="silk-mech">${escapeHtml(t('shield.layerPresetSilk'))}</button>
         </div>
         <div class="shield-layer-list">${layersHtml}</div>
+        <div class="shield-pop-divider"></div>
+        <div class="shield-pop-subtitle">${escapeHtml(t('shield.silkAutoTitle'))}</div>
+        <div class="shield-overlay-grid">${silkHtml}</div>
         <div class="shield-pop-divider"></div>
         <div class="shield-pop-subtitle">${escapeHtml(t('shield.overlaysTitle'))}</div>
         <div class="shield-overlay-grid">
@@ -120,6 +136,15 @@ export function bindShieldLayerPopoverEvents(
       if (layer) {
         store.activeLayer = layer;
         store.setLayerVisible(layer, true);
+        onChanged();
+      }
+    });
+  });
+  pop.querySelectorAll<HTMLInputElement>('[data-silk-opt]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const opt = SILK_OPTIONS.find((o) => o.id === chk.dataset.silkOpt);
+      if (opt) {
+        store.setSilkscreenOption(opt.key, chk.checked);
         onChanged();
       }
     });

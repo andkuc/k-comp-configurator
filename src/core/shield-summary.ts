@@ -6,11 +6,25 @@ import {
   type BoardProfile,
   type ShieldDocument,
   type ShieldLogicalSignal,
+  type ShieldSilkscreenOptions,
   type ShieldSummary
 } from '../types';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+const SILK_OPTION_KEYS = ['showNames', 'showValues', 'showPinLabels'] as const;
+
+/** Keeps only the known boolean flags of `ShieldDocument.silkscreenOptions` (#75). */
+function sanitizeSilkscreenOptions(raw: unknown): ShieldSilkscreenOptions | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: { -readonly [K in keyof ShieldSilkscreenOptions]: ShieldSilkscreenOptions[K] } = {};
+  for (const key of SILK_OPTION_KEYS) {
+    const v = raw[key];
+    if (typeof v === 'boolean') out[key] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
@@ -22,6 +36,7 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
   if (typeof raw.boardId !== 'string' || !raw.boardId.trim()) return null;
   if (!isRecord(raw.rules) || !isRecord(raw.outline) || !Array.isArray(raw.outline.polygon)) return null;
   if (!Array.isArray(raw.parts) || !Array.isArray(raw.nets)) return null;
+  const silkscreenOptions = sanitizeSilkscreenOptions(raw.silkscreenOptions);
   return {
     schema: SHIELD_SCHEMA_ID,
     boardId: raw.boardId,
@@ -43,7 +58,8 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
     traces: Array.isArray(raw.traces) ? (raw.traces as ShieldDocument['traces']) : [],
     vias: Array.isArray(raw.vias) ? (raw.vias as ShieldDocument['vias']) : [],
     zones: Array.isArray(raw.zones) ? (raw.zones as ShieldDocument['zones']) : [],
-    graphics: Array.isArray(raw.graphics) ? (raw.graphics as ShieldDocument['graphics']) : []
+    graphics: Array.isArray(raw.graphics) ? (raw.graphics as ShieldDocument['graphics']) : [],
+    ...(silkscreenOptions ? { silkscreenOptions } : {})
   };
 }
 

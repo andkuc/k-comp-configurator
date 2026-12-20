@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency KiCad 8 (.kicad_pcb) S-Expression Exporter (Decision 6A — Zero-Lock-In Escape Hatch)
 import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
+import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
@@ -69,6 +70,8 @@ export function generateShieldKicadPcb(
     `    (44 "Edge.Cuts" user)`,
     `    (46 "B.CrtYd" user "B.Courtyard")`,
     `    (47 "F.CrtYd" user "F.Courtyard")`,
+    `    (48 "B.Fab" user)`,
+    `    (49 "F.Fab" user)`,
     `  )`,
     `  (setup`,
     `    (pad_to_mask_clearance 0.05)`,
@@ -91,14 +94,16 @@ export function generateShieldKicadPcb(
     if (!fp) continue;
     const layer = part.side === 'bottom' ? 'B.Cu' : 'F.Cu';
     const silkLayer = part.side === 'bottom' ? 'B.SilkS' : 'F.SilkS';
+    // Reference/Value live on Fab: the printed labels are the automatic gr_text items below (#75)
+    const fabLayer = part.side === 'bottom' ? 'B.Fab' : 'F.Fab';
     const kRot = ((360 - (part.rotationDeg % 360)) + 360) % 360;
 
     lines.push(
       `  (footprint "KComp:${escSexp(fp.id)}"`,
       `    (layer "${layer}")`,
       `    (at ${mapX(part.xUm)} ${mapY(part.yUm)}${kRot ? ` ${kRot}` : ''})`,
-      `    (property "Reference" "${escSexp(part.refDes)}" (at 0 -2.2 0) (layer "${silkLayer}") (effects (font (size 1 1) (thickness 0.15))))`,
-      `    (property "Value" "${escSexp(part.valueLabel)}" (at 0 2.2 0) (layer "${silkLayer}") (effects (font (size 0.9 0.9) (thickness 0.15))))`
+      `    (property "Reference" "${escSexp(part.refDes)}" (at 0 -2.2 0) (layer "${fabLayer}") (effects (font (size 1 1) (thickness 0.15))))`,
+      `    (property "Value" "${escSexp(part.valueLabel)}" (at 0 2.2 0) (layer "${fabLayer}") (effects (font (size 0.9 0.9) (thickness 0.15))))`
     );
 
     const mapLocalX = (xUm: IntUm): string => fmtMm(part.side === 'bottom' ? -xUm : xUm);
@@ -164,8 +169,9 @@ export function generateShieldKicadPcb(
     }
   }
 
-  // 4. Generic 5-Layer Graphics (Text, QR, Wire, Arc, Circle, Polygon, Flattened SVG/Logo)
-  for (const g of doc.graphics) {
+  // 4. Generic 5-Layer Graphics (Text, QR, Wire, Arc, Circle, Polygon, Flattened SVG/Logo) + automatic silk labels
+  const autoItems = getAutoSilkscreenLabels(doc, board).map(autoSilkscreenLabelToGraphic);
+  for (const g of [...doc.graphics, ...autoItems]) {
     if (g.layer === 'Edge.Cuts') continue; // Already emitted via effective outline & open chains above
     const sw = fmtMm(g.strokeWidthUm ?? 180);
     if (g.kind === 'text' && g.text) {

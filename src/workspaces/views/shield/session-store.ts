@@ -16,6 +16,7 @@ import type {
   ShieldModuleMountMode,
   ShieldOutlineMode,
   ShieldOutlineRectUm,
+  ShieldSilkscreenOptions,
   ShieldStandoffParams
 } from '../../../types';
 import { syncHardwareAndCircuitToShield } from '../../../core/circuit';
@@ -32,6 +33,7 @@ import {
   cmdFlipPartSide,
   cmdMovePart,
   cmdRotatePart,
+  cmdSetSilkscreenOptions,
   computeShieldCopperPours,
   getDesignRulesPreset,
   getFootprintDef,
@@ -202,6 +204,12 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   updateGraphic(id: string, patch: Partial<ShieldGraphicItem>): boolean { return gfx.updateGraphicAction(this, id, patch); }
   deleteGraphic(id: string): boolean { return gfx.deleteGraphicAction(this, id); }
   switchOutlineMode(nextMode: ShieldOutlineMode): boolean { return gfx.switchOutlineModeAction(this, nextMode); }
+
+  /** Toggles one kind of automatic silkscreen label (#75) as an undoable, persisted document change. */
+  setSilkscreenOption(key: keyof ShieldSilkscreenOptions, on: boolean): void {
+    const prev = this.doc?.silkscreenOptions;
+    if (this.doc && (prev?.[key] !== false) !== on) this.execute(cmdSetSilkscreenOptions(prev, { ...prev, [key]: on }));
+  }
 
   execute(cmd: ShieldCommand): void {
     if (!this.doc) return;

@@ -302,6 +302,13 @@ export interface ShieldGraphicItem {
   readonly paths?: ReadonlyArray<ShieldVectorSubpath>;
 }
 
+/** Automatic silkscreen label switches (#75); a missing flag means `true` (labels are on by default). */
+export interface ShieldSilkscreenOptions {
+  readonly showNames?: boolean;
+  readonly showValues?: boolean;
+  readonly showPinLabels?: boolean;
+}
+
 export interface ShieldDocument {
   readonly schema: typeof SHIELD_SCHEMA_ID;
   readonly boardId: string;
@@ -314,6 +321,7 @@ export interface ShieldDocument {
   readonly vias: ReadonlyArray<ShieldVia>;
   readonly zones: ReadonlyArray<ShieldCopperZone>;
   readonly graphics: ReadonlyArray<ShieldGraphicItem>;
+  readonly silkscreenOptions?: ShieldSilkscreenOptions;
 }
 
 export type ShieldLogicalSignalKind =

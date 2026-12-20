@@ -1,15 +1,23 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Gerber RS-274X 7-Layer Exporter (%FSLAX46Y46*%, G36/G37, %LPD*%/%LPC*%, JLCPCB/PCBWay/Aisler Ready)
-import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldDocument, ShieldLayerId } from '../../../types';
+import type {
+  BoardProfile,
+  CopperLayerId,
+  IntUm,
+  PointUm,
+  ShieldDocument,
+  ShieldGraphicItem,
+  ShieldLayerId
+} from '../../../types';
+import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
-import { getPartCourtyardBoundsUm, transformLocalToWorldUm } from '../model';
+import { transformLocalToWorldUm } from '../model';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import {
-  buildVectorTextSegmentsFab,
   createFabFrame,
   toFabCoordsUm,
   toFabPolygon,
@@ -174,10 +182,11 @@ function emitLayerGraphics(
   writer: GerberWriter,
   doc: ShieldDocument,
   layer: ShieldLayerId,
-  frame: FabFrame
+  frame: FabFrame,
+  extraItems: ReadonlyArray<ShieldGraphicItem> = []
 ): void {
   writer.setPolarity('D');
-  for (const g of doc.graphics) {
+  for (const g of [...doc.graphics, ...extraItems]) {
     if (g.layer !== layer) continue;
     const flat = flattenGraphicItem(g);
     for (const seg of flat.segments) {
@@ -262,6 +271,7 @@ function emitMaskLayer(
 
 function emitSilkscreenLayer(
   doc: ShieldDocument,
+  board: BoardProfile,
   side: 'top' | 'bottom',
   frame: FabFrame
 ): string {
@@ -308,19 +318,13 @@ function emitSilkscreenLayer(
         w.polygonOutline(pts);
       }
     }
-
-    // Vector RefDes label centered over part courtyard
-    if (part.role !== 'mounting-hole') {
-      const cb = getPartCourtyardBoundsUm(part, fp);
-      const fabPos = toFabCoordsUm(Math.round((cb.minX + cb.maxX) / 2), cb.minY - 600, frame);
-      w.selectCircle(150);
-      for (const seg of buildVectorTextSegmentsFab(part.refDes, fabPos.xUm, fabPos.yUm, 950)) {
-        w.line(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um);
-      }
-    }
   }
 
-  emitLayerGraphics(w, doc, silkLayer, frame);
+  // User graphics + automatic RefDes / value / pinout labels (#75) of this silk layer
+  const autoItems = getAutoSilkscreenLabels(doc, board)
+    .filter((l) => l.layer === silkLayer)
+    .map(autoSilkscreenLabelToGraphic);
+  emitLayerGraphics(w, doc, silkLayer, frame, autoItems);
 
   const fn = side === 'top' ? 'Legend,Top' : 'Legend,Bot';
   return w.emit(fn, `${silkLayer} Silkscreen`);
@@ -364,8 +368,8 @@ export function generateShieldGerbers(
     bCu: emitCopperLayer(doc, pads, islands, 'B.Cu', frame),
     fMask: emitMaskLayer(pads, 'F.Cu', frame, 50),
     bMask: emitMaskLayer(pads, 'B.Cu', frame, 50),
-    fSilkS: emitSilkscreenLayer(doc, 'top', frame),
-    bSilkS: emitSilkscreenLayer(doc, 'bottom', frame),
+    fSilkS: emitSilkscreenLayer(doc, board, 'top', frame),
+    bSilkS: emitSilkscreenLayer(doc, board, 'bottom', frame),
     edgeCuts: emitEdgeCutsLayer(doc, frame)
   };
 }

@@ -242,7 +242,7 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
     baseGroup.add(buildBaseboardBodiesGroup(asm, cxMm, cyMm, collidingIds));
 
     // 2. Shield extruded PCB + live HiDPI top/bottom copper/silkscreen textures
-    const shieldTextures = createShieldPcbTextures(doc, store.pours, shieldLayer);
+    const shieldTextures = createShieldPcbTextures(doc, store.pours, shieldLayer, board);
     const shieldBoardMesh = buildExtrudedPcbMesh(shieldLayer, cxMm, cyMm, shieldTextures.top, shieldTextures.bottom, {
       topColor: 0x0d4f32,
       botColor: 0x0a3f28,

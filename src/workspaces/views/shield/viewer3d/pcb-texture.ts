@@ -12,6 +12,8 @@ import type {
   ShieldDocument
 } from '../../../../types';
 import {
+  autoSilkscreenLabelToGraphic,
+  getAutoSilkscreenLabels,
   getFootprintDef,
   transformLocalToWorldUm,
   type ComputedCopperPourReport
@@ -47,6 +49,7 @@ export function getLayerBoundsMm(layer: AssemblyBoardLayer): LayerBoundsMm {
 
 function renderShieldSideCanvas(
   doc: ShieldDocument,
+  board: BoardProfile,
   pours: ComputedCopperPourReport | null,
   bounds: LayerBoundsMm,
   side: 'top' | 'bottom'
@@ -179,16 +182,6 @@ function renderShieldSideCanvas(
           ctx.stroke();
         }
       }
-
-      if (part.role !== 'mounting-hole') {
-        const cx = toX(part.xUm);
-        const cy = toY(part.yUm);
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = `700 ${Math.max(11, Math.round(1350 * scaleUm))}px ui-monospace, Consolas, monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(part.refDes, cx, cy - Math.max(8, 2200 * scaleUm));
-      }
       ctx.restore();
     }
 
@@ -225,7 +218,11 @@ function renderShieldSideCanvas(
   }
 
   // 6. Custom 5-layer silkscreen graphics (wire, arc, circle, polygon, vector stroke text, SVG logos & QR)
-  drawLayerGraphicsToTexture(ctx, doc, silkLayer, toX, toY, scaleUm, '#f8fafc');
+  //    + automatic RefDes / value / pinout labels (#75, bottom labels mirrored like on the real board)
+  const autoItems = getAutoSilkscreenLabels(doc, board)
+    .filter((l) => l.layer === silkLayer)
+    .map(autoSilkscreenLabelToGraphic);
+  drawLayerGraphicsToTexture(ctx, doc, silkLayer, toX, toY, scaleUm, '#f8fafc', autoItems);
 
   return canvas;
 }
@@ -247,12 +244,13 @@ export interface ShieldPcbTextures {
 export function createShieldPcbTextures(
   doc: ShieldDocument,
   pours: ComputedCopperPourReport | null,
-  layer: AssemblyBoardLayer
+  layer: AssemblyBoardLayer,
+  board: BoardProfile
 ): ShieldPcbTextures {
   const bounds = getLayerBoundsMm(layer);
   return {
-    top: makeCanvasTexture(renderShieldSideCanvas(doc, pours, bounds, 'top')),
-    bottom: makeCanvasTexture(renderShieldSideCanvas(doc, pours, bounds, 'bottom'))
+    top: makeCanvasTexture(renderShieldSideCanvas(doc, board, pours, bounds, 'top')),
+    bottom: makeCanvasTexture(renderShieldSideCanvas(doc, board, pours, bounds, 'bottom'))
   };
 }
 

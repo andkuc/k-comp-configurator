@@ -3,10 +3,12 @@
 // Shared 5-Layer Vector Graphics 2D Renderer (Canvas 2D + Live Tool Rubber-Band Drafts + 3D Texture Helper)
 import type { IntUm, PointUm, ShieldDocument, ShieldGraphicItem, ShieldLayerId } from '../../../types';
 import {
+  autoSilkscreenLabelToGraphic,
   build45PolylineUm,
   distPointsUm,
   flattenGraphicItem,
   formatShieldLength,
+  getAutoSilkscreenLabels,
   getGraphicBoundsUm,
   solveArcFrom3PointsUm,
   tessellateArcUm,
@@ -22,6 +24,9 @@ export interface ShieldGraphicsRenderOpts {
   readonly isPreview: boolean;
   readonly draggingGraphicId?: string | null;
   readonly graphicDragDeltaUm?: { readonly dxUm: IntUm; readonly dyUm: IntUm } | null;
+  /** Parts being dragged (single part or group): their automatic silk labels follow the delta until drop (#75). */
+  readonly draggedPartIds?: ReadonlySet<string> | null;
+  readonly partDragDeltaUm?: { readonly dxUm: IntUm; readonly dyUm: IntUm } | null;
 }
 
 function getLayerColor(layer: ShieldLayerId, lightTheme: boolean, isPreview: boolean): string {
@@ -81,15 +86,17 @@ function drawFlattenedGraphic(
 }
 
 /**
- * Renders all 5-layer `ShieldGraphicItem`s onto the interactive 2D Shield PCB canvas
- * respecting layer visibility, inactive dimming, selection outlines, and live drag deltas.
+ * Renders all 5-layer `ShieldGraphicItem`s plus the automatic silkscreen labels (#75, WYSIWYG, not selectable)
+ * onto the interactive 2D Shield PCB canvas respecting layer visibility, view-side dimming, selection and drag deltas.
  */
 export function drawShieldGraphics2D(
   ctx: CanvasRenderingContext2D,
   store: ShieldSessionStore,
   opts: ShieldGraphicsRenderOpts
 ): void {
-  if (!store.doc || store.doc.graphics.length === 0) return;
+  if (!store.doc) return;
+  const autoLabels = store.board ? getAutoSilkscreenLabels(store.doc, store.board) : [];
+  if (store.doc.graphics.length === 0 && autoLabels.length === 0) return;
   const scale = store.viewport.pxPerMm / 1000;
   const toScreen = (xUm: IntUm, yUm: IntUm) => store.worldToScreenPx(xUm, yUm);
   const selColor = opts.lightTheme ? '#0284c7' : '#38bdf8';
@@ -101,6 +108,14 @@ export function drawShieldGraphics2D(
     if (!opts.isPreview && !store.layerVisibility[layer]) continue;
     const color = getLayerColor(layer, opts.lightTheme, opts.isPreview);
     const layerAlpha = viewSideLayerAlpha(store, layer);
+
+    for (const label of autoLabels) {
+      if (label.layer !== layer) continue;
+      const moving = Boolean(opts.partDragDeltaUm && opts.draggedPartIds?.has(label.partId));
+      const item = autoSilkscreenLabelToGraphic(label);
+      const shown = moving ? translateGraphicItem(item, opts.partDragDeltaUm!.dxUm, opts.partDragDeltaUm!.dyUm) : item;
+      drawFlattenedGraphic(ctx, shown, toScreen, scale, color, (moving ? 0.72 : 1) * layerAlpha);
+    }
 
     for (const raw of store.doc.graphics) {
       if (raw.layer !== layer) continue;
@@ -288,8 +303,8 @@ export function drawActiveDrawDraft2D(
 }
 
 /**
- * Renders all `ShieldGraphicItem`s on a given `ShieldLayerId` directly into a 3D PCB texture canvas
- * (used by `viewer3d/pcb-texture.ts` for both top/bottom copper relief and crisp white silkscreen).
+ * Renders all `ShieldGraphicItem`s on a given `ShieldLayerId` (plus optional extra items such as the automatic
+ * silkscreen labels) directly into a 3D PCB texture canvas (`viewer3d/pcb-texture.ts`, top/bottom copper & silk).
  */
 export function drawLayerGraphicsToTexture(
   ctx: CanvasRenderingContext2D,
@@ -298,10 +313,11 @@ export function drawLayerGraphicsToTexture(
   toX: (xUm: IntUm) => number,
   toY: (yUm: IntUm) => number,
   scaleUm: number,
-  color: string
+  color: string,
+  extraItems: ReadonlyArray<ShieldGraphicItem> = []
 ): void {
   const toScreen = (xUm: IntUm, yUm: IntUm) => ({ x: toX(xUm), y: toY(yUm) });
-  for (const g of doc.graphics) {
+  for (const g of [...doc.graphics, ...extraItems]) {
     if (g.layer !== layer) continue;
     drawFlattenedGraphic(ctx, g, toScreen, scaleUm, color, 1);
   }
