@@ -7,8 +7,8 @@ export type SkillLevelPreset = 'beginner' | 'intermediate' | 'professional' | 'c
 export type NamedSkillPreset = Exclude<SkillLevelPreset, 'custom'>;
 export type UiScalePreset = 'compact' | 'normal' | 'large';
 
-/** Sections of the Settings modal, in navigation order (`docs/SETTINGS_CONCEPT.md`, #65). */
-export const SETTINGS_SECTION_IDS = ['level', 'display', 'compile', 'extensions'] as const;
+/** Sections of the Settings modal, in navigation order (`docs/archive/SETTINGS_CONCEPT.md`, #65). */
+export const SETTINGS_SECTION_IDS = ['level', 'display', 'compile', 'project', 'extensions'] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];
 
 export const FONT_SCALE_MIN = 0.86;

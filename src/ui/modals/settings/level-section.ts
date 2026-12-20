@@ -4,6 +4,7 @@
 import { escapeHtml } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import {
+  DEFAULT_SKILL_PRESET,
   SKILL_PRESETS,
   diffFromPreset,
   settingsStore,
@@ -36,7 +37,7 @@ const PRESET_CARDS: ReadonlyArray<PresetCardMeta> = [
   { id: 'professional', icon: '🚀', titleKey: 'settings.presetPro',          descKey: 'settings.presetProDesc' }
 ];
 
-/** Switches grouped by the workspace they affect (`docs/SETTINGS_CONCEPT.md` §3). */
+/** Switches grouped by the workspace they affect (`docs/archive/SETTINGS_CONCEPT.md` §3). */
 export const FEATURE_GROUPS: ReadonlyArray<FeatureGroupMeta> = [
   {
     titleKey: 'settings.groupHardware',
@@ -186,7 +187,10 @@ export function renderLevelSectionHtml(cur: Readonly<UserSettingsState>): string
       <div class="settings-groups-wrap">
         ${renderFeatureGroupsHtml(cur, overrideSet)}
       </div>
-    </details>`;
+    </details>
+    <div class="settings-section-foot">
+      <button type="button" id="btnSettingsResetLevel" class="btn btn-ghost btn-sm" ${cur.basePreset === DEFAULT_SKILL_PRESET && overrides.length === 0 ? 'disabled' : ''}>↺ ${escapeHtml(t('settings.resetLevelBtn', { preset: presetTitle(DEFAULT_SKILL_PRESET) }))}</button>
+    </div>`;
 }
 
 export function bindLevelSection(body: HTMLElement, rerender: () => void): void {
@@ -208,6 +212,11 @@ export function bindLevelSection(body: HTMLElement, rerender: () => void): void 
       settingsStore.setFeature(k, !settingsStore.getFeature(k));
       rerender();
     });
+  });
+
+  body.querySelector<HTMLButtonElement>('#btnSettingsResetLevel')?.addEventListener('click', () => {
+    settingsStore.applyPreset(DEFAULT_SKILL_PRESET);
+    rerender();
   });
 
   body.querySelector<HTMLButtonElement>('#btnSettingsRestoreBase')?.addEventListener('click', () => {

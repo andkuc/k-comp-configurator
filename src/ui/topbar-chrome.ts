@@ -106,20 +106,24 @@ export function syncCompilerProviderFromSettings(): void {
 }
 
 export function applyFeatureSettingsToDom(): void {
-  const { preset, features } = settingsStore.get();
+  const { preset, basePreset, features } = settingsStore.get();
 
-  // Level badge inside Project menu
+  // Level badge inside Project menu: base level, with "*" once switches deviate from it (#66)
   const lvlBadge = $('#menuSettingsBadge') as HTMLElement | null;
   if (lvlBadge) {
     const key =
-      preset === 'beginner'
+      basePreset === 'beginner'
         ? 'settings.badgeBeginner'
-        : preset === 'intermediate'
+        : basePreset === 'intermediate'
           ? 'settings.badgeIntermediate'
-          : preset === 'professional'
-            ? 'settings.badgePro'
-            : 'settings.badgeCustom';
-    lvlBadge.textContent = t(key);
+          : 'settings.badgePro';
+    const changes = settingsStore.getOverrides().length;
+    lvlBadge.textContent = preset === 'custom' ? `${t(key)}*` : t(key);
+    const baseName = t(basePreset === 'beginner' ? 'settings.presetBeginner' : basePreset === 'intermediate' ? 'settings.presetIntermediate' : 'settings.presetPro');
+    const tip = changes === 0
+      ? baseName
+      : t(changes === 1 ? 'settings.basedOnOne' : 'settings.basedOnMany', { preset: baseName, count: changes });
+    lvlBadge.title = tip;
   }
 
   // Advanced canvas wire/grid/breadboard HUD popover button

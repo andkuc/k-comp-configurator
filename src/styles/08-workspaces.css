@@ -1273,6 +1273,28 @@ html[data-theme="light"] .dev-legend-chip.is-fft-selected {
 .settings-row.is-override {
   background: rgba(168, 85, 247, 0.07);
 }
+/* #68: per-section reset row, collapsed "add compile server" toggle, destructive action */
+.settings-section-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.settings-section-foot .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.settings-srv-add-toggle {
+  align-self: flex-start;
+}
+.settings-danger-btn {
+  color: var(--red);
+  border-color: rgba(248, 113, 113, 0.55);
+}
+.settings-danger-btn:hover,
+.settings-danger-btn:focus-visible {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
 .settings-preset-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1604,6 +1626,16 @@ html[data-theme="light"] .settings-override-tag {
   background: #f3e8ff;
   color: #6b21a8;
   border-color: #c084fc;
+}
+html[data-theme="light"] .settings-danger-btn {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+html[data-theme="light"] .settings-danger-btn:hover,
+html[data-theme="light"] .settings-danger-btn:focus-visible {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
 }
 html[data-theme="light"] .settings-base-row {
   background: #faf5ff;

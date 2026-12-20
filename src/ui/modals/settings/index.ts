@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Settings Modal Shell: left section navigation (Experience Level, Display, Compile, Extensions) over focused section modules (#65)
+// Settings Modal Shell: left section navigation (Experience Level, Display, Compile, Project, Extensions) over focused section modules (#65, #68)
 import { escapeHtml } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import {
-  DEFAULT_FONT_SCALE,
-  DEFAULT_SKILL_PRESET,
   SETTINGS_SECTION_IDS,
   settingsStore,
   type SettingsSectionId
@@ -15,6 +13,7 @@ import { $ } from '../../dom-utils';
 import { bindCompileSection, renderCompileSectionHtml, resetCompileSectionErrors } from './compile-section';
 import { bindDisplaySection, renderDisplaySectionHtml } from './display-section';
 import { bindLevelSection, renderLevelSectionHtml } from './level-section';
+import { bindProjectSection, renderProjectSectionHtml } from './project-section';
 
 interface SectionMeta {
   id: SettingsSectionId;
@@ -26,6 +25,7 @@ const SECTIONS: Readonly<Record<SettingsSectionId, SectionMeta>> = {
   level:      { id: 'level',      icon: '🎓', labelKey: 'settings.navLevel' },
   display:    { id: 'display',    icon: '🎨', labelKey: 'settings.navDisplay' },
   compile:    { id: 'compile',    icon: '🛠', labelKey: 'settings.navCompile' },
+  project:    { id: 'project',    icon: '📁', labelKey: 'settings.navProject' },
   extensions: { id: 'extensions', icon: '🧩', labelKey: 'settings.navExtensions' }
 };
 
@@ -129,25 +129,19 @@ export function renderSettingsModalBody(): void {
         ${renderPanelHtml('level', renderLevelSectionHtml(cur))}
         ${renderPanelHtml('display', renderDisplaySectionHtml(cur))}
         ${renderPanelHtml('compile', renderCompileSectionHtml(cur))}
+        ${renderPanelHtml('project', renderProjectSectionHtml())}
         ${renderPanelHtml('extensions', '<div id="settingsExtensionSlots" class="settings-extension-slots"></div>')}
       </div>
     </div>
     <div class="settings-foot-row">
       <span class="settings-foot-note">${escapeHtml(t('settings.autoSavedNote'))}</span>
-      <button type="button" id="btnSettingsResetDefault" class="btn btn-ghost btn-sm">${escapeHtml(t('settings.resetBtn'))}</button>
     </div>`;
 
   bindNav(body);
   bindLevelSection(body, rerender);
   bindDisplaySection(body);
   bindCompileSection(body, rerender);
-
-  body.querySelector<HTMLButtonElement>('#btnSettingsResetDefault')?.addEventListener('click', () => {
-    settingsStore.applyPreset(DEFAULT_SKILL_PRESET);
-    settingsStore.setUiFontScale(DEFAULT_FONT_SCALE);
-    settingsStore.setCodeFontScale(DEFAULT_FONT_SCALE);
-    rerender();
-  });
+  bindProjectSection(body, rerender);
 
   mountExtensions(body);
 }

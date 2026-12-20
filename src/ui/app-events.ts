@@ -18,6 +18,7 @@ import {
 } from '../core/persistence';
 import { getProjectSlug, isCatalogGroupMode, state } from '../core/state';
 import { closeLanguageMenu, t } from '../i18n/index';
+import { appBus } from '../store';
 import { activateWorkspace } from '../workspaces';
 import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
 import { renderSketchCode } from './code-preview';
@@ -109,8 +110,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     resetToNewDesign();
   });
 
-  ($('#btnAutoSaveToggle') as HTMLElement | null)?.addEventListener('click', () => {
-    const next = !state.autoSaveEnabled;
+  const switchAutoSave = (next: boolean): void => {
     setAutoSaveEnabled(next);
     if (next) {
       scheduleAutoSave(true);
@@ -119,6 +119,10 @@ export function bindUIEvents(deps: AppEventDeps): void {
       clearAutoSaveDraft();
       showToast(t('toast.autoSaveDisabled'));
     }
+  };
+  ($('#btnAutoSaveToggle') as HTMLElement | null)?.addEventListener('click', () => switchAutoSave(!state.autoSaveEnabled));
+  appBus.on('ui:setAutoSave', ({ enabled }) => {
+    if (enabled !== !!state.autoSaveEnabled) switchAutoSave(enabled);
   });
 
   ($('#btnClearAll') as HTMLElement | null)?.addEventListener('click', () => {
@@ -136,11 +140,15 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
   });
 
-  ($('#btnThemeToggle') as HTMLElement | null)?.addEventListener('click', () => {
+  const switchTheme = (): void => {
     const next = toggleTheme();
     showToast(next === 'light' ? t('toast.themeLight') : t('toast.themeDark'));
     deps.renderDockedComponentsAndWires();
     refreshOpenBlockInfoSafe();
+  };
+  ($('#btnThemeToggle') as HTMLElement | null)?.addEventListener('click', switchTheme);
+  appBus.on('ui:setTheme', ({ theme }) => {
+    if (theme !== state.theme) switchTheme();
   });
 
   ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', () => { void performUndo(); });

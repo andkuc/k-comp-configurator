@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Settings › Compile: serverless mode, local-only compile server profiles, health probe & ?compiler= confirmation (#65)
+// Settings › Compile: serverless mode, local-only compile server profiles, health probe, ?compiler= confirmation (#65) & collapsed add form (#68)
 import { escapeHtml } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import { probeCompilerServer, type CompilerHealthStatus, type CompilerServerProfile } from '../../../services';
@@ -14,10 +14,12 @@ interface ProbeFeedback {
 
 let lastProbe: ProbeFeedback | null = null;
 let addServerError: string | null = null;
+let addFormOpen = false;
 
-/** Clears the transient add-form error (called when the modal opens). */
+/** Clears the transient add-form error and collapses the add form (called when the modal opens). */
 export function resetCompileSectionErrors(): void {
   addServerError = null;
+  addFormOpen = false;
 }
 
 function renderProbeFeedbackHtml(serverId: string): string {
@@ -116,7 +118,8 @@ export function renderCompileSectionHtml(cur: Readonly<UserSettingsState>): stri
         ${serverlessRow}
         ${serverRows}
       </div>
-      <form id="settingsCompilerAddForm" class="settings-srv-form" autocomplete="off">
+      <button type="button" id="btnSettingsCompilerAddToggle" class="btn btn-ghost btn-sm settings-srv-add-toggle ${addFormOpen ? 'hidden' : ''}" aria-expanded="${String(addFormOpen)}" aria-controls="settingsCompilerAddForm">+ ${escapeHtml(t('settings.compilerAddToggle'))}</button>
+      <form id="settingsCompilerAddForm" class="settings-srv-form ${addFormOpen ? '' : 'hidden'}" autocomplete="off">
         <div class="settings-srv-form-grid">
           <input type="text" id="settingsCompilerLabel" class="settings-input" placeholder="${escapeHtml(t('settings.compilerLabelPh'))}" aria-label="${escapeHtml(t('settings.compilerLabelPh'))}" />
           <input type="url" id="settingsCompilerUrl" class="settings-input" placeholder="${escapeHtml(t('settings.compilerUrlPh'))}" aria-label="${escapeHtml(t('settings.compilerUrlPh'))}" required />
@@ -130,6 +133,12 @@ export function renderCompileSectionHtml(cur: Readonly<UserSettingsState>): stri
 }
 
 export function bindCompileSection(body: HTMLElement, rerender: () => void): void {
+  body.querySelector<HTMLButtonElement>('#btnSettingsCompilerAddToggle')?.addEventListener('click', () => {
+    addFormOpen = true;
+    rerender();
+    body.querySelector<HTMLInputElement>('#settingsCompilerUrl')?.focus();
+  });
+
   body.querySelectorAll<HTMLInputElement>('[data-compiler-select]').forEach((radio) => {
     radio.addEventListener('change', () => {
       settingsStore.setActiveCompilerServer(radio.dataset.compilerSelect || null);
@@ -185,6 +194,7 @@ export function bindCompileSection(body: HTMLElement, rerender: () => void): voi
         { label: labelEl?.value || '', url: urlEl?.value || '', authToken: tokenEl?.value || undefined },
         true
       );
+      addFormOpen = false;
     } catch {
       addServerError = t('settings.compilerInvalidUrl');
     }

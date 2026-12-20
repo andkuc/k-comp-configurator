@@ -287,7 +287,12 @@ export async function tryLoadFromUrlHash(): Promise<boolean> {
 const AUTOSAVE_KEY = 'kcomp_autosave_v1';
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** Removes the draft and cancels a pending debounced write, so the draft cannot reappear right after (#68). */
 export function clearAutoSaveDraft(): void {
+  if (autoSaveTimer !== null) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
   try { localStorage.removeItem(AUTOSAVE_KEY); } catch (_) {}
 }
 

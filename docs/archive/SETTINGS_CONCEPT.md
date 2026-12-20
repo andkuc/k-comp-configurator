@@ -1,6 +1,6 @@
 # Settings Redesign — Concept (`#64`–`#68`)
 
-Status: agreed with the maintainer on 2026-12-20; implemented ticket by ticket. Move this file to `docs/archive/` once `#68` is done.
+Status: agreed with the maintainer on 2026-12-20; implemented as `#64`–`#68` (all done 2026-12-20) and archived.
 
 ## 1. Problems Today
 

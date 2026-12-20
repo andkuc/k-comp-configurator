@@ -1,12 +1,18 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #65/#66 Regression: Settings modal shell (section navigation, deep links, empty-Extensions rule) and the Experience Level section
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { initI18n } from '../i18n';
+// #65/#66/#67/#68 Regression: Settings modal shell (section navigation, deep links, empty-Extensions rule), Experience Level, Display (theme & language),
+// Compile (collapsed add form), Project (Auto-Save, layout reset, clear local data), per-section resets and the level badge
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearAutoSaveDraft, scheduleAutoSave } from '../core/persistence';
+import { state } from '../core/state';
+import { getLocale, initI18n, setLocale } from '../i18n';
 import { appBus, settingsStore } from '../store';
 import { FEATURE_KEYS, SETTINGS_STORAGE_KEY, SKILL_PRESETS } from '../store/settings';
+import { applyThemeToDom, resetLayoutPrefs } from '../ui/chrome-prefs';
 import { resetLevelSectionUiState } from '../ui/modals/settings/level-section';
+import { applyFeatureSettingsToDom } from '../ui/topbar-chrome';
 import { closeSettingsModal, getActiveSettingsSection, openSettingsModal } from '../ui/modals/settings';
+import { clearKcompBrowserData, setReloadHandlerForTests } from '../ui/modals/settings/project-section';
 
 const body = (): HTMLElement => document.getElementById('settingsModalBody')!;
 const navBtn = (id: string): HTMLButtonElement => body().querySelector<HTMLButtonElement>(`[data-settings-nav="${id}"]`)!;
@@ -41,7 +47,7 @@ describe('Settings modal shell & section navigation (#65)', () => {
     const nav = body().querySelector('.settings-nav')!;
     expect(nav.getAttribute('role')).toBe('tablist');
     expect(Array.from(nav.querySelectorAll<HTMLElement>('[role="tab"]')).map((b) => b.dataset.settingsNav))
-      .toEqual(['level', 'display', 'compile', 'extensions']);
+      .toEqual(['level', 'display', 'compile', 'project', 'extensions']);
     expect(visiblePanels()).toEqual(['level']);
     expect(navBtn('level').getAttribute('aria-selected')).toBe('true');
     expect(panel('level').getAttribute('aria-labelledby')).toBe('settingsTab-level');
@@ -51,6 +57,8 @@ describe('Settings modal shell & section navigation (#65)', () => {
     expect(panel('level').querySelectorAll('[data-settings-feature]').length).toBe(12);
     expect(panel('display').querySelectorAll('[data-scale-row]').length).toBe(2);
     expect(panel('compile').querySelector('#settingsCompilerAddForm')).not.toBeNull();
+    expect(panel('project').querySelector('#settingsAutoSaveSwitch')).not.toBeNull();
+    expect(body().querySelector('#btnSettingsResetDefault')).toBeNull();
 
     navBtn('display').click();
     expect(visiblePanels()).toEqual(['display']);
@@ -61,6 +69,7 @@ describe('Settings modal shell & section navigation (#65)', () => {
 
   it('switches sections in place so a half-typed compile server URL survives', () => {
     navBtn('compile').click();
+    body().querySelector<HTMLButtonElement>('#btnSettingsCompilerAddToggle')!.click();
     const url = body().querySelector<HTMLInputElement>('#settingsCompilerUrl')!;
     url.value = 'http://192.168.0.20:8787';
     navBtn('display').click();
@@ -117,10 +126,12 @@ describe('Settings modal shell & section navigation (#65)', () => {
     expect(getActiveSettingsSection()).toBe('display');
     expect(document.activeElement).toBe(navBtn('display'));
     key(navBtn('display'), 'End');
-    expect(getActiveSettingsSection()).toBe('compile');
-    key(navBtn('compile'), 'ArrowDown');
+    expect(getActiveSettingsSection()).toBe('project');
+    key(navBtn('project'), 'ArrowDown');
     expect(getActiveSettingsSection()).toBe('level');
     key(navBtn('level'), 'ArrowUp');
+    expect(getActiveSettingsSection()).toBe('project');
+    key(navBtn('project'), 'ArrowUp');
     expect(getActiveSettingsSection()).toBe('compile');
     key(navBtn('compile'), 'Home');
     expect(getActiveSettingsSection()).toBe('level');
@@ -212,5 +223,253 @@ describe('Settings › Experience Level: Customize, level dots and Based-on/Rest
     customize().dispatchEvent(new Event('toggle'));
     openSettingsModal('level');
     expect(customize().open).toBe(false);
+  });
+});
+
+describe('Settings › Display: theme & language next to the text sizes (#67)', () => {
+  const displayPanel = (): HTMLElement => document.querySelector<HTMLElement>('[data-settings-panel="display"]')!;
+  let unsubs: Array<() => void> = [];
+
+  beforeEach(() => {
+    initI18n();
+    settingsStore.reset();
+    applyThemeToDom('dark');
+    document.body.innerHTML = '<div id="settingsModal" class="modal hidden"><div id="settingsModalBody"></div></div>';
+    openSettingsModal('display');
+  });
+
+  afterEach(() => {
+    for (const u of unsubs) u();
+    unsubs = [];
+    setLocale('en');
+    applyThemeToDom('dark');
+    closeSettingsModal();
+    document.body.innerHTML = '';
+  });
+
+  it('puts Appearance & Language above the two text-size rows', () => {
+    const titles = Array.from(displayPanel().querySelectorAll('.settings-group-title')).map((h) => h.textContent);
+    expect(titles).toEqual(['Appearance & Language', 'Text Size & Readability']);
+    expect(displayPanel().querySelectorAll('[data-settings-theme]').length).toBe(2);
+    expect(Array.from(displayPanel().querySelectorAll<HTMLElement>('[data-settings-lang]')).map((b) => b.dataset.settingsLang)).toEqual(['en', 'de', 'sq']);
+    expect(displayPanel().querySelector('[data-settings-lang="en"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(displayPanel().querySelectorAll('[data-scale-row]').length).toBe(2);
+  });
+
+  it('switches the theme through the shared ui:setTheme bus event and reflects it in place', () => {
+    const requested: string[] = [];
+    unsubs.push(appBus.on('ui:setTheme', ({ theme }) => {
+      requested.push(theme);
+      applyThemeToDom(theme);
+    }));
+    expect(displayPanel().querySelector('[data-settings-theme="dark"]')?.getAttribute('aria-pressed')).toBe('true');
+
+    displayPanel().querySelector<HTMLButtonElement>('[data-settings-theme="light"]')!.click();
+    expect(requested).toEqual(['light']);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(displayPanel().querySelector('[data-settings-theme="light"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(displayPanel().querySelector('[data-settings-theme="dark"]')?.classList.contains('active')).toBe(false);
+  });
+
+  it('switches the interface language and announces it, ignoring a click on the active language', async () => {
+    const toasts: string[] = [];
+    unsubs.push(appBus.on('ui:toast', ({ msg }) => toasts.push(msg)));
+
+    displayPanel().querySelector<HTMLButtonElement>('[data-settings-lang="en"]')!.click();
+    await Promise.resolve();
+    expect(toasts).toEqual([]);
+
+    displayPanel().querySelector<HTMLButtonElement>('[data-settings-lang="de"]')!.click();
+    await vi.waitFor(() => expect(getLocale()).toBe('de'));
+    await vi.waitFor(() => expect(toasts.length).toBe(1));
+    expect(toasts[0]).toContain('Deutsch');
+  });
+});
+
+describe('Project-menu level badge shows the base level with "*" for changes (#66)', () => {
+  beforeEach(() => {
+    initI18n();
+    settingsStore.reset();
+    document.body.innerHTML = '<span id="menuSettingsBadge"></span>';
+  });
+  afterEach(() => {
+    settingsStore.reset();
+    document.body.innerHTML = '';
+  });
+
+  it('renders Beginner → Beginner* with a "Based on" tooltip and back', () => {
+    const badge = () => document.getElementById('menuSettingsBadge')!;
+    applyFeatureSettingsToDom();
+    expect(badge().textContent).toBe('Pro');
+    expect(badge().title).toBe('Professional');
+
+    settingsStore.applyPreset('beginner', false);
+    applyFeatureSettingsToDom();
+    expect(badge().textContent).toBe('Beginner');
+
+    settingsStore.setFeature('plotterFft', true, false);
+    applyFeatureSettingsToDom();
+    expect(badge().textContent).toBe('Beginner*');
+    expect(badge().title).toBe('Based on Beginner · 1 change');
+
+    settingsStore.restoreBasePreset(false);
+    applyFeatureSettingsToDom();
+    expect(badge().textContent).toBe('Beginner');
+  });
+});
+
+describe('Settings › Compile, Project and per-section resets (#68)', () => {
+  const sec = (id: string): HTMLElement => document.querySelector<HTMLElement>(`[data-settings-panel="${id}"]`)!;
+  let unsubs: Array<() => void> = [];
+
+  beforeEach(() => {
+    initI18n();
+    localStorage.clear();
+    sessionStorage.clear();
+    settingsStore.reset();
+    resetLevelSectionUiState();
+    document.body.innerHTML = '<div id="settingsModal" class="modal hidden"><div id="settingsModalBody"></div></div>';
+  });
+
+  afterEach(() => {
+    for (const u of unsubs) u();
+    unsubs = [];
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    setReloadHandlerForTests(() => window.location.reload());
+    closeSettingsModal();
+    settingsStore.reset();
+    localStorage.clear();
+    sessionStorage.clear();
+    document.body.innerHTML = '';
+  });
+
+  it('keeps the add-server form collapsed until asked, closes it after a valid add and keeps it open on an invalid URL', () => {
+    openSettingsModal('compile');
+    const form = () => sec('compile').querySelector<HTMLFormElement>('#settingsCompilerAddForm')!;
+    const toggle = () => sec('compile').querySelector<HTMLButtonElement>('#btnSettingsCompilerAddToggle')!;
+    expect(form().classList.contains('hidden')).toBe(true);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    toggle().click();
+    expect(form().classList.contains('hidden')).toBe(false);
+    expect(toggle().classList.contains('hidden')).toBe(true);
+    expect(document.activeElement).toBe(sec('compile').querySelector('#settingsCompilerUrl'));
+
+    sec('compile').querySelector<HTMLInputElement>('#settingsCompilerUrl')!.value = 'not a url';
+    form().dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(form().classList.contains('hidden')).toBe(false);
+    expect(sec('compile').querySelector('.settings-srv-form-err')).not.toBeNull();
+
+    sec('compile').querySelector<HTMLInputElement>('#settingsCompilerUrl')!.value = 'http://192.168.0.20:8787';
+    form().dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(settingsStore.getCompilerServers().map((s) => s.url)).toContain('http://192.168.0.20:8787');
+    expect(form().classList.contains('hidden')).toBe(true);
+    expect(toggle().classList.contains('hidden')).toBe(false);
+
+    // Reopening the modal starts collapsed again
+    toggle().click();
+    closeSettingsModal();
+    openSettingsModal('compile');
+    expect(form().classList.contains('hidden')).toBe(true);
+  });
+
+  it('toggles Auto-Save through the shared ui:setAutoSave bus event', () => {
+    const prev = state.autoSaveEnabled;
+    state.autoSaveEnabled = true;
+    const requested: boolean[] = [];
+    unsubs.push(appBus.on('ui:setAutoSave', ({ enabled }) => {
+      requested.push(enabled);
+      state.autoSaveEnabled = enabled;
+    }));
+    openSettingsModal('project');
+    const sw = () => sec('project').querySelector<HTMLButtonElement>('#settingsAutoSaveSwitch')!;
+    expect(sw().getAttribute('aria-checked')).toBe('true');
+    sw().click();
+    expect(requested).toEqual([false]);
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+    expect(getActiveSettingsSection()).toBe('project');
+    state.autoSaveEnabled = prev;
+  });
+
+  it('resets the panel layout: stored widths, CSS sizes and collapsed panels', () => {
+    localStorage.setItem('kcomp_layout_v2', JSON.stringify({ sidebarW: 400 }));
+    document.documentElement.style.setProperty('--sidebar-w', '400px');
+    document.documentElement.style.setProperty('--inspector-w', '500px');
+    state.sidebarCollapsed = true;
+    state.inspectorCollapsed = true;
+    const toasts: string[] = [];
+    unsubs.push(appBus.on('ui:toast', ({ msg }) => toasts.push(msg)));
+
+    openSettingsModal('project');
+    sec('project').querySelector<HTMLButtonElement>('#btnSettingsResetLayout')!.click();
+    expect(localStorage.getItem('kcomp_layout_v2')).toBeNull();
+    expect(document.documentElement.style.getPropertyValue('--sidebar-w')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--inspector-w')).toBe('');
+    expect(state.sidebarCollapsed).toBe(false);
+    expect(state.inspectorCollapsed).toBe(false);
+    expect(toasts).toEqual(['Panel layout reset']);
+    resetLayoutPrefs();
+  });
+
+  it('clears only kcomp_* browser data after confirmation and reloads; a cancelled confirm changes nothing', () => {
+    localStorage.setItem('kcomp_settings_v1', '{}');
+    localStorage.setItem('kcomp_autosave_v1', '{}');
+    localStorage.setItem('other_app_key', 'keep');
+    sessionStorage.setItem('kcomp_session', 'x');
+    const reload = vi.fn();
+    setReloadHandlerForTests(reload);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    openSettingsModal('project');
+    sec('project').querySelector<HTMLButtonElement>('#btnSettingsClearData')!.click();
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('kcomp_settings_v1')).toBe('{}');
+    expect(reload).not.toHaveBeenCalled();
+
+    confirmSpy.mockReturnValue(true);
+    sec('project').querySelector<HTMLButtonElement>('#btnSettingsClearData')!.click();
+    expect(localStorage.getItem('kcomp_settings_v1')).toBeNull();
+    expect(localStorage.getItem('kcomp_autosave_v1')).toBeNull();
+    expect(sessionStorage.getItem('kcomp_session')).toBeNull();
+    expect(localStorage.getItem('other_app_key')).toBe('keep');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(clearKcompBrowserData()).toEqual([]);
+  });
+
+  it('cancels a pending debounced Auto-Save write when the draft is cleared (no draft reappears)', () => {
+    vi.useFakeTimers();
+    const prev = { boot: state.bootComplete, auto: state.autoSaveEnabled };
+    state.bootComplete = true;
+    state.autoSaveEnabled = true;
+    scheduleAutoSave();
+    expect(vi.getTimerCount()).toBe(1);
+    clearAutoSaveDraft();
+    expect(vi.getTimerCount()).toBe(0);
+    state.bootComplete = prev.boot;
+    state.autoSaveEnabled = prev.auto;
+  });
+
+  it('replaces the global footer reset with a level reset and a text-size reset that leave the other section alone', () => {
+    settingsStore.applyPreset('beginner', false);
+    settingsStore.setFeature('plotterFft', true, false);
+    const bigUi = settingsStore.setUiFontScale(1.25, false).uiFontScale;
+    expect(bigUi).toBeGreaterThan(1);
+    openSettingsModal('level');
+    const levelBtn = () => sec('level').querySelector<HTMLButtonElement>('#btnSettingsResetLevel')!;
+    expect(levelBtn().textContent).toContain('Reset to default level (Professional)');
+    expect(levelBtn().disabled).toBe(false);
+    levelBtn().click();
+    expect(settingsStore.getPreset()).toBe('professional');
+    expect(settingsStore.get().uiFontScale).toBe(bigUi);
+    expect(levelBtn().disabled).toBe(true);
+
+    const textBtn = () => sec('display').querySelector<HTMLButtonElement>('#btnSettingsResetTextSizes')!;
+    expect(textBtn().disabled).toBe(false);
+    textBtn().click();
+    expect(settingsStore.get().uiFontScale).toBe(1);
+    expect(settingsStore.get().codeFontScale).toBe(1);
+    expect(textBtn().disabled).toBe(true);
+    expect(settingsStore.getPreset()).toBe('professional');
   });
 });

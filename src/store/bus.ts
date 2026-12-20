@@ -44,6 +44,10 @@ export interface AppEventMap {
   'ui:syncProjectName': void;
   'ui:syncWorkbenchToggles': void;
   'ui:setMobileView': { view: string };
+  /** Switch the colour theme with the same side effects as the top-bar ☀/☾ button (Settings › Display, #67). */
+  'ui:setTheme': { theme: 'dark' | 'light' };
+  /** Toggle Auto-Save with the same side effects as the Project-menu item (Settings › Project, #68). */
+  'ui:setAutoSave': { enabled: boolean };
   'codeblock:spotlight': { blockId: string | null };
   'history:push': void;
   'history:undo': void;

@@ -146,6 +146,22 @@ export function syncAutoSaveUI(): void {
   if (lbl) lbl.textContent = on ? t('menu.stateOn') : t('menu.stateOff');
 }
 
+export function isAutoSaveEnabled(): boolean {
+  return !!state.autoSaveEnabled;
+}
+
+/** Forgets stored panel widths/collapse states and restores the default layout (Settings › Project, #68). */
+export function resetLayoutPrefs(): void {
+  try { localStorage.removeItem(LAYOUT_STORAGE_KEY); } catch (_) {}
+  const root = document.documentElement.style;
+  for (const prop of ['--sidebar-w', '--inspector-w', '--api-drawer-h']) root.removeProperty(prop);
+  state.sidebarCollapsed = false;
+  state.inspectorCollapsed = false;
+  state.pinLegendCollapsed = window.innerWidth <= 1280;
+  applyPanelCollapseState();
+  applyPinLegendState();
+}
+
 export function setAutoSaveEnabled(enabled: boolean): void {
   state.autoSaveEnabled = !!enabled;
   try { localStorage.setItem(AUTOSAVE_PREF_KEY, state.autoSaveEnabled ? '1' : '0'); } catch (_) {}
