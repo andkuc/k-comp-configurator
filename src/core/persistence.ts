@@ -146,6 +146,7 @@ export function serializeProjectDocument(): ProjectDocument {
 
 export async function applyProjectDocument(rawDoc: unknown, pushHistory = true): Promise<void> {
   const doc = validateProjectDocument(rawDoc);
+  appBus.emit('design:replaced');
   const primaryNode = doc.nodes[0];
   if (pushHistory) pushUndoState();
 
@@ -348,6 +349,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
     hasProposalContent(state.proposal)
   );
   if (!opts.skipUndo && hasAnything) pushUndoState();
+  appBus.emit('design:replaced');
 
   nodeGraphStore.reset();
   uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
@@ -384,6 +386,7 @@ export function getPresetsForBoard(boardId: string = getActiveBoard().id): Prese
 export async function loadPreset(presetId: string): Promise<void> {
   const p = listAllPresets().find((x) => x.id === presetId);
   if (!p) return;
+  appBus.emit('design:replaced');
   pushUndoState();
 
   const targetBoardId = p.boardId || DEFAULT_BOARD_ID;

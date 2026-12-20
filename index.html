@@ -43,19 +43,15 @@
           <div id="projectMenuPopover" class="project-menu-popover" role="menu">
             <div class="pm-group-lbl" data-i18n="menu.groupProject">Project</div>
             <button id="btnNewDesign" class="pm-item" type="button" role="menuitem"><span>✨</span><span class="pm-label" data-i18n="menu.newDesign">New Design (Blank Board)</span></button>
-            <button id="btnSaveProject" class="pm-item" type="button" role="menuitem"><span>💾</span><span class="pm-label" data-i18n="menu.save">Save Project (.kcomp.json)</span><kbd class="pm-kbd">Ctrl+S</kbd></button>
-            <button id="btnLoadProject" class="pm-item" type="button" role="menuitem"><span>📂</span><span class="pm-label" data-i18n="menu.load">Load Project (.kcomp.json)</span></button>
+            <button id="btnSaveProject" class="pm-item" type="button" role="menuitem"><span>💾</span><span class="pm-label" data-i18n="menu.save">Save Project Locally</span><kbd class="pm-kbd">Ctrl+S</kbd></button>
+            <button id="btnLoadProject" class="pm-item" type="button" role="menuitem"><span>📂</span><span class="pm-label" data-i18n="menu.load">Load Project</span></button>
             <button id="btnShareLink" class="pm-item" type="button" role="menuitem"><span>🔗</span><span class="pm-label" data-i18n="menu.share">Copy Shareable Link</span></button>
-            <button id="btnAutoSaveToggle" class="pm-item pm-autosave-item" type="button" role="menuitemcheckbox" aria-checked="false" title="Toggle automatic saving of your design in this browser" data-i18n-title="bottom.autoSaveToggleTitle"><span class="pm-autosave-dot" aria-hidden="true"></span><span class="pm-label" data-i18n="menu.autoSave">Auto-Save</span><span id="autoSaveLabel" class="pm-status-badge">OFF</span></button>
             <div class="pm-sep" role="separator"></div>
             <div class="pm-group-lbl" data-i18n="menu.groupExport">Print &amp; Export</div>
             <button id="btnPrintStop" class="pm-item" type="button" role="menuitem" title="Printable Hardware Lab Sheet (BOM, Jumper Count, Wiring &amp; Pre-Flight Sign-Off)" data-i18n-title="topbar.stopPrintTitle"><span>📋</span><span class="pm-label" data-i18n="topbar.stopPrint">Lab Sheet</span></button>
             <button id="btnProjectCharter" class="pm-item" type="button" role="menuitem"><span>📝</span><span class="pm-label" data-i18n="menu.projectCharter">Project Charter (Proposal)</span></button>
             <button id="btnExportDiagram" class="pm-item" type="button" role="menuitem"><span>📐</span><span class="pm-label" data-i18n="menu.exportSvg">Export Diagram (SVG)</span></button>
             <button id="btnSvgLibrary" class="pm-item" type="button" role="menuitem"><span>🗂</span><span class="pm-label" data-i18n="menu.svgLib">SVG Library</span></button>
-            <div class="pm-sep" role="separator"></div>
-            <div class="pm-group-lbl" data-i18n="menu.groupReset">Reset</div>
-            <button id="btnClearAll" class="pm-item pm-danger" type="button" role="menuitem"><span>✕</span><span class="pm-label" data-i18n="menu.clear">Clear External Modules</span></button>
             <div class="pm-sep" role="separator"></div>
             <button id="btnOpenSettings" class="pm-item" type="button" role="menuitem"><span>⚙</span><span class="pm-label" data-i18n="menu.settings">Settings</span><span id="menuSettingsBadge" class="pm-level-badge">Pro</span></button>
             <button id="btnOpenAbout" class="pm-item" type="button" role="menuitem"><span>ⓘ</span><span class="pm-label" data-i18n="menu.about">About</span></button>
@@ -139,6 +135,9 @@
           <!-- Draggable Board Pin Handles -->
           <g id="handlesLayer"></g>
 
+          <!-- Click-to-Place Ghost, Suggested Slot & Preview Wires (stripped on SVG export) -->
+          <g id="placementLayer" pointer-events="none"></g>
+
           <!-- Temporary Pin Callout Flags on Focus / Net Hover (stripped on SVG export) -->
           <g id="pinFlagsLayer" pointer-events="none"></g>
 
@@ -170,6 +169,10 @@
         </div>
         <div id="hwSchematicOverlay" class="hw-schematic-overlay hidden"></div>
         <div id="circuitWireBanner" class="circuit-wire-banner hidden" role="status"></div>
+        <div id="placementHint" class="placement-hint hidden" role="status" aria-live="polite">
+          <span class="placement-hint-text"></span>
+          <button id="btnPlacementCancel" class="placement-hint-cancel" type="button" aria-label="Cancel placement (Esc)" title="Cancel placement (Esc)">✕</button>
+        </div>
 
         <!-- Floating Top-Right Hardware Resource HUD (5V Current, SRAM & OLED Mode — aligned with Pin Legend) -->
         <div id="stageResourceHud" class="stage-resource-hud" aria-label="Hardware resource monitors">
@@ -211,13 +214,15 @@
             <div class="sp-title" data-i18n="help.title">Controls &amp; Shortcuts</div>
             <div class="sp-grid">
               <span class="sp-key" data-i18n="help.kDrag">Drag card</span><span data-i18n="help.vDrag">Move (Alt = free grid)</span>
+              <span class="sp-key" data-i18n="help.kPlace">Click module</span><span data-i18n="help.vPlace">Ghost follows the pointer, click the canvas to place (R rotate, Esc cancel)</span>
+              <span class="sp-key" data-i18n="help.kShiftClick">Shift+click</span><span data-i18n="help.vShiftClick">Add module immediately (suggested slot)</span>
               <span class="sp-key">R / ↻</span><span data-i18n="help.vRotate">Rotate focused card +90°</span>
               <span class="sp-key" data-i18n="help.kDot">Drag dot</span><span data-i18n="help.vDot">Rewire to another pin</span>
               <span class="sp-key" data-i18n="help.kDbl">Double-click</span><span data-i18n="help.vDbl">Fit board view</span>
               <span class="sp-key">Del</span><span data-i18n="help.vDel">Remove focused module</span>
               <span class="sp-key">Ctrl+Z / Y</span><span data-i18n="help.vUndo">Undo / Redo</span>
               <span class="sp-key">Ctrl+S</span><span data-i18n="help.vSave">Save .kcomp.json</span>
-              <span class="sp-key">Enter</span><span data-i18n="help.vEnter">Add top catalog search match</span>
+              <span class="sp-key">Enter</span><span data-i18n="help.vEnter">Place top search match (Enter again places it)</span>
             </div>
           </div>
 

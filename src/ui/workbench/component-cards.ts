@@ -1,23 +1,25 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Draggable/Rotatable External Component Cards & Onboard-Mounted Wireless Slot Modules
-import { SVG_NS, GRID_SNAP, MAX_HISTORY } from '../../core/constants';
+import { GRID_SNAP, MAX_HISTORY } from '../../core/constants';
 import { state, escapeHtml, isLightTheme, isMobileViewport } from '../../core/state';
-import { $, showToast } from '../dom-utils';
-import { activateOptionalPin, getCompDef, getDisplayLabel, getInstanceAddress, isRequiredPin, removeComponent } from '../../core/hardware';
-import { boardToMaster, rotatePoint } from '../../core/routing';
+import { $ } from '../dom-utils';
+import { getCompDef, getDisplayLabel, removeComponent } from '../../core/hardware';
+import { boardToMaster } from '../../core/routing';
 import { getBoardGeometry } from '../../boards';
-import { shortInterfaceLabel } from '../inspector';
-import { t, tComp } from '../../i18n/index';
+import { t } from '../../i18n/index';
+import type { ComponentDef } from '../../types';
 import { createSvgEl } from './shared';
 import {
   clientToSvg, capturePointerSafe, releasePointerSafe,
   prepareCardFlipTexts, updateCardTextOrientations,
-  computePlacedBoxes, renderRotationBadge, updateResetPositionsVisibility
+  computePlacedBoxes, renderRotationBadge, updateResetPositionsVisibility,
+  type PlacedComponentBox
 } from './layout';
-import { setHoveredNet, renderWiresAndHandles, startWireDrag } from './wire-layer';
+import { setHoveredNet, renderWiresAndHandles } from './wire-layer';
 import { appBus } from '../../store/bus';
-import { settingsStore } from '../../store/settings';
+import { renderComponentCard, type RenderedComponentCard } from './card-render';
+import type { CardChromeActions } from './card-chrome';
 
 export function startCompDrag(ev: PointerEvent, instId: string): void {
   const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instId);
@@ -423,431 +425,55 @@ function renderMountedWirelessModules(compLayer: Element): void {
   });
 }
 
+export function getCardChromeActions(): CardChromeActions {
+  return {
+    mobile: isMobileViewport(),
+    isBusy: () => Boolean(state.dragWire || state.dragComp || state.rotateComp),
+    isClickSuppressed: () => state.suppressClick,
+    toggleFocus: (instanceId) => {
+      state.focusedId = state.focusedId === instanceId ? null : instanceId;
+      appBus.emit('workspace:recompute');
+    },
+    quickRotate: (instanceId, deltaDeg) => quickRotateComponent(instanceId, deltaDeg),
+    rerender: () => renderDockedComponentsAndWires()
+  };
+}
+
+/** Static card look for the placement ghost (#70): cached module art, no buttons, handles or listeners. */
+export function renderGhostCard(box: PlacedComponentBox, def: ComponentDef): RenderedComponentCard {
+  return renderComponentCard(box, def, {
+    light: isLightTheme(),
+    svgEl: state.svgCache.get(def.svgFile),
+    opacity: 1,
+    focused: false,
+    idPrefix: 'ghost_'
+  });
+}
+
 export function renderDockedComponentsAndWires() {
   const compLayer = $('#componentsLayer');
   compLayer.innerHTML = '';
   state.placedEntries = [];
 
   const placed = computePlacedBoxes();
+  const light = isLightTheme();
+  const chrome = getCardChromeActions();
 
   for (const box of placed) {
     const def = getCompDef(box.inst.compId);
     if (!def) continue;
-    const addr = getInstanceAddress(box.inst);
     const isFocused = !state.focusedId || state.focusedId === box.inst.instanceId;
-    const cardOpacity = state.focusedId && !isFocused ? 0.42 : 1;
-
-    const rot = box.inst.rotation || 0;
-    const cx = box.x + box.w / 2;
-    const cy = box.y + box.h / 2;
-
-    const cardG = document.createElementNS(SVG_NS, 'g');
-    cardG.setAttribute('class', 'comp-card-svg');
-    cardG.setAttribute('data-inst-id', box.inst.instanceId);
-    cardG.setAttribute('opacity', String(cardOpacity));
-    if (rot) {
-      cardG.setAttribute('transform', `rotate(${rot}, ${cx.toFixed(1)}, ${cy.toFixed(1)})`);
-    }
-
-    cardG.addEventListener('click', (e: any) => {
-      e.stopPropagation();
-      if (state.suppressClick || e.target.closest('.comp-rotate-handle') || e.target.closest('.comp-quick-btn') || e.target.closest('.opt-pin-pad')) return;
-      state.focusedId = state.focusedId === box.inst.instanceId ? null : box.inst.instanceId;
-      appBus.emit('workspace:recompute');
+    const { cardG, drawX, drawY, scale } = renderComponentCard(box, def, {
+      light,
+      svgEl: state.svgCache.get(def.svgFile),
+      opacity: state.focusedId && !isFocused ? 0.42 : 1,
+      focused: state.focusedId === box.inst.instanceId,
+      idPrefix: box.inst.instanceId + '_',
+      chrome
     });
-    cardG.addEventListener('dblclick', (e: any) => {
-      e.stopPropagation();
-      if (e.target.closest('.comp-rotate-handle') || e.target.closest('.comp-quick-btn') || e.target.closest('.opt-pin-pad')) return;
-      if (box.inst.customPos || (box.inst.rotation && box.inst.rotation % 360 !== 0)) {
-        box.inst.customPos = null;
-        box.inst.rotation = 0;
-        updateResetPositionsVisibility();
-        showToast(t('toast.resetCardPos', { name: def.name }));
-        renderDockedComponentsAndWires();
-      }
-    });
-    cardG.addEventListener('contextmenu', (e: any) => {
-      if (e.target.closest('.comp-quick-btn') || e.target.closest('.opt-pin-pad')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      appBus.emit('tooltip:hide');
-      quickRotateComponent(box.inst.instanceId, 90);
-    });
-
-    const light = isLightTheme();
-    // Vector shadow (Inkscape-safe, no <filter>)
-    const shadow = document.createElementNS(SVG_NS, 'rect');
-    shadow.setAttribute('x', String(box.x + 3));
-    shadow.setAttribute('y', String(box.y + 4));
-    shadow.setAttribute('width', String(box.w));
-    shadow.setAttribute('height', String(box.h));
-    shadow.setAttribute('rx', '10');
-    shadow.setAttribute('fill', light ? '#94a3b8' : '#020617');
-    shadow.setAttribute('opacity', light ? '0.28' : '0.55');
-    cardG.appendChild(shadow);
-
-    const rect = document.createElementNS(SVG_NS, 'rect');
-    rect.setAttribute('class', 'comp-card-frame');
-    rect.setAttribute('x', String(box.x));
-    rect.setAttribute('y', String(box.y));
-    rect.setAttribute('width', String(box.w));
-    rect.setAttribute('height', String(box.h));
-    rect.setAttribute('rx', '10');
-    rect.setAttribute('fill', light ? '#ffffff' : '#111827');
-    rect.setAttribute('stroke', state.focusedId === box.inst.instanceId ? (light ? '#0284c7' : '#38bdf8') : (light ? '#cbd5e1' : '#263244'));
-    rect.setAttribute('stroke-width', state.focusedId === box.inst.instanceId ? '2.2' : '1.3');
-    cardG.appendChild(rect);
-
-    const hdr = document.createElementNS(SVG_NS, 'rect');
-    hdr.setAttribute('x', String(box.x));
-    hdr.setAttribute('y', String(box.y));
-    hdr.setAttribute('width', String(box.w));
-    hdr.setAttribute('height', '23');
-    hdr.setAttribute('rx', '9');
-    hdr.setAttribute('fill', light ? '#f1f5f9' : '#1e293b');
-    cardG.appendChild(hdr);
-
-    // Header text & grip group (auto-flips 180° when card is rotated upside-down)
-    const hdrContent = document.createElementNS(SVG_NS, 'g');
-    hdrContent.setAttribute('class', 'card-hdr-content');
-
-    // Subtle 6-dot drag grip icon on left of card header
-    for (let gx = 0; gx < 2; gx++) {
-      for (let gy = 0; gy < 3; gy++) {
-        const dot = document.createElementNS(SVG_NS, 'circle');
-        dot.setAttribute('cx', String(box.x + 8 + gx * 3.5));
-        dot.setAttribute('cy', String(box.y + 7.5 + gy * 4));
-        dot.setAttribute('r', '1.1');
-        dot.setAttribute('fill', '#64748b');
-        hdrContent.appendChild(dot);
-      }
-    }
-
-    const rawTitle = `${def.name}${addr ? ' (' + addr + ')' : ''}`;
-    const badgeLabel = def.protoArea ? 'PROTO' : shortInterfaceLabel(def.interface);
-    const maxTitleChars = Math.max(12, Math.floor((box.w - 122) / 6.2));
-    const cleanTitle = rawTitle.length > maxTitleChars ? rawTitle.slice(0, maxTitleChars - 1) + '…' : rawTitle;
-
-    const title = document.createElementNS(SVG_NS, 'text');
-    title.setAttribute('x', String(box.x + 17));
-    title.setAttribute('y', String(box.y + 15));
-    title.setAttribute('fill', light ? '#0f172a' : '#f8fafc');
-    title.setAttribute('font-family', 'system-ui, sans-serif');
-    title.setAttribute('font-size', '10.2');
-    title.setAttribute('font-weight', '700');
-    title.textContent = cleanTitle;
-    hdrContent.appendChild(title);
-
-    const badgeTxt = document.createElementNS(SVG_NS, 'text');
-    badgeTxt.setAttribute('x', String(box.x + box.w - 63));
-    badgeTxt.setAttribute('y', String(box.y + 14.8));
-    badgeTxt.setAttribute('fill', def.protoArea ? (light ? '#be123c' : '#fda4af') : (light ? '#0369a1' : '#38bdf8'));
-    badgeTxt.setAttribute('font-family', 'Consolas, monospace');
-    badgeTxt.setAttribute('font-size', '8.2');
-    badgeTxt.setAttribute('font-weight', '700');
-    badgeTxt.setAttribute('text-anchor', 'end');
-    badgeTxt.textContent = badgeLabel;
-    hdrContent.appendChild(badgeTxt);
-    cardG.appendChild(hdrContent);
-
-    // Helper for compact top-right card action buttons ([i] Info, [↻] Rotate, [×] Remove — stripped on SVG export)
-    const qy = box.y + 3.5;
-    const makeCardActionBtn = (cls: string, bx: number, label: string, fontFam: string, fontStyle: string, fontSize: string, strokeCol: string, fillCol: string, txtCol: string, onClick: (e: MouseEvent) => void, tipHtml: string): SVGGElement => {
-      const g = document.createElementNS(SVG_NS, 'g');
-      g.setAttribute('class', `comp-quick-btn ${cls}`);
-      const r = document.createElementNS(SVG_NS, 'rect');
-      r.setAttribute('x', bx.toFixed(1));
-      r.setAttribute('y', qy.toFixed(1));
-      r.setAttribute('width', '16');
-      r.setAttribute('height', '16');
-      r.setAttribute('rx', '4');
-      r.setAttribute('fill', fillCol);
-      r.setAttribute('stroke', strokeCol);
-      r.setAttribute('stroke-width', '1');
-      g.appendChild(r);
-
-      const txt = document.createElementNS(SVG_NS, 'text');
-      txt.setAttribute('x', (bx + 8).toFixed(1));
-      txt.setAttribute('y', (qy + 11.7).toFixed(1));
-      txt.setAttribute('fill', txtCol);
-      txt.setAttribute('font-family', fontFam);
-      if (fontStyle) txt.setAttribute('font-style', fontStyle);
-      txt.setAttribute('font-size', fontSize);
-      txt.setAttribute('font-weight', '700');
-      txt.setAttribute('text-anchor', 'middle');
-      txt.textContent = label;
-      g.appendChild(txt);
-
-      g.addEventListener('click', (e: any) => {
-        e.stopPropagation();
-        onClick(e);
-      });
-      g.addEventListener('mouseenter', (ev: any) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:showCustom', { html: tipHtml, ev: ev });
-      });
-      g.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
-      return g;
-    };
-
-    // 1. [i] Info, 2. [↻] Quick +90° Rotate, 3. [✕] Remove buttons
-    hdrContent.appendChild(makeCardActionBtn(
-      'comp-quick-info', box.x + box.w - 58, 'i', "Georgia, 'Times New Roman', serif", 'italic', '11',
-      light ? '#cbd5e1' : '#384a63', light ? '#ffffff' : '#0f172a', light ? '#0369a1' : '#38bdf8',
-      () => appBus.emit('modal:openComponentInfo', { compId: def.id }),
-      t('card.infoTip', { name: escapeHtml(getDisplayLabel(def)) })
-    ));
-    hdrContent.appendChild(makeCardActionBtn(
-      'comp-quick-rotate', box.x + box.w - 39, '↻', 'system-ui, sans-serif', '', '11',
-      light ? '#cbd5e1' : '#384a63', light ? '#ffffff' : '#0f172a', light ? '#0f172a' : '#e0f2fe',
-      (e) => quickRotateComponent(box.inst.instanceId, e.shiftKey ? -90 : 90),
-      t('card.rotTip')
-    ));
-    hdrContent.appendChild(makeCardActionBtn(
-      'comp-quick-remove', box.x + box.w - 20, '✕', 'system-ui, sans-serif', '', '9.5',
-      light ? '#fca5a5' : '#7f1d1d', light ? '#fef2f2' : '#1f0d12', light ? '#b91c1c' : '#fca5a5',
-      () => removeComponent(box.inst.instanceId),
-      t('card.delTip', { name: escapeHtml(getDisplayLabel(def)) })
-    ));
-
-    // Upright (0°) standalone component SVG fit inside card
-    const [vw, vh] = def.viewBox || [100, 100];
-    const innerW = box.w - 20;
-    const innerH = box.h - 32;
-    const scale = Math.min(innerW / vw, innerH / vh, 1.05);
-    const drawW = vw * scale;
-    const drawH = vh * scale;
-    const drawX = box.x + (box.w - drawW) / 2;
-    const drawY = box.y + 27 + (innerH - drawH) / 2;
-
-    const svgDocEl = state.svgCache.get(def.svgFile);
-    if (svgDocEl) {
-      const innerG = document.createElementNS(SVG_NS, 'g');
-      innerG.setAttribute('class', 'comp-svg-inner');
-      innerG.setAttribute('transform', `translate(${drawX.toFixed(1)}, ${drawY.toFixed(1)}) scale(${scale.toFixed(4)})`);
-      const uid = box.inst.instanceId + '_';
-      const clone = document.importNode(svgDocEl, true);
-      clone.querySelectorAll('[id]').forEach((el) => el.setAttribute('id', uid + (el.getAttribute('id') || '')));
-      clone.querySelectorAll('[fill^="url(#"]').forEach((el) => {
-        const fill = el.getAttribute('fill');
-        if (fill) el.setAttribute('fill', fill.replace('url(#', `url(#${uid}`));
-      });
-      while (clone.firstChild) innerG.appendChild(clone.firstChild);
-      cardG.appendChild(innerG);
-    }
-
-    // Highlight unassigned pins requiring student action (freeing an onboard pin)
-    const missingPins = def.pins.filter((p) => p.selectable && isRequiredPin(p) && !box.inst.pinMap[p.id]);
-    if (missingPins.length) {
-      rect.setAttribute('stroke', '#f59e0b');
-      rect.setAttribute('stroke-width', '2.4');
-      const warnPill = document.createElementNS(SVG_NS, 'rect');
-      warnPill.setAttribute('x', (box.x + 8).toFixed(1));
-      warnPill.setAttribute('y', (box.y + box.h - 22).toFixed(1));
-      warnPill.setAttribute('width', (box.w - 16).toFixed(1));
-      warnPill.setAttribute('height', '17');
-      warnPill.setAttribute('rx', '4');
-      warnPill.setAttribute('fill', light ? '#fef3c7' : '#78350f');
-      warnPill.setAttribute('stroke', '#f59e0b');
-      warnPill.setAttribute('stroke-width', '1.2');
-      cardG.appendChild(warnPill);
-
-      const warnLbl = document.createElementNS(SVG_NS, 'text');
-      warnLbl.setAttribute('x', (box.x + box.w / 2).toFixed(1));
-      warnLbl.setAttribute('y', (box.y + box.h - 10.5).toFixed(1));
-      warnLbl.setAttribute('fill', light ? '#92400e' : '#fef3c7');
-      warnLbl.setAttribute('font-family', 'Consolas, monospace');
-      warnLbl.setAttribute('font-size', '9.2');
-      warnLbl.setAttribute('font-weight', '800');
-      warnLbl.setAttribute('text-anchor', 'middle');
-      warnLbl.textContent = t('card.freePinWarn', { caps: (missingPins[0].allowedTypes || ['IO']).join('/'), pins: missingPins.map((p) => p.id).join(',') });
-      cardG.appendChild(warnLbl);
-
-      for (const mp of missingPins) {
-        const anc = def.pinAnchors?.[mp.id];
-        if (!anc) continue;
-        const [ax, ay] = Array.isArray(anc) ? anc : [anc.x, anc.y];
-        const px = drawX + ax * scale;
-        const py = drawY + ay * scale;
-        const ring = document.createElementNS(SVG_NS, 'circle');
-        ring.setAttribute('cx', px.toFixed(1));
-        ring.setAttribute('cy', py.toFixed(1));
-        ring.setAttribute('r', '8.5');
-        ring.setAttribute('fill', 'rgba(245, 158, 11, 0.25)');
-        ring.setAttribute('stroke', '#f59e0b');
-        ring.setAttribute('class', 'pin-needs-free');
-        cardG.appendChild(ring);
-      }
-    }
-
-    // Interactive Pull-to-Activate / 1-Click pads for inactive optional pins (stripped in SVG export)
-    const inactiveOptPins = settingsStore.getFeature('optionalPins')
-      ? def.pins.filter((p) => p.tier === 'optional' && !box.inst.pinMap[p.id])
-      : [];
-    for (const op of inactiveOptPins) {
-      const anc = def.pinAnchors?.[op.id];
-      if (!anc) continue;
-      const [ax, ay] = Array.isArray(anc) ? anc : [anc.x, anc.y];
-      const px = drawX + ax * scale;
-      const py = drawY + ay * scale;
-
-      const opG = document.createElementNS(SVG_NS, 'g');
-      opG.setAttribute('class', 'opt-pin-pad');
-      opG.setAttribute('data-inst-id', box.inst.instanceId);
-      opG.setAttribute('data-opt-pin', op.id);
-
-      const hitC = document.createElementNS(SVG_NS, 'circle');
-      hitC.setAttribute('cx', px.toFixed(1));
-      hitC.setAttribute('cy', py.toFixed(1));
-      hitC.setAttribute('r', isMobileViewport() ? '13' : '8.5');
-      hitC.setAttribute('fill', 'transparent');
-      opG.appendChild(hitC);
-
-      const ring = document.createElementNS(SVG_NS, 'circle');
-      ring.setAttribute('class', 'opt-pin-ring');
-      ring.setAttribute('cx', px.toFixed(1));
-      ring.setAttribute('cy', py.toFixed(1));
-      ring.setAttribute('r', '5.4');
-      ring.setAttribute('fill', light ? 'rgba(56, 189, 248, 0.14)' : 'rgba(56, 189, 248, 0.18)');
-      ring.setAttribute('stroke', op.color || '#38bdf8');
-      ring.setAttribute('stroke-width', '1.3');
-      ring.setAttribute('stroke-dasharray', '2.4,1.8');
-      opG.appendChild(ring);
-
-      const plusTxt = document.createElementNS(SVG_NS, 'text');
-      plusTxt.setAttribute('x', px.toFixed(1));
-      plusTxt.setAttribute('y', (py + 2.8).toFixed(1));
-      plusTxt.setAttribute('fill', light ? '#0369a1' : '#e0f2fe');
-      plusTxt.setAttribute('font-family', 'Consolas, monospace');
-      plusTxt.setAttribute('font-size', '8.2');
-      plusTxt.setAttribute('font-weight', '800');
-      plusTxt.setAttribute('text-anchor', 'middle');
-      plusTxt.setAttribute('pointer-events', 'none');
-      plusTxt.textContent = '+';
-      opG.appendChild(plusTxt);
-
-      opG.addEventListener('mouseenter', (ev: any) => {
-        if (state.dragWire || state.dragComp || state.rotateComp) return;
-        const noteStr = op.note ? `<br><span class="tip-muted">${escapeHtml(op.note)}</span>` : '';
-        appBus.emit('tooltip:showCustom', {
-          html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(op.id)}</strong> <span class="badge">${escapeHtml(t('pin.optionalTag'))}</span>${noteStr}<br><span class="tip-accent">${escapeHtml(t('tip.optPinClickOrDrag'))}</span>`,
-          ev
-        });
-      });
-      opG.addEventListener('mousemove', (ev: any) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev });
-      });
-      opG.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
-
-      opG.addEventListener('pointerdown', (ev: any) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-        const startX = ev.clientX;
-        const startY = ev.clientY;
-        const startMaster = rotatePoint(px, py, cx, cy, rot);
-        let dragged = false;
-
-        const onMove = (mv: PointerEvent) => {
-          if (dragged) return;
-          if (Math.hypot(mv.clientX - startX, mv.clientY - startY) > 5) {
-            dragged = true;
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            window.removeEventListener('pointercancel', onUp);
-            startWireDrag(mv, {
-              instanceId: box.inst.instanceId,
-              compPinId: op.id,
-              startPt: startMaster,
-              exitX: startMaster.x + (px >= cx ? 24 : -24),
-              vertical: false
-            });
-          }
-        };
-        const onUp = () => {
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          window.removeEventListener('pointercancel', onUp);
-          if (!dragged) {
-            activateOptionalPin(box.inst.instanceId, op.id);
-          }
-        };
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
-        window.addEventListener('pointercancel', onUp);
-      });
-
-      cardG.appendChild(opG);
-    }
-
-    // Interactive mouse rotation handle (stripped automatically during SVG export)
-    const rotG = document.createElementNS(SVG_NS, 'g');
-    rotG.setAttribute('class', 'comp-rotate-handle');
-    rotG.setAttribute('data-inst-id', box.inst.instanceId);
-
-    const rotStem = document.createElementNS(SVG_NS, 'line');
-    rotStem.setAttribute('x1', cx.toFixed(1));
-    rotStem.setAttribute('y1', box.y.toFixed(1));
-    rotStem.setAttribute('x2', cx.toFixed(1));
-    rotStem.setAttribute('y2', (box.y - 12).toFixed(1));
-    rotStem.setAttribute('stroke', '#38bdf8');
-    rotStem.setAttribute('stroke-width', '1.4');
-    rotStem.setAttribute('stroke-dasharray', '2,2');
-    rotG.appendChild(rotStem);
-
-    const rotHit = document.createElementNS(SVG_NS, 'circle');
-    rotHit.setAttribute('cx', cx.toFixed(1));
-    rotHit.setAttribute('cy', (box.y - 18).toFixed(1));
-    rotHit.setAttribute('r', isMobileViewport() ? '18' : '12');
-    rotHit.setAttribute('fill', 'transparent');
-    rotG.appendChild(rotHit);
-
-    const rotKnob = document.createElementNS(SVG_NS, 'circle');
-    rotKnob.setAttribute('class', 'rot-knob');
-    rotKnob.setAttribute('cx', cx.toFixed(1));
-    rotKnob.setAttribute('cy', (box.y - 18).toFixed(1));
-    rotKnob.setAttribute('r', '7.5');
-    rotKnob.setAttribute('fill', light ? '#ffffff' : '#1e293b');
-    rotKnob.setAttribute('stroke', light ? '#0284c7' : '#38bdf8');
-    rotKnob.setAttribute('stroke-width', '1.5');
-    rotG.appendChild(rotKnob);
-
-    const rotArc = document.createElementNS(SVG_NS, 'path');
-    rotArc.setAttribute('d', `M ${(cx - 3.3).toFixed(1)} ${(box.y - 18.6).toFixed(1)} A 3.4 3.4 0 1 1 ${(cx + 2.5).toFixed(1)} ${(box.y - 15.6).toFixed(1)}`);
-    rotArc.setAttribute('fill', 'none');
-    rotArc.setAttribute('stroke', light ? '#0369a1' : '#e0f2fe');
-    rotArc.setAttribute('stroke-width', '1.3');
-    rotArc.setAttribute('stroke-linecap', 'round');
-    rotArc.setAttribute('pointer-events', 'none');
-    rotG.appendChild(rotArc);
-
-    const rotArrow = document.createElementNS(SVG_NS, 'polygon');
-    rotArrow.setAttribute('points', `${(cx - 5.1).toFixed(1)},${(box.y - 18.0).toFixed(1)} ${(cx - 1.5).toFixed(1)},${(box.y - 18.0).toFixed(1)} ${(cx - 3.3).toFixed(1)},${(box.y - 21.0).toFixed(1)}`);
-    rotArrow.setAttribute('fill', light ? '#0369a1' : '#e0f2fe');
-    rotArrow.setAttribute('pointer-events', 'none');
-    rotG.appendChild(rotArrow);
-
-    rotG.addEventListener('mouseenter', (ev: any) => {
-      if (state.dragWire || state.dragComp || state.rotateComp) return;
-      const curRot = box.inst.rotation || 0;
-      appBus.emit('tooltip:showCustom', { html: t('card.rotHandleTip', { name: escapeHtml(def.name), deg: curRot }), ev: ev });
-    });
-    rotG.addEventListener('mousemove', (ev: any) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: ev });
-    });
-    rotG.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
-    rotG.addEventListener('dblclick', (e: any) => {
-      e.stopPropagation();
-      if (box.inst.rotation && box.inst.rotation % 360 !== 0) {
-        box.inst.rotation = 0;
-        updateResetPositionsVisibility();
-        showToast(t('toast.resetCardRot', { name: def.name }));
-        renderDockedComponentsAndWires();
-      }
-    });
-    cardG.appendChild(rotG);
-
     compLayer.appendChild(cardG);
     prepareCardFlipTexts(cardG, box);
-    updateCardTextOrientations(cardG, rot);
+    updateCardTextOrientations(cardG, box.inst.rotation || 0);
     state.placedEntries.push({ box, def, cardG, drawX, drawY, scale });
   }
 

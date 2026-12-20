@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workbench Viewport, Zoom/Pan Geometry, Card Layout & Orientation Helpers
-import { SVG_NS, BASE_VB } from '../../core/constants';
+import { SVG_NS, BASE_VB, GRID_SNAP } from '../../core/constants';
 import { state } from '../../core/state';
 import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
 import { getCompDef } from '../../core/hardware';
@@ -118,10 +118,10 @@ export function updateCardTextOrientations(cardG: Element | null, deg: number): 
   });
 }
 
-export function computePlacedBoxes(): PlacedComponentBox[] {
+export function computePlacedBoxes(active: readonly ActiveComponentInstance[] = state.active): PlacedComponentBox[] {
   const leftItems: ActiveComponentInstance[] = [];
   const rightItems: ActiveComponentInstance[] = [];
-  state.active.forEach((inst) => {
+  active.forEach((inst) => {
     const def = getCompDef(inst.compId);
     if (!def || def.onboardWirelessSlot) return;
     if (def.interface === 'I2C' && rightItems.length <= leftItems.length + 1) rightItems.push(inst);
@@ -156,6 +156,22 @@ export function computePlacedBoxes(): PlacedComponentBox[] {
   };
 
   return [...dockLayout(leftItems, 'left'), ...dockLayout(rightItems, 'right')];
+}
+
+/** The auto-dock slot a planned instance would get if it were added now (#70 suggested slot). */
+export function computeSuggestedSlot(draft: ActiveComponentInstance): PlacedComponentBox | null {
+  const probe: ActiveComponentInstance = { ...draft, customPos: null };
+  return computePlacedBoxes([...state.active, probe]).find((b) => b.inst === probe) || null;
+}
+
+/** Grid step for free card positions, or `null` while Snap to Grid is off. */
+export function getCardGridSnap(): number | null {
+  return state.snapToGrid ? GRID_SNAP : null;
+}
+
+/** Rotated bounds of all rendered external module cards (board-mounted slot modules excluded). */
+export function getPlacedCardBounds(): Array<{ minX: number; minY: number; maxX: number; maxY: number }> {
+  return (state.placedEntries || []).filter((e) => !e.isBoardMounted).map((e) => getRotatedBoxBounds(e.box));
 }
 
 export function computeLayoutBounds() {

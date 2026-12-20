@@ -16,6 +16,7 @@ import {
 } from './component-cards';
 import { setHoveredNet, onWireDragMove, onWireDragEnd, onSegmentDragMove, onSegmentDragEnd } from './wire-layer';
 import { appBus } from '../../store/bus';
+import { bindPlacementSession, cancelPlacement, isPlacementActive, movePlacement, placeGhost } from './placement/session';
 
 export function startPinchZoom() {
   if (state.touchPointers.size < 2) return;
@@ -91,6 +92,18 @@ export function onPinchMove() {
   applyViewBox();
 }
 
+/** Starts a canvas pan for `e` (shared by the normal pointer path and click-to-place). */
+function startCanvasPan(svg: Element, e: PointerEvent): void {
+  state.panning = {
+    pointerId: e.pointerId,
+    startClientX: e.clientX,
+    startClientY: e.clientY,
+    startVb: { ...state.vb },
+    moved: false
+  };
+  svg.classList.add('panning');
+}
+
 export function bindViewportAndDragEvents() {
   const svg = $('#masterSvg');
 
@@ -98,7 +111,46 @@ export function bindViewportAndDragEvents() {
     e.preventDefault();
     const pt = clientToSvg(e.clientX, e.clientY);
     zoomAt(e.deltaY < 0 ? 0.87 : 1.15, pt.x, pt.y);
+    if (isPlacementActive()) movePlacement(pt, e.altKey);
   }, { passive: false });
+
+  // Click-to-place (#70): an open placement session owns mouse and pen input on the canvas (capture phase, before
+  // cards, pins, DIP switches and optional-pin pads): a click places, a drag > 4 px pans, a right-click cancels.
+  bindPlacementSession();
+  let placementPointerId: number | null = null;
+  const swallowUntil = { click: 0, contextmenu: 0, dblclick: 0 };
+  svg.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (!isPlacementActive() || e.pointerType === 'touch' || state.pinch) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    appBus.emit('tooltip:hide');
+    const now = Date.now();
+    swallowUntil.click = now + 1000;
+    swallowUntil.contextmenu = now + 1000;
+    swallowUntil.dblclick = now + 700;
+    if (e.button === 2) {
+      cancelPlacement();
+      return;
+    }
+    if (e.button !== 0) return;
+    placementPointerId = e.pointerId;
+    movePlacement(clientToSvg(e.clientX, e.clientY), e.altKey);
+    startCanvasPan(svg, e);
+  }, true);
+  for (const type of ['click', 'contextmenu', 'dblclick'] as const) {
+    svg.addEventListener(type, (e: Event) => {
+      if (!isPlacementActive() && Date.now() > swallowUntil[type]) return;
+      swallowUntil[type] = 0;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
+  }
+  svg.addEventListener('pointermove', (e: PointerEvent) => {
+    if (isPlacementActive() && e.pointerType !== 'touch') movePlacement(clientToSvg(e.clientX, e.clientY), e.altKey);
+  });
+  svg.addEventListener('pointerleave', () => {
+    if (isPlacementActive() && !state.panning) movePlacement(null);
+  });
 
   // Prevent iOS Safari native gesture hijack on the SVG workbench
   svg.addEventListener('gesturestart', (e: any) => e.preventDefault(), { passive: false });
@@ -152,14 +204,7 @@ export function bindViewportAndDragEvents() {
 
     // 3. Otherwise pan the canvas
     e.preventDefault();
-    state.panning = {
-      pointerId: e.pointerId,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      startVb: { ...state.vb },
-      moved: false
-    };
-    svg.classList.add('panning');
+    startCanvasPan(svg, e);
   });
 
   const handlePointerMove = (e: PointerEvent): void => {
@@ -215,6 +260,11 @@ export function bindViewportAndDragEvents() {
     if (state.dragWireSeg && (!e || e.pointerId === state.dragWireSeg.pointerId)) { onSegmentDragEnd(); return; }
     if (state.rotateComp && (!e || e.pointerId === state.rotateComp.pointerId)) { onCompRotateEnd(); return; }
     if (state.dragComp && (!e || e.pointerId === state.dragComp.pointerId)) { onCompDragEnd(); return; }
+    if (placementPointerId !== null && (!e || e.pointerId === placementPointerId)) {
+      placementPointerId = null;
+      // A press without movement places the ghost; a drag only panned the canvas.
+      if (e && !state.panning?.moved) placeGhost(clientToSvg(e.clientX, e.clientY), e.altKey);
+    }
     if (state.panning && (!e || e.pointerId === state.panning.pointerId)) {
       releasePointerSafe(state.panning.pointerId);
       if (state.panning.moved) { state.suppressClick = true; setTimeout(() => { state.suppressClick = false; }, 60); }
@@ -229,6 +279,7 @@ export function bindViewportAndDragEvents() {
     setHoveredNet(null);
     appBus.emit('tooltip:hide');
     handlePointerUp(null);
+    movePlacement(null);
   };
 
   svg.addEventListener('mouseleave', () => {

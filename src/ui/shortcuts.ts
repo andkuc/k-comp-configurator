@@ -10,6 +10,7 @@ import { hideTooltip } from './inspector';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
+import { cancelPlacement, isPlacementActive, placeGhost, rotatePlacement } from './workbench/placement/session';
 
 export interface GlobalShortcutDeps {
   closeInfoModal: () => void;
@@ -27,6 +28,11 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
     const inInput = tag === 'input' || tag === 'textarea' || tag === 'select';
 
     if (e.key === 'Escape') {
+      // An open click-to-place session is cancelled first and alone (#70).
+      if (cancelPlacement()) {
+        e.preventDefault();
+        return;
+      }
       closeProjectMenu();
       closeLanguageMenu();
       closeMobileMenu();
@@ -49,6 +55,20 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
     }
     if (inInput) return;
 
+    if (isPlacementActive() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        rotatePlacement(e.shiftKey ? -90 : 90);
+        return;
+      }
+      // Enter on a focused button (e.g. ✕ in the hint bar) keeps its own meaning.
+      if (e.key === 'Enter' && tag !== 'button' && tag !== 'a') {
+        e.preventDefault();
+        placeGhost(null);
+        return;
+      }
+    }
+
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) void performRedo();
@@ -62,7 +82,7 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      saveProjectFile();
+      void saveProjectFile();
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace') && state.focusedId) {

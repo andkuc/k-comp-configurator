@@ -50,6 +50,10 @@ export interface AppEventMap {
   'ui:setAutoSave': { enabled: boolean };
   'codeblock:spotlight': { blockId: string | null };
   'history:push': void;
+  /** The design is about to be replaced (undo/redo, project or preset load, new design, board switch). */
+  'design:replaced': void;
+  /** Click-to-place entry point (#70): catalog item, search `Enter`, component info **Add**. */
+  'placement:request': { kind?: 'module'; id: string; quick?: boolean; repeatConfirms?: boolean };
   'history:undo': void;
   'history:updateButtons': void;
   'viewport:applyViewBox': void;

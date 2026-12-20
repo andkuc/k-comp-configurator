@@ -5,4 +5,5 @@ export * from './hardware/catalog-queries';
 export * from './hardware/pin-allocator';
 export * from './hardware/resources';
 export * from './hardware/rules';
+export * from './hardware/instance-planner';
 export * from './hardware/mutations';

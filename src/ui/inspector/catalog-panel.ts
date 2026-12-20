@@ -5,7 +5,6 @@ import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml, getActiveOnboardDefs, isMobileViewport } from '../../core/state';
 import { $, setMobileView } from '../dom-utils';
 import {
-  addComponent,
   canAddComponent,
   computeDipStates,
   countActiveByCompId,
@@ -230,7 +229,7 @@ export function renderCatalogList(): void {
       : '';
 
     return `
-      <div class="cat-item ${cnt ? 'added' : ''} ${maxed ? 'maxed' : ''}" data-add="${c.id}" title="${escapeHtml(limitTitle)}">
+      <div class="cat-item ${cnt ? 'added' : ''} ${maxed ? 'maxed' : ''} ${document.body.dataset.placingId === c.id ? 'is-placing' : ''}" data-add="${c.id}" title="${escapeHtml(limitTitle)}">
         <div class="cat-card-top">
           <div class="cat-badges-inline">
             <span class="badge ${badgeClass(c.interface)}">${shortInterfaceLabel(c.interface)}</span>
@@ -301,7 +300,8 @@ export function renderCatalogList(): void {
     item.addEventListener('click', (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('.cat-info-btn') || target?.closest('.cat-locate-btn')) return;
-      void addComponent(cid);
+      // Click-to-place (#70): the ghost follows the pointer; Shift+click (and mobile, #72) adds immediately.
+      appBus.emit('placement:request', { id: cid, quick: e.shiftKey || isMobileViewport() });
     });
     if (item.classList.contains('added')) {
       item.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: cid }));

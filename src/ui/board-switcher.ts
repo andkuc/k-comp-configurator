@@ -6,6 +6,7 @@ import { normalizeCodeProfile } from '../core/code-profiles';
 import { pushUndoState } from '../core/persistence';
 import { fetchSvgAssetText, getActiveOnboardDefs, state } from '../core/state';
 import { t } from '../i18n/index';
+import { appBus } from '../store/bus';
 import { renderActiveWorkspaceStage, renderWorkspaceSwitcher } from '../workspaces';
 import { showToast } from './dom-utils';
 import { populatePresets } from './project-actions';
@@ -49,6 +50,7 @@ export async function switchBoard(
   }
 
   if (!opts.skipUndo && state.bootComplete) pushUndoState();
+  appBus.emit('design:replaced');
 
   const svgText = await fetchSvgAssetText(target.svgAsset);
 

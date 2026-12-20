@@ -6,7 +6,7 @@ import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCarrierEnabled } from './boards';
 import { state, fetchSvgAssetText, getActiveOnboardDefs, detectInitialAutoSaveEnabled } from './core/state';
 import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
-import { initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, syncAutoSaveUI } from './ui/chrome-prefs';
+import { initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState } from './ui/chrome-prefs';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
 import {
   mountBoardSvg, syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard,
@@ -127,7 +127,6 @@ function refreshLanguageUI(): void {
   applyI18nToDom();
   syncProjectNameUI();
   syncWorkbenchToggles();
-  syncAutoSaveUI();
   applyPinLegendState();
   applyThemeToDom();
   syncBoardHeaderUI();
@@ -220,7 +219,6 @@ async function init(): Promise<void> {
 
     loadLayoutPrefs();
     state.autoSaveEnabled = detectInitialAutoSaveEnabled();
-    syncAutoSaveUI();
     const loadedFromHash = await tryLoadFromUrlHash();
     const loadedFromAuto = !loadedFromHash ? await tryLoadFromAutoSave() : false;
     if (!loadedFromHash && !loadedFromAuto) {
@@ -236,7 +234,6 @@ async function init(): Promise<void> {
     state.bootComplete = true;
     updateHistoryButtons();
     syncWorkbenchToggles();
-    syncAutoSaveUI();
     applyThemeToDom();
     applyFeatureSettingsToDom();
     initWorkspaceShell();

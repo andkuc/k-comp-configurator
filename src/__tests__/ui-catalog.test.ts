@@ -19,7 +19,6 @@ import { addComponent } from '../core/hardware';
 import { isCatalogGroupMode, state } from '../core/state';
 import { loadLocale, setLocale } from '../i18n';
 import { settingsStore } from '../store';
-import { syncAutoSaveUI } from '../ui/chrome-prefs';
 import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
@@ -28,12 +27,12 @@ import { resetArchEnv } from './helpers/test-env';
 describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
 
-  it('switches catalog grouping cleanly between Topic and Bus (regression for #34) and places Lab Sheet & Auto-Save inside Project Menu', () => {
+  it('switches catalog grouping cleanly between Topic and Bus (regression for #34) and keeps the Project Menu focused (Lab Sheet inside; no Auto-Save or Clear-Modules items)', () => {
     expect(isCatalogGroupMode('topic')).toBe(true);
     expect(isCatalogGroupMode('bus')).toBe(true);
     expect(isCatalogGroupMode('interface')).toBe(false);
 
-    // Verify index.html structure: #btnPrintStop and #btnAutoSaveToggle live inside #projectMenuPopover,
+    // Verify index.html structure: #btnPrintStop lives inside #projectMenuPopover (Auto-Save is in Settings › Project only),
     // #bottomBar is removed, ? help lives in .zoom-hud, and 5V/SRAM/OLED live in top-right #stageResourceHud
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     document.body.innerHTML = html.slice(html.indexOf('<header'), html.indexOf('</main>') + 7);
@@ -41,29 +40,16 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     const zoomHudWrap = document.querySelector('.zoom-hud-wrap');
     const resourceHud = document.querySelector('#stageResourceHud');
     expect(projectMenu?.querySelector('#btnPrintStop')).not.toBeNull();
-    expect(projectMenu?.querySelector('#btnAutoSaveToggle')).not.toBeNull();
+    expect(projectMenu?.querySelector('#btnAutoSaveToggle')).toBeNull();
+    expect(projectMenu?.querySelector('#btnClearAll')).toBeNull();
+    expect(projectMenu?.querySelector('[data-i18n="menu.save"]')?.textContent).toBe('Save Project Locally');
+    expect(projectMenu?.querySelector('[data-i18n="menu.load"]')?.textContent).toBe('Load Project');
     expect(document.querySelector('#bottomBar')).toBeNull();
     expect(zoomHudWrap?.querySelector('.zoom-hud #btnShortcutsHelp')).not.toBeNull();
     expect(zoomHudWrap?.querySelector('#shortcutsPopover')).not.toBeNull();
     expect(resourceHud?.querySelector('#currentText')).not.toBeNull();
     expect(resourceHud?.querySelector('#sramText')).not.toBeNull();
     expect(resourceHud?.querySelector('#btnOledMode')).not.toBeNull();
-
-    // Auto-Save menu item syncs aria-checked, .is-on, and ON/OFF badge
-    state.autoSaveEnabled = false;
-    syncAutoSaveUI();
-    const asBtn = document.querySelector<HTMLElement>('#btnAutoSaveToggle')!;
-    const asLbl = document.querySelector<HTMLElement>('#autoSaveLabel')!;
-    expect(asBtn.getAttribute('aria-checked')).toBe('false');
-    expect(asBtn.classList.contains('is-on')).toBe(false);
-    expect(asLbl.textContent).toBe('OFF');
-
-    state.autoSaveEnabled = true;
-    syncAutoSaveUI();
-    expect(asBtn.getAttribute('aria-checked')).toBe('true');
-    expect(asBtn.classList.contains('is-on')).toBe(true);
-    expect(asLbl.textContent).toBe('ON');
-    state.autoSaveEnabled = false;
 
     // Catalog "By Bus" button switches state.groupMode to 'bus' and renders bus categories
     const topicBtn = document.querySelector<HTMLButtonElement>('.grp-mode-btn[data-group-mode="topic"]')!;

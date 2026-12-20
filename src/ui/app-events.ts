@@ -4,7 +4,7 @@
 import type { FlashTargetOptions } from '../types';
 import { getActiveBoard, getActiveOnboardVariant, getNextOnboardVariantId, setActiveCarrierEnabled } from '../boards';
 import { getSketchDownloadFilename, normalizeCodeProfile } from '../core/code-profiles';
-import { addComponent, computeDipStates, toggleOnboardComponent } from '../core/hardware';
+import { computeDipStates, toggleOnboardComponent } from '../core/hardware';
 import {
   applyProjectDocument,
   clearAutoSaveDraft,
@@ -16,7 +16,7 @@ import {
   scheduleAutoSave,
   shareConfigLink
 } from '../core/persistence';
-import { getProjectSlug, isCatalogGroupMode, state } from '../core/state';
+import { getProjectSlug, isCatalogGroupMode, isMobileViewport, state } from '../core/state';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { appBus } from '../store';
 import { activateWorkspace } from '../workspaces';
@@ -60,7 +60,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
     const first = $('#catalogList .cat-item:not(.maxed)') as HTMLElement | null;
     if (first?.dataset.add) {
       e.preventDefault();
-      void addComponent(first.dataset.add);
+      // Click-to-place (#70): Enter starts placing the top match, Enter again places it; Shift+Enter adds immediately.
+      appBus.emit('placement:request', { id: first.dataset.add, quick: e.shiftKey || isMobileViewport(), repeatConfirms: true });
     } else if (first?.dataset.obCard) {
       e.preventDefault();
       toggleOnboardComponent(first.dataset.obCard);
@@ -120,24 +121,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
       showToast(t('toast.autoSaveDisabled'));
     }
   };
-  ($('#btnAutoSaveToggle') as HTMLElement | null)?.addEventListener('click', () => switchAutoSave(!state.autoSaveEnabled));
   appBus.on('ui:setAutoSave', ({ enabled }) => {
     if (enabled !== !!state.autoSaveEnabled) switchAutoSave(enabled);
-  });
-
-  ($('#btnClearAll') as HTMLElement | null)?.addEventListener('click', () => {
-    closeProjectMenu();
-    if (!state.active.length && !state.codeBlocks.length) return;
-    pushUndoState();
-    state.active = [];
-    state.codeBlocks = [];
-    state.editingBlockId = null;
-    state.focusedId = null;
-    deps.recomputeAndRender();
-    showToast(t('toast.clearedBoard'), {
-      actionLabel: t('toast.undoBtn'),
-      onAction: () => { void performUndo(); }
-    });
   });
 
   const switchTheme = (): void => {
@@ -154,7 +139,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', () => { void performUndo(); });
   ($('#btnRedo') as HTMLElement | null)?.addEventListener('click', () => { void performRedo(); });
   ($('#btnShareLink') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void shareConfigLink(); });
-  ($('#btnSaveProject') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); saveProjectFile(); });
+  ($('#btnSaveProject') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void saveProjectFile(); });
   ($('#btnLoadProject') as HTMLElement | null)?.addEventListener('click', () => {
     closeProjectMenu();
     ($('#projectFileInput') as HTMLInputElement | null)?.click();
@@ -309,14 +294,14 @@ export function bindUIEvents(deps: AppEventDeps): void {
   ($('#compInfoModal') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
     if (e.target === $('#compInfoModal')) closeInfoModal();
   });
-  ($('#btnInfoAddComp') as HTMLElement | null)?.addEventListener('click', async () => {
+  ($('#btnInfoAddComp') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
     const cid = ($('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId;
     if (!cid) return;
     closeInfoModal();
     if (cid.startsWith('onboard_')) {
       toggleOnboardComponent(cid);
     } else {
-      await addComponent(cid);
+      appBus.emit('placement:request', { id: cid, quick: e.shiftKey || isMobileViewport() });
     }
   });
 
@@ -432,7 +417,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
     menuBox.addEventListener('click', (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest('.lang-menu-wrap') || el?.closest('#btnProjectMenu') || el?.closest('#btnAutoSaveToggle')) return;
+      if (el?.closest('.lang-menu-wrap') || el?.closest('#btnProjectMenu')) return;
       closeMobileMenu();
     });
     document.addEventListener('click', (e: MouseEvent) => {

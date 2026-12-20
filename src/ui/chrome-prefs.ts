@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Theme DOM Application, Panel Layout Preferences & Auto-Save UI Sync
+// Theme DOM Application, Panel Layout Preferences & Auto-Save Preference
 import {
   AUTOSAVE_PREF_KEY,
   LAYOUT_STORAGE_KEY,
@@ -135,17 +135,6 @@ export function loadLayoutPrefs(): void {
   applyPinLegendState();
 }
 
-export function syncAutoSaveUI(): void {
-  const btn = $('#btnAutoSaveToggle') as HTMLElement | null;
-  const lbl = $('#autoSaveLabel') as HTMLElement | null;
-  if (!btn) return;
-  const on = !!state.autoSaveEnabled;
-  btn.classList.toggle('is-on', on);
-  btn.setAttribute('aria-checked', String(on));
-  btn.title = on ? t('bottom.autoSaveOnTitle') : t('bottom.autoSaveOffTitle');
-  if (lbl) lbl.textContent = on ? t('menu.stateOn') : t('menu.stateOff');
-}
-
 export function isAutoSaveEnabled(): boolean {
   return !!state.autoSaveEnabled;
 }
@@ -165,5 +154,4 @@ export function resetLayoutPrefs(): void {
 export function setAutoSaveEnabled(enabled: boolean): void {
   state.autoSaveEnabled = !!enabled;
   try { localStorage.setItem(AUTOSAVE_PREF_KEY, state.autoSaveEnabled ? '1' : '0'); } catch (_) {}
-  syncAutoSaveUI();
 }

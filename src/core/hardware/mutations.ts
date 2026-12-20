@@ -5,35 +5,42 @@ import { state, isMobileViewport, loadComponentSvg, getActiveOnboardDefs } from 
 import { t, tComp, tOnboard, tDipName } from '../../i18n/index';
 import { getActiveBoard, getNextOnboardVariantId, getOnboardDipIds } from '../../boards';
 import { appBus, type ToastOptions } from '../../store/bus';
-import type { ActiveComponentInstance, ComponentPinSpec, PowerRailChoice } from '../../types';
+import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, PowerRailChoice } from '../../types';
 import {
-  canAddComponent,
   getCompDef,
   getDisplayLabel,
   getEffectiveMaxPerDesign,
-  getInstanceAddress,
   getPrimaryPowerPin,
   isOptionalPin,
   isRequiredPin,
-  moduleSupports3v3,
   moduleSupportsDualPower
 } from './catalog-queries';
 import {
-  applyI2CHeaderMapping,
   autoConnectPendingPins,
   getExternalPinClaims,
   getPrimarySharedPinForRole,
   getSuitableBoardPins,
   pickBestSharedPin,
-  pickDefaultI2CHeader,
   rebalanceOverflowPowerPins
 } from './pin-allocator';
+import {
+  applyI2cConfigPinForAddress,
+  applyPlannedInstance,
+  getAddBlockedReason,
+  planComponentInstance,
+  type ComponentInstancePlan,
+  type PlacementOptions,
+  type PlanBlockedReason,
+  type PlanComponentOptions,
+  type PlannedComponentInstance
+} from './instance-planner';
 
-export interface AddComponentOptions {
+export interface AddComponentOptions extends PlanComponentOptions {
   skipUndo?: boolean;
-  i2cHeader?: string | null;
-  i2cAddrOverride?: string | null;
-  pinOverrides?: Record<string, string>;
+}
+
+export interface CommitInstanceOptions extends PlacementOptions {
+  skipUndo?: boolean;
 }
 
 export interface PowerRailModeOptions {
@@ -79,43 +86,15 @@ export function setPowerRailMode(mode: 'smart' | 'rail', opts: PowerRailModeOpti
   }
 }
 
-function applyI2cConfigPinForAddress(inst: ActiveComponentInstance, addr: string): void {
-  const def = getCompDef(inst.compId);
-  if (!def || !def.i2cAddrOptions?.length) return;
-  const opt = def.i2cAddrOptions.find((o) => o.addr.toLowerCase() === addr.toLowerCase());
-  if (!opt || !opt.configPin) return;
-  const cfgPinId = opt.configPin;
-
-  if (!opt.tieTo || opt.tieTo === 'NONE') {
-    delete inst.pinMap[cfgPinId];
-    if (inst.attachments) delete inst.attachments[cfgPinId];
-    return;
-  }
-
-  const board = getActiveBoard();
-  let targetRole: 'GND' | 'POWER_3V3' | 'POWER_5V' = 'GND';
-  if (opt.tieTo === 'VCC') {
-    targetRole = board.electrical.logicVoltage < 5 ? 'POWER_3V3' : 'POWER_5V';
-  }
-  const best = pickBestSharedPin(targetRole, null, null, inst.instanceId, cfgPinId);
-  if (best) {
-    inst.pinMap[cfgPinId] = best;
-    if (inst.attachments) delete inst.attachments[cfgPinId];
-  }
-}
-
-export async function addComponent(compId: string, opts: AddComponentOptions = {}): Promise<void> {
-  const board = getActiveBoard();
-  const def = getCompDef(compId);
-  if (!def) return;
-  if (!canAddComponent(compId)) {
+function notifyAddBlocked(compId: string, def: ComponentDef, reason: PlanBlockedReason): void {
+  if (reason === 'max-per-design') {
     const existing = state.active.find((a) => a.compId === compId);
     if (existing) {
       state.focusedId = existing.instanceId;
       appBus.emit('workspace:recompute');
     }
     const eff = getEffectiveMaxPerDesign(compId);
-    const reason = eff.limitedByDriver && eff.packId && eff.driverMax !== null
+    const why = eff.limitedByDriver && eff.packId && eff.driverMax !== null
       ? t('toast.driverLimitReason', {
           pack: eff.packId,
           max: eff.driverMax,
@@ -125,112 +104,26 @@ export async function addComponent(compId: string, opts: AddComponentOptions = {
     notifyToast(t('toast.maxComp', {
       max: eff.max,
       name: getDisplayLabel(def),
-      reason
+      reason: why
     }));
-    return;
+  } else if (reason === 'slot-unsupported') {
+    notifyToast(t('toast.slotUnsupported', { name: getDisplayLabel(def), board: getActiveBoard().shortName }));
   }
-  if (def.onboardWirelessSlot && !board.capabilities.hasWirelessSlot) {
-    notifyToast(t('toast.slotUnsupported', { name: getDisplayLabel(def), board: board.shortName }));
-    return;
-  }
+}
 
-  if (!opts.skipUndo) appBus.emit('history:push');
-  await loadComponentSvg(def.svgFile);
-  const inst: ActiveComponentInstance = {
-    instanceId: 'inst_' + state.nextInst++,
-    compId,
-    i2cHeader: null,
-    i2cAddrOverride: opts.i2cAddrOverride || null,
-    pinMap: {},
-    attachments: {},
-    customPos: null,
-    rotation: 0
-  };
-
-  if (def.i2cHeaderSelectable) {
-    const chosenHdr = (opts.i2cHeader && board.i2cHeaders?.[opts.i2cHeader])
-      ? opts.i2cHeader
-      : pickDefaultI2CHeader();
-    if (chosenHdr) applyI2CHeaderMapping(inst, def, chosenHdr);
-  }
-
-  // If adding a 2nd configurable I2C module and default address is already used, auto-select free alt address!
-  if (!inst.i2cAddrOverride && def.i2cAddrOptions && def.i2cAddrOptions.length > 1) {
-    const usedAddrs = new Set(
-      state.active.map((a) => getInstanceAddress(a)).filter((x): x is string => Boolean(x))
-    );
-    if (def.i2cAddr && usedAddrs.has(def.i2cAddr)) {
-      const freeOpt = def.i2cAddrOptions.find((o) => !usedAddrs.has(o.addr));
-      if (freeOpt) {
-        inst.i2cAddrOverride = freeOpt.addr;
-      }
-    }
-  }
-
-  const unassignedPins: ComponentPinSpec[] = [];
-  const pickedThisInst = new Set<string>();
-  const is3v3Board = board.electrical.logicVoltage < 5;
-
-  for (const p of def.pins) {
-    if (inst.pinMap[p.id]) continue;
-    // Respect explicit pin overrides even for optional/config pins (e.g. presets)
-    if (opts.pinOverrides && opts.pinOverrides[p.id] && board.pins[opts.pinOverrides[p.id]]) {
-      inst.pinMap[p.id] = opts.pinOverrides[p.id];
-      pickedThisInst.add(opts.pinOverrides[p.id]);
-      continue;
-    }
-    // Optional & config pins stay un-wired by default for clean, clutter-free boards!
-    if (isOptionalPin(p)) continue;
-
-    if (p.fixedPin && board.pins[p.fixedPin]) {
-      inst.pinMap[p.id] = p.fixedPin;
-      continue;
-    }
-    if (p.defaultPin || p.role === 'GND' || p.role === 'POWER_5V' || p.role === 'POWER_3V3' || p.role === 'RESET') {
-      let targetRole = p.role;
-      if (is3v3Board && p.role === 'POWER_5V' && moduleSupports3v3(def)) {
-        targetRole = 'POWER_3V3';
-      }
-      if (targetRole === 'GND' || targetRole === 'POWER_5V' || targetRole === 'POWER_3V3' || targetRole === 'RESET') {
-        const best = pickBestSharedPin(targetRole, p.defaultPin || null, pickedThisInst, inst.instanceId, p.id);
-        inst.pinMap[p.id] = best;
-        if (state.powerRailMode === 'rail' && board.breadboard && inst.attachments) {
-          inst.attachments[p.id] = { kind: 'board-breadboard', forceRail: true };
-        }
-        if (best) pickedThisInst.add(best);
-        continue;
-      }
-      if (p.defaultPin && board.pins[p.defaultPin]) {
-        inst.pinMap[p.id] = p.defaultPin;
-        continue;
-      }
-    }
-    if (p.selectable) {
-      const cands = getSuitableBoardPins(p, inst.instanceId, p.id, def).filter((c) => c.shared || !pickedThisInst.has(c.id));
-      const trulyFree = cands.find((c) => !c.takenBy && !c.onboardBy);
-      if (trulyFree) {
-        inst.pinMap[p.id] = trulyFree.id;
-        if (!trulyFree.shared) pickedThisInst.add(trulyFree.id);
-      } else {
-        inst.pinMap[p.id] = null;
-        unassignedPins.push(p);
-      }
-    }
-  }
-
-  // Wire config pin if an alternate I2C address was auto-selected
-  if (inst.i2cAddrOverride && def.i2cAddrOptions?.length) {
-    applyI2cConfigPinForAddress(inst, inst.i2cAddrOverride);
-  }
-
-  state.active.push(inst);
-  state.focusedId = inst.instanceId;
+function announceAddedInstance(
+  def: ComponentDef,
+  inst: ActiveComponentInstance,
+  unassignedPins: readonly ComponentPinSpec[],
+  skipUndo: boolean
+): void {
+  const board = getActiveBoard();
   const i2cHeaderCount = inst.i2cHeader ? state.active.filter((a) => a.i2cHeader === inst.i2cHeader).length : 0;
   if (unassignedPins.length) {
     const needLbl = unassignedPins.map((p) => `${p.id} (${(p.allowedTypes || ['IO']).join('/')})`).join(', ');
     notifyToast(t('toast.actionNeededAdd', { name: getDisplayLabel(def), pins: needLbl }));
     if (isMobileViewport() && state.mobileView !== 'board') state.needsMobileFit = true;
-  } else if (board.capabilities.hasBreadboard && i2cHeaderCount >= 2 && !opts.skipUndo) {
+  } else if (board.capabilities.hasBreadboard && i2cHeaderCount >= 2 && !skipUndo) {
     notifyToast(t('toast.i2cExpanded', { header: inst.i2cHeader }));
     if (isMobileViewport() && state.mobileView !== 'board') state.needsMobileFit = true;
   } else if (isMobileViewport() && state.mobileView !== 'board') {
@@ -238,9 +131,58 @@ export async function addComponent(compId: string, opts: AddComponentOptions = {
     notifyToast(t('toast.addedMobile', { name: getDisplayLabel(def) }));
   }
   appBus.emit('workspace:recompute');
-  if (!opts.skipUndo) {
+  if (!skipUndo) {
     appBus.emit('target:flash', { instanceId: inst.instanceId, panIfOffscreen: true });
   }
+}
+
+/** Commits a plan from `planComponentInstance()` to the live design (one undo step unless `skipUndo`). */
+export function commitPlannedInstance(
+  planned: PlannedComponentInstance,
+  opts: CommitInstanceOptions = {}
+): ActiveComponentInstance {
+  if (!opts.skipUndo) appBus.emit('history:push');
+  return applyPlannedInstance(state, planned, opts);
+}
+
+/** Adds a module immediately (catalog quick add, presets, project loading, share links): plan + commit. */
+export async function addComponent(compId: string, opts: AddComponentOptions = {}): Promise<void> {
+  const def = getCompDef(compId);
+  if (!def) return;
+  const blockedReason = getAddBlockedReason(compId);
+  if (blockedReason) {
+    notifyAddBlocked(compId, def, blockedReason);
+    return;
+  }
+
+  // Undo snapshot before the SVG load, then plan against the design as it is after the await.
+  if (!opts.skipUndo) appBus.emit('history:push');
+  await loadComponentSvg(def.svgFile);
+  const plan = planComponentInstance(state, compId, opts);
+  if (plan.blockedReason) return;
+  const inst = commitPlannedInstance(plan, { skipUndo: true });
+  announceAddedInstance(def, inst, plan.unassignedPins, Boolean(opts.skipUndo));
+}
+
+/** Plans a module for click-to-place against the live design (pure: no state change, no toasts). */
+export function planModulePlacement(compId: string): ComponentInstancePlan {
+  return planComponentInstance(state, compId);
+}
+
+/** Loads the module art for the placement ghost, then plans the instance. */
+export async function prepareModulePlacement(compId: string): Promise<ComponentInstancePlan> {
+  const def = getCompDef(compId);
+  if (def && !getAddBlockedReason(compId)) await loadComponentSvg(def.svgFile);
+  return planModulePlacement(compId);
+}
+
+/** Commits a click-to-place plan (one undo step) with the same toasts, recompute and flash as `addComponent()`. */
+export function placePlannedComponent(planned: PlannedComponentInstance, placement: PlacementOptions = {}): ActiveComponentInstance | null {
+  const def = getCompDef(planned.draft.compId);
+  if (!def) return null;
+  const inst = commitPlannedInstance(planned, placement);
+  announceAddedInstance(def, inst, planned.unassignedPins, false);
+  return inst;
 }
 
 export function activateOptionalPin(
