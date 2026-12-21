@@ -105,29 +105,29 @@
     206
   ],
   "pinAnchors": {
-    "GND": [
-      28,
-      62
-    ],
     "3V3": [
-      28,
-      81
+      34.5,
+      83.95
+    ],
+    "GND": [
+      34.5,
+      71.25
     ],
     "OUTPUT": [
-      28,
-      100
-    ],
-    "LO-": [
-      28,
-      119
+      34.5,
+      96.65
     ],
     "LO+": [
-      28,
-      138
+      34.5,
+      122.05
+    ],
+    "LO-": [
+      34.5,
+      109.35
     ],
     "SDN": [
-      28,
-      157
+      34.5,
+      134.75
     ]
   },
   "code": {
@@ -162,5 +162,41 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 27.94,
+      "heightMm": 35.56,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 15.1,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#dc2626",
+      "svgCropRect": { "x": 28.15, "y": 14.1, "w": 139.7, "h": 177.8 },
+      "pins": [
+        { "id": "GND", "xMm": -12.7, "yMm": -6.35, "pin1": true, "role": "gnd" },
+        { "id": "3V3", "xMm": -12.7, "yMm": -3.81, "role": "vcc" },
+        { "id": "OUTPUT", "xMm": -12.7, "yMm": -1.27, "role": "io" },
+        { "id": "LO-", "xMm": -12.7, "yMm": 1.27, "role": "io" },
+        { "id": "LO+", "xMm": -12.7, "yMm": 3.81, "role": "io" },
+        { "id": "SDN", "xMm": -12.7, "yMm": 6.35, "role": "io" },
+        { "id": "RL", "xMm": 1.27, "yMm": -16.51, "role": "nc" },
+        { "id": "LA", "xMm": 3.81, "yMm": -16.51, "role": "nc" },
+        { "id": "RA", "xMm": 6.35, "yMm": -16.51, "role": "nc" }
+      ],
+      "mountingHoles": [
+        { "xMm": -11.43, "yMm": -15.24, "drillMm": 3.302 },
+        { "xMm": 11.43, "yMm": -15.24, "drillMm": 3.302 },
+        { "xMm": -11.43, "yMm": 15.24, "drillMm": 3.302 },
+        { "xMm": 11.43, "yMm": 15.24, "drillMm": 3.302 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": 159, "yUm": 4604, "zUm": 0, "widthUm": 4000, "depthUm": 4000, "heightUm": 850, "colorHex": "#1e293b", "label": "AD8232 LFCSP-20" },
+        { "shape": "box", "xUm": -780, "yUm": -10239, "zUm": 0, "widthUm": 14530, "depthUm": 6000, "heightUm": 5000, "colorHex": "#0f172a", "label": "3.5 mm Electrode Jack" },
+        { "shape": "box", "xUm": -6388, "yUm": -9798, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 600, "colorHex": "#f87171", "label": "D1 Heartbeat LED" },
+        { "shape": "box", "xUm": 3826, "yUm": 2169, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 850, "colorHex": "#b45309", "label": "C4 (0805)" },
+        { "shape": "box", "xUm": 11440, "yUm": 7763, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 850, "colorHex": "#b45309", "label": "C6 (0805)" }
+      ]
+    }
   }
 }

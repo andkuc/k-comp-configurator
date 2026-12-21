@@ -2,7 +2,7 @@
 
 Use this playbook to upgrade any external breakout module under `catalog/modules/<id>/` to an exact physical 2D Shield footprint, scale-accurate `module.svg` artwork, and a realistic, lightweight Three.js 3D model (with automatic support for **Socket**, **Direct Solder**, and **Cable Breakout** modes — **zero Shield core or 3D viewer code edits required**).
 
-> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `10 / 50`) and the prioritized backlog of remaining modules.
+> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `15 / 50`) and the prioritized backlog of remaining modules.
 
 ---
 
@@ -128,7 +128,8 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 | `topBodies3d[]` (`shape: "box"`) | `µm` | `xUm`, `yUm` = **top-left corner** (`(centerMm - sizeMm/2) * 1000`); `zUm: 0` = PCB top surface |
 | `topBodies3d[]` (`shape: "cylinder"`) | `µm` | `xUm`, `yUm` = **cylinder center**; `diameterUm`, `heightUm`; `zUm: 0` = PCB top surface |
 | `standoffHeightMm` | `mm` | `8.5` for female socket (`solder-on-shield` automatically lowers to `2.54 mm`) |
-| `maxHeightMm` | `mm` | `standoffHeightMm + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions) |
+| `maxHeightMm` | `mm` | `standoffHeightMm + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions); upright modules: `standoffHeightMm + heightMm` |
+| `mountStyle` | — | Optional. `"flat"` (default, straight header) or `"upright"` (PCB stands on a 90° bent header, see below) |
 
 > **Reference Examples:**
 > - Dual-row breakout with NC gap: `catalog/modules/bmi160/`
@@ -138,6 +139,18 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 > - Breakout with 5.08 mm screw terminal & cylinders: `catalog/modules/ina219/`
 > - Optical sensor with flat emitter/receiver window bodies: `catalog/modules/vl53l1x/`, `catalog/modules/max30102/`
 > - Dual-header board (MCU + load-cell header inset between 4 corner holes), DIGITAL module forced to `socket-on-shield`: `catalog/modules/hx711/`
+> - Upright module on a 90° bent header (`mountStyle: "upright"`): `catalog/modules/hc-sr04/`
+
+### Upright Modules (`mountStyle: "upright"`)
+
+Some breakouts are not plugged in flat but stand perpendicular to the Shield on a 90° bent pin header (e.g. the HC-SR04 with its transducers pointing sideways). Model them exactly like a flat module (top-view `module.svg`, `pins`, `mountingHoles`, `topBodies3d` in module coordinates) and add `"mountStyle": "upright"`. The Shield core then derives the standing geometry (`src/core/shield/module-footprint.ts`):
+
+- **One header row:** all `pins` must share one `yMm` (enforced by the module validator). The footprint puts that row on `Y = 0`.
+- **Facing north:** the component side faces north (`-Y`), so pad X is mirrored (`-xMm`). The PCB back face sits `1.27 mm` in front of the header row.
+- **Height:** the PCB bottom edge sits on the standoff (`8.5 mm` socket, `2.54 mm` direct solder); set `maxHeightMm = standoffHeightMm + heightMm`.
+- **Bodies:** `topBodies3d` are rotated onto the vertical PCB automatically (Z-axis cylinders become north-pointing `axis: "y"` cylinders). Do not pre-rotate them.
+- **Enclosure hints:** give `enclosureFeatures` in the standing footprint frame (socket mode), e.g. a `sensor-exposure` window with `accessFace: "north"` at the outer body plane.
+- Mounting holes stay in the vertical PCB (3D only); they are not drawn on the Shield silkscreen and do not snap standoffs.
 
 ---
 

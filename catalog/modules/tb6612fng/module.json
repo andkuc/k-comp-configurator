@@ -67,45 +67,73 @@
     240
   ],
   "pinAnchors": {
-    "RST": [
-      28,
-      36
-    ],
     "3V3": [
-      28,
-      176
+      24.28,
+      167.63
     ],
-    "D1": [
-      192,
-      76
-    ],
-    "D2": [
-      192,
-      96
+    "RST": [
+      24.28,
+      34.28
     ],
     "GND": [
-      192,
-      156
+      195.73,
+      148.57
     ],
-    "M_VM": [
-      38,
-      210
+    "D1": [
+      195.73,
+      72.38
     ],
-    "M_A1": [
-      86,
-      210
-    ],
-    "M_A2": [
-      110,
-      210
-    ],
-    "M_B2": [
-      134,
-      210
-    ],
-    "M_B1": [
-      158,
-      210
+    "D2": [
+      195.73,
+      91.43
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 25.6,
+      "heightMm": 28,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 12,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "svgCropRect": { "x": 14, "y": 15, "w": 192, "h": 210 },
+      "pins": [
+        { "id": "RST", "xMm": -11.43, "yMm": -11.43, "pin1": true, "role": "io" },
+        { "id": "A0", "xMm": -11.43, "yMm": -8.89, "role": "nc" },
+        { "id": "D0", "xMm": -11.43, "yMm": -6.35, "role": "nc" },
+        { "id": "D5", "xMm": -11.43, "yMm": -3.8099999999999996, "role": "nc" },
+        { "id": "D6", "xMm": -11.43, "yMm": -1.2699999999999996, "role": "nc" },
+        { "id": "D7", "xMm": -11.43, "yMm": 1.2699999999999996, "role": "nc" },
+        { "id": "D8", "xMm": -11.43, "yMm": 3.8100000000000005, "role": "nc" },
+        { "id": "3V3", "xMm": -11.43, "yMm": 6.350000000000001, "role": "vcc" },
+        { "id": "TX", "xMm": 11.43, "yMm": -11.43, "role": "nc" },
+        { "id": "RX", "xMm": 11.43, "yMm": -8.89, "role": "nc" },
+        { "id": "D1", "xMm": 11.43, "yMm": -6.35, "role": "io" },
+        { "id": "D2", "xMm": 11.43, "yMm": -3.8099999999999996, "role": "io" },
+        { "id": "D3", "xMm": 11.43, "yMm": -1.2699999999999996, "role": "nc" },
+        { "id": "D4", "xMm": 11.43, "yMm": 1.2699999999999996, "role": "nc" },
+        { "id": "GND", "xMm": 11.43, "yMm": 3.8100000000000005, "role": "gnd" },
+        { "id": "5V", "xMm": 11.43, "yMm": 6.350000000000001, "role": "nc" },
+        { "id": "M_VM", "xMm": -7.62, "yMm": 11.43, "role": "nc" },
+        { "id": "M_GND", "xMm": -5.08, "yMm": 11.43, "role": "nc" },
+        { "id": "M_A1", "xMm": -2.54, "yMm": 11.43, "role": "nc" },
+        { "id": "M_A2", "xMm": 0, "yMm": 11.43, "role": "nc" },
+        { "id": "M_B2", "xMm": 2.54, "yMm": 11.43, "role": "nc" },
+        { "id": "M_B1", "xMm": 5.08, "yMm": 11.43, "role": "nc" },
+        { "id": "M_S", "xMm": 7.62, "yMm": 11.43, "role": "nc" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -3250, "yUm": -10200, "zUm": 0, "widthUm": 6500, "depthUm": 4400, "heightUm": 1100, "colorHex": "#1e293b", "label": "STM32F030 TSSOP-20 (I2C Translator)" },
+        { "shape": "box", "xUm": -3900, "yUm": -2050, "zUm": 0, "widthUm": 7800, "depthUm": 5300, "heightUm": 1450, "colorHex": "#1e293b", "label": "TB6612FNG SSOP-24 Dual H-Bridge" },
+        { "shape": "box", "xUm": -3700, "yUm": -3050, "zUm": 0, "widthUm": 7400, "depthUm": 1000, "heightUm": 250, "colorHex": "#cbd5e1", "label": "SSOP-24 Leads (Top Row)" },
+        { "shape": "box", "xUm": -3700, "yUm": 3250, "zUm": 0, "widthUm": 7400, "depthUm": 1000, "heightUm": 250, "colorHex": "#cbd5e1", "label": "SSOP-24 Leads (Bottom Row)" },
+        { "shape": "box", "xUm": -7250, "yUm": 6000, "zUm": 0, "widthUm": 3500, "depthUm": 2800, "heightUm": 1900, "colorHex": "#ca8a04", "label": "C1 VM Bulk (Tantalum 3528)" },
+        { "shape": "box", "xUm": 4200, "yUm": 7000, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C2 3V3 Decoupling" },
+        { "shape": "box", "xUm": 5800, "yUm": -6750, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 4.7k SCL" },
+        { "shape": "box", "xUm": 5800, "yUm": -4210, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 4.7k SDA" }
+      ]
+    }
   }
 }

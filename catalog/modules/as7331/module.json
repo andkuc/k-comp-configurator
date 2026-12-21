@@ -52,21 +52,51 @@
     186
   ],
   "pinAnchors": {
+    "VCC": [
+      130.8,
+      159
+    ],
     "GND": [
-      28,
-      160
+      29.2,
+      159
     ],
     "SCL": [
       80,
-      160
+      159
     ],
     "SDA": [
-      106,
-      160
-    ],
-    "VCC": [
-      132,
-      160
+      105.4,
+      159
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 13.5,
+      "heightMm": 16.5,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.24,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#b91c1c",
+      "svgCropRect": { "x": 12.5, "y": 10.5, "w": 135, "h": 165 },
+      "pins": [
+        { "id": "GND", "xMm": -5.08, "yMm": 6.6, "pin1": true, "role": "gnd" },
+        { "id": "REA", "xMm": -2.54, "yMm": 6.6, "role": "nc" },
+        { "id": "SCL", "xMm": 0, "yMm": 6.6, "role": "io" },
+        { "id": "SDA", "xMm": 2.54, "yMm": 6.6, "role": "io" },
+        { "id": "VCC", "xMm": 5.08, "yMm": 6.6, "role": "vcc" }
+      ],
+      "mountingHoles": [
+        { "xMm": 0, "yMm": 0.3, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -1825, "yUm": -6700, "zUm": 0, "widthUm": 3650, "depthUm": 2600, "heightUm": 1090, "colorHex": "#1e293b", "label": "AS7331 OLGA16" },
+        { "shape": "box", "xUm": -1100, "yUm": -6100, "zUm": 1090, "widthUm": 2200, "depthUm": 1400, "heightUm": 50, "colorHex": "#7c3aed", "label": "UV Filter Window" },
+        { "shape": "box", "xUm": -5500, "yUm": 1700, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "3.3V LDO (SOT-23)" },
+        { "shape": "box", "xUm": 3300, "yUm": 1700, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "U3 SOT-23" },
+        { "shape": "box", "xUm": -5200, "yUm": -5800, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 10k" },
+        { "shape": "box", "xUm": 3600, "yUm": -5800, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 3.3k" }
+      ]
+    }
   }
 }

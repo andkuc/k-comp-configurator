@@ -26,6 +26,7 @@ import {
   getFootprintDef,
   getOutlineBoundsUm,
   inferThreadFromDrillMm,
+  isUprightModule,
   makeDefaultStandoffParams,
   mmToUm,
   parseStandoffFootprintId,
@@ -178,7 +179,10 @@ export function findMagneticHoleTarget(
       consider(p.xUm, p.yUm, (fp?.pads[0]?.drillUm ?? 3200) / 1000, p.id);
     } else if (p.role === 'module-bridge' && p.sourceModuleCompId && p.moduleBridgeMode !== 'cable-breakout') {
       const comp = (state.catalog || CATALOG).components.find((c) => c.id === p.sourceModuleCompId);
-      for (const mh of comp?.shieldBridge?.physicalMm?.mountingHoles || []) {
+      const phys = comp?.shieldBridge?.physicalMm;
+      // Holes of an upright module are in its vertical PCB, so they never line up with Shield standoffs
+      if (isUprightModule(phys)) continue;
+      for (const mh of phys?.mountingHoles || []) {
         const w = transformLocalToWorldUm(mmToUm(mh.xMm), mmToUm(mh.yMm), p);
         consider(w.xUm, w.yUm, mh.drillMm);
       }

@@ -6,71 +6,84 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    <linearGradient id="servoBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
-    </linearGradient>
-    
   </defs>
-  <rect x="12" y="12" width="172" height="182" rx="8" fill="#dc2626" stroke="#991b1b" stroke-width="2.5"/>
-  <circle cx="28" cy="28" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="28" cy="28" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="168" cy="28" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="168" cy="28" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="28" cy="178" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="28" cy="178" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="168" cy="178" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="168" cy="178" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <path d="M 79 54 C 79 45, 67 45, 67 56 C 67 65, 79 74, 79 74 C 79 74, 91 65, 91 56 C 91 45, 79 45, 79 54 Z" fill="none" stroke="#ffffff" stroke-width="2"/>
-  <circle cx="79" cy="58" r="3.5" fill="#fde047"/>
-  <rect x="104" y="42" width="76" height="36" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.8"/>
-  <rect x="176" y="48" width="12" height="24" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
-  <text x="140" y="63" fill="#cbd5e1" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">3.5mm ECG</text>
-  <rect x="108.8" y="104" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="108.8" y="142" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="115.3" y="104" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="115.3" y="142" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="121.8" y="104" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="121.8" y="142" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="128.3" y="104" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="128.3" y="142" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="134.8" y="104" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="134.8" y="142" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="102" y="110.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="140" y="110.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="102" y="117.3" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="140" y="117.3" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="102" y="123.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="140" y="123.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="102" y="130.3" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="140" y="130.3" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="102" y="136.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="140" y="136.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="106" y="108" width="34" height="34" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="111" cy="113" r="1.8" fill="#64748b"/>
-  <text x="123.0" y="123.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">AD8232</text>
-  <text x="123.0" y="132.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">ECG</text>
-  <rect x="104" y="88" width="12" height="5.5" rx="1" fill="#cbd5e1"/><rect x="106.5" y="88" width="7" height="5.5" fill="#0f172a"/><text x="110.0" y="92.1" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">104</text>
-  <rect x="124" y="88" width="11" height="5.5" rx="1" fill="#cbd5e1"/><rect x="126" y="88" width="7" height="5.5" fill="#b45309"/>
-  <rect x="144" y="88" width="11" height="5.5" rx="1" fill="#cbd5e1"/><rect x="146" y="88" width="7" height="5.5" fill="#b45309"/>
-  <rect x="86" y="154" width="74" height="18" rx="3" fill="#fef08a" stroke="#713f12" stroke-width="1.2"/>
-  <text x="123" y="166" fill="#7f1d1d" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">3.3V ONLY!</text>
-  <text x="98" y="30" fill="#ffffff" font-family="monospace" font-size="8.5" font-weight="bold" text-anchor="middle">AD8232 ECG</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="28.0" cy="62.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="62.0" r="2.7" fill="#1e293b"/></g>
-  <text x="38" y="65" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold">GND</text>
-  <g data-pin="3V3" class="comp-pad"><circle cx="28.0" cy="81.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="81.0" r="2.7" fill="#1e293b"/></g>
-  <text x="38" y="84" fill="#fde047" font-family="monospace" font-size="7" font-weight="bold">3V3</text>
-  <g data-pin="OUTPUT" class="comp-pad"><circle cx="28.0" cy="100.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="100.0" r="2.7" fill="#1e293b"/></g>
-  <text x="38" y="103" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold">OUTPUT</text>
-  <g data-pin="LO-" class="comp-pad"><circle cx="28.0" cy="119.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="119.0" r="2.7" fill="#1e293b"/></g>
-  <text x="38" y="122" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold">LO-</text>
-  <g data-pin="LO+" class="comp-pad"><circle cx="28.0" cy="138.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="138.0" r="2.7" fill="#1e293b"/></g>
-  <text x="38" y="141" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold">LO+</text>
-  <g data-pin="SDN" class="comp-pad comp-pad-optional"><circle cx="28.0" cy="157.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="157.0" r="2.7" fill="#1e293b"/></g>
-  <text x="38" y="160" fill="#fca5a5" font-family="monospace" font-size="7" font-weight="bold">SDN</text>
+  <!-- AD8232 single-lead ECG breakout (SparkFun SEN-12650 layout, rotated 90 deg): 6-pin header left, RL/LA/RA pads top, 3.5 mm jack right, 4x holes -->
+  <!-- Exact 5 px = 1.00 mm physical board: 27.94 x 35.56 mm centered at (98, 103) -->
+  <rect x="28.15" y="14.1" width="139.7" height="177.8" rx="3.5" fill="#dc2626" stroke="#991b1b" stroke-width="2.2"/>
+  <path d="M 104.35 24.2 L 104.35 51.8" fill="none" stroke="#b91c1c" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 117.05 24.2 L 117.05 51.8" fill="none" stroke="#b91c1c" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 129.75 24.2 L 129.75 51.8" fill="none" stroke="#b91c1c" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- 4x standoff holes at xMm=+-11.43, yMm=+-15.24 (drill 3.302 mm) -->
+  <circle cx="40.85" cy="26.8" r="9.76" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="40.85" cy="26.8" r="8.26" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="155.15" cy="26.8" r="9.76" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="155.15" cy="26.8" r="8.26" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="40.85" cy="179.2" r="9.76" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="40.85" cy="179.2" r="8.26" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="155.15" cy="179.2" r="9.76" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="155.15" cy="179.2" r="8.26" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <!-- 3.5 mm electrode jack (SMD, nose protrudes past the right PCB edge) -->
+  <rect x="166.6" y="54.81" width="12.5" height="24" rx="1" fill="#1e293b" stroke="#64748b" stroke-width="1"/>
+  <rect x="94.1" y="51.8" width="72.65" height="30" rx="2" fill="#0f172a" stroke="#475569" stroke-width="1.2"/>
+  <text x="128" y="69" fill="#cbd5e1" font-family="monospace" font-size="5.6" font-weight="bold" text-anchor="middle">3.5mm ECG</text>
+  <!-- AD8232 analog front end, LFCSP-20 (4 x 4 mm) -->
+  <rect x="98.8" y="126.02" width="20" height="20" rx="1" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
+  <circle cx="101.8" cy="129" r="1" fill="#64748b"/>
+  <text x="108.8" y="138" fill="#e2e8f0" font-family="monospace" font-size="4" font-weight="bold" text-anchor="middle">AD8232</text>
+  <!-- SJ4 LED solder jumper + fiducials -->
+  <rect x="35" y="49.2" width="4" height="6" rx="0.6" fill="url(#goldPad)"/><rect x="39.5" y="49.2" width="4" height="6" rx="0.6" fill="url(#goldPad)"/>
+  <circle cx="142.45" cy="39.5" r="2.5" fill="#fde68a"/><circle cx="53.55" cy="166.5" r="2.5" fill="#fde68a"/>
+  <!-- Heart outline -->
+  <path d="M 73 71 C 73 65, 65 65, 65 72.3 C 65 78.3, 73 84.3, 73 84.3 C 73 84.3, 81 78.3, 81 72.3 C 81 65, 73 65, 73 71 Z" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+  <rect x="70.5" y="174" width="65" height="14" rx="3" fill="#fef08a" stroke="#713f12" stroke-width="1"/>
+  <!-- SMD regulators, transistors & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="66.06" y="54.01" width="8" height="4" rx="0.8" fill="#cbd5e1"/><rect x="67.74" y="54.01" width="4.64" height="4" fill="#fecaca"/><rect x="68.86" y="54.81" width="2.4" height="2.4" fill="#ef4444"/>
+  <rect x="117.13" y="113.85" width="10" height="6.25" rx="1" fill="#cbd5e1"/><rect x="119.23" y="113.85" width="5.8" height="6.25" fill="#b45309"/>
+  <rect x="155.2" y="141.82" width="6.25" height="10" rx="1" fill="#cbd5e1"/><rect x="155.2" y="143.92" width="6.25" height="5.8" fill="#b45309"/>
+  <rect x="112.64" y="94.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="112.64" y="96.23" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="104.38" y="94.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="104.38" y="96.23" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="73.27" y="124.02" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="73.27" y="125.44" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="133.62" y="115.1" width="7.5" height="3.75" rx="1" fill="#cbd5e1"/><rect x="135.05" y="115.1" width="4.65" height="3.75" fill="#0f172a"/>
+  <rect x="131.72" y="138.27" width="7.5" height="3.75" rx="1" fill="#cbd5e1"/><rect x="133.14" y="138.27" width="4.65" height="3.75" fill="#0f172a"/>
+  <rect x="85.33" y="155.13" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="85.33" y="156.56" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="85.33" y="140.21" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="85.33" y="141.63" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="96.16" y="115.1" width="7.5" height="3.75" rx="1" fill="#cbd5e1"/><rect x="97.73" y="115.1" width="4.35" height="3.75" fill="#b45309"/>
+  <rect x="134.23" y="151.32" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="134.23" y="152.89" width="3.75" height="4.35" fill="#b45309"/>
+  <rect x="119.02" y="153.83" width="7.5" height="3.75" rx="1" fill="#cbd5e1"/><rect x="120.59" y="153.83" width="4.35" height="3.75" fill="#b45309"/>
+  <rect x="73.27" y="140.53" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="73.27" y="142.1" width="3.75" height="4.35" fill="#b45309"/>
+  <rect x="85.33" y="124.02" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="85.33" y="125.59" width="3.75" height="4.35" fill="#b45309"/>
+  <rect x="95.49" y="94.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="95.49" y="96.23" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="120.89" y="94.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="120.89" y="96.23" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="146.29" y="134.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="146.29" y="136.24" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="146.29" y="119.57" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="146.29" y="121" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="141.85" y="151.32" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="141.85" y="152.75" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="63.11" y="124.02" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="63.11" y="125.44" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="86.6" y="94.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="86.6" y="96.23" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="32.63" y="146.24" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="32.63" y="147.67" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="77.71" y="94.81" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="77.71" y="96.23" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="156.45" y="118.94" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="156.45" y="120.36" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="156.45" y="127.19" width="3.75" height="7.5" rx="1" fill="#cbd5e1"/><rect x="156.45" y="128.62" width="3.75" height="4.65" fill="#0f172a"/>
+  <rect x="106.95" y="165.9" width="7.5" height="3.75" rx="1" fill="#cbd5e1"/><rect x="108.38" y="165.9" width="4.65" height="3.75" fill="#0f172a"/>
+  <rect x="114.57" y="165.9" width="7.5" height="3.75" rx="1" fill="#cbd5e1"/><rect x="116" y="165.9" width="4.65" height="3.75" fill="#0f172a"/>
+  <text x="80.5" y="39" fill="#ffffff" font-family="monospace" font-size="6.5" font-weight="bold" text-anchor="middle">AD8232 ECG</text>
+  <text x="103" y="184" fill="#7f1d1d" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">3.3V ONLY!</text>
+  <!-- Header pads at exact 2.54 mm pitch (12.7 px); pad centers = (cx + xMm * 5, cy + yMm * 5) -->
+  <g data-pin="GND" class="comp-pad"><rect x="30.75" y="67.5" width="7.5" height="7.5" rx="0.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="34.5" cy="71.25" r="2.1" fill="#1e293b"/></g>
+  <text x="40" y="73.53" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">GND</text>
+  <g data-pin="3V3" class="comp-pad"><circle cx="34.5" cy="83.95" r="3.75" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="34.5" cy="83.95" r="2.1" fill="#1e293b"/></g>
+  <text x="40" y="86.23" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">3V3</text>
+  <g data-pin="OUTPUT" class="comp-pad"><circle cx="34.5" cy="96.65" r="3.75" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="34.5" cy="96.65" r="2.1" fill="#1e293b"/></g>
+  <text x="40" y="98.93" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">OUTPUT</text>
+  <g data-pin="LO-" class="comp-pad"><circle cx="34.5" cy="109.35" r="3.75" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="34.5" cy="109.35" r="2.1" fill="#1e293b"/></g>
+  <text x="40" y="111.63" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">LO-</text>
+  <g data-pin="LO+" class="comp-pad"><circle cx="34.5" cy="122.05" r="3.75" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="34.5" cy="122.05" r="2.1" fill="#1e293b"/></g>
+  <text x="40" y="124.33" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">LO+</text>
+  <g data-pin="SDN" class="comp-pad comp-pad-optional"><circle cx="34.5" cy="134.75" r="3.75" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="34.5" cy="134.75" r="2.1" fill="#1e293b"/></g>
+  <text x="40" y="137.03" fill="#fde68a" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">SDN</text>
+  <g><circle cx="104.35" cy="20.45" r="3.75" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="104.35" cy="20.45" r="2.1" fill="#1e293b"/></g>
+  <text x="104.35" y="30.45" fill="#fde68a" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">RL</text>
+  <g><circle cx="117.05" cy="20.45" r="3.75" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="117.05" cy="20.45" r="2.1" fill="#1e293b"/></g>
+  <text x="117.05" y="30.45" fill="#fde68a" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">LA</text>
+  <g><circle cx="129.75" cy="20.45" r="3.75" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="129.75" cy="20.45" r="2.1" fill="#1e293b"/></g>
+  <text x="129.75" y="30.45" fill="#fde68a" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">RA</text>
 </svg>

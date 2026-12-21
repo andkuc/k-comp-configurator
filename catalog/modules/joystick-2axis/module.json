@@ -98,24 +98,24 @@
   ],
   "pinAnchors": {
     "GND": [
-      38,
-      156
+      63.62,
+      166.4
     ],
     "VCC": [
-      63,
-      156
+      75.81,
+      166.4
     ],
     "VRX": [
       88,
-      156
+      166.4
     ],
     "VRY": [
-      113,
-      156
+      100.19,
+      166.4
     ],
     "SW": [
-      138,
-      156
+      112.38,
+      166.4
     ]
   },
   "code": {
@@ -152,5 +152,38 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 26,
+      "heightMm": 34,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 35.1,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#18181b",
+      "svgCropRect": { "x": 25.6, "y": 10.4, "w": 124.8, "h": 163.2 },
+      "pins": [
+        { "id": "GND", "xMm": -5.08, "yMm": 15.5, "pin1": true, "role": "gnd" },
+        { "id": "VCC", "xMm": -2.54, "yMm": 15.5, "role": "vcc" },
+        { "id": "VRX", "xMm": 0, "yMm": 15.5, "role": "io" },
+        { "id": "VRY", "xMm": 2.54, "yMm": 15.5, "role": "io" },
+        { "id": "SW", "xMm": 5.08, "yMm": 15.5, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": -10, "yMm": -13.5, "drillMm": 3.2 },
+        { "xMm": 10, "yMm": -13.5, "drillMm": 3.2 },
+        { "xMm": -10, "yMm": 13.5, "drillMm": 3.2 },
+        { "xMm": 10, "yMm": 13.5, "drillMm": 3.2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -7500, "yUm": -9500, "zUm": 0, "widthUm": 15000, "depthUm": 15000, "heightUm": 10500, "colorHex": "#27272a", "label": "Joystick Housing (PS2-Style)" },
+        { "shape": "box", "xUm": -10300, "yUm": -6500, "zUm": 0, "widthUm": 2600, "depthUm": 9000, "heightUm": 9500, "colorHex": "#059669", "label": "X-Axis Potentiometer 10k" },
+        { "shape": "box", "xUm": -4500, "yUm": -12100, "zUm": 0, "widthUm": 9000, "depthUm": 2600, "heightUm": 9500, "colorHex": "#059669", "label": "Y-Axis Potentiometer 10k" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 10500, "diameterUm": 11000, "heightUm": 2500, "colorHex": "#3f3f46", "label": "Gimbal Dome" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 13000, "diameterUm": 4000, "heightUm": 6000, "colorHex": "#52525b", "label": "Stick Shaft" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 18500, "diameterUm": 20000, "heightUm": 6500, "colorHex": "#1f2937", "label": "Thumbstick Cap" }
+      ]
+    }
   }
 }

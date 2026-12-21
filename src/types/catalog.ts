@@ -136,6 +136,12 @@ export interface ModulePhysicalGeometrySpec {
   readonly pcbColorHex?: string;
   /** Optional crop rectangle in module.svg viewBox coordinates mapping the exact PCB edges for 3D texture projection. */
   readonly svgCropRect?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /**
+   * How the breakout sits on the Shield (default 'flat' = parallel on a straight header).
+   * 'upright' = PCB stands perpendicular on a 90° bent header (e.g. HC-SR04): all `pins` share one `yMm` row,
+   * the module faces north (-Y) and `maxHeightMm` = standoff + `heightMm`.
+   */
+  readonly mountStyle?: 'flat' | 'upright';
   /** Exact physical THT header pads in mm relative to module center (0, 0), including NC/mechanical pins. */
   readonly pins?: ReadonlyArray<ModulePhysicalPinSpec>;
   /** Optional physical mounting holes on the breakout PCB in mm relative to module center (0, 0). */

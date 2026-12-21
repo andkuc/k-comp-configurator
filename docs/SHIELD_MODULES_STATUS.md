@@ -2,7 +2,7 @@
 
 Central tracking list for bringing all 50 external catalog modules (`catalog/modules/<id>/`) to exact physical 2D Shield footprints, scale-accurate `module.svg` artwork, and realistic lightweight Three.js 3D models.
 
-> **Progress:** **10 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`) · **29** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
+> **Progress:** **15 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`, `tb6612fng`, `hc-sr04`, `joystick-2axis`, `ad8232`, `as7331`) · **24** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
 > **Step-by-Step Playbook:** See [`docs/howto/model-shield-module-3d.md`](./howto/model-shield-module-3d.md) for the complete 5–10 min workflow, SVG↔3D coordinate formulas, copy-paste JSON template, and automated test registration.
 
 ---
@@ -26,7 +26,7 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 
 ---
 
-## 2. Completed Modules (`10 / 50`)
+## 2. Completed Modules (`15 / 50`)
 
 | Module ID | Name | Bus | PCB Size (mm) | Physical Pins | Mounting Holes | Scale (`px/mm`) | 3D Details | Status |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -40,27 +40,27 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 | `tcs34725` | TCS34725 RGB Color | I²C | `20.5 × 20.5` | `7` (bottom edge incl. `3V3`, 2.54 mm) | 2× M2.5 | `8.0` | White 3528 LED + phosphor, RGBC DFN sensor, 3.3 V LDO, 2× SOT-23 FETs | `done` |
 | `max30102` | MAX30102 Pulse Oximeter | I²C | `15.7 × 20.8` | `7` (left long edge incl. `IRD`/`RD`, 2.54 mm) | 2× M2 | `7.5` | Optical module with LED + photodiode windows, 1.8 V + 3.3 V LDOs | `done` |
 | `hx711` | HX711 Load Cell Amp (large green board) | DIGITAL | `34.0 × 21.0` | `10` (4 MCU right + 6 load-cell left, inset between the holes) | 4× M2.5 (Ø2.8, corners) | `6.5` | HX711 SOP-16 + lead rows, S8550 AVDD transistor, SMD R/C; `socket-on-shield` default | `done` |
+| `tb6612fng` | HW-648 I²C Dual Motor Shield (TB6612FNG) | I²C | `25.6 × 28.0` | `23` (2× 8-pin D1-mini headers 22.86 mm apart + 7-pad motor row `VM`…`S`) | — (held by its headers) | `7.5` | STM32F030 TSSOP-20, TB6612FNG SSOP-24 + lead rows, 3528 tantalum VM cap, I²C pull-ups | `done` |
+| `hc-sr04` | HC-SR04 Ultrasonic | DIGITAL | `45.0 × 20.0` | `4` (bottom edge, 2.54 mm, 90° bent header) | 4× Ø2.0 (corners) | `4.0` | 2× Ø16 × 12 mm aluminum transducers + mesh grilles, HC-49S crystal; `mountStyle: "upright"`: stands on its 90° header in `socket-on-shield` default, transducers face north (`-Y`), max. height 28.5 mm | `done` |
+| `joystick-2axis` | 2-Axis Joystick (KY-023) | ANALOG / DIG | `26.0 × 34.0` | `5` (bottom short edge incl. optional `SW`, 2.54 mm) | 4× M3 (Ø3.2) | `4.8` | PS2-style housing, X/Y potentiometers, gimbal dome, shaft, Ø20 mm thumb cap; `socket-on-shield` default | `done` |
+| `ad8232` | AD8232 ECG Monitor | ANALOG / DIG | `27.94 × 35.56` | `9` (6-pin header left incl. `SDN` + `RL`/`LA`/`RA` electrode pads top) | 4× Ø3.302 (corners) | `5.0` | AD8232 LFCSP-20, 3.5 mm SMD electrode jack, heartbeat LED, 0805 caps; `socket-on-shield` default | `done` |
+| `as7331` | AS7331 UV Sensor | I²C | `13.5 × 16.5` | `5` (bottom edge incl. `REA`, 2.54 mm) | 1× Ø2.0 (center) | `10.0` | AS7331 OLGA16 + UV filter window, 2× SOT-23 (LDO + `340`), pull-ups | `done` |
 
 > **Field check pending:** `vl53l1x`, `max30102` and `hx711` dimensions/hole positions (and the `XSHUT`/`INT` and `GND`…`VCC` header order) come from vendor listings that disagree with each other (`hx711`: 4 corner holes Ø2.8 mm per listing; exact hole and header inset positions estimated). Verify with calipers on the classroom hardware and adjust `physicalMm` + `module.svg` if needed.
+> Batch 3 estimates (same field check): `tb6612fng` (board height 28 mm vs. 34.2 mm, 7-pad motor row incl. `S`), `hc-sr04` (corner holes from a single caliper report, 26 mm transducer spacing and header row position estimated), `joystick-2axis` (20 × 27 mm hole pattern / Ø3.2 and thumbstick mechanism heights estimated; the KY-023 ships with a right-angle header, so Socket mode needs a straight header) and `as7331` (no public drawing found: outline, hole and header position derived from the previous card proportions). `ad8232` follows the SparkFun SEN-12650 Eagle layout (rotated 90° so the header sits left); clones may deviate.
 
 ---
 
-## 3. Pending — Shield-Mountable Breakout PCBs (`29`)
+## 3. Pending — Shield-Mountable Breakout PCBs (`24`)
 
 Suggested rollout order by classroom frequency (high-use I²C/sensor breakouts first):
 
 ### Wave A — High-Use Classroom Sensors & Actuators
-| Module ID | Name | Bus | Elec. Pins | Notes / Typical Form Factor | Status |
-| :--- | :--- | :--- | :---: | :--- | :---: |
-| `tb6612fng` | TB6612FNG (HW-648) | I²C / PWM | 5 | Dual 8-pin motor driver breakout (16 physical pins) | `todo` |
-| `hc-sr04` | HC-SR04 Ultrasonic | DIGITAL | 4 | `45.0 × 20.0 mm` PCB with 2× Ø16 mm aluminum transducers (`cable-breakout` default, socket optional) | `todo` |
-| `joystick-2axis` | 2-Axis Joystick (KY-023) | ANALOG / DIG | 5 | `26.0 × 34.0 mm` PCB with thumbstick dome + 5-pin right-angle header | `todo` |
+All Wave A modules are done (`tb6612fng`, `hc-sr04`, `joystick-2axis`, see the Completed table).
 
 ### Wave B — Specialized I²C / Optical / RF / UART Breakouts
 | Module ID | Name | Bus | Elec. Pins | Notes | Status |
 | :--- | :--- | :--- | :---: | :--- | :---: |
-| `ad8232` | AD8232 ECG Monitor | ANALOG / DIG | 6 | Red SparkFun-style breakout + 3.5 mm audio jack | `todo` |
-| `as7331` | AS7331 UV Sensor | I²C | 4 | Compact UV sensor breakout | `todo` |
 | `as7343` | AS7343 Spectrometer | I²C | 4 | 14-channel spectral breakout | `todo` |
 | `drv2605l` | DRV2605L Haptic Driver | I²C | 5 | Compact breakout + 2-pin motor pads | `todo` |
 | `paj7620u2` | PAJ7620U2 Gesture | I²C | 5 | Purple breakout with IR gesture optics | `todo` |

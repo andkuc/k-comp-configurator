@@ -6,124 +6,110 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    
   </defs>
-  <path d="M 30 14 L 190 14 Q 204 14 204 28 L 204 218 Q 204 228 194 228 L 26 228 Q 16 228 16 218 L 16 44 L 30 28 Z" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2.5"/>
-  <path d="M 62 56 L 84 56 L 84 80 M 140 56 L 140 80 M 80 162 L 80 184 M 110 162 L 110 184 M 140 162 L 140 184" fill="none" stroke="#2563eb" stroke-width="2.5"/>
-  <rect x="58" y="92" width="18" height="14" rx="2" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>
-  <rect x="58" y="92" width="4" height="14" fill="#d97706"/>
-  <rect x="56" y="48" width="11" height="5.5" rx="1" fill="#cbd5e1"/><rect x="58" y="48" width="7" height="5.5" fill="#b45309"/>
-  <rect x="56" y="58" width="11" height="5.5" rx="1" fill="#cbd5e1"/><rect x="58" y="58" width="7" height="5.5" fill="#b45309"/>
-  <rect x="148" y="52" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="150.5" y="52" width="7" height="6" fill="#0f172a"/><text x="154.0" y="56.6" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">472</text>
-  <rect x="148" y="64" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="150.5" y="64" width="7" height="6" fill="#0f172a"/><text x="154.0" y="68.6" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">472</text>
-  <rect x="86.8" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="86.8" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="93.4" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="93.4" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="99.9" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="99.9" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="106.5" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="106.5" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="113.1" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="113.1" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="119.7" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="119.7" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="126.2" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="126.2" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="132.8" y="38" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="132.8" y="76" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="80" y="44.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="138" y="44.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="80" y="53.5" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="138" y="53.5" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="80" y="62.1" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="138" y="62.1" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="80" y="70.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="138" y="70.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="84" y="42" width="54" height="34" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="89" cy="47" r="1.8" fill="#64748b"/>
-  <text x="111.0" y="57.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">STM32F030</text>
-  <text x="111.0" y="66.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">I2C 0x30</text>
-  <text x="116" y="102" fill="#fde047" font-family="monospace" font-size="6.4" font-weight="bold" text-anchor="middle">HW-648 V1 • STBY:I2C</text>
-  <rect x="70.8" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="70.8" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="79.0" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="79.0" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="87.2" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="87.2" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="95.5" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="95.5" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="103.7" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="103.7" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="111.9" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="111.9" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="120.1" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="120.1" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="128.4" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="128.4" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="136.6" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="136.6" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="144.8" y="114" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="144.8" y="160" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="68" y="118" width="82" height="42" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="73" cy="123" r="1.8" fill="#64748b"/>
-  <text x="109.0" y="137.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">TB6612FNG</text>
-  <text x="109.0" y="146.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">DUAL H-BRIDGE</text>
-  <text x="110" y="176" fill="#bfdbfe" font-family="monospace" font-size="6.4" font-weight="bold" text-anchor="middle">ADDR: 0x30 (AD0→0x2F)</text>
-  <g data-pin="RST" class="comp-pad"><circle cx="28.0" cy="36.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="36.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="38.5" fill="#fde047" font-family="monospace" font-size="6.8" font-weight="bold">RST</text>
-  <g><circle cx="28.0" cy="56.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="56.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="58.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold">A0</text>
-  <g><circle cx="28.0" cy="76.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="76.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="78.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold">D0</text>
-  <g><circle cx="28.0" cy="96.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="96.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="98.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold">D5</text>
-  <g><circle cx="28.0" cy="116.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="116.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="118.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold">D6</text>
-  <g><circle cx="28.0" cy="136.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="136.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="138.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold">D7</text>
-  <g><circle cx="28.0" cy="156.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="28.0" cy="156.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="158.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold">D8</text>
-  <g data-pin="3V3" class="comp-pad"><circle cx="28.0" cy="176.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="28.0" cy="176.0" r="2.7" fill="#1e293b"/></g>
-  <text x="37" y="178.5" fill="#fde047" font-family="monospace" font-size="6.8" font-weight="bold">3V3</text>
-  <g><circle cx="192.0" cy="36.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="192.0" cy="36.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="38.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">TX</text>
-  <g><circle cx="192.0" cy="56.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="192.0" cy="56.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="58.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">RX</text>
-  <g data-pin="D1" class="comp-pad"><circle cx="192.0" cy="76.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="192.0" cy="76.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="78.5" fill="#fde047" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">D1</text>
-  <g data-pin="D2" class="comp-pad"><circle cx="192.0" cy="96.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="192.0" cy="96.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="98.5" fill="#fde047" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">D2</text>
-  <g><circle cx="192.0" cy="116.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="192.0" cy="116.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="118.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">D3</text>
-  <g><circle cx="192.0" cy="136.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="192.0" cy="136.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="138.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">D4</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="192.0" cy="156.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="192.0" cy="156.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="158.5" fill="#fde047" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">GND</text>
-  <g><circle cx="192.0" cy="176.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="192.0" cy="176.0" r="2.7" fill="#1e293b"/></g>
-  <text x="183" y="178.5" fill="#93c5fd" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="end">5V</text>
-  <rect x="24" y="198" width="172" height="24" rx="3" fill="#0f172a" stroke="#60a5fa" stroke-width="1"/>
-  <g data-pin="M_VM" class="comp-pad"><circle cx="38.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="38.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="38" y="194" fill="#ef4444" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">VM</text>
-  <g><circle cx="62.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="62.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="62" y="194" fill="#94a3b8" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">GND</text>
-  <g data-pin="M_A1" class="comp-pad"><circle cx="86.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="86.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="86" y="194" fill="#fb923c" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">A1</text>
-  <g data-pin="M_A2" class="comp-pad"><circle cx="110.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="110.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="110" y="194" fill="#fb923c" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">A2</text>
-  <g data-pin="M_B2" class="comp-pad"><circle cx="134.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="134.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="134" y="194" fill="#38bdf8" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">B2</text>
-  <g data-pin="M_B1" class="comp-pad"><circle cx="158.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="158.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="158" y="194" fill="#38bdf8" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">B1</text>
-  <g><circle cx="182.0" cy="210.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="182.0" cy="210.0" r="3.1" fill="#1e293b"/></g>
-  <text x="182" y="194" fill="#94a3b8" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">S</text>
+  <!-- HW-648 I2C dual motor driver shield (D1-mini form factor): 2x 8-pin headers 22.86 mm apart, 7-pad motor row at the bottom edge -->
+  <!-- Exact 7.5 px = 1.00 mm physical board: 25.6 x 28 mm centered at (110, 120) -->
+  <rect x="14" y="15" width="192" height="210" rx="5.25" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2.2"/>
+  <path d="M 190.1 72.38 L 165.5 72.38" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 190.1 91.43 L 165.5 91.43" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 153.5 72.38 L 144.5 72.38 L 144.5 64.5 L 134.38 64.5" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 153.5 91.43 L 144.5 91.43 L 144.5 95.25 L 134.38 95.25 L 134.38 75" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 29.9 34.28 L 75.5 34.28 L 75.5 52.5 L 85.63 52.5" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 52.85 200.1 L 52.85 192 L 60.5 192 L 60.5 186" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 90.95 200.1 L 90.95 151.88" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 110 200.1 L 110 151.88" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 129.05 200.1 L 129.05 151.88" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 148.1 200.1 L 148.1 184.5 L 133.25 184.5 L 133.25 151.88" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- No mounting holes (D1-mini shield form factor, held by its 2x 8-pin headers) -->
+  <!-- STM32F030F4P6 I2C translator, TSSOP-20 (6.5 x 4.4 mm body, 10 leads per side at 0.65 mm pitch) -->
+  <rect x="86.94" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="86.94" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="91.81" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="91.81" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="96.69" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="96.69" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="101.56" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="101.56" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="106.44" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="106.44" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="111.31" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="111.31" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="116.19" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="116.19" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="121.06" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="121.06" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="125.94" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="125.94" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="130.81" y="36" width="2.25" height="7.5" fill="#cbd5e1"/><rect x="130.81" y="76.5" width="2.25" height="7.5" fill="#cbd5e1"/>
+  <rect x="85.63" y="43.5" width="48.75" height="33" rx="1.5" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
+  <circle cx="90.13" cy="72" r="1.5" fill="#64748b"/>
+  <!-- TB6612FNG dual H-bridge, SSOP-24 (7.8 x 5.3 mm body, 12 leads per side at 0.65 mm pitch) -->
+  <rect x="81.88" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="81.88" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="86.75" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="86.75" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="91.63" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="91.63" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="96.5" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="96.5" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="101.38" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="101.38" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="106.25" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="106.25" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="111.13" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="111.13" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="116" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="116" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="120.88" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="120.88" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="125.75" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="125.75" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="130.63" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="130.63" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="135.5" y="97.13" width="2.63" height="7.5" fill="#cbd5e1"/><rect x="135.5" y="144.38" width="2.63" height="7.5" fill="#cbd5e1"/>
+  <rect x="80.75" y="104.63" width="58.5" height="39.75" rx="1.5" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
+  <circle cx="85.25" cy="139.88" r="1.5" fill="#64748b"/>
+  <!-- SMD regulators, transistors & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="55.63" y="165" width="26.25" height="21" rx="1" fill="#f59e0b" stroke="#b45309" stroke-width="0.8"/><rect x="55.63" y="165" width="5.78" height="21" fill="#92400e"/><text x="70.85" y="177.1" fill="#451a03" font-family="monospace" font-size="4.4" text-anchor="middle">106</text>
+  <rect x="141.5" y="172.5" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="144.02" y="172.5" width="6.96" height="6" fill="#b45309"/>
+  <rect x="153.5" y="69.38" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="155.78" y="69.38" width="7.44" height="6" fill="#0f172a"/><text x="159.5" y="73.89" fill="#e2e8f0" font-family="monospace" font-size="4.2" text-anchor="middle">472</text>
+  <rect x="153.5" y="88.43" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="155.78" y="88.43" width="7.44" height="6" fill="#0f172a"/><text x="159.5" y="92.94" fill="#e2e8f0" font-family="monospace" font-size="4.2" text-anchor="middle">472</text>
+  <rect x="66.5" y="57" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="69.02" y="57" width="6.96" height="6" fill="#b45309"/>
+  <text x="110" y="58.88" fill="#e2e8f0" font-family="monospace" font-size="5.6" font-weight="bold" text-anchor="middle">STM32F030</text>
+  <text x="110" y="69.38" fill="#e2e8f0" font-family="monospace" font-size="4.6" text-anchor="middle">I2C 0x30</text>
+  <text x="110" y="122.63" fill="#e2e8f0" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">TB6612FNG</text>
+  <text x="110" y="134.63" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">DUAL H-BRIDGE</text>
+  <text x="110" y="25.88" fill="#fde047" font-family="monospace" font-size="4.8" font-weight="bold" text-anchor="middle">HW-648 MOTOR SHIELD</text>
+  <text x="110" y="162.38" fill="#bfdbfe" font-family="monospace" font-size="4.2" text-anchor="middle">0x30 · AD0→0x2F</text>
+  <!-- Header pads at exact 2.54 mm pitch (19.05 px); pad centers = (cx + xMm * 7.5, cy + yMm * 7.5) -->
+  <g data-pin="RST" class="comp-pad"><rect x="18.65" y="28.65" width="11.25" height="11.25" rx="1.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="24.28" cy="34.28" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="36.56" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">RST</text>
+  <g><circle cx="24.28" cy="53.32" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="24.28" cy="53.32" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="55.6" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">A0</text>
+  <g><circle cx="24.28" cy="72.38" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="24.28" cy="72.38" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="74.66" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">D0</text>
+  <g><circle cx="24.28" cy="91.43" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="24.28" cy="91.43" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="93.71" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">D5</text>
+  <g><circle cx="24.28" cy="110.48" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="24.28" cy="110.48" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="112.76" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">D6</text>
+  <g><circle cx="24.28" cy="129.53" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="24.28" cy="129.53" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="131.81" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">D7</text>
+  <g><circle cx="24.28" cy="148.57" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="24.28" cy="148.57" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="150.85" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">D8</text>
+  <g data-pin="3V3" class="comp-pad"><circle cx="24.28" cy="167.63" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="24.28" cy="167.63" r="3.15" fill="#1e293b"/></g>
+  <text x="32.53" y="169.91" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="start">3V3</text>
+  <g><circle cx="195.73" cy="34.28" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="195.73" cy="34.28" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="36.56" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">TX</text>
+  <g><circle cx="195.73" cy="53.32" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="195.73" cy="53.32" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="55.6" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">RX</text>
+  <g data-pin="D1" class="comp-pad"><circle cx="195.73" cy="72.38" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="195.73" cy="72.38" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="74.66" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">D1</text>
+  <g data-pin="D2" class="comp-pad"><circle cx="195.73" cy="91.43" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="195.73" cy="91.43" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="93.71" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">D2</text>
+  <g><circle cx="195.73" cy="110.48" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="195.73" cy="110.48" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="112.76" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">D3</text>
+  <g><circle cx="195.73" cy="129.53" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="195.73" cy="129.53" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="131.81" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">D4</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="195.73" cy="148.57" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="195.73" cy="148.57" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="150.85" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">GND</text>
+  <g><circle cx="195.73" cy="167.63" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="195.73" cy="167.63" r="3.15" fill="#1e293b"/></g>
+  <text x="187.48" y="169.91" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">5V</text>
+  <g><circle cx="52.85" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="52.85" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="52.85" y="196.73" fill="#fca5a5" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">VM</text>
+  <g><circle cx="71.9" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="71.9" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="71.9" y="196.73" fill="#cbd5e1" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">GND</text>
+  <g><circle cx="90.95" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="90.95" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="90.95" y="196.73" fill="#fdba74" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">A1</text>
+  <g><circle cx="110" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="110" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="110" y="196.73" fill="#fdba74" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">A2</text>
+  <g><circle cx="129.05" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="129.05" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="129.05" y="196.73" fill="#7dd3fc" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">B2</text>
+  <g><circle cx="148.1" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="148.1" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="148.1" y="196.73" fill="#7dd3fc" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">B1</text>
+  <g><circle cx="167.15" cy="205.73" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="167.15" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <text x="167.15" y="196.73" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">S</text>
 </svg>

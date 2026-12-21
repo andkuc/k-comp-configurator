@@ -1,0 +1,196 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Exact Physical Breakout Module Footprints — Flat (Straight Header) & Upright (90° Header) Mounting (100% DOM-Free)
+import {
+  FOOTPRINT_SCHEMA_ID,
+  type Body3dPrimitive,
+  type ComponentDef,
+  type FootprintDef,
+  type FootprintPadDef,
+  type IntUm,
+  type ModulePhysicalGeometrySpec
+} from '../../types';
+import { getCachedFootprintDef, registerDynamicFootprint } from './footprints';
+import { mmToUm } from './model';
+
+/** Distance from the vertical leg row of a 90° pin header to the back face of the upright module PCB (mm). */
+export const UPRIGHT_HEADER_BACK_GAP_MM = 1.27;
+/** Half cross-section of the 90° header plastic body / female socket around the leg row (mm). */
+const UPRIGHT_HEADER_HALF_BODY_MM = 1.25;
+
+/** Upright module geometry in the footprint frame (mm): Z=0 is the Shield top, the module faces north (-Y). */
+export interface UprightModuleLayout {
+  /** Height of the module PCB bottom edge above the Shield top surface. */
+  readonly pcbBottomMm: number;
+  /** Height of the header holes (where the 90° pins bend into the PCB) above the Shield top surface. */
+  readonly pinRowZMm: number;
+  /** Footprint-local Y of the PCB back face (towards the vertical leg row at Y=0). */
+  readonly backFaceYMm: number;
+  /** Footprint-local Y of the PCB front face (component side, facing north = -Y). */
+  readonly frontFaceYMm: number;
+}
+
+/** True when the breakout stands upright on a 90° pin header instead of lying flat on a straight header. */
+export function isUprightModule(phys: ModulePhysicalGeometrySpec | undefined): boolean {
+  return phys?.mountStyle === 'upright';
+}
+
+/**
+ * Upright layout for a given standoff: the PCB bottom edge sits `standoffMm` above the Shield
+ * (8.5 mm female socket, 2.54 mm direct solder), the header row is the first physical pin's `yMm`.
+ */
+export function computeUprightModuleLayout(phys: ModulePhysicalGeometrySpec, standoffMm: number): UprightModuleLayout {
+  const thickMm = phys.thicknessMm || 1.6;
+  const rowYMm = phys.pins?.[0]?.yMm ?? phys.heightMm / 2;
+  return {
+    pcbBottomMm: standoffMm,
+    pinRowZMm: standoffMm + phys.heightMm / 2 - rowYMm,
+    backFaceYMm: -UPRIGHT_HEADER_BACK_GAP_MM,
+    frontFaceYMm: -UPRIGHT_HEADER_BACK_GAP_MM - thickMm
+  };
+}
+
+/**
+ * Maps a module-local top body (X/Y on the module PCB, Z=0 on its top face) onto the upright module
+ * standing on its 90° header (footprint frame, µm, Z=0 on the Shield top). Facing north mirrors module X.
+ */
+export function uprightBodyToFootprintFrame(
+  prim: Body3dPrimitive,
+  phys: ModulePhysicalGeometrySpec,
+  layout: UprightModuleLayout
+): Body3dPrimitive {
+  const midZ = mmToUm(layout.pcbBottomMm + phys.heightMm / 2);
+  const front = mmToUm(layout.frontFaceYMm);
+  const meta = { ...(prim.label ? { label: prim.label } : {}), ...(prim.colorHex ? { colorHex: prim.colorHex } : {}) };
+  if (prim.shape === 'box') {
+    return {
+      shape: 'box',
+      xUm: -(prim.xUm + prim.widthUm),
+      yUm: front - prim.zUm - prim.heightUm,
+      zUm: midZ - (prim.yUm + prim.depthUm),
+      widthUm: prim.widthUm,
+      depthUm: prim.heightUm,
+      heightUm: prim.depthUm,
+      ...meta
+    };
+  }
+  const r = Math.round(prim.diameterUm / 2);
+  const cyl = { shape: 'cylinder' as const, diameterUm: prim.diameterUm, heightUm: prim.heightUm, ...(prim.sides ? { sides: prim.sides } : {}), ...meta };
+  if (prim.axis === 'x') {
+    return { ...cyl, axis: 'x', xUm: -prim.xUm, yUm: front - prim.zUm - r, zUm: midZ - prim.yUm - r };
+  }
+  if (prim.axis === 'y') {
+    // A cylinder lying along the module Y axis stands vertical on the upright module
+    return { ...cyl, axis: 'z', xUm: -prim.xUm, yUm: front - prim.zUm - r, zUm: midZ - prim.yUm - Math.round(prim.heightUm / 2) };
+  }
+  // Default Z-axis bodies (sensor cans, transducers) point horizontally out of the front face (north)
+  return { ...cyl, axis: 'y', xUm: -prim.xUm, yUm: front - prim.zUm - Math.round(prim.heightUm / 2), zUm: midZ - prim.yUm - r };
+}
+
+function primitiveExtentXY(p: Body3dPrimitive): { minX: IntUm; maxX: IntUm; minY: IntUm; maxY: IntUm } {
+  if (p.shape === 'box') return { minX: p.xUm, maxX: p.xUm + p.widthUm, minY: p.yUm, maxY: p.yUm + p.depthUm };
+  const r = Math.round(p.diameterUm / 2);
+  const half = Math.round(p.heightUm / 2);
+  const hx = p.axis === 'x' ? half : r;
+  const hy = p.axis === 'y' ? half : r;
+  return { minX: p.xUm - hx, maxX: p.xUm + hx, minY: p.yUm - hy, maxY: p.yUm + hy };
+}
+
+/**
+ * Exact physical breakout footprint from `shieldBridge.physicalMm` (all physical pads incl. NC pins,
+ * module PCB + top bodies as 3D envelope). Upright modules collapse their header row onto Y=0.
+ */
+export function ensurePhysicalModuleFootprint(
+  def: ComponentDef,
+  phys: ModulePhysicalGeometrySpec,
+  isDirectSolder: boolean
+): FootprintDef {
+  const pins = phys.pins || [];
+  const fpId = `${isDirectSolder ? 'ModSolder' : 'ModSock'}_${def.id}_${pins.length}p`;
+  const cached = getCachedFootprintDef(fpId);
+  if (cached) return cached;
+
+  const upright = isUprightModule(phys);
+  const pads: FootprintPadDef[] = pins.map((p, idx) => ({
+    id: p.id,
+    name: p.id,
+    kind: 'tht',
+    shape: p.pin1 || idx === 0 ? 'rect' : 'circle',
+    xUm: mmToUm(upright ? -p.xMm : p.xMm),
+    yUm: upright ? 0 : mmToUm(p.yMm),
+    widthUm: 1750,
+    heightUm: 1750,
+    drillUm: mmToUm(p.drillMm ?? 1.0),
+    layers: ['F.Cu', 'B.Cu'],
+    ...(p.pin1 || idx === 0 ? { pin1: true } : {}),
+    electricalRole: p.role || (p.id === 'GND' ? 'gnd' : (p.id === 'VCC' || p.id === 'VIN' || p.id === '3V3' ? 'vcc' : 'io'))
+  }));
+
+  const physW = mmToUm(phys.widthMm);
+  const physH = mmToUm(phys.heightMm);
+  const thickUm = mmToUm(phys.thicknessMm ?? 1.6);
+  const standoffMm = isDirectSolder ? 2.54 : (phys.standoffHeightMm ?? 8.5);
+  const x0 = -Math.round(physW / 2);
+  const pcbBody = { label: def.name, colorHex: phys.pcbColorHex || '#0ea5e9' };
+
+  let body3d: Body3dPrimitive[];
+  let silkscreen: FootprintDef['silkscreen'][number][];
+  let envelope: { minX: IntUm; maxX: IntUm; minY: IntUm; maxY: IntUm };
+  if (upright) {
+    const layout = computeUprightModuleLayout(phys, standoffMm);
+    const frontUm = mmToUm(layout.frontFaceYMm);
+    body3d = [
+      { shape: 'box', xUm: x0, yUm: frontUm, zUm: mmToUm(layout.pcbBottomMm), widthUm: physW, depthUm: thickUm, heightUm: physH, ...pcbBody },
+      ...(phys.topBodies3d || []).map((b) => uprightBodyToFootprintFrame(b, phys, layout))
+    ];
+    const ext = body3d.map(primitiveExtentXY);
+    const halfBodyUm = mmToUm(UPRIGHT_HEADER_HALF_BODY_MM);
+    envelope = {
+      minX: Math.min(x0, ...ext.map((e) => e.minX)),
+      maxX: Math.max(x0 + physW, ...ext.map((e) => e.maxX)),
+      minY: Math.min(...ext.map((e) => e.minY)),
+      maxY: halfBodyUm
+    };
+    silkscreen = [
+      { kind: 'rect', xUm: x0, yUm: frontUm, widthUm: physW, heightUm: thickUm },
+      { kind: 'rect', xUm: envelope.minX, yUm: envelope.minY, widthUm: envelope.maxX - envelope.minX, heightUm: envelope.maxY - envelope.minY }
+    ];
+  } else {
+    const y0 = -Math.round(physH / 2);
+    const pcbTopZ = mmToUm(standoffMm) + thickUm;
+    body3d = [
+      { shape: 'box', xUm: x0, yUm: y0, zUm: mmToUm(standoffMm), widthUm: physW, depthUm: physH, heightUm: thickUm, ...pcbBody },
+      ...(phys.topBodies3d || []).map((b) => ({ ...b, zUm: pcbTopZ + b.zUm }))
+    ];
+    envelope = { minX: x0, maxX: x0 + physW, minY: y0, maxY: y0 + physH };
+    silkscreen = [
+      { kind: 'rect', xUm: x0, yUm: y0, widthUm: physW, heightUm: physH },
+      ...(phys.mountingHoles || []).map((mh) => ({
+        kind: 'circle' as const,
+        cxUm: mmToUm(mh.xMm),
+        cyUm: mmToUm(mh.yMm),
+        rUm: Math.round(mmToUm(mh.drillMm) / 2)
+      }))
+    ];
+  }
+
+  return registerDynamicFootprint({
+    schema: FOOTPRINT_SCHEMA_ID,
+    id: fpId,
+    name: `${def.name} ${isDirectSolder ? 'Direct Solder' : 'Socket'} (${pins.length}p${upright ? ', upright 90° header' : ''})`,
+    category: 'connector',
+    mountType: 'tht',
+    refPrefix: 'M',
+    pads,
+    courtyardUm: {
+      xUm: envelope.minX - 400,
+      yUm: envelope.minY - 400,
+      widthUm: envelope.maxX - envelope.minX + 800,
+      heightUm: envelope.maxY - envelope.minY + 800
+    },
+    silkscreen,
+    electrical: { modelKind: 'connector', defaultValueLabel: def.name },
+    body3d,
+    ...(def.shieldBridge?.enclosureFeatures ? { enclosureFeatures: def.shieldBridge.enclosureFeatures } : {})
+  });
+}

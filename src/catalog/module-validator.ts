@@ -135,6 +135,14 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
         ) {
           errors.push('shieldBridge.physicalMm: positive widthMm, heightMm, thicknessMm, maxHeightMm required');
         }
+        if (isRecord(pm) && pm.mountStyle !== undefined) {
+          if (pm.mountStyle !== 'flat' && pm.mountStyle !== 'upright') {
+            errors.push('shieldBridge.physicalMm.mountStyle: must be flat | upright');
+          } else if (pm.mountStyle === 'upright') {
+            const rows = new Set((Array.isArray(pm.pins) ? pm.pins : []).map((p) => (isRecord(p) ? p.yMm : undefined)));
+            if (rows.size !== 1) errors.push('shieldBridge.physicalMm.mountStyle: upright modules need one 90° header row (all pins share yMm)');
+          }
+        }
       }
     }
   }

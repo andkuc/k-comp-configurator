@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Realistic Procedural Three.js 3D Breakout Module Builder (Female Headers, Textured Extruded Module PCB, M2 Holes & SMD Chips)
 import * as THREE from 'three';
-import type { ComponentDef, FootprintDef, PlacedShieldPart } from '../../../../types';
+import type { ComponentDef, FootprintDef, ModulePhysicalGeometrySpec, PlacedShieldPart } from '../../../../types';
+import { computeUprightModuleLayout, isUprightModule, uprightBodyToFootprintFrame } from '../../../../core/shield';
 import { buildPrimitiveMesh } from './component-meshes';
 
 function buildRoundedBoardShape(
@@ -31,6 +32,68 @@ function buildRoundedBoardShape(
     s.holes.push(hole);
   }
   return s;
+}
+
+/**
+ * Extruded module PCB in its own frame (X = module X, Y = -module Y, Z = 0..thickness with the textured
+ * component side at Z = thickness) with real mounting holes and planar UV mapping for the module.svg texture.
+ */
+function buildModulePcbMesh(phys: ModulePhysicalGeometrySpec, thickMm: number, moduleTex: THREE.Texture | null): THREE.Mesh {
+  const widthMm = phys.widthMm;
+  const heightMm = phys.heightMm;
+  const pcbColor = phys.pcbColorHex ? new THREE.Color(phys.pcbColorHex).getHex() : 0x1d4ed8;
+  const shape = buildRoundedBoardShape(widthMm, heightMm, 0.7, phys.mountingHoles || []);
+  const geom = new THREE.ExtrudeGeometry(shape, { depth: thickMm, bevelEnabled: false, curveSegments: 12 });
+  const pos = geom.attributes.position;
+  const uv = geom.attributes.uv;
+  const vCount = pos.count;
+  for (let i = 0; i < vCount; i++) {
+    const sx = pos.getX(i);
+    const sy = pos.getY(i);
+    const u = (sx + widthMm / 2) / widthMm;
+    const v = 1 - (-sy + heightMm / 2) / heightMm;
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+
+  geom.clearGroups();
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const norm = new THREE.Vector3();
+  let runStart = 0;
+  let runMat = -1;
+  for (let i = 0; i < vCount; i += 3) {
+    vA.fromBufferAttribute(pos, i);
+    vB.fromBufferAttribute(pos, i + 1);
+    vC.fromBufferAttribute(pos, i + 2);
+    e1.subVectors(vB, vA);
+    e2.subVectors(vC, vA);
+    norm.crossVectors(e1, e2).normalize();
+    const matIdx = norm.z > 0.5 ? 0 : norm.z < -0.5 ? 1 : 2;
+    if (matIdx !== runMat) {
+      if (runMat !== -1) geom.addGroup(runStart, i - runStart, runMat);
+      runStart = i;
+      runMat = matIdx;
+    }
+  }
+  if (runMat !== -1) geom.addGroup(runStart, vCount - runStart, runMat);
+
+  const topMat = new THREE.MeshStandardMaterial({
+    color: moduleTex ? 0xffffff : pcbColor,
+    ...(moduleTex ? { map: moduleTex } : {}),
+    roughness: 0.42,
+    metalness: 0.08
+  });
+  const botMat = new THREE.MeshStandardMaterial({ color: pcbColor, roughness: 0.5, metalness: 0.06 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xb8a376, roughness: 0.78, metalness: 0.02 });
+
+  const pcbMesh = new THREE.Mesh(geom, [topMat, botMat, edgeMat]);
+  pcbMesh.castShadow = true;
+  pcbMesh.receiveShadow = true;
+  return pcbMesh;
 }
 
 const WIRE_PALETTE = [0x3b82f6, 0xa855f7, 0x06b6d4, 0xf97316, 0xec4899, 0x84cc16];
@@ -157,6 +220,81 @@ function buildCableBreakout3D(
 }
 
 /**
+ * Upright breakout (e.g. HC-SR04) standing on a 90° bent pin header and facing north (-Z):
+ * 1) Female socket strip (or the header plastic itself when soldered directly) under the single pad row,
+ * 2) 90° gold pins: vertical legs into the Shield, horizontal legs through the vertical module PCB,
+ * 3) Vertical textured module PCB with its component side (and all top bodies) facing north.
+ */
+function buildUprightModule3D(
+  group: THREE.Group,
+  fp: FootprintDef,
+  phys: ModulePhysicalGeometrySpec,
+  moduleTex: THREE.Texture | null,
+  standoffMm: number,
+  thickMm: number,
+  isDirectSolder: boolean,
+  darkMat: THREE.MeshStandardMaterial,
+  goldMat: THREE.MeshStandardMaterial,
+  solderMat: THREE.MeshStandardMaterial,
+  isColliding: boolean
+): THREE.Group {
+  const layout = computeUprightModuleLayout(phys, standoffMm);
+  const socketH = isDirectSolder ? 0 : Math.max(2.0, standoffMm - 1.2);
+  const legTopY = layout.pinRowZMm + 0.32;
+  const legBottomY = -0.8;
+  const tailStartZ = 0.32;
+  const tailEndZ = layout.frontFaceYMm - 0.6;
+
+  const socketGeom = socketH > 0 ? new THREE.BoxGeometry(2.5, socketH, 2.5) : null;
+  const legGeom = new THREE.BoxGeometry(0.64, legTopY - legBottomY, 0.64);
+  const tailGeom = new THREE.BoxGeometry(0.64, 0.64, tailStartZ - tailEndZ);
+  const filletGeom = new THREE.CylinderGeometry(0.42, 0.85, 0.8, 10);
+  const xs = fp.pads.map((pad) => pad.xUm / 1000);
+  for (const lx of xs) {
+    if (socketGeom) {
+      const socket = new THREE.Mesh(socketGeom, darkMat);
+      socket.position.set(lx, socketH / 2, 0);
+      socket.castShadow = true;
+      group.add(socket);
+    }
+    const leg = new THREE.Mesh(legGeom, goldMat);
+    leg.position.set(lx, (legTopY + legBottomY) / 2, 0);
+    group.add(leg);
+    const tail = new THREE.Mesh(tailGeom, goldMat);
+    tail.position.set(lx, layout.pinRowZMm, (tailStartZ + tailEndZ) / 2);
+    group.add(tail);
+    const fillet = new THREE.Mesh(filletGeom, solderMat);
+    fillet.rotation.x = -Math.PI / 2;
+    fillet.position.set(lx, layout.pinRowZMm, layout.frontFaceYMm - 0.4);
+    group.add(fillet);
+  }
+
+  // 90° header plastic bar behind the module PCB, resting on the socket strip (or directly on the Shield)
+  if (xs.length > 0) {
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 2.54, 2.5, 2.5), darkMat);
+    bar.position.set((minX + maxX) / 2, socketH + 1.25, 0);
+    bar.castShadow = true;
+    group.add(bar);
+  }
+
+  // Vertical module PCB: rotated 180° about Y so its textured component side faces north (-Z)
+  const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
+  pcbMesh.rotation.y = Math.PI;
+  pcbMesh.position.set(0, layout.pcbBottomMm + phys.heightMm / 2, layout.backFaceYMm);
+  group.add(pcbMesh);
+
+  for (const prim of phys.topBodies3d || []) {
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(prim.colorHex || '#1e293b'), roughness: 0.42, metalness: 0.18 });
+    group.add(buildPrimitiveMesh(uprightBodyToFootprintFrame(prim, phys, layout), mat));
+  }
+
+  if (isColliding) addCollisionCage(group);
+  return group;
+}
+
+/**
  * Builds a physically accurate 3D plugged-in breakout module (e.g. GY-BMI160) on the Shield PCB:
  * 1) Female 2.54 mm socket strips + mating gold pins directly under every physical pad,
  * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture,
@@ -229,12 +367,12 @@ export function buildSyncedModule3D(
 
   const phys = def.shieldBridge.physicalMm;
   const isDirectSolder = part.moduleBridgeMode === 'solder-on-shield';
-  const widthMm = phys.widthMm;
-  const heightMm = phys.heightMm;
   const thickMm = Math.max(0.8, phys.thicknessMm || 1.6);
   // Direct solder uses a low-profile 2.54 mm male pin-header plastic spacer (no female socket!)
   const standoffMm = isDirectSolder ? 2.54 : Math.max(2.5, phys.standoffHeightMm ?? 8.5);
-  const pcbColor = phys.pcbColorHex ? new THREE.Color(phys.pcbColorHex).getHex() : 0x1d4ed8;
+  if (isUprightModule(phys)) {
+    return buildUprightModule3D(group, fp, phys, moduleTex, standoffMm, thickMm, isDirectSolder, darkMat, goldMat, solderMat, isColliding);
+  }
 
   // 1. Socket strip (female header) OR low-profile 2.54 mm male pin-header spacer + through-hole gold pins & solder fillets
   const spacerH = isDirectSolder ? 2.5 : Math.max(2.0, standoffMm - 1.2);
@@ -263,59 +401,9 @@ export function buildSyncedModule3D(
   }
 
   // 2. Extruded breakout PCB with real mounting holes & planar UV mapping for module.svg texture
-  const shape = buildRoundedBoardShape(widthMm, heightMm, 0.7, phys.mountingHoles || []);
-  const geom = new THREE.ExtrudeGeometry(shape, { depth: thickMm, bevelEnabled: false, curveSegments: 12 });
-  const pos = geom.attributes.position;
-  const uv = geom.attributes.uv;
-  const vCount = pos.count;
-  for (let i = 0; i < vCount; i++) {
-    const sx = pos.getX(i);
-    const sy = pos.getY(i);
-    const u = (sx + widthMm / 2) / widthMm;
-    const v = 1 - (-sy + heightMm / 2) / heightMm;
-    uv.setXY(i, u, v);
-  }
-  uv.needsUpdate = true;
-
-  geom.clearGroups();
-  const vA = new THREE.Vector3();
-  const vB = new THREE.Vector3();
-  const vC = new THREE.Vector3();
-  const e1 = new THREE.Vector3();
-  const e2 = new THREE.Vector3();
-  const norm = new THREE.Vector3();
-  let runStart = 0;
-  let runMat = -1;
-  for (let i = 0; i < vCount; i += 3) {
-    vA.fromBufferAttribute(pos, i);
-    vB.fromBufferAttribute(pos, i + 1);
-    vC.fromBufferAttribute(pos, i + 2);
-    e1.subVectors(vB, vA);
-    e2.subVectors(vC, vA);
-    norm.crossVectors(e1, e2).normalize();
-    const matIdx = norm.z > 0.5 ? 0 : norm.z < -0.5 ? 1 : 2;
-    if (matIdx !== runMat) {
-      if (runMat !== -1) geom.addGroup(runStart, i - runStart, runMat);
-      runStart = i;
-      runMat = matIdx;
-    }
-  }
-  if (runMat !== -1) geom.addGroup(runStart, vCount - runStart, runMat);
-
-  const topMat = new THREE.MeshStandardMaterial({
-    color: moduleTex ? 0xffffff : pcbColor,
-    ...(moduleTex ? { map: moduleTex } : {}),
-    roughness: 0.42,
-    metalness: 0.08
-  });
-  const botMat = new THREE.MeshStandardMaterial({ color: pcbColor, roughness: 0.5, metalness: 0.06 });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xb8a376, roughness: 0.78, metalness: 0.02 });
-
-  const pcbMesh = new THREE.Mesh(geom, [topMat, botMat, edgeMat]);
+  const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
   pcbMesh.rotation.x = -Math.PI / 2;
   pcbMesh.position.y = standoffMm;
-  pcbMesh.castShadow = true;
-  pcbMesh.receiveShadow = true;
   group.add(pcbMesh);
 
   // 3. Lightweight 3D SMD bodies sitting on top of the module PCB

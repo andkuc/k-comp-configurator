@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Tests for Lazy Three.js 3D PCB Mesh Builders & Graceful WebGL Fallback
 import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
+import { CATALOG, validateModuleJson } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import {
   applyHandleDragToRectUm,
@@ -221,7 +223,23 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       { id: 'tcs34725', expectedPads: 7, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', LED: 'D8' } },
       { id: 'max30102', expectedPads: 7, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', INT: 'D2' } },
       // HX711: 4-pin MCU header + 6-pin load-cell header (E+/E-/A-/A+/B-/B+) -> 10 physical pads in socket mode
-      { id: 'hx711', expectedPads: 10, pinMap: { VCC: '5V', GND: 'GND', DT: 'D2', SCK: 'D8' } }
+      { id: 'hx711', expectedPads: 10, pinMap: { VCC: '5V', GND: 'GND', DT: 'D2', SCK: 'D8' } },
+      // HW-648 motor shield: 2x 8-pin D1-mini headers + 7-pad motor row (VM/GND/A1/A2/B2/B1/S) -> 23 physical pads
+      {
+        id: 'tb6612fng',
+        expectedPads: 23,
+        pinMap: { '3V3': 'PWR_3V3', RST: 'PWR_RESET', GND: 'GND', D1: 'A5', D2: 'A4' }
+      },
+      // DIGITAL / ANALOG breakouts forced to socket-on-shield (HC-SR04 stands upright on its 90° header)
+      { id: 'hc-sr04', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', TRIG: 'D10', ECHO: 'D11' } },
+      { id: 'joystick-2axis', expectedPads: 5, pinMap: { GND: 'GND', VCC: '5V', VRX: 'A0', VRY: 'A1', SW: 'D2' } },
+      // AD8232 (SparkFun SEN-12650 layout): 6-pin header + RL/LA/RA electrode pads -> 9 physical pads
+      {
+        id: 'ad8232',
+        expectedPads: 9,
+        pinMap: { '3V3': 'PWR_3V3', GND: 'GND', OUTPUT: 'A3', 'LO+': 'D7', 'LO-': 'D6' }
+      },
+      { id: 'as7331', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } }
     ];
 
     for (const tc of cases) {
@@ -251,9 +269,11 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         expect(Math.abs(anchorY - expectedSvgY), `${tc.id}.${p.id} Y alignment`).toBeLessThan(0.15);
       }
 
-      // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope)
+      // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope);
+      //     upright modules stand on their bottom edge, so their PCB height sets the envelope instead
       const tallestUm = Math.max(0, ...(pm!.topBodies3d || []).map((b) => b.zUm + b.heightUm));
-      const minMaxHeightMm = (pm!.standoffHeightMm ?? 8.5) + pm!.thicknessMm + tallestUm / 1000;
+      const minMaxHeightMm =
+        (pm!.standoffHeightMm ?? 8.5) + (pm!.mountStyle === 'upright' ? pm!.heightMm : pm!.thicknessMm + tallestUm / 1000);
       expect(pm!.maxHeightMm, `${tc.id} maxHeightMm covers tallest top body`).toBeGreaterThanOrEqual(minMaxHeightMm - 0.01);
 
       // 3. Shield sync emits exact footprint pad count and builds valid 3D meshes in both Socket & Direct Solder modes
@@ -296,6 +316,87 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       expect(sockBox.max.y).toBeGreaterThan(23.5);
       expect(sockBox.max.y - solderBox.max.y).toBeCloseTo(5.96, 1);
     }
+  });
+
+  it('mounts HC-SR04 upright on a 90° pin header facing north (one pad row, vertical PCB, horizontal transducers, rotated IR axes)', () => {
+    const board = BOARDS['kcomp-v2'];
+    const def = CATALOG.components.find((c) => c.id === 'hc-sr04')!;
+    const pm = def.shieldBridge!.physicalMm!;
+    expect(pm.mountStyle).toBe('upright');
+    expect(pm.maxHeightMm).toBeCloseTo((pm.standoffHeightMm ?? 8.5) + pm.heightMm, 2);
+
+    const synced = syncHardwareAndCircuitToShield({
+      board,
+      catalog: CATALOG,
+      activeModules: [
+        {
+          instanceId: 'inst_us_upright',
+          compId: 'hc-sr04',
+          i2cHeader: 'H1',
+          pinMap: { VCC: '5V', GND: 'GND', TRIG: 'D10', ECHO: 'D11' },
+          customPos: null,
+          rotation: 0
+        }
+      ],
+      circuit: null
+    });
+    const modPart = { ...synced.doc.parts.find((p) => p.sourceModuleCompId === 'hc-sr04')!, rotationDeg: 0 };
+    expect(modPart.moduleBridgeMode).toBe('socket-on-shield');
+    const fp = getFootprintDef(modPart.footprintId)!;
+
+    // 1. One pad row on Y=0, mirrored in X because the component side faces north (-Y); no hole circles
+    expect(fp.pads.map((p) => [p.id, p.xUm, p.yUm])).toEqual([
+      ['VCC', 3810, 0],
+      ['TRIG', 1270, 0],
+      ['ECHO', -1270, 0],
+      ['GND', -3810, 0]
+    ]);
+    expect(fp.pads[0].pin1).toBe(true);
+    expect(fp.silkscreen.some((s) => s.kind === 'circle')).toBe(false);
+
+    // 2. Footprint envelope: vertical 45 x 20 mm PCB on the 8.5 mm socket, transducers (+ grilles) pointing north
+    expect(fp.body3d[0]).toMatchObject({ shape: 'box', xUm: -22500, yUm: -2870, zUm: 8500, widthUm: 45000, depthUm: 1600, heightUm: 20000 });
+    const transducers = fp.body3d.filter((b) => b.shape === 'cylinder' && b.diameterUm === 16000);
+    expect(transducers).toHaveLength(2);
+    for (const t of transducers) expect(t).toMatchObject({ axis: 'y', yUm: -8870, zUm: 11000 });
+    expect(fp.courtyardUm).toEqual({ xUm: -22900, yUm: -15370, widthUm: 45800, heightUm: 14970 + 1250 + 800 });
+
+    // 3. Three.js: textured PCB stands vertical (1.6 mm deep), max height = Shield top + standoff + PCB height
+    const grp = buildSyncedModule3D(modPart, fp, def, null, 12.6, 11.0, 40, 40, false);
+    grp.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(grp);
+    expect(box.max.y).toBeCloseTo(12.6 + 28.5, 2);
+    // North: 0.1 mm grille centered 14.92 mm out, drawn with the 0.4 mm mesh minimum; south: 90° header bar (+1.25 mm)
+    expect(box.max.z - box.min.z).toBeCloseTo(14.92 + 0.2 + 1.25, 2);
+    expect(box.max.x - box.min.x).toBeCloseTo(45, 2);
+    const pcbMesh = grp.children.find((c) => c instanceof THREE.Mesh && c.geometry instanceof THREE.ExtrudeGeometry)!;
+    const pcbBox = new THREE.Box3().setFromObject(pcbMesh);
+    expect(pcbBox.max.z - pcbBox.min.z).toBeCloseTo(1.6, 2);
+    expect(pcbBox.min.y).toBeCloseTo(12.6 + 8.5, 2);
+    expect(pcbBox.max.y).toBeCloseTo(12.6 + 28.5, 2);
+    expect(pcbBox.max.z).toBeCloseTo(modPart.yUm / 1000 - 40 - 1.27, 2);
+
+    // 4. Assembly IR: a 90° part rotation turns the north-facing transducer axis into X
+    const rotatedDoc = {
+      ...synced.doc,
+      parts: synced.doc.parts.map((p) => (p.id === modPart.id ? { ...p, rotationDeg: 90 } : p))
+    };
+    const asm = buildMechanicalAssemblyIR(board, rotatedDoc);
+    const body = asm.bodies.find((b) => b.id === modPart.id)!;
+    const rotatedTransducers = body.primitives.filter((p) => p.shape === 'cylinder' && p.diameterUm === 16000);
+    expect(rotatedTransducers.map((p) => (p.shape === 'cylinder' ? p.axis : null))).toEqual(['x', 'x']);
+    // Local Y envelope (grille front -14.97 mm .. PCB back face -1.27 mm) now spans world X
+    expect(body.aabbUm.maxX - body.aabbUm.minX).toBe(14970 - 1270);
+
+    // 5. Validator: an upright module needs exactly one 90° header row and a known mount style
+    const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'catalog/modules/hc-sr04/module.json'), 'utf-8')) as {
+      shieldBridge: { physicalMm: { mountStyle: string; pins: Array<{ yMm: number }> } };
+    };
+    expect(validateModuleJson(raw, 'hc-sr04').errors).toEqual([]);
+    raw.shieldBridge.physicalMm.pins[1].yMm = 6.06;
+    expect(validateModuleJson(raw, 'hc-sr04').errors.join(' ')).toContain('one 90° header row');
+    raw.shieldBridge.physicalMm.mountStyle = 'sideways';
+    expect(validateModuleJson(raw, 'hc-sr04').errors.join(' ')).toContain('must be flat | upright');
   });
 
   it('builds centered cable-breakout footprint in physical pin order with 14 mm clearance & 3D Dupont cable harness', () => {

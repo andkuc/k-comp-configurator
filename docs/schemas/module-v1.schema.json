@@ -191,6 +191,7 @@
             "maxHeightMm": { "type": "number", "exclusiveMinimum": 0 },
             "standoffHeightMm": { "type": "number", "minimum": 0 },
             "pcbColorHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+            "mountStyle": { "enum": ["flat", "upright"] },
             "svgCropRect": {
               "type": "object",
               "additionalProperties": false,

@@ -116,7 +116,12 @@ function transformPartPrimitiveToWorld(
   }
 
   const center = transformLocalToWorldUm(prim.xUm, prim.yUm, part);
-  const zUm = part.side === 'top' ? shieldZTopUm + prim.zUm : shieldZBottomUm - prim.zUm - prim.heightUm;
+  const localAxis = prim.axis || 'z';
+  // Horizontal cylinders span their diameter in Z; a quarter-turn part rotation swaps their X/Y lying axis
+  const zSpanUm = localAxis === 'z' ? prim.heightUm : prim.diameterUm;
+  const quarterTurns = ((Math.round(part.rotationDeg / 90) % 4) + 4) % 4;
+  const axis = localAxis !== 'z' && quarterTurns % 2 === 1 ? (localAxis === 'x' ? 'y' : 'x') : localAxis;
+  const zUm = part.side === 'top' ? shieldZTopUm + prim.zUm : shieldZBottomUm - prim.zUm - zSpanUm;
   return {
     shape: 'cylinder',
     xUm: center.xUm,
@@ -124,7 +129,7 @@ function transformPartPrimitiveToWorld(
     zUm,
     diameterUm: prim.diameterUm,
     heightUm: prim.heightUm,
-    axis: prim.axis || 'z',
+    axis,
     ...(prim.sides ? { sides: prim.sides } : {}),
     ...(prim.label ? { label: prim.label } : {}),
     ...(prim.colorHex ? { colorHex: prim.colorHex } : {})

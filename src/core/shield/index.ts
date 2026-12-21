@@ -34,6 +34,7 @@ export * from './assembly-ir';
 export * from './patterns/e24';
 export * from './patterns/defs';
 export * from './breadboard-bridge';
+export * from './module-footprint';
 export * from './routing/geom';
 export * from './routing/connectivity';
 export * from './routing/router45';

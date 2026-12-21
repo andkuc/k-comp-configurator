@@ -20,6 +20,7 @@ import {
   allocateNextRefDes,
   buildCableBreakoutFootprint,
   createShieldFromBoard,
+  ensurePhysicalModuleFootprint,
   getCachedFootprintDef,
   getFootprintDef,
   getOutlineBoundsUm,
@@ -101,75 +102,8 @@ function ensureSyncedModuleFootprint(
     if (existing) return existing;
   }
 
-  // Exact physical breakout footprint when module.json defines real physical pin coordinates (e.g. GY-BMI160)
-  if (phys?.pins && phys.pins.length > 0) {
-    const fpId = `${idPrefix}_${def.id}_${phys.pins.length}p`;
-    const cached = getCachedFootprintDef(fpId);
-    if (cached) return cached;
-
-    const pads: FootprintPadDef[] = phys.pins.map((p, idx) => ({
-      id: p.id,
-      name: p.id,
-      kind: 'tht',
-      shape: p.pin1 || idx === 0 ? 'rect' : 'circle',
-      xUm: mmToUm(p.xMm),
-      yUm: mmToUm(p.yMm),
-      widthUm: 1750,
-      heightUm: 1750,
-      drillUm: mmToUm(p.drillMm ?? 1.0),
-      layers: ['F.Cu', 'B.Cu'],
-      ...(p.pin1 || idx === 0 ? { pin1: true } : {}),
-      electricalRole: p.role || (p.id === 'GND' ? 'gnd' : (p.id === 'VCC' || p.id === 'VIN' || p.id === '3V3' ? 'vcc' : 'io'))
-    }));
-
-    const physW = mmToUm(phys.widthMm);
-    const physH = mmToUm(phys.heightMm);
-    const x0 = -Math.round(physW / 2);
-    const y0 = -Math.round(physH / 2);
-    const standoffUm = isDirectSolder ? 2540 : mmToUm(phys.standoffHeightMm ?? 8.5);
-    const thickUm = mmToUm(phys.thicknessMm ?? 1.6);
-    const pcbTopZ = standoffUm + thickUm;
-
-    const silkscreen: Array<FootprintDef['silkscreen'][number]> = [
-      { kind: 'rect', xUm: x0, yUm: y0, widthUm: physW, heightUm: physH },
-      ...(phys.mountingHoles || []).map((mh) => ({
-        kind: 'circle' as const,
-        cxUm: mmToUm(mh.xMm),
-        cyUm: mmToUm(mh.yMm),
-        rUm: Math.round(mmToUm(mh.drillMm) / 2)
-      }))
-    ];
-
-    const body3d = [
-      {
-        shape: 'box' as const,
-        xUm: x0,
-        yUm: y0,
-        zUm: standoffUm,
-        widthUm: physW,
-        depthUm: physH,
-        heightUm: thickUm,
-        label: def.name,
-        colorHex: phys.pcbColorHex || '#0ea5e9'
-      },
-      ...(phys.topBodies3d || []).map((b) => ({ ...b, zUm: pcbTopZ + b.zUm }))
-    ];
-
-    return registerDynamicFootprint({
-      schema: FOOTPRINT_SCHEMA_ID,
-      id: fpId,
-      name: `${def.name} ${isDirectSolder ? 'Direct Solder' : 'Socket'} (${phys.pins.length}p)`,
-      category: 'connector',
-      mountType: 'tht',
-      refPrefix: 'M',
-      pads,
-      courtyardUm: { xUm: x0 - 400, yUm: y0 - 400, widthUm: physW + 800, heightUm: physH + 800 },
-      silkscreen,
-      electrical: { modelKind: 'connector', defaultValueLabel: def.name },
-      body3d,
-      ...(bridge?.enclosureFeatures ? { enclosureFeatures: bridge.enclosureFeatures } : {})
-    });
-  }
+  // Exact physical breakout footprint when module.json defines real physical pin coordinates (flat or upright)
+  if (phys?.pins && phys.pins.length > 0) return ensurePhysicalModuleFootprint(def, phys, isDirectSolder);
 
   const fpId = `${idPrefix}_${def.id}_${pinNames.length}p`;
   const cached = getCachedFootprintDef(fpId);

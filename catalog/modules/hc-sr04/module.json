@@ -75,20 +75,20 @@
   ],
   "pinAnchors": {
     "VCC": [
-      62,
-      122
+      82.76,
+      107.4
     ],
     "TRIG": [
-      86,
-      122
+      92.92,
+      107.4
     ],
     "ECHO": [
-      110,
-      122
+      103.08,
+      107.4
     ],
     "GND": [
-      134,
-      122
+      113.24,
+      107.4
     ]
   },
   "code": {
@@ -127,12 +127,35 @@
     ]
   },
   "shieldBridge": {
-    "defaultMode": "cable-breakout",
+    "defaultMode": "socket-on-shield",
     "physicalMm": {
       "widthMm": 45,
       "heightMm": 20,
       "thicknessMm": 1.6,
-      "maxHeightMm": 15.5
+      "maxHeightMm": 28.5,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "mountStyle": "upright",
+      "svgCropRect": { "x": 8, "y": 33, "w": 180, "h": 80 },
+      "pins": [
+        { "id": "VCC", "xMm": -3.81, "yMm": 8.6, "pin1": true, "role": "vcc" },
+        { "id": "TRIG", "xMm": -1.27, "yMm": 8.6, "role": "io" },
+        { "id": "ECHO", "xMm": 1.27, "yMm": 8.6, "role": "io" },
+        { "id": "GND", "xMm": 3.81, "yMm": 8.6, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": -21, "yMm": -8.5, "drillMm": 2 },
+        { "xMm": 21, "yMm": -8.5, "drillMm": 2 },
+        { "xMm": -21, "yMm": 8.5, "drillMm": 2 },
+        { "xMm": 21, "yMm": 8.5, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": -13000, "yUm": -500, "zUm": 0, "diameterUm": 16000, "heightUm": 12000, "colorHex": "#cbd5e1", "label": "HC-SR04 Transducer T (Transmitter)" },
+        { "shape": "cylinder", "xUm": 13000, "yUm": -500, "zUm": 0, "diameterUm": 16000, "heightUm": 12000, "colorHex": "#cbd5e1", "label": "HC-SR04 Transducer R (Receiver)" },
+        { "shape": "cylinder", "xUm": -13000, "yUm": -500, "zUm": 12000, "diameterUm": 12500, "heightUm": 100, "colorHex": "#334155", "label": "Transmitter Mesh Grille" },
+        { "shape": "cylinder", "xUm": 13000, "yUm": -500, "zUm": 12000, "diameterUm": 12500, "heightUm": 100, "colorHex": "#334155", "label": "Receiver Mesh Grille" },
+        { "shape": "box", "xUm": -5000, "yUm": -8600, "zUm": 0, "widthUm": 10000, "depthUm": 4000, "heightUm": 3500, "colorHex": "#e2e8f0", "label": "4 MHz Crystal (HC-49S)" }
+      ]
     },
     "enclosureFeatures": [
       {
@@ -140,10 +163,10 @@
         "kind": "sensor-exposure",
         "accessFace": "north",
         "xUm": -21000,
-        "yUm": -9000,
-        "zUm": 0,
+        "yUm": -14970,
+        "zUm": 11000,
         "widthUm": 42000,
-        "heightUm": 18000,
+        "heightUm": 16000,
         "clearanceUm": 800,
         "label": "HC-SR04"
       }
