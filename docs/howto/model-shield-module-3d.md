@@ -2,7 +2,7 @@
 
 Use this playbook to upgrade any external breakout module under `catalog/modules/<id>/` to an exact physical 2D Shield footprint, scale-accurate `module.svg` artwork, and a realistic, lightweight Three.js 3D model (with automatic support for **Socket**, **Direct Solder**, and **Cable Breakout** modes — **zero Shield core or 3D viewer code edits required**).
 
-> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`) and the prioritized backlog of remaining modules.
+> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `10 / 50`) and the prioritized backlog of remaining modules.
 
 ---
 
@@ -34,7 +34,8 @@ Measure a physical board (or check its mechanical drawing) using a **board-cente
 > **Golden Rule (Zero Pin Drift):** If `module.svg` is stretched differently in X and Y, or pads are placed by hand instead of exact `2.54 mm × scale`, the 3D through-hole pins will miss the SVG copper pads. Always derive **every** SVG coordinate from one uniform scale `S` (`scalePxPerMm`).
 
 - Compact breakouts (`10–18 mm`): use **`S = 10.0 px/mm`** (e.g., `bmi160`, `bmp280`, `aht10`).
-- Medium breakouts (`22–28 mm`): use **`S = 5.4` to `6.4 px/mm`** (e.g., `oled-ssd1306` = `5.4`, `ina219` = `6.4`) so the card stays crisp inside the Hardware Workbench `viewBox` (`~160–185 px`).
+- Small-to-medium breakouts (`18–21 mm`): use **`S = 7.5` to `8.0 px/mm`** (e.g., `gy302`, `vl53l1x`, `tcs34725` = `8.0`, `max30102` = `7.5`).
+- Medium breakouts (`22–34 mm`): use **`S = 5.4` to `6.5 px/mm`** (e.g., `oled-ssd1306` = `5.4`, `ina219` = `6.4`, `hx711` = `6.5`) so the card stays crisp inside the Hardware Workbench `viewBox` (`~160–185 px`).
 
 Choose the SVG board center `(cx, cy)` inside `viewBox = [vbW, vbH]` (leaving ~10–15 px margin around the PCB for pins/labels) and compute every coordinate mechanically:
 
@@ -135,6 +136,8 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 > - Compact 4-pin bottom row: `catalog/modules/aht10/`
 > - Display with hollow 3D bezel: `catalog/modules/oled-ssd1306/`
 > - Breakout with 5.08 mm screw terminal & cylinders: `catalog/modules/ina219/`
+> - Optical sensor with flat emitter/receiver window bodies: `catalog/modules/vl53l1x/`, `catalog/modules/max30102/`
+> - Dual-header board (MCU + load-cell header inset between 4 corner holes), DIGITAL module forced to `socket-on-shield`: `catalog/modules/hx711/`
 
 ---
 

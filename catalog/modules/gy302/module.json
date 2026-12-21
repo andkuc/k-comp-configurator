@@ -82,24 +82,56 @@
   ],
   "pinAnchors": {
     "VCC": [
-      28,
-      30
+      15.4,
+      43.36
     ],
     "GND": [
-      28,
-      56
+      15.4,
+      63.68
     ],
     "SCL": [
-      28,
-      82
+      15.4,
+      84
     ],
     "SDA": [
-      28,
-      108
+      15.4,
+      104.32
     ],
     "ADDR": [
-      28,
-      134
+      15.4,
+      124.64
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 18.5,
+      "heightMm": 13.9,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.2,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "svgCropRect": { "x": 5, "y": 28.4, "w": 148, "h": 111.2 },
+      "pins": [
+        { "id": "VCC", "xMm": -7.95, "yMm": -5.08, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -7.95, "yMm": -2.54, "role": "gnd" },
+        { "id": "SCL", "xMm": -7.95, "yMm": 0, "role": "io" },
+        { "id": "SDA", "xMm": -7.95, "yMm": 2.54, "role": "io" },
+        { "id": "ADDR", "xMm": -7.95, "yMm": 5.08, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": 6.75, "yMm": -4.45, "drillMm": 3 },
+        { "xMm": 6.75, "yMm": 4.45, "drillMm": 3 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": 5950, "yUm": -1500, "zUm": 0, "widthUm": 1600, "depthUm": 3000, "heightUm": 700, "colorHex": "#334155", "label": "BH1750 WSOF6" },
+        { "shape": "box", "xUm": -3300, "yUm": -5200, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "662K 3.3V LDO" },
+        { "shape": "box", "xUm": 100, "yUm": -4900, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C1" },
+        { "shape": "box", "xUm": 2300, "yUm": -4900, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C2" },
+        { "shape": "box", "xUm": -3000, "yUm": 4100, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 4.7k SCL" },
+        { "shape": "box", "xUm": -600, "yUm": 4100, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 4.7k SDA" },
+        { "shape": "box", "xUm": 1800, "yUm": 4100, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R3 10k ADDR" }
+      ]
+    }
   }
 }

@@ -80,29 +80,64 @@
     174
   ],
   "pinAnchors": {
-    "SDA": [
-      68,
-      148
+    "VIN": [
+      149.96,
+      158.12
+    ],
+    "GND": [
+      129.64,
+      158.12
     ],
     "SCL": [
       89,
-      148
+      158.12
     ],
-    "GND": [
-      131,
-      148
-    ],
-    "VIN": [
-      152,
-      148
+    "SDA": [
+      68.68,
+      158.12
     ],
     "LED": [
-      26,
-      148
+      28.04,
+      158.12
     ],
     "INT": [
-      47,
-      148
+      48.36,
+      158.12
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 20.5,
+      "heightMm": 20.5,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 12.05,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#6b21a8",
+      "svgCropRect": { "x": 7, "y": 5, "w": 164, "h": 164 },
+      "pins": [
+        { "id": "LED", "xMm": -7.62, "yMm": 8.89, "pin1": true, "role": "io" },
+        { "id": "INT", "xMm": -5.08, "yMm": 8.89, "role": "io" },
+        { "id": "SDA", "xMm": -2.54, "yMm": 8.89, "role": "io" },
+        { "id": "SCL", "xMm": 0, "yMm": 8.89, "role": "io" },
+        { "id": "3V3", "xMm": 2.54, "yMm": 8.89, "role": "vcc" },
+        { "id": "GND", "xMm": 5.08, "yMm": 8.89, "role": "gnd" },
+        { "id": "VIN", "xMm": 7.62, "yMm": 8.89, "role": "vcc" }
+      ],
+      "mountingHoles": [
+        { "xMm": -7.62, "yMm": -7.62, "drillMm": 2.5 },
+        { "xMm": 7.62, "yMm": -7.62, "drillMm": 2.5 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": 800, "yUm": -1200, "zUm": 0, "widthUm": 2000, "depthUm": 2400, "heightUm": 650, "colorHex": "#d4d4d8", "label": "TCS34725 RGBC Sensor" },
+        { "shape": "box", "xUm": -3800, "yUm": -1750, "zUm": 0, "widthUm": 2800, "depthUm": 3500, "heightUm": 1900, "colorHex": "#f8fafc", "label": "Neutral White LED" },
+        { "shape": "box", "xUm": -3400, "yUm": -1300, "zUm": 1900, "widthUm": 2000, "depthUm": 2600, "heightUm": 50, "colorHex": "#fde047", "label": "LED Phosphor" },
+        { "shape": "box", "xUm": 4900, "yUm": -1300, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "3.3V LDO" },
+        { "shape": "box", "xUm": -6700, "yUm": 2900, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1000, "colorHex": "#1e293b", "label": "Q1 LED Switch" },
+        { "shape": "box", "xUm": -3700, "yUm": 2900, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1000, "colorHex": "#1e293b", "label": "Q2 BSS138 Level Shifter" },
+        { "shape": "box", "xUm": 5200, "yUm": 3200, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C1" },
+        { "shape": "box", "xUm": -7000, "yUm": -1000, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 LED 330R" }
+      ]
+    }
   }
 }

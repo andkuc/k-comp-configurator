@@ -79,20 +79,60 @@
   ],
   "pinAnchors": {
     "VCC": [
-      208,
-      36
-    ],
-    "SCK": [
-      208,
-      62
-    ],
-    "DT": [
-      208,
-      88
+      200.55,
+      100.77
     ],
     "GND": [
-      208,
-      114
+      200.55,
+      51.24
+    ],
+    "DT": [
+      200.55,
+      67.75
+    ],
+    "SCK": [
+      200.55,
+      84.26
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 34,
+      "heightMm": 21,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.6,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#15803d",
+      "svgCropRect": { "x": 7.5, "y": 7.75, "w": 221, "h": 136.5 },
+      "pins": [
+        { "id": "GND", "xMm": 12.7, "yMm": -3.81, "pin1": true, "role": "gnd" },
+        { "id": "DT", "xMm": 12.7, "yMm": -1.27, "role": "io" },
+        { "id": "SCK", "xMm": 12.7, "yMm": 1.27, "role": "io" },
+        { "id": "VCC", "xMm": 12.7, "yMm": 3.81, "role": "vcc" },
+        { "id": "E+", "xMm": -12.7, "yMm": -6.35, "role": "nc" },
+        { "id": "E-", "xMm": -12.7, "yMm": -3.81, "role": "nc" },
+        { "id": "A-", "xMm": -12.7, "yMm": -1.27, "role": "nc" },
+        { "id": "A+", "xMm": -12.7, "yMm": 1.27, "role": "nc" },
+        { "id": "B-", "xMm": -12.7, "yMm": 3.81, "role": "nc" },
+        { "id": "B+", "xMm": -12.7, "yMm": 6.35, "role": "nc" }
+      ],
+      "mountingHoles": [
+        { "xMm": -14.8, "yMm": -8.3, "drillMm": 2.8 },
+        { "xMm": 14.8, "yMm": -8.3, "drillMm": 2.8 },
+        { "xMm": -14.8, "yMm": 8.3, "drillMm": 2.8 },
+        { "xMm": 14.8, "yMm": 8.3, "drillMm": 2.8 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -4950, "yUm": -2950, "zUm": 0, "widthUm": 9900, "depthUm": 3900, "heightUm": 1500, "colorHex": "#1e293b", "label": "HX711 SOP-16" },
+        { "shape": "box", "xUm": -4650, "yUm": -4000, "zUm": 0, "widthUm": 9300, "depthUm": 1050, "heightUm": 300, "colorHex": "#cbd5e1", "label": "SOP-16 Leads (Top Row)" },
+        { "shape": "box", "xUm": -4650, "yUm": 950, "zUm": 0, "widthUm": 9300, "depthUm": 1050, "heightUm": 300, "colorHex": "#cbd5e1", "label": "SOP-16 Leads (Bottom Row)" },
+        { "shape": "box", "xUm": -8200, "yUm": -7300, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "Q1 S8550 AVDD Regulator" },
+        { "shape": "box", "xUm": -8100, "yUm": -4225, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 550, "colorHex": "#0f172a", "label": "R1" },
+        { "shape": "box", "xUm": -8100, "yUm": -2025, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 550, "colorHex": "#0f172a", "label": "R2" },
+        { "shape": "box", "xUm": -8100, "yUm": 775, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 750, "colorHex": "#b45309", "label": "C1" },
+        { "shape": "box", "xUm": 6400, "yUm": -6625, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 750, "colorHex": "#b45309", "label": "C2" }
+      ]
+    }
   }
 }

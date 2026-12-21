@@ -2,7 +2,7 @@
 
 Central tracking list for bringing all 50 external catalog modules (`catalog/modules/<id>/`) to exact physical 2D Shield footprints, scale-accurate `module.svg` artwork, and realistic lightweight Three.js 3D models.
 
-> **Progress:** **5 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`) · **34** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
+> **Progress:** **10 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`) · **29** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
 > **Step-by-Step Playbook:** See [`docs/howto/model-shield-module-3d.md`](./howto/model-shield-module-3d.md) for the complete 5–10 min workflow, SVG↔3D coordinate formulas, copy-paste JSON template, and automated test registration.
 
 ---
@@ -12,7 +12,7 @@ Central tracking list for bringing all 50 external catalog modules (`catalog/mod
 Every module marked **Done** satisfies all of the following criteria (automatically verified by `src/__tests__/integrity.test.ts` and `src/__tests__/shield-3d.test.ts`):
 
 1. **Exact Uniform Scale (`module.svg`):**
-   - Pick one uniform scale `scalePxPerMm` identical in X and Y (e.g., `10.0 px/mm` for compact ~10–18 mm breakouts; `5.4–6.4 px/mm` for ~22–28 mm breakouts).
+   - Pick one uniform scale `scalePxPerMm` identical in X and Y (e.g., `10.0 px/mm` for compact ~10–18 mm breakouts; `7.5–8.0 px/mm` for ~18–21 mm breakouts; `5.4–6.5 px/mm` for ~22–34 mm breakouts). Keep the existing `viewBox` and header side of the Workbench card and pick `S` so the real PCB fits inside it.
    - Center the PCB outline around `(cx, cy)` with exact width `widthMm × scale` and height `heightMm × scale`.
    - Inkscape-safe: zero `<filter>` elements, zero `"Arduino"` / `"SPI"` text, clean copper pads and mounting-hole rings at exact physical positions.
 2. **Zero-Drift `svgCropRect` + `pinAnchors` (`module.json`):**
@@ -26,7 +26,7 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 
 ---
 
-## 2. Completed Modules (`5 / 50`)
+## 2. Completed Modules (`10 / 50`)
 
 | Module ID | Name | Bus | PCB Size (mm) | Physical Pins | Mounting Holes | Scale (`px/mm`) | 3D Details | Status |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -35,21 +35,23 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 | `aht10` | AHT10 (Temp & Humidity) | I²C | `10.5 × 15.2` | `4` (bottom edge, 2.54 mm) | 1× M3 | `10.0` | White AHT10 sensor housing, 662K LDO, SMD caps | `done` |
 | `oled-ssd1306` | OLED SSD1306 128×64 | I²C | `27.3 × 27.8` | `4` (top edge, 2.54 mm) | 4× M2 | `5.4` | 4-sided raised OLED bezel (SVG artwork visible), copper FPC ribbon | `done` |
 | `ina219` | INA219 Power Monitor | I²C | `25.4 × 22.3` | `6` (bottom edge, 2.54 mm) | 4× M2.5 | `6.4` | Green 2P 5.08 mm screw terminal + screws, R100 shunt, SOIC-8 IC | `done` |
+| `gy302` | GY-302 (BH1750 Lux) | I²C | `18.5 × 13.9` | `5` (left short edge, 2.54 mm) | 2× M3 | `8.0` | BH1750 WSOF6 between the holes, 662K LDO, pull-ups, SMD caps | `done` |
+| `vl53l1x` | VL53L1X (TOF0400C) | I²C | `20.5 × 13.0` | `6` (bottom edge incl. `XSHUT`, 2.54 mm) | 2× M2 | `8.0` | VL53L1X package + emitter/receiver windows, LDO, pull-ups, SMD caps | `done` |
+| `tcs34725` | TCS34725 RGB Color | I²C | `20.5 × 20.5` | `7` (bottom edge incl. `3V3`, 2.54 mm) | 2× M2.5 | `8.0` | White 3528 LED + phosphor, RGBC DFN sensor, 3.3 V LDO, 2× SOT-23 FETs | `done` |
+| `max30102` | MAX30102 Pulse Oximeter | I²C | `15.7 × 20.8` | `7` (left long edge incl. `IRD`/`RD`, 2.54 mm) | 2× M2 | `7.5` | Optical module with LED + photodiode windows, 1.8 V + 3.3 V LDOs | `done` |
+| `hx711` | HX711 Load Cell Amp (large green board) | DIGITAL | `34.0 × 21.0` | `10` (4 MCU right + 6 load-cell left, inset between the holes) | 4× M2.5 (Ø2.8, corners) | `6.5` | HX711 SOP-16 + lead rows, S8550 AVDD transistor, SMD R/C; `socket-on-shield` default | `done` |
+
+> **Field check pending:** `vl53l1x`, `max30102` and `hx711` dimensions/hole positions (and the `XSHUT`/`INT` and `GND`…`VCC` header order) come from vendor listings that disagree with each other (`hx711`: 4 corner holes Ø2.8 mm per listing; exact hole and header inset positions estimated). Verify with calipers on the classroom hardware and adjust `physicalMm` + `module.svg` if needed.
 
 ---
 
-## 3. Pending — Shield-Mountable Breakout PCBs (`34`)
+## 3. Pending — Shield-Mountable Breakout PCBs (`29`)
 
 Suggested rollout order by classroom frequency (high-use I²C/sensor breakouts first):
 
 ### Wave A — High-Use Classroom Sensors & Actuators
 | Module ID | Name | Bus | Elec. Pins | Notes / Typical Form Factor | Status |
 | :--- | :--- | :--- | :---: | :--- | :---: |
-| `gy302` | GY-302 (BH1750 Lux) | I²C | 5 | Compact blue breakout (`13.9 × 18.5 mm`, 5-pin header, 2× M3) | `todo` |
-| `vl53l1x` | VL53L1X (TOF0400C) | I²C | 5 | Purple/blue ToF breakout (`13.0 × 20.5 mm`, optical sensor package) | `todo` |
-| `tcs34725` | TCS34725 RGB Color | I²C | 6 | Breakout with white illumination LED + RGB sensor | `todo` |
-| `max30102` | MAX30102 Pulse Oximeter | I²C | 5 | Compact breakout with dual-window optical sensor | `todo` |
-| `hx711` | HX711 Load Cell Amp | DIGITAL | 4 | Green breakout (4-pin MCU side + 6-pin load-cell header) | `todo` |
 | `tb6612fng` | TB6612FNG (HW-648) | I²C / PWM | 5 | Dual 8-pin motor driver breakout (16 physical pins) | `todo` |
 | `hc-sr04` | HC-SR04 Ultrasonic | DIGITAL | 4 | `45.0 × 20.0 mm` PCB with 2× Ø16 mm aluminum transducers (`cable-breakout` default, socket optional) | `todo` |
 | `joystick-2axis` | 2-Axis Joystick (KY-023) | ANALOG / DIG | 5 | `26.0 × 34.0 mm` PCB with thumbstick dome + 5-pin right-angle header | `todo` |

@@ -67,24 +67,59 @@
   ],
   "pinAnchors": {
     "VIN": [
-      28,
-      30
+      34.25,
+      25.85
     ],
     "GND": [
-      28,
-      56
+      34.25,
+      140.15
     ],
     "SCL": [
-      28,
-      82
+      34.25,
+      44.9
     ],
     "SDA": [
-      28,
-      108
+      34.25,
+      63.95
     ],
     "INT": [
-      28,
-      134
+      34.25,
+      83
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 15.7,
+      "heightMm": 20.8,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.7,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#581c87",
+      "svgCropRect": { "x": 24.125, "y": 5, "w": 117.75, "h": 156 },
+      "pins": [
+        { "id": "VIN", "xMm": -6.5, "yMm": -7.62, "pin1": true, "role": "vcc" },
+        { "id": "SCL", "xMm": -6.5, "yMm": -5.08, "role": "io" },
+        { "id": "SDA", "xMm": -6.5, "yMm": -2.54, "role": "io" },
+        { "id": "INT", "xMm": -6.5, "yMm": 0, "role": "io" },
+        { "id": "IRD", "xMm": -6.5, "yMm": 2.54, "role": "nc" },
+        { "id": "RD", "xMm": -6.5, "yMm": 5.08, "role": "nc" },
+        { "id": "GND", "xMm": -6.5, "yMm": 7.62, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": 5.85, "yMm": -8.4, "drillMm": 2.2 },
+        { "xMm": 5.85, "yMm": 8.4, "drillMm": 2.2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -50, "yUm": -2800, "zUm": 0, "widthUm": 3300, "depthUm": 5600, "heightUm": 1550, "colorHex": "#111827", "label": "MAX30102 Optical Module" },
+        { "shape": "box", "xUm": 450, "yUm": -2450, "zUm": 1550, "widthUm": 2300, "depthUm": 2200, "heightUm": 50, "colorHex": "#b91c1c", "label": "Red + IR LED Window" },
+        { "shape": "box", "xUm": 450, "yUm": 200, "zUm": 1550, "widthUm": 2300, "depthUm": 2300, "heightUm": 50, "colorHex": "#172554", "label": "Photodiode Window" },
+        { "shape": "box", "xUm": -2400, "yUm": -7500, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "1.8V LDO" },
+        { "shape": "box", "xUm": 500, "yUm": -7500, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "3.3V LDO" },
+        { "shape": "box", "xUm": -2200, "yUm": 4200, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 4.7k SCL" },
+        { "shape": "box", "xUm": -2200, "yUm": 5500, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 4.7k SDA" },
+        { "shape": "box", "xUm": 1000, "yUm": 4200, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C1" }
+      ]
+    }
   }
 }

@@ -215,7 +215,13 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       { id: 'bmp280', expectedPads: 6, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
       { id: 'aht10', expectedPads: 4, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
       { id: 'oled-ssd1306', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
-      { id: 'ina219', expectedPads: 6, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } }
+      { id: 'ina219', expectedPads: 6, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      { id: 'gy302', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      { id: 'vl53l1x', expectedPads: 6, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', INT: 'D2' } },
+      { id: 'tcs34725', expectedPads: 7, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', LED: 'D8' } },
+      { id: 'max30102', expectedPads: 7, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', INT: 'D2' } },
+      // HX711: 4-pin MCU header + 6-pin load-cell header (E+/E-/A-/A+/B-/B+) -> 10 physical pads in socket mode
+      { id: 'hx711', expectedPads: 10, pinMap: { VCC: '5V', GND: 'GND', DT: 'D2', SCK: 'D8' } }
     ];
 
     for (const tc of cases) {
@@ -244,6 +250,11 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         expect(Math.abs(anchorX - expectedSvgX), `${tc.id}.${p.id} X alignment`).toBeLessThan(0.15);
         expect(Math.abs(anchorY - expectedSvgY), `${tc.id}.${p.id} Y alignment`).toBeLessThan(0.15);
       }
+
+      // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope)
+      const tallestUm = Math.max(0, ...(pm!.topBodies3d || []).map((b) => b.zUm + b.heightUm));
+      const minMaxHeightMm = (pm!.standoffHeightMm ?? 8.5) + pm!.thicknessMm + tallestUm / 1000;
+      expect(pm!.maxHeightMm, `${tc.id} maxHeightMm covers tallest top body`).toBeGreaterThanOrEqual(minMaxHeightMm - 0.01);
 
       // 3. Shield sync emits exact footprint pad count and builds valid 3D meshes in both Socket & Direct Solder modes
       const synced = syncHardwareAndCircuitToShield({
