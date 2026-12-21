@@ -2,7 +2,7 @@
 
 Central tracking list for bringing all 50 external catalog modules (`catalog/modules/<id>/`) to exact physical 2D Shield footprints, scale-accurate `module.svg` artwork, and realistic lightweight Three.js 3D models.
 
-> **Progress:** **15 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`, `tb6612fng`, `hc-sr04`, `joystick-2axis`, `ad8232`, `as7331`) · **24** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
+> **Progress:** **20 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`, `tb6612fng`, `hc-sr04`, `joystick-2axis`, `ad8232`, `as7331`, `as7343`, `drv2605l`, `paj7620u2`, `pn532`, `gy-neo6m`) · **19** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
 > **Step-by-Step Playbook:** See [`docs/howto/model-shield-module-3d.md`](./howto/model-shield-module-3d.md) for the complete 5–10 min workflow, SVG↔3D coordinate formulas, copy-paste JSON template, and automated test registration.
 
 ---
@@ -26,7 +26,7 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 
 ---
 
-## 2. Completed Modules (`15 / 50`)
+## 2. Completed Modules (`20 / 50`)
 
 | Module ID | Name | Bus | PCB Size (mm) | Physical Pins | Mounting Holes | Scale (`px/mm`) | 3D Details | Status |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -45,13 +45,19 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 | `joystick-2axis` | 2-Axis Joystick (KY-023) | ANALOG / DIG | `26.0 × 34.0` | `5` (bottom short edge incl. optional `SW`, 2.54 mm) | 4× M3 (Ø3.2) | `4.8` | PS2-style housing, X/Y potentiometers, gimbal dome, shaft, Ø20 mm thumb cap; `socket-on-shield` default | `done` |
 | `ad8232` | AD8232 ECG Monitor | ANALOG / DIG | `27.94 × 35.56` | `9` (6-pin header left incl. `SDN` + `RL`/`LA`/`RA` electrode pads top) | 4× Ø3.302 (corners) | `5.0` | AD8232 LFCSP-20, 3.5 mm SMD electrode jack, heartbeat LED, 0805 caps; `socket-on-shield` default | `done` |
 | `as7331` | AS7331 UV Sensor | I²C | `13.5 × 16.5` | `5` (bottom edge incl. `REA`, 2.54 mm) | 1× Ø2.0 (center) | `10.0` | AS7331 OLGA16 + UV filter window, 2× SOT-23 (LDO + `340`), pull-ups | `done` |
+| `as7343` | AS7343 Spectrometer | I²C | `25.4 × 17.78` | `6` (bottom edge incl. `GPIO`/`INT`, 2.54 mm) | 4× M2.5 (corners) | `6.4` | AS7343 OLGA-20 + aperture, white 3528 LED, 2× STEMMA QT (JST-SH), 1.8 V LDO, SOT-363 level shifter, 4×0603 R-array | `done` |
+| `drv2605l` | DRV2605L Haptic Driver + ERM | I²C | `17.78 × 16.51` | `5` (bottom edge incl. `IN`, 2.54 mm) | 2× M2.5 (top corners) | `7.5` | DRV2605L MSOP-10 + lead rows, 0805 R/C; `OUT-`/`OUT+` SMD motor pads (no header), ERM motor drawn beside the PCB (Workbench card only) | `done` |
+| `paj7620u2` | PAJ7620U2 Gesture | I²C | `13.5 × 14.5` | `5` (left edge incl. `INT`, 2.54 mm) | 1× Ø2.0 | `10.0` | PAJ7620U2 LGA-13 with IR LED window + lens, 2× 662K LDOs (VDD/VLED), 3× 2.2 k pull-ups | `done` |
+| `pn532` | PN532 NFC (V3) | I²C | `40.4 × 42.7` | `12` (4-pin I²C header top + 8-pin host header `SCK`…`RSTO` right, 2.54 mm) | 2× M3 (Ø3.2, diagonal) | `4.2` | PN532 QFN-40, 27.12 MHz crystal, mode DIP 2P, 3.3 V LDO, 2× EMC inductors; PCB loop antenna + 10 aux pads (1.27 mm) in the SVG only | `done` |
+| `gy-neo6m` | GY-NEO6M GPS (GY-GPS6MV2) | UART | `25.0 × 35.0` | `4` (bottom edge, 2.54 mm) | 4× M3 (Ø3.0, corners) | `4.4` | NEO-6M shield can, u.FL jack, MS621 backup cell, 662K LDO, 24C32 EEPROM, PPS LED; ceramic patch antenna on cable drawn beside the PCB; `socket-on-shield` default | `done` |
 
 > **Field check pending:** `vl53l1x`, `max30102` and `hx711` dimensions/hole positions (and the `XSHUT`/`INT` and `GND`…`VCC` header order) come from vendor listings that disagree with each other (`hx711`: 4 corner holes Ø2.8 mm per listing; exact hole and header inset positions estimated). Verify with calipers on the classroom hardware and adjust `physicalMm` + `module.svg` if needed.
 > Batch 3 estimates (same field check): `tb6612fng` (board height 28 mm vs. 34.2 mm, 7-pad motor row incl. `S`), `hc-sr04` (corner holes from a single caliper report, 26 mm transducer spacing and header row position estimated), `joystick-2axis` (20 × 27 mm hole pattern / Ø3.2 and thumbstick mechanism heights estimated; the KY-023 ships with a right-angle header, so Socket mode needs a straight header) and `as7331` (no public drawing found: outline, hole and header position derived from the previous card proportions). `ad8232` follows the SparkFun SEN-12650 Eagle layout (rotated 90° so the header sits left); clones may deviate.
+> Batch 4 sources & estimates: `as7343` (Adafruit #6477) and `drv2605l` (original Adafruit 2305 layout, matches the common clones) come from the vendor Eagle files and are exact for those boards; the current Adafruit STEMMA QT `drv2605l` (`25.4 × 17.78`, 4 holes, THT motor pads) differs. `pn532` follows two independent KiCad footprints of the Elechouse V3 (agree within 0.06 mm); hole Ø3.2 and the DIP/crystal/LDO positions are estimated. `paj7620u2` uses a community KiCad outline (`13.5 × 14.5`; listings range from `10 × 15` to `20 × 20`); the hole has no source. `gy-neo6m` listings range from `23 × 30` to `27 × 36.7` (modeled `25 × 35`, header centered); backup cell and EEPROM types are estimated.
 
 ---
 
-## 3. Pending — Shield-Mountable Breakout PCBs (`24`)
+## 3. Pending — Shield-Mountable Breakout PCBs (`19`)
 
 Suggested rollout order by classroom frequency (high-use I²C/sensor breakouts first):
 
@@ -61,11 +67,6 @@ All Wave A modules are done (`tb6612fng`, `hc-sr04`, `joystick-2axis`, see the C
 ### Wave B — Specialized I²C / Optical / RF / UART Breakouts
 | Module ID | Name | Bus | Elec. Pins | Notes | Status |
 | :--- | :--- | :--- | :---: | :--- | :---: |
-| `as7343` | AS7343 Spectrometer | I²C | 4 | 14-channel spectral breakout | `todo` |
-| `drv2605l` | DRV2605L Haptic Driver | I²C | 5 | Compact breakout + 2-pin motor pads | `todo` |
-| `paj7620u2` | PAJ7620U2 Gesture | I²C | 5 | Purple breakout with IR gesture optics | `todo` |
-| `pn532` | PN532 NFC | I²C | 4 | Red PCB (`42.7 × 40.4 mm`) with PCB loop antenna + DIP switch | `todo` |
-| `gy-neo6m` | GY-NEO6M GPS | UART | 4 | Blue breakout with u-blox metal shield + backup battery + u.FL | `todo` |
 | `hc12` | HC-12 433 MHz UART | UART | 5 | Compact RF module with spring antenna / u.FL | `todo` |
 | `rf433-rx` | 433 MHz Receiver | DIGITAL | 3 | Green superregenerative RX board (`30 × 14 mm`) | `todo` |
 | `rf433-tx` | 433 MHz Transmitter | DIGITAL | 3 | Square green TX board (`19 × 19 mm`) with SAW resonator | `todo` |

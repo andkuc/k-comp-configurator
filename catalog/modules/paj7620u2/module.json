@@ -67,24 +67,56 @@
   ],
   "pinAnchors": {
     "VCC": [
-      26,
-      28
+      33.2,
+      29.2
     ],
     "GND": [
-      26,
-      53
+      33.2,
+      54.6
     ],
     "SCL": [
-      26,
-      78
+      33.2,
+      80
     ],
     "SDA": [
-      26,
-      103
+      33.2,
+      105.4
     ],
     "INT": [
-      26,
-      128
+      33.2,
+      130.8
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 13.5,
+      "heightMm": 14.5,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 12.08,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#701a75",
+      "svgCropRect": { "x": 20.5, "y": 7.5, "w": 135, "h": 145 },
+      "pins": [
+        { "id": "VCC", "xMm": -5.48, "yMm": -5.08, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -5.48, "yMm": -2.54, "role": "gnd" },
+        { "id": "SCL", "xMm": -5.48, "yMm": 0, "role": "io" },
+        { "id": "SDA", "xMm": -5.48, "yMm": 2.54, "role": "io" },
+        { "id": "INT", "xMm": -5.48, "yMm": 5.08, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": 4.5, "yMm": -5, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": 1100, "yUm": -1000, "zUm": 0, "widthUm": 3000, "depthUm": 5200, "heightUm": 1880, "colorHex": "#0f172a", "label": "PAJ7620U2 Gesture Sensor (LGA-13)" },
+        { "shape": "box", "xUm": 1800, "yUm": -400, "zUm": 1880, "widthUm": 1600, "depthUm": 1400, "heightUm": 50, "colorHex": "#78350f", "label": "IR LED Window" },
+        { "shape": "cylinder", "xUm": 2600, "yUm": 2900, "zUm": 1880, "diameterUm": 1400, "heightUm": 100, "colorHex": "#1e293b", "label": "Optical Lens" },
+        { "shape": "box", "xUm": -2050, "yUm": -6400, "zUm": 0, "widthUm": 2900, "depthUm": 1600, "heightUm": 1100, "colorHex": "#0f172a", "label": "662K 3.3V LDO (VDD/VBUS)" },
+        { "shape": "box", "xUm": -2050, "yUm": 4800, "zUm": 0, "widthUm": 2900, "depthUm": 1600, "heightUm": 1100, "colorHex": "#0f172a", "label": "662K 3.3V LDO (VLED)" },
+        { "shape": "box", "xUm": -1800, "yUm": -2800, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 450, "colorHex": "#0f172a", "label": "R1 2.2k (SCL Pull-up)" },
+        { "shape": "box", "xUm": -1800, "yUm": -400, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 450, "colorHex": "#0f172a", "label": "R2 2.2k (SDA Pull-up)" },
+        { "shape": "box", "xUm": -1800, "yUm": 2000, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 450, "colorHex": "#0f172a", "label": "R3 2.2k (INT Pull-up)" }
+      ]
+    }
   }
 }

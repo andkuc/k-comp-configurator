@@ -239,7 +239,15 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         expectedPads: 9,
         pinMap: { '3V3': 'PWR_3V3', GND: 'GND', OUTPUT: 'A3', 'LO+': 'D7', 'LO-': 'D6' }
       },
-      { id: 'as7331', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } }
+      { id: 'as7331', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      // AS7343 (6-pin header incl. unwired GPIO/INT) and DRV2605L (5-pin header; OUT-/OUT+ motor pads are SMD only)
+      { id: 'as7343', expectedPads: 6, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      { id: 'drv2605l', expectedPads: 5, pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', IN: 'D9' } },
+      { id: 'paj7620u2', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4', INT: 'D2' } },
+      // PN532 V3: 4-pin I2C header + 8-pin host header (SCK…RSTO) -> 12 physical pads (1.27 mm aux pads are not header pins)
+      { id: 'pn532', expectedPads: 12, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
+      // UART module forced to socket-on-shield
+      { id: 'gy-neo6m', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', TX: 'D6', RX: 'D7' } }
     ];
 
     for (const tc of cases) {

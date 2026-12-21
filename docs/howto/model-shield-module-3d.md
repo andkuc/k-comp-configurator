@@ -2,7 +2,7 @@
 
 Use this playbook to upgrade any external breakout module under `catalog/modules/<id>/` to an exact physical 2D Shield footprint, scale-accurate `module.svg` artwork, and a realistic, lightweight Three.js 3D model (with automatic support for **Socket**, **Direct Solder**, and **Cable Breakout** modes — **zero Shield core or 3D viewer code edits required**).
 
-> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `15 / 50`) and the prioritized backlog of remaining modules.
+> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `20 / 50`) and the prioritized backlog of remaining modules.
 
 ---
 

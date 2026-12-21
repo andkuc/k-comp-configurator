@@ -53,20 +53,57 @@
   ],
   "pinAnchors": {
     "VIN": [
-      58,
-      114
+      52.36,
+      110.64
     ],
     "GND": [
-      81,
-      114
+      68.62,
+      110.64
     ],
     "SCL": [
-      104,
-      114
+      84.87,
+      110.64
     ],
     "SDA": [
-      127,
-      114
+      101.13,
+      110.64
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 25.4,
+      "heightMm": 17.78,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 13.05,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#18181b",
+      "svgCropRect": { "x": 11.72, "y": 13.104, "w": 162.56, "h": 113.792 },
+      "pins": [
+        { "id": "VIN", "xMm": -6.35, "yMm": 6.35, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -3.81, "yMm": 6.35, "role": "gnd" },
+        { "id": "SCL", "xMm": -1.27, "yMm": 6.35, "role": "io" },
+        { "id": "SDA", "xMm": 1.27, "yMm": 6.35, "role": "io" },
+        { "id": "GPIO", "xMm": 3.81, "yMm": 6.35, "role": "nc" },
+        { "id": "INT", "xMm": 6.35, "yMm": 6.35, "role": "nc" }
+      ],
+      "mountingHoles": [
+        { "xMm": -10.16, "yMm": -6.35, "drillMm": 2.5 },
+        { "xMm": 10.16, "yMm": -6.35, "drillMm": 2.5 },
+        { "xMm": -10.16, "yMm": 6.35, "drillMm": 2.5 },
+        { "xMm": 10.16, "yMm": 6.35, "drillMm": 2.5 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -1000, "yUm": -1170, "zUm": 0, "widthUm": 2000, "depthUm": 3100, "heightUm": 1000, "colorHex": "#1e293b", "label": "AS7343 Spectral Sensor (OLGA-20)" },
+        { "shape": "box", "xUm": -600, "yUm": -220, "zUm": 1000, "widthUm": 1200, "depthUm": 1200, "heightUm": 50, "colorHex": "#312e81", "label": "AS7343 Optical Aperture" },
+        { "shape": "box", "xUm": -1750, "yUm": -8390, "zUm": 0, "widthUm": 3500, "depthUm": 2800, "heightUm": 1900, "colorHex": "#f8fafc", "label": "White Illumination LED (3528)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -6990, "zUm": 1900, "diameterUm": 2000, "heightUm": 50, "colorHex": "#fde68a", "label": "LED Phosphor Lens" },
+        { "shape": "box", "xUm": -12450, "yUm": -3000, "zUm": 0, "widthUm": 4250, "depthUm": 6000, "heightUm": 2950, "colorHex": "#f5f5f4", "label": "STEMMA QT / JST-SH 4P (Left)" },
+        { "shape": "box", "xUm": 8200, "yUm": -3000, "zUm": 0, "widthUm": 4250, "depthUm": 6000, "heightUm": 2950, "colorHex": "#f5f5f4", "label": "STEMMA QT / JST-SH 4P (Right)" },
+        { "shape": "box", "xUm": -5240, "yUm": -815, "zUm": 0, "widthUm": 1600, "depthUm": 2900, "heightUm": 1100, "colorHex": "#0f172a", "label": "1.8V LDO (SOT-23-6)" },
+        { "shape": "box", "xUm": 4325, "yUm": -240, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 1000, "colorHex": "#0f172a", "label": "I2C Level Shifter (SOT-363)" },
+        { "shape": "box", "xUm": 3100, "yUm": -3340, "zUm": 0, "widthUm": 3200, "depthUm": 1600, "heightUm": 500, "colorHex": "#0f172a", "label": "Resistor Array 4x0603 (Pull-ups)" }
+      ]
+    }
   }
 }

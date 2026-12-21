@@ -6,52 +6,62 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    
+    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
   </defs>
-  <rect x="10" y="34" width="114" height="128" rx="7" fill="#0369a1" stroke="#0c4a6e" stroke-width="2.5"/>
-  <circle cx="26" cy="52" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="26" cy="52" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="108" cy="52" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="108" cy="52" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <rect x="50.8" y="70" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="50.8" y="102" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="58.3" y="70" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="58.3" y="102" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="65.8" y="70" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="65.8" y="102" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="73.3" y="70" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="73.3" y="102" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="80.8" y="70" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="80.8" y="102" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="48" y="74" width="38" height="28" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="53" cy="79" r="1.8" fill="#64748b"/>
-  <text x="67.0" y="86.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">DRV</text>
-  <text x="67.0" y="95.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">2605L</text>
-  <rect x="28" y="82" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="30" y="82" width="8" height="6" fill="#b45309"/>
-  <rect x="92" y="82" width="12" height="6" rx="1" fill="#cbd5e1"/><rect x="94" y="82" width="8" height="6" fill="#b45309"/>
-  <text x="67" y="118" fill="#e0f2fe" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">HAPTIC 0x5A</text>
-  <g><rect x="47.0" y="45.0" width="10.0" height="10.0" rx="1.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="52.0" cy="50.0" r="2.5" fill="#1e293b"/></g>
-  <g><rect x="77.0" y="45.0" width="10.0" height="10.0" rx="1.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="82.0" cy="50.0" r="2.5" fill="#1e293b"/></g>
-  <path d="M 82 50 C 90 22, 134 22, 152 46" fill="none" stroke="#ef4444" stroke-width="2.6"/>
-  <path d="M 52 50 C 56 12, 148 12, 162 46" fill="none" stroke="#2563eb" stroke-width="2.6"/>
-  <rect x="142" y="44" width="38" height="86" rx="18" fill="url(#metalCan)" stroke="#475569" stroke-width="2"/>
-  <rect x="146" y="44" width="30" height="12" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>
-  <text x="161" y="96" fill="#334155" font-family="monospace" font-size="7" font-weight="bold" transform="rotate(-90 161 96)" text-anchor="middle">ERM MOTOR</text>
-  <g data-pin="VIN" class="comp-pad"><circle cx="24.0" cy="146.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="24.0" cy="146.0" r="2.6" fill="#1e293b"/></g>
-  <text x="24.0" y="135" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">VIN</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="45.5" cy="146.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="45.5" cy="146.0" r="2.6" fill="#1e293b"/></g>
-  <text x="45.5" y="135" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">GND</text>
-  <g data-pin="SCL" class="comp-pad"><circle cx="67.0" cy="146.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="67.0" cy="146.0" r="2.6" fill="#1e293b"/></g>
-  <text x="67.0" y="135" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">SCL</text>
-  <g data-pin="SDA" class="comp-pad"><circle cx="88.5" cy="146.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="88.5" cy="146.0" r="2.6" fill="#1e293b"/></g>
-  <text x="88.5" y="135" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">SDA</text>
-  <g data-pin="IN" class="comp-pad comp-pad-optional"><circle cx="110.0" cy="146.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="110.0" cy="146.0" r="2.6" fill="#1e293b"/></g>
-  <text x="110.0" y="135" fill="#7dd3fc" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">IN</text>
+  <!-- DRV2605L haptic driver breakout (original Adafruit 2305 layout): 5-pin bottom header, OUT-/OUT+ SMD motor pads, 2x M2.5 holes; ERM motor drawn beside the PCB -->
+  <!-- Exact 7.5 px = 1.00 mm physical board: 17.78 x 16.51 mm centered at (78, 100) -->
+  <rect x="11.325" y="38.087" width="133.35" height="123.825" rx="5.25" fill="#0369a1" stroke="#0c4a6e" stroke-width="2.2"/>
+  <path d="M 78 142.9 L 78 131.5 L 74.25 131.5 L 74.25 119.5" fill="none" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 97.05 142.9 L 97.05 131.5 L 81.75 131.5 L 81.75 119.5" fill="none" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 58.95 60.25 L 58.95 73 L 74.25 73 L 74.25 82.38" fill="none" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 97.05 60.25 L 97.05 73 L 81.75 73 L 81.75 82.38" fill="none" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- 2x M2.5 mounting holes at xMm=+-6.35, yMm=-5.715 (drill 2.5 mm) -->
+  <circle cx="30.38" cy="57.14" r="11.63" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="30.38" cy="57.14" r="9.38" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="125.63" cy="57.14" r="11.63" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="125.63" cy="57.14" r="9.38" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <!-- OUT-/OUT+ SMD motor pads (TESTPOINT 2 mm), no through-holes -->
+  <circle cx="58.95" cy="53.33" r="7.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/>
+  <circle cx="97.05" cy="53.33" r="7.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/>
+  <!-- DRV2605L MSOP-10 (3 x 3 mm body, 5 leads per side at 0.5 mm pitch) -->
+  <rect x="69.45" y="82.95" width="2.1" height="6.75" fill="#cbd5e1"/><rect x="69.45" y="112.2" width="2.1" height="6.75" fill="#cbd5e1"/>
+  <rect x="73.2" y="82.95" width="2.1" height="6.75" fill="#cbd5e1"/><rect x="73.2" y="112.2" width="2.1" height="6.75" fill="#cbd5e1"/>
+  <rect x="76.95" y="82.95" width="2.1" height="6.75" fill="#cbd5e1"/><rect x="76.95" y="112.2" width="2.1" height="6.75" fill="#cbd5e1"/>
+  <rect x="80.7" y="82.95" width="2.1" height="6.75" fill="#cbd5e1"/><rect x="80.7" y="112.2" width="2.1" height="6.75" fill="#cbd5e1"/>
+  <rect x="84.45" y="82.95" width="2.1" height="6.75" fill="#cbd5e1"/><rect x="84.45" y="112.2" width="2.1" height="6.75" fill="#cbd5e1"/>
+  <rect x="66.75" y="89.7" width="22.5" height="22.5" rx="1.5" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
+  <circle cx="71.25" cy="107.7" r="1.5" fill="#64748b"/>
+  <!-- ERM vibration motor on flying leads (Workbench card only, outside the PCB crop) -->
+  <path d="M 97.05 53.33 C 105.05 23.33, 142 22, 160 52" fill="none" stroke="#ef4444" stroke-width="2.4"/>
+  <path d="M 58.95 53.33 C 64.95 10, 160 10, 178 52" fill="none" stroke="#2563eb" stroke-width="2.4"/>
+  <circle cx="97.05" cy="53.33" r="3.38" fill="#cbd5e1" stroke="#64748b" stroke-width="0.6"/><circle cx="58.95" cy="53.33" r="3.38" fill="#cbd5e1" stroke="#64748b" stroke-width="0.6"/>
+  <rect x="152" y="50" width="36" height="86" rx="17" fill="url(#metalCan)" stroke="#475569" stroke-width="2"/>
+  <rect x="156" y="50" width="28" height="12" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>
+  <text x="170" y="98" fill="#334155" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle" transform="rotate(-90 170 98)">ERM MOTOR</text>
+  <!-- SMD regulators, ICs & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="113.32" y="102.98" width="9.38" height="15" rx="1" fill="#cbd5e1"/><rect x="113.32" y="105.83" width="9.38" height="9.3" fill="#0f172a"/>
+  <rect x="35.21" y="97.26" width="9.38" height="15" rx="1" fill="#cbd5e1"/><rect x="35.21" y="100.11" width="9.38" height="9.3" fill="#0f172a"/>
+  <rect x="50.45" y="97.26" width="9.38" height="15" rx="1" fill="#cbd5e1"/><rect x="50.45" y="100.41" width="9.38" height="8.7" fill="#b45309"/>
+  <rect x="96.17" y="97.26" width="9.38" height="15" rx="1" fill="#cbd5e1"/><rect x="96.17" y="100.41" width="9.38" height="8.7" fill="#b45309"/>
+  <text x="58.95" y="67.75" fill="#e0f2fe" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">−</text>
+  <text x="97.05" y="67.75" fill="#e0f2fe" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">+</text>
+  <text x="78" y="56.13" fill="#e0f2fe" font-family="monospace" font-size="4.2" font-weight="bold" text-anchor="middle">MOTOR</text>
+  <text x="78" y="131.88" fill="#e0f2fe" font-family="monospace" font-size="5.4" font-weight="bold" text-anchor="middle">DRV2605L 0x5A</text>
+  <!-- Header pads at exact 2.54 mm pitch (19.05 px); pad centers = (cx + xMm * 7.5, cy + yMm * 7.5) -->
+  <g data-pin="VIN" class="comp-pad"><rect x="34.28" y="142.95" width="11.25" height="11.25" rx="1.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="39.9" cy="148.58" r="3.15" fill="#1e293b"/></g>
+  <text x="39.9" y="139.58" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">VIN</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="58.95" cy="148.58" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="58.95" cy="148.58" r="3.15" fill="#1e293b"/></g>
+  <text x="58.95" y="139.58" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">GND</text>
+  <g data-pin="SCL" class="comp-pad"><circle cx="78" cy="148.58" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="78" cy="148.58" r="3.15" fill="#1e293b"/></g>
+  <text x="78" y="139.58" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">SCL</text>
+  <g data-pin="SDA" class="comp-pad"><circle cx="97.05" cy="148.58" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="97.05" cy="148.58" r="3.15" fill="#1e293b"/></g>
+  <text x="97.05" y="139.58" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">SDA</text>
+  <g data-pin="IN" class="comp-pad comp-pad-optional"><circle cx="116.1" cy="148.58" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="116.1" cy="148.58" r="3.15" fill="#1e293b"/></g>
+  <text x="116.1" y="139.58" fill="#7dd3fc" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">IN</text>
 </svg>

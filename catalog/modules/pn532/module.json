@@ -52,21 +52,59 @@
     196
   ],
   "pinAnchors": {
-    "GND": [
-      50,
-      38
-    ],
     "VCC": [
-      70,
-      38
+      103.33,
+      35.21
     ],
-    "SDA": [
-      90,
-      38
+    "GND": [
+      114,
+      35.21
     ],
     "SCL": [
-      110,
-      38
+      82,
+      35.21
+    ],
+    "SDA": [
+      92.67,
+      35.21
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 40.4,
+      "heightMm": 42.7,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.9,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#dc2626",
+      "svgCropRect": { "x": 13.16, "y": 8.33, "w": 169.68, "h": 179.34 },
+      "pins": [
+        { "id": "GND", "xMm": 3.81, "yMm": -14.95, "pin1": true, "role": "gnd" },
+        { "id": "VCC", "xMm": 1.27, "yMm": -14.95, "role": "vcc" },
+        { "id": "SDA", "xMm": -1.27, "yMm": -14.95, "role": "io" },
+        { "id": "SCL", "xMm": -3.81, "yMm": -14.95, "role": "io" },
+        { "id": "SCK", "xMm": 13.7, "yMm": -6.27, "role": "nc" },
+        { "id": "MISO", "xMm": 13.7, "yMm": -3.73, "role": "nc" },
+        { "id": "MOSI", "xMm": 13.7, "yMm": -1.19, "role": "nc" },
+        { "id": "SS", "xMm": 13.7, "yMm": 1.35, "role": "nc" },
+        { "id": "VCC2", "xMm": 13.7, "yMm": 3.89, "role": "nc" },
+        { "id": "GND2", "xMm": 13.7, "yMm": 6.43, "role": "nc" },
+        { "id": "IRQ", "xMm": 13.7, "yMm": 8.97, "role": "nc" },
+        { "id": "RSTO", "xMm": 13.7, "yMm": 11.51, "role": "nc" }
+      ],
+      "mountingHoles": [
+        { "xMm": 12.6, "yMm": -13.9, "drillMm": 3.2 },
+        { "xMm": -12.6, "yMm": 13.9, "drillMm": 3.2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -3000, "yUm": 1850, "zUm": 0, "widthUm": 6000, "depthUm": 6000, "heightUm": 850, "colorHex": "#1e293b", "label": "PN532 NFC Controller (QFN-40)" },
+        { "shape": "box", "xUm": -1600, "yUm": -2850, "zUm": 0, "widthUm": 3200, "depthUm": 2500, "heightUm": 800, "colorHex": "#cbd5e1", "label": "27.12 MHz Crystal (3225)" },
+        { "shape": "box", "xUm": 5550, "yUm": -10800, "zUm": 0, "widthUm": 2900, "depthUm": 1600, "heightUm": 1100, "colorHex": "#0f172a", "label": "3.3V LDO (SOT-23-5)" },
+        { "shape": "box", "xUm": -9700, "yUm": -11300, "zUm": 0, "widthUm": 5400, "depthUm": 3600, "heightUm": 1800, "colorHex": "#2563eb", "label": "Interface Mode DIP 2P (I2C: 1=ON 2=OFF)" },
+        { "shape": "box", "xUm": -6100, "yUm": 11700, "zUm": 0, "widthUm": 3200, "depthUm": 1600, "heightUm": 1100, "colorHex": "#334155", "label": "EMC Filter Inductor L1 (1206)" },
+        { "shape": "box", "xUm": 2900, "yUm": 11700, "zUm": 0, "widthUm": 3200, "depthUm": 1600, "heightUm": 1100, "colorHex": "#334155", "label": "EMC Filter Inductor L2 (1206)" }
+      ]
+    }
   }
 }

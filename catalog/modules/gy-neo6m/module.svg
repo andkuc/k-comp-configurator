@@ -6,42 +6,56 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    <linearGradient id="servoBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
+    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
     </linearGradient>
-    
   </defs>
-  <rect x="12" y="26" width="84" height="84" rx="8" fill="#fde68a" stroke="#b45309" stroke-width="2.5"/>
-  <rect x="22" y="36" width="64" height="64" rx="4" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.5"/>
-  <circle cx="54" cy="68" r="5" fill="#94a3b8" stroke="#64748b" stroke-width="1"/>
-  <text x="54" y="124" fill="#cbd5e1" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">GPS ANTENNA</text>
-  <path d="M 96 42 Q 112 20, 128 32" fill="none" stroke="#1e293b" stroke-width="3"/>
-  <rect x="114" y="14" width="110" height="148" rx="6" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2.5"/>
-  <circle cx="125" cy="25" r="6.5" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="125" cy="25" r="3.8" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="213" cy="25" r="6.5" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="213" cy="25" r="3.8" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="125" cy="151" r="6.5" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="125" cy="151" r="3.8" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="213" cy="151" r="6.5" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="213" cy="151" r="3.8" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <rect x="134" y="34" width="70" height="58" rx="3" fill="url(#metalCan)" stroke="#475569" stroke-width="1.5"/>
-  <text x="169" y="58" fill="#0f172a" font-family="monospace" font-size="8.5" font-weight="bold" text-anchor="middle">u-blox</text>
-  <text x="169" y="72" fill="#334155" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">NEO-6M</text>
-  <circle cx="192" cy="112" r="13" fill="url(#metalCan)" stroke="#64748b" stroke-width="1.2"/>
-  <rect x="136" y="108" width="11" height="5.5" rx="1" fill="#cbd5e1"/><rect x="138" y="108" width="7" height="5.5" fill="#b45309"/>
-  <g data-pin="VCC" class="comp-pad"><rect x="139.0" y="143.0" width="10.0" height="10.0" rx="1.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="144.0" cy="148.0" r="2.6" fill="#1e293b"/></g>
-  <text x="144.0" y="137" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">VCC</text>
-  <g data-pin="RX" class="comp-pad"><circle cx="160.5" cy="148.0" r="5.0" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="160.5" cy="148.0" r="2.6" fill="#1e293b"/></g>
-  <text x="160.5" y="137" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">RX</text>
-  <g data-pin="TX" class="comp-pad"><circle cx="177.0" cy="148.0" r="5.0" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="177.0" cy="148.0" r="2.6" fill="#1e293b"/></g>
-  <text x="177.0" y="137" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">TX</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="193.5" cy="148.0" r="5.0" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="193.5" cy="148.0" r="2.6" fill="#1e293b"/></g>
-  <text x="193.5" y="137" fill="#ffffff" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">GND</text>
+  <!-- GY-GPS6MV2 (u-blox NEO-6M) GPS breakout: 4-pin bottom header, u.FL antenna jack, backup cell, 4x M3 corner holes; ceramic patch antenna drawn beside the PCB -->
+  <!-- Exact 4.4 px = 1.00 mm physical board: 25 x 35 mm centered at (169, 88) -->
+  <rect x="114" y="11" width="110" height="154" rx="3.08" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2.2"/>
+  <path d="M 152.24 152.02 L 152.24 144.76 L 140.4 144.76 L 140.4 140.58" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 163.41 152.02 L 163.41 146.96 L 167.68 146.96 L 167.68 92.84" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 174.59 152.02 L 174.59 146.96 L 178.68 146.96 L 178.68 92.84" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- 4x M3 corner mounting holes at xMm=+-10.3, yMm=+-15.3 (drill 3.0 mm) -->
+  <circle cx="123.68" cy="20.68" r="7.92" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="123.68" cy="20.68" r="6.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="214.32" cy="20.68" r="7.92" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="214.32" cy="20.68" r="6.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="123.68" cy="155.32" r="7.92" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="123.68" cy="155.32" r="6.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="214.32" cy="155.32" r="7.92" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="214.32" cy="155.32" r="6.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <!-- 25 x 25 mm ceramic patch antenna on a u.FL cable (Workbench card only, outside the PCB crop) -->
+  <rect x="12" y="34" width="84" height="84" rx="8" fill="#fde68a" stroke="#b45309" stroke-width="2.5"/>
+  <rect x="22" y="44" width="64" height="64" rx="4" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.5"/>
+  <circle cx="54" cy="76" r="5" fill="#94a3b8" stroke="#64748b" stroke-width="1"/>
+  <text x="54" y="132" fill="#cbd5e1" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">GPS ANTENNA</text>
+  <path d="M 96 40 C 102 0, 150 0, 169 23.76" fill="none" stroke="#1e293b" stroke-width="3"/>
+  <!-- u-blox NEO-6M module (16.0 x 12.2 mm shield can) + u.FL jack + backup cell (positions match topBodies3d) -->
+  <rect x="133.8" y="39.16" width="70.4" height="53.68" rx="3" fill="url(#metalCan)" stroke="#475569" stroke-width="1.2"/>
+  <rect x="163.28" y="18.04" width="11.44" height="11.44" rx="1" fill="#e2e8f0" stroke="#64748b" stroke-width="0.8"/><circle cx="169" cy="23.76" r="3.08" fill="#94a3b8" stroke="#475569" stroke-width="0.6"/>
+  <circle cx="195.4" cy="116.6" r="14.96" fill="url(#metalCan)" stroke="#64748b" stroke-width="1"/><circle cx="195.4" cy="116.6" r="11.44" fill="none" stroke="#94a3b8" stroke-width="0.8"/>
+  <!-- SMD regulators, ICs & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="134.02" y="104.28" width="12.76" height="7.04" rx="1" fill="#0f172a" stroke="#334155" stroke-width="0.6"/><rect x="135.78" y="102.87" width="1.58" height="1.41" fill="#cbd5e1"/><rect x="143.44" y="102.87" width="1.58" height="1.41" fill="#cbd5e1"/><rect x="139.61" y="111.32" width="1.58" height="1.41" fill="#cbd5e1"/><text x="140.4" y="109.02" fill="#cbd5e1" font-family="monospace" font-size="3.4" text-anchor="middle">662K</text>
+  <rect x="135.54" y="116.82" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="135.54" y="138.38" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="141.13" y="116.82" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="141.13" y="138.38" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="146.71" y="116.82" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="146.71" y="138.38" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="152.3" y="116.82" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="152.3" y="138.38" width="1.76" height="4.4" fill="#cbd5e1"/><rect x="134.02" y="121.22" width="21.56" height="17.16" rx="1.5" fill="url(#icBody)" stroke="#475569" stroke-width="1"/><circle cx="136.66" cy="135.74" r="0.88" fill="#64748b"/>
+  <rect x="169.88" y="134.64" width="7.04" height="3.52" rx="0.8" fill="#cbd5e1"/><rect x="171.36" y="134.64" width="4.08" height="3.52" fill="#fecaca"/><rect x="172.43" y="135.43" width="1.94" height="1.94" fill="#ef4444"/>
+  <rect x="160.2" y="134.64" width="7.04" height="3.52" rx="1" fill="#cbd5e1"/><rect x="161.54" y="134.64" width="4.36" height="3.52" fill="#0f172a"/><text x="163.72" y="137.29" fill="#e2e8f0" font-family="monospace" font-size="2.5" text-anchor="middle">102</text>
+  <rect x="125" y="91.08" width="3.52" height="7.04" rx="1" fill="#cbd5e1"/><rect x="125" y="92.56" width="3.52" height="4.08" fill="#b45309"/>
+  <rect x="209.48" y="91.08" width="3.52" height="7.04" rx="1" fill="#cbd5e1"/><rect x="209.48" y="92.56" width="3.52" height="4.08" fill="#b45309"/>
+  <rect x="125" y="110.88" width="3.52" height="7.04" rx="1" fill="#cbd5e1"/><rect x="125" y="112.36" width="3.52" height="4.08" fill="#b45309"/>
+  <text x="169" y="61.6" fill="#0f172a" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">u-blox</text>
+  <text x="169" y="76.56" fill="#334155" font-family="monospace" font-size="6.5" font-weight="bold" text-anchor="middle">NEO-6M</text>
+  <text x="195.4" y="119.24" fill="#334155" font-family="monospace" font-size="4" text-anchor="middle">MS621</text>
+  <text x="164.6" y="100.76" fill="#ffffff" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">GY-GPS6MV2</text>
+  <!-- Header pads at exact 2.54 mm pitch (11.18 px); pad centers = (cx + xMm * 4.4, cy + yMm * 4.4) -->
+  <g data-pin="VCC" class="comp-pad"><rect x="148.94" y="152.02" width="6.6" height="6.6" rx="0.7" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="152.24" cy="155.32" r="1.85" fill="#1e293b"/></g>
+  <text x="152.24" y="150.04" fill="#ffffff" font-family="monospace" font-size="4.8" font-weight="bold" text-anchor="middle">VCC</text>
+  <g data-pin="RX" class="comp-pad"><circle cx="163.41" cy="155.32" r="3.3" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="163.41" cy="155.32" r="1.85" fill="#1e293b"/></g>
+  <text x="163.41" y="150.04" fill="#ffffff" font-family="monospace" font-size="4.8" font-weight="bold" text-anchor="middle">RX</text>
+  <g data-pin="TX" class="comp-pad"><circle cx="174.59" cy="155.32" r="3.3" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="174.59" cy="155.32" r="1.85" fill="#1e293b"/></g>
+  <text x="174.59" y="150.04" fill="#ffffff" font-family="monospace" font-size="4.8" font-weight="bold" text-anchor="middle">TX</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="185.76" cy="155.32" r="3.3" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="185.76" cy="155.32" r="1.85" fill="#1e293b"/></g>
+  <text x="185.76" y="150.04" fill="#ffffff" font-family="monospace" font-size="4.8" font-weight="bold" text-anchor="middle">GND</text>
 </svg>

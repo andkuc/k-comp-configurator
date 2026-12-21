@@ -83,20 +83,52 @@
   ],
   "pinAnchors": {
     "VCC": [
-      144,
-      148
-    ],
-    "RX": [
-      160.5,
-      148
-    ],
-    "TX": [
-      177,
-      148
+      152.24,
+      155.32
     ],
     "GND": [
-      193.5,
-      148
+      185.76,
+      155.32
+    ],
+    "TX": [
+      174.59,
+      155.32
+    ],
+    "RX": [
+      163.41,
+      155.32
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 25,
+      "heightMm": 35,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 12.5,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "svgCropRect": { "x": 114, "y": 11, "w": 110, "h": 154 },
+      "pins": [
+        { "id": "VCC", "xMm": -3.81, "yMm": 15.3, "pin1": true, "role": "vcc" },
+        { "id": "RX", "xMm": -1.27, "yMm": 15.3, "role": "io" },
+        { "id": "TX", "xMm": 1.27, "yMm": 15.3, "role": "io" },
+        { "id": "GND", "xMm": 3.81, "yMm": 15.3, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": -10.3, "yMm": -15.3, "drillMm": 3 },
+        { "xMm": 10.3, "yMm": -15.3, "drillMm": 3 },
+        { "xMm": -10.3, "yMm": 15.3, "drillMm": 3 },
+        { "xMm": 10.3, "yMm": 15.3, "drillMm": 3 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -8000, "yUm": -11100, "zUm": 0, "widthUm": 16000, "depthUm": 12200, "heightUm": 2400, "colorHex": "#cbd5e1", "label": "u-blox NEO-6M GPS Module (Shield Can)" },
+        { "shape": "box", "xUm": -1300, "yUm": -15900, "zUm": 0, "widthUm": 2600, "depthUm": 2600, "heightUm": 1250, "colorHex": "#e2e8f0", "label": "u.FL / IPEX Antenna Jack" },
+        { "shape": "cylinder", "xUm": 6000, "yUm": 6500, "zUm": 0, "diameterUm": 6800, "heightUm": 2100, "colorHex": "#94a3b8", "label": "Backup Cell (MS621)" },
+        { "shape": "box", "xUm": -7950, "yUm": 3700, "zUm": 0, "widthUm": 2900, "depthUm": 1600, "heightUm": 1100, "colorHex": "#0f172a", "label": "662K 3.3V LDO" },
+        { "shape": "box", "xUm": -7950, "yUm": 7550, "zUm": 0, "widthUm": 4900, "depthUm": 3900, "heightUm": 1500, "colorHex": "#1e293b", "label": "24C32 Config EEPROM (SOIC-8)" },
+        { "shape": "box", "xUm": 200, "yUm": 10600, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 600, "colorHex": "#f87171", "label": "PPS Status LED" }
+      ]
+    }
   }
 }

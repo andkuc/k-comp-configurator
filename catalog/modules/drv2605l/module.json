@@ -67,24 +67,56 @@
   ],
   "pinAnchors": {
     "VIN": [
-      24,
-      146
+      39.9,
+      148.58
     ],
     "GND": [
-      45.5,
-      146
+      58.95,
+      148.58
     ],
     "SCL": [
-      67,
-      146
+      78,
+      148.58
     ],
     "SDA": [
-      88.5,
-      146
+      97.05,
+      148.58
     ],
     "IN": [
-      110,
-      146
+      116.1,
+      148.58
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 17.78,
+      "heightMm": 16.51,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.2,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#0369a1",
+      "svgCropRect": { "x": 11.325, "y": 38.087, "w": 133.35, "h": 123.825 },
+      "pins": [
+        { "id": "VIN", "xMm": -5.08, "yMm": 6.477, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -2.54, "yMm": 6.477, "role": "gnd" },
+        { "id": "SCL", "xMm": 0, "yMm": 6.477, "role": "io" },
+        { "id": "SDA", "xMm": 2.54, "yMm": 6.477, "role": "io" },
+        { "id": "IN", "xMm": 5.08, "yMm": 6.477, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": -6.35, "yMm": -5.715, "drillMm": 2.5 },
+        { "xMm": 6.35, "yMm": -5.715, "drillMm": 2.5 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -1500, "yUm": -1373, "zUm": 0, "widthUm": 3000, "depthUm": 3000, "heightUm": 1100, "colorHex": "#1e293b", "label": "DRV2605L Haptic Driver (MSOP-10)" },
+        { "shape": "box", "xUm": -1150, "yUm": -2273, "zUm": 0, "widthUm": 2300, "depthUm": 900, "heightUm": 250, "colorHex": "#cbd5e1", "label": "MSOP-10 Leads (Top Row)" },
+        { "shape": "box", "xUm": -1150, "yUm": 1627, "zUm": 0, "widthUm": 2300, "depthUm": 900, "heightUm": 250, "colorHex": "#cbd5e1", "label": "MSOP-10 Leads (Bottom Row)" },
+        { "shape": "box", "xUm": 4709, "yUm": 397, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 (0805)" },
+        { "shape": "box", "xUm": -5705, "yUm": -365, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 (0805)" },
+        { "shape": "box", "xUm": -3673, "yUm": -365, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 850, "colorHex": "#b45309", "label": "C1 (0805)" },
+        { "shape": "box", "xUm": 2423, "yUm": -365, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 850, "colorHex": "#b45309", "label": "C2 (0805)" }
+      ]
+    }
   }
 }
