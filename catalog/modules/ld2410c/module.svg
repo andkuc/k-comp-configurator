@@ -6,55 +6,51 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    
   </defs>
-  <rect x="10" y="12" width="176" height="134" rx="8" fill="#1e3a8a" stroke="#172554" stroke-width="2.5"/>
-  <rect x="24" y="48" width="148" height="66" rx="3" fill="#b45309" stroke="#f59e0b" stroke-width="1"/>
-  <rect x="34" y="54" width="38" height="30" rx="2" fill="#fde047" stroke="#ca8a04" stroke-width="1"/>
-  <rect x="124" y="54" width="38" height="30" rx="2" fill="#fde047" stroke="#ca8a04" stroke-width="1"/>
-  <path d="M 53 84 L 53 100 L 84 100 M 143 84 L 143 100 L 112 100" fill="none" stroke="#fde047" stroke-width="2"/>
-  <rect x="84.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="84.8" y="118" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="90.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="90.8" y="118" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="96.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="96.8" y="118" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="102.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="102.8" y="118" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="108.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="108.8" y="118" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="78" y="88.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="114" y="88.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="78" y="94.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="114" y="94.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="78" y="100.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="114" y="100.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="78" y="106.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="114" y="106.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="78" y="112.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="114" y="112.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="82" y="86" width="32" height="32" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="87" cy="91" r="1.8" fill="#64748b"/>
-  <text x="98.0" y="100.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">24G</text>
-  <text x="98.0" y="109.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">RADAR</text>
-  <text x="98" y="138" fill="#bfdbfe" font-family="monospace" font-size="8" font-weight="bold" text-anchor="middle">HLK-LD2410C (24GHz)</text>
-  <g data-pin="TX" class="comp-pad"><circle cx="38.0" cy="26.0" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="38.0" cy="26.0" r="2.8" fill="#1e293b"/></g>
-  <text x="38" y="42" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">TX</text>
-  <g data-pin="RX" class="comp-pad"><circle cx="68.0" cy="26.0" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="68.0" cy="26.0" r="2.8" fill="#1e293b"/></g>
-  <text x="68" y="42" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">RX</text>
-  <g data-pin="OUT" class="comp-pad comp-pad-optional"><circle cx="98.0" cy="26.0" r="5.4" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="98.0" cy="26.0" r="2.8" fill="#1e293b"/></g>
-  <text x="98" y="42" fill="#93c5fd" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">OUT</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="128.0" cy="26.0" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="128.0" cy="26.0" r="2.8" fill="#1e293b"/></g>
-  <text x="128" y="42" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">GND</text>
-  <g data-pin="VCC" class="comp-pad"><circle cx="158.0" cy="26.0" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="158.0" cy="26.0" r="2.8" fill="#1e293b"/></g>
-  <text x="158" y="42" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">VCC</text>
+  <!-- HLK-LD2410C 24 GHz presence radar (Hi-Link manual V1.00): antenna side up, 5 pin holes (0.9 mm, 2.54 mm) along the top edge; MCU, LDO and BLE chip sit on the rear side -->
+  <!-- Exact 8 px = 1.00 mm physical board: 22 x 16 mm centered at (98, 79) -->
+  <rect x="10" y="15" width="176" height="128" rx="5.6" fill="#1e3a8a" stroke="#172554" stroke-width="2.2"/>
+  <!-- No mounting holes (held by its header) -->
+  <!-- Antenna substrate (Rogers-like area) with 1 TX + 1 RX patch and microstrip feeds into the radar SoC -->
+  <polygon points="30,46.36 165.2,46.36 165.2,107 118.8,107 118.8,81 77.2,81 77.2,107 30,107" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.6"/>
+  <polygon points="30.8,52.6 67.6,52.6 67.6,74.2 54.4,74.2 54.4,67.8 48.8,67.8 48.8,74.2 30.8,74.2" fill="#eab308" stroke="#ca8a04" stroke-width="0.5"/>
+  <path d="M 51.6 68.6 L 51.6 95 L 80.8 95" fill="none" stroke="#eab308" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="128.4,52.6 165.2,52.6 165.2,74.2 147.2,74.2 147.2,67.8 141.6,67.8 141.6,74.2 128.4,74.2" fill="#eab308" stroke="#ca8a04" stroke-width="0.5"/>
+  <path d="M 144.4 68.6 L 144.4 95 L 115.2 95" fill="none" stroke="#eab308" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- 24 GHz radar SoC QFN-32 (4 x 4 mm), positions match topBodies3d -->
+  <rect x="82" y="85.4" width="32" height="32" rx="1" fill="url(#icBody)" stroke="#475569" stroke-width="0.8"/><rect x="86" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="86" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="89.4" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="89.4" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="89.2" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="89.2" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="92.6" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="92.6" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="92.4" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="92.4" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="95.8" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="95.8" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="95.6" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="95.6" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="99" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="99" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="98.8" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="98.8" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="102.2" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="102.2" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="102" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="102" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="105.4" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="105.4" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="105.2" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="105.2" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="108.6" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="108.6" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="108.4" y="83.36" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="108.4" y="116.64" width="1.6" height="2.8" fill="#cbd5e1"/><rect x="79.96" y="111.8" width="2.8" height="1.6" fill="#cbd5e1"/><rect x="113.24" y="111.8" width="2.8" height="1.6" fill="#cbd5e1"/><circle cx="87.6" cy="91" r="1.6" fill="#64748b"/>
+  <!-- SMD regulators, ICs & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="22" y="117" width="25.6" height="12.8" rx="0.8" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.6"/><rect x="29.04" y="119.56" width="11.52" height="7.68" rx="0.5" fill="#fbbf24" stroke="#b45309" stroke-width="0.4"/>
+  <rect x="64.4" y="131.4" width="12.8" height="6.4" rx="1" fill="#cbd5e1"/><rect x="67.09" y="131.4" width="7.42" height="6.4" fill="#b45309"/>
+  <rect x="148" y="129.72" width="21.6" height="8.96" fill="#cbd5e1"/><rect x="152.1" y="127.8" width="13.39" height="12.8" rx="0.6" fill="#1e293b" stroke="#475569" stroke-width="0.5"/><rect x="153.62" y="127.8" width="1.73" height="12.8" fill="#e2e8f0"/>
+  <rect x="104" y="130.2" width="4" height="8" rx="1" fill="#cbd5e1"/><rect x="104" y="131.72" width="4" height="4.96" fill="#0f172a"/>
+  <rect x="112" y="130.2" width="4" height="8" rx="1" fill="#cbd5e1"/><rect x="112" y="131.72" width="4" height="4.96" fill="#0f172a"/>
+  <rect x="120" y="130.2" width="4" height="8" rx="1" fill="#cbd5e1"/><rect x="120" y="131.72" width="4" height="4.96" fill="#0f172a"/>
+  <rect x="128" y="130.2" width="4" height="8" rx="1" fill="#cbd5e1"/><rect x="128" y="131.72" width="4" height="4.96" fill="#0f172a"/>
+  <rect x="137.6" y="130.2" width="4" height="8" rx="1" fill="#cbd5e1"/><rect x="137.6" y="131.88" width="4" height="4.64" fill="#b45309"/>
+  <rect x="171.6" y="97" width="8" height="4" rx="1" fill="#cbd5e1"/><rect x="173.12" y="97" width="4.96" height="4" fill="#0f172a"/>
+  <rect x="171.6" y="105.8" width="8" height="4" rx="1" fill="#cbd5e1"/><rect x="173.12" y="105.8" width="4.96" height="4" fill="#0f172a"/>
+  <rect x="168.4" y="114.2" width="12.8" height="6.4" rx="1" fill="#cbd5e1"/><rect x="171.09" y="114.2" width="7.42" height="6.4" fill="#b45309"/>
+  <rect x="126.8" y="103.4" width="8" height="4" rx="1" fill="#cbd5e1"/><rect x="128.48" y="103.4" width="4.64" height="4" fill="#b45309"/>
+  <rect x="126.8" y="112.2" width="8" height="4" rx="1" fill="#cbd5e1"/><rect x="128.48" y="112.2" width="4.64" height="4" fill="#b45309"/>
+  <rect x="66.8" y="124.2" width="8" height="4" rx="1" fill="#cbd5e1"/><rect x="68.32" y="124.2" width="4.96" height="4" fill="#0f172a"/>
+  <rect x="38" y="134.6" width="8" height="4" rx="1" fill="#cbd5e1"/><rect x="39.52" y="134.6" width="4.96" height="4" fill="#0f172a"/>
+  <text x="102.8" y="124.2" fill="#bfdbfe" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">HLK-LD2410C</text>
+  <text x="49.2" y="66.2" fill="#92400e" font-family="monospace" font-size="4.2" text-anchor="middle">TX</text>
+  <text x="146.8" y="66.2" fill="#92400e" font-family="monospace" font-size="4.2" text-anchor="middle">RX</text>
+  <!-- Header pads at exact 2.54 mm pitch (20.32 px); pad centers = (cx + xMm * 8, cy + yMm * 8) -->
+  <g data-pin="TX" class="comp-pad"><rect x="51.36" y="20.2" width="12" height="12" rx="1.28" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="57.36" cy="26.2" r="3.36" fill="#1e293b"/></g>
+  <text x="57.36" y="39.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">TX</text>
+  <g data-pin="RX" class="comp-pad"><circle cx="77.68" cy="26.2" r="6" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="77.68" cy="26.2" r="3.36" fill="#1e293b"/></g>
+  <text x="77.68" y="39.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">RX</text>
+  <g data-pin="OUT" class="comp-pad comp-pad-optional"><circle cx="98" cy="26.2" r="6" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="98" cy="26.2" r="3.36" fill="#1e293b"/></g>
+  <text x="98" y="39.5" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">OUT</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="118.32" cy="26.2" r="6" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="118.32" cy="26.2" r="3.36" fill="#1e293b"/></g>
+  <text x="118.32" y="39.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">GND</text>
+  <g data-pin="VCC" class="comp-pad"><circle cx="138.64" cy="26.2" r="6" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="138.64" cy="26.2" r="3.36" fill="#1e293b"/></g>
+  <text x="138.64" y="39.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">VCC</text>
 </svg>

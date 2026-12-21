@@ -95,25 +95,51 @@
     158
   ],
   "pinAnchors": {
-    "TX": [
-      38,
-      26
-    ],
-    "RX": [
-      68,
-      26
+    "VCC": [
+      138.64,
+      26.2
     ],
     "GND": [
-      128,
-      26
+      118.32,
+      26.2
     ],
-    "VCC": [
-      158,
-      26
+    "TX": [
+      57.36,
+      26.2
+    ],
+    "RX": [
+      77.68,
+      26.2
     ],
     "OUT": [
       98,
-      26
+      26.2
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 22,
+      "heightMm": 16,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.2,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1e3a8a",
+      "svgCropRect": { "x": 10, "y": 15, "w": 176, "h": 128 },
+      "pins": [
+        { "id": "TX", "xMm": -5.08, "yMm": -6.6, "pin1": true, "role": "io" },
+        { "id": "RX", "xMm": -2.54, "yMm": -6.6, "role": "io" },
+        { "id": "OUT", "xMm": 0, "yMm": -6.6, "role": "io" },
+        { "id": "GND", "xMm": 2.54, "yMm": -6.6, "role": "gnd" },
+        { "id": "VCC", "xMm": 5.08, "yMm": -6.6, "role": "vcc" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -2000, "yUm": 800, "zUm": 0, "widthUm": 4000, "depthUm": 4000, "heightUm": 850, "colorHex": "#0f172a", "label": "24 GHz Radar SoC (QFN-32)" },
+        { "shape": "box", "xUm": -9500, "yUm": 4750, "zUm": 0, "widthUm": 3200, "depthUm": 1600, "heightUm": 900, "colorHex": "#f8fafc", "label": "Ambient Light Sensor (1206)" },
+        { "shape": "box", "xUm": -4200, "yUm": 6550, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 800, "colorHex": "#b45309", "label": "C (0603)" },
+        { "shape": "box", "xUm": 6250, "yUm": 6100, "zUm": 0, "widthUm": 2700, "depthUm": 1600, "heightUm": 1100, "colorHex": "#1e293b", "label": "Diode (SOD-123)" }
+      ]
+    }
   }
 }

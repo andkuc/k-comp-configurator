@@ -6,31 +6,44 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    
+    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
   </defs>
-  <rect x="14" y="12" width="124" height="142" rx="6" fill="#16a34a" stroke="#14532d" stroke-width="2.5"/>
-  <text x="76" y="29" fill="#ffffff" font-family="monospace" font-size="8.2" font-weight="bold" text-anchor="middle">FS1000A 433MHz TX</text>
-  <circle cx="88" cy="68" r="24" fill="url(#metalCan)" stroke="#475569" stroke-width="2"/>
-  <text x="88" y="71" fill="#334155" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">R433A</text>
-  <ellipse cx="42" cy="64" rx="14" ry="8" fill="none" stroke="#b45309" stroke-width="3.6"/>
-  <ellipse cx="42" cy="84" rx="12" ry="7" fill="none" stroke="#b45309" stroke-width="3.2"/>
-  <rect x="32" y="102" width="13" height="6" rx="1" fill="#cbd5e1"/><rect x="34.5" y="102" width="8" height="6" fill="#0f172a"/><text x="38.5" y="106.6" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">103</text>
-  <rect x="54" y="102" width="11" height="5.5" rx="1" fill="#cbd5e1"/><rect x="56" y="102" width="7" height="5.5" fill="#b45309"/>
-  <g><circle cx="120.0" cy="104.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="120.0" cy="104.0" r="2.6" fill="#1e293b"/></g>
-  <text x="108" y="107" fill="#dcfce7" font-family="monospace" font-size="6.6" font-weight="bold" text-anchor="end">ANT</text>
-  <g data-pin="DATA" class="comp-pad"><circle cx="42.0" cy="140.0" r="5.6" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="42.0" cy="140.0" r="2.9" fill="#1e293b"/></g>
-  <text x="42" y="129" fill="#ffffff" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">DATA</text>
-  <g data-pin="VCC" class="comp-pad"><rect x="70.4" y="134.4" width="11.2" height="11.2" rx="1.5" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="76.0" cy="140.0" r="2.9" fill="#1e293b"/></g>
-  <text x="76" y="129" fill="#ffffff" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">VCC</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="110.0" cy="140.0" r="5.6" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="110.0" cy="140.0" r="2.9" fill="#1e293b"/></g>
-  <text x="110" y="129" fill="#ffffff" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">GND</text>
+  <!-- FS1000A / XY-FST 433 MHz ASK transmitter: 3-pin header (DATA, VCC, GND) on a 90 deg bent header, R433A SAW resonator, RF transistor, ANT pad -->
+  <!-- Exact 7 px = 1.00 mm physical board: 19 x 19 mm centered at (76, 83) -->
+  <rect x="9.5" y="16.5" width="133" height="133" rx="4.9" fill="#16a34a" stroke="#14532d" stroke-width="2.2"/>
+  <path d="M 58.22 135.15 L 58.22 108.2 L 45.9 108.2 L 45.9 103.3" fill="none" stroke="#15803d" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 76 135.15 L 76 100.5 L 83 92.8" fill="none" stroke="#15803d" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 93.78 135.15 L 93.78 125 L 104 125 L 104 115.2" fill="none" stroke="#15803d" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 130.6 28.4 L 122.2 36.8" fill="none" stroke="#15803d" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- No mounting holes (stands on its 90 deg header) -->
+  <!-- ANT solder pad for the 17 cm wire antenna (not a header pin) -->
+  <circle cx="130.6" cy="28.4" r="5.95" fill="#94a3b8" stroke="#64748b" stroke-width="0.8"/><circle cx="130.6" cy="28.4" r="3.15" fill="#334155"/>
+  <!-- R433A SAW resonator can + air-core tank coil (positions match topBodies3d) -->
+  <circle cx="93.5" cy="62" r="28" fill="url(#metalCan)" stroke="#475569" stroke-width="1.4"/><circle cx="93.5" cy="62" r="23.1" fill="none" stroke="#94a3b8" stroke-width="0.8"/>
+  <ellipse cx="29.8" cy="48" rx="2.8" ry="8.4" fill="none" stroke="#b45309" stroke-width="1.8"/><ellipse cx="35.4" cy="48" rx="2.8" ry="8.4" fill="none" stroke="#b45309" stroke-width="1.8"/><ellipse cx="41" cy="48" rx="2.8" ry="8.4" fill="none" stroke="#b45309" stroke-width="1.8"/><ellipse cx="46.6" cy="48" rx="2.8" ry="8.4" fill="none" stroke="#b45309" stroke-width="1.8"/><ellipse cx="52.2" cy="48" rx="2.8" ry="8.4" fill="none" stroke="#b45309" stroke-width="1.8"/>
+  <!-- SMD regulators, ICs & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="30.85" y="91.4" width="20.3" height="11.2" rx="1" fill="#0f172a" stroke="#334155" stroke-width="0.6"/><rect x="39.74" y="89.16" width="2.52" height="2.24" fill="#cbd5e1"/><rect x="33.65" y="102.6" width="2.52" height="2.24" fill="#cbd5e1"/><rect x="45.83" y="102.6" width="2.52" height="2.24" fill="#cbd5e1"/>
+  <rect x="31.9" y="115.2" width="11.2" height="5.6" rx="1" fill="#cbd5e1"/><rect x="34.03" y="115.2" width="6.94" height="5.6" fill="#0f172a"/><text x="37.5" y="119.41" fill="#e2e8f0" font-family="monospace" font-size="3.9" text-anchor="middle">103</text>
+  <rect x="55" y="111" width="11.2" height="5.6" rx="1" fill="#cbd5e1"/><rect x="57.35" y="111" width="6.5" height="5.6" fill="#b45309"/>
+  <rect x="106.8" y="112.4" width="11.2" height="5.6" rx="1" fill="#cbd5e1"/><rect x="108.93" y="112.4" width="6.94" height="5.6" fill="#0f172a"/><text x="112.4" y="116.61" fill="#e2e8f0" font-family="monospace" font-size="3.9" text-anchor="middle">102</text>
+  <rect x="126.4" y="91.4" width="5.6" height="11.2" rx="1" fill="#cbd5e1"/><rect x="126.4" y="93.75" width="5.6" height="6.5" fill="#b45309"/>
+  <text x="93.5" y="64.8" fill="#334155" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">R433A</text>
+  <text x="43.8" y="29.8" fill="#ffffff" font-family="monospace" font-size="5.4" font-weight="bold" text-anchor="middle">FS1000A</text>
+  <text x="43.8" y="76.7" fill="#dcfce7" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">433MHz</text>
+  <text x="120.8" y="41" fill="#dcfce7" font-family="monospace" font-size="4.6" font-weight="bold" text-anchor="end">ANT</text>
+  <!-- Header pads at exact 2.54 mm pitch (17.78 px); pad centers = (cx + xMm * 7, cy + yMm * 7) -->
+  <g data-pin="DATA" class="comp-pad"><rect x="52.97" y="135.15" width="10.5" height="10.5" rx="1.12" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="58.22" cy="140.4" r="2.94" fill="#1e293b"/></g>
+  <text x="58.22" y="132" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">DATA</text>
+  <g data-pin="VCC" class="comp-pad"><circle cx="76" cy="140.4" r="5.25" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="76" cy="140.4" r="2.94" fill="#1e293b"/></g>
+  <text x="76" y="132" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">VCC</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="93.78" cy="140.4" r="5.25" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="93.78" cy="140.4" r="2.94" fill="#1e293b"/></g>
+  <text x="93.78" y="132" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">GND</text>
 </svg>

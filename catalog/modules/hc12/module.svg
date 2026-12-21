@@ -6,85 +6,98 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="45%" stop-color="#cbd5e1"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
-    </linearGradient>
     <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    
+    <linearGradient id="metalCan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
   </defs>
-  <rect x="12" y="12" width="122" height="150" rx="5" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2.5"/>
-  <rect x="48.8" y="24" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="48.8" y="62" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="56.0" y="24" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="56.0" y="62" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="63.2" y="24" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="63.2" y="62" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="70.4" y="24" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="70.4" y="62" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="77.6" y="24" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="77.6" y="62" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="84.8" y="24" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="84.8" y="62" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="42" y="30.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="90" y="30.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="42" y="39.5" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="90" y="39.5" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="42" y="48.1" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="90" y="48.1" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="42" y="56.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="90" y="56.8" width="4" height="2.4" fill="#cbd5e1"/>
-  <rect x="46" y="28" width="44" height="34" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="51" cy="33" r="1.8" fill="#64748b"/>
-  <text x="68.0" y="43.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">SI4463</text>
-  <text x="68.0" y="52.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">433MHz</text>
-  <rect x="50.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="50.8" y="116" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="57.2" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="57.2" y="116" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="63.6" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="63.6" y="116" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="70.0" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="70.0" y="116" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="76.4" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="76.4" y="116" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="82.8" y="82" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="82.8" y="116" width="2.4" height="4" fill="#cbd5e1"/>
-  <rect x="48" y="86" width="40" height="30" rx="2" fill="url(#icBody)" stroke="#475569" stroke-width="1"/>
-  <circle cx="53" cy="91" r="1.8" fill="#64748b"/>
-  <text x="68.0" y="99.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">STM8S</text>
-  <text x="68.0" y="108.5" fill="#e2e8f0" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">UART</text>
-  <rect x="20" y="64" width="16" height="24" rx="2" fill="url(#metalCan)" stroke="#475569" stroke-width="1"/>
-  <path d="M 134 140 L 154 140" stroke="#94a3b8" stroke-width="3"/>
-  <rect x="148" y="18" width="38" height="126" rx="12" fill="none" stroke="none"/>
-  <ellipse cx="168" cy="24.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="32.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="41.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="49.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="58.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="66.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="75.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="83.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="92.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="100.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="109.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="117.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="126.0" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <ellipse cx="168" cy="134.5" rx="15" ry="4" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
-  <text x="168" y="156" fill="#cbd5e1" font-family="monospace" font-size="6.8" font-weight="bold" text-anchor="middle">433MHz ANT</text>
-  <text x="73" y="132" fill="#ffffff" font-family="monospace" font-size="8.5" font-weight="bold" text-anchor="middle">HC-12 RF</text>
-  <g data-pin="VCC" class="comp-pad"><circle cx="26.0" cy="150.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="26.0" cy="150.0" r="2.7" fill="#1e293b"/></g>
-  <text x="26" y="140" fill="#fde047" font-family="monospace" font-size="6.2" font-weight="bold" text-anchor="middle">VCC</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="49.0" cy="150.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="49.0" cy="150.0" r="2.7" fill="#1e293b"/></g>
-  <text x="49" y="140" fill="#fde047" font-family="monospace" font-size="6.2" font-weight="bold" text-anchor="middle">GND</text>
-  <g data-pin="RXD" class="comp-pad"><circle cx="72.0" cy="150.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="72.0" cy="150.0" r="2.7" fill="#1e293b"/></g>
-  <text x="72" y="140" fill="#fde047" font-family="monospace" font-size="6.2" font-weight="bold" text-anchor="middle">RXD</text>
-  <g data-pin="TXD" class="comp-pad"><circle cx="95.0" cy="150.0" r="5.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="95.0" cy="150.0" r="2.7" fill="#1e293b"/></g>
-  <text x="95" y="140" fill="#fde047" font-family="monospace" font-size="6.2" font-weight="bold" text-anchor="middle">TXD</text>
-  <g data-pin="SET" class="comp-pad comp-pad-optional"><circle cx="118.0" cy="150.0" r="5.2" fill="#94a3b8" stroke="#64748b" stroke-width="1"/><circle cx="118.0" cy="150.0" r="2.7" fill="#1e293b"/></g>
-  <text x="118" y="140" fill="#93c5fd" font-family="monospace" font-size="6.2" font-weight="bold" text-anchor="middle">SET</text>
+  <!-- HC-12 433 MHz UART transceiver (SI4463 + STM8S003, layout per open STEP model): 5-pin bottom header, u.FL jack + ANT/GND edge pads at the top end; spring antenna drawn beside the PCB -->
+  <!-- Exact 5.6 px = 1.00 mm physical board: 13.2 x 27.4 mm centered at (62, 87) -->
+  <rect x="25.04" y="10.28" width="73.92" height="153.44" rx="3.92" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2.2"/>
+  <path d="M 33.55 153.36 L 33.55 122.84 L 35.68 120.04" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 62 153.36 L 62 138.52 L 54.44 134.6" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 76.22 153.36 L 76.22 138.52 L 84.68 134.6" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 63.57 65.72 L 63.57 55.64 L 52.48 47.8 L 52.48 22.6" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M 44.08 25.4 L 52.48 25.4" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- No mounting holes (the HC-12 is held by its header) -->
+  <!-- Antenna end: GND / ANT / GND edge pads (spring antenna solder point, not header pins) -->
+  <rect x="33.78" y="10.84" width="8.96" height="4.48" rx="0.6" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.6"/><circle cx="38.26" cy="13.64" r="2.13" fill="#334155"/>
+  <rect x="48" y="10.84" width="8.96" height="11.2" rx="0.6" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.6"/><circle cx="52.48" cy="13.64" r="2.13" fill="#334155"/>
+  <rect x="62.22" y="10.84" width="8.96" height="4.48" rx="0.6" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.6"/><circle cx="66.7" cy="13.64" r="2.13" fill="#334155"/>
+  <!-- 433 MHz spring antenna soldered to ANT (Workbench card only, outside the PCB crop) -->
+  <path d="M 52.48 13.64 L 52.48 5 L 150 5 L 162 18" fill="none" stroke="#94a3b8" stroke-width="2"/>
+  <ellipse cx="162" cy="24" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="32.4" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="40.8" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="49.2" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="57.6" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="66" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="74.4" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="82.8" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="91.2" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="99.6" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="108" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="116.4" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="124.8" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="133.2" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <ellipse cx="162" cy="141.6" rx="14" ry="3.8" fill="none" stroke="#94a3b8" stroke-width="2.4"/>
+  <text x="162" y="158" fill="#cbd5e1" font-family="monospace" font-size="6.6" font-weight="bold" text-anchor="middle">433MHz ANT</text>
+  <!-- u.FL / IPEX jack, SI4463 QFN-20, STM8S003 TSSOP-20 (positions match topBodies3d) -->
+  <rect x="29.24" y="18.12" width="14.56" height="14.56" rx="1" fill="#e2e8f0" stroke="#64748b" stroke-width="0.8"/><circle cx="36.52" cy="25.4" r="4.48" fill="#cbd5e1" stroke="#475569" stroke-width="0.6"/><circle cx="36.52" cy="25.4" r="1.68" fill="#fbbf24"/>
+  <rect x="52.37" y="66" width="22.4" height="22.4" rx="1.2" fill="url(#icBody)" stroke="#475569" stroke-width="0.9"/><circle cx="54.61" cy="68.24" r="1.23" fill="#64748b"/>
+  <rect x="51.64" y="98.62" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="98.62" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="102.26" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="102.26" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="105.9" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="105.9" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="109.54" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="109.54" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="113.18" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="113.18" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="116.82" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="116.82" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="120.46" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="120.46" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="124.1" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="124.1" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="127.74" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="127.74" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="51.64" y="131.38" width="5.6" height="1.68" fill="#cbd5e1"/><rect x="81.88" y="131.38" width="5.6" height="1.68" fill="#cbd5e1"/>
+  <rect x="57.24" y="97.64" width="24.64" height="36.4" rx="1.2" fill="url(#icBody)" stroke="#475569" stroke-width="0.9"/>
+  <circle cx="60.6" cy="101" r="1.12" fill="#64748b"/>
+  <rect x="82.72" y="74.96" width="13.44" height="16.8" rx="1.2" fill="url(#metalCan)" stroke="#64748b" stroke-width="0.8"/>
+  <!-- SMD regulators, ICs & passives (non-svg-only positions match shieldBridge.physicalMm.topBodies3d) -->
+  <rect x="31.76" y="103.63" width="7.84" height="15.12" rx="1" fill="#0f172a" stroke="#334155" stroke-width="0.6"/><rect x="29.97" y="110.18" width="1.79" height="2.02" fill="#cbd5e1"/><rect x="39.6" y="105.65" width="1.79" height="2.02" fill="#cbd5e1"/><rect x="39.6" y="114.72" width="1.79" height="2.02" fill="#cbd5e1"/>
+  <rect x="30.36" y="93.1" width="11.2" height="6.72" rx="1" fill="#cbd5e1"/><rect x="32.71" y="93.1" width="6.5" height="6.72" fill="#b45309"/>
+  <rect x="26.47" y="138.24" width="4.76" height="7.84" rx="1" fill="#cbd5e1"/><rect x="26.47" y="139.89" width="4.76" height="4.55" fill="#b45309"/>
+  <rect x="63.68" y="48.64" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="64.86" y="48.64" width="3.25" height="2.8" fill="#b45309"/>
+  <rect x="72.36" y="19.8" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="73.54" y="19.8" width="3.25" height="2.8" fill="#b45309"/>
+  <rect x="72.36" y="26.8" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="73.54" y="26.8" width="3.25" height="2.8" fill="#b45309"/>
+  <rect x="88.99" y="29.6" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="88.99" y="30.78" width="2.8" height="3.25" fill="#b45309"/>
+  <rect x="88.99" y="42.48" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="88.99" y="43.66" width="2.8" height="3.25" fill="#b45309"/>
+  <rect x="49.79" y="25.4" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="49.79" y="26.58" width="2.8" height="3.25" fill="#b45309"/>
+  <rect x="32.21" y="81.06" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="32.21" y="82.13" width="2.8" height="3.47" fill="#0f172a"/>
+  <rect x="39.43" y="81.06" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="39.43" y="82.13" width="2.8" height="3.47" fill="#0f172a"/>
+  <rect x="39.43" y="68.74" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="39.43" y="69.81" width="2.8" height="3.47" fill="#0f172a"/>
+  <rect x="35.12" y="43.88" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="36.18" y="43.88" width="3.47" height="2.8" fill="#0f172a"/>
+  <rect x="48" y="36.6" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="49.06" y="36.6" width="3.47" height="2.8" fill="#0f172a"/>
+  <rect x="48" y="43.88" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="49.06" y="43.88" width="3.47" height="2.8" fill="#0f172a"/>
+  <rect x="83.56" y="59.84" width="5.6" height="2.8" rx="1" fill="#cbd5e1"/><rect x="84.62" y="59.84" width="3.47" height="2.8" fill="#0f172a"/>
+  <rect x="73.93" y="33.52" width="5.6" height="10.64" rx="1" fill="#334155" stroke="#0f172a" stroke-width="0.5"/><rect x="73.93" y="33.52" width="0.9" height="10.64" fill="#cbd5e1"/><rect x="78.63" y="33.52" width="0.9" height="10.64" fill="#cbd5e1"/>
+  <rect x="60.04" y="141.99" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="60.04" y="143.06" width="2.8" height="3.47" fill="#0f172a"/>
+  <rect x="67.04" y="141.99" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="67.04" y="143.06" width="2.8" height="3.47" fill="#0f172a"/>
+  <rect x="91.68" y="140.76" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="91.68" y="141.82" width="2.8" height="3.47" fill="#0f172a"/>
+  <rect x="93.92" y="128.55" width="2.8" height="5.6" rx="1" fill="#cbd5e1"/><rect x="93.92" y="129.62" width="2.8" height="3.47" fill="#0f172a"/>
+  <text x="63.57" y="80.28" fill="#e2e8f0" font-family="monospace" font-size="4.2" font-weight="bold" text-anchor="middle">SI4463</text>
+  <text x="69.56" y="115.84" fill="#e2e8f0" font-family="monospace" font-size="4.2" font-weight="bold" text-anchor="middle" transform="rotate(-90 69.56 115.84)">STM8S003</text>
+  <text x="52.48" y="36.6" fill="#bfdbfe" font-family="monospace" font-size="4" font-weight="bold" text-anchor="middle">ANT</text>
+  <text x="45.2" y="134.04" fill="#ffffff" font-family="monospace" font-size="6.5" font-weight="bold" text-anchor="middle" transform="rotate(-90 45.2 134.04)">HC-12</text>
+  <!-- Header pads at exact 2.54 mm pitch (14.22 px); pad centers = (cx + xMm * 5.6, cy + yMm * 5.6) -->
+  <g data-pin="VCC" class="comp-pad"><rect x="29.35" y="153.92" width="8.4" height="8.4" rx="0.9" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="33.55" cy="158.12" r="2.35" fill="#1e293b"/></g>
+  <text x="33.55" y="151.4" fill="#ffffff" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">VCC</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="47.78" cy="158.12" r="4.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="47.78" cy="158.12" r="2.35" fill="#1e293b"/></g>
+  <text x="47.78" y="151.4" fill="#ffffff" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">GND</text>
+  <g data-pin="RXD" class="comp-pad"><circle cx="62" cy="158.12" r="4.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="62" cy="158.12" r="2.35" fill="#1e293b"/></g>
+  <text x="62" y="151.4" fill="#ffffff" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">RXD</text>
+  <g data-pin="TXD" class="comp-pad"><circle cx="76.22" cy="158.12" r="4.2" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="76.22" cy="158.12" r="2.35" fill="#1e293b"/></g>
+  <text x="76.22" y="151.4" fill="#ffffff" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">TXD</text>
+  <g data-pin="SET" class="comp-pad comp-pad-optional"><circle cx="90.45" cy="158.12" r="4.2" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="90.45" cy="158.12" r="2.35" fill="#1e293b"/></g>
+  <text x="90.45" y="151.4" fill="#93c5fd" font-family="monospace" font-size="5" font-weight="bold" text-anchor="middle">SET</text>
 </svg>

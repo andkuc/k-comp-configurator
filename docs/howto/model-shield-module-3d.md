@@ -2,7 +2,7 @@
 
 Use this playbook to upgrade any external breakout module under `catalog/modules/<id>/` to an exact physical 2D Shield footprint, scale-accurate `module.svg` artwork, and a realistic, lightweight Three.js 3D model (with automatic support for **Socket**, **Direct Solder**, and **Cable Breakout** modes — **zero Shield core or 3D viewer code edits required**).
 
-> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `20 / 50`) and the prioritized backlog of remaining modules.
+> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `30 / 50`) and the prioritized backlog of remaining modules.
 
 ---
 
@@ -139,7 +139,8 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 > - Breakout with 5.08 mm screw terminal & cylinders: `catalog/modules/ina219/`
 > - Optical sensor with flat emitter/receiver window bodies: `catalog/modules/vl53l1x/`, `catalog/modules/max30102/`
 > - Dual-header board (MCU + load-cell header inset between 4 corner holes), DIGITAL module forced to `socket-on-shield`: `catalog/modules/hx711/`
-> - Upright module on a 90° bent header (`mountStyle: "upright"`): `catalog/modules/hc-sr04/`
+> - Upright module on a 90° bent header (`mountStyle: "upright"`): `catalog/modules/hc-sr04/`; off-center header incl. an unwired duplicate pin (`role: "nc"`) and a lying coil (`cylinder` with `axis: "x"`): `catalog/modules/rf433-rx/`
+> - Non-2.54 mm header (2×4 at 2.0 mm pitch, 4 NC pins) and a 45°-rotated IC modeled as a 4-sided cylinder (`"sides": 4`, `diameterUm` = diagonal): `catalog/modules/ld2450/`
 
 ### Upright Modules (`mountStyle: "upright"`)
 

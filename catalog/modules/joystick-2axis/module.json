@@ -178,11 +178,15 @@
       ],
       "topBodies3d": [
         { "shape": "box", "xUm": -7500, "yUm": -9500, "zUm": 0, "widthUm": 15000, "depthUm": 15000, "heightUm": 10500, "colorHex": "#27272a", "label": "Joystick Housing (PS2-Style)" },
-        { "shape": "box", "xUm": -10300, "yUm": -6500, "zUm": 0, "widthUm": 2600, "depthUm": 9000, "heightUm": 9500, "colorHex": "#059669", "label": "X-Axis Potentiometer 10k" },
-        { "shape": "box", "xUm": -4500, "yUm": -12100, "zUm": 0, "widthUm": 9000, "depthUm": 2600, "heightUm": 9500, "colorHex": "#059669", "label": "Y-Axis Potentiometer 10k" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 10500, "diameterUm": 11000, "heightUm": 2500, "colorHex": "#3f3f46", "label": "Gimbal Dome" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 13000, "diameterUm": 4000, "heightUm": 6000, "colorHex": "#52525b", "label": "Stick Shaft" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 18500, "diameterUm": 20000, "heightUm": 6500, "colorHex": "#1f2937", "label": "Thumbstick Cap" }
+        { "shape": "box", "xUm": -10300, "yUm": -6500, "zUm": 0, "widthUm": 2600, "depthUm": 9000, "heightUm": 9500, "colorHex": "#292524", "label": "X-Axis Potentiometer 10k (B103)" },
+        { "shape": "box", "xUm": -4500, "yUm": -12100, "zUm": 0, "widthUm": 9000, "depthUm": 2600, "heightUm": 9500, "colorHex": "#292524", "label": "Y-Axis Potentiometer 10k (B103)" },
+        { "shape": "box", "xUm": 7500, "yUm": -4500, "zUm": 0, "widthUm": 1600, "depthUm": 5000, "heightUm": 3000, "colorHex": "#e2e8f0", "label": "SW Push Switch (under the Gimbal)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 10500, "diameterUm": 11000, "heightUm": 500, "colorHex": "#3f3f46", "label": "Gimbal (under the Cap Skirt)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 11000, "diameterUm": 25000, "heightUm": 2500, "colorHex": "#1f2937", "label": "Thumbstick Cap Skirt (Rim)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 13500, "diameterUm": 21000, "heightUm": 2500, "colorHex": "#1f2937", "label": "Thumbstick Cap Skirt (Dome)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 16000, "diameterUm": 14000, "heightUm": 2500, "colorHex": "#1f2937", "label": "Thumbstick Cap Skirt (Top)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 18500, "diameterUm": 9000, "heightUm": 1500, "colorHex": "#1f2937", "label": "Thumbstick Neck" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2000, "zUm": 20000, "diameterUm": 19000, "heightUm": 5000, "colorHex": "#1f2937", "label": "Thumbstick Top Disc" }
       ]
     }
   }

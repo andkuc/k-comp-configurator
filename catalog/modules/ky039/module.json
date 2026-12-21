@@ -58,17 +58,46 @@
     152
   ],
   "pinAnchors": {
-    "SIG": [
-      28,
-      44
-    ],
     "5V": [
-      28,
+      23,
       76
     ],
     "GND": [
-      28,
-      108
+      23,
+      95.05
+    ],
+    "SIG": [
+      23,
+      56.95
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 20,
+      "heightMm": 15,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 18.7,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#18181b",
+      "svgCropRect": { "x": 8, "y": 19.75, "w": 150, "h": 112.5 },
+      "pins": [
+        { "id": "SIG", "xMm": -8, "yMm": -2.54, "pin1": true, "role": "io" },
+        { "id": "5V", "xMm": -8, "yMm": 0, "role": "vcc" },
+        { "id": "GND", "xMm": -8, "yMm": 2.54, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": 7.5, "yMm": -5, "drillMm": 2 },
+        { "xMm": 7.5, "yMm": 5, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": -600, "yUm": -3600, "zUm": 0, "diameterUm": 5800, "heightUm": 1000, "colorHex": "#e0f2fe", "label": "IR LED 5 mm (Flange)" },
+        { "shape": "cylinder", "xUm": -600, "yUm": -3600, "zUm": 1000, "diameterUm": 5000, "heightUm": 7600, "colorHex": "#bae6fd", "label": "IR LED 5 mm (940 nm)" },
+        { "shape": "cylinder", "xUm": -600, "yUm": 3600, "zUm": 0, "diameterUm": 5800, "heightUm": 1000, "colorHex": "#1e293b", "label": "Phototransistor 5 mm (Flange)" },
+        { "shape": "cylinder", "xUm": -600, "yUm": 3600, "zUm": 1000, "diameterUm": 5000, "heightUm": 7600, "colorHex": "#334155", "label": "Phototransistor 5 mm" },
+        { "shape": "box", "xUm": 3400, "yUm": -2625, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 500, "colorHex": "#0f172a", "label": "LED Resistor 330R (0805)" },
+        { "shape": "box", "xUm": 3400, "yUm": 1375, "zUm": 0, "widthUm": 2000, "depthUm": 1250, "heightUm": 500, "colorHex": "#0f172a", "label": "Collector Resistor 10k (0805)" }
+      ]
+    }
   }
 }

@@ -73,20 +73,50 @@
   ],
   "pinAnchors": {
     "VCC": [
-      38,
-      168
+      59.43,
+      172.52
     ],
     "GND": [
-      66,
-      168
+      73.14,
+      172.52
     ],
     "AO": [
-      122,
-      168
+      100.57,
+      172.52
     ],
     "DO": [
-      94,
-      168
+      86.86,
+      172.52
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 20,
+      "heightMm": 32,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 24.1,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "svgCropRect": { "x": 26, "y": 11.6, "w": 108, "h": 172.8 },
+      "pins": [
+        { "id": "VCC", "xMm": -3.81, "yMm": 13.8, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -1.27, "yMm": 13.8, "role": "gnd" },
+        { "id": "DO", "xMm": 1.27, "yMm": 13.8, "role": "io" },
+        { "id": "AO", "xMm": 3.81, "yMm": 13.8, "role": "io" }
+      ],
+      "mountingHoles": [
+        { "xMm": -7.5, "yMm": -13.5, "drillMm": 3 },
+        { "xMm": 7.5, "yMm": -13.5, "drillMm": 3 },
+        { "xMm": -7.5, "yMm": 13.5, "drillMm": 3 },
+        { "xMm": 7.5, "yMm": 13.5, "drillMm": 3 }
+      ],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": 0, "yUm": -4000, "zUm": 0, "diameterUm": 19500, "heightUm": 5000, "colorHex": "#27272a", "label": "MQ-135 Bakelite Base" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -4000, "zUm": 5000, "diameterUm": 18300, "heightUm": 900, "colorHex": "#cbd5e1", "label": "MQ-135 Crimped Cap Shoulder" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -4000, "zUm": 5900, "diameterUm": 16800, "heightUm": 6300, "colorHex": "#94a3b8", "label": "MQ-135 Stainless Double-Mesh Cap" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -4000, "zUm": 12200, "diameterUm": 12000, "heightUm": 1800, "colorHex": "#cbd5e1", "label": "MQ-135 Mesh Cap Dome" }
+      ]
+    }
   }
 }

@@ -247,7 +247,21 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       // PN532 V3: 4-pin I2C header + 8-pin host header (SCK…RSTO) -> 12 physical pads (1.27 mm aux pads are not header pins)
       { id: 'pn532', expectedPads: 12, pinMap: { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' } },
       // UART module forced to socket-on-shield
-      { id: 'gy-neo6m', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', TX: 'D6', RX: 'D7' } }
+      { id: 'gy-neo6m', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', TX: 'D6', RX: 'D7' } },
+      // Wave B RF / radar: HC-12 (ANT/GND edge pads are not header pins), 433 MHz RX/TX upright on 90° headers
+      // (RX: 4 pads incl. unwired 2nd DATA), LD2410C (5 holes), LD2450 (rear 2x4 header at 2.0 mm pitch incl. 4 NC pins)
+      { id: 'hc12', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', TXD: 'D6', RXD: 'D7', SET: 'D8' } },
+      { id: 'rf433-rx', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', DATA: 'D2' } },
+      { id: 'rf433-tx', expectedPads: 3, pinMap: { VCC: '5V', GND: 'GND', DATA: 'D12' } },
+      { id: 'ld2410c', expectedPads: 5, pinMap: { VCC: '5V', GND: 'GND', TX: 'D6', RX: 'D7', OUT: 'D2' } },
+      { id: 'ld2450', expectedPads: 8, pinMap: { '5V': '5V', GND: 'GND', TX: 'D6', RX: 'D7' } },
+      // Wave C gas & analog: the 4 MQ boards share one Flying-Fish carrier (sensor legs are not header pins,
+      // comparator/trimpot on the rear), KY-039 classic 20 x 15 mm board with a 3-pin header on the short edge
+      { id: 'mq2', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
+      { id: 'mq3', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
+      { id: 'mq7', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
+      { id: 'mq135', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
+      { id: 'ky039', expectedPads: 3, pinMap: { '5V': '5V', GND: 'GND', SIG: 'A3' } }
     ];
 
     for (const tc of cases) {

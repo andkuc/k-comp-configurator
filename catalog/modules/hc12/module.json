@@ -95,24 +95,24 @@
   ],
   "pinAnchors": {
     "VCC": [
-      26,
-      150
+      33.55,
+      158.12
     ],
     "GND": [
-      49,
-      150
-    ],
-    "RXD": [
-      72,
-      150
+      47.78,
+      158.12
     ],
     "TXD": [
-      95,
-      150
+      76.22,
+      158.12
+    ],
+    "RXD": [
+      62,
+      158.12
     ],
     "SET": [
-      118,
-      150
+      90.45,
+      158.12
     ]
   },
   "code": {
@@ -199,5 +199,34 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 13.2,
+      "heightMm": 27.4,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.35,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1d4ed8",
+      "svgCropRect": { "x": 25.04, "y": 10.28, "w": 73.92, "h": 153.44 },
+      "pins": [
+        { "id": "VCC", "xMm": -5.08, "yMm": 12.7, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": -2.54, "yMm": 12.7, "role": "gnd" },
+        { "id": "RXD", "xMm": 0, "yMm": 12.7, "role": "io" },
+        { "id": "TXD", "xMm": 2.54, "yMm": 12.7, "role": "io" },
+        { "id": "SET", "xMm": 5.08, "yMm": 12.7, "role": "io" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -850, "yUm": 1900, "zUm": 0, "widthUm": 4400, "depthUm": 6500, "heightUm": 1200, "colorHex": "#1e293b", "label": "STM8S003F3 MCU (TSSOP-20)" },
+        { "shape": "box", "xUm": -1850, "yUm": 2100, "zUm": 0, "widthUm": 1000, "depthUm": 6100, "heightUm": 750, "colorHex": "#cbd5e1", "label": "TSSOP-20 Leads (Left Row)" },
+        { "shape": "box", "xUm": 3550, "yUm": 2100, "zUm": 0, "widthUm": 1000, "depthUm": 6100, "heightUm": 750, "colorHex": "#cbd5e1", "label": "TSSOP-20 Leads (Right Row)" },
+        { "shape": "box", "xUm": -1720, "yUm": -3750, "zUm": 0, "widthUm": 4000, "depthUm": 4000, "heightUm": 1000, "colorHex": "#1e293b", "label": "SI4463 433 MHz Transceiver (QFN-20)" },
+        { "shape": "box", "xUm": 3700, "yUm": -2150, "zUm": 0, "widthUm": 2400, "depthUm": 3000, "heightUm": 800, "colorHex": "#cbd5e1", "label": "30 MHz Crystal (3225)" },
+        { "shape": "box", "xUm": -5850, "yUm": -12300, "zUm": 0, "widthUm": 2600, "depthUm": 2600, "heightUm": 1250, "colorHex": "#e2e8f0", "label": "u.FL / IPEX Antenna Jack" },
+        { "shape": "box", "xUm": -5400, "yUm": 2970, "zUm": 0, "widthUm": 1400, "depthUm": 2700, "heightUm": 1000, "colorHex": "#0f172a", "label": "3.3V LDO (SOT-23)" }
+      ]
+    }
   }
 }

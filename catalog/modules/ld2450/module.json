@@ -82,20 +82,20 @@
   ],
   "pinAnchors": {
     "5V": [
-      57,
-      124
+      37.6,
+      60.78
     ],
     "GND": [
-      91,
-      124
+      37.6,
+      87.18
     ],
     "TX": [
-      125,
-      124
+      28.8,
+      69.58
     ],
     "RX": [
-      159,
-      124
+      28.8,
+      60.78
     ]
   },
   "code": {
@@ -132,5 +132,32 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 44,
+      "heightMm": 15,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 11.2,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#1e40af",
+      "svgCropRect": { "x": 11.2, "y": 43, "w": 193.6, "h": 66 },
+      "pins": [
+        { "id": "5V", "xMm": -16, "yMm": -3.46, "pin1": true, "role": "vcc" },
+        { "id": "RX", "xMm": -18, "yMm": -3.46, "role": "io" },
+        { "id": "3V3", "xMm": -16, "yMm": -1.46, "role": "nc" },
+        { "id": "TX", "xMm": -18, "yMm": -1.46, "role": "io" },
+        { "id": "PA9", "xMm": -16, "yMm": 0.54, "role": "nc" },
+        { "id": "DP", "xMm": -18, "yMm": 0.54, "role": "nc" },
+        { "id": "GND", "xMm": -16, "yMm": 2.54, "role": "gnd" },
+        { "id": "DM", "xMm": -18, "yMm": 2.54, "role": "nc" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": -700, "yUm": 2850, "zUm": 0, "diameterUm": 6360, "heightUm": 850, "sides": 4, "colorHex": "#0f172a", "label": "24 GHz Radar SoC (QFN, 45 deg rotated)" },
+        { "shape": "box", "xUm": -50, "yUm": -5350, "zUm": 0, "widthUm": 1600, "depthUm": 2900, "heightUm": 1100, "colorHex": "#0f172a", "label": "Regulator (SOT-23)" }
+      ]
+    }
   }
 }

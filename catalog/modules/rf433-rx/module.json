@@ -61,16 +61,16 @@
   ],
   "pinAnchors": {
     "VCC": [
-      44,
-      140
-    ],
-    "DATA": [
-      82,
-      140
+      69.2,
+      111.5
     ],
     "GND": [
-      120,
-      140
+      31.1,
+      111.5
+    ],
+    "DATA": [
+      56.5,
+      111.5
     ]
   },
   "code": {
@@ -119,5 +119,32 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 30,
+      "heightMm": 14,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 22.5,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#16a34a",
+      "mountStyle": "upright",
+      "svgCropRect": { "x": 7, "y": 48, "w": 150, "h": 70 },
+      "pins": [
+        { "id": "VCC", "xMm": -2.56, "yMm": 5.7, "pin1": true, "role": "vcc" },
+        { "id": "DATA", "xMm": -5.1, "yMm": 5.7, "role": "io" },
+        { "id": "DATA2", "xMm": -7.64, "yMm": 5.7, "role": "nc" },
+        { "id": "GND", "xMm": -10.18, "yMm": 5.7, "role": "gnd" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "box", "xUm": 2000, "yUm": -4000, "zUm": 0, "widthUm": 5000, "depthUm": 5000, "heightUm": 3500, "colorHex": "#e5e7eb", "label": "Adjustable RF Coil (433 MHz Tuning)" },
+        { "shape": "cylinder", "xUm": 4500, "yUm": -1500, "zUm": 3500, "diameterUm": 3000, "heightUm": 800, "colorHex": "#b91c1c", "label": "Tuning Slug" },
+        { "shape": "cylinder", "xUm": 11000, "yUm": -2000, "zUm": 0, "diameterUm": 3000, "heightUm": 5000, "axis": "x", "colorHex": "#b45309", "label": "Air-Core Antenna Coil" },
+        { "shape": "box", "xUm": -8850, "yUm": -3950, "zUm": 0, "widthUm": 4900, "depthUm": 3900, "heightUm": 1500, "colorHex": "#1e293b", "label": "LM358 Data Slicer (SOIC-8)" },
+        { "shape": "box", "xUm": -1250, "yUm": -5000, "zUm": 0, "widthUm": 2900, "depthUm": 1600, "heightUm": 1100, "colorHex": "#0f172a", "label": "RF Oscillator Transistor (SOT-23)" }
+      ]
+    }
   }
 }

@@ -60,17 +60,17 @@
     166
   ],
   "pinAnchors": {
-    "DATA": [
-      42,
-      140
-    ],
     "VCC": [
       76,
-      140
+      140.4
     ],
     "GND": [
-      110,
-      140
+      93.78,
+      140.4
+    ],
+    "DATA": [
+      58.22,
+      140.4
     ]
   },
   "code": {
@@ -119,5 +119,29 @@
         }
       }
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 19,
+      "heightMm": 19,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 27.5,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#16a34a",
+      "mountStyle": "upright",
+      "svgCropRect": { "x": 9.5, "y": 16.5, "w": 133, "h": 133 },
+      "pins": [
+        { "id": "DATA", "xMm": -2.54, "yMm": 8.2, "pin1": true, "role": "io" },
+        { "id": "VCC", "xMm": 0, "yMm": 8.2, "role": "vcc" },
+        { "id": "GND", "xMm": 2.54, "yMm": 8.2, "role": "gnd" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": 2500, "yUm": -3000, "zUm": 0, "diameterUm": 8000, "heightUm": 3500, "colorHex": "#cbd5e1", "label": "R433A SAW Resonator (Metal Can)" },
+        { "shape": "cylinder", "xUm": -5000, "yUm": -5000, "zUm": 0, "diameterUm": 2400, "heightUm": 4000, "axis": "x", "colorHex": "#b45309", "label": "Air-Core Tank Coil" },
+        { "shape": "box", "xUm": -6450, "yUm": 1200, "zUm": 0, "widthUm": 2900, "depthUm": 1600, "heightUm": 1100, "colorHex": "#0f172a", "label": "RF Oscillator Transistor (SOT-23)" }
+      ]
+    }
   }
 }
