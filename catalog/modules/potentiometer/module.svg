@@ -7,25 +7,36 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <radialGradient id="potKnob" cx="40%" cy="35%" r="65%">
-      <stop offset="0%" stop-color="#64748b"/>
-      <stop offset="60%" stop-color="#334155"/>
+    <linearGradient id="icBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
-    </radialGradient>
+    </linearGradient>
   </defs>
-  <rect x="14" y="14" width="138" height="146" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="2.2"/>
-  <circle cx="28" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="28" cy="28" r="3.4" fill="#0f172a"/>
-  <circle cx="138" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="138" cy="28" r="3.4" fill="#0f172a"/>
-  <circle cx="83" cy="68" r="37" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
-  <path d="M 54 90 A 36 36 0 1 1 112 90" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="3,3"/>
-  <circle cx="83" cy="68" r="24" fill="url(#potKnob)" stroke="#cbd5e1" stroke-width="1.8"/>
-  <line x1="83" y1="68" x2="98" y2="52" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>
-  <circle cx="83" cy="68" r="4" fill="#fde68a"/>
-  <text x="83" y="121" fill="#f8fafc" font-family="monospace" font-size="7.4" font-weight="bold" text-anchor="middle">POT 10 kΩ</text>
-  <g data-pin="VCC" class="comp-pad"><circle cx="53.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="53.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
-  <text x="53" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">VCC</text>
-  <g data-pin="SIG" class="comp-pad"><circle cx="83.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="83.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
-  <text x="83" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">SIG</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="113.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="113.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
-  <text x="113" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">GND</text>
+  <!-- Bare WH148 16 mm rotary potentiometer (B10K, no breakout PCB): brown pertinax track board as carrier, steel front housing, M7 bushing + hex nut, 6 mm knurled shaft; 3 straight solder lugs (5.0 mm pitch; lug 1 = GND, so turning clockwise raises the wiper voltage) on the board tab, standing upright like on a breadboard (shaft points north) -->
+  <!-- Exact 7 px = 1.00 mm physical board: 14.8 x 20.8 mm centered at (83, 87) -->
+  <rect x="31.2" y="14.2" width="103.6" height="145.6" rx="4.9" fill="#92400e" stroke="#78350f" stroke-width="2.2"/>
+  <!-- no mounting holes (panel mount via the M7 bushing nut) -->
+  <!-- WH148 front view: steel housing, flange, M7 hex nut, bushing, knurled slotted shaft; positions match topBodies3d -->
+  <circle cx="83" cy="71.6" r="57.4" fill="#cbd5e1" stroke="#64748b" stroke-width="1.2"/>
+  <rect x="115.72" y="104.32" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
+  <rect x="40.48" y="104.32" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
+  <rect x="40.48" y="29.08" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
+  <rect x="115.72" y="29.08" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
+  <rect x="78.8" y="19.1" width="8.4" height="7" fill="#94a3b8" stroke="#64748b" stroke-width="0.6"/>
+  <circle cx="83" cy="71.6" r="33.25" fill="#94a3b8" stroke="#64748b" stroke-width="0.8"/>
+  <polygon points="117.86,91.73 83,111.85 48.14,91.73 48.14,51.47 83,31.35 117.86,51.47" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+  <circle cx="83" cy="71.6" r="24.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="83" cy="71.6" r="21" fill="#e5e7eb" stroke="#475569" stroke-width="0.9"/>
+  <circle cx="83" cy="71.6" r="18.55" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="1.6,1.6"/>
+  <rect x="80.2" y="53.4" width="5.6" height="36.4" fill="#475569"/>
+  <text x="83" y="120.95" fill="#334155" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">B10K</text>
+  <text x="36.8" y="144.4" fill="#fde68a" font-family="monospace" font-size="4.5" text-anchor="middle">1</text>
+  <text x="129.2" y="144.4" fill="#fde68a" font-family="monospace" font-size="4.5" text-anchor="middle">3</text>
+  <!-- Header pads at exact 2.54 mm pitch (17.78 px); pad centers = (cx + xMm * 7, cy + yMm * 7) -->
+  <g data-pin="GND" class="comp-pad"><rect x="42.19" y="137.05" width="10.5" height="10.5" rx="1.12" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="47.44" cy="142.3" r="2.94" fill="#1e293b"/></g>
+  <text x="47.44" y="154.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">GND</text>
+  <g data-pin="SIG" class="comp-pad"><circle cx="83" cy="142.3" r="5.25" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="83" cy="142.3" r="2.94" fill="#1e293b"/></g>
+  <text x="83" y="154.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">SIG</text>
+  <g data-pin="VCC" class="comp-pad"><circle cx="118.56" cy="142.3" r="5.25" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="118.56" cy="142.3" r="2.94" fill="#1e293b"/></g>
+  <text x="118.56" y="154.5" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">VCC</text>
 </svg>

@@ -261,7 +261,13 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       { id: 'mq3', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
       { id: 'mq7', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
       { id: 'mq135', expectedPads: 4, pinMap: { VCC: '5V', GND: 'GND', AO: 'A3', DO: 'D2' } },
-      { id: 'ky039', expectedPads: 3, pinMap: { '5V': '5V', GND: 'GND', SIG: 'A3' } }
+      { id: 'ky039', expectedPads: 3, pinMap: { '5V': '5V', GND: 'GND', SIG: 'A3' } },
+      // Wave C part 2: KY-022 / KY-005 / KY-006 boards (15 x 18.5 mm; KY-006 middle pin unconnected, KY-005 LED
+      // lying over the top edge), bare WH148 pot standing upright on its solder lugs (rear cover via negative zUm)
+      { id: 'ir-rx', expectedPads: 3, pinMap: { VCC: '5V', GND: 'GND', OUT: 'D2' } },
+      { id: 'ir-tx', expectedPads: 3, pinMap: { VCC: '5V', GND: 'GND', DAT: 'D3' } },
+      { id: 'buzzer-passive', expectedPads: 3, pinMap: { SIG: 'D9', GND: 'GND' } },
+      { id: 'potentiometer', expectedPads: 3, pinMap: { VCC: '5V', SIG: 'A3', GND: 'GND' } }
     ];
 
     for (const tc of cases) {
@@ -292,8 +298,14 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       }
 
       // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope);
-      //     upright modules stand on their bottom edge, so their PCB height sets the envelope instead
-      const tallestUm = Math.max(0, ...(pm!.topBodies3d || []).map((b) => b.zUm + b.heightUm));
+      //     upright modules stand on their bottom edge, so their PCB height sets the envelope instead;
+      //     lying cylinders (axis x / y) rise by their diameter, not by their length
+      const tallestUm = Math.max(
+        0,
+        ...(pm!.topBodies3d || []).map(
+          (b) => b.zUm + (b.shape === 'cylinder' && (b.axis === 'x' || b.axis === 'y') ? b.diameterUm : b.heightUm)
+        )
+      );
       const minMaxHeightMm =
         (pm!.standoffHeightMm ?? 8.5) + (pm!.mountStyle === 'upright' ? pm!.heightMm : pm!.thicknessMm + tallestUm / 1000);
       expect(pm!.maxHeightMm, `${tc.id} maxHeightMm covers tallest top body`).toBeGreaterThanOrEqual(minMaxHeightMm - 0.01);
@@ -338,6 +350,33 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       expect(sockBox.max.y).toBeGreaterThan(23.5);
       expect(sockBox.max.y - solderBox.max.y).toBeCloseTo(5.96, 1);
     }
+  });
+
+  it('keeps the capacitive soil-moisture probe a cable-only module (3-pin cable header, no physical pin model)', () => {
+    const def = CATALOG.components.find((c) => c.id === 'soil-moisture')!;
+    expect(def.shieldBridge?.defaultMode).toBe('cable-breakout');
+    expect(def.shieldBridge?.physicalMm).toBeUndefined();
+
+    const synced = syncHardwareAndCircuitToShield({
+      board: BOARDS['kcomp-v2'],
+      catalog: CATALOG,
+      activeModules: [
+        {
+          instanceId: 'inst_soil_cable',
+          compId: 'soil-moisture',
+          i2cHeader: 'H1',
+          pinMap: { VCC: '5V', GND: 'GND', AOUT: 'A3' },
+          customPos: null,
+          rotation: 0
+        }
+      ],
+      circuit: null
+    });
+    const modPart = synced.doc.parts.find((p) => p.sourceModuleCompId === 'soil-moisture')!;
+    expect(modPart.moduleBridgeMode).toBe('cable-breakout');
+    const fp = getFootprintDef(modPart.footprintId)!;
+    // Same order as the probe's PH2.0-3P connector (GND, VCC, AOUT) for a straight 1:1 cable
+    expect(fp.pads.map((p) => p.name)).toEqual(['GND', 'VCC', 'AOUT']);
   });
 
   it('mounts HC-SR04 upright on a 90° pin header facing north (one pad row, vertical PCB, horizontal transducers, rotated IR axes)', () => {

@@ -48,12 +48,12 @@
   ],
   "pinAnchors": {
     "SIG": [
-      58,
-      140
+      58.95,
+      140.25
     ],
     "GND": [
-      98,
-      140
+      97.05,
+      140.25
     ]
   },
   "code": {
@@ -100,12 +100,28 @@
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
-    "socketFootprintId": "Buzzer_12mm",
     "physicalMm": {
-      "widthMm": 14,
-      "heightMm": 18,
+      "widthMm": 15,
+      "heightMm": 18.5,
       "thicknessMm": 1.6,
-      "maxHeightMm": 10
-    }
+      "maxHeightMm": 18.7,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#18181b",
+      "svgCropRect": { "x": 21.75, "y": 14.625, "w": 112.5, "h": 138.75 },
+      "pins": [
+        { "id": "SIG", "xMm": -2.54, "yMm": 7.5, "pin1": true, "role": "io" },
+        { "id": "NC", "xMm": 0, "yMm": 7.5, "role": "nc" },
+        { "id": "GND", "xMm": 2.54, "yMm": 7.5, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": -5.1, "yMm": -7.4, "drillMm": 2 },
+        { "xMm": 5.1, "yMm": -7.4, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": 0, "yUm": -300, "zUm": 0, "diameterUm": 12000, "heightUm": 8500, "colorHex": "#111827", "label": "Passive Buzzer 12 x 8.5 mm" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -300, "zUm": 8200, "diameterUm": 2400, "heightUm": 400, "colorHex": "#52525b", "label": "Buzzer Sound Hole" }
+      ]
+    },
+    "socketFootprintId": "Buzzer_12mm"
   }
 }

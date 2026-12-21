@@ -16,17 +16,6 @@
   "maxPerDesign": 2,
   "pins": [
     {
-      "id": "VCC",
-      "label": "VCC",
-      "role": "POWER_5V",
-      "color": "#ef4444",
-      "selectable": true,
-      "allowedTypes": [
-        "5V"
-      ],
-      "defaultPin": "PWR_5V"
-    },
-    {
       "id": "GND",
       "label": "GND",
       "role": "GND",
@@ -36,6 +25,17 @@
         "GND"
       ],
       "defaultPin": "PWR_GND1"
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "POWER_5V",
+      "color": "#ef4444",
+      "selectable": true,
+      "allowedTypes": [
+        "5V"
+      ],
+      "defaultPin": "PWR_5V"
     },
     {
       "id": "AOUT",
@@ -70,5 +70,8 @@
       222,
       76
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "cable-breakout"
   }
 }

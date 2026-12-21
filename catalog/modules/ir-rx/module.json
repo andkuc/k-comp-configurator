@@ -58,26 +58,44 @@
     152
   ],
   "pinAnchors": {
-    "OUT": [
-      46,
-      126
-    ],
     "VCC": [
       80,
-      126
+      123.6
     ],
     "GND": [
-      114,
-      126
+      62.22,
+      123.6
+    ],
+    "OUT": [
+      97.78,
+      123.6
     ]
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
     "physicalMm": {
-      "widthMm": 11,
-      "heightMm": 18,
+      "widthMm": 15,
+      "heightMm": 18.5,
       "thicknessMm": 1.6,
-      "maxHeightMm": 10
+      "maxHeightMm": 17.1,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#18181b",
+      "svgCropRect": { "x": 27.5, "y": 11.25, "w": 105, "h": 129.5 },
+      "pins": [
+        { "id": "OUT", "xMm": 2.54, "yMm": 6.8, "pin1": true, "role": "io" },
+        { "id": "VCC", "xMm": 0, "yMm": 6.8, "role": "vcc" },
+        { "id": "GND", "xMm": -2.54, "yMm": 6.8, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": -4.9, "yMm": -6.7, "drillMm": 2 },
+        { "xMm": 4.9, "yMm": -6.7, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "box", "xUm": -2900, "yUm": -3100, "zUm": 0, "widthUm": 5800, "depthUm": 3200, "heightUm": 7000, "colorHex": "#1e293b", "label": "VS1838B IR Receiver (38 kHz, upright)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -3800, "zUm": 2500, "diameterUm": 4000, "heightUm": 1400, "axis": "y", "colorHex": "#0f172a", "label": "VS1838B Lens Dome (faces the top edge)" },
+        { "shape": "box", "xUm": -6125, "yUm": -3600, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 800, "colorHex": "#fecaca", "label": "Signal Indicator LED (0805)" },
+        { "shape": "box", "xUm": -6125, "yUm": 1300, "zUm": 0, "widthUm": 1250, "depthUm": 2000, "heightUm": 500, "colorHex": "#0f172a", "label": "LED Resistor 1k (0805)" }
+      ]
     },
     "enclosureFeatures": [
       {
@@ -85,8 +103,8 @@
         "kind": "sensor-exposure",
         "accessFace": "top",
         "xUm": -3500,
-        "yUm": -3500,
-        "zUm": 10000,
+        "yUm": -5700,
+        "zUm": 17100,
         "widthUm": 7000,
         "heightUm": 7000,
         "clearanceUm": 500,

@@ -2,7 +2,7 @@
 
 Use this playbook to upgrade any external breakout module under `catalog/modules/<id>/` to an exact physical 2D Shield footprint, scale-accurate `module.svg` artwork, and a realistic, lightweight Three.js 3D model (with automatic support for **Socket**, **Direct Solder**, and **Cable Breakout** modes — **zero Shield core or 3D viewer code edits required**).
 
-> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `30 / 50`) and the prioritized backlog of remaining modules.
+> **Progress Tracker:** See [`../SHIELD_MODULES_STATUS.md`](../SHIELD_MODULES_STATUS.md) for the list of completed modules (currently `34 / 50`) and the prioritized backlog of remaining modules.
 
 ---
 
@@ -126,7 +126,8 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 | `pins[].xMm`, `yMm` | `mm` | Pin center relative to PCB center (`+X` right, `+Y` down) |
 | `mountingHoles[].xMm`, `yMm` | `mm` | Hole center relative to PCB center |
 | `topBodies3d[]` (`shape: "box"`) | `µm` | `xUm`, `yUm` = **top-left corner** (`(centerMm - sizeMm/2) * 1000`); `zUm: 0` = PCB top surface |
-| `topBodies3d[]` (`shape: "cylinder"`) | `µm` | `xUm`, `yUm` = **cylinder center**; `diameterUm`, `heightUm`; `zUm: 0` = PCB top surface |
+| `topBodies3d[]` (`shape: "cylinder"`) | `µm` | `xUm`, `yUm` = **cylinder center**; `diameterUm`, `heightUm`; `zUm: 0` = PCB top surface. Lying cylinders (`axis: "x"` / `"y"`): `heightUm` is the length, `zUm` the lowest point, and they rise by `diameterUm` |
+| `topBodies3d[]` `zUm < 0` | `µm` | Exception only for a part that wraps the carrier (WH148 rear cover behind its pertinax board); other rear-side parts are not modeled |
 | `standoffHeightMm` | `mm` | `8.5` for female socket (`solder-on-shield` automatically lowers to `2.54 mm`) |
 | `maxHeightMm` | `mm` | `standoffHeightMm + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions); upright modules: `standoffHeightMm + heightMm` |
 | `mountStyle` | — | Optional. `"flat"` (default, straight header) or `"upright"` (PCB stands on a 90° bent header, see below) |
@@ -141,6 +142,8 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 > - Dual-header board (MCU + load-cell header inset between 4 corner holes), DIGITAL module forced to `socket-on-shield`: `catalog/modules/hx711/`
 > - Upright module on a 90° bent header (`mountStyle: "upright"`): `catalog/modules/hc-sr04/`; off-center header incl. an unwired duplicate pin (`role: "nc"`) and a lying coil (`cylinder` with `axis: "x"`): `catalog/modules/rf433-rx/`
 > - Non-2.54 mm header (2×4 at 2.0 mm pitch, 4 NC pins) and a 45°-rotated IC modeled as a 4-sided cylinder (`"sides": 4`, `diameterUm` = diagonal): `catalog/modules/ld2450/`
+> - LED lying over the PCB edge (3D body outside the outline, drawn above the crop in the card): `catalog/modules/ir-tx/`; unconnected middle header pin: `catalog/modules/buzzer-passive/`
+> - Bare component without a breakout PCB (WH148 16 mm pot): pertinax track board as carrier, standing upright on its straight solder lugs, hex nut (`"sides": 6`), rear cover via a negative `zUm`: `catalog/modules/potentiometer/`
 
 ### Upright Modules (`mountStyle: "upright"`)
 

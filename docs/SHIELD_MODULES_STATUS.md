@@ -2,7 +2,7 @@
 
 Central tracking list for bringing all 50 external catalog modules (`catalog/modules/<id>/`) to exact physical 2D Shield footprints, scale-accurate `module.svg` artwork, and realistic lightweight Three.js 3D models.
 
-> **Progress:** **30 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`, `tb6612fng`, `hc-sr04`, `joystick-2axis`, `ad8232`, `as7331`, `as7343`, `drv2605l`, `paj7620u2`, `pn532`, `gy-neo6m`, `hc12`, `rf433-rx`, `rf433-tx`, `ld2410c`, `ld2450`, `mq2`, `mq3`, `mq7`, `mq135`, `ky039`) · **9** Shield-mountable breakout PCBs pending · **11** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
+> **Progress:** **34 / 50** modules fully modeled (`bmi160`, `bmp280`, `aht10`, `oled-ssd1306`, `ina219`, `gy302`, `vl53l1x`, `tcs34725`, `max30102`, `hx711`, `tb6612fng`, `hc-sr04`, `joystick-2axis`, `ad8232`, `as7331`, `as7343`, `drv2605l`, `paj7620u2`, `pn532`, `gy-neo6m`, `hc12`, `rf433-rx`, `rf433-tx`, `ld2410c`, `ld2450`, `mq2`, `mq3`, `mq7`, `mq135`, `ky039`, `ir-rx`, `ir-tx`, `buzzer-passive`, `potentiometer`) · **4** Shield-mountable breakout PCBs pending · **12** onboard-slot, cable-only, or discrete-equivalent modules (lower priority / no PCB socket needed).  
 > **Step-by-Step Playbook:** See [`docs/howto/model-shield-module-3d.md`](./howto/model-shield-module-3d.md) for the complete 5–10 min workflow, SVG↔3D coordinate formulas, copy-paste JSON template, and automated test registration.
 
 ---
@@ -26,7 +26,7 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 
 ---
 
-## 2. Completed Modules (`30 / 50`)
+## 2. Completed Modules (`34 / 50`)
 
 | Module ID | Name | Bus | PCB Size (mm) | Physical Pins | Mounting Holes | Scale (`px/mm`) | 3D Details | Status |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -60,6 +60,10 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 | `mq7` | MQ-7 Carbon Monoxide | ANALOG | `20.0 × 32.0` | `4` (same carrier as `mq2`) | 4× Ø3.0 (corners) | `5.4` | Same carrier and sensor bodies as `mq2` (shared spec, labels only) | `done` |
 | `mq135` | MQ-135 Air Quality | ANALOG | `20.0 × 32.0` | `4` (same carrier as `mq2`) | 4× Ø3.0 (corners) | `5.4` | Same carrier and sensor bodies as `mq2` (shared spec, labels only) | `done` |
 | `ky039` | KY-039 Heartbeat (classic 37-in-1 board) | ANALOG | `20.0 × 15.0` | `3` (left short edge `SIG`, `5V`, `GND`; 2.54 mm) | 2× M2 (Ø2.0, right end) | `7.5` | 5 mm IR LED + 5 mm phototransistor (modeled upright), 330R / 10k 0805 resistors; `socket-on-shield` default | `done` |
+| `ir-rx` | IR Receiver 940 nm (KY-022) | INTERRUPT | `15.0 × 18.5` | `3` (bottom short edge `GND`, `VCC`, `OUT`; 2.54 mm, 90° header) | 2× M2 (Ø2.0, top corners) | `7.0` | Upright VS1838B + lens dome facing the top edge, SMD indicator LED + 1k resistor; IR window (`enclosureFeatures`) over the receiver; `socket-on-shield` default | `done` |
+| `ir-tx` | IR Transmitter 940 nm (KY-005) | PWM / DIG | `15.0 × 18.5` | `3` (bottom short edge `DAT`, `VCC`, `GND`; 2.54 mm, 90° header) | 2× M2 (Ø2.0) | `5.0` | 5 mm IR LED lying and bent over the top edge (overhangs the PCB by ~9.4 mm) with bent legs; LED, spare and unpopulated series-resistor pads in the SVG only; `socket-on-shield` default | `done` |
+| `buzzer-passive` | Passive Buzzer (KY-006) | PWM | `15.0 × 18.5` | `3` (`SIG`, unconnected middle pin, `GND`; 2.54 mm, 90° header) | 2× M2 (Ø2.0, top corners) | `7.5` | 12 × 8.5 mm passive transducer + sound hole; `socket-on-shield` default | `done` |
+| `potentiometer` | Potentiometer 10 kΩ (bare WH148 16 mm, B10K) | ANALOG | `14.8 × 20.8` (pertinax carrier) | `3` (straight solder lugs `GND`, `SIG`, `VCC`; 5.0 mm pitch modeled on 5.08 mm) | — (panel nut) | `7.0` | Steel front housing Ø16.4, M7 bushing + hex nut, knurled slotted 6 mm shaft, anti-rotation tab, cream rear cover via negative `zUm`; `mountStyle: "upright"` (stands on its lugs, shaft faces north), `socket-on-shield` default, max. height 29.3 mm | `done` |
 
 > **Field check pending:** `vl53l1x`, `max30102` and `hx711` dimensions/hole positions (and the `XSHUT`/`INT` and `GND`…`VCC` header order) come from vendor listings that disagree with each other (`hx711`: 4 corner holes Ø2.8 mm per listing; exact hole and header inset positions estimated). Verify with calipers on the classroom hardware and adjust `physicalMm` + `module.svg` if needed.
 > Batch 3 estimates (same field check): `tb6612fng` (board height 28 mm vs. 34.2 mm, 7-pad motor row incl. `S`), `hc-sr04` (corner holes from a single caliper report, 26 mm transducer spacing and header row position estimated), `joystick-2axis` (20 × 27 mm hole pattern / Ø3.2 and thumbstick mechanism heights estimated; the KY-023 ships with a right-angle header, so Socket mode needs a straight header) and `as7331` (no public drawing found: outline, hole and header position derived from the previous card proportions). `ad8232` follows the SparkFun SEN-12650 Eagle layout (rotated 90° so the header sits left); clones may deviate.
@@ -67,10 +71,11 @@ Every module marked **Done** satisfies all of the following criteria (automatica
 > Batch 5 sources & estimates: `ld2410c` and `ld2450` follow the Hi-Link manuals (outline, pin table, hole Ø0.9 / header dimensions), cross-checked with community KiCad footprints; PCB thickness (1.6 mm) is not stated, the `ld2450` header row offset is read from one dimension (4.96 mm) and its edge-notch positions are estimated. The LD2450 has no 2.54 mm header at all (rear 2×4 at 2.0 mm + ZH1.5 socket), so socket mode needs a 2.0 mm socket; the header side of the card moved from bottom to left. `hc12` follows an open STEP model (13.2 × 27.4 mm, no shield can; the datasheet gives 27.8 × 14.4 max) and 7 KiCad footprints (header 0.87–1.32 mm from the edge, modeled 1.0 mm). `rf433-rx` / `rf433-tx` follow one KiCad footprint each plus vendor listings: the RX header offset and pin order (`GND`…`VCC` from the left, pin 1 = `VCC`), the TX outline (19 × 19 vs. 20 × 19 mm), the SAW can size, the coil heights and the ANT pad positions are estimates; both are modeled upright because they usually ship with pre-soldered 90° headers.
 > Batch 6 sources & estimates: the four MQ boards share one Flying-Fish / FC-22 carrier (`20 × 32` per two open STEP models of the Mimo-Mir MQ135 KiCad library; an open Flying-Fish KiCad footprint gives `20 × 32.5` with 4 × Ø3.0 corner holes 2.5 mm and the header 2.2 mm from the edges, which is modeled; the Mimo-Mir footprint has Ø3.5 holes at `±7.62 / ±12.7`). Both footprints agree on the header order `VCC`, `GND`, `DO`, `AO` (seen from the sensor side; boards printing `AO DO GND VCC` show the same order from the rear). Sensor offset (4 mm away from the header) and size (base Ø19.5 × 5 mm, mesh cap Ø16.8, 14 mm total) come from the footprints, the STEP radii and the Universal-Solder MQ-2 datasheet (cap Ø19–20 mm, 23–24 mm incl. pins). LM393, the `DO` threshold trimpot (4.5–5.6 mm tall), LEDs and passives sit on the rear and face the Shield in socket mode: set the trimpot **before** plugging the module in; direct solder (2.54 mm spacer) would collide with these rear parts. Some boards ship with a 90° header (socket mode then needs a straight header). Other MQ form factors (Waveshare `40 × 21` with 2 × Ø2.0, Joy-IT MQ2 v2 `41 × 25` with a PicoBlade socket) are not modeled. `ky039` follows a vendor listing (`20 × 15`, header order `S`, `+`, `-` from the top with the connector on the left); the header edge offset (2.0 mm), the 2 M2 holes (10 mm apart per one listing), the 5 mm LED / phototransistor size and their upright pose (shipped folded down, bent up to face each other) are estimates. KY boards usually ship with a 90° header (socket mode needs a straight one). The current Joy-IT SEN-KY039HS is a different, round board on a 3-wire lead (`cable-breakout` territory) and is not modeled.
 > `joystick-2axis` 3D correction (batch 6, from a product photo of the KY-023): the thumbstick is a mushroom cap (Ø25 mm skirt sitting 0.5 mm above the gimbal housing, stepped dome, neck, Ø19 mm top disc; top still at 25 mm above the PCB), the potentiometers are black (B103), and an `SW` push switch body was added beside the housing (position estimated). Pads, holes and SVG are unchanged.
+> Batch 7 sources & estimates: `ir-rx` (KY-022), `ir-tx` (KY-005) and `buzzer-passive` (KY-006) follow the classic 37-in-1 kit boards: outline `15 × 18.5` mm, header row, hole and part positions from the Elegoo Fritzing parts (and the fritzing-parts core `ky_006_1`), pin order confirmed by the Joy-IT pinout graphics (KY-022 `−`, `+V`, `S` from the left, so `OUT` moved from the left to the right end of the card; KY-005 `S`, `+V`, `−`; KY-006 `S`, unconnected middle pin, `−`). Estimates: hole diameter (Ø2.0, Fritzing outlines measure Ø2.3–2.45), the KY-005 hole positions (Fritzing and Joy-IT disagree), the VS1838B lead height (body `5.8 × 3.1 × 7.0` per an open STEP model) and lens-dome height, the KY-005 LED length and the buzzer height (listings give 8–11.5 mm in total). The KY-005 LED ships lying and bent over the top edge, so its 3D body overhangs the module PCB to the north; its middle pin is unconnected on many boards (the card keeps `VCC`). All three ship with a 90° header (socket mode needs a straight one). `potentiometer` is the bare WH148 16 mm B10K pot (no breakout PCB): its brown pertinax track board (14.8 mm wide, reaching 12.6 mm from the shaft axis per a measured open OpenSCAD model) is the carrier, its three straight solder lugs (5.0 mm pitch per KiCad WH148 footprints, modeled on 5.08 mm) are the header (lug 1 = `GND`, lug 3 = `VCC`, so turning clockwise raises the wiper voltage), and it stands upright like in a breadboard (`mountStyle: "upright"`, shaft faces north). The cream rear cover behind the carrier is modeled with a negative `zUm`, a documented exception to the "no rear parts" rule because it is half of the can. Lug row (10.1 mm from the axis), nut and anti-rotation tab positions are estimates. The `ir-rx` IR window (`enclosureFeatures`) now sits over the receiver at the module top (17.1 mm in socket mode). `soil-moisture` (capacitive v1.2 probe, ~`98 × 23` mm, PH2.0-3P cable) is a cable-only module and moved to section 4.
 
 ---
 
-## 3. Pending — Shield-Mountable Breakout PCBs (`9`)
+## 3. Pending — Shield-Mountable Breakout PCBs (`4`)
 
 Suggested rollout order by classroom frequency (high-use I²C/sensor breakouts first):
 
@@ -87,16 +92,11 @@ All Wave A modules are done (`tb6612fng`, `hc-sr04`, `joystick-2axis`, see the C
 ### Wave C — Gas, Analog & Simple Sensor Breakouts
 | Module ID | Name | Bus | Elec. Pins | Notes | Status |
 | :--- | :--- | :--- | :---: | :--- | :---: |
-| `ir-rx` | IR Receiver 940 nm | INTERRUPT | 3 | `11 × 18 mm` breakout with VS1838B shielded dome | `todo` |
-| `ir-tx` | IR Transmitter 940 nm | PWM / DIG | 3 | 3-pin breakout with 5 mm IR LED | `todo` |
-| `buzzer-passive` | Passive Buzzer (Piezo) | PWM | 2 | `14 × 18 mm` breakout with Ø12 mm piezo cylinder | `todo` |
-| `potentiometer` | Potentiometer (10 kΩ) | ANALOG | 3 | `14 × 22 mm` breakout with rotary shaft | `todo` |
-| `soil-moisture` | Soil Moisture (Cap.) | ANALOG | 3 | Long capacitive probe PCB (`98 × 23 mm`, cable-breakout recommended) | `todo` |
 | `ds18b20` | DS18B20 Temperature | 1-WIRE | 3 | TO-92 / waterproof probe (`cable-breakout` default) | `todo` |
 
 ---
 
-## 4. Onboard-Slot, Cable-Only & Discrete-Equivalent Modules (`11`)
+## 4. Onboard-Slot, Cable-Only & Discrete-Equivalent Modules (`12`)
 
 These modules do **not** require a dedicated breakout PCB socket on the Shield (they either plug into the baseboard's wireless slot, connect via cable/header only, or are replaced directly by standard discrete THT components):
 
@@ -113,3 +113,4 @@ These modules do **not** require a dedicated breakout PCB socket on the Shield (
 | `vib-motor` | Vibration Motor | Cable Actuator | `cable-breakout` (coin motor on flying leads) |
 | `as608` | AS608 Fingerprint | Cable Optical Module | `cable-breakout` (JST cable optical head) |
 | `sps30` | SPS-30 Particulate | Cable Sensor Box | `cable-breakout` (large fan-equipped enclosure, JST-ZHR-5 cable) |
+| `soil-moisture` | Soil Moisture (Cap. v1.2) | Cable Sensor Probe | `cable-breakout` (`shieldBridge.defaultMode`; ~98 × 23 mm probe stays in the plant pot, PH2.0-3P cable to a 3-pin Shield header in the connector order `GND`, `VCC`, `AOUT`) |

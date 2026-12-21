@@ -63,16 +63,16 @@
   ],
   "pinAnchors": {
     "VCC": [
-      53,
-      146
+      118.56,
+      142.3
     ],
     "SIG": [
       83,
-      146
+      142.3
     ],
     "GND": [
-      113,
-      146
+      47.44,
+      142.3
     ]
   },
   "code": {
@@ -109,12 +109,31 @@
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",
-    "socketFootprintId": "Pot_Trimmer_RM2.54",
     "physicalMm": {
-      "widthMm": 14,
-      "heightMm": 22,
+      "widthMm": 14.8,
+      "heightMm": 20.8,
       "thicknessMm": 1.6,
-      "maxHeightMm": 15
-    }
+      "maxHeightMm": 29.3,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#92400e",
+      "mountStyle": "upright",
+      "svgCropRect": { "x": 31.2, "y": 14.2, "w": 103.6, "h": 145.6 },
+      "pins": [
+        { "id": "GND", "xMm": -5.08, "yMm": 7.9, "pin1": true, "role": "gnd" },
+        { "id": "SIG", "xMm": 0, "yMm": 7.9, "role": "io" },
+        { "id": "VCC", "xMm": 5.08, "yMm": 7.9, "role": "vcc" }
+      ],
+      "mountingHoles": [],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": -6300, "diameterUm": 16400, "heightUm": 4700, "colorHex": "#e7dcb0", "label": "WH148 Rear Cover (behind the carrier board)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 0, "diameterUm": 16400, "heightUm": 1900, "colorHex": "#cbd5e1", "label": "WH148 Steel Front Housing 16 mm" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 1900, "diameterUm": 9500, "heightUm": 500, "colorHex": "#94a3b8", "label": "Bushing Flange" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 2400, "diameterUm": 11500, "heightUm": 2000, "sides": 6, "colorHex": "#e2e8f0", "label": "M7 Hex Nut (AF 10)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 2400, "diameterUm": 7000, "heightUm": 6200, "colorHex": "#cbd5e1", "label": "M7 x 0.75 Threaded Bushing" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 8600, "diameterUm": 6000, "heightUm": 8200, "sides": 18, "colorHex": "#d1d5db", "label": "Knurled Shaft 6 mm (slotted)" },
+        { "shape": "box", "xUm": -600, "yUm": -9700, "zUm": 1900, "widthUm": 1200, "depthUm": 1000, "heightUm": 2600, "colorHex": "#94a3b8", "label": "Anti-Rotation Tab" }
+      ]
+    },
+    "socketFootprintId": "Pot_Trimmer_RM2.54"
   }
 }

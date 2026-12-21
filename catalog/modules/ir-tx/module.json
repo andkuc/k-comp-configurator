@@ -62,17 +62,44 @@
     160
   ],
   "pinAnchors": {
-    "DAT": [
-      46,
-      132
-    ],
     "VCC": [
       80,
-      132
+      139.75
     ],
     "GND": [
-      114,
-      132
+      92.7,
+      139.75
+    ],
+    "DAT": [
+      67.3,
+      139.75
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "physicalMm": {
+      "widthMm": 15,
+      "heightMm": 18.5,
+      "thicknessMm": 1.6,
+      "maxHeightMm": 15.9,
+      "standoffHeightMm": 8.5,
+      "pcbColorHex": "#18181b",
+      "svgCropRect": { "x": 42.5, "y": 57.75, "w": 75, "h": 92.5 },
+      "pins": [
+        { "id": "DAT", "xMm": -2.54, "yMm": 7.15, "pin1": true, "role": "io" },
+        { "id": "VCC", "xMm": 0, "yMm": 7.15, "role": "vcc" },
+        { "id": "GND", "xMm": 2.54, "yMm": 7.15, "role": "gnd" }
+      ],
+      "mountingHoles": [
+        { "xMm": -5.7, "yMm": -4.4, "drillMm": 2 },
+        { "xMm": 5.7, "yMm": -4.4, "drillMm": 2 }
+      ],
+      "topBodies3d": [
+        { "shape": "cylinder", "xUm": 0, "yUm": -10500, "zUm": 0, "diameterUm": 5800, "heightUm": 1000, "axis": "y", "colorHex": "#e0f2fe", "label": "IR LED 5 mm (Flange, lying)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -14800, "zUm": 400, "diameterUm": 5000, "heightUm": 7600, "axis": "y", "colorHex": "#bae6fd", "label": "IR LED 5 mm 940 nm (lying, overhangs the top edge)" },
+        { "shape": "box", "xUm": -1520, "yUm": -10000, "zUm": 0, "widthUm": 500, "depthUm": 8750, "heightUm": 500, "colorHex": "#cbd5e1", "label": "IR LED Anode Leg (bent)" },
+        { "shape": "box", "xUm": 1020, "yUm": -10000, "zUm": 0, "widthUm": 500, "depthUm": 8750, "heightUm": 500, "colorHex": "#cbd5e1", "label": "IR LED Cathode Leg (bent)" }
+      ]
+    }
   }
 }
