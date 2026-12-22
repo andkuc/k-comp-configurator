@@ -8,6 +8,7 @@ import {
   MAX_CORNER_RADIUS_UM,
   boardSupportsShield,
   buildMechanicalAssemblyIR,
+  cmdAddGraphic,
   buildShieldMaterialPaths,
   computeCompactOutlineRectUm,
   computeFullBoardOutlineRectUm,
@@ -60,6 +61,10 @@ function allOutlines(board: BoardProfile): Array<{ label: string; doc: ShieldDoc
 }
 
 const minWebIssues = (doc: ShieldDocument, board: BoardProfile) => runShieldDrc(doc, board).filter((i) => i.code === 'DRC_MIN_WEB');
+/** Synthetic Edge.Cuts loops written by `convertOutlineToCustomEdgeCuts`. */
+const frozenGraphics = (doc: ShieldDocument) => doc.graphics.filter((g) => g.id === 'edge_outer_outline' || g.id.startsWith('edge_auto_cutout_'));
+const mountingHoles = (doc: ShieldDocument) =>
+  doc.parts.filter((p) => p.role === 'mounting-hole').map((p) => `${p.refDes}@${p.xUm},${p.yUm}`).sort();
 
 describe('#104 Shipped presets keep the 1.4 mm header margin', () => {
   it('leaves HEADER_CUTOUT_PROTECT_UM of material around every header courtyard on every preset', () => {
@@ -272,9 +277,6 @@ describe('#110 Custom → parametric round trip keeps preset outlines', () => {
     state.shield = null;
   });
 
-  const frozenGraphics = (doc: ShieldDocument) => doc.graphics.filter((g) => g.id === 'edge_outer_outline' || g.id.startsWith('edge_auto_cutout_'));
-  const mountingHoles = (doc: ShieldDocument) =>
-    doc.parts.filter((p) => p.role === 'mounting-hole').map((p) => `${p.refDes}@${p.xUm},${p.yUm}`).sort();
   const roundTrip = (doc: ShieldDocument, board: BoardProfile) => restoreParametricOutline(convertOutlineToCustomEdgeCuts(doc), board);
 
   it('brings every preset of every board back unchanged and rebuilds rectangle outlines as before', () => {
@@ -340,5 +342,64 @@ describe('#110 Custom → parametric round trip keeps preset outlines', () => {
     expect(store.doc).toBe(custom);
     expect(store.redo()).toBe(true);
     expect(store.doc).toBe(restored);
+  });
+});
+
+describe('#111 Preset change in custom Edge.Cuts mode', () => {
+  afterEach(() => {
+    state.circuit = null;
+    state.shield = null;
+  });
+
+  // Closed user loop on full-cutout material (no notch, no window): a user cutout in parametric mode
+  const userCut = edgeLoop('user_cut', rectPoly(90000, 10000, 100000, 20000));
+
+  function customStore(): ShieldSessionStore {
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(KCOMP); // compact-header
+    store.execute(cmdAddGraphic(userCut));
+    expect(store.switchOutlineMode('custom-edge-cuts')).toBe(true);
+    return store;
+  }
+
+  it('applies the new preset as a clean parametric outline and keeps user-drawn Edge.Cuts', () => {
+    const store = customStore();
+    store.changePreset('full-cutout');
+    const doc = store.doc!;
+    const preset = createShieldFromBoard(KCOMP, 'full-cutout');
+    expect(doc.outline.mode ?? 'parametric').toBe('parametric');
+    expect(doc.outline.presetId).toBe('full-cutout');
+    expect(doc.outline.polygon).toEqual(preset.outline.polygon);
+    expect(mountingHoles(doc)).toEqual(mountingHoles(preset));
+    // The frozen compact-header loop is gone, so it cannot mill a hole over the headers
+    expect(frozenGraphics(doc)).toEqual([]);
+    expect(doc.graphics.map((g) => g.id)).toEqual(['user_cut']);
+    const eff = resolveEffectiveOutline(doc);
+    expect(eff.issues).toEqual([]);
+    expect(eff.userCutoutPolygons.map((p) => getOutlineBoundsUm(p))).toEqual([getOutlineBoundsUm(userCut.points!)]);
+    expect(cutoutBounds(eff.outline)).toEqual(cutoutBounds(resolveEffectiveOutline({ ...preset, graphics: [userCut] }).outline));
+    expect(runShieldDrc(doc, KCOMP).filter((i) => i.severity === 'error')).toEqual([]);
+  });
+
+  it('undoes the preset change in one step back to the custom outline and redoes it', () => {
+    const store = customStore();
+    const custom = store.doc!;
+    store.changePreset('full-cutout');
+    const changed = store.doc!;
+    expect(store.undo()).toBe(true);
+    expect(store.doc).toEqual(custom);
+    expect(store.doc!.outline.mode).toBe('custom-edge-cuts');
+    expect(store.redo()).toBe(true);
+    expect(store.doc).toEqual(changed);
+  });
+
+  it('leaves the graphics of a preset change in parametric mode untouched', () => {
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(KCOMP);
+    store.execute(cmdAddGraphic(userCut));
+    const graphics = store.doc!.graphics;
+    store.changePreset('full-cutout');
+    expect(store.doc!.outline.presetId).toBe('full-cutout');
+    expect(store.doc!.graphics).toBe(graphics);
   });
 });

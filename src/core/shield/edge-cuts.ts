@@ -325,6 +325,15 @@ function isFrozenOutlineGraphic(g: ShieldGraphicItem): boolean {
   return g.id === EDGE_OUTER_ID || g.id.startsWith(EDGE_AUTO_CUTOUT_PREFIX);
 }
 
+/**
+ * Drops the synthetic custom-mode loops (`edge_outer_outline`, `edge_auto_cutout_*`); user-drawn Edge.Cuts stay.
+ * Returns `doc` itself when there are none. In parametric mode these loops would become user cutouts (#111).
+ */
+export function withoutFrozenOutlineGraphics(doc: ShieldDocument): ShieldDocument {
+  if (!doc.graphics.some(isFrozenOutlineGraphic)) return doc;
+  return { ...doc, graphics: doc.graphics.filter((g) => !isFrozenOutlineGraphic(g)) };
+}
+
 function edgeCutsPolygon(id: string, poly: ReadonlyArray<PointUm>): ShieldGraphicItem {
   const c = polygonCentroidUm(poly);
   return {
@@ -368,11 +377,7 @@ export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocum
  * fixed preset outlines come back unchanged with their notches, windows, `presetId` and mounting holes (#110).
  */
 export function restoreParametricOutline(doc: ShieldDocument, board: BoardProfile): ShieldDocument {
-  const cleaned: ShieldDocument = {
-    ...doc,
-    outline: { ...doc.outline, mode: 'parametric' },
-    graphics: doc.graphics.filter((g) => !isFrozenOutlineGraphic(g))
-  };
+  const cleaned: ShieldDocument = { ...withoutFrozenOutlineGraphics(doc), outline: { ...doc.outline, mode: 'parametric' } };
   const baseRect = doc.outline.baseRectUm;
   return baseRect ? rebuildShieldOutlineFromRect(cleaned, board, baseRect) : cleaned;
 }
