@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Deterministic Tests for the #100 Outline Follow-Ups (#104-#108): Preset Header Margin, Min-Web DRC, Custom Edge.Cuts Cutouts, Corner Radius UI & Clean Auto Outlines
+// Deterministic Tests for the #100 Outline Follow-Ups (#104-#108, #110): Preset Header Margin, Min-Web DRC, Custom Edge.Cuts Cutouts, Corner Radius UI, Clean Auto Outlines & Preset Round Trip
 import { afterEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import {
@@ -263,5 +263,82 @@ describe('#108 Clean auto outlines', () => {
     // Without auto-cutouts there is nothing to snap to
     const noAuto: ShieldDocument = { ...base, outline: { ...base.outline, autoCutoutKeepOuts: false } };
     expect(computeCompactOutlineRectUm(noAuto, KCOMP)).toEqual({ minX: 12000, minY: 4000, maxX: 69000, maxY: 64000 });
+  });
+});
+
+describe('#110 Custom → parametric round trip keeps preset outlines', () => {
+  afterEach(() => {
+    state.circuit = null;
+    state.shield = null;
+  });
+
+  const frozenGraphics = (doc: ShieldDocument) => doc.graphics.filter((g) => g.id === 'edge_outer_outline' || g.id.startsWith('edge_auto_cutout_'));
+  const mountingHoles = (doc: ShieldDocument) =>
+    doc.parts.filter((p) => p.role === 'mounting-hole').map((p) => `${p.refDes}@${p.xUm},${p.yUm}`).sort();
+  const roundTrip = (doc: ShieldDocument, board: BoardProfile) => restoreParametricOutline(convertOutlineToCustomEdgeCuts(doc), board);
+
+  it('brings every preset of every board back unchanged and rebuilds rectangle outlines as before', () => {
+    let presets = 0;
+    let presetCutouts = 0;
+    let presetHoles = 0;
+    for (const board of SHIELD_BOARDS) {
+      for (const { label, doc, auto } of allOutlines(board)) {
+        const restored = roundTrip(doc, board);
+        const o = restored.outline;
+        expect(o.mode, label).toBe('parametric');
+        expect(frozenGraphics(restored), label).toEqual([]);
+        expect(o.polygon, label).toEqual(doc.outline.polygon);
+        expect(o.cutouts, label).toEqual(doc.outline.cutouts);
+        expect(o.presetId, label).toBe(doc.outline.presetId);
+        expect(o.cornerRadiusUm, label).toBe(doc.outline.cornerRadiusUm);
+        expect(o.baseRectUm, label).toEqual(doc.outline.baseRectUm);
+        expect(mountingHoles(restored), label).toEqual(mountingHoles(doc));
+        if (auto) continue;
+        // Fixed presets are not rebuilt at all: same geometry and parts objects as before the switch
+        expect(o.polygon, label).toBe(doc.outline.polygon);
+        expect(o.cutouts, label).toBe(doc.outline.cutouts);
+        expect(restored.parts, label).toBe(doc.parts);
+        presets++;
+        presetCutouts += doc.outline.cutouts.length;
+        presetHoles += mountingHoles(doc).length;
+      }
+    }
+    // K-Comp V2 compact-header & full-cutout (3 windows, MH1–MH6) plus both ESP32-S3 carriers
+    expect(presets).toBeGreaterThanOrEqual(4);
+    expect(presetCutouts).toBeGreaterThanOrEqual(3);
+    expect(presetHoles).toBeGreaterThanOrEqual(6);
+
+    // Rectangle outlines are still rebuilt from `baseRectUm`: a stale polygon gets its auto-cutouts back
+    const base = createShieldFromBoard(KCOMP);
+    const fit = rebuildShieldOutlineFromRect(base, KCOMP, computeFullBoardOutlineRectUm(base, KCOMP));
+    const r = fit.outline.baseRectUm!;
+    const stale: ShieldDocument = { ...fit, outline: { ...fit.outline, polygon: rectPoly(r.minX, r.minY, r.maxX, r.maxY), cutouts: [] } };
+    const rebuilt = roundTrip(stale, KCOMP).outline;
+    expect(rebuilt.polygon).toEqual(fit.outline.polygon);
+    expect(rebuilt.cutouts).toEqual(fit.outline.cutouts);
+    expect(rebuilt.cutouts.length).toBeGreaterThan(0);
+  });
+
+  it('keeps undo and redo intact over store.switchOutlineMode', () => {
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(KCOMP);
+    store.changePreset('full-cutout');
+    const preset = store.doc!;
+    expect(store.switchOutlineMode('custom-edge-cuts')).toBe(true);
+    const custom = store.doc!;
+    expect(store.switchOutlineMode('parametric')).toBe(true);
+    const restored = store.doc!;
+    expect(restored.outline).toEqual({ ...preset.outline, mode: 'parametric' });
+    expect(mountingHoles(restored)).toEqual(mountingHoles(preset));
+    expect(frozenGraphics(restored)).toEqual([]);
+
+    expect(store.undo()).toBe(true);
+    expect(store.doc).toBe(custom);
+    expect(store.undo()).toBe(true);
+    expect(store.doc).toBe(preset);
+    expect(store.redo()).toBe(true);
+    expect(store.doc).toBe(custom);
+    expect(store.redo()).toBe(true);
+    expect(store.doc).toBe(restored);
   });
 });

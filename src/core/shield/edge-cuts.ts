@@ -11,7 +11,7 @@ import type {
   ShieldOutlineMode
 } from '../../types';
 import { flattenGraphicItem } from './graphics-geom';
-import { getEditableBaseRectUm, getHeaderFilletProtection, rebuildShieldOutlineFromRect } from './outline-editor';
+import { getHeaderFilletProtection, rebuildShieldOutlineFromRect } from './outline-editor';
 import { filletShieldOutline, polygonToContour, type OutlineContour } from './outline-fillet';
 import { distPointsUm, pointInPolygonUm, segmentsIntersect } from './routing/geom';
 
@@ -363,14 +363,16 @@ export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocum
 
 /**
  * Restores parametric outline mode (`outline.mode = 'parametric'`), removing the synthetic outer
- * outline and frozen cutout graphics (rebuilt from the keep-outs) while keeping user-drawn cutouts intact.
+ * outline and frozen cutout graphics while keeping user-drawn cutouts intact. `convertOutlineToCustomEdgeCuts`
+ * leaves `doc.outline` untouched, so only rectangle outlines (`baseRectUm`) are rebuilt from the keep-outs;
+ * fixed preset outlines come back unchanged with their notches, windows, `presetId` and mounting holes (#110).
  */
 export function restoreParametricOutline(doc: ShieldDocument, board: BoardProfile): ShieldDocument {
-  const baseRect = getEditableBaseRectUm(doc.outline);
   const cleaned: ShieldDocument = {
     ...doc,
     outline: { ...doc.outline, mode: 'parametric' },
     graphics: doc.graphics.filter((g) => !isFrozenOutlineGraphic(g))
   };
-  return rebuildShieldOutlineFromRect(cleaned, board, baseRect);
+  const baseRect = doc.outline.baseRectUm;
+  return baseRect ? rebuildShieldOutlineFromRect(cleaned, board, baseRect) : cleaned;
 }
