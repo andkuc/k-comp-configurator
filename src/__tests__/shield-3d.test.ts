@@ -121,8 +121,10 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     const shieldLayer = asm.layers.find((l) => l.id === 'shield-pcb')!;
 
     const { lowerHeaders, upperPins, alignmentGuides } = buildMatingHeaders(doc, baseLayer, shieldLayer, 40, 40);
-    expect(lowerHeaders.children.length).toBeGreaterThan(20);
-    expect(upperPins.children.length).toBe(lowerHeaders.children.length);
+    // Instanced (#115): one InstancedMesh per geometry × finish, one instance per pin and element
+    const instances = (g: THREE.Group): number => g.children.reduce((n, c) => n + (c as THREE.InstancedMesh).count, 0);
+    expect(instances(lowerHeaders)).toBeGreaterThan(20);
+    expect(instances(upperPins)).toBe((instances(lowerHeaders) / 2) * 3); // socket + tail vs. insulator + pin + fillet
     // Verify through-hole pins protrude visibly ABOVE the upper PCB top surface!
     const upperTopY = Math.max(
       (baseLayer.zBottomUm + baseLayer.thicknessUm) / 1000,

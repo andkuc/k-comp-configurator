@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Procedural Three.js 3D Meshes for Extruded PCBs (with Cutouts/Holes) & Mating Headers (baseboard bodies: base-instancing.ts)
+// Procedural Three.js 3D Meshes for Extruded PCBs (with Cutouts/Holes); baseboard bodies: base-instancing.ts, headers: mating-headers.ts
 import * as THREE from 'three';
-import type { AssemblyBoardLayer, ShieldDocument } from '../../../../types';
-import { getFootprintDef, transformLocalToWorldUm } from '../../../../core/shield';
+import type { AssemblyBoardLayer } from '../../../../types';
 import { buildBaseboardBodiesGroup } from './base-instancing';
 import { buildShieldPart3D } from './component-meshes';
+import { buildMatingHeaders } from './mating-headers';
 import { getLayerBoundsMm } from './pcb-texture';
 
-export { buildBaseboardBodiesGroup, buildShieldPart3D };
+export { buildBaseboardBodiesGroup, buildMatingHeaders, buildShieldPart3D };
 
 /**
  * Builds an extruded 3D PCB board mesh with exact polygon cutouts, mounting holes,
@@ -125,88 +125,4 @@ export function buildExtrudedPcbMesh(
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
-}
-
-export function buildMatingHeaders(
-  doc: ShieldDocument,
-  baseLayer: AssemblyBoardLayer,
-  shieldLayer: AssemblyBoardLayer,
-  cxMm: number,
-  cyMm: number
-): { lowerHeaders: THREE.Group; upperPins: THREE.Group; alignmentGuides: THREE.Group } {
-  const lowerHeaders = new THREE.Group();
-  const upperPins = new THREE.Group();
-  const alignmentGuides = new THREE.Group();
-
-  const lowerLayer = baseLayer.zBottomUm <= shieldLayer.zBottomUm ? baseLayer : shieldLayer;
-  const upperLayer = baseLayer.zBottomUm <= shieldLayer.zBottomUm ? shieldLayer : baseLayer;
-  const lowerBotY = lowerLayer.zBottomUm / 1000;
-  const lowerTopY = (lowerLayer.zBottomUm + lowerLayer.thicknessUm) / 1000;
-  const upperBotY = upperLayer.zBottomUm / 1000;
-  const upperTopY = (upperLayer.zBottomUm + upperLayer.thicknessUm) / 1000;
-  const gapMm = Math.max(2, upperBotY - lowerTopY);
-  const housingH = Math.min(8.5, gapMm * 0.78);
-
-  // Upper male pin extends from inside the lower socket ALL THE WAY through the upper PCB + 1.5 mm solder tip on top!
-  const pinBelowMm = Math.min(gapMm + 0.5, housingH + 2.2);
-  const pinProtrudeTopMm = 1.5;
-  const pinTotalLen = pinBelowMm + (upperTopY - upperBotY) + pinProtrudeTopMm;
-  const pinCenterY = upperBotY - pinBelowMm + pinTotalLen / 2;
-
-  // Lower socket solder tail protrudes slightly below the lower PCB for underside inspection
-  const tailLen = lowerTopY - lowerBotY + 0.9;
-  const tailCenterY = lowerTopY - tailLen / 2;
-
-  const blackPlastic = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.05 });
-  const goldMetal = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.85 });
-  const solderMetal = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.92 });
-  const guideMat = new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 1.2, gapSize: 0.9, transparent: true, opacity: 0.55 });
-
-  const pinGeom = new THREE.BoxGeometry(0.64, pinTotalLen, 0.64);
-  const tailGeom = new THREE.BoxGeometry(0.62, tailLen, 0.62);
-  const solderFilletGeom = new THREE.CylinderGeometry(0.42, 0.86, 0.85, 10);
-  const housingUnitGeom = new THREE.BoxGeometry(2.5, housingH, 2.5);
-
-  for (const part of doc.parts) {
-    if (part.role !== 'base-header') continue;
-    const fp = getFootprintDef(part.footprintId);
-    if (!fp || fp.pads.length === 0) continue;
-
-    for (let idx = 0; idx < fp.pads.length; idx++) {
-      const pad = fp.pads[idx];
-      const wp = transformLocalToWorldUm(pad.xUm, pad.yUm, part);
-      const px = wp.xUm / 1000 - cxMm;
-      const pz = wp.yUm / 1000 - cyMm;
-
-      const house = new THREE.Mesh(housingUnitGeom, blackPlastic);
-      house.position.set(px, lowerTopY + housingH / 2, pz);
-      house.castShadow = true;
-      lowerHeaders.add(house);
-
-      const tail = new THREE.Mesh(tailGeom, goldMetal);
-      tail.position.set(px, tailCenterY, pz);
-      lowerHeaders.add(tail);
-
-      const pin = new THREE.Mesh(pinGeom, goldMetal);
-      pin.position.set(px, pinCenterY, pz);
-      upperPins.add(pin);
-
-      // Visible solder fillet around the through-hole pin protruding on top of the upper PCB
-      const fillet = new THREE.Mesh(solderFilletGeom, solderMetal);
-      fillet.position.set(px, upperTopY + 0.42, pz);
-      upperPins.add(fillet);
-
-      if (idx === 0 || idx === fp.pads.length - 1) {
-        const lineGeo = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(px, lowerTopY + housingH, pz),
-          new THREE.Vector3(px, upperBotY + 22, pz)
-        ]);
-        const line = new THREE.Line(lineGeo, guideMat);
-        line.computeLineDistances();
-        alignmentGuides.add(line);
-      }
-    }
-  }
-
-  return { lowerHeaders, upperPins, alignmentGuides };
 }

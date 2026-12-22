@@ -571,7 +571,7 @@
         "pinCount": 22,
         "orientationDeg": 90,
         "boardConnectorKind": "male-down",
-        "matingStackHeightMm": 8.5,
+        "matingStackHeightMm": 11,
         "pins": [
           "3V3_L1",
           "3V3_L2",
@@ -606,7 +606,7 @@
         "pinCount": 22,
         "orientationDeg": 90,
         "boardConnectorKind": "male-down",
-        "matingStackHeightMm": 8.5,
+        "matingStackHeightMm": 11,
         "pins": [
           "GND_R1",
           "GPIO43",

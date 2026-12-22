@@ -373,8 +373,17 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
   .resizer-collapse-btn {
     display: none !important;
   }
+  /* #84 (MF-19): taller than any phone canvas, so it leaves the canvas for the space below the topbar, right-aligned
+     under the topbar, capped above the bottom nav and scrolling inside */
   .shortcuts-popover {
+    position: fixed;
+    top: calc(var(--topbar-h) + 8px + env(safe-area-inset-top, 0px));
+    right: 8px;
     width: 260px;
+    max-width: calc(100vw - 16px);
+    max-height: var(--popover-max-h);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 /* =========================================================================

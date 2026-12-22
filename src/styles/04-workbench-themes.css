@@ -46,19 +46,16 @@
   .topbar h1 {
     display: none;
   }
-  .project-name-input {
-    width: 132px;
-    min-width: 92px;
+  /* #84: the name takes the width the other topbar controls leave (min-width: 0 + ellipsis); .brand beats the
+     global sizing in 08-workspaces.css. The preset select is sized in 03-mobile.css. */
+  .brand .project-name-input {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 220px;
     height: 34px;
     font-size: var(--fs-xl);
     padding: 4px 8px;
-  }
-  .project-name-input:focus {
-    width: 155px;
-  }
-  .topbar-controls .select-ctrl {
-    flex: 0 1 130px;
-    min-width: 94px;
+    text-overflow: ellipsis;
   }
 }
 

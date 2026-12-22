@@ -26,17 +26,30 @@
     flex-direction: column;
   }
 
+  /* #84: shell metrics shared by the compact topbar and the ⋯ / help popovers */
+  :root {
+    --topbar-h: 48px;
+    /* Bottom nav (.mobile-nav) at the default UI font scale, without its safe-area padding. At the 1.3 maximum
+       it grows by about 5 px, which the popover padding absorbs. */
+    --mobile-nav-h: 57px;
+    /* Height for a popover between the topbar and the bottom nav, 8 px clear of both, inside the safe areas */
+    --popover-max-h: calc(100dvh - var(--topbar-h) - var(--mobile-nav-h) - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
   /* Compact single-row mobile header */
   .topbar {
-    height: 48px;
+    height: var(--topbar-h);
     padding: 0 10px;
     gap: 8px;
     position: relative;
     z-index: 40;
   }
 
-  .brand {
-    gap: 7px;
+  /* #84: the global desktop topbar rules in 08-workspaces.css load later, so the compact sizing is scoped with
+     .topbar / .brand to win. The controls keep their size and the project name takes what is left; at 360 px:
+     26 badge + 60 board + ≈ 62 name + 62 undo/redo + 64 preset + 34 ⋯ + 28 gaps + 24 padding. */
+  .topbar .brand {
+    gap: 6px;
     min-width: 0;
   }
 
@@ -56,20 +69,25 @@
     display: none;
   }
 
-  .topbar-controls {
-    gap: 6px;
-    min-width: 0;
-    flex: 1;
-    justify-content: flex-end;
+  .topbar .topbar-controls {
+    flex: none;
+    gap: 4px;
   }
 
   .topbar-controls .select-ctrl {
-    flex: 0 1 175px;
-    min-width: 112px;
-    max-width: 185px;
     height: 34px;
     font-size: var(--fs-lg);
     padding: 4px 8px;
+  }
+
+  /* Compact up to 400 px (64 px), then growing with the viewport to 130 px at 620 px */
+  .topbar-controls #presetSelect {
+    flex: none;
+    width: clamp(64px, 30vw - 56px, 130px);
+    min-width: 0;
+    max-width: none;
+    padding: 4px 2px 4px 6px;
+    text-overflow: ellipsis;
   }
 
   .mobile-menu-btn {
@@ -84,16 +102,20 @@
     flex-shrink: 0;
   }
 
-  /* Overflow popover menu for SVG Library / Export SVG / Clear */
+  /* Overflow popover menu for SVG Library / Export SVG / Clear (#84: scrolls inside, never under the bottom nav) */
   .topbar-actions {
     display: none;
     position: absolute;
-    top: 52px;
+    top: calc(var(--topbar-h) + 4px);
     right: 10px;
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
     min-width: 170px;
+    max-width: calc(100vw - 16px);
+    max-height: var(--popover-max-h);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px;
     background: var(--surface);
     border: 1px solid var(--border-hi);
@@ -104,6 +126,11 @@
 
   .topbar-actions.open {
     display: flex;
+  }
+
+  /* Groups keep their height in the capped column; the popover scrolls instead */
+  .topbar-actions > * {
+    flex-shrink: 0;
   }
 
   .topbar-actions .btn {

@@ -11,10 +11,11 @@ export type Yaw = 0 | 1 | 2 | 3;
 export type CylGeo = 'cyl6' | 'cyl8' | 'cyl12' | 'cyl16' | 'cyl24';
 /**
  * Shared unit geometries, each inside the unit cube [-0.5, 0.5]³ so a part's AABB is exactly `min..max`.
- * `dome` = upper half ellipsoid, `ball` = ellipsoid, `dcyl` = TO-92 D-profile (flat face towards local +X),
+ * `dome` = upper half ellipsoid, `ball` = ellipsoid, `cone` = truncated cone (solder fillet, top radius half the base),
+ * `dcyl` = TO-92 D-profile (flat face towards local +X),
  * `tab:<ru>:<rv>:<vc>` = TO-220 tab plate with an elliptical (after scaling: round) hole.
  */
-export type DetailGeo = 'box' | CylGeo | 'dome' | 'ball' | 'dcyl' | `tab:${string}`;
+export type DetailGeo = 'box' | CylGeo | 'dome' | 'ball' | 'cone' | 'dcyl' | `tab:${string}`;
 
 /**
  * Material key `<finish>:#rrggbb`. Finishes: plastic, satin, gloss, matte, metal, gold, glass, led, hit.

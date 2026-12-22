@@ -57,6 +57,7 @@ export function getDetailGeometry(key: string): THREE.BufferGeometry {
   if (key === 'box') geo = new THREE.BoxGeometry(1, 1, 1);
   else if (cyl) geo = new THREE.CylinderGeometry(0.5, 0.5, 1, Number(cyl[1]));
   else if (key === 'ball') geo = new THREE.SphereGeometry(0.5, 16, 12);
+  else if (key === 'cone') geo = new THREE.CylinderGeometry(0.25, 0.5, 1, 10);
   else if (key === 'dome') {
     geo = new THREE.SphereGeometry(0.5, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     geo.scale(1, 2, 1);
@@ -184,19 +185,13 @@ function bucketMaterialKey(mat: string): { key: string; tint: string | null } {
 }
 
 /**
- * Builds the baseboard bodies as detailed, instanced meshes: one `InstancedMesh` (= one draw call) per
- * geometry × finish. Shadow casting is enabled per bucket when any of its parts is large enough to matter.
+ * Turns detail parts (board mm) into instanced meshes: one `InstancedMesh` (= one draw call) per geometry × finish.
+ * Shadow casting is enabled per bucket when any of its parts casts; `userData.baseboard.bodyIds` maps instances
+ * back to their owner.
  */
-export function buildBaseboardBodiesGroup(
-  assembly: MechanicalAssemblyIR,
-  cxMm: number,
-  cyMm: number,
-  collidingBodyIds: ReadonlySet<string>
-): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'baseboard-bodies';
+export function buildInstancedPartMeshes(parts: ReadonlyArray<DetailPart>, cxMm: number, cyMm: number): THREE.InstancedMesh[] {
   const buckets = new Map<string, { geo: string; mat: string; parts: DetailPart[]; tints: Array<string | null> }>();
-  for (const part of buildBaseboardDetailParts(assembly, collidingBodyIds)) {
+  for (const part of parts) {
     const { key: mat, tint } = bucketMaterialKey(part.mat);
     const key = `${part.geo}|${mat}`;
     let bucket = buckets.get(key);
@@ -207,25 +202,39 @@ export function buildBaseboardBodiesGroup(
     bucket.parts.push(part);
     bucket.tints.push(tint);
   }
+  const out: THREE.InstancedMesh[] = [];
   const m = new THREE.Matrix4();
   const c = new THREE.Color();
   for (const [key, bucket] of buckets) {
-    const { parts, tints } = bucket;
-    const mesh = new THREE.InstancedMesh(getDetailGeometry(bucket.geo), getDetailMaterial(bucket.mat), parts.length);
-    parts.forEach((part, i) => {
+    const { parts: list, tints } = bucket;
+    const mesh = new THREE.InstancedMesh(getDetailGeometry(bucket.geo), getDetailMaterial(bucket.mat), list.length);
+    list.forEach((part, i) => {
       mesh.setMatrixAt(i, detailPartMatrix(part, cxMm, cyMm, m));
       const tint = tints[i];
       if (tint) mesh.setColorAt(i, c.set(tint));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.castShadow = parts.some((p) => p.shadow);
+    mesh.castShadow = list.some((p) => p.shadow);
     mesh.computeBoundingSphere();
     mesh.computeBoundingBox();
-    const data: BaseboardInstanceData = { bodyIds: parts.map((p) => p.bodyId) };
+    const data: BaseboardInstanceData = { bodyIds: list.map((p) => p.bodyId) };
     mesh.userData.baseboard = data;
     mesh.name = key;
-    group.add(mesh);
+    out.push(mesh);
   }
+  return out;
+}
+
+/** Builds the baseboard bodies as detailed, instanced meshes (render-only; the assembly IR is only read). */
+export function buildBaseboardBodiesGroup(
+  assembly: MechanicalAssemblyIR,
+  cxMm: number,
+  cyMm: number,
+  collidingBodyIds: ReadonlySet<string>
+): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'baseboard-bodies';
+  for (const mesh of buildInstancedPartMeshes(buildBaseboardDetailParts(assembly, collidingBodyIds), cxMm, cyMm)) group.add(mesh);
   return group;
 }
