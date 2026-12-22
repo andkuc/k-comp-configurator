@@ -23,15 +23,19 @@ import {
   beginPlacementDrag, bindPlacementSession, dragPlacement, endPlacementDrag,
   isPlacementActive, movePlacement, notePlacementTouch, placeGhost, rotatePlacement
 } from './placement/session';
+import { createGestureMachine } from '../input/gestures';
 
+/**
+ * Touch contacts live in `state.touchPointers` (shared with the tests and the drag modules). The Hardware canvas
+ * keeps its pre-#89 thresholds: a pan counts as moved after 4 px for every pointer type (the 8 px for touch and pen
+ * of concept §8.3 come with #95); no long-press handler, so the machine starts no timers.
+ */
+const gestures = createGestureMachine({ contacts: state.touchPointers, thresholds: { dragThresholdPx: 4 } });
+
+/** The second finger starts the pinch (no-op unless exactly two contacts and no pinch yet). */
 export function startPinchZoom() {
-  if (state.touchPointers.size < 2) return;
-  const pts = Array.from(state.touchPointers.values());
-  const p1 = pts[0];
-  const p2 = pts[1];
-  const startDist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
-  const midX = (p1.clientX + p2.clientX) / 2;
-  const midY = (p1.clientY + p2.clientY) / 2;
+  const start = gestures.beginPinch();
+  if (!start) return;
   const startVb = { ...state.vb };
 
   // A second finger always wins (#86): cancel a single-finger pan, rewire, segment or card drag/rotate and restore
@@ -72,30 +76,19 @@ export function startPinchZoom() {
   }
   appBus.emit('tooltip:hide');
 
-  state.pinch = {
-    startDist: Math.max(startDist, 10),
-    startVb,
-    anchorSvg: clientToSvgWithVb(midX, midY, startVb)
-  };
+  state.pinch = { startVb, anchorSvg: clientToSvgWithVb(start.midX, start.midY, startVb) };
 }
 
 export function onPinchMove() {
   const pz = state.pinch;
-  if (!pz || state.touchPointers.size < 2) return;
+  const frame = gestures.pinchFrame();
+  if (!pz || !frame) return;
   const svg = $('#masterSvg');
   const rect = svg.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
 
-  const pts = Array.from(state.touchPointers.values());
-  const p1 = pts[0];
-  const p2 = pts[1];
-  const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
-  if (dist < 4) return;
-
-  const midX = (p1.clientX + p2.clientX) / 2;
-  const midY = (p1.clientY + p2.clientY) / 2;
-  const scaleFactor = pz.startDist / dist;
-  const newW = Math.max(BASE_VB.w / 4.5, Math.min(BASE_VB.w / 0.4, pz.startVb.w * scaleFactor));
+  const { midX, midY } = frame;
+  const newW = Math.max(BASE_VB.w / 4.5, Math.min(BASE_VB.w / 0.4, pz.startVb.w * frame.scale));
   const newH = newW * (BASE_VB.h / BASE_VB.w);
 
   const pxPerUnit = Math.min(rect.width / newW, rect.height / newH);
@@ -113,6 +106,7 @@ export function onPinchMove() {
 
 /** Starts a canvas pan for `e` (shared by the normal pointer path and click-to-place). */
 function startCanvasPan(svg: Element, e: PointerEvent): void {
+  gestures.press(e);
   state.panning = {
     pointerId: e.pointerId,
     startClientX: e.clientX,
@@ -143,15 +137,15 @@ export function bindViewportAndDragEvents() {
   let placementDragId: number | null = null;
   const swallowUntil = { click: 0, contextmenu: 0, dblclick: 0 };
   const onPlacementTouchDown = (e: PointerEvent): void => {
-    state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    const contacts = gestures.addContact(e);
     notePlacementTouch();
-    if (state.touchPointers.size >= 2 || state.pinch) {
+    if (contacts >= 2 || state.pinch) {
       // §7: a second finger turns the ghost drag (or pan) into a pinch zoom; the ghost stays where it was.
       if (placementDragId !== null) {
         placementDragId = null;
         endPlacementDrag();
       }
-      if (state.touchPointers.size === 2 && !state.pinch) startPinchZoom();
+      startPinchZoom();
       return;
     }
     if (beginPlacementDrag(clientToSvg(e.clientX, e.clientY))) {
@@ -206,12 +200,11 @@ export function bindViewportAndDragEvents() {
   // always wins: startPinchZoom() cancels and restores the running drag, and the finger never reaches its target.
   svg.addEventListener('pointerdown', (e: PointerEvent) => {
     if (e.pointerType !== 'touch') return;
-    state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-    if (state.touchPointers.size < 2 || state.resizingInspector || state.resizingSidebar) return;
+    if (gestures.addContact(e) < 2 || state.resizingInspector || state.resizingSidebar) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     appBus.emit('tooltip:hide');
-    if (state.touchPointers.size === 2 && !state.pinch) startPinchZoom();
+    startPinchZoom();
   }, true);
 
   // Unified delegated pointerdown on #masterSvg: handles wires, rotation, card drag, and canvas pan
@@ -254,9 +247,7 @@ export function bindViewportAndDragEvents() {
   });
 
   const handlePointerMove = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch' && state.touchPointers.has(e.pointerId)) {
-      state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-    }
+    gestures.moveContact(e);
     if (state.pinch) { onPinchMove(); return; }
     if (placementDragId !== null) {
       if (e.pointerId === placementDragId) dragPlacement(clientToSvg(e.clientX, e.clientY));
@@ -268,7 +259,7 @@ export function bindViewportAndDragEvents() {
     if (state.dragComp) { if (e.pointerId === state.dragComp.pointerId) onCompDragMove(e); return; }
     if (!state.panning || e.pointerId !== state.panning.pointerId) return;
 
-    if (!state.panning.moved && Math.hypot(e.clientX - state.panning.startClientX, e.clientY - state.panning.startClientY) > 4) {
+    if (gestures.movePress(e)?.dragStarted) {
       state.panning.moved = true;
       capturePointerSafe(state.panning.pointerId);
     }
@@ -281,26 +272,18 @@ export function bindViewportAndDragEvents() {
   };
 
   const handlePointerUp = (e: PointerEvent | null): void => {
-    if (e && state.touchPointers.has(e.pointerId)) {
-      state.touchPointers.delete(e.pointerId);
-    }
+    const pinchEnd = e ? gestures.liftContact(e) : null;
 
     if (state.pinch) {
-      if (state.touchPointers.size < 2) {
+      if (pinchEnd) {
         state.pinch = null;
         refreshTouchHitSizes(); // #86: zoom end
         state.suppressClick = true;
         setTimeout(() => { state.suppressClick = false; }, 100);
         // Smooth hand-off if one finger stays down after pinching
-        if (state.touchPointers.size === 1) {
-          const [remId, remPt] = state.touchPointers.entries().next().value as [number, { clientX: number; clientY: number }];
-          state.panning = {
-            pointerId: remId,
-            startClientX: remPt.clientX,
-            startClientY: remPt.clientY,
-            startVb: { ...state.vb },
-            moved: true
-          };
+        const rem = pinchEnd.handoff;
+        if (rem) {
+          state.panning = { pointerId: rem.pointerId, startClientX: rem.clientX, startClientY: rem.clientY, startVb: { ...state.vb }, moved: true };
           svg.classList.add('panning');
         }
       }
@@ -322,6 +305,7 @@ export function bindViewportAndDragEvents() {
       if (e && !state.panning?.moved) placeGhost(clientToSvg(e.clientX, e.clientY), e.altKey);
     }
     if (state.panning && (!e || e.pointerId === state.panning.pointerId)) {
+      if (e) gestures.releasePress(e);
       releasePointerSafe(state.panning.pointerId);
       if (state.panning.moved) { state.suppressClick = true; setTimeout(() => { state.suppressClick = false; }, 60); }
       state.panning = null;
@@ -330,7 +314,7 @@ export function bindViewportAndDragEvents() {
   };
 
   const handleWindowBlur = () => {
-    state.touchPointers.clear();
+    gestures.reset(); // contacts (state.touchPointers), pinch and press
     state.pinch = null;
     setHoveredNet(null);
     appBus.emit('tooltip:hide');

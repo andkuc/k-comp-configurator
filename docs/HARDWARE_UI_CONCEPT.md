@@ -1,6 +1,6 @@
 # Hardware Workspace UI: Analysis & Concept
 
-> **Status:** Draft 2026-12-22 · analysis and concept only, no code changes · snapshot `k-comp-configurator@90a7209` · decisions `H-D1`–`H-D10` open (§7) · UI/didactics review addendum (§12)
+> **Status:** Draft 2026-12-22, **parked** as `#121` (resume notes and mockup: §13) · analysis and concept only, no code changes · snapshot `k-comp-configurator@90a7209` · decisions `H-D1`–`H-D10` open (§7) · UI/didactics review addendum (§12)
 > **Scope:** The Hardware workspace on desktop (≥ 1024 px). This covers the right panel (today *Wiring → Modules / Board Pins* and *Code*), the stage chrome that reports state (warnings bar, HUD pills, onboard strip), and how both link to the canvas. The catalog on the left stays as it is (maintainer feedback: "reasonably okay"). Compact and medium layouts follow [`MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md).
 > **Related:** [`MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (#91, #92, #95) · [`PLACEMENT_CONCEPT.md`](./PLACEMENT_CONCEPT.md) · [`BACKLOG.md`](./BACKLOG.md) #54 (C2 state slices), #07
 
@@ -29,6 +29,7 @@
 10. Verification
 11. Open questions
 12. Design & didactics review (addendum)
+13. Status & resume notes
 
 ---
 
@@ -622,3 +623,80 @@ IDs are assigned when the rows move into `BACKLOG.md` after the decisions.
 - **Verification additions (§10):** Extend the classroom check with two transfer/physics tasks:
   4. *"Add a second BMP280 — what happens and how do you fix it?"*
   5. *"Why does this setup draw this much current / SRAM?"*
+
+---
+
+## 13. Status & Resume Notes
+
+> Parked 2026-12-22 as `#121` in [`BACKLOG.md`](./BACKLOG.md): no time to decide or build this now. Nothing in this concept is implemented. Start here when resuming.
+
+### 13.1 Where Everything Is
+
+| What | Where |
+| :--- | :--- |
+| Analysis, decisions, plan and review | this file, §1–§12 |
+| Mockup source and its checks | [`mockups/hardware-ui/`](./mockups/hardware-ui/README.md) |
+| Interactive mockup | a private Design canvas in the maintainer's claude.ai account, with its version history; it can be re-created from the source |
+
+### 13.2 What the Mockup Shows
+
+The `env_station` preset on K-Comp V2: 7 modules, 14 wires, ~227 mA, SRAM 1379 / 2048 B (67 %).
+- **Demo bar:** skill level, `H-D1` (a)/(b) and `H-D5` (a)/(a+).
+- **Modules:** a list grouped by connection kind. The detail has:
+  - the connection table in physical pin order;
+  - a check-off per wire, with progress ("2/4 gesteckt");
+  - the stepper ‹ n / N ›;
+  - labelled settings with ⓘ disclosures;
+  - "Show in Code →".
+- **Pin picker for all levels:** simplified for Beginners; Pro also shows the timer notes.
+- **Board:**
+  - resource blocks that light up their pins on the board;
+  - header chips that show partial use (H3 ◐);
+  - the DIP S1 card (ON ↑ / OFF ↓, the role of each switch on hover);
+  - current and SRAM breakdowns, with a quick fix for SRAM;
+  - the "All pins" table for Intermediate and Pro;
+  - the UART block just-in-time for Beginners.
+- **Checks:** findings with fixes, a pre-flight list built from the circuit, and "Ready for USB".
+- **Selection outside Modules:** clicking a card shows the strip "… ausgewählt · Details →". In (a+) an error also shows the alert pill with a one-click fix.
+- **OLED Full/Paged:** the setting sits in the OLED detail instead of the HUD button. Paged takes SRAM from 67 % to 24 % (buffer 1030 B → 136 B).
+- **Pin states:** colour plus shape. "Label all pins" uses compact badges.
+
+### 13.3 Measured: `H-D1` at 340 px and 130 %
+
+Setup: the mockup panel (340 px, DE labels), with CSS `zoom: 1.3` standing in for `--ui-font-scale: 1.30`.
+
+| Variant | 100 % | 130 % | Fits 340 px |
+| :--- | :--- | :--- | :--- |
+| (a) four tabs with badges | 302 px | 392 px | no |
+| (b) top tabs `Hardware · Code` | 119 px | 155 px | yes |
+| (b) segmented control `Module · Board · Prüfen` | 255 px | 330 px + 28 px margin = 358 px | only without the count badge on Modules (about 328 px) |
+
+The check from §12.1 in the real app (EN, DE and SQ) is still to do.
+
+### 13.4 Current Recommendation (Not Decided)
+
+- **`H-D1`: (b).** The measurement rules out (a) at 130 %. Drop the count badge on Modules; keep the numeric badge on Board and the findings badge on Checks.
+- **`H-D5`: (a+).** Tips and warnings go to Checks and the status chip; only errors get the alert pill.
+- **`H-D2`–`H-D4` and `H-D6`–`H-D10`:** as in §12.7.
+- **`Q1`–`Q4` (§11):** open. `Q1` decides how much the connection table must carry.
+
+### 13.5 Data Findings to Settle First
+
+They came up while building the mockup and do not depend on the UI decisions.
+1. **Joystick axes:** in `board.json` the pins say A1 = VRX and A2 = VRY, but `onboard_joystick` says "A2 (VRX) / A1 (VRY)". One of them is wrong.
+2. **OLED buffer:** the i18n text says 1024 B (Full) and 160 B (Paged); `board.json` `modeVariants` say 1030 B and 136 B. The mockup uses `board.json`.
+3. **HF-22:** the lab sheet treats `SDO` and `DO` as unassigned and counts them as jumper wires (16 instead of 14).
+4. **§12.1** writes `Board 9`. The Board badge counts free signal pins: 10 for `env_station` (9 digital + A0), as in the §6 diagram.
+
+### 13.6 Not Covered by the Mockup
+
+Drag-to-rewire, the catalog, the content of the Code tab, switching headers, the Escape chain, compact and medium layouts, ESP32-S3 and TinyArcBuddy, Light Mode, and the EN and SQ texts.
+
+### 13.7 How to Resume
+
+1. Open the mockup (§13.1) and follow the German note next to the artboard.
+2. Decide `H-D1` and `H-D5` with the toggles in the demo bar.
+3. Decide `H-D2`–`H-D4` and `H-D6`–`H-D10` (§7, §12.7), and answer `Q1`–`Q4` (§11).
+4. Settle the data findings (§13.5).
+5. Record the decisions in §7, add the rows from §9 to `BACKLOG.md` next to `#121` and start with `HU-0`.
+6. Delete this section once the work has started.

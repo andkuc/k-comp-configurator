@@ -67,12 +67,11 @@ Open, parked and on-hold tickets only. Closed tickets (with their full resolutio
 
 ## Epic — Mobile UI (Phones & Tablets)
 
-> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86`, `#87` done 2026-12-22).  
+> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86`, `#87`, `#88`, `#89` done 2026-12-22).  
 > **Decisions:** `M-D1`–`M-D12` decided 2026-12-22 (concept §8.9); all follow the recommendation except `M-D4` (full Shield editing on phones, `#96`). No new dependencies (`M-D7`: CDP audit now, Playwright only with explicit approval).
 
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `#89` | `P2` | Architecture / UI Input | **Gesture helper extraction (refactor):** Move pointer tracking and pan/pinch/drag thresholds from `workbench/events.ts` into `src/ui/input/gestures.ts` (tap slop, drag threshold, pinch priority, long-press, double-tap) with state-machine unit tests; behaviour identical. Prepares `#95`, `#96`. | `open` |
 | `#90` | `P2` | UI / CSS | **Responsive CSS co-location (refactor):** Move component responsive rules next to their base rules, keep `03-mobile.css` for the shell only, optionally split `08-workspaces.css` per workspace (same global order); evaluate `@layer`. Acceptance: 0 visual diffs across the `#83` matrix + desktop, both themes. Decision `M-D8`. | `open` |
 | `#91` | `P1` | UI / Mobile / Workspaces | **Workspace mobile contract & workspace-aware navigation:** `WorkspaceMobileSpec` (support per size class, sections, required capabilities, hint key) on `WorkspaceDescriptor`; the shell renders the section nav and a top-bar workspace button + bottom sheet (replaces the `#81` interim); viewer banner; contract test. Lands with/after `#54` C3; Enclosure (`#80`) declares compact `viewer`. | `open` |
 | `#92` | `P1` | UI / Mobile / Layout | **Size classes, medium band & short-height chrome:** compact < 600 / medium 600–1023 / expanded ≥ 1024 + `short` ≤ 500 px (`M-D1`, `M-D2`); side sheets; medium two-pane Hardware; stage chrome priorities (warnings chip, collapsible onboard strip); container queries for panels. Fixes MF-10, MF-14, MF-15 (layout). Needs `#88`, `#90`, `#91`. | `open` |
@@ -103,3 +102,14 @@ Open, parked and on-hold tickets only. Closed tickets (with their full resolutio
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `#32` | `P2` | Extension / AI / Docs | **Optional OpenAI-Compatible AI Assistant Console & SSOT RAG Exporter *(Frozen — Resume Later)*:** **(Phase 0 — done)** Zero-dep `scripts/export-rag-docs.mjs` (`npm run docs:export-rag -- --lang=de --flat`) + regression tests in `scripts/scripts.test.mjs` exporting chunk-optimized Markdown + `SYSTEM_PROMPT.txt`; **(Phase 1 — done, frozen pending live cluster rollout)** Clean-Eject isolated extension (`src/extensions/ai-assistant/`) with build-time kill-switch (`VITE_ENABLE_AI_ASSISTANT=false`), runtime default-off, `sessionStorage`-default tokens + logout, skill-preset-adaptive prompting, deterministic live workspace context chips & preview (`context-builder.ts`), OpenAI-compatible SSE streaming client + `<think>` filter (`http-client.ts`), lazy Side-Drawer UI (`drawer-view.ts`), optional `.env.local` Vite dev proxy (`/_dev-ai`), EN/DE/SQ i18n, and unit tests (`src/__tests__/ai-assistant.test.ts`); **(Phase 2, `v0.5.0+` — on-hold)** live cluster CORS/SSE/student-token verification, optional editor context hook & configurable user-confirmed snippet suggestions. | `on-hold` |
+
+---
+
+## Parked / Decision-Gated — Hardware Workspace UI (`HU`)
+
+> **Parked 2026-12-22 by the maintainer** until there is time to decide `H-D1`–`H-D10`. Concept, external review and resume notes in [`docs/HARDWARE_UI_CONCEPT.md`](./HARDWARE_UI_CONCEPT.md) (resume checklist §13.7); clickable mockup source and its checks in [`docs/mockups/hardware-ui/`](./mockups/hardware-ui/README.md).  
+> Analysis and concept only: nothing is implemented, and no new dependencies are planned (concept §6.10).
+
+| ID | Prio | Area | Description | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `#121` | `P2` | UI / Hardware / Pedagogy | **Hardware Workspace UI Rework (`HU-0`–`HU-10`) — Parked Pending Decisions:** A selection-driven right panel replaces today's *Modules* / *Board Pins* sub-tabs: *Modules* as a list grouped by connection kind ⇄ a detail with the complete wiring (power, GND and bus lines included); *Board* as resources (pins by capability, buses, timers, power, SRAM, DIP S1) linked to highlights on the board picture; *Checks* with the why and a fix for every finding plus a pre-flight list; *Code* unchanged. Depth follows the skill level. **Gate:** decide `H-D1`–`H-D10` and answer `Q1`–`Q4` (concept §7, §11, review §12.7); current recommendation `H-D1` (b), `H-D5` (a+). **Before the UI work:** settle the data findings of concept §13.5 (joystick `VRX`/`VRY` order, OLED buffer 1024/160 B vs. 1030/136 B, lab sheet counts unconnected optional pins as wires: `HF-22`). On resume, add the steps of concept §9 as rows (`HU-0` first). | `on-hold` |

@@ -1,0 +1,1348 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2025-2026 Andreas Kucher | SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hardware-Workspace – klickbares Mockup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#090d16;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+a{color:#7dd3fc}a:hover{color:#bae6fd}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+.mono{font-family:Consolas,'JetBrains Mono','Fira Code',monospace}
+.muted{color:#8b9bb4}
+.app{height:100vh;min-height:700px;display:flex;flex-direction:column;background:#090d16}
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:7px 16px;background:#111a2e;border-bottom:1px dashed #384a63;font-size:12.5px;color:#cbd5e1;flex:none}
+.demo b{color:#f8fafc}
+.seg{display:inline-flex;border:1px solid #384a63;border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;border-right:1px solid #263244;padding:5px 11px;cursor:pointer;color:#cbd5e1;font-size:12.5px;min-height:30px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:#38bdf8;color:#04111f;font-weight:700}
+.btn{background:#162032;border:1px solid #384a63;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;color:#e2e8f0;min-height:32px;display:inline-flex;align-items:center;gap:6px;line-height:1.2}
+.btn:hover{border-color:#38bdf8}
+.btn.primary{background:#38bdf8;color:#04111f;border-color:#38bdf8;font-weight:700}
+.btn.danger{color:#fecaca;border-color:#7f1d1d;background:#1c0b0d}
+.btn.small{min-height:28px;padding:4px 9px;font-size:12px}
+.btn[aria-pressed="true"]{background:#0c4a6e;border-color:#38bdf8;color:#e0f2fe}
+.linkbtn{background:none;border:0;padding:2px 0;min-height:24px;color:#7dd3fc;cursor:pointer;text-decoration:underline;font-size:12px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:#0f172a;border-bottom:1px solid #263244;flex:none}
+.logo{width:28px;height:28px;border-radius:7px;background:#7c3aed;color:#fff;font:800 13px Consolas,monospace;display:grid;place-items:center}
+.top h1{margin:0;font-size:16px;font-weight:700;color:#f8fafc}
+.pill-in{background:#162032;border:1px solid #263244;border-radius:8px;padding:5px 10px;font-size:13px;color:#e2e8f0}
+.ws{display:inline-flex;gap:3px;background:#162032;border:1px solid #263244;border-radius:9px;padding:3px}
+.ws span{padding:4px 10px;border-radius:6px;font-size:13px;color:#8b9bb4}
+.ws span.on{background:#38bdf8;color:#04111f;font-weight:700}
+.main{flex:1;min-height:0;display:flex}
+.rail{width:52px;flex:none;background:#0f172a;border-right:1px solid #263244;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 0}
+.rail .vt{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;color:#8b9bb4;letter-spacing:.06em}
+.stagecol{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:10px 12px;overflow:auto}
+.stbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.legend{display:inline-flex;flex-wrap:wrap;gap:4px 12px;align-items:center;background:#0f172a;border:1px solid #263244;border-radius:9px;padding:6px 10px;font-size:12px;color:#cbd5e1}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+.hud{display:inline-flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center}
+.hpill{font:700 12px Consolas,monospace;border:1px solid #263244;background:#0f172a;border-radius:999px;padding:5px 10px;color:#a7f3d0}
+.status{border-radius:999px;padding:5px 12px;font-weight:700;font-size:12.5px;cursor:pointer;border:1px solid;min-height:30px}
+.status.tip{color:#7dd3fc;border-color:#0e7490;background:#082f49}
+.status.err{color:#fecaca;border-color:#b91c1c;background:#450a0a}
+.status.ok{color:#a7f3d0;border-color:#047857;background:#022c22}
+.boardwrap{position:relative;width:100%;max-width:1000px;margin:0 auto;aspect-ratio:1000/640;container-type:inline-size;background-color:#0b1220;background-image:radial-gradient(#1e293b 1px,transparent 1px);background-size:22px 22px;border:1px solid #263244;border-radius:12px;overflow:hidden;flex:none}
+.bgclear{position:absolute;inset:0;background:transparent;border:0;cursor:default;padding:0}
+.pcb{position:absolute;left:25%;top:15.625%;width:50%;height:65.625%;background:#3b1a78;border:2px solid #6d28d9;border-radius:2.2cqw;pointer-events:none}
+.pcbname{position:absolute;left:27%;top:17.2%;font:800 max(9px,1.1cqw) Consolas,monospace;color:#ddd6fe;pointer-events:none}
+.silk{position:absolute;transform:translate(-50%,-50%);font:600 max(7px,0.85cqw) Consolas,monospace;color:#c4b5fd;white-space:nowrap;pointer-events:none}
+.silk.r{transform:translate(0,-50%)}
+.silk.l{transform:translate(-100%,-50%)}
+.silk.cap{font-weight:800;color:#ede9fe;font-size:max(8px,1cqw)}
+.pin{position:absolute;transform:translate(-50%,-50%);width:max(11px,1.4cqw);height:max(11px,1.4cqw);border-radius:3px;border:2px solid #94a3b8;background:#1e1b4b;padding:0;cursor:pointer;z-index:3;transition:opacity .15s}
+.pin.free{border-color:#34d399;background:#064e3b}
+.pin.wired{border-color:#38bdf8;background:#0ea5e9}
+.pin.ob{border-color:#fbbf24;background:#b45309}
+.pin.res{border-color:#f87171;background:#3f0d12}
+.pin.conf{border-color:#fecaca;background:#dc2626}
+.pin.pwr{border-color:#94a3b8;background:#1e293b}
+.pin.hl-free{box-shadow:0 0 0 3px rgba(52,211,153,.6),0 0 14px rgba(52,211,153,.9)}
+.pin.hl-used{box-shadow:0 0 0 3px rgba(148,163,184,.7)}
+.pin.hl-res{box-shadow:0 0 0 3px rgba(248,113,113,.75),0 0 12px rgba(248,113,113,.8)}
+.pin.selpin{box-shadow:0 0 0 3px #f8fafc}
+.pin.prev{box-shadow:0 0 0 3px #fbbf24,0 0 14px #fbbf24}
+.pin.dim,.ob-part.dim,.card.dim,.cpin.dim,.cpl.dim{opacity:.28}
+.ob-part{position:absolute;border:1.5px solid #a78bfa;border-radius:.8cqw;background:#2e1065;color:#ede9fe;font:700 max(8px,0.9cqw) system-ui;display:flex;align-items:center;justify-content:center;text-align:center;padding:0;cursor:pointer;z-index:2;line-height:1.1}
+.ob-part.on{border-color:#fbbf24;background:#422006;color:#fef3c7}
+.ob-part.off{border-style:dashed;opacity:.55}
+.ob-part.round{border-radius:50%}
+.ob-part.screen{background:#020617;border-color:#38bdf8;color:#7dd3fc}
+.ob-part.sel{box-shadow:0 0 0 3px #38bdf8}
+.ob-part.hl{box-shadow:0 0 0 3px rgba(251,191,36,.8),0 0 14px rgba(251,191,36,.7)}
+.card{position:absolute;background:#111827;border:1.5px solid #384a63;border-radius:1cqw;padding:.9cqw 1cqw;text-align:left;cursor:pointer;color:#e2e8f0;display:flex;flex-direction:column;gap:.35cqw;z-index:2;transition:opacity .15s}
+.card:hover{border-color:#7dd3fc}
+.card .ct{font-weight:800;font-size:max(10px,1.25cqw);color:#f8fafc}
+.card .cs{font-size:max(8.5px,1cqw);color:#9fb0c8}
+.card .cb{font:700 max(8px,.95cqw) Consolas,monospace;color:#c4b5fd}
+.card.sel{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.45)}
+.card.err{border-color:#f87171}
+.card.hov{border-color:#7dd3fc}
+.cpin{position:absolute;transform:translate(-50%,-50%);width:max(7px,.8cqw);height:max(7px,.8cqw);border-radius:50%;background:#e2e8f0;z-index:3;pointer-events:none}
+.cpl{position:absolute;font:700 max(7px,.85cqw) Consolas,monospace;color:#cbd5e1;z-index:3;pointer-events:none;white-space:nowrap}
+.cpl.r{transform:translate(-100%,-50%)}
+.cpl.l{transform:translate(0,-50%)}
+.cpl.u{transform:translate(-50%,0)}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.flag{position:absolute;transform:translate(-50%,-50%);font:800 max(8px,.95cqw) Consolas,monospace;background:#020617;border:1.5px solid;border-radius:999px;padding:.15cqw .6cqw;z-index:4;white-space:nowrap;pointer-events:none}
+.pop{position:absolute;z-index:6;width:max(210px,24cqw);background:#0f172a;border:1px solid #38bdf8;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#e2e8f0;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.pop.below{transform:translate(-50%,16px)}
+.pop.above{transform:translate(-50%,calc(-100% - 16px))}
+.pop.below.lft,.pop.above.lft{margin-left:-8cqw}
+.pop.below.rgt,.pop.above.rgt{margin-left:8cqw}
+.pop h4{margin:0 0 6px;font:800 14px Consolas,monospace;color:#f8fafc;display:flex;align-items:center;gap:8px}
+.pop .pl{display:flex;gap:6px;margin-top:3px;line-height:1.4}
+.pop .pk{color:#8b9bb4;min-width:72px}
+.zoom{position:absolute;right:1.2cqw;bottom:1.2cqw;z-index:5;display:flex;gap:6px;align-items:center;background:#0f172a;border:1px solid #263244;border-radius:10px;padding:5px 8px;font-size:12px;color:#cbd5e1}
+.zoom .z{font:700 12px Consolas,monospace;color:#7dd3fc}
+.zoom button[aria-pressed="true"]{background:#38bdf8;color:#04111f;border-color:#38bdf8;font-weight:700}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#0f172a;border:1px solid #263244;border-radius:10px;padding:8px 10px}
+.strip .lab{font:800 11.5px system-ui;letter-spacing:.08em;color:#38bdf8;margin-right:4px}
+.obchip{display:inline-flex;align-items:center;gap:6px;border:1px solid #384a63;background:#111827;border-radius:999px;padding:5px 10px;font-size:12.5px;cursor:pointer;color:#8b9bb4;min-height:32px}
+.obchip .tg{font:700 11px Consolas,monospace;color:#8b9bb4}
+.obchip[aria-pressed="true"]{border-color:#34d399;color:#f8fafc;background:#052e1f}
+.obchip[aria-pressed="true"] .tg{color:#a7f3d0}
+.obchip.bad{border-color:#f87171;background:#3f0d12}
+.panel{width:340px;flex:none;background:#0f172a;border-left:1px solid #263244;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid #263244;padding:0 6px;gap:2px;flex:none}
+.tab{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:10px 4px 9px;font-size:13.5px;font-weight:600;color:#8b9bb4;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px}
+.tab:hover{color:#e2e8f0}
+.tab[aria-selected="true"]{color:#f8fafc;border-bottom-color:#38bdf8}
+.badge{font:700 11px Consolas,monospace;border-radius:999px;padding:2px 7px;background:#1e293b;color:#cbd5e1}
+.badge.tip{background:#082f49;color:#7dd3fc}
+.badge.err{background:#450a0a;color:#fecaca}
+.badge.ok{background:#022c22;color:#6ee7b7}
+.pbody{flex:1;overflow:auto;padding:4px 14px 28px}
+.sec{font:700 11.5px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#8b9bb4;margin:16px 0 6px;display:flex;align-items:center;gap:8px}
+.sec .sx{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:#9fb0c8}
+.hint{font-size:12px;color:#8b9bb4;margin:10px 0 0;line-height:1.45}
+.ghead{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font:700 11px system-ui;letter-spacing:.07em;text-transform:uppercase;color:#a5b4fc}
+.ghead .gx{color:#8b9bb4;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:11.5px}
+.ghead button{margin-left:auto}
+.row{width:100%;display:flex;gap:10px;align-items:flex-start;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px;cursor:pointer;color:#e2e8f0}
+.row:hover{background:#162032;border-color:#263244}
+.row.sel{background:#0c2a40;border-color:#0e7490}
+.ico{width:32px;height:32px;border-radius:8px;background:#162032;border:1px solid #263244;display:grid;place-items:center;flex:none;color:#cbd5e1}
+.rt{font-weight:650;font-size:13.5px;color:#f8fafc;line-height:1.3}
+.rs{font-size:12px;color:#8b9bb4;margin-top:2px}
+.st{margin-left:auto;flex:none;padding-top:2px}
+.okic{color:#34d399}
+.tab{flex:1 1 auto}
+.tab.code{font-family:Consolas,'JetBrains Mono',monospace;box-shadow:inset 1px 0 0 #263244}
+.badge{display:inline-flex;align-items:center;gap:3px}
+.card{overflow:hidden}
+.cpin{border:1px solid #94a3b8}
+.pin.res::after,.lg.res::after{content:"";position:absolute;left:50%;top:50%;width:130%;height:2px;background:#fca5a5;border-radius:1px;transform:translate(-50%,-50%) rotate(-45deg)}
+.pin.ob::after,.lg.ob::after{content:"";position:absolute;left:50%;top:50%;width:46%;height:46%;border-radius:50%;background:#fde68a;transform:translate(-50%,-50%)}
+.pin.conf::before,.pin.conf::after{content:"";position:absolute;left:50%;top:50%;width:130%;height:2px;background:#fff;border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
+.pin.conf::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.lg{position:relative;display:inline-block;width:11px;height:11px;border-radius:3px;border:2px solid #94a3b8;margin-right:5px;vertical-align:-1px}
+.lg.free{border-color:#34d399;background:#064e3b}
+.lg.wired{border-color:#38bdf8;background:#0ea5e9}
+.lg.ob{border-color:#fbbf24;background:#b45309}
+.lg.res{border-color:#f87171;background:#3f0d12}
+.flag.mini{font-size:max(7px,.72cqw);padding:.05cqw .4cqw;border-width:1px}
+.bdip{position:absolute;transform:translate(-50%,-50%);font:800 max(9px,1.15cqw) Consolas,monospace;color:#fecaca;background:#7f1d1d;border:1.5px solid #b91c1c;border-radius:.6cqw;padding:.2cqw .6cqw;letter-spacing:.08em;z-index:2;pointer-events:none;white-space:nowrap}
+.bdip.hl{box-shadow:0 0 0 3px rgba(251,191,36,.85),0 0 14px rgba(251,191,36,.7)}
+.bdip.dim{opacity:.28}
+.alertpill{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:1.2cqw;z-index:5;display:flex;align-items:center;gap:8px;max-width:calc(100% - 3cqw);background:#450a0a;border:1.5px solid #f87171;border-radius:999px;padding:4px 5px 4px 12px;font-size:13px;color:#fee2e2;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.alertpill .ap-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:650}
+.alertpill .btn{flex:none}
+.ap-i{flex:none;color:#fca5a5}
+.dctl{display:inline-flex;align-items:center;gap:7px}
+.dctl .k{color:#94a3b8}
+.subseg{display:flex;margin:8px 14px 2px;border:1px solid #384a63;border-radius:8px;overflow:hidden;flex:none}
+.stab{flex:1 1 0;min-width:0;background:transparent;border:0;border-right:1px solid #263244;min-height:30px;padding:3px 6px;font-size:12.5px;font-weight:650;color:#cbd5e1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.stab:last-child{border-right:0}
+.stab:hover{background:#162032}
+.stab[aria-selected="true"]{background:#38bdf8;color:#04111f}
+.stab[aria-selected="true"] .badge:not(.err):not(.tip){background:#0c4a6e;color:#e0f2fe}
+.ctx{display:flex;align-items:center;gap:6px 8px;margin-top:10px;padding:5px 5px 5px 10px;border:1px solid #0e7490;background:#082f49;border-radius:10px;font-size:12.5px;color:#e0f2fe}
+.ctx-l{flex:1 1 auto;min-width:0}
+.ctx b{color:#f8fafc}
+.empty{border:1px dashed #384a63;border-radius:10px;padding:12px;margin-top:12px;font-size:13px;line-height:1.5;color:#cbd5e1}
+.sec{flex-wrap:wrap}
+.prog{text-transform:none;letter-spacing:0;font:700 11px Consolas,monospace;color:#6ee7b7;background:#022c22;border-radius:999px;padding:2px 7px}
+.dhead{display:flex;align-items:center;gap:8px;padding:10px 0 4px}
+.stepper{display:inline-flex;align-items:center;gap:4px;font:700 12px Consolas,monospace;color:#cbd5e1}
+.stepper .btn{min-width:28px;justify-content:center;padding:2px 6px;font-size:15px}
+.dtitle{display:flex;gap:12px;align-items:center;margin:6px 0 2px}
+.dtitle .ico{width:44px;height:44px;border-radius:10px}
+.dtitle h2{margin:0;font-size:17px;color:#f8fafc;line-height:1.25}
+.dtitle .rs{font-size:12.5px}
+.info{background:#111a2b;border:1px solid #263244;border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.5;color:#cbd5e1;margin-top:8px}
+.ct{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #263244;border-radius:10px;font-size:12.5px}
+.ct th,.ct td{padding:6px 7px;border-bottom:1px solid #263244;text-align:left;vertical-align:top}
+.ct thead th{font-size:10.5px;color:#9fb0c8;text-transform:uppercase;letter-spacing:.06em;background:#162032;font-weight:700}
+.ct tbody th{font:700 12.5px Consolas,monospace;color:#f8fafc}
+.ct tbody tr:last-child th,.ct tbody tr:last-child td{border-bottom:0}
+.ct tr.done th,.ct tr.done td{background:#06261c}
+.ct .to{font-weight:650;color:#e2e8f0}
+.ct .pro{font:11.5px Consolas,monospace;color:#8b9bb4;margin-top:2px}
+.ct .mut{color:#8b9bb4;font-weight:500}
+.wchk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:24px}
+.wchk input{width:16px;height:16px;margin:0;accent-color:#34d399;flex:none;cursor:pointer}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid #64748b}
+.cell2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.picker{border:1px solid #0e7490;background:#071a2a;border-radius:10px;padding:10px;margin-top:8px}
+.picker h5{margin:0 0 8px;font-size:12.5px;color:#7dd3fc}
+.pk-row{display:flex;gap:8px;align-items:flex-start;margin-top:6px}
+.pk-k{font:700 10.5px system-ui;letter-spacing:.07em;text-transform:uppercase;color:#8b9bb4;width:76px;flex:none;padding-top:7px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chip{font:700 11.5px Consolas,monospace;border-radius:6px;padding:4px 7px;border:1px solid;cursor:pointer;background:transparent;min-height:28px;display:inline-flex;align-items:center;gap:5px}
+.chip::before{font-size:10px;line-height:1;opacity:.85}
+.chip.free{color:#6ee7b7;border-color:#047857;background:#022c22}
+.chip.free::before{content:"○" / ""}
+.chip.used{color:#cbd5e1;border-color:#384a63;background:#1e293b}
+.chip.used::before{content:"■" / ""}
+.chip.res{color:#fecaca;border-color:#991b1b;background:#2a0f12}
+.chip.res::before{content:"×" / ""}
+.chip.ob{color:#fde68a;border-color:#92400e;background:#2a1a05}
+.chip.ob::before{content:"◆" / ""}
+.chip.part{color:#e2e8f0;border-color:#047857;background:linear-gradient(90deg,#022c22 50%,#1e293b 50%)}
+.chip.part::before{content:"◐" / ""}
+.chip.cur{color:#04111f;border-color:#38bdf8;background:#38bdf8}
+.chip.cur::before{content:"●" / ""}
+.chip.mark{outline:2px solid #f8fafc;outline-offset:1px}
+.chip .cn{font:600 11px system-ui;color:inherit;opacity:.9}
+.setrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;font-size:13px}
+.setrow .sk{width:92px;color:#cbd5e1;flex:none}
+.sethint{font-size:12px;color:#9fb0c8;margin:-2px 0 4px 102px}
+.setwrap{border-bottom:1px solid #1e293b;padding-bottom:2px}
+.whybtn{width:26px;height:26px;border-radius:50%;border:1px solid #384a63;background:#162032;color:#7dd3fc;display:inline-grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.whybtn:hover{border-color:#38bdf8}
+.whybtn[aria-expanded="true"]{background:#0c4a6e;border-color:#38bdf8;color:#e0f2fe}
+.why{font-size:12px;color:#cbd5e1;background:#111a2b;border-radius:8px;padding:7px 9px;margin:4px 0 6px;line-height:1.45}
+.kv{font-size:12.5px;color:#cbd5e1;line-height:1.55}
+.rblk{border:1px solid #263244;border-radius:10px;background:#101a2b;margin-bottom:8px;transition:border-color .15s}
+.rblk.on{border-color:#38bdf8;background:#0c1f33}
+.reshead{width:100%;display:flex;align-items:baseline;gap:8px;background:none;border:0;padding:9px 10px 5px;cursor:pointer;color:#e2e8f0;text-align:left;min-height:36px}
+.reshead .rn{font:700 11.5px system-ui;letter-spacing:.07em;text-transform:uppercase;color:#cbd5e1}
+.reshead .rx{font-size:11.5px;color:#8b9bb4}
+.reshead .rc{margin-left:auto;font-size:12.5px;color:#6ee7b7;font-weight:700;white-space:nowrap}
+.resbody{padding:2px 10px 10px;font-size:12.5px;color:#cbd5e1;display:flex;flex-direction:column;gap:7px}
+.rl{display:flex;gap:8px;align-items:flex-start}
+.rk{font:600 11px system-ui;color:#8b9bb4;width:62px;flex:none;padding-top:6px}
+.bar{height:8px;border-radius:999px;background:#1e293b;overflow:hidden;flex:1}
+.bar i{display:block;height:100%;border-radius:999px}
+.barrow{display:flex;align-items:center;gap:10px}
+.brk{display:flex;flex-direction:column;gap:3px;font-size:12px;background:#0b1220;border-radius:8px;padding:6px 8px}
+.brow{display:flex;justify-content:space-between;gap:8px}
+.brow .mono{color:#e2e8f0}
+.dipbox{display:flex;align-items:stretch;gap:8px}
+.dipori{display:flex;flex-direction:column;justify-content:space-between;font:800 10px Consolas,monospace;color:#fecaca;padding:3px 0}
+.dipsw{display:flex;gap:4px;background:#b91c1c;border-radius:6px;padding:5px 6px 4px}
+.dsw{width:18px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dslot{width:14px;height:28px;background:#450a0a;border-radius:3px;position:relative}
+.dslot i{position:absolute;left:2px;right:2px;height:11px;border-radius:2px;background:#f8fafc}
+.dslot.on i{top:2px}
+.dslot.off i{bottom:2px}
+.dsw b{font:700 10px Consolas,monospace;color:#fee2e2}
+.dipgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px}
+.dipitem{display:flex;align-items:center;gap:6px;background:none;border:1px solid transparent;border-radius:6px;padding:2px 6px;cursor:pointer;color:#cbd5e1;text-align:left;min-height:26px;font-size:12px}
+.dipitem b{font:800 11px Consolas,monospace;color:#8b9bb4;width:10px;flex:none}
+.dipitem .ds{margin-left:auto;font:700 10.5px Consolas,monospace;color:#8b9bb4}
+.dipitem.on b,.dipitem.on .ds{color:#fde68a}
+.dipitem:hover,.dipitem.cur{border-color:#38bdf8;background:#0c1f33}
+.st-free{color:#6ee7b7}.st-res{color:#fca5a5}.st-ob{color:#fde68a}.st-wired{color:#7dd3fc}.st-conf{color:#fecaca}.st-pwr{color:#cbd5e1}
+.sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;padding:10px 12px;border:1px solid #263244;border-radius:10px;background:#101a2b;margin-top:12px}
+.sum span{display:inline-flex;align-items:center;gap:6px}
+.find{border:1px solid #263244;border-radius:10px;padding:10px 11px;margin-top:8px;background:#0f1a2c}
+.find.err{border-color:#991b1b;background:#1c0b0d}
+.find .fh{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;color:#e2e8f0}
+.sev{font:800 11px Consolas,monospace;border-radius:6px;padding:2px 6px;flex:none;margin-top:1px}
+.sev.tip{background:#082f49;color:#7dd3fc}
+.sev.err{background:#7f1d1d;color:#fee2e2}
+.fdet{font:12px Consolas,monospace;color:#9fb0c8;margin-top:7px;background:#0b1220;border-radius:6px;padding:6px 8px;line-height:1.45}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nextw{margin:0 0 4px 36px}
+.pre{margin-top:6px}
+.pre label{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;line-height:1.4}
+.pre label:hover{background:#162032}
+.pre input{width:18px;height:18px;accent-color:#34d399;margin:1px 0 0;flex:none}
+.ready{margin-top:12px;border:2px solid #34d399;background:#022c22;color:#d1fae5;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.ready b{display:block;font-size:19px;color:#f0fdf4;letter-spacing:.01em;line-height:1.2}
+.ready span{display:block;font-size:12.5px;margin-top:2px}
+.ready svg{flex:none;color:#34d399}
+.ready.wait{border:1.5px dashed #475569;background:#101a2b;color:#cbd5e1}
+.ready.wait b{font-size:15px;color:#e2e8f0}
+.ready.wait svg{color:#8b9bb4}
+.note{margin-top:8px;font-size:12px;color:#cbd5e1;background:#111a2b;border:1px dashed #384a63;border-radius:8px;padding:7px 9px}
+@media (max-width:900px){.app{height:auto}.main{flex-direction:column}.rail{display:none}.panel{width:100%;border-left:0;border-top:1px solid #263244}.stagecol{overflow:visible}.hud{margin-left:0}}
+</style>
+</helmet>
+<div class="app">
+<div class="demo" role="region" aria-label="Mockup-Steuerung">
+<span><b>Mockup</b> · Umweltstation</span>
+<span class="dctl"><span class="k">Stufe</span>
+<span class="seg" role="group" aria-label="Kenntnisstufe">
+<button aria-pressed="{{ lv.b }}" onClick="{{ setBeg }}">Einsteiger</button>
+<button aria-pressed="{{ lv.i }}" onClick="{{ setInt }}">Fortgeschritten</button>
+<button aria-pressed="{{ lv.p }}" onClick="{{ setPro }}">Profi</button>
+</span></span>
+<span class="dctl"><span class="k">H-D1 Tabs</span>
+<span class="seg" role="group" aria-label="Variante H-D1: Tab-Leiste">
+<button aria-pressed="{{ tv.a }}" onClick="{{ setTvA }}">(a) 4 Tabs</button>
+<button aria-pressed="{{ tv.b }}" onClick="{{ setTvB }}">(b) Hardware | Code</button>
+</span></span>
+<span class="dctl"><span class="k">H-D5 Fehler</span>
+<span class="seg" role="group" aria-label="Variante H-D5: Fehleranzeige">
+<button aria-pressed="{{ av.a }}" onClick="{{ setAvA }}">(a) nur Chip</button>
+<button aria-pressed="{{ av.ap }}" onClick="{{ setAvAp }}">(a+) Chip und Pille</button>
+</span></span>
+<button class="btn small" style="margin-left: auto" onClick="{{ reset }}">Zurücksetzen</button>
+</div>
+<header class="top">
+<span class="logo" aria-hidden="true">K2</span>
+<h1>K-Comp V2 Konfigurator</h1>
+<span class="pill-in">K-Comp V2</span>
+<span class="pill-in">Umweltstation</span>
+<span class="ws" aria-label="Arbeitsbereiche"><span class="on">Hardware</span><span>Programm</span><span>Gerät</span><span>Shield-PCB</span></span>
+</header>
+<div class="main">
+<nav class="rail" aria-label="Katalog, eingeklappt">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8b9bb4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"></path></svg>
+<span class="vt">Katalog · bleibt wie heute</span>
+</nav>
+<section class="stagecol" aria-label="Arbeitsfläche">
+<div class="stbar">
+<span class="legend"><span><i class="lg free"></i>Frei</span><span><i class="lg ob"></i>Onboard</span><span><i class="lg res"></i>Reserviert</span><span><i class="lg wired"></i>Verkabelt</span></span>
+<span class="ws"><span class="on">Aufbau</span><span>Schaltplan &amp; Messen</span></span>
+<span class="hud">
+<span class="hpill">5V ~{{ ma }} mA</span>
+<span class="hpill">SRAM {{ sramPct }} %</span>
+<button class="status {{ chip.cls }}" onClick="{{ openChecks }}" aria-label="{{ chip.aria }}">{{ chip.text }}</button>
+</span>
+</div>
+<div class="boardwrap {{ dimCls }}">
+<button class="bgclear" onClick="{{ clearSel }}" aria-label="Auswahl aufheben"></button>
+<div class="pcb"></div>
+<span class="pcbname">K-Comp V2</span>
+<svg class="wires" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
+<path d="{{ W.b1.d }}" fill="none" stroke="{{ W.b1.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b1.d }}" fill="none" stroke="{{ W.b1.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b2.d }}" fill="none" stroke="{{ W.b2.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b2.d }}" fill="none" stroke="{{ W.b2.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b3.d }}" fill="none" stroke="{{ W.b3.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b3.d }}" fill="none" stroke="{{ W.b3.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b4.d }}" fill="none" stroke="{{ W.b4.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b4.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b4.d }}" fill="none" stroke="{{ W.b4.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b4.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b5.d }}" fill="none" stroke="{{ W.b5.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b5.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.b5.d }}" fill="none" stroke="{{ W.b5.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.b5.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a1.d }}" fill="none" stroke="{{ W.a1.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a1.d }}" fill="none" stroke="{{ W.a1.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a2.d }}" fill="none" stroke="{{ W.a2.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a2.d }}" fill="none" stroke="{{ W.a2.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a3.d }}" fill="none" stroke="{{ W.a3.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a3.d }}" fill="none" stroke="{{ W.a3.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a4.d }}" fill="none" stroke="{{ W.a4.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a4.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.a4.d }}" fill="none" stroke="{{ W.a4.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.a4.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.m1.d }}" fill="none" stroke="{{ W.m1.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.m1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.m1.d }}" fill="none" stroke="{{ W.m1.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.m1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.m2.d }}" fill="none" stroke="{{ W.m2.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.m2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.m2.d }}" fill="none" stroke="{{ W.m2.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.m2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.m3.d }}" fill="none" stroke="{{ W.m3.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.m3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.m3.d }}" fill="none" stroke="{{ W.m3.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.m3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.d1.d }}" fill="none" stroke="{{ W.d1.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.d1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.d1.d }}" fill="none" stroke="{{ W.d1.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.d1.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.d2.d }}" fill="none" stroke="{{ W.d2.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.d2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.d2.d }}" fill="none" stroke="{{ W.d2.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.d2.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.d3.d }}" fill="none" stroke="{{ W.d3.h }}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.d3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.d3.d }}" fill="none" stroke="{{ W.d3.c }}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="{{ W.d3.o }}" vector-effect="non-scaling-stroke"></path>
+<path d="{{ W.pv.d }}" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" opacity="{{ W.pv.o }}" vector-effect="non-scaling-stroke"></path>
+</svg>
+<sc-for list="{{ silk }}" as="s" hint-placeholder-count="0"><span class="silk {{ s.cls }}" style="left: {{ s.l }}%; top: {{ s.t }}%">{{ s.text }}</span></sc-for>
+<sc-for list="{{ obParts }}" as="o" hint-placeholder-count="0"><button class="ob-part {{ o.cls }}" style="left: {{ o.l }}%; top: {{ o.t }}%; width: {{ o.w }}%; height: {{ o.h }}%" onClick="{{ o.pick }}" aria-label="{{ o.aria }}">{{ o.label }}</button></sc-for>
+<span class="bdip {{ bdip.cls }}" style="left: 49%; top: 47.03%">{{ bdip.text }}</span>
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="0"><button class="card {{ c.cls }}" style="left: {{ c.l }}%; top: {{ c.t }}%; width: {{ c.w }}%; height: {{ c.h }}%; justify-content: {{ c.jc }}" onClick="{{ c.pick }}" onMouseEnter="{{ c.enter }}" onMouseLeave="{{ c.leave }}" aria-label="{{ c.aria }}"><span class="ct">{{ c.model }}</span><span class="cs">{{ c.role }}</span><span class="cb">{{ c.badge }}</span></button></sc-for>
+<sc-for list="{{ cpins }}" as="q" hint-placeholder-count="0"><span><span class="cpin {{ q.cls }}" style="left: {{ q.l }}%; top: {{ q.t }}%; background: {{ q.c }}"></span><span class="cpl {{ q.side }} {{ q.cls }}" style="left: {{ q.ll }}%; top: {{ q.lt }}%">{{ q.text }}</span></span></sc-for>
+<sc-for list="{{ pins }}" as="p" hint-placeholder-count="0"><button class="pin {{ p.cls }}" style="left: {{ p.l }}%; top: {{ p.t }}%" onClick="{{ p.pick }}" aria-label="{{ p.aria }}"></button></sc-for>
+<sc-for list="{{ flags }}" as="f" hint-placeholder-count="0"><span class="flag {{ f.cls }}" style="left: {{ f.l }}%; top: {{ f.t }}%; border-color: {{ f.c }}; color: {{ f.tc }}">{{ f.text }}</span></sc-for>
+<sc-if value="{{ alert.show }}" hint-placeholder-val="{{ false }}">
+<div class="alertpill" role="alert">
+<svg class="ap-i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z M12 9v5 M12 17h.01"></path></svg>
+<span class="ap-t">{{ alert.text }}</span>
+<button class="btn small primary" onClick="{{ alert.fix }}">{{ alert.fixLabel }}</button>
+<button class="btn small" onClick="{{ alert.more }}">{{ alert.moreLabel }}</button>
+</div>
+</sc-if>
+<sc-if value="{{ pop.show }}" hint-placeholder-val="{{ false }}">
+<div class="pop {{ pop.cls }}" style="left: {{ pop.l }}%; top: {{ pop.t }}%" role="dialog" aria-label="{{ pop.aria }}">
+<h4><span>{{ pop.title }}</span><span class="badge {{ pop.bcls }}">{{ pop.state }}</span>
+<button class="linkbtn" style="margin-left: auto; text-decoration: none; padding: 4px" onClick="{{ closePop }}" aria-label="Pin-Info schließen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18 M6 6l12 12"></path></svg></button></h4>
+<div class="pl"><span class="pk">Kann</span><span>{{ pop.caps }}</span></div>
+<div class="pl"><span class="pk">Belegt</span><span>{{ pop.owner }}</span></div>
+<sc-if value="{{ pop.hasWhy }}" hint-placeholder-val="{{ false }}"><div class="pl"><span class="pk">Warum</span><span>{{ pop.why }}</span></div></sc-if>
+<sc-if value="{{ pop.hasPort }}" hint-placeholder-val="{{ false }}"><div class="pl"><span class="pk">MCU-Port</span><span class="mono">{{ pop.port }}</span></div></sc-if>
+<sc-if value="{{ pop.hasGo }}" hint-placeholder-val="{{ false }}"><div class="facts"><button class="btn small" onClick="{{ pop.go }}">{{ pop.goLabel }}</button></div></sc-if>
+</div>
+</sc-if>
+<div class="zoom"><span aria-hidden="true">−</span><span class="z">98 %</span><span aria-hidden="true">+</span><span class="muted">Einpassen</span>
+<sc-if value="{{ lv.p }}" hint-placeholder-val="{{ false }}"><button class="btn small" aria-pressed="{{ labelAll }}" onClick="{{ toggleLabels }}">Alle Pins beschriften</button></sc-if>
+</div>
+</div>
+<div class="strip" role="group" aria-label="Onboard-Teile ein- und ausschalten">
+<span class="lab">ONBOARD</span>
+<sc-for list="{{ strip }}" as="o" hint-placeholder-count="6"><button class="obchip {{ o.cls }}" aria-pressed="{{ o.on }}" onClick="{{ o.toggle }}"><i class="dot" style="background: {{ o.dot }}"></i>{{ o.label }}<span class="tg">{{ o.tag }}</span></button></sc-for>
+</div>
+</section>
+<aside class="panel" aria-label="Seitenleiste Hardware">
+<div class="tabs" role="tablist" aria-label="Bereiche">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2"><button class="tab {{ t.cls }}" role="tab" aria-selected="{{ t.on }}" aria-label="{{ t.aria }}" onClick="{{ t.go }}">{{ t.label }}<sc-if value="{{ t.hasBadge }}" hint-placeholder-val="{{ true }}"><span class="badge {{ t.bcls }}"><sc-if value="{{ t.icTip }}" hint-placeholder-val="{{ false }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7 M12 6h.01"></path></svg></sc-if><sc-if value="{{ t.icErr }}" hint-placeholder-val="{{ false }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v9 M12 19h.01"></path></svg></sc-if>{{ t.badge }}</span></sc-if></button></sc-for>
+</div>
+<sc-if value="{{ showSub }}" hint-placeholder-val="{{ true }}">
+<div class="subseg" role="tablist" aria-label="Hardware-Bereiche">
+<sc-for list="{{ subTabs }}" as="t" hint-placeholder-count="3"><button class="stab" role="tab" aria-selected="{{ t.on }}" aria-label="{{ t.aria }}" onClick="{{ t.go }}">{{ t.label }}<sc-if value="{{ t.hasBadge }}" hint-placeholder-val="{{ true }}"><span class="badge {{ t.bcls }}"><sc-if value="{{ t.icTip }}" hint-placeholder-val="{{ false }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7 M12 6h.01"></path></svg></sc-if><sc-if value="{{ t.icErr }}" hint-placeholder-val="{{ false }}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v9 M12 19h.01"></path></svg></sc-if>{{ t.badge }}</span></sc-if></button></sc-for>
+</div>
+</sc-if>
+<div class="pbody">
+<sc-if value="{{ ctx.show }}" hint-placeholder-val="{{ false }}">
+<div class="ctx" role="status">
+<span class="ctx-l"><b>{{ ctx.name }}</b> <span class="muted">ausgewählt</span></span>
+<button class="btn small" aria-label="Anschluss und Details öffnen" onClick="{{ ctx.open }}">Details →</button>
+<button class="whybtn" aria-label="Auswahl aufheben" onClick="{{ clearSel }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18 M6 6l12 12"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ v.modList }}" hint-placeholder-val="{{ true }}">
+<div class="sec">Module ({{ modCount }})<span class="sx">nach Anschlussart</span></div>
+<sc-if value="{{ noMods }}" hint-placeholder-val="{{ false }}"><div class="empty">Noch keine Module. Zieh ein Modul aus dem Katalog auf das Board oder starte mit einer Vorlage.</div></sc-if>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div>
+<div class="ghead"><span>{{ g.title }}</span><span class="gx">{{ g.sub }}</span>
+<button class="btn small" aria-pressed="{{ g.showOn }}" onClick="{{ g.show }}">Am Board zeigen</button>
+</div>
+<sc-for list="{{ g.rows }}" as="m" hint-placeholder-count="2">
+<button class="row {{ m.cls }}" onClick="{{ m.pick }}" onMouseEnter="{{ m.enter }}" onMouseLeave="{{ m.leave }}" aria-label="{{ m.aria }}">
+<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ m.icon }}"></path></svg></span>
+<span style="min-width: 0"><span class="rt" style="display: block">{{ m.name }}</span><span class="rs" style="display: block">{{ m.sub }}</span></span>
+<span class="st">
+<sc-if value="{{ m.ok }}" hint-placeholder-val="{{ true }}"><svg class="okic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+<sc-if value="{{ m.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="badge {{ m.bcls }}">{{ m.badge }}</span></sc-if>
+</span>
+</button>
+</sc-for>
+</div>
+</sc-for>
+<p class="hint">Klick öffnet Anschluss, Einstellungen und Prüfungen. Überfahren markiert die Karte am Board.</p>
+</sc-if>
+<sc-if value="{{ v.modDetail }}" hint-placeholder-val="{{ false }}">
+<div class="dhead">
+<button class="btn small" onClick="{{ back }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>Module</button>
+<sc-if value="{{ step.show }}" hint-placeholder-val="{{ true }}"><span class="stepper" style="margin-left: auto"><button class="btn small" aria-label="Vorheriges Modul" onClick="{{ step.prev }}">‹</button><span>{{ step.text }}</span><button class="btn small" aria-label="Nächstes Modul" onClick="{{ step.next }}">›</button></span></sc-if>
+<button class="btn small" style="margin-left: {{ step.ml }}" aria-pressed="{{ infoOpen }}" onClick="{{ toggleInfo }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 16v-5 M12 8h.01"></path></svg>Info</button>
+</div>
+<div class="dtitle"><span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d.icon }}"></path></svg></span>
+<div><h2>{{ d.name }}</h2><div class="rs">{{ d.sub }}</div></div></div>
+<sc-if value="{{ infoOpen }}" hint-placeholder-val="{{ false }}"><div class="info">{{ d.summary }}</div></sc-if>
+<div class="sec">Anschluss<sc-if value="{{ d.hasProg }}" hint-placeholder-val="{{ true }}"><span class="prog">{{ d.prog }}</span></sc-if><span class="sx">{{ d.loc }}</span></div>
+<table class="ct">
+<thead><tr><th scope="col" style="width: 24%">Modul</th><th scope="col" style="width: 50%">Board</th><th scope="col" style="width: 26%">Kabel</th></tr></thead>
+<tbody>
+<sc-for list="{{ d.rows }}" as="r" hint-placeholder-count="4">
+<tr class="{{ r.trCls }}">
+<th scope="row"><sc-if value="{{ r.chk }}" hint-placeholder-val="{{ true }}"><label class="wchk"><input type="checkbox" checked="{{ r.done }}" onChange="{{ r.toggle }}" aria-label="{{ r.chkAria }}"><span>{{ r.pin }}</span></label></sc-if><sc-if value="{{ r.noChk }}" hint-placeholder-val="{{ false }}"><span>{{ r.pin }}</span></sc-if></th>
+<td><div class="cell2"><span class="to {{ r.toCls }}">{{ r.to }}</span><sc-if value="{{ r.canChange }}" hint-placeholder-val="{{ false }}"><button class="linkbtn" aria-expanded="{{ pickerOpen }}" onClick="{{ togglePicker }}">{{ pickerLabel }}</button></sc-if></div>
+<sc-if value="{{ r.hasPro }}" hint-placeholder-val="{{ false }}"><div class="pro">{{ r.pro }}</div></sc-if></td>
+<td><sc-if value="{{ r.hasWire }}" hint-placeholder-val="{{ true }}"><span class="sw" style="background: {{ r.c }}"></span></sc-if>{{ r.cn }}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{ d.hasConnNote }}" hint-placeholder-val="{{ false }}"><p class="hint">{{ d.connNote }}</p></sc-if>
+<sc-if value="{{ pickerOpen }}" hint-placeholder-val="{{ false }}">
+<div class="picker" role="group" aria-label="Pin für DQ wählen">
+<h5>Pin für DQ wählen · Überfahren zeigt das Kabel am Board</h5>
+<div class="pk-row"><span class="pk-k">Frei</span><div class="chips">
+<sc-for list="{{ pk.free }}" as="c" hint-placeholder-count="6"><button class="chip {{ c.cls }}" onClick="{{ c.pick }}" onMouseEnter="{{ c.enter }}" onMouseLeave="{{ c.leave }}" onFocus="{{ c.enter }}" onBlur="{{ c.leave }}" aria-label="{{ c.aria }}">{{ c.id }}<sc-if value="{{ c.hasNote }}" hint-placeholder-val="{{ false }}"><span class="cn">{{ c.note }}</span></sc-if></button></sc-for>
+</div></div>
+<sc-if value="{{ pk.hasOb }}" hint-placeholder-val="{{ true }}"><div class="pk-row"><span class="pk-k">Onboard</span><div class="chips">
+<sc-for list="{{ pk.ob }}" as="c" hint-placeholder-count="2"><button class="chip ob" onClick="{{ c.pick }}" onMouseEnter="{{ c.enter }}" onMouseLeave="{{ c.leave }}" onFocus="{{ c.enter }}" onBlur="{{ c.leave }}" aria-label="{{ c.aria }}">{{ c.id }}<span class="cn">{{ c.note }}</span></button></sc-for>
+</div></div></sc-if>
+<sc-if value="{{ pk.begToggle }}" hint-placeholder-val="{{ false }}"><button class="linkbtn" style="margin-top: 8px" aria-expanded="{{ whyResOpen }}" onClick="{{ toggleWhyRes }}">Warum sind andere Pins nicht verfügbar?</button></sc-if>
+<sc-if value="{{ pk.showRest }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ pk.hasUsed }}" hint-placeholder-val="{{ true }}"><div class="pk-row"><span class="pk-k">Belegt</span><div class="chips">
+<sc-for list="{{ pk.used }}" as="c" hint-placeholder-count="1"><span class="chip used">{{ c.id }}<span class="cn">{{ c.note }}</span></span></sc-for>
+</div></div></sc-if>
+<div class="pk-row"><span class="pk-k">Reserviert</span><div class="chips">
+<sc-for list="{{ pk.res }}" as="c" hint-placeholder-count="2"><span class="chip res">{{ c.id }}<span class="cn">{{ c.note }}</span></span></sc-for>
+<sc-if value="{{ pk.resBtn }}" hint-placeholder-val="{{ true }}"><button class="whybtn" aria-expanded="{{ whyResOpen }}" aria-label="Warum sind D0 und D1 reserviert?" onClick="{{ toggleWhyRes }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 11v6 M12 7h.01"></path></svg></button></sc-if>
+</div></div>
+<sc-if value="{{ whyResOpen }}" hint-placeholder-val="{{ false }}"><div class="why">D0 und D1 sind die Hardware-UART zum USB-Chip. Darüber laufen Upload und serieller Monitor; ein Modul an diesen Pins stört beides. Belegte Pins nutzt schon ein anderes Modul.</div></sc-if>
+</sc-if>
+<sc-if value="{{ pk.hasNote }}" hint-placeholder-val="{{ false }}"><p class="hint" style="margin-top: 8px">{{ pk.note }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ d.hasSettings }}" hint-placeholder-val="{{ true }}">
+<div class="sec">Einstellungen</div>
+<sc-for list="{{ d.settings }}" as="st" hint-placeholder-count="2">
+<div class="setwrap">
+<div class="setrow"><span class="sk">{{ st.label }}</span>
+<sc-if value="{{ st.editable }}" hint-placeholder-val="{{ true }}"><span class="seg" role="group" aria-label="{{ st.label }}"><sc-for list="{{ st.opts }}" as="o" hint-placeholder-count="2"><button aria-pressed="{{ o.on }}" onClick="{{ o.pick }}">{{ o.label }}</button></sc-for></span></sc-if>
+<sc-if value="{{ st.readonly }}" hint-placeholder-val="{{ false }}"><span class="mono" style="color: #e2e8f0">{{ st.value }}</span><span class="muted" style="font-size: 12px">{{ st.roNote }}</span></sc-if>
+<button class="whybtn" style="margin-left: auto" aria-expanded="{{ st.whyOpen }}" aria-label="{{ st.whyAria }}" onClick="{{ st.toggleWhy }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 11v6 M12 7h.01"></path></svg></button>
+</div>
+<sc-if value="{{ st.hasHint }}" hint-placeholder-val="{{ false }}"><div class="sethint">{{ st.hint }}</div></sc-if>
+<sc-if value="{{ st.whyOpen }}" hint-placeholder-val="{{ false }}"><div class="why">{{ st.why }}</div></sc-if>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ d.isOb }}" hint-placeholder-val="{{ false }}">
+<div class="sec">Schalter S1</div>
+<div class="kv">{{ d.dipText }}</div>
+<div class="facts"><button class="btn {{ d.obBtnCls }}" onClick="{{ d.obToggle }}">{{ d.obBtn }}</button></div>
+</sc-if>
+<div class="sec">Prüfen</div>
+<sc-if value="{{ d.noFind }}" hint-placeholder-val="{{ true }}"><div class="kv" style="display: flex; align-items: center; gap: 8px"><svg class="okic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Nichts zu tun</div></sc-if>
+<sc-for list="{{ d.finds }}" as="f" hint-placeholder-count="0"><div class="find {{ f.cls }}"><div class="fh"><span class="sev {{ f.sevCls }}">{{ f.sevText }}</span><span>{{ f.text }}</span></div></div></sc-for>
+<sc-if value="{{ d.hasNote }}" hint-placeholder-val="{{ false }}"><div class="sec">Gut zu wissen</div><div class="kv">{{ d.note }}</div></sc-if>
+<div class="sec">Verbrauch</div>
+<div class="kv">{{ d.uses }}</div>
+<div class="facts" style="justify-content: space-between"><button class="btn" onClick="{{ showCode }}">Im Code zeigen →</button><sc-if value="{{ d.canRemove }}" hint-placeholder-val="{{ true }}"><button class="btn danger" onClick="{{ d.remove }}">Entfernen</button></sc-if></div>
+</sc-if>
+<sc-if value="{{ v.board }}" hint-placeholder-val="{{ false }}">
+<div class="sec">K-Comp V2 · ATmega328P · 5-V-Logik</div>
+<p class="hint" style="margin: 0 0 8px">Zeile überfahren oder antippen: Die Pins leuchten am Board (grün frei, grau belegt, rot reserviert). Ein Pin-Chip öffnet die Pin-Info am Board.</p>
+<sc-for list="{{ res }}" as="r" hint-placeholder-count="5">
+<div class="rblk {{ r.cls }}">
+<button class="reshead" aria-pressed="{{ r.pinned }}" onClick="{{ r.toggle }}" onMouseEnter="{{ r.enter }}" onMouseLeave="{{ leaveRes }}" onFocus="{{ r.enter }}" onBlur="{{ leaveRes }}"><span class="rn">{{ r.title }}</span><span class="rx">{{ r.sub }}</span><span class="rc" style="color: {{ r.cc }}">{{ r.count }}</span></button>
+<div class="resbody">
+<sc-for list="{{ r.lines }}" as="ln" hint-placeholder-count="1">
+<div class="rl"><span class="rk">{{ ln.k }}</span>
+<div class="chips">
+<sc-for list="{{ ln.chips }}" as="c" hint-placeholder-count="3"><button class="chip {{ c.cls }}" onClick="{{ c.pick }}" aria-label="{{ c.aria }}">{{ c.id }}<sc-if value="{{ c.hasNote }}" hint-placeholder-val="{{ false }}"><span class="cn">{{ c.note }}</span></sc-if></button></sc-for>
+<sc-if value="{{ ln.hasText }}" hint-placeholder-val="{{ false }}"><span style="padding-top: 5px">{{ ln.text }}</span></sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{ r.hasBar }}" hint-placeholder-val="{{ false }}"><div class="barrow"><div class="bar"><i style="width: {{ r.bar }}%; background: {{ r.barC }}"></i></div><span class="mono" style="font-size: 12px; white-space: nowrap">{{ r.barText }}</span></div></sc-if>
+<sc-if value="{{ r.isDip }}" hint-placeholder-val="{{ false }}">
+<div class="dipbox"><div class="dipori" aria-hidden="true"><span>ON ↑</span><span>OFF ↓</span></div>
+<div class="dipsw" role="img" aria-label="{{ dipAria }}"><sc-for list="{{ dips }}" as="s" hint-placeholder-count="8"><span class="dsw"><span class="dslot {{ s.cls }}"><i></i></span><b>{{ s.n }}</b></span></sc-for></div>
+</div>
+<div class="dipgrid" role="group" aria-label="Rolle der Schalter"><sc-for list="{{ dipRoles }}" as="q" hint-placeholder-count="8"><button class="dipitem {{ q.cls }}" onClick="{{ q.pick }}" onMouseEnter="{{ q.enter }}" onMouseLeave="{{ q.leave }}" onFocus="{{ q.enter }}" onBlur="{{ q.leave }}" aria-label="{{ q.aria }}"><b>{{ q.n }}</b><span>{{ q.name }}</span><span class="ds">{{ q.state }}</span></button></sc-for></div>
+<div class="why" style="margin: 0">{{ dipInfo }}</div>
+</sc-if>
+<sc-if value="{{ r.hasFoot }}" hint-placeholder-val="{{ false }}"><div class="muted" style="font-size: 12px; line-height: 1.45">{{ r.foot }}</div></sc-if>
+<sc-if value="{{ r.hasMore }}" hint-placeholder-val="{{ false }}"><div><button class="linkbtn" aria-expanded="{{ r.moreOpen }}" onClick="{{ r.toggleMore }}">{{ r.moreLabel }}</button></div></sc-if>
+<sc-if value="{{ r.moreOpen }}" hint-placeholder-val="{{ false }}"><div class="brk"><sc-for list="{{ r.more }}" as="b" hint-placeholder-count="4"><div class="brow"><span>{{ b.k }}</span><span class="mono">{{ b.v }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ r.hasAct }}" hint-placeholder-val="{{ false }}"><div><button class="btn small {{ r.actCls }}" onClick="{{ r.act }}">{{ r.actLabel }}</button></div></sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{ showAllPinsBtn }}" hint-placeholder-val="{{ true }}">
+<div class="facts"><button class="btn small" aria-expanded="{{ allPinsOpen }}" onClick="{{ toggleAllPins }}">{{ allPinsLabel }}</button></div>
+<sc-if value="{{ allPinsOpen }}" hint-placeholder-val="{{ false }}">
+<table class="ct" style="margin-top: 8px">
+<thead><tr><th scope="col" style="width: 17%">Pin</th><th scope="col" style="width: 43%">Kann</th><th scope="col" style="width: 40%">Belegt</th></tr></thead>
+<tbody>
+<sc-for list="{{ allPins }}" as="ap" hint-placeholder-count="20"><tr><th scope="row"><button class="linkbtn mono" style="font-weight: 700" aria-label="{{ ap.aria }}" onClick="{{ ap.pick }}">{{ ap.id }}</button></th><td>{{ ap.caps }}</td><td class="st-{{ ap.cls }}">{{ ap.who }}</td></tr></sc-for>
+</tbody>
+</table>
+</sc-if>
+</sc-if>
+</sc-if>
+<sc-if value="{{ v.checks }}" hint-placeholder-val="{{ false }}">
+<div class="sum" role="status"><span style="color: {{ cs.ec }}">{{ cs.err }}</span><span style="color: {{ cs.wc }}">{{ cs.warn }}</span><span style="color: {{ cs.tc }}">{{ cs.tip }}</span></div>
+<sc-for list="{{ errs }}" as="f" hint-placeholder-count="0">
+<div class="find err"><div class="fh"><span class="sev err">Fehler</span><span>{{ f.text }}</span></div>
+<div class="facts"><sc-for list="{{ f.acts }}" as="a" hint-placeholder-count="2"><button class="btn small {{ a.cls }}" onClick="{{ a.go }}">{{ a.label }}</button></sc-for></div>
+</div>
+</sc-for>
+<sc-if value="{{ tipsCollapsed }}" hint-placeholder-val="{{ false }}">
+<div class="find"><div class="fh"><span class="sev tip">Tipp</span><span>{{ tipsCollapsedText }}</span></div>
+<div class="facts"><button class="btn small" onClick="{{ openTips }}">Tipps anzeigen</button></div></div>
+</sc-if>
+<sc-if value="{{ tipsShown }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ tips }}" as="f" hint-placeholder-count="2">
+<div class="find"><div class="fh"><span class="sev tip">Tipp</span><span>{{ f.text }}</span></div>
+<sc-if value="{{ f.hasDet }}" hint-placeholder-val="{{ false }}"><div class="fdet">{{ f.det }}</div></sc-if>
+<div class="facts"><sc-for list="{{ f.acts }}" as="a" hint-placeholder-count="2"><button class="btn small" onClick="{{ a.go }}">{{ a.label }}</button></sc-for></div>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ noFindings }}" hint-placeholder-val="{{ false }}">
+<div class="find"><div class="fh"><svg class="okic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>Alles passt: keine Fehler, Warnungen oder Tipps.</span></div></div>
+</sc-if>
+<div class="sec" style="margin-top: 22px">Vor dem Einstecken (USB)<span class="sx">aus deiner Schaltung</span></div>
+<div class="pre">
+<sc-for list="{{ preItems }}" as="it" hint-placeholder-count="3"><label><input type="checkbox" checked="{{ it.checked }}" onChange="{{ it.toggle }}"><span>{{ it.text }}</span></label></sc-for>
+</div>
+<sc-if value="{{ hasNextWire }}" hint-placeholder-val="{{ false }}"><div class="facts nextw"><button class="btn small" onClick="{{ nextWire }}">{{ nextWireLabel }}</button></div></sc-if>
+<div class="ready {{ readyCls }}" role="status">
+<sc-if value="{{ preReady }}" hint-placeholder-val="{{ false }}"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M7.5 12.5l3 3 6-6"></path></svg></sc-if>
+<sc-if value="{{ notReady }}" hint-placeholder-val="{{ true }}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5"></path></svg></sc-if>
+<div><b>{{ readyText }}</b><span>{{ readySub }}</span></div>
+</div>
+<div class="facts"><button class="btn" aria-expanded="{{ labNote }}" onClick="{{ toggleLab }}">Laborblatt öffnen</button></div>
+<sc-if value="{{ labNote }}" hint-placeholder-val="{{ false }}"><div class="note">Öffnet in der App das Laborblatt mit STOPP-Punkt, Stückliste und Verdrahtungsliste (wie heute). Die Häkchen hier gelten nur für diese Sitzung und werden nicht im Projekt gespeichert.</div></sc-if>
+</sc-if>
+<sc-if value="{{ v.code }}" hint-placeholder-val="{{ false }}">
+<div class="sec">Code</div>
+<div class="info">{{ codeText }}</div>
+<p class="hint">Der Code-Tab selbst bleibt wie heute („Code (.ino)“): Werkzeugleiste, API-Leiste, Struktur und Hochladen. Neu ist nur, wie man von Hardware hierher kommt.</p>
+</sc-if>
+</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"level":{"editor":"enum","options":["beginner","intermediate","professional"],"default":"intermediate","section":"Mockup"},"$preview":{"width":1440,"height":900}}'>
+const IC = {
+  chip: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z M9 9h6v6H9z M1.5 9H4 M1.5 15H4 M20 9h2.5 M20 15h2.5',
+  thermo: 'M14 14.76V4a2 2 0 0 0-4 0v10.76a4 4 0 1 0 4 0z M12 9v6',
+  gas: 'M12 3a8 8 0 1 0 0 16a8 8 0 1 0 0-16z M12 7.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z M9 22h6',
+  display: 'M3 5h18v12H3z M7 21h10 M12 17v4 M7 9h6',
+  button: 'M5 5h14v14H5z M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z',
+  led: 'M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5V15h8v-1.5A6 6 0 0 0 12 3z',
+  speaker: 'M11 5 6 9H3v6h3l5 4z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13',
+  knob: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z M12 12V6',
+  joy: 'M12 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M12 9v6 M5 15h14l1.5 5h-17z',
+  sonar: 'M3 9h4v6H3z M17 9h4v6h-4z M9.5 8.5a5 5 0 0 1 0 7 M14.5 8.5a5 5 0 0 0 0 7',
+  radio: 'M4.5 12a7.5 7.5 0 0 1 15 0 M8 12a4 4 0 0 1 8 0 M12 12v9'
+};
+
+// Board pins of the K-Comp V2 in stage units (1000 x 640). Row: top/bot = header rows, h1 = left I2C header, hr = right I2C headers.
+const PINS = [
+  ['D13', 430, 140, 'top'], ['D12', 450, 140, 'top'], ['D11', 470, 140, 'top'], ['D10', 490, 140, 'top'], ['D9', 510, 140, 'top'], ['D8', 530, 140, 'top'],
+  ['D7', 565, 140, 'top'], ['D6', 585, 140, 'top'], ['D5', 605, 140, 'top'], ['D4', 625, 140, 'top'], ['D3', 645, 140, 'top'], ['D2', 665, 140, 'top'], ['D1', 685, 140, 'top'], ['D0', 705, 140, 'top'],
+  ['PWR_3V3', 320, 480, 'bot', '3V3'], ['PWR_5V', 340, 480, 'bot', '5V'], ['PWR_GND1', 360, 480, 'bot', 'GND'], ['PWR_GND2', 380, 480, 'bot', 'GND'], ['PWR_VIN', 400, 480, 'bot', 'VIN'],
+  ['A0', 440, 480, 'bot'], ['A1', 460, 480, 'bot'], ['A2', 480, 480, 'bot'], ['A3', 500, 480, 'bot'], ['A4', 520, 480, 'bot'], ['A5', 540, 480, 'bot'],
+  ['H1_VCC', 275, 210, 'h1', 'VCC'], ['H1_GND', 275, 230, 'h1', 'GND'], ['H1_SCL', 275, 250, 'h1', 'SCL'], ['H1_SDA', 275, 270, 'h1', 'SDA'],
+  ['H3_VCC', 725, 210, 'hr', 'VCC'], ['H3_GND', 725, 230, 'hr', 'GND'], ['H3_SCL', 725, 250, 'hr', 'SCL'], ['H3_SDA', 725, 270, 'hr', 'SDA'],
+  ['H2_VCC', 725, 350, 'hr', 'VCC'], ['H2_GND', 725, 370, 'hr', 'GND'], ['H2_SCL', 725, 390, 'hr', 'SCL'], ['H2_SDA', 725, 410, 'hr', 'SDA']
+];
+const PIN = {};
+PINS.forEach((p, i) => { PIN[p[0]] = { id: p[0], x: p[1], y: p[2], row: p[3], silk: p[4] || p[0], idx: i }; });
+
+const CAPS = {
+  D2: 'digital · Interrupt INT0', D3: 'digital · PWM ~ · Interrupt INT1', D5: 'digital · PWM ~', D6: 'digital · PWM ~', D9: 'digital · PWM ~', D10: 'digital · PWM ~', D11: 'digital · PWM ~',
+  A0: 'analog (ADC) · auch digital', A1: 'analog (ADC)', A2: 'analog (ADC)', A3: 'analog (ADC) · auch digital', A4: 'I²C-Bus SDA', A5: 'I²C-Bus SCL',
+  PWR_3V3: 'Versorgung 3,3 V', PWR_5V: 'Versorgung 5 V', PWR_GND1: 'Masse (GND)', PWR_GND2: 'Masse (GND)', PWR_VIN: 'Eingangsspannung (VIN)'
+};
+const PORT = { D0: 'PD0', D1: 'PD1', D2: 'PD2', D3: 'PD3', D4: 'PD4', D5: 'PD5', D6: 'PD6', D7: 'PD7', D8: 'PB0', D9: 'PB1', D10: 'PB2', D11: 'PB3', D12: 'PB4', D13: 'PB5',
+  A0: 'PC0 · ADC0', A1: 'PC1 · ADC1', A2: 'PC2 · ADC2', A3: 'PC3 · ADC3', A4: 'PC4 · SDA', A5: 'PC5 · SCL' };
+const BLOCKED = { D0: 'USB-Seriell RX: Upload und serieller Monitor', D1: 'USB-Seriell TX: Upload und serieller Monitor', A1: 'fest mit dem Joystick verbunden', A2: 'fest mit dem Joystick verbunden' };
+const DIGITAL = ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13'];
+const ANALOG = ['A0', 'A3'];
+const PWM = ['D3', 'D5', 'D6', 'D9', 'D10', 'D11'];
+const TIMERS = 'Timer0: ~D5 ~D6 · Timer1: ~D9 ~D10 · Timer2: ~D3 ~D11';
+const DIP_NAME = { 1: 'Reset', 2: 'LED', 3: 'Poti', 4: 'START', 5: 'SELECT', 6: 'Summer', 7: 'Funk RX', 8: 'Funk TX' };
+
+const OB = [
+  { id: 'oled', name: 'OLED-Display', short: 'OLED', model: 'SSD1306 · 0x3C', pins: [], dips: [], mA: 20, sram: 1030, icon: 'display', tag: 'Voll',
+    summary: 'Kontrastreiches, selbstleuchtendes 128×64-Pixel-Monochrom-OLED-Display über den Zweidraht-I²C-Bus.' },
+  { id: 'joystick', name: 'Joystick', short: 'Joystick', model: 'analog, 2 Achsen', pins: ['A1', 'A2'], dips: [], mA: 5, sram: 0, icon: 'joy', tag: 'A1/A2', role: { A1: 'Achse', A2: 'Achse' },
+    summary: 'Fest verbauter Analog-Joystick. A1 und A2 sind fest mit ihm verbunden, auch wenn er ausgeschaltet ist.' },
+  { id: 'led', name: 'Rote LED', short: 'LED', model: 'an ~D5', pins: ['D5'], dips: [2], mA: 15, sram: 0, icon: 'led', tag: 'S1-2', summary: 'Rote LED auf der Platine, über DIP S1-2 mit ~D5 verbunden.' },
+  { id: 'pot', name: 'Poti', short: 'Poti', model: 'an A0', pins: ['A0'], dips: [3], mA: 2, sram: 0, icon: 'knob', tag: 'S1-3', summary: 'Drehpotentiometer auf der Platine, über DIP S1-3 mit A0 verbunden.' },
+  { id: 'start', name: 'START-Taster', short: 'START', model: 'an ~D3', pins: ['D3'], dips: [4], mA: 1, sram: 26, icon: 'button', tag: 'S1-4', fn: 'updateButtonStart()',
+    summary: 'Taster auf der Platine, über DIP S1-4 mit ~D3 verbunden. Der Treiber erkennt Klick, Doppelklick und langes Drücken ohne zu blockieren.' },
+  { id: 'select', name: 'SELECT-Taster', short: 'SELECT', model: 'an D4', pins: ['D4'], dips: [5], mA: 1, sram: 26, icon: 'button', tag: 'S1-5', fn: 'updateButtonSelect()',
+    summary: 'Taster auf der Platine, über DIP S1-5 mit D4 verbunden.' },
+  { id: 'buzzer', name: 'Summer', short: 'Summer', model: 'passiv, an ~D9', pins: ['D9'], dips: [6], mA: 25, sram: 16, icon: 'speaker', tag: 'S1-6', summary: 'Passiver Summer auf der Platine, über DIP S1-6 mit ~D9 verbunden.' },
+  { id: 'distance', name: 'Ultraschall-Slot', short: 'Ultraschall', model: 'TRIG D11 · ECHO D10', pins: ['D11', 'D10'], dips: [], mA: 15, sram: 0, icon: 'sonar', tag: 'D10/D11', role: { D11: 'TRIG', D10: 'ECHO' },
+    summary: 'Buchse für einen Ultraschall-Sensor. TRIG liegt auf D11, ECHO auf D10.' },
+  { id: 'wireless', name: 'Funk-Slot', short: 'Funk-Slot', model: 'RX ~D6 · TX D7', pins: ['D6', 'D7'], dips: [7, 8], mA: 0, sram: 0, icon: 'radio', tag: 'S1-7,8', role: { D6: 'RX', D7: 'TX' },
+    summary: 'Buchse für ein HC-05- oder ESP-01-Funkmodul, über DIP S1-7 und S1-8 mit ~D6 und D7 verbunden.' }
+];
+const OBM = {}; OB.forEach((o) => { OBM[o.id] = o; });
+const OBPOS = {
+  oled: { x: 420, y: 195, w: 140, h: 85, label: 'OLED 0x3C', cls: 'screen' },
+  joystick: { x: 293, y: 313, w: 64, h: 64, label: 'Joystick', cls: 'round' },
+  led: { x: 592, y: 296, w: 18, h: 18, label: '', cls: 'round' },
+  pot: { x: 398, y: 388, w: 24, h: 24, label: '', cls: 'round' },
+  start: { x: 584, y: 384, w: 32, h: 32, label: '', cls: 'round' },
+  select: { x: 634, y: 384, w: 32, h: 32, label: '', cls: 'round' },
+  buzzer: { x: 612, y: 227, w: 36, h: 36, label: '', cls: 'round' },
+  distance: { x: 300, y: 165, w: 100, h: 22, label: 'Ultraschall', cls: '' },
+  wireless: { x: 580, y: 175, w: 110, h: 22, label: 'Funk-Slot', cls: '' }
+};
+const SILK_EXTRA = [
+  ['H1', 275, 193, 'cap'], ['H3', 725, 193, 'cap'], ['H2', 725, 428, 'cap'],
+  ['LED', 616, 305, 'r'], ['Poti', 426, 400, 'r'], ['START', 600, 428, ''], ['SELECT', 650, 428, ''], ['Summer', 630, 273, '']
+];
+
+const C = { red: '#ef4444', black: '#111827', yellow: '#eab308', sda: '#10b981', ao: '#22c55e', violet: '#a78bfa', trace: '#64748b' };
+const EXT = {
+  bmp280: { name: 'Luftdruck- & Temperatursensor', model: 'BMP280', role: 'Luftdruck & Temp.', short: 'Luftdrucksensor', bus: 'I²C', mA: 3, sram: 30, icon: 'chip',
+    card: { x: 40, y: 120, w: 150, h: 185, jc: 'flex-start' }, side: 'r',
+    summary: 'Der BMP280 ist ein hochpräziser digitaler Sensor zur Messung von Luftdruck und Temperatur. Da sich der Luftdruck mit der Höhe vorhersagbar ändert, wird dieser Sensor häufig genutzt, um die Höhe (über dem Meeresspiegel) zu berechnen.',
+    note: 'Die Pins CSB und SDO bleiben bei Adresse 0x76 frei.' },
+  aht10: { name: 'Feuchte- & Temperatursensor', model: 'AHT10', role: 'Feuchte & Temp.', short: 'Feuchtesensor', bus: 'I²C', mA: 4, sram: 1, icon: 'chip',
+    card: { x: 810, y: 335, w: 150, h: 165, jc: 'flex-end' }, side: 'l',
+    summary: 'Der AHT10 ist ein hochpräziser digitaler Sensor, der zwei Umgebungsgrößen misst: Umgebungstemperatur (Wärme) und Relative Luftfeuchtigkeit (Feuchtigkeit in der Luft). Er ist genauer und zuverlässiger als ältere analoge Sensoren, weil er die Messwerte bereits intern verarbeitet, bevor er sie an den Mikrocontroller sendet.' },
+  mq135: { name: 'Luftqualitäts-Gassensor', model: 'MQ-135', role: 'Luftqualität (Gas)', short: 'Gassensor', bus: 'analog', mA: 150, sram: 44, icon: 'gas',
+    card: { x: 300, y: 548, w: 260, h: 86, jc: 'flex-end' }, side: 'u',
+    summary: 'Die MQ-Serie umfasst chemische Sensoren zur Erkennung bestimmter Gasarten und Luftbelastungen. MQ-135 (Luftqualität): Erkennt flüchtige organische Verbindungen (VOCs) und verbrauchte Atemluft. Er beantwortet die einfache Frage: „Ist die Luft frisch oder müssen wir ein Fenster öffnen?“',
+    note: 'Interner Heizer zieht ~150 mA und am K-Comp gibt es nur 2 freigebbare Analog-Pins (A3, A0).' },
+  ds18b20: { name: 'Wasserdichter Temperaturfühler', model: 'DS18B20', role: 'Temperaturfühler', short: 'Temperaturfühler', bus: '1-Wire', mA: 3, sram: 12, icon: 'thermo',
+    card: { x: 810, y: 110, w: 150, h: 170, jc: 'flex-start' }, side: 'l',
+    summary: 'Der DS18B20 ist ein sehr genauer Temperatursensor in einer wasserdichten Sonde. Er eignet sich zum Messen der Temperatur von Flüssigkeiten, Erde oder rauen Umgebungen von -55°C bis +125°C.',
+    note: 'Bereits mit 4,7-kΩ-Pull-up-Widerstand ausgestattet — direkt an 5V, GND & Digital-Pin.' }
+};
+const EXT_IDS = ['bmp280', 'aht10', 'mq135', 'ds18b20'];
+const ANCHOR = {
+  bmp280: { VCC: [190, 210], GND: [190, 230], SCL: [190, 250], SDA: [190, 270], SDO: [190, 290] },
+  aht10: { VIN: [810, 350], GND: [810, 370], SCL: [810, 390], SDA: [810, 410] },
+  mq135: { VCC: [340, 548], GND: [360, 548], DO: [470, 548], AO: [500, 548] },
+  ds18b20: { DQ: [810, 200], '5V': [810, 230], GND: [810, 260] }
+};
+
+function pct(v, total) { return Math.round((v / total) * 10000) / 100; }
+function L(x) { return pct(x, 1000); }
+function T(y) { return pct(y, 640); }
+function path(pts) { return 'M' + pts.map((p) => p[0] + ' ' + p[1]).join(' L'); }
+function pname(id) {
+  const m = { PWR_3V3: 'POWER 3V3', PWR_5V: 'POWER 5V', PWR_GND1: 'POWER GND (1)', PWR_GND2: 'POWER GND (2)', PWR_VIN: 'POWER VIN' };
+  if (m[id]) return m[id];
+  const h = id.match(/^(H\d)_(\w+)$/);
+  return h ? h[1] + ' ' + h[2] : id;
+}
+function capsOf(id) {
+  if (CAPS[id]) return CAPS[id];
+  if (/^D\d+$/.test(id)) return 'digital';
+  const h = id.match(/^H\d_(\w+)$/);
+  if (h) return { VCC: '5 V am I²C-Header', GND: 'GND am I²C-Header', SCL: 'I²C SCL (gleiche Leitung wie A5)', SDA: 'I²C SDA (gleiche Leitung wie A4)' }[h[1]];
+  return '';
+}
+function dipLabel(o) { return o.dips.length ? 'S1-' + o.dips.join(',') : ''; }
+
+// DIP S1: pin per switch and its role (board.json dip + onboardPeripherals). S1-1 is locked ON in the app.
+const DIP_PIN = { 2: 'D5', 3: 'A0', 4: 'D3', 5: 'D4', 6: 'D9', 7: 'D6', 8: 'D7' };
+const DIP_ROLE = {
+  1: 'S1-1 Reset bleibt immer ON; die App sperrt diesen Schalter.',
+  2: 'S1-2 verbindet die rote LED mit ~D5.', 3: 'S1-3 verbindet das Poti mit A0.',
+  4: 'S1-4 verbindet den START-Taster mit ~D3.', 5: 'S1-5 verbindet den SELECT-Taster mit D4.',
+  6: 'S1-6 verbindet den Summer mit ~D9.', 7: 'S1-7 verbindet den Funk-Slot (RX) mit ~D6.', 8: 'S1-8 verbindet den Funk-Slot (TX) mit D7.'
+};
+const TIMER_OF = { D5: 'Timer0', D6: 'Timer0', D9: 'Timer1', D10: 'Timer1', D3: 'Timer2', D11: 'Timer2' };
+const SHORT = { bmp280: 'BMP', aht10: 'AHT', mq135: 'MQ', ds18b20: 'DS' };
+// OLED modeVariants in board.json: full 1030 B, paged 136 B (driver oled_paged).
+const OLED_SRAM = { full: 1030, paged: 136 };
+const ALL_SIGNAL = ['D0', 'D1'].concat(DIGITAL, ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']);
+const SYM = { free: '○', wired: '■', ob: '◆', res: '×', conf: '!', pwr: '' };
+
+function noop() {}
+function initState(level) {
+  return {
+    tab: 'modules', lastHw: 'modules', sel: null, level: level, tabVariant: 'b', alertVariant: 'aplus',
+    onb: { oled: true, joystick: false, led: false, pot: false, start: true, select: true, buzzer: false, distance: false, wireless: false },
+    ext: { bmp280: true, aht10: true, mq135: true, ds18b20: true },
+    dq: 'D8', bmpAddr: '0x76', bmpRail: '5V', oledMode: 'full',
+    picker: false, preview: null, hoverRes: null, pinRes: null, hoverMod: null, pop: null,
+    labelAll: false, why: null, whyRes: false, info: false, tipsOpen: false,
+    wired: {}, pre: {}, labNote: false, more: null, allPins: false, dipSel: null
+  };
+}
+// Session-only wire check-offs ("bmp280:VCC"). Rewiring a pin removes its tick.
+function unwire(s, keys) {
+  const w = Object.assign({}, s.wired);
+  keys.forEach((k) => { delete w[k]; });
+  return w;
+}
+
+// One row per module pin: where it goes on the board, wire colour, optional Pro detail.
+function connections(id, s) {
+  if (id === 'bmp280') {
+    const rail5 = s.bmpRail === '5V';
+    const rows = [
+      { pin: 'VCC', board: rail5 ? 'H1_VCC' : 'PWR_3V3', to: rail5 ? 'H1 VCC (5 V)' : 'POWER 3V3 (3,3 V)', c: C.red, cn: 'rot' },
+      { pin: 'GND', board: 'H1_GND', to: 'H1 GND', c: C.black, cn: 'schwarz' },
+      { pin: 'SCL', board: 'H1_SCL', to: 'H1 SCL = A5', c: C.yellow, cn: 'gelb', pro: 'PC5 · Bus-Takt' },
+      { pin: 'SDA', board: 'H1_SDA', to: 'H1 SDA = A4', c: C.sda, cn: 'grün', pro: 'PC4 · Bus-Daten' }
+    ];
+    rows.push(s.bmpAddr === '0x77'
+      ? { pin: 'SDO', board: 'PWR_3V3', to: 'POWER 3V3 → Adresse 0x77', c: C.violet, cn: 'lila' }
+      : { pin: 'SDO', board: null, to: 'frei lassen → Adresse 0x76', muted: true });
+    return rows;
+  }
+  if (id === 'aht10') return [
+    { pin: 'VIN', board: 'H2_VCC', to: 'H2 VCC (5 V)', c: C.red, cn: 'rot' },
+    { pin: 'GND', board: 'H2_GND', to: 'H2 GND', c: C.black, cn: 'schwarz' },
+    { pin: 'SCL', board: 'H2_SCL', to: 'H2 SCL = A5', c: C.yellow, cn: 'gelb', pro: 'PC5 · Bus-Takt' },
+    { pin: 'SDA', board: 'H2_SDA', to: 'H2 SDA = A4', c: C.sda, cn: 'grün', pro: 'PC4 · Bus-Daten' }
+  ];
+  // Rows follow the pin order printed on the breakout (VCC, GND, DO, AO), not the module.json order.
+  if (id === 'mq135') return [
+    { pin: 'VCC', board: 'PWR_5V', to: 'POWER 5V', c: C.red, cn: 'rot' },
+    { pin: 'GND', board: 'PWR_GND1', to: 'POWER GND (1)', c: C.black, cn: 'schwarz' },
+    { pin: 'DO', board: null, to: 'frei lassen (optional)', muted: true },
+    { pin: 'AO', board: 'A3', to: 'A3 (analog)', c: C.ao, cn: 'grün', pro: 'PC3 · ADC3 · 10 Bit' }
+  ];
+  if (id === 'ds18b20') return [
+    { pin: '5V', board: 'H3_VCC', to: 'H3 VCC (5 V)', c: C.red, cn: 'rot' },
+    { pin: 'GND', board: 'PWR_GND2', to: 'POWER GND (2)', c: C.black, cn: 'schwarz' },
+    { pin: 'DQ', board: s.dq, to: s.dq, c: C.yellow, cn: 'gelb', pro: PORT[s.dq], change: true }
+  ];
+  if (id === 'oled') return [
+    { pin: 'VCC', board: null, to: '5 V (Platine)', c: C.trace, cn: 'Leiterbahn' },
+    { pin: 'GND', board: null, to: 'GND (Platine)', c: C.trace, cn: 'Leiterbahn' },
+    { pin: 'SCL', board: 'A5', to: 'A5 · I²C-Bus', c: C.trace, cn: 'Leiterbahn', pro: 'PC5' },
+    { pin: 'SDA', board: 'A4', to: 'A4 · I²C-Bus', c: C.trace, cn: 'Leiterbahn', pro: 'PC4' }
+  ];
+  const o = OBM[id];
+  if (!o) return [];
+  return o.pins.map((p, i) => {
+    const dip = o.dips[i] || o.dips[0];
+    return { pin: (o.role && o.role[p]) || 'Signal', board: p, to: p + (dip ? ' über S1-' + dip : ''), c: C.trace, cn: 'Leiterbahn', pro: PORT[p] };
+  });
+}
+
+function owners(s) {
+  const own = {};
+  const add = (pin, kind, id, mp) => { if (!pin) return; (own[pin] = own[pin] || []).push({ kind: kind, id: id, mp: mp }); };
+  EXT_IDS.forEach((id) => { if (s.ext[id]) connections(id, s).forEach((r) => add(r.board, 'ext', id, r.pin)); });
+  OB.forEach((o) => { if (s.onb[o.id]) o.pins.forEach((p) => add(p, 'ob', o.id, (o.role && o.role[p]) || o.short)); });
+  const i2cCount = (s.ext.bmp280 ? 1 : 0) + (s.ext.aht10 ? 1 : 0) + (s.onb.oled ? 1 : 0);
+  if (i2cCount) { add('A4', 'bus', 'i2c', 'SDA'); add('A5', 'bus', 'i2c', 'SCL'); }
+  return { own: own, i2cCount: i2cCount };
+}
+
+function statusOf(id, own) {
+  const o = own[id] || [];
+  const hasExt = o.some((x) => x.kind === 'ext');
+  const hasOb = o.some((x) => x.kind === 'ob');
+  if (hasExt && hasOb) return 'conf';
+  if (BLOCKED[id]) return 'res';
+  if (hasExt || o.some((x) => x.kind === 'bus')) return 'wired';
+  if (hasOb) return 'ob';
+  if (DIGITAL.indexOf(id) >= 0 || ANALOG.indexOf(id) >= 0) return 'free';
+  return 'pwr';
+}
+function statusWord(st) {
+  return { free: 'frei', wired: 'verkabelt', ob: 'onboard', res: 'reserviert', conf: 'Konflikt', pwr: 'Versorgung' }[st] || st;
+}
+function ownerShort(x) {
+  if (!x) return '';
+  if (x.kind === 'ext') return EXT[x.id].short;
+  if (x.kind === 'ob') return OBM[x.id].short;
+  return 'I²C-Bus';
+}
+function dqPath(pin) {
+  const P = PIN[pin];
+  if (!P) return null;
+  if (P.row === 'top') return [[810, 200], [790, 200], [790, 72], [P.x, 72], [P.x, 134]];
+  return [[810, 200], [790, 200], [790, 72], [240, 72], [240, 445], [P.x, 445], [P.x, 474]];
+}
+const RES_PINS = {
+  digital: ['D0', 'D1'].concat(DIGITAL), analog: ['A0', 'A1', 'A2', 'A3'], pwm: PWM, int: ['D2', 'D3'],
+  i2c: ['A4', 'A5', 'H1_VCC', 'H1_GND', 'H1_SCL', 'H1_SDA', 'H2_VCC', 'H2_GND', 'H2_SCL', 'H2_SDA', 'H3_VCC', 'H3_GND', 'H3_SCL', 'H3_SDA'],
+  uart: ['D0', 'D1'], current: ['PWR_5V', 'H1_VCC', 'H2_VCC', 'H3_VCC'], sram: [], dip: ['D3', 'D4', 'D5', 'A0', 'D9', 'D6', 'D7']
+};
+function hlPins(key) {
+  if (!key) return [];
+  if (key.indexOf('pin:') === 0) return [key.slice(4)];
+  if (key.indexOf('hdr:') === 0) { const h = key.slice(4); return [h + '_VCC', h + '_GND', h + '_SCL', h + '_SDA']; }
+  return RES_PINS[key] || [];
+}
+const LOC = { bmp280: 'Header H1 · oben links', aht10: 'Header H2 · unten rechts', mq135: 'POWER-Leiste und A3', ds18b20: 'drei Kabel, 5 V von H3' };
+
+function compute(s, self, propLevel) {
+  const set = (o) => self.setState(o);
+  const lvB = s.level === 'beginner', lvP = s.level === 'pro';
+  const goTab = (k) => set({ tab: k, lastHw: k === 'code' ? s.lastHw : k, pop: null });
+  const O = owners(s), own = O.own, i2cCount = O.i2cCount;
+  const st = (id) => statusOf(id, own);
+  const setOnb = (id, val) => { const onb = Object.assign({}, s.onb); onb[id] = val; set({ onb: onb }); };
+  const dipOn = (n) => n === 1 || OB.some((o) => o.dips.indexOf(n) >= 0 && s.onb[o.id]);
+  const onList = [1, 2, 3, 4, 5, 6, 7, 8].filter(dipOn);
+
+  // Findings: pin conflicts are errors, the AHT10 timing advisories are tips.
+  const errs = [];
+  Object.keys(own).forEach((pin) => {
+    const e = own[pin].find((q) => q.kind === 'ext'), o = own[pin].find((q) => q.kind === 'ob');
+    if (!e || !o || BLOCKED[pin]) return;
+    const ob = OBM[o.id], ex = EXT[e.id], dl = dipLabel(ob);
+    errs.push({ subjects: [e.id, o.id],
+      text: 'Pin-Konflikt an ' + pin + ': ' + ob.name + (dl ? ' (' + dl + ')' : '') + ' und ' + ex.short + ' (' + e.mp + ') hängen am selben Pin. Einer von beiden muss weichen.',
+      short: 'Pin-Konflikt an ' + pin + ': ' + ob.short + ' und ' + ex.short,
+      acts: [
+        { label: (dl || ob.short) + ' ausschalten', cls: 'primary', go: () => setOnb(ob.id, false) },
+        { label: 'Anderen Pin wählen', cls: '', go: () => set({ tab: 'modules', lastHw: 'modules', sel: e.id, picker: true, pop: null }) },
+        { label: 'Zeigen', cls: '', go: () => set({ sel: e.id, pop: null }) }
+      ] });
+  });
+  const tips = [];
+  if (s.ext.aht10) ['start', 'select'].forEach((id) => {
+    if (!s.onb[id]) return;
+    const o = OBM[id];
+    tips.push({ subjects: ['aht10', id],
+      text: 'Der Feuchte- & Temperatursensor braucht bis zu 80 ms pro Messung. In dieser Zeit reagiert der ' + o.name + ' verzögert. Lies den Sensor deshalb nur alle 2–5 Sekunden.',
+      hasDet: lvP,
+      det: 'Timing-Hinweis (kcomp-avr-v2): Feuchte- & Temperatursensor kann bis zu 80 ms blockieren und ' + o.name + ' ausbremsen (' + o.fn + ' benötigt ≤ 20 ms).',
+      acts: [{ label: 'Feuchtesensor zeigen', go: () => set({ sel: 'aht10', pop: null }) }, { label: o.short + ' zeigen', go: () => set({ sel: id, pop: null }) }] });
+  });
+  const errCount = {}, tipCount = {};
+  errs.forEach((f) => f.subjects.forEach((id) => { errCount[id] = (errCount[id] || 0) + 1; }));
+  tips.forEach((f) => f.subjects.forEach((id) => { tipCount[id] = (tipCount[id] || 0) + 1; }));
+
+  // Totals (real values from board.json and module.json); the OLED buffer follows its mode.
+  const oledSram = OLED_SRAM[s.oledMode] || OLED_SRAM.full;
+  let ma = 45, sram = 210;
+  EXT_IDS.forEach((id) => { if (s.ext[id]) { ma += EXT[id].mA; sram += EXT[id].sram; } });
+  OB.forEach((o) => { if (s.onb[o.id]) { ma += o.mA; sram += o.id === 'oled' ? oledSram : o.sram; } });
+  const sramPct = Math.round((sram / 2048) * 100);
+
+  // Stage
+  const hlKey = s.hoverRes || s.pinRes;
+  const hlSet = hlPins(hlKey);
+  const hlOn = hlSet.length > 0 || hlKey === 'dip';
+  const selPins = s.sel ? connections(s.sel, s).map((r) => r.board).filter(Boolean) : [];
+
+  const pins = PINS.map((p) => {
+    const id = p[0], status = st(id);
+    let cls = status;
+    if (hlOn) cls += hlSet.indexOf(id) >= 0 ? (status === 'free' ? ' hl-free' : (status === 'res' || status === 'conf') ? ' hl-res' : ' hl-used') : ' dim';
+    else if (s.preview === id) cls += ' prev';
+    else if (selPins.indexOf(id) >= 0 || s.pop === id) cls += ' selpin';
+    const ol = own[id] || [];
+    return { l: L(p[1]), t: T(p[2]), cls: cls,
+      aria: pname(id) + ': ' + statusWord(status) + (ol.length ? ', ' + ol.map(ownerShort).join(', ') : '') + '. Pin-Info öffnen',
+      pick: () => set({ pop: s.pop === id ? null : id }) };
+  });
+
+  const silk = [];
+  PINS.forEach((p) => {
+    const P = PIN[p[0]];
+    let x = P.x, y = P.y, cls = '';
+    if (P.row === 'top') y = 157; else if (P.row === 'bot') y = 463; else if (P.row === 'h1') { x = 287; cls = 'r'; } else { x = 713; cls = 'l'; }
+    silk.push({ text: P.silk, l: L(x), t: T(y), cls: cls });
+  });
+  SILK_EXTRA.forEach((e) => silk.push({ text: e[0], l: L(e[1]), t: T(e[2]), cls: e[3] }));
+
+  const obParts = OB.map((o) => {
+    const g = OBPOS[o.id], on = !!s.onb[o.id];
+    let cls = (g.cls ? g.cls + ' ' : '') + (on ? 'on' : 'off');
+    if (s.sel === o.id) cls += ' sel';
+    if (hlOn) cls += o.pins.some((p) => hlSet.indexOf(p) >= 0) ? ' hl' : ' dim';
+    return { l: L(g.x), t: T(g.y), w: L(g.w), h: T(g.h), label: g.label, cls: cls, aria: o.name + (on ? ' (an)' : ' (aus)') + ' auswählen',
+      pick: () => set({ sel: o.id, pop: null, picker: false }) };
+  });
+  const bdip = { text: 'S1 ' + [1, 2, 3, 4, 5, 6, 7, 8].map((n) => (dipOn(n) ? '▮' : '▯')).join(''), cls: hlKey === 'dip' ? 'hl' : (hlOn ? 'dim' : '') };
+
+  const cards = EXT_IDS.filter((id) => s.ext[id]).map((id) => {
+    const e = EXT[id], g = e.card;
+    let cls = s.sel === id ? 'sel' : (s.hoverMod === id ? 'hov' : '');
+    if (errCount[id]) cls += ' err';
+    if (hlOn) cls += ' dim';
+    const badge = id === 'bmp280' ? 'I²C ' + s.bmpAddr + ' · H1' : id === 'aht10' ? 'I²C 0x38 · H2' : id === 'mq135' ? 'ANALOG · A3' : '1-WIRE · ' + s.dq;
+    return { l: L(g.x), t: T(g.y), w: L(g.w), h: T(g.h), jc: g.jc, model: e.model, role: e.role, badge: badge, cls: cls, aria: e.name + ' auswählen',
+      pick: () => set({ sel: id, pop: null }), enter: () => set({ hoverMod: id }), leave: () => set({ hoverMod: null }) };
+  });
+
+  const cpins = [];
+  EXT_IDS.forEach((id) => {
+    if (!s.ext[id]) return;
+    const e = EXT[id], rows = connections(id, s);
+    Object.keys(ANCHOR[id]).forEach((mp) => {
+      const a = ANCHOR[id][mp], r = rows.find((q) => q.pin === mp), connected = !!(r && r.board);
+      let ll = a[0], lt = a[1];
+      if (e.side === 'r') ll -= 9; else if (e.side === 'l') ll += 9; else lt += 9;
+      cpins.push({ l: L(a[0]), t: T(a[1]), c: connected ? r.c : '#475569', ll: L(ll), lt: T(lt), side: e.side, text: mp, cls: hlOn ? 'dim' : '' });
+    });
+  });
+
+  const W = {};
+  const wOp = (mod) => (hlOn ? 0.22 : s.sel ? (s.sel === mod ? 1 : 0.18) : s.hoverMod ? (s.hoverMod === mod ? 1 : 0.35) : 0.95);
+  const setW = (key, mod, pts, color) => {
+    const on = !!pts && !!s.ext[mod];
+    W[key] = { d: on ? path(pts) : 'M0 0', c: color, h: color === C.black ? '#94a3b8' : '#0b1220', o: on ? wOp(mod) : 0 };
+  };
+  const rail5 = s.bmpRail === '5V';
+  setW('b1', 'bmp280', rail5 ? [[190, 210], [269, 210]] : [[190, 210], [225, 210], [225, 530], [320, 530], [320, 486]], C.red);
+  setW('b2', 'bmp280', [[190, 230], [269, 230]], C.black);
+  setW('b3', 'bmp280', [[190, 250], [269, 250]], C.yellow);
+  setW('b4', 'bmp280', [[190, 270], [269, 270]], C.sda);
+  setW('b5', 'bmp280', s.bmpAddr === '0x77' ? [[190, 290], [210, 290], [210, 538], [320, 538], [320, 486]] : null, C.violet);
+  setW('a1', 'aht10', [[810, 350], [731, 350]], C.red);
+  setW('a2', 'aht10', [[810, 370], [731, 370]], C.black);
+  setW('a3', 'aht10', [[810, 390], [731, 390]], C.yellow);
+  setW('a4', 'aht10', [[810, 410], [731, 410]], C.sda);
+  setW('m1', 'mq135', [[340, 548], [340, 486]], C.red);
+  setW('m2', 'mq135', [[360, 548], [360, 486]], C.black);
+  setW('m3', 'mq135', [[500, 548], [500, 486]], C.ao);
+  setW('d1', 'ds18b20', dqPath(s.dq), C.yellow);
+  setW('d2', 'ds18b20', [[810, 230], [745, 230], [745, 210], [731, 210]], C.red);
+  setW('d3', 'ds18b20', [[810, 260], [775, 260], [775, 330], [380, 330], [380, 474]], C.black);
+  const pvPts = s.preview && s.ext.ds18b20 ? dqPath(s.preview) : null;
+  W.pv = { d: pvPts ? path(pvPts) : 'M0 0', o: pvPts ? 1 : 0 };
+
+  const flags = [];
+  const done = {};
+  const flagAt = (pinId, text, color, cls) => {
+    const P = PIN[pinId];
+    if (!P || done[pinId]) return;
+    done[pinId] = true;
+    let x = P.x, y = P.y;
+    if (P.row === 'top') y = (P.idx % 2) ? 98 : 116; else if (P.row === 'bot') y = (P.idx % 2) ? 524 : 506; else if (P.row === 'h1') x = 232; else x = 768;
+    const c = color === C.black || color === C.trace ? '#cbd5e1' : color;
+    flags.push({ l: L(x), t: T(y), text: text, c: c, tc: c, cls: cls || '' });
+  };
+  if (!hlOn) {
+    if (s.labelAll && lvP) {
+      // Compact badges (review 12.6): short module code plus pin, not full callouts.
+      Object.keys(own).forEach((pin) => {
+        const q = own[pin][0];
+        const r = q.kind === 'ext' ? connections(q.id, s).find((w) => w.board === pin) : null;
+        flagAt(pin, q.kind === 'ext' ? SHORT[q.id] + ' ' + q.mp : q.kind === 'ob' ? q.mp : 'I²C ' + q.mp, r ? r.c : '#fbbf24', 'mini');
+      });
+    } else if (s.sel) {
+      const isExt = !!EXT[s.sel], o = OBM[s.sel];
+      connections(s.sel, s).forEach((r) => {
+        if (r.board) flagAt(r.board, isExt ? r.pin : ((o.role && o.role[r.board]) || (s.sel === 'oled' ? r.pin : o.short)), isExt ? r.c : '#fbbf24');
+      });
+    }
+  }
+
+  let pop = { show: false, cls: 'below', l: 0, t: 0, title: '', aria: '', state: '', bcls: '', caps: '', owner: '', hasWhy: false, why: '', hasPort: false, port: '', hasGo: false, go: noop, goLabel: '' };
+  if (s.pop && PIN[s.pop]) {
+    const P = PIN[s.pop], status = st(P.id), ol = own[P.id] || [];
+    const ownerTxt = ol.length ? ol.map((q) => (q.kind === 'ext' ? EXT[q.id].short + ' (' + q.mp + ')'
+      : q.kind === 'ob' ? OBM[q.id].name + (dipLabel(OBM[q.id]) ? ' über ' + dipLabel(OBM[q.id]) : '')
+      : 'I²C-Bus mit ' + i2cCount + (i2cCount === 1 ? ' Gerät' : ' Geräten'))).join(' · ') : (BLOCKED[P.id] ? '—' : 'frei');
+    let why = BLOCKED[P.id] || '';
+    if (!why && status === 'ob') {
+      const ob = OBM[ol.find((q) => q.kind === 'ob').id], dl = dipLabel(ob);
+      why = dl ? ob.name + ' ist eingeschaltet (' + dl + ' ON). Für ein externes Modul ' + dl + ' ausschalten.' : ob.name + ' ist eingeschaltet.';
+    }
+    if (!why && status === 'conf') why = 'Zwei Teile hängen am selben Pin. Siehe „Prüfen“.';
+    if (!why && P.id === 'H3_VCC' && ol.length && s.ext.mq135) why = 'POWER 5V versorgt schon den Gassensor, deshalb kommen die 5 V für den Fühler von H3. Die I²C-Leitungen von H3 bleiben frei.';
+    const first = ol.find((q) => q.kind === 'ext') || ol.find((q) => q.kind === 'ob');
+    pop = { show: true, cls: (P.y < 300 ? 'below' : 'above') + (P.x < 330 ? ' rgt' : P.x > 680 ? ' lft' : ''), l: L(P.x), t: T(P.y),
+      title: pname(P.id), aria: 'Pin-Info ' + pname(P.id), state: statusWord(status),
+      bcls: status === 'free' ? 'ok' : (status === 'res' || status === 'conf') ? 'err' : status === 'wired' ? 'tip' : '',
+      caps: capsOf(P.id) || '—', owner: ownerTxt, hasWhy: !!why, why: why, hasPort: lvP && !!PORT[P.id], port: PORT[P.id] || '',
+      hasGo: !!first, goLabel: first ? (first.kind === 'ext' ? EXT[first.id].short : OBM[first.id].name) + ' öffnen' : '',
+      go: first ? () => set({ tab: 'modules', lastHw: 'modules', sel: first.id, pop: null }) : noop };
+  }
+
+  const strip = OB.map((o) => {
+    const on = !!s.onb[o.id], bad = errs.some((f) => f.subjects.indexOf(o.id) >= 0);
+    return { label: o.id === 'oled' ? 'OLED' : o.id === 'led' ? 'Rote LED' : o.short, tag: o.id === 'oled' ? (on ? (s.oledMode === 'paged' ? 'Paged' : 'Voll') : 'aus') : o.tag, on: on,
+      dot: on ? (bad ? '#f87171' : '#34d399') : '#475569', cls: bad ? 'bad' : '', toggle: () => setOnb(o.id, !on) };
+  });
+
+  const chip = errs.length ? { cls: 'err', text: errs.length + ' Fehler' } : tips.length ? { cls: 'tip', text: tips.length + (tips.length === 1 ? ' Tipp' : ' Tipps') } : { cls: 'ok', text: 'Alles ok' };
+  chip.aria = 'Prüfen öffnen: ' + chip.text;
+
+  // H-D5 (a+): only errors get a one-line pill on the board, with the first quick fix. It goes away once fixed.
+  const alert = s.alertVariant === 'aplus' && errs.length
+    ? { show: true, text: errs[0].short, fixLabel: errs[0].acts[0].label, fix: errs[0].acts[0].go,
+      moreLabel: errs.length > 1 ? '+' + (errs.length - 1) + ' weitere → Prüfen' : 'Details → Prüfen', more: () => goTab('checks') }
+    : { show: false, text: '', fixLabel: '', fix: noop, moreLabel: '', more: noop };
+
+  const ctx = { s: s, set: set, goTab: goTab, lvB: lvB, lvP: lvP, own: own, i2cCount: i2cCount, st: st, setOnb: setOnb, dipOn: dipOn, onList: onList, errs: errs, tips: tips,
+    errCount: errCount, tipCount: tipCount, ma: ma, sram: sram, sramPct: sramPct, oledSram: oledSram, hlKey: hlKey, selPins: selPins, propLevel: propLevel };
+  const panel = computePanel(ctx);
+  return Object.assign({
+    lv: { b: lvB, i: s.level === 'intermediate', p: lvP },
+    setBeg: () => set({ level: 'beginner' }), setInt: () => set({ level: 'intermediate' }), setPro: () => set({ level: 'pro' }),
+    tv: { a: s.tabVariant === 'a', b: s.tabVariant === 'b' }, setTvA: () => set({ tabVariant: 'a' }), setTvB: () => set({ tabVariant: 'b' }),
+    av: { a: s.alertVariant === 'a', ap: s.alertVariant === 'aplus' }, setAvA: () => set({ alertVariant: 'a' }), setAvAp: () => set({ alertVariant: 'aplus' }),
+    reset: () => set(Object.assign(initState(propLevel), { level: s.level, tabVariant: s.tabVariant, alertVariant: s.alertVariant })),
+    ma: ma, sramPct: sramPct, chip: chip, openChecks: () => goTab('checks'), dimCls: '',
+    clearSel: () => set({ sel: null, pop: null, picker: false, pinRes: null, hoverRes: null }),
+    W: W, silk: silk, obParts: obParts, bdip: bdip, cards: cards, cpins: cpins, pins: pins, flags: flags, pop: pop, alert: alert,
+    closePop: () => set({ pop: null, pinRes: s.pinRes && s.pinRes.indexOf('pin:') === 0 ? null : s.pinRes }),
+    labelAll: !!s.labelAll, toggleLabels: () => set({ labelAll: !s.labelAll }), strip: strip
+  }, panel);
+}
+
+function computePanel(x) {
+  const s = x.s, set = x.set, goTab = x.goTab, lvB = x.lvB, lvP = x.lvP, own = x.own, st = x.st, errs = x.errs, tips = x.tips;
+  const tl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const wkey = (id, pin) => id + ':' + pin;
+  const wiresOf = (id) => connections(id, s).filter((r) => r.board).map((r) => wkey(id, r.pin));
+  const doneOf = (id) => wiresOf(id).filter((k) => s.wired[k]).length;
+  const nameOf = (id) => (EXT[id] ? EXT[id].model : OBM[id] ? OBM[id].name : '');
+
+  // Modules list, grouped by connection kind.
+  const rowOf = (id) => {
+    const isExt = !!EXT[id], e = isExt ? EXT[id] : OBM[id];
+    let sub;
+    if (id === 'bmp280') sub = lvB ? 'BMP280 · Header H1' : 'BMP280 · ' + s.bmpAddr + ' · Header H1';
+    else if (id === 'aht10') sub = lvB ? 'AHT10 · Header H2' : 'AHT10 · 0x38 · Header H2';
+    else if (id === 'mq135') sub = 'MQ-135 · A3 · ~150 mA';
+    else if (id === 'ds18b20') sub = 'DS18B20 · ' + s.dq;
+    else if (id === 'oled') sub = lvB ? 'fest verbaut' : 'SSD1306 · 0x3C · ' + (s.oledMode === 'paged' ? 'Paged' : 'Voll');
+    else sub = e.pins.join(' / ') + (e.dips.length ? ' · ' + dipLabel(e) : ' · ohne DIP');
+    if (isExt) { const dn = doneOf(id); if (dn) sub += ' · ' + dn + '/' + wiresOf(id).length + ' gesteckt'; }
+    const ne = x.errCount[id] || 0, nt = x.tipCount[id] || 0;
+    const name = id === 'oled' ? 'OLED-Display · onboard' : e.name;
+    return { id: id, name: name, sub: sub, icon: IC[e.icon], cls: s.sel === id ? 'sel' : '', ok: !ne && !nt, hasBadge: !!(ne || nt),
+      badge: ne ? ne + ' Fehler' : tl(nt, 'Tipp', 'Tipps'), bcls: ne ? 'err' : 'tip',
+      aria: name + (ne ? ', ' + ne + ' Fehler' : nt ? ', ' + tl(nt, 'Tipp', 'Tipps') : ', in Ordnung'),
+      pick: () => set({ sel: id, pop: null, picker: false, info: false, why: null }),
+      enter: () => set({ hoverMod: isExt ? id : null }), leave: () => set({ hoverMod: null }) };
+  };
+  const groups = [];
+  const i2cRows = ['bmp280', 'aht10'].filter((id) => s.ext[id]).concat(s.onb.oled ? ['oled'] : []);
+  if (i2cRows.length) groups.push({ title: 'I²C-Bus', sub: 'A4 · A5 · ' + tl(i2cRows.length, 'Gerät', 'Geräte'), key: 'i2c', rows: i2cRows.map(rowOf) });
+  if (s.ext.mq135) groups.push({ title: 'Analog', sub: 'A3', key: 'analog', rows: [rowOf('mq135')] });
+  if (s.ext.ds18b20) groups.push({ title: 'Digital / 1-Wire', sub: s.dq, key: 'digital', rows: [rowOf('ds18b20')] });
+  const obRows = OB.filter((o) => o.id !== 'oled' && s.onb[o.id]).map((o) => o.id);
+  if (obRows.length) groups.push({ title: 'Onboard', sub: 'über DIP S1', key: 'dip', rows: obRows.map(rowOf) });
+  groups.forEach((g) => { g.showOn = s.pinRes === g.key; g.show = () => set({ pinRes: s.pinRes === g.key ? null : g.key, pop: null }); });
+  const order = groups.reduce((a, g) => a.concat(g.rows.map((r) => r.id)), []);
+  const modCount = order.length;
+
+  // Detail of the selection.
+  const selOk = !!s.sel && !!(EXT[s.sel] || OBM[s.sel]);
+  let d = { name: '', sub: '', icon: '', summary: '', loc: '', rows: [], hasProg: false, prog: '', hasConnNote: false, connNote: '', hasSettings: false, settings: [], isOb: false, dipText: '',
+    obBtn: '', obBtnCls: '', obToggle: noop, noFind: true, finds: [], hasNote: false, note: '', uses: '', canRemove: false, remove: noop };
+  if (selOk) {
+    const id = s.sel, isExt = !!EXT[id], e = isExt ? EXT[id] : OBM[id], on = isExt ? true : !!s.onb[id];
+    const rows = connections(id, s).map((r) => {
+      const k = wkey(id, r.pin), chk = isExt && !!r.board, ticked = chk && !!s.wired[k];
+      return { pin: r.pin, to: r.to, toCls: r.muted ? 'mut' : '', canChange: !!r.change, hasPro: lvP && !!r.pro, pro: r.pro || '',
+        hasWire: !r.muted, c: r.c || 'transparent', cn: r.muted ? '—' : r.cn,
+        chk: chk, noChk: !chk, done: ticked, trCls: ticked ? 'done' : '', chkAria: r.pin + ' gesteckt',
+        toggle: () => { const w = Object.assign({}, s.wired); if (w[k]) delete w[k]; else w[k] = true; set({ wired: w }); } };
+    });
+    const nW = isExt ? wiresOf(id).length : 0, nD = isExt ? doneOf(id) : 0;
+    const settings = [];
+    const why = (key, label) => ({ whyOpen: s.why === key, whyAria: 'Erklärung: ' + label, toggleWhy: () => set({ why: s.why === key ? null : key }) });
+    const opt = (label, on2, patch) => ({ label: label, on: on2, pick: () => set(patch) });
+    const base = { editable: false, readonly: true, value: '', roNote: '', opts: [], hasHint: false, hint: '' };
+    if (id === 'bmp280') {
+      settings.push(Object.assign({}, base, { label: 'Versorgung', editable: lvP, readonly: !lvP, value: s.bmpRail === '5V' ? '5 V' : '3,3 V', roNote: lvP ? '' : 'ab Profi umschaltbar',
+        opts: [opt('5 V', s.bmpRail === '5V', { bmpRail: '5V', wired: unwire(s, ['bmp280:VCC']) }), opt('3,3 V', s.bmpRail === '3V3', { bmpRail: '3V3', wired: unwire(s, ['bmp280:VCC']) })],
+        why: 'Das Modul verträgt 3,3 V und 5 V. Die I²C-Header liefern 5 V; 3,3 V kommt von POWER 3V3.' }, why('rail', 'Versorgung')));
+      settings.push(Object.assign({}, base, { label: 'I²C-Adresse', editable: !lvB, readonly: lvB, value: s.bmpAddr, roNote: lvB ? 'Standard' : '',
+        opts: [opt('0x76', s.bmpAddr === '0x76', { bmpAddr: '0x76', wired: unwire(s, ['bmp280:SDO']) }), opt('0x77', s.bmpAddr === '0x77', { bmpAddr: '0x77', wired: unwire(s, ['bmp280:SDO']) })],
+        why: '0x76, wenn SDO frei bleibt oder an GND liegt; 0x77, wenn SDO an VCC liegt. Zwei BMP280 am selben Bus brauchen verschiedene Adressen.' }, why('addr', 'I²C-Adresse')));
+    } else if (id === 'aht10') {
+      settings.push(Object.assign({}, base, { label: 'I²C-Adresse', value: '0x38', roNote: 'fest', why: 'Feste I²C-Adresse 0x38 — standardmäßig nur einmal pro I²C-Bus.' }, why('aht', 'I²C-Adresse')));
+    } else if (id === 'mq135') {
+      settings.push(Object.assign({}, base, { label: 'Pin DO', value: 'nicht verbunden', roNote: 'optional', why: 'DO schaltet, sobald der am Modul eingestellte Schwellwert erreicht ist. Für Messwerte reicht AO.' }, why('do', 'Pin DO')));
+    } else if (id === 'oled') {
+      const full = s.oledMode !== 'paged';
+      settings.push(Object.assign({}, base, { label: 'Modus', editable: true, readonly: false,
+        opts: [opt('Voll', full, { oledMode: 'full' }), opt('Paged', !full, { oledMode: 'paged' })],
+        hasHint: true, hint: full ? 'Bildpuffer 1030 B · Paged bräuchte 136 B' : 'Bildpuffer 136 B · spart 894 B',
+        why: 'Voll hält das ganze Bild im SRAM, also die Hälfte des Speichers. Paged zeichnet das Bild in Streifen nacheinander: spart 894 B, dafür dauert jedes Bild etwas länger.' }, why('oled', 'OLED-Modus')));
+    }
+    const finds = errs.filter((f) => f.subjects.indexOf(id) >= 0).map((f) => ({ cls: 'err', sevCls: 'err', sevText: 'Fehler', text: f.text }))
+      .concat(tips.filter((f) => f.subjects.indexOf(id) >= 0).map((f) => ({ cls: '', sevCls: 'tip', sevText: 'Tipp', text: f.text })));
+    let connNote = '';
+    if (id === 'ds18b20' && s.ext.mq135) connNote = 'POWER 5V versorgt schon den Gassensor, deshalb kommen die 5 V von H3 VCC. Die I²C-Leitungen von H3 bleiben frei.';
+    if (id === 'bmp280' && s.bmpAddr === '0x77') connNote = 'SDO an 3,3 V stellt die Adresse auf 0x77.';
+    const dl = isExt ? '' : dipLabel(e);
+    const rail = id === 'bmp280' && s.bmpRail === '3V3' ? '3,3 V' : '5 V';
+    d = { name: e.name, sub: isExt ? e.model + ' · ' + e.bus + ' · ~' + e.mA + ' mA' : e.model + ' · onboard · ~' + e.mA + ' mA', icon: IC[e.icon], summary: e.summary,
+      loc: isExt ? LOC[id] : 'auf der Platine', rows: rows, hasProg: nW > 0, prog: nD + '/' + nW + ' gesteckt',
+      hasConnNote: !!connNote, connNote: connNote, hasSettings: settings.length > 0, settings: settings,
+      isOb: !isExt,
+      dipText: isExt ? '' : (dl ? dl + ': ' + (on ? 'ON' : 'OFF') + ' · verbindet ' + e.name + ' mit ' + e.pins.join(' und ')
+        : id === 'oled' ? 'Kein DIP-Schalter: fest am I²C-Bus (A4/A5).' : id === 'joystick' ? 'Kein DIP-Schalter: A1 und A2 sind fest verbunden.' : 'Kein DIP-Schalter: belegt D10 und D11, sobald ein Sensor steckt.'),
+      obBtn: on ? 'Ausschalten' + (dl ? ' (' + dl + ' OFF)' : '') : 'Einschalten' + (dl ? ' (' + dl + ' ON)' : ''), obBtnCls: on ? 'danger' : 'primary',
+      obToggle: () => x.setOnb(id, !on),
+      noFind: finds.length === 0, finds: finds, hasNote: !!(isExt && e.note), note: (isExt && e.note) || '',
+      uses: isExt ? rail + ' · ~' + e.mA + ' mA · SRAM ' + e.sram + ' B' + (id === 'bmp280' ? ' · Adresse ' + s.bmpAddr : id === 'aht10' ? ' · Adresse 0x38' : '')
+        : '~' + e.mA + ' mA · SRAM ' + (id === 'oled' ? x.oledSram : e.sram) + ' B',
+      canRemove: isExt, remove: () => { const ext = Object.assign({}, s.ext); ext[id] = false; set({ ext: ext, sel: null, picker: false, hoverMod: null, preview: null, wired: unwire(s, wiresOf(id)) }); } };
+  }
+
+  // Pin picker for DQ of the temperature probe (all levels; simplified for Beginners).
+  const pk = { free: [], ob: [], used: [], res: [], hasOb: false, hasUsed: false, begToggle: lvB, showRest: !lvB || !!s.whyRes, resBtn: !lvB, hasNote: !lvB,
+    note: lvP ? '~ = PWM-fähig, daneben der Timer. Pins am selben Timer teilen sich die PWM-Frequenz. Der Fühler braucht kein PWM: Nimm lieber einen Pin ohne ~.'
+      : '~ = PWM-fähig. Der Fühler braucht kein PWM: Nimm lieber einen Pin ohne ~, dann bleiben die PWM-Pins frei.' };
+  const dqFree = unwire(s, ['ds18b20:DQ']);
+  DIGITAL.concat(['A0', 'A3', 'D0', 'D1']).forEach((p) => {
+    const ol = (own[p] || []).filter((q) => !(q.kind === 'ext' && q.id === 'ds18b20'));
+    const ex = ol.find((q) => q.kind === 'ext'), ob = ol.find((q) => q.kind === 'ob');
+    const lab = (!lvB && PWM.indexOf(p) >= 0 ? '~' : '') + p, tn = lvP && TIMER_OF[p] ? TIMER_OF[p] : '';
+    const enter = () => set({ preview: p }), leave = () => set({ preview: null });
+    if (BLOCKED[p]) pk.res.push({ id: p, note: 'USB' });
+    else if (p === s.dq) pk.free.push({ id: lab, cls: 'cur', note: tn, hasNote: !!tn, aria: p + ': aktueller Pin', pick: () => set({ picker: false, preview: null }), enter: enter, leave: leave });
+    else if (ex) pk.used.push({ id: lab, note: EXT[ex.id].short });
+    else if (ob) {
+      const o = OBM[ob.id], dl = dipLabel(o), onb = Object.assign({}, s.onb);
+      onb[o.id] = false;
+      pk.ob.push({ id: lab, note: o.short + (dl ? ' · schaltet ' + dl + ' aus' : ' · wird ausgeschaltet'), aria: p + ' wählen, ' + o.name + ' wird ausgeschaltet',
+        pick: () => set({ dq: p, picker: false, preview: null, onb: onb, wired: dqFree }), enter: enter, leave: leave });
+    } else pk.free.push({ id: lab, cls: 'free', note: tn, hasNote: !!tn, aria: p + ' wählen', pick: () => set({ dq: p, picker: false, preview: null, wired: dqFree }), enter: enter, leave: leave });
+  });
+  pk.hasOb = pk.ob.length > 0; pk.hasUsed = pk.used.length > 0;
+
+  // Board resources.
+  const chipFor = (p, withOwner, label) => {
+    const status = st(p), o = (own[p] || [])[0];
+    const note = withOwner && o ? ownerShort(o) : '';
+    const cls = (status === 'free' ? 'free' : status === 'res' || status === 'conf' ? 'res' : status === 'ob' ? 'ob' : 'used') + (x.selPins.indexOf(p) >= 0 ? ' mark' : '');
+    return { id: label || p, cls: cls, note: note, hasNote: !!note, aria: (label || p) + ': ' + statusWord(status) + (note ? ', ' + note : '') + '. Am Board zeigen',
+      pick: () => set({ pop: p, pinRes: 'pin:' + p }) };
+  };
+  const freeOf = (list) => list.filter((p) => st(p) === 'free');
+  const usedOf = (list, lab) => list.filter((p) => ['wired', 'ob', 'conf'].indexOf(st(p)) >= 0).map((p) => chipFor(p, true, lab ? lab(p) : p));
+  const line = (k, chips, text) => ({ k: k, chips: chips || [], hasText: !!text || !(chips && chips.length), text: text || ((chips && chips.length) ? '' : '—') });
+  const mk = (key, title, sub, count, cc, lines, extra) => Object.assign({ title: title, sub: sub, count: count, cc: cc, lines: lines,
+    hasBar: false, bar: 0, barC: '', barText: '', isDip: false, hasFoot: false, foot: '', hasMore: false, moreOpen: false, moreLabel: '', toggleMore: noop, more: [],
+    hasAct: false, actLabel: '', actCls: '', act: noop,
+    cls: (x.hlKey === key || (key === 'i2c' && !!x.hlKey && x.hlKey.indexOf('hdr:') === 0)) ? 'on' : '', pinned: s.pinRes === key,
+    enter: () => set({ hoverRes: key }), toggle: () => set({ pinRes: s.pinRes === key ? null : key, pop: null }) }, extra || {});
+  const moreT = (key) => ({ hasMore: true, moreOpen: s.more === key, moreLabel: s.more === key ? 'Weniger anzeigen' : 'Aufschlüsseln', toggleMore: () => set({ more: s.more === key ? null : key }) });
+  const res = [];
+  const dFree = freeOf(DIGITAL), aFree = freeOf(ANALOG);
+  res.push(mk('digital', 'Digitale Pins', '', dFree.length + ' von 12 frei', '#6ee7b7', [
+    line('frei', dFree.map((p) => chipFor(p, false))), line('belegt', usedOf(DIGITAL)), line('reserviert', ['D0', 'D1'].map((p) => chipFor(p, false)), 'USB-Seriell')]));
+  res.push(mk('analog', 'Analoge Eingänge', lvB ? '' : 'ADC', aFree.length + ' von 2 frei', '#6ee7b7', [
+    line('frei', aFree.map((p) => chipFor(p, false))), line('belegt', usedOf(ANALOG)), line('fest', ['A1', 'A2'].map((p) => chipFor(p, false)), 'Joystick')],
+    { hasFoot: true, foot: lvP ? 'A4 und A5 sind der I²C-Bus. ADC: 10 Bit (0–1023), Referenz 5 V.' : 'A4 und A5 sind der I²C-Bus.' }));
+  if (!lvB) {
+    const pFree = freeOf(PWM);
+    const pl = [line('frei', pFree.map((p) => chipFor(p, false, '~' + p))), line('belegt', usedOf(PWM, (p) => '~' + p))];
+    if (lvP) pl.push(line('Timer', [], TIMERS));
+    res.push(mk('pwm', 'PWM', 'analogWrite', pFree.length + ' von 6 frei', '#6ee7b7', pl));
+    const iFree = freeOf(['D2', 'D3']);
+    res.push(mk('int', 'Interrupts', '', iFree.length + ' von 2 frei', '#6ee7b7', [line('Pins', [chipFor('D2', true, 'INT0 = D2'), chipFor('D3', true, 'INT1 = D3')])]));
+  }
+  const devs = [];
+  if (s.onb.oled) devs.push(['0x3C', 'OLED', 'oled']);
+  if (s.ext.aht10) devs.push(['0x38', 'AHT10', 'aht10']);
+  if (s.ext.bmp280) devs.push([s.bmpAddr, 'BMP280', 'bmp280']);
+  const devChips = devs.map((dv) => ({ id: lvB ? dv[1] : dv[0] + ' ' + dv[1], cls: 'used' + (s.sel === dv[2] ? ' mark' : ''), note: '', hasNote: false, aria: dv[1] + ' auswählen', pick: () => set({ sel: dv[2], pop: null }) }));
+  const hdr = (h, who, part) => ({ id: h, cls: part ? 'part' : who ? 'used' : 'free', note: who || 'frei', hasNote: true, aria: 'Header ' + h + ': ' + (who || 'frei') + '. Am Board zeigen', pick: () => set({ pinRes: 'hdr:' + h, pop: null }) });
+  res.push(mk('i2c', 'I²C-Bus', 'SDA A4 · SCL A5', tl(devs.length, 'Gerät', 'Geräte'), '#7dd3fc', [
+    line('Geräte', devChips), line('Header', [hdr('H1', s.ext.bmp280 ? 'BMP280' : ''), hdr('H2', s.ext.aht10 ? 'AHT10' : ''), hdr('H3', s.ext.ds18b20 ? 'I²C frei · 5 V: Fühler' : '', !!s.ext.ds18b20)])],
+    { hasFoot: true, foot: 'Alle Geräte teilen dieselben zwei Leitungen. Jede Adresse darf am Bus nur einmal vorkommen.' }));
+  // UART: always from Intermediate on, for Beginners just in time when the radio slot is on.
+  if (!lvB || s.onb.wireless) {
+    const ul = [line('Hardware', [chipFor('D0', false), chipFor('D1', false)], 'USB-Upload & serieller Monitor')];
+    if (s.onb.wireless) ul.push(line('Funk-Slot', [chipFor('D6', false, lvB ? 'D6' : '~D6'), chipFor('D7', false)], 'zweite serielle Leitung'));
+    res.push(mk('uart', 'Seriell (UART)', '', s.onb.wireless ? 'USB + Funk' : 'USB', '#fbbf24', ul,
+      { hasFoot: lvP || lvB, foot: lvB ? 'Der Funk-Slot braucht D6 und D7, solange S1-7 und S1-8 auf ON stehen.' : 'Weitere serielle Geräte laufen über Software-UART auf freien Pins.' }));
+  }
+  const users = [['Board (Grundlast)', 45]];
+  EXT_IDS.forEach((id) => { if (s.ext[id]) users.push([EXT[id].short, EXT[id].mA]); });
+  OB.forEach((o) => { if (s.onb[o.id] && o.mA) users.push([o.short, o.mA]); });
+  users.sort((a, b) => b[1] - a[1]);
+  res.push(mk('current', '5-V-Strom', 'USB', '~' + x.ma + ' / 500 mA', x.ma > 400 ? '#fca5a5' : '#6ee7b7', [], Object.assign({
+    hasBar: true, bar: Math.min(100, Math.round((x.ma / 500) * 100)), barC: x.ma > 400 ? '#f87171' : x.ma > 300 ? '#fbbf24' : '#34d399', barText: Math.round((x.ma / 500) * 100) + ' %',
+    hasFoot: true, foot: 'Größter Verbraucher: ' + users[0][0] + ' (~' + users[0][1] + ' mA).', more: users.map((u) => ({ k: u[0], v: '~' + u[1] + ' mA' })) }, moreT('current'))));
+  const sramUsers = [['Grundbedarf', 210]];
+  if (s.onb.oled) sramUsers.push(['OLED-Bildpuffer (' + (s.oledMode === 'paged' ? 'Paged' : 'Voll') + ')', x.oledSram]);
+  EXT_IDS.forEach((id) => { if (s.ext[id]) sramUsers.push([EXT[id].short, EXT[id].sram]); });
+  OB.forEach((o) => { if (o.id !== 'oled' && s.onb[o.id] && o.sram) sramUsers.push([o.short, o.sram]); });
+  sramUsers.sort((a, b) => b[1] - a[1]);
+  const oledFull = !!s.onb.oled && s.oledMode !== 'paged';
+  // Review 12.6: at >= 70 % a direct quick fix, below that only a pointer to the OLED setting.
+  const sramAct = !oledFull ? {} : x.sramPct >= 70
+    ? { hasAct: true, actCls: 'primary', actLabel: 'OLED auf Paged umstellen (spart 894 B)', act: () => set({ oledMode: 'paged' }) }
+    : { hasAct: true, actCls: '', actLabel: 'OLED-Modus ansehen: Paged spart 894 B →', act: () => set({ sel: 'oled', tab: 'modules', lastHw: 'modules', why: 'oled', pop: null }) };
+  res.push(mk('sram', 'Speicher (SRAM)', '', x.sramPct + ' %', x.sramPct > 85 ? '#fca5a5' : '#6ee7b7', [], Object.assign({
+    hasBar: true, bar: Math.min(100, x.sramPct), barC: x.sramPct > 85 ? '#f87171' : x.sramPct >= 70 ? '#fbbf24' : '#34d399', barText: x.sram + ' / 2048 B',
+    hasFoot: true, foot: 'Größter Verbraucher: ' + sramUsers[0][0] + ' (' + sramUsers[0][1] + ' B).', more: sramUsers.map((u) => ({ k: u[0], v: u[1] + ' B' })) }, moreT('sram'), sramAct)));
+  res.push(mk('dip', 'DIP-Schalter S1', 'vor dem Einstecken einstellen', x.onList.join(' · ') + ' ON', '#fde68a', [], {
+    isDip: true, hasFoot: true, foot: 'Ein Schalter verbindet ein Onboard-Teil mit seinem Pin. OFF gibt den Pin für externe Module frei.' }));
+
+  const dips = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ n: n, cls: x.dipOn(n) ? 'on' : 'off' }));
+  const dipRoles = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+    const pin = DIP_PIN[n] || '', on = x.dipOn(n), pl = pin ? (!lvB && PWM.indexOf(pin) >= 0 ? '~' : '') + pin : '';
+    return { n: n, name: DIP_NAME[n] + (pl ? ' · ' + pl : ''), state: on ? 'ON' : 'OFF', cls: (on ? 'on' : 'off') + (s.dipSel === n ? ' cur' : ''),
+      aria: 'S1-' + n + ' ' + DIP_NAME[n] + ': ' + (on ? 'ON' : 'OFF') + (pin ? ', Pin ' + pin : '') + '. Am Board zeigen',
+      enter: () => set({ dipSel: n, hoverRes: pin ? 'pin:' + pin : 'dip' }), leave: () => set({ hoverRes: null }),
+      pick: () => set({ dipSel: n, pinRes: pin ? 'pin:' + pin : 'dip', pop: null }) };
+  });
+  const ds = s.dipSel;
+  const dipInfo = ds ? DIP_ROLE[ds] + (ds === 1 ? '' : x.dipOn(ds) ? ' Steht jetzt auf ON.' : ' Steht jetzt auf OFF: Das Teil ist abgetrennt, ' + DIP_PIN[ds] + ' bleibt für externe Module.')
+    : 'Schalter überfahren oder antippen: Rolle und Pin erscheinen hier und am Board. Die Grafik zeigt nur, wie du S1 stellst; ein- und ausschalten geht über die Onboard-Leiste.';
+
+  // H-D4 (b): the old pin list as a collapsed table (Intermediate and Pro).
+  const allPins = ALL_SIGNAL.map((p) => {
+    const status = st(p), ol = own[p] || [];
+    const who = ol.length ? ol.map(ownerShort).join(', ') : BLOCKED[p] ? BLOCKED[p].split(':')[0] : 'frei';
+    return { id: p, caps: capsOf(p) || '—', who: (SYM[status] ? SYM[status] + ' ' : '') + who, cls: status, aria: p + ': Pin-Info am Board öffnen', pick: () => set({ pop: p, pinRes: 'pin:' + p }) };
+  });
+
+  // Tabs: H-D1 (a) four tabs, (b) Hardware | Code plus a segmented control. Board badge numeric only, Prüfen badge only with findings.
+  const freeSignal = dFree.length + aFree.length;
+  const nE = errs.length, nT = tips.length;
+  const T = (o) => Object.assign({ cls: '', hasBadge: false, badge: '', bcls: '', icTip: false, icErr: false, on: false, go: noop }, o);
+  const chk = nE ? { hasBadge: true, badge: String(nE), bcls: 'err', icErr: true } : nT ? { hasBadge: true, badge: String(nT), bcls: 'tip', icTip: true } : {};
+  const hw = [
+    T({ key: 'modules', label: 'Module', hasBadge: true, badge: String(modCount), aria: 'Module, ' + tl(modCount, 'Teil', 'Teile') }),
+    T({ key: 'board', label: 'Board', hasBadge: true, badge: String(freeSignal), aria: 'Board, ' + freeSignal + ' freie Signal-Pins' }),
+    T(Object.assign({ key: 'checks', label: 'Prüfen', aria: 'Prüfen, ' + (nE ? nE + ' Fehler' : nT ? tl(nT, 'Tipp', 'Tipps') : 'alles in Ordnung') }, chk))
+  ].map((t) => Object.assign(t, { on: s.tab === t.key, go: () => goTab(t.key) }));
+  const isCode = s.tab === 'code', variantA = s.tabVariant === 'a';
+  const codeTab = T({ key: 'code', label: 'Code', cls: 'code', aria: 'Code', on: isCode, go: () => goTab('code') });
+  const tabs = variantA ? hw.concat([codeTab])
+    : [T({ key: 'hw', label: 'Hardware', hasBadge: nE > 0, badge: String(nE), bcls: 'err', icErr: nE > 0, aria: 'Hardware' + (nE ? ', ' + nE + ' Fehler' : ''), on: !isCode, go: () => goTab(s.lastHw || 'modules') }), codeTab];
+
+  // Detail stepper and the context strip for a selection outside the Modules tab.
+  const si = selOk ? order.indexOf(s.sel) : -1, nO = order.length;
+  const stepTo = (i) => set({ sel: order[(i + nO) % nO], picker: false, info: false, why: null, preview: null, pop: null });
+  const step = { show: si >= 0 && nO > 1, text: (si + 1) + ' / ' + nO, prev: () => stepTo(si - 1), next: () => stepTo(si + 1), ml: si >= 0 && nO > 1 ? '0' : 'auto' };
+  const ctxStrip = { show: selOk && s.tab !== 'modules', name: selOk ? nameOf(s.sel) : '', open: () => goTab('modules') };
+
+  // Pre-flight list built from the circuit; wire ticks come from the connection tables.
+  const extOn = EXT_IDS.filter((id) => s.ext[id]);
+  const rail3 = !!s.ext.bmp280 && s.bmpRail === '3V3', sdo = !!s.ext.bmp280 && s.bmpAddr === '0x77';
+  const preT = (key, val) => () => { const p = Object.assign({}, s.pre); p[key] = p[key] === val ? null : val; set({ pre: p }); };
+  const dipSig = x.onList.join(','), polSig = extOn.join(',') + '|' + s.bmpRail;
+  const allKeys = extOn.reduce((a, id) => a.concat(wiresOf(id)), []);
+  const wireCount = allKeys.length, wiredN = allKeys.filter((k) => s.wired[k]).length, allWired = wireCount > 0 && wiredN === wireCount;
+  const wireSig = extOn.join(',') + '|' + s.dq + '|' + s.bmpRail + '|' + s.bmpAddr;
+  const preItems = [{ text: 'DIP S1: ' + x.onList.join(' · ') + ' auf ON (Hebel nach oben), alle anderen OFF.', checked: s.pre.dip === dipSig, toggle: preT('dip', dipSig) }];
+  if (extOn.length) preItems.push({ text: (extOn.length === 1 ? 'Am Modul' : 'Bei allen ' + extOn.length + ' Modulen') + ': rotes Kabel an ' + (rail3 ? 'die Versorgung' : '5 V') + ', schwarzes an GND.',
+    checked: s.pre.pol === polSig, toggle: preT('pol', polSig) });
+  if (rail3) preItems.push({ text: 'Luftdrucksensor: rotes Kabel an POWER 3V3, nicht an 5 V.', checked: s.pre.rail === 'y', toggle: preT('rail', 'y') });
+  if (sdo) preItems.push({ text: 'Luftdrucksensor: lila Kabel von SDO an POWER 3V3 (Adresse 0x77).', checked: s.pre.sdo === 'y', toggle: preT('sdo', 'y') });
+  if (wireCount) preItems.push({ text: 'Alle ' + wireCount + ' Kabel stecken laut Anschluss-Tabellen' + (allWired ? ' (alle abgehakt).' : wiredN ? ' (' + wiredN + ' von ' + wireCount + ' abgehakt).' : '.'),
+    checked: allWired || s.pre.wires === wireSig,
+    toggle: allWired ? () => set({ wired: {}, pre: Object.assign({}, s.pre, { wires: null }) }) : preT('wires', wireSig) });
+  const nextId = order.find((id) => !!EXT[id] && wiresOf(id).some((k) => !s.wired[k]));
+  const openN = preItems.filter((it) => !it.checked).length;
+  const preReady = openN === 0 && !nE;
+  const why2 = [];
+  if (nE) why2.push(nE + ' Fehler beheben');
+  if (openN) why2.push(tl(openN, 'Punkt', 'Punkte') + ' offen');
+
+  const tipsCollapsed = lvB && nT > 0 && !s.tipsOpen;
+  return {
+    tabs: tabs, subTabs: variantA ? [] : hw, showSub: !variantA && !isCode, ctx: ctxStrip,
+    v: { modList: s.tab === 'modules' && !selOk, modDetail: s.tab === 'modules' && selOk, board: s.tab === 'board', checks: s.tab === 'checks', code: isCode },
+    modCount: modCount, noMods: modCount === 0, groups: groups, d: d, step: step,
+    back: () => set({ sel: null, picker: false, info: false, why: null, preview: null }),
+    infoOpen: !!s.info, toggleInfo: () => set({ info: !s.info }),
+    pickerOpen: !!s.picker && s.sel === 'ds18b20' && !!s.ext.ds18b20, pickerLabel: s.picker ? 'schließen' : 'ändern', togglePicker: () => set({ picker: !s.picker, preview: null }),
+    pk: pk, whyResOpen: !!s.whyRes, toggleWhyRes: () => set({ whyRes: !s.whyRes }),
+    showCode: () => goTab('code'),
+    res: res, leaveRes: () => set({ hoverRes: null }), dips: dips, dipRoles: dipRoles, dipInfo: dipInfo,
+    dipAria: 'DIP-Schalter S1: ' + dips.map((q) => q.n + ' ' + (q.cls === 'on' ? 'ON' : 'OFF')).join(', '),
+    showAllPinsBtn: !lvB, allPinsOpen: !lvB && !!s.allPins, allPins: allPins, toggleAllPins: () => set({ allPins: !s.allPins }),
+    allPinsLabel: (s.allPins ? 'Pin-Tabelle schließen' : 'Alle Pins als Tabelle') + ' (' + ALL_SIGNAL.length + ')',
+    cs: { err: nE ? nE + ' Fehler' : 'Keine Fehler', ec: nE ? '#fca5a5' : '#6ee7b7', warn: 'Keine Warnungen', wc: '#6ee7b7', tip: nT ? tl(nT, 'Tipp', 'Tipps') : 'Keine Tipps', tc: nT ? '#7dd3fc' : '#6ee7b7' },
+    errs: errs, tips: tips, tipsCollapsed: tipsCollapsed, tipsShown: nT > 0 && !tipsCollapsed, noFindings: !nE && !nT,
+    tipsCollapsedText: tl(nT, 'Tipp', 'Tipps') + ' für später. Sie betreffen die Reaktionszeit, nicht die Verkabelung.', openTips: () => set({ tipsOpen: true }),
+    preItems: preItems, hasNextWire: wiredN > 0 && !allWired && !!nextId,
+    nextWireLabel: nextId ? 'Weiter abhaken: ' + EXT[nextId].model + ' →' : '',
+    nextWire: nextId ? () => set({ tab: 'modules', lastHw: 'modules', sel: nextId, picker: false, pop: null }) : noop,
+    preReady: preReady, notReady: !preReady, readyCls: preReady ? '' : 'wait',
+    readyText: preReady ? 'Bereit für USB' : 'Noch nicht bereit für USB', readySub: preReady ? 'Jetzt das USB-Kabel einstecken.' : why2.join(' · '),
+    codeText: selOk ? 'Markiert: die Zeilen von ' + nameOf(s.sel) + ' (einbinden, starten, auslesen). Der echte Code-Tab springt dorthin und hebt sie hervor.'
+      : 'Wähle ein Modul und tippe „Im Code zeigen →“: Dann springt der Code-Tab zu seinen Zeilen.',
+    labNote: !!s.labNote, toggleLab: () => set({ labNote: !s.labNote })
+  };
+}
+
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props.level;
+    const lvl = p === 'beginner' ? 'beginner' : p === 'professional' ? 'pro' : 'intermediate';
+    const s = Object.assign(initState(lvl), this.state || {});
+    return compute(s, this, lvl);
+  }
+}
+</script>
+</body>
+</html>
