@@ -22,7 +22,7 @@
   <rect x="40.48" y="104.32" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
   <rect x="40.48" y="29.08" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
   <rect x="115.72" y="29.08" width="9.8" height="9.8" rx="0.3" fill="#94a3b8"/>
-  <rect x="78.8" y="19.1" width="8.4" height="7" fill="#94a3b8" stroke="#64748b" stroke-width="0.6"/>
+  <rect x="24.2" y="61.8" width="8.4" height="19.6" fill="#94a3b8" stroke="#64748b" stroke-width="0.6"/>
   <circle cx="83" cy="71.6" r="33.25" fill="#94a3b8" stroke="#64748b" stroke-width="0.8"/>
   <polygon points="117.86,91.73 83,111.85 48.14,91.73 48.14,51.47 83,31.35 117.86,51.47" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
   <circle cx="83" cy="71.6" r="24.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9"/>

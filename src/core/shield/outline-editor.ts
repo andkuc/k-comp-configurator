@@ -25,6 +25,7 @@ import type {
 import { ensureMountingHoleFootprint, getFootprintDef } from './footprints';
 import { getOutlineBoundsUm, getPartCourtyardBoundsUm, mmToUm } from './model';
 import { pointInBoardUm } from './routing/geom';
+import { buildShieldMaterialPaths, materialAreaInRectUm2 } from './shield-material';
 
 export type OutlineResizeHandle = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
 
@@ -38,6 +39,8 @@ export interface OverlappingKeepOutInfo {
 const HEADER_MARGIN_UM: IntUm = 2200;
 const KEEPOUT_CLEARANCE_UM: IntUm = 1000;
 const MIN_BOARD_SPAN_UM: IntUm = 15000;
+/** A keep-out counts as cut out on a fixed preset outline when less than this share of it lies under PCB material. */
+const PRESET_OPEN_MAX_MATERIAL_SHARE = 0.5;
 
 function rectToPath64(r: ShieldOutlineRectUm): Path64 {
   return [
@@ -157,6 +160,11 @@ export function listOverlappingCutoutZones(
   const hdrRects = doc.parts
     .filter((p) => p.role === 'base-header')
     .map((h) => getPartCourtyardBoundsUm(h, getFootprintDef(h.footprintId)));
+  // Fixed preset outlines (no editable base rect) carry their own notches & cutouts: report the real
+  // geometry instead of the auto-cutout intent, which only applies to the rebuilt custom outline.
+  const presetMaterial = doc.outline.baseRectUm
+    ? null
+    : buildShieldMaterialPaths(doc.outline.polygon, doc.outline.cutouts.map((c) => c.polygon));
 
   const out: OverlappingKeepOutInfo[] = [];
   for (const z of mech.keepOutZones) {
@@ -169,10 +177,16 @@ export function listOverlappingCutoutZones(
       id: z.id,
       reason: z.reason,
       kind: z.kind,
-      cutoutActive: autoOn && !ignored.has(z.id)
+      cutoutActive: presetMaterial ? isZoneOpenInMaterial(presetMaterial, zRect) : autoOn && !ignored.has(z.id)
     });
   }
   return out;
+}
+
+function isZoneOpenInMaterial(material: Paths64, zRect: ShieldOutlineRectUm): boolean {
+  const zoneArea = (zRect.maxX - zRect.minX) * (zRect.maxY - zRect.minY);
+  if (zoneArea <= 0) return false;
+  return materialAreaInRectUm2(material, zRect) < zoneArea * PRESET_OPEN_MAX_MATERIAL_SHARE;
 }
 
 /**

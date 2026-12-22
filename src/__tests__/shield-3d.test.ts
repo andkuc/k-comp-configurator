@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG, validateModuleJson } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
+import { createPlacementArea, findCollisionFreeSpot } from '../core/circuit/shield-placement';
 import {
   applyHandleDragToRectUm,
   buildCustomMountingHoleFootprintId,
@@ -24,6 +25,7 @@ import {
   getEditableBaseRectUm,
   getFootprintDef,
   getMetricHardwareSpec,
+  getPartCourtyardBoundsUm,
   listOverlappingCutoutZones,
   makeDefaultStandoffParams,
   METRIC_THREAD_SIZES,
@@ -45,6 +47,7 @@ import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { deriveWorkspace } from '../store/derived';
 import { state } from '../core/state';
 import { initI18n, t } from '../i18n';
+import type { BoardProfile, Body3dPrimitive, MechanicalKeepOutZone } from '../types';
 
 describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => {
   beforeEach(async () => {
@@ -725,5 +728,303 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         expect(ox > 50 && oy > 50 && oz > 50, `Overlap ${a.label} <-> ${b.label}`).toBe(false);
       }
     }
+  });
+});
+
+describe('K-Comp V2 onboard potentiometer, keep-outs & shield preset mechanics (Eagle-verified)', () => {
+  const board = BOARDS['kcomp-v2'];
+  const mech = board.mechanical!;
+  const potBodies = (mech.baseBoardBody3d || []).filter((p) => (p.label || '').startsWith('Potentiometer'));
+  const zoneRect = (z: MechanicalKeepOutZone) => ({
+    minX: Math.round(z.xMm * 1000),
+    minY: Math.round(z.yMm * 1000),
+    maxX: Math.round((z.xMm + z.widthMm) * 1000),
+    maxY: Math.round((z.yMm + z.heightMm) * 1000)
+  });
+  const slabHits = (asm: ReturnType<typeof buildMechanicalAssemblyIR>) =>
+    asm.collisions
+      .filter((c) => c.bodyAId === 'shield-pcb')
+      .map((c) => asm.bodies.find((b) => b.id === c.bodyBId)?.label || c.bodyBId);
+
+  beforeEach(() => {
+    setActiveBoard('kcomp-v2');
+  });
+
+  it('seats the WH148 pot on the Eagle P1_P pads with the M7 bushing and shaft over the south edge', () => {
+    expect(potBodies.length).toBe(8);
+    const byLabel = (s: string): Body3dPrimitive => potBodies.find((p) => (p.label || '').includes(s))!;
+
+    // P1_P (3RP/1610N): pads x 51.515 / 56.515 / 61.515 mm, pad row y 93.73 mm; the carrier stands on the PCB
+    const carrier = byLabel('Carrier Board');
+    if (carrier.shape !== 'box') throw new Error('carrier must be a box');
+    expect(carrier.zUm).toBe(0);
+    expect(carrier.xUm).toBeLessThanOrEqual(51515 - 1000);
+    expect(carrier.xUm + carrier.widthUm).toBeGreaterThanOrEqual(61515 + 1000);
+    expect(carrier.yUm).toBeLessThanOrEqual(93730);
+    expect(carrier.yUm + carrier.depthUm).toBeGreaterThanOrEqual(93730);
+
+    // Every round part shares the shaft axis through pad 2 (wiper), lying along Y, 12.6 mm above the base top
+    const round = potBodies.filter((p) => p.shape === 'cylinder');
+    expect(round.length).toBe(6);
+    for (const p of round) {
+      if (p.shape !== 'cylinder') continue;
+      expect(p.axis, p.label).toBe('y');
+      expect(p.xUm, p.label).toBe(56515);
+      expect(p.zUm + p.diameterUm / 2, p.label).toBe(12600);
+    }
+
+    // Mounting face 3.8 mm in front of the lug row (y 97.53 mm); bushing and shaft cross the south edge (100.08 mm)
+    const bushing = byLabel('Threaded Bushing');
+    const shaft = byLabel('Knurled Shaft');
+    if (bushing.shape !== 'cylinder' || shaft.shape !== 'cylinder') throw new Error('bushing/shaft must be cylinders');
+    expect(bushing.yUm - bushing.heightUm / 2).toBe(97530);
+    expect(bushing.yUm + bushing.heightUm / 2).toBeGreaterThan(100080);
+    expect(shaft.yUm + shaft.heightUm / 2).toBeGreaterThan(110000);
+
+    // Anti-rotation tab west of the bushing (Eagle tPlace x 48.165-49.265 mm, tip y 99.43 mm)
+    const tab = byLabel('Anti-Rotation Tab');
+    if (tab.shape !== 'box') throw new Error('tab must be a box');
+    expect(tab.xUm + tab.widthUm / 2).toBe(48715);
+    expect(tab.yUm + tab.depthUm).toBe(99430);
+
+    // Keep-out POTENTIOMETER encloses every pot body; the enclosure port is centred on the shaft
+    const ko = mech.keepOutZones!.find((z) => z.id === 'POTENTIOMETER')!;
+    const r = zoneRect(ko);
+    const asm = buildMechanicalAssemblyIR(board, createShieldFromBoard(board));
+    for (const b of asm.bodies.filter((x) => x.label.startsWith('Potentiometer'))) {
+      expect(b.aabbUm.minX >= r.minX && b.aabbUm.maxX <= r.maxX, `${b.label} X inside keep-out`).toBe(true);
+      expect(b.aabbUm.minY >= r.minY && b.aabbUm.maxY <= r.maxY, `${b.label} Y inside keep-out`).toBe(true);
+      expect(b.aabbUm.maxZ).toBeLessThanOrEqual((ko.componentHeightMm ?? 0) * 1000);
+    }
+    const port = mech.enclosureFeatures!.find((f) => f.id === 'ENC_POT')!;
+    expect(port.accessFace).toBe('south');
+    expect(port.xUm + port.widthUm / 2).toBe(56515);
+    expect(port.zUm + port.heightUm / 2).toBe(12600);
+  });
+
+  it('keeps the onboard pot bodies identical to the catalog potentiometer module (upright transform)', () => {
+    const pm = CATALOG.components.find((c) => c.id === 'potentiometer')!.shieldBridge!.physicalMm!;
+    const AX = 56515; // P1_P pad 2
+    const T = Math.round(pm.thicknessMm * 1000);
+    const Y0 = 93730 + T / 2; // carrier front face, lugs in the carrier mid-plane
+    const H2 = Math.round((pm.heightMm * 1000) / 2); // carrier bottom edge on the base PCB
+    const expected: Body3dPrimitive[] = [
+      {
+        shape: 'box',
+        xUm: AX - Math.round((pm.widthMm * 1000) / 2),
+        yUm: Y0 - T,
+        zUm: 0,
+        widthUm: Math.round(pm.widthMm * 1000),
+        depthUm: T,
+        heightUm: 2 * H2,
+        label: 'Potentiometer WH148 Pertinax Carrier Board',
+        ...(pm.pcbColorHex ? { colorHex: pm.pcbColorHex } : {})
+      }
+    ];
+    for (const p of pm.topBodies3d || []) {
+      const label = `Potentiometer ${p.label}`;
+      if (p.shape === 'box') {
+        expected.push({ shape: 'box', xUm: AX + p.xUm, yUm: Y0 + p.zUm, zUm: H2 - (p.yUm + p.depthUm), widthUm: p.widthUm, depthUm: p.heightUm, heightUm: p.depthUm, label, colorHex: p.colorHex });
+      } else {
+        expect(p.axis ?? 'z').toBe('z');
+        expected.push({
+          shape: 'cylinder',
+          xUm: AX + p.xUm,
+          yUm: Y0 + p.zUm + p.heightUm / 2,
+          zUm: H2 - p.yUm - p.diameterUm / 2,
+          diameterUm: p.diameterUm,
+          heightUm: p.heightUm,
+          axis: 'y',
+          ...(p.sides ? { sides: p.sides } : {}),
+          label,
+          colorHex: p.colorHex
+        });
+      }
+    }
+    expect(potBodies).toEqual(expected);
+  });
+
+  it('reports no shield-slab collision for any K-Comp V2 preset, but flags tall parts under a plain full-size slab', () => {
+    const combos: Array<Record<string, boolean> | undefined> = [
+      undefined,
+      { onboard_distance: true, onboard_wireless: true },
+      { onboard_distance: false, onboard_wireless: false }
+    ];
+    for (const preset of mech.shieldPresets || []) {
+      const doc = createShieldFromBoard(board, preset.id);
+      for (const combo of combos) {
+        expect(slabHits(buildMechanicalAssemblyIR(board, doc, combo)), `${preset.id} ${JSON.stringify(combo)}`).toEqual([]);
+      }
+    }
+    // Same result through the editable auto-cutout path ("Fit to Baseboard")
+    const base = createShieldFromBoard(board);
+    const auto = rebuildShieldOutlineFromRect(base, board, computeFullBoardOutlineRectUm(base, board));
+    expect(slabHits(buildMechanicalAssemblyIR(board, auto))).toEqual([]);
+
+    // Negative: a plain 135 x 100 mm slab without cutouts must hit the pot, the joystick and the HC-SR04
+    const plain = {
+      ...base,
+      outline: {
+        ...base.outline,
+        polygon: [
+          { xUm: 0, yUm: 0 },
+          { xUm: 135000, yUm: 0 },
+          { xUm: 135000, yUm: 100000 },
+          { xUm: 0, yUm: 100000 }
+        ],
+        cutouts: []
+      }
+    };
+    const plainAsm = buildMechanicalAssemblyIR(board, plain);
+    const hits = slabHits(plainAsm);
+    expect(hits.some((l) => l.startsWith('Potentiometer'))).toBe(true);
+    expect(hits.some((l) => l.startsWith('Joystick'))).toBe(true);
+    expect(hits).toContain('HC-SR04 PCB');
+    expect(plainAsm.collisions.filter((c) => c.bodyAId === 'shield-pcb').every((c) => c.severity === 'error')).toBe(true);
+    // Pluggable onboard bodies follow the Hardware toggle
+    expect(slabHits(buildMechanicalAssemblyIR(board, plain, { onboard_distance: false }))).not.toContain('HC-SR04 PCB');
+  });
+
+  it('keeps every K-Comp V2 keep-out height in step with the 3D bodies inside the zone', () => {
+    // Explicit, documented exceptions until the field measurements are in:
+    const PENDING: Readonly<Record<string, string>> = {
+      ELECTROLYTIC_CAPS: 'M10: caps modelled at the nominal 11 mm; zone kept below the 10.5 mm auto-cutout threshold',
+      WIRELESS_SLOT: 'HC-05 / ESP-01 module bodies not modelled yet (only the socket)'
+    };
+    const asm = buildMechanicalAssemblyIR(board, createShieldFromBoard(board));
+    const baseBodies = asm.bodies.filter((b) => b.owner === 'base-board');
+    for (const z of mech.keepOutZones || []) {
+      if (z.componentHeightMm === undefined || PENDING[z.id]) continue;
+      const r = zoneRect(z);
+      let maxTopUm = 0;
+      for (const b of baseBodies) {
+        const ox = Math.min(b.aabbUm.maxX, r.maxX) - Math.max(b.aabbUm.minX, r.minX);
+        const oy = Math.min(b.aabbUm.maxY, r.maxY) - Math.max(b.aabbUm.minY, r.minY);
+        if (ox > 100 && oy > 100) maxTopUm = Math.max(maxTopUm, b.aabbUm.maxZ);
+      }
+      const hUm = z.componentHeightMm * 1000;
+      expect(maxTopUm, `${z.id} has 3D bodies`).toBeGreaterThan(0);
+      expect(hUm, `${z.id} componentHeightMm >= tallest body`).toBeGreaterThanOrEqual(maxTopUm);
+      expect(hUm - maxTopUm, `${z.id} componentHeightMm within 1 mm of the tallest body`).toBeLessThanOrEqual(1000);
+    }
+  });
+
+  it('keeps the full-cutout preset manufacturable (webs, header margin, mounting holes, real cutout state)', () => {
+    const preset = mech.shieldPresets!.find((p) => p.id === 'full-cutout')!;
+    const doc = createShieldFromBoard(board, 'full-cutout');
+    const inMaterial = (x: number, y: number) => pointInBoardUm(Math.round(x), Math.round(y), doc.outline);
+    const ring = (minX: number, minY: number, maxX: number, maxY: number, stepUm = 250): Array<[number, number]> => {
+      const pts: Array<[number, number]> = [];
+      for (let x = minX; x <= maxX; x += stepUm) pts.push([x, minY], [x, maxY]);
+      for (let y = minY; y <= maxY; y += stepUm) pts.push([minX, y], [maxX, y]);
+      return pts;
+    };
+
+    // 1. Cutouts sit inside the outline with >= 1 mm web to every edge/notch and >= 1.5 mm between each other
+    const boxes = (preset.cutoutsMm || []).map((c) => {
+      const xs = c.polygonMm.map((p) => p[0] * 1000);
+      const ys = c.polygonMm.map((p) => p[1] * 1000);
+      return { id: c.id, minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+    });
+    for (const b of boxes) {
+      for (const [x, y] of ring(b.minX - 1000, b.minY - 1000, b.maxX + 1000, b.maxY + 1000)) {
+        expect(inMaterial(x, y), `${b.id} web at (${x}, ${y})`).toBe(true);
+      }
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const gap = Math.max(b.minX - a.maxX, a.minX - b.maxX, b.minY - a.maxY, a.minY - b.maxY);
+        expect(gap, `${a.id} <-> ${b.id} web`).toBeGreaterThanOrEqual(1500);
+      }
+    }
+
+    // 2. Mating header courtyards keep the same 1.4 mm material margin as the auto-cutout header protection
+    for (const h of doc.parts.filter((p) => p.role === 'base-header')) {
+      const cb = getPartCourtyardBoundsUm(h, getFootprintDef(h.footprintId));
+      for (const [x, y] of ring(cb.minX - 1400, cb.minY - 1400, cb.maxX + 1400, cb.maxY + 1400)) {
+        expect(inMaterial(x, y), `${h.refDes} margin at (${x}, ${y})`).toBe(true);
+      }
+    }
+
+    // 3. All six board mounting holes are synced and keep their keep-out ring in material
+    const mhs = doc.parts.filter((p) => p.role === 'mounting-hole' && p.locked).map((p) => p.refDes).sort();
+    expect(mhs).toEqual(['MH1', 'MH2', 'MH3', 'MH4', 'MH5', 'MH6']);
+    for (const h of mech.mountingHoles) {
+      const rUm = ((h.keepOutDiamMm ?? h.drillMm * 2) * 1000) / 2;
+      const cx = h.xMm * 1000;
+      const cy = h.yMm * 1000;
+      for (const [dx, dy] of [[rUm, 0], [-rUm, 0], [0, rUm], [0, -rUm]]) {
+        expect(inMaterial(cx + dx, cy + dy), `${h.id} keep-out ring`).toBe(true);
+      }
+    }
+
+    // 4. Outline inspector reports the real preset geometry (the overlay deliberately covers the breadboard)
+    const zones = Object.fromEntries(listOverlappingCutoutZones(doc, board).map((z) => [z.id, z.cutoutActive]));
+    expect(zones.POTENTIOMETER).toBe(true);
+    expect(zones.JOYSTICK).toBe(true);
+    expect(zones.WIRELESS_SLOT).toBe(true);
+    expect(zones.BUZZER_ULTRASONIC).toBe(true);
+    expect(zones.BREADBOARD).toBe(false);
+    // ...while the editable auto-cutout outline keeps reporting the auto-cutout intent
+    const auto = rebuildShieldOutlineFromRect(doc, board, computeFullBoardOutlineRectUm(doc, board));
+    expect(listOverlappingCutoutZones(auto, board).find((z) => z.id === 'BREADBOARD')?.cutoutActive).toBe(true);
+  });
+
+  it('auto-places synced modules outside keep-outs of kind "all" (copper + mechanical)', () => {
+    const placedMinY = (kind: MechanicalKeepOutZone['kind']): number => {
+      const zone: MechanicalKeepOutZone = { id: 'TEST_ZONE', reason: 'Synthetic keep-out', xMm: 0, yMm: 0, widthMm: 135, heightMm: 20, side: 'both', kind };
+      const clone: BoardProfile = { ...board, mechanical: { ...mech, keepOutZones: [zone] } };
+      const synced = syncHardwareAndCircuitToShield({
+        board: clone,
+        catalog: CATALOG,
+        activeModules: [
+          { instanceId: 'inst_pot_ko', compId: 'potentiometer', i2cHeader: 'H1', pinMap: { VCC: '5V', SIG: 'A3', GND: 'GND' }, customPos: null, rotation: 0 }
+        ],
+        circuit: null
+      });
+      const part = synced.doc.parts.find((p) => p.sourceModuleCompId === 'potentiometer')!;
+      return getPartCourtyardBoundsUm(part, getFootprintDef(part.footprintId)).minY;
+    };
+    // Pure access zones may be covered by shield parts; "all" zones (e.g. WIRELESS_SLOT) must stay free
+    expect(placedMinY('access')).toBeLessThan(20000);
+    expect(placedMinY('all')).toBeGreaterThanOrEqual(20000);
+  });
+
+  it('auto-places synced modules on real PCB material only (never into preset notches or cutout windows, #103)', () => {
+    const existingShield = createShieldFromBoard(board, 'full-cutout');
+    // Ten upright pots (17.4 x 22.9 mm courtyards) overflow the first rows, so the scan crosses every notch & window
+    const activeModules = Array.from({ length: 10 }, (_, i) => ({
+      instanceId: `inst_pot_mat_${i}`,
+      compId: 'potentiometer',
+      i2cHeader: 'H1',
+      pinMap: { VCC: '5V', SIG: 'A3', GND: 'GND' },
+      customPos: null,
+      rotation: 0
+    }));
+    const synced = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules, circuit: null, existingShield });
+    const placed = synced.doc.parts.filter((p) => p.sourceModuleCompId === 'potentiometer');
+    expect(placed.length).toBe(10);
+    for (const part of placed) {
+      const cb = getPartCourtyardBoundsUm(part, getFootprintDef(part.footprintId));
+      for (let x = cb.minX; x <= cb.maxX; x += 500) {
+        for (let y = cb.minY; y <= cb.maxY; y += 500) {
+          expect(pointInBoardUm(x, y, synced.doc.outline), `${part.refDes} courtyard (${x}, ${y}) on PCB material`).toBe(true);
+        }
+      }
+    }
+
+    // Board full: the centre fallback stays where it was on material, but moves off a cutout window
+    const area = createPlacementArea(existingShield.outline, []);
+    const everywhere = [{ minX: -1e6, minY: -1e6, maxX: 1e6, maxY: 1e6 }];
+    const grown = (s: { xUm: number; yUm: number }) => ({ minX: s.xUm - 4000, minY: s.yUm - 3000, maxX: s.xUm + 4000, maxY: s.yUm + 3000 }); // default 6 x 4 mm courtyard + 1 mm
+    expect(findCollisionFreeSpot(area, undefined, everywhere, 1)).toEqual({ xUm: 67310, yUm: 49530 });
+    const centre12 = { xUm: 62230, yUm: 64770 }; // fallback #12 would sit in CUTOUT_WIRELESS
+    expect(area.fitsMaterial(grown(centre12))).toBe(false);
+    const moved = findCollisionFreeSpot(area, undefined, everywhere, 12);
+    expect(moved).not.toEqual(centre12);
+    expect(area.fitsMaterial(grown(moved))).toBe(true);
+    expect(Math.hypot(moved.xUm - centre12.xUm, moved.yUm - centre12.yUm)).toBeLessThan(10000);
   });
 });

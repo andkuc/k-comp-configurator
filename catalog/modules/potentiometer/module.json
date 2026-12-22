@@ -125,13 +125,13 @@
       ],
       "mountingHoles": [],
       "topBodies3d": [
-        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": -6300, "diameterUm": 16400, "heightUm": 4700, "colorHex": "#e7dcb0", "label": "WH148 Rear Cover (behind the carrier board)" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 0, "diameterUm": 16400, "heightUm": 1900, "colorHex": "#cbd5e1", "label": "WH148 Steel Front Housing 16 mm" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 1900, "diameterUm": 9500, "heightUm": 500, "colorHex": "#94a3b8", "label": "Bushing Flange" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 2400, "diameterUm": 11500, "heightUm": 2000, "sides": 6, "colorHex": "#e2e8f0", "label": "M7 Hex Nut (AF 10)" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 2400, "diameterUm": 7000, "heightUm": 6200, "colorHex": "#cbd5e1", "label": "M7 x 0.75 Threaded Bushing" },
-        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 8600, "diameterUm": 6000, "heightUm": 8200, "sides": 18, "colorHex": "#d1d5db", "label": "Knurled Shaft 6 mm (slotted)" },
-        { "shape": "box", "xUm": -600, "yUm": -9700, "zUm": 1900, "widthUm": 1200, "depthUm": 1000, "heightUm": 2600, "colorHex": "#94a3b8", "label": "Anti-Rotation Tab" }
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": -6200, "diameterUm": 16400, "heightUm": 4600, "colorHex": "#e7dcb0", "label": "WH148 Rear Cover (behind the carrier board)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 0, "diameterUm": 16400, "heightUm": 2500, "colorHex": "#cbd5e1", "label": "WH148 Steel Front Housing 16 mm" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 2500, "diameterUm": 9500, "heightUm": 500, "colorHex": "#94a3b8", "label": "Bushing Flange" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 3000, "diameterUm": 11500, "heightUm": 2000, "sides": 6, "colorHex": "#e2e8f0", "label": "M7 Hex Nut (AF 10)" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 3000, "diameterUm": 7000, "heightUm": 6200, "colorHex": "#cbd5e1", "label": "M7 x 0.75 Threaded Bushing" },
+        { "shape": "cylinder", "xUm": 0, "yUm": -2200, "zUm": 9200, "diameterUm": 6000, "heightUm": 8800, "sides": 18, "colorHex": "#d1d5db", "label": "Knurled Shaft 6 mm (slotted)" },
+        { "shape": "box", "xUm": -8400, "yUm": -3600, "zUm": 2500, "widthUm": 1200, "depthUm": 2800, "heightUm": 2400, "colorHex": "#94a3b8", "label": "Anti-Rotation Tab" }
       ]
     },
     "socketFootprintId": "Pot_Trimmer_RM2.54"

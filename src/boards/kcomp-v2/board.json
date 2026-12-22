@@ -856,7 +856,7 @@
         "yMm": 21.73,
         "widthMm": 15.55,
         "heightMm": 13.2,
-        "side": "both",
+        "side": "bottom",
         "kind": "access",
         "componentHeightMm": 6.5
       },
@@ -896,10 +896,10 @@
       {
         "id": "ELECTROLYTIC_CAPS",
         "reason": "4x electrolytic capacitors (11 mm tall — keep shield bottom side & THT solder tails clear)",
-        "xMm": 14,
-        "yMm": 14.2,
-        "widthMm": 12.2,
-        "heightMm": 20.3,
+        "xMm": 13.96,
+        "yMm": 14.34,
+        "widthMm": 12.41,
+        "heightMm": 20.35,
         "side": "bottom",
         "kind": "height",
         "componentHeightMm": 10.4
@@ -917,7 +917,7 @@
       },
       {
         "id": "BREADBOARD",
-        "reason": "Onboard 170-pin mini breadboard (49 x 35 mm user prototyping area)",
+        "reason": "Onboard 170-pin mini breadboard (49 x 35 mm user prototyping area; covered by the full overlay shield preset, so remove jumper wires first)",
         "xMm": 72.28,
         "yMm": 1.66,
         "widthMm": 49,
@@ -961,14 +961,14 @@
       },
       {
         "id": "POTENTIOMETER",
-        "reason": "Onboard potentiometer 3RP/1610N (south-edge shaft)",
-        "xMm": 48.16,
+        "reason": "Onboard WH148 16 mm potentiometer (stands upright on its lugs, ~21 mm tall; M7 bushing and 6 mm shaft over the south edge)",
+        "xMm": 48.1,
         "yMm": 88.33,
         "widthMm": 16.7,
-        "heightMm": 19.1,
+        "heightMm": 24.2,
         "side": "both",
         "kind": "access",
-        "componentHeightMm": 12
+        "componentHeightMm": 21
       },
       {
         "id": "DIP_S1",
@@ -994,14 +994,14 @@
       },
       {
         "id": "BUZZER_ULTRASONIC",
-        "reason": "Passive buzzer AL60P & HC-SR04 ultrasonic slot",
+        "reason": "Passive buzzer AL60P & HC-SR04 ultrasonic slot (sensor stands upright, ~29 mm tall)",
         "xMm": 119,
         "yMm": 6.42,
         "widthMm": 23.87,
         "heightMm": 53.4,
         "side": "both",
         "kind": "access",
-        "componentHeightMm": 16
+        "componentHeightMm": 29
       }
     ],
     "shieldPresets": [
@@ -1050,55 +1050,135 @@
           ],
           [
             135,
+            8.5
+          ],
+          [
+            127.3,
+            8.5
+          ],
+          [
+            127.3,
+            5.42
+          ],
+          [
+            123.6,
+            5.42
+          ],
+          [
+            123.6,
+            51.55
+          ],
+          [
+            135,
+            51.55
+          ],
+          [
+            135,
+            100
+          ],
+          [
+            65.86,
+            100
+          ],
+          [
+            65.86,
+            87.33
+          ],
+          [
+            47.16,
+            87.33
+          ],
+          [
+            47.16,
             100
           ],
           [
             0,
             100
+          ],
+          [
+            0,
+            65.25
+          ],
+          [
+            12.75,
+            65.25
+          ],
+          [
+            12.75,
+            48.56
+          ],
+          [
+            15.23,
+            48.56
+          ],
+          [
+            15.23,
+            36.22
+          ],
+          [
+            0,
+            36.22
+          ],
+          [
+            0,
+            18.89
+          ],
+          [
+            11.25,
+            18.89
+          ],
+          [
+            11.25,
+            8.2
+          ],
+          [
+            0,
+            8.2
           ]
         ],
         "cutoutsMm": [
-          {
-            "id": "CUTOUT_WEST_REGULATORS",
-            "reason": "Clearance for standing TO-220 regulators, DC jack, switch & USB-B",
-            "polygonMm": [
-              [
-                0,
-                8
-              ],
-              [
-                14.2,
-                8
-              ],
-              [
-                14.2,
-                65
-              ],
-              [
-                0,
-                65
-              ]
-            ]
-          },
           {
             "id": "CUTOUT_JOYSTICK",
             "reason": "Open window for analog joystick",
             "polygonMm": [
               [
-                13,
-                60.5
+                16.2,
+                61.2
               ],
               [
-                40.5,
-                60.5
+                40.18,
+                61.2
               ],
               [
-                40.5,
+                40.18,
                 98
               ],
               [
-                13,
+                16.2,
                 98
+              ]
+            ]
+          },
+          {
+            "id": "CUTOUT_WIRELESS",
+            "reason": "Open window for the HC-05 / ESP-01 wireless slot (module clearance & RF keep-out)",
+            "polygonMm": [
+              [
+                42.18,
+                62.88
+              ],
+              [
+                78.47,
+                62.88
+              ],
+              [
+                78.47,
+                82.67
+              ],
+              [
+                42.18,
+                82.67
               ]
             ]
           },
@@ -1964,25 +2044,93 @@
       },
       {
         "shape": "box",
-        "xUm": 48160,
-        "yUm": 88330,
+        "xUm": 49115,
+        "yUm": 92930,
         "zUm": 0,
-        "widthUm": 16700,
-        "depthUm": 11100,
-        "heightUm": 9500,
-        "label": "Potentiometer Body",
-        "colorHex": "#1e40af"
+        "widthUm": 14800,
+        "depthUm": 1600,
+        "heightUm": 20800,
+        "label": "Potentiometer WH148 Pertinax Carrier Board",
+        "colorHex": "#92400e"
       },
       {
         "shape": "cylinder",
-        "xUm": 56520,
-        "yUm": 103400,
-        "zUm": 2200,
-        "diameterUm": 6000,
-        "heightUm": 8000,
+        "xUm": 56515,
+        "yUm": 90630,
+        "zUm": 4400,
+        "diameterUm": 16400,
+        "heightUm": 4600,
         "axis": "y",
-        "label": "Potentiometer Shaft",
-        "colorHex": "#334155"
+        "label": "Potentiometer WH148 Rear Cover (behind the carrier board)",
+        "colorHex": "#e7dcb0"
+      },
+      {
+        "shape": "cylinder",
+        "xUm": 56515,
+        "yUm": 95780,
+        "zUm": 4400,
+        "diameterUm": 16400,
+        "heightUm": 2500,
+        "axis": "y",
+        "label": "Potentiometer WH148 Steel Front Housing 16 mm",
+        "colorHex": "#cbd5e1"
+      },
+      {
+        "shape": "cylinder",
+        "xUm": 56515,
+        "yUm": 97280,
+        "zUm": 7850,
+        "diameterUm": 9500,
+        "heightUm": 500,
+        "axis": "y",
+        "label": "Potentiometer Bushing Flange",
+        "colorHex": "#94a3b8"
+      },
+      {
+        "shape": "cylinder",
+        "xUm": 56515,
+        "yUm": 98530,
+        "zUm": 6850,
+        "diameterUm": 11500,
+        "heightUm": 2000,
+        "axis": "y",
+        "sides": 6,
+        "label": "Potentiometer M7 Hex Nut (AF 10)",
+        "colorHex": "#e2e8f0"
+      },
+      {
+        "shape": "cylinder",
+        "xUm": 56515,
+        "yUm": 100630,
+        "zUm": 9100,
+        "diameterUm": 7000,
+        "heightUm": 6200,
+        "axis": "y",
+        "label": "Potentiometer M7 x 0.75 Threaded Bushing",
+        "colorHex": "#cbd5e1"
+      },
+      {
+        "shape": "cylinder",
+        "xUm": 56515,
+        "yUm": 108130,
+        "zUm": 9600,
+        "diameterUm": 6000,
+        "heightUm": 8800,
+        "axis": "y",
+        "sides": 18,
+        "label": "Potentiometer Knurled Shaft 6 mm (slotted)",
+        "colorHex": "#d1d5db"
+      },
+      {
+        "shape": "box",
+        "xUm": 48115,
+        "yUm": 97030,
+        "zUm": 11200,
+        "widthUm": 1200,
+        "depthUm": 2400,
+        "heightUm": 2800,
+        "label": "Potentiometer Anti-Rotation Tab",
+        "colorHex": "#94a3b8"
       },
       {
         "shape": "cylinder",
@@ -3878,13 +4026,13 @@
         "id": "ENC_POT",
         "kind": "side-port",
         "accessFace": "south",
-        "xUm": 48160,
+        "xUm": 53015,
         "yUm": 100000,
-        "zUm": 0,
-        "widthUm": 16700,
-        "heightUm": 9500,
+        "zUm": 9100,
+        "widthUm": 7000,
+        "heightUm": 7000,
         "clearanceUm": 800,
-        "label": "Potentiometer"
+        "label": "Potentiometer Shaft (M7 bushing)"
       },
       {
         "id": "ENC_START_SELECT",
@@ -3916,9 +4064,9 @@
         "accessFace": "east",
         "xUm": 135000,
         "yUm": 6420,
-        "zUm": 8500,
+        "zUm": 12000,
         "widthUm": 44130,
-        "heightUm": 18000,
+        "heightUm": 16000,
         "clearanceUm": 1000,
         "label": "HC-SR04 Ultrasonic"
       }

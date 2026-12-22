@@ -75,6 +75,9 @@ split plane     ≥ 11.2   USB-B (top 10.6) and 9 V jack (top 11.0) protrude 4.6
                          → their wall cut-outs become open notches up to the split plane (vertical assembly)
 lid underside   ≥ 20.0   LM7805 / LD1117V33 TO-220 tabs end at 19.5 (+ 0.5 air)
 lid top         ≤ 22.5   joystick thumb cap starts at 23.0 (− 0.5)  → 1.6 mm lid: underside ∈ [20.0, 20.8]
+⚠ ASM-01        the onboard WH148 pot can (Ø16.4 on its 12.6 mm axis) ends at 20.8 and needs ≥ 21.3 with 0.5 air,
+                above the window; its M7 bushing and shaft leave through the south wall (ENC_POT, axis z = 12.6)
+                fixes: local lid dome or window over the pot · lid step along the south wall · shorter pot (measure first)
 ⚠ THERM-02      only 0.5–1.3 mm air between the regulator tabs and a PLA lid.
                 At 9 V / 180 mA: P = 4 V · 0.18 A = 0.72 W → T_j ≈ 27 °C + 0.72 W · 65 K/W ≈ 74 °C > PLA ≈ 55–60 °C
                 fixes: local lid dome over the regulators · vent slots · materialIntent PETG · USB supply

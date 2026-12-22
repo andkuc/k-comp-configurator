@@ -13,6 +13,7 @@ import {
   isValidWorkspaceId,
   registerWorkspaceLoader,
   resetWorkspaceLoaders,
+  type WorkspaceDescriptor,
   type WorkspaceId
 } from './registry';
 import type { WorkspaceContext, WorkspaceModule } from './types';
@@ -134,16 +135,43 @@ export function getActiveWorkspace(): WorkspaceId {
   return activeWorkspaceId;
 }
 
-export function renderWorkspaceSwitcher(): void {
-  const slot = document.querySelector<HTMLElement>('#workspaceSwitchSlot');
-  if (!slot) return;
+function getVisibleWorkspaces(): WorkspaceDescriptor[] {
   const feats = settingsStore.get().features;
-  const visibleWorkspaces = WORKSPACES.filter((w) => {
+  return WORKSPACES.filter((w) => {
     if (w.id === 'hardware') return true;
     if (w.id === 'device') return feats.deviceWorkspace || activeWorkspaceId === 'device';
     if (w.id === 'shield') return feats.shieldWorkspace || activeWorkspaceId === 'shield';
     return feats.previewWorkspaces || activeWorkspaceId === w.id;
   });
+}
+
+// #81 interim (≤ 960 px, where the tablist is hidden): a "Workspaces" group in the ⋯ popover. #91 replaces it.
+function renderMobileWorkspaceGroup(visibleWorkspaces: WorkspaceDescriptor[]): void {
+  const group = document.querySelector<HTMLElement>('#mobileWorkspaceSlot');
+  if (!group) return;
+  group.classList.toggle('hidden', visibleWorkspaces.length <= 1);
+  group.innerHTML = `
+    <div id="mobileWorkspaceLbl" class="pm-group-lbl">${escapeHtml(t('mobile.workspaces'))}</div>
+    ${visibleWorkspaces.map((w) => `
+      <button type="button" class="pm-item mobile-ws-item" data-mws-id="${w.id}"${w.id === activeWorkspaceId ? ' aria-current="page"' : ''}
+              title="${escapeHtml(t(w.titleKey))}">
+        <span aria-hidden="true">${w.icon}</span>
+        <span class="pm-label">${escapeHtml(t(w.labelKey))}</span>
+      </button>`).join('')}
+    <div class="pm-sep" role="separator"></div>`;
+  group.querySelectorAll<HTMLElement>('[data-mws-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.mwsId;
+      if (target) void activateWorkspace(target);
+    });
+  });
+}
+
+export function renderWorkspaceSwitcher(): void {
+  const visibleWorkspaces = getVisibleWorkspaces();
+  renderMobileWorkspaceGroup(visibleWorkspaces);
+  const slot = document.querySelector<HTMLElement>('#workspaceSwitchSlot');
+  if (!slot) return;
   slot.classList.toggle('hidden', visibleWorkspaces.length <= 1);
   slot.dataset.tabCount = String(visibleWorkspaces.length);
   const devLive = deviceSession.isConnected();

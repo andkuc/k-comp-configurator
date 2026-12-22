@@ -19,7 +19,7 @@ import {
 import { getProjectSlug, isCatalogGroupMode, isMobileViewport, state } from '../core/state';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { appBus } from '../store';
-import { activateWorkspace } from '../workspaces';
+import { activateWorkspace, getActiveWorkspace } from '../workspaces';
 import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
 import { renderSketchCode } from './code-preview';
 import { $, setMobileView, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
@@ -407,7 +407,11 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   document.querySelectorAll<HTMLElement>('.mnav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.mview) setMobileView(btn.dataset.mview);
+      const view = btn.dataset.mview;
+      if (!view) return;
+      // #81: the bottom nav switches Hardware panels only, so leave Device/Shield/Program first (no dead end).
+      if (getActiveWorkspace() !== 'hardware') void activateWorkspace('hardware');
+      setMobileView(view);
     });
   });
 

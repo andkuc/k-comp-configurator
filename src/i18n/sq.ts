@@ -205,6 +205,7 @@ const locale: LocaleDefinition = {
     'mobile.parts': 'Pjesët',
     'mobile.wiring': 'Lidhjet',
     'mobile.code': 'Kodi',
+    'mobile.workspaces': 'Hapësirat e punës',
 
     'modal.close': 'Mbyll',
     'info.whatItDoes': 'Çfarë bën ky modul?',

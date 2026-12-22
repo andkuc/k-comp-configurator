@@ -6,6 +6,7 @@
 .topbar-actions { display: flex; align-items: center; gap: 7px; }
 .mobile-menu-btn,
 .mobile-dip-toggle,
+.mobile-ws-group,
 .mobile-nav { display: none; }
 
 .empty-cta-btn {
@@ -109,6 +110,19 @@
     justify-content: flex-start;
     padding: 9px 12px;
     font-size: var(--fs-lg);
+  }
+
+  /* #81 interim workspace switcher at the top of the ⋯ popover (the tablist is hidden here; #91 replaces it) */
+  .mobile-ws-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .mobile-ws-item[aria-current="page"] {
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
   }
 
   /* Single-panel viewport workspace driven by data-mobile-view */

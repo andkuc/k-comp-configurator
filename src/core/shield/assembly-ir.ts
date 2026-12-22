@@ -18,6 +18,7 @@ import {
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { mmToUm, transformLocalToWorldUm } from './model';
+import { findShieldSlabCollisions } from './shield-material';
 import { buildStandoffBody3d, formatStandoffLabel } from './standoffs';
 
 function primitiveAabb(p: Body3dPrimitive): Aabb3dUm {
@@ -266,7 +267,7 @@ export function buildMechanicalAssemblyIR(
   // Live 3D AABB collision checks:
   // 1) Shield parts vs Base-board solid bodies
   // 2) Shield parts vs Shield parts
-  // 3) Shield PCB itself vs Base-board tall components (when a preset overlaps a tall component!)
+  // 3) Shield PCB slab (outline minus cutouts) vs Base-board tall components (when a preset overlaps a tall component!)
   const collisions: AssemblyCollisionIssue[] = [];
   const shieldBodies = bodies.filter((b) => b.owner !== 'base-board');
   const baseBodies = bodies.filter((b) => b.owner === 'base-board');
@@ -302,6 +303,8 @@ export function buildMechanicalAssemblyIR(
       }
     }
   }
+
+  collisions.push(...findShieldSlabCollisions(shieldLayer, baseBodies));
 
   for (let i = 0; i < shieldBodies.length; i++) {
     for (let j = i + 1; j < shieldBodies.length; j++) {

@@ -10,7 +10,6 @@ import {
   type ComponentDef,
   type FootprintDef,
   type FootprintPadDef,
-  type IntUm,
   type PlacedShieldPart,
   type ShieldDocument,
   type ShieldModuleMountMode,
@@ -23,11 +22,10 @@ import {
   ensurePhysicalModuleFootprint,
   getCachedFootprintDef,
   getFootprintDef,
-  getOutlineBoundsUm,
   getPartCourtyardBoundsUm,
   mmToUm,
   registerDynamicFootprint,
-  snapUm,
+  resolveEffectiveOutline,
   syncBoardBaseHeaders
 } from '../shield';
 import {
@@ -35,6 +33,7 @@ import {
   mapLogicalPinsToFootprintPads,
   resolvePartPackageId
 } from './parts-registry';
+import { createPlacementArea, findCollisionFreeSpot, type PlacementBoxUm } from './shield-placement';
 
 export interface ShieldSyncInput {
   readonly board: BoardProfile;
@@ -56,21 +55,6 @@ export interface ShieldSyncResult {
   readonly summary: ShieldSyncSummary;
 }
 
-interface BoxUm {
-  readonly minX: IntUm;
-  readonly minY: IntUm;
-  readonly maxX: IntUm;
-  readonly maxY: IntUm;
-}
-
-function boxesOverlap(a: BoxUm, b: BoxUm, padUm = 600): boolean {
-  return !(
-    a.maxX + padUm <= b.minX ||
-    a.minX - padUm >= b.maxX ||
-    a.maxY + padUm <= b.minY ||
-    a.minY - padUm >= b.maxY
-  );
-}
 
 function resolveBoardPinNetId(bpId: string, board: BoardProfile): string {
   const caps = board.pins[bpId]?.caps || [];
@@ -161,41 +145,6 @@ function ensureSyncedModuleFootprint(
   });
 }
 
-function findCollisionFreeSpot(
-  outlineBounds: BoxUm,
-  fp: FootprintDef | undefined,
-  occupied: ReadonlyArray<BoxUm>,
-  keepOuts: ReadonlyArray<BoxUm>,
-  fallbackIdx: number
-): { readonly xUm: IntUm; readonly yUm: IntUm } {
-  const c = fp?.courtyardUm || { xUm: -3000, yUm: -2000, widthUm: 6000, heightUm: 4000 };
-  const margin = 3500;
-  const step = 2540;
-  const startX = snapUm(outlineBounds.minX + margin - c.xUm, step);
-  const endX = outlineBounds.maxX - margin - (c.xUm + c.widthUm);
-  const startY = snapUm(outlineBounds.minY + margin - c.yUm, step);
-  const endY = outlineBounds.maxY - margin - (c.yUm + c.heightUm);
-
-  for (let y = startY; y <= endY; y += step) {
-    for (let x = startX; x <= endX; x += step) {
-      const cand: BoxUm = {
-        minX: x + c.xUm,
-        minY: y + c.yUm,
-        maxX: x + c.xUm + c.widthUm,
-        maxY: y + c.yUm + c.heightUm
-      };
-      if (keepOuts.some((ko) => boxesOverlap(cand, ko, 400))) continue;
-      if (occupied.some((ob) => boxesOverlap(cand, ob, 600))) continue;
-      return { xUm: x, yUm: y };
-    }
-  }
-
-  // Fallback neatly offset near the board center
-  const cx = snapUm(Math.round((outlineBounds.minX + outlineBounds.maxX) / 2) + ((fallbackIdx % 4) - 1) * 5080, 1270);
-  const cy = snapUm(Math.round((outlineBounds.minY + outlineBounds.maxY) / 2) + Math.floor(fallbackIdx / 4) * 5080, 1270);
-  return { xUm: cx, yUm: cy };
-}
-
 const MECH_ROLES = new Set(['base-header', 'mounting-hole', 'standoff', 'jumper', 'testpoint']);
 function isMechanicalRole(part: PlacedShieldPart): boolean {
   return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && !part.patternInstanceId && Boolean(part.role && MECH_ROLES.has(part.role));
@@ -227,21 +176,22 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       ? syncBoardBaseHeaders(input.existingShield, board)
       : createShieldFromBoard(board);
 
-  const ob = getOutlineBoundsUm(baseDoc.outline.polygon);
-  const keepOuts: BoxUm[] = (board.mechanical?.keepOutZones || [])
-    .filter((z) => z.kind === 'copper' || z.kind === 'height')
+  const keepOuts: PlacementBoxUm[] = (board.mechanical?.keepOutZones || [])
+    .filter((z) => z.kind === 'copper' || z.kind === 'height' || z.kind === 'all')
     .map((z) => ({
       minX: mmToUm(z.xMm),
       minY: mmToUm(z.yMm),
       maxX: mmToUm(z.xMm + z.widthMm),
       maxY: mmToUm(z.yMm + z.heightMm)
     }));
+  // New parts land on the real board edge (notches, cutout windows and drawn Edge.Cuts included)
+  const placementArea = createPlacementArea(resolveEffectiveOutline(baseDoc).outline, keepOuts);
 
   const preservedMech = baseDoc.parts.filter(isMechanicalRole);
   const existingModules = baseDoc.parts.filter((p) => p.role === 'module-bridge');
   const existingDiscretes = baseDoc.parts.filter((p) => !isMechanicalRole(p) && p.role !== 'module-bridge');
 
-  const occupied: BoxUm[] = preservedMech.map((p) => getPartCourtyardBoundsUm(p, getFootprintDef(p.footprintId)));
+  const occupied: PlacementBoxUm[] = preservedMech.map((p) => getPartCourtyardBoundsUm(p, getFootprintDef(p.footprintId)));
   const nextParts: PlacedShieldPart[] = [...preservedMech];
   const matchedExistingIds = new Set<string>();
 
@@ -322,7 +272,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       nextParts.push(syncedPart);
       occupied.push(getPartCourtyardBoundsUm(syncedPart, fp));
     } else {
-      const spot = findCollisionFreeSpot(ob, fp, occupied, keepOuts, nextParts.length);
+      const spot = findCollisionFreeSpot(placementArea, fp, occupied, nextParts.length);
       const refDes = allocateNextRefDes({ ...baseDoc, parts: nextParts }, fp.refPrefix);
       const created: PlacedShieldPart = {
         id: `mod_${inst.instanceId}`,
@@ -389,7 +339,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
         nextParts.push(syncedPart);
         occupied.push(getPartCourtyardBoundsUm(syncedPart, fp));
       } else {
-        const spot = findCollisionFreeSpot(ob, fp, occupied, keepOuts, nextParts.length);
+        const spot = findCollisionFreeSpot(placementArea, fp, occupied, nextParts.length);
         const created: PlacedShieldPart = {
           id: cPart.id,
           refDes: cPart.refDes,

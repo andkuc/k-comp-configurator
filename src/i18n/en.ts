@@ -204,6 +204,7 @@ const locale: LocaleDefinition = {
     'mobile.parts': 'Parts',
     'mobile.wiring': 'Wiring',
     'mobile.code': 'Code',
+    'mobile.workspaces': 'Workspaces',
 
     'modal.close': 'Close',
     'info.whatItDoes': 'What does it do?',

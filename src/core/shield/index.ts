@@ -31,6 +31,7 @@ export * from './cli-parse';
 export * from './cli';
 export * from './spatial-grid';
 export * from './assembly-ir';
+export * from './shield-material';
 export * from './patterns/e24';
 export * from './patterns/defs';
 export * from './breadboard-bridge';
