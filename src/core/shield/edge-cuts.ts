@@ -10,6 +10,7 @@ import type {
   ShieldGraphicItem,
   ShieldOutlineMode
 } from '../../types';
+import { FROZEN_CUTOUT_ID_PREFIX, FROZEN_OUTER_OUTLINE_ID, isFrozenOutlineGraphicId } from '../shield-summary';
 import { flattenGraphicItem } from './graphics-geom';
 import { getHeaderFilletProtection, rebuildShieldOutlineFromRect } from './outline-editor';
 import { filletShieldOutline, polygonToContour, type OutlineContour } from './outline-fillet';
@@ -317,14 +318,6 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
   };
 }
 
-/** Synthetic Edge.Cuts graphics written by `convertOutlineToCustomEdgeCuts` (outer outline + frozen cutouts). */
-const EDGE_OUTER_ID = 'edge_outer_outline';
-const EDGE_AUTO_CUTOUT_PREFIX = 'edge_auto_cutout_';
-
-function isFrozenOutlineGraphic(g: ShieldGraphicItem): boolean {
-  return g.id === EDGE_OUTER_ID || g.id.startsWith(EDGE_AUTO_CUTOUT_PREFIX);
-}
-
 /** Graphics the custom-mode board outline (largest closed Edge.Cuts loop) is built from; empty in parametric mode. */
 function customOuterGraphicIds(doc: ShieldDocument): ReadonlySet<string> {
   if (doc.outline.mode !== 'custom-edge-cuts') return new Set();
@@ -340,7 +333,7 @@ function customOuterGraphicIds(doc: ShieldDocument): ReadonlySet<string> {
  */
 export function withoutCustomOutlineGraphics(doc: ShieldDocument): ShieldDocument {
   const outerIds = customOuterGraphicIds(doc);
-  const drop = (g: ShieldGraphicItem): boolean => isFrozenOutlineGraphic(g) || (g.layer === 'Edge.Cuts' && outerIds.has(g.id));
+  const drop = (g: ShieldGraphicItem): boolean => isFrozenOutlineGraphicId(g.id) || (g.layer === 'Edge.Cuts' && outerIds.has(g.id));
   if (!doc.graphics.some(drop)) return doc;
   return { ...doc, graphics: doc.graphics.filter((g) => !drop(g)) };
 }
@@ -366,14 +359,14 @@ function edgeCutsPolygon(id: string, poly: ReadonlyArray<PointUm>): ShieldGraphi
  */
 export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocument {
   if (doc.outline.mode === 'custom-edge-cuts') return doc;
-  const hasExistingOuter = doc.graphics.some((g) => g.layer === 'Edge.Cuts' && g.id === EDGE_OUTER_ID);
+  const hasExistingOuter = doc.graphics.some((g) => g.layer === 'Edge.Cuts' && g.id === FROZEN_OUTER_OUTLINE_ID);
   const frozen = filletShieldOutline(doc.outline, getHeaderFilletProtection(doc)).outline;
   // Stale frozen cutouts (e.g. from an imported file) are replaced, user-drawn Edge.Cuts stay untouched
-  const nextGraphics: ShieldGraphicItem[] = doc.graphics.filter((g) => !g.id.startsWith(EDGE_AUTO_CUTOUT_PREFIX));
-  if (!hasExistingOuter && frozen.polygon.length >= 3) nextGraphics.push(edgeCutsPolygon(EDGE_OUTER_ID, frozen.polygon));
+  const nextGraphics: ShieldGraphicItem[] = doc.graphics.filter((g) => !g.id.startsWith(FROZEN_CUTOUT_ID_PREFIX));
+  if (!hasExistingOuter && frozen.polygon.length >= 3) nextGraphics.push(edgeCutsPolygon(FROZEN_OUTER_OUTLINE_ID, frozen.polygon));
   frozen.cutouts
     .filter((c) => c.polygon.length >= 3)
-    .forEach((c, idx) => nextGraphics.push(edgeCutsPolygon(`${EDGE_AUTO_CUTOUT_PREFIX}${idx + 1}`, c.polygon)));
+    .forEach((c, idx) => nextGraphics.push(edgeCutsPolygon(`${FROZEN_CUTOUT_ID_PREFIX}${idx + 1}`, c.polygon)));
   return {
     ...doc,
     outline: { ...doc.outline, mode: 'custom-edge-cuts' },

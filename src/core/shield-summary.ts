@@ -4,14 +4,65 @@
 import {
   SHIELD_SCHEMA_ID,
   type BoardProfile,
+  type ShieldBoardOutline,
   type ShieldDocument,
   type ShieldLogicalSignal,
+  type ShieldOutlineMode,
+  type ShieldOutlineRectUm,
   type ShieldSilkscreenOptions,
   type ShieldSummary
 } from '../types';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Synthetic Edge.Cuts graphics written by `convertOutlineToCustomEdgeCuts` (outer outline + frozen cutouts). */
+export const FROZEN_OUTER_OUTLINE_ID = 'edge_outer_outline';
+export const FROZEN_CUTOUT_ID_PREFIX = 'edge_auto_cutout_';
+
+/** True for the synthetic custom-mode outline graphics; in parametric mode they are always stale (#111, #113). */
+export function isFrozenOutlineGraphicId(id: string): boolean {
+  return id === FROZEN_OUTER_OUTLINE_ID || id.startsWith(FROZEN_CUTOUT_ID_PREFIX);
+}
+
+function sanitizeOutlineMode(raw: unknown): ShieldOutlineMode | undefined {
+  return raw === 'parametric' || raw === 'custom-edge-cuts' ? raw : undefined;
+}
+
+function sanitizeOutlineRect(raw: unknown): ShieldOutlineRectUm | undefined {
+  if (!isRecord(raw)) return undefined;
+  const { minX, minY, maxX, maxY } = raw;
+  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  if (!finite(minX) || !finite(minY) || !finite(maxX) || !finite(maxY)) return undefined;
+  return { minX: Math.round(minX), minY: Math.round(minY), maxX: Math.round(maxX), maxY: Math.round(maxY) };
+}
+
+/**
+ * Optional outline fields (#113): the outline mode and the rectangle-outline settings of *Fit to Baseboard* /
+ * *Compact to Parts* (`baseRectUm`, ignored keep-out zones, auto-cutout flag). Invalid values are dropped.
+ */
+function sanitizeOutlineExtras(
+  raw: Record<string, unknown>
+): Pick<ShieldBoardOutline, 'mode' | 'baseRectUm' | 'ignoredCutoutZoneIds' | 'autoCutoutKeepOuts'> {
+  const mode = sanitizeOutlineMode(raw.mode);
+  const baseRectUm = sanitizeOutlineRect(raw.baseRectUm);
+  const ignored = Array.isArray(raw.ignoredCutoutZoneIds)
+    ? raw.ignoredCutoutZoneIds.filter((id): id is string => typeof id === 'string')
+    : undefined;
+  const auto = raw.autoCutoutKeepOuts;
+  return {
+    ...(mode ? { mode } : {}),
+    ...(baseRectUm ? { baseRectUm } : {}),
+    ...(ignored ? { ignoredCutoutZoneIds: ignored } : {}),
+    ...(typeof auto === 'boolean' ? { autoCutoutKeepOuts: auto } : {})
+  };
+}
+
+/** Outside custom mode the frozen outline loops would become user cutouts, so they are dropped on load (#113). */
+function withoutStaleFrozenGraphics(graphics: ShieldDocument['graphics'], mode: ShieldOutlineMode | undefined): ShieldDocument['graphics'] {
+  if (mode === 'custom-edge-cuts') return graphics;
+  return graphics.filter((g) => !(isRecord(g) && typeof g.id === 'string' && isFrozenOutlineGraphicId(g.id)));
 }
 
 const SILK_OPTION_KEYS = ['showNames', 'showValues', 'showPinLabels'] as const;
@@ -37,6 +88,8 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
   if (!isRecord(raw.rules) || !isRecord(raw.outline) || !Array.isArray(raw.outline.polygon)) return null;
   if (!Array.isArray(raw.parts) || !Array.isArray(raw.nets)) return null;
   const silkscreenOptions = sanitizeSilkscreenOptions(raw.silkscreenOptions);
+  const outlineExtras = sanitizeOutlineExtras(raw.outline);
+  const graphics = Array.isArray(raw.graphics) ? (raw.graphics as ShieldDocument['graphics']) : [];
   return {
     schema: SHIELD_SCHEMA_ID,
     boardId: raw.boardId,
@@ -50,7 +103,8 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
       thicknessUm: typeof raw.outline.thicknessUm === 'number' ? Math.round(raw.outline.thicknessUm) : 1600,
       cornerRadiusUm: typeof raw.outline.cornerRadiusUm === 'number' ? Math.round(raw.outline.cornerRadiusUm) : 1500,
       polygon: raw.outline.polygon as ShieldDocument['outline']['polygon'],
-      cutouts: Array.isArray(raw.outline.cutouts) ? (raw.outline.cutouts as ShieldDocument['outline']['cutouts']) : []
+      cutouts: Array.isArray(raw.outline.cutouts) ? (raw.outline.cutouts as ShieldDocument['outline']['cutouts']) : [],
+      ...outlineExtras
     },
     nets: raw.nets as ShieldDocument['nets'],
     parts: raw.parts as ShieldDocument['parts'],
@@ -58,7 +112,7 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
     traces: Array.isArray(raw.traces) ? (raw.traces as ShieldDocument['traces']) : [],
     vias: Array.isArray(raw.vias) ? (raw.vias as ShieldDocument['vias']) : [],
     zones: Array.isArray(raw.zones) ? (raw.zones as ShieldDocument['zones']) : [],
-    graphics: Array.isArray(raw.graphics) ? (raw.graphics as ShieldDocument['graphics']) : [],
+    graphics: withoutStaleFrozenGraphics(graphics, outlineExtras.mode),
     ...(silkscreenOptions ? { silkscreenOptions } : {})
   };
 }
