@@ -132,19 +132,19 @@ describe('#116 Shield module header stack', () => {
   });
 
   it('derives the module PCB height from the female socket for every mount style', () => {
-    const cases: Array<[string, number, number]> = [
-      // [module, PCB bottom in socket mode, PCB bottom soldered directly]
-      ['bmp280', 11.04, 2.54],
-      ['ld2450', 11.04, 2.54],
-      ['hc-sr04', 11.14, 2.64], // 90° header: 8.5 + 2.54 + 1.50 - (10 - 8.6)
-      ['rf433-rx', 11.24, 2.74], // 8.5 + 2.54 + 1.50 - (7 - 5.7)
-      ['rf433-tx', 11.24, 2.74], // 8.5 + 2.54 + 1.50 - (9.5 - 8.2)
-      ['potentiometer', 8.5, 0] // straight leads: carrier edge on the socket / the Shield
+    const cases: Array<[string, number, number, number]> = [
+      // [module, female socket, PCB bottom in socket mode, PCB bottom soldered directly]
+      ['bmp280', 8.5, 11.04, 2.54],
+      ['ld2450', 4.3, 6.3, 2.0], // 2.0 mm family (#117): Würth 4.3 mm socket + 2.0 mm SMD header insulator
+      ['hc-sr04', 8.5, 11.14, 2.64], // 90° header: 8.5 + 2.54 + 1.50 - (10 - 8.6)
+      ['rf433-rx', 8.5, 11.24, 2.74], // 8.5 + 2.54 + 1.50 - (7 - 5.7)
+      ['rf433-tx', 8.5, 11.24, 2.74], // 8.5 + 2.54 + 1.50 - (9.5 - 8.2)
+      ['potentiometer', 8.5, 8.5, 0] // straight leads: carrier edge on the socket / the Shield
     ];
-    for (const [id, sock, solder] of cases) {
+    for (const [id, socket, sock, solder] of cases) {
       const pm = physOf(id);
-      expect(pm.standoffHeightMm, `${id} keeps the 8.5 mm socket in the catalog`).toBe(8.5);
-      expect(moduleSocketHeightMm(pm, false)).toBe(8.5);
+      expect(pm.standoffHeightMm, `${id} keeps its socket height in the catalog`).toBe(socket);
+      expect(moduleSocketHeightMm(pm, false)).toBe(socket);
       expect(moduleSocketHeightMm(pm, true)).toBe(0);
       expect(modulePcbBottomMm(pm, false), `${id} socket`).toBeCloseTo(sock, 6);
       expect(modulePcbBottomMm(pm, true), `${id} direct solder`).toBeCloseTo(solder, 6);

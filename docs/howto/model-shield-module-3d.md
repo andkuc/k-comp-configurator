@@ -22,7 +22,7 @@ Measure a physical board (or check its mechanical drawing) using a **board-cente
 - **Outline:** `widthMm`, `heightMm`, `thicknessMm` (usually `1.6`), `pcbColorHex` (e.g. `#1d4ed8` blue, `#5b21b6` purple, `#0f172a` matte black, `#166534` green).
 - **All physical header pins (`pins[]`):**
   - Include **every physical through-hole pad** on the PCB — even non-wired or optional ones (`3V3`, `CSB`, `SDO`, `NC`) so the Shield footprint and 3D pin rows match the real board 1:1.
-  - Use exact `2.54 mm` pitch (multiples of `2.54 mm`, e.g. `-3.81, -1.27, +1.27, +3.81` for a centered 4-pin row; `-6.35, -3.81, -1.27, +1.27, +3.81, +6.35` for 6 pins).
+  - Use exact `2.54 mm` pitch (multiples of `2.54 mm`, e.g. `-3.81, -1.27, +1.27, +3.81` for a centered 4-pin row; `-6.35, -3.81, -1.27, +1.27, +3.81, +6.35` for 6 pins). A board with a `2.0 mm` header (HLK-LD2450) sets `"headerPitchMm": 2.0` (see the quick-reference below); the module validator rejects pins closer than the pitch.
   - Order pins in the **physical header order** (Pin 1 first with `"pin1": true`) — **Cable Breakout** automatically reuses this exact order so students can plug a straight 1:1 Dupont ribbon cable without crossing wires.
 - **Mounting holes (`mountingHoles[]`):** exact `(xMm, yMm)` centers and `drillMm` (`2.0` / `2.2` for M2, `2.5` for M2.5, `3.0` / `3.2` for M3). The 3D viewer extrudes real open holes through the PCB mesh at these coordinates.
 - **Key 3D top components (`topBodies3d[]`):** 3–8 lightweight boxes/cylinders (sensor can, main IC, LDO regulator, screw terminal, display bezel, SMD caps) in **micrometers (`µm`)** relative to the PCB center, with `zUm: 0` sitting flush on top of the module PCB.
@@ -128,8 +128,9 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 | `topBodies3d[]` (`shape: "box"`) | `µm` | `xUm`, `yUm` = **top-left corner** (`(centerMm - sizeMm/2) * 1000`); `zUm: 0` = PCB top surface |
 | `topBodies3d[]` (`shape: "cylinder"`) | `µm` | `xUm`, `yUm` = **cylinder center**; `diameterUm`, `heightUm`; `zUm: 0` = PCB top surface. Lying cylinders (`axis: "x"` / `"y"`): `heightUm` is the length, `zUm` the lowest point, and they rise by `diameterUm` |
 | `topBodies3d[]` `zUm < 0` | `µm` | Exception only for a part that wraps the carrier (WH148 rear cover behind its pertinax board); other rear-side parts are not modeled |
-| `standoffHeightMm` | `mm` | Height of the female socket strip on the Shield, `8.5`. The core derives the module PCB height from it (`modulePcbBottomMm` in `src/core/shield/module-footprint.ts`): flat = socket + `2.54 mm` male-header insulator = `11.04 mm`; `solder-on-shield` drops the socket, so the insulator sits on the Shield (`2.54 mm`) |
-| `maxHeightMm` | `mm` | `standoffHeightMm + 2.54 + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions); upright modules: PCB bottom edge (see below) `+ heightMm` |
+| `standoffHeightMm` | `mm` | Height of the female socket strip on the Shield, `8.5` (`4.3` for a `2.0 mm` header). The core derives the module PCB height from it (`modulePcbBottomMm` in `src/core/shield/module-footprint.ts`): flat = socket + male-header insulator = `11.04 mm` (`2.0 mm`: `4.3 + 2.0 = 6.3 mm`); `solder-on-shield` drops the socket, so the insulator sits on the Shield (`2.54 mm`; `2.0 mm`) |
+| `headerPitchMm` | `mm` | Optional, flat modules only: `2.54` (default) or `2.0`. Selects the header family in `src/core/shield/pin-headers.ts` for socket, insulator and pin size and heights: `2.54` = BKL 10120921 header on the `8.5 mm` socket; `2.0` = Würth 62000821821 socket (`4.3 mm` high, `2.0 mm` per position) and the SMD male header of the HLK-LD2450 manual (insulator `2.0`, mating end `4.0`, pin `0.5 mm` square, no lead or solder fillet on the module top). It also sets the Shield pads (`HeaderSeries.pad`): `2.54` = `1.75 mm` copper / `Ø1.0 mm` drill, `2.0` = `Ø1.50 mm` / `Ø0.90 mm` (Würth hole), so neighbouring pads keep the `0.45 mm` Lab-CNC clearance (`0.50 mm` at `2.0 mm`); a pin's `drillMm` overrides the drill. The `lab-cnc-mill` annular ring (`0.45 mm`) is a via rule and does not apply to these pads (`#118`) |
+| `maxHeightMm` | `mm` | `standoffHeightMm + insulator (2.54 / 2.0) + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions); upright modules: PCB bottom edge (see below) `+ heightMm` |
 | `mountStyle` | — | Optional. `"flat"` (default, straight header) or `"upright"` (PCB stands on a 90° bent header, see below) |
 | `uprightLeads` | — | Optional, upright modules only. `"right-angle"` (default, 90° pin header) or `"straight"` (straight leads in the PCB mid-plane, e.g. the bare WH148 pot) |
 
@@ -142,7 +143,7 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 > - Optical sensor with flat emitter/receiver window bodies: `catalog/modules/vl53l1x/`, `catalog/modules/max30102/`
 > - Dual-header board (MCU + load-cell header inset between 4 corner holes), DIGITAL module forced to `socket-on-shield`: `catalog/modules/hx711/`
 > - Upright module on a 90° bent header (`mountStyle: "upright"`): `catalog/modules/hc-sr04/`; off-center header incl. an unwired duplicate pin (`role: "nc"`) and a lying coil (`cylinder` with `axis: "x"`): `catalog/modules/rf433-rx/`
-> - Non-2.54 mm header (2×4 at 2.0 mm pitch, 4 NC pins) and a 45°-rotated IC modeled as a 4-sided cylinder (`"sides": 4`, `diameterUm` = diagonal): `catalog/modules/ld2450/`
+> - Non-2.54 mm header (rear SMD 2×4 at 2.0 mm pitch, 4 NC pins, `"headerPitchMm": 2.0` on a `4.3 mm` socket) and a 45°-rotated IC modeled as a 4-sided cylinder (`"sides": 4`, `diameterUm` = diagonal): `catalog/modules/ld2450/`
 > - LED lying over the PCB edge (3D body outside the outline, drawn above the crop in the card): `catalog/modules/ir-tx/`; unconnected middle header pin: `catalog/modules/buzzer-passive/`
 > - Bare component without a breakout PCB (WH148 16 mm pot): pertinax track board as carrier, standing upright on its straight solder lugs (`"uprightLeads": "straight"`), hex nut (`"sides": 6`), rear cover via a negative `zUm`: `catalog/modules/potentiometer/`
 
@@ -188,5 +189,5 @@ Finally, do a quick 30-second visual sanity check in the browser (`npm run dev`)
 2. **Shield 2D:** Verify all physical pads + mounting hole rings + pin names match the real PCB.
 3. **Shield 3D:**
    - **Sockel (`socket-on-shield`):** Through-hole gold pins + solder fillets pierce the exact center of every SVG pad; mounting holes are punched cleanly; `topBodies3d` sit directly over their SVG silkscreen footprints.
-   - **Direkt verlötet (`solder-on-shield`):** Module drops cleanly onto the low-profile `2.54 mm` header spacer.
+   - **Direkt verlötet (`solder-on-shield`):** Module drops cleanly onto the low-profile header spacer (`2.54 mm`; `2.0 mm` for `headerPitchMm: 2.0`).
    - **Kabel (`cable-breakout`):** Centered `1×N` header with plugged Dupont connector and color-coded jumper wires in physical pin order.

@@ -30,6 +30,7 @@ import {
   makeDefaultStandoffParams,
   METRIC_THREAD_SIZES,
   modulePcbBottomMm,
+  moduleSocketHeightMm,
   pointInBoardUm,
   rebuildShieldOutlineFromRect,
   runShieldErc
@@ -366,9 +367,10 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       expect(totalInstances(grpSolder)).toBeGreaterThanOrEqual(tc.expectedPads * 2);
       const sockBox = new THREE.Box3().setFromObject(grpSock);
       const solderBox = new THREE.Box3().setFromObject(grpSolder);
-      expect(sockBox.max.y).toBeGreaterThan(23.5);
-      // Direct solder lowers every mount style by exactly the 8.5 mm female socket
-      expect(sockBox.max.y - solderBox.max.y, `${tc.id} socket vs direct solder`).toBeCloseTo(8.5, 4);
+      // The module stands on its socket stack (PCB at 11.04 mm on 2.54 mm headers, 6.3 mm on the 2.0 mm LD2450 header)
+      expect(sockBox.max.y, `${tc.id} module above its socket stack`).toBeGreaterThan(12.6 + modulePcbBottomMm(pm, false) + 1);
+      // Direct solder lowers every mount style by exactly the female socket (8.5 mm; 4.3 mm for the 2.0 mm family)
+      expect(sockBox.max.y - solderBox.max.y, `${tc.id} socket vs direct solder`).toBeCloseTo(moduleSocketHeightMm(pm, false), 4);
     }
   });
 

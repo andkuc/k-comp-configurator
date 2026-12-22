@@ -472,3 +472,265 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     expect(moved.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
   });
 });
+
+/** One element of the page as the cascade sees it: simple selectors of the element and of all its ancestors. */
+interface CssElement {
+  subject: Set<string>;
+  ancestors: Set<string>;
+}
+/** `#id`, `.class`, `[attr]`, `:pseudo`, `tag` and `*` of one compound selector. */
+const simples = (compound: string): string[] =>
+  compound.match(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|::?[\w-]+(?:\([^)]*\))?|^[a-z][\w-]*|\*/gi) ?? [];
+/** `'html body[data-workspace="device"] div.dev-workspace-shell'`: compounds from the root down to the element. */
+const element = (chain: string): CssElement => {
+  const parts = chain.trim().split(/\s+/);
+  return { subject: new Set(simples(parts.pop() ?? '')), ancestors: new Set(parts.flatMap(simples)) };
+};
+/** Combinators are ignored (descendant ≈ child); state pseudo-classes never match, like `targets()` above. */
+const matchesElement = (selector: string, el: CssElement): boolean => {
+  const compounds = selector.trim().split(/\s*[>+~]\s*|\s+/).filter(Boolean);
+  const subject = compounds.pop() ?? '';
+  const within = (compound: string, pool: Set<string>): boolean => {
+    const parts = simples(compound);
+    return parts.length > 0 && parts.every((p) => p === '*' || (!p.startsWith(':') && pool.has(p)));
+  };
+  return within(subject, el.subject) && compounds.every((c) => within(c, el.ancestors));
+};
+/** Media blocks in src/styles only test widths, the pointer, print and reduced motion (default: no preference). */
+const mediaAppliesAt = (prelude: string, width: number, coarse: boolean): boolean =>
+  !/print|prefers-/.test(prelude) &&
+  (coarse || !/pointer:\s*coarse/.test(prelude)) &&
+  (!coarse || !/pointer:\s*fine/.test(prelude)) &&
+  [...prelude.matchAll(/max-width:\s*(\d+)px/g)].every((m) => width <= Number(m[1])) &&
+  [...prelude.matchAll(/min-width:\s*(\d+)px/g)].every((m) => width >= Number(m[1]));
+const SHORTHANDS: Record<string, string[]> = {
+  overflow: ['overflow-x', 'overflow-y'],
+  flex: ['flex-grow', 'flex-shrink', 'flex-basis'],
+  inset: ['top', 'right', 'bottom', 'left'],
+  border: ['border-width', 'border-style', 'border-color']
+};
+let parsedCascade: CssRule[] | null = null;
+/** The value that wins `prop` for `el` at a viewport `width` (specificity, then source order), or null. */
+function valueAt(el: CssElement, prop: string, width: number, { coarse = false } = {}): string | null {
+  parsedCascade ??= cascade();
+  let best: { value: string; spec: [number, number, number] } | null = null;
+  for (const rule of parsedCascade) {
+    if (!rule.media.every((m) => mediaAppliesAt(m, width, coarse))) continue;
+    const decl = declarations(rule);
+    const hit = Object.keys(decl).filter((p) => p === prop || SHORTHANDS[p]?.includes(prop)).pop();
+    if (!hit) continue;
+    for (const selector of selectors(rule).filter((s) => matchesElement(s, el))) {
+      const spec = specificity(selector);
+      // Rules come in cascade order, so an equally specific later rule wins.
+      if (!best || beats(spec, best.spec) >= 0) best = { value: decl[hit], spec };
+    }
+  }
+  return best?.value ?? null;
+}
+
+describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', () => {
+  const ROOT = 'html body[data-workspace="device"] section#workspaceStage.workspace-stage';
+  const STAGE = element(ROOT);
+  const SHELL = element(`${ROOT} div.dev-workspace-shell`);
+  const GRID = element(`${ROOT} div.dev-workspace-shell div#devBodyGrid.dev-body-grid.mode-split`);
+  const IN_GRID = `${ROOT} div.dev-workspace-shell div#devBodyGrid.dev-body-grid.mode-split`;
+  const MONITOR = element(`${IN_GRID} div.dev-monitor-card`);
+  const PLOTTER = element(`${IN_GRID} div#devPlotterPane.dev-plotter-card`);
+  const LOG_WRAP = element(`${IN_GRID} div.dev-monitor-card div.dev-log-wrap`);
+  const PLOT_WRAP = element(`${IN_GRID} div#devPlotterPane.dev-plotter-card div.dev-plotter-canvas-wrap`);
+  const PLOT_LEFT = `${IN_GRID} div#devPlotterPane.dev-plotter-card div.dev-plotter-subbar div.dev-plotter-subbar-left`;
+  const PLOT_MODE = element(`${PLOT_LEFT} div.dev-plot-mode-switch button.dev-pmode-btn`);
+  const TIMEBASE = element(`${PLOT_LEFT} select#devPlotTimebaseSel.dev-select.dev-select-sm`);
+  const SEND_FORM = `${IN_GRID} div.dev-monitor-card form#devSendForm.dev-send-bar`;
+  const LINE_ENDING = element(`${SEND_FORM} select#devLineEndingSelect.dev-select`);
+  const SEND_INPUT = element(`${SEND_FORM} input#devSendInput.dev-send-input`);
+  const TOUCH = { coarse: true };
+  const MIN_INPUT_FONT = 'max(16px, var(--fs-md))';
+  /** The §1 matrix up to the compact Device breakpoint: phones, tablet portrait, both threshold sides, 961–1020. */
+  const COMPACT = [360, 390, 412, 768, 844, 960, 961, 1020];
+  const DESKTOP = [1021, 1024, 1440];
+
+  it('lets the stage scroll and the shell grow with its content while still filling the stage', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(STAGE, 'overflow-y', w), `${w}px`).toBe('auto');
+      // A stretched flex item is exactly as tall as the stage; flex-start lets min-height: 100% grow with the content.
+      expect(valueAt(STAGE, 'align-items', w), `${w}px`).toBe('flex-start');
+      expect(valueAt(SHELL, 'height', w), `${w}px`).toBe('auto');
+      expect(valueAt(SHELL, 'min-height', w), `${w}px`).toBe('100%');
+    }
+  });
+
+  it('sizes the stacked split rows from their panes: no fixed row minimums, the panes keep a min-height', () => {
+    for (const w of COMPACT) {
+      const rows = valueAt(GRID, 'grid-template-rows', w);
+      // auto, not 1fr: in the content-sized grid 1fr makes both rows as tall as the taller pane, which pushed the
+      // monitor's send bar below the fold at 360 × 640 once the plotter sub-bar wrapped.
+      expect(rows, `${w}px`).toBe('auto auto');
+      expect(rows, `${w}px`).not.toMatch(/\dpx|fr/);
+      expect(valueAt(GRID, 'grid-template-columns', w), `${w}px`).toBe('1fr');
+      // The former row minimums (220 / 240 px) moved onto the panes.
+      expect(valueAt(MONITOR, 'min-height', w), `${w}px`).toBe('220px');
+      expect(valueAt(PLOTTER, 'min-height', w), `${w}px`).toBe('240px');
+    }
+  });
+
+  it('never lets the log lines or the plotter bitmap (clientHeight × dpr) size a pane', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(LOG_WRAP, 'contain', w), `${w}px`).toBe('size');
+      expect(valueAt(PLOT_WRAP, 'contain', w), `${w}px`).toBe('size');
+      // The plotter keeps its canvas floor, so the content-sized row always holds a usable chart.
+      expect(valueAt(PLOT_WRAP, 'min-height', w), `${w}px`).toBe('220px');
+    }
+  });
+
+  it('gives the controls the scrolling stage makes reachable touch sizes ahead of #87 (coarse pointers only)', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(PLOT_MODE, 'height', w, TOUCH), `${w}px`).toBe('24px');
+      for (const input of [LINE_ENDING, TIMEBASE, SEND_INPUT]) {
+        expect(valueAt(input, 'font-size', w, TOUCH), `${w}px`).toBe(MIN_INPUT_FONT);
+      }
+      // Mouse layouts keep their sizes.
+      expect(valueAt(PLOT_MODE, 'height', w), `${w}px`).toBe('20px');
+      expect(valueAt(LINE_ENDING, 'font-size', w), `${w}px`).toBe('var(--fs-sm)');
+      expect(valueAt(TIMEBASE, 'font-size', w), `${w}px`).toBe('var(--fs-xs)');
+      expect(valueAt(SEND_INPUT, 'font-size', w), `${w}px`).toBe('var(--fs-md)');
+    }
+  });
+
+  it('leaves the desktop layout ≥ 1021 px unchanged', () => {
+    for (const w of DESKTOP) {
+      // Also on touch tablets in landscape: the #87 sizes come with that ticket.
+      expect(valueAt(PLOT_MODE, 'height', w, TOUCH), `${w}px`).toBe('20px');
+      expect(valueAt(SEND_INPUT, 'font-size', w, TOUCH), `${w}px`).toBe('var(--fs-md)');
+      expect(valueAt(STAGE, 'overflow-y', w), `${w}px`).toBe('hidden');
+      expect(valueAt(STAGE, 'align-items', w), `${w}px`).toBe('stretch');
+      expect(valueAt(SHELL, 'height', w), `${w}px`).toBe('100%');
+      expect(valueAt(SHELL, 'min-height', w), `${w}px`).toBe('0');
+      expect(valueAt(GRID, 'grid-template-columns', w), `${w}px`).toBe('minmax(320px, 1fr) minmax(360px, 1.15fr)');
+      expect(valueAt(GRID, 'grid-template-rows', w), `${w}px`).toBeNull();
+      expect(valueAt(MONITOR, 'min-height', w), `${w}px`).toBe('0');
+      expect(valueAt(PLOTTER, 'min-height', w), `${w}px`).toBe('0');
+      expect(valueAt(LOG_WRAP, 'contain', w), `${w}px`).toBeNull();
+      expect(valueAt(PLOT_WRAP, 'contain', w), `${w}px`).toBeNull();
+    }
+  });
+});
+
+describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
+  const ROOT = 'html body[data-workspace="shield"] section#workspaceStage.workspace-stage';
+  const SHELL_PATH = `${ROOT} div.shield-ws-shell`;
+  const STAGE = element(ROOT);
+  const SHELL = element(SHELL_PATH);
+  const BODY = element(`${SHELL_PATH} div.shield-body`);
+  const BODY_COLLAPSED = element(`${SHELL_PATH} div.shield-body.is-bom-collapsed`);
+  const RAIL_SLOT = element(`${SHELL_PATH} div.shield-body div.shield-rail-slot[data-shield-rail-slot]`);
+  const STEPPER = element(`${SHELL_PATH} div.shield-header-bar div[data-shield-header-slot] div.shield-header-top nav.shield-stepper`);
+  const WRAP_PATH = `${SHELL_PATH} div.shield-body div.shield-canvas-wrap.has-cli-open`;
+  const CANVAS_WRAP = element(WRAP_PATH);
+  const HUD_LAYER = element(`${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot]`);
+  const HUD = element(`${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud`);
+  const CLI_SLOT = element(`${WRAP_PATH} div[data-shield-cli-slot]`);
+  const STATUS_SLOT = element(`${WRAP_PATH} div[data-shield-status-slot]`);
+  const HUD_BTN = `${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud button.shield-hud-btn`;
+  const ZOOM_IN = element(`${HUD_BTN}[data-act="zoom-in"]`);
+  const FIT = element(`${HUD_BTN}[data-act="fit"]`);
+  const CLI_ROW = `${WRAP_PATH} div[data-shield-cli-slot] div.shield-cli-bar[data-shield-cli-bar] div.shield-cli-row`;
+  const CLI_INPUT = element(`${CLI_ROW} input.shield-cli-input[data-shield-cli-input]`);
+  const CLI_AUTOTYPE = element(`${CLI_ROW} button.btn.btn-xs.shield-cli-autotype[data-shield-cli-autotype]`);
+  const CLI_CLOSE = element(`${CLI_ROW} button.btn.btn-xs.shield-cli-close[data-shield-cli-close]`);
+  const STATUS_BTN = element(`${WRAP_PATH} div[data-shield-status-slot] div.shield-status-hud div.shield-status-left button.shield-status-btn`);
+  const TOUCH = { coarse: true };
+  /** Phones (portrait and 844×390 landscape), tablet portrait and the breakpoint itself. */
+  const COMPACT = [360, 390, 412, 768, 844, 860];
+  const WIDER = [861, 960, 961, 1024, 1440];
+
+  it('uses minmax(0, 1fr) and a shrinkable rail slot, so the body is never wider than the stage (grid blowout)', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(BODY, 'grid-template-columns', w), `${w}px`).toBe('minmax(0, 1fr)');
+      expect(valueAt(BODY_COLLAPSED, 'grid-template-columns', w), `${w}px`).toBe('minmax(0, 1fr)');
+      expect(valueAt(RAIL_SLOT, 'min-width', w), `${w}px`).toBe('0');
+    }
+  });
+
+  it('wraps the phase stepper so DE/SQ labels stay inside the viewport', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(STEPPER, 'flex-wrap', w), `${w}px`).toBe('wrap');
+      expect(valueAt(STEPPER, 'max-width', w), `${w}px`).toBe('100%');
+    }
+  });
+
+  it('scrolls the stretched shell, keeps the canvas row ≥ 320 px and caps palette and inspector rows', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(SHELL, 'overflow-y', w), `${w}px`).toBe('auto');
+      expect(valueAt(SHELL, 'overflow-x', w), `${w}px`).toBe('hidden');
+      expect(valueAt(BODY, 'flex-shrink', w), `${w}px`).toBe('0');
+      expect(valueAt(BODY_COLLAPSED, 'flex-shrink', w), `${w}px`).toBe('0');
+      // Rows: rail · palette · canvas · inspector; without the palette the canvas moves up to row 2.
+      expect(valueAt(BODY, 'grid-template-rows', w), `${w}px`).toBe('auto fit-content(160px) minmax(320px, 1fr) fit-content(160px)');
+      expect(valueAt(BODY_COLLAPSED, 'grid-template-rows', w), `${w}px`).toBe('auto minmax(320px, 1fr) fit-content(160px)');
+      // The 2D/3D canvases size their bitmaps from clientHeight × dpr: their wrap must never size its row.
+      expect(valueAt(CANVAS_WRAP, 'contain', w), `${w}px`).toBe('size');
+    }
+  });
+
+  it('turns the floating HUD into an in-flow strip between canvas and the CLI / status bars', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(HUD_LAYER, 'display', w), `${w}px`).toBe('contents');
+      expect(valueAt(HUD, 'position', w), `${w}px`).toBe('static');
+      expect(valueAt(HUD, 'flex-wrap', w), `${w}px`).toBe('wrap');
+      expect(valueAt(HUD, 'box-shadow', w), `${w}px`).toBe('none');
+      const hudOrder = Number(valueAt(HUD, 'order', w));
+      expect(Number(valueAt(CLI_SLOT, 'order', w)), `${w}px`).toBeGreaterThan(hudOrder);
+      expect(Number(valueAt(STATUS_SLOT, 'order', w)), `${w}px`).toBeGreaterThan(hudOrder);
+    }
+  });
+
+  it('gives the HUD, CLI and status controls the scrolling shell makes reachable touch sizes ahead of #87 (coarse pointers only)', () => {
+    for (const w of COMPACT) {
+      expect(valueAt(ZOOM_IN, 'min-width', w, TOUCH), `${w}px`).toBe('24px');
+      // The whole HUD strip: DE/SQ labels wrap it into two rows, where 23 px buttons lose their spacing allowance.
+      for (const btn of [ZOOM_IN, FIT]) expect(valueAt(btn, 'height', w, TOUCH), `${w}px`).toBe('24px');
+      expect(valueAt(CLI_INPUT, 'font-size', w, TOUCH), `${w}px`).toBe('max(16px, var(--fs-md))');
+      for (const btn of [CLI_AUTOTYPE, CLI_CLOSE]) {
+        expect(valueAt(btn, 'min-width', w, TOUCH), `${w}px`).toBe('24px');
+        expect(valueAt(btn, 'min-height', w, TOUCH), `${w}px`).toBe('24px');
+      }
+      expect(valueAt(STATUS_BTN, 'height', w, TOUCH), `${w}px`).toBe('24px');
+      // Mouse layouts keep their sizes.
+      expect(valueAt(FIT, 'height', w), `${w}px`).toBe('23px');
+      expect(valueAt(CLI_INPUT, 'font-size', w), `${w}px`).toBe('var(--fs-xs)');
+      expect(valueAt(CLI_CLOSE, 'min-width', w), `${w}px`).toBe('22px');
+      expect(valueAt(STATUS_BTN, 'height', w), `${w}px`).toBe('21px');
+    }
+    for (const w of WIDER) {
+      // Also on touch tablets above 860 px: the #87 sizes come with that ticket.
+      expect(valueAt(FIT, 'height', w, TOUCH), `${w}px`).toBe('23px');
+      expect(valueAt(CLI_INPUT, 'font-size', w, TOUCH), `${w}px`).toBe('var(--fs-xs)');
+      expect(valueAt(STATUS_BTN, 'height', w, TOUCH), `${w}px`).toBe('21px');
+    }
+  });
+
+  it('keeps the stage contract that shield-cli-v3 asserts (overflow hidden, align-items stretch) at every width', () => {
+    for (const w of [...COMPACT, ...WIDER]) {
+      expect(valueAt(STAGE, 'overflow-y', w), `${w}px`).toBe('hidden');
+      expect(valueAt(STAGE, 'align-items', w), `${w}px`).toBe('stretch');
+    }
+  });
+
+  it('leaves the layouts above 860 px unchanged', () => {
+    for (const w of WIDER) {
+      const wide = w > 1080;
+      expect(valueAt(BODY, 'grid-template-columns', w), `${w}px`).toBe(
+        wide ? '44px 218px minmax(320px, 1fr) 244px' : '42px 192px minmax(280px, 1fr) 216px'
+      );
+      expect(valueAt(BODY, 'grid-template-rows', w), `${w}px`).toBeNull();
+      expect(valueAt(BODY, 'flex-shrink', w), `${w}px`).toBe('1 1 auto');
+      expect(valueAt(RAIL_SLOT, 'min-width', w), `${w}px`).toBeNull();
+      expect(valueAt(SHELL, 'overflow-y', w), `${w}px`).toBeNull();
+      expect(valueAt(STEPPER, 'flex-wrap', w), `${w}px`).toBeNull();
+      expect(valueAt(CANVAS_WRAP, 'contain', w), `${w}px`).toBeNull();
+      expect(valueAt(HUD_LAYER, 'display', w), `${w}px`).toBeNull();
+      expect(valueAt(HUD, 'position', w), `${w}px`).toBe('absolute');
+    }
+  });
+});

@@ -125,21 +125,31 @@ export interface ModulePhysicalHoleSpec {
   readonly drillMm: number;
 }
 
+/** Pitch of a breakout module's header family (mm): 2.54 (default) or 2.0 (e.g. the HLK-LD2450). */
+export type ModuleHeaderPitchMm = 2.54 | 2;
+
 export interface ModulePhysicalGeometrySpec {
   readonly widthMm: number;
   readonly heightMm: number;
   readonly thicknessMm: number;
   /**
    * Envelope height above the Shield top in socket mode (2.5D stack-up & Z-collisions). Flat: PCB bottom
-   * (`standoffHeightMm` + 2.54 mm male-header insulator) + `thicknessMm` + tallest top body; upright: PCB bottom edge
-   * (see `mountStyle`) + `heightMm`.
+   * (`standoffHeightMm` + male-header insulator of the `headerPitchMm` family, 2.54 / 2.0 mm) + `thicknessMm` + tallest
+   * top body; upright: PCB bottom edge (see `mountStyle`) + `heightMm`.
    */
   readonly maxHeightMm: number;
   /**
-   * Height of the female socket strip on the Shield (default 8.5 mm). The core derives the module PCB height from it
-   * (`modulePcbBottomMm`): flat = socket + 2.54 mm male-header insulator (11.04 mm); `solder-on-shield` drops the socket (0 mm).
+   * Height of the female socket strip on the Shield (default from `headerPitchMm`: 8.5 mm at 2.54 mm, 4.3 mm at 2.0 mm).
+   * The core derives the module PCB height from it (`modulePcbBottomMm`): flat = socket + male-header insulator
+   * (2.54 mm: 8.5 + 2.54 = 11.04 mm; 2.0 mm: 4.3 + 2.0 = 6.3 mm); `solder-on-shield` drops the socket (0 mm).
    */
   readonly standoffHeightMm?: number;
+  /**
+   * Pitch of the module's header and of the matching Shield socket (default 2.54). 2.0 selects the 2.0 mm parts
+   * (`HEADER_SERIES_2_00`: Würth 62000821821 socket, SMD male header from the HLK-LD2450 manual) for socket, insulator
+   * and pin size and heights; flat modules only. No two `pins` may sit closer than this pitch (module validator).
+   */
+  readonly headerPitchMm?: ModuleHeaderPitchMm;
   /** Soldermask color of the breakout PCB (e.g. '#581c87' for GY-BMI160). */
   readonly pcbColorHex?: string;
   /** Optional crop rectangle in module.svg viewBox coordinates mapping the exact PCB edges for 3D texture projection. */

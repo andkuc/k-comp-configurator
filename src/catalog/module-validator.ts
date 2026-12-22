@@ -26,6 +26,28 @@ function isNonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.trim().length > 0;
 }
 
+/**
+ * `physicalMm.headerPitchMm` (2.54 default | 2.0, flat modules only): no two physical pins may sit closer than the
+ * pitch, otherwise the socket and insulator bodies of neighbouring pads overlap in the Shield 3D view.
+ */
+function validateHeaderPitch(pm: Record<string, unknown>): string[] {
+  const pitch = pm.headerPitchMm ?? 2.54;
+  if (pitch !== 2.54 && pitch !== 2) return ['shieldBridge.physicalMm.headerPitchMm: must be 2.54 | 2.0'];
+  if (pitch === 2 && pm.mountStyle === 'upright') return ['shieldBridge.physicalMm.headerPitchMm: 2.0 mm only for flat modules'];
+  const pins = (Array.isArray(pm.pins) ? pm.pins : []).filter(
+    (p): p is { id?: unknown; xMm: number; yMm: number } => isRecord(p) && typeof p.xMm === 'number' && typeof p.yMm === 'number'
+  );
+  for (let i = 0; i < pins.length; i++) {
+    for (let j = i + 1; j < pins.length; j++) {
+      const d = Math.hypot(pins[i].xMm - pins[j].xMm, pins[i].yMm - pins[j].yMm);
+      if (d < pitch - 0.01) {
+        return [`shieldBridge.physicalMm.pins: ${String(pins[i].id)} and ${String(pins[j].id)} are ${d.toFixed(2)} mm apart, closer than the ${pitch} mm header pitch (set headerPitchMm)`];
+      }
+    }
+  }
+  return [];
+}
+
 export function validateModuleJson(input: unknown, expectedId?: string): ModuleValidationResult {
   const errors: string[] = [];
   if (!isRecord(input)) {
@@ -150,6 +172,7 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
             errors.push('shieldBridge.physicalMm.uprightLeads: only valid with mountStyle upright');
           }
         }
+        if (isRecord(pm)) errors.push(...validateHeaderPitch(pm));
       }
     }
   }

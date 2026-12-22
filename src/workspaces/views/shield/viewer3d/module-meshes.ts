@@ -7,6 +7,7 @@ import {
   MALE_PIN_HEADER_MM,
   computeUprightModuleLayout,
   isUprightModule,
+  moduleHeaderSeries,
   modulePcbBottomMm,
   uprightBodyToFootprintFrame
 } from '../../../../core/shield';
@@ -277,10 +278,11 @@ function buildUprightModule3D(
 
 /**
  * Builds a physically accurate 3D plugged-in breakout module (e.g. GY-BMI160) on the Shield PCB:
- * 1) Female 2.54 mm socket strips + male header (insulator under the module PCB, datasheet pin) under every physical
- *    pad, or the header soldered straight into the Shield (`flatModuleHeaderParts`, instanced),
+ * 1) Female socket strips + male header (insulator under the module PCB, datasheet pin) of the module's header family
+ *    (`moduleHeaderSeries`: 2.54 mm, or 2.0 mm for the HLK-LD2450) under every physical pad, or the header soldered
+ *    straight into the Shield (`flatModuleHeaderParts`, instanced),
  * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture at the derived height
- *    (`modulePcbBottomMm`: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder),
+ *    (`modulePcbBottomMm`: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder; 2.0 mm family 6.3 / 2.0 mm),
  * 3) Lightweight 3D SMD bodies (QFN/LGA IC, LDO regulator, SMD passives) on top of the module PCB.
  */
 export function buildSyncedModule3D(
@@ -339,7 +341,8 @@ export function buildSyncedModule3D(
 
   // 1. Socket strip + male header with insulator, or the header soldered straight into the Shield
   const pcbBottomMm = modulePcbBottomMm(phys, isDirectSolder);
-  addHeaderParts(group, flatModuleHeaderParts(bodyId, padCentersMm(fp), pcbBottomMm, thickMm, shieldThickMm, isDirectSolder));
+  const series = moduleHeaderSeries(phys);
+  addHeaderParts(group, flatModuleHeaderParts(bodyId, padCentersMm(fp), pcbBottomMm, thickMm, shieldThickMm, isDirectSolder, series));
 
   // 2. Extruded breakout PCB with real mounting holes & planar UV mapping for module.svg texture
   const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);

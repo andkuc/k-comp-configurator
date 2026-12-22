@@ -866,10 +866,46 @@ html[data-theme="light"] .dev-plotter-canvas-wrap {
   background: #ffffff;
 }
 
+/* #85 (MF-06): at ≤ 1020 px the Device stage scrolls instead of clipping. The shell grows with its content and
+   still fills the stage; each stacked split row is as tall as its pane (auto, not 1fr: in the content-sized grid
+   1fr would make the monitor as tall as the wrapped plotter and push the send bar below the fold), the panes keep
+   the former row minimums as min-height, and spare stage height is shared out by the default stretch. The log and
+   the plotter canvas never size their pane: the log can hold any number of lines, and the plotter sets its bitmap
+   from the wrap (clientHeight × dpr), which would feed back. */
 @media (max-width: 1020px) {
+  body[data-workspace="device"] .workspace-stage {
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+  .dev-workspace-shell {
+    height: auto;
+    min-height: 100%;
+  }
   .dev-body-grid.mode-split {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(220px, 1fr) minmax(240px, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .dev-monitor-card {
+    min-height: 220px;
+  }
+  .dev-plotter-card {
+    min-height: 240px;
+  }
+  .dev-log-wrap,
+  .dev-plotter-canvas-wrap {
+    contain: size;
+  }
+}
+/* #85, ahead of #87 for the controls the scrolling stage makes reachable: on touch screens 24 px tap targets and
+   at least 16 px text in form controls (smaller text makes iOS zoom in on focus). Mouse layouts are unchanged. */
+@media (max-width: 1020px) and (pointer: coarse) {
+  .dev-plot-mode-switch .dev-pmode-btn {
+    height: 24px;
+  }
+  #devLineEndingSelect,
+  #devPlotTimebaseSel,
+  #devSendInput {
+    font-size: max(16px, var(--fs-md));
   }
 }
 
@@ -3184,11 +3220,56 @@ html[data-theme="light"] .shield-part-btn.active {
     max-width: 210px;
   }
 }
+/* #85 (MF-07): ≤ 860 px stacks the panels in one column that is never wider than the stage: minmax(0, 1fr) and
+   the rail slot's min-width: 0 stop the min-content blowout of the horizontal tool rail (631 px on phones); the rail
+   scrolls sideways and the phase stepper wraps (DE/SQ).
+   Height: the stage keeps overflow: hidden and align-items: stretch, so the stretched shell scrolls itself and the
+   body keeps its height instead of squeezing the canvas row below 320 px. Palette and inspector rows stop at
+   160 px (their lists scroll inside, as on tablets so far). The canvas wrap never sizes its row: the 2D/3D canvases
+   set their bitmaps from clientHeight × dpr, which would feed back.
+   HUD: the floating HUD sits above the CLI and status bars by fixed offsets (24 / 58 px), but those bars wrap on
+   narrow stages and the HUD is wider than the canvas. Here the HUD layer dissolves (display: contents) and the HUD
+   becomes a wrapping strip between canvas and CLI bar; legend, badge and tooltip keep their positions, now against
+   the canvas wrap, which has the same top-left corner. */
 @media (max-width: 860px) {
-  .shield-body,
+  .shield-ws-shell {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .shield-body {
+    flex-shrink: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto fit-content(160px) minmax(320px, 1fr) fit-content(160px);
+  }
   .shield-body.is-bom-collapsed {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto minmax(320px, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(320px, 1fr) fit-content(160px);
+  }
+  .shield-rail-slot {
+    min-width: 0;
+  }
+  .shield-canvas-wrap {
+    contain: size;
+  }
+  .shield-hud-layer {
+    display: contents;
+  }
+  .shield-canvas-wrap .shield-canvas-hud {
+    position: static;
+    order: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shield-canvas-wrap > [data-shield-cli-slot],
+  .shield-canvas-wrap > [data-shield-status-slot] {
+    order: 2;
+  }
+  .shield-stepper {
+    flex-wrap: wrap;
+    max-width: 100%;
   }
   .shield-tool-rail {
     width: 100%;
@@ -3200,6 +3281,29 @@ html[data-theme="light"] .shield-part-btn.active {
     width: 1px;
     height: 20px;
     margin: 0 2px;
+  }
+}
+/* #85, ahead of #87 for the controls ≤ 860 px makes reachable: on touch screens 24 px tap targets and at least
+   16 px text in the command line (smaller text makes iOS zoom in on focus). Mouse layouts are unchanged. */
+@media (max-width: 860px) and (pointer: coarse) {
+  /* The whole HUD strip: once DE/SQ labels wrap it into two rows, the 23 px buttons lose their spacing allowance. */
+  .shield-canvas-hud .shield-hud-btn {
+    height: 24px;
+  }
+  .shield-canvas-hud .shield-hud-btn[data-act="zoom-out"],
+  .shield-canvas-hud .shield-hud-btn[data-act="zoom-in"] {
+    min-width: 24px;
+  }
+  .shield-cli-row .shield-cli-input {
+    font-size: max(16px, var(--fs-md));
+  }
+  .shield-cli-row .shield-cli-autotype,
+  .shield-cli-row .shield-cli-close {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .shield-status-left .shield-status-btn {
+    height: 24px;
   }
 }
 

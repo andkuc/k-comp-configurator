@@ -12,7 +12,7 @@ import {
 } from '../../types';
 import { getCachedFootprintDef, registerDynamicFootprint } from './footprints';
 import { mmToUm } from './model';
-import { FEMALE_SOCKET_HEIGHT_MM, MALE_PIN_HEADER_MM, RIGHT_ANGLE_PIN_HEADER_MM } from './pin-headers';
+import { RIGHT_ANGLE_PIN_HEADER_MM, headerSeriesForPitch, type HeaderSeries } from './pin-headers';
 
 /** Distance from the vertical leg row of a 90° pin header to the back face of the upright module PCB (mm). */
 export const UPRIGHT_HEADER_BACK_GAP_MM = RIGHT_ANGLE_PIN_HEADER_MM.rowOffset;
@@ -44,9 +44,17 @@ export function isUprightModule(phys: ModulePhysicalGeometrySpec | undefined): b
   return phys?.mountStyle === 'upright';
 }
 
-/** Female socket height under a module: `standoffHeightMm` (default 8.5 mm), 0 when soldered directly onto the Shield. */
+/** Socket + male header family of a module from `headerPitchMm` (2.54 mm without physical data or the field). */
+export function moduleHeaderSeries(phys: ModulePhysicalGeometrySpec | undefined): HeaderSeries {
+  return headerSeriesForPitch(phys?.headerPitchMm);
+}
+
+/**
+ * Female socket height under a module: `standoffHeightMm` (default: socket of the header family, 8.5 mm at 2.54 mm,
+ * 4.3 mm at 2.0 mm), 0 when soldered directly onto the Shield.
+ */
 export function moduleSocketHeightMm(phys: ModulePhysicalGeometrySpec | undefined, isDirectSolder: boolean): number {
-  return isDirectSolder ? 0 : (phys?.standoffHeightMm ?? FEMALE_SOCKET_HEIGHT_MM);
+  return isDirectSolder ? 0 : (phys?.standoffHeightMm ?? moduleHeaderSeries(phys).socket.height);
 }
 
 /**
@@ -83,12 +91,13 @@ export function computeUprightModuleLayout(phys: ModulePhysicalGeometrySpec, isD
 }
 
 /**
- * Module PCB bottom above the Shield top (mm), derived from the socket height: flat = socket + 2.54 mm male-header
- * insulator (11.04 mm on the 8.5 mm socket, 2.54 mm direct solder); upright = `computeUprightModuleLayout`.
+ * Module PCB bottom above the Shield top (mm), derived from the socket height: flat = socket + male-header insulator
+ * of the header family (2.54 mm: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder; 2.0 mm: 6.3 mm on the 4.3 mm
+ * socket, 2.0 mm direct solder); upright = `computeUprightModuleLayout` (2.54 mm only).
  */
 export function modulePcbBottomMm(phys: ModulePhysicalGeometrySpec | undefined, isDirectSolder: boolean): number {
   if (phys && isUprightModule(phys)) return computeUprightModuleLayout(phys, isDirectSolder).pcbBottomMm;
-  return moduleSocketHeightMm(phys, isDirectSolder) + MALE_PIN_HEADER_MM.insulator;
+  return moduleSocketHeightMm(phys, isDirectSolder) + moduleHeaderSeries(phys).male.insulator;
 }
 
 /**
@@ -138,8 +147,18 @@ function primitiveExtentXY(p: Body3dPrimitive): { minX: IntUm; maxX: IntUm; minY
 }
 
 /**
+ * True for a breakout module footprint on the Shield (`ModSock_` socket / `ModSolder_` direct solder, synced from
+ * the catalog). Its pad spacing comes from the module data, so the DRC checks it inside the part too.
+ */
+export function isModuleBreakoutFootprintId(footprintId: string): boolean {
+  return footprintId.startsWith('ModSock_') || footprintId.startsWith('ModSolder_');
+}
+
+/**
  * Exact physical breakout footprint from `shieldBridge.physicalMm` (all physical pads incl. NC pins,
  * module PCB + top bodies as 3D envelope). Upright modules collapse their header row onto Y=0.
+ * Pad copper and default drill come from the header family (2.54 mm: 1.75 / 1.0 mm, 2.0 mm: 1.50 / 0.90 mm);
+ * a pin's `drillMm` overrides the drill.
  */
 export function ensurePhysicalModuleFootprint(
   def: ComponentDef,
@@ -152,6 +171,8 @@ export function ensurePhysicalModuleFootprint(
   if (cached) return cached;
 
   const upright = isUprightModule(phys);
+  const pad = moduleHeaderSeries(phys).pad;
+  const padUm = mmToUm(pad.size);
   const pads: FootprintPadDef[] = pins.map((p, idx) => ({
     id: p.id,
     name: p.id,
@@ -159,9 +180,9 @@ export function ensurePhysicalModuleFootprint(
     shape: p.pin1 || idx === 0 ? 'rect' : 'circle',
     xUm: mmToUm(upright ? -p.xMm : p.xMm),
     yUm: upright ? 0 : mmToUm(p.yMm),
-    widthUm: 1750,
-    heightUm: 1750,
-    drillUm: mmToUm(p.drillMm ?? 1.0),
+    widthUm: padUm,
+    heightUm: padUm,
+    drillUm: mmToUm(p.drillMm ?? pad.drill),
     layers: ['F.Cu', 'B.Cu'],
     ...(p.pin1 || idx === 0 ? { pin1: true } : {}),
     electricalRole: p.role || (p.id === 'GND' ? 'gnd' : (p.id === 'VCC' || p.id === 'VIN' || p.id === '3V3' ? 'vcc' : 'io'))

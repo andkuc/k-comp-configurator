@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Socket, Pin-Header & Lead Parts Under a Synced Shield Breakout Module (Module-Group Frame, Rendered Instanced)
 import {
-  MALE_PIN_HEADER_MM,
+  FEMALE_SOCKET_MM,
+  HEADER_SERIES_2_54,
   RIGHT_ANGLE_PIN_HEADER_MM,
   THT_LEAD_BELOW_MM,
   mmToUm,
+  type HeaderSeries,
   type UprightModuleLayout
 } from '../../../../core/shield';
 import type { DetailPart, Vec3 } from './base-detail-kit';
@@ -14,8 +16,6 @@ import {
   MAT_PLASTIC,
   MAT_SOLDER,
   MIN_TIP_CLEARANCE_MM,
-  SOCKET_BODY_MM,
-  SOCKET_TAIL_MM,
   SOLDER_FILLET_MM,
   column,
   computeMatingHeaderLayout,
@@ -48,9 +48,11 @@ function leadBottomZ(shieldThickMm: number): number {
 }
 
 /**
- * Flat module on a straight male header (long end down). Socket mode: the same stack as the base-board mating
- * headers (`computeMatingHeaderLayout`: socket, insulator under the module PCB, datasheet pin with its tip inside the
- * socket). Direct solder: the insulator sits on the Shield, the long end goes through it and is trimmed below.
+ * Flat module on a straight male header (long end down), sized by its header family (`moduleHeaderSeries`, default
+ * 2.54 mm). Socket mode: the same stack as the base-board mating headers (`computeMatingHeaderLayout`: socket,
+ * insulator under the module PCB, datasheet pin with its tip inside the socket). Direct solder: the insulator sits on
+ * the Shield, the long end goes through it and is trimmed below. An SMD header (HLK-LD2450) ends on the module PCB
+ * bottom: no lead and no solder fillet on the module top.
  */
 export function flatModuleHeaderParts(
   bodyId: string,
@@ -58,30 +60,32 @@ export function flatModuleHeaderParts(
   pcbBottomMm: number,
   pcbThickMm: number,
   shieldThickMm: number,
-  isDirectSolder: boolean
+  isDirectSolder: boolean,
+  series: HeaderSeries = HEADER_SERIES_2_54
 ): DetailPart[] {
   const parts: DetailPart[] = [];
   if (!isDirectSolder) {
     const lay = computeMatingHeaderLayout(
       { zBottomUm: mmToUm(-shieldThickMm), thicknessUm: mmToUm(shieldThickMm) },
-      { zBottomUm: mmToUm(pcbBottomMm), thicknessUm: mmToUm(pcbThickMm) }
+      { zBottomUm: mmToUm(pcbBottomMm), thicknessUm: mmToUm(pcbThickMm) },
+      series
     );
     for (const p of pads) {
-      const pin = matingPinParts(bodyId, p.x, p.y, lay);
+      const pin = matingPinParts(bodyId, p.x, p.y, lay, series);
       parts.push(...pin.lower, ...pin.upper);
     }
     return parts;
   }
-  const h = MALE_PIN_HEADER_MM;
+  const h = series.male;
   const pcbTopMm = pcbBottomMm + pcbThickMm;
-  const pinZ: readonly [number, number] = [leadBottomZ(shieldThickMm), pcbBottomMm + h.solder];
+  const pinZ: readonly [number, number] = [leadBottomZ(shieldThickMm), h.smd ? pcbBottomMm : pcbBottomMm + h.solder];
   for (const p of pads) {
     parts.push(
       column(bodyId, 'box', MAT_PLASTIC, p.x, p.y, h.body, [pcbBottomMm - h.insulator, pcbBottomMm], true),
       column(bodyId, 'box', MAT_GOLD, p.x, p.y, h.pin, pinZ, false),
-      column(bodyId, 'cone', MAT_SOLDER, p.x, p.y, F.diameter, [pcbTopMm, pcbTopMm + F.height], false),
       bottomFillet(bodyId, p.x, p.y, shieldThickMm)
     );
+    if (!h.smd) parts.push(column(bodyId, 'cone', MAT_SOLDER, p.x, p.y, F.diameter, [pcbTopMm, pcbTopMm + F.height], false));
   }
   return parts;
 }
@@ -109,8 +113,8 @@ export function uprightModuleHeaderParts(
       parts.push(bottomFillet(bodyId, x, 0, shieldThickMm));
     } else {
       parts.push(
-        column(bodyId, 'box', MAT_PLASTIC, x, 0, SOCKET_BODY_MM, [0, layout.socketMm], true),
-        column(bodyId, 'box', MAT_GOLD, x, 0, SOCKET_TAIL_MM, [leadBottomZ(shieldThickMm), 0], false)
+        column(bodyId, 'box', MAT_PLASTIC, x, 0, FEMALE_SOCKET_MM.body, [0, layout.socketMm], true),
+        column(bodyId, 'box', MAT_GOLD, x, 0, FEMALE_SOCKET_MM.tail, [leadBottomZ(shieldThickMm), 0], false)
       );
     }
     if (layout.leads === 'straight') {
