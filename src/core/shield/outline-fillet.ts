@@ -81,7 +81,7 @@ function roundPt(xUm: number, yUm: number): PointUm {
 }
 
 /** Drops duplicate, closing and collinear vertices so every remaining vertex is a real corner. */
-function cleanPolygon(poly: ReadonlyArray<PointUm>): PointUm[] {
+export function removeRedundantVerticesUm(poly: ReadonlyArray<PointUm>): PointUm[] {
   const pts: PointUm[] = [];
   for (const p of poly) {
     if (pts.length === 0 || !samePoint(pts[pts.length - 1], p)) pts.push(p);
@@ -217,7 +217,7 @@ export function filletPolygonUm(
   isHole = false,
   protection: FilletProtection = NO_PROTECTION
 ): OutlineContourSegment[] {
-  const pts = cleanPolygon(poly);
+  const pts = removeRedundantVerticesUm(poly);
   const n = pts.length;
   if (n < 3 || (radii.convexUm <= 0 && radii.concaveUm <= 0)) return polygonToContour(poly);
   const orient = Math.sign(signedAreaUm2(pts)) || 1;

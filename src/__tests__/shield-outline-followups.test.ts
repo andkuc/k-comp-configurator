@@ -1,0 +1,267 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Deterministic Tests for the #100 Outline Follow-Ups (#104-#108): Preset Header Margin, Min-Web DRC, Custom Edge.Cuts Cutouts, Corner Radius UI & Clean Auto Outlines
+import { afterEach, describe, expect, it } from 'vitest';
+import { BOARDS } from '../boards';
+import {
+  HEADER_CUTOUT_PROTECT_UM,
+  MAX_CORNER_RADIUS_UM,
+  boardSupportsShield,
+  buildMechanicalAssemblyIR,
+  buildShieldMaterialPaths,
+  computeCompactOutlineRectUm,
+  computeFullBoardOutlineRectUm,
+  convertOutlineToCustomEdgeCuts,
+  createShieldFromBoard,
+  findThinMaterialWebsUm,
+  getFootprintDef,
+  getOutlineBoundsUm,
+  getPartCourtyardBoundsUm,
+  pointInBoardUm,
+  rebuildShieldOutlineFromRect,
+  resolveEffectiveOutline,
+  restoreParametricOutline,
+  runShieldDrc
+} from '../core/shield';
+import { state } from '../core/state';
+import { bindOutlineInspectorEvents, renderOutlineInspectorHtml } from '../workspaces/views/shield/outline-inspector';
+import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import type { BoardProfile, PointUm, ShieldBoardOutline, ShieldDocument, ShieldGraphicItem } from '../types';
+
+const KCOMP = BOARDS['kcomp-v2'];
+const SHIELD_BOARDS: BoardProfile[] = Object.values(BOARDS).filter((b) => boardSupportsShield(b));
+const tMock = (key: string): string => key;
+
+function cutoutBounds(outline: ShieldBoardOutline): string[] {
+  return outline.cutouts.map((c) => JSON.stringify(getOutlineBoundsUm(c.polygon))).sort();
+}
+
+const rectPoly = (x0: number, y0: number, x1: number, y1: number): PointUm[] => [
+  { xUm: x0, yUm: y0 },
+  { xUm: x1, yUm: y0 },
+  { xUm: x1, yUm: y1 },
+  { xUm: x0, yUm: y1 }
+];
+
+function edgeLoop(id: string, poly: PointUm[]): ShieldGraphicItem {
+  return { id, layer: 'Edge.Cuts', kind: 'polygon', xUm: poly[0].xUm, yUm: poly[0].yUm, strokeWidthUm: 150, closed: true, points: poly };
+}
+
+/** Every shipped preset plus its "Fit to Baseboard" & "Compact to Parts" auto outlines. */
+function allOutlines(board: BoardProfile): Array<{ label: string; doc: ShieldDocument; auto: boolean }> {
+  const out: Array<{ label: string; doc: ShieldDocument; auto: boolean }> = [];
+  for (const p of board.mechanical?.shieldPresets ?? []) {
+    const base = createShieldFromBoard(board, p.id);
+    out.push({ label: `${board.id}/${p.id}`, doc: base, auto: false });
+    out.push({ label: `${board.id}/${p.id}/fit`, doc: rebuildShieldOutlineFromRect(base, board, computeFullBoardOutlineRectUm(base, board)), auto: true });
+    out.push({ label: `${board.id}/${p.id}/compact`, doc: rebuildShieldOutlineFromRect(base, board, computeCompactOutlineRectUm(base, board)), auto: true });
+  }
+  return out;
+}
+
+const minWebIssues = (doc: ShieldDocument, board: BoardProfile) => runShieldDrc(doc, board).filter((i) => i.code === 'DRC_MIN_WEB');
+
+describe('#104 Shipped presets keep the 1.4 mm header margin', () => {
+  it('leaves HEADER_CUTOUT_PROTECT_UM of material around every header courtyard on every preset', () => {
+    for (const board of SHIELD_BOARDS) {
+      for (const p of board.mechanical?.shieldPresets ?? []) {
+        const doc = createShieldFromBoard(board, p.id);
+        for (const h of doc.parts.filter((x) => x.role === 'base-header')) {
+          const c = getPartCourtyardBoundsUm(h, getFootprintDef(h.footprintId));
+          const d = HEADER_CUTOUT_PROTECT_UM - 20;
+          // Straight sides and the round corners of the Euclidean margin
+          const pts: Array<[number, number]> = [];
+          for (let x = c.minX; x <= c.maxX; x += 250) pts.push([x, c.minY - d], [x, c.maxY + d]);
+          for (let y = c.minY; y <= c.maxY; y += 250) pts.push([c.minX - d, y], [c.maxX + d, y]);
+          for (let k = 0; k <= 8; k++) {
+            const dx = Math.cos((k / 16) * Math.PI) * d;
+            const dy = Math.sin((k / 16) * Math.PI) * d;
+            pts.push([c.minX - dx, c.minY - dy], [c.maxX + dx, c.minY - dy], [c.minX - dx, c.maxY + dy], [c.maxX + dx, c.maxY + dy]);
+          }
+          for (const [x, y] of pts) {
+            expect(pointInBoardUm(Math.round(x), Math.round(y), doc.outline), `${board.id}/${p.id} ${h.refDes} at (${Math.round(x)}, ${Math.round(y)})`).toBe(true);
+          }
+        }
+      }
+    }
+    // compact-header: south edge at 61.2 mm (= full-cutout joystick window), 1.43 mm below HDR_POWER / HDR_ANALOG
+    const compact = createShieldFromBoard(KCOMP, 'compact-header');
+    expect(getOutlineBoundsUm(compact.outline.polygon).maxY).toBe(61200);
+    expect(buildMechanicalAssemblyIR(KCOMP, compact).collisions.filter((c) => c.bodyAId === 'shield-pcb')).toEqual([]);
+  });
+});
+
+describe('#105 DRC warning for material webs below 2 mm', () => {
+  it('measures straight webs and thin rings by the smallest opening that removes them', () => {
+    const strip = findThinMaterialWebsUm(buildShieldMaterialPaths(rectPoly(0, 0, 30000, 20000), [rectPoly(5000, 5000, 15000, 15000), rectPoly(16000, 5000, 25000, 15000)]));
+    expect(strip.length).toBe(1);
+    expect(strip[0].widthUm).toBeGreaterThanOrEqual(995);
+    expect(strip[0].widthUm).toBeLessThanOrEqual(1005);
+    expect(strip[0].centerUm).toEqual({ xUm: 15500, yUm: 10000 });
+    const ring = findThinMaterialWebsUm(buildShieldMaterialPaths(rectPoly(0, 0, 30000, 30000), [rectPoly(1600, 1600, 28400, 28400)]));
+    expect(ring.length).toBe(1);
+    expect(Math.abs(ring[0].widthUm - 1600)).toBeLessThanOrEqual(5);
+  });
+
+  it('reports a 1 mm web on a custom Edge.Cuts outline and a 1.2 mm web beside a user cutout on a preset', () => {
+    const preset = createShieldFromBoard(KCOMP, 'compact-header');
+    const custom: ShieldDocument = {
+      ...preset,
+      outline: { ...preset.outline, mode: 'custom-edge-cuts' },
+      graphics: [
+        edgeLoop('outer', rectPoly(14500, 6500, 68500, 61200)),
+        edgeLoop('cutA', rectPoly(20000, 20000, 30000, 40000)),
+        edgeLoop('cutB', rectPoly(31000, 20000, 41000, 40000))
+      ]
+    };
+    const webs = minWebIssues(custom, KCOMP);
+    expect(webs.length).toBe(1);
+    expect(webs[0]).toMatchObject({ severity: 'warning', category: 'drc', xUm: 30500, yUm: 30000 });
+    expect(webs[0].explanation).toContain('only about 1.00 mm');
+
+    // Parametric preset + closed user Edge.Cuts cutout 1.2 mm from the east edge (68.5 mm)
+    const userCut: ShieldDocument = { ...preset, graphics: [edgeLoop('cutE', rectPoly(60000, 25000, 67300, 35000))] };
+    const east = minWebIssues(userCut, KCOMP);
+    expect(east.length).toBe(1);
+    expect(east[0].explanation).toContain('only about 1.20 mm');
+    expect(minWebIssues({ ...preset, graphics: [edgeLoop('cutOk', rectPoly(60000, 25000, 66500, 35000))] }, KCOMP)).toEqual([]);
+  });
+
+  it('stays silent on every shipped preset and auto outline, also after converting it to custom Edge.Cuts', () => {
+    for (const board of SHIELD_BOARDS) {
+      for (const { label, doc } of allOutlines(board)) {
+        expect(minWebIssues(doc, board), label).toEqual([]);
+        // Custom mode mills the frozen filleted loops: arc slivers of the opening are no webs
+        expect(minWebIssues(convertOutlineToCustomEdgeCuts(doc), board), `${label} custom`).toEqual([]);
+      }
+    }
+  });
+});
+
+describe('#106 Custom Edge.Cuts mode keeps auto-cutouts & preset windows', () => {
+  it('freezes every (filleted) cutout as an Edge.Cuts loop and removes the loops again on restore', () => {
+    const base = createShieldFromBoard(KCOMP);
+    const fit = rebuildShieldOutlineFromRect(base, KCOMP, computeFullBoardOutlineRectUm(base, KCOMP));
+    const preset = createShieldFromBoard(KCOMP, 'full-cutout');
+    for (const [label, doc] of [['fit', fit], ['full-cutout', preset]] as const) {
+      const before = resolveEffectiveOutline(doc).outline;
+      expect(before.cutouts.length, label).toBe(3);
+
+      const custom = convertOutlineToCustomEdgeCuts(doc);
+      const after = resolveEffectiveOutline(custom);
+      expect(after.mode, label).toBe('custom-edge-cuts');
+      expect(after.issues, label).toEqual([]);
+      // Same windows as in parametric mode (the outer loop already carried the notches)
+      expect(after.outline.cutouts.length, label).toBe(before.cutouts.length);
+      expect(cutoutBounds(after.outline), label).toEqual(cutoutBounds(before));
+      expect(getOutlineBoundsUm(after.outline.polygon), label).toEqual(getOutlineBoundsUm(before.polygon));
+      // The shield slab still clears the joystick, wireless slot & OLED bodies
+      const slabHits = buildMechanicalAssemblyIR(KCOMP, custom).collisions.filter((c) => c.bodyAId === 'shield-pcb');
+      expect(slabHits, label).toEqual([]);
+
+      // Converting twice changes nothing; restoring drops the frozen loops (no duplicate user cutouts)
+      expect(convertOutlineToCustomEdgeCuts(custom)).toBe(custom);
+      const restored = restoreParametricOutline(custom, KCOMP);
+      expect(restored.graphics.some((g) => g.id === 'edge_outer_outline' || g.id.startsWith('edge_auto_cutout_')), label).toBe(false);
+      expect(resolveEffectiveOutline(restored).userCutoutPolygons, label).toEqual([]);
+    }
+  });
+});
+
+describe('#107 Corner radius input in the outline inspector', () => {
+  afterEach(() => {
+    state.circuit = null;
+    state.shield = null;
+  });
+
+  function storeWith(presetId?: string): ShieldSessionStore {
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(KCOMP);
+    if (presetId) store.changePreset(presetId);
+    return store;
+  }
+
+  it('changes only the radius of a fixed preset and rebuilds rectangle outlines, one undo step each', () => {
+    const store = storeWith('full-cutout');
+    const before = store.doc!;
+    store.setOutlineCornerRadius(3000);
+    expect(store.doc!.outline.cornerRadiusUm).toBe(3000);
+    expect(store.doc!.outline.presetId).toBe('full-cutout');
+    expect(store.doc!.outline.polygon).toBe(before.outline.polygon);
+    expect(store.doc!.outline.cutouts).toBe(before.outline.cutouts);
+    expect(store.undo()).toBe(true);
+    expect(store.doc).toBe(before);
+
+    store.fitOutlineToBaseboard();
+    const fitDoc = store.doc!;
+    store.setOutlineCornerRadius(0);
+    expect(store.doc!.outline.cornerRadiusUm).toBe(0);
+    expect(store.doc!.outline.baseRectUm).toEqual(fitDoc.outline.baseRectUm);
+    expect(resolveEffectiveOutline(store.doc!).outline).toBe(store.doc!.outline); // no fillets at r = 0
+    store.setOutlineCornerRadius(25000);
+    expect(store.doc!.outline.cornerRadiusUm).toBe(MAX_CORNER_RADIUS_UM);
+    const capped = store.doc;
+    store.setOutlineCornerRadius(Number.NaN);
+    store.setOutlineCornerRadius(MAX_CORNER_RADIUS_UM);
+    expect(store.doc).toBe(capped); // invalid or unchanged values add no undo step
+  });
+
+  it('renders the mm input in parametric mode only and commits it on change', () => {
+    const store = storeWith();
+    const html = renderOutlineInspectorHtml(store, tMock);
+    expect(html).toContain('data-outline-radius');
+    expect(html).toContain('value="2.0"');
+    expect(html).toContain('shield.outlineCornerRadius');
+
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    let changed = 0;
+    bindOutlineInspectorEvents(host, store, () => changed++);
+    const input = host.querySelector<HTMLInputElement>('[data-outline-radius]')!;
+    input.value = '';
+    input.dispatchEvent(new Event('change'));
+    expect(changed).toBe(0);
+    input.value = '3.5';
+    input.dispatchEvent(new Event('change'));
+    expect(changed).toBe(1);
+    expect(store.doc!.outline.cornerRadiusUm).toBe(3500);
+
+    expect(store.switchOutlineMode('custom-edge-cuts')).toBe(true);
+    expect(renderOutlineInspectorHtml(store, tMock)).not.toContain('data-outline-radius');
+    const customDoc = store.doc;
+    store.setOutlineCornerRadius(1000); // custom Edge.Cuts are milled as drawn: no radius, no undo step
+    expect(store.doc).toBe(customDoc);
+  });
+});
+
+describe('#108 Clean auto outlines', () => {
+  const collinear = (poly: ReadonlyArray<PointUm>): PointUm[] =>
+    poly.filter((v, i) => {
+      const p = poly[(i - 1 + poly.length) % poly.length];
+      const q = poly[(i + 1) % poly.length];
+      return (v.xUm - p.xUm) * (q.yUm - v.yUm) - (v.yUm - p.yUm) * (q.xUm - v.xUm) === 0;
+    });
+
+  it('keeps only real corners in the outline and every cutout of every auto outline', () => {
+    for (const board of SHIELD_BOARDS) {
+      for (const { label, doc } of allOutlines(board).filter((o) => o.auto)) {
+        expect(collinear(doc.outline.polygon), label).toEqual([]);
+        for (const c of doc.outline.cutouts) expect(collinear(c.polygon), `${label} ${c.id}`).toEqual([]);
+      }
+    }
+  });
+
+  it('pulls the K-Comp V2 compact rect onto the USB_B clearance edge instead of leaving a 0.75 mm step', () => {
+    const base = createShieldFromBoard(KCOMP);
+    const rect = computeCompactOutlineRectUm(base, KCOMP);
+    // West: 12.0 -> 12.75 mm (USB_B clearance edge); south: 64.0 -> 62.88 mm (wireless slot clearance edge)
+    expect(rect).toEqual({ minX: 12750, minY: 4000, maxX: 69000, maxY: 62880 });
+    const doc = rebuildShieldOutlineFromRect(base, KCOMP, rect);
+    expect(doc.outline.polygon.some((p) => p.xUm < 12750)).toBe(false);
+    // Fit to Baseboard is never pulled in
+    expect(computeFullBoardOutlineRectUm(base, KCOMP)).toEqual({ minX: 0, minY: 0, maxX: 135000, maxY: 100000 });
+    // Without auto-cutouts there is nothing to snap to
+    const noAuto: ShieldDocument = { ...base, outline: { ...base.outline, autoCutoutKeepOuts: false } };
+    expect(computeCompactOutlineRectUm(noAuto, KCOMP)).toEqual({ minX: 12000, minY: 4000, maxX: 69000, maxY: 64000 });
+  });
+});

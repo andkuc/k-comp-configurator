@@ -1610,6 +1610,8 @@ const locale: LocaleDefinition = {
     'shield.outlineHeight': 'Höhe (mm)',
     'shield.outlineFitBoard': 'Auf Board-Größe',
     'shield.outlineCompact': 'Kompakt',
+    'shield.outlineCornerRadius': 'Eckenradius',
+    'shield.outlineCornerRadiusTip': 'Rundet die Außenecken (0–6 mm); Ecken von Ausschnitten höchstens 1 mm.',
     'shield.outlineAutoCutout': 'Sperrbereiche automatisch aussparen (Joystick, OLED, USB…)',
     'shield.outlineCutoutZones': 'Überlappte Sperrbereiche',
     'shield.outlineNoZones': 'Keine blockierten Board-Bereiche überlappt.',

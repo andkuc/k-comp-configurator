@@ -5,6 +5,7 @@ import type { BoardProfile, CopperLayerId, IntUm, ShieldDocument, ShieldTraceSeg
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { UniformSpatialGrid } from '../spatial-grid';
 import { runGraphicAndEdgeCutsDrc } from './drc-graphics';
+import { checkMinimumMaterialWebs } from './min-web';
 import {
   distPadToPadCopperUm,
   distPointToBoardEdgeUm,
@@ -375,6 +376,9 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
 
   // 7. Free copper graphics clearance & Edge.Cuts contour validation
   issues.push(...runGraphicAndEdgeCutsDrc(doc, board, effective, pads));
+
+  // 8. Board material webs below 2 mm (presets, user cutouts & custom Edge.Cuts; #105)
+  issues.push(...checkMinimumMaterialWebs(doc, effective));
 
   return issues;
 }

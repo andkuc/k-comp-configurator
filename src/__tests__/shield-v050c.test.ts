@@ -242,7 +242,7 @@ describe('GND Copper Pour Engine (clipper2-ts, Thermal Reliefs & Dead-Copper Fil
   it('removes disconnected dead-copper islands when removeDeadCopper is enabled', () => {
     const board = BOARDS['kcomp-v2'];
     let doc = createShieldFromBoard(board);
-    // Slice off the bottom-right corner of compact-header shield (68.5 x 61 mm) using a foreign trace barrier
+    // Slice off the bottom-right corner of compact-header shield (68.5 x 61.2 mm) using a foreign trace barrier
     // where zero GND pads exist inside x > 56 mm, y > 35 mm
     const barrierTraces = [
       { id: 'bar1', netId: 'NET_D5', layer: 'B.Cu' as const, x1Um: 54000, y1Um: 32000, x2Um: 68500, y2Um: 32000, widthUm: 1200 },

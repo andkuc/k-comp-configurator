@@ -21,7 +21,7 @@ import type {
 } from '../../types';
 import { ensureMountingHoleFootprint, getFootprintDef } from './footprints';
 import { getOutlineBoundsUm, getPartCourtyardBoundsUm, mmToUm } from './model';
-import { clampCornerRadiusUm, filletShieldOutline, type FilletProtection } from './outline-fillet';
+import { clampCornerRadiusUm, filletShieldOutline, removeRedundantVerticesUm, type FilletProtection } from './outline-fillet';
 import { pointInBoardUm } from './routing/geom';
 import { MIN_WEB_UM, buildShieldMaterialPaths, enforceMinimumWebUm, materialAreaInRectUm2 } from './shield-material';
 
@@ -164,6 +164,14 @@ function zoneToRectUm(z: MechanicalKeepOutZone, padUm = 0): ShieldOutlineRectUm 
   };
 }
 
+/** Keep-outs the auto-cutout path subtracts (zone + `KEEPOUT_CLEARANCE_UM`) for the given outline settings. */
+function activeKeepOutRectsUm(board: BoardProfile, topology: ShieldBoardOutline['topology'], autoOn: boolean, ignored: ReadonlySet<string>) {
+  if (!autoOn) return [];
+  return (board.mechanical?.keepOutZones ?? [])
+    .filter((z) => !ignored.has(z.id) && isMechanicalCutoutCandidate(z, board, topology))
+    .map((z) => ({ id: z.id, rect: zoneToRectUm(z, KEEPOUT_CLEARANCE_UM) }));
+}
+
 /** Lists all candidate mechanical keep-out zones overlapping the current editable Shield rectangle. */
 export function listOverlappingCutoutZones(
   doc: ShieldDocument,
@@ -230,15 +238,10 @@ export function rebuildShieldOutlineFromRect(
   const subtractPaths: Paths64 = [];
   const activeReasons: string[] = [];
 
-  if (autoOn && board.mechanical?.keepOutZones) {
-    for (const z of board.mechanical.keepOutZones) {
-      if (ignoredSet.has(z.id)) continue;
-      if (!isMechanicalCutoutCandidate(z, board, doc.outline.topology)) continue;
-      const zRect = zoneToRectUm(z, KEEPOUT_CLEARANCE_UM);
-      if (!rectsOverlap(clamped, zRect)) continue;
-      subtractPaths.push(rectToPath64(zRect));
-      activeReasons.push(z.id);
-    }
+  for (const { id, rect } of activeKeepOutRectsUm(board, doc.outline.topology, autoOn, ignoredSet)) {
+    if (!rectsOverlap(clamped, rect)) continue;
+    subtractPaths.push(rectToPath64(rect));
+    activeReasons.push(id);
   }
 
   // Trim any keep-out cutout against locked mating headers (+1.4 mm copper margin) so headers are NEVER sliced
@@ -275,14 +278,15 @@ export function rebuildShieldOutlineFromRect(
     }
 
     if (bestOuter?.polygon && bestOuter.polygon.length >= 3 && bestArea >= 50_000_000) {
-      polygon = fromPath64(bestOuter.polygon);
+      // Clipper keeps collinear vertices where cut edges meet (#108): every remaining vertex is a real corner
+      polygon = removeRedundantVerticesUm(fromPath64(bestOuter.polygon));
       for (let j = 0; j < bestOuter.count; j++) {
         const holeNode = bestOuter.child(j);
         if (holeNode.polygon && holeNode.polygon.length >= 3 && Math.abs(area(holeNode.polygon)) > 2_000_000) {
           cutouts.push({
             id: `AUTO_CUTOUT_${j + 1}`,
             reason: activeReasons.join(', ') || 'Keep-Out clearance',
-            polygon: fromPath64(holeNode.polygon)
+            polygon: removeRedundantVerticesUm(fromPath64(holeNode.polygon))
           });
         }
       }
@@ -361,7 +365,7 @@ function syncBoardMountingHolesToOutline(
   return [...nonBoardHoles, ...syncedHoles];
 }
 
-/** Computes a tight bounding box around all base headers + placed parts with clean board margin. */
+/** Tight bounding box around all base headers + placed parts with clean board margin, snapped to near keep-out edges. */
 export function computeCompactOutlineRectUm(doc: ShieldDocument, board: BoardProfile): ShieldOutlineRectUm {
   let minX = Infinity;
   let minY = Infinity;
@@ -377,7 +381,7 @@ export function computeCompactOutlineRectUm(doc: ShieldDocument, board: BoardPro
   }
   if (!Number.isFinite(minX)) return getEditableBaseRectUm(doc.outline);
   const pad = 3500;
-  return clampShieldRectUm(
+  const rect = clampShieldRectUm(
     {
       minX: Math.floor((minX - pad) / 1000) * 1000,
       minY: Math.floor((minY - pad) / 1000) * 1000,
@@ -387,6 +391,31 @@ export function computeCompactOutlineRectUm(doc: ShieldDocument, board: BoardPro
     doc,
     board
   );
+  const o = doc.outline;
+  const keepOuts = activeKeepOutRectsUm(board, o.topology, o.autoCutoutKeepOuts !== false, new Set(o.ignoredCutoutZoneIds || []));
+  return clampShieldRectUm(snapRectToShallowKeepOutsUm(rect, keepOuts.map((k) => k.rect)), doc, board);
+}
+
+/**
+ * Pulls each side of an auto-computed rect onto the clearance edge of a keep-out that crosses the side less
+ * than `MIN_WEB_UM` deep; otherwise its cut leaves a narrow shoulder along that side (#108: 0.75 mm beside
+ * `USB_B` on K-Comp V2 *Compact to Parts*). The strip dropped along that side is narrower than a minimum web.
+ */
+function snapRectToShallowKeepOutsUm(r: ShieldOutlineRectUm, keepOuts: ReadonlyArray<ShieldOutlineRectUm>): ShieldOutlineRectUm {
+  let { minX, minY, maxX, maxY } = r;
+  // Sides only move inward, so an unchanged sum means nothing moved in a pass
+  for (let pass = 0, before = NaN; pass < 4 && before !== minX + minY - maxX - maxY; pass++) {
+    before = minX + minY - maxX - maxY;
+    for (const k of keepOuts) {
+      const spanY = k.minY < maxY && k.maxY > minY;
+      const spanX = k.minX < maxX && k.maxX > minX;
+      if (spanY && k.minX <= minX && k.maxX > minX && k.maxX - minX < MIN_WEB_UM) minX = k.maxX;
+      if (spanY && k.maxX >= maxX && k.minX < maxX && maxX - k.minX < MIN_WEB_UM) maxX = k.minX;
+      if (spanX && k.minY <= minY && k.maxY > minY && k.maxY - minY < MIN_WEB_UM) minY = k.maxY;
+      if (spanX && k.maxY >= maxY && k.minY < maxY && maxY - k.minY < MIN_WEB_UM) maxY = k.minY;
+    }
+  }
+  return { minX, minY, maxX, maxY };
 }
 
 /** Computes a full-baseboard rectangle matching `board.mechanical` dimensions. */

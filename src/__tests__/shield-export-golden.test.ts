@@ -347,7 +347,7 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
       return { w, h };
     };
 
-    // Case 1: Default K-Comp V2 compact-header (54 x 54.5 mm) vs 135 x 100 mm base board
+    // Case 1: Default K-Comp V2 compact-header (54 x 54.7 mm) vs 135 x 100 mm base board
     const { board, doc } = buildSampleKcompShield();
     const compactSvg = generateShieldPaperTemplateSvg(doc, board, 'K-Comp V2 Compact Sensor Shield');
     const compactDims = assertNoPaperClipping(compactSvg);

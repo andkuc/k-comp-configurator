@@ -3,6 +3,7 @@
 // Shield Outline Resize, Keep-Out Cutout & Fit / Compact Actions for ShieldSessionStore
 import type { BoardProfile, IntUm, ShieldDocument, ShieldOutlineRectUm } from '../../../types';
 import {
+  clampCornerRadiusUm,
   computeCompactOutlineRectUm,
   computeFullBoardOutlineRectUm,
   getEditableBaseRectUm,
@@ -62,6 +63,25 @@ export function fitOutlineToBaseboardAction(host: ShieldOutlineHost): void {
   applyCustomOutlineAction(host, computeFullBoardOutlineRectUm(host.doc, host.board), {
     label: 'Fit Shield to Baseboard'
   });
+}
+
+/**
+ * Sets `outline.cornerRadiusUm` as one undo step (#107): rectangle outlines are rebuilt, so synced mounting
+ * holes follow the new fillets; fixed preset outlines keep their hand-made shape and only change the radius.
+ */
+export function setOutlineCornerRadiusAction(host: ShieldOutlineHost, radiusUm: number): void {
+  // Custom Edge.Cuts outlines are milled exactly as drawn, so the radius only applies in parametric mode
+  if (!host.doc || !host.board || !Number.isFinite(radiusUm) || host.doc.outline.mode === 'custom-edge-cuts') return;
+  const prevDoc = host.doc;
+  const next = clampCornerRadiusUm(radiusUm);
+  if (next === clampCornerRadiusUm(prevDoc.outline.cornerRadiusUm)) return;
+  const label = 'Change Outline Corner Radius';
+  if (prevDoc.outline.baseRectUm) {
+    applyCustomOutlineAction(host, prevDoc.outline.baseRectUm, { cornerRadiusUm: next, label });
+    return;
+  }
+  const nextDoc: ShieldDocument = { ...prevDoc, outline: { ...prevDoc.outline, cornerRadiusUm: next } };
+  host.execute({ label, apply: () => nextDoc, undo: () => prevDoc });
 }
 
 export function compactOutlineToPartsAction(host: ShieldOutlineHost): void {

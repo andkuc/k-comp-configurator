@@ -1610,6 +1610,8 @@ const locale: LocaleDefinition = {
     'shield.outlineHeight': 'Lartësia (mm)',
     'shield.outlineFitBoard': 'Përshtat me pllakën',
     'shield.outlineCompact': 'Kompakt',
+    'shield.outlineCornerRadius': 'Rrezja e cepave',
+    'shield.outlineCornerRadiusTip': 'Rrumbullakon cepat e jashtëm (0–6 mm); cepat e prerjeve deri në 1 mm.',
     'shield.outlineAutoCutout': 'Prit automatikisht zonat e bllokuara (Joystick, OLED, USB…)',
     'shield.outlineCutoutZones': 'Zonat e mbivendosura të bllokuara',
     'shield.outlineNoZones': 'Asnjë zonë e bllokuar nuk mbivendoset.',

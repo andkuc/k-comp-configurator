@@ -1609,6 +1609,8 @@ const locale: LocaleDefinition = {
     'shield.outlineHeight': 'Height (mm)',
     'shield.outlineFitBoard': 'Fit Baseboard',
     'shield.outlineCompact': 'Compact',
+    'shield.outlineCornerRadius': 'Corner radius',
+    'shield.outlineCornerRadiusTip': 'Rounds the outer corners (0–6 mm); cutout corners at most 1 mm.',
     'shield.outlineAutoCutout': 'Auto-cutout blocked zones (Joystick, OLED, USB…)',
     'shield.outlineCutoutZones': 'Overlapping Keep-Out Zones',
     'shield.outlineNoZones': 'No blocked base-board zones overlapped.',

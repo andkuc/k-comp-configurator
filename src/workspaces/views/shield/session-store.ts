@@ -179,6 +179,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   toggleAutoCutout(enabled: boolean): void { outl.toggleAutoCutoutAction(this, enabled); }
   fitOutlineToBaseboard(): void { outl.fitOutlineToBaseboardAction(this); }
   compactOutlineToParts(): void { outl.compactOutlineToPartsAction(this); }
+  setOutlineCornerRadius(radiusUm: IntUm): void { outl.setOutlineCornerRadiusAction(this, radiusUm); }
 
   ripupAtPoint(xUm: IntUm, yUm: IntUm, overrideMode?: ShieldRipupMode): boolean { return tls.ripupAtPointAction(this, xUm, yUm, overrideMode); }
   ripupAll(): boolean { return tls.ripupAllAction(this); }

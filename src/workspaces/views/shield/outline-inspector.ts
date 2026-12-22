@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Top Options-Bar Board Outline Controls (W x H mm) & Keep-Out Cutouts Checkbox Dropdown Popover
 import {
+  MAX_CORNER_RADIUS_UM,
+  clampCornerRadiusUm,
   getEditableBaseRectUm,
   listOverlappingCutoutZones,
   mmToUm,
@@ -32,6 +34,14 @@ export function renderOutlineInspectorHtml(
       : eff.userCutoutPolygons.length > 0
         ? `<div class="shield-check-ok">✓ ${escapeHtml(t('shield.outlineUserCutouts', { count: eff.userCutoutPolygons.length }))}</div>`
         : '';
+
+  const radiusMm = (clampCornerRadiusUm(doc.outline.cornerRadiusUm) / 1000).toFixed(1);
+  const radiusHtml = `
+    <label class="shield-opt-group" title="${escapeHtml(t('shield.outlineCornerRadiusTip'))}">
+      <span>${escapeHtml(t('shield.outlineCornerRadius'))}</span>
+      <input type="number" class="shield-opt-num shield-opt-num-xs" min="0" max="${MAX_CORNER_RADIUS_UM / 1000}" step="0.5" value="${radiusMm}" data-outline-radius aria-label="${escapeHtml(t('shield.outlineCornerRadius'))}"/>
+      <span>mm</span>
+    </label>`;
 
   const modeSwitcherHtml = `
     <div class="shield-outline-mode-bar" role="group" aria-label="Outline Mode">
@@ -69,6 +79,7 @@ export function renderOutlineInspectorHtml(
                <button type="button" class="btn btn-xs" data-outline-fit>⬚ ${escapeHtml(t('shield.outlineFitBoard'))}</button>
                <button type="button" class="btn btn-xs" data-outline-compact>⤢ ${escapeHtml(t('shield.outlineCompact'))}</button>
              </div>
+             ${radiusHtml}
              <div class="shield-pop-divider"></div>
              <label class="shield-chk">
                <input type="checkbox" data-outline-auto-cutout ${autoOn ? 'checked' : ''}/>
@@ -158,6 +169,13 @@ export function bindOutlineInspectorEvents(
   });
   root.querySelector<HTMLElement>('[data-outline-compact]')?.addEventListener('click', () => {
     store.compactOutlineToParts();
+    onChanged();
+  });
+  root.querySelector<HTMLInputElement>('[data-outline-radius]')?.addEventListener('change', (ev) => {
+    const raw = (ev.currentTarget as HTMLInputElement).value.trim();
+    const radiusMm = Number(raw);
+    if (raw === '' || !Number.isFinite(radiusMm)) return;
+    store.setOutlineCornerRadius(mmToUm(Math.max(0, radiusMm)));
     onChanged();
   });
   root.querySelector<HTMLInputElement>('[data-outline-auto-cutout]')?.addEventListener('change', (ev) => {

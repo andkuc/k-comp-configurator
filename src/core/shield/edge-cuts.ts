@@ -317,30 +317,43 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
   };
 }
 
+/** Synthetic Edge.Cuts graphics written by `convertOutlineToCustomEdgeCuts` (outer outline + frozen cutouts). */
+const EDGE_OUTER_ID = 'edge_outer_outline';
+const EDGE_AUTO_CUTOUT_PREFIX = 'edge_auto_cutout_';
+
+function isFrozenOutlineGraphic(g: ShieldGraphicItem): boolean {
+  return g.id === EDGE_OUTER_ID || g.id.startsWith(EDGE_AUTO_CUTOUT_PREFIX);
+}
+
+function edgeCutsPolygon(id: string, poly: ReadonlyArray<PointUm>): ShieldGraphicItem {
+  const c = polygonCentroidUm(poly);
+  return {
+    id,
+    layer: 'Edge.Cuts',
+    kind: 'polygon',
+    xUm: c.xUm,
+    yUm: c.yUm,
+    strokeWidthUm: 150,
+    closed: true,
+    points: poly.map((p) => ({ xUm: p.xUm, yUm: p.yUm }))
+  };
+}
+
 /**
- * Converts a parametric outline into editable `Edge.Cuts` graphic polygon(s) and switches
- * `outline.mode` to `'custom-edge-cuts'`.
+ * Converts a parametric outline into editable `Edge.Cuts` graphic polygons and switches `outline.mode`
+ * to `'custom-edge-cuts'`: the visible (filleted) outer shape and every auto-cutout / preset cutout
+ * window, since custom mode reads cutouts from closed Edge.Cuts loops only (#106).
  */
 export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocument {
   if (doc.outline.mode === 'custom-edge-cuts') return doc;
-  const hasExistingOuter = doc.graphics.some((g) => g.layer === 'Edge.Cuts' && g.id === 'edge_outer_outline');
-  const nextGraphics: ShieldGraphicItem[] = [...doc.graphics];
-  // Freeze the visible (filleted) outer shape into the editable Edge.Cuts polygon
-  const outerPoly = filletShieldOutline(doc.outline, getHeaderFilletProtection(doc)).outline.polygon;
-  if (!hasExistingOuter && outerPoly.length >= 3) {
-    const cx = Math.round(outerPoly.reduce((a, p) => a + p.xUm, 0) / outerPoly.length);
-    const cy = Math.round(outerPoly.reduce((a, p) => a + p.yUm, 0) / outerPoly.length);
-    nextGraphics.push({
-      id: 'edge_outer_outline',
-      layer: 'Edge.Cuts',
-      kind: 'polygon',
-      xUm: cx,
-      yUm: cy,
-      strokeWidthUm: 150,
-      closed: true,
-      points: outerPoly.map((p) => ({ xUm: p.xUm, yUm: p.yUm }))
-    });
-  }
+  const hasExistingOuter = doc.graphics.some((g) => g.layer === 'Edge.Cuts' && g.id === EDGE_OUTER_ID);
+  const frozen = filletShieldOutline(doc.outline, getHeaderFilletProtection(doc)).outline;
+  // Stale frozen cutouts (e.g. from an imported file) are replaced, user-drawn Edge.Cuts stay untouched
+  const nextGraphics: ShieldGraphicItem[] = doc.graphics.filter((g) => !g.id.startsWith(EDGE_AUTO_CUTOUT_PREFIX));
+  if (!hasExistingOuter && frozen.polygon.length >= 3) nextGraphics.push(edgeCutsPolygon(EDGE_OUTER_ID, frozen.polygon));
+  frozen.cutouts
+    .filter((c) => c.polygon.length >= 3)
+    .forEach((c, idx) => nextGraphics.push(edgeCutsPolygon(`${EDGE_AUTO_CUTOUT_PREFIX}${idx + 1}`, c.polygon)));
   return {
     ...doc,
     outline: { ...doc.outline, mode: 'custom-edge-cuts' },
@@ -349,15 +362,15 @@ export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocum
 }
 
 /**
- * Restores parametric outline mode (`outline.mode = 'parametric'`), removing the synthetic
- * `edge_outer_outline` graphic while keeping any user-drawn internal cutouts intact.
+ * Restores parametric outline mode (`outline.mode = 'parametric'`), removing the synthetic outer
+ * outline and frozen cutout graphics (rebuilt from the keep-outs) while keeping user-drawn cutouts intact.
  */
 export function restoreParametricOutline(doc: ShieldDocument, board: BoardProfile): ShieldDocument {
   const baseRect = getEditableBaseRectUm(doc.outline);
   const cleaned: ShieldDocument = {
     ...doc,
     outline: { ...doc.outline, mode: 'parametric' },
-    graphics: doc.graphics.filter((g) => g.id !== 'edge_outer_outline')
+    graphics: doc.graphics.filter((g) => !isFrozenOutlineGraphic(g))
   };
   return rebuildShieldOutlineFromRect(cleaned, board, baseRect);
 }

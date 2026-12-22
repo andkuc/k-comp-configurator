@@ -87,7 +87,7 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     expect(padAt('HDR_ANALOG', '6')).toMatchObject({ xUm: 63500, yUm: 58170, netId: 'NET_I2C_SCL' });
     expect(padAt('HDR_ANALOG', '1').xUm - padAt('HDR_POWER', '8').xUm).toBe(5080);
 
-    // Every header pad & courtyard sits strictly inside compact-header outline [14.5..68.5, 6.5..61.0] with zero duplicate coords
+    // Every header pad & courtyard sits strictly inside compact-header outline [14.5..68.5, 6.5..61.2] with zero duplicate coords
     const seenCoords = new Set<string>();
     for (const p of kPads) {
       expect(p.xUm).toBeGreaterThan(kBounds.minX);

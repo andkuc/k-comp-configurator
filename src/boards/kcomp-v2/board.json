@@ -1007,7 +1007,7 @@
     "shieldPresets": [
       {
         "id": "compact-header",
-        "label": "Compact Header Shield (54 × 54.5 mm)",
+        "label": "Compact Header Shield (54 × 54.7 mm)",
         "topology": "top-shield",
         "outlinePolygonMm": [
           [
@@ -1020,11 +1020,11 @@
           ],
           [
             68.5,
-            61
+            61.2
           ],
           [
             14.5,
-            61
+            61.2
           ]
         ],
         "cornerRadiusMm": 2,
