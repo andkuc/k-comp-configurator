@@ -5,7 +5,7 @@ import type { ActiveComponentInstance, PresetDef, ProjectDocument, ProjectNode }
 import { MAX_HISTORY, APP_VERSION, COPYRIGHT_AUTHOR, CONFIGURATOR_REPO_URL } from './constants';
 import {
   state, getCleanProjectName, getProjectSlug,
-  isMobileViewport, loadComponentSvg, getActiveOnboardDefs
+  loadComponentSvg, getActiveOnboardDefs
 } from './state';
 import { getCompDef, addComponent } from './hardware';
 import { t, tPreset } from '../i18n/index';
@@ -412,8 +412,7 @@ export async function loadPreset(presetId: string): Promise<void> {
   appBus.emit('ui:syncProjectName');
   for (const ext of p.external) await addComponent(ext.id, { ...ext, skipUndo: true });
   state.focusedId = null;
-  state.needsMobileFit = false;
-  if (isMobileViewport()) appBus.emit('ui:setMobileView', { view: 'board' });
+  appBus.emit('preset:loaded', { presetId: p.id });
   appBus.emit('viewport:resetFit');
   appBus.emit('workspace:recompute');
   notifyToast(t('toast.presetLoaded', { name: state.projectName }), {

@@ -489,7 +489,7 @@ Decided by the maintainer on 2026-12-22. All decisions follow the recommendation
 | 3: Workspace by workspace | `#94` Device → `#95` Hardware → `#96` Shield → `#97` accessibility, keyboard, safe areas | A complete mobile design per workspace |
 
 Cross-dependencies:
-- `#88` touches the same fields as `#54` C2. Do C2 first, or merge `#88` into it.
+- `#88` touches the same fields as `#54` C2. Decided 2026-12-22: `#88` came first and moved only `mobileView` and `needsMobileFit` to `uiSessionStore`; C2 keeps the slices, the other nine fields and `boardSvgEl` / `svgCache`.
 - `#91` should land with or after `#54` C3 (self-contained descriptor), which is also prerequisite R1 of `#80`.
 - `#92` needs `#88`, `#90` and `#91`.
 - `#94` needs `#91` and `#93`.

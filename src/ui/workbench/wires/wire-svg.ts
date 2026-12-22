@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
-import { state, escapeHtml, isMobileViewport } from '../../../core/state';
+import { state, escapeHtml } from '../../../core/state';
 import { getDisplayLabel, deactivateOptionalPin, isOptionalPin } from '../../../core/hardware';
 import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import { isCompactViewport } from '../../layout/viewport';
 import { createSvgEl } from '../shared';
 import { HANDLE_HIT_R, handleHitRadius, readHitScale, segmentHitWidth } from '../hit-size';
 import { setHoveredNet } from './net-highlight';
@@ -27,7 +28,7 @@ export function renderComponentWiresAndHandles(
   const board = getActiveBoard();
   // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen in the mobile class); desktop keeps
   // 9 / 11 units. A fixed wire end has no gesture, so it keeps its base size and covers no pins.
-  const hitScale = readHitScale(isMobileViewport(), state.vb);
+  const hitScale = readHitScale(isCompactViewport(), state.vb);
   const handleR = handleHitRadius(hitScale);
   const fixedEndR = String(hitScale.mobile ? HANDLE_HIT_R.mobile : HANDLE_HIT_R.desktop);
   const segW = segmentHitWidth(hitScale);

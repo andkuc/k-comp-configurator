@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workbench Hardware Mutations (Add/Remove/Rewire Modules, Optional Pins, I2C Address & Dual Power Rails)
-import { state, isMobileViewport, loadComponentSvg, getActiveOnboardDefs } from '../state';
+import { state, loadComponentSvg, getActiveOnboardDefs } from '../state';
 import { t, tComp, tOnboard, tDipName } from '../../i18n/index';
 import { getActiveBoard, getNextOnboardVariantId, getOnboardDipIds } from '../../boards';
 import { appBus, type ToastOptions } from '../../store/bus';
@@ -119,17 +119,17 @@ function announceAddedInstance(
 ): void {
   const board = getActiveBoard();
   const i2cHeaderCount = inst.i2cHeader ? state.active.filter((a) => a.i2cHeader === inst.i2cHeader).length : 0;
+  let notice: 'pins-unassigned' | 'i2c-expanded' | null = null;
   if (unassignedPins.length) {
     const needLbl = unassignedPins.map((p) => `${p.id} (${(p.allowedTypes || ['IO']).join('/')})`).join(', ');
     notifyToast(t('toast.actionNeededAdd', { name: getDisplayLabel(def), pins: needLbl }));
-    if (isMobileViewport() && state.mobileView !== 'board') state.needsMobileFit = true;
+    notice = 'pins-unassigned';
   } else if (board.capabilities.hasBreadboard && i2cHeaderCount >= 2 && !skipUndo) {
     notifyToast(t('toast.i2cExpanded', { header: inst.i2cHeader }));
-    if (isMobileViewport() && state.mobileView !== 'board') state.needsMobileFit = true;
-  } else if (isMobileViewport() && state.mobileView !== 'board') {
-    state.needsMobileFit = true;
-    notifyToast(t('toast.addedMobile', { name: getDisplayLabel(def) }));
+    notice = 'i2c-expanded';
   }
+  // #88: the compact-layout reaction (fit on the next board view, "added" toast) is the UI's, see ui/layout/mobile-view.ts.
+  appBus.emit('hardware:instanceAdded', { instanceId: inst.instanceId, compId: inst.compId, notice });
   appBus.emit('workspace:recompute');
   if (!skipUndo) {
     appBus.emit('target:flash', { instanceId: inst.instanceId, panIfOffscreen: true });

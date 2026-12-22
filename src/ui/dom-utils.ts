@@ -46,8 +46,8 @@ export function showToast(msg: string, opts: ToastOptions | null = null): void {
   }
 }
 
+/** Shows a compact-layout Hardware panel; `uiSessionStore` owns the value, `body[data-mobile-view]` mirrors it for CSS. */
 export function setMobileView(view: string): void {
-  state.mobileView = view;
   uiSessionStore.patch({ mobileView: view });
   document.body.setAttribute('data-mobile-view', view);
   document.querySelectorAll<HTMLElement>('.mnav-btn').forEach((b) => {
@@ -59,8 +59,8 @@ export function setMobileView(view: string): void {
   if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
 
   if (view === 'board') {
-    if (state.needsMobileFit) {
-      state.needsMobileFit = false;
+    if (uiSessionStore.get().needsMobileFit) {
+      uiSessionStore.patch({ needsMobileFit: false });
       if (state.active.length) appBus.emit('viewport:resetFit');
       else appBus.emit('viewport:zoomToBoard');
     } else {

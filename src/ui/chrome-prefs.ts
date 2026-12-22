@@ -1,13 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Theme DOM Application, Panel Layout Preferences & Auto-Save Preference
-import {
-  AUTOSAVE_PREF_KEY,
-  LAYOUT_STORAGE_KEY,
-  THEME_STORAGE_KEY,
-  detectInitialTheme,
-  state
-} from '../core/state';
+import { state } from '../core/state';
 import { uiSessionStore } from '../store/ui-session';
 import {
   detectMatchingUiScalePreset,
@@ -16,6 +10,42 @@ import {
 } from '../store/settings';
 import { t } from '../i18n/index';
 import { $ } from './dom-utils';
+import { isPinLegendCompactViewport } from './layout/viewport';
+
+export const THEME_STORAGE_KEY = 'kcomp_theme';
+export const LAYOUT_STORAGE_KEY = 'kcomp_layout_v2';
+export const AUTOSAVE_PREF_KEY = 'kcomp_autosave_enabled';
+
+/** Start theme: `?theme=` (`light` / `white` / `dark`), else the stored choice, else dark. */
+export function detectInitialTheme(): 'dark' | 'light' {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const p = (params.get('theme') || '').toLowerCase();
+    if (p === 'light' || p === 'white') return 'light';
+    if (p === 'dark') return 'dark';
+  } catch (_) {}
+  try {
+    const stored = (localStorage.getItem(THEME_STORAGE_KEY) || '').toLowerCase();
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch (_) {}
+  return 'dark';
+}
+
+/** Start value of Auto-Save: `?autosave=` (`1` / `true` / `on`, `0` / `false` / `off`), else the stored choice, else off. */
+export function detectInitialAutoSaveEnabled(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const p = (params.get('autosave') || '').toLowerCase();
+    if (p === '1' || p === 'true' || p === 'on') return true;
+    if (p === '0' || p === 'false' || p === 'off') return false;
+  } catch (_) {}
+  try {
+    const stored = localStorage.getItem(AUTOSAVE_PREF_KEY);
+    if (stored === '1') return true;
+    if (stored === '0') return false;
+  } catch (_) {}
+  return false;
+}
 
 export function applyUiScaleToDom(
   uiScale: number = settingsStore.getUiFontScale(),
@@ -108,7 +138,7 @@ export function loadLayoutPrefs(): void {
   try {
     const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (!raw) {
-      state.pinLegendCollapsed = window.innerWidth <= 1280;
+      state.pinLegendCollapsed = isPinLegendCompactViewport();
       applyPanelCollapseState();
       applyPinLegendState();
       return;
@@ -130,7 +160,7 @@ export function loadLayoutPrefs(): void {
       hasLegendPref = true;
     }
   } catch (_) {}
-  if (!hasLegendPref) state.pinLegendCollapsed = window.innerWidth <= 1280;
+  if (!hasLegendPref) state.pinLegendCollapsed = isPinLegendCompactViewport();
   applyPanelCollapseState();
   applyPinLegendState();
 }
@@ -146,7 +176,7 @@ export function resetLayoutPrefs(): void {
   for (const prop of ['--sidebar-w', '--inspector-w', '--api-drawer-h']) root.removeProperty(prop);
   state.sidebarCollapsed = false;
   state.inspectorCollapsed = false;
-  state.pinLegendCollapsed = window.innerWidth <= 1280;
+  state.pinLegendCollapsed = isPinLegendCompactViewport();
   applyPanelCollapseState();
   applyPinLegendState();
 }

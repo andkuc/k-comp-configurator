@@ -143,6 +143,7 @@ Where each fact is shown today:
 | :--- | :--- |
 | HF-20 | Onboard parts can be toggled in four places, with four different affordances: the catalog category (+ / ✓), the strip pill, ✕ in the panel and "Free" in Board Pins, plus the board picture itself. |
 | HF-21 | There is no shared selection model. A card click focuses and pans; details live in modals; panel and canvas highlight each other only on hover. |
+| HF-22 | The lab sheet treats pins that stay unconnected on purpose (BMP280 `SDO` as address config, MQ-135 `DO` as optional output) as errors. The wiring list shows "⚠ NICHT ZUGEWIESEN (zuerst Pin freigeben!)", and the BOM counts them as jumper wires: 16 instead of 14 for `env_station`, because `labsheet.ts` counts every entry of `def.pins`. |
 
 ## 5. Design Principles
 
@@ -162,7 +163,7 @@ Where each fact is shown today:
 
 ```text
 ┌ Catalog ─┬ Stage ────────────────────────────────┬ Panel ──────────────────────────────┐
-│ as today │ [legend] [mode]   [5 V][SRAM][ℹ 2]    │ Modules 7│Board 9│Checks ℹ2│Code    │
+│ as today │ [legend] [mode]   [5 V][SRAM][ℹ 2]    │ Modules 7│Board 10│Checks ℹ2│Code   │
 │          │                                       │                                     │
 │          │  board, module cards, wires           │ Modules: list ⇄ detail              │
 │          │  · selection: its pins are labelled   │ Board:   resources → pins glow on   │
@@ -249,7 +250,7 @@ Where each fact is shown today:
 └─────────────────────────────────────────────────┘
 ```
 
-- **Connection:** the complete table from the same projection as the lab sheet (§6.9). It includes power, GND and bus lines, the physical location (header, breadboard hole, carrier row) and the wire colour from the pin spec. Hovering a row highlights that wire on the canvas.
+- **Connection:** the complete table from the same projection as the lab sheet (§6.9). It includes power, GND and bus lines, the physical location (header, breadboard hole, carrier row) and the wire colour from the pin spec. Hovering a row highlights that wire on the canvas. Optional and config pins that stay unconnected appear as "leave free" with their reason (BMP280 `SDO` → address 0x76), never as an error (HF-22).
 - **Settings** carry labels and a one-line "why", for example "0x76 when SDO is tied to GND, 0x77 when tied to VCC; two sensors of the same type need different addresses". The text comes from the existing `i2cAddrOptions[].note`. The existing feature flags still gate the controls (`i2cAddressSwitch`, `powerRailSwitch`, `optionalPins`).
 - **Checks and Good to know are separate:**
   - *Checks* lists only the live findings about this module (filtered by `subjects`, §6.9).
@@ -283,7 +284,7 @@ Where each fact is shown today:
 │  INT0 = D2 · in use: INT1 = D3 START              │
 │ I²C BUS (SDA A4 / SCL A5)         3 devices       │
 │  0x3C OLED · 0x38 AHT10 · 0x76 BMP280             │
-│  headers  H1 ● BMP280   H2 ● AHT10   H3 ○ free    │
+│  headers  H1 ● BMP280   H2 ● AHT10   H3 ◐ 5 V used│
 │ SERIAL (UART)                                     │
 │  hardware UART: USB upload & monitor (D0, D1)     │
 │ 5 V CURRENT      ~227 / 500 mA   ███████░░░░      │
@@ -301,6 +302,7 @@ Where each fact is shown today:
   - `pins[*].caps`, `signalPin`, `blocked*`, `dip`, `onboard`, `adcChannel` and `strapping`;
   - `capabilities.*`, `mcuResources.timerPwmPins`, `i2cHeaders`, `dipSwitches` and `electrical`;
   - `DerivedWorkspace`: `dipStates`, `uartAssignments`, `sram` and `usbCurrent`.
+- **Partial use is real:** in `env_station`, `PWR_5V` already feeds the MQ-135, so the allocator powers the DS18B20 from `H3_VCC` (lab sheet: "I2C H3 VCC (5V)"). H3 is therefore neither free nor taken: its I²C lines are free, its 5 V pin is used. Header chips must show this state.
 - **Per board:**
   - **ESP32-S3:** GPIO with ADC1 (Wi-Fi safe) vs ADC2 (blocked while Wi-Fi is on), strapping pins (usable with care), I²C via the GPIO matrix (default 8/9), three UARTs and 3.3 V logic.
   - **TinyArcBuddy:** PB0–PB5 and their onboard users; external modules are not supported.

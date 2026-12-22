@@ -3,6 +3,7 @@
 // Left Sidebar & Right Inspector Resizable Splitters with Persisted Collapse State
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
+import { getViewportWidth } from '../layout/viewport';
 import { applyPanelCollapseState, saveLayoutPrefs } from '../chrome-prefs';
 import { appBus } from '../../store/bus';
 
@@ -51,7 +52,7 @@ export function bindSidebarResizer(): void {
     if (!state.resizingSidebar) return;
     const inspW = state.inspectorCollapsed ? 16 : getCssPxVar('--inspector-w', 330);
     const minW = 192;
-    const maxW = Math.max(minW, Math.min(520, window.innerWidth - inspW - 340));
+    const maxW = Math.max(minW, Math.min(520, getViewportWidth() - inspW - 340));
     const newW = Math.max(minW, Math.min(maxW, e.clientX));
     document.documentElement.style.setProperty('--sidebar-w', `${Math.round(newW)}px`);
   });
@@ -106,8 +107,8 @@ export function bindInspectorResizer(): void {
     if (!state.resizingInspector) return;
     const sideW = state.sidebarCollapsed ? 16 : getCssPxVar('--sidebar-w', 236);
     const minW = 240;
-    const maxW = Math.max(minW, Math.min(720, window.innerWidth - sideW - 340));
-    const newW = Math.max(minW, Math.min(maxW, window.innerWidth - e.clientX));
+    const maxW = Math.max(minW, Math.min(720, getViewportWidth() - sideW - 340));
+    const newW = Math.max(minW, Math.min(maxW, getViewportWidth() - e.clientX));
     document.documentElement.style.setProperty('--inspector-w', `${Math.round(newW)}px`);
   });
 

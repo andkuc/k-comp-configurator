@@ -64,6 +64,13 @@ export interface AppEventMap {
     input?: 'pointer' | 'touch' | 'keyboard';
     mobile?: boolean;
   };
+  /**
+   * A module instance joined the design (quick add, preset, project load or click-to-place), before the recompute.
+   * `notice` names the toast the core already showed, if any; layout reactions are the UI's (#88).
+   */
+  'hardware:instanceAdded': { instanceId: string; compId: string; notice: 'pins-unassigned' | 'i2c-expanded' | null };
+  /** A lab preset replaced the design, before the view fit and recompute (#88). */
+  'preset:loaded': { presetId: string };
   'history:undo': void;
   'history:updateButtons': void;
   'viewport:applyViewBox': void;

@@ -4,9 +4,13 @@
 import './styles/style.css';
 import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCarrierEnabled } from './boards';
-import { state, fetchSvgAssetText, getActiveOnboardDefs, detectInitialAutoSaveEnabled } from './core/state';
+import { state, fetchSvgAssetText, getActiveOnboardDefs } from './core/state';
 import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
-import { initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState } from './ui/chrome-prefs';
+import {
+  initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
+} from './ui/chrome-prefs';
+import { bindMobileViewPolicy } from './ui/layout/mobile-view';
+import { isCompactViewport } from './ui/layout/viewport';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
 import {
   mountBoardSvg, syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard,
@@ -99,6 +103,7 @@ appBus.on('ui:toast', ({ msg, opts }) => showToast(msg, opts ?? null));
 appBus.on('ui:syncProjectName', () => syncProjectNameUI());
 appBus.on('ui:syncWorkbenchToggles', () => syncWorkbenchToggles());
 appBus.on('ui:setMobileView', ({ view }) => setMobileView(view));
+bindMobileViewPolicy();
 appBus.on('codeblock:spotlight', ({ blockId }) => setSpotlightBlock(blockId));
 appBus.on('history:push', () => pushUndoState());
 appBus.on('history:undo', () => { void performUndo(); });
@@ -222,7 +227,7 @@ async function init(): Promise<void> {
     const loadedFromHash = await tryLoadFromUrlHash();
     const loadedFromAuto = !loadedFromHash ? await tryLoadFromAutoSave() : false;
     if (!loadedFromHash && !loadedFromAuto) {
-      if (window.innerWidth <= 960) zoomToBoard();
+      if (isCompactViewport()) zoomToBoard();
       else applyViewBox();
     } else if (loadedFromAuto) {
       showToast(t('toast.restoredAutoSave'), {

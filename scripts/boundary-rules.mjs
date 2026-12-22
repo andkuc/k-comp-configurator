@@ -22,7 +22,7 @@ export const CORE_STORE_BASELINE = new Set([
   'src/core/persistence.ts'
 ]);
 
-/** [HEADLESS+] Layers that must stay free of browser globals and DOM element types. */
+/** [HEADLESS+] Layers that must stay free of browser globals, DOM element types and viewport queries. */
 export const HEADLESS_PLUS_LAYERS = new Set(['types', 'boards', 'catalog', 'store', 'services', 'core']);
 
 /**
@@ -35,7 +35,8 @@ export const HEADLESS_PLUS_BASELINE = {
   // Browser JS embedded in the generated standalone iBOM / paper-template HTML, not executed by the app.
   'src/core/shield/export/ibom.ts': ['localStorage', 'window'],
   'src/core/shield/export/paper-template.ts': ['window'],
-  'src/core/state.ts': ['SVG*Element', 'localStorage', 'window'],
+  // #88: viewport check, theme / Auto-Save start detection and storage keys moved to src/ui/.
+  'src/core/state.ts': ['SVG*Element'],
   'src/store/settings.ts': ['localStorage', 'window'],
   'src/types/state.ts': ['SVG*Element']
 };
@@ -46,7 +47,9 @@ const BROWSER_TOKEN_PATTERNS = [
   ['localStorage', /\blocalStorage\b/],
   ['sessionStorage', /\bsessionStorage\b/],
   ['HTML*Element', /\bHTML[A-Za-z]*Element\b/],
-  ['SVG*Element', /\bSVG[A-Za-z]*Element\b/]
+  ['SVG*Element', /\bSVG[A-Za-z]*Element\b/],
+  // #88: window size and media queries belong to src/ui/layout/viewport.ts; no headless file may use them (zero baseline).
+  ['viewport', /\b(?:innerWidth|innerHeight|outerWidth|outerHeight|matchMedia|visualViewport|devicePixelRatio)\b/]
 ];
 
 /** Returns the sorted browser-global tokens a comment-stripped source uses. */

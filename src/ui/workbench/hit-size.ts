@@ -12,7 +12,7 @@ export const HANDLE_HIT_R = { desktop: 9, mobile: 15 } as const;
 export const SEGMENT_HIT_W = { desktop: 11, mobile: 15 } as const;
 
 export interface HitScale {
-  /** Mobile viewport class (`isMobileViewport()`). */
+  /** Compact viewport class (`isCompactViewport()`, ui/layout/viewport.ts). */
   mobile: boolean;
   /** Screen pixels per master SVG unit; 0 on desktop or while the canvas has no size (base sizes apply). */
   pxPerUnit: number;

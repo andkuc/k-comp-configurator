@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Click-to-Place Input Kind (#72): which input started a placement — mouse / pen, touch or keyboard — so the
 // session can show the ghost at the pointer, at the suggested slot with ✓ / ✕, or at the slot with arrow keys.
+import { hasFinePointer } from '../../layout/viewport';
 
 export type PlacementInput = 'pointer' | 'touch' | 'keyboard';
 
@@ -31,10 +32,6 @@ function consumeKeyClick(): boolean {
   const byKey = lastKeyAt > lastPointerAt && now - lastKeyAt <= KEY_CLICK_WINDOW_MS;
   lastKeyAt = 0;
   return byKey;
-}
-
-function hasFinePointer(): boolean {
-  return typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches;
 }
 
 /**

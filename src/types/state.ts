@@ -174,8 +174,6 @@ export interface WorkbenchState {
   rotateComp: any;
   dragWire: any;
   dragWireSeg: any;
-  mobileView: string;
-  needsMobileFit: boolean;
   toastTimer: ReturnType<typeof setTimeout> | null;
 }
 

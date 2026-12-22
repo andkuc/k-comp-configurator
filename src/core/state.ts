@@ -7,10 +7,6 @@ import { t } from '../i18n/index';
 import { DEFAULT_BOARD_ID, getActiveBoard } from '../boards';
 import { createEmptyProposal } from './proposal';
 
-export const THEME_STORAGE_KEY = 'kcomp_theme';
-export const LAYOUT_STORAGE_KEY = 'kcomp_layout_v2';
-export const AUTOSAVE_PREF_KEY = 'kcomp_autosave_enabled';
-
 export const state: WorkbenchState = {
   boardId: DEFAULT_BOARD_ID,
   codeProfile: 'board-driver-cpp',
@@ -74,8 +70,6 @@ export const state: WorkbenchState = {
   rotateComp: null,
   dragWire: null,
   dragWireSeg: null,
-  mobileView: 'board',
-  needsMobileFit: false,
   toastTimer: null
 };
 
@@ -88,20 +82,6 @@ export { escapeHtml } from './html';
 
 export function isLightTheme(): boolean {
   return state.theme === 'light';
-}
-
-export function detectInitialTheme(): 'dark' | 'light' {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const p = (params.get('theme') || '').toLowerCase();
-    if (p === 'light' || p === 'white') return 'light';
-    if (p === 'dark') return 'dark';
-  } catch (_) {}
-  try {
-    const stored = (localStorage.getItem(THEME_STORAGE_KEY) || '').toLowerCase();
-    if (stored === 'light' || stored === 'dark') return stored;
-  } catch (_) {}
-  return 'dark';
 }
 
 // Electrical Net Classifier — groups electrically connected pins (5V, 3.3V, GND, I2C SDA/SCL, RESET, or signal pin)
@@ -131,25 +111,6 @@ export function getProjectSlug(fallback: string = getActiveBoard().id): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
   return clean || fallback;
-}
-
-export function detectInitialAutoSaveEnabled(): boolean {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const p = (params.get('autosave') || '').toLowerCase();
-    if (p === '1' || p === 'true' || p === 'on') return true;
-    if (p === '0' || p === 'false' || p === 'off') return false;
-  } catch (_) {}
-  try {
-    const stored = localStorage.getItem(AUTOSAVE_PREF_KEY);
-    if (stored === '1') return true;
-    if (stored === '0') return false;
-  } catch (_) {}
-  return false;
-}
-
-export function isMobileViewport(): boolean {
-  return typeof window !== 'undefined' && window.innerWidth <= 960;
 }
 
 function decodeSvgDataUrl(dataUrl: string): string | null {

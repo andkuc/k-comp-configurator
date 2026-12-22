@@ -17,7 +17,10 @@ export interface UiSessionSnapshot {
   pinLegendCollapsed: boolean;
   wiringSubTab: 'modules' | 'pins';
   pinFilter: 'all' | 'used' | 'free';
+  /** Compact-layout Hardware panel (`board`, `parts`, `wiring`, `code`); the only owner since #88. */
   mobileView: string;
+  /** A module was added while another compact panel was showing: the next switch to `board` fits the view. */
+  needsMobileFit: boolean;
 }
 
 type UiSessionListener = (
@@ -38,7 +41,8 @@ function createDefaultSession(): UiSessionSnapshot {
     pinLegendCollapsed: false,
     wiringSubTab: 'modules',
     pinFilter: 'all',
-    mobileView: 'board'
+    mobileView: 'board',
+    needsMobileFit: false
   };
 }
 

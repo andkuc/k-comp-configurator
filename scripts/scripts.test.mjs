@@ -766,8 +766,12 @@ test('boundary-rules: [LAYER] core ↛ store allows only the baseline files and 
   assert.match(cleaned.hints[0], /legacy\.ts no longer imports store — remove from CORE_STORE_BASELINE/);
 });
 
-test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types in headless layers beyond the baseline (#53)', () => {
-  assert.deepEqual(detectBrowserTokens('const w = window.innerWidth; localStorage.getItem("k");'), ['localStorage', 'window']);
+test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types/viewport queries in headless layers beyond the baseline (#53, #88)', () => {
+  assert.deepEqual(detectBrowserTokens('const w = window.innerWidth; localStorage.getItem("k");'), ['localStorage', 'viewport', 'window']);
+  // #88: viewport queries count without `window.` too (destructured or global access).
+  assert.deepEqual(detectBrowserTokens('const { innerHeight } = globalThis; matchMedia("(max-width: 960px)");'), ['viewport']);
+  assert.deepEqual(detectBrowserTokens('const vv = visualViewport; const r = devicePixelRatio; outerWidth;'), ['viewport']);
+  assert.deepEqual(detectBrowserTokens('const innerWidthPx = 960; const viewport = { w: 1 };'), []);
   assert.deepEqual(detectBrowserTokens('let el: HTMLDivElement | SVGGElement; sessionStorage.clear();'), ['HTML*Element', 'SVG*Element', 'sessionStorage']);
   // Prose such as "the sync window." inside a string and a bare typeof guard are not browser access.
   assert.deepEqual(detectBrowserTokens('const msg = `tap RESET during the sync window.`; typeof window;'), []);
@@ -1053,7 +1057,7 @@ test('mobile-audit: seeded storage keys and view selectors still exist in the ap
   assert.deepEqual(keys, ['kcomp_settings_v1', 'kcomp_lang', 'kcomp_theme']);
   assert.match(read('src/store/settings-types.ts'), /SETTINGS_STORAGE_KEY = 'kcomp_settings_v1'/);
   assert.match(read('src/i18n/index.ts'), /STORAGE_KEY = 'kcomp_lang'/);
-  assert.match(read('src/core/state.ts'), /THEME_STORAGE_KEY = 'kcomp_theme'/);
+  assert.match(read('src/ui/chrome-prefs.ts'), /THEME_STORAGE_KEY = 'kcomp_theme'/);
   assert.match(seed, /"de"/);
   assert.match(seed, /basePreset/);
 

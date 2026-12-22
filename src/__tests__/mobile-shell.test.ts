@@ -6,11 +6,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LAYOUT_STORAGE_KEY, state } from '../core/state';
+import { state } from '../core/state';
 import { setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
-import { loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
+import { LAYOUT_STORAGE_KEY, loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
 import { resetArchEnv } from './helpers/test-env';
 

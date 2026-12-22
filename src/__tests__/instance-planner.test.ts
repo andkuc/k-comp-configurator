@@ -7,6 +7,7 @@ import { CATALOG } from '../catalog';
 import { state, getActiveOnboardDefs } from '../core/state';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
+import { uiSessionStore } from '../store/ui-session';
 import { initI18n } from '../i18n';
 import {
   addComponent,
@@ -49,7 +50,7 @@ function snapshotDesign(): string {
     nextInst: state.nextInst,
     focusedId: state.focusedId,
     powerRailMode: state.powerRailMode,
-    needsMobileFit: state.needsMobileFit
+    needsMobileFit: uiSessionStore.get().needsMobileFit
   });
 }
 
