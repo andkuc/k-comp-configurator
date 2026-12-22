@@ -8,6 +8,7 @@ import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
 import { getOutlineBoundsUm } from '../model';
+import { arcMidpointUm, type OutlineContour } from '../outline-fillet';
 import { buildQrSilkscreenRectsUm } from './qr-silkscreen';
 
 function escSexp(raw: string): string {
@@ -147,20 +148,22 @@ export function generateShieldKicadPcb(
     lines.push(`  )`);
   }
 
-  // 3. Board Outline & Cutouts on Edge.Cuts
-  const emitPolyLines = (pts: ReadonlyArray<PointUm>, layer: string, widthUm: IntUm): void => {
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
+  // 3. Board Outline & Cutouts on Edge.Cuts (straight edges + exact fillet arcs)
+  const pt = (p: PointUm): string => `${mapX(p.xUm)} ${mapY(p.yUm)}`;
+  const emitContour = (segs: OutlineContour, layer: string, widthUm: IntUm): void => {
+    const tail = `(stroke (width ${fmtMm(widthUm)}) (type solid)) (layer "${layer}"))`;
+    for (const sg of segs) {
       lines.push(
-        `  (gr_line (start ${mapX(a.xUm)} ${mapY(a.yUm)}) (end ${mapX(b.xUm)} ${mapY(b.yUm)}) (stroke (width ${fmtMm(widthUm)}) (type solid)) (layer "${layer}"))`
+        sg.kind === 'arc'
+          ? `  (gr_arc (start ${pt(sg.from)}) (mid ${pt(arcMidpointUm(sg))}) (end ${pt(sg.to)}) ${tail}`
+          : `  (gr_line (start ${pt(sg.from)}) (end ${pt(sg.to)}) ${tail}`
       );
     }
   };
-  emitPolyLines(eff.outline.polygon, 'Edge.Cuts', 150);
-  for (const c of eff.outline.cutouts) {
-    if (c.polygon.length >= 3) emitPolyLines(c.polygon, 'Edge.Cuts', 150);
-  }
+  emitContour(eff.contours.outer, 'Edge.Cuts', 150);
+  eff.outline.cutouts.forEach((c, i) => {
+    if (c.polygon.length >= 3) emitContour(eff.contours.cutouts[i] ?? [], 'Edge.Cuts', 150);
+  });
   for (const chain of eff.openChains) {
     for (let i = 0; i < chain.length - 1; i++) {
       lines.push(

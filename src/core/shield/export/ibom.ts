@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Interactive Offline HTML Assembly & Soldering Assistant (iBOM, Zero External CDNs, Zero <filter>)
 import type { BoardProfile, PointUm, ShieldDocument } from '../../../types';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { getPartCourtyardBoundsUm } from '../model';
 import { resolveAllPads } from '../routing/geom';
@@ -40,8 +41,9 @@ export function generateShieldIBomHtml(
   const vbW = (frame.widthMm + padMm * 2).toFixed(2);
   const vbH = (frame.heightMm + padMm * 2).toFixed(2);
 
-  const outlineSvg = `<polygon points="${polyToSvgPoints(doc.outline.polygon)}" fill="#0f291e" stroke="#34d399" stroke-width="0.35"/>`;
-  const cutoutsSvg = doc.outline.cutouts
+  const eff = resolveEffectiveOutline(doc).outline;
+  const outlineSvg = `<polygon points="${polyToSvgPoints(eff.polygon)}" fill="#0f291e" stroke="#34d399" stroke-width="0.35"/>`;
+  const cutoutsSvg = eff.cutouts
     .map((c) => `<polygon points="${polyToSvgPoints(c.polygon)}" fill="#0b1120" stroke="#f59e0b" stroke-width="0.25" stroke-dasharray="1.2,0.8"/>`)
     .join('');
 

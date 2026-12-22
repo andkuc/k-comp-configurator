@@ -16,6 +16,7 @@ import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
 import { transformLocalToWorldUm } from '../model';
+import type { OutlineContour } from '../outline-fillet';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import {
   createFabFrame,
@@ -41,6 +42,8 @@ class GerberWriter {
   private nextD = 10;
   private activeD = -1;
   private polarity: 'D' | 'C' = 'D';
+  private interpolation: 'G01' | 'G02' | 'G03' = 'G01';
+  private multiQuadrant = false;
 
   private ensureAperture(key: string, spec: string): number {
     let code = this.apertures.get(key);
@@ -106,6 +109,42 @@ class GerberWriter {
       this.body.push(`X${this.coord(pts[i].xUm)}Y${this.coord(pts[i].yUm)}D01*`);
     }
     this.body.push(`X${this.coord(pts[0].xUm)}Y${this.coord(pts[0].yUm)}D01*`);
+  }
+
+  private setInterpolation(mode: 'G01' | 'G02' | 'G03'): void {
+    if (this.interpolation !== mode) {
+      this.body.push(`${mode}*`);
+      this.interpolation = mode;
+    }
+  }
+
+  /** Closed Edge.Cuts contour: straight segments as G01, fillet arcs as exact G02/G03 (G75 multi-quadrant). */
+  contour(segs: OutlineContour, frame: FabFrame): void {
+    if (segs.length === 0) return;
+    const fab = (xUm: number, yUm: number) => ({ x: xUm - frame.bounds.minX, y: frame.bounds.maxY - yUm });
+    const p0 = toFabCoordsUm(segs[0].from.xUm, segs[0].from.yUm, frame);
+    this.body.push(`X${this.coord(p0.xUm)}Y${this.coord(p0.yUm)}D02*`);
+    for (const s of segs) {
+      const to = toFabCoordsUm(s.to.xUm, s.to.yUm, frame);
+      if (s.kind === 'line') {
+        this.setInterpolation('G01');
+        this.body.push(`X${this.coord(to.xUm)}Y${this.coord(to.yUm)}D01*`);
+        continue;
+      }
+      const from = toFabCoordsUm(s.from.xUm, s.from.yUm, frame);
+      const c = fab(s.center.xUm, s.center.yUm);
+      // Fab frame flips Y, so derive the direction there: fillet sweeps are < 180°, cross > 0 = counter-clockwise
+      const cross = (from.xUm - c.x) * (to.yUm - c.y) - (from.yUm - c.y) * (to.xUm - c.x);
+      if (!this.multiQuadrant) {
+        this.body.push('G75*');
+        this.multiQuadrant = true;
+      }
+      this.setInterpolation(cross > 0 ? 'G03' : 'G02');
+      this.body.push(
+        `X${this.coord(to.xUm)}Y${this.coord(to.yUm)}I${this.coord(c.x - from.xUm)}J${this.coord(c.y - from.yUm)}D01*`
+      );
+    }
+    this.setInterpolation('G01');
   }
 
   region(pts: ReadonlyArray<PointUm>): void {
@@ -334,12 +373,10 @@ function emitEdgeCutsLayer(doc: ShieldDocument, frame: FabFrame): string {
   const w = new GerberWriter();
   const eff = resolveEffectiveOutline(doc);
   w.selectCircle(150);
-  w.polygonOutline(toFabPolygon(eff.outline.polygon, frame));
-  for (const cut of eff.outline.cutouts) {
-    if (cut.polygon.length >= 3) {
-      w.polygonOutline(toFabPolygon(cut.polygon, frame));
-    }
-  }
+  w.contour(eff.contours.outer, frame);
+  eff.outline.cutouts.forEach((cut, i) => {
+    if (cut.polygon.length >= 3) w.contour(eff.contours.cutouts[i] ?? [], frame);
+  });
   for (const chain of eff.openChains) {
     for (let i = 0; i < chain.length - 1; i++) {
       const a = toFabCoordsUm(chain[i].xUm, chain[i].yUm, frame);

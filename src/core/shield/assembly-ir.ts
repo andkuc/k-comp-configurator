@@ -18,6 +18,7 @@ import {
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { mmToUm, transformLocalToWorldUm } from './model';
+import { roundPolygonCornersUm } from './outline-fillet';
 import { findShieldSlabCollisions } from './shield-material';
 import { buildStandoffBody3d, formatStandoffLabel } from './standoffs';
 
@@ -159,17 +160,21 @@ export function buildMechanicalAssemblyIR(
   const shieldZBottomUm = isTopShield ? stackHeightUm : -shieldThickUm;
   const shieldZTopUm = shieldZBottomUm + shieldThickUm;
 
+  const baseCornerRadiusUm = mmToUm(mech.cornerRadiusMm ?? 1.5);
   const baseLayer: AssemblyBoardLayer = {
     id: 'base-board',
     zBottomUm: baseZBottomUm,
     thicknessUm: baseThickUm,
-    cornerRadiusUm: mmToUm(mech.cornerRadiusMm ?? 1.5),
-    outlinePolygon: [
-      { xUm: 0, yUm: 0 },
-      { xUm: mmToUm(mech.widthMm), yUm: 0 },
-      { xUm: mmToUm(mech.widthMm), yUm: mmToUm(mech.heightMm) },
-      { xUm: 0, yUm: mmToUm(mech.heightMm) }
-    ],
+    cornerRadiusUm: baseCornerRadiusUm,
+    outlinePolygon: roundPolygonCornersUm(
+      [
+        { xUm: 0, yUm: 0 },
+        { xUm: mmToUm(mech.widthMm), yUm: 0 },
+        { xUm: mmToUm(mech.widthMm), yUm: mmToUm(mech.heightMm) },
+        { xUm: 0, yUm: mmToUm(mech.heightMm) }
+      ],
+      baseCornerRadiusUm
+    ),
     cutouts: [],
     mountingHoles: mech.mountingHoles.map((h) => ({
       id: h.id,

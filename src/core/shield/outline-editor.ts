@@ -1,12 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure DOM-Free Flexible Shield Outline Editor (Clipper2 Boolean Auto-Cutouts, Header-Safe Clamping & Board-Hole Sync)
+// Pure DOM-Free Flexible Shield Outline Editor (Clipper2 Boolean Auto-Cutouts, Minimum Web, Header-Safe Clamping & Board-Hole Sync)
 import {
-  ClipType,
   FillRule,
-  PolyTree64,
   area,
-  booleanOpWithPolyTree,
   difference,
   type Path64,
   type Paths64,
@@ -24,8 +21,9 @@ import type {
 } from '../../types';
 import { ensureMountingHoleFootprint, getFootprintDef } from './footprints';
 import { getOutlineBoundsUm, getPartCourtyardBoundsUm, mmToUm } from './model';
+import { clampCornerRadiusUm, filletShieldOutline, type FilletProtection } from './outline-fillet';
 import { pointInBoardUm } from './routing/geom';
-import { buildShieldMaterialPaths, materialAreaInRectUm2 } from './shield-material';
+import { MIN_WEB_UM, buildShieldMaterialPaths, enforceMinimumWebUm, materialAreaInRectUm2 } from './shield-material';
 
 export type OutlineResizeHandle = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
 
@@ -37,6 +35,8 @@ export interface OverlappingKeepOutInfo {
 }
 
 const HEADER_MARGIN_UM: IntUm = 2200;
+/** Copper margin around mating header courtyards that auto-cutouts and convex fillets never touch. */
+export const HEADER_CUTOUT_PROTECT_UM: IntUm = 1400;
 const KEEPOUT_CLEARANCE_UM: IntUm = 1000;
 const MIN_BOARD_SPAN_UM: IntUm = 15000;
 /** A keep-out counts as cut out on a fixed preset outline when less than this share of it lies under PCB material. */
@@ -92,6 +92,23 @@ export function getProtectedHeadersBoundsUm(doc: ShieldDocument): ShieldOutlineR
     maxX: Math.round(maxX + HEADER_MARGIN_UM),
     maxY: Math.round(maxY + HEADER_MARGIN_UM)
   };
+}
+
+function getHeaderCourtyardsUm(doc: ShieldDocument): ShieldOutlineRectUm[] {
+  return doc.parts
+    .filter((p) => p.role === 'base-header')
+    .map((h) => getPartCourtyardBoundsUm(h, getFootprintDef(h.footprintId)));
+}
+
+/** Mating header courtyards grown by `HEADER_CUTOUT_PROTECT_UM`: material auto-cutouts never remove. */
+export function getHeaderProtectRectsUm(doc: ShieldDocument): ShieldOutlineRectUm[] {
+  const m = HEADER_CUTOUT_PROTECT_UM;
+  return getHeaderCourtyardsUm(doc).map((c) => ({ minX: c.minX - m, minY: c.minY - m, maxX: c.maxX + m, maxY: c.maxY + m }));
+}
+
+/** Convex corner fillets keep `HEADER_CUTOUT_PROTECT_UM` (Euclidean) of material around every header courtyard. */
+export function getHeaderFilletProtection(doc: ShieldDocument): FilletProtection {
+  return { rects: getHeaderCourtyardsUm(doc), marginUm: HEADER_CUTOUT_PROTECT_UM };
 }
 
 /** Clamps a proposed Shield rectangle so mating headers stay safely inside and dimensions remain valid. */
@@ -191,7 +208,8 @@ function isZoneOpenInMaterial(material: Paths64, zRect: ShieldOutlineRectUm): bo
 
 /**
  * Rebuilds `outline.polygon` and `outline.cutouts` via `clipper2-ts` boolean difference
- * (`baseRectUm - activeKeepOuts`) while automatically syncing locked board mounting holes (`MH1..MH6`).
+ * (`baseRectUm - activeKeepOuts`), removes material webs below `MIN_WEB_UM` (merging the neighbouring
+ * cutouts) and automatically syncs locked board mounting holes (`MH1..MH6`) against the filleted outline.
  */
 export function rebuildShieldOutlineFromRect(
   doc: ShieldDocument,
@@ -209,10 +227,6 @@ export function rebuildShieldOutlineFromRect(
   const ignoredSet = new Set(ignoredIds);
   const cornerRadiusUm = opts?.cornerRadiusUm ?? doc.outline.cornerRadiusUm;
 
-  const hdrRects = doc.parts
-    .filter((p) => p.role === 'base-header')
-    .map((h) => getPartCourtyardBoundsUm(h, getFootprintDef(h.footprintId)));
-
   const subtractPaths: Paths64 = [];
   const activeReasons: string[] = [];
 
@@ -228,14 +242,7 @@ export function rebuildShieldOutlineFromRect(
   }
 
   // Trim any keep-out cutout against locked mating headers (+1.4 mm copper margin) so headers are NEVER sliced
-  const hdrProtectPaths: Paths64 = hdrRects.map((hr) =>
-    rectToPath64({
-      minX: hr.minX - 1400,
-      minY: hr.minY - 1400,
-      maxX: hr.maxX + 1400,
-      maxY: hr.maxY + 1400
-    })
-  );
+  const hdrProtectPaths: Paths64 = getHeaderProtectRectsUm(doc).map(rectToPath64);
   const safeSubtractPaths: Paths64 =
     subtractPaths.length > 0 && hdrProtectPaths.length > 0
       ? difference(subtractPaths, hdrProtectPaths, FillRule.NonZero)
@@ -250,8 +257,9 @@ export function rebuildShieldOutlineFromRect(
   const cutouts: Array<{ id: string; reason?: string; polygon: PointUm[] }> = [];
 
   if (safeSubtractPaths.length > 0) {
-    const tree = new PolyTree64();
-    booleanOpWithPolyTree(ClipType.Difference, [rectToPath64(clamped)], safeSubtractPaths, tree, FillRule.NonZero);
+    // Material = rect − keep-outs, then drop webs < 2 mm; header protection is unioned back untouched
+    const material = difference([rectToPath64(clamped)], safeSubtractPaths, FillRule.NonZero);
+    const tree = enforceMinimumWebUm(material, MIN_WEB_UM, hdrProtectPaths);
 
     // Choose the largest outer polygon (the main Shield PCB containing the mating headers)
     let bestOuter: PolyPath64 | null = null;
@@ -284,7 +292,7 @@ export function rebuildShieldOutlineFromRect(
   const nextOutline: ShieldBoardOutline = {
     ...doc.outline,
     presetId: 'custom',
-    cornerRadiusUm: Math.max(0, Math.min(6000, Math.round(cornerRadiusUm))),
+    cornerRadiusUm: clampCornerRadiusUm(cornerRadiusUm),
     polygon,
     cutouts,
     baseRectUm: clamped,
@@ -292,8 +300,8 @@ export function rebuildShieldOutlineFromRect(
     autoCutoutKeepOuts: autoOn
   };
 
-  // Automatically sync locked baseboard mounting holes (MH1..MH6) that lie cleanly inside the new outline!
-  const nextParts = syncBoardMountingHolesToOutline(doc.parts, board, nextOutline);
+  // Automatically sync locked baseboard mounting holes (MH1..MH6) that lie cleanly inside the new (filleted) outline
+  const nextParts = syncBoardMountingHolesToOutline(doc.parts, board, filletShieldOutline(nextOutline, getHeaderFilletProtection(doc)).outline);
   return { ...doc, outline: nextOutline, parts: nextParts };
 }
 

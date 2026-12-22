@@ -16,6 +16,7 @@ export {
 } from './parametric-footprints';
 export * from './model';
 export * from './outline-editor';
+export * from './outline-fillet';
 export * from './vector-font';
 export * from './graphics-geom';
 export * from './auto-silkscreen-text';

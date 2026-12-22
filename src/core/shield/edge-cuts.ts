@@ -11,7 +11,8 @@ import type {
   ShieldOutlineMode
 } from '../../types';
 import { flattenGraphicItem } from './graphics-geom';
-import { getEditableBaseRectUm, rebuildShieldOutlineFromRect } from './outline-editor';
+import { getEditableBaseRectUm, getHeaderFilletProtection, rebuildShieldOutlineFromRect } from './outline-editor';
+import { filletShieldOutline, polygonToContour, type OutlineContour } from './outline-fillet';
 import { distPointsUm, pointInPolygonUm, segmentsIntersect } from './routing/geom';
 
 export interface EdgeCutsValidationIssue {
@@ -23,13 +24,20 @@ export interface EdgeCutsValidationIssue {
 
 export interface EffectiveShieldOutline {
   readonly mode: ShieldOutlineMode;
+  /** Effective outline; in parametric mode polygon & cutouts carry the flattened `cornerRadiusUm` fillets. */
   readonly outline: ShieldBoardOutline;
+  /** Exact Edge.Cuts contours (lines + fillet arcs) for fab exports; `cutouts` aligns with `outline.cutouts`. */
+  readonly contours: { readonly outer: OutlineContour; readonly cutouts: ReadonlyArray<OutlineContour> };
   readonly userCutoutPolygons: ReadonlyArray<ReadonlyArray<PointUm>>;
   readonly openChains: ReadonlyArray<ReadonlyArray<PointUm>>;
   readonly issues: ReadonlyArray<EdgeCutsValidationIssue>;
 }
 
 const CHAIN_TOL_UM = 160;
+
+function straightContours(outline: ShieldBoardOutline): EffectiveShieldOutline['contours'] {
+  return { outer: polygonToContour(outline.polygon), cutouts: outline.cutouts.map((c) => polygonToContour(c.polygon)) };
+}
 
 function polygonAreaAbsUm2(poly: ReadonlyArray<PointUm>): number {
   if (poly.length < 3) return 0;
@@ -153,11 +161,14 @@ function chainOpenEdgeSegments(
 export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOutline {
   const mode: ShieldOutlineMode = doc.outline.mode ?? 'parametric';
   const edgeGraphics = doc.graphics.filter((g) => g.layer === 'Edge.Cuts');
+  // Parametric outlines get their corner radius here (custom Edge.Cuts geometry stays exactly as drawn)
+  const filleted = mode === 'parametric' ? filletShieldOutline(doc.outline, getHeaderFilletProtection(doc)) : null;
 
-  if (edgeGraphics.length === 0 && mode === 'parametric') {
+  if (filleted && edgeGraphics.length === 0) {
     return {
       mode,
-      outline: doc.outline,
+      outline: filleted.outline,
+      contours: { outer: filleted.outerContour, cutouts: filleted.cutoutContours },
       userCutoutPolygons: [],
       openChains: [],
       issues: []
@@ -226,6 +237,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
       return {
         mode,
         outline: doc.outline,
+        contours: straightContours(doc.outline),
         userCutoutPolygons: [],
         openChains: chained.openChains,
         issues
@@ -255,13 +267,15 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
     return {
       mode,
       outline: nextOutline,
+      contours: straightContours(nextOutline),
       userCutoutPolygons: innerLoops,
       openChains: chained.openChains,
       issues
     };
   }
 
-  // Parametric mode: keep parametric outer polygon & auto-cutouts, append closed inner Edge.Cuts loops as cutouts
+  // Parametric mode: keep parametric (filleted) outer polygon & auto-cutouts, append closed inner Edge.Cuts loops as cutouts
+  const base = filleted ?? filletShieldOutline(doc.outline, getHeaderFilletProtection(doc));
   const userCutouts: PointUm[][] = [];
   for (const entry of validLoops) {
     const c = polygonCentroidUm(entry.poly);
@@ -273,7 +287,8 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
   if (userCutouts.length === 0) {
     return {
       mode,
-      outline: doc.outline,
+      outline: base.outline,
+      contours: { outer: base.outerContour, cutouts: base.cutoutContours },
       userCutoutPolygons: [],
       openChains: chained.openChains,
       issues
@@ -281,7 +296,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
   }
 
   const mergedCutouts = [
-    ...doc.outline.cutouts,
+    ...base.outline.cutouts,
     ...userCutouts.map((poly, idx) => ({
       id: `EDGE_CUTOUT_${idx + 1}`,
       reason: 'User Edge.Cuts cutout',
@@ -292,9 +307,10 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
   return {
     mode,
     outline: {
-      ...doc.outline,
+      ...base.outline,
       cutouts: mergedCutouts
     },
+    contours: { outer: base.outerContour, cutouts: [...base.cutoutContours, ...userCutouts.map(polygonToContour)] },
     userCutoutPolygons: userCutouts,
     openChains: chained.openChains,
     issues
@@ -309,9 +325,11 @@ export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocum
   if (doc.outline.mode === 'custom-edge-cuts') return doc;
   const hasExistingOuter = doc.graphics.some((g) => g.layer === 'Edge.Cuts' && g.id === 'edge_outer_outline');
   const nextGraphics: ShieldGraphicItem[] = [...doc.graphics];
-  if (!hasExistingOuter && doc.outline.polygon.length >= 3) {
-    const cx = Math.round(doc.outline.polygon.reduce((a, p) => a + p.xUm, 0) / doc.outline.polygon.length);
-    const cy = Math.round(doc.outline.polygon.reduce((a, p) => a + p.yUm, 0) / doc.outline.polygon.length);
+  // Freeze the visible (filleted) outer shape into the editable Edge.Cuts polygon
+  const outerPoly = filletShieldOutline(doc.outline, getHeaderFilletProtection(doc)).outline.polygon;
+  if (!hasExistingOuter && outerPoly.length >= 3) {
+    const cx = Math.round(outerPoly.reduce((a, p) => a + p.xUm, 0) / outerPoly.length);
+    const cy = Math.round(outerPoly.reduce((a, p) => a + p.yUm, 0) / outerPoly.length);
     nextGraphics.push({
       id: 'edge_outer_outline',
       layer: 'Edge.Cuts',
@@ -320,7 +338,7 @@ export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocum
       yUm: cy,
       strokeWidthUm: 150,
       closed: true,
-      points: doc.outline.polygon.map((p) => ({ xUm: p.xUm, yUm: p.yUm }))
+      points: outerPoly.map((p) => ({ xUm: p.xUm, yUm: p.yUm }))
     });
   }
   return {

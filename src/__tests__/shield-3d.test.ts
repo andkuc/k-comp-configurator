@@ -680,9 +680,11 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     // Joystick center (26.6, 79.0 mm) and OLED center (95.5, 53.8 mm) must be carved out of the PCB!
     expect(pointInBoardUm(26600, 79000, expanded.outline)).toBe(false);
     expect(pointInBoardUm(95500, 53800, expanded.outline)).toBe(false);
-    // Locked baseboard mounting holes (MH1..MH6) inside the expanded board are automatically added
+    // Locked baseboard mounting holes (MH1..MH6) inside the expanded board are automatically added.
+    // #100: webs < 2 mm are removed, so the SW corner (MH4), held only by the 1.87 mm web south of the
+    // joystick, and the NE corner beside the breadboard drop out as islands; MH1, MH5 & MH6 stay synced.
     const mhIds = expanded.parts.filter((p) => p.role === 'mounting-hole' && p.locked).map((p) => p.refDes);
-    expect(mhIds.length).toBeGreaterThanOrEqual(4);
+    expect(mhIds.sort()).toEqual(['MH1', 'MH5', 'MH6']);
 
     // 2. Overlapping keep-out list includes JOYSTICK & OLED_DISPLAY; ignoring JOYSTICK bridges over it cleanly
     const zones = listOverlappingCutoutZones(expanded, board);

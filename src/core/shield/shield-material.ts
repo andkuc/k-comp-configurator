@@ -1,15 +1,31 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure DOM-Free Shield PCB Material Geometry (outline minus cutouts) for Slab Collisions & Cutout State
-import { FillRule, area, difference, intersect, type Path64, type Paths64 } from 'clipper2-ts';
+// Pure DOM-Free Shield PCB Material Geometry (outline minus cutouts, minimum-web cleanup) for Slab Collisions & Cutout State
+import {
+  ClipType,
+  EndType,
+  FillRule,
+  JoinType,
+  PolyTree64,
+  area,
+  booleanOpWithPolyTree,
+  difference,
+  inflatePaths,
+  intersect,
+  type Path64,
+  type Paths64
+} from 'clipper2-ts';
 import type {
   AssemblyBoardLayer,
   AssemblyCollisionIssue,
   AssemblySolidBody,
+  IntUm,
   PointUm,
   ShieldOutlineRectUm
 } from '../../types';
 
+/** Narrowest PCB material web (between two cutouts, or a cutout and the board edge) a fab can route reliably. */
+export const MIN_WEB_UM: IntUm = 2000;
 /** Same 0.1 mm tolerance as the AABB body-vs-body checks in the assembly IR. */
 const SLAB_TOLERANCE_UM = 100;
 /** Ignore material hits smaller than 0.1 mm × 0.1 mm. */
@@ -37,6 +53,29 @@ export function buildShieldMaterialPaths(
   const outer: Paths64 = [toPath64(polygon)];
   const holes: Paths64 = cutouts.filter((c) => c.length >= 3).map(toPath64);
   return holes.length > 0 ? difference(outer, holes, FillRule.NonZero) : outer;
+}
+
+/**
+ * Minimum-web cleanup: morphological opening of the material (inflate −δ, then +δ, square miter joins,
+ * δ just below `minWebUm / 2`). This equals a closing of the cutouts: every web narrower than `minWebUm`
+ * disappears, merging its neighbouring cutouts (or a cutout and the outside). The opening never adds
+ * material, and `keepPaths` (e.g. mating header protection) is unioned back so it is never trimmed.
+ */
+export function enforceMinimumWebUm(material: Paths64, minWebUm: IntUm, keepPaths: Paths64 = []): PolyTree64 {
+  // 1 µm below half: a web of exactly `minWebUm` keeps a 2 µm core and grows back to full width
+  const half = Math.floor(minWebUm / 2) - 1;
+  const opened =
+    half > 0
+      ? intersect(
+          inflatePaths(inflatePaths(material, -half, JoinType.Miter, EndType.Polygon), half, JoinType.Miter, EndType.Polygon),
+          material,
+          FillRule.NonZero
+        )
+      : material;
+  const keep = keepPaths.length > 0 ? intersect(keepPaths, material, FillRule.NonZero) : [];
+  const tree = new PolyTree64();
+  booleanOpWithPolyTree(ClipType.Union, opened, keep, tree, FillRule.NonZero);
+  return tree;
 }
 
 /** Net PCB material area (µm²) inside an axis-aligned rectangle (holes inside the rectangle are subtracted). */

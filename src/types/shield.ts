@@ -142,6 +142,7 @@ export interface ShieldBoardOutline {
   readonly mode?: ShieldOutlineMode;
   readonly topology: ShieldMountingTopology;
   readonly thicknessUm: IntUm;
+  /** Corner fillet radius (0..6 mm). Applied by `resolveEffectiveOutline` in parametric mode; `polygon` stays sharp. */
   readonly cornerRadiusUm: IntUm;
   readonly polygon: ReadonlyArray<PointUm>;
   readonly cutouts: ReadonlyArray<{
@@ -376,6 +377,7 @@ export interface AssemblyBoardLayer {
   readonly id: 'base-board' | 'shield-pcb';
   readonly zBottomUm: IntUm;
   readonly thicknessUm: IntUm;
+  /** Informational: the fillet radius is already flattened into `outlinePolygon` & `cutouts`. */
   readonly cornerRadiusUm: IntUm;
   readonly outlinePolygon: ReadonlyArray<PointUm>;
   readonly cutouts: ReadonlyArray<ReadonlyArray<PointUm>>;
