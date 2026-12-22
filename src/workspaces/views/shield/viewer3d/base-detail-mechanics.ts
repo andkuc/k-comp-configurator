@@ -216,9 +216,10 @@ export function buildBuzzer(ctx: DetailCtx): PartSink | null {
   s.cylZ('cyl24', 'matte:#0b0f19', cx, cy, D * 0.94, b.z0, b.z0 + 0.6);
   s.cylZ('cyl24', `satin:${normHex(p.colorHex, '#0f172a')}`, cx, cy, D, b.z0 + 0.6, top);
   s.cylZ('cyl16', 'matte:#000000', cx, cy, Math.min(2, D * 0.2), top, b.z1, { shadow: false });
-  const mx = cx + D * 0.3;
-  s.box('plastic:#e2e8f0', mx - 0.6, mx + 0.6, cy - 0.12, cy + 0.12, top, b.z1, { shadow: false });
-  s.box('plastic:#e2e8f0', mx - 0.12, mx + 0.12, cy - 0.6, cy + 0.6, top, b.z1, { shadow: false });
+  // "+" on the -y side (top edge in the top view), where the K-Comp V2 buzzer has its plus pin
+  const my = cy - D * 0.3;
+  s.box('plastic:#e2e8f0', cx - 0.6, cx + 0.6, my - 0.12, my + 0.12, top, b.z1, { shadow: false });
+  s.box('plastic:#e2e8f0', cx - 0.12, cx + 0.12, my - 0.6, my + 0.6, top, b.z1, { shadow: false });
   return s;
 }
 

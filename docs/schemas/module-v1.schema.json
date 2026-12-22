@@ -192,6 +192,7 @@
             "standoffHeightMm": { "type": "number", "minimum": 0 },
             "pcbColorHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
             "mountStyle": { "enum": ["flat", "upright"] },
+            "uprightLeads": { "enum": ["right-angle", "straight"] },
             "svgCropRect": {
               "type": "object",
               "additionalProperties": false,

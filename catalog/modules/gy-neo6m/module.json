@@ -105,7 +105,7 @@
       "widthMm": 25,
       "heightMm": 35,
       "thicknessMm": 1.6,
-      "maxHeightMm": 12.5,
+      "maxHeightMm": 15.04,
       "standoffHeightMm": 8.5,
       "pcbColorHex": "#1d4ed8",
       "svgCropRect": { "x": 114, "y": 11, "w": 110, "h": 154 },

@@ -1546,7 +1546,7 @@
         "widthUm": 10160,
         "depthUm": 2540,
         "heightUm": 8500,
-        "label": "H1 I2C Header",
+        "label": "H1 I2C Socket",
         "colorHex": "#18181b"
       },
       {
@@ -1557,7 +1557,7 @@
         "widthUm": 2540,
         "depthUm": 10160,
         "heightUm": 8500,
-        "label": "H3 I2C Header",
+        "label": "H3 I2C Socket",
         "colorHex": "#18181b"
       },
       {
@@ -1568,7 +1568,7 @@
         "widthUm": 2540,
         "depthUm": 10160,
         "heightUm": 8500,
-        "label": "H2 I2C Header",
+        "label": "H2 I2C Socket",
         "colorHex": "#18181b"
       },
       {
@@ -2779,7 +2779,7 @@
         "depthUm": 4400,
         "heightUm": 3600,
         "label": "C6_A (22pF) Ceramic Cap",
-        "colorHex": "#f59e0b"
+        "colorHex": "#4a2c17"
       },
       {
         "shape": "cylinder",
@@ -2812,7 +2812,7 @@
         "depthUm": 4400,
         "heightUm": 3600,
         "label": "C7_A (22pF) Ceramic Cap",
-        "colorHex": "#f59e0b"
+        "colorHex": "#4a2c17"
       },
       {
         "shape": "cylinder",

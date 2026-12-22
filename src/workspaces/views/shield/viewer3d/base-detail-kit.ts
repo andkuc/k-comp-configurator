@@ -4,8 +4,11 @@
 import type { Body3dPrimitive } from '../../../../types';
 
 export type Vec3 = readonly [number, number, number];
-/** Board axis the unit geometry's local "up" (three.js +Y) is mapped to; z is the board's vertical. */
-export type DetailAxis = 'x' | 'y' | 'z';
+/**
+ * Board axis the unit geometry's local "up" (three.js +Y) is mapped to; z is the board's vertical. The negative axes
+ * flip asymmetric geometries (`cone`, `dome`): `-y` for solder fillets on a north-facing upright module, `-z` under a board.
+ */
+export type DetailAxis = 'x' | 'y' | 'z' | '-y' | '-z';
 /** Quarter turns about the geometry's local up axis, applied before the axis mapping. */
 export type Yaw = 0 | 1 | 2 | 3;
 export type CylGeo = 'cyl6' | 'cyl8' | 'cyl12' | 'cyl16' | 'cyl24';

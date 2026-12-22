@@ -143,6 +143,13 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
             if (rows.size !== 1) errors.push('shieldBridge.physicalMm.mountStyle: upright modules need one 90° header row (all pins share yMm)');
           }
         }
+        if (isRecord(pm) && pm.uprightLeads !== undefined) {
+          if (pm.uprightLeads !== 'right-angle' && pm.uprightLeads !== 'straight') {
+            errors.push('shieldBridge.physicalMm.uprightLeads: must be right-angle | straight');
+          } else if (pm.mountStyle !== 'upright') {
+            errors.push('shieldBridge.physicalMm.uprightLeads: only valid with mountStyle upright');
+          }
+        }
       }
     }
   }

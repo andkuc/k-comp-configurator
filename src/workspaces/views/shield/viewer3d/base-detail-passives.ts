@@ -107,11 +107,13 @@ export function buildElectrolytic(ctx: DetailCtx): PartSink | null {
   s.cylZ('cyl16', sleeve, cx, cy, D * 0.97, b.z0 + 0.4, b.z0 + 1.2);
   s.cylZ('cyl16', sleeve, cx, cy, D * 0.88, b.z0 + 1.2, b.z0 + 1.7);
   s.cylZ('cyl16', sleeve, cx, cy, D * 0.97, b.z0 + 1.7, b.z1);
-  // Polarity stripe (radially just proud of the sleeve, still inside the square AABB) with "−" marks
-  s.box('satin:#cbd5e1', cx + D * 0.3, cx + D * 0.49, cy - D * 0.16, cy + D * 0.16, b.z0 + 0.6, b.z1 - 0.15);
+  // Polarity stripe (radially just proud of the sleeve, still inside the square AABB) with "−" marks on the minus
+  // side; the board bodies carry no pins, and the K-Comp V2 electrolytics all have their minus lead towards +y
+  // (towards the bottom edge in the top view)
+  s.box('satin:#cbd5e1', cx - D * 0.16, cx + D * 0.16, cy + D * 0.3, cy + D * 0.49, b.z0 + 0.6, b.z1 - 0.15);
   for (let i = 0; i < 3; i++) {
     const zc = b.z0 + H * (0.3 + i * 0.22);
-    s.box('plastic:#1e293b', cx + D * 0.49, cx + D * 0.5, cy - D * 0.07, cy + D * 0.07, zc - 0.13, zc + 0.13, { shadow: false });
+    s.box('plastic:#1e293b', cx - D * 0.07, cx + D * 0.07, cy + D * 0.49, cy + D * 0.5, zc - 0.13, zc + 0.13, { shadow: false });
   }
   return s;
 }

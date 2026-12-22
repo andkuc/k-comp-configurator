@@ -47,7 +47,7 @@
 
   /* #84: the global desktop topbar rules in 08-workspaces.css load later, so the compact sizing is scoped with
      .topbar / .brand to win. The controls keep their size and the project name takes what is left; at 360 px:
-     26 badge + 60 board + ≈ 62 name + 62 undo/redo + 64 preset + 34 ⋯ + 28 gaps + 24 padding. */
+     26 badge + 60 board + ≈ 62 name + 62 undo/redo + 64 preset + 34 ⋯ + 28 gaps + 24 padding (12 px from 08). */
   .topbar .brand {
     gap: 6px;
     min-width: 0;

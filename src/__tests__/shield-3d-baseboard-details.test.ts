@@ -155,6 +155,51 @@ describe('#114 baseboard detail models', () => {
     expect(partsOf(asm, 'LM7805 Heatsink Tab').some((p) => p.geo.startsWith('tab:'))).toBe(true);
   });
 
+  it('matches the K-Comp V2 board: H1–H3 sockets, electrolytic minus and buzzer plus orientation, dark brown 22 pF caps', () => {
+    const asm = assemblyFor(BOARDS['kcomp-v2']);
+    const mid = (p: { min: readonly number[]; max: readonly number[] }, axis: 0 | 1): number => (p.min[axis] + p.max[axis]) / 2;
+
+    // H1–H3 are female sockets: full-height housing with contact openings, no gold pins
+    for (const h of ['H1', 'H2', 'H3']) {
+      const parts = partsOf(asm, `${h} I2C Socket`);
+      expect(parts.filter((p) => p.mat === 'plastic:#020617')).toHaveLength(4);
+      expect(parts.some((p) => p.mat.startsWith('gold:'))).toBe(false);
+      expect(Math.max(...parts.map((p) => p.max[2] - p.min[2]))).toBeGreaterThan(8.4);
+    }
+
+    // Electrolytics: polarity stripe and minus marks on the +y side (bottom edge in the top view), centred in x
+    for (const label of ['C11_S (47µ) Electrolytic Cap', 'C12_S (1µ) Electrolytic Cap', 'C1_A (1µ) Electrolytic Cap', 'C9_S (1µ) Electrolytic Cap']) {
+      const body = asm.bodies.find((b) => b.label === label)!;
+      const cx = (body.aabbUm.minX + body.aabbUm.maxX) / 2000;
+      const cy = (body.aabbUm.minY + body.aabbUm.maxY) / 2000;
+      const parts = partsOf(asm, label);
+      const stripe = parts.find((p) => p.mat === 'satin:#cbd5e1')!;
+      const marks = parts.filter((p) => p.mat === 'plastic:#1e293b');
+      expect(marks).toHaveLength(3);
+      for (const p of [stripe, ...marks]) {
+        expect(p.min[1], label).toBeGreaterThan(cy);
+        expect(mid(p, 0)).toBeCloseTo(cx, 3);
+      }
+    }
+
+    // Buzzer: "+" on the -y side (top edge in the top view), centred in x
+    const buzzer = asm.bodies.find((b) => b.label === 'Passive Buzzer AL60P')!;
+    const bx = (buzzer.aabbUm.minX + buzzer.aabbUm.maxX) / 2000;
+    const by = (buzzer.aabbUm.minY + buzzer.aabbUm.maxY) / 2000;
+    const plus = partsOf(asm, 'Passive Buzzer AL60P').filter((p) => p.mat === 'plastic:#e2e8f0');
+    expect(plus).toHaveLength(2);
+    for (const p of plus) {
+      expect(p.max[1]).toBeLessThan(by);
+      expect(mid(p, 0)).toBeCloseTo(bx, 3);
+    }
+
+    // The two 22 pF load capacitors next to the crystal are dark brown, the 100 nF ones stay amber
+    for (const c of ['C6_A (22pF) Ceramic Cap', 'C7_A (22pF) Ceramic Cap']) {
+      expect(partsOf(asm, c).every((p) => p.mat === 'satin:#4a2c17')).toBe(true);
+    }
+    expect(partsOf(asm, 'C5_A (100n) Ceramic Cap').every((p) => p.mat === 'satin:#f59e0b')).toBe(true);
+  });
+
   it('renders a colliding body as its plain primitive in the translucent collision red', () => {
     const asm = assemblyFor(BOARDS['kcomp-v2']);
     const hit = asm.bodies.find((b) => b.label === 'Mini Breadboard')!;

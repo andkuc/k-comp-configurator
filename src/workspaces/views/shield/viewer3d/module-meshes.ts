@@ -3,8 +3,17 @@
 // Realistic Procedural Three.js 3D Breakout Module Builder (Female Headers, Textured Extruded Module PCB, M2 Holes & SMD Chips)
 import * as THREE from 'three';
 import type { ComponentDef, FootprintDef, ModulePhysicalGeometrySpec, PlacedShieldPart } from '../../../../types';
-import { computeUprightModuleLayout, isUprightModule, uprightBodyToFootprintFrame } from '../../../../core/shield';
+import {
+  MALE_PIN_HEADER_MM,
+  computeUprightModuleLayout,
+  isUprightModule,
+  modulePcbBottomMm,
+  uprightBodyToFootprintFrame
+} from '../../../../core/shield';
+import type { DetailPart } from './base-detail-kit';
+import { buildInstancedPartMeshes } from './base-instancing';
 import { buildPrimitiveMesh } from './component-meshes';
+import { flatModuleHeaderParts, uprightModuleHeaderParts, type ModulePadMm } from './module-headers';
 
 function buildRoundedBoardShape(
   widthMm: number,
@@ -116,6 +125,15 @@ function resolveCableWireColor(padName: string | undefined, def: ComponentDef | 
   return WIRE_PALETTE[idx % WIRE_PALETTE.length];
 }
 
+/** Headers, sockets & leads as instanced meshes in the module group frame (one draw call per geometry × finish). */
+function addHeaderParts(group: THREE.Group, parts: ReadonlyArray<DetailPart>): void {
+  for (const mesh of buildInstancedPartMeshes(parts.filter((p) => p.max[2] - p.min[2] > 1e-4), 0, 0)) group.add(mesh);
+}
+
+function padCentersMm(fp: FootprintDef): ModulePadMm[] {
+  return fp.pads.map((pad) => ({ x: pad.xUm / 1000, y: pad.yUm / 1000 }));
+}
+
 function addCollisionCage(group: THREE.Group): void {
   const box = new THREE.Box3().setFromObject(group);
   const size = new THREE.Vector3();
@@ -133,7 +151,7 @@ function addCollisionCage(group: THREE.Group): void {
 
 /**
  * Builds a realistic 3D cable-breakout connector on the Shield PCB:
- * 1) Through-hole 1xN 2.54 mm vertical male pin header with underside solder tails & fillets,
+ * 1) Through-hole 1xN 2.54 mm vertical male pin header (datasheet part, 12.64 mm) with underside solder tails & fillets,
  * 2) Mated matte-black female Dupont cable connector housing with Pin-1 marker & crimp windows,
  * 3) Color-coded insulated jumper wires curving gracefully outward as a neat parallel ribbon harness.
  */
@@ -144,13 +162,16 @@ function buildCableBreakout3D(
   darkMat: THREE.MeshStandardMaterial,
   goldMat: THREE.MeshStandardMaterial,
   solderMat: THREE.MeshStandardMaterial,
+  shieldThickMm: number,
   isColliding: boolean
 ): THREE.Group {
+  const h = MALE_PIN_HEADER_MM;
   const dupontMat = new THREE.MeshStandardMaterial({ color: 0x171d29, roughness: 0.72, metalness: 0.05 });
   const pin1MarkMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, metalness: 0.05 });
 
-  const hdrBaseGeom = new THREE.BoxGeometry(2.5, 2.54, 2.5);
-  const pinGeom = new THREE.BoxGeometry(0.64, 9.2, 0.64);
+  const hdrBaseGeom = new THREE.BoxGeometry(h.body, h.insulator, h.body);
+  // Solder end C down through the Shield, mating end B up into the Dupont housing
+  const pinGeom = new THREE.BoxGeometry(h.pin, h.solder + h.insulator + h.mating, h.pin);
   const filletGeom = new THREE.CylinderGeometry(0.85, 0.42, 0.7, 10);
   const dupontGeom = new THREE.BoxGeometry(2.48, 11.2, 2.52);
   const crimpWinGeom = new THREE.BoxGeometry(0.9, 1.5, 0.12);
@@ -162,18 +183,18 @@ function buildCableBreakout3D(
 
     // 1. Male pin-header insulator sitting flush on Shield PCB
     const hdrBase = new THREE.Mesh(hdrBaseGeom, darkMat);
-    hdrBase.position.set(lx, 1.27, lz);
+    hdrBase.position.set(lx, h.insulator / 2, lz);
     hdrBase.castShadow = true;
     group.add(hdrBase);
 
-    // 2. Through-hole gold pin penetrating below PCB (-0.8 mm) up into Dupont housing (+8.4 mm)
+    // 2. Through-hole gold pin from 3.3 mm below the Shield top (1.7 mm under a 1.6 mm Shield) up into the Dupont housing
     const pin = new THREE.Mesh(pinGeom, goldMat);
-    pin.position.set(lx, 3.8, lz);
+    pin.position.set(lx, (h.insulator + h.mating - h.solder) / 2, lz);
     group.add(pin);
 
-    // 3. Underside solder fillet on Shield PCB bottom
+    // 3. Underside solder fillet hanging from the Shield bottom face (wide end on the pad)
     const fillet = new THREE.Mesh(filletGeom, solderMat);
-    fillet.position.set(lx, -0.35, lz);
+    fillet.position.set(lx, -shieldThickMm - 0.35, lz);
     group.add(fillet);
 
     // 4. Female Dupont connector shell seated over the pin header (y = 2.6 .. 13.8 mm)
@@ -220,64 +241,24 @@ function buildCableBreakout3D(
 }
 
 /**
- * Upright breakout (e.g. HC-SR04) standing on a 90° bent pin header and facing north (-Z):
- * 1) Female socket strip (or the header plastic itself when soldered directly) under the single pad row,
- * 2) 90° gold pins: vertical legs into the Shield, horizontal legs through the vertical module PCB,
- * 3) Vertical textured module PCB with its component side (and all top bodies) facing north.
+ * Upright breakout (e.g. HC-SR04) standing on a 90° bent pin header (or a bare part on straight leads) facing north (-Z):
+ * 1) Female socket strip (socket mode) and the header / leads from `uprightModuleHeaderParts`, instanced,
+ * 2) Vertical textured module PCB with its component side (and all top bodies) facing north.
  */
 function buildUprightModule3D(
   group: THREE.Group,
   fp: FootprintDef,
   phys: ModulePhysicalGeometrySpec,
   moduleTex: THREE.Texture | null,
-  standoffMm: number,
   thickMm: number,
   isDirectSolder: boolean,
-  darkMat: THREE.MeshStandardMaterial,
-  goldMat: THREE.MeshStandardMaterial,
-  solderMat: THREE.MeshStandardMaterial,
+  shieldThickMm: number,
+  bodyId: string,
   isColliding: boolean
 ): THREE.Group {
-  const layout = computeUprightModuleLayout(phys, standoffMm);
-  const socketH = isDirectSolder ? 0 : Math.max(2.0, standoffMm - 1.2);
-  const legTopY = layout.pinRowZMm + 0.32;
-  const legBottomY = -0.8;
-  const tailStartZ = 0.32;
-  const tailEndZ = layout.frontFaceYMm - 0.6;
-
-  const socketGeom = socketH > 0 ? new THREE.BoxGeometry(2.5, socketH, 2.5) : null;
-  const legGeom = new THREE.BoxGeometry(0.64, legTopY - legBottomY, 0.64);
-  const tailGeom = new THREE.BoxGeometry(0.64, 0.64, tailStartZ - tailEndZ);
-  const filletGeom = new THREE.CylinderGeometry(0.42, 0.85, 0.8, 10);
+  const layout = computeUprightModuleLayout(phys, isDirectSolder);
   const xs = fp.pads.map((pad) => pad.xUm / 1000);
-  for (const lx of xs) {
-    if (socketGeom) {
-      const socket = new THREE.Mesh(socketGeom, darkMat);
-      socket.position.set(lx, socketH / 2, 0);
-      socket.castShadow = true;
-      group.add(socket);
-    }
-    const leg = new THREE.Mesh(legGeom, goldMat);
-    leg.position.set(lx, (legTopY + legBottomY) / 2, 0);
-    group.add(leg);
-    const tail = new THREE.Mesh(tailGeom, goldMat);
-    tail.position.set(lx, layout.pinRowZMm, (tailStartZ + tailEndZ) / 2);
-    group.add(tail);
-    const fillet = new THREE.Mesh(filletGeom, solderMat);
-    fillet.rotation.x = -Math.PI / 2;
-    fillet.position.set(lx, layout.pinRowZMm, layout.frontFaceYMm - 0.4);
-    group.add(fillet);
-  }
-
-  // 90° header plastic bar behind the module PCB, resting on the socket strip (or directly on the Shield)
-  if (xs.length > 0) {
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 2.54, 2.5, 2.5), darkMat);
-    bar.position.set((minX + maxX) / 2, socketH + 1.25, 0);
-    bar.castShadow = true;
-    group.add(bar);
-  }
+  addHeaderParts(group, uprightModuleHeaderParts(bodyId, xs, layout, shieldThickMm, isDirectSolder));
 
   // Vertical module PCB: rotated 180° about Y so its textured component side faces north (-Z)
   const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
@@ -296,8 +277,10 @@ function buildUprightModule3D(
 
 /**
  * Builds a physically accurate 3D plugged-in breakout module (e.g. GY-BMI160) on the Shield PCB:
- * 1) Female 2.54 mm socket strips + mating gold pins directly under every physical pad,
- * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture,
+ * 1) Female 2.54 mm socket strips + male header (insulator under the module PCB, datasheet pin) under every physical
+ *    pad, or the header soldered straight into the Shield (`flatModuleHeaderParts`, instanced),
+ * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture at the derived height
+ *    (`modulePcbBottomMm`: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder),
  * 3) Lightweight 3D SMD bodies (QFN/LGA IC, LDO regulator, SMD passives) on top of the module PCB.
  */
 export function buildSyncedModule3D(
@@ -317,39 +300,22 @@ export function buildSyncedModule3D(
   group.position.set(px, part.side === 'top' ? shieldZTopMm : shieldZBotMm, pz);
   group.rotation.y = (-part.rotationDeg * Math.PI) / 180;
   if (part.side === 'bottom') group.rotation.z = Math.PI;
-
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.08 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.88 });
-  const solderMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.92 });
+  const shieldThickMm = Math.abs(shieldZTopMm - shieldZBotMm);
+  const bodyId = `module-header:${part.refDes}`;
 
   // Mode 1: Cable-breakout -> Through-hole 1xN pin header + plugged female Dupont housing + colored jumper cable harness
   if (part.moduleBridgeMode === 'cable-breakout') {
-    return buildCableBreakout3D(group, fp, def, darkMat, goldMat, solderMat, isColliding);
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.08 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.88 });
+    const solderMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.92 });
+    return buildCableBreakout3D(group, fp, def, darkMat, goldMat, solderMat, shieldThickMm, isColliding);
   }
 
-  // Fallback for catalog modules without full physicalMm yet: socket/solder pins + generic module PCB box from fp.body3d
+  const isDirectSolder = part.moduleBridgeMode === 'solder-on-shield';
+  // Fallback for catalog modules without full physicalMm yet: the same header stack + generic module PCB box from fp.body3d
   if (!def?.shieldBridge?.physicalMm) {
-    const isDirectSolder = part.moduleBridgeMode === 'solder-on-shield';
-    const standoffMm = isDirectSolder ? 2.54 : 8.5;
-    const spacerH = isDirectSolder ? 2.5 : 7.3;
-    const pinTopY = standoffMm + 1.6 + 1.4;
-    const pinTotalH = pinTopY + 0.8;
-    const spacerGeom = new THREE.BoxGeometry(2.5, spacerH, 2.5);
-    const pinGeom = new THREE.BoxGeometry(0.64, pinTotalH, 0.64);
-    const filletGeom = new THREE.CylinderGeometry(0.42, 0.85, 0.8, 10);
-    for (const pad of fp.pads) {
-      const lx = pad.xUm / 1000;
-      const lz = pad.yUm / 1000;
-      const spacer = new THREE.Mesh(spacerGeom, darkMat);
-      spacer.position.set(lx, spacerH / 2, lz);
-      group.add(spacer);
-      const pin = new THREE.Mesh(pinGeom, goldMat);
-      pin.position.set(lx, -0.8 + pinTotalH / 2, lz);
-      group.add(pin);
-      const fillet = new THREE.Mesh(filletGeom, solderMat);
-      fillet.position.set(lx, standoffMm + 1.6 + 0.4, lz);
-      group.add(fillet);
-    }
+    const pcbBottomMm = modulePcbBottomMm(undefined, isDirectSolder);
+    addHeaderParts(group, flatModuleHeaderParts(bodyId, padCentersMm(fp), pcbBottomMm, 1.6, shieldThickMm, isDirectSolder));
     const pcbMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.48, metalness: 0.08 });
     for (const prim of fp.body3d) {
       if (prim.shape !== 'box') continue;
@@ -357,7 +323,7 @@ export function buildSyncedModule3D(
         new THREE.BoxGeometry(prim.widthUm / 1000, 1.6, prim.depthUm / 1000),
         pcbMat
       );
-      slab.position.set((prim.xUm + prim.widthUm / 2) / 1000, standoffMm + 0.8, (prim.yUm + prim.depthUm / 2) / 1000);
+      slab.position.set((prim.xUm + prim.widthUm / 2) / 1000, pcbBottomMm + 0.8, (prim.yUm + prim.depthUm / 2) / 1000);
       slab.castShadow = true;
       group.add(slab);
     }
@@ -366,48 +332,23 @@ export function buildSyncedModule3D(
   }
 
   const phys = def.shieldBridge.physicalMm;
-  const isDirectSolder = part.moduleBridgeMode === 'solder-on-shield';
   const thickMm = Math.max(0.8, phys.thicknessMm || 1.6);
-  // Direct solder uses a low-profile 2.54 mm male pin-header plastic spacer (no female socket!)
-  const standoffMm = isDirectSolder ? 2.54 : Math.max(2.5, phys.standoffHeightMm ?? 8.5);
   if (isUprightModule(phys)) {
-    return buildUprightModule3D(group, fp, phys, moduleTex, standoffMm, thickMm, isDirectSolder, darkMat, goldMat, solderMat, isColliding);
+    return buildUprightModule3D(group, fp, phys, moduleTex, thickMm, isDirectSolder, shieldThickMm, bodyId, isColliding);
   }
 
-  // 1. Socket strip (female header) OR low-profile 2.54 mm male pin-header spacer + through-hole gold pins & solder fillets
-  const spacerH = isDirectSolder ? 2.5 : Math.max(2.0, standoffMm - 1.2);
-  const pinProtrudeTopMm = 1.4;
-  const pinBottomY = -0.8; // slight solder tail below shield PCB
-  const pinTopY = standoffMm + thickMm + pinProtrudeTopMm;
-  const pinTotalH = pinTopY - pinBottomY;
-  const pinCenterY = pinBottomY + pinTotalH / 2;
-
-  const spacerGeom = new THREE.BoxGeometry(2.5, spacerH, 2.5);
-  const pinGeom = new THREE.BoxGeometry(0.64, pinTotalH, 0.64);
-  const filletGeom = new THREE.CylinderGeometry(0.42, 0.85, 0.8, 10);
-  for (const pad of fp.pads) {
-    const lx = pad.xUm / 1000;
-    const lz = pad.yUm / 1000;
-    const spacer = new THREE.Mesh(spacerGeom, darkMat);
-    spacer.position.set(lx, spacerH / 2, lz);
-    spacer.castShadow = true;
-    group.add(spacer);
-    const pin = new THREE.Mesh(pinGeom, goldMat);
-    pin.position.set(lx, pinCenterY, lz);
-    group.add(pin);
-    const fillet = new THREE.Mesh(filletGeom, solderMat);
-    fillet.position.set(lx, standoffMm + thickMm + 0.4, lz);
-    group.add(fillet);
-  }
+  // 1. Socket strip + male header with insulator, or the header soldered straight into the Shield
+  const pcbBottomMm = modulePcbBottomMm(phys, isDirectSolder);
+  addHeaderParts(group, flatModuleHeaderParts(bodyId, padCentersMm(fp), pcbBottomMm, thickMm, shieldThickMm, isDirectSolder));
 
   // 2. Extruded breakout PCB with real mounting holes & planar UV mapping for module.svg texture
   const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
   pcbMesh.rotation.x = -Math.PI / 2;
-  pcbMesh.position.y = standoffMm;
+  pcbMesh.position.y = pcbBottomMm;
   group.add(pcbMesh);
 
   // 3. Lightweight 3D SMD bodies sitting on top of the module PCB
-  const pcbTopY = standoffMm + thickMm;
+  const pcbTopY = pcbBottomMm + thickMm;
   for (const prim of phys.topBodies3d || []) {
     const col = prim.colorHex ? new THREE.Color(prim.colorHex) : new THREE.Color(0x1e293b);
     const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.18 });

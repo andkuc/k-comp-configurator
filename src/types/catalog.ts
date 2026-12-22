@@ -129,8 +129,16 @@ export interface ModulePhysicalGeometrySpec {
   readonly widthMm: number;
   readonly heightMm: number;
   readonly thicknessMm: number;
+  /**
+   * Envelope height above the Shield top in socket mode (2.5D stack-up & Z-collisions). Flat: PCB bottom
+   * (`standoffHeightMm` + 2.54 mm male-header insulator) + `thicknessMm` + tallest top body; upright: PCB bottom edge
+   * (see `mountStyle`) + `heightMm`.
+   */
   readonly maxHeightMm: number;
-  /** Vertical clearance from Shield PCB top surface to underside of plugged-in module PCB (e.g. 8.5 mm for female header). */
+  /**
+   * Height of the female socket strip on the Shield (default 8.5 mm). The core derives the module PCB height from it
+   * (`modulePcbBottomMm`): flat = socket + 2.54 mm male-header insulator (11.04 mm); `solder-on-shield` drops the socket (0 mm).
+   */
   readonly standoffHeightMm?: number;
   /** Soldermask color of the breakout PCB (e.g. '#581c87' for GY-BMI160). */
   readonly pcbColorHex?: string;
@@ -138,10 +146,17 @@ export interface ModulePhysicalGeometrySpec {
   readonly svgCropRect?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
   /**
    * How the breakout sits on the Shield (default 'flat' = parallel on a straight header).
-   * 'upright' = PCB stands perpendicular on a 90° bent header (e.g. HC-SR04): all `pins` share one `yMm` row,
-   * the module faces north (-Y) and `maxHeightMm` = standoff + `heightMm`.
+   * 'upright' = PCB stands perpendicular on a 90° bent header (e.g. HC-SR04): all `pins` share one `yMm` row and
+   * the module faces north (-Y). The header insulator rests on the socket, so the PCB bottom edge sits at
+   * socket + 2.54 + 1.50 − (`heightMm` / 2 − row `yMm`); `maxHeightMm` = that edge + `heightMm`.
    */
   readonly mountStyle?: 'flat' | 'upright';
+  /**
+   * Upright modules only: what the PCB stands on (default 'right-angle' = 90° pin header, pin row 1.27 mm behind the
+   * PCB back face). 'straight' = straight leads in the PCB mid-plane plugged into the socket (bare WH148 pot on its
+   * carrier): the PCB bottom edge sits on the socket (on the Shield when soldered directly), no 90° header bar.
+   */
+  readonly uprightLeads?: 'right-angle' | 'straight';
   /** Exact physical THT header pads in mm relative to module center (0, 0), including NC/mechanical pins. */
   readonly pins?: ReadonlyArray<ModulePhysicalPinSpec>;
   /** Optional physical mounting holes on the breakout PCB in mm relative to module center (0, 0). */

@@ -117,6 +117,7 @@
       "standoffHeightMm": 8.5,
       "pcbColorHex": "#92400e",
       "mountStyle": "upright",
+      "uprightLeads": "straight",
       "svgCropRect": { "x": 31.2, "y": 14.2, "w": 103.6, "h": 145.6 },
       "pins": [
         { "id": "GND", "xMm": -5.08, "yMm": 7.9, "pin1": true, "role": "gnd" },

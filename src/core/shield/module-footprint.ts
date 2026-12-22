@@ -12,18 +12,27 @@ import {
 } from '../../types';
 import { getCachedFootprintDef, registerDynamicFootprint } from './footprints';
 import { mmToUm } from './model';
+import { FEMALE_SOCKET_HEIGHT_MM, MALE_PIN_HEADER_MM, RIGHT_ANGLE_PIN_HEADER_MM } from './pin-headers';
 
 /** Distance from the vertical leg row of a 90° pin header to the back face of the upright module PCB (mm). */
-export const UPRIGHT_HEADER_BACK_GAP_MM = 1.27;
+export const UPRIGHT_HEADER_BACK_GAP_MM = RIGHT_ANGLE_PIN_HEADER_MM.rowOffset;
 /** Half cross-section of the 90° header plastic body / female socket around the leg row (mm). */
-const UPRIGHT_HEADER_HALF_BODY_MM = 1.25;
+const UPRIGHT_HEADER_HALF_BODY_MM = RIGHT_ANGLE_PIN_HEADER_MM.body / 2;
+
+/** What an upright module stands on: a 90° pin header behind the PCB, or straight leads in the PCB mid-plane. */
+export type UprightLeads = 'right-angle' | 'straight';
 
 /** Upright module geometry in the footprint frame (mm): Z=0 is the Shield top, the module faces north (-Y). */
 export interface UprightModuleLayout {
+  readonly leads: UprightLeads;
+  /** Female socket height under the pin row (0 when soldered directly onto the Shield). */
+  readonly socketMm: number;
   /** Height of the module PCB bottom edge above the Shield top surface. */
   readonly pcbBottomMm: number;
-  /** Height of the header holes (where the 90° pins bend into the PCB) above the Shield top surface. */
+  /** Height of the header holes (where the 90° pins bend into the PCB / the leads enter it) above the Shield top. */
   readonly pinRowZMm: number;
+  /** Z range of the 90° header insulator resting on the socket (or the Shield); null for straight leads. */
+  readonly insulatorZMm: readonly [number, number] | null;
   /** Footprint-local Y of the PCB back face (towards the vertical leg row at Y=0). */
   readonly backFaceYMm: number;
   /** Footprint-local Y of the PCB front face (component side, facing north = -Y). */
@@ -35,19 +44,51 @@ export function isUprightModule(phys: ModulePhysicalGeometrySpec | undefined): b
   return phys?.mountStyle === 'upright';
 }
 
+/** Female socket height under a module: `standoffHeightMm` (default 8.5 mm), 0 when soldered directly onto the Shield. */
+export function moduleSocketHeightMm(phys: ModulePhysicalGeometrySpec | undefined, isDirectSolder: boolean): number {
+  return isDirectSolder ? 0 : (phys?.standoffHeightMm ?? FEMALE_SOCKET_HEIGHT_MM);
+}
+
 /**
- * Upright layout for a given standoff: the PCB bottom edge sits `standoffMm` above the Shield
- * (8.5 mm female socket, 2.54 mm direct solder), the header row is the first physical pin's `yMm`.
+ * Upright layout: the header row is the first physical pin's `yMm`. A 90° header rests its insulator on the socket
+ * (insulator 2.54 + 1.50 mm up to the hole); straight leads put the PCB bottom edge directly on the socket.
  */
-export function computeUprightModuleLayout(phys: ModulePhysicalGeometrySpec, standoffMm: number): UprightModuleLayout {
+export function computeUprightModuleLayout(phys: ModulePhysicalGeometrySpec, isDirectSolder: boolean): UprightModuleLayout {
   const thickMm = phys.thicknessMm || 1.6;
   const rowYMm = phys.pins?.[0]?.yMm ?? phys.heightMm / 2;
+  const rowAboveEdgeMm = phys.heightMm / 2 - rowYMm;
+  const socketMm = moduleSocketHeightMm(phys, isDirectSolder);
+  if (phys.uprightLeads === 'straight') {
+    return {
+      leads: 'straight',
+      socketMm,
+      pcbBottomMm: socketMm,
+      pinRowZMm: socketMm + rowAboveEdgeMm,
+      insulatorZMm: null,
+      backFaceYMm: thickMm / 2,
+      frontFaceYMm: -thickMm / 2
+    };
+  }
+  const ra = RIGHT_ANGLE_PIN_HEADER_MM;
+  const pinRowZMm = socketMm + ra.insulator + ra.holeToInsulator;
   return {
-    pcbBottomMm: standoffMm,
-    pinRowZMm: standoffMm + phys.heightMm / 2 - rowYMm,
+    leads: 'right-angle',
+    socketMm,
+    pcbBottomMm: pinRowZMm - rowAboveEdgeMm,
+    pinRowZMm,
+    insulatorZMm: [socketMm, socketMm + ra.insulator],
     backFaceYMm: -UPRIGHT_HEADER_BACK_GAP_MM,
     frontFaceYMm: -UPRIGHT_HEADER_BACK_GAP_MM - thickMm
   };
+}
+
+/**
+ * Module PCB bottom above the Shield top (mm), derived from the socket height: flat = socket + 2.54 mm male-header
+ * insulator (11.04 mm on the 8.5 mm socket, 2.54 mm direct solder); upright = `computeUprightModuleLayout`.
+ */
+export function modulePcbBottomMm(phys: ModulePhysicalGeometrySpec | undefined, isDirectSolder: boolean): number {
+  if (phys && isUprightModule(phys)) return computeUprightModuleLayout(phys, isDirectSolder).pcbBottomMm;
+  return moduleSocketHeightMm(phys, isDirectSolder) + MALE_PIN_HEADER_MM.insulator;
 }
 
 /**
@@ -129,7 +170,6 @@ export function ensurePhysicalModuleFootprint(
   const physW = mmToUm(phys.widthMm);
   const physH = mmToUm(phys.heightMm);
   const thickUm = mmToUm(phys.thicknessMm ?? 1.6);
-  const standoffMm = isDirectSolder ? 2.54 : (phys.standoffHeightMm ?? 8.5);
   const x0 = -Math.round(physW / 2);
   const pcbBody = { label: def.name, colorHex: phys.pcbColorHex || '#0ea5e9' };
 
@@ -137,7 +177,7 @@ export function ensurePhysicalModuleFootprint(
   let silkscreen: FootprintDef['silkscreen'][number][];
   let envelope: { minX: IntUm; maxX: IntUm; minY: IntUm; maxY: IntUm };
   if (upright) {
-    const layout = computeUprightModuleLayout(phys, standoffMm);
+    const layout = computeUprightModuleLayout(phys, isDirectSolder);
     const frontUm = mmToUm(layout.frontFaceYMm);
     body3d = [
       { shape: 'box', xUm: x0, yUm: frontUm, zUm: mmToUm(layout.pcbBottomMm), widthUm: physW, depthUm: thickUm, heightUm: physH, ...pcbBody },
@@ -149,7 +189,8 @@ export function ensurePhysicalModuleFootprint(
       minX: Math.min(x0, ...ext.map((e) => e.minX)),
       maxX: Math.max(x0 + physW, ...ext.map((e) => e.maxX)),
       minY: Math.min(...ext.map((e) => e.minY)),
-      maxY: halfBodyUm
+      // Socket / header bar behind the row, or bodies wrapping a straight-lead carrier (WH148 rear cover)
+      maxY: Math.max(halfBodyUm, ...ext.map((e) => e.maxY))
     };
     silkscreen = [
       { kind: 'rect', xUm: x0, yUm: frontUm, widthUm: physW, heightUm: thickUm },
@@ -157,9 +198,10 @@ export function ensurePhysicalModuleFootprint(
     ];
   } else {
     const y0 = -Math.round(physH / 2);
-    const pcbTopZ = mmToUm(standoffMm) + thickUm;
+    const pcbBottomUm = mmToUm(modulePcbBottomMm(phys, isDirectSolder));
+    const pcbTopZ = pcbBottomUm + thickUm;
     body3d = [
-      { shape: 'box', xUm: x0, yUm: y0, zUm: mmToUm(standoffMm), widthUm: physW, depthUm: physH, heightUm: thickUm, ...pcbBody },
+      { shape: 'box', xUm: x0, yUm: y0, zUm: pcbBottomUm, widthUm: physW, depthUm: physH, heightUm: thickUm, ...pcbBody },
       ...(phys.topBodies3d || []).map((b) => ({ ...b, zUm: pcbTopZ + b.zUm }))
     ];
     envelope = { minX: x0, maxX: x0 + physW, minY: y0, maxY: y0 + physH };

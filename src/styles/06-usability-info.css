@@ -373,10 +373,12 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
   .resizer-collapse-btn {
     display: none !important;
   }
-  /* #84 (MF-19): taller than any phone canvas, so it leaves the canvas for the space below the topbar, right-aligned
-     under the topbar, capped above the bottom nav and scrolling inside */
+  /* #84 (MF-19): taller than any phone canvas, so it leaves the canvas: fixed on the right below the topbar, capped
+     above the bottom nav and scrolling inside. z-index 1 keeps it above the positioned HUD buttons that follow it in
+     .zoom-hud-wrap. */
   .shortcuts-popover {
     position: fixed;
+    z-index: 1;
     top: calc(var(--topbar-h) + 8px + env(safe-area-inset-top, 0px));
     right: 8px;
     width: 260px;
@@ -384,6 +386,11 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
     max-height: var(--popover-max-h);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  /* While the help is open its HUD wrap (z 12) rises above the floating stage chrome (stage switch 16, wire banner 18,
+     guided panel 20) and stays below tooltips (25), the toast (30), the topbar (40) and the bottom nav (45). */
+  .zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden)) {
+    z-index: 21;
   }
 }
 /* =========================================================================

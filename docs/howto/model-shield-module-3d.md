@@ -85,7 +85,7 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
     "widthMm": 11.5,
     "heightMm": 15.2,
     "thicknessMm": 1.6,
-    "maxHeightMm": 11.3,
+    "maxHeightMm": 13.84,
     "standoffHeightMm": 8.5,
     "pcbColorHex": "#5b21b6",
     "svgCropRect": { "x": 21.5, "y": 13, "w": 115, "h": 152 },
@@ -128,9 +128,10 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 | `topBodies3d[]` (`shape: "box"`) | `µm` | `xUm`, `yUm` = **top-left corner** (`(centerMm - sizeMm/2) * 1000`); `zUm: 0` = PCB top surface |
 | `topBodies3d[]` (`shape: "cylinder"`) | `µm` | `xUm`, `yUm` = **cylinder center**; `diameterUm`, `heightUm`; `zUm: 0` = PCB top surface. Lying cylinders (`axis: "x"` / `"y"`): `heightUm` is the length, `zUm` the lowest point, and they rise by `diameterUm` |
 | `topBodies3d[]` `zUm < 0` | `µm` | Exception only for a part that wraps the carrier (WH148 rear cover behind its pertinax board); other rear-side parts are not modeled |
-| `standoffHeightMm` | `mm` | `8.5` for female socket (`solder-on-shield` automatically lowers to `2.54 mm`) |
-| `maxHeightMm` | `mm` | `standoffHeightMm + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions); upright modules: `standoffHeightMm + heightMm` |
+| `standoffHeightMm` | `mm` | Height of the female socket strip on the Shield, `8.5`. The core derives the module PCB height from it (`modulePcbBottomMm` in `src/core/shield/module-footprint.ts`): flat = socket + `2.54 mm` male-header insulator = `11.04 mm`; `solder-on-shield` drops the socket, so the insulator sits on the Shield (`2.54 mm`) |
+| `maxHeightMm` | `mm` | `standoffHeightMm + 2.54 + thicknessMm + tallestTopBodyMm` (used for 2.5D Stack-Up & Z-collisions); upright modules: PCB bottom edge (see below) `+ heightMm` |
 | `mountStyle` | — | Optional. `"flat"` (default, straight header) or `"upright"` (PCB stands on a 90° bent header, see below) |
+| `uprightLeads` | — | Optional, upright modules only. `"right-angle"` (default, 90° pin header) or `"straight"` (straight leads in the PCB mid-plane, e.g. the bare WH148 pot) |
 
 > **Reference Examples:**
 > - Dual-row breakout with NC gap: `catalog/modules/bmi160/`
@@ -143,7 +144,7 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 > - Upright module on a 90° bent header (`mountStyle: "upright"`): `catalog/modules/hc-sr04/`; off-center header incl. an unwired duplicate pin (`role: "nc"`) and a lying coil (`cylinder` with `axis: "x"`): `catalog/modules/rf433-rx/`
 > - Non-2.54 mm header (2×4 at 2.0 mm pitch, 4 NC pins) and a 45°-rotated IC modeled as a 4-sided cylinder (`"sides": 4`, `diameterUm` = diagonal): `catalog/modules/ld2450/`
 > - LED lying over the PCB edge (3D body outside the outline, drawn above the crop in the card): `catalog/modules/ir-tx/`; unconnected middle header pin: `catalog/modules/buzzer-passive/`
-> - Bare component without a breakout PCB (WH148 16 mm pot): pertinax track board as carrier, standing upright on its straight solder lugs, hex nut (`"sides": 6`), rear cover via a negative `zUm`: `catalog/modules/potentiometer/`
+> - Bare component without a breakout PCB (WH148 16 mm pot): pertinax track board as carrier, standing upright on its straight solder lugs (`"uprightLeads": "straight"`), hex nut (`"sides": 6`), rear cover via a negative `zUm`: `catalog/modules/potentiometer/`
 
 ### Upright Modules (`mountStyle: "upright"`)
 
@@ -151,7 +152,8 @@ Some breakouts are not plugged in flat but stand perpendicular to the Shield on 
 
 - **One header row:** all `pins` must share one `yMm` (enforced by the module validator). The footprint puts that row on `Y = 0`.
 - **Facing north:** the component side faces north (`-Y`), so pad X is mirrored (`-xMm`). The PCB back face sits `1.27 mm` in front of the header row.
-- **Height:** the PCB bottom edge sits on the standoff (`8.5 mm` socket, `2.54 mm` direct solder); set `maxHeightMm = standoffHeightMm + heightMm`.
+- **Height:** the 90° header (KiCad `PinHeader_1xNN_P2.54mm_Horizontal`: hole → insulator `1.50`, insulator `2.54`, mating end `6.00 mm`) rests its insulator on the socket, so the header row sits `standoffHeightMm + 2.54 + 1.50` above the Shield and the PCB bottom edge `(heightMm / 2 − row yMm)` lower (HC-SR04: `11.14 mm`, RF433 boards: `11.24 mm`; direct solder: the same minus the `8.5 mm` socket). Set `maxHeightMm` = that edge `+ heightMm`.
+- **Straight leads** (`"uprightLeads": "straight"`): the leads run in the PCB mid-plane straight into the socket, so the PCB stands centred on the pad row with its bottom edge on the socket (`8.5 mm`; on the Shield when soldered directly) and there is no 90° header bar; `maxHeightMm = standoffHeightMm + heightMm`.
 - **Bodies:** `topBodies3d` are rotated onto the vertical PCB automatically (Z-axis cylinders become north-pointing `axis: "y"` cylinders). Do not pre-rotate them.
 - **Enclosure hints:** give `enclosureFeatures` in the standing footprint frame (socket mode), e.g. a `sensor-exposure` window with `accessFace: "north"` at the outer body plane.
 - Mounting holes stay in the vertical PCB (3D only); they are not drawn on the Shield silkscreen and do not snap standoffs.

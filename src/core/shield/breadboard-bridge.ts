@@ -17,6 +17,7 @@ import {
 import { cmdAddPatternBundle, cmdPlacePart, type ShieldCommand } from './commands';
 import { buildParametricHeaderFootprint, getCachedFootprintDef, getFootprintDef, registerDynamicFootprint } from './footprints';
 import { allocateNextRefDes, mmToUm, snapUm } from './model';
+import { DEFAULT_SOCKET_MODULE_HEIGHT_MM } from './pin-headers';
 import { instantiateCircuitPattern, type ShieldPatternId } from './patterns/defs';
 
 export interface GraduatableModuleItem {
@@ -98,7 +99,7 @@ function ensureModuleSocketFootprint(def: ComponentDef, pinNames: ReadonlyArray<
   const hdrSpanUm = Math.max(pitchUm, pinNames.length * pitchUm);
   const physW = bridge?.physicalMm ? mmToUm(bridge.physicalMm.widthMm) : hdrSpanUm + 1200;
   const physH = bridge?.physicalMm ? mmToUm(bridge.physicalMm.heightMm) : 4000;
-  const maxZ = bridge?.physicalMm ? mmToUm(bridge.physicalMm.maxHeightMm) : 9500;
+  const maxZ = mmToUm(bridge?.physicalMm ? bridge.physicalMm.maxHeightMm : DEFAULT_SOCKET_MODULE_HEIGHT_MM);
   const centerX = Math.round(((pinNames.length - 1) * pitchUm) / 2);
   const x0 = centerX - Math.round(physW / 2);
   const y0 = -Math.round(physH / 2);

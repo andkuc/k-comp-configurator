@@ -306,3 +306,169 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
     expect(storedPrefs()).toEqual(DESKTOP_PREFS);
   });
 });
+
+const PHONE_MEDIA = '@media (max-width: 960px)';
+/** Rules in cascade order (style.css imports the partials 01–08 alphabetically). */
+const cascade = (): CssRule[] =>
+  readdirSync(STYLES_DIR)
+    .filter((f) => f.endsWith('.css'))
+    .sort()
+    .flatMap((f) => cssRules(f, readFileSync(resolve(STYLES_DIR, f), 'utf-8')));
+/** `{ property: value }` of a rule body (last declaration wins, like the browser). */
+const declarations = (r: CssRule): Record<string, string> =>
+  Object.fromEntries(
+    r.body
+      .split(';')
+      .map((d) => [d.slice(0, d.indexOf(':')).trim().toLowerCase(), d.slice(d.indexOf(':') + 1).trim()])
+      .filter(([p]) => p.length > 0)
+  );
+/** [ids, classes + attributes + pseudo-classes, types]; enough for the hand-written partials. */
+function specificity(selector: string): [number, number, number] {
+  const s = selector.replace(/::[\w-]+/g, '');
+  const ids = s.match(/#[\w-]+/g)?.length ?? 0;
+  const classes =
+    (s.match(/\.[\w-]+/g)?.length ?? 0) +
+    (s.match(/\[[^\]]*\]/g)?.length ?? 0) +
+    (s.match(/:(?!not\(|is\(|has\(|where\()[\w-]+/g)?.length ?? 0);
+  const types = s.replace(/\[[^\]]*\]|[#.:][\w-]+/g, ' ').match(/(^|[\s>+~(])[a-z][\w-]*/gi)?.length ?? 0;
+  return [ids, classes, types];
+}
+const beats = (a: [number, number, number], b: [number, number, number]): number =>
+  a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+const LONGHANDS: Record<string, string[]> = {
+  flex: ['flex-grow', 'flex-shrink', 'flex-basis'],
+  padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+  margin: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
+  gap: ['row-gap', 'column-gap']
+};
+const overlaps = (a: string, b: string): boolean =>
+  a === b || Boolean(LONGHANDS[a]?.includes(b)) || Boolean(LONGHANDS[b]?.includes(a));
+/** A state-free selector whose subject (last compound) carries `key`, e.g. `.board-select` but not `:focus`. */
+const targets = (selector: string, key: string): boolean => {
+  const subject = selector.trim().split(/[\s>+~]+/).pop() ?? '';
+  return !subject.includes(':') && new RegExp(`${key.replace(/[.#]/g, '\\$&')}(?![\\w-])`).test(subject);
+};
+/** Media blocks that also apply in the phone layout (no desktop or print scope). */
+const appliesOnPhones = (r: CssRule): boolean => r.media.every((m) => !/min-width|print/.test(m));
+const evalClamp = (value: string, vw: number): number => {
+  const m = value.match(/^clamp\(\s*([\d.]+)px\s*,\s*([\d.]+)vw\s*-\s*([\d.]+)px\s*,\s*([\d.]+)px\s*\)$/);
+  if (!m) throw new Error(`unexpected clamp(): ${value}`);
+  const [min, slope, offset, max] = m.slice(1).map(Number);
+  return Math.min(max, Math.max(min, (slope * vw) / 100 - offset));
+};
+
+describe('#84 compact topbar at ≤ 960 px (MF-04)', () => {
+  const COMPACT = [
+    { file: '03-mobile.css', selector: '.topbar .brand', keys: ['.brand'] },
+    { file: '03-mobile.css', selector: '.topbar .topbar-controls', keys: ['.topbar-controls'] },
+    { file: '03-mobile.css', selector: '.topbar-controls #presetSelect', keys: ['#presetSelect', '.select-ctrl'] },
+    { file: '04-workbench-themes.css', selector: '.brand .project-name-input', keys: ['.project-name-input', '#projectNameInput'] },
+    { file: '07-multiboard-charter.css', selector: '.brand .board-select', keys: ['.board-select', '#boardSelect', '.select-ctrl'] }
+  ];
+  const compactRule = (file: string, selector: string): CssRule => {
+    const found = cascade().filter((r) => r.file === file && r.selector === selector && r.media.join() === PHONE_MEDIA);
+    expect(found, `${file} ${selector}`).toHaveLength(1);
+    return found[0];
+  };
+
+  it('wins the cascade for every sizing property, also over the global desktop topbar block in 08-workspaces.css', () => {
+    const rules = cascade();
+    for (const { file, selector, keys } of COMPACT) {
+      const own = compactRule(file, selector);
+      const ownIndex = rules.findIndex((r) => r.file === own.file && r.selector === own.selector && r.body === own.body);
+      const ownSpec = specificity(selector);
+      const ownProps = Object.keys(declarations(own));
+      rules.forEach((rival, index) => {
+        if (index === ownIndex || !appliesOnPhones(rival)) return;
+        const rivalSelectors = selectors(rival).filter((s) => keys.some((k) => targets(s, k)));
+        for (const rivalSelector of rivalSelectors) {
+          for (const prop of Object.keys(declarations(rival)).filter((p) => ownProps.some((o) => overlaps(o, p)))) {
+            const order = beats(ownSpec, specificity(rivalSelector)) || ownIndex - index;
+            expect(order > 0, `${file} "${selector}" loses ${prop} to ${rival.file} "${rivalSelector}"`).toBe(true);
+          }
+        }
+      });
+    }
+  });
+
+  it('keeps the controls at their size and lets the project name take the rest (min-width: 0 + ellipsis)', () => {
+    expect(declarations(compactRule('03-mobile.css', '.topbar .topbar-controls')).flex).toBe('none');
+    expect(declarations(compactRule('03-mobile.css', '.topbar .brand'))['min-width']).toBe('0');
+    const name = declarations(compactRule('04-workbench-themes.css', '.brand .project-name-input'));
+    expect(name.flex).toBe('1 1 0');
+    expect(name['min-width']).toBe('0');
+    expect(name['text-overflow']).toBe('ellipsis');
+  });
+
+  it('makes the board and preset selects compact below 400 px and grows them back to their former width', () => {
+    const board = declarations(compactRule('07-multiboard-charter.css', '.brand .board-select'));
+    const preset = declarations(compactRule('03-mobile.css', '.topbar-controls #presetSelect'));
+    for (const [decl, compact, full] of [[board, 60, 118], [preset, 64, 130]] as const) {
+      expect(decl['min-width']).toBe('0');
+      expect(decl['text-overflow']).toBe('ellipsis');
+      for (const vw of [360, 390, 400]) expect(evalClamp(decl.width, vw)).toBe(compact);
+      expect(evalClamp(decl.width, 412)).toBeLessThan(compact + 5);
+      expect(evalClamp(decl.width, 960)).toBe(full);
+    }
+  });
+});
+
+describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF-19)', () => {
+  const POPOVER_VARS = ['--topbar-h', '--mobile-nav-h', '--popover-max-h'];
+  const phoneRule = (file: string, selector: string): Record<string, string> => {
+    const found = cascade().filter((r) => r.file === file && r.selector === selector && r.media.join() === PHONE_MEDIA);
+    expect(found, `${file} ${selector}`).toHaveLength(1);
+    return declarations(found[0]);
+  };
+  const zIndexOf = (file: string, selector: string, media: string[] = []): number => {
+    const r = cascade().find((x) => x.file === file && x.selector === selector && x.media.join() === media.join());
+    expect(r, `${file} ${selector}`).toBeDefined();
+    return Number(declarations(r!)['z-index']);
+  };
+
+  it('derives --popover-max-h from 100dvh, the topbar and nav heights and both safe areas, in the phone layout only', () => {
+    const root = phoneRule('03-mobile.css', ':root');
+    expect(root['--popover-max-h']).toMatch(/^calc\(100dvh - var\(--topbar-h\) - var\(--mobile-nav-h\) - \d+px/);
+    expect(root['--popover-max-h']).toContain('env(safe-area-inset-top, 0px)');
+    expect(root['--popover-max-h']).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(phoneRule('03-mobile.css', '.topbar').height).toBe('var(--topbar-h)');
+    const definitions = cascade().filter((r) => POPOVER_VARS.some((v) => v in declarations(r)));
+    expect(definitions.map((r) => `${r.file} ${r.selector} ${r.media.join()}`)).toEqual([`03-mobile.css :root ${PHONE_MEDIA}`]);
+  });
+
+  it('caps both popovers: max-height, internal scroll, overscroll containment and width ≤ 100vw − 16px', () => {
+    for (const [file, selector] of [['03-mobile.css', '.topbar-actions'], ['06-usability-info.css', '.shortcuts-popover']]) {
+      const d = phoneRule(file, selector);
+      expect(d['max-height'], selector).toBe('var(--popover-max-h)');
+      expect(d['overflow-y'], selector).toBe('auto');
+      expect(d['overscroll-behavior'], selector).toBe('contain');
+      expect(d['max-width'], selector).toBe('calc(100vw - 16px)');
+    }
+    // The capped flex column scrolls instead of squeezing its groups.
+    expect(phoneRule('03-mobile.css', '.topbar-actions > *')['flex-shrink']).toBe('0');
+  });
+
+  it('lifts the help popover out of the canvas only in the phone layout, above the stage chrome and below the shell', () => {
+    const help = phoneRule('06-usability-info.css', '.shortcuts-popover');
+    expect(help.position).toBe('fixed');
+    expect(help.top).toContain('var(--topbar-h)');
+    const lifted = Number(phoneRule('06-usability-info.css', '.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden))')['z-index']);
+    const stageChrome = [
+      zIndexOf('06-usability-info.css', '.zoom-hud-wrap'),
+      zIndexOf('08-workspaces.css', '.hw-stage-mode-switch'),
+      zIndexOf('08-workspaces.css', '.circuit-wire-banner'),
+      zIndexOf('02-catalog-inspector.css', '.guided-panel')
+    ];
+    const shell = [zIndexOf('03-mobile.css', '.topbar', [PHONE_MEDIA]), zIndexOf('03-mobile.css', '.mobile-nav', [PHONE_MEDIA])];
+    expect(lifted).toBeGreaterThan(Math.max(...stageChrome));
+    expect(lifted).toBeLessThan(Math.min(...shell));
+    // ≥ 961 px unchanged: no rule outside the phone block sizes, scrolls or moves either popover.
+    const moved = cascade().filter(
+      (r) =>
+        r.media.join() !== PHONE_MEDIA &&
+        selectors(r).some((s) => targets(s, '.shortcuts-popover') || targets(s, '.topbar-actions')) &&
+        ['position', 'max-height', 'max-width', 'overflow-y', 'overscroll-behavior'].some((p) => p in declarations(r))
+    );
+    expect(moved.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
+  });
+});

@@ -29,6 +29,7 @@ import {
   listOverlappingCutoutZones,
   makeDefaultStandoffParams,
   METRIC_THREAD_SIZES,
+  modulePcbBottomMm,
   pointInBoardUm,
   rebuildShieldOutlineFromRect,
   runShieldErc
@@ -48,6 +49,16 @@ import { deriveWorkspace } from '../store/derived';
 import { state } from '../core/state';
 import { initI18n, t } from '../i18n';
 import type { BoardProfile, Body3dPrimitive, MechanicalKeepOutZone } from '../types';
+
+/** Instances per bucket (`<geometry>|<finish>`) of the instanced header / socket / lead meshes in a module group. */
+function instanceCounts(grp: THREE.Group): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of grp.children) {
+    if ((c as THREE.InstancedMesh).isInstancedMesh) out[c.name] = (out[c.name] || 0) + (c as THREE.InstancedMesh).count;
+  }
+  return out;
+}
+const totalInstances = (grp: THREE.Group): number => Object.values(instanceCounts(grp)).reduce((a, b) => a + b, 0);
 
 describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => {
   beforeEach(async () => {
@@ -201,18 +212,20 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     expect(modPart.padNets['GND']).toBe('NET_GND');
     expect(modPart.padNets['INT1']).toBe('NET_D2');
 
-    // Realistic 3D module: 12 sockets + 12 through-hole gold pins + 12 solder fillets + 1 extruded PCB + 4 SMD bodies = 41 meshes
+    // Realistic 3D module: 3 instanced header meshes (12 sockets + 12 insulators, 12 socket tails + 12 pins, 12 solder
+    // fillets) + 1 extruded PCB + 4 SMD bodies = 8 children
     const grp3d = buildSyncedModule3D(modPart, fp, bmiDef, null, 12.6, 11.0, 40, 40, false);
-    expect(grp3d.children.length).toBe(41);
+    expect(grp3d.children.length).toBe(8);
+    expect(instanceCounts(grp3d)).toEqual({ 'box|plastic:#ffffff': 24, 'box|gold:#ffffff': 24, 'cone|metal:#ffffff': 12 });
     const modBox = new THREE.Box3().setFromObject(grp3d);
-    // Pins protrude visibly above module PCB top (12.6 + 8.5 + 1.6 = 22.7 mm -> max.y >= 24.0 mm)
-    expect(modBox.max.y).toBeGreaterThan(23.8);
+    // Pins protrude 1.7 mm above the module PCB top (12.6 + 8.5 socket + 2.54 insulator + 1.6 PCB = 25.24 mm)
+    expect(modBox.max.y).toBeCloseTo(12.6 + 11.04 + 1.6 + 1.7, 2);
 
-    // Direct Solder mode lowers the module by ~6 mm (2.54 mm pin-header spacer instead of 8.5 mm female socket)
+    // Direct Solder mode drops the 8.5 mm female socket: the male-header insulator sits on the Shield
     const solderPart = { ...modPart, moduleBridgeMode: 'solder-on-shield' as const };
     const grpSolder = buildSyncedModule3D(solderPart, fp, bmiDef, null, 12.6, 11.0, 40, 40, false);
     const solderBox = new THREE.Box3().setFromObject(grpSolder);
-    expect(modBox.max.y - solderBox.max.y).toBeCloseTo(5.96, 1);
+    expect(modBox.max.y - solderBox.max.y).toBeCloseTo(8.5, 4);
   });
 
   it('maintains exact SVG-to-3D pin alignment, aspect ratio parity & 3D geometry across all physically modeled modules', () => {
@@ -302,9 +315,9 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         expect(Math.abs(anchorY - expectedSvgY), `${tc.id}.${p.id} Y alignment`).toBeLessThan(0.15);
       }
 
-      // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope);
-      //     upright modules stand on their bottom edge, so their PCB height sets the envelope instead;
-      //     lying cylinders (axis x / y) rise by their diameter, not by their length
+      // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope) above the
+      //     derived PCB height (socket + male-header insulator, #116); upright modules stand on their bottom edge,
+      //     so their PCB height sets the envelope instead; lying cylinders (axis x / y) rise by their diameter, not by their length
       const tallestUm = Math.max(
         0,
         ...(pm!.topBodies3d || []).map(
@@ -312,7 +325,7 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         )
       );
       const minMaxHeightMm =
-        (pm!.standoffHeightMm ?? 8.5) + (pm!.mountStyle === 'upright' ? pm!.heightMm : pm!.thicknessMm + tallestUm / 1000);
+        modulePcbBottomMm(pm, false) + (pm!.mountStyle === 'upright' ? pm!.heightMm : pm!.thicknessMm + tallestUm / 1000);
       expect(pm!.maxHeightMm, `${tc.id} maxHeightMm covers tallest top body`).toBeGreaterThanOrEqual(minMaxHeightMm - 0.01);
 
       // 3. Shield sync emits exact footprint pad count and builds valid 3D meshes in both Socket & Direct Solder modes
@@ -348,12 +361,14 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         40,
         false
       );
-      expect(grpSock.children.length).toBeGreaterThan(tc.expectedPads * 3);
-      expect(grpSolder.children.length).toBeGreaterThan(tc.expectedPads * 3);
+      // At least 2 instanced header / lead parts per pad (straight leads soldered directly: lead + fillet)
+      expect(totalInstances(grpSock)).toBeGreaterThanOrEqual(tc.expectedPads * 2);
+      expect(totalInstances(grpSolder)).toBeGreaterThanOrEqual(tc.expectedPads * 2);
       const sockBox = new THREE.Box3().setFromObject(grpSock);
       const solderBox = new THREE.Box3().setFromObject(grpSolder);
       expect(sockBox.max.y).toBeGreaterThan(23.5);
-      expect(sockBox.max.y - solderBox.max.y).toBeCloseTo(5.96, 1);
+      // Direct solder lowers every mount style by exactly the 8.5 mm female socket
+      expect(sockBox.max.y - solderBox.max.y, `${tc.id} socket vs direct solder`).toBeCloseTo(8.5, 4);
     }
   });
 
@@ -389,7 +404,9 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     const def = CATALOG.components.find((c) => c.id === 'hc-sr04')!;
     const pm = def.shieldBridge!.physicalMm!;
     expect(pm.mountStyle).toBe('upright');
-    expect(pm.maxHeightMm).toBeCloseTo((pm.standoffHeightMm ?? 8.5) + pm.heightMm, 2);
+    // 90° header insulator on the 8.5 mm socket: PCB edge at 8.5 + 2.54 + 1.50 - (10 - 8.6) = 11.14 mm (#116)
+    expect(modulePcbBottomMm(pm, false)).toBeCloseTo(11.14, 6);
+    expect(pm.maxHeightMm).toBeCloseTo(modulePcbBottomMm(pm, false) + pm.heightMm, 2);
 
     const synced = syncHardwareAndCircuitToShield({
       board,
@@ -420,26 +437,26 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     expect(fp.pads[0].pin1).toBe(true);
     expect(fp.silkscreen.some((s) => s.kind === 'circle')).toBe(false);
 
-    // 2. Footprint envelope: vertical 45 x 20 mm PCB on the 8.5 mm socket, transducers (+ grilles) pointing north
-    expect(fp.body3d[0]).toMatchObject({ shape: 'box', xUm: -22500, yUm: -2870, zUm: 8500, widthUm: 45000, depthUm: 1600, heightUm: 20000 });
+    // 2. Footprint envelope: vertical 45 x 20 mm PCB on its 90° header, transducers (+ grilles) pointing north
+    expect(fp.body3d[0]).toMatchObject({ shape: 'box', xUm: -22500, yUm: -2870, zUm: 11140, widthUm: 45000, depthUm: 1600, heightUm: 20000 });
     const transducers = fp.body3d.filter((b) => b.shape === 'cylinder' && b.diameterUm === 16000);
     expect(transducers).toHaveLength(2);
-    for (const t of transducers) expect(t).toMatchObject({ axis: 'y', yUm: -8870, zUm: 11000 });
+    for (const t of transducers) expect(t).toMatchObject({ axis: 'y', yUm: -8870, zUm: 13640 });
     expect(fp.courtyardUm).toEqual({ xUm: -22900, yUm: -15370, widthUm: 45800, heightUm: 14970 + 1250 + 800 });
 
     // 3. Three.js: textured PCB stands vertical (1.6 mm deep), max height = Shield top + standoff + PCB height
     const grp = buildSyncedModule3D(modPart, fp, def, null, 12.6, 11.0, 40, 40, false);
     grp.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(grp);
-    expect(box.max.y).toBeCloseTo(12.6 + 28.5, 2);
+    expect(box.max.y).toBeCloseTo(12.6 + 31.14, 2);
     // North: 0.1 mm grille centered 14.92 mm out, drawn with the 0.4 mm mesh minimum; south: 90° header bar (+1.25 mm)
     expect(box.max.z - box.min.z).toBeCloseTo(14.92 + 0.2 + 1.25, 2);
     expect(box.max.x - box.min.x).toBeCloseTo(45, 2);
     const pcbMesh = grp.children.find((c) => c instanceof THREE.Mesh && c.geometry instanceof THREE.ExtrudeGeometry)!;
     const pcbBox = new THREE.Box3().setFromObject(pcbMesh);
     expect(pcbBox.max.z - pcbBox.min.z).toBeCloseTo(1.6, 2);
-    expect(pcbBox.min.y).toBeCloseTo(12.6 + 8.5, 2);
-    expect(pcbBox.max.y).toBeCloseTo(12.6 + 28.5, 2);
+    expect(pcbBox.min.y).toBeCloseTo(12.6 + 11.14, 2);
+    expect(pcbBox.max.y).toBeCloseTo(12.6 + 31.14, 2);
     expect(pcbBox.max.z).toBeCloseTo(modPart.yUm / 1000 - 40 - 1.27, 2);
 
     // 4. Assembly IR: a 90° part rotation turns the north-facing transducer axis into X
@@ -998,7 +1015,7 @@ describe('K-Comp V2 onboard potentiometer, keep-outs & shield preset mechanics (
 
   it('auto-places synced modules on real PCB material only (never into preset notches or cutout windows, #103)', () => {
     const existingShield = createShieldFromBoard(board, 'full-cutout');
-    // Ten upright pots (17.4 x 22.9 mm courtyards) overflow the first rows, so the scan crosses every notch & window
+    // Ten upright pots (17.4 x 25.0 mm courtyards incl. the WH148 rear cover) overflow the first rows, so the scan crosses every notch & window
     const activeModules = Array.from({ length: 10 }, (_, i) => ({
       instanceId: `inst_pot_mat_${i}`,
       compId: 'potentiometer',
