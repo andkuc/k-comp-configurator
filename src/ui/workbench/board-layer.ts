@@ -14,7 +14,7 @@ import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry, getOnboardDipIds, isBoardCarrierActive } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
 import { getOnboardFlashRect } from './shared';
-import { panToComponent } from './layout';
+import { panToComponent, refreshTouchHitSizes } from './layout';
 import { appBus } from '../../store/bus';
 import type { DipSwitchState, FlashTargetOptions } from '../../types';
 
@@ -149,6 +149,7 @@ export function mountBoardSvg(svgText: string): void {
     imported.appendChild(anchorG);
   }
   buildBreadboardBaseLayer(bbBaseG);
+  refreshTouchHitSizes(); // #86: pin hit areas ≥ 24 px on screen in the mobile class
 }
 
 export function syncCarrierVisuals() {
@@ -164,6 +165,7 @@ export function syncCarrierVisuals() {
   if (carrierActiveG && !isBoardCarrierActive(board, state.carrierEnabled)) {
     carrierActiveG.innerHTML = '';
   }
+  refreshTouchHitSizes(); // #86: the board scale changed, so did the on-screen pin size
 }
 
 export function setHwHover(hwId: string | null): void {

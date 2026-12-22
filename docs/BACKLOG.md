@@ -67,12 +67,11 @@ Open, parked and on-hold tickets only. Closed tickets (with their full resolutio
 
 ## Epic — Mobile UI (Phones & Tablets)
 
-> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85` done 2026-12-22).  
+> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86` done 2026-12-22).  
 > **Decisions:** `M-D1`–`M-D12` decided 2026-12-22 (concept §8.9); all follow the recommendation except `M-D4` (full Shield editing on phones, `#96`). No new dependencies (`M-D7`: CDP audit now, Playwright only with explicit approval).
 
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `#86` | `P1` | UI / Mobile / Hardware | **Touch canvas robustness:** A second pointer always wins (pinch cancels a running wire/card drag and restores it); wire and pin hit areas are sized in screen pixels (≥ 24 px at any zoom) and re-rendered on viewport-class change. Fixes MF-09, MF-18 (hit areas). Tests: jsdom PointerEvent sequences + hit-size unit test. | `open` |
 | `#87` | `P1` | UI / Mobile / Input | **Coarse-pointer quick wins:** `@media (pointer: coarse)` blocks with tap tokens (`--tap-min` 24 px, `--tap-comfort` 44 px) and ≥ 16 px form controls at every width (incl. tablets in landscape). Fixes MF-12, MF-13, MF-15 (sizing). Acceptance: `#83` reports 0 targets < 24 px and 0 inputs < 16 px under touch; mouse desktop unchanged. | `open` |
 | `#88` | `P2` | Architecture / UI Layout | **Breakpoint & viewport single source (refactor, no visual change):** `src/ui/layout/breakpoints.ts` + `viewport.ts` (matchMedia service with change events) replace `isMobileViewport()` and all `innerWidth` checks; core emits domain events instead of mobile UI decisions (`mutations.ts`, `persistence.ts`); breakpoint contract test with a shrinking allowlist; ratchets lowered. Coordinate with `#54` C2. Fixes MF-16, MF-17. | `open` |
 | `#89` | `P2` | Architecture / UI Input | **Gesture helper extraction (refactor):** Move pointer tracking and pan/pinch/drag thresholds from `workbench/events.ts` into `src/ui/input/gestures.ts` (tap slop, drag threshold, pinch priority, long-press, double-tap) with state-machine unit tests; behaviour identical. Prepares `#95`, `#96`. | `open` |

@@ -92,6 +92,8 @@ export interface WireDragState {
   snappedTarget: WireDropTarget | null;
   hoveredLocked: LockedDropTarget | null;
   cursorPt: Point2D;
+  /** Focus before the press (a drag focuses its component; a cancel restores this, #86). */
+  prevFocusedId: string | null;
 }
 
 export interface PlacedComponentBox {

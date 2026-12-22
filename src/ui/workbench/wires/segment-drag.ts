@@ -59,7 +59,6 @@ export function onSegmentDragMove(ev: PointerEvent): void {
   if (!ds.moved) {
     if (Math.hypot(ev.clientX - ds.startClientX, ev.clientY - ds.startClientY) <= 3.5) return;
     ds.moved = true;
-    appBus.emit('history:push');
     appBus.emit('tooltip:hide');
     setHoveredNet(null);
     const pf = $('#pinFlagsLayer') as SVGGElement | null;
@@ -97,6 +96,9 @@ export function onSegmentDragEnd(): void {
   if (!ds.moved) return;
 
   releasePointerSafe(ds.pointerId);
+  // The undo snapshot is taken here, not on the first move (#86): the drag only changed the DOM so far, and a
+  // cancelled drag (cancelSegmentDrag) leaves no empty undo step behind.
+  appBus.emit('history:push');
   const inst = state.active.find((i) => i.instanceId === ds.instanceId);
   if (inst) {
     const waypoints = extractInteriorWaypoints(ds.latestPts);
@@ -111,6 +113,17 @@ export function onSegmentDragEnd(): void {
   state.suppressClick = true;
   setTimeout(() => { state.suppressClick = false; }, 60);
   appBus.emit('workspace:recompute');
+}
+
+/** Drops a running segment drag without committing it (#86: a second finger starts a pinch); the route stays. */
+export function cancelSegmentDrag(): void {
+  const ds = state.dragWireSeg as WireSegmentDragState | null;
+  if (!ds) return;
+  state.dragWireSeg = null;
+  releasePointerSafe(ds.pointerId);
+  const svg = $('#masterSvg') as SVGSVGElement | null;
+  if (svg) svg.classList.remove('wire-seg-dragging', 'wire-seg-dragging-h', 'wire-seg-dragging-v');
+  if (ds.moved) appBus.emit('workspace:recompute');
 }
 
 export function resetWireWaypoints(instanceId: string, compPinId: string): boolean {

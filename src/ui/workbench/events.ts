@@ -7,14 +7,17 @@ import { $ } from '../dom-utils';
 import {
   applyViewBox, clientToSvg, clientToSvgWithVb, zoomAt,
   resetViewFit, zoomToBoard, capturePointerSafe, releasePointerSafe,
-  updateResetPositionsVisibility, autoLayoutComponents
+  updateResetPositionsVisibility, autoLayoutComponents, refreshTouchHitSizes, scheduleTouchHitRefresh
 } from './layout';
 import {
   startCompDrag, onCompDragMove, onCompDragEnd,
   startCompRotate, onCompRotateMove, onCompRotateEnd,
   renderDockedComponentsAndWires
 } from './component-cards';
-import { setHoveredNet, onWireDragMove, onWireDragEnd, onSegmentDragMove, onSegmentDragEnd } from './wire-layer';
+import {
+  setHoveredNet, onWireDragMove, onWireDragEnd, cancelWireDrag,
+  onSegmentDragMove, onSegmentDragEnd, cancelSegmentDrag
+} from './wire-layer';
 import { appBus } from '../../store/bus';
 import {
   beginPlacementDrag, bindPlacementSession, dragPlacement, endPlacementDrag,
@@ -31,28 +34,41 @@ export function startPinchZoom() {
   const midY = (p1.clientY + p2.clientY) / 2;
   const startVb = { ...state.vb };
 
-  // Cancel any single-finger pan or card drag/rotate cleanly when entering two-finger pinch
+  // A second finger always wins (#86): cancel a single-finger pan, rewire, segment or card drag/rotate and restore
+  // the wire or card as it was before the press (nothing is committed, no undo step), then pinch.
   if (state.panning) {
     releasePointerSafe(state.panning.pointerId);
     state.panning = null;
     $('#masterSvg').classList.remove('panning');
   }
+  if (state.dragWire) cancelWireDrag();
+  if (state.dragWireSeg) cancelSegmentDrag();
   if (state.dragComp) {
-    releasePointerSafe(state.dragComp.pointerId);
-    if (state.dragComp.entry.cardG) state.dragComp.entry.cardG.classList.remove('is-dragging');
+    const dc = state.dragComp;
+    releasePointerSafe(dc.pointerId);
+    if (dc.entry.cardG) dc.entry.cardG.classList.remove('is-dragging');
     $('#masterSvg').classList.remove('comp-dragging');
-    const hadMoved = state.dragComp.moved;
     state.dragComp = null;
-    if (hadMoved) renderDockedComponentsAndWires();
+    if (dc.moved) {
+      const inst = state.active.find((i) => i.instanceId === dc.instanceId);
+      if (inst) inst.customPos = dc.origCustomPos ?? null;
+      updateResetPositionsVisibility();
+      renderDockedComponentsAndWires();
+    }
   }
   if (state.rotateComp) {
-    releasePointerSafe(state.rotateComp.pointerId);
-    if (state.rotateComp.entry.cardG) state.rotateComp.entry.cardG.classList.remove('is-rotating');
+    const rc = state.rotateComp;
+    releasePointerSafe(rc.pointerId);
+    if (rc.entry.cardG) rc.entry.cardG.classList.remove('is-rotating');
     $('#masterSvg').classList.remove('comp-rotating');
     $('#dragOverlayLayer').innerHTML = '';
-    const hadMoved = state.rotateComp.moved;
     state.rotateComp = null;
-    if (hadMoved) renderDockedComponentsAndWires();
+    if (rc.moved) {
+      const inst = state.active.find((i) => i.instanceId === rc.instanceId);
+      if (inst) inst.rotation = rc.origRot;
+      updateResetPositionsVisibility();
+      renderDockedComponentsAndWires();
+    }
   }
   appBus.emit('tooltip:hide');
 
@@ -185,21 +201,22 @@ export function bindViewportAndDragEvents() {
   svg.addEventListener('gesturestart', (e: any) => e.preventDefault(), { passive: false });
   svg.addEventListener('gesturechange', (e: any) => e.preventDefault(), { passive: false });
 
-  // Unified delegated pointerdown on #masterSvg: handles two-finger pinch, wires, rotation, card drag, and canvas pan
+  // Two-finger pinch (#86): touch pointers are tracked in the capture phase, before rewire handles and wire
+  // segments stop the event, so the pinch also counts a first finger that started a drag there. A second finger
+  // always wins: startPinchZoom() cancels and restores the running drag, and the finger never reaches its target.
+  svg.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    if (state.touchPointers.size < 2 || state.resizingInspector || state.resizingSidebar) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    appBus.emit('tooltip:hide');
+    if (state.touchPointers.size === 2 && !state.pinch) startPinchZoom();
+  }, true);
+
+  // Unified delegated pointerdown on #masterSvg: handles wires, rotation, card drag, and canvas pan
   svg.addEventListener('pointerdown', (e: any) => {
     appBus.emit('tooltip:hide');
-    if (e.pointerType === 'touch') {
-      state.touchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-      if (state.touchPointers.size === 2 && !state.dragWire && !(state.resizingInspector || state.resizingSidebar)) {
-        e.preventDefault();
-        startPinchZoom();
-        return;
-      }
-      if (state.touchPointers.size > 2 || state.pinch) {
-        e.preventDefault();
-        return;
-      }
-    }
 
     if ((e.pointerType !== 'touch' && e.button !== 0) || state.pinch || state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp || (state.resizingInspector || state.resizingSidebar)) return;
 
@@ -271,6 +288,7 @@ export function bindViewportAndDragEvents() {
     if (state.pinch) {
       if (state.touchPointers.size < 2) {
         state.pinch = null;
+        refreshTouchHitSizes(); // #86: zoom end
         state.suppressClick = true;
         setTimeout(() => { state.suppressClick = false; }, 100);
         // Smooth hand-off if one finger stays down after pinching
@@ -330,6 +348,8 @@ export function bindViewportAndDragEvents() {
   window.addEventListener('pointerup', handlePointerUp);
   window.addEventListener('pointercancel', handlePointerUp);
   window.addEventListener('blur', handleWindowBlur);
+  // #86: a resize can cross the 960 px viewport class or change the canvas scale (rotation, split screen)
+  window.addEventListener('resize', scheduleTouchHitRefresh);
 
   $('#btnZoomIn').addEventListener('click', () => zoomAt(0.78, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));
   $('#btnZoomOut').addEventListener('click', () => zoomAt(1.28, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));

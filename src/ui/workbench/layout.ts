@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workbench Viewport, Zoom/Pan Geometry, Card Layout & Orientation Helpers
 import { SVG_NS, BASE_VB, GRID_SNAP } from '../../core/constants';
-import { state } from '../../core/state';
+import { state, isMobileViewport } from '../../core/state';
 import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
+import { readHitScale, syncHitSizes } from './hit-size';
 import { getCompDef } from '../../core/hardware';
 import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry } from '../../boards';
@@ -38,6 +39,27 @@ export function applyViewBox(): void {
   const { x, y, w, h } = state.vb;
   svg.setAttribute('viewBox', `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
   $('#btnZoomPct').textContent = `${Math.round((BASE_VB.w / w) * 100)}%`;
+  scheduleTouchHitRefresh();
+}
+
+/** Quiet time after the last view box change or resize before the hit areas follow (#86: "zoom end"). */
+export const HIT_REFRESH_MS = 120;
+let hitRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** #86: sizes rewire-handle, wire-segment and board-pin hit areas for the current zoom and viewport class. */
+export function refreshTouchHitSizes(): void {
+  if (hitRefreshTimer !== null) clearTimeout(hitRefreshTimer);
+  hitRefreshTimer = null;
+  const svg = typeof document !== 'undefined' ? document.getElementById('masterSvg') : null;
+  if (!svg) return;
+  const boardScale = getBoardGeometry(getActiveBoard(), state.carrierEnabled).scale;
+  syncHitSizes(svg, readHitScale(isMobileViewport(), state.vb), boardScale);
+}
+
+/** Debounced refreshTouchHitSizes(): runs once a pinch, wheel zoom or resize has settled. */
+export function scheduleTouchHitRefresh(): void {
+  if (hitRefreshTimer !== null) clearTimeout(hitRefreshTimer);
+  hitRefreshTimer = setTimeout(refreshTouchHitSizes, HIT_REFRESH_MS);
 }
 
 export function zoomAt(factor: number, centerX: number, centerY: number): void {

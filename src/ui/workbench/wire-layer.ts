@@ -31,8 +31,10 @@ import {
 
 export { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 export { renderDragOverlay } from './wires/drag-overlay';
-export { startWireDrag, onWireDragMove, onWireDragEnd } from './wires/wire-drag';
-export { startSegmentDrag, onSegmentDragMove, onSegmentDragEnd, resetWireWaypoints } from './wires/segment-drag';
+export { startWireDrag, onWireDragMove, onWireDragEnd, cancelWireDrag } from './wires/wire-drag';
+export {
+  startSegmentDrag, onSegmentDragMove, onSegmentDragEnd, cancelSegmentDrag, resetWireWaypoints
+} from './wires/segment-drag';
 export type {
   WireDragMeta, WireDropTarget, LockedDropTarget, WireDragState, WireSegmentDragState, WorkbenchWireJob
 } from './wires/types';

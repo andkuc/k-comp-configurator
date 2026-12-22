@@ -170,6 +170,7 @@ export function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
     return;
   }
 
+  const prevFocusedId = state.focusedId;
   state.focusedId = inst.instanceId;
   const dragState: WireDragState = {
     instanceId: inst.instanceId,
@@ -186,7 +187,8 @@ export function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
     lockedTargets,
     snappedTarget: null,
     hoveredLocked: null,
-    cursorPt: clientToSvg(ev.clientX, ev.clientY)
+    cursorPt: clientToSvg(ev.clientX, ev.clientY),
+    prevFocusedId
   };
   state.dragWire = dragState;
 
@@ -230,6 +232,23 @@ export function onWireDragMove(ev: PointerEvent): void {
   }
   dw.hoveredLocked = nearLock;
   renderDragOverlay();
+}
+
+/**
+ * Drops a running rewire drag without committing it (#86: a second finger starts a pinch). Pin map, attachments,
+ * undo history and focus stay as before the press; the re-render restores the faded original wire.
+ */
+export function cancelWireDrag(): void {
+  const dw = state.dragWire as WireDragState | null;
+  if (!dw) return;
+  releasePointerSafe(dw.pointerId);
+  state.dragWire = null;
+  state.focusedId = dw.prevFocusedId;
+  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
+  if (masterSvg) masterSvg.classList.remove('wiring-drag');
+  const overlayLayer = $('#dragOverlayLayer') as SVGGElement | null;
+  if (overlayLayer) overlayLayer.innerHTML = '';
+  appBus.emit('workspace:recompute');
 }
 
 export function onWireDragEnd(): void {

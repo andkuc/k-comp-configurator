@@ -39,6 +39,8 @@ export function startCompDrag(ev: PointerEvent, instId: string): void {
     startSvg: clientToSvg(ev.clientX, ev.clientY),
     origX: entry.box.x,
     origY: entry.box.y,
+    // #86: a pinch cancels the drag and restores this (null = auto-placed)
+    origCustomPos: entry.box.inst.customPos ? { ...entry.box.inst.customPos } : null,
     w: entry.box.w,
     h: entry.box.h,
     dx: 0,

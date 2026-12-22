@@ -8,6 +8,7 @@ import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { createSvgEl } from '../shared';
+import { HANDLE_HIT_R, handleHitRadius, readHitScale, segmentHitWidth } from '../hit-size';
 import { setHoveredNet } from './net-highlight';
 import { startWireDrag } from './wire-drag';
 import { resetWireWaypoints, startSegmentDrag } from './segment-drag';
@@ -24,7 +25,12 @@ export function renderComponentWiresAndHandles(
   theme: WireRenderTheme
 ): void {
   const board = getActiveBoard();
-  const mobile = isMobileViewport();
+  // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen in the mobile class); desktop keeps
+  // 9 / 11 units. A fixed wire end has no gesture, so it keeps its base size and covers no pins.
+  const hitScale = readHitScale(isMobileViewport(), state.vb);
+  const handleR = handleHitRadius(hitScale);
+  const fixedEndR = String(hitScale.mobile ? HANDLE_HIT_R.mobile : HANDLE_HIT_R.desktop);
+  const segW = segmentHitWidth(hitScale);
 
   for (const job of wireJobs) {
     const {
@@ -148,7 +154,7 @@ export function renderComponentWiresAndHandles(
             x2: seg.b.x.toFixed(1),
             y2: seg.b.y.toFixed(1),
             stroke: 'transparent',
-            'stroke-width': mobile ? '15' : '11',
+            'stroke-width': segW,
             'stroke-linecap': 'butt',
             class: 'wire-seg-hit',
             'data-axis': seg.axis,
@@ -199,8 +205,9 @@ export function renderComponentWiresAndHandles(
     hG.appendChild(createSvgEl('circle', {
       cx: end.x.toFixed(1),
       cy: end.y.toFixed(1),
-      r: mobile ? '15' : '9',
-      fill: 'transparent'
+      r: isDraggable ? handleR : fixedEndR,
+      fill: 'transparent',
+      ...(isDraggable ? { class: 'wire-handle-hit' } : {})
     }));
 
     if (isDraggable) {
