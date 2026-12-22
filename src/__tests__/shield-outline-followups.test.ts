@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Deterministic Tests for the #100 Outline Follow-Ups (#104-#108, #110): Preset Header Margin, Min-Web DRC, Custom Edge.Cuts Cutouts, Corner Radius UI, Clean Auto Outlines & Preset Round Trip
+// Deterministic Tests for the #100 Outline Follow-Ups (#104-#108, #110-#112): Preset Header Margin, Min-Web DRC, Custom Edge.Cuts Cutouts, Corner Radius UI, Clean Auto Outlines, Preset Round Trip & Leaving Custom Mode
 import { afterEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import {
@@ -9,6 +9,7 @@ import {
   boardSupportsShield,
   buildMechanicalAssemblyIR,
   cmdAddGraphic,
+  cmdDeleteGraphic,
   buildShieldMaterialPaths,
   computeCompactOutlineRectUm,
   computeFullBoardOutlineRectUm,
@@ -401,5 +402,80 @@ describe('#111 Preset change in custom Edge.Cuts mode', () => {
     store.changePreset('full-cutout');
     expect(store.doc!.outline.presetId).toBe('full-cutout');
     expect(store.doc!.graphics).toBe(graphics);
+  });
+});
+
+describe('#112 Own outer outline drawn in custom Edge.Cuts mode', () => {
+  afterEach(() => {
+    state.circuit = null;
+    state.shield = null;
+  });
+
+  const ownCut = edgeLoop('own_cut', rectPoly(40000, 30000, 50000, 40000));
+  const edgeWire = (id: string, a: PointUm, b: PointUm): ShieldGraphicItem => ({
+    id, layer: 'Edge.Cuts', kind: 'wire', xUm: a.xUm, yUm: a.yUm, strokeWidthUm: 150, points: [a, b]
+  });
+  const ids = (doc: ShieldDocument) => doc.graphics.map((g) => g.id).sort();
+  const boundsOf = (polys: ReadonlyArray<ReadonlyArray<PointUm>>) => polys.map((p) => getOutlineBoundsUm(p));
+
+  /** Custom mode with the frozen outer loop deleted and the user's own outer outline plus a user cutout drawn. */
+  function customStoreWithOwnOuter(presetId: string, outer: ShieldGraphicItem[]): ShieldSessionStore {
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(KCOMP);
+    store.changePreset(presetId);
+    expect(store.switchOutlineMode('custom-edge-cuts')).toBe(true);
+    store.execute(cmdDeleteGraphic(store.doc!.graphics.find((g) => g.id === 'edge_outer_outline')!));
+    for (const g of [...outer, ownCut]) store.execute(cmdAddGraphic(g));
+    return store;
+  }
+
+  it('drops an own polygon outline on restore, keeps the user cutout and undoes in one step', () => {
+    const ownOuter = edgeLoop('own_outer', rectPoly(12000, 4000, 72000, 64000)); // larger than compact-header
+    const store = customStoreWithOwnOuter('compact-header', [ownOuter]);
+    const custom = store.doc!;
+    // In custom mode the own loop is the board outline and own_cut a cutout
+    const inCustom = resolveEffectiveOutline(custom);
+    expect(inCustom.issues).toEqual([]);
+    expect(getOutlineBoundsUm(inCustom.outline.polygon)).toEqual(getOutlineBoundsUm(ownOuter.points!));
+    expect(boundsOf(inCustom.userCutoutPolygons)).toEqual(boundsOf([ownCut.points!]));
+
+    expect(store.switchOutlineMode('parametric')).toBe(true);
+    const restored = store.doc!;
+    expect(ids(restored)).toEqual(['own_cut']);
+    expect(restored.outline.polygon).toEqual(createShieldFromBoard(KCOMP, 'compact-header').outline.polygon);
+    expect(boundsOf(resolveEffectiveOutline(restored).userCutoutPolygons)).toEqual(boundsOf([ownCut.points!]));
+    expect(store.undo()).toBe(true);
+    expect(store.doc).toBe(custom);
+  });
+
+  it('drops an own outline chained from loose lines inside Fit to Baseboard, but no other line', () => {
+    const base = createShieldFromBoard(KCOMP);
+    const fit = rebuildShieldOutlineFromRect(base, KCOMP, computeFullBoardOutlineRectUm(base, KCOMP));
+    const c = [{ xUm: 20000, yUm: 10000 }, { xUm: 80000, yUm: 10000 }, { xUm: 80000, yUm: 60000 }, { xUm: 20000, yUm: 60000 }];
+    const sides = c.map((p, i) => edgeWire(`own_side_${i + 1}`, p, c[(i + 1) % 4]));
+    const stray = edgeWire('own_stray', { xUm: 100000, yUm: 20000 }, { xUm: 110000, yUm: 20000 }); // open line, not part of the loop
+    const frozen = convertOutlineToCustomEdgeCuts(fit);
+    const custom: ShieldDocument = {
+      ...frozen,
+      graphics: [...frozen.graphics.filter((g) => g.id !== 'edge_outer_outline'), ...sides, stray, ownCut]
+    };
+    expect(getOutlineBoundsUm(resolveEffectiveOutline(custom).outline.polygon)).toEqual(getOutlineBoundsUm(c));
+
+    const restored = restoreParametricOutline(custom, KCOMP);
+    expect(ids(restored)).toEqual(['own_cut', 'own_stray']);
+    expect(restored.outline.polygon).toEqual(fit.outline.polygon);
+    expect(restored.outline.cutouts).toEqual(fit.outline.cutouts);
+    // Smaller than the parametric outline, the own loop would have milled a 60 × 50 mm hole into the board
+    expect(boundsOf(resolveEffectiveOutline(restored).userCutoutPolygons)).toEqual(boundsOf([ownCut.points!]));
+  });
+
+  it('drops the own outline on a preset change in custom mode as well', () => {
+    const store = customStoreWithOwnOuter('compact-header', [edgeLoop('own_outer', rectPoly(12000, 4000, 72000, 64000))]);
+    const custom = store.doc!;
+    store.changePreset('full-cutout');
+    expect(ids(store.doc!)).toEqual(['own_cut']);
+    expect(boundsOf(resolveEffectiveOutline(store.doc!).userCutoutPolygons)).toEqual(boundsOf([ownCut.points!]));
+    expect(store.undo()).toBe(true);
+    expect(store.doc).toEqual(custom);
   });
 });

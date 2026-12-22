@@ -11,7 +11,7 @@ import type {
   ShieldDocument,
   ShieldNetDef
 } from '../../types';
-import { withoutFrozenOutlineGraphics } from './edge-cuts';
+import { withoutCustomOutlineGraphics } from './edge-cuts';
 import { applyPresetToShield } from './model';
 
 export interface ShieldCommand {
@@ -150,8 +150,9 @@ export function cmdDeletePart(part: PlacedShieldPart): ShieldCommand {
 }
 
 /**
- * Applies a board preset. A preset is a parametric outline, so the frozen custom-mode Edge.Cuts loops are
- * dropped (user-drawn Edge.Cuts stay); undo brings the previous outline, parts, nets and graphics back (#111).
+ * Applies a board preset. A preset is a parametric outline, so the custom-mode outline graphics (frozen loops
+ * and a user-drawn custom board outline) are dropped while the document is still in custom mode; other
+ * user-drawn Edge.Cuts stay. Undo brings the previous outline, parts, nets and graphics back (#111, #112).
  */
 export function cmdChangePreset(board: BoardProfile, prevDoc: ShieldDocument, nextPresetId: string): ShieldCommand {
   const prevOutline = prevDoc.outline;
@@ -160,7 +161,7 @@ export function cmdChangePreset(board: BoardProfile, prevDoc: ShieldDocument, ne
   const prevGraphics = prevDoc.graphics;
   return {
     label: `Preset ${nextPresetId}`,
-    apply: (doc) => withoutFrozenOutlineGraphics(applyPresetToShield(doc, board, nextPresetId)),
+    apply: (doc) => applyPresetToShield(withoutCustomOutlineGraphics(doc), board, nextPresetId),
     undo: (doc) => ({ ...doc, outline: prevOutline, parts: prevParts, nets: prevNets, graphics: prevGraphics })
   };
 }

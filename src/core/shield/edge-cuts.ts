@@ -88,20 +88,33 @@ function hasSelfIntersection(poly: ReadonlyArray<PointUm>): PointUm | null {
   return null;
 }
 
+/** A closed Edge.Cuts loop and the graphics it is built from (several for chained loose segments). */
+interface EdgeLoop {
+  readonly poly: PointUm[];
+  readonly graphicIds: ReadonlyArray<string>;
+}
+
+interface EdgeSegment {
+  readonly a: PointUm;
+  readonly b: PointUm;
+  readonly graphicId: string;
+}
+
+const nearUm = (p: PointUm, q: PointUm): boolean => distPointsUm(p.xUm, p.yUm, q.xUm, q.yUm) <= CHAIN_TOL_UM;
+
 /**
  * Chains open `Edge.Cuts` line/arc segments into closed loops (when endpoints meet within `CHAIN_TOL_UM`)
  * and returns any leftover open chains for DRC validation.
  */
-function chainOpenEdgeSegments(
-  segments: ReadonlyArray<{ a: PointUm; b: PointUm }>
-): { loops: PointUm[][]; openChains: PointUm[][] } {
-  const remaining = segments.map((s) => ({ a: s.a, b: s.b }));
-  const loops: PointUm[][] = [];
+function chainOpenEdgeSegments(segments: ReadonlyArray<EdgeSegment>): { loops: EdgeLoop[]; openChains: PointUm[][] } {
+  const remaining = [...segments];
+  const loops: EdgeLoop[] = [];
   const openChains: PointUm[][] = [];
 
   while (remaining.length > 0) {
     const seed = remaining.shift()!;
     const chain: PointUm[] = [seed.a, seed.b];
+    const graphicIds = new Set([seed.graphicId]);
     let extended = true;
 
     while (extended && remaining.length > 0) {
@@ -111,43 +124,56 @@ function chainOpenEdgeSegments(
 
       for (let i = 0; i < remaining.length; i++) {
         const seg = remaining[i];
-        if (distPointsUm(tail.xUm, tail.yUm, seg.a.xUm, seg.a.yUm) <= CHAIN_TOL_UM) {
-          chain.push(seg.b);
-          remaining.splice(i, 1);
-          extended = true;
-          break;
-        }
-        if (distPointsUm(tail.xUm, tail.yUm, seg.b.xUm, seg.b.yUm) <= CHAIN_TOL_UM) {
-          chain.push(seg.a);
-          remaining.splice(i, 1);
-          extended = true;
-          break;
-        }
-        if (distPointsUm(head.xUm, head.yUm, seg.b.xUm, seg.b.yUm) <= CHAIN_TOL_UM) {
-          chain.unshift(seg.a);
-          remaining.splice(i, 1);
-          extended = true;
-          break;
-        }
-        if (distPointsUm(head.xUm, head.yUm, seg.a.xUm, seg.a.yUm) <= CHAIN_TOL_UM) {
-          chain.unshift(seg.b);
-          remaining.splice(i, 1);
-          extended = true;
-          break;
-        }
+        if (nearUm(tail, seg.a)) chain.push(seg.b);
+        else if (nearUm(tail, seg.b)) chain.push(seg.a);
+        else if (nearUm(head, seg.b)) chain.unshift(seg.a);
+        else if (nearUm(head, seg.a)) chain.unshift(seg.b);
+        else continue;
+        graphicIds.add(seg.graphicId);
+        remaining.splice(i, 1);
+        extended = true;
+        break;
       }
     }
 
-    const first = chain[0];
-    const last = chain[chain.length - 1];
-    if (chain.length >= 4 && distPointsUm(first.xUm, first.yUm, last.xUm, last.yUm) <= CHAIN_TOL_UM) {
-      loops.push(chain.slice(0, -1));
+    if (chain.length >= 4 && nearUm(chain[0], chain[chain.length - 1])) {
+      loops.push({ poly: chain.slice(0, -1), graphicIds: [...graphicIds] });
     } else {
       openChains.push(chain);
     }
   }
 
   return { loops, openChains };
+}
+
+/** Closed Edge.Cuts loops (closed shapes + chained loose segments) with their source graphics, plus open chains. */
+function collectEdgeLoops(edgeGraphics: ReadonlyArray<ShieldGraphicItem>): { loops: EdgeLoop[]; openChains: PointUm[][] } {
+  const loops: EdgeLoop[] = [];
+  const looseSegments: EdgeSegment[] = [];
+  for (const g of edgeGraphics) {
+    const flat = flattenGraphicItem(g);
+    if (flat.closedLoops.length > 0) {
+      for (const lp of flat.closedLoops) {
+        if (lp.length >= 3) loops.push({ poly: [...lp], graphicIds: [g.id] });
+      }
+      continue;
+    }
+    for (const seg of flat.segments) {
+      if (distPointsUm(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um) >= 20) {
+        looseSegments.push({ a: { xUm: seg.x1Um, yUm: seg.y1Um }, b: { xUm: seg.x2Um, yUm: seg.y2Um }, graphicId: g.id });
+      }
+    }
+  }
+  const chained = chainOpenEdgeSegments(looseSegments);
+  return { loops: [...loops, ...chained.loops], openChains: chained.openChains };
+}
+
+/** Loops of at least 0.5 mm², largest first: in custom mode the first one is the board outline. */
+function validLoopsLargestFirst(loops: ReadonlyArray<EdgeLoop>): Array<EdgeLoop & { readonly areaUm2: number }> {
+  return loops
+    .map((l) => ({ ...l, areaUm2: polygonAreaAbsUm2(l.poly) }))
+    .filter((entry) => entry.areaUm2 >= 500_000)
+    .sort((a, b) => b.areaUm2 - a.areaUm2);
 }
 
 /**
@@ -175,32 +201,10 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
     };
   }
 
-  const closedLoops: PointUm[][] = [];
-  const looseSegments: Array<{ a: PointUm; b: PointUm }> = [];
-
-  for (const g of edgeGraphics) {
-    const flat = flattenGraphicItem(g);
-    if (flat.closedLoops.length > 0) {
-      for (const lp of flat.closedLoops) {
-        if (lp.length >= 3) closedLoops.push([...lp]);
-      }
-    } else {
-      for (const seg of flat.segments) {
-        if (distPointsUm(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um) >= 20) {
-          looseSegments.push({
-            a: { xUm: seg.x1Um, yUm: seg.y1Um },
-            b: { xUm: seg.x2Um, yUm: seg.y2Um }
-          });
-        }
-      }
-    }
-  }
-
-  const chained = chainOpenEdgeSegments(looseSegments);
-  for (const lp of chained.loops) closedLoops.push(lp);
+  const { loops, openChains } = collectEdgeLoops(edgeGraphics);
 
   const issues: EdgeCutsValidationIssue[] = [];
-  for (const oc of chained.openChains) {
+  for (const oc of openChains) {
     const end = oc[oc.length - 1] || oc[0];
     issues.push({
       code: 'DRC_EDGE_CUTS_OPEN',
@@ -210,8 +214,8 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
     });
   }
 
-  for (const lp of closedLoops) {
-    const hit = hasSelfIntersection(lp);
+  for (const { poly } of loops) {
+    const hit = hasSelfIntersection(poly);
     if (hit) {
       issues.push({
         code: 'DRC_EDGE_CUTS_SELF_INTERSECT',
@@ -222,11 +226,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
     }
   }
 
-  // Sort loops largest area first
-  const validLoops = closedLoops
-    .map((poly) => ({ poly, areaUm2: polygonAreaAbsUm2(poly) }))
-    .filter((entry) => entry.areaUm2 >= 500_000) // >= 0.5 mm²
-    .sort((a, b) => b.areaUm2 - a.areaUm2);
+  const validLoops = validLoopsLargestFirst(loops);
 
   if (mode === 'custom-edge-cuts') {
     if (validLoops.length === 0) {
@@ -239,7 +239,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
         outline: doc.outline,
         contours: straightContours(doc.outline),
         userCutoutPolygons: [],
-        openChains: chained.openChains,
+        openChains,
         issues
       };
     }
@@ -269,7 +269,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
       outline: nextOutline,
       contours: straightContours(nextOutline),
       userCutoutPolygons: innerLoops,
-      openChains: chained.openChains,
+      openChains,
       issues
     };
   }
@@ -290,7 +290,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
       outline: base.outline,
       contours: { outer: base.outerContour, cutouts: base.cutoutContours },
       userCutoutPolygons: [],
-      openChains: chained.openChains,
+      openChains,
       issues
     };
   }
@@ -312,7 +312,7 @@ export function resolveEffectiveOutline(doc: ShieldDocument): EffectiveShieldOut
     },
     contours: { outer: base.outerContour, cutouts: [...base.cutoutContours, ...userCutouts.map(polygonToContour)] },
     userCutoutPolygons: userCutouts,
-    openChains: chained.openChains,
+    openChains,
     issues
   };
 }
@@ -325,13 +325,24 @@ function isFrozenOutlineGraphic(g: ShieldGraphicItem): boolean {
   return g.id === EDGE_OUTER_ID || g.id.startsWith(EDGE_AUTO_CUTOUT_PREFIX);
 }
 
+/** Graphics the custom-mode board outline (largest closed Edge.Cuts loop) is built from; empty in parametric mode. */
+function customOuterGraphicIds(doc: ShieldDocument): ReadonlySet<string> {
+  if (doc.outline.mode !== 'custom-edge-cuts') return new Set();
+  const outer = validLoopsLargestFirst(collectEdgeLoops(doc.graphics.filter((g) => g.layer === 'Edge.Cuts')).loops)[0];
+  return new Set(outer?.graphicIds ?? []);
+}
+
 /**
- * Drops the synthetic custom-mode loops (`edge_outer_outline`, `edge_auto_cutout_*`); user-drawn Edge.Cuts stay.
- * Returns `doc` itself when there are none. In parametric mode these loops would become user cutouts (#111).
+ * Drops the custom-mode outline graphics when leaving custom mode: the synthetic loops (`edge_outer_outline`,
+ * `edge_auto_cutout_*`, #111) and every graphic of the custom board outline, also a user-drawn one (#112).
+ * In parametric mode they would become user cutouts. Other user-drawn Edge.Cuts stay; returns `doc` itself
+ * when nothing is dropped.
  */
-export function withoutFrozenOutlineGraphics(doc: ShieldDocument): ShieldDocument {
-  if (!doc.graphics.some(isFrozenOutlineGraphic)) return doc;
-  return { ...doc, graphics: doc.graphics.filter((g) => !isFrozenOutlineGraphic(g)) };
+export function withoutCustomOutlineGraphics(doc: ShieldDocument): ShieldDocument {
+  const outerIds = customOuterGraphicIds(doc);
+  const drop = (g: ShieldGraphicItem): boolean => isFrozenOutlineGraphic(g) || (g.layer === 'Edge.Cuts' && outerIds.has(g.id));
+  if (!doc.graphics.some(drop)) return doc;
+  return { ...doc, graphics: doc.graphics.filter((g) => !drop(g)) };
 }
 
 function edgeCutsPolygon(id: string, poly: ReadonlyArray<PointUm>): ShieldGraphicItem {
@@ -371,13 +382,14 @@ export function convertOutlineToCustomEdgeCuts(doc: ShieldDocument): ShieldDocum
 }
 
 /**
- * Restores parametric outline mode (`outline.mode = 'parametric'`), removing the synthetic outer
- * outline and frozen cutout graphics while keeping user-drawn cutouts intact. `convertOutlineToCustomEdgeCuts`
- * leaves `doc.outline` untouched, so only rectangle outlines (`baseRectUm`) are rebuilt from the keep-outs;
- * fixed preset outlines come back unchanged with their notches, windows, `presetId` and mounting holes (#110).
+ * Restores parametric outline mode (`outline.mode = 'parametric'`), removing the custom board outline
+ * (synthetic or user-drawn) and the frozen cutout graphics while keeping user-drawn cutouts intact.
+ * `convertOutlineToCustomEdgeCuts` leaves `doc.outline` untouched, so only rectangle outlines (`baseRectUm`)
+ * are rebuilt from the keep-outs; fixed preset outlines come back unchanged with their notches, windows,
+ * `presetId` and mounting holes (#110).
  */
 export function restoreParametricOutline(doc: ShieldDocument, board: BoardProfile): ShieldDocument {
-  const cleaned: ShieldDocument = { ...withoutFrozenOutlineGraphics(doc), outline: { ...doc.outline, mode: 'parametric' } };
+  const cleaned: ShieldDocument = { ...withoutCustomOutlineGraphics(doc), outline: { ...doc.outline, mode: 'parametric' } };
   const baseRect = doc.outline.baseRectUm;
   return baseRect ? rebuildShieldOutlineFromRect(cleaned, board, baseRect) : cleaned;
 }
