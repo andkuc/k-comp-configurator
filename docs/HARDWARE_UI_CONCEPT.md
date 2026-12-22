@@ -1,6 +1,6 @@
 # Hardware Workspace UI: Analysis & Concept
 
-> **Status:** Draft 2026-12-22 · analysis and concept only, no code changes · snapshot `k-comp-configurator@90a7209` · decisions `H-D1`–`H-D10` open (§7)
+> **Status:** Draft 2026-12-22 · analysis and concept only, no code changes · snapshot `k-comp-configurator@90a7209` · decisions `H-D1`–`H-D10` open (§7) · UI/didactics review addendum (§12)
 > **Scope:** The Hardware workspace on desktop (≥ 1024 px). This covers the right panel (today *Wiring → Modules / Board Pins* and *Code*), the stage chrome that reports state (warnings bar, HUD pills, onboard strip), and how both link to the canvas. The catalog on the left stays as it is (maintainer feedback: "reasonably okay"). Compact and medium layouts follow [`MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md).
 > **Related:** [`MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (#91, #92, #95) · [`PLACEMENT_CONCEPT.md`](./PLACEMENT_CONCEPT.md) · [`BACKLOG.md`](./BACKLOG.md) #54 (C2 state slices), #07
 
@@ -28,6 +28,7 @@
 9. Proposed backlog rows
 10. Verification
 11. Open questions
+12. Design & didactics review (addendum)
 
 ---
 
@@ -533,3 +534,89 @@ IDs are assigned when the rows move into `BACKLOG.md` after the decisions.
 - **Q2:** Do Beginners set the DIP switch S1 themselves, or is it preset by the teacher? This decides how prominent the DIP card is at the Beginner level.
 - **Q3:** Do teachers use Board Pins today for something the Board tab would lose, such as a quick look at all free pins during class? This feeds `H-D4` (b).
 - **Q4:** Should the pre-flight list in Checks become a deliberate stop that must be acknowledged before the Device workspace flashes, or stay a reminder?
+
+---
+
+## 12. Design & Didactics Review (Addendum)
+
+> Added 2026-12-22 · external UI/UX and classroom-didactics review of §§1–11 against the live codebase (`index.html`, `01-base-layout.css`, `wiring-panel.ts`, `active-modules-panel.ts`, `warnings-footer.ts`, `labsheet.ts`, `circuit/inspector-panel.ts`, `MOBILE_UI_CONCEPT.md`). Intended as input before locking `H-D1`–`H-D10`.
+
+### 12.1 Information architecture & 340 px layout budget (`H-D1`)
+
+- **340 px × 130 % × EN/DE/SQ stress test:** `--inspector-w` defaults to `340px` (`src/styles/01-base-layout.css`), while `--ui-font-scale` scales up to `1.30`. Four top-level tabs with text + badges (`Modules 7 | Board 9 | Checks ℹ2 | Code`, plus longer DE/SQ labels) risk wrapping, truncation, or sub-legible type.
+- **Category asymmetry & desktop/mobile drift:** `Modules`, `Board`, and `Checks` are three lenses on hardware wiring, whereas `Code` is a distinct output artifact with its own toolbar, API drawer, structure blocks, and flash shortcut (`index.html`). Compact layout (§6.8) already falls back to two-tier `Wiring (Modules | Board | Checks)` vs. `Code`.
+- **Proposed refinements:**
+  - Re-evaluate **`H-D1 (b)`** (`Hardware` | `Code` top-level + a compact 28–30 px segmented control `Modules · Board · Checks`) for 100 % desktop/mobile mental-model parity and zero width pressure at 130 % scale.
+  - If keeping **`H-D1 (a)`**: suppress badges on `Checks` when clean (show counter/dot only on warnings/errors), keep `Board` badge numeric-only, visually separate `Code` (subtle divider or monospace accent), and add an automated acceptance check at `340 px` × `1.30` scale across EN/DE/SQ.
+
+### 12.2 Safety & error escalation (`H-D5`)
+
+- **Risk of removing the warnings bar completely:** Toasts auto-dismiss (high change-blindness risk when students look down at the breadboard), and a small stage chip (`● 1`) next to `5V` and `SRAM` is easy to miss for critical faults (3.3 V module on 5 V, I²C address collision, missing required pin, USB over-current). Routing every conflict through `Checks` also turns today's 1-click Quick-Fix into a 3-step round-trip.
+- **Root cause of HF-16** was advisory noise (`updateButtonStart() needs ≤ 20 ms`), not critical alerts.
+- **Proposed refinement (`H-D5` variant `a+`):**
+  - **Tips (`ℹ`) and non-critical warnings (`▲`):** move exclusively to `Checks` + stage chip (0 px canvas loss in normal use).
+  - **Critical / action-needed findings (`●`):** display a single-line compact floating alert pill at the top of the canvas with a direct **1-click Quick-Fix** and a `+N more → Checks` link. It disappears automatically once resolved.
+
+### 12.3 Selection model & master–detail ergonomics (`§6.1`, `H-D3`)
+
+- **Hidden double-click & desktop/touch mismatch:** Under "selecting never switches tabs on its own", clicking a module on the canvas while on `Board` or `Checks` yields no visible panel response on desktop, whereas touch (§6.8) opens the detail on a single tap.
+- **Back-and-forth tax when wiring sequentially:** Stepping through 7 modules via `← Modules` → scroll → click is repetitive, and the relationship between `← Modules` and clearing `focusedId` is unspecified.
+- **Proposed refinements:**
+  - **1:1 sync inside `Modules`:** single-click on a canvas card opens its detail directly; clicking empty canvas closes the detail and clears selection.
+  - **Discoverable bridge from other tabs:** clicking a card while on `Board`, `Checks`, or `Code` keeps the current tab active (preventing surprise switches) but shows an explicit context strip (`BMP280 selected · [Open wiring & details →]`) or an inline floating action bar on the selected canvas card.
+  - **Detail stepper (`‹ 2 / 7 ›`):** add previous/next controls next to `← Modules` in the detail header so students can wire an entire project sequentially like a guided walkthrough.
+  - **Explicit `Escape` priority chain & focus return:** `1. close picker/popover → 2. cancel placement → 3. close detail & clear selection`, returning keyboard focus to the originating list row.
+  - **Drop per-row `⋯` menus in the list:** with only two secondary actions (`Info`, `Remove`), a per-row menu adds touch clutter and an extra click; keep list rows clean and place `ⓘ` and `Remove` inside the detail view (plus `Del` / long-press on canvas).
+
+### 12.4 Desk-side wiring didactics (`§6.2`, `§6.4`, `Q1`–`Q4`)
+
+- **Missing infrastructure wires (breadboard feeders & I²C expansion rails):** `labsheet.ts` lists board-to-breadboard power feeders, rail bridges, and ESP32 carrier feeders that do not belong to any single module. Without them in the UI, screen-only wiring (`Q1`) leaves breadboard columns unpowered.
+  - *Fix:* when `breadboardRails` or `carrierFeeders` are active, show a compact **"Base wiring (breadboard rails)"** card at the top of `Modules` (step 0).
+- **Physical pin order & inline voltage callout:** Order connection rows to match the physical pin header order on the breakout PCB (left-to-right), not alphabetically, and highlight `3.3 V ONLY` directly on the `VCC` row instead of burying it under *Good to know*.
+- **Ephemeral per-wire check-off (session-only):** Allow optional local checkboxes on connection rows (automatically reset when a pin is rewired) with a subtle list progress indicator (`3/4 wired`) so students do not lose their place between screen and breadboard.
+- **Dynamic pre-flight checklist & `Q4`:** Replace generic static items (prone to checkbox fatigue) with circuit-derived checks: DIP S1 positions (only on DIP boards), 3.3 V verification (only when 3.3 V modules are present), non-default I²C address jumper reminder (only when changed), and breadboard feeder reminder (only when active). For `Q4`, avoid a hard flash blocker in Device (slows rapid code iteration); show a high-visibility **"Ready for USB"** state readable from across the lab bench and a non-blocking banner in Device only when hardware changed since the last check.
+
+### 12.5 Didactic progression & physics transparency (`§6.3`, `§6.6`, `§6.7`)
+
+- **Two gaps in the skill matrix (§6.7):**
+  1. **Pin picker gated to Intermediate:** keeping canvas drag for Beginners while hiding the picker breaks touch/keyboard parity and blocks Beginner conflict-fixing tasks (§10 task 3). *Fix:* enable a simplified pin picker for Beginners (`FREE` and `ONBOARD` first; reserved reasons collapsed under *"Why are other pins unavailable?"*).
+  2. **Hidden Board resources for Beginners:** if a Beginner places a PWM actuator or UART module, that resource should appear **just-in-time** in `Board` (in plain language) rather than remaining invisible.
+- **Board resource interactivity & transparency:**
+  - **Category spotlight:** hovering or clicking a resource heading (e.g. `PWM (analogWrite)`) highlights *all* pins of that capability on the board at once (with a tap-to-pin toggle on touch) — directly answering *"which pins can dim an LED?"*.
+  - **Expandable budget breakdowns:** clicking `5V CURRENT` or `MEMORY (SRAM)` expands the existing `cur.breakdown` / `sramInfo.breakdown` top consumers (`MQ-135: 150 mA`, `OLED buffer: 1024 B`).
+  - **Inline timer coupling in the pin picker:** show shared timer pairs at decision time (e.g. `~D9 (Timer1) · ~D10 (Timer1 — shared with Servo)`).
+- **Hardware ↔ Code bridge:** add a `Show in Code →` link in the module detail (and show the generated instance/pin identifier at Intermediate/Pro) to connect physical pins directly to generated code.
+- **DIP S1 card clarity:** indicate physical switch orientation (`ON ↑ / OFF ↓` matching the PCB silkscreen), show per-switch role on hover/tap (especially `S1-1: Auto-Reset`) with board highlight, and decide explicitly whether the graphic is read-only instruction or an interactive toggle.
+- **Inline disclosures instead of tiny `why?` links:** replace small `why?` text links with ≥ 24 px `ⓘ` inline disclosure controls that expand a 1–2 line explanation in place.
+
+### 12.6 Codebase blind spots & accessibility
+
+- **`#btnOledMode` in the top-right HUD (`index.html`, `warnings-footer.ts`):** Not accounted for in §6.1. Adding `[ℹ 2]` beside `[5V] [SRAM] [OLED: Full]` crowds the top HUD on 1024–1280 px viewports. *Fix:* move OLED Full/Paged into the onboard OLED's detail `Settings` (with 1024 B vs. 160 B explanation) and offer it as a 1-click Quick-Fix inside `MEMORY (SRAM)` / `Checks` when SRAM ≥ 70 %.
+- **Discrete circuits detail (`Pro`, `src/ui/circuit/inspector-panel.ts`):** The existing editor (5-band resistor colors, E24 presets, internal circuit nets, `Start Wire`, `Open Shield`) needs an explicit wrapper and grouping plan (including Circuit Patterns) in `HU-4`–`HU-10` to avoid visual/behavioral drift.
+- **Edge states missing from mockups:**
+  - *Empty board:* guided 3-step onboarding prompt in `Modules` (plus preset hint for Beginners).
+  - *Duplicate instances* (e.g. 2× `BMP280`): disambiguate line 1 (`#1`/`#2` or code name) so identical titles remain scannable.
+  - *Unassigned required pin:* explicit red action cue in line 2 (`● Pin missing (DQ) — tap to assign`).
+- **Reframing Principle 6 & `H-D7`:** Because onboard parts are legitimately reachable from the strip, board graphic, catalog, detail view, and pin picker, the real fix for HF-20 is **consistent on/off vocabulary and affordance** across all entry points (never a destructive red `✕` and never `+ / ✓` in the catalog, always clear `On / Off` with DIP context).
+- **Color-vision deficiency & Light Mode (`#03`):** Never rely on green/grey/red alone; pair color with shape/symbol (`○` free, `■` module, `S1-x` onboard, `🔒`/`×` reserved, `⚡`/`⏚`/`⇄` wire roles) across Board chips, canvas highlights, and connection tables, and verify WCAG-AA contrast in Light Mode.
+- **Pin popover & "Label all pins" collision guards:** Clamp canvas pin popovers to the viewport (avoiding HUD overlaps) and render them as compact bottom sheets at `< 600 px`; render "Label all pins" (`H-D9`) as compact short badges rather than full callout flags so 1024 px viewports stay legible.
+
+### 12.7 Suggested adjustments to decisions (`H-D1`–`H-D10`), plan & verification
+
+| Decision | Review recommendation |
+| :--- | :--- |
+| `H-D1` | Prefer **(b)** for 340 px / 130 % / SQ / mobile parity, or enforce a strict width & badge budget on **(a)**. |
+| `H-D2` | Confirm **(a)**; add optional top "Base wiring" group when breadboard/carrier rails are active. |
+| `H-D3` | Confirm **(a)**; add `‹ / ›` detail stepper and non-tab-switching selection bridge from other tabs. |
+| `H-D4` | Prefer **(b)** over (a): a collapsed data-driven `<details>` "All pins" table at the bottom of `Board` (Intermediate/Pro) covers `Q3` at 1 line of cost. |
+| `H-D5` | Replace pure (a) with **(a+)**: tips/warnings in `Checks` + chip; critical/action-needed faults keep a 1-line floating alert pill with 1-click Quick-Fix. |
+| `H-D6` | Confirm **(a)**. |
+| `H-D7` | Confirm **(a)** with consistent On/Off semantics (no red `✕`) and an explicit read-only vs. toggle choice for the DIP S1 graphic. |
+| `H-D8` | Confirm **(a)**, enabled for **all** skill levels (simplified for Beginners). |
+| `H-D9` | Confirm **(a)** with compact badge styling when "Label all pins" is toggled on. |
+| `H-D10` | Confirm **(a)** — ship `HU-0` immediately. |
+
+- **Coordination with `MOBILE_UI_CONCEPT.md` and `#54` C2:** `HU-0`–`HU-3` are DOM-free and safe to execute immediately. From `HU-4` onward, build all new inspector components with container queries (`#92`) and `--tap-min`/`--tap-comfort` tokens (`#87`) from day one to avoid rework; explicitly schedule `#btnOledMode` migration, discrete-part detail integration, and Light Mode QA (`#03`) inside `HU-4`–`HU-9`.
+- **Verification additions (§10):** Extend the classroom check with two transfer/physics tasks:
+  4. *"Add a second BMP280 — what happens and how do you fix it?"*
+  5. *"Why does this setup draw this much current / SRAM?"*

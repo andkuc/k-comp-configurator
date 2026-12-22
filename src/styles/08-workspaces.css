@@ -896,18 +896,6 @@ html[data-theme="light"] .dev-plotter-canvas-wrap {
     contain: size;
   }
 }
-/* #85, ahead of #87 for the controls the scrolling stage makes reachable: on touch screens 24 px tap targets and
-   at least 16 px text in form controls (smaller text makes iOS zoom in on focus). Mouse layouts are unchanged. */
-@media (max-width: 1020px) and (pointer: coarse) {
-  .dev-plot-mode-switch .dev-pmode-btn {
-    height: 24px;
-  }
-  #devLineEndingSelect,
-  #devPlotTimebaseSel,
-  #devSendInput {
-    font-size: max(16px, var(--fs-md));
-  }
-}
 
 
 /* =========================================================================
@@ -3283,29 +3271,6 @@ html[data-theme="light"] .shield-part-btn.active {
     margin: 0 2px;
   }
 }
-/* #85, ahead of #87 for the controls ≤ 860 px makes reachable: on touch screens 24 px tap targets and at least
-   16 px text in the command line (smaller text makes iOS zoom in on focus). Mouse layouts are unchanged. */
-@media (max-width: 860px) and (pointer: coarse) {
-  /* The whole HUD strip: once DE/SQ labels wrap it into two rows, the 23 px buttons lose their spacing allowance. */
-  .shield-canvas-hud .shield-hud-btn {
-    height: 24px;
-  }
-  .shield-canvas-hud .shield-hud-btn[data-act="zoom-out"],
-  .shield-canvas-hud .shield-hud-btn[data-act="zoom-in"] {
-    min-width: 24px;
-  }
-  .shield-cli-row .shield-cli-input {
-    font-size: max(16px, var(--fs-md));
-  }
-  .shield-cli-row .shield-cli-autotype,
-  .shield-cli-row .shield-cli-close {
-    min-width: 24px;
-    min-height: 24px;
-  }
-  .shield-status-left .shield-status-btn {
-    height: 24px;
-  }
-}
 
 /* v0.5.0-b: Patterns, Breadboard Graduation & Logical Signals UI */
 .shield-tab-strip {
@@ -4974,4 +4939,51 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
   background: #fee2e2;
   border-color: #fca5a5;
   color: #b91c1c;
+}
+
+/* #87: touch sizes for the workspace switch, the preset select, Device, settings, Shield and circuit controls (rules:
+   see the block at the end of 03). It takes over the interim #85 rules (Device <= 1020 px, Shield <= 860 px), now at
+   every width. #presetSelect beats its desktop sizing at 961-1220 px above. */
+@media (pointer: coarse) {
+  #presetSelect {
+    font-size: max(16px, var(--fs-lg));
+  }
+  .dev-select,
+  .dev-select-sm,
+  .dev-filter-input,
+  .dev-send-input,
+  .dev-num-input,
+  .settings-input,
+  .shield-select,
+  .shield-opt-select,
+  .shield-field input,
+  .shield-opt-num,
+  .shield-opt-text,
+  .shield-pop-num,
+  .shield-silk-input,
+  .shield-cli-input,
+  .circuit-mini-select,
+  .circuit-select,
+  .circuit-input {
+    font-size: max(16px, var(--fs-md));
+  }
+  .ws-tab-btn {
+    min-width: var(--tap-min);
+    min-height: var(--tap-comfort);
+  }
+  /* The whole Shield HUD strip: once DE/SQ labels wrap it into two rows, 23 px buttons lose their spacing allowance. */
+  .dev-vmode-btn,
+  .dev-pmode-btn,
+  .shield-hud-btn,
+  .shield-status-btn,
+  .shield-cli-autotype {
+    min-height: var(--tap-min);
+  }
+  .shield-hud-btn[data-act="zoom-out"],
+  .shield-hud-btn[data-act="zoom-in"],
+  .shield-panel-close,
+  .shield-cli-close {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
 }

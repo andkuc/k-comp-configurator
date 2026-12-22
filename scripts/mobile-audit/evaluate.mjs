@@ -24,11 +24,12 @@ export const VIOLATION_KINDS = Object.freeze([
   'page-error', 'no-workspace-switch', 'page-overflow', 'overflow-x', 'cut-off', 'clipped', 'unreachable', 'overlap', 'tap-target', 'input-font'
 ]);
 
-const area = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
-const width = (b) => b[2] - b[0];
-const height = (b) => b[3] - b[1];
-const center = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 const round1 = (v) => Math.round(v * 10) / 10;
+const area = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+// The probe rounds rect edges to 0.1 px; rounding the difference again keeps 87.6 − 63.6 at 24 (not 23.999…).
+const width = (b) => round1(b[2] - b[0]);
+const height = (b) => round1(b[3] - b[1]);
+const center = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 
 /** Share of the target's box that is on screen or can be scrolled into view (0–1, measured by the probe). */
 export function visibleFraction(target) {

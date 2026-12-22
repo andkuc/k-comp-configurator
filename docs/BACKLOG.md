@@ -67,12 +67,11 @@ Open, parked and on-hold tickets only. Closed tickets (with their full resolutio
 
 ## Epic — Mobile UI (Phones & Tablets)
 
-> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86` done 2026-12-22).  
+> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86`, `#87` done 2026-12-22).  
 > **Decisions:** `M-D1`–`M-D12` decided 2026-12-22 (concept §8.9); all follow the recommendation except `M-D4` (full Shield editing on phones, `#96`). No new dependencies (`M-D7`: CDP audit now, Playwright only with explicit approval).
 
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `#87` | `P1` | UI / Mobile / Input | **Coarse-pointer quick wins:** `@media (pointer: coarse)` blocks with tap tokens (`--tap-min` 24 px, `--tap-comfort` 44 px) and ≥ 16 px form controls at every width (incl. tablets in landscape). Fixes MF-12, MF-13, MF-15 (sizing). Acceptance: `#83` reports 0 targets < 24 px and 0 inputs < 16 px under touch; mouse desktop unchanged. | `open` |
 | `#88` | `P2` | Architecture / UI Layout | **Breakpoint & viewport single source (refactor, no visual change):** `src/ui/layout/breakpoints.ts` + `viewport.ts` (matchMedia service with change events) replace `isMobileViewport()` and all `innerWidth` checks; core emits domain events instead of mobile UI decisions (`mutations.ts`, `persistence.ts`); breakpoint contract test with a shrinking allowlist; ratchets lowered. Coordinate with `#54` C2. Fixes MF-16, MF-17. | `open` |
 | `#89` | `P2` | Architecture / UI Input | **Gesture helper extraction (refactor):** Move pointer tracking and pan/pinch/drag thresholds from `workbench/events.ts` into `src/ui/input/gestures.ts` (tap slop, drag threshold, pinch priority, long-press, double-tap) with state-machine unit tests; behaviour identical. Prepares `#95`, `#96`. | `open` |
 | `#90` | `P2` | UI / CSS | **Responsive CSS co-location (refactor):** Move component responsive rules next to their base rules, keep `03-mobile.css` for the shell only, optionally split `08-workspaces.css` per workspace (same global order); evaluate `@layer`. Acceptance: 0 visual diffs across the `#83` matrix + desktop, both themes. Decision `M-D8`. | `open` |

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #81 Mobile shell (≤ 960 px): no workspace dead end via the bottom nav, interim "Workspaces" group in the ⋯ popover
 // #82 Desktop focus-mode collapse (kcomp_layout_v2 sc/ic) never blanks the ≤ 960 px panels; prefs stay untouched
+// #87 Coarse pointers: tap tokens, one (pointer: coarse) block per partial 03–08, touch sizes at every width
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -380,9 +381,11 @@ describe('#84 compact topbar at ≤ 960 px (MF-04)', () => {
       const ownProps = Object.keys(declarations(own));
       rules.forEach((rival, index) => {
         if (index === ownIndex || !appliesOnPhones(rival)) return;
+        // #87: under coarse pointers the touch block raises the font size on purpose (≥ 16 px, never below this rule).
+        const touchFont = (p: string): boolean => p === 'font-size' && rival.media.some((m) => /pointer:\s*coarse/.test(m));
         const rivalSelectors = selectors(rival).filter((s) => keys.some((k) => targets(s, k)));
         for (const rivalSelector of rivalSelectors) {
-          for (const prop of Object.keys(declarations(rival)).filter((p) => ownProps.some((o) => overlaps(o, p)))) {
+          for (const prop of Object.keys(declarations(rival)).filter((p) => ownProps.some((o) => overlaps(o, p)) && !touchFont(p))) {
             const order = beats(ownSpec, specificity(rivalSelector)) || ownIndex - index;
             expect(order > 0, `${file} "${selector}" loses ${prop} to ${rival.file} "${rivalSelector}"`).toBe(true);
           }
@@ -583,14 +586,16 @@ describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', 
     }
   });
 
-  it('gives the controls the scrolling stage makes reachable touch sizes ahead of #87 (coarse pointers only)', () => {
-    for (const w of COMPACT) {
-      expect(valueAt(PLOT_MODE, 'height', w, TOUCH), `${w}px`).toBe('24px');
+  it('gives the controls the scrolling stage makes reachable touch sizes (coarse pointers only; #87 block)', () => {
+    // #85 sized these ahead of #87 at ≤ 1020 px; the #87 coarse block in 08 now sizes them at every width.
+    for (const w of [...COMPACT, ...DESKTOP]) {
+      expect(valueAt(PLOT_MODE, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       for (const input of [LINE_ENDING, TIMEBASE, SEND_INPUT]) {
         expect(valueAt(input, 'font-size', w, TOUCH), `${w}px`).toBe(MIN_INPUT_FONT);
       }
       // Mouse layouts keep their sizes.
       expect(valueAt(PLOT_MODE, 'height', w), `${w}px`).toBe('20px');
+      expect(valueAt(PLOT_MODE, 'min-height', w), `${w}px`).toBeNull();
       expect(valueAt(LINE_ENDING, 'font-size', w), `${w}px`).toBe('var(--fs-sm)');
       expect(valueAt(TIMEBASE, 'font-size', w), `${w}px`).toBe('var(--fs-xs)');
       expect(valueAt(SEND_INPUT, 'font-size', w), `${w}px`).toBe('var(--fs-md)');
@@ -599,9 +604,6 @@ describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', 
 
   it('leaves the desktop layout ≥ 1021 px unchanged', () => {
     for (const w of DESKTOP) {
-      // Also on touch tablets in landscape: the #87 sizes come with that ticket.
-      expect(valueAt(PLOT_MODE, 'height', w, TOUCH), `${w}px`).toBe('20px');
-      expect(valueAt(SEND_INPUT, 'font-size', w, TOUCH), `${w}px`).toBe('var(--fs-md)');
       expect(valueAt(STAGE, 'overflow-y', w), `${w}px`).toBe('hidden');
       expect(valueAt(STAGE, 'align-items', w), `${w}px`).toBe('stretch');
       expect(valueAt(SHELL, 'height', w), `${w}px`).toBe('100%');
@@ -685,28 +687,24 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
     }
   });
 
-  it('gives the HUD, CLI and status controls the scrolling shell makes reachable touch sizes ahead of #87 (coarse pointers only)', () => {
-    for (const w of COMPACT) {
-      expect(valueAt(ZOOM_IN, 'min-width', w, TOUCH), `${w}px`).toBe('24px');
+  it('gives the HUD, CLI and status controls the scrolling shell makes reachable touch sizes (coarse pointers only; #87 block)', () => {
+    // #85 sized these ahead of #87 at ≤ 860 px; the #87 coarse block in 08 now sizes them at every width.
+    for (const w of [...COMPACT, ...WIDER]) {
+      expect(valueAt(ZOOM_IN, 'min-width', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       // The whole HUD strip: DE/SQ labels wrap it into two rows, where 23 px buttons lose their spacing allowance.
-      for (const btn of [ZOOM_IN, FIT]) expect(valueAt(btn, 'height', w, TOUCH), `${w}px`).toBe('24px');
+      for (const btn of [ZOOM_IN, FIT]) expect(valueAt(btn, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       expect(valueAt(CLI_INPUT, 'font-size', w, TOUCH), `${w}px`).toBe('max(16px, var(--fs-md))');
-      for (const btn of [CLI_AUTOTYPE, CLI_CLOSE]) {
-        expect(valueAt(btn, 'min-width', w, TOUCH), `${w}px`).toBe('24px');
-        expect(valueAt(btn, 'min-height', w, TOUCH), `${w}px`).toBe('24px');
-      }
-      expect(valueAt(STATUS_BTN, 'height', w, TOUCH), `${w}px`).toBe('24px');
+      expect(valueAt(CLI_AUTOTYPE, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
+      expect(valueAt(CLI_CLOSE, 'min-width', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
+      expect(valueAt(CLI_CLOSE, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
+      expect(valueAt(STATUS_BTN, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       // Mouse layouts keep their sizes.
       expect(valueAt(FIT, 'height', w), `${w}px`).toBe('23px');
+      expect(valueAt(FIT, 'min-height', w), `${w}px`).toBeNull();
       expect(valueAt(CLI_INPUT, 'font-size', w), `${w}px`).toBe('var(--fs-xs)');
       expect(valueAt(CLI_CLOSE, 'min-width', w), `${w}px`).toBe('22px');
       expect(valueAt(STATUS_BTN, 'height', w), `${w}px`).toBe('21px');
-    }
-    for (const w of WIDER) {
-      // Also on touch tablets above 860 px: the #87 sizes come with that ticket.
-      expect(valueAt(FIT, 'height', w, TOUCH), `${w}px`).toBe('23px');
-      expect(valueAt(CLI_INPUT, 'font-size', w, TOUCH), `${w}px`).toBe('var(--fs-xs)');
-      expect(valueAt(STATUS_BTN, 'height', w, TOUCH), `${w}px`).toBe('21px');
+      expect(valueAt(STATUS_BTN, 'min-height', w), `${w}px`).toBeNull();
     }
   });
 
@@ -733,4 +731,219 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
       expect(valueAt(HUD, 'position', w), `${w}px`).toBe('absolute');
     }
   });
+});
+
+const COARSE_MEDIA = '@media (pointer: coarse)';
+/** The partials that end with the #87 coarse block (01 holds the tokens; 02's controls are sized from 03). */
+const TOUCH_PARTIALS = [
+  '03-mobile.css', '04-workbench-themes.css', '05-blocks-api.css',
+  '06-usability-info.css', '07-multiboard-charter.css', '08-workspaces.css'
+];
+/** Preludes of the top-level blocks of a stylesheet in source order (`@media …`, selectors). */
+function topLevelPreludes(css: string): string[] {
+  const preludes: string[] = [];
+  let depth = 0;
+  let buf = '';
+  for (const ch of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
+    if (ch === '{') {
+      if (depth === 0) preludes.push(buf.trim().replace(/\s+/g, ' '));
+      depth++;
+      buf = '';
+    } else if (ch === '}') {
+      depth--;
+      buf = '';
+    } else if (ch === ';' && depth === 0) {
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  return preludes;
+}
+const readStyle = (file: string): string => readFileSync(resolve(STYLES_DIR, file), 'utf-8');
+const rootTokens = (): Record<string, string> =>
+  declarations(cssRules('01-base-layout.css', readStyle('01-base-layout.css')).find((r) => r.selector === ':root')!);
+/** `--fs-*` UI tokens in px at --ui-font-scale 1, from `calc(13.5px * var(--ui-font-scale))`. */
+const FS_BASE: Record<string, number> = Object.fromEntries(
+  Object.entries(rootTokens()).flatMap(([name, value]) => {
+    const m = value.match(/^calc\(([\d.]+)px \* var\(--ui-font-scale\)\)$/);
+    return name.startsWith('--fs-') && m ? [[name, Number(m[1])]] : [];
+  })
+);
+/** Chrome's default text size of inputs, selects and textareas when no author rule sets one. */
+const UA_FORM_FONT_PX = 13.333;
+/** Rendered px of a font-size value at a --ui-font-scale (the settings allow 0.86–1.3). */
+function fontPx(value: string | null, scale: number): number {
+  if (value === null) return UA_FORM_FONT_PX;
+  const v = value.trim();
+  const max = v.match(/^max\((.*)\)$/);
+  if (max) return Math.max(...max[1].split(',').map((part) => fontPx(part, scale)));
+  const px = v.match(/^([\d.]+)px$/);
+  if (px) return Number(px[1]);
+  const token = v.match(/^var\((--fs-[\w-]+)\)$/);
+  if (token && token[1] in FS_BASE) return FS_BASE[token[1]] * scale;
+  throw new Error(`unexpected font-size: ${value}`);
+}
+
+describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
+  const TOUCH = { coarse: true };
+  /** Phones (≤ 400 / ≤ 560 / ≤ 860), tablets, both sides of 960 and of the desktop topbar steps, 1440 px reference. */
+  const WIDTHS = [360, 412, 768, 844, 960, 961, 1020, 1024, 1081, 1220, 1360, 1440];
+  const SCALES = [0.86, 1, 1.3];
+  /** valueAt() walks the whole cascade per lookup; these two sweeps make about 1 600 lookups. */
+  const SWEEP_TIMEOUT_MS = 30_000;
+  const TOPBAR = 'html body header.topbar';
+  /** MF-13 and every other form control the partials give a font size (plus unstyled ones). */
+  const FORM_CONTROLS: Record<string, string> = {
+    boardSelect: `${TOPBAR} div.brand select#boardSelect.select-ctrl.board-select`,
+    projectName: `${TOPBAR} div.brand input#projectNameInput.project-name-input[type="text"]`,
+    presetSelect: `${TOPBAR} div.topbar-controls select#presetSelect.select-ctrl`,
+    codeProfile: 'html body div.code-toolbar select#codeProfileSelect.select-ctrl.code-profile-select',
+    catalogSearch: 'html body aside.sidebar div.search-row input#searchInput[type="search"]',
+    pinSelect: 'html body div.pin-row select.pin-select',
+    codeBuilderInput: 'html body label.cb-field input[type="text"]',
+    codeBuilderSelect: 'html body label.cb-field select',
+    apiSearch: 'html body input.api-search-input[type="search"]',
+    charterInput: 'html body input.charter-input.charter-edit-ctrl[type="text"]',
+    charterTextarea: 'html body textarea.charter-textarea.charter-edit-ctrl',
+    charterSelect: 'html body select.charter-select.charter-edit-ctrl',
+    baud: 'html body form.dev-toolbar select#devBaudSelect.dev-select',
+    lineEnding: 'html body form#devSendForm.dev-send-bar select#devLineEndingSelect.dev-select',
+    timebase: 'html body select#devPlotTimebaseSel.dev-select.dev-select-sm',
+    filter: 'html body input#devFilterInput.dev-filter-input[type="search"]',
+    send: 'html body form#devSendForm.dev-send-bar input#devSendInput.dev-send-input[type="text"]',
+    deviceNumber: 'html body input.dev-num-input[type="number"]',
+    settingsInput: 'html body input.settings-input[type="url"]',
+    serverToken: 'html body input.settings-srv-input[type="password"]',
+    shieldPreset: 'html body div.shield-options-controls label.shield-opt-group select.shield-select.shield-opt-select',
+    shieldSelect: 'html body select.shield-select.shield-select-full',
+    shieldWidth: 'html body div.shield-options-controls label.shield-opt-group input.shield-opt-num[type="number"]',
+    shieldText: 'html body input.shield-opt-text[type="text"]',
+    shieldField: 'html body label.shield-field input[type="number"]',
+    shieldPopNum: 'html body input.shield-pop-num[type="number"]',
+    shieldSilk: 'html body input.shield-silk-input[type="text"]',
+    shieldCli: 'html body div.shield-cli-bar div.shield-cli-row input.shield-cli-input[data-shield-cli-input]',
+    circuitMini: 'html body select.circuit-mini-select',
+    circuitPin: 'html body select.circuit-select.circuit-pin-sel',
+    circuitInput: 'html body input.circuit-input[type="number"]',
+    plainText: 'html body input[type="text"]',
+    plainSelect: 'html body select',
+    plainTextarea: 'html body textarea'
+  };
+  /** [element, property, token]: MF-12 and every control the audit measured below 24 px; nav and menu entries 44 px. */
+  const TAP_SIZES: Array<[string, 'min-width' | 'min-height', string]> = [];
+  const both = (chain: string, token = 'var(--tap-min)'): void => {
+    TAP_SIZES.push([chain, 'min-width', token], [chain, 'min-height', token]);
+  };
+  const tall = (chain: string, token = 'var(--tap-min)'): void => {
+    TAP_SIZES.push([chain, 'min-height', token]);
+  };
+  both('html body div#onboardStrip.onboard-strip div.ob-pill button.ob-pill-info');
+  both('html body div.cat-item div.cat-card-top div.cat-card-actions button.cat-info-btn');
+  both('html body div.cat-item div.cat-card-top div.cat-card-actions button.cat-locate-btn');
+  both('html body div.comp-card-main div.comp-card-actions button.card-info-btn');
+  both('html body div.shield-palette div.shield-panel-head div.shield-panel-head-r button.btn.btn-xs.shield-panel-close');
+  both('html body div.shield-canvas-hud button.shield-hud-btn[data-act="zoom-out"]');
+  both('html body div.shield-cli-row button.btn.btn-xs.shield-cli-close[data-shield-cli-close]');
+  TAP_SIZES.push(['html body div.panel-resizer button#btnCollapseSidebar.resizer-collapse-btn', 'min-width', 'var(--tap-min)']);
+  tall('html body div#categoryTabs.category-tabs button.cat-btn');
+  tall('html body div.group-mode-row button.grp-mode-btn');
+  tall('html body button#btnOledMode.btn-oled-mode');
+  tall('html body div.pin-legend button#btnPinLegendToggle.pin-legend-toggle');
+  tall('html body div#codeJumpBar.code-jump-bar button.code-jump-btn');
+  tall('html body div#statusToast.status-toast button.toast-action-btn');
+  tall('html body div.comp-rail-toggle button.rail-opt-btn');
+  tall('html body div.comp-addr-toggle button.addr-opt-btn');
+  tall('html body div.comp-opt-pins button.opt-pin-chip');
+  tall('html body div.api-comp-head button.api-hdr-chip');
+  tall(`${TOPBAR} div.topbar-controls button#btnUndo.btn.btn-ghost.btn-icon`);
+  tall('html body div.modal-card button#btnCloseInfoModal.btn.btn-ghost.btn-sm');
+  tall('html body div.dev-view-switch button.dev-vmode-btn');
+  tall('html body div.dev-plot-mode-switch button.dev-pmode-btn');
+  tall('html body div.shield-canvas-hud button.shield-hud-btn[data-act="fit"]');
+  tall('html body div.shield-status-left button.shield-status-btn');
+  tall('html body div.shield-cli-row button.btn.btn-xs.shield-cli-autotype[data-shield-cli-autotype]');
+  tall(`${TOPBAR} nav#workspaceSwitchSlot.workspace-switch button.ws-tab-btn[data-ws-id="shield"]`, 'var(--tap-comfort)');
+  TAP_SIZES.push([`${TOPBAR} nav#workspaceSwitchSlot.workspace-switch button.ws-tab-btn[data-ws-id="shield"]`, 'min-width', 'var(--tap-min)']);
+  tall('html body nav#mobileNav.mobile-nav button.mnav-btn[data-mview="parts"]', 'var(--tap-comfort)');
+  tall(`${TOPBAR} div#topbarActions.topbar-actions div#projectMenuPopover.project-menu-popover button#btnSaveProject.pm-item`, 'var(--tap-comfort)');
+  tall(`${TOPBAR} div#topbarActions.topbar-actions div#langMenuPopover.lang-menu-popover button.pm-item.lang-item[data-lang="de"]`, 'var(--tap-comfort)');
+  tall(`${TOPBAR} div#topbarActions.topbar-actions div#mobileWorkspaceSlot.mobile-ws-group button.pm-item.mobile-ws-item[data-mws-id="device"]`, 'var(--tap-comfort)');
+  // The theme toggle is a topbar icon button on wide screens and an entry of the open ⋯ popover on phones.
+  tall(`${TOPBAR} div#topbarActions.topbar-actions.open button#btnThemeToggle.btn.btn-ghost.btn-icon.theme-btn`, 'var(--tap-comfort)');
+
+  it('defines the tap tokens in 01-base-layout.css (24 px minimum, 44 px comfort)', () => {
+    const tokens = rootTokens();
+    expect(tokens['--tap-min']).toBe('24px');
+    expect(tokens['--tap-comfort']).toBe('44px');
+  });
+
+  it('ends each partial 03–08 with exactly one @media (pointer: coarse) block and has no other coarse rules', () => {
+    for (const file of readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort()) {
+      const coarse = topLevelPreludes(readStyle(file)).filter((p) => /pointer:\s*coarse/.test(p));
+      if (TOUCH_PARTIALS.includes(file)) {
+        // No width-scoped coarse blocks either: the #85 interim rules live in the 08 block now.
+        expect(coarse, file).toEqual([COARSE_MEDIA]);
+        expect(topLevelPreludes(readStyle(file)).pop(), file).toBe(COARSE_MEDIA);
+      } else {
+        expect(coarse, file).toEqual([]);
+      }
+    }
+  });
+
+  it('uses the tap tokens only inside the coarse blocks, and only tap tokens for sizes there (mouse layouts unchanged)', () => {
+    for (const rule of cascade()) {
+      const decl = declarations(rule);
+      const coarse = rule.media.includes(COARSE_MEDIA);
+      for (const [prop, value] of Object.entries(decl)) {
+        const where = `${rule.file} ${rule.selector} { ${prop}: ${value} }`;
+        if (!coarse) {
+          expect(value, where).not.toMatch(/--tap-/);
+        } else if (/^(min-)?(width|height)$/.test(prop)) {
+          expect(['var(--tap-min)', 'var(--tap-comfort)'], where).toContain(value);
+        }
+      }
+    }
+  });
+
+  it('sets font-size ≥ 16px for input, select and textarea in the coarse blocks, at every font scale', () => {
+    const coarseFonts = cascade().filter((r) => r.media.includes(COARSE_MEDIA) && 'font-size' in declarations(r));
+    expect(coarseFonts.length).toBeGreaterThan(0);
+    for (const rule of coarseFonts) {
+      for (const scale of SCALES) {
+        expect(fontPx(declarations(rule)['font-size'], scale), `${rule.file} ${rule.selector} @ ${scale}`).toBeGreaterThanOrEqual(16);
+      }
+    }
+    // The generic floor in 03 covers unstyled controls: input (text-like types), select and textarea.
+    const generic = coarseFonts.filter((r) => r.file === '03-mobile.css').flatMap(selectors);
+    for (const sel of ['input:not([type])', 'input[type="text"]', 'input[type="search"]', 'input[type="number"]', 'select', 'textarea']) {
+      expect(generic, sel).toContain(sel);
+    }
+  });
+
+  it('resolves every form control to ≥ 16 px text under touch at every width, never below its mouse size', () => {
+    for (const [name, chain] of Object.entries(FORM_CONTROLS)) {
+      const el = element(chain);
+      for (const w of WIDTHS) {
+        const touch = valueAt(el, 'font-size', w, TOUCH);
+        const mouse = valueAt(el, 'font-size', w);
+        for (const scale of SCALES) {
+          const at = `${name} @ ${w}px × ${scale}`;
+          expect(fontPx(touch, scale), at).toBeGreaterThanOrEqual(16);
+          expect(fontPx(touch, scale), at).toBeGreaterThanOrEqual(fontPx(mouse, scale));
+        }
+      }
+    }
+  }, SWEEP_TIMEOUT_MS);
+
+  it('gives undersized controls --tap-min and nav / menu entries --tap-comfort under touch at every width', () => {
+    for (const [chain, prop, token] of TAP_SIZES) {
+      const el = element(chain);
+      for (const w of WIDTHS) {
+        expect(valueAt(el, prop, w, TOUCH), `${chain} ${prop} @ ${w}px`).toBe(token);
+        // Mouse layouts keep their own sizes (no tap token ever wins without a coarse pointer).
+        expect(valueAt(el, prop, w) ?? '', `${chain} ${prop} @ ${w}px (mouse)`).not.toMatch(/--tap-/);
+      }
+    }
+  }, SWEEP_TIMEOUT_MS);
 });

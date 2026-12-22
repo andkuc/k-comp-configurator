@@ -50,6 +50,7 @@ import {
   diffReports,
   evaluateScenario,
   formatDiff,
+  isUndersized,
   passesSpacingException,
   signatureDistance
 } from './mobile-audit/evaluate.mjs';
@@ -977,6 +978,19 @@ test('mobile-audit: tap targets (WCAG 2.5.8 spacing exception) and input font si
   assert.equal(passesSpacingException(0, pair(23)), false);
   assert.equal(THRESHOLDS.tapMin, 24);
   assert.equal(THRESHOLDS.inputMinFont, 16);
+});
+
+test('mobile-audit: a 24.0 px target from 0.1 px probe edges is not undersized (87.6 − 63.6 = 23.999…) (#87)', () => {
+  const close = auditTarget('#btnCloseInfoModal', [309.5, 63.6, 363.5, 87.6]);
+  assert.equal(isUndersized(close), false, 'exactly 24 px high passes');
+  assert.equal(isUndersized(auditTarget('#thin', [309.5, 63.6, 363.5, 87.5])), true, '23.9 px stays undersized');
+  assert.equal(isUndersized(auditTarget('#narrow', [0.3, 0, 24.2, 30])), true, '23.9 px wide stays undersized');
+
+  // A crowding 20×20 chip right below: only the chip is undersized, counted and reported.
+  const chip = auditTarget('#chip', [326.5, 88, 346.5, 108]);
+  const { violations, counts } = evaluateScenario(auditRaw([close, chip]), { touch: true });
+  assert.deepEqual(kindsOf(violations), ['tap-target:#chip']);
+  assert.equal(counts.below24, 1);
 });
 
 test('mobile-audit: report diff lists regressions, fixes, changed sizes and screenshots; --strict exit codes (#83)', () => {

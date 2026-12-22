@@ -543,3 +543,46 @@
   }
 }
 
+
+/* #87 (MF-12, MF-13, MF-15 sizing): touch sizes at every width, on phones and on touch tablets in landscape alike.
+   Controls get at least --tap-min, nav and menu entries --tap-comfort, form controls at least 16 px text (smaller
+   text makes iOS Safari zoom in on focus). min-width / min-height only grow what is smaller. Each partial 03–08 ends
+   with one such block for the controls it owns (02 and 01 controls live here); mouse layouts are unchanged. */
+@media (pointer: coarse) {
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="number"],
+  input[type="password"],
+  input[type="email"],
+  input[type="url"],
+  input[type="tel"],
+  select,
+  textarea,
+  .select-ctrl,
+  .search-row input {
+    font-size: max(16px, var(--fs-md));
+  }
+  .topbar-controls .select-ctrl {
+    font-size: max(16px, var(--fs-lg));
+  }
+  .pin-select {
+    font-size: max(16px, var(--fs-xl));
+  }
+  .btn,
+  .cat-btn,
+  .grp-mode-btn,
+  .btn-oled-mode {
+    min-height: var(--tap-min);
+  }
+  .ob-pill-info,
+  .cat-info-btn,
+  .card-info-btn {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+  .mnav-btn,
+  .topbar-actions.open .btn {
+    min-height: var(--tap-comfort);
+  }
+}

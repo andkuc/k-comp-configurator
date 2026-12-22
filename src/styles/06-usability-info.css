@@ -2238,3 +2238,23 @@ html[data-theme="light"] .opt-pin-chip.is-on {
   border-color: #38bdf8;
   color: #0369a1;
 }
+
+/* #87: touch sizes for the legend, code jumps, catalog, card and toast controls (rules: see the block at the end
+   of 03). The panel collapse buttons only show at >= 961 px. */
+@media (pointer: coarse) {
+  .pin-legend-toggle,
+  .code-jump-btn,
+  .toast-action-btn,
+  .rail-opt-btn,
+  .addr-opt-btn,
+  .opt-pin-chip {
+    min-height: var(--tap-min);
+  }
+  .cat-locate-btn {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+  .resizer-collapse-btn {
+    min-width: var(--tap-min);
+  }
+}

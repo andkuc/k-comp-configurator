@@ -1355,3 +1355,15 @@ html[data-theme="light"] .api-code-resizer.dragging::after {
     height: 3px;
   }
 }
+
+/* #87: touch sizes for the code builder and the API browser (rules: see the block at the end of 03) */
+@media (pointer: coarse) {
+  .cb-field input,
+  .cb-field select,
+  .api-search-input {
+    font-size: max(16px, var(--fs-md));
+  }
+  .api-hdr-chip {
+    min-height: var(--tap-min);
+  }
+}

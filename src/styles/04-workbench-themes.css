@@ -1471,3 +1471,13 @@ body.is-placing #masterSvg.panning {
     outline: 2px solid var(--accent);
   }
 }
+
+/* #87: touch sizes for the menu entries and the topbar project name (rules: see the block at the end of 03) */
+@media (pointer: coarse) {
+  .brand .project-name-input {
+    font-size: max(16px, var(--fs-xl));
+  }
+  .pm-item {
+    min-height: var(--tap-comfort);
+  }
+}

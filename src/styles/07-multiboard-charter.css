@@ -602,3 +602,15 @@ html[data-theme="light"] .leg-i2c-scl { stroke: #ca8a04; }
     border-top: none;
   }
 }
+
+/* #87: touch sizes for the board and code profile selects and the charter form (rules: see the block at the end
+   of 03). .brand beats the global .board-select sizing in 08-workspaces.css, as in the phone rule above. */
+@media (pointer: coarse) {
+  .brand .board-select,
+  .code-profile-select,
+  .charter-input,
+  .charter-textarea,
+  .charter-select {
+    font-size: max(16px, var(--fs-md));
+  }
+}

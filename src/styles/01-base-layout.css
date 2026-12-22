@@ -33,6 +33,11 @@
   --fs-xl: calc(16px * var(--ui-font-scale));
   --fs-2xl: calc(19px * var(--ui-font-scale));
   --fs-code: calc(12.5px * var(--code-font-scale));
+
+  /* #87 tap tokens (WCAG 2.2 SC 2.5.8), used by the (pointer: coarse) block at the end of each partial 03–08:
+     every interactive control at least --tap-min, nav and menu entries --tap-comfort */
+  --tap-min: 24px;
+  --tap-comfort: 44px;
 }
 
 body {
