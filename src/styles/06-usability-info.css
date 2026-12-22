@@ -14,12 +14,19 @@
   flex-shrink: 0;
 }
 
-/* 2. Collapsible Left & Right Sidebars (Focus Mode) */
-.workspace.sidebar-collapsed .sidebar {
-  display: none;
-}
-.workspace.inspector-collapsed .inspector {
-  display: none;
+/* 2. Collapsible Left & Right Sidebars (Focus Mode)
+   #82 (MF-03): hiding the panels is desktop-only. A collapse state saved on a wider
+   viewport (kcomp_layout_v2 sc/ic) must not blank Parts/Wiring/Code in the ≤ 960 px
+   single-panel layout, where the collapse buttons are hidden. The resizer rules below
+   stay global: they only restyle the resizer strips (and hide their ::after grip),
+   and 03-mobile.css hides both resizers at ≤ 960 px. */
+@media (min-width: 961px) {
+  .workspace.sidebar-collapsed .sidebar {
+    display: none;
+  }
+  .workspace.inspector-collapsed .inspector {
+    display: none;
+  }
 }
 .workspace.sidebar-collapsed .sidebar-resizer,
 .workspace.inspector-collapsed .inspector-resizer {

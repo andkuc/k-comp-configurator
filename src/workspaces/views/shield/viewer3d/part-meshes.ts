@@ -1,18 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Procedural Three.js 3D Meshes for Extruded PCBs (with Cutouts/Holes), Mating Headers & Baseboard Bodies
+// Procedural Three.js 3D Meshes for Extruded PCBs (with Cutouts/Holes) & Mating Headers (baseboard bodies: base-instancing.ts)
 import * as THREE from 'three';
-import type {
-  AssemblyBoardLayer,
-  Body3dPrimitive,
-  MechanicalAssemblyIR,
-  ShieldDocument
-} from '../../../../types';
+import type { AssemblyBoardLayer, ShieldDocument } from '../../../../types';
 import { getFootprintDef, transformLocalToWorldUm } from '../../../../core/shield';
-import { buildPrimitiveMesh, buildShieldPart3D } from './component-meshes';
+import { buildBaseboardBodiesGroup } from './base-instancing';
+import { buildShieldPart3D } from './component-meshes';
 import { getLayerBoundsMm } from './pcb-texture';
 
-export { buildShieldPart3D };
+export { buildBaseboardBodiesGroup, buildShieldPart3D };
 
 /**
  * Builds an extruded 3D PCB board mesh with exact polygon cutouts, mounting holes,
@@ -213,45 +209,4 @@ export function buildMatingHeaders(
   }
 
   return { lowerHeaders, upperPins, alignmentGuides };
-}
-
-export function buildBaseboardBodiesGroup(
-  assembly: MechanicalAssemblyIR,
-  cxMm: number,
-  cyMm: number,
-  collidingBodyIds: ReadonlySet<string>
-): THREE.Group {
-  const group = new THREE.Group();
-  const matCache = new Map<string, THREE.MeshStandardMaterial>();
-  for (const body of assembly.bodies) {
-    if (body.owner !== 'base-board') continue;
-    const isHit = collidingBodyIds.has(body.id);
-    for (const prim of body.primitives) {
-      const baseColor = isHit ? 0xef4444 : prim.colorHex ? new THREE.Color(prim.colorHex).getHex() : 0x64748b;
-      const lbl = body.label || '';
-      const isNylon = /nylon/i.test(lbl);
-      const isMetal =
-        !isHit &&
-        !isNylon &&
-        /usb|esp32|rf|shield|spacer|nut|tab|heatsink|crystal|transducer|shaft|metal|lever|pin|shell|stud/i.test(lbl);
-      const matKey = `${baseColor}|${isMetal ? 1 : 0}|${isNylon ? 1 : 0}|${isHit ? 1 : 0}`;
-      let mat = matCache.get(matKey);
-      if (!mat) {
-        mat = new THREE.MeshStandardMaterial({
-          color: baseColor,
-          roughness: isMetal ? 0.28 : isNylon ? 0.68 : 0.55,
-          metalness: isMetal ? 0.84 : isNylon ? 0.04 : 0.1,
-          transparent: isHit,
-          opacity: isHit ? 0.75 : 1
-        });
-        matCache.set(matKey, mat);
-      }
-      const shifted: Body3dPrimitive =
-        prim.shape === 'box'
-          ? { ...prim, xUm: prim.xUm - cxMm * 1000, yUm: prim.yUm - cyMm * 1000 }
-          : { ...prim, xUm: prim.xUm - cxMm * 1000, yUm: prim.yUm - cyMm * 1000 };
-      group.add(buildPrimitiveMesh(shifted, mat));
-    }
-  }
-  return group;
 }

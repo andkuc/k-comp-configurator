@@ -24,6 +24,7 @@
     "docs:export-rag": "node scripts/export-rag-docs.mjs",
     "i18n:check": "node scripts/i18n-tool.mjs check",
     "l10n:stale": "node scripts/l10n-stale.mjs",
+    "audit:mobile": "node scripts/mobile-audit.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:backend": "node --test server/compile-service/server.test.mjs",

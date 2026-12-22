@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { deflateSync } from 'node:zlib';
 import { dirname, join, normalize } from 'node:path';
 import {
   diffPackWithCatalog,
@@ -39,6 +40,21 @@ import {
   loadModularCatalog
 } from './l10n-stale.mjs';
 import { STATE_MODULE, detectBrowserTokens, evaluateRatchets } from './boundary-rules.mjs';
+import { DEFAULT_OUT_DIR, DEFAULT_PRESET, parseAuditArgs } from './mobile-audit.mjs';
+import { chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
+import { seedScript } from './mobile-audit/driver.mjs';
+import {
+  THRESHOLDS,
+  VIOLATION_KINDS,
+  auditExitCode,
+  diffReports,
+  evaluateScenario,
+  formatDiff,
+  passesSpacingException,
+  signatureDistance
+} from './mobile-audit/evaluate.mjs';
+import { decodePng, imageSignature, pngSignature } from './mobile-audit/png.mjs';
+import { MATRIX, VIEWS, buildScenarioGroups, layoutOf } from './mobile-audit/scenarios.mjs';
 
 test('inspect-pack: verifies installed kcomp-avr-v2 lockfile and summary', () => {
   const lock = verifyPackLock('kcomp-avr-v2');
@@ -789,4 +805,317 @@ test('boundary-rules: the real src/ tree passes all ratchets with exact, untight
   const out = execFileSync(process.execPath, ['scripts/check-boundaries.mjs'], { encoding: 'utf-8' });
   assert.match(out, /Architecture check PASSED/);
   assert.doesNotMatch(out, /\[(?:STATE-RATCHET|LAYER|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
+});
+
+// ---- mobile-audit (#83): pure scenario, argument, browser-discovery and evaluation logic (the browser run stays manual)
+
+const auditIds = (groups) => groups.flatMap((g) => g.scenarios.map((s) => s.id));
+
+test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at 960/961 and honours --only, --lang and --theme (#83)', () => {
+  for (const id of ['360x640', '390x844', '412x915', '844x390', '768x1024', '1024x768-touch', '1024x768', '961x768', '960x768']) {
+    assert.ok(MATRIX.some((s) => s.id === id), `matrix lacks ${id}`);
+  }
+  assert.equal(layoutOf({ width: 960 }), 'phone');
+  assert.equal(layoutOf({ width: 961 }), 'desktop');
+  const all = buildScenarioGroups();
+  assert.deepEqual(all.map((g) => g.size.id), MATRIX.map((s) => s.id), 'one page load per size');
+  const ids = auditIds(all);
+  for (const id of ['960x768/board', '960x768/menu', '961x768/hardware', '1024x768-touch/hardware', '844x390/device', '360x640/info']) assert.ok(ids.includes(id), id);
+  for (const id of ['961x768/board', '960x768/hardware', '1024x768/menu']) assert.ok(!ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length, 'scenario ids are unique');
+
+  const menuTopbar = auditIds(buildScenarioGroups({ only: 'menu|topbar' }));
+  assert.ok(menuTopbar.length > 0 && menuTopbar.every((id) => /menu|topbar/.test(id)));
+  assert.ok(menuTopbar.includes('844x390/menu') && menuTopbar.includes('1440x900/topbar'));
+  assert.deepEqual(auditIds(buildScenarioGroups({ only: /^zzz/ })), []);
+  assert.deepEqual(
+    auditIds(buildScenarioGroups({ langs: ['en', 'de'], themes: ['dark', 'light'], only: /^360x640\/board/ })),
+    ['360x640/board', '360x640/board.light', '360x640/board.de', '360x640/board.de.light']
+  );
+});
+
+test('mobile-audit: parseAuditArgs reads every flag, keeps the defaults and rejects unknown values (#83)', () => {
+  const defaults = parseAuditArgs([]);
+  assert.equal(defaults.out, DEFAULT_OUT_DIR);
+  assert.equal(defaults.preset, DEFAULT_PRESET);
+  assert.deepEqual([defaults.langs, defaults.themes, defaults.strict, defaults.screenshots], [['en'], ['dark'], false, true]);
+  const o = parseAuditArgs([
+    '--strict', '--only=menu|topbar', '--lang=de,SQ,de', '--theme=light', '--preset=none', '--no-screenshots',
+    '--out=tmp/audit', '--baseline=base.json', '--url=http://127.0.0.1:4173/', '--chrome=/opt/chrome', '--list'
+  ]);
+  assert.equal(o.strict, true);
+  assert.ok(o.only.test('360x640/menu') && !o.only.test('360x640/board'));
+  assert.deepEqual([o.langs, o.themes, o.preset, o.screenshots, o.list], [['de', 'sq'], ['light'], null, false, true]);
+  assert.deepEqual([o.out, o.baseline, o.url, o.chrome], ['tmp/audit', 'base.json', 'http://127.0.0.1:4173/', '/opt/chrome']);
+  assert.throws(() => parseAuditArgs(['--lang=fr']), /--lang accepts en, de, sq/);
+  assert.throws(() => parseAuditArgs(['--theme=']), /--theme accepts/);
+  assert.throws(() => parseAuditArgs(['--bogus']), /Unknown option "--bogus"/);
+});
+
+test('mobile-audit: Chrome/Edge discovery per platform, CHROME_PATH first, explicit --chrome must exist (#83)', () => {
+  const win = chromeCandidates('win32', {
+    PROGRAMFILES: 'C:\\Program Files', 'PROGRAMFILES(X86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local'
+  });
+  assert.equal(win[0], 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+  const lastChrome = win.findLastIndex((p) => p.endsWith('chrome.exe'));
+  const firstEdge = win.findIndex((p) => p.endsWith('msedge.exe'));
+  assert.ok(lastChrome < firstEdge && win.includes('C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'), 'Chrome before Edge');
+  const linux = chromeCandidates('linux', { PATH: '/opt/bin:/usr/bin' });
+  assert.ok(linux.includes('/opt/bin/google-chrome') && linux.includes('/usr/bin/chromium') && linux.includes('/snap/bin/chromium'));
+  assert.equal(new Set(linux).size, linux.length, 'no duplicate candidates');
+  assert.equal(chromeCandidates('darwin', { CHROME_PATH: '/x/chrome' })[0], '/x/chrome');
+  assert.ok(chromeCandidates('darwin', {}).includes('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'));
+
+  assert.equal(findChrome(null, { platform: 'linux', env: { PATH: '/usr/bin' }, exists: (p) => p === '/usr/bin/chromium' }), '/usr/bin/chromium');
+  assert.throws(() => findChrome(null, { platform: 'linux', env: { PATH: '' }, exists: () => false }), /No Chrome or Edge found/);
+  assert.throws(() => findChrome('/nope/chrome', { exists: () => false }), /--chrome=\/nope\/chrome does not exist/);
+});
+
+/** Probe-shaped fixtures: rects are [left, top, right, bottom] in CSS px. */
+const auditTarget = (sel, rect, extra = {}) => ({
+  sel, label: sel, tag: 'button', rect, fraction: 1, screen: rect, clippedBy: null, scroller: null,
+  covered: null, font: null, inline: false, disabled: false, anc: [], ...extra
+});
+const auditRaw = (targets, extra = {}) => ({
+  viewport: { w: 360, h: 640 },
+  media: { coarse: true, hoverNone: true },
+  page: { scrollWidth: 360, scrollHeight: 640, canScrollX: false, canScrollY: false },
+  extent: { left: 0, right: 360, leftSel: null, rightSel: null },
+  targets, containers: [], truncated: [], clips: [], regionBoxes: [], metrics: {},
+  switch: { tablist: [], menuButton: null, menuEntries: 0 },
+  ...extra
+});
+const kindsOf = (violations) => violations.map((v) => `${v.kind}:${v.sel ?? v.message ?? ''}`);
+
+test('mobile-audit: reachability flags offscreen, clipped, covered and collapsed controls; clipped containers name what they hide (#83)', () => {
+  const raw = auditRaw([
+    auditTarget('#ok', [10, 10, 60, 50]),
+    auditTarget('#half', [10, 60, 60, 100], { fraction: 0.5, clippedBy: 0 }),
+    auditTarget('#offscreen', [10, 620, 60, 700], { fraction: 0.25, clippedBy: 'viewport' }),
+    auditTarget('#plot', [10, 700, 60, 740], { fraction: 0, clippedBy: 0 }),
+    auditTarget('#canvasHud', [10, 400, 60, 440], { fraction: 0, clippedBy: 1 }),
+    auditTarget('#underNav', [100, 10, 160, 50], { covered: '#mobileNav' }),
+    auditTarget('#squeezed', [200, 10, 200, 36])
+  ], {
+    containers: [
+      { sel: '#workspaceStage', canvas: false, overflowX: 0, overflowY: 289, w: 360, h: 300 },
+      { sel: '#canvasWrapper', canvas: true, overflowX: 0, overflowY: 40, w: 360, h: 300 }
+    ]
+  });
+  const { violations, counts } = evaluateScenario(raw);
+  const unreachable = Object.fromEntries(violations.filter((v) => v.kind === 'unreachable').map((v) => [v.sel, v.reason]));
+  assert.deepEqual(unreachable, { '#offscreen': 'offscreen', '#plot': 'clipped', '#canvasHud': 'clipped', '#underNav': 'covered', '#squeezed': 'collapsed' });
+  assert.equal(violations.find((v) => v.sel === '#underNav').by, '#mobileNav');
+  assert.deepEqual(violations.filter((v) => v.kind === 'clipped'), [
+    { kind: 'clipped', sel: '#workspaceStage', px: 289, overflowX: 0, overflowY: 289, targets: 1 }
+  ], 'canvas containers clip on purpose; #half (exactly the threshold) stays reachable');
+  assert.deepEqual([counts.targets, counts.reachable, counts.unreachable, counts.clippedMaxPx], [7, 2, 5, 289]);
+});
+
+test('mobile-audit: overlaps, region overflow, cut-off regions, page errors and the workspace-switch rule (#83)', () => {
+  const card = auditTarget('#card', [0, 100, 200, 200]);
+  const inner = auditTarget('#cardBtn', [150, 110, 190, 140], { anc: [0] });
+  const raw = auditRaw([
+    card, inner,
+    auditTarget('#boardSelect', [46, 11, 170, 37]),
+    auditTarget('#btnUndo', [144, 11, 173, 37]),
+    auditTarget('#projectName', [178, 7, 340, 41], { covered: '#presetSelect' }),
+    auditTarget('#presetSelect', [212, 7, 308, 41]),
+    auditTarget('#sliver', [300, 300, 340, 340]),
+    auditTarget('#sliverNext', [337, 300, 380, 340])
+  ], {
+    page: { scrollWidth: 400, scrollHeight: 640, canScrollX: true, canScrollY: false },
+    extent: { left: -12, right: 641, leftSel: '#drawer', rightSel: '.shield-rail-slot' },
+    regionBoxes: [{ sel: '#shortcutsPopover', rect: [0, -396, 300, 300], hidden: { top: 396, bottom: 0, left: 0, right: 0.5 } }]
+  });
+  const { violations } = evaluateScenario(raw, { checkSwitch: true, errors: ['TypeError: boom'] });
+  assert.deepEqual(kindsOf(violations), [
+    'page-error:TypeError: boom',
+    'no-workspace-switch:',
+    'page-overflow:',
+    'overflow-x:#drawer',
+    'overflow-x:.shield-rail-slot',
+    'cut-off:#shortcutsPopover',
+    'unreachable:#projectName',
+    'overlap:#boardSelect <> #btnUndo',
+    'overlap:#presetSelect <> #projectName'
+  ], 'ancestor pairs never overlap, a 3 px sliver stays below overlapMinPx, a covered target still overlaps');
+  assert.equal(violations.find((v) => v.kind === 'overflow-x' && v.side === 'right').px, 281);
+  assert.deepEqual(violations.find((v) => v.kind === 'cut-off').sides, { top: 396 });
+  assert.deepEqual(VIOLATION_KINDS.slice(0, 2), ['page-error', 'no-workspace-switch']);
+
+  const reachableMenu = auditTarget('#btnMobileMenu', [314, 7, 348, 41]);
+  const sw = (s) => evaluateScenario(auditRaw([], { switch: s }), { checkSwitch: true }).violations.map((v) => v.kind);
+  assert.deepEqual(sw({ tablist: [], menuButton: reachableMenu, menuEntries: 5 }), []);
+  assert.deepEqual(sw({ tablist: [], menuButton: reachableMenu, menuEntries: 0 }), ['no-workspace-switch']);
+  assert.deepEqual(sw({ tablist: [], menuButton: { ...reachableMenu, covered: '#toast' }, menuEntries: 5 }), ['no-workspace-switch']);
+  assert.deepEqual(sw({ tablist: [auditTarget('[data-ws-id="device"]', [0, 0, 80, 24])], menuButton: null, menuEntries: 0 }), []);
+});
+
+test('mobile-audit: tap targets (WCAG 2.5.8 spacing exception) and input font size only count under touch (#83)', () => {
+  const lone = auditTarget('#info', [100, 100, 115, 115]);
+  const crowdedA = auditTarget('#chipA', [10, 300, 30, 320]);
+  const crowdedB = auditTarget('#chipB', [32, 300, 52, 320]);
+  const link = auditTarget('#docLink', [10, 400, 40, 414], { tag: 'a', inline: true });
+  const big = auditTarget('#nav', [0, 560, 90, 640]);
+  const input = auditTarget('#send', [10, 500, 200, 532], { tag: 'input', font: 13.5 });
+  const okInput = auditTarget('#search', [10, 450, 200, 482], { tag: 'input', font: 16 });
+  const raw = auditRaw([lone, crowdedA, crowdedB, link, big, input, okInput]);
+
+  const touch = evaluateScenario(raw, { touch: true });
+  assert.deepEqual(kindsOf(touch.violations), ['tap-target:#chipA', 'tap-target:#chipB', 'input-font:#send']);
+  assert.deepEqual(touch.violations[0].size, [20, 20]);
+  assert.deepEqual([touch.counts.below24, touch.counts.tapTargets, touch.counts.inputsBelow16], [4, 2, 1]);
+
+  const mouse = evaluateScenario(raw, { touch: false });
+  assert.deepEqual(mouse.violations, [], 'fine pointers: counted, not enforced');
+  assert.deepEqual([mouse.counts.below24, mouse.counts.inputsBelow16], [4, 1]);
+
+  // Two 20×20 targets: centres 24 px apart pass, 23 px apart fail (circles of undersized targets may not meet).
+  const pair = (gap) => [auditTarget('#a', [0, 0, 20, 20]), auditTarget('#b', [gap, 0, gap + 20, 20])];
+  assert.equal(passesSpacingException(0, pair(24)), true);
+  assert.equal(passesSpacingException(0, pair(23)), false);
+  assert.equal(THRESHOLDS.tapMin, 24);
+  assert.equal(THRESHOLDS.inputMinFont, 16);
+});
+
+test('mobile-audit: report diff lists regressions, fixes, changed sizes and screenshots; --strict exit codes (#83)', () => {
+  const v = (kind, sel) => ({ kind, sel });
+  const sig = (value) => value.toString(16).padStart(2, '0').repeat(4);
+  const shot = (sha, signature) => ({ file: 'screenshots/x.png', sha256: sha.repeat(64), signature });
+  const scen = (id, violations, extra = {}) => ({
+    id, counts: { below24: 10 }, metrics: { canvas: { w: 360, h: 302 } }, violations, screenshot: shot('a', sig(100)), ...extra
+  });
+  const base = {
+    scenarios: [
+      scen('360x640/board', [v('tap-target', '#a'), v('unreachable', '#b'), v('overlap', '#c <> #d')]),
+      scen('360x640/menu', [v('unreachable', '#btnThemeToggle')]),
+      scen('1440x900/hardware', [])
+    ]
+  };
+  const cur = {
+    summary: { violations: 4 },
+    scenarios: [
+      scen('360x640/board', [v('tap-target', '#a'), v('overlap', '#c <> #d'), v('overlap', '#c <> #d'), v('input-font', '#send')], {
+        counts: { below24: 4 }, metrics: { canvas: { w: 360, h: 420 } }, screenshot: shot('b', sig(140))
+      }),
+      scen('1440x900/hardware', [], { screenshot: shot('c', sig(101)) }),
+      scen('844x390/menu', [])
+    ]
+  };
+  const diff = diffReports(base, cur);
+  assert.deepEqual(diff.regressions.map((r) => `${r.id} ${r.kind} ${r.sel}`), [
+    '360x640/board overlap #c <> #d',
+    '360x640/board input-font #send'
+  ], 'counted as a multiset: a second identical overlap is new');
+  assert.deepEqual(diff.fixed.map((r) => `${r.id} ${r.kind} ${r.sel}`), ['360x640/board unreachable #b']);
+  assert.deepEqual(diff.changed.map((c) => `${c.id} ${c.metric}:${c.delta ?? `${c.from}->${c.to}`}`), [
+    '360x640/board below24:10->4', '360x640/board canvas.h:302->420', '360x640/board screenshot:40'
+  ], 'a 1-level signature change (anti-aliasing) is no screenshot change, although the bytes differ');
+  assert.equal(signatureDistance(sig(100), sig(101)), 1);
+  assert.equal(signatureDistance(sig(100), 'ff'), null);
+  const bytesOnly = diffReports({ scenarios: [scen('a', [], { screenshot: { sha256: '1' } })] }, { scenarios: [scen('a', [], { screenshot: { sha256: '2' } })] });
+  assert.deepEqual(bytesOnly.changed, [], 'without signatures the (noisy) hashes are not compared');
+  assert.deepEqual([diff.unmatched, diff.removed], [['844x390/menu'], ['360x640/menu']]);
+
+  const text = formatDiff(diff);
+  assert.match(text, /Regressions \(2\):/);
+  assert.match(text, /Fixed \(1\):\n {2}360x640\/board {2}unreachable {2}#b/);
+  assert.match(text, /Changed screenshots \(1\): 360x640\/board/);
+  assert.match(text, /Not in baseline: 844x390\/menu/);
+
+  assert.equal(auditExitCode(cur, { strict: false }), 0);
+  assert.equal(auditExitCode(cur, { strict: true }), 1);
+  assert.equal(auditExitCode({ summary: { violations: 0 } }, { strict: true }), 0);
+  assert.equal(auditExitCode(cur, { strict: true, diff }), 1);
+  assert.equal(auditExitCode(cur, { strict: true, diff: { ...diff, regressions: [] } }), 0, 'with a baseline only regressions fail');
+});
+
+test('mobile-audit: seeded storage keys and view selectors still exist in the app (drift guard, #83)', () => {
+  const read = (rel) => readFileSync(join(process.cwd(), rel), 'utf-8');
+  const seed = seedScript({ lang: 'de', theme: 'light' });
+  assert.match(seed, /localStorage\.clear\(\)/);
+  const keys = [...seed.matchAll(/setItem\('([a-z0-9_]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(keys, ['kcomp_settings_v1', 'kcomp_lang', 'kcomp_theme']);
+  assert.match(read('src/store/settings-types.ts'), /SETTINGS_STORAGE_KEY = 'kcomp_settings_v1'/);
+  assert.match(read('src/i18n/index.ts'), /STORAGE_KEY = 'kcomp_lang'/);
+  assert.match(read('src/core/state.ts'), /THEME_STORAGE_KEY = 'kcomp_theme'/);
+  assert.match(seed, /"de"/);
+  assert.match(seed, /basePreset/);
+
+  const html = read('index.html');
+  const sources = [JSON.stringify(VIEWS), read('scripts/mobile-audit/driver.mjs'), read('scripts/mobile-audit/probe.mjs')].join('\n');
+  const ids = [...new Set([...sources.matchAll(/#([A-Za-z][\w-]*)/g)].map((m) => m[1]))];
+  assert.ok(ids.length >= 15, 'expected the shell ids used by the views and the driver');
+  for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html lacks #${id}`);
+
+  const srcFiles = readdirSync(join(process.cwd(), 'src'), { recursive: true })
+    .map(String)
+    .filter((f) => /\.(ts|html)$/.test(f) && !f.includes('__tests__') && !f.replaceAll('\\', '/').includes('catalog/packs'));
+  const appText = html + srcFiles.map((f) => read(join('src', f))).join('\n');
+  const classes = [...new Set([...JSON.stringify(VIEWS).matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]))];
+  for (const cls of classes) assert.ok(new RegExp(`[\\s"'\`.]${cls}[\\s"'\`]`).test(appText), `no source renders .${cls}`);
+  assert.match(html, /<option[^>]*>|id="presetSelect"/);
+  assert.match(read('src/boards/kcomp-v2/presets.json'), new RegExp(`"id": "${DEFAULT_PRESET}"`), 'default lab preset exists on the default board');
+});
+
+test('mobile-audit: PNG decoder undoes all five row filters; the luminance signature is coarse and stable (#83)', () => {
+  const crc = (buf) => {
+    let c = ~0;
+    for (const byte of buf) { c ^= byte; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+    return ~c >>> 0;
+  };
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'ascii');
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(Buffer.concat([head.subarray(4), data])), 0);
+    return Buffer.concat([head, data, sum]);
+  };
+  // 4×5 RGB image; row y uses filter y (0 None, 1 Sub, 2 Up, 3 Average, 4 Paeth), encoded here from known pixels.
+  const w = 4;
+  const h = 5;
+  const px = Buffer.from(Array.from({ length: w * h * 3 }, (_, i) => (i * 37 + 11) % 256));
+  const stride = w * 3;
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    const out = Buffer.alloc(stride + 1);
+    out[0] = y;
+    for (let x = 0; x < stride; x++) {
+      const v = px[y * stride + x];
+      const a = x >= 3 ? px[y * stride + x - 3] : 0;
+      const b = y > 0 ? px[(y - 1) * stride + x] : 0;
+      const c = x >= 3 && y > 0 ? px[(y - 1) * stride + x - 3] : 0;
+      const pa = Math.abs(b - c);
+      const pb = Math.abs(a - c);
+      const pc = Math.abs(a + b - 2 * c);
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      out[x + 1] = (v - [0, a, b, (a + b) >> 1, paeth][y] + 256) & 255;
+    }
+    rows.push(out);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))
+  ]);
+  const img = decodePng(png);
+  assert.deepEqual([img.width, img.height, img.channels], [4, 5, 3]);
+  assert.ok(img.pixels.equals(px), 'every filter type round-trips');
+  assert.equal(pngSignature(png, 2).length, 8);
+  assert.throws(() => decodePng(Buffer.from('nope')), /not a PNG/);
+
+  // Left half black, right half white → 2×2 grid "00ff00ff"; one flipped pixel in a 50×25 cell is below one level.
+  const half = { width: 100, height: 50, channels: 4, pixels: Buffer.alloc(100 * 50 * 4) };
+  for (let y = 0; y < 50; y++) for (let x = 50; x < 100; x++) half.pixels.fill(255, (y * 100 + x) * 4, (y * 100 + x) * 4 + 3);
+  assert.equal(imageSignature(half, 1).length, 2);
+  const before = imageSignature(half, 2);
+  assert.equal(before.slice(0, 2) + before.slice(2, 4), '00ff');
+  half.pixels.fill(255, 0, 3);
+  assert.equal(signatureDistance(before, imageSignature(half, 2)), 0, 'a single pixel stays below one level per cell');
 });

@@ -5,6 +5,7 @@ dist/
 coverage/
 dist-snapshots/
 dist-rag/
+mobile-audit-report/
 k-comp-configurator-*.zip
 *.tsbuildinfo
 

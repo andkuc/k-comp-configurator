@@ -476,7 +476,7 @@ Decided by the maintainer on 2026-12-22. All decisions follow the recommendation
   - the listed `npx vitest run …` suites;
   - `npm run build`;
   - `npm run check` before handover, for CI parity.
-- **UI gates, from #83 on:** `npm run audit:mobile -- --strict` across the §1 matrix. Desktop screenshots at 1024 and 1440 stay unchanged unless the ticket says otherwise.
+- **UI gates, from #83 on:** `npm run audit:mobile -- --strict` across the §1 matrix. Desktop screenshots at 1024 and 1440 stay unchanged unless the ticket says otherwise. Until the last fix ticket lands, main still has known violations, so plain `--strict` fails. Instead, run the audit once before the change, copy `mobile-audit-report/report.json` to `mobile-audit-report/baseline.json`, and after the change run `npm run audit:mobile -- --baseline=mobile-audit-report/baseline.json --strict`. That run fails only on regressions; its diff lists the fixed violations and the changed screenshots.
 - **Conventions:** translations go through `node scripts/i18n-tool.mjs set … --en --de --sq`. New files get SPDX headers; new TS files stay within the LOC budget. No new dependencies.
 
 ### 9.2 Sequence and dependencies

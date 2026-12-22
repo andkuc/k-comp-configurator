@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CATALOG } from '../../../../catalog';
 import { getFootprintDef } from '../../../../core/shield';
 import type { ShieldSessionStore } from '../session-store';
+import { disposeObjectTree, disposeSharedDetailResources } from './base-instancing';
 import { buildSyncedModule3D } from './module-meshes';
 import { buildStandoff3D } from './standoff-meshes';
 import {
@@ -24,19 +25,6 @@ export interface Shield3DViewerHandle {
   setExplode(factor: number): void;
   resize(): void;
   dispose(): void;
-}
-
-function disposeObjectTree(root: THREE.Object3D, keepTextures: ReadonlySet<THREE.Texture>): void {
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (mesh.geometry) mesh.geometry.dispose();
-    const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-    for (const mat of mats) {
-      const std = mat as THREE.MeshStandardMaterial;
-      if (std.map && !keepTextures.has(std.map)) std.map.dispose();
-      mat.dispose();
-    }
-  });
 }
 
 /**
@@ -343,6 +331,7 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
       resizeObs?.disconnect();
       controls.dispose();
       disposeObjectTree(rootGroup, new Set());
+      disposeSharedDetailResources();
       cachedBaseTex?.dispose();
       cachedBaseTex = null;
       for (const mt of cachedModTex.values()) mt?.dispose();

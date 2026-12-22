@@ -65,13 +65,11 @@ Open, parked and on-hold tickets only. Closed tickets (with their full resolutio
 
 ## Epic — Mobile UI (Phones & Tablets)
 
-> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81` done 2026-12-22).  
+> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83` done 2026-12-22).  
 > **Decisions:** `M-D1`–`M-D12` decided 2026-12-22 (concept §8.9); all follow the recommendation except `M-D4` (full Shield editing on phones, `#96`). No new dependencies (`M-D7`: CDP audit now, Playwright only with explicit approval).
 
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `#82` | `P0` | UI / Mobile / Layout | **Focus-mode collapse leaks into the phone layout:** Scope `.sidebar-collapsed` / `.inspector-collapsed` (`06-usability-info.css:18-23`) to `min-width: 961px`, so saved desktop prefs (`kcomp_layout_v2`) never blank Parts/Wiring/Code; prefs stay untouched. Fixes MF-03. Tests: CSS structure + prefs roundtrip. | `open` |
-| `#83` | `P1` | Tooling / QA | **Zero-dependency mobile audit script:** Promote the CDP audit to `scripts/mobile-audit.mjs` (`npm run audit:mobile`, Node 22 built-ins + local Chrome/Edge, gitignored output): viewport matrix, overflow / unreachable / tap-target / input-size checks, screenshots, JSON report, `--strict`. Pure evaluation logic covered in `scripts/scripts.test.mjs`. | `open` |
 | `#84` | `P1` | UI / Mobile / Shell | **Phone overflow I (shell):** Topbar fits at 360 px (no overlaps, undo/redo visible); ⋯ and help popovers get `max-height`, internal scroll and safe-area-aware sizing. Fixes MF-04, MF-05, MF-19. Acceptance via `#83` at 360×640, 390×844, 844×390; desktop screenshots unchanged. | `open` |
 | `#85` | `P1` | UI / Mobile / Device + Shield | **Phone overflow II (stages):** Device compact stage scrolls instead of clipping (plotter reachable at all matrix sizes incl. 961–1020); Shield ≤ 860 uses `minmax(0,1fr)` + `.shield-rail-slot { min-width: 0 }` and a wrapping phase stepper (DE/SQ), keeping the `shield-cli-v3.test.ts` CSS assertions green. Fixes MF-06, MF-07. | `open` |
 | `#86` | `P1` | UI / Mobile / Hardware | **Touch canvas robustness:** A second pointer always wins (pinch cancels a running wire/card drag and restores it); wire and pin hit areas are sized in screen pixels (≥ 24 px at any zoom) and re-rendered on viewport-class change. Fixes MF-09, MF-18 (hit areas). Tests: jsdom PointerEvent sequences + hit-size unit test. | `open` |

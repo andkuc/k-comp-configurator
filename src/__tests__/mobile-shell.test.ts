@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #81 Mobile shell (≤ 960 px): no workspace dead end via the bottom nav, interim "Workspaces" group in the ⋯ popover
-import { readFileSync } from 'node:fs';
+// #82 Desktop focus-mode collapse (kcomp_layout_v2 sc/ic) never blanks the ≤ 960 px panels; prefs stay untouched
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LAYOUT_STORAGE_KEY, state } from '../core/state';
 import { setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
+import { loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
 import { resetArchEnv } from './helpers/test-env';
 
@@ -163,5 +166,143 @@ describe('#81 desktop (≥ 961 px) stays unchanged', () => {
     expect(desktop).toMatch(/\.mobile-ws-group,[^{]*\{\s*display:\s*none;\s*\}/);
     expect(desktop).not.toMatch(/\.mobile-ws-(group|item)[^,{]*\{[^}]*display:\s*(flex|block)/);
     expect(css.slice(mobileStart)).toMatch(/\.mobile-ws-group\s*\{[^}]*display:\s*flex/);
+  });
+});
+
+interface CssRule {
+  file: string;
+  selector: string;
+  body: string;
+  /** Enclosing `@media` preludes, outermost first, whitespace-normalised. */
+  media: string[];
+}
+
+/** Flat list of style rules with their enclosing `@media` blocks; enough for the hand-written partials in src/styles. */
+function cssRules(file: string, css: string): CssRule[] {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules: CssRule[] = [];
+  const stack: string[] = [];
+  let buf = '';
+  for (const ch of src) {
+    if (ch === '{') {
+      stack.push(buf.trim().replace(/\s+/g, ' '));
+      buf = '';
+    } else if (ch === '}') {
+      const prelude = stack.pop() ?? '';
+      if (!prelude.startsWith('@')) {
+        rules.push({ file, selector: prelude, body: buf, media: stack.filter((p) => p.startsWith('@media')) });
+      }
+      buf = '';
+    } else if (ch === ';' && (stack.length === 0 || stack[stack.length - 1].startsWith('@'))) {
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  return rules;
+}
+
+const STYLES_DIR = resolve(process.cwd(), 'src/styles');
+const allRules = (): CssRule[] =>
+  readdirSync(STYLES_DIR)
+    .filter((f) => f.endsWith('.css'))
+    .flatMap((f) => cssRules(f, readFileSync(resolve(STYLES_DIR, f), 'utf-8')));
+const selectors = (r: CssRule): string[] => r.selector.split(',').map((s) => s.trim());
+const DESKTOP_MEDIA = '@media (min-width: 961px)';
+const COLLAPSE_CLASS = /\.(sidebar|inspector)-collapsed\b/;
+/** `.sidebar-collapsed .sidebar` / `.inspector-collapsed .inspector`: the panel itself, not its resizer or button. */
+const PANEL_TARGET = /\.(sidebar|inspector)-collapsed\s+\.(sidebar|inspector)$/;
+
+describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
+  it('hides .sidebar / .inspector for a saved collapse state only inside the min-width: 961px block', () => {
+    const panelRules = allRules().filter((r) => selectors(r).some((s) => PANEL_TARGET.test(s)));
+    expect(panelRules.map((r) => `${r.file} ${r.selector}`)).toEqual([
+      '06-usability-info.css .workspace.sidebar-collapsed .sidebar',
+      '06-usability-info.css .workspace.inspector-collapsed .inspector'
+    ]);
+    for (const r of panelRules) {
+      expect(r.media, r.selector).toEqual([DESKTOP_MEDIA]);
+      // ≥ 961 px unchanged: focus mode still hides the panel there
+      expect(r.body, r.selector).toMatch(/display:\s*none/);
+    }
+  });
+
+  it('keeps every other collapse rule display-neutral for the panels, resizers and buttons', () => {
+    const globalCollapse = allRules().filter((r) => COLLAPSE_CLASS.test(r.selector) && !r.media.includes(DESKTOP_MEDIA));
+    expect(globalCollapse.length).toBeGreaterThan(0);
+    for (const r of globalCollapse) {
+      expect(selectors(r).some((s) => PANEL_TARGET.test(s)), r.selector).toBe(false);
+      // Only the resizer grip (::after) may be hidden globally; the strips themselves keep their display.
+      if (/(^|[\s;])display\s*:/.test(r.body)) {
+        expect(selectors(r).every((s) => s.endsWith('::after')), r.selector).toBe(true);
+      }
+    }
+  });
+
+  it('relies on 03-mobile.css hiding both resizers in the ≤ 960 px single-panel layout', () => {
+    const hidden = allRules().filter(
+      (r) =>
+        r.file === '03-mobile.css' &&
+        r.media.includes('@media (max-width: 960px)') &&
+        /display:\s*none/.test(r.body)
+    );
+    const hiddenSelectors = hidden.flatMap(selectors);
+    expect(hiddenSelectors).toContain('.sidebar-resizer');
+    expect(hiddenSelectors).toContain('.inspector-resizer');
+  });
+});
+
+describe('#82 compact session keeps the saved desktop layout prefs', () => {
+  const DESKTOP_PREFS = { sw: 300, iw: 380, ah: 240, sc: true, ic: true, pl: false };
+  const storedPrefs = (): unknown => JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? 'null');
+
+  beforeEach(() => {
+    resetArchEnv('esp32-s3-devkit');
+    settingsStore.applyPreset('professional', false);
+    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(DESKTOP_PREFS));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetLayoutPrefs();
+  });
+
+  it('leaves kcomp_layout_v2 unchanged after a 390 px session and reapplies focus mode on desktop', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    expect(window.innerWidth).toBe(390);
+    loadAppShell();
+    initWorkspaceShell();
+    bindUIEvents(stubDeps());
+    loadLayoutPrefs();
+
+    // Compact session: every panel, a workspace round trip and two prefs writes (pin legend off and on again).
+    for (const view of MOBILE_VIEWS) {
+      document.querySelector<HTMLElement>(`.mnav-btn[data-mview="${view}"]`)!.click();
+      expect(document.body.dataset.mobileView).toBe(view);
+    }
+    await activateWorkspace('device');
+    document.querySelector<HTMLElement>('.mnav-btn[data-mview="parts"]')!.click();
+    const legendBtn = document.getElementById('btnPinLegendToggle')!;
+    legendBtn.click();
+    legendBtn.click();
+
+    expect(storedPrefs()).toEqual(DESKTOP_PREFS);
+    expect(state.sidebarCollapsed).toBe(true);
+    expect(state.inspectorCollapsed).toBe(true);
+    // The classes stay on: the CSS media scope, not the prefs, keeps the panels visible at ≤ 960 px.
+    expect(hwMain().classList.contains('sidebar-collapsed')).toBe(true);
+    expect(hwMain().classList.contains('inspector-collapsed')).toBe(true);
+
+    // Next start on a desktop viewport: focus mode comes back as saved.
+    vi.stubGlobal('innerWidth', 1280);
+    loadAppShell();
+    state.sidebarCollapsed = false;
+    state.inspectorCollapsed = false;
+    loadLayoutPrefs();
+    expect(hwMain().classList.contains('sidebar-collapsed')).toBe(true);
+    expect(hwMain().classList.contains('inspector-collapsed')).toBe(true);
+    expect(document.getElementById('btnCollapseSidebar')?.textContent).toBe('▶');
+    expect(document.getElementById('btnCollapseInspector')?.textContent).toBe('◀');
+    expect(storedPrefs()).toEqual(DESKTOP_PREFS);
   });
 });
