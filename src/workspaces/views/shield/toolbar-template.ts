@@ -66,8 +66,8 @@ export function renderShieldHeaderHtml(
         </button>
       </nav>
       <div class="shield-header-actions">
-        <button type="button" class="btn btn-xs" data-act="undo" ${store.commands.canUndo() ? '' : 'disabled'} title="Undo (Ctrl+Z)">↶</button>
-        <button type="button" class="btn btn-xs" data-act="redo" ${store.commands.canRedo() ? '' : 'disabled'} title="Redo (Ctrl+Y)">↷</button>
+        <button type="button" class="btn btn-xs" data-act="undo" ${store.commands.canUndo() ? '' : 'disabled'} title="Undo (Ctrl+Z)" aria-label="Undo (Ctrl+Z)">↶</button>
+        <button type="button" class="btn btn-xs" data-act="redo" ${store.commands.canRedo() ? '' : 'disabled'} title="Redo (Ctrl+Y)" aria-label="Redo (Ctrl+Y)">↷</button>
         <button type="button" class="btn btn-xs" data-ws-return="hardware">← ${escapeHtml(t('shield.backToHardwareShort'))}</button>
       </div>
     </div>`;
@@ -99,8 +99,8 @@ export function renderCanvasHudHtml(
          <button type="button" class="shield-hud-btn ${store.canvasStyle === 'preview' ? 'active' : ''}" data-canvas-style="preview">${escapeHtml(t('shield.viewBoardPreview'))}</button>
          <button type="button" class="shield-hud-btn ${store.viewFromBelow ? 'active' : ''}" data-act="view-below" aria-pressed="${store.viewFromBelow}" title="${escapeHtml(t('shield.viewFromBelowTip'))}">⇋ ${escapeHtml(t('shield.viewFromBelow'))}</button>
          <span class="shield-hud-sep"></span>
-         <button type="button" class="shield-hud-btn" data-act="zoom-out" title="Zoom out">−</button>
-         <button type="button" class="shield-hud-btn" data-act="zoom-in" title="Zoom in">+</button>
+         <button type="button" class="shield-hud-btn" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+         <button type="button" class="shield-hud-btn" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
          <button type="button" class="shield-hud-btn" data-act="fit">${escapeHtml(t('shield.fit'))}</button>`
       : store.viewMode === '3d'
         ? `<button type="button" class="shield-hud-btn" data-cam3d="iso">${escapeHtml(t('shield.camIso'))}</button>
@@ -145,7 +145,7 @@ export function renderShieldStatusBarHtml(
   const hiddenLayers = countHiddenShieldLayers(store.layerVisibility, caps.availableLayers);
   const layerBadge = hiddenLayers > 0 ? `<span class="shield-status-pill-badge">−${hiddenLayers}</span>` : '';
   const cliToggleHtml = caps.showCommandLineToggle
-    ? `<button type="button" class="shield-status-btn ${cliOpen ? 'active' : ''}" data-toggle-cli aria-expanded="${cliOpen}" title="${escapeHtml(t('shield.cliToggleTip'))}">&gt;_</button>`
+    ? `<button type="button" class="shield-status-btn ${cliOpen ? 'active' : ''}" data-toggle-cli aria-expanded="${cliOpen}" title="${escapeHtml(t('shield.cliToggleTip'))}" aria-label="${escapeHtml(t('shield.cliToggleTip'))}">&gt;_</button>`
     : '';
   const hint = store.viewMode === '3d' ? t('shield.view3dHint') : t('shield.shortcutBar');
 

@@ -10,7 +10,9 @@ import { appBus } from '../store/bus';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceContext, WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
+import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { pointer } from './helpers/shield-touch-env';
+import { WINDOW_H, installVisualViewport } from './helpers/visual-viewport';
 
 const viewer = vi.hoisted(() => ({ lost: null as null | (() => void), dispose: vi.fn() }));
 vi.mock('../workspaces/views/shield/viewer3d/index', () => ({
@@ -185,6 +187,45 @@ describe('#96 Shield below the desktop width', () => {
     click('.sheet [data-sheet-cli]');
     expect(q('.sheet')).toBeNull();
     expect(document.activeElement).toBe(q('[data-shield-cli-input]'));
+  });
+
+  it('keeps the drawing where it is while the keyboard is open, and fits it for a turned device (#97)', () => {
+    let resized = (): void => {};
+    vi.stubGlobal('ResizeObserver', class { constructor(fn: () => void) { resized = fn; } observe(): void {} disconnect(): void {} });
+    const vv = installVisualViewport();
+    const size = (width: number, height: number): void => {
+      for (const [prop, value] of [['clientWidth', width], ['clientHeight', height]] as const) {
+        Object.defineProperty(HTMLCanvasElement.prototype, prop, { configurable: true, get: () => value });
+      }
+      resized();
+    };
+    const fit = vi.spyOn(ShieldSessionStore.prototype, 'fitToCanvas');
+    try {
+      open(390);
+      fit.mockClear();
+      vv.change({ height: 500 });
+      size(390, 660); // the nav makes room
+      vv.change({ height: WINDOW_H });
+      size(390, 600);
+      expect(fit).not.toHaveBeenCalled();
+      vv.change({ height: 500 });
+      size(844, 200); // turned while typing
+      expect(fit).toHaveBeenCalledTimes(1);
+      vv.change({ height: WINDOW_H });
+      size(844, 300); // without a keyboard another height is a new layout
+      expect(fit).toHaveBeenCalledTimes(2);
+    } finally {
+      fit.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('types into the command line without autocorrection, with a "go" key (#97)', () => {
+    open(390);
+    click('[data-shield-sheet="view"]');
+    click('.sheet [data-sheet-cli]');
+    const line = q<HTMLInputElement>('[data-shield-cli-slot] [data-shield-cli-input]')!;
+    expect(['autocapitalize', 'autocorrect', 'enterkeyhint'].map((a) => line.getAttribute(a))).toEqual(['off', 'off', 'go']);
   });
 
   it('puts the Name field into the options sheet, with the focus in it', () => {

@@ -317,6 +317,7 @@ Notes:
   - A tap on the empty canvas clears the selection.
   - Code ↔ hardware highlighting: a tap in the code flashes the part on the board, as a click does.
   - Hover handlers stay for mouse and pen and ignore touch.
+  - Native `title` texts (#97): holding a control for 500 ms shows its text and does not press it. On something that does nothing else, a badge or a locked button, a tap is enough. Text fields, canvases and repeating arrows keep their own long press.
 - **Hit areas in screen pixels:** invisible hit extenders are sized from the current zoom (`r = 12 px / scale`, i.e. 24 px on screen).
   - Wires use `vector-effect: non-scaling-stroke` for their stroke hit area.
   - The 24 px apply below 1024 px and, since #95, at every width where the main pointer is a finger.
@@ -336,7 +337,8 @@ Notes:
 - **Text input and keyboards:**
   - Form controls are at least 16 px under `coarse`.
   - Serial send and CLI get `enterkeyhint`, `inputmode`, `autocapitalize="off"` and `spellcheck="false"`.
-  - The focused input stays visible through `visualViewport`: the send bar moves up with the keyboard, and the bottom nav hides while a stage input has focus.
+  - The focused input stays visible through `visualViewport`: the Device send bar and the Shield command line move up with the keyboard; sheets, dialogs and the toast end above it.
+  - The bottom nav hides while a text field has the focus **and** the keyboard is open (#97). With a hardware keyboard, or after Android's back button, it stays. In `short` it is a rail at the side and never hides.
   - Physical tablet keyboards keep every shortcut, and the help popover lists gestures and shortcuts side by side.
 - **Tap tokens (WCAG 2.2):**
   - `--tap-min: 24px` for every interactive element (SC 2.5.8 AA; the spacing exception may apply [24]).
@@ -405,7 +407,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
 **Recommendation:** use **B** in #90, with pixel-identical screenshots as acceptance.
 - Cascade layers (`@layer base, components, workspaces, responsive`) would make overrides independent of specificity; evaluate them inside #90 (M-D8). **Result (#90, 2026-12-23): not recommended.** At least 43 places change their winner, 21 of them in the light theme, because a `responsive` layer beats every theme override (the zoom and resource HUD would turn dark on light phones). The 78 `!important` declarations reverse their layer order, and unlayered lazy styles (AI assistant, doc editor) would beat every layer.
 - Consider C later, and only for workspaces that are lazy anyway (Shield, Enclosure).
-- New tokens go into `01-base-layout.css`, where the existing token test expects them: `--tap-min`, `--tap-comfort`, `--safe-top`/`--safe-right`/`--safe-bottom`/`--safe-left` (`env()` with `0px` fallbacks), `--topbar-h`, `--bottomnav-h`.
+- New tokens go into `01-base-layout.css`, where the existing token test expects them: `--tap-min`, `--tap-comfort`, `--safe-top`/`--safe-right`/`--safe-bottom`/`--safe-left` (`env()` with `0px` fallbacks; since #97 the only place that reads `env()`, used by the border of the body and by `position: fixed` parts), `--topbar-h`, `--bottomnav-h`.
 - Optionally, extend the LOC report to CSS partials as report-only.
 
 ### 8.6 Degradation
@@ -779,7 +781,7 @@ Cross-dependencies:
   - The two selection stores (modules, circuit) stay; `canvas-selection.ts` keeps them exclusive for touch. Merging them belongs to #54.
   - Reusable for #96: `drags.ts`, `touch-model.ts` and `action-sheet.ts` in `src/ui/input/` know nothing about the Hardware canvas.
   - **Simulated only:** touch events sent through the DevTools protocol to desktop Chrome at 390×844, 844×390, 600×960 and 1024×768, plus the jsdom suites. Desktop Chrome does not open the context menu of Android by itself; that path is covered with synthetic events only.
-  - **Open:** a real Android phone (§11, rows 5 and 17). Native `title` tooltips outside the canvas remain for #97.
+  - **Open:** a real Android phone (§11, rows 5 and 17). Native `title` tooltips outside the canvas came with #97.
 
 #### `#96` F6 · Shield touch and compact editing · `P1`
 - **Fixes:** MF-08, MF-07 (compact UX).
@@ -812,7 +814,7 @@ Cross-dependencies:
   - The bar above the canvas has its own ↶ ↷ for the Shield history; the topbar buttons act on the project (#130).
   - Canvas share of the window: 360×640 from 155 to 423 px in height; 844×390 from below the fold to 293 px.
   - **Simulated only:** touch events sent through the DevTools protocol to desktop Chrome at 360×640, 390×844, 844×390, 768×1024 and 1024×768, a context lost through `WEBGL_lose_context`, plus the jsdom suites.
-  - **Open:** a real phone (§11, row 15 and the Shield part of row 5). The command line above the on-screen keyboard belongs to #97.
+  - **Open:** a real phone (§11, row 15 and the Shield part of row 5). The command line above the on-screen keyboard came with #97.
 
 #### `#97` F7 · Accessibility, safe areas and virtual keyboard · `P2`
 - **Fixes:** MF-18 (refit), MF-20, MF-21, MF-22.
@@ -827,6 +829,16 @@ Cross-dependencies:
   - a manual keyboard and screen-reader pass over the shell;
   - items 1–6 of the §11 checklist pass on iPhone and Android.
 - **Tests:** ARIA state tests in jsdom; the refit trigger in the viewport service.
+- **Result (2026-12-23):** as planned, with these decisions and differences:
+  - `aria-current` and the nav label were there since #91. Missing were the rest of the landmarks, the names of buttons that show only a sign, and live regions that fit: the toast is one now, the whole stage no longer is.
+  - The page behind a sheet is `inert`. The ⋯ menu is no dialog: it takes the focus, gives it back to its button, and Tab may leave it.
+  - Safe areas are one border around the body in the colour of topbar and nav, not a padding per bar. It is 0 px wide on devices without insets.
+  - The refit applies to a view nobody has moved. A view moved or zoomed by hand keeps its middle, and "Board" with modules around it stays.
+  - The keyboard never triggers a refit: neither the Shield drawing nor the Hardware board moves while typing.
+  - `title` texts by touch (§8.3) came in addition.
+  - The dialogs (settings, info, guide, about, lab sheet) keep clear of safe areas and keyboard, but their focus handling concerns the desktop as well and is #131.
+  - **Simulated only:** a mocked `visualViewport`, overridden safe-area insets and touch events in desktop Chrome, plus the jsdom suites. No browser on a computer opens an on-screen keyboard.
+  - **Open:** the acceptance on devices, §11 rows 1–6, and the screen reader pass.
 
 ---
 
@@ -873,9 +885,9 @@ Rows for "New Findings & Notes":
 | # | Device / browser | Check | Expected |
 | :--- | :--- | :--- | :--- |
 | 1 | iPhone (Safari) | Tap the board select, the preset select, Device send and the Shield CLI | No page zoom (after #87) |
-| 2 | iPhone + Android phone | Focus serial send, CLI and project name with the keyboard open | The field and the send button stay visible; the nav does not cover them |
-| 3 | iPhone with notch / Dynamic Island, landscape | Topbar, nav, toasts, sheets | Nothing under the notch or the home indicator |
-| 4 | iPhone / iPad | Long-press a module card, a wire, a catalog item | No text-selection callout; the action sheet opens for card and wire (since #95) |
+| 2 | iPhone + Android phone | Focus serial send, CLI, project name and the parts search with the keyboard open; close the keyboard with Android's back button; tap a suggestion of the CLI (since #97) | The field and the send button stay visible; the nav hides and comes back with the keyboard gone; the Shield drawing does not move; the keyboard stays open after the suggestion |
+| 3 | iPhone with notch / Dynamic Island, landscape | Topbar, nav, toasts, sheets, settings, help; both landscape directions (since #97) | Nothing under the notch or the home indicator; the edge has the colour of the bars |
+| 4 | iPhone / iPad | Long-press a module card, a wire, a catalog item, a button; tap a badge and a locked button | No text-selection callout; the action sheet opens for card and wire (since #95); button, badge and locked button show their text, the button is not pressed (since #97) |
 | 5 | iPhone / iPad + Android | Pinch on the Hardware canvas and on Shield 2D | The canvas zooms, the page does not |
 | 6 | iPad (Safari), portrait, landscape and Split View | Size-class changes; Magic Keyboard shortcuts; trackpad hover | Clean switching, shortcuts work |
 | 7 | Android phone (Chrome ≥ 148) + USB-C OTG | K-Comp V2 (MCP2221 `0x04D8:0x00DD`): open the port, monitor, plotter, Build & Flash (STK500; press RESET on the board when asked, there is no WebHID reset) | Works, or fails with a clear message. After a successful upload, set `flashProfile.androidVerified` (rows 7 to 9) |

@@ -393,8 +393,8 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
   .shortcuts-popover {
     position: fixed;
     z-index: 1;
-    top: calc(var(--topbar-h) + 8px + env(safe-area-inset-top, 0px));
-    right: 8px;
+    top: calc(var(--topbar-h) + 8px + var(--safe-top));
+    right: calc(8px + var(--safe-right));
     width: 260px;
     max-width: calc(100vw - 16px);
     max-height: var(--popover-max-h);

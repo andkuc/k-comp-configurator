@@ -5,7 +5,7 @@ import { BASE_VB } from '../../core/constants';
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import {
-  applyViewBox, clientToSvg, clientToSvgWithVb, zoomAt,
+  applyViewBox, clientToSvg, clientToSvgWithVb, refitView, zoomAt,
   resetViewFit, zoomToBoard, capturePointerSafe, releasePointerSafe,
   updateResetPositionsVisibility, autoLayoutComponents, refreshTouchHitSizes, scheduleTouchHitRefresh
 } from './layout';
@@ -347,6 +347,10 @@ export function bindViewportAndDragEvents() {
   // #86: a resize can cross the 1024 px desktop width or change the canvas scale (rotation, split screen)
   window.addEventListener('resize', () => { canvasTouch.dismiss(); scheduleTouchHitRefresh(); });
   appBus.on('workspace:changed', () => canvasTouch.dismiss());
+  // #97: never under a finger or a ghost
+  appBus.on('viewport:refit', () => {
+    if (!state.panning && !state.pinch && !canvasDrags.active && !isPlacementActive()) refitView();
+  });
 
   $('#btnZoomIn').addEventListener('click', () => zoomAt(0.78, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));
   $('#btnZoomOut').addEventListener('click', () => zoomAt(1.28, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));

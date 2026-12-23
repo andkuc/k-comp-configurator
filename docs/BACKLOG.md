@@ -70,12 +70,12 @@ Open, parked and on-hold tickets only. Closed tickets (with their full resolutio
 
 ## Epic — Mobile UI (Phones & Tablets)
 
-> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86`, `#87`, `#88`, `#89` done 2026-12-22, `#90`, `#91`, `#92`, `#93`, `#94`, `#95`, `#96`, `#122`, `#124` done 2026-12-23).  
+> **Concept:** [`docs/MOBILE_UI_CONCEPT.md`](./MOBILE_UI_CONCEPT.md) (draft 2026-12-22, analysis + plan; `#81`, `#82`, `#83`, `#84`, `#85`, `#86`, `#87`, `#88`, `#89` done 2026-12-22, `#90`, `#91`, `#92`, `#93`, `#94`, `#95`, `#96`, `#97`, `#122`, `#124` done 2026-12-23; open: phone tests of concept §11 and `#131`).  
 > **Decisions:** `M-D1`–`M-D12` decided 2026-12-22 (concept §8.9); all follow the recommendation except `M-D4` (full Shield editing on phones, `#96`). No new dependencies (`M-D7`, confirmed 2026-12-23 after a WebKit trial: no Playwright, the CDP audit runs in CI since `#122`).
 
 | ID | Prio | Area | Description | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `#97` | `P2` | UI / Mobile / A11y | **Accessibility, safe areas & virtual keyboard:** nav `aria-current` + landmark label, sheet focus management, safe-area tokens on all edges, `visualViewport` handling for stage inputs (**from `#94`:** `getCoveredHeightBelow()` and `onVisualViewportChange()` are in `viewport.ts`, the Device send bar already uses them; the nav does not hide yet while an input has focus), refit on orientation change; final pass with the real-device checklist (concept §11). **From `#95`:** the info on the Hardware canvas works by tap; native `title` tooltips on buttons and badges are still hover-only. **From `#96`:** the Shield command line sits at the lower edge of the canvas and does not move above the on-screen keyboard yet. Fixes MF-18 (refit), MF-20, MF-21, MF-22. | `open` |
+| `#131` | `P2` | UI / A11y | **The big dialogs do not take the keyboard focus (found during `#97`, older than that ticket, desktop too):** settings, component and onboard info, technique guide, about, lab sheet and SVG library (`src/ui/modals/`, `src/ui/patterns/guide-modal.ts`) only drop the class `hidden`. They have `role="dialog"` and `aria-modal`, but the focus stays behind the dialog on opening, Tab walks through the covered page, and closing gives the focus back to nothing. The sheets have all of this in `src/ui/layout/sheet.ts` (`inert` page, focus trap, focus return). **Proposed:** one small helper for opening and closing a dialog that shares this part with the sheet. Check first which dialogs can be open at the same time. **Tests:** per dialog: focus inside after opening, Tab stays inside, focus back on the trigger; Escape as before. | `open` |
 
 ---
 

@@ -157,7 +157,7 @@ function renderOnboardCatalogItemsHtml(query: string): string {
             ${e.tag ? `<span class="badge">${escapeHtml(e.tag)}</span>` : ''}
           </div>
           <div class="cat-card-actions">
-            <button class="cat-info-btn" type="button" data-info="${escapeHtml(e.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: e.name }))}">i</button>
+            <button class="cat-info-btn" type="button" data-info="${escapeHtml(e.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: e.name }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: e.name }))}">i</button>
             <button class="cat-add-btn" type="button" ${e.extBlocked ? 'disabled' : ''} aria-label="${escapeHtml(e.title)}">${btnText}</button>
           </div>
         </div>
@@ -240,7 +240,7 @@ export function renderCatalogList(): void {
           </div>
           <div class="cat-card-actions">
             ${locateBtn}
-            <button class="cat-info-btn" type="button" data-info="${c.id}" title="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}">i</button>
+            <button class="cat-info-btn" type="button" data-info="${c.id}" title="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}">i</button>
             <button class="cat-add-btn" type="button" aria-label="${escapeHtml(t('catalog.addAria', { role: roleTitle }))}">${btnText}</button>
           </div>
         </div>

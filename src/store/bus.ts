@@ -78,6 +78,8 @@ export interface AppEventMap {
   'viewport:applyViewBox': void;
   'viewport:resetFit': void;
   'viewport:zoomToBoard': void;
+  /** The canvas got another shape (#97): fits again, unless the view was moved by hand. */
+  'viewport:refit': void;
   'viewport:panToComponent': { instanceId: string };
   'hover:net': { netId: string | null };
   'hover:hw': { hwId: string | null };

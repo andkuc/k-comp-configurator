@@ -154,13 +154,48 @@ describe('#91 bottom sheet', () => {
     expect(first).toHaveBeenCalledTimes(1);
   });
 
+  it('shuts the page behind it, except toast, dialogs and what was shut before (#97)', () => {
+    document.body.innerHTML =
+      '<button id="trigger">open</button><nav id="nav"></nav><main id="main"></main><div id="banner" role="status"></div><div id="off" inert></div>' +
+      '<div id="toast" class="toast-region" role="status"></div><div id="dialog" role="dialog"></div><script></script>';
+    const shut = (): string[] => Array.from(document.querySelectorAll('[inert]')).map((el) => el.id);
+    open();
+    expect(shut()).toEqual(['trigger', 'nav', 'main', 'banner', 'off']);
+    expect(root()!.closest('[inert]')).toBeNull();
+    open(); // replaces the first one
+    expect(shut()).toEqual(['trigger', 'nav', 'main', 'banner', 'off']);
+    closeSheet();
+    expect(shut()).toEqual(['off']);
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('never leaves the focus nowhere: without a trigger it goes to the visible main region (#97)', () => {
+    document.body.innerHTML = '<main id="main" class="hidden"></main><section id="stage" role="main"></section><input id="behind">';
+    const stage = document.getElementById('stage')!;
+    open({ trigger: null });
+    closeSheet();
+    expect(document.activeElement).toBe(stage);
+    expect(stage.tabIndex).toBe(-1);
+    document.getElementById('behind')!.focus();
+    expect(stage.hasAttribute('tabindex'), 'only for the moment').toBe(false);
+    // What the caller focuses itself stays, and so does a sheet that follows.
+    (document.activeElement as HTMLElement).blur();
+    open({ trigger: null, onClose: () => document.getElementById('behind')!.focus() });
+    closeSheet();
+    expect(focusedId()).toBe('behind');
+    (document.activeElement as HTMLElement).blur();
+    open({ trigger: null, onClose: () => { open({ trigger: null, title: 'Second' }); } });
+    closeSheet();
+    expect(root()).not.toBeNull();
+    expect(focusedId()).toBe('a');
+  });
+
   it('is capped by 100dvh minus the safe areas, scrolls inside and lies above the shell but below the dialogs', () => {
     const rule = (selector: string, media = ''): Record<string, string> =>
       declarations(cascade().find((r) => r.file === '03-mobile.css' && r.selector === selector && r.media.join() === media)!);
     const cap = rule('.sheet-panel')['max-height'];
     expect(cap).toMatch(/^calc\(100dvh - \d+px/);
-    expect(cap).toContain('env(safe-area-inset-top, 0px)');
-    expect(cap).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(cap).toContain('- var(--safe-top) - var(--safe-bottom)');
     expect(rule('.sheet-body')['overflow-y']).toBe('auto');
     expect(rule('.sheet-body')['overscroll-behavior']).toBe('contain');
     const z = Number(rule('.sheet')['z-index']);

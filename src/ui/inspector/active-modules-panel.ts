@@ -220,8 +220,8 @@ function renderExternalCardHtml(
           <div class="comp-card-top-row">
             <div class="comp-card-title">${escapeHtml(roleTitle)}</div>
             <div class="comp-card-actions">
-              <button class="card-info-btn" type="button" data-card-info="${def.id}" title="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}">i</button>
-              <button class="btn btn-sm btn-danger-ghost" type="button" data-remove="${inst.instanceId}" title="${escapeHtml(t('inspector.remove'))}">✕</button>
+              <button class="card-info-btn" type="button" data-card-info="${def.id}" title="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}">i</button>
+              <button class="btn btn-sm btn-danger-ghost" type="button" data-remove="${inst.instanceId}" title="${escapeHtml(t('inspector.remove'))}" aria-label="${escapeHtml(t('inspector.remove'))}">✕</button>
             </div>
           </div>
           <div class="comp-card-meta-row">
@@ -247,8 +247,8 @@ function renderOnboardSectionHtml(obEntries: ActiveOnboardListEntry[]): string {
         ${ob.pinBadge ? `<span class="ob-active-pin">${escapeHtml(ob.pinBadge)}</span>` : ''}
       </div>
       <div class="comp-card-actions">
-        <button class="card-info-btn" type="button" data-card-info="${escapeHtml(ob.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: ob.name }))}">i</button>
-        ${ob.canDisable ? `<button class="btn btn-sm btn-danger-ghost" type="button" data-ob-disable="${escapeHtml(ob.id)}" title="${escapeHtml(t('inspector.onboardDisable'))}">✕</button>` : ''}
+        <button class="card-info-btn" type="button" data-card-info="${escapeHtml(ob.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: ob.name }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: ob.name }))}">i</button>
+        ${ob.canDisable ? `<button class="btn btn-sm btn-danger-ghost" type="button" data-ob-disable="${escapeHtml(ob.id)}" title="${escapeHtml(t('inspector.onboardDisable'))}" aria-label="${escapeHtml(t('inspector.onboardDisable'))}">✕</button>` : ''}
       </div>
     </div>`).join('');
 

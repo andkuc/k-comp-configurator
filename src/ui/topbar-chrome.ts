@@ -16,11 +16,31 @@ export function closeProjectMenu(): void {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+/** Closes the ⋯ menu; the focus goes back to its button only if it was in there (#97). */
 export function closeMobileMenu(): void {
   const menuBox = $('#topbarActions') as HTMLElement | null;
   const menuBtn = $('#btnMobileMenu') as HTMLElement | null;
-  if (menuBox) menuBox.classList.remove('open');
-  if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  const hadFocus = !!menuBox?.classList.contains('open') && menuBox.contains(document.activeElement);
+  menuBox?.classList.remove('open');
+  menuBox?.removeAttribute('tabindex');
+  menuBtn?.setAttribute('aria-expanded', 'false');
+  if (hadFocus) menuBtn?.focus({ preventScroll: true });
+}
+
+/**
+ * Opens the ⋯ menu, or closes it again. It stands before its button in the page, so the focus moves to the box itself (#97):
+ * the next Tab or swipe reaches the first entry, and no keyboard pops up as it would on the project name.
+ */
+export function toggleMobileMenu(): void {
+  const menuBox = $('#topbarActions') as HTMLElement | null;
+  if (!menuBox || menuBox.classList.contains('open')) {
+    closeMobileMenu();
+    return;
+  }
+  menuBox.classList.add('open');
+  ($('#btnMobileMenu') as HTMLElement | null)?.setAttribute('aria-expanded', 'true');
+  menuBox.tabIndex = -1;
+  menuBox.focus({ preventScroll: true });
 }
 
 export function closeHudOptions(): void {

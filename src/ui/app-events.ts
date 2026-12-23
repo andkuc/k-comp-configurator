@@ -27,7 +27,9 @@ import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
-import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, syncCarrierToggleUI } from './topbar-chrome';
+import {
+  closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, syncCarrierToggleUI, toggleMobileMenu
+} from './topbar-chrome';
 import { placementInputFor } from './workbench/placement/input';
 
 export interface AppEventDeps {
@@ -417,8 +419,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   if (menuBtn && menuBox) {
     menuBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
-      const isOpen = menuBox.classList.toggle('open');
-      menuBtn.setAttribute('aria-expanded', String(isOpen));
+      toggleMobileMenu();
     });
     menuBox.addEventListener('click', (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;

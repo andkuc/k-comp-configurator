@@ -10,6 +10,7 @@ import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
 } from './ui/chrome-prefs';
 import { bindCompactTopbar } from './ui/layout/compact-topbar';
+import { bindKeyboardLayout } from './ui/layout/keyboard';
 import { bindMobileViewPolicy, openDefaultPane } from './ui/layout/mobile-view';
 import { isMobileShell } from './ui/layout/viewport';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
@@ -45,6 +46,7 @@ import { openBlockInfoLazy, openBlocksOverviewLazy, refreshOpenBlockInfoSafe } f
 import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/circuit-bridge';
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
+import { bindTitleTips } from './ui/input/title-tips';
 import { registerWebGlProbe } from './ui/webgl-probe';
 import { bindDeviceWakeLock } from './ui/wake-lock-binding';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
@@ -177,6 +179,9 @@ async function init(): Promise<void> {
     applyI18nToDom();
     bindShareLabels();
     bindCompactTopbar();
+    // Before any workspace: a field that rises above the keyboard is measured without the bottom nav (#97).
+    bindKeyboardLayout();
+    bindTitleTips();
     // Topbar and bottom nav take their final height before the board is fitted into the rest (mobile shell).
     renderWorkspaceSwitcher();
     applyThemeToDom();

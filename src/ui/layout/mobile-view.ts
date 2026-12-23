@@ -9,7 +9,7 @@ import { appBus, type AppEventMap } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import { setMobileView } from '../dom-utils';
 import type { SizeClass } from './breakpoints';
-import { getSizeClass, isSinglePanel, matchesViewport, onSizeClassChange } from './viewport';
+import { getSizeClass, isSinglePanel, matchesViewport, onLayoutChange, onSizeClassChange } from './viewport';
 
 /**
  * A module added while Parts, Wiring or Code is showing stays out of sight: remember to fit the board view on the
@@ -49,7 +49,8 @@ export function bindMobileViewPolicy(): () => void {
     appBus.on('hardware:instanceAdded', handleInstanceAdded),
     appBus.on('preset:loaded', handlePresetLoaded),
     appBus.on('ui:showBoard', showBoard),
-    onSizeClassChange(openDefaultPane)
+    onSizeClassChange(openDefaultPane),
+    onLayoutChange(() => appBus.emit('viewport:refit'))
   ];
   return () => offs.forEach((off) => off());
 }

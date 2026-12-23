@@ -27,16 +27,16 @@
 
     <div class="topbar-controls">
       <div class="undo-group">
-        <button id="btnUndo" class="btn btn-ghost btn-icon" type="button" title="Undo (Ctrl+Z)" data-i18n-title="topbar.undoTitle" disabled>↶</button>
-        <button id="btnRedo" class="btn btn-ghost btn-icon" type="button" title="Redo (Ctrl+Y)" data-i18n-title="topbar.redoTitle" disabled>↷</button>
+        <button id="btnUndo" class="btn btn-ghost btn-icon" type="button" title="Undo (Ctrl+Z)" data-i18n-title="topbar.undoTitle" aria-label="Undo (Ctrl+Z)" data-i18n-aria="topbar.undoTitle" disabled>↶</button>
+        <button id="btnRedo" class="btn btn-ghost btn-icon" type="button" title="Redo (Ctrl+Y)" data-i18n-title="topbar.redoTitle" aria-label="Redo (Ctrl+Y)" data-i18n-aria="topbar.redoTitle" disabled>↷</button>
       </div>
 
-      <select id="presetSelect" class="select-ctrl" title="Load a lab preset" data-i18n-title="topbar.loadPresetTitle">
+      <select id="presetSelect" class="select-ctrl" title="Load a lab preset" data-i18n-title="topbar.loadPresetTitle" aria-label="Load a lab preset" data-i18n-aria="topbar.loadPresetTitle">
         <option value="" data-i18n="topbar.loadPreset">Load Preset…</option>
       </select>
 
       <span class="topbar-sep" aria-hidden="true"></span>
-      <div id="topbarActions" class="topbar-actions">
+      <div id="topbarActions" class="topbar-actions" role="group" aria-label="More actions" data-i18n-aria="topbar.moreActions">
         <div id="topbarNameSlot" class="mobile-name-slot"><span class="pm-group-lbl" aria-hidden="true" data-i18n="topbar.projectAria">Project name</span></div>
         <div class="project-menu-wrap">
           <button id="btnProjectMenu" class="btn btn-ghost project-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Save, load, share, export or reset project" data-i18n-title="topbar.projectMenuTitle">
@@ -77,11 +77,12 @@
 
   <div id="workspaceBanner" class="mobile-banner hidden" role="status"></div>
 
-  <section id="workspaceStage" class="workspace-stage hidden" aria-live="polite"></section>
+  <!-- Device, Shield, Program: one of the two main regions is hidden. No live region: a monitor or a canvas changes all the time. -->
+  <section id="workspaceStage" class="workspace-stage hidden" role="main"></section>
 
   <main class="workspace" id="workspace">
     <!-- LEFT SIDEBAR: EXTERNAL COMPONENTS -->
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Parts" data-i18n-aria="mobile.parts">
       <div class="catalog-section">
         <div id="catalogSourceSwitch" class="catalog-source-switch hidden" role="tablist" aria-label="Catalog source">
           <button type="button" class="cat-src-btn active" data-cat-src="modules" role="tab" aria-selected="true" data-i18n="circuit.srcModules">Modules</button>
@@ -233,6 +234,7 @@
                 <span class="sp-key" data-i18n="help.kDragSel">Drag</span><span data-i18n="help.vDragSel">Moves what is selected, otherwise the view</span>
                 <span class="sp-key" data-i18n="help.kPinch">Two fingers</span><span data-i18n="help.vPinch">Zoom and move the view; stops a drag</span>
                 <span class="sp-key" data-i18n="help.kTapTwice">Double-tap</span><span data-i18n="help.vTapTwice">On the empty canvas: fit the view</span>
+                <span class="sp-key" data-i18n="help.kHoldButton">Hold a button</span><span data-i18n="help.vHoldButton">Shows what it does; tap a badge for its details</span>
               </div>
             </div>
             <div class="sp-title" data-i18n="help.title">Controls &amp; Shortcuts</div>
@@ -253,16 +255,16 @@
           </div>
 
           <div class="zoom-hud">
-            <button id="btnZoomOut" class="zoom-btn" type="button" title="Zoom out" data-i18n-title="hud.zoomOut">−</button>
+            <button id="btnZoomOut" class="zoom-btn" type="button" title="Zoom out" data-i18n-title="hud.zoomOut" aria-label="Zoom out" data-i18n-aria="hud.zoomOut">−</button>
             <button id="btnZoomPct" class="zoom-pct" type="button" title="Reset zoom (100%)" data-i18n-title="hud.zoomReset">100%</button>
-            <button id="btnZoomIn" class="zoom-btn" type="button" title="Zoom in" data-i18n-title="hud.zoomIn">+</button>
+            <button id="btnZoomIn" class="zoom-btn" type="button" title="Zoom in" data-i18n-title="hud.zoomIn" aria-label="Zoom in" data-i18n-aria="hud.zoomIn">+</button>
             <span class="zoom-sep"></span>
             <button id="btnCarrierToggle" class="zoom-btn-text carrier-toggle-btn hidden" type="button" aria-pressed="true" title="Toggle centered breadboard mounting for this board" data-i18n-title="hud.carrierTitle">⊞ Breadboard</button>
             <button id="btnZoomBoard" class="zoom-btn-text" type="button" title="Zoom closely into K-Comp V2 pin headers" data-i18n="hud.board" data-i18n-title="hud.boardTitle">Board</button>
             <button id="btnZoomFit" class="zoom-btn-text" type="button" title="Fit board and all components" data-i18n="hud.fit" data-i18n-title="hud.fitTitle">Fit</button>
             <span class="zoom-sep"></span>
-            <button id="btnHudOptions" class="zoom-btn hud-opt-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Routing, grid &amp; layout options" data-i18n-title="hud.optionsBtnTitle">⚙<span id="hudOptDot" class="hud-opt-dot hidden" aria-hidden="true"></span></button>
-            <button id="btnShortcutsHelp" class="zoom-btn hud-help-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Keyboard shortcuts &amp; mouse gestures" data-i18n-title="help.btnTitle">?</button>
+            <button id="btnHudOptions" class="zoom-btn hud-opt-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Routing, grid &amp; layout options" data-i18n-title="hud.optionsBtnTitle" aria-label="Routing, grid &amp; layout options" data-i18n-aria="hud.optionsBtnTitle">⚙<span id="hudOptDot" class="hud-opt-dot hidden" aria-hidden="true"></span></button>
+            <button id="btnShortcutsHelp" class="zoom-btn hud-help-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Keyboard shortcuts &amp; mouse gestures" data-i18n-title="help.btnTitle" aria-label="Keyboard shortcuts &amp; mouse gestures" data-i18n-aria="help.btnTitle">?</button>
           </div>
         </div>
 
@@ -289,7 +291,7 @@
     </div>
 
     <!-- RIGHT INSPECTOR: WIRING + CODE (.INO) (RESIZABLE) -->
-    <aside class="inspector">
+    <aside class="inspector" aria-label="Wiring and code" data-i18n-aria="inspector.regionAria">
       <div class="inspector-tabs">
         <button class="itab active" data-tab="tabPins"><span data-i18n="inspector.tabWiring">Wiring</span><span id="wiringTabBadge" class="itab-badge hidden">0</span></button>
         <button class="itab" data-tab="tabCode"><span data-i18n="inspector.tabCode">Code (.ino)</span></button>
@@ -332,7 +334,8 @@
   <!-- BOTTOM NAV (< 1024px): sections of the active workspace, rendered by src/workspaces/mobile-nav.ts -->
   <nav class="mobile-nav" id="mobileNav" aria-label="Workspace sections" data-i18n-aria="mobile.aria"></nav>
 
-  <div id="statusToast" class="status-toast hidden"></div>
+  <!-- The live region is always there; one that appears together with its text is often not read out -->
+  <div class="toast-region" role="status"><div id="statusToast" class="status-toast hidden"></div></div>
 
   <!-- PROGRAMMING TECHNIQUE KURZINFO & OVERVIEW MODAL -->
   <div id="blockInfoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="blockModalTitle">

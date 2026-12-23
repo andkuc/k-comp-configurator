@@ -5,7 +5,7 @@
 import { escapeHtml } from '../../../core/html';
 import { formatGridButtonSummary, formatShieldLength } from '../../../core/shield';
 import { closeSheet, openSheet, type SheetHandle } from '../../../ui/layout/sheet';
-import { isMobileShell, isSinglePanel } from '../../../ui/layout/viewport';
+import { isKeyboardOpen, isMobileShell, isSinglePanel } from '../../../ui/layout/viewport';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import { getShieldToolDef } from './tool-registry';
@@ -187,13 +187,15 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
   const onCanvasResize = (): void => {
     const next = canvasSize();
     if (!next || !isMobileShell() || (size?.w === next.w && size.h === next.h)) return;
+    // #97: the bottom nav makes room while the keyboard is open. The canvas is as before when it closes, so nothing moves.
+    if (size?.w === next.w && isKeyboardOpen()) return;
     const vp = store.viewport;
     const untouched = fitted && vp.panXUm === fitted.panXUm && vp.panYUm === fitted.panYUm && vp.pxPerMm === fitted.pxPerMm;
     if (untouched || !size) {
       fit();
       return;
     }
-    // Turned device, opened pane, on-screen keyboard: what was in the middle stays there
+    // Turned device, opened pane: what was in the middle stays there
     vp.panXUm += ((size.w - next.w) / 2 / vp.pxPerMm) * 1000;
     vp.panYUm += ((size.h - next.h) / 2 / vp.pxPerMm) * 1000;
     size = next;

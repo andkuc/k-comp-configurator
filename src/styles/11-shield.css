@@ -1562,6 +1562,11 @@ html[data-theme="light"] .shield-explode-wrap input[type="range"] {
   border-color: var(--accent);
   color: var(--accent);
 }
+/* #97: raised above the on-screen keyboard (cli-keyboard.ts), over the canvas and its touch overlay */
+[data-shield-cli-slot].is-lifted {
+  position: relative;
+  z-index: 8;
+}
 html[data-theme="light"] .shield-cli-bar {
   background: #f8fafc;
 }

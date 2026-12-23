@@ -62,6 +62,13 @@ export function getViewportWidth(): number {
 
 /** Browser bars and rounding move the visible area by a few pixels; an on-screen keyboard takes far more (px). */
 const MIN_COVERED_PX = 60;
+
+/** The on-screen keyboard is open (#97). Counts the page zoom out, so a zoomed page is no keyboard. False without `visualViewport`. */
+export function isKeyboardOpen(): boolean {
+  const vv = typeof window === 'undefined' ? null : window.visualViewport;
+  return !!vv && window.innerHeight - vv.height * vv.scale >= MIN_COVERED_PX;
+}
+
 /** Above this page zoom the visible area is small because of the zoom, not because of a keyboard. */
 const MAX_UNZOOMED_SCALE = 1.02;
 
@@ -74,6 +81,18 @@ export function getCoveredHeightBelow(bottom: number): number {
   if (!vv || vv.scale > MAX_UNZOOMED_SCALE) return 0;
   if (window.innerHeight - vv.offsetTop - vv.height < MIN_COVERED_PX) return 0;
   return Math.max(0, Math.ceil(bottom - (vv.offsetTop + vv.height)));
+}
+
+/** Height of the on-screen keyboard over the lower end of the page (px); 0 without one. */
+export function getKeyboardHeight(): number {
+  return typeof window === 'undefined' ? 0 : getCoveredHeightBelow(window.innerHeight);
+}
+
+/** The part of the page that is on the screen, above the keyboard (client px), for something placed next to a finger. */
+export function getVisibleArea(): { top: number; bottom: number; width: number } {
+  const vv = typeof window === 'undefined' ? null : window.visualViewport;
+  const top = vv?.offsetTop ?? 0;
+  return { top, bottom: top + (vv?.height ?? window.innerHeight), width: getViewportWidth() };
 }
 
 /** Calls `listener` when the visible part of the page changes: keyboard, page zoom, panning. Returns the unsubscribe function. */
@@ -123,4 +142,23 @@ export function onSizeClassChange(listener: (size: SizeClass, previous: SizeClas
   };
   const offs = [onViewportChange('compact', check), onViewportChange('mobileShell', check)];
   return () => offs.forEach((off) => off());
+}
+
+/**
+ * Calls `listener` when the canvas has to be fitted anew (#97, MF-18): the size class changed or the device was turned.
+ * An orientation that flips at the same width is only a window (or a keyboard) that takes height, not a turned device.
+ */
+export function onLayoutChange(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const read = () => ({ width: window.innerWidth, portrait: window.innerHeight >= window.innerWidth, size: getSizeClass() });
+  let last = read();
+  // One event for every step, so the width before the turn is always the real one.
+  const onResize = (): void => {
+    const now = read();
+    const changed = now.size !== last.size || (now.portrait !== last.portrait && now.width !== last.width);
+    last = now;
+    if (changed) listener();
+  };
+  window.addEventListener('resize', onResize);
+  return () => window.removeEventListener('resize', onResize);
 }

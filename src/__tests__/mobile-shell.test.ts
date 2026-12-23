@@ -134,7 +134,7 @@ describe('#95 touch without hover', () => {
       return shown;
     };
     expect([open(true), open(false)]).toEqual([true, false]);
-    expect(document.querySelectorAll('#touchHelp .sp-key')).toHaveLength(6);
+    expect(document.querySelectorAll('#touchHelp .sp-key')).toHaveLength(7);
   });
 
   it('a list entry lights up its hardware under mouse and pen; a finger leaves nothing lit', () => {
@@ -351,6 +351,71 @@ describe('#91 narrow topbar (compact, < 600 px): the project name moves into the
     expect(menu.classList.contains('open')).toBe(true);
     document.getElementById('btnOpenAbout')!.click();
     expect(menu.classList.contains('open')).toBe(false);
+  });
+});
+
+describe('#97 names, landmarks and focus of the shell', () => {
+  beforeEach(startShell);
+  const menu = (): HTMLElement => document.getElementById('topbarActions')!;
+  const dots = (): HTMLElement => document.getElementById('btnMobileMenu')!;
+
+  it('shows screen readers one named main region, whichever workspace is open', async () => {
+    const mains = (): HTMLElement[] =>
+      Array.from(document.querySelectorAll<HTMLElement>('main, [role="main"]')).filter((el) => !el.classList.contains('hidden'));
+    const names = new Set<string>();
+    for (const ws of WORKSPACES) {
+      await activateWorkspace(ws.id);
+      expect(mains(), ws.id).toHaveLength(1);
+      names.add(mains()[0].getAttribute('aria-label')!);
+    }
+    expect(names.size).toBe(WORKSPACES.length);
+    for (const el of document.querySelectorAll('aside, nav')) expect(el.getAttribute('aria-label'), el.className).toBeTruthy();
+  }, LAZY_LOAD_MS);
+
+  it('reads out toasts, but not every change of a stage', () => {
+    const live = Array.from(document.querySelectorAll('[aria-live], [role="status"], [role="alert"]'));
+    expect(live).toContain(document.getElementById('statusToast')!.parentElement);
+    expect(live).not.toContain(stage());
+    expect(stage().hasAttribute('aria-live')).toBe(false);
+  });
+
+  it('names every button whose text is only a sign, in the language of the page', async () => {
+    const unnamed = (): string[] =>
+      Array.from(document.querySelectorAll<HTMLElement>('.topbar button, .zoom-hud button, #mobileNav button'))
+        .filter((b) => !/[\p{L}\d]{2}/u.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))
+        .map((b) => b.id || b.className);
+    expect(unnamed()).toEqual([]);
+    const undo = document.getElementById('btnUndo')!;
+    await setLocaleAsync('en');
+    const en = undo.getAttribute('aria-label');
+    await setLocaleAsync('de');
+    expect(undo.getAttribute('aria-label')).not.toBe(en);
+    expect(undo.getAttribute('aria-label')).toBe(undo.title);
+    await setLocaleAsync('en');
+  });
+
+  it('says that there are warnings, not only with a dot', () => {
+    const dot = document.getElementById('mnavWarnDot')!;
+    expect([dot.getAttribute('role'), dot.getAttribute('aria-label')]).toEqual(['img', expect.stringMatching(/\w/)]);
+    expect(dot.classList.contains('hidden')).toBe(true);
+  });
+
+  it('moves the focus into the ⋯ menu and back to its button, but not away from anything else (MF-20)', () => {
+    dots().click();
+    expect([menu().classList.contains('open'), dots().getAttribute('aria-expanded')]).toEqual([true, 'true']);
+    expect(document.activeElement).toBe(menu());
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect([menu().classList.contains('open'), dots().getAttribute('aria-expanded')]).toEqual([false, 'false']);
+    expect(document.activeElement).toBe(dots());
+    expect(menu().hasAttribute('tabindex')).toBe(false);
+    dots().click();
+    dots().click();
+    expect(menu().classList.contains('open')).toBe(false);
+    dots().click();
+    navBtn('parts').focus();
+    document.body.click();
+    expect(menu().classList.contains('open')).toBe(false);
+    expect(document.activeElement).toBe(navBtn('parts'));
   });
 });
 
@@ -574,8 +639,7 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
   it('derives --popover-max-h from 100dvh, the topbar and nav heights and both safe areas, in the phone layout only', () => {
     const root = phoneRule('03-mobile.css', ':root');
     expect(root['--popover-max-h']).toMatch(/^calc\(100dvh - var\(--topbar-h\) - var\(--mobile-nav-h\) - \d+px/);
-    expect(root['--popover-max-h']).toContain('env(safe-area-inset-top, 0px)');
-    expect(root['--popover-max-h']).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(root['--popover-max-h']).toContain('- var(--safe-top) - var(--safe-bottom)');
     expect(phoneRule('03-mobile.css', '.topbar').height).toBe('var(--topbar-h)');
     const definitions = cascade().filter((r) => POPOVER_VARS.some((v) => v in declarations(r)));
     const SHORT_MEDIA = '@media (max-width: 1023px) and (max-height: 500px)';

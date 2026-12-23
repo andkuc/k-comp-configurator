@@ -62,6 +62,9 @@ export function renderShieldCommandBarHtml(params: {
           class="shield-cli-input"
           data-shield-cli-input
           autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          enterkeyhint="go"
           spellcheck="false"
           placeholder="${escapeHtml(t('shield.cliPlaceholder'))}"
           aria-label="${escapeHtml(t('shield.cliLabel'))}"

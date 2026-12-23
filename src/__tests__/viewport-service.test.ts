@@ -20,6 +20,7 @@ import {
   isMobileShell,
   isPinLegendCompactViewport,
   matchesViewport,
+  onLayoutChange,
   onSizeClassChange,
   onViewportChange,
   usesTouchSizes
@@ -142,6 +143,30 @@ describe('#88 viewport service with matchMedia', () => {
     expect(before).toEqual(['compact', 'medium', 'compact', 'expanded']);
     off();
     expect(mm.listenerCount()).toBe(0);
+  });
+
+  it('reports a new layout for a turned device or a new size class, once each, but not for a lower window (#97)', () => {
+    const mm = installMatchMedia({ width: 390, height: 844, finePointer: false });
+    const turn = (width: number, height: number): void => {
+      setInnerWidth(width);
+      vi.stubGlobal('innerHeight', height);
+      mm.set({ width, height });
+      window.dispatchEvent(new Event('resize'));
+    };
+    turn(390, 844);
+    const seen = vi.fn();
+    const off = onLayoutChange(seen);
+    turn(844, 390); // phone: new size class and new orientation
+    expect(seen).toHaveBeenCalledTimes(1);
+    turn(820, 390);
+    expect(seen, 'same class, same orientation').toHaveBeenCalledTimes(1);
+    turn(820, 1000);
+    expect(seen, 'only the height changed').toHaveBeenCalledTimes(1);
+    turn(1000, 820); // tablet: turned within one size class
+    expect(seen).toHaveBeenCalledTimes(2);
+    off();
+    turn(390, 844);
+    expect(seen).toHaveBeenCalledTimes(2);
   });
 
   it('follows a pointer change separately from the width', () => {

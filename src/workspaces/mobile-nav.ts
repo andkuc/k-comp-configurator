@@ -47,7 +47,9 @@ export function chooseSection(ws: WorkspaceDescriptor, sectionId: string): boole
 }
 
 function indicatorHtml(kind: WorkspaceSection['indicator']): string {
-  if (kind === 'warning') return '<span id="mnavWarnDot" class="mnav-warn-dot hidden"></span>';
+  if (kind === 'warning') {
+    return `<span id="mnavWarnDot" class="mnav-warn-dot hidden" role="img" aria-label="${escapeHtml(t('mobile.hasWarnings'))}"></span>`;
+  }
   if (kind === 'count') return '<span id="mnavCountBadge" class="mnav-badge hidden">0</span>';
   return '';
 }

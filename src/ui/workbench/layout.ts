@@ -4,7 +4,7 @@
 import { SVG_NS, BASE_VB, GRID_SNAP } from '../../core/constants';
 import { state } from '../../core/state';
 import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
-import { usesTouchSizes } from '../layout/viewport';
+import { isMobileShell, usesTouchSizes } from '../layout/viewport';
 import { readHitScale, syncHitSizes } from './hit-size';
 import { getCompDef } from '../../core/hardware';
 import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
@@ -232,15 +232,33 @@ export function computeLayoutBounds() {
   return { x: minX, y: minY, w, h };
 }
 
+/** The view right after a fit (or at the start). As long as `state.vb` is still this one, nobody has moved the canvas. */
+let lastFit = { board: false, vb: { ...BASE_VB } };
+
 export function resetViewFit() {
   state.vb = computeLayoutBounds();
+  lastFit = { board: false, vb: { ...state.vb } };
   applyViewBox();
 }
 
 export function zoomToBoard() {
   const g = getBoardGeometry();
   state.vb = { x: Math.round(g.left - 32), y: Math.round(g.top - 18), w: Math.round(g.width + 64), h: Math.round(g.height + 36) };
+  lastFit = { board: true, vb: { ...state.vb } };
   applyViewBox();
+}
+
+/**
+ * After a rotation or a new size class (#97, MF-18): an untouched view is fitted like a fresh start in the new layout, so
+ * an empty board fills a phone and shows its surroundings on the desktop. A view moved by hand keeps its middle, because
+ * the SVG centres its view box; so does "Board" with modules around it.
+ */
+export function refitView(): void {
+  const { x, y, w, h } = lastFit.vb;
+  if (x !== state.vb.x || y !== state.vb.y || w !== state.vb.w || h !== state.vb.h) return;
+  const empty = !state.active.length && !state.circuit?.parts.length;
+  if (empty && isMobileShell()) zoomToBoard();
+  else if (empty || !lastFit.board) resetViewFit();
 }
 
 export function panToComponent(instanceId: string): void {

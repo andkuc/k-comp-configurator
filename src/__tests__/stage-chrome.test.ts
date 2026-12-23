@@ -175,7 +175,7 @@ describe('#92 stage chrome CSS', () => {
     expect(valueAt(root, 'flex-direction', 599)).toBe('column');
     for (const w of [600, 844, 1023]) {
       expect([valueAt(root, 'flex-direction', w), valueAt(root, 'justify-content', w), valueAt(root, 'align-items', w)]).toEqual(['row', 'flex-end', 'stretch']);
-      expect(valueAt(panel, 'width', w)).toBe('min(400px, calc(100% - 56px))');
+      expect(valueAt(panel, 'width', w)).toBe('calc(min(400px, 100% - 56px) + var(--safe-right))');
       expect(valueAt(panel, 'max-height', w)).toBe('none');
     }
   });
@@ -211,7 +211,7 @@ describe('#92 short mode (phone in landscape, ≤ 500 px high and < 1024 px wide
   });
 
   it('places every child of <body> that takes part in the layout', () => {
-    const FLOATING = /(?:^|\s)(?:modal|status-toast)(?:\s|$)/;
+    const FLOATING = /(?:^|\s)(?:modal|toast-region)(?:\s|$)/;
     const inFlow = Array.from(document.body.children).filter((el) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(el.tagName) && !FLOATING.test(el.className));
     expect(inFlow.length).toBeGreaterThanOrEqual(6);
     for (const el of inFlow) {

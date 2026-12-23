@@ -111,7 +111,7 @@ export function buildPatternConfigEditorHtml(
   return `
     <div class="cb-editor-head">
       <span>${spec.icon} <strong>${escapeHtml(t(`cb.${spec.id}.name`))}</strong></span>
-      <button type="button" class="cb-editor-close" id="btnCloseCbEditor" title="${escapeHtml(t('modal.close'))}">✕</button>
+      <button type="button" class="cb-editor-close" id="btnCloseCbEditor" title="${escapeHtml(t('modal.close'))}" aria-label="${escapeHtml(t('modal.close'))}">✕</button>
     </div>
     <div class="cb-editor-body">${parts.join('')}</div>`;
 }
@@ -154,7 +154,7 @@ export function renderCodeBlocksUI(): void {
         const isEditing = state.editingBlockId === blk.blockId;
         const cfgBtn =
           spec.configSchema.length > 0
-            ? `<button type="button" class="cb-chip-btn ${isEditing ? 'is-active' : ''}" data-cb-edit="${blk.blockId}" title="${escapeHtml(t('cb.editTitle'))}">⚙</button>`
+            ? `<button type="button" class="cb-chip-btn ${isEditing ? 'is-active' : ''}" data-cb-edit="${blk.blockId}" title="${escapeHtml(t('cb.editTitle'))}" aria-label="${escapeHtml(t('cb.editTitle'))}">⚙</button>`
             : '';
         return `
           <div class="cb-chip ${warnText ? 'has-warn' : ''} ${isEditing ? 'is-editing' : ''}"
@@ -164,9 +164,9 @@ export function renderCodeBlocksUI(): void {
             <span class="cb-chip-ico">${spec.icon}</span>
             <span class="cb-chip-lbl">${escapeHtml(t(`cb.${spec.id}.short`))}${sum ? ` <span class="cb-chip-meta">${escapeHtml(sum)}</span>` : ''}</span>
             ${warnText ? `<span class="cb-chip-warn" aria-label="Warning">!</span>` : ''}
-            <button type="button" class="cb-chip-btn cb-chip-info" data-cb-info="${spec.id}" title="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}">i</button>
+            <button type="button" class="cb-chip-btn cb-chip-info" data-cb-info="${spec.id}" title="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}" aria-label="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}">i</button>
             ${cfgBtn}
-            <button type="button" class="cb-chip-btn cb-chip-del" data-cb-del="${blk.blockId}" title="${escapeHtml(t('inspector.remove'))}">✕</button>
+            <button type="button" class="cb-chip-btn cb-chip-del" data-cb-del="${blk.blockId}" title="${escapeHtml(t('inspector.remove'))}" aria-label="${escapeHtml(t('inspector.remove'))}">✕</button>
           </div>`;
       })
       .join('');

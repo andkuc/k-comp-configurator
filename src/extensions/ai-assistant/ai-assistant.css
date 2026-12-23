@@ -92,10 +92,11 @@
 /* Global right-hand Side-Drawer */
 .ai-drawer {
   position: fixed;
-  top: 46px;
+  top: calc(46px + var(--safe-top));
   right: 0;
-  bottom: 0;
+  bottom: var(--keyboard-h, 0px);
   width: min(440px, 96vw);
+  padding: 0 var(--safe-right) var(--safe-bottom) 0;
   z-index: 920;
   background: var(--surface);
   border-left: 1px solid var(--border-hi);

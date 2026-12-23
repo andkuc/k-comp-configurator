@@ -23,7 +23,7 @@ export interface ShieldSheetDeps {
   openCommandLine(): void;
 }
 
-const HELP_ROWS = ['Tap', 'TapAgain', 'Hold', 'DragSel', 'Pinch', 'TapTwice'];
+const HELP_ROWS = ['Tap', 'TapAgain', 'Hold', 'DragSel', 'Pinch', 'TapTwice', 'HoldButton'];
 
 function viewControlsHtml({ chrome, t }: ShieldSheetDeps): string {
   const { store } = chrome;

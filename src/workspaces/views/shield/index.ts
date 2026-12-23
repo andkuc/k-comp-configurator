@@ -14,6 +14,7 @@ import {
   type ShieldChromeHost
 } from './chrome-events';
 import { createShieldCliHost } from './cli-host';
+import { createCliKeyboard } from './cli-keyboard';
 import { createShieldCommandBarController } from './command-bar';
 import { runShieldExportAction, type ShieldExportAction } from './export-panel';
 import { bindShieldGridDialogEvents, renderShieldGridDialogHtml } from './grid-dialog';
@@ -81,6 +82,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     }
   });
 
+  const cliKeyboard = createCliKeyboard(() => host?.querySelector<HTMLElement>('[data-shield-cli-slot]') ?? null);
   const viewer3dHost = createShield3DHost(store, {
     getSlot: () => slot3d,
     getContext: () => context,
@@ -350,7 +352,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         <div class="shield-mobile-slot" data-shield-mobile-slot></div>
         <div class="shield-body ${store.bomPanelOpen ? '' : 'is-bom-collapsed'}">
           <div class="shield-rail-slot" data-shield-rail-slot></div>
-          <aside class="shield-palette ${store.bomPanelOpen ? '' : 'hidden'}">${renderShieldPaletteHtml(store, t)}</aside>
+          <aside class="shield-palette ${store.bomPanelOpen ? '' : 'hidden'}" aria-label="${t('mobile.parts')}">${renderShieldPaletteHtml(store, t)}</aside>
           <div class="shield-canvas-wrap">
             <div class="shield-hud-layer" data-shield-hud-slot></div>
             <canvas class="shield-canvas" aria-label="Shield PCB Canvas"></canvas>
@@ -360,7 +362,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
             <div data-shield-status-slot></div>
             <div class="shield-touch-slot" data-shield-touch-slot></div>
           </div>
-          <aside class="shield-inspector">${renderShieldInspectorHtml(store, t, derived, caps)}</aside>
+          <aside class="shield-inspector" aria-label="${escapeHtml(t('shield.inspectorTitle'))}">${renderShieldInspectorHtml(store, t, derived, caps)}</aside>
         </div>
       </div>`;
 
@@ -400,6 +402,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       window.addEventListener('keyup', interaction.onKeyUp);
       window.addEventListener('blur', interaction.onWindowBlur);
       window.addEventListener('blur', touchUi.reset);
+      cliKeyboard.bind();
       renderFull(ctx.getDerived(), true);
     },
     unmount(): void {
@@ -407,6 +410,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       window.removeEventListener('keyup', interaction.onKeyUp);
       window.removeEventListener('blur', interaction.onWindowBlur);
       window.removeEventListener('blur', touchUi.reset);
+      cliKeyboard.unmount();
       if (resizeObs) {
         resizeObs.disconnect();
         resizeObs = null;

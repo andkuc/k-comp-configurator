@@ -25,6 +25,8 @@
   justify-content: flex-end;
   align-items: center;
   background: rgba(2, 6, 23, 0.6);
+  /* #97: the on-screen keyboard covers the lower end of the page (ui/layout/keyboard.ts) */
+  padding-bottom: var(--keyboard-h, 0px);
 }
 
 .sheet-panel {
@@ -32,8 +34,8 @@
   flex-direction: column;
   width: 100%;
   max-width: 560px;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom) - var(--keyboard-h, 0px));
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--surface);
   border-top: 1px solid var(--border-hi);
   border-radius: 14px 14px 0 0;
@@ -139,10 +141,10 @@
   }
 
   .sheet-panel {
-    width: min(400px, calc(100% - 56px));
+    width: calc(min(400px, 100% - 56px) + var(--safe-right));
     max-width: none;
     max-height: none;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
     border-top: none;
     border-left: 1px solid var(--border-hi);
     border-radius: 14px 0 0 14px;
@@ -164,11 +166,11 @@
   /* #84: shell metrics shared by the compact topbar and the ⋯ / help popovers */
   :root {
     --topbar-h: 48px;
-    /* Bottom nav (.mobile-nav) at the default UI font scale, without its safe-area padding. At the 1.3 maximum
+    /* Bottom nav (.mobile-nav) at the default UI font scale. At the 1.3 maximum
        it grows by about 5 px, which the popover padding absorbs. */
     --mobile-nav-h: 57px;
     /* Height for a popover between the topbar and the bottom nav, 8 px clear of both, inside the safe areas */
-    --popover-max-h: calc(100dvh - var(--topbar-h) - var(--mobile-nav-h) - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --popover-max-h: calc(100dvh - var(--topbar-h) - var(--mobile-nav-h) - 16px - var(--safe-top) - var(--safe-bottom));
   }
 
   /* Compact single-row mobile header */
@@ -402,7 +404,7 @@
     grid-auto-columns: 1fr;
     background: var(--surface);
     border-top: 1px solid var(--border-hi);
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    padding: 4px;
     flex-shrink: 0;
     z-index: 45;
   }
@@ -432,11 +434,6 @@
 
   .mnav-btn[aria-disabled] {
     opacity: 0.45;
-  }
-
-  /* A workspace without sections has no nav; the stage then ends above the home indicator by itself */
-  body:has(> .mobile-nav.hidden) {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .mnav-icon {
@@ -475,19 +472,27 @@
   /* Toast sits cleanly right above bottom nav. `left: 50%` alone would squeeze a long message into half the screen. */
   .status-toast {
     width: max-content;
-    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(66px + max(var(--safe-bottom), var(--keyboard-h, 0px)));
     font-size: var(--fs-md);
     padding: 7px 14px;
   }
 
   /* Full-width dialog frame on phones. Stays after 02, whose .print-modal-card size it overrides. */
   .modal {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     padding: 10px;
   }
 
+  /* 100% is what the safe areas and the keyboard leave; some cards ask for a share of the whole screen (vw) */
   .modal-card {
     width: 100%;
-    max-height: 90dvh;
+    max-width: 100%;
+    max-height: min(90dvh, 100%);
+  }
+
+  /* #97 (MF-22): the keyboard covers the lower end of the page, so the nav gives its height to the field above it */
+  body.is-keyboard-open .mobile-nav {
+    display: none;
   }
 }
 
@@ -563,17 +568,12 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(0, 1fr);
-    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0;
   }
 
   .topbar {
     grid-area: 1 / 1 / 2 / -1;
     min-height: 0;
-    padding-left: calc(8px + env(safe-area-inset-left, 0px));
-  }
-
-  .topbar.is-narrow {
-    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    padding-left: 8px;
   }
 
   .cors-banner {
@@ -595,11 +595,15 @@
     grid-auto-flow: row;
     grid-auto-columns: auto;
     grid-auto-rows: minmax(min-content, 1fr);
-    width: calc(68px + env(safe-area-inset-left, 0px));
+    width: 68px;
     overflow-y: auto;
-    padding: 4px 4px 4px calc(4px + env(safe-area-inset-left, 0px));
     border-top: none;
     border-right: 1px solid var(--border-hi);
+  }
+
+  /* A rail at the side is not in the way of the keyboard */
+  body.is-keyboard-open .mobile-nav {
+    display: grid;
   }
 
   .mnav-btn {
@@ -614,7 +618,7 @@
   }
 
   .status-toast {
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(10px + max(var(--safe-bottom), var(--keyboard-h, 0px)));
   }
 }
 

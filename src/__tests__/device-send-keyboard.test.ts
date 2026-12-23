@@ -9,32 +9,12 @@ import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../
 import { createSendBarKeyboard } from '../workspaces/views/device/device-send-keyboard';
 import { element, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { type FakeVisualViewport, WINDOW_H, installVisualViewport } from './helpers/visual-viewport';
 
-const WINDOW_H = 800;
-class FakeVisualViewport extends EventTarget {
-  offsetTop = 0;
-  height = WINDOW_H;
-  scale = 1;
-  listeners = 0;
-  override addEventListener(...args: Parameters<EventTarget['addEventListener']>): void {
-    this.listeners++;
-    super.addEventListener(...args);
-  }
-  override removeEventListener(...args: Parameters<EventTarget['removeEventListener']>): void {
-    this.listeners--;
-    super.removeEventListener(...args);
-  }
-  change(next: Partial<Pick<FakeVisualViewport, 'offsetTop' | 'height' | 'scale'>>): void {
-    Object.assign(this, next);
-    this.dispatchEvent(new Event('resize'));
-  }
-}
 let vv: FakeVisualViewport;
 
 beforeEach(() => {
-  vv = new FakeVisualViewport();
-  vi.stubGlobal('visualViewport', vv);
-  vi.stubGlobal('innerHeight', WINDOW_H);
+  vv = installVisualViewport();
 });
 afterEach(() => {
   vi.unstubAllGlobals();

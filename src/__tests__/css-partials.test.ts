@@ -25,7 +25,7 @@ describe('#90 CSS partials', () => {
         '|\\.topbar-controls (?:\\.select-ctrl|#presetSelect)|\\.topbar-actions(?:\\.open)?(?: > \\*| \\.btn)?' +
         '|\\.topbar\\.is-narrow(?: \\.(?:brand|brand-badge|topbar-controls|mobile-[\\w-]+))?' +
         '|(?:\\.topbar-actions )?\\.mobile-[\\w-]+(?: input)?|\\.mnav-[\\w-]+(?:\\[aria-(?:current|disabled)\\])?' +
-        '|body:has\\(> \\.mobile-nav\\.hidden\\)|\\.sheet(?:-[\\w-]+)?(?:\\[aria-current\\])?' +
+        '|body\\.is-keyboard-open \\.mobile-nav|\\.sheet(?:-[\\w-]+)?(?:\\[aria-current\\])?' +
         '|\\.cors-banner|\\.workspace(?:-stage)?|\\.sidebar(?:-resizer)?|\\.stage-area|\\.inspector(?:-resizer|-tabs)?' +
         '|body\\[data-mobile-view="\\w+"\\] (?:\\.sidebar|\\.stage-area|\\.inspector|#tabPins|#tabCode)' +
         '|\\.status-toast|\\.modal(?:-card)?)$'

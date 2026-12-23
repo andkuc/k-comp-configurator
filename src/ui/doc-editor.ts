@@ -21,7 +21,7 @@ const ROOT_ID = 'kcompDocEditorOverlay';
 const SUPPORTED_LOCALES = ['en', 'de', 'sq'] as const;
 
 const EDITOR_CSS = `
-#${ROOT_ID}{position:fixed;inset:0;z-index:2000;background:rgba(2,6,23,.82);backdrop-filter:blur(4px);display:flex;align-items:stretch;justify-content:center;padding:16px}
+#${ROOT_ID}{position:fixed;inset:0;z-index:2000;background:rgba(2,6,23,.82);backdrop-filter:blur(4px);display:flex;align-items:stretch;justify-content:center;padding:16px;border:0 solid transparent;border-width:var(--safe-top) var(--safe-right) max(var(--safe-bottom),var(--keyboard-h,0px)) var(--safe-left)}
 #${ROOT_ID}.hidden{display:none}
 .de-shell{background:var(--bg-panel,#0f172a);color:var(--text,#e2e8f0);border:1px solid var(--border,#334155);border-radius:12px;width:100%;max-width:1480px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .de-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border,#334155);background:var(--bg-elevated,#111c33)}

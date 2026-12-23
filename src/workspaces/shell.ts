@@ -269,6 +269,7 @@ export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
   hwMain.classList.toggle('hidden', !isHardware);
   stage.classList.toggle('hidden', isHardware);
   document.body.setAttribute('data-workspace', activeWorkspaceId);
+  (isHardware ? hwMain : stage).setAttribute('aria-label', t(activeDescriptor().labelKey));
 
   if (isHardware) {
     unmountCurrentModule();
@@ -284,7 +285,7 @@ export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
   // Both cards replace the stage content, so the previous view has to go properly first.
   unmountCurrentModule();
   if (mod) {
-    stage.innerHTML = `<div class="ws-stage-card"><p class="shield-loading-msg">${escapeHtml(t('shield.loading'))}</p></div>`;
+    stage.innerHTML = `<div class="ws-stage-card"><p class="shield-loading-msg" role="status">${escapeHtml(t('shield.loading'))}</p></div>`;
     void mod.then(() => {
       if (activeWorkspaceId === wsId) renderActiveWorkspaceStage();
     });

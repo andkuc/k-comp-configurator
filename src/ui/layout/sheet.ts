@@ -9,7 +9,7 @@ export interface SheetOptions {
   closeLabel: string;
   /** Inner HTML of the scrolling body; the caller escapes its texts. */
   html: string;
-  /** Gets the focus back on close; default: whatever had it before. */
+  /** Gets the focus back on close; default: whatever had it before, else the region behind the sheet. */
   trigger?: HTMLElement | null;
   /** Selector inside the body to focus first; default: the first focusable element there. */
   initialFocus?: string;
@@ -29,6 +29,27 @@ let current: SheetHandle | null = null;
 
 function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.closest('.hidden, [hidden]'));
+}
+
+/**
+ * The page behind the sheet: out of reach for Tab, swiping screen readers and find-in-page (#97). `aria-modal` alone does not
+ * keep TalkBack out. Dialogs open above a sheet, and the toast still has to be read out. Returns the undo function.
+ */
+function shutPage(sheetRoot: HTMLElement): () => void {
+  const shut = Array.from(document.body.children).filter(
+    (el) => el !== sheetRoot && !el.matches('script, [inert], [role="dialog"], .toast-region')
+  );
+  shut.forEach((el) => el.setAttribute('inert', ''));
+  return () => shut.forEach((el) => el.removeAttribute('inert'));
+}
+
+/** Nothing is left that had the focus (a finger on the canvas, a button that is gone): go on in the region behind the sheet. */
+function focusRegion(): void {
+  const region = document.querySelector<HTMLElement>('main:not(.hidden), [role="main"]:not(.hidden)');
+  if (!region || region.hasAttribute('tabindex')) return;
+  region.tabIndex = -1;
+  region.addEventListener('blur', () => region.removeAttribute('tabindex'), { once: true });
+  region.focus({ preventScroll: true });
 }
 
 /** Opens a sheet above everything else and moves the focus into it. An open sheet is closed first. */
@@ -79,9 +100,11 @@ export function openSheet(opts: SheetOptions): SheetHandle {
       if (current !== handle) return;
       current = null;
       document.removeEventListener('keydown', onKeyDown, true);
+      openPage();
       root.remove();
       if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
       opts.onClose?.();
+      if (!current && (document.activeElement ?? document.body) === document.body) focusRegion();
     }
   };
 
@@ -110,6 +133,7 @@ export function openSheet(opts: SheetOptions): SheetHandle {
   closeBtn.addEventListener('click', () => handle.close());
 
   document.body.appendChild(root);
+  const openPage = shutPage(root);
   current = handle;
   const preferred = opts.initialFocus ? body.querySelector<HTMLElement>(opts.initialFocus) : null;
   (preferred ?? focusables(body)[0] ?? panel).focus({ preventScroll: true });
