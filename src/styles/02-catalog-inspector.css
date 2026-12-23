@@ -197,7 +197,7 @@
   color: #ffffff;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .cat-info-btn,
   .card-info-btn {
     width: 30px;
@@ -211,6 +211,7 @@
     font-size: var(--fs-sm);
   }
 
+  /* The same list fills a 300 px pane and a 575 px screen: the columns follow its own width (#92, container in 01) */
   .catalog-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -234,6 +235,11 @@
   .cat-thumb {
     width: 100%;
     height: 100%;
+  }
+}
+@container catalog (min-width: 480px) {
+  .catalog-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -262,7 +268,7 @@
   background: #451a03;
   color: #fde68a;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .btn-oled-mode {
     font-size: var(--fs-sm);
     padding: 4px 9px;
@@ -761,12 +767,8 @@
   background: #38bdf8;
   border: 1.5px solid #ffffff;
 }
-@media (max-width: 560px) {
+@media (max-width: 599px) {
   .pin-legend {
-    top: 6px;
-    left: 6px;
-    gap: 6px;
-    padding: 3px 7px;
     font-size: var(--fs-2xs);
   }
 }
@@ -1198,7 +1200,7 @@
   color: #86efac;
   cursor: pointer;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .guided-panel {
     bottom: 50px;
     left: 8px;
@@ -1364,7 +1366,7 @@
   padding-top: 20px;
   border-bottom: 1.5px solid #334155;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .print-dip-row {
     grid-template-columns: repeat(4, 1fr);
   }

@@ -417,7 +417,7 @@ html[data-theme="light"] .shield-part-btn.active {
     max-width: 210px;
   }
 }
-/* #85 (MF-07): ≤ 860 px stacks the panels in one column that is never wider than the stage: minmax(0, 1fr) and
+/* #85 (MF-07): ≤ 860 px, and on every phone in landscape (#92), stacks the panels in one column that is never wider than the stage: minmax(0, 1fr) and
    the rail slot's min-width: 0 stop the min-content blowout of the horizontal tool rail (631 px on phones); the rail
    scrolls sideways and the phase stepper wraps (DE/SQ).
    Height: the stage keeps overflow: hidden and align-items: stretch, so the stretched shell scrolls itself and the
@@ -428,7 +428,7 @@ html[data-theme="light"] .shield-part-btn.active {
    narrow stages and the HUD is wider than the canvas. Here the HUD layer dissolves (display: contents) and the HUD
    becomes a wrapping strip between canvas and CLI bar; legend, badge and tooltip keep their positions, now against
    the canvas wrap, which has the same top-left corner. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 1023px) and (max-height: 500px) {
   .shield-ws-shell {
     overflow-x: hidden;
     overflow-y: auto;
@@ -464,6 +464,9 @@ html[data-theme="light"] .shield-part-btn.active {
   .shield-canvas-wrap > [data-shield-status-slot] {
     order: 2;
   }
+  .shield-palette {
+    container: shield-panel / inline-size;
+  }
   .shield-stepper {
     flex-wrap: wrap;
     max-width: 100%;
@@ -478,6 +481,17 @@ html[data-theme="light"] .shield-part-btn.active {
     width: 1px;
     height: 20px;
     margin: 0 2px;
+  }
+}
+/* The stacked parts list is as wide as the stage but only 160 px high: its rows go side by side, headings across (#92) */
+@container shield-panel (min-width: 560px) {
+  .shield-part-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .shield-part-list > :not(.shield-part-btn) {
+    grid-column: 1 / -1;
   }
 }
 

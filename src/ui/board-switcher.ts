@@ -9,7 +9,7 @@ import { t } from '../i18n/index';
 import { appBus } from '../store/bus';
 import { renderActiveWorkspaceStage, renderWorkspaceSwitcher } from '../workspaces';
 import { showToast } from './dom-utils';
-import { isCompactViewport } from './layout/viewport';
+import { isMobileShell } from './layout/viewport';
 import { populatePresets } from './project-actions';
 import { syncBoardHeaderUI } from './topbar-chrome';
 
@@ -81,7 +81,7 @@ export async function switchBoard(
   populatePresets();
 
   if (!opts.preserveState) {
-    if (isCompactViewport()) deps.zoomToBoard();
+    if (isMobileShell()) deps.zoomToBoard();
     else deps.resetViewFit();
     deps.recomputeAndRender();
     if (state.bootComplete && !opts.silent) {

@@ -3,6 +3,7 @@
 // Footer Resource Gauges (SRAM / 5V USB Current), Clickable Warnings Bar & Canvas Tooltips
 import { state, escapeHtml, formatRamAmount } from '../../core/state';
 import { $ } from '../dom-utils';
+import { openSheet } from '../layout/sheet';
 import {
   getExternalPinClaims,
   getOnboardPinUsage,
@@ -60,17 +61,11 @@ export function renderCurrent(cur: UsbCurrentEstimate): void {
   pill.className = 'sram-pill current-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
 }
 
-export function renderWarnings(warns: WarningItem[]): void {
-  const bar = $('#warningsBar') as HTMLElement | null;
-  if (!bar) return;
-  if (!warns.length) {
-    bar.classList.add('hidden');
-    bar.classList.remove('is-advisory-only');
-    return;
-  }
-  bar.classList.remove('hidden');
-  bar.classList.toggle('is-advisory-only', warns.every((w) => !!w.advisory));
-  bar.innerHTML = warns.map((w, idx) => {
+const warningIcon = (w: WarningItem): string => (w.actionNeeded ? '⚡' : w.advisory ? 'ℹ' : '⚠');
+
+/** One row per warning. In the sheet "locate" is a button, so it can be reached without a mouse. */
+function warningsHtml(warns: WarningItem[], inSheet = false): string {
+  return warns.map((w, idx) => {
     const quickHtml = (w.quickActions && w.quickActions.length)
       ? w.quickActions.map((qa) => qa.pinReassign
           ? `<button class="warn-quick-btn" type="button" data-quick-inst="${escapeHtml(qa.pinReassign.instanceId)}" data-quick-cpin="${escapeHtml(qa.pinReassign.compPinId)}" data-quick-npin="${escapeHtml(qa.pinReassign.newPinId)}">${escapeHtml(qa.label)}</button>`
@@ -79,37 +74,44 @@ export function renderWarnings(warns: WarningItem[]): void {
       : '';
     const hasTarget = !!w.target;
     const locateHint = hasTarget ? ` title="${escapeHtml(t('warn.clickToLocate'))}"` : '';
-    const jumpIcon = hasTarget ? `<span class="warn-locate-ico" aria-hidden="true">⌖</span>` : '';
-    const ico = w.actionNeeded ? '⚡' : (w.advisory ? 'ℹ' : '⚠');
+    const jumpIcon = !hasTarget ? '' : inSheet
+      ? `<button class="warn-locate-btn" type="button" aria-label="${escapeHtml(t('warn.clickToLocate'))}">⌖</button>`
+      : `<span class="warn-locate-ico" aria-hidden="true">⌖</span>`;
     const cls = `warn-item${w.actionNeeded ? ' action-needed' : ''}${w.advisory ? ' is-advisory' : ''}${hasTarget ? ' is-clickable' : ''}`;
-    return `<div class="${cls}" data-warn-idx="${idx}"${locateHint}><span>${ico}</span><span class="warn-text">${escapeHtml(w.text)}</span>${quickHtml}${jumpIcon}</div>`;
+    return `<div class="${cls}" data-warn-idx="${idx}"${locateHint}><span>${warningIcon(w)}</span><span class="warn-text">${escapeHtml(w.text)}</span>${quickHtml}${jumpIcon}</div>`;
   }).join('');
+}
 
-  bar.querySelectorAll<HTMLElement>('[data-quick-free]').forEach((btn) => {
+/** Quick actions and "locate" of the rows in `root`; `before` runs ahead of each of them (the sheet closes itself). */
+function bindWarningActions(root: HTMLElement, warns: WarningItem[], before: () => void = () => {}): void {
+  root.querySelectorAll<HTMLElement>('[data-quick-free]').forEach((btn) => {
     btn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
       const obId = btn.dataset.quickFree;
+      before();
       if (obId) toggleOnboardComponent(obId);
     });
   });
 
-  bar.querySelectorAll<HTMLElement>('[data-quick-npin]').forEach((btn) => {
+  root.querySelectorAll<HTMLElement>('[data-quick-npin]').forEach((btn) => {
     btn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
       const inst = btn.dataset.quickInst;
       const cpin = btn.dataset.quickCpin;
       const npin = btn.dataset.quickNpin;
+      before();
       if (inst && cpin && npin) reassignComponentPin(inst, cpin, npin);
     });
   });
 
-  bar.querySelectorAll<HTMLElement>('.warn-item.is-clickable').forEach((row) => {
+  root.querySelectorAll<HTMLElement>('.warn-item.is-clickable').forEach((row) => {
     row.addEventListener('click', (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('[data-quick-free]') || target?.closest('[data-quick-npin]')) return;
       const idx = parseInt(row.dataset.warnIdx || '-1', 10);
       const w = warns[idx];
       if (!w || !w.target) return;
+      before();
       if (w.target.instanceId) {
         state.focusedId = w.target.instanceId;
         uiSessionStore.patch({ focusedId: w.target.instanceId });
@@ -118,6 +120,41 @@ export function renderWarnings(warns: WarningItem[]): void {
       appBus.emit('target:flash', w.target);
     });
   });
+}
+
+/** The list behind the counter chip, as a sheet; it closes before an action so the board is in view for the result. */
+function openWarningsSheet(chip: HTMLElement, warns: WarningItem[]): void {
+  const sheet = openSheet({
+    title: t('warn.count', { count: warns.length }),
+    closeLabel: t('modal.close'),
+    html: warningsHtml(warns, true),
+    trigger: chip,
+    onClose: () => chip.setAttribute('aria-expanded', 'false')
+  });
+  chip.setAttribute('aria-expanded', 'true');
+  bindWarningActions(sheet.body, warns, () => sheet.close());
+}
+
+/** Bar above the canvas and, for phones, the counter chip next to the onboard strip; CSS shows one of the two (#92). */
+export function renderWarnings(warns: WarningItem[]): void {
+  const bar = $('#warningsBar') as HTMLElement | null;
+  const chip = $('#btnWarnings') as HTMLElement | null;
+  const advisoryOnly = warns.length > 0 && warns.every((w) => !!w.advisory);
+  for (const el of [bar, chip]) {
+    el?.classList.toggle('hidden', !warns.length);
+    el?.classList.toggle('is-advisory-only', advisoryOnly);
+  }
+  if (!warns.length) return;
+  if (bar) {
+    bar.innerHTML = warningsHtml(warns);
+    bindWarningActions(bar, warns);
+  }
+  if (chip) {
+    const lead = warns.find((w) => w.actionNeeded) ?? warns.find((w) => !w.advisory) ?? warns[0];
+    chip.innerHTML = `<span aria-hidden="true">${warningIcon(lead)}</span><span>${warns.length}</span>`;
+    chip.setAttribute('aria-label', t('warn.count', { count: warns.length }));
+    chip.onclick = () => openWarningsSheet(chip, warns);
+  }
 }
 
 export function showPinTooltip(pinId: string, ev: unknown): void {

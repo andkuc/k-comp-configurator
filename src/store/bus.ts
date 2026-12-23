@@ -44,6 +44,8 @@ export interface AppEventMap {
   'ui:syncProjectName': void;
   'ui:syncWorkbenchToggles': void;
   'ui:setMobileView': { view: string };
+  /** The canvas has to be in view; ui/layout/mobile-view.ts knows whether that takes a switch. */
+  'ui:showBoard': void;
   /** Switch the colour theme with the same side effects as the top-bar ☀/☾ button (Settings › Display, #67). */
   'ui:setTheme': { theme: 'dark' | 'light' };
   /** Toggle Auto-Save with the same side effects as the Project-menu item (Settings › Project, #68). */

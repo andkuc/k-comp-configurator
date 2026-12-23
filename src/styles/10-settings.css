@@ -594,14 +594,20 @@ html[data-theme="light"] .settings-scale-range {
   accent-color: #0369a1;
 }
 
-@media (max-width: 640px) {
+/* The dialog decides, not the window (#92); below the desktop width only */
+@media (max-width: 1023px) {
+  .settings-modal-card {
+    container: dialog / inline-size;
+  }
+}
+@container dialog (max-width: 600px) {
   .settings-preset-grid {
     grid-template-columns: 1fr;
   }
 }
 
 /* #65: narrow screens put the section navigation in a scrollable row above the panel */
-@media (max-width: 720px) {
+@container dialog (max-width: 660px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -775,7 +781,7 @@ html[data-theme="light"] .settings-input {
   color: #0f172a;
 }
 
-@media (max-width: 720px) {
+@container dialog (max-width: 660px) {
   .settings-srv-form-grid {
     grid-template-columns: 1fr;
   }

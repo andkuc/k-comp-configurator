@@ -332,7 +332,7 @@ export function bindViewportAndDragEvents() {
   window.addEventListener('pointerup', handlePointerUp);
   window.addEventListener('pointercancel', handlePointerUp);
   window.addEventListener('blur', handleWindowBlur);
-  // #86: a resize can cross the 960 px viewport class or change the canvas scale (rotation, split screen)
+  // #86: a resize can cross the 1024 px desktop width or change the canvas scale (rotation, split screen)
   window.addEventListener('resize', scheduleTouchHitRefresh);
 
   $('#btnZoomIn').addEventListener('click', () => zoomAt(0.78, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));

@@ -72,7 +72,7 @@
 .cat-item.is-unsupported {
   opacity: 0.52;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   /* #84: compact up to 400 px (60 px), then growing with the viewport to 118 px at 632 px; .brand beats the global
      .board-select sizing in 08-workspace-shell.css */
   .brand .board-select {

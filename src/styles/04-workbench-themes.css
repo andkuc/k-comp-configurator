@@ -39,7 +39,7 @@
   width: 210px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .brand-sep {
     display: none;
   }
@@ -248,7 +248,7 @@
   color: #fff;
 }
 
-@media (max-width: 1180px) and (min-width: 961px) {
+@media (max-width: 1180px) and (min-width: 1024px) {
   .brand-sub {
     display: none;
   }
@@ -260,7 +260,7 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .project-menu-wrap {
     display: flex;
     flex-direction: column;
@@ -669,6 +669,16 @@ html[data-theme="light"] .warnings-bar {
   border-bottom-color: #fca5a5;
   color: #991b1b;
 }
+html[data-theme="light"] .warn-chip {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+html[data-theme="light"] .warn-chip.is-advisory-only {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #075985;
+}
 html[data-theme="light"] .warn-item.action-needed {
   background: #fffbeb;
   color: #92400e;
@@ -932,7 +942,7 @@ html[data-theme="light"] .lang-item .lang-check {
   color: #0284c7;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   /* Flatten language menu inside mobile ⋯ overflow popover so phones never get nested dropdowns */
   .lang-menu-wrap {
     display: flex;
@@ -1437,7 +1447,7 @@ body.is-placing #masterSvg.panning {
   min-width: 0;
 }
 /* Mobile (#72): full-width bar above the zoom HUD, so the hint wraps into lines instead of a narrow column */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .placement-hint {
     left: 8px;
     right: 8px;

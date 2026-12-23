@@ -691,6 +691,7 @@ const locale: LocaleDefinition = {
     'sram.blocksItem': 'Strukturbausteine: {bytes} B',
     'sram.oledSaveTip': 'Tipp: OLED auf Paged umstellen spart 894 B RAM',
     'warn.clickToLocate': 'Klicken, um Stelle am Board hervorzuheben',
+    'warn.count': 'Warnungen und Hinweise: {count}',
     'inspector.subModules': 'Module',
     'inspector.subPins': 'Board-Pins',
     'pin.optionalTag': 'optional',

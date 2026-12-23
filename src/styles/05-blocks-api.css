@@ -689,7 +689,7 @@ html[data-theme="light"] .bguide-ov-desc {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-@media (max-width: 640px) {
+@container dialog (max-width: 600px) {
   .bguide-anti-grid {
     grid-template-columns: 1fr;
   }
@@ -1308,7 +1308,7 @@ html[data-theme="light"] .api-code-resizer.dragging::after {
 }
 
 /* Mobile view fix: Stack #tabCode and #tabPins strictly vertically so code sits BELOW buttons! */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   body[data-mobile-view="wiring"] #tabPins {
     display: flex;
     flex-direction: column;

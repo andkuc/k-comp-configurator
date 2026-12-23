@@ -5,7 +5,7 @@ import { escapeHtml } from '../core/html';
 import { getLocale, t } from '../i18n/index';
 import { appBus, uiSessionStore } from '../store';
 import { setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
-import { isCompactViewport } from '../ui/layout/viewport';
+import { getSizeClass } from '../ui/layout/viewport';
 import { lacksRequirement } from './requirements';
 import type { WorkspaceDescriptor, WorkspaceSection } from './types';
 
@@ -102,16 +102,17 @@ export function markActiveSection(ws: WorkspaceDescriptor): void {
 /** Workspaces whose banner was closed; forgotten with the page. */
 const dismissedBanners = new Set<string>();
 
-/** Compact layout only: the `viewer` / `unsupported` hint and a missing requirement. A note, never a barrier. */
+/** Below the desktop width: the `viewer` / `unsupported` hint of the size class and a missing requirement. A note, never a barrier. */
 export function renderMobileBanner(ws: WorkspaceDescriptor): void {
   const slot = document.querySelector<HTMLElement>('#workspaceBanner');
   if (!slot) return;
   const { support, hintKey, requires } = ws.mobile;
+  const size = getSizeClass();
   const texts = [
-    support.compact !== 'full' && hintKey ? t(hintKey) : '',
+    size !== 'expanded' && support[size] !== 'full' && hintKey ? t(hintKey) : '',
     lacksRequirement(requires) ? missingHint(ws.labelKey) : ''
   ].filter(Boolean);
-  const show = texts.length > 0 && isCompactViewport() && !dismissedBanners.has(ws.id);
+  const show = texts.length > 0 && size !== 'expanded' && !dismissedBanners.has(ws.id);
   slot.classList.toggle('hidden', !show);
   slot.innerHTML = show
     ? `<span class="mobile-banner-msg">${escapeHtml(texts.join(' '))}</span>

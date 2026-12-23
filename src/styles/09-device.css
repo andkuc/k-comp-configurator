@@ -655,13 +655,13 @@ html[data-theme="light"] .dev-plotter-canvas-wrap {
   background: #ffffff;
 }
 
-/* #85 (MF-06): at ≤ 1020 px the Device stage scrolls instead of clipping. The shell grows with its content and
+/* #85 (MF-06): below the desktop width the Device stage scrolls instead of clipping. The shell grows with its content and
    still fills the stage; each stacked split row is as tall as its pane (auto, not 1fr: in the content-sized grid
    1fr would make the monitor as tall as the wrapped plotter and push the send bar below the fold), the panes keep
    the former row minimums as min-height, and spare stage height is shared out by the default stretch. The log and
    the plotter canvas never size their pane: the log can hold any number of lines, and the plotter sets its bitmap
    from the wrap (clientHeight × dpr), which would feed back. */
-@media (max-width: 1020px) {
+@media (max-width: 1023px) {
   body[data-workspace="device"] .workspace-stage {
     overflow-y: auto;
     align-items: flex-start;
@@ -1626,7 +1626,7 @@ html[data-theme="light"] .dev-st-row.is-info .dev-st-ico { color: #0369a1; }
   color: #fde68a;
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1023px) {
   .dev-tb-fw,
   .dev-tb-view {
     padding-left: 0;
@@ -1663,7 +1663,7 @@ html[data-theme="light"] .dev-ar-badge.is-warn {
   color: #92400e;
 }
 /* #87: touch sizes for the Device controls (rules: see the block at the end of 01). It takes over the interim #85 rules
-   (<= 1020 px), now at every width. */
+   (<= 1020 px then), now at every width. */
 @media (pointer: coarse) {
   .dev-select,
   .dev-select-sm,

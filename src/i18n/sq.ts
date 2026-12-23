@@ -691,6 +691,7 @@ const locale: LocaleDefinition = {
     'sram.blocksItem': 'Blloqet e strukturës së kodit: {bytes} B',
     'sram.oledSaveTip': 'Këshillë: Kalo OLED në Paged për të kursyer 894 B RAM',
     'warn.clickToLocate': 'Kliko për ta gjetur në pllakë',
+    'warn.count': 'Paralajmërime dhe shënime: {count}',
     'inspector.subModules': 'Modulet',
     'inspector.subPins': 'Pinat e pllakës',
     'pin.optionalTag': 'opsional',

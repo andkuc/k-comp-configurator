@@ -24,7 +24,7 @@ import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme }
 import { renderSketchCode } from './code-preview';
 import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
 import { renderCatalogList, renderCategoryTabs } from './inspector';
-import { isCompactViewport } from './layout/viewport';
+import { isMobileShell } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
@@ -65,7 +65,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
       // Click-to-place (#70/#72): Enter starts placing the top match at its suggested slot (focus moves to the hint
       // bar, arrow keys move it), Enter again places it; Shift+Enter adds immediately.
       appBus.emit('placement:request', {
-        id: first.dataset.add, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isCompactViewport()
+        id: first.dataset.add, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isMobileShell()
       });
     } else if (first?.dataset.obCard) {
       e.preventDefault();
@@ -306,7 +306,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (cid.startsWith('onboard_')) {
       toggleOnboardComponent(cid);
     } else {
-      appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isCompactViewport() });
+      appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isMobileShell() });
     }
   });
 

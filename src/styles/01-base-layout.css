@@ -183,8 +183,9 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .cat-item.maxed .cat-add-btn { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
 
 /* Catalog on phones: search, tabs and card text (16px input prevents iOS Safari auto-zoom); the cards follow in 02 */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .catalog-section {
+    container: catalog / inline-size;
     padding: 10px 12px;
   }
 
@@ -234,12 +235,33 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   max-height: 76px; overflow-y: auto; z-index: 5;
 }
 .warn-item { font-size: var(--fs-sm); display: flex; align-items: center; gap: 7px; color: #fecaca; }
+/* Counter that stands in for the bar on phones (#92), next to the folded onboard strip; opens the list as a sheet */
+.warn-chip {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #b91c1c;
+  border-radius: 99px;
+  background: #2c0b0e;
+  color: #fecaca;
+  font-family: var(--mono);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+.warn-chip.is-advisory-only { border-color: #0284c7; background: #0c1f33; color: #bae6fd; }
+@media (max-width: 599px), (max-width: 1023px) and (max-height: 500px) {
+  .warnings-bar { display: none; }
+  .warn-chip { display: inline-flex; }
+}
 
 .canvas-wrapper {
   flex: 1; position: relative; min-height: 0; overflow: hidden;
   user-select: none; touch-action: none;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .canvas-wrapper {
     flex: 1;
     min-height: 0;
@@ -286,10 +308,12 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .zoom-btn-text { padding: 0 7px; font-size: var(--fs-xs); color: var(--muted); }
 .zoom-btn:hover, .zoom-pct:hover, .zoom-btn-text:hover { background: var(--surface-3); color: #fff; }
 .zoom-sep { width: 1px; height: 14px; background: var(--border-hi); margin: 0 2px; }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .zoom-hud {
     bottom: 8px;
     right: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     padding: 4px;
     gap: 4px;
     background: rgba(15, 23, 42, 0.96);
@@ -356,6 +380,21 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   display: flex; align-items: center; row-gap: 4px; column-gap: 5px;
   flex-wrap: wrap; flex: 1 1 0; min-width: 0;
 }
+.onboard-toggle {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+.onboard-count { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; }
+.onboard-caret { color: var(--muted); font-size: var(--fs-sm); transition: transform 0.14s ease; }
+.onboard-bar.is-open .onboard-caret { transform: rotate(180deg); }
 .ob-row-break {
   flex: 0 0 100%;
   width: 100%;
@@ -409,7 +448,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 }
 .ob-pill.ext-blocked .ob-dot { background: #f59e0b; }
 /* Compact multi-row strip on phones (no horizontal scrollbar) */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .onboard-bar {
     padding: 5px 10px;
     gap: 5px 7px;
@@ -421,6 +460,55 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   }
   .ob-pill-main {
     padding: 4px 4px 4px 8px;
+  }
+}
+/* Phones (compact, short): one line with the strip's label and the warnings counter; the strip opens below it (#92) */
+@media (max-width: 599px), (max-width: 1023px) and (max-height: 500px) {
+  .onboard-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 4px 8px;
+  }
+  .onboard-bar > .bar-label { display: none; }
+  .onboard-toggle { display: inline-flex; }
+  .onboard-bar .onboard-strip { flex-basis: 100%; }
+  .onboard-bar:not(.is-open) .onboard-strip { display: none; }
+}
+/* The same fold next to an open pane on a small tablet, where the pills would stack up one per row (#92) */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .onboard-bar {
+    container: onboard / inline-size;
+    flex-wrap: wrap;
+  }
+}
+@container onboard (max-width: 400px) {
+  .onboard-bar > .bar-label { display: none; }
+  .onboard-toggle { display: inline-flex; }
+  .onboard-bar .onboard-strip { flex-basis: 100%; }
+  .onboard-bar:not(.is-open) .onboard-strip { display: none; }
+}
+
+/* Top row of the canvas: pin legend, stage switch, resource pills. On desktop each one places itself on the canvas;
+   below 1024 px they share the width that is there and wrap (#92). Without a z-index the row opens no stacking context,
+   so its children keep their layers around the schematic overlay. */
+.stage-top { display: contents; }
+@media (max-width: 1023px) {
+  .stage-top {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .canvas-wrapper > .stage-top > * {
+    position: static;
+    transform: none;
+    max-width: 100%;
+    pointer-events: auto;
   }
 }
 
@@ -465,10 +553,9 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   border-radius: 4px; padding: 2px 6px; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
 }
 .btn-paged:hover { background: #78350f; }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .stage-resource-hud {
-    top: 8px;
-    right: 8px;
+    margin-left: auto;
     padding: 3px 5px;
     backdrop-filter: none;
     background: rgba(15, 23, 42, 0.94);
@@ -543,7 +630,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   margin-top: 12px;
   display: none;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .empty-cta-btn {
     display: inline-flex;
     padding: 8px 14px;
@@ -585,7 +672,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   background: #2c1406; border-left: 3px solid #f59e0b; color: #fde68a;
 }
 .comp-warn-note.danger { background: #310b0e; border-left-color: #ef4444; color: #fecaca; font-weight: 600; }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .tab-panel {
     padding: 12px;
     -webkit-overflow-scrolling: touch;
@@ -637,7 +724,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   font-size: var(--fs-code); line-height: 1.5; overflow: auto; white-space: pre;
 }
 /* 05-blocks-api.css loads later and overrides the .code-actions sizes in the Code tab */
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .code-actions {
     gap: 8px;
   }
@@ -687,7 +774,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .gallery-tile strong { font-size: var(--fs-sm); color: var(--ink-bright); }
 .gallery-tile a { font-size: var(--fs-sm); color: var(--accent); font-weight: 600; text-decoration: none; }
 .gallery-tile a:hover { text-decoration: underline; }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .svg-gallery {
     grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
   }
@@ -723,5 +810,9 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   .ob-pill-info {
     min-width: var(--tap-min);
     min-height: var(--tap-min);
+  }
+  .onboard-toggle,
+  .warn-chip {
+    min-height: var(--tap-comfort);
   }
 }

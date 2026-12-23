@@ -690,6 +690,7 @@ const locale: LocaleDefinition = {
     'sram.blocksItem': 'Code structure blocks: {bytes} B',
     'sram.oledSaveTip': 'Tip: Switch OLED to Paged to save 894 B RAM',
     'warn.clickToLocate': 'Click to locate on board',
+    'warn.count': 'Warnings and notes: {count}',
     'inspector.subModules': 'Modules',
     'inspector.subPins': 'Board Pins',
     'pin.optionalTag': 'optional',

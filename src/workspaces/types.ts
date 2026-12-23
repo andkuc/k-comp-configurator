@@ -4,6 +4,7 @@
 import type { DerivedWorkspace } from '../store/bus';
 import type { FeatureKey } from '../store/settings-types';
 import type { CapabilityId } from '../types';
+import type { SizeClass } from '../ui/layout/breakpoints';
 
 export type WorkspaceId = 'hardware' | 'program' | 'device' | 'shield';
 
@@ -23,8 +24,8 @@ export interface WorkspaceSection {
 }
 
 export interface WorkspaceMobileSpec {
-  /** Expanded (desktop) is always `full`. Until #92 the one compact layout (≤ 960 px) reads `compact`. */
-  support: { compact: MobileSupport; medium: MobileSupport };
+  /** Expanded (desktop) is always `full`. */
+  support: Record<Exclude<SizeClass, 'expanded'>, MobileSupport>;
   /** Bottom nav, at most five. With fewer than two there is nothing to switch and the nav is hidden. */
   sections: readonly WorkspaceSection[];
   /** Section shown first; default: the first one. */
@@ -36,8 +37,8 @@ export interface WorkspaceMobileSpec {
 }
 
 export interface WorkspaceViewport {
-  /** ≤ 960 px: single-panel layout with the bottom nav. #92 adds the size classes. */
-  compact: boolean;
+  /** `compact` and `medium` have the section nav, `expanded` is the desktop layout (#92). */
+  size: SizeClass;
 }
 
 /** Everything the shell knows about a workspace: a new one is one row in `WORKSPACES`, without shell changes (#54 C3). */
@@ -75,9 +76,9 @@ export interface WorkspaceModule {
   onProjectChange?(derived: DerivedWorkspace): void;
   onActiveNodeChange?(nodeId: string): void;
   onLocaleChange?(): void;
-  /** A bottom-nav section was chosen, or the view opened in the compact layout with this section. */
+  /** A bottom-nav section was chosen, or the view opened below the desktop width with this section. */
   onSectionChange?(sectionId: string): void;
-  /** After mount and whenever the layout class changes. */
+  /** After mount and whenever the size class changes. */
   onViewportChange?(viewport: WorkspaceViewport): void;
 }
 

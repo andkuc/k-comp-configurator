@@ -7,6 +7,7 @@ import { getExternalPinClaims, toggleDipSwitch, toggleOnboardComponent } from '.
 import { t, tOnboard } from '../../i18n/index';
 import { getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import { appBus } from '../../store/bus';
+import { uiSessionStore } from '../../store/ui-session';
 import type { DipSwitchState } from '../../types';
 
 let onboardResizeObserver: ResizeObserver | null = null;
@@ -17,7 +18,11 @@ export function syncOnboardWrapLayout(force = false): void {
   const strip = $('#onboardStrip') as HTMLElement | null;
   if (!strip) return;
   const availW = Math.floor(strip.clientWidth);
-  if (availW <= 0) return;
+  if (availW <= 0) {
+    // Folded or on another panel: measure again once it shows, also at the same width as before.
+    lastOnboardStripWidth = -1;
+    return;
+  }
   if (!force && availW === lastOnboardStripWidth) return;
   lastOnboardStripWidth = availW;
 
@@ -69,6 +74,25 @@ function ensureOnboardResizeObserver(): void {
     onboardWrapRaf = requestAnimationFrame(() => syncOnboardWrapLayout(false));
   });
   onboardResizeObserver.observe(strip);
+}
+
+/** Folds the strip behind its label; only phones do (01-base-layout.css), everywhere else it stays open. */
+function applyOnboardFold(): void {
+  const open = uiSessionStore.get().onboardStripOpen;
+  ($('.onboard-bar') as HTMLElement | null)?.classList.toggle('is-open', open);
+  ($('#btnOnboardToggle') as HTMLElement | null)?.setAttribute('aria-expanded', String(open));
+}
+
+function renderOnboardToggle(on: number, total: number): void {
+  const btn = $('#btnOnboardToggle') as HTMLButtonElement | null;
+  const count = $('#onboardCount') as HTMLElement | null;
+  if (!btn || !count) return;
+  count.textContent = `${on}/${total}`;
+  btn.onclick = () => {
+    uiSessionStore.patch({ onboardStripOpen: !uiSessionStore.get().onboardStripOpen });
+    applyOnboardFold();
+  };
+  applyOnboardFold();
 }
 
 export function renderOnboardBar(dipStates: DipSwitchState[]): void {
@@ -133,6 +157,7 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
       appBus.emit('modal:openComponentInfo', { compId: obId });
     });
   });
+  renderOnboardToggle(strip.querySelectorAll('.ob-pill.active').length, chips.length);
   ensureOnboardResizeObserver();
   syncOnboardWrapLayout(true);
 }

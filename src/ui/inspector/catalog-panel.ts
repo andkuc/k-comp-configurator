@@ -3,8 +3,8 @@
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
-import { $, setMobileView } from '../dom-utils';
-import { isCompactViewport } from '../layout/viewport';
+import { $ } from '../dom-utils';
+import { isMobileShell } from '../layout/viewport';
 import { placementInputFor } from '../workbench/placement/input';
 import {
   canAddComponent,
@@ -269,7 +269,7 @@ export function renderCatalogList(): void {
       const next = matches[(curIdx + 1) % matches.length];
       state.focusedId = next.instanceId;
       uiSessionStore.patch({ focusedId: next.instanceId });
-      if (isCompactViewport()) setMobileView('board');
+      appBus.emit('ui:showBoard');
       appBus.emit('workspace:recompute');
       appBus.emit('target:flash', { instanceId: next.instanceId, panIfOffscreen: true });
     });
@@ -304,7 +304,7 @@ export function renderCatalogList(): void {
       if (target?.closest('.cat-info-btn') || target?.closest('.cat-locate-btn')) return;
       // Click-to-place (#70/#72): the ghost follows the mouse, or starts at the suggested slot on touch (mobile: in
       // the board view); Shift+click adds immediately.
-      appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isCompactViewport() });
+      appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isMobileShell() });
     });
     // Keyboard (#72): Enter / Space on the focused item start the ghost at its slot, again places it.
     item.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -312,7 +312,7 @@ export function renderCatalogList(): void {
       e.preventDefault();
       e.stopPropagation();
       appBus.emit('placement:request', {
-        id: cid, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isCompactViewport()
+        id: cid, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isMobileShell()
       });
     });
     if (item.classList.contains('added')) {

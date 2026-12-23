@@ -210,8 +210,8 @@ export async function requestPlacement(req: PlacementRequest): Promise<void> {
     return;
   }
   const input = req.input || 'pointer';
-  // §7: on mobile the board view comes first, so the ghost starts in the view the user will see.
-  if (req.mobile) appBus.emit('ui:setMobileView', { view: 'board' });
+  // §7: on mobile the board comes first, so the ghost starts in the view the user will see.
+  if (req.mobile) appBus.emit('ui:showBoard');
   const s: PlacementSession = {
     kind, id: req.id, prepared, boardId: getActiveBoard().id, rotation: prepared.startRotation ?? 0, pointer: null, visible: true, altKey: false,
     placed: [], tone: 'free', reselect: false, input, precise: input === 'keyboard', grab: null,

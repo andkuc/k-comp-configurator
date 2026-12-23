@@ -46,7 +46,7 @@ const EDITOR_CSS = `
 .de-tab.active{background:var(--accent,#0ea5e9);color:#fff}
 .de-preview-head{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border,#334155)}
 .de-preview-head h2{margin:0 0 2px;font-size:18px}
-@media(max-width:960px){.de-body{grid-template-columns:1fr}.de-pane-edit{border-right:0;border-bottom:1px solid var(--border,#334155)}}
+@media(max-width:1023px){.de-body{grid-template-columns:1fr}.de-pane-edit{border-right:0;border-bottom:1px solid var(--border,#334155)}}
 `;
 
 async function computeSourceHash8(raw: string): Promise<string> {

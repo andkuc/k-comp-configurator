@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Mobile audit (#83): declarative viewport matrix and views (docs/MOBILE_UI_CONCEPT.md §1), pure scenario builder
 
-/** Widths up to this value get the single-panel phone layout (`03-mobile.css`). */
-export const PHONE_MAX_WIDTH = 960;
+/** Size classes of src/ui/layout/breakpoints.ts (#92; scripts.test.mjs compares the values): the last width of each. */
+export const COMPACT_MAX_WIDTH = 599;
+export const MEDIUM_MAX_WIDTH = 1023;
+/** `short`: a mobile-shell window up to this height (phone in landscape). */
+export const SHORT_MAX_HEIGHT = 500;
 
 /**
  * The §1 matrix plus a 1440 px desktop reference (§9.1 keeps desktop screenshots at 1024 and 1440 unchanged).
@@ -17,11 +20,14 @@ export const MATRIX = Object.freeze([
   { id: '768x1024', width: 768, height: 1024, touch: true, mobile: true, label: 'tablet portrait' },
   { id: '1024x768-touch', width: 1024, height: 768, touch: true, mobile: true, label: 'tablet landscape (touch)' },
   { id: '1024x768', width: 1024, height: 768, touch: false, mobile: false, label: 'desktop (mouse)' },
-  { id: '961x768', width: 961, height: 768, touch: false, mobile: false, label: 'threshold, desktop layout' },
-  { id: '960x768', width: 960, height: 768, touch: false, mobile: false, label: 'threshold, phone layout' },
+  { id: '1023x768', width: 1023, height: 768, touch: false, mobile: false, label: 'last medium width (mouse)' },
+  { id: '600x960', width: 600, height: 960, touch: true, mobile: true, label: 'first medium width, small tablet' },
   { id: '1440x900', width: 1440, height: 900, touch: false, mobile: false, label: 'desktop reference' }
 ]);
 
+/** Layouts with the mobile shell (⋯ menu, section nav). Only `compact` has the workspace button, the others the tablist. */
+const MOBILE = Object.freeze(['compact', 'medium']);
+const ALL = Object.freeze([...MOBILE, 'expanded']);
 /** Everything on screen except the topbar, which has its own `topbar` view. */
 const MAIN_REGION = Object.freeze({ include: ['body'], exclude: ['.topbar'] });
 /** Drawn canvases clip on purpose; their overflow is no finding. */
@@ -29,54 +35,64 @@ const CANVAS = Object.freeze(['#canvasWrapper', '.shield-canvas', 'canvas']);
 
 /**
  * Views per layout. Fields the runner understands:
- * - `layouts`: `phone` (≤ 960 px) and/or `desktop`;
+ * - `layouts`: the size classes that have this view (`compact`, `medium`, `expanded`);
+ * - `phone`: only where the stage chrome folds (`compact` or `short`, see `isPhone`);
  * - `workspace`: activate this workspace first (default `hardware`);
- * - `mobileView`: tap this bottom-nav entry first (phone layout only);
+ * - `mobileView`: tap this bottom-nav entry first (mobile shell only);
  * - `open`: click the first element matching this selector; `ready`: wait until it is visible;
  * - `close` / `closeWhen`: undo `open` afterwards (only if `closeWhen` matches);
  * - `region`: which part of the page is measured; `canvas`: containers whose clipping is intended;
  * - `metrics`: named element sizes for the report; `checkSwitch`: a workspace switch must be reachable.
  */
 export const VIEWS = Object.freeze([
-  { id: 'topbar', layouts: ['phone', 'desktop'], region: { include: ['.topbar'] } },
+  { id: 'topbar', layouts: ALL, region: { include: ['.topbar'] } },
   {
-    id: 'board', layouts: ['phone'], mobileView: 'board', region: MAIN_REGION, canvas: CANVAS,
-    metrics: { canvas: '#canvasWrapper' }, checkSwitch: true
-  },
-  { id: 'parts', layouts: ['phone'], mobileView: 'parts', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
-  { id: 'wiring', layouts: ['phone'], mobileView: 'wiring', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
-  { id: 'code', layouts: ['phone'], mobileView: 'code', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
-  {
-    id: 'hardware', layouts: ['desktop'], region: MAIN_REGION, canvas: CANVAS,
+    id: 'board', layouts: MOBILE, mobileView: 'board', region: MAIN_REGION, canvas: CANVAS,
     metrics: { canvas: '#canvasWrapper' }, checkSwitch: true
   },
   {
-    id: 'menu', layouts: ['phone'], open: '#btnMobileMenu', ready: '#topbarActions.open',
+    id: 'onboard', layouts: MOBILE, phone: true, mobileView: 'board', open: '#btnOnboardToggle', ready: '.onboard-bar.is-open .ob-pill',
+    close: '#btnOnboardToggle', closeWhen: '.onboard-bar.is-open', region: MAIN_REGION, canvas: CANVAS,
+    metrics: { canvas: '#canvasWrapper' }
+  },
+  {
+    id: 'warnings', layouts: MOBILE, phone: true, mobileView: 'board', open: '#btnWarnings', ready: '.sheet-panel .warn-text',
+    close: '.sheet-close', closeWhen: '.sheet', region: { include: ['.sheet-panel'] }
+  },
+  { id: 'parts', layouts: MOBILE, mobileView: 'parts', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
+  { id: 'wiring', layouts: MOBILE, mobileView: 'wiring', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
+  { id: 'code', layouts: MOBILE, mobileView: 'code', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
+  {
+    id: 'hardware', layouts: ['expanded'], region: MAIN_REGION, canvas: CANVAS,
+    metrics: { canvas: '#canvasWrapper' }, checkSwitch: true
+  },
+  {
+    id: 'menu', layouts: MOBILE, open: '#btnMobileMenu', ready: '#topbarActions.open',
     close: '#btnMobileMenu', closeWhen: '#topbarActions.open', region: { include: ['#topbarActions'] }
   },
   {
-    id: 'workspaces', layouts: ['phone'], open: '#btnWorkspaceMenu', ready: '.sheet-panel',
+    id: 'workspaces', layouts: ['compact'], open: '#btnWorkspaceMenu', ready: '.sheet-panel',
     close: '.sheet-close', closeWhen: '.sheet', region: { include: ['.sheet-panel'] }
   },
   {
-    id: 'help', layouts: ['phone', 'desktop'], mobileView: 'board', open: '#btnShortcutsHelp', ready: '#shortcutsPopover',
+    id: 'help', layouts: ALL, mobileView: 'board', open: '#btnShortcutsHelp', ready: '#shortcutsPopover',
     close: '#btnShortcutsHelp', closeWhen: '#btnShortcutsHelp[aria-expanded="true"]', region: { include: ['#shortcutsPopover'] }
   },
   {
-    id: 'device', layouts: ['phone', 'desktop'], workspace: 'device', ready: '.dev-body-grid', region: MAIN_REGION,
+    id: 'device', layouts: ALL, workspace: 'device', ready: '.dev-body-grid', region: MAIN_REGION,
     canvas: CANVAS, metrics: { stage: '#workspaceStage' }, checkSwitch: true
   },
   {
-    id: 'shield', layouts: ['phone', 'desktop'], workspace: 'shield', ready: '.shield-body', region: MAIN_REGION,
+    id: 'shield', layouts: ALL, workspace: 'shield', ready: '.shield-body', region: MAIN_REGION,
     canvas: CANVAS, metrics: { stage: '#workspaceStage', shieldBody: '.shield-body' }, checkSwitch: true
   },
-  { id: 'program', layouts: ['phone', 'desktop'], workspace: 'program', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
+  { id: 'program', layouts: ALL, workspace: 'program', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
   {
-    id: 'settings', layouts: ['phone', 'desktop'], open: '#btnOpenSettings', ready: '#settingsModal:not(.hidden)',
+    id: 'settings', layouts: ALL, open: '#btnOpenSettings', ready: '#settingsModal:not(.hidden)',
     close: '#btnCloseSettingsModal', closeWhen: '#settingsModal:not(.hidden)', region: { include: ['#settingsModal'] }
   },
   {
-    id: 'info', layouts: ['phone', 'desktop'], mobileView: 'parts', open: '.cat-info-btn', ready: '#compInfoModal:not(.hidden)',
+    id: 'info', layouts: ALL, mobileView: 'parts', open: '.cat-info-btn', ready: '#compInfoModal:not(.hidden)',
     close: '#btnCloseInfoModal', closeWhen: '#compInfoModal:not(.hidden)', region: { include: ['#compInfoModal'] }
   }
 ]);
@@ -85,7 +101,14 @@ export const LANGS = Object.freeze(['en', 'de', 'sq']);
 export const THEMES = Object.freeze(['dark', 'light']);
 
 export function layoutOf(size) {
-  return size.width <= PHONE_MAX_WIDTH ? 'phone' : 'desktop';
+  if (size.width <= COMPACT_MAX_WIDTH) return 'compact';
+  return size.width <= MEDIUM_MAX_WIDTH ? 'medium' : 'expanded';
+}
+
+/** Phones in both orientations: `compact`, or `short` below the desktop width. */
+export function isPhone(size) {
+  const layout = layoutOf(size);
+  return layout === 'compact' || (layout === 'medium' && size.height <= SHORT_MAX_HEIGHT);
 }
 
 /** `360x640/board`, plus `.de` / `.light` when the run is not English / dark. */
@@ -105,7 +128,7 @@ export function buildScenarioGroups({ matrix = MATRIX, views = VIEWS, langs = ['
       for (const size of matrix) {
         const layout = layoutOf(size);
         const scenarios = views
-          .filter((view) => view.layouts.includes(layout))
+          .filter((view) => view.layouts.includes(layout) && (!view.phone || isPhone(size)))
           .map((view) => ({ id: scenarioId(size, view, lang, theme), size, view, lang, theme, layout }))
           .filter((s) => !filter || filter.test(s.id));
         if (scenarios.length) groups.push({ size, lang, theme, scenarios });

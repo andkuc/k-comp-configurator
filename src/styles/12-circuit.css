@@ -187,6 +187,12 @@
 .hw-stage-mode-switch.hidden {
   display: none;
 }
+/* First in the top row (01, .stage-top), so it stays in place above the schematic while legend and pills wrap (#92) */
+@media (max-width: 1023px) {
+  .hw-stage-mode-switch {
+    order: -1;
+  }
+}
 .hw-stage-btn {
   height: 24px;
   padding: 0 10px;
@@ -205,6 +211,11 @@
 .hw-stage-btn.active {
   background: #0284c7;
   color: #ffffff;
+}
+@media (max-width: 1023px) {
+  .hw-stage-btn {
+    height: 28px;
+  }
 }
 .hw-schematic-overlay {
   position: absolute;

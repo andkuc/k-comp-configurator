@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #81 / #91 Mobile shell (≤ 960 px): workspace button and sheet, bottom nav from the declared sections, narrow topbar
-// #82 Desktop focus-mode collapse (kcomp_layout_v2 sc/ic) never blanks the ≤ 960 px panels; prefs stay untouched
+// #81 / #91 Mobile shell (< 1024 px): workspace button and sheet, bottom nav from the declared sections, narrow topbar
+// #82 Desktop focus-mode collapse (kcomp_layout_v2 sc/ic) never blanks the panels below 1024 px; prefs stay untouched
 // #87 Coarse pointers: tap tokens, one (pointer: coarse) block per partial, touch sizes at every width
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,7 +15,10 @@ import { setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
 import { bindCompactTopbar } from '../ui/layout/compact-topbar';
 import { closeSheet } from '../ui/layout/sheet';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
-import { cascade, cssRules, declarations, readStyle, selectors, stylePartials, topLevelPreludes, type CssRule } from './helpers/css-cascade';
+import {
+  beats, cascade, cssRules, declarations, element, readStyle, selectors, specificity, stylePartials, topLevelPreludes, valueAt,
+  type CssRule
+} from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 
 const MOBILE_VIEWS = ['board', 'parts', 'wiring', 'code'] as const;
@@ -59,6 +62,8 @@ const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('.sh
 const sheetIds = (): string[] => Array.from(document.querySelectorAll<HTMLElement>('.sheet [data-mws-id]')).map((el) => el.dataset.mwsId!);
 const tabIds = (): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>('#workspaceSwitchSlot [data-ws-id]')).map((el) => el.dataset.wsId!);
+/** The first switch to Shield imports its chunk, which takes more than waitFor()'s 1 s on a busy machine. */
+const LAZY_LOAD_MS = 10_000;
 /** The way a phone user switches: workspace button, then the entry in the sheet. */
 async function pickWorkspace(id: string): Promise<void> {
   wsBtn().click();
@@ -66,7 +71,7 @@ async function pickWorkspace(id: string): Promise<void> {
   await vi.waitFor(() => {
     expect(document.body.dataset.workspace).toBe(id);
     if (id !== 'hardware') expect(stage().querySelector('.shield-loading-msg')).toBeNull();
-  });
+  }, { timeout: LAZY_LOAD_MS });
 }
 function startShell(): void {
   resetArchEnv('esp32-s3-devkit');
@@ -89,7 +94,7 @@ describe('#81 / #91 mobile shell: no workspace dead end', () => {
         expect(stage().classList.contains('hidden')).toBe(to.id === 'hardware');
       }
     }
-  });
+  }, 2 * LAZY_LOAD_MS);
 
   it('returns from Device to the Hardware panel that was open before', async () => {
     navBtn('parts').click();
@@ -267,7 +272,7 @@ describe('#91 bottom nav from the declared sections', () => {
   });
 });
 
-describe('#91 narrow topbar (< 560 px): the project name moves into the ⋯ menu', () => {
+describe('#91 narrow topbar (compact, < 600 px): the project name moves into the ⋯ menu', () => {
   let unbind = (): void => {};
   const input = (): HTMLInputElement => document.querySelector<HTMLInputElement>('#projectNameInput')!;
   const resizeTo = (width: number): void => {
@@ -284,7 +289,7 @@ describe('#91 narrow topbar (< 560 px): the project name moves into the ⋯ menu
     vi.unstubAllGlobals();
   });
 
-  it('moves the one input with its value and listeners, and back at 560 px', () => {
+  it('moves the one input with its value and listeners, and back at 600 px', () => {
     const name = input();
     expect(name.closest('#topbarNameSlot')).not.toBeNull();
     expect(document.querySelector('.topbar')!.classList.contains('is-narrow')).toBe(true);
@@ -292,13 +297,13 @@ describe('#91 narrow topbar (< 560 px): the project name moves into the ⋯ menu
     name.dispatchEvent(new Event('input', { bubbles: true }));
     expect(state.projectName).toBe('Robot');
 
-    resizeTo(560);
+    resizeTo(600);
     expect(input()).toBe(name);
     expect(name.parentElement).toBe(document.querySelector('.brand'));
     expect(name.previousElementSibling?.className, 'its place in index.html').toBe('brand-sep');
     expect(name.value).toBe('Robot');
     expect(document.querySelector('.topbar')!.classList.contains('is-narrow')).toBe(false);
-    resizeTo(559);
+    resizeTo(599);
     expect(name.closest('#topbarNameSlot')).not.toBeNull();
     expect(document.querySelectorAll('#projectNameInput')).toHaveLength(1);
   });
@@ -315,32 +320,34 @@ describe('#91 narrow topbar (< 560 px): the project name moves into the ⋯ menu
   });
 });
 
-describe('#81 / #91 desktop (≥ 961 px) stays unchanged', () => {
-  it('shows button, name slot, banner and nav only inside the ≤ 960 px media block', () => {
+describe('#81 / #91 desktop (≥ 1024 px) stays unchanged', () => {
+  it('shows button, name slot, banner and nav only inside the < 1024 px media block', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/03-mobile.css'), 'utf-8');
-    const mobileStart = css.indexOf('@media (max-width: 960px)');
+    const mobileStart = css.indexOf('@media (max-width: 1023px)');
     expect(mobileStart).toBeGreaterThan(0);
     const COMPACT_ONLY = ['.mobile-ws-btn', '.mobile-name-slot', '.mobile-banner', '.mobile-nav'];
     for (const sel of COMPACT_ONLY) {
       const el = element(`html body header.topbar div${sel}`);
-      for (const w of [961, 1024, 1440]) expect(valueAt(el, 'display', w), `${sel} @ ${w}px`).toBe('none');
+      for (const w of [1024, 1440]) expect(valueAt(el, 'display', w), `${sel} @ ${w}px`).toBe('none');
     }
-    for (const sel of ['.mobile-ws-btn', '.mobile-banner', '.mobile-nav']) {
-      expect(valueAt(element(`html body div${sel}`), 'display', 960), sel).not.toBe('none');
+    for (const sel of ['.mobile-banner', '.mobile-nav']) {
+      for (const w of [390, 600, 1023]) expect(valueAt(element(`html body div${sel}`), 'display', w), `${sel} @ ${w}px`).not.toBe('none');
     }
-    expect(valueAt(element('html body header.topbar div.mobile-name-slot'), 'display', 960)).toBe('none');
+    expect(valueAt(element('html body header.topbar div.mobile-name-slot'), 'display', 1023)).toBe('none');
     expect(valueAt(element('html body header.topbar.is-narrow div.mobile-name-slot'), 'display', 390)).toBe('flex');
     expect(css).not.toMatch(/mobile-ws-(?:group|item)/);
   });
 });
 
-const DESKTOP_MEDIA = '@media (min-width: 961px)';
+/** The mobile shell: compact and medium. */
+const PHONE_MEDIA = '@media (max-width: 1023px)';
+const DESKTOP_MEDIA = '@media (min-width: 1024px)';
 const COLLAPSE_CLASS = /\.(sidebar|inspector)-collapsed\b/;
 /** `.sidebar-collapsed .sidebar` / `.inspector-collapsed .inspector`: the panel itself, not its resizer or button. */
 const PANEL_TARGET = /\.(sidebar|inspector)-collapsed\s+\.(sidebar|inspector)$/;
 
-describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
-  it('hides .sidebar / .inspector for a saved collapse state only inside the min-width: 961px block', () => {
+describe('#82 focus-mode collapse is scoped to ≥ 1024 px (MF-03)', () => {
+  it('hides .sidebar / .inspector for a saved collapse state only inside the min-width: 1024px block', () => {
     const panelRules = cascade().filter((r) => selectors(r).some((s) => PANEL_TARGET.test(s)));
     expect(panelRules.map((r) => `${r.file} ${r.selector}`)).toEqual([
       '06-usability-info.css .workspace.sidebar-collapsed .sidebar',
@@ -348,7 +355,7 @@ describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
     ]);
     for (const r of panelRules) {
       expect(r.media, r.selector).toEqual([DESKTOP_MEDIA]);
-      // ≥ 961 px unchanged: focus mode still hides the panel there
+      // ≥ 1024 px unchanged: focus mode still hides the panel there
       expect(r.body, r.selector).toMatch(/display:\s*none/);
     }
   });
@@ -365,11 +372,11 @@ describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
     }
   });
 
-  it('relies on 03-mobile.css hiding both resizers in the ≤ 960 px single-panel layout', () => {
+  it('relies on 03-mobile.css hiding both resizers below 1024 px', () => {
     const hidden = cascade().filter(
       (r) =>
         r.file === '03-mobile.css' &&
-        r.media.includes('@media (max-width: 960px)') &&
+        r.media.includes(PHONE_MEDIA) &&
         /display:\s*none/.test(r.body)
     );
     const hiddenSelectors = hidden.flatMap(selectors);
@@ -417,7 +424,7 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
     expect(storedPrefs()).toEqual(DESKTOP_PREFS);
     expect(state.sidebarCollapsed).toBe(true);
     expect(state.inspectorCollapsed).toBe(true);
-    // The classes stay on: the CSS media scope, not the prefs, keeps the panels visible at ≤ 960 px.
+    // The classes stay on: the CSS media scope, not the prefs, keeps the panels visible below 1024 px.
     expect(hwMain().classList.contains('sidebar-collapsed')).toBe(true);
     expect(hwMain().classList.contains('inspector-collapsed')).toBe(true);
 
@@ -435,20 +442,6 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
   });
 });
 
-const PHONE_MEDIA = '@media (max-width: 960px)';
-/** [ids, classes + attributes + pseudo-classes, types]; enough for the hand-written partials. */
-function specificity(selector: string): [number, number, number] {
-  const s = selector.replace(/::[\w-]+/g, '');
-  const ids = s.match(/#[\w-]+/g)?.length ?? 0;
-  const classes =
-    (s.match(/\.[\w-]+/g)?.length ?? 0) +
-    (s.match(/\[[^\]]*\]/g)?.length ?? 0) +
-    (s.match(/:(?!not\(|is\(|has\(|where\()[\w-]+/g)?.length ?? 0);
-  const types = s.replace(/\[[^\]]*\]|[#.:][\w-]+/g, ' ').match(/(^|[\s>+~(])[a-z][\w-]*/gi)?.length ?? 0;
-  return [ids, classes, types];
-}
-const beats = (a: [number, number, number], b: [number, number, number]): number =>
-  a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 const LONGHANDS: Record<string, string[]> = {
   flex: ['flex-grow', 'flex-shrink', 'flex-basis'],
   padding: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
@@ -471,7 +464,7 @@ const evalClamp = (value: string, vw: number): number => {
   return Math.min(max, Math.max(min, (slope * vw) / 100 - offset));
 };
 
-describe('#84 compact topbar at ≤ 960 px (MF-04)', () => {
+describe('#84 compact topbar below 1024 px (MF-04)', () => {
   const COMPACT = [
     { file: '03-mobile.css', selector: '.topbar .brand', keys: ['.brand'] },
     { file: '03-mobile.css', selector: '.topbar .topbar-controls', keys: ['.topbar-controls'] },
@@ -526,7 +519,7 @@ describe('#84 compact topbar at ≤ 960 px (MF-04)', () => {
       expect(decl['text-overflow']).toBe('ellipsis');
       for (const vw of [360, 390, 400]) expect(evalClamp(decl.width, vw)).toBe(compact);
       expect(evalClamp(decl.width, 412)).toBeLessThan(compact + 5);
-      expect(evalClamp(decl.width, 960)).toBe(full);
+      expect(evalClamp(decl.width, 1023)).toBe(full);
     }
   });
 });
@@ -551,7 +544,10 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     expect(root['--popover-max-h']).toContain('env(safe-area-inset-bottom, 0px)');
     expect(phoneRule('03-mobile.css', '.topbar').height).toBe('var(--topbar-h)');
     const definitions = cascade().filter((r) => POPOVER_VARS.some((v) => v in declarations(r)));
-    expect(definitions.map((r) => `${r.file} ${r.selector} ${r.media.join()}`)).toEqual([`03-mobile.css :root ${PHONE_MEDIA}`]);
+    const SHORT_MEDIA = '@media (max-width: 1023px) and (max-height: 500px)';
+    expect(definitions.map((r) => `${r.file} ${r.selector} ${r.media.join()}`)).toEqual([`03-mobile.css :root ${PHONE_MEDIA}`, `03-mobile.css :root ${SHORT_MEDIA}`]);
+    // The short mode (#92) only feeds the formula new heights.
+    expect(Object.keys(declarations(definitions[1]))).toEqual(['--topbar-h', '--mobile-nav-h']);
   });
 
   it('caps both popovers: max-height, internal scroll, overscroll containment and width ≤ 100vw − 16px', () => {
@@ -580,7 +576,7 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     const shell = [zIndexOf('03-mobile.css', '.topbar', [PHONE_MEDIA]), zIndexOf('03-mobile.css', '.mobile-nav', [PHONE_MEDIA])];
     expect(lifted).toBeGreaterThan(Math.max(...stageChrome));
     expect(lifted).toBeLessThan(Math.min(...shell));
-    // ≥ 961 px unchanged: no rule outside the phone block sizes, scrolls or moves either popover.
+    // ≥ 1024 px unchanged: no rule outside the phone block sizes, scrolls or moves either popover.
     const moved = cascade().filter(
       (r) =>
         r.media.join() !== PHONE_MEDIA &&
@@ -591,62 +587,7 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
   });
 });
 
-/** One element of the page as the cascade sees it: simple selectors of the element and of all its ancestors. */
-interface CssElement {
-  subject: Set<string>;
-  ancestors: Set<string>;
-}
-/** `#id`, `.class`, `[attr]`, `:pseudo`, `tag` and `*` of one compound selector. */
-const simples = (compound: string): string[] =>
-  compound.match(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|::?[\w-]+(?:\([^)]*\))?|^[a-z][\w-]*|\*/gi) ?? [];
-/** `'html body[data-workspace="device"] div.dev-workspace-shell'`: compounds from the root down to the element. */
-const element = (chain: string): CssElement => {
-  const parts = chain.trim().split(/\s+/);
-  return { subject: new Set(simples(parts.pop() ?? '')), ancestors: new Set(parts.flatMap(simples)) };
-};
-/** Combinators are ignored (descendant ≈ child); state pseudo-classes never match, like `targets()` above. */
-const matchesElement = (selector: string, el: CssElement): boolean => {
-  const compounds = selector.trim().split(/\s*[>+~]\s*|\s+/).filter(Boolean);
-  const subject = compounds.pop() ?? '';
-  const within = (compound: string, pool: Set<string>): boolean => {
-    const parts = simples(compound);
-    return parts.length > 0 && parts.every((p) => p === '*' || (!p.startsWith(':') && pool.has(p)));
-  };
-  return within(subject, el.subject) && compounds.every((c) => within(c, el.ancestors));
-};
-/** Media blocks in src/styles only test widths, the pointer, print and reduced motion (default: no preference). */
-const mediaAppliesAt = (prelude: string, width: number, coarse: boolean): boolean =>
-  !/print|prefers-/.test(prelude) &&
-  (coarse || !/pointer:\s*coarse/.test(prelude)) &&
-  (!coarse || !/pointer:\s*fine/.test(prelude)) &&
-  [...prelude.matchAll(/max-width:\s*(\d+)px/g)].every((m) => width <= Number(m[1])) &&
-  [...prelude.matchAll(/min-width:\s*(\d+)px/g)].every((m) => width >= Number(m[1]));
-const SHORTHANDS: Record<string, string[]> = {
-  overflow: ['overflow-x', 'overflow-y'],
-  flex: ['flex-grow', 'flex-shrink', 'flex-basis'],
-  inset: ['top', 'right', 'bottom', 'left'],
-  border: ['border-width', 'border-style', 'border-color']
-};
-let parsedCascade: CssRule[] | null = null;
-/** The value that wins `prop` for `el` at a viewport `width` (specificity, then source order), or null. */
-function valueAt(el: CssElement, prop: string, width: number, { coarse = false } = {}): string | null {
-  parsedCascade ??= cascade();
-  let best: { value: string; spec: [number, number, number] } | null = null;
-  for (const rule of parsedCascade) {
-    if (!rule.media.every((m) => mediaAppliesAt(m, width, coarse))) continue;
-    const decl = declarations(rule);
-    const hit = Object.keys(decl).filter((p) => p === prop || SHORTHANDS[p]?.includes(prop)).pop();
-    if (!hit) continue;
-    for (const selector of selectors(rule).filter((s) => matchesElement(s, el))) {
-      const spec = specificity(selector);
-      // Rules come in cascade order, so an equally specific later rule wins.
-      if (!best || beats(spec, best.spec) >= 0) best = { value: decl[hit], spec };
-    }
-  }
-  return best?.value ?? null;
-}
-
-describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', () => {
+describe('#85 Device stage scrolls below 1024 px instead of clipping (MF-06)', () => {
   const ROOT = 'html body[data-workspace="device"] section#workspaceStage.workspace-stage';
   const STAGE = element(ROOT);
   const SHELL = element(`${ROOT} div.dev-workspace-shell`);
@@ -664,9 +605,9 @@ describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', 
   const SEND_INPUT = element(`${SEND_FORM} input#devSendInput.dev-send-input`);
   const TOUCH = { coarse: true };
   const MIN_INPUT_FONT = 'max(16px, var(--fs-md))';
-  /** The §1 matrix up to the compact Device breakpoint: phones, tablet portrait, both threshold sides, 961–1020. */
-  const COMPACT = [360, 390, 412, 768, 844, 960, 961, 1020];
-  const DESKTOP = [1021, 1024, 1440];
+  /** The §1 matrix below the desktop width: phones, tablet portrait, 1023. */
+  const COMPACT = [360, 390, 412, 768, 844, 1023];
+  const DESKTOP = [1024, 1440];
 
   it('lets the stage scroll and the shell grow with its content while still filling the stage', () => {
     for (const w of COMPACT) {
@@ -717,7 +658,7 @@ describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', 
     }
   });
 
-  it('leaves the desktop layout ≥ 1021 px unchanged', () => {
+  it('leaves the desktop layout ≥ 1024 px unchanged', () => {
     for (const w of DESKTOP) {
       expect(valueAt(STAGE, 'overflow-y', w), `${w}px`).toBe('hidden');
       expect(valueAt(STAGE, 'align-items', w), `${w}px`).toBe('stretch');
@@ -759,7 +700,7 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
   const TOUCH = { coarse: true };
   /** Phones (portrait and 844×390 landscape), tablet portrait and the breakpoint itself. */
   const COMPACT = [360, 390, 412, 768, 844, 860];
-  const WIDER = [861, 960, 961, 1024, 1440];
+  const WIDER = [861, 1023, 1024, 1440];
 
   it('uses minmax(0, 1fr) and a shrinkable rail slot, so the body is never wider than the stage (grid blowout)', () => {
     for (const w of COMPACT) {
@@ -830,6 +771,14 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
     }
   });
 
+  it('stacks the panels on every phone in landscape too, also on the ones wider than 860 px (#92)', () => {
+    for (const [w, height] of [[844, 390], [896, 414], [932, 430], [1023, 500]]) {
+      expect(valueAt(BODY, 'grid-template-columns', w, { height }), `${w}×${height}`).toBe('minmax(0, 1fr)');
+      expect(valueAt(SHELL, 'overflow-y', w, { height }), `${w}×${height}`).toBe('auto');
+    }
+    expect(valueAt(BODY, 'grid-template-columns', 1024, { height: 390 }), 'a low desktop window keeps its columns').toBe('42px 192px minmax(280px, 1fr) 216px');
+  });
+
   it('leaves the layouts above 860 px unchanged', () => {
     for (const w of WIDER) {
       const wide = w > 1080;
@@ -875,8 +824,8 @@ function fontPx(value: string | null, scale: number): number {
 
 describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
   const TOUCH = { coarse: true };
-  /** Phones (≤ 400 / ≤ 560 / ≤ 860), tablets, both sides of 960 and of the desktop topbar steps, 1440 px reference. */
-  const WIDTHS = [360, 412, 768, 844, 960, 961, 1020, 1024, 1081, 1220, 1360, 1440];
+  /** Phones (≤ 400 / ≤ 560 / ≤ 860), tablets, both sides of 1024 and of the desktop topbar steps, 1440 px reference. */
+  const WIDTHS = [360, 412, 768, 844, 1020, 1023, 1024, 1081, 1220, 1360, 1440];
   const SCALES = [0.86, 1, 1.3];
   /** valueAt() walks the whole cascade per lookup; these two sweeps make about 1 600 lookups. */
   const SWEEP_TIMEOUT_MS = 30_000;

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Touch Hit Areas in Screen Pixels (#86): rewire handles, wire segments and board pins never drop below 24 px on
-// screen in the mobile viewport class (≤ 960 px), at any zoom. Desktop keeps its SVG-unit sizes. No core/state
+// screen in the mobile viewport class (< 1024 px), at any zoom. Desktop keeps its SVG-unit sizes. No core/state
 // import: callers pass the viewport class, the view box and the board scale in.
 
 /** WCAG 2.2 SC 2.5.8 minimum target size, in CSS pixels. */
@@ -12,7 +12,7 @@ export const HANDLE_HIT_R = { desktop: 9, mobile: 15 } as const;
 export const SEGMENT_HIT_W = { desktop: 11, mobile: 15 } as const;
 
 export interface HitScale {
-  /** Compact viewport class (`isCompactViewport()`, ui/layout/viewport.ts). */
+  /** Below the desktop width (`isMobileShell()`, ui/layout/viewport.ts). */
   mobile: boolean;
   /** Screen pixels per master SVG unit; 0 on desktop or while the canvas has no size (base sizes apply). */
   pxPerUnit: number;

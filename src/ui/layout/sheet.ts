@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Bottom Sheet (#91): the one modal panel of the compact layout. No imports: texts and content come from the caller.
-// Looks: `.sheet*` in 03-mobile.css (≤ 960 px only). #92 adds the side sheet for the medium layout.
+// Sheet (#91, #92): the one modal panel of the mobile shell. No imports: texts and content come from the caller.
+// Looks: `.sheet*` in 03-mobile.css (< 1024 px only), from the bottom on compact widths, from the right on medium ones.
 
 export interface SheetOptions {
   title: string;

@@ -21,6 +21,8 @@ export interface UiSessionSnapshot {
   mobileView: string;
   /** A module was added while another compact panel was showing: the next switch to `board` fits the view. */
   needsMobileFit: boolean;
+  /** Phones only (compact, short): the onboard strip is unfolded (#92). Folded at every start. */
+  onboardStripOpen: boolean;
   /** Last section per workspace (#91), except Hardware, whose section is `mobileView`. Replace the object on change. */
   workspaceSections: Readonly<Record<string, string>>;
 }
@@ -45,6 +47,7 @@ function createDefaultSession(): UiSessionSnapshot {
     pinFilter: 'all',
     mobileView: 'board',
     needsMobileFit: false,
+    onboardStripOpen: false,
     workspaceSections: {}
   };
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #88 Viewport service: answers and change events from a mocked matchMedia, the innerWidth fallback without it
-// (jsdom), and the compact-layout policy that turns the core's domain events into mobile view reactions.
+// #88 / #92 Viewport service: size classes, answers and change events from a mocked matchMedia, the innerWidth fallback without it
+// (jsdom), and the single-panel policy that turns the core's domain events into mobile view reactions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addComponent, getCompDef, getDisplayLabel } from '../core/hardware';
 import { loadPreset } from '../core/persistence';
@@ -10,27 +10,30 @@ import { t } from '../i18n';
 import { appBus } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
 import { setMobileView } from '../ui/dom-utils';
-import { COMPACT_MAX_PX, PIN_LEGEND_COMPACT_MAX_PX } from '../ui/layout/breakpoints';
+import { COMPACT_MAX_PX, MEDIUM_MAX_PX, PIN_LEGEND_COMPACT_MAX_PX, type SizeClass } from '../ui/layout/breakpoints';
 import { bindMobileViewPolicy, handleInstanceAdded } from '../ui/layout/mobile-view';
 import {
+  getSizeClass,
   getViewportWidth,
   hasFinePointer,
-  isCompactViewport,
+  isMobileShell,
   isPinLegendCompactViewport,
+  matchesViewport,
+  onSizeClassChange,
   onViewportChange
 } from '../ui/layout/viewport';
 import { resetArchEnv } from './helpers/test-env';
 
 type ChangeListener = (e: MediaQueryListEvent) => void;
 
-/** A matchMedia stand-in that evaluates `(max-width: Npx)` and `(any-pointer: fine)` against a settable screen. */
-function installMatchMedia(initial: { width: number; finePointer: boolean }) {
-  const screen = { ...initial };
+/** A matchMedia stand-in that evaluates max-width / max-height and `(any-pointer: fine)` against a settable screen. */
+function installMatchMedia(initial: { width: number; height?: number; finePointer: boolean }) {
+  const screen = { height: 768, ...initial };
   const queries: string[] = [];
   const lists: Array<{ media: string; listeners: Set<ChangeListener>; last: boolean }> = [];
   const evaluate = (media: string): boolean => {
-    const max = /^\(max-width: (\d+)px\)$/.exec(media);
-    if (max) return screen.width <= Number(max[1]);
+    const max = /^\(max-width: (\d+)px\)(?: and \(max-height: (\d+)px\))?$/.exec(media);
+    if (max) return screen.width <= Number(max[1]) && screen.height <= Number(max[2] ?? Infinity);
     if (media === '(any-pointer: fine)') return screen.finePointer;
     throw new Error(`unexpected media query ${media}`);
   };
@@ -74,17 +77,30 @@ describe('#88 viewport service with matchMedia', () => {
   it('answers from the media queries, not from window.innerWidth', () => {
     setInnerWidth(1440);
     const mm = installMatchMedia({ width: 390, finePointer: false });
-    expect(isCompactViewport()).toBe(true);
+    expect(getSizeClass()).toBe('compact');
+    expect(isMobileShell()).toBe(true);
     expect(isPinLegendCompactViewport()).toBe(true);
     expect(hasFinePointer()).toBe(false);
-    expect(mm.queries).toEqual([`(max-width: ${COMPACT_MAX_PX}px)`, `(max-width: ${PIN_LEGEND_COMPACT_MAX_PX}px)`, '(any-pointer: fine)']);
+    expect(mm.queries).toEqual([`(max-width: ${COMPACT_MAX_PX}px)`, `(max-width: ${MEDIUM_MAX_PX}px)`, `(max-width: ${PIN_LEGEND_COMPACT_MAX_PX}px)`, '(any-pointer: fine)']);
   });
 
-  it('keeps the thresholds at 960 and 1280 px (inclusive), read live on every call', () => {
-    const mm = installMatchMedia({ width: 960, finePointer: true });
-    expect(isCompactViewport()).toBe(true);
-    mm.set({ width: 961 });
-    expect(isCompactViewport()).toBe(false);
+  it('splits the size classes at 599 / 600 and 1023 / 1024 px, read live on every call', () => {
+    const mm = installMatchMedia({ width: 360, finePointer: true });
+    const at = (width: number): [SizeClass, boolean] => { mm.set({ width }); return [getSizeClass(), isMobileShell()]; };
+    expect([360, 599].map(at)).toEqual([['compact', true], ['compact', true]]);
+    expect([600, 960, 1023].map(at)).toEqual([['medium', true], ['medium', true], ['medium', true]]);
+    expect([1024, 1440].map(at)).toEqual([['expanded', false], ['expanded', false]]);
+  });
+
+  it('calls a window short up to 500 px of height, but never a desktop-wide one', () => {
+    const mm = installMatchMedia({ width: 844, height: 390, finePointer: false });
+    const shortAt = (width: number, height: number): boolean => { mm.set({ width, height }); return matchesViewport('short'); };
+    expect([shortAt(844, 390), shortAt(844, 500), shortAt(1023, 500)]).toEqual([true, true, true]);
+    expect([shortAt(844, 501), shortAt(390, 844), shortAt(1024, 390)]).toEqual([false, false, false]);
+  });
+
+  it('keeps the pin legend threshold at 1280 px (inclusive)', () => {
+    const mm = installMatchMedia({ width: 1024, finePointer: true });
     expect(isPinLegendCompactViewport()).toBe(true);
     mm.set({ width: 1280 });
     expect(isPinLegendCompactViewport()).toBe(true);
@@ -96,7 +112,7 @@ describe('#88 viewport service with matchMedia', () => {
   it('reports a change only when the answer flips, and unsubscribes cleanly', () => {
     const mm = installMatchMedia({ width: 1024, finePointer: true });
     const seen: boolean[] = [];
-    const off = onViewportChange('compact', (m) => seen.push(m));
+    const off = onViewportChange('mobileShell', (m) => seen.push(m));
     mm.set({ width: 900 });
     mm.set({ width: 800 });
     mm.set({ width: 1100 });
@@ -106,6 +122,22 @@ describe('#88 viewport service with matchMedia', () => {
     expect(mm.listenerCount()).toBe(0);
     mm.set({ width: 700 });
     expect(seen).toEqual([true, false]);
+  });
+
+  it('reports each size class once, also when a rotation or a resize skips medium', () => {
+    const mm = installMatchMedia({ width: 390, finePointer: true });
+    const seen: SizeClass[] = [];
+    const before: SizeClass[] = [];
+    const off = onSizeClassChange((size, previous) => { seen.push(size); before.push(previous); });
+    mm.set({ width: 844 });
+    mm.set({ width: 900 });
+    mm.set({ width: 390 });
+    mm.set({ width: 1280 });
+    mm.set({ width: 700 });
+    expect(seen).toEqual(['medium', 'compact', 'expanded', 'medium']);
+    expect(before).toEqual(['compact', 'medium', 'compact', 'expanded']);
+    off();
+    expect(mm.listenerCount()).toBe(0);
   });
 
   it('follows a pointer change separately from the width', () => {
@@ -124,29 +156,32 @@ describe('#88 viewport service without matchMedia (jsdom fallback)', () => {
   beforeEach(() => vi.stubGlobal('matchMedia', undefined));
 
   it('compares window.innerWidth with the same thresholds and assumes a fine pointer', () => {
-    setInnerWidth(960);
-    expect(isCompactViewport()).toBe(true);
-    setInnerWidth(961);
-    expect(isCompactViewport()).toBe(false);
+    const sizes = [599, 600, 1023, 1024].map((px) => { setInnerWidth(px); return getSizeClass(); });
+    expect(sizes).toEqual(['compact', 'medium', 'medium', 'expanded']);
     expect(isPinLegendCompactViewport()).toBe(true);
     setInnerWidth(1281);
     expect(isPinLegendCompactViewport()).toBe(false);
     expect(hasFinePointer()).toBe(true);
     expect(getViewportWidth()).toBe(1281);
+    setInnerWidth(844);
+    vi.stubGlobal('innerHeight', 390);
+    expect(matchesViewport('short')).toBe(true);
+    vi.stubGlobal('innerHeight', 501);
+    expect(matchesViewport('short')).toBe(false);
   });
 
   it('turns resize events into change events that fire only when the threshold is crossed', () => {
     setInnerWidth(1200);
     const seen: boolean[] = [];
-    const off = onViewportChange('compact', (m) => seen.push(m));
+    const off = onViewportChange('mobileShell', (m) => seen.push(m));
     const resizeTo = (px: number): void => {
       setInnerWidth(px);
       window.dispatchEvent(new Event('resize'));
     };
-    resizeTo(1000);
-    resizeTo(900);
+    resizeTo(1100);
+    resizeTo(1023);
     resizeTo(700);
-    resizeTo(961);
+    resizeTo(1024);
     expect(seen).toEqual([true, false]);
     off();
     resizeTo(500);
@@ -154,7 +189,7 @@ describe('#88 viewport service without matchMedia (jsdom fallback)', () => {
   });
 });
 
-describe('#88 compact-layout policy for core domain events', () => {
+describe('#88 single-panel policy for core domain events', () => {
   let events: Array<{ name: string; payload: unknown }> = [];
   let unbind: () => void = () => {};
 

@@ -100,7 +100,7 @@ describe('#91 a workspace registers by declaration only (Enclosure, #80)', () =>
     unmount: () => {},
     onProjectChange: () => {},
     onSectionChange: (id) => calls.push(`section:${id}`),
-    onViewportChange: ({ compact }) => calls.push(`compact:${String(compact)}`)
+    onViewportChange: ({ size }) => calls.push(`size:${size}`)
   };
   const row: WorkspaceDescriptor = {
     id: 'enclosure' as WorkspaceId,
@@ -154,7 +154,7 @@ describe('#91 a workspace registers by declaration only (Enclosure, #80)', () =>
     expect(getActiveWorkspace()).toBe('enclosure');
     expect(Array.from(nav().querySelectorAll<HTMLElement>('[data-section]')).map((el) => el.dataset.section)).toEqual(['model', 'print', 'dfm']);
     expect(currentSections()).toEqual(['model']);
-    expect(calls).toEqual(['compact:true', 'section:model']);
+    expect(calls).toEqual(['size:compact', 'section:model']);
 
     navBtn('dfm').click();
     expect(calls.at(-1)).toBe('section:dfm');
@@ -164,12 +164,26 @@ describe('#91 a workspace registers by declaration only (Enclosure, #80)', () =>
 
     calls.length = 0;
     resizeTo(1280);
-    expect(calls).toEqual(['compact:false']);
+    expect(calls).toEqual(['size:expanded']);
+    resizeTo(844);
+    expect(calls).toEqual(['size:expanded', 'size:medium', 'section:dfm']);
     resizeTo(390);
-    expect(calls).toEqual(['compact:false', 'compact:true', 'section:dfm']);
+    expect(calls.slice(3)).toEqual(['size:compact', 'section:dfm']);
   });
 
-  it('shows the viewer hint as a closable banner in the compact layout only, and never blocks the view', async () => {
+  it('reads the support level of the size class: a workspace that is full on medium shows its hint on compact only', async () => {
+    const { support } = row.mobile;
+    row.mobile.support = { compact: 'viewer', medium: 'full' };
+    try {
+      await activateWorkspace('enclosure');
+      const shownAt = (width: number): boolean => { resizeTo(width); return !banner().classList.contains('hidden'); };
+      expect([390, 599, 600, 1023, 1280].map(shownAt)).toEqual([true, true, false, false, false]);
+    } finally {
+      row.mobile.support = support;
+    }
+  });
+
+  it('shows the viewer hint as a closable banner below the desktop width only, and never blocks the view', async () => {
     expect(banner().classList.contains('hidden')).toBe(true);
     await activateWorkspace('enclosure');
     expect(banner().classList.contains('hidden')).toBe(false);
@@ -197,7 +211,7 @@ describe('#91 a workspace registers by declaration only (Enclosure, #80)', () =>
       expect(navBtn('model').getAttribute('aria-disabled')).toBe('true');
       expect(navBtn('print').hasAttribute('aria-disabled')).toBe(false);
       expect(currentSections()).toEqual(['print']);
-      expect(calls).toEqual(['compact:true', 'section:print']);
+      expect(calls).toEqual(['size:compact', 'section:print']);
       // The workspace itself lacks `wasm`: one more sentence in the banner, the view is there all the same.
       expect(banner().textContent).toContain('Shield PCB needs a feature this browser does not support.');
       expect(document.getElementById('workspaceStage')!.textContent).toBe('enclosure view');

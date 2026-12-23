@@ -18,7 +18,7 @@ import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
-import { isCompactViewport } from '../layout/viewport';
+import { isMobileShell } from '../layout/viewport';
 import { placementInputFor } from '../workbench/placement/input';
 import { cancelPlacement, getPlacementSnapshot, isPlacementActive, markPlacementSource } from '../workbench/placement/session';
 import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
@@ -300,7 +300,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
           },
           onAddPart: (partDefId: string, ev: MouseEvent) => {
             appBus.emit('placement:request', {
-              kind: 'discrete', id: partDefId, quick: ev.shiftKey, input: placementInputFor(ev), mobile: isCompactViewport()
+              kind: 'discrete', id: partDefId, quick: ev.shiftKey, input: placementInputFor(ev), mobile: isMobileShell()
             });
           }
         });

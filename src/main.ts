@@ -10,8 +10,8 @@ import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
 } from './ui/chrome-prefs';
 import { bindCompactTopbar } from './ui/layout/compact-topbar';
-import { bindMobileViewPolicy } from './ui/layout/mobile-view';
-import { isCompactViewport } from './ui/layout/viewport';
+import { bindMobileViewPolicy, openDefaultPane } from './ui/layout/mobile-view';
+import { isMobileShell } from './ui/layout/viewport';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
 import {
   mountBoardSvg, syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard,
@@ -173,7 +173,7 @@ async function init(): Promise<void> {
     initTheme();
     applyI18nToDom();
     bindCompactTopbar();
-    // Topbar and bottom nav take their final height before the board is fitted into the rest (≤ 960 px).
+    // Topbar and bottom nav take their final height before the board is fitted into the rest (mobile shell).
     renderWorkspaceSwitcher();
     applyThemeToDom();
     renderLanguageSwitcher($('#langSwitchSlot'), (loc) => {
@@ -227,11 +227,12 @@ async function init(): Promise<void> {
     syncProjectNameUI();
 
     loadLayoutPrefs();
+    openDefaultPane();
     state.autoSaveEnabled = detectInitialAutoSaveEnabled();
     const loadedFromHash = await tryLoadFromUrlHash();
     const loadedFromAuto = !loadedFromHash ? await tryLoadFromAutoSave() : false;
     if (!loadedFromHash && !loadedFromAuto) {
-      if (isCompactViewport()) zoomToBoard();
+      if (isMobileShell()) zoomToBoard();
       else applyViewBox();
     } else if (loadedFromAuto) {
       showToast(t('toast.restoredAutoSave'), {

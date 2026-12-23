@@ -137,7 +137,7 @@ describe('#91 bottom sheet', () => {
 
   it('is capped by 100dvh minus the safe areas, scrolls inside and lies above the shell but below the dialogs', () => {
     const rule = (selector: string): Record<string, string> =>
-      declarations(cascade().find((r) => r.file === '03-mobile.css' && r.selector === selector && r.media.join() === '@media (max-width: 960px)')!);
+      declarations(cascade().find((r) => r.file === '03-mobile.css' && r.selector === selector && r.media.join() === '@media (max-width: 1023px)')!);
     const cap = rule('.sheet-panel')['max-height'];
     expect(cap).toMatch(/^calc\(100dvh - \d+px/);
     expect(cap).toContain('env(safe-area-inset-top, 0px)');
@@ -148,8 +148,8 @@ describe('#91 bottom sheet', () => {
     for (const below of ['.topbar', '.mobile-nav', '.topbar-actions']) expect(z, below).toBeGreaterThan(Number(rule(below)['z-index']));
     const dialog = cascade().find((r) => r.file === '01-base-layout.css' && r.selector === '.modal' && 'z-index' in declarations(r))!;
     expect(z).toBeLessThan(Number(declarations(dialog)['z-index']));
-    // ≥ 961 px has no sheet: its looks exist in the compact layout only (plus the touch sizes).
-    const elsewhere = cascade().filter((r) => selectors(r).some((s) => /\.sheet\b/.test(s)) && !/max-width: 960px|pointer: coarse/.test(r.media.join()));
+    // ≥ 1024 px has no sheet: its looks exist below the desktop width only (plus the touch sizes).
+    const elsewhere = cascade().filter((r) => selectors(r).some((s) => /\.sheet\b/.test(s)) && !/max-width: 1023px|pointer: coarse/.test(r.media.join()));
     expect(elsewhere.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
   });
 });

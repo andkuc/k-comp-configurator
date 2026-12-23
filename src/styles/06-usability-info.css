@@ -16,11 +16,11 @@
 
 /* 2. Collapsible Left & Right Sidebars (Focus Mode)
    #82 (MF-03): hiding the panels is desktop-only. A collapse state saved on a wider
-   viewport (kcomp_layout_v2 sc/ic) must not blank Parts/Wiring/Code in the ≤ 960 px
-   single-panel layout, where the collapse buttons are hidden. The resizer rules below
-   stay global: they only restyle the resizer strips (and hide their ::after grip),
-   and 03-mobile.css hides both resizers at ≤ 960 px. */
-@media (min-width: 961px) {
+   viewport (kcomp_layout_v2 sc/ic) must not blank Parts/Wiring/Code below 1024 px,
+   where the collapse buttons are hidden. The resizer rules below stay global: they
+   only restyle the resizer strips (and hide their ::after grip), and 03-mobile.css
+   hides both resizers there. */
+@media (min-width: 1024px) {
   .workspace.sidebar-collapsed .sidebar {
     display: none;
   }
@@ -368,7 +368,7 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
   color: #15803d;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .topbar-sep,
   .resizer-collapse-btn {
     display: none !important;
@@ -815,6 +815,42 @@ html[data-theme="light"] .api-inline-code {
 .warn-item.is-clickable:hover .warn-locate-ico {
   opacity: 1;
   color: #38bdf8;
+}
+/* The same rows in the warnings sheet (#92): readable size, room for a finger, "locate" is a button of its own */
+@media (max-width: 1023px) {
+  .sheet-body .warn-item {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 8px;
+    border-radius: 8px;
+    font-size: var(--fs-lg);
+    line-height: 1.4;
+  }
+  .sheet-body .warn-item + .warn-item {
+    border-top: 1px solid var(--border);
+  }
+  .sheet-body .warn-text {
+    flex: 1 1 60%;
+  }
+  .sheet-body .warn-quick-btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: var(--fs-md);
+  }
+  .warn-locate-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-lg);
+    cursor: pointer;
+  }
 }
 
 /* Live Counter Badges on Inspector Tabs & Code Action Buttons */
@@ -1436,7 +1472,15 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
   flex-shrink: 0;
 }
 
-@media (max-width: 640px) {
+/* Dialogs are narrower than the window, so their grids follow the card (#92). Below the desktop width only; the lab sheet
+   is left out because it is printed. */
+@media (max-width: 1023px) {
+  .info-modal-card,
+  .about-modal-card {
+    container: dialog / inline-size;
+  }
+}
+@container dialog (max-width: 600px) {
   .info-hero-grid {
     grid-template-columns: 1fr;
   }
@@ -2080,7 +2124,7 @@ html[data-theme="light"] .warn-item.is-advisory {
   font-size: var(--fs-2xs);
   color: #64748b;
 }
-@media (max-width: 600px) {
+@container dialog (max-width: 540px) {
   .about-grid {
     grid-template-columns: 1fr;
   }
@@ -2245,7 +2289,7 @@ html[data-theme="light"] .opt-pin-chip.is-on {
 }
 
 /* #87: touch sizes for the legend, code jumps, catalog, card and toast controls (rules: see the block at the end
-   of 01). The panel collapse buttons only show at >= 961 px. */
+   of 01). The panel collapse buttons only show at >= 1024 px. */
 @media (pointer: coarse) {
   .pin-legend-toggle,
   .code-jump-btn,
@@ -2258,6 +2302,11 @@ html[data-theme="light"] .opt-pin-chip.is-on {
   .cat-locate-btn {
     min-width: var(--tap-min);
     min-height: var(--tap-min);
+  }
+  .warn-locate-btn,
+  .sheet-body .warn-quick-btn {
+    min-width: var(--tap-comfort);
+    min-height: var(--tap-comfort);
   }
   .resizer-collapse-btn {
     min-width: var(--tap-min);

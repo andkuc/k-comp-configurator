@@ -335,7 +335,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       }
     });
 
-    it('re-sizes on a viewport-class change across 960 px and restores the desktop sizes exactly', () => {
+    it('re-sizes on a viewport-class change across 1024 px and restores the desktop sizes exactly', () => {
       vi.useFakeTimers();
       setViewport(DESKTOP);
       window.dispatchEvent(new Event('resize'));

@@ -13,6 +13,8 @@ export const THRESHOLDS = Object.freeze({
   overlapMinPx: 4,
   /** Rounding slack for overflow checks. */
   tolerancePx: 1,
+  /** A target that shows by less than this is not hit-tested: the browser rounds point and edges to whole px each. */
+  hitTestMinPx: 2,
   /** A target with less than this share of its box on screen (or scrollable into view) is unreachable. */
   reachableFraction: 0.5,
   /** A screenshot changed when a cell of its 32×32 luminance signature moved by at least this much (0–255). */
@@ -43,7 +45,8 @@ export function reachability(target, T = THRESHOLDS) {
   if (fraction < T.reachableFraction) {
     return { ok: false, reason: target.clippedBy === 'viewport' ? 'offscreen' : 'clipped', fraction: round1(fraction) };
   }
-  if (target.covered) return { ok: false, reason: 'covered', by: target.covered };
+  const sliver = Math.min(width(target.screen), height(target.screen)) < T.hitTestMinPx;
+  if (target.covered && !sliver) return { ok: false, reason: 'covered', by: target.covered };
   return { ok: true };
 }
 
@@ -110,7 +113,7 @@ function overlapsOf(targets, ok, T) {
 /**
  * Turns one probe result into counts and violations.
  * `touch` enables the coarse-pointer rules (tap targets, input font size); `checkSwitch` requires a reachable
- * workspace switch (tablist entry or the topbar workspace button; that its sheet works shows in every phone scenario
+ * workspace switch (tablist entry or the topbar workspace button; that its sheet works shows in every mobile-shell scenario
  * of another workspace, which the driver opens through it).
  */
 export function evaluateScenario(raw, { touch = false, checkSwitch = false, errors = [] } = {}, T = THRESHOLDS) {

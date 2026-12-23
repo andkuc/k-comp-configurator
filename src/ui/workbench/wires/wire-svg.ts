@@ -7,7 +7,7 @@ import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
-import { isCompactViewport } from '../../layout/viewport';
+import { isMobileShell } from '../../layout/viewport';
 import { createSvgEl } from '../shared';
 import { HANDLE_HIT_R, handleHitRadius, readHitScale, segmentHitWidth } from '../hit-size';
 import { setHoveredNet } from './net-highlight';
@@ -28,7 +28,7 @@ export function renderComponentWiresAndHandles(
   const board = getActiveBoard();
   // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen in the mobile class); desktop keeps
   // 9 / 11 units. A fixed wire end has no gesture, so it keeps its base size and covers no pins.
-  const hitScale = readHitScale(isCompactViewport(), state.vb);
+  const hitScale = readHitScale(isMobileShell(), state.vb);
   const handleR = handleHitRadius(hitScale);
   const fixedEndR = String(hitScale.mobile ? HANDLE_HIT_R.mobile : HANDLE_HIT_R.desktop);
   const segW = segmentHitWidth(hitScale);

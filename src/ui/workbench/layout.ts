@@ -4,7 +4,7 @@
 import { SVG_NS, BASE_VB, GRID_SNAP } from '../../core/constants';
 import { state } from '../../core/state';
 import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
-import { isCompactViewport } from '../layout/viewport';
+import { isMobileShell } from '../layout/viewport';
 import { readHitScale, syncHitSizes } from './hit-size';
 import { getCompDef } from '../../core/hardware';
 import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
@@ -54,7 +54,7 @@ export function refreshTouchHitSizes(): void {
   const svg = typeof document !== 'undefined' ? document.getElementById('masterSvg') : null;
   if (!svg) return;
   const boardScale = getBoardGeometry(getActiveBoard(), state.carrierEnabled).scale;
-  syncHitSizes(svg, readHitScale(isCompactViewport(), state.vb), boardScale);
+  syncHitSizes(svg, readHitScale(isMobileShell(), state.vb), boardScale);
 }
 
 /** Debounced refreshTouchHitSizes(): runs once a pinch, wheel zoom or resize has settled. */

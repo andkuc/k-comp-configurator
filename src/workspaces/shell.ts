@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Top-Level Workspace Shell with Strict Module Lifecycle (mount/unmount/onProjectChange/onActiveNodeChange) & Lazy Loading.
-// Compact layout (≤ 960 px, #91): workspace button, bottom nav and banner come from the descriptors' `mobile` specs.
+// Below the desktop width (< 1024 px, #91, #92): workspace button, bottom nav and banner come from the descriptors' `mobile` specs.
 import { escapeHtml } from '../core/state';
 import { appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { deviceSession } from '../services';
 import { onLocaleChange, t } from '../i18n/index';
 import { closeSheet } from '../ui/layout/sheet';
-import { isCompactViewport, onViewportChange } from '../ui/layout/viewport';
+import { getSizeClass, onSizeClassChange } from '../ui/layout/viewport';
 import {
   chooseSection,
   getActiveSection,
@@ -120,7 +120,7 @@ function ensureShellSubscriptions(): void {
     uiSessionStore.subscribe((_snap, changed) => {
       if (changed.includes('mobileView') || changed.includes('workspaceSections')) markActiveSection(activeDescriptor());
     }),
-    onViewportChange('compact', () => {
+    onSizeClassChange(() => {
       closeSheet();
       renderMobileBanner(activeDescriptor());
       syncModuleLayout();
@@ -172,13 +172,13 @@ function selectSection(sectionId: string): void {
   if (chooseSection(activeDescriptor(), sectionId)) activeModule()?.onSectionChange?.(sectionId);
 }
 
-/** Tells the mounted module the layout class and, in the compact layout, which section the nav shows. */
+/** Tells the mounted module the size class and, below the desktop width, which section the nav shows. */
 function syncModuleLayout(): void {
   const mod = activeModule();
   if (!mod) return;
-  const compact = isCompactViewport();
-  mod.onViewportChange?.({ compact });
-  const section = compact ? getActiveSection(activeDescriptor()) : null;
+  const size = getSizeClass();
+  mod.onViewportChange?.({ size });
+  const section = size === 'expanded' ? null : getActiveSection(activeDescriptor());
   if (section !== null) mod.onSectionChange?.(section);
 }
 

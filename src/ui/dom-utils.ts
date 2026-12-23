@@ -7,6 +7,7 @@ import { escapeHtml, getCleanProjectName, state } from '../core/state';
 import { appBus, type ToastOptions } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
 import { t } from '../i18n/index';
+import { isSinglePanel } from './layout/viewport';
 
 export const $ = (sel: string): any => document.querySelector(sel);
 
@@ -47,7 +48,8 @@ export function showToast(msg: string, opts: ToastOptions | null = null): void {
 }
 
 /**
- * Shows a compact-layout Hardware panel; `uiSessionStore` owns the value, `body[data-mobile-view]` mirrors it for CSS.
+ * Shows a Hardware panel below the desktop width: instead of the board on compact widths, next to it on medium ones
+ * (`board` closes the pane). `uiSessionStore` owns the value, `body[data-mobile-view]` mirrors it for CSS.
  * The workspace shell marks the bottom-nav button from the same store value (#91).
  */
 export function setMobileView(view: string): void {
@@ -66,6 +68,9 @@ export function setMobileView(view: string): void {
     } else {
       appBus.emit('viewport:applyViewBox');
     }
+  } else if (!isSinglePanel()) {
+    // The pane takes width from the canvas next to it: the touch hit areas follow the new scale (#86).
+    appBus.emit('viewport:applyViewBox');
   }
 }
 

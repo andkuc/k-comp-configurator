@@ -59,7 +59,7 @@ The causes are structural:
   - truncated text.
 
   The audit produced about 80 screenshots.
-- **Matrix:** 360×640, 390×844 and 412×915 (phone portrait) · 844×390 (phone landscape) · 768×1024 (tablet portrait) · 1024×768 (tablet landscape, touch) · 1024×768 (desktop, mouse) · 961 and 960 (the threshold).
+- **Matrix:** 360×640, 390×844 and 412×915 (phone portrait) · 844×390 (phone landscape) · 768×1024 (tablet portrait) · 1024×768 (tablet landscape, touch) · 1024×768 (desktop, mouse) · 961 and 960 (the threshold). Since #92 the audit script uses 600×960 and 1023×768 (the edges of `medium`) instead of 960 and 961, plus 1440×900.
   - Views: Board, Parts, Wiring, Code, ⋯ menu, Device, Shield, Program, Settings and an info modal.
   - Also: EN/DE/SQ at 360 and 390, dark and light themes, and rotation 390×844 → 844×390 → back.
   - Gesture suite: pan, pinch, card drag, wire handle, pin tap, Shield canvas.
@@ -255,7 +255,7 @@ Notes:
 | `expanded` | ≥ 1024 px | tablets in landscape, laptops, desktops | today's desktop layout (unchanged for fine pointers) |
 
 - **Modifiers:**
-  - `short`: `(max-height: 500px)`.
+  - `short`: `(max-height: 500px)`, below 1024 px only (#92): a low desktop window keeps its layout.
   - `coarse`: `(pointer: coarse)`.
   - `hover-none`: `(hover: none)`.
 
@@ -264,16 +264,14 @@ Notes:
   - 600 px separates portrait phones from everything else. It is also the compact/medium boundary of Android's window size classes.
   - 1024 px leaves today's desktop untouched: iPads in landscape and laptops stay `expanded`.
   - 600–1023 px gets a real medium layout instead of the stretched phone UI.
-  - Until #92, the existing 960 px phone layout serves as both compact and medium (M-D1).
 - **Single source of truth:**
-  - `src/ui/layout/breakpoints.ts` holds DOM-free constants and media-query strings (`COMPACT_MAX = 599`, `MEDIUM_MAX = 1023`, `SHORT_MAX_H = 500`).
+  - `src/ui/layout/breakpoints.ts` holds DOM-free constants and media-query strings (`COMPACT_MAX_PX` 599, `MEDIUM_MAX_PX` 1023, `SHORT_MAX_HEIGHT_PX` 500).
   - `src/ui/layout/viewport.ts` is the only `matchMedia`-based service:
-    - `getViewport()` returns `{ size, short, coarse, hoverNone }`;
-    - `onViewportChange(cb)` notifies subscribers;
-    - the state is mirrored to `html[data-size][data-pointer]` for the few rules that need it.
+    - `getSizeClass()` names the class, `isMobileShell()` and `isSinglePanel()` answer the two questions callers have (is this the desktop layout, is the board covered by a panel);
+    - `onSizeClassChange(cb)` and `onViewportChange(query, cb)` notify subscribers.
 
-    All JS checks go through it (`isMobileViewport`, `innerWidth`, `<= 1280`).
-  - CSS cannot read custom properties inside `@media` or `@container`. Native `@custom-media` is also unavailable without a build plugin, and a plugin would be a new dependency. So CSS keeps literal values, and a Vitest contract test parses `src/styles/**/*.css`. It fails on any width or height literal that is not defined in `breakpoints.ts`. Today's 13 values go on an allowlist that shrinks with every iteration.
+    All JS checks go through it. The state is not mirrored to attributes on `html` as first planned: no rule needed it.
+  - CSS cannot read custom properties inside `@media` or `@container`. Native `@custom-media` is also unavailable without a build plugin, and a plugin would be a new dependency. So CSS keeps literal values, and a Vitest contract test parses `src/styles/**/*.css`. It fails on any width or height literal that is not defined in `breakpoints.ts`. The other widths sit on an allowlist per file that only shrinks: 19 entries before #92, 10 after it (five of them steps of the desktop topbar).
   - The core stays viewport-agnostic. `mutations.ts` and `persistence.ts` emit domain events; the UI decides about toasts, fitting and mobile views. `mobileView` lives only in `uiSessionStore` (together with #54 C2).
 - **Compact shell:**
   - **Top app bar:**
@@ -282,7 +280,7 @@ Notes:
     - undo/redo;
     - ⋯, which opens a sheet with project, board, preset, language, theme and settings.
 
-    Below 560 px the project name moves into the ⋯ menu and the brand badge is hidden (#91, `TOPBAR_NARROW_MAX_PX`): at 400 px about 100 px are free, which the workspace button needs for itself. #92 maps this to `compact`.
+    On `compact` the project name moves into the ⋯ menu and the brand badge is hidden (#91): at 400 px about 100 px are free, which the workspace button needs for itself. From 600 px on, the workspaces are icon tabs in the top bar (#92).
   - **Bottom nav:** shows the sections of the active workspace (at most five), rendered by the shell from the workspace's mobile spec. Badges stay.
   - **Sheets:** one dependency-free primitive, a bottom sheet on compact and a side sheet on medium. It serves the ⋯ menu, board and preset selection, help, long-press actions and compact inspectors. Each sheet:
     - has a `max-height` bound to `100dvh` minus safe areas and scrolls internally;
@@ -296,7 +294,7 @@ Notes:
 
     Target with the demo preset: canvas ≥ 60 % of the viewport height at 360×640 and ≥ 55 % at 844×390.
 - **Medium:** two panes where a workspace declares them, for example Hardware as canvas plus a side sheet for Parts and Inspector. The workspace switcher returns to the top bar.
-- **Container queries:** some panels appear both as a desktop column and as a full-width compact view: catalog, inspector cards, Device panes, the Shield side panel. These get `container-type: inline-size` and style their internals with `@container`. Window media queries then only decide the shell, which retires most per-panel breakpoints (1020, 1080, 860, 640…).
+- **Container queries:** some panels appear both as a narrow pane and as a full-width view. These get a named container and style their internals with `@container`. Result (#92): catalog, onboard strip, dialog cards and the stacked Shield parts list. The inspector cards fit from 300 to 575 px without a rule, and the Device panes only stack, which the window width decides. Containers exist below 1024 px only and never around `position: fixed` content or a page to print: containment would trap the first and disturb the breaks of the second. For the same reason the charter keeps its 720 px `@media` rule, which also matches a printed A4 page.
 
 ### 8.3 Input model
 
@@ -353,7 +351,7 @@ export interface WorkspaceMobileSpec {
   requires?: readonly CapabilityId[];                          // one missing → hint in the banner
   hintKey?: string;                                            // required for 'viewer' / 'unsupported'
 }
-// WorkspaceModule: onSectionChange?(id: string), onViewportChange?({ compact }: WorkspaceViewport)
+// WorkspaceModule: onSectionChange?(id: string), onViewportChange?({ size }: WorkspaceViewport)
 // WorkspaceContext: setSection(id) reports a section the view switched to by itself
 ```
 
@@ -678,6 +676,18 @@ Cross-dependencies:
   - nothing is clipped across the matrix;
   - fine-pointer desktops ≥ 1024 px are unchanged.
 - **Tests:** the breakpoint contract (the allowlist shrinks), the viewport service, the audit.
+- **Result (2026-12-23):** canvas height with the demo preset, before → after (the board view; at 768×1024 with the Parts pane open, which is the start state):
+
+  | Size | Before | After |
+  | :--- | :--- | :--- |
+  | 360×640 | 47 % | 75 % |
+  | 844×390 | 35 % | 75 % |
+  | 768×1024 | one panel at a time | 70 % next to the Parts pane, 75 % with the pane closed |
+
+  Different from the plan:
+  - The `short` top bar is 44 px high instead of 40 px, so the workspace tabs keep their touch size.
+  - The medium pane is not a sheet but part of the layout: canvas and pane stay usable side by side, "Board" closes the pane. It starts open on Parts, except in `short`. The side sheet is for lists that are opened briefly (warnings).
+  - The onboard strip also folds on `medium` when the stage is 400 px wide or less, which is the case at 600 px next to an open pane.
 
 #### `#93` F3 · Capability service and degradation UX · `P1`
 - **Fixes:** MF-23, MF-27, MF-28.

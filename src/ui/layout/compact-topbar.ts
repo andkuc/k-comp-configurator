@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Narrow Topbar (#91): below 560 px the workspace button needs the room of the project name, which moves into the ⋯ menu
+// Narrow Topbar (#91): on compact widths the workspace button needs the room of the project name, which moves into the ⋯ menu
 import { matchesViewport, onViewportChange } from './viewport';
 
 /** The one `#projectNameInput` moves (value, listeners and id stay with it); `.is-narrow` hides the brand badge. */
@@ -17,6 +17,6 @@ function applyNarrowTopbar(narrow: boolean): void {
 
 /** Applies the current width and follows it (once, from main.ts). Returns the unsubscribe function. */
 export function bindCompactTopbar(): () => void {
-  applyNarrowTopbar(matchesViewport('topbarNarrow'));
-  return onViewportChange('topbarNarrow', applyNarrowTopbar);
+  applyNarrowTopbar(matchesViewport('compact'));
+  return onViewportChange('compact', applyNarrowTopbar);
 }

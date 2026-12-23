@@ -149,43 +149,48 @@
           <g id="dragOverlayLayer" pointer-events="none"></g>
         </svg>
 
-        <!-- Collapsible Pin Status Legend -->
-        <div id="pinLegend" class="pin-legend" aria-label="Pin status legend" data-i18n-aria="legend.aria">
-          <button id="btnPinLegendToggle" class="pin-legend-toggle" type="button" aria-expanded="true" title="Toggle pin legend" data-i18n-title="legend.collapseTitle">
-            <span class="leg-info-ico" aria-hidden="true">i</span>
-            <span class="leg-compact-lbl" data-i18n="legend.pinsShort">Pins</span>
-          </button>
-          <div class="pin-legend-items">
-            <span class="leg-item"><span class="leg-dot leg-free"></span><span data-i18n="legend.free">Free</span></span>
-            <span class="leg-item"><span class="leg-dot leg-onboard">×</span><span data-i18n="legend.onboard">Onboard</span></span>
-            <span class="leg-item"><span class="leg-dot leg-blocked">×</span><span data-i18n="legend.reserved">Reserved</span></span>
-            <span class="leg-item"><span class="leg-dot leg-wired"></span><span data-i18n="legend.wired">Wired</span></span>
-            <span id="legHwUart" class="leg-item hidden" title="Hardware UART (RX cyan / TX blue, solid lines)" data-i18n-title="legend.hwUartTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-hw-rx" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" /><line class="leg-hw-tx" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" /></svg><span data-i18n="legend.hwUart">HW-UART</span></span>
-            <span id="legSwUart" class="leg-item hidden" title="Software UART (RX purple / TX amber, dashed lines)" data-i18n-title="legend.swUartTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-sw-rx" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-dasharray="6,3.5" /><line class="leg-sw-tx" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-dasharray="6,3.5" /></svg><span data-i18n="legend.swUart">SW-UART</span></span>
-            <span id="legI2c" class="leg-item hidden" title="I²C bus (SDA green / SCL yellow, shared dash-dot bus lines)" data-i18n-title="legend.i2cTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-i2c-sda" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /><line class="leg-i2c-scl" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /></svg><span data-i18n="legend.i2c">I²C</span></span>
+        <!-- Top row of the canvas: legend, stage switch and resource pills. No box of its own on desktop; below 1024 px
+             the three wrap instead of covering each other (#92). -->
+        <div class="stage-top">
+          <!-- Collapsible Pin Status Legend -->
+          <div id="pinLegend" class="pin-legend" aria-label="Pin status legend" data-i18n-aria="legend.aria">
+            <button id="btnPinLegendToggle" class="pin-legend-toggle" type="button" aria-expanded="true" title="Toggle pin legend" data-i18n-title="legend.collapseTitle">
+              <span class="leg-info-ico" aria-hidden="true">i</span>
+              <span class="leg-compact-lbl" data-i18n="legend.pinsShort">Pins</span>
+            </button>
+            <div class="pin-legend-items">
+              <span class="leg-item"><span class="leg-dot leg-free"></span><span data-i18n="legend.free">Free</span></span>
+              <span class="leg-item"><span class="leg-dot leg-onboard">×</span><span data-i18n="legend.onboard">Onboard</span></span>
+              <span class="leg-item"><span class="leg-dot leg-blocked">×</span><span data-i18n="legend.reserved">Reserved</span></span>
+              <span class="leg-item"><span class="leg-dot leg-wired"></span><span data-i18n="legend.wired">Wired</span></span>
+              <span id="legHwUart" class="leg-item hidden" title="Hardware UART (RX cyan / TX blue, solid lines)" data-i18n-title="legend.hwUartTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-hw-rx" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" /><line class="leg-hw-tx" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" /></svg><span data-i18n="legend.hwUart">HW-UART</span></span>
+              <span id="legSwUart" class="leg-item hidden" title="Software UART (RX purple / TX amber, dashed lines)" data-i18n-title="legend.swUartTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-sw-rx" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-dasharray="6,3.5" /><line class="leg-sw-tx" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-dasharray="6,3.5" /></svg><span data-i18n="legend.swUart">SW-UART</span></span>
+              <span id="legI2c" class="leg-item hidden" title="I²C bus (SDA green / SCL yellow, shared dash-dot bus lines)" data-i18n-title="legend.i2cTitle"><svg class="leg-wire-svg" viewBox="0 0 24 10" width="24" height="10" aria-hidden="true"><line class="leg-i2c-sda" x1="1" y1="2.5" x2="23" y2="2.5" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /><line class="leg-i2c-scl" x1="1" y1="7.5" x2="23" y2="7.5" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-dasharray="7,3,1.5,3" /></svg><span data-i18n="legend.i2c">I²C</span></span>
+            </div>
+          </div>
+
+          <!-- Opt-In Floating Workbench / Schematic+Multimeter Switch (hidden when discrete circuits disabled) -->
+          <div id="hwStageModeSwitch" class="hw-stage-mode-switch hidden" role="tablist" aria-label="Hardware view mode">
+            <button type="button" class="hw-stage-btn active" data-hw-stage="workbench" role="tab" aria-selected="true">⊞ <span data-i18n="circuit.stageWorkbench">Workbench</span></button>
+            <button type="button" class="hw-stage-btn" data-hw-stage="schematic" role="tab" aria-selected="false">⏚ <span data-i18n="circuit.stageSchematic">Schematic &amp; Meter</span></button>
+          </div>
+
+          <!-- Floating Top-Right Hardware Resource HUD (5V Current, SRAM & OLED Mode — aligned with Pin Legend) -->
+          <div id="stageResourceHud" class="stage-resource-hud" aria-label="Hardware resource monitors">
+            <div class="sram-compact">
+              <span id="currentText" class="sram-pill current-pill" title="Estimated 5V USB current draw">5V ~0mA</span>
+              <span id="sramText" class="sram-pill">SRAM 0%</span>
+              <button id="btnOledMode" class="btn-oled-mode" type="button" title="Toggle OLED memory mode: Full (1024 B) vs Paged (160 B)">OLED: Full</button>
+            </div>
           </div>
         </div>
 
-        <!-- Opt-In Floating Workbench / Schematic+Multimeter Switch (hidden when discrete circuits disabled) -->
-        <div id="hwStageModeSwitch" class="hw-stage-mode-switch hidden" role="tablist" aria-label="Hardware view mode">
-          <button type="button" class="hw-stage-btn active" data-hw-stage="workbench" role="tab" aria-selected="true">⊞ <span data-i18n="circuit.stageWorkbench">Workbench</span></button>
-          <button type="button" class="hw-stage-btn" data-hw-stage="schematic" role="tab" aria-selected="false">⏚ <span data-i18n="circuit.stageSchematic">Schematic &amp; Meter</span></button>
-        </div>
         <div id="hwSchematicOverlay" class="hw-schematic-overlay hidden"></div>
         <div id="circuitWireBanner" class="circuit-wire-banner hidden" role="status"></div>
         <div id="placementHint" class="placement-hint hidden" role="status" aria-live="polite" tabindex="-1">
           <span class="placement-hint-text"></span>
           <button id="btnPlacementConfirm" class="placement-hint-confirm hidden" type="button" aria-label="Place here" title="Place here">✓</button>
           <button id="btnPlacementCancel" class="placement-hint-cancel" type="button" aria-label="Cancel placement (Esc)" title="Cancel placement (Esc)">✕</button>
-        </div>
-
-        <!-- Floating Top-Right Hardware Resource HUD (5V Current, SRAM & OLED Mode — aligned with Pin Legend) -->
-        <div id="stageResourceHud" class="stage-resource-hud" aria-label="Hardware resource monitors">
-          <div class="sram-compact">
-            <span id="currentText" class="sram-pill current-pill" title="Estimated 5V USB current draw">5V ~0mA</span>
-            <span id="sramText" class="sram-pill">SRAM 0%</span>
-            <button id="btnOledMode" class="btn-oled-mode" type="button" title="Toggle OLED memory mode: Full (1024 B) vs Paged (160 B)">OLED: Full</button>
-          </div>
         </div>
 
         <!-- Floating Zoom, Options & Shortcuts Controls -->
@@ -250,9 +255,16 @@
         <div id="boardTooltip" class="board-tooltip hidden"></div>
       </div>
 
-      <!-- COMPACT ONBOARD COMPONENTS STRIP -->
+      <!-- COMPACT ONBOARD COMPONENTS STRIP. On phones the strip folds behind its label and the warnings bar becomes a
+           counter next to it (#92). -->
       <div class="onboard-bar">
         <span class="bar-label" data-i18n="onboard.label">ONBOARD</span>
+        <button id="btnOnboardToggle" class="onboard-toggle" type="button" aria-expanded="false" aria-controls="onboardStrip">
+          <span class="bar-label" data-i18n="onboard.label">ONBOARD</span>
+          <span id="onboardCount" class="onboard-count"></span>
+          <span class="onboard-caret" aria-hidden="true">▴</span>
+        </button>
+        <button id="btnWarnings" class="warn-chip hidden" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
         <div id="onboardStrip" class="onboard-strip"></div>
       </div>
     </section>
@@ -303,7 +315,7 @@
     </aside>
   </main>
 
-  <!-- BOTTOM NAV (≤ 960px): sections of the active workspace, rendered by src/workspaces/mobile-nav.ts -->
+  <!-- BOTTOM NAV (< 1024px): sections of the active workspace, rendered by src/workspaces/mobile-nav.ts -->
   <nav class="mobile-nav" id="mobileNav" aria-label="Workspace sections" data-i18n-aria="mobile.aria"></nav>
 
   <div id="statusToast" class="status-toast hidden"></div>

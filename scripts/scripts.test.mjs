@@ -53,12 +53,13 @@ import {
   formatSummary,
   isUndersized,
   passesSpacingException,
+  reachability,
   signatureDistance,
   summarize
 } from './mobile-audit/evaluate.mjs';
 import { KNOWN_SCHEMA, knownAsBaseline, knownFromReport, validateKnownList } from './mobile-audit/known.mjs';
 import { decodePng, imageSignature, pngSignature } from './mobile-audit/png.mjs';
-import { MATRIX, VIEWS, buildScenarioGroups, layoutOf } from './mobile-audit/scenarios.mjs';
+import { COMPACT_MAX_WIDTH, MATRIX, MEDIUM_MAX_WIDTH, SHORT_MAX_HEIGHT, VIEWS, buildScenarioGroups, isPhone, layoutOf } from './mobile-audit/scenarios.mjs';
 
 test('inspect-pack: verifies installed kcomp-avr-v2 lockfile and summary', () => {
   const lock = verifyPackLock('kcomp-avr-v2');
@@ -819,18 +820,26 @@ test('boundary-rules: the real src/ tree passes all ratchets with exact, untight
 
 const auditIds = (groups) => groups.flatMap((g) => g.scenarios.map((s) => s.id));
 
-test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at 960/961 and honours --only, --lang and --theme (#83)', () => {
-  for (const id of ['360x640', '390x844', '412x915', '844x390', '768x1024', '1024x768-touch', '1024x768', '961x768', '960x768']) {
+test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at the size classes of the app and honours --only, --lang and --theme (#83)', () => {
+  for (const id of ['360x640', '390x844', '412x915', '844x390', '768x1024', '1024x768-touch', '1024x768', '1023x768', '600x960']) {
     assert.ok(MATRIX.some((s) => s.id === id), `matrix lacks ${id}`);
   }
-  assert.equal(layoutOf({ width: 960 }), 'phone');
-  assert.equal(layoutOf({ width: 961 }), 'desktop');
+  assert.deepEqual([599, 600, 1023, 1024].map((width) => layoutOf({ width })), ['compact', 'medium', 'medium', 'expanded']);
+  const breakpoints = readFileSync('src/ui/layout/breakpoints.ts', 'utf-8');
+  for (const [name, value] of [['COMPACT_MAX_PX', COMPACT_MAX_WIDTH], ['MEDIUM_MAX_PX', MEDIUM_MAX_WIDTH], ['SHORT_MAX_HEIGHT_PX', SHORT_MAX_HEIGHT]]) {
+    assert.ok(breakpoints.includes(`export const ${name} = ${value};`), `the audit and breakpoints.ts disagree on ${name}`);
+  }
+  assert.deepEqual([...new Set(MATRIX.map(layoutOf))].sort(), ['compact', 'expanded', 'medium'], 'every size class is measured');
   const all = buildScenarioGroups();
   assert.deepEqual(all.map((g) => g.size.id), MATRIX.map((s) => s.id), 'one page load per size');
   const ids = auditIds(all);
-  for (const id of ['960x768/board', '960x768/menu', '960x768/workspaces', '961x768/hardware', '1024x768-touch/hardware', '844x390/device', '360x640/info']) assert.ok(ids.includes(id), id);
-  for (const id of ['961x768/board', '960x768/hardware', '1024x768/menu', '1024x768/workspaces']) assert.ok(!ids.includes(id), id);
+  for (const id of ['600x960/board', '1023x768/menu', '412x915/workspaces', '1024x768/hardware', '1024x768-touch/hardware', '844x390/device', '360x640/info']) assert.ok(ids.includes(id), id);
+  for (const id of ['1024x768/board', '1023x768/hardware', '1024x768/menu', '600x960/workspaces', '1024x768/workspaces']) assert.ok(!ids.includes(id), id);
   assert.equal(new Set(ids).size, ids.length, 'scenario ids are unique');
+  assert.deepEqual(MATRIX.filter(isPhone).map((s) => s.id), ['360x640', '390x844', '412x915', '844x390'], 'compact, and short in landscape');
+  for (const view of ['onboard', 'warnings']) {
+    assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter(isPhone).map((s) => `${s.id}/${view}`), 'folded stage chrome exists on phones only');
+  }
 
   const menuTopbar = auditIds(buildScenarioGroups({ only: 'menu|topbar' }));
   assert.ok(menuTopbar.length > 0 && menuTopbar.every((id) => /menu|topbar/.test(id)));
@@ -998,6 +1007,14 @@ test('mobile-audit: a 24.0 px target from 0.1 px probe edges is not undersized (
   const { violations, counts } = evaluateScenario(auditRaw([close, chip]), { touch: true });
   assert.deepEqual(kindsOf(violations), ['tap-target:#chip']);
   assert.equal(counts.below24, 1);
+});
+
+test('mobile-audit: a control that peeks into the window by less than 2 px is not "covered", scrolling reaches it (#92)', () => {
+  // 844x390/shield.de: the third part starts at 389.4 px in a 390 px high window; 1023x768/wiring on Linux showed 1 px.
+  const peek = (top) => auditTarget('#part', [427, top, 818, top + 45.4], { screen: [427, top, 818, 390], covered: 'nothing' });
+  assert.deepEqual(reachability(peek(389.4)), { ok: true });
+  assert.deepEqual(reachability(peek(389)), { ok: true });
+  assert.deepEqual(reachability(peek(388)), { ok: false, reason: 'covered', by: 'nothing' });
 });
 
 test('mobile-audit: report diff lists regressions, fixes, changed sizes and screenshots; --strict exit codes (#83)', () => {

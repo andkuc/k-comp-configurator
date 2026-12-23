@@ -235,10 +235,11 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     expect(historyPushes()).toBe(0);
   });
 
-  it('mobile: switches to the board view before the ghost, then offers the jump to the inspector', async () => {
+  it('mobile: asks for the board before the ghost, then offers the jump to the inspector', async () => {
     await requestPlacement({ id: 'bmp280', input: 'touch', mobile: true });
     expect(isPlacementActive()).toBe(true);
-    expect(events.find((e) => e.name === 'ui:setMobileView')?.payload).toEqual({ view: 'board' });
+    expect(events.filter((e) => e.name === 'ui:showBoard')).toHaveLength(1);
+    expect(events.filter((e) => e.name === 'ui:setMobileView'), 'the layout decides whether that takes a switch (#92)').toEqual([]);
     confirmBtn().click();
     const toast = events.filter((e) => e.name === 'ui:toast').pop()?.payload as { msg: string; opts: { actionLabel: string; onAction: () => void } };
     expect(toast.msg).toBe(t('placement.placedMobile', { name: getDisplayLabel(getCompDef('bmp280')) }));
