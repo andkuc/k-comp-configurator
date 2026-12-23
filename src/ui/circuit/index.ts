@@ -15,6 +15,7 @@ import {
 import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
+import { uiSessionStore } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
@@ -212,6 +213,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       const tag = (ev.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (!lastDerived || !state.circuit || stageMode !== 'workbench') return;
+      if (uiSessionStore.get().activeWorkspace !== 'hardware') return; // the selection is out of sight there (#130)
       if (isPlacementActive()) return; // Esc / R / Enter belong to the placement session (#71)
 
       if (ev.key === 'Escape') {

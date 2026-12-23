@@ -20,6 +20,8 @@ const locale: LocaleDefinition = {
     'topbar.projectTitle': 'Projektname (wird im .ino-Header, Dateinamen, Teilen-Link & Laborblatt verwendet)',
     'topbar.undoTitle': 'Rückgängig (Strg+Z)',
     'topbar.redoTitle': 'Wiederholen (Strg+Y)',
+    'topbar.undoInTitle': 'Rückgängig in {name} (Strg+Z). Projektschritte: in {home}',
+    'topbar.redoInTitle': 'Wiederholen in {name} (Strg+Y). Projektschritte: in {home}',
     'topbar.loadPreset': 'Vorlage laden…',
     'topbar.loadPresetTitle': 'Labor-Vorlage laden',
     'topbar.stopPrint': 'Laborblatt',

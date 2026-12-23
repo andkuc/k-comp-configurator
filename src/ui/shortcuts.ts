@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Global Keyboard Shortcuts (Escape Dismiss, Undo/Redo, Save, Delete & Quick-Rotate)
 import { removeComponent } from '../core/hardware';
-import { performRedo, performUndo } from '../core/persistence';
 import { state } from '../core/state';
 import { closeLanguageMenu } from '../i18n/index';
+import { uiSessionStore } from '../store/ui-session';
 import { $ } from './dom-utils';
+import { redoStep, undoStep } from './history';
 import { hideTooltip } from './inspector';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
@@ -85,13 +86,13 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      if (e.shiftKey) void performRedo();
-      else void performUndo();
+      if (e.shiftKey) redoStep();
+      else undoStep();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
       e.preventDefault();
-      void performRedo();
+      redoStep();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -99,6 +100,8 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       void saveProjectFile();
       return;
     }
+    // The focused module is out of sight in every other workspace, and Shield has these keys itself (#130).
+    if (uiSessionStore.get().activeWorkspace !== 'hardware') return;
     if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace') && state.focusedId) {
       e.preventDefault();
       removeComponent(state.focusedId);

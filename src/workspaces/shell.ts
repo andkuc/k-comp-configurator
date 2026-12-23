@@ -28,7 +28,7 @@ import {
   type WorkspaceDescriptor,
   type WorkspaceId
 } from './registry';
-import type { WorkspaceContext, WorkspaceModule } from './types';
+import type { WorkspaceContext, WorkspaceHistory, WorkspaceModule } from './types';
 import { openWorkspaceSheet, renderWorkspaceButton } from './workspace-sheet';
 
 let activeWorkspaceId: WorkspaceId = DEFAULT_WORKSPACE_ID;
@@ -146,6 +146,7 @@ function unmountCurrentModule(): void {
     mountedModule.unmount();
     mountedModule = null;
     mountedContainer = null;
+    appBus.emit('history:updateButtons');
   }
 }
 
@@ -166,6 +167,11 @@ function getVisibleWorkspaces(): WorkspaceDescriptor[] {
 /** The mounted module, unless it still belongs to the previous workspace while the next one loads. */
 function activeModule(): WorkspaceModule | null {
   return mountedModule?.id === activeWorkspaceId ? mountedModule : null;
+}
+
+/** The own history of the open workspace, or null when its steps are those of the project (#130). */
+export function getActiveWorkspaceHistory(): WorkspaceHistory | null {
+  return activeModule()?.history ?? null;
 }
 
 function selectSection(sectionId: string): void {
@@ -238,6 +244,7 @@ function mountResolvedModule(stage: HTMLElement, mod: WorkspaceModule, derived?:
   mountedModule = mod;
   mountedContainer = stage;
   syncModuleLayout();
+  appBus.emit('history:updateButtons');
 }
 
 /** The lazy part of a workspace did not arrive: say so and offer a way on instead of loading in circles. */

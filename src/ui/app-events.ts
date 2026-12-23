@@ -9,8 +9,6 @@ import {
   applyProjectDocument,
   clearAutoSaveDraft,
   loadPreset,
-  performRedo,
-  performUndo,
   pushUndoState,
   resetToNewDesign,
   scheduleAutoSave
@@ -22,6 +20,7 @@ import { activateWorkspace } from '../workspaces';
 import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
 import { renderSketchCode } from './code-preview';
 import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
+import { redoStep, undoStep } from './history';
 import { renderCatalogList, renderCategoryTabs } from './inspector';
 import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
@@ -143,8 +142,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (theme !== state.theme) switchTheme();
   });
 
-  ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', () => { void performUndo(); });
-  ($('#btnRedo') as HTMLElement | null)?.addEventListener('click', () => { void performRedo(); });
+  ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', undoStep);
+  ($('#btnRedo') as HTMLElement | null)?.addEventListener('click', redoStep);
   ($('#btnShareLink') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void shareProjectLink(); });
   ($('#btnSaveProject') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void saveProjectFile(); });
   ($('#btnLoadProject') as HTMLElement | null)?.addEventListener('click', () => {

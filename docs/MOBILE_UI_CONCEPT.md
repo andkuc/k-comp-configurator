@@ -811,7 +811,7 @@ Cross-dependencies:
   - Properties, tool options, parts, grid and view (layers, solder side, 2.5D stack-up, command line) are sheets that show the desktop panels again, so both layouts have the same controls.
   - "Desktop unchanged" holds from 1024 px on. Between 861 and 1023 px the columns gave way to the tablet layout, with a mouse too, as in Hardware since #92.
   - The command line starts closed below 1024 px, also in the Professional preset.
-  - The bar above the canvas has its own ↶ ↷ for the Shield history; the topbar buttons act on the project (#130).
+  - The bar above the canvas has its own ↶ ↷ for the Shield history; since #130 the topbar buttons act on it too while Shield is open.
   - Canvas share of the window: 360×640 from 155 to 423 px in height; 844×390 from below the fold to 293 px.
   - **Simulated only:** touch events sent through the DevTools protocol to desktop Chrome at 360×640, 390×844, 844×390, 768×1024 and 1024×768, a context lost through `WEBGL_lose_context`, plus the jsdom suites.
   - **Open:** a real phone (§11, row 15 and the Shield part of row 5). The command line above the on-screen keyboard came with #97.

@@ -38,7 +38,8 @@ import {
   captureSnapshot, pushUndoState, performUndo,
   tryLoadFromUrlHash, loadPreset, scheduleAutoSave, tryLoadFromAutoSave, resetToNewDesign
 } from './core/persistence';
-import { announceStartupProject, bindShareLabels, populatePresets, updateHistoryButtons } from './ui/project-actions';
+import { updateHistoryButtons } from './ui/history';
+import { announceStartupProject, bindShareLabels, populatePresets } from './ui/project-actions';
 import {
   applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
 } from './ui/topbar-chrome';

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Browser DOM Actions for Project Persistence (Save Dialog / Download, Share Link, Start-Up Toast, Presets & History Buttons)
+// Browser DOM Actions for Project Persistence (Save Dialog / Download, Share Link, Start-Up Toast & Presets)
 import { getActiveBoard } from '../boards';
 import {
   buildProjectExportDocument,
@@ -19,13 +19,6 @@ import { hasFinePointer, onViewportChange } from './layout/viewport';
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
 const toast = (msg: string, opts: ToastOptions | null = null): void => { appBus.emit('ui:toast', { msg, opts }); };
-
-export function updateHistoryButtons(): void {
-  const u = $('#btnUndo') as HTMLButtonElement | null;
-  const r = $('#btnRedo') as HTMLButtonElement | null;
-  if (u) u.disabled = state.undoStack.length === 0;
-  if (r) r.disabled = state.redoStack.length === 0;
-}
 
 /** Minimal File System Access API surface (Chromium only; not part of TypeScript's DOM lib). */
 interface SaveFileHandleLike {

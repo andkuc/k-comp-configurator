@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Keyboard Shortcut Dispatcher for Shield PCB Editor (Grid, Layers, Routing, v1b & v2 Tools, Undo/Redo)
+// Keyboard Shortcut Dispatcher for Shield PCB Editor (Grid, Layers, Routing, v1b & v2 Tools)
 import {
   commitActiveDrawDraft,
   handleDrawToolShortcut,
@@ -141,16 +141,6 @@ export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerCo
   } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
     store.deleteSelected();
     ctx.refreshPanels();
-  } else if ((ev.ctrlKey || ev.metaKey) && k === 'z') {
-    ev.preventDefault();
-    if (ev.shiftKey) store.redo();
-    else store.undo();
-    ctx.refreshPanels();
-    ctx.refreshHeader();
-  } else if ((ev.ctrlKey || ev.metaKey) && k === 'y') {
-    ev.preventDefault();
-    store.redo();
-    ctx.refreshPanels();
-    ctx.refreshHeader();
   }
+  // Ctrl+Z and Ctrl+Y arrive through `history` of the workspace module (ui/shortcuts.ts, #130).
 }

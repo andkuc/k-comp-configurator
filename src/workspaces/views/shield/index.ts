@@ -3,7 +3,7 @@
 // Lazy-Loaded 4-Phase 2-Layer Plug-In Shield PCB Layout Workspace Module
 import { escapeHtml, isLightTheme } from '../../../core/state';
 import { settingsStore } from '../../../store';
-import type { DerivedWorkspace } from '../../../store/bus';
+import { appBus, type DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
 import { renderShieldCanvas2D } from './canvas-renderer';
 import {
@@ -11,6 +11,7 @@ import {
   bindShieldHudEvents,
   bindShieldRailEvents,
   bindShieldStatusBarEvents,
+  createShieldHistory,
   type ShieldChromeHost
 } from './chrome-events';
 import { createShieldCliHost } from './cli-host';
@@ -224,6 +225,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     syncBomLayout();
     syncStatusBar();
     mobile.sync();
+    appBus.emit('history:updateButtons');
   };
 
   const refreshPanels = (derivedOverride?: DerivedWorkspace): void => {
@@ -254,9 +256,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     refreshPanels: (derived) => refreshPanels(derived),
     drawCanvas: () => drawCanvas(),
     toggleViewFromBelow: () => toggleViewFromBelow(),
-    returnToHardware: () => {
-      void context?.switchWorkspace('hardware');
-    },
+    returnToHardware: () => { void context?.switchWorkspace('hardware'); },
     openPartsSheet: () => {
       if (mobile.active) mobile.openSheet('parts');
       return mobile.active;
@@ -308,9 +308,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         if (act === 'qr') refreshPanels(context?.getDerived() || derived);
       });
     },
-    onReturnHardware: () => {
-      void context?.switchWorkspace('hardware');
-    }
+    onReturnHardware: chromeHost.returnToHardware
   });
 
   const touchUi = createShieldTouchUi({
@@ -395,6 +393,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
   return {
     id: 'shield',
+    history: createShieldHistory(chromeHost),
     mount(container: HTMLElement, ctx: WorkspaceContext): void {
       host = container;
       context = ctx;

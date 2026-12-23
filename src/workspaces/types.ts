@@ -69,8 +69,21 @@ export interface WorkspaceContext {
   t: (key: string, params?: Record<string, unknown> | null) => string;
 }
 
+/** Undo steps of a workspace that edits a document of its own. */
+export interface WorkspaceHistory {
+  canUndo(): boolean;
+  canRedo(): boolean;
+  undo(): void;
+  redo(): void;
+}
+
 export interface WorkspaceModule {
   readonly id: WorkspaceId;
+  /**
+   * Ctrl+Z, Ctrl+Y and ↶ ↷ in the topbar act on this one while the workspace is open (#130); without it they act on the
+   * project. The module emits `history:updateButtons` when a step is added or taken back.
+   */
+  readonly history?: WorkspaceHistory;
   mount(container: HTMLElement, ctx: WorkspaceContext): void;
   unmount(): void;
   onProjectChange?(derived: DerivedWorkspace): void;

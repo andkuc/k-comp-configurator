@@ -19,6 +19,8 @@ const locale: LocaleDefinition = {
     'topbar.projectTitle': 'Give your project a name (used in .ino header, saved files, shared links & Lab Sheet)',
     'topbar.undoTitle': 'Undo (Ctrl+Z)',
     'topbar.redoTitle': 'Redo (Ctrl+Y)',
+    'topbar.undoInTitle': 'Undo in {name} (Ctrl+Z). Project steps: in {home}',
+    'topbar.redoInTitle': 'Redo in {name} (Ctrl+Y). Project steps: in {home}',
     'topbar.loadPreset': 'Load Preset…',
     'topbar.loadPresetTitle': 'Load a lab preset',
     'topbar.stopPrint': 'Lab Sheet',

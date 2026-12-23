@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { state } from '../core/state';
-import { deriveWorkspace, settingsStore } from '../store';
+import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 
@@ -152,5 +152,45 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     expect(overlay.classList.contains('hidden')).toBe(false);
     expect(overlay.innerHTML).toContain('shield-schem-svg');
     expect(overlay.innerHTML).toContain('shield-meter-bar');
+  });
+
+  it('R and Delete act on the selected part or wire only while Hardware is open (#130)', async () => {
+    settingsStore.applyPreset('beginner'); // the controller outlives a test: back to the workbench view
+    await syncHardwareCircuitUi(deriveWorkspace());
+    settingsStore.applyPreset('professional');
+    state.focusedId = null;
+    const part = (id: string, partDefId: string, x: number, pinNets: Record<string, string>) => ({
+      id, refDes: id.toUpperCase(), partDefId, valueLabel: '', params: {}, pinNets, workbenchPos: { x, y: 300 }, rotation: 0
+    });
+    state.circuit = {
+      schema: 'kcomp-circuit/1', boardId: 'kcomp-v2', patterns: [],
+      parts: [part('r1', 'resistor', 1000, { '2': 'NET_K1' }), part('d1', 'led', 1100, { A: 'NET_K1' })],
+      nets: [{ id: 'NET_K1', label: 'K1', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] }]
+    } as unknown as NonNullable<typeof state.circuit>;
+    await syncHardwareCircuitUi(deriveWorkspace());
+    const press = (key: string): void => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); };
+    const rotation = (): number => state.circuit!.parts.find((p) => p.id === 'r1')!.rotation || 0;
+    const wired = (): boolean => state.circuit!.nets.some((n) => n.id === 'NET_K1');
+
+    document.querySelector<HTMLElement>('[data-select-cpart="r1"]')!.click();
+    try {
+      uiSessionStore.patch({ activeWorkspace: 'shield' });
+      press('r');
+      expect(rotation()).toBe(0);
+      uiSessionStore.patch({ activeWorkspace: 'hardware' });
+      press('r');
+      expect(rotation()).toBe(90);
+
+      await syncHardwareCircuitUi(deriveWorkspace());
+      document.querySelector('[data-circuit-wire] path[stroke="transparent"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      uiSessionStore.patch({ activeWorkspace: 'shield' });
+      press('Delete');
+      expect(wired()).toBe(true);
+      uiSessionStore.patch({ activeWorkspace: 'hardware' });
+      press('Delete');
+      expect(wired()).toBe(false);
+    } finally {
+      uiSessionStore.patch({ activeWorkspace: 'hardware' });
+    }
   });
 });

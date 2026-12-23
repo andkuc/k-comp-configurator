@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield Workspace Chrome Event Binding: Phase Stepper Header, Tool Rail, Status Bar & Canvas HUD
 import type { DerivedWorkspace } from '../../../store/bus';
+import type { WorkspaceHistory } from '../../types';
 import type { ShieldCommandBarController } from './command-bar';
 import type {
   ShieldPhase,
@@ -29,6 +30,16 @@ export interface ShieldChromeHost {
   readonly returnToHardware: () => void;
   /** Below the desktop width the parts list is a sheet (#96); returns whether it was opened. */
   readonly openPartsSheet: () => boolean;
+}
+
+/** The Shield steps for Ctrl+Z, Ctrl+Y and the topbar while this workspace is open (#130). */
+export function createShieldHistory({ store, refreshPanels }: Pick<ShieldChromeHost, 'store' | 'refreshPanels'>): WorkspaceHistory {
+  return {
+    canUndo: () => !!store.doc && store.commands.canUndo(),
+    canRedo: () => !!store.doc && store.commands.canRedo(),
+    undo: () => { if (store.undo()) refreshPanels(); },
+    redo: () => { if (store.redo()) refreshPanels(); }
+  };
 }
 
 export function bindShieldHeaderEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {

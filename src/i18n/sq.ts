@@ -20,6 +20,8 @@ const locale: LocaleDefinition = {
     'topbar.projectTitle': 'Jepi projektit një emër (përdoret në kokën .ino, skedarët e ruajtur, lidhjet e ndara & Fletën e Lab.)',
     'topbar.undoTitle': 'Zhbëj (Ctrl+Z)',
     'topbar.redoTitle': 'Ribëj (Ctrl+Y)',
+    'topbar.undoInTitle': 'Zhbëj në {name} (Ctrl+Z). Hapat e projektit: te {home}',
+    'topbar.redoInTitle': 'Ribëj në {name} (Ctrl+Y). Hapat e projektit: te {home}',
     'topbar.loadPreset': 'Ngarko shabllon…',
     'topbar.loadPresetTitle': 'Ngarko një shabllon laboratori',
     'topbar.stopPrint': 'Fleta e Lab.',

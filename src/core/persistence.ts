@@ -53,6 +53,9 @@ export async function restoreSnapshot(snapJson: string): Promise<void> {
   appBus.emit('history:updateButtons');
 }
 
+export const canUndoProject = (): boolean => state.undoStack.length > 0;
+export const canRedoProject = (): boolean => state.redoStack.length > 0;
+
 export async function performUndo(): Promise<void> {
   if (!state.undoStack.length) return;
   state.redoStack.push(captureSnapshot());
