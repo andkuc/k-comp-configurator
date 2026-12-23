@@ -3,6 +3,7 @@
 // Device Workspace Browser Flash Compatibility & Diagnostics Info Modal Submodule
 import { escapeHtml } from '../../../core/state';
 import { isWebHidAvailable, isWebSerialAvailable, isWebUsbAvailable } from '../../../services';
+import { closeDialog, openDialog } from '../../../ui/layout/dialog';
 import type { DeviceViewHostContext } from './shared';
 
 export interface DeviceFlashInfoModalController {
@@ -18,7 +19,7 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
 
   function closeModal(): void {
     flashInfoModalOpen = false;
-    deps.getHost()?.querySelector<HTMLElement>('#devFlashInfoModal')?.classList.add('hidden');
+    closeDialog(deps.getHost()?.querySelector<HTMLElement>('#devFlashInfoModal') ?? null);
     if (flashInfoEscHandler) {
       document.removeEventListener('keydown', flashInfoEscHandler);
       flashInfoEscHandler = null;
@@ -113,7 +114,7 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
     const modal = host.querySelector<HTMLElement>('#devFlashInfoModal');
     if (!modal) return;
     flashInfoModalOpen = true;
-    modal.classList.remove('hidden');
+    openDialog(modal, host.querySelector<HTMLElement>('#devFlashInfoBody'));
     if (flashInfoEscHandler) {
       document.removeEventListener('keydown', flashInfoEscHandler);
     }
@@ -139,20 +140,12 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
     });
   }
 
-  function unmount(): void {
-    if (flashInfoEscHandler) {
-      document.removeEventListener('keydown', flashInfoEscHandler);
-      flashInfoEscHandler = null;
-    }
-    flashInfoModalOpen = false;
-  }
-
   return {
     isOpen: () => flashInfoModalOpen,
     reopen: () => {
       if (flashInfoModalOpen) openModal();
     },
     bind,
-    unmount
+    unmount: closeModal // also frees the page behind the dialog
   };
 }

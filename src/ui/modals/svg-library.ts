@@ -4,6 +4,7 @@
 import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml } from '../../core/state';
 import { $ } from '../dom-utils';
+import { openDialog } from '../layout/dialog';
 import { listBoards } from '../../boards';
 import { t } from '../../i18n/index';
 
@@ -28,5 +29,5 @@ export function openSvgLibrary(): void {
         <a href="${resolveAssetUrl(it.file)}" download="${it.id}.svg">⬇ ${it.id}.svg</a>
       </div>`).join('');
   }
-  $('#svgModal')?.classList.remove('hidden');
+  openDialog($('#svgModal'), gallery);
 }

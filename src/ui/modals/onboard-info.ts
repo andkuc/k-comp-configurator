@@ -20,6 +20,7 @@ import { escapeHtml, getActiveOnboardDefs, state } from '../../core/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import type { BoardOnboardPeripheral, DipSwitchState } from '../../types';
 import { $ } from '../dom-utils';
+import { openDialog } from '../layout/dialog';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 
@@ -277,6 +278,6 @@ export function openOnboardInfo(obId: string): boolean {
       : (status.isOn ? t('info.btnDisableOnboard') : t('info.btnEnableOnboard'));
   }
 
-  $('#compInfoModal')?.classList.remove('hidden');
+  openDialog($('#compInfoModal'), $('#infoModalBody'));
   return true;
 }

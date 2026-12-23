@@ -22,6 +22,7 @@ import { renderSketchCode } from './code-preview';
 import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
 import { redoStep, undoStep } from './history';
 import { renderCatalogList, renderCategoryTabs } from './inspector';
+import { closeDialog } from './layout/dialog';
 import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile, shareProjectLink } from './project-actions';
@@ -49,6 +50,12 @@ export interface AppEventDeps {
   setHoveredNet: (netId: string | null) => void;
   setHwHover: (hwId: string | null) => void;
   flashTarget: (opts: FlashTargetOptions) => void;
+}
+
+/** Close button and backdrop of a dialog; Escape is in shortcuts.ts. */
+function bindDialogClosers(dialog: string, button: string, close = (): void => closeDialog($(dialog))): void {
+  $(button)?.addEventListener('click', () => close());
+  $(dialog)?.addEventListener('click', (e: MouseEvent) => { if (e.target === e.currentTarget) close(); });
 }
 
 export function bindUIEvents(deps: AppEventDeps): void {
@@ -172,13 +179,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   ($('#btnPrintTabCharter') as HTMLElement | null)?.addEventListener('click', () => { void deps.openProjectCharterLazy(); });
   ($('#btnPrintShareLink') as HTMLElement | null)?.addEventListener('click', () => { void shareProjectLink(); });
   ($('#btnDoPrint') as HTMLElement | null)?.addEventListener('click', () => window.print());
-  ($('#btnClosePrintModal') as HTMLElement | null)?.addEventListener('click', () => {
-    ($('#printModal') as HTMLElement | null)?.classList.add('hidden');
-  });
-  ($('#printModal') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    const modal = $('#printModal') as HTMLElement | null;
-    if (e.target === modal) modal?.classList.add('hidden');
-  });
+  bindDialogClosers('#printModal', '#btnClosePrintModal');
 
   const hudOptBtn = $('#btnHudOptions') as HTMLElement | null;
   const hudOptPop = $('#hudOptionsPopover') as HTMLElement | null;
@@ -300,21 +301,18 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   const closeInfoModal = (): void => {
     state.openInfoCompId = null;
-    ($('#compInfoModal') as HTMLElement | null)?.classList.add('hidden');
+    closeDialog($('#compInfoModal'));
   };
-  ($('#btnCloseInfoModal') as HTMLElement | null)?.addEventListener('click', closeInfoModal);
-  ($('#compInfoModal') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    if (e.target === $('#compInfoModal')) closeInfoModal();
-  });
+  bindDialogClosers('#compInfoModal', '#btnCloseInfoModal', closeInfoModal);
   ($('#btnInfoAddComp') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
     const cid = ($('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId;
     if (!cid) return;
-    closeInfoModal();
     if (cid.startsWith('onboard_')) {
       toggleOnboardComponent(cid);
     } else {
       appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isMobileShell() });
     }
+    closeInfoModal(); // last: the focus goes back to a button that the change has just drawn again
   });
 
   const projMenuBtn = $('#btnProjectMenu') as HTMLElement | null;
@@ -343,26 +341,11 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   ($('#btnExportDiagram') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.exportMasterSvg(); });
   ($('#btnSvgLibrary') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openSvgLibrary(); });
-  ($('#btnCloseModal') as HTMLElement | null)?.addEventListener('click', () => {
-    ($('#svgModal') as HTMLElement | null)?.classList.add('hidden');
-  });
-  ($('#svgModal') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    const modal = $('#svgModal') as HTMLElement | null;
-    if (e.target === modal) modal?.classList.add('hidden');
-  });
+  bindDialogClosers('#svgModal', '#btnCloseModal');
   ($('#btnOpenSettings') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openSettingsModal(); });
-  ($('#btnCloseSettingsModal') as HTMLElement | null)?.addEventListener('click', () => deps.closeSettingsModal());
-  ($('#settingsModal') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    if (e.target === $('#settingsModal')) deps.closeSettingsModal();
-  });
+  bindDialogClosers('#settingsModal', '#btnCloseSettingsModal', deps.closeSettingsModal);
   ($('#btnOpenAbout') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openAboutModal(); });
-  ($('#btnCloseAboutModal') as HTMLElement | null)?.addEventListener('click', () => {
-    ($('#aboutModal') as HTMLElement | null)?.classList.add('hidden');
-  });
-  ($('#aboutModal') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    const modal = $('#aboutModal') as HTMLElement | null;
-    if (e.target === modal) modal?.classList.add('hidden');
-  });
+  bindDialogClosers('#aboutModal', '#btnCloseAboutModal');
 
   ($('#btnCopyCode') as HTMLElement | null)?.addEventListener('click', async () => {
     const copyBtn = $('#btnCopyCode') as HTMLElement | null;

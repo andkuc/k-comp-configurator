@@ -8,6 +8,7 @@ import { uiSessionStore } from '../store/ui-session';
 import { $ } from './dom-utils';
 import { redoStep, undoStep } from './history';
 import { hideTooltip } from './inspector';
+import { closeDialog } from './layout/dialog';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
@@ -46,12 +47,6 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       closeLanguageMenu();
       closeMobileMenu();
       closeHudOptions();
-      deps.closeInfoModal();
-      ($('#svgModal') as HTMLElement | null)?.classList.add('hidden');
-      ($('#printModal') as HTMLElement | null)?.classList.add('hidden');
-      ($('#aboutModal') as HTMLElement | null)?.classList.add('hidden');
-      deps.closeSettingsModal();
-      closeBlockInfoModalSafe();
       closeShortcutsHelp();
       deps.setHoveredNet(null);
       deps.setHwHover(null);
@@ -60,6 +55,13 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
         state.focusedId = null;
         deps.recomputeAndRender();
       }
+      // After the page was drawn again: the button that gets the focus back would be replaced otherwise (#131).
+      deps.closeInfoModal();
+      closeDialog($('#svgModal'));
+      closeDialog($('#printModal'));
+      closeDialog($('#aboutModal'));
+      deps.closeSettingsModal();
+      closeBlockInfoModalSafe();
       return;
     }
     if (inInput) return;

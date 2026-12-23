@@ -43,7 +43,7 @@ import { announceStartupProject, bindShareLabels, populatePresets } from './ui/p
 import {
   applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
 } from './ui/topbar-chrome';
-import { openBlockInfoLazy, openBlocksOverviewLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
+import { openBlockInfoLazy, openBlocksOverviewLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
 import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/circuit-bridge';
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
@@ -52,11 +52,6 @@ import { registerWebGlProbe } from './ui/webgl-probe';
 import { bindDeviceWakeLock } from './ui/wake-lock-binding';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
 import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, renderWorkspaceSwitcher } from './workspaces';
-
-async function openProjectCharterLazy(): Promise<void> {
-  const { openProjectCharter } = await import('./ui/charter');
-  openProjectCharter();
-}
 
 function recomputeAndRender(): void {
   projectStore.recompute();

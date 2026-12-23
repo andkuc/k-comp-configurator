@@ -1411,6 +1411,7 @@
   .print-sheet {
     padding: 0 !important;
     overflow: visible !important;
+    outline: none !important; /* Ctrl+P while the sheet has the focus */
   }
   .stop-banner, .print-dip-cell, .print-svg-box, .print-table th, .print-kpi, .print-warn-box {
     -webkit-print-color-adjust: exact;

@@ -7,6 +7,7 @@ import {
 } from '../../core/constants';
 import { escapeHtml } from '../../core/state';
 import { $ } from '../dom-utils';
+import { openDialog } from '../layout/dialog';
 import { getActiveBoard } from '../../boards';
 import { t } from '../../i18n/index';
 
@@ -31,5 +32,5 @@ export function openAboutModal(): void {
       <a class="btn btn-ghost btn-sm" href="${resolveAssetUrl('NOTICE')}" target="_blank" rel="noopener noreferrer">NOTICE</a>
       <a class="btn btn-ghost btn-sm" href="${resolveAssetUrl('THIRD_PARTY_LICENSES.md')}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('about.thirdPartyLicenses'))}</a>
     </div>`;
-  $('#aboutModal')?.classList.remove('hidden');
+  openDialog($('#aboutModal'), body);
 }

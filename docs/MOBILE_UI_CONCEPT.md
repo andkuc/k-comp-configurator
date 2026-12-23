@@ -836,7 +836,7 @@ Cross-dependencies:
   - The refit applies to a view nobody has moved. A view moved or zoomed by hand keeps its middle, and "Board" with modules around it stays.
   - The keyboard never triggers a refit: neither the Shield drawing nor the Hardware board moves while typing.
   - `title` texts by touch (§8.3) came in addition.
-  - The dialogs (settings, info, guide, about, lab sheet) keep clear of safe areas and keyboard, but their focus handling concerns the desktop as well and is #131.
+  - The dialogs (settings, info, guide, about, lab sheet) keep clear of safe areas and keyboard, but their focus handling concerns the desktop as well and came with #131 (done 2026-12-23).
   - **Simulated only:** a mocked `visualViewport`, overridden safe-area insets and touch events in desktop Chrome, plus the jsdom suites. No browser on a computer opens an on-screen keyboard.
   - **Open:** the acceptance on devices, §11 rows 1–6, and the screen reader pass.
 

@@ -4,6 +4,7 @@
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../core/constants';
 import { state, escapeHtml, getCleanProjectName, getActiveOnboardDefs } from '../core/state';
 import { $, syncProjectNameUI } from './dom-utils';
+import { openDialog } from './layout/dialog';
 import {
   getCompDef, getDisplayLabel, getExternalPinClaims, getOnboardPinUsage,
   computeDipStates, computeCriticalWarnings, computeUartAssignments
@@ -594,8 +595,7 @@ export function openProjectCharter() {
 
   sheet.querySelector('#chkCharterPart2')?.addEventListener('change', (e: any) => {
     state.proposal.includeGrading = !!e.target.checked;
-    const p2Box = sheet.querySelector('#charterPart2Box');
-    if (p2Box) p2Box.classList.toggle('hidden', !state.proposal.includeGrading);
+    sheet.querySelector('#charterPart2Box')?.classList.toggle('hidden', !state.proposal.includeGrading);
     scheduleAutoSave();
   });
 
@@ -606,5 +606,5 @@ export function openProjectCharter() {
     openProjectCharter();
   });
 
-  $('#printModal')?.classList.remove('hidden');
+  openDialog($('#printModal'), $('#printSheet'));
 }

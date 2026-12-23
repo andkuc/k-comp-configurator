@@ -4,6 +4,7 @@
 import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml } from '../../core/state';
 import { $ } from '../dom-utils';
+import { openDialog } from '../layout/dialog';
 import {
   canAddComponent, getCompDef, countActiveByCompId, getDisplayLabel,
   getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
@@ -433,7 +434,7 @@ export function openComponentInfo(compId: string): void {
     ? t('info.btnAdded', { cnt, max })
     : (cnt ? t('info.btnAddAnother', { cnt, max }) : t('info.btnAdd'));
 
-  $('#compInfoModal').classList.remove('hidden');
+  openDialog($('#compInfoModal'), $('#infoModalBody'));
 }
 
 // Categorize wire color hex into standard classroom jumper color buckets

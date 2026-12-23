@@ -39,7 +39,7 @@
       <div id="topbarActions" class="topbar-actions" role="group" aria-label="More actions" data-i18n-aria="topbar.moreActions">
         <div id="topbarNameSlot" class="mobile-name-slot"><span class="pm-group-lbl" aria-hidden="true" data-i18n="topbar.projectAria">Project name</span></div>
         <div class="project-menu-wrap">
-          <button id="btnProjectMenu" class="btn btn-ghost project-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Save, load, share, export or reset project" data-i18n-title="topbar.projectMenuTitle">
+          <button id="btnProjectMenu" class="btn btn-ghost project-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="projectMenuPopover" title="Save, load, share, export or reset project" data-i18n-title="topbar.projectMenuTitle">
             <span data-i18n="topbar.projectMenu">Project</span><span class="caret" aria-hidden="true">▾</span>
           </button>
           <div id="projectMenuPopover" class="project-menu-popover" role="menu">
@@ -67,7 +67,7 @@
       </div>
 
       <input id="projectFileInput" type="file" accept=".json,.kcomp.json,application/json" class="hidden" />
-      <button id="btnMobileMenu" class="btn btn-ghost mobile-menu-btn" type="button" aria-label="More actions" data-i18n-aria="topbar.moreActions" aria-expanded="false" title="More actions" data-i18n-title="topbar.moreActions">⋯</button>
+      <button id="btnMobileMenu" class="btn btn-ghost mobile-menu-btn" type="button" aria-label="More actions" data-i18n-aria="topbar.moreActions" aria-expanded="false" aria-controls="topbarActions" title="More actions" data-i18n-title="topbar.moreActions">⋯</button>
     </div>
   </header>
 
@@ -351,7 +351,7 @@
         </div>
         <button id="btnCloseBlockModal" class="btn btn-ghost" type="button" data-i18n="modal.close">Close</button>
       </div>
-      <div id="blockModalBody" class="info-modal-body bguide-modal-body"></div>
+      <div id="blockModalBody" class="info-modal-body bguide-modal-body dialog-body" tabindex="0"></div>
       <div class="info-modal-foot bguide-modal-foot">
         <div class="bguide-foot-left">
           <button id="btnBlockBackOverview" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="bguide.backOverview">← All Techniques</button>
@@ -381,7 +381,7 @@
         </div>
         <button id="btnCloseInfoModal" class="btn btn-ghost btn-sm" type="button" data-i18n="modal.close">Close</button>
       </div>
-      <div id="infoModalBody" class="info-modal-body"></div>
+      <div id="infoModalBody" class="info-modal-body dialog-body" tabindex="0"></div>
       <div class="info-modal-foot">
         <a id="infoModalDocLink" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener noreferrer">K-Comp Docs ↗</a>
         <div class="info-foot-right">
@@ -409,21 +409,21 @@
           <button id="btnClosePrintModal" class="btn btn-ghost btn-sm" type="button" data-i18n="modal.close">Close</button>
         </div>
       </div>
-      <div id="printSheet" class="print-sheet"></div>
+      <div id="printSheet" class="print-sheet dialog-body" tabindex="0"></div>
     </div>
   </div>
 
   <!-- STANDALONE SVG LIBRARY MODAL -->
-  <div id="svgModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="svgModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="svgModalTitle">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h2 data-i18n="svgLib.title">Standalone SVG Library</h2>
+          <h2 id="svgModalTitle" data-i18n="svgLib.title">Standalone SVG Library</h2>
           <p data-i18n-html="svgLib.subtitle">Inkscape-safe board &amp; module SVGs from <code>catalog/modules/</code></p>
         </div>
         <button id="btnCloseModal" class="btn btn-ghost" data-i18n="modal.close">Close</button>
       </div>
-      <div id="svgGallery" class="svg-gallery"></div>
+      <div id="svgGallery" class="svg-gallery dialog-body" tabindex="0"></div>
     </div>
   </div>
 
@@ -453,7 +453,7 @@
         </div>
         <button id="btnCloseAboutModal" class="btn btn-ghost btn-sm" type="button" data-i18n="modal.close">Close</button>
       </div>
-      <div id="aboutModalBody" class="about-modal-body"></div>
+      <div id="aboutModalBody" class="about-modal-body dialog-body" tabindex="0"></div>
     </div>
   </div>
 

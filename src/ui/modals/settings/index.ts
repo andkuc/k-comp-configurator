@@ -10,6 +10,7 @@ import {
   type SettingsSectionId
 } from '../../../store/settings';
 import { $ } from '../../dom-utils';
+import { closeDialog, openDialog } from '../../layout/dialog';
 import { bindCompileSection, renderCompileSectionHtml, resetCompileSectionErrors } from './compile-section';
 import { bindDisplaySection, renderDisplaySectionHtml } from './display-section';
 import { bindLevelSection, renderLevelSectionHtml } from './level-section';
@@ -159,11 +160,11 @@ export function openSettingsModal(section?: SettingsSectionId): void {
   if (section && isSettingsSectionId(section)) activeSection = section;
   else if (settingsStore.getPendingCompilerUrl()) activeSection = 'compile';
   renderSettingsModalBody();
-  ($('#settingsModal') as HTMLElement | null)?.classList.remove('hidden');
+  openDialog($('#settingsModal'), $(`#settingsTab-${activeSection}`));
 }
 
 export function closeSettingsModal(): void {
-  ($('#settingsModal') as HTMLElement | null)?.classList.add('hidden');
+  closeDialog($('#settingsModal'));
 }
 
 export function getActiveSettingsSection(): SettingsSectionId {

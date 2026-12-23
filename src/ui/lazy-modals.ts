@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Lazy Dynamic-Import Loader for the Pattern Guide Modal (Zero Startup Bundle Overhead)
+// Lazy Dynamic-Import Loader for the Pattern Guide and Project Charter Modals (Zero Startup Bundle Overhead)
 import { state } from '../core/state';
 import { $ } from './dom-utils';
+import { closeDialog, holdTrigger } from './layout/dialog';
 
 let blockGuideModPromise: Promise<typeof import('./block-guide')> | null = null;
 let blockGuideEventsBound = false;
@@ -21,18 +22,26 @@ export function loadBlockGuideMod(): Promise<typeof import('./block-guide')> {
 }
 
 export function openBlockInfoLazy(type: string): void {
-  void loadBlockGuideMod().then((m) => m.openBlockInfo(type));
+  const fromTrigger = holdTrigger();
+  void loadBlockGuideMod().then((m) => fromTrigger(() => m.openBlockInfo(type)));
 }
 
 export function openBlocksOverviewLazy(): void {
-  void loadBlockGuideMod().then((m) => m.openBlocksOverview());
+  const fromTrigger = holdTrigger();
+  void loadBlockGuideMod().then((m) => fromTrigger(() => m.openBlocksOverview()));
+}
+
+export async function openProjectCharterLazy(): Promise<void> {
+  const fromTrigger = holdTrigger();
+  const { openProjectCharter } = await import('./charter');
+  fromTrigger(openProjectCharter);
 }
 
 export function closeBlockInfoModalSafe(): void {
   if (blockGuideModPromise) {
     void blockGuideModPromise.then((m) => m.closeBlockInfoModal());
   } else {
-    ($('#blockInfoModal') as HTMLElement | null)?.classList.add('hidden');
+    closeDialog($('#blockInfoModal'));
     state.openBlockInfo = null;
   }
 }

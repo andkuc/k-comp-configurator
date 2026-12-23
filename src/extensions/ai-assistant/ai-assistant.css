@@ -97,7 +97,7 @@
   bottom: var(--keyboard-h, 0px);
   width: min(440px, 96vw);
   padding: 0 var(--safe-right) var(--safe-bottom) 0;
-  z-index: 920;
+  z-index: 85; /* below sheets (90) and dialogs (100): both shut the page they cover, the drawer too (#131) */
   background: var(--surface);
   border-left: 1px solid var(--border-hi);
   box-shadow: -8px 0 28px rgba(0, 0, 0, 0.35);

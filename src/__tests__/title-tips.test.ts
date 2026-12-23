@@ -31,7 +31,8 @@ beforeEach(() => {
   document.body.innerHTML =
     '<button id="btn" title="Undo"><span id="icon">u</span></button><button id="off" title="Locked: no board" disabled>x</button>' +
     '<span id="badge" title="Two warnings">2</span><div id="row" class="is-clickable" title="Opens">row</div>' +
-    '<div title="Card"><input id="field"><button id="inner">plain</button></div><p id="plain">text</p><div tabindex="-1" id="box"><i id="mark" title="Mark">m</i></div>';
+    '<div title="Card"><input id="field"><button id="inner">plain</button></div><p id="plain">text</p><div tabindex="-1" id="box"><i id="mark" title="Mark">m</i></div>' +
+    '<div tabindex="0" class="dialog-body"><i id="inDialog" title="In a dialog">d</i></div>';
   clicked.mockClear();
   document.body.addEventListener('click', clicked);
   unbind = bindTitleTips();
@@ -69,7 +70,7 @@ describe('#97 title tooltips by touch', () => {
   });
 
   it('a tap explains a badge and a locked button', () => {
-    for (const [id, text] of [['badge', 'Two warnings'], ['off', 'Locked: no board'], ['mark', 'Mark']]) {
+    for (const [id, text] of [['badge', 'Two warnings'], ['off', 'Locked: no board'], ['mark', 'Mark'], ['inDialog', 'In a dialog']]) {
       tap(byId(id));
       expect(shown(), id).toBe(text);
     }

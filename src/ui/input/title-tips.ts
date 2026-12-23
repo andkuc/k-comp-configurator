@@ -7,7 +7,7 @@ import { getVisibleArea } from '../layout/viewport';
 import { GESTURE_DEFAULTS, pointerDistance, type ClientPoint } from './gestures';
 
 /** A tap here has an effect of its own, so only holding shows the text. */
-const CONTROL = 'button, a[href], input, select, textarea, label, summary, [tabindex="0"], [contenteditable], .is-clickable';
+const CONTROL = 'button, a[href], input, select, textarea, label, summary, [tabindex="0"]:not(.dialog-body), [contenteditable], .is-clickable';
 /** Long presses that belong to somebody else: text selection, native pickers, sliders, repeating arrows, the canvases. */
 const OWN_HOLD = 'input:not([type="checkbox"], [type="radio"], [type="button"]), select, textarea, [contenteditable], [data-nudge], svg#masterSvg, canvas';
 /** Room between the element and the text, and to the edges of the visible area (px). */

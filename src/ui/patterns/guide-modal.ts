@@ -10,6 +10,7 @@ import {
 } from '../../types';
 import { state, escapeHtml, isLightTheme } from '../../core/state';
 import { $ } from '../dom-utils';
+import { closeDialog, openDialog } from '../layout/dialog';
 import {
   addCodeBlock,
   buildPatternEvalContextFromState,
@@ -85,7 +86,7 @@ const el = (sel: string): HTMLElement | null => $(sel) as HTMLElement | null;
 
 export function closeBlockInfoModal(): void {
   state.openBlockInfo = null;
-  el('#blockInfoModal')?.classList.add('hidden');
+  closeDialog(el('#blockInfoModal'));
 }
 
 export function openBlocksOverview(): void {
@@ -191,7 +192,7 @@ export function openBlocksOverview(): void {
     });
   });
 
-  modal.classList.remove('hidden');
+  openDialog(modal, bodyEl);
 }
 
 export function openBlockInfo(type: string): void {
@@ -318,7 +319,7 @@ export function openBlockInfo(type: string): void {
         : t('bguide.btnAdd');
   }
 
-  modal.classList.remove('hidden');
+  openDialog(modal, bodyEl);
 }
 
 export function refreshOpenBlockInfo(): void {

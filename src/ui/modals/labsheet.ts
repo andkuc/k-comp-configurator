@@ -4,6 +4,7 @@
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { state, escapeHtml, getCleanProjectName, formatRamAmount, getActiveOnboardDefs } from '../../core/state';
 import { $ } from '../dom-utils';
+import { openDialog } from '../layout/dialog';
 import {
   getCompDef, getDisplayLabel, computeDipStates, computeCriticalWarnings,
   computeSram, computeUsbCurrent, computeUartAssignments, moduleRequires5vLogicWarning
@@ -527,5 +528,5 @@ export function openPrintStopSheet() {
       <span>${escapeHtml(CONFIGURATOR_REPO_URL.replace('https://', ''))}</span>
     </div>`;
 
-  $('#printModal')?.classList.remove('hidden');
+  openDialog($('#printModal'), $('#printSheet'));
 }

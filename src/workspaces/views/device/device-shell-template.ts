@@ -293,7 +293,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
               </div>
               <button type="button" id="btnDevFlashInfoCloseX" class="btn btn-ghost btn-sm" aria-label="${escapeHtml(t('dev.flashInfoClose'))}">✕</button>
             </div>
-            <div id="devFlashInfoBody" class="dev-flash-modal-body"></div>
+            <div id="devFlashInfoBody" class="dev-flash-modal-body dialog-body" tabindex="0"></div>
             <div class="dev-flash-modal-foot">
               <button type="button" id="btnDevFlashInfoClose" class="btn btn-primary btn-sm">${escapeHtml(t('dev.flashInfoClose'))}</button>
             </div>
