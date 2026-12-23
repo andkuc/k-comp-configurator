@@ -2240,7 +2240,7 @@ html[data-theme="light"] .opt-pin-chip.is-on {
 }
 
 /* #87: touch sizes for the legend, code jumps, catalog, card and toast controls (rules: see the block at the end
-   of 03). The panel collapse buttons only show at >= 961 px. */
+   of 01). The panel collapse buttons only show at >= 961 px. */
 @media (pointer: coarse) {
   .pin-legend-toggle,
   .code-jump-btn,

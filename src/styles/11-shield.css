@@ -1,0 +1,1683 @@
+/* SPDX-FileCopyrightText: 2025-2026 Andreas Kucher */
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* =========================================================================
+   SHIELD PCB WORKSPACE — 2-LAYER PLUG-IN EDITOR & 2.5D STACK-UP (v0.5.0-a)
+   ========================================================================= */
+.shield-loading-msg {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+body[data-workspace="shield"] .workspace-stage {
+  padding: 0;
+  overflow: hidden;
+  align-items: stretch;
+  justify-content: stretch;
+}
+.shield-ws-shell {
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+.shield-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.shield-tb-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.shield-tb-board {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-bright);
+  padding-right: 4px;
+  white-space: nowrap;
+}
+.shield-select {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-size: var(--fs-xs);
+  max-width: 210px;
+}
+.shield-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 44px 218px minmax(320px, 1fr) 244px;
+  gap: 8px;
+}
+.shield-body.is-bom-collapsed {
+  grid-template-columns: 44px minmax(340px, 1fr) 244px;
+}
+.shield-palette.hidden {
+  display: none;
+}
+.shield-rail-slot {
+  display: flex;
+  min-height: 0;
+}
+.shield-tool-rail {
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow-y: auto;
+}
+.shield-rail-btn {
+  position: relative;
+  width: 34px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-bright);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+.shield-rail-btn:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: var(--border-hi);
+  opacity: 1;
+}
+.shield-rail-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+  opacity: 1;
+}
+.shield-rail-btn.is-phase-dim:not(.active) {
+  opacity: 0.68;
+}
+.shield-rail-btn.is-upcoming {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+.shield-rail-sep {
+  width: 22px;
+  height: 1px;
+  flex: 0 0 auto;
+  background: var(--border);
+  margin: 2px 0;
+}
+.shield-rail-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 14px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #7dd3fc;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  line-height: 13px;
+  font-weight: 700;
+}
+.shield-panel-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.shield-panel-close {
+  padding: 0 5px;
+  min-width: 22px;
+}
+.shield-palette,
+.shield-inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.shield-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-bright);
+}
+.shield-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.shield-cat-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.shield-cat-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.shield-part-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shield-part-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.shield-part-btn:hover {
+  border-color: var(--accent);
+}
+.shield-part-btn.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+}
+.shield-part-name {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.shield-part-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.18);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+.shield-canvas-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 220px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.shield-canvas {
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  cursor: crosshair;
+}
+.shield-status-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-inspector-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shield-prop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.shield-prop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-md);
+  color: var(--ink-bright);
+}
+.shield-prop-sub {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.shield-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-field input {
+  height: 25px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-prop-coords {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-prop-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.shield-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.shield-section h4 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.shield-kv strong {
+  color: var(--ink-bright);
+  font-family: var(--mono);
+}
+.shield-check-ok {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #4ade80;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.shield-check-err {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  color: #f87171;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.shield-muted {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  line-height: 1.4;
+}
+html[data-theme="light"] .shield-check-ok {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+html[data-theme="light"] .shield-check-err {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+html[data-theme="light"] .shield-part-btn.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+@media (max-width: 1080px) {
+  .shield-body {
+    grid-template-columns: 42px 192px minmax(280px, 1fr) 216px;
+  }
+  .shield-body.is-bom-collapsed {
+    grid-template-columns: 42px minmax(300px, 1fr) 216px;
+  }
+  .shield-header-top {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .shield-step-btn {
+    padding: 0 7px;
+  }
+  .shield-options-bar {
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .shield-status-hint {
+    display: none;
+  }
+  .shield-cli-feedback {
+    max-width: 210px;
+  }
+}
+/* #85 (MF-07): ≤ 860 px stacks the panels in one column that is never wider than the stage: minmax(0, 1fr) and
+   the rail slot's min-width: 0 stop the min-content blowout of the horizontal tool rail (631 px on phones); the rail
+   scrolls sideways and the phase stepper wraps (DE/SQ).
+   Height: the stage keeps overflow: hidden and align-items: stretch, so the stretched shell scrolls itself and the
+   body keeps its height instead of squeezing the canvas row below 320 px. Palette and inspector rows stop at
+   160 px (their lists scroll inside, as on tablets so far). The canvas wrap never sizes its row: the 2D/3D canvases
+   set their bitmaps from clientHeight × dpr, which would feed back.
+   HUD: the floating HUD sits above the CLI and status bars by fixed offsets (24 / 58 px), but those bars wrap on
+   narrow stages and the HUD is wider than the canvas. Here the HUD layer dissolves (display: contents) and the HUD
+   becomes a wrapping strip between canvas and CLI bar; legend, badge and tooltip keep their positions, now against
+   the canvas wrap, which has the same top-left corner. */
+@media (max-width: 860px) {
+  .shield-ws-shell {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .shield-body {
+    flex-shrink: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto fit-content(160px) minmax(320px, 1fr) fit-content(160px);
+  }
+  .shield-body.is-bom-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(320px, 1fr) fit-content(160px);
+  }
+  .shield-rail-slot {
+    min-width: 0;
+  }
+  .shield-canvas-wrap {
+    contain: size;
+  }
+  .shield-hud-layer {
+    display: contents;
+  }
+  .shield-canvas-wrap .shield-canvas-hud {
+    position: static;
+    order: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shield-canvas-wrap > [data-shield-cli-slot],
+  .shield-canvas-wrap > [data-shield-status-slot] {
+    order: 2;
+  }
+  .shield-stepper {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .shield-tool-rail {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .shield-rail-sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 2px;
+  }
+}
+
+/* v0.5.0-b: Patterns, Breadboard Graduation & Logical Signals UI */
+.shield-tab-strip {
+  display: inline-flex;
+  gap: 3px;
+}
+.shield-tab-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.shield-tab-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.shield-pattern-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.shield-pattern-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-pattern-formula {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  line-height: 1.35;
+}
+.shield-pattern-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.shield-pat-pin {
+  height: 22px;
+  font-size: var(--fs-2xs);
+  max-width: 84px;
+}
+.shield-pat-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: var(--fs-2xs);
+  color: var(--ink-bright);
+}
+.shield-signal-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-signal-chip strong {
+  color: var(--ink-bright);
+  font-family: var(--mono);
+}
+html[data-theme="light"] .shield-pat-banner {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+}
+
+/* v0.5.0-c: 2-Layer Routing, GND Copper Pour, IPC-2221 & Pre-Flight Coach */
+.shield-layer-btn {
+  font-family: var(--mono);
+  font-weight: 700;
+  min-width: 46px;
+}
+.shield-layer-btn.is-layer-top {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+.shield-layer-btn.is-layer-bot {
+  border-color: rgba(59, 130, 246, 0.55);
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+.shield-check-warn {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.shield-pour-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0;
+}
+.shield-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+  cursor: pointer;
+}
+.shield-astar-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.shield-astar-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-astar-text span {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-coach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+.shield-coach-card.is-err {
+  border-left: 3px solid #ef4444;
+}
+.shield-coach-card.is-warn {
+  border-left: 3px solid #f59e0b;
+}
+.shield-coach-card.is-focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.shield-coach-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+  line-height: 1.3;
+}
+.shield-coach-exp {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  line-height: 1.35;
+}
+.shield-coach-fix {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+html[data-theme="light"] .shield-layer-btn.is-layer-top {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+}
+html[data-theme="light"] .shield-layer-btn.is-layer-bot {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+html[data-theme="light"] .shield-check-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+html[data-theme="light"] .shield-astar-banner {
+  background: #d1fae5;
+  border-color: #34d399;
+}
+
+/* v0.5.0-d: Manufacturing & Lab Export Grid */
+.shield-export-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.shield-export-grid .btn-primary {
+  grid-column: 1 / -1;
+}
+
+/* v0.5.0-e: Single-Graph Auto-Schematic & Virtual DC Multimeter */
+.shield-schematic-slot,
+.shield-schem-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shield-schem-canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+.shield-schem-svg {
+  display: block;
+  min-width: 100%;
+  min-height: 100%;
+}
+.shield-meter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(14, 165, 233, 0.08);
+}
+.shield-meter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-meter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shield-meter-pill {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-meter-pill strong {
+  color: var(--ink-bright);
+}
+.shield-meter-ctrls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.shield-meter-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--ink-bright);
+}
+.shield-meter-ctrl input[type="range"] {
+  width: 96px;
+}
+html[data-theme="light"] .shield-meter-bar {
+  background: #f0f9ff;
+}
+
+/* =========================================================================
+   SHIELD PCB EDITOR — 4-PHASE STEPPER, FLOATING HUD & GUIDED FAB (Paket 3)
+   ========================================================================= */
+.shield-header-bar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: visible;
+}
+.shield-header-bar > [data-shield-header-slot],
+.shield-header-bar > [data-shield-options-slot] {
+  flex: 0 0 auto;
+}
+.shield-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
+}
+.shield-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.shield-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.shield-step-btn:hover {
+  color: var(--ink-bright);
+  background: rgba(148, 163, 184, 0.12);
+}
+.shield-step-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+.shield-step-badge {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.22);
+  color: inherit;
+}
+.shield-step-badge.is-ok {
+  background: rgba(34, 197, 94, 0.22);
+  color: #4ade80;
+}
+.shield-step-badge.is-warn {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fbbf24;
+}
+.shield-step-badge.is-err {
+  background: rgba(239, 68, 68, 0.25);
+  color: #f87171;
+}
+.shield-step-btn.active .shield-step-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.shield-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.shield-context-bar,
+.shield-options-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--surface-2);
+  min-height: 36px;
+  border-radius: 0 0 8px 8px;
+}
+.shield-active-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(2, 132, 199, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: var(--ink-bright);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.shield-active-tool-chip kbd,
+.shield-pop-head kbd,
+.shield-pop-lbl-row kbd {
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+.shield-options-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.shield-opt-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.shield-opt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-opt-pill strong {
+  color: var(--ink-bright);
+}
+.shield-opt-hint {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-opt-select {
+  height: 24px;
+  max-width: 176px;
+  font-size: var(--fs-2xs);
+}
+.shield-opt-num,
+.shield-opt-text {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-opt-num {
+  width: 64px;
+}
+.shield-opt-num-xs {
+  width: 48px;
+}
+.shield-opt-text {
+  width: 124px;
+}
+.shield-opt-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.shield-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.shield-outline-mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.shield-outline-dd-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.shield-outline-dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.shield-outline-dd-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.shield-outline-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 28;
+  width: 312px;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+.shield-outline-dd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.shield-outline-zones-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.shield-outline-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.shield-layer-name {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-bright);
+}
+html[data-theme="light"] .shield-outline-dd-btn.active {
+  background: #0369a1;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+/* Status Bar Triggers & Anchored Grid / Layer Popovers */
+.shield-status-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shield-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.shield-status-btn:hover {
+  border-color: var(--accent);
+}
+.shield-status-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.shield-status-btn.is-alt {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+.shield-status-pill-badge {
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fbbf24;
+  font-size: var(--fs-2xs);
+}
+.shield-popover-anchor {
+  position: absolute;
+  left: 8px;
+  bottom: 34px;
+  z-index: 20;
+  pointer-events: none;
+}
+.shield-popover {
+  pointer-events: auto;
+  width: 288px;
+  max-width: calc(100vw - 32px);
+  border-radius: 9px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.48);
+  overflow: hidden;
+}
+.shield-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-pop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+}
+.shield-pop-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.shield-pop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-pop-lbl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shield-pop-num {
+  width: 78px;
+  height: 23px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-pop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shield-pop-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+.shield-pop-subtitle {
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.shield-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shield-layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shield-layer-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.35);
+  flex: 0 0 auto;
+}
+.shield-layer-id {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.shield-layer-desc {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.shield-overlay-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+}
+html[data-theme="light"] .shield-active-tool-chip {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0c4a6e;
+}
+html[data-theme="light"] .shield-rail-btn.active,
+html[data-theme="light"] .shield-status-btn.active {
+  background: #0369a1;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+html[data-theme="light"] .shield-rail-count {
+  background: #0f172a;
+  color: #ffffff;
+}
+html[data-theme="light"] .shield-status-btn.is-alt {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+html[data-theme="light"] .shield-popover {
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+}
+.shield-tb-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-hi);
+  margin: 0 2px;
+}
+.shield-tb-meta {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  padding-right: 4px;
+}
+.shield-select-full {
+  max-width: none;
+  width: 100%;
+}
+
+/* Floating Canvas HUD, Layer Legend, Tooltip & Empty-State Banner */
+.shield-hud-layer {
+  position: absolute;
+  inset: 0 0 24px 0;
+  pointer-events: none;
+  z-index: 6;
+}
+.shield-canvas-legend {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid var(--border-hi);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: #e2e8f0;
+}
+.shield-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.shield-leg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+.shield-leg-dot.is-top { background: #ef4444; }
+.shield-leg-dot.is-bot { background: #3b82f6; }
+.shield-leg-dot.is-air { background: #eab308; }
+/* Solder-side view hint (#73): the mirrored 2D view must never be mistaken for the top side */
+.shield-view-below-badge {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(120, 53, 15, 0.92);
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+html[data-theme="light"] .shield-view-below-badge {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+}
+
+.shield-canvas-hud {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35);
+}
+.shield-hud-btn {
+  height: 23px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.shield-hud-btn:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: #ffffff;
+}
+.shield-hud-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+.shield-hud-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(148, 163, 184, 0.28);
+  margin: 0 2px;
+}
+.shield-canvas-tooltip {
+  position: absolute;
+  pointer-events: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid #38bdf8;
+  color: #f8fafc;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(2, 6, 23, 0.4);
+}
+.shield-canvas-tooltip.hidden {
+  display: none;
+}
+.shield-empty-banner {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e2e8f0;
+  font-size: var(--fs-xs);
+  max-width: 92%;
+}
+
+/* Mechanics & Silkscreen Left Sub-Section + Guided Fabrication Cards */
+.shield-mech-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.shield-mech-title {
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.shield-silk-box {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+.shield-silk-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-fab-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shield-fab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.shield-fab-head {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--ink-bright);
+}
+
+html[data-theme="light"] .shield-canvas-legend,
+html[data-theme="light"] .shield-canvas-hud,
+html[data-theme="light"] .shield-empty-banner {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .shield-hud-btn {
+  color: #334155;
+}
+html[data-theme="light"] .shield-hud-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+html[data-theme="light"] .shield-hud-btn.active {
+  background: #0369a1;
+  color: #ffffff;
+}
+html[data-theme="light"] .shield-step-badge.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+html[data-theme="light"] .shield-step-badge.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+html[data-theme="light"] .shield-step-badge.is-err {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Lazy Three.js 3D PCB Viewer Slot & Floating Explode Control */
+.shield-3d-slot {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.shield-3d-slot.hidden,
+.shield-canvas.hidden {
+  display: none;
+}
+.shield-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+}
+.shield-3d-canvas:active {
+  cursor: grabbing;
+}
+.shield-3d-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(11, 17, 32, 0.72);
+}
+.shield-explode-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.shield-explode-wrap input[type="range"] {
+  width: 78px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+html[data-theme="light"] .shield-3d-loading {
+  background: rgba(241, 245, 249, 0.85);
+  color: #334155;
+}
+html[data-theme="light"] .shield-explode-wrap {
+  color: #0f172a;
+}
+html[data-theme="light"] .shield-explode-wrap input[type="range"] {
+  accent-color: #0369a1;
+}
+
+/* =========================================================================
+   SHIELD PCB EDITOR — EAGLE-STYLE COMMAND LINE BAR (v3, Dark & Light Mode)
+   ========================================================================= */
+.shield-canvas-wrap.has-cli-open .shield-hud-layer {
+  bottom: 58px;
+}
+.shield-canvas-wrap.has-cli-open .shield-popover-anchor {
+  bottom: 68px;
+}
+.shield-cli-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border-hi);
+  background: var(--surface-2);
+}
+.shield-cli-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.shield-cli-prompt {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--accent);
+  flex: 0 0 auto;
+  user-select: none;
+}
+.shield-cli-input {
+  flex: 1 1 180px;
+  min-width: 120px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.shield-cli-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.shield-cli-feedback {
+  flex: 0 1 320px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+}
+.shield-cli-feedback.is-ok {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+}
+.shield-cli-feedback.is-info {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+}
+.shield-cli-feedback.is-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+}
+.shield-cli-feedback.is-error {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+.shield-cli-autotype {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  opacity: 0.72;
+}
+.shield-cli-autotype.active {
+  opacity: 1;
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
+.shield-cli-close {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 0 5px;
+}
+.shield-cli-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 16px;
+}
+.shield-cli-chip {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.shield-cli-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+html[data-theme="light"] .shield-cli-bar {
+  background: #f8fafc;
+}
+html[data-theme="light"] .shield-cli-feedback.is-ok {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+html[data-theme="light"] .shield-cli-feedback.is-info {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+html[data-theme="light"] .shield-cli-feedback.is-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+html[data-theme="light"] .shield-cli-autotype.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+html[data-theme="light"] .shield-cli-feedback.is-error {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+/* #87: touch sizes for the Shield controls (rules: see the block at the end of 01). It takes over the interim #85 rules
+   (<= 860 px), now at every width. */
+@media (pointer: coarse) {
+  .shield-select,
+  .shield-opt-select,
+  .shield-field input,
+  .shield-opt-num,
+  .shield-opt-text,
+  .shield-pop-num,
+  .shield-silk-input,
+  .shield-cli-input {
+    font-size: max(16px, var(--fs-md));
+  }
+  /* The whole HUD strip: once DE/SQ labels wrap it into two rows, 23 px buttons lose their spacing allowance. */
+  .shield-hud-btn,
+  .shield-status-btn,
+  .shield-cli-autotype {
+    min-height: var(--tap-min);
+  }
+  .shield-hud-btn[data-act="zoom-out"],
+  .shield-hud-btn[data-act="zoom-in"],
+  .shield-panel-close,
+  .shield-cli-close {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+}

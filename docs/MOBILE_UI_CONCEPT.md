@@ -2,6 +2,7 @@
 
 > **Status:** Draft 2026-12-22 · Phase 1 is a read-only analysis (no code changes) · snapshot `k-comp-configurator@4bceb50` · decisions `M-D1`–`M-D12` taken 2026-12-22 (§8.9)
 > **Scope:** The global shell and all workspaces below the 1024 px desktop boundary, plus touch input on wider screens (tablets in landscape).
+> **File references:** §§2–6 cite files and lines of that snapshot. `08-workspaces.css` no longer exists: #90 split it into `08-workspace-shell`, `09-device`, `10-settings`, `11-shield` and `12-circuit`.
 > **Related:** [`PLACEMENT_CONCEPT.md`](./PLACEMENT_CONCEPT.md) §5 (#70–#72) · [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80) · [`BACKLOG.md`](./BACKLOG.md) #54 (Paket C)
 
 **Key finding:** The phone UI is an overlay for the Hardware workspace, switched at one hard 960 px threshold. On phones, Hardware works in its single-panel flow. There are two P0 traps:
@@ -385,7 +386,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
 | **C:** CSS imported by each (lazy) workspace module | Lazy CSS, true co-location | Changes the cascade order (lazily injected sheets come last), risk of unstyled flashes |
 
 **Recommendation:** use **B** in #90, with pixel-identical screenshots as acceptance.
-- Cascade layers (`@layer base, components, workspaces, responsive`) would make overrides independent of specificity; evaluate them inside #90 (M-D8).
+- Cascade layers (`@layer base, components, workspaces, responsive`) would make overrides independent of specificity; evaluate them inside #90 (M-D8). **Result (#90, 2026-12-23): not recommended.** At least 43 places change their winner, 21 of them in the light theme, because a `responsive` layer beats every theme override (the zoom and resource HUD would turn dark on light phones). The 78 `!important` declarations reverse their layer order, and unlayered lazy styles (AI assistant, doc editor) would beat every layer.
 - Consider C later, and only for workspaces that are lazy anyway (Shield, Enclosure).
 - New tokens go into `01-base-layout.css`, where the existing token test expects them: `--tap-min`, `--tap-comfort`, `--safe-top`/`--safe-right`/`--safe-bottom`/`--safe-left` (`env()` with `0px` fallbacks), `--topbar-h`, `--bottomnav-h`.
 - Optionally, extend the LOC report to CSS partials as report-only.

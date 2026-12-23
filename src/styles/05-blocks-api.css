@@ -1356,7 +1356,7 @@ html[data-theme="light"] .api-code-resizer.dragging::after {
   }
 }
 
-/* #87: touch sizes for the code builder and the API browser (rules: see the block at the end of 03) */
+/* #87: touch sizes for the code builder and the API browser (rules: see the block at the end of 01) */
 @media (pointer: coarse) {
   .cb-field input,
   .cb-field select,

@@ -197,6 +197,46 @@
   color: #ffffff;
 }
 
+@media (max-width: 960px) {
+  .cat-info-btn,
+  .card-info-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .cat-role {
+    font-size: var(--fs-lg);
+  }
+  .cat-model {
+    font-size: var(--fs-sm);
+  }
+
+  .catalog-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 8px;
+    padding-bottom: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .cat-item {
+    padding: 8px 8px 9px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+
+  .cat-thumb-stage {
+    height: 78px;
+    padding: 6px 8px;
+  }
+
+  .cat-thumb {
+    width: 100%;
+    height: 100%;
+  }
+}
+
 /* Always-switchable OLED Full / Paged toggle button */
 .btn-oled-mode {
   font-family: var(--mono);
@@ -221,6 +261,12 @@
   border-color: #d97706;
   background: #451a03;
   color: #fde68a;
+}
+@media (max-width: 960px) {
+  .btn-oled-mode {
+    font-size: var(--fs-sm);
+    padding: 4px 9px;
+  }
 }
 
 /* Reworked Right Panel: Wiring Sheet + Import Info + Connected Board Pins */
@@ -715,6 +761,15 @@
   background: #38bdf8;
   border: 1.5px solid #ffffff;
 }
+@media (max-width: 560px) {
+  .pin-legend {
+    top: 6px;
+    left: 6px;
+    gap: 6px;
+    padding: 3px 7px;
+    font-size: var(--fs-2xs);
+  }
+}
 
 /* Compact active module cards (no redundant per-card pin tables) */
 .active-modules-wrap {
@@ -1143,6 +1198,13 @@
   color: #86efac;
   cursor: pointer;
 }
+@media (max-width: 960px) {
+  .guided-panel {
+    bottom: 50px;
+    left: 8px;
+    width: calc(100% - 16px);
+  }
+}
 
 /* Printable STOPP-Punkt Modal & Sheet */
 .print-modal-card {
@@ -1302,6 +1364,14 @@
   padding-top: 20px;
   border-bottom: 1.5px solid #334155;
 }
+@media (max-width: 960px) {
+  .print-dip-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .print-sign-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* Native @media print rules: print ONLY the crisp STOPP-Punkt sheet */
 @media print {
@@ -1346,3 +1416,15 @@
   }
 }
 
+/* #87: touch sizes for the group mode, OLED mode, catalog and card info buttons (rules: see the block at the end of 01) */
+@media (pointer: coarse) {
+  .grp-mode-btn,
+  .btn-oled-mode {
+    min-height: var(--tap-min);
+  }
+  .cat-info-btn,
+  .card-info-btn {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+}

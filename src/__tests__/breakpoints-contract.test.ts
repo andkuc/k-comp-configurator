@@ -18,22 +18,22 @@ const EXPORT_DOCS_DIR = 'src/core/shield/export/';
  * it, and a new width needs a named breakpoint instead (#92 maps these to size classes).
  */
 const LEGACY_WIDTHS: Record<string, Record<string, number>> = {
-  'src/styles/03-mobile.css': { 'max-width: 400px': 1, 'max-width: 560px': 1 },
+  'src/styles/01-base-layout.css': { 'max-width: 400px': 1 },
+  'src/styles/02-catalog-inspector.css': { 'max-width: 560px': 1 },
   'src/styles/04-workbench-themes.css': { 'max-width: 1180px': 1 },
   'src/styles/05-blocks-api.css': { 'max-width: 640px': 1 },
   'src/styles/06-usability-info.css': { 'max-width: 600px': 1, 'max-width: 640px': 1 },
   'src/styles/07-multiboard-charter.css': { 'max-width: 720px': 1 },
-  'src/styles/08-workspaces.css': {
-    'max-width: 640px': 1,
-    'max-width: 720px': 2,
-    'max-width: 860px': 1,
-    'max-width: 1020px': 2,
-    'max-width: 1080px': 2,
+  'src/styles/08-workspace-shell.css': {
+    'max-width: 1080px': 1,
     'max-width: 1180px': 1,
     'max-width: 1220px': 1,
     'max-width: 1360px': 1,
     'max-width: 1420px': 1
-  }
+  },
+  'src/styles/09-device.css': { 'max-width: 1020px': 2 },
+  'src/styles/10-settings.css': { 'max-width: 640px': 1, 'max-width: 720px': 2 },
+  'src/styles/11-shield.css': { 'max-width: 860px': 1, 'max-width: 1080px': 1 }
 };
 /** Ratchet ceiling for the allowlist above (19 rules on 2026-12-22); lower it whenever a legacy width goes. */
 const LEGACY_WIDTH_CEILING = 19;

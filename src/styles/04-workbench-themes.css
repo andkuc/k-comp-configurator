@@ -47,7 +47,7 @@
     display: none;
   }
   /* #84: the name takes the width the other topbar controls leave (min-width: 0 + ellipsis); .brand beats the
-     global sizing in 08-workspaces.css. The preset select is sized in 03-mobile.css. */
+     global sizing in 08-workspace-shell.css. The preset select is sized in 03-mobile.css. */
   .brand .project-name-input {
     flex: 1 1 0;
     min-width: 0;
@@ -1472,7 +1472,7 @@ body.is-placing #masterSvg.panning {
   }
 }
 
-/* #87: touch sizes for the menu entries and the topbar project name (rules: see the block at the end of 03) */
+/* #87: touch sizes for the menu entries and the topbar project name (rules: see the block at the end of 01) */
 @media (pointer: coarse) {
   .brand .project-name-input {
     font-size: max(16px, var(--fs-xl));

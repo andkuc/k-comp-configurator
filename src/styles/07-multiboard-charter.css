@@ -74,7 +74,7 @@
 }
 @media (max-width: 960px) {
   /* #84: compact up to 400 px (60 px), then growing with the viewport to 118 px at 632 px; .brand beats the global
-     .board-select sizing in 08-workspaces.css */
+     .board-select sizing in 08-workspace-shell.css */
   .brand .board-select {
     flex: none;
     width: clamp(60px, 25vw - 40px, 118px);
@@ -604,7 +604,7 @@ html[data-theme="light"] .leg-i2c-scl { stroke: #ca8a04; }
 }
 
 /* #87: touch sizes for the board and code profile selects and the charter form (rules: see the block at the end
-   of 03). .brand beats the global .board-select sizing in 08-workspaces.css, as in the phone rule above. */
+   of 01). .brand beats the global .board-select sizing in 08-workspace-shell.css, as in the phone rule above. */
 @media (pointer: coarse) {
   .brand .board-select,
   .code-profile-select,

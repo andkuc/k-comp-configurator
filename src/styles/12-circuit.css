@@ -1,0 +1,504 @@
+/* SPDX-FileCopyrightText: 2025-2026 Andreas Kucher */
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* =========================================================================
+   HARDWARE TAB — OPT-IN DISCRETE CIRCUIT, GRAPHIC PARTS & SCHEMATIC (Paket 2)
+   ========================================================================= */
+.modules-catalog-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.modules-catalog-body.hidden {
+  display: none;
+}
+.catalog-source-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.catalog-source-switch.hidden {
+  display: none;
+}
+.cat-src-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.cat-src-btn:hover {
+  color: var(--ink-bright);
+  border-color: var(--accent);
+}
+.cat-src-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.circuit-catalog-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.circuit-catalog-panel.hidden {
+  display: none;
+}
+.circuit-pal-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.circuit-pal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.circuit-pal-sec-title {
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.circuit-pal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.circuit-pal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.circuit-pal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.circuit-pal-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+.circuit-pal-formula {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  line-height: 1.35;
+}
+.circuit-pal-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.circuit-mini-select {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  max-width: 82px;
+}
+.circuit-std-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.circuit-std-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.circuit-std-btn:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.1);
+}
+.circuit-part-thumb {
+  flex-shrink: 0;
+}
+.circuit-std-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.circuit-std-info strong {
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.circuit-std-info span {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+/* Floating Stage Mode Switch (Aufbau | Schaltplan & Multimeter) */
+.hw-stage-mode-switch {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
+}
+.hw-stage-mode-switch.hidden {
+  display: none;
+}
+.hw-stage-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hw-stage-btn:hover {
+  color: var(--ink-bright);
+}
+.hw-stage-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+.hw-schematic-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  padding-top: 42px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.hw-schematic-overlay.hidden {
+  display: none;
+}
+.hw-schem-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.hw-schem-empty-ico {
+  font-size: var(--fs-2xl);
+  color: var(--accent);
+}
+.circuit-wire-banner {
+  position: absolute;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.94);
+  color: #0f172a;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35);
+}
+.circuit-wire-banner.hidden {
+  display: none;
+}
+
+/* Right Inspector Contextual Discrete Circuit Editor */
+.circuit-inspector-slot {
+  padding: 8px 8px 2px;
+}
+.circuit-inspector-slot.hidden {
+  display: none;
+}
+.circuit-insp-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 165, 233, 0.06);
+}
+.circuit-insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.circuit-chip-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.circuit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+.circuit-chip span {
+  color: var(--muted);
+}
+.circuit-chip.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.18);
+}
+.circuit-pat-box,
+.circuit-part-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.circuit-pat-head,
+.circuit-part-ed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.circuit-part-ed-val {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--accent);
+}
+.circuit-pat-formula {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  line-height: 1.35;
+}
+.circuit-subsec {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+}
+.circuit-subsec-lbl {
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.circuit-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.circuit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+.circuit-select,
+.circuit-input {
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  min-width: 0;
+}
+.circuit-color-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.circuit-band-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(15, 23, 42, 0.35);
+}
+.circuit-band-txt {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: var(--ink-bright);
+}
+.circuit-pin-row {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 5px;
+}
+.circuit-pin-lbl {
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--ink-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.circuit-pin-sel {
+  width: 100%;
+}
+.circuit-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+  cursor: pointer;
+}
+.circuit-btn-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+html[data-theme="light"] .hw-stage-mode-switch {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .circuit-pal-badge {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+html[data-theme="light"] .circuit-insp-box {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+}
+
+/* 5-Category Discrete Components Filter Bar */
+.circuit-cat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.circuit-cat-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.circuit-cat-pill:hover {
+  color: var(--ink-bright);
+  border-color: var(--border-hi);
+}
+.circuit-cat-pill.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+html[data-theme="light"] .circuit-cat-pill.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+/* Module-Grade Pin Hover Glow, Pulsing Ring & Net Highlight for Discrete Circuit Pins */
+.circuit-pin-hit .circuit-pin-ring {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.circuit-pin-hit:hover .circuit-pin-ring,
+.circuit-pin-hit.is-pending .circuit-pin-ring,
+#masterSvg.net-hovering .circuit-pin-hit.net-active .circuit-pin-ring {
+  opacity: 0.92;
+  animation: v29HandlePulse 1.1s infinite ease-in-out;
+}
+.circuit-pin-hit:hover .circuit-pin-dot,
+.circuit-pin-hit.is-pending .circuit-pin-dot {
+  r: 6.2;
+  stroke-width: 2.1;
+}
+.circuit-pin-hit:active {
+  cursor: grabbing;
+}
+.circuit-wire-group:hover .wire-stroke {
+  stroke-width: 3.6;
+}
+.circuit-wire-group:hover .wire-halo {
+  stroke: #38bdf8;
+  stroke-width: 7.5;
+  opacity: 0.45;
+}
+/* #87: touch sizes for the discrete circuit fields (rules: see the block at the end of 01) */
+@media (pointer: coarse) {
+  .circuit-mini-select,
+  .circuit-select,
+  .circuit-input {
+    font-size: max(16px, var(--fs-md));
+  }
+}

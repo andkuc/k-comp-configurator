@@ -34,7 +34,7 @@
   --fs-2xl: calc(19px * var(--ui-font-scale));
   --fs-code: calc(12.5px * var(--code-font-scale));
 
-  /* #87 tap tokens (WCAG 2.2 SC 2.5.8), used by the (pointer: coarse) block at the end of each partial 03–08:
+  /* #87 tap tokens (WCAG 2.2 SC 2.5.8), used by the (pointer: coarse) block at the end of every partial:
      every interactive control at least --tap-min, nav and menu entries --tap-comfort */
   --tap-min: 24px;
   --tap-comfort: 44px;
@@ -182,6 +182,46 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .cat-item.added .cat-add-btn { background: #6d28d9; color: #fff; border-color: #a855f7; }
 .cat-item.maxed .cat-add-btn { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
 
+/* Catalog on phones: search, tabs and card text (16px input prevents iOS Safari auto-zoom); the cards follow in 02 */
+@media (max-width: 960px) {
+  .catalog-section {
+    padding: 10px 12px;
+  }
+
+  .search-row input {
+    font-size: 16px;
+    padding: 9px 12px;
+    border-radius: 9px;
+  }
+
+  .category-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    margin: 9px 0 6px;
+    gap: 6px;
+  }
+
+  .cat-btn {
+    flex-shrink: 0;
+    font-size: var(--fs-md);
+    padding: 6px 11px;
+    border-radius: 99px;
+  }
+
+  .cat-name {
+    font-size: var(--fs-lg);
+  }
+
+  .cat-add-btn {
+    min-width: 38px;
+    height: 34px;
+    font-size: var(--fs-lg);
+    border-radius: 7px;
+  }
+}
+
 /* CENTER STAGE */
 .stage-area {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -198,6 +238,14 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .canvas-wrapper {
   flex: 1; position: relative; min-height: 0; overflow: hidden;
   user-select: none; touch-action: none;
+}
+@media (max-width: 960px) {
+  .canvas-wrapper {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    touch-action: none;
+  }
 }
 #masterSvg { width: 100%; height: 100%; display: block; cursor: grab; }
 #masterSvg.panning { cursor: grabbing; }
@@ -238,6 +286,39 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .zoom-btn-text { padding: 0 7px; font-size: var(--fs-xs); color: var(--muted); }
 .zoom-btn:hover, .zoom-pct:hover, .zoom-btn-text:hover { background: var(--surface-3); color: #fff; }
 .zoom-sep { width: 1px; height: 14px; background: var(--border-hi); margin: 0 2px; }
+@media (max-width: 960px) {
+  .zoom-hud {
+    bottom: 8px;
+    right: 8px;
+    padding: 4px;
+    gap: 4px;
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: none;
+  }
+
+  .zoom-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+
+  .zoom-pct {
+    min-width: 42px;
+    height: 32px;
+    font-size: var(--fs-sm);
+  }
+
+  .zoom-btn-text {
+    height: 32px;
+    padding: 0 8px;
+    font-size: var(--fs-sm);
+  }
+}
+@media (max-width: 400px) {
+  .zoom-pct {
+    display: none;
+  }
+}
 
 .board-tooltip {
   position: absolute; pointer-events: none; z-index: 25;
@@ -327,6 +408,21 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   background: #2a1406; border-color: #b45309; color: #fdba74; opacity: 0.85;
 }
 .ob-pill.ext-blocked .ob-dot { background: #f59e0b; }
+/* Compact multi-row strip on phones (no horizontal scrollbar) */
+@media (max-width: 960px) {
+  .onboard-bar {
+    padding: 5px 10px;
+    gap: 5px 7px;
+  }
+
+  .ob-pill {
+    padding: 0 3px 0 0;
+    font-size: var(--fs-sm);
+  }
+  .ob-pill-main {
+    padding: 4px 4px 4px 8px;
+  }
+}
 
 /* FLOATING TOP-RIGHT HARDWARE RESOURCE HUD (5V Current, SRAM & OLED Mode) */
 .stage-resource-hud {
@@ -369,6 +465,25 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   border-radius: 4px; padding: 2px 6px; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
 }
 .btn-paged:hover { background: #78350f; }
+@media (max-width: 960px) {
+  .stage-resource-hud {
+    top: 8px;
+    right: 8px;
+    padding: 3px 5px;
+    backdrop-filter: none;
+    background: rgba(15, 23, 42, 0.94);
+  }
+
+  .dip-pill {
+    padding: 5px 8px;
+    font-size: var(--fs-sm);
+  }
+
+  .sram-pill {
+    font-size: var(--fs-sm);
+    padding: 4px 8px;
+  }
+}
 
 /* RESIZABLE INSPECTOR HANDLE */
 .inspector-resizer {
@@ -424,6 +539,17 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   text-align: center; padding: 28px 14px; color: var(--muted); font-size: var(--fs-md);
   border: 1px dashed var(--border-hi); border-radius: 8px; line-height: 1.5;
 }
+.empty-cta-btn {
+  margin-top: 12px;
+  display: none;
+}
+@media (max-width: 960px) {
+  .empty-cta-btn {
+    display: inline-flex;
+    padding: 8px 14px;
+    font-size: var(--fs-lg);
+  }
+}
 
 .comp-card {
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); overflow: hidden;
@@ -459,6 +585,48 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   background: #2c1406; border-left: 3px solid #f59e0b; color: #fde68a;
 }
 .comp-warn-note.danger { background: #310b0e; border-left-color: #ef4444; color: #fecaca; font-weight: 600; }
+@media (max-width: 960px) {
+  .tab-panel {
+    padding: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .comp-card {
+    border-radius: 10px;
+  }
+
+  .comp-card-head {
+    padding: 10px 12px;
+  }
+
+  .comp-card-title {
+    font-size: var(--fs-lg);
+  }
+
+  .comp-card-body {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .pin-row {
+    padding: 7px 9px;
+    font-size: var(--fs-md);
+    gap: 8px;
+  }
+
+  .pin-select {
+    font-size: var(--fs-xl);
+    padding: 6px 8px;
+    max-width: 195px;
+    min-height: 34px;
+    border-radius: 6px;
+  }
+
+  .pin-fixed {
+    font-size: var(--fs-md);
+    padding: 5px 8px;
+  }
+}
 
 /* CODE BLOCK */
 .code-actions { display: flex; gap: 6px; }
@@ -467,6 +635,25 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   background: #070b13; border: 1px solid var(--border);
   color: #e2e8f0; font-family: var(--mono);
   font-size: var(--fs-code); line-height: 1.5; overflow: auto; white-space: pre;
+}
+/* 05-blocks-api.css loads later and overrides the .code-actions sizes in the Code tab */
+@media (max-width: 960px) {
+  .code-actions {
+    gap: 8px;
+  }
+
+  .code-actions .btn {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 12px;
+    font-size: var(--fs-lg);
+  }
+
+  .code-block {
+    font-size: var(--fs-code);
+    line-height: 1.55;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* SVG LIBRARY MODAL */
@@ -500,5 +687,41 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .gallery-tile strong { font-size: var(--fs-sm); color: var(--ink-bright); }
 .gallery-tile a { font-size: var(--fs-sm); color: var(--accent); font-weight: 600; text-decoration: none; }
 .gallery-tile a:hover { text-decoration: underline; }
+@media (max-width: 960px) {
+  .svg-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  }
+}
 
-
+/* #87 (MF-12, MF-13, MF-15 sizing): touch sizes at every width, on phones and on touch tablets in landscape alike.
+   Controls get at least --tap-min, nav and menu entries --tap-comfort, form controls at least 16 px text (smaller
+   text makes iOS Safari zoom in on focus). min-width / min-height only grow what is smaller. Every partial ends with
+   one such block for the controls it owns; this one also holds the floor for unstyled form controls. Mouse layouts
+   are unchanged. */
+@media (pointer: coarse) {
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="number"],
+  input[type="password"],
+  input[type="email"],
+  input[type="url"],
+  input[type="tel"],
+  select,
+  textarea,
+  .select-ctrl,
+  .search-row input {
+    font-size: max(16px, var(--fs-md));
+  }
+  .pin-select {
+    font-size: max(16px, var(--fs-xl));
+  }
+  .btn,
+  .cat-btn {
+    min-height: var(--tap-min);
+  }
+  .ob-pill-info {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+}

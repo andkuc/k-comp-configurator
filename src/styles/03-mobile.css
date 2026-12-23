@@ -1,18 +1,15 @@
 /* SPDX-FileCopyrightText: 2025-2026 Andreas Kucher */
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* =========================================================================
-   MOBILE APP-STYLE LAYOUT (<= 960px) — Desktop (> 960px) remains untouched
+   COMPACT SHELL (<= 960px) — Desktop (> 960px) remains untouched
+   Page frame, topbar and ⋯ popover, single-panel navigation, bottom nav, toast position and dialog frame only.
+   Responsive rules of a component live next to its base rules (#90), after the last rule they override.
    ========================================================================= */
 .topbar-actions { display: flex; align-items: center; gap: 7px; }
 .mobile-menu-btn,
 .mobile-dip-toggle,
 .mobile-ws-group,
 .mobile-nav { display: none; }
-
-.empty-cta-btn {
-  margin-top: 12px;
-  display: none;
-}
 
 @media (max-width: 960px) {
   html, body {
@@ -45,7 +42,7 @@
     z-index: 40;
   }
 
-  /* #84: the global desktop topbar rules in 08-workspaces.css load later, so the compact sizing is scoped with
+  /* #84: the global desktop topbar rules in 08-workspace-shell.css load later, so the compact sizing is scoped with
      .topbar / .brand to win. The controls keep their size and the project name takes what is left; at 360 px:
      26 badge + 60 board + ≈ 62 name + 62 undo/redo + 64 preset + 34 ⋯ + 28 gaps + 24 padding (12 px from 08). */
   .topbar .brand {
@@ -212,218 +209,6 @@
     display: none;
   }
 
-  /* Maximized touch canvas on Board view */
-  .canvas-wrapper {
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    touch-action: none;
-  }
-
-  .zoom-hud {
-    bottom: 8px;
-    right: 8px;
-    padding: 4px;
-    gap: 4px;
-    background: rgba(15, 23, 42, 0.96);
-    backdrop-filter: none;
-  }
-
-  .zoom-btn {
-    width: 32px;
-    height: 32px;
-    font-size: 17px;
-  }
-
-  .zoom-pct {
-    min-width: 42px;
-    height: 32px;
-    font-size: var(--fs-sm);
-  }
-
-  .zoom-btn-text {
-    height: 32px;
-    padding: 0 8px;
-    font-size: var(--fs-sm);
-  }
-
-  /* Compact multi-row Onboard strip on Board view (no horizontal scrollbar) */
-  .onboard-bar {
-    padding: 5px 10px;
-    gap: 5px 7px;
-  }
-
-  .ob-pill {
-    padding: 0 3px 0 0;
-    font-size: var(--fs-sm);
-  }
-  .ob-pill-main {
-    padding: 4px 4px 4px 8px;
-  }
-
-  .stage-resource-hud {
-    top: 8px;
-    right: 8px;
-    padding: 3px 5px;
-    backdrop-filter: none;
-    background: rgba(15, 23, 42, 0.94);
-  }
-
-  .dip-pill {
-    padding: 5px 8px;
-    font-size: var(--fs-sm);
-  }
-
-  .sram-pill {
-    font-size: var(--fs-sm);
-    padding: 4px 8px;
-  }
-
-  .btn-oled-mode {
-    font-size: var(--fs-sm);
-    padding: 4px 9px;
-  }
-  .cat-info-btn,
-  .card-info-btn {
-    width: 30px;
-    height: 30px;
-    font-size: 14px;
-  }
-  .cat-role {
-    font-size: var(--fs-lg);
-  }
-  .cat-model {
-    font-size: var(--fs-sm);
-  }
-
-  /* Parts Catalog mobile polish (16px input prevents iOS Safari auto-zoom) */
-  .catalog-section {
-    padding: 10px 12px;
-  }
-
-  .search-row input {
-    font-size: 16px;
-    padding: 9px 12px;
-    border-radius: 9px;
-  }
-
-  .category-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-    margin: 9px 0 6px;
-    gap: 6px;
-  }
-
-  .cat-btn {
-    flex-shrink: 0;
-    font-size: var(--fs-md);
-    padding: 6px 11px;
-    border-radius: 99px;
-  }
-
-  .catalog-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-    gap: 8px;
-    padding-bottom: 12px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .cat-item {
-    padding: 8px 8px 9px;
-    gap: 6px;
-    border-radius: 10px;
-  }
-
-  .cat-thumb-stage {
-    height: 78px;
-    padding: 6px 8px;
-  }
-
-  .cat-thumb {
-    width: 100%;
-    height: 100%;
-  }
-
-  .cat-name {
-    font-size: var(--fs-lg);
-  }
-
-  .cat-add-btn {
-    min-width: 38px;
-    height: 34px;
-    font-size: var(--fs-lg);
-    border-radius: 7px;
-  }
-
-  /* Wiring & Code panels mobile polish */
-  .tab-panel {
-    padding: 12px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .comp-card {
-    border-radius: 10px;
-  }
-
-  .comp-card-head {
-    padding: 10px 12px;
-  }
-
-  .comp-card-title {
-    font-size: var(--fs-lg);
-  }
-
-  .comp-card-body {
-    padding: 9px 10px;
-    gap: 8px;
-  }
-
-  .pin-row {
-    padding: 7px 9px;
-    font-size: var(--fs-md);
-    gap: 8px;
-  }
-
-  .pin-select {
-    font-size: var(--fs-xl);
-    padding: 6px 8px;
-    max-width: 195px;
-    min-height: 34px;
-    border-radius: 6px;
-  }
-
-  .pin-fixed {
-    font-size: var(--fs-md);
-    padding: 5px 8px;
-  }
-
-  .code-actions {
-    gap: 8px;
-  }
-
-  .code-actions .btn {
-    flex: 1;
-    justify-content: center;
-    padding: 9px 12px;
-    font-size: var(--fs-lg);
-  }
-
-  .code-block {
-    font-size: var(--fs-code);
-    line-height: 1.55;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .empty-cta-btn {
-    display: inline-flex;
-    padding: 8px 14px;
-    font-size: var(--fs-lg);
-  }
-
   /* Fixed bottom app navigation bar */
   .mobile-nav {
     display: grid;
@@ -498,7 +283,7 @@
     padding: 7px 14px;
   }
 
-  /* Full-width SVG library modal on phones */
+  /* Full-width dialog frame on phones. Stays after 02, whose .print-modal-card size it overrides. */
   .modal {
     padding: 10px;
   }
@@ -507,79 +292,12 @@
     width: 100%;
     max-height: 90dvh;
   }
-
-  .svg-gallery {
-    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-  }
 }
 
-@media (max-width: 560px) {
-  .pin-legend {
-    top: 6px;
-    left: 6px;
-    gap: 6px;
-    padding: 3px 7px;
-    font-size: var(--fs-2xs);
-  }
-}
-
-@media (max-width: 400px) {
-  .zoom-pct {
-    display: none;
-  }
-}
-
-@media (max-width: 960px) {
-  .guided-panel {
-    bottom: 50px;
-    left: 8px;
-    width: calc(100% - 16px);
-  }
-  .print-dip-row {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .print-sign-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-/* #87 (MF-12, MF-13, MF-15 sizing): touch sizes at every width, on phones and on touch tablets in landscape alike.
-   Controls get at least --tap-min, nav and menu entries --tap-comfort, form controls at least 16 px text (smaller
-   text makes iOS Safari zoom in on focus). min-width / min-height only grow what is smaller. Each partial 03–08 ends
-   with one such block for the controls it owns (02 and 01 controls live here); mouse layouts are unchanged. */
+/* #87: touch sizes for the topbar selects, the bottom nav and the open ⋯ popover (rules: see the block at the end of 01) */
 @media (pointer: coarse) {
-  input:not([type]),
-  input[type="text"],
-  input[type="search"],
-  input[type="number"],
-  input[type="password"],
-  input[type="email"],
-  input[type="url"],
-  input[type="tel"],
-  select,
-  textarea,
-  .select-ctrl,
-  .search-row input {
-    font-size: max(16px, var(--fs-md));
-  }
   .topbar-controls .select-ctrl {
     font-size: max(16px, var(--fs-lg));
-  }
-  .pin-select {
-    font-size: max(16px, var(--fs-xl));
-  }
-  .btn,
-  .cat-btn,
-  .grp-mode-btn,
-  .btn-oled-mode {
-    min-height: var(--tap-min);
-  }
-  .ob-pill-info,
-  .cat-info-btn,
-  .card-info-btn {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
   }
   .mnav-btn,
   .topbar-actions.open .btn {

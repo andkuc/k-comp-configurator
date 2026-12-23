@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Unit & Integration Tests for Shield PCB Editor v3 (Eagle CLI, Autocomplete, History, QA Fixes, Board Matrix & Preview Graduation)
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
@@ -32,6 +30,7 @@ import { renderShieldInspectorHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { renderCanvasHudHtml, renderShieldStatusBarHtml } from '../workspaces/views/shield/toolbar-template';
+import { cascade, declarations, selectors } from './helpers/css-cascade';
 
 const tMock = (key: string, vars?: Record<string, unknown> | null): string =>
   vars ? `${key}:${JSON.stringify(vars)}` : key;
@@ -444,9 +443,12 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     expect(textOptHtml).not.toContain('>F.SilkS</option>');
 
     // 5. CSS regression guard: .shield-header-bar stays non-shrinking & overflow:visible so options bar never clips
-    const css = readFileSync(resolve(process.cwd(), 'src/styles/08-workspaces.css'), 'utf-8');
-    expect(css).toMatch(/\.shield-header-bar\s*\{[^}]*flex:\s*0\s+0\s+auto[^}]*overflow:\s*visible/s);
-    expect(css).toMatch(/body\[data-workspace="shield"\]\s+\.workspace-stage\s*\{[^}]*align-items:\s*stretch/s);
+    //    (no other rule for either selector may set these properties, whatever partial or media block it sits in)
+    const valuesOf = (selector: string, prop: string): string[] =>
+      cascade().filter((r) => selectors(r).includes(selector) && prop in declarations(r)).map((r) => declarations(r)[prop]);
+    expect(valuesOf('.shield-header-bar', 'flex')).toEqual(['0 0 auto']);
+    expect(valuesOf('.shield-header-bar', 'overflow')).toEqual(['visible']);
+    expect(valuesOf('body[data-workspace="shield"] .workspace-stage', 'align-items')).toEqual(['stretch']);
   });
 
   it('supports Eagle Auto-Type when CLI is open, toggles cleanly to single-key shortcuts, respects open modals & opens/focuses via Ctrl+K', () => {

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #81 Mobile shell (≤ 960 px): no workspace dead end via the bottom nav, interim "Workspaces" group in the ⋯ popover
 // #82 Desktop focus-mode collapse (kcomp_layout_v2 sc/ic) never blanks the ≤ 960 px panels; prefs stay untouched
-// #87 Coarse pointers: tap tokens, one (pointer: coarse) block per partial 03–08, touch sizes at every width
-import { readFileSync, readdirSync } from 'node:fs';
+// #87 Coarse pointers: tap tokens, one (pointer: coarse) block per partial, touch sizes at every width
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { state } from '../core/state';
@@ -12,6 +12,7 @@ import { settingsStore } from '../store';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { LAYOUT_STORAGE_KEY, loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
+import { cascade, cssRules, declarations, readStyle, selectors, stylePartials, topLevelPreludes, type CssRule } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 
 const MOBILE_VIEWS = ['board', 'parts', 'wiring', 'code'] as const;
@@ -170,45 +171,6 @@ describe('#81 desktop (≥ 961 px) stays unchanged', () => {
   });
 });
 
-interface CssRule {
-  file: string;
-  selector: string;
-  body: string;
-  /** Enclosing `@media` preludes, outermost first, whitespace-normalised. */
-  media: string[];
-}
-
-/** Flat list of style rules with their enclosing `@media` blocks; enough for the hand-written partials in src/styles. */
-function cssRules(file: string, css: string): CssRule[] {
-  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules: CssRule[] = [];
-  const stack: string[] = [];
-  let buf = '';
-  for (const ch of src) {
-    if (ch === '{') {
-      stack.push(buf.trim().replace(/\s+/g, ' '));
-      buf = '';
-    } else if (ch === '}') {
-      const prelude = stack.pop() ?? '';
-      if (!prelude.startsWith('@')) {
-        rules.push({ file, selector: prelude, body: buf, media: stack.filter((p) => p.startsWith('@media')) });
-      }
-      buf = '';
-    } else if (ch === ';' && (stack.length === 0 || stack[stack.length - 1].startsWith('@'))) {
-      buf = '';
-    } else {
-      buf += ch;
-    }
-  }
-  return rules;
-}
-
-const STYLES_DIR = resolve(process.cwd(), 'src/styles');
-const allRules = (): CssRule[] =>
-  readdirSync(STYLES_DIR)
-    .filter((f) => f.endsWith('.css'))
-    .flatMap((f) => cssRules(f, readFileSync(resolve(STYLES_DIR, f), 'utf-8')));
-const selectors = (r: CssRule): string[] => r.selector.split(',').map((s) => s.trim());
 const DESKTOP_MEDIA = '@media (min-width: 961px)';
 const COLLAPSE_CLASS = /\.(sidebar|inspector)-collapsed\b/;
 /** `.sidebar-collapsed .sidebar` / `.inspector-collapsed .inspector`: the panel itself, not its resizer or button. */
@@ -216,7 +178,7 @@ const PANEL_TARGET = /\.(sidebar|inspector)-collapsed\s+\.(sidebar|inspector)$/;
 
 describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
   it('hides .sidebar / .inspector for a saved collapse state only inside the min-width: 961px block', () => {
-    const panelRules = allRules().filter((r) => selectors(r).some((s) => PANEL_TARGET.test(s)));
+    const panelRules = cascade().filter((r) => selectors(r).some((s) => PANEL_TARGET.test(s)));
     expect(panelRules.map((r) => `${r.file} ${r.selector}`)).toEqual([
       '06-usability-info.css .workspace.sidebar-collapsed .sidebar',
       '06-usability-info.css .workspace.inspector-collapsed .inspector'
@@ -229,7 +191,7 @@ describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
   });
 
   it('keeps every other collapse rule display-neutral for the panels, resizers and buttons', () => {
-    const globalCollapse = allRules().filter((r) => COLLAPSE_CLASS.test(r.selector) && !r.media.includes(DESKTOP_MEDIA));
+    const globalCollapse = cascade().filter((r) => COLLAPSE_CLASS.test(r.selector) && !r.media.includes(DESKTOP_MEDIA));
     expect(globalCollapse.length).toBeGreaterThan(0);
     for (const r of globalCollapse) {
       expect(selectors(r).some((s) => PANEL_TARGET.test(s)), r.selector).toBe(false);
@@ -241,7 +203,7 @@ describe('#82 focus-mode collapse is scoped to ≥ 961 px (MF-03)', () => {
   });
 
   it('relies on 03-mobile.css hiding both resizers in the ≤ 960 px single-panel layout', () => {
-    const hidden = allRules().filter(
+    const hidden = cascade().filter(
       (r) =>
         r.file === '03-mobile.css' &&
         r.media.includes('@media (max-width: 960px)') &&
@@ -309,20 +271,6 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
 });
 
 const PHONE_MEDIA = '@media (max-width: 960px)';
-/** Rules in cascade order (style.css imports the partials 01–08 alphabetically). */
-const cascade = (): CssRule[] =>
-  readdirSync(STYLES_DIR)
-    .filter((f) => f.endsWith('.css'))
-    .sort()
-    .flatMap((f) => cssRules(f, readFileSync(resolve(STYLES_DIR, f), 'utf-8')));
-/** `{ property: value }` of a rule body (last declaration wins, like the browser). */
-const declarations = (r: CssRule): Record<string, string> =>
-  Object.fromEntries(
-    r.body
-      .split(';')
-      .map((d) => [d.slice(0, d.indexOf(':')).trim().toLowerCase(), d.slice(d.indexOf(':') + 1).trim()])
-      .filter(([p]) => p.length > 0)
-  );
 /** [ids, classes + attributes + pseudo-classes, types]; enough for the hand-written partials. */
 function specificity(selector: string): [number, number, number] {
   const s = selector.replace(/::[\w-]+/g, '');
@@ -372,7 +320,7 @@ describe('#84 compact topbar at ≤ 960 px (MF-04)', () => {
     return found[0];
   };
 
-  it('wins the cascade for every sizing property, also over the global desktop topbar block in 08-workspaces.css', () => {
+  it('wins the cascade for every sizing property, also over the global desktop topbar block in 08-workspace-shell.css', () => {
     const rules = cascade();
     for (const { file, selector, keys } of COMPACT) {
       const own = compactRule(file, selector);
@@ -458,8 +406,8 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     const lifted = Number(phoneRule('06-usability-info.css', '.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden))')['z-index']);
     const stageChrome = [
       zIndexOf('06-usability-info.css', '.zoom-hud-wrap'),
-      zIndexOf('08-workspaces.css', '.hw-stage-mode-switch'),
-      zIndexOf('08-workspaces.css', '.circuit-wire-banner'),
+      zIndexOf('12-circuit.css', '.hw-stage-mode-switch'),
+      zIndexOf('12-circuit.css', '.circuit-wire-banner'),
       zIndexOf('02-catalog-inspector.css', '.guided-panel')
     ];
     const shell = [zIndexOf('03-mobile.css', '.topbar', [PHONE_MEDIA]), zIndexOf('03-mobile.css', '.mobile-nav', [PHONE_MEDIA])];
@@ -587,7 +535,7 @@ describe('#85 Device stage scrolls at ≤ 1020 px instead of clipping (MF-06)', 
   });
 
   it('gives the controls the scrolling stage makes reachable touch sizes (coarse pointers only; #87 block)', () => {
-    // #85 sized these ahead of #87 at ≤ 1020 px; the #87 coarse block in 08 now sizes them at every width.
+    // #85 sized these ahead of #87 at ≤ 1020 px; the #87 coarse block in 09 now sizes them at every width.
     for (const w of [...COMPACT, ...DESKTOP]) {
       expect(valueAt(PLOT_MODE, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       for (const input of [LINE_ENDING, TIMEBASE, SEND_INPUT]) {
@@ -688,7 +636,7 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
   });
 
   it('gives the HUD, CLI and status controls the scrolling shell makes reachable touch sizes (coarse pointers only; #87 block)', () => {
-    // #85 sized these ahead of #87 at ≤ 860 px; the #87 coarse block in 08 now sizes them at every width.
+    // #85 sized these ahead of #87 at ≤ 860 px; the #87 coarse block in 11 now sizes them at every width.
     for (const w of [...COMPACT, ...WIDER]) {
       expect(valueAt(ZOOM_IN, 'min-width', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       // The whole HUD strip: DE/SQ labels wrap it into two rows, where 23 px buttons lose their spacing allowance.
@@ -734,33 +682,6 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
 });
 
 const COARSE_MEDIA = '@media (pointer: coarse)';
-/** The partials that end with the #87 coarse block (01 holds the tokens; 02's controls are sized from 03). */
-const TOUCH_PARTIALS = [
-  '03-mobile.css', '04-workbench-themes.css', '05-blocks-api.css',
-  '06-usability-info.css', '07-multiboard-charter.css', '08-workspaces.css'
-];
-/** Preludes of the top-level blocks of a stylesheet in source order (`@media …`, selectors). */
-function topLevelPreludes(css: string): string[] {
-  const preludes: string[] = [];
-  let depth = 0;
-  let buf = '';
-  for (const ch of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
-    if (ch === '{') {
-      if (depth === 0) preludes.push(buf.trim().replace(/\s+/g, ' '));
-      depth++;
-      buf = '';
-    } else if (ch === '}') {
-      depth--;
-      buf = '';
-    } else if (ch === ';' && depth === 0) {
-      buf = '';
-    } else {
-      buf += ch;
-    }
-  }
-  return preludes;
-}
-const readStyle = (file: string): string => readFileSync(resolve(STYLES_DIR, file), 'utf-8');
 const rootTokens = (): Record<string, string> =>
   declarations(cssRules('01-base-layout.css', readStyle('01-base-layout.css')).find((r) => r.selector === ':root')!);
 /** `--fs-*` UI tokens in px at --ui-font-scale 1, from `calc(13.5px * var(--ui-font-scale))`. */
@@ -878,16 +799,12 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
     expect(tokens['--tap-comfort']).toBe('44px');
   });
 
-  it('ends each partial 03–08 with exactly one @media (pointer: coarse) block and has no other coarse rules', () => {
-    for (const file of readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort()) {
-      const coarse = topLevelPreludes(readStyle(file)).filter((p) => /pointer:\s*coarse/.test(p));
-      if (TOUCH_PARTIALS.includes(file)) {
-        // No width-scoped coarse blocks either: the #85 interim rules live in the 08 block now.
-        expect(coarse, file).toEqual([COARSE_MEDIA]);
-        expect(topLevelPreludes(readStyle(file)).pop(), file).toBe(COARSE_MEDIA);
-      } else {
-        expect(coarse, file).toEqual([]);
-      }
+  it('ends every partial with exactly one @media (pointer: coarse) block and has no other coarse rules', () => {
+    for (const file of stylePartials()) {
+      const preludes = topLevelPreludes(readStyle(file));
+      // No width-scoped coarse blocks either: the #85 interim rules live in the 09 and 11 blocks now.
+      expect(preludes.filter((p) => /pointer:\s*coarse/.test(p)), file).toEqual([COARSE_MEDIA]);
+      expect(preludes.pop(), file).toBe(COARSE_MEDIA);
     }
   });
 
@@ -914,8 +831,8 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
         expect(fontPx(declarations(rule)['font-size'], scale), `${rule.file} ${rule.selector} @ ${scale}`).toBeGreaterThanOrEqual(16);
       }
     }
-    // The generic floor in 03 covers unstyled controls: input (text-like types), select and textarea.
-    const generic = coarseFonts.filter((r) => r.file === '03-mobile.css').flatMap(selectors);
+    // The generic floor in 01 covers unstyled controls: input (text-like types), select and textarea.
+    const generic = coarseFonts.filter((r) => r.file === '01-base-layout.css').flatMap(selectors);
     for (const sel of ['input:not([type])', 'input[type="text"]', 'input[type="search"]', 'input[type="number"]', 'select', 'textarea']) {
       expect(generic, sel).toContain(sel);
     }
