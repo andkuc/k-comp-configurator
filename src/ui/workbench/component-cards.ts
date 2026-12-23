@@ -144,18 +144,19 @@ function onCompDragEnd() {
     }
     state.suppressClick = true;
     setTimeout(() => { state.suppressClick = false; }, 80);
-    renderDockedComponentsAndWires();
+    appBus.emit('workspace:recompute'); // renders the canvas and schedules the draft (#127)
   }
 }
 
-/** Rotation knob: at once with the mouse, after the drag threshold with touch and pen. */
+/** Rotation knob: turns past the drag threshold; the mouse shows the angle from the press on. */
 export function compRotateHandlers(press: PointerEvent, instId: string): DragHandlers {
   const immediate = pointerKind(press.pointerType) === 'mouse';
   let started = immediate;
   if (immediate) startCompRotate(press, instId);
   return {
     immediate,
-    move(ev) {
+    move(ev, inPlace) {
+      if (inPlace) return; // still a click: a hand that is not quite still must not turn the module
       if (!started) startCompRotate(press, instId);
       started = true;
       onCompRotateMove(ev);
@@ -174,7 +175,6 @@ function startCompRotate(ev: PointerEvent, instId: string): void {
   appBus.emit('tooltip:hide');
   setHoveredNet(null);
   const pf = $('#pinFlagsLayer'); if (pf) pf.innerHTML = '';
-  capturePointerSafe(ev.pointerId);
 
   const cx = entry.box.x + entry.box.w / 2;
   const cy = entry.box.y + entry.box.h / 2;
@@ -182,11 +182,7 @@ function startCompRotate(ev: PointerEvent, instId: string): void {
   const startAngle = (Math.atan2(pt.y - cy, pt.x - cx) * 180) / Math.PI;
   const origRot = entry.box.inst.rotation || 0;
 
-  if (entry.cardG && entry.cardG.parentNode) {
-    entry.cardG.classList.add('is-rotating');
-    entry.cardG.setAttribute('opacity', '1');
-    entry.cardG.parentNode.appendChild(entry.cardG);
-  }
+  if (entry.cardG) entry.cardG.classList.add('is-rotating');
   $('#masterSvg').classList.add('comp-rotating');
 
   state.rotateComp = {
@@ -224,7 +220,15 @@ function onCompRotateMove(ev: PointerEvent): void {
   }
   if (deg >= 360) deg = 0;
 
-  if (deg !== rc.origRot) rc.moved = true;
+  if (deg !== rc.origRot && !rc.moved) {
+    rc.moved = true;
+    // Not on the press: with the pointer captured or the card raised, the knob gets no click and no double click (#126)
+    capturePointerSafe(rc.pointerId);
+    if (rc.entry.cardG && rc.entry.cardG.parentNode) {
+      rc.entry.cardG.setAttribute('opacity', '1');
+      rc.entry.cardG.parentNode.appendChild(rc.entry.cardG);
+    }
+  }
   rc.currentRot = deg;
 
   const inst = state.active.find((i) => i.instanceId === rc.instanceId);
@@ -276,7 +280,7 @@ function onCompRotateEnd() {
     }
     state.suppressClick = true;
     setTimeout(() => { state.suppressClick = false; }, 80);
-    renderDockedComponentsAndWires();
+    appBus.emit('workspace:recompute');
   }
 }
 
@@ -284,7 +288,6 @@ export function quickRotateComponent(instId: string, deltaDeg = 90): void {
   const inst = state.active.find((i) => i.instanceId === instId);
   if (!inst || getCompDef(inst.compId)?.onboardWirelessSlot) return;
   rotateModule(inst, deltaDeg);
-  renderDockedComponentsAndWires();
 }
 
 /** [i] and [✕] on a mounted module; a finger reaches them only while the module is selected. */
@@ -388,8 +391,7 @@ export function getCardChromeActions(): CardChromeActions {
     },
     quickRotate: (instanceId, deltaDeg) => quickRotateComponent(instanceId, deltaDeg),
     dragCard: startCompDrag,
-    rotateByHandle: compRotateHandlers,
-    rerender: () => renderDockedComponentsAndWires()
+    rotateByHandle: compRotateHandlers
   };
 }
 

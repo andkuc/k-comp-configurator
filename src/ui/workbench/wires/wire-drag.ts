@@ -76,6 +76,7 @@ function collectOccupiedCarrierHoles(
  */
 export function wireDragHandlers(press: PointerEvent, meta: WireDragMeta, immediate = pointerKind(press.pointerType) === 'mouse'): DragHandlers {
   let started = false;
+  let captured = false;
   const start = (ev: PointerEvent): void => {
     started = true;
     startWireDrag(ev, meta);
@@ -83,8 +84,12 @@ export function wireDragHandlers(press: PointerEvent, meta: WireDragMeta, immedi
   if (immediate) start(press);
   return {
     immediate,
-    move(ev) {
+    move(ev, inPlace) {
       if (!started) start(ev);
+      if (!captured && !inPlace) { // not on the press: the double click on a wire end would go to the canvas (#128)
+        captured = true;
+        capturePointerSafe(press.pointerId);
+      }
       onWireDragMove(ev);
     },
     drop: onWireDragEnd,
@@ -97,7 +102,6 @@ function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
   setHoveredNet(null);
   const pf = $('#pinFlagsLayer') as SVGGElement | null;
   if (pf) pf.innerHTML = '';
-  capturePointerSafe(ev.pointerId);
 
   const inst = state.active.find((i) => i.instanceId === meta.instanceId);
   if (!inst) return;
@@ -210,18 +214,30 @@ function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
     snappedTarget: null,
     hoveredLocked: null,
     cursorPt: clientToSvg(ev.clientX, ev.clientY),
-    prevFocusedId
+    prevFocusedId,
+    unfadeWire: fadeWire(document.querySelector<SVGElement>(`[data-wire-key="${inst.instanceId}::${pSpec.id}"]`))
   };
   state.dragWire = dragState;
 
   const masterSvg = $('#masterSvg') as SVGSVGElement | null;
   if (masterSvg) masterSvg.classList.add('wiring-drag');
-  const origWireEl = document.querySelector<SVGElement>(`[data-wire-key="${inst.instanceId}::${pSpec.id}"]`);
-  if (origWireEl) {
-    origWireEl.setAttribute('opacity', '0.18');
-    origWireEl.setAttribute('stroke-dasharray', '4,4');
-  }
   renderDragOverlay();
+}
+
+/** Fades the wire that is being moved; returns how to undo that without rendering. */
+function fadeWire(el: SVGElement | null): () => void {
+  if (!el) return () => {};
+  const looks = [['opacity', '0.18'], ['stroke-dasharray', '4,4']].map(([name, value]) => {
+    const before = el.getAttribute(name);
+    el.setAttribute(name, value);
+    return { name, before };
+  });
+  return () => {
+    for (const { name, before } of looks) {
+      if (before === null) el.removeAttribute(name);
+      else el.setAttribute(name, before);
+    }
+  };
 }
 
 function onWireDragMove(ev: PointerEvent): void {
@@ -257,8 +273,9 @@ function onWireDragMove(ev: PointerEvent): void {
 }
 
 /**
- * Drops a running rewire drag without committing it (#86: a second finger starts a pinch). Pin map, attachments,
- * undo history and focus stay as before the press; the re-render restores the faded original wire.
+ * Drops a running rewire drag without committing it: a second finger starts a pinch (#86), or the press ended in place.
+ * Pin map, attachments, undo history and focus stay as before the press. Nothing is rendered: a new wire end under the
+ * mouse would cost the browser the click and the double click that follow (#128).
  */
 function cancelWireDrag(): void {
   const dw = state.dragWire as WireDragState | null;
@@ -270,7 +287,7 @@ function cancelWireDrag(): void {
   if (masterSvg) masterSvg.classList.remove('wiring-drag');
   const overlayLayer = $('#dragOverlayLayer') as SVGGElement | null;
   if (overlayLayer) overlayLayer.innerHTML = '';
-  appBus.emit('workspace:recompute');
+  dw.unfadeWire();
 }
 
 function onWireDragEnd(): void {

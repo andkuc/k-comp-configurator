@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// #128 The end of a module wire with the mouse: a press in place stays a click, so the browser can send the double click
+// that disconnects an optional pin. jsdom sends every event it is told to; the tests check what a browser needs for it.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { activateOptionalPin, addComponent, getCompDef } from '../core/hardware';
+import { captureSnapshot, performUndo } from '../core/persistence';
+import { state } from '../core/state';
+import { settingsStore } from '../store';
+import { appBus } from '../store/bus';
+import { resetViewFit } from '../ui/workbench/layout';
+import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
+
+let env: CanvasEnv;
+let recompute: ReturnType<typeof vi.fn<() => void>>;
+let capture: ReturnType<typeof vi.fn<(id: number) => void>>;
+let optionalPin: string;
+
+const inst = () => state.active[0]; // undo creates new instances
+/** The wire ends come in the order of the connected pins; the optional one is the last that was connected. */
+const wireEnd = (pinId = optionalPin): SVGElement => {
+  const connected = getCompDef(inst().compId)!.pins.filter((p) => inst().pinMap[p.id]).map((p) => p.id);
+  return document.querySelectorAll<SVGElement>(`#handlesLayer .wire-net-group[data-inst-id="${inst().instanceId}"]`)[connected.indexOf(pinId)];
+};
+const spot = (end: Element): Pt => {
+  const dot = end.querySelector('.drag-dot')!;
+  return env.toClient({ x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')) });
+};
+const picture = (): string => ['wiresLayer', 'handlesLayer', 'dragOverlayLayer'].map((id) => document.getElementById(id)!.innerHTML).join('\n');
+const click = (target: Element, type = 'click'): boolean => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+
+beforeAll(() => { env = createCanvasEnv(); });
+afterAll(() => env.restoreWindow());
+
+beforeEach(async () => {
+  recompute = vi.fn();
+  capture = vi.fn();
+  env.reset(recompute);
+  env.svg.setPointerCapture = capture;
+  env.setViewport(DESKTOP);
+  settingsStore.applyPreset('professional');
+  await addComponent('joystick-2axis', { skipUndo: true });
+  optionalPin = getCompDef('joystick-2axis')!.pins.find((p) => p.tier === 'optional')!.id;
+  expect(activateOptionalPin(inst().instanceId, optionalPin)).toBe(true);
+  resetViewFit();
+  state.focusedId = null;
+  appBus.emit('workspace:recompute');
+  state.undoStack = [];
+  recompute.mockClear();
+});
+afterEach(() => {
+  Reflect.deleteProperty(env.svg, 'setPointerCapture');
+  env.release();
+  settingsStore.applyPreset('beginner');
+});
+
+describe('#128 wire end with the mouse', () => {
+  it('a press lights the free pins up; lifted in place, also with a wobble, it leaves everything to the click', () => {
+    const before = captureSnapshot();
+    const look = picture();
+    for (const wobble of [0, 1, 4]) {
+      const end = wireEnd();
+      const at = spot(end);
+      env.pointer('pointerdown', end, 1, at, 'mouse');
+      expect(document.getElementById('dragOverlayLayer')!.childElementCount).toBeGreaterThan(0);
+      expect(env.svg.classList.contains('wiring-drag')).toBe(true);
+      if (wobble) env.pointer('pointermove', window, 1, { x: at.x + wobble, y: at.y }, 'mouse');
+      env.pointer('pointerup', window, 1, { x: at.x + wobble, y: at.y }, 'mouse');
+
+      expect(end.isConnected, `${wobble} px`).toBe(true); // no click without the element that was pressed
+      expect(capture).not.toHaveBeenCalled(); // captured, the click would go to the canvas
+      expect(recompute).not.toHaveBeenCalled();
+      expect(picture()).toBe(look);
+      expect(env.svg.classList.contains('wiring-drag')).toBe(false);
+      expect(state.dragWire).toBeNull();
+      expect(state.focusedId).toBeNull();
+    }
+    expect(captureSnapshot()).toBe(before);
+    expect(state.undoStack).toEqual([]);
+  });
+
+  it('a click selects the module, a second one keeps it', () => {
+    click(wireEnd());
+    expect(state.focusedId).toBe(inst().instanceId);
+    click(wireEnd());
+    expect(state.focusedId).toBe(inst().instanceId);
+    expect(recompute).toHaveBeenCalledTimes(1);
+  });
+
+  it('a double click disconnects an optional pin in one undo step', async () => {
+    const board = inst().pinMap[optionalPin];
+    click(wireEnd());
+    click(wireEnd());
+    click(wireEnd(), 'dblclick');
+    expect(inst().pinMap[optionalPin]).toBeUndefined();
+    expect(state.undoStack).toHaveLength(1);
+    await performUndo();
+    expect(inst().pinMap[optionalPin]).toBe(board);
+  });
+
+  it('past the threshold it is a drag: the pointer is captured once and the drop rewires', () => {
+    const end = wireEnd();
+    const at = spot(end);
+    const board = inst().pinMap[optionalPin];
+    env.pointer('pointerdown', end, 1, at, 'mouse');
+    const target = state.dragWire!.validTargets.find((x: { boardPinId?: string }) => x.boardPinId !== board);
+    const to = env.toClient(target.masterPt);
+    env.pointer('pointermove', window, 1, { x: (at.x + to.x) / 2, y: (at.y + to.y) / 2 }, 'mouse');
+    env.pointer('pointermove', window, 1, to, 'mouse');
+    expect(capture).toHaveBeenCalledTimes(1);
+    env.pointer('pointerup', window, 1, to, 'mouse');
+    expect(inst().pinMap[optionalPin]).toBe(target.boardPinId);
+    expect(state.undoStack).toHaveLength(1);
+    expect(recompute).toHaveBeenCalledTimes(1);
+  });
+});

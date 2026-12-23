@@ -30,41 +30,44 @@ export function bindModuleFocus(next: ModuleFocus): void {
   });
 }
 
-/** Turns to the next quarter; the caller renders. Module wires with a manual path go back to automatic routing. */
+const isTurned = (inst: ActiveComponentInstance): boolean => Boolean(inst.rotation && inst.rotation % 360 !== 0);
+
+/** Turns to the next quarter. Module wires with a manual path go back to automatic routing. */
 export function rotateModule(inst: ActiveComponentInstance, deltaDeg: number): void {
   appBus.emit('history:push');
   inst.rotation = ((Math.round(((inst.rotation || 0) + deltaDeg) / 90) * 90) % 360 + 360) % 360;
   delete inst.wireWaypoints;
   focus?.set(inst.instanceId);
   updateResetPositionsVisibility();
+  appBus.emit('workspace:recompute');
+}
+
+/**
+ * Back to the automatic position and 0°, or only to 0°, as one undo step (#126); without anything to reset, nothing happens.
+ * A turned module also loses its manual wire paths, as in `rotateModule()`: they were drawn for the old angle.
+ */
+export function resetModule(inst: ActiveComponentInstance, def: ComponentDef, what: 'placement' | 'rotation'): void {
+  const turned = isTurned(inst);
+  const moved = what === 'placement' && Boolean(inst.customPos);
+  if (!turned && !moved) return;
+  appBus.emit('history:push');
+  if (moved) inst.customPos = null;
+  if (turned) delete inst.wireWaypoints;
+  inst.rotation = 0;
+  updateResetPositionsVisibility();
+  const msg = what === 'placement' ? t('toast.resetCardPos', { name: def.name }) : t('toast.resetCardRot', { name: def.name });
+  appBus.emit('ui:toast', { msg });
+  appBus.emit('workspace:recompute');
 }
 
 function moduleActions(inst: ActiveComponentInstance, def: ComponentDef): SheetAction[] {
   const actions: SheetAction[] = [];
   if (!def.onboardWirelessSlot) {
-    actions.push({
-      icon: '↻',
-      label: t('action.rotate'),
-      run() {
-        rotateModule(inst, 90);
-        appBus.emit('workspace:recompute');
-      }
-    });
+    actions.push({ icon: '↻', label: t('action.rotate'), run: () => rotateModule(inst, 90) });
   }
   actions.push({ icon: 'ℹ', label: t('action.info'), run: () => appBus.emit('modal:openComponentInfo', { compId: def.id }) });
-  if (!def.onboardWirelessSlot && (inst.customPos || (inst.rotation && inst.rotation % 360 !== 0))) {
-    actions.push({
-      icon: '↺',
-      label: t('action.resetPos'),
-      run() {
-        appBus.emit('history:push');
-        inst.customPos = null;
-        inst.rotation = 0;
-        updateResetPositionsVisibility();
-        appBus.emit('ui:toast', { msg: t('toast.resetCardPos', { name: def.name }) });
-        appBus.emit('workspace:recompute');
-      }
-    });
+  if (!def.onboardWirelessSlot && (inst.customPos || isTurned(inst))) {
+    actions.push({ icon: '↺', label: t('action.resetPos'), run: () => resetModule(inst, def, 'placement') });
   }
   actions.push({ icon: '✕', label: t('action.remove'), danger: true, run: () => removeComponent(inst.instanceId) });
   return actions;

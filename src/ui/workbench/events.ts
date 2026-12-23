@@ -10,7 +10,7 @@ import {
   updateResetPositionsVisibility, autoLayoutComponents, refreshTouchHitSizes, scheduleTouchHitRefresh
 } from './layout';
 import { bindCanvasGestures, canvasDrags } from './canvas-drag';
-import { compRotateHandlers, renderDockedComponentsAndWires, startCompDrag } from './component-cards';
+import { compRotateHandlers, startCompDrag } from './component-cards';
 import { setHoveredNet } from './wire-layer';
 import { bindCanvasTouch, type CanvasTouch } from './touch-controller';
 import { appBus } from '../../store/bus';
@@ -374,6 +374,6 @@ export function bindViewportAndDragEvents() {
     state.active.forEach((i) => { i.customPos = null; i.rotation = 0; delete i.wireWaypoints; });
     updateResetPositionsVisibility();
     resetViewFit();
-    renderDockedComponentsAndWires();
+    appBus.emit('workspace:recompute');
   });
 }

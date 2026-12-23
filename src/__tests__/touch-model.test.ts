@@ -125,7 +125,7 @@ describe('#95 drag controller', () => {
     const drags = createDragController(() => g);
     const log: string[] = [];
     const handlers: DragHandlers = {
-      move: (e) => log.push(`move ${e.clientX}`),
+      move: (e, inPlace) => log.push(`move ${e.clientX}${inPlace ? ' in place' : ''}`),
       drop: () => log.push('drop'),
       cancel: () => log.push('cancel'),
       ...extra
@@ -157,6 +157,20 @@ describe('#95 drag controller', () => {
     expect(b.log).toEqual(['release']);
   });
 
+  it('an immediate drag commits only past the threshold: before it, the press is still a click', () => {
+    const { drags, log, handlers } = setup({ immediate: true });
+    drags.begin(ev(1, 0, 'mouse'), () => handlers);
+    drags.move(ev(1, 4, 'mouse'));
+    expect(drags.end(ev(1, 4, 'mouse'))).toMatchObject({ dropped: false, press: { kind: 'tap' } });
+    expect(log).toEqual(['move 4 in place', 'cancel']);
+    log.length = 0;
+    drags.begin(ev(1, 0, 'mouse'), () => handlers);
+    drags.move(ev(1, 5, 'mouse'));
+    drags.move(ev(1, 2, 'mouse')); // back near the start: still a drag
+    expect(drags.end(ev(1, 2, 'mouse'))).toMatchObject({ dropped: true });
+    expect(log).toEqual(['move 5', 'move 2', 'drop']);
+  });
+
   it('one drag at a time, none during a pinch, and only its own pointer counts', () => {
     const { g, drags, log, handlers } = setup({ immediate: true });
     const second = vi.fn(() => handlers);
@@ -167,9 +181,9 @@ describe('#95 drag controller', () => {
     expect(drags.end(ev(2, 50))).toBeNull();
     expect(drags.cancel(ev(2, 50))).toBe(false);
     drags.move(ev(1, 1, 'mouse'));
-    expect(log).toEqual(['move 1']); // immediate: no threshold
+    expect(log).toEqual(['move 1 in place']); // immediate: also below the threshold
     expect(drags.cancel(ev(1, 1, 'mouse'))).toBe(true);
-    expect(log).toEqual(['move 1', 'cancel']);
+    expect(log).toEqual(['move 1 in place', 'cancel']);
     expect(g.phase).toBe('idle');
     g.addContact(ev(3, 0));
     g.addContact(ev(4, 90));

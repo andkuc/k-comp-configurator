@@ -77,6 +77,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     state.projectName = (e.target as HTMLInputElement).value;
     syncProjectNameUI();
     renderSketchCode(computeDipStates());
+    scheduleAutoSave();
   });
 
   const presetSel = $('#presetSelect') as HTMLSelectElement | null;
@@ -206,11 +207,13 @@ export function bindUIEvents(deps: AppEventDeps): void {
     syncWorkbenchToggles();
     showToast(state.wireMode === 'smart' ? t('toast.wireSmart') : t('toast.wireCurved'));
     deps.renderDockedComponentsAndWires();
+    scheduleAutoSave();
   });
   ($('#btnSnapGrid') as HTMLElement | null)?.addEventListener('click', () => {
     state.snapToGrid = !state.snapToGrid;
     syncWorkbenchToggles();
     showToast(state.snapToGrid ? t('toast.gridOn') : t('toast.gridOff'));
+    scheduleAutoSave();
   });
   ($('#btnAutoLayout') as HTMLElement | null)?.addEventListener('click', () => closeHudOptions());
   ($('#btnResetPositions') as HTMLElement | null)?.addEventListener('click', () => closeHudOptions());

@@ -251,6 +251,12 @@ export function renderComponentWiresAndHandles(
         ev.preventDefault();
         canvasDrags.begin(ev, () => startDrag(ev));
       });
+      hG.addEventListener('click', (ev: Event) => {
+        ev.stopPropagation();
+        if (state.suppressClick || state.focusedId === box.inst.instanceId) return;
+        state.focusedId = box.inst.instanceId;
+        appBus.emit('workspace:recompute');
+      });
       if (isRemovable) {
         hG.addEventListener('dblclick', (ev: Event) => {
           ev.stopPropagation();

@@ -94,6 +94,8 @@ export interface WireDragState {
   cursorPt: Point2D;
   /** Focus before the press (a drag focuses its component; a cancel restores this, #86). */
   prevFocusedId: string | null;
+  /** Gives the original wire, faded during the drag, its look back. */
+  unfadeWire: () => void;
 }
 
 export interface PlacedComponentBox {

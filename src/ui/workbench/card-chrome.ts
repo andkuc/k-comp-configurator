@@ -10,13 +10,12 @@ import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import type { ComponentDef } from '../../types';
-import { showToast } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { setTouchTarget, type TouchInfo } from '../input/touch-model';
-import { updateResetPositionsVisibility, type PlacedComponentBox } from './layout';
+import type { PlacedComponentBox } from './layout';
 import { canvasDrags } from './canvas-drag';
 import { bindCanvasInfo, bindHoverTip } from './info-tip';
-import { moduleTouch } from './module-actions';
+import { moduleTouch, resetModule } from './module-actions';
 import { wireDragHandlers } from './wire-layer';
 
 /** A rendered card (card-render.ts) with the anchors the chrome attaches to. */
@@ -39,8 +38,6 @@ export interface CardChromeActions {
   /** Starts moving the card (touch: only while it is selected). */
   dragCard(press: PointerEvent, instanceId: string): DragHandlers | null;
   rotateByHandle(press: PointerEvent, instanceId: string): DragHandlers | null;
-  /** Re-renders all cards and wires (after a position or rotation reset). */
-  rerender(): void;
 }
 
 const CARD_CONTROL_SELECTORS = ['.comp-rotate-handle', '.comp-quick-btn', '.opt-pin-pad'];
@@ -74,13 +71,7 @@ function bindCardListeners(cardG: SVGGElement, box: PlacedComponentBox, def: Com
   cardG.addEventListener('dblclick', (e: MouseEvent) => {
     e.stopPropagation();
     if (hitsControl(e)) return;
-    if (box.inst.customPos || (box.inst.rotation && box.inst.rotation % 360 !== 0)) {
-      box.inst.customPos = null;
-      box.inst.rotation = 0;
-      updateResetPositionsVisibility();
-      showToast(t('toast.resetCardPos', { name: def.name }));
-      actions.rerender();
-    }
+    resetModule(box.inst, def, 'placement');
   });
   cardG.addEventListener('contextmenu', (e: MouseEvent) => {
     if (hitsControl(e, ['.comp-quick-btn', '.opt-pin-pad'])) return;
@@ -331,12 +322,7 @@ function renderRotationHandle(
   });
   rotG.addEventListener('dblclick', (e: MouseEvent) => {
     e.stopPropagation();
-    if (box.inst.rotation && box.inst.rotation % 360 !== 0) {
-      box.inst.rotation = 0;
-      updateResetPositionsVisibility();
-      showToast(t('toast.resetCardRot', { name: def.name }));
-      actions.rerender();
-    }
+    resetModule(box.inst, def, 'rotation');
   });
   card.cardG.appendChild(rotG);
 }

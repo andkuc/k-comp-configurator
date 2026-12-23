@@ -5,15 +5,18 @@
 import { pointerKind, type GestureMachine, type PointerKind, type PressEnd } from './gestures';
 
 export interface DragHandlers {
-  /** Every move once the drag threshold is crossed (from the first move on with `immediate`). */
-  move(e: PointerEvent): void;
+  /** Every move once the drag threshold is crossed; with `immediate` also those before it, marked `inPlace`. */
+  move(e: PointerEvent, inPlace?: boolean): void;
   /** Lifted after dragging: commit. */
   drop(): void;
   /** Lifted in place, for elements without a `click` handler of their own; default: `cancel`. */
   release?(): void;
   /** Second finger, `pointercancel`, or a press that never became a drag: everything as before the press. */
   cancel(): void;
-  /** The drag runs from the press on, without a threshold (rewire dots and the rotation knob with the mouse). */
+  /**
+   * The press already shows the drag (rewire dots and the rotation knob with the mouse). It commits only past the threshold.
+   * For a double click on the element, capture no pointer and leave its DOM alone until then: the browser sends none otherwise.
+   */
   immediate?: boolean;
 }
 
@@ -57,7 +60,7 @@ export function createDragController(getGestures: () => GestureMachine | null): 
       const handlers = create();
       if (!handlers) return false;
       gestures.press(e);
-      active = { pointerId: e.pointerId, kind: pointerKind(e.pointerType), dragging: Boolean(handlers.immediate), handlers };
+      active = { pointerId: e.pointerId, kind: pointerKind(e.pointerType), dragging: false, handlers };
       return true;
     },
 
@@ -66,6 +69,7 @@ export function createDragController(getGestures: () => GestureMachine | null): 
       if (e.pointerId !== active.pointerId) return true;
       if (getGestures()?.movePress(e)?.dragging) active.dragging = true;
       if (active.dragging) active.handlers.move(e);
+      else if (active.handlers.immediate) active.handlers.move(e, true);
       return true;
     },
 

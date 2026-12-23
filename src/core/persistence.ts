@@ -297,16 +297,26 @@ export function clearAutoSaveDraft(): void {
   try { localStorage.removeItem(AUTOSAVE_KEY); } catch (_) {}
 }
 
+/** Nothing worth a draft: the start page of the app. Opening the circuit tools alone already creates an empty circuit. */
+function isEmptyDesign(doc: ProjectDocument): boolean {
+  const node = doc.nodes[0];
+  const hasCircuit = Boolean(node.circuit && (node.circuit.parts.length || node.circuit.customParts?.length));
+  const hasAnyOnboard = Object.values(node.onboard).some((v) => v === true);
+  return doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !hasCircuit && !node.shield && !doc.name && !hasAnyOnboard && !doc.proposal;
+}
+
 export function scheduleAutoSave(immediate = false): void {
   if (!state.bootComplete || !state.autoSaveEnabled) return;
   if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
   const write = (): void => {
+    // A card follows the pointer in the live state: wait for the drop, or a cancelled drag would stay in the draft (#127)
+    if (state.dragComp || state.rotateComp) {
+      autoSaveTimer = setTimeout(write, 380);
+      return;
+    }
     try {
       const doc = serializeProjectDocument();
-      const node = doc.nodes[0];
-      const hasAnyOnboard = Object.values(node.onboard).some((v) => v === true);
-      const isEmpty = doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !node.shield && !doc.name && !hasAnyOnboard && !doc.proposal;
-      if (isEmpty) localStorage.removeItem(AUTOSAVE_KEY);
+      if (isEmptyDesign(doc)) localStorage.removeItem(AUTOSAVE_KEY);
       else localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(doc));
     } catch (_) {}
   };
@@ -320,11 +330,7 @@ export async function tryLoadFromAutoSave(): Promise<boolean> {
     const raw = localStorage.getItem(AUTOSAVE_KEY);
     if (!raw) return false;
     const doc = validateProjectDocument(JSON.parse(raw));
-    const node = doc.nodes[0];
-    const hasAnyOnboard = Object.values(node.onboard).some((v) => v === true);
-    if (doc.nodes.length <= 1 && !node.modules.length && !node.codeBlocks.length && !node.shield && !doc.name && !hasAnyOnboard && !doc.proposal) {
-      return false;
-    }
+    if (isEmptyDesign(doc)) return false;
     await applyProjectDocument(doc, false);
     return true;
   } catch (_) {
