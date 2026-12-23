@@ -12,6 +12,12 @@ export const EXPANDED_MIN_PX = COMPACT_MAX_PX + 1;
 /** Without a stored layout preference, the pin legend starts collapsed up to this width (JS only, no CSS rule). */
 export const PIN_LEGEND_COMPACT_MAX_PX = 1280;
 
+/**
+ * Up to this width the topbar has no room for the project name next to the workspace button (JS only, no CSS rule:
+ * compact-topbar.ts sets `.is-narrow`). #92 replaces it with the `compact` size class.
+ */
+export const TOPBAR_NARROW_MAX_PX = 559;
+
 export interface ViewportQuerySpec {
   /** The media query string handed to `matchMedia()`. */
   readonly media: string;
@@ -24,6 +30,7 @@ export interface ViewportQuerySpec {
 export const VIEWPORT_QUERIES = {
   compact: { media: `(max-width: ${COMPACT_MAX_PX}px)`, maxWidthPx: COMPACT_MAX_PX },
   pinLegendCompact: { media: `(max-width: ${PIN_LEGEND_COMPACT_MAX_PX}px)`, maxWidthPx: PIN_LEGEND_COMPACT_MAX_PX },
+  topbarNarrow: { media: `(max-width: ${TOPBAR_NARROW_MAX_PX}px)`, maxWidthPx: TOPBAR_NARROW_MAX_PX },
   // Placement input kind (#72): without matchMedia every device counts as having a fine pointer.
   finePointer: { media: '(any-pointer: fine)', fallback: true }
 } as const satisfies Record<string, ViewportQuerySpec>;

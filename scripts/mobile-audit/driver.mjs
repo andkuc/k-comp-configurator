@@ -70,10 +70,16 @@ async function freezeForScreenshot(page) {
   })()`);
 }
 
-async function activateWorkspace(page, id) {
+/** Switches the way a user of the layout does: workspace button and sheet on phones (#91), tablist on the desktop. */
+async function activateWorkspace(page, id, layout) {
   const current = await page.evaluate('document.body.dataset.workspace || "hardware"');
   if (current === id) return;
-  await click(page, `#workspaceSwitchSlot [data-ws-id="${id}"]`);
+  if (layout === 'phone') {
+    await click(page, '#btnWorkspaceMenu');
+    await click(page, `.sheet [data-mws-id="${id}"]`);
+  } else {
+    await click(page, `#workspaceSwitchSlot [data-ws-id="${id}"]`);
+  }
   await waitFor(page, `document.body.dataset.workspace === ${js(id)}`, 15000, `workspace ${id}`);
 }
 
@@ -108,8 +114,8 @@ export async function runScenario(page, scenario, { screenshotDir = null, errors
   const base = { id: scenario.id, size: size.id, view: view.id, lang: scenario.lang, theme: scenario.theme, layout, touch: size.touch };
   const errorsBefore = errors.length;
   try {
-    await activateWorkspace(page, view.workspace || 'hardware');
-    if (layout === 'phone' && view.mobileView) await click(page, `.mnav-btn[data-mview="${view.mobileView}"]`);
+    await activateWorkspace(page, view.workspace || 'hardware', layout);
+    if (layout === 'phone' && view.mobileView) await click(page, `.mnav-btn[data-section="${view.mobileView}"]`);
     if (view.open) await click(page, view.open);
     if (view.ready) await waitFor(page, visibleExpr(view.ready), 20000, view.ready);
     await settle(page);

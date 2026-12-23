@@ -21,6 +21,8 @@ export interface UiSessionSnapshot {
   mobileView: string;
   /** A module was added while another compact panel was showing: the next switch to `board` fits the view. */
   needsMobileFit: boolean;
+  /** Last section per workspace (#91), except Hardware, whose section is `mobileView`. Replace the object on change. */
+  workspaceSections: Readonly<Record<string, string>>;
 }
 
 type UiSessionListener = (
@@ -42,7 +44,8 @@ function createDefaultSession(): UiSessionSnapshot {
     wiringSubTab: 'modules',
     pinFilter: 'all',
     mobileView: 'board',
-    needsMobileFit: false
+    needsMobileFit: false,
+    workspaceSections: {}
   };
 }
 

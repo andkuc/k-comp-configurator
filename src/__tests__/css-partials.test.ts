@@ -18,12 +18,14 @@ describe('#90 CSS partials', () => {
     expect(stylePartials().map((f) => Number(f.slice(0, 2)))).toEqual(files.map((_, i) => i + 1));
   });
 
-  it('keeps 03-mobile.css to the shell: page frame, topbar, ⋯ popover, panel switch, bottom nav, toast and dialog frame', () => {
+  it('keeps 03-mobile.css to the shell: page frame, topbar, ⋯ popover, panel switch, bottom nav, banner, sheet, toast and dialog frame', () => {
     const SHELL = new RegExp(
       '^(?:html|body|:root' +
         '|\\.topbar(?: h1)?|(?:\\.topbar )?\\.(?:brand|topbar-controls)|\\.brand-(?:badge|sub)' +
         '|\\.topbar-controls (?:\\.select-ctrl|#presetSelect)|\\.topbar-actions(?:\\.open)?(?: > \\*| \\.btn)?' +
-        '|\\.mobile-[\\w-]+(?:\\[aria-current="page"\\])?|\\.mnav-[\\w-]+(?:\\.active)?' +
+        '|\\.topbar\\.is-narrow(?: \\.(?:brand|brand-badge|topbar-controls|mobile-[\\w-]+))?' +
+        '|(?:\\.topbar-actions )?\\.mobile-[\\w-]+(?: input)?|\\.mnav-[\\w-]+(?:\\[aria-(?:current|disabled)\\])?' +
+        '|body:has\\(> \\.mobile-nav\\.hidden\\)|\\.sheet(?:-[\\w-]+)?(?:\\[aria-current\\])?' +
         '|\\.workspace|\\.sidebar(?:-resizer)?|\\.stage-area|\\.inspector(?:-resizer|-tabs)?' +
         '|body\\[data-mobile-view="\\w+"\\] (?:\\.sidebar|\\.stage-area|\\.inspector|#tabPins|#tabCode)' +
         '|\\.status-toast|\\.modal(?:-card)?)$'

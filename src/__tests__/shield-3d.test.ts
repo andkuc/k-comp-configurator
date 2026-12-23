@@ -158,6 +158,7 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       getDerived: () => deriveWorkspace(),
       getActiveNodeId: () => 'node-1',
       openHardwareCodeTab: () => {},
+      setSection: () => {},
       t,
       switchWorkspace: async (id) => id
     });

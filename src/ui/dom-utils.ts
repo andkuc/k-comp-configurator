@@ -46,13 +46,13 @@ export function showToast(msg: string, opts: ToastOptions | null = null): void {
   }
 }
 
-/** Shows a compact-layout Hardware panel; `uiSessionStore` owns the value, `body[data-mobile-view]` mirrors it for CSS. */
+/**
+ * Shows a compact-layout Hardware panel; `uiSessionStore` owns the value, `body[data-mobile-view]` mirrors it for CSS.
+ * The workspace shell marks the bottom-nav button from the same store value (#91).
+ */
 export function setMobileView(view: string): void {
   uiSessionStore.patch({ mobileView: view });
   document.body.setAttribute('data-mobile-view', view);
-  document.querySelectorAll<HTMLElement>('.mnav-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.mview === view);
-  });
   const menu = $('#topbarActions') as HTMLElement | null;
   const menuBtn = $('#btnMobileMenu') as HTMLElement | null;
   if (menu) menu.classList.remove('open');
@@ -69,7 +69,11 @@ export function setMobileView(view: string): void {
   }
 }
 
-export function updateMobileNavIndicators(warnings: WarningItem[] | null | undefined): void {
+let navHasWarnings = false;
+
+/** Module count and warning dot of the bottom nav. Without an argument (nav rebuilt) the last warnings still count. */
+export function updateMobileNavIndicators(warnings?: WarningItem[] | null): void {
+  if (warnings !== undefined) navHasWarnings = Boolean(warnings?.length);
   const badge = $('#mnavCountBadge') as HTMLElement | null;
   if (badge) {
     const cnt = state.active.length;
@@ -78,7 +82,7 @@ export function updateMobileNavIndicators(warnings: WarningItem[] | null | undef
   }
   const warnDot = $('#mnavWarnDot') as HTMLElement | null;
   if (warnDot) {
-    warnDot.classList.toggle('hidden', !warnings || warnings.length === 0);
+    warnDot.classList.toggle('hidden', !navHasWarnings);
   }
 }
 

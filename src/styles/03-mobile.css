@@ -2,13 +2,16 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* =========================================================================
    COMPACT SHELL (<= 960px) — Desktop (> 960px) remains untouched
-   Page frame, topbar and ⋯ popover, single-panel navigation, bottom nav, toast position and dialog frame only.
+   Page frame, topbar and ⋯ popover, single-panel navigation, bottom nav, banner, bottom sheet, toast position and
+   dialog frame only.
    Responsive rules of a component live next to its base rules (#90), after the last rule they override.
    ========================================================================= */
 .topbar-actions { display: flex; align-items: center; gap: 7px; }
 .mobile-menu-btn,
 .mobile-dip-toggle,
-.mobile-ws-group,
+.mobile-ws-btn,
+.mobile-name-slot,
+.mobile-banner,
 .mobile-nav { display: none; }
 
 @media (max-width: 960px) {
@@ -43,8 +46,9 @@
   }
 
   /* #84: the global desktop topbar rules in 08-workspace-shell.css load later, so the compact sizing is scoped with
-     .topbar / .brand to win. The controls keep their size and the project name takes what is left; at 360 px:
-     26 badge + 60 board + ≈ 62 name + 62 undo/redo + 64 preset + 34 ⋯ + 28 gaps + 24 padding (12 px from 08). */
+     .topbar / .brand to win. The controls keep their size and the project name takes what is left. Below 560 px (#91,
+     .is-narrow) name and badge make way for the workspace button; at 360 px:
+     60 board + ≈ 104 workspace + 62 undo/redo + 64 preset + 34 ⋯ + 20 gaps + 16 padding. */
   .topbar .brand {
     gap: 6px;
     min-width: 0;
@@ -99,6 +103,60 @@
     flex-shrink: 0;
   }
 
+  /* #91: workspace button (icon + name ▾); the tablist is hidden here */
+  .mobile-ws-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 34px;
+    padding: 0 8px;
+    background: var(--surface-2);
+    color: var(--ink-bright);
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mobile-ws-lbl {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-ws-caret {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+
+  .topbar.is-narrow {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .topbar.is-narrow .brand {
+    flex: none;
+  }
+
+  .topbar.is-narrow .brand-badge {
+    display: none;
+  }
+
+  .topbar.is-narrow .mobile-ws-btn {
+    gap: 4px;
+    padding: 0 5px;
+    font-size: var(--fs-sm);
+  }
+
+  .topbar.is-narrow .topbar-controls {
+    margin-left: auto;
+  }
+
   /* Overflow popover menu for SVG Library / Export SVG / Clear (#84: scrolls inside, never under the bottom nav) */
   .topbar-actions {
     display: none;
@@ -136,17 +194,50 @@
     font-size: var(--fs-lg);
   }
 
-  /* #81 interim workspace switcher at the top of the ⋯ popover (the tablist is hidden here; #91 replaces it) */
-  .mobile-ws-group {
+  /* Project name on narrow topbars (compact-topbar.ts moves the one input here); beats its :focus widths in 04 / 08 */
+  .topbar.is-narrow .mobile-name-slot {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
     gap: 4px;
   }
 
-  .mobile-ws-item[aria-current="page"] {
-    color: var(--accent);
-    background: rgba(56, 189, 248, 0.12);
+  .topbar-actions .mobile-name-slot input {
+    flex: none;
+    width: 100%;
+    height: 36px;
+  }
+
+  /* Viewer hint of the active workspace: one closable line above the stage */
+  .mobile-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 4px 4px 4px 12px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border-hi);
+    color: var(--ink);
+    font-size: var(--fs-md);
+  }
+
+  .mobile-banner-msg {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobile-banner-close,
+  .sheet-close {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: var(--fs-lg);
+    cursor: pointer;
   }
 
   /* Single-panel viewport workspace driven by data-mobile-view */
@@ -209,10 +300,11 @@
     display: none;
   }
 
-  /* Fixed bottom app navigation bar */
+  /* Bottom app navigation bar: one equal column per section of the active workspace */
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     background: var(--surface);
     border-top: 1px solid var(--border-hi);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
@@ -238,9 +330,18 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  .mnav-btn.active {
+  .mnav-btn[aria-current] {
     color: var(--accent);
     background: rgba(56, 189, 248, 0.12);
+  }
+
+  .mnav-btn[aria-disabled] {
+    opacity: 0.45;
+  }
+
+  /* A workspace without sections has no nav; the stage then ends above the home indicator by itself */
+  body:has(> .mobile-nav.hidden) {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .mnav-icon {
@@ -276,6 +377,98 @@
     border: 1.5px solid var(--surface);
   }
 
+  /* #91: bottom sheet (ui/layout/sheet.ts), above topbar, nav and toast; the backdrop is the root element */
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    background: rgba(2, 6, 23, 0.6);
+  }
+
+  .sheet-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border-hi);
+    border-radius: 14px 14px 0 0;
+    outline: none;
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: 8px 8px 4px 16px;
+  }
+
+  .sheet-title {
+    margin: 0;
+    color: var(--ink-bright);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+  }
+
+  .sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 8px 12px;
+  }
+
+  .sheet-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: var(--fs-lg);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sheet-item[aria-current] {
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+  }
+
+  .sheet-item-ico {
+    flex: none;
+    width: 24px;
+    text-align: center;
+  }
+
+  .sheet-item-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .sheet-item-lbl {
+    font-weight: 600;
+  }
+
+  .sheet-item-sub {
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
   /* Toast sits cleanly right above bottom nav */
   .status-toast {
     bottom: calc(66px + env(safe-area-inset-bottom, 0px));
@@ -294,13 +487,21 @@
   }
 }
 
-/* #87: touch sizes for the topbar selects, the bottom nav and the open ⋯ popover (rules: see the block at the end of 01) */
+/* #87: touch sizes for the topbar selects, the bottom nav, the open ⋯ popover and the bottom sheet (rules: see the block
+   at the end of 01) */
 @media (pointer: coarse) {
   .topbar-controls .select-ctrl {
     font-size: max(16px, var(--fs-lg));
   }
   .mnav-btn,
+  .sheet-item,
+  .topbar-actions .mobile-name-slot input,
   .topbar-actions.open .btn {
+    min-height: var(--tap-comfort);
+  }
+  .mobile-banner-close,
+  .sheet-close {
+    min-width: var(--tap-comfort);
     min-height: var(--tap-comfort);
   }
 }

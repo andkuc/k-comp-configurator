@@ -1297,7 +1297,7 @@ html[data-theme="light"] .print-svg-box {
   border-color: #cbd5e1;
 }
 
-/* Mobile 4-Tab Bottom Navigation in White Mode */
+/* Bottom navigation in White Mode */
 html[data-theme="light"] .mobile-nav {
   background: #ffffff;
   border-top-color: #cbd5e1;
@@ -1305,7 +1305,7 @@ html[data-theme="light"] .mobile-nav {
 html[data-theme="light"] .mnav-btn {
   color: #475569;
 }
-html[data-theme="light"] .mnav-btn.active {
+html[data-theme="light"] .mnav-btn[aria-current] {
   color: #0284c7;
 }
 html[data-theme="light"] .topbar-actions {

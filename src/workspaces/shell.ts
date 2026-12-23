@@ -1,10 +1,22 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Top-Level Workspace Shell with Strict Module Lifecycle (mount/unmount/onProjectChange/onActiveNodeChange) & Lazy Loading
+// Top-Level Workspace Shell with Strict Module Lifecycle (mount/unmount/onProjectChange/onActiveNodeChange) & Lazy Loading.
+// Compact layout (≤ 960 px, #91): workspace button, bottom nav and banner come from the descriptors' `mobile` specs.
 import { escapeHtml } from '../core/state';
 import { appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { deviceSession } from '../services';
 import { onLocaleChange, t } from '../i18n/index';
+import { closeSheet } from '../ui/layout/sheet';
+import { isCompactViewport, onViewportChange } from '../ui/layout/viewport';
+import {
+  chooseSection,
+  getActiveSection,
+  markActiveSection,
+  rememberSection,
+  renderMobileBanner,
+  renderMobileNav,
+  resetMobileBanners
+} from './mobile-nav';
 import {
   DEFAULT_WORKSPACE_ID,
   WORKSPACES,
@@ -17,23 +29,24 @@ import {
   type WorkspaceId
 } from './registry';
 import type { WorkspaceContext, WorkspaceModule } from './types';
+import { openWorkspaceSheet, renderWorkspaceButton } from './workspace-sheet';
 
 let activeWorkspaceId: WorkspaceId = DEFAULT_WORKSPACE_ID;
 let mountedModule: WorkspaceModule | null = null;
 let mountedContainer: HTMLElement | null = null;
-let nodeBusUnsub: (() => void) | null = null;
-let deviceStatusUnsub: (() => void) | null = null;
 let lastDeviceConnected = false;
-let settingsUnsub: (() => void) | null = null;
-let localeUnsub: (() => void) | null = null;
+let shellUnsubs: Array<() => void> = [];
 
 const loadedModules = new Map<WorkspaceId, WorkspaceModule>();
 const pendingLoads = new Map<WorkspaceId, Promise<WorkspaceModule | null>>();
+/** Lazy loads that failed. Only a deliberate switch or "Try again" starts another attempt, never a redraw. */
+const failedLoads = new Set<WorkspaceId>();
 
-/** The module, or a promise while a lazy one loads (null when that fails), or null for a workspace without a loader. */
+/** The module, or a promise while a lazy one loads (null when that fails), or null without a loader or after a failure. */
 function resolveWorkspaceModule(wsId: WorkspaceId): WorkspaceModule | Promise<WorkspaceModule | null> | null {
   const known = loadedModules.get(wsId) ?? pendingLoads.get(wsId);
   if (known) return known;
+  if (failedLoads.has(wsId)) return null;
   const result = getWorkspaceLoader(wsId)?.();
   if (!result) return null;
   if (!(result instanceof Promise)) {
@@ -48,6 +61,7 @@ function resolveWorkspaceModule(wsId: WorkspaceId): WorkspaceModule | Promise<Wo
     })
     .catch((err: unknown) => {
       pendingLoads.delete(wsId);
+      failedLoads.add(wsId);
       console.warn(`Failed to lazy-load workspace "${wsId}":`, err);
       return null;
     });
@@ -55,7 +69,12 @@ function resolveWorkspaceModule(wsId: WorkspaceId): WorkspaceModule | Promise<Wo
   return pending;
 }
 
+function activeDescriptor(): WorkspaceDescriptor {
+  return getWorkspaceDescriptor(activeWorkspaceId) ?? WORKSPACES[0];
+}
+
 function createWorkspaceContext(derivedOverride?: DerivedWorkspace): WorkspaceContext {
+  const owner = activeDescriptor();
   return {
     getDerived: () => derivedOverride || projectStore.getDerived(),
     getActiveNodeId: () => projectStore.getActiveNodeId(),
@@ -65,43 +84,48 @@ function createWorkspaceContext(derivedOverride?: DerivedWorkspace): WorkspaceCo
       const codeTab = document.querySelector<HTMLElement>('.itab[data-tab="tabCode"]');
       if (codeTab) codeTab.click();
     },
+    setSection: (sectionId: string) => rememberSection(owner, sectionId),
     t
   };
 }
 
-function ensureNodeChangeListener(): void {
-  if (!nodeBusUnsub) {
-    nodeBusUnsub = appBus.on('node:changed', ({ nodeId }) => {
+function ensureShellSubscriptions(): void {
+  if (shellUnsubs.length) return;
+  lastDeviceConnected = deviceSession.isConnected();
+  shellUnsubs = [
+    appBus.on('node:changed', ({ nodeId }) => {
       if (mountedModule?.onActiveNodeChange) {
         mountedModule.onActiveNodeChange(nodeId);
       }
-    });
-  }
-  if (!deviceStatusUnsub) {
-    lastDeviceConnected = deviceSession.isConnected();
-    deviceStatusUnsub = deviceSession.subscribe((snap) => {
+    }),
+    deviceSession.subscribe((snap) => {
       const nowConnected = snap.portState === 'monitoring';
       if (nowConnected !== lastDeviceConnected) {
         lastDeviceConnected = nowConnected;
         renderWorkspaceSwitcher();
       }
-    });
-  }
-  if (!settingsUnsub) {
-    settingsUnsub = settingsStore.subscribe(() => {
+    }),
+    settingsStore.subscribe(() => {
       const featureKey = getWorkspaceDescriptor(activeWorkspaceId)?.featureKey;
       if (featureKey && !settingsStore.getFeature(featureKey)) {
         setActiveWorkspace(DEFAULT_WORKSPACE_ID);
         return;
       }
       renderWorkspaceSwitcher();
-    });
-  }
-  if (!localeUnsub) {
-    localeUnsub = onLocaleChange(() => {
+    }),
+    onLocaleChange(() => {
       refreshWorkspaceLocale();
-    });
-  }
+    }),
+    // Any writer of a section (nav tap, preset load, "Wiring" shortcut, a view's own buttons) ends up here.
+    uiSessionStore.subscribe((_snap, changed) => {
+      if (changed.includes('mobileView') || changed.includes('workspaceSections')) markActiveSection(activeDescriptor());
+    }),
+    onViewportChange('compact', () => {
+      closeSheet();
+      renderMobileBanner(activeDescriptor());
+      syncModuleLayout();
+    })
+  ];
 }
 
 export function refreshWorkspaceLocale(): void {
@@ -113,6 +137,7 @@ export function refreshWorkspaceLocale(): void {
     mountedModule.onProjectChange(projectStore.getDerived());
   } else {
     mountedModule.mount(mountedContainer, createWorkspaceContext());
+    syncModuleLayout();
   }
 }
 
@@ -138,31 +163,36 @@ function getVisibleWorkspaces(): WorkspaceDescriptor[] {
   return WORKSPACES.filter((w) => !w.featureKey || feats[w.featureKey] || w.id === activeWorkspaceId);
 }
 
-// #81 interim (≤ 960 px, where the tablist is hidden): a "Workspaces" group in the ⋯ popover. #91 replaces it.
-function renderMobileWorkspaceGroup(visibleWorkspaces: WorkspaceDescriptor[]): void {
-  const group = document.querySelector<HTMLElement>('#mobileWorkspaceSlot');
-  if (!group) return;
-  group.classList.toggle('hidden', visibleWorkspaces.length <= 1);
-  group.innerHTML = `
-    <div id="mobileWorkspaceLbl" class="pm-group-lbl">${escapeHtml(t('mobile.workspaces'))}</div>
-    ${visibleWorkspaces.map((w) => `
-      <button type="button" class="pm-item mobile-ws-item" data-mws-id="${w.id}"${w.id === activeWorkspaceId ? ' aria-current="page"' : ''}
-              title="${escapeHtml(t(w.titleKey))}">
-        <span aria-hidden="true">${w.icon}</span>
-        <span class="pm-label">${escapeHtml(t(w.labelKey))}</span>
-      </button>`).join('')}
-    <div class="pm-sep" role="separator"></div>`;
-  group.querySelectorAll<HTMLElement>('[data-mws-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.mwsId;
-      if (target) void activateWorkspace(target);
-    });
-  });
+/** The mounted module, unless it still belongs to the previous workspace while the next one loads. */
+function activeModule(): WorkspaceModule | null {
+  return mountedModule?.id === activeWorkspaceId ? mountedModule : null;
 }
 
+function selectSection(sectionId: string): void {
+  if (chooseSection(activeDescriptor(), sectionId)) activeModule()?.onSectionChange?.(sectionId);
+}
+
+/** Tells the mounted module the layout class and, in the compact layout, which section the nav shows. */
+function syncModuleLayout(): void {
+  const mod = activeModule();
+  if (!mod) return;
+  const compact = isCompactViewport();
+  mod.onViewportChange?.({ compact });
+  const section = compact ? getActiveSection(activeDescriptor()) : null;
+  if (section !== null) mod.onSectionChange?.(section);
+}
+
+function openWorkspaceMenu(): void {
+  openWorkspaceSheet(getVisibleWorkspaces(), activeWorkspaceId, (id) => { void activateWorkspace(id); });
+}
+
+/** Desktop tablist plus the compact shell (workspace button, bottom nav, banner); CSS shows one of the two. */
 export function renderWorkspaceSwitcher(): void {
   const visibleWorkspaces = getVisibleWorkspaces();
-  renderMobileWorkspaceGroup(visibleWorkspaces);
+  const active = activeDescriptor();
+  renderWorkspaceButton(visibleWorkspaces, active, openWorkspaceMenu);
+  renderMobileNav(active, selectSection);
+  renderMobileBanner(active);
   const slot = document.querySelector<HTMLElement>('#workspaceSwitchSlot');
   if (!slot) return;
   slot.classList.toggle('hidden', visibleWorkspaces.length <= 1);
@@ -197,19 +227,37 @@ export function renderWorkspaceSwitcher(): void {
 }
 
 function mountResolvedModule(stage: HTMLElement, mod: WorkspaceModule, derived?: DerivedWorkspace): void {
-  ensureNodeChangeListener();
-  if (mountedModule === mod && mountedContainer === stage) {
-    if (mod.onProjectChange) {
-      mod.onProjectChange(derived || projectStore.getDerived());
-    } else {
-      mod.mount(stage, createWorkspaceContext(derived));
-    }
+  ensureShellSubscriptions();
+  const alreadyMounted = mountedModule === mod && mountedContainer === stage;
+  if (alreadyMounted && mod.onProjectChange) {
+    mod.onProjectChange(derived || projectStore.getDerived());
     return;
   }
-  unmountCurrentModule();
+  if (!alreadyMounted) unmountCurrentModule();
   mod.mount(stage, createWorkspaceContext(derived));
   mountedModule = mod;
   mountedContainer = stage;
+  syncModuleLayout();
+}
+
+/** The lazy part of a workspace did not arrive: say so and offer a way on instead of loading in circles. */
+function renderLoadFailure(stage: HTMLElement): void {
+  const ws = activeDescriptor();
+  stage.innerHTML = `
+    <div class="ws-stage-card">
+      <div class="ws-stage-head">
+        <div>
+          <h2>${escapeHtml(t('ws.loadFailed', { name: t(ws.labelKey) }))}</h2>
+          <p>${escapeHtml(t('ws.loadFailedHint'))}</p>
+        </div>
+        <div class="ws-stage-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-ws-back>← ${escapeHtml(t('ws.backToHardware'))}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-ws-retry>${escapeHtml(t('ws.loadRetry'))}</button>
+        </div>
+      </div>
+    </div>`;
+  stage.querySelector('[data-ws-back]')?.addEventListener('click', () => { void activateWorkspace(DEFAULT_WORKSPACE_ID); });
+  stage.querySelector('[data-ws-retry]')?.addEventListener('click', () => { void activateWorkspace(ws.id); });
 }
 
 export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
@@ -227,30 +275,42 @@ export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
     return;
   }
 
-  const mod = resolveWorkspaceModule(activeWorkspaceId);
-  if (mod instanceof Promise) {
-    stage.innerHTML = `<div class="ws-stage-card"><p class="shield-loading-msg">${escapeHtml(t('shield.loading'))}</p></div>`;
-    void activateWorkspace(activeWorkspaceId);
-  } else if (mod) {
+  const wsId = activeWorkspaceId;
+  const mod = resolveWorkspaceModule(wsId);
+  if (mod && !(mod instanceof Promise)) {
     mountResolvedModule(stage, mod, derived);
+    return;
+  }
+  // Both cards replace the stage content, so the previous view has to go properly first.
+  unmountCurrentModule();
+  if (mod) {
+    stage.innerHTML = `<div class="ws-stage-card"><p class="shield-loading-msg">${escapeHtml(t('shield.loading'))}</p></div>`;
+    void mod.then(() => {
+      if (activeWorkspaceId === wsId) renderActiveWorkspaceStage();
+    });
+  } else if (failedLoads.has(wsId)) {
+    renderLoadFailure(stage);
   }
 }
 
-export function setActiveWorkspace(nextId: string): WorkspaceId {
+/** A deliberate switch; also gives a workspace whose loading failed another try. */
+function selectWorkspace(nextId: string): WorkspaceId {
   const resolved: WorkspaceId = isValidWorkspaceId(nextId) ? nextId : DEFAULT_WORKSPACE_ID;
   activeWorkspaceId = resolved;
+  failedLoads.delete(resolved);
   uiSessionStore.patch({ activeWorkspace: resolved });
   renderWorkspaceSwitcher();
+  return resolved;
+}
+
+export function setActiveWorkspace(nextId: string): WorkspaceId {
+  selectWorkspace(nextId);
   renderActiveWorkspaceStage();
   return activeWorkspaceId;
 }
 
 export async function activateWorkspace(nextId: string): Promise<WorkspaceId> {
-  const resolved: WorkspaceId = isValidWorkspaceId(nextId) ? nextId : DEFAULT_WORKSPACE_ID;
-  activeWorkspaceId = resolved;
-  uiSessionStore.patch({ activeWorkspace: resolved });
-  renderWorkspaceSwitcher();
-
+  const resolved = selectWorkspace(nextId);
   const mod = resolveWorkspaceModule(resolved);
   if (mod instanceof Promise) await mod;
 
@@ -261,7 +321,7 @@ export async function activateWorkspace(nextId: string): Promise<WorkspaceId> {
 }
 
 export function initWorkspaceShell(): WorkspaceId {
-  ensureNodeChangeListener();
+  ensureShellSubscriptions();
   activeWorkspaceId = detectInitialWorkspaceId();
   uiSessionStore.patch({ activeWorkspace: activeWorkspaceId });
   renderWorkspaceSwitcher();
@@ -270,26 +330,15 @@ export function initWorkspaceShell(): WorkspaceId {
 }
 
 export function resetWorkspaceShell(): void {
+  closeSheet();
   unmountCurrentModule();
-  if (nodeBusUnsub) {
-    nodeBusUnsub();
-    nodeBusUnsub = null;
-  }
-  if (deviceStatusUnsub) {
-    deviceStatusUnsub();
-    deviceStatusUnsub = null;
-  }
-  if (settingsUnsub) {
-    settingsUnsub();
-    settingsUnsub = null;
-  }
-  if (localeUnsub) {
-    localeUnsub();
-    localeUnsub = null;
-  }
+  shellUnsubs.forEach((unsubscribe) => unsubscribe());
+  shellUnsubs = [];
+  resetMobileBanners();
   lastDeviceConnected = false;
   loadedModules.clear();
   pendingLoads.clear();
+  failedLoads.clear();
   resetWorkspaceLoaders();
   activeWorkspaceId = DEFAULT_WORKSPACE_ID;
 }

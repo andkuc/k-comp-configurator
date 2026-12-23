@@ -15,7 +15,7 @@ export function probePage(spec) {
     '[role="switch"]', '[role="checkbox"]', '[role="radio"]', '[role="option"]', '[role="slider"]',
     '[tabindex]:not([tabindex="-1"])'
   ].join(',');
-  const STABLE_ATTRS = ['data-ws-id', 'data-mws-id', 'data-mview', 'data-tab', 'data-info', 'data-cat', 'data-view',
+  const STABLE_ATTRS = ['data-ws-id', 'data-mws-id', 'data-tab', 'data-info', 'data-cat', 'data-view',
     'data-mode', 'data-phase', 'data-layer', 'data-lang', 'data-action', 'data-cmd', 'data-id', 'data-comp-id', 'data-section'];
   const STATE_CLASS = /^(is-|has-)|^(active|open|hidden|selected|disabled|collapsed|dragging|focused|current|show|visible)$/;
   const NO_FONT_INPUTS = ['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'reset', 'image', 'file'];
@@ -252,7 +252,7 @@ export function probePage(spec) {
     }
   }
 
-  const menuBtn = document.getElementById('btnMobileMenu');
+  const workspaceBtn = document.getElementById('btnWorkspaceMenu');
   return {
     viewport: { w: vw, h: vh },
     media: {
@@ -269,8 +269,7 @@ export function probePage(spec) {
     metrics,
     switch: {
       tablist: Array.from(document.querySelectorAll('#workspaceSwitchSlot [data-ws-id]')).filter(isVisible).map(describe),
-      menuButton: menuBtn && isVisible(menuBtn) ? describe(menuBtn) : null,
-      menuEntries: document.querySelectorAll('#mobileWorkspaceSlot [data-mws-id]').length
+      button: workspaceBtn && isVisible(workspaceBtn) ? describe(workspaceBtn) : null
     }
   };
 }

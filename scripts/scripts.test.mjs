@@ -825,8 +825,8 @@ test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at 960
   const all = buildScenarioGroups();
   assert.deepEqual(all.map((g) => g.size.id), MATRIX.map((s) => s.id), 'one page load per size');
   const ids = auditIds(all);
-  for (const id of ['960x768/board', '960x768/menu', '961x768/hardware', '1024x768-touch/hardware', '844x390/device', '360x640/info']) assert.ok(ids.includes(id), id);
-  for (const id of ['961x768/board', '960x768/hardware', '1024x768/menu']) assert.ok(!ids.includes(id), id);
+  for (const id of ['960x768/board', '960x768/menu', '960x768/workspaces', '961x768/hardware', '1024x768-touch/hardware', '844x390/device', '360x640/info']) assert.ok(ids.includes(id), id);
+  for (const id of ['961x768/board', '960x768/hardware', '1024x768/menu', '1024x768/workspaces']) assert.ok(!ids.includes(id), id);
   assert.equal(new Set(ids).size, ids.length, 'scenario ids are unique');
 
   const menuTopbar = auditIds(buildScenarioGroups({ only: 'menu|topbar' }));
@@ -887,7 +887,7 @@ const auditRaw = (targets, extra = {}) => ({
   page: { scrollWidth: 360, scrollHeight: 640, canScrollX: false, canScrollY: false },
   extent: { left: 0, right: 360, leftSel: null, rightSel: null },
   targets, containers: [], truncated: [], clips: [], regionBoxes: [], metrics: {},
-  switch: { tablist: [], menuButton: null, menuEntries: 0 },
+  switch: { tablist: [], button: null },
   ...extra
 });
 const kindsOf = (violations) => violations.map((v) => `${v.kind}:${v.sel ?? v.message ?? ''}`);
@@ -949,12 +949,12 @@ test('mobile-audit: overlaps, region overflow, cut-off regions, page errors and 
   assert.deepEqual(violations.find((v) => v.kind === 'cut-off').sides, { top: 396 });
   assert.deepEqual(VIOLATION_KINDS.slice(0, 2), ['page-error', 'no-workspace-switch']);
 
-  const reachableMenu = auditTarget('#btnMobileMenu', [314, 7, 348, 41]);
+  const button = auditTarget('#btnWorkspaceMenu', [74, 7, 178, 41]);
   const sw = (s) => evaluateScenario(auditRaw([], { switch: s }), { checkSwitch: true }).violations.map((v) => v.kind);
-  assert.deepEqual(sw({ tablist: [], menuButton: reachableMenu, menuEntries: 5 }), []);
-  assert.deepEqual(sw({ tablist: [], menuButton: reachableMenu, menuEntries: 0 }), ['no-workspace-switch']);
-  assert.deepEqual(sw({ tablist: [], menuButton: { ...reachableMenu, covered: '#toast' }, menuEntries: 5 }), ['no-workspace-switch']);
-  assert.deepEqual(sw({ tablist: [auditTarget('[data-ws-id="device"]', [0, 0, 80, 24])], menuButton: null, menuEntries: 0 }), []);
+  assert.deepEqual(sw({ tablist: [], button }), []);
+  assert.deepEqual(sw({ tablist: [], button: null }), ['no-workspace-switch']);
+  assert.deepEqual(sw({ tablist: [], button: { ...button, covered: '#toast' } }), ['no-workspace-switch']);
+  assert.deepEqual(sw({ tablist: [auditTarget('[data-ws-id="device"]', [0, 0, 80, 24])], button: null }), []);
 });
 
 test('mobile-audit: tap targets (WCAG 2.5.8 spacing exception) and input font size only count under touch (#83)', () => {

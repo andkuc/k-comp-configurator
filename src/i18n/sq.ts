@@ -206,6 +206,7 @@ const locale: LocaleDefinition = {
     'mobile.wiring': 'Lidhjet',
     'mobile.code': 'Kodi',
     'mobile.workspaces': 'Hapësirat e punës',
+    'mobile.needsCapability': '{name} kërkon një funksion që ky shfletues nuk e mbështet.',
 
     'modal.close': 'Mbyll',
     'info.whatItDoes': 'Çfarë bën ky modul?',
@@ -1161,6 +1162,9 @@ const locale: LocaleDefinition = {
     'ws.shieldTitle': 'Editor Shield PCB 2-shtresor, kontroll 3D & eksport Gerber',
     'ws.roadmapTag': 'Arkitektura gati · Objektivi {ver}',
     'ws.backToHardware': 'Kthehu te Hardueri',
+    'ws.loadFailed': '{name} nuk mund të ngarkohej.',
+    'ws.loadFailedHint': 'Kontrollo lidhjen e internetit dhe provo përsëri. Nëse nuk ndihmon, ruaje projektin dhe ringarko faqen.',
+    'ws.loadRetry': 'Provo përsëri',
     'ws.openCodeNow': 'Hap Kodin (.ino)',
     'ws.kpiTargetBoard': 'Pllaka Aktive',
     'ws.kpiCodeProfile': 'Profili i Kodit',

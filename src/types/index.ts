@@ -11,3 +11,4 @@ export * from './state';
 export * from './netlist';
 export * from './shield';
 export * from './circuit';
+export * from './capabilities';

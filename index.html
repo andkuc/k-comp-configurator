@@ -22,6 +22,7 @@
              data-i18n-title="topbar.projectTitle" autocomplete="off" />
     </div>
 
+    <button id="btnWorkspaceMenu" class="mobile-ws-btn hidden" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
     <nav id="workspaceSwitchSlot" class="workspace-switch" role="tablist" aria-label="Workspace mode" data-i18n-aria="ws.switcherAria"></nav>
 
     <div class="topbar-controls">
@@ -36,7 +37,7 @@
 
       <span class="topbar-sep" aria-hidden="true"></span>
       <div id="topbarActions" class="topbar-actions">
-        <div id="mobileWorkspaceSlot" class="mobile-ws-group hidden" role="group" aria-labelledby="mobileWorkspaceLbl"></div>
+        <div id="topbarNameSlot" class="mobile-name-slot"><span class="pm-group-lbl" aria-hidden="true" data-i18n="topbar.projectAria">Project name</span></div>
         <div class="project-menu-wrap">
           <button id="btnProjectMenu" class="btn btn-ghost project-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="Save, load, share, export or reset project" data-i18n-title="topbar.projectMenuTitle">
             <span data-i18n="topbar.projectMenu">Project</span><span class="caret" aria-hidden="true">▾</span>
@@ -73,6 +74,8 @@
   <div id="corsBanner" class="cors-banner hidden">
     <strong data-i18n="cors.lead">Local file mode blocked by browser:</strong> <span data-i18n-html="cors.body">Serve over HTTP (<code>python3 -m http.server 8000</code>) or host on GitHub Pages so external SVGs &amp; JSON can load.</span>
   </div>
+
+  <div id="workspaceBanner" class="mobile-banner hidden" role="status"></div>
 
   <section id="workspaceStage" class="workspace-stage hidden" aria-live="polite"></section>
 
@@ -300,44 +303,8 @@
     </aside>
   </main>
 
-  <!-- MOBILE BOTTOM APP NAVIGATION (Hidden on Desktop > 960px) -->
-  <nav class="mobile-nav" id="mobileNav" aria-label="Workspace sections" data-i18n-aria="mobile.aria">
-    <button class="mnav-btn active" data-mview="board" type="button">
-      <svg class="mnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="16" rx="2"/>
-        <circle cx="8" cy="9" r="1.5"/>
-        <circle cx="16" cy="15" r="1.5"/>
-        <path d="M9.5 9H14v4.5"/>
-      </svg>
-      <span data-i18n="mobile.board">Board</span>
-      <span id="mnavWarnDot" class="mnav-warn-dot hidden"></span>
-    </button>
-    <button class="mnav-btn" data-mview="parts" type="button">
-      <svg class="mnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7" rx="1"/>
-        <rect x="14" y="3" width="7" height="7" rx="1"/>
-        <rect x="3" y="14" width="7" height="7" rx="1"/>
-        <path d="M17.5 14v7M14 17.5h7"/>
-      </svg>
-      <span data-i18n="mobile.parts">Parts</span>
-    </button>
-    <button class="mnav-btn" data-mview="wiring" type="button">
-      <svg class="mnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 7h10M18 7h2M4 17h4M12 17h8"/>
-        <circle cx="16" cy="7" r="2"/>
-        <circle cx="10" cy="17" r="2"/>
-      </svg>
-      <span data-i18n="mobile.wiring">Wiring</span>
-      <span id="mnavCountBadge" class="mnav-badge hidden">0</span>
-    </button>
-    <button class="mnav-btn" data-mview="code" type="button">
-      <svg class="mnav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="16 18 22 12 16 6"/>
-        <polyline points="8 6 2 12 8 18"/>
-      </svg>
-      <span data-i18n="mobile.code">Code</span>
-    </button>
-  </nav>
+  <!-- BOTTOM NAV (≤ 960px): sections of the active workspace, rendered by src/workspaces/mobile-nav.ts -->
+  <nav class="mobile-nav" id="mobileNav" aria-label="Workspace sections" data-i18n-aria="mobile.aria"></nav>
 
   <div id="statusToast" class="status-toast hidden"></div>
 

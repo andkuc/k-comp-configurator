@@ -205,6 +205,7 @@ const locale: LocaleDefinition = {
     'mobile.wiring': 'Wiring',
     'mobile.code': 'Code',
     'mobile.workspaces': 'Workspaces',
+    'mobile.needsCapability': '{name} needs a feature this browser does not support.',
 
     'modal.close': 'Close',
     'info.whatItDoes': 'What does it do?',
@@ -1160,6 +1161,9 @@ const locale: LocaleDefinition = {
     'ws.shieldTitle': '2-Layer Plug-In Shield PCB Editor, 3D Check & Gerber Export',
     'ws.roadmapTag': 'Architecture Ready · Target {ver}',
     'ws.backToHardware': 'Back to Hardware',
+    'ws.loadFailed': '{name} could not be loaded.',
+    'ws.loadFailedHint': 'Check the internet connection and try again. If that does not help, save the project and reload the page.',
+    'ws.loadRetry': 'Try again',
     'ws.openCodeNow': 'Open Code (.ino)',
     'ws.kpiTargetBoard': 'Active Board',
     'ws.kpiCodeProfile': 'Code Profile',

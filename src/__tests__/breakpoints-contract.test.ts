@@ -5,7 +5,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COMPACT_MAX_PX, EXPANDED_MIN_PX, PIN_LEGEND_COMPACT_MAX_PX, VIEWPORT_QUERIES } from '../ui/layout/breakpoints';
+import {
+  COMPACT_MAX_PX,
+  EXPANDED_MIN_PX,
+  PIN_LEGEND_COMPACT_MAX_PX,
+  TOPBAR_NARROW_MAX_PX,
+  VIEWPORT_QUERIES
+} from '../ui/layout/breakpoints';
 
 const ROOT = process.cwd();
 const SRC = resolve(ROOT, 'src');
@@ -87,6 +93,9 @@ describe('#88 breakpoint contract', () => {
     expect(VIEWPORT_QUERIES.compact.maxWidthPx).toBe(COMPACT_MAX_PX);
     expect(VIEWPORT_QUERIES.pinLegendCompact.media).toBe(`(max-width: ${PIN_LEGEND_COMPACT_MAX_PX}px)`);
     expect(VIEWPORT_QUERIES.pinLegendCompact.maxWidthPx).toBe(PIN_LEGEND_COMPACT_MAX_PX);
+    expect(VIEWPORT_QUERIES.topbarNarrow.media).toBe(`(max-width: ${TOPBAR_NARROW_MAX_PX}px)`);
+    expect(VIEWPORT_QUERIES.topbarNarrow.maxWidthPx).toBe(TOPBAR_NARROW_MAX_PX);
+    expect(TOPBAR_NARROW_MAX_PX).toBeLessThan(COMPACT_MAX_PX);
     expect(VIEWPORT_QUERIES.finePointer.media).toBe('(any-pointer: fine)');
   });
 

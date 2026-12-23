@@ -110,7 +110,8 @@ function overlapsOf(targets, ok, T) {
 /**
  * Turns one probe result into counts and violations.
  * `touch` enables the coarse-pointer rules (tap targets, input font size); `checkSwitch` requires a reachable
- * workspace switch (tablist entry or the ⋯ button with its workspace group).
+ * workspace switch (tablist entry or the topbar workspace button; that its sheet works shows in every phone scenario
+ * of another workspace, which the driver opens through it).
  */
 export function evaluateScenario(raw, { touch = false, checkSwitch = false, errors = [] } = {}, T = THRESHOLDS) {
   const targets = raw.targets;
@@ -121,9 +122,8 @@ export function evaluateScenario(raw, { touch = false, checkSwitch = false, erro
   for (const message of errors) violations.push({ kind: 'page-error', sel: null, message: String(message).slice(0, 300) });
 
   if (checkSwitch) {
-    const tabs = raw.switch.tablist.filter((t) => reachability(t, T).ok).length;
-    const menu = Boolean(raw.switch.menuButton) && reachability(raw.switch.menuButton, T).ok && raw.switch.menuEntries > 0;
-    if (!tabs && !menu) violations.push({ kind: 'no-workspace-switch', sel: null });
+    const entries = [...raw.switch.tablist, raw.switch.button].filter(Boolean);
+    if (!entries.some((t) => reachability(t, T).ok)) violations.push({ kind: 'no-workspace-switch', sel: null });
   }
 
   const vw = raw.viewport.w;

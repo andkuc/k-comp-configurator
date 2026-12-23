@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #81 Mobile shell (≤ 960 px): no workspace dead end via the bottom nav, interim "Workspaces" group in the ⋯ popover
+// #81 / #91 Mobile shell (≤ 960 px): workspace button and sheet, bottom nav from the declared sections, narrow topbar
 // #82 Desktop focus-mode collapse (kcomp_layout_v2 sc/ic) never blanks the ≤ 960 px panels; prefs stay untouched
 // #87 Coarse pointers: tap tokens, one (pointer: coarse) block per partial, touch sizes at every width
 import { readFileSync } from 'node:fs';
@@ -11,6 +11,9 @@ import { setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { LAYOUT_STORAGE_KEY, loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
+import { setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
+import { bindCompactTopbar } from '../ui/layout/compact-topbar';
+import { closeSheet } from '../ui/layout/sheet';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
 import { cascade, cssRules, declarations, readStyle, selectors, stylePartials, topLevelPreludes, type CssRule } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
@@ -45,129 +48,289 @@ function stubDeps(): AppEventDeps {
   };
 }
 
-const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const hwMain = (): HTMLElement => document.getElementById('workspace')!;
 const stage = (): HTMLElement => document.getElementById('workspaceStage')!;
-const menuIds = (): string[] =>
-  Array.from(document.querySelectorAll<HTMLElement>('#mobileWorkspaceSlot [data-mws-id]')).map((el) => el.dataset.mwsId!);
+const nav = (): HTMLElement => document.getElementById('mobileNav')!;
+const navBtn = (section: string): HTMLElement => nav().querySelector<HTMLElement>(`.mnav-btn[data-section="${section}"]`)!;
+const navIds = (): string[] => Array.from(nav().querySelectorAll<HTMLElement>('[data-section]')).map((el) => el.dataset.section!);
+const currentSections = (): string[] => Array.from(nav().querySelectorAll<HTMLElement>('[aria-current]')).map((el) => el.dataset.section!);
+const wsBtn = (): HTMLElement => document.getElementById('btnWorkspaceMenu')!;
+const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('.sheet');
+const sheetIds = (): string[] => Array.from(document.querySelectorAll<HTMLElement>('.sheet [data-mws-id]')).map((el) => el.dataset.mwsId!);
 const tabIds = (): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>('#workspaceSwitchSlot [data-ws-id]')).map((el) => el.dataset.wsId!);
-const currentIds = (): string[] =>
-  Array.from(document.querySelectorAll<HTMLElement>('#mobileWorkspaceSlot [aria-current]')).map((el) => el.dataset.mwsId!);
-
-describe('#81 mobile shell: bottom nav leaves Device/Shield/Program', () => {
-  beforeEach(() => {
-    resetArchEnv('esp32-s3-devkit');
-    settingsStore.applyPreset('professional', false);
-    loadAppShell();
-    initWorkspaceShell();
-    bindUIEvents(stubDeps());
+/** The way a phone user switches: workspace button, then the entry in the sheet. */
+async function pickWorkspace(id: string): Promise<void> {
+  wsBtn().click();
+  document.querySelector<HTMLElement>(`.sheet [data-mws-id="${id}"]`)!.click();
+  await vi.waitFor(() => {
+    expect(document.body.dataset.workspace).toBe(id);
+    if (id !== 'hardware') expect(stage().querySelector('.shield-loading-msg')).toBeNull();
   });
+}
+function startShell(): void {
+  resetArchEnv('esp32-s3-devkit');
+  settingsStore.applyPreset('professional', false);
+  loadAppShell();
+  initWorkspaceShell();
+  bindUIEvents(stubDeps());
+}
 
-  it('returns from Device to the Hardware Parts panel (MF-02 dead end)', async () => {
-    await activateWorkspace('device');
-    expect(hwMain().classList.contains('hidden')).toBe(true);
+describe('#81 / #91 mobile shell: no workspace dead end', () => {
+  beforeEach(startShell);
 
-    document.querySelector<HTMLElement>('.mnav-btn[data-mview="parts"]')!.click();
-
-    expect(getActiveWorkspace()).toBe('hardware');
-    expect(hwMain().classList.contains('hidden')).toBe(false);
-    expect(stage().classList.contains('hidden')).toBe(true);
-    expect(document.body.dataset.workspace).toBe('hardware');
-    expect(document.body.dataset.mobileView).toBe('parts');
-  });
-
-  it('every bottom-nav button leads from every other workspace to the matching Hardware panel', async () => {
-    for (const ws of WORKSPACES.filter((w) => w.id !== 'hardware')) {
-      for (const view of MOBILE_VIEWS) {
-        await activateWorkspace(ws.id);
-        expect(getActiveWorkspace()).toBe(ws.id);
-        document.querySelector<HTMLElement>(`.mnav-btn[data-mview="${view}"]`)!.click();
-        expect(getActiveWorkspace(), `${ws.id} → ${view}`).toBe('hardware');
-        expect(hwMain().classList.contains('hidden')).toBe(false);
-        expect(document.body.dataset.mobileView).toBe(view);
-        expect(document.querySelector('.mnav-btn.active')?.getAttribute('data-mview')).toBe(view);
+  it('reaches every workspace from every other one through the topbar button (MF-01, MF-02)', async () => {
+    for (const from of WORKSPACES) {
+      for (const to of WORKSPACES.filter((w) => w.id !== from.id)) {
+        await activateWorkspace(from.id);
+        await pickWorkspace(to.id);
+        expect(getActiveWorkspace(), `${from.id} → ${to.id}`).toBe(to.id);
+        expect(hwMain().classList.contains('hidden')).toBe(to.id !== 'hardware');
+        expect(stage().classList.contains('hidden')).toBe(to.id === 'hardware');
       }
     }
   });
 
-  it('keeps switching panels inside Hardware without touching the workspace', () => {
-    document.querySelector<HTMLElement>('.mnav-btn[data-mview="code"]')!.click();
-    expect(getActiveWorkspace()).toBe('hardware');
-    expect(document.body.dataset.mobileView).toBe('code');
+  it('returns from Device to the Hardware panel that was open before', async () => {
+    navBtn('parts').click();
+    await pickWorkspace('device');
+    expect(hwMain().classList.contains('hidden')).toBe(true);
+    await pickWorkspace('hardware');
     expect(hwMain().classList.contains('hidden')).toBe(false);
+    expect(document.body.dataset.mobileView).toBe('parts');
+    expect(currentSections()).toEqual(['parts']);
+  });
+
+  it('keeps switching panels inside Hardware without touching the workspace', () => {
+    for (const view of MOBILE_VIEWS) {
+      navBtn(view).click();
+      expect(getActiveWorkspace()).toBe('hardware');
+      expect(document.body.dataset.mobileView).toBe(view);
+      expect(document.body.dataset.wsSection).toBe(view);
+      expect(currentSections()).toEqual([view]);
+      expect(hwMain().classList.contains('hidden')).toBe(false);
+    }
   });
 });
 
-describe('#81 mobile shell: interim "Workspaces" group in the ⋯ popover', () => {
-  beforeEach(() => {
-    resetArchEnv('esp32-s3-devkit');
-    settingsStore.applyPreset('professional', false);
-    loadAppShell();
-    initWorkspaceShell();
-    bindUIEvents(stubDeps());
+describe('#81 / #91 workspace button and sheet', () => {
+  beforeEach(startShell);
+  afterEach(() => closeSheet());
+
+  it('sits in the topbar, names the active workspace and lists every registered one with aria-current', async () => {
+    expect(wsBtn().parentElement?.classList.contains('topbar')).toBe(true);
+    expect(wsBtn().classList.contains('hidden')).toBe(false);
+    expect(wsBtn().getAttribute('aria-haspopup')).toBe('dialog');
+    expect(wsBtn().querySelector('.mobile-ws-lbl')?.textContent).toBe('Hardware');
+    expect(wsBtn().getAttribute('aria-label')).toBe('Workspaces: Hardware');
+
+    wsBtn().click();
+    expect(sheet()?.querySelector('.sheet-title')?.textContent).toBe('Workspaces');
+    expect(sheetIds()).toEqual(WORKSPACES.map((w) => w.id));
+    expect(Array.from(sheet()!.querySelectorAll<HTMLElement>('[aria-current="page"]')).map((el) => el.dataset.mwsId)).toEqual(['hardware']);
+    expect((document.activeElement as HTMLElement).dataset.mwsId).toBe('hardware');
+    // The interim group of #81 is gone from the ⋯ menu.
+    expect(document.querySelector('#topbarActions [data-mws-id], #mobileWorkspaceSlot')).toBeNull();
   });
 
-  it('sits inside the ⋯ popover (#topbarActions) and lists every registered workspace with aria-current on the active one', () => {
-    const group = document.querySelector<HTMLElement>('#topbarActions > #mobileWorkspaceSlot');
-    expect(group).not.toBeNull();
-    expect(group!.classList.contains('hidden')).toBe(false);
-    expect(group!.getAttribute('role')).toBe('group');
-    expect(document.getElementById(group!.getAttribute('aria-labelledby')!)?.textContent).toBe('Workspaces');
-    expect(menuIds()).toEqual(WORKSPACES.map((w) => w.id));
-    expect(currentIds()).toEqual(['hardware']);
-    expect(group!.querySelector('[data-mws-id="device"] .pm-label')?.textContent).toBe('Device');
-  });
-
-  it('switches workspace like the tablist, moves aria-current and closes the ⋯ menu', async () => {
-    const menuBtn = document.getElementById('btnMobileMenu')!;
-    const menuBox = document.getElementById('topbarActions')!;
-    menuBtn.click();
-    expect(menuBox.classList.contains('open')).toBe(true);
-
-    document.querySelector<HTMLElement>('#mobileWorkspaceSlot [data-mws-id="device"]')!.click();
-    await flush();
+  it('switches like the tablist, closes the sheet and hands the focus back to the button', async () => {
+    wsBtn().click();
+    expect(wsBtn().getAttribute('aria-expanded')).toBe('true');
+    document.querySelector<HTMLElement>('.sheet [data-mws-id="device"]')!.click();
+    expect(sheet()).toBeNull();
+    expect(wsBtn().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(wsBtn());
     expect(getActiveWorkspace()).toBe('device');
-    expect(hwMain().classList.contains('hidden')).toBe(true);
-    expect(currentIds()).toEqual(['device']);
-    expect(menuBox.classList.contains('open')).toBe(false);
-    expect(menuBtn.getAttribute('aria-expanded')).toBe('false');
-
-    document.querySelector<HTMLElement>('#mobileWorkspaceSlot [data-mws-id="hardware"]')!.click();
-    await flush();
-    expect(getActiveWorkspace()).toBe('hardware');
-    expect(hwMain().classList.contains('hidden')).toBe(false);
-    expect(currentIds()).toEqual(['hardware']);
+    expect(wsBtn().querySelector('.mobile-ws-lbl')?.textContent).toBe('Device');
+    expect(document.querySelector('#workspaceSwitchSlot [aria-selected="true"]')?.getAttribute('data-ws-id')).toBe('device');
   });
 
   it('applies the same feature gating as the tablist', () => {
-    settingsStore.applyPreset('intermediate', false);
-    expect(menuIds()).toEqual(tabIds());
-    expect(menuIds()).toEqual(['hardware', 'device', 'shield']);
-    settingsStore.applyPreset('beginner', false);
-    expect(menuIds()).toEqual(['hardware', 'device']);
+    for (const [preset, ids] of [['intermediate', ['hardware', 'device', 'shield']], ['beginner', ['hardware', 'device']]] as const) {
+      settingsStore.applyPreset(preset, false);
+      wsBtn().click();
+      expect(sheetIds(), preset).toEqual([...ids]);
+      expect(sheetIds(), preset).toEqual(tabIds());
+      closeSheet();
+    }
+    settingsStore.setFeature('deviceWorkspace', false, false);
+    expect(tabIds()).toEqual(['hardware']);
+    expect(wsBtn().classList.contains('hidden'), 'nothing to switch to').toBe(true);
   });
 
-  it('re-renders the group label and entries on locale change', async () => {
+  it('follows a language change', async () => {
     try {
       await setLocaleAsync('de');
-      expect(document.getElementById('mobileWorkspaceLbl')?.textContent).toBe('Arbeitsbereiche');
-      expect(document.querySelector('#mobileWorkspaceSlot [data-mws-id="device"] .pm-label')?.textContent).toBe('Gerät');
+      expect(wsBtn().getAttribute('aria-label')).toBe('Arbeitsbereiche: Hardware');
+      expect(nav().getAttribute('aria-label')).toBe('Bereiche des Workspace');
+      wsBtn().click();
+      expect(sheet()?.querySelector('.sheet-title')?.textContent).toBe('Arbeitsbereiche');
+      expect(sheet()?.querySelector('[data-mws-id="device"] .sheet-item-lbl')?.textContent).toBe('Gerät');
     } finally {
+      await setLocaleAsync('en');
+    }
+  });
+
+  it('closes the sheet when the window grows to the desktop layout', () => {
+    try {
+      vi.stubGlobal('innerWidth', 390);
+      startShell();
+      wsBtn().click();
+      expect(sheet()).not.toBeNull();
+      vi.stubGlobal('innerWidth', 1280);
+      window.dispatchEvent(new Event('resize'));
+      expect(sheet()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('#91 bottom nav from the declared sections', () => {
+  beforeEach(startShell);
+
+  it('shows the sections of the active workspace and hides where there is nothing to switch', async () => {
+    for (const ws of WORKSPACES) {
+      await activateWorkspace(ws.id);
+      const ids = ws.mobile.sections.map((s) => s.id);
+      expect(navIds(), ws.id).toEqual(ids);
+      expect(nav().classList.contains('hidden'), ws.id).toBe(ids.length < 2);
+      expect(currentSections(), ws.id).toHaveLength(ids.length ? 1 : 0);
+      expect(document.body.hasAttribute('data-ws-section'), ws.id).toBe(ids.length > 0);
+    }
+  });
+
+  it('switches the Device view modes, never the workspace, and remembers the section of each workspace', async () => {
+    navBtn('code').click();
+    await activateWorkspace('device');
+    expect(currentSections(), 'the view mode Device starts with').toEqual(['split']);
+    navBtn('plotter').click();
+    expect(getActiveWorkspace()).toBe('device');
+    expect(document.getElementById('devBodyGrid')?.classList.contains('mode-plotter')).toBe(true);
+    expect(document.body.dataset.wsSection).toBe('plotter');
+    expect(document.body.dataset.mobileView, 'Hardware keeps its own panel').toBe('code');
+
+    await activateWorkspace('hardware');
+    expect(currentSections()).toEqual(['code']);
+    await activateWorkspace('device');
+    expect(currentSections()).toEqual(['plotter']);
+    expect(document.getElementById('devBodyGrid')?.classList.contains('mode-plotter')).toBe(true);
+  });
+
+  it('follows sections that are changed elsewhere: view buttons in Device, setMobileView() in Hardware', async () => {
+    await activateWorkspace('device');
+    document.querySelector<HTMLElement>('[data-dev-view-mode="monitor"]')!.click();
+    expect(currentSections()).toEqual(['monitor']);
+    expect(document.body.dataset.wsSection).toBe('monitor');
+    // A preset load moves Hardware to the board while Device is open: only Hardware's own section changes.
+    setMobileView('wiring');
+    expect(currentSections()).toEqual(['monitor']);
+    await activateWorkspace('hardware');
+    expect(currentSections()).toEqual(['wiring']);
+  });
+
+  it('keeps clicks, module count and warning dot through language, settings and workspace changes', async () => {
+    const indicators = (): [string | null | undefined, boolean, boolean] => [
+      document.getElementById('mnavCountBadge')?.textContent,
+      document.getElementById('mnavCountBadge')!.classList.contains('hidden'),
+      document.getElementById('mnavWarnDot')!.classList.contains('hidden')
+    ];
+    state.active = [{ id: 'a' }, { id: 'b' }] as unknown as typeof state.active;
+    updateMobileNavIndicators([{}] as unknown as Parameters<typeof updateMobileNavIndicators>[0]);
+    const works = (label: string): void => {
+      expect(indicators(), label).toEqual(['2', false, false]);
+      navBtn('wiring').click();
+      expect(document.body.dataset.mobileView, label).toBe('wiring');
+      navBtn('board').click();
+      expect(document.body.dataset.mobileView, label).toBe('board');
+    };
+    try {
+      works('initial');
+      const before = navBtn('board');
+      settingsStore.setFeature('plotterFft', false, false);
+      expect(navBtn('board'), 'an unrelated setting does not rebuild the nav').toBe(before);
+      works('settings');
+      await setLocaleAsync('de');
+      expect(navBtn('parts').textContent).toContain('Bauteile');
+      works('language');
+      await activateWorkspace('device');
+      expect(document.getElementById('mnavCountBadge')).toBeNull();
+      await activateWorkspace('hardware');
+      works('workspace');
+      updateMobileNavIndicators([]);
+      expect(indicators()[2], 'no warnings left').toBe(true);
+    } finally {
+      state.active = [];
+      updateMobileNavIndicators([]);
       await setLocaleAsync('en');
     }
   });
 });
 
-describe('#81 desktop (≥ 961 px) stays unchanged', () => {
-  it('only shows the ⋯ workspace group inside the ≤ 960 px media block', () => {
+describe('#91 narrow topbar (< 560 px): the project name moves into the ⋯ menu', () => {
+  let unbind = (): void => {};
+  const input = (): HTMLInputElement => document.querySelector<HTMLInputElement>('#projectNameInput')!;
+  const resizeTo = (width: number): void => {
+    vi.stubGlobal('innerWidth', width);
+    window.dispatchEvent(new Event('resize'));
+  };
+  beforeEach(() => {
+    vi.stubGlobal('innerWidth', 390);
+    startShell();
+    unbind = bindCompactTopbar();
+  });
+  afterEach(() => {
+    unbind();
+    vi.unstubAllGlobals();
+  });
+
+  it('moves the one input with its value and listeners, and back at 560 px', () => {
+    const name = input();
+    expect(name.closest('#topbarNameSlot')).not.toBeNull();
+    expect(document.querySelector('.topbar')!.classList.contains('is-narrow')).toBe(true);
+    name.value = 'Robot';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(state.projectName).toBe('Robot');
+
+    resizeTo(560);
+    expect(input()).toBe(name);
+    expect(name.parentElement).toBe(document.querySelector('.brand'));
+    expect(name.previousElementSibling?.className, 'its place in index.html').toBe('brand-sep');
+    expect(name.value).toBe('Robot');
+    expect(document.querySelector('.topbar')!.classList.contains('is-narrow')).toBe(false);
+    resizeTo(559);
+    expect(name.closest('#topbarNameSlot')).not.toBeNull();
+    expect(document.querySelectorAll('#projectNameInput')).toHaveLength(1);
+  });
+
+  it('keeps the ⋯ menu open while the name is being edited', () => {
+    const menu = document.getElementById('topbarActions')!;
+    // Outside-click listeners of earlier tests are still on the document and know another menu.
+    document.querySelector('.topbar')!.addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('btnMobileMenu')!.click();
+    input().click();
+    expect(menu.classList.contains('open')).toBe(true);
+    document.getElementById('btnOpenAbout')!.click();
+    expect(menu.classList.contains('open')).toBe(false);
+  });
+});
+
+describe('#81 / #91 desktop (≥ 961 px) stays unchanged', () => {
+  it('shows button, name slot, banner and nav only inside the ≤ 960 px media block', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/03-mobile.css'), 'utf-8');
     const mobileStart = css.indexOf('@media (max-width: 960px)');
     expect(mobileStart).toBeGreaterThan(0);
-    const desktop = css.slice(0, mobileStart);
-    expect(desktop).toMatch(/\.mobile-ws-group,[^{]*\{\s*display:\s*none;\s*\}/);
-    expect(desktop).not.toMatch(/\.mobile-ws-(group|item)[^,{]*\{[^}]*display:\s*(flex|block)/);
-    expect(css.slice(mobileStart)).toMatch(/\.mobile-ws-group\s*\{[^}]*display:\s*flex/);
+    const COMPACT_ONLY = ['.mobile-ws-btn', '.mobile-name-slot', '.mobile-banner', '.mobile-nav'];
+    for (const sel of COMPACT_ONLY) {
+      const el = element(`html body header.topbar div${sel}`);
+      for (const w of [961, 1024, 1440]) expect(valueAt(el, 'display', w), `${sel} @ ${w}px`).toBe('none');
+    }
+    for (const sel of ['.mobile-ws-btn', '.mobile-banner', '.mobile-nav']) {
+      expect(valueAt(element(`html body div${sel}`), 'display', 960), sel).not.toBe('none');
+    }
+    expect(valueAt(element('html body header.topbar div.mobile-name-slot'), 'display', 960)).toBe('none');
+    expect(valueAt(element('html body header.topbar.is-narrow div.mobile-name-slot'), 'display', 390)).toBe('flex');
+    expect(css).not.toMatch(/mobile-ws-(?:group|item)/);
   });
 });
 
@@ -240,11 +403,13 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
 
     // Compact session: every panel, a workspace round trip and two prefs writes (pin legend off and on again).
     for (const view of MOBILE_VIEWS) {
-      document.querySelector<HTMLElement>(`.mnav-btn[data-mview="${view}"]`)!.click();
+      navBtn(view).click();
       expect(document.body.dataset.mobileView).toBe(view);
     }
     await activateWorkspace('device');
-    document.querySelector<HTMLElement>('.mnav-btn[data-mview="parts"]')!.click();
+    navBtn('plotter').click();
+    await activateWorkspace('hardware');
+    navBtn('parts').click();
     const legendBtn = document.getElementById('btnPinLegendToggle')!;
     legendBtn.click();
     legendBtn.click();
@@ -310,6 +475,8 @@ describe('#84 compact topbar at ≤ 960 px (MF-04)', () => {
   const COMPACT = [
     { file: '03-mobile.css', selector: '.topbar .brand', keys: ['.brand'] },
     { file: '03-mobile.css', selector: '.topbar .topbar-controls', keys: ['.topbar-controls'] },
+    { file: '03-mobile.css', selector: '.topbar-actions .mobile-name-slot input', keys: ['.project-name-input', '#projectNameInput'] },
+    { file: '03-mobile.css', selector: '.topbar.is-narrow .mobile-ws-btn', keys: ['.mobile-ws-btn', '#btnWorkspaceMenu'] },
     { file: '03-mobile.css', selector: '.topbar-controls #presetSelect', keys: ['#presetSelect', '.select-ctrl'] },
     { file: '04-workbench-themes.css', selector: '.brand .project-name-input', keys: ['.project-name-input', '#projectNameInput'] },
     { file: '07-multiboard-charter.css', selector: '.brand .board-select', keys: ['.board-select', '#boardSelect', '.select-ctrl'] }
@@ -718,6 +885,7 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
   const FORM_CONTROLS: Record<string, string> = {
     boardSelect: `${TOPBAR} div.brand select#boardSelect.select-ctrl.board-select`,
     projectName: `${TOPBAR} div.brand input#projectNameInput.project-name-input[type="text"]`,
+    projectNameInMenu: `${TOPBAR}.is-narrow div#topbarActions.topbar-actions div#topbarNameSlot.mobile-name-slot input#projectNameInput.project-name-input[type="text"]`,
     presetSelect: `${TOPBAR} div.topbar-controls select#presetSelect.select-ctrl`,
     codeProfile: 'html body div.code-toolbar select#codeProfileSelect.select-ctrl.code-profile-select',
     catalogSearch: 'html body aside.sidebar div.search-row input#searchInput[type="search"]',
@@ -786,10 +954,13 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
   tall('html body div.shield-cli-row button.btn.btn-xs.shield-cli-autotype[data-shield-cli-autotype]');
   tall(`${TOPBAR} nav#workspaceSwitchSlot.workspace-switch button.ws-tab-btn[data-ws-id="shield"]`, 'var(--tap-comfort)');
   TAP_SIZES.push([`${TOPBAR} nav#workspaceSwitchSlot.workspace-switch button.ws-tab-btn[data-ws-id="shield"]`, 'min-width', 'var(--tap-min)']);
-  tall('html body nav#mobileNav.mobile-nav button.mnav-btn[data-mview="parts"]', 'var(--tap-comfort)');
+  tall('html body nav#mobileNav.mobile-nav button.mnav-btn[data-section="parts"]', 'var(--tap-comfort)');
   tall(`${TOPBAR} div#topbarActions.topbar-actions div#projectMenuPopover.project-menu-popover button#btnSaveProject.pm-item`, 'var(--tap-comfort)');
   tall(`${TOPBAR} div#topbarActions.topbar-actions div#langMenuPopover.lang-menu-popover button.pm-item.lang-item[data-lang="de"]`, 'var(--tap-comfort)');
-  tall(`${TOPBAR} div#topbarActions.topbar-actions div#mobileWorkspaceSlot.mobile-ws-group button.pm-item.mobile-ws-item[data-mws-id="device"]`, 'var(--tap-comfort)');
+  tall('html body div.sheet div.sheet-panel div.sheet-body button.sheet-item[data-mws-id="device"]', 'var(--tap-comfort)');
+  both('html body div.sheet div.sheet-panel div.sheet-head button.sheet-close', 'var(--tap-comfort)');
+  both('html body div#workspaceBanner.mobile-banner button.mobile-banner-close', 'var(--tap-comfort)');
+  tall(`${TOPBAR} div#topbarActions.topbar-actions div#topbarNameSlot.mobile-name-slot input#projectNameInput.project-name-input`, 'var(--tap-comfort)');
   // The theme toggle is a topbar icon button on wide screens and an entry of the open ⋯ popover on phones.
   tall(`${TOPBAR} div#topbarActions.topbar-actions.open button#btnThemeToggle.btn.btn-ghost.btn-icon.theme-btn`, 'var(--tap-comfort)');
 

@@ -55,6 +55,10 @@ export const VIEWS = Object.freeze([
     close: '#btnMobileMenu', closeWhen: '#topbarActions.open', region: { include: ['#topbarActions'] }
   },
   {
+    id: 'workspaces', layouts: ['phone'], open: '#btnWorkspaceMenu', ready: '.sheet-panel',
+    close: '.sheet-close', closeWhen: '.sheet', region: { include: ['.sheet-panel'] }
+  },
+  {
     id: 'help', layouts: ['phone', 'desktop'], mobileView: 'board', open: '#btnShortcutsHelp', ready: '#shortcutsPopover',
     close: '#btnShortcutsHelp', closeWhen: '#btnShortcutsHelp[aria-expanded="true"]', region: { include: ['#shortcutsPopover'] }
   },

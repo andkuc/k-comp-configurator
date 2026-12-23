@@ -1,0 +1,155 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// #91 Bottom sheet primitive: dialog semantics, focus trap, Escape, backdrop and focus return
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeSheet, openSheet, type SheetHandle } from '../ui/layout/sheet';
+import { cascade, declarations, selectors } from './helpers/css-cascade';
+
+const trigger = (): HTMLElement => document.getElementById('trigger')!;
+const root = (): HTMLElement | null => document.querySelector<HTMLElement>('.sheet');
+const panel = (): HTMLElement => document.querySelector<HTMLElement>('.sheet-panel')!;
+const closeBtn = (): HTMLElement => document.querySelector<HTMLElement>('.sheet-close')!;
+const focusedId = (): string => document.activeElement?.id ?? '';
+
+function press(key: string, init: KeyboardEventInit = {}, target: Element = document.activeElement ?? document.body): KeyboardEvent {
+  const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(ev);
+  return ev;
+}
+
+function open(extra: Partial<Parameters<typeof openSheet>[0]> = {}): SheetHandle {
+  return openSheet({
+    title: 'Pick <one>',
+    closeLabel: 'Close',
+    html: '<button id="a">A</button><button id="gone" class="hidden">-</button><button id="off" disabled>-</button><button id="b" aria-current="page">B</button>',
+    trigger: trigger(),
+    ...extra
+  });
+}
+
+describe('#91 bottom sheet', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<button id="trigger">open</button><input id="behind">';
+    trigger().focus();
+  });
+  afterEach(() => {
+    closeSheet();
+    document.body.innerHTML = '';
+  });
+
+  it('is a labelled modal dialog; title and close label are set as text, not as markup', () => {
+    open();
+    expect(panel().getAttribute('role')).toBe('dialog');
+    expect(panel().getAttribute('aria-modal')).toBe('true');
+    expect(document.getElementById(panel().getAttribute('aria-labelledby')!)?.textContent).toBe('Pick <one>');
+    expect(closeBtn().getAttribute('aria-label')).toBe('Close');
+  });
+
+  it('focuses the first entry, or the one the caller asks for', () => {
+    open();
+    expect(focusedId()).toBe('a');
+    open({ initialFocus: '[aria-current]' });
+    expect(focusedId()).toBe('b');
+    open({ html: '<p>Nothing to press</p>' });
+    expect(document.activeElement).toBe(panel());
+  });
+
+  it('keeps Tab and Shift+Tab inside and skips hidden and disabled entries', () => {
+    open();
+    document.getElementById('b')!.focus();
+    expect(press('Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(closeBtn());
+    expect(press('Tab', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(focusedId()).toBe('b');
+    // In the middle the browser moves the focus itself.
+    document.getElementById('a')!.focus();
+    expect(press('Tab').defaultPrevented).toBe(false);
+    // Focus that got out (or sits on the panel) comes back in.
+    document.getElementById('behind')!.focus();
+    press('Tab');
+    expect(document.activeElement).toBe(closeBtn());
+    panel().focus();
+    press('Tab', { shiftKey: true });
+    expect(focusedId()).toBe('b');
+  });
+
+  it('closes on Escape alone: page shortcuts neither see that key nor any other pressed in the sheet', () => {
+    const shortcuts = vi.fn();
+    document.addEventListener('keydown', shortcuts);
+    window.addEventListener('keydown', shortcuts);
+    try {
+      open();
+      press('Delete');
+      expect(root()).not.toBeNull();
+      const esc = press('Escape');
+      expect(esc.defaultPrevented).toBe(true);
+      expect(root()).toBeNull();
+      expect(shortcuts).not.toHaveBeenCalled();
+      press('Escape');
+      expect(shortcuts).toHaveBeenCalledTimes(2);
+    } finally {
+      document.removeEventListener('keydown', shortcuts);
+      window.removeEventListener('keydown', shortcuts);
+    }
+  });
+
+  it('closes on the backdrop and on ✕, not on a tap inside or a drag that ends outside', () => {
+    open();
+    document.querySelector<HTMLElement>('.sheet-title')!.click();
+    expect(root()).not.toBeNull();
+    panel().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    root()!.click();
+    expect(root()).not.toBeNull();
+    root()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    root()!.click();
+    expect(root()).toBeNull();
+    open();
+    closeBtn().click();
+    expect(root()).toBeNull();
+  });
+
+  it('returns the focus to the trigger on every way out and reports the close once', () => {
+    for (const leave of [() => press('Escape'), () => root()!.click(), () => closeBtn().click(), () => closeSheet()]) {
+      const onClose = vi.fn();
+      const sheet = open({ onClose });
+      expect(document.activeElement).not.toBe(trigger());
+      leave();
+      expect(document.activeElement).toBe(trigger());
+      sheet.close();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    }
+    // Without a trigger the previously focused element gets it back; a removed trigger is no error.
+    document.getElementById('behind')!.focus();
+    open({ trigger: null }).close();
+    expect(focusedId()).toBe('behind');
+    open();
+    trigger().remove();
+    expect(() => closeSheet()).not.toThrow();
+  });
+
+  it('shows one sheet at a time', () => {
+    const first = vi.fn();
+    open({ onClose: first });
+    open();
+    expect(document.querySelectorAll('.sheet')).toHaveLength(1);
+    expect(first).toHaveBeenCalledTimes(1);
+  });
+
+  it('is capped by 100dvh minus the safe areas, scrolls inside and lies above the shell but below the dialogs', () => {
+    const rule = (selector: string): Record<string, string> =>
+      declarations(cascade().find((r) => r.file === '03-mobile.css' && r.selector === selector && r.media.join() === '@media (max-width: 960px)')!);
+    const cap = rule('.sheet-panel')['max-height'];
+    expect(cap).toMatch(/^calc\(100dvh - \d+px/);
+    expect(cap).toContain('env(safe-area-inset-top, 0px)');
+    expect(cap).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(rule('.sheet-body')['overflow-y']).toBe('auto');
+    expect(rule('.sheet-body')['overscroll-behavior']).toBe('contain');
+    const z = Number(rule('.sheet')['z-index']);
+    for (const below of ['.topbar', '.mobile-nav', '.topbar-actions']) expect(z, below).toBeGreaterThan(Number(rule(below)['z-index']));
+    const dialog = cascade().find((r) => r.file === '01-base-layout.css' && r.selector === '.modal' && 'z-index' in declarations(r))!;
+    expect(z).toBeLessThan(Number(declarations(dialog)['z-index']));
+    // ≥ 961 px has no sheet: its looks exist in the compact layout only (plus the touch sizes).
+    const elsewhere = cascade().filter((r) => selectors(r).some((s) => /\.sheet\b/.test(s)) && !/max-width: 960px|pointer: coarse/.test(r.media.join()));
+    expect(elsewhere.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
+  });
+});

@@ -19,10 +19,10 @@ import {
 import { getProjectSlug, isCatalogGroupMode, state } from '../core/state';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { appBus } from '../store';
-import { activateWorkspace, getActiveWorkspace } from '../workspaces';
+import { activateWorkspace } from '../workspaces';
 import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
 import { renderSketchCode } from './code-preview';
-import { $, setMobileView, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
+import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
 import { renderCatalogList, renderCategoryTabs } from './inspector';
 import { isCompactViewport } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
@@ -406,16 +406,6 @@ export function bindUIEvents(deps: AppEventDeps): void {
     }
   });
 
-  document.querySelectorAll<HTMLElement>('.mnav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const view = btn.dataset.mview;
-      if (!view) return;
-      // #81: the bottom nav switches Hardware panels only, so leave Device/Shield/Program first (no dead end).
-      if (getActiveWorkspace() !== 'hardware') void activateWorkspace('hardware');
-      setMobileView(view);
-    });
-  });
-
   const menuBtn = $('#btnMobileMenu') as HTMLElement | null;
   const menuBox = $('#topbarActions') as HTMLElement | null;
   if (menuBtn && menuBox) {
@@ -426,7 +416,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
     menuBox.addEventListener('click', (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest('.lang-menu-wrap') || el?.closest('#btnProjectMenu')) return;
+      if (el?.closest('.lang-menu-wrap, #btnProjectMenu, #topbarNameSlot')) return;
       closeMobileMenu();
     });
     document.addEventListener('click', (e: MouseEvent) => {

@@ -380,6 +380,7 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
       getActiveNodeId: () => 'main',
       switchWorkspace: async () => 'hardware',
       openHardwareCodeTab: () => {},
+      setSection: () => {},
       t: tMock
     });
     expect(host.querySelector('[data-shield-cli-input]')).not.toBeNull();
@@ -461,6 +462,7 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
       getActiveNodeId: () => 'main',
       switchWorkspace: async () => 'hardware',
       openHardwareCodeTab: () => {},
+      setSection: () => {},
       t: tMock
     });
 

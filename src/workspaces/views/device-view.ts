@@ -165,6 +165,12 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     }
   }
 
+  function setViewMode(next: DeviceViewMode): void {
+    viewMode = next;
+    applyViewModeToDom();
+    updateLiveDom();
+  }
+
   function updateLiveDom(): void {
     if (!host || !context) return;
     const { t } = context;
@@ -290,9 +296,8 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
       btn.addEventListener('click', () => {
         const m = btn.dataset.devViewMode;
         if (m === 'monitor' || m === 'split' || m === 'plotter') {
-          viewMode = m;
-          applyViewModeToDom();
-          updateLiveDom();
+          setViewMode(m);
+          context?.setSection(m);
         }
       });
     });
@@ -434,6 +439,10 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
       if (context) {
         this.onProjectChange?.(context.getDerived());
       }
+    },
+    onSectionChange(sectionId: string): void {
+      if (sectionId === viewMode) return;
+      if (sectionId === 'monitor' || sectionId === 'split' || sectionId === 'plotter') setViewMode(sectionId);
     },
     onLocaleChange(): void {
       if (!host || !context) return;

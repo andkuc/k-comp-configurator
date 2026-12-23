@@ -12,6 +12,7 @@ import {
   getActiveWorkspace,
   initWorkspaceShell,
   registerWorkspaceLoader,
+  renderActiveWorkspaceStage,
   renderWorkspaceSwitcher,
   resetWorkspaceShell,
   setActiveWorkspace,
@@ -103,6 +104,90 @@ describe('#54 C3 workspace descriptors', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  describe('when loading a lazy workspace fails', () => {
+    /** Fails until `online`; gives up failing after ten calls, so a load loop ends the test instead of hanging it. */
+    const flakyLoader = () => {
+      const link = { online: false };
+      const load = vi.fn(async (): Promise<WorkspaceModule> => {
+        if (!link.online && load.mock.calls.length <= 10) throw new Error('chunk not found');
+        return fakeModule('shield', 'shield view');
+      });
+      return { link, load };
+    };
+    const retry = (): HTMLElement | null => document.querySelector<HTMLElement>('#workspaceStage [data-ws-retry]');
+    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      initWorkspaceShell();
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('tries once, says so and does not start again by itself', async () => {
+      const { load } = flakyLoader();
+      registerWorkspaceLoader('shield', load);
+      await activateWorkspace('shield');
+      await settle();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(getActiveWorkspace()).toBe('shield');
+      expect(stageText()).toContain('Shield PCB could not be loaded.');
+      expect(retry()).not.toBeNull();
+      // Every project change redraws the stage; that must not count as a new attempt.
+      renderActiveWorkspaceStage();
+      renderActiveWorkspaceStage();
+      await settle();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(stageText()).toContain('Shield PCB could not be loaded.');
+    });
+
+    it('ends the loading card of a start in that workspace the same way (?ws=)', async () => {
+      const { load } = flakyLoader();
+      registerWorkspaceLoader('shield', load);
+      setActiveWorkspace('shield');
+      expect(stageText()).toContain('Loading');
+      await settle();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(retry()).not.toBeNull();
+    });
+
+    it('loads on "Try again" and on a new click on the tab', async () => {
+      for (const again of [() => retry()!.click(), () => document.querySelector<HTMLElement>('[data-ws-id="shield"]')!.click()]) {
+        resetWorkspaceShell();
+        initWorkspaceShell();
+        const { link, load } = flakyLoader();
+        registerWorkspaceLoader('shield', load);
+        await activateWorkspace('shield');
+        again();
+        await settle();
+        expect(load, 'still offline: one more attempt, no loop').toHaveBeenCalledTimes(2);
+        link.online = true;
+        again();
+        await settle();
+        expect(load).toHaveBeenCalledTimes(3);
+        expect(stageText()).toBe('shield view');
+      }
+    });
+
+    it('leaves the other workspaces usable: the previous view is mounted again, Hardware is one click away', async () => {
+      const { load } = flakyLoader();
+      const device = fakeModule('device', 'device view');
+      device.onProjectChange = vi.fn();
+      registerWorkspaceLoader('device', () => device);
+      registerWorkspaceLoader('shield', load);
+      await activateWorkspace('device');
+      await activateWorkspace('shield');
+      expect(device.unmount).toHaveBeenCalledTimes(1);
+      await activateWorkspace('device');
+      expect(stageText()).toBe('device view');
+
+      await activateWorkspace('shield');
+      document.querySelector<HTMLElement>('#workspaceStage [data-ws-back]')!.click();
+      await settle();
+      expect(getActiveWorkspace()).toBe('hardware');
+      expect(document.getElementById('workspaceStage')!.classList.contains('hidden')).toBe(true);
+    });
+  });
+
   it('registers a further workspace by its descriptor row alone', () => {
     const load = vi.fn(() => fakeModule('enclosure' as WorkspaceId, 'enclosure view'));
     let live = false;
@@ -114,7 +199,8 @@ describe('#54 C3 workspace descriptors', () => {
       status: 'active',
       featureKey: 'plotterFft',
       load,
-      isLive: () => live
+      isLive: () => live,
+      mobile: { support: { compact: 'full', medium: 'full' }, sections: [] }
     };
     WORKSPACES.push(row);
     try {

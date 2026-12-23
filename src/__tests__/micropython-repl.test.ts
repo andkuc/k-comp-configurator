@@ -380,6 +380,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
       getActiveNodeId: () => 'node_0',
       switchWorkspace: async (id) => id,
       openHardwareCodeTab: () => {},
+      setSection: () => {},
       t
     });
 
@@ -513,6 +514,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
       getActiveNodeId: () => 'node_0',
       switchWorkspace: async (id) => id,
       openHardwareCodeTab: () => {},
+      setSection: () => {},
       t
     });
     await new Promise((r) => setTimeout(r, 25));

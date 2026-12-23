@@ -282,7 +282,7 @@ Notes:
     - undo/redo;
     - ⋯, which opens a sheet with project, board, preset, language, theme and settings.
 
-    Below 400 px the project name moves into that sheet.
+    Below 560 px the project name moves into the ⋯ menu and the brand badge is hidden (#91, `TOPBAR_NARROW_MAX_PX`): at 400 px about 100 px are free, which the workspace button needs for itself. #92 maps this to `compact`.
   - **Bottom nav:** shows the sections of the active workspace (at most five), rendered by the shell from the workspace's mobile spec. Badges stay.
   - **Sheets:** one dependency-free primitive, a bottom sheet on compact and a side sheet on medium. It serves the ⋯ menu, board and preset selection, help, long-press actions and compact inspectors. Each sheet:
     - has a `max-height` bound to `100dvh` minus safe areas and scrolls internally;
@@ -332,27 +332,32 @@ Notes:
 
 ### 8.4 Workspace mobile contract
 
-Every workspace declares how it behaves on small screens. This extends the self-contained `WorkspaceDescriptor` from #54 C3:
+Every workspace declares how it behaves on small screens. This extends the self-contained `WorkspaceDescriptor` from #54 C3 (implemented in #91):
 
 ```ts
-// src/workspaces/types.ts (proposed)
+// src/workspaces/types.ts
 export type MobileSupport = 'full' | 'viewer' | 'unsupported';
 
 export interface WorkspaceSection {
   id: string;                          // e.g. 'board', 'monitor'
   labelKey: string;                    // i18n key (EN/DE/SQ)
-  icon: string;
-  requires?: readonly CapabilityId[];  // missing → section disabled with a hint
+  icon: string;                        // inner SVG markup, src/workspaces/section-icons.ts
+  requires?: readonly CapabilityId[];  // all needed; one missing → section disabled with a hint
+  indicator?: 'count' | 'warning';     // Hardware's module count and warning dot
 }
 
 export interface WorkspaceMobileSpec {
   support: { compact: MobileSupport; medium: MobileSupport }; // expanded is always 'full'
-  sections: readonly WorkspaceSection[];                       // bottom nav, max. 5
-  requires?: readonly CapabilityId[];                          // missing → workspace shows a hint
+  sections: readonly WorkspaceSection[];                       // bottom nav, max. 5; fewer than 2 → no nav
+  defaultSection?: string;                                     // default: the first one
+  requires?: readonly CapabilityId[];                          // one missing → hint in the banner
   hintKey?: string;                                            // required for 'viewer' / 'unsupported'
 }
-// WorkspaceModule gains: onSectionChange?(id: string), onViewportChange?(vp: ViewportState)
+// WorkspaceModule: onSectionChange?(id: string), onViewportChange?({ compact }: WorkspaceViewport)
+// WorkspaceContext: setSection(id) reports a section the view switched to by itself
 ```
+
+The table is the target. State after #91: Hardware as listed; Device has `monitor · split · plotter` (its three view modes, starting with `split`) until #94 replaces Split with Flash; Shield and Program declare no sections yet (#96, v0.6), so they have no bottom nav; Program is `full` as long as it is only a placeholder card. A section is declared only when tapping it has an effect. No workspace declares `requires` yet.
 
 | Workspace | compact | medium | Sections | Requires |
 | :--- | :--- | :--- | :--- | :--- |
@@ -364,8 +369,8 @@ export interface WorkspaceMobileSpec {
 
 The shell is responsible for four things:
 1. It renders the top-bar workspace button and sheet from `WORKSPACES`, so every workspace stays reachable at every size.
-2. It renders the bottom nav from the active workspace's `sections`, remembers the last section per workspace in `uiSessionStore`, and sets `body[data-ws-section]`. Hardware keeps `data-mobile-view` as an alias until #90.
-3. For `viewer`, it shows a dismissible banner from `hintKey`, such as "View only on small screens, open on a larger screen to edit". It never blocks the workspace.
+2. It renders the bottom nav from the active workspace's `sections`, remembers the last section per workspace in `uiSessionStore`, and sets `body[data-ws-section]`. Hardware keeps `data-mobile-view` for its panel CSS, with `setMobileView()` as the only writer of its section.
+3. For `viewer` and `unsupported`, it shows a dismissible banner from `hintKey`, such as "View only on small screens, open on a larger screen to edit". It never blocks the workspace.
 4. If a requirement is missing, it disables the affected section with a capability hint (§8.6). It never throws.
 
 **Contract test** (`workspace-mobile-contract.test.ts`):
@@ -431,8 +436,12 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - writes screenshots to a gitignored folder plus a JSON report;
   - supports `--strict`.
 
-  It is local and manual at first, and could move into CI once stable. It covers Chromium only.
-- **M-D7 (decided):** the CDP audit comes first. Playwright (`@playwright/test` plus browser downloads) would add WebKit coverage and CI screenshot diffs. It is a new devDependency, is revisited after #91 and needs explicit maintainer approval. WebKit on Linux is still not iOS Safari, so the device checklist (§11) stays necessary either way.
+  It covers Chromium only and is local and manual until #122 moves it into CI.
+- **M-D7 (decided, revisited 2026-12-23 after #91):** the CDP audit stays the only browser tooling, and Playwright is not added.
+  - **Why:** iPhones and iPads hardly occur in class (mostly laptops, some Android), so iOS may stay a known gap (§11).
+  - **Trial, outside the repo:** the same scenarios, probe and rules ran on Playwright's WebKit 27.2 on Windows (EN, dark, the six touch sizes, 73 scenarios). There were no page errors and no violation that Chrome does not have. One extra "unreachable" report was a button whose edge was 1 px below the nav; it is reachable after scrolling. The screenshots showed one weakness the rules do not cover: buttons without a color variant (#123).
+  - **Limits of the trial:** Playwright's WebKit is not iOS Safari. It says nothing about safe areas, the virtual keyboard, focus zoom or long-press, so the device checklist (§11) stays necessary either way.
+  - **CI:** the existing audit runs on every pull request and fails only on new violations (#122, before #92). Screenshots are not compared there, because fonts differ between Linux and Windows.
 
 ### 8.8 Anti-goals
 
@@ -457,7 +466,7 @@ Decided by the maintainer on 2026-12-22. All decisions follow the recommendation
 | `M-D4` | Shield on phones | (a) viewer only; (b) full editing | **(a)**. Medium gets viewer + light edits. | **(b) full editing** on compact and medium, with precision aids (#96) |
 | `M-D5` | Touch drag model | (a) select-then-drag; (b) long-press to drag; (c) immediate drag (today) | **(a)**. That keeps long-press free for the action sheet. | **(a)** |
 | `M-D6` | Long-press action sheet | yes / no | **Yes.** It is the only right-click replacement that also works on iOS. | **Yes** |
-| `M-D7` | Browser test tooling | (a) zero-dependency CDP audit + device checklist; (b) Playwright as a devDependency (WebKit, CI screenshots); (c) manual only | **(a)** now. Revisit (b) after #91, with explicit approval. | **(a)** |
+| `M-D7` | Browser test tooling | (a) zero-dependency CDP audit + device checklist; (b) Playwright as a devDependency (WebKit, CI screenshots); (c) manual only | **(a)** now. Revisit (b) after #91, with explicit approval. | **(a)**; confirmed 2026-12-23 after a WebKit trial (§8.7), audit moves into CI (`#122`) |
 | `M-D8` | CSS organisation | (a) co-locate inside `src/styles/` (optional per-workspace partials); (b) (a) plus cascade layers (`@layer`) right away; (c) CSS imported by lazy workspace modules; (d) keep today's layout | **(a)**. Evaluate `@layer` inside #90; consider (c) later, for lazy workspaces only. | **(a)** |
 | `M-D9` | Android flashing | (a) hidden; (b) visible with an "experimental" badge after per-board verification; (c) on by default | **(b)** | **(b)** |
 | `M-D10` | `interactive-widget=resizes-content` | add / don't add | **Not now.** `visualViewport` handling works in both engines; revisit after device tests. | **Not now** |
@@ -633,7 +642,7 @@ Cross-dependencies:
 - **Files:**
   - `src/workspaces/types.ts`, `registry.ts`, `shell.ts`;
   - `index.html` (the static `#mobileNav` becomes a slot);
-  - `src/ui/patterns/sheet.ts` (new, the bottom-sheet primitive);
+  - `src/ui/layout/sheet.ts` (new, the bottom-sheet primitive; `src/ui/patterns/` holds the lazy-loaded pattern guide);
   - `src/ui/dom-utils.ts`, `src/ui/app-events.ts`, `src/styles/03-mobile.css`;
   - i18n keys for sections and hints.
 - **Change:** a `WorkspaceMobileSpec` on each descriptor (§8.4).
@@ -652,7 +661,7 @@ Cross-dependencies:
 - **Files:**
   - `src/ui/layout/breakpoints.ts` (600, 1024, 500);
   - the responsive blocks in `src/styles/*`;
-  - `src/ui/patterns/sheet.ts` (adds the side sheet);
+  - `src/ui/layout/sheet.ts` (adds the side sheet);
   - the Hardware stage overlays;
   - `src/ui/inspector/onboard-strip.ts` (made collapsible).
 - **Change:**
@@ -823,7 +832,7 @@ Rows for "New Findings & Notes":
 | Device | Status | Checklist rows |
 | :--- | :--- | :--- |
 | Xiaomi Redmi Note 14, Chrome (Android) | Available. Chrome version not checked yet (Web Serial over USB needs ≥ 148, see `chrome://version`). No OTG adapter yet. | **Now:** 2, 5, 11 and 15 (Android parts), 10, 13; 14 approximately via split screen on the phone. **After an OTG adapter and Chrome ≥ 148:** 7, 8, 9, 12. |
-| iPhone / iPad | Not available | 1, 3, 4, 6 and the iOS parts of 2, 5, 11 and 15 stay open. **Known gap:** WebKit behaviour (focus zoom, virtual keyboard, safe areas, long-press) relies on documentation only. |
+| iPhone / iPad | Not available | 1, 3, 4, 6 and the iOS parts of 2, 5, 11 and 15 stay open. **Known gap:** WebKit behaviour (focus zoom, virtual keyboard, safe areas, long-press) relies on documentation only. Layout and controls were checked once on Playwright's WebKit (2026-12-23, §8.7), which is not iOS Safari. |
 | Android tablet | Not available | 14 only approximately (split screen on the phone, audit at 768×1024) |
 
 Notes for the Redmi:

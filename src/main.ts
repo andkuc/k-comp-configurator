@@ -9,6 +9,7 @@ import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicato
 import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
 } from './ui/chrome-prefs';
+import { bindCompactTopbar } from './ui/layout/compact-topbar';
 import { bindMobileViewPolicy } from './ui/layout/mobile-view';
 import { isCompactViewport } from './ui/layout/viewport';
 import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
@@ -45,7 +46,7 @@ import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/c
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
-import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage } from './workspaces';
+import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, renderWorkspaceSwitcher } from './workspaces';
 
 async function openProjectCharterLazy(): Promise<void> {
   const { openProjectCharter } = await import('./ui/charter');
@@ -171,6 +172,9 @@ async function init(): Promise<void> {
     syncCompilerProviderFromSettings();
     initTheme();
     applyI18nToDom();
+    bindCompactTopbar();
+    // Topbar and bottom nav take their final height before the board is fitted into the rest (≤ 960 px).
+    renderWorkspaceSwitcher();
     applyThemeToDom();
     renderLanguageSwitcher($('#langSwitchSlot'), (loc) => {
       showToast(t('toast.langSwitched', { name: loc.nativeName }));
