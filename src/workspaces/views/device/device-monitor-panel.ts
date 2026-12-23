@@ -11,14 +11,12 @@ import {
   type SerialLogEntry
 } from '../../../services';
 import type { DerivedWorkspace } from '../../../store/bus';
-import {
-  triggerDownload,
-  type DeviceViewHostContext,
-  type DeviceViewMode
-} from './shared';
+import type { DeviceLayout } from './device-sections';
+import { createSendBarKeyboard } from './device-send-keyboard';
+import { triggerDownload, type DeviceViewHostContext } from './shared';
 
 export interface DeviceMonitorPanelDeps extends DeviceViewHostContext {
-  getViewMode(): DeviceViewMode;
+  getLayout(): DeviceLayout;
   onResetPlotBounds(): void;
 }
 
@@ -29,6 +27,7 @@ export interface DeviceMonitorPanelController {
   renderQuickSendRow(): void;
   update(snap: DeviceSessionSnapshot, derived: DerivedWorkspace): void;
   bind(host: HTMLElement): void;
+  unmount(): void;
 }
 
 function getQuickParserCommands(): string[] {
@@ -53,6 +52,7 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
   let lastRenderedEntryId = 0;
   let lastRenderedFilter = '';
   let lastRenderedTimestamps = true;
+  const sendBarKeyboard = createSendBarKeyboard({ getScroller: deps.getHost, onLifted: deps.updateLiveDom });
 
   function renderQuickSendRow(): void {
     const host = deps.getHost();
@@ -86,7 +86,6 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
     const { t } = context;
     const board = derived.board;
     const connected = snap.portState === 'monitoring';
-    const viewMode = deps.getViewMode();
 
     const btnPause = host.querySelector<HTMLButtonElement>('#btnDevPause');
     if (btnPause) {
@@ -111,7 +110,7 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
     // Telemetry live channel pills in Monitor-only mode
     const chStrip = host.querySelector<HTMLElement>('#devTelemetryStrip');
     if (chStrip) {
-      if (viewMode === 'monitor' && snap.plotChannels.length && snap.latestSample) {
+      if (deps.getLayout() === 'monitor' && snap.plotChannels.length && snap.latestSample) {
         const latest = snap.latestSample;
         const pills = snap.plotChannels.map((ch) => {
           const val = latest.channels[ch];
@@ -289,6 +288,7 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
       });
     }
 
+    sendBarKeyboard.bind(host.querySelector<HTMLFormElement>('#devSendForm'));
     host.querySelector<HTMLFormElement>('#devSendForm')?.addEventListener('submit', (ev) => {
       ev.preventDefault();
       if (!sendInp || !deviceSession.isConnected()) return;
@@ -310,6 +310,7 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
     },
     renderQuickSendRow,
     update,
-    bind
+    bind,
+    unmount: sendBarKeyboard.unmount
   };
 }

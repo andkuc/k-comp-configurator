@@ -13,12 +13,14 @@ import {
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
+import { getSizeClass, matchesViewport, onViewportChange } from '../../ui/layout/viewport';
 import type { WorkspaceContext, WorkspaceModule } from '../types';
 import { createDevicePlotter, type DevicePlotterController } from './device-plotter';
 import { createDeviceCompilePanel } from './device/device-compile-panel';
 import { createDeviceFlashControls } from './device/device-flash-controls';
 import { createDeviceFlashInfoModal } from './device/device-flash-info-modal';
 import { createDeviceMonitorPanel } from './device/device-monitor-panel';
+import { isDeviceSection, resolveDeviceLayout, sectionForViewMode, type DeviceLayout, type DeviceSection } from './device/device-sections';
 import { createDeviceSelfTestPanel, getCurrentSelfTestSpec } from './device/device-selftest-panel';
 import { buildDeviceShellHtml } from './device/device-shell-template';
 import { createDeviceMicropythonFirmware } from './device/device-micropython-firmware';
@@ -58,8 +60,11 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
   let themeUnsub: (() => void) | null = null;
   let settingsUnsub: (() => void) | null = null;
   let compilerBusUnsub: (() => void) | null = null;
+  let shortUnsub: (() => void) | null = null;
   let plotter: DevicePlotterController | null = null;
-  let viewMode: DeviceViewMode = 'split';
+  /** View switch of the desktop page; below 1024 px the bottom-nav section decides (#94). */
+  let desktopMode: DeviceViewMode = 'split';
+  let section: DeviceSection = 'monitor';
   let rafId = 0;
   let dirty = false;
   let initializedBaudForBoard: string | null = null;
@@ -142,32 +147,41 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
 
   const monitorPanel = createDeviceMonitorPanel({
     ...hostContext,
-    getViewMode: () => viewMode,
+    getLayout: currentLayout,
     onResetPlotBounds: () => {
       plotter?.resetBounds();
     }
   });
 
-  function applyViewModeToDom(): void {
+  function currentLayout(): DeviceLayout {
+    return resolveDeviceLayout({ size: getSizeClass(), short: matchesViewport('short'), section, desktopMode });
+  }
+
+  function applyLayoutToDom(): void {
     if (!host) return;
+    const layout = currentLayout();
+    const shell = host.querySelector<HTMLElement>('.dev-workspace-shell');
+    if (shell) {
+      if (getSizeClass() === 'expanded') delete shell.dataset.devSection;
+      else shell.dataset.devSection = section;
+    }
     const bodyGrid = host.querySelector<HTMLElement>('#devBodyGrid');
     if (bodyGrid) {
-      bodyGrid.classList.remove('mode-monitor', 'mode-split', 'mode-plotter');
-      bodyGrid.classList.add(`mode-${viewMode}`);
+      bodyGrid.classList.remove('mode-monitor', 'mode-split', 'mode-plotter', 'mode-flash');
+      bodyGrid.classList.add(`mode-${layout}`);
     }
     host.querySelectorAll<HTMLButtonElement>('[data-dev-view-mode]').forEach((btn) => {
-      const isAct = btn.dataset.devViewMode === viewMode;
+      const isAct = btn.dataset.devViewMode === desktopMode;
       btn.classList.toggle('active', isAct);
       btn.setAttribute('aria-pressed', String(isAct));
     });
-    if (viewMode !== 'monitor') {
+    if (layout === 'split' || layout === 'plotter') {
       plotter?.render();
     }
   }
 
-  function setViewMode(next: DeviceViewMode): void {
-    viewMode = next;
-    applyViewModeToDom();
+  function refreshLayout(): void {
+    applyLayoutToDom();
     updateLiveDom();
   }
 
@@ -269,7 +283,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
       t,
       snap: deviceSession.getSnapshot(),
       webSerialOk,
-      viewMode,
+      viewMode: desktopMode,
       filterQuery: monitorPanel.getFilterQuery(),
       resetPreference: flashControls.getResetPreference()
     });
@@ -296,8 +310,10 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
       btn.addEventListener('click', () => {
         const m = btn.dataset.devViewMode;
         if (m === 'monitor' || m === 'split' || m === 'plotter') {
-          setViewMode(m);
-          context?.setSection(m);
+          desktopMode = m;
+          section = sectionForViewMode(m);
+          context?.setSection(section);
+          refreshLayout();
         }
       });
     });
@@ -353,7 +369,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     monitorPanel.bind(host);
 
     monitorPanel.resetRenderCursor();
-    applyViewModeToDom();
+    applyLayoutToDom();
     monitorPanel.renderQuickSendRow();
     updateLiveDom();
     if (!opts.skipHealthRefresh) {
@@ -391,6 +407,10 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
       compilerBusUnsub = appBus.on('compiler:changed', () => {
         compilePanel.refreshHealth();
       });
+
+      // The shell reports size classes; `short` can flip within one (split screen).
+      if (shortUnsub) shortUnsub();
+      shortUnsub = onViewportChange('short', refreshLayout);
     },
     unmount(): void {
       if (rafId && typeof cancelAnimationFrame === 'function') {
@@ -414,7 +434,12 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
         compilerBusUnsub();
         compilerBusUnsub = null;
       }
+      if (shortUnsub) {
+        shortUnsub();
+        shortUnsub = null;
+      }
       flashInfoModal.unmount();
+      monitorPanel.unmount();
       if (plotter) {
         plotter.destroy();
         plotter = null;
@@ -441,8 +466,12 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
       }
     },
     onSectionChange(sectionId: string): void {
-      if (sectionId === viewMode) return;
-      if (sectionId === 'monitor' || sectionId === 'split' || sectionId === 'plotter') setViewMode(sectionId);
+      if (sectionId === section || !isDeviceSection(sectionId)) return;
+      section = sectionId;
+      refreshLayout();
+    },
+    onViewportChange(): void {
+      refreshLayout();
     },
     onLocaleChange(): void {
       if (!host || !context) return;

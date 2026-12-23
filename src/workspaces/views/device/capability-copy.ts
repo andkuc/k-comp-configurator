@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Copy for Missing Browser Capabilities (#93): the capability decides, the platform only words it
-import { getPlatformHint, type PlatformHint } from '../../../services';
+import { getPlatformHint, hasCapability, type PlatformHint } from '../../../services';
+import type { BoardFlashProfile } from '../../../types';
 
 /** i18n keys for "this browser cannot do that", one set per platform. */
 export interface MissingCapabilityCopy {
@@ -38,4 +39,23 @@ const COPY: Readonly<Record<PlatformHint, MissingCapabilityCopy>> = {
 
 export function getMissingCapabilityCopy(platform: PlatformHint = getPlatformHint()): MissingCapabilityCopy {
   return COPY[platform];
+}
+
+export interface ExperimentalNoteCopy {
+  readonly badge: string;
+  readonly note: string;
+}
+
+/**
+ * i18n keys for "nobody has flashed this board from an Android device yet" (#94, M-D9), or null. Words only: the
+ * buttons do not ask. A browser without the API gets the texts above instead.
+ */
+export function getExperimentalFlashNote(
+  profile: BoardFlashProfile | undefined,
+  platform: PlatformHint = getPlatformHint()
+): ExperimentalNoteCopy | null {
+  if (platform !== 'android' || !profile || profile.protocol === 'none' || profile.androidVerified) return null;
+  const overUsb = profile.protocol === 'external-programmer';
+  if (overUsb ? !profile.webUsbProgrammer || !hasCapability('usb') : !hasCapability('serial')) return null;
+  return { badge: 'dev.androidBadge', note: overUsb ? 'dev.androidNoteUsb' : 'dev.androidNoteSerial' };
 }

@@ -50,6 +50,34 @@ export function getViewportWidth(): number {
   return typeof window === 'undefined' ? 0 : window.innerWidth;
 }
 
+/** Browser bars and rounding move the visible area by a few pixels; an on-screen keyboard takes far more (px). */
+const MIN_COVERED_PX = 60;
+/** Above this page zoom the visible area is small because of the zoom, not because of a keyboard. */
+const MAX_UNZOOMED_SCALE = 1.02;
+
+/**
+ * How much of the page above `bottom` (client px, e.g. from `getBoundingClientRect()`) the on-screen keyboard covers.
+ * Engines shrink only the visual viewport for it, never the layout. 0 without `visualViewport` and while page-zoomed.
+ */
+export function getCoveredHeightBelow(bottom: number): number {
+  const vv = typeof window === 'undefined' ? null : window.visualViewport;
+  if (!vv || vv.scale > MAX_UNZOOMED_SCALE) return 0;
+  if (window.innerHeight - vv.offsetTop - vv.height < MIN_COVERED_PX) return 0;
+  return Math.max(0, Math.ceil(bottom - (vv.offsetTop + vv.height)));
+}
+
+/** Calls `listener` when the visible part of the page changes: keyboard, page zoom, panning. Returns the unsubscribe function. */
+export function onVisualViewportChange(listener: () => void): () => void {
+  const vv = typeof window === 'undefined' ? null : window.visualViewport;
+  if (!vv) return () => {};
+  vv.addEventListener('resize', listener);
+  vv.addEventListener('scroll', listener);
+  return () => {
+    vv.removeEventListener('resize', listener);
+    vv.removeEventListener('scroll', listener);
+  };
+}
+
 /**
  * Calls `listener` whenever the answer to query `id` flips (matchMedia `change`; without matchMedia a `resize` that
  * crosses the threshold). Returns the unsubscribe function.

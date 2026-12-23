@@ -15,12 +15,12 @@ import {
 import { drawTimeDomain } from './device/plotter/plotter-time-canvas';
 import { drawFftSpectrum } from './device/plotter/plotter-fft-canvas';
 import {
-  bindPlotterPointerEvents,
   mountPlotterDom,
   renderPlotterLegend,
   syncPlotterToolbarControls,
   updatePlotterRateBadge
 } from './device/plotter/plotter-controls';
+import { bindPlotterPointerEvents } from './device/plotter/plotter-gestures';
 
 export {
   PLOT_PALETTE_DARK,

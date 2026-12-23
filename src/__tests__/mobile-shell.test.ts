@@ -193,6 +193,7 @@ describe('#81 / #91 workspace button and sheet', () => {
 
 describe('#91 bottom nav from the declared sections', () => {
   beforeEach(startShell);
+  afterEach(() => vi.unstubAllGlobals());
 
   it('shows the sections of the active workspace and hides where there is nothing to switch', async () => {
     for (const ws of WORKSPACES) {
@@ -205,10 +206,11 @@ describe('#91 bottom nav from the declared sections', () => {
     }
   });
 
-  it('switches the Device view modes, never the workspace, and remembers the section of each workspace', async () => {
+  it('switches the Device sections, never the workspace, and remembers the section of each workspace', async () => {
+    vi.stubGlobal('innerWidth', 390);
     navBtn('code').click();
     await activateWorkspace('device');
-    expect(currentSections(), 'the view mode Device starts with').toEqual(['split']);
+    expect(currentSections(), 'the section Device starts with').toEqual(['monitor']);
     navBtn('plotter').click();
     expect(getActiveWorkspace()).toBe('device');
     expect(document.getElementById('devBodyGrid')?.classList.contains('mode-plotter')).toBe(true);

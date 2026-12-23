@@ -9,6 +9,7 @@ export * from './web-serial-types';
 export * from './web-serial-transport';
 export * from './simulator-transport';
 export * from './device-session';
+export * from './wake-lock';
 export * from './program-ir';
 export * from './flash';
 export * from './selftest-runner';

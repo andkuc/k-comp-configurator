@@ -79,8 +79,17 @@ export const VIEWS = Object.freeze([
     close: '#btnShortcutsHelp', closeWhen: '#btnShortcutsHelp[aria-expanded="true"]', region: { include: ['#shortcutsPopover'] }
   },
   {
-    id: 'device', layouts: ALL, workspace: 'device', ready: '.dev-body-grid', region: MAIN_REGION,
+    id: 'device', layouts: ['expanded'], workspace: 'device', ready: '.dev-body-grid', region: MAIN_REGION,
     canvas: CANVAS, metrics: { stage: '#workspaceStage' }, checkSwitch: true
+  },
+  ...['monitor', 'plotter', 'flash'].map((section) => ({
+    id: `device-${section}`, layouts: MOBILE, workspace: 'device', mobileView: section, ready: '.dev-body-grid', region: MAIN_REGION,
+    canvas: CANVAS, metrics: { stage: '#workspaceStage' }, checkSwitch: true
+  })),
+  {
+    id: 'device-upload', layouts: MOBILE, workspace: 'device', mobileView: 'flash', open: '#btnDevUploadOpts',
+    ready: '#devUploadPanel:not(.hidden)', close: '#btnDevUploadPanelClose', closeWhen: '#devUploadPanel:not(.hidden)',
+    region: MAIN_REGION, canvas: CANVAS, metrics: { stage: '#workspaceStage' }
   },
   {
     id: 'shield', layouts: ALL, workspace: 'shield', ready: '.shield-body', region: MAIN_REGION,

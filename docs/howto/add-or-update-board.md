@@ -31,6 +31,7 @@ src/boards/<boardId>/
    - Code & flash profiles: `defaultCodeProfile` (e.g., `"board-driver-cpp"` or `"generic-scaffold"`), `supportedCodeProfiles`, optional `defaultDriverPackId`, `flashProfile`:
      - Browser serial flashing (`"stk500v1"` / `"esptool"`), OR
      - **External programmer** (`"external-programmer"` with `programmerName`, e.g., `"USBasp (ISP)"`, and `cliHint`, e.g., `"avrdude -c usbasp -p t85 -U flash:w:{file}:i"`) so the Device Workspace cleanly offers **Build & Download** + copyable CLI command.
+     - Optional `androidVerified` (`"YYYY-MM-DD"`): the day somebody uploaded to this board from a real Android device. Without it, Android shows an "Experimental on Android" note; no button depends on it.
    - Optional `compile` block: `core`, `coreVersion`, `packageIndexUrl`, `toolchainGroup`, `fqbn`, `artifactFormat`, `outputFilename`, `flashMax`, `ramMax`, `timeoutMs`, `espSegments?`, `prewarmSketch`.
    - `mechanical` geometry in mm (for Shield PCB v1) and `pins`.
 3. **Optional `presets.json` and `l10n.<lang>.json`:** Add starter presets (`onboardVariants` instead of board-specific flags) and localized DIP/onboard/blocked-pin/preset overrides (`schema: "kcomp-board-l10n/1"`). Missing translations automatically fall back to English in `board.json`.

@@ -334,6 +334,8 @@ export interface BoardFlashProfile {
   bootloaderHexFile?: string;
   /** Optional upstream MicroPython firmware metadata (guided browser install + optional local server cache). */
   micropythonFirmware?: BoardMicroPythonFirmwareSpec;
+  /** Date (YYYY-MM-DD) of a successful upload from a real Android device; without it Android shows an "experimental" note. */
+  androidVerified?: string;
 }
 
 export interface BoardTargetMeta {

@@ -833,7 +833,7 @@ test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at the
   const all = buildScenarioGroups();
   assert.deepEqual(all.map((g) => g.size.id), MATRIX.map((s) => s.id), 'one page load per size');
   const ids = auditIds(all);
-  for (const id of ['600x960/board', '1023x768/menu', '412x915/workspaces', '1024x768/hardware', '1024x768-touch/hardware', '844x390/device', '360x640/info']) assert.ok(ids.includes(id), id);
+  for (const id of ['600x960/board', '1023x768/menu', '412x915/workspaces', '1024x768/hardware', '1024x768-touch/hardware', '844x390/device-flash', '768x1024/device-monitor', '1440x900/device', '360x640/info']) assert.ok(ids.includes(id), id);
   for (const id of ['1024x768/board', '1023x768/hardware', '1024x768/menu', '600x960/workspaces', '1024x768/workspaces']) assert.ok(!ids.includes(id), id);
   assert.equal(new Set(ids).size, ids.length, 'scenario ids are unique');
   assert.deepEqual(MATRIX.filter(isPhone).map((s) => s.id), ['360x640', '390x844', '412x915', '844x390'], 'compact, and short in landscape');
@@ -1235,15 +1235,18 @@ test('mobile-audit: seeded storage keys and view selectors still exist in the ap
   assert.match(seed, /basePreset/);
 
   const html = read('index.html');
-  const sources = [JSON.stringify(VIEWS), read('scripts/mobile-audit/driver.mjs'), read('scripts/mobile-audit/probe.mjs')].join('\n');
-  const ids = [...new Set([...sources.matchAll(/#([A-Za-z][\w-]*)/g)].map((m) => m[1]))];
-  assert.ok(ids.length >= 15, 'expected the shell ids used by the views and the driver');
-  for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html lacks #${id}`);
+  const idsIn = (text) => [...new Set([...text.matchAll(/#([A-Za-z][\w-]*)/g)].map((m) => m[1]))];
+  const shellViews = VIEWS.filter((v) => !v.workspace);
+  const shellIds = idsIn([JSON.stringify(shellViews), read('scripts/mobile-audit/driver.mjs'), read('scripts/mobile-audit/probe.mjs')].join('\n'));
+  assert.ok(shellIds.length >= 15, 'expected the shell ids used by the views and the driver');
+  for (const id of shellIds) assert.ok(html.includes(`id="${id}"`), `index.html lacks #${id}`);
 
   const srcFiles = readdirSync(join(process.cwd(), 'src'), { recursive: true })
     .map(String)
     .filter((f) => /\.(ts|html)$/.test(f) && !f.includes('__tests__') && !f.replaceAll('\\', '/').includes('catalog/packs'));
   const appText = html + srcFiles.map((f) => read(join('src', f))).join('\n');
+  // A workspace view renders its own controls (#94)
+  for (const id of idsIn(JSON.stringify(VIEWS))) assert.ok(appText.includes(`id="${id}"`), `no source renders #${id}`);
   const classes = [...new Set([...JSON.stringify(VIEWS).matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]))];
   for (const cls of classes) assert.ok(new RegExp(`[\\s"'\`.]${cls}[\\s"'\`]`).test(appText), `no source renders .${cls}`);
   assert.match(html, /<option[^>]*>|id="presetSelect"/);

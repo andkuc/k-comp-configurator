@@ -46,6 +46,13 @@ function isFiniteNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
+/** A real calendar day as YYYY-MM-DD. */
+function isIsoDate(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const day = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(v);
+}
+
 function validateMechanicalSpec(rawMech: unknown, pinMap: Record<string, unknown> | null, errors: string[]): void {
   if (!isRecord(rawMech)) {
     errors.push('mechanical: must be an object');
@@ -278,6 +285,9 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
           }
           checkNoForbiddenTerm(raw.flashProfile.fuses.note, 'flashProfile.fuses.note', errors);
         }
+      }
+      if (raw.flashProfile.androidVerified !== undefined && !isIsoDate(raw.flashProfile.androidVerified)) {
+        errors.push('flashProfile.androidVerified: date YYYY-MM-DD required');
       }
       if (raw.flashProfile.bootloaderHexFile !== undefined && !isNonEmptyString(raw.flashProfile.bootloaderHexFile)) {
         errors.push('flashProfile.bootloaderHexFile: non-empty filename required');

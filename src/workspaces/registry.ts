@@ -49,15 +49,15 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     featureKey: 'deviceWorkspace',
     load: () => createDeviceWorkspaceModule(),
     isLive: () => deviceSession.isConnected(),
-    // The view modes of today's page. #94 replaces Split with Flash.
+    // No `requires` on Flash (#94): compiling, the .hex download, the self-test file and flashing into the Demo Stream work
+    // without USB, and the buttons that need it are disabled one by one.
     mobile: {
       support: { compact: 'full', medium: 'full' },
       sections: [
         { id: 'monitor', labelKey: 'dev.viewMonitor', icon: SECTION_ICONS.monitor },
-        { id: 'split', labelKey: 'dev.viewSplit', icon: SECTION_ICONS.split },
-        { id: 'plotter', labelKey: 'dev.viewPlotter', icon: SECTION_ICONS.plotter }
-      ],
-      defaultSection: 'split'
+        { id: 'plotter', labelKey: 'dev.viewPlotter', icon: SECTION_ICONS.plotter },
+        { id: 'flash', labelKey: 'dev.sectionFlash', icon: SECTION_ICONS.flash }
+      ]
     }
   },
   {

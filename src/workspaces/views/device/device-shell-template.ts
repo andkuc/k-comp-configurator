@@ -9,7 +9,7 @@ import {
 } from '../../../services';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
-import { getMissingCapabilityCopy } from './capability-copy';
+import { getExperimentalFlashNote, getMissingCapabilityCopy } from './capability-copy';
 import type { DeviceViewMode } from './shared';
 
 export interface DeviceShellTemplateParams {
@@ -39,6 +39,13 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
            <button type="button" class="btn btn-ghost btn-sm dev-cap-info-btn" data-open-flash-info="1">ⓘ ${escapeHtml(t('dev.flashInfoBtnShort'))}</button>
          </div>`
     : '';
+  const experimental = getExperimentalFlashNote(board.flashProfile);
+  const experimentalHtml = experimental
+    ? `<div id="devAndroidNote" class="dev-capability-banner dev-only-flash" role="note">
+           <strong>${escapeHtml(t(experimental.badge))}</strong>
+           <span>${escapeHtml(t(experimental.note))}</span>
+         </div>`
+    : '';
 
   return `
       <div class="dev-workspace-shell">
@@ -51,7 +58,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
             <span id="devStatusPill" class="dev-status-pill is-idle"></span>
           </div>
 
-          <div class="dev-tb-group dev-tb-fw" role="group" aria-label="${escapeHtml(t('dev.groupFwLabel'))}">
+          <div class="dev-tb-group dev-tb-fw dev-only-flash" role="group" aria-label="${escapeHtml(t('dev.groupFwLabel'))}">
             <button type="button" id="btnDevVerify" class="btn btn-ghost btn-sm hidden" title="${escapeHtml(t('dev.verifyTitle'))}">✓ ${escapeHtml(t('dev.verify'))}</button>
             <button type="button" id="btnDevBuildFlash" class="btn btn-primary btn-sm dev-flash-btn hidden" title="${escapeHtml(t('dev.buildFlashTitle'))}">⚡ ${escapeHtml(t('dev.buildFlash'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span></button>
             <button type="button" id="btnDevReplRun" class="btn btn-primary btn-sm dev-flash-btn hidden" title="${escapeHtml(t('dev.replUploadTitle'))}">▶ ${escapeHtml(t('dev.replUploadBtn'))}</button>
@@ -69,7 +76,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
             </button>
           </div>
 
-          <div class="dev-tb-group dev-tb-view" role="group" aria-label="${escapeHtml(t('dev.groupViewLabel'))}">
+          <div class="dev-tb-group dev-tb-view dev-only-live" role="group" aria-label="${escapeHtml(t('dev.groupViewLabel'))}">
             <div class="dev-view-switch" role="group" aria-label="${escapeHtml(t('dev.viewModeLabel'))}">
               <button type="button" class="dev-vmode-btn ${viewMode === 'monitor' ? 'active' : ''}" data-dev-view-mode="monitor" aria-pressed="${String(viewMode === 'monitor')}">${escapeHtml(t('dev.viewMonitor'))}</button>
               <button type="button" class="dev-vmode-btn ${viewMode === 'split' ? 'active' : ''}" data-dev-view-mode="split" aria-pressed="${String(viewMode === 'split')}">${escapeHtml(t('dev.viewSplit'))}</button>
@@ -81,6 +88,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
         </div>
 
         ${browserGateHtml}
+        ${experimentalHtml}
         <div id="devErrorBanner" class="dev-error-banner hidden" role="alert"></div>
 
         <div id="devCompilerUrlBanner" class="dev-compiler-url-banner hidden" role="region" aria-label="${escapeHtml(t('compiler.urlConfirmTitle'))}">
@@ -95,7 +103,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           </div>
         </div>
 
-        <div id="devUploadPanel" class="dev-upload-panel hidden" role="region" aria-label="${escapeHtml(t('dev.uploadPanelTitle'))}">
+        <div id="devUploadPanel" class="dev-upload-panel dev-only-flash hidden" role="region" aria-label="${escapeHtml(t('dev.uploadPanelTitle'))}">
           <div class="dev-up-head">
             <div class="dev-up-head-left">
               <strong class="dev-up-title">⚙ ${escapeHtml(t('dev.uploadPanelTitle'))}</strong>
@@ -166,7 +174,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           </div>
         </div>
 
-        <div id="devExtProgBanner" class="dev-compiler-url-banner hidden" role="region" aria-label="External Programmer">
+        <div id="devExtProgBanner" class="dev-compiler-url-banner dev-only-flash hidden" role="region" aria-label="External Programmer">
           <div class="dev-compiler-url-txt">
             <strong id="devExtProgTitle"></strong>
             <code id="devExtProgCli"></code>
@@ -179,7 +187,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           </div>
         </div>
 
-        <div id="devMpFwBanner" class="dev-compiler-url-banner hidden" role="region" aria-label="MicroPython Firmware">
+        <div id="devMpFwBanner" class="dev-compiler-url-banner dev-only-flash hidden" role="region" aria-label="MicroPython Firmware">
           <div class="dev-compiler-url-txt">
             <strong id="devMpFwTitle"></strong>
             <span id="devMpFwMsg"></span>
@@ -202,7 +210,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           <button type="button" id="btnDevFlashCancel" class="btn btn-ghost btn-sm">✕ ${escapeHtml(t('dev.flashCancel'))}</button>
         </div>
 
-        <div id="devCompilePanel" class="dev-compile-panel hidden" role="status" aria-live="polite">
+        <div id="devCompilePanel" class="dev-compile-panel dev-only-flash hidden" role="status" aria-live="polite">
           <div class="dev-compile-head">
             <span id="devCompileStatus" class="dev-compile-status"></span>
             <div id="devCompileMem" class="dev-compile-mem hidden"></div>
@@ -214,7 +222,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
           <div id="devCompileDiags" class="dev-compile-diags hidden"></div>
         </div>
 
-        <div id="devSelfTestPanel" class="dev-selftest-panel hidden" role="region" aria-label="${escapeHtml(t('dev.selfTestTitle'))}">
+        <div id="devSelfTestPanel" class="dev-selftest-panel dev-only-flash hidden" role="region" aria-label="${escapeHtml(t('dev.selfTestTitle'))}">
           <div class="dev-st-head">
             <div class="dev-st-head-left">
               <strong class="dev-st-title">🧪 ${escapeHtml(t('dev.selfTestTitle'))}</strong>
@@ -258,7 +266,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
             <div id="devQuickSendRow" class="dev-quick-send-row hidden"></div>
 
             <form id="devSendForm" class="dev-send-bar" autocomplete="off">
-              <input type="text" id="devSendInput" class="dev-send-input" placeholder="${escapeHtml(t('dev.sendPlaceholder'))}" aria-label="${escapeHtml(t('dev.sendPlaceholder'))}" />
+              <input type="text" id="devSendInput" class="dev-send-input" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${escapeHtml(t('dev.sendPlaceholder'))}" aria-label="${escapeHtml(t('dev.sendPlaceholder'))}" />
               <select id="devLineEndingSelect" class="dev-select" aria-label="${escapeHtml(t('dev.lineEndingLabel'))}">
                 <option value="lf" ${snap.lineEnding === 'lf' ? 'selected' : ''}>LF (\n)</option>
                 <option value="crlf" ${snap.lineEnding === 'crlf' ? 'selected' : ''}>CRLF (\r\n)</option>

@@ -483,6 +483,11 @@
         "cliHint": { "type": "string" },
         "guideHint": { "type": "string" },
         "webUsbProgrammer": { "enum": ["usbasp"] },
+        "androidVerified": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date of a successful upload from a real Android device. Without it the Device workspace shows an \"experimental\" note on Android; it never disables anything."
+        },
         "fuses": {
           "type": "object",
           "additionalProperties": false,

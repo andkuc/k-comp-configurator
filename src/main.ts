@@ -46,6 +46,7 @@ import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/c
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
 import { registerWebGlProbe } from './ui/webgl-probe';
+import { bindDeviceWakeLock } from './ui/wake-lock-binding';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
 import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, renderWorkspaceSwitcher } from './workspaces';
 
@@ -245,6 +246,7 @@ async function init(): Promise<void> {
     applyThemeToDom();
     applyFeatureSettingsToDom();
     initWorkspaceShell();
+    bindDeviceWakeLock();
     recomputeAndRender();
   notifyHardwareCircuitLocaleChange();
 

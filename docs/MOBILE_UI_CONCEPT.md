@@ -305,7 +305,7 @@ Notes:
   - long-press after 500 ms within 8 px slop;
   - double-tap to fit.
 
-  `touch-action: none` applies to canvases only; panels keep native scrolling.
+  `touch-action: none` applies to canvases only; panels keep native scrolling. The plotter is the exception with `pan-y` (#94): it has nothing to pan or pinch, measuring is horizontal, and with `none` a page that is longer than a phone could not be scrolled with a finger on the plot.
 - **Replacing hover (`hover: none`):** information must never be hover-only.
   - Tap-to-inspect: the first tap selects the element and shows a pinned info chip or the inspector sheet. A tap elsewhere closes it.
   - Code ↔ hardware highlighting follows the selection.
@@ -355,12 +355,12 @@ export interface WorkspaceMobileSpec {
 // WorkspaceContext: setSection(id) reports a section the view switched to by itself
 ```
 
-The table is the target. State after #91: Hardware as listed; Device has `monitor · split · plotter` (its three view modes, starting with `split`) until #94 replaces Split with Flash; Shield and Program declare no sections yet (#96, v0.6), so they have no bottom nav; Program is `full` as long as it is only a placeholder card. A section is declared only when tapping it has an effect. No workspace declares `requires` yet.
+The table is the target. State after #94: Hardware and Device as listed; Shield and Program declare no sections yet (#96, v0.6), so they have no bottom nav; Program is `full` as long as it is only a placeholder card. A section is declared only when tapping it has an effect. No workspace declares `requires` yet. Device › Flash has none on purpose: an upload into the Demo Stream, the server build, the .hex download and the texts that explain what is missing work without `serial` and `usb`, and every button there checks its own needs.
 
 | Workspace | compact | medium | Sections | Requires |
 | :--- | :--- | :--- | :--- | :--- |
 | hardware | full | full | board · parts · wiring · code | — |
-| device | full | full | monitor · plotter · flash (flash needs `serial` or `usb`) | — (Demo Stream works everywhere) |
+| device | full | full | monitor (on `medium` with the plotter below it, unless `short`) · plotter · flash | — (Demo Stream works everywhere) |
 | shield | full (M-D4) | full | board · 3d (`webgl2`) · phases · coach | — |
 | program (v0.6) | viewer | full | code · api | — |
 | enclosure (#80) | viewer | viewer (full after M1) | model (`webgl2`) · print · dfm | `wasm`, `worker` |
@@ -404,13 +404,13 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - No serial, iOS hint: "Not available on iPhone or iPad (Apple WebKit restriction). Use Demo Stream, or a computer or Android device with Chrome."
   - No serial, Android hint: "Needs Chrome 148 or newer. In-app browsers are not supported; open the page in Chrome."
   - No serial on a desktop: today's text.
-  - Android with serial: an "Experimental on Android" badge until the board is verified (M-D9).
+  - Android with serial: an "Experimental on Android" badge until the board is verified (M-D9). Since #94 the board says so itself: `flashProfile.androidVerified` in `board.json` holds the date of the successful test (§11, rows 7 to 9). The badge also needs the API the upload uses (`usb` for a USBasp board, else `serial`), and it disables nothing.
 - **Flash info modal:** add an Android row (Web Serial 148+, WebUSB yes, WebHID no) and an iPhone / iPad row. Without WebHID, K-Comp V2 needs a manual RESET, because the MCP2221 does not wire DTR/RTS to the reset; boards that reset over DTR/RTS (ESP32-S3) are not affected.
 - **Share links:**
   - If a link cannot be decoded, show a toast with the reason (truncated link, or a browser that is too old) instead of only a `console.warn`.
   - Share through `navigator.share` when it is present and no mouse or pen is attached, otherwise the clipboard. Chrome and Edge on Windows have a share sheet too, and copying has to stay the desktop behaviour (§8.8).
 - **Saving:** keep picker → download fallback. After a cancelled picker, a toast offers "Download instead" where no mouse or pen is attached (#93). It does no harm if the device test (§11, row 10) shows that the picker works.
-- **Wake lock:** hold it while flashing or monitoring; release it on disconnect and on `visibilitychange`.
+- **Wake lock** (done in #94): held while flashing and while monitoring over USB, not while only the Demo Stream runs, and never on a desktop (≥ 1024 px with a mouse or pen). The browser drops it when the page is hidden; it is requested again when the page is back. A refusal (battery saver) is ignored.
 - **3D:** if WebGL2 is missing or the context is lost, show the 2D view and a hint. A missing WebGL2 is handled; the lost context is open and noted in #96.
 - **Enclosure:** run single-threaded WASM in a worker, which needs no COOP/COEP.
 
@@ -719,7 +719,7 @@ Cross-dependencies:
 - **Change:**
   - Sections Monitor, Plotter and Flash, with panes that scroll safely.
   - The send bar follows `visualViewport`.
-  - The plotter gets `touch-action: none` and touch measuring through the gesture helper.
+  - The plotter gets `touch-action` and touch measuring through the gesture helper.
   - A wake lock is held while flashing or monitoring.
   - Android flashing gets an "experimental" badge until it is verified per board (M-D9).
 - **Acceptance:**
@@ -727,6 +727,13 @@ Cross-dependencies:
   - on a real Android phone, monitor and plotter work with K-Comp V2 and ESP32-S3;
   - the send bar stays visible with the keyboard open.
 - **Tests:** section and viewport unit tests; the wake-lock lifecycle with a fake `navigator.wakeLock`; plotter gesture tests.
+- **Result (2026-12-23):** as planned, except:
+  - On `medium`, Monitor shows the plotter below it unless the window is `short`. Flash shows the log below its tools, because build and upload messages end up there. The connection group and the banners stay in every section.
+  - Flash has no `requires` (§8.4), and the plotter has `touch-action: pan-y` (§8.3).
+  - Touch in the plotter: a drag measures, a tap clears the measurement or pins the value cursor, a second finger or a page scroll gives the previous measurement back. The mouse behaves as before.
+  - The send bar gets a bottom margin of the covered height. The log gives up the room down to 96 px, then the page scrolls. The telemetry strip hides meanwhile: its pills wrap as the values change and would move the bar under the finger. Send keeps the keyboard open.
+  - **Simulated only:** Chrome with touch emulation at 360×640, 390×844, 844×390 and 768×1024, a mocked `visualViewport` as the keyboard, an Android user agent, uploads into the Demo Stream.
+  - **Open:** the acceptance point on a real Android phone (§11, rows 2, 7 to 9, 12 and 16). All boards show the badge until then.
 
 #### `#95` F5 · Hardware touch interaction model · `P1`
 - **Fixes:** MF-11, MF-24, MF-25, the help content in MF-19.
@@ -835,22 +842,23 @@ Rows for "New Findings & Notes":
 | 4 | iPhone / iPad | Long-press a module card, a wire, a catalog item | No text-selection callout; the action sheet opens (after #95) |
 | 5 | iPhone / iPad + Android | Pinch on the Hardware canvas and on Shield 2D | The canvas zooms, the page does not |
 | 6 | iPad (Safari), portrait, landscape and Split View | Size-class changes; Magic Keyboard shortcuts; trackpad hover | Clean switching, shortcuts work |
-| 7 | Android phone (Chrome ≥ 148) + USB-C OTG | K-Comp V2 (MCP2221 `0x04D8:0x00DD`): open the port, monitor, plotter, Build & Flash (STK500, DTR reset via `setSignals`; the WebHID reset is unavailable, so the chain falls back) | Works, or fails with a clear message |
-| 8 | Android (Chrome ≥ 148) | ESP32-S3 DevKitC-1: native USB `0x303A` (re-enumeration), CP2102N `0x10C4:0xEA60`, CH343 `0x1A86:0x55D3` | The port can be selected; log the flashing result |
-| 9 | Android (Chrome) | USBasp via WebUSB (TinyArcBuddy profile) | The device can be selected; log the flashing result |
+| 7 | Android phone (Chrome ≥ 148) + USB-C OTG | K-Comp V2 (MCP2221 `0x04D8:0x00DD`): open the port, monitor, plotter, Build & Flash (STK500; press RESET on the board when asked, there is no WebHID reset) | Works, or fails with a clear message. After a successful upload, set `flashProfile.androidVerified` (rows 7 to 9) |
+| 8 | Android (Chrome ≥ 148) | ESP32-S3 DevKitC-1: native USB `0x303A` (re-enumeration), CP2102N `0x10C4:0xEA60`, CH343 `0x1A86:0x55D3` | The port can be selected; log the flashing result per USB chip here. The date in `board.json` covers the whole board |
+| 9 | Android (Chrome) | USBasp via WebUSB (TinyArcBuddy profile) | The device can be selected; log the flashing result. The date belongs into the TinyArcBuddy repository, `board.json` is synced from there |
 | 10 | Android (Chrome) | Save a project (picker: create a new file, cancel); load a project | The file is saved; after a cancel, "Download instead" is offered (since #93) |
 | 11 | Android + iPhone | Open a share link from a messenger, in the in-app browser and in Chrome/Safari | The project loads, or a toast says why not (since #93) |
-| 12 | Android | A long flashing or monitoring session (after #94) | The screen stays on |
+| 12 | Android | A monitoring session over USB that is longer than the screen timeout, then the Demo Stream; switch to another app and back (since #94) | The screen stays on over USB, also after coming back; it turns off with the Demo Stream only |
 | 13 | All | Print the lab sheet | Readable output |
 | 14 | Android tablet | Rotate, and resize split screen across 600 and 1024 px | Layout and canvas refit |
 | 15 | iPhone + Android phone | Shield editing at 360–430 px (after #96): select a part, move it with the nudge pad, change properties in the sheet, run DRC | Every tool is reachable; positioning to the grid works without a mouse |
+| 16 | Android phone + iPhone | Device plotter with the Demo Stream (since #94): drag sideways, swipe up and down on the plot, tap, put down a second finger | Measures; scrolls the page; pins and removes the value cursor; the previous measurement comes back |
 
 ### 11.1 Available test devices (2026-12-22)
 
 | Device | Status | Checklist rows |
 | :--- | :--- | :--- |
-| Xiaomi Redmi Note 14, Chrome (Android) | Available. Chrome version not checked yet (Web Serial over USB needs ≥ 148, see `chrome://version`). No OTG adapter yet. | **Now:** 2, 5, 11 and 15 (Android parts), 10, 13; 14 approximately via split screen on the phone. **After an OTG adapter and Chrome ≥ 148:** 7, 8, 9, 12. |
-| iPhone / iPad | Not available | 1, 3, 4, 6 and the iOS parts of 2, 5, 11 and 15 stay open. **Known gap:** WebKit behaviour (focus zoom, virtual keyboard, safe areas, long-press) relies on documentation only. Layout and controls were checked once on Playwright's WebKit (2026-12-23, §8.7), which is not iOS Safari. |
+| Xiaomi Redmi Note 14, Chrome (Android) | Available. Chrome version not checked yet (Web Serial over USB needs ≥ 148, see `chrome://version`). No OTG adapter yet. | **Now:** 2, 5, 11, 15 and 16 (Android parts), 10, 13; 14 approximately via split screen on the phone. **After an OTG adapter and Chrome ≥ 148:** 7, 8, 9, 12. |
+| iPhone / iPad | Not available | 1, 3, 4, 6 and the iOS parts of 2, 5, 11, 15 and 16 stay open. **Known gap:** WebKit behaviour (focus zoom, virtual keyboard, safe areas, long-press) relies on documentation only. Layout and controls were checked once on Playwright's WebKit (2026-12-23, §8.7), which is not iOS Safari. |
 | Android tablet | Not available | 14 only approximately (split screen on the phone, audit at 768×1024) |
 
 Notes for the Redmi:

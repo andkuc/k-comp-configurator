@@ -609,6 +609,8 @@ html[data-theme="light"] .dev-telemetry-strip {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  /* Measuring is horizontal (plotter-gestures.ts); a vertical swipe scrolls the page */
+  touch-action: pan-y;
 }
 .dev-plotter-empty {
   position: absolute;
@@ -1662,6 +1664,45 @@ html[data-theme="light"] .dev-ar-badge.is-warn {
   border-color: #f59e0b;
   color: #92400e;
 }
+
+/* #94: below the desktop width the bottom nav picks a section (Monitor, Plotter, Flash) and the page shows only what
+   belongs to it. device-view.ts sets data-dev-section there and removes it from 1024 px on. The connection group and
+   the banners stay in every section, so a running upload or an error is never out of sight. */
+@media (max-width: 1023px) {
+  .dev-workspace-shell:not([data-dev-section="flash"]) .dev-only-flash,
+  .dev-workspace-shell[data-dev-section="flash"] .dev-only-live,
+  .dev-workspace-shell .dev-view-switch {
+    display: none;
+  }
+  /* Flash: the tools, then the log with its filter and export, because build and upload messages end up there */
+  .dev-body-grid.mode-flash {
+    grid-template-columns: 1fr;
+  }
+  .dev-body-grid.mode-flash .dev-plotter-card,
+  .dev-body-grid.mode-flash .dev-send-bar,
+  .dev-body-grid.mode-flash .dev-quick-send-row {
+    display: none;
+  }
+  /* The footer hint explains the plotter */
+  .dev-body-grid.mode-monitor ~ .dev-monitor-foot .dev-next-hint,
+  .dev-body-grid.mode-flash ~ .dev-monitor-foot .dev-next-hint {
+    display: none;
+  }
+  /* Room for a few lines above an open keyboard: past this the page scrolls instead (device-send-keyboard.ts) */
+  .dev-log-wrap {
+    min-height: 96px;
+  }
+  /* Its pills wrap to one or two rows as the values change, which would move the bar under the finger */
+  .dev-monitor-card.is-typing .dev-telemetry-strip {
+    display: none;
+  }
+  /* "Press RESET now … 8 s left" must not end in an ellipsis: without WebHID (Android) the K-Comp V2 needs it */
+  .dev-flash-msg {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+}
+
 /* #87: touch sizes for the Device controls (rules: see the block at the end of 01). It takes over the interim #85 rules
    (<= 1020 px then), now at every width. */
 @media (pointer: coarse) {

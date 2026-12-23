@@ -61,12 +61,12 @@ describe('#91 workspace mobile contract', () => {
     expect(contractErrors('x', { support: full, sections: [], requires: ['teleport' as never] })).toEqual(['x: unknown capability teleport']);
   });
 
-  it('declares sections only where a tap has an effect: Hardware panels and the Device view modes', () => {
+  it('declares sections only where a tap has an effect: Hardware panels and the Device sections', () => {
     const declared = Object.fromEntries(WORKSPACES.map((w) => [w.id, w.mobile.sections.map((s) => s.id)]));
     expect(declared).toEqual({
       hardware: ['board', 'parts', 'wiring', 'code'],
       program: [],
-      device: ['monitor', 'split', 'plotter'],
+      device: ['monitor', 'plotter', 'flash'],
       shield: []
     });
   });

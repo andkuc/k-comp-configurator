@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Plotter Subbar DOM Template, Toolbar Sync, Rate Badge, Clickable Channel Legend & Pointer Interaction
+// Plotter Subbar DOM Template, Toolbar Sync, Rate Badge, & Clickable Channel Legend
 import { escapeHtml, isLightTheme } from '../../../../core/state';
 import { settingsStore } from '../../../../store/settings';
 import { estimateSampleRate, type SerialPlotSample } from '../../../../services';
 import {
-  PLOT_CANVAS_PAD,
   formatAxisTick,
   getPlotChannelColor,
   resolveActiveFftChannel,
@@ -197,66 +196,5 @@ export function renderPlotterLegend(
         callbacks.onToggleChannel(ch);
       }
     });
-  });
-}
-
-export function bindPlotterPointerEvents(
-  canvas: HTMLCanvasElement | null,
-  state: PlotterRuntimeState,
-  onRedraw: () => void
-): void {
-  if (!canvas) return;
-
-  // Interactive hover + 2-point click-and-drag measurement cursor in Time mode
-  canvas.addEventListener('pointerdown', (ev: PointerEvent) => {
-    if (state.analysisMode !== 'time' || ev.button !== 0) return;
-    const rect = canvas.getBoundingClientRect();
-    const plotW = Math.max(10, rect.width - PLOT_CANVAS_PAD.left - PLOT_CANVAS_PAD.right);
-    const localX = ev.clientX - rect.left;
-    if (localX < PLOT_CANVAS_PAD.left || localX > PLOT_CANVAS_PAD.left + plotW) return;
-
-    state.draggingMeasure = true;
-    state.dragStartX = localX;
-    const ratio = Math.max(0, Math.min(1, (localX - PLOT_CANVAS_PAD.left) / plotW));
-    state.activeMeasure = { x1Ratio: ratio, x2Ratio: ratio };
-    canvas.setPointerCapture?.(ev.pointerId);
-    onRedraw();
-  });
-
-  canvas.addEventListener('pointermove', (ev: PointerEvent) => {
-    const rect = canvas.getBoundingClientRect();
-    const localX = ev.clientX - rect.left;
-    state.hoverLocalX = localX;
-
-    if (state.draggingMeasure && state.analysisMode === 'time') {
-      const plotW = Math.max(10, rect.width - PLOT_CANVAS_PAD.left - PLOT_CANVAS_PAD.right);
-      const r1 = Math.max(0, Math.min(1, (state.dragStartX - PLOT_CANVAS_PAD.left) / plotW));
-      const r2 = Math.max(0, Math.min(1, (localX - PLOT_CANVAS_PAD.left) / plotW));
-      state.activeMeasure = { x1Ratio: r1, x2Ratio: r2 };
-    }
-    onRedraw();
-  });
-
-  const finishMeasureDrag = (ev: PointerEvent): void => {
-    if (!state.draggingMeasure) return;
-    state.draggingMeasure = false;
-    try { canvas.releasePointerCapture?.(ev.pointerId); } catch (_) {}
-    const rect = canvas.getBoundingClientRect();
-    const localX = ev.clientX - rect.left;
-    if (Math.abs(localX - state.dragStartX) < 6) {
-      // Single click without drag clears pinned measurement cleanly
-      state.activeMeasure = null;
-    }
-    onRedraw();
-  };
-
-  canvas.addEventListener('pointerup', finishMeasureDrag);
-  canvas.addEventListener('pointercancel', finishMeasureDrag);
-
-  canvas.addEventListener('pointerleave', () => {
-    if (!state.draggingMeasure && state.hoverLocalX !== null) {
-      state.hoverLocalX = null;
-      onRedraw();
-    }
   });
 }

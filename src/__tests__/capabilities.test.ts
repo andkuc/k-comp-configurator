@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BOARDS, validateBoardJson } from '../boards';
 import de from '../i18n/de';
 import en from '../i18n/en';
 import sq from '../i18n/sq';
@@ -25,7 +26,7 @@ import { CAPABILITY_IDS, type CapabilityId } from '../types';
 import { registerWebGlProbe } from '../ui/webgl-probe';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { lacksRequirement } from '../workspaces/requirements';
-import { getMissingCapabilityCopy } from '../workspaces/views/device/capability-copy';
+import { getExperimentalFlashNote, getMissingCapabilityCopy } from '../workspaces/views/device/capability-copy';
 import { resetArchEnv } from './helpers/test-env';
 
 const fn = (): void => {};
@@ -166,7 +167,7 @@ describe('#93 Device workspace without USB access', () => {
     for (const [key, value] of Object.entries(props)) Object.defineProperty(nav, key, { configurable: true, value });
   };
   const stage = (): HTMLElement => document.getElementById('workspaceStage')!;
-  const banner = (): string => stage().querySelector('.dev-capability-banner')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const banner = (): string => stage().querySelector('.dev-capability-banner:not(#devAndroidNote)')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const openDevice = (): void => {
     resetArchEnv('kcomp-v2');
     initWorkspaceShell();
@@ -218,6 +219,51 @@ describe('#93 Device workspace without USB access', () => {
     expect(banner()).toBe('');
     expect(stage().querySelector<HTMLButtonElement>('#btnDevConnect')!.disabled).toBe(false);
     expect(stage().querySelector('#devAutoResetInfo')!.textContent).toBe(en.strings['dev.autoResetInfoNoWebHidAndroid']);
+  });
+
+  it('#94: marks boards nobody has flashed from Android yet, for the API the upload really needs, and nowhere else', () => {
+    const [serial, usbasp] = ['kcomp-v2', 'tinyarcbuddy'].map((id) => ({ ...BOARDS[id].flashProfile!, androidVerified: undefined }));
+    expect(getExperimentalFlashNote(serial, 'android'), 'without Web Serial the banner explains it').toBeNull();
+    define({ serial: FULL.navigator.serial });
+    expect(getExperimentalFlashNote(serial, 'android')?.note).toBe('dev.androidNoteSerial');
+    expect(getExperimentalFlashNote(usbasp, 'android')).toBeNull();
+    define({ usb: FULL.navigator.usb });
+    expect(getExperimentalFlashNote(usbasp, 'android')?.note).toBe('dev.androidNoteUsb');
+    expect(getExperimentalFlashNote({ ...serial, androidVerified: '2027-01-15' }, 'android')).toBeNull();
+    expect(getExperimentalFlashNote({ ...serial, protocol: 'none' }, 'android')).toBeNull();
+    expect([getExperimentalFlashNote(serial, 'other'), getExperimentalFlashNote(serial, 'ios'), getExperimentalFlashNote(undefined, 'android')]).toEqual([null, null, null]);
+    for (const key of ['dev.androidBadge', 'dev.androidNoteSerial', 'dev.androidNoteUsb']) {
+      for (const [lang, dict] of Object.entries({ en, de, sq })) expect(dict.strings[key], `${lang} ${key}`).toBeTruthy();
+    }
+  });
+
+  it('#94: a board names the day of its Android test, checked by the board validator', () => {
+    const errors = (androidVerified: unknown): readonly string[] => {
+      const board = structuredClone(BOARDS['kcomp-v2']);
+      return validateBoardJson({ ...board, flashProfile: { ...board.flashProfile, androidVerified } }).errors;
+    };
+    expect(errors('2027-01-15')).toEqual([]);
+    for (const wrong of [true, '', '15.01.2027', '2027-02-30', '2027-1-5']) {
+      expect(errors(wrong), String(wrong)).toEqual(['flashProfile.androidVerified: date YYYY-MM-DD required']);
+    }
+  });
+
+  it('#94: the Android note changes no control', () => {
+    const controls = (): string[] => Array.from(stage().querySelectorAll<HTMLButtonElement>('.dev-toolbar button, .dev-toolbar select, #devUploadPanel button'))
+      .map((el) => `${el.id} ${el.disabled} ${el.classList.contains('hidden')}`);
+    define({ serial: FULL.navigator.serial });
+    openDevice();
+    expect(stage().querySelector('#devAndroidNote')).toBeNull();
+    const desktop = controls();
+    resetWorkspaceShell();
+    document.body.innerHTML = '';
+    define(UA.androidChrome);
+    openDevice();
+    const note = stage().querySelector<HTMLElement>('#devAndroidNote')!;
+    expect(note.textContent).toContain(en.strings['dev.androidBadge']);
+    expect(note.textContent).toContain('Chrome 148');
+    expect(note.classList.contains('dev-only-flash'), 'below 1024 px only in the Flash section').toBe(true);
+    expect(controls()).toEqual(desktop);
   });
 
   it('desktop without Web Serial keeps its text', () => {
