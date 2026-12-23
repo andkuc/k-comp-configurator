@@ -323,6 +323,12 @@ Notes:
   - Pin hit areas overlap when the board is small, so a tap counts for the nearest pin within 12 px. With less than 1 px of difference the one drawn on top wins.
   - Hit areas are re-rendered when a zoom ends and when the viewport class changes.
 - **Touch drag model (M-D5):** a one-finger drag on a card pans unless the card is selected; a selected card moves. That prevents accidental moves and keeps one-finger panning. It holds for everything that can be dragged on the canvas: cards, wire ends and segments, optional-pin pads, circuit parts and their wires. A second finger or a `pointercancel` ends every drag and restores the state from before it, for the mouse too.
+- **Shield canvas (#96):** the same rules, with these additions for a precise editor:
+  - Tools that set a point (route, via, draw, measure, place) aim instead of panning: a crosshair 56 px above the finger shows the point, lifting sets it. A tap sets the point directly, on a pad within 12 px. The view then moves with two fingers; a second finger sets nothing and keeps the draft.
+  - The group tool draws its box with the finger, and a tap adds or removes an item.
+  - A selected part, graphic or group gets a grip beside it, so the finger does not cover it, and a nudge pad: one grid step (the first one goes to the next grid line), 5 grid steps or 0.1 mm. A tap or a held arrow is one undo step.
+  - A context bar at the lower edge holds what the mouse does by right-click, double-click or key: finish, undo the last point, via, knee, rotate, more actions.
+  - From 1024 px on, bar, grip and pad show only after a finger touched the canvas.
 - **Action parity:** every right-click or key action gets a visible touch path:
   - an action sheet (rotate, delete, info or properties), opened by a long-press or a second tap. It is a bottom sheet below 600 px and a side sheet above. "Duplicate" is not in it: there is no such action with the mouse either;
   - a rotate button in the placement hint bar;
@@ -363,13 +369,13 @@ export interface WorkspaceMobileSpec {
 // WorkspaceContext: setSection(id) reports a section the view switched to by itself
 ```
 
-The table is the target. State after #94: Hardware and Device as listed; Shield and Program declare no sections yet (#96, v0.6), so they have no bottom nav; Program is `full` as long as it is only a placeholder card. A section is declared only when tapping it has an effect. No workspace declares `requires` yet. Device › Flash has none on purpose: an upload into the Demo Stream, the server build, the .hex download and the texts that explain what is missing work without `serial` and `usb`, and every button there checks its own needs.
+The table is the target. State after #96: Hardware, Device and Shield as listed; Program declares no sections yet (v0.6), so it has no bottom nav; it is `full` as long as it is only a placeholder card. A section is declared only when tapping it has an effect. No workspace declares `requires` for itself, only the 3D section of Shield does. Device › Flash has none on purpose: an upload into the Demo Stream, the server build, the .hex download and the texts that explain what is missing work without `serial` and `usb`, and every button there checks its own needs.
 
 | Workspace | compact | medium | Sections | Requires |
 | :--- | :--- | :--- | :--- | :--- |
 | hardware | full | full | board · parts · wiring · code | — |
 | device | full | full | monitor (on `medium` with the plotter below it, unless `short`) · plotter · flash | — (Demo Stream works everywhere) |
-| shield | full (M-D4) | full | board · 3d (`webgl2`) · phases · coach | — |
+| shield | full (M-D4) | full | board · 3d (`webgl2`) · phases · check (on `medium` the last two open beside the canvas) | — |
 | program (v0.6) | viewer | full | code · api | — |
 | enclosure (#80) | viewer | viewer (full after M1) | model (`webgl2`) · print · dfm | `wasm`, `worker` |
 
@@ -419,7 +425,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - Share through `navigator.share` when it is present and no mouse or pen is attached, otherwise the clipboard. Chrome and Edge on Windows have a share sheet too, and copying has to stay the desktop behaviour (§8.8).
 - **Saving:** keep picker → download fallback. After a cancelled picker, a toast offers "Download instead" where no mouse or pen is attached (#93). It does no harm if the device test (§11, row 10) shows that the picker works.
 - **Wake lock** (done in #94): held while flashing and while monitoring over USB, not while only the Demo Stream runs, and never on a desktop (≥ 1024 px with a mouse or pen). The browser drops it when the page is hidden; it is requested again when the page is back. A refusal (battery saver) is ignored.
-- **3D:** if WebGL2 is missing or the context is lost, show the 2D view and a hint. A missing WebGL2 is handled; the lost context is open and noted in #96.
+- **3D:** if WebGL2 is missing, the 3D section is disabled with a hint; from 1024 px on, the 2.5D stack-up shows instead of the 3D view. If the context is lost while the view is open, the 2D view comes back with a toast, and 3D can be opened again (#96).
 - **Enclosure:** run single-threaded WASM in a worker, which needs no COOP/COEP.
 
 ### 8.7 Safeguards
@@ -442,7 +448,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - writes screenshots to a gitignored folder plus a JSON report;
   - supports `--strict`.
 
-  It covers Chromium only. Since #122 it also runs in CI (see M-D7 below). Since #95 a view can tap with a real touch event: `placing`, `actions` and `pin-info` check the hint bar, the action sheet and the pinned info at the touch sizes. Drags, pinches and long-presses are not part of it; the gesture suites cover them.
+  It covers Chromium only. Since #122 it also runs in CI (see M-D7 below). Since #95 a view can tap with a real touch event: `placing`, `actions` and `pin-info` check the hint bar, the action sheet and the pinned info at the touch sizes. Since #96 `shield-selected` places a part with a finger and checks the context bar and the nudge pad. Drags, pinches and long-presses are not part of it; the gesture suites cover them.
 - **M-D7 (decided, revisited 2026-12-23 after #91):** the CDP audit stays the only browser tooling, and Playwright is not added.
   - **Why:** iPhones and iPads hardly occur in class (mostly laptops, some Android), so iOS may stay a known gap (§11).
   - **Trial, outside the repo:** the same scenarios, probe and rules ran on Playwright's WebKit 27.2 on Windows (EN, dark, the six touch sizes, 73 scenarios). There were no page errors and no violation that Chrome does not have. One extra "unreachable" report was a button whose edge was 1 px below the nav; it is reachable after scrolling. The screenshots showed one weakness the rules do not cover: buttons without a color variant (#123).
@@ -796,6 +802,17 @@ Cross-dependencies:
   - a pinch zooms the canvas, never the page (`visualViewport.scale` stays 1);
   - desktop is unchanged.
 - **Tests:** interaction unit tests with synthetic pointers (pan, pinch, select-then-drag, nudge); `shield-cli-v3` stays green.
+- **Result (2026-12-23):** as planned, with these decisions and differences:
+  - The mouse keeps its immediate drag. Only `pointercancel` is new for it: it restores instead of committing.
+  - Tools that set a point aim with one finger instead of panning (§8.3).
+  - "Phases, coach and DRC" became two sections, Phases and Check. Opening Check does not change the phase; a tap on an issue moves the canvas there and, on a phone, switches to Board.
+  - Properties, tool options, parts, grid and view (layers, solder side, 2.5D stack-up, command line) are sheets that show the desktop panels again, so both layouts have the same controls.
+  - "Desktop unchanged" holds from 1024 px on. Between 861 and 1023 px the columns gave way to the tablet layout, with a mouse too, as in Hardware since #92.
+  - The command line starts closed below 1024 px, also in the Professional preset.
+  - The bar above the canvas has its own ↶ ↷ for the Shield history; the topbar buttons act on the project (#130).
+  - Canvas share of the window: 360×640 from 155 to 423 px in height; 844×390 from below the fold to 293 px.
+  - **Simulated only:** touch events sent through the DevTools protocol to desktop Chrome at 360×640, 390×844, 844×390, 768×1024 and 1024×768, a context lost through `WEBGL_lose_context`, plus the jsdom suites.
+  - **Open:** a real phone (§11, row 15 and the Shield part of row 5). The command line above the on-screen keyboard belongs to #97.
 
 #### `#97` F7 · Accessibility, safe areas and virtual keyboard · `P2`
 - **Fixes:** MF-18 (refit), MF-20, MF-21, MF-22.
@@ -869,7 +886,7 @@ Rows for "New Findings & Notes":
 | 12 | Android | A monitoring session over USB that is longer than the screen timeout, then the Demo Stream; switch to another app and back (since #94) | The screen stays on over USB, also after coming back; it turns off with the Demo Stream only |
 | 13 | All | Print the lab sheet | Readable output |
 | 14 | Android tablet | Rotate, and resize split screen across 600 and 1024 px | Layout and canvas refit |
-| 15 | iPhone + Android phone | Shield editing at 360–430 px (after #96): select a part, move it with the nudge pad, change properties in the sheet, run DRC | Every tool is reachable; positioning to the grid works without a mouse |
+| 15 | iPhone + Android phone | Shield editing at 360–430 px (since #96): select a part, move it with the nudge pad and the grip, change properties in the sheet, route a trace with the crosshair, hold a part, put down a second finger while dragging, open Check; open 3D and switch to another app and back | Every tool is reachable; positioning to the grid works without a mouse; the hold opens one action sheet, no browser menu on top; the drag stops and the part goes back; 3D is still there, or the 2D view with a hint |
 | 16 | Android phone + iPhone | Device plotter with the Demo Stream (since #94): drag sideways, swipe up and down on the plot, tap, put down a second finger | Measures; scrolls the page; pins and removes the value cursor; the previous measurement comes back |
 | 17 | Android phone + iPhone | Hardware canvas (since #95): tap a card, a pin and a wire, tap again; hold a card, a circuit part and a circuit wire; swipe over an unselected card; drag a selected one and put down a second finger; turn a new part with ↻ in the hint bar | The first tap selects and shows the info; the second tap or the hold opens one action sheet, no browser menu on top; the swipe pans; the drag stops and the card goes back; the part turns before it is placed |
 

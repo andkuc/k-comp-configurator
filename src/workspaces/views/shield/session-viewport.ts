@@ -60,10 +60,10 @@ export function computeFitViewport(
   doc: ShieldDocument,
   canvasWidthCss: number,
   canvasHeightCss: number,
-  mirrorAxisXUm: number | null = null
+  mirrorAxisXUm: number | null = null,
+  padPx = 44
 ): ShieldViewport | null {
   if (!board.mechanical) return null;
-  const padPx = 44;
   const ob = getOutlineBoundsUm(doc.outline.polygon);
   const minX = Math.min(0, ob.minX);
   const minY = Math.min(0, ob.minY);
@@ -114,6 +114,20 @@ export function worldRectToScreenPx(
 export function centerViewportOn(vp: ShieldViewport, xUm: number, yUm: number, canvasWidthCss: number, canvasHeightCss: number): void {
   vp.panXUm = viewXUm(vp, xUm) - (canvasWidthCss / 2 / vp.pxPerMm) * 1000;
   vp.panYUm = yUm - (canvasHeightCss / 2 / vp.pxPerMm) * 1000;
+}
+
+/** Zooms in on a world-space box (#96): centred, with room around it. Never further out than now, unless the box needs it. */
+export function zoomViewportToRect(
+  vp: ShieldViewport,
+  box: { minX: number; minY: number; maxX: number; maxY: number },
+  canvasWidthCss: number,
+  canvasHeightCss: number
+): void {
+  const wMm = Math.max(1, (box.maxX - box.minX) / 1000);
+  const hMm = Math.max(1, (box.maxY - box.minY) / 1000);
+  const fit = Math.min(canvasWidthCss / wMm, canvasHeightCss / hMm);
+  vp.pxPerMm = Math.max(1.2, Math.min(28, fit * 0.8, Math.max(vp.pxPerMm, fit * 0.4)));
+  centerViewportOn(vp, (box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, canvasWidthCss, canvasHeightCss);
 }
 
 /** Zooms by `factor` while the world point under the canvas position (cssX, cssY) stays put. */

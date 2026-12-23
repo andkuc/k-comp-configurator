@@ -31,6 +31,14 @@ export interface ShieldOptionsBarHandlers {
 const ROUTE_WIDTH_PRESETS_MM: ReadonlyArray<number> = [0.25, 0.4, 0.6, 0.8, 1.2];
 const ROUTE_WIDTH_PRESETS_MIL: ReadonlyArray<number> = [10, 16, 24, 32, 48];
 
+const KNEE_LABELS: Readonly<Record<Exclude<KneeMode, 'free'>, string>> = {
+  'hv-first': '45° H/V', 'diag-first': '45° Diag', 'ortho-hv': '90° H/V', 'ortho-vh': '90° V/H'
+};
+
+export function kneeModeLabel(mode: KneeMode, t: WorkspaceContext['t']): string {
+  return mode === 'free' ? t('shield.kneeFree') : KNEE_LABELS[mode];
+}
+
 function fmtInput(val: number, decimals: number): string {
   return Number(val.toFixed(decimals)).toString();
 }
@@ -73,13 +81,7 @@ export function renderShieldOptionsBarHtml(
       })
     ].join('');
     const customWVal = store.routeWidthUm !== null ? umToUnit(store.routeWidthUm, unit) : umToUnit(doc.rules.defaultTraceWidthUm, unit);
-    const kneeOpts: Array<{ id: KneeMode; label: string }> = [
-      { id: 'hv-first', label: '45° H/V' },
-      { id: 'diag-first', label: '45° Diag' },
-      { id: 'ortho-hv', label: '90° H/V' },
-      { id: 'ortho-vh', label: '90° V/H' },
-      { id: 'free', label: t('shield.kneeFree') }
-    ];
+    const kneeOpts: readonly KneeMode[] = ['hv-first', 'diag-first', 'ortho-hv', 'ortho-vh', 'free'];
     controlsHtml = `
       <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${escapeHtml(t('shield.toggleLayer'))}">${escapeHtml(layerLabel)}</button>
       <label class="shield-opt-group">
@@ -92,7 +94,7 @@ export function renderShieldOptionsBarHtml(
           : ''
       }
       <select class="shield-select shield-opt-select" data-opt-knee-select aria-label="Knee Mode">
-        ${kneeOpts.map((k) => `<option value="${k.id}" ${store.kneeMode === k.id ? 'selected' : ''}>${escapeHtml(k.label)}</option>`).join('')}
+        ${kneeOpts.map((k) => `<option value="${k}" ${store.kneeMode === k ? 'selected' : ''}>${escapeHtml(kneeModeLabel(k, t))}</option>`).join('')}
       </select>
       <span class="shield-tb-sep"></span>
       <button type="button" class="btn btn-xs" data-act="astar" title="${escapeHtml(t('shield.astarHint'))}">✨ ${escapeHtml(t('shield.astarBtn'))}</button>

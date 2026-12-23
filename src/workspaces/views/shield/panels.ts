@@ -205,30 +205,47 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
     </div>`;
 }
 
-export function renderShieldInspectorHtml(
-  store: ShieldSessionStore,
-  t: WorkspaceContext['t'],
-  derived: DerivedWorkspace,
-  caps: ShieldSkillCapabilities
-): string {
+/** Properties of the selected part or graphic, empty without one. */
+export function renderShieldSelectionCardHtml(store: ShieldSessionStore, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): string {
+  return renderSelectedPartCardHtml(store, t) || renderSelectedGraphicCardHtml(store, caps, t);
+}
+
+function renderAssemblyHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
   const asm = store.assembly;
   const collisions = asm?.collisions || [];
-  const net = derived.netlist;
-  const signals = net.shieldSignals || [];
-  const selectedHtml = renderSelectedPartCardHtml(store, t) || renderSelectedGraphicCardHtml(store, caps, t);
-
   const collisionHtml =
     collisions.length === 0
       ? `<div class="shield-check-ok">✓ ${escapeHtml(t('shield.noCollisions'))}</div>`
       : collisions.map((c) => `<div class="shield-check-err">⚠ ${escapeHtml(c.message)}</div>`).join('');
 
-  const assemblyHtml = `
+  return `
     <div class="shield-section">
       <h4>${escapeHtml(t('shield.assemblyTitle'))}</h4>
       <div class="shield-kv"><span>${escapeHtml(t('shield.stackHeight'))}</span><strong>${asm ? `${(asm.stackHeightUm / 1000).toFixed(1)} mm` : '—'}</strong></div>
       <div class="shield-kv"><span>${escapeHtml(t('shield.enclosureHints'))}</span><strong>${asm ? asm.enclosureFeatures.length : 0}×</strong></div>
       ${collisionHtml}
     </div>`;
+}
+
+const inspectorHtml = (body: string, t: WorkspaceContext['t']): string => `
+    <div class="shield-panel-head"><strong>${escapeHtml(t('shield.inspectorTitle'))}</strong></div>
+    <div class="shield-inspector-body">${body}</div>`;
+
+/** Section "Check" below the desktop width (#96): the coach at any time, without changing the phase. */
+export function renderShieldCheckHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+  return inspectorHtml(renderPreflightCoachHtml(store, t) + renderAssemblyHtml(store, t), t);
+}
+
+export function renderShieldInspectorHtml(
+  store: ShieldSessionStore,
+  t: WorkspaceContext['t'],
+  derived: DerivedWorkspace,
+  caps: ShieldSkillCapabilities
+): string {
+  const net = derived.netlist;
+  const signals = net.shieldSignals || [];
+  const selectedHtml = renderShieldSelectionCardHtml(store, caps, t);
+  const assemblyHtml = renderAssemblyHtml(store, t);
 
   let phaseBody = '';
   if (store.phase === 'place') {
@@ -279,9 +296,7 @@ export function renderShieldInspectorHtml(
       ${selectedHtml}`;
   }
 
-  return `
-    <div class="shield-panel-head"><strong>${escapeHtml(t('shield.inspectorTitle'))}</strong></div>
-    <div class="shield-inspector-body">${phaseBody}</div>`;
+  return inspectorHtml(phaseBody, t);
 }
 
 export function renderUnsupportedShieldHtml(derived: DerivedWorkspace, t: WorkspaceContext['t']): string {

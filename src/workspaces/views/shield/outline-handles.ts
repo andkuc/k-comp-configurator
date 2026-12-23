@@ -27,18 +27,20 @@ export function getOutlineHandleCursor(handle: OutlineResizeHandle | null, mirro
 
 /**
  * Hit-tests the 4 corners and 4 edges of the Shield's editable outer rectangle in CSS canvas pixels.
+ * The tolerances (px) fit a mouse; the touch host brings wider ones (#96).
  */
 export function hitTestOutlineHandle(
   store: ShieldSessionStore,
   cssX: number,
-  cssY: number
+  cssY: number,
+  cornerTol = 11,
+  edgeTol = 8
 ): OutlineResizeHandle | null {
   if (!store.doc || !isOutlineResizeEnabled(store)) return null;
   const r = getEditableBaseRectUm(store.doc.outline);
   const tl = store.worldToScreenPx(r.minX, r.minY);
   const br = store.worldToScreenPx(r.maxX, r.maxY);
 
-  const cornerTol = 11;
   const corners: ReadonlyArray<{ id: OutlineResizeHandle; x: number; y: number }> = [
     { id: 'nw', x: tl.x, y: tl.y },
     { id: 'ne', x: br.x, y: tl.y },
@@ -50,7 +52,6 @@ export function hitTestOutlineHandle(
   }
 
   // Corners keep their world meaning; only the screen spans are normalized (x is reversed when mirrored, #73)
-  const edgeTol = 8;
   const inX = cssX >= Math.min(tl.x, br.x) - edgeTol && cssX <= Math.max(tl.x, br.x) + edgeTol;
   const inY = cssY >= Math.min(tl.y, br.y) - edgeTol && cssY <= Math.max(tl.y, br.y) + edgeTol;
   if (inX && Math.abs(cssY - tl.y) <= edgeTol) return 'n';

@@ -55,6 +55,11 @@ export class ShieldCommandStack {
     return this.undoList.length > 0;
   }
 
+  /** The command `undo()` would take back. */
+  peekUndo(): ShieldCommand | null {
+    return this.undoList[this.undoList.length - 1] ?? null;
+  }
+
   canRedo(): boolean {
     return this.redoList.length > 0;
   }

@@ -19,22 +19,21 @@ import { runShieldExportAction, type ShieldExportAction } from './export-panel';
 import { bindShieldGridDialogEvents, renderShieldGridDialogHtml } from './grid-dialog';
 import { createShieldInteractionController } from './interaction';
 import { bindShieldLayerPopoverEvents, renderShieldLayerPopoverHtml } from './layer-popover';
-import { bindShieldOptionsBarEvents, renderShieldOptionsBarHtml } from './options-bar';
+import { bindShieldOptionsBarEvents, renderShieldOptionsBarHtml, type ShieldOptionsBarHandlers } from './options-bar';
 import {
   bindShieldPanelEvents,
+  renderShieldCheckHtml,
   renderShieldInspectorHtml,
   renderShieldPaletteHtml,
-  renderUnsupportedShieldHtml
+  renderUnsupportedShieldHtml,
+  type ShieldPanelEventHandlers
 } from './panels';
 import { ShieldSessionStore } from './session-store';
 import { getShieldSkillCapabilities, meetsShieldSkill, type ShieldSkillCapabilities } from './skill-capabilities';
 import { renderShieldStackupView } from './stackup-view';
 import { getShieldToolDef, renderShieldToolRailHtml } from './tool-registry';
-import {
-  renderCanvasHudHtml,
-  renderShieldHeaderHtml,
-  renderShieldStatusBarHtml
-} from './toolbar-template';
+import { countBomParts, renderCanvasHudHtml, renderShieldHeaderHtml, renderShieldStatusBarHtml } from './toolbar-template';
+import { createShieldTouchUi } from './touch-ui';
 import { createShield3DHost } from './viewer3d-host';
 
 export function createShieldWorkspaceModule(): WorkspaceModule {
@@ -45,7 +44,18 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   let slot3d: HTMLElement | null = null;
   let resizeObs: ResizeObserver | null = null;
 
-  const getCaps = (): ShieldSkillCapabilities => getShieldSkillCapabilities(settingsStore.getBasePreset());
+  const getCaps = (): ShieldSkillCapabilities => {
+    const caps = getShieldSkillCapabilities(settingsStore.getBasePreset());
+    return mobile.active ? { ...caps, commandLineDefaultOpen: false } : caps;
+  };
+  const fitCanvas = (): void => {
+    if (mobile.active) mobile.fit();
+    else if (canvas) store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520);
+  };
+  const panTo = (xUm: number, yUm: number): void => {
+    mobile.revealCanvas();
+    if (canvas) store.panToWorldUm(xUm, yUm, canvas.clientWidth || 800, canvas.clientHeight || 520);
+  };
   // Solder-side view (#73): view-only mirror, session state only (never in the project or share links)
   const toggleViewFromBelow = (): void => {
     if (!canvas) return;
@@ -55,9 +65,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   };
 
   const cliHost = createShieldCliHost(store, getCaps, {
-    fitCanvas: () => { if (canvas) store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520); },
+    fitCanvas,
     zoomBy: (f) => { if (canvas) store.zoomBy(f, canvas.clientWidth || 800, canvas.clientHeight || 520); },
-    panTo: (xUm, yUm) => { if (canvas) store.panToWorldUm(xUm, yUm, canvas.clientWidth || 800, canvas.clientHeight || 520); }
+    panTo
   });
   const cliBar = createShieldCommandBarController(store, cliHost, {
     onRefresh: (kind) => {
@@ -70,16 +80,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       drawCanvas();
     }
   });
-
-  const countBomParts = (): number =>
-    (store.doc?.parts || []).filter(
-      (p) =>
-        p.role !== 'base-header' &&
-        p.role !== 'mounting-hole' &&
-        p.role !== 'standoff' &&
-        p.role !== 'jumper' &&
-        p.role !== 'testpoint'
-    ).length;
 
   const viewer3dHost = createShield3DHost(store, {
     getSlot: () => slot3d,
@@ -94,6 +94,11 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
   const drawCanvas = (): void => {
     if (!store.doc || !canvas) return;
+    renderView(canvas);
+    touchUi.syncOverlay();
+  };
+
+  const renderView = (canvas: HTMLCanvasElement): void => {
     const is3d = store.viewMode === '3d';
     canvas.classList.toggle('hidden', is3d);
     if (slot3d) slot3d.classList.toggle('hidden', !is3d);
@@ -161,7 +166,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     const cliSlot = host.querySelector<HTMLElement>('[data-shield-cli-slot]');
     const stSlot = host.querySelector<HTMLElement>('[data-shield-status-slot]');
     const cliOpen = cliBar.isOpen(caps);
-    host.querySelector<HTMLElement>('.shield-canvas-wrap')?.classList.toggle('has-cli-open', cliOpen);
+    const wrap = host.querySelector<HTMLElement>('.shield-canvas-wrap');
+    wrap?.classList.toggle('has-cli-open', cliOpen);
+    if (wrap) wrap.dataset.shieldView = store.viewMode;
 
     if (hdrSlot) {
       hdrSlot.innerHTML = renderShieldHeaderHtml(store, derived, context.t);
@@ -169,36 +176,28 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     }
     if (optSlot) {
       optSlot.innerHTML = renderShieldOptionsBarHtml(store, derived, caps, context.t);
-      bindShieldOptionsBarEvents(optSlot, store, {
-        onChanged: () => refreshPanels(derived),
-        onHeaderRefresh: () => {
-          refreshChrome(derived);
-          drawCanvas();
-        },
-        onFitCanvas: () => {
-          if (canvas) store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520);
-        },
-        onExport: (act) => {
-          if (context) void runShieldExportAction(act, store, context.t);
-        }
-      }, context.t);
+      bindShieldOptionsBarEvents(optSlot, store, optionsHandlers(derived), context.t);
     }
     if (railSlot) {
+      const railLeft = railSlot.firstElementChild?.scrollLeft ?? 0;
       railSlot.innerHTML = renderShieldToolRailHtml({
         activeTool: store.toolMode,
         phase: store.phase,
-        bomOpen: store.bomPanelOpen,
-        bomCount: countBomParts(),
+        bomOpen: store.bomPanelOpen && !mobile.active, // a sheet there
+        bomCount: countBomParts(store.doc),
         caps,
         t: context.t
       });
       bindShieldRailEvents(railSlot, derived, chromeHost);
+      if (railLeft) railSlot.firstElementChild!.scrollLeft = railLeft;
     }
     if (hudSlot) {
       hudSlot.innerHTML = renderCanvasHudHtml(store, context.t);
       bindShieldHudEvents(hudSlot, derived, chromeHost);
     }
-    if (popSlot) {
+    if (popSlot && mobile.active) {
+      popSlot.innerHTML = ''; // grid and layers are sheets there
+    } else if (popSlot) {
       popSlot.innerHTML =
         renderShieldGridDialogHtml(store, caps, context.t) +
         renderShieldLayerPopoverHtml(store, caps, context.t);
@@ -222,6 +221,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     }
     syncBomLayout();
     syncStatusBar();
+    mobile.sync();
   };
 
   const refreshPanels = (derivedOverride?: DerivedWorkspace): void => {
@@ -231,7 +231,11 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     const palEl = host.querySelector<HTMLElement>('.shield-palette');
     const insEl = host.querySelector<HTMLElement>('.shield-inspector');
     if (palEl) palEl.innerHTML = renderShieldPaletteHtml(store, context.t);
-    if (insEl) insEl.innerHTML = renderShieldInspectorHtml(store, context.t, derived, caps);
+    if (insEl) {
+      insEl.innerHTML = mobile.active && mobile.section === 'check'
+        ? renderShieldCheckHtml(store, context.t)
+        : renderShieldInspectorHtml(store, context.t, derived, caps);
+    }
     refreshChrome(derived);
     bindPanelEvents(derived);
     drawCanvas();
@@ -250,6 +254,10 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     toggleViewFromBelow: () => toggleViewFromBelow(),
     returnToHardware: () => {
       void context?.switchWorkspace('hardware');
+    },
+    openPartsSheet: () => {
+      if (mobile.active) mobile.openSheet('parts');
+      return mobile.active;
     }
   };
 
@@ -265,19 +273,53 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       const def = getShieldToolDef(id);
       return def.available && meetsShieldSkill(getCaps().level, def.minSkill);
     },
-    focusMetaInput: () => {
-      const inp = host?.querySelector<HTMLInputElement>('[data-opt-meta-input]');
-      if (inp) {
-        inp.focus();
-        inp.select();
-      }
-    },
+    focusMetaInput: () => touchUi.focusMetaInput(),
     focusCommandLine: () => cliBar.focus(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps()),
     captureCommandLineKey: (ch) => cliBar.captureKey(host?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, getCaps(), ch),
     toggleViewFromBelow: () => toggleViewFromBelow(),
     getCursorEl: () => host?.querySelector<HTMLElement>('[data-shield-cursor]') || null,
     getTooltipEl: () => host?.querySelector<HTMLElement>('[data-shield-tooltip]') || null
   });
+
+  const optionsHandlers = (derived: DerivedWorkspace): ShieldOptionsBarHandlers => ({
+    onChanged: () => refreshPanels(derived),
+    onHeaderRefresh: () => {
+      refreshChrome(derived);
+      drawCanvas();
+    },
+    onFitCanvas: fitCanvas,
+    onExport: (act) => {
+      if (context) void runShieldExportAction(act, store, context.t);
+    }
+  });
+  const panelHandlers = (derived: DerivedWorkspace): ShieldPanelEventHandlers => ({
+    onRefresh: () => refreshPanels(derived),
+    onCloseBom: () => {
+      store.bomPanelOpen = false;
+      refreshChrome(derived);
+      drawCanvas();
+    },
+    onPanTo: panTo,
+    onExport: (act) => {
+      if (!context) return;
+      void runShieldExportAction(act, store, context.t).then(() => {
+        if (act === 'qr') refreshPanels(context?.getDerived() || derived);
+      });
+    },
+    onReturnHardware: () => {
+      void context?.switchWorkspace('hardware');
+    }
+  });
+
+  const touchUi = createShieldTouchUi({
+    chrome: chromeHost,
+    interaction,
+    getContext: () => context,
+    getCanvas: () => canvas,
+    optionsHandlers,
+    panelHandlers
+  });
+  const { mobile } = touchUi;
 
   function renderUnsupported(derived: DerivedWorkspace): void {
     if (!host || !context) return;
@@ -305,6 +347,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
           <div data-shield-header-slot></div>
           <div data-shield-options-slot></div>
         </div>
+        <div class="shield-mobile-slot" data-shield-mobile-slot></div>
         <div class="shield-body ${store.bomPanelOpen ? '' : 'is-bom-collapsed'}">
           <div class="shield-rail-slot" data-shield-rail-slot></div>
           <aside class="shield-palette ${store.bomPanelOpen ? '' : 'hidden'}">${renderShieldPaletteHtml(store, t)}</aside>
@@ -315,6 +358,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
             <div class="shield-popover-anchor" data-shield-popover-slot></div>
             <div data-shield-cli-slot></div>
             <div data-shield-status-slot></div>
+            <div class="shield-touch-slot" data-shield-touch-slot></div>
           </div>
           <aside class="shield-inspector">${renderShieldInspectorHtml(store, t, derived, caps)}</aside>
         </div>
@@ -324,42 +368,27 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     slot3d = host.querySelector<HTMLElement>('[data-shield-3d-slot]');
     refreshChrome(derived);
     bindPanelEvents(derived);
-    if (canvas) interaction.bindCanvas(canvas);
-
-    if (fitAfter && canvas) {
-      store.fitToCanvas(canvas.clientWidth || 800, canvas.clientHeight || 520);
+    if (canvas) {
+      touchUi.bindCanvas(canvas);
+      interaction.bindCanvas(canvas);
     }
+
+    if (fitAfter) fitCanvas();
     drawCanvas();
 
     if (resizeObs) resizeObs.disconnect();
     if (canvas && typeof ResizeObserver !== 'undefined') {
-      resizeObs = new ResizeObserver(() => drawCanvas());
+      resizeObs = new ResizeObserver(() => {
+        mobile.onCanvasResize();
+        drawCanvas();
+      });
       resizeObs.observe(canvas);
     }
   }
 
   function bindPanelEvents(derived: DerivedWorkspace): void {
     if (!host) return;
-    bindShieldPanelEvents(host, store, {
-      onRefresh: () => refreshPanels(derived),
-      onCloseBom: () => {
-        store.bomPanelOpen = false;
-        refreshChrome(derived);
-        drawCanvas();
-      },
-      onPanTo: (xUm, yUm) => {
-        if (canvas) store.panToWorldUm(xUm, yUm, canvas.clientWidth || 800, canvas.clientHeight || 520);
-      },
-      onExport: (act) => {
-        if (!context) return;
-        void runShieldExportAction(act, store, context.t).then(() => {
-          if (act === 'qr') refreshPanels(context?.getDerived() || derived);
-        });
-      },
-      onReturnHardware: () => {
-        void context?.switchWorkspace('hardware');
-      }
-    });
+    bindShieldPanelEvents(host, store, panelHandlers(derived));
   }
 
   return {
@@ -370,16 +399,21 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       window.addEventListener('keydown', interaction.onKeyDown);
       window.addEventListener('keyup', interaction.onKeyUp);
       window.addEventListener('blur', interaction.onWindowBlur);
+      window.addEventListener('blur', touchUi.reset);
       renderFull(ctx.getDerived(), true);
     },
     unmount(): void {
       window.removeEventListener('keydown', interaction.onKeyDown);
       window.removeEventListener('keyup', interaction.onKeyUp);
       window.removeEventListener('blur', interaction.onWindowBlur);
+      window.removeEventListener('blur', touchUi.reset);
       if (resizeObs) {
         resizeObs.disconnect();
         resizeObs = null;
       }
+      touchUi.reset();
+      mobile.closeSheet();
+      mobile.reset();
       interaction.resetTransient();
       cliBar.reset();
       viewer3dHost.dispose();
@@ -404,6 +438,8 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     },
     onLocaleChange(): void {
       if (context) renderFull(context.getDerived(), false);
-    }
+    },
+    onSectionChange: (id) => mobile.onSectionChange(id),
+    onViewportChange: () => mobile.onViewportChange()
   };
 }

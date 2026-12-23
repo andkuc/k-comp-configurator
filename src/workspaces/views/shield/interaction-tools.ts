@@ -12,6 +12,12 @@ export interface ShieldV1bTransientState {
   rulerDrag: { x1Um: IntUm; y1Um: IntUm; x2Um: IntUm; y2Um: IntUm } | null;
 }
 
+/** What the tools read from a press: click count and Shift (a PointerEvent fits, the touch host makes its own). */
+export interface ShieldToolPress {
+  readonly detail: number;
+  readonly shiftKey: boolean;
+}
+
 export interface ShieldV1bToolCallbacks {
   drawCanvas: () => void;
   refreshPanels: () => void;
@@ -39,7 +45,7 @@ function snapToPadOrGrid(store: ShieldSessionStore, xUm: IntUm, yUm: IntUm): { x
 export function handleV1bToolPointerDown(
   store: ShieldSessionStore,
   world: { xUm: IntUm; yUm: IntUm },
-  ev: PointerEvent,
+  ev: ShieldToolPress,
   st: ShieldV1bTransientState,
   cb: ShieldV1bToolCallbacks
 ): boolean {
@@ -169,6 +175,13 @@ export function finishV1bToolDrag(
     return true;
   }
   return false;
+}
+
+/** `pointercancel` or a second finger (#96): the group stays put, box and ruler vanish. Returns whether a drag was running. */
+export function cancelV1bToolDrag(st: ShieldV1bTransientState): boolean {
+  const active = Boolean(st.groupDrag || st.groupBox || st.rulerDrag);
+  resetV1bTransientState(st);
+  return active;
 }
 
 export function handleV1bToolShortcut(

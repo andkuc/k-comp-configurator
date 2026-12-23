@@ -26,6 +26,10 @@ import { state } from '../../../core/state';
 
 export type ShieldRipupMode = 'segment' | 'path' | 'net' | 'pour';
 
+export type ShieldCopperHit =
+  | { kind: 'via'; via: ShieldDocument['vias'][number] }
+  | { kind: 'trace'; trace: ShieldDocument['traces'][number] };
+
 export interface ShieldToolActionHost {
   doc: ShieldDocument | null;
   cachedPads: ReadonlyArray<ResolvedPad>;
@@ -36,7 +40,7 @@ export interface ShieldToolActionHost {
   groupSelection: ShieldGroupSelection;
   ripupMode: ShieldRipupMode;
   statusMessage: string | null;
-  hitTestCopper(xUm: IntUm, yUm: IntUm): { kind: 'via'; via: ShieldDocument['vias'][number] } | { kind: 'trace'; trace: ShieldDocument['traces'][number] } | null;
+  hitTestCopper(xUm: IntUm, yUm: IntUm): ShieldCopperHit | null;
   execute(cmd: ShieldCommand): void;
 }
 
@@ -137,7 +141,12 @@ export function ripupAtPointAction(
     }
     return false;
   }
+  return ripupHitAction(host, hit, mode);
+}
 
+/** Rips up one trace or via: alone, with its path, or with its whole net. */
+export function ripupHitAction(host: ShieldToolActionHost, hit: ShieldCopperHit, mode: ShieldRipupMode): boolean {
+  if (!host.doc) return false;
   if (hit.kind === 'via') {
     if (mode === 'net') {
       const netTraces = host.doc.traces.filter((t) => t.netId === hit.via.netId);

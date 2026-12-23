@@ -31,8 +31,9 @@ export interface Shield3DViewerHandle {
 /**
  * Mounts an interactive Three.js WebGL 3D PCB viewer into `container`.
  * Returns `null` if WebGL2 is unavailable (e.g. headless/jsdom or disabled GPU) so the caller can fall back gracefully.
+ * Phones drop the graphics context of a page under memory pressure: `onContextLost` tells the caller, who disposes (#96).
  */
-export function createShield3DViewer(container: HTMLElement): Shield3DViewerHandle | null {
+export function createShield3DViewer(container: HTMLElement, onContextLost?: () => void): Shield3DViewerHandle | null {
   if (!hasCapability('webgl2')) return null;
   let renderer: THREE.WebGLRenderer;
   try {
@@ -52,6 +53,8 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
 
   container.innerHTML = '';
   container.appendChild(renderer.domElement);
+  const handleContextLost = (): void => onContextLost?.();
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1.5, 0.5, 1200);
@@ -326,6 +329,7 @@ export function createShield3DViewer(container: HTMLElement): Shield3DViewerHand
     resize,
     dispose(): void {
       disposed = true;
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       if (rafId) cancelAnimationFrame(rafId);
       resizeObs?.disconnect();
       controls.dispose();

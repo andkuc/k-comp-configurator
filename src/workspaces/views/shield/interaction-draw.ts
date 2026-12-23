@@ -218,6 +218,13 @@ export function finishDrawDrag(
   return true;
 }
 
+/** `pointercancel` or a second finger (#96): the graphic stays put; points already set in a draft stay too. */
+export function cancelDrawDrag(st: ShieldDrawTransientState): boolean {
+  const active = st.graphicDrag !== null;
+  st.graphicDrag = null;
+  return active;
+}
+
 export function commitActiveDrawDraft(
   store: ShieldSessionStore,
   st: ShieldDrawTransientState,
@@ -237,6 +244,16 @@ export function commitActiveDrawDraft(
     return true;
   }
   return false;
+}
+
+/** Takes back the last point of an open draft, the first one ends it (#96). Returns whether there was a draft. */
+export function removeLastDraftPoint(st: ShieldDrawTransientState): boolean {
+  const d = st.draft;
+  if (!d || d.kind === 'place-ghost') return false;
+  if (d.kind === 'arc') st.draft = d.anchors.length > 1 ? { ...d, anchors: d.anchors.slice(0, -1), cursor: d.anchors[d.anchors.length - 2] } : null;
+  else if (d.kind === 'circle') st.draft = null;
+  else st.draft = d.points.length > 1 ? { ...d, points: d.points.slice(0, -1), cursor: d.points[d.points.length - 2] } : null;
+  return true;
 }
 
 /** Right-click behavior for v2 tools (toggle knee in Wire, rotate 90° in Text/SVG, pop vertex in Polygon). */

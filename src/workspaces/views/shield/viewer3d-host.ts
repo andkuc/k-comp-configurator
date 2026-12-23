@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Lazy 3D Viewer Lifecycle for the Shield Workspace (dynamic import keeps the 2D path at 0 KB, WebGL fallback to 2.5D Stack-Up)
+// Lazy 3D Viewer Lifecycle for the Shield Workspace (dynamic import keeps the 2D path at 0 KB). Without WebGL: 2.5D Stack-Up;
+// after a lost graphics context: back to 2D (#96)
+import { appBus } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import type { Shield3DViewerHandle } from './viewer3d/index';
@@ -11,7 +13,7 @@ export interface Shield3DHostCallbacks {
   readonly isLightTheme: () => boolean;
   /** Renders the "loading 3D" placeholder text (already localized, unescaped). */
   readonly renderLoadingHtml: (text: string) => string;
-  /** Called after falling back to the stack-up view (WebGL missing or the chunk failed to load). */
+  /** Called after leaving 3D: to the stack-up (WebGL missing or the chunk failed to load) or to 2D (context lost). */
   readonly onFallback: () => void;
 }
 
@@ -30,6 +32,22 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
     store.viewMode = 'stackup';
     store.statusMessage = context.t('shield.webglFallback');
     cb.onFallback();
+  };
+
+  const dispose = (): void => {
+    viewer3d?.dispose();
+    viewer3d = null;
+    loading3d = false;
+  };
+
+  /** The canvas is dead for good; opening 3D again makes a new one. */
+  const onContextLost = (): void => {
+    const context = cb.getContext();
+    dispose();
+    if (store.viewMode !== '3d') return;
+    store.viewMode = '2d';
+    cb.onFallback();
+    if (context) appBus.emit('ui:toast', { msg: context.t('shield.webglLost'), opts: null });
   };
 
   return {
@@ -52,7 +70,7 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
           const slot = cb.getSlot();
           const ctx = cb.getContext();
           if (!slot || !ctx || store.viewMode !== '3d') return;
-          const handle = mod.createShield3DViewer(slot);
+          const handle = mod.createShield3DViewer(slot, onContextLost);
           if (!handle) {
             fallBackToStackup(ctx);
             return;
@@ -67,13 +85,7 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
           if (ctx) fallBackToStackup(ctx);
         });
     },
-    dispose(): void {
-      if (viewer3d) {
-        viewer3d.dispose();
-        viewer3d = null;
-      }
-      loading3d = false;
-    },
+    dispose,
     get(): Shield3DViewerHandle | null {
       return viewer3d;
     }

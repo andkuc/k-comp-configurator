@@ -48,6 +48,7 @@ import {
   worldRectToScreenPx,
   worldToScreenPx,
   zoomViewportAt,
+  zoomViewportToRect,
   type ShieldViewport
 } from './session-viewport';
 import type { ShieldPhase, ShieldToolId } from './tool-registry';
@@ -103,6 +104,8 @@ export class ShieldSessionViewState {
   hoveredNetId: string | null = null;
   hoveredKeepOutLabel: string | null = null;
   placingFootprintId: string | null = null;
+  /** Free space around the board after a fit (px); less on small screens (#96). */
+  fitPaddingPx = 44;
 
   phase: ShieldPhase = 'place';
   toolMode: ShieldToolMode = 'select';
@@ -160,12 +163,13 @@ export class ShieldSessionViewState {
   fitToCanvas(canvasWidthCss: number, canvasHeightCss: number): void {
     if (!this.board || !this.doc) return;
     const axis = this.viewFromBelow && this.board.mechanical ? (this.board.mechanical.widthMm * 1000) / 2 : null;
-    const next = computeFitViewport(this.board, this.doc, canvasWidthCss, canvasHeightCss, axis);
+    const next = computeFitViewport(this.board, this.doc, canvasWidthCss, canvasHeightCss, axis, this.fitPaddingPx);
     if (next) this.viewport = next;
   }
 
   zoomBy(factor: number, canvasWidthCss: number, canvasHeightCss: number): void { zoomViewportAt(this.viewport, canvasWidthCss / 2, canvasHeightCss / 2, factor); }
   zoomAt(cssX: number, cssY: number, factor: number): void { zoomViewportAt(this.viewport, cssX, cssY, factor); }
+  zoomToRectUm(box: { minX: IntUm; minY: IntUm; maxX: IntUm; maxY: IntUm }, canvasWidthCss: number, canvasHeightCss: number): void { zoomViewportToRect(this.viewport, box, canvasWidthCss, canvasHeightCss); }
   panToWorldUm(xUm: IntUm, yUm: IntUm, canvasWidthCss: number, canvasHeightCss: number): void { centerViewportOn(this.viewport, xUm, yUm, canvasWidthCss, canvasHeightCss); }
 
   /** Solder-side view (#73): view-only mirror around the board's vertical centre line; never stored in the document. */
@@ -200,16 +204,20 @@ export class ShieldSessionViewState {
     return this.doc && this.selectedGraphicId ? this.doc.graphics.find((g) => g.id === this.selectedGraphicId) || null : null;
   }
 
+  clearSelection(): void {
+    this.selectedPartId = null;
+    this.selectedTraceId = null;
+    this.selectedViaId = null;
+    this.selectedGraphicId = null;
+  }
+
   setToolMode(mode: ShieldToolMode): void {
     this.toolMode = mode;
     this.placingFootprintId = null;
     this.routeDraft = null;
     if (mode !== 'group') this.groupSelection = EMPTY_GROUP_SELECTION;
     if (mode !== 'select' && mode !== 'name' && mode !== 'value' && mode !== 'rotate' && mode !== 'group') {
-      this.selectedPartId = null;
-      this.selectedTraceId = null;
-      this.selectedViaId = null;
-      this.selectedGraphicId = null;
+      this.clearSelection();
       this.canvasStyle = 'cad';
     }
   }

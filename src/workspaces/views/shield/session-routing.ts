@@ -34,6 +34,14 @@ import {
 
 import type { ShieldToolId } from './tool-registry';
 
+/** One point set in the open draft: where the route stood before it, and the undo step it made. */
+export interface RouteTrailPoint {
+  readonly anchorXUm: IntUm;
+  readonly anchorYUm: IntUm;
+  readonly layer: CopperLayerId;
+  readonly command: ShieldCommand | null;
+}
+
 export interface ActiveRouteDraft {
   netId: string;
   netLabel: string;
@@ -45,6 +53,8 @@ export interface ActiveRouteDraft {
   widthUm: IntUm;
   previewSegments: ReadonlyArray<ShieldTraceSegment>;
   clearance: LiveClearanceResult | null;
+  /** Points set so far, for "remove last point" (#96). */
+  trail?: ReadonlyArray<RouteTrailPoint>;
 }
 
 export interface AStarPreviewState {
@@ -72,7 +82,42 @@ export interface RouteSessionHost {
   routeDraft: ActiveRouteDraft | null;
   astarPreview: AStarPreviewState | null;
   statusMessage: string | null;
+  readonly commands: { peekUndo(): ShieldCommand | null };
   execute(cmd: ShieldCommand): void;
+  undo(): boolean;
+}
+
+/** Call right after the point's command ran, while `draft` still has the old anchor. */
+function extendTrail(host: RouteSessionHost, draft: ActiveRouteDraft): ReadonlyArray<RouteTrailPoint> {
+  const { anchorXUm, anchorYUm, layer } = draft;
+  return [...(draft.trail ?? []), { anchorXUm, anchorYUm, layer, command: host.commands.peekUndo() }];
+}
+
+/** Takes back the last point of the open route, on the start point the whole draft (#96). */
+export function removeLastRoutePoint(host: RouteSessionHost): boolean {
+  const draft = host.routeDraft;
+  if (!draft) return false;
+  const trail = draft.trail ?? [];
+  const last = trail[trail.length - 1];
+  // Something else was changed or undone since: that step is not this route's to take back
+  if (!last || last.command !== host.commands.peekUndo()) {
+    host.routeDraft = null;
+    return true;
+  }
+  host.undo();
+  host.activeLayer = last.layer;
+  host.routeDraft = {
+    ...draft,
+    anchorXUm: last.anchorXUm,
+    anchorYUm: last.anchorYUm,
+    cursorXUm: last.anchorXUm,
+    cursorYUm: last.anchorYUm,
+    layer: last.layer,
+    previewSegments: [],
+    clearance: null,
+    trail: trail.slice(0, -1)
+  };
+  return true;
 }
 
 export function updateDraftCursor(host: RouteSessionHost, rawXUm: IntUm, rawYUm: IntUm, applySnap = true): void {
@@ -173,6 +218,7 @@ export function startOrAdvanceDraftRoute(host: RouteSessionHost, rawXUm: IntUm, 
 
   host.routeDraft = {
     ...host.routeDraft,
+    trail: segs.length > 0 ? extendTrail(host, host.routeDraft) : host.routeDraft.trail,
     anchorXUm: snap.xUm,
     anchorYUm: snap.yUm,
     cursorXUm: snap.xUm,
@@ -203,6 +249,7 @@ export function performViaAndLayerFlip(host: RouteSessionHost, rawXUm?: IntUm, r
     host.activeLayer = host.routeDraft.layer === 'F.Cu' ? 'B.Cu' : 'F.Cu';
     host.routeDraft = {
       ...host.routeDraft,
+      trail: extendTrail(host, host.routeDraft),
       anchorXUm: vx,
       anchorYUm: vy,
       cursorXUm: vx,

@@ -8,6 +8,13 @@ import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
+/** Parts of the circuit and its modules: without headers, mechanics, jumpers and test points. */
+export function countBomParts(doc: ShieldSessionStore['doc']): number {
+  return (doc?.parts ?? []).filter(
+    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper' && p.role !== 'testpoint'
+  ).length;
+}
+
 export function renderShieldHeaderHtml(
   store: ShieldSessionStore,
   derived: DerivedWorkspace,
@@ -17,9 +24,7 @@ export function renderShieldHeaderHtml(
   const mech = derived.board.mechanical;
   if (!doc || !mech) return '';
 
-  const syncedPartsCount = doc.parts.filter(
-    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper' && p.role !== 'testpoint'
-  ).length;
+  const syncedPartsCount = countBomParts(doc);
   const openAir = store.preflight?.connectivity.totalAirwires ?? 0;
   const totalRoutable = store.preflight?.connectivity.totalRoutableNets ?? 0;
   const errCount = store.preflight?.errorCount ?? 0;

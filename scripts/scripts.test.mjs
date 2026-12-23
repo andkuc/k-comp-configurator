@@ -833,16 +833,16 @@ test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at the
   const all = buildScenarioGroups();
   assert.deepEqual(all.map((g) => g.size.id), MATRIX.map((s) => s.id), 'one page load per size');
   const ids = auditIds(all);
-  for (const id of ['600x960/board', '1023x768/menu', '412x915/workspaces', '1024x768/hardware', '1024x768-touch/hardware', '844x390/device-flash', '768x1024/device-monitor', '1440x900/device', '360x640/info']) assert.ok(ids.includes(id), id);
-  for (const id of ['1024x768/board', '1023x768/hardware', '1024x768/menu', '600x960/workspaces', '1024x768/workspaces']) assert.ok(!ids.includes(id), id);
+  for (const id of ['600x960/board', '1023x768/menu', '412x915/workspaces', '1024x768/hardware', '1024x768-touch/hardware', '844x390/device-flash', '768x1024/device-monitor', '1440x900/device', '844x390/shield-check', '360x640/shield-parts', '1440x900/shield', '360x640/info']) assert.ok(ids.includes(id), id);
+  for (const id of ['1024x768/board', '1023x768/hardware', '1024x768/menu', '600x960/workspaces', '1024x768/workspaces', '1023x768/shield', '1024x768-touch/shield-board']) assert.ok(!ids.includes(id), id);
   assert.equal(new Set(ids).size, ids.length, 'scenario ids are unique');
   assert.deepEqual(MATRIX.filter(isPhone).map((s) => s.id), ['360x640', '390x844', '412x915', '844x390'], 'compact, and short in landscape');
   for (const view of ['onboard', 'warnings']) {
     assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter(isPhone).map((s) => `${s.id}/${view}`), 'folded stage chrome exists on phones only');
   }
 
-  for (const view of ['placing', 'actions', 'pin-info']) {
-    assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter((s) => s.touch).map((s) => `${s.id}/${view}`), 'a finger needs a touch screen (#95)');
+  for (const view of ['placing', 'actions', 'pin-info', 'shield-selected']) {
+    assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter((s) => s.touch).map((s) => `${s.id}/${view}`), 'a finger needs a touch screen (#95, #96)');
   }
 
   const menuTopbar = auditIds(buildScenarioGroups({ only: 'menu|topbar' }));

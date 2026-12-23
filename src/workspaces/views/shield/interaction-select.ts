@@ -48,6 +48,15 @@ export function resetSelectTransientState(st: ShieldSelectTransientState): void 
   st.partDrag = null;
 }
 
+export function beginOutlineDrag(store: ShieldSessionStore, handle: OutlineResizeHandle, st: ShieldSelectTransientState): void {
+  if (!store.doc) return;
+  const origRect = getEditableBaseRectUm(store.doc.outline);
+  st.outlineDrag = { handle, origDoc: store.doc, origRect, curRect: origRect };
+  store.selectedPartId = null;
+  store.selectedTraceId = null;
+  store.selectedViaId = null;
+}
+
 /**
  * Fallback pointer-down handler once no placement / routing / tool / draw handler took the event:
  * outline resize handle first, then part (starts a drag unless locked), copper, and finally graphics.
@@ -63,11 +72,7 @@ export function handleSelectPointerDown(
 ): void {
   const hitOutline = hitTestOutlineHandle(store, screenX, screenY);
   if (hitOutline && store.doc) {
-    const origRect = getEditableBaseRectUm(store.doc.outline);
-    st.outlineDrag = { handle: hitOutline, origDoc: store.doc, origRect, curRect: origRect };
-    store.selectedPartId = null;
-    store.selectedTraceId = null;
-    store.selectedViaId = null;
+    beginOutlineDrag(store, hitOutline, st);
     cb.drawCanvas();
     return;
   }
@@ -148,6 +153,14 @@ export function handleSelectDragMove(
     return true;
   }
   return false;
+}
+
+/** `pointercancel` or a second finger (#96): everything as before the press, no undo step. Returns whether a drag was running. */
+export function cancelSelectDrag(store: ShieldSessionStore, st: ShieldSelectTransientState): boolean {
+  const { outlineDrag, partDrag } = st;
+  resetSelectTransientState(st);
+  if (outlineDrag) store.doc = outlineDrag.origDoc; // the preview already changed the document
+  return Boolean(outlineDrag || partDrag);
 }
 
 /** Commits (or reverts) an active outline resize, otherwise commits an active part move. */

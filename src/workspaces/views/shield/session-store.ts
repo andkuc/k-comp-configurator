@@ -143,6 +143,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   cancelDrafts(): void { this.routeDraft = null; this.astarPreview = null; this.statusMessage = null; }
   startOrAdvanceRoute(rawXUm: IntUm, rawYUm: IntUm): boolean { return rt.startOrAdvanceDraftRoute(this, rawXUm, rawYUm); }
   updateRouteDraftCursor(rawXUm: IntUm, rawYUm: IntUm, applySnap = true): void { rt.updateDraftCursor(this, rawXUm, rawYUm, applySnap); }
+  removeLastRoutePoint(): boolean { return rt.removeLastRoutePoint(this); }
   dropViaAndFlipLayer(rawXUm?: IntUm, rawYUm?: IntUm): boolean { return rt.performViaAndLayerFlip(this, rawXUm, rawYUm); }
   runAStarAssist(airwireId?: string): boolean { return rt.runAStarAssistAction(this, airwireId); }
 
@@ -182,6 +183,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   setOutlineCornerRadius(radiusUm: IntUm): void { outl.setOutlineCornerRadiusAction(this, radiusUm); }
 
   ripupAtPoint(xUm: IntUm, yUm: IntUm, overrideMode?: ShieldRipupMode): boolean { return tls.ripupAtPointAction(this, xUm, yUm, overrideMode); }
+  ripupHit(hit: tls.ShieldCopperHit, mode: ShieldRipupMode): boolean { return tls.ripupHitAction(this, hit, mode); }
   ripupAll(): boolean { return tls.ripupAllAction(this); }
   repourAllZones(): boolean { return tls.repourAllZonesAction(this); }
   selectGroupRect(x1Um: IntUm, y1Um: IntUm, x2Um: IntUm, y2Um: IntUm, toggle = false): ShieldGroupSelection { return tls.selectGroupRectAction(this, x1Um, y1Um, x2Um, y2Um, toggle); }

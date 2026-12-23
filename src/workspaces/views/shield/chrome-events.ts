@@ -16,7 +16,7 @@ import type { Camera3DPreset, Shield3DViewerHandle } from './viewer3d/index';
 /** Everything the chrome binders need from the workspace module (no direct access to its closure state). */
 export interface ShieldChromeHost {
   readonly store: ShieldSessionStore;
-  readonly cliBar: Pick<ShieldCommandBarController, 'toggle' | 'focus'>;
+  readonly cliBar: Pick<ShieldCommandBarController, 'isOpen' | 'toggle' | 'focus'>;
   readonly getCaps: () => ShieldSkillCapabilities;
   readonly getHost: () => HTMLElement | null;
   /** CSS size of the 2D canvas (with the 800 × 520 fallback), or `null` while it is not mounted. */
@@ -27,6 +27,8 @@ export interface ShieldChromeHost {
   readonly drawCanvas: () => void;
   readonly toggleViewFromBelow: () => void;
   readonly returnToHardware: () => void;
+  /** Below the desktop width the parts list is a sheet (#96); returns whether it was opened. */
+  readonly openPartsSheet: () => boolean;
 }
 
 export function bindShieldHeaderEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {
@@ -57,6 +59,7 @@ export function bindShieldHeaderEvents(slot: HTMLElement, derived: DerivedWorksp
 export function bindShieldRailEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {
   const { store } = h;
   slot.querySelector<HTMLElement>('[data-toggle-bom]')?.addEventListener('click', () => {
+    if (h.openPartsSheet()) return;
     store.bomPanelOpen = !store.bomPanelOpen;
     h.refreshChrome(derived);
     h.drawCanvas();

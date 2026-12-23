@@ -417,84 +417,6 @@ html[data-theme="light"] .shield-part-btn.active {
     max-width: 210px;
   }
 }
-/* #85 (MF-07): ≤ 860 px, and on every phone in landscape (#92), stacks the panels in one column that is never wider than the stage: minmax(0, 1fr) and
-   the rail slot's min-width: 0 stop the min-content blowout of the horizontal tool rail (631 px on phones); the rail
-   scrolls sideways and the phase stepper wraps (DE/SQ).
-   Height: the stage keeps overflow: hidden and align-items: stretch, so the stretched shell scrolls itself and the
-   body keeps its height instead of squeezing the canvas row below 320 px. Palette and inspector rows stop at
-   160 px (their lists scroll inside, as on tablets so far). The canvas wrap never sizes its row: the 2D/3D canvases
-   set their bitmaps from clientHeight × dpr, which would feed back.
-   HUD: the floating HUD sits above the CLI and status bars by fixed offsets (24 / 58 px), but those bars wrap on
-   narrow stages and the HUD is wider than the canvas. Here the HUD layer dissolves (display: contents) and the HUD
-   becomes a wrapping strip between canvas and CLI bar; legend, badge and tooltip keep their positions, now against
-   the canvas wrap, which has the same top-left corner. */
-@media (max-width: 860px), (max-width: 1023px) and (max-height: 500px) {
-  .shield-ws-shell {
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-  .shield-body {
-    flex-shrink: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto fit-content(160px) minmax(320px, 1fr) fit-content(160px);
-  }
-  .shield-body.is-bom-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(320px, 1fr) fit-content(160px);
-  }
-  .shield-rail-slot {
-    min-width: 0;
-  }
-  .shield-canvas-wrap {
-    contain: size;
-  }
-  .shield-hud-layer {
-    display: contents;
-  }
-  .shield-canvas-wrap .shield-canvas-hud {
-    position: static;
-    order: 1;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    border-width: 1px 0 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .shield-canvas-wrap > [data-shield-cli-slot],
-  .shield-canvas-wrap > [data-shield-status-slot] {
-    order: 2;
-  }
-  .shield-palette {
-    container: shield-panel / inline-size;
-  }
-  .shield-stepper {
-    flex-wrap: wrap;
-    max-width: 100%;
-  }
-  .shield-tool-rail {
-    width: 100%;
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  .shield-rail-sep {
-    width: 1px;
-    height: 20px;
-    margin: 0 2px;
-  }
-}
-/* The stacked parts list is as wide as the stage but only 160 px high: its rows go side by side, headings across (#92) */
-@container shield-panel (min-width: 560px) {
-  .shield-part-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-  }
-  .shield-part-list > :not(.shield-part-btn) {
-    grid-column: 1 / -1;
-  }
-}
-
 /* v0.5.0-b: Patterns, Breadboard Graduation & Logical Signals UI */
 .shield-tab-strip {
   display: inline-flex;
@@ -1668,6 +1590,467 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
   border-color: #fca5a5;
   color: #b91c1c;
 }
+/* #96 (docs/MOBILE_UI_CONCEPT.md §8.3): touch overlay of the canvas: context bar, nudge pad, grip and crosshair. Its children come
+   from touch-bar.ts, below 1024 px always, on wider screens only after a touch; the slot is as high as the free canvas. */
+.shield-mobile-slot {
+  display: none;
+}
+.shield-touch-slot {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 7;
+  pointer-events: none;
+}
+.shield-touch-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-size: var(--fs-lg);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.shield-touch-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.shield-touch-btn:active:not(:disabled),
+.shield-touch-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.18);
+}
+.shield-touch-btn.is-primary {
+  padding: 0 10px;
+  border-color: #0284c7;
+  background: #0369a1;
+  color: #ffffff;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.shield-touch-bar {
+  position: absolute;
+  inset: auto 8px 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--border-hi);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
+  pointer-events: auto;
+  touch-action: none;
+}
+.shield-touch-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+}
+.shield-touch-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-bright);
+  font-size: var(--fs-sm);
+}
+.shield-touch-text span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.shield-nudge-pad {
+  position: absolute;
+  right: 8px;
+  bottom: 64px;
+  display: grid;
+  grid-template: repeat(3, 44px) / repeat(3, 44px);
+  gap: 4px;
+}
+.shield-nudge-pad.is-left {
+  right: auto;
+  left: 8px;
+}
+.shield-nudge-pad > .shield-touch-btn {
+  background: var(--surface);
+  pointer-events: auto;
+  touch-action: none;
+}
+.shield-nudge-pad > :nth-child(1) {
+  grid-area: 1 / 2;
+}
+.shield-nudge-pad > :nth-child(2) {
+  grid-area: 2 / 1;
+}
+.shield-nudge-pad > :nth-child(3) {
+  grid-area: 2 / 2;
+}
+.shield-nudge-pad > :nth-child(4) {
+  grid-area: 2 / 3;
+}
+.shield-nudge-pad > :nth-child(5) {
+  grid-area: 3 / 2;
+}
+.shield-nudge-pad > .shield-nudge-step {
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+/* Both are only drawn: the finger goes to the canvas below */
+.shield-grip,
+.shield-aim {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.shield-grip {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #38bdf8;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.8);
+  color: #e0f2fe;
+  font-size: var(--fs-lg);
+}
+.shield-aim::before,
+.shield-aim::after {
+  content: "";
+  position: absolute;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(2, 6, 23, 0.6);
+}
+.shield-aim::before {
+  inset: -16px auto auto -1px;
+  width: 2px;
+  height: 32px;
+}
+.shield-aim::after {
+  inset: -1px auto auto -16px;
+  width: 32px;
+  height: 2px;
+}
+.shield-canvas {
+  touch-action: none;
+}
+
+/* Desktop panels and popovers inside a sheet (mobile-sheets.ts): the sheet is their frame, title and scroll container */
+.shield-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 8px;
+}
+.shield-sheet .shield-palette,
+.shield-sheet .shield-inspector,
+.shield-sheet .shield-popover {
+  width: auto;
+  max-width: none;
+  overflow: visible;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.shield-sheet .shield-panel-head,
+.shield-sheet .shield-pop-head {
+  display: none;
+}
+.shield-sheet .shield-part-list,
+.shield-sheet .shield-inspector-body,
+.shield-sheet .shield-pop-body,
+.shield-sheet .shield-cat-row {
+  overflow: visible;
+  padding-inline: 0;
+}
+.shield-sheet .shield-options-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0;
+  background: none;
+}
+.shield-sheet .shield-options-bar > .shield-tb-sep,
+.shield-sheet .shield-active-tool-chip kbd {
+  display: none;
+}
+.shield-sheet .shield-active-tool-chip {
+  align-self: flex-start;
+}
+.shield-sheet .shield-options-controls {
+  gap: 10px;
+}
+.shield-sheet .shield-outline-dd-wrap {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.shield-sheet .shield-outline-dropdown {
+  position: static;
+  width: 100%;
+  max-height: none;
+}
+.shield-sheet .shield-outline-zones-list {
+  max-height: none;
+}
+.shield-sheet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.shield-sheet-grid .btn {
+  justify-content: center;
+}
+.shield-sheet-help {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+.shield-sheet-help h4 {
+  margin: 0 0 6px;
+  color: var(--ink-bright);
+}
+.shield-sheet-help dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  margin: 0;
+}
+.shield-sheet-help dt {
+  color: var(--ink-bright);
+  font-weight: 600;
+}
+.shield-sheet-help dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* #96 (MF-07, concept §8.4): below the desktop width the canvas gets the room. Bar above, tools below, everything else in
+   sheets or in the sections of the bottom nav, which dissolve `.shield-body`, so all parts sit in the grid of the shell.
+   Rows: bar | rest of a taller phase header | canvas | tools. The canvas never sizes its row (`contain: size`): the 2D and 3D
+   bitmaps follow clientHeight × dpr, which would feed back. */
+@media (max-width: 1023px) {
+  .shield-ws-shell {
+    display: grid;
+    grid-template: 53px auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  .shield-body {
+    display: contents;
+  }
+  .shield-header-bar,
+  .shield-body > .shield-palette,
+  .shield-body > .shield-inspector,
+  .shield-canvas-wrap > [data-shield-status-slot],
+  .shield-canvas-legend,
+  .shield-header-top .shield-tb-board,
+  .shield-header-actions [data-ws-return] {
+    display: none;
+  }
+  .shield-mobile-slot {
+    display: block;
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .shield-mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--border-hi);
+    background: var(--surface);
+  }
+  .shield-mobile-tool {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0 8px;
+    font-size: var(--fs-md);
+  }
+  .shield-mobile-tool > svg {
+    flex: none;
+  }
+  .shield-mobile-tool-text {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+  }
+  .shield-mobile-tool-text > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shield-mobile-tool-text small {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: var(--fs-2xs);
+  }
+  .shield-canvas-wrap {
+    grid-area: 2 / 1 / 4 / 2;
+    contain: size;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+  }
+  .shield-canvas-wrap .shield-hud-layer {
+    bottom: 0;
+  }
+  /* The view sheet has these switches; 3D is a section of the nav */
+  .shield-canvas-wrap[data-shield-view="2d"] .shield-canvas-hud,
+  .shield-canvas-hud [data-view-mode]:not([data-view-mode="2d"]),
+  .shield-canvas-wrap[data-shield-view="3d"] .shield-canvas-hud [data-view-mode],
+  .shield-canvas-wrap[data-shield-view="3d"] .shield-canvas-hud [data-view-mode] + .shield-hud-sep {
+    display: none;
+  }
+  .shield-canvas-wrap .shield-canvas-hud {
+    left: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: fit-content;
+    margin-inline: auto;
+  }
+  .shield-rail-slot {
+    grid-area: 4 / 1;
+    min-width: 0;
+  }
+  .shield-tool-rail {
+    flex-direction: row;
+    width: 100%;
+    padding: 4px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .shield-rail-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .shield-rail-sep {
+    width: 1px;
+    height: 24px;
+    margin: 0 2px;
+  }
+  .shield-stepper {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .shield-header-bar,
+  .shield-body > .shield-inspector {
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+}
+/* Phones show one thing at a time: phases and check take the whole stage and scroll as one page */
+@media (max-width: 599px) {
+  body[data-ws-section="phases"] .shield-ws-shell,
+  body[data-ws-section="check"] .shield-ws-shell {
+    display: block;
+    overflow-y: auto;
+  }
+  body[data-ws-section="phases"] .shield-header-bar,
+  body[data-ws-section="phases"] .shield-body > .shield-inspector,
+  body[data-ws-section="check"] .shield-body > .shield-inspector {
+    display: flex;
+  }
+  body[data-ws-section="phases"] .shield-mobile-slot,
+  body[data-ws-section="phases"] .shield-canvas-wrap,
+  body[data-ws-section="phases"] .shield-rail-slot,
+  body[data-ws-section="check"] .shield-mobile-slot,
+  body[data-ws-section="check"] .shield-canvas-wrap,
+  body[data-ws-section="check"] .shield-rail-slot {
+    display: none;
+  }
+  .shield-cli-row {
+    flex-wrap: wrap;
+  }
+  .shield-cli-feedback {
+    order: 1;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+}
+/* Tablets and phones in landscape: phases and check open beside the canvas, like the Hardware panels (#92) */
+@media (min-width: 600px) and (max-width: 1023px) {
+  body[data-ws-section="phases"] .shield-ws-shell,
+  body[data-ws-section="check"] .shield-ws-shell {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 42vw, 400px);
+  }
+  body[data-ws-section="phases"] .shield-header-bar {
+    display: flex;
+    grid-area: 1 / -2 / 3 / -1;
+  }
+  body[data-ws-section="phases"] .shield-body > .shield-inspector {
+    display: flex;
+    grid-area: 3 / -2 / -1 / -1;
+  }
+  body[data-ws-section="check"] .shield-body > .shield-inspector {
+    display: flex;
+    grid-area: 1 / -2 / -1 / -1;
+  }
+  .shield-header-bar,
+  .shield-body > .shield-inspector {
+    border-left-width: 1px;
+  }
+  .shield-header-actions {
+    display: none;
+  }
+}
+/* `short`: height is what is missing, so the tools stand at the left side of the canvas */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .shield-ws-shell {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  body[data-ws-section="phases"] .shield-ws-shell,
+  body[data-ws-section="check"] .shield-ws-shell {
+    grid-template-columns: auto minmax(0, 1fr) clamp(300px, 42vw, 400px);
+  }
+  .shield-mobile-slot {
+    grid-column: 2;
+  }
+  .shield-canvas-wrap {
+    grid-area: 2 / 2 / -1 / 3;
+  }
+  .shield-rail-slot {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+  .shield-tool-rail {
+    flex-direction: column;
+    width: auto;
+    padding: 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-width: 0 1px 0 0;
+  }
+  .shield-rail-sep {
+    width: 24px;
+    height: 1px;
+    margin: 2px 0;
+  }
+}
 /* #87: touch sizes for the Shield controls (rules: see the block at the end of 01). It takes over the interim #85 rules
    (<= 860 px), now at every width. */
 @media (pointer: coarse) {
@@ -1693,5 +2076,14 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
   .shield-cli-close {
     min-width: var(--tap-min);
     min-height: var(--tap-min);
+  }
+  .shield-sheet .btn,
+  .shield-sheet .shield-cat-btn,
+  .shield-sheet .shield-hud-btn,
+  .shield-sheet .shield-chk,
+  .shield-sheet .shield-layer-row,
+  .shield-sheet input:not([type="checkbox"]):not([type="range"]),
+  .shield-sheet select {
+    min-height: var(--tap-comfort);
   }
 }

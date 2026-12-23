@@ -122,12 +122,6 @@ describe('#92 container queries: a component follows its own width', () => {
     expect([cols('settings-layout', 562), cols('settings-layout', 720)]).toEqual(['minmax(0, 1fr)', '188px minmax(0, 1fr)']);
   });
 
-  it('puts the stacked Shield parts side by side with full-width headings', () => {
-    const list = 'html body div.shield-palette div.shield-part-list';
-    expect(at(list, 'grid-template-columns', 768, { 'shield-panel': 746 })).toBe('repeat(2, minmax(0, 1fr))');
-    expect(at(list, 'grid-template-columns', 390, { 'shield-panel': 368 })).toBeNull();
-  });
-
   it('sets up containers below the desktop width only, never around the fixed help popover or a printed page', () => {
     const defined = cascade().filter((r) => 'container' in declarations(r) || 'container-type' in declarations(r));
     const names = defined.map((r) => declarations(r).container?.split('/')[0].trim());
@@ -135,7 +129,7 @@ describe('#92 container queries: a component follows its own width', () => {
     expect([...new Set(names)].sort(), 'every query has its container').toEqual(queried);
     for (const r of defined) {
       // ≥ 1024 px stays free of containment (stacking contexts, fixed descendants).
-      expect(r.media.join(), `${r.file} ${r.selector}`).toMatch(/max-width: (?:860|1023)px/);
+      expect(r.media.join(), `${r.file} ${r.selector}`).toMatch(/max-width: 1023px/);
       // A container may trap position: fixed (#84 popover inside the canvas), and the lab sheet has to break across pages.
       expect(r.selector).not.toMatch(/stage-area|canvas-wrapper|zoom-hud|\.workspace\b|print-modal|^\.modal/);
     }

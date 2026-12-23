@@ -38,10 +38,10 @@ const LEGACY_WIDTHS: Record<string, Record<string, number>> = {
     'max-width: 1360px': 1,
     'max-width: 1420px': 1
   },
-  'src/styles/11-shield.css': { 'max-width: 860px': 1, 'max-width: 1080px': 1 }
+  'src/styles/11-shield.css': { 'max-width: 1080px': 1 }
 };
-/** Ratchet ceiling for the allowlist above (19 rules on 2026-12-22, 10 since #92); lower it whenever a legacy width goes. */
-const LEGACY_WIDTH_CEILING = 10;
+/** Ratchet ceiling for the allowlist above (19 rules on 2026-12-22, 9 since #96); lower it whenever a legacy width goes. */
+const LEGACY_WIDTH_CEILING = 9;
 
 const NAMED_SIZES = new Set([
   `max-width: ${COMPACT_MAX_PX}px`,

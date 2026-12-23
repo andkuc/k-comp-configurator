@@ -708,78 +708,99 @@ describe('#85 Device stage scrolls below 1024 px instead of clipping (MF-06)', (
   });
 });
 
-describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
-  const ROOT = 'html body[data-workspace="shield"] section#workspaceStage.workspace-stage';
-  const SHELL_PATH = `${ROOT} div.shield-ws-shell`;
-  const STAGE = element(ROOT);
-  const SHELL = element(SHELL_PATH);
-  const BODY = element(`${SHELL_PATH} div.shield-body`);
-  const BODY_COLLAPSED = element(`${SHELL_PATH} div.shield-body.is-bom-collapsed`);
-  const RAIL_SLOT = element(`${SHELL_PATH} div.shield-body div.shield-rail-slot[data-shield-rail-slot]`);
-  const STEPPER = element(`${SHELL_PATH} div.shield-header-bar div[data-shield-header-slot] div.shield-header-top nav.shield-stepper`);
-  const WRAP_PATH = `${SHELL_PATH} div.shield-body div.shield-canvas-wrap.has-cli-open`;
-  const CANVAS_WRAP = element(WRAP_PATH);
-  const HUD_LAYER = element(`${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot]`);
-  const HUD = element(`${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud`);
-  const CLI_SLOT = element(`${WRAP_PATH} div[data-shield-cli-slot]`);
-  const STATUS_SLOT = element(`${WRAP_PATH} div[data-shield-status-slot]`);
-  const HUD_BTN = `${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud button.shield-hud-btn`;
-  const ZOOM_IN = element(`${HUD_BTN}[data-act="zoom-in"]`);
-  const FIT = element(`${HUD_BTN}[data-act="fit"]`);
+describe('#96 Shield below the desktop width: the canvas gets the room (MF-07, concept §8.4)', () => {
+  const pathIn = (section: string): string =>
+    `html body[data-workspace="shield"][data-ws-section="${section}"] section#workspaceStage.workspace-stage div.shield-ws-shell`;
+  /** One element per part of the shell, inside a section of the bottom nav. */
+  const at = (section: string, path = '') => element(`${pathIn(section)}${path && ` ${path}`}`);
+  const WRAP_PATH = 'div.shield-body div.shield-canvas-wrap.has-cli-open[data-shield-view="2d"]';
+  const HUD_PATH = `${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud`;
+  const PARTS = {
+    header: 'div.shield-header-bar',
+    bar: 'div.shield-mobile-slot[data-shield-mobile-slot]',
+    rail: 'div.shield-body div.shield-rail-slot[data-shield-rail-slot]',
+    palette: 'div.shield-body aside.shield-palette',
+    canvas: WRAP_PATH,
+    inspector: 'div.shield-body aside.shield-inspector'
+  };
+  const STAGE = element('html body[data-workspace="shield"][data-ws-section="board"] section#workspaceStage.workspace-stage');
+  const BODY = at('board', 'div.shield-body');
+  const BODY_COLLAPSED = at('board', 'div.shield-body.is-bom-collapsed');
+  const RAIL = at('board', 'div.shield-body div.shield-rail-slot[data-shield-rail-slot] nav.shield-tool-rail');
+  const RAIL_BTN = at('board', 'div.shield-body div.shield-rail-slot[data-shield-rail-slot] nav.shield-tool-rail button.shield-rail-btn');
+  const STEPPER = at('phases', 'div.shield-header-bar div[data-shield-header-slot] div.shield-header-top nav.shield-stepper');
+  const CANVAS = at('board', `${WRAP_PATH} canvas.shield-canvas`);
+  const TOUCH_SLOT = at('board', `${WRAP_PATH} div.shield-touch-slot[data-shield-touch-slot]`);
+  const ZOOM_IN = at('board', `${HUD_PATH} button.shield-hud-btn[data-act="zoom-in"]`);
+  const FIT = at('board', `${HUD_PATH} button.shield-hud-btn[data-act="fit"]`);
   const CLI_ROW = `${WRAP_PATH} div[data-shield-cli-slot] div.shield-cli-bar[data-shield-cli-bar] div.shield-cli-row`;
-  const CLI_INPUT = element(`${CLI_ROW} input.shield-cli-input[data-shield-cli-input]`);
-  const CLI_AUTOTYPE = element(`${CLI_ROW} button.btn.btn-xs.shield-cli-autotype[data-shield-cli-autotype]`);
-  const CLI_CLOSE = element(`${CLI_ROW} button.btn.btn-xs.shield-cli-close[data-shield-cli-close]`);
-  const STATUS_BTN = element(`${WRAP_PATH} div[data-shield-status-slot] div.shield-status-hud div.shield-status-left button.shield-status-btn`);
+  const CLI_INPUT = at('board', `${CLI_ROW} input.shield-cli-input[data-shield-cli-input]`);
+  const CLI_AUTOTYPE = at('board', `${CLI_ROW} button.btn.btn-xs.shield-cli-autotype[data-shield-cli-autotype]`);
+  const CLI_CLOSE = at('board', `${CLI_ROW} button.btn.btn-xs.shield-cli-close[data-shield-cli-close]`);
+  const STATUS_BTN = at('board', `${WRAP_PATH} div[data-shield-status-slot] div.shield-status-hud div.shield-status-left button.shield-status-btn`);
   const TOUCH = { coarse: true };
-  /** Phones (portrait and 844×390 landscape), tablet portrait and the breakpoint itself. */
-  const COMPACT = [360, 390, 412, 768, 844, 860];
-  const WIDER = [861, 1023, 1024, 1440];
+  /** Phones in portrait. */
+  const COMPACT = [360, 390, 412, 599];
+  /** Tablets and the last width before the desktop. */
+  const MEDIUM = [600, 768, 860, 861, 1023];
+  const SHORT: Array<[number, number]> = [[740, 360], [844, 390], [932, 430], [1023, 500]];
+  const DESKTOP = [1024, 1440];
+  /** Parts of the shell that are on screen. */
+  const shown = (section: string, w: number, height = 900): string[] =>
+    Object.entries(PARTS).filter(([, path]) => valueAt(at(section, path), 'display', w, { height }) !== 'none').map(([name]) => name);
 
-  it('uses minmax(0, 1fr) and a shrinkable rail slot, so the body is never wider than the stage (grid blowout)', () => {
+  it('shows bar, canvas and tools on the board; phases and check take a phone over and open beside the canvas from 600 px on', () => {
     for (const w of COMPACT) {
-      expect(valueAt(BODY, 'grid-template-columns', w), `${w}px`).toBe('minmax(0, 1fr)');
-      expect(valueAt(BODY_COLLAPSED, 'grid-template-columns', w), `${w}px`).toBe('minmax(0, 1fr)');
-      expect(valueAt(RAIL_SLOT, 'min-width', w), `${w}px`).toBe('0');
+      expect(shown('board', w), `${w}px`).toEqual(['bar', 'rail', 'canvas']);
+      expect(shown('3d', w), `${w}px`).toEqual(['bar', 'rail', 'canvas']);
+      expect(shown('phases', w), `${w}px`).toEqual(['header', 'inspector']);
+      expect(shown('check', w), `${w}px`).toEqual(['inspector']);
+      expect(valueAt(at('phases'), 'overflow-y', w), `${w}px`).toBe('auto');
+    }
+    for (const [w, height] of [...MEDIUM.map((x): [number, number] => [x, 900]), ...SHORT]) {
+      const label = `${w}×${height}`;
+      expect(shown('board', w, height), label).toEqual(['bar', 'rail', 'canvas']);
+      expect(shown('phases', w, height), label).toEqual(['header', 'bar', 'rail', 'canvas', 'inspector']);
+      expect(shown('check', w, height), label).toEqual(['bar', 'rail', 'canvas', 'inspector']);
+      expect(valueAt(at('phases'), 'grid-template-columns', w, { height }), label).toContain('clamp(300px, 42vw, 400px)');
+      expect(valueAt(at('board'), 'grid-template-columns', w, { height }) ?? '', label).not.toContain('clamp');
     }
   });
 
-  it('wraps the phase stepper so DE/SQ labels stay inside the viewport', () => {
-    for (const w of COMPACT) {
+  it('gives the canvas every pixel the bars leave and never lets its bitmap size the row', () => {
+    for (const w of [...COMPACT, ...MEDIUM]) {
+      expect(valueAt(at('board'), 'grid-template', w), `${w}px`).toBe('53px auto minmax(0, 1fr) auto / minmax(0, 1fr)');
+      expect(valueAt(at('board'), 'padding', w), `${w}px`).toBe('0');
+      expect(valueAt(BODY, 'display', w), `${w}px`).toBe('contents');
+      expect(valueAt(BODY_COLLAPSED, 'display', w), `${w}px`).toBe('contents');
+      expect(valueAt(at('board', WRAP_PATH), 'contain', w), `${w}px`).toBe('size');
+      expect(valueAt(at('board', PARTS.rail), 'min-width', w), `${w}px`).toBe('0');
+    }
+  });
+
+  it('keeps every tool reachable: 44 px buttons in a strip that scrolls, at the left side in landscape', () => {
+    for (const w of [...COMPACT, ...MEDIUM]) {
+      expect(valueAt(RAIL, 'flex-direction', w), `${w}px`).toBe('row');
+      expect(valueAt(RAIL, 'overflow-x', w), `${w}px`).toBe('auto');
+      expect([valueAt(RAIL_BTN, 'width', w), valueAt(RAIL_BTN, 'height', w)], `${w}px`).toEqual(['44px', '44px']);
       expect(valueAt(STEPPER, 'flex-wrap', w), `${w}px`).toBe('wrap');
-      expect(valueAt(STEPPER, 'max-width', w), `${w}px`).toBe('100%');
+    }
+    for (const [w, height] of SHORT) {
+      expect(valueAt(RAIL, 'flex-direction', w, { height }), `${w}×${height}`).toBe('column');
+      expect(valueAt(RAIL, 'overflow-y', w, { height }), `${w}×${height}`).toBe('auto');
     }
   });
 
-  it('scrolls the stretched shell, keeps the canvas row ≥ 320 px and caps palette and inspector rows', () => {
-    for (const w of COMPACT) {
-      expect(valueAt(SHELL, 'overflow-y', w), `${w}px`).toBe('auto');
-      expect(valueAt(SHELL, 'overflow-x', w), `${w}px`).toBe('hidden');
-      expect(valueAt(BODY, 'flex-shrink', w), `${w}px`).toBe('0');
-      expect(valueAt(BODY_COLLAPSED, 'flex-shrink', w), `${w}px`).toBe('0');
-      // Rows: rail · palette · canvas · inspector; without the palette the canvas moves up to row 2.
-      expect(valueAt(BODY, 'grid-template-rows', w), `${w}px`).toBe('auto fit-content(160px) minmax(320px, 1fr) fit-content(160px)');
-      expect(valueAt(BODY_COLLAPSED, 'grid-template-rows', w), `${w}px`).toBe('auto minmax(320px, 1fr) fit-content(160px)');
-      // The 2D/3D canvases size their bitmaps from clientHeight × dpr: their wrap must never size its row.
-      expect(valueAt(CANVAS_WRAP, 'contain', w), `${w}px`).toBe('size');
+  it('leaves pinch and pan on the canvas to the editor at every width; the overlay slot lets everything through', () => {
+    for (const w of [...COMPACT, ...MEDIUM, ...DESKTOP]) {
+      expect(valueAt(CANVAS, 'touch-action', w), `${w}px`).toBe('none');
+      expect(valueAt(TOUCH_SLOT, 'position', w), `${w}px`).toBe('absolute');
+      expect(valueAt(TOUCH_SLOT, 'pointer-events', w), `${w}px`).toBe('none');
     }
   });
 
-  it('turns the floating HUD into an in-flow strip between canvas and the CLI / status bars', () => {
-    for (const w of COMPACT) {
-      expect(valueAt(HUD_LAYER, 'display', w), `${w}px`).toBe('contents');
-      expect(valueAt(HUD, 'position', w), `${w}px`).toBe('static');
-      expect(valueAt(HUD, 'flex-wrap', w), `${w}px`).toBe('wrap');
-      expect(valueAt(HUD, 'box-shadow', w), `${w}px`).toBe('none');
-      const hudOrder = Number(valueAt(HUD, 'order', w));
-      expect(Number(valueAt(CLI_SLOT, 'order', w)), `${w}px`).toBeGreaterThan(hudOrder);
-      expect(Number(valueAt(STATUS_SLOT, 'order', w)), `${w}px`).toBeGreaterThan(hudOrder);
-    }
-  });
-
-  it('gives the HUD, CLI and status controls the scrolling shell makes reachable touch sizes (coarse pointers only; #87 block)', () => {
-    // #85 sized these ahead of #87 at ≤ 860 px; the #87 coarse block in 11 now sizes them at every width.
-    for (const w of [...COMPACT, ...WIDER]) {
+  it('gives the HUD, CLI and status controls touch sizes (coarse pointers only; #87 block)', () => {
+    for (const w of [...COMPACT, ...MEDIUM, ...DESKTOP]) {
       expect(valueAt(ZOOM_IN, 'min-width', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
       // The whole HUD strip: DE/SQ labels wrap it into two rows, where 23 px buttons lose their spacing allowance.
       for (const btn of [ZOOM_IN, FIT]) expect(valueAt(btn, 'min-height', w, TOUCH), `${w}px`).toBe('var(--tap-min)');
@@ -799,34 +820,29 @@ describe('#85 Shield ≤ 860 px stays inside the viewport (MF-07)', () => {
   });
 
   it('keeps the stage contract that shield-cli-v3 asserts (overflow hidden, align-items stretch) at every width', () => {
-    for (const w of [...COMPACT, ...WIDER]) {
+    for (const w of [...COMPACT, ...MEDIUM, ...DESKTOP]) {
       expect(valueAt(STAGE, 'overflow-y', w), `${w}px`).toBe('hidden');
       expect(valueAt(STAGE, 'align-items', w), `${w}px`).toBe('stretch');
     }
   });
 
-  it('stacks the panels on every phone in landscape too, also on the ones wider than 860 px (#92)', () => {
-    for (const [w, height] of [[844, 390], [896, 414], [932, 430], [1023, 500]]) {
-      expect(valueAt(BODY, 'grid-template-columns', w, { height }), `${w}×${height}`).toBe('minmax(0, 1fr)');
-      expect(valueAt(SHELL, 'overflow-y', w, { height }), `${w}×${height}`).toBe('auto');
-    }
-    expect(valueAt(BODY, 'grid-template-columns', 1024, { height: 390 }), 'a low desktop window keeps its columns').toBe('42px 192px minmax(280px, 1fr) 216px');
-  });
-
-  it('leaves the layouts above 860 px unchanged', () => {
-    for (const w of WIDER) {
-      const wide = w > 1080;
-      expect(valueAt(BODY, 'grid-template-columns', w), `${w}px`).toBe(
-        wide ? '44px 218px minmax(320px, 1fr) 244px' : '42px 192px minmax(280px, 1fr) 216px'
+  it('leaves the desktop from 1024 px on unchanged, also a low window', () => {
+    for (const [w, height] of [[1024, 768], [1024, 390], [1440, 900]]) {
+      const label = `${w}×${height}`;
+      const get = (el: ReturnType<typeof element>, prop: string): string | null => valueAt(el, prop, w, { height });
+      expect(shown('phases', w, height), label).toEqual(['header', 'rail', 'palette', 'canvas', 'inspector']);
+      expect(get(at('board'), 'display'), label).toBe('flex');
+      expect(get(BODY, 'display'), label).toBe('grid');
+      expect(get(BODY, 'grid-template-columns'), label).toBe(
+        w > 1080 ? '44px 218px minmax(320px, 1fr) 244px' : '42px 192px minmax(280px, 1fr) 216px'
       );
-      expect(valueAt(BODY, 'grid-template-rows', w), `${w}px`).toBeNull();
-      expect(valueAt(BODY, 'flex-shrink', w), `${w}px`).toBe('1 1 auto');
-      expect(valueAt(RAIL_SLOT, 'min-width', w), `${w}px`).toBeNull();
-      expect(valueAt(SHELL, 'overflow-y', w), `${w}px`).toBeNull();
-      expect(valueAt(STEPPER, 'flex-wrap', w), `${w}px`).toBeNull();
-      expect(valueAt(CANVAS_WRAP, 'contain', w), `${w}px`).toBeNull();
-      expect(valueAt(HUD_LAYER, 'display', w), `${w}px`).toBeNull();
-      expect(valueAt(HUD, 'position', w), `${w}px`).toBe('absolute');
+      expect(get(BODY, 'grid-template-rows'), label).toBeNull();
+      expect(get(at('board', PARTS.rail), 'min-width'), label).toBeNull();
+      expect(get(at('board'), 'overflow-y'), label).toBeNull();
+      expect(get(STEPPER, 'flex-wrap'), label).toBeNull();
+      expect(get(at('board', WRAP_PATH), 'contain'), label).toBeNull();
+      expect(get(at('board', HUD_PATH), 'position'), label).toBe('absolute');
+      expect([get(RAIL_BTN, 'width'), get(RAIL_BTN, 'height')], label).toEqual(['34px', '30px']);
     }
   });
 });

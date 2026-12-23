@@ -68,8 +68,16 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     status: 'active',
     featureKey: 'shieldWorkspace',
     load: () => import('./views/shield/index').then((m) => m.createShieldWorkspaceModule()),
-    // Sections (board, 3D, phases, coach) come with the touch layout in #96; the phases are in the header stepper.
-    mobile: { support: { compact: 'full', medium: 'full' }, sections: [] }
+    // Without WebGL 2 the desktop shows the stack-up instead of 3D; here it is in the view sheet of the board (#96).
+    mobile: {
+      support: { compact: 'full', medium: 'full' },
+      sections: [
+        { id: 'board', labelKey: 'mobile.board', icon: SECTION_ICONS.board },
+        { id: '3d', labelKey: 'shield.view3d', icon: SECTION_ICONS.view3d, requires: ['webgl2'] },
+        { id: 'phases', labelKey: 'shield.sectionPhases', icon: SECTION_ICONS.phases },
+        { id: 'check', labelKey: 'shield.sectionCheck', icon: SECTION_ICONS.check }
+      ]
+    }
   }
 ];
 

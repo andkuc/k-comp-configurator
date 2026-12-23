@@ -9,6 +9,7 @@ import {
   type OutlineResizeHandle
 } from '../../../core/shield';
 import {
+  cancelDrawDrag,
   commitActiveDrawDraft,
   createDrawTransientState,
   finishDrawDrag,
@@ -16,23 +17,29 @@ import {
   handleDrawToolPointerMove,
   handleDrawToolRightClick,
   resetDrawTransientState,
-  type ShieldDrawDraft
+  type ShieldDrawDraft,
+  type ShieldDrawTransientState
 } from './interaction-draw';
 import { dispatchShieldKeyDown } from './interaction-keys';
 import {
+  cancelSelectDrag,
   createSelectTransientState,
   finishSelectDrag,
   handleSelectDragMove,
   handleSelectPointerDown,
-  resetSelectTransientState
+  resetSelectTransientState,
+  type ShieldSelectTransientState
 } from './interaction-select';
 import {
+  cancelV1bToolDrag,
   createV1bTransientState,
   finishV1bToolDrag,
   handleV1bToolPointerDown,
   handleV1bToolPointerMove,
   resetV1bTransientState,
-  resolveShieldHoverTooltip
+  resolveShieldHoverTooltip,
+  type ShieldToolPress,
+  type ShieldV1bTransientState
 } from './interaction-tools';
 import { getOutlineHandleCursor, hitTestOutlineHandle } from './outline-handles';
 import type { ShieldSessionStore, ShieldToolId } from './session-store';
@@ -67,8 +74,33 @@ export interface ShieldInteractionCallbacks {
   getTooltipEl: () => HTMLElement | null;
 }
 
+type WorldPoint = { xUm: IntUm; yUm: IntUm };
+
+/** Running drags and open drafts. The touch host (#96) starts them itself, move / drop / cancel work the same for both. */
+export interface ShieldTransientStates {
+  readonly select: ShieldSelectTransientState;
+  readonly tools: ShieldV1bTransientState;
+  readonly draw: ShieldDrawTransientState;
+}
+
 export interface ShieldInteractionController {
   readonly state: ShieldInteractionState;
+  readonly transient: ShieldTransientStates;
+  /** A click of the active tool or placement; `false` in select mode, where a press selects. */
+  clickTool(world: WorldPoint, press: ShieldToolPress): boolean;
+  /** Preview at a point: running drag, open draft, placement ghost; `false` when there is none. */
+  moveTool(world: WorldPoint): boolean;
+  /** Ends the running drag: commit. */
+  dropDrag(): void;
+  /** `pointercancel` or a second finger: the running drag leaves no trace, neither an undo step nor a draft (#96). */
+  cancelDrag(): void;
+  showCursor(world: WorldPoint): void;
+  showTooltip(cssX: number, cssY: number, text: string): void;
+  hideTooltip(): void;
+  rotateGhost(): void;
+  hideGhost(): void;
+  /** Highlights the outline frame and its size, `null` for none. */
+  setHoveredOutline(handle: OutlineResizeHandle | null): void;
   bindCanvas(canvas: HTMLCanvasElement): void;
   onKeyDown(ev: KeyboardEvent): void;
   onKeyUp(ev: KeyboardEvent): void;
@@ -128,6 +160,74 @@ export function createShieldInteractionController(
     hideTooltip();
   };
 
+  const rotateGhost = (): void => {
+    ghostRotationDeg = (ghostRotationDeg + store.screenRotationDeg(90) + 360) % 360;
+    cb.drawCanvas();
+  };
+
+  const clickTool = (world: WorldPoint, press: ShieldToolPress): boolean => {
+    if (store.placingFootprintId) {
+      store.placeNewPart(store.placingFootprintId, world.xUm, world.yUm, ghostRotationDeg);
+      store.placingFootprintId = null;
+      ghostWorldUm = null;
+      ghostRotationDeg = 0;
+      cb.refreshPanels();
+      return true;
+    }
+    if (store.toolMode === 'route' || store.toolMode === 'via') {
+      if (store.toolMode === 'route') store.startOrAdvanceRoute(world.xUm, world.yUm);
+      else store.dropViaAndFlipLayer(world.xUm, world.yUm);
+      cb.refreshPanels();
+      cb.refreshHeader();
+      return true;
+    }
+    return handleV1bToolPointerDown(store, world, press, v1b, cb) || handleDrawToolPointerDown(store, world, drawSt, cb);
+  };
+
+  const moveTool = (world: WorldPoint): boolean => {
+    if (handleV1bToolPointerMove(store, world, v1b, cb) || handleDrawToolPointerMove(store, world, drawSt, cb)) {
+      hideTooltip();
+      return true;
+    }
+    if (handleSelectDragMove(store, world, sel, cb, hideTooltip)) return true;
+    if (store.placingFootprintId) {
+      hideTooltip();
+      ghostWorldUm = { xUm: snapUm(world.xUm, store.gridUm), yUm: snapUm(world.yUm, store.gridUm) };
+      cb.drawCanvas();
+      return true;
+    }
+    if (store.toolMode === 'route' && store.routeDraft) {
+      store.updateRouteDraftCursor(world.xUm, world.yUm, true);
+      cb.drawCanvas();
+      return true;
+    }
+    return false;
+  };
+
+  const dropDrag = (): void => {
+    if (finishV1bToolDrag(store, v1b, cb) || finishDrawDrag(store, drawSt, cb)) return;
+    finishSelectDrag(store, sel, cb);
+  };
+
+  const cancelDrag = (): void => {
+    panDrag = null;
+    const cancelled = [cancelV1bToolDrag(v1b), cancelDrawDrag(drawSt), cancelSelectDrag(store, sel)];
+    if (cancelled.includes(true)) cb.drawCanvas();
+  };
+
+  const showCursor = (world: WorldPoint): void => {
+    const cursorEl = cb.getCursorEl();
+    if (!cursorEl) return;
+    const u = store.gridConfig.unit;
+    const relInfo = store.markOriginUm
+      ? ` (Δ ${formatShieldCoordValue(world.xUm - store.markOriginUm.xUm, u)}, ${formatShieldCoordValue(world.yUm - store.markOriginUm.yUm, u)})`
+      : '';
+    const draftInfo = store.routeDraft
+      ? ` · ${store.routeDraft.netLabel} (${store.routeDraft.layer})`
+      : '';
+    cursorEl.textContent = `${formatShieldCoordPair(world.xUm, world.yUm, u)}${relInfo}${draftInfo}`;
+  };
+
   const bindCanvas = (cv: HTMLCanvasElement): void => {
     cv.addEventListener(
       'wheel',
@@ -154,8 +254,7 @@ export function createShieldInteractionController(
 
       if (ev.button === 1 || ev.button === 2 || (ev.shiftKey && store.toolMode !== 'group')) {
         if (ev.button === 2 && store.placingFootprintId) {
-          ghostRotationDeg = (ghostRotationDeg + store.screenRotationDeg(90) + 360) % 360;
-          cb.drawCanvas();
+          rotateGhost();
           return;
         }
         if (ev.button === 2 && store.routeDraft) {
@@ -177,36 +276,7 @@ export function createShieldInteractionController(
         return;
       }
 
-      if (store.placingFootprintId) {
-        store.placeNewPart(store.placingFootprintId, world.xUm, world.yUm, ghostRotationDeg);
-        store.placingFootprintId = null;
-        ghostWorldUm = null;
-        ghostRotationDeg = 0;
-        cb.refreshPanels();
-        return;
-      }
-
-      if (store.toolMode === 'route') {
-        store.startOrAdvanceRoute(world.xUm, world.yUm);
-        cb.refreshPanels();
-        cb.refreshHeader();
-        return;
-      }
-
-      if (store.toolMode === 'via') {
-        store.dropViaAndFlipLayer(world.xUm, world.yUm);
-        cb.refreshPanels();
-        cb.refreshHeader();
-        return;
-      }
-
-      if (handleV1bToolPointerDown(store, world, ev, v1b, cb)) {
-        return;
-      }
-      if (handleDrawToolPointerDown(store, world, drawSt, cb)) {
-        return;
-      }
-
+      if (clickTool(world, ev)) return;
       handleSelectPointerDown(store, world, ev.clientX - rect.left, ev.clientY - rect.top, sel, drawSt, cb);
     });
 
@@ -236,37 +306,8 @@ export function createShieldInteractionController(
       }
 
       const world = store.screenToWorldUm(cx, cy);
-      const cursorEl = cb.getCursorEl();
-      if (cursorEl) {
-        const u = store.gridConfig.unit;
-        const relInfo = store.markOriginUm
-          ? ` (Δ ${formatShieldCoordValue(world.xUm - store.markOriginUm.xUm, u)}, ${formatShieldCoordValue(world.yUm - store.markOriginUm.yUm, u)})`
-          : '';
-        const draftInfo = store.routeDraft
-          ? ` · ${store.routeDraft.netLabel} (${store.routeDraft.layer})`
-          : '';
-        cursorEl.textContent = `${formatShieldCoordPair(world.xUm, world.yUm, u)}${relInfo}${draftInfo}`;
-      }
-
-      if (handleV1bToolPointerMove(store, world, v1b, cb) || handleDrawToolPointerMove(store, world, drawSt, cb)) {
-        hideTooltip();
-        return;
-      }
-
-      if (handleSelectDragMove(store, world, sel, cb, hideTooltip)) return;
-
-      if (store.placingFootprintId) {
-        hideTooltip();
-        ghostWorldUm = { xUm: snapUm(world.xUm, store.gridUm), yUm: snapUm(world.yUm, store.gridUm) };
-        cb.drawCanvas();
-        return;
-      }
-
-      if (store.toolMode === 'route' && store.routeDraft) {
-        store.updateRouteDraftCursor(world.xUm, world.yUm, true);
-        cb.drawCanvas();
-        return;
-      }
+      showCursor(world);
+      if (moveTool(world)) return;
 
       const hoverRes = resolveShieldHoverTooltip(store, world);
       if (hoverRes.tooltip) showTooltip(cx, cy, hoverRes.tooltip);
@@ -303,6 +344,8 @@ export function createShieldInteractionController(
       finishSelectDrag(store, sel, cb);
     };
     cv.addEventListener('pointerup', () => finishDrag(false));
+    // The browser sends `pointerleave` right after it, which commits: whatever was dragged has to be back by then (#96)
+    cv.addEventListener('pointercancel', cancelDrag);
     cv.addEventListener('pointerleave', () => {
       finishDrag(true);
       hideTooltip();
@@ -356,6 +399,17 @@ export function createShieldInteractionController(
         graphicDragDeltaUm: drawSt.graphicDrag ? { dxUm: drawSt.graphicDrag.dxUm, dyUm: drawSt.graphicDrag.dyUm } : null
       };
     },
+    transient: { select: sel, tools: v1b, draw: drawSt },
+    clickTool,
+    moveTool,
+    dropDrag,
+    cancelDrag,
+    showCursor,
+    showTooltip,
+    hideTooltip,
+    rotateGhost,
+    hideGhost: () => { ghostWorldUm = null; },
+    setHoveredOutline: (handle) => { hoveredOutlineHandle = handle; },
     bindCanvas,
     onKeyDown,
     onKeyUp,

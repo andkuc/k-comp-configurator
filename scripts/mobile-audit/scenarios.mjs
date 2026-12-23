@@ -42,7 +42,7 @@ const CANVAS = Object.freeze(['#canvasWrapper', '.shield-canvas', 'canvas']);
  * - `mobileView`: tap this bottom-nav entry first (mobile shell only);
  * - `open`: click the first element matching this selector; `ready`: wait until it is visible;
  * - `tap` / `taps`: touch it with a finger instead, this many times (default 1): the canvas and the placement tell
- *   finger and mouse apart (#95);
+ *   finger and mouse apart (#95); together with `open` it comes after it (#96: choose a part, then place it);
  * - `close` / `closeWhen`: undo `open` afterwards (only if `closeWhen` matches);
  * - `region`: which part of the page is measured; `canvas`: containers whose clipping is intended;
  * - `metrics`: named element sizes for the report; `checkSwitch`: a workspace switch must be reachable.
@@ -95,8 +95,23 @@ export const VIEWS = Object.freeze([
     region: MAIN_REGION, canvas: CANVAS, metrics: { stage: '#workspaceStage' }
   },
   {
-    id: 'shield', layouts: ALL, workspace: 'shield', ready: '.shield-body', region: MAIN_REGION,
+    id: 'shield', layouts: ['expanded'], workspace: 'shield', ready: '.shield-body', region: MAIN_REGION,
     canvas: CANVAS, metrics: { stage: '#workspaceStage', shieldBody: '.shield-body' }, checkSwitch: true
+  },
+  // Sections and sheets of the shield editor below the desktop width (#96). Without 3D: the CI runner has no WebGL2
+  ...[['board', '.shield-mobile-bar'], ['phases', '.shield-stepper'], ['check', '.shield-coach-card']].map(([section, ready]) => ({
+    id: `shield-${section}`, layouts: MOBILE, workspace: 'shield', mobileView: section, ready, region: MAIN_REGION,
+    canvas: CANVAS, metrics: { stage: '#workspaceStage', canvas: '.shield-canvas-wrap' }, checkSwitch: true
+  })),
+  ...[['options', '[data-shield-sheet="options"]'], ['grid', '[data-shield-sheet="grid"]'], ['view', '[data-shield-sheet="view"]'], ['parts', '.shield-rail-slot [data-toggle-bom]']].map(([sheet, open]) => ({
+    id: `shield-${sheet}`, layouts: MOBILE, workspace: 'shield', mobileView: 'board', open, ready: '.sheet-panel .shield-sheet',
+    close: '.sheet-close', closeWhen: '.sheet', region: { include: ['.sheet-panel'] }
+  })),
+  {
+    // Places a test point with a finger: context bar and nudge pad of the new part; undo takes it away again
+    id: 'shield-selected', layouts: ALL, touch: true, workspace: 'shield', mobileView: 'board',
+    open: '.shield-palette [data-place-fp="TestPoint_1mm"]', tap: '.shield-canvas', ready: '.shield-nudge-pad [data-nudge]',
+    close: '.shield-header-bar [data-act="undo"]', region: MAIN_REGION, canvas: CANVAS, metrics: { bar: '.shield-touch-bar', pad: '.shield-nudge-pad' }
   },
   { id: 'program', layouts: ALL, workspace: 'program', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },
   {
