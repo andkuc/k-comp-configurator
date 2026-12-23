@@ -9,6 +9,7 @@ import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import type { CircuitDocument } from '../../types';
 import { $ } from '../dom-utils';
+import type { DragHandlers } from '../input/drags';
 import { capturePointerSafe, clientToSvg, createSvgEl, releasePointerSafe } from '../workbench/shared';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import { getWorldCircuitPartPins } from './part-svg';
@@ -116,7 +117,7 @@ export function findNearestCircuitDropTarget(
 export function renderCircuitDragOverlay(
   origin: CircuitWireDragOrigin,
   targets: ReadonlyArray<CircuitDropTarget>,
-  cursorPt: Point2D,
+  cursorPt: Point2D | null,
   snapped: CircuitDropTarget | null
 ): void {
   const layer = $('#dragOverlayLayer') as SVGGElement | null;
@@ -151,6 +152,8 @@ export function renderCircuitDragOverlay(
       }, tgt.shortLabel));
     }
   }
+
+  if (!cursorPt) return;
 
   // Smooth live preview cable with glow halo from origin pin to cursor / snapped pin
   const end = snapped ? snapped.pt : cursorPt;
@@ -214,58 +217,46 @@ export function clearCircuitDragOverlay(): void {
 }
 
 /**
- * Starts an interactive drag-to-wire session directly from a discrete component pin or wire end-handle.
+ * Drag-to-wire from a discrete component pin or a wire end-handle (`canvasDrags`). `immediate`: the end-handle follows the
+ * mouse from the press on; pins, touch and pen start with the first move past the drag threshold.
  */
-export function startCircuitWireDrag(
-  ev: PointerEvent,
+export function circuitWireDragHandlers(
+  press: PointerEvent,
   doc: CircuitDocument,
   origin: CircuitWireDragOrigin,
-  cb: CircuitWireDragCallbacks
-): void {
-  ev.stopPropagation();
-  ev.preventDefault();
-  appBus.emit('tooltip:hide');
-  setHoveredNet(null);
-  capturePointerSafe(ev.pointerId);
+  cb: CircuitWireDragCallbacks,
+  immediate: boolean
+): DragHandlers {
+  let targets: CircuitDropTarget[] | null = null;
+  let snapped: CircuitDropTarget | null = null;
 
-  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
-  if (masterSvg) masterSvg.classList.add('wiring-drag');
-
-  const targets = collectCircuitWireDropTargets(doc, origin.partId, origin.pinId, cb.getPartPos);
-  let cursorPt = clientToSvg(ev.clientX, ev.clientY);
-  let snapped = findNearestCircuitDropTarget(targets, cursorPt);
-  renderCircuitDragOverlay(origin, targets, cursorPt, snapped);
-
-  const onMove = (me: PointerEvent): void => {
-    if (me.pointerId !== ev.pointerId) return;
-    cursorPt = clientToSvg(me.clientX, me.clientY);
+  const follow = (ev: PointerEvent): void => {
+    if (!targets) {
+      appBus.emit('tooltip:hide');
+      setHoveredNet(null);
+      capturePointerSafe(press.pointerId);
+      $('#masterSvg')?.classList.add('wiring-drag');
+      targets = collectCircuitWireDropTargets(doc, origin.partId, origin.pinId, cb.getPartPos);
+    }
+    const cursorPt = clientToSvg(ev.clientX, ev.clientY);
     snapped = findNearestCircuitDropTarget(targets, cursorPt);
     renderCircuitDragOverlay(origin, targets, cursorPt, snapped);
   };
-
-  const finish = (commit: boolean): void => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onCancel);
-    releasePointerSafe(ev.pointerId);
+  const stop = (): void => {
+    if (!targets) return;
+    releasePointerSafe(press.pointerId);
     clearCircuitDragOverlay();
-
-    if (commit && snapped) {
-      if (snapped.kind === 'board-pin') {
-        cb.onConnectBoardPin(origin.partId, origin.pinId, snapped.boardPinId);
-      } else {
-        cb.onConnectPartPin(origin.partId, origin.pinId, snapped.partId, snapped.pinId);
-      }
-    }
   };
 
-  const onUp = (ue: PointerEvent): void => {
-    if (ue.pointerId !== ev.pointerId) return;
-    finish(true);
+  if (immediate) follow(press);
+  return {
+    immediate,
+    move: follow,
+    drop() {
+      stop();
+      if (snapped?.kind === 'board-pin') cb.onConnectBoardPin(origin.partId, origin.pinId, snapped.boardPinId);
+      else if (snapped) cb.onConnectPartPin(origin.partId, origin.pinId, snapped.partId, snapped.pinId);
+    },
+    cancel: stop
   };
-  const onCancel = (): void => finish(false);
-
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onCancel);
 }

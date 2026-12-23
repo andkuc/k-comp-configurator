@@ -11,6 +11,16 @@ import { isSinglePanel } from './layout/viewport';
 
 export const $ = (sel: string): any => document.querySelector(sel);
 
+/** Lights up `hwId` on the board while mouse or pen is over `el`. A finger has no hover: its enter and leave come with
+ *  the tap, which has an effect of its own (#95). */
+export function bindHwHover(el: Element, hwId: string): void {
+  const emit = (id: string | null) => (e: Event): void => {
+    if ((e as PointerEvent).pointerType !== 'touch') appBus.emit('hover:hw', { hwId: id });
+  };
+  el.addEventListener('pointerenter', emit(hwId));
+  el.addEventListener('pointerleave', emit(null));
+}
+
 export function syncProjectNameUI(): void {
   const inp = $('#projectNameInput') as HTMLInputElement | null;
   if (inp && inp.value !== state.projectName) {

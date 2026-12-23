@@ -108,6 +108,25 @@ describe('#91 bottom sheet', () => {
     expect(root()).toBeNull();
   });
 
+  it('ignores the click and the context menu of the press that opened it (#95), not keys and not later taps', () => {
+    const fromPointer = (type: string): Event => new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1 });
+    const picked = vi.fn();
+    const sheet = open();
+    sheet.body.addEventListener('click', picked);
+    document.getElementById('a')!.dispatchEvent(fromPointer('click'));
+    root()!.dispatchEvent(fromPointer('click'));
+    expect(root()).not.toBeNull();
+    expect(picked).not.toHaveBeenCalled();
+    const menu = fromPointer('contextmenu');
+    root()!.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    document.getElementById('a')!.click(); // Enter on the focused entry: no pointer behind it
+    expect(picked).toHaveBeenCalledTimes(1);
+    document.getElementById('b')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    document.getElementById('b')!.dispatchEvent(fromPointer('click'));
+    expect(picked).toHaveBeenCalledTimes(2);
+  });
+
   it('returns the focus to the trigger on every way out and reports the close once', () => {
     for (const leave of [() => press('Escape'), () => root()!.click(), () => closeBtn().click(), () => closeSheet()]) {
       const onClose = vi.fn();
@@ -136,8 +155,8 @@ describe('#91 bottom sheet', () => {
   });
 
   it('is capped by 100dvh minus the safe areas, scrolls inside and lies above the shell but below the dialogs', () => {
-    const rule = (selector: string): Record<string, string> =>
-      declarations(cascade().find((r) => r.file === '03-mobile.css' && r.selector === selector && r.media.join() === '@media (max-width: 1023px)')!);
+    const rule = (selector: string, media = ''): Record<string, string> =>
+      declarations(cascade().find((r) => r.file === '03-mobile.css' && r.selector === selector && r.media.join() === media)!);
     const cap = rule('.sheet-panel')['max-height'];
     expect(cap).toMatch(/^calc\(100dvh - \d+px/);
     expect(cap).toContain('env(safe-area-inset-top, 0px)');
@@ -145,11 +164,12 @@ describe('#91 bottom sheet', () => {
     expect(rule('.sheet-body')['overflow-y']).toBe('auto');
     expect(rule('.sheet-body')['overscroll-behavior']).toBe('contain');
     const z = Number(rule('.sheet')['z-index']);
-    for (const below of ['.topbar', '.mobile-nav', '.topbar-actions']) expect(z, below).toBeGreaterThan(Number(rule(below)['z-index']));
+    for (const below of ['.topbar', '.mobile-nav', '.topbar-actions']) expect(z, below).toBeGreaterThan(Number(rule(below, '@media (max-width: 1023px)')['z-index']));
     const dialog = cascade().find((r) => r.file === '01-base-layout.css' && r.selector === '.modal' && 'z-index' in declarations(r))!;
     expect(z).toBeLessThan(Number(declarations(dialog)['z-index']));
-    // ≥ 1024 px has no sheet: its looks exist below the desktop width only (plus the touch sizes).
-    const elsewhere = cascade().filter((r) => selectors(r).some((s) => /\.sheet\b/.test(s)) && !/max-width: 1023px|pointer: coarse/.test(r.media.join()));
-    expect(elsewhere.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
+    // #95: a touch screen of 1024 px and more opens the action sheet, so nothing of it is tied to the mobile shell.
+    const shellOnly = cascade().filter((r) => selectors(r).some((sel) => /^\.sheet\b/.test(sel) && !/ /.test(sel)) && /max-width/.test(r.media.join()));
+    expect(shellOnly.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
+    expect(rule('.sheet', '@media (min-width: 600px)')['flex-direction']).toBe('row');
   });
 });

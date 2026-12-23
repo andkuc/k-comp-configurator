@@ -69,7 +69,7 @@ For every mounting hole (xMm, yMm, drillMm):
 - **Hygiene guards (enforced by CI):**
   - Zero `<filter>` elements (Inkscape-safe).
   - Zero `<script>`, `on*=`, or `javascript:` URIs.
-  - Zero `"Arduino"` or `"SPI"` text labels.
+  - Zero `"Arduino"` text labels.
 - **Display tip (OLED / TFT):** Keep the crisp screen graphics inside `module.svg` and model only a **4-sided hollow bezel frame** in `topBodies3d` (as in `oled-ssd1306`) so the SVG screen artwork stays clearly visible in 3D instead of being covered by a solid box.
 
 ---

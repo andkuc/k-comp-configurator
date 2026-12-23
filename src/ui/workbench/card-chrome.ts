@@ -11,8 +11,14 @@ import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import type { ComponentDef } from '../../types';
 import { showToast } from '../dom-utils';
+import type { DragHandlers } from '../input/drags';
+import { setTouchTarget, type TouchInfo } from '../input/touch-model';
 import { updateResetPositionsVisibility, type PlacedComponentBox } from './layout';
-import { startWireDrag } from './wire-layer';
+import { canvasDrags } from './canvas-drag';
+import { bindCanvasInfo, bindHoverTip } from './info-tip';
+import { moduleTouch } from './module-actions';
+import { wireDragHandlers } from './wire-layer';
+
 /** A rendered card (card-render.ts) with the anchors the chrome attaches to. */
 export interface RenderedComponentCard {
   cardG: SVGGElement;
@@ -24,14 +30,15 @@ export interface RenderedComponentCard {
 }
 
 export interface CardChromeActions {
-  /** Larger touch hit areas on mobile viewports. */
+  /** Hit areas sized for a finger. */
   mobile: boolean;
-  /** True while a wire drag, card drag or card rotation runs (tooltips stay hidden). */
-  isBusy(): boolean;
   /** True right after a drag or pan ended, so the trailing click is ignored. */
   isClickSuppressed(): boolean;
   toggleFocus(instanceId: string): void;
   quickRotate(instanceId: string, deltaDeg: number): void;
+  /** Starts moving the card (touch: only while it is selected). */
+  dragCard(press: PointerEvent, instanceId: string): DragHandlers | null;
+  rotateByHandle(press: PointerEvent, instanceId: string): DragHandlers | null;
   /** Re-renders all cards and wires (after a position or rotation reset). */
   rerender(): void;
 }
@@ -43,7 +50,22 @@ function hitsControl(e: Event, selectors: string[] = CARD_CONTROL_SELECTORS): bo
   return Boolean(target && selectors.some((sel) => target.closest(sel)));
 }
 
+const cardKey = (box: PlacedComponentBox): string => `card:${box.inst.instanceId}`;
+
+function cardTouchInfo(def: ComponentDef): TouchInfo {
+  return {
+    html: `<strong>${escapeHtml(getDisplayLabel(def))}</strong> (${escapeHtml(def.voltage)})<br><span class="tip-accent">${escapeHtml(t('touch.cardHint'))}</span>`
+  };
+}
+
 function bindCardListeners(cardG: SVGGElement, box: PlacedComponentBox, def: ComponentDef, actions: CardChromeActions): void {
+  setTouchTarget(cardG, {
+    key: cardKey(box),
+    solid: true,
+    ...moduleTouch(box.inst, def),
+    info: () => cardTouchInfo(def),
+    drag: (press) => actions.dragCard(press, box.inst.instanceId)
+  });
   cardG.addEventListener('click', (e: MouseEvent) => {
     e.stopPropagation();
     if (actions.isClickSuppressed() || hitsControl(e)) return;
@@ -79,11 +101,12 @@ interface ActionButtonSpec {
   stroke: string;
   fill: string;
   textFill: string;
-  onClick: (e: MouseEvent) => void;
+  /** `null`: tapped. */
+  onClick: (e: MouseEvent | null) => void;
   tipHtml: string;
 }
 
-function makeCardActionBtn(spec: ActionButtonSpec, qy: number, actions: CardChromeActions): SVGGElement {
+function makeCardActionBtn(spec: ActionButtonSpec, qy: number, isSelected: () => boolean): SVGGElement {
   const g = document.createElementNS(SVG_NS, 'g');
   g.setAttribute('class', `comp-quick-btn ${spec.cls}`);
   const r = document.createElementNS(SVG_NS, 'rect');
@@ -113,10 +136,16 @@ function makeCardActionBtn(spec: ActionButtonSpec, qy: number, actions: CardChro
     e.stopPropagation();
     spec.onClick(e);
   });
-  g.addEventListener('mouseenter', (ev: MouseEvent) => {
-    if (!actions.isBusy()) appBus.emit('tooltip:showCustom', { html: spec.tipHtml, ev });
+  bindHoverTip(g, () => ({ html: spec.tipHtml }), false);
+  // A few px wide on a phone: only on the selected card, elsewhere the tap means the card
+  setTouchTarget(g, {
+    key: spec.cls,
+    direct() {
+      if (!isSelected()) return false;
+      spec.onClick(null);
+      return true;
+    }
   });
-  g.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
   return g;
 }
 
@@ -144,7 +173,7 @@ export function attachCardHeaderChrome(
       cls: 'comp-quick-rotate', x: box.x + box.w - 39, label: '↻',
       fontFamily: 'system-ui, sans-serif', fontStyle: '', fontSize: '11',
       stroke: borderCol, fill: btnFill, textFill: light ? '#0f172a' : '#e0f2fe',
-      onClick: (e) => actions.quickRotate(box.inst.instanceId, e.shiftKey ? -90 : 90),
+      onClick: (e) => actions.quickRotate(box.inst.instanceId, e?.shiftKey ? -90 : 90),
       tipHtml: t('card.rotTip')
     },
     {
@@ -155,7 +184,8 @@ export function attachCardHeaderChrome(
       tipHtml: t('card.delTip', { name: escapeHtml(getDisplayLabel(def)) })
     }
   ];
-  for (const spec of specs) card.hdrContent.appendChild(makeCardActionBtn(spec, qy, actions));
+  const { isSelected } = moduleTouch(box.inst, def);
+  for (const spec of specs) card.hdrContent.appendChild(makeCardActionBtn(spec, qy, isSelected));
 }
 
 function renderOptionalPinPad(
@@ -210,52 +240,29 @@ function renderOptionalPinPad(
   plusTxt.textContent = '+';
   opG.appendChild(plusTxt);
 
-  opG.addEventListener('mouseenter', (ev: MouseEvent) => {
-    if (actions.isBusy()) return;
+  const activate = (): void => { activateOptionalPin(box.inst.instanceId, op.id); };
+  const pullWire = (ev: PointerEvent): DragHandlers => {
+    const startMaster = rotatePoint(px, py, cx, cy, rot);
+    return wireDragHandlers(ev, {
+      instanceId: box.inst.instanceId,
+      compPinId: op.id,
+      startPt: startMaster,
+      exitX: startMaster.x + (px >= cx ? 24 : -24),
+      vertical: false
+    }, false);
+  };
+  bindCanvasInfo(opG, (touch) => {
     const noteStr = op.note ? `<br><span class="tip-muted">${escapeHtml(op.note)}</span>` : '';
-    appBus.emit('tooltip:showCustom', {
-      html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(op.id)}</strong> <span class="badge">${escapeHtml(t('pin.optionalTag'))}</span>${noteStr}<br><span class="tip-accent">${escapeHtml(t('tip.optPinClickOrDrag'))}</span>`,
-      ev
-    });
-  });
-  opG.addEventListener('mousemove', (ev: MouseEvent) => {
-    if (!actions.isBusy()) appBus.emit('tooltip:move', { ev });
-  });
-  opG.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+    const hint = t(touch ? 'touch.padHint' : 'tip.optPinClickOrDrag');
+    return {
+      html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(op.id)}</strong> <span class="badge">${escapeHtml(t('pin.optionalTag'))}</span>${noteStr}<br><span class="tip-accent">${escapeHtml(hint)}</span>`
+    };
+  }, { key: `pad:${box.inst.instanceId}:${op.id}`, pin: true, ...moduleTouch(box.inst, def), activate, drag: pullWire });
 
   opG.addEventListener('pointerdown', (ev: PointerEvent) => {
     ev.stopPropagation();
     ev.preventDefault();
-    const startX = ev.clientX;
-    const startY = ev.clientY;
-    const startMaster = rotatePoint(px, py, cx, cy, rot);
-    let dragged = false;
-
-    const onMove = (mv: PointerEvent): void => {
-      if (dragged) return;
-      if (Math.hypot(mv.clientX - startX, mv.clientY - startY) > 5) {
-        dragged = true;
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
-        startWireDrag(mv, {
-          instanceId: box.inst.instanceId,
-          compPinId: op.id,
-          startPt: startMaster,
-          exitX: startMaster.x + (px >= cx ? 24 : -24),
-          vertical: false
-        });
-      }
-    };
-    const onUp = (): void => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      if (!dragged) activateOptionalPin(box.inst.instanceId, op.id);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    canvasDrags.begin(ev, () => ({ ...pullWire(ev), release: activate }));
   });
 
   card.cardG.appendChild(opG);
@@ -315,15 +322,13 @@ function renderRotationHandle(
   rotArrow.setAttribute('pointer-events', 'none');
   rotG.appendChild(rotArrow);
 
-  rotG.addEventListener('mouseenter', (ev: MouseEvent) => {
-    if (actions.isBusy()) return;
-    const curRot = box.inst.rotation || 0;
-    appBus.emit('tooltip:showCustom', { html: t('card.rotHandleTip', { name: escapeHtml(def.name), deg: curRot }), ev });
+  bindHoverTip(rotG, () => ({ html: t('card.rotHandleTip', { name: escapeHtml(def.name), deg: box.inst.rotation || 0 }) }));
+  setTouchTarget(rotG, {
+    key: cardKey(box),
+    ...moduleTouch(box.inst, def),
+    info: () => cardTouchInfo(def),
+    drag: (press) => actions.rotateByHandle(press, box.inst.instanceId)
   });
-  rotG.addEventListener('mousemove', (ev: MouseEvent) => {
-    if (!actions.isBusy()) appBus.emit('tooltip:move', { ev });
-  });
-  rotG.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
   rotG.addEventListener('dblclick', (e: MouseEvent) => {
     e.stopPropagation();
     if (box.inst.rotation && box.inst.rotation % 360 !== 0) {

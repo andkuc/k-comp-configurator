@@ -82,8 +82,9 @@ export interface AppEventMap {
   'hover:net': { netId: string | null };
   'hover:hw': { hwId: string | null };
   'target:flash': FlashTargetOptions;
-  'tooltip:showPin': { pinId: string; ev: unknown };
   'tooltip:showCustom': { html: string; ev?: unknown };
+  /** Stays next to the finger until something hides it (#95). */
+  'tooltip:pin': { html: string; at: { clientX: number; clientY: number } };
   'tooltip:move': { ev: unknown };
   'tooltip:hide': void;
   'modal:openComponentInfo': { compId: string };

@@ -3,7 +3,7 @@ docQuality: reviewed
 friendlyName: Push-Button
 subtitle: Momentary Tactile Switch (INPUT_PULLUP)
 maxReason: Up to 4 external tactile buttons using internal pull-up resistors.
-howToConnect: Connect SIG to any digital GPIO pin (configured with INPUT_PULLUP) and GND to ground.
+howToConnect: Connect SIG to any digital GPIO pin (configured with INPUT_PULLUP) and GND to ground. Use two legs on the same side of the button, because legs that face each other are always connected inside.
 summary: Momentary tactile switch that closes to GND when pressed; uses the MCU internal pull-up resistor.
 ideas:
   - Mode selector

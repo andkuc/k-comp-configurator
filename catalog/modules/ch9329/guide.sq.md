@@ -1,6 +1,6 @@
 ---
 docQuality: reviewed
-sourceHash: 946b38d7
+sourceHash: d1c8c94e
 friendlyName: Përshtatës USB Tastierë & Maus
 subtitle: Emulator UART-në-USB Tastierë & Maus
 maxReason: Përdor SoftwareSerial UART dhe vepron si një pajisje e vetme USB HID.
@@ -19,7 +19,7 @@ flow:
   - Kompjuteri i Synuar
 flowNote: Kornizat UART nga MCU përkthehen nga CH9329 në raporte standarde USB HID të mausit dhe tastierës.
 hardwarePitfalls:
-  - warning: CH9329 duhet të jetë në Modalitetin 0 (Maus & Tastierë) në 9600 baud; nëse ndryshohet në 115200 baud ose modalitet tjetër, i injoron komandat.
+  - warning: CH9329 duhet të jetë në Modalitetin 0 (Maus & Tastierë, pa jumper në pinat MODE/CFG) në 9600 baud; nëse ndryshohet në 115200 baud ose modalitet tjetër, i injoron komandat.
   - warning: Lidhni linjat UART kryq midis MCU dhe modulit (MCU RX me CH9329 TX, MCU TX me CH9329 RX) me 5V/GND të përbashkët.
 ---
 

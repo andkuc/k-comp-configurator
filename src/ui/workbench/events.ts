@@ -9,28 +9,35 @@ import {
   resetViewFit, zoomToBoard, capturePointerSafe, releasePointerSafe,
   updateResetPositionsVisibility, autoLayoutComponents, refreshTouchHitSizes, scheduleTouchHitRefresh
 } from './layout';
-import {
-  startCompDrag, onCompDragMove, onCompDragEnd,
-  startCompRotate, onCompRotateMove, onCompRotateEnd,
-  renderDockedComponentsAndWires
-} from './component-cards';
-import {
-  setHoveredNet, onWireDragMove, onWireDragEnd, cancelWireDrag,
-  onSegmentDragMove, onSegmentDragEnd, cancelSegmentDrag
-} from './wire-layer';
+import { bindCanvasGestures, canvasDrags } from './canvas-drag';
+import { compRotateHandlers, renderDockedComponentsAndWires, startCompDrag } from './component-cards';
+import { setHoveredNet } from './wire-layer';
+import { bindCanvasTouch, type CanvasTouch } from './touch-controller';
 import { appBus } from '../../store/bus';
 import {
   beginPlacementDrag, bindPlacementSession, dragPlacement, endPlacementDrag,
   isPlacementActive, movePlacement, notePlacementTouch, placeGhost, rotatePlacement
 } from './placement/session';
-import { createGestureMachine } from '../input/gestures';
+import { createGestureMachine, pointerKind } from '../input/gestures';
 
-/**
- * Touch contacts live in `state.touchPointers` (shared with the tests and the drag modules). The Hardware canvas
- * keeps its pre-#89 thresholds: a pan counts as moved after 4 px for every pointer type (the 8 px for touch and pen
- * of concept §8.3 come with #95); no long-press handler, so the machine starts no timers.
- */
-const gestures = createGestureMachine({ contacts: state.touchPointers, thresholds: { dragThresholdPx: 4 } });
+/** Touch contacts live in `state.touchPointers` (shared with the tests). Thresholds of concept §8.3: 4 px mouse, 8 px touch and pen. */
+const gestures = createGestureMachine({
+  contacts: state.touchPointers,
+  holds: (press) => touch?.holds(press) ?? false,
+  onLongPress: (press) => touch?.longPress(press)
+});
+bindCanvasGestures(gestures);
+let touch: CanvasTouch | null = null;
+
+/** Stops the canvas pan; returns whether it had moved. */
+function stopCanvasPan(): boolean {
+  if (!state.panning) return false;
+  const { pointerId, moved } = state.panning;
+  releasePointerSafe(pointerId);
+  state.panning = null;
+  $('#masterSvg').classList.remove('panning');
+  return moved;
+}
 
 /** The second finger starts the pinch (no-op unless exactly two contacts and no pinch yet). */
 export function startPinchZoom() {
@@ -38,42 +45,11 @@ export function startPinchZoom() {
   if (!start) return;
   const startVb = { ...state.vb };
 
-  // A second finger always wins (#86): cancel a single-finger pan, rewire, segment or card drag/rotate and restore
-  // the wire or card as it was before the press (nothing is committed, no undo step), then pinch.
-  if (state.panning) {
-    releasePointerSafe(state.panning.pointerId);
-    state.panning = null;
-    $('#masterSvg').classList.remove('panning');
-  }
-  if (state.dragWire) cancelWireDrag();
-  if (state.dragWireSeg) cancelSegmentDrag();
-  if (state.dragComp) {
-    const dc = state.dragComp;
-    releasePointerSafe(dc.pointerId);
-    if (dc.entry.cardG) dc.entry.cardG.classList.remove('is-dragging');
-    $('#masterSvg').classList.remove('comp-dragging');
-    state.dragComp = null;
-    if (dc.moved) {
-      const inst = state.active.find((i) => i.instanceId === dc.instanceId);
-      if (inst) inst.customPos = dc.origCustomPos ?? null;
-      updateResetPositionsVisibility();
-      renderDockedComponentsAndWires();
-    }
-  }
-  if (state.rotateComp) {
-    const rc = state.rotateComp;
-    releasePointerSafe(rc.pointerId);
-    if (rc.entry.cardG) rc.entry.cardG.classList.remove('is-rotating');
-    $('#masterSvg').classList.remove('comp-rotating');
-    $('#dragOverlayLayer').innerHTML = '';
-    state.rotateComp = null;
-    if (rc.moved) {
-      const inst = state.active.find((i) => i.instanceId === rc.instanceId);
-      if (inst) inst.rotation = rc.origRot;
-      updateResetPositionsVisibility();
-      renderDockedComponentsAndWires();
-    }
-  }
+  // A second finger always wins (#86): cancel a single-finger pan or any drag (#95: also of circuit parts, pins and
+  // wires) and restore everything as it was before the press (nothing is committed, no undo step), then pinch.
+  stopCanvasPan();
+  canvasDrags.cancel();
+  touch?.up(null);
   appBus.emit('tooltip:hide');
 
   state.pinch = { startVb, anchorSvg: clientToSvgWithVb(start.midX, start.midY, startVb) };
@@ -119,9 +95,21 @@ function startCanvasPan(svg: Element, e: PointerEvent): void {
 
 export function bindViewportAndDragEvents() {
   const svg = $('#masterSvg');
+  // Before every other listener: it decides whose click, double click and context menu follow a contact (#95)
+  const canvasTouch = bindCanvasTouch(svg, {
+    startPan: (e) => startCanvasPan(svg, e),
+    stopPress() {
+      stopCanvasPan();
+      canvasDrags.cancel();
+      gestures.cancelPress();
+    },
+    fit: resetViewFit
+  });
+  touch = canvasTouch;
 
   svg.addEventListener('wheel', (e: any) => {
     e.preventDefault();
+    canvasTouch.dismiss();
     const pt = clientToSvg(e.clientX, e.clientY);
     zoomAt(e.deltaY < 0 ? 0.87 : 1.15, pt.x, pt.y);
     if (isPlacementActive()) movePlacement(pt, e.altKey);
@@ -198,20 +186,27 @@ export function bindViewportAndDragEvents() {
   // Two-finger pinch (#86): touch pointers are tracked in the capture phase, before rewire handles and wire
   // segments stop the event, so the pinch also counts a first finger that started a drag there. A second finger
   // always wins: startPinchZoom() cancels and restores the running drag, and the finger never reaches its target.
+  // The first finger belongs to the touch controller (#95): it taps, drags what is selected, or pans.
   svg.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.pointerType === 'pen') canvasTouch.penDown(e);
     if (e.pointerType !== 'touch') return;
-    if (gestures.addContact(e) < 2 || state.resizingInspector || state.resizingSidebar) return;
+    const contacts = gestures.addContact(e);
+    if (state.resizingInspector || state.resizingSidebar) return;
+    if (contacts < 2) {
+      canvasTouch.down(e);
+      return;
+    }
     e.stopImmediatePropagation();
     e.preventDefault();
     appBus.emit('tooltip:hide');
     startPinchZoom();
   }, true);
 
-  // Unified delegated pointerdown on #masterSvg: handles wires, rotation, card drag, and canvas pan
+  // Mouse and pen, delegated on #masterSvg: handles wires, rotation, card drag, and canvas pan
   svg.addEventListener('pointerdown', (e: any) => {
     appBus.emit('tooltip:hide');
 
-    if ((e.pointerType !== 'touch' && e.button !== 0) || state.pinch || state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp || (state.resizingInspector || state.resizingSidebar)) return;
+    if (e.button !== 0 || state.pinch || canvasDrags.active || state.resizingInspector || state.resizingSidebar) return;
 
     // 1. Wire drag handles, discrete circuit parts/pins/wires & draggable Manhattan wire segments take top priority
     if (
@@ -229,7 +224,8 @@ export function bindViewportAndDragEvents() {
     // 1b. Component mouse/touch-rotation handle
     const rotEl = e.target.closest('.comp-rotate-handle');
     if (rotEl) {
-      startCompRotate(e, rotEl.getAttribute('data-inst-id'));
+      e.preventDefault();
+      canvasDrags.begin(e, () => compRotateHandlers(e, rotEl.getAttribute('data-inst-id')));
       return;
     }
 
@@ -237,7 +233,7 @@ export function bindViewportAndDragEvents() {
     const cardEl = e.target.closest('.comp-card-svg');
     const instId = cardEl && cardEl.getAttribute('data-inst-id');
     if (instId) {
-      startCompDrag(e, instId);
+      canvasDrags.begin(e, () => startCompDrag(e, instId));
       return;
     }
 
@@ -253,16 +249,16 @@ export function bindViewportAndDragEvents() {
       if (e.pointerId === placementDragId) dragPlacement(clientToSvg(e.clientX, e.clientY));
       return;
     }
-    if (state.dragWire) { if (e.pointerId === state.dragWire.pointerId) onWireDragMove(e); return; }
-    if (state.dragWireSeg) { if (e.pointerId === state.dragWireSeg.pointerId) onSegmentDragMove(e); return; }
-    if (state.rotateComp) { if (e.pointerId === state.rotateComp.pointerId) onCompRotateMove(e); return; }
-    if (state.dragComp) { if (e.pointerId === state.dragComp.pointerId) onCompDragMove(e); return; }
+    if (canvasDrags.move(e)) return;
     if (!state.panning || e.pointerId !== state.panning.pointerId) return;
 
     if (gestures.movePress(e)?.dragStarted) {
       state.panning.moved = true;
       capturePointerSafe(state.panning.pointerId);
+      canvasTouch.dismiss();
     }
+    // Touch and pen: a tap may wobble, the canvas moves only once it is a pan; the mouse pans from the first pixel.
+    if (!state.panning.moved && pointerKind(e.pointerType) !== 'mouse') return;
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const scale = Math.max(state.panning.startVb.w / rect.width, state.panning.startVb.h / rect.height);
@@ -290,10 +286,11 @@ export function bindViewportAndDragEvents() {
       return;
     }
 
-    if (state.dragWire && (!e || e.pointerId === state.dragWire.pointerId)) { onWireDragEnd(); return; }
-    if (state.dragWireSeg && (!e || e.pointerId === state.dragWireSeg.pointerId)) { onSegmentDragEnd(); return; }
-    if (state.rotateComp && (!e || e.pointerId === state.rotateComp.pointerId)) { onCompRotateEnd(); return; }
-    if (state.dragComp && (!e || e.pointerId === state.dragComp.pointerId)) { onCompDragEnd(); return; }
+    const dragEnd = canvasDrags.end(e);
+    if (dragEnd) {
+      canvasTouch.up(dragEnd.dropped ? null : dragEnd.press);
+      return;
+    }
     if (placementDragId !== null && (!e || e.pointerId === placementDragId)) {
       placementDragId = null;
       endPlacementDrag();
@@ -305,11 +302,26 @@ export function bindViewportAndDragEvents() {
       if (e && !state.panning?.moved) placeGhost(clientToSvg(e.clientX, e.clientY), e.altKey);
     }
     if (state.panning && (!e || e.pointerId === state.panning.pointerId)) {
-      if (e) gestures.releasePress(e);
-      releasePointerSafe(state.panning.pointerId);
-      if (state.panning.moved) { state.suppressClick = true; setTimeout(() => { state.suppressClick = false; }, 60); }
-      state.panning = null;
-      svg.classList.remove('panning');
+      const press = e ? gestures.releasePress(e) : null;
+      if (stopCanvasPan()) { state.suppressClick = true; setTimeout(() => { state.suppressClick = false; }, 60); }
+      canvasTouch.up(press);
+    }
+  };
+
+  // #95: the browser took the pointer away (system gesture, native long-press menu): never a tap and never a drop
+  const handlePointerCancel = (e: PointerEvent): void => {
+    if (state.pinch) { handlePointerUp(e); return; }
+    gestures.liftContact(e);
+    canvasTouch.up(null);
+    if (canvasDrags.cancel(e)) return;
+    if (e.pointerId === placementDragId) {
+      placementDragId = null;
+      endPlacementDrag();
+    }
+    if (e.pointerId === placementPointerId) placementPointerId = null;
+    if (e.pointerId === state.panning?.pointerId) {
+      gestures.cancelPress();
+      stopCanvasPan();
     }
   };
 
@@ -322,18 +334,19 @@ export function bindViewportAndDragEvents() {
     movePlacement(null);
   };
 
-  svg.addEventListener('mouseleave', () => {
-    if (state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp) return;
+  svg.addEventListener('pointerleave', (e: PointerEvent) => {
+    if (e.pointerType === 'touch' || canvasDrags.active) return;
     setHoveredNet(null);
     appBus.emit('tooltip:hide');
   });
 
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', handlePointerUp);
-  window.addEventListener('pointercancel', handlePointerUp);
+  window.addEventListener('pointercancel', handlePointerCancel);
   window.addEventListener('blur', handleWindowBlur);
   // #86: a resize can cross the 1024 px desktop width or change the canvas scale (rotation, split screen)
-  window.addEventListener('resize', scheduleTouchHitRefresh);
+  window.addEventListener('resize', () => { canvasTouch.dismiss(); scheduleTouchHitRefresh(); });
+  appBus.on('workspace:changed', () => canvasTouch.dismiss());
 
   $('#btnZoomIn').addEventListener('click', () => zoomAt(0.78, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));
   $('#btnZoomOut').addEventListener('click', () => zoomAt(1.28, state.vb.x + state.vb.w / 2, state.vb.y + state.vb.h / 2));

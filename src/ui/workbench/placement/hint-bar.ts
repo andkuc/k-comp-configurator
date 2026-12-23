@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Click-to-Place Hint Bar (#70–#72): floating, aria-live hint at the bottom of the canvas with a ✕ cancel button
-// (✕ Done in repeat mode, where the hint also counts the parts placed so far). Touch adds ✓ Place (#72); the
+// (✕ Done in repeat mode, where the hint also counts the parts placed so far). Touch adds ↻ (#95) and ✓ Place (#72); the
 // text follows the input (mouse, touch, keyboard), so each one names its own gestures.
 import { t } from '../../../i18n/index';
 import type { GhostVisualState } from './ghost';
@@ -11,6 +11,7 @@ export type PlacementHintTone = GhostVisualState;
 
 let onCancel: (() => void) | null = null;
 let onConfirm: (() => void) | null = null;
+let onRotate: (() => void) | null = null;
 let lastText = '';
 
 function getBar(): HTMLElement | null {
@@ -27,12 +28,14 @@ function bindButton(id: string, run: () => void): void {
   });
 }
 
-/** Wires ✕ (`cancel`) and ✓ (`confirm`) once. */
-export function bindPlacementHint(cancel: () => void, confirm: () => void = () => {}): void {
+/** Wires ✕ (`cancel`), ✓ (`confirm`) and ↻ (`rotate`) once. */
+export function bindPlacementHint(cancel: () => void, confirm: () => void = () => {}, rotate: () => void = () => {}): void {
   onCancel = cancel;
   onConfirm = confirm;
+  onRotate = rotate;
   bindButton('btnPlacementCancel', () => onCancel?.());
   bindButton('btnPlacementConfirm', () => onConfirm?.());
+  bindButton('btnPlacementRotate', () => onRotate?.());
 }
 
 /** Repeat mode (discrete parts): how many parts of this session are placed. */
@@ -116,6 +119,16 @@ export function showPlacementHint(
     setFace(confirm, `✓ ${t('placement.confirm')}`, t('placement.confirmTitle', { name }));
     (confirm as HTMLButtonElement).disabled = tone === 'blocked';
   }
+  if (touch) {
+    // Next to an open pane the zoom HUD wraps into two rows; the bar stays above both (#95)
+    const hudHeight = document.querySelector<HTMLElement>('.zoom-hud')?.offsetHeight;
+    if (hudHeight) bar.style.setProperty('--zoom-hud-h', `${hudHeight}px`);
+  }
+  const rotate = document.getElementById('btnPlacementRotate');
+  if (rotate) {
+    rotate.classList.toggle('hidden', !touch);
+    setFace(rotate, '↻', t('placement.rotate'));
+  }
   if (text === lastText) return;
   lastText = text;
   const label = bar.querySelector('.placement-hint-text');
@@ -130,6 +143,6 @@ export function hidePlacementHint(): void {
     delete bar.dataset.tone;
     delete bar.dataset.input;
   }
-  document.getElementById('btnPlacementConfirm')?.classList.add('hidden');
+  for (const id of ['btnPlacementConfirm', 'btnPlacementRotate']) document.getElementById(id)?.classList.add('hidden');
   lastText = '';
 }

@@ -17,7 +17,6 @@ import { renderBreadboardActiveRails } from './breadboard-svg';
 import { renderCarrierActiveOverlay } from './carrier-breadboard-svg';
 import { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 import { renderDragOverlay } from './wires/drag-overlay';
-import { startWireDrag, onWireDragMove, onWireDragEnd } from './wires/wire-drag';
 import { renderCarrierFeeders, renderBreadboardFeeders } from './wires/feeder-svg';
 import { renderComponentWiresAndHandles } from './wires/wire-svg';
 import {
@@ -31,10 +30,8 @@ import {
 
 export { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 export { renderDragOverlay } from './wires/drag-overlay';
-export { startWireDrag, onWireDragMove, onWireDragEnd, cancelWireDrag } from './wires/wire-drag';
-export {
-  startSegmentDrag, onSegmentDragMove, onSegmentDragEnd, cancelSegmentDrag, resetWireWaypoints
-} from './wires/segment-drag';
+export { wireDragHandlers } from './wires/wire-drag';
+export { startSegmentDrag, resetWireWaypoints } from './wires/segment-drag';
 export type {
   WireDragMeta, WireDropTarget, LockedDropTarget, WireDragState, WireSegmentDragState, WorkbenchWireJob
 } from './wires/types';

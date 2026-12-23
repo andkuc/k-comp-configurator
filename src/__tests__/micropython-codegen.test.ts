@@ -130,12 +130,11 @@ describe('MicroPython (ESP32-S3) Hardware & Structure Block Code Generation', ()
     expect(code).toContain('def loop():');
     expect(code).toContain('if __name__ == "__main__":');
 
-    // Zero C++ leakage and zero forbidden vendor/bus terms
+    // Zero C++ leakage and zero forbidden vendor terms
     expect(code).not.toContain('#include');
     expect(code).not.toContain('void setup()');
     expect(code).not.toContain('void loop()');
     expect(code).not.toMatch(/\bArduino\b/i);
-    expect(code).not.toMatch(/\bSPI\b/);
 
     // Bidirectional Code <-> PCB hover links are attached
     expect(model.lines.some((l) => l.hwId === bmp!.instanceId && l.text.includes('BMP280_ADDR'))).toBe(true);

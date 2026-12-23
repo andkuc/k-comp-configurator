@@ -6,7 +6,7 @@ import { getDisplayLabel } from '../../core/hardware';
 import type { BreadboardRail } from '../../core/breadboard';
 import { t } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
-import { appBus } from '../../store/bus';
+import { bindCanvasInfo } from './info-tip';
 import { createSvgEl } from './shared';
 
 export function buildBreadboardBaseLayer(container: SVGGElement): void {
@@ -24,16 +24,7 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
     fill: 'transparent',
     style: 'cursor:help'
   });
-  areaHit.addEventListener('mouseenter', (ev: Event) => {
-    if (state.dragWire || state.dragComp || state.rotateComp) return;
-    appBus.emit('tooltip:showCustom', { html: t('tip.bbArea'), ev });
-  });
-  areaHit.addEventListener('mousemove', (ev: Event) => {
-    if (!state.dragWire && !state.dragComp && !state.rotateComp) {
-      appBus.emit('tooltip:move', { ev });
-    }
-  });
-  areaHit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+  bindCanvasInfo(areaHit, () => ({ html: t('tip.bbArea') }), { key: 'bb:area' });
   container.appendChild(areaHit);
 
   // Subtle dashed center trench divider (top 4-hole strips are electrically separate from bottom 4-hole strips)
@@ -102,40 +93,25 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
         class: 'bb-col-hit',
         'data-bb-col': colName
       });
-      hit.addEventListener('mouseenter', (ev: Event) => {
-        if (state.dragWire || state.dragComp || state.rotateComp) return;
+      bindCanvasInfo(hit, () => {
         const activeRail = ((state.breadboardRails || []) as BreadboardRail[]).find((r) => r.colNames.includes(colName));
-        if (activeRail) {
-          appBus.emit('hover:net', { netId: activeRail.netId });
-          const srcLbl = getActiveBoard().pins[activeRail.bpId]?.label || activeRail.bpId;
-          const users = activeRail.branches.map((b) => `${escapeHtml(getDisplayLabel(b.def))} (${escapeHtml(b.p.id)})`).join(', ');
-          appBus.emit('tooltip:showCustom', {
-            html: t('tip.bbRail', {
-              label: escapeHtml(activeRail.label),
-              cols: activeRail.colNames.join(' + '),
-              src: escapeHtml(srcLbl),
-              feeder: activeRail.feederHole.colName,
-              count: activeRail.branches.length,
-              bridged: activeRail.bridges.length ? t('tip.bbBridged') : ''
-            }) + `<br><span class="tip-muted">${users}</span>`,
-            ev
-          });
-        } else {
-          appBus.emit('tooltip:showCustom', {
-            html: t('tip.bbCol', { col: colName, half: half === 'T' ? t('tip.bbHalfTop') : t('tip.bbHalfBot') }),
-            ev
-          });
+        if (!activeRail) {
+          return { html: t('tip.bbCol', { col: colName, half: half === 'T' ? t('tip.bbHalfTop') : t('tip.bbHalfBot') }) };
         }
-      });
-      hit.addEventListener('mousemove', (ev: Event) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
-          appBus.emit('tooltip:move', { ev });
-        }
-      });
-      hit.addEventListener('mouseleave', () => {
-        appBus.emit('hover:net', { netId: null });
-        appBus.emit('tooltip:hide');
-      });
+        const srcLbl = getActiveBoard().pins[activeRail.bpId]?.label || activeRail.bpId;
+        const users = activeRail.branches.map((b) => `${escapeHtml(getDisplayLabel(b.def))} (${escapeHtml(b.p.id)})`).join(', ');
+        return {
+          netId: activeRail.netId,
+          html: t('tip.bbRail', {
+            label: escapeHtml(activeRail.label),
+            cols: activeRail.colNames.join(' + '),
+            src: escapeHtml(srcLbl),
+            feeder: activeRail.feederHole.colName,
+            count: activeRail.branches.length,
+            bridged: activeRail.bridges.length ? t('tip.bbBridged') : ''
+          }) + `<br><span class="tip-muted">${users}</span>`
+        };
+      }, { key: `bb:${colName}` });
       container.appendChild(hit);
     }
   }

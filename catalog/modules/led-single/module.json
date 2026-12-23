@@ -2,7 +2,7 @@
   "$schema": "../../../docs/schemas/module-v1.schema.json",
   "schema": "kcomp-module/1",
   "id": "led-single",
-  "name": "LED (5mm + 220Ω)",
+  "name": "LED (5mm)",
   "category": "PWM & Motion",
   "topic": "Input & Display",
   "interface": "PWM / DIG",
@@ -14,7 +14,7 @@
   "pins": [
     {
       "id": "SIG",
-      "label": "SIG+ (Anode via 220Ω)",
+      "label": "SIG+ (Anode, long leg)",
       "role": "PWM",
       "color": "#ef4444",
       "selectable": true,
@@ -33,7 +33,7 @@
     },
     {
       "id": "GND",
-      "label": "GND (Cathode)",
+      "label": "GND (Cathode, short leg)",
       "role": "GND",
       "color": "#334155",
       "selectable": true,
@@ -49,12 +49,12 @@
   ],
   "pinAnchors": {
     "SIG": [
-      58,
-      140
+      64.03,
+      152
     ],
     "GND": [
-      98,
-      140
+      91.97,
+      138
     ]
   },
   "code": {

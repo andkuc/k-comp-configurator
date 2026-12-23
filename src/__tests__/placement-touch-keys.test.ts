@@ -18,7 +18,7 @@ import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
 import { getVisibleCanvasCentre } from '../ui/workbench/layout';
-import { boundsIntersect, freeStartPoint, nextRepeatPoint, rotatedRectBounds } from '../ui/workbench/placement/geometry';
+import { boundsIntersect, freeStartPoint, nextRepeatPoint, rotatedRectBounds, stepOffBoard } from '../ui/workbench/placement/geometry';
 import { placementInputFor, trackPlacementInput } from '../ui/workbench/placement/input';
 import {
   beginPlacementDrag,
@@ -61,6 +61,17 @@ describe('#72 start and repeat positions without a pointer', () => {
     const nearBoard = { x: 420, y: 80, w: 60, h: 30 };
     expect(nextRepeatPoint(nearBoard, 0, 12, BOARD)).toEqual({ x: 450 - 72, y: 95 });
     expect(nextRepeatPoint({ ...nearBoard, x: 820 }, 0, 12, BOARD)).toEqual({ x: 850 + 72, y: 95 });
+  });
+});
+
+describe('#95 a turn next to the board', () => {
+  it('steps off by the shortest way, and stays where it is free', () => {
+    const off = (x: number, y: number): { x: number; y: number } => stepOffBoard({ x: x - 40, y: y - 20, w: 80, h: 40 }, 0, BOARD);
+    expect(off(910, 300)).toEqual({ x: 900 + 24 + 40, y: 300 });
+    expect(off(390, 300)).toEqual({ x: 400 - 24 - 40, y: 300 });
+    expect(off(650, 140)).toEqual({ x: 650, y: 150 - 24 - 20 });
+    expect(off(650, 560)).toEqual({ x: 650, y: 550 + 24 + 20 });
+    expect(off(1200, 300)).toEqual({ x: 1200, y: 300 });
   });
 });
 
@@ -129,6 +140,7 @@ function loadAppShell(): void {
 const hint = (): HTMLElement => document.getElementById('placementHint')!;
 const hintText = (): string => hint().querySelector('.placement-hint-text')!.textContent || '';
 const confirmBtn = (): HTMLButtonElement => document.getElementById('btnPlacementConfirm') as HTMLButtonElement;
+const rotateBtn = (): HTMLButtonElement => document.getElementById('btnPlacementRotate') as HTMLButtonElement;
 const cancelBtn = (): HTMLButtonElement => document.getElementById('btnPlacementCancel') as HTMLButtonElement;
 const key = (k: string, extra: KeyboardEventInit = {}): void => {
   (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...extra }));
@@ -218,6 +230,25 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     expect(state.active).toHaveLength(1);
     expect(state.active[0].customPos).toEqual(moved.customPos);
     expect(historyPushes()).toBe(1);
+  });
+
+  it('touch: ↻ turns the ghost by 90° per tap and keeps it open; mouse and keyboard have right-click and R (#95)', async () => {
+    await requestPlacement({ id: 'bmp280', input: 'touch' });
+    expect(rotateBtn().classList.contains('hidden')).toBe(false);
+    expect(rotateBtn().getAttribute('aria-label')).toBe(t('placement.rotate'));
+    const start = getPlacementSnapshot()!.rotation;
+    rotateBtn().click();
+    expect(getPlacementSnapshot()!.rotation).toBe((start + 90) % 360);
+    expect(isPlacementActive()).toBe(true);
+    expect(state.active).toEqual([]);
+    confirmBtn().click();
+    expect(state.active[0].rotation || 0).toBe((start + 90) % 360);
+    expect(rotateBtn().classList.contains('hidden')).toBe(true);
+    for (const input of ['pointer', 'keyboard'] as const) {
+      await requestPlacement({ id: 'dht11', input });
+      expect(rotateBtn().classList.contains('hidden'), input).toBe(true);
+      cancelPlacement();
+    }
   });
 
   it('touch: on the board ✓ is disabled and nothing is placed; ✕ cancels without a trace', async () => {
@@ -354,6 +385,20 @@ describe('#72 placement session (discrete parts, touch & keyboard repeat)', () =
     expect(isPlacementActive()).toBe(false);
     expect(parts()).toHaveLength(2);
     expect(document.activeElement?.getAttribute('data-hw-add-part')).toBe('resistor');
+  });
+
+  it('touch: ↻ on the ghost beside the board never ends in a locked ✓ (#95)', async () => {
+    await requestPlacement({ kind: 'discrete', id: 'resistor', input: 'touch' });
+    const start = getPlacementSnapshot()!;
+    expect([start.rotation, start.placement.blocked]).toEqual([90, false]); // standing next to the board
+    for (const rotation of [180, 270, 0]) {
+      rotateBtn().click();
+      const turned = getPlacementSnapshot()!;
+      expect([turned.rotation, turned.placement.blocked]).toEqual([rotation, false]);
+      expect(confirmBtn().disabled).toBe(false);
+    }
+    confirmBtn().click();
+    expect(parts().map((p) => p.rotation || 0)).toEqual([0]);
   });
 
   it('touch: ✓ places and keeps the mode open, ✕ Done ends it', async () => {

@@ -7,11 +7,15 @@ import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
-import { isMobileShell } from '../../layout/viewport';
+import { usesTouchSizes } from '../../layout/viewport';
 import { createSvgEl } from '../shared';
-import { HANDLE_HIT_R, handleHitRadius, readHitScale, segmentHitWidth } from '../hit-size';
+import { HANDLE_HIT_R, handleHitRadius, pathHitWidth, readHitScale, segmentHitWidth } from '../hit-size';
+import type { DragHandlers } from '../../input/drags';
+import { canvasDrags } from '../canvas-drag';
+import { bindCanvasInfo, type CanvasInfo } from '../info-tip';
+import { moduleTouch } from '../module-actions';
 import { setHoveredNet } from './net-highlight';
-import { startWireDrag } from './wire-drag';
+import { wireDragHandlers } from './wire-drag';
 import { resetWireWaypoints, startSegmentDrag } from './segment-drag';
 import type { WireRenderTheme, WorkbenchWireJob } from './types';
 
@@ -26,9 +30,9 @@ export function renderComponentWiresAndHandles(
   theme: WireRenderTheme
 ): void {
   const board = getActiveBoard();
-  // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen in the mobile class); desktop keeps
+  // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen for touch); desktop keeps
   // 9 / 11 units. A fixed wire end has no gesture, so it keeps its base size and covers no pins.
-  const hitScale = readHitScale(isMobileShell(), state.vb);
+  const hitScale = readHitScale(usesTouchSizes(), state.vb);
   const handleR = handleHitRadius(hitScale);
   const fixedEndR = String(hitScale.mobile ? HANDLE_HIT_R.mobile : HANDLE_HIT_R.desktop);
   const segW = segmentHitWidth(hitScale);
@@ -79,12 +83,23 @@ export function renderComponentWiresAndHandles(
     const wireEl = createSvgEl('path', wireAttrs) as SVGPathElement;
     wg.appendChild(wireEl);
 
+    // Touch: the wire and its end dot are one thing, with the actions of the wire before those of the module
+    const hasManualRoute = Boolean(job.manualWaypoints && job.manualWaypoints.length > 0);
+    const isRemovable = isOptionalPin(p) && p.tier === 'optional';
+    const touch = {
+      key: `wire:${wireKey}`,
+      ...moduleTouch(box.inst, def, () => ({
+        title: `${getDisplayLabel(def)} • ${p.id}`,
+        actions: [
+          ...(hasManualRoute ? [{ icon: '↺', label: t('action.resetRoute'), run: () => resetWireWaypoints(box.inst.instanceId, p.id) }] : []),
+          ...(isRemovable ? [{ icon: '⊘', label: t('action.disconnectPin', { pin: p.id }), run: () => { deactivateOptionalPin(box.inst.instanceId, p.id); } }] : [])
+        ]
+      }))
+    };
+
     if (!dragInstId) {
-      const hasManualRoute = Boolean(job.manualWaypoints && job.manualWaypoints.length > 0);
       const canDragSegments = state.wireMode === 'smart' && Boolean(job.pts && job.pts.length >= 2);
-      const showWireTip = (ev: Event): void => {
-        if (state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp) return;
-        setHoveredNet(net.id);
+      const wireInfo: CanvasInfo = (touch) => {
         const bLbl = board.pins[bpId]?.label || bpId;
         const uartSuffix = uartInfo ? ` · <strong>${escapeHtml(uartInfo.badgeLabel)}</strong>` : '';
         const routeStr = bbHole
@@ -92,30 +107,18 @@ export function renderComponentWiresAndHandles(
           : (carrierHole
               ? `${escapeHtml(t('carrier.holeVia', { hole: carrierHole.label, dest: bLbl }))}${uartSuffix}`
               : `${t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) })}${uartSuffix}`);
-        const cnt = netCounts[net.id] || 1;
-        const segHint = canDragSegments
-          ? `<br><span class="tip-muted">${escapeHtml(t(hasManualRoute ? 'tip.wireSegDragHint' : 'tip.wireSegAutoHint'))}</span>`
-          : '';
-        appBus.emit('tooltip:showCustom', {
-          html: t('tip.wireHover', {
+        const segKey = touch ? 'touch.wireHint' : (hasManualRoute ? 'tip.wireSegDragHint' : 'tip.wireSegAutoHint');
+        const hintKey = canDragSegments ? segKey : (touch ? 'touch.actionsHint' : null);
+        return {
+          netId: net.id,
+          html: t(touch ? 'touch.wireInfo' : 'tip.wireHover', {
             comp: escapeHtml(getDisplayLabel(def)),
             pin: escapeHtml(p.id),
             route: routeStr,
             net: escapeHtml(net.label),
-            netCount: t('net.wireCount', { count: cnt })
-          }) + segHint,
-          ev
-        });
-      };
-      const moveWireTip = (ev: Event): void => {
-        if (!state.dragWire && !state.dragWireSeg && !state.dragComp && !state.rotateComp) {
-          appBus.emit('tooltip:move', { ev });
-        }
-      };
-      const leaveWireTip = (): void => {
-        if (state.dragWireSeg) return;
-        setHoveredNet(null);
-        appBus.emit('tooltip:hide');
+            netCount: t('net.wireCount', { count: netCounts[net.id] || 1 })
+          }) + (hintKey ? `<br><span class="tip-muted">${escapeHtml(t(hintKey))}</span>` : '')
+        };
       };
       const clickWire = (ev: Event): void => {
         ev.stopPropagation();
@@ -134,14 +137,13 @@ export function renderComponentWiresAndHandles(
         d: routed.d,
         fill: 'none',
         stroke: 'transparent',
-        'stroke-width': '11',
+        'stroke-width': pathHitWidth(hitScale, '11'),
+        'data-hit-w': '11',
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
         class: 'wire-hit-path'
       });
-      wHit.addEventListener('mouseenter', showWireTip);
-      wHit.addEventListener('mousemove', moveWireTip);
-      wHit.addEventListener('mouseleave', leaveWireTip);
+      bindCanvasInfo(wHit, wireInfo, touch);
       wHit.addEventListener('click', clickWire);
       wHit.addEventListener('dblclick', dblClickWire);
       wg.appendChild(wHit);
@@ -161,20 +163,20 @@ export function renderComponentWiresAndHandles(
             'data-axis': seg.axis,
             'data-seg-idx': String(seg.segIdx)
           });
-          segHit.addEventListener('pointerdown', (ev: Event) => {
-            startSegmentDrag(ev as PointerEvent, {
-              instanceId: box.inst.instanceId,
-              compPinId: p.id,
-              segIdx: seg.segIdx,
-              axis: seg.axis,
-              basePts,
-              wireEl,
-              haloEl
-            });
+          const startDrag = (ev: PointerEvent): DragHandlers => startSegmentDrag(ev, {
+            instanceId: box.inst.instanceId,
+            compPinId: p.id,
+            segIdx: seg.segIdx,
+            axis: seg.axis,
+            basePts,
+            wireEl,
+            haloEl
           });
-          segHit.addEventListener('mouseenter', showWireTip);
-          segHit.addEventListener('mousemove', moveWireTip);
-          segHit.addEventListener('mouseleave', leaveWireTip);
+          segHit.addEventListener('pointerdown', (e: Event) => {
+            const ev = e as PointerEvent;
+            if (ev.button === 0 && canvasDrags.begin(ev, () => startDrag(ev))) ev.stopPropagation();
+          });
+          bindCanvasInfo(segHit, wireInfo, { ...touch, drag: startDrag });
           segHit.addEventListener('click', clickWire);
           segHit.addEventListener('dblclick', dblClickWire);
           wg.appendChild(segHit);
@@ -235,46 +237,38 @@ export function renderComponentWiresAndHandles(
     }));
 
     if (isDraggable && !dragInstId) {
-      hG.addEventListener('pointerdown', (ev: Event) => {
-        setHoveredNet(null);
-        startWireDrag(ev as PointerEvent, {
-          instanceId: box.inst.instanceId,
-          compPinId: p.id,
-          startPt: start,
-          exitX: routed.exitX,
-          vertical: routed.vertical
-        });
+      const startDrag = (ev: PointerEvent): DragHandlers => wireDragHandlers(ev, {
+        instanceId: box.inst.instanceId,
+        compPinId: p.id,
+        startPt: start,
+        exitX: routed.exitX,
+        vertical: routed.vertical
       });
-      if (isOptionalPin(p) && p.tier === 'optional') {
+      hG.addEventListener('pointerdown', (e: Event) => {
+        const ev = e as PointerEvent;
+        setHoveredNet(null);
+        ev.stopPropagation();
+        ev.preventDefault();
+        canvasDrags.begin(ev, () => startDrag(ev));
+      });
+      if (isRemovable) {
         hG.addEventListener('dblclick', (ev: Event) => {
           ev.stopPropagation();
           deactivateOptionalPin(box.inst.instanceId, p.id);
         });
       }
-      hG.addEventListener('mouseenter', (ev: Event) => {
-        if (state.dragWire || state.dragComp || state.rotateComp) return;
-        setHoveredNet(net.id);
+      bindCanvasInfo(hG, (byTouch) => {
         const bLbl = board.pins[bpId]?.label || bpId;
         const viaStr = bbHole
           ? t('tip.wireHandleVia', { col: escapeHtml(bbHole.colName), hole: bbHole.holeNum, dest: escapeHtml(bLbl) })
           : t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) });
-        const optHint = isOptionalPin(p) && p.tier === 'optional'
-          ? `<br><span class="tip-muted">${escapeHtml(t('tip.optPinDblClickOff'))}</span>`
-          : '';
-        appBus.emit('tooltip:showCustom', {
-          html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(p.id)}</strong><br>${viaStr}<br><span class="tip-accent">${escapeHtml(t('tip.wireHandleDragHint'))}</span>${optHint}`,
-          ev
-        });
-      });
-      hG.addEventListener('mousemove', (ev: Event) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
-          appBus.emit('tooltip:move', { ev });
-        }
-      });
-      hG.addEventListener('mouseleave', () => {
-        setHoveredNet(null);
-        appBus.emit('tooltip:hide');
-      });
+        const optHint = isRemovable && !byTouch ? `<br><span class="tip-muted">${escapeHtml(t('tip.optPinDblClickOff'))}</span>` : '';
+        const dragHint = t(byTouch ? 'touch.handleHint' : 'tip.wireHandleDragHint');
+        return {
+          netId: net.id,
+          html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(p.id)}</strong><br>${viaStr}<br><span class="tip-accent">${escapeHtml(dragHint)}</span>${optHint}`
+        };
+      }, { ...touch, pin: true, drag: startDrag });
     }
 
     handlesLayer.appendChild(hG);

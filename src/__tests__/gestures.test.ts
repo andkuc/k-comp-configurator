@@ -277,7 +277,29 @@ describe('#89 gesture machine: long-press (fake timers)', () => {
     expect(fired.map((p) => p.pointerId)).toEqual([5]);
   });
 
-  it('without a handler the machine starts no timer (the Hardware canvas)', () => {
+  it('`holds` decides which presses can become a long-press, `cancelPress` ends one without a result', () => {
+    const fired: number[] = [];
+    const g = createGestureMachine({ holds: (p) => p.pointerType !== 'mouse', onLongPress: (p) => fired.push(p.pointerId) });
+    g.press(down(1, 0, 0, 'mouse'));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(g.releasePress(up(1, 0, 0, 'mouse'))).toMatchObject({ kind: 'tap' });
+    g.press(down(2, 0, 0));
+    vi.advanceTimersByTime(499);
+    g.cancelPress();
+    vi.advanceTimersByTime(100);
+    expect(fired).toEqual([]);
+    expect(g.phase).toBe('idle');
+    expect(g.releasePress(up(2, 0, 0))).toBeNull();
+    // A cancelled press breaks a double tap
+    g.press(down(3, 0, 0));
+    expect(g.releasePress(up(3, 0, 0))).toMatchObject({ kind: 'tap', count: 1 });
+    g.press(down(4, 0, 0));
+    g.cancelPress();
+    g.press(down(5, 0, 0));
+    expect(g.releasePress(up(5, 0, 0))).toMatchObject({ kind: 'tap', count: 1 });
+  });
+
+  it('without a handler the machine starts no timer', () => {
     const g = createGestureMachine();
     g.press(down(1, 0, 0));
     expect(vi.getTimerCount()).toBe(0);
@@ -399,7 +421,7 @@ describe('#89 gesture machine: reset and a DOM host', () => {
   });
 });
 
-describe('#89 Hardware canvas keeps its pre-#89 gestures (events.ts)', () => {
+describe('#89 / #95 Hardware canvas pan and pinch (events.ts)', () => {
   let svg: SVGSVGElement;
   const send = (type: string, id: number, x: number, y: number, pointerType = 'touch'): void => {
     (type === 'pointerdown' ? svg : window).dispatchEvent(ptr(type, id, x, y, pointerType));
@@ -426,21 +448,24 @@ describe('#89 Hardware canvas keeps its pre-#89 gestures (events.ts)', () => {
     state.suppressClick = false;
   });
 
-  it('a canvas pan counts as moved after more than 4 px for touch, mouse and pen', () => {
-    for (const [i, type] of ['touch', 'mouse', 'pen'].entries()) {
+  it('a pan starts after more than 4 px with the mouse, 8 px with touch and pen', () => {
+    for (const [i, [type, threshold]] of ([['touch', 8], ['mouse', 4], ['pen', 8]] as const).entries()) {
       const id = 10 + i;
       send('pointerdown', id, 500, 400, type);
       expect(state.panning?.pointerId).toBe(id);
-      send('pointermove', id, 504, 400, type);
+      send('pointermove', id, 500 + threshold, 400, type);
       expect(state.panning.moved).toBe(false);
-      expect(state.vb.x).toBe(-4); // the view follows from the first pixel
-      send('pointerup', id, 504, 400, type);
-      expect(state.suppressClick).toBe(false); // a 4 px press still clicks
+      // The mouse moves the view from the first pixel; a finger may wobble while it taps.
+      expect(state.vb.x, type).toBeCloseTo(type === 'mouse' ? -threshold : 0, 6);
+      send('pointerup', id, 500 + threshold, 400, type);
+      expect(state.suppressClick).toBe(false); // still a click
 
+      state.vb = { x: 0, y: 0, w: 1600, h: 900 };
       send('pointerdown', id, 500, 400, type);
-      send('pointermove', id, 504, 401, type); // 4.1 px
+      send('pointermove', id, 500 + threshold, 401, type);
       expect(state.panning.moved).toBe(true);
-      send('pointerup', id, 504, 401, type);
+      expect(state.vb.x).toBe(-threshold);
+      send('pointerup', id, 500 + threshold, 401, type);
       expect(state.panning).toBeNull();
       expect(state.suppressClick).toBe(true);
       vi.advanceTimersByTime(60);

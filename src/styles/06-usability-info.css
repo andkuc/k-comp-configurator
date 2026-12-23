@@ -164,6 +164,20 @@ button.pin-group-head:hover {
   padding: 1px 6px;
   white-space: nowrap;
 }
+/* Touch gestures (#95), shown by script where there is a touch screen. With them the list can be taller than the canvas it
+   opens in, so it scrolls, and it lies above the floating stage chrome (compare the mobile rules below). */
+#touchHelp {
+  margin-bottom: 12px;
+}
+.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden) > #touchHelp:not(.hidden)) {
+  z-index: 21;
+  max-height: calc(100% - 20px);
+}
+.shortcuts-popover:has(> #touchHelp:not(.hidden)) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 /* Integrated mini progress bar inside SRAM & 5V Current pills */
 .sram-pill.has-gauge {
   display: inline-flex;

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-FileCopyrightText: 2025-2026 Andreas Kucher | SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 156 168" width="156" height="168" id="comp-led-single">
   <defs>
     <linearGradient id="goldPad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -7,26 +6,18 @@
       <stop offset="50%" stop-color="#d97706"/>
       <stop offset="100%" stop-color="#fef08a"/>
     </linearGradient>
-    <radialGradient id="ledDome" cx="38%" cy="35%" r="65%">
-      <stop offset="0%" stop-color="#fecaca"/>
-      <stop offset="40%" stop-color="#ef4444"/>
-      <stop offset="100%" stop-color="#991b1b"/>
-    </radialGradient>
   </defs>
-  <rect x="16" y="14" width="124" height="140" rx="8" fill="#18181b" stroke="#3f3f46" stroke-width="2.2"/>
-  <circle cx="30" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="30" cy="28" r="3.4" fill="#0f172a"/>
-  <circle cx="126" cy="28" r="6" fill="url(#goldPad)" stroke="#a16207" stroke-width="0.9"/><circle cx="126" cy="28" r="3.4" fill="#0f172a"/>
-  <circle cx="78" cy="58" r="28" fill="rgba(239,68,68,0.16)" stroke="#ef4444" stroke-width="1" stroke-dasharray="3,2"/>
-  <circle cx="78" cy="58" r="21" fill="url(#ledDome)" stroke="#fca5a5" stroke-width="1.6"/>
-  <ellipse cx="71" cy="50" rx="6" ry="3.5" fill="#ffffff" opacity="0.65"/>
-  <rect x="46" y="95" width="64" height="14" rx="4" fill="#d6b88d" stroke="#92400e" stroke-width="1"/>
-  <rect x="56" y="95" width="5" height="14" fill="#dc2626"/>
-  <rect x="66" y="95" width="5" height="14" fill="#dc2626"/>
-  <rect x="76" y="95" width="5" height="14" fill="#78350f"/>
-  <rect x="92" y="95" width="5" height="14" fill="#eab308"/>
-  <text x="78" y="121" fill="#e4e4e7" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">LED 5mm + 220Ω</text>
-  <g data-pin="SIG" class="comp-pad"><circle cx="58.0" cy="140.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="58.0" cy="140.0" r="3.0" fill="#1e293b"/></g>
-  <text x="58" y="131" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">SIG+</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="98.0" cy="140.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="98.0" cy="140.0" r="3.0" fill="#1e293b"/></g>
-  <text x="98" y="131" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">GND</text>
+  <!-- Bare 5 mm LED at 11 px/mm, without a resistor or carrier board -->
+  <!-- Anode = long leg; cathode = short leg, flat side of the rim, large electrode inside -->
+  <path d="M 64.03 99.6 V 152" fill="none" stroke="#64748b" stroke-width="5.4" stroke-linejoin="round"/><path d="M 64.03 99.6 V 152" fill="none" stroke="#cbd5e1" stroke-width="3.8000000000000003" stroke-linejoin="round"/>
+  <path d="M 91.97 99.6 V 138" fill="none" stroke="#64748b" stroke-width="5.4" stroke-linejoin="round"/><path d="M 91.97 99.6 V 138" fill="none" stroke="#cbd5e1" stroke-width="3.8000000000000003" stroke-linejoin="round"/>
+  <path d="M 50.5 89.6 V 33.5 A 27.5 27.5 0 0 1 105.5 33.5 V 89.6 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.6"/>
+  <path d="M 89.57 89.6 V 55 L 72 45 V 39 L 96.97 39 V 89.6 Z" fill="#7f1d1d" opacity="0.75"/>
+  <path d="M 61.63 89.6 V 43 H 69.03 V 89.6 Z" fill="#7f1d1d" opacity="0.75"/>
+  <path d="M 56 82.6 V 33.5 A 22 22 0 0 1 71 13" fill="none" stroke="#fecaca" stroke-width="3.4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 46.1 89.6 H 105.5 V 100.6 H 46.1 Z" fill="#dc2626" stroke="#991b1b" stroke-width="1.6"/>
+  <g data-pin="SIG" class="comp-pad"><circle cx="64.03" cy="152" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="64.03" cy="152" r="2.9" fill="#1e293b"/></g>
+  <rect x="23.6" y="146" width="24.86" height="12" fill="#1e293b" rx="2.5" stroke="#475569" stroke-width="0.7"/><text x="36.03" y="154.52" fill="#ffffff" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">SIG+</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="91.97" cy="138" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="91.97" cy="138" r="2.9" fill="#1e293b"/></g>
+  <rect x="107.77" y="132" width="20.39" height="12" fill="#1e293b" rx="2.5" stroke="#475569" stroke-width="0.7"/><text x="117.97" y="140.52" fill="#ffffff" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">GND</text>
 </svg>

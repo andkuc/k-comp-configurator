@@ -364,7 +364,6 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
     expect(py).toContain('if cmd == "SCAN":');
     expect(py).toContain('elif cmd == "ACT":');
     expect(py).not.toMatch(/\bArduino\b/i);
-    expect(py).not.toMatch(/\bSPI\b/);
   });
 
   it('shows serverless Upload & Run .py and Run Self-Test (.py) controls in Device Workspace without a compile server', async () => {

@@ -1,11 +1,12 @@
 ---
 docQuality: reviewed
-sourceHash: 04c8f51b
+sourceHash: 34adf8b7
 friendlyName: LED Tregues
-subtitle: LED 5 mm me Rezistor 220 Ω në Seri
+subtitle: LED 5 mm, rezistori në seri nuk përfshihet
 maxReason: Deri në 4 LED të jashtme (respektoni kufijtë e rrymës për pin dhe totale të MCU).
-howToConnect: Lidhe SIG+ në çdo pin dixhital ose PWM dhe GND në masë.
-summary: LED tregues 5 mm me rezistor kufizues për ndezje/fikje ose rregullim të ndriçimit me PWM.
+shortWarn: LED-i kërkon një rezistor të vetin në seri (220 Ω–330 Ω); ai nuk është pjesë e këtij komponenti.
+howToConnect: Lidhe SIG+ (këmba e gjatë) në çdo pin dixhital ose PWM dhe GND (këmba e shkurtër) në masë. Vendos një rezistor 220 Ω–330 Ω në seri, në cilëndo nga dy këmbët.
+summary: LED tregues 5 mm për ndezje/fikje ose rregullim të ndriçimit me PWM.
 ideas:
   - Semafor
   - Tregues gjendjeje

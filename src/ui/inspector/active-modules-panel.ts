@@ -25,6 +25,7 @@ import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, DipSwitchState } from '../../types';
+import { bindHwHover } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 
 export interface ActiveOnboardListEntry {
@@ -311,15 +312,13 @@ export function bindActiveModulesEvents(list: HTMLElement): void {
   list.querySelectorAll<HTMLElement>('[data-card-hover]').forEach((card) => {
     const id = card.dataset.cardHover;
     if (!id) return;
-    card.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: id }));
-    card.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+    bindHwHover(card, id);
   });
 
   list.querySelectorAll<HTMLElement>('[data-ob-card-hover]').forEach((row) => {
     const obId = row.dataset.obCardHover;
     if (!obId) return;
-    row.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: obId }));
-    row.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+    bindHwHover(row, obId);
   });
 
   list.querySelectorAll<HTMLElement>('[data-ob-flash]').forEach((row) => {

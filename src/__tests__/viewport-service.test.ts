@@ -16,25 +16,29 @@ import {
   getSizeClass,
   getViewportWidth,
   hasFinePointer,
+  hasTouchPointer,
   isMobileShell,
   isPinLegendCompactViewport,
   matchesViewport,
   onSizeClassChange,
-  onViewportChange
+  onViewportChange,
+  usesTouchSizes
 } from '../ui/layout/viewport';
 import { resetArchEnv } from './helpers/test-env';
 
 type ChangeListener = (e: MediaQueryListEvent) => void;
 
 /** A matchMedia stand-in that evaluates max-width / max-height and `(any-pointer: fine)` against a settable screen. */
-function installMatchMedia(initial: { width: number; height?: number; finePointer: boolean }) {
-  const screen = { height: 768, ...initial };
+function installMatchMedia(initial: { width: number; height?: number; finePointer: boolean; coarse?: 'main' | 'extra' }) {
+  const screen = { height: 768, coarse: undefined as 'main' | 'extra' | undefined, ...initial };
   const queries: string[] = [];
   const lists: Array<{ media: string; listeners: Set<ChangeListener>; last: boolean }> = [];
   const evaluate = (media: string): boolean => {
     const max = /^\(max-width: (\d+)px\)(?: and \(max-height: (\d+)px\))?$/.exec(media);
     if (max) return screen.width <= Number(max[1]) && screen.height <= Number(max[2] ?? Infinity);
     if (media === '(any-pointer: fine)') return screen.finePointer;
+    if (media === '(pointer: coarse)') return screen.coarse === 'main';
+    if (media === '(any-pointer: coarse)') return screen.coarse !== undefined;
     throw new Error(`unexpected media query ${media}`);
   };
   vi.stubGlobal('matchMedia', (media: string) => {
@@ -152,6 +156,19 @@ describe('#88 viewport service with matchMedia', () => {
   });
 });
 
+describe('#95 touch sizes and touch help', () => {
+  it('sizes for a finger below 1024 px, above it only where touch is the main input; help wherever touch is possible', () => {
+    const ask = (width: number, coarse?: 'main' | 'extra'): boolean[] => {
+      installMatchMedia({ width, finePointer: coarse !== 'main', coarse });
+      return [usesTouchSizes(), hasTouchPointer()];
+    };
+    expect(ask(390)).toEqual([true, false]);
+    expect(ask(1440)).toEqual([false, false]); // desktop with a mouse: as before
+    expect(ask(1440, 'extra')).toEqual([false, true]); // laptop with a touch screen
+    expect(ask(1180, 'main')).toEqual([true, true]); // tablet in landscape
+  });
+});
+
 describe('#88 viewport service without matchMedia (jsdom fallback)', () => {
   beforeEach(() => vi.stubGlobal('matchMedia', undefined));
 
@@ -162,6 +179,7 @@ describe('#88 viewport service without matchMedia (jsdom fallback)', () => {
     setInnerWidth(1281);
     expect(isPinLegendCompactViewport()).toBe(false);
     expect(hasFinePointer()).toBe(true);
+    expect([usesTouchSizes(), hasTouchPointer()]).toEqual([false, false]);
     expect(getViewportWidth()).toBe(1281);
     setInnerWidth(844);
     vi.stubGlobal('innerHeight', 390);

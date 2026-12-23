@@ -22,9 +22,17 @@ import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
+import type { ActionSheetSpec } from '../input/action-sheet';
+import type { DragHandlers } from '../input/drags';
+import { pointerKind } from '../input/gestures';
+import { setTouchTarget } from '../input/touch-model';
+import { usesTouchSizes } from '../layout/viewport';
+import { canvasDrags } from '../workbench/canvas-drag';
+import { handleHitRadius, pathHitWidth, readHitScale, segmentHitWidth } from '../workbench/hit-size';
+import { bindCanvasInfo, type CanvasInfo } from '../workbench/info-tip';
 import { clientToSvg } from '../workbench/shared';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
-import { startCircuitWireDrag } from './wire-drag';
+import { circuitWireDragHandlers } from './wire-drag';
 
 export type SelectedCircuitWire =
   | { readonly kind: 'board'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partId: string; readonly pinId: string }
@@ -45,6 +53,7 @@ export interface CircuitWireRenderCallbacks {
   readonly getSelectedWire: () => SelectedCircuitWire | null;
   readonly getPartPos: (partId: string, idx: number) => Point2D;
   readonly onSelectWire: (wire: SelectedCircuitWire | null) => void;
+  readonly selectWireByTouch: (wire: SelectedCircuitWire) => void;
   readonly onDeleteWire: (wire: SelectedCircuitWire) => void;
   readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
   readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
@@ -98,6 +107,7 @@ export function renderCircuitWiresLayer(
   const isCurved = state.wireMode === 'curved';
   const light = isLightTheme();
   const selected = cb.getSelectedWire();
+  const hitScale = readHitScale(usesTouchSizes(), state.vb);
   const netLabels = new Map<string, string>(doc.nets.map((n) => [n.id, n.label]));
 
   const renderSingleWire = (spec: {
@@ -155,49 +165,56 @@ export function renderCircuitWiresLayer(
     if (spec.dashed) vis.setAttribute('stroke-dasharray', '6,3.5');
     grp.appendChild(vis);
 
-    const showWireTip = (ev: Event): void => {
-      if (state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp) return;
-      setHoveredNet(spec.wire.netId);
-      appBus.emit('tooltip:showCustom', {
-        html: `<strong>${escapeHtml(spec.tipTitle)}</strong> <span class="badge">${escapeHtml(spec.wire.netLabel)}</span><br><span class="tip-muted">${escapeHtml(t('circuit.tipWireActions'))}</span>`,
-        ev
-      });
+    const wireInfo: CanvasInfo = (byTouch) => {
+      const hint = !byTouch ? 'circuit.tipWireActions' : isCurved ? 'touch.actionsHint' : 'touch.wireHint';
+      return {
+        netId: spec.wire.netId,
+        html: `<strong>${escapeHtml(spec.tipTitle)}</strong> <span class="badge">${escapeHtml(spec.wire.netLabel)}</span><br><span class="tip-muted">${escapeHtml(t(hint))}</span>`
+      };
     };
-    const moveWireTip = (ev: Event): void => {
-      if (!state.dragWire && !state.dragWireSeg && !state.dragComp && !state.rotateComp) {
-        appBus.emit('tooltip:move', { ev });
-      }
+    const deleteByMenu = (ev: Event): void => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      deleteWire();
     };
-    const leaveWireTip = (): void => {
+    const deleteWire = (): void => {
       setHoveredNet(null);
       appBus.emit('tooltip:hide');
+      cb.onDeleteWire(spec.wire);
+    };
+    const hasManualRoute = Boolean(spec.savedWaypoints && spec.savedWaypoints.length > 0);
+    const resetRoute = (): void => cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, null);
+    const touch = {
+      key: `cwire:${spec.wire.wireId}`,
+      isSelected: () => cb.getSelectedWire()?.wireId === spec.wire.wireId,
+      select: () => cb.selectWireByTouch(spec.wire),
+      actions: (): ActionSheetSpec => ({
+        title: `${spec.tipTitle} (${spec.wire.netLabel})`,
+        actions: [
+          ...(hasManualRoute ? [{ icon: '↺', label: t('action.resetRoute'), run: resetRoute }] : []),
+          { icon: '✕', label: t('action.deleteWire'), danger: true, run: deleteWire }
+        ]
+      })
     };
 
     const hit = document.createElementNS(SVG_NS, 'path');
     hit.setAttribute('d', pathD);
     hit.setAttribute('fill', 'none');
     hit.setAttribute('stroke', 'transparent');
-    hit.setAttribute('stroke-width', '12');
+    hit.setAttribute('class', 'wire-hit-path');
+    hit.setAttribute('stroke-width', pathHitWidth(hitScale, '12'));
+    hit.setAttribute('data-hit-w', '12');
     hit.style.cursor = 'pointer';
-    hit.addEventListener('mouseenter', showWireTip);
-    hit.addEventListener('mousemove', moveWireTip);
-    hit.addEventListener('mouseleave', leaveWireTip);
+    bindCanvasInfo(hit, wireInfo, touch);
     hit.addEventListener('click', (ev) => {
       ev.stopPropagation();
       cb.onSelectWire(isSel ? null : spec.wire);
     });
     hit.addEventListener('dblclick', (ev) => {
       ev.stopPropagation();
-      if (spec.savedWaypoints && spec.savedWaypoints.length > 0) {
-        cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, null);
-      }
+      if (hasManualRoute) resetRoute();
     });
-    hit.addEventListener('contextmenu', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      leaveWireTip();
-      cb.onDeleteWire(spec.wire);
-    });
+    hit.addEventListener('contextmenu', deleteByMenu);
     grp.appendChild(hit);
 
     if (!isCurved && masterSvg) {
@@ -209,61 +226,39 @@ export function renderCircuitWiresLayer(
         segHit.setAttribute('x2', String(seg.b.x));
         segHit.setAttribute('y2', String(seg.b.y));
         segHit.setAttribute('stroke', 'transparent');
-        segHit.setAttribute('stroke-width', '11');
+        segHit.setAttribute('stroke-width', segmentHitWidth(hitScale));
         segHit.style.cursor = seg.axis === 'h' ? 'ns-resize' : 'ew-resize';
 
-        segHit.addEventListener('mouseenter', showWireTip);
-        segHit.addEventListener('mousemove', moveWireTip);
-        segHit.addEventListener('mouseleave', leaveWireTip);
+        const dragSegment = (): DragHandlers => {
+          let latestPts: Point2D[] = [];
+          const showRoute = (d: string): void => { for (const path of [vis, halo, hit]) path.setAttribute('d', d); };
+          return {
+            move(me) {
+              const cur = clientToSvg(me.clientX, me.clientY);
+              let targetCoord = seg.axis === 'h' ? cur.y : cur.x;
+              if (state.snapToGrid && !me.altKey) {
+                targetCoord = Math.round(targetCoord / FINE_GRID) * FINE_GRID;
+              }
+              latestPts = dragOrthoSegment(basePts, seg.segIdx, seg.axis, targetCoord);
+              showRoute(roundedOrthoPath(latestPts, 7));
+            },
+            drop: () => cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, extractInteriorWaypoints(latestPts)),
+            release: () => cb.onSelectWire(isSel ? null : spec.wire),
+            cancel: () => showRoute(pathD)
+          };
+        };
+        bindCanvasInfo(segHit, wireInfo, { ...touch, drag: dragSegment });
         segHit.addEventListener('pointerdown', (ev) => {
           if (ev.button !== 0) return;
           ev.stopPropagation();
           appBus.emit('tooltip:hide');
-          let moved = false;
-          let latestPts = basePts.map((p) => ({ ...p }));
-          const startX = ev.clientX;
-          const startY = ev.clientY;
-
-          const onMove = (me: PointerEvent): void => {
-            if (!moved && Math.hypot(me.clientX - startX, me.clientY - startY) <= 3.5) return;
-            moved = true;
-            const cur = clientToSvg(me.clientX, me.clientY);
-            let targetCoord = seg.axis === 'h' ? cur.y : cur.x;
-            if (state.snapToGrid && !me.altKey) {
-              targetCoord = Math.round(targetCoord / FINE_GRID) * FINE_GRID;
-            }
-            latestPts = dragOrthoSegment(basePts, seg.segIdx, seg.axis, targetCoord);
-            const nextD = roundedOrthoPath(latestPts, 7);
-            vis.setAttribute('d', nextD);
-            halo.setAttribute('d', nextD);
-            hit.setAttribute('d', nextD);
-          };
-
-          const onUp = (): void => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            if (moved) {
-              cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, extractInteriorWaypoints(latestPts));
-            } else {
-              cb.onSelectWire(isSel ? null : spec.wire);
-            }
-          };
-
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
+          canvasDrags.begin(ev, dragSegment);
         });
         segHit.addEventListener('dblclick', (ev) => {
           ev.stopPropagation();
-          if (spec.savedWaypoints && spec.savedWaypoints.length > 0) {
-            cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, null);
-          }
+          if (hasManualRoute) resetRoute();
         });
-        segHit.addEventListener('contextmenu', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          leaveWireTip();
-          cb.onDeleteWire(spec.wire);
-        });
+        segHit.addEventListener('contextmenu', deleteByMenu);
         grp.appendChild(segHit);
       }
     }
@@ -273,37 +268,34 @@ export function renderCircuitWiresLayer(
       const hG = document.createElementNS(SVG_NS, 'g');
       hG.setAttribute('class', 'wire-drag-handle');
       hG.innerHTML = `
-        <circle cx="${spec.end.x}" cy="${spec.end.y}" r="9" fill="transparent"/>
+        <circle class="wire-handle-hit" cx="${spec.end.x}" cy="${spec.end.y}" r="${handleHitRadius(hitScale)}" fill="transparent"/>
         <circle class="drag-hover-ring" cx="${spec.end.x}" cy="${spec.end.y}" r="7.5" fill="none" stroke="${spec.color}" stroke-width="1.5" pointer-events="none"/>
         <circle class="drag-dot" cx="${spec.end.x}" cy="${spec.end.y}" r="4.5" fill="${spec.color}" stroke="${light ? '#334155' : '#ffffff'}" stroke-width="1.3"/>`;
-      hG.addEventListener('mouseenter', showWireTip);
-      hG.addEventListener('mousemove', moveWireTip);
-      hG.addEventListener('mouseleave', leaveWireTip);
+      const pullEnd = (press: PointerEvent): DragHandlers => circuitWireDragHandlers(
+        press,
+        doc,
+        {
+          partId: spec.ownerPartId,
+          pinId: spec.ownerPinId,
+          startPt: spec.start,
+          exitDir: spec.startDir,
+          color: spec.color
+        },
+        {
+          getPartPos: cb.getPartPos,
+          onConnectBoardPin: cb.onConnectBoardPin,
+          onConnectPartPin: cb.onConnectPartPin
+        },
+        pointerKind(press.pointerType) === 'mouse'
+      );
+      bindCanvasInfo(hG, wireInfo, { ...touch, pin: true, drag: pullEnd });
       hG.addEventListener('pointerdown', (ev) => {
         if (ev.button !== 0) return;
-        startCircuitWireDrag(
-          ev,
-          doc,
-          {
-            partId: spec.ownerPartId,
-            pinId: spec.ownerPinId,
-            startPt: spec.start,
-            exitDir: spec.startDir,
-            color: spec.color
-          },
-          {
-            getPartPos: cb.getPartPos,
-            onConnectBoardPin: cb.onConnectBoardPin,
-            onConnectPartPin: cb.onConnectPartPin
-          }
-        );
-      });
-      hG.addEventListener('contextmenu', (ev) => {
-        ev.preventDefault();
         ev.stopPropagation();
-        leaveWireTip();
-        cb.onDeleteWire(spec.wire);
+        ev.preventDefault();
+        canvasDrags.begin(ev, () => pullEnd(ev));
       });
+      hG.addEventListener('contextmenu', deleteByMenu);
       grp.appendChild(hG);
     }
 
@@ -327,9 +319,10 @@ export function renderCircuitWiresLayer(
         <text x="${mid.x}" y="${mid.y + 3.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">✕</text>`;
       delBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        leaveWireTip();
-        cb.onDeleteWire(spec.wire);
+        deleteWire();
       });
+      // It appears right under the finger that selected the wire: a second tap there opens the actions as well
+      setTouchTarget(delBtn, { ...touch, info: () => wireInfo(true) });
       grp.appendChild(delBtn);
     }
 

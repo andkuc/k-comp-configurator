@@ -3,7 +3,7 @@ docQuality: reviewed
 friendlyName: Fingerprint Scanner
 subtitle: Optical Biometric Fingerprint Scanner
 maxReason: Uses SoftwareSerial UART (only one active listener supported cleanly on AVR).
-howToConnect: Connect VCC→5V, GND→GND, and cross TX → K-Comp RX and RX → K-Comp TX (two free digital pins).
+howToConnect: Connect V+→3.3V (never 5V) and GND→GND, then cross TX → K-Comp RX and RX → K-Comp TX. The sensor RX pin also tolerates only 3.3V, so on a 5V board such as K-Comp V2 put a voltage divider (e.g. 1.5kΩ / 3kΩ) into that line or use the 3.3V wireless slot.
 summary: The AS608 is a biometric optical scanner. It has an internal Digital Signal Processor (DSP) that analyzes a fingerprint, converts that geometry into a 512-byte mathematical model, and stores it in its own onboard flash memory.
 ideas:
   - Biometric treasure box or locker

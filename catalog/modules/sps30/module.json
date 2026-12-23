@@ -25,10 +25,10 @@
       "selectable": false
     },
     {
-      "id": "P4_GND",
-      "label": "P4_GND",
-      "role": "I2C_GND",
-      "color": "#334155",
+      "id": "P2_SDA",
+      "label": "P2_SDA",
+      "role": "I2C_SDA",
+      "color": "#10b981",
       "selectable": false
     },
     {
@@ -39,10 +39,22 @@
       "selectable": false
     },
     {
-      "id": "P2_SDA",
-      "label": "P2_SDA",
-      "role": "I2C_SDA",
-      "color": "#10b981",
+      "id": "P4_SEL",
+      "label": "P4_SEL (→ GND = I2C mode)",
+      "role": "GND",
+      "color": "#64748b",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1",
+      "note": "Interface select: tie to GND for I2C; left open, the sensor starts in UART mode"
+    },
+    {
+      "id": "P5_GND",
+      "label": "P5_GND",
+      "role": "I2C_GND",
+      "color": "#334155",
       "selectable": false
     }
   ],
@@ -63,7 +75,11 @@
       103,
       174
     ],
-    "P4_GND": [
+    "P4_SEL": [
+      131,
+      174
+    ],
+    "P5_GND": [
       159,
       174
     ]

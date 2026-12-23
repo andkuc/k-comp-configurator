@@ -11,12 +11,14 @@ import {
 } from '../../core/circuit';
 import { escapeHtml } from '../../core/state';
 import { t } from '../../i18n/index';
+import { appBus } from '../../store/bus';
 import type {
   BoardProfile,
   CircuitDocument,
   CircuitPartInstance,
   DiscretePartDef
 } from '../../types';
+import { isMobileShell } from '../layout/viewport';
 import { renderPartThumbSvg } from './part-svg';
 
 export interface CircuitInspectorCallbacks {
@@ -31,7 +33,7 @@ export interface CircuitInspectorCallbacks {
       | { readonly kind: 'net'; readonly netId: string }
       | { readonly kind: 'new-node' }
   ) => void;
-  readonly onStartWireFromPin: (partId: string, pinId: string) => void;
+  readonly onStartWireFromPin: (partId: string, pinId: string, ev: MouseEvent) => void;
   readonly onRemovePart: (partId: string) => void;
   readonly onOpenShield: () => void;
 }
@@ -268,10 +270,10 @@ export function bindCircuitInspectorEvents(host: HTMLElement, cb: CircuitInspect
   });
 
   host.querySelectorAll<HTMLElement>('[data-wire-start]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (ev) => {
       const pid = btn.dataset.wireStart;
       const pinId = btn.dataset.wirePin;
-      if (pid && pinId) cb.onStartWireFromPin(pid, pinId);
+      if (pid && pinId) cb.onStartWireFromPin(pid, pinId, ev);
     });
   });
 
@@ -285,4 +287,14 @@ export function bindCircuitInspectorEvents(host: HTMLElement, cb: CircuitInspect
   host.querySelector<HTMLElement>('[data-open-shield-ws]')?.addEventListener('click', () => {
     cb.onOpenShield();
   });
+}
+
+/** Brings values, nets and pins of the selected part into view: a pane below the desktop width, a tab from there on. */
+export function revealCircuitInspector(): void {
+  if (isMobileShell()) {
+    appBus.emit('ui:setMobileView', { view: 'wiring' });
+    return;
+  }
+  if (document.querySelector('.inspector-collapsed')) document.getElementById('btnCollapseInspector')?.click();
+  document.querySelector<HTMLElement>('.itab[data-tab="tabPins"]')?.click();
 }

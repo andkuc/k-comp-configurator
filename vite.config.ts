@@ -52,7 +52,7 @@ function copyRootLegalFiles() {
 function kcompDevDocEditorPlugin(): Plugin {
   const MOD_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
   const LOC_RE = /^[a-z]{2}$/;
-  const FORBIDDEN_RE = /\b(?:Arduino|SPI)\b/i;
+  const FORBIDDEN_RE = /\bArduino\b/i;
   const UNSAFE_HTML_RE = /<\s*(?:script|iframe|object|embed|svg|style|filter)\b|javascript\s*:|\bon[a-z]+\s*=/i;
 
   return {

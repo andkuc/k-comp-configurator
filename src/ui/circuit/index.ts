@@ -7,34 +7,29 @@ import {
   createEmptyCircuit,
   disconnectCircuitInternalEdge,
   disconnectCircuitPin,
-  getDiscretePartDef,
   removeCircuitPart,
   rotateCircuitPart,
   setCircuitWireWaypoints,
   updateDiscretePartParams
 } from '../../core/circuit';
-import { escapeHtml, isLightTheme, state } from '../../core/state';
+import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
+import { registerSelectionOwner, setPendingLink } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
 import { cancelPlacement, getPlacementSnapshot, isPlacementActive, markPlacementSource } from '../workbench/placement/session';
 import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { clientToSvg } from '../workbench/shared';
-import { getCircuitPartWorkbenchPos, renderCircuitWorkbenchLayer } from './canvas-layer';
-import { bindCircuitInspectorEvents, renderCircuitInspectorHtml } from './inspector-panel';
+import { renderCircuitWorkbenchLayer } from './canvas-layer';
+import { bindCircuitInspectorEvents, renderCircuitInspectorHtml, revealCircuitInspector } from './inspector-panel';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
-import { getWorldCircuitPartPins } from './part-svg';
+import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
 import { renderHardwareSchematicOverlay, type SchematicMeterState } from './schematic-panel';
-import {
-  clearCircuitDragOverlay,
-  collectCircuitWireDropTargets,
-  findNearestCircuitDropTarget,
-  renderCircuitDragOverlay
-} from './wire-drag';
+import { clearCircuitDragOverlay } from './wire-drag';
 import type { SelectedCircuitWire } from './wire-renderer';
 
 export interface HardwareCircuitController {
@@ -49,7 +44,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
   let stageMode: 'workbench' | 'schematic' = 'workbench';
   let selectedPartId: string | null = null;
   let selectedWire: SelectedCircuitWire | null = null;
-  let pendingWire: { readonly partId: string; readonly pinId: string } | null = null;
+  let pendingWire: PendingWire | null = null;
   let lastDerived: DerivedWorkspace | null = null;
   let globalEventsBound = false;
 
@@ -76,6 +71,14 @@ export function createHardwareCircuitController(): HardwareCircuitController {
 
   // Click-to-place (#71): the placement session reaches the circuit document only through this host.
   const selectPart = (partId: string): void => { selectedPartId = partId; selectedWire = null; pendingWire = null; };
+  registerSelectionOwner('circuit', {
+    clear() {
+      const had = Boolean(selectedPartId || selectedWire);
+      selectedPartId = null;
+      selectedWire = null;
+      return had;
+    }
+  });
   registerDiscretePlacementHost(createDiscretePlacementHost({
     getDoc: () => (lastDerived && state.circuit?.boardId === lastDerived.board.id ? state.circuit : null),
     ensureDoc: () => (lastDerived ? ensureCircuit(lastDerived.board) : null),
@@ -138,19 +141,17 @@ export function createHardwareCircuitController(): HardwareCircuitController {
     commitCircuit(res.doc);
   }
 
-  function updateWireBanner(): void {
-    const banner = $('#circuitWireBanner') as HTMLElement | null;
-    if (!banner) return;
-    if (!pendingWire || !state.circuit) {
-      banner.classList.add('hidden');
-      banner.innerHTML = '';
-      clearCircuitDragOverlay();
-      return;
-    }
-    const part = state.circuit.parts.find((p) => p.id === pendingWire?.partId);
-    const fromLabel = `${part?.refDes || 'Part'}:${pendingWire.pinId}`;
-    banner.classList.remove('hidden');
-    banner.innerHTML = `<span>⚡ ${escapeHtml(t('circuit.wireFromPin', { from: fromLabel }))}</span>`;
+  /** Banner, drop rings, and the tap on a board pin that ends the wire (#95). */
+  function syncPendingWire(): void {
+    const from = pendingWire;
+    renderPendingWireBanner(state.circuit, from);
+    setPendingLink(from && {
+      toBoardPin: (boardPinId) => connectPinToBoard(from.partId, from.pinId, boardPinId),
+      cancel() {
+        pendingWire = null;
+        if (lastDerived) renderAll(lastDerived);
+      }
+    });
   }
 
   function bindGlobalHooksOnce(): void {
@@ -179,26 +180,8 @@ export function createHardwareCircuitController(): HardwareCircuitController {
 
     const masterSvg = $('#masterSvg') as SVGSVGElement | null;
     masterSvg?.addEventListener('pointermove', (ev) => {
-      if (!pendingWire || !state.circuit || stageMode !== 'workbench') return;
-      const doc = state.circuit;
-      const pIdx = doc.parts.findIndex((p) => p.id === pendingWire?.partId);
-      const part = pIdx >= 0 ? doc.parts[pIdx] : null;
-      const def = part ? getDiscretePartDef(part.partDefId, doc.customParts) : null;
-      if (!part || !def) return;
-      const pos = getCircuitPartWorkbenchPos(part, pIdx);
-      const wp = getWorldCircuitPartPins(def, pos, part.rotation || 0, part.params).find((x) => x.pinId === pendingWire?.pinId);
-      if (!wp) return;
-      const getPos = (id: string, idx: number) => getCircuitPartWorkbenchPos(doc.parts.find((x) => x.id === id) || doc.parts[idx], idx);
-      const targets = collectCircuitWireDropTargets(doc, part.id, wp.pinId, getPos);
-      const cursorPt = clientToSvg(ev.clientX, ev.clientY);
-      const snapped = findNearestCircuitDropTarget(targets, cursorPt);
-      masterSvg.classList.add('wiring-drag');
-      renderCircuitDragOverlay(
-        { partId: part.id, pinId: wp.pinId, startPt: { x: wp.x, y: wp.y }, exitDir: wp.exitDir, color: '#38bdf8' },
-        targets,
-        cursorPt,
-        snapped
-      );
+      if (!pendingWire || !state.circuit || stageMode !== 'workbench' || ev.pointerType === 'touch') return;
+      renderPendingWire(state.circuit, pendingWire, clientToSvg(ev.clientX, ev.clientY));
     });
 
     masterSvg?.addEventListener('click', (ev) => {
@@ -247,12 +230,12 @@ export function createHardwareCircuitController(): HardwareCircuitController {
     });
   }
 
-  function handlePinClick(partId: string, pinId: string): void {
+  function handlePinClick(partId: string, pinId: string, touch = false): void {
     if (!lastDerived) return;
     const doc = ensureCircuit(lastDerived.board);
     selectedWire = null;
     if (!pendingWire) {
-      pendingWire = { partId, pinId };
+      pendingWire = { partId, pinId, touch };
       selectedPartId = partId;
       renderAll(lastDerived);
       return;
@@ -327,6 +310,14 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       }
     }
 
+    const removePart = (partId: string): void => {
+      if (!doc) return;
+      pendingWire = null;
+      selectedWire = null;
+      const next = removeCircuitPart(doc, partId, false);
+      selectedPartId = next.parts[0]?.id || null;
+      commitCircuit(next);
+    };
     const pendingKey = pendingWire ? `${pendingWire.partId}::${pendingWire.pinId}` : null;
     renderCircuitWorkbenchLayer(doc, {
       getSelectedPartId: () => selectedPartId,
@@ -363,6 +354,12 @@ export function createHardwareCircuitController(): HardwareCircuitController {
         selectedWire = wire;
         if (lastDerived) renderAll(lastDerived);
       },
+      setSelection: (partId, wire) => {
+        selectedPartId = partId;
+        selectedWire = wire;
+      },
+      onRemovePart: removePart,
+      onShowProperties: revealCircuitInspector,
       onDeleteWire: deleteWire,
       onCommitWaypoints: (partId, wireKey, waypoints) => {
         if (!doc) return;
@@ -372,7 +369,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
         commitCircuit(setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
       }
     });
-    updateWireBanner();
+    syncPendingWire();
 
     const inspSlot = $('#circuitInspectorSlot') as HTMLElement | null;
     if (inspSlot) {
@@ -395,15 +392,11 @@ export function createHardwareCircuitController(): HardwareCircuitController {
             selectedWire = null;
             commitCircuit(assignPartPinNet(doc, board, partId, pinId, target));
           },
-          onStartWireFromPin: (partId, pinId) => handlePinClick(partId, pinId),
-          onRemovePart: (partId) => {
-            if (!doc) return;
-            pendingWire = null;
-            selectedWire = null;
-            const next = removeCircuitPart(doc, partId, false);
-            selectedPartId = next.parts[0]?.id || null;
-            commitCircuit(next);
+          onStartWireFromPin: (partId, pinId, ev) => {
+            handlePinClick(partId, pinId, placementInputFor(ev) === 'touch');
+            appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
           },
+          onRemovePart: removePart,
           onOpenShield: () => {
             const shieldBtn = document.querySelector<HTMLElement>('[data-workspace-tab="shield"]');
             shieldBtn?.click();
@@ -423,6 +416,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       stageMode = 'workbench';
       pendingWire = null;
       selectedWire = null;
+      setPendingLink(null);
       const hideIds = [
         '#catalogSourceSwitch',
         '#circuitCatalogPanel',

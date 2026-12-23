@@ -5,7 +5,8 @@ import { state, escapeHtml, isLightTheme } from '../../core/state';
 import { getActiveBoard, isBoardCarrierActive } from '../../boards';
 import { getCarrierRowNum, type CarrierActiveStrip } from '../../core/carrier-breadboard';
 import { t } from '../../i18n/index';
-import { appBus } from '../../store/bus';
+import { bindCanvasInfo } from './info-tip';
+import { bindBoardPinInfo } from './pin-info';
 import { createSvgEl } from './shared';
 
 /**
@@ -183,17 +184,9 @@ export function buildCarrierBreadboardLayer(container: SVGGElement): void {
       rx: 4,
       fill: 'transparent'
     });
-    hit.addEventListener('mouseenter', (e: Event) => {
-      if (state.dragWire || state.dragComp || state.rotateComp) return;
-      appBus.emit('tooltip:showCustom', {
-        html: `<strong>${escapeHtml(t('carrier.railTipTitle', { label: rail.label }))}</strong><br>${escapeHtml(t('carrier.railTipSub', { side: rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight') }))}`,
-        ev: e
-      });
-    });
-    hit.addEventListener('mousemove', (e: Event) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
-    });
-    hit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+    bindCanvasInfo(hit, () => ({
+      html: `<strong>${escapeHtml(t('carrier.railTipTitle', { label: rail.label }))}</strong><br>${escapeHtml(t('carrier.railTipSub', { side: rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight') }))}`
+    }), { key: `rail:${rail.id}` });
     container.appendChild(hit);
   }
 
@@ -253,13 +246,7 @@ export function buildCarrierBreadboardLayer(container: SVGGElement): void {
       rx: 3,
       fill: 'transparent'
     });
-    rowHit.addEventListener('mouseenter', (e: Event) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:showPin', { pinId: bpId, ev: e });
-    });
-    rowHit.addEventListener('mousemove', (e: Event) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
-    });
-    rowHit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+    bindBoardPinInfo(rowHit, bpId);
     container.appendChild(rowHit);
   }
 

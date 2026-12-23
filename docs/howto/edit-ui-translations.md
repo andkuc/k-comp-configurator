@@ -26,7 +26,7 @@ node scripts/i18n-tool.mjs set my.newKey \
 
 - Keep all `{placeholders}` identical across all languages.
 - Keep UI labels concise (watch 1024 px laptop layouts).
-- Never mention vendor-locked names ("Arduino", "SPI") or school names.
+- Never mention vendor-locked names ("Arduino") or school names.
 
 ### 3. Remove an obsolete key
 

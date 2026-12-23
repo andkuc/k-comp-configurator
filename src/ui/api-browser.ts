@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Library API & Functions Browser (Onboard A-Z -> External A-Z, Strict Accordion, Resizable Split)
 import { state, escapeHtml } from '../core/state';
-import { $, showToast } from './dom-utils';
+import { $, bindHwHover, showToast } from './dom-utils';
 import { saveLayoutPrefs } from './chrome-prefs';
 import { getCompDef, getDisplayLabel, computeDipStates } from '../core/hardware';
 import { hasBlockType } from '../core/code-blocks';
@@ -492,8 +492,7 @@ export function renderApiBrowserUI() {
   // Strict single-open accordion + bidirectional hardware spotlight on hover/open
   drawer.querySelectorAll('[data-api-toggle]').forEach((head: HTMLElement) => {
     const key = head.dataset.apiToggle || '';
-    head.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: key }));
-    head.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+    bindHwHover(head, key);
     head.addEventListener('click', (ev: any) => {
       if (ev.target.closest('[data-api-inc]') || ev.target.closest('.api-pdf-link')) return;
       const willOpen = state.apiExpandedKey !== key;

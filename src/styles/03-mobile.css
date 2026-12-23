@@ -2,8 +2,8 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* =========================================================================
    MOBILE SHELL (< 1024px, compact and medium) — Desktop (>= 1024px) remains untouched
-   Page frame, topbar and ⋯ popover, single-panel navigation, bottom nav, banner, bottom sheet, toast position and
-   dialog frame only.
+   Page frame, topbar and ⋯ popover, single-panel navigation, bottom nav, banner, toast position and dialog frame only,
+   plus the sheet, which every width has.
    Responsive rules of a component live next to its base rules (#90), after the last rule they override.
    ========================================================================= */
 .topbar-actions { display: flex; align-items: center; gap: 7px; }
@@ -13,6 +13,141 @@
 .mobile-name-slot,
 .mobile-banner,
 .mobile-nav { display: none; }
+
+/* #91: sheet (ui/layout/sheet.ts), above topbar, nav and toast; the backdrop is the root element. At the bottom on compact
+   widths, at the side from 600 px on, on desktop widths too: a touch screen there opens the action sheet (#95). */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  background: rgba(2, 6, 23, 0.6);
+}
+
+.sheet-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--surface);
+  border-top: 1px solid var(--border-hi);
+  border-radius: 14px 14px 0 0;
+  outline: none;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 8px 8px 4px 16px;
+}
+
+.sheet-title {
+  margin: 0;
+  color: var(--ink-bright);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 12px;
+}
+
+.sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs-lg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sheet-item[aria-current] {
+  color: var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.sheet-item-ico {
+  flex: none;
+  width: 24px;
+  text-align: center;
+}
+
+.sheet-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sheet-item-lbl {
+  font-weight: 600;
+}
+
+.sheet-item-sub {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.sheet-close {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: var(--fs-lg);
+  cursor: pointer;
+}
+
+.sheet-note {
+  padding: 0 8px 8px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.sheet-item-danger {
+  color: var(--red);
+}
+
+@media (min-width: 600px) {
+  .sheet {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: stretch;
+  }
+
+  .sheet-panel {
+    width: min(400px, calc(100% - 56px));
+    max-width: none;
+    max-height: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0;
+    border-top: none;
+    border-left: 1px solid var(--border-hi);
+    border-radius: 14px 0 0 14px;
+  }
+}
 
 @media (max-width: 1023px) {
   html, body {
@@ -194,8 +329,7 @@
     min-width: 0;
   }
 
-  .mobile-banner-close,
-  .sheet-close {
+  .mobile-banner-close {
     display: inline-grid;
     place-items: center;
     flex-shrink: 0;
@@ -338,98 +472,6 @@
     border: 1.5px solid var(--surface);
   }
 
-  /* #91: sheet (ui/layout/sheet.ts) at the bottom, on medium widths at the side (block below), above topbar, nav and toast; the backdrop is the root element */
-  .sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    background: rgba(2, 6, 23, 0.6);
-  }
-
-  .sheet-panel {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 560px;
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--surface);
-    border-top: 1px solid var(--border-hi);
-    border-radius: 14px 14px 0 0;
-    outline: none;
-  }
-
-  .sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-    padding: 8px 8px 4px 16px;
-  }
-
-  .sheet-title {
-    margin: 0;
-    color: var(--ink-bright);
-    font-size: var(--fs-lg);
-    font-weight: 700;
-  }
-
-  .sheet-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 4px 8px 12px;
-  }
-
-  .sheet-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 8px;
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    color: var(--ink);
-    font-family: var(--sans);
-    font-size: var(--fs-lg);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .sheet-item[aria-current] {
-    color: var(--accent);
-    background: rgba(56, 189, 248, 0.12);
-  }
-
-  .sheet-item-ico {
-    flex: none;
-    width: 24px;
-    text-align: center;
-  }
-
-  .sheet-item-text {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .sheet-item-lbl {
-    font-weight: 600;
-  }
-
-  .sheet-item-sub {
-    color: var(--muted);
-    font-size: var(--fs-sm);
-  }
-
   /* Toast sits cleanly right above bottom nav. `left: 50%` alone would squeeze a long message into half the screen. */
   .status-toast {
     width: max-content;
@@ -492,7 +534,7 @@
 }
 
 /* #92: medium widths show two panes. The canvas always stays; Parts, Wiring or Code open to its right, "Board" closes the
-   pane. A sheet comes from the right as well. The workspace tabs are back in the topbar as icons (08). */
+   pane. The workspace tabs are back in the topbar as icons (08). */
 @media (min-width: 600px) and (max-width: 1023px) {
   body[data-mobile-view="parts"] .sidebar,
   body[data-mobile-view="wiring"] .inspector,
@@ -505,22 +547,6 @@
   /* The tabs take the room the workspace button left, so the preset select grows later: 64 px at 600, 130 px at 820 */
   .topbar-controls #presetSelect {
     width: clamp(64px, 30vw - 116px, 130px);
-  }
-
-  .sheet {
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: stretch;
-  }
-
-  .sheet-panel {
-    width: min(400px, calc(100% - 56px));
-    max-width: none;
-    max-height: none;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0;
-    border-top: none;
-    border-left: 1px solid var(--border-hi);
-    border-radius: 14px 0 0 14px;
   }
 }
 

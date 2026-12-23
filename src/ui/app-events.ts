@@ -23,7 +23,7 @@ import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme }
 import { renderSketchCode } from './code-preview';
 import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
 import { renderCatalogList, renderCategoryTabs } from './inspector';
-import { isMobileShell } from './layout/viewport';
+import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
@@ -218,11 +218,13 @@ export function bindUIEvents(deps: AppEventDeps): void {
   // Bidirectional Code <-> PCB Hardware Hover Highlighting
   const codeOut = $('#codeOutput') as HTMLElement | null;
   if (codeOut) {
-    codeOut.addEventListener('mouseover', (e: MouseEvent) => {
+    // Mouse and pen; a tap flashes the target instead (click below)
+    codeOut.addEventListener('pointerover', (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
       const line = (e.target as HTMLElement | null)?.closest<HTMLElement>('.code-line[data-hw-id]');
       deps.setHwHover(line?.dataset.hwId || null);
     });
-    codeOut.addEventListener('mouseleave', () => deps.setHwHover(null));
+    codeOut.addEventListener('pointerleave', () => deps.setHwHover(null));
     codeOut.addEventListener('click', (e: MouseEvent) => {
       const line = (e.target as HTMLElement | null)?.closest<HTMLElement>('.code-line[data-hw-id]');
       const hwId = line?.dataset.hwId;
@@ -245,6 +247,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
     helpBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
       closeHudOptions();
+      // Touch gestures (#95) only where there is a touch screen; it may be plugged in later
+      $('#touchHelp')?.classList.toggle('hidden', !hasTouchPointer());
       const willOpen = helpPop.classList.contains('hidden');
       helpPop.classList.toggle('hidden', !willOpen);
       helpBtn.setAttribute('aria-expanded', String(willOpen));

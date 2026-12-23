@@ -3,7 +3,7 @@
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
 import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
-import { $ } from '../dom-utils';
+import { $, bindHwHover } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
 import { placementInputFor } from '../workbench/placement/input';
 import {
@@ -292,8 +292,7 @@ export function renderCatalogList(): void {
       toggleOnboardComponent(obId);
       appBus.emit('target:flash', { onboardId: obId });
     });
-    item.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: obId }));
-    item.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+    bindHwHover(item, obId);
   });
 
   container.querySelectorAll<HTMLElement>('.cat-item[data-add]').forEach((item) => {
@@ -315,9 +314,6 @@ export function renderCatalogList(): void {
         id: cid, quick: e.shiftKey, repeatConfirms: true, input: 'keyboard', mobile: isMobileShell()
       });
     });
-    if (item.classList.contains('added')) {
-      item.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: cid }));
-      item.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
-    }
+    if (item.classList.contains('added')) bindHwHover(item, cid);
   });
 }

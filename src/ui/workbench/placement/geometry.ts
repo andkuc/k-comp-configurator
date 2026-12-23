@@ -131,6 +131,21 @@ export function freeStartPoint(
   return { x: centre.x - left <= right - centre.x ? left : right, y: centre.y };
 }
 
+/** Shortest way off the board for a ghost that a turn pushed onto it (touch ↻, #95): its new centre beside, above or below. */
+export function stepOffBoard(box: PlacementRect, rotation: number, board: PlacementBounds): PlacementPoint {
+  const b = rotatedRectBounds(box, rotation);
+  const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  if (!boundsIntersect(b, board)) return centre;
+  const ways = [
+    { dx: board.minX - BESIDE_BOARD_GAP - b.maxX, dy: 0 },
+    { dx: board.maxX + BESIDE_BOARD_GAP - b.minX, dy: 0 },
+    { dx: 0, dy: board.minY - BESIDE_BOARD_GAP - b.maxY },
+    { dx: 0, dy: board.maxY + BESIDE_BOARD_GAP - b.minY }
+  ];
+  const way = ways.reduce((a, w) => (Math.abs(w.dx + w.dy) < Math.abs(a.dx + a.dy) ? w : a));
+  return { x: centre.x + way.dx, y: centre.y + way.dy };
+}
+
 function shifted(b: PlacementBounds, dx: number, dy: number): PlacementBounds {
   return { minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy };
 }

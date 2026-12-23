@@ -157,8 +157,6 @@ export interface WireSegmentDragState {
   pointerId: number;
   segIdx: number;
   axis: SegmentAxis;
-  startClientX: number;
-  startClientY: number;
   basePts: Point2D[];
   latestPts: Point2D[];
   moved: boolean;

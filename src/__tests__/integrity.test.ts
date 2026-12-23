@@ -29,7 +29,7 @@ import sq from '../i18n/sq';
 
 const SVG_XSS_CHECKS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: 'SVG <filter> element', pattern: /<\s*filter\b/i },
-  { label: 'policy-forbidden term (Arduino/SPI)', pattern: /\b(?:Arduino|SPI)\b/i },
+  { label: 'policy-forbidden term (Arduino)', pattern: /\bArduino\b/i },
   { label: 'unsafe <script> or active embedded element', pattern: /<\s*(?:script|iframe|object|embed|foreignobject)\b/i },
   { label: 'inline event handler (on*=)', pattern: /\bon[a-z]+\s*=/i },
   { label: 'javascript: URI', pattern: /javascript\s*:/i }
@@ -133,6 +133,13 @@ describe('Catalog & SVG Asset Integrity', () => {
     expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).not.toContain('<script>');
     expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).toContain('<strong>safe</strong>');
   }, 15_000);
+
+  it('accepts SPI as a module interface and SVG label, and still rejects vendor names', () => {
+    const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'catalog/modules/bmp280/module.json'), 'utf-8')) as Record<string, unknown>;
+    expect(validateModuleJson({ ...raw, interface: 'SPI' }, 'bmp280').errors).toEqual([]);
+    expect(validateModuleJson({ ...raw, interface: 'Arduino' }, 'bmp280').errors.join(' ')).toContain('interface: contains policy-forbidden term');
+    expect(findSvgSecurityIssues('<svg><text>SPI</text></svg>')).toEqual([]);
+  });
 
   it('enforces SVG XSS security (<script>, on*=, javascript:) across all board, module, and accessory SVGs', () => {
     // Self-check that the scanner reliably catches malicious SVG payloads
@@ -261,7 +268,7 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
     const svg3d = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board-3d.svg'), 'utf-8');
     expect(svg3d).toContain('viewBox="0 0 135 100"');
     expect(svg3d).not.toMatch(/<filter\b/i);
-    expect(svg3d).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(svg3d).not.toMatch(/\bArduino\b/i);
   });
 
   it('all presets reference valid boards, components, and pin overrides', () => {

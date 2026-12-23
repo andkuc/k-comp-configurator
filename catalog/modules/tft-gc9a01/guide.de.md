@@ -1,11 +1,11 @@
 ---
 docQuality: reviewed
-sourceHash: d3b5c0c7
-friendlyName: Rundes Farbdisplay (1.28")
-subtitle: 240×240 RGB IPS-Display (I²C)
-maxReason: Einzelne I²C-Display-Adresse (0x3D) und ca. 220 B SRAM-Bedarf.
-shortWarn: Über I²C (H1–H3) verbinden. Bei Kombination mit OLED den OLED-Paged-Modus nutzen.
-howToConnect: Die 4 aktiven I²C-Pins (VCC, GND, SCL, SDA) an einen beliebigen K-Comp I²C-Header (H1–H3) anschließen. Die ausgegrauten Pins DC, CS und RST bleiben frei.
+sourceHash: 593a6738
+friendlyName: Rundes Farbdisplay (in Arbeit)
+subtitle: 1,28" 240×240 RGB IPS-Display, noch nicht nutzbar
+maxReason: "In Arbeit: ein rundes Display pro Projekt."
+shortWarn: "In Arbeit, bitte noch nicht verdrahten: Das echte Board nutzt SPI, die hier gezeigte I²C-Verdrahtung funktioniert nicht."
+howToConnect: Dieses Modul bitte noch nicht verdrahten. Das echte GC9A01-Board nutzt SPI mit 7 Pins (VCC, GND, SCL = Takt, SDA = Daten, DC, CS, RST), und der Konfigurator unterstützt diesen Bus noch nicht.
 summary: Ein gestochen scharfes rundes 240×240 Vollfarb-IPS-Display — ideal für Smartwatch-Zifferblätter, Tachometer, Instrumente und animierte Roboteraugen!
 ideas:
   - Smartwatch / analoges Zifferblatt
@@ -13,16 +13,16 @@ ideas:
   - Animiertes Roboterauge
 flowDir: out
 flow:
-  - K-Comp V2
-  - I²C-Befehle (0x3D)
+  - MCU
+  - SPI-Befehle (in Arbeit)
   - TFT-Controller + VRAM
   - 240×240-RGB-Matrix
   - Rundes Farbdisplay
-flowNote: "I²C-Bus (0x3D): VCC, GND, SCL und SDA an H1–H3 anschließen; die ausgegrauten Pins bleiben frei."
+flowNote: Das Display wird über SPI angesteuert (Takt, Daten, DC, CS, RST). Die Unterstützung für diesen Bus ist in Arbeit.
 hardwarePitfalls:
-  - tip: "Bei gleichzeitiger Nutzung von Onboard-OLED und rundem TFT: OLED auf Paged-Modus stellen (spart 894 B SRAM)."
-  - warning: I²C-Adresse ist 0x3D (kollidiert nicht mit dem Onboard-OLED auf 0x3C).
-  - tip: Für flüssige, flackerfreie Anzeigen nur die geänderten Bereiche neu zeichnen statt bei jedem Durchlauf den gesamten Bildschirm zu löschen.
+  - critical: "In Arbeit: Das echte Board antwortet nicht auf I²C. SCL und SDA an seiner Stiftleiste sind Takt und Daten von SPI."
+  - warning: Der GC9A01-Chip arbeitet mit 3,3V-Logik; ein 5V-Board wie das K-Comp V2 braucht Pegelwandler an den Signalleitungen.
+  - tip: Ein volles 240×240-Bild belegt 115 KB, ein Board mit 2 KB SRAM kann es nur in kleinen Teilen zeichnen.
 ---
 
-Dieses runde 1,28-Zoll-Farbdisplay besitzt eine 240×240-Pixel-TFT-LCD-Matrix mit weißer Hintergrundbeleuchtung und eigenem Grafikspeicher im Display-Controller. Statt 115 KB Bilddaten im knappen 2-KB-SRAM des K-Comp zu halten, sendet das K-Comp kompakte Zeichenbefehle (Linien, Kreise, Text, Zeiger) über den Zweidraht-I²C-Bus (SDA/SCL, Adresse 0x3D). Der Display-Controller aktualisiert seinen internen Bildspeicher und steuert alle RGB-Pixel selbstständig an.
+Dieses runde 1,28-Zoll-Farbdisplay vereint eine 240×240-Pixel-TFT-LCD-Matrix, eine weiße Hintergrundbeleuchtung und einen Display-Controller (GC9A01) mit eigenem Bildspeicher. Der MCU sendet Zeichenbefehle und Bilddaten über den schnellen SPI-Bus; der Controller speichert sie und frischt alle RGB-Subpixel selbstständig auf. I²C wäre für diese Datenmenge viel zu langsam.

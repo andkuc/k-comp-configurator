@@ -119,7 +119,7 @@ describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)'
     expect(svg).toContain('fanFet');
     expect(svg).toContain('LIT');
     expect(svg).not.toMatch(/<filter\b/i);
-    expect(svg).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(svg).not.toMatch(/\bArduino\b/i);
   });
 });
 
@@ -178,7 +178,7 @@ describe('ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb Export & #cfg= 6 KB U
     expect(kicad).toContain('(zone');
     expect(kicad).toContain('(filled_polygon');
     expect(kicad).toContain('(gr_rect ');
-    expect(kicad).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(kicad).not.toMatch(/\bArduino\b/i);
   });
 
   it('enforces Decision 4A #cfg= 6 KB URL guard by keeping small shields intact and stripping dense routing when over limit', async () => {

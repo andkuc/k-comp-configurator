@@ -42,6 +42,33 @@ async function click(page, sel) {
   })()`);
 }
 
+/** Longer than the double-tap time of the app, so taps count one by one. */
+const TAP_PAUSE_MS = 350;
+
+/** A real finger on a spot where the element is on top (canvas elements cover each other). */
+async function tap(page, sel, times = 1) {
+  for (let i = 0; i < times; i++) {
+    const at = await page.evaluate(`(() => {
+      const all = Array.from(document.querySelectorAll(${js(sel)})).filter((e) => e.checkVisibility());
+      if (!all.length) throw new Error('no visible element matches ' + ${js(sel)});
+      if (!(all[0] instanceof SVGElement)) all[0].scrollIntoView({ block: 'nearest' });
+      const steps = [0.5, 0.35, 0.65, 0.2, 0.8];
+      for (const el of all) {
+        const r = el.getBoundingClientRect();
+        for (const fy of steps) for (const fx of steps) {
+          const p = { x: Math.round(r.x + r.width * fx), y: Math.round(r.y + r.height * fy) };
+          const hit = document.elementFromPoint(p.x, p.y);
+          if (hit && (el === hit || el.contains(hit))) return p;
+        }
+      }
+      throw new Error('covered or off screen: ' + ${js(sel)});
+    })()`);
+    await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await new Promise((r) => setTimeout(r, TAP_PAUSE_MS));
+  }
+}
+
 /** Two frames plus a short pause (transitions run 10× faster), then wait for a toast to go away. */
 async function settle(page) {
   await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300))))');
@@ -117,6 +144,7 @@ export async function runScenario(page, scenario, { screenshotDir = null, errors
     await activateWorkspace(page, view.workspace || 'hardware', layout);
     if (layout !== 'expanded' && view.mobileView) await click(page, `.mnav-btn[data-section="${view.mobileView}"]`);
     if (view.open) await click(page, view.open);
+    if (view.tap) await tap(page, view.tap, view.taps);
     if (view.ready) await waitFor(page, visibleExpr(view.ready), 20000, view.ready);
     await settle(page);
     const spec = { region: view.region, canvas: view.canvas || [], metrics: view.metrics || {} };

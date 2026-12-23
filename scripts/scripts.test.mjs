@@ -841,6 +841,10 @@ test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at the
     assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter(isPhone).map((s) => `${s.id}/${view}`), 'folded stage chrome exists on phones only');
   }
 
+  for (const view of ['placing', 'actions', 'pin-info']) {
+    assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter((s) => s.touch).map((s) => `${s.id}/${view}`), 'a finger needs a touch screen (#95)');
+  }
+
   const menuTopbar = auditIds(buildScenarioGroups({ only: 'menu|topbar' }));
   assert.ok(menuTopbar.length > 0 && menuTopbar.every((id) => /menu|topbar/.test(id)));
   assert.ok(menuTopbar.includes('844x390/menu') && menuTopbar.includes('1440x900/topbar'));

@@ -37,9 +37,12 @@ const CANVAS = Object.freeze(['#canvasWrapper', '.shield-canvas', 'canvas']);
  * Views per layout. Fields the runner understands:
  * - `layouts`: the size classes that have this view (`compact`, `medium`, `expanded`);
  * - `phone`: only where the stage chrome folds (`compact` or `short`, see `isPhone`);
+ * - `touch`: only at sizes with a touch screen;
  * - `workspace`: activate this workspace first (default `hardware`);
  * - `mobileView`: tap this bottom-nav entry first (mobile shell only);
  * - `open`: click the first element matching this selector; `ready`: wait until it is visible;
+ * - `tap` / `taps`: touch it with a finger instead, this many times (default 1): the canvas and the placement tell
+ *   finger and mouse apart (#95);
  * - `close` / `closeWhen`: undo `open` afterwards (only if `closeWhen` matches);
  * - `region`: which part of the page is measured; `canvas`: containers whose clipping is intended;
  * - `metrics`: named element sizes for the report; `checkSwitch`: a workspace switch must be reachable.
@@ -103,6 +106,20 @@ export const VIEWS = Object.freeze([
   {
     id: 'info', layouts: ALL, mobileView: 'parts', open: '.cat-info-btn', ready: '#compInfoModal:not(.hidden)',
     close: '#btnCloseInfoModal', closeWhen: '#compInfoModal:not(.hidden)', region: { include: ['#compInfoModal'] }
+  },
+  // Last, because the selection of the card and the pinned info stay after them
+  {
+    id: 'placing', layouts: ALL, touch: true, mobileView: 'parts', tap: '.cat-item[data-add]:not(.added)',
+    ready: '#btnPlacementRotate:not(.hidden)', close: '#btnPlacementCancel', closeWhen: '#placementHint:not(.hidden)',
+    region: { include: ['#placementHint', '.zoom-hud'] }, metrics: { hint: '#placementHint' }
+  },
+  {
+    id: 'actions', layouts: ALL, touch: true, mobileView: 'board', tap: '#componentsLayer .comp-svg-inner', taps: 2,
+    ready: '.sheet-panel .sheet-item', close: '.sheet-close', closeWhen: '.sheet', region: { include: ['.sheet-panel'] }
+  },
+  {
+    id: 'pin-info', layouts: ALL, touch: true, mobileView: 'board', tap: '#boardMount .kcomp-pin-hit',
+    ready: '#boardTooltip.is-pinned', region: { include: ['#boardTooltip'] }, metrics: { info: '#boardTooltip' }
   }
 ]);
 
@@ -137,7 +154,7 @@ export function buildScenarioGroups({ matrix = MATRIX, views = VIEWS, langs = ['
       for (const size of matrix) {
         const layout = layoutOf(size);
         const scenarios = views
-          .filter((view) => view.layouts.includes(layout) && (!view.phone || isPhone(size)))
+          .filter((view) => view.layouts.includes(layout) && (!view.phone || isPhone(size)) && (!view.touch || size.touch))
           .map((view) => ({ id: scenarioId(size, view, lang, theme), size, view, lang, theme, layout }))
           .filter((s) => !filter || filter.test(s.id));
         if (scenarios.length) groups.push({ size, lang, theme, scenarios });

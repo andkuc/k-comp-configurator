@@ -1,10 +1,10 @@
 ---
 docQuality: reviewed
-sourceHash: d4d1be7a
+sourceHash: 44835889
 friendlyName: Fingerabdruck-Scanner
 subtitle: Optischer biometrischer Fingerabdruck-Sensor
 maxReason: Nutzt SoftwareSerial (UART — nur ein aktiver Empfänger gleichzeitig).
-howToConnect: VCC→5V, GND→GND verbinden und TX → K-Comp RX sowie RX → K-Comp TX kreuzen (zwei freie Digital-Pins).
+howToConnect: "V+→3,3V (niemals 5V) und GND→GND verbinden, dann TX → K-Comp RX und RX → K-Comp TX kreuzen. Auch der RX-Pin des Sensors verträgt nur 3,3V: An einem 5V-Board wie dem K-Comp V2 einen Spannungsteiler (z. B. 1,5kΩ / 3kΩ) in diese Leitung setzen oder den 3,3V-Wireless-Slot nutzen."
 summary: Der AS608 ist ein biometrischer optischer Scanner. Er besitzt einen internen Digitalen Signalprozessor (DSP), der einen Fingerabdruck analysiert, dessen Geometrie in ein mathematisches 512-Byte-Modell umwandelt und im eigenen Onboard-Flash-Speicher ablegt.
 ideas:
   - Biometrische Schatzkiste oder Spindschloss

@@ -44,7 +44,11 @@ export const VIEWPORT_QUERIES = {
   },
   pinLegendCompact: { media: `(max-width: ${PIN_LEGEND_COMPACT_MAX_PX}px)`, maxWidthPx: PIN_LEGEND_COMPACT_MAX_PX },
   // Placement input kind (#72): without matchMedia every device counts as having a fine pointer.
-  finePointer: { media: '(any-pointer: fine)', fallback: true }
+  finePointer: { media: '(any-pointer: fine)', fallback: true },
+  // Touch hit sizes at every width (#95): the main pointer is a finger. Same query as the CSS touch blocks.
+  coarsePointer: { media: '(pointer: coarse)', fallback: false },
+  // Touch help (#95): a finger is possible at all, also on a laptop with a mouse.
+  touchPointer: { media: '(any-pointer: coarse)', fallback: false }
 } as const satisfies Record<string, ViewportQuerySpec>;
 
 export type ViewportQueryId = keyof typeof VIEWPORT_QUERIES;

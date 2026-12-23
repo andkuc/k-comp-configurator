@@ -10,7 +10,7 @@ const VALID_RAILS = new Set(['3V3', '5V']);
 const VALID_PIN_TIERS = new Set(['required', 'optional', 'config', 'unused']);
 const VALID_FLOW_DIRS = new Set(['in', 'out', 'bi']);
 const VALID_SHIELD_BRIDGE_MODES = new Set(['socket-on-shield', 'solder-on-shield', 'cable-breakout', 'replace-with-discrete']);
-const FORBIDDEN_TERM_RE = /\b(?:Arduino|SPI)\b/i;
+const FORBIDDEN_TERM_RE = /\bArduino\b/i;
 const RAW_HTML_TAG_RE = /<\s*(?:script|iframe|object|embed|svg|style|filter|div|span|table|p|ul|ol|li|h[1-6])\b|javascript\s*:|\bon[a-z]+\s*=/i;
 
 export interface ModuleValidationResult {

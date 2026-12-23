@@ -9,9 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { state } from '../core/state';
 import { setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
+import { appBus } from '../store/bus';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { LAYOUT_STORAGE_KEY, loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
-import { setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
+import { bindHwHover, setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
 import { bindCompactTopbar } from '../ui/layout/compact-topbar';
 import { closeSheet } from '../ui/layout/sheet';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
@@ -115,6 +116,37 @@ describe('#81 / #91 mobile shell: no workspace dead end', () => {
       expect(currentSections()).toEqual([view]);
       expect(hwMain().classList.contains('hidden')).toBe(false);
     }
+  });
+});
+
+describe('#95 touch without hover', () => {
+  beforeEach(startShell);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the help lists the touch gestures only where there is a touch screen', () => {
+    const open = (touch: boolean): boolean => {
+      vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: touch && media === '(any-pointer: coarse)' }));
+      const btn = document.getElementById('btnShortcutsHelp')!;
+      btn.click();
+      const shown = !document.getElementById('touchHelp')!.classList.contains('hidden');
+      expect(document.getElementById('shortcutsPopover')!.classList.contains('hidden')).toBe(false);
+      btn.click();
+      return shown;
+    };
+    expect([open(true), open(false)]).toEqual([true, false]);
+    expect(document.querySelectorAll('#touchHelp .sp-key')).toHaveLength(6);
+  });
+
+  it('a list entry lights up its hardware under mouse and pen; a finger leaves nothing lit', () => {
+    const seen: Array<string | null> = [];
+    const off = appBus.on('hover:hw', ({ hwId }) => seen.push(hwId));
+    const el = document.createElement('div');
+    bindHwHover(el, 'onboard_oled');
+    for (const pointerType of ['touch', 'mouse', 'pen']) {
+      for (const type of ['pointerenter', 'pointerleave']) el.dispatchEvent(Object.assign(new MouseEvent(type), { pointerType }));
+    }
+    off();
+    expect(seen).toEqual(['onboard_oled', null, 'onboard_oled', null]);
   });
 });
 

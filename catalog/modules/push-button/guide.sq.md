@@ -1,10 +1,10 @@
 ---
 docQuality: reviewed
-sourceHash: c66859e2
+sourceHash: 64ac9b7b
 friendlyName: Buton Shtypjeje
 subtitle: Çelës Taktil Momentan (INPUT_PULLUP)
 maxReason: Deri në 4 butona të jashtëm me rezistorë të brendshëm pull-up.
-howToConnect: Lidhe SIG në çdo pin dixhital (të konfiguruar me INPUT_PULLUP) dhe GND në masë.
+howToConnect: Lidhe SIG në çdo pin dixhital (të konfiguruar me INPUT_PULLUP) dhe GND në masë. Përdor dy këmbëza në të njëjtën anë, sepse këmbëzat përballë njëra-tjetrës janë gjithmonë të lidhura brenda butonit.
 summary: Buton taktil që mbyll qarkun drejt GND kur shtypet dhe përdor rezistorin e brendshëm pull-up të MCU.
 ideas:
   - Përzgjedhës modaliteti

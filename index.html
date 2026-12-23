@@ -189,8 +189,11 @@
         <div id="circuitWireBanner" class="circuit-wire-banner hidden" role="status"></div>
         <div id="placementHint" class="placement-hint hidden" role="status" aria-live="polite" tabindex="-1">
           <span class="placement-hint-text"></span>
-          <button id="btnPlacementConfirm" class="placement-hint-confirm hidden" type="button" aria-label="Place here" title="Place here">✓</button>
-          <button id="btnPlacementCancel" class="placement-hint-cancel" type="button" aria-label="Cancel placement (Esc)" title="Cancel placement (Esc)">✕</button>
+          <span class="placement-hint-actions">
+            <button id="btnPlacementRotate" class="placement-hint-rotate hidden" type="button" aria-label="Rotate 90°" title="Rotate 90°">↻</button>
+            <button id="btnPlacementConfirm" class="placement-hint-confirm hidden" type="button" aria-label="Place here" title="Place here">✓</button>
+            <button id="btnPlacementCancel" class="placement-hint-cancel" type="button" aria-label="Cancel placement (Esc)" title="Cancel placement (Esc)">✕</button>
+          </span>
         </div>
 
         <!-- Floating Zoom, Options & Shortcuts Controls -->
@@ -221,6 +224,17 @@
           </div>
 
           <div id="shortcutsPopover" class="shortcuts-popover hidden" role="dialog" aria-label="Controls &amp; Shortcuts">
+            <div id="touchHelp" class="hidden">
+              <div class="sp-title" data-i18n="help.touchTitle">Touch</div>
+              <div class="sp-grid">
+                <span class="sp-key" data-i18n="help.kTap">Tap</span><span data-i18n="help.vTap">Select and show details</span>
+                <span class="sp-key" data-i18n="help.kTapAgain">Tap again</span><span data-i18n="help.vTapAgain">Actions: rotate, info, delete …</span>
+                <span class="sp-key" data-i18n="help.kHold">Hold</span><span data-i18n="help.vHold">Actions at once</span>
+                <span class="sp-key" data-i18n="help.kDragSel">Drag</span><span data-i18n="help.vDragSel">Moves what is selected, otherwise the view</span>
+                <span class="sp-key" data-i18n="help.kPinch">Two fingers</span><span data-i18n="help.vPinch">Zoom and move the view; stops a drag</span>
+                <span class="sp-key" data-i18n="help.kTapTwice">Double-tap</span><span data-i18n="help.vTapTwice">On the empty canvas: fit the view</span>
+              </div>
+            </div>
             <div class="sp-title" data-i18n="help.title">Controls &amp; Shortcuts</div>
             <div class="sp-grid">
               <span class="sp-key" data-i18n="help.kDrag">Drag card</span><span data-i18n="help.vDrag">Move (Alt = free grid)</span>

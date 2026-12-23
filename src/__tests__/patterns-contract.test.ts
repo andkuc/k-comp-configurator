@@ -121,11 +121,11 @@ describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard
         for (const [loc, dict] of [['en', en], ['de', de], ['sq', sq]] as const) {
           const val = dict.strings[k];
           expect(val, `Missing ${loc}.${k}`).toBeTruthy();
-          expect(val, `Forbidden term in ${loc}.${k}`).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+          expect(val, `Forbidden term in ${loc}.${k}`).not.toMatch(/\bArduino\b/i);
         }
       }
 
-      // Guide snippets & Inkscape-safe SVG diagrams (Dark & Light, zero <filter>, zero Arduino/SPI)
+      // Guide snippets & Inkscape-safe SVG diagrams (Dark & Light, zero <filter>, zero Arduino)
       const snippet = PATTERN_GUIDE_SNIPPETS[id];
       expect(snippet.cpp.trim().length, `Empty cpp snippet for ${id}`).toBeGreaterThan(0);
       expect(snippet.python.trim().length, `Empty python snippet for ${id}`).toBeGreaterThan(0);
@@ -141,7 +141,7 @@ describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard
         snippet.antiPattern.pyBad,
         snippet.antiPattern.pyGood
       ]) {
-        expect(codeStr, `Forbidden term in snippet for ${id}`).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+        expect(codeStr, `Forbidden term in snippet for ${id}`).not.toMatch(/\bArduino\b/i);
       }
       if (snippet.hasPythonMemoryNote) {
         for (const [loc, dict] of [['en', en], ['de', de], ['sq', sq]] as const) {
@@ -154,7 +154,7 @@ describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard
         const svg = renderPatternDiagramSvg(id, spec.color, light);
         expect(svg).toContain('<svg');
         expect(svg.toLowerCase(), `SVG <filter> found in ${id}`).not.toContain('<filter');
-        expect(svg, `Forbidden term in SVG for ${id}`).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+        expect(svg, `Forbidden term in SVG for ${id}`).not.toMatch(/\bArduino\b/i);
       }
 
       for (const field of spec.configSchema) {
@@ -396,7 +396,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     expect(code).toContain('bool rxRingPush(');
     expect(code).not.toContain('String ');
     expect(code).not.toContain('moveGridCursor');
-    expect(code).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(code).not.toMatch(/\bArduino\b/i);
   });
 
   it('emits all 19 universal patterns on ESP32-S3 (generic-scaffold C++) with IRAM_ATTR ISRs and zero kcomp_* leakage', () => {
@@ -409,7 +409,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     expect(code).toContain('struct SensorData {');
     expect(code).toContain('#define ERR_BUS 3');
     expect(code).not.toContain('kcomp_');
-    expect(code).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(code).not.toMatch(/\bArduino\b/i);
   });
 
   it('emits all 19 universal patterns in MicroPython with Pin.irq, __slots__, tuple LUT and complete global declarations', () => {

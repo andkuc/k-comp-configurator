@@ -1,10 +1,10 @@
 ---
 docQuality: reviewed
-sourceHash: d4d1be7a
+sourceHash: 44835889
 friendlyName: Skaner i Gjurmëve të Gishtave
 subtitle: Skaner Optik Biometrik i Gjurmëve
 maxReason: Përdor SoftwareSerial UART (vetëm një marrës aktiv mbështetet pastër në AVR).
-howToConnect: Lidhe VCC→5V, GND→GND dhe kryqëzo TX → RX i K-Comp dhe RX → TX i K-Comp (dy pina dixhitalë të lirë).
+howToConnect: Lidhe V+→3.3V (kurrë 5V) dhe GND→GND, pastaj kryqëzo TX → RX i K-Comp dhe RX → TX i K-Comp. Edhe pini RX i sensorit duron vetëm 3.3V, prandaj në një pllakë 5V si K-Comp V2 vendos një ndarës tensioni (p.sh. 1.5kΩ / 3kΩ) në këtë linjë ose përdor slotin wireless 3.3V.
 summary: AS608 është një skaner biometrik optik. Ai ka një Procesor Dixhital Sinjalesh (DSP) të brendshëm që analizon gjurmën e gishtit, e shndërron gjeometrinë e saj në një model matematikor 512-bajtësh dhe e ruan në memorien e vet flash.
 ideas:
   - Kuti thesari ose dollap biometrik

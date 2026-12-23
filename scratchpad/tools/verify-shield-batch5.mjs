@@ -83,7 +83,7 @@ for (const id of ids) {
     if (x0 < -pm.widthMm * 500 || x1 > pm.widthMm * 500 || y0 < -pm.heightMm * 500 || y1 > pm.heightMm * 500) fail(`body ${b.label} outside PCB`);
   }
   if (/<\s*filter\b/i.test(svg)) fail('<filter> present');
-  if (/\b(?:Arduino|SPI)\b/i.test(svg)) fail('forbidden term');
+  if (/\bArduino\b/i.test(svg)) fail('forbidden term');
   if (/<script|\son[a-z]+\s*=|javascript:/i.test(svg)) fail('XSS vector');
   if (/\r/.test(svg)) fail('CRLF in svg');
 }

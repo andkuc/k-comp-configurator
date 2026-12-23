@@ -1,6 +1,6 @@
 ---
 docQuality: reviewed
-sourceHash: 946b38d7
+sourceHash: d1c8c94e
 friendlyName: USB-Tastatur- & Maus-Adapter
 subtitle: UART-zu-USB Tastatur- & Maus-Emulator
 maxReason: Nutzt SoftwareSerial (UART) und agiert als einzelnes USB-HID-Gerät.
@@ -19,7 +19,7 @@ flow:
   - Zielcomputer
 flowNote: UART-Frames der MCU werden vom CH9329 in Standard-USB-HID-Maus- und Tastatur-Reports übersetzt.
 hardwarePitfalls:
-  - warning: Der CH9329 muss in Modus 0 (Maus & Tastatur) bei 9600 Baud laufen; bei 115200 Baud oder anderem Modus ignoriert er Befehle.
+  - warning: Der CH9329 muss in Modus 0 (Maus & Tastatur, keine Jumper auf den MODE/CFG-Pins) bei 9600 Baud laufen; bei 115200 Baud oder anderem Modus ignoriert er Befehle.
   - warning: UART-Leitungen zwischen MCU und Modul über Kreuz verbinden (MCU RX an CH9329 TX, MCU TX an CH9329 RX) mit gemeinsamem 5V/GND.
 ---
 

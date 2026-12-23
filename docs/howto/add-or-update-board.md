@@ -22,7 +22,7 @@ src/boards/<boardId>/
 
 ## Steps to Add or Update a Board
 
-1. **Create `src/boards/<boardId>/board.svg`:** Inkscape-safe SVG (zero `<filter>`, zero `<script>`/`on*=`/`javascript:`, zero forbidden brand/bus strings; visible pins `.kcomp-pin[data-pin]` and hit targets `.kcomp-pin-hit[data-pin]` matching `board.json` `pins`).
+1. **Create `src/boards/<boardId>/board.svg`:** Inkscape-safe SVG (zero `<filter>`, zero `<script>`/`on*=`/`javascript:`, zero forbidden brand strings; visible pins `.kcomp-pin[data-pin]` and hit targets `.kcomp-pin-hit[data-pin]` matching `board.json` `pins`).
 2. **Create `src/boards/<boardId>/board.json`:** Reference `"$schema": "../../../docs/schemas/board-v1.schema.json"` and `"schema": "kcomp-board/1"` for live editor validation:
    - Mandatory metadata: `id`, `name`, `shortName`, `badge`, `author`, `license` (SPDX), optional `aliases[]` (for `?board=<alias>` URL resolution).
    - Open MCU descriptor: `mcu: { id, family, adcBits, adcRefV }` plus optional per-pin `mcuExpr` (no closed MCU enum).

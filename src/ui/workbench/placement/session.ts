@@ -12,7 +12,7 @@ import { appBus } from '../../../store/bus';
 import { getCardGridSnap, getPlacedCardBounds, getVisibleCanvasCentre, panToBounds } from '../layout';
 import { focusPlacementHint, type RestorePlacementFocus } from './focus';
 import {
-  freeStartPoint, nextRepeatPoint, resolveGhostPlacement, rotatedRectBounds,
+  freeStartPoint, nextRepeatPoint, resolveGhostPlacement, rotatedRectBounds, stepOffBoard,
   type GhostPlacement, type PlacementBounds, type PlacementPoint
 } from './geometry';
 import { clearPlacementGhost, getGhostVisualState, mountPlacementGhost, updatePlacementGhost, type GhostVisualState } from './ghost';
@@ -313,7 +313,16 @@ export function nudgePlacement(dx: number, dy: number, big = false): void {
 
 export function rotatePlacement(deltaDeg = 90): void {
   if (!session) return;
+  const wasFree = !resolveCurrent(session).blocked;
   session.rotation = (((Math.round((session.rotation + deltaDeg) / 90) * 90) % 360) + 360) % 360;
+  if (wasFree && session.input === 'touch') {
+    // Nothing follows a finger that is up: a turn into the board would leave ✓ disabled (#95)
+    const turned = resolveCurrent(session);
+    if (turned.blocked) {
+      session.pointer = stepOffBoard(turned.box, session.rotation, boardBounds());
+      keepGhostInView(session);
+    }
+  }
   render();
 }
 
@@ -402,7 +411,7 @@ function onDesignReplaced(reason: 'history' | undefined): void {
 export function bindPlacementSession(): () => void {
   if (unbind) return unbind;
   trackPlacementInput();
-  bindPlacementHint(() => { cancelPlacement(); }, () => { placeGhost(null); });
+  bindPlacementHint(() => { cancelPlacement(); }, () => { placeGhost(null); }, () => rotatePlacement(90));
   const offs = [
     appBus.on('placement:request', (req) => { void requestPlacement(req); }),
     appBus.on('design:replaced', (e) => onDesignReplaced(e?.reason)),

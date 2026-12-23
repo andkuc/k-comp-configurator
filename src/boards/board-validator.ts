@@ -18,7 +18,7 @@ const VALID_KEEPOUT_KINDS = new Set(['copper', 'height', 'access', 'all']);
 const VALID_ENCLOSURE_KINDS = new Set(['side-port', 'top-window', 'top-actuator', 'acoustic', 'sensor-exposure', 'rf-keepout', 'mount-boss']);
 const VALID_ENCLOSURE_FACES = new Set(['top', 'bottom', 'north', 'south', 'east', 'west']);
 const VALID_ORIENTATIONS = new Set([0, 90, 180, 270]);
-const FORBIDDEN_UI_TERM_RE = /\b(?:Arduino|SPI)\b/i;
+const FORBIDDEN_UI_TERM_RE = /\bArduino\b/i;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);

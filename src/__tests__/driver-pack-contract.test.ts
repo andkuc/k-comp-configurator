@@ -527,7 +527,7 @@ describe('Driver-Pack v3 JSON Schemas & Multi-Pack Contract (#20)', () => {
       const fullPath = resolve(SCHEMAS_DIR, fname);
       expect(existsSync(fullPath), `Missing schema file ${fname}`).toBe(true);
       const raw = readFileSync(fullPath, 'utf-8');
-      expect(raw).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+      expect(raw).not.toMatch(/\bArduino\b/i);
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       expect(parsed.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
       expect(parsed.type).toBe('object');

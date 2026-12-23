@@ -1269,14 +1269,14 @@
          cy="214"
          r="1.5"
          id="circle193"
-         data-pin="ESP_GND"
+         data-pin="ESP_TX"
          class="kcomp-pin" />
       <circle
          cx="240"
          cy="214"
          r="1.5"
          id="circle194"
-         data-pin="ESP_TX"
+         data-pin="ESP_GND"
          class="kcomp-pin" />
       <circle
          cx="232"
@@ -1331,12 +1331,12 @@
          y="216"
          text-anchor="end"
          id="text200"
-         font-family="Arial, Helvetica, sans-serif">GND</text>
+         font-family="Arial, Helvetica, sans-serif">TX</text>
       <text
          x="247"
          y="216"
          id="text201"
-         font-family="Arial, Helvetica, sans-serif">TX</text>
+         font-family="Arial, Helvetica, sans-serif">GND</text>
       <text
          x="225"
          y="226"
@@ -2690,14 +2690,14 @@
          cy="214.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="ESP_GND"
+         data-pin="ESP_TX"
          id="circle58" />
       <circle
          cx="240.0"
          cy="214.0"
          r="4.8"
          class="kcomp-pin-hit"
-         data-pin="ESP_TX"
+         data-pin="ESP_GND"
          id="circle59" />
       <circle
          cx="232.0"

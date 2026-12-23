@@ -9,15 +9,20 @@ import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
+import type { DragHandlers } from '../input/drags';
+import { canvasDrags } from '../workbench/canvas-drag';
+import { selectOnly } from '../workbench/canvas-selection';
+import { bindCanvasInfo } from '../workbench/info-tip';
 import { clientToSvg } from '../workbench/shared';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import {
   CIRCUIT_PART_H,
   CIRCUIT_PART_W,
   getWorldCircuitPartPins,
-  renderFramelessCircuitPartSvg
+  renderFramelessCircuitPartSvg,
+  type WorldCircuitPinAnchor
 } from './part-svg';
-import { startCircuitWireDrag } from './wire-drag';
+import { circuitWireDragHandlers } from './wire-drag';
 import {
   renderCircuitWiresLayer,
   type CircuitPinWorldRef,
@@ -29,8 +34,12 @@ export interface CircuitCanvasCallbacks {
   readonly getSelectedWire: () => SelectedCircuitWire | null;
   readonly getPendingPinKey: () => string | null;
   readonly onSelectPart: (partId: string) => void;
+  /** Sets the selection without rendering (touch: `selectOnly()` renders). */
+  readonly setSelection: (partId: string | null, wire: SelectedCircuitWire | null) => void;
+  readonly onShowProperties: () => void;
+  readonly onRemovePart: (partId: string) => void;
   readonly onRotatePart: (partId: string) => void;
-  readonly onClickPartPin: (partId: string, pinId: string) => void;
+  readonly onClickPartPin: (partId: string, pinId: string, touch?: boolean) => void;
   readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
   readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
   readonly onMovePart: (partId: string, x: number, y: number) => void;
@@ -77,6 +86,7 @@ export function renderCircuitWorkbenchLayer(
 
   const wireCallbacks = {
     getSelectedWire: cb.getSelectedWire,
+    selectWireByTouch: (wire: SelectedCircuitWire): void => selectOnly(() => cb.setSelection(null, wire)),
     getPartPos,
     onSelectWire: cb.onSelectWire,
     onDeleteWire: cb.onDeleteWire,
@@ -131,6 +141,43 @@ export function renderCircuitWorkbenchLayer(
       pendingPinKey: pendingKey
     });
 
+    const selection = {
+      isSelected: () => cb.getSelectedPartId() === part.id,
+      select: () => selectOnly(() => cb.setSelection(part.id, null))
+    };
+
+    // Component drag to reposition (using accurate aspect-aware clientToSvg)
+    const movePart = (ev: PointerEvent): DragHandlers => {
+      const startSvg = clientToSvg(ev.clientX, ev.clientY);
+      let next: Point2D = pos;
+      const showAt = (pt: Point2D): void => {
+        partPosById.set(part.id, pt);
+        g.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+      };
+      return {
+        move(me) {
+          const cur = clientToSvg(me.clientX, me.clientY);
+          let rx = Math.round(pos.x + cur.x - startSvg.x);
+          let ry = Math.round(pos.y + cur.y - startSvg.y);
+          if (state.snapToGrid && !me.altKey) {
+            rx = Math.round(rx / GRID_SNAP) * GRID_SNAP;
+            ry = Math.round(ry / GRID_SNAP) * GRID_SNAP;
+          }
+          next = { x: rx, y: ry };
+          showAt(next);
+          // Live-rerender all connected wires smoothly while dragging (matching external module UX!)
+          renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(part.id), wireCallbacks);
+        },
+        drop: () => cb.onMovePart(part.id, next.x, next.y),
+        release: () => cb.onSelectPart(part.id),
+        cancel() {
+          if (next === pos) return;
+          showAt(pos);
+          renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(), wireCallbacks);
+        }
+      };
+    };
+
     // Pin hover glow, live App-Tooltip, net highlighting & natural Drag-to-Wire / Click-to-Wire!
     g.querySelectorAll<SVGGElement>('[data-circuit-pin]').forEach((pinEl) => {
       const pid = pinEl.getAttribute('data-pin-id') || '';
@@ -138,25 +185,30 @@ export function renderCircuitWorkbenchLayer(
       const wp = worldPinMap.get(pid);
       const netId = part.pinNets[pid] || '';
 
-      pinEl.addEventListener('mouseenter', (ev) => {
-        if (state.dragWire || state.dragComp || state.rotateComp) return;
-        if (netId) setHoveredNet(netId);
+      const pullWire = (press: PointerEvent, from: WorldCircuitPinAnchor): DragHandlers => circuitWireDragHandlers(
+        press,
+        doc,
+        { partId: part.id, pinId: pid, startPt: { x: from.x, y: from.y }, exitDir: from.exitDir, color: '#38bdf8' },
+        { getPartPos, onConnectBoardPin: cb.onConnectBoardPin, onConnectPartPin: cb.onConnectPartPin },
+        false
+      );
+      const wireByTap = (): void => { if (pid) cb.onClickPartPin(part.id, pid, true); };
+      bindCanvasInfo(pinEl, (touch) => {
         const netTxt = netId
           ? `<span class="badge">${escapeHtml(netLabels.get(netId) || netId.replace(/^NET_/, ''))}</span>`
           : `<span class="tip-muted">${escapeHtml(t('circuit.unconnected'))}</span>`;
-        appBus.emit('tooltip:showCustom', {
-          html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(pinName)}</strong> ${netTxt}<br><span class="tip-accent">${escapeHtml(t('circuit.tipPinConnect'))}</span>`,
-          ev
-        });
-      });
-      pinEl.addEventListener('mousemove', (ev) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
-          appBus.emit('tooltip:move', { ev });
-        }
-      });
-      pinEl.addEventListener('mouseleave', () => {
-        if (netId) setHoveredNet(null);
-        appBus.emit('tooltip:hide');
+        const hint = t(touch ? 'touch.pinHint' : 'circuit.tipPinConnect');
+        return {
+          netId,
+          html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(pinName)}</strong> ${netTxt}<br><span class="tip-accent">${escapeHtml(hint)}</span>`
+        };
+      }, {
+        key: `cpin:${part.id}:${pid}`,
+        pin: true,
+        ...selection,
+        activate: wireByTap,
+        link: wireByTap,
+        drag: (press) => (wp ? pullWire(press, wp) : null)
       });
 
       pinEl.addEventListener('pointerdown', (ev) => {
@@ -165,43 +217,7 @@ export function renderCircuitWorkbenchLayer(
         ev.preventDefault();
         appBus.emit('tooltip:hide');
 
-        const startX = ev.clientX;
-        const startY = ev.clientY;
-        let startedDrag = false;
-
-        const onMove = (me: PointerEvent): void => {
-          if (startedDrag) return;
-          if (Math.hypot(me.clientX - startX, me.clientY - startY) > 4.5) {
-            startedDrag = true;
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-            window.removeEventListener('pointercancel', onUp);
-            startCircuitWireDrag(
-              me,
-              doc,
-              {
-                partId: part.id,
-                pinId: pid,
-                startPt: { x: wp.x, y: wp.y },
-                exitDir: wp.exitDir,
-                color: '#38bdf8'
-              },
-              {
-                getPartPos,
-                onConnectBoardPin: cb.onConnectBoardPin,
-                onConnectPartPin: cb.onConnectPartPin
-              }
-            );
-          }
-        };
-        const onUp = (): void => {
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          window.removeEventListener('pointercancel', onUp);
-        };
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
-        window.addEventListener('pointercancel', onUp);
+        canvasDrags.begin(ev, () => pullWire(ev, wp));
       });
 
       pinEl.addEventListener('click', (ev) => {
@@ -210,20 +226,25 @@ export function renderCircuitWorkbenchLayer(
       });
     });
 
-    // Component body tooltip (suppressed when hovering a pin)
-    g.addEventListener('mouseenter', (ev) => {
-      if (state.dragWire || state.dragComp || state.rotateComp) return;
-      if ((ev.target as Element | null)?.closest('[data-circuit-pin]')) return;
-      appBus.emit('tooltip:showCustom', {
-        html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(def.name)}</strong> ${part.valueLabel ? `<span class="badge">${escapeHtml(part.valueLabel)}</span>` : ''}<br><span class="tip-muted">${escapeHtml(t('circuit.tipCardHint'))}</span>`,
-        ev
-      });
+    // Component body tooltip (a pin puts its own over it)
+    bindCanvasInfo(g, (touch) => {
+      const value = part.valueLabel ? `<span class="badge">${escapeHtml(part.valueLabel)}</span>` : '';
+      const hint = t(touch ? 'touch.cardHint' : 'circuit.tipCardHint');
+      return { html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(def.name)}</strong> ${value}<br><span class="tip-muted">${escapeHtml(hint)}</span>` };
+    }, {
+      key: `part:${part.id}`,
+      solid: true,
+      ...selection,
+      actions: () => ({
+        title: `${part.refDes} · ${def.name}`,
+        actions: [
+          { icon: '↻', label: t('action.rotate'), run: () => cb.onRotatePart(part.id) },
+          { icon: '⚙', label: t('action.properties'), run: cb.onShowProperties },
+          { icon: '✕', label: t('action.remove'), danger: true, run: () => cb.onRemovePart(part.id) }
+        ]
+      }),
+      drag: movePart
     });
-    g.addEventListener('mousemove', (ev) => {
-      if ((ev.target as Element | null)?.closest('[data-circuit-pin]')) return;
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev });
-    });
-    g.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
 
     // Right-click on component -> rotate +90° immediately
     g.addEventListener('contextmenu', (ev) => {
@@ -233,7 +254,6 @@ export function renderCircuitWorkbenchLayer(
       cb.onRotatePart(part.id);
     });
 
-    // Component drag to reposition (using accurate aspect-aware clientToSvg)
     g.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
       if ((ev.target as Element | null)?.closest('[data-circuit-pin]')) return;
@@ -246,40 +266,7 @@ export function renderCircuitWorkbenchLayer(
         return;
       }
 
-      const startSvg = clientToSvg(ev.clientX, ev.clientY);
-      let moved = false;
-      let nextX = pos.x;
-      let nextY = pos.y;
-
-      const onMove = (me: PointerEvent): void => {
-        const cur = clientToSvg(me.clientX, me.clientY);
-        const dx = cur.x - startSvg.x;
-        const dy = cur.y - startSvg.y;
-        if (!moved && Math.hypot(dx, dy) < 3) return;
-        moved = true;
-        let rx = Math.round(pos.x + dx);
-        let ry = Math.round(pos.y + dy);
-        if (state.snapToGrid && !me.altKey) {
-          rx = Math.round(rx / GRID_SNAP) * GRID_SNAP;
-          ry = Math.round(ry / GRID_SNAP) * GRID_SNAP;
-        }
-        nextX = rx;
-        nextY = ry;
-        partPosById.set(part.id, { x: nextX, y: nextY });
-        g.setAttribute('transform', `translate(${nextX}, ${nextY})`);
-        // Live-rerender all connected wires smoothly while dragging (matching external module UX!)
-        renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(part.id), wireCallbacks);
-      };
-
-      const onUp = (): void => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        if (moved) cb.onMovePart(part.id, nextX, nextY);
-        else cb.onSelectPart(part.id);
-      };
-
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
+      canvasDrags.begin(ev, () => movePart(ev));
     });
 
     cardLayer.appendChild(g);

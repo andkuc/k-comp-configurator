@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Auto-Wrapping 2-Row ONBOARD Peripheral Strip & DIP Switch Renderer
 import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
-import { $ } from '../dom-utils';
+import { $, bindHwHover } from '../dom-utils';
 import { getExternalPinClaims, toggleDipSwitch, toggleOnboardComponent } from '../../core/hardware';
 import { t, tOnboard } from '../../i18n/index';
 import { getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
@@ -141,8 +141,7 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
   strip.querySelectorAll<HTMLElement>('[data-ob-pill]').forEach((pill) => {
     const obId = pill.dataset.obPill;
     if (!obId) return;
-    pill.addEventListener('mouseenter', () => appBus.emit('hover:hw', { hwId: obId }));
-    pill.addEventListener('mouseleave', () => appBus.emit('hover:hw', { hwId: null }));
+    bindHwHover(pill, obId);
   });
   strip.querySelectorAll<HTMLElement>('[data-ob-toggle]').forEach((btn) => {
     const obId = btn.dataset.obToggle;

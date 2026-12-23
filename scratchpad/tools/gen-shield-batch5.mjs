@@ -748,8 +748,8 @@ for (const spec of SPECS) {
   const jsonOut = base.slice(0, base.lastIndexOf('\n}')) + ',\n' + bridge.text + '\n}\n';
   JSON.parse(jsonOut);
   const svgOut = buildSvg(spec, spdxLine);
-  if (/<\s*filter\b/i.test(svgOut) || /\b(?:Arduino|SPI)\b/i.test(svgOut) || /<script|\son\w+=|javascript:/i.test(svgOut)) errs.push('svg hygiene violation');
-  if (/\b(?:Arduino|SPI)\b/i.test(jsonOut)) errs.push('json forbidden term');
+  if (/<\s*filter\b/i.test(svgOut) || /\bArduino\b/i.test(svgOut) || /<script|\son\w+=|javascript:/i.test(svgOut)) errs.push('svg hygiene violation');
+  if (/\bArduino\b/i.test(jsonOut)) errs.push('json forbidden term');
   const nBodies = bodiesOf(spec).length;
   console.log(
     `${spec.id.padEnd(15)} S=${spec.S} crop=${JSON.stringify(bridge.crop)} pins=${spec.pins.length} holes=${spec.holes.length} bodies=${nBodies} maxH=${bridge.maxH}` +

@@ -32,7 +32,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
 
-const FORBIDDEN_RE = /\b(?:Arduino|SPI)\b/i;
+const FORBIDDEN_RE = /\bArduino\b/i;
 const tMock = (key: string): string => key;
 
 function freshStore(): ShieldSessionStore {
@@ -80,8 +80,8 @@ describe('#75 text rules & vector font', () => {
     expect(compactSilkValueLabel('RGB (CC)')).toBe('RGB');
     expect(compactSilkValueLabel('1.5 MΩ')).toBe('1.5M');
     expect(compactSilkValueLabel('A very long value label').length).toBeLessThanOrEqual(10);
-    expect(sanitizeSilkText('SPI Flash')).toBe('Flash');
-    expect(compactSilkValueLabel('ABCDEF SPIN')).not.toMatch(FORBIDDEN_RE);
+    expect(sanitizeSilkText('SPI Flash')).toBe('SPI Flash');
+    expect(compactSilkValueLabel('AB ARDUINOS')).not.toMatch(FORBIDDEN_RE);
     expect(sanitizeSilkText('arduino Header')).toBe('Header');
   });
 
@@ -200,7 +200,7 @@ describe('#75 options & the five consumers', () => {
 
   it('keeps every export free of <filter> and policy-forbidden terms, and the paper keeps only the red header IDs as text', () => {
     const { board, doc: base } = buildKcompSample();
-    const part = createPlacedPart(base, 'R_SMD_0805', 40640, 45720, { valueLabel: 'SPI 10 kΩ' });
+    const part = createPlacedPart(base, 'R_SMD_0805', 40640, 45720, { valueLabel: 'Arduino 10 kΩ' });
     const doc = cmdPlacePart(part!).apply(base);
     expect(buildAutoSilkscreenLabels(doc, board).find((l) => l.partId === part!.id && l.kind === 'value')?.text).toBe('10k');
     const gerbers = generateShieldGerbers(doc, board);

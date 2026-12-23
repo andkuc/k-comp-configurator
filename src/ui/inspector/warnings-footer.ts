@@ -5,12 +5,10 @@ import { state, escapeHtml, formatRamAmount } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openSheet } from '../layout/sheet';
 import {
-  getExternalPinClaims,
-  getOnboardPinUsage,
   reassignComponentPin,
   toggleOnboardComponent
 } from '../../core/hardware';
-import { t, tBlockedPin } from '../../i18n/index';
+import { t } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
@@ -157,29 +155,37 @@ export function renderWarnings(warns: WarningItem[]): void {
   }
 }
 
-export function showPinTooltip(pinId: string, ev: unknown): void {
-  const meta = getActiveBoard().pins[pinId];
-  if (!meta) return;
-  const ext = getExternalPinClaims()[pinId];
-  const ob = getOnboardPinUsage()[pinId];
-  let status = t('tip.pinFree');
-  if (meta.blocked) {
-    status = t('tip.pinReserved', { reason: escapeHtml(tBlockedPin(pinId, true)) });
-  } else if (ext) {
-    status = t('tip.pinWired', { comp: escapeHtml(ext.compName), pin: escapeHtml(ext.compPinId) });
-  } else if (ob) {
-    const hint = ob.dip ? t('tip.hintDip', { dip: ob.dip }) : t('tip.hintChip');
-    status = t('tip.pinOnboard', { name: escapeHtml(ob.name), hint });
-  }
-  showCustomTooltip(`<strong>${escapeHtml(meta.label)}</strong><br>${status}`, ev);
-}
+/** Room for the fingertip between the touched point and the pinned info, and to the canvas edge (px). */
+const PIN_GAP_PX = 26;
+const PIN_MARGIN_PX = 8;
 
 export function showCustomTooltip(html: string, ev?: unknown): void {
   const tip = $('#boardTooltip') as HTMLElement | null;
   if (!tip) return;
   tip.innerHTML = html;
-  tip.classList.remove('hidden');
+  tip.classList.remove('hidden', 'is-pinned');
   moveTooltip(ev);
+}
+
+/** Info pinned by a tap (#95): above the finger, below it where there is no room, always inside the canvas. */
+export function pinTooltip(html: string, at: { clientX: number; clientY: number }): void {
+  const wrapEl = $('#canvasWrapper') as HTMLElement | null;
+  const tip = $('#boardTooltip') as HTMLElement | null;
+  if (!wrapEl || !tip) return;
+  tip.innerHTML = html;
+  tip.classList.remove('hidden');
+  tip.classList.add('is-pinned');
+  // At the left edge the box gets its full width, so it is measured there.
+  tip.style.left = '0px';
+  tip.style.top = '0px';
+  const wrap = wrapEl.getBoundingClientRect();
+  const box = tip.getBoundingClientRect();
+  const x = at.clientX - wrap.left;
+  const y = at.clientY - wrap.top;
+  const above = y - box.height - PIN_GAP_PX;
+  const top = above >= PIN_MARGIN_PX ? above : y + PIN_GAP_PX;
+  tip.style.left = `${Math.max(PIN_MARGIN_PX, Math.min(wrap.width - box.width - PIN_MARGIN_PX, x - box.width / 2))}px`;
+  tip.style.top = `${Math.max(PIN_MARGIN_PX, Math.min(wrap.height - box.height - PIN_MARGIN_PX, top))}px`;
 }
 
 export function moveTooltip(ev: unknown): void {
@@ -195,5 +201,6 @@ export function moveTooltip(ev: unknown): void {
 
 export function hideTooltip(): void {
   const tip = $('#boardTooltip') as HTMLElement | null;
-  if (tip) tip.classList.add('hidden');
+  tip?.classList.add('hidden');
+  tip?.classList.remove('is-pinned');
 }

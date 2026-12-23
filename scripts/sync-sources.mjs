@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { syncServerBoards } from './sync-server-boards.mjs';
 
 const SVG_UNSAFE_RE = /<\s*(?:script|iframe|object|embed|foreignobject|filter)\b|javascript\s*:|\bon[a-z]+\s*=/i;
-const FORBIDDEN_TERM_RE = /\b(?:Arduino|SPI)\b/i;
+const FORBIDDEN_TERM_RE = /\bArduino\b/i;
 // Same shape as RELEASE_TAG_RE in src/__tests__/integrity.test.ts.
 const RELEASE_TAG_RE = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 

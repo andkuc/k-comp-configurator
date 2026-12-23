@@ -31,7 +31,7 @@
 3. **Headless Domain Core (100% DOM-Free):**
    - `src/types/`, `src/boards/`, `src/catalog/`, `src/store/`, `src/services/`, and `src/core/` must remain 100% free of `document.*` / DOM access and deterministically unit-testable.
 4. **UI, SVG & Licensing Hygiene:**
-   - **Zero "Arduino" and zero "SPI" mentions** in the configurator UI, generated `.ino` sketches, and SVG assets.
+   - **Zero "Arduino" mentions** in the configurator UI, generated `.ino` sketches, and SVG assets.
    - **Inkscape-safe SVGs:** zero `<filter>` elements; UI chrome stripped cleanly on SVG export.
    - **SPDX headers** on all code/script/workflow files:
      ```ts

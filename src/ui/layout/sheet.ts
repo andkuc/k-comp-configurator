@@ -90,7 +90,19 @@ export function openSheet(opts: SheetOptions): SheetHandle {
   root.addEventListener('keydown', (e) => e.stopPropagation());
   // Backdrop tap; a drag that starts in the panel and ends outside is none.
   let pressedInside = false;
-  root.addEventListener('pointerdown', (e) => { pressedInside = e.target !== root; });
+  // A long-press opens the sheet under the finger (#95): the click or context menu of that press lands here on release and
+  // means nothing. Keys and scripts click without a pointer (`detail` 0).
+  let pressed = false;
+  root.addEventListener('pointerdown', (e) => {
+    pressed = true;
+    pressedInside = e.target !== root;
+  }, true);
+  root.addEventListener('click', (e) => {
+    if (!pressed && e.detail !== 0) e.stopImmediatePropagation();
+  }, true);
+  root.addEventListener('contextmenu', (e) => {
+    if (!pressed) e.preventDefault();
+  });
   root.addEventListener('click', (e) => {
     if (e.target === root && !pressedInside) handle.close();
     pressedInside = false;

@@ -4,7 +4,7 @@ friendlyName: Fine Dust Sensor (PM)
 subtitle: Laser PM1.0 / PM2.5 / PM4 / PM10 Sensor
 maxReason: Fixed I²C address 0x69 and draws ~60mA for its laser fan.
 shortWarn: I2C address 0x69 (tie BMI160 SAO→GND if using both).
-howToConnect: Connect its 4 active wires (VCC, SDA, SCL, GND) directly to any K-Comp I²C header (H1–H3). Leave the grayed-out SEL pin unconnected.
+howToConnect: Connect VCC (pin 1), SDA (pin 2), SCL (pin 3) and GND (pin 5) to any K-Comp I²C header (H1–H3), and tie SEL (pin 4) to GND as well. If SEL is left open, the sensor starts in UART mode and stays invisible on the I²C bus.
 summary: The SPS-30 is a scientific-grade optical particle counter. It acts as an air quality monitor, pulling in environmental air to measure the microscopic specks of dust, smoke, and pollen floating around.
 ideas:
   - Classroom air-quality traffic light

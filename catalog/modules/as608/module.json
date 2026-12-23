@@ -6,10 +6,9 @@
   "category": "UART Modules",
   "topic": "Medical & Bio",
   "interface": "UART",
-  "voltage": "3.3V / 5V",
+  "voltage": "3.3V ONLY!",
   "supportedRails": [
-    "3V3",
-    "5V"
+    "3V3"
   ],
   "sram": 90,
   "currentMa": 75,
@@ -18,25 +17,14 @@
   "pins": [
     {
       "id": "VCC",
-      "label": "VCC",
-      "role": "POWER_5V",
-      "color": "#ef4444",
+      "label": "V+ (STRICTLY 3.3V!)",
+      "role": "POWER_3V3",
+      "color": "#fb923c",
       "selectable": true,
       "allowedTypes": [
-        "5V"
+        "3V3"
       ],
-      "defaultPin": "PWR_5V"
-    },
-    {
-      "id": "GND",
-      "label": "GND",
-      "role": "GND",
-      "color": "#334155",
-      "selectable": true,
-      "allowedTypes": [
-        "GND"
-      ],
-      "defaultPin": "PWR_GND1"
+      "defaultPin": "PWR_3V3"
     },
     {
       "id": "TX",
@@ -75,6 +63,17 @@
         "D4"
       ],
       "codeKey": "TX"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "GND",
+      "color": "#334155",
+      "selectable": true,
+      "allowedTypes": [
+        "GND"
+      ],
+      "defaultPin": "PWR_GND1"
     }
   ],
   "viewBox": [
@@ -82,21 +81,21 @@
     174
   ],
   "pinAnchors": {
-    "VCC": [
-      50,
-      158
-    ],
     "GND": [
-      82,
-      158
-    ],
-    "TX": [
-      114,
-      158
+      108,
+      160
     ],
     "RX": [
-      146,
-      158
+      128,
+      160
+    ],
+    "TX": [
+      148,
+      160
+    ],
+    "VCC": [
+      168,
+      160
     ]
   }
 }

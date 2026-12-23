@@ -99,7 +99,7 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     expect(model.plainText).toContain('btnUpdate();');
     expect(model.plainText).toContain('soundInit();');
     expect(model.plainText).not.toContain('Serial.begin');
-    expect(model.plainText).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(model.plainText).not.toMatch(/\bArduino\b/i);
 
     // ATtiny85 512 B SRAM budget (20 B base + 0 OLED + 18 Buttons + 1 Buzzer = 39 B)
     const sram = computeSramBreakdown();

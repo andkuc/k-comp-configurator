@@ -402,6 +402,9 @@ html[data-theme="light"] .btn-ghost:hover {
   background: #e2e8f0;
   color: #0f172a;
 }
+html[data-theme="light"] .sheet-item-danger {
+  color: #b91c1c;
+}
 html[data-theme="light"] .btn-danger-ghost {
   color: #b91c1c;
   border-color: #fca5a5;
@@ -1382,7 +1385,8 @@ html[data-theme="light"] .placement-hint {
 html[data-theme="light"] .placement-hint[data-tone="blocked"] {
   color: #b91c1c;
 }
-html[data-theme="light"] .placement-hint-cancel {
+html[data-theme="light"] .placement-hint-cancel,
+html[data-theme="light"] .placement-hint-rotate {
   border-color: #cbd5e1;
   background: #f1f5f9;
 }
@@ -1418,8 +1422,19 @@ body.is-placing #masterSvg.panning {
   white-space: nowrap;
   cursor: pointer;
 }
-.placement-hint-confirm.hidden {
+.placement-hint-confirm.hidden,
+.placement-hint-rotate.hidden {
   display: none;
+}
+/* ↻ (#95) instead of `R` and right-click */
+.placement-hint-rotate {
+  flex: none;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  background: #1e293b;
+  color: inherit;
+  line-height: 1;
+  cursor: pointer;
 }
 .placement-hint-confirm:disabled {
   opacity: 0.45;
@@ -1429,10 +1444,25 @@ body.is-placing #masterSvg.panning {
 .placement-hint-confirm:focus-visible {
   background: #16a34a;
 }
+.placement-hint-actions {
+  display: contents;
+}
+/* Touch: three finger-sized buttons, which move to a line of their own together where the text needs the width */
 .placement-hint.is-touch {
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
   padding: 6px 6px 6px 14px;
 }
+.placement-hint.is-touch .placement-hint-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.placement-hint.is-touch .placement-hint-rotate {
+  font-size: var(--fs-xl);
+}
+.placement-hint.is-touch .placement-hint-rotate,
 .placement-hint.is-touch .placement-hint-confirm,
 .placement-hint.is-touch .placement-hint-cancel {
   width: auto;
@@ -1446,12 +1476,22 @@ body.is-placing #masterSvg.panning {
   flex: 1 1 auto;
   min-width: 0;
 }
+.placement-hint.is-touch .placement-hint-text {
+  flex-basis: 220px;
+}
+/* Centred from `left: 50%` the bar would only take half of the canvas */
+@media (min-width: 1024px) {
+  .placement-hint.is-touch {
+    width: max-content;
+    border-radius: 26px;
+  }
+}
 /* Mobile (#72): full-width bar above the zoom HUD, so the hint wraps into lines instead of a narrow column */
 @media (max-width: 1023px) {
   .placement-hint {
     left: 8px;
     right: 8px;
-    bottom: 58px;
+    bottom: calc(var(--zoom-hud-h, 44px) + 14px);
     max-width: none;
     transform: none;
     border-radius: 14px;

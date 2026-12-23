@@ -1,11 +1,12 @@
 ---
 docQuality: reviewed
-sourceHash: 04c8f51b
+sourceHash: 34adf8b7
 friendlyName: Status-LED
-subtitle: 5-mm-Status-LED mit 220-Ω-Vorwiderstand
+subtitle: 5-mm-Status-LED, Vorwiderstand nicht enthalten
 maxReason: Bis zu 4 externe Status-LEDs (Gesamt- und Pin-Stromgrenzen des MCU beachten).
-howToConnect: Verbinde SIG+ mit einem beliebigen Digital- oder PWM-Pin und GND mit Masse.
-summary: Einzelne 5-mm-Anzeige-LED mit Vorwiderstand zum digitalen Ein-/Ausschalten oder stufenlosen PWM-Dimmen.
+shortWarn: Die LED braucht einen eigenen Vorwiderstand (220 Ω–330 Ω); er ist nicht Teil dieses Bauteils.
+howToConnect: Verbinde SIG+ (langes Bein) mit einem beliebigen Digital- oder PWM-Pin und GND (kurzes Bein) mit Masse. Schalte einen Widerstand mit 220 Ω–330 Ω in Reihe, egal in welches der beiden Beine.
+summary: Einzelne 5-mm-Anzeige-LED zum digitalen Ein-/Ausschalten oder stufenlosen PWM-Dimmen.
 ideas:
   - Ampelsteuerung
   - Statusanzeige

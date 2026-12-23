@@ -1,10 +1,10 @@
 ---
 docQuality: reviewed
-sourceHash: c66859e2
+sourceHash: 64ac9b7b
 friendlyName: Taster
 subtitle: Kurzhub-Taster (INPUT_PULLUP)
 maxReason: Bis zu 4 externe Taster über interne Pull-Up-Widerstände.
-howToConnect: Verbinde SIG mit einem Digital-Pin (als INPUT_PULLUP konfiguriert) und GND mit Masse.
+howToConnect: Verbinde SIG mit einem Digital-Pin (als INPUT_PULLUP konfiguriert) und GND mit Masse. Nimm dafür zwei Beine auf derselben Seite, denn gegenüberliegende Beine sind im Taster immer verbunden.
 summary: Taktiler Taster, der beim Drücken gegen GND schließt und den internen Pull-Up-Widerstand des MCU nutzt.
 ideas:
   - Modus-Umschalter

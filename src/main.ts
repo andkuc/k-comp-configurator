@@ -23,7 +23,7 @@ import {
   bindSidebarResizer, bindInspectorResizer, renderOnboardBar, renderDipStrip,
   renderCategoryTabs, renderCatalogList, renderSram, renderCurrent,
   renderWarnings, renderActiveComponentsInspector,
-  showPinTooltip, showCustomTooltip, moveTooltip, hideTooltip
+  showCustomTooltip, pinTooltip, moveTooltip, hideTooltip
 } from './ui/inspector';
 import { buildSketchString } from './core/codegen';
 import { renderSketchCode } from './ui/code-preview';
@@ -115,8 +115,8 @@ appBus.on('modal:openComponentInfo', ({ compId }) => openComponentInfo(compId));
 appBus.on('modal:openBlockInfo', ({ type }) => openBlockInfoLazy(type));
 appBus.on('modal:openBlocksOverview', () => openBlocksOverviewLazy());
 appBus.on('modal:openSettings', ({ section }) => openSettingsModal(section));
-appBus.on('tooltip:showPin', ({ pinId, ev }) => showPinTooltip(pinId, ev));
 appBus.on('tooltip:showCustom', ({ html, ev }) => showCustomTooltip(html, ev));
+appBus.on('tooltip:pin', ({ html, at }) => pinTooltip(html, at));
 appBus.on('tooltip:move', ({ ev }) => moveTooltip(ev));
 appBus.on('tooltip:hide', () => hideTooltip());
 appBus.on('hover:net', ({ netId }) => setHoveredNet(netId));

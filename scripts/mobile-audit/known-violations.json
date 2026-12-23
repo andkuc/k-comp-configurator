@@ -7,8 +7,6 @@
       "kind": "cut-off",
       "sel": "#shortcutsPopover",
       "scenarios": [
-        "1024x768-touch/help",
-        "1024x768-touch/help.light",
         "1024x768/help",
         "1024x768/help.light"
       ]

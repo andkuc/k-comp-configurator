@@ -45,6 +45,16 @@ export function hasFinePointer(): boolean {
   return matchesViewport('finePointer');
 }
 
+/** Canvas hit areas are sized for a finger: below the desktop width always, above it where touch is the main input. */
+export function usesTouchSizes(): boolean {
+  return isMobileShell() || matchesViewport('coarsePointer');
+}
+
+/** Any touch screen attached; false where matchMedia is missing. */
+export function hasTouchPointer(): boolean {
+  return matchesViewport('touchPointer');
+}
+
 /** Layout viewport width in CSS pixels (panel resizers clamp against it). */
 export function getViewportWidth(): number {
   return typeof window === 'undefined' ? 0 : window.innerWidth;

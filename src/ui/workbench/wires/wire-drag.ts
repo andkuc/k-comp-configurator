@@ -17,6 +17,8 @@ import { boardToMaster } from '../../../core/routing';
 import { getActiveBoard, isBoardCarrierActive } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import type { DragHandlers } from '../../input/drags';
+import { pointerKind } from '../../input/gestures';
 import {
   getLastCarrierWireHoles, clientToSvg, capturePointerSafe, releasePointerSafe
 } from '../shared';
@@ -68,9 +70,29 @@ function collectOccupiedCarrierHoles(
   return { occupiedRowHoles, occupiedRailHoles };
 }
 
-export function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
-  ev.stopPropagation();
-  ev.preventDefault();
+/**
+ * A rewire drag from a wire end or an optional-pin pad. The mouse picks a wire end up at once (`immediate`: the free
+ * pins light up on the press); touch, pen and the pad wait for the drag threshold.
+ */
+export function wireDragHandlers(press: PointerEvent, meta: WireDragMeta, immediate = pointerKind(press.pointerType) === 'mouse'): DragHandlers {
+  let started = false;
+  const start = (ev: PointerEvent): void => {
+    started = true;
+    startWireDrag(ev, meta);
+  };
+  if (immediate) start(press);
+  return {
+    immediate,
+    move(ev) {
+      if (!started) start(ev);
+      onWireDragMove(ev);
+    },
+    drop: onWireDragEnd,
+    cancel: cancelWireDrag
+  };
+}
+
+function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
   appBus.emit('tooltip:hide');
   setHoveredNet(null);
   const pf = $('#pinFlagsLayer') as SVGGElement | null;
@@ -202,7 +224,7 @@ export function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
   renderDragOverlay();
 }
 
-export function onWireDragMove(ev: PointerEvent): void {
+function onWireDragMove(ev: PointerEvent): void {
   const dw = state.dragWire as WireDragState | null;
   if (!dw) return;
   dw.cursorPt = clientToSvg(ev.clientX, ev.clientY);
@@ -238,7 +260,7 @@ export function onWireDragMove(ev: PointerEvent): void {
  * Drops a running rewire drag without committing it (#86: a second finger starts a pinch). Pin map, attachments,
  * undo history and focus stay as before the press; the re-render restores the faded original wire.
  */
-export function cancelWireDrag(): void {
+function cancelWireDrag(): void {
   const dw = state.dragWire as WireDragState | null;
   if (!dw) return;
   releasePointerSafe(dw.pointerId);
@@ -251,7 +273,7 @@ export function cancelWireDrag(): void {
   appBus.emit('workspace:recompute');
 }
 
-export function onWireDragEnd(): void {
+function onWireDragEnd(): void {
   const dw = state.dragWire as WireDragState | null;
   if (!dw) return;
   releasePointerSafe(dw.pointerId);

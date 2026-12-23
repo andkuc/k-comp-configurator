@@ -5,7 +5,7 @@ Use this guide to add a new sensor, actuator, or breakout board to the modular h
 ## Prerequisites & Hygiene Rules
 
 - **Canonical ID:** Choose a short, lowercase, hyphenated ID (e.g., `bmp280`, `oled-ssd1306`) matching its folder name `catalog/modules/<id>/`. *(Pre-1.0, IDs and schemas may still be cleaned up freely without legacy shims; immutability guarantees start at `v1.0.0`.)*
-- **Inkscape-Safe & XSS-Safe SVG:** Zero `<filter>` elements, zero `<script>` / active embedded tags / `on*=` attributes / `javascript:` URIs (enforced by `integrity.test.ts`), zero "Arduino" or "SPI" text labels, clean explicit `viewBox`.
+- **Inkscape-Safe & XSS-Safe SVG:** Zero `<filter>` elements, zero `<script>` / active embedded tags / `on*=` attributes / `javascript:` URIs (enforced by `integrity.test.ts`), zero "Arduino" text labels, clean explicit `viewBox`.
 - **Board-Agnostic Physics:** Describe real hardware limits (operating voltage, supported power rails, I²C addresses, current draw) rather than assuming one board.
 
 ## Workflow (1 Module = 1 Folder)

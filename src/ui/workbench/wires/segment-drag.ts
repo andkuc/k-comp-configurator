@@ -14,6 +14,7 @@ import {
 } from '../../../core/routing';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import type { DragHandlers } from '../../input/drags';
 import { capturePointerSafe, clientToSvg, releasePointerSafe } from '../shared';
 import { setHoveredNet } from './net-highlight';
 import type { WireSegmentDragState } from './types';
@@ -30,19 +31,14 @@ export interface SegmentDragStartMeta {
   haloEl: SVGPathElement | null;
 }
 
-export function startSegmentDrag(ev: PointerEvent, meta: SegmentDragStartMeta): void {
-  if (ev.button !== 0 && ev.pointerType !== 'touch') return;
-  if (state.dragWire || state.dragComp || state.rotateComp || state.pinch) return;
-  ev.stopPropagation();
-
+/** Presses a segment; the route changes with the first move the drag controller passes on. */
+export function startSegmentDrag(ev: PointerEvent, meta: SegmentDragStartMeta): DragHandlers {
   const dragState: WireSegmentDragState = {
     instanceId: meta.instanceId,
     compPinId: meta.compPinId,
     pointerId: ev.pointerId,
     segIdx: meta.segIdx,
     axis: meta.axis,
-    startClientX: ev.clientX,
-    startClientY: ev.clientY,
     basePts: meta.basePts.map((p) => ({ x: p.x, y: p.y })),
     latestPts: meta.basePts.map((p) => ({ x: p.x, y: p.y })),
     moved: false,
@@ -50,14 +46,14 @@ export function startSegmentDrag(ev: PointerEvent, meta: SegmentDragStartMeta): 
     haloEl: meta.haloEl
   };
   state.dragWireSeg = dragState;
+  return { move: onSegmentDragMove, drop: onSegmentDragEnd, cancel: cancelSegmentDrag };
 }
 
-export function onSegmentDragMove(ev: PointerEvent): void {
+function onSegmentDragMove(ev: PointerEvent): void {
   const ds = state.dragWireSeg as WireSegmentDragState | null;
   if (!ds) return;
 
   if (!ds.moved) {
-    if (Math.hypot(ev.clientX - ds.startClientX, ev.clientY - ds.startClientY) <= 3.5) return;
     ds.moved = true;
     appBus.emit('tooltip:hide');
     setHoveredNet(null);
@@ -84,7 +80,7 @@ export function onSegmentDragMove(ev: PointerEvent): void {
   if (ds.haloEl) ds.haloEl.setAttribute('d', d);
 }
 
-export function onSegmentDragEnd(): void {
+function onSegmentDragEnd(): void {
   const ds = state.dragWireSeg as WireSegmentDragState | null;
   if (!ds) return;
   state.dragWireSeg = null;
@@ -116,7 +112,7 @@ export function onSegmentDragEnd(): void {
 }
 
 /** Drops a running segment drag without committing it (#86: a second finger starts a pinch); the route stays. */
-export function cancelSegmentDrag(): void {
+function cancelSegmentDrag(): void {
   const ds = state.dragWireSeg as WireSegmentDragState | null;
   if (!ds) return;
   state.dragWireSeg = null;

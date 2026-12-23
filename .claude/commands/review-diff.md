@@ -18,7 +18,7 @@ Perform a **read-only** senior engineering review of the current change set in `
    - Strict TypeScript (`strict: true`), LOC budget (`<= 450` soft / `<= 550` hard for runtime files).
 3. **Policy & Hygiene:**
    - SPDX headers on all new code/script files.
-   - Zero school names anywhere; zero "Arduino" or "SPI" mentions in UI, sketches, or SVGs; zero `<filter>` in SVGs.
+   - Zero school names anywhere; zero "Arduino" mentions in UI, sketches, or SVGs; zero `<filter>` in SVGs.
    - EN/DE/SQ i18n parity and sensible Dark/Light theme handling.
 4. **Tests & Maintainability:**
    - Are real bug fixes covered by deterministic regression tests (Vitest / `node:test`)?

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Touch Hit Areas in Screen Pixels (#86): rewire handles, wire segments and board pins never drop below 24 px on
-// screen in the mobile viewport class (< 1024 px), at any zoom. Desktop keeps its SVG-unit sizes. No core/state
-// import: callers pass the viewport class, the view box and the board scale in.
+// Touch Hit Areas in Screen Pixels (#86, #95): rewire handles, wires and board pins never drop below 24 px on screen
+// below the desktop width and on touch devices, at any zoom. Desktop with a mouse keeps its SVG-unit sizes. No core/state
+// import: callers pass the size class, the view box and the board scale in.
 
 /** WCAG 2.2 SC 2.5.8 minimum target size, in CSS pixels. */
 export const MIN_HIT_PX = 24;
@@ -12,7 +12,7 @@ export const HANDLE_HIT_R = { desktop: 9, mobile: 15 } as const;
 export const SEGMENT_HIT_W = { desktop: 11, mobile: 15 } as const;
 
 export interface HitScale {
-  /** Below the desktop width (`isMobileShell()`, ui/layout/viewport.ts). */
+  /** Sized for a finger (`usesTouchSizes()`, ui/layout/viewport.ts). */
   mobile: boolean;
   /** Screen pixels per master SVG unit; 0 on desktop or while the canvas has no size (base sizes apply). */
   pxPerUnit: number;
@@ -56,6 +56,11 @@ export function segmentHitWidth(scale: HitScale): string {
   return String(hitStrokeWidth(scale.mobile ? SEGMENT_HIT_W.mobile : SEGMENT_HIT_W.desktop, scale.pxPerUnit));
 }
 
+/** Whole-wire hit area (curved wires, feeders): `base` units, which render in `data-hit-w`, or as wide as a segment. */
+export function pathHitWidth(scale: HitScale, base: string): string {
+  return scale.mobile ? segmentHitWidth(scale) : base;
+}
+
 function setIfChanged(el: Element, name: string, value: string): void {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
@@ -70,6 +75,9 @@ export function syncHitSizes(root: ParentNode, scale: HitScale, boardScale: numb
   root.querySelectorAll('.wire-handle-hit').forEach((el) => setIfChanged(el, 'r', handleR));
   const segW = segmentHitWidth(scale);
   root.querySelectorAll('.wire-seg-hit').forEach((el) => setIfChanged(el, 'stroke-width', segW));
+  root.querySelectorAll('.wire-hit-path').forEach((el) => {
+    setIfChanged(el, 'stroke-width', pathHitWidth(scale, el.getAttribute('data-hit-w') ?? segW));
+  });
 
   const pinPxPerUnit = scale.pxPerUnit * (boardScale > 0 ? boardScale : 1);
   root.querySelectorAll('#boardMount circle.kcomp-pin-hit').forEach((el) => {

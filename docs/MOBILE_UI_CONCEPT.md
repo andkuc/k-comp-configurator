@@ -257,7 +257,7 @@ Notes:
 - **Modifiers:**
   - `short`: `(max-height: 500px)`, below 1024 px only (#92): a low desktop window keeps its layout.
   - `coarse`: `(pointer: coarse)`.
-  - `hover-none`: `(hover: none)`.
+  - `hover-none`: `(hover: none)`. Not used for the canvases: since #95 the pointer type of each event decides there (§8.3).
 
   They combine freely with every size class; a 1024 px tablet is `expanded` + `coarse`.
 - **Why 600 and 1024:**
@@ -306,19 +306,27 @@ Notes:
   - double-tap to fit.
 
   `touch-action: none` applies to canvases only; panels keep native scrolling. The plotter is the exception with `pan-y` (#94): it has nothing to pan or pinch, measuring is horizontal, and with `none` a page that is longer than a phone could not be scrolled with a finger on the plot.
-- **Replacing hover (`hover: none`):** information must never be hover-only.
-  - Tap-to-inspect: the first tap selects the element and shows a pinned info chip or the inspector sheet. A tap elsewhere closes it.
-  - Code ↔ hardware highlighting follows the selection.
-  - Hover handlers stay as an enhancement for fine pointers.
+- **The pointer type of the event decides (#95),** not `(hover: none)`. A touch laptop and a phone with a mouse get both models at once:
+  - *touch* gets the model below;
+  - *pen* works like the mouse, with the 8 px threshold, and a long-press opens the action sheet;
+  - *mouse* hovers, drags at once and right-clicks as before.
+- **Replacing hover:** information must never be hover-only.
+  - Tap-to-inspect: the first tap selects the element and pins the same info that a mouse gets as a tooltip. It never changes the design; the only exception is a DIP switch, which toggles at once.
+  - The second tap on the same element acts: a card, circuit part or wire opens its action sheet, a circuit pin starts a wire, an onboard zone or an optional-pin pad toggles, a board pin closes its info. While a wire waits for its second end, the first tap on a pin connects.
+  - The pinned info goes away with a tap elsewhere, a pan, drag, pinch or zoom, Escape, a workspace change or a change of the design, never by a timer.
+  - A tap on the empty canvas clears the selection.
+  - Code ↔ hardware highlighting: a tap in the code flashes the part on the board, as a click does.
+  - Hover handlers stay for mouse and pen and ignore touch.
 - **Hit areas in screen pixels:** invisible hit extenders are sized from the current zoom (`r = 12 px / scale`, i.e. 24 px on screen).
   - Wires use `vector-effect: non-scaling-stroke` for their stroke hit area.
-  - Under coarse pointers, pins snap by proximity (the nearest pin within 22 px).
+  - The 24 px apply below 1024 px and, since #95, at every width where the main pointer is a finger.
+  - Pin hit areas overlap when the board is small, so a tap counts for the nearest pin within 12 px. With less than 1 px of difference the one drawn on top wins.
   - Hit areas are re-rendered when a zoom ends and when the viewport class changes.
-- **Touch drag model (M-D5):** a one-finger drag on a card pans unless the card is selected; a selected card moves. That prevents accidental moves and keeps one-finger panning.
+- **Touch drag model (M-D5):** a one-finger drag on a card pans unless the card is selected; a selected card moves. That prevents accidental moves and keeps one-finger panning. It holds for everything that can be dragged on the canvas: cards, wire ends and segments, optional-pin pads, circuit parts and their wires. A second finger or a `pointercancel` ends every drag and restores the state from before it, for the mouse too.
 - **Action parity:** every right-click or key action gets a visible touch path:
-  - a long-press action sheet (rotate, delete, duplicate, info);
+  - an action sheet (rotate, delete, info or properties), opened by a long-press or a second tap. It is a bottom sheet below 600 px and a side sheet above. "Duplicate" is not in it: there is no such action with the mouse either;
   - a rotate button in the placement hint bar;
-  - a selection toolbar.
+  - the buttons a card shows while it is selected ([i], [↻], [✕]) in place of a separate selection toolbar. A finger can only use them on a selected card.
 - **Text input and keyboards:**
   - Form controls are at least 16 px under `coarse`.
   - Serial send and CLI get `enterkeyhint`, `inputmode`, `autocapitalize="off"` and `spellcheck="false"`.
@@ -434,14 +442,14 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - writes screenshots to a gitignored folder plus a JSON report;
   - supports `--strict`.
 
-  It covers Chromium only. Since #122 it also runs in CI (see M-D7 below).
+  It covers Chromium only. Since #122 it also runs in CI (see M-D7 below). Since #95 a view can tap with a real touch event: `placing`, `actions` and `pin-info` check the hint bar, the action sheet and the pinned info at the touch sizes. Drags, pinches and long-presses are not part of it; the gesture suites cover them.
 - **M-D7 (decided, revisited 2026-12-23 after #91):** the CDP audit stays the only browser tooling, and Playwright is not added.
   - **Why:** iPhones and iPads hardly occur in class (mostly laptops, some Android), so iOS may stay a known gap (§11).
   - **Trial, outside the repo:** the same scenarios, probe and rules ran on Playwright's WebKit 27.2 on Windows (EN, dark, the six touch sizes, 73 scenarios). There were no page errors and no violation that Chrome does not have. One extra "unreachable" report was a button whose edge was 1 px below the nav; it is reachable after scrolling. The screenshots showed one weakness the rules do not cover: buttons without a color variant (#123).
   - **Limits of the trial:** Playwright's WebKit is not iOS Safari. It says nothing about safe areas, the virtual keyboard, focus zoom or long-press, so the device checklist (§11) stays necessary either way.
   - **CI (#122, done 2026-12-23):** the existing audit runs on every pull request and before every deployment, as its own job next to `check`, once per theme. It compares with a small checked-in list of known violations (`scripts/mobile-audit/known-violations.json`, selectors only).
     - **Fails on:** a new violation, a listed one that no longer occurs (so the list only shrinks), a page error, a skipped scenario or a missing browser. A scenario that is not in the list has no known violations.
-    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: when it was recorded it had 60 violations where Windows had 64 (one only on Linux, three only on Windows, each in both themes). `#124` removed 40 of them.
+    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: when it was recorded it had 60 violations where Windows had 64 (one only on Linux, three only on Windows, each in both themes). `#124` removed 40 of them, `#95` two more.
     - **On failure:** the report and the screenshots are uploaded as an artifact.
 
 ### 8.8 Anti-goals
@@ -755,6 +763,17 @@ Cross-dependencies:
   - no information is hover-only;
   - the gesture suite shows no accidental card moves while panning.
 - **Tests:** jsdom gesture tests: a tap selects, a second tap activates, a long-press opens the sheet, a drag on an unselected card pans.
+- **Result (2026-12-23):** as planned, except:
+  - The pointer type of the event replaces `(hover: none)` as the switch, and the rules for the second tap are in §8.3.
+  - The action sheet also covers workbench wires (reset the route, disconnect an optional pin, then the actions of their module) and optional-pin pads (those of their module, by long-press). Onboard zones and DIP switches have none, they only toggle.
+  - Android opens the context menu itself on a long-press. The canvas swallows it after a touch or a held pen, so only the sheet opens; the sheet ignores the click that ends the long-press.
+  - All drags of the Hardware canvas run on one controller (`src/ui/input/drags.ts`). That also finishes the rest of `#86`: optional-pin pad, circuit pin wire, circuit part and circuit wire segment stop on a second finger and go back.
+  - Changed for the mouse: every drag starts after 4 px (3, 3.5, 4.5 or 5 px before, 3 SVG units for circuit parts), and a `pointercancel` restores instead of keeping the last position.
+  - ↻ in the hint bar keeps a free ghost beside the board when the turned part would overlap it.
+  - The two selection stores (modules, circuit) stay; `canvas-selection.ts` keeps them exclusive for touch. Merging them belongs to #54.
+  - Reusable for #96: `drags.ts`, `touch-model.ts` and `action-sheet.ts` in `src/ui/input/` know nothing about the Hardware canvas.
+  - **Simulated only:** touch events sent through the DevTools protocol to desktop Chrome at 390×844, 844×390, 600×960 and 1024×768, plus the jsdom suites. Desktop Chrome does not open the context menu of Android by itself; that path is covered with synthetic events only.
+  - **Open:** a real Android phone (§11, rows 5 and 17). Native `title` tooltips outside the canvas remain for #97.
 
 #### `#96` F6 · Shield touch and compact editing · `P1`
 - **Fixes:** MF-08, MF-07 (compact UX).
@@ -839,7 +858,7 @@ Rows for "New Findings & Notes":
 | 1 | iPhone (Safari) | Tap the board select, the preset select, Device send and the Shield CLI | No page zoom (after #87) |
 | 2 | iPhone + Android phone | Focus serial send, CLI and project name with the keyboard open | The field and the send button stay visible; the nav does not cover them |
 | 3 | iPhone with notch / Dynamic Island, landscape | Topbar, nav, toasts, sheets | Nothing under the notch or the home indicator |
-| 4 | iPhone / iPad | Long-press a module card, a wire, a catalog item | No text-selection callout; the action sheet opens (after #95) |
+| 4 | iPhone / iPad | Long-press a module card, a wire, a catalog item | No text-selection callout; the action sheet opens for card and wire (since #95) |
 | 5 | iPhone / iPad + Android | Pinch on the Hardware canvas and on Shield 2D | The canvas zooms, the page does not |
 | 6 | iPad (Safari), portrait, landscape and Split View | Size-class changes; Magic Keyboard shortcuts; trackpad hover | Clean switching, shortcuts work |
 | 7 | Android phone (Chrome ≥ 148) + USB-C OTG | K-Comp V2 (MCP2221 `0x04D8:0x00DD`): open the port, monitor, plotter, Build & Flash (STK500; press RESET on the board when asked, there is no WebHID reset) | Works, or fails with a clear message. After a successful upload, set `flashProfile.androidVerified` (rows 7 to 9) |
@@ -852,13 +871,14 @@ Rows for "New Findings & Notes":
 | 14 | Android tablet | Rotate, and resize split screen across 600 and 1024 px | Layout and canvas refit |
 | 15 | iPhone + Android phone | Shield editing at 360–430 px (after #96): select a part, move it with the nudge pad, change properties in the sheet, run DRC | Every tool is reachable; positioning to the grid works without a mouse |
 | 16 | Android phone + iPhone | Device plotter with the Demo Stream (since #94): drag sideways, swipe up and down on the plot, tap, put down a second finger | Measures; scrolls the page; pins and removes the value cursor; the previous measurement comes back |
+| 17 | Android phone + iPhone | Hardware canvas (since #95): tap a card, a pin and a wire, tap again; hold a card, a circuit part and a circuit wire; swipe over an unselected card; drag a selected one and put down a second finger; turn a new part with ↻ in the hint bar | The first tap selects and shows the info; the second tap or the hold opens one action sheet, no browser menu on top; the swipe pans; the drag stops and the card goes back; the part turns before it is placed |
 
 ### 11.1 Available test devices (2026-12-22)
 
 | Device | Status | Checklist rows |
 | :--- | :--- | :--- |
-| Xiaomi Redmi Note 14, Chrome (Android) | Available. Chrome version not checked yet (Web Serial over USB needs ≥ 148, see `chrome://version`). No OTG adapter yet. | **Now:** 2, 5, 11, 15 and 16 (Android parts), 10, 13; 14 approximately via split screen on the phone. **After an OTG adapter and Chrome ≥ 148:** 7, 8, 9, 12. |
-| iPhone / iPad | Not available | 1, 3, 4, 6 and the iOS parts of 2, 5, 11, 15 and 16 stay open. **Known gap:** WebKit behaviour (focus zoom, virtual keyboard, safe areas, long-press) relies on documentation only. Layout and controls were checked once on Playwright's WebKit (2026-12-23, §8.7), which is not iOS Safari. |
+| Xiaomi Redmi Note 14, Chrome (Android) | Available. Chrome version not checked yet (Web Serial over USB needs ≥ 148, see `chrome://version`). No OTG adapter yet. | **Now:** 2, 5, 11, 15, 16 and 17 (Android parts), 10, 13; 14 approximately via split screen on the phone. **After an OTG adapter and Chrome ≥ 148:** 7, 8, 9, 12. |
+| iPhone / iPad | Not available | 1, 3, 4, 6 and the iOS parts of 2, 5, 11, 15, 16 and 17 stay open. **Known gap:** WebKit behaviour (focus zoom, virtual keyboard, safe areas, long-press) relies on documentation only. Layout and controls were checked once on Playwright's WebKit (2026-12-23, §8.7), which is not iOS Safari. |
 | Android tablet | Not available | 14 only approximately (split screen on the phone, audit at 768×1024) |
 
 Notes for the Redmi:

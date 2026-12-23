@@ -123,11 +123,11 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     // Hovering a discrete wire activates global #masterSvg.net-hovering & highlights all wire/pin elements on NET_K1
     const wireLayer = document.getElementById('circuitWiresLayer')!;
     const wireHit = wireLayer.querySelector('[data-circuit-wire] path[stroke="transparent"]')!;
-    wireHit.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    wireHit.dispatchEvent(new MouseEvent('pointerenter', { bubbles: true }));
     expect(document.getElementById('masterSvg')?.classList.contains('net-hovering')).toBe(true);
     expect(wireLayer.querySelector('[data-net-id="NET_K1"]')?.classList.contains('net-active')).toBe(true);
     expect(circuitLayer.querySelectorAll('[data-net-id="NET_K1"].net-active').length).toBe(2);
-    wireHit.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    wireHit.dispatchEvent(new MouseEvent('pointerleave', { bubbles: true }));
     expect(document.getElementById('masterSvg')?.classList.contains('net-hovering')).toBe(false);
 
     // Right-click on frameless resistor rotates it by +90° cleanly (it starts standing at 90°, #72 follow-up)

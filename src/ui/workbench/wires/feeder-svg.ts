@@ -6,9 +6,10 @@ import type { BreadboardRail } from '../../../core/breadboard';
 import type { CarrierFeederSpec } from '../../../core/carrier-breadboard';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
-import { appBus } from '../../../store/bus';
+import { bindCanvasInfo } from '../info-tip';
+import { usesTouchSizes } from '../../layout/viewport';
+import { pathHitWidth, readHitScale } from '../hit-size';
 import { createSvgEl } from '../shared';
-import { setHoveredNet } from './net-highlight';
 import { WIRE_DASH_PATTERNS, isI2cSignalNet, type WireRenderTheme } from './types';
 
 /**
@@ -21,6 +22,7 @@ export function renderCarrierFeeders(
   theme: WireRenderTheme
 ): void {
   const endDotStroke = theme.light ? theme.dotOutline : '#ffffff';
+  const hitScale = readHitScale(usesTouchSizes(), state.vb);
   for (const cf of feeders) {
     const cfg = createSvgEl('g', {
       class: 'wire-net-group carrier-feeder-group',
@@ -66,28 +68,16 @@ export function renderCarrierFeeders(
       d: cf.pathD,
       fill: 'none',
       stroke: 'transparent',
-      'stroke-width': '10',
+      'stroke-width': pathHitWidth(hitScale, '10'),
+      'data-hit-w': '10',
       'stroke-linecap': 'round',
       'stroke-linejoin': 'round',
       class: 'wire-hit-path'
     });
-    cHit.addEventListener('mouseenter', (ev: Event) => {
-      if (state.dragWire || state.dragComp || state.rotateComp) return;
-      setHoveredNet(cf.netId);
-      appBus.emit('tooltip:showCustom', {
-        html: `<strong>${escapeHtml(t('carrier.feederTip', { pin: cf.feederPinId, rail: cf.label }))}</strong>`,
-        ev
-      });
-    });
-    cHit.addEventListener('mousemove', (ev: Event) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) {
-        appBus.emit('tooltip:move', { ev });
-      }
-    });
-    cHit.addEventListener('mouseleave', () => {
-      setHoveredNet(null);
-      appBus.emit('tooltip:hide');
-    });
+    bindCanvasInfo(cHit, () => ({
+      netId: cf.netId,
+      html: `<strong>${escapeHtml(t('carrier.feederTip', { pin: cf.feederPinId, rail: cf.label }))}</strong>`
+    }), { key: `feeder:${cf.feederPinId}:${cf.netId}` });
     cfg.appendChild(cHit);
     wiresLayer.appendChild(cfg);
   }
@@ -103,6 +93,7 @@ export function renderBreadboardFeeders(
   theme: WireRenderTheme
 ): void {
   const board = getActiveBoard();
+  const hitScale = readHitScale(usesTouchSizes(), state.vb);
 
   for (const rail of rails) {
     if (!rail.feederPathD || !rail.feederStartPt) continue;
@@ -151,35 +142,22 @@ export function renderBreadboardFeeders(
         d: rail.feederPathD,
         fill: 'none',
         stroke: 'transparent',
-        'stroke-width': '12',
+        'stroke-width': pathHitWidth(hitScale, '12'),
+        'data-hit-w': '12',
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
         class: 'wire-hit-path'
       });
-      fHit.addEventListener('mouseenter', (ev: Event) => {
-        if (state.dragWire || state.dragComp || state.rotateComp) return;
-        setHoveredNet(rail.netId);
-        const srcLbl = board.pins[rail.bpId]?.label || rail.bpId;
-        appBus.emit('tooltip:showCustom', {
-          html: t('tip.wireFeederHover', {
-            label: escapeHtml(rail.label),
-            src: escapeHtml(srcLbl),
-            col: escapeHtml(rail.feederHole.colName),
-            net: escapeHtml(rail.netLabel),
-            count: rail.branches.length
-          }),
-          ev
-        });
-      });
-      fHit.addEventListener('mousemove', (ev: Event) => {
-        if (!state.dragWire && !state.dragComp && !state.rotateComp) {
-          appBus.emit('tooltip:move', { ev });
-        }
-      });
-      fHit.addEventListener('mouseleave', () => {
-        setHoveredNet(null);
-        appBus.emit('tooltip:hide');
-      });
+      bindCanvasInfo(fHit, () => ({
+        netId: rail.netId,
+        html: t('tip.wireFeederHover', {
+          label: escapeHtml(rail.label),
+          src: escapeHtml(board.pins[rail.bpId]?.label || rail.bpId),
+          col: escapeHtml(rail.feederHole.colName),
+          net: escapeHtml(rail.netLabel),
+          count: rail.branches.length
+        })
+      }), { key: feederKey });
       fg.appendChild(fHit);
     }
 

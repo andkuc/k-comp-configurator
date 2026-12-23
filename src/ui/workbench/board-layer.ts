@@ -15,7 +15,9 @@ import { getActiveBoard, getBoardGeometry, getOnboardDipIds, isBoardCarrierActiv
 import { t, tOnboard } from '../../i18n/index';
 import { getOnboardFlashRect } from './shared';
 import { panToComponent, refreshTouchHitSizes } from './layout';
-import { appBus } from '../../store/bus';
+import { setTouchTarget } from '../input/touch-model';
+import { bindCanvasInfo } from './info-tip';
+import { bindBoardPinInfo } from './pin-info';
 import type { DipSwitchState, FlashTargetOptions } from '../../types';
 
 export function mountBoardSvg(svgText: string): void {
@@ -44,17 +46,16 @@ export function mountBoardSvg(svgText: string): void {
   state.boardSvgEl = imported;
 
   imported.querySelectorAll('.kcomp-pin-hit').forEach((hit: Element) => {
-    const pinId = hit.getAttribute('data-pin') || '';
-    hit.addEventListener('mouseenter', (e: any) => { if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:showPin', { pinId, ev: e }); });
-    hit.addEventListener('mousemove', (e: any) => { if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e }); });
-    hit.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+    bindBoardPinInfo(hit, hit.getAttribute('data-pin') || '');
   });
 
   imported.querySelectorAll('[data-dip]').forEach((el: Element) => {
+    const toggle = (): void => toggleDipSwitch(parseInt(el.getAttribute('data-dip') || '0', 10));
     el.addEventListener('click', (e: any) => {
       e.stopPropagation();
-      toggleDipSwitch(parseInt(el.getAttribute('data-dip') || '0', 10));
+      toggle();
     });
+    setTouchTarget(el, { key: 'dip', direct: () => { toggle(); return true; } });
   });
 
   // Inject permanent breadboard internal-connection visual layer right before #kcomp-pin-highlights
@@ -82,26 +83,23 @@ export function mountBoardSvg(svgText: string): void {
       if (state.suppressClick || state.dragWire || state.dragComp || state.rotateComp) return;
       toggleOnboardComponent(z.id);
     });
-    r.addEventListener('mouseenter', (e: any) => {
-      if (state.dragWire || state.dragComp || state.rotateComp) return;
-      const dipStates = computeDipStates();
+    bindCanvasInfo(r, (touch) => {
       const obDef = getActiveOnboardDefs().find((o) => o.id === z.id);
-      if (obDef) {
-        const dipIds = getOnboardDipIds(obDef);
-        const dips = dipIds.map((id) => dipStates.find((d) => d.id === id)).filter((d): d is DipSwitchState => Boolean(d));
-        const blockedDip = dips.find((d) => d.forcedOff);
-        const blocked = Boolean(blockedDip);
-        const isOn = dips.length ? (!blocked && dips.some((d) => d.on)) : Boolean(state.onboard[obDef.id]);
-        const status = blocked
-          ? escapeHtml(obDef.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: tOnboard(obDef, 'name'), reason: blockedDip?.reason || '' }))
-          : `<span class="tip-accent">${escapeHtml(isOn ? t('onboard.pcbClickDisable') : t('onboard.pcbClickEnable'))}</span>`;
-        appBus.emit('tooltip:showCustom', { html: `<strong>${escapeHtml(tOnboard(obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}`, ev: e });
-      }
-    });
-    r.addEventListener('mousemove', (e: any) => {
-      if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
-    });
-    r.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+      if (!obDef) return null;
+      const dipStates = computeDipStates();
+      const dipIds = getOnboardDipIds(obDef);
+      const dips = dipIds.map((id) => dipStates.find((d) => d.id === id)).filter((d): d is DipSwitchState => Boolean(d));
+      const blockedDip = dips.find((d) => d.forcedOff);
+      const blocked = Boolean(blockedDip);
+      const isOn = dips.length ? (!blocked && dips.some((d) => d.on)) : Boolean(state.onboard[obDef.id]);
+      const hint = isOn
+        ? t(touch ? 'touch.zoneDisable' : 'onboard.pcbClickDisable')
+        : t(touch ? 'touch.zoneEnable' : 'onboard.pcbClickEnable');
+      const status = blocked
+        ? escapeHtml(obDef.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: tOnboard(obDef, 'name'), reason: blockedDip?.reason || '' }))
+        : `<span class="tip-accent">${escapeHtml(hint)}</span>`;
+      return { html: `<strong>${escapeHtml(tOnboard(obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}` };
+    }, { key: `zone:${z.id}`, activate: () => toggleOnboardComponent(z.id) });
     obHitG.appendChild(r);
   }
 
@@ -120,18 +118,13 @@ export function mountBoardSvg(svgText: string): void {
       r.setAttribute('rx', String(rect.rx ?? 4));
       r.setAttribute('style', `--anchor-accent:${anchor.accent}`);
       if (anchor.labelKey || anchor.descKey || anchor.label || anchor.desc) {
-        r.addEventListener('mouseenter', (e: any) => {
-          if (state.dragWire || state.dragComp || state.rotateComp) return;
+        bindCanvasInfo(r, () => {
           const rawTitle = anchor.labelKey ? t(anchor.labelKey) : (anchor.label || '');
           const rawDesc = anchor.descKey ? t(anchor.descKey) : (anchor.desc || '');
           const title = rawTitle ? `<strong>${escapeHtml(rawTitle)}</strong>` : '';
           const desc = rawDesc ? `${title ? '<br>' : ''}${escapeHtml(rawDesc)}` : '';
-          appBus.emit('tooltip:showCustom', { html: `${title}${desc}`, ev: e });
-        });
-        r.addEventListener('mousemove', (e: any) => {
-          if (!state.dragWire && !state.dragComp && !state.rotateComp) appBus.emit('tooltip:move', { ev: e });
-        });
-        r.addEventListener('mouseleave', () => appBus.emit('tooltip:hide'));
+          return { html: `${title}${desc}` };
+        }, { key: `anchor:${anchor.id}` });
       }
       anchorG.appendChild(r);
     }

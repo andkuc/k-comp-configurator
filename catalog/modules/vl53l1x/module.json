@@ -67,23 +67,23 @@
   ],
   "pinAnchors": {
     "VIN": [
-      47.2,
+      148.8,
       114.6
     ],
     "GND": [
-      67.52,
+      128.48,
       114.6
     ],
     "SCL": [
-      108.16,
-      114.6
-    ],
-    "SDA": [
       87.84,
       114.6
     ],
+    "SDA": [
+      108.16,
+      114.6
+    ],
     "INT": [
-      148.8,
+      67.52,
       114.6
     ]
   },
@@ -98,12 +98,12 @@
       "pcbColorHex": "#18181b",
       "svgCropRect": { "x": 16, "y": 21, "w": 164, "h": 104 },
       "pins": [
-        { "id": "VIN", "xMm": -6.35, "yMm": 5.2, "pin1": true, "role": "vcc" },
-        { "id": "GND", "xMm": -3.81, "yMm": 5.2, "role": "gnd" },
-        { "id": "SDA", "xMm": -1.27, "yMm": 5.2, "role": "io" },
-        { "id": "SCL", "xMm": 1.27, "yMm": 5.2, "role": "io" },
-        { "id": "XSHUT", "xMm": 3.81, "yMm": 5.2, "role": "nc" },
-        { "id": "INT", "xMm": 6.35, "yMm": 5.2, "role": "io" }
+        { "id": "VIN", "xMm": 6.35, "yMm": 5.2, "pin1": true, "role": "vcc" },
+        { "id": "GND", "xMm": 3.81, "yMm": 5.2, "role": "gnd" },
+        { "id": "SDA", "xMm": 1.27, "yMm": 5.2, "role": "io" },
+        { "id": "SCL", "xMm": -1.27, "yMm": 5.2, "role": "io" },
+        { "id": "INT", "xMm": -3.81, "yMm": 5.2, "role": "io" },
+        { "id": "SHUT", "xMm": -6.35, "yMm": 5.2, "role": "nc" }
       ],
       "mountingHoles": [
         { "xMm": -8, "yMm": -3, "drillMm": 2.2 },
@@ -113,11 +113,11 @@
         { "shape": "box", "xUm": -2450, "yUm": -3950, "zUm": 0, "widthUm": 4900, "depthUm": 2500, "heightUm": 1560, "colorHex": "#0f172a", "label": "VL53L1X ToF Sensor" },
         { "shape": "cylinder", "xUm": -1200, "yUm": -2700, "zUm": 1560, "diameterUm": 900, "heightUm": 60, "colorHex": "#6d28d9", "label": "VCSEL Emitter Window" },
         { "shape": "cylinder", "xUm": 1300, "yUm": -2700, "zUm": 1560, "diameterUm": 1100, "heightUm": 60, "colorHex": "#312e81", "label": "SPAD Receiver Window" },
-        { "shape": "box", "xUm": -6300, "yUm": -300, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "LDO Regulator" },
+        { "shape": "box", "xUm": 4100, "yUm": -300, "zUm": 0, "widthUm": 2200, "depthUm": 1400, "heightUm": 1100, "colorHex": "#0f172a", "label": "LDO Regulator" },
         { "shape": "box", "xUm": -5800, "yUm": -5100, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C1" },
         { "shape": "box", "xUm": 4200, "yUm": -5100, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 650, "colorHex": "#b45309", "label": "C2" },
-        { "shape": "box", "xUm": 4000, "yUm": -400, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 10k SCL" },
-        { "shape": "box", "xUm": 4000, "yUm": 1000, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 10k SDA" }
+        { "shape": "box", "xUm": -5600, "yUm": -400, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R1 10k SCL" },
+        { "shape": "box", "xUm": -5600, "yUm": 1000, "zUm": 0, "widthUm": 1600, "depthUm": 800, "heightUm": 550, "colorHex": "#0f172a", "label": "R2 10k SDA" }
       ]
     }
   }

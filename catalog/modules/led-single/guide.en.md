@@ -1,10 +1,11 @@
 ---
 docQuality: reviewed
 friendlyName: LED Indicator
-subtitle: 5mm Status LED with 220Ω Series Resistor
+subtitle: 5mm Status LED, series resistor not included
 maxReason: Up to 4 external status LEDs (stay well within per-pin and total GPIO current limits).
-howToConnect: Connect SIG+ to any digital or PWM GPIO pin and GND to ground.
-summary: Single 5 mm indicator LED with series current-limiting resistor for binary ON/OFF or PWM dimming.
+shortWarn: The LED needs a series resistor of its own (220Ω–330Ω); it is not part of this component.
+howToConnect: Connect SIG+ (long leg) to any digital or PWM GPIO pin and GND (short leg) to ground. Put a 220Ω–330Ω resistor in series, in either of the two legs.
+summary: Single 5 mm indicator LED for binary ON/OFF or PWM dimming.
 ideas:
   - Traffic light
   - Status indicator

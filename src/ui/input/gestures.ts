@@ -121,6 +121,8 @@ export interface GestureMachineOptions {
   contactTypes?: readonly string[];
   /** Without it the machine never starts a long-press timer. */
   onLongPress?: (press: LongPress) => void;
+  /** Which presses can become a long-press (default: all). A held press no longer drags, so rule out where that hurts. */
+  holds?: (press: PointerSample) => boolean;
 }
 
 export interface GestureMachine {
@@ -139,6 +141,8 @@ export interface GestureMachine {
   press(e: PointerSample): boolean;
   movePress(e: PointerSample): PressMove | null;
   releasePress(e: PointerSample): PressEnd | null;
+  /** `pointercancel`: the press ends without a result and breaks a tap sequence. */
+  cancelPress(): void;
   /** Forgets contacts, pinch, press, timers and the last tap (window blur). */
   reset(): void;
 }
@@ -165,6 +169,7 @@ export function createGestureMachine(options: GestureMachineOptions = {}): Gestu
   const contactTypes = options.contactTypes ?? ['touch'];
   const contactTypeOf = new Map<number, string>();
   const onLongPress = options.onLongPress;
+  const holds = options.holds;
   let press: PressState | null = null;
   let pinch: Pinch | null = null;
   let lastTap: LastTap | null = null;
@@ -264,7 +269,7 @@ export function createGestureMachine(options: GestureMachineOptions = {}): Gestu
         held: false
       };
       press = p;
-      if (onLongPress) {
+      if (onLongPress && (!holds || holds(e))) {
         longPressTimer = setTimeout(() => {
           longPressTimer = null;
           if (press !== p || p.dragged) return;
@@ -309,6 +314,12 @@ export function createGestureMachine(options: GestureMachineOptions = {}): Gestu
         pointerDistance(prev, e) <= thresholds.doubleTapSlopPx;
       lastTap = double ? null : { pointerType: p.pointerType, clientX: e.clientX, clientY: e.clientY, time: now };
       return { ...end, kind: 'tap', count: double ? 2 : 1 };
+    },
+
+    cancelPress() {
+      clearLongPress();
+      press = null;
+      lastTap = null;
     },
 
     reset() {

@@ -361,7 +361,7 @@ function renderBoardDoc(board, lang) {
       if (pin.dip) notes.push(`DIP SW${pin.dip}`);
       if (pin.onboard) notes.push(`Onboard: ${pin.onboard}`);
       if (pin.note) notes.push(pin.note);
-      const caps = (pin.caps || []).filter((c) => !/^spi/i.test(c)).join(', ');
+      const caps = (pin.caps || []).join(', ');
       lines.push(`| \`${pinId}\` | ${pin.label || pinId} | ${caps || '-'} | ${notes.join('; ') || '-'} |`);
     }
   }

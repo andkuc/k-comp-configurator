@@ -169,7 +169,7 @@ describe('Gerber RS-274X & Excellon PTH/NPTH Golden Exporters (v0.5.0-d)', () =>
       expect(g).toContain('G01*');
       expect(g).toContain('M02*');
       // Zero forbidden vendor/bus terms anywhere in Gerber files
-      expect(g).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+      expect(g).not.toMatch(/\bArduino\b/i);
     }
 
     // B.Cu includes copper pour regions with clear-polarity holes (thermal reliefs & foreign clearances)
@@ -229,7 +229,7 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
     expect(html).toContain('localStorage');
     expect(html).not.toMatch(/<script\s+src=/i);
     expect(html).not.toMatch(/<filter\b/i);
-    expect(html).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(html).not.toMatch(/\bArduino\b/i);
   });
 
   it('emits Inkscape-safe CNC Isolation SVG (clipper2-ts offsets) & calibrated 1:1 Paper Test-Fit SVG with 50 mm rulers', () => {
@@ -243,7 +243,7 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
     expect(cncBot).toContain('id="layer-isolation-toolpaths"');
     expect(cncBot).toContain('<path d="M');
     expect(cncBot).not.toMatch(/<filter\b/i);
-    expect(cncBot).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(cncBot).not.toMatch(/\bArduino\b/i);
 
     // 1:1 Paper Template checks (Decision 7A)
     expect(paperSvg).toContain('50.0 mm CHECK');
@@ -251,7 +251,7 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
     expect(paperSvg).toContain('id="layer-shield-cut"');
     expect(paperSvg).toContain('HDR_IO_H');
     expect(paperSvg).not.toMatch(/<filter\b/i);
-    expect(paperSvg).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+    expect(paperSvg).not.toMatch(/\bArduino\b/i);
     expect(paperHtml).toContain('@page { size: A4;');
   });
 
@@ -343,7 +343,7 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
       }
 
       expect(svg).not.toMatch(/<filter\b/i);
-      expect(svg).not.toMatch(/\b(?:Arduino|SPI)\b/i);
+      expect(svg).not.toMatch(/\bArduino\b/i);
       return { w, h };
     };
 

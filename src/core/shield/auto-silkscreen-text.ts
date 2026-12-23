@@ -21,9 +21,9 @@ export function resolveSilkscreenOptions(
   };
 }
 
-const FORBIDDEN_SILK_TERM_RE = /\b(?:Arduino|SPI)\b/gi;
+const FORBIDDEN_SILK_TERM_RE = /\bArduino\b/gi;
 
-/** Removes policy-forbidden vendor/bus terms, collapses whitespace and trims. */
+/** Removes policy-forbidden vendor terms, collapses whitespace and trims. */
 export function sanitizeSilkText(raw: string): string {
   return raw.replace(FORBIDDEN_SILK_TERM_RE, '').replace(/\s+/g, ' ').trim();
 }

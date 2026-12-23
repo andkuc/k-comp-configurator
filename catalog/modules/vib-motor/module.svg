@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 166 174" width="166" height="174" id="comp-vib-motor">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 192 150" width="192" height="150" id="comp-vib-motor">
   <defs>
     <linearGradient id="goldPad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#fde047"/>
@@ -15,28 +15,32 @@
       <stop offset="0%" stop-color="#334155"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    <linearGradient id="servoBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
-    </linearGradient>
-    
   </defs>
-  <rect x="14" y="14" width="138" height="146" rx="8" fill="#18181b" stroke="#3f3f46" stroke-width="2.5"/>
-  <circle cx="30" cy="142" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="30" cy="142" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="136" cy="142" r="9" fill="url(#goldPad)" stroke="#a16207" stroke-width="1"/><circle cx="136" cy="142" r="5.5" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
-  <circle cx="88" cy="54" r="34" fill="url(#metalCan)" stroke="#475569" stroke-width="2"/>
-  <circle cx="88" cy="54" r="27" fill="#1e293b" stroke="#94a3b8" stroke-width="1"/>
-  <path d="M 56 54 C 34 54, 24 68, 36 86" fill="none" stroke="#ef4444" stroke-width="2.5"/>
-  <path d="M 56 46 C 26 46, 18 68, 36 74" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
-  <rect x="54" y="98" width="13" height="6" rx="1" fill="#cbd5e1"/><rect x="56.5" y="98" width="8" height="6" fill="#0f172a"/><text x="60.5" y="102.6" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">102</text>
-  <rect x="106" y="98" width="13" height="6" rx="1" fill="#cbd5e1"/><rect x="108.5" y="98" width="8" height="6" fill="#0f172a"/><text x="112.5" y="102.6" fill="#e2e8f0" font-family="monospace" font-size="4.4" text-anchor="middle">102</text>
-  <rect x="78" y="96" width="18" height="11" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="0.8"/>
-  <text x="88" y="57" fill="#e2e8f0" font-family="monospace" font-size="7" font-weight="bold" text-anchor="middle">9000 RPM</text>
-  <text x="83" y="122" fill="#e4e4e7" font-family="monospace" font-size="7.2" font-weight="bold" text-anchor="middle">VIBRATION PWM</text>
-  <g data-pin="GND" class="comp-pad"><circle cx="58.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="58.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
-  <text x="58" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">GND</text>
-  <g data-pin="VCC" class="comp-pad"><circle cx="83.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="83.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
-  <text x="83" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">VCC</text>
-  <g data-pin="IN" class="comp-pad"><circle cx="108.0" cy="146.0" r="5.8" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="108.0" cy="146.0" r="3.0" fill="#1e293b"/></g>
-  <text x="108" y="135" fill="#ffffff" font-family="monospace" font-size="7.5" font-weight="bold" text-anchor="middle">IN</text>
+  <!-- Vibration motor module: 23 x 21 mm at 6.4 px/mm, 90 degree header IN, VCC, GND from the top -->
+  <rect x="8" y="7.8" width="147.2" height="134.4" fill="#18181b" rx="5" stroke="#3f3f46" stroke-width="2"/>
+  <text x="70.72" y="19.96" fill="#f4f4f5" font-family="monospace" font-size="7.4" font-weight="bold">Vibration</text>
+  <text x="70.72" y="28.92" fill="#f4f4f5" font-family="monospace" font-size="7.4" font-weight="bold">Motor</text>
+  <path d="M 24.64 16.76 q -5 7 0 14" fill="none" stroke="#e4e4e7" stroke-width="1.3"/><path d="M 21.12 15.16 q -5 8.6 0 17.2" fill="none" stroke="#e4e4e7" stroke-width="1.3"/><path d="M 17.6 13.56 q -5 10.2 0 20.4" fill="none" stroke="#e4e4e7" stroke-width="1.3"/>
+  <path d="M 57.92 16.76 q 5 7 0 14" fill="none" stroke="#e4e4e7" stroke-width="1.3"/><path d="M 61.44 15.16 q 5 8.6 0 17.2" fill="none" stroke="#e4e4e7" stroke-width="1.3"/><path d="M 64.96 13.56 q 5 10.2 0 20.4" fill="none" stroke="#e4e4e7" stroke-width="1.3"/>
+  <path d="M 28.48 106.36 C 15.68 142.2, 40 139.64, 70.72 123" fill="none" stroke="#2563eb" stroke-width="3"/>
+  <path d="M 34.88 106.36 C 29.76 139.64, 55.36 135.8, 70.72 109.56" fill="none" stroke="#ef4444" stroke-width="3"/>
+  <circle cx="45.12" cy="69.88" r="32.96" fill="url(#metalCan)" stroke="#64748b" stroke-width="1"/><circle cx="45.12" cy="69.88" r="29.12" fill="#18181b" stroke="#52525b" stroke-width="1"/>
+  <text x="45.12" y="71.8" fill="#a1a1aa" font-family="monospace" font-size="6.4" font-weight="bold" text-anchor="middle">9000 RPM</text>
+  <rect x="24" y="99.96" width="16" height="10.88" fill="#d6a77a" rx="1" stroke="#92400e" stroke-width="0.6"/>
+  <circle cx="71.36" cy="108.92" r="4.4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>
+  <rect x="67.16" y="118.8" width="8.4" height="8.4" fill="#e2e8f0" rx="1.4" stroke="#94a3b8" stroke-width="0.8"/>
+  <rect x="86.96" y="35.3" width="20" height="9" fill="#cbd5e1" rx="0.8"/><rect x="90.96" y="35.3" width="12" height="9" fill="#0f172a"/><text x="96.96" y="41.78" fill="#e2e8f0" font-family="monospace" font-size="5.58" text-anchor="middle">512</text>
+  <rect x="87.96" y="50.66" width="5" height="2" fill="#cbd5e1"/><rect x="87.96" y="57.66" width="5" height="2" fill="#cbd5e1"/><rect x="100.96" y="50.66" width="5" height="2" fill="#cbd5e1"/><rect x="100.96" y="57.66" width="5" height="2" fill="#cbd5e1"/><rect x="91.96" y="48.16" width="10" height="14" fill="url(#icBody)" rx="1.5" stroke="#475569" stroke-width="0.8"/><circle cx="95.56" cy="51.76" r="1.2" fill="#64748b"/><text x="96.96" y="56.82" fill="#e2e8f0" font-family="monospace" font-size="4.6" font-weight="bold" text-anchor="middle">A2</text>
+  <rect x="86.96" y="68.58" width="20" height="9" fill="#cbd5e1" rx="0.8"/><rect x="90.96" y="68.58" width="12" height="9" fill="#0f172a"/><text x="96.96" y="75.06" fill="#e2e8f0" font-family="monospace" font-size="5.58" text-anchor="middle">1000</text>
+  <rect x="86.96" y="86.5" width="20" height="9" fill="#cbd5e1" rx="0.8"/><rect x="90.96" y="86.5" width="12" height="9" fill="#b45309"/>
+  <rect x="84.96" y="104.76" width="24" height="9.6" fill="#cbd5e1" rx="0.8"/><rect x="89.76" y="104.76" width="14.4" height="9.6" fill="#0f172a"/>
+  <circle cx="138.56" cy="23.8" r="11.2" fill="#0f172a" stroke="#a1a1aa" stroke-width="2"/>
+  <circle cx="138.56" cy="125.56" r="11.2" fill="#0f172a" stroke="#a1a1aa" stroke-width="2"/>
+  <line x1="143.04" y1="54.26" x2="180" y2="54.26" stroke="#cbd5e1" stroke-width="3"/>
+  <line x1="143.04" y1="70.52" x2="180" y2="70.52" stroke="#cbd5e1" stroke-width="3"/>
+  <line x1="143.04" y1="86.78" x2="180" y2="86.78" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="134.64" y="46.06" width="16.8" height="48.91" fill="#0f172a" rx="1.2" stroke="#e4e4e7" stroke-width="1"/>
+  <g data-pin="IN" class="comp-pad"><circle cx="182" cy="54.26" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="182" cy="54.26" r="2.7" fill="#1e293b"/></g><text x="132.44" y="56.76" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="end">IN</text>
+  <g data-pin="VCC" class="comp-pad"><circle cx="182" cy="70.52" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="182" cy="70.52" r="2.7" fill="#1e293b"/></g><text x="132.44" y="73.02" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="end">VCC</text>
+  <g data-pin="GND" class="comp-pad"><circle cx="182" cy="86.78" r="5.4" fill="url(#goldPad)" stroke="#92400e" stroke-width="1"/><circle cx="182" cy="86.78" r="2.7" fill="#1e293b"/></g><text x="132.44" y="89.28" fill="#ffffff" font-family="monospace" font-size="7" font-weight="bold" text-anchor="end">GND</text>
 </svg>

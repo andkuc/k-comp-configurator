@@ -32,7 +32,7 @@ const VALID_FLOW_DIRS = new Set(['in', 'out', 'bi']);
 const VALID_SEVERITIES = new Set(['critical', 'warning', 'tip']);
 
 const UNSAFE_HTML_RE = /<\s*(?:script|iframe|object|embed|filter)\b|javascript\s*:|\bon[a-z]+\s*=/i;
-const FORBIDDEN_TERM_RE = /\b(?:Arduino|SPI)\b/i;
+const FORBIDDEN_TERM_RE = /\bArduino\b/i;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);

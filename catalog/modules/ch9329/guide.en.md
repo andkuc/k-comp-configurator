@@ -18,7 +18,7 @@ flow:
   - Target Computer
 flowNote: UART frames from the MCU are translated by the CH9329 into standard USB HID mouse and keyboard reports.
 hardwarePitfalls:
-  - warning: The CH9329 must be in Mode 0 (Mouse & Keyboard) at 9600 baud; if altered to 115200 baud or another mode, it will ignore commands.
+  - warning: The CH9329 must be in Mode 0 (Mouse & Keyboard, no jumpers on the MODE/CFG pins) at 9600 baud; if altered to 115200 baud or another mode, it will ignore commands.
   - warning: Cross UART lines between the MCU and the module (MCU RX to CH9329 TX, MCU TX to CH9329 RX) with common 5V/GND.
 ---
 
