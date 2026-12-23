@@ -26,6 +26,7 @@ import {
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
 import type { BoardProfile } from '../../../types';
+import { getMissingCapabilityCopy } from './capability-copy';
 import { evaluateAutoResetSupport, type DeviceViewHostContext } from './shared';
 
 export interface DeviceFlashControlsDeps extends DeviceViewHostContext {
@@ -141,14 +142,15 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     if (badgeEl || infoEl) {
       let badgeCls = 'is-muted';
       let badgeText = t('dev.autoResetBadgeUnavailable');
-      let infoText = t('dev.autoResetInfoNoWebSerial');
+      const missing = getMissingCapabilityCopy();
+      let infoText = t(missing.resetNoSerial);
 
       if (!autoResetCap.supported) {
         badgeCls = 'is-muted';
         badgeText = t('dev.autoResetBadgeUnavailable');
         infoText = autoResetCap.reason === 'unsupported-no-webhid'
-          ? t('dev.autoResetInfoNoWebHid')
-          : t('dev.autoResetInfoNoWebSerial');
+          ? t(missing.resetNoHid)
+          : t(missing.resetNoSerial);
       } else if (resetPreference === 'manual') {
         badgeCls = 'is-muted';
         badgeText = t('dev.autoResetBadgeManual');

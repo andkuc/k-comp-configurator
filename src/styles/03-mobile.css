@@ -430,8 +430,9 @@
     font-size: var(--fs-sm);
   }
 
-  /* Toast sits cleanly right above bottom nav */
+  /* Toast sits cleanly right above bottom nav. `left: 50%` alone would squeeze a long message into half the screen. */
   .status-toast {
+    width: max-content;
     bottom: calc(66px + env(safe-area-inset-bottom, 0px));
     font-size: var(--fs-md);
     padding: 7px 14px;

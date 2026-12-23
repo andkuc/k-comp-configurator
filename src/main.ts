@@ -37,7 +37,7 @@ import {
   captureSnapshot, pushUndoState, performUndo,
   tryLoadFromUrlHash, loadPreset, scheduleAutoSave, tryLoadFromAutoSave, resetToNewDesign
 } from './core/persistence';
-import { populatePresets, updateHistoryButtons } from './ui/project-actions';
+import { announceStartupProject, bindShareLabels, populatePresets, updateHistoryButtons } from './ui/project-actions';
 import {
   applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
 } from './ui/topbar-chrome';
@@ -45,6 +45,7 @@ import { openBlockInfoLazy, openBlocksOverviewLazy, refreshOpenBlockInfoSafe } f
 import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/circuit-bridge';
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
+import { registerWebGlProbe } from './ui/webgl-probe';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
 import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, renderWorkspaceSwitcher } from './workspaces';
 
@@ -171,7 +172,9 @@ async function init(): Promise<void> {
     applyUiScaleToDom();
     syncCompilerProviderFromSettings();
     initTheme();
+    registerWebGlProbe();
     applyI18nToDom();
+    bindShareLabels();
     bindCompactTopbar();
     // Topbar and bottom nav take their final height before the board is fitted into the rest (mobile shell).
     renderWorkspaceSwitcher();
@@ -229,18 +232,13 @@ async function init(): Promise<void> {
     loadLayoutPrefs();
     openDefaultPane();
     state.autoSaveEnabled = detectInitialAutoSaveEnabled();
-    const loadedFromHash = await tryLoadFromUrlHash();
-    const loadedFromAuto = !loadedFromHash ? await tryLoadFromAutoSave() : false;
-    if (!loadedFromHash && !loadedFromAuto) {
+    const shareLink = await tryLoadFromUrlHash();
+    const loadedFromAuto = shareLink !== 'loaded' && await tryLoadFromAutoSave();
+    if (shareLink !== 'loaded' && !loadedFromAuto) {
       if (isMobileShell()) zoomToBoard();
       else applyViewBox();
-    } else if (loadedFromAuto) {
-      showToast(t('toast.restoredAutoSave'), {
-        actionLabel: t('toast.newDesignBtn'),
-        duration: 5000,
-        onAction: () => resetToNewDesign()
-      });
     }
+    announceStartupProject(shareLink, loadedFromAuto);
     state.bootComplete = true;
     updateHistoryButtons();
     syncWorkbenchToggles();

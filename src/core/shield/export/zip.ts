@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Zero-Dependency PKZIP Packager (IEEE CRC-32 + Deflate-Raw / Store) & Complete Shield Manufacturing Bundle
+import { hasCapability } from '../../../services/capabilities';
 import type { BoardProfile, ShieldDocument } from '../../../types';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
 import { runShieldPreflightCheck, type PreflightCoachReport } from '../preflight-coach';
@@ -73,7 +74,7 @@ async function readStreamAll(readable: ReadableStream<Uint8Array>): Promise<Uint
 }
 
 async function tryDeflateRaw(input: Uint8Array): Promise<Uint8Array | null> {
-  if (typeof CompressionStream === 'undefined') return null;
+  if (!hasCapability('compression')) return null;
   try {
     const cs = new CompressionStream('deflate-raw');
     const writer = cs.writable.getWriter();

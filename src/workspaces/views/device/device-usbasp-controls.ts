@@ -17,6 +17,7 @@ import {
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
 import type { BoardProfile } from '../../../types';
+import { getMissingCapabilityCopy } from './capability-copy';
 import type { DeviceViewHostContext } from './shared';
 
 export interface DeviceUsbaspControlsDeps extends DeviceViewHostContext {
@@ -144,7 +145,7 @@ export function createDeviceUsbaspControls(deps: DeviceUsbaspControlsDeps): Devi
       if (hintEl) {
         const note = board.flashProfile?.fuses?.note;
         hintEl.textContent = !webUsbOk
-          ? t('dev.usbaspNoWebUsbHint')
+          ? t(getMissingCapabilityCopy().usbaspNoUsb)
           : (note ? `${note} · ${t('dev.usbaspWinHint')}` : t('dev.usbaspWinHint'));
       }
     }

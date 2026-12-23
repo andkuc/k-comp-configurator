@@ -13,8 +13,7 @@ import {
   performUndo,
   pushUndoState,
   resetToNewDesign,
-  scheduleAutoSave,
-  shareConfigLink
+  scheduleAutoSave
 } from '../core/persistence';
 import { getProjectSlug, isCatalogGroupMode, state } from '../core/state';
 import { closeLanguageMenu, t } from '../i18n/index';
@@ -26,7 +25,7 @@ import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-uti
 import { renderCatalogList, renderCategoryTabs } from './inspector';
 import { isMobileShell } from './layout/viewport';
 import { refreshOpenBlockInfoSafe } from './lazy-modals';
-import { saveProjectFile } from './project-actions';
+import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, syncCarrierToggleUI } from './topbar-chrome';
 import { placementInputFor } from './workbench/placement/input';
@@ -143,7 +142,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', () => { void performUndo(); });
   ($('#btnRedo') as HTMLElement | null)?.addEventListener('click', () => { void performRedo(); });
-  ($('#btnShareLink') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void shareConfigLink(); });
+  ($('#btnShareLink') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void shareProjectLink(); });
   ($('#btnSaveProject') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void saveProjectFile(); });
   ($('#btnLoadProject') as HTMLElement | null)?.addEventListener('click', () => {
     closeProjectMenu();
@@ -169,7 +168,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   ($('#btnProjectCharter') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void deps.openProjectCharterLazy(); });
   ($('#btnPrintTabLab') as HTMLElement | null)?.addEventListener('click', () => deps.openPrintStopSheet());
   ($('#btnPrintTabCharter') as HTMLElement | null)?.addEventListener('click', () => { void deps.openProjectCharterLazy(); });
-  ($('#btnPrintShareLink') as HTMLElement | null)?.addEventListener('click', () => { void shareConfigLink(); });
+  ($('#btnPrintShareLink') as HTMLElement | null)?.addEventListener('click', () => { void shareProjectLink(); });
   ($('#btnDoPrint') as HTMLElement | null)?.addEventListener('click', () => window.print());
   ($('#btnClosePrintModal') as HTMLElement | null)?.addEventListener('click', () => {
     ($('#printModal') as HTMLElement | null)?.classList.add('hidden');

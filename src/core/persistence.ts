@@ -22,9 +22,11 @@ import { isPatternId } from './patterns';
 import { cloneProposal, createEmptyProposal, hasProposalContent, normalizeProposal } from './proposal';
 import {
   PROJECT_SCHEMA_ID,
+  ShareLinkError,
   decodeDocumentFromHashPayload,
   encodeShareDocumentWithShieldGuard,
-  validateProjectDocument
+  validateProjectDocument,
+  type ShareLinkFailure
 } from './document';
 import { appBus, type ToastOptions } from '../store/bus';
 import { nodeGraphStore } from '../store/nodes';
@@ -253,36 +255,33 @@ export function getProjectExportFilename(): string {
   return `${getProjectSlug(`${getActiveBoard().id}-project`)}.kcomp.json`;
 }
 
-export async function shareConfigLink(): Promise<void> {
-  try {
-    const { encoded, strippedShieldRouting } = await encodeShareDocumentWithShieldGuard(serializeProjectDocument());
-    const base = window.location.href.split('#')[0];
-    const fullUrl = `${base}#cfg=${encoded}`;
-    try { window.history.replaceState(null, '', `#cfg=${encoded}`); } catch (_) {}
-    const doneMsg = strippedShieldRouting ? t('shield.shareStrippedRouting') : t('toast.shareCopied');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(fullUrl);
-      notifyToast(doneMsg);
-    } else {
-      window.prompt(t('toast.sharePrompt'), fullUrl);
-    }
-  } catch (err) {
-    console.error(err);
-    notifyToast(t('toast.shareError'));
-  }
+export interface ProjectShareLink {
+  readonly url: string;
+  readonly strippedShieldRouting: boolean;
 }
 
-export async function tryLoadFromUrlHash(): Promise<boolean> {
+/** Builds the `#cfg=` link of the current project and puts it into the address bar. `src/ui/` hands it to the user. */
+export async function buildShareLink(): Promise<ProjectShareLink> {
+  const { encoded, strippedShieldRouting } = await encodeShareDocumentWithShieldGuard(serializeProjectDocument());
+  const base = window.location.href.split('#')[0];
+  try { window.history.replaceState(null, '', `#cfg=${encoded}`); } catch (_) {}
+  return { url: `${base}#cfg=${encoded}`, strippedShieldRouting };
+}
+
+/** `none`: the address has no share link. A failure leaves the project alone; `src/ui/` tells the user why (#93). */
+export type ShareLinkOutcome = 'none' | 'loaded' | ShareLinkFailure;
+
+export async function tryLoadFromUrlHash(): Promise<ShareLinkOutcome> {
   const hash = window.location.hash || '';
-  if (!hash.startsWith('#cfg=')) return false;
+  if (!hash.startsWith('#cfg=')) return 'none';
   try {
     const doc = await decodeDocumentFromHashPayload(hash.slice(5));
     await applyProjectDocument(doc, false);
     notifyToast(t('toast.loadedShare'));
-    return true;
+    return 'loaded';
   } catch (err) {
     console.warn('Invalid #cfg hash ignored:', err);
-    return false;
+    return err instanceof ShareLinkError ? err.reason : 'damaged';
   }
 }
 

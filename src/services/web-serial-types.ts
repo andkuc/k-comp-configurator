@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Minimal Standalone TypeScript Declarations for the Browser Web Serial API (Zero External @types Package)
+import { hasCapability } from './capabilities';
 
 export interface WebSerialPortFilter {
   usbVendorId?: number;
@@ -46,9 +47,7 @@ export interface WebSerialNavigatorApi {
 }
 
 export function getNavigatorSerial(): WebSerialNavigatorApi | null {
-  if (typeof navigator === 'undefined') return null;
-  const nav = navigator as unknown as { serial?: WebSerialNavigatorApi };
-  return nav.serial && typeof nav.serial.requestPort === 'function' ? nav.serial : null;
+  return hasCapability('serial') ? (navigator as unknown as { serial: WebSerialNavigatorApi }).serial : null;
 }
 
 /** Identifies common educational MCU USB-UART bridges & native USB-CDC controllers from USB VID/PID. */

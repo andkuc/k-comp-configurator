@@ -137,6 +137,8 @@ describe('#91 a workspace registers by declaration only (Enclosure, #80)', () =>
       <div id="workspaceBanner" class="hidden"></div>
       <nav id="mobileNav"></nav>`);
     settingsStore.applyPreset('professional', false);
+    // jsdom has no Worker, which the capability service (#93) reports as missing.
+    setCapabilityProbe(() => true);
     initWorkspaceShell();
   });
   afterEach(() => {

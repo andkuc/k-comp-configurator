@@ -1,27 +1,22 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Requirement Check for Workspaces and Sections (#91): one injectable probe, replaced by the capability service in #93
-import { isWebHidAvailable, isWebSerialAvailable, isWebUsbAvailable } from '../services';
+// Requirement Check for Workspaces and Sections (#91): asks the capability service (#93) through one injectable probe
+import { probeCapability } from '../services';
 import type { CapabilityId } from '../types';
 
-/** `undefined` = not probed yet, which counts as available: only a definite "no" disables anything. */
+/** `undefined` = nobody can tell, which counts as available: only a definite "no" disables anything. */
 export type CapabilityProbe = (id: CapabilityId) => boolean | undefined;
 
-const defaultProbe: CapabilityProbe = (id) => {
-  if (id === 'serial') return isWebSerialAvailable();
-  if (id === 'usb') return isWebUsbAvailable();
-  if (id === 'hid') return isWebHidAvailable();
-  return undefined;
-};
+const serviceProbe: CapabilityProbe = (id) => probeCapability(id);
 
-let probe: CapabilityProbe = defaultProbe;
+let probe: CapabilityProbe = serviceProbe;
 
-/** Replaces the probe; `null` restores the default. */
+/** Replaces the probe (tests); `null` restores the capability service. */
 export function setCapabilityProbe(next: CapabilityProbe | null): void {
-  probe = next ?? defaultProbe;
+  probe = next ?? serviceProbe;
 }
 
-/** True when a required capability is definitely missing. Never throws: a failing probe counts as "not probed". */
+/** True when a required capability is definitely missing. Never throws: a failing probe counts as "nobody can tell". */
 export function lacksRequirement(requires: readonly CapabilityId[] | undefined): boolean {
   return (requires ?? []).some((id) => {
     try {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canonical ProjectDocument v1 Schema Validator & Deflate-Raw Base64URL Hash Codec
 import type { PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
+import { hasCapability } from '../services/capabilities';
 import { hasProposalContent, normalizeProposal } from './proposal';
 import { isPatternId } from './patterns';
 import { sanitizeCircuitDocument } from './circuit-summary';
@@ -55,7 +56,7 @@ async function drainReadableBytes(readable: ReadableStream<Uint8Array>): Promise
 }
 
 async function deflateRawBytes(input: Uint8Array): Promise<Uint8Array | null> {
-  if (typeof CompressionStream === 'undefined') return null;
+  if (!hasCapability('compression')) return null;
   try {
     const cs = new CompressionStream('deflate-raw');
     const writer = cs.writable.getWriter();
@@ -69,8 +70,8 @@ async function deflateRawBytes(input: Uint8Array): Promise<Uint8Array | null> {
 }
 
 async function inflateRawBytes(input: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('DecompressionStream is not supported in this browser');
+  if (!hasCapability('decompression')) {
+    throw new ShareLinkError('unsupported', 'DecompressionStream (deflate-raw) is not supported in this browser');
   }
   const ds = new DecompressionStream('deflate-raw');
   const writer = ds.writable.getWriter();
@@ -78,6 +79,19 @@ async function inflateRawBytes(input: Uint8Array): Promise<Uint8Array> {
   const writeP = writer.write(new Uint8Array(input)).then(() => writer.close());
   const [out] = await Promise.all([readP, writeP]);
   return out;
+}
+
+/** Why a `#cfg=` link cannot be opened: the link itself (cut off by a messenger, foreign content) or the browser. */
+export type ShareLinkFailure = 'damaged' | 'unsupported';
+
+export class ShareLinkError extends Error {
+  readonly reason: ShareLinkFailure;
+
+  constructor(reason: ShareLinkFailure, message: string) {
+    super(message);
+    this.name = 'ShareLinkError';
+    this.reason = reason;
+  }
 }
 
 export const SHARE_URL_MAX_PAYLOAD_CHARS = 6144;
@@ -134,7 +148,7 @@ export async function encodeDocumentToHashPayload(doc: ProjectDocument): Promise
   return `j.${encodeBytesBase64Url(utf8)}`;
 }
 
-export async function decodeDocumentFromHashPayload(rawHashPayload: string): Promise<ProjectDocument> {
+async function parseHashPayload(rawHashPayload: string): Promise<ProjectDocument> {
   let jsonStr = '';
   if (rawHashPayload.startsWith('z.')) {
     const compressed = decodeBase64UrlBytes(rawHashPayload.slice(2));
@@ -147,6 +161,16 @@ export async function decodeDocumentFromHashPayload(rawHashPayload: string): Pro
   }
   const parsed = JSON.parse(jsonStr);
   return validateProjectDocument(parsed);
+}
+
+/** Decodes the part after `#cfg=`. Every failure is a `ShareLinkError` with a reason the UI can show (#93). */
+export async function decodeDocumentFromHashPayload(rawHashPayload: string): Promise<ProjectDocument> {
+  try {
+    return await parseHashPayload(rawHashPayload);
+  } catch (err) {
+    if (err instanceof ShareLinkError) throw err;
+    throw new ShareLinkError('damaged', err instanceof Error && err.message ? err.message : 'Undecodable #cfg payload');
+  }
 }
 
 export function sanitizePinAttachment(raw: unknown): PinAttachment | null {

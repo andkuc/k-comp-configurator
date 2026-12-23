@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pluggable DeviceTransport Contract, Exclusive Serial Port State Machine & Non-Blocking Ringbuffers
+import { hasCapability } from './capabilities';
 
 export type FlashProtocolId = 'stk500v1' | 'esptool' | 'none';
 
@@ -282,5 +283,5 @@ export function parseSerialPlotLine(line: string, timestampMs: number = Date.now
 }
 
 export function isWebSerialAvailable(): boolean {
-  return typeof navigator !== 'undefined' && 'serial' in navigator;
+  return hasCapability('serial');
 }

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Minimal Standalone TypeScript Declarations for Browser WebUSB (Zero External @types Package)
+import { hasCapability } from '../capabilities';
 
 export interface WebUsbDeviceFilter {
   vendorId?: number;
@@ -54,13 +55,9 @@ export interface WebUsbNavigatorApi {
 }
 
 export function getNavigatorUsb(): WebUsbNavigatorApi | null {
-  if (typeof navigator === 'undefined') return null;
-  const nav = navigator as unknown as { usb?: WebUsbNavigatorApi };
-  return nav.usb && typeof nav.usb.getDevices === 'function' && typeof nav.usb.requestDevice === 'function'
-    ? nav.usb
-    : null;
+  return hasCapability('usb') ? (navigator as unknown as { usb: WebUsbNavigatorApi }).usb : null;
 }
 
 export function isWebUsbAvailable(): boolean {
-  return getNavigatorUsb() !== null;
+  return hasCapability('usb');
 }

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Minimal Standalone TypeScript Declarations for Browser WebHID (Zero External @types Package)
+import { hasCapability } from '../capabilities';
 
 export interface WebHidDeviceFilter {
   vendorId?: number;
@@ -33,13 +34,9 @@ export interface WebHidNavigatorApi {
 }
 
 export function getNavigatorHid(): WebHidNavigatorApi | null {
-  if (typeof navigator === 'undefined') return null;
-  const nav = navigator as unknown as { hid?: WebHidNavigatorApi };
-  return nav.hid && typeof nav.hid.getDevices === 'function' && typeof nav.hid.requestDevice === 'function'
-    ? nav.hid
-    : null;
+  return hasCapability('hid') ? (navigator as unknown as { hid: WebHidNavigatorApi }).hid : null;
 }
 
 export function isWebHidAvailable(): boolean {
-  return getNavigatorHid() !== null;
+  return hasCapability('hid');
 }

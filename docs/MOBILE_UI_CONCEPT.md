@@ -396,22 +396,22 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
 
 ### 8.6 Degradation
 
-- **A capability service:** `src/services/capabilities.ts` is headless, and `navigator` can be injected for tests.
-  - Probes: `serial`, `serialSignals`, `usb`, `hid`, `saveFilePicker`, `compression`, `decompression`, `wasm`, `worker`, `share`, `wakeLock`, `clipboardWrite`, `visualViewport`.
+- **A capability service** (done in #93): `src/services/capabilities.ts` is headless, and `navigator` can be injected for tests.
+  - Probes: `serial`, `serialSignals`, `usb`, `hid`, `saveFilePicker`, `compression`, `decompression`, `wasm`, `worker`, `share`, `wakeLock`, `clipboardWrite`. Viewport features stay in `src/ui/layout/viewport.ts`.
   - The `webgl2` probe needs a canvas, so it lives in the UI layer and registers its result with the service.
   - The service replaces `isWebSerialAvailable`, `isWebUsbAvailable`, `isWebHidAvailable` and the ad-hoc checks.
-- **Gate by capability, explain by platform:** decisions use capabilities only. A message may name the platform to explain the limit, based on a coarse hint (`navigator.userAgentData?.platform`, otherwise generic text), never to gate a feature. The copy:
+- **Gate by capability, explain by platform:** decisions use capabilities only. A message may name the platform to explain the limit, based on a coarse hint, never to gate a feature. The hint is `navigator.userAgentData?.platform`. Safari does not have it, so the user agent string is the fallback, and `maxTouchPoints` tells an iPad (which claims to be a Mac) from a Mac. The copy:
   - No serial, iOS hint: "Not available on iPhone or iPad (Apple WebKit restriction). Use Demo Stream, or a computer or Android device with Chrome."
   - No serial, Android hint: "Needs Chrome 148 or newer. In-app browsers are not supported; open the page in Chrome."
   - No serial on a desktop: today's text.
   - Android with serial: an "Experimental on Android" badge until the board is verified (M-D9).
-- **Flash info modal:** add an Android row (Web Serial 148+, WebUSB yes, WebHID no, so the reset falls back to DTR or manual).
+- **Flash info modal:** add an Android row (Web Serial 148+, WebUSB yes, WebHID no) and an iPhone / iPad row. Without WebHID, K-Comp V2 needs a manual RESET, because the MCP2221 does not wire DTR/RTS to the reset; boards that reset over DTR/RTS (ESP32-S3) are not affected.
 - **Share links:**
   - If a link cannot be decoded, show a toast with the reason (truncated link, or a browser that is too old) instead of only a `console.warn`.
-  - Share through `navigator.share` when present, otherwise the clipboard.
-- **Saving:** keep picker → download fallback. Add "Download instead" after a cancelled picker on Android if device tests confirm MF-27.
+  - Share through `navigator.share` when it is present and no mouse or pen is attached, otherwise the clipboard. Chrome and Edge on Windows have a share sheet too, and copying has to stay the desktop behaviour (§8.8).
+- **Saving:** keep picker → download fallback. After a cancelled picker, a toast offers "Download instead" where no mouse or pen is attached (#93). It does no harm if the device test (§11, row 10) shows that the picker works.
 - **Wake lock:** hold it while flashing or monitoring; release it on disconnect and on `visibilitychange`.
-- **3D:** if WebGL2 is missing or the context is lost, show the 2D view and a hint.
+- **3D:** if WebGL2 is missing or the context is lost, show the 2D view and a hint. A missing WebGL2 is handled; the lost context is open and noted in #96.
 - **Enclosure:** run single-threaded WASM in a worker, which needs no COOP/COEP.
 
 ### 8.7 Safeguards
@@ -707,6 +707,11 @@ Cross-dependencies:
   - new `capabilities.test.ts` (injected `navigator`) and copy selection;
   - a decode-failure test (truncated payload → reason);
   - a save-fallback test.
+- **Result (2026-12-23):** as planned, with the changes marked in §8.6 (platform hint, share sheet, "Download instead", reset without WebHID). In addition:
+  - Decoding fails as `damaged` or `unsupported`. A `DecompressionStream` without the `deflate-raw` format counts as missing.
+  - There is only one toast element, so at the start the reason and "restored from auto-save" share it, with "New Design" as the action. Below 1024 px a toast may now use its full width.
+  - Checked in Chrome with iOS and Android user agents and without the three USB APIs (360×640, 844×390, 768×1024; EN, DE, SQ). Not checked on real devices: §11, rows 10 and 11.
+  - Known limits: Chrome 138–147 on Android has Web Serial for Bluetooth only, which no probe can tell apart (the flash info says so). Over plain `http://` in a LAN all three APIs are missing on every device; Android then shows the Chrome 148 hint, and only the flash info names the insecure context.
 
 #### `#94` F4 · Device on compact and medium · `P1`
 - **Fixes:** the rest of MF-06, MF-22 (Device), MF-26.
@@ -833,8 +838,8 @@ Rows for "New Findings & Notes":
 | 7 | Android phone (Chrome ≥ 148) + USB-C OTG | K-Comp V2 (MCP2221 `0x04D8:0x00DD`): open the port, monitor, plotter, Build & Flash (STK500, DTR reset via `setSignals`; the WebHID reset is unavailable, so the chain falls back) | Works, or fails with a clear message |
 | 8 | Android (Chrome ≥ 148) | ESP32-S3 DevKitC-1: native USB `0x303A` (re-enumeration), CP2102N `0x10C4:0xEA60`, CH343 `0x1A86:0x55D3` | The port can be selected; log the flashing result |
 | 9 | Android (Chrome) | USBasp via WebUSB (TinyArcBuddy profile) | The device can be selected; log the flashing result |
-| 10 | Android (Chrome) | Save a project (picker: create a new file, cancel); load a project | The file is saved, or a download is offered |
-| 11 | Android + iPhone | Open a share link from a messenger, in the in-app browser and in Chrome/Safari | The project loads, or a clear message appears (after #93) |
+| 10 | Android (Chrome) | Save a project (picker: create a new file, cancel); load a project | The file is saved; after a cancel, "Download instead" is offered (since #93) |
+| 11 | Android + iPhone | Open a share link from a messenger, in the in-app browser and in Chrome/Safari | The project loads, or a toast says why not (since #93) |
 | 12 | Android | A long flashing or monitoring session (after #94) | The screen stays on |
 | 13 | All | Print the lab sheet | Readable output |
 | 14 | Android tablet | Rotate, and resize split screen across 600 and 1024 px | Layout and canvas refit |

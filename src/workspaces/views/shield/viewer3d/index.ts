@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CATALOG } from '../../../../catalog';
 import { getFootprintDef } from '../../../../core/shield';
+import { hasCapability } from '../../../../services';
 import type { ShieldSessionStore } from '../session-store';
 import { disposeObjectTree, disposeSharedDetailResources } from './base-instancing';
 import { buildSyncedModule3D } from './module-meshes';
@@ -29,14 +30,12 @@ export interface Shield3DViewerHandle {
 
 /**
  * Mounts an interactive Three.js WebGL 3D PCB viewer into `container`.
- * Returns `null` if WebGL is unavailable (e.g. headless/jsdom or disabled GPU) so the caller can fall back gracefully.
+ * Returns `null` if WebGL2 is unavailable (e.g. headless/jsdom or disabled GPU) so the caller can fall back gracefully.
  */
 export function createShield3DViewer(container: HTMLElement): Shield3DViewerHandle | null {
+  if (!hasCapability('webgl2')) return null;
   let renderer: THREE.WebGLRenderer;
   try {
-    const probe = document.createElement('canvas');
-    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-    if (!gl) return null;
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   } catch {
     return null;

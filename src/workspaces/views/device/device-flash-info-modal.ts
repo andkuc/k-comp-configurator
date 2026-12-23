@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Browser Flash Compatibility & Diagnostics Info Modal Submodule
 import { escapeHtml } from '../../../core/state';
-import { isWebHidAvailable, isWebSerialAvailable } from '../../../services';
+import { isWebHidAvailable, isWebSerialAvailable, isWebUsbAvailable } from '../../../services';
 import type { DeviceViewHostContext } from './shared';
 
 export interface DeviceFlashInfoModalController {
@@ -34,6 +34,7 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
     const { t: tr } = context;
     const serialNow = isWebSerialAvailable();
     const hidNow = isWebHidAvailable();
+    const usbNow = isWebUsbAvailable();
     const secureNow = typeof window !== 'undefined' && Boolean(window.isSecureContext);
 
     const chip = (ok: boolean, label: string): string =>
@@ -46,6 +47,7 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
           <span class="dev-cap-check-lbl">${escapeHtml(tr('dev.flashInfoDetectLabel'))}</span>
           ${chip(serialNow, `Web Serial: ${serialNow ? tr('dev.flashInfoYes') : tr('dev.flashInfoNo')}`)}
           ${chip(hidNow, `WebHID: ${hidNow ? tr('dev.flashInfoYes') : tr('dev.flashInfoNo')}`)}
+          ${chip(usbNow, `WebUSB: ${usbNow ? tr('dev.flashInfoYes') : tr('dev.flashInfoNo')}`)}
           ${chip(secureNow, `${tr('dev.flashInfoSecureCtx')}: ${secureNow ? tr('dev.flashInfoYes') : tr('dev.flashInfoNo')}`)}
         </div>
 
@@ -67,6 +69,12 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
               <td>${escapeHtml(tr('dev.flashInfoRowChrome'))}</td>
             </tr>
             <tr>
+              <td><strong>Android Chrome</strong></td>
+              <td><span class="dev-compat-ok">✓</span></td>
+              <td><span class="dev-compat-no">✕</span></td>
+              <td>${escapeHtml(tr('dev.flashInfoRowAndroid'))}</td>
+            </tr>
+            <tr>
               <td><strong>Brave / Opera</strong></td>
               <td><span class="dev-compat-ok">✓</span></td>
               <td><span class="dev-compat-warn">~</span></td>
@@ -77,6 +85,12 @@ export function createDeviceFlashInfoModal(deps: DeviceViewHostContext): DeviceF
               <td><span class="dev-compat-no">✕</span></td>
               <td><span class="dev-compat-no">✕</span></td>
               <td>${escapeHtml(tr('dev.flashInfoRowFirefox'))}</td>
+            </tr>
+            <tr>
+              <td><strong>iPhone / iPad</strong></td>
+              <td><span class="dev-compat-no">✕</span></td>
+              <td><span class="dev-compat-no">✕</span></td>
+              <td>${escapeHtml(tr('dev.flashInfoRowIos'))}</td>
             </tr>
           </tbody>
         </table>

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROJECT_SCHEMA_ID } from '../core/document';
 import { appBus } from '../store';
+import en from '../i18n/en';
 import { saveProjectFile } from '../ui/project-actions';
 import { resetArchEnv } from './helpers/test-env';
 
@@ -19,14 +20,19 @@ const readBlob = (blob: Blob): Promise<string> => new Promise((res, rej) => {
 
 describe('Save Project Locally (save dialog with download fallback)', () => {
   let toasts: string[] = [];
+  let actions: Array<(() => void) | undefined> = [];
   let unsub: () => void = () => {};
   let downloads: string[] = [];
 
   beforeEach(() => {
     resetArchEnv('esp32-s3-devkit');
     toasts = [];
+    actions = [];
     downloads = [];
-    unsub = appBus.on('ui:toast', ({ msg }) => toasts.push(msg));
+    unsub = appBus.on('ui:toast', ({ msg, opts }) => {
+      toasts.push(msg);
+      actions.push(opts?.onAction);
+    });
     URL.createObjectURL = vi.fn(() => 'blob:kcomp-test');
     URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
@@ -37,6 +43,7 @@ describe('Save Project Locally (save dialog with download fallback)', () => {
   afterEach(() => {
     unsub();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     delete (window as PickerWindow).showSaveFilePicker;
   });
 
@@ -72,6 +79,22 @@ describe('Save Project Locally (save dialog with download fallback)', () => {
 
     expect(downloads).toEqual([]);
     expect(toasts).toEqual([]);
+  });
+
+  it('offers the download after a cancelled dialog on a device without mouse or pen (#93, MF-27)', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} }));
+    (window as PickerWindow).showSaveFilePicker = vi.fn(async () => {
+      throw new DOMException('The user aborted a request.', 'AbortError');
+    });
+
+    await saveProjectFile();
+
+    expect(downloads).toEqual([]);
+    expect(toasts).toEqual([en.strings['toast.saveCancelled']]);
+    actions[0]!();
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0]).toMatch(/\.kcomp\.json$/);
+    expect(toasts[1]).toBe(`Saved ${downloads[0]}`);
   });
 
   it('falls back to a download when the dialog is blocked (e.g. sandboxed frame)', async () => {

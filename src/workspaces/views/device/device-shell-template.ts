@@ -9,6 +9,7 @@ import {
 } from '../../../services';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
+import { getMissingCapabilityCopy } from './capability-copy';
 import type { DeviceViewMode } from './shared';
 
 export interface DeviceShellTemplateParams {
@@ -30,10 +31,11 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
     `<option value="${b}" ${b === activeBaud ? 'selected' : ''}>${b} baud</option>`
   ).join('');
 
+  const missing = getMissingCapabilityCopy();
   const browserGateHtml = !webSerialOk
     ? `<div class="dev-capability-banner" role="status">
-           <strong>${escapeHtml(t('dev.noWebSerialTitle'))}</strong>
-           <span>${escapeHtml(t('dev.noWebSerialDesc'))}</span>
+           <strong>${escapeHtml(t(missing.serialTitle))}</strong>
+           <span>${escapeHtml(t(missing.serialDesc))}</span>
            <button type="button" class="btn btn-ghost btn-sm dev-cap-info-btn" data-open-flash-info="1">ⓘ ${escapeHtml(t('dev.flashInfoBtnShort'))}</button>
          </div>`
     : '';
