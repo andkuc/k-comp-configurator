@@ -1079,6 +1079,11 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
   font-size: var(--fs-lg);
   line-height: 1.55;
 }
+/* #124: sections keep their height and the body scrolls. A section with overflow: hidden (Pitfalls & Tips) has no
+   automatic minimum height, so the full column squeezed it to its 2 px border. */
+.info-modal-body > * {
+  flex-shrink: 0;
+}
 .info-modal-foot {
   flex-shrink: 0;
 }

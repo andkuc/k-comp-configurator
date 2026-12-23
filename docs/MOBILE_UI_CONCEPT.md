@@ -443,7 +443,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - **Limits of the trial:** Playwright's WebKit is not iOS Safari. It says nothing about safe areas, the virtual keyboard, focus zoom or long-press, so the device checklist (§11) stays necessary either way.
   - **CI (#122, done 2026-12-23):** the existing audit runs on every pull request and before every deployment, as its own job next to `check`, once per theme. It compares with a small checked-in list of known violations (`scripts/mobile-audit/known-violations.json`, selectors only).
     - **Fails on:** a new violation, a listed one that no longer occurs (so the list only shrinks), a page error, a skipped scenario or a missing browser. A scenario that is not in the list has no known violations.
-    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: it has 60 violations where Windows has 64 (one only on Linux, three only on Windows, each in both themes).
+    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: when it was recorded it had 60 violations where Windows had 64 (one only on Linux, three only on Windows, each in both themes). `#124` removed 40 of them.
     - **On failure:** the report and the screenshots are uploaded as an artifact.
 
 ### 8.8 Anti-goals

@@ -22,7 +22,22 @@ import { settingsStore } from '../store';
 import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
+import { cascade, declarations, selectors } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+
+describe('#124 info modal sections in the scrolling body', () => {
+  it('scrolls the body instead of squeezing sections with overflow: hidden (Pitfalls & Tips) to their border', () => {
+    const rules = cascade();
+    const merged = (selector: string): Record<string, string> =>
+      Object.assign({}, ...rules.filter((r) => !r.media.length && selectors(r).includes(selector)).map(declarations));
+    const body = merged('.info-modal-body');
+    expect([body.display, body['flex-direction'], body['overflow-y']]).toEqual(['flex', 'column', 'auto']);
+    expect(merged('.info-modal-body > *')['flex-shrink']).toBe('0');
+    // Nothing gives a section its shrink factor back.
+    const rivals = rules.filter((r) => selectors(r).some((s) => /\.info-(?:section|pitfalls-details|hero-grid)$/.test(s)));
+    for (const r of rivals) expect(Object.keys(declarations(r)), r.selector).not.toEqual(expect.arrayContaining([expect.stringMatching(/^flex(?:-shrink)?$/)]));
+  });
+});
 
 describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));

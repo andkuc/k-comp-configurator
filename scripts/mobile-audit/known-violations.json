@@ -16,58 +16,6 @@
       ]
     },
     {
-      "kind": "clipped",
-      "sel": "#infoModalBody > details.info-section.info-pitfalls-details",
-      "scenarios": [
-        "1024x768-touch/info",
-        "1024x768-touch/info.light",
-        "1024x768/info",
-        "1024x768/info.light",
-        "1440x900/info",
-        "1440x900/info.light",
-        "360x640/info",
-        "360x640/info.light",
-        "390x844/info",
-        "390x844/info.light",
-        "412x915/info",
-        "412x915/info.light",
-        "768x1024/info",
-        "768x1024/info.light",
-        "844x390/info",
-        "844x390/info.light",
-        "960x768/info",
-        "960x768/info.light",
-        "961x768/info",
-        "961x768/info.light"
-      ]
-    },
-    {
-      "kind": "unreachable",
-      "sel": "#infoModalBody > details.info-section.info-pitfalls-details > summary.info-details-summary",
-      "scenarios": [
-        "1024x768-touch/info",
-        "1024x768-touch/info.light",
-        "1024x768/info",
-        "1024x768/info.light",
-        "1440x900/info",
-        "1440x900/info.light",
-        "360x640/info",
-        "360x640/info.light",
-        "390x844/info",
-        "390x844/info.light",
-        "412x915/info",
-        "412x915/info.light",
-        "768x1024/info",
-        "768x1024/info.light",
-        "844x390/info",
-        "844x390/info.light",
-        "960x768/info",
-        "960x768/info.light",
-        "961x768/info",
-        "961x768/info.light"
-      ]
-    },
-    {
       "kind": "overlap",
       "sel": "#btnOledMode <> #hwStageModeSwitch > button.hw-stage-btn:nth-of-type(2)",
       "scenarios": [
