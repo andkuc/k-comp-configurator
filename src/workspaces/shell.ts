@@ -9,16 +9,14 @@ import {
   DEFAULT_WORKSPACE_ID,
   WORKSPACES,
   detectInitialWorkspaceId,
+  getWorkspaceDescriptor,
   getWorkspaceLoader,
   isValidWorkspaceId,
-  registerWorkspaceLoader,
   resetWorkspaceLoaders,
   type WorkspaceDescriptor,
   type WorkspaceId
 } from './registry';
 import type { WorkspaceContext, WorkspaceModule } from './types';
-import { createProgramWorkspaceModule } from './views/program-view';
-import { createDeviceWorkspaceModule } from './views/device-view';
 
 let activeWorkspaceId: WorkspaceId = DEFAULT_WORKSPACE_ID;
 let mountedModule: WorkspaceModule | null = null;
@@ -29,25 +27,32 @@ let lastDeviceConnected = false;
 let settingsUnsub: (() => void) | null = null;
 let localeUnsub: (() => void) | null = null;
 
-const builtinModules = new Map<WorkspaceId, WorkspaceModule>();
-const customModules = new Map<WorkspaceId, WorkspaceModule>();
+const loadedModules = new Map<WorkspaceId, WorkspaceModule>();
 const pendingLoads = new Map<WorkspaceId, Promise<WorkspaceModule | null>>();
 
-function ensureBuiltinLazyLoaders(): void {
-  if (!getWorkspaceLoader('shield')) {
-    registerWorkspaceLoader('shield', () =>
-      import('./views/shield/index').then((m) => m.createShieldWorkspaceModule())
-    );
+/** The module, or a promise while a lazy one loads (null when that fails), or null for a workspace without a loader. */
+function resolveWorkspaceModule(wsId: WorkspaceId): WorkspaceModule | Promise<WorkspaceModule | null> | null {
+  const known = loadedModules.get(wsId) ?? pendingLoads.get(wsId);
+  if (known) return known;
+  const result = getWorkspaceLoader(wsId)?.();
+  if (!result) return null;
+  if (!(result instanceof Promise)) {
+    loadedModules.set(wsId, result);
+    return result;
   }
-}
-
-function getOrCreateBuiltinModule(wsId: WorkspaceId): WorkspaceModule | null {
-  if (wsId === 'hardware' || wsId === 'shield') return null;
-  const existing = builtinModules.get(wsId);
-  if (existing) return existing;
-  const mod: WorkspaceModule = wsId === 'program' ? createProgramWorkspaceModule() : createDeviceWorkspaceModule();
-  builtinModules.set(wsId, mod);
-  return mod;
+  const pending = result
+    .then((mod) => {
+      loadedModules.set(wsId, mod);
+      pendingLoads.delete(wsId);
+      return mod;
+    })
+    .catch((err: unknown) => {
+      pendingLoads.delete(wsId);
+      console.warn(`Failed to lazy-load workspace "${wsId}":`, err);
+      return null;
+    });
+  pendingLoads.set(wsId, pending);
+  return pending;
 }
 
 function createWorkspaceContext(derivedOverride?: DerivedWorkspace): WorkspaceContext {
@@ -84,17 +89,9 @@ function ensureNodeChangeListener(): void {
   }
   if (!settingsUnsub) {
     settingsUnsub = settingsStore.subscribe(() => {
-      const feats = settingsStore.get().features;
-      if (activeWorkspaceId === 'device' && !feats.deviceWorkspace) {
-        setActiveWorkspace('hardware');
-        return;
-      }
-      if (activeWorkspaceId === 'shield' && !feats.shieldWorkspace) {
-        setActiveWorkspace('hardware');
-        return;
-      }
-      if (activeWorkspaceId === 'program' && !feats.previewWorkspaces) {
-        setActiveWorkspace('hardware');
+      const featureKey = getWorkspaceDescriptor(activeWorkspaceId)?.featureKey;
+      if (featureKey && !settingsStore.getFeature(featureKey)) {
+        setActiveWorkspace(DEFAULT_WORKSPACE_ID);
         return;
       }
       renderWorkspaceSwitcher();
@@ -128,21 +125,17 @@ function unmountCurrentModule(): void {
 }
 
 export function registerWorkspaceModule(mod: WorkspaceModule): void {
-  customModules.set(mod.id, mod);
+  loadedModules.set(mod.id, mod);
 }
 
 export function getActiveWorkspace(): WorkspaceId {
   return activeWorkspaceId;
 }
 
+/** Workspaces whose feature is on, plus the active one (e.g. opened through `?ws=` while its feature is off). */
 function getVisibleWorkspaces(): WorkspaceDescriptor[] {
   const feats = settingsStore.get().features;
-  return WORKSPACES.filter((w) => {
-    if (w.id === 'hardware') return true;
-    if (w.id === 'device') return feats.deviceWorkspace || activeWorkspaceId === 'device';
-    if (w.id === 'shield') return feats.shieldWorkspace || activeWorkspaceId === 'shield';
-    return feats.previewWorkspaces || activeWorkspaceId === w.id;
-  });
+  return WORKSPACES.filter((w) => !w.featureKey || feats[w.featureKey] || w.id === activeWorkspaceId);
 }
 
 // #81 interim (≤ 960 px, where the tablist is hidden): a "Workspaces" group in the ⋯ popover. #91 replaces it.
@@ -174,18 +167,17 @@ export function renderWorkspaceSwitcher(): void {
   if (!slot) return;
   slot.classList.toggle('hidden', visibleWorkspaces.length <= 1);
   slot.dataset.tabCount = String(visibleWorkspaces.length);
-  const devLive = deviceSession.isConnected();
   slot.innerHTML = visibleWorkspaces.map((w) => {
     const isActive = w.id === activeWorkspaceId;
-    const isLiveDev = w.id === 'device' && devLive;
-    const tagHtml = isLiveDev
+    const isLive = w.isLive?.() ?? false;
+    const tagHtml = isLive
       ? `<span class="ws-live-dot" aria-hidden="true"></span>`
       : (w.status === 'preview' && w.targetVersion
           ? `<span class="ws-ver-dot" aria-hidden="true"></span>`
           : '');
     return `
       <button type="button"
-              class="ws-tab-btn ${isActive ? 'active' : ''} ${w.status === 'preview' ? 'is-preview' : ''} ${isLiveDev ? 'is-live' : ''}"
+              class="ws-tab-btn ${isActive ? 'active' : ''} ${w.status === 'preview' ? 'is-preview' : ''} ${isLive ? 'is-live' : ''}"
               data-ws-id="${w.id}"
               role="tab"
               aria-selected="${String(isActive)}"
@@ -235,16 +227,12 @@ export function renderActiveWorkspaceStage(derived?: DerivedWorkspace): void {
     return;
   }
 
-  ensureBuiltinLazyLoaders();
-  const mod = customModules.get(activeWorkspaceId) || getOrCreateBuiltinModule(activeWorkspaceId);
-  if (mod) {
-    mountResolvedModule(stage, mod, derived);
-    return;
-  }
-  const loader = getWorkspaceLoader(activeWorkspaceId);
-  if (loader) {
+  const mod = resolveWorkspaceModule(activeWorkspaceId);
+  if (mod instanceof Promise) {
     stage.innerHTML = `<div class="ws-stage-card"><p class="shield-loading-msg">${escapeHtml(t('shield.loading'))}</p></div>`;
     void activateWorkspace(activeWorkspaceId);
+  } else if (mod) {
+    mountResolvedModule(stage, mod, derived);
   }
 }
 
@@ -258,33 +246,13 @@ export function setActiveWorkspace(nextId: string): WorkspaceId {
 }
 
 export async function activateWorkspace(nextId: string): Promise<WorkspaceId> {
-  ensureBuiltinLazyLoaders();
   const resolved: WorkspaceId = isValidWorkspaceId(nextId) ? nextId : DEFAULT_WORKSPACE_ID;
   activeWorkspaceId = resolved;
   uiSessionStore.patch({ activeWorkspace: resolved });
   renderWorkspaceSwitcher();
 
-  if (resolved !== 'hardware' && !customModules.has(resolved)) {
-    const loader = getWorkspaceLoader(resolved);
-    if (loader) {
-      let loadPromise = pendingLoads.get(resolved);
-      if (!loadPromise) {
-        loadPromise = loader()
-          .then((mod) => {
-            customModules.set(resolved, mod);
-            pendingLoads.delete(resolved);
-            return mod;
-          })
-          .catch((err: unknown) => {
-            pendingLoads.delete(resolved);
-            console.warn(`Failed to lazy-load workspace "${resolved}":`, err);
-            return null;
-          });
-        pendingLoads.set(resolved, loadPromise);
-      }
-      await loadPromise;
-    }
-  }
+  const mod = resolveWorkspaceModule(resolved);
+  if (mod instanceof Promise) await mod;
 
   if (activeWorkspaceId === resolved) {
     renderActiveWorkspaceStage();
@@ -320,8 +288,7 @@ export function resetWorkspaceShell(): void {
     localeUnsub = null;
   }
   lastDeviceConnected = false;
-  builtinModules.clear();
-  customModules.clear();
+  loadedModules.clear();
   pendingLoads.clear();
   resetWorkspaceLoaders();
   activeWorkspaceId = DEFAULT_WORKSPACE_ID;

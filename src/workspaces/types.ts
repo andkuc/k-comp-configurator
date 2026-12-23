@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Strict Top-Level Workspace Module Lifecycle Contracts (Hardware | Program | Device | Shield PCB)
 import type { DerivedWorkspace } from '../store/bus';
+import type { FeatureKey } from '../store/settings-types';
 
 export type WorkspaceId = 'hardware' | 'program' | 'device' | 'shield';
 
+/** Everything the shell knows about a workspace: a new one is one row in `WORKSPACES`, without shell changes (#54 C3). */
 export interface WorkspaceDescriptor {
   id: WorkspaceId;
   icon: string;
@@ -12,6 +14,12 @@ export interface WorkspaceDescriptor {
   titleKey: string;
   status: 'active' | 'preview';
   targetVersion?: string;
+  /** Feature flag that shows the workspace; without one it is always available. */
+  featureKey?: FeatureKey;
+  /** Creates the view module, once per session. Hardware has none: its view is the static `#workspace`. */
+  load?: WorkspaceLoader;
+  /** Live connection dot on the workspace tab. */
+  isLive?: () => boolean;
 }
 
 export interface WorkspaceContext {
@@ -31,4 +39,5 @@ export interface WorkspaceModule {
   onLocaleChange?(): void;
 }
 
-export type WorkspaceLoader = () => Promise<WorkspaceModule>;
+/** Returns the module right away (part of the main bundle) or a promise (lazy chunk behind a dynamic `import()`). */
+export type WorkspaceLoader = () => WorkspaceModule | Promise<WorkspaceModule>;

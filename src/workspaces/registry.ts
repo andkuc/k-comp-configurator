@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Top-Level Workspace Registry & Lazy Loader Table (Hardware | Program | Device | Shield PCB)
+// Top-Level Workspace Registry: Self-Contained Descriptors & Loader Overrides (Hardware | Program | Device | Shield PCB)
+import { deviceSession } from '../services';
 import type { WorkspaceDescriptor, WorkspaceId, WorkspaceLoader } from './types';
+import { createDeviceWorkspaceModule } from './views/device-view';
+import { createProgramWorkspaceModule } from './views/program-view';
 
 export type { WorkspaceDescriptor, WorkspaceId, WorkspaceLoader };
 
@@ -21,36 +24,48 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     labelKey: 'ws.program',
     titleKey: 'ws.programTitle',
     status: 'preview',
-    targetVersion: 'v0.6'
+    targetVersion: 'v0.6',
+    featureKey: 'previewWorkspaces',
+    load: () => createProgramWorkspaceModule()
   },
   {
     id: 'device',
     icon: '⚡',
     labelKey: 'ws.device',
     titleKey: 'ws.deviceTitle',
-    status: 'active'
+    status: 'active',
+    featureKey: 'deviceWorkspace',
+    load: () => createDeviceWorkspaceModule(),
+    isLive: () => deviceSession.isConnected()
   },
   {
     id: 'shield',
     icon: '⬡',
     labelKey: 'ws.shield',
     titleKey: 'ws.shieldTitle',
-    status: 'active'
+    status: 'active',
+    featureKey: 'shieldWorkspace',
+    load: () => import('./views/shield/index').then((m) => m.createShieldWorkspaceModule())
   }
 ];
 
-const lazyLoaders = new Map<WorkspaceId, WorkspaceLoader>();
+const loaderOverrides = new Map<WorkspaceId, WorkspaceLoader>();
 
+export function getWorkspaceDescriptor(id: WorkspaceId): WorkspaceDescriptor | undefined {
+  return WORKSPACES.find((w) => w.id === id);
+}
+
+/** Replaces the descriptor's `load()` until `resetWorkspaceLoaders()`. */
 export function registerWorkspaceLoader(id: WorkspaceId, loader: WorkspaceLoader): void {
-  lazyLoaders.set(id, loader);
+  loaderOverrides.set(id, loader);
 }
 
 export function getWorkspaceLoader(id: WorkspaceId): WorkspaceLoader | undefined {
-  return lazyLoaders.get(id);
+  return loaderOverrides.get(id) ?? getWorkspaceDescriptor(id)?.load;
 }
 
 export function resetWorkspaceLoaders(): void {
-  lazyLoaders.clear();
+  loaderOverrides.clear();
 }
 
 export function isValidWorkspaceId(id: string | null | undefined): id is WorkspaceId {
