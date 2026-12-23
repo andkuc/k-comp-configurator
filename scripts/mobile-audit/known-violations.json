@@ -1,0 +1,121 @@
+{
+  "schema": "kcomp-mobile-audit-known/1",
+  "platform": "linux",
+  "browser": "Chrome/159.0.8154.112",
+  "violations": [
+    {
+      "kind": "cut-off",
+      "sel": "#shortcutsPopover",
+      "scenarios": [
+        "1024x768-touch/help",
+        "1024x768-touch/help.light",
+        "1024x768/help",
+        "1024x768/help.light",
+        "961x768/help",
+        "961x768/help.light"
+      ]
+    },
+    {
+      "kind": "clipped",
+      "sel": "#infoModalBody > details.info-section.info-pitfalls-details",
+      "scenarios": [
+        "1024x768-touch/info",
+        "1024x768-touch/info.light",
+        "1024x768/info",
+        "1024x768/info.light",
+        "1440x900/info",
+        "1440x900/info.light",
+        "360x640/info",
+        "360x640/info.light",
+        "390x844/info",
+        "390x844/info.light",
+        "412x915/info",
+        "412x915/info.light",
+        "768x1024/info",
+        "768x1024/info.light",
+        "844x390/info",
+        "844x390/info.light",
+        "960x768/info",
+        "960x768/info.light",
+        "961x768/info",
+        "961x768/info.light"
+      ]
+    },
+    {
+      "kind": "unreachable",
+      "sel": "#infoModalBody > details.info-section.info-pitfalls-details > summary.info-details-summary",
+      "scenarios": [
+        "1024x768-touch/info",
+        "1024x768-touch/info.light",
+        "1024x768/info",
+        "1024x768/info.light",
+        "1440x900/info",
+        "1440x900/info.light",
+        "360x640/info",
+        "360x640/info.light",
+        "390x844/info",
+        "390x844/info.light",
+        "412x915/info",
+        "412x915/info.light",
+        "768x1024/info",
+        "768x1024/info.light",
+        "844x390/info",
+        "844x390/info.light",
+        "960x768/info",
+        "960x768/info.light",
+        "961x768/info",
+        "961x768/info.light"
+      ]
+    },
+    {
+      "kind": "overlap",
+      "sel": "#btnOledMode <> #hwStageModeSwitch > button.hw-stage-btn:nth-of-type(2)",
+      "scenarios": [
+        "1024x768-touch/hardware",
+        "1024x768-touch/hardware.light",
+        "1024x768/hardware",
+        "1024x768/hardware.light"
+      ]
+    },
+    {
+      "kind": "overlap",
+      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(1) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > input.shield-cli-input",
+      "scenarios": [
+        "1440x900/shield",
+        "1440x900/shield.light"
+      ]
+    },
+    {
+      "kind": "overlap",
+      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(2) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > input.shield-cli-input",
+      "scenarios": [
+        "1440x900/shield",
+        "1440x900/shield.light"
+      ]
+    },
+    {
+      "kind": "overlap",
+      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(7) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > button.btn.btn-xs:nth-of-type(1)",
+      "scenarios": [
+        "1440x900/shield",
+        "1440x900/shield.light"
+      ]
+    },
+    {
+      "kind": "overlap",
+      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(8) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > button.btn.btn-xs:nth-of-type(1)",
+      "scenarios": [
+        "1440x900/shield",
+        "1440x900/shield.light"
+      ]
+    },
+    {
+      "kind": "overlap",
+      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(9) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > button.btn.btn-xs:nth-of-type(2)",
+      "scenarios": [
+        "1440x900/shield",
+        "1440x900/shield.light"
+      ]
+    }
+  ]
+}

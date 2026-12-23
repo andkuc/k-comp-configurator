@@ -209,6 +209,7 @@ export function summarize(scenarios) {
   for (const s of scenarios) for (const v of s.violations) byKind[v.kind] = (byKind[v.kind] || 0) + 1;
   return {
     scenarios: scenarios.length,
+    skipped: scenarios.filter((s) => s.skipped).length,
     failing: scenarios.filter((s) => s.violations.length).length,
     violations: scenarios.reduce((n, s) => n + s.violations.length, 0),
     byKind
@@ -245,15 +246,16 @@ function flatMetrics(s) {
 
 /**
  * Compares a run with a baseline report: new violations (regressions), resolved ones (fixed),
- * changed counts / element sizes / screenshots, and scenarios only one side has.
+ * changed counts / element sizes / screenshots, and scenarios only one side has. A scenario the baseline lacks counts as
+ * having no known violations, and a skipped scenario (nothing measured) never counts as fixed.
  */
 export function diffReports(base, cur, T = THRESHOLDS) {
   const baseById = new Map(base.scenarios.map((s) => [s.id, s]));
   const curIds = new Set(cur.scenarios.map((s) => s.id));
   const diff = { regressions: [], fixed: [], changed: [], unmatched: [], removed: [] };
   for (const s of cur.scenarios) {
-    const b = baseById.get(s.id);
-    if (!b) { diff.unmatched.push(s.id); continue; }
+    const b = baseById.get(s.id) || { violations: [] };
+    if (!baseById.has(s.id)) diff.unmatched.push(s.id);
     const before = tally(b.violations);
     const after = tally(s.violations);
     const seen = new Map();
@@ -263,7 +265,7 @@ export function diffReports(base, cur, T = THRESHOLDS) {
       if (seen.get(k) > (before.get(k) || 0)) diff.regressions.push({ id: s.id, ...v });
     }
     const gone = new Map();
-    for (const v of b.violations) {
+    for (const v of s.skipped ? [] : b.violations) {
       const k = violationKey(v);
       gone.set(k, (gone.get(k) || 0) + 1);
       if (gone.get(k) > (after.get(k) || 0)) diff.fixed.push({ id: s.id, ...v });
@@ -286,10 +288,14 @@ export function diffReports(base, cur, T = THRESHOLDS) {
   return diff;
 }
 
-/** `--strict`: any violation fails; with a baseline only regressions fail. */
-export function auditExitCode(report, { strict = false, diff = null } = {}) {
+/**
+ * `--strict`: any violation fails; with a baseline only regressions fail. With the list of known violations
+ * (`known`, #122) a fixed entry fails too until it is removed. A skipped scenario always fails.
+ */
+export function auditExitCode(report, { strict = false, diff = null, known = false } = {}) {
   if (!strict) return 0;
-  if (diff) return diff.regressions.length ? 1 : 0;
+  if (report.summary.skipped) return 1;
+  if (diff) return diff.regressions.length || (known && diff.fixed.length) ? 1 : 0;
   return report.summary.violations ? 1 : 0;
 }
 
@@ -313,30 +319,34 @@ export function formatScenarioLine(s) {
 }
 
 export function formatSummary(summary) {
-  const { scenarios, failing, violations, byKind } = summary;
+  const { scenarios, skipped, failing, violations, byKind } = summary;
   const kinds = VIOLATION_KINDS.filter((k) => byKind[k]).map((k) => `${k} ${byKind[k]}`).join(', ');
-  return `${scenarios} scenario(s), ${failing} with violations, ${violations} violation(s)${kinds ? `: ${kinds}` : ''}`;
+  return `${scenarios} scenario(s), ${skipped ? `${skipped} skipped, ` : ''}${failing} with violations, ${violations} violation(s)${kinds ? `: ${kinds}` : ''}`;
 }
 
 export function formatReport(report) {
   return [...report.scenarios.map(formatScenarioLine), '', formatSummary(report.summary)].join('\n');
 }
 
-export function formatDiff(diff, limit = 40) {
+/** `knownFile`: the baseline was the list of known violations, so fixed entries have to leave that file (all are named). */
+export function formatDiff(diff, { knownFile = null, limit = knownFile ? Infinity : 40 } = {}) {
   const list = (title, items) => {
     if (!items.length) return [`${title}: none`];
     const shown = items.slice(0, limit).map((v) => `  ${v.id}  ${v.kind}  ${describeViolation(v)}`);
     if (items.length > limit) shown.push(`  … ${items.length - limit} more (see report.json)`);
     return [`${title} (${items.length}):`, ...shown];
   };
-  const lines = [...list('Regressions', diff.regressions), ...list('Fixed', diff.fixed)];
+  const lines = [
+    ...list('Regressions', diff.regressions),
+    ...list(knownFile && diff.fixed.length ? `Fixed, remove from ${knownFile}` : 'Fixed', diff.fixed)
+  ];
   const shots = diff.changed.filter((c) => c.metric === 'screenshot').map((c) => c.id);
   const metrics = diff.changed.filter((c) => c.metric !== 'screenshot');
   if (metrics.length) {
     lines.push(`Changed metrics (${metrics.length}):`, ...metrics.slice(0, limit).map((c) => `  ${c.id}  ${c.metric}: ${c.from} → ${c.to}`));
   }
   if (shots.length) lines.push(`Changed screenshots (${shots.length}): ${shots.join(', ')}`);
-  if (diff.unmatched.length) lines.push(`Not in baseline: ${diff.unmatched.join(', ')}`);
+  if (diff.unmatched.length) lines.push(`Not in baseline (no known violations): ${diff.unmatched.join(', ')}`);
   return lines.join('\n');
 }
 

@@ -44,3 +44,39 @@ jobs:
 
       - name: Architecture, all test suites & production build (npm run check)
         run: npm run check
+
+  mobile-audit:
+    name: Mobile audit (${{ matrix.theme }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [dark, light]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Uses the preinstalled Chrome. Fails on violations missing from the list, on listed ones that no longer occur,
+      # on skipped scenarios and without a browser. The step limit is below the job limit so the upload still runs.
+      - name: Mobile viewport audit against the known violations (#122)
+        timeout-minutes: 12
+        run: npm run audit:mobile -- --strict --theme=${{ matrix.theme }} --baseline=scripts/mobile-audit/known-violations.json
+
+      - name: Upload report and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-audit-${{ matrix.theme }}
+          path: mobile-audit-report/
+          if-no-files-found: ignore
+          retention-days: 14

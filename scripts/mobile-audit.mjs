@@ -9,11 +9,14 @@ import { pathToFileURL } from 'node:url';
 import { CdpPage, findChrome, launchChrome, resolveApp } from './mobile-audit/browser.mjs';
 import { prepareGroup, runScenario } from './mobile-audit/driver.mjs';
 import { THRESHOLDS, auditExitCode, diffReports, formatDiff, formatScenarioLine, formatSummary, summarize } from './mobile-audit/evaluate.mjs';
+import { isKnownList, knownAsBaseline, knownFromReport, validateKnownList } from './mobile-audit/known.mjs';
 import { LANGS, THEMES, buildScenarioGroups } from './mobile-audit/scenarios.mjs';
 
 export const REPORT_SCHEMA = 'kcomp-mobile-audit/1';
 export const DEFAULT_OUT_DIR = 'mobile-audit-report';
 export const DEFAULT_PRESET = 'driver_license';
+/** Checked-in list of known violations, recorded on Linux like the CI job that uses it (#122). */
+export const KNOWN_FILE = 'scripts/mobile-audit/known-violations.json';
 
 const USAGE = `Usage: npm run audit:mobile -- [options]
 
@@ -21,10 +24,15 @@ Runs the mobile viewport matrix (docs/MOBILE_UI_CONCEPT.md §1) in a local Chrom
 <out>/report.json plus one screenshot per scenario. Scenario ids look like 360x640/board or 844x390/menu.de.
 
   --only=<regex>        Only scenarios whose id matches, e.g. --only="menu|topbar" or --only=^390x844/
-  --strict              Exit 1 on any violation (with --baseline: only on regressions)
+  --strict              Exit 1 on any violation (with --baseline: only on regressions) or skipped scenario
   --baseline=<file>     Compare with an earlier report (regressions, fixes, changed sizes and screenshots).
                         Every run overwrites <out>/report.json: copy the baseline first, e.g. to
                         ${DEFAULT_OUT_DIR}/baseline.json
+                        Also takes the list of known violations, as in CI: ${KNOWN_FILE}
+                        With --strict, a listed violation that no longer occurs fails too (remove it)
+  --write-known=<file>  Write the violations of this run as such a list; entries of scenarios outside this run
+                        stay. The checked-in list has to come from Linux (fonts move single violations)
+  --from-report=<file>  Compare or write an existing report.json (e.g. from the CI artifact) without a browser run
   --out=<dir>           Output folder (default: ${DEFAULT_OUT_DIR}/, git-ignored)
   --url=<url>           Audit a running server instead of reusing :5173 or starting Vite
   --chrome=<path>       Browser executable (default: CHROME_PATH, then Chrome, then Edge)
@@ -44,7 +52,7 @@ function listValue(raw, allowed, flag) {
 
 export function parseAuditArgs(argv) {
   const opts = {
-    only: null, strict: false, baseline: null, out: DEFAULT_OUT_DIR, url: null, chrome: null,
+    only: null, strict: false, baseline: null, writeKnown: null, fromReport: null, out: DEFAULT_OUT_DIR, url: null, chrome: null,
     langs: ['en'], themes: ['dark'], preset: DEFAULT_PRESET, screenshots: true, list: false, help: false
   };
   for (const arg of argv) {
@@ -55,6 +63,8 @@ export function parseAuditArgs(argv) {
     else if (arg === '--no-screenshots') opts.screenshots = false;
     else if (arg.startsWith('--only=')) opts.only = new RegExp(value);
     else if (arg.startsWith('--baseline=')) opts.baseline = value;
+    else if (arg.startsWith('--write-known=')) opts.writeKnown = value;
+    else if (arg.startsWith('--from-report=')) opts.fromReport = value;
     else if (arg.startsWith('--out=')) opts.out = value;
     else if (arg.startsWith('--url=')) opts.url = value;
     else if (arg.startsWith('--chrome=')) opts.chrome = value;
@@ -134,14 +144,46 @@ async function runAudit(opts, groups, { root, log }) {
   }
 }
 
+const allScenarioIds = () => buildScenarioGroups({ langs: LANGS, themes: THEMES }).flatMap((g) => g.scenarios.map((s) => s.id));
+
+function readReport(file) {
+  const report = JSON.parse(readFileSync(file, 'utf-8'));
+  if (report.schema !== REPORT_SCHEMA) throw new Error(`${file} is no ${REPORT_SCHEMA} report`);
+  return { ...report, summary: summarize(report.scenarios) };
+}
+
+/** Reads a list of known violations; throws when it is broken or names scenarios that do not exist. */
+export function readKnownList(file) {
+  const list = JSON.parse(readFileSync(file, 'utf-8'));
+  const problems = validateKnownList(list, allScenarioIds());
+  if (problems.length) throw new Error(`${file}:\n  ${problems.join('\n  ')}`);
+  return list;
+}
+
+function writeKnownList(file, report) {
+  const list = knownFromReport(report, existsSync(file) ? readKnownList(file) : null);
+  writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`, 'utf-8');
+  console.log(`Known violations: ${file} (${list.violations.length} entries)`);
+}
+
+/** `--baseline`: an earlier report or the list of known violations, told apart by their schema. */
+function readBaseline(opts, root, reportFile) {
+  const file = resolve(root, opts.baseline);
+  if (file === reportFile && !opts.fromReport) {
+    throw new Error(`--baseline=${opts.baseline} would be overwritten by this run; copy it first (e.g. to ${DEFAULT_OUT_DIR}/baseline.json)`);
+  }
+  if (!existsSync(file)) throw new Error(`--baseline=${opts.baseline} not found`);
+  return isKnownList(JSON.parse(readFileSync(file, 'utf-8'))) ? readKnownList(file) : readReport(file);
+}
+
 async function main() {
   const root = process.cwd();
+  const fail = (err) => { console.error(`[audit:mobile] ${err.message}`); process.exit(2); };
   let opts;
   try {
     opts = parseAuditArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(`[audit:mobile] ${err.message}`);
-    process.exit(2);
+    fail(err);
   }
   if (opts.help) { console.log(USAGE); return; }
   const groups = buildScenarioGroups({ langs: opts.langs, themes: opts.themes, only: opts.only });
@@ -149,36 +191,38 @@ async function main() {
   if (opts.list) { for (const g of groups) for (const s of g.scenarios) console.log(s.id); return; }
   if (!count) { console.error('[audit:mobile] --only matches no scenario (see --list)'); process.exit(2); }
 
-  let baseline = null;
-  if (opts.baseline) {
-    const file = resolve(root, opts.baseline);
-    if (file === join(resolve(root, opts.out), 'report.json')) {
-      console.error(`[audit:mobile] --baseline=${opts.baseline} would be overwritten by this run; copy it first (e.g. to ${DEFAULT_OUT_DIR}/baseline.json)`);
-      process.exit(2);
-    }
-    if (!existsSync(file)) { console.error(`[audit:mobile] --baseline=${opts.baseline} not found`); process.exit(2); }
-    baseline = JSON.parse(readFileSync(file, 'utf-8'));
-    if (baseline.schema !== REPORT_SCHEMA) { console.error(`[audit:mobile] ${opts.baseline} is no ${REPORT_SCHEMA} report`); process.exit(2); }
-  }
-
+  const reportFile = join(resolve(root, opts.out), 'report.json');
   const log = (line) => console.log(line);
-  log(`[audit:mobile] ${count} scenario(s) in ${groups.length} page load(s)`);
+  let baseline = null;
   let report;
   try {
-    report = await runAudit(opts, groups, { root, log });
+    if (opts.baseline) baseline = readBaseline(opts, root, reportFile);
+    if (opts.fromReport) {
+      report = readReport(resolve(root, opts.fromReport));
+    } else {
+      log(`[audit:mobile] ${count} scenario(s) in ${groups.length} page load(s)`);
+      report = await runAudit(opts, groups, { root, log });
+    }
   } catch (err) {
-    console.error(`[audit:mobile] ${err.message}`);
-    process.exit(2);
+    fail(err);
   }
-  const diff = baseline ? diffReports(baseline, report) : null;
-  if (diff) report.baseline = { file: opts.baseline, createdAt: baseline.createdAt, regressions: diff.regressions.length, fixed: diff.fixed.length };
-  const reportFile = join(resolve(root, opts.out), 'report.json');
-  writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`, 'utf-8');
+  const known = Boolean(baseline) && isKnownList(baseline);
+  const diff = baseline ? diffReports(known ? knownAsBaseline(baseline, report) : baseline, report) : null;
+  if (diff && !opts.fromReport) report.baseline = { file: opts.baseline, createdAt: baseline.createdAt ?? null, regressions: diff.regressions.length, fixed: diff.fixed.length };
+  if (!opts.fromReport) writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`, 'utf-8');
 
   console.log(`\n${formatSummary(report.summary)}`);
-  if (diff) console.log(`\nCompared with ${opts.baseline}:\n${formatDiff(diff)}`);
-  console.log(`\nReport: ${reportFile}`);
-  process.exitCode = auditExitCode(report, { strict: opts.strict, diff });
+  if (diff) console.log(`\nCompared with ${opts.baseline}:\n${formatDiff(diff, { knownFile: known ? opts.baseline : null })}`);
+  console.log(`\nReport: ${opts.fromReport || reportFile}`);
+  process.exitCode = auditExitCode(report, { strict: opts.strict, diff, known });
+  if (opts.writeKnown) {
+    try {
+      writeKnownList(resolve(root, opts.writeKnown), report);
+    } catch (err) {
+      console.error(`[audit:mobile] --write-known: ${err.message}`);
+      process.exitCode ||= 2;
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

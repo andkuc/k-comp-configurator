@@ -436,12 +436,15 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - writes screenshots to a gitignored folder plus a JSON report;
   - supports `--strict`.
 
-  It covers Chromium only and is local and manual until #122 moves it into CI.
+  It covers Chromium only. Since #122 it also runs in CI (see M-D7 below).
 - **M-D7 (decided, revisited 2026-12-23 after #91):** the CDP audit stays the only browser tooling, and Playwright is not added.
   - **Why:** iPhones and iPads hardly occur in class (mostly laptops, some Android), so iOS may stay a known gap (§11).
   - **Trial, outside the repo:** the same scenarios, probe and rules ran on Playwright's WebKit 27.2 on Windows (EN, dark, the six touch sizes, 73 scenarios). There were no page errors and no violation that Chrome does not have. One extra "unreachable" report was a button whose edge was 1 px below the nav; it is reachable after scrolling. The screenshots showed one weakness the rules do not cover: buttons without a color variant (#123).
   - **Limits of the trial:** Playwright's WebKit is not iOS Safari. It says nothing about safe areas, the virtual keyboard, focus zoom or long-press, so the device checklist (§11) stays necessary either way.
-  - **CI:** the existing audit runs on every pull request and fails only on new violations (#122, before #92). Screenshots are not compared there, because fonts differ between Linux and Windows.
+  - **CI (#122, done 2026-12-23):** the existing audit runs on every pull request and before every deployment, as its own job next to `check`, once per theme. It compares with a small checked-in list of known violations (`scripts/mobile-audit/known-violations.json`, selectors only).
+    - **Fails on:** a new violation, a listed one that no longer occurs (so the list only shrinks), a page error, a skipped scenario or a missing browser. A scenario that is not in the list has no known violations.
+    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: it has 60 violations where Windows has 64 (one only on Linux, three only on Windows, each in both themes).
+    - **On failure:** the report and the screenshots are uploaded as an artifact.
 
 ### 8.8 Anti-goals
 
@@ -466,7 +469,7 @@ Decided by the maintainer on 2026-12-22. All decisions follow the recommendation
 | `M-D4` | Shield on phones | (a) viewer only; (b) full editing | **(a)**. Medium gets viewer + light edits. | **(b) full editing** on compact and medium, with precision aids (#96) |
 | `M-D5` | Touch drag model | (a) select-then-drag; (b) long-press to drag; (c) immediate drag (today) | **(a)**. That keeps long-press free for the action sheet. | **(a)** |
 | `M-D6` | Long-press action sheet | yes / no | **Yes.** It is the only right-click replacement that also works on iOS. | **Yes** |
-| `M-D7` | Browser test tooling | (a) zero-dependency CDP audit + device checklist; (b) Playwright as a devDependency (WebKit, CI screenshots); (c) manual only | **(a)** now. Revisit (b) after #91, with explicit approval. | **(a)**; confirmed 2026-12-23 after a WebKit trial (§8.7), audit moves into CI (`#122`) |
+| `M-D7` | Browser test tooling | (a) zero-dependency CDP audit + device checklist; (b) Playwright as a devDependency (WebKit, CI screenshots); (c) manual only | **(a)** now. Revisit (b) after #91, with explicit approval. | **(a)**; confirmed 2026-12-23 after a WebKit trial (§8.7), audit runs in CI since `#122` |
 | `M-D8` | CSS organisation | (a) co-locate inside `src/styles/` (optional per-workspace partials); (b) (a) plus cascade layers (`@layer`) right away; (c) CSS imported by lazy workspace modules; (d) keep today's layout | **(a)**. Evaluate `@layer` inside #90; consider (c) later, for lazy workspaces only. | **(a)** |
 | `M-D9` | Android flashing | (a) hidden; (b) visible with an "experimental" badge after per-board verification; (c) on by default | **(b)** | **(b)** |
 | `M-D10` | `interactive-widget=resizes-content` | add / don't add | **Not now.** `visualViewport` handling works in both engines; revisit after device tests. | **Not now** |
@@ -486,7 +489,7 @@ Decided by the maintainer on 2026-12-22. All decisions follow the recommendation
   - the listed `npx vitest run …` suites;
   - `npm run build`;
   - `npm run check` before handover, for CI parity.
-- **UI gates, from #83 on:** `npm run audit:mobile -- --strict` across the §1 matrix. Desktop screenshots at 1024 and 1440 stay unchanged unless the ticket says otherwise. Until the last fix ticket lands, main still has known violations, so plain `--strict` fails. Instead, run the audit once before the change, copy `mobile-audit-report/report.json` to `mobile-audit-report/baseline.json`, and after the change run `npm run audit:mobile -- --baseline=mobile-audit-report/baseline.json --strict`. That run fails only on regressions; its diff lists the fixed violations and the changed screenshots.
+- **UI gates, from #83 on:** `npm run audit:mobile -- --strict` across the §1 matrix. Desktop screenshots at 1024 and 1440 stay unchanged unless the ticket says otherwise. Until the last fix ticket lands, main still has known violations, so plain `--strict` fails. Instead, run the audit once before the change, copy `mobile-audit-report/report.json` to `mobile-audit-report/baseline.json`, and after the change run `npm run audit:mobile -- --baseline=mobile-audit-report/baseline.json --strict`. That run fails only on regressions; its diff lists the fixed violations and the changed screenshots. CI checks the same scenarios against `scripts/mobile-audit/known-violations.json` (§8.7): a ticket that fixes listed violations deletes them from that file in the same change.
 - **Conventions:** translations go through `node scripts/i18n-tool.mjs set … --en --de --sq`. New files get SPDX headers; new TS files stay within the LOC budget. No new dependencies.
 
 ### 9.2 Sequence and dependencies

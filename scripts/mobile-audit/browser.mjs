@@ -93,6 +93,13 @@ export class CdpPage {
     this.seq = 0;
     this.pending = new Map();
     this.listeners = new Map();
+    this.closed = false;
+    // A crashed browser must end the run: an answer that never comes would hang it, or let Node exit with code 0.
+    ws.onclose = () => {
+      this.closed = true;
+      for (const { reject, method } of this.pending.values()) reject(new Error(`${method}: browser connection closed`));
+      this.pending.clear();
+    };
     ws.onmessage = (e) => {
       const msg = JSON.parse(typeof e.data === 'string' ? e.data : String(e.data));
       if (msg.id && this.pending.has(msg.id)) {
@@ -107,6 +114,7 @@ export class CdpPage {
   }
 
   send(method, params = {}) {
+    if (this.closed) return Promise.reject(new Error(`${method}: browser connection closed`));
     return new Promise((res, rej) => {
       const id = ++this.seq;
       this.pending.set(id, { resolve: res, reject: rej, method });

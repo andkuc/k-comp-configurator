@@ -110,7 +110,7 @@ All commands work identically in Windows PowerShell, macOS Zsh, and Linux Bash (
 ```text
 k-comp-configurator/
 ├── .github/workflows/
-│   ├── ci.yml                        # Full quality gate on every PR (npm run check + sync/l10n/i18n gates)
+│   ├── ci.yml                        # Full quality gate on every PR (npm run check + sync/l10n/i18n gates + mobile audit)
 │   └── deploy.yml                    # Calls ci.yml, then builds & deploys GitHub Pages on push to main
 ├── .devcontainer/devcontainer.json   # Optional GitHub Codespaces setup
 ├── .vscode/tasks.json                # 1-click VS Code tasks (Doctor, Dev Full, Check All, Docker)

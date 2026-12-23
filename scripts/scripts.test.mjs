@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs, i18n-tool.mjs, boundary-rules.mjs & more)
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,8 +40,8 @@ import {
   loadModularCatalog
 } from './l10n-stale.mjs';
 import { STATE_MODULE, detectBrowserTokens, evaluateRatchets } from './boundary-rules.mjs';
-import { DEFAULT_OUT_DIR, DEFAULT_PRESET, parseAuditArgs } from './mobile-audit.mjs';
-import { chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
+import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
+import { CdpPage, chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
 import { seedScript } from './mobile-audit/driver.mjs';
 import {
   THRESHOLDS,
@@ -50,10 +50,13 @@ import {
   diffReports,
   evaluateScenario,
   formatDiff,
+  formatSummary,
   isUndersized,
   passesSpacingException,
-  signatureDistance
+  signatureDistance,
+  summarize
 } from './mobile-audit/evaluate.mjs';
+import { KNOWN_SCHEMA, knownAsBaseline, knownFromReport, validateKnownList } from './mobile-audit/known.mjs';
 import { decodePng, imageSignature, pngSignature } from './mobile-audit/png.mjs';
 import { MATRIX, VIEWS, buildScenarioGroups, layoutOf } from './mobile-audit/scenarios.mjs';
 
@@ -812,7 +815,7 @@ test('boundary-rules: the real src/ tree passes all ratchets with exact, untight
   assert.doesNotMatch(out, /\[(?:STATE-RATCHET|LAYER|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
 });
 
-// ---- mobile-audit (#83): pure scenario, argument, browser-discovery and evaluation logic (the browser run stays manual)
+// ---- mobile-audit (#83): pure scenario, argument, browser-discovery and evaluation logic (the browser run is its own CI job, #122)
 
 const auditIds = (groups) => groups.flatMap((g) => g.scenarios.map((s) => s.id));
 
@@ -846,12 +849,12 @@ test('mobile-audit: parseAuditArgs reads every flag, keeps the defaults and reje
   assert.deepEqual([defaults.langs, defaults.themes, defaults.strict, defaults.screenshots], [['en'], ['dark'], false, true]);
   const o = parseAuditArgs([
     '--strict', '--only=menu|topbar', '--lang=de,SQ,de', '--theme=light', '--preset=none', '--no-screenshots',
-    '--out=tmp/audit', '--baseline=base.json', '--url=http://127.0.0.1:4173/', '--chrome=/opt/chrome', '--list'
+    '--out=tmp/audit', '--baseline=base.json', '--write-known=known.json', '--from-report=ci/report.json', '--url=http://127.0.0.1:4173/', '--chrome=/opt/chrome', '--list'
   ]);
   assert.equal(o.strict, true);
   assert.ok(o.only.test('360x640/menu') && !o.only.test('360x640/board'));
   assert.deepEqual([o.langs, o.themes, o.preset, o.screenshots, o.list], [['de', 'sq'], ['light'], null, false, true]);
-  assert.deepEqual([o.out, o.baseline, o.url, o.chrome], ['tmp/audit', 'base.json', 'http://127.0.0.1:4173/', '/opt/chrome']);
+  assert.deepEqual([o.out, o.baseline, o.writeKnown, o.fromReport, o.url, o.chrome], ['tmp/audit', 'base.json', 'known.json', 'ci/report.json', 'http://127.0.0.1:4173/', '/opt/chrome']);
   assert.throws(() => parseAuditArgs(['--lang=fr']), /--lang accepts en, de, sq/);
   assert.throws(() => parseAuditArgs(['--theme=']), /--theme accepts/);
   assert.throws(() => parseAuditArgs(['--bogus']), /Unknown option "--bogus"/);
@@ -1040,13 +1043,166 @@ test('mobile-audit: report diff lists regressions, fixes, changed sizes and scre
   assert.match(text, /Regressions \(2\):/);
   assert.match(text, /Fixed \(1\):\n {2}360x640\/board {2}unreachable {2}#b/);
   assert.match(text, /Changed screenshots \(1\): 360x640\/board/);
-  assert.match(text, /Not in baseline: 844x390\/menu/);
+  assert.match(text, /Not in baseline \(no known violations\): 844x390\/menu/);
 
   assert.equal(auditExitCode(cur, { strict: false }), 0);
   assert.equal(auditExitCode(cur, { strict: true }), 1);
   assert.equal(auditExitCode({ summary: { violations: 0 } }, { strict: true }), 0);
   assert.equal(auditExitCode(cur, { strict: true, diff }), 1);
   assert.equal(auditExitCode(cur, { strict: true, diff: { ...diff, regressions: [] } }), 0, 'with a baseline only regressions fail');
+});
+
+/** Report of one run as the known-violations tests need it: `{ '<scenario id>': [violations] | '<skip message>' }`. */
+const auditReport = (byId) => {
+  const scenarios = Object.entries(byId).map(([id, v]) => (typeof v === 'string'
+    ? { id, skipped: v, counts: {}, violations: [{ kind: 'page-error', sel: null, message: v }], screenshot: null }
+    : { id, counts: { below24: 3 }, metrics: {}, violations: v, screenshot: { file: 'x.png', signature: '00' } }));
+  return { platform: 'linux', browser: 'Chrome/159', summary: summarize(scenarios), scenarios };
+};
+const knownList = (...violations) => ({ schema: KNOWN_SCHEMA, platform: 'linux', browser: 'Chrome/159', violations });
+/** Compares a run with a list the way `--strict --baseline=<list>` does. */
+const checkKnown = (list, report) => {
+  const diff = diffReports(knownAsBaseline(list, report), report);
+  const names = (items) => items.map((v) => `${v.id} ${v.kind} ${v.sel ?? v.message}`);
+  return { diff, isNew: names(diff.regressions), fixed: names(diff.fixed), exit: auditExitCode(report, { strict: true, diff, known: true }) };
+};
+
+test('mobile-audit: known-violations list passes known violations and fails on new and on fixed ones (#122)', () => {
+  const clipped = { kind: 'clipped', sel: '#panel', px: 6, targets: 1 };
+  const overlap = { kind: 'overlap', sel: '#a <> #b', px: [5, 20] };
+  const list = knownList(
+    { kind: 'clipped', sel: '#panel', scenarios: ['360x640/info', '360x640/info.light', '390x844/info'] },
+    { kind: 'overlap', sel: '#a <> #b', scenarios: ['360x640/board', '360x640/board'] }
+  );
+  const run = { '360x640/info': [clipped], '390x844/info': [{ ...clipped, px: 99 }], '360x640/board': [overlap, overlap], '360x640/menu': [] };
+
+  const same = checkKnown(list, auditReport(run));
+  assert.deepEqual([same.isNew, same.fixed, same.exit], [[], [], 0], 'other sizes are no change, scenarios outside the run (.light) are not "fixed"');
+  assert.deepEqual([same.diff.changed, same.diff.unmatched], [[], []], 'the list has no metrics or screenshots to compare');
+
+  const added = checkKnown(list, auditReport({ ...run, '360x640/board': [overlap, overlap, overlap], '360x640/menu': [clipped] }));
+  assert.deepEqual(added.isNew, ['360x640/board overlap #a <> #b', '360x640/menu clipped #panel'],
+    'a scenario missing from the list has no known violations, and a further identical overlap is new');
+  assert.deepEqual([added.fixed, added.exit], [[], 1]);
+
+  const fixed = checkKnown(list, auditReport({ ...run, '390x844/info': [], '360x640/board': [overlap] }));
+  assert.deepEqual(fixed.fixed, ['390x844/info clipped #panel', '360x640/board overlap #a <> #b']);
+  assert.deepEqual([fixed.isNew, fixed.exit], [[], 1], 'a fixed violation has to leave the list');
+  assert.match(formatDiff(fixed.diff, { knownFile: KNOWN_FILE }), /Fixed, remove from scripts\/mobile-audit\/known-violations\.json \(2\):\n {2}390x844\/info/);
+  assert.equal(auditExitCode(auditReport(run), { strict: true, diff: fixed.diff }), 0, 'against a full report a fix still passes');
+});
+
+test('mobile-audit: skipped scenarios and page errors always fail --strict, whatever the baseline says (#122)', () => {
+  const list = knownList({ kind: 'clipped', sel: '#panel', scenarios: ['360x640/info'] });
+  const skipped = auditReport({ '360x640/info': 'scenario setup failed: timed out' });
+  const r = checkKnown(list, skipped);
+  assert.deepEqual([r.fixed, r.exit], [[], 1], 'nothing was measured, so nothing is fixed');
+  const diff = diffReports(skipped, skipped);
+  assert.deepEqual(diff.regressions, []);
+  assert.equal(auditExitCode(skipped, { strict: true, diff }), 1, 'skipped in the baseline report as well');
+  assert.equal(auditExitCode(skipped, { strict: false, diff }), 0);
+  assert.match(formatSummary(skipped.summary), /^1 scenario\(s\), 1 skipped, 1 with violations/);
+
+  const crash = auditReport({ '360x640/board': [{ kind: 'page-error', sel: null, message: 'boom' }] });
+  assert.deepEqual([checkKnown(knownList(), crash).isNew, checkKnown(knownList(), crash).exit], [['360x640/board page-error boom'], 1]);
+  assert.throws(() => knownFromReport(skipped), /cannot be listed: 360x640\/info/);
+  assert.throws(() => knownFromReport(crash), /cannot be listed: 360x640\/board/);
+
+  const base = { scenarios: [] };
+  const fresh = auditReport({ '360x640/new': [{ kind: 'clipped', sel: '#panel' }] });
+  const freshDiff = diffReports(base, fresh);
+  assert.deepEqual([freshDiff.unmatched, freshDiff.regressions.length], [['360x640/new'], 1], 'a full report without the scenario fails as well');
+});
+
+test('mobile-audit: --write-known list holds selectors only, is stable and keeps scenarios outside the run (#122)', () => {
+  const report = auditReport({
+    '390x844/info': [{ kind: 'unreachable', sel: '#b', label: 'B', reason: 'clipped' }, { kind: 'clipped', sel: '#panel', px: 6 }],
+    '360x640/info': [{ kind: 'clipped', sel: '#panel', px: 7 }, { kind: 'page-overflow', sel: null, px: 12 }]
+  });
+  const list = knownFromReport(report, knownList(
+    { kind: 'clipped', sel: '#panel', scenarios: ['360x640/info.light', '390x844/info'] },
+    { kind: 'cut-off', sel: '#gone', scenarios: ['360x640/info'] }
+  ));
+  assert.deepEqual(list, knownList(
+    { kind: 'page-overflow', sel: null, scenarios: ['360x640/info'] },
+    { kind: 'clipped', sel: '#panel', scenarios: ['360x640/info', '360x640/info.light', '390x844/info'] },
+    { kind: 'unreachable', sel: '#b', scenarios: ['390x844/info'] }
+  ));
+  assert.deepEqual(knownFromReport(report, list), list, 'writing twice changes nothing');
+  assert.equal(checkKnown(list, report).exit, 0, 'the run a list was written from passes against it');
+
+  const ids = ['360x640/info', '360x640/info.light', '390x844/info'];
+  assert.deepEqual(validateKnownList(list, ids), []);
+  assert.equal(validateKnownList({ schema: 'kcomp-mobile-audit/1' }, ids).length, 1);
+  const broken = knownList(
+    { kind: 'clipped', sel: '#panel', scenarios: ['360x640/renamed'] },
+    { kind: 'clipped', sel: '#panel', scenarios: ['360x640/info'] },
+    { kind: 'page-error', sel: null, scenarios: ['360x640/info'] },
+    { kind: 'overlap', sel: '#a <> #b', scenarios: [] }
+  );
+  assert.deepEqual(validateKnownList(broken, ids).map((p) => p.replace(/^.*?: /, '')), [
+    'unknown scenario 360x640/renamed', 'listed twice, merge the scenarios', 'this kind cannot be listed', 'no scenarios, remove the entry'
+  ]);
+});
+
+test('mobile-audit: CLI exit codes for the list (new, known, fixed), a broken list and a missing browser (#122)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kcomp-audit-known-'));
+  try {
+    const cli = (...args) => {
+      const r = spawnSync(process.execPath, ['scripts/mobile-audit.mjs', `--out=${dir}/out`, ...args], { encoding: 'utf-8' });
+      return { code: r.status, text: r.stdout + r.stderr };
+    };
+    const save = (name, data) => { writeFileSync(join(dir, name), JSON.stringify(data)); return join(dir, name); };
+    const report = (name, byId) => save(name, { schema: REPORT_SCHEMA, ...auditReport(byId) });
+    const clipped = { kind: 'clipped', sel: '#panel', px: 6 };
+    const first = report('dark.json', { '360x640/info': [clipped], '360x640/menu': [] });
+    const second = report('light.json', { '360x640/info.light': [clipped] });
+    const list = join(dir, 'known.json');
+    assert.equal(cli(`--from-report=${first}`, `--write-known=${list}`).code, 0);
+    assert.equal(cli(`--from-report=${second}`, `--write-known=${list}`).code, 0);
+    assert.deepEqual(readKnownList(list).violations, [{ kind: 'clipped', sel: '#panel', scenarios: ['360x640/info', '360x640/info.light'] }],
+      'the reports of both theme jobs end up in one list');
+
+    const check = (file) => cli(`--from-report=${file}`, '--strict', `--baseline=${list}`);
+    assert.equal(check(first).code, 0, 'known');
+    const added = check(report('new.json', { '360x640/info': [clipped], '360x640/menu': [clipped] }));
+    assert.equal(added.code, 1, 'new');
+    assert.match(added.text, /Regressions \(1\):\n {2}360x640\/menu {2}clipped {2}#panel/);
+    const fixed = check(report('fixed.json', { '360x640/info': [], '360x640/menu': [] }));
+    assert.equal(fixed.code, 1, 'fixed');
+    assert.match(fixed.text, /Fixed, remove from .*known\.json \(1\):\n {2}360x640\/info {2}clipped {2}#panel/);
+
+    const broken = save('broken.json', knownList({ kind: 'clipped', sel: '#panel', scenarios: ['360x640/renamed'] }));
+    const bad = cli(`--from-report=${first}`, `--baseline=${broken}`);
+    assert.equal(bad.code, 2);
+    assert.match(bad.text, /unknown scenario 360x640\/renamed/);
+    const noBrowser = cli('--strict', `--baseline=${list}`, `--chrome=${dir}/no-chrome`);
+    assert.equal(noBrowser.code, 2, 'a missing browser never passes');
+    assert.match(noBrowser.text, /no-chrome does not exist/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('mobile-audit: the checked-in list is valid, recorded on Linux, and CI runs the audit against it (#122)', () => {
+  const list = readKnownList(join(process.cwd(), KNOWN_FILE));
+  assert.equal(list.platform, 'linux', 'fonts move single violations: record the list on Linux like the CI job');
+  const ci = readFileSync(join(process.cwd(), '.github/workflows/ci.yml'), 'utf-8');
+  const themes = /theme: \[(.*)\]/.exec(ci)?.[1].replaceAll(' ', '') ?? '';
+  const command = /run: npm run audit:mobile -- (.*)/.exec(ci)?.[1] ?? '';
+  const opts = parseAuditArgs(command.replace('${{ matrix.theme }}', themes).split(' '));
+  assert.deepEqual([opts.strict, opts.baseline, opts.only, opts.preset], [true, KNOWN_FILE, null, DEFAULT_PRESET]);
+  const checked = new Set(auditIds(buildScenarioGroups({ langs: opts.langs, themes: opts.themes })));
+  for (const v of list.violations) for (const id of v.scenarios) assert.ok(checked.has(id), `CI never checks ${id}, so its entry would never be removed`);
+});
+
+test('mobile-audit: a browser crash rejects open and later DevTools calls instead of hanging the run (#122)', async () => {
+  const ws = { send() {}, close() {} };
+  const page = new CdpPage(ws);
+  const open = page.send('Runtime.evaluate');
+  ws.onclose();
+  await assert.rejects(open, /Runtime\.evaluate: browser connection closed/);
+  await assert.rejects(page.send('Page.enable'), /Page\.enable: browser connection closed/);
 });
 
 test('mobile-audit: seeded storage keys and view selectors still exist in the app (drift guard, #83)', () => {
