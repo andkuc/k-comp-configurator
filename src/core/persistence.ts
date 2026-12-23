@@ -341,6 +341,24 @@ export async function tryLoadFromAutoSave(): Promise<boolean> {
   }
 }
 
+/** Empties all that belongs to a design. New design and presets share it, so that neither forgets a part (#132). */
+function clearDesign(): void {
+  nodeGraphStore.reset();
+  uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
+  state.active = [];
+  state.codeBlocks = [];
+  state.circuit = null;
+  state.shield = null;
+  state.editingBlockId = null;
+  state.focusedId = null;
+  state.projectName = '';
+  state.proposal = createEmptyProposal();
+  state.powerRailMode = 'smart';
+  state.onboard = {};
+  state.onboardVariants = {};
+  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+}
+
 export interface ResetDesignOptions {
   skipUndo?: boolean;
   silent?: boolean;
@@ -360,20 +378,7 @@ export function resetToNewDesign(opts: ResetDesignOptions = {}): void {
   if (!opts.skipUndo && hasAnything) pushUndoState();
   appBus.emit('design:replaced');
 
-  nodeGraphStore.reset();
-  uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
-  state.active = [];
-  state.codeBlocks = [];
-  state.circuit = null;
-  state.shield = null;
-  state.editingBlockId = null;
-  state.focusedId = null;
-  state.projectName = '';
-  state.proposal = createEmptyProposal();
-  state.onboardVariants = {};
-  state.powerRailMode = 'smart';
-  state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  clearDesign();
   appBus.emit('ui:syncProjectName');
   clearAutoSaveDraft();
   try {
@@ -403,16 +408,8 @@ export async function loadPreset(presetId: string): Promise<void> {
     await appBus.invoke('board:switch', { boardId: targetBoardId, opts: { force: true, skipUndo: true, silent: true } });
   }
 
-  nodeGraphStore.reset();
-  uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
-  state.active = [];
-  // A preset starts a new design: the circuit and the Shield belong to the old one, undo brings them back (#132)
-  state.circuit = null;
-  state.shield = null;
-  state.focusedId = null;
-  state.powerRailMode = 'smart';
-  state.onboard = {};
-  state.onboardVariants = {};
+  // A preset starts a new design: Shield, circuit, technique blocks and charter belong to the old one, undo brings them back
+  clearDesign();
   for (const ob of getActiveOnboardDefs()) {
     state.onboard[ob.id] = Boolean(p.onboard && p.onboard[ob.id]);
     if (ob.modeVariants?.length && p.onboardVariants?.[ob.id]) {

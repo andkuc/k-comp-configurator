@@ -7,8 +7,12 @@ import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
+import { addCodeBlock } from '../core/code-blocks';
 import { addComponent, removeComponent } from '../core/hardware';
-import { applyProjectDocument, captureSnapshot, loadPreset, pushUndoState, restoreSnapshot } from '../core/persistence';
+import {
+  applyProjectDocument, captureSnapshot, loadPreset, pushUndoState, resetToNewDesign, restoreSnapshot
+} from '../core/persistence';
+import { createEmptyProposal, hasProposalContent } from '../core/proposal';
 import { isGroupSelectionEmpty } from '../core/shield';
 import { state } from '../core/state';
 import { setLocaleAsync, t } from '../i18n';
@@ -326,6 +330,36 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([testPoints(), state.circuit!.parts.length]).toEqual([1, 1]);
     await projectStep('y', preset);
     expect([testPoints(), state.circuit]).toEqual([0, null]);
+  }, LAZY_LOAD_MS);
+
+  it('a preset leaves neither technique blocks nor the charter, undo brings both back', async () => {
+    const before = modules();
+    addCodeBlock('toggle');
+    state.editingBlockId = state.codeBlocks[0].blockId;
+    state.proposal = { ...createEmptyProposal(), teamName: 'Team Alpha' };
+    await loadPreset('env_station');
+    expect([state.codeBlocks, state.editingBlockId, hasProposalContent(state.proposal)]).toEqual([[], null, false]);
+    const preset = modules();
+    await projectStep('z', before);
+    expect([state.codeBlocks.map((b) => b.type), state.proposal.teamName]).toEqual([['toggle'], 'Team Alpha']);
+    await projectStep('y', preset);
+    expect([state.codeBlocks, hasProposalContent(state.proposal)]).toEqual([[], false]);
+  }, LAZY_LOAD_MS);
+
+  it('a preset gives the same project, whatever was open before', async () => {
+    resetToNewDesign({ silent: true });
+    await loadPreset('env_station');
+    const fromBlank = captureSnapshot();
+    await addComponent('joystick-2axis');
+    addCodeBlock('toggle');
+    Object.assign(state, {
+      projectName: 'Old', powerRailMode: 'rail', circuit: addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor').doc,
+      proposal: { ...createEmptyProposal(), student1: 'S' }
+    });
+    for (const id of Object.keys(state.onboard)) state.onboard[id] = true;
+    await designWithTestPoint();
+    await loadPreset('env_station');
+    expect(captureSnapshot()).toBe(fromBlank);
   }, LAZY_LOAD_MS);
 
   it('a project undo to a step before Shield was first opened empties it, redo brings it back', async () => {
