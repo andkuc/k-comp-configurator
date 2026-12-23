@@ -77,6 +77,11 @@ export { ShieldSessionViewState };
 
 export class ShieldSessionStore extends ShieldSessionViewState {
   private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Another design came in, so the next hydration starts over: its Shield may look the same, but the steps are not its own
+   * (#132). An undo before that takes this back, and the steps stay if the content is the same (#130).
+   */
+  designReplaced = false;
 
   hydrateForBoard(board: BoardProfile): void {
     const boardChanged = this.board?.id !== board.id;
@@ -94,7 +99,9 @@ export class ShieldSessionStore extends ShieldSessionViewState {
       return;
     }
 
-    const existing = state.shield && state.shield.boardId === board.id ? state.shield : (boardChanged ? null : this.doc);
+    // The project decides. Without a Shield there (new design, preset, file, undo to a step before Shield was first opened)
+    // the session starts an empty one and never goes on with the document it still holds (#132).
+    const existing = state.shield && state.shield.boardId === board.id ? state.shield : null;
     // Project undo or another project put a different document here: the steps belong to the one that is gone, and "redo"
     // would add its parts a second time (#130). The same content (undo of something else) keeps them.
     const content = (doc: ShieldDocument): string => JSON.stringify(sanitizeShieldDocument(doc));
@@ -109,12 +116,14 @@ export class ShieldSessionStore extends ShieldSessionViewState {
     });
 
     this.lastSync = synced.summary;
-    const isFresh = boardChanged || !this.doc;
+    const isFresh = boardChanged || !this.doc || !existing || this.designReplaced;
+    this.designReplaced = false;
     this.doc = synced.doc;
     state.shield = synced.doc;
     if (isFresh) {
       this.commands.clear();
-      this.selectedPartId = null;
+      this.clearSelection();
+      this.clearGroupSelection();
       this.placingFootprintId = null;
       this.cancelDrafts();
     } else if (this.selectedPartId && !this.doc.parts.some((p) => p.id === this.selectedPartId)) {

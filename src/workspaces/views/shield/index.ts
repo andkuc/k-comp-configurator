@@ -40,6 +40,7 @@ import { createShield3DHost } from './viewer3d-host';
 
 export function createShieldWorkspaceModule(): WorkspaceModule {
   const store = new ShieldSessionStore();
+  appBus.on('design:replaced', (e) => { store.designReplaced = e?.reason !== 'history'; }); // also while Shield is closed (#132)
   let host: HTMLElement | null = null;
   let context: WorkspaceContext | null = null;
   let canvas: HTMLCanvasElement | null = null;

@@ -1,16 +1,20 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #130 Undo, redo, Delete and R belong to the open workspace: real shell, shortcuts, topbar and Shield module in jsdom.
+// #130 Undo, redo, Delete and R belong to the open workspace, #132 another design starts with an empty Shield and no steps:
+// real shell, shortcuts, topbar and Shield module in jsdom.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
+import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
 import { addComponent, removeComponent } from '../core/hardware';
-import { captureSnapshot, pushUndoState, restoreSnapshot } from '../core/persistence';
+import { applyProjectDocument, captureSnapshot, loadPreset, pushUndoState, restoreSnapshot } from '../core/persistence';
+import { isGroupSelectionEmpty } from '../core/shield';
 import { state } from '../core/state';
 import { setLocaleAsync, t } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import type { ProjectDocument } from '../types';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { updateHistoryButtons } from '../ui/history';
 import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, type WorkspaceId } from '../workspaces';
@@ -207,4 +211,139 @@ describe('#130 Shield steps belong to the document they were made in', () => {
     store.undo();
     expect(testPoints()).toBe(0);
   });
+});
+
+describe('#132 another design starts with an empty Shield and no steps', () => {
+  const NO_STEPS = [true, true];
+  const locked = (): boolean[] => [byId('btnUndo').disabled, byId('btnRedo').disabled];
+  const savedTestPoints = (): number =>
+    (JSON.parse(captureSnapshot()) as ProjectDocument).nodes[0].shield?.parts.filter((p) => p.footprintId === 'TestPoint_1mm').length ?? 0;
+
+  /** Two modules and a test point in Shield, back in Hardware. */
+  async function designWithTestPoint(): Promise<void> {
+    await activateWorkspace('shield');
+    placeTestPoint();
+    expect([testPoints(), locked()]).toEqual([1, [false, true]]);
+    await activateWorkspace('hardware');
+  }
+  /** ↶ or ↷ of the project: in Hardware, then back to Shield. */
+  async function projectStep(keyName: 'z' | 'y', expected: string[]): Promise<void> {
+    await activateWorkspace('hardware');
+    ctrl(keyName);
+    await vi.waitFor(() => expect(modules()).toEqual(expected));
+    await activateWorkspace('shield');
+  }
+
+  it('New design: the old parts and steps are gone, and the next edit saves the new part only', async () => {
+    await designWithTestPoint();
+    byId('btnNewDesign').click();
+    await activateWorkspace('shield');
+    expect([testPoints(), locked()]).toEqual([0, NO_STEPS]);
+    placeTestPoint(420);
+    expect([testPoints(), savedTestPoints()]).toEqual([1, 1]);
+    ctrl('z');
+    expect([testPoints(), byId('btnUndo').disabled]).toEqual([0, true]);
+  }, LAZY_LOAD_MS);
+
+  it('New design while Shield is open, with a selection there', async () => {
+    await activateWorkspace('shield');
+    placeTestPoint();
+    byId('btnNewDesign').click();
+    expect([testPoints(), modules(), locked()]).toEqual([0, [], NO_STEPS]);
+    press('Delete');
+    expect(locked(), 'nothing is selected any more').toEqual(NO_STEPS);
+  }, LAZY_LOAD_MS);
+
+  it('the empty Shield keeps no selection of the old one', () => {
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(getBoardById('kcomp-v2')!);
+    const part = store.placeNewPart('TestPoint_1mm', 10_000, 10_000)!;
+    store.selectGroupRect(part.xUm - 2000, part.yUm - 2000, part.xUm + 2000, part.yUm + 2000);
+    store.selectedTraceId = 'trace_of_the_old_design';
+    expect(isGroupSelectionEmpty(store.groupSelection)).toBe(false);
+    state.shield = null;
+    store.hydrateForBoard(getBoardById('kcomp-v2')!);
+    expect([isGroupSelectionEmpty(store.groupSelection), store.selectedTraceId, store.selectedPartId]).toEqual([true, null, null]);
+    store.dispose();
+  });
+
+  it('undo of New design brings the old Shield back, redo empties it again', async () => {
+    const before = modules();
+    await designWithTestPoint();
+    byId('btnNewDesign').click();
+    await activateWorkspace('shield');
+    await projectStep('z', before);
+    expect(testPoints()).toBe(1);
+    await projectStep('y', []);
+    expect([testPoints(), locked()]).toEqual([0, NO_STEPS]);
+  }, LAZY_LOAD_MS);
+
+  it('without opening Shield in between, undo of New design also keeps the steps, and redo still empties it', async () => {
+    const before = modules();
+    await designWithTestPoint();
+    byId('btnNewDesign').click();
+    await projectStep('z', before);
+    expect([testPoints(), locked()]).toEqual([1, [false, true]]);
+    await projectStep('y', []);
+    expect([testPoints(), locked()]).toEqual([0, NO_STEPS]);
+  }, LAZY_LOAD_MS);
+
+  it('a project file without Shield starts empty, undo brings the old one back', async () => {
+    const plain = JSON.parse(captureSnapshot()) as ProjectDocument;
+    expect(plain.nodes[0].shield).toBeUndefined();
+    const before = modules();
+    await designWithTestPoint();
+    await applyProjectDocument({ ...plain, nodes: [{ ...plain.nodes[0], modules: plain.nodes[0].modules.slice(0, 1) }] });
+    await activateWorkspace('shield');
+    expect([testPoints(), modules(), locked()]).toEqual([0, ['bmp280'], NO_STEPS]);
+    await projectStep('z', before);
+    expect(testPoints()).toBe(1);
+  }, LAZY_LOAD_MS);
+
+  it('a project file whose Shield looks the same does not take over the steps', async () => {
+    await activateWorkspace('shield');
+    const file = captureSnapshot();
+    placeTestPoint();
+    ctrl('z');
+    expect(locked()).toEqual([true, false]);
+    await applyProjectDocument(JSON.parse(file));
+    expect(locked()).toEqual(NO_STEPS);
+    ctrl('y');
+    expect(testPoints()).toBe(0);
+  }, LAZY_LOAD_MS);
+
+  it('a preset leaves neither Shield nor circuit, undo brings both back', async () => {
+    const before = modules();
+    state.circuit = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor').doc;
+    await designWithTestPoint();
+    await loadPreset('env_station');
+    expect([state.circuit, state.shield]).toEqual([null, null]);
+    const preset = modules();
+    await activateWorkspace('shield');
+    expect([testPoints(), locked()]).toEqual([0, NO_STEPS]);
+    expect(state.shield!.parts.some((p) => p.sourceCircuitPartId)).toBe(false);
+    await projectStep('z', before);
+    expect([testPoints(), state.circuit!.parts.length]).toEqual([1, 1]);
+    await projectStep('y', preset);
+    expect([testPoints(), state.circuit]).toEqual([0, null]);
+  }, LAZY_LOAD_MS);
+
+  it('a project undo to a step before Shield was first opened empties it, redo brings it back', async () => {
+    const before = modules();
+    await designWithTestPoint();
+    await projectStep('z', before.slice(0, 1));
+    expect([testPoints(), locked()]).toEqual([0, NO_STEPS]);
+    await projectStep('y', before);
+    expect(testPoints()).toBe(1);
+  }, LAZY_LOAD_MS);
+
+  it('undo and redo that leave the Shield alone keep its steps (#130)', async () => {
+    const before = modules();
+    await designWithTestPoint();
+    removeComponent(state.active[1].instanceId);
+    await projectStep('z', before);
+    expect([testPoints(), locked()]).toEqual([1, [false, true]]);
+    ctrl('z');
+    expect(testPoints()).toBe(0);
+  }, LAZY_LOAD_MS);
 });

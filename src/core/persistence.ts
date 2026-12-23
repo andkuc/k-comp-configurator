@@ -406,6 +406,9 @@ export async function loadPreset(presetId: string): Promise<void> {
   nodeGraphStore.reset();
   uiSessionStore.setActiveNodeId(DEFAULT_NODE_ID);
   state.active = [];
+  // A preset starts a new design: the circuit and the Shield belong to the old one, undo brings them back (#132)
+  state.circuit = null;
+  state.shield = null;
   state.focusedId = null;
   state.powerRailMode = 'smart';
   state.onboard = {};
