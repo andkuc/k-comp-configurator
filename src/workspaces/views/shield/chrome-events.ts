@@ -4,6 +4,7 @@
 import type { WorkspaceHistory } from '../../types';
 import type { ShieldCommandBarController } from './command-bar';
 import type {
+  Shield3DBoards,
   ShieldPhase,
   ShieldPopoverId,
   ShieldSessionStore,
@@ -148,6 +149,13 @@ export function bindShieldHudEvents(slot: HTMLElement, h: ShieldChromeHost): voi
     const val = Number((ev.currentTarget as HTMLInputElement).value) || 0;
     store.explodeFactor = Math.max(0, Math.min(1, val / 100));
     h.getViewer3d()?.setExplode(store.explodeFactor);
+  });
+  slot.querySelectorAll<HTMLElement>('[data-boards3d]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.boards3d = btn.dataset.boards3d as Shield3DBoards;
+      h.getViewer3d()?.setBoards(store.boards3d);
+      h.refreshChrome(); // not `drawCanvas()`: that would build the scene again
+    });
   });
   slot.querySelectorAll<HTMLElement>('[data-ws-return]').forEach((btn) => {
     btn.addEventListener('click', () => {

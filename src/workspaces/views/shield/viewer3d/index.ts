@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CATALOG } from '../../../../catalog';
 import { getFootprintDef } from '../../../../core/shield';
 import { hasCapability } from '../../../../services';
-import type { ShieldSessionStore } from '../session-store';
+import type { Shield3DBoards, ShieldSessionStore } from '../session-store';
 import { disposeObjectTree, disposeSharedDetailResources } from './base-instancing';
 import { buildSyncedModule3D } from './module-meshes';
 import { buildStandoff3D } from './standoff-meshes';
@@ -17,6 +17,7 @@ import {
   buildShieldPart3D
 } from './part-meshes';
 import { createShieldPcbTextures, loadBaseboardSvgTexture, loadModuleSvgTexture } from './pcb-texture';
+import { getFitDistance, getShown3D } from './shown-boards';
 
 export type Camera3DPreset = 'iso' | 'top' | 'front' | 'side';
 
@@ -24,6 +25,8 @@ export interface Shield3DViewerHandle {
   update(store: ShieldSessionStore, lightTheme: boolean): void;
   setCameraPreset(preset: Camera3DPreset): void;
   setExplode(factor: number): void;
+  /** Hides one of the two boards with everything on it; camera and scene stay as they are (#141). */
+  setBoards(boards: Shield3DBoards): void;
   resize(): void;
   dispose(): void;
 }
@@ -90,9 +93,11 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
   scene.add(rootGroup);
 
   let gridHelper: THREE.GridHelper | null = null;
+  let boardGroups: Record<'shield' | 'board', THREE.Group> | null = null;
   let upperBoardGroup: THREE.Group | null = null;
   let alignmentGuidesGroup: THREE.Group | null = null;
   let explodeFactor = 0;
+  let boards: Shield3DBoards = 'both';
   let sceneRadiusMm = 55;
   let sceneMidY = 6;
   let cameraInitialized = false;
@@ -127,13 +132,28 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
     scene.add(gridHelper);
   };
 
-  const applyExplodeOffset = (): void => {
+  /** Height offset and visible boards; also after every rebuild, which starts with new groups. */
+  const applyView = (): void => {
+    const shown = getShown3D(boards, explodeFactor);
     if (upperBoardGroup) {
       upperBoardGroup.position.y = explodeFactor * 22;
     }
-    if (alignmentGuidesGroup) {
-      alignmentGuidesGroup.visible = explodeFactor > 0.03;
+    if (boardGroups) {
+      boardGroups.shield.visible = shown.shield;
+      boardGroups.board.visible = shown.board;
     }
+    if (alignmentGuidesGroup) {
+      alignmentGuidesGroup.visible = shown.guides;
+    }
+  };
+
+  /** Same direction of view, but the only visible board in the middle and as a whole. */
+  const frameGroup = (group: THREE.Group): void => {
+    const box = new THREE.Box3().setFromObject(group);
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    const dist = getFitDistance(box.getSize(new THREE.Vector3()), dir, camera.fov, camera.aspect);
+    box.getCenter(controls.target);
+    camera.position.copy(controls.target).addScaledVector(dir, dist);
   };
 
   const setCameraPreset = (preset: Camera3DPreset): void => {
@@ -149,6 +169,7 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
     } else {
       camera.position.set(dist * 0.58, targetY + dist * 0.72, dist * 0.76);
     }
+    if (boards !== 'both' && boardGroups) frameGroup(boardGroups[boards]);
     camera.lookAt(controls.target);
     controls.update();
   };
@@ -177,6 +198,7 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
     for (const mt of cachedModTex.values()) if (mt) keepTex.add(mt);
     disposeObjectTree(rootGroup, keepTex);
     rootGroup.clear();
+    boardGroups = null;
     upperBoardGroup = null;
     alignmentGuidesGroup = null;
 
@@ -292,7 +314,8 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
 
     rootGroup.add(baseGroup);
     rootGroup.add(shieldGroup);
-    applyExplodeOffset();
+    boardGroups = { shield: shieldGroup, board: baseGroup };
+    applyView();
 
     if (!cameraInitialized) {
       cameraInitialized = true;
@@ -324,7 +347,12 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
     setExplode(factor: number): void {
       if (disposed) return;
       explodeFactor = Math.max(0, Math.min(1, factor));
-      applyExplodeOffset();
+      applyView();
+    },
+    setBoards(next: Shield3DBoards): void {
+      if (disposed) return;
+      boards = next;
+      applyView();
     },
     resize,
     dispose(): void {

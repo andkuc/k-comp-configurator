@@ -5,7 +5,7 @@ import { countHiddenShieldLayers, formatGridButtonSummary } from '../../../core/
 import { escapeHtml } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
-import type { ShieldSessionStore } from './session-store';
+import type { Shield3DBoards, ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
 /** Parts of the circuit and its modules: without headers, mechanics, jumpers and test points. */
@@ -73,6 +73,12 @@ export function renderShieldHeaderHtml(
     </div>`;
 }
 
+const BOARDS_3D: ReadonlyArray<readonly [id: Shield3DBoards, labelKey: string]> = [
+  ['both', 'shield.boards3dBoth'],
+  ['shield', 'shield.boards3dShield'],
+  ['board', 'shield.boards3dBoard']
+];
+
 export function renderCanvasHudHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t']
@@ -93,6 +99,12 @@ export function renderCanvasHudHtml(
       ? `<div class="shield-canvas-legend" aria-label="Layer legend">${legItems.join('')}</div>`
       : '';
 
+  const boardsHtml =
+    store.viewMode === '3d'
+      ? `<div class="shield-boards3d" role="group" aria-label="${escapeHtml(t('shield.boards3dLabel'))}">${BOARDS_3D.map(([id, labelKey]) =>
+          `<button type="button" class="shield-hud-btn ${store.boards3d === id ? 'active' : ''}" data-boards3d="${id}" aria-pressed="${store.boards3d === id}">${escapeHtml(t(labelKey))}</button>`).join('')}</div>`
+      : '';
+
   const viewControls =
     store.viewMode === '2d'
       ? `<button type="button" class="shield-hud-btn ${store.canvasStyle === 'cad' ? 'active' : ''}" data-canvas-style="cad">${escapeHtml(t('shield.viewCad'))}</button>
@@ -110,7 +122,7 @@ export function renderCanvasHudHtml(
            <span class="shield-hud-sep"></span>
            <label class="shield-explode-wrap">
              <span>${escapeHtml(t('shield.explodeLabel'))}</span>
-             <input type="range" min="0" max="100" step="1" value="${Math.round(store.explodeFactor * 100)}" data-shield-explode aria-label="${escapeHtml(t('shield.explodeLabel'))}" />
+             <input type="range" min="0" max="100" step="1" value="${Math.round(store.explodeFactor * 100)}" data-shield-explode aria-label="${escapeHtml(t('shield.explodeLabel'))}" ${store.boards3d === 'both' ? '' : 'disabled'} />
            </label>`
         : `<button type="button" class="shield-hud-btn" data-stackup-axis>${store.stackupAxis === 'front' ? 'X–Z Front' : 'Y–Z Side'}</button>`;
 
@@ -122,6 +134,7 @@ export function renderCanvasHudHtml(
 
   return `
     ${legendHtml}
+    ${boardsHtml}
     ${belowBadge}
     <div class="shield-canvas-tooltip hidden" data-shield-tooltip></div>
     <div class="shield-canvas-hud">

@@ -18,7 +18,7 @@ const viewer = vi.hoisted(() => ({ lost: null as null | (() => void), dispose: v
 vi.mock('../workspaces/views/shield/viewer3d/index', () => ({
   createShield3DViewer: (_slot: HTMLElement, onContextLost: () => void) => {
     viewer.lost = onContextLost;
-    return { update() {}, setExplode() {}, setCameraPreset() {}, resize() {}, dispose: viewer.dispose };
+    return { update() {}, setExplode() {}, setBoards() {}, setCameraPreset() {}, resize() {}, dispose: viewer.dispose };
   }
 }));
 

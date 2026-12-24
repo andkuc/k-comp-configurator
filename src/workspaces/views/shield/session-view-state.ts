@@ -57,6 +57,8 @@ export type { ActiveRouteDraft, AStarPreviewState, ShieldPhase, ShieldRipupMode,
 export type ShieldViewMode = '2d' | '3d' | 'stackup';
 export type ShieldCanvasStyle = 'cad' | 'preview';
 export type StackupAxis = 'front' | 'side';
+/** What the 3D view shows (#141). */
+export type Shield3DBoards = 'both' | 'shield' | 'board';
 export type ShieldToolMode = ShieldToolId;
 export type ShieldPopoverId = 'none' | 'grid' | 'layers' | 'outline';
 
@@ -114,6 +116,7 @@ export class ShieldSessionViewState {
   activeSide: MountingSide = 'top';
   viewMode: ShieldViewMode = '2d';
   explodeFactor = 0;
+  boards3d: Shield3DBoards = 'both';
   canvasStyle: ShieldCanvasStyle = 'cad';
   stackupAxis: StackupAxis = 'front';
   showXRay = true;

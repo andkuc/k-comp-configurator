@@ -63,6 +63,7 @@ import { ShieldSessionViewState, type ShieldRipupMode } from './session-view-sta
 export type {
   AStarPreviewState,
   ActiveRouteDraft,
+  Shield3DBoards,
   ShieldCanvasStyle,
   ShieldPhase,
   ShieldPopoverId,

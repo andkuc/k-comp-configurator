@@ -58,6 +58,7 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
       if (viewer3d) {
         viewer3d.update(store, cb.isLightTheme());
         viewer3d.setExplode(store.explodeFactor);
+        viewer3d.setBoards(store.boards3d);
         viewer3d.resize();
         return;
       }
@@ -78,6 +79,8 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
           viewer3d = handle;
           viewer3d.update(store, cb.isLightTheme());
           viewer3d.setExplode(store.explodeFactor);
+          viewer3d.setBoards(store.boards3d);
+          if (store.boards3d !== 'both') viewer3d.setCameraPreset('iso'); // a new viewer has framed both
         })
         .catch(() => {
           loading3d = false;

@@ -1219,10 +1219,18 @@ html[data-theme="light"] .shield-view-below-badge {
   border-color: #d97706;
 }
 
+/* Visible boards in 3D (#141), where 2D has the legend; not in the bar below, which has no room for them at 1024 px */
+.shield-boards3d {
+  top: 8px;
+  left: 8px;
+}
 .shield-canvas-hud {
-  position: absolute;
   right: 8px;
   bottom: 8px;
+}
+.shield-canvas-hud,
+.shield-boards3d {
+  position: absolute;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -1349,6 +1357,7 @@ html[data-theme="light"] .shield-view-below-badge {
 
 html[data-theme="light"] .shield-canvas-legend,
 html[data-theme="light"] .shield-canvas-hud,
+html[data-theme="light"] .shield-boards3d,
 html[data-theme="light"] .shield-empty-banner {
   background: rgba(255, 255, 255, 0.94);
   border-color: #cbd5e1;
@@ -1426,6 +1435,13 @@ html[data-theme="light"] .shield-step-badge.is-err {
   width: 78px;
   accent-color: #38bdf8;
   cursor: pointer;
+}
+/* Only one board is visible (#141): nothing to pull apart, but the bar keeps its width */
+.shield-explode-wrap:has(input:disabled) {
+  opacity: 0.45;
+}
+.shield-explode-wrap input[type="range"]:disabled {
+  cursor: default;
 }
 html[data-theme="light"] .shield-3d-loading {
   background: rgba(241, 245, 249, 0.85);
