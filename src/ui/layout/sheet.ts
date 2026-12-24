@@ -57,8 +57,10 @@ export function openSheet(opts: SheetOptions): SheetHandle {
     }
   };
 
-  // Keys pressed in the sheet are none of the canvas shortcuts' business (delete, rotate, undo).
-  root.addEventListener('keydown', (e) => e.stopPropagation());
+  // Keys pressed in the sheet are none of the canvas shortcuts' business (delete, rotate, undo); only Ctrl+S saves from here (#134).
+  root.addEventListener('keydown', (e) => {
+    if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) e.stopPropagation();
+  });
   // Backdrop tap; a drag that starts in the panel and ends outside is none.
   let pressedInside = false;
   // A long-press opens the sheet under the finger (#95): the click or context menu of that press lands here on release and

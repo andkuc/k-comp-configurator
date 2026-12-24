@@ -4,6 +4,7 @@
 import { escapeHtml, isLightTheme } from '../../../core/state';
 import { settingsStore } from '../../../store';
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
+import { keepFocus } from '../../../ui/layout/dialog';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
 import { renderShieldCanvas2D } from './canvas-renderer';
 import {
@@ -431,11 +432,8 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     onProjectChange(derived: DerivedWorkspace): void {
       const boardChanged = store.board?.id !== derived.board.id;
       store.hydrateForBoard(derived.board);
-      if (boardChanged || !store.doc) {
-        renderFull(derived, true);
-      } else {
-        refreshPanels(derived);
-      }
+      if (boardChanged || !store.doc) renderFull(derived, true);
+      else keepFocus(() => refreshPanels(derived)); // comes shortly after each edit, maybe while a field has the focus (#134)
     },
     onActiveNodeChange(): void {
       if (context) renderFull(context.getDerived(), true);

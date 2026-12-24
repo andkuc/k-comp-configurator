@@ -7,7 +7,7 @@ import { CATALOG } from '../catalog';
 import { state } from '../core/state';
 import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
-import { closeDialog, openDialog } from '../ui/layout/dialog';
+import { closeDialog, keepFocus, openDialog } from '../ui/layout/dialog';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 
 function mountMinimalHardwareDom(): void {
@@ -201,6 +201,22 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     } finally {
       uiSessionStore.patch({ activeWorkspace: 'hardware' });
     }
+  });
+
+  it('a value that is taken over on leaving its field: the new field has the focus, caret at the end (#134)', async () => {
+    await mountWiredPair();
+    selectPart();
+    const OHM = '[data-part-ohm="r1"]';
+    const old = document.querySelector<HTMLInputElement>(OHM)!;
+    old.focus();
+    old.value = '4k7';
+    // jsdom sends no `change` on blur, and no recompute is bound here
+    old.addEventListener('blur', () => { old.dispatchEvent(new Event('change', { bubbles: true })); void syncHardwareCircuitUi(deriveWorkspace()); }, { once: true });
+    keepFocus(() => old.blur());
+    expect(state.circuit!.parts.find((p) => p.id === 'r1')!.params.resistanceOhm).toBe(4700);
+    const now = document.querySelector<HTMLInputElement>(OHM)!;
+    expect([old.isConnected, document.activeElement === now]).toEqual([false, true]);
+    expect([now.selectionStart, now.selectionEnd]).toEqual([now.value.length, now.value.length]);
   });
 
   it('R, Delete and Backspace leave the part or wire behind an open dialog alone, Escape still clears the selection (#133)', async () => {

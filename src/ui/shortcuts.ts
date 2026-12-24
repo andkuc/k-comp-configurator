@@ -8,7 +8,7 @@ import { uiSessionStore } from '../store/ui-session';
 import { $ } from './dom-utils';
 import { redoStep, undoStep } from './history';
 import { hideTooltip } from './inspector';
-import { closeDialog, isLayerOpen } from './layout/dialog';
+import { closeDialog, isLayerOpen, keepFocus } from './layout/dialog';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
@@ -64,15 +64,17 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       closeBlockInfoModalSafe();
       return;
     }
-    if (inInput) return;
-
     const withCtrl = e.ctrlKey || e.metaKey ? e.key.toLowerCase() : '';
-    // Also from an open dialog, e.g. the project charter: saving changes nothing, and the browser would save the page.
+    // Also from a text field (#134) and an open dialog: saving changes nothing, and the browser would save the page.
     if (withCtrl === 's') {
       e.preventDefault();
+      // Circuit values and most fields in Shield pass on what was typed only when they lose the focus.
+      if (inInput) keepFocus(() => target!.blur());
       void saveProjectFile();
       return;
     }
+    if (inInput) return;
+
     // Everything below changes the project, which is out of sight behind a dialog (#133).
     if (isLayerOpen()) {
       if (withCtrl === 'z' || withCtrl === 'y') e.preventDefault(); // still not the browser's: Cmd+Y opens its history

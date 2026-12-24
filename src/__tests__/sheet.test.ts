@@ -93,6 +93,23 @@ describe('#91 bottom sheet', () => {
     }
   });
 
+  it('only Ctrl+S (or Cmd+S) gets out of the sheet to the page (#134)', () => {
+    const seen: string[] = [];
+    const listen = (e: KeyboardEvent): void => { seen.push(e.key); };
+    document.addEventListener('keydown', listen);
+    try {
+      open();
+      press('s');
+      for (const key of ['z', 'y', 'k']) press(key, { ctrlKey: true });
+      expect(seen).toEqual([]);
+      press('s', { ctrlKey: true });
+      press('s', { metaKey: true });
+      expect(seen).toEqual(['s', 's']);
+    } finally {
+      document.removeEventListener('keydown', listen);
+    }
+  });
+
   it('closes on the backdrop and on ✕, not on a tap inside or a drag that ends outside', () => {
     open();
     document.querySelector<HTMLElement>('.sheet-title')!.click();

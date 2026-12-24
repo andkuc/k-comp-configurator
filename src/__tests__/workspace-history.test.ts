@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #130 Undo, redo, Delete and R belong to the open workspace, #132 another design starts with an empty Shield and no steps,
-// #133 no shortcut changes what lies behind an open dialog: real shell, shortcuts, topbar and Shield module in jsdom.
+// #133 no shortcut changes what lies behind an open dialog, #134 Ctrl+S saves from a text field too, with what was just typed:
+// real shell, shortcuts, topbar and Shield module in jsdom.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import type { ProjectDocument } from '../types';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
+import { openProjectCharter } from '../ui/charter';
 import { updateHistoryButtons } from '../ui/history';
 import { closeDialog, isLayerOpen, openDialog } from '../ui/layout/dialog';
 import { closeSheet, openSheet } from '../ui/layout/sheet';
@@ -317,6 +319,88 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     }
     expect([modules(), quickRotate.mock.calls.length]).toEqual([before, 0]);
     field.remove();
+  });
+});
+
+describe('#134 Ctrl+S from a text field', () => {
+  let files: Blob[];
+  beforeEach(() => {
+    files = [];
+    URL.createObjectURL = vi.fn((file: Blob) => { files.push(file); return 'blob:kcomp-test'; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    closeDialog(byId<HTMLElement>('printModal'));
+    vi.restoreAllMocks();
+  });
+
+  const inField = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    document.activeElement!.dispatchEvent(ev);
+    return ev;
+  };
+  /** The browser sends `change` when a field with a new text loses the focus, jsdom does not. */
+  function typeInto(sel: string, text: string): HTMLInputElement {
+    const field = document.querySelector<HTMLInputElement>(sel)!;
+    field.focus();
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.addEventListener('blur', () => field.dispatchEvent(new Event('change', { bubbles: true })), { once: true });
+    return field;
+  }
+  /** Presses Ctrl+S in the focused field: one file, and nothing for the browser. */
+  async function savedFile(): Promise<ProjectDocument> {
+    const before = files.length;
+    expect(inField('s', { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(files.length - before, 'saves once').toBe(1);
+    return new Promise((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(JSON.parse(String(reader.result)) as ProjectDocument);
+      reader.readAsText(files[files.length - 1]);
+    });
+  }
+
+  it('project name and catalog search: saves once, the field keeps text and focus', async () => {
+    const name = typeInto('#projectNameInput', 'My board');
+    expect((await savedFile()).name).toBe('My board');
+    expect(document.activeElement).toBe(name);
+    const search = typeInto('#searchInput', 'led');
+    await savedFile();
+    expect([document.activeElement === search, search.value]).toEqual([true, 'led']);
+  });
+
+  it('project charter: what was typed is in the file, the dialog stays open and the focus in its field', async () => {
+    openProjectCharter();
+    const field = typeInto('[data-ch-field="teamName"]', 'Team Alpha');
+    expect((await savedFile()).proposal?.teamName).toBe('Team Alpha');
+    expect([isLayerOpen(), document.activeElement === field]).toEqual([true, true]);
+  });
+
+  it('Shield: a position that counts only on leaving the field is in the file, and the field has the focus after each redraw', async () => {
+    await activateWorkspace('shield');
+    placeTestPoint();
+    const X = '[data-opt-part-x]';
+    const old = typeInto(X, '1200');
+    const steps = projectSteps();
+    const point = (await savedFile()).nodes[0].shield!.parts.find((p) => p.footprintId === 'TestPoint_1mm')!;
+    expect(point.xUm, '1200 mil').toBe(30_480);
+    const hasFocus = (): boolean => document.activeElement === document.querySelector(X);
+    expect([old.isConnected, hasFocus()]).toEqual([false, true]);
+    // The Shield view is drawn once more 180 ms after an edit
+    const second = document.activeElement!;
+    await vi.waitFor(() => expect(second.isConnected).toBe(false));
+    expect(hasFocus()).toBe(true);
+    inField('Backspace');
+    expect([testPoints(), projectSteps()]).toEqual([1, steps]);
+  }, LAZY_LOAD_MS);
+
+  it('every other key stays with the field', () => {
+    typeInto('#searchInput', 'led');
+    const before = [modules(), projectSteps()];
+    for (const key of ['r', 's', 'Delete', 'Backspace']) expect(inField(key).defaultPrevented, key).toBe(false);
+    for (const key of ['z', 'y', 'a', 'c', 'v', 'x']) expect(inField(key, { ctrlKey: true }).defaultPrevented, key).toBe(false);
+    expect([modules(), projectSteps(), files.length, quickRotate.mock.calls.length]).toEqual([...before, 0, 0]);
   });
 });
 
