@@ -105,6 +105,7 @@ export function createShieldTouchUi(host: ShieldTouchUiHost): ShieldTouchUi {
   const bar = createShieldTouchBar({
     ...common,
     interaction,
+    draw: host.draw,
     getSlot: () => query('[data-shield-touch-slot]'),
     getCanvas: host.getCanvas,
     isShown: () => mobile.active || touch.fingerActive,

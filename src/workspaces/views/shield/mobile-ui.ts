@@ -63,7 +63,6 @@ const SHEET_TITLES: Readonly<Record<ShieldSheetId, string>> = {
 /** Controls whose effect is on the canvas. */
 export const SHOWS_ON_CANVAS = '[data-select-shield-part], [data-place-fp], [data-tool-mode], [data-act="astar"], [data-view-mode]';
 const CLOSES_SHEET = `${SHOWS_ON_CANVAS}, [data-opt-meta-apply], [data-ws-return], [data-toggle-bom]`;
-const FOCUSABLE = 'button, input, select, textarea';
 
 export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
   const { store } = host;
@@ -100,12 +99,10 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
       sheet.handle.close();
       return;
     }
-    const focus = body.contains(document.activeElement) ? [...body.querySelectorAll(FOCUSABLE)].indexOf(document.activeElement!) : -1;
     const { scrollTop } = body;
     if (!host.draw(body, `<div class="shield-sheet shield-sheet-${sheet.id}">${content.html}</div>`)) return;
     content.bind(body);
-    body.scrollTop = scrollTop;
-    if (focus >= 0 && !body.contains(document.activeElement)) body.querySelectorAll<HTMLElement>(FOCUSABLE)[focus]?.focus({ preventScroll: true });
+    body.scrollTop = scrollTop; // the focus stays on the same control, or in the sheet: ui/layout/dialog.ts
   };
 
   const open = (id: ShieldSheetId): void => {

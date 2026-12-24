@@ -3,7 +3,8 @@
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
 // key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
-// to. #144, #145 An emptied field shows its stored value again, #146 so does one with a value that is not taken. The real module in jsdom, with the events in the order Chrome sends them.
+// to. #144, #145 An emptied field shows its stored value again, #146 so does one with a value that is not taken. #140 The
+// same as #136 for the bar above the canvas and the arrows beside it. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -135,6 +136,41 @@ function focusCameFrom(how: () => 'keyboard' | 'mouse'): void {
   vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, sel: string) {
     return real.call(this, how() === 'keyboard' ? sel : sel.replace(', :focus-visible', ''));
   });
+}
+
+const PADS = [{ x: 300, y: 300 }, { x: 380, y: 300 }, { x: 460, y: 340 }];
+const doc = () => state.shield!;
+const preview = (): boolean => Boolean(document.querySelector('[data-astar-act]') ?? [...document.querySelectorAll('.shield-touch-bar strong')].find((e) => e.textContent!.startsWith('A*')));
+/** Three pads of one net: two routes for A*. */
+function openWithNets(width = 1440): void {
+  open(width);
+  for (const at of PADS) {
+    if (width < 1024) click('[data-toggle-bom]');
+    place(TEST_POINT, at);
+  }
+  key('Escape');
+  state.shield = { ...doc(), parts: doc().parts.map((p) => (p.footprintId === TEST_POINT ? { ...p, padNets: { '1': 'NET_GND' } } : p)) };
+  lateRedraw();
+  if (width >= 1024) click('[data-shield-phase="route"]');
+}
+function tabTo(sel: string): void {
+  key('Tab');
+  q<HTMLElement>(sel).focus();
+}
+/** The browser presses the focused button, unless the board has taken the key. */
+function pressKey(name: string): 'board' | 'button' | 'nobody' {
+  const el = document.activeElement;
+  if (key(name).defaultPrevented) return 'board';
+  if (!(el instanceof HTMLButtonElement)) return 'nobody';
+  el.click();
+  return 'button';
+}
+/** Mouse or finger: the button gets the focus, and in jsdom keeps it when it is drawn again. */
+function clickOn(sel: string): void {
+  const el = q<HTMLElement>(sel);
+  press(el, 0);
+  el.focus();
+  el.click();
 }
 
 beforeEach(() => {
@@ -689,41 +725,7 @@ describe('#138 Enter and Space on a button', () => {
   const REALISTIC = '[data-canvas-style="preview"]';
   /** Over the canvas; what it does draws nothing but the canvas, so it keeps the focus after a mouse click, too. */
   const ZOOM = '[data-act="zoom-in"]';
-  const PADS = [{ x: 300, y: 300 }, { x: 380, y: 300 }, { x: 460, y: 340 }];
 
-  const doc = () => state.shield!;
-  const preview = (): boolean => Boolean(document.querySelector('[data-astar-act]') ?? [...document.querySelectorAll('.shield-touch-bar strong')].find((e) => e.textContent!.startsWith('A*')));
-  /** Three pads of one net: two routes for A*. */
-  function openWithNets(width = 1440): void {
-    open(width);
-    for (const at of PADS) {
-      if (width < 1024) click('[data-toggle-bom]');
-      place(TEST_POINT, at);
-    }
-    key('Escape');
-    state.shield = { ...doc(), parts: doc().parts.map((p) => (p.footprintId === TEST_POINT ? { ...p, padNets: { '1': 'NET_GND' } } : p)) };
-    lateRedraw();
-    if (width >= 1024) click('[data-shield-phase="route"]');
-  }
-  function tabTo(sel: string): void {
-    key('Tab');
-    q<HTMLElement>(sel).focus();
-  }
-  /** The browser presses the focused button, unless the board has taken the key. */
-  function pressKey(name: string): 'board' | 'button' | 'nobody' {
-    const el = document.activeElement;
-    if (key(name).defaultPrevented) return 'board';
-    if (!(el instanceof HTMLButtonElement)) return 'nobody';
-    el.click();
-    return 'button';
-  }
-  /** Mouse or finger: the button gets the focus, and in jsdom keeps it when it is drawn again. */
-  function clickOn(sel: string): void {
-    const el = q<HTMLElement>(sel);
-    press(el, 0);
-    el.focus();
-    el.click();
-  }
   function knee(): string {
     key('Alt'); // the options bar is drawn again
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }));
@@ -857,7 +859,7 @@ describe('#138 Enter and Space on a button', () => {
     };
     for (const name of KEYS) {
       propose('mouse');
-      tabTo('[data-touch-act="0"]');
+      tabTo('[data-touch-act="discard"]');
       expect([pressKey(name), preview(), doc().traces.length]).toEqual(['button', false, 0]);
     }
     let tracks = 0;
@@ -867,6 +869,210 @@ describe('#138 Enter and Space on a button', () => {
       expect(doc().traces.length).toBeGreaterThan(tracks);
       tracks = doc().traces.length;
     }
+  });
+});
+
+describe('#140 the bar above the canvas and the arrows', () => {
+  const act = (id: string): string => `[data-touch-act="${id}"]`;
+  const STEP = '[data-nudge-step]';
+  const ARROW = '[data-nudge="1,0"]';
+  const PLACES = [['below the desktop width', 900], ['after a touch on a wide screen', 1440]] as const;
+  const CORNERS = [{ x: 200, y: 300 }, { x: 300, y: 380 }, { x: 420, y: 300 }, { x: 500, y: 420 }];
+
+  const finger = (at: { x: number; y: number }): void => { for (const t of ['pointerdown', 'pointerup', 'pointerleave']) pointer(q('.shield-canvas'), t, at); };
+  /** On a wide screen the bar comes with the finger. It touches the canvas and does nothing there. */
+  function touchCanvas(): void {
+    for (const t of ['pointerdown', 'pointercancel']) pointer(q('.shield-canvas'), t, { x: 8, y: 8 });
+    lateRedraw();
+  }
+  const bar = (): string => [...document.querySelectorAll<HTMLElement>('.shield-touch-bar [data-touch-act]')].map((b) => b.dataset.touchAct).join(' ');
+  const bend = (): string => q(act('knee')).getAttribute('aria-label')!;
+  const at = (): string => q('.shield-touch-text span').textContent!;
+  const drawings = (): number => doc().graphics.length;
+  /** Presses the key and tells which control has the focus then: always one that is in the page. */
+  function pressed(name: string): string {
+    expect(pressKey(name)).toBe('button');
+    const el = document.activeElement as HTMLElement;
+    expect(el.isConnected).toBe(true);
+    return el === document.body ? 'nothing' : el.dataset.touchAct ?? el.getAttributeNames().find((n) => n.startsWith('data-')) ?? el.className;
+  }
+  function draw(width: number, tool: 'wire' | 'polygon', corners: number): void {
+    open(width);
+    click(`[data-shield-rail-slot] [data-tool-mode="${tool}"]`);
+    for (const corner of CORNERS.slice(0, corners)) finger(corner);
+  }
+  function openWithPart(width: number, footprintId = TEST_POINT): void {
+    open(width);
+    if (width < 1024) click('[data-toggle-bom]');
+    place(footprintId);
+    key('Escape');
+    touchCanvas();
+  }
+
+  describe.each(PLACES)('%s', (_name, width) => {
+    it.each([[' ', ' '], ['Enter', 'Enter'], [' ', 'Enter']])('%j, then %j on ⤷ changes the bend twice, and the line stays open', (...keys) => {
+      draw(width, 'wire', 2);
+      const before = drawings();
+      const bends = [bend()];
+      tabTo(act('knee'));
+      for (const name of keys) {
+        expect(pressed(name)).toBe('knee');
+        bends.push(bend());
+      }
+      expect([new Set(bends).size, bar(), drawings()]).toEqual([3, 'undo-point knee done', before]);
+    });
+
+    it('⌫ keeps the focus while there is a point, also when ✓ turns into ✕; afterwards no other button has it', () => {
+      draw(width, 'wire', 2); // three points, one is the bend
+      tabTo(act('undo-point'));
+      const steps = [1, 2, 3].map(() => [pressed(' '), bar()]);
+      expect(steps).toEqual([['undo-point', 'undo-point knee done'], ['undo-point', 'undo-point knee cancel'], ['nothing', 'knee cancel']]);
+      const last = bend();
+      pressKey(' ');
+      expect(bend()).toBe(last);
+    });
+
+    it('an area: ⌫ with Enter', () => {
+      draw(width, 'polygon', 4);
+      const before = drawings();
+      tabTo(act('undo-point'));
+      expect([1, 2, 3].map(() => [pressed('Enter'), bar()])).toEqual([['undo-point', 'undo-point done'], ['undo-point', 'undo-point cancel'], ['undo-point', 'undo-point cancel']]);
+      expect(drawings()).toBe(before);
+    });
+
+    it('✕ drops the line and has the focus for the tool, like Escape twice', () => {
+      draw(width, 'wire', 1);
+      tabTo(act('cancel'));
+      expect([pressed(' '), bar()]).toEqual(['cancel', 'knee cancel']);
+      pressKey(' ');
+      expect(q('[data-shield-rail-slot] [data-tool-mode="select"]').classList.contains('active')).toBe(true);
+    });
+
+    it('✓ is gone after the line, and nothing else gets the focus', () => {
+      draw(width, 'wire', 2);
+      const before = drawings();
+      tabTo(act('done'));
+      expect([pressed(' '), bar(), drawings()]).toEqual(['nothing', 'knee cancel', before + 1]);
+    });
+
+    it('a track: ⤷ and ⊙', () => {
+      openWithNets(width);
+      click('[data-shield-rail-slot] [data-tool-mode="route"]');
+      finger(PADS[0]);
+      expect(bar()).toBe('undo-point knee via done');
+      const bends = [bend()];
+      tabTo(act('knee'));
+      for (let i = 0; i < 2; i++) {
+        expect(pressed(' ')).toBe('knee');
+        bends.push(bend());
+      }
+      expect(new Set(bends).size).toBe(3);
+      tabTo(act('via'));
+      expect(at()).toContain('F.Cu');
+      expect([pressed(' '), at().includes('B.Cu')]).toEqual(['via', true]);
+      expect([pressed('Enter'), at().includes('F.Cu')]).toEqual(['via', true]);
+    });
+
+    it('✥ closes and opens the arrows, the step size goes round', () => {
+      openWithPart(width);
+      tabTo(act('pad'));
+      expect([1, 2].map(() => [pressed(' '), Boolean(document.querySelector(STEP))])).toEqual([['pad', false], ['pad', true]]);
+      tabTo(STEP);
+      const sizes = [q(STEP).textContent];
+      for (const name of [' ', 'Enter', ' ']) {
+        expect(pressed(name)).toBe('data-nudge-step');
+        sizes.push(q(STEP).textContent);
+      }
+      expect([new Set(sizes).size, sizes[3]]).toEqual([3, sizes[0]]);
+    });
+
+    it('a held arrow stays the same button while the bar is drawn again with each step', () => {
+      vi.useFakeTimers();
+      try {
+        openWithPart(width);
+        const [arrow, start] = [q(ARROW), testPoints()[0]];
+        tabTo(act('more'));
+        pointer(arrow, 'pointerdown', { x: 0, y: 0 });
+        const seen = new Set([at()]);
+        for (let i = 0; i < 10; i++) {
+          vi.advanceTimersByTime(90);
+          seen.add(at());
+          expect([q(ARROW) === arrow, document.activeElement === q(act('more'))]).toEqual([true, true]);
+        }
+        expect(seen.size).toBeGreaterThan(4);
+        pointer(arrow, 'pointerup', { x: 0, y: 0 });
+        const end = testPoints()[0];
+        expect(end.xUm).toBeGreaterThan(start.xUm);
+        vi.advanceTimersByTime(1000);
+        expect(testPoints()[0]).toEqual(end);
+        mod.history!.undo();
+        expect(testPoints()[0]).toEqual(start);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('after a click the next key belongs to the board', () => {
+      openWithPart(width);
+      focusCameFrom(() => 'mouse');
+      q(act('pad')).focus();
+      click(act('pad'));
+      expect([document.activeElement, document.querySelector(STEP)]).toEqual([document.body, null]);
+    });
+  });
+
+  it('✕ drops a proposed route, and ⤷ in its place does not get the focus', () => {
+    openWithNets(900);
+    click('[data-shield-rail-slot] [data-tool-mode="route"]');
+    click('[data-shield-sheet="options"]');
+    click('.sheet [data-act="astar"]');
+    tabTo(act('discard'));
+    expect([pressed('Enter'), preview(), bar()]).toEqual(['nothing', false, 'knee cancel']);
+  });
+
+  const EFFECTS: Array<[string, string, () => boolean]> = [
+    ['✥', act('pad'), () => !document.querySelector(STEP)],
+    ['⋯', act('more'), () => Boolean(document.querySelector('.sheet'))],
+    ['✕', act('deselect'), () => !document.querySelector(X)],
+    ['the step size', STEP, () => q(STEP).textContent !== '25 mil']
+  ];
+  it.each(EFFECTS)('typed X, then one press on %s: the value is taken over and the button does its work', async (_name, sel, done) => {
+    openWithPart(1440);
+    expect(done()).toBe(false);
+    const button = q<HTMLElement>(sel);
+    type(X, '1400');
+    leaveTo(sel, 'click');
+    expect([testPoints()[0].xUm, button.isConnected, done()]).toEqual([35_560, true, false]);
+    await release(button);
+    expect(done()).toBe(true);
+    if (sel === act('pad')) expect(at()).toMatch(/^1400/); // what had to wait is drawn now
+  });
+
+  it('a press that ends beside the button draws the bar then', async () => {
+    openWithPart(1440);
+    const button = q<HTMLElement>(act('more'));
+    type(X, '1400');
+    leaveTo(act('more'), 'click');
+    expect(at()).not.toMatch(/^1400/);
+    await release(button, q('.shield-canvas'));
+    expect([at().startsWith('1400'), button.isConnected, document.querySelector('.sheet')]).toEqual([true, false, null]);
+  });
+
+  it.each(['keyboard', 'mouse'] as const)('a sheet does not look for its control by the number either (%s)', async (how) => {
+    openWithPart(900, 'MountingHole_M3');
+    click(act('more'));
+    [...document.querySelectorAll<HTMLElement>('.sheet button')].find((b) => b.textContent!.includes('action.properties'))!.click();
+    focusCameFrom(() => how);
+    const use = async (sel: string): Promise<void> => {
+      tabTo(sel);
+      expect(pressKey(' ')).toBe('button');
+      await nextTask();
+    };
+    await use('.sheet [data-mech-equip-one]');
+    // The button is gone. Its place has "Round" now: another Space would change the form.
+    expect([document.querySelector('.sheet [data-mech-equip-one]'), document.activeElement]).toEqual([null, q('.sheet-panel')]);
+    await use('.sheet [data-st-form="round"]');
+    expect(document.activeElement).toBe(q('.sheet [data-st-form="round"]'));
   });
 });
 

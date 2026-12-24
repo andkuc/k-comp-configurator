@@ -9,6 +9,7 @@ import { commitActiveDrawDraft, handleDrawToolRightClick, removeLastDraftPoint }
 import { NUDGE_STEPS, createNudge, nudgeStepUm, type NudgeStep } from './nudge';
 import { bindNudgeButtons } from './nudge-pad';
 import { kneeModeLabel } from './options-bar';
+import type { ShieldRedraw } from './redraw';
 import type { ShieldToolId } from './session-store';
 import { getMovableSelection, type CanvasPoint, type ShieldMovable } from './touch-hits';
 import { selectionActions, type ShieldTargetHost } from './touch-targets';
@@ -16,6 +17,7 @@ import { getShieldToolDef } from './tool-registry';
 
 export interface ShieldTouchBarHost extends Pick<ShieldTargetHost, 'store' | 't' | 'refreshPanels' | 'drawCanvas' | 'zoomTo' | 'openSheet'> {
   readonly interaction: ShieldInteractionController;
+  readonly draw: ShieldRedraw['draw'];
   getSlot(): HTMLElement | null;
   getCanvas(): HTMLCanvasElement | null;
   /** Below the desktop width always, above it only while a finger is at work. */
@@ -36,6 +38,8 @@ export interface ShieldTouchBar {
 }
 
 interface BarButton {
+  /** The same button after a change, wherever it is then: it keeps the focus and its click (#140). */
+  id: string;
   icon: string;
   label: string;
   run(): void;
@@ -96,15 +100,17 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     return { dx: drag?.dxUm ?? 0, dy: drag?.dyUm ?? 0 };
   }
 
-  const endTool = (): BarButton => ({ icon: '✕', label: t('placement.cancelShort'), run: act(() => store.setToolMode('select')) });
+  /** Like Escape: first what is being drawn, then the tool. */
+  const cancel = (run: () => void): BarButton => ({ id: 'cancel', icon: '✕', label: t('placement.cancelShort'), run: act(run) });
+  const endTool = (): BarButton => cancel(() => store.setToolMode('select'));
   const rotateCursor = (): BarButton => ({
-    icon: '↻', label: t('action.rotate'), run: () => handleDrawToolRightClick(store, interaction.transient.draw, drawCallbacks)
+    id: 'rotate', icon: '↻', label: t('action.rotate'), run: () => handleDrawToolRightClick(store, interaction.transient.draw, drawCallbacks)
   });
   const knee = (): BarButton => ({
-    icon: '⤷', label: `${t('shield.touchKnee')}: ${kneeModeLabel(store.kneeMode, t)}`, run: act(() => store.toggleKneeMode())
+    id: 'knee', icon: '⤷', label: `${t('shield.touchKnee')}: ${kneeModeLabel(store.kneeMode, t)}`, run: act(() => store.toggleKneeMode())
   });
-  const undoPoint = (run: () => void): BarButton => ({ icon: '⌫', label: t('shield.touchUndoPoint'), run: act(run) });
-  const done = (run: () => void): BarButton => ({ icon: '✓', label: t('shield.touchDone'), primary: true, run: act(run) });
+  const undoPoint = (run: () => void): BarButton => ({ id: 'undo-point', icon: '⌫', label: t('shield.touchUndoPoint'), run: act(run) });
+  const done = (run: () => void, id = 'done'): BarButton => ({ id, icon: '✓', label: t('shield.touchDone'), primary: true, run: act(run) });
   const drawCallbacks = {
     drawCanvas: host.drawCanvas, refreshPanels: host.refreshPanels, refreshHeader: host.refreshPanels, canUseTool: () => true
   };
@@ -116,8 +122,8 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
         title: `A* · ${store.astarPreview.netLabel}`,
         text: `${store.astarPreview.traces.length} seg · ${store.astarPreview.vias.length} via`,
         buttons: [
-          { icon: '✕', label: t('shield.astarCancel'), run: act(() => store.cancelDrafts()) },
-          done(() => store.acceptAStarPreview())
+          { id: 'discard', icon: '✕', label: t('shield.astarCancel'), run: act(() => store.cancelDrafts()) },
+          done(() => store.acceptAStarPreview(), 'accept')
         ]
       };
     }
@@ -126,8 +132,8 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
         title: t('shield.hintAim'),
         text: '',
         buttons: [
-          { icon: '↻', label: t('action.rotate'), run: interaction.rotateGhost },
-          { icon: '✕', label: t('placement.cancelShort'), run: act(() => { store.placingFootprintId = null; interaction.hideGhost(); }) }
+          { id: 'rotate', icon: '↻', label: t('action.rotate'), run: interaction.rotateGhost },
+          cancel(() => { store.placingFootprintId = null; interaction.hideGhost(); })
         ]
       };
     }
@@ -138,7 +144,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
         buttons: [
           undoPoint(() => store.removeLastRoutePoint()),
           knee(),
-          { icon: '⊙', label: t('shield.touchVia'), run: act(() => store.dropViaAndFlipLayer()) },
+          { id: 'via', icon: '⊙', label: t('shield.touchVia'), run: act(() => store.dropViaAndFlipLayer()) },
           done(() => store.cancelDrafts())
         ]
       };
@@ -155,7 +161,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
         ...(draft.kind === 'wire' ? [knee()] : []),
         complete
           ? done(() => commitActiveDrawDraft(store, draw, drawCallbacks))
-          : { icon: '✕', label: t('placement.cancelShort'), run: act(() => { draw.draft = null; }) }
+          : cancel(() => { draw.draft = null; })
       ]
     };
   };
@@ -164,11 +170,12 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     const sel = getMovableSelection(store);
     const part = store.getSelectedPart();
     const clear: BarButton = {
+      id: 'deselect',
       icon: '✕',
       label: t('shield.touchDeselect'),
       run: act(() => { store.clearSelection(); store.clearGroupSelection(); })
     };
-    const more: BarButton = { icon: '⋯', label: t('shield.touchActions'), run: host.openSelectionActions };
+    const more: BarButton = { id: 'more', icon: '⋯', label: t('shield.touchActions'), run: host.openSelectionActions };
     if (sel) {
       const title = sel.kind === 'group'
         ? `${countGroupSelectionItems(store.groupSelection)} ${t('shield.groupSelectedCount')}`
@@ -177,8 +184,8 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
         title,
         text: coord(sel),
         buttons: [
-          { icon: '✥', label: t('shield.nudgeTitle'), pressed: padOpen, run: () => { padOpen = !padOpen; sync(); } },
-          { icon: '⌖', label: t('shield.zoomToSelection'), run: () => host.zoomTo(sel.box) },
+          { id: 'pad', icon: '✥', label: t('shield.nudgeTitle'), pressed: padOpen, run: () => { padOpen = !padOpen; sync(); } },
+          { id: 'zoom', icon: '⌖', label: t('shield.zoomToSelection'), run: () => host.zoomTo(sel.box) },
           more,
           clear
         ]
@@ -197,7 +204,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     const tool = store.toolMode;
     if (tool === 'select') {
       return store.statusMessage
-        ? { title: '', text: store.statusMessage, buttons: [{ icon: '✕', label: t('modal.close'), run: act(() => { store.statusMessage = null; }) }] }
+        ? { title: '', text: store.statusMessage, buttons: [{ id: 'close', icon: '✕', label: t('modal.close'), run: act(() => { store.statusMessage = null; }) }] }
         : null;
     }
     const m = tool === 'ruler' && store.lastRuler && !interaction.transient.tools.rulerDrag
@@ -218,7 +225,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
 
   const barHtml = (spec: BarSpec): string => `
     <div class="shield-touch-text"><strong>${escapeHtml(spec.title)}</strong><span>${escapeHtml(spec.text)}</span></div>
-    ${spec.buttons.map((b, i) => `<button type="button" class="shield-touch-btn${b.primary ? ' is-primary' : ''}" data-touch-act="${i}"${b.pressed === undefined ? '' : ` aria-pressed="${b.pressed}"`} aria-label="${escapeHtml(b.label)}" title="${escapeHtml(b.label)}"><span aria-hidden="true">${b.icon}</span>${b.primary ? `<span>${escapeHtml(b.label)}</span>` : ''}</button>`).join('')}`;
+    ${spec.buttons.map((b) => `<button type="button" class="shield-touch-btn${b.primary ? ' is-primary' : ''}" data-touch-act="${b.id}"${b.pressed === undefined ? '' : ` aria-pressed="${b.pressed}"`} aria-label="${escapeHtml(b.label)}" title="${escapeHtml(b.label)}"><span aria-hidden="true">${b.icon}</span>${b.primary ? `<span>${escapeHtml(b.label)}</span>` : ''}</button>`).join('')}`;
 
   const padHtml = (): string => {
     const size = formatShieldLength(nudgeStepUm(store, step), store.unit);
@@ -232,7 +239,10 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
       ${arrow(0, 1, '▼', 'shield.nudgeDown')}`;
   };
 
-  /** One child per element of the overlay, touched only when it changes: a held arrow must survive the redraws it causes. */
+  /**
+   * One child per element of the overlay, touched only when it changes: a held arrow must survive the redraws it causes, and
+   * `draw()` alone writes the same content anew. While a button in it is pressed, nothing is drawn, so it is not noted either.
+   */
   const place = (slot: HTMLElement, cls: string, html: string | null, attrs: Record<string, string> = {}): HTMLElement | null => {
     let el = slot.querySelector<HTMLElement>(`:scope > .${cls}`);
     if (html === null) {
@@ -245,10 +255,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
       for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
       slot.appendChild(el);
     }
-    if (rendered.get(el) !== html) {
-      rendered.set(el, html);
-      el.innerHTML = html;
-    }
+    if (rendered.get(el) !== html && host.draw(el, html)) rendered.set(el, html);
     return el;
   };
   const rendered = new WeakMap<HTMLElement, string>();
@@ -258,8 +265,8 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     bound.add(slot);
     slot.addEventListener('click', (e) => {
       const target = e.target as Element | null;
-      const idx = target?.closest<HTMLElement>('[data-touch-act]')?.dataset.touchAct;
-      if (idx !== undefined) buttons[Number(idx)]?.run();
+      const id = target?.closest<HTMLElement>('[data-touch-act]')?.dataset.touchAct;
+      buttons.find((b) => b.id === id)?.run();
       if (target?.closest('[data-nudge-step]')) {
         step = NUDGE_STEPS[(NUDGE_STEPS.indexOf(step) + 1) % NUDGE_STEPS.length];
         sync();
