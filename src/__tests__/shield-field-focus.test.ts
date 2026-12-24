@@ -272,6 +272,32 @@ describe('#135 Tab or a click goes on to the next control', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it.each(['Tab', 'click'] as const)('#143 with mm: X, %s, Y, and what is left untouched keeps its µm', async (how) => {
+    localStorage.setItem(SHIELD_GRID_STORAGE_KEY, JSON.stringify({ unit: 'mm' }));
+    open();
+    localStorage.removeItem(SHIELD_GRID_STORAGE_KEY);
+    place(TEST_POINT);
+    const at = (xUm: number, yUm: number): void => {
+      state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === TEST_POINT ? { ...p, xUm, yUm } : p)) };
+      lateRedraw();
+    };
+    const go = async (from: string, text: string, to: string): Promise<void> => {
+      if (how === 'click') await typeAndClick(from, text, to);
+      else { type(from, text); leaveTo(to, 'Tab'); }
+      expect(document.activeElement).toBe(q(to));
+    };
+    at(67_945, 50_165);
+    await go(X, '30.5', Y);
+    expect(testPoints(), 'Y was only entered').toEqual([{ xUm: 30_500, yUm: 50_165 }]);
+    await go(Y, '35.5', X);
+    expect(testPoints()).toEqual([{ xUm: 30_500, yUm: 35_500 }]);
+    at(67_945, 50_165);
+    await go(Y, '35.5', X);
+    expect(testPoints(), 'X was only entered').toEqual([{ xUm: 67_945, yUm: 35_500 }]);
+    lateRedraw();
+    expect([testPoints(), q(X).value]).toEqual([[{ xUm: 67_945, yUm: 35_500 }], '67.94']);
+  });
+
   it('in a sheet too, where the old field used to get the focus back', async () => {
     open(900);
     click('[data-toggle-bom]');

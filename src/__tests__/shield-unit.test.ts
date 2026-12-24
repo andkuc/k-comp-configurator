@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #142 The unit of the Shield view comes from the level and the grid together: "Beginner" only knows mm, also while the grid is stored
 // in mil, which is the default. What a field shows and how it is read must be the same unit, and every readout has it too, also after
-// the level has changed with the view open. The real module in jsdom.
+// the level has changed with the view open. #143 A field shows a rounded value, so typing in one of a pair leaves the other alone.
+// The real module in jsdom.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY, type ShieldUnit } from '../core/shield';
@@ -382,5 +383,134 @@ describe('#142 the level changes while the Shield is open', () => {
     setLevel('professional');
     expect([q('[data-grid-size-input]').value, type('[data-grid-size-input]', '20')]).toEqual(['50', '20']);
     expect(JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!).sizeUm).toBe(508);
+  });
+});
+
+describe('#143 only the field that was changed is read', () => {
+  const [WIDTH, HEIGHT_MM] = ['[data-outline-w]', '[data-outline-h]'];
+  const UNITS = [['beginner', 'mm'], ['intermediate', 'mm'], ['intermediate', 'mil'], ['professional', 'mm'], ['professional', 'mil']] as const;
+  const CASES = UNITS.flatMap(([level, unit]) => PLACES.map(([where, width]) => ({ level, unit, where, width })));
+  /** Moves the part without a step, as a loaded project has it. */
+  function put(xUm: number, yUm: number): void {
+    state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === 'TestPoint_1mm' ? { ...p, xUm, yUm } : p)) };
+    mod.onProjectChange!(project());
+  }
+  type Rect = readonly [minX: number, minY: number, maxX: number, maxY: number];
+  function putOutline([minX, minY, maxX, maxY]: Rect): void {
+    state.shield = { ...state.shield!, outline: { ...state.shield!.outline, baseRectUm: { minX, minY, maxX, maxY } } };
+    mod.onProjectChange!(project());
+  }
+  const outline = (): Rect => {
+    const { minX, minY, maxX, maxY } = state.shield!.outline.baseRectUm!;
+    return [minX, minY, maxX, maxY];
+  };
+
+  it.each(CASES)('$level, $unit, $where: X and Y of a part', ({ level, unit, width }) => {
+    open(level, level === 'beginner' ? 'mil' : unit, width);
+    place();
+    // Neither is a value the fields can show: 67.94 and 50.16 mm, 2675.2 and 1974.8 mil
+    const [xUm, yUm] = unit === 'mm' ? [67_945, 50_165] : [67_949, 50_161];
+    put(xUm, yUm);
+    const at = options(width);
+    const [value, um] = unit === 'mm' ? ['35.56', 35_560] : ['1450', 36_830];
+    expect([type(at + Y, value), part()]).toEqual([value, { xUm, yUm: um }]);
+    put(xUm, yUm);
+    expect([type(at + X, value), part()]).toEqual([value, { xUm: um, yUm }]);
+  });
+
+  it('mm: a part on the grid of 25 mil is still on it in the other direction', () => {
+    open('professional', 'mm');
+    place();
+    put(67_945, 50_165);
+    type(Y, '35.56');
+    expect(part().xUm % 635).toBe(0);
+    click('[data-toggle-popover="grid"]');
+    click('[data-grid-unit="mil"]');
+    expect(text('.shield-inspector .shield-prop-coords')).toContain('X: 2675.0 mil Y: 1400.0 mil');
+  });
+
+  it.each([['mm', 67_945, 50_165], ['mil', 67_949, 50_161]] as const)('%s: arrow keys in one field, then in the other', (unit, xUm, yUm) => {
+    open('professional', unit);
+    place();
+    put(xUm, yUm);
+    const um = (shown: string): number => Math.round(Number(shown) * (unit === 'mm' ? 1000 : 25.4));
+    for (let i = 0; i < 3; i++) expect([um(arrowUp(Y)), part().xUm]).toEqual([part().yUm, xUm]);
+    expect(part().yUm).toBeGreaterThan(yUm);
+    const y = part().yUm;
+    for (let i = 0; i < 3; i++) expect([um(arrowUp(X)), part().yUm]).toEqual([part().xUm, y]);
+    expect(part().xUm).toBeGreaterThan(xUm);
+  });
+
+  it('the field that was typed in is rounded to whole µm as before', () => {
+    open('professional', 'mm');
+    place();
+    put(67_945, 50_165);
+    expect([type(X, '30.1234'), part()]).toEqual(['30.12', { xUm: 30_123, yUm: 50_165 }]);
+    expect([type(Y, '35.4567'), part()]).toEqual(['35.46', { xUm: 30_123, yUm: 35_457 }]);
+  });
+
+  it('the other coordinate is the one the part has now, also when the bar was not drawn again', () => {
+    open('professional', 'mm');
+    place();
+    put(67_945, 50_165);
+    const [x, y] = [q(X), q(Y)];
+    put(67_943, 50_163);
+    expect([q(X) === x, q(Y) === y], 'the fields look the same, so they stay').toEqual([true, true]);
+    type(Y, '35.5');
+    expect(part()).toEqual({ xUm: 67_943, yUm: 35_500 });
+    put(67_945, 50_165);
+    put(67_943, 50_163);
+    type(X, '30.5');
+    expect(part()).toEqual({ xUm: 30_500, yUm: 50_163 });
+  });
+
+  it('one step per input, back to the exact position, and none without a change', () => {
+    open('professional', 'mm');
+    place();
+    const start = part();
+    type(X, '30');
+    type(X, '30.00');
+    type(Y, '35');
+    type(Y, '35.0');
+    expect(part()).toEqual({ xUm: 30_000, yUm: 35_000 });
+    mod.history!.undo();
+    expect(part()).toEqual({ xUm: 30_000, yUm: start.yUm });
+    mod.history!.undo();
+    expect(part()).toEqual(start);
+    mod.history!.undo();
+    expect(state.shield!.parts.some((p) => p.footprintId === 'TestPoint_1mm'), 'the step before placed the part').toBe(false);
+  });
+
+  /** 56.25 x 58.88 mm around the headers, as "Compact" makes it. The fields show 56.3 and 58.9. */
+  const RECT: Rect = [12_750, 4000, 69_000, 62_880];
+  it.each(PLACES)('width and height of the outline, %s', (_name, width) => {
+    open('professional', 'mil', width);
+    const at = options(width);
+    putOutline(RECT);
+    expect([q(at + WIDTH).value, q(at + HEIGHT_MM).value]).toEqual(['56.3', '58.9']);
+    expect([type(at + WIDTH, '60'), outline()]).toEqual(['60.0', [10_875, 4000, 70_875, 62_880]]);
+    mod.history!.undo();
+    expect(outline()).toEqual(RECT);
+    mod.onProjectChange!(project());
+    expect([type(at + HEIGHT_MM, '64'), outline()]).toEqual(['64.0', [12_750, 1440, 69_000, 65_440]]);
+    mod.history!.undo();
+    expect(outline()).toEqual(RECT);
+  });
+
+  it('outline: the arrow keys leave the other side alone, and it is the one of now', () => {
+    open('professional', 'mil');
+    putOutline(RECT);
+    const [w, h] = [q(WIDTH), q(HEIGHT_MM)];
+    const moved: Rect = [12_760, 4010, 69_010, 62_890];
+    putOutline(moved);
+    expect([q(WIDTH) === w, q(HEIGHT_MM) === h], 'the fields look the same, so they stay').toEqual([true, true]);
+    for (let i = 0; i < 3; i++) arrowUp(WIDTH);
+    expect([outline()[1], outline()[3]]).toEqual([4010, 62_890]);
+    expect(outline()[2] - outline()[0]).toBeGreaterThan(57_000);
+    putOutline(RECT);
+    putOutline(moved);
+    for (let i = 0; i < 3; i++) arrowUp(HEIGHT_MM);
+    expect([outline()[0], outline()[2]]).toEqual([12_760, 69_010]);
+    expect(outline()[3] - outline()[1]).toBeGreaterThan(60_000);
   });
 });

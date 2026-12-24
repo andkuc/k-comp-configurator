@@ -366,19 +366,18 @@ export function bindShieldOptionsBarEvents(
       commitMeta();
     }
   });
-  const commitPartXY = (): void => {
-    const part = store.getSelectedPart();
-    if (!part || part.locked) return;
-    const xEl = slot.querySelector<HTMLInputElement>('[data-opt-part-x]');
-    const yEl = slot.querySelector<HTMLInputElement>('[data-opt-part-y]');
-    const nx = Number(xEl?.value);
-    const ny = Number(yEl?.value);
-    if (Number.isFinite(nx) && Number.isFinite(ny)) {
-      if (store.setPartCoords(part.id, unitToUm(nx, unit), unitToUm(ny, unit))) handlers.onChanged();
-    }
+  /** Reads only the field that was changed: the other one shows a rounded value, so that coordinate stays as stored (#143). */
+  const bindPartCoord = (axis: 'x' | 'y'): void => {
+    slot.querySelector<HTMLInputElement>(`[data-opt-part-${axis}]`)?.addEventListener('change', (ev) => {
+      const part = store.getSelectedPart();
+      const v = Number((ev.currentTarget as HTMLInputElement).value);
+      if (!part || part.locked || !Number.isFinite(v)) return;
+      const um = unitToUm(v, unit);
+      if (store.setPartCoords(part.id, axis === 'x' ? um : part.xUm, axis === 'y' ? um : part.yUm)) handlers.onChanged();
+    });
   };
-  slot.querySelector<HTMLInputElement>('[data-opt-part-x]')?.addEventListener('change', commitPartXY);
-  slot.querySelector<HTMLInputElement>('[data-opt-part-y]')?.addEventListener('change', commitPartXY);
+  bindPartCoord('x');
+  bindPartCoord('y');
   slot.querySelectorAll<HTMLElement>('[data-opt-ruler-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.rulerMode = btn.dataset.optRulerMode === 'mark' ? 'mark' : 'measure';

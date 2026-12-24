@@ -199,24 +199,20 @@ export function bindShieldOutlineBarEvents(
   onChanged: () => void,
   onHeaderRefresh: () => void
 ): void {
-  const commitSize = (): void => {
-    if (!store.doc) return;
-    const wEl = slot.querySelector<HTMLInputElement>('[data-outline-w]');
-    const hEl = slot.querySelector<HTMLInputElement>('[data-outline-h]');
-    const wMm = Number(wEl?.value);
-    const hMm = Number(hEl?.value);
-    if (!Number.isFinite(wMm) || !Number.isFinite(hMm)) return;
-    const cur = getEditableBaseRectUm(store.doc.outline);
-    const cx = Math.round((cur.minX + cur.maxX) / 2);
-    const cy = Math.round((cur.minY + cur.maxY) / 2);
-    const hw = Math.round(mmToUm(Math.max(15, wMm)) / 2);
-    const hh = Math.round(mmToUm(Math.max(15, hMm)) / 2);
-    store.applyOutlineRect({ minX: cx - hw, minY: cy - hh, maxX: cx + hw, maxY: cy + hh });
-    onChanged();
+  /** Each field resizes only its own side, around the centre: the other one shows a rounded value and stays as stored (#143). */
+  const bindSize = (sel: string, min: 'minX' | 'minY', max: 'maxX' | 'maxY'): void => {
+    slot.querySelector<HTMLInputElement>(sel)?.addEventListener('change', (ev) => {
+      const mm = Number((ev.currentTarget as HTMLInputElement).value);
+      if (!store.doc || !Number.isFinite(mm)) return;
+      const cur = getEditableBaseRectUm(store.doc.outline);
+      const mid = Math.round((cur[min] + cur[max]) / 2);
+      const half = Math.round(mmToUm(Math.max(15, mm)) / 2);
+      store.applyOutlineRect({ ...cur, [min]: mid - half, [max]: mid + half });
+      onChanged();
+    });
   };
-
-  slot.querySelector<HTMLInputElement>('[data-outline-w]')?.addEventListener('change', commitSize);
-  slot.querySelector<HTMLInputElement>('[data-outline-h]')?.addEventListener('change', commitSize);
+  bindSize('[data-outline-w]', 'minX', 'maxX');
+  bindSize('[data-outline-h]', 'minY', 'maxY');
 
   slot.querySelector<HTMLElement>('[data-toggle-outline-menu]')?.addEventListener('click', () => {
     store.togglePopover('outline');
