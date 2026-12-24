@@ -85,11 +85,11 @@ function menuButton(el: HTMLElement): HTMLElement | null {
 }
 
 /**
- * The focus for a control that was drawn again, on the new one. In a text field typing goes on at its end; with `'all'` it
- * replaces the text, as after Tab (#135).
+ * The focus for a control that was drawn again, on the new one in `within`. In a text field typing goes on at its end; with
+ * `'all'` it replaces the text, as after Tab (#135).
  */
-export function refocus(el: HTMLElement, caret: 'end' | 'all' = 'end'): void {
-  const now = sameControl(el, document);
+export function refocus(el: HTMLElement, caret: 'end' | 'all' = 'end', within: ParentNode = document): void {
+  const now = sameControl(el, within);
   if (!now || !focusOn(now) || now === el) return;
   now.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // its panel starts at the top again
   if (!(now instanceof HTMLInputElement) || !now.matches('[type="text"], [type="number"]')) return;

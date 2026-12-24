@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
-// next control after Tab or a click. The real module in jsdom, with the events in the order Chrome sends them.
+// next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
+// key. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { state } from '../core/state';
@@ -73,13 +74,13 @@ function enter(): void {
 }
 /**
  * Leaves a field with a new text. Measured in Chrome: nothing has the focus any more, then come `change` and `blur`, and `next` gets
- * the focus only if it is still in the page and no listener has given the focus away.
+ * the focus only if it is still in the page and no listener has given the focus away. A click is only pressed here: `release()`.
  */
-function leaveTo(sel: string | null, how: 'Tab' | 'click'): void {
+function leaveTo(sel: string | null, how: 'Tab' | 'click' | 'right click'): void {
   const field = document.activeElement as HTMLElement;
   const next = sel ? q<HTMLElement>(sel) : null;
   if (how === 'Tab') key('Tab');
-  else if (next) pointer(next, 'pointerdown', { x: 0, y: 0 }, 'mouse');
+  else if (next) press(next, how === 'click' ? 0 : 2);
   const silence = (e: Event): void => e.stopImmediatePropagation();
   for (const t of ['blur', 'focusout']) window.addEventListener(t, silence, true);
   field.blur();
@@ -87,6 +88,33 @@ function leaveTo(sel: string | null, how: 'Tab' | 'click'): void {
   change(field);
   field.dispatchEvent(new FocusEvent('blur', { relatedTarget: next }));
   if (document.activeElement === document.body && next?.isConnected) next.focus();
+}
+
+function press(el: Element, button: 0 | 2): void {
+  pointer(el, 'pointerdown', { x: 0, y: 0 }, 'mouse');
+  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button, buttons: button ? 2 : 1 }));
+}
+const nextTask = (): Promise<void> => new Promise((done) => { setTimeout(done); });
+/** Lets the mouse button go. The browser makes a click of it only if the pressed control is still in the page. */
+async function release(el: HTMLElement, over: HTMLElement = el): Promise<void> {
+  const target = over.isConnected ? over : document.body;
+  target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  if (target === el) el.click();
+  await nextTask();
+}
+/** Typed, then one click on another control. */
+async function typeAndClick(field: string, text: string, sel: string): Promise<void> {
+  type(field, text);
+  const el = q<HTMLElement>(sel);
+  leaveTo(sel, 'click');
+  await release(el);
+}
+/** jsdom takes every focus for one from the keyboard. */
+function focusCameFrom(how: () => 'keyboard' | 'mouse'): void {
+  const real = Element.prototype.matches;
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, sel: string) {
+    return real.call(this, how() === 'keyboard' ? sel : sel.replace(', :focus-visible', ''));
+  });
 }
 
 beforeEach(() => {
@@ -172,11 +200,8 @@ describe('#135 Enter goes on in the field', () => {
   it('a list or checkbox keeps the focus only when it is used with the keyboard', () => {
     open();
     place('Standoff');
-    const real = Element.prototype.matches;
     let keyboard = true;
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, sel: string) {
-      return real.call(this, keyboard ? sel : sel.replace(', :focus-visible', ''));
-    });
+    focusCameFrom(() => (keyboard ? 'keyboard' : 'mouse'));
     for (const sel of ['[data-st-fasteners]', '[data-st-mat]']) {
       for (keyboard of [true, false]) {
         q<HTMLElement>(sel).focus();
@@ -204,13 +229,20 @@ describe('#135 Tab or a click goes on to the next control', () => {
     expect(testPoints()).toEqual([{ xUm: 30_480, yUm: 36_830 }]);
   });
 
-  it('a click: the field without a selection, a button, and nothing that is gone', () => {
+  it('a click: the field without a selection, a button, and nothing that is gone', async () => {
     open();
     place(TEST_POINT);
     const select = vi.spyOn(HTMLInputElement.prototype, 'select');
     type(X, '1200');
+    const pressed = q(Y);
     leaveTo(Y, 'click');
     expect(document.activeElement).toBe(q(Y));
+    await release(pressed);
+    expect([pressed.isConnected, document.activeElement === q(Y)], 'drawn after the click').toEqual([false, true]);
+    type(X, '1210');
+    const other = q(Y);
+    leaveTo(Y, 'right click');
+    expect([other.isConnected, document.activeElement === q(Y)], 'nothing to wait for').toEqual([false, true]);
     expect(select).not.toHaveBeenCalled();
     type(Y, '1450');
     leaveTo(FLIP, 'click');
@@ -316,5 +348,199 @@ describe('#135 a redraw nobody typed for leaves the field alone', () => {
     change(field);
     expect([field.isConnected, document.activeElement === document.body]).toEqual([false, true]);
     open();
+  });
+});
+
+describe('#136 the first click after typing counts', () => {
+  const part = (): { xUm: number; side: string; rotationDeg: number } => {
+    const { xUm, side, rotationDeg } = state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!;
+    return { xUm, side, rotationDeg };
+  };
+  const has = (sel: string) => (): boolean => document.querySelector(sel) !== null;
+  const active = (sel: string) => (): boolean => /\b(active|btn-primary)\b/.test(q<HTMLElement>(sel).className);
+
+  it('⇅: the value is taken over with the press, the part turned over with the release, and then the keys belong to the board', async () => {
+    open();
+    place(TEST_POINT);
+    focusCameFrom(() => 'mouse');
+    type(X, '1200');
+    const button = q<HTMLElement>(FLIP);
+    leaveTo(FLIP, 'click');
+    expect(part()).toEqual({ xUm: 30_480, side: 'top', rotationDeg: 0 });
+    expect(q<HTMLElement>('.shield-prop-coords').textContent, 'other regions do not wait').toContain('X: 1200.0');
+    lateRedraw();
+    expect(button.isConnected).toBe(true);
+    const released = release(button);
+    expect(button.isConnected, 'drawn with the click').toBe(false);
+    await released;
+    expect(part()).toEqual({ xUm: 30_480, side: 'bottom', rotationDeg: 0 });
+    expect([button.isConnected, q<HTMLElement>(FLIP).textContent, document.activeElement === document.body]).toEqual([false, '⇅ Bot', true]);
+    expect(mod.history!.canUndo()).toBe(true);
+    mod.history!.undo();
+    expect(part(), 'two steps').toEqual({ xUm: 30_480, side: 'top', rotationDeg: 0 });
+  });
+
+  const CONTROLS: ReadonlyArray<[name: string, sel: string, done: () => boolean]> = [
+    ['↻ in the inspector', '.shield-inspector [data-part-act="rotate"]', () => part().rotationDeg === 90],
+    ['the phase "Route"', '[data-shield-phase="route"]', () => !has(X)() && has('[data-astar-act], [data-toggle-pour]')()],
+    ['a tool', '[data-shield-rail-slot] [data-tool-mode="ruler"]', has('[data-opt-ruler-mode]')],
+    ['"Realistic"', '[data-canvas-style="preview"]', active('[data-canvas-style="preview"]')],
+    ['the grid button', '[data-toggle-popover="grid"]', has('[data-shield-grid-dialog]')],
+    ['the outline menu', '[data-toggle-outline-menu]', has('[data-outline-inspector]')],
+    ['a new part', `.shield-palette [data-place-fp="${TEST_POINT}"]`, active(`.shield-palette [data-place-fp="${TEST_POINT}"]`)]
+  ];
+  it.each(CONTROLS)('%s', async (_name, sel, done) => {
+    open();
+    place(TEST_POINT);
+    expect(done()).toBe(false);
+    await typeAndClick(X, '1200', sel);
+    expect([done(), part().xUm]).toEqual([true, 30_480]);
+  });
+
+  it('a list opens with it and stays open until something is chosen', async () => {
+    open();
+    place('Standoff');
+    focusCameFrom(() => 'mouse');
+    const THREAD = '[data-st-thread]';
+    const list = q<HTMLSelectElement>(THREAD);
+    await typeAndClick('[data-st-len-input]', '12', THREAD);
+    lateRedraw();
+    list.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0 }));
+    expect([list.isConnected, document.activeElement === list]).toEqual([true, true]);
+    const standoff = () => state.shield!.parts.find((p) => p.footprintId.startsWith('Standoff') && !p.locked)!.standoff!;
+    list.value = 'M4';
+    change(list);
+    expect([standoff().lengthMm, standoff().thread]).toEqual([12, 'M4']);
+    expect([list.isConnected, q<HTMLSelectElement>(THREAD).value]).toEqual([false, 'M4']);
+  });
+
+  it('a list closed without a choice holds nothing up: Escape closes the menu, Tab goes on, a press on the board shows its part', async () => {
+    const PRESET = '[data-shield-preset]';
+    const WIDTH = '[data-outline-w]';
+    const field = (): string => q(X).getAttribute('value')!;
+    open();
+    place(TEST_POINT, { x: 300, y: 300 });
+    place(TEST_POINT, { x: 420, y: 300 });
+    click('[data-toggle-outline-menu]');
+    await typeAndClick(X, '1200', PRESET);
+    key('Escape');
+    expect(has('[data-outline-inspector]')()).toBe(false);
+
+    const select = vi.spyOn(HTMLInputElement.prototype, 'select');
+    await typeAndClick(X, '1210', PRESET);
+    expect(field(), 'waits').toBe('1200');
+    const next = q(WIDTH);
+    key('Tab');
+    q<HTMLElement>(PRESET).dispatchEvent(new FocusEvent('blur', { relatedTarget: next }));
+    expect([field(), next.isConnected, document.activeElement === q(WIDTH)]).toEqual(['1210', false, true]);
+    expect(select.mock.instances).toEqual([q(WIDTH)]);
+
+    await typeAndClick(X, '1220', PRESET);
+    pointer(q('.shield-canvas'), 'pointerdown', { x: 300, y: 300 }, 'mouse');
+    expect(Number(field()), 'the other part').toBeCloseTo(testPoints()[0].xUm / 25.4, 0);
+  });
+
+  it('a checkbox', async () => {
+    open();
+    place('Standoff');
+    const BOX = '[data-st-fasteners]';
+    const before = q(BOX).checked;
+    await typeAndClick('[data-st-len-input]', '12', BOX);
+    expect([q(BOX).checked, q('[data-st-len-input]').value]).toEqual([!before, '12']);
+  });
+
+  it('without a click the panel is drawn when the button is let go, or when the mouse comes back without it', async () => {
+    open();
+    place(TEST_POINT);
+    for (const [value, letGo] of [
+      ['1200', (el: HTMLElement) => release(el, q<HTMLElement>('.shield-inspector'))],
+      ['1210', async () => { document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0 })); }]
+    ] as const) {
+      type(X, value);
+      const button = q<HTMLElement>(FLIP);
+      leaveTo(FLIP, 'click');
+      document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1 }));
+      expect([button.isConnected, q(X).getAttribute('value') === value]).toEqual([true, false]);
+      await letGo(button);
+      expect([button.isConnected, q(X).getAttribute('value'), part().side]).toEqual([false, value, 'top']);
+    }
+  });
+
+  it('in a sheet', async () => {
+    open(900);
+    click('[data-toggle-bom]');
+    click(`.sheet [data-place-fp="${TEST_POINT}"]`);
+    mouse({ x: 300, y: 300 });
+    click('[data-shield-sheet="options"]');
+    await typeAndClick(`.sheet ${X}`, '1200', '.sheet [data-part-act="flip"]');
+    expect(part()).toEqual({ xUm: 30_480, side: 'bottom', rotationDeg: 0 });
+    expect(q<HTMLElement>('.sheet').contains(document.activeElement)).toBe(true);
+  });
+
+  it('leaving Shield during a press draws nothing afterwards', async () => {
+    open();
+    place(TEST_POINT);
+    type(X, '1200');
+    const button = q<HTMLElement>(FLIP);
+    leaveTo(FLIP, 'click');
+    mod.unmount();
+    await release(button);
+    expect(document.querySelector('.shield-ws-shell')).toBeNull();
+    open();
+  });
+});
+
+describe('#136 a button used with the keyboard keeps the focus', () => {
+  function enterOn(sel: string): HTMLElement {
+    const button = q<HTMLElement>(sel);
+    button.focus();
+    if (!key('Enter').defaultPrevented) button.click();
+    return button;
+  }
+
+  it.each(['.shield-options-bar', '.shield-inspector'])('↻ in %s, twice, and not the other ↻', (region) => {
+    open();
+    place(TEST_POINT);
+    const sel = `${region} [data-part-act="rotate"]`;
+    for (const deg of [90, 180]) {
+      const old = enterOn(sel);
+      expect([old.isConnected, document.activeElement === q(sel)]).toEqual([false, true]);
+      lateRedraw();
+      expect(document.activeElement).toBe(q(sel));
+      expect(state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!.rotationDeg).toBe(deg);
+    }
+  });
+
+  it.each(['[data-shield-phase="route"]', '[data-shield-rail-slot] [data-tool-mode="ruler"]', '[data-canvas-style="preview"]', '[data-toggle-popover="grid"]'])('%s', (sel) => {
+    open();
+    const old = enterOn(sel);
+    expect([old.isConnected, document.activeElement === q(sel)]).toEqual([false, true]);
+  });
+
+  it('after a mouse click the next key belongs to the board', () => {
+    open();
+    place(TEST_POINT);
+    focusCameFrom(() => 'mouse');
+    q<HTMLElement>(FLIP).focus();
+    click(FLIP);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('in a sheet and in the bar above the canvas', () => {
+    open(900);
+    click('[data-toggle-bom]');
+    click(`.sheet [data-place-fp="${TEST_POINT}"]`);
+    mouse({ x: 300, y: 300 });
+    click('[data-shield-sheet="options"]');
+    enterOn('.sheet [data-part-act="rotate"]');
+    expect(document.activeElement).toBe(q('.sheet [data-part-act="rotate"]'));
+    // Without the fields for the size there are fewer controls before it
+    click('.sheet [data-toggle-outline-menu]');
+    enterOn('.sheet [data-outline-mode="custom-edge-cuts"]');
+    expect(document.querySelector('.sheet [data-outline-w]')).toBeNull();
+    expect(document.activeElement).toBe(q('.sheet [data-outline-mode="custom-edge-cuts"]'));
+    closeSheet();
+    const old = enterOn('[data-mobile-act="undo"]');
+    expect([old.isConnected, document.activeElement === q('[data-mobile-act="undo"]')]).toEqual([false, true]);
   });
 });

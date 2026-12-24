@@ -1,45 +1,66 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Drawing the panels again while somebody types in them (#135). Nearly every edit writes the HTML of the options bar, the
-// inspector and the popover anew, and the field goes with it: without the focus, the next Backspace deletes the selected part.
+// Drawing the panels again while somebody works in them (#135, #136). Nearly every edit writes the HTML of the options bar, the
+// inspector and the popover anew, and the control in use goes with it: a key press loses its focus, a mouse press its click.
 import { refocus } from '../../../ui/layout/dialog';
 
 export interface ShieldRedraw {
-  /** Writes the content of a region. `false`: it stays as it is, with its listeners, the focus and what is half typed. */
+  /**
+   * Writes the content of a region; the control used with the keyboard keeps the focus. `false`: it stays as it is, with its
+   * listeners, the focus and what is half typed; under a pressed mouse button it is drawn after the click.
+   */
   draw(region: HTMLElement, html: string): boolean;
   /** For a redraw that no control of the panels asked for: regions that would look the same stay. */
   onlyChanges(step: () => void): void;
   /** Before all other listeners of the canvas: a press takes over what was typed while its part is still the selected one. */
   bindCanvas(canvas: HTMLCanvasElement): void;
-  /** From here to `unmount()` the edit of a field, here or in a sheet, no longer drops the focus. */
+  /** From here to `unmount()` an edit or a press, here or in a sheet, no longer drops the focus or the click. */
   bind(): void;
   unmount(): void;
 }
 
 /** The command line is not among them: it is never drawn again while it is open. */
 const TYPED = 'input[type="text"]:not([data-shield-cli-input]), input[type="number"]';
-/** A list or checkbox only if it is used with the keyboard; after a mouse click the next key is meant for the board. */
+/** Buttons, lists and checkboxes only if they are used with the keyboard; after a mouse click the next key is meant for the board. */
 const KEEPS_FOCUS = `${TYPED}, :focus-visible`;
 
-export function createShieldRedraw(): ShieldRedraw {
+/** `refresh` draws everything again, for what had to wait. */
+export function createShieldRedraw(refresh: () => void): ShieldRedraw {
   const drawn = new WeakMap<HTMLElement, string>();
   let sparing = false;
   let pressed = false;
+  /** Under the pressed mouse button, or the list that it opened: its region waits, or the release would not make a click. */
+  let held: EventTarget | null = null;
+  let waiting = false;
   let abort: AbortController | null = null;
 
-  /** Runs before the listeners of the field itself, which draw it again. */
-  const onChange = (e: Event): void => {
-    const el = e.target;
-    if (!(el instanceof HTMLElement)) return;
-    if (document.activeElement === el) {
-      // Enter, arrow keys: the same field goes on
-      if (el.matches(KEEPS_FOCUS)) el.addEventListener('change', () => { if (!el.isConnected) refocus(el); }, { once: true });
-      return;
+  const onlyChanges = (step: () => void): void => {
+    sparing = true;
+    try {
+      step();
+    } finally {
+      sparing = false;
     }
-    // Left with Tab or a click: the browser is about to give the focus to a control that has just been drawn again as well
-    el.addEventListener('blur', ({ relatedTarget: next }) => {
-      if (next instanceof HTMLElement && !next.isConnected) refocus(next, pressed ? 'end' : 'all');
-    }, { once: true });
+  };
+
+  const release = (): void => {
+    if (held instanceof HTMLSelectElement && document.activeElement === held) return; // open until it takes over or is left
+    held = null;
+    if (!waiting) return;
+    waiting = false;
+    onlyChanges(refresh);
+  };
+
+  /** The browser is about to give the focus to a control that has just been drawn again as well. */
+  const goOn = ({ relatedTarget: next }: FocusEvent): void => {
+    if (next instanceof HTMLElement && !next.isConnected) refocus(next, pressed ? 'end' : 'all');
+  };
+
+  /** Runs before the listeners of the control itself, which draw it again. */
+  const onChange = ({ target }: Event): void => {
+    if (target === held) held = null; // a list or a spin button takes over during the press
+    // Left with Tab: `blur` comes after `change`, and no longer reaches the document
+    if (target instanceof HTMLElement && document.activeElement !== target) target.addEventListener('blur', goOn, { once: true });
   };
 
   const unmount = (): void => {
@@ -50,18 +71,19 @@ export function createShieldRedraw(): ShieldRedraw {
   return {
     draw(region, html) {
       if (sparing && drawn.get(region) === html) return false;
+      if (held instanceof Node && region.contains(held)) {
+        drawn.delete(region);
+        waiting = true;
+        return false;
+      }
+      const el = document.activeElement;
+      const used = el instanceof HTMLElement && region.contains(el) && el.matches(KEEPS_FOCUS) ? el : null;
       drawn.set(region, html);
       region.innerHTML = html;
+      if (used) refocus(used, 'end', region); // not anywhere: ↻ and ⇅ are in the options bar and in the inspector
       return true;
     },
-    onlyChanges(step) {
-      sparing = true;
-      try {
-        step();
-      } finally {
-        sparing = false;
-      }
-    },
+    onlyChanges,
     bindCanvas(canvas) {
       canvas.addEventListener('pointerdown', () => {
         const el = document.activeElement;
@@ -71,9 +93,29 @@ export function createShieldRedraw(): ShieldRedraw {
     bind() {
       unmount();
       abort = new AbortController();
-      const options = { capture: true, signal: abort.signal };
-      for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { pressed = type === 'pointerdown'; }, options);
-      document.addEventListener('change', onChange, options);
+      const { signal } = abort;
+      const on = <K extends keyof DocumentEventMap>(type: K, run: (e: DocumentEventMap[K]) => void): void => {
+        document.addEventListener(type, run, { capture: true, signal });
+      };
+      on('pointerdown', () => {
+        pressed = true;
+        held = null;
+      });
+      on('keydown', () => {
+        pressed = false;
+        if (held instanceof HTMLSelectElement) held = null; // closed again: an open list has the keys to itself
+      });
+      // Not `pointerdown`: a finger sends that long before the field loses the focus
+      on('mousedown', (e) => { held = e.button === 0 ? e.target : null; });
+      on('click', () => { if (!(held instanceof HTMLSelectElement)) held = null; }); // what it does is drawn at once
+      on('mouseup', () => { setTimeout(release); }); // after the click and what the browser does with it
+      on('mousemove', (e) => { if (held && !e.buttons) release(); }); // released out of sight, e.g. after a drag
+      on('blur', (e) => {
+        if (!waiting || pressed) return;
+        release(); // a list closed without a choice, left with Tab
+        goOn(e);
+      });
+      on('change', onChange);
     },
     unmount
   };

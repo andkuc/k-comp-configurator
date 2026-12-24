@@ -105,7 +105,7 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
     if (!host.draw(body, `<div class="shield-sheet shield-sheet-${sheet.id}">${content.html}</div>`)) return;
     content.bind(body);
     body.scrollTop = scrollTop;
-    if (focus >= 0) body.querySelectorAll<HTMLElement>(FOCUSABLE)[focus]?.focus({ preventScroll: true });
+    if (focus >= 0 && !body.contains(document.activeElement)) body.querySelectorAll<HTMLElement>(FOCUSABLE)[focus]?.focus({ preventScroll: true });
   };
 
   const open = (id: ShieldSheetId): void => {
@@ -168,8 +168,8 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
         ${button('data-shield-sheet="view"', '⧉', t('shield.viewSheetTitle'))}
       </div>`;
     if (html === barHtml && slot.childElementCount > 0) return;
+    if (!host.draw(slot, html)) return;
     barHtml = html;
-    slot.innerHTML = html;
     slot.querySelectorAll<HTMLElement>('[data-shield-sheet]').forEach((btn) => {
       btn.addEventListener('click', () => open(btn.dataset.shieldSheet as ShieldSheetId));
     });

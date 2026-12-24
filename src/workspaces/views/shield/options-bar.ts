@@ -13,7 +13,6 @@ import {
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
-import { keepFocus } from '../../../ui/layout/dialog';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';
 import { bindShieldDrawOptionsEvents, renderShieldDrawOptionsHtml } from './options-bar-draw';
@@ -364,7 +363,7 @@ export function bindShieldOptionsBarEvents(
   slot.querySelector<HTMLInputElement>('[data-opt-meta-input]')?.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();
-      keepFocus(commitMeta); // the next Backspace is meant for the text (#135)
+      commitMeta();
     }
   });
   const commitPartXY = (): void => {

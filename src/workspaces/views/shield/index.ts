@@ -4,7 +4,6 @@
 import { escapeHtml, isLightTheme } from '../../../core/state';
 import { settingsStore } from '../../../store';
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
-import { keepFocus } from '../../../ui/layout/dialog';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
 import { renderShieldCanvas2D } from './canvas-renderer';
 import {
@@ -49,7 +48,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   let canvas: HTMLCanvasElement | null = null;
   let slot3d: HTMLElement | null = null;
   let resizeObs: ResizeObserver | null = null;
-  const redraw = createShieldRedraw();
+  const redraw = createShieldRedraw(() => refreshPanels());
 
   const getCaps = (): ShieldSkillCapabilities => {
     const caps = getShieldSkillCapabilities(settingsStore.getBasePreset());
@@ -422,7 +421,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       store.hydrateForBoard(derived.board);
       if (boardChanged || !store.doc) renderFull(derived, true);
       // Comes 180 ms after each edit too, maybe while somebody types: only what looks different is drawn (#134, #135)
-      else redraw.onlyChanges(() => keepFocus(refreshPanels));
+      else redraw.onlyChanges(refreshPanels);
     },
     onActiveNodeChange(): void {
       if (context) renderFull(context.getDerived(), true);
