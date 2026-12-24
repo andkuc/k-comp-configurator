@@ -11,6 +11,7 @@ import { buildShieldSheetContent } from './mobile-sheets';
 import { SHOWS_ON_CANVAS, createShieldMobileUi, type ShieldMobileUi } from './mobile-ui';
 import type { ShieldOptionsBarHandlers } from './options-bar';
 import type { ShieldPanelEventHandlers } from './panels';
+import type { ShieldRedraw } from './redraw';
 import { createShieldTouchBar } from './touch-bar';
 import { createShieldTouch } from './touch-controller';
 import { selectedItemActions, type ShieldTargetHost } from './touch-targets';
@@ -20,8 +21,11 @@ export interface ShieldTouchUiHost {
   readonly interaction: ShieldInteractionController;
   getContext(): WorkspaceContext | null;
   getCanvas(): HTMLCanvasElement | null;
-  optionsHandlers(derived: DerivedWorkspace): ShieldOptionsBarHandlers;
-  panelHandlers(derived: DerivedWorkspace): ShieldPanelEventHandlers;
+  /** The project as the panels show it now. */
+  getDerived(): DerivedWorkspace;
+  readonly draw: ShieldRedraw['draw'];
+  readonly optionsHandlers: ShieldOptionsBarHandlers;
+  readonly panelHandlers: ShieldPanelEventHandlers;
 }
 
 export interface ShieldTouchUi {
@@ -49,13 +53,12 @@ export function createShieldTouchUi(host: ShieldTouchUiHost): ShieldTouchUi {
     getHost: chrome.getHost,
     getCanvas: host.getCanvas,
     getSheetContent(id) {
-      const derived = host.getContext()!.getDerived();
       return buildShieldSheetContent(id, {
         chrome,
-        derived,
+        derived: host.getDerived(),
         t,
-        options: host.optionsHandlers(derived),
-        panels: host.panelHandlers(derived),
+        options: host.optionsHandlers,
+        panels: host.panelHandlers,
         openCommandLine() {
           mobile.closeSheet();
           const open = chrome.cliBar.toggle(chrome.getCaps());
@@ -67,6 +70,7 @@ export function createShieldTouchUi(host: ShieldTouchUiHost): ShieldTouchUi {
     },
     refreshPanels,
     drawCanvas: chrome.drawCanvas,
+    draw: host.draw,
     resetTouch: () => reset()
   });
 

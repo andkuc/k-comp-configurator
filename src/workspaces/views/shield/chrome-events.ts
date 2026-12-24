@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield Workspace Chrome Event Binding: Phase Stepper Header, Tool Rail, Status Bar & Canvas HUD
-import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceHistory } from '../../types';
 import type { ShieldCommandBarController } from './command-bar';
 import type {
@@ -23,8 +22,8 @@ export interface ShieldChromeHost {
   /** CSS size of the 2D canvas (with the 800 × 520 fallback), or `null` while it is not mounted. */
   readonly getCanvasSize: () => { readonly width: number; readonly height: number } | null;
   readonly getViewer3d: () => Shield3DViewerHandle | null;
-  readonly refreshChrome: (derived?: DerivedWorkspace) => void;
-  readonly refreshPanels: (derived?: DerivedWorkspace) => void;
+  readonly refreshChrome: () => void;
+  readonly refreshPanels: () => void;
   readonly drawCanvas: () => void;
   readonly toggleViewFromBelow: () => void;
   readonly returnToHardware: () => void;
@@ -42,14 +41,14 @@ export function createShieldHistory({ store, refreshPanels }: Pick<ShieldChromeH
   };
 }
 
-export function bindShieldHeaderEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {
+export function bindShieldHeaderEvents(slot: HTMLElement, h: ShieldChromeHost): void {
   const { store } = h;
   slot.querySelectorAll<HTMLElement>('[data-shield-phase]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const ph = btn.dataset.shieldPhase as ShieldPhase | undefined;
       if (!ph) return;
       store.setPhase(ph);
-      h.refreshPanels(derived);
+      h.refreshPanels();
     });
   });
   slot.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
@@ -57,7 +56,7 @@ export function bindShieldHeaderEvents(slot: HTMLElement, derived: DerivedWorksp
       const a = btn.dataset.act;
       if (a === 'undo') store.undo();
       else if (a === 'redo') store.redo();
-      h.refreshPanels(derived);
+      h.refreshPanels();
     });
   });
   slot.querySelectorAll<HTMLElement>('[data-ws-return]').forEach((btn) => {
@@ -67,12 +66,12 @@ export function bindShieldHeaderEvents(slot: HTMLElement, derived: DerivedWorksp
   });
 }
 
-export function bindShieldRailEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {
+export function bindShieldRailEvents(slot: HTMLElement, h: ShieldChromeHost): void {
   const { store } = h;
   slot.querySelector<HTMLElement>('[data-toggle-bom]')?.addEventListener('click', () => {
     if (h.openPartsSheet()) return;
     store.bomPanelOpen = !store.bomPanelOpen;
-    h.refreshChrome(derived);
+    h.refreshChrome();
     h.drawCanvas();
   });
   slot.querySelectorAll<HTMLElement>('[data-tool-mode]').forEach((btn) => {
@@ -81,50 +80,50 @@ export function bindShieldRailEvents(slot: HTMLElement, derived: DerivedWorkspac
       if (!mode) return;
       store.setToolMode(mode);
       store.viewMode = '2d';
-      h.refreshChrome(derived);
+      h.refreshChrome();
       h.drawCanvas();
     });
   });
 }
 
-export function bindShieldStatusBarEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {
+export function bindShieldStatusBarEvents(slot: HTMLElement, h: ShieldChromeHost): void {
   const { store } = h;
   slot.querySelectorAll<HTMLElement>('[data-toggle-popover]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const which = btn.dataset.togglePopover as Exclude<ShieldPopoverId, 'none'> | undefined;
       if (!which) return;
       store.togglePopover(which);
-      h.refreshChrome(derived);
+      h.refreshChrome();
     });
   });
   slot.querySelector<HTMLElement>('[data-toggle-cli]')?.addEventListener('click', () => {
     const nowOpen = h.cliBar.toggle(h.getCaps());
-    h.refreshChrome(derived);
+    h.refreshChrome();
     if (nowOpen) h.cliBar.focus(h.getHost()?.querySelector<HTMLElement>('[data-shield-cli-slot]') || null, h.getCaps());
     h.drawCanvas();
   });
 }
 
-export function bindShieldHudEvents(slot: HTMLElement, derived: DerivedWorkspace, h: ShieldChromeHost): void {
+export function bindShieldHudEvents(slot: HTMLElement, h: ShieldChromeHost): void {
   const { store } = h;
   slot.querySelectorAll<HTMLElement>('[data-view-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.viewMode as ShieldViewMode | undefined;
       store.viewMode = next === '3d' || next === 'stackup' ? next : '2d';
-      h.refreshChrome(derived);
+      h.refreshChrome();
       h.drawCanvas();
     });
   });
   slot.querySelectorAll<HTMLElement>('[data-canvas-style]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.canvasStyle = btn.dataset.canvasStyle === 'preview' ? 'preview' : 'cad';
-      h.refreshChrome(derived);
+      h.refreshChrome();
       h.drawCanvas();
     });
   });
   slot.querySelector<HTMLElement>('[data-stackup-axis]')?.addEventListener('click', () => {
     store.stackupAxis = store.stackupAxis === 'front' ? 'side' : 'front';
-    h.refreshChrome(derived);
+    h.refreshChrome();
     h.drawCanvas();
   });
   slot.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {

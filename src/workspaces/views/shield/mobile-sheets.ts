@@ -65,17 +65,17 @@ export function buildShieldSheetContent(id: ShieldSheetId, deps: ShieldSheetDeps
   if (id === 'grid') {
     return {
       html: renderShieldGridDialogHtml(store, caps, t),
-      bind: (body) => bindShieldGridDialogEvents(body, store, () => chrome.refreshPanels(derived))
+      bind: (body) => bindShieldGridDialogEvents(body, store, chrome.refreshPanels)
     };
   }
   const redraw = (): void => {
-    chrome.refreshChrome(derived);
+    chrome.refreshChrome();
     chrome.drawCanvas();
   };
   return {
     html: viewControlsHtml(deps) + renderShieldLayerPopoverHtml(store, caps, t) + touchHelpHtml(t),
     bind(body) {
-      bindShieldHudEvents(body, derived, chrome);
+      bindShieldHudEvents(body, chrome);
       bindShieldLayerPopoverEvents(body, store, redraw);
       body.querySelector<HTMLElement>('[data-sheet-cli]')?.addEventListener('click', deps.openCommandLine);
     }

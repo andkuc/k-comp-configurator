@@ -7,6 +7,7 @@ import { formatGridButtonSummary, formatShieldLength } from '../../../core/shiel
 import { closeSheet, openSheet, type SheetHandle } from '../../../ui/layout/sheet';
 import { isKeyboardOpen, isMobileShell, isSinglePanel } from '../../../ui/layout/viewport';
 import type { WorkspaceContext } from '../../types';
+import type { ShieldRedraw } from './redraw';
 import type { ShieldSessionStore } from './session-store';
 import { getShieldToolDef } from './tool-registry';
 import type { ShieldSheetId } from './touch-targets';
@@ -27,6 +28,7 @@ export interface ShieldMobileHost {
   getSheetContent(id: ShieldSheetId): ShieldSheetContent;
   refreshPanels(): void;
   drawCanvas(): void;
+  readonly draw: ShieldRedraw['draw'];
   /** Running gestures end when the canvas changes its size or its section. */
   resetTouch(): void;
 }
@@ -100,7 +102,7 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
     }
     const focus = body.contains(document.activeElement) ? [...body.querySelectorAll(FOCUSABLE)].indexOf(document.activeElement!) : -1;
     const { scrollTop } = body;
-    body.innerHTML = `<div class="shield-sheet shield-sheet-${sheet.id}">${content.html}</div>`;
+    if (!host.draw(body, `<div class="shield-sheet shield-sheet-${sheet.id}">${content.html}</div>`)) return;
     content.bind(body);
     body.scrollTop = scrollTop;
     if (focus >= 0) body.querySelectorAll<HTMLElement>(FOCUSABLE)[focus]?.focus({ preventScroll: true });

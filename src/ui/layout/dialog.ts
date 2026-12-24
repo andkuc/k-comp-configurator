@@ -84,17 +84,30 @@ function menuButton(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** For a step that takes the focus away or draws the control again: the same control has it afterwards, and typing goes on (#134). */
-export function keepFocus(step: () => void): void {
-  const el = focusedElement();
-  step();
-  if (!el || document.activeElement === el) return;
+/**
+ * The focus for a control that was drawn again, on the new one. In a text field typing goes on at its end; with `'all'` it
+ * replaces the text, as after Tab (#135).
+ */
+export function refocus(el: HTMLElement, caret: 'end' | 'all' = 'end'): void {
   const now = sameControl(el, document);
-  if (!focusOn(now) || now === el || !(now instanceof HTMLInputElement) || !now.matches('[type="text"], [type="number"]')) return;
+  if (!now || !focusOn(now) || now === el) return;
+  now.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // its panel starts at the top again
+  if (!(now instanceof HTMLInputElement) || !now.matches('[type="text"], [type="number"]')) return;
+  if (caret === 'all') {
+    now.select();
+    return;
+  }
   // A new field has its caret at the start. Only a new value moves it to the end; `setSelectionRange()` throws on numbers.
   const { value } = now;
   now.value = '';
   now.value = value;
+}
+
+/** For a step that takes the focus away or draws the control again: the same control has it afterwards, and typing goes on (#134). */
+export function keepFocus(step: () => void): void {
+  const el = focusedElement();
+  step();
+  if (el && document.activeElement !== el) refocus(el);
 }
 
 function focusStart({ root, start }: Layer): void {

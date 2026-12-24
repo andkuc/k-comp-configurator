@@ -31,6 +31,7 @@ import {
   renderUnsupportedShieldHtml,
   type ShieldPanelEventHandlers
 } from './panels';
+import { createShieldRedraw } from './redraw';
 import { ShieldSessionStore } from './session-store';
 import { getShieldSkillCapabilities, meetsShieldSkill, type ShieldSkillCapabilities } from './skill-capabilities';
 import { renderShieldStackupView } from './stackup-view';
@@ -44,9 +45,11 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   appBus.on('design:replaced', (e) => { store.designReplaced = e?.reason !== 'history'; }); // also while Shield is closed (#132)
   let host: HTMLElement | null = null;
   let context: WorkspaceContext | null = null;
+  let project: DerivedWorkspace | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let slot3d: HTMLElement | null = null;
   let resizeObs: ResizeObserver | null = null;
+  const redraw = createShieldRedraw();
 
   const getCaps = (): ShieldSkillCapabilities => {
     const caps = getShieldSkillCapabilities(settingsStore.getBasePreset());
@@ -159,9 +162,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     palEl?.classList.toggle('hidden', !store.bomPanelOpen);
   };
 
-  const refreshChrome = (derivedOverride?: DerivedWorkspace): void => {
-    if (!host || !context) return;
-    const derived = derivedOverride || context.getDerived();
+  const refreshChrome = (): void => {
+    if (!host || !context || !project) return;
+    const derived = project;
     const caps = getCaps();
     const hdrSlot = host.querySelector<HTMLElement>('[data-shield-header-slot]');
     const optSlot = host.querySelector<HTMLElement>('[data-shield-options-slot]');
@@ -175,17 +178,15 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     wrap?.classList.toggle('has-cli-open', cliOpen);
     if (wrap) wrap.dataset.shieldView = store.viewMode;
 
-    if (hdrSlot) {
-      hdrSlot.innerHTML = renderShieldHeaderHtml(store, derived, context.t);
-      bindShieldHeaderEvents(hdrSlot, derived, chromeHost);
+    if (hdrSlot && redraw.draw(hdrSlot, renderShieldHeaderHtml(store, derived, context.t))) {
+      bindShieldHeaderEvents(hdrSlot, chromeHost);
     }
-    if (optSlot) {
-      optSlot.innerHTML = renderShieldOptionsBarHtml(store, derived, caps, context.t);
-      bindShieldOptionsBarEvents(optSlot, store, optionsHandlers(derived), context.t);
+    if (optSlot && redraw.draw(optSlot, renderShieldOptionsBarHtml(store, derived, caps, context.t))) {
+      bindShieldOptionsBarEvents(optSlot, store, optionsHandlers, context.t);
     }
     if (railSlot) {
       const railLeft = railSlot.firstElementChild?.scrollLeft ?? 0;
-      railSlot.innerHTML = renderShieldToolRailHtml({
+      const railHtml = renderShieldToolRailHtml({
         activeTool: store.toolMode,
         phase: store.phase,
         bomOpen: store.bomPanelOpen && !mobile.active, // a sheet there
@@ -193,36 +194,26 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         caps,
         t: context.t
       });
-      bindShieldRailEvents(railSlot, derived, chromeHost);
+      if (redraw.draw(railSlot, railHtml)) bindShieldRailEvents(railSlot, chromeHost);
       if (railLeft) railSlot.firstElementChild!.scrollLeft = railLeft;
     }
-    if (hudSlot) {
-      hudSlot.innerHTML = renderCanvasHudHtml(store, context.t);
-      bindShieldHudEvents(hudSlot, derived, chromeHost);
+    if (hudSlot && redraw.draw(hudSlot, renderCanvasHudHtml(store, context.t))) {
+      bindShieldHudEvents(hudSlot, chromeHost);
     }
-    if (popSlot && mobile.active) {
-      popSlot.innerHTML = ''; // grid and layers are sheets there
-    } else if (popSlot) {
-      popSlot.innerHTML =
-        renderShieldGridDialogHtml(store, caps, context.t) +
-        renderShieldLayerPopoverHtml(store, caps, context.t);
-      bindShieldGridDialogEvents(popSlot, store, () => {
-        refreshPanels(derived);
-      });
-      bindShieldLayerPopoverEvents(popSlot, store, () => {
-        refreshChrome(derived);
-        drawCanvas();
-      });
+    // Below the desktop width grid and layers are sheets
+    const popHtml = mobile.active ? '' : renderShieldGridDialogHtml(store, caps, context.t) + renderShieldLayerPopoverHtml(store, caps, context.t);
+    if (popSlot && redraw.draw(popSlot, popHtml)) {
+      bindShieldGridDialogEvents(popSlot, store, refreshPanels);
+      bindShieldLayerPopoverEvents(popSlot, store, optionsHandlers.onHeaderRefresh);
     }
     if (cliSlot) {
       cliBar.renderInto(cliSlot, caps, context.t);
     }
     if (stSlot) {
       const prevCursor = stSlot.querySelector<HTMLElement>('[data-shield-cursor]')?.textContent || '—';
-      stSlot.innerHTML = renderShieldStatusBarHtml(store, caps, context.t, cliOpen);
+      if (redraw.draw(stSlot, renderShieldStatusBarHtml(store, caps, context.t, cliOpen))) bindShieldStatusBarEvents(stSlot, chromeHost);
       const curEl = stSlot.querySelector<HTMLElement>('[data-shield-cursor]');
       if (curEl && prevCursor !== '—') curEl.textContent = prevCursor;
-      bindShieldStatusBarEvents(stSlot, derived, chromeHost);
     }
     syncBomLayout();
     syncStatusBar();
@@ -230,20 +221,19 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     appBus.emit('history:updateButtons');
   };
 
-  const refreshPanels = (derivedOverride?: DerivedWorkspace): void => {
-    if (!host || !context) return;
-    const derived = derivedOverride || context.getDerived();
-    const caps = getCaps();
-    const palEl = host.querySelector<HTMLElement>('.shield-palette');
-    const insEl = host.querySelector<HTMLElement>('.shield-inspector');
-    if (palEl) palEl.innerHTML = renderShieldPaletteHtml(store, context.t);
-    if (insEl) {
-      insEl.innerHTML = mobile.active && mobile.section === 'check'
-        ? renderShieldCheckHtml(store, context.t)
-        : renderShieldInspectorHtml(store, context.t, derived, caps);
+  const drawColumns = (): void => {
+    if (!host || !context || !project) return;
+    const inspectorHtml = mobile.active && mobile.section === 'check'
+      ? renderShieldCheckHtml(store, context.t)
+      : renderShieldInspectorHtml(store, context.t, project, getCaps());
+    for (const [column, html] of [['.shield-palette', renderShieldPaletteHtml(store, context.t)], ['.shield-inspector', inspectorHtml]]) {
+      const el = host.querySelector<HTMLElement>(column);
+      if (el && redraw.draw(el, html)) bindShieldPanelEvents(el, store, panelHandlers);
     }
-    refreshChrome(derived);
-    bindPanelEvents(derived);
+  };
+  const refreshPanels = (): void => {
+    drawColumns();
+    refreshChrome();
     drawCanvas();
   };
 
@@ -254,8 +244,8 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     getHost: () => host,
     getCanvasSize: () => (canvas ? { width: canvas.clientWidth || 800, height: canvas.clientHeight || 520 } : null),
     getViewer3d: () => viewer3dHost.get(),
-    refreshChrome: (derived) => refreshChrome(derived),
-    refreshPanels: (derived) => refreshPanels(derived),
+    refreshChrome,
+    refreshPanels,
     drawCanvas: () => drawCanvas(),
     toggleViewFromBelow: () => toggleViewFromBelow(),
     returnToHardware: () => { void context?.switchWorkspace('hardware'); },
@@ -268,10 +258,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   const interaction = createShieldInteractionController(store, {
     drawCanvas,
     refreshPanels: () => refreshPanels(),
-    refreshHeader: () => {
-      refreshChrome();
-      drawCanvas();
-    },
+    refreshHeader: () => redraw.onlyChanges(optionsHandlers.onHeaderRefresh), // also for Alt in a field
     allowAltGrid: () => getCaps().allowAltGrid,
     canUseTool: (id) => {
       const def = getShieldToolDef(id);
@@ -285,39 +272,40 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     getTooltipEl: () => host?.querySelector<HTMLElement>('[data-shield-tooltip]') || null
   });
 
-  const optionsHandlers = (derived: DerivedWorkspace): ShieldOptionsBarHandlers => ({
-    onChanged: () => refreshPanels(derived),
+  const optionsHandlers: ShieldOptionsBarHandlers = {
+    onChanged: refreshPanels,
     onHeaderRefresh: () => {
-      refreshChrome(derived);
+      refreshChrome();
       drawCanvas();
     },
     onFitCanvas: fitCanvas,
     onExport: (act) => {
       if (context) void runShieldExportAction(act, store, context.t);
     }
-  });
-  const panelHandlers = (derived: DerivedWorkspace): ShieldPanelEventHandlers => ({
-    onRefresh: () => refreshPanels(derived),
+  };
+  const panelHandlers: ShieldPanelEventHandlers = {
+    onRefresh: refreshPanels,
     onCloseBom: () => {
       store.bomPanelOpen = false;
-      refreshChrome(derived);
-      drawCanvas();
+      optionsHandlers.onHeaderRefresh();
     },
     onPanTo: panTo,
     onExport: (act) => {
       if (!context) return;
       void runShieldExportAction(act, store, context.t).then(() => {
-        if (act === 'qr') refreshPanels(context?.getDerived() || derived);
+        if (act === 'qr') refreshPanels();
       });
     },
     onReturnHardware: chromeHost.returnToHardware
-  });
+  };
 
   const touchUi = createShieldTouchUi({
     chrome: chromeHost,
     interaction,
     getContext: () => context,
     getCanvas: () => canvas,
+    getDerived: () => project!,
+    draw: redraw.draw,
     optionsHandlers,
     panelHandlers
   });
@@ -333,9 +321,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
   function renderFull(derived: DerivedWorkspace, fitAfter = false): void {
     if (!host || !context) return;
+    project = derived;
     viewer3dHost.dispose();
     const { t } = context;
-    const caps = getCaps();
     store.hydrateForBoard(derived.board);
 
     if (!store.doc || !derived.board.mechanical) {
@@ -352,7 +340,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         <div class="shield-mobile-slot" data-shield-mobile-slot></div>
         <div class="shield-body ${store.bomPanelOpen ? '' : 'is-bom-collapsed'}">
           <div class="shield-rail-slot" data-shield-rail-slot></div>
-          <aside class="shield-palette ${store.bomPanelOpen ? '' : 'hidden'}" aria-label="${t('mobile.parts')}">${renderShieldPaletteHtml(store, t)}</aside>
+          <aside class="shield-palette ${store.bomPanelOpen ? '' : 'hidden'}" aria-label="${t('mobile.parts')}"></aside>
           <div class="shield-canvas-wrap">
             <div class="shield-hud-layer" data-shield-hud-slot></div>
             <canvas class="shield-canvas" aria-label="Shield PCB Canvas"></canvas>
@@ -362,15 +350,16 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
             <div data-shield-status-slot></div>
             <div class="shield-touch-slot" data-shield-touch-slot></div>
           </div>
-          <aside class="shield-inspector" aria-label="${escapeHtml(t('shield.inspectorTitle'))}">${renderShieldInspectorHtml(store, t, derived, caps)}</aside>
+          <aside class="shield-inspector" aria-label="${escapeHtml(t('shield.inspectorTitle'))}"></aside>
         </div>
       </div>`;
 
     canvas = host.querySelector<HTMLCanvasElement>('.shield-canvas');
     slot3d = host.querySelector<HTMLElement>('[data-shield-3d-slot]');
-    refreshChrome(derived);
-    bindPanelEvents(derived);
+    drawColumns();
+    refreshChrome();
     if (canvas) {
+      redraw.bindCanvas(canvas);
       touchUi.bindCanvas(canvas);
       interaction.bindCanvas(canvas);
     }
@@ -388,11 +377,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     }
   }
 
-  function bindPanelEvents(derived: DerivedWorkspace): void {
-    if (!host) return;
-    bindShieldPanelEvents(host, store, panelHandlers(derived));
-  }
-
   return {
     id: 'shield',
     history: createShieldHistory(chromeHost),
@@ -404,6 +388,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       window.addEventListener('blur', interaction.onWindowBlur);
       window.addEventListener('blur', touchUi.reset);
       cliKeyboard.bind();
+      redraw.bind();
       renderFull(ctx.getDerived(), true);
     },
     unmount(): void {
@@ -412,6 +397,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       window.removeEventListener('blur', interaction.onWindowBlur);
       window.removeEventListener('blur', touchUi.reset);
       cliKeyboard.unmount();
+      redraw.unmount();
       if (resizeObs) {
         resizeObs.disconnect();
         resizeObs = null;
@@ -428,12 +414,15 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       if (host) host.innerHTML = '';
       host = null;
       context = null;
+      project = null;
     },
     onProjectChange(derived: DerivedWorkspace): void {
       const boardChanged = store.board?.id !== derived.board.id;
+      project = derived;
       store.hydrateForBoard(derived.board);
       if (boardChanged || !store.doc) renderFull(derived, true);
-      else keepFocus(() => refreshPanels(derived)); // comes shortly after each edit, maybe while a field has the focus (#134)
+      // Comes 180 ms after each edit too, maybe while somebody types: only what looks different is drawn (#134, #135)
+      else redraw.onlyChanges(() => keepFocus(refreshPanels));
     },
     onActiveNodeChange(): void {
       if (context) renderFull(context.getDerived(), true);

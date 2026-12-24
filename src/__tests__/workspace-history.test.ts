@@ -387,10 +387,12 @@ describe('#134 Ctrl+S from a text field', () => {
     expect(point.xUm, '1200 mil').toBe(30_480);
     const hasFocus = (): boolean => document.activeElement === document.querySelector(X);
     expect([old.isConnected, hasFocus()]).toEqual([false, true]);
-    // The Shield view is drawn once more 180 ms after an edit
+    // The shell asks for one more redraw 180 ms after an edit; the field stays the same one then (#135)
     const second = document.activeElement!;
-    await vi.waitFor(() => expect(second.isConnected).toBe(false));
-    expect(hasFocus()).toBe(true);
+    const redrawn = vi.fn();
+    appBus.on('workspace:updated', redrawn);
+    await vi.waitFor(() => expect(redrawn).toHaveBeenCalled());
+    expect([second.isConnected, hasFocus()]).toEqual([true, true]);
     inField('Backspace');
     expect([testPoints(), projectSteps()]).toEqual([1, steps]);
   }, LAZY_LOAD_MS);
