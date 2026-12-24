@@ -13,6 +13,7 @@ import {
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import { formatKeepOutLabel } from './canvas-renderer';
+import { readNumberField } from './number-field';
 import type { ShieldSessionStore } from './session-store';
 
 /** Renders the Outline Mode, Fit/Compact & Keep-Out Zone checkboxes body inside the top Options-Bar dropdown. */
@@ -173,9 +174,8 @@ export function bindOutlineInspectorEvents(
     onChanged();
   });
   root.querySelector<HTMLInputElement>('[data-outline-radius]')?.addEventListener('change', (ev) => {
-    const raw = (ev.currentTarget as HTMLInputElement).value.trim();
-    const radiusMm = Number(raw);
-    if (raw === '' || !Number.isFinite(radiusMm)) return;
+    const radiusMm = readNumberField(ev);
+    if (radiusMm === null) return;
     store.setOutlineCornerRadius(mmToUm(Math.max(0, radiusMm)));
     onChanged();
   });
@@ -202,14 +202,14 @@ export function bindShieldOutlineBarEvents(
 ): void {
   /**
    * Each field resizes only its own side, around the centre: the other one shows a rounded value and stays as stored (#143).
-   * An empty field, or a size that ends up at the stored outline, is no step: the field shows the stored value again (#144).
+   * A size that ends up at the stored outline is no step: the field shows the stored value again (#144).
    */
   const bindSize = (sel: string, min: 'minX' | 'minY', max: 'maxX' | 'maxY'): void => {
     slot.querySelector<HTMLInputElement>(sel)?.addEventListener('change', (ev) => {
       const field = ev.currentTarget as HTMLInputElement;
       const { doc, board } = store;
-      const mm = Number(field.value);
-      if (!doc || !board || !Number.isFinite(mm)) return;
+      const mm = readNumberField(ev);
+      if (mm === null || !doc || !board) return;
       const cur = getEditableBaseRectUm(doc.outline);
       const mid = Math.round((cur[min] + cur[max]) / 2);
       const half = Math.round(mmToUm(Math.max(15, mm)) / 2);
@@ -217,7 +217,7 @@ export function bindShieldOutlineBarEvents(
       const next = clampShieldRectUm(rect, doc, board);
       const stored = doc.outline.baseRectUm; // the fixed outline of a preset has none: the first input rebuilds it
       const same = stored && (['minX', 'minY', 'maxX', 'maxY'] as const).every((edge) => next[edge] === stored[edge]);
-      if (field.value === '' || same) {
+      if (same) {
         field.value = field.defaultValue;
         return;
       }

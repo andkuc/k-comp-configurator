@@ -3,7 +3,7 @@
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
 // key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
-// to. #144 An emptied field shows its stored value again. The real module in jsdom, with the events in the order Chrome sends them.
+// to. #144, #145 An emptied field shows its stored value again. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -977,5 +977,133 @@ describe('#139 the arrow keys in the fields of a graphic', () => {
     expect([graphic().kind, document.querySelector(H)]).toEqual(['wire', null]);
     expect([arrows(at + STROKE, '11', '↑↑↓'), graphic().strokeWidthUm]).toEqual([['12', '13', '12'], 305]);
     expect(arrows(at + STROKE, '5', '↓↓')).toEqual(['4', '4']);
+  });
+});
+
+describe('#145 every number field: emptied is no input', () => {
+  const PLACES = [['desktop', 1440], ['sheet', 900]] as const;
+  const buttonOf = (label: string): HTMLElement =>
+    [...document.querySelectorAll<HTMLElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent)!.includes(label))!;
+  const mobile = (): boolean => window.innerWidth < 1024;
+  /** Opens the sheet that has the panel below the desktop width, and returns where the fields are. */
+  const options = (): string => {
+    if (!mobile()) return '.shield-options-bar ';
+    click('[data-shield-sheet="options"]');
+    return '.sheet ';
+  };
+  const grid = (): string => {
+    click(mobile() ? '[data-shield-sheet="grid"]' : '[data-toggle-popover="grid"]');
+    return mobile() ? '.sheet ' : '[data-shield-grid-dialog] ';
+  };
+  const properties = (): string => {
+    if (!mobile()) return '.shield-inspector ';
+    buttonOf('shield.touchActions').click();
+    buttonOf('action.properties').click();
+    return '.sheet ';
+  };
+  const tool = (id: string) => (): string => {
+    closeSheet();
+    click(`[data-shield-rail-slot] [data-tool-mode="${id}"]`);
+    return options();
+  };
+  const outlineMenu = (): string => {
+    const at = options();
+    click(`${at}[data-toggle-outline-menu]`);
+    return at;
+  };
+  const copperArea = (): string => {
+    const at = tool('polygon')();
+    const layer = q<HTMLSelectElement>(`${at}[data-draw-layer]`);
+    layer.value = 'B.Cu';
+    change(layer);
+    return at;
+  };
+  const text = (): string => {
+    click('[data-shield-rail-slot] [data-tool-mode="text"]');
+    mouse({ x: 300, y: 300 });
+    for (let i = 0; i < 2; i++) key('Escape'); // the text at the pointer, then the tool
+    return properties();
+  };
+  const placed = (footprintId: string) => (): string => {
+    if (mobile()) click('[data-toggle-bom]');
+    place(footprintId);
+    key('Escape');
+    return properties();
+  };
+  /** `zero`: what is stored after `value` and then a typed 0. `steps`: of the preparation. `again`: draws the field anew from what is stored. */
+  interface Field { name: string; sel: string; value: string; zero: string; steps: number; prepare: () => string; again?: () => string }
+  const again = (id: string) => (): string => { tool('select')(); return id === 'polygon' ? copperArea() : tool(id)(); };
+  const FIELDS: ReadonlyArray<Field> = [
+    { name: 'corner radius', sel: '[data-outline-radius]', value: '3.5', zero: '0.0', steps: 0, prepare: outlineMenu },
+    { name: 'track width', sel: '[data-opt-route-width-num]', value: '21', zero: '21', steps: 0, prepare: tool('route'), again: again('route') },
+    { name: 'via drill', sel: '[data-opt-via-drill]', value: '21', zero: '21', steps: 0, prepare: tool('via'), again: again('via') },
+    { name: 'via diameter', sel: '[data-opt-via-diam]', value: '41', zero: '41', steps: 0, prepare: tool('via'), again: again('via') },
+    { name: 'line width', sel: '[data-draw-width]', value: '11', zero: '11', steps: 0, prepare: tool('wire'), again: again('wire') },
+    { name: 'text height', sel: '[data-draw-text-h]', value: '71', zero: '71', steps: 0, prepare: tool('text'), again: again('text') },
+    { name: 'text stroke width', sel: '[data-draw-text-sw]', value: '11', zero: '11', steps: 0, prepare: tool('text'), again: again('text') },
+    { name: 'symbol size', sel: '[data-draw-svg-size]', value: '320', zero: '320', steps: 0, prepare: tool('svg'), again: again('svg') },
+    { name: 'clearance of a copper area', sel: '[data-draw-zone-clr]', value: '21', zero: '21', steps: 0, prepare: copperArea, again: again('polygon') },
+    { name: 'rank of a copper area', sel: '[data-draw-zone-rank]', value: '5', zero: '0', steps: 0, prepare: copperArea, again: again('polygon') },
+    { name: 'grid', sel: '[data-grid-size-input]', value: '45', zero: '45', steps: 0, prepare: grid },
+    { name: 'second grid', sel: '[data-grid-alt-input]', value: '15', zero: '15', steps: 0, prepare: grid },
+    { name: 'height of a graphic', sel: '[data-gfx-height]', value: '71', zero: '71', steps: 1, prepare: text },
+    { name: 'stroke width of a graphic', sel: '[data-gfx-stroke]', value: '11', zero: '11', steps: 1, prepare: text },
+    { name: 'length of a standoff', sel: '[data-st-len-input]', value: '12', zero: '3', steps: 1, prepare: placed('Standoff') },
+    { name: 'diameter of a hole', sel: '[data-mech-hole-diam]', value: '4.1', zero: '1.0', steps: 1, prepare: placed('MountingHole_M3') }
+  ];
+  const CASES = FIELDS.flatMap((field) => PLACES.map(([where, width]) => ({ ...field, where, width })));
+  const stored = (): string => JSON.stringify([state.shield, localStorage.getItem(SHIELD_GRID_STORAGE_KEY)]);
+  /** Undoes everything: how many steps there were. */
+  function steps(): number {
+    let n = 0;
+    for (; mod.history!.canUndo(); n++) mod.history!.undo();
+    return n;
+  }
+  /** Another field or list of the same panel. */
+  function neighbour(at: string, sel: string): string {
+    const other = [...document.querySelectorAll<HTMLElement>(`${at}select, ${at}input:not([type="checkbox"]):not([type="file"])`)].find((el) => !el.matches(sel))!;
+    return `${at}[${other.getAttributeNames().find((n) => n.startsWith('data-'))}]`;
+  }
+  afterEach(() => { localStorage.removeItem(SHIELD_GRID_STORAGE_KEY); });
+
+  it.each(CASES)('$name, $where: Enter, Tab and a click bring the value back', async ({ sel, steps: before, width, prepare }) => {
+    open(width);
+    const at = prepare();
+    const shown = q(at + sel).value;
+    const project = stored();
+    const next = neighbour(at, sel);
+    expect(Number(shown), 'or the check below says nothing').toBeGreaterThanOrEqual(sel === '[data-draw-zone-rank]' ? 0 : 0.1);
+    for (const how of ['Enter', 'Tab', 'click', 'Enter'] as const) {
+      if (how === 'click') await typeAndClick(at + sel, '', next);
+      else {
+        type(at + sel, '');
+        if (how === 'Enter') enter();
+        else leaveTo(next, 'Tab');
+      }
+      expect([q(at + sel).value, stored() === project], how).toEqual([shown, true]);
+      expect(document.activeElement === q(how === 'Enter' ? at + sel : next), `${how}: focus`).toBe(true);
+    }
+    lateRedraw();
+    expect([q(at + sel).value, stored() === project]).toEqual([shown, true]);
+    expect(steps()).toBe(before);
+  });
+
+  it.each(CASES)('$name, $where: after another value it is that one, a typed 0 is read as before', ({ sel, value, zero, width, prepare, again }) => {
+    open(width);
+    let at = prepare();
+    const first = q(at + sel).value;
+    const put = (v: string): string => { type(at + sel, v); enter(); return q(at + sel).value; };
+    const shown = put(value);
+    expect([Number(shown), shown === first]).toEqual([Number(value), false]);
+    const project = stored();
+    expect([put(''), stored() === project]).toEqual([shown, true]);
+    if (again) {
+      at = again();
+      expect(q(at + sel).value, 'what is stored').toBe(shown);
+    }
+    const ignored = Number(zero) === Number(value);
+    expect([put('0'), put('')], 'the ones that need more than 0 leave it standing').toEqual([ignored ? '0' : zero, zero]);
+    if (again) at = again();
+    expect(q(at + sel).value).toBe(zero);
   });
 });

@@ -23,6 +23,7 @@ import type {
   StandoffThreadGender
 } from '../../../types';
 import type { WorkspaceContext } from '../../types';
+import { readNumberField } from './number-field';
 import type { ShieldSessionStore } from './session-store';
 
 export function renderMechPartControlsHtml(
@@ -209,10 +210,9 @@ export function bindMechInspectorEvents(
   });
 
   host.querySelector<HTMLInputElement>('[data-mech-hole-diam]')?.addEventListener('change', (ev) => {
-    const inp = ev.currentTarget as HTMLInputElement;
-    const pid = inp.dataset.mechHoleDiam;
-    const val = Number(inp.value);
-    if (pid && Number.isFinite(val)) {
+    const pid = (ev.currentTarget as HTMLInputElement).dataset.mechHoleDiam;
+    const val = readNumberField(ev);
+    if (pid && val !== null) {
       store.changeMountingHoleDiameter(pid, val);
       onChanged();
     }
@@ -288,8 +288,8 @@ export function bindMechInspectorEvents(
     });
   });
   cfg.querySelector<HTMLInputElement>('[data-st-len-input]')?.addEventListener('change', (ev) => {
-    const v = Number((ev.currentTarget as HTMLInputElement).value);
-    if (Number.isFinite(v)) patch({ lengthMm: v });
+    const v = readNumberField(ev);
+    if (v !== null) patch({ lengthMm: v });
   });
   cfg.querySelector<HTMLSelectElement>('[data-st-mat]')?.addEventListener('change', (ev) => {
     patch({ material: (ev.currentTarget as HTMLSelectElement).value as StandoffMaterial });

@@ -15,6 +15,7 @@ import { escapeHtml } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';
+import { readNumberField } from './number-field';
 import { bindShieldDrawOptionsEvents, renderShieldDrawOptionsHtml } from './options-bar-draw';
 import { bindShieldOutlineBarEvents, renderShieldOutlineBarControlsHtml } from './outline-inspector';
 import type { ShieldRipupMode, ShieldSessionStore } from './session-store';
@@ -285,8 +286,8 @@ export function bindShieldOptionsBarEvents(
     handlers.onHeaderRefresh();
   });
   slot.querySelector<HTMLInputElement>('[data-opt-route-width-num]')?.addEventListener('change', (ev) => {
-    const v = Number((ev.currentTarget as HTMLInputElement).value);
-    if (Number.isFinite(v) && v > 0) {
+    const v = readNumberField(ev);
+    if (v !== null && v > 0) {
       store.setRouteWidthUm(unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }
@@ -314,15 +315,15 @@ export function bindShieldOptionsBarEvents(
     store.viaNetId = (ev.currentTarget as HTMLSelectElement).value || null;
   });
   slot.querySelector<HTMLInputElement>('[data-opt-via-drill]')?.addEventListener('change', (ev) => {
-    const v = Number((ev.currentTarget as HTMLInputElement).value);
-    if (Number.isFinite(v) && v > 0) {
+    const v = readNumberField(ev);
+    if (v !== null && v > 0) {
       store.viaDrillUm = unitToUm(v, unit);
       handlers.onHeaderRefresh();
     }
   });
   slot.querySelector<HTMLInputElement>('[data-opt-via-diam]')?.addEventListener('change', (ev) => {
-    const v = Number((ev.currentTarget as HTMLInputElement).value);
-    if (Number.isFinite(v) && v > 0) {
+    const v = readNumberField(ev);
+    if (v !== null && v > 0) {
       store.viaDiameterUm = unitToUm(v, unit);
       handlers.onHeaderRefresh();
     }
@@ -366,20 +367,12 @@ export function bindShieldOptionsBarEvents(
       commitMeta();
     }
   });
-  /**
-   * Reads only the field that was changed: the other one shows a rounded value, so that coordinate stays as stored (#143).
-   * An empty field, or one with half a number like "-", is no input: it shows the stored value again (#144).
-   */
+  /** Reads only the field that was changed: the other one shows a rounded value, so that coordinate stays as stored (#143). */
   const bindPartCoord = (axis: 'x' | 'y'): void => {
     slot.querySelector<HTMLInputElement>(`[data-opt-part-${axis}]`)?.addEventListener('change', (ev) => {
-      const field = ev.currentTarget as HTMLInputElement;
-      if (field.value === '') {
-        field.value = field.defaultValue;
-        return;
-      }
+      const v = readNumberField(ev);
       const part = store.getSelectedPart();
-      const v = Number(field.value);
-      if (!part || part.locked || !Number.isFinite(v)) return;
+      if (v === null || !part || part.locked) return;
       const um = unitToUm(v, unit);
       if (store.setPartCoords(part.id, axis === 'x' ? um : part.xUm, axis === 'y' ? um : part.yUm)) handlers.onChanged();
     });

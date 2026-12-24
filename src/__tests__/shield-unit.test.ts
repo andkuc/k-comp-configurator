@@ -220,7 +220,7 @@ describe('#142 every field takes over what it shows, in each level and unit', ()
     expect(storedUnit(), 'the choice of the higher level is kept').toBe('mil');
   });
 
-  it('clearance of a copper area, which draws nothing itself', () => {
+  it('clearance of a copper area', () => {
     open('professional', 'mil');
     tool('polygon');
     const layer = q<HTMLSelectElement>('[data-draw-layer]');

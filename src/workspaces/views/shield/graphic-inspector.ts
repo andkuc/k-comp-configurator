@@ -6,6 +6,7 @@ import { formatShieldCoordValue, umToUnit, unitToUm, type ShieldUnit } from '../
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
+import { readNumberField } from './number-field';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
@@ -108,15 +109,15 @@ export function bindSelectedGraphicCardEvents(
     }
   });
   card.querySelector<HTMLInputElement>('[data-gfx-height]')?.addEventListener('change', (ev) => {
-    const v = Number((ev.currentTarget as HTMLInputElement).value);
-    if (Number.isFinite(v) && v > 0) {
+    const v = readNumberField(ev);
+    if (v !== null && v > 0) {
       store.updateGraphic(g.id, { heightUm: Math.max(400, unitToUm(v, unit)) });
       onChanged();
     }
   });
   card.querySelector<HTMLInputElement>('[data-gfx-stroke]')?.addEventListener('change', (ev) => {
-    const v = Number((ev.currentTarget as HTMLInputElement).value);
-    if (Number.isFinite(v) && v > 0) {
+    const v = readNumberField(ev);
+    if (v !== null && v > 0) {
       store.updateGraphic(g.id, { strokeWidthUm: Math.max(80, unitToUm(v, unit)) });
       onChanged();
     }
