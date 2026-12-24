@@ -366,11 +366,19 @@ export function bindShieldOptionsBarEvents(
       commitMeta();
     }
   });
-  /** Reads only the field that was changed: the other one shows a rounded value, so that coordinate stays as stored (#143). */
+  /**
+   * Reads only the field that was changed: the other one shows a rounded value, so that coordinate stays as stored (#143).
+   * An empty field, or one with half a number like "-", is no input: it shows the stored value again (#144).
+   */
   const bindPartCoord = (axis: 'x' | 'y'): void => {
     slot.querySelector<HTMLInputElement>(`[data-opt-part-${axis}]`)?.addEventListener('change', (ev) => {
+      const field = ev.currentTarget as HTMLInputElement;
+      if (field.value === '') {
+        field.value = field.defaultValue;
+        return;
+      }
       const part = store.getSelectedPart();
-      const v = Number((ev.currentTarget as HTMLInputElement).value);
+      const v = Number(field.value);
       if (!part || part.locked || !Number.isFinite(v)) return;
       const um = unitToUm(v, unit);
       if (store.setPartCoords(part.id, axis === 'x' ? um : part.xUm, axis === 'y' ? um : part.yUm)) handlers.onChanged();

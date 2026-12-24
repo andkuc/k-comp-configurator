@@ -3,7 +3,7 @@
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
 // key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
-// to. The real module in jsdom, with the events in the order Chrome sends them.
+// to. #144 An emptied field shows its stored value again. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -296,6 +296,46 @@ describe('#135 Tab or a click goes on to the next control', () => {
     expect(testPoints(), 'X was only entered').toEqual([{ xUm: 67_945, yUm: 35_500 }]);
     lateRedraw();
     expect([testPoints(), q(X).value]).toEqual([[{ xUm: 67_945, yUm: 35_500 }], '67.94']);
+  });
+
+  it.each([['Tab', 1440], ['click', 1440], ['Tab', 900], ['click', 900]] as const)('#144 emptied, then %s at %i px: the stored value is back, the next control has the focus', async (how, width) => {
+    open(width);
+    if (width < 1024) click('[data-toggle-bom]');
+    click(`${width < 1024 ? '.sheet ' : ''}[data-place-fp="${TEST_POINT}"]`);
+    mouse({ x: 300, y: 300 });
+    if (width < 1024) click('[data-shield-sheet="options"]');
+    const at = width < 1024 ? '.sheet ' : '.shield-options-bar ';
+    const before = JSON.stringify(state.shield);
+    const go = async (from: string, text: string, to: string): Promise<void> => {
+      if (how === 'click') await typeAndClick(at + from, text, at + to);
+      else { type(at + from, text); leaveTo(at + to, 'Tab'); await nextTask(); }
+      expect(document.activeElement, to).toBe(q(at + to));
+    };
+    for (const [from, to] of [[X, Y], [Y, X], ['[data-outline-w]', '[data-outline-h]'], ['[data-outline-h]', '[data-outline-w]']]) {
+      const shown = q(at + from).value;
+      await go(from, '', to);
+      expect([q(at + from).value, JSON.stringify(state.shield) === before], from).toEqual([shown, true]);
+    }
+    await go('[data-outline-w]', '20', '[data-outline-h]');
+    const smallest = [q(at + '[data-outline-w]').value, JSON.stringify(state.shield)];
+    await go('[data-outline-w]', '20', '[data-outline-h]');
+    expect([q(at + '[data-outline-w]').value, JSON.stringify(state.shield)], 'the same size again').toEqual(smallest);
+    mod.history!.undo();
+    expect(JSON.stringify(state.shield) === before, 'was one step').toBe(true);
+  });
+
+  it('#144 emptied, then a click on a button: one click is enough, and Enter leaves the focus in the field', async () => {
+    open();
+    place(TEST_POINT);
+    const [at] = testPoints();
+    const shown = q(X).value;
+    await typeAndClick(X, '', FLIP);
+    expect([q(FLIP).textContent, q(X).value, testPoints()]).toEqual(['⇅ Bot', shown, [at]]);
+    type(Y, '');
+    enter();
+    expect([document.activeElement === q(Y), testPoints()]).toEqual([true, [at]]);
+    for (const name of ['Backspace', 'Delete']) expect(key(name).defaultPrevented, name).toBe(false);
+    expect(testPoints()).toEqual([at]);
   });
 
   it('in a sheet too, where the old field used to get the focus back', async () => {

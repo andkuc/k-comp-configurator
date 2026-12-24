@@ -3,6 +3,7 @@
 // #142 The unit of the Shield view comes from the level and the grid together: "Beginner" only knows mm, also while the grid is stored
 // in mil, which is the default. What a field shows and how it is read must be the same unit, and every readout has it too, also after
 // the level has changed with the view open. #143 A field shows a rounded value, so typing in one of a pair leaves the other alone.
+// #144 An emptied field is no input, and an outline that stays the same is no step.
 // The real module in jsdom.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
@@ -512,5 +513,146 @@ describe('#143 only the field that was changed is read', () => {
     for (let i = 0; i < 3; i++) arrowUp(HEIGHT_MM);
     expect([outline()[0], outline()[2]]).toEqual([12_760, 69_010]);
     expect(outline()[3] - outline()[1]).toBeGreaterThan(60_000);
+  });
+});
+
+describe('#144 an emptied field is no input, an outline that stays the same is no step', () => {
+  const [WIDTH, HEIGHT_MM] = ['[data-outline-w]', '[data-outline-h]'];
+  const SIDES = [['width', WIDTH], ['height', HEIGHT_MM]] as const;
+  const BOTH = PLACES.flatMap(([where, width]) => SIDES.map(([side, sel]) => ({ where, width, side, sel })));
+  const UNITS = [['beginner', 'mm'], ['professional', 'mm'], ['professional', 'mil']] as const;
+  const CASES = UNITS.flatMap(([level, unit]) => PLACES.map(([where, width]) => ({ level, unit, where, width })));
+  const board = (): string => JSON.stringify(state.shield);
+  const rect = () => state.shield!.outline.baseRectUm;
+  const size = (): number[] => { const r = rect()!; return [r.maxX - r.minX, r.maxY - r.minY]; };
+  /** Changes the project from outside, as loading one does: the steps start again from there. */
+  function put(patch: Partial<NonNullable<typeof state.shield>>): void {
+    state.shield = { ...state.shield!, ...patch };
+    mod.onProjectChange!(project());
+  }
+  const move = (xUm: number, yUm: number): void => put({ parts: state.shield!.parts.map((p) => (p.footprintId === 'TestPoint_1mm' ? { ...p, xUm, yUm } : p)) });
+  /** 56.25 x 58.88 mm around the headers: the fields show 56.3 and 58.9. */
+  const RECT = { minX: 12_750, minY: 4000, maxX: 69_000, maxY: 62_880 };
+  const putOutline = (): void => put({ outline: { ...state.shield!.outline, baseRectUm: RECT } });
+  /** Undoes everything: how many steps there were. */
+  function steps(): number {
+    let n = 0;
+    for (; mod.history!.canUndo(); n++) mod.history!.undo();
+    return n;
+  }
+
+  it.each(CASES)('$level, $unit, $where: X and Y of a part', ({ level, unit, width }) => {
+    open(level, unit, width);
+    place();
+    // Neither is a value the fields can show, so reading the shown one again would move the part
+    const [xUm, yUm] = unit === 'mm' ? [67_945, 50_165] : [67_949, 50_161];
+    move(xUm, yUm);
+    const at = options(width);
+    const before = board();
+    for (const sel of [at + X, at + Y, at + X]) {
+      const shown = q(sel).value;
+      expect([type(sel, ''), part(), board() === before], sel).toEqual([shown, { xUm, yUm }, true]);
+    }
+    expect(steps()).toBe(0);
+  });
+
+  it('the stored value is back at once, and the next number counts', () => {
+    open('professional', 'mm');
+    place();
+    move(67_945, 50_165);
+    const field = q(X);
+    field.focus();
+    field.value = '';
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    expect([field.isConnected, field.value, document.activeElement === field], 'nothing was drawn again').toEqual([true, '67.94', true]);
+    expect([type(X, '30'), part()]).toEqual(['30', { xUm: 30_000, yUm: 50_165 }]);
+    expect([type(X, ''), part()]).toEqual(['30', { xUm: 30_000, yUm: 50_165 }]);
+  });
+
+  it('a typed 0 still counts', () => {
+    open('professional', 'mm');
+    place();
+    move(67_945, 50_165);
+    expect([type(X, '0'), part()]).toEqual(['0', { xUm: 0, yUm: 50_165 }]);
+    expect([type(Y, '0'), part()]).toEqual(['0', { xUm: 0, yUm: 0 }]);
+    expect([type(WIDTH, '0'), size()[0]], 'the smallest one around the headers').toEqual(['53.3', 53_260]);
+    expect(steps()).toBe(3);
+  });
+
+  it.each(BOTH)('the $side of an outline, $where', ({ width, sel }) => {
+    open('professional', 'mil', width);
+    const at = options(width);
+    const preset = board();
+    const shown = q(at + sel).value;
+    expect([type(at + sel, ''), board() === preset, rect()], 'the fixed one of a preset').toEqual([shown, true, undefined]);
+    putOutline();
+    const stored = board();
+    expect([type(at + sel, ''), board() === stored]).toEqual([sel === WIDTH ? '56.3' : '58.9', true]);
+    expect(steps()).toBe(0);
+  });
+
+  it.each(BOTH)('less than the headers need, typed four times, is one step: $side, $where', ({ width, sel }) => {
+    open('professional', 'mil', width);
+    const at = options(width);
+    putOutline();
+    const smallest = type(at + sel, '20');
+    const after = board();
+    expect(Number(smallest)).toBeGreaterThan(50);
+    expect(rect()).not.toEqual(RECT);
+    for (let i = 0; i < 3; i++) expect([type(at + sel, '20'), board() === after]).toEqual([smallest, true]);
+    expect(steps()).toBe(1);
+    expect(rect()).toEqual(RECT);
+  });
+
+  it.each(SIDES)('the largest %s typed again is no step', (_side, sel) => {
+    open('professional', 'mil');
+    putOutline();
+    // It ends 45 mm beside the board and is centred anew each time, so it takes some inputs to get there
+    let [changes, largest] = [0, board()];
+    for (type(sel, '220'); board() !== largest && changes < 40; type(sel, '220')) [changes, largest] = [changes + 1, board()];
+    expect(changes).toBeLessThan(40);
+    expect(type(sel, '220')).toBe(sel === WIDTH ? '220.0' : '190.0');
+    expect(board() === largest).toBe(true);
+    expect(steps()).toBe(changes);
+  });
+
+  it.each(SIDES)('the same %s written in another way is no step, 0.1 mm more is one', (_side, sel) => {
+    open('professional', 'mil');
+    putOutline();
+    type(sel, '70');
+    const after = board();
+    expect([type(sel, '70.00'), board() === after]).toEqual(['70.0', true]);
+    type(sel, '70.1');
+    expect(steps()).toBe(2);
+  });
+
+  it('arrow down at the smallest width stays there without a step, arrow up goes on', () => {
+    open('professional', 'mil');
+    putOutline();
+    const smallest = type(WIDTH, '20');
+    const after = board();
+    for (let i = 0; i < 3; i++) {
+      const field = q(WIDTH);
+      field.stepDown();
+      expect(field.value).toBe('53');
+      expect([type(WIDTH, field.value), board() === after]).toEqual([smallest, true]);
+    }
+    expect(Number(arrowUp(WIDTH))).toBeGreaterThan(Number(smallest));
+    expect(steps()).toBe(2);
+  });
+
+  it.each(SIDES)('a fixed outline of a preset is rebuilt by the first input, also with the %s it already has', (_side, sel) => {
+    open('professional', 'mil');
+    const list = q<HTMLSelectElement>('[data-shield-preset]');
+    list.value = 'full-cutout';
+    list.dispatchEvent(new Event('change', { bubbles: true }));
+    mod.onProjectChange!(project());
+    expect([rect(), q(WIDTH).value, q(HEIGHT_MM).value]).toEqual([undefined, '135.0', '100.0']);
+    const same = q(sel).value;
+    expect(type(sel, same)).toBe(same);
+    expect(rect()).toEqual({ minX: 0, minY: 0, maxX: 135_000, maxY: 100_000 });
+    const rebuilt = board();
+    expect([type(sel, same), board() === rebuilt]).toEqual([same, true]);
+    expect(steps(), 'the preset and the first input').toBe(2);
   });
 });

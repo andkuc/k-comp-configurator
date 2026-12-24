@@ -4,6 +4,7 @@
 import {
   MAX_CORNER_RADIUS_UM,
   clampCornerRadiusUm,
+  clampShieldRectUm,
   getEditableBaseRectUm,
   listOverlappingCutoutZones,
   mmToUm,
@@ -199,15 +200,28 @@ export function bindShieldOutlineBarEvents(
   onChanged: () => void,
   onHeaderRefresh: () => void
 ): void {
-  /** Each field resizes only its own side, around the centre: the other one shows a rounded value and stays as stored (#143). */
+  /**
+   * Each field resizes only its own side, around the centre: the other one shows a rounded value and stays as stored (#143).
+   * An empty field, or a size that ends up at the stored outline, is no step: the field shows the stored value again (#144).
+   */
   const bindSize = (sel: string, min: 'minX' | 'minY', max: 'maxX' | 'maxY'): void => {
     slot.querySelector<HTMLInputElement>(sel)?.addEventListener('change', (ev) => {
-      const mm = Number((ev.currentTarget as HTMLInputElement).value);
-      if (!store.doc || !Number.isFinite(mm)) return;
-      const cur = getEditableBaseRectUm(store.doc.outline);
+      const field = ev.currentTarget as HTMLInputElement;
+      const { doc, board } = store;
+      const mm = Number(field.value);
+      if (!doc || !board || !Number.isFinite(mm)) return;
+      const cur = getEditableBaseRectUm(doc.outline);
       const mid = Math.round((cur[min] + cur[max]) / 2);
       const half = Math.round(mmToUm(Math.max(15, mm)) / 2);
-      store.applyOutlineRect({ ...cur, [min]: mid - half, [max]: mid + half });
+      const rect = { ...cur, [min]: mid - half, [max]: mid + half };
+      const next = clampShieldRectUm(rect, doc, board);
+      const stored = doc.outline.baseRectUm; // the fixed outline of a preset has none: the first input rebuilds it
+      const same = stored && (['minX', 'minY', 'maxX', 'maxY'] as const).every((edge) => next[edge] === stored[edge]);
+      if (field.value === '' || same) {
+        field.value = field.defaultValue;
+        return;
+      }
+      store.applyOutlineRect(rect);
       onChanged();
     });
   };
