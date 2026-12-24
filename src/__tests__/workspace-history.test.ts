@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #130 Undo, redo, Delete and R belong to the open workspace, #132 another design starts with an empty Shield and no steps:
-// real shell, shortcuts, topbar and Shield module in jsdom.
+// #130 Undo, redo, Delete and R belong to the open workspace, #132 another design starts with an empty Shield and no steps,
+// #133 no shortcut changes what lies behind an open dialog: real shell, shortcuts, topbar and Shield module in jsdom.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +21,8 @@ import { appBus } from '../store/bus';
 import type { ProjectDocument } from '../types';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { updateHistoryButtons } from '../ui/history';
+import { closeDialog, isLayerOpen, openDialog } from '../ui/layout/dialog';
+import { closeSheet, openSheet } from '../ui/layout/sheet';
 import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, type WorkspaceId } from '../workspaces';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { pointer } from './helpers/shield-touch-env';
@@ -180,6 +182,142 @@ describe('#130 Delete and R need Hardware on the screen', () => {
     expect(testPoints()).toBe(0);
     expect(modules()).toHaveLength(2);
   }, LAZY_LOAD_MS);
+});
+
+describe('#133 shortcuts leave the page behind an open dialog alone', () => {
+  const HISTORY_KEYS: KeyboardEventInit[] = [{ key: 'z' }, { key: 'y' }, { key: 'Z', shiftKey: true }];
+  const about = (): HTMLElement => byId<HTMLElement>('aboutModal');
+  const openAbout = (): void => openDialog(about(), byId<HTMLElement>('aboutModalBody'));
+  /** On the focused element, as the browser does it. */
+  function type(init: KeyboardEventInit): KeyboardEvent {
+    const ev = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    (document.activeElement ?? document.body).dispatchEvent(ev);
+    return ev;
+  }
+  /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z: no step, and none for the browser either. */
+  function pressHistoryKeys(): void {
+    for (const init of HISTORY_KEYS) expect(type({ ...init, ctrlKey: true }).defaultPrevented, init.key).toBe(true);
+  }
+  /** Letters choose a tool instead of going into the command line. */
+  async function openShieldWithToolKeys(): Promise<void> {
+    await activateWorkspace('shield');
+    const autoType = document.querySelector<HTMLElement>('[data-shield-cli-autotype].active');
+    autoType?.click();
+    expect(document.querySelector('[data-shield-cli-autotype].active')).toBeNull();
+  }
+  afterEach(() => {
+    closeSheet();
+    closeDialog(about());
+    vi.restoreAllMocks();
+  });
+
+  it('knows an open dialog and an open sheet', () => {
+    expect(isLayerOpen()).toBe(false);
+    openAbout();
+    expect(isLayerOpen()).toBe(true);
+    closeDialog(about());
+    expect(isLayerOpen()).toBe(false);
+    openSheet({ title: 'Sheet', closeLabel: 'Close', html: '' });
+    expect(isLayerOpen()).toBe(true);
+    closeSheet();
+    expect(isLayerOpen()).toBe(false);
+  });
+
+  it('Hardware: Delete, Backspace, R and the history keys change nothing until it is closed', async () => {
+    // One step back, so that undo and redo would both have something to do
+    ctrl('z');
+    await vi.waitFor(() => expect(modules()).toEqual(['bmp280']));
+    const focused = state.active[0].instanceId;
+    state.focusedId = focused;
+    const before = [captureSnapshot(), projectSteps()];
+    expect(projectSteps().every((n) => n > 0)).toBe(true);
+    openAbout();
+    for (const key of ['Delete', 'Backspace', 'r', 'R']) type({ key });
+    pressHistoryKeys();
+    await new Promise((done) => { setTimeout(done, 0); });
+    expect([captureSnapshot(), projectSteps()]).toEqual(before);
+    expect(quickRotate).not.toHaveBeenCalled();
+    expect([state.focusedId, isLayerOpen()]).toEqual([focused, true]);
+
+    closeDialog(about());
+    press('r');
+    expect(quickRotate).toHaveBeenCalledWith(focused, 90);
+    press('Delete');
+    expect(modules()).toEqual([]);
+  });
+
+  it('Shield: neither the board nor its tools and popovers change until it is closed', async () => {
+    await openShieldWithToolKeys();
+    placeTestPoint();
+    press('r'); // turned and taken back: a step each way, and the point stays selected
+    ctrl('z');
+    const view = (): unknown[] => [
+      JSON.stringify(state.shield), byId('btnUndo').disabled, byId('btnRedo').disabled,
+      Array.from(document.querySelectorAll<HTMLElement>('[data-tool-mode].active')).map((el) => el.dataset.toolMode),
+      document.querySelectorAll('.shield-popover').length
+    ];
+    const before = view();
+    expect(before.slice(1, 3), 'one step each way').toEqual([false, false]);
+    openAbout();
+    const tools = ['w', 'v', 'x', 'd', 'n', 'g', 'f', 'r', 'Delete', 'Backspace'];
+    for (const key of tools) type({ key });
+    for (const key of ['L', 'B']) type({ key, shiftKey: true });
+    pressHistoryKeys();
+    expect(view()).toEqual(before);
+
+    closeDialog(about());
+    press('Delete');
+    expect(testPoints(), 'it was selected all the time').toBe(0);
+    press('w');
+    expect(view()).not.toEqual(before);
+  }, LAZY_LOAD_MS);
+
+  it('Escape still closes the dialog, clears the selection and ends the tool in Shield', async () => {
+    openAbout();
+    type({ key: 'Escape' });
+    expect([isLayerOpen(), about().classList.contains('hidden'), state.focusedId]).toEqual([false, true, null]);
+    await openShieldWithToolKeys();
+    press('w');
+    const tool = (): string | undefined => document.querySelector<HTMLElement>('[data-tool-mode].active')?.dataset.toolMode;
+    expect(tool()).toBe('route');
+    openAbout();
+    type({ key: 'Escape' });
+    expect([isLayerOpen(), tool()]).toEqual([false, 'select']);
+    // The view's own handler alone: it does not count on the dialog being closed before its turn.
+    press('w');
+    openAbout();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect([isLayerOpen(), tool()]).toEqual([true, 'select']);
+  }, LAZY_LOAD_MS);
+
+  it('Ctrl+S still saves the project, in both workspaces', async () => {
+    const saved: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:kcomp-test');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+    for (const ws of ['hardware', 'shield'] as const) {
+      await activateWorkspace(ws);
+      openAbout();
+      expect(type({ key: 's', ctrlKey: true }).defaultPrevented, ws).toBe(true);
+      expect(isLayerOpen()).toBe(true);
+      closeDialog(about());
+    }
+    expect(saved).toHaveLength(2);
+    expect(saved[0]).toMatch(/\.kcomp\.json$/);
+  }, LAZY_LOAD_MS);
+
+  it('a field in the dialog keeps every key for itself', () => {
+    openAbout();
+    const field = document.createElement('input');
+    byId<HTMLElement>('aboutModalBody').append(field);
+    field.focus();
+    const before = modules();
+    for (const init of [{ key: 'r' }, { key: 'Delete' }, { key: 'Backspace' }, { key: 'z', ctrlKey: true }, { key: 'y', ctrlKey: true }]) {
+      expect(type(init).defaultPrevented, init.key).toBe(false);
+    }
+    expect([modules(), quickRotate.mock.calls.length]).toEqual([before, 0]);
+    field.remove();
+  });
 });
 
 describe('#130 Shield steps belong to the document they were made in', () => {

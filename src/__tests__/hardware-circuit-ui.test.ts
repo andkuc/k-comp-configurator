@@ -7,6 +7,7 @@ import { CATALOG } from '../catalog';
 import { state } from '../core/state';
 import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
+import { closeDialog, openDialog } from '../ui/layout/dialog';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 
 function mountMinimalHardwareDom(): void {
@@ -154,7 +155,8 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     expect(overlay.innerHTML).toContain('shield-meter-bar');
   });
 
-  it('R and Delete act on the selected part or wire only while Hardware is open (#130)', async () => {
+  /** R1 and D1 with one wire between them. */
+  async function mountWiredPair(): Promise<void> {
     settingsStore.applyPreset('beginner'); // the controller outlives a test: back to the workbench view
     await syncHardwareCircuitUi(deriveWorkspace());
     settingsStore.applyPreset('professional');
@@ -168,11 +170,18 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       nets: [{ id: 'NET_K1', label: 'K1', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] }]
     } as unknown as NonNullable<typeof state.circuit>;
     await syncHardwareCircuitUi(deriveWorkspace());
-    const press = (key: string): void => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); };
-    const rotation = (): number => state.circuit!.parts.find((p) => p.id === 'r1')!.rotation || 0;
-    const wired = (): boolean => state.circuit!.nets.some((n) => n.id === 'NET_K1');
+  }
+  const press = (key: string): void => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); };
+  const rotation = (): number => state.circuit!.parts.find((p) => p.id === 'r1')!.rotation || 0;
+  const wired = (): boolean => state.circuit!.nets.some((n) => n.id === 'NET_K1');
+  const selectPart = (): void => document.querySelector<HTMLElement>('[data-select-cpart="r1"]')!.click();
+  const selectWire = (): void => {
+    document.querySelector('[data-circuit-wire] path[stroke="transparent"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  };
 
-    document.querySelector<HTMLElement>('[data-select-cpart="r1"]')!.click();
+  it('R and Delete act on the selected part or wire only while Hardware is open (#130)', async () => {
+    await mountWiredPair();
+    selectPart();
     try {
       uiSessionStore.patch({ activeWorkspace: 'shield' });
       press('r');
@@ -182,7 +191,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       expect(rotation()).toBe(90);
 
       await syncHardwareCircuitUi(deriveWorkspace());
-      document.querySelector('[data-circuit-wire] path[stroke="transparent"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      selectWire();
       uiSessionStore.patch({ activeWorkspace: 'shield' });
       press('Delete');
       expect(wired()).toBe(true);
@@ -192,5 +201,33 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     } finally {
       uiSessionStore.patch({ activeWorkspace: 'hardware' });
     }
+  });
+
+  it('R, Delete and Backspace leave the part or wire behind an open dialog alone, Escape still clears the selection (#133)', async () => {
+    await mountWiredPair();
+    const dialog = document.createElement('div');
+    dialog.className = 'hidden';
+    document.body.append(dialog);
+
+    selectPart();
+    openDialog(dialog);
+    press('r');
+    expect(rotation()).toBe(0);
+    closeDialog(dialog);
+    press('r');
+    expect(rotation()).toBe(90);
+
+    await syncHardwareCircuitUi(deriveWorkspace());
+    selectWire();
+    openDialog(dialog);
+    for (const key of ['Delete', 'Backspace']) press(key);
+    expect(wired()).toBe(true);
+    press('Escape');
+    closeDialog(dialog);
+    press('Delete');
+    expect(wired(), 'no wire is selected any more').toBe(true);
+    selectWire();
+    press('Delete');
+    expect(wired()).toBe(false);
   });
 });

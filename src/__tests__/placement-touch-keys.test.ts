@@ -15,6 +15,7 @@ import { initI18n, t } from '../i18n';
 import { deriveWorkspace, projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
+import { isLayerOpen, openDialog } from '../ui/layout/dialog';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
 import { getVisibleCanvasCentre } from '../ui/workbench/layout';
@@ -332,6 +333,19 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     card.dataset.cardHover = state.active[0].instanceId;
     document.body.appendChild(card);
     await vi.waitFor(() => expect(document.activeElement).toBe(card));
+  });
+
+  it('keyboard: arrows, R and Enter leave the ghost behind an open dialog alone, Esc still ends the placement first (#133)', async () => {
+    await requestPlacement({ id: 'bmp280', input: 'keyboard' });
+    const before = JSON.stringify(getPlacementSnapshot());
+    openDialog(document.getElementById('aboutModal'), document.getElementById('aboutModalBody'));
+    for (const k of ['ArrowRight', 'ArrowDown', 'r', 'Enter']) key(k);
+    expect(JSON.stringify(getPlacementSnapshot())).toBe(before);
+    expect(state.active).toEqual([]);
+    key('Escape');
+    expect([isPlacementActive(), isLayerOpen()]).toEqual([false, true]);
+    key('Escape');
+    expect(isLayerOpen()).toBe(false);
   });
 });
 

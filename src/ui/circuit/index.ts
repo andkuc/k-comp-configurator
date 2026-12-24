@@ -18,6 +18,7 @@ import { appBus, type DerivedWorkspace } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { $ } from '../dom-utils';
+import { isLayerOpen } from '../layout/dialog';
 import { isMobileShell } from '../layout/viewport';
 import { registerSelectionOwner, setPendingLink } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
@@ -215,6 +216,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       if (!lastDerived || !state.circuit || stageMode !== 'workbench') return;
       if (uiSessionStore.get().activeWorkspace !== 'hardware') return; // the selection is out of sight there (#130)
       if (isPlacementActive()) return; // Esc / R / Enter belong to the placement session (#71)
+      if (ev.key !== 'Escape' && isLayerOpen()) return; // the circuit lies behind a dialog (#133)
 
       if (ev.key === 'Escape') {
         if (pendingWire || selectedWire) {

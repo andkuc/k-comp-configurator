@@ -102,6 +102,11 @@ function topLayer(): Layer | undefined {
   return layers[layers.length - 1];
 }
 
+/** A dialog or sheet covers the page: shortcuts must not change what lies behind it (#133). */
+export function isLayerOpen(): boolean {
+  return Boolean(topLayer());
+}
+
 /** Redrawn content takes the focused control with it: on to the same control, or back to the start of the dialog. */
 const redrawn = new MutationObserver(() => {
   const layer = topLayer();

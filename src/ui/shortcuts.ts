@@ -8,7 +8,7 @@ import { uiSessionStore } from '../store/ui-session';
 import { $ } from './dom-utils';
 import { redoStep, undoStep } from './history';
 import { hideTooltip } from './inspector';
-import { closeDialog } from './layout/dialog';
+import { closeDialog, isLayerOpen } from './layout/dialog';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
@@ -66,6 +66,19 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
     }
     if (inInput) return;
 
+    const withCtrl = e.ctrlKey || e.metaKey ? e.key.toLowerCase() : '';
+    // Also from an open dialog, e.g. the project charter: saving changes nothing, and the browser would save the page.
+    if (withCtrl === 's') {
+      e.preventDefault();
+      void saveProjectFile();
+      return;
+    }
+    // Everything below changes the project, which is out of sight behind a dialog (#133).
+    if (isLayerOpen()) {
+      if (withCtrl === 'z' || withCtrl === 'y') e.preventDefault(); // still not the browser's: Cmd+Y opens its history
+      return;
+    }
+
     if (isPlacementActive() && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const nudge = NUDGE_KEYS[e.key];
       if (nudge) {
@@ -86,20 +99,15 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       }
     }
 
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    if (withCtrl === 'z') {
       e.preventDefault();
       if (e.shiftKey) redoStep();
       else undoStep();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    if (withCtrl === 'y') {
       e.preventDefault();
       redoStep();
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      void saveProjectFile();
       return;
     }
     // The focused module is out of sight in every other workspace, and Shield has these keys itself (#130).

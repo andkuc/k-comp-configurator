@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Keyboard Shortcut Dispatcher for Shield PCB Editor (Grid, Layers, Routing, v1b & v2 Tools)
+import { isLayerOpen } from '../../../ui/layout/dialog';
 import {
   commitActiveDrawDraft,
   handleDrawToolShortcut,
@@ -29,6 +30,7 @@ export interface ShieldKeyHandlerContext {
 export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerContext): void {
   const { store, drawSt } = ctx;
   if (!store.doc) return;
+  if (ev.key !== 'Escape' && isLayerOpen()) return; // the board lies behind a dialog (#133)
   if (ev.key === 'Alt' && ctx.allowAltGrid() && !store.altGridActive) {
     store.altGridActive = true;
     ctx.refreshHeader();
