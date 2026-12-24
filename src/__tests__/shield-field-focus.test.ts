@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
-// key. The real module in jsdom, with the events in the order Chrome sends them.
+// key. #137 The arrow keys in the grid fields. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
+import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
 import { state } from '../core/state';
 import { deriveWorkspace, settingsStore } from '../store';
 import type { DerivedWorkspace } from '../store/bus';
@@ -542,5 +543,68 @@ describe('#136 a button used with the keyboard keeps the focus', () => {
     closeSheet();
     const old = enterOn('[data-mobile-act="undo"]');
     expect([old.isConnected, document.activeElement === q('[data-mobile-act="undo"]')]).toEqual([false, true]);
+  });
+});
+
+describe('#137 the arrow keys in the grid fields', () => {
+  // The grid is kept in the browser
+  beforeEach(() => localStorage.removeItem(SHIELD_GRID_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(SHIELD_GRID_STORAGE_KEY));
+
+  const FIELDS = [['grid', '[data-grid-size-input]', 'sizeUm'], ['second grid', '[data-grid-alt-input]', 'altSizeUm']] as const;
+  const PLACES = [['popover', 1440, '[data-toggle-popover="grid"]'], ['sheet', 900, '[data-shield-sheet="grid"]']] as const;
+  const CASES = PLACES.flatMap(([where, width, button]) => FIELDS.map(([name, sel, stored]) => ({ where, width, button, name, sel, stored })));
+
+  function openGrid(width: number, button: string, unit: 'mil' | 'mm'): void {
+    open(width);
+    click(button);
+    click(`[data-grid-unit="${unit}"]`);
+  }
+  /** Types a value and presses arrow keys: what the field shows after each of them, and the last size in µm. */
+  function arrows(sel: string, stored: 'sizeUm' | 'altSizeUm', from: string, keys: string): Array<string | number> {
+    type(sel, from);
+    enter();
+    const shown = [...keys].map((k) => {
+      const field = document.activeElement as HTMLInputElement;
+      expect(field === q(sel)).toBe(true);
+      expect(key(k === '↑' ? 'ArrowUp' : 'ArrowDown').defaultPrevented).toBe(false);
+      if (k === '↑') field.stepUp();
+      else field.stepDown();
+      change(field);
+      return q(sel).value;
+    });
+    return [...shown, JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!)[stored]];
+  }
+
+  it.each(CASES)('mil, $name in the $where: every key makes a step, and sizes stay whole µm', ({ width, button, sel, stored }) => {
+    openGrid(width, button, 'mil');
+    expect(arrows(sel, stored, '45', '↑↑↑')).toEqual(['46', '47', '48', 1219]);
+    expect(arrows(sel, stored, '48', '↓↓↓')).toEqual(['47', '46', '45', 1143]);
+    expect(arrows(sel, stored, '3', '↓↓↓↑')).toEqual(['2', '1', '1', '2', 51]);
+    expect(arrows(sel, stored, '999', '↑↑')).toEqual(['1000', '1000', 25_400]);
+  });
+
+  it('mil: no size on the way from 1 to 60 stops the key', () => {
+    openGrid(1440, '[data-toggle-popover="grid"]', 'mil');
+    const expected = Array.from({ length: 59 }, (_, i) => String(i + 2));
+    expect(arrows('[data-grid-size-input]', 'sizeUm', '1', '↑'.repeat(59))).toEqual([...expected, 1524]);
+  });
+
+  it.each(CASES)('mm, $name in the $where: the steps are multiples of 0.05', ({ width, button, sel, stored }) => {
+    openGrid(width, button, 'mm');
+    expect(arrows(sel, stored, '0.5', '↑↑')).toEqual(['0.55', '0.6', 600]);
+    expect(arrows(sel, stored, '1.27', '↑↓↓')).toEqual(['1.3', '1.25', '1.2', 1200]);
+    expect(arrows(sel, stored, '0.1', '↓↓')).toEqual(['0.05', '0.05', 50]);
+    expect(arrows(sel, stored, '25.35', '↑↑')).toEqual(['25.4', '25.4', 25_400]);
+  });
+
+  it('typed values between the steps are still taken over', () => {
+    openGrid(1440, '[data-toggle-popover="grid"]', 'mm');
+    expect(arrows('[data-grid-size-input]', 'sizeUm', '0.025', '')).toEqual([25]);
+    expect(q('[data-grid-size-input]').value).toBe('0.025');
+    expect(arrows('[data-grid-size-input]', 'sizeUm', '0.025', '↑')).toEqual(['0.05', 50]);
+    click('[data-grid-unit="mil"]');
+    expect(arrows('[data-grid-size-input]', 'sizeUm', '12.5', '')).toEqual([318]);
+    expect(q('[data-grid-size-input]').value).toBe('12.5');
   });
 });

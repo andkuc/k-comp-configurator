@@ -16,9 +16,16 @@ import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
+/** Sizes are whole µm: 46 mil is stored as 1168 µm = 45.98 mil. With one digit it reads 46 again, else the arrow keys never get past it. */
 function formatInputVal(val: number, unit: ShieldUnit): string {
-  return unit === 'mil' ? Number(val.toFixed(2)).toString() : Number(val.toFixed(3)).toString();
+  return Number(val.toFixed(unit === 'mil' ? 1 : 3)).toString();
 }
+
+/** The browser counts the steps from `min`: with 0.025 the arrow keys went from 0.5 to 0.525 mm. 0.025 mm can still be typed. */
+const STEPS: Readonly<Record<ShieldUnit, string>> = {
+  mm: 'min="0.05" max="25.4" step="0.05"',
+  mil: 'min="1" max="1000" step="1"'
+};
 
 export function renderShieldGridDialogHtml(
   store: ShieldSessionStore,
@@ -47,7 +54,7 @@ export function renderShieldGridDialogHtml(
     ? `<div class="shield-pop-field">
          <div class="shield-pop-lbl-row">
            <span>${escapeHtml(t('shield.gridAltLabel'))} <kbd>Alt</kbd></span>
-           <input type="number" class="shield-pop-num" min="${unit === 'mil' ? '1' : '0.025'}" max="${unit === 'mil' ? '1000' : '25.4'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${escapeHtml(formatInputVal(altVal, unit))}" data-grid-alt-input aria-label="Alt Grid (${unit})"/>
+           <input type="number" class="shield-pop-num" ${STEPS[unit]} value="${escapeHtml(formatInputVal(altVal, unit))}" data-grid-alt-input aria-label="Alt Grid (${unit})"/>
          </div>
          <div class="shield-pop-chips">
            ${altPresets
@@ -96,7 +103,7 @@ export function renderShieldGridDialogHtml(
             <span>${escapeHtml(t('shield.gridSizeLabel'))} (${unit})</span>
             ${
               caps.allowCustomGridSize
-                ? `<input type="number" class="shield-pop-num" min="${unit === 'mil' ? '1' : '0.025'}" max="${unit === 'mil' ? '1000' : '25.4'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${escapeHtml(formatInputVal(mainVal, unit))}" data-grid-size-input aria-label="Grid Size (${unit})"/>`
+                ? `<input type="number" class="shield-pop-num" ${STEPS[unit]} value="${escapeHtml(formatInputVal(mainVal, unit))}" data-grid-size-input aria-label="Grid Size (${unit})"/>`
                 : ''
             }
           </div>
