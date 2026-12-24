@@ -42,7 +42,7 @@ import {
   type ShieldV1bTransientState
 } from './interaction-tools';
 import { getOutlineHandleCursor, hitTestOutlineHandle } from './outline-handles';
-import type { ShieldSessionStore, ShieldToolId } from './session-store';
+import type { AStarPreviewState, ShieldSessionStore, ShieldToolId } from './session-store';
 
 export interface ShieldInteractionState {
   ghostWorldUm: { xUm: IntUm; yUm: IntUm } | null;
@@ -104,6 +104,8 @@ export interface ShieldInteractionController {
   bindCanvas(canvas: HTMLCanvasElement): void;
   onKeyDown(ev: KeyboardEvent): void;
   onKeyUp(ev: KeyboardEvent): void;
+  /** Any press in the page, before its own listeners: a clicked button may keep the focus, but the next key is for the board. */
+  onPointerDown(): void;
   onWindowBlur(): void;
   resetTransient(): void;
 }
@@ -115,6 +117,8 @@ export function createShieldInteractionController(
   let ghostWorldUm: { xUm: IntUm; yUm: IntUm } | null = null;
   let ghostRotationDeg = 0;
   let hoveredOutlineHandle: OutlineResizeHandle | null = null;
+  /** The A* preview that was shown, or `null`, when Tab last moved the focus; `undefined` after a press (#138). */
+  let tabbedAt: AStarPreviewState | null | undefined;
   let panDrag: {
     startClientX: number;
     startClientY: number;
@@ -358,12 +362,14 @@ export function createShieldInteractionController(
   };
 
   const onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key === 'Tab') tabbedAt = store.astarPreview;
     dispatchShieldKeyDown(ev, {
       store,
       drawSt,
       getGhostRotationDeg: () => ghostRotationDeg,
       setGhostRotationDeg: (deg) => { ghostRotationDeg = deg; },
       clearGhostWorld: () => { ghostWorldUm = null; },
+      isTabbedTo: () => tabbedAt === store.astarPreview,
       ...cb
     });
   };
@@ -374,6 +380,8 @@ export function createShieldInteractionController(
       cb.refreshHeader();
     }
   };
+
+  const onPointerDown = (): void => { tabbedAt = undefined; };
 
   const onWindowBlur = (): void => {
     if (store.altGridActive) {
@@ -413,6 +421,7 @@ export function createShieldInteractionController(
     bindCanvas,
     onKeyDown,
     onKeyUp,
+    onPointerDown,
     onWindowBlur,
     resetTransient
   };

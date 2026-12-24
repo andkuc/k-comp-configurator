@@ -384,6 +384,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       context = ctx;
       window.addEventListener('keydown', interaction.onKeyDown);
       window.addEventListener('keyup', interaction.onKeyUp);
+      window.addEventListener('pointerdown', interaction.onPointerDown, true);
       window.addEventListener('blur', interaction.onWindowBlur);
       window.addEventListener('blur', touchUi.reset);
       cliKeyboard.bind();
@@ -393,6 +394,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     unmount(): void {
       window.removeEventListener('keydown', interaction.onKeyDown);
       window.removeEventListener('keyup', interaction.onKeyUp);
+      window.removeEventListener('pointerdown', interaction.onPointerDown, true);
       window.removeEventListener('blur', interaction.onWindowBlur);
       window.removeEventListener('blur', touchUi.reset);
       cliKeyboard.unmount();

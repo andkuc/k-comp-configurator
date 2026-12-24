@@ -22,6 +22,8 @@ export interface ShieldKeyHandlerContext {
   readonly allowAltGrid: () => boolean;
   readonly canUseTool: (id: ShieldToolId) => boolean;
   readonly focusMetaInput: () => void;
+  /** The user went to the focused control with Tab, and nothing was pressed or proposed since (#138). */
+  readonly isTabbedTo?: () => boolean;
   readonly focusCommandLine?: () => boolean;
   readonly captureCommandLineKey?: (char: string) => boolean;
   readonly toggleViewFromBelow?: () => void;
@@ -45,6 +47,8 @@ export function dispatchShieldKeyDown(ev: KeyboardEvent, ctx: ShieldKeyHandlerCo
     }
     return;
   }
+  // Enter and Space press the button that Tab went to. Other keys on it, and these two after a click or ✨, are for the board (#138).
+  if (tag === 'BUTTON' && (ev.key === 'Enter' || ev.key === ' ') && ctx.isTabbedTo?.()) return;
 
   const k = ev.key.toLowerCase();
   if (ev.key === 'Escape') {

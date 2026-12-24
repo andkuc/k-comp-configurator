@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
-// key. #137 The arrow keys in the grid fields. The real module in jsdom, with the events in the order Chrome sends them.
+// key. #137 The arrow keys in the grid fields. #138 Enter and Space press the button that Tab went to. The real module in jsdom, with
+// the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -606,5 +607,193 @@ describe('#137 the arrow keys in the grid fields', () => {
     click('[data-grid-unit="mil"]');
     expect(arrows('[data-grid-size-input]', 'sizeUm', '12.5', '')).toEqual([318]);
     expect(q('[data-grid-size-input]').value).toBe('12.5');
+  });
+});
+
+describe('#138 Enter and Space on a button', () => {
+  const KEYS = ['Enter', ' '] as const;
+  const ASTAR = '.shield-options-bar [data-act="astar"]';
+  const LAYER = '.shield-options-bar [data-toggle-layer]';
+  const REALISTIC = '[data-canvas-style="preview"]';
+  /** Over the canvas; what it does draws nothing but the canvas, so it keeps the focus after a mouse click, too. */
+  const ZOOM = '[data-act="zoom-in"]';
+  const PADS = [{ x: 300, y: 300 }, { x: 380, y: 300 }, { x: 460, y: 340 }];
+
+  const doc = () => state.shield!;
+  const preview = (): boolean => Boolean(document.querySelector('[data-astar-act]') ?? [...document.querySelectorAll('.shield-touch-bar strong')].find((e) => e.textContent!.startsWith('A*')));
+  /** Three pads of one net: two routes for A*. */
+  function openWithNets(width = 1440): void {
+    open(width);
+    for (const at of PADS) {
+      if (width < 1024) click('[data-toggle-bom]');
+      place(TEST_POINT, at);
+    }
+    key('Escape');
+    state.shield = { ...doc(), parts: doc().parts.map((p) => (p.footprintId === TEST_POINT ? { ...p, padNets: { '1': 'NET_GND' } } : p)) };
+    lateRedraw();
+    if (width >= 1024) click('[data-shield-phase="route"]');
+  }
+  function tabTo(sel: string): void {
+    key('Tab');
+    q<HTMLElement>(sel).focus();
+  }
+  /** The browser presses the focused button, unless the board has taken the key. */
+  function pressKey(name: string): 'board' | 'button' | 'nobody' {
+    const el = document.activeElement;
+    if (key(name).defaultPrevented) return 'board';
+    if (!(el instanceof HTMLButtonElement)) return 'nobody';
+    el.click();
+    return 'button';
+  }
+  /** Mouse or finger: the button gets the focus, and in jsdom keeps it when it is drawn again. */
+  function clickOn(sel: string): void {
+    const el = q<HTMLElement>(sel);
+    press(el, 0);
+    el.focus();
+    el.click();
+  }
+  function knee(): string {
+    key('Alt'); // the options bar is drawn again
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }));
+    return q<HTMLSelectElement>('[data-opt-knee-select]').value;
+  }
+
+  it.each(KEYS)('%j on "Discard" drops the preview', (name) => {
+    openWithNets();
+    clickOn(ASTAR);
+    expect(preview()).toBe(true);
+    tabTo('[data-astar-act="cancel"]');
+    expect(pressKey(name)).toBe('button');
+    expect([preview(), doc().traces.length, mod.history!.canUndo()]).toEqual([false, 0, false]);
+  });
+
+  it.each(KEYS)('%j on "Apply" takes the route, in one step', (name) => {
+    openWithNets();
+    clickOn(ASTAR);
+    tabTo('[data-astar-act="accept"]');
+    expect(pressKey(name)).toBe('button');
+    expect([preview(), doc().traces.length > 0]).toEqual([false, true]);
+    mod.history!.undo();
+    expect([doc().traces.length, mod.history!.canUndo()]).toEqual([0, false]);
+  });
+
+  it('Enter without a focused button still takes the route, and after a click on a button that keeps the focus', () => {
+    openWithNets();
+    clickOn(ASTAR);
+    (document.activeElement as HTMLElement).blur();
+    expect([pressKey('Enter'), preview()]).toEqual(['board', false]);
+    const first = doc().traces.length;
+    expect(first).toBeGreaterThan(0);
+    tabTo(REALISTIC);
+    clickOn(ASTAR);
+    clickOn(ZOOM);
+    expect(document.activeElement).toBe(q(ZOOM));
+    expect([pressKey('Enter'), preview(), doc().traces.length > first]).toEqual(['board', false, true]);
+  });
+
+  it('✨ with Enter: the next Enter takes the route, until Tab goes on; back on ✨ it proposes again', () => {
+    openWithNets();
+    tabTo(ASTAR);
+    expect([pressKey('Enter'), preview(), document.activeElement === q(ASTAR)]).toEqual(['button', true, true]);
+    expect([pressKey('Enter'), preview()]).toEqual(['board', false]);
+    const first = doc().traces.length;
+    expect(first).toBeGreaterThan(0);
+    expect([pressKey('Enter'), preview()]).toEqual(['button', true]);
+    tabTo('[data-shield-phase="route"]');
+    tabTo(ASTAR);
+    expect([pressKey('Enter'), preview(), doc().traces.length]).toEqual(['button', true, first]);
+    expect([pressKey('Enter'), preview(), doc().traces.length > first]).toEqual(['board', false, true]);
+  });
+
+  it.each([['polygon', 3], ['wire', 2]] as const)('%s: Enter on a button leaves the drawing open, without one or after a click it finishes it', (tool, points) => {
+    open();
+    const draw = (): void => {
+      tabTo(`[data-shield-rail-slot] [data-tool-mode="${tool}"]`);
+      pressKey('Enter');
+      for (const at of PADS.slice(0, points)) mouse(at);
+      (document.activeElement as HTMLElement).blur(); // a press of the mouse on the canvas
+    };
+    const before = doc().graphics.length;
+    draw();
+    tabTo(REALISTIC);
+    expect(pressKey('Enter')).toBe('button');
+    expect([q(REALISTIC).classList.contains('active'), doc().graphics.length]).toEqual([true, before]);
+    clickOn(ZOOM);
+    expect([pressKey('Enter'), doc().graphics.length]).toEqual(['board', before + 1]);
+    draw();
+    expect([pressKey('Enter'), doc().graphics.length]).toEqual(['board', before + 2]);
+    draw();
+    tabTo(REALISTIC);
+    q(REALISTIC).blur(); // the button that Tab went to is gone
+    expect([pressKey('Enter'), doc().graphics.length]).toEqual(['board', before + 3]);
+  });
+
+  it('a finger does not take the focus from the tool: Enter still finishes its drawing', () => {
+    open();
+    const before = doc().graphics.length;
+    const tool = '[data-shield-rail-slot] [data-tool-mode="wire"]';
+    tabTo(tool);
+    pressKey('Enter');
+    for (const at of PADS.slice(0, 2)) for (const t of ['pointerdown', 'pointerup', 'pointerleave']) pointer(q('.shield-canvas'), t, at);
+    expect(document.activeElement).toBe(q(tool));
+    expect([pressKey('Enter'), doc().graphics.length]).toEqual(['board', before + 1]);
+  });
+
+  it('a track: Space on a button presses it, "/" there and Space anywhere else change the bend', () => {
+    openWithNets();
+    clickOn('[data-shield-rail-slot] [data-tool-mode="route"]');
+    mouse(PADS[0]);
+    pointer(q('.shield-canvas'), 'pointermove', { x: 340, y: 260 }, 'mouse');
+    expect(q('[data-shield-cursor]').textContent).toContain('(F.Cu)');
+    const bends = [knee()];
+    tabTo(LAYER);
+    for (const side of ['is-layer-bot', 'is-layer-top']) {
+      expect([pressKey(' '), q(LAYER).classList.contains(side), knee()]).toEqual(['button', true, bends[0]]);
+    }
+    for (const step of [() => pressKey('/'), () => { clickOn(ZOOM); return pressKey(' '); }, () => { q(ZOOM).blur(); return pressKey(' '); }]) {
+      expect(step()).toBe('board');
+      bends.push(knee());
+    }
+    expect(new Set(bends).size).toBe(4);
+  });
+
+  it('the other keys on a button are for the board', () => {
+    open();
+    place(TEST_POINT);
+    tabTo(REALISTIC);
+    key('r');
+    expect(doc().parts.find((p) => p.footprintId === TEST_POINT)!.rotationDeg).toBe(90);
+    key('Backspace');
+    expect(testPoints()).toEqual([]);
+  });
+
+  it('below the desktop width: the focus is on the button of the closed sheet, and Enter takes the route; ✕ in the bar drops it', () => {
+    openWithNets(900);
+    click('[data-shield-rail-slot] [data-tool-mode="route"]');
+    const SHEET = '[data-shield-sheet="options"]';
+    const propose = (by: 'keys' | 'mouse'): void => {
+      if (by === 'keys') {
+        tabTo(SHEET);
+        pressKey('Enter');
+        tabTo('.sheet [data-act="astar"]');
+        pressKey('Enter');
+      } else {
+        clickOn(SHEET);
+        clickOn('.sheet [data-act="astar"]');
+      }
+      expect([document.querySelector('.sheet'), preview(), document.activeElement === q(SHEET)]).toEqual([null, true, true]);
+    };
+    for (const name of KEYS) {
+      propose('mouse');
+      tabTo('[data-touch-act="0"]');
+      expect([pressKey(name), preview(), doc().traces.length]).toEqual(['button', false, 0]);
+    }
+    let tracks = 0;
+    for (const by of ['keys', 'mouse'] as const) {
+      propose(by);
+      expect([pressKey('Enter'), preview(), document.querySelector('.sheet')]).toEqual(['board', false, null]);
+      expect(doc().traces.length).toBeGreaterThan(tracks);
+      tracks = doc().traces.length;
+    }
   });
 });
