@@ -57,7 +57,7 @@ export function renderShieldDrawOptionsHtml(
   }
 
   const cfg = store.drawConfig;
-  const unit = caps.allowMilUnit ? store.gridConfig.unit : 'mm';
+  const { unit } = store;
   const dec = unit === 'mil' ? 1 : 2;
   const allowedLayers = getAllowedDrawLayersForTool(tool, caps);
   const effLayer = normalizeDrawLayerForTool(tool, cfg.layer, caps, store.activeLayer);
@@ -201,7 +201,7 @@ export function bindShieldDrawOptionsEvents(
   handlers: ShieldDrawOptionsHandlers,
   t?: WorkspaceContext['t']
 ): void {
-  const unit = store.gridConfig.unit;
+  const { unit } = store;
   const cfg = store.drawConfig;
 
   slot.querySelector<HTMLSelectElement>('[data-draw-layer]')?.addEventListener('change', (ev) => {

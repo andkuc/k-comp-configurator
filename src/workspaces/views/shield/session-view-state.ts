@@ -31,7 +31,8 @@ import {
   type ShieldGridConfig,
   type ShieldGroupSelection,
   type ShieldLayerPresetId,
-  type ShieldLayerVisibility
+  type ShieldLayerVisibility,
+  type ShieldUnit
 } from '../../../core/shield';
 import { createDefaultDrawConfig, hitTestGraphicInDoc, type ShieldDrawToolConfig } from './session-graphics';
 import type { ActiveRouteDraft, AStarPreviewState } from './session-routing';
@@ -131,6 +132,11 @@ export class ShieldSessionViewState {
   astarPreview: AStarPreviewState | null = null;
   statusMessage: string | null = null;
 
+  /** Asked each time: the level can change while the view is open. */
+  constructor(private readonly allowMilUnit: () => boolean = () => true) {}
+
+  /** The unit of all fields and readouts, not `gridConfig.unit`: that stays as chosen while the level only knows mm (#142). */
+  get unit(): ShieldUnit { return this.allowMilUnit() ? this.gridConfig.unit : 'mm'; }
   get gridUm(): IntUm { return getEffectiveGridStepUm(this.gridConfig, this.altGridActive); }
   set gridUm(nextUm: IntUm) { this.updateGridConfig({ sizeUm: nextUm }); }
   updateGridConfig(patch: Partial<ShieldGridConfig>): void {

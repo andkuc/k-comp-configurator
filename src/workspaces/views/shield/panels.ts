@@ -189,8 +189,8 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       ${mountModeHtml}
       ${renderMechPartControlsHtml(part, store, t)}
       <div class="shield-prop-coords">
-        <span>X: ${formatShieldCoordValue(part.xUm, store.gridConfig.unit)} ${store.gridConfig.unit}</span>
-        <span>Y: ${formatShieldCoordValue(part.yUm, store.gridConfig.unit)} ${store.gridConfig.unit}</span>
+        <span>X: ${formatShieldCoordValue(part.xUm, store.unit)} ${store.unit}</span>
+        <span>Y: ${formatShieldCoordValue(part.yUm, store.unit)} ${store.unit}</span>
         <span>${part.rotationDeg}°</span>
       </div>
       ${

@@ -54,7 +54,7 @@ export function renderShieldOptionsBarHtml(
   if (!doc || !mech) return '';
 
   const toolDef = getShieldToolDef(store.toolMode);
-  const unit = caps.allowMilUnit ? store.gridConfig.unit : 'mm';
+  const { unit } = store;
   const presets = mech.shieldPresets || [];
   const presetOpts = presets
     .map((p) => `<option value="${escapeHtml(p.id)}" ${doc.outline.presetId === p.id ? 'selected' : ''}>${escapeHtml(p.label)}</option>`)
@@ -260,7 +260,7 @@ export function bindShieldOptionsBarEvents(
   handlers: ShieldOptionsBarHandlers,
   t?: WorkspaceContext['t']
 ): void {
-  const unit = store.gridConfig.unit;
+  const { unit } = store;
 
   slot.querySelector<HTMLSelectElement>('[data-shield-preset]')?.addEventListener('change', (ev) => {
     store.changePreset((ev.target as HTMLSelectElement).value);

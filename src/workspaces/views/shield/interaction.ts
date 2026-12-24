@@ -222,7 +222,7 @@ export function createShieldInteractionController(
   const showCursor = (world: WorldPoint): void => {
     const cursorEl = cb.getCursorEl();
     if (!cursorEl) return;
-    const u = store.gridConfig.unit;
+    const u = store.unit;
     const relInfo = store.markOriginUm
       ? ` (Δ ${formatShieldCoordValue(world.xUm - store.markOriginUm.xUm, u)}, ${formatShieldCoordValue(world.yUm - store.markOriginUm.yUm, u)})`
       : '';

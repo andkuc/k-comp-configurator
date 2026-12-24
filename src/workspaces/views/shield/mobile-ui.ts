@@ -151,11 +151,11 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
     const def = getShieldToolDef(store.toolMode);
     const copper = store.toolMode === 'route' || store.toolMode === 'via';
     const state = copper
-      ? `${store.activeLayer}${store.toolMode === 'route' ? ` · ${store.routeWidthUm === null ? 'Auto' : formatShieldLength(store.routeWidthUm, store.gridConfig.unit)}` : ''}`
+      ? `${store.activeLayer}${store.toolMode === 'route' ? ` · ${store.routeWidthUm === null ? 'Auto' : formatShieldLength(store.routeWidthUm, store.unit)}` : ''}`
       : '';
     const button = (attrs: string, icon: string, label: string, disabled = false): string =>
       `<button type="button" class="shield-touch-btn" ${attrs} ${disabled ? 'disabled' : ''} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"><span aria-hidden="true">${icon}</span></button>`;
-    const grid = `${t('shield.gridDialogTitle')}: ${formatGridButtonSummary(store.gridConfig, false)}`;
+    const grid = `${t('shield.gridDialogTitle')}: ${formatGridButtonSummary({ ...store.gridConfig, unit: store.unit })}`;
     const html = !isMobileShell() ? '' : `
       <div class="shield-mobile-bar" role="toolbar" aria-label="${escapeHtml(t('shield.toolsLabel'))}">
         ${button('data-mobile-act="undo"', '↶', t('toast.undo'), !store.commands.canUndo())}

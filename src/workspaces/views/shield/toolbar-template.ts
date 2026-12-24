@@ -152,8 +152,7 @@ export function renderShieldStatusBarHtml(
   t: WorkspaceContext['t'],
   cliOpen = false
 ): string {
-  const displayCfg = caps.allowMilUnit ? store.gridConfig : { ...store.gridConfig, unit: 'mm' as const };
-  const gridSummary = formatGridButtonSummary(displayCfg, store.altGridActive && caps.allowAltGrid);
+  const gridSummary = formatGridButtonSummary({ ...store.gridConfig, unit: store.unit }, store.altGridActive && caps.allowAltGrid);
   const gridOff = store.gridConfig.style === 'off';
   const hiddenLayers = countHiddenShieldLayers(store.layerVisibility, caps.availableLayers);
   const layerBadge = hiddenLayers > 0 ? `<span class="shield-status-pill-badge">−${hiddenLayers}</span>` : '';

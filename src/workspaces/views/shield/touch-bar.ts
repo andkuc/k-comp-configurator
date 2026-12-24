@@ -83,7 +83,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
   const act = (run: () => void) => (): void => { run(); host.refreshPanels(); };
   const coord = (sel: ShieldMovable): string => {
     const { dx, dy } = previewOffset();
-    const { unit } = store.gridConfig;
+    const { unit } = store;
     return `${formatShieldCoordValue(sel.xUm + dx, unit)} / ${formatShieldCoordValue(sel.yUm + dy, unit)} ${unit}`;
   };
 
@@ -134,7 +134,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     if (store.routeDraft) {
       return {
         title: store.routeDraft.netLabel,
-        text: `${store.routeDraft.layer} · ${formatShieldLength(store.routeDraft.widthUm, store.gridConfig.unit)} · ${kneeModeLabel(store.kneeMode, t)}`,
+        text: `${store.routeDraft.layer} · ${formatShieldLength(store.routeDraft.widthUm, store.unit)} · ${kneeModeLabel(store.kneeMode, t)}`,
         buttons: [
           undoPoint(() => store.removeLastRoutePoint()),
           knee(),
@@ -203,7 +203,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     const m = tool === 'ruler' && store.lastRuler && !interaction.transient.tools.rulerDrag
       ? computeRulerMetrics(store.lastRuler.x1Um, store.lastRuler.y1Um, store.lastRuler.x2Um, store.lastRuler.y2Um)
       : null;
-    const { unit } = store.gridConfig;
+    const { unit } = store;
     return {
       title: t(getShieldToolDef(tool).labelKey),
       text: m
@@ -221,7 +221,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     ${spec.buttons.map((b, i) => `<button type="button" class="shield-touch-btn${b.primary ? ' is-primary' : ''}" data-touch-act="${i}"${b.pressed === undefined ? '' : ` aria-pressed="${b.pressed}"`} aria-label="${escapeHtml(b.label)}" title="${escapeHtml(b.label)}"><span aria-hidden="true">${b.icon}</span>${b.primary ? `<span>${escapeHtml(b.label)}</span>` : ''}</button>`).join('')}`;
 
   const padHtml = (): string => {
-    const size = formatShieldLength(nudgeStepUm(store, step), store.gridConfig.unit);
+    const size = formatShieldLength(nudgeStepUm(store, step), store.unit);
     const arrow = (dx: number, dy: number, icon: string, key: string): string =>
       `<button type="button" class="shield-touch-btn" data-nudge="${dx},${dy}" aria-label="${escapeHtml(t(key))}">${icon}</button>`;
     return `

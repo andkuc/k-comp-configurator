@@ -154,7 +154,7 @@ export function drawActiveDrawDraft2D(
   const toScreen = (xUm: IntUm, yUm: IntUm) => store.worldToScreenPx(xUm, yUm);
   const cfg = store.drawConfig;
   const color = getLayerColor(cfg.layer, lightTheme, false);
-  const unit = store.gridConfig.unit;
+  const { unit } = store;
 
   ctx.save();
   ctx.strokeStyle = color;

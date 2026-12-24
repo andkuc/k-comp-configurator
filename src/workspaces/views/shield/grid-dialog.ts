@@ -35,7 +35,7 @@ export function renderShieldGridDialogHtml(
   if (store.openPopover !== 'grid') return '';
 
   const cfg = store.gridConfig;
-  const unit: ShieldUnit = caps.allowMilUnit ? cfg.unit : 'mm';
+  const { unit } = store;
   const mainPresets = unit === 'mil' ? caps.gridPresetsMil : caps.gridPresetsMm;
   const altPresets = unit === 'mil' ? GRID_ALT_PRESETS_MIL : GRID_ALT_PRESETS_MM;
 
@@ -133,6 +133,7 @@ export function bindShieldGridDialogEvents(
 ): void {
   const dlg = slot.querySelector<HTMLElement>('[data-shield-grid-dialog]');
   if (!dlg) return;
+  const { unit } = store;
 
   dlg.querySelector<HTMLElement>('[data-close-popover]')?.addEventListener('click', () => {
     store.openPopover = 'none';
@@ -140,8 +141,7 @@ export function bindShieldGridDialogEvents(
   });
   dlg.querySelectorAll<HTMLElement>('[data-grid-unit]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const unit = btn.dataset.gridUnit === 'mil' ? 'mil' : 'mm';
-      store.updateGridConfig({ unit });
+      store.updateGridConfig({ unit: btn.dataset.gridUnit === 'mil' ? 'mil' : 'mm' });
       onChanged();
     });
   });
@@ -157,7 +157,7 @@ export function bindShieldGridDialogEvents(
   dlg.querySelector<HTMLInputElement>('[data-grid-size-input]')?.addEventListener('change', (ev) => {
     const val = Number((ev.currentTarget as HTMLInputElement).value);
     if (Number.isFinite(val) && val > 0) {
-      store.updateGridConfig({ sizeUm: unitToUm(val, store.gridConfig.unit) });
+      store.updateGridConfig({ sizeUm: unitToUm(val, unit) });
       onChanged();
     }
   });
@@ -173,7 +173,7 @@ export function bindShieldGridDialogEvents(
   dlg.querySelector<HTMLInputElement>('[data-grid-alt-input]')?.addEventListener('change', (ev) => {
     const val = Number((ev.currentTarget as HTMLInputElement).value);
     if (Number.isFinite(val) && val > 0) {
-      store.updateGridConfig({ altSizeUm: unitToUm(val, store.gridConfig.unit) });
+      store.updateGridConfig({ altSizeUm: unitToUm(val, unit) });
       onChanged();
     }
   });

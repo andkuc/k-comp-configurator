@@ -25,7 +25,7 @@ export function renderSelectedGraphicCardHtml(
 ): string {
   const g = store.getSelectedGraphic();
   if (!g) return '';
-  const unit: ShieldUnit = caps.allowMilUnit ? store.gridConfig.unit : 'mm';
+  const { unit } = store;
   const dec = unit === 'mil' ? 1 : 2;
   const layerOpts = caps.availableLayers
     .filter((l) => (l !== 'F.Cu' && l !== 'B.Cu') || caps.allowFreeCopperLayers || g.layer === l)
@@ -88,7 +88,7 @@ export function bindSelectedGraphicCardEvents(
   const card = host.querySelector<HTMLElement>('[data-selected-graphic-card]');
   const g = store.getSelectedGraphic();
   if (!card || !g) return;
-  const unit = store.gridConfig.unit;
+  const { unit } = store;
 
   card.querySelector<HTMLSelectElement>('[data-gfx-layer]')?.addEventListener('change', (ev) => {
     const nextLayer = (ev.currentTarget as HTMLSelectElement).value as ShieldLayerId;

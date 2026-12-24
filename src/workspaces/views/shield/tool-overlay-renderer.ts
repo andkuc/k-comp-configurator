@@ -140,7 +140,7 @@ export function drawShieldToolOverlays(
     const a = store.worldToScreenPx(ruler.x1Um, ruler.y1Um);
     const b = store.worldToScreenPx(ruler.x2Um, ruler.y2Um);
     const m = computeRulerMetrics(ruler.x1Um, ruler.y1Um, ruler.x2Um, ruler.y2Um);
-    const unit = store.gridConfig.unit;
+    const { unit } = store;
     const col = ov.lightTheme ? '#0369a1' : '#38bdf8';
 
     ctx.save();

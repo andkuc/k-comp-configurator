@@ -86,7 +86,7 @@ function copperActions(host: ShieldTargetHost, copper: ShieldCopperHit): ActionS
     store.ripupHit(copper, mode);
     store.clearSelection();
   };
-  const width = copper.kind === 'trace' ? ` · ${formatShieldLength(copper.trace.widthUm, store.gridConfig.unit)}` : '';
+  const width = copper.kind === 'trace' ? ` · ${formatShieldLength(copper.trace.widthUm, store.unit)}` : '';
   return {
     title: `${copper.kind === 'trace' ? t('shield.trace') : t('shield.toolVia')} · ${net}${width}`,
     actions: [
