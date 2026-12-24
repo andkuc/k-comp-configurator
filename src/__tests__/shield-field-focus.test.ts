@@ -3,7 +3,7 @@
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
 // key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
-// to. #144, #145 An emptied field shows its stored value again. The real module in jsdom, with the events in the order Chrome sends them.
+// to. #144, #145 An emptied field shows its stored value again, #146 so does one with a value that is not taken. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -980,7 +980,7 @@ describe('#139 the arrow keys in the fields of a graphic', () => {
   });
 });
 
-describe('#145 every number field: emptied is no input', () => {
+describe('every number field: what is no input brings the stored value back', () => {
   const PLACES = [['desktop', 1440], ['sheet', 900]] as const;
   const buttonOf = (label: string): HTMLElement =>
     [...document.querySelectorAll<HTMLElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent)!.includes(label))!;
@@ -1066,7 +1066,7 @@ describe('#145 every number field: emptied is no input', () => {
   }
   afterEach(() => { localStorage.removeItem(SHIELD_GRID_STORAGE_KEY); });
 
-  it.each(CASES)('$name, $where: Enter, Tab and a click bring the value back', async ({ sel, steps: before, width, prepare }) => {
+  it.each(CASES)('#145 $name, $where: Enter, Tab and a click bring the value back', async ({ sel, steps: before, width, prepare }) => {
     open(width);
     const at = prepare();
     const shown = q(at + sel).value;
@@ -1088,7 +1088,7 @@ describe('#145 every number field: emptied is no input', () => {
     expect(steps()).toBe(before);
   });
 
-  it.each(CASES)('$name, $where: after another value it is that one, a typed 0 is read as before', ({ sel, value, zero, width, prepare, again }) => {
+  it.each(CASES)('#145 $name, $where: after another value it is that one, a typed 0 is read as before', ({ sel, value, zero, width, prepare, again }) => {
     open(width);
     let at = prepare();
     const first = q(at + sel).value;
@@ -1101,9 +1101,147 @@ describe('#145 every number field: emptied is no input', () => {
       at = again();
       expect(q(at + sel).value, 'what is stored').toBe(shown);
     }
-    const ignored = Number(zero) === Number(value);
-    expect([put('0'), put('')], 'the ones that need more than 0 leave it standing').toEqual([ignored ? '0' : zero, zero]);
+    expect([put('0'), put('')]).toEqual([zero, zero]);
     if (again) at = again();
     expect(q(at + sel).value).toBe(zero);
+  });
+
+  it.each(CASES.filter((c) => c.zero === c.value))('#146 $name, $where: 0 and less is not taken', async ({ sel, value, steps: before, width, prepare }) => {
+    open(width);
+    const at = prepare();
+    const shown = q(at + sel).value;
+    const project = stored();
+    const next = neighbour(at, sel);
+    for (const how of ['Enter', 'Tab', 'click'] as const) {
+      for (const text of ['0', '-5', '-0.1']) {
+        if (how === 'click') await typeAndClick(at + sel, text, next);
+        else {
+          type(at + sel, text);
+          if (how === 'Enter') enter();
+          else leaveTo(next, 'Tab');
+        }
+        expect([q(at + sel).value, stored() === project], `${text}, ${how}`).toEqual([shown, true]);
+        expect(document.activeElement === q(how === 'Enter' ? at + sel : next), `${text}, ${how}: focus`).toBe(true);
+      }
+    }
+    type(at + sel, value);
+    enter();
+    expect(q(at + sel).value, 'the next number counts').toBe(value);
+    type(at + sel, '0.5'); // less than the arrow keys reach, but more than 0
+    enter();
+    expect([value, '0']).not.toContain(q(at + sel).value);
+    expect(steps(), 'a graphic: drawn, and the two numbers').toBe(before * 3);
+  });
+
+  it.each(PLACES)('#146 the text of a graphic, %s: emptied or only blanks', async (_where, width) => {
+    open(width);
+    const at = text();
+    const sel = `${at}[data-gfx-text]`;
+    const shown = q(sel).value;
+    const project = stored();
+    const next = `${at}[data-gfx-height]`;
+    expect(shown).not.toBe('');
+    for (const typed of ['', '   ']) {
+      type(sel, typed);
+      enter();
+      expect([q(sel).value, document.activeElement === q(sel), stored() === project]).toEqual([shown, true, true]);
+      type(sel, typed);
+      leaveTo(next, 'Tab');
+      expect([q(sel).value, document.activeElement === q(next)]).toEqual([shown, true]);
+      await typeAndClick(sel, typed, next);
+      expect([q(sel).value, document.activeElement === q(next), stored() === project]).toEqual([shown, true, true]);
+    }
+    type(sel, ` ${shown} `);
+    enter();
+    expect([q(sel).value, stored() === project], 'the same text').toEqual([shown, true]);
+    type(sel, 'ABC');
+    enter();
+    expect([q(sel).value, state.shield!.graphics[0].text]).toEqual(['ABC', 'ABC']);
+    expect(steps(), 'drawn, and ABC').toBe(2);
+  });
+
+  it.each(PLACES)('#146 the name of a part, %s: emptied it is the old one, the value may be empty', (_where, width) => {
+    open(width);
+    placed(TEST_POINT)();
+    const at = tool('name')();
+    const sel = `${at}[data-opt-meta-input]`;
+    const name = q(sel).value;
+    const part = () => state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!;
+    for (const typed of ['', '   ', ` ${name} `]) {
+      type(sel, typed);
+      enter();
+      expect([q(sel).value, part().refDes, document.activeElement === q(sel)]).toEqual([name, name, true]);
+      type(sel, typed);
+      click(`${at}[data-opt-meta-apply]`);
+      if (mobile()) options(); // the button closes the sheet
+      expect([q(sel).value, part().refDes]).toEqual([name, name]);
+    }
+    type(sel, 'TP9');
+    enter();
+    expect([q(sel).value, part().refDes]).toEqual(['TP9', 'TP9']);
+    tool('value')();
+    type(sel, '');
+    enter();
+    expect([q(sel).value, part().valueLabel]).toEqual(['', '']);
+    expect(steps(), 'placed, name, value').toBe(3);
+  });
+
+  const LIMITS = [['length of a standoff', '100', '40', '0', '3'], ['diameter of a hole', '100', '15.0', '0', '1.0'], ['height of a graphic', '1', '15.7', '2', '15.7'], ['stroke width of a graphic', '1', '3.1', '2', '3.1']] as const;
+  const TWICE = LIMITS.flatMap(([name, a, first, b, second]) => PLACES.map(([where, width]) => ({ ...FIELDS.find((f) => f.name === name)!, where, width, a, first, b, second })));
+  it.each(TWICE)('#146 $name, $where: the same result again is no step', ({ sel, width, prepare, a, first, b, second, value }) => {
+    open(width);
+    const at = prepare();
+    const put = (v: string): string => { type(at + sel, v); enter(); return q(at + sel).value; };
+    expect(put(a)).toBe(first);
+    let project = stored();
+    for (let i = 0; i < 3; i++) expect([put(a), stored() === project]).toEqual([first, true]);
+    expect(put(b)).toBe(second);
+    project = stored();
+    for (let i = 0; i < 3; i++) expect([put(b), stored() === project]).toEqual([second, true]);
+    expect(Number(put(value))).toBe(Number(value));
+    expect(steps(), 'made, a, b if it is another one, value').toBe(first === second ? 3 : 4);
+  });
+
+  it('#146 a graphic goes to another layer also when it stays mirrored', () => {
+    open();
+    text();
+    const layers = ['B.SilkS', 'B.Cu', 'F.Cu', 'F.SilkS'];
+    for (const layer of layers) {
+      const list = q<HTMLSelectElement>('[data-gfx-layer]');
+      list.value = layer;
+      expect(list.value, 'is in the list').toBe(layer);
+      change(list);
+      const { layer: now, mirror } = state.shield!.graphics[0];
+      expect([now, mirror]).toEqual([layer, layer.startsWith('B.')]);
+    }
+    expect(steps()).toBe(1 + layers.length);
+  });
+
+  it('#146 the buttons of a standoff: what is already on is no step, everything else is one', () => {
+    open();
+    placed('Standoff')();
+    const params = () => state.shield!.parts.at(-1)!;
+    const before = stored();
+    const NOW = ['[data-st-len-preset="11"]', '[data-st-form].btn-primary', '[data-st-gender].btn-primary', '[data-st-side].btn-primary'];
+    for (const sel of [...NOW, ...NOW]) {
+      click(sel);
+      expect(stored() === before, sel).toBe(true);
+    }
+    const seen = [stored()];
+    const CHANGES = ['[data-st-len-preset="20"]', '[data-st-gender="mf"]', '[data-st-flip-stud]', '[data-st-flip-stud]', '[data-st-form="round"]', '[data-st-side]:not(.btn-primary)', '[data-st-side]:not(.btn-primary)'];
+    for (const sel of CHANGES) {
+      click(sel);
+      expect(stored() === seen.at(-1), sel).toBe(false);
+      seen.push(stored());
+    }
+    for (const [sel, value] of [['[data-st-mat]', 'steel'], ['[data-st-thread]', 'M4']] as const) {
+      q<HTMLSelectElement>(sel).value = value;
+      change(q(sel));
+      seen.push(stored());
+    }
+    click('[data-st-fasteners]');
+    change(q('[data-st-fasteners]'));
+    expect([params().standoff!.material, params().standoff!.thread, params().standoff!.lengthMm]).toEqual(['steel', 'M4', 20]);
+    expect(steps(), 'placed, and one for each change').toBe(1 + CHANGES.length + 3);
   });
 });

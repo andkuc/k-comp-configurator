@@ -15,7 +15,7 @@ import { escapeHtml } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';
-import { readNumberField } from './number-field';
+import { readNumberField, readPositiveField } from './number-field';
 import { bindShieldDrawOptionsEvents, renderShieldDrawOptionsHtml } from './options-bar-draw';
 import { bindShieldOutlineBarEvents, renderShieldOutlineBarControlsHtml } from './outline-inspector';
 import type { ShieldRipupMode, ShieldSessionStore } from './session-store';
@@ -286,8 +286,8 @@ export function bindShieldOptionsBarEvents(
     handlers.onHeaderRefresh();
   });
   slot.querySelector<HTMLInputElement>('[data-opt-route-width-num]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       store.setRouteWidthUm(unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }
@@ -315,15 +315,15 @@ export function bindShieldOptionsBarEvents(
     store.viaNetId = (ev.currentTarget as HTMLSelectElement).value || null;
   });
   slot.querySelector<HTMLInputElement>('[data-opt-via-drill]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       store.viaDrillUm = unitToUm(v, unit);
       handlers.onHeaderRefresh();
     }
   });
   slot.querySelector<HTMLInputElement>('[data-opt-via-diam]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       store.viaDiameterUm = unitToUm(v, unit);
       handlers.onHeaderRefresh();
     }
@@ -358,6 +358,8 @@ export function bindShieldOptionsBarEvents(
     const field = inp.dataset.optMetaInput === 'refDes' ? 'refDes' : 'valueLabel';
     if (store.updatePartMeta(part.id, { [field]: inp.value })) {
       handlers.onChanged();
+    } else {
+      inp.value = inp.defaultValue; // no name, or nothing new (#146)
     }
   };
   slot.querySelector<HTMLElement>('[data-opt-meta-apply]')?.addEventListener('click', commitMeta);

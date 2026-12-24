@@ -11,7 +11,7 @@ import {
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
-import { readNumberField } from './number-field';
+import { readNumberField, readPositiveField } from './number-field';
 import {
   getAllowedDrawLayersForTool,
   loadCustomSvgIntoDrawConfig,
@@ -212,8 +212,8 @@ export function bindShieldDrawOptionsEvents(
     handlers.onHeaderRefresh();
   });
   slot.querySelector<HTMLInputElement>('[data-draw-width]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       cfg.strokeWidthUm = Math.max(80, unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }
@@ -228,8 +228,8 @@ export function bindShieldDrawOptionsEvents(
     cfg.zoneNetId = (ev.currentTarget as HTMLSelectElement).value || 'NET_GND';
   });
   slot.querySelector<HTMLInputElement>('[data-draw-zone-clr]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       cfg.zoneClearanceUm = Math.max(150, unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }
@@ -257,15 +257,15 @@ export function bindShieldDrawOptionsEvents(
     cfg.textValue = (ev.currentTarget as HTMLInputElement).value;
   });
   slot.querySelector<HTMLInputElement>('[data-draw-text-h]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       cfg.textHeightUm = Math.max(400, unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }
   });
   slot.querySelector<HTMLInputElement>('[data-draw-text-sw]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       cfg.textStrokeWidthUm = Math.max(100, unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }
@@ -285,8 +285,8 @@ export function bindShieldDrawOptionsEvents(
     handlers.onHeaderRefresh();
   });
   slot.querySelector<HTMLInputElement>('[data-draw-svg-size]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       cfg.svgWidthUm = Math.max(1500, unitToUm(v, unit));
       handlers.onHeaderRefresh();
     }

@@ -13,7 +13,7 @@ import {
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
-import { readNumberField } from './number-field';
+import { readPositiveField } from './number-field';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
@@ -156,8 +156,8 @@ export function bindShieldGridDialogEvents(
     });
   });
   dlg.querySelector<HTMLInputElement>('[data-grid-size-input]')?.addEventListener('change', (ev) => {
-    const val = readNumberField(ev);
-    if (val !== null && val > 0) {
+    const val = readPositiveField(ev);
+    if (val !== null) {
       store.updateGridConfig({ sizeUm: unitToUm(val, unit) });
       onChanged();
     }
@@ -172,8 +172,8 @@ export function bindShieldGridDialogEvents(
     });
   });
   dlg.querySelector<HTMLInputElement>('[data-grid-alt-input]')?.addEventListener('change', (ev) => {
-    const val = readNumberField(ev);
-    if (val !== null && val > 0) {
+    const val = readPositiveField(ev);
+    if (val !== null) {
       store.updateGridConfig({ altSizeUm: unitToUm(val, unit) });
       onChanged();
     }

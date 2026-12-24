@@ -65,6 +65,7 @@ export function changeMountingHoleDiameterAction(
   if (!part || part.locked || part.role !== 'mounting-hole') return;
   const drillMm = clampCustomHoleDiameterMm(rawDrillMm);
   const nextFpId = buildCustomMountingHoleFootprintId(drillMm);
+  if (nextFpId === part.footprintId) return; // the same diameter is no step (#146)
   const fp = getFootprintDef(nextFpId);
   const prev = part;
   const next: PlacedShieldPart = {
@@ -163,14 +164,17 @@ export function updateStandoffAction(
   if (!host.doc) return;
   const part = host.doc.parts.find((p) => p.id === partId);
   if (!part || !part.standoff) return;
+  const curSpec = normalizeStandoffParams(part.standoff);
   const nextSpec = normalizeStandoffParams({ ...part.standoff, ...patch });
+  const side = nextSide ?? part.side;
+  if (side === part.side && JSON.stringify(nextSpec) === JSON.stringify(curSpec)) return; // no change is no step (#146)
   const nextFpId = part.locked ? part.footprintId : buildStandoffFootprintId(nextSpec);
   getFootprintDef(nextFpId);
   const prev = part;
   const next: PlacedShieldPart = {
     ...part,
     footprintId: nextFpId,
-    side: nextSide ?? part.side,
+    side,
     valueLabel: formatStandoffLabel(nextSpec),
     standoff: nextSpec
   };

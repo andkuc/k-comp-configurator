@@ -6,7 +6,7 @@ import { formatShieldCoordValue, umToUnit, unitToUm, type ShieldUnit } from '../
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
-import { readNumberField } from './number-field';
+import { readPositiveField } from './number-field';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
@@ -102,22 +102,25 @@ export function bindSelectedGraphicCardEvents(
     onChanged();
   });
   card.querySelector<HTMLInputElement>('[data-gfx-text]')?.addEventListener('change', (ev) => {
-    const val = (ev.currentTarget as HTMLInputElement).value.trim();
-    if (val) {
-      store.updateGraphic(g.id, { text: val.slice(0, 48) });
-      onChanged();
+    const field = ev.currentTarget as HTMLInputElement;
+    const val = field.value.trim();
+    if (!val) {
+      field.value = field.defaultValue; // a text cannot be empty: the stored one again (#146)
+      return;
     }
+    store.updateGraphic(g.id, { text: val.slice(0, 48) });
+    onChanged();
   });
   card.querySelector<HTMLInputElement>('[data-gfx-height]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       store.updateGraphic(g.id, { heightUm: Math.max(400, unitToUm(v, unit)) });
       onChanged();
     }
   });
   card.querySelector<HTMLInputElement>('[data-gfx-stroke]')?.addEventListener('change', (ev) => {
-    const v = readNumberField(ev);
-    if (v !== null && v > 0) {
+    const v = readPositiveField(ev);
+    if (v !== null) {
       store.updateGraphic(g.id, { strokeWidthUm: Math.max(80, unitToUm(v, unit)) });
       onChanged();
     }

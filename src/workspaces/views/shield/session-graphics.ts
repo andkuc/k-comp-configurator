@@ -421,6 +421,8 @@ export function updateGraphicAction(
   if (!host.doc) return false;
   const prev = host.doc.graphics.find((g) => g.id === id);
   if (!prev) return false;
+  const keys = Object.keys(patch) as Array<keyof ShieldGraphicItem>;
+  if (keys.every((k) => patch[k] === prev[k])) return false; // no change is no step (#146)
   const next: ShieldGraphicItem = { ...prev, ...patch };
   host.execute(cmdUpsertGraphic(prev, next, `Update ${prev.kind}`));
   return true;
