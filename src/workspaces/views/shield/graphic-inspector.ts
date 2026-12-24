@@ -2,12 +2,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Selected Graphic Item Property Card for the Shield PCB Right Inspector
 import type { ShieldLayerId } from '../../../types';
-import { formatShieldCoordValue, umToUnit, unitToUm } from '../../../core/shield';
+import { formatShieldCoordValue, umToUnit, unitToUm, type ShieldUnit } from '../../../core/shield';
 import { escapeHtml } from '../../../core/state';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
+
+/**
+ * The browser counts the steps from `min`: with 0.08 the arrow keys went from 11 to 11.1 mil. So `min` is the smallest multiple of
+ * `step` that is taken over as it is, see the 400 and 80 µm below; less can still be typed. Both units end at 200 mm.
+ */
+const STEPS: Readonly<Record<'height' | 'stroke', Readonly<Record<ShieldUnit, string>>>> = {
+  height: { mm: 'min="0.4" max="200" step="0.1"', mil: 'min="20" max="7870" step="5"' },
+  stroke: { mm: 'min="0.1" max="200" step="0.05"', mil: 'min="4" max="7870" step="1"' }
+};
 
 export function renderSelectedGraphicCardHtml(
   store: ShieldSessionStore,
@@ -16,7 +25,7 @@ export function renderSelectedGraphicCardHtml(
 ): string {
   const g = store.getSelectedGraphic();
   if (!g) return '';
-  const unit = caps.allowMilUnit ? store.gridConfig.unit : 'mm';
+  const unit: ShieldUnit = caps.allowMilUnit ? store.gridConfig.unit : 'mm';
   const dec = unit === 'mil' ? 1 : 2;
   const layerOpts = caps.availableLayers
     .filter((l) => (l !== 'F.Cu' && l !== 'B.Cu') || caps.allowFreeCopperLayers || g.layer === l)
@@ -29,7 +38,7 @@ export function renderSelectedGraphicCardHtml(
            <input type="text" class="shield-silk-input" maxlength="48" value="${escapeHtml(g.text || '')}" data-gfx-text/>
          </label>
          <label class="shield-field"><span>H (${unit})</span>
-           <input type="number" class="shield-silk-input" min="0.4" max="200" step="${unit === 'mil' ? '5' : '0.1'}" value="${Number(umToUnit(g.heightUm ?? 1400, unit).toFixed(dec))}" data-gfx-height/>
+           <input type="number" class="shield-silk-input" ${STEPS.height[unit]} value="${Number(umToUnit(g.heightUm ?? 1400, unit).toFixed(dec))}" data-gfx-height/>
          </label>`
       : '';
 
@@ -41,7 +50,7 @@ export function renderSelectedGraphicCardHtml(
   const strokeField =
     g.kind !== 'qr-project'
       ? `<label class="shield-field"><span>${escapeHtml(t('shield.optWidthShort'))} (${unit})</span>
-           <input type="number" class="shield-silk-input" min="0.08" max="200" step="${unit === 'mil' ? '1' : '0.05'}" value="${Number(umToUnit(g.strokeWidthUm ?? 200, unit).toFixed(dec))}" data-gfx-stroke/>
+           <input type="number" class="shield-silk-input" ${STEPS.stroke[unit]} value="${Number(umToUnit(g.strokeWidthUm ?? 200, unit).toFixed(dec))}" data-gfx-stroke/>
          </label>`
       : '';
 

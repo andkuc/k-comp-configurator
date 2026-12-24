@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #135 Typing in the fields of the Shield view: every edit draws them again, and the focus has to go on in the field, or to the
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
-// key. #137 The arrow keys in the grid fields. #138 Enter and Space press the button that Tab went to. The real module in jsdom, with
-// the events in the order Chrome sends them.
+// key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
+// to. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -110,6 +110,24 @@ async function typeAndClick(field: string, text: string, sel: string): Promise<v
   const el = q<HTMLElement>(sel);
   leaveTo(sel, 'click');
   await release(el);
+}
+/** Types a value, or stays with the one there is, and presses arrow keys: what the field shows after each of them. */
+function arrows(sel: string, from: string | null, keys: string): string[] {
+  if (from === null) q(sel).focus();
+  else {
+    type(sel, from);
+    enter();
+  }
+  return [...keys].map((k) => {
+    const field = document.activeElement as HTMLInputElement;
+    expect(field === q(sel)).toBe(true);
+    expect(key(k === '↑' ? 'ArrowUp' : 'ArrowDown').defaultPrevented).toBe(false);
+    const before = field.value;
+    if (k === '↑') field.stepUp();
+    else field.stepDown();
+    if (field.value !== before) change(field);
+    return q(sel).value;
+  });
 }
 /** jsdom takes every focus for one from the keyboard. */
 function focusCameFrom(how: () => 'keyboard' | 'mouse'): void {
@@ -561,51 +579,39 @@ describe('#137 the arrow keys in the grid fields', () => {
     click(button);
     click(`[data-grid-unit="${unit}"]`);
   }
-  /** Types a value and presses arrow keys: what the field shows after each of them, and the last size in µm. */
-  function arrows(sel: string, stored: 'sizeUm' | 'altSizeUm', from: string, keys: string): Array<string | number> {
-    type(sel, from);
-    enter();
-    const shown = [...keys].map((k) => {
-      const field = document.activeElement as HTMLInputElement;
-      expect(field === q(sel)).toBe(true);
-      expect(key(k === '↑' ? 'ArrowUp' : 'ArrowDown').defaultPrevented).toBe(false);
-      if (k === '↑') field.stepUp();
-      else field.stepDown();
-      change(field);
-      return q(sel).value;
-    });
-    return [...shown, JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!)[stored]];
-  }
+  /** What the field shows after each key, and the last size in µm. */
+  const sizes = (sel: string, stored: 'sizeUm' | 'altSizeUm', from: string, keys: string): Array<string | number> =>
+    [...arrows(sel, from, keys), JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!)[stored]];
 
   it.each(CASES)('mil, $name in the $where: every key makes a step, and sizes stay whole µm', ({ width, button, sel, stored }) => {
     openGrid(width, button, 'mil');
-    expect(arrows(sel, stored, '45', '↑↑↑')).toEqual(['46', '47', '48', 1219]);
-    expect(arrows(sel, stored, '48', '↓↓↓')).toEqual(['47', '46', '45', 1143]);
-    expect(arrows(sel, stored, '3', '↓↓↓↑')).toEqual(['2', '1', '1', '2', 51]);
-    expect(arrows(sel, stored, '999', '↑↑')).toEqual(['1000', '1000', 25_400]);
+    expect(sizes(sel, stored, '45', '↑↑↑')).toEqual(['46', '47', '48', 1219]);
+    expect(sizes(sel, stored, '48', '↓↓↓')).toEqual(['47', '46', '45', 1143]);
+    expect(sizes(sel, stored, '3', '↓↓↓↑')).toEqual(['2', '1', '1', '2', 51]);
+    expect(sizes(sel, stored, '999', '↑↑')).toEqual(['1000', '1000', 25_400]);
   });
 
   it('mil: no size on the way from 1 to 60 stops the key', () => {
     openGrid(1440, '[data-toggle-popover="grid"]', 'mil');
     const expected = Array.from({ length: 59 }, (_, i) => String(i + 2));
-    expect(arrows('[data-grid-size-input]', 'sizeUm', '1', '↑'.repeat(59))).toEqual([...expected, 1524]);
+    expect(sizes('[data-grid-size-input]', 'sizeUm', '1', '↑'.repeat(59))).toEqual([...expected, 1524]);
   });
 
   it.each(CASES)('mm, $name in the $where: the steps are multiples of 0.05', ({ width, button, sel, stored }) => {
     openGrid(width, button, 'mm');
-    expect(arrows(sel, stored, '0.5', '↑↑')).toEqual(['0.55', '0.6', 600]);
-    expect(arrows(sel, stored, '1.27', '↑↓↓')).toEqual(['1.3', '1.25', '1.2', 1200]);
-    expect(arrows(sel, stored, '0.1', '↓↓')).toEqual(['0.05', '0.05', 50]);
-    expect(arrows(sel, stored, '25.35', '↑↑')).toEqual(['25.4', '25.4', 25_400]);
+    expect(sizes(sel, stored, '0.5', '↑↑')).toEqual(['0.55', '0.6', 600]);
+    expect(sizes(sel, stored, '1.27', '↑↓↓')).toEqual(['1.3', '1.25', '1.2', 1200]);
+    expect(sizes(sel, stored, '0.1', '↓↓')).toEqual(['0.05', '0.05', 50]);
+    expect(sizes(sel, stored, '25.35', '↑↑')).toEqual(['25.4', '25.4', 25_400]);
   });
 
   it('typed values between the steps are still taken over', () => {
     openGrid(1440, '[data-toggle-popover="grid"]', 'mm');
-    expect(arrows('[data-grid-size-input]', 'sizeUm', '0.025', '')).toEqual([25]);
+    expect(sizes('[data-grid-size-input]', 'sizeUm', '0.025', '')).toEqual([25]);
     expect(q('[data-grid-size-input]').value).toBe('0.025');
-    expect(arrows('[data-grid-size-input]', 'sizeUm', '0.025', '↑')).toEqual(['0.05', 50]);
+    expect(sizes('[data-grid-size-input]', 'sizeUm', '0.025', '↑')).toEqual(['0.05', 50]);
     click('[data-grid-unit="mil"]');
-    expect(arrows('[data-grid-size-input]', 'sizeUm', '12.5', '')).toEqual([318]);
+    expect(sizes('[data-grid-size-input]', 'sizeUm', '12.5', '')).toEqual([318]);
     expect(q('[data-grid-size-input]').value).toBe('12.5');
   });
 });
@@ -795,5 +801,115 @@ describe('#138 Enter and Space on a button', () => {
       expect(doc().traces.length).toBeGreaterThan(tracks);
       tracks = doc().traces.length;
     }
+  });
+});
+
+describe('#139 the arrow keys in the fields of a graphic', () => {
+  beforeEach(() => localStorage.removeItem(SHIELD_GRID_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(SHIELD_GRID_STORAGE_KEY));
+
+  const H = '[data-gfx-height]';
+  const STROKE = '[data-gfx-stroke]';
+  const PLACES = [['inspector', 1440], ['sheet', 900]] as const;
+  const graphic = () => state.shield!.graphics[0];
+  const button = (label: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent)!.includes(label))!;
+
+  /** Draws a graphic, which is selected then. Its card is in the inspector, below the desktop width in the sheet "Properties": returns where. */
+  function openGraphic(unit: 'mil' | 'mm', kind: 'text' | 'wire' = 'text', width = 1440): '.shield-inspector ' | '.sheet ' {
+    localStorage.setItem(SHIELD_GRID_STORAGE_KEY, JSON.stringify({ unit }));
+    open(width);
+    click(`[data-shield-rail-slot] [data-tool-mode="${kind}"]`);
+    mouse({ x: 300, y: 300 });
+    if (kind === 'wire') {
+      mouse({ x: 400, y: 300 });
+      key('Enter');
+    }
+    for (let i = 0; i < 2; i++) key('Escape'); // the text at the pointer, then the tool
+    if (width >= 1024) return '.shield-inspector ';
+    button('shield.touchActions').click();
+    button('action.properties').click();
+    return '.sheet ';
+  }
+
+  it.each(PLACES)('mil, in the %s: the steps are multiples of 5 and of 1', (_name, width) => {
+    const at = openGraphic('mil', 'text', width);
+    expect([arrows(at + H, '70', '↑↑'), graphic().heightUm]).toEqual([['75', '80'], 2032]);
+    expect([arrows(at + H, '70', '↓↓'), graphic().heightUm]).toEqual([['65', '60'], 1524]);
+    expect([arrows(at + STROKE, '11', '↑↑↓↓↓'), graphic().strokeWidthUm]).toEqual([['12', '13', '12', '11', '10'], 254]);
+  });
+
+  it.each(PLACES)('mm, in the %s: the steps are multiples of 0.1 and of 0.05', (_name, width) => {
+    const at = openGraphic('mm', 'text', width);
+    expect([arrows(at + H, '1.5', '↑↑↓↓↓'), graphic().heightUm]).toEqual([['1.6', '1.7', '1.6', '1.5', '1.4'], 1400]);
+    expect([arrows(at + STROKE, '0.2', '↑↑↓↓↓'), graphic().strokeWidthUm]).toEqual([['0.25', '0.3', '0.25', '0.2', '0.15'], 150]);
+  });
+
+  it('from the sizes a new text has, the first key goes to the next multiple', () => {
+    openGraphic('mil');
+    expect([q(H).value, q(STROKE).value]).toEqual(['55.1', '7.9']);
+    expect([arrows(H, null, '↑'), arrows(STROKE, null, '↑')]).toEqual([['60'], ['8']]);
+    expect([arrows(H, '55.1', '↓'), arrows(STROKE, '7.9', '↓')]).toEqual([['55'], ['7']]);
+  });
+
+  it('mil: no stroke width on the way stops the key', () => {
+    openGraphic('mil');
+    // 5 mil are 127 µm, so the rounding to whole µm repeats after five steps
+    expect(arrows(STROKE, '4', '↑'.repeat(16))).toEqual(Array.from({ length: 16 }, (_, i) => String(i + 5)));
+    expect(arrows(STROKE, '20', '↓'.repeat(16))).toEqual(Array.from({ length: 16 }, (_, i) => String(19 - i)));
+  });
+
+  it.each([
+    ['mil', H, '30', ['25', '20', '20'], 508, '25'],
+    ['mil', STROKE, '6', ['5', '4', '4'], 102, '5'],
+    ['mm', H, '0.6', ['0.5', '0.4', '0.4'], 400, '0.5'],
+    ['mm', STROKE, '0.2', ['0.15', '0.1', '0.1'], 100, '0.15']
+  ] as const)('%s, %s: the key stops at the lower limit and goes back up from there', (unit, sel, from, down, um, up) => {
+    openGraphic(unit);
+    expect(arrows(sel, from, '↓↓↓')).toEqual(down);
+    expect(sel === H ? graphic().heightUm : graphic().strokeWidthUm).toBe(um);
+    expect(arrows(sel, null, '↑')).toEqual([up]);
+  });
+
+  it('mil: the upper limit is 200 mm there too, no longer 200 mil', () => {
+    openGraphic('mil');
+    expect([arrows(H, '195', '↑↑'), arrows(STROKE, '199', '↑↑')]).toEqual([['200', '205'], ['200', '201']]);
+    expect([arrows(H, '300', '↓'), arrows(STROKE, '250', '↓')], 'both went to 200').toEqual([['295'], ['249']]);
+    expect([arrows(H, '7865', '↑↑↓'), arrows(STROKE, '7869', '↑↑↓')]).toEqual([['7870', '7870', '7865'], ['7870', '7870', '7869']]);
+  });
+
+  it('mm: the upper limit is a multiple of the step', () => {
+    openGraphic('mm');
+    expect([arrows(H, '199.9', '↑↑↓'), arrows(STROKE, '199.95', '↑↑↓')]).toEqual([['200', '200', '199.9'], ['200', '200', '199.95']]);
+  });
+
+  it.each([
+    ['mil', H, '16', 406, '20', '16'],
+    ['mil', H, '72.5', 1842, '75', '70'],
+    ['mil', STROKE, '3.5', 89, '4', '3.5'],
+    ['mil', STROKE, '7.4', 188, '8', '7'],
+    ['mm', H, '1.43', 1430, '1.5', '1.4'],
+    ['mm', STROKE, '0.08', 80, '0.1', '0.08'],
+    ['mm', STROKE, '0.23', 230, '0.25', '0.2']
+  ] as const)('%s, %s: %s can be typed, and no key moves it the wrong way', (unit, sel, text, um, up, down) => {
+    openGraphic(unit);
+    arrows(sel, text, '');
+    expect([q(sel).value, sel === H ? graphic().heightUm : graphic().strokeWidthUm]).toEqual([text, um]);
+    expect(arrows(sel, null, '↑')).toEqual([up]);
+    expect(arrows(sel, text, '↓')).toEqual([down]);
+  });
+
+  it('less than 400 and 80 µm is raised to that, as before', () => {
+    openGraphic('mil');
+    arrows(H, '1', '');
+    arrows(STROKE, '1', '');
+    expect([graphic().heightUm, graphic().strokeWidthUm]).toEqual([400, 80]);
+    expect([arrows(H, null, '↓'), arrows(H, null, '↑'), arrows(STROKE, null, '↓'), arrows(STROKE, null, '↑')]).toEqual([['15.7'], ['20'], ['3.1'], ['4']]);
+  });
+
+  it.each(PLACES)('a line, in the %s: its width makes the same steps, a height it has not', (_name, width) => {
+    const at = openGraphic('mil', 'wire', width);
+    expect([graphic().kind, document.querySelector(H)]).toEqual(['wire', null]);
+    expect([arrows(at + STROKE, '11', '↑↑↓'), graphic().strokeWidthUm]).toEqual([['12', '13', '12'], 305]);
+    expect(arrows(at + STROKE, '5', '↓↓')).toEqual(['4', '4']);
   });
 });
