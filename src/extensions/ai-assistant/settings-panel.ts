@@ -110,7 +110,7 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
           <span class="ai-token-status ${snap.hasToken ? 'is-ok' : ''}">${escapeHtml(tokenStatus)}</span>
         </div>
         <div class="ai-token-row">
-          <input id="aiTokenInput" type="password" class="settings-srv-input" placeholder="${escapeHtml(t('ai.tokenPlaceholder'))}" value="${escapeHtml(aiStore.getToken())}" autocomplete="off" />
+          <input id="aiTokenInput" type="password" class="settings-input" placeholder="${escapeHtml(t('ai.tokenPlaceholder'))}" value="${escapeHtml(aiStore.getToken())}" autocomplete="off" />
           <button type="button" id="btnAiSaveToken" class="btn btn-ghost btn-sm">${escapeHtml(t('ai.tokenSaveBtn'))}</button>
           <button type="button" id="btnAiClearToken" class="btn btn-ghost btn-sm" ${snap.hasToken ? '' : 'disabled'}>${escapeHtml(t('ai.tokenClearBtn'))}</button>
         </div>
@@ -120,12 +120,12 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
         </label>
       </div>
 
-      <form id="aiAddProfileForm" class="settings-srv-add" autocomplete="off">
+      <form id="aiAddProfileForm" class="settings-srv-form" autocomplete="off">
         <div class="settings-srv-add-title">${escapeHtml(t('ai.addProfileTitle'))}</div>
-        <div class="settings-srv-add-grid">
-          <input id="aiProfLabel" type="text" class="settings-srv-input" placeholder="${escapeHtml(t('ai.labelPlaceholder'))}" maxlength="48" />
-          <input id="aiProfUrl" type="text" class="settings-srv-input" placeholder="https://host/api or /ai-api/local-llm" required />
-          <input id="aiProfModel" type="text" class="settings-srv-input" list="aiDiscoveredModels" placeholder="${escapeHtml(t('ai.modelPlaceholder'))}" required />
+        <div class="settings-srv-form-grid">
+          <input id="aiProfLabel" type="text" class="settings-input" placeholder="${escapeHtml(t('ai.labelPlaceholder'))}" maxlength="48" />
+          <input id="aiProfUrl" type="text" class="settings-input" placeholder="https://host/api or /ai-api/local-llm" required />
+          <input id="aiProfModel" type="text" class="settings-input" list="aiDiscoveredModels" placeholder="${escapeHtml(t('ai.modelPlaceholder'))}" required />
         </div>
         ${datalistHtml}
         ${errHtml}

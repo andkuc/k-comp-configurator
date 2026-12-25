@@ -22,7 +22,7 @@
 
 .ai-topbar-btn.is-open {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
@@ -143,13 +143,18 @@
 }
 
 .ai-pill.is-skill {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 
 .ai-pill.is-ro {
   color: var(--green);
   border-color: color-mix(in srgb, var(--green) 40%, var(--border));
+}
+/* #151: green as text is too light on the white surfaces */
+html[data-theme="light"] .ai-pill.is-ro,
+html[data-theme="light"] .ai-token-status.is-ok {
+  color: #166534;
 }
 
 .ai-drawer-actions {
@@ -180,7 +185,7 @@
 
 .ai-quick-btn:hover:not(:disabled) {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .ai-quick-btn.is-alert {
@@ -227,7 +232,7 @@
 
 .ai-empty-icon {
   font-size: 24px;
-  color: var(--accent);
+  color: var(--accent-ink);
   margin-bottom: 6px;
 }
 
@@ -351,6 +356,11 @@
   border-color: var(--red);
   color: var(--red);
 }
+/* #151: so is red; behind both plain rules, and no stronger than they are, so the hover color stays */
+:where(html[data-theme="light"]) .ai-quick-btn.is-alert,
+:where(html[data-theme="light"]) .ai-ctx-chip.is-alert {
+  color: #b91c1c;
+}
 
 .ai-preview-toggle {
   align-self: flex-start;
@@ -363,7 +373,7 @@
 }
 
 .ai-preview-toggle:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .ai-preview-box,
@@ -379,7 +389,7 @@
 .ai-preview-sub {
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
   margin: 4px 0 2px;
 }
 

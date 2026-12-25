@@ -422,7 +422,7 @@
   }
 
   .mnav-btn[aria-current] {
-    color: var(--accent);
+    color: var(--accent-ink);
     background: rgba(56, 189, 248, 0.12);
   }
 

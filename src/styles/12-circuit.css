@@ -190,7 +190,7 @@
 }
 .hw-schem-empty-ico {
   font-size: var(--fs-2xl);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .circuit-wire-banner {
   position: absolute;
@@ -279,7 +279,7 @@
 .circuit-part-ed-val {
   font-family: var(--mono);
   font-size: var(--fs-2xs);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .circuit-subsec {
   display: flex;

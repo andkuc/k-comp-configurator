@@ -978,9 +978,9 @@ html[data-theme="light"] .api-fn-sig {
 }
 html[data-theme="light"] .api-fn-sig .tok-com   { color: #008000; }
 html[data-theme="light"] .api-fn-sig .tok-kw    { color: #0000ff; font-weight: 700; }
-html[data-theme="light"] .api-fn-sig .tok-type  { color: #267f99; }
+html[data-theme="light"] .api-fn-sig .tok-type  { color: #22748c; }
 html[data-theme="light"] .api-fn-sig .tok-fn    { color: #795e26; }
-html[data-theme="light"] .api-fn-sig .tok-num   { color: #098658; }
+html[data-theme="light"] .api-fn-sig .tok-num   { color: #087a50; }
 html[data-theme="light"] .api-fn-sig .tok-const { color: #0070c1; }
 html[data-theme="light"] .api-fn-desc {
   color: #475569;
@@ -1096,7 +1096,7 @@ html[data-theme="light"] .api-field-chip { color: #15803d; background: #f0fdf4; 
   padding-right: 9px;
   margin-right: 10px;
   text-align: right;
-  color: #475569;
+  color: #7a8aa3;
   border-right: 1px solid #1e293b;
   user-select: none;
   -webkit-user-select: none;
@@ -1108,7 +1108,7 @@ html[data-theme="light"] .api-field-chip { color: #15803d; background: #f0fdf4; 
 }
 
 html[data-theme="light"] #codeOutput .code-line::before {
-  color: #94a3b8;
+  color: #5b6b82;
   border-right-color: #e2e8f0;
 }
 html[data-theme="light"] #codeOutput.code-block-hovering .code-line.is-spotlit::before {

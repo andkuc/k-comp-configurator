@@ -964,7 +964,7 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
     send: 'html body form#devSendForm.dev-send-bar input#devSendInput.dev-send-input[type="text"]',
     deviceNumber: 'html body input.dev-num-input[type="number"]',
     settingsInput: 'html body input.settings-input[type="url"]',
-    serverToken: 'html body input.settings-srv-input[type="password"]',
+    serverToken: 'html body input.settings-input[type="password"]',
     shieldPreset: 'html body div.shield-options-controls label.shield-opt-group select.shield-select.shield-opt-select',
     shieldSelect: 'html body select.shield-select.shield-select-full',
     shieldWidth: 'html body div.shield-options-controls label.shield-opt-group input.shield-opt-num[type="number"]',

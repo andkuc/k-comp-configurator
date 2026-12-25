@@ -177,7 +177,7 @@
   border-radius: 50%;
   border: 1px solid var(--border-hi);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
   font-weight: 700;
@@ -502,7 +502,7 @@
   font-size: var(--fs-md);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .info-section p {
   margin: 0;
@@ -719,7 +719,7 @@
 .bp-cap {
   font-family: var(--mono);
   font-size: var(--fs-2xs);
-  color: #64748b;
+  color: var(--muted);
   background: #162032;
   border-radius: 3px;
   padding: 0 4px;
@@ -841,7 +841,7 @@
 .grp-mode-btn:hover { color: var(--ink); }
 .grp-mode-btn.active {
   background: var(--surface-3);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Prototyping Area Badge */
@@ -886,7 +886,7 @@
   cursor: pointer;
 }
 .warn-quick-btn:hover {
-  background: #d97706;
+  background: #b45309;
   color: #ffffff;
 }
 .comp-card.needs-action {

@@ -6,12 +6,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { beats, cascade, declarations, element, selectors, specificity, valueAt } from './helpers/css-cascade';
+import { LIGHT, THEMES, contrast, over, rgba, styleOf, type Rgba, type Theme } from './helpers/css-contrast';
 
-const RULES = cascade().filter((r) => r.media.length === 0 && r.container.length === 0);
-const LIGHT = 'html[data-theme="light"]';
-/** Declarations of all rules with exactly this selector, later ones win. */
-const styleOf = (selector: string): Record<string, string> =>
-  Object.assign({}, ...RULES.filter((r) => selectors(r).includes(selector)).map(declarations));
+const NAMES = Object.keys(THEMES) as Theme[];
 const PAINT = ['background', 'background-color', 'color', 'border', 'border-color', 'font', 'font-family'];
 
 /** `.btn` states of a button without a variant. */
@@ -19,26 +16,6 @@ const PLAIN = '.btn';
 const HOVER = '.btn:where(:hover:not(:disabled))';
 const ACTIVE = '.btn:where(.active)';
 const ACTIVE_HOVER = '.btn:where(.active:hover:not(:disabled))';
-
-type Rgba = [number, number, number, number];
-const THEMES: Record<string, Record<string, string>> = { dark: styleOf(':root'), light: { ...styleOf(':root'), ...styleOf(LIGHT) } };
-const rgba = (value: string, theme: string): Rgba => {
-  const v = value.replace(/var\((--[\w-]+)\)/, (_, name: string) => THEMES[theme][name] ?? `missing ${name}`).trim();
-  if (v.includes('var(')) return rgba(v, theme);
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v)?.[1];
-  if (hex) return [...(hex.length === 3 ? [...hex].map((c) => c + c) : hex.match(/../g)!).map((h) => parseInt(h, 16)), 1] as Rgba;
-  const parts = /^rgba\(([^)]+)\)$/.exec(v)?.[1].split(',').map(Number);
-  if (parts?.length !== 4 || parts.some(Number.isNaN)) throw new Error(`no color: ${value} in ${theme}`);
-  return parts as Rgba;
-};
-const over = (top: Rgba, below: Rgba): Rgba => [0, 1, 2, 3].map((i) => (i < 3 ? top[i] * top[3] + below[i] * (1 - top[3]) : 1)) as Rgba;
-const luminance = (c: Rgba): number =>
-  c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-const contrast = (a: Rgba, b: Rgba): number => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
 
 describe('#123 buttons without a variant', () => {
   it('.btn sets background, text color, border color and the UI font', () => {
@@ -50,7 +27,7 @@ describe('#123 buttons without a variant', () => {
 
   it('has the colors of .btn-ghost in both themes', () => {
     const ghost: Record<string, Record<string, string>> = { dark: styleOf('.btn-ghost'), light: { ...styleOf('.btn-ghost'), ...styleOf(`${LIGHT} .btn-ghost`) } };
-    for (const theme of Object.keys(THEMES)) {
+    for (const theme of NAMES) {
       expect(rgba(styleOf(PLAIN).background, theme), `background, ${theme}`).toEqual(rgba(ghost[theme].background, theme));
       expect(rgba(styleOf(PLAIN).color, theme), `color, ${theme}`).toEqual(rgba(ghost[theme].color, theme));
       expect(rgba('var(--btn-border)', theme), `border, ${theme}`).toEqual(rgba(ghost[theme]['border-color'], theme));
@@ -60,11 +37,11 @@ describe('#123 buttons without a variant', () => {
   it('shows hover, switched on and danger, each in its own colors', () => {
     const looks = [PLAIN, HOVER, ACTIVE, '.btn-danger', '.btn-danger:hover:not(:disabled)'].map((s) => styleOf(s).background);
     expect(looks.every(Boolean), looks.join(' | ')).toBe(true);
-    for (const theme of Object.keys(THEMES)) expect(new Set(looks.map((b) => rgba(b, theme).join())).size, theme).toBe(looks.length);
+    for (const theme of NAMES) expect(new Set(looks.map((b) => rgba(b, theme).join())).size, theme).toBe(looks.length);
   });
 
   it('keeps the text readable (4.5:1) in every state and both themes', () => {
-    for (const theme of Object.keys(THEMES)) for (const surface of ['var(--surface)', 'var(--surface-2)']) {
+    for (const theme of NAMES) for (const surface of ['var(--surface)', 'var(--surface-2)']) {
       const plain = styleOf(PLAIN), danger = styleOf('.btn-danger');
       const states: Record<string, Record<string, string>> = {
         plain, hover: styleOf(HOVER), active: styleOf(ACTIVE), 'active hover': { ...styleOf(ACTIVE), ...styleOf(ACTIVE_HOVER) },
@@ -113,10 +90,10 @@ describe('#149 the blue of chosen and primary controls', () => {
   /** Selectors whose background the light theme replaces with a rule of its own. */
   const REPLACED = new Set(cascade().filter((r) => declarations(r).background).flatMap(selectors).filter((s) => FOR_LIGHT.test(s)).map((s) => s.replace(FOR_LIGHT, '')));
   /** Themes in which the background of a rule can be seen. */
-  const themesOf = (selector: string): string[] => (FOR_LIGHT.test(selector) ? ['light'] : REPLACED.has(selector) ? ['dark'] : ['dark', 'light']);
+  const themesOf = (selector: string): Theme[] => (FOR_LIGHT.test(selector) ? ['light'] : REPLACED.has(selector) ? ['dark'] : ['dark', 'light']);
   const WHITE = /^#fff(?:fff)?$/i;
   /** What the cascade gives an element in a theme, 1440 px wide. */
-  const shown = (theme: string, chain: string, prop: string): Rgba => {
+  const shown = (theme: Theme, chain: string, prop: string): Rgba => {
     const value = valueAt(element(`html${theme === 'light' ? '[data-theme="light"]' : ''} body ${chain}`), prop, 1440);
     if (!value) throw new Error(`no ${prop} for ${chain} in ${theme}`);
     return rgba(value, theme);
@@ -138,7 +115,7 @@ describe('#149 the blue of chosen and primary controls', () => {
       'button.dev-vmode-btn.active', 'button.dev-pmode-btn.active', 'button.shield-rail-btn.active', 'button.shield-step-btn.active',
       'button.shield-hud-btn.active', 'button.shield-status-btn.active', 'button.btn.btn-xs.shield-outline-dd-btn.active'
     ];
-    for (const theme of Object.keys(THEMES)) for (const chain of CHOSEN) {
+    for (const theme of NAMES) for (const chain of CHOSEN) {
       expect(shown(theme, chain, 'background'), `${chain}, ${theme}`).toEqual(rgba('var(--accent-fill)', theme));
       expect(shown(theme, chain, 'color'), `${chain}, ${theme}`).toEqual([255, 255, 255, 1]);
     }
@@ -146,7 +123,7 @@ describe('#149 the blue of chosen and primary controls', () => {
   });
 
   it('hover of a primary button is another blue and stays readable', () => {
-    for (const theme of Object.keys(THEMES)) {
+    for (const theme of NAMES) {
       const hover = rgba(styleOf('.btn-primary:hover').background, theme);
       expect(hover, theme).not.toEqual(shown(theme, 'button.btn.btn-primary', 'background'));
       expect(contrast([255, 255, 255, 1], hover), theme).toBeGreaterThanOrEqual(4.5);
@@ -155,7 +132,7 @@ describe('#149 the blue of chosen and primary controls', () => {
 
   it('badges on the fill are readable', () => {
     const BADGES = ['button.shield-step-btn.active span.shield-step-badge', 'button.shield-step-btn.active span.shield-step-badge.is-err', 'button.btn.btn-primary span.dev-beta-badge'];
-    for (const theme of Object.keys(THEMES)) for (const chain of BADGES) {
+    for (const theme of NAMES) for (const chain of BADGES) {
       const back = over(shown(theme, chain, 'background'), rgba('var(--accent-fill)', theme));
       expect(contrast(shown(theme, chain, 'color'), back), `${chain}, ${theme}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -165,7 +142,7 @@ describe('#149 the blue of chosen and primary controls', () => {
   });
 
   it('a chosen tab with blue text is readable', () => {
-    for (const theme of Object.keys(THEMES)) for (const chain of ['button.itab.active', 'nav.mobile-nav button.mnav-btn[aria-current]', 'div.sheet button.sheet-item[aria-current]']) {
+    for (const theme of NAMES) for (const chain of ['button.itab.active', 'nav.mobile-nav button.mnav-btn[aria-current]', 'div.sheet button.sheet-item[aria-current]']) {
       const width = chain.includes('mnav') ? 390 : 1440;
       const at = (prop: string): Rgba => rgba(valueAt(element(`html${theme === 'light' ? '[data-theme="light"]' : ''} body ${chain}`), prop, width) ?? 'missing', theme);
       const back = over(at('background'), rgba('var(--surface)', theme));

@@ -27,7 +27,6 @@
   transition: border-color 0.14s ease, background 0.14s ease, width 0.14s ease;
 }
 .project-name-input::placeholder {
-  color: #64748b;
   font-weight: 500;
 }
 .project-name-input:hover {
@@ -319,7 +318,7 @@ html[data-theme="light"] {
   --ok: #16a34a;
   --btn-border: var(--border);
   --btn-on-bg: #e0f2fe;
-  --btn-on-ink: #0369a1;
+  --accent-ink: #0369a1;
 }
 
 html[data-theme="light"] ::-webkit-scrollbar-thumb {
@@ -611,9 +610,9 @@ html[data-theme="light"] .warn-item.action-needed {
   border-color: #fcd34d;
 }
 html[data-theme="light"] .warn-quick-btn {
-  background: #f59e0b;
+  background: #b45309;
   color: #ffffff;
-  border-color: #d97706;
+  border-color: #b45309;
 }
 
 /* White-mode Inspector Cards & Board Pins Table */
@@ -711,7 +710,9 @@ html[data-theme="light"] .bp-row.is-i2c-expanded .bp-name {
   color: #6b21a8;
 }
 html[data-theme="light"] .bp-status-free {
-  color: #15803d;
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
 }
 html[data-theme="light"] .bp-free-btn {
   background: #ffffff;
@@ -719,7 +720,7 @@ html[data-theme="light"] .bp-free-btn {
   border-color: #f59e0b;
 }
 html[data-theme="light"] .bp-free-btn:hover {
-  background: #f59e0b;
+  background: #b45309;
   color: #ffffff;
 }
 html[data-theme="light"] .empty-state {
@@ -739,9 +740,9 @@ html[data-theme="light"] .code-block .tok-prep  { color: #af00db; font-weight: 7
 html[data-theme="light"] .code-block .tok-hdr   { color: #a31515; }
 html[data-theme="light"] .code-block .tok-str   { color: #a31515; }
 html[data-theme="light"] .code-block .tok-kw    { color: #0000ff; font-weight: 700; }
-html[data-theme="light"] .code-block .tok-type  { color: #267f99; }
+html[data-theme="light"] .code-block .tok-type  { color: #22748c; }
 html[data-theme="light"] .code-block .tok-fn    { color: #795e26; }
-html[data-theme="light"] .code-block .tok-num   { color: #098658; }
+html[data-theme="light"] .code-block .tok-num   { color: #087a50; }
 html[data-theme="light"] .code-block .tok-const { color: #0070c1; }
 
 /* White-mode Modals & Toast */
@@ -825,7 +826,7 @@ html[data-theme="light"] .inspector-resizer::after {
   flex: 1;
 }
 .lang-item .lang-check {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 800;
   font-size: var(--fs-md);
   min-width: 12px;
@@ -854,10 +855,6 @@ html[data-theme="light"] .lang-item.active .lang-tag {
   background: var(--accent-fill);
   color: #ffffff;
 }
-html[data-theme="light"] .lang-item .lang-check {
-  color: #0284c7;
-}
-
 @media (max-width: 1023px) {
   /* Flatten language menu inside mobile ⋯ overflow popover so phones never get nested dropdowns */
   .lang-menu-wrap {
@@ -1035,7 +1032,7 @@ html[data-theme="light"] .warn-item.action-needed {
   border-color: #f59e0b;
 }
 html[data-theme="light"] .warn-quick-btn:hover {
-  background: #d97706;
+  background: #92400e;
   color: #ffffff;
 }
 
@@ -1252,6 +1249,11 @@ html[data-theme="light"] .placement-hint-rotate {
   border-color: #cbd5e1;
   background: #f1f5f9;
 }
+html[data-theme="light"] .placement-hint-cancel:hover,
+html[data-theme="light"] .placement-hint-cancel:focus-visible {
+  border-color: #ef4444;
+  color: #b91c1c;
+}
 body.is-placing #masterSvg {
   cursor: crosshair;
 }
@@ -1304,7 +1306,7 @@ body.is-placing #masterSvg.panning {
 }
 .placement-hint-confirm:hover:not(:disabled),
 .placement-hint-confirm:focus-visible {
-  background: #16a34a;
+  background: #166534;
 }
 .placement-hint-actions {
   display: contents;

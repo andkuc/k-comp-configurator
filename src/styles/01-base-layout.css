@@ -21,7 +21,9 @@
   /* Buttons (#123). The light values are in 04-workbench-themes.css. */
   --btn-border: var(--border-hi);
   --btn-on-bg: rgba(56, 189, 248, 0.16);
-  --btn-on-ink: var(--accent);
+  --btn-on-ink: var(--accent-ink);
+  /* #151: the accent color as text; the light theme needs a darker one (5.9:1 on white, #0284c7 has 4.1:1) */
+  --accent-ink: var(--accent);
   /* #149: the blue behind white text (5.9:1, hover 7.6:1; the #0284c7 of before had 4.1:1), and what a badge on it is tinted with */
   --accent-fill: #0369a1;
   --accent-fill-hover: #075985;
@@ -162,8 +164,10 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   width: 100%; padding: 7px 10px; border: 1px solid var(--border-hi); border-radius: 7px;
   background: var(--surface-2); color: var(--ink-bright); font-size: var(--fs-md); outline: none;
 }
-.search-row input::placeholder { color: var(--muted); }
 .search-row input:focus { border-color: var(--accent); }
+/* #151: the gray of the browser has less than 4.5:1 on the dark fields */
+input::placeholder,
+textarea::placeholder { color: var(--muted); }
 
 .category-tabs {
   display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0;
@@ -330,7 +334,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   display: grid; place-items: center; transition: 0.12s ease;
 }
 .zoom-btn { width: 24px; font-size: 14px; }
-.zoom-pct { min-width: 44px; font-family: var(--mono); font-size: var(--fs-xs); color: var(--accent); }
+.zoom-pct { min-width: 44px; font-family: var(--mono); font-size: var(--fs-xs); color: var(--accent-ink); }
 .zoom-btn-text { padding: 0 7px; font-size: var(--fs-xs); color: var(--muted); }
 .zoom-btn:hover, .zoom-pct:hover, .zoom-btn-text:hover { background: var(--surface-3); color: #fff; }
 .zoom-sep { width: 1px; height: 14px; background: var(--border-hi); margin: 0 2px; }
@@ -376,7 +380,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   border: 1px solid var(--accent); border-radius: 7px; padding: 6px 9px;
   font-size: var(--fs-sm); line-height: 1.35; box-shadow: 0 8px 24px rgba(0,0,0,0.55); max-width: 230px;
 }
-.board-tooltip strong { color: var(--accent); font-family: var(--mono); }
+.board-tooltip strong { color: var(--accent-ink); font-family: var(--mono); }
 
 /* #97: text of a `title` for fingers (ui/input/title-tips.ts), above every dialog */
 .title-tip {
@@ -646,7 +650,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
 }
 .itab:hover { color: var(--ink); }
-.itab.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface); }
+.itab.active { color: var(--accent-ink); border-bottom-color: var(--accent); background: var(--surface); }
 
 .tab-panel { display: none; flex: 1; overflow-y: auto; padding: 10px; min-height: 0; }
 .tab-panel.active { display: flex; flex-direction: column; gap: 8px; }
@@ -754,7 +758,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   border-radius: 6px; padding: 6px; border: 1px solid var(--border);
 }
 .gallery-tile strong { font-size: var(--fs-sm); color: var(--ink-bright); }
-.gallery-tile a { font-size: var(--fs-sm); color: var(--accent); font-weight: 600; text-decoration: none; }
+.gallery-tile a { font-size: var(--fs-sm); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
 .gallery-tile a:hover { text-decoration: underline; }
 @media (max-width: 1023px) {
   .svg-gallery {

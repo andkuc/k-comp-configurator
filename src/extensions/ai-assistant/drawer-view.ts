@@ -163,7 +163,7 @@ export function createAiDrawer(): AiDrawerController {
         <div class="ai-token-prompt">
           <span>${escapeHtml(t('ai.missingTokenPrompt'))}</span>
           <div class="ai-token-prompt-row">
-            <input id="aiQuickToken" type="password" class="settings-srv-input" placeholder="${escapeHtml(t('ai.tokenPlaceholder'))}" autocomplete="off" />
+            <input id="aiQuickToken" type="password" class="settings-input" placeholder="${escapeHtml(t('ai.tokenPlaceholder'))}" autocomplete="off" />
             <button type="button" id="btnAiQuickTokenSave" class="btn btn-primary btn-xs">${escapeHtml(t('ai.tokenSaveBtn'))}</button>
           </div>
         </div>`

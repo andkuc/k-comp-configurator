@@ -326,6 +326,9 @@ html[data-theme="light"] .leg-i2c-scl { stroke: #ca8a04; }
   color: #0f172a;
   background: #ffffff;
 }
+/* #151: the sheet is white in both themes */
+.charter-input::placeholder,
+.charter-textarea::placeholder { color: #64748b; }
 .charter-input:focus,
 .charter-textarea:focus,
 .charter-select:focus {

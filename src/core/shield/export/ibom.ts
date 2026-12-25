@@ -117,7 +117,7 @@ export function generateShieldIBomHtml(
   .meta { font-family: monospace; font-size: 12px; color: #94a3b8; }
   .ctrls { display: flex; gap: 6px; align-items: center; }
   button { padding: 5px 10px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 12px; cursor: pointer; }
-  button.active { background: #0284c7; border-color: #38bdf8; }
+  button.active { background: #0369a1; border-color: #38bdf8; }
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 42%) 1fr; }
   .list { overflow-y: auto; border-right: 1px solid #1e293b; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -126,9 +126,10 @@ export function generateShieldIBomHtml(
   tr.ib-row { cursor: pointer; }
   tr.ib-row:hover { background: rgba(56, 189, 248, 0.1); }
   tr.ib-row.is-hi { background: rgba(56, 189, 248, 0.22); }
-  tr.ib-row.is-done { opacity: 0.55; text-decoration: line-through; }
+  tr.ib-row.is-done { opacity: 0.8; text-decoration: line-through; }
   .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   .sub { font-size: 11px; color: #94a3b8; }
+  tr.ib-row.is-done .sub { color: #cbd5e1; }
   .stage { display: flex; align-items: center; justify-content: center; padding: 14px; overflow: auto; }
   svg { max-width: 100%; max-height: 100%; width: 100%; height: auto; background: #070d19; border-radius: 10px; border: 1px solid #1e293b; }
   .ib-part.is-hi rect { fill: rgba(56, 189, 248, 0.42); stroke: #38bdf8; stroke-width: 0.6; }

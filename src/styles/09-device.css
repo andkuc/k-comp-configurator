@@ -209,7 +209,7 @@ body[data-workspace="device"] .workspace-stage {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .dev-ch-pill {
   display: inline-flex;
@@ -263,7 +263,7 @@ body[data-workspace="device"] .workspace-stage {
   word-break: break-word;
 }
 .dev-log-ts {
-  color: #64748b;
+  color: var(--muted);
   font-size: var(--fs-xs);
   flex-shrink: 0;
   user-select: none;
@@ -822,7 +822,7 @@ html[data-theme="light"] .dev-flash-banner {
   color: #0f172a;
 }
 html[data-theme="light"] .dev-flash-phase {
-  background: #bae6fd;
+  background: #e0f2fe;
   color: #0369a1;
 }
 html[data-theme="light"] .dev-flash-msg {
@@ -1354,7 +1354,7 @@ html[data-theme="light"] .dev-diag-row.is-note .dev-diag-sev {
 }
 .dev-st-badge.is-pending {
   background: rgba(148, 163, 184, 0.18);
-  color: var(--muted);
+  color: var(--ink);
   border-color: var(--border);
 }
 .dev-st-badge.is-pass {

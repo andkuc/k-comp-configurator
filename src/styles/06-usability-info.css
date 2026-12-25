@@ -461,9 +461,9 @@ html[data-theme="light"] .api-drawer .tok-prep  { color: #af00db; font-weight: 7
 html[data-theme="light"] .api-drawer .tok-hdr   { color: #a31515; }
 html[data-theme="light"] .api-drawer .tok-str   { color: #a31515; }
 html[data-theme="light"] .api-drawer .tok-kw    { color: #0000ff; font-weight: 700; }
-html[data-theme="light"] .api-drawer .tok-type  { color: #267f99; }
+html[data-theme="light"] .api-drawer .tok-type  { color: #22748c; }
 html[data-theme="light"] .api-drawer .tok-fn    { color: #795e26; }
-html[data-theme="light"] .api-drawer .tok-num   { color: #098658; }
+html[data-theme="light"] .api-drawer .tok-num   { color: #087a50; }
 html[data-theme="light"] .api-drawer .tok-const { color: #0070c1; }
 
 /* 3. Inline monospace code tokens inside ƒx API description text */
@@ -550,7 +550,7 @@ html[data-theme="light"] .api-inline-code {
   font-size: var(--fs-xs);
   font-weight: 800;
   background: rgba(56, 189, 248, 0.18);
-  color: var(--accent);
+  color: var(--accent-ink);
   border: 1px solid rgba(56, 189, 248, 0.45);
 }
 .pin-legend:not(.is-collapsed) .leg-compact-lbl {
@@ -586,7 +586,7 @@ html[data-theme="light"] .api-inline-code {
 .hud-opt-trigger[aria-expanded="true"],
 .hud-help-trigger[aria-expanded="true"] {
   background: var(--surface-3);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 .hud-opt-dot {
@@ -650,7 +650,7 @@ html[data-theme="light"] .api-inline-code {
 }
 .hud-opt-item.is-active .hud-opt-val {
   background: rgba(56, 189, 248, 0.16);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: rgba(56, 189, 248, 0.45);
 }
 .hud-opt-ico {
@@ -818,7 +818,7 @@ html[data-theme="light"] .api-inline-code {
 }
 .warn-item.is-clickable:hover .warn-locate-ico {
   opacity: 1;
-  color: #38bdf8;
+  color: var(--accent-ink);
 }
 /* The same rows in the warnings sheet (#92): readable size, room for a finger, "locate" is a button of its own */
 @media (max-width: 1023px) {
@@ -893,7 +893,8 @@ html[data-theme="light"] .api-inline-code {
   color: #7dd3fc;
 }
 /* On the blue fill (dark theme; the badge of the light theme has a background of its own and still wins) */
-.btn-accent-ghost:where(:hover, .active, .is-open) .btn-count-badge {
+.btn-accent-ghost:where(:hover, .active, .is-open) .btn-count-badge,
+.api-toggle-btn:where(.is-open) .btn-count-badge {
   background: var(--accent-fill-badge);
   color: #ffffff;
 }
@@ -1138,7 +1139,7 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
   font-size: var(--fs-sm);
   text-transform: uppercase;
   letter-spacing: 0.55px;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .info-hero-text p {
   margin: 0;
@@ -1224,7 +1225,7 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
   font-weight: 700;
 }
 .info-flow-arrow {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 800;
   font-size: var(--fs-lg);
   user-select: none;
@@ -1540,7 +1541,7 @@ html[data-theme="light"] .info-pin-chip.is-onboard {
 html[data-theme="light"] .info-pin-chip.is-used {
   background: #f1f5f9;
   border-color: #cbd5e1;
-  color: #64748b;
+  color: #475569;
 }
 html[data-theme="light"] .info-pin-chip.is-assigned {
   background: #e0f2fe;
@@ -1719,7 +1720,7 @@ html[data-theme="light"] .info-pin-driver-note {
   font-size: var(--fs-sm);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Collapsible Pitfalls & Example Program Details */
@@ -1872,7 +1873,7 @@ html[data-theme="light"] .info-doc-fragment .tok-pp { color: #7e22ce; }
 html[data-theme="light"] .info-doc-fragment .tok-kw { color: #0000ff; }
 html[data-theme="light"] .info-doc-fragment .tok-ty { color: #0f766e; }
 html[data-theme="light"] .info-doc-fragment .tok-str { color: #a31515; }
-html[data-theme="light"] .info-doc-fragment .tok-num { color: #098658; }
+html[data-theme="light"] .info-doc-fragment .tok-num { color: #087a50; }
 html[data-theme="light"] .info-doc-fragment .tok-cm { color: #008000; }
 html[data-theme="light"] .info-doc-fragment .tok-br { color: #475569; }
 html[data-theme="light"] .info-doc-fragment h4 { color: #0f172a; }
@@ -2010,7 +2011,7 @@ html[data-theme="light"] .warn-item.is-advisory {
 .about-author-line {
   font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
   margin-top: 2px;
 }
 .about-origin-line {

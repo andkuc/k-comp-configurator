@@ -420,7 +420,7 @@ export function generatePrintablePaperTemplateHtml(
   @page { size: ${pageSize}; margin: 10mm; }
   body { margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
   .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  button { padding: 6px 12px; border-radius: 6px; border: 1px solid #0284c7; background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }
+  button { padding: 6px 12px; border-radius: 6px; border: 1px solid #0369a1; background: #0369a1; color: #fff; font-weight: 600; cursor: pointer; }
   .sheet { background: #fff; display: inline-block; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }
   .sheet svg { display: block; }
   @media print { body { background: #fff; padding: 0; } .bar { display: none; } .sheet { box-shadow: none; } .sheet svg { max-width: none; } }
