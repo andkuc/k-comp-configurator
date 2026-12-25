@@ -3,10 +3,10 @@
 // Air Between the Two Boards: the Smallest Gap of a Cut, a Height Map & Its Tight Spots (µm, 100% DOM-Free)
 import type { IntUm, PointUm, ShieldOutlineRectUm } from '../../../types';
 import { plansOverlap } from '../body-geom';
-import { pointToSegmentDistUm } from '../routing/geom';
 import { commonLabel } from '../underside-clearance';
 import { makeCutLine, type Interval } from './intervals';
-import { logRadiusUm, solidBoundsUm, uprightIntervals, type SectionFace } from './section';
+import { heightsAbove } from './plan';
+import { solidBoundsUm, uprightIntervals, type SectionFace } from './section';
 import type { ShieldSectionScene, ShieldSolid } from './solids';
 
 /** Two gaps closer than this are the same. */
@@ -116,32 +116,6 @@ export interface AirGapMap {
 export function gapAtCellUm(map: AirGapMap, column: number, row: number): number {
   const cell = row * map.columns + column;
   return map.upperZUm[cell] - map.lowerZUm[cell];
-}
-
-/** Heights of a solid above a point, or null beside it. `growUm` widens thin solids so that no cell centre misses them. */
-function heightsAbove(o: ShieldSolid, x: number, y: number, growUm: number): Interval | null {
-  if (o.shape === 'box') {
-    const inside = x >= o.minX - growUm && x <= o.maxX + growUm && y >= o.minY - growUm && y <= o.maxY + growUm;
-    return inside ? [o.z0Um, o.z1Um] : null;
-  }
-  if (o.shape === 'bar') {
-    return pointToSegmentDistUm(x, y, o.from.xUm, o.from.yUm, o.to.xUm, o.to.yUm) <= o.radiusUm + growUm ? [o.z0Um, o.z1Um] : null;
-  }
-  if (o.shape === 'plate') return null; // whole rows at once, see `buildAirGapMap`
-  if (o.shape === 'log') {
-    const [way, aside] = o.axis === 'x' ? [x - o.xUm, y - o.yUm] : [y - o.yUm, x - o.xUm];
-    const { middle: r, slope } = logRadiusUm(o);
-    const h2 = (r + slope * way) ** 2 - Math.max(0, Math.abs(aside) - growUm) ** 2;
-    if (Math.abs(way) > o.halfLengthUm + growUm || h2 < 0) return null;
-    const middle = (o.z0Um + o.z1Um) / 2;
-    return [middle - Math.sqrt(h2), middle + Math.sqrt(h2)];
-  }
-  const away = Math.max(0, Math.hypot(x - o.xUm, y - o.yUm) - growUm);
-  if (away > o.radiusUm) return null;
-  if (o.shape === 'post' || away <= o.tipRadiusUm) return [o.z0Um, o.z1Um];
-  // Cone: the height at which it has become as narrow as this
-  const way = ((o.radiusUm - away) / (o.radiusUm - o.tipRadiusUm)) * (o.z1Um - o.z0Um);
-  return o.narrow === 'up' ? [o.z0Um, o.z0Um + way] : [o.z1Um - way, o.z1Um];
 }
 
 export function buildAirGapMap(scene: ShieldSectionScene): AirGapMap {

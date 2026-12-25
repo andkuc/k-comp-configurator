@@ -32,11 +32,11 @@ import {
   type ShieldPanelEventHandlers
 } from './panels';
 import { createShieldRedraw } from './redraw';
+import { createShieldSectionHost } from './section-host';
 import { ShieldSessionStore } from './session-store';
 import { getShieldSkillCapabilities, meetsShieldSkill, type ShieldSkillCapabilities } from './skill-capabilities';
-import { renderShieldStackupView } from './stackup-view';
 import { getShieldToolDef, renderShieldToolRailHtml } from './tool-registry';
-import { countBomParts, renderCanvasHudHtml, renderShieldHeaderHtml, renderShieldStatusBarHtml } from './toolbar-template';
+import { SHORTCUT_HINTS, countBomParts, renderCanvasHudHtml, renderShieldHeaderHtml, renderShieldStatusBarHtml } from './toolbar-template';
 import { createShieldTouchUi } from './touch-ui';
 import { createShield3DHost } from './viewer3d-host';
 
@@ -48,6 +48,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   let project: DerivedWorkspace | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let slot3d: HTMLElement | null = null;
+  let slotCut: HTMLElement | null = null;
   let resizeObs: ResizeObserver | null = null;
   const redraw = createShieldRedraw(() => refreshPanels());
 
@@ -89,15 +90,18 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   });
 
   const cliKeyboard = createCliKeyboard(() => host?.querySelector<HTMLElement>('[data-shield-cli-slot]') ?? null);
-  const viewer3dHost = createShield3DHost(store, {
-    getSlot: () => slot3d,
+  const renderLoadingHtml = (text: string): string => `<div class="shield-3d-loading">${escapeHtml(text)}</div>`;
+  const switchView = (): void => {
+    refreshChrome();
+    drawCanvas();
+  };
+  const viewer3dHost = createShield3DHost(store, { getSlot: () => slot3d, getContext: () => context, isLightTheme, renderLoadingHtml, onFallback: switchView });
+  const sectionHost = createShieldSectionHost(store, {
+    getSlot: () => slotCut,
     getContext: () => context,
-    isLightTheme,
-    renderLoadingHtml: (text) => `<div class="shield-3d-loading">${escapeHtml(text)}</div>`,
-    onFallback: () => {
-      refreshChrome();
-      drawCanvas();
-    }
+    getCaps,
+    renderLoadingHtml,
+    onLeave: () => { store.viewMode = '2d'; switchView(); }
   });
 
   const drawCanvas = (): void => {
@@ -108,19 +112,17 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
   const renderView = (canvas: HTMLCanvasElement): void => {
     const is3d = store.viewMode === '3d';
-    canvas.classList.toggle('hidden', is3d);
-    if (slot3d) slot3d.classList.toggle('hidden', !is3d);
+    const isCut = store.viewMode === 'section';
+    canvas.classList.toggle('hidden', is3d || isCut);
+    slot3d?.classList.toggle('hidden', !is3d);
+    slotCut?.classList.toggle('hidden', !isCut);
     const hintEl = host?.querySelector<HTMLElement>('[data-shield-shortcut-hint]');
     if (hintEl && context) {
-      hintEl.textContent = is3d ? context.t('shield.view3dHint') : context.t('shield.shortcutBar');
+      hintEl.textContent = context.t(SHORTCUT_HINTS[store.viewMode]);
     }
-    if (is3d) {
-      viewer3dHost.ensure();
-      return;
-    }
-    if (store.viewMode === 'stackup') {
-      renderShieldStackupView(canvas, store, isLightTheme(), context?.t);
-    } else {
+    if (is3d) viewer3dHost.ensure();
+    else if (isCut) sectionHost.ensure();
+    else {
       const ist = interaction.state;
       renderShieldCanvas2D(canvas, store, {
         lightTheme: isLightTheme(),
@@ -324,6 +326,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     if (!host || !context) return;
     project = derived;
     viewer3dHost.dispose();
+    sectionHost.dispose();
     const { t } = context;
     store.hydrateForBoard(derived.board);
 
@@ -346,6 +349,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
             <div class="shield-hud-layer" data-shield-hud-slot></div>
             <canvas class="shield-canvas" aria-label="Shield PCB Canvas"></canvas>
             <div class="shield-3d-slot hidden" data-shield-3d-slot></div>
+            <section class="cut-slot hidden" data-shield-section-slot></section>
             <div class="shield-popover-anchor" data-shield-popover-slot></div>
             <div data-shield-cli-slot></div>
             <div data-shield-status-slot></div>
@@ -357,6 +361,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
     canvas = host.querySelector<HTMLCanvasElement>('.shield-canvas');
     slot3d = host.querySelector<HTMLElement>('[data-shield-3d-slot]');
+    slotCut = host.querySelector<HTMLElement>('[data-shield-section-slot]');
     drawColumns();
     refreshChrome();
     if (canvas) {
@@ -369,12 +374,14 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     drawCanvas();
 
     if (resizeObs) resizeObs.disconnect();
-    if (canvas && typeof ResizeObserver !== 'undefined') {
+    if (canvas && slotCut && typeof ResizeObserver !== 'undefined') {
       resizeObs = new ResizeObserver(() => {
+        if (store.viewMode === 'section') return sectionHost.resize();
         mobile.onCanvasResize();
         drawCanvas();
       });
       resizeObs.observe(canvas);
+      resizeObs.observe(slotCut);
     }
   }
 
@@ -411,9 +418,11 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       interaction.resetTransient();
       cliBar.reset();
       viewer3dHost.dispose();
+      sectionHost.dispose();
       store.dispose();
       canvas = null;
       slot3d = null;
+      slotCut = null;
       if (host) host.innerHTML = '';
       host = null;
       context = null;

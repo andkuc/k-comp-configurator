@@ -61,7 +61,6 @@ export const COMPLEXITY_BASELINE = {
   'src/workspaces/views/shield/interaction-keys.ts#dispatchShieldKeyDown': 89,
   'src/workspaces/views/shield/options-bar-draw.ts#renderShieldDrawOptionsHtml': 53,
   'src/workspaces/views/shield/options-bar.ts#renderShieldOptionsBarHtml': 94,
-  'src/workspaces/views/shield/stackup-view.ts#renderShieldStackupView': 48,
   'src/workspaces/views/shield/viewer3d/component-meshes.ts#buildShieldPart3D': 54
 };
 

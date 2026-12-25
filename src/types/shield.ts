@@ -412,8 +412,9 @@ export interface AssemblyCollisionIssue {
   readonly bodyBId: string;
   readonly overlapVolumeUm3: number;
   readonly message: string;
-  /** Air between the two (negative: overlap) and where; set by the check of the Shield's underside. */
+  /** Air between the two, negative for an overlap; set by the check of the Shield's underside. */
   readonly gapUm?: IntUm;
+  /** Where they meet, for the views that show it. */
   readonly xUm?: IntUm;
   readonly yUm?: IntUm;
 }

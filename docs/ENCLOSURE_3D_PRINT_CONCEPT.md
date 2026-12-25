@@ -298,7 +298,7 @@ The new declarative tables live in `catalog/mechanics/` (schema `docs/schemas/me
 
 Degradation ladder. Each rung is still a complete path from design to print:
 1. **WebGL + WASM:** the full experience.
-2. **WASM without WebGL:** section, net, panel and plate as 2D SVG from kernel slices, and all exports. This matches the Shield's 2.5D stack-up fallback.
+2. **WASM without WebGL:** section, net, panel and plate as 2D SVG from kernel slices, and all exports. This matches the Shield, which shows its section view (`#163`) when WebGL2 is missing.
 3. **No kernel:** net view, `.scad`, DXF/SVG and semantic DFM. The student's own OpenSCAD renders the STL.
 
 ---

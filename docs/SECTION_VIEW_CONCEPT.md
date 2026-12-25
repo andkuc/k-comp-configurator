@@ -1,7 +1,7 @@
 # Shield Section View: Concept
 
-> **Status:** Draft for maintainer review, second version of 2026-12-25 · the two checks (`SV-1` = `#157`, `SV-2` = `#156`) and the section engine (`SV-3` = `#161`) are in the app, the view is a concept with a clickable prototype · geometry from `k-comp-configurator@a94ae27` · open decisions in §9
-> **Scope:** What replaces the *2.5D Stack-Up* view of the Shield workspace, and two checks for the pre-flight.
+> **Status:** Built up to `SV-4` (2026-12-25): the two checks (`SV-1` = `#157`, `SV-2` = `#156`), the section engine (`SV-3` = `#161`) and the linked view (`SV-4` = `#163`) are in the app. `SV-7` is open · geometry of the prototype from `k-comp-configurator@a94ae27` · decisions in §9
+> **Scope:** What replaced the *2.5D Stack-Up* view of the Shield workspace, and two checks for the pre-flight. §2 describes the app before that.
 > **Prototype:** [`mockups/section-view/`](./mockups/section-view/README.md). Open its `index.html` in a browser. It uses real geometry from the app and computes everything live.
 > **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, section slider, refactoring `R2`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
 
@@ -86,11 +86,11 @@ Test project: preset `env_station`, compact Shield, an LED with 330 Ω on D9, co
 | Way | Effect |
 | :--- | :--- |
 | Drag grip A, or anywhere in the plan | Moves the cut. It snaps to tight spots, pin rows and vias. |
-| Drag grip B | Changes the height. It snaps to ten heights, such as "copper top" or "lead tips". |
-| Mouse wheel | Leafs through the slices: over the section in steps of 0.5 mm, over the plan from one height to the next. |
+| Drag grip B | Changes the height. It snaps to the heights that occur in the design, up to eleven, such as "copper top" or "lead tips". |
+| Mouse wheel | Leafs through the slices: over the section in steps of 0.5 mm, stopping at the places worth a look, over the plan from one height to the next. |
 | Click or tap a grey part | The cut jumps into this part. |
 | List of tight spots, *Previous*, *Next* | Jumps to the next place worth a look. |
-| Keyboard | Arrows 0.1 mm, with Shift 1 mm, Page Up/Down for the next stop. |
+| Keyboard | Arrows 0.1 mm, with Shift 1 mm, Page Up/Down for the next stop, Home/End for the ends. |
 
 The part under the pointer gets the same frame in both views, and its name.
 
@@ -144,13 +144,15 @@ traces, vias, pads, pours ─────────┼─► solids ───�
 header stack, leads, solder tips ──┘             └─► air gap (tight spots, SV-1) ───┘
 ```
 
-- **Core (done, `#161`):** `src/core/shield/section/` with `solids.ts`, `intervals.ts`, `section.ts`, `side-view.ts` and `air-gap.ts`, DOM-free. For each solid the engine computes on which stretch of the cut line it is hit and between which heights. All files except `solids.ts` and `air-gap.ts` know nothing about Shields, so they can move to `src/core/assembly/` with `R2` of #80 and serve the enclosure's section slider.
-- **View:** `src/workspaces/views/shield/section/`, loaded on first use like the 3D viewer, as SVG without WebGL. It replaces `stackup-view.ts`. The grey picture is drawn once per direction and size; only the cut is drawn again while the line moves.
+- **Core (done, `#161`, `#163`):** `src/core/shield/section/` with `solids.ts`, `intervals.ts`, `section.ts`, `side-view.ts`, `plan.ts` (horizontal cut), `stops.ts` and `air-gap.ts`, DOM-free. For each solid the engine computes on which stretch of the cut line it is hit and between which heights. All files except `solids.ts`, `stops.ts` and `air-gap.ts` know nothing about Shields, so they can move to `src/core/assembly/` with `R2` of #80 and serve the enclosure's section slider.
+- **View (done, `#163`):** `src/workspaces/views/shield/section/`, loaded on first use like the 3D viewer, as SVG without WebGL. It replaced `stackup-view.ts` and also stands in where WebGL2 is missing. The grey picture is drawn once per direction and size; only the cut is drawn again while the line moves.
 - **Shared header stack (done, `#161`):** `src/core/shield/header-stack.ts` holds `computeMatingHeaderLayout()` and the boxes of all pins, sockets and joints, also below modules. 3D view and section read them from there, and a test compares what both draw.
 - **Entry points for the view:** `buildShieldSolids()` once per change of the design, then `computeSection()` for each position of the line, `computeSideView()` once per direction, `computeGapAlongCut()` for the gap of the cut, `buildAirGapMap()` with `findTightSpots()` for the list, the ribbon and the map.
 - **What differs from the prototype:** the side view sorts by the real depth at each place. The prototype sorts by the nearest point, so a part beside a round body could cover it by mistake. Leads and joints have the size that `#157` checks, and on milled boards the joints follow `#156`.
 - **Limits:** the map reads the middle of each cell (0.5 mm). An overlap narrower than half a cell can be missed, such as a pin just under the edge of the Shield; the cut itself is exact. Parts turned by odd angles are boxes along the axes, as in the collision check.
-- **State:** session only, as today (`viewMode: 'section'`, direction, position, height). No schema change, nothing in projects, share links or undo.
+- **State:** session only (`viewMode: 'section'`, direction, position, height). No schema change, nothing in projects, share links or undo.
+- **Words:** a part has the same name in the picture, the list and the coach. `≈` stands before every length that depends on a model value, and the reading says which one. The position of the line has the unit of the grid like the pointer in 2D; heights and gaps are in mm like the texts of the coach.
+- **Touching:** up to 0.05 mm of gap or overlap counts as touching and is shown as 0. The copper alone is 35 µm thick, and no height is known that well.
 - **No new dependency.**
 
 **Measured with the prototype:**
@@ -171,7 +173,7 @@ header stack, leads, solder tips ──┘             └─► air gap (tight 
 - Hatching, words and numbers carry the meaning, never colour alone. Movement stops with `prefers-reduced-motion`.
 - On a phone (390 × 844) both views fit on the screen one above the other. A finger on the picture scrolls the page; only the grips drag. The mouse wheel does the same: it leafs only where the page itself cannot scroll.
 
-**Tests:** point sampling and lines of sight run in Vitest for a plug-in Shield, a milled board and a carrier, and the two faults of §2.2 are fixtures (`shield-section-sampling.test.ts`, `shield-section.test.ts`). View tests cover grips, keys, the click on a grey part and the jump from a finding. The mobile audit gets the new view.
+**Tests:** point sampling and lines of sight run in Vitest for a plug-in Shield, a milled board and a carrier, and the two faults of §2.2 are fixtures (`shield-section-sampling.test.ts`, `shield-section.test.ts`). The horizontal cut has its own sampling test (`shield-section-plan.test.ts`). View tests cover grips, keys, the click on a grey part and the jump from a finding (`shield-section-view.test.ts`). The mobile audit opens the view at every size (`shield-section`).
 
 ## 9. Stages and Decisions
 
@@ -182,22 +184,22 @@ The working names become ticket numbers when the maintainer accepts them (next f
 | `SV-1` ✓ (`#157`) | Lead clearance check | S | – | R1 above C11 is reported with place and gap |
 | `SV-2` ✓ (`#156`) | Solder access on unplated boards, routing assistant uses the free side | M | – | The demo under `lab-cnc-mill` reports each covered joint; a fresh auto-route has none that could be avoided |
 | `SV-3` ✓ (`#161`) | Section engine and side view in the core | M | – | Both sampling tests green, engine free of DOM and Shield specifics |
-| `SV-4` | Linked section view replaces 2.5D, "Show in section" | L | `SV-3` | §4 works with mouse, touch and keyboard in EN/DE/SQ; `stackup-view.ts` is gone |
+| `SV-4` ✓ (`#163`) | Linked section view replaces 2.5D, "Show in section" | L | `SV-3` | §4 works with mouse, touch and keyboard in EN/DE/SQ; `stackup-view.ts` is gone |
 | `SV-7` | Same plane as a clipping plane in 3D and for the enclosure | M | `SV-4`, #80 `R2` | Plane stays in place when the view changes |
 
 `SV-5` (cut along the current) and `SV-6` (guess first, tasks) are dropped, see §1.
 
-| ID | Decision | Recommendation |
+| ID | Decision | Result |
 | :--- | :--- | :--- |
-| `SV-D1` | Replace the 2.5D view or add a fourth one? | Replace: `2D`, `3D`, `Section`. |
-| `SV-D2` | Name | *Section*, *Schnitt*, *Prerje* (SQ to be confirmed). |
+| `SV-D1` | Replace the 2.5D view or add a fourth one? | Decided: replace. The views are `2D`, `3D` and `Section`. |
+| `SV-D2` | Name | Decided: *Section*, *Schnitt*, *Prerje*. |
 | `SV-D3` | What comes first? | Decided: the checks `SV-1` and `SV-2`. They find real faults and need no new view. |
 | `SV-D4` | When does a board count as unplated? | Under `lab-cnc-mill`. `custom` counts as plated until it gets its own switch. |
-| `SV-D6` | What do beginners see? | The same picture with fewer controls (§5). |
+| `SV-D6` | What do beginners see? | Decided: the same picture with fewer controls (§5). |
 
 **Risks:**
-- *Wrong heights look convincing in a precise drawing.* Finish `#101` for the capacitors, and mark model values in the view.
-- *Grey gets too loud or too faint.* Check it on a projector, in both themes, before `SV-4` is closed.
+- *Wrong heights look convincing in a precise drawing.* The view marks model values with `≈`. Still open: `#101` for the capacitors.
+- *Grey gets too loud or too faint.* Looked at on a screen in both themes; the look on a projector is still open.
 - *Two geometries.* The section must use the same constants as the 3D viewer. A test compares both header stacks. Open: the pins of a cable header (`#162`).
 
 ## 10. Prior Art and Sources
@@ -211,5 +213,5 @@ The search was short (2026-12-25), so "not found" is no proof.
 ## 11. Seen on the Way
 
 Not part of this concept, not examined further:
-- At 1440 × 900 in German, the view switch covers the buttons at the end of the command line in 2D and 2.5D.
+- At 1440 × 900 in German, the view switch covers the buttons at the end of the command line in 2D.
 - The routing assistant sometimes left 0.19 mm where the rule asks for 0.20 mm (fixed with `#156`).

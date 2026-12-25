@@ -281,7 +281,7 @@ describe('#141 the switch in the workspace', () => {
     expect(pressed()).toEqual(['both:true', 'shield:false', 'board:false']);
     expect(document.querySelector('.shield-canvas-hud [data-boards3d]'), 'no room in the bar below').toBeNull();
     if (width < 1024) mod.onSectionChange!('board');
-    else click('[data-view-mode="stackup"]');
+    else click('[data-view-mode="section"]');
     expect(document.querySelector('.shield-boards3d')).toBeNull();
   });
 

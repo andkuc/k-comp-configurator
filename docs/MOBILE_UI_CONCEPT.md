@@ -427,7 +427,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - Share through `navigator.share` when it is present and no mouse or pen is attached, otherwise the clipboard. Chrome and Edge on Windows have a share sheet too, and copying has to stay the desktop behaviour (§8.8).
 - **Saving:** keep picker → download fallback. After a cancelled picker, a toast offers "Download instead" where no mouse or pen is attached (#93). It does no harm if the device test (§11, row 10) shows that the picker works.
 - **Wake lock** (done in #94): held while flashing and while monitoring over USB, not while only the Demo Stream runs, and never on a desktop (≥ 1024 px with a mouse or pen). The browser drops it when the page is hidden; it is requested again when the page is back. A refusal (battery saver) is ignored.
-- **3D:** if WebGL2 is missing, the 3D section is disabled with a hint; from 1024 px on, the 2.5D stack-up shows instead of the 3D view. If the context is lost while the view is open, the 2D view comes back with a toast, and 3D can be opened again (#96).
+- **3D:** if WebGL2 is missing, the 3D section is disabled with a hint; from 1024 px on, the section view (#163) shows instead of the 3D view. If the context is lost while the view is open, the 2D view comes back with a toast, and 3D can be opened again (#96).
 - **Enclosure:** run single-threaded WASM in a worker, which needs no COOP/COEP.
 
 ### 8.7 Safeguards
@@ -808,7 +808,7 @@ Cross-dependencies:
   - The mouse keeps its immediate drag. Only `pointercancel` is new for it: it restores instead of committing.
   - Tools that set a point aim with one finger instead of panning (§8.3).
   - "Phases, coach and DRC" became two sections, Phases and Check. Opening Check does not change the phase; a tap on an issue moves the canvas there and, on a phone, switches to Board.
-  - Properties, tool options, parts, grid and view (layers, solder side, 2.5D stack-up, command line) are sheets that show the desktop panels again, so both layouts have the same controls.
+  - Properties, tool options, parts, grid and view (layers, solder side, 2.5D stack-up, replaced by the section view in #163, command line) are sheets that show the desktop panels again, so both layouts have the same controls.
   - "Desktop unchanged" holds from 1024 px on. Between 861 and 1023 px the columns gave way to the tablet layout, with a mouse too, as in Hardware since #92.
   - The command line starts closed below 1024 px, also in the Professional preset.
   - The bar above the canvas has its own ↶ ↷ for the Shield history; since #130 the topbar buttons act on it too while Shield is open.

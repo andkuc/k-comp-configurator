@@ -1,6 +1,6 @@
 # Section View Prototype
 
-> **Status:** 2026-12-25, second version · belongs to [`SECTION_VIEW_CONCEPT.md`](../../SECTION_VIEW_CONCEPT.md) · not part of the app, the build or CI
+> **Status:** 2026-12-25, second version · belongs to [`SECTION_VIEW_CONCEPT.md`](../../SECTION_VIEW_CONCEPT.md) · not part of the app, the build or CI · the view itself is in the app since `#163`; the prototype stays as the record of the concept
 
 A clickable prototype of the Shield section view: one cut line, two linked views, and everything the line does not hit in grey behind the cut. The UI text is German.
 

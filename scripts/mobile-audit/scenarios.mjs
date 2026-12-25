@@ -40,7 +40,8 @@ const CANVAS = Object.freeze(['#canvasWrapper', '.shield-canvas', 'canvas']);
  * - `touch`: only at sizes with a touch screen;
  * - `workspace`: activate this workspace first (default `hardware`);
  * - `mobileView`: tap this bottom-nav entry first (mobile shell only);
- * - `open`: click the first element matching this selector; `ready`: wait until it is visible;
+ * - `open`: click the first element matching this selector, or one after the other of a list (a switch in a sheet);
+ *   `ready`: wait until it is visible;
  * - `tap` / `taps`: touch it with a finger instead, this many times (default 1): the canvas and the placement tell
  *   finger and mouse apart (#95); together with `open` it comes after it (#96: choose a part, then place it);
  * - `close` / `closeWhen`: undo `open` afterwards (only if `closeWhen` matches);
@@ -106,6 +107,14 @@ export const VIEWS = Object.freeze([
   ...[['options', '[data-shield-sheet="options"]'], ['grid', '[data-shield-sheet="grid"]'], ['view', '[data-shield-sheet="view"]'], ['parts', '.shield-rail-slot [data-toggle-bom]']].map(([sheet, open]) => ({
     id: `shield-${sheet}`, layouts: MOBILE, workspace: 'shield', mobileView: 'board', open, ready: '.sheet-panel .shield-sheet',
     close: '.sheet-close', closeWhen: '.sheet', region: { include: ['.sheet-panel'] }
+  })),
+  // The section view (#163): beside the canvas on the desktop, below it in the view sheet, with its own way back
+  ...[
+    [['expanded'], '.shield-canvas-hud [data-view-mode="section"]', '.shield-canvas-hud [data-view-mode="2d"]'],
+    [MOBILE, ['[data-shield-sheet="view"]', '.sheet-panel [data-view-mode="section"]'], '[data-cut-back]']
+  ].map(([layouts, open, close]) => ({
+    id: 'shield-section', layouts, workspace: 'shield', mobileView: 'board', open, ready: '[data-cut-faces] path', close,
+    region: MAIN_REGION, canvas: CANVAS, metrics: { section: '[data-cut-svg="section"]', plan: '[data-cut-svg="plan"]' }, checkSwitch: true
   })),
   {
     // Places a test point with a finger: context bar and nudge pad of the new part; undo takes it away again

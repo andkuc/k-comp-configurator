@@ -52,6 +52,7 @@ import { sanitizeShieldDocument } from '../../../core/shield-summary';
 import { state } from '../../../core/state';
 import { scheduleAutoSave } from '../../../core/persistence';
 import { appBus } from '../../../store/bus';
+import { createSectionState } from './section/state';
 import * as act from './session-actions';
 import * as gfx from './session-graphics';
 import * as mnt from './session-mounting';
@@ -71,8 +72,7 @@ export type {
   ShieldToolId,
   ShieldToolMode,
   ShieldViewMode,
-  ShieldViewport,
-  StackupAxis
+  ShieldViewport
 } from './session-view-state';
 export { ShieldSessionViewState };
 
@@ -126,6 +126,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
       this.clearSelection();
       this.clearGroupSelection();
       this.placingFootprintId = null;
+      this.section = createSectionState();
       this.cancelDrafts();
     } else if (this.selectedPartId && !this.doc.parts.some((p) => p.id === this.selectedPartId)) {
       this.selectedPartId = null;

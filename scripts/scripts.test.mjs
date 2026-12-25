@@ -894,6 +894,8 @@ test('mobile-audit: matrix covers the concept §1 sizes, switches layouts at the
     assert.deepEqual(ids.filter((id) => id.endsWith(`/${view}`)), MATRIX.filter((s) => s.touch).map((s) => `${s.id}/${view}`), 'a finger needs a touch screen (#95, #96)');
   }
 
+  assert.deepEqual(ids.filter((id) => id.endsWith('/shield-section')), MATRIX.map((s) => `${s.id}/shield-section`), 'the section view is there at every size (#163)');
+
   const menuTopbar = auditIds(buildScenarioGroups({ only: 'menu|topbar' }));
   assert.ok(menuTopbar.length > 0 && menuTopbar.every((id) => /menu|topbar/.test(id)));
   assert.ok(menuTopbar.includes('844x390/menu') && menuTopbar.includes('1440x900/topbar'));

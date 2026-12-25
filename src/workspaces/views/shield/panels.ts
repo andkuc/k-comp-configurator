@@ -9,7 +9,7 @@ import { state } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { CopperLayerId, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
 import type { WorkspaceContext } from '../../types';
-import { renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
+import { bindShowInSection, renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
 import { renderExportSectionHtml, type ShieldExportAction } from './export-panel';
 import { bindSelectedGraphicCardEvents, renderSelectedGraphicCardHtml } from './graphic-inspector';
 import { bindMechInspectorEvents, renderMechPartControlsHtml } from './mech-inspector';
@@ -419,8 +419,10 @@ export function bindShieldPanelEvents(
       }
     });
   });
+  bindShowInSection(host, store, () => handlers.onRefresh());
   host.querySelectorAll<HTMLElement>('[data-coach-focus]').forEach((card) => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (ev) => {
+      if ((ev.target as Element).closest('[data-coach-section]')) return; // the card itself goes to the place in 2D
       const iss = store.preflight?.issues.find((i) => i.id === card.dataset.coachFocus);
       if (!iss) return;
       store.focusedIssueId = iss.id;

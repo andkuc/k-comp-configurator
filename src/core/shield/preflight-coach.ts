@@ -63,19 +63,11 @@ export function runShieldPreflightCheck(
     severity: c.severity,
     explanation: c.message,
     partId: c.bodyAId,
-    // Below the Shield the place in the 2D view says more than the stack-up, which draws no leads
+    xUm: c.xUm,
+    yUm: c.yUm,
     ...(c.gapUm !== undefined
-      ? {
-          code: 'MECH_LEAD_CLEARANCE',
-          title: c.severity === 'error' ? 'No room below the Shield' : 'Little air below the Shield',
-          xUm: c.xUm,
-          yUm: c.yUm
-        }
-      : {
-          code: 'MECH_3D_COLLISION',
-          title: '3D mechanical clearance collision',
-          fix: { kind: 'switch-view-stackup', label: 'Inspect in 2.5D Stack-Up' }
-        })
+      ? { code: 'MECH_LEAD_CLEARANCE', title: c.severity === 'error' ? 'No room below the Shield' : 'Little air below the Shield' }
+      : { code: 'MECH_3D_COLLISION', title: '3D mechanical clearance collision' })
   }));
 
   const severityOrder: Readonly<Record<ShieldDiagnosticIssue['severity'], number>> = {

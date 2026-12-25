@@ -133,7 +133,7 @@ export interface ModulePhysicalGeometrySpec {
   readonly heightMm: number;
   readonly thicknessMm: number;
   /**
-   * Envelope height above the Shield top in socket mode (2.5D stack-up & Z-collisions). Flat: PCB bottom
+   * Envelope height above the Shield top in socket mode (section view & Z-collisions). Flat: PCB bottom
    * (`standoffHeightMm` + male-header insulator of the `headerPitchMm` family, 2.54 / 2.0 mm) + `thicknessMm` + tallest
    * top body; upright: PCB bottom edge (see `mountStyle`) + `heightMm`.
    */

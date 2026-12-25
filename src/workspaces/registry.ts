@@ -68,7 +68,7 @@ export const WORKSPACES: WorkspaceDescriptor[] = [
     status: 'active',
     featureKey: 'shieldWorkspace',
     load: () => import('./views/shield/index').then((m) => m.createShieldWorkspaceModule()),
-    // Without WebGL 2 the desktop shows the stack-up instead of 3D; here it is in the view sheet of the board (#96).
+    // Without WebGL 2 the desktop shows the section instead of 3D; here it is in the view sheet of the board (#96, #163).
     mobile: {
       support: { compact: 'full', medium: 'full' },
       sections: [

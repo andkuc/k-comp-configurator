@@ -41,7 +41,7 @@ export type Body3dPrimitive =
       readonly onboardId?: string;
     };
 
-/** Semantic user/cable/sensor/RF access hint for 2.5D clearance & future parametric 3D enclosures. */
+/** Semantic user/cable/sensor/RF access hint for clearance checks & future parametric 3D enclosures. */
 export type EnclosureFeatureKind =
   | 'side-port'
   | 'top-window'

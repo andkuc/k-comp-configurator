@@ -61,7 +61,7 @@ const SHEET_TITLES: Readonly<Record<ShieldSheetId, string>> = {
   view: 'shield.viewSheetTitle'
 };
 /** Controls whose effect is on the canvas. */
-export const SHOWS_ON_CANVAS = '[data-select-shield-part], [data-place-fp], [data-tool-mode], [data-act="astar"], [data-view-mode]';
+export const SHOWS_ON_CANVAS = '[data-select-shield-part], [data-place-fp], [data-tool-mode], [data-act="astar"], [data-view-mode], [data-coach-section]';
 const CLOSES_SHEET = `${SHOWS_ON_CANVAS}, [data-opt-meta-apply], [data-ws-return], [data-toggle-bom]`;
 
 export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {

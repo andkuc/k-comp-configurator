@@ -29,13 +29,13 @@ function viewControlsHtml({ chrome, t }: ShieldSheetDeps): string {
   const { store } = chrome;
   const toggle = (attrs: string, on: boolean, label: string): string =>
     `<button type="button" class="btn ${on ? 'btn-primary' : ''}" ${attrs} aria-pressed="${on}">${escapeHtml(label)}</button>`;
-  const flat = store.viewMode === '2d';
+  const isCut = store.viewMode === 'section';
   return `
     <div class="shield-sheet-grid">
       ${toggle('data-canvas-style="cad"', store.canvasStyle === 'cad', t('shield.viewCad'))}
       ${toggle('data-canvas-style="preview"', store.canvasStyle === 'preview', t('shield.viewBoardPreview'))}
       ${toggle('data-act="view-below"', store.viewFromBelow, t('shield.viewFromBelow'))}
-      ${toggle(`data-view-mode="${flat ? 'stackup' : '2d'}"`, !flat, '2.5D Stack-Up')}
+      ${toggle(`data-view-mode="${isCut ? '2d' : 'section'}"`, isCut, t('shield.viewSection'))}
       ${chrome.getCaps().showCommandLineToggle ? toggle('data-sheet-cli', chrome.cliBar.isOpen(chrome.getCaps()), t('shield.cliLabel')) : ''}
     </div>`;
 }

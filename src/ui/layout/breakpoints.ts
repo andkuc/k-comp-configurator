@@ -48,7 +48,9 @@ export const VIEWPORT_QUERIES = {
   // Touch hit sizes at every width (#95): the main pointer is a finger. Same query as the CSS touch blocks.
   coarsePointer: { media: '(pointer: coarse)', fallback: false },
   // Touch help (#95): a finger is possible at all, also on a laptop with a mouse.
-  touchPointer: { media: '(any-pointer: coarse)', fallback: false }
+  touchPointer: { media: '(any-pointer: coarse)', fallback: false },
+  // Motion (#163): where nothing can be asked, everything jumps to its place at once.
+  reducedMotion: { media: '(prefers-reduced-motion: reduce)', fallback: true }
 } as const satisfies Record<string, ViewportQuerySpec>;
 
 export type ViewportQueryId = keyof typeof VIEWPORT_QUERIES;

@@ -5,7 +5,7 @@ import { countHiddenShieldLayers, formatGridButtonSummary } from '../../../core/
 import { escapeHtml } from '../../../core/html';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
-import type { Shield3DBoards, ShieldSessionStore } from './session-store';
+import type { Shield3DBoards, ShieldSessionStore, ShieldViewMode } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
 /** Parts of the circuit and its modules: without headers, mechanics, jumpers and test points. */
@@ -124,7 +124,7 @@ export function renderCanvasHudHtml(
              <span>${escapeHtml(t('shield.explodeLabel'))}</span>
              <input type="range" min="0" max="100" step="1" value="${Math.round(store.explodeFactor * 100)}" data-shield-explode aria-label="${escapeHtml(t('shield.explodeLabel'))}" ${store.boards3d === 'both' ? '' : 'disabled'} />
            </label>`
-        : `<button type="button" class="shield-hud-btn" data-stackup-axis>${store.stackupAxis === 'front' ? 'X–Z Front' : 'Y–Z Side'}</button>`;
+        : ''; // the section view has its own switches beside the pictures
 
   // Unmissable hint so the mirrored solder-side view (#73) is never mistaken for the top side
   const belowBadge =
@@ -140,11 +140,17 @@ export function renderCanvasHudHtml(
     <div class="shield-canvas-hud">
       <button type="button" class="shield-hud-btn ${store.viewMode === '2d' ? 'active' : ''}" data-view-mode="2d">2D</button>
       <button type="button" class="shield-hud-btn ${store.viewMode === '3d' ? 'active' : ''}" data-view-mode="3d">${escapeHtml(t('shield.view3d'))}</button>
-      <button type="button" class="shield-hud-btn ${store.viewMode === 'stackup' ? 'active' : ''}" data-view-mode="stackup">2.5D Stack-Up</button>
-      <span class="shield-hud-sep"></span>
-      ${viewControls}
+      <button type="button" class="shield-hud-btn ${store.viewMode === 'section' ? 'active' : ''}" data-view-mode="section">${escapeHtml(t('shield.viewSection'))}</button>
+      ${viewControls ? `<span class="shield-hud-sep"></span>${viewControls}` : ''}
     </div>`;
 }
+
+/** What the mouse and the keys do in each view, in the status bar. */
+export const SHORTCUT_HINTS: Readonly<Record<ShieldViewMode, string>> = {
+  '2d': 'shield.shortcutBar',
+  '3d': 'shield.view3dHint',
+  section: 'shield.cutHint'
+};
 
 export function renderShieldStatusBarHtml(
   store: ShieldSessionStore,
@@ -159,7 +165,6 @@ export function renderShieldStatusBarHtml(
   const cliToggleHtml = caps.showCommandLineToggle
     ? `<button type="button" class="shield-status-btn ${cliOpen ? 'active' : ''}" data-toggle-cli aria-expanded="${cliOpen}" title="${escapeHtml(t('shield.cliToggleTip'))}" aria-label="${escapeHtml(t('shield.cliToggleTip'))}">&gt;_</button>`
     : '';
-  const hint = store.viewMode === '3d' ? t('shield.view3dHint') : t('shield.shortcutBar');
 
   return `
     <div class="shield-status-hud">
@@ -173,7 +178,7 @@ export function renderShieldStatusBarHtml(
         ${cliToggleHtml}
         <span class="shield-status-stats" data-shield-hud-stats>—</span>
       </div>
-      <span class="shield-status-hint" data-shield-shortcut-hint>${escapeHtml(hint)}</span>
+      <span class="shield-status-hint" data-shield-shortcut-hint>${escapeHtml(t(SHORTCUT_HINTS[store.viewMode]))}</span>
       <span class="shield-status-cursor" data-shield-cursor>—</span>
     </div>`;
 }

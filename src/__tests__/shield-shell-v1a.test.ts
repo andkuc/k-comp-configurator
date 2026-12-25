@@ -243,11 +243,11 @@ describe('Shield v1a — Session Store & De-Duplicated Shell Templates', () => {
     const checkOptBeg = renderShieldOptionsBarHtml(store, derived, beg, tMock);
     expect(checkOptBeg).not.toContain('data-toggle="ipc"');
 
-    // Canvas HUD is the single place for 2D / 3D / 2.5D Stack-Up
+    // Canvas HUD is the single place for 2D / 3D / Section
     const hudHtml = renderCanvasHudHtml(store, tMock);
     expect(hudHtml).toContain('data-view-mode="2d"');
     expect(hudHtml).toContain('data-view-mode="3d"');
-    expect(hudHtml).toContain('data-view-mode="stackup"');
+    expect(hudHtml).toContain('data-view-mode="section"');
 
     // Status bar exposes Grid & Layers dialog triggers
     const statusHtml = renderShieldStatusBarHtml(store, pro, tMock);

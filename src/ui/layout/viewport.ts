@@ -55,6 +55,11 @@ export function hasTouchPointer(): boolean {
   return matchesViewport('touchPointer');
 }
 
+/** The user wants no movement, so things jump to their place; true where matchMedia is missing. */
+export function prefersReducedMotion(): boolean {
+  return matchesViewport('reducedMotion');
+}
+
 /** Layout viewport width in CSS pixels (panel resizers clamp against it). */
 export function getViewportWidth(): number {
   return typeof window === 'undefined' ? 0 : window.innerWidth;

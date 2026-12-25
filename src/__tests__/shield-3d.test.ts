@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Tests for Lazy Three.js 3D PCB Mesh Builders & Graceful WebGL Fallback
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
@@ -147,7 +147,7 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     expect(alignmentGuides.children.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('returns null gracefully in headless jsdom (no WebGL) and falls back cleanly to 2.5D Stack-Up in UI', async () => {
+  it('returns null gracefully in headless jsdom (no WebGL) and falls back to the section view in the UI, which draws without WebGL (#163)', async () => {
     const dummy = document.createElement('div');
     expect(createShield3DViewer(dummy)).toBeNull();
 
@@ -167,10 +167,9 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     expect(btn3d).not.toBeNull();
     btn3d!.click();
 
-    await new Promise((r) => setTimeout(r, 60));
-
-    const activeStackup = host.querySelector<HTMLButtonElement>('.shield-canvas-hud [data-view-mode="stackup"].active');
-    expect(activeStackup).not.toBeNull();
+    await vi.waitFor(() => expect(host.querySelector('.shield-canvas-hud [data-view-mode="section"].active')).not.toBeNull());
+    await vi.waitFor(() => expect(host.querySelectorAll('[data-cut-faces] path').length).toBeGreaterThan(0), { timeout: 10_000 });
+    expect(host.querySelector('[data-shield-3d-slot]')!.classList.contains('hidden')).toBe(true);
 
     ws.unmount();
     host.remove();
@@ -317,7 +316,7 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
         expect(Math.abs(anchorY - expectedSvgY), `${tc.id}.${p.id} Y alignment`).toBeLessThan(0.15);
       }
 
-      // 2b. maxHeightMm must never understate the tallest top body (2.5D stack-up & Z-collision envelope) above the
+      // 2b. maxHeightMm must never understate the tallest top body (section view & Z-collision envelope) above the
       //     derived PCB height (socket + male-header insulator, #116); upright modules stand on their bottom edge,
       //     so their PCB height sets the envelope instead; lying cylinders (axis x / y) rise by their diameter, not by their length
       const tallestUm = Math.max(

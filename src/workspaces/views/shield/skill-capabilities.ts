@@ -20,6 +20,8 @@ export interface ShieldSkillCapabilities {
   readonly allowAltGrid: boolean;
   readonly allowCncFabProfile: boolean;
   readonly allowIpcOverlay: boolean;
+  /** Section view: height of the plan, map of the air gaps and list of the layers. All levels see the same picture. */
+  readonly allowSectionDetails: boolean;
   readonly allowPourAdvancedOptions: boolean;
   readonly allowFreeCopperLayers: boolean;
   readonly availableLayers: ReadonlyArray<ShieldLayerId>;
@@ -62,6 +64,7 @@ export function getShieldSkillCapabilities(preset: SkillLevelPreset): ShieldSkil
       allowAltGrid: false,
       allowCncFabProfile: false,
       allowIpcOverlay: false,
+      allowSectionDetails: false,
       allowPourAdvancedOptions: false,
       allowFreeCopperLayers: false,
       availableLayers: ['F.Cu', 'B.Cu', 'F.SilkS'],
@@ -83,6 +86,7 @@ export function getShieldSkillCapabilities(preset: SkillLevelPreset): ShieldSkil
       allowAltGrid: true,
       allowCncFabProfile: false,
       allowIpcOverlay: false,
+      allowSectionDetails: true,
       allowPourAdvancedOptions: false,
       allowFreeCopperLayers: false,
       availableLayers: ['F.Cu', 'B.Cu', 'F.SilkS', 'B.SilkS', 'Edge.Cuts'],
@@ -103,6 +107,7 @@ export function getShieldSkillCapabilities(preset: SkillLevelPreset): ShieldSkil
     allowAltGrid: true,
     allowCncFabProfile: true,
     allowIpcOverlay: true,
+    allowSectionDetails: true,
     allowPourAdvancedOptions: true,
     allowFreeCopperLayers: true,
     availableLayers: ['F.Cu', 'B.Cu', 'F.SilkS', 'B.SilkS', 'Edge.Cuts'],

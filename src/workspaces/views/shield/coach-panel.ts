@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Didactic Pre-Flight Coach, Copper Pour Controls & Single-Net A* Assist Inspector Panel
 import { escapeHtml } from '../../../core/html';
+import type { ShieldDiagnosticIssue } from '../../../core/shield';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 
@@ -58,6 +59,10 @@ export function renderAStarBannerHtml(store: ShieldSessionStore, t: WorkspaceCon
     </div>`;
 }
 
+/** Findings about heights and covered joints are easier to understand from the side (#163). */
+const isSeenInSection = (iss: ShieldDiagnosticIssue): boolean =>
+  (iss.category === 'mechanics' || iss.code === 'DRC_COVERED_JOINT') && iss.xUm !== undefined && iss.yUm !== undefined;
+
 /** Cards at once: the most serious ones, the rest is only counted. */
 const MAX_COACH_CARDS = 12;
 
@@ -89,6 +94,7 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
               </div>
               <p class="shield-coach-exp">${escapeHtml(iss.explanation)}</p>
               ${fixBtn}
+              ${isSeenInSection(iss) ? `<button type="button" class="btn btn-xs shield-coach-fix" data-coach-section="${escapeHtml(iss.id)}">${escapeHtml(t('shield.showInSection'))}</button>` : ''}
             </div>`;
           })
           .join('');
@@ -106,4 +112,17 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
       ${issuesHtml}
       ${moreHtml}
     </div>`;
+}
+
+/** "Show in section" on a card of the coach (#163). The click goes on to the shell: on a phone it brings the board into view. */
+export function bindShowInSection(host: HTMLElement, store: ShieldSessionStore, onRefresh: () => void): void {
+  host.querySelectorAll<HTMLElement>('[data-coach-section]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const iss = store.preflight?.issues.find((i) => i.id === btn.dataset.coachSection);
+      if (iss?.xUm === undefined || iss.yUm === undefined) return;
+      store.focusedIssueId = iss.id;
+      store.showInSection({ xUm: iss.xUm, yUm: iss.yUm });
+      onRefresh();
+    });
+  });
 }

@@ -221,7 +221,9 @@ export function findShieldSlabCollisions(
       bodyAId: shieldLayer.id,
       bodyBId: bb.id,
       overlapVolumeUm3: Math.round(hitArea * oz),
-      message: `Shield PCB collides mechanically with base-board ${bb.label} (add a cutout or shrink the outline)`
+      message: `Shield PCB collides mechanically with base-board ${bb.label} (add a cutout or shrink the outline)`,
+      xUm: Math.round((a.minX + a.maxX) / 2),
+      yUm: Math.round((a.minY + a.maxY) / 2)
     });
   }
   return out;

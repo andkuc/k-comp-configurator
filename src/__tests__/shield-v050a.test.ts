@@ -264,7 +264,7 @@ describe('Lazy Shield PCB Workspace UI (v0.5.0-a)', () => {
     await activateWorkspace('shield');
     const html = document.getElementById('workspaceStage')!.innerHTML;
     expect(html).toContain('Compact Header Shield');
-    expect(html).toContain('2.5D Stack-Up');
+    expect(html).toContain('data-view-mode="section"');
     expect(html).toContain('shield-canvas');
     expect(html).toContain('135.0 × 100.0 mm');
 

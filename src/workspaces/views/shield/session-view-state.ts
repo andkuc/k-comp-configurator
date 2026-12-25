@@ -52,12 +52,12 @@ import {
   zoomViewportToRect,
   type ShieldViewport
 } from './session-viewport';
+import { aimSectionAt, createSectionState, type ShieldSectionState } from './section/state';
 import type { ShieldPhase, ShieldToolId } from './tool-registry';
 
 export type { ActiveRouteDraft, AStarPreviewState, ShieldPhase, ShieldRipupMode, ShieldToolId, ShieldViewport };
-export type ShieldViewMode = '2d' | '3d' | 'stackup';
+export type ShieldViewMode = '2d' | '3d' | 'section';
 export type ShieldCanvasStyle = 'cad' | 'preview';
-export type StackupAxis = 'front' | 'side';
 /** What the 3D view shows (#141). */
 export type Shield3DBoards = 'both' | 'shield' | 'board';
 export type ShieldToolMode = ShieldToolId;
@@ -119,7 +119,8 @@ export class ShieldSessionViewState {
   explodeFactor = 0;
   boards3d: Shield3DBoards = 'both';
   canvasStyle: ShieldCanvasStyle = 'cad';
-  stackupAxis: StackupAxis = 'front';
+  /** Where the section view cuts (#163). */
+  section: ShieldSectionState = createSectionState();
   showXRay = true;
   showKeepOuts = true;
   showCourtyards = true;
@@ -146,6 +147,12 @@ export class ShieldSessionViewState {
   setLayerVisible(layer: ShieldLayerId, visible: boolean): void { this.layerVisibility = { ...this.layerVisibility, [layer]: visible }; }
   applyLayerPreset(preset: ShieldLayerPresetId): void { this.layerVisibility = applyLayerVisibilityPreset(preset); }
   togglePopover(which: Exclude<ShieldPopoverId, 'none'>): void { this.openPopover = this.openPopover === which ? 'none' : which; }
+
+  /** Opens the section view with the cut exactly through a place. */
+  showInSection(place: PointUm): void {
+    this.viewMode = 'section';
+    aimSectionAt(this.section, place);
+  }
 
   setPhase(next: ShieldPhase): void {
     this.phase = next;

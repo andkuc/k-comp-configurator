@@ -110,7 +110,7 @@ export function bindShieldHudEvents(slot: HTMLElement, h: ShieldChromeHost): voi
   slot.querySelectorAll<HTMLElement>('[data-view-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.viewMode as ShieldViewMode | undefined;
-      store.viewMode = next === '3d' || next === 'stackup' ? next : '2d';
+      store.viewMode = next === '3d' || next === 'section' ? next : '2d';
       h.refreshChrome();
       h.drawCanvas();
     });
@@ -121,11 +121,6 @@ export function bindShieldHudEvents(slot: HTMLElement, h: ShieldChromeHost): voi
       h.refreshChrome();
       h.drawCanvas();
     });
-  });
-  slot.querySelector<HTMLElement>('[data-stackup-axis]')?.addEventListener('click', () => {
-    store.stackupAxis = store.stackupAxis === 'front' ? 'side' : 'front';
-    h.refreshChrome();
-    h.drawCanvas();
   });
   slot.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
     btn.addEventListener('click', () => {

@@ -12,6 +12,7 @@ import {
   type IntUm,
   type MechanicalAssemblyIR,
   type PlacedShieldPart,
+  type PointUm,
   type ShieldDocument,
   type WorldEnclosureFeature
 } from '../../types';
@@ -42,6 +43,21 @@ function overlapVolumeUm3(a: Aabb3dUm, b: Aabb3dUm): number {
   const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
   if (ox <= 100 || oy <= 100 || oz <= 100) return 0; // 0.1 mm tolerance
   return ox * oy * oz;
+}
+
+/** Middle of the largest overlap of two bodies, for the views that show it. */
+function overlapPlaceUm(a: AssemblySolidBody, b: AssemblySolidBody): PointUm {
+  let best = { a: a.aabbUm, b: b.aabbUm, volume: 0 };
+  for (const p of a.primitives.map(primitiveAabbUm)) {
+    for (const q of b.primitives.map(primitiveAabbUm)) {
+      const volume = overlapVolumeUm3(p, q);
+      if (volume > best.volume) best = { a: p, b: q, volume };
+    }
+  }
+  return {
+    xUm: Math.round((Math.max(best.a.minX, best.b.minX) + Math.min(best.a.maxX, best.b.maxX)) / 2),
+    yUm: Math.round((Math.max(best.a.minY, best.b.minY) + Math.min(best.a.maxY, best.b.maxY)) / 2)
+  };
 }
 
 function transformPartPrimitiveToWorld(
@@ -253,7 +269,9 @@ export function buildMechanicalAssemblyIR(
         bodyAId: part.id,
         bodyBId: 'base-board',
         overlapVolumeUm3: Math.round(diffMm * 1000),
-        message: `${part.refDes}: Standoff length ${part.standoff.lengthMm} mm differs from board stack height ${stackMm.toFixed(1)} mm`
+        message: `${part.refDes}: Standoff length ${part.standoff.lengthMm} mm differs from board stack height ${stackMm.toFixed(1)} mm`,
+        xUm: part.xUm,
+        yUm: part.yUm
       });
     }
   }
@@ -267,7 +285,8 @@ export function buildMechanicalAssemblyIR(
           bodyAId: sb.id,
           bodyBId: bb.id,
           overlapVolumeUm3: vol,
-          message: `${sb.label} collides mechanically with base-board ${bb.label}`
+          message: `${sb.label} collides mechanically with base-board ${bb.label}`,
+          ...overlapPlaceUm(sb, bb)
         });
       }
     }
@@ -307,7 +326,8 @@ export function buildMechanicalAssemblyIR(
           bodyAId: a.id,
           bodyBId: b.id,
           overlapVolumeUm3: vol,
-          message: `${a.label} overlaps 3D envelope of ${b.label}`
+          message: `${a.label} overlaps 3D envelope of ${b.label}`,
+          ...overlapPlaceUm(a, b)
         });
       }
     }

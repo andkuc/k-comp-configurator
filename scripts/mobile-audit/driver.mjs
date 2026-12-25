@@ -143,7 +143,7 @@ export async function runScenario(page, scenario, { screenshotDir = null, errors
   try {
     await activateWorkspace(page, view.workspace || 'hardware', layout);
     if (layout !== 'expanded' && view.mobileView) await click(page, `.mnav-btn[data-section="${view.mobileView}"]`);
-    if (view.open) await click(page, view.open);
+    for (const sel of [view.open ?? []].flat()) await click(page, sel);
     if (view.tap) await tap(page, view.tap, view.taps);
     if (view.ready) await waitFor(page, visibleExpr(view.ready), 20000, view.ready);
     await settle(page);

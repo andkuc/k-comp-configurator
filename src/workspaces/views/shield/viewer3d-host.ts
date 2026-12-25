@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Lazy 3D Viewer Lifecycle for the Shield Workspace (dynamic import keeps the 2D path at 0 KB). Without WebGL: 2.5D Stack-Up;
-// after a lost graphics context: back to 2D (#96)
+// Lazy 3D Viewer Lifecycle for the Shield Workspace (dynamic import keeps the 2D path at 0 KB). Without WebGL: the section view
+// (#163); after a lost graphics context: back to 2D (#96)
 import { appBus } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
@@ -13,7 +13,7 @@ export interface Shield3DHostCallbacks {
   readonly isLightTheme: () => boolean;
   /** Renders the "loading 3D" placeholder text (already localized, unescaped). */
   readonly renderLoadingHtml: (text: string) => string;
-  /** Called after leaving 3D: to the stack-up (WebGL missing or the chunk failed to load) or to 2D (context lost). */
+  /** Called after leaving 3D: to the section view (WebGL missing or the chunk failed to load) or to 2D (context lost). */
   readonly onFallback: () => void;
 }
 
@@ -28,8 +28,8 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
   let viewer3d: Shield3DViewerHandle | null = null;
   let loading3d = false;
 
-  const fallBackToStackup = (context: WorkspaceContext): void => {
-    store.viewMode = 'stackup';
+  const fallBackToSection = (context: WorkspaceContext): void => {
+    store.viewMode = 'section';
     store.statusMessage = context.t('shield.webglFallback');
     cb.onFallback();
   };
@@ -73,7 +73,7 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
           if (!slot || !ctx || store.viewMode !== '3d') return;
           const handle = mod.createShield3DViewer(slot, onContextLost);
           if (!handle) {
-            fallBackToStackup(ctx);
+            fallBackToSection(ctx);
             return;
           }
           viewer3d = handle;
@@ -85,7 +85,7 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
         .catch(() => {
           loading3d = false;
           const ctx = cb.getContext();
-          if (ctx) fallBackToStackup(ctx);
+          if (ctx) fallBackToSection(ctx);
         });
     },
     dispose,

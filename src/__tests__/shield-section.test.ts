@@ -150,7 +150,7 @@ describe('#161 the joint that cannot be soldered', () => {
   it('a via of a milled board holds a wire, a plated one is hollow', () => {
     const [via] = milled.doc.vias;
     const kinds = (stack: TestStack) => stack.scene.solids.filter((o) => o.ownerId === via.id).map((o) => o.kind);
-    expect(kinds(milled)).toEqual(['copper', 'copper', 'lead', 'joint', 'joint']);
+    expect(kinds(milled)).toEqual(['copper', 'copper', 'joint', 'joint', 'lead']);
     expect(kinds(plated)).toEqual(['copper', 'copper', 'plating']);
   });
 });

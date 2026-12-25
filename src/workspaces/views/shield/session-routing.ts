@@ -79,7 +79,7 @@ export interface RouteSessionHost {
   viaDrillUm: IntUm | null;
   viaDiameterUm: IntUm | null;
   toolMode: ShieldToolId;
-  viewMode: '2d' | '3d' | 'stackup';
+  viewMode: '2d' | '3d' | 'section';
   routeDraft: ActiveRouteDraft | null;
   astarPreview: AStarPreviewState | null;
   statusMessage: string | null;
@@ -363,7 +363,5 @@ export function applyCoachQuickFixAction(host: RouteSessionHost, fix: ShieldCoac
     connectAirwire(host, fix.airwireId, fix.label);
   } else if (fix.kind === 'swap-trace-layers') {
     host.execute({ ...cmdFlipGroup({ partIds: [], traceIds: fix.traceIds, viaIds: [] }), label: fix.label });
-  } else if (fix.kind === 'switch-view-stackup') {
-    host.viewMode = 'stackup';
   }
 }

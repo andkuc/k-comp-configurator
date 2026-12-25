@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2025-2026 Andreas Kucher */
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* =========================================================================
-   SHIELD PCB WORKSPACE — 2-LAYER PLUG-IN EDITOR & 2.5D STACK-UP (v0.5.0-a)
+   SHIELD PCB WORKSPACE — 2-LAYER PLUG-IN EDITOR (v0.5.0-a)
    ========================================================================= */
 .shield-loading-msg {
   padding: 24px;
@@ -1818,9 +1818,9 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
   .shield-canvas-wrap .shield-hud-layer {
     bottom: 0;
   }
-  /* The view sheet has these switches; 3D is a section of the nav */
+  /* The view sheet has these switches; 3D is a section of the nav, and the section view has its own way back */
   .shield-canvas-wrap[data-shield-view="2d"] .shield-canvas-hud,
-  .shield-canvas-hud [data-view-mode]:not([data-view-mode="2d"]),
+  .shield-canvas-wrap[data-shield-view="section"] .shield-canvas-hud,
   .shield-canvas-wrap[data-shield-view="3d"] .shield-canvas-hud [data-view-mode],
   .shield-canvas-wrap[data-shield-view="3d"] .shield-canvas-hud [data-view-mode] + .shield-hud-sep {
     display: none;

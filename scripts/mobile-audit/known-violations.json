@@ -23,22 +23,6 @@
     },
     {
       "kind": "overlap",
-      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(1) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > input.shield-cli-input",
-      "scenarios": [
-        "1440x900/shield",
-        "1440x900/shield.light"
-      ]
-    },
-    {
-      "kind": "overlap",
-      "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(2) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > input.shield-cli-input",
-      "scenarios": [
-        "1440x900/shield",
-        "1440x900/shield.light"
-      ]
-    },
-    {
-      "kind": "overlap",
       "sel": "div.shield-canvas-wrap:nth-of-type(2) > div.shield-hud-layer:nth-of-type(1) > div.shield-canvas-hud:nth-of-type(3) > button.shield-hud-btn:nth-of-type(7) <> div:nth-of-type(4) > div.shield-cli-bar > div.shield-cli-row > button.btn.btn-xs:nth-of-type(1)",
       "scenarios": [
         "1440x900/shield",

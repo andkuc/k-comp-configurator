@@ -139,7 +139,7 @@ describe('#157 what hangs below the Shield', () => {
 });
 
 describe('#157 where the finding is shown', () => {
-  it('the coach leads to the place, without an entry for the stack-up view that draws no leads', () => {
+  it('the coach leads to the place, without a correction by one click', () => {
     const mechanics = (xUm: number) => runShieldPreflightCheck(withR1(xUm, C11.yUm), KCOMP).issues.filter((i) => i.category === 'mechanics');
     const [first] = mechanics(C11.xUm);
     expect(first).toMatchObject({
@@ -153,6 +153,24 @@ describe('#157 where the finding is shown', () => {
     expect(mechanics(23_600)).toEqual([
       expect.objectContaining({ code: 'MECH_LEAD_CLEARANCE', severity: 'warning', title: 'Little air below the Shield', xUm: 23_600 })
     ]);
+  });
+
+  it('every finding about bodies names a place inside both of them, so the section view can cut there (#163)', () => {
+    const doc = withPart('Relay_SPDT_SRD05V', 45_000, 35_000, { id: 'k1', refDes: 'K1', side: 'bottom' });
+    const ir = buildMechanicalAssemblyIR(KCOMP, doc);
+    const overlaps = ir.collisions.filter((c) => c.gapUm === undefined);
+    expect(overlaps.length).toBeGreaterThan(0);
+    for (const c of overlaps) {
+      for (const id of [c.bodyAId, c.bodyBId]) {
+        const { minX, minY, maxX, maxY } = ir.bodies.find((b) => b.id === id)!.aabbUm;
+        expect([c.xUm! >= minX && c.xUm! <= maxX, c.yUm! >= minY && c.yUm! <= maxY], `${c.message}: ${id}`).toEqual([true, true]);
+      }
+    }
+    // The coach passes the place on, also for a standoff of the wrong length, which has no overlap
+    const standoff = createPlacedPart(doc, 'Standoff_Hex_FF_M3_L20mm', 60_000, 20_000, { side: 'bottom' })!;
+    const issues = runShieldPreflightCheck({ ...doc, parts: [...doc.parts, standoff] }, KCOMP).issues.filter((i) => i.category === 'mechanics');
+    expect(issues.some((i) => i.xUm === 60_000 && i.yUm === 20_000)).toBe(true);
+    expect(issues.filter((i) => i.xUm === undefined || i.yUm === undefined)).toEqual([]);
   });
 
   it('only real overlaps are marked as colliding, a near miss is amber in the panel', () => {

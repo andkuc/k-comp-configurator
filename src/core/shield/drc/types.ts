@@ -44,10 +44,6 @@ export type ShieldCoachQuickFix =
       readonly kind: 'swap-trace-layers';
       readonly traceIds: ReadonlyArray<string>;
       readonly label: string;
-    }
-  | {
-      readonly kind: 'switch-view-stackup';
-      readonly label: string;
     };
 
 export interface ShieldDiagnosticIssue {

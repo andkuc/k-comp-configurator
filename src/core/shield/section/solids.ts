@@ -373,6 +373,8 @@ export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene
     ...doc.vias.map((v) => ({ xUm: v.xUm, yUm: v.yUm, radiusUm: v.drillUm / 2 }))
   ];
   const solids: ShieldSolid[] = [];
+  /** Leads and pins go through boards, plastic and solder, so they come after all of them. */
+  const inner: ShieldSolid[] = [];
   const build: Build = {
     doc,
     pours,
@@ -381,14 +383,15 @@ export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene
     unplated: isUnplatedBoard(doc.rules),
     drills,
     add(info, extent, shape) {
-      const solid: ShieldSolid = { id: solids.length, ...extent, ...shape, ...info };
-      if (!extent.holes) solids.push(solid);
+      const list = info.kind === 'lead' || info.kind === 'contact' ? inner : solids;
+      const solid: ShieldSolid = { id: 0, ...extent, ...shape, ...info };
+      if (!extent.holes) list.push(solid);
       else {
         // Only the holes that touch the solid, most copper has none
         const o = solidBoundsUm(solid);
         const near = (h: RoundHoleUm): boolean =>
           h.xUm + h.radiusUm > o.minX && h.xUm - h.radiusUm < o.maxX && h.yUm + h.radiusUm > o.minY && h.yUm - h.radiusUm < o.maxY;
-        solids.push({ ...solid, holes: extent.holes.filter(near) });
+        list.push({ ...solid, holes: extent.holes.filter(near) });
       }
     }
   };
@@ -415,7 +418,7 @@ export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene
   }
   const outline = shield.outlinePolygon;
   return {
-    solids,
+    solids: [...solids, ...inner].map((o, id) => ({ ...o, id })),
     upperBoard: shield.zBottomUm > base.zBottomUm ? 'shield' : 'base',
     upperBottomUm: Math.max(shield.zBottomUm, base.zBottomUm),
     shieldBoundsUm: solidBoundsUm({ id: 0, z0Um: 0, z1Um: 0, shape: 'plate', rings: [outline] })
