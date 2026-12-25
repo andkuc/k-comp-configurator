@@ -19,8 +19,8 @@
     {
       "group": "tiny",
       "core": "tinyarcbuddy:avr",
-      "version": "1.0.3",
-      "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.3/package_tinyarcbuddy_index.json"
+      "version": "1.0.4",
+      "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.4/package_tinyarcbuddy_index.json"
     }
   ],
   "boards": {

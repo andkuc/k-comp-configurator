@@ -400,8 +400,8 @@
   },
   "compile": {
     "core": "tinyarcbuddy:avr",
-    "coreVersion": "1.0.3",
-    "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.3/package_tinyarcbuddy_index.json",
+    "coreVersion": "1.0.4",
+    "packageIndexUrl": "https://github.com/andkuc/TinyArcBuddy/releases/download/v1.0.4/package_tinyarcbuddy_index.json",
     "toolchainGroup": "tiny",
     "fqbn": "tinyarcbuddy:avr:tinyarcbuddy",
     "artifactFormat": "ihex",
