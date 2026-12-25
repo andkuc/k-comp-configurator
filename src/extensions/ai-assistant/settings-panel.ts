@@ -36,7 +36,7 @@ function renderProbeHtml(profileId: string): string {
   const errMsg = r.authError ? t('ai.errAuth') : (r.error || t('ai.errNetwork'));
   return `
     <div class="settings-srv-probe is-err" role="status">
-      <strong>● ${escapeHtml(t('ai.offline'))}</strong>
+      <strong>○ ${escapeHtml(t('ai.offline'))}</strong>
       <span>${escapeHtml(errMsg)}</span>
     </div>`;
 }
@@ -47,12 +47,12 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
 
   const pendingHtml = pending
     ? `
-      <div class="settings-url-banner" role="alert">
-        <div class="settings-url-banner-txt">
+      <div class="settings-srv-pending" role="alert">
+        <div class="settings-srv-pending-txt">
           <strong>${escapeHtml(t('ai.urlPendingTitle'))}</strong>
-          <code>${escapeHtml(pending.baseUrl)}${pending.model ? ` · ${escapeHtml(pending.model)}` : ''}</code>
+          <code class="ai-srv-link">${escapeHtml(pending.baseUrl)}${pending.model ? ` · ${escapeHtml(pending.model)}` : ''}</code>
         </div>
-        <div class="settings-url-banner-actions">
+        <div class="settings-srv-pending-actions">
           <button type="button" id="btnAiConfirmUrl" class="btn btn-primary btn-sm">${escapeHtml(t('ai.urlAccept'))}</button>
           <button type="button" id="btnAiDismissUrl" class="btn btn-ghost btn-sm">${escapeHtml(t('ai.urlDismiss'))}</button>
         </div>
@@ -65,22 +65,24 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
           const active = snap.activeProfileId === p.id;
           return `
             <div class="settings-srv-row ${active ? 'is-active' : ''}">
-              <label class="settings-srv-radio">
-                <input type="radio" name="aiServerActive" value="${escapeHtml(p.id)}" data-ai-select="${escapeHtml(p.id)}" ${active ? 'checked' : ''} />
-                <span class="settings-srv-meta">
-                  <span class="settings-srv-name">${escapeHtml(p.label)} ${p.model ? `<span class="settings-feat-tag">${escapeHtml(p.model)}</span>` : ''}</span>
-                  <span class="settings-srv-url">${escapeHtml(p.baseUrl)}</span>
-                </span>
-              </label>
-              <div class="settings-srv-actions">
-                <button type="button" class="btn btn-ghost btn-xs" data-ai-test="${escapeHtml(p.id)}">${escapeHtml(t('ai.testBtn'))}</button>
-                <button type="button" class="btn btn-ghost btn-xs" data-ai-remove="${escapeHtml(p.id)}" title="${escapeHtml(t('ai.removeBtn'))}">✕</button>
+              <div class="settings-srv-main">
+                <label class="settings-srv-pick">
+                  <input type="radio" name="aiServerActive" value="${escapeHtml(p.id)}" data-ai-select="${escapeHtml(p.id)}" ${active ? 'checked' : ''} />
+                  <span class="settings-srv-meta">
+                    <span class="settings-srv-name ai-srv-name">${escapeHtml(p.label)} ${p.model ? `<span class="ai-pill" title="${escapeHtml(p.model)}">${escapeHtml(p.model)}</span>` : ''}</span>
+                    <code class="settings-srv-url">${escapeHtml(p.baseUrl)}</code>
+                  </span>
+                </label>
+                <div class="settings-srv-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" data-ai-test="${escapeHtml(p.id)}">${escapeHtml(t('ai.testBtn'))}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-ai-remove="${escapeHtml(p.id)}" title="${escapeHtml(t('ai.removeBtn'))}">✕</button>
+                </div>
               </div>
               ${renderProbeHtml(p.id)}
             </div>`;
         })
         .join('')
-    : `<div class="ai-settings-empty">${escapeHtml(t('ai.noProfiles'))}</div>`;
+    : `<div class="settings-srv-row"><span class="settings-row-desc">${escapeHtml(t('ai.noProfiles'))}</span></div>`;
 
   const datalistHtml = discoveredModels.length
     ? `<datalist id="aiDiscoveredModels">${discoveredModels.map((m) => `<option value="${escapeHtml(m)}"></option>`).join('')}</datalist>`
@@ -90,19 +92,19 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
     ? (snap.rememberToken ? t('ai.tokenSavedLocal') : t('ai.tokenSavedSession'))
     : t('ai.tokenNotSet');
 
-  const errHtml = formError ? `<div class="settings-srv-err" role="alert">${escapeHtml(formError)}</div>` : '';
+  const errHtml = formError ? `<div class="settings-srv-form-err" role="alert">${escapeHtml(formError)}</div>` : '';
 
   slotContainer.innerHTML = `
-    <section class="settings-group settings-compiler-group ai-settings-group">
+    <section class="settings-group">
       <div class="ai-settings-head-row">
-        <div class="settings-group-title">${escapeHtml(t('ai.settingsTitle'))} <span class="settings-feat-tag is-beta">${escapeHtml(t('ai.optionalTag'))}</span></div>
+        <h3 class="settings-group-title">${escapeHtml(t('ai.settingsTitle'))} <span class="settings-tag is-beta">${escapeHtml(t('ai.optionalTag'))}</span></h3>
         <button type="button" id="btnAiEnableToggle" class="settings-switch ${snap.enabled ? 'is-on' : ''}" role="switch" aria-checked="${snap.enabled}">
           <span class="settings-switch-thumb"></span>
         </button>
       </div>
-      <p class="settings-compiler-desc">${escapeHtml(t('ai.settingsDesc'))}</p>
+      <p class="settings-compiler-sub">${escapeHtml(t('ai.settingsDesc'))}</p>
       ${pendingHtml}
-      <div class="settings-srv-list">${profilesHtml}</div>
+      <div class="settings-group-list">${profilesHtml}</div>
 
       <div class="ai-token-box">
         <div class="ai-token-head">
@@ -121,18 +123,16 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
       </div>
 
       <form id="aiAddProfileForm" class="settings-srv-form" autocomplete="off">
-        <div class="settings-srv-add-title">${escapeHtml(t('ai.addProfileTitle'))}</div>
+        <div class="settings-row-title">${escapeHtml(t('ai.addProfileTitle'))}</div>
         <div class="settings-srv-form-grid">
           <input id="aiProfLabel" type="text" class="settings-input" placeholder="${escapeHtml(t('ai.labelPlaceholder'))}" maxlength="48" />
           <input id="aiProfUrl" type="text" class="settings-input" placeholder="https://host/api or /ai-api/local-llm" required />
           <input id="aiProfModel" type="text" class="settings-input" list="aiDiscoveredModels" placeholder="${escapeHtml(t('ai.modelPlaceholder'))}" required />
+          <button type="submit" class="btn btn-primary btn-sm">+ ${escapeHtml(t('ai.addProfileBtn'))}</button>
         </div>
         ${datalistHtml}
         ${errHtml}
-        <div class="settings-srv-add-foot">
-          <span class="settings-srv-privacy">${escapeHtml(t('ai.privacyNote'))}</span>
-          <button type="submit" class="btn btn-primary btn-sm">+ ${escapeHtml(t('ai.addProfileBtn'))}</button>
-        </div>
+        <div class="settings-srv-privacy">${escapeHtml(t('ai.privacyNote'))}</div>
       </form>
     </section>`;
 

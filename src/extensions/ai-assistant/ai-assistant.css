@@ -34,10 +34,14 @@
   gap: 8px;
 }
 
-.ai-settings-empty {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 6px 2px;
+/* #154: the rest of this panel has the classes of the compile servers (10-settings.css); these two are for phones */
+.ai-srv-name {
+  flex-wrap: wrap; /* the model goes below the name */
+  row-gap: 2px;
+}
+
+.ai-srv-link {
+  overflow-wrap: anywhere; /* a long URL breaks and does not widen the dialog */
 }
 
 .ai-token-box {

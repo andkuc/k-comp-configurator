@@ -38,7 +38,7 @@ export function renderAssistantMarkdown(rawMarkdown: string, copyLabel = 'Copy')
     const encoded = encodeURIComponent(body.replace(/\n$/, ''));
     fencedBlocks.push(
       `<div class="ai-code-wrap">` +
-        `<div class="ai-code-head"><span class="ai-code-lang">${cleanLang}</span>` +
+        `<div class="ai-code-head"><span>${cleanLang}</span>` +
         `<button type="button" class="ai-code-copy" data-ai-copy="${encoded}">${escapeHtmlSafe(copyLabel)}</button></div>` +
         `<pre class="ai-code-pre"><code>${cleanCode}</code></pre>` +
       `</div>`

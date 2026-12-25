@@ -96,9 +96,9 @@ export function createAiDrawer(): AiDrawerController {
             : `<p class="ai-md-p">${escapeHtml(m.content).replace(/\n/g, '<br>')}</p>`;
         const meta = m.contextTokens ? `<span class="ai-msg-meta">~${m.contextTokens} tok</span>` : '';
         return `
-          <article class="ai-msg is-${m.role} ${m.streaming ? 'is-streaming' : ''}">
+          <article class="ai-msg is-${m.role}">
             <div class="ai-msg-role">${escapeHtml(m.role === 'user' ? t('ai.roleUser') : m.role === 'error' ? t('ai.roleError') : t('ai.roleAssistant'))}${meta}</div>
-            <div class="ai-msg-body">${bodyHtml}</div>
+            <div>${bodyHtml}</div>
           </article>`;
       })
       .join('');
