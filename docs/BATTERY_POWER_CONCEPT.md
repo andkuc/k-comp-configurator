@@ -91,7 +91,7 @@ The jack needs 5 V + 2 V (regulator) + 0.8 V (D2) = **7.8 V**. The 2 V are the d
 
 | Pack (alkaline) | Nominal / fresh | K-Comp V2 through the jack | Good for |
 | :--- | :--- | :--- | :--- |
-| 3 AA | 4.5 / 4.8 V | no | ESP32-S3 at its 5 V pin (§3.1), clean for a bit less than half of the capacity |
+| 3 AA | 4.5 / 4.8 V | no | ESP32-S3 at its 5 V pin for short demonstrations (§3.1), behind the diode clean for about a fifth of the capacity |
 | 4 AA | 6.0 / 6.4 V | **no:** about 3.6 V arrive at best | servos and motors as a second supply. **Never on the 5 V pin:** 6.4 V is above the 6.0 V limit of the ATmega328P |
 | 5 AA | 7.5 / 8.0 V | **no:** below 7.8 V almost at once | motors |
 | 6 AA | 9.0 / 9.6 V | yes, clean down to 1.30 V per cell, about a third of the run time at 100 mA | short demonstrations |
@@ -114,8 +114,8 @@ The board has no jack. An external supply goes to the 5 V pin, never together wi
 | Highest voltage, nothing else on the pin | 20 V, long before that the regulator gets too hot | data sheet |
 | Highest voltage with modules on the 5 V pin | 5.5 V | the usual limit of 5 V modules |
 
-- **3 AA alkaline** or **4 AA NiMH**, each with a 1N5819, are the right packs. 4 AA alkaline are too strong as soon as a 5 V module is connected.
-- Copies of the board often have another regulator (AMS1117, dropout above 1 V). For those the numbers do not hold.
+- **4 AA NiMH** with a 1N5819 are the right pack. **3 AA alkaline** work too, but only for about a fifth of their capacity on the safe side (80 mA), so the app warns (`SUP-02`). 4 AA alkaline are too strong as soon as a 5 V module is connected.
+- Copies of the board often have another regulator (AMS1117, dropout above 1 V). For those the numbers do not hold: 3 AA are too weak, 4 AA NiMH borderline (`#164`).
 
 ### 3.2 Tiny Arc Buddy
 
@@ -380,7 +380,7 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 1. Current from the battery with S4 in position "USB" (expected about 5 mA).
 2. Voltage at the jack at which +5 V starts to sink, at 50 and 200 mA.
 3. The holders used in class: length, width, height, holes.
-4. Which regulator the ESP32-S3 boards used in class have (§3.1).
+4. Which regulator the ESP32-S3 boards used in class have (§3.1, ticket `#164`).
 
 ## 11. Sources
 

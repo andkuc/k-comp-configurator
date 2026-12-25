@@ -140,6 +140,17 @@ describe('the other inputs', () => {
     expect([shared.pinLimitV, idsOf(shared)]).toEqual([5.5, ['SUP-03', 'SUP-04']]);
   });
 
+  it('ESP32-S3 behind a diode: 4 AA NiMH are right, 3 AA alkaline are clean for about a fifth only', () => {
+    const behindDiode = (choice: string, params?: Params): SupplyReport => {
+      const { doc, id } = withSource(choice, { board: ESP32, plus: '5V_L', minus: 'GND_L1', params });
+      return statusOf(insertSupplyDiode(doc, id), 80).report!;
+    };
+    expect(behindDiode('battery:4xAA', { chemistry: 'nimh' }).findings).toEqual([]);
+    const alkaline = behindDiode('battery:3xAA');
+    expect(idsOf(alkaline)).toEqual(['SUP-02']);
+    expect(alkaline.cleanShare).toBeCloseTo(0.18, 2);
+  });
+
   it('Tiny Arc Buddy: 3 AA behind a diode fit its VCC pin, 2 are too weak, 4 too strong, and S4 has to be off', () => {
     const behindDiode = (choice: string, params?: Params): SupplyReport => {
       const { doc, id } = withSource(choice, { board: BUDDY, plus: 'VCC', minus: 'GND', params });
