@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free DC Operating-Point & Logic Solver for Virtual Multimeter (Seam 1 Stage 1, < 250 LOC)
 import type { BoardProfile, ShieldDocument } from '../../types';
+import { resolveBoardNet } from '../board-nets';
 import { getFootprintDef } from './footprints';
 
 export interface DcStimulus {
@@ -106,7 +107,7 @@ export function solveShieldDcOperatingPoint(
     } else if (pat.patternId === 'status-led' || pat.patternId === 'nmos-lowside') {
       const pinId = pat.boundBoardPins.ctrl;
       if (pinId) {
-        const nid = `NET_${pinId}`;
+        const nid = resolveBoardNet(board, pinId).id;
         const rawOut = pinOutputs[pinId] ?? true;
         const duty = typeof rawOut === 'number' ? Math.max(0, Math.min(1, rawOut)) : (rawOut ? 1 : 0);
         fixedVoltages.set(nid, Number((duty * vLogic).toFixed(3)));
@@ -142,7 +143,7 @@ export function solveShieldDcOperatingPoint(
   }
   for (const [pinId, raw] of Object.entries(pinOutputs)) {
     const duty = typeof raw === 'number' ? Math.max(0, Math.min(1, raw)) : (raw ? 1 : 0);
-    fixedVoltages.set(`NET_${pinId}`, Number((duty * vLogic).toFixed(3)));
+    fixedVoltages.set(resolveBoardNet(board, pinId).id, Number((duty * vLogic).toFixed(3)));
   }
   for (const part of doc.parts) {
     const fp = getFootprintDef(part.footprintId);

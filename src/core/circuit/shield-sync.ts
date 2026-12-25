@@ -15,6 +15,7 @@ import {
   type ShieldModuleMountMode,
   type ShieldNetDef
 } from '../../types';
+import { resolveBoardNet } from '../board-nets';
 import {
   allocateNextRefDes,
   buildCableBreakoutFootprint,
@@ -54,18 +55,6 @@ export interface ShieldSyncSummary {
 export interface ShieldSyncResult {
   readonly doc: ShieldDocument;
   readonly summary: ShieldSyncSummary;
-}
-
-
-function resolveBoardPinNetId(bpId: string, board: BoardProfile): string {
-  const caps = board.pins[bpId]?.caps || [];
-  if (caps.includes('5V')) return 'NET_5V';
-  if (caps.includes('3V3')) return 'NET_3V3';
-  if (caps.includes('GND')) return 'NET_GND';
-  if (caps.includes('I2C_SDA')) return 'NET_I2C_SDA';
-  if (caps.includes('I2C_SCL')) return 'NET_I2C_SCL';
-  if (caps.includes('RESET')) return 'NET_RESET';
-  return `NET_${bpId}`;
 }
 
 function ensureSyncedModuleFootprint(
@@ -243,13 +232,13 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       for (const p of orderedPins) {
         const bpId = inst.pinMap[p.id];
         if (bpId && validPadIds.has(p.id)) {
-          padNets[p.id] = resolveBoardPinNetId(bpId, board);
+          padNets[p.id] = resolveBoardNet(board, bpId).id;
         }
       }
     } else {
       orderedPins.forEach((p, idx) => {
         const bpId = inst.pinMap[p.id];
-        if (bpId) padNets[String(idx + 1)] = resolveBoardPinNetId(bpId, board);
+        if (bpId) padNets[String(idx + 1)] = resolveBoardNet(board, bpId).id;
       });
     }
 

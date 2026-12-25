@@ -14,6 +14,7 @@ import {
   type PlacedShieldPart,
   type ShieldDocument
 } from '../../types';
+import { resolveBoardNet } from '../board-nets';
 import { cmdAddPatternBundle, cmdPlacePart, type ShieldCommand } from './commands';
 import { buildParametricHeaderFootprint, getCachedFootprintDef, getFootprintDef, registerDynamicFootprint } from './footprints';
 import { allocateNextRefDes, mmToUm, snapUm } from './model';
@@ -27,17 +28,6 @@ export interface GraduatableModuleItem {
   readonly defaultMode: ModuleShieldBridgeMode;
   readonly availableModes: ReadonlyArray<ModuleShieldBridgeMode>;
   readonly wiredPinCount: number;
-}
-
-function resolveBoardPinNetId(bpId: string, board: BoardProfile): string {
-  const caps = board.pins[bpId]?.caps || [];
-  if (caps.includes('5V')) return 'NET_5V';
-  if (caps.includes('3V3')) return 'NET_3V3';
-  if (caps.includes('GND')) return 'NET_GND';
-  if (caps.includes('I2C_SDA')) return 'NET_I2C_SDA';
-  if (caps.includes('I2C_SCL')) return 'NET_I2C_SCL';
-  if (caps.includes('RESET')) return 'NET_RESET';
-  return `NET_${bpId}`;
 }
 
 export function listGraduatableModules(
@@ -183,7 +173,7 @@ export function buildModuleGraduationCommand(
     const padId = def.shieldBridge?.padPinMap?.[p.id] && mode === 'socket-on-shield' && fp.pads.some((pd) => pd.id === def.shieldBridge?.padPinMap?.[p.id])
       ? def.shieldBridge.padPinMap[p.id]
       : String(idx + 1);
-    padNets[padId] = resolveBoardPinNetId(bpId, board);
+    padNets[padId] = resolveBoardNet(board, bpId).id;
   });
 
   const prefix = mode === 'socket-on-shield' ? 'M' : 'J';

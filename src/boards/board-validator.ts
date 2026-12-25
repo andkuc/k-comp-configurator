@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency Headless Runtime Validator for kcomp-board/1 Board Packages
 import { BOARD_SCHEMA_ID } from '../types';
+import { isNonEmptyString, isPosNum, isRecord } from './json-checks';
+import { validatePowerInputs } from './power-input-validator';
 
 export interface BoardValidationResult {
   readonly valid: boolean;
@@ -19,18 +21,6 @@ const VALID_ENCLOSURE_KINDS = new Set(['side-port', 'top-window', 'top-actuator'
 const VALID_ENCLOSURE_FACES = new Set(['top', 'bottom', 'north', 'south', 'east', 'west']);
 const VALID_ORIENTATIONS = new Set([0, 90, 180, 270]);
 const FORBIDDEN_UI_TERM_RE = /\bArduino\b/i;
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-function isNonEmptyString(v: unknown): v is string {
-  return typeof v === 'string' && v.trim().length > 0;
-}
-
-function isPosNum(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v) && v > 0;
-}
 
 function isNonNegInt(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -237,6 +227,8 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
     if (!isPosNum(raw.electrical.flashBytes)) errors.push('electrical.flashBytes: positive number required');
     if (!isPosNum(raw.electrical.usbMaxMa)) errors.push('electrical.usbMaxMa: positive number required');
   }
+
+  validatePowerInputs(raw.powerInputs, raw.pins, errors);
 
   if (!isRecord(raw.capabilities)) {
     errors.push('capabilities: required object');

@@ -164,6 +164,8 @@ const locale: LocaleDefinition = {
 
     'net.5v': '+5V-Stromschiene',
     'net.3v3': '+3,3V-Stromschiene',
+    'net.vin': 'VIN (externe Versorgung)',
+    'net.dcIn': 'DC-Buchse, Plus',
     'net.gnd': 'GND (Masse)',
     'net.sda': 'I²C-Bus SDA (A4)',
     'net.scl': 'I²C-Bus SCL (A5)',
@@ -188,6 +190,8 @@ const locale: LocaleDefinition = {
     'tip.pinReserved': '⛔ Reserviert: {reason}',
     'tip.pinWired': '🔌 Verbunden mit {comp} ({pin})',
     'tip.pinOnboard': '🔒 Belegt von Onboard {name}<br><span class="tip-warn">Extern nicht nutzbar ({hint})</span>',
+    'tip.supplyInput': '🔋 Eingang für die Versorgung: mindestens {min} V, damit {rail} stabil bleibt',
+    'tip.supplySwitch': 'Schalter {ref} auf {pos} stellen',
     'tip.hintDip': 'S1-{dip} oder ONBOARD-Button ausschalten',
     'tip.hintChip': 'ONBOARD-Button ausschalten',
     'tip.bbArea': '<strong>Rotes Prototyping-Steckfeld (Breadboard)</strong><br>Jeweils 4 vertikale Löcher einer Spalte sind intern verbunden (oben &amp; unten in der Mitte getrennt).',

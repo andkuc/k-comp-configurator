@@ -291,6 +291,26 @@ describe('#95 taps', () => {
     expect(banner()).toBe(false);
   });
 
+  it('a part is wired to the DC jack by taps', () => {
+    for (const [from, to, net] of [['1', 'DCJ_PLUS', 'NET_DC_IN'], ['2', 'DCJ_MINUS', 'NET_GND'], ['2', 'PWR_VIN', 'NET_VIN']] as const) {
+      tap(pinEl(partA, from));
+      tap(pinEl(partA, from));
+      tap(q(`.kcomp-pin-hit[data-pin="${to}"]`));
+      expect(part(partA).pinNets[from], to).toBe(net);
+    }
+  });
+
+  it.each([
+    ['DCJ_PLUS', /at least 7\.8 V.*S4.*EXT/],
+    ['EXT_VIN', /at least 7\.0 V.*S4.*EXT/],
+    ['PWR_VIN', /at least 7\.0 V.*S4.*EXT/],
+    ['DCJ_MINUS', /GND/],
+    ['PWR_5V', /available/i]
+  ])('a tap on the supply pin %s tells what it needs', (pin, text) => {
+    tap(q(`.kcomp-pin-hit[data-pin="${pin}"]`));
+    expect(info()).toMatch(text);
+  });
+
   it('board pin informs only, onboard zones switch on the second tap, DIP switches on the first', () => {
     const pin = q('.kcomp-pin-hit[data-pin="D8"]');
     tap(pin);

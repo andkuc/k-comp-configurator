@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Manhattan Orthogonal Wire Router, Global Net Highlighting, Tooltips, Draggable Segments & Rewire End-Handles
 import { getActiveBoard } from '../../boards';
+import { isSharedNetId, pickWireBoardPin, type SharedNetId } from '../../core/board-nets';
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import {
   attachManualWaypoints,
@@ -64,29 +65,19 @@ export interface CircuitWireRenderCallbacks {
 const NODE_COLORS = ['#0ea5e9', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
 const FINE_GRID = GRID_SNAP / 2;
 
-function netWireColor(netId: string, nodeIndex: number): string {
-  if (netId === 'NET_5V') return '#ef4444';
-  if (netId === 'NET_3V3') return '#f97316';
-  if (netId === 'NET_GND') return '#64748b';
-  if (netId === 'NET_I2C_SDA') return '#10b981';
-  if (netId === 'NET_I2C_SCL') return '#eab308';
-  return NODE_COLORS[nodeIndex % NODE_COLORS.length];
-}
+const SHARED_NET_COLORS: Readonly<Record<SharedNetId, string>> = {
+  NET_5V: '#ef4444',
+  NET_3V3: '#f97316',
+  NET_VIN: '#e11d48',
+  NET_DC_IN: '#e11d48',
+  NET_GND: '#64748b',
+  NET_I2C_SDA: '#10b981',
+  NET_I2C_SCL: '#eab308',
+  NET_RESET: '#a855f7'
+};
 
-function resolveBoardPinForNet(netId: string, doc: CircuitDocument): string | null {
-  const board = getActiveBoard();
-  const def = doc.nets.find((n) => n.id === netId);
-  if (def && def.boardPinIds.length > 0 && board.pins[def.boardPinIds[0]]) {
-    return def.boardPinIds[0];
-  }
-  const direct = netId.replace(/^NET_/, '');
-  if (board.pins[direct]) return direct;
-  if (netId === 'NET_5V') return Object.keys(board.pins).find((id) => board.pins[id].caps.includes('5V')) || null;
-  if (netId === 'NET_3V3') return Object.keys(board.pins).find((id) => board.pins[id].caps.includes('3V3')) || null;
-  if (netId === 'NET_GND') return Object.keys(board.pins).find((id) => board.pins[id].caps.includes('GND')) || null;
-  if (netId === 'NET_I2C_SDA') return board.defaultI2cPins?.sda || null;
-  if (netId === 'NET_I2C_SCL') return board.defaultI2cPins?.scl || null;
-  return null;
+function netWireColor(netId: string, nodeIndex: number): string {
+  return isSharedNetId(netId) ? SHARED_NET_COLORS[netId] : NODE_COLORS[nodeIndex % NODE_COLORS.length];
 }
 
 function midpointOfPolyline(pts: ReadonlyArray<Point2D>): Point2D {
@@ -333,18 +324,22 @@ export function renderCircuitWiresLayer(
   let colorIdx = 0;
   let trackIdx = 0;
   const board = getActiveBoard();
+  const wiredPins = new Map(doc.nets.map((n) => [n.id, n.boardPinIds]));
 
   for (const [netId, pins] of netPins.entries()) {
     const col = netWireColor(netId, colorIdx++);
     const netLabel = netLabels.get(netId) || netId.replace(/^NET_/, '');
-    const bpId = resolveBoardPinForNet(netId, doc);
-    const boardPin = bpId ? board.pins[bpId] : null;
-    const boardPt = boardPin ? boardToMaster(boardPin.x, boardPin.y) : null;
+    const boardPinOf = (ref: CircuitPinWorldRef): string | null =>
+      pickWireBoardPin(board, netId, wiredPins.get(netId) ?? [], Object.values(ref.part.pinNets));
 
-    if (bpId && boardPt) {
-      const approach = getBoardPinApproach(bpId);
-      const bLbl = boardPin?.label || bpId;
+    if (pins.some(boardPinOf)) {
       for (const ref of pins) {
+        const bpId = boardPinOf(ref);
+        if (!bpId) continue;
+        const boardPin = board.pins[bpId];
+        const boardPt = boardToMaster(boardPin.x, boardPin.y);
+        const approach = getBoardPinApproach(bpId);
+        const bLbl = boardPin.label || bpId;
         const wireId = `bwire::${ref.part.id}::${ref.pinId}`;
         renderSingleWire({
           wire: { kind: 'board', wireId, netId, netLabel, partId: ref.part.id, pinId: ref.pinId },

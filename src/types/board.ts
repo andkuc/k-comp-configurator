@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import type { CodeProfileId } from './codegen';
 import type { BoardMechanicalSpec } from './mechanical';
+import type { BoardPowerInput } from './power';
 
 export type {
   BoardConnectorKind,
@@ -411,6 +412,8 @@ export interface BoardProfile {
   viewBox: { width: number; height: number };
   canvasPlacement: BoardCanvasPlacement;
   electrical: BoardElectricalSpec;
+  /** Where an external supply can be connected, and what lies between that input and the rail it feeds. */
+  powerInputs?: BoardPowerInput[];
   capabilities: BoardCapabilitiesSpec;
   mcuResources?: BoardMcuResourcesSpec;
   powerPinPriority: BoardPowerPinPriority;

@@ -9,6 +9,7 @@ import type {
   ShieldDocument,
   ShieldNetDef
 } from '../../../types';
+import { resolveBoardNet } from '../../board-nets';
 import { allocateNextRefDes, snapUm } from '../model';
 import { calcAdcDivider, calcIpc2221MinWidthMm, calcLedSeriesResistor, formatOhm } from './e24';
 
@@ -162,7 +163,7 @@ export function instantiateCircuitPattern(input: InstantiatePatternInput): Insta
   const oy = snapUm(input.originYUm, 1270);
   const patId = `pat_${input.patternId}_${Date.now().toString(36)}_${Math.floor(Math.random() * 1000)}`;
   const powerNet = input.board.electrical.logicVoltage === 3.3 ? 'NET_3V3' : 'NET_5V';
-  const pinNet = input.boardPinId ? `NET_${input.boardPinId}` : '';
+  const pinNet = input.boardPinId ? resolveBoardNet(input.board, input.boardPinId).id : '';
 
   const parts: PlacedShieldPart[] = [];
   const newNets: ShieldNetDef[] = [];

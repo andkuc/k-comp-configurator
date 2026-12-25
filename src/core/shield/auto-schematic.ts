@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Single-Graph Auto-Schematic Generator (0% Sync-Drift, Inkscape-Safe SVG, Live DC Multimeter Overlays)
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../../types';
+import { isSupplyNetId } from '../board-nets';
 import type { DcSimulationReport } from './dc-solver';
 import { getFootprintDef } from './footprints';
 
@@ -69,7 +70,7 @@ function esc(raw: string): string {
 
 function netColor(netId: string, pal: SchematicPalette): string {
   if (netId === 'NET_GND') return pal.gnd;
-  if (netId === 'NET_5V' || netId === 'NET_3V3' || netId.includes('VLOAD') || netId.includes('VEXT')) return pal.power;
+  if (isSupplyNetId(netId) || netId.includes('VLOAD') || netId.includes('VEXT')) return pal.power;
   return pal.signal;
 }
 

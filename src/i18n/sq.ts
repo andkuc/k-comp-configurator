@@ -164,6 +164,8 @@ const locale: LocaleDefinition = {
 
     'net.5v': 'Linja e ushqimit +5V',
     'net.3v3': 'Linja e ushqimit +3.3V',
+    'net.vin': 'VIN (ushqim i jashtëm)',
+    'net.dcIn': 'Foleja DC, plus',
     'net.gnd': 'GND (Masë / Tokëzim)',
     'net.sda': 'Busi I²C SDA (A4)',
     'net.scl': 'Busi I²C SCL (A5)',
@@ -188,6 +190,8 @@ const locale: LocaleDefinition = {
     'tip.pinReserved': '⛔ I rezervuar: {reason}',
     'tip.pinWired': '🔌 I lidhur me {comp} ({pin})',
     'tip.pinOnboard': '🔒 Përdoret nga {name} në pllakë<br><span class="tip-warn">Nuk mund të përdoret jashtë ({hint})</span>',
+    'tip.supplyInput': '🔋 Hyrje ushqimi: të paktën {min} V, që {rail} të mbetet i qëndrueshëm',
+    'tip.supplySwitch': 'Vendose çelësin {ref} në {pos}',
     'tip.hintDip': 'fik S1-{dip} ose butonin NË PLLAKË për ta liruar',
     'tip.hintChip': 'fik butonin NË PLLAKË për ta liruar',
     'tip.bbArea': '<strong>Fusha e Kuqe Prototyping Area (Breadboard)</strong><br>4 vrimat vertikale në çdo kolonë janë të lidhura elektrikisht (gjysma e sipërme &amp; e poshtme ndahen në mes).',

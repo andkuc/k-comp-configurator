@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Frameless Inkscape-Safe Dynamic SVG Builders for All Standard Discrete Parts (5-Band Resistor, Parametric Headers/Terminals/DIP/Relays)
+import { isSupplyNetId } from '../../core/board-nets';
 import { computeResistorColorBands, resolvePartPins } from '../../core/circuit';
 import { rotatePoint, type RoutingEdge } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
@@ -436,7 +437,7 @@ export function renderFramelessCircuitPartSvg(
         ? '#f59e0b'
         : netId === 'NET_GND'
           ? '#64748b'
-          : netId === 'NET_5V' || netId === 'NET_3V3'
+          : isSupplyNetId(netId)
             ? '#ef4444'
             : netId
               ? '#22c55e'

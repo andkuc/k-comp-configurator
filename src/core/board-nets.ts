@@ -1,0 +1,113 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Single Source of Truth: which electrical net a board pin belongs to (always loaded, DOM-free)
+import type { BoardPowerInput, BoardProfile, ElectricalNetKind } from '../types';
+
+export interface BoardNet {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: ElectricalNetKind;
+  /** Known only for fixed rails; `VIN` and the DC jack carry whatever the source delivers. */
+  readonly nominalVoltageV?: number;
+}
+
+/**
+ * Nets that several pins share, by the capability in `board.json`; the first match counts.
+ * `DC_IN` / `DC_IN_GND` are the two contacts of a DC jack. They are capabilities of their own, so that no module is
+ * ever offered a pin of the jack: only a supply is plugged in there.
+ */
+const SHARED_NETS = [
+  { cap: '5V', net: { id: 'NET_5V', label: '+5V', kind: 'power', nominalVoltageV: 5 } },
+  { cap: '3V3', net: { id: 'NET_3V3', label: '+3.3V', kind: 'power', nominalVoltageV: 3.3 } },
+  { cap: 'VIN', net: { id: 'NET_VIN', label: 'VIN', kind: 'power' } },
+  { cap: 'DC_IN', net: { id: 'NET_DC_IN', label: 'DC IN', kind: 'power' } },
+  { cap: 'GND', net: { id: 'NET_GND', label: 'GND', kind: 'gnd', nominalVoltageV: 0 } },
+  { cap: 'DC_IN_GND', net: { id: 'NET_GND', label: 'GND', kind: 'gnd', nominalVoltageV: 0 } },
+  { cap: 'I2C_SDA', net: { id: 'NET_I2C_SDA', label: 'I2C_SDA', kind: 'i2c' } },
+  { cap: 'I2C_SCL', net: { id: 'NET_I2C_SCL', label: 'I2C_SCL', kind: 'i2c' } },
+  { cap: 'RESET', net: { id: 'NET_RESET', label: 'RESET', kind: 'reset' } }
+] as const satisfies ReadonlyArray<{ readonly cap: string; readonly net: BoardNet }>;
+
+export type SharedNetId = (typeof SHARED_NETS)[number]['net']['id'];
+
+function findSharedNet(board: BoardProfile, pinId: string): BoardNet | undefined {
+  const caps = board.pins[pinId]?.caps ?? [];
+  return SHARED_NETS.find((s) => caps.includes(s.cap))?.net;
+}
+
+/** Net of a pin that shares its net with no other pin; also the name older projects used for `VIN` pins. */
+function ownNetId(pinId: string): string {
+  return `NET_${pinId}`;
+}
+
+/** The net of a board pin. Every pin → net translation goes through here. */
+export function resolveBoardNet(board: BoardProfile, pinId: string): BoardNet {
+  return findSharedNet(board, pinId) ?? { id: ownNetId(pinId), label: board.pins[pinId]?.label || pinId, kind: 'signal' };
+}
+
+export function isSharedNetId(netId: string): netId is SharedNetId {
+  return SHARED_NETS.some((s) => s.net.id === netId);
+}
+
+/** True for the positive side of a supply: 5 V, 3.3 V, `VIN` and the DC jack. */
+export function isSupplyNetId(netId: string): boolean {
+  return SHARED_NETS.some((s) => s.net.id === netId && s.net.kind === 'power');
+}
+
+/** The shared nets a circuit part can be wired to, each with the first pin that carries it, in the order of the board. */
+export function listWirableSharedNets(board: BoardProfile): Array<{ readonly pinId: string; readonly net: BoardNet }> {
+  const out: Array<{ pinId: string; net: BoardNet }> = [];
+  for (const pinId of Object.keys(board.pins)) {
+    const net = findSharedNet(board, pinId);
+    if (net && net.kind !== 'reset' && !out.some((x) => x.net.id === net.id)) out.push({ pinId, net });
+  }
+  return out;
+}
+
+/** Old name → net of today, for pins that had a net of their own before they shared one. */
+export function boardNetAliases(board: BoardProfile): ReadonlyMap<string, BoardNet> {
+  const out = new Map<string, BoardNet>();
+  for (const pinId of Object.keys(board.pins)) {
+    const net = findSharedNet(board, pinId);
+    if (net && net.id !== ownNetId(pinId)) out.set(ownNetId(pinId), net);
+  }
+  return out;
+}
+
+/** The supply input a pin leads to, by its net: both `VIN` pins of a board belong to the same input. */
+export function findPowerInput(board: BoardProfile, pinId: string): BoardPowerInput | undefined {
+  const netId = resolveBoardNet(board, pinId).id;
+  return board.powerInputs?.find((i) => resolveBoardNet(board, i.plusPin).id === netId);
+}
+
+/**
+ * Board pin at which the wire of a circuit part ends. A net can have several pins the user has wired to (`boardPinIds`).
+ * The minus of a part whose plus is on a supply input stays at that input; all other wires end at a header pin.
+ */
+export function pickWireBoardPin(
+  board: BoardProfile,
+  netId: string,
+  boardPinIds: ReadonlyArray<string>,
+  partNetIds: ReadonlyArray<string>
+): string | null {
+  const wired = boardPinIds.filter((id) => board.pins[id]);
+  const input = board.powerInputs?.find(
+    (i) => wired.includes(i.minusPin) && partNetIds.includes(resolveBoardNet(board, i.plusPin).id)
+  );
+  if (input) return input.minusPin;
+  if (wired.length > 0) return wired.find((id) => !board.pins[id].caps.includes('DC_IN_GND')) ?? wired[0];
+  const i2c = [board.defaultI2cPins?.sda, board.defaultI2cPins?.scl];
+  const onNet = (id: string | undefined): id is string => Boolean(id && board.pins[id] && resolveBoardNet(board, id).id === netId);
+  return i2c.find(onNet) ?? Object.keys(board.pins).find(onNet) ?? null;
+}
+
+/** Lowest input voltage at which the rail behind the input still has its full voltage. */
+export function minInputVoltage(input: BoardPowerInput): number {
+  const rail: BoardNet | undefined = SHARED_NETS.find((s) => s.cap === input.feeds)?.net;
+  const needed = input.stages.reduceRight((v, stage) => {
+    if (stage.kind === 'diode') return v + stage.dropV;
+    if (stage.kind === 'linear-regulator') return stage.outV + stage.dropoutV;
+    return v;
+  }, rail?.nominalVoltageV ?? 0);
+  return Math.round(needed * 10) / 10;
+}

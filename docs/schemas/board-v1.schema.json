@@ -89,6 +89,11 @@
         "baseCurrentMa": { "type": "integer", "minimum": 0 }
       }
     },
+    "powerInputs": {
+      "type": "array",
+      "description": "Where an external supply can be connected, and what lies between that input and the rail it feeds.",
+      "items": { "$ref": "#/$defs/powerInput" }
+    },
     "capabilities": {
       "type": "object",
       "additionalProperties": false,
@@ -795,6 +800,55 @@
         "clearanceUm": { "type": "integer", "minimum": 0 },
         "label": { "type": "string" }
       }
+    },
+    "powerInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "plusPin", "minusPin", "connector", "stages", "feeds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "plusPin": { "type": "string", "minLength": 1 },
+        "minusPin": { "type": "string", "minLength": 1 },
+        "connector": { "enum": ["barrel-jack", "pin-header"] },
+        "stages": { "type": "array", "items": { "$ref": "#/$defs/powerStage" } },
+        "feeds": { "type": "string", "minLength": 1, "description": "Capability of the rail behind the last stage, e.g. 5V." }
+      }
+    },
+    "powerStage": {
+      "description": "One part between the input and the rail, in the order the current passes them.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "ref", "dropV"],
+          "properties": {
+            "kind": { "const": "diode" },
+            "ref": { "type": "string", "minLength": 1 },
+            "dropV": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "ref", "outV", "dropoutV"],
+          "properties": {
+            "kind": { "const": "linear-regulator" },
+            "ref": { "type": "string", "minLength": 1 },
+            "outV": { "type": "number", "exclusiveMinimum": 0 },
+            "dropoutV": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "ref", "position"],
+          "properties": {
+            "kind": { "const": "selector" },
+            "ref": { "type": "string", "minLength": 1 },
+            "position": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
     },
     "codeTemplate": {
       "type": "object",

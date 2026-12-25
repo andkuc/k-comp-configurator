@@ -17,6 +17,7 @@ import {
   type ShieldNetDef,
   type ShieldOutlinePreset
 } from '../../types';
+import { resolveBoardNet, type BoardNet } from '../board-nets';
 import { FAB_STANDARD_RULES } from './design-rules';
 import {
   ensureBaseHeaderFootprint,
@@ -41,16 +42,9 @@ export function boardSupportsShield(board: BoardProfile): boolean {
   return mech.headers.length > 0;
 }
 
-function classifyBoardPinNet(bpId: string, board: BoardProfile): { id: string; label: string; kind: ElectricalNetKind; voltageV?: number } {
-  const meta = board.pins[bpId];
-  const caps = meta?.caps || [];
-  if (caps.includes('5V')) return { id: 'NET_5V', label: '+5V', kind: 'power', voltageV: 5 };
-  if (caps.includes('3V3')) return { id: 'NET_3V3', label: '+3.3V', kind: 'power', voltageV: 3.3 };
-  if (caps.includes('GND')) return { id: 'NET_GND', label: 'GND', kind: 'gnd', voltageV: 0 };
-  if (caps.includes('I2C_SDA')) return { id: 'NET_I2C_SDA', label: 'I2C_SDA', kind: 'i2c', voltageV: board.electrical.logicVoltage };
-  if (caps.includes('I2C_SCL')) return { id: 'NET_I2C_SCL', label: 'I2C_SCL', kind: 'i2c', voltageV: board.electrical.logicVoltage };
-  if (caps.includes('RESET')) return { id: 'NET_RESET', label: 'RESET', kind: 'reset', voltageV: board.electrical.logicVoltage };
-  return { id: `NET_${bpId}`, label: meta?.label || bpId, kind: 'signal', voltageV: board.electrical.logicVoltage };
+/** On the Shield signals carry the logic voltage; `VIN` has no fixed voltage, it depends on the source. */
+function shieldNetVoltage(net: BoardNet, board: BoardProfile): number | undefined {
+  return net.nominalVoltageV ?? (net.kind === 'power' ? undefined : board.electrical.logicVoltage);
 }
 
 function resolveDefaultPreset(board: BoardProfile, presetId?: string): ShieldOutlinePreset {
@@ -108,11 +102,11 @@ function buildOutlineAndBoardParts(
     const padNets: Record<string, string> = {};
 
     hdr.pins.forEach((bpId, idx) => {
-      const cls = classifyBoardPinNet(bpId, board);
+      const cls = resolveBoardNet(board, bpId);
       padNets[String(idx + 1)] = cls.id;
       let entry = netMap.get(cls.id);
       if (!entry) {
-        entry = { id: cls.id, label: cls.label, kind: cls.kind, pins: new Set<string>(), voltageV: cls.voltageV };
+        entry = { id: cls.id, label: cls.label, kind: cls.kind, pins: new Set<string>(), voltageV: shieldNetVoltage(cls, board) };
         netMap.set(cls.id, entry);
       }
       entry.pins.add(bpId);

@@ -12,6 +12,7 @@ import {
   type ShieldSilkscreenOptions,
   type ShieldSummary
 } from '../types';
+import { migrateShieldNets } from './board-net-migration';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -90,7 +91,7 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
   const silkscreenOptions = sanitizeSilkscreenOptions(raw.silkscreenOptions);
   const outlineExtras = sanitizeOutlineExtras(raw.outline);
   const graphics = Array.isArray(raw.graphics) ? (raw.graphics as ShieldDocument['graphics']) : [];
-  return {
+  return migrateShieldNets({
     schema: SHIELD_SCHEMA_ID,
     boardId: raw.boardId,
     rules: raw.rules as unknown as ShieldDocument['rules'],
@@ -114,7 +115,7 @@ export function sanitizeShieldDocument(raw: unknown): ShieldDocument | null {
     zones: Array.isArray(raw.zones) ? (raw.zones as ShieldDocument['zones']) : [],
     graphics: withoutStaleFrozenGraphics(graphics, outlineExtras.mode),
     ...(silkscreenOptions ? { silkscreenOptions } : {})
-  };
+  });
 }
 
 /**

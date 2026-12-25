@@ -163,6 +163,8 @@ const locale: LocaleDefinition = {
 
     'net.5v': '+5V Power Rail',
     'net.3v3': '+3.3V Power Rail',
+    'net.vin': 'VIN (external supply)',
+    'net.dcIn': 'DC jack, plus',
     'net.gnd': 'GND (Ground)',
     'net.sda': 'I²C Bus SDA (A4)',
     'net.scl': 'I²C Bus SCL (A5)',
@@ -187,6 +189,8 @@ const locale: LocaleDefinition = {
     'tip.pinReserved': '⛔ Reserved: {reason}',
     'tip.pinWired': '🔌 Wired to {comp} ({pin})',
     'tip.pinOnboard': '🔒 Used by Onboard {name}<br><span class="tip-warn">Cannot be used externally ({hint})</span>',
+    'tip.supplyInput': '🔋 Supply input: at least {min} V, so that {rail} stays stable',
+    'tip.supplySwitch': 'Set switch {ref} to {pos}',
     'tip.hintDip': 'turn off S1-{dip} or ONBOARD chip to free',
     'tip.hintChip': 'turn off ONBOARD chip to free',
     'tip.bbArea': '<strong>Red Prototyping Area (Breadboard)</strong><br>4 vertical holes in each column are electrically connected (top &amp; bottom halves separated across the middle).',

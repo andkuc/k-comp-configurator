@@ -15,6 +15,7 @@ import {
   type FootprintDef,
   type ShieldLogicalSignal
 } from '../types';
+import { migrateCircuitNets } from './board-net-migration';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -143,7 +144,7 @@ export function sanitizeCircuitDocument(raw: unknown): CircuitDocument | null {
       ) as FootprintDef[])
     : undefined;
 
-  return {
+  return migrateCircuitNets({
     schema: CIRCUIT_SCHEMA_ID,
     boardId: raw.boardId,
     parts,
@@ -151,7 +152,7 @@ export function sanitizeCircuitDocument(raw: unknown): CircuitDocument | null {
     nets,
     ...(customParts && customParts.length > 0 ? { customParts } : {}),
     ...(customFootprints && customFootprints.length > 0 ? { customFootprints } : {})
-  };
+  });
 }
 
 export function synthesizeCircuitLogicalSignals(

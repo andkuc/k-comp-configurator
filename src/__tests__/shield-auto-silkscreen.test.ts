@@ -88,8 +88,8 @@ describe('#75 text rules & vector font', () => {
     const cases = [['~D9 (PWM)', 'D9'], ['~D10 (PWM)', 'D10'], ['~D3 (PWM/INT1)', 'D3'], ['GPIO17 (UART1 TX)', 'IO17'], ['~D9 (PWM', 'D9'], ['(PWM)', null], ['POWER VIN', 'VIN']] as const;
     for (const [net, want] of cases) expect(shortenConnectorPinLabel('3', net), net).toBe(want);
     expect(shortenConnectorPinLabel('~D10 (PWM)')).toBe('D10');
-    const vin = createShieldFromBoard(BOARDS['kcomp-v2']).nets.find((n) => n.id === 'NET_PWR_VIN');
-    expect(shortenConnectorPinLabel('1', vin?.label)).toBe('VIN'); // label "POWER VIN"
+    const vin = createShieldFromBoard(BOARDS['kcomp-v2']).nets.find((n) => n.id === 'NET_VIN');
+    expect(shortenConnectorPinLabel('1', vin?.label)).toBe('VIN');
   });
 
   it('prints lowercase as typed, maps umlauts to lowercase and measures descenders', () => {

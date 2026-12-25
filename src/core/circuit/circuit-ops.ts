@@ -8,6 +8,7 @@ import {
   type CircuitNetDef,
   type CircuitPartInstance
 } from '../../types';
+import { resolveBoardNet } from '../board-nets';
 import { getDiscretePartDef, normalizePartParamsAndLabel, resolvePartPins } from './parts-registry';
 
 export function createEmptyCircuit(boardId: string): CircuitDocument {
@@ -21,33 +22,7 @@ export function createEmptyCircuit(boardId: string): CircuitDocument {
 }
 
 export function resolveBoardPinNetDef(board: BoardProfile, bpId: string): CircuitNetDef {
-  const meta = board.pins[bpId];
-  const caps = meta?.caps || [];
-  if (caps.includes('5V')) {
-    return { id: 'NET_5V', label: '+5V', kind: 'power', scope: 'board', boardPinIds: [bpId], nominalVoltageV: 5 };
-  }
-  if (caps.includes('3V3')) {
-    return { id: 'NET_3V3', label: '+3.3V', kind: 'power', scope: 'board', boardPinIds: [bpId], nominalVoltageV: 3.3 };
-  }
-  if (caps.includes('GND')) {
-    return { id: 'NET_GND', label: 'GND', kind: 'gnd', scope: 'board', boardPinIds: [bpId], nominalVoltageV: 0 };
-  }
-  if (caps.includes('I2C_SDA')) {
-    return { id: 'NET_I2C_SDA', label: 'I2C_SDA', kind: 'i2c', scope: 'board', boardPinIds: [bpId] };
-  }
-  if (caps.includes('I2C_SCL')) {
-    return { id: 'NET_I2C_SCL', label: 'I2C_SCL', kind: 'i2c', scope: 'board', boardPinIds: [bpId] };
-  }
-  if (caps.includes('RESET')) {
-    return { id: 'NET_RESET', label: 'RESET', kind: 'reset', scope: 'board', boardPinIds: [bpId] };
-  }
-  return {
-    id: `NET_${bpId}`,
-    label: meta?.label || bpId,
-    kind: 'signal',
-    scope: 'board',
-    boardPinIds: [bpId]
-  };
+  return { ...resolveBoardNet(board, bpId), scope: 'board', boardPinIds: [bpId] };
 }
 
 export function allocateNextCircuitRefDes(doc: CircuitDocument, prefix: string): string {

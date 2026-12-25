@@ -93,6 +93,7 @@ The codebase follows a **strict one-way layered architecture** enforced automati
 | Task | Start Here (Primary Files / Commands) | Verification |
 | :--- | :--- | :--- |
 | **Add a Board** | `src/boards/<id>/{board.json,board.svg,presets.json}` (`docs/howto/add-or-update-board.md`) → `npm run boards:sync-server` | `npm run check` |
+| **Change Which Net a Board Pin Belongs To** | `src/core/board-nets.ts` (capability → net, the only place) → names in `src/core/net-meta.ts`, colors in `src/ui/circuit/wire-renderer.ts`; a renamed net also needs `src/core/board-net-migration.ts` | `npx vitest run src/__tests__/board-nets.test.ts` |
 | **Add a Hardware / Driver Rule** | `src/core/hardware/rules/<rule>.ts` → `rules/index.ts` → `src/__tests__/driver-pack-contract.test.ts` | `npm run check` |
 | **Sync a K-Comp Library Release** | bump `ref` in `sync-sources.json` + `kcomp-v2/board.json` `compile` pins → `npm run pack:sync` (= `npm run sync -- --source kcomp-avr-v2`) → `npm run boards:sync-server` → `npm run pack:inspect -- --diff-catalog` | `npm run check` |
 | **Inspect Driver API / Cardinality** | `npm run pack:inspect -- <driverId\|componentId> [--lang=de] [--full]` (avoid reading `pack-*.json` directly) | — |

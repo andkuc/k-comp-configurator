@@ -13,6 +13,7 @@ import type {
   UartAssignment,
   UnconnectedPinRef
 } from '../types';
+import { resolveBoardNet } from './board-nets';
 import { mergeLogicalSignals, summarizeCircuitDocument } from './circuit-summary';
 import { summarizeShieldDocument } from './shield-summary';
 
@@ -27,18 +28,6 @@ export interface DeriveNetlistInput {
   breadboardRails?: Array<{ bpId: string }>;
   circuit?: CircuitDocument | null;
   shield?: ShieldDocument | null;
-}
-
-function classifyPinNet(bpId: string, board: BoardProfile): { id: string; label: string; kind: ElectricalNetKind } {
-  const meta = board.pins[bpId];
-  const caps = meta?.caps || [];
-  if (caps.includes('5V')) return { id: 'NET_5V', label: '+5V', kind: 'power' };
-  if (caps.includes('3V3')) return { id: 'NET_3V3', label: '+3.3V', kind: 'power' };
-  if (caps.includes('GND')) return { id: 'NET_GND', label: 'GND', kind: 'gnd' };
-  if (caps.includes('I2C_SDA')) return { id: 'NET_I2C_SDA', label: 'I2C_SDA', kind: 'i2c' };
-  if (caps.includes('I2C_SCL')) return { id: 'NET_I2C_SCL', label: 'I2C_SCL', kind: 'i2c' };
-  if (caps.includes('RESET')) return { id: 'NET_RESET', label: 'RESET', kind: 'reset' };
-  return { id: `NET_${bpId}`, label: meta?.label || bpId, kind: 'signal' };
 }
 
 export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNetlist {
@@ -79,7 +68,7 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
         continue;
       }
 
-      const baseNet = classifyPinNet(bpId, board);
+      const baseNet = resolveBoardNet(board, bpId);
       const isUartSignal = p.role === 'UART_RX' || p.role === 'UART_TX';
       const kind: ElectricalNetKind = isUartSignal ? 'uart' : baseNet.kind;
 

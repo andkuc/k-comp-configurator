@@ -1,0 +1,355 @@
+# Batteries, Holders & External Power: Concept
+
+> **Status:** 2026-12-25 · `PS-0` done (`#153`), `PS-1` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · decided: `PS-D2`, `PS-D7`; open: `PS-D1`, `PS-D3`–`PS-D6` (§9)
+> **Scope:** 9 V blocks and AA/AAA packs as parts: electrically (jack, `VIN`, 5 V), mechanically (parametric holders on the Shield or beside the board) and as a teaching topic. Plus what else belongs to this group.
+> **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, `service-access` and `supply`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
+
+## 1. Answer in Short
+
+- **A battery is a part, a holder is its footprint.** The app already separates the two (`kcomp-part/1` and `kcomp-footprint/1`). A new part category *Power* fits in without a new document type, and wiring, undo, saving and the Shield sync come with it.
+- **The outline of a holder can be computed, its holes cannot.** One rule per cell size meets the width of all eight AA/AAA holders of a manufacturer's catalog within 0.4 mm. Hole positions follow no rule at all. So the app derives the outline, asks for the holes, and never invents a drill hole.
+- **Packs of 4 and 5 AA do not suit the DC jack of the K-Comp V2.** It needs about 7.8 V for clean 5 V. 6 cells work for a while, 8 cells work well. A pack of 4 is right for servos and motors. This is the best lesson of the whole topic, so the app should show it instead of hiding the packs.
+- **On the K-Comp V2 only the 9 V holder and a single AA holder fit flat on the Shield.** For all other packs "beside the board, with a cable" is the normal case and has to be the default.
+- **First step (done, `PS-0`):** `VIN` and the jack are real electrical connections. Before, the app did not know that they belong together.
+
+## 2. Findings before `PS-0`
+
+### 2.1 The board
+
+```text
+DC jack J2 ──▶ D2 1N4004 ──┬──▶ IC4 LM7805 ──▶ S4 "EXT" ──┬──▶ +5V ──▶ IC3 LD1117V33 ──▶ +3V3
+                           │                               │
+EXT header, pin VIN ───────┤        USB ──▶ F1 0.5 A ──▶ S4 "USB"
+POWER header, pin VIN ─────┘
+```
+
+| Finding (from the schematic) | Consequence |
+| :--- | :--- |
+| D2 sits between the jack and `VIN`. Both `VIN` pins come after it. | The jack is protected against reversed polarity, `VIN` is not. A battery on the Shield that feeds `VIN` needs its own diode. |
+| Jack and `VIN` meet behind D2. | A 12 V adapter in the jack puts about 11 V on `VIN` and would charge a 9 V battery connected there. Charging alkaline cells is dangerous. The same diode prevents it. |
+| F1 is only in the USB path. | A battery has no fuse. A fresh AA cell has 0.15 to 0.3 Ω inside, so a short circuit can reach several amperes. |
+| S4 switches behind the regulator. | In position "USB" the battery still feeds the LM7805. Its own current is about 5 mA (calculated, not measured): a 9 V block would be empty after about 5 days, AA cells after about 24. The battery lead needs a switch. |
+
+### 2.2 The app
+
+| Finding | Where |
+| :--- | :--- |
+| `EXT_VIN` and `PWR_VIN` are one copper net on the board but two nets in the app (`NET_EXT_VIN`, `NET_PWR_VIN`), of the kind "signal". The Shield even gives them the logic voltage, 5 V. | The same `if` chain exists six times: `circuit-ops.ts`, `shield-sync.ts`, `netlist.ts`, `net-meta.ts`, `shield/model.ts`, `breadboard-bridge.ts` |
+| The jack has a body, a keep-out and an enclosure hint, but no terminal that a wire can reach. | `src/boards/kcomp-v2/board.json` |
+| `VIN` can be wired on the canvas but is missing in the pin list of the inspector. | `inspector-panel.ts` |
+| The current budget is always the one of USB (500 mA). | `resources.ts`, `usb-power-budget` |
+| A second supply for motors cannot be wired: the TB6612 module has no motor supply pins, the servo accepts only `5V`. The lab sheet lists a general "External Motor Power Supply" instead. | `catalog/modules/`, `labsheet.ts` |
+| Circuit templates for a protected power input and for a voltage divider exist, but no module uses them and I found no button for them. | `src/core/shield/patterns/defs.ts` |
+
+### 2.3 The holders on the market
+
+Eight AA/AAA holders from one Keystone catalog page, all cells side by side:
+
+| Cells | AA: L × W × H (mm) | Holes | AAA: L × W × H (mm) | Holes |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | 57.0 × 16.9 × 13.9 | 2 × Ø2.5 | 50.0 × 13.0 × 12.7 | not given |
+| 2 | 59.5 × 32.9 × 16.0 | 2 × Ø3.0 | 53.0 × 25.0 × 13.0 | 3 × Ø2.9 |
+| 3 | 57.9 × 48.3 × 17.0 | 2 × Ø3.3 | 52.6 × 37.5 × 13.0 | 2 × Ø3.2 |
+| 4 | 58.0 × 63.0 × 15.0 | 2 × Ø2.9 | 53.0 × 50.3 × 13.0 | 2 × Ø2.4 |
+
+- **Width follows a rule:** AA = 15.4 mm × columns + 1.7 mm (largest error 0.4 mm), AAA = 12.4 mm × columns + 0.4 mm (0.3 mm). Length is the cell plus 5.5 to 9 mm.
+- **Holders of other makers differ more.** Checked against the AA rule: 3 cells 48.3 mm (−0.4), 4 cells 61, 61.7 and 63 mm (+2.3, +1.6, +0.3), 6 cells in two layers 45 and 48 mm (+2.9, −0.1). One listed holder for 6 cells is 10 mm wider than the rule says. So the rule is good enough to plan and to find collisions, but a measured value must always win.
+- **Holes follow no rule:** 30 mm apart (3 AA, RS PRO), about 15 mm (4 AA, shop data), three holes in a triangle of 28 × 22 mm (9 V, Rapid), four holes of Ø3.3 (9 V, Keystone 1294).
+
+### 2.4 The DC jack
+
+From the drawing of the part used on the board (footprint `DCJ0202`):
+
+| What | Size (mm) |
+| :--- | :--- |
+| Body: length × width × height | 14.2 × 9.0 × 11.0, front collar 3.4 long |
+| Opening, center pin | Ø6.3, Ø2.0 |
+| Axis of the opening above the board | 6.5 |
+| Terminals behind the front edge | 7.7 (middle), 10.9 (4.7 to the side), 13.9 (middle, at the back) |
+| Slots in the board | 3 × 1.0 × 3.0; terminals 4.0 long |
+
+- **The plug is 5.5 × 2.1 mm.** One with 2.5 mm also goes in, but it sits loosely on the pin of 2.0 mm and can lose contact.
+- The footprint on the board fits: its terminals are 0.3 to 0.5 mm closer to the front edge. Body and keep-out in `board.json` are 0.1 mm larger than the drawing. Only the ring of the opening in the 3D view differs: Ø5.6 at 6.0 mm instead of Ø6.3 at 6.5 mm.
+
+### 2.5 The space
+
+Test: does the holder lie flat and completely on the Shield, clear of header solder joints, cutouts and tall parts? (K-Comp V2, 1 mm grid, no extra margin)
+
+| Holder | *Full cutout* 135 × 100 | *Compact* 54 × 54.7 |
+| :--- | :--- | :--- |
+| 9 V block, 54 × 30 | yes, between the header rows | yes, with no margin at the sides |
+| 1 AA, 57 × 17 | yes | no |
+| 2, 3 or 4 AA side by side | no | no |
+| 4 or 6 AA in two layers | no | no |
+
+With spacers over the solder joints and cutouts, packs of 2 and 3 AA and both two-layer packs find a place on the large Shield. 4 AA side by side do not. Below the Shield there are only 11 mm, less than one cell. On the ESP32-S3 carrier (70 × 76 mm) the underside has only solder joints, so 3 AA fit there by area, on spacers.
+
+## 3. Which Pack for What
+
+The jack needs 5 V + 2 V (regulator) + 0.8 V (D2) = **7.8 V**. The 2 V are the data sheet value at 1 A. At small currents it is less, so this is the careful side.
+
+| Pack (alkaline) | Nominal / fresh | K-Comp V2 through the jack | Good for |
+| :--- | :--- | :--- | :--- |
+| 3 AA | 4.5 / 4.8 V | no | ESP32-S3 at its 5 V pin (to be measured) |
+| 4 AA | 6.0 / 6.4 V | **no:** about 3.6 V arrive at best | servos and motors as a second supply. **Never on the 5 V pin:** 6.4 V is above the 6.0 V limit of the ATmega328P |
+| 5 AA | 7.5 / 8.0 V | **no:** below 7.8 V almost at once | motors |
+| 6 AA | 9.0 / 9.6 V | yes, clean down to 1.30 V per cell, about a third of the run time at 100 mA | short demonstrations |
+| 8 AA | 12.0 / 12.8 V | **yes**, clean down to 0.97 V per cell, nearly the whole capacity | projects that run for hours, up to about 100 mA |
+| 9 V block | 9.0 / 9.6 V | yes, clean for about a fifth of its run time at 30 mA | small, light, small currents; no servos, no motors |
+
+- **More cells mean more heat.** With 8 fresh cells and 200 mA the LM7805 turns 1.4 W into heat, 70 to 90 K above room temperature without a heat sink. At 100 mA it is half of that.
+- **Rechargeable cells (NiMH)** have 1.2 V instead of 1.5 V: 6 cells give 7.2 V and are too few, 8 cells give 9.6 V and are right.
+- **What happens below 7.8 V?** The board does not stop at once. The 5 V rail sinks slowly, and with it the reference of `analogRead()`. Sensor values drift before anything fails visibly. That is why the app must show this limit.
+
+## 4. Teaching
+
+### 4.1 Three questions
+
+Every supply is judged by the same three questions, each with a visible calculation:
+
+| Question | What the app shows |
+| :--- | :--- |
+| **Does the voltage suffice?** | The way of the voltage as a chain of stations, fresh and empty |
+| **How long does it last?** | Capacity at this current ÷ current, as a range, with the point where 5 V is no longer clean |
+| **Does it fit?** | The holder true to scale, with holes, height and weight |
+
+```text
+┌ Supply · 6 × AA alkaline → DC jack ─────────────────── S4: EXT ┐
+│            fresh 9.6 V                          empty 4.8 V    │
+│  Battery ── D2 ──── LM7805 needs 7.0 V ────── +5V              │
+│   9.6 V   −0.8 V    8.8 V ✓  heat 0.4 W       5.0 V            │
+│   7.8 V   −0.8 V    7.0 V ◀ limit             5.0 V            │
+│   6.6 V   −0.8 V    5.8 V ✗                   3.8 V, drifting  │
+│  Current 100 mA · clean 5 V for about 7 h of 25 h      why?    │
+└────────────────────────────────────────────────────────────────┘
+```
+
+### 4.2 Typical difficulties
+
+| Difficulty | What helps |
+| :--- | :--- |
+| "9 V is 9 V" | 9 V block and 6 AA next to each other: same voltage, about five times the capacity |
+| "More cells last longer" | In series the voltages add up, the mAh do not |
+| "The battery is still at 7 V, so it is fine" | The chain shows where the 5 V break down |
+| "The servo resets my board" | Current peak × internal resistance = voltage drop |
+| "Two supplies, nothing works" | The common GND wire is missing |
+| Reading a drawing, using calipers | The measuring card (§5.3) and the paper test print |
+
+### 4.3 Skill levels
+
+| | Beginner | Intermediate | Professional |
+| :--- | :--- | :--- | :--- |
+| Choice | off | 9 V block, 6 AA, 8 AA, adapter, wired to the jack by itself; "more" opens all cell counts, `VIN`, second supply | + chemistry, internal resistance, own values |
+| Supply card | off | traffic light and one sentence; opened: chain with voltages, run time | + heat, dropout, measured current |
+| Holder | off | drawn from the rule, presets and measuring card | + free hole pattern, PCB pins |
+
+A project that already contains a battery shows it in every level, as circuit parts do today.
+
+**Predict, then look:** before the card opens, students may estimate how long the battery lasts. Afterwards they measure the real current with the INA219, which is already in the catalog, and enter it.
+
+## 5. The Holder System
+
+### 5.1 One description, three sources
+
+A holder is described by few numbers. Each number has a source, and the better one wins:
+
+```text
+measured by the user   ──▶  wins always
+preset (data sheet)    ──▶  fills what was not measured
+rule (cell + layout)   ──▶  fills the rest, except holes
+```
+
+- Only the entered numbers are stored. If the rule improves later, old projects improve with it, and measured values stay.
+- The editor marks each value as *computed*, *data sheet* or *measured*. A drawing never looks more exact than it is.
+
+### 5.2 What describes a holder
+
+| Group | Values | Without input |
+| :--- | :--- | :--- |
+| Cells | size (AA, AAA, 9 V), number, columns, layers, one or two cells in length | 1 layer, side by side |
+| Outline | length, width, height with cells | rule |
+| Holes | none · two on the center line · rectangle · free list of up to six points; diameter, countersink | **none** |
+| Connection | wires · 9 V press studs · DC plug 5.5 × 2.1 · PCB pins (positions) | wires |
+| Exit side | which end the wires leave | short side |
+| Mounting | beside the board · screwed · tape or cable tie · soldered | beside the board |
+
+- `cells` may be smaller than columns × layers × length, so 5 AA fit into a 3 + 2 holder.
+- The free list is necessary: the 9 V holder of Rapid has three holes in a triangle.
+
+### 5.3 The measuring card
+
+A drawing of the holder with letters, and one field per letter. The drawing follows the values while typing.
+
+```text
+        ◀────────── A ──────────▶          A  length
+      ┌───────────────────────────┐ ▲      B  width
+      │ (+)══════════════════(−)  │ │      C  height with cells
+      │      ◯ ◀─── D ───▶ ◯      │ B      D  hole to hole
+      │ (−)══════════════════(+)  │ │      E  hole diameter
+      └───────────────────────────┘ ▼      F  first hole to the edge
+```
+
+- **Measure holes the easy way:** from inner edge to inner edge, plus one diameter. The field accepts both ways and does the sum.
+- **Checks while typing:** shorter than the cell, narrower than the cells, a hole outside the holder, more than 15 % away from the rule ("really 85 mm?").
+- **Prove it on paper:** the 1:1 paper template of the Shield already exists. With the holder on it, students lay the real one on top before anything is drilled.
+
+### 5.4 Presets
+
+One small JSON file per holder in `catalog/holders/`, with source and date. Adding the holder of your own classroom needs no code. To start: 9 V (Rapid 18-0590, Keystone 1294), AA × 1 to 4 (Keystone), 3 AA (RS PRO 1854646), and the ones you use in class after measuring them.
+
+### 5.5 On the Shield
+
+| Mounting | Footprint on the Shield |
+| :--- | :--- |
+| Beside the board, plug in the jack | none; it only appears in the parts list |
+| Beside the board, wired to the Shield | the connector: screw terminal, pin header, later JST |
+| Screwed | outline, screw holes without copper, two solder pads at the wire exit |
+| Tape or cable tie | outline and solder pads |
+| Soldered | outline, pins at their positions |
+
+- Moving, turning, top and bottom, collisions, drill files, 3D view and paper template work through the normal footprint. The 3D body consists of the tray and the visible cells, built from the boxes and cylinders the viewer already draws.
+- The height counts including the cells, so a screw below the cells and a lid above them are checked correctly.
+
+## 6. What Else Makes Sense
+
+| When | Part | Why |
+| :--- | :--- | :--- |
+| **With the first step** | DC adapter as a source | Same jack, same calculation, no geometry |
+| | Battery clip and DC plug as a connection | The normal way from a 9 V block or AA pack to the jack |
+| | Slide switch, 1N5819, screw terminal | Already there, only suggested at the right moment |
+| **Next** | Resettable fuse (PPTC) | Missing today; the most important protection part |
+| | Battery measurement: voltage divider plus code block | Joins electronics, `analogRead()` and maths; the calculation exists |
+| | Motor supply pins on TB6612 and servos | Only then do 4 and 5 AA have a use |
+| | Connectors JST-XH and DC jack for the Shield | What real projects use |
+| **Later** | Buck and boost converter modules | Comparison with the LM7805: heat or efficiency |
+| | 18650 in a holder **with** protection circuit | Useful for ESP32 projects, needs its own safety rules |
+| | USB power bank | Works at once, but many switch off at small currents |
+| | CR2032 for the TinyArcBuddy | The holder is already on the board |
+| **No** | Charging lithium cells on a student Shield, bare LiPo packs, cells in parallel, mains voltage | Risk is out of proportion to the gain |
+
+## 7. Architecture
+
+### 7.1 Where things live
+
+```text
+src/types/power.ts                     contracts: cell, source, board input, supply report
+src/core/power/                        small, always loaded, DOM-free, no imports from circuit or shield
+  cells.ts                             table of cells: size, weight, voltages, capacity at current, source
+  supply-report.ts                     source + board input + load → stations, limits, heat, run time
+src/core/circuit/power-parts.ts        parts "battery" and "dc-adapter" (kcomp-part/1, category "power")
+src/core/shield/battery-holder.ts      values ⇄ holder ⇄ footprint ID, rule, checks, footprint, 3D body
+catalog/holders/<id>.json              presets, checked by docs/schemas/holder-v1.schema.json
+src/ui/circuit/holder-editor.ts        measuring card
+src/core/hardware/rules/supply.ts      warnings from the supply report
+```
+
+- **Board data instead of board code.** `board.json` describes its inputs, and the calculation walks along the stations. A new board needs data only:
+
+```json
+"powerInputs": [
+  { "id": "DC_JACK", "plusPin": "DCJ_PLUS", "minusPin": "DCJ_MINUS", "connector": "barrel-jack",
+    "stages": [
+      { "kind": "diode", "ref": "D2", "dropV": 0.8 },
+      { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2 },
+      { "kind": "selector", "ref": "S4", "position": "EXT" } ],
+    "feeds": "5V" }
+]
+```
+
+  The `EXT` header is a second input without the diode. `PS-1` adds the own current and the heat resistance of the regulator, because only the supply report reads them. The size of the plug follows when it is measured (§10).
+- **The jack has capabilities of its own,** `DC_IN` and `DC_IN_GND`. Modules look for pins by capability, so none is ever offered the jack.
+
+- **One function for the report.** Card, warnings, lab sheet, enclosure (`supply` in #80) and tests all read `computeSupplyReport()`. No text and no limit is calculated twice.
+- **The footprint ID carries the holder,** as it does for standoffs, custom holes and terminals today. `getFootprintDef(id)` can rebuild it from a saved project or a share link, and nothing has to be registered beforehand. The part stores the entered values as plain `params`, which already pass through saving, undo and sync.
+- **0 KB for others:** geometry and editor stay in the lazy modules. Only the cell table and the report load always.
+
+### 7.2 Tidy up first
+
+Three small, behavior-preserving steps (`R1` is done). Without them the battery would become one more special case in long `if` chains.
+
+| Step | Today | Afterwards |
+| :--- | :--- | :--- |
+| `R1` ✓ | Pin → net is written six times | One `resolveBoardNet()` in `src/core/board-nets.ts`; `VIN` → `NET_VIN` in one place |
+| `R2` | `parts-registry.ts` asks for every part ID in three functions | One entry per part with its own `pins`, `package` and `normalize` |
+| `R3` | `getFootprintDef()` tries all patterns in a row | A list of footprint builders; the holder is one more entry |
+
+`R1` itself changes nothing. `NET_VIN` is the first visible change, and old projects with `NET_PWR_VIN` are translated when they are opened (`src/core/board-net-migration.ts`).
+
+### 7.3 Rejected
+
+| Option | Why not |
+| :--- | :--- |
+| Catalog modules `battery-4aa`, `battery-6aa`, … | A folder with artwork and guides in three languages per variant, and modules are loads with a driver, not sources |
+| A document type of its own (`power` in the project) | Wiring, undo, sync and drawing would be built a second time |
+| Free drawing of holders in the Shield editor | Violates "the Shield never creates electrical parts", and the connection to the voltage would be lost |
+| Presets only | The next holder is always a different one (§2.3) |
+
+## 8. Checks
+
+| ID | Level | When | Way out offered |
+| :--- | :--- | :--- | :--- |
+| `SUP-01` | error | Fresh pack does not reach the voltage of the input (4 or 5 AA at the jack) | more cells, or use it as motor supply |
+| `SUP-02` | warning | Clean 5 V for less than half of the capacity (6 AA, 9 V block) | 8 AA |
+| `SUP-03` | error | Pack above the limit of a pin (4 AA alkaline on `5V`) | jack |
+| `SUP-04` | error | Battery on `VIN` without a diode | insert 1N5819 |
+| `SUP-05` | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply |
+| `SUP-06` | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
+| `SUP-07` | error | Second supply without common GND | connect GND |
+| `SUP-08` | hint | No switch or no fuse in the battery lead | insert part |
+| `HOL-01` | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
+| `HOL-02` | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
+| `HOL-03` | hint | Cells cannot be taken out because a part or lid is in the way | – |
+
+If a battery feeds the board, `usb-power-budget` no longer applies and the limits of the input take its place.
+
+## 9. Stages and Decisions
+
+Working names; they become ticket numbers when the maintainer accepts them. Every step is useful on its own.
+
+| Step | Content | Size | Done when |
+| :--- | :--- | :--- | :--- |
+| `PS-0` ✓ (`#153`) | `R1`, `NET_VIN`, jack terminals and `powerInputs` of the K-Comp V2 | S | Both `VIN` pins are one net; jack can be wired; old projects open unchanged otherwise |
+| `PS-1` | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet) and of the TinyArcBuddy (in its own repository, the bundle here is locked); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
+| `PS-2` | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
+| `PS-3` | Fuse, battery measurement with code block, connectors, `SUP-08` | M | A project warns on the OLED when its battery is low |
+| `PS-4` | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
+| `PS-5` | 18650 with protection, converters, battery compartment for #80 | – | decided later |
+
+`PS-1` already answers "which battery?" without any geometry. `PS-2` answers "does it fit?".
+
+| ID | Decision | Recommendation |
+| :--- | :--- | :--- |
+| `PS-D1` | Battery as a part, a module or a document of its own? | Part with the new category *Power* (§7.3). |
+| `PS-D2` | From which level? Circuit parts are for *Professional* only today. | **Decided 2026-12-25: from *Intermediate* on,** for everything of this group: supply, batteries, holders. A switch of its own, off in *Beginner*; without `discreteCircuits` the list shows only *Power*. |
+| `PS-D3` | Offer 4 and 5 AA although the jack does not suit them? | Yes, with a clear message. Hiding them hides the lesson. |
+| `PS-D4` | Suggest hole positions if nothing was measured? | No. A wrong hole ruins the board, a missing one is noticed. |
+| `PS-D5` | Default mounting | Beside the board (§2.5). |
+| `PS-D6` | Lithium cells in the first version? | No. Later, and only with a protection circuit. |
+| `PS-D7` | Order | **Decided 2026-12-25:** power before geometry, `PS-0` → `PS-1` → `PS-2`. |
+
+**Risks:**
+- *Run times look more exact than they are.* Always show a range and name the current it is based on.
+- *Too many fields.* The list starts with four choices, the measuring card opens on demand.
+- *Presets age.* Every preset carries its source and date.
+
+## 10. What Is Exact and What Is Not
+
+| Quality | Data |
+| :--- | :--- |
+| From the schematic | way of the current, position of D2, F1 and S4 |
+| From data sheets | the DC jack of §2.4; cells: size, 23 g and 45.6 g, internal resistance of AA, capacity curves; the holders of §2.3 |
+| Typical values | LM7805: dropout 2 V at 1 A, own current 5 mA (8 mA at most), 50 to 65 K/W without heat sink; D2 0.8 V; fresh cell 1.6 V, NiMH 1.2 V |
+| Read from curves | run times and the shares in §3 |
+| Shop data | 6 AA holders, 4 AA holders with 61 to 63 mm |
+
+**To be checked on the real board:**
+1. Is the center contact of the jack plus? Plus is pin 1 at the back of the jack, which speaks for the center contact, but it is not measured.
+2. Current from the battery with S4 in position "USB" (expected about 5 mA).
+3. Voltage at the jack at which +5 V starts to sink, at 50 and 200 mA.
+4. The holders used in class: length, width, height, holes.
+
+## 11. Sources
+
+- Holders: [Keystone catalog page AA/AAA](https://learning.media.mit.edu/projects/gogo/parts_pdf/AApack%20-%201007.pdf), [RS PRO 3 AA](https://docs.rs-online.com/20de/A700000006711048.pdf), [Rapid 9 V](https://static.rapidonline.com/pdf/18-0590_v1.pdf), [Keystone 1294 9 V](https://www.farnell.com/datasheets/1703900.pdf). Shop data: 4 AA [1](https://make.net.za/product/6me0201/), [2](https://make.net.za/product/4-cell-aa-battery-holder-type-1/), [3](https://handsontec.com/index.php/product/aa-battery-holder-4x-cells/); 6 AA [RS](https://uk.rs-online.com/web/p/battery-holders/1854635), [Conrad](https://www.conrad.com/en/p/tru-components-tc-13220544-battery-tray-6x-aa-stud-and-socket-l-x-w-x-h-61-x-48-x-29-mm-3305136.html), [SBH361A, the outlier](https://www.datasheets.com/memory-protection-devices/sbh361a).
+- Cells: [Energizer E91 (AA)](https://www.farnell.com/datasheets/1571853.pdf), [Energizer 522 (9 V)](https://www-users.cs.york.ac.uk/~mjf/zergling/Datasheet/E522.pdf).
+- LM7805: [TI LM340 / LM7805](https://www.ti.com/lit/gpn/LM340) (dropout), [Fairchild LM78XX](https://www.eg.bucknell.edu/~dkelley/eceg350/lab/Datasheet_LM78xx.pdf) (65 K/W, input from 7 V). Which make is on the board is not in the schematic.

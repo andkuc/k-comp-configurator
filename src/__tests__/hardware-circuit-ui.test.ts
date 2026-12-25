@@ -4,6 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
+import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
+import { boardToMaster } from '../core/routing';
 import { state } from '../core/state';
 import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
@@ -245,5 +247,38 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     selectWire();
     press('Delete');
     expect(wired()).toBe(false);
+  });
+
+  it('draws the wires of a part at the DC jack to the jack, and the GND wire of another part to the header', async () => {
+    const board = setActiveBoard('kcomp-v2');
+    settingsStore.applyPreset('professional');
+    const ids: string[] = [];
+    let doc = createEmptyCircuit(board.id);
+    for (const pins of [['D8', 'PWR_GND1'], ['DCJ_PLUS', 'DCJ_MINUS']]) {
+      const added = addDiscretePart(doc, 'resistor');
+      ids.push(added.part.id);
+      doc = added.doc;
+      pins.forEach((boardPinId, i) => {
+        doc = assignPartPinNet(doc, board, added.part.id, String(i + 1), { kind: 'board-pin', boardPinId });
+      });
+    }
+    state.circuit = doc;
+    await syncHardwareCircuitUi(deriveWorkspace());
+
+    const endOf = (partId: string, pin: string): string | null | undefined => {
+      const dot = document.querySelector(`[data-circuit-wire="bwire::${partId}::${pin}"] .drag-dot`);
+      return dot && `${dot.getAttribute('cx')},${dot.getAttribute('cy')}`;
+    };
+    const at = (pinId: string): string => {
+      const pt = boardToMaster(board.pins[pinId].x, board.pins[pinId].y);
+      return `${pt.x},${pt.y}`;
+    };
+    expect(endOf(ids[0], '2')).toBe(at('PWR_GND1'));
+    expect(endOf(ids[1], '1')).toBe(at('DCJ_PLUS'));
+    expect(endOf(ids[1], '2')).toBe(at('DCJ_MINUS'));
+
+    document.querySelector<HTMLElement>(`[data-select-cpart="${ids[1]}"]`)?.click();
+    const chosen = Array.from(document.querySelectorAll<HTMLSelectElement>(`[data-pin-net-part="${ids[1]}"]`)).map((s) => s.selectedOptions[0]?.textContent);
+    expect(chosen).toEqual(['DC IN', 'GND']);
   });
 });

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Inspector Contextual Discrete Component Editor (5-Band Resistor Color Code, Parametric Options & Pin/Node Wiring)
+import { listWirableSharedNets, resolveBoardNet } from '../../core/board-nets';
 import {
   computeResistorColorBands,
   E24_CLASSROOM_OHMS,
@@ -108,20 +109,11 @@ function renderPinWiringHtml(
   pendingPinKey: string | null
 ): string {
   const internalNets = doc.nets.filter((n) => n.scope === 'circuit-internal');
-  const powerPins = Object.entries(board.pins)
-    .filter(([, meta]) => meta.caps.some((c) => c === '5V' || c === '3V3' || c === 'GND' || c === 'I2C_SDA' || c === 'I2C_SCL'))
-    .reduce<Array<{ bpId: string; label: string; netId: string }>>((acc, [bpId, meta]) => {
-      const cap = meta.caps.find((c) => c === '5V' || c === '3V3' || c === 'GND' || c === 'I2C_SDA' || c === 'I2C_SCL')!;
-      const netId = cap === '5V' ? 'NET_5V' : (cap === '3V3' ? 'NET_3V3' : (cap === 'GND' ? 'NET_GND' : (cap === 'I2C_SDA' ? 'NET_I2C_SDA' : 'NET_I2C_SCL')));
-      if (!acc.some((x) => x.netId === netId)) {
-        acc.push({ bpId, label: cap === '5V' ? '+5V' : (cap === '3V3' ? '+3.3V' : cap), netId });
-      }
-      return acc;
-    }, []);
+  const powerPins = listWirableSharedNets(board).map(({ pinId, net }) => ({ bpId: pinId, label: net.label, netId: net.id }));
 
   const signalPins = Object.entries(board.pins)
     .filter(([, meta]) => meta.signalPin && !meta.blocked)
-    .map(([bpId, meta]) => ({ bpId, label: meta.label || bpId, netId: `NET_${bpId}` }));
+    .map(([bpId, meta]) => ({ bpId, label: meta.label || bpId, netId: resolveBoardNet(board, bpId).id }));
 
   const activePins = resolvePartPins(def, part.params);
   const rows = activePins

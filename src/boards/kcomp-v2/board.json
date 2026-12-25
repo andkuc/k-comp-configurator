@@ -36,6 +36,31 @@
     "usbMaxMa": 500,
     "baseCurrentMa": 45
   },
+  "powerInputs": [
+    {
+      "id": "DC_JACK",
+      "plusPin": "DCJ_PLUS",
+      "minusPin": "DCJ_MINUS",
+      "connector": "barrel-jack",
+      "stages": [
+        { "kind": "diode", "ref": "D2", "dropV": 0.8 },
+        { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2 },
+        { "kind": "selector", "ref": "S4", "position": "EXT" }
+      ],
+      "feeds": "5V"
+    },
+    {
+      "id": "EXT_HEADER",
+      "plusPin": "EXT_VIN",
+      "minusPin": "EXT_GND",
+      "connector": "pin-header",
+      "stages": [
+        { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2 },
+        { "kind": "selector", "ref": "S4", "position": "EXT" }
+      ],
+      "feeds": "5V"
+    }
+  ],
   "capabilities": {
     "hasPinMux": false,
     "hardwareUartCount": 1,
@@ -4074,6 +4099,28 @@
     "pcbColorHex": "#580a82"
   },
   "pins": {
+    "DCJ_PLUS": {
+      "label": "DC jack +",
+      "group": "power",
+      "caps": [
+        "DC_IN"
+      ],
+      "shared": true,
+      "approach": "left",
+      "x": 26,
+      "y": 55
+    },
+    "DCJ_MINUS": {
+      "label": "DC jack −",
+      "group": "power",
+      "caps": [
+        "DC_IN_GND"
+      ],
+      "shared": true,
+      "approach": "left",
+      "x": 26,
+      "y": 67
+    },
     "EXT_VIN": {
       "label": "EXT VIN",
       "group": "power",

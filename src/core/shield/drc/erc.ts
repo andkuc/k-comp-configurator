@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Electrical Rules Check (ERC) Engine for 2-Layer Plug-In Shields
 import type { ShieldDocument } from '../../../types';
+import { isSupplyNetId } from '../../board-nets';
 import { getFootprintDef } from '../footprints';
 import type { ConnectivityReport } from '../routing/connectivity';
 import { resolveAllPads } from '../routing/geom';
@@ -9,7 +10,7 @@ import type { ShieldDiagnosticIssue } from './types';
 
 function isPositivePowerNet(doc: ShieldDocument, netId: string): boolean {
   if (!netId || netId === 'NET_GND') return false;
-  if (netId === 'NET_5V' || netId === 'NET_3V3') return true;
+  if (isSupplyNetId(netId)) return true;
   const n = doc.nets.find((x) => x.id === netId);
   return Boolean(n && n.kind === 'power' && (n.nominalVoltageV ?? 1) > 0);
 }

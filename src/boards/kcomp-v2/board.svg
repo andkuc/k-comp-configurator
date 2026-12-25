@@ -159,14 +159,48 @@
        fill="#334155"
        id="rect118" />
     <text
-       x="46"
+       x="53"
        y="64"
        fill="#e2e8f0"
-       font-size="8px"
+       font-size="7.5px"
        font-weight="bold"
        text-anchor="middle"
        id="text118"
        font-family="Arial, Helvetica, sans-serif">9V DC</text>
+    <circle
+       cx="26"
+       cy="55"
+       r="1.8"
+       fill="#f87171"
+       id="dcj_plus_dot"
+       data-pin="DCJ_PLUS"
+       class="kcomp-pin" />
+    <text
+       x="36"
+       y="57.5"
+       fill="#e2e8f0"
+       font-size="7px"
+       font-weight="bold"
+       text-anchor="middle"
+       id="dcj_plus_sign"
+       font-family="Arial, Helvetica, sans-serif">+</text>
+    <circle
+       cx="26"
+       cy="67"
+       r="1.8"
+       fill="#94a3b8"
+       id="dcj_minus_dot"
+       data-pin="DCJ_MINUS"
+       class="kcomp-pin" />
+    <text
+       x="36"
+       y="69.5"
+       fill="#e2e8f0"
+       font-size="7px"
+       font-weight="bold"
+       text-anchor="middle"
+       id="dcj_minus_sign"
+       font-family="Arial, Helvetica, sans-serif">−</text>
     <rect
        x="22"
        y="96"
@@ -2391,6 +2425,20 @@
        id="kcomp-pin-highlights" />
     <g
        id="kcomp-pin-hits">
+      <circle
+         cx="26.0"
+         cy="55.0"
+         r="4.8"
+         class="kcomp-pin-hit"
+         data-pin="DCJ_PLUS"
+         id="dcj_plus_hit" />
+      <circle
+         cx="26.0"
+         cy="67.0"
+         r="4.8"
+         class="kcomp-pin-hit"
+         data-pin="DCJ_MINUS"
+         id="dcj_minus_hit" />
       <circle
          cx="53.0"
          cy="233.0"

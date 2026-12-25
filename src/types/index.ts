@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 export * from './codegen';
 export * from './board';
+export * from './power';
 export * from './catalog';
 export * from './driver-pack';
 export * from './project';
