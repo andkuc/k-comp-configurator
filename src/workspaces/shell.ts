@@ -93,6 +93,7 @@ function ensureShellSubscriptions(): void {
   if (shellUnsubs.length) return;
   lastDeviceConnected = deviceSession.isConnected();
   shellUnsubs = [
+    appBus.on('workspace:open', ({ workspaceId }) => { void activateWorkspace(workspaceId); }),
     appBus.on('node:changed', ({ nodeId }) => {
       if (mountedModule?.onActiveNodeChange) {
         mountedModule.onActiveNodeChange(nodeId);

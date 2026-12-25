@@ -7,6 +7,7 @@ import {
   E24_CLASSROOM_OHMS,
   formatResistanceOhm,
   getDiscretePartDef,
+  isOffBoardPart,
   parseResistanceOhm,
   resolvePartPins
 } from '../../core/circuit';
@@ -189,7 +190,7 @@ export function renderCircuitInspectorHtml(
   const selectedDef = selectedPart ? getDiscretePartDef(selectedPart.partDefId, doc?.customParts) : undefined;
 
   // Sources lie beside the board: with nothing else in the circuit, the Shield would open empty.
-  const hasShieldParts = parts.some((p) => !getDiscretePartDef(p.partDefId, doc?.customParts)?.offBoard);
+  const hasShieldParts = parts.some((p) => !isOffBoardPart(p, doc?.customParts));
 
   const chipsHtml = parts
     .map(

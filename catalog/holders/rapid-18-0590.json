@@ -1,0 +1,33 @@
+{
+  "$schema": "../../docs/schemas/holder-v1.schema.json",
+  "schema": "kcomp-holder/1",
+  "id": "rapid-18-0590",
+  "maker": "Rapid",
+  "model": "18-0590",
+  "cell": "9V",
+  "cells": 1,
+  "layout": {
+    "columns": 1,
+    "layers": 1,
+    "inLine": 1
+  },
+  "lengthMm": 54.0,
+  "widthMm": 30.0,
+  "trayHeightMm": 20.7,
+  "holes": {
+    "diameterMm": 2.5,
+    "pattern": "free",
+    "points": [
+      [12.5, 4.0],
+      [40.5, 4.0],
+      [26.5, 26.0]
+    ]
+  },
+  "connection": "wires",
+  "exit": "right",
+  "source": {
+    "title": "Rapid data sheet 18-0590, 1x PP3 battery holder with flying leads",
+    "url": "https://static.rapidonline.com/pdf/18-0590_v1.pdf",
+    "readOn": "2026-12-25"
+  }
+}

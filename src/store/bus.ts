@@ -40,6 +40,8 @@ export interface AppEventMap {
   'workspace:recompute': void;
   'workspace:updated': DerivedWorkspace;
   'workspace:changed': { workspaceId: string; previousId: string };
+  /** Go to another workspace, exactly like a click on its tab. For views that must not know the shell. */
+  'workspace:open': { workspaceId: string };
   'node:changed': { nodeId: string; previousNodeId: string };
   'settings:changed': { preset: string };
   'compiler:changed': { serverId: string | null };

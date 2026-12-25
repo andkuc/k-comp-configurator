@@ -84,7 +84,7 @@ export interface DiscretePartDef {
   readonly modelKind: ElectricalModelKind;
   readonly graphicKind: DiscreteGraphicKind;
   readonly polarized?: boolean;
-  /** Lies beside the board: it has no footprint and is left out when the circuit goes to the Shield. */
+  /** Lies beside the board and has no footprint, unless its parameters mount it on the Shield (`isOffBoardPart`). */
   readonly offBoard?: boolean;
   readonly pins: ReadonlyArray<DiscretePartPinDef>;
   readonly paramsSchema: ReadonlyArray<DiscretePartParamSpec>;

@@ -32,6 +32,7 @@ import {
 } from '../shield';
 import {
   getDiscretePartDef,
+  isOffBoardPart,
   mapLogicalPinsToFootprintPads,
   resolvePartPackageId
 } from './parts-registry';
@@ -149,7 +150,7 @@ function circuitForShield(input: ShieldSyncInput): {
 } {
   const own = input.circuit?.boardId === input.board.id ? input.circuit : null;
   if (!own || input.includeOffBoard) return { circuit: own, staysWithoutCircuit: () => true };
-  const circuit = withoutOffBoardParts(own, (p) => Boolean(getDiscretePartDef(p.partDefId, own.customParts)?.offBoard));
+  const circuit = withoutOffBoardParts(own, (p) => isOffBoardPart(p, own.customParts));
   const onlySources = own.parts.length > 0 && circuit.parts.length === 0;
   return { circuit: onlySources ? null : circuit, staysWithoutCircuit: (part) => !onlySources || !part.sourceCircuitPartId };
 }

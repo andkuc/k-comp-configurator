@@ -3,6 +3,8 @@
 // What a part computes from its parameters: pins, footprint, value label. One entry per part, everything else is data (100% DOM-Free)
 import type { DiscretePartPinDef } from '../../types';
 import { cellPackLabel, readAdapterParams, readBatteryParams } from '../power';
+import { HOLDER_KEYS, readHolderEntries, resolveBatteryHolder } from '../shield/battery-holder';
+import { batteryPackageId } from '../shield/holder-footprint';
 import { RELAY_DPDT_PINS, RELAY_SPDT_PINS } from './parts-data';
 import { formatCapacitanceLabel, formatInductanceLabel, formatResistanceOhm } from './resistor-color';
 
@@ -11,14 +13,18 @@ export type PartParams = Readonly<Record<string, number | string | boolean>>;
 export interface NormalizedPart {
   /** Checked and derived parameters; they are written over the ones of the part. */
   readonly set: PartParams;
+  /** Parameters that say nothing (emptied, unreadable). They are taken out, so the part stores only what was entered. */
+  readonly drop?: ReadonlyArray<string>;
   readonly valueLabel: string;
 }
 
 /** Everything a part derives from its parameters. A part without an entry is described by its data alone. */
 export interface PartTraits {
   readonly pins?: (params: PartParams) => ReadonlyArray<DiscretePartPinDef>;
-  /** Footprint that follows from the parameters; it wins over the one the user chose. */
-  readonly packageId?: (params: PartParams) => string;
+  /** Footprint that follows from the parameters; it wins over the one the user chose. `undefined`: they do not give one. */
+  readonly packageId?: (params: PartParams) => string | undefined;
+  /** For a part that normally lies beside the board: these parameters put it on the Shield. */
+  readonly onShield?: (params: PartParams) => boolean;
   /** Footprint as long as the user has chosen none; `undefined` takes the default of the part. */
   readonly defaultPackageId?: (params: PartParams) => string | undefined;
   readonly normalize?: (params: PartParams) => NormalizedPart;
@@ -179,9 +185,16 @@ export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
     normalize: (p) => ({ set: { pinCount: terminalPins(p) }, valueLabel: `Term ${terminalPins(p)}P` })
   },
   battery: {
+    packageId: batteryPackageId,
+    onShield: (p) => resolveBatteryHolder(p).mount !== 'beside',
     normalize: (p) => {
       const battery = readBatteryParams(p);
-      return { set: { ...battery }, valueLabel: cellPackLabel({ size: battery.cellType, chemistry: battery.chemistry }, battery.cells) };
+      const holder = readHolderEntries(p);
+      return {
+        set: { ...battery, ...holder },
+        drop: HOLDER_KEYS.filter((key) => holder[key] === undefined),
+        valueLabel: cellPackLabel({ size: battery.cellType, chemistry: battery.chemistry }, battery.cells)
+      };
     }
   },
   'dc-adapter': {

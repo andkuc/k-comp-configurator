@@ -116,7 +116,7 @@ export function resolvePartChoice(id: string): PartChoice {
   return pack ? { partDefId: BATTERY_PART_ID, params: { cellType: pack[2], cells: Number(pack[1]) } } : { partDefId: id, params: {} };
 }
 
-/** The parts of a circuit that belong on a Shield: everything but sources, with the nets that only sources use removed. */
+/** The parts of a circuit that belong on a Shield: without those beside the board and the nets that only they use. */
 export function withoutOffBoardParts(doc: CircuitDocument, isOffBoard: (part: CircuitPartInstance) => boolean): CircuitDocument {
   const parts = doc.parts.filter((p) => !isOffBoard(p));
   if (parts.length === doc.parts.length) return doc;

@@ -1,6 +1,6 @@
 # Batteries, Holders & External Power: Concept
 
-> **Status:** 2026-12-25 · `PS-0` (`#153`) and `PS-1` (`#155`) done, `PS-2` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
+> **Status:** 2026-12-25 · `PS-0` (`#153`) and `PS-1` (`#155`) done, `PS-2` (`#165`) in progress: the core and the presets are there, card, drawing and `HOL` checks follow · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
 > **Scope:** 9 V blocks and AA/AAA packs as parts: electrically (jack, `VIN`, 5 V), mechanically (parametric holders on the Shield or beside the board) and as a teaching topic. Plus what else belongs to this group.
 > **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, `service-access` and `supply`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
 
@@ -190,8 +190,8 @@ rule (cell + layout)   ──▶  fills the rest, except holes
 
 | Group | Values | Without input |
 | :--- | :--- | :--- |
-| Cells | size (AA, AAA, 9 V), number, columns, layers, one or two cells in length | 1 layer, side by side |
-| Outline | length, width, height with cells | rule |
+| Cells | size (AA, AAA, 9 V), number, columns, layers, one or two cells in length | up to 4 cells side by side, more in 2 layers, as shops sell them |
+| Outline | length, width, height with cells (data sheets give the empty tray, so cells that stand out of it are added) | rule |
 | Holes | none · two on the center line · rectangle · free list of up to six points; diameter, countersink | **none** |
 | Connection | wires · 9 V press studs · DC plug 5.5 × 2.1 · PCB pins (positions) | wires |
 | Exit side | which end the wires leave | short side |
@@ -199,6 +199,8 @@ rule (cell + layout)   ──▶  fills the rest, except holes
 
 - `cells` may be smaller than columns × layers × length, so 5 AA fit into a 3 + 2 holder.
 - The free list is necessary: the 9 V holder of Rapid has three holes in a triangle.
+- Two holes lie along the length (`row`) or across the width (`cross`), as on the holder of RS PRO.
+- Without F the holes sit in the middle of the holder. That can only shift the holder on its holes; the distance D, which decides whether the screws fit, is always measured or from a data sheet.
 
 ### 5.3 The measuring card
 
@@ -221,14 +223,16 @@ A drawing of the holder with letters, and one field per letter. The drawing foll
 
 One small JSON file per holder in `catalog/holders/`, with source and date. Adding the holder of your own classroom needs no code. To start: 9 V (Rapid 18-0590, Keystone 1294), AA × 1 to 4 (Keystone), 3 AA (RS PRO 1854646), and the ones you use in class after measuring them.
 
+The Keystone drawings of the AA holders give the diameter of the holes, but not where they are. These four presets therefore have no positions, and a screwed one asks for the measuring card.
+
 ### 5.5 On the Shield
 
 | Mounting | Footprint on the Shield |
 | :--- | :--- |
 | Beside the board, plug in the jack | none; it only appears in the parts list |
 | Beside the board, wired to the Shield | the connector: screw terminal, pin header, later JST |
-| Screwed | outline, screw holes without copper, two solder pads at the wire exit |
-| Tape or cable tie | outline and solder pads |
+| Screwed | outline, screw holes without copper, two solder pads at the wire exit (none with a DC plug: its lead passes the Shield by) |
+| Tape or cable tie | outline and solder pads (none with a DC plug) |
 | Soldered | outline, pins at their positions |
 
 - Moving, turning, top and bottom, collisions, drill files, 3D view and paper template work through the normal footprint. The 3D body consists of the tray and the visible cells, built from the boxes and cylinders the viewer already draws.
@@ -269,8 +273,10 @@ src/core/hardware/rules/supply.ts      warnings from the supply report
 src/ui/circuit/supply-card.ts          the card
 src/ui/modals/labsheet-supply.ts       lines of the parts list
 ── with PS-2 ──
-src/core/shield/battery-holder.ts      values ⇄ holder ⇄ footprint ID, rule, checks, footprint, 3D body
-catalog/holders/<id>.json              presets, checked by docs/schemas/holder-v1.schema.json
+src/core/shield/battery-holder.ts      entered values, data sheet and rule → holder; checks while typing
+src/core/shield/holder-footprint.ts    holder ⇄ footprint ID, footprint, 3D body
+catalog/holders/<id>.json              presets, described by docs/schemas/holder-v1.schema.json
+src/catalog/holder-catalog.ts          loads them, holder-validator.ts checks them
 src/ui/circuit/holder-editor.ts        measuring card
 ```
 
@@ -297,13 +303,13 @@ src/ui/circuit/holder-editor.ts        measuring card
 
 ### 7.2 Tidy up first
 
-Three small, behavior-preserving steps (`R1` and `R2` are done). Without them the battery would become one more special case in long `if` chains.
+Three small, behavior-preserving steps, all done. Without them the battery would become one more special case in long `if` chains.
 
 | Step | Today | Afterwards |
 | :--- | :--- | :--- |
 | `R1` ✓ | Pin → net is written six times | One `resolveBoardNet()` in `src/core/board-nets.ts`; `VIN` → `NET_VIN` in one place |
 | `R2` ✓ | `parts-registry.ts` asks for every part ID in three functions | One entry per part with its own `pins`, `package` and `normalize` in `part-traits.ts` |
-| `R3` | `getFootprintDef()` tries all patterns in a row | A list of footprint builders; the holder is one more entry |
+| `R3` ✓ | `getFootprintDef()` tries all patterns in a row | A list of footprint builders; the holder is one more entry |
 
 `R1` itself changes nothing. `NET_VIN` is the first visible change, and old projects with `NET_PWR_VIN` are translated when they are opened (`src/core/board-net-migration.ts`).
 

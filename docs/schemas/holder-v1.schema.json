@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://k-comp.dev/schemas/holder-v1.schema.json",
+  "title": "K-Comp Battery Holder Preset (kcomp-holder/1)",
+  "description": "Measures of one battery holder from its data sheet, under catalog/holders/<id>.json. All lengths in mm. Seen from above, with the cells lying from left to right: x runs from the left edge of the holder, y from its upper edge. What the data sheet does not say is left out; the app never guesses hole positions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "maker", "model", "cell", "cells", "layout", "lengthMm", "widthMm", "trayHeightMm", "source"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional relative or canonical URI pointing to holder-v1.schema.json for editor validation."
+    },
+    "schema": { "const": "kcomp-holder/1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
+      "description": "Lowercase hyphenated ID, equal to the file name. Projects store it, so it must not change later."
+    },
+    "maker": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1, "description": "Order number or type as printed on the holder or in the shop." },
+    "cell": { "enum": ["AA", "AAA", "9V"] },
+    "cells": { "type": "integer", "minimum": 1, "maximum": 12, "description": "Cells in series. The preset is offered for exactly this pack." },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["columns", "layers", "inLine"],
+      "properties": {
+        "columns": { "type": "integer", "minimum": 1, "maximum": 12, "description": "Cells side by side in one layer." },
+        "layers": { "enum": [1, 2] },
+        "inLine": { "enum": [1, 2], "description": "Cells one behind the other along the length." }
+      }
+    },
+    "lengthMm": { "type": "number", "minimum": 5, "maximum": 300, "description": "A: along the cells, without press studs or wires that stick out." },
+    "widthMm": { "type": "number", "minimum": 5, "maximum": 300, "description": "B: across the cells." },
+    "trayHeightMm": { "type": "number", "minimum": 5, "maximum": 100, "description": "Height of the empty holder as data sheets give it. Cells that stand out are added by the app." },
+    "holes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["diameterMm"],
+      "properties": {
+        "diameterMm": { "type": "number", "minimum": 0.5, "maximum": 10 },
+        "countersinkMm": { "type": "number", "minimum": 1, "maximum": 20 },
+        "count": { "type": "integer", "minimum": 1, "maximum": 6, "description": "Only without `pattern`: the data sheet names the holes, but not where they are." },
+        "pattern": {
+          "enum": ["row", "cross", "rect", "free"],
+          "description": "row: two on the centre line, one behind the other along the length. cross: two beside each other across the width. rect: four. free: `points`."
+        },
+        "distanceMm": { "type": "number", "minimum": 1, "maximum": 300, "description": "D: hole to hole, centre to centre. Along the length for row and rect, across the width for cross." },
+        "acrossMm": { "type": "number", "minimum": 1, "maximum": 300, "description": "Only rect: distance of the two rows across the width, centre to centre." },
+        "edgeMm": { "type": "number", "minimum": 0, "maximum": 300, "description": "F: centre of the first hole to the left edge." },
+        "points": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "$ref": "#/$defs/point" } }
+      }
+    },
+    "connection": { "enum": ["wires", "studs", "plug", "pins"], "description": "studs: press studs for a 9 V clip. plug: DC plug on a lead. pins: soldered into the board." },
+    "exit": { "enum": ["left", "right", "top", "bottom"], "description": "Side on which wires or studs leave the holder." },
+    "pins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["drillMm", "plus", "minus"],
+      "properties": {
+        "drillMm": { "type": "number", "minimum": 0.5, "maximum": 5 },
+        "plus": { "$ref": "#/$defs/point" },
+        "minus": { "$ref": "#/$defs/point" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "readOn"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "description": "Data sheet, or 'Measured' with the name of the holder for one of your own." },
+        "url": { "type": "string", "pattern": "^https://" },
+        "readOn": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Day on which the values were read or measured." },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [{ "type": "number", "minimum": 0, "maximum": 300 }, { "type": "number", "minimum": 0, "maximum": 300 }],
+      "items": false,
+      "minItems": 2
+    }
+  }
+}

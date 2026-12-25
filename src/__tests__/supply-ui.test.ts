@@ -11,13 +11,14 @@ import { renderAutoSchematicSvg, solveShieldDcOperatingPoint } from '../core/shi
 import { boardToMaster } from '../core/routing';
 import { state } from '../core/state';
 import { setLocale, setLocaleAsync } from '../i18n/index';
-import { appBus, deriveWorkspace, settingsStore, type NamedSkillPreset } from '../store';
+import { appBus, deriveWorkspace, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
 import type { CircuitDocument, CircuitPartInstance } from '../types';
 import { CIRCUIT_PART_W } from '../ui/circuit/part-svg';
 import { getCircuitUiScope, syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { renderCurrent } from '../ui/inspector/warnings-footer';
 import { buildSupplyBomLines } from '../ui/modals/labsheet-supply';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
+import { initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 
 let unbind = (): void => {};
 
@@ -160,6 +161,17 @@ describe('who sees the supply', () => {
     state.circuit = addDiscretePart(state.circuit!, 'diode').doc;
     await sync();
     expect(document.querySelector('[data-open-shield-ws]')).not.toBeNull();
+  });
+
+  it('and that way leads there (#165)', async () => {
+    settingsStore.applyPreset('intermediate');
+    initWorkspaceShell();
+    state.circuit = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'diode').doc;
+    await sync();
+    expect(uiSessionStore.get().activeWorkspace).toBe('hardware');
+    el('[data-open-shield-ws]').click();
+    expect(uiSessionStore.get().activeWorkspace).toBe('shield');
+    resetWorkspaceShell();
   });
 });
 

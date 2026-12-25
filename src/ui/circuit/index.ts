@@ -411,10 +411,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
           onRemovePart: removePart,
           onInsertDiode: (partId) => { if (doc) commitCircuit(insertSupplyDiode(doc, partId)); },
           onConnectToJack: (partId) => { if (doc) commitCircuit(connectToJack(doc, board, partId)); },
-          onOpenShield: () => {
-            const shieldBtn = document.querySelector<HTMLElement>('[data-workspace-tab="shield"]');
-            shieldBtn?.click();
-          }
+          onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
         });
       }
     }

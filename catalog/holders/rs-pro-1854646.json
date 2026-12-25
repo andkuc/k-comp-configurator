@@ -1,0 +1,31 @@
+{
+  "$schema": "../../docs/schemas/holder-v1.schema.json",
+  "schema": "kcomp-holder/1",
+  "id": "rs-pro-1854646",
+  "maker": "RS PRO",
+  "model": "1854646",
+  "cell": "AA",
+  "cells": 3,
+  "layout": {
+    "columns": 3,
+    "layers": 1,
+    "inLine": 1
+  },
+  "lengthMm": 58.0,
+  "widthMm": 48.3,
+  "trayHeightMm": 17.0,
+  "holes": {
+    "diameterMm": 3.5,
+    "countersinkMm": 5.0,
+    "pattern": "cross",
+    "distanceMm": 30.0,
+    "edgeMm": 29.0
+  },
+  "connection": "studs",
+  "exit": "right",
+  "source": {
+    "title": "RS PRO data sheet 1854646, AA x 3 with snap terminal",
+    "url": "https://docs.rs-online.com/20de/A700000006711048.pdf",
+    "readOn": "2026-12-25"
+  }
+}

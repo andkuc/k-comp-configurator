@@ -7,6 +7,22 @@ export * from './footprints-data';
 export * from './footprints';
 export * from './standoffs';
 export {
+  CELL_SHAPES,
+  checkBatteryHolder,
+  formatHolderPoints,
+  formatLayout,
+  holderLayoutsFor,
+  MAX_HOLDER_HOLES,
+  parseHolderPoints,
+  readHolderEntries,
+  resolveBatteryHolder,
+  ruleOutlineMm,
+  type HolderEntries,
+  type HolderKey,
+  type HolderProblem
+} from './battery-holder';
+export { holderGeometry, parseHolderFootprintId, screwForHoleUm, type HolderGeometry } from './holder-footprint';
+export {
   buildCableBreakoutFootprint,
   buildCustomMountingHoleFootprintId,
   buildJumperFootprintId,

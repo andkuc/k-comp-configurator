@@ -32,6 +32,15 @@ export function getDiscretePartDef(
   return CORE_PART_MAP.get(canonicalId);
 }
 
+/** Lies beside the board: it has no footprint and is left out when the circuit goes to the Shield. A mounted battery does not. */
+export function isOffBoardPart(
+  part: Pick<CircuitPartInstance, 'partDefId' | 'params'>,
+  customParts?: ReadonlyArray<DiscretePartDef>
+): boolean {
+  const def = getDiscretePartDef(part.partDefId, customParts);
+  return Boolean(def?.offBoard) && !getPartTraits(def!.id).onShield?.(part.params);
+}
+
 /**
  * Resolves the active logical pin list for a part instance (supporting parametric pin counts & relay variants).
  */
@@ -56,7 +65,8 @@ export function resolvePartPackageId(
   const traits = getPartTraits(canonicalId);
 
   // Parametric parts derive their canonical footprint directly from electrical parameters
-  if (traits.packageId) return traits.packageId(part.params);
+  const derived = traits.packageId?.(part.params);
+  if (derived) return derived;
 
   const chosen = part.preferredPackageId;
   if (chosen && (!def || def.supportedPackages.includes(chosen) || customFootprints?.some((f) => f.id === chosen))) {
@@ -92,5 +102,7 @@ export function normalizePartParamsAndLabel(
   if (!partDef) return { params, valueLabel: String(params.valueLabel || '') };
   const normalized = getPartTraits(partDef.id).normalize?.(params);
   if (!normalized) return { params, valueLabel: partDef.defaultValueLabel };
-  return { params: { ...params, ...normalized.set }, valueLabel: normalized.valueLabel };
+  const drop = new Set(normalized.drop);
+  const kept = Object.fromEntries(Object.entries({ ...params, ...normalized.set }).filter(([key]) => !drop.has(key)));
+  return { params: kept, valueLabel: normalized.valueLabel };
 }

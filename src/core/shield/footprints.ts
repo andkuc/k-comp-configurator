@@ -13,6 +13,7 @@ import {
 import { CORE_FOOTPRINTS } from './footprints-data';
 import { EXTRA_FOOTPRINTS } from './footprints-extra';
 import { buildCableBreakoutFootprint, synthesizeParametricConnectorFootprint } from './parametric-footprints';
+import { synthesizeBatteryHolderFootprint } from './holder-footprint';
 import { synthesizeMechanicalFootprint } from './standoffs';
 
 const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS];
@@ -173,39 +174,58 @@ export function getCachedFootprintDef(id: string): FootprintDef | null {
   return coreMap.get(id) || dynamicCache.get(id) || null;
 }
 
-export function getFootprintDef(id: string): FootprintDef | null {
-  const direct = coreMap.get(id) || dynamicCache.get(id);
-  if (direct) return direct;
-  const cableMatch = id.match(/^ModCable_(.+)_(\d+)p$/);
-  if (cableMatch) {
-    const count = Number(cableMatch[2]);
-    const names = Array.from({ length: count }, (_, i) => String(i + 1));
-    return registerDynamicFootprint(buildCableBreakoutFootprint(id, cableMatch[1], names));
-  }
-  const headerMatch = id.match(/^(?:BaseHeader|ModSock|ModSolder)_(.+)_(\d+)p$/);
-  if (headerMatch) {
-    return buildParametricHeaderFootprint(id, Number(headerMatch[2]), 2540);
-  }
-  const holeMatch = id.match(/^MountingHole_D(\d+)_K(\d+)_(PTH|NPTH)$/);
-  if (holeMatch) {
-    return ensureMountingHoleFootprint({
+/** Rebuilds a footprint from its ID alone, or says `null` when the ID is not one of its kind. */
+type FootprintBuilder = (id: string) => FootprintDef | null;
+
+function cableBreakoutFromId(id: string): FootprintDef | null {
+  const m = id.match(/^ModCable_(.+)_(\d+)p$/);
+  if (!m) return null;
+  const names = Array.from({ length: Number(m[2]) }, (_, i) => String(i + 1));
+  return buildCableBreakoutFootprint(id, m[1], names);
+}
+
+function headerFromId(id: string): FootprintDef | null {
+  const m = id.match(/^(?:BaseHeader|ModSock|ModSolder)_(.+)_(\d+)p$/);
+  return m && buildParametricHeaderFootprint(id, Number(m[2]), 2540);
+}
+
+function boardHoleFromId(id: string): FootprintDef | null {
+  const m = id.match(/^MountingHole_D(\d+)_K(\d+)_(PTH|NPTH)$/);
+  return (
+    m &&
+    ensureMountingHoleFootprint({
       id: 'MH',
       xMm: 0,
       yMm: 0,
-      drillMm: Number(holeMatch[1]) / 1000,
-      keepOutDiamMm: Number(holeMatch[2]) / 1000,
-      plated: holeMatch[3] === 'PTH'
-    });
-  }
-  const mechFp = synthesizeMechanicalFootprint(id);
-  if (mechFp) {
-    dynamicCache.set(id, mechFp);
-    return mechFp;
-  }
-  const paramFp = synthesizeParametricConnectorFootprint(id);
-  if (paramFp) {
-    dynamicCache.set(id, paramFp);
-    return paramFp;
+      drillMm: Number(m[1]) / 1000,
+      keepOutDiamMm: Number(m[2]) / 1000,
+      plated: m[3] === 'PTH'
+    })
+  );
+}
+
+/**
+ * One entry per family of IDs that carry their own measures. The first builder that knows the ID wins, so saved projects
+ * and share links get their footprints back without anything being registered beforehand.
+ */
+const FOOTPRINT_BUILDERS: ReadonlyArray<FootprintBuilder> = [
+  cableBreakoutFromId,
+  headerFromId,
+  boardHoleFromId,
+  synthesizeMechanicalFootprint,
+  synthesizeParametricConnectorFootprint,
+  synthesizeBatteryHolderFootprint
+];
+
+export function getFootprintDef(id: string): FootprintDef | null {
+  const known = getCachedFootprintDef(id);
+  if (known) return known;
+  for (const build of FOOTPRINT_BUILDERS) {
+    const def = build(id);
+    if (def) {
+      dynamicCache.set(id, def);
+      return def;
+    }
   }
   return null;
 }

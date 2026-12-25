@@ -1,0 +1,36 @@
+{
+  "$schema": "../../docs/schemas/holder-v1.schema.json",
+  "schema": "kcomp-holder/1",
+  "id": "keystone-1294",
+  "maker": "Keystone",
+  "model": "1294",
+  "cell": "9V",
+  "cells": 1,
+  "layout": {
+    "columns": 1,
+    "layers": 1,
+    "inLine": 1
+  },
+  "lengthMm": 53.9,
+  "widthMm": 29.6,
+  "trayHeightMm": 20.3,
+  "holes": {
+    "diameterMm": 3.3,
+    "pattern": "rect",
+    "distanceMm": 22.2,
+    "acrossMm": 23.8,
+    "edgeMm": 15.2
+  },
+  "connection": "pins",
+  "exit": "left",
+  "pins": {
+    "drillMm": 2.0,
+    "plus": [0.0, 8.45],
+    "minus": [0.0, 21.15]
+  },
+  "source": {
+    "title": "Keystone catalog, molded 9 volt battery holders",
+    "url": "https://www.farnell.com/datasheets/1703900.pdf",
+    "readOn": "2026-12-25"
+  }
+}

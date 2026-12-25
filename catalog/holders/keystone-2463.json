@@ -1,0 +1,29 @@
+{
+  "$schema": "../../docs/schemas/holder-v1.schema.json",
+  "schema": "kcomp-holder/1",
+  "id": "keystone-2463",
+  "maker": "Keystone",
+  "model": "2463",
+  "cell": "AA",
+  "cells": 2,
+  "layout": {
+    "columns": 2,
+    "layers": 1,
+    "inLine": 1
+  },
+  "lengthMm": 59.5,
+  "widthMm": 32.9,
+  "trayHeightMm": 16.0,
+  "holes": {
+    "diameterMm": 3.0,
+    "count": 2
+  },
+  "connection": "wires",
+  "exit": "right",
+  "source": {
+    "title": "Keystone catalog, plastic battery holders for AA and AAA",
+    "url": "https://learning.media.mit.edu/projects/gogo/parts_pdf/AApack%20-%201007.pdf",
+    "readOn": "2026-12-25",
+    "note": "The drawing has the diameter of the holes, but not where they are."
+  }
+}
