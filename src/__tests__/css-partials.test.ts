@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #90 CSS partials: one ordered manifest, 03 holds the compact shell only, components keep their responsive rules next
-// to their base rules, and each workspace owns one partial.
+// to their base rules, and each workspace owns one partial. #152: no rule of an @media block is dead because a plain rule comes later.
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { STYLES_DIR, cascade, declarations, selectors, stylePartials, type CssRule } from './helpers/css-cascade';
+import { STYLES_DIR, cascade, cssRules, declarations, element, selectors, stylePartials, valueAt, type CssRule } from './helpers/css-cascade';
 
 const inWidthBlock = (r: CssRule): boolean => r.container.length > 0 || r.media.some((m) => /max-width/.test(m));
 /** Classes and ids of the last compound that has any: `.cat-btn` for `.tabs > .cat-btn:hover`, `.row` for `.row input`. */
@@ -76,5 +76,58 @@ describe('#90 CSS partials', () => {
     const grid = at('02-catalog-inspector.css', '.catalog-list', 'display', PHONE);
     expect(grid).toBeGreaterThan(at('01-base-layout.css', '.catalog-list', 'display'));
     expect(grid).toBeGreaterThan(at('02-catalog-inspector.css', '.catalog-list', 'gap'));
+  });
+});
+
+describe('#152 rules in @media and @container blocks take effect', () => {
+  const isPlain = (r: CssRule): boolean => r.media.length === 0 && r.container.length === 0;
+  /** Named like a part of a shorthand, but not set by it. */
+  const NO_PART = /^(?:border-(?:radius|collapse|spacing)|flex-(?:direction|wrap|flow)|grid-(?:area|row|column)(?:-\w+)?|overflow-(?:wrap|anchor)|outline-offset)$/;
+  const isPart = (long: string, short: string): boolean =>
+    (long.startsWith(`${short}-`) && !NO_PART.test(long)) || (short === 'inset' && /^(?:top|right|bottom|left)$/.test(long)) || (short === 'gap' && /^(?:row|column)-gap$/.test(long));
+  /** Whether a later declaration sets `prop` again, also as shorthand (`padding` for `padding-left`) or in part. */
+  const setsAgain = (later: string, prop: string): boolean => later === prop || isPart(prop, later) || isPart(later, prop);
+  /** Declarations of conditional rules that a later plain rule with the same selector overrides, so they never apply. */
+  const dead = (rules: CssRule[]): string[] => {
+    const plain = new Map<string, { index: number; rule: CssRule }[]>();
+    rules.forEach((rule, index) => { if (isPlain(rule)) for (const s of selectors(rule)) plain.set(s, [...(plain.get(s) ?? []), { index, rule }]); });
+    return rules.flatMap((rule, index) => isPlain(rule) ? [] : selectors(rule).flatMap((s) => {
+      const later = (plain.get(s) ?? []).filter((p) => p.index > index);
+      return Object.entries(declarations(rule)).filter(([prop, value]) => later.some((p) => Object.entries(declarations(p.rule))
+        .some(([q, v]) => setsAgain(q, prop) && (/!important/.test(v) || !/!important/.test(value)))))
+        .map(([prop]) => `${rule.file} ${[...rule.media, ...rule.container].join(' ')} ${s} { ${prop} }`);
+    }));
+  };
+
+  it('no later plain rule with the same selector overrides them', () => {
+    expect(cascade().filter((r) => !isPlain(r)).length, 'rules this test looks at').toBeGreaterThan(200);
+    expect(dead(cascade()), 'move the block behind the plain rule, or delete the declaration').toEqual([]);
+  });
+
+  it('finds the same property, a shorthand, a part of it and @container, but no rule that wins', () => {
+    const css = (text: string): string[] => dead(cssRules('x.css', text)).map((d) => d.replace(/^.* (\S+ \{)/, '$1'));
+    const PHONE = '@media (max-width: 599px)';
+    expect(css(`${PHONE} { .a { gap: 1px; } } .a { gap: 2px; }`)).toEqual(['.a { gap }']);
+    expect(css(`${PHONE} { .a { padding-left: 1px; } } .b, .a { padding: 2px; }`)).toEqual(['.a { padding-left }']);
+    expect(css(`${PHONE} { .a { overflow: auto; } } .a { overflow-x: hidden; }`)).toEqual(['.a { overflow }']);
+    expect(css(`${PHONE} { .a { left: 0; } } .a { inset: 0; }`)).toEqual(['.a { left }']);
+    expect(css('@container dialog (max-width: 600px) { .a { gap: 1px; } } .a { gap: 2px; }')).toEqual(['.a { gap }']);
+    expect(css(`${PHONE} { .a { column-gap: 1px; } } .a { gap: 2px; }`)).toEqual(['.a { column-gap }']);
+    expect(css(`.a { gap: 2px; } ${PHONE} { .a { gap: 1px; } }`), 'behind the plain rule').toEqual([]);
+    expect(css(`${PHONE} { .a { border-radius: 0; flex-wrap: wrap; } } .a { border: none; flex: 1; }`), 'no part of the shorthand').toEqual([]);
+    expect(css(`${PHONE} { .a { gap: 1px !important; } } .a { gap: 2px; }`), 'important').toEqual([]);
+    expect(css(`${PHONE} { .a { gap: 1px; } } .a:hover { gap: 2px; } .a { color: red; }`), 'other selector or property').toEqual([]);
+  });
+
+  it('tightens the Shield header up to 1080 px, not above', () => {
+    const at = (chain: string, prop: string, width: number): string | null => valueAt(element(`html body div.shield-header-bar ${chain}`), prop, width);
+    for (const [chain, prop, tight, wide] of [
+      ['div.shield-header-top', 'padding', '5px 8px', '6px 10px'], ['div.shield-header-top', 'gap', '6px', '8px'],
+      ['button.shield-step-btn', 'padding', '0 7px', '0 10px'],
+      ['div.shield-options-bar', 'padding', '4px 8px', '5px 10px'], ['div.shield-options-bar', 'gap', '5px', '6px']
+    ] as const) {
+      for (const width of [1024, 1080]) expect(at(chain, prop, width), `${chain} { ${prop} } at ${width}px`).toBe(tight);
+      for (const width of [1081, 1440]) expect(at(chain, prop, width), `${chain} { ${prop} } at ${width}px`).toBe(wide);
+    }
   });
 });

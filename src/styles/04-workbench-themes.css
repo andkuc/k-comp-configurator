@@ -204,12 +204,6 @@
   .brand-sub {
     display: none;
   }
-  .project-name-input {
-    width: 165px;
-  }
-  .project-name-input:focus {
-    width: 205px;
-  }
 }
 
 @media (max-width: 1023px) {

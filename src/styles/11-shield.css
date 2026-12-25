@@ -352,31 +352,6 @@ html[data-theme="light"] .shield-part-btn.active {
   background: #e0f2fe;
   border-color: #0284c7;
 }
-@media (max-width: 1080px) {
-  .shield-body {
-    grid-template-columns: 42px 192px minmax(280px, 1fr) 216px;
-  }
-  .shield-body.is-bom-collapsed {
-    grid-template-columns: 42px minmax(300px, 1fr) 216px;
-  }
-  .shield-header-top {
-    padding: 5px 8px;
-    gap: 6px;
-  }
-  .shield-step-btn {
-    padding: 0 7px;
-  }
-  .shield-options-bar {
-    padding: 4px 8px;
-    gap: 5px;
-  }
-  .shield-status-hint {
-    display: none;
-  }
-  .shield-cli-feedback {
-    max-width: 210px;
-  }
-}
 /* v0.5.0-b: Logical Signals UI */
 .shield-signal-chip {
   display: flex;
@@ -697,6 +672,32 @@ html[data-theme="light"] .shield-meter-bar {
   background: var(--surface-2);
   min-height: 36px;
   border-radius: 0 0 8px 8px;
+}
+/* #152: behind the plain rules, or it never wins. The tighter header lets the options bar fit in one row at 1024 px. */
+@media (max-width: 1080px) {
+  .shield-body {
+    grid-template-columns: 42px 192px minmax(280px, 1fr) 216px;
+  }
+  .shield-body.is-bom-collapsed {
+    grid-template-columns: 42px minmax(300px, 1fr) 216px;
+  }
+  .shield-status-hint {
+    display: none;
+  }
+  .shield-cli-feedback {
+    max-width: 210px;
+  }
+  .shield-header-top {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .shield-step-btn {
+    padding: 0 7px;
+  }
+  .shield-options-bar {
+    padding: 4px 8px;
+    gap: 5px;
+  }
 }
 .shield-active-tool-chip {
   display: inline-flex;

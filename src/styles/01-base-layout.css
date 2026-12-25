@@ -709,10 +709,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 }
 /* 05-blocks-api.css loads later and overrides the .code-actions sizes in the Code tab */
 @media (max-width: 1023px) {
-  .code-actions {
-    gap: 8px;
-  }
-
   .code-actions .btn {
     flex: 1;
     justify-content: center;
@@ -721,8 +717,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   }
 
   .code-block {
-    font-size: var(--fs-code);
-    line-height: 1.55;
     -webkit-overflow-scrolling: touch;
   }
 }
