@@ -8,6 +8,7 @@ import type {
   PointUm
 } from '../../../types';
 import {
+  collidingBodyIds,
   getFootprintDef,
   getPartCourtyardBoundsUm,
   mmToUm,
@@ -333,11 +334,7 @@ export function renderShieldCanvas2D(
   drawTracesAndVias(ctx, store, ovPal);
 
   // 3. Collision lookup set
-  const collidingIds = new Set<string>();
-  for (const c of store.assembly?.collisions || []) {
-    collidingIds.add(c.bodyAId);
-    collidingIds.add(c.bodyBId);
-  }
+  const collidingIds = collidingBodyIds(store.assembly);
 
   // 4. Placed parts (far side first, #73; then base headers before discrete parts)
   const ordered = [...store.doc.parts].sort(

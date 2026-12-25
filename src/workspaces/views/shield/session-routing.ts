@@ -13,6 +13,7 @@ import type {
 import {
   build45PolylineUm,
   cmdAddRoute,
+  cmdFlipGroup,
   cmdNormalizeTraceWidthsToRules,
   cmdNormalizeViasToRules,
   cmdResizeNetTraces,
@@ -22,7 +23,7 @@ import {
   evaluateLiveRouteClearance,
   getDefaultTraceWidthForNet,
   polylineToTraceSegments,
-  routeSingleNetAStar,
+  routeAirwire,
   snapRouteTarget,
   type KneeMode,
   type LiveClearanceResult,
@@ -281,14 +282,7 @@ export function runAStarAssistAction(host: RouteSessionHost, airwireId?: string)
     ? airwires.find((a) => a.id === airwireId) || airwires[0]
     : [...airwires].sort((a, b) => a.lengthUm - b.lengthUm)[0];
 
-  const res = routeSingleNetAStar(host.doc, host.board, {
-    netId: target.netId,
-    fromXUm: target.fromXUm,
-    fromYUm: target.fromYUm,
-    toXUm: target.toXUm,
-    toYUm: target.toYUm,
-    preferredLayer: host.activeLayer
-  });
+  const res = routeAirwire(host.doc, host.board, target, host.preflight.pours.islands, host.activeLayer);
   if (!res.ok) {
     host.statusMessage = `A* Assist could not route ${target.netLabel}: ${res.reason || 'blocked'}`;
     host.astarPreview = null;
@@ -303,6 +297,15 @@ export function runAStarAssistAction(host: RouteSessionHost, airwireId?: string)
   };
   host.statusMessage = `A* proposed ${res.traces.length} seg + ${res.vias.length} via for ${target.netLabel}.`;
   return true;
+}
+
+/** Quick fix of the coach: routes one airwire at once, without a preview to accept. */
+function connectAirwire(host: RouteSessionHost, airwireId: string, label: string): void {
+  const airwire = host.preflight?.connectivity.airwires.find((a) => a.id === airwireId);
+  if (!airwire || !host.preflight || !host.doc || !host.board) return;
+  const res = routeAirwire(host.doc, host.board, airwire, host.preflight.pours.islands, host.activeLayer);
+  host.statusMessage = res.ok ? null : `A* Assist could not route ${airwire.netLabel}: ${res.reason || 'blocked'}`;
+  if (res.ok) host.execute(cmdAddRoute(res.traces, res.vias, `${label} (${airwire.netLabel})`));
 }
 
 export function toggleGndPourAction(host: RouteSessionHost, layer: CopperLayerId): void {
@@ -356,6 +359,10 @@ export function applyCoachQuickFixAction(host: RouteSessionHost, fix: ShieldCoac
         )
       );
     }
+  } else if (fix.kind === 'route-airwire') {
+    connectAirwire(host, fix.airwireId, fix.label);
+  } else if (fix.kind === 'swap-trace-layers') {
+    host.execute({ ...cmdFlipGroup({ partIds: [], traceIds: fix.traceIds, viaIds: [] }), label: fix.label });
   } else if (fix.kind === 'switch-view-stackup') {
     host.viewMode = 'stackup';
   }

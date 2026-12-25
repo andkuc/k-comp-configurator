@@ -1,25 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure DOM-Free Net Connectivity Graph (Union-Find) & Minimum Spanning Tree (MST) Ratsnest Engine
-import type { CopperLayerId, IntUm, PointUm, ShieldDocument, ShieldTraceSegment, ShieldVia } from '../../../types';
-import {
-  distPointToPadCopperUm,
-  distPointsUm,
-  distSegmentToPadCopperUm,
-  pointInPolygonUm,
-  pointToSegmentDistUm,
-  resolveAllPads,
-  segmentToSegmentDistUm,
-  type ResolvedPad
-} from './geom';
-
-export interface PourIslandConnectivityRef {
-  readonly id: string;
-  readonly netId: string;
-  readonly layer: CopperLayerId;
-  readonly outer: ReadonlyArray<PointUm>;
-  readonly holes: ReadonlyArray<ReadonlyArray<PointUm>>;
-}
+// Pure DOM-Free Net Connectivity Report & Minimum Spanning Tree (MST) Ratsnest Engine
+import type { CopperLayerId, IntUm, ShieldDocument } from '../../../types';
+import { distPointsUm, resolveAllPads, type ResolvedPad } from './geom';
+import { DisjointSet, buildNetGraph, type NetCopper, type NetGraph, type PourIslandConnectivityRef } from './net-graph';
 
 export interface RatsnestAirwire {
   readonly id: string;
@@ -31,7 +15,32 @@ export interface RatsnestAirwire {
   readonly toYUm: IntUm;
   readonly fromLayer: CopperLayerId;
   readonly toLayer: CopperLayerId;
+  /** All layers on which copper joins this end (`fromLayer` / `toLayer` is the first of them). */
+  readonly fromLayers: ReadonlyArray<CopperLayerId>;
+  readonly toLayers: ReadonlyArray<CopperLayerId>;
+  /**
+   * The pad whose copper arrives on the side its part covers (see `CoveredJoint`). Such an airwire has no length: it
+   * leads from the lead on its solder side to that copper.
+   */
+  readonly coveredPadKey?: string;
   readonly lengthUm: IntUm;
+}
+
+/**
+ * Copper that arrives at a pad only on the side its part covers, on a board without plated holes: nobody can solder it
+ * there, so the net is open. Listed only for open nets, one entry for each repair.
+ */
+export interface CoveredJoint {
+  readonly netId: string;
+  readonly netLabel: string;
+  /** The covered layer. */
+  readonly layer: CopperLayerId;
+  /** One pad, or every pad on the way of a trace that has no joint at any end. */
+  readonly pads: ReadonlyArray<ResolvedPad>;
+  /** The airwires that stand for it. */
+  readonly airwireIds: ReadonlyArray<string>;
+  /** The traces that arrive there, with everything they are connected with. */
+  readonly traceIds: ReadonlyArray<string>;
 }
 
 export interface NetConnectivityStat {
@@ -49,86 +58,182 @@ export interface ConnectivityReport {
   readonly unroutedNetCount: number;
   readonly totalRoutableNets: number;
   readonly netStats: ReadonlyArray<NetConnectivityStat>;
+  readonly coveredJoints: ReadonlyArray<CoveredJoint>;
 }
 
 interface AnchorPoint {
   readonly xUm: IntUm;
   readonly yUm: IntUm;
-  readonly layer: CopperLayerId;
+  readonly layers: ReadonlyArray<CopperLayerId>;
 }
 
-class DisjointSet {
-  private readonly parent: number[];
-  constructor(size: number) {
-    this.parent = Array.from({ length: size }, (_, i) => i);
+const BOTH_LAYERS: ReadonlyArray<CopperLayerId> = ['F.Cu', 'B.Cu'];
+
+function groupByNet<T extends { readonly netId: string }>(items: ReadonlyArray<T>): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const it of items) {
+    const list = out.get(it.netId);
+    if (list) list.push(it);
+    else out.set(it.netId, [it]);
   }
-  find(i: number): number {
-    let r = i;
-    while (this.parent[r] !== r) r = this.parent[r];
-    let cur = i;
-    while (this.parent[cur] !== r) {
-      const nxt = this.parent[cur];
-      this.parent[cur] = r;
-      cur = nxt;
+  return out;
+}
+
+/** Copper of one net (pads that take part in the connectivity, traces, vias, pour islands). */
+export function collectNetCopper(
+  doc: ShieldDocument,
+  pourIslands: ReadonlyArray<PourIslandConnectivityRef>,
+  netId: string
+): NetCopper {
+  return {
+    pads: resolveAllPads(doc).filter((p) => p.netId === netId && p.kind !== 'npth'),
+    traces: doc.traces.filter((t) => t.netId === netId),
+    vias: doc.vias.filter((v) => v.netId === netId),
+    islands: pourIslands.filter((i) => i.netId === netId)
+  };
+}
+
+function toAirwire(
+  net: { readonly id: string; readonly label: string },
+  seq: number,
+  a: AnchorPoint,
+  b: AnchorPoint,
+  lengthUm: number,
+  coveredPadKey?: string
+): RatsnestAirwire {
+  return {
+    id: `air_${net.id}_${seq}`,
+    netId: net.id,
+    netLabel: net.label,
+    fromXUm: a.xUm,
+    fromYUm: a.yUm,
+    toXUm: b.xUm,
+    toYUm: b.yUm,
+    fromLayer: a.layers[0] ?? 'F.Cu',
+    toLayer: b.layers[0] ?? 'F.Cu',
+    fromLayers: a.layers,
+    toLayers: b.layers,
+    ...(coveredPadKey ? { coveredPadKey } : {}),
+    lengthUm: Math.round(lengthUm)
+  };
+}
+
+/** Prim's MST across disconnected clusters using closest anchor pair between clusters. */
+function connectClusters(clusterList: ReadonlyArray<ReadonlyArray<AnchorPoint>>): Array<{ a: AnchorPoint; b: AnchorPoint; dist: number }> {
+  const edges: Array<{ a: AnchorPoint; b: AnchorPoint; dist: number }> = [];
+  const visited = new Set<number>([0]);
+  while (visited.size < clusterList.length) {
+    let best: { a: AnchorPoint; b: AnchorPoint; dist: number } | null = null;
+    let bestNext = -1;
+    for (const u of visited) {
+      for (let v = 0; v < clusterList.length; v++) {
+        if (visited.has(v)) continue;
+        for (const a of clusterList[u]) {
+          for (const b of clusterList[v]) {
+            const dist = distPointsUm(a.xUm, a.yUm, b.xUm, b.yUm);
+            if (dist < (best?.dist ?? Infinity)) {
+              best = { a, b, dist };
+              bestNext = v;
+            }
+          }
+        }
+      }
     }
-    return r;
+    if (!best) break;
+    visited.add(bestNext);
+    edges.push(best);
   }
-  union(a: number, b: number): void {
-    const ra = this.find(a);
-    const rb = this.find(b);
-    if (ra !== rb) this.parent[ra] = rb;
+  return edges;
+}
+
+/** Pads, trace ends and vias of each cluster, so that the ratsnest takes the shortest jump. */
+function collectAnchors(net: NetCopper, graph: NetGraph, groupOf: (cluster: number) => number | undefined): AnchorPoint[][] {
+  const groups = new Map<number, AnchorPoint[]>();
+  net.pads.forEach((p, i) => {
+    const key = groupOf(graph.leads[i])!;
+    const anchor: AnchorPoint = { xUm: p.xUm, yUm: p.yUm, layers: p.solderLayers };
+    const list = groups.get(key);
+    if (list) list.push(anchor);
+    else groups.set(key, [anchor]);
+  });
+  // Trace ends & vias only where a pad is connected: copper without any joint is no target
+  const add = (cluster: number, ...anchors: AnchorPoint[]): void => {
+    const key = groupOf(cluster);
+    if (key !== undefined) groups.get(key)!.push(...anchors);
+  };
+  net.traces.forEach((t, i) => {
+    add(graph.traces[i], { xUm: t.x1Um, yUm: t.y1Um, layers: [t.layer] }, { xUm: t.x2Um, yUm: t.y2Um, layers: [t.layer] });
+  });
+  net.vias.forEach((v, i) => add(graph.vias[i], { xUm: v.xUm, yUm: v.yUm, layers: BOTH_LAYERS }));
+  return Array.from(groups.values());
+}
+
+function coveredLayer(pad: ResolvedPad): CopperLayerId {
+  return pad.layers.find((l) => !pad.solderLayers.includes(l)) ?? 'F.Cu';
+}
+
+/** Covered pads by the cluster of the copper that arrives there, without the clusters that have a joint elsewhere. */
+function findJointlessCopper(net: NetCopper, graph: NetGraph, hasLead: (cluster: number) => boolean): Map<number, ResolvedPad[]> {
+  const padsByCluster = new Map<number, ResolvedPad[]>();
+  net.pads.forEach((p, i) => {
+    const ring = graph.coveredRings[i];
+    if (ring === null || hasLead(ring)) return;
+    const list = padsByCluster.get(ring);
+    if (list) list.push(p);
+    else padsByCluster.set(ring, [p]);
+  });
+  return padsByCluster;
+}
+
+/** Airwires & covered joints of one net; no airwire when it is closed. */
+function analyzeNet(
+  net: { readonly id: string; readonly label: string },
+  copper: NetCopper
+): { clusterCount: number; airwires: RatsnestAirwire[]; coveredJoints: CoveredJoint[] } {
+  const graph = buildNetGraph(copper);
+  // Clusters with at least one lead, in the order of their first pad
+  const index = new Map([...new Set(graph.leads)].map((cluster, i) => [cluster, i]));
+  const airwires: RatsnestAirwire[] = [];
+  const coveredJoints: CoveredJoint[] = [];
+  if (index.size < 2) return { clusterCount: index.size, airwires, coveredJoints };
+
+  // First the pads whose copper already arrives, but on the covered side: the missing link is right at the pad
+  const linked = new DisjointSet(index.size);
+  const groupOf = (cluster: number): number | undefined => {
+    const i = index.get(cluster);
+    return i === undefined ? undefined : linked.find(i);
+  };
+  const addJoint = (cluster: number, pads: ReadonlyArray<ResolvedPad>, links: ReadonlyArray<RatsnestAirwire>): void => {
+    coveredJoints.push({
+      netId: net.id,
+      netLabel: net.label,
+      layer: coveredLayer(pads[0]),
+      pads,
+      airwireIds: links.map((a) => a.id),
+      traceIds: copper.traces.filter((_, i) => graph.traces[i] === cluster).map((t) => t.id)
+    });
+  };
+  copper.pads.forEach((pad, i) => {
+    const ring = graph.coveredRings[i];
+    const ringGroup = ring === null ? undefined : groupOf(ring);
+    const leadGroup = groupOf(graph.leads[i])!;
+    if (ring === null || ringGroup === undefined || ringGroup === leadGroup) return;
+    linked.union(leadGroup, ringGroup);
+    const at = { xUm: pad.xUm, yUm: pad.yUm };
+    const lead: AnchorPoint = { ...at, layers: pad.solderLayers };
+    const airwire = toAirwire(net, airwires.length, lead, { ...at, layers: [coveredLayer(pad)] }, 0, pad.key);
+    airwires.push(airwire);
+    addJoint(ring, [pad], [airwire]);
+  });
+
+  for (const e of connectClusters(collectAnchors(copper, graph, groupOf))) {
+    airwires.push(toAirwire(net, airwires.length, e.a, e.b, e.dist));
   }
-}
-
-function pointInsideIsland(xUm: number, yUm: number, island: PourIslandConnectivityRef): boolean {
-  if (!pointInPolygonUm(xUm, yUm, island.outer)) return false;
-  for (const h of island.holes) {
-    if (pointInPolygonUm(xUm, yUm, h)) return false;
+  for (const [cluster, pads] of findJointlessCopper(copper, graph, (c) => index.has(c))) {
+    const isPad = (xUm: IntUm, yUm: IntUm): boolean => pads.some((p) => p.xUm === xUm && p.yUm === yUm);
+    addJoint(cluster, pads, airwires.filter((a) => isPad(a.fromXUm, a.fromYUm) && isPad(a.toXUm, a.toYUm)));
   }
-  return true;
-}
-
-function padTouchesIsland(pad: ResolvedPad, island: PourIslandConnectivityRef): boolean {
-  if (!pad.layers.includes(island.layer)) return false;
-  if (pointInsideIsland(pad.xUm, pad.yUm, island)) return true;
-  // Also check thermal spoke radial probes (4 cardinal + 4 diagonal at pad edge + 600 µm)
-  const probeR = Math.round(Math.max(pad.widthUm, pad.heightUm) / 2 + 650);
-  const probes: ReadonlyArray<readonly [number, number]> = [
-    [probeR, 0],
-    [-probeR, 0],
-    [0, probeR],
-    [0, -probeR],
-    [Math.round(probeR * 0.7), Math.round(probeR * 0.7)],
-    [-Math.round(probeR * 0.7), Math.round(probeR * 0.7)],
-    [Math.round(probeR * 0.7), -Math.round(probeR * 0.7)],
-    [-Math.round(probeR * 0.7), -Math.round(probeR * 0.7)]
-  ];
-  for (const [dx, dy] of probes) {
-    if (pointInsideIsland(pad.xUm + dx, pad.yUm + dy, island)) return true;
-  }
-  return false;
-}
-
-function traceTouchesTrace(a: ShieldTraceSegment, b: ShieldTraceSegment): boolean {
-  if (a.layer !== b.layer) return false;
-  const tol = (a.widthUm + b.widthUm) / 2 + 40;
-  return segmentToSegmentDistUm(a.x1Um, a.y1Um, a.x2Um, a.y2Um, b.x1Um, b.y1Um, b.x2Um, b.y2Um) <= tol;
-}
-
-function traceTouchesVia(t: ShieldTraceSegment, v: ShieldVia): boolean {
-  const tol = t.widthUm / 2 + v.diameterUm / 2 + 40;
-  return pointToSegmentDistUm(v.xUm, v.yUm, t.x1Um, t.y1Um, t.x2Um, t.y2Um) <= tol;
-}
-
-function traceTouchesPad(t: ShieldTraceSegment, p: ResolvedPad): boolean {
-  if (!p.layers.includes(t.layer)) return false;
-  const tol = t.widthUm / 2 + 40;
-  return distSegmentToPadCopperUm(t.x1Um, t.y1Um, t.x2Um, t.y2Um, p) <= tol;
-}
-
-function viaTouchesPad(v: ShieldVia, p: ResolvedPad): boolean {
-  const tol = v.diameterUm / 2 + 40;
-  return distPointToPadCopperUm(v.xUm, v.yUm, p) <= tol;
+  return { clusterCount: index.size, airwires, coveredJoints };
 }
 
 /**
@@ -139,243 +244,45 @@ export function computeShieldConnectivity(
   doc: ShieldDocument,
   pourIslands: ReadonlyArray<PourIslandConnectivityRef> = []
 ): ConnectivityReport {
-  const allPads = resolveAllPads(doc);
   const netLabels = new Map(doc.nets.map((n) => [n.id, n.label]));
-
-  const padsByNet = new Map<string, ResolvedPad[]>();
-  for (const p of allPads) {
-    if (!p.netId || p.kind === 'npth') continue;
-    let arr = padsByNet.get(p.netId);
-    if (!arr) {
-      arr = [];
-      padsByNet.set(p.netId, arr);
-    }
-    arr.push(p);
-  }
-
-  const tracesByNet = new Map<string, ShieldTraceSegment[]>();
-  for (const t of doc.traces) {
-    let arr = tracesByNet.get(t.netId);
-    if (!arr) {
-      arr = [];
-      tracesByNet.set(t.netId, arr);
-    }
-    arr.push(t);
-  }
-
-  const viasByNet = new Map<string, ShieldVia[]>();
-  for (const v of doc.vias) {
-    let arr = viasByNet.get(v.netId);
-    if (!arr) {
-      arr = [];
-      viasByNet.set(v.netId, arr);
-    }
-    arr.push(v);
-  }
-
-  const islandsByNet = new Map<string, PourIslandConnectivityRef[]>();
-  for (const isl of pourIslands) {
-    let arr = islandsByNet.get(isl.netId);
-    if (!arr) {
-      arr = [];
-      islandsByNet.set(isl.netId, arr);
-    }
-    arr.push(isl);
-  }
+  const padsByNet = groupByNet(resolveAllPads(doc).filter((p) => p.netId && p.kind !== 'npth'));
+  const tracesByNet = groupByNet(doc.traces);
+  const viasByNet = groupByNet(doc.vias);
+  const islandsByNet = groupByNet(pourIslands);
 
   const airwires: RatsnestAirwire[] = [];
+  const coveredJoints: CoveredJoint[] = [];
   const netStats: NetConnectivityStat[] = [];
-  let routedNetCount = 0;
-  let unroutedNetCount = 0;
 
-  const sortedNetIds = Array.from(padsByNet.keys()).sort();
-
-  for (const netId of sortedNetIds) {
-    const pads = padsByNet.get(netId) || [];
+  for (const netId of Array.from(padsByNet.keys()).sort()) {
+    const pads = padsByNet.get(netId) ?? [];
     // Ignore nets that only appear on base-board headers with no user/shield parts connected
     const hasNonHeaderPad = pads.some((p) => p.partRole !== 'base-header');
     if (pads.length < 2 || !hasNonHeaderPad) continue;
 
-    const traces = tracesByNet.get(netId) || [];
-    const vias = viasByNet.get(netId) || [];
-    const islands = islandsByNet.get(netId) || [];
-
-    const padOffset = 0;
-    const traceOffset = pads.length;
-    const viaOffset = traceOffset + traces.length;
-    const islandOffset = viaOffset + vias.length;
-    const totalNodes = islandOffset + islands.length;
-    const dsu = new DisjointSet(totalNodes);
-
-    // Base-header pads sharing the exact same board net (e.g., TOP_GND, PWR_GND1, PWR_GND2) are
-    // already electrically joined on the mated base board underneath!
-    const baseHeaderPadIndices: number[] = [];
-    pads.forEach((p, idx) => {
-      if (p.partRole === 'base-header') baseHeaderPadIndices.push(idx);
-    });
-    for (let i = 1; i < baseHeaderPadIndices.length; i++) {
-      dsu.union(baseHeaderPadIndices[0], baseHeaderPadIndices[i]);
-    }
-
-    // Wire-jumper (0 Ohm bridge) pads on the same jumper are physically shorted by the top wire bridge
-    const jumperFirstPad = new Map<string, number>();
-    pads.forEach((p, idx) => {
-      if (p.partRole !== 'jumper') return;
-      const prev = jumperFirstPad.get(p.partId);
-      if (prev === undefined) jumperFirstPad.set(p.partId, idx);
-      else dsu.union(prev, idx);
-    });
-
-    // Trace <-> Trace
-    for (let i = 0; i < traces.length; i++) {
-      for (let j = i + 1; j < traces.length; j++) {
-        if (traceTouchesTrace(traces[i], traces[j])) {
-          dsu.union(traceOffset + i, traceOffset + j);
-        }
-      }
-    }
-
-    // Trace <-> Pad
-    for (let ti = 0; ti < traces.length; ti++) {
-      for (let pi = 0; pi < pads.length; pi++) {
-        if (traceTouchesPad(traces[ti], pads[pi])) {
-          dsu.union(traceOffset + ti, padOffset + pi);
-        }
-      }
-    }
-
-    // Via <-> Pad / Trace / Via
-    for (let vi = 0; vi < vias.length; vi++) {
-      const v = vias[vi];
-      for (let pi = 0; pi < pads.length; pi++) {
-        if (viaTouchesPad(v, pads[pi])) dsu.union(viaOffset + vi, padOffset + pi);
-      }
-      for (let ti = 0; ti < traces.length; ti++) {
-        if (traceTouchesVia(traces[ti], v)) dsu.union(viaOffset + vi, traceOffset + ti);
-      }
-      for (let vj = vi + 1; vj < vias.length; vj++) {
-        const vb = vias[vj];
-        if (distPointsUm(v.xUm, v.yUm, vb.xUm, vb.yUm) <= (v.diameterUm + vb.diameterUm) / 2 + 40) {
-          dsu.union(viaOffset + vi, viaOffset + vj);
-        }
-      }
-    }
-
-    // Copper Pour Islands <-> Pads / Vias / Traces
-    for (let ii = 0; ii < islands.length; ii++) {
-      const isl = islands[ii];
-      for (let pi = 0; pi < pads.length; pi++) {
-        if (padTouchesIsland(pads[pi], isl)) dsu.union(islandOffset + ii, padOffset + pi);
-      }
-      for (let vi = 0; vi < vias.length; vi++) {
-        if (pointInsideIsland(vias[vi].xUm, vias[vi].yUm, isl)) dsu.union(islandOffset + ii, viaOffset + vi);
-      }
-      for (let ti = 0; ti < traces.length; ti++) {
-        const tr = traces[ti];
-        if (
-          tr.layer === isl.layer &&
-          (pointInsideIsland(tr.x1Um, tr.y1Um, isl) || pointInsideIsland(tr.x2Um, tr.y2Um, isl))
-        ) {
-          dsu.union(islandOffset + ii, traceOffset + ti);
-        }
-      }
-    }
-
-    // Group pad-bearing connected components (clusters)
-    const clusters = new Map<number, AnchorPoint[]>();
-    for (let pi = 0; pi < pads.length; pi++) {
-      const root = dsu.find(padOffset + pi);
-      let list = clusters.get(root);
-      if (!list) {
-        list = [];
-        clusters.set(root, list);
-      }
-      const p = pads[pi];
-      list.push({ xUm: p.xUm, yUm: p.yUm, layer: p.layers[0] || 'F.Cu' });
-    }
-    // Also add trace endpoints & vias into their existing pad clusters for shortest ratsnest jumps
-    for (let ti = 0; ti < traces.length; ti++) {
-      const root = dsu.find(traceOffset + ti);
-      const list = clusters.get(root);
-      if (list) {
-        const tr = traces[ti];
-        list.push({ xUm: tr.x1Um, yUm: tr.y1Um, layer: tr.layer });
-        list.push({ xUm: tr.x2Um, yUm: tr.y2Um, layer: tr.layer });
-      }
-    }
-    for (let vi = 0; vi < vias.length; vi++) {
-      const root = dsu.find(viaOffset + vi);
-      const list = clusters.get(root);
-      if (list) {
-        list.push({ xUm: vias[vi].xUm, yUm: vias[vi].yUm, layer: 'F.Cu' });
-      }
-    }
-
-    const clusterList = Array.from(clusters.values());
     const netLabel = netLabels.get(netId) || netId;
-    const unroutedCount = Math.max(0, clusterList.length - 1);
-    netStats.push({
-      netId,
-      netLabel,
-      padCount: pads.length,
-      clusterCount: clusterList.length,
-      unroutedCount
-    });
-
-    if (unroutedCount === 0) {
-      routedNetCount++;
-      continue;
-    }
-    unroutedNetCount++;
-
-    // Prim's MST across disconnected clusters using closest anchor pair between clusters
-    const visited = new Set<number>([0]);
-    let edgeSeq = 0;
-    while (visited.size < clusterList.length) {
-      let bestDist = Infinity;
-      let bestNext = -1;
-      let bestA: AnchorPoint | null = null;
-      let bestB: AnchorPoint | null = null;
-
-      for (const u of visited) {
-        for (let v = 0; v < clusterList.length; v++) {
-          if (visited.has(v)) continue;
-          for (const pa of clusterList[u]) {
-            for (const pb of clusterList[v]) {
-              const d = distPointsUm(pa.xUm, pa.yUm, pb.xUm, pb.yUm);
-              if (d < bestDist) {
-                bestDist = d;
-                bestNext = v;
-                bestA = pa;
-                bestB = pb;
-              }
-            }
-          }
-        }
+    const res = analyzeNet(
+      { id: netId, label: netLabel },
+      {
+        pads,
+        traces: tracesByNet.get(netId) ?? [],
+        vias: viasByNet.get(netId) ?? [],
+        islands: islandsByNet.get(netId) ?? []
       }
-      if (bestNext < 0 || !bestA || !bestB) break;
-      visited.add(bestNext);
-      airwires.push({
-        id: `air_${netId}_${edgeSeq++}`,
-        netId,
-        netLabel,
-        fromXUm: bestA.xUm,
-        fromYUm: bestA.yUm,
-        toXUm: bestB.xUm,
-        toYUm: bestB.yUm,
-        fromLayer: bestA.layer,
-        toLayer: bestB.layer,
-        lengthUm: Math.round(bestDist)
-      });
-    }
+    );
+    airwires.push(...res.airwires);
+    coveredJoints.push(...res.coveredJoints);
+    netStats.push({ netId, netLabel, padCount: pads.length, clusterCount: res.clusterCount, unroutedCount: res.clusterCount - 1 });
   }
 
+  const unroutedNetCount = netStats.filter((s) => s.unroutedCount > 0).length;
   return {
     airwires,
     totalAirwires: airwires.length,
-    routedNetCount,
+    routedNetCount: netStats.length - unroutedNetCount,
     unroutedNetCount,
-    totalRoutableNets: routedNetCount + unroutedNetCount,
-    netStats
+    totalRoutableNets: netStats.length,
+    netStats,
+    coveredJoints
   };
 }

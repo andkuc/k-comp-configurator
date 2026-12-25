@@ -85,6 +85,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
       { kind: 'line', x1Um: 3200, y1Um: 0, x2Um: 4100, y2Um: 0 }
     ],
     electrical: { modelKind: 'resistor', defaultValueLabel: '10k Ω', defaults: { resistanceOhm: 10000, powerRatingW: 0.25 } },
+    openLeads: true,
     body3d: [{ shape: 'box', xUm: -3200, yUm: -1200, zUm: 0, widthUm: 6400, depthUm: 2400, heightUm: 2600, colorHex: '#6cb4ee' }]
   },
   {
@@ -113,6 +114,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     courtyardUm: { xUm: -2600, yUm: -1500, widthUm: 5200, heightUm: 3000 },
     silkscreen: [{ kind: 'rect', xUm: -2200, yUm: -1100, widthUm: 4400, heightUm: 2200 }],
     electrical: { modelKind: 'capacitor', defaultValueLabel: '100 nF', defaults: { capacitanceF: 1e-7 } },
+    openLeads: true,
     body3d: [{ shape: 'box', xUm: -2200, yUm: -1100, zUm: 0, widthUm: 4400, depthUm: 2200, heightUm: 5000, colorHex: '#f59e0b' }]
   },
   {
@@ -183,6 +185,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
       { kind: 'line', x1Um: 2400, y1Um: -1600, x2Um: 2400, y2Um: 1600 }
     ],
     electrical: { modelKind: 'led', polarized: true, defaultValueLabel: 'LED Red', defaults: { forwardVoltageV: 2.0, maxCurrentMa: 20, color: 'red' } },
+    openLeads: true,
     body3d: [{ shape: 'cylinder', xUm: 0, yUm: 0, zUm: 0, diameterUm: 5000, heightUm: 8600, colorHex: '#ef4444' }],
     enclosureFeatures: [{ id: 'led_window', kind: 'top-window', accessFace: 'top', xUm: -2600, yUm: -2600, zUm: 8600, widthUm: 5200, heightUm: 5200, clearanceUm: 300, label: 'LED 5mm' }]
   },
@@ -201,6 +204,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     courtyardUm: { xUm: -2400, yUm: -2100, widthUm: 4800, heightUm: 4200 },
     silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: 1800 }],
     electrical: { modelKind: 'led', polarized: true, defaultValueLabel: 'LED Green', defaults: { forwardVoltageV: 2.1, maxCurrentMa: 20, color: 'green' } },
+    openLeads: true,
     body3d: [{ shape: 'cylinder', xUm: 0, yUm: 0, zUm: 0, diameterUm: 3000, heightUm: 5400, colorHex: '#22c55e' }],
     enclosureFeatures: [{ id: 'led3_window', kind: 'top-window', accessFace: 'top', xUm: -1600, yUm: -1600, zUm: 5400, widthUm: 3200, heightUm: 3200, clearanceUm: 300, label: 'LED 3mm' }]
   },
@@ -236,6 +240,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
       { kind: 'line', x1Um: 1600, y1Um: -1350, x2Um: 1600, y2Um: 1350 }
     ],
     electrical: { modelKind: 'diode', polarized: true, defaultValueLabel: '1N5819', defaults: { forwardVoltageV: 0.45, maxCurrentMa: 1000 } },
+    openLeads: true,
     body3d: [{ shape: 'box', xUm: -2600, yUm: -1350, zUm: 0, widthUm: 5200, depthUm: 2700, heightUm: 2700, colorHex: '#1e293b' }]
   },
   {
@@ -254,6 +259,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     courtyardUm: { xUm: -3600, yUm: -2400, widthUm: 7200, heightUm: 4800 },
     silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: 2300 }],
     electrical: { modelKind: 'npn', defaultValueLabel: 'BC547', defaults: { maxCurrentMa: 100 } },
+    openLeads: true,
     body3d: [{ shape: 'cylinder', xUm: 0, yUm: 0, zUm: 0, diameterUm: 4600, heightUm: 4800, colorHex: '#0f172a' }]
   },
   {
@@ -272,6 +278,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     courtyardUm: { xUm: -5400, yUm: -2600, widthUm: 10800, heightUm: 5200 },
     silkscreen: [{ kind: 'rect', xUm: -5000, yUm: -2200, widthUm: 10000, heightUm: 4400 }],
     electrical: { modelKind: 'nmos', defaultValueLabel: 'IRLZ44N', defaults: { vgsThV: 1.8, rdsOnOhm: 0.025, maxCurrentMa: 10000 } },
+    openLeads: true,
     body3d: [{ shape: 'box', xUm: -5000, yUm: -2200, zUm: 0, widthUm: 10000, depthUm: 4400, heightUm: 19500, colorHex: '#334155' }]
   },
   {

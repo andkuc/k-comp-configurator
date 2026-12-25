@@ -217,7 +217,9 @@ function renderAssemblyHtml(store: ShieldSessionStore, t: WorkspaceContext['t'])
   const collisionHtml =
     collisions.length === 0
       ? `<div class="shield-check-ok">✓ ${escapeHtml(t('shield.noCollisions'))}</div>`
-      : collisions.map((c) => `<div class="shield-check-err">⚠ ${escapeHtml(c.message)}</div>`).join('');
+      : collisions
+          .map((c) => `<div class="shield-check-${c.severity === 'error' ? 'err' : 'warn'}">⚠ ${escapeHtml(c.message)}</div>`)
+          .join('');
 
   return `
     <div class="shield-section">

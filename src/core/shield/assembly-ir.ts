@@ -15,56 +15,14 @@ import {
   type ShieldDocument,
   type WorldEnclosureFeature
 } from '../../types';
+import { primitiveAabbUm } from './body-geom';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { mmToUm, transformLocalToWorldUm } from './model';
 import { roundPolygonCornersUm } from './outline-fillet';
 import { findShieldSlabCollisions } from './shield-material';
 import { buildStandoffBody3d, formatStandoffLabel } from './standoffs';
-
-function primitiveAabb(p: Body3dPrimitive): Aabb3dUm {
-  if (p.shape === 'box') {
-    return {
-      minX: p.xUm,
-      minY: p.yUm,
-      minZ: p.zUm,
-      maxX: p.xUm + p.widthUm,
-      maxY: p.yUm + p.depthUm,
-      maxZ: p.zUm + p.heightUm
-    };
-  }
-  const r = Math.round(p.diameterUm / 2);
-  if (p.axis === 'x') {
-    const halfLen = Math.round(p.heightUm / 2);
-    return {
-      minX: p.xUm - halfLen,
-      minY: p.yUm - r,
-      minZ: p.zUm,
-      maxX: p.xUm + halfLen,
-      maxY: p.yUm + r,
-      maxZ: p.zUm + p.diameterUm
-    };
-  }
-  if (p.axis === 'y') {
-    const halfLen = Math.round(p.heightUm / 2);
-    return {
-      minX: p.xUm - r,
-      minY: p.yUm - halfLen,
-      minZ: p.zUm,
-      maxX: p.xUm + r,
-      maxY: p.yUm + halfLen,
-      maxZ: p.zUm + p.diameterUm
-    };
-  }
-  return {
-    minX: p.xUm - r,
-    minY: p.yUm - r,
-    minZ: p.zUm,
-    maxX: p.xUm + r,
-    maxY: p.yUm + r,
-    maxZ: p.zUm + p.heightUm
-  };
-}
+import { findUndersideIssues } from './underside-clearance';
 
 function unionAabb(list: ReadonlyArray<Aabb3dUm>): Aabb3dUm {
   if (list.length === 0) return { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
@@ -136,6 +94,12 @@ function transformPartPrimitiveToWorld(
     ...(prim.label ? { label: prim.label } : {}),
     ...(prim.colorHex ? { colorHex: prim.colorHex } : {})
   };
+}
+
+/** Bodies that the views mark as colliding. Two that only come close to each other (warning with a gap) are not. */
+export function collidingBodyIds(asm: Pick<MechanicalAssemblyIR, 'collisions'> | null | undefined): Set<string> {
+  const hits = (asm?.collisions ?? []).filter((c) => c.severity === 'error' || c.gapUm === undefined);
+  return new Set(hits.flatMap((c) => [c.bodyAId, c.bodyBId]));
 }
 
 /**
@@ -221,7 +185,7 @@ export function buildMechanicalAssemblyIR(
       label: prim.label || `Base #${idx + 1}`,
       colorHex: prim.colorHex,
       primitives: [shifted],
-      aabbUm: primitiveAabb(shifted)
+      aabbUm: primitiveAabbUm(shifted)
     });
   });
 
@@ -253,7 +217,7 @@ export function buildMechanicalAssemblyIR(
         label,
         colorHex: worldPrims[0].colorHex,
         primitives: worldPrims,
-        aabbUm: unionAabb(worldPrims.map(primitiveAabb))
+        aabbUm: unionAabb(worldPrims.map(primitiveAabbUm))
       });
     }
     for (const feat of fp.enclosureFeatures || []) {
@@ -310,6 +274,27 @@ export function buildMechanicalAssemblyIR(
   }
 
   collisions.push(...findShieldSlabCollisions(shieldLayer, baseBodies));
+
+  // 4) What hangs below a plug-in Shield (solder joints, leads, bottom-side parts) vs Base board, with a safety distance
+  const basePcb: Body3dPrimitive = {
+    shape: 'box',
+    xUm: 0,
+    yUm: 0,
+    zUm: baseZBottomUm,
+    widthUm: mmToUm(mech.widthMm),
+    depthUm: mmToUm(mech.heightMm),
+    heightUm: baseThickUm
+  };
+  collisions.push(
+    ...findUndersideIssues({
+      doc: shield,
+      shieldZBottomUm,
+      basePcb: { id: 'base-board', owner: 'base-board', label: 'Base PCB', primitives: [basePcb], aabbUm: primitiveAabbUm(basePcb) },
+      baseBodies,
+      shieldBodies,
+      known: collisions
+    })
+  );
 
   for (let i = 0; i < shieldBodies.length; i++) {
     for (let j = i + 1; j < shieldBodies.length; j++) {

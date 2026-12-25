@@ -16,6 +16,7 @@ import type {
 } from '../../../types';
 import { getFootprintDef } from '../footprints';
 import { mmToUm, transformLocalToWorldUm, type RectBoundsUm } from '../model';
+import { resolveSolderLayers } from '../solder-access';
 
 export interface ResolvedPad {
   readonly key: string;
@@ -33,6 +34,8 @@ export interface ResolvedPad {
   readonly kind: PadKind;
   readonly shape: PadShape;
   readonly layers: ReadonlyArray<CopperLayerId>;
+  /** Layers on which a trace gets a joint with the pin: all of `layers`, or one side on boards without plated holes. */
+  readonly solderLayers: ReadonlyArray<CopperLayerId>;
   readonly rotationDeg: number;
   readonly electricalRole?: PadElectricalRole;
 }
@@ -80,6 +83,7 @@ export function resolveAllPads(doc: ShieldDocument): ResolvedPad[] {
         kind: pad.kind,
         shape: pad.shape,
         layers,
+        solderLayers: resolveSolderLayers(pad, part, fp, layers, doc.rules),
         rotationDeg: part.rotationDeg,
         electricalRole: pad.electricalRole
       });
@@ -117,6 +121,19 @@ export function distPointsUm(x1: number, y1: number, x2: number, y2: number): nu
   return Math.hypot(x2 - x1, y2 - y1);
 }
 
+/** Position of the point on a segment that is nearest to `p`: 0 at its start, 1 at its end. */
+function nearestOnSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  return lenSq <= 1e-6 ? 0 : Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+}
+
+export function nearestPointOnSegmentUm(px: number, py: number, a: PointUm, b: PointUm): PointUm {
+  const t = nearestOnSegment(px, py, a.xUm, a.yUm, b.xUm, b.yUm);
+  return { xUm: Math.round(a.xUm + t * (b.xUm - a.xUm)), yUm: Math.round(a.yUm + t * (b.yUm - a.yUm)) };
+}
+
 export function pointToSegmentDistUm(
   px: number,
   py: number,
@@ -125,12 +142,8 @@ export function pointToSegmentDistUm(
   x2: number,
   y2: number
 ): number {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq <= 1e-6) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  const t = nearestOnSegment(px, py, x1, y1, x2, y2);
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
 }
 
 function cross2(ax: number, ay: number, bx: number, by: number): number {

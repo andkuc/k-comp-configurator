@@ -34,6 +34,18 @@ export type ShieldCoachQuickFix =
       readonly label: string;
     }
   | {
+      /** Lets the A* assist close one airwire. */
+      readonly kind: 'route-airwire';
+      readonly airwireId: string;
+      readonly label: string;
+    }
+  | {
+      /** Moves traces from the top to the bottom copper and the other way round. */
+      readonly kind: 'swap-trace-layers';
+      readonly traceIds: ReadonlyArray<string>;
+      readonly label: string;
+    }
+  | {
       readonly kind: 'switch-view-stackup';
       readonly label: string;
     };

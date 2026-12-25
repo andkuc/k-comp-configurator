@@ -44,6 +44,7 @@ function resolvedPads(fp: FootprintDef): ResolvedPad[] {
     kind: p.kind,
     shape: p.shape,
     layers: ['F.Cu', 'B.Cu'],
+    solderLayers: ['F.Cu', 'B.Cu'],
     rotationDeg: 0,
     electricalRole: p.electricalRole
   }));

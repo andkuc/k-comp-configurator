@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CATALOG } from '../../../../catalog';
-import { getFootprintDef } from '../../../../core/shield';
+import { collidingBodyIds, getFootprintDef } from '../../../../core/shield';
 import { hasCapability } from '../../../../services';
 import type { Shield3DBoards, ShieldSessionStore } from '../session-store';
 import { disposeObjectTree, disposeSharedDetailResources } from './base-instancing';
@@ -230,11 +230,7 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
     sceneRadiusMm = Math.max(30, Math.hypot(spanX, spanY) * 0.55);
     sceneMidY = ((b.minZ + b.maxZ) * 0.5) / 1000;
 
-    const collidingIds = new Set<string>();
-    for (const c of asm.collisions) {
-      collidingIds.add(c.bodyAId);
-      collidingIds.add(c.bodyBId);
-    }
+    const collidingIds = collidingBodyIds(asm);
 
     const baseGroup = new THREE.Group();
     const shieldGroup = new THREE.Group();

@@ -1626,6 +1626,7 @@ const locale: LocaleDefinition = {
     'shield.deadCopper': 'Totes Kupfer filtern',
     'shield.ipcHint': 'IPC-2221 Stromdichte- & Erwärmungs-Overlay ein-/ausblenden',
     'shield.coachTitle': 'Pre-Flight-Coach (ERC / DRC)',
+    'shield.coachMore': '+ {count} weitere. Sie rücken nach, sobald oben etwas erledigt ist.',
     'shield.routedNets': 'Geroutete Netze',
     'shield.airwires': 'Luftlinien',
     'shield.exportTitle': 'Fertigungs- & Labor-Export',

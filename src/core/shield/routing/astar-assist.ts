@@ -10,17 +10,12 @@ import type {
   ShieldTraceSegment,
   ShieldVia
 } from '../../../types';
-import { getOutlineBoundsUm } from '../model';
-import {
-  distPointToBoardEdgeUm,
-  distPointToPadCopperUm,
-  getCopperKeepOutRectsUm,
-  keepOutAppliesToLayer,
-  pointInBoardUm,
-  pointToSegmentDistUm,
-  resolveAllPads
-} from './geom';
-import { createRuleVia, getDefaultTraceWidthForNet } from './router45';
+import { isUnplatedBoard } from '../solder-access';
+import { NO_VIA, buildRouteGrid, layerBit, toGridX, toGridY, type RouteGrid } from './astar-grid';
+import { collectNetCopper, type RatsnestAirwire } from './connectivity';
+import { distPointsUm, nearestPointOnSegmentUm } from './geom';
+import { buildNetGraph, pointInsideIsland, type NetCopper, type PourIslandConnectivityRef } from './net-graph';
+import { createRuleVia, evaluateLiveRouteClearance, getDefaultTraceWidthForNet, polylineToTraceSegments } from './router45';
 
 export interface AStarRouteRequest {
   readonly netId: string;
@@ -28,6 +23,11 @@ export interface AStarRouteRequest {
   readonly fromYUm: IntUm;
   readonly toXUm: IntUm;
   readonly toYUm: IntUm;
+  /** Layers on which copper gets a joint at the start and at the end (default: both). */
+  readonly fromLayers?: ReadonlyArray<CopperLayerId>;
+  readonly toLayers?: ReadonlyArray<CopperLayerId>;
+  /** The route ends where it first meets this copper, `toXUm` / `toYUm` do not count then. */
+  readonly target?: NetCopper;
   readonly preferredLayer?: CopperLayerId;
   readonly gridUm?: IntUm;
   readonly traceWidthUm?: IntUm;
@@ -37,11 +37,28 @@ export interface AStarRouteRequest {
 
 export interface AStarRouteResult {
   readonly ok: boolean;
+  /** False when the route comes closer to other copper than the rules allow, because no better one was found. */
+  readonly clear: boolean;
   readonly traces: ReadonlyArray<ShieldTraceSegment>;
   readonly vias: ReadonlyArray<ShieldVia>;
   readonly expandedNodes: number;
   readonly reason?: string;
 }
+
+/** One place on the way of a route. */
+interface PathPoint extends PointUm {
+  readonly layer: CopperLayerId;
+}
+
+const LAYERS: ReadonlyArray<CopperLayerId> = ['F.Cu', 'B.Cu'];
+
+function otherLayer(layer: CopperLayerId): CopperLayerId {
+  return layer === 'F.Cu' ? 'B.Cu' : 'F.Cu';
+}
+
+/** Cost of one via in thousandths of a grid step. On a board without plated holes every via is a wire to solder twice. */
+const VIA_COST = 9500;
+const WIRE_VIA_COST = 20000;
 
 const DIRS: ReadonlyArray<readonly [number, number, number]> = [
   [1, 0, 1000],
@@ -107,312 +124,219 @@ function octileHeuristic(x0: number, y0: number, x1: number, y1: number): number
   return Math.max(dx, dy) * 1000 + Math.min(dx, dy) * 414;
 }
 
+/** Where a route may end. */
+interface RouteGoal {
+  /** Lower bound of the cost from a grid cell to the end. */
+  readonly remaining: (gx: number, gy: number) => number;
+  /** The exact end of a route that arrives at this grid point, null when it has to go on. */
+  readonly endAt: (p: PathPoint) => PointUm | null;
+}
+
+/** One given point, reached on one of `layers`. */
+function pointGoal(g: RouteGrid, end: PointUm, layers: ReadonlyArray<CopperLayerId>): RouteGoal {
+  const ex = toGridX(g, end.xUm);
+  const ey = toGridY(g, end.yUm);
+  return {
+    remaining: (gx, gy) => octileHeuristic(gx, gy, ex, ey),
+    endAt: (p) => (toGridX(g, p.xUm) === ex && toGridY(g, p.yUm) === ey && layers.includes(p.layer) ? end : null)
+  };
+}
+
+/** Any place of the copper: inside a pour, or on the center line of a trace, or a via, or a pad on its solder side. */
+function copperGoal(g: RouteGrid, copper: NetCopper): RouteGoal {
+  const linesOn = (layer: CopperLayerId): Array<readonly [PointUm, PointUm]> => [
+    ...copper.traces
+      .filter((t) => t.layer === layer)
+      .map((t) => [{ xUm: t.x1Um, yUm: t.y1Um }, { xUm: t.x2Um, yUm: t.y2Um }] as const),
+    ...[...copper.vias, ...copper.pads.filter((p) => p.solderLayers.includes(layer))].map((p) => [p, p] as const)
+  ];
+  const lines = { 'F.Cu': linesOn('F.Cu'), 'B.Cu': linesOn('B.Cu') };
+  // No place is farther from the next grid point than half a diagonal
+  const reachUm = g.stepUm * 0.71;
+  return {
+    remaining: () => 0,
+    endAt: (p) => {
+      if (copper.islands.some((isl) => isl.layer === p.layer && pointInsideIsland(p.xUm, p.yUm, isl))) return p;
+      let best: PointUm | null = null;
+      let bestDist = reachUm;
+      for (const [a, b] of lines[p.layer]) {
+        const near = nearestPointOnSegmentUm(p.xUm, p.yUm, a, b);
+        const dist = distPointsUm(p.xUm, p.yUm, near.xUm, near.yUm);
+        if (dist > bestDist) continue;
+        bestDist = dist;
+        best = near;
+      }
+      return best;
+    }
+  };
+}
+
+interface GridSearch {
+  readonly startCell: number;
+  /** Layers on which the route may begin; every one after the first costs a little. */
+  readonly startLayers: ReadonlyArray<CopperLayerId>;
+  readonly goal: RouteGoal;
+  /** Null: the route stays on one layer. */
+  readonly viaCost: number | null;
+  readonly maxExpansions: number;
+}
+
+/** Grid points of the cheapest way from the start cell to the goal, and the exact place where it ends. */
+function searchGrid(g: RouteGrid, s: GridSearch): { path: PathPoint[]; end: PointUm | null; expanded: number } {
+  const { cols, rows, flags } = g;
+  const planeSize = cols * rows;
+  const gScore = new Int32Array(planeSize * 2).fill(0x3fffffff);
+  const cameFrom = new Int32Array(planeSize * 2).fill(-1);
+  const cameDir = new Int8Array(planeSize * 2).fill(-1);
+  const closed = new Uint8Array(planeSize * 2);
+  const open = new MinHeap();
+
+  const visit = (layer: number, gx: number, gy: number, cost: number, from: number, dir: number): void => {
+    const state = layer * planeSize + gy * cols + gx;
+    if (closed[state] || cost >= gScore[state]) return;
+    gScore[state] = cost;
+    cameFrom[state] = from;
+    cameDir[state] = dir;
+    open.push({ idx: state, f: cost + s.goal.remaining(gx, gy) });
+  };
+  const pointOf = (state: number): PathPoint => {
+    const cell = state % planeSize;
+    return {
+      layer: LAYERS[state >= planeSize ? 1 : 0],
+      xUm: g.originXUm + (cell % cols) * g.stepUm,
+      yUm: g.originYUm + Math.floor(cell / cols) * g.stepUm
+    };
+  };
+  s.startLayers.forEach((layer, i) => {
+    visit(LAYERS.indexOf(layer), s.startCell % cols, Math.floor(s.startCell / cols), i * 600, -1, -1);
+  });
+
+  let expanded = 0;
+  while (open.size > 0 && expanded < s.maxExpansions) {
+    const cur = open.pop()!.idx;
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    expanded++;
+
+    const end = s.goal.endAt(pointOf(cur));
+    if (end) {
+      const path: PathPoint[] = [];
+      for (let state = cur; state >= 0; state = cameFrom[state]) path.push(pointOf(state));
+      return { path: path.reverse(), end, expanded };
+    }
+
+    const layer = cur >= planeSize ? 1 : 0;
+    const cell = cur - layer * planeSize;
+    const gx = cell % cols;
+    const gy = Math.floor(cell / cols);
+    const bit = layerBit(LAYERS[layer]);
+    for (let d = 0; d < DIRS.length; d++) {
+      const [dx, dy, moveCost] = DIRS[d];
+      const nx = gx + dx;
+      const ny = gy + dy;
+      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || flags[ny * cols + nx] & bit) continue;
+      // Prevent diagonal corner-cutting across blocked adjacent cells
+      if (dx !== 0 && dy !== 0 && (flags[gy * cols + nx] | flags[ny * cols + gx]) & bit) continue;
+      const bendPenalty = cameDir[cur] >= 0 && cameDir[cur] !== d ? 320 : 0;
+      visit(layer, nx, ny, gScore[cur] + moveCost + bendPenalty, cur, d);
+    }
+
+    // Optional via layer switch
+    if (s.viaCost !== null && !(flags[cell] & (NO_VIA | layerBit(LAYERS[1 - layer])))) {
+      visit(1 - layer, gx, gy, gScore[cur] + s.viaCost, cur, -1);
+    }
+  }
+  return { path: [], end: null, expanded };
+}
+
+/** Collapses the points between two corners. */
+function keepCorners(pts: ReadonlyArray<PathPoint>): PathPoint[] {
+  const out = pts.slice(0, 1);
+  for (let i = 1; i < pts.length; i++) {
+    const a = out[out.length - 1];
+    const b = pts[i];
+    const c = pts[i + 1];
+    if (!c || (b.xUm - a.xUm) * (c.yUm - b.yUm) !== (b.yUm - a.yUm) * (c.xUm - b.xUm)) out.push(b);
+  }
+  return out;
+}
+
+/** One polyline for every stretch on one layer, and a via at every change of the layer. */
+function pathToCopper(
+  doc: ShieldDocument,
+  netId: string,
+  widthUm: IntUm,
+  path: ReadonlyArray<PathPoint>
+): Pick<AStarRouteResult, 'traces' | 'vias'> {
+  const traces: ShieldTraceSegment[] = [];
+  const vias: ShieldVia[] = [];
+  let run: PathPoint[] = [];
+  const endRun = (): void => {
+    traces.push(...polylineToTraceSegments(keepCorners(run), netId, run[0].layer, widthUm, `astar_${vias.length}`));
+  };
+  for (const p of path) {
+    if (run.length > 0 && run[0].layer !== p.layer) {
+      endRun();
+      vias.push(createRuleVia(doc, netId, p.xUm, p.yUm));
+      run = [];
+    }
+    run.push(p);
+  }
+  endRun();
+  return { traces, vias };
+}
+
+/** Puts the exact ends in the place of the first and the last grid point, unless a via sits on the last one. */
+function anchorEnds(req: AStarRouteRequest, path: ReadonlyArray<PathPoint>, end: PointUm): PathPoint[] {
+  const last = path[path.length - 1];
+  const viaAtEnd = path.length > 1 && path[path.length - 2].layer !== last.layer;
+  return [
+    { ...path[0], xUm: req.fromXUm, yUm: req.fromYUm },
+    ...path.slice(1, viaAtEnd ? undefined : -1),
+    { ...last, xUm: end.xUm, yUm: end.yUm }
+  ];
+}
+
 function runGridPass(
   doc: ShieldDocument,
   board: BoardProfile,
   req: AStarRouteRequest,
   stepUm: IntUm
 ): AStarRouteResult {
-  const r = doc.rules;
-  const traceW = req.traceWidthUm ?? getDefaultTraceWidthForNet(doc, req.netId);
-  const halfW = traceW / 2;
-  const clearanceInflate = halfW + r.minClearanceUm;
-  const viaRadius = Math.max(r.minViaDiameterUm, r.minViaDrillUm + 2 * r.minAnnularRingUm) / 2;
-  const viaInflate = viaRadius + r.minClearanceUm;
+  const { fromLayers = LAYERS, toLayers = LAYERS, preferredLayer = 'F.Cu', allowVias = true } = req;
+  const widthUm = req.traceWidthUm ?? getDefaultTraceWidthForNet(doc, req.netId);
+  const grid = buildRouteGrid(doc, board, req.netId, widthUm, stepUm);
 
-  const ob = getOutlineBoundsUm(doc.outline.polygon);
-  const originX = Math.floor(ob.minX / stepUm) * stepUm;
-  const originY = Math.floor(ob.minY / stepUm) * stepUm;
-  const cols = Math.min(340, Math.max(4, Math.ceil((ob.maxX - originX) / stepUm) + 1));
-  const rows = Math.min(340, Math.max(4, Math.ceil((ob.maxY - originY) / stepUm) + 1));
+  // The centers of both ends are always free for copper, but no place for a via
+  const cellOf = (xUm: IntUm, yUm: IntUm): number => toGridY(grid, yUm) * grid.cols + toGridX(grid, xUm);
+  const startCell = cellOf(req.fromXUm, req.fromYUm);
+  grid.flags[startCell] = NO_VIA;
+  if (!req.target) grid.flags[cellOf(req.toXUm, req.toYUm)] = NO_VIA;
 
-  const toGX = (xUm: IntUm): number => Math.max(0, Math.min(cols - 1, Math.round((xUm - originX) / stepUm)));
-  const toGY = (yUm: IntUm): number => Math.max(0, Math.min(rows - 1, Math.round((yUm - originY) / stepUm)));
-  const toWorldX = (gx: number): IntUm => originX + gx * stepUm;
-  const toWorldY = (gy: number): IntUm => originY + gy * stepUm;
-
-  const sx = toGX(req.fromXUm);
-  const sy = toGY(req.fromYUm);
-  const ex = toGX(req.toXUm);
-  const ey = toGY(req.toYUm);
-  const startLayerIdx = req.preferredLayer === 'B.Cu' ? 1 : 0;
-
-  // Obstacle flags: bit 0 = blocked F.Cu, bit 1 = blocked B.Cu, bit 2 = via forbidden
-  const gridFlags = new Uint8Array(cols * rows);
-  const pads = resolveAllPads(doc);
-  const keepOuts = getCopperKeepOutRectsUm(board);
-
-  const foreignPads = pads.filter((p) => p.kind === 'npth' || p.netId !== req.netId);
-  const foreignTraces = doc.traces.filter((t) => t.netId !== req.netId);
-  const foreignVias = doc.vias.filter((v) => v.netId !== req.netId);
-
-  const edgeMargin = Math.max(0, r.minEdgeClearanceUm + halfW - Math.round(stepUm * 0.25));
-
-  for (let gy = 0; gy < rows; gy++) {
-    const wy = toWorldY(gy);
-    for (let gx = 0; gx < cols; gx++) {
-      const wx = toWorldX(gx);
-      const cellIdx = gy * cols + gx;
-      if (!pointInBoardUm(wx, wy, doc.outline) || distPointToBoardEdgeUm(wx, wy, doc.outline) < edgeMargin) {
-        gridFlags[cellIdx] = 7;
-        continue;
-      }
-      for (const ko of keepOuts) {
-        if (wx >= ko.minX - halfW && wx <= ko.maxX + halfW && wy >= ko.minY - halfW && wy <= ko.maxY + halfW) {
-          if (keepOutAppliesToLayer(ko, 'F.Cu')) gridFlags[cellIdx] |= 1 | 4;
-          if (keepOutAppliesToLayer(ko, 'B.Cu')) gridFlags[cellIdx] |= 2 | 4;
-        }
-      }
-    }
+  const { path, end, expanded } = searchGrid(grid, {
+    startCell,
+    startLayers: [preferredLayer, otherLayer(preferredLayer)].filter(
+      (l) => fromLayers.includes(l) && (allowVias || l === preferredLayer)
+    ),
+    goal: req.target
+      ? copperGoal(grid, req.target)
+      : pointGoal(grid, { xUm: req.toXUm, yUm: req.toYUm }, toLayers),
+    viaCost: allowVias ? (isUnplatedBoard(doc.rules) ? WIRE_VIA_COST : VIA_COST) : null,
+    maxExpansions: req.maxExpansions ?? 24000
+  });
+  if (!end) {
+    const reason = 'No clear route found within clearance rules';
+    return { ok: false, clear: false, traces: [], vias: [], expandedNodes: expanded, reason };
   }
-
-  // Mark foreign pads
-  for (const p of foreignPads) {
-    const padHalf = Math.ceil(Math.max(p.widthUm, p.heightUm) / 2);
-    const rad = padHalf + (p.kind === 'npth' ? r.minEdgeClearanceUm + halfW : clearanceInflate);
-    const viaRad = padHalf + viaInflate;
-    const maxR = Math.max(rad, viaRad);
-    const x0 = toGX(p.xUm - maxR);
-    const x1 = toGX(p.xUm + maxR);
-    const y0 = toGY(p.yUm - maxR);
-    const y1 = toGY(p.yUm + maxR);
-    const hasTop = p.layers.includes('F.Cu');
-    const hasBot = p.layers.includes('B.Cu');
-
-    for (let gy = y0; gy <= y1; gy++) {
-      const wy = toWorldY(gy);
-      for (let gx = x0; gx <= x1; gx++) {
-        const wx = toWorldX(gx);
-        const d = distPointToPadCopperUm(wx, wy, p);
-        const cellIdx = gy * cols + gx;
-        if (d < (p.kind === 'npth' ? r.minEdgeClearanceUm + halfW : clearanceInflate)) {
-          if (hasTop) gridFlags[cellIdx] |= 1;
-          if (hasBot) gridFlags[cellIdx] |= 2;
-        }
-        if (d < viaInflate) {
-          gridFlags[cellIdx] |= 4;
-        }
-      }
-    }
-  }
-
-  // Mark foreign traces
-  for (const tr of foreignTraces) {
-    const rad = tr.widthUm / 2 + clearanceInflate;
-    const x0 = toGX(Math.min(tr.x1Um, tr.x2Um) - rad);
-    const x1 = toGX(Math.max(tr.x1Um, tr.x2Um) + rad);
-    const y0 = toGY(Math.min(tr.y1Um, tr.y2Um) - rad);
-    const y1 = toGY(Math.max(tr.y1Um, tr.y2Um) + rad);
-    const bit = tr.layer === 'F.Cu' ? 1 : 2;
-    for (let gy = y0; gy <= y1; gy++) {
-      const wy = toWorldY(gy);
-      for (let gx = x0; gx <= x1; gx++) {
-        const wx = toWorldX(gx);
-        const d = pointToSegmentDistUm(wx, wy, tr.x1Um, tr.y1Um, tr.x2Um, tr.y2Um);
-        if (d < rad) gridFlags[gy * cols + gx] |= bit | 4;
-      }
-    }
-  }
-
-  // Mark foreign vias
-  for (const v of foreignVias) {
-    const rad = v.diameterUm / 2 + clearanceInflate;
-    const x0 = toGX(v.xUm - rad);
-    const x1 = toGX(v.xUm + rad);
-    const y0 = toGY(v.yUm - rad);
-    const y1 = toGY(v.yUm + rad);
-    for (let gy = y0; gy <= y1; gy++) {
-      const wy = toWorldY(gy);
-      for (let gx = x0; gx <= x1; gx++) {
-        const wx = toWorldX(gx);
-        if (Math.hypot(wx - v.xUm, wy - v.yUm) < rad) {
-          gridFlags[gy * cols + gx] |= 7;
-        }
-      }
-    }
-  }
-
-  // Unblock exact start and goal cells so pad-center entry/exit is always legal
-  gridFlags[sy * cols + sx] = 0;
-  gridFlags[ey * cols + ex] = 0;
-
-  const planeSize = cols * rows;
-  const totalStates = planeSize * 2;
-  const gScore = new Int32Array(totalStates).fill(0x3fffffff);
-  const cameFrom = new Int32Array(totalStates).fill(-1);
-  const cameDir = new Int8Array(totalStates).fill(-1);
-  const closed = new Uint8Array(totalStates);
-
-  const encode = (layer: number, gx: number, gy: number): number => layer * planeSize + gy * cols + gx;
-  const open = new MinHeap();
-
-  const startState = encode(startLayerIdx, sx, sy);
-  gScore[startState] = 0;
-  open.push({ idx: startState, f: octileHeuristic(sx, sy, ex, ey) });
-
-  // Also allow starting on the opposite layer with small bias if THT/dual-layer
-  if (req.allowVias !== false) {
-    const altStart = encode(1 - startLayerIdx, sx, sy);
-    gScore[altStart] = 600;
-    open.push({ idx: altStart, f: 600 + octileHeuristic(sx, sy, ex, ey) });
-  }
-
-  const maxExpansions = req.maxExpansions ?? 24000;
-  let expanded = 0;
-  let goalState = -1;
-
-  while (open.size > 0 && expanded < maxExpansions) {
-    const cur = open.pop()!;
-    if (closed[cur.idx]) continue;
-    closed[cur.idx] = 1;
-    expanded++;
-
-    const layer = cur.idx >= planeSize ? 1 : 0;
-    const rem = cur.idx - layer * planeSize;
-    const gy = Math.floor(rem / cols);
-    const gx = rem - gy * cols;
-
-    if (gx === ex && gy === ey) {
-      goalState = cur.idx;
-      break;
-    }
-
-    const curG = gScore[cur.idx];
-    const prevDir = cameDir[cur.idx];
-    const layerBit = layer === 0 ? 1 : 2;
-
-    for (let d = 0; d < DIRS.length; d++) {
-      const [dx, dy, moveCost] = DIRS[d];
-      const nx = gx + dx;
-      const ny = gy + dy;
-      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
-      const nCell = ny * cols + nx;
-      if ((gridFlags[nCell] & layerBit) !== 0) continue;
-      // Prevent diagonal corner-cutting across blocked adjacent cells
-      if (dx !== 0 && dy !== 0) {
-        if ((gridFlags[gy * cols + nx] & layerBit) !== 0 || (gridFlags[ny * cols + gx] & layerBit) !== 0) {
-          continue;
-        }
-      }
-      const nState = encode(layer, nx, ny);
-      if (closed[nState]) continue;
-      const bendPenalty = prevDir >= 0 && prevDir !== d ? 320 : 0;
-      const tentativeG = curG + moveCost + bendPenalty;
-      if (tentativeG < gScore[nState]) {
-        gScore[nState] = tentativeG;
-        cameFrom[nState] = cur.idx;
-        cameDir[nState] = d;
-        open.push({ idx: nState, f: tentativeG + octileHeuristic(nx, ny, ex, ey) });
-      }
-    }
-
-    // Optional via layer switch
-    if (req.allowVias !== false && (gridFlags[gy * cols + gx] & 4) === 0 && !(gx === sx && gy === sy)) {
-      const otherLayer = 1 - layer;
-      const otherBit = otherLayer === 0 ? 1 : 2;
-      if ((gridFlags[gy * cols + gx] & otherBit) === 0) {
-        const vState = encode(otherLayer, gx, gy);
-        if (!closed[vState]) {
-          const tentativeG = curG + 9500;
-          if (tentativeG < gScore[vState]) {
-            gScore[vState] = tentativeG;
-            cameFrom[vState] = cur.idx;
-            cameDir[vState] = -1;
-            open.push({ idx: vState, f: tentativeG + octileHeuristic(gx, gy, ex, ey) });
-          }
-        }
-      }
-    }
-  }
-
-  if (goalState < 0) {
-    return { ok: false, traces: [], vias: [], expandedNodes: expanded, reason: 'No clear route found within clearance rules' };
-  }
-
-  // Reconstruct raw grid path
-  interface RawNode {
-    layer: CopperLayerId;
-    xUm: IntUm;
-    yUm: IntUm;
-  }
-  const rev: RawNode[] = [];
-  let cursor = goalState;
-  while (cursor >= 0) {
-    const layerIdx = cursor >= planeSize ? 1 : 0;
-    const rem = cursor - layerIdx * planeSize;
-    const gy = Math.floor(rem / cols);
-    const gx = rem - gy * cols;
-    rev.push({
-      layer: layerIdx === 0 ? 'F.Cu' : 'B.Cu',
-      xUm: toWorldX(gx),
-      yUm: toWorldY(gy)
-    });
-    cursor = cameFrom[cursor];
-  }
-  rev.reverse();
-
-  // Anchor exact pad/target endpoints
-  if (rev.length > 0) {
-    rev[0] = { ...rev[0], xUm: req.fromXUm, yUm: req.fromYUm };
-    rev[rev.length - 1] = { ...rev[rev.length - 1], xUm: req.toXUm, yUm: req.toYUm };
-  }
-
-  // Split into per-layer runs + vias, then collapse collinear 45°/orthogonal points
-  const traces: ShieldTraceSegment[] = [];
-  const vias: ShieldVia[] = [];
-  const stamp = Date.now().toString(36);
-  let segSeq = 0;
-
-  const flushRun = (layer: CopperLayerId, pts: PointUm[]): void => {
-    if (pts.length < 2) return;
-    const simplified: PointUm[] = [pts[0]];
-    for (let i = 1; i + 1 < pts.length; i++) {
-      const a = simplified[simplified.length - 1];
-      const b = pts[i];
-      const c = pts[i + 1];
-      const cross = (b.xUm - a.xUm) * (c.yUm - b.yUm) - (b.yUm - a.yUm) * (c.xUm - b.xUm);
-      if (cross !== 0) simplified.push(b);
-    }
-    simplified.push(pts[pts.length - 1]);
-
-    for (let i = 0; i + 1 < simplified.length; i++) {
-      const a = simplified[i];
-      const b = simplified[i + 1];
-      if (a.xUm === b.xUm && a.yUm === b.yUm) continue;
-      traces.push({
-        id: `astar_${stamp}_${segSeq++}_${Math.floor(Math.random() * 1000)}`,
-        netId: req.netId,
-        layer,
-        x1Um: a.xUm,
-        y1Um: a.yUm,
-        x2Um: b.xUm,
-        y2Um: b.yUm,
-        widthUm: traceW
-      });
-    }
-  };
-
-  let curLayer: CopperLayerId = rev[0].layer;
-  let curPts: PointUm[] = [{ xUm: rev[0].xUm, yUm: rev[0].yUm }];
-  for (let i = 1; i < rev.length; i++) {
-    const n = rev[i];
-    if (n.layer !== curLayer) {
-      flushRun(curLayer, curPts);
-      vias.push(createRuleVia(doc, req.netId, n.xUm, n.yUm));
-      curLayer = n.layer;
-      curPts = [{ xUm: n.xUm, yUm: n.yUm }];
-    } else {
-      curPts.push({ xUm: n.xUm, yUm: n.yUm });
-    }
-  }
-  flushRun(curLayer, curPts);
-
-  return { ok: traces.length > 0, traces, vias, expandedNodes: expanded };
+  const { traces, vias } = pathToCopper(doc, req.netId, widthUm, anchorEnds(req, path, end));
+  // A step between two free grid points can still cut the corner of a pad
+  const clear = evaluateLiveRouteClearance(doc, board, traces, req.netId).ok;
+  return { ok: traces.length > 0, clear, traces, vias, expandedNodes: expanded };
 }
 
 /**
  * Single-Net A* Assist Router: tries a fast 0.635 mm grid first and falls back to 0.3175 mm
- * (318 µm) if congested, returning clean 45°-smoothed segments + optional vias.
+ * (318 µm) if congested or too tight, returning clean 45°-smoothed segments + optional vias.
  */
 export function routeSingleNetAStar(
   doc: ShieldDocument,
@@ -421,6 +345,34 @@ export function routeSingleNetAStar(
 ): AStarRouteResult {
   const firstStep = req.gridUm ?? 635;
   const first = runGridPass(doc, board, req, firstStep);
-  if (first.ok || req.gridUm !== undefined) return first;
-  return runGridPass(doc, board, req, 318);
+  if ((first.ok && first.clear) || req.gridUm !== undefined) return first;
+  const fine = runGridPass(doc, board, req, 318);
+  return fine.clear || !first.ok ? fine : first;
+}
+
+/**
+ * Route that closes an airwire of the ratsnest. It leaves and reaches copper only on layers where it gets a joint. For a
+ * pad whose copper arrives on the covered side it leads from the solder side of the pad to that copper.
+ */
+export function routeAirwire(
+  doc: ShieldDocument,
+  board: BoardProfile,
+  airwire: RatsnestAirwire,
+  pourIslands: ReadonlyArray<PourIslandConnectivityRef>,
+  preferredLayer?: CopperLayerId
+): AStarRouteResult {
+  const { netId, fromXUm, fromYUm, toXUm, toYUm, fromLayers, toLayers, coveredPadKey } = airwire;
+  const req: AStarRouteRequest = { netId, fromXUm, fromYUm, toXUm, toYUm, fromLayers, toLayers, preferredLayer };
+  if (!coveredPadKey) return routeSingleNetAStar(doc, board, req);
+
+  const net = collectNetCopper(doc, pourIslands, netId);
+  const graph = buildNetGraph(net);
+  const cluster = graph.coveredRings[net.pads.findIndex((p) => p.key === coveredPadKey)];
+  const target: NetCopper = {
+    pads: net.pads.filter((_, i) => graph.leads[i] === cluster),
+    traces: net.traces.filter((_, i) => graph.traces[i] === cluster),
+    vias: net.vias.filter((_, i) => graph.vias[i] === cluster),
+    islands: net.islands.filter((_, i) => graph.islands[i] === cluster)
+  };
+  return routeSingleNetAStar(doc, board, { ...req, target });
 }

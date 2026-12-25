@@ -47,6 +47,7 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
       { kind: 'line', x1Um: 3200, y1Um: 0, x2Um: 4100, y2Um: 0 }
     ],
     electrical: { modelKind: 'inductor', defaultValueLabel: '100 µH' },
+    openLeads: true,
     body3d: [{ shape: 'box', xUm: -3200, yUm: -1350, zUm: 0, widthUm: 6400, depthUm: 2700, heightUm: 2900, colorHex: '#15803d' }]
   },
   {
@@ -80,6 +81,7 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     courtyardUm: { xUm: -5000, yUm: -3200, widthUm: 10000, heightUm: 6400 },
     silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: 2700 }],
     electrical: { modelKind: 'led', polarized: true, defaultValueLabel: 'RGB LED' },
+    openLeads: true,
     body3d: [{ shape: 'cylinder', xUm: 0, yUm: 0, zUm: 0, diameterUm: 5000, heightUm: 8600, colorHex: '#f8fafc' }],
     enclosureFeatures: [{ id: 'rgb_win', kind: 'top-window', accessFace: 'top', xUm: -2600, yUm: -2600, zUm: 8600, widthUm: 5200, heightUm: 5200, clearanceUm: 300, label: 'RGB LED' }]
   },
@@ -200,6 +202,7 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     courtyardUm: { xUm: -5400, yUm: -2600, widthUm: 10800, heightUm: 5200 },
     silkscreen: [{ kind: 'rect', xUm: -5000, yUm: -2200, widthUm: 10000, heightUm: 4400 }],
     electrical: { modelKind: 'regulator', defaultValueLabel: 'LM7805' },
+    openLeads: true,
     body3d: [{ shape: 'box', xUm: -5000, yUm: -2200, zUm: 0, widthUm: 10000, depthUm: 4400, heightUm: 19500, colorHex: '#1e293b' }]
   }
 ];

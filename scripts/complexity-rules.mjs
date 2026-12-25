@@ -36,8 +36,6 @@ export const COMPLEXITY_BASELINE = {
   'src/core/shield/drc/erc.ts#runShieldErc': 50,
   'src/core/shield/export/kicad-pcb.ts#generateShieldKicadPcb': 76,
   'src/core/shield/graphics-geom.ts#flattenGraphicItem': 60,
-  'src/core/shield/routing/astar-assist.ts#runGridPass': 70,
-  'src/core/shield/routing/connectivity.ts#computeShieldConnectivity': 60,
   'src/core/shield/svg-importer.ts#parsePathD': 41,
   'src/core/shield/svg-importer.ts#sanitizeAndFlattenSvg': 53,
   'src/services/flash/stk500v1-flasher.ts#Stk500v1Flasher.flash': 47,
@@ -59,11 +57,11 @@ export const COMPLEXITY_BASELINE = {
   'src/workspaces/views/device/device-selftest-panel.ts#createDeviceSelfTestPanel.update': 44,
   'src/workspaces/views/device/plotter/plotter-time-canvas.ts#drawTimeDomain': 88,
   'src/workspaces/views/shield/canvas-renderer.ts#drawPart': 53,
-  'src/workspaces/views/shield/canvas-renderer.ts#renderShieldCanvas2D': 53,
+  'src/workspaces/views/shield/canvas-renderer.ts#renderShieldCanvas2D': 51,
   'src/workspaces/views/shield/interaction-keys.ts#dispatchShieldKeyDown': 89,
   'src/workspaces/views/shield/options-bar-draw.ts#renderShieldDrawOptionsHtml': 53,
   'src/workspaces/views/shield/options-bar.ts#renderShieldOptionsBarHtml': 94,
-  'src/workspaces/views/shield/stackup-view.ts#renderShieldStackupView': 49,
+  'src/workspaces/views/shield/stackup-view.ts#renderShieldStackupView': 48,
   'src/workspaces/views/shield/viewer3d/component-meshes.ts#buildShieldPart3D': 54
 };
 

@@ -9,6 +9,7 @@ import { runShieldDrc } from './drc/drc';
 import { runShieldErc } from './drc/erc';
 import { checkAutoSilkscreenOmissions } from './drc/silkscreen';
 import type { ShieldDiagnosticIssue } from './drc/types';
+import { checkUnplatedJoints } from './drc/unplated';
 import { computeShieldConnectivity, type ConnectivityReport } from './routing/connectivity';
 
 export type PreflightStatus = 'ready' | 'warnings' | 'blocked';
@@ -44,22 +45,37 @@ export function runShieldPreflightCheck(
   const assembly = opts?.assembly ?? buildMechanicalAssemblyIR(board, doc);
   const pours = opts?.pours ?? computeShieldCopperPours(doc, board);
   const connectivity = computeShieldConnectivity(doc, pours.islands);
-  const ercIssues = runShieldErc(doc, connectivity);
-  const drcIssues = runShieldDrc(doc, board);
+  // A joint on the covered side has its own finding, so it does not count as an unrouted jump as well
+  const coveredAirwires = new Set(connectivity.coveredJoints.flatMap((j) => j.airwireIds));
+  const ercIssues = runShieldErc(doc, {
+    ...connectivity,
+    airwires: connectivity.airwires.filter((a) => !coveredAirwires.has(a.id))
+  });
+  const drcIssues = [
+    ...runShieldDrc(doc, board),
+    ...checkUnplatedJoints(doc, board, connectivity, pours.islands)
+  ];
   const ipc2221 = analyzeIpc2221Traces(doc, 10);
 
   const mechIssues: ShieldDiagnosticIssue[] = assembly.collisions.map((c, idx) => ({
     id: `mech_col_${idx}_${c.bodyAId}`,
-    code: 'MECH_3D_COLLISION',
     category: 'mechanics',
     severity: c.severity,
-    title: '3D mechanical clearance collision',
     explanation: c.message,
     partId: c.bodyAId,
-    fix: {
-      kind: 'switch-view-stackup',
-      label: 'Inspect in 2.5D Stack-Up'
-    }
+    // Below the Shield the place in the 2D view says more than the stack-up, which draws no leads
+    ...(c.gapUm !== undefined
+      ? {
+          code: 'MECH_LEAD_CLEARANCE',
+          title: c.severity === 'error' ? 'No room below the Shield' : 'Little air below the Shield',
+          xUm: c.xUm,
+          yUm: c.yUm
+        }
+      : {
+          code: 'MECH_3D_COLLISION',
+          title: '3D mechanical clearance collision',
+          fix: { kind: 'switch-view-stackup', label: 'Inspect in 2.5D Stack-Up' }
+        })
   }));
 
   const severityOrder: Readonly<Record<ShieldDiagnosticIssue['severity'], number>> = {

@@ -1625,6 +1625,7 @@ const locale: LocaleDefinition = {
     'shield.deadCopper': 'Remove Dead Copper',
     'shield.ipcHint': 'Toggle IPC-2221 trace current & heating heatmap overlay',
     'shield.coachTitle': 'Pre-Flight Coach (ERC / DRC)',
+    'shield.coachMore': '+ {count} more. They move up as you fix the ones above.',
     'shield.routedNets': 'Routed Nets',
     'shield.airwires': 'airwires',
     'shield.exportTitle': 'Manufacturing & Lab Export',

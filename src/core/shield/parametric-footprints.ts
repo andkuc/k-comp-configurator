@@ -258,6 +258,7 @@ export function synthesizeParametricConnectorFootprint(id: string): FootprintDef
         { kind: 'line', x1Um: -halfPitch + 1350, y1Um: 550, x2Um: halfPitch - 1350, y2Um: 550 }
       ],
       electrical: { modelKind: 'jumper', defaultValueLabel: `0 Ω (RM ${jumperPitchMm.toFixed(2).replace(/\.?0+$/, '')})` },
+      openLeads: true,
       body3d: [{ shape: 'box', xUm: -halfPitch, yUm: -450, zUm: 0, widthUm: pitchUm, depthUm: 900, heightUm: 3200, label: `Jumper RM${jumperPitchMm}`, colorHex: '#f97316' }]
     };
   }

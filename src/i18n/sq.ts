@@ -1626,6 +1626,7 @@ const locale: LocaleDefinition = {
     'shield.deadCopper': 'Hiq bakrin e izoluar',
     'shield.ipcHint': 'Shfaq/fsheh hartën termike IPC-2221 për rrymën e gjurmëve',
     'shield.coachTitle': 'Kontrolli Pre-Flight (ERC / DRC)',
+    'shield.coachMore': '+ {count} të tjera. Ato shfaqen kur të zgjidhen ato më sipër.',
     'shield.routedNets': 'Rrjetat e lidhura',
     'shield.airwires': 'lidhje',
     'shield.exportTitle': 'Eksporti i Prodhimit & Laboratorit',

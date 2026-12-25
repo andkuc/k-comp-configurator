@@ -5,6 +5,7 @@ import {
   FEMALE_SOCKET_MM,
   HEADER_SERIES_2_54,
   RIGHT_ANGLE_PIN_HEADER_MM,
+  SOLDER_FILLET_MM,
   THT_LEAD_BELOW_MM,
   mmToUm,
   type HeaderSeries,
@@ -16,7 +17,6 @@ import {
   MAT_PLASTIC,
   MAT_SOLDER,
   MIN_TIP_CLEARANCE_MM,
-  SOLDER_FILLET_MM,
   column,
   computeMatingHeaderLayout,
   matingPinParts

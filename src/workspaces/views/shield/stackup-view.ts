@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // 2.5D X-Ray Side/Front Stack-Up Canvas Renderer (Driven Directly by DOM-Free MechanicalAssemblyIR)
-import { getPartCourtyardBoundsUm } from '../../../core/shield';
+import { collidingBodyIds, getPartCourtyardBoundsUm } from '../../../core/shield';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 
@@ -112,11 +112,7 @@ export function renderShieldStackupView(
   }
 
   // Colliding body IDs
-  const colliding = new Set<string>();
-  for (const c of asm.collisions) {
-    colliding.add(c.bodyAId);
-    colliding.add(c.bodyBId);
-  }
+  const colliding = collidingBodyIds(asm);
 
   // Draw 3D solid bodies projected onto H-Z plane
   for (const body of asm.bodies) {

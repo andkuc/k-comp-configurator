@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { AssemblyBoardLayer, ShieldDocument } from '../../../../types';
 import {
   HEADER_SERIES_2_54,
+  SOLDER_FILLET_MM,
   THT_LEAD_BELOW_MM,
   getFootprintDef,
   transformLocalToWorldUm,
@@ -15,8 +16,6 @@ import { buildInstancedPartMeshes } from './base-instancing';
 
 /** Smallest distance between the pin tip and the lower PCB when the gap is lower than insulator + mating end. */
 export const MIN_TIP_CLEARANCE_MM = 0.5;
-/** Solder fillet cone around a pin's solder end (mm). */
-export const SOLDER_FILLET_MM = { diameter: 1.72, height: 0.85 } as const;
 export const MAT_PLASTIC = 'plastic:#1e293b';
 export const MAT_GOLD = 'gold:#eab308';
 export const MAT_SOLDER = 'metal:#dbe4ee';

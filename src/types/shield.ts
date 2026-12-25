@@ -110,6 +110,11 @@ export interface FootprintDef {
   readonly silkscreen: ReadonlyArray<FootprintSilkPrimitive>;
   readonly electrical: FootprintElectricalDefaults;
   readonly body3d: ReadonlyArray<Body3dPrimitive>;
+  /**
+   * The leads stand bare between board and body (axial parts, LEDs, TO-92, TO-220, wire jumpers), so their pads can be
+   * soldered on the part's side too. Without it the part covers its pads there (headers, sockets, terminals, cans).
+   */
+  readonly openLeads?: true;
   readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
 }
 
@@ -407,6 +412,10 @@ export interface AssemblyCollisionIssue {
   readonly bodyBId: string;
   readonly overlapVolumeUm3: number;
   readonly message: string;
+  /** Air between the two (negative: overlap) and where; set by the check of the Shield's underside. */
+  readonly gapUm?: IntUm;
+  readonly xUm?: IntUm;
+  readonly yUm?: IntUm;
 }
 
 export interface WorldEnclosureFeature extends EnclosureFeatureHint {

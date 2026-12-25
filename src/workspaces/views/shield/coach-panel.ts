@@ -58,6 +58,9 @@ export function renderAStarBannerHtml(store: ShieldSessionStore, t: WorkspaceCon
     </div>`;
 }
 
+/** Cards at once: the most serious ones, the rest is only counted. */
+const MAX_COACH_CARDS = 12;
+
 export function renderPreflightCoachHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
   const pf = store.preflight;
   if (!pf) return '';
@@ -71,7 +74,7 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
     pf.issues.length === 0
       ? ''
       : pf.issues
-          .slice(0, 12)
+          .slice(0, MAX_COACH_CARDS)
           .map((iss) => {
             const sevCls = iss.severity === 'error' ? 'is-err' : (iss.severity === 'warning' ? 'is-warn' : 'is-info');
             const focusedCls = store.focusedIssueId === iss.id ? 'is-focused' : '';
@@ -89,6 +92,8 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
             </div>`;
           })
           .join('');
+  const hidden = pf.issues.length - MAX_COACH_CARDS;
+  const moreHtml = hidden > 0 ? `<p class="shield-muted">${escapeHtml(t('shield.coachMore', { count: hidden }))}</p>` : '';
 
   return `
     <div class="shield-section">
@@ -99,5 +104,6 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
         <strong>${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${escapeHtml(t('shield.airwires'))}</strong>
       </div>
       ${issuesHtml}
+      ${moreHtml}
     </div>`;
 }
