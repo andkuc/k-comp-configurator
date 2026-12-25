@@ -17,6 +17,12 @@
   --green: #34d399;
   --amber: #fbbf24;
   --red: #f87171;
+
+  /* Buttons (#123). The light values are in 04-workbench-themes.css. */
+  --btn-border: var(--border-hi);
+  --btn-on-bg: rgba(56, 189, 248, 0.16);
+  --btn-on-ink: var(--accent);
+
   --sidebar-w: 244px;
   --inspector-w: 340px;
   --mono: Consolas, 'JetBrains Mono', 'Fira Code', monospace;
@@ -99,14 +105,24 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 }
 .select-ctrl:focus { border-color: var(--accent); }
 
+/* #123: a button without a variant looks like .btn-ghost, not like the browser default. Its states use :where(), so they
+   weigh one class like .btn itself and every variant below or in a later partial still wins. For the same reason the light
+   theme sets variables here: `html[data-theme="light"] .btn` would beat .btn-primary. */
 .btn {
-  border: 1px solid transparent; border-radius: 6px; padding: 5px 10px;
+  border: 1px solid var(--btn-border); border-radius: 6px; padding: 5px 10px;
+  background: var(--surface-2); color: var(--ink); font-family: var(--sans);
   font-size: var(--fs-md); font-weight: 600; cursor: pointer; transition: 0.14s ease;
   display: inline-flex; align-items: center; gap: 5px;
 }
+.btn:where(:hover:not(:disabled)) { background: var(--surface-3); color: var(--ink-bright); }
+/* A plain button that is switched on (GND Pour, IPC-2221, QR) */
+.btn:where(.active) { background: var(--btn-on-bg); color: var(--btn-on-ink); border-color: var(--accent); }
+.btn:where(.active:hover:not(:disabled)) { color: var(--ink-bright); }
 .btn-sm { padding: 4px 9px; font-size: var(--fs-sm); }
-.btn-primary { background: #0284c7; color: #fff; }
+.btn-primary { background: #0284c7; color: #fff; border-color: transparent; }
 .btn-primary:hover { background: #0369a1; }
+.btn-danger { background: #b91c1c; color: #fff; border-color: transparent; }
+.btn-danger:hover:not(:disabled) { background: #991b1b; }
 .btn-ghost { background: var(--surface-2); color: var(--ink); border-color: var(--border-hi); }
 .btn-ghost:hover { background: var(--surface-3); color: #fff; }
 .btn-danger-ghost { background: transparent; color: #fca5a5; border-color: #7f1d1d; }

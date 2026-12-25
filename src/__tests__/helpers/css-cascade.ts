@@ -89,9 +89,9 @@ export function topLevelPreludes(css: string): string[] {
   return preludes;
 }
 
-/** [ids, classes + attributes + pseudo-classes, types]; enough for the hand-written partials. */
+/** [ids, classes + attributes + pseudo-classes, types]; enough for the hand-written partials. `:where(…)` counts nothing. */
 export function specificity(selector: string): [number, number, number] {
-  const s = selector.replace(/::[\w-]+/g, '');
+  const s = selector.replace(/::[\w-]+/g, '').replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '');
   const ids = s.match(/#[\w-]+/g)?.length ?? 0;
   const classes =
     (s.match(/\.[\w-]+/g)?.length ?? 0) +

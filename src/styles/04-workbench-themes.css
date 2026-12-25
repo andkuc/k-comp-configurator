@@ -381,6 +381,9 @@ html[data-theme="light"] {
   --danger: #dc2626;
   --warn: #d97706;
   --ok: #16a34a;
+  --btn-border: var(--border);
+  --btn-on-bg: #e0f2fe;
+  --btn-on-ink: #0369a1;
 }
 
 html[data-theme="light"] ::-webkit-scrollbar-thumb {
