@@ -10,7 +10,8 @@ import {
   generateShieldPaperTemplateSvg,
   sanitizeFabSlug
 } from '../../../core/shield';
-import { escapeHtml, getCleanProjectName } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { getCleanProjectName } from '../../../core/state';
 import { appBus } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';

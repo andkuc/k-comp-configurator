@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Headless Workbench State, Electrical Net Classifier & Pure Formatting/Slug Utilities
-import { BASE_VB, resolveAssetUrl } from './constants';
+// Headless Workbench State & the helpers around it. Every import of this module counts against [STATE-RATCHET], so a new
+// helper that needs no state gets a module of its own, like ./html, ./net-meta and ./svg-asset.
+import { BASE_VB } from './constants';
 import type { BoardOnboardPeripheral, CatalogGroupMode, WorkbenchState } from '../types';
-import { t } from '../i18n/index';
 import { DEFAULT_BOARD_ID, getActiveBoard } from '../boards';
 import { createEmptyProposal } from './proposal';
+import { fetchSvgAssetText } from './svg-asset';
 
 export const state: WorkbenchState = {
   boardId: DEFAULT_BOARD_ID,
@@ -77,26 +78,8 @@ export function isCatalogGroupMode(val: unknown): val is CatalogGroupMode {
   return val === 'topic' || val === 'bus';
 }
 
-/** Re-exported for existing callers; new code imports `escapeHtml` from `./html` to stay off the state ratchet. */
-export { escapeHtml } from './html';
-
 export function isLightTheme(): boolean {
   return state.theme === 'light';
-}
-
-// Electrical Net Classifier — groups electrically connected pins (5V, 3.3V, GND, I2C SDA/SCL, RESET, or signal pin)
-export function getNetMeta(bpId: string | null | undefined): { id: string; label: string } {
-  if (!bpId) return { id: 'NET_NONE', label: '' };
-  const pinMeta = getActiveBoard()?.pins?.[bpId];
-  const caps = pinMeta?.caps || [];
-  if (caps.includes('5V')) return { id: 'NET_5V', label: t('net.5v') };
-  if (caps.includes('3V3')) return { id: 'NET_3V3', label: t('net.3v3') };
-  if (caps.includes('GND')) return { id: 'NET_GND', label: t('net.gnd') };
-  if (caps.includes('I2C_SDA')) return { id: 'NET_I2C_SDA', label: t('net.sda') };
-  if (caps.includes('I2C_SCL')) return { id: 'NET_I2C_SCL', label: t('net.scl') };
-  if (caps.includes('RESET')) return { id: 'NET_RESET', label: t('net.reset') };
-  const pinLabel = pinMeta?.label || bpId;
-  return { id: `NET_${bpId}`, label: t('net.signal', { pin: pinLabel }) };
 }
 
 export function getCleanProjectName(): string {
@@ -111,31 +94,6 @@ export function getProjectSlug(fallback: string = getActiveBoard().id): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
   return clean || fallback;
-}
-
-function decodeSvgDataUrl(dataUrl: string): string | null {
-  const commaIdx = dataUrl.indexOf(',');
-  if (commaIdx === -1) return null;
-  const meta = dataUrl.slice(0, commaIdx);
-  const payload = dataUrl.slice(commaIdx + 1);
-  if (/;base64/i.test(meta)) {
-    return typeof atob === 'function' ? atob(payload) : null;
-  }
-  try {
-    return decodeURIComponent(payload);
-  } catch {
-    return payload;
-  }
-}
-
-export async function fetchSvgAssetText(svgAsset: string): Promise<string> {
-  if (/^data:image\/svg\+xml/i.test(svgAsset)) {
-    const decoded = decodeSvgDataUrl(svgAsset);
-    if (decoded !== null) return decoded;
-  }
-  const res = await fetch(resolveAssetUrl(svgAsset));
-  if (!res.ok) throw new Error(`SVG load failed (${res.status})`);
-  return res.text();
 }
 
 export async function loadComponentSvg(svgFile: string): Promise<SVGElement | undefined> {

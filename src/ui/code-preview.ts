@@ -3,7 +3,8 @@
 // Inspector Code Preview Renderer — Multi-Language Syntax Highlighting, Jump Anchors & UI Sync
 import type { DipSwitchState } from '../types';
 import { buildSketchRenderData } from '../core/codegen';
-import { escapeHtml, state } from '../core/state';
+import { escapeHtml } from '../core/html';
+import { state } from '../core/state';
 import { t } from '../i18n/index';
 import { $ } from './dom-utils';
 

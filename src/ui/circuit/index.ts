@@ -236,7 +236,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
 
   function handlePinClick(partId: string, pinId: string, touch = false): void {
     if (!lastDerived) return;
-    const doc = ensureCircuit(lastDerived.board);
+    ensureCircuit(lastDerived.board);
     selectedWire = null;
     if (!pendingWire) {
       pendingWire = { partId, pinId, touch };

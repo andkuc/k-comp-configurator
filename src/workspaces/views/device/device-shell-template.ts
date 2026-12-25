@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure HTML shell template builder for the Device Workspace view
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import {
   COMMON_BAUD_RATES,
   type DeviceSessionSnapshot,

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Centered Breadboard Carrier SVG Layer & Active Strip/Rail Overlay (Inkscape-Safe, zero <filter>)
-import { state, escapeHtml, isLightTheme } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, isLightTheme } from '../../core/state';
 import { getActiveBoard, isBoardCarrierActive } from '../../boards';
 import { getCarrierRowNum, type CarrierActiveStrip } from '../../core/carrier-breadboard';
 import { t } from '../../i18n/index';

@@ -8,7 +8,8 @@ import {
   type PatternSpec,
   type PatternTier
 } from '../../types';
-import { state, escapeHtml, isLightTheme } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, isLightTheme } from '../../core/state';
 import { $ } from '../dom-utils';
 import { closeDialog, openDialog } from '../layout/dialog';
 import {

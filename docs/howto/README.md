@@ -28,7 +28,7 @@ Before committing any change, always run the full automated gate:
 npm run check
 ```
 
-This runs layer/DAG/SPDX/strict-TS/LOC checks (`check:arch`), all Vitest frontend suites, the Node compile-service tests, the CLI script tests, `tsc --noEmit`, and `vite build`.
+This runs layer/DAG/SPDX/strict-TS/LOC/complexity checks (`check:arch`), all Vitest frontend suites, the Node compile-service tests, the CLI script tests, `tsc --noEmit`, and `vite build`.
 
 ## Maintenance Discipline
 

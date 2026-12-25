@@ -19,7 +19,8 @@ import {
   setInstancePowerRail,
   toggleOnboardComponent
 } from '../../core/hardware';
-import { escapeHtml, getActiveOnboardDefs, state } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { getActiveOnboardDefs, state } from '../../core/state';
 import { t, tComp, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';

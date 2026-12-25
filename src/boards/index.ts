@@ -3,7 +3,7 @@
 // Declarative Multi-Board Package Registry (Auto-Discovered via Vite Glob, Zero Hardcoded Board Lists)
 import type { BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, PresetDef } from '../types';
 
-export { validateBoardJson, isValidBoardProfile, type BoardValidationResult } from './board-validator';
+export { validateBoardJson, type BoardValidationResult } from './board-validator';
 export { getBoardL10n, isBoardL10nLoaded, loadBoardL10n, registerBoardL10n } from './board-l10n';
 
 type RawBoardJson = Omit<BoardProfile, 'svgAsset' | 'svg3dAsset'> & { svgFile?: string };
@@ -137,31 +137,6 @@ export function setActiveCarrierEnabled(enabled: boolean): void {
 
 export function listBoards(): BoardProfile[] {
   return Object.values(BOARDS);
-}
-
-export function registerBoardProfile(board: BoardProfile, presets?: PresetDef[]): void {
-  if (!board?.id) return;
-  BOARDS[board.id] = board;
-  if (!discoveredBoards.some((b) => b.id === board.id)) {
-    discoveredBoards.push(board);
-  }
-  if (presets) {
-    presetsByBoardId.set(
-      board.id,
-      presets.map((p) => ({ ...p, boardId: p.boardId || board.id }))
-    );
-  }
-}
-
-export function unregisterBoardProfile(boardId: string): void {
-  if (!BOARDS[boardId]) return;
-  delete BOARDS[boardId];
-  const idx = discoveredBoards.findIndex((b) => b.id === boardId);
-  if (idx !== -1) discoveredBoards.splice(idx, 1);
-  presetsByBoardId.delete(boardId);
-  if (activeBoardId === boardId) {
-    activeBoardId = DEFAULT_BOARD_ID;
-  }
 }
 
 export function getBoardPresets(boardId: string = getActiveBoard().id): PresetDef[] {

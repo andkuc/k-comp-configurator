@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Draggable/Rotatable External Component Cards & Onboard-Mounted Wireless Slot Modules
 import { GRID_SNAP, MAX_HISTORY } from '../../core/constants';
-import { state, escapeHtml, isLightTheme } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, isLightTheme } from '../../core/state';
 import { $ } from '../dom-utils';
 import { usesTouchSizes } from '../layout/viewport';
 import { getCompDef, getDisplayLabel, removeComponent } from '../../core/hardware';

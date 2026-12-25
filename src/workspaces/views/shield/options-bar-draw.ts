@@ -8,7 +8,7 @@ import {
   type KneeMode,
   type ShieldSvgPresetId
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
 import { readNumberField, readPositiveField } from './number-field';

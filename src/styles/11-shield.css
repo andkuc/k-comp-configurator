@@ -25,23 +25,6 @@ body[data-workspace="shield"] .workspace-stage {
   gap: 8px;
   padding: 8px 10px 10px;
 }
-.shield-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-.shield-tb-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
 .shield-tb-board {
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -172,29 +155,6 @@ body[data-workspace="shield"] .workspace-stage {
   background: var(--surface-2);
   font-size: var(--fs-sm);
   color: var(--ink-bright);
-}
-.shield-cat-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-}
-.shield-cat-btn {
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  text-transform: capitalize;
-  cursor: pointer;
-}
-.shield-cat-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
 }
 .shield-part-list {
   flex: 1 1 auto;
@@ -417,72 +377,7 @@ html[data-theme="light"] .shield-part-btn.active {
     max-width: 210px;
   }
 }
-/* v0.5.0-b: Patterns, Breadboard Graduation & Logical Signals UI */
-.shield-tab-strip {
-  display: inline-flex;
-  gap: 3px;
-}
-.shield-tab-btn {
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.shield-tab-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-.shield-pattern-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 7px 8px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-}
-.shield-pattern-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: var(--fs-xs);
-  color: var(--ink-bright);
-}
-.shield-pattern-formula {
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  color: var(--muted);
-  line-height: 1.35;
-}
-.shield-pattern-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.shield-pat-pin {
-  height: 22px;
-  font-size: var(--fs-2xs);
-  max-width: 84px;
-}
-.shield-pat-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 7px;
-  border-radius: 5px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  font-size: var(--fs-2xs);
-  color: var(--ink-bright);
-}
+/* v0.5.0-b: Logical Signals UI */
 .shield-signal-chip {
   display: flex;
   flex-direction: column;
@@ -497,10 +392,6 @@ html[data-theme="light"] .shield-part-btn.active {
 .shield-signal-chip strong {
   color: var(--ink-bright);
   font-family: var(--mono);
-}
-html[data-theme="light"] .shield-pat-banner {
-  background: #e0f2fe;
-  border-color: #7dd3fc;
 }
 
 /* v0.5.0-c: 2-Layer Routing, GND Copper Pour, IPC-2221 & Pre-Flight Coach */
@@ -634,7 +525,6 @@ html[data-theme="light"] .shield-astar-banner {
 }
 
 /* v0.5.0-e: Single-Graph Auto-Schematic & Virtual DC Multimeter */
-.shield-schematic-slot,
 .shield-schem-wrap {
   flex: 1 1 auto;
   min-height: 0;
@@ -798,7 +688,6 @@ html[data-theme="light"] .shield-meter-bar {
   align-items: center;
   gap: 5px;
 }
-.shield-context-bar,
 .shield-options-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1105,16 +994,6 @@ html[data-theme="light"] .shield-outline-dd-btn.active {
   border: 1px solid rgba(15, 23, 42, 0.35);
   flex: 0 0 auto;
 }
-.shield-layer-id {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: var(--fs-xs);
-  color: var(--ink-bright);
-}
-.shield-layer-desc {
-  font-size: var(--fs-2xs);
-  color: var(--muted);
-}
 .shield-overlay-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1284,23 +1163,6 @@ html[data-theme="light"] .shield-view-below-badge {
 .shield-canvas-tooltip.hidden {
   display: none;
 }
-.shield-empty-banner {
-  position: absolute;
-  top: 44px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  color: #e2e8f0;
-  font-size: var(--fs-xs);
-  max-width: 92%;
-}
 
 /* Mechanics & Silkscreen Left Sub-Section + Guided Fabrication Cards */
 .shield-mech-section {
@@ -1317,11 +1179,6 @@ html[data-theme="light"] .shield-view-below-badge {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
-}
-.shield-silk-box {
-  display: flex;
-  gap: 4px;
-  margin-top: 2px;
 }
 .shield-silk-input {
   flex: 1 1 auto;
@@ -1357,8 +1214,7 @@ html[data-theme="light"] .shield-view-below-badge {
 
 html[data-theme="light"] .shield-canvas-legend,
 html[data-theme="light"] .shield-canvas-hud,
-html[data-theme="light"] .shield-boards3d,
-html[data-theme="light"] .shield-empty-banner {
+html[data-theme="light"] .shield-boards3d {
   background: rgba(255, 255, 255, 0.94);
   border-color: #cbd5e1;
   color: #0f172a;
@@ -1796,8 +1652,7 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
 }
 .shield-sheet .shield-part-list,
 .shield-sheet .shield-inspector-body,
-.shield-sheet .shield-pop-body,
-.shield-sheet .shield-cat-row {
+.shield-sheet .shield-pop-body {
   overflow: visible;
   padding-inline: 0;
 }
@@ -2099,7 +1954,6 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
     min-height: var(--tap-min);
   }
   .shield-sheet .btn,
-  .shield-sheet .shield-cat-btn,
   .shield-sheet .shield-hud-btn,
   .shield-sheet .shield-chk,
   .shield-sheet .shield-layer-row,

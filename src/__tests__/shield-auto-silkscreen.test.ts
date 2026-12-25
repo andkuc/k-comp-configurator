@@ -18,7 +18,6 @@ import {
   generateShieldGerbers,
   generateShieldKicadPcb,
   generateShieldPaperTemplateSvg,
-  getAutoSilkscreenLabelBoundsUm,
   measureVectorTextDescentUm,
   sanitizeSilkText,
   shortenBoardPinLabel,

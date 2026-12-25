@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Serial Monitor, Log Viewport, Quick-Send & Export Submodule
 import { parseCharList } from '../../../core/code-blocks';
-import { state, escapeHtml, getProjectSlug } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state, getProjectSlug } from '../../../core/state';
 import {
   deviceSession,
   formatTimestampMs,

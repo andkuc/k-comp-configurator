@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Inkscape-Safe Master SVG Export (Zero <filter>, UI Handles Stripped, RDF Authorship Metadata)
 import { COPYRIGHT_AUTHOR, COPYRIGHT_NOTICE, CONFIGURATOR_REPO_URL } from '../../core/constants';
-import { state, escapeHtml, getCleanProjectName, getProjectSlug } from '../../core/state';
-import { $, showToast } from '../dom-utils';
+import { escapeHtml } from '../../core/html';
+import { state, getCleanProjectName, getProjectSlug } from '../../core/state';
+import { $ } from '../dom-utils';
 import { computeDipStates } from '../../core/hardware';
 import { getActiveBoard } from '../../boards';
-import { t } from '../../i18n/index';
 import { applyViewBox, computeLayoutBounds } from './layout';
 import { setHwHover, updateBoardSvgState } from './board-layer';
 import { setHoveredNet } from './wire-layer';

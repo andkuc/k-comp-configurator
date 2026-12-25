@@ -6,7 +6,6 @@ import type { CodeProfileId, DriverCompat } from './codegen';
 
 export const DRIVER_PACK_CORE_SCHEMA = 'kcomp-driver-pack/3' as const;
 export const DRIVER_PACK_L10N_SCHEMA = 'kcomp-driver-pack-l10n/3' as const;
-export const KCOMP_META_SCHEMA = 'kcomp-meta/3' as const;
 
 export type DriverPackLanguage = 'c' | 'cpp' | 'python' | 'asm';
 export type DriverMultiInstanceMode = 'singleton' | 'multi-pin' | 'multi-address' | 'multi-bus' | 'unlimited';

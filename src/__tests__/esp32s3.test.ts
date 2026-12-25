@@ -9,7 +9,8 @@ import {
   setActiveBoard
 } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs, getNetMeta } from '../core/state';
+import { getNetMeta } from '../core/net-meta';
+import { state, getActiveOnboardDefs } from '../core/state';
 import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
 import {

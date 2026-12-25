@@ -4,7 +4,8 @@
 import { getActiveBoard, getBoardById, setActiveBoard, setActiveCarrierEnabled } from '../boards';
 import { normalizeCodeProfile } from '../core/code-profiles';
 import { pushUndoState } from '../core/persistence';
-import { fetchSvgAssetText, getActiveOnboardDefs, state } from '../core/state';
+import { getActiveOnboardDefs, state } from '../core/state';
+import { fetchSvgAssetText } from '../core/svg-asset';
 import { t } from '../i18n/index';
 import { appBus } from '../store/bus';
 import { renderActiveWorkspaceStage, renderWorkspaceSwitcher } from '../workspaces';

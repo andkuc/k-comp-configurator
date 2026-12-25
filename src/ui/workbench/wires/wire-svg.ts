@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
-import { state, escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state } from '../../../core/state';
 import { getDisplayLabel, deactivateOptionalPin, isOptionalPin } from '../../../core/hardware';
 import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';

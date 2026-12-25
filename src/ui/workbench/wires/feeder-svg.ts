@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Breadboard & Centered-Carrier Power-Rail Feeder Wire SVG Rendering (Inkscape-Safe, zero <filter>)
-import { state, escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state } from '../../../core/state';
 import type { BreadboardRail } from '../../../core/breadboard';
 import type { CarrierFeederSpec } from '../../../core/carrier-breadboard';
 import { getActiveBoard } from '../../../boards';

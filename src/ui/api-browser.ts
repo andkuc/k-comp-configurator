@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Library API & Functions Browser (Onboard A-Z -> External A-Z, Strict Accordion, Resizable Split)
-import { state, escapeHtml } from '../core/state';
+import { escapeHtml } from '../core/html';
+import { state } from '../core/state';
 import { $, bindHwHover, showToast } from './dom-utils';
 import { saveLayoutPrefs } from './chrome-prefs';
 import { getCompDef, getDisplayLabel, computeDipStates } from '../core/hardware';

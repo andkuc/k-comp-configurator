@@ -5,7 +5,7 @@ import {
   APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, SPDX_LICENSE,
   LICENSE_URL, CONFIGURATOR_REPO_URL, HARDWARE_REPO_URL, resolveAssetUrl
 } from '../../core/constants';
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import { getActiveBoard } from '../../boards';

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative Multi-Board Pin Solver, Shared-Power Allocator & I2C Header Mapper
 import { state } from '../state';
-import { t, tOnboard } from '../../i18n/index';
+import { tOnboard } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type {
   ActiveComponentInstance,

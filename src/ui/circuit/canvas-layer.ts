@@ -4,7 +4,8 @@
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import { getDiscretePartDef } from '../../core/circuit';
 import { getRotatedBoxBounds, type Point2D } from '../../core/routing';
-import { escapeHtml, isLightTheme, state } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';

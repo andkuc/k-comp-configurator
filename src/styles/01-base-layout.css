@@ -187,8 +187,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   border: 1px solid var(--border); border-radius: 5px; padding: 3px; object-fit: contain;
 }
 .cat-meta { flex: 1; min-width: 0; }
-.cat-name { font-size: var(--fs-md); font-weight: 600; color: var(--ink-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cat-badges { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; }
 .badge {
   font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 700;
   padding: 1px 5px; border-radius: 4px; background: #1e293b; color: #94a3b8;
@@ -235,10 +233,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
     font-size: var(--fs-md);
     padding: 6px 11px;
     border-radius: 99px;
-  }
-
-  .cat-name {
-    font-size: var(--fs-lg);
   }
 
   .cat-add-btn {
@@ -565,9 +559,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   backdrop-filter: blur(6px);
   max-width: calc(100% - 90px);
 }
-.dip-wrap { display: flex; align-items: center; gap: 6px; }
-.dip-label { font-family: var(--mono); font-size: var(--fs-xs); font-weight: 800; color: #fde047; white-space: nowrap; }
-.dip-strip { display: flex; gap: 3px; }
 .dip-pill {
   padding: 2px 6px; border-radius: 4px; font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 700;
   border: 1px solid var(--border); background: var(--surface-2); white-space: nowrap;
@@ -586,11 +577,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 }
 .sram-pill.warn { color: var(--amber); border-color: #b45309; }
 .sram-pill.danger { color: var(--red); border-color: #b91c1c; }
-.btn-paged {
-  background: #451a03; color: #fde68a; border: 1px solid #d97706;
-  border-radius: 4px; padding: 2px 6px; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
-}
-.btn-paged:hover { background: #78350f; }
 @media (max-width: 1023px) {
   .stage-resource-hud {
     margin-left: auto;
@@ -664,17 +650,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   text-align: center; padding: 28px 14px; color: var(--muted); font-size: var(--fs-md);
   border: 1px dashed var(--border-hi); border-radius: 8px; line-height: 1.5;
 }
-.empty-cta-btn {
-  margin-top: 12px;
-  display: none;
-}
-@media (max-width: 1023px) {
-  .empty-cta-btn {
-    display: inline-flex;
-    padding: 8px 14px;
-    font-size: var(--fs-lg);
-  }
-}
 
 .comp-card {
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); overflow: hidden;
@@ -687,23 +662,7 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 }
 .comp-card-title { font-size: var(--fs-md); font-weight: 700; color: var(--ink-bright); display: flex; align-items: center; gap: 5px; }
 .comp-card-body { padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; }
-
-.pin-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  font-size: var(--fs-sm); padding: 4px 6px; background: var(--surface); border-radius: 5px; border: 1px solid var(--border);
-}
-.pin-lbl { display: flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pin-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.pin-select {
-  font-family: var(--mono); font-size: var(--fs-xs); padding: 2px 5px;
-  border: 1px solid var(--border-hi); border-radius: 4px;
-  background: var(--surface-2); color: var(--ink-bright); max-width: 155px; outline: none;
-}
-.pin-select:focus { border-color: var(--accent); }
-.pin-fixed {
-  font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted);
-  padding: 2px 6px; background: var(--surface-3); border-radius: 4px;
-}
 
 .comp-warn-note {
   font-size: var(--fs-xs); padding: 5px 7px; border-radius: 5px; line-height: 1.35;
@@ -731,25 +690,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   .comp-card-body {
     padding: 9px 10px;
     gap: 8px;
-  }
-
-  .pin-row {
-    padding: 7px 9px;
-    font-size: var(--fs-md);
-    gap: 8px;
-  }
-
-  .pin-select {
-    font-size: var(--fs-xl);
-    padding: 6px 8px;
-    max-width: 195px;
-    min-height: 34px;
-    border-radius: 6px;
-  }
-
-  .pin-fixed {
-    font-size: var(--fs-md);
-    padding: 5px 8px;
   }
 }
 
@@ -847,9 +787,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
   .select-ctrl,
   .search-row input {
     font-size: max(16px, var(--fs-md));
-  }
-  .pin-select {
-    font-size: max(16px, var(--fs-xl));
   }
   .btn,
   .cat-btn {

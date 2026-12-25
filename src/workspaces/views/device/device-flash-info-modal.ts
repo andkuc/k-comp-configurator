@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Browser Flash Compatibility & Diagnostics Info Modal Submodule
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import { isWebHidAvailable, isWebSerialAvailable, isWebUsbAvailable } from '../../../services';
 import { closeDialog, openDialog } from '../../../ui/layout/dialog';
 import type { DeviceViewHostContext } from './shared';

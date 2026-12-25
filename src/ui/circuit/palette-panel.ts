@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Left Sidebar "Discrete Circuit" 5-Category Standard Components Palette (Zero Circuit Patterns)
 import { CORE_DISCRETE_PARTS, DISCRETE_CATEGORY_ORDER } from '../../core/circuit';
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import { t } from '../../i18n/index';
 import type { CircuitDocument, DiscretePartCategory } from '../../types';
 import { renderPartThumbSvg } from './part-svg';

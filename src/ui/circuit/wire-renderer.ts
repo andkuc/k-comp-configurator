@@ -17,7 +17,8 @@ import {
   type Point2D,
   type RoutingEdge
 } from '../../core/routing';
-import { escapeHtml, isLightTheme, state } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';

@@ -8,7 +8,7 @@ import {
   type ShieldCliHost,
   type ShieldCliResult
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { buildShieldCliAutocompleteContext } from './cli-host';
 import type { ShieldSessionStore } from './session-store';

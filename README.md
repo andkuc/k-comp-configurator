@@ -48,7 +48,7 @@ All commands work identically in Windows PowerShell, macOS Zsh, and Linux Bash (
 | `npm run dev` | Start Vite frontend dev server only |
 | `npm run check` | Full local CI gate: `check:arch` → `test:all` → `build` (100% strict TS + production bundle) |
 | `npm run test:all` | Run all frontend Vitest suites + zero-dep Node backend & CLI script tests |
-| `npm run check:arch` | Verify layer boundaries, acyclic module DAG, DOM-free core, 100% SPDX & LOC ratchet |
+| `npm run check:arch` | Verify layer boundaries, acyclic module DAG, DOM-free core, 100% SPDX, LOC & complexity ratchets |
 | `npm run i18n:check` | Verify 100% EN / DE / SQ key & placeholder parity |
 | `npm run l10n:stale` | Check external module documentation (`guide.{en,de,sq}.md`) for stale `sourceHash` entries |
 | `npm run pack:inspect -- --summary` | Inspect installed `kcomp-driver-pack/3` driver packs without reading mega-JSON files |

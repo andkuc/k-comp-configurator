@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Electrical Net Highlighting & Hover-Only Board Pin Flags (Inkscape-Safe, zero <filter>)
-import { state, isLightTheme, getNetMeta } from '../../../core/state';
+import { getNetMeta } from '../../../core/net-meta';
+import { state, isLightTheme } from '../../../core/state';
 import { $ } from '../../dom-utils';
 import { getCompDef, computeUartAssignments } from '../../../core/hardware';
 import { getCarrierRowAnchorBoardPt } from '../../../core/carrier-breadboard';

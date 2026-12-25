@@ -9,7 +9,6 @@ import { createGestureMachine, type ClientPoint, type PressEnd } from '../../../
 import { createTouchModel, type TouchTarget } from '../../../ui/input/touch-model';
 import type { ShieldInteractionController } from './interaction';
 import { beginOutlineDrag } from './interaction-select';
-import type { ShieldSessionStore } from './session-store';
 import { aimsWithFinger, createAimDrag, setToolPoint, touchPointFor } from './touch-aim';
 import {
   getMovableSelection,

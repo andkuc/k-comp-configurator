@@ -4,7 +4,8 @@
 import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
 import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams } from '../../../core/shield';
-import { escapeHtml, state } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { CopperLayerId, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
 import type { WorkspaceContext } from '../../types';

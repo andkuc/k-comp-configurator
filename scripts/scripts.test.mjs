@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Zero-Dependency Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs, i18n-tool.mjs, boundary-rules.mjs & more)
+// Node 22 Regression Tests for CLI Maintainability Tools (inspect-pack.mjs, i18n-tool.mjs, boundary-rules.mjs & more)
 import { execFileSync, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,6 +40,7 @@ import {
   loadModularCatalog
 } from './l10n-stale.mjs';
 import { STATE_MODULE, detectBrowserTokens, evaluateRatchets } from './boundary-rules.mjs';
+import { COMPLEXITY_BASELINE, COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
 import { CdpPage, chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
 import { seedScript } from './mobile-audit/driver.mjs';
@@ -810,10 +811,58 @@ test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types/vi
   assert.match(removed.hints[0], /settings\.ts no longer exists — remove from HEADLESS_PLUS_BASELINE/);
 });
 
-test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53)', () => {
+test('complexity-rules: counts the branches of every function by itself, under a key that names its owners (#150)', () => {
+  const measured = (code) => Object.fromEntries(measureFunctions('src/a.ts', code).map((f) => [f.key.replace('src/a.ts#', ''), f.complexity]));
+  assert.deepEqual(measured('function plain() { return 1; }'), { plain: 1 });
+  assert.deepEqual(
+    measured('function f(a, b) { if (a && b) return a ?? b; for (const x of a) while (x) a ||= b; try { b(); } catch { return a ? 1 : 2; } }'),
+    { f: 9 }
+  );
+  // `default` adds no branch, an `else if` is one more `if`.
+  assert.deepEqual(measured('const s = (x) => { switch (x) { case 1: case 2: return 1; default: return 2; } }'), { s: 3 });
+  assert.deepEqual(measured('function e(x) { if (x === 1) return 1; else if (x === 2) return 2; else return 3; }'), { e: 3 });
+  // A nested function counts for itself; methods, properties and callbacks are found under their owner.
+  assert.deepEqual(
+    measured('function outer(a) { if (a) a(); const inner = () => (a ? 1 : 2); return { update() { if (a) inner(); }, on: () => a.map((x) => x || 1) }; }'),
+    { outer: 2, 'outer.inner': 2, 'outer.update': 2, 'outer.on': 1, 'outer.on.*': 2 }
+  );
+  assert.deepEqual(measured('class C { constructor(a) { this.a = a || 1; } get b() { return this.a ? 1 : 2; } }'), { 'C.constructor': 2, 'C.b': 2 });
+  // Types and overload signatures have no body, text and comments do not count.
+  assert.deepEqual(measured('type T = (a: string) => void; interface I { m(): void } function g(a: string): void; function g(a: any) { /* if (a) */ return "a ? b : c"; }'), { g: 1 });
+});
+
+test('complexity-rules: [COMPLEXITY] caps new functions, lets listed ones only shrink and hints at stale entries (#150)', () => {
+  const fn = (name, complexity) => ({ key: `src/a.ts#${name}`, line: 7, complexity });
+  const opts = { limit: 10, baseline: { 'src/a.ts#old': 20 } };
+  const atLimit = evaluateComplexity([fn('fresh', 10), fn('old', 20)], opts);
+  assert.deepEqual(atLimit, { errors: [], hints: [], overLimit: 1 });
+
+  const fresh = evaluateComplexity([fn('fresh', 11), fn('old', 20)], opts);
+  assert.equal(fresh.errors.length, 1);
+  assert.match(fresh.errors[0], /^\[COMPLEXITY\] src\/a\.ts#fresh \(line 7\) has 11 branches \(limit: 10\)/);
+
+  const grown = evaluateComplexity([fn('old', 21)], opts);
+  assert.equal(grown.errors.length, 1);
+  assert.match(grown.errors[0], /#old \(line 7\) grew to 21 branches \(ratchet ceiling: 20\)/);
+
+  const shrunk = evaluateComplexity([fn('old', 15)], opts);
+  assert.deepEqual(shrunk.errors, []);
+  assert.match(shrunk.hints[0], /#old is down to 15 branches — lower its entry in COMPLEXITY_BASELINE from 20/);
+  for (const functions of [[fn('old', 10)], []]) {
+    const stale = evaluateComplexity(functions, opts);
+    assert.deepEqual(stale.errors, []);
+    assert.match(stale.hints[0], /#old is within the limit of 10 or gone — remove it from COMPLEXITY_BASELINE/);
+  }
+  // Two callbacks can share a key: the more complex one counts.
+  assert.match(evaluateComplexity([fn('old', 21), fn('old', 12)], opts).errors[0], /grew to 21/);
+  assert.ok(Object.values(COMPLEXITY_BASELINE).every((n) => n > COMPLEXITY_LIMIT), 'an entry at or below the limit has no effect');
+});
+
+test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53, #150)', () => {
   const out = execFileSync(process.execPath, ['scripts/check-boundaries.mjs'], { encoding: 'utf-8' });
   assert.match(out, /Architecture check PASSED/);
   assert.doesNotMatch(out, /\[(?:STATE-RATCHET|LAYER|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
+  assert.doesNotMatch(out, /\[COMPLEXITY\]/, 'a function got simpler — update COMPLEXITY_BASELINE in scripts/complexity-rules.mjs');
 });
 
 // ---- mobile-audit (#83): pure scenario, argument, browser-discovery and evaluation logic (the browser run is its own CI job, #122)

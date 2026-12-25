@@ -3,7 +3,7 @@
 // Workbench Hardware Mutations (Add/Remove/Rewire Modules, Optional Pins, I2C Address & Dual Power Rails)
 import { state, loadComponentSvg, getActiveOnboardDefs } from '../state';
 import { t, tComp, tOnboard, tDipName } from '../../i18n/index';
-import { getActiveBoard, getNextOnboardVariantId, getOnboardDipIds } from '../../boards';
+import { getActiveBoard, getOnboardDipIds } from '../../boards';
 import { appBus, type ToastOptions } from '../../store/bus';
 import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, PowerRailChoice } from '../../types';
 import {
@@ -402,15 +402,5 @@ export function toggleOnboardComponent(obId: string): void {
   state.onboard[obId] = !state.onboard[obId];
   const autoConn = !state.onboard[obId] ? autoConnectPendingPins() : [];
   if (autoConn.length) notifyToast(t('toast.autoConnected', { list: autoConn.join(', ') }));
-  appBus.emit('workspace:recompute');
-}
-
-export function cycleOnboardVariant(obId: string): void {
-  const ob = getActiveOnboardDefs().find((o) => o.id === obId);
-  if (!ob) return;
-  const nextId = getNextOnboardVariantId(ob, state.onboardVariants);
-  if (!nextId) return;
-  appBus.emit('history:push');
-  state.onboardVariants[ob.id] = nextId;
   appBus.emit('workspace:recompute');
 }

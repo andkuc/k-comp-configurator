@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
-import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, getActiveOnboardDefs } from '../../core/state';
 import { $, bindHwHover } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
 import { placementInputFor } from '../workbench/placement/input';

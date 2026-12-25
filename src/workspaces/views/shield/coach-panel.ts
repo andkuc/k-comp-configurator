@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Didactic Pre-Flight Coach, Copper Pour Controls & Single-Net A* Assist Inspector Panel
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 

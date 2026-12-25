@@ -4,7 +4,7 @@
 
 import { highlightCppCode } from '../../core/codegen/cpp-highlighter';
 import { mergeInfoPitfalls, type MergedInfoPitfall } from '../../core/doc-sections';
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import { t } from '../../i18n/index';
 import type {
   DriverPackCore,

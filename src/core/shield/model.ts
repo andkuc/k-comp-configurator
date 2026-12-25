@@ -29,10 +29,6 @@ export function mmToUm(mm: number): IntUm {
   return Math.round(mm * 1000);
 }
 
-export function umToMm(um: IntUm): number {
-  return um / 1000;
-}
-
 export function snapUm(valUm: IntUm, gridUm: IntUm): IntUm {
   if (gridUm <= 1) return Math.round(valUm);
   return Math.round(valUm / gridUm) * gridUm;

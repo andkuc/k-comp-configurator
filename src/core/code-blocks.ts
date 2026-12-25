@@ -4,8 +4,7 @@
 import {
   PATTERN_CATEGORIES,
   type CodeBlockInstance,
-  type PatternEvalContext,
-  type PatternSpec
+  type PatternEvalContext
 } from '../types';
 import { getActiveBoard } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
@@ -16,7 +15,6 @@ import { appBus } from '../store/bus';
 import {
   PATTERN_LIST,
   PATTERN_REGISTRY,
-  computePatternsSram,
   getPatternSpec,
   isPatternId,
   listAvailablePatterns,
@@ -64,16 +62,8 @@ export function buildPatternEvalContextFromState(): PatternEvalContext {
   };
 }
 
-export function getBlockDef(type: string): PatternSpec | null {
-  return getPatternSpec(type);
-}
-
 export function hasBlockType(type: string): boolean {
   return (state.codeBlocks || []).some((b) => b.type === type);
-}
-
-export function computeCodeBlocksSram(): number {
-  return computePatternsSram(state.codeBlocks, buildPatternEvalContextFromState());
 }
 
 export function addCodeBlock(type: string): void {

@@ -21,7 +21,7 @@ npm run check
 ```
 
 What it verifies:
-- `npm run check:arch` — strict layer boundaries, acyclic runtime DAG, 100% SPDX headers, global `strict: true`, 100% DOM-free headless core, LOC ratchet.
+- `npm run check:arch` — strict layer boundaries, acyclic runtime DAG, 100% SPDX headers, global `strict: true`, 100% DOM-free headless core, LOC and complexity ratchets.
 - `npm run test:all` — all Vitest frontend suites + Node 22 compile-service tests + CLI script tests.
 - `npm run build` — strict TypeScript check (`tsc --noEmit`) + production Vite bundle (`dist/`).
 

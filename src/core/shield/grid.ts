@@ -52,8 +52,6 @@ export const DEFAULT_SHIELD_LAYER_VISIBILITY: Readonly<ShieldLayerVisibility> = 
   'Edge.Cuts': true
 };
 
-export const GRID_PRESETS_MM: ReadonlyArray<number> = [2.54, 1.27, 0.635, 0.5, 0.25, 0.1, 0.05];
-export const GRID_PRESETS_MIL: ReadonlyArray<number> = [100, 50, 25, 10, 5, 1];
 export const GRID_ALT_PRESETS_MM: ReadonlyArray<number> = [1.27, 0.635, 0.25, 0.1, 0.05];
 export const GRID_ALT_PRESETS_MIL: ReadonlyArray<number> = [50, 25, 10, 5, 1];
 export const GRID_MULTIPLE_CHOICES: ReadonlyArray<number> = [1, 2, 4, 5];

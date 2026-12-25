@@ -3,7 +3,7 @@
 // Frameless Inkscape-Safe Dynamic SVG Builders for All Standard Discrete Parts (5-Band Resistor, Parametric Headers/Terminals/DIP/Relays)
 import { computeResistorColorBands, resolvePartPins } from '../../core/circuit';
 import { rotatePoint, type RoutingEdge } from '../../core/routing';
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import type { CircuitPartInstance, DiscretePartDef } from '../../types';
 
 export const CIRCUIT_PART_W = 104;

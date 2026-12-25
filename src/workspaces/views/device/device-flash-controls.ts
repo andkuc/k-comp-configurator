@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Browser Flash Controls, WebHID Pairing & Flash Progress Submodule
 import { getCodeProfileMeta } from '../../../core/code-profiles';
-import { escapeHtml, state } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state } from '../../../core/state';
 import {
   boardSupportsUsbasp,
   createEspSingleBinArtifact,

@@ -4,7 +4,8 @@
 import { CATALOG } from '../../../catalog';
 import { getCodeProfileMeta } from '../../../core/code-profiles';
 import { buildSelfTestSpec, generateMicroPythonSelfTest, generateSelfTestSketch } from '../../../core/selftest';
-import { state, escapeHtml, getProjectSlug } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state, getProjectSlug } from '../../../core/state';
 import {
   deviceSession,
   evaluateSelfTestReport,

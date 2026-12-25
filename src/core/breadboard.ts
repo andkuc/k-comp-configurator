@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Red Prototyping Area (Breadboard) Power Distribution Rails & 4+ I²C Bus Expansion Hub Allocator (100% DOM-Free)
 import type { BoardPowerPinPriority, ComponentDef } from '../types';
-import { getNetMeta } from './state';
+import { getNetMeta } from './net-meta';
 import { boardToMaster, type Point2D } from './routing';
 import { t } from '../i18n/index';
 import { getActiveBoard, getBoardGeometry } from '../boards';

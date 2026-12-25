@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Red Prototyping Area (Breadboard) SVG Layer & Active Rail Rendering (Inkscape-Safe, zero <filter>)
-import { state, escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state } from '../../core/state';
 import { getDisplayLabel } from '../../core/hardware';
 import type { BreadboardRail } from '../../core/breadboard';
 import { t } from '../../i18n/index';

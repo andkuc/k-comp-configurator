@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Program Workspace View Module (Preview Shell -> v0.5.0 Blockly + CodeMirror 6 over ProgramIR)
-import { state, escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state } from '../../core/state';
 import type { DerivedWorkspace } from '../../store/bus';
 import type { WorkspaceContext, WorkspaceModule } from '../types';
 

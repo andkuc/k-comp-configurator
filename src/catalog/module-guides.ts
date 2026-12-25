@@ -71,10 +71,6 @@ for (const [path, loader] of Object.entries(lazyNonEnGlob)) {
   list.push({ moduleId: meta.moduleId, load: loader });
 }
 
-export function listAvailableGuideLocales(): string[] {
-  return Array.from(new Set(['en', ...loadersByLocale.keys()])).sort();
-}
-
 export function isModuleGuidesLoaded(locale: string): boolean {
   const norm = String(locale || 'en').toLowerCase();
   if (norm === 'en' || loadedLocales.has(norm)) return true;

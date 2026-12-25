@@ -8,7 +8,6 @@ export {
   getPatternSpec,
   isPatternProfileCompatible,
   listAvailablePatterns,
-  listPatternsByCategory,
   estimatePatternSram,
   computePatternsSram
 } from './registry';

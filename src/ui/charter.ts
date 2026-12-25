@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Fillable Student Project Charter (Proposal) & Optional Part 2 Evaluation Sheet
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../core/constants';
-import { state, escapeHtml, getCleanProjectName, getActiveOnboardDefs } from '../core/state';
+import { escapeHtml } from '../core/html';
+import { state, getCleanProjectName, getActiveOnboardDefs } from '../core/state';
 import { $, syncProjectNameUI } from './dom-utils';
 import { openDialog } from './layout/dialog';
 import {
@@ -31,7 +32,6 @@ function captureCleanDiagramSvg(): string {
   svg.setAttribute('viewBox', `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
   const clone = svg.cloneNode(true);
   clone.removeAttribute('id');
-  clone.setAttribute('viewBox', `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
   clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .wire-hit-path').forEach((n: Element) => n.remove());
   const markup = new XMLSerializer().serializeToString(clone);
 

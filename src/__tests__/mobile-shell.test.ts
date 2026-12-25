@@ -668,8 +668,7 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     const stageChrome = [
       zIndexOf('06-usability-info.css', '.zoom-hud-wrap'),
       zIndexOf('12-circuit.css', '.hw-stage-mode-switch'),
-      zIndexOf('12-circuit.css', '.circuit-wire-banner'),
-      zIndexOf('02-catalog-inspector.css', '.guided-panel')
+      zIndexOf('12-circuit.css', '.circuit-wire-banner')
     ];
     const shell = [zIndexOf('03-mobile.css', '.topbar', [PHONE_MEDIA]), zIndexOf('03-mobile.css', '.mobile-nav', [PHONE_MEDIA])];
     expect(lifted).toBeGreaterThan(Math.max(...stageChrome));
@@ -952,7 +951,6 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
     presetSelect: `${TOPBAR} div.topbar-controls select#presetSelect.select-ctrl`,
     codeProfile: 'html body div.code-toolbar select#codeProfileSelect.select-ctrl.code-profile-select',
     catalogSearch: 'html body aside.sidebar div.search-row input#searchInput[type="search"]',
-    pinSelect: 'html body div.pin-row select.pin-select',
     codeBuilderInput: 'html body label.cb-field input[type="text"]',
     codeBuilderSelect: 'html body label.cb-field select',
     apiSearch: 'html body input.api-search-input[type="search"]',
@@ -975,7 +973,6 @@ describe('#87 coarse-pointer quick wins (MF-12, MF-13, MF-15 sizing)', () => {
     shieldPopNum: 'html body input.shield-pop-num[type="number"]',
     shieldSilk: 'html body input.shield-silk-input[type="text"]',
     shieldCli: 'html body div.shield-cli-bar div.shield-cli-row input.shield-cli-input[data-shield-cli-input]',
-    circuitMini: 'html body select.circuit-mini-select',
     circuitPin: 'html body select.circuit-select.circuit-pin-sel',
     circuitInput: 'html body input.circuit-input[type="number"]',
     plainText: 'html body input[type="text"]',

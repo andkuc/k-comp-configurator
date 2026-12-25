@@ -6,21 +6,8 @@ import { cppEmitter } from './cpp-emitter';
 import { micropythonEmitter } from './micropython-emitter';
 import type { CodeEmitter } from './types';
 
-const emitters: CodeEmitter[] = [micropythonEmitter, cppEmitter];
-
-export function registerCodeEmitter(emitter: CodeEmitter): void {
-  const idx = emitters.findIndex((e) => e.id === emitter.id);
-  if (idx >= 0) {
-    emitters[idx] = emitter;
-  } else {
-    emitters.unshift(emitter);
-  }
-}
+const emitters: ReadonlyArray<CodeEmitter> = [micropythonEmitter, cppEmitter];
 
 export function getCodeEmitter(profileId: CodeProfileId): CodeEmitter {
   return emitters.find((e) => e.matchesProfile(profileId)) || cppEmitter;
-}
-
-export function listCodeEmitters(): ReadonlyArray<CodeEmitter> {
-  return emitters;
 }

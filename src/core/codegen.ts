@@ -9,13 +9,13 @@ import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
 import { mergeLogicalSignals, synthesizeCircuitLogicalSignals } from './circuit-summary';
 import { synthesizeShieldLogicalSignals } from './shield-summary';
 import type { CodeBlockInstance, ComponentDef, DipSwitchState, PatternEvalContext } from '../types';
-import { getCodeEmitter, listCodeEmitters, registerCodeEmitter } from './codegen/registry';
+import { getCodeEmitter } from './codegen/registry';
 import type { CodeEmitter, HardwareSnapshot, SketchContext, SketchModel } from './codegen/types';
 
 export type { CodeEmitter, CodeJumpAnchor, HardwareSnapshot, SketchContext, SketchLine, SketchModel } from './codegen/types';
 export { highlightCppCode, highlightCppSignature } from './codegen/cpp-highlighter';
 export { highlightPythonCode } from './codegen/python-highlighter';
-export { getCodeEmitter, listCodeEmitters, registerCodeEmitter } from './codegen/registry';
+export { getCodeEmitter } from './codegen/registry';
 
 export function buildHardwareSnapshot(): HardwareSnapshot {
   const board = getActiveBoard();

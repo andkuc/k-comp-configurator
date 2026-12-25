@@ -9,7 +9,7 @@ import {
   parseResistanceOhm,
   resolvePartPins
 } from '../../core/circuit';
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import type {

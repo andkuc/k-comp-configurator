@@ -73,59 +73,6 @@
   letter-spacing: 0.04em;
   color: var(--muted);
 }
-.circuit-pal-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.circuit-pal-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 7px 8px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-}
-.circuit-pal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: var(--fs-xs);
-  color: var(--ink-bright);
-}
-.circuit-pal-badge {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(56, 189, 248, 0.16);
-  color: #38bdf8;
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-}
-.circuit-pal-formula {
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  color: var(--muted);
-  line-height: 1.35;
-}
-.circuit-pal-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.circuit-mini-select {
-  height: 24px;
-  padding: 0 6px;
-  border-radius: 5px;
-  border: 1px solid var(--border-hi);
-  background: var(--surface);
-  color: var(--ink-bright);
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  max-width: 82px;
-}
 .circuit-std-grid {
   display: flex;
   flex-direction: column;
@@ -312,7 +259,6 @@
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.18);
 }
-.circuit-pat-box,
 .circuit-part-editor {
   display: flex;
   flex-direction: column;
@@ -322,7 +268,6 @@
   border: 1px solid var(--border);
   background: var(--surface);
 }
-.circuit-pat-head,
 .circuit-part-ed-head {
   display: flex;
   align-items: center;
@@ -335,12 +280,6 @@
   font-family: var(--mono);
   font-size: var(--fs-2xs);
   color: var(--accent);
-}
-.circuit-pat-formula {
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  color: var(--muted);
-  line-height: 1.35;
 }
 .circuit-subsec {
   display: flex;
@@ -418,26 +357,9 @@
 .circuit-pin-sel {
   width: 100%;
 }
-.circuit-chk {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-xs);
-  color: var(--ink-bright);
-  cursor: pointer;
-}
-.circuit-btn-row {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
 html[data-theme="light"] .hw-stage-mode-switch {
   background: rgba(255, 255, 255, 0.94);
   border-color: #cbd5e1;
-}
-html[data-theme="light"] .circuit-pal-badge {
-  background: #e0f2fe;
-  color: #0369a1;
 }
 html[data-theme="light"] .circuit-insp-box {
   background: #f0f9ff;
@@ -507,7 +429,6 @@ html[data-theme="light"] .circuit-cat-pill.active {
 }
 /* #87: touch sizes for the discrete circuit fields (rules: see the block at the end of 01) */
 @media (pointer: coarse) {
-  .circuit-mini-select,
   .circuit-select,
   .circuit-input {
     font-size: max(16px, var(--fs-md));

@@ -759,16 +759,6 @@ html[data-theme="light"] .api-inline-code {
   100% { stroke-opacity: 0; fill-opacity: 0; stroke-width: 1.5; }
 }
 
-/* Onboard Bar Attention Pulse (from Empty State Step 1) */
-.onboard-bar.is-pulse-guide {
-  animation: v29OnboardPulse 1.5s ease-out;
-}
-@keyframes v29OnboardPulse {
-  0%   { box-shadow: inset 0 0 0 2px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.45); }
-  65%  { box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.7), 0 0 10px rgba(56, 189, 248, 0.2); }
-  100% { box-shadow: none; }
-}
-
 /* Catalog Active Side Accent, Count Chip & Locate Button */
 .cat-item.added {
   border-left: 3px solid #a855f7;
@@ -907,9 +897,6 @@ html[data-theme="light"] .api-inline-code {
 .cb-active-bar.is-collapsed-empty {
   display: none;
 }
-#tabCode.cb-dragging .cb-active-bar.is-collapsed-empty {
-  display: flex;
-}
 
 /* Wiring Tab Sub-Navigation (Modules | Board Pins) */
 .wiring-subnav {
@@ -960,17 +947,6 @@ html[data-theme="light"] .api-inline-code {
   color: #4ade80;
 }
 
-/* Compact Onboard Active Summary Badge */
-.empty-ob-summary {
-  margin-top: 7px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  background: rgba(34, 197, 94, 0.14);
-  color: #86efac;
-  border: 1px solid rgba(34, 197, 94, 0.35);
-}
 /* Interactive Hardware-Linked Code Lines */
 .code-line.has-hw-link {
   cursor: pointer;
@@ -1066,30 +1042,6 @@ html[data-theme="light"] .wsub-pill.is-free {
   background: #dcfce7;
   color: #15803d;
 }
-html[data-theme="light"] .empty-ob-summary {
-  background: #dcfce7;
-  color: #166534;
-  border-color: #86efac;
-}
-html[data-theme="light"] .empty-step-card {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-html[data-theme="light"] .empty-step-num {
-  background: #e0f2fe;
-  color: #0369a1;
-  border-color: #7dd3fc;
-}
-html[data-theme="light"] .empty-preset-btn {
-  background: #e0f2fe;
-  color: #0369a1;
-  border-color: #7dd3fc;
-}
-html[data-theme="light"] .empty-preset-btn:hover {
-  background: #0284c7;
-  color: #ffffff;
-}
 html[data-theme="light"] .warn-item.is-clickable:hover {
   background: rgba(153, 27, 27, 0.08);
 }
@@ -1136,12 +1088,6 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
 }
 .info-modal-foot {
   flex-shrink: 0;
-}
-.info-foot-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 /* Hero Row: Prominent Component SVG + What It Does */
@@ -1458,20 +1404,6 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
   font-weight: 600;
 }
 
-/* Important Notes & Classroom Pitfalls Box */
-.info-tips-box {
-  padding: 11px 13px;
-  border-radius: 9px;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.34);
-}
-.info-tips-box h3 {
-  color: #fbbf24 !important;
-}
-.info-tips-box .info-tip-list {
-  gap: 6px;
-}
-
 /* Library Row with Copy Button */
 .info-lib-row {
   display: flex;
@@ -1617,13 +1549,6 @@ html[data-theme="light"] .info-pin-driver-note {
   background: #fef3c7;
   border-color: #f59e0b;
   color: #92400e;
-}
-html[data-theme="light"] .info-tips-box {
-  background: #fffbeb;
-  border-color: #fcd34d;
-}
-html[data-theme="light"] .info-tips-box h3 {
-  color: #b45309 !important;
 }
 
 
@@ -2088,34 +2013,6 @@ html[data-theme="light"] .warn-item.is-advisory {
   color: var(--muted);
   margin-top: 2px;
 }
-.about-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.about-card {
-  padding: 11px 12px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-.about-card h4 {
-  margin: 0 0 5px;
-  font-size: var(--fs-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--accent);
-}
-.about-card p {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--fs-md);
-}
-.about-card .about-muted {
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
 .about-note {
   margin: 0;
   font-size: var(--fs-md);
@@ -2138,27 +2035,12 @@ html[data-theme="light"] .warn-item.is-advisory {
   font-size: var(--fs-2xs);
   color: #64748b;
 }
-@container dialog (max-width: 540px) {
-  .about-grid {
-    grid-template-columns: 1fr;
-  }
-}
 html[data-theme="light"] .about-hero-box {
   background: #f0f9ff;
   border-color: #bae6fd;
 }
 html[data-theme="light"] .about-author-line {
   color: #0369a1;
-}
-html[data-theme="light"] .about-card {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-}
-html[data-theme="light"] .about-card h4 {
-  color: #0369a1;
-}
-html[data-theme="light"] .about-card p {
-  color: #1e293b;
 }
 
 

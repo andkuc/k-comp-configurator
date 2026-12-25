@@ -34,7 +34,6 @@ function extractModuleId(path: string): string | null {
 function buildCatalog(): {
   catalog: CatalogData;
   portableApis: ReadonlyMap<string, LibraryApiEntry>;
-  svgUrlsById: ReadonlyMap<string, string>;
 } {
   const svgUrlsById = new Map<string, string>();
   for (const [path, url] of Object.entries(moduleSvgGlob)) {
@@ -83,8 +82,7 @@ function buildCatalog(): {
       components,
       presets: []
     },
-    portableApis,
-    svgUrlsById
+    portableApis
   };
 }
 
@@ -98,8 +96,4 @@ export function getPortableApi(compId: string): LibraryApiEntry | null {
 
 export function listPortableApis(): Readonly<Record<string, LibraryApiEntry>> {
   return Object.fromEntries(built.portableApis.entries());
-}
-
-export function getModuleSvgUrl(compId: string): string | null {
-  return built.svgUrlsById.get(compId) ?? null;
 }

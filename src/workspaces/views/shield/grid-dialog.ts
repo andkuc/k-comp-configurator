@@ -11,7 +11,7 @@ import {
   type ShieldGridStyle,
   type ShieldUnit
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { readPositiveField } from './number-field';
 import type { ShieldSessionStore } from './session-store';

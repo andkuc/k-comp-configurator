@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Scrollable Student Component Info Modal (SVG Hero, Electrical Principle, Signal Flow, Live Pin Map & Inline API)
 import { resolveAssetUrl } from '../../core/constants';
-import { state, escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import {

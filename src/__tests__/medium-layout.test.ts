@@ -118,7 +118,6 @@ describe('#92 container queries: a component follows its own width', () => {
   it('folds the grids of a dialog by the width of its card', () => {
     const cols = (cls: string, dialog: number): string | null => at(`html body div.modal-card div.${cls}`, 'grid-template-columns', 768, { dialog });
     expect([cols('info-hero-grid', 600), cols('info-hero-grid', 601)]).toEqual(['1fr', '208px 1fr']);
-    expect([cols('about-grid', 540), cols('about-grid', 558)]).toEqual(['1fr', '1fr 1fr']);
     expect([cols('settings-layout', 562), cols('settings-layout', 720)]).toEqual(['minmax(0, 1fr)', '188px minmax(0, 1fr)']);
   });
 

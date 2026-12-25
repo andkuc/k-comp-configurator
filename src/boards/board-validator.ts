@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency Headless Runtime Validator for kcomp-board/1 Board Packages
-import { BOARD_SCHEMA_ID, type BoardProfile } from '../types';
+import { BOARD_SCHEMA_ID } from '../types';
 
 export interface BoardValidationResult {
   readonly valid: boolean;
@@ -379,8 +379,4 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
   }
 
   return { valid: errors.length === 0, errors };
-}
-
-export function isValidBoardProfile(raw: unknown): raw is BoardProfile {
-  return validateBoardJson(raw).valid;
 }

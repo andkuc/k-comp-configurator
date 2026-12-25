@@ -5,8 +5,7 @@ import type {
   IntUm,
   PointUm,
   ShieldGraphicItem,
-  ShieldLayerId,
-  ShieldVectorSubpath
+  ShieldLayerId
 } from '../../types';
 import { buildQrSilkscreenRectsUm } from './export/qr-silkscreen';
 import type { RectBoundsUm } from './model';
@@ -428,14 +427,4 @@ export function computePointsCentroidUm(pts: ReadonlyArray<PointUm>): PointUm {
   const sx = pts.reduce((a, p) => a + p.xUm, 0);
   const sy = pts.reduce((a, p) => a + p.yUm, 0);
   return { xUm: Math.round(sx / pts.length), yUm: Math.round(sy / pts.length) };
-}
-
-export function scaleVectorSubpaths(
-  paths: ReadonlyArray<ShieldVectorSubpath>,
-  scale: number
-): ShieldVectorSubpath[] {
-  return paths.map((sp) => ({
-    ...sp,
-    points: sp.points.map((p) => roundPt(p.xUm * scale, p.yUm * scale))
-  }));
 }

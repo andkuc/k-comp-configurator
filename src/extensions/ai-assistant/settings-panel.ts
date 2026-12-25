@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Isolated Settings Panel for the Optional AI Assistant (Mounts into Generic #settingsExtensionSlots)
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import { t } from '../../i18n/index';
 import { aiStore } from './ai-store';
 import { probeAiServer } from './http-client';

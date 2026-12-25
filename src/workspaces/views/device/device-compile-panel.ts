@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Compile, Health-Check & Diagnostics Panel Submodule
-import { state, escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { state } from '../../../core/state';
 import { isCompiledCodeProfile } from '../../../core/code-profiles';
 import {
   boardSupportsUsbasp,

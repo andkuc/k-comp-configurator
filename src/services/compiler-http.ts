@@ -563,13 +563,6 @@ export class HttpCompilerProvider implements CompilerProvider {
   }
 }
 
-export function createHttpCompilerProvider(
-  profile: CompilerServerProfile,
-  opts: Omit<HttpCompilerProviderOptions, 'profile'> = {}
-): HttpCompilerProvider {
-  return new HttpCompilerProvider({ profile, ...opts });
-}
-
 /** One-shot health probe for testing a server profile inside the Settings modal. */
 export async function probeCompilerServer(
   profile: CompilerServerProfile,

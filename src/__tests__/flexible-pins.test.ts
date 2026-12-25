@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Flexible Module Pins (Optional Signal Pins, I2C Address Selector & Dual 3.3V/5V Power Rail Control)
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { state, getActiveOnboardDefs } from '../core/state';
 import {

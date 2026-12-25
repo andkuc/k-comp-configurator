@@ -2,15 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure, DOM-Free SRAM Estimator Facade for Structure Patterns (delegates to PatternRegistry)
 import type { CodeBlockInstance, PatternEvalContext } from '../types';
-import { computePatternsSram, estimatePatternSram } from './patterns';
-
-export function estimateSingleCodeBlockSram(
-  type: string,
-  cfg: Record<string, unknown> = {},
-  ctx?: PatternEvalContext
-): number {
-  return estimatePatternSram(type, cfg, ctx);
-}
+import { computePatternsSram } from './patterns';
 
 export function computeCodeBlocksSramFromList(
   blocks: ReadonlyArray<CodeBlockInstance> | null | undefined,

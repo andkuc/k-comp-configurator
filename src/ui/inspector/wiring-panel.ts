@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Wiring Inspector Panel (Active Module Cards, Empty-Start Onboarding & Grouped Board-Pins Matrix)
-import {
-  state,
-  escapeHtml
-} from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import {
   getCompDef,

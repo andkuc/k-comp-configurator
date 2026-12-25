@@ -107,19 +107,6 @@ export function registerDriverPack(
   }
 }
 
-export function unregisterDriverPack(packId: string): void {
-  packsById.delete(packId);
-  for (const key of Array.from(l10nCache.keys())) {
-    if (key.startsWith(`${packId}:`)) l10nCache.delete(key);
-  }
-  for (const key of Array.from(l10nInflight.keys())) {
-    if (key.startsWith(`${packId}:`)) l10nInflight.delete(key);
-  }
-  for (const key of Array.from(l10nFailed.keys())) {
-    if (key.startsWith(`${packId}:`)) l10nFailed.delete(key);
-  }
-}
-
 export function resetDriverPackRegistry(): void {
   packsById.clear();
   l10nCache.clear();

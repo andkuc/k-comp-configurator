@@ -9,7 +9,7 @@ import {
   serializeModuleGuideMarkdown, setRuntimeModuleGuideOverride, validateModuleGuideDoc
 } from '../catalog';
 import { resolveAssetUrl } from '../core/constants';
-import { escapeHtml } from '../core/state';
+import { escapeHtml } from '../core/html';
 import { t } from '../i18n/index';
 import type { ComponentDef, ModuleDocQuality, ModuleGuideDoc, SignalFlowDirection } from '../types';
 import { showToast } from './dom-utils';

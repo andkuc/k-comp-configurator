@@ -4,7 +4,6 @@
 import {
   PATTERN_IDS,
   type CodeBlockInstance,
-  type PatternCategory,
   type PatternEvalContext,
   type PatternId,
   type PatternSpec
@@ -81,16 +80,6 @@ export function isPatternProfileCompatible(spec: PatternSpec, ctx: PatternEvalCo
 
 export function listAvailablePatterns(ctx: PatternEvalContext): PatternSpec[] {
   return PATTERN_LIST.filter((spec) => spec.isAvailable(ctx));
-}
-
-export function listPatternsByCategory(
-  category: PatternCategory,
-  ctx?: PatternEvalContext
-): PatternSpec[] {
-  return PATTERN_LIST.filter((spec) => {
-    if (spec.category !== category) return false;
-    return ctx ? spec.isAvailable(ctx) : true;
-  });
 }
 
 export function estimatePatternSram(

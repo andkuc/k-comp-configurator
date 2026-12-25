@@ -134,18 +134,6 @@
 .comp-quick-remove:hover text {
   fill: #ffffff;
 }
-.bb-strip-hit {
-  cursor: pointer;
-  fill: transparent;
-}
-.bb-strip-hover-hl {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s ease;
-}
-.bb-strip-group:hover .bb-strip-hover-hl {
-  opacity: 1;
-}
 
 /* =========================================================================
    v19 DECLUTTERED DESKTOP TOPBAR (PROJECT POPOVER) & EXTENSIBLE DE | EN SWITCHER
@@ -212,42 +200,6 @@
   margin: 4px 6px;
 }
 
-.lang-switch {
-  display: inline-flex;
-  align-items: center;
-  background: var(--surface-2);
-  border: 1px solid var(--border-hi);
-  border-radius: 6px;
-  padding: 2px;
-  gap: 2px;
-  flex-shrink: 0;
-}
-.lang-switch.is-select {
-  background: transparent;
-  border: none;
-  padding: 0;
-}
-.lang-btn {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  padding: 3px 7px;
-  border-radius: 4px;
-  cursor: pointer;
-  line-height: 1.25;
-  transition: background 0.13s ease, color 0.13s ease;
-}
-.lang-btn:hover {
-  color: var(--ink-bright);
-}
-.lang-btn.active {
-  background: #0284c7;
-  color: #fff;
-}
-
 @media (max-width: 1180px) and (min-width: 1024px) {
   .brand-sub {
     display: none;
@@ -284,16 +236,6 @@
     font-size: var(--fs-lg);
     border-radius: 7px;
     background: var(--surface-2);
-  }
-  .topbar-actions .lang-switch {
-    justify-content: center;
-    margin-top: 4px;
-    padding: 3px;
-  }
-  .topbar-actions .lang-btn {
-    flex: 1;
-    padding: 6px 10px;
-    font-size: var(--fs-md);
   }
 }
 /* =========================================================================
@@ -485,22 +427,6 @@ html[data-theme="light"] .board-tooltip {
 html[data-theme="light"] .board-tooltip code {
   background: #e2e8f0;
   color: #0369a1;
-}
-html[data-theme="light"] .guided-panel {
-  background: rgba(255, 255, 255, 0.97);
-  border-color: #0284c7;
-  color: #1e293b;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
-}
-html[data-theme="light"] .guided-step-badge {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
-html[data-theme="light"] .guided-tip {
-  background: #fffbeb;
-  color: #92400e;
-  border-color: #fde68a;
 }
 
 /* White-mode Left Catalog & Right Inspector */
@@ -752,11 +678,6 @@ html[data-theme="light"] .ob-active-name {
 html[data-theme="light"] .ob-active-pin {
   color: #475569;
 }
-html[data-theme="light"] .import-chip {
-  background: #f1f5f9;
-  color: #0369a1;
-  border-color: #cbd5e1;
-}
 html[data-theme="light"] .comp-warn-note {
   background: #fffbeb;
   color: #92400e;
@@ -838,7 +759,6 @@ html[data-theme="light"] .modal-card {
   border-color: #cbd5e1;
   color: #1e293b;
 }
-html[data-theme="light"] .info-hero-img,
 html[data-theme="light"] .info-lib-code,
 html[data-theme="light"] .gallery-tile {
   background: #f8fafc;
@@ -849,10 +769,6 @@ html[data-theme="light"] .info-idea-chip {
   background: #f0f9ff;
   color: #0369a1;
   border-color: #bae6fd;
-}
-html[data-theme="light"] .pin-conn-row {
-  background: #f8fafc;
-  border-color: #e2e8f0;
 }
 html[data-theme="light"] .status-toast {
   background: #0f172a;
@@ -1104,13 +1020,8 @@ html[data-theme="light"] .badge-proto {
   color: #be123c;
   border-color: #fda4af;
 }
-html[data-theme="light"] .badge-pdf {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #86efac;
-}
 
-/* Center Stage: Pin Legend, Warnings, Guided Wiring Panel */
+/* Center Stage: Pin Legend, Warnings */
 html[data-theme="light"] .leg-onboard {
   background: #fef3c7;
   border-color: #d97706;
@@ -1132,38 +1043,6 @@ html[data-theme="light"] .warn-item.action-needed {
 html[data-theme="light"] .warn-quick-btn:hover {
   background: #d97706;
   color: #ffffff;
-}
-
-html[data-theme="light"] .guided-head {
-  background: #f0f9ff;
-  border-bottom-color: #bae6fd;
-}
-html[data-theme="light"] .guided-title {
-  color: #0369a1;
-}
-html[data-theme="light"] .guided-prog {
-  background: #e0f2fe;
-  color: #0369a1;
-}
-html[data-theme="light"] .guided-close {
-  color: #475569;
-}
-html[data-theme="light"] .guided-close:hover {
-  background: #e2e8f0;
-  color: #0f172a;
-}
-html[data-theme="light"] .guided-bar-track {
-  background: #e2e8f0;
-}
-html[data-theme="light"] .guided-body {
-  color: #1e293b;
-}
-html[data-theme="light"] .guided-foot {
-  background: #f8fafc;
-  border-top-color: #cbd5e1;
-}
-html[data-theme="light"] .guided-check-lbl {
-  color: #15803d;
 }
 
 /* Bottom Onboard Bar & Status Footer */
@@ -1232,13 +1111,6 @@ html[data-theme="light"] .inspector-tabs {
 html[data-theme="light"] .section-mini-head {
   color: #0369a1;
 }
-html[data-theme="light"] .import-row {
-  background: #f8fafc;
-  border-color: #e2e8f0;
-}
-html[data-theme="light"] .import-lbl {
-  color: #475569;
-}
 html[data-theme="light"] .pin-group-title {
   color: #334155;
 }
@@ -1296,13 +1168,6 @@ html[data-theme="light"] .info-section p {
 }
 html[data-theme="light"] .info-tip-list {
   color: #92400e;
-}
-html[data-theme="light"] .pin-conn-row .pin-lbl {
-  color: #0f172a;
-}
-html[data-theme="light"] .pin-conn-row .pin-dest,
-html[data-theme="light"] .pin-dest {
-  color: #0369a1;
 }
 html[data-theme="light"] .gallery-tile img {
   background: #f1f5f9;

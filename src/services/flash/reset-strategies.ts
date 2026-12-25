@@ -73,14 +73,6 @@ export async function requestMcp2221WebHidPairing(
   }
 }
 
-/** Backwards-compatible boolean helper wrapping requestMcp2221WebHidPairing(). */
-export async function preauthorizeMcp2221WebHid(
-  hidApi?: WebHidNavigatorApi | null
-): Promise<boolean> {
-  const res = await requestMcp2221WebHidPairing(hidApi);
-  return res.ok;
-}
-
 /** Builds MCP2221 64-byte Get SRAM Settings (0x61) HID report. */
 export function buildMcp2221GetSramReport(): Uint8Array {
   const report = new Uint8Array(MCP2221_REPORT_LEN);
@@ -117,15 +109,6 @@ export function buildMcp2221SetGp3Report(high: boolean): Uint8Array {
   report[15] = high ? 0x01 : 0x00;
   report[16] = 0x01; // Alter GP3 direction
   report[17] = 0x00; // Direction = Output
-  return report;
-}
-
-/** Builds MCP2221 64-byte Set GPIO Values (0x50) report releasing GP3 to Input (Hi-Z). */
-export function buildMcp2221ReleaseGp3InputReport(): Uint8Array {
-  const report = new Uint8Array(MCP2221_REPORT_LEN);
-  report[0] = 0x50; // Set GPIO Output Values
-  report[16] = 0x01; // Alter GP3 direction
-  report[17] = 0x01; // Direction = Input (High-Z)
   return report;
 }
 

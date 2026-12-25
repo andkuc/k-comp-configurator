@@ -146,19 +146,6 @@ export function getCircuitPatternSpec(id: string): CircuitPatternSpec | undefine
   return CIRCUIT_PATTERNS.find((p) => p.id === id);
 }
 
-export function listCompatibleBoardPins(board: BoardProfile, cap: CircuitPatternSpec['needsPinCap']): string[] {
-  if (!cap) return [];
-  const headerPins = new Set<string>();
-  for (const hdr of board.mechanical?.headers || []) {
-    for (const pid of hdr.pins) headerPins.add(pid);
-  }
-  return Array.from(headerPins).filter((pid) => {
-    const meta = board.pins[pid];
-    if (!meta || meta.blocked || !meta.signalPin) return false;
-    return meta.caps.includes(cap);
-  });
-}
-
 function nextSubNetId(doc: ShieldDocument, extraNets: ShieldNetDef[], tag: string): string {
   const existing = new Set([...doc.nets.map((n) => n.id), ...extraNets.map((n) => n.id)]);
   let idx = 1;

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative 15-Tool Registry, Skill/Phase Filtering & Vertical Left Icon-Rail Renderer for Shield PCB Editor
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import {
   meetsShieldSkill,

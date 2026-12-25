@@ -18,7 +18,7 @@ import {
   transformLocalToWorldUm,
   type ComputedCopperPourReport
 } from '../../../../core/shield';
-import { fetchSvgAssetText } from '../../../../core/state';
+import { fetchSvgAssetText } from '../../../../core/svg-asset';
 import { drawLayerGraphicsToTexture } from '../graphics-renderer';
 
 export interface LayerBoundsMm {

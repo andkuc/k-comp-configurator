@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // PCB SVG Mounting, Carrier Synchronization, Onboard Hit Targets & Live Pin Status Layer
 import { SVG_NS } from '../../core/constants';
-import { state, escapeHtml, getActiveOnboardDefs } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, getActiveOnboardDefs } from '../../core/state';
 import { $ } from '../dom-utils';
 import {
-  getCompDef, getDisplayLabel, getExternalPinClaims, getOnboardPinUsage,
+  getCompDef, getExternalPinClaims, getOnboardPinUsage,
   getPendingPins, toggleDipSwitch, toggleOnboardComponent, computeDipStates
 } from '../../core/hardware';
 import { buildBreadboardBaseLayer } from './breadboard-svg';

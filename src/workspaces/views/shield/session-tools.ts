@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // v1b Tool Actions: Ripup (Segment/Path/Net/Pour), Group Edit, Bi-Directional Name/Value Circuit Sync & Direct Coords
-import type { IntUm, PlacedShieldPart, ShieldDocument } from '../../../types';
+import type { IntUm, ShieldDocument } from '../../../types';
 import { updateDiscretePartMeta } from '../../../core/circuit';
 import {
   EMPTY_GROUP_SELECTION,
@@ -257,8 +257,4 @@ export function ripupGroupCopperAction(host: ShieldToolActionHost): boolean {
   host.execute(cmdRipupCopper(traces, vias, `Ripup Group (${traces.length} seg, ${vias.length} via)`));
   host.groupSelection = { ...host.groupSelection, traceIds: [], viaIds: [] };
   return true;
-}
-
-export function isPartInGroup(sel: ShieldGroupSelection, part: PlacedShieldPart): boolean {
-  return sel.partIds.includes(part.id);
 }

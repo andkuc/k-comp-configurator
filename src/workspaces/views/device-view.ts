@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace View Orchestrator: Serial Monitor, Live Plotter, Browser Flasher, Multi-Server Compile & L0 Self-Test
-import { state, escapeHtml, getProjectSlug } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, getProjectSlug } from '../../core/state';
 import {
   buildSimulatorContextFromBoard,
   createMicroPythonScriptArtifact,

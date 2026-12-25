@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2025-2026 Andreas Kucher -->
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Shield im Schnitt</title>
+<meta name="claude:search" content="Interaktiver Prototyp einer Schnittansicht für zwei gestapelte Leiterplatten. Eine Linie in der Draufsicht verschiebt den Schnitt durch Shield und Basisplatine, ein zweiter Schieber fährt durch die Höhen. Ein Stromweg lässt sich abgewickelt von Stift zu Stift verfolgen, mit Spannungsverlauf und Unterbrechungen bei selbst gefrästen Platinen. Technische Zeichnung mit Schraffur, hell und dunkel; auch Schliffbild oder Cross-Section-Viewer genannt.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1f5f9,#090d16);--surface:light-dark(#ffffff,#0f172a);--surface-2:light-dark(#f8fafc,#162032);--surface-3:light-dark(#e2e8f0,#1e293b);--border:light-dark(#cbd5e1,#263244);--border-hi:light-dark(#94a3b8,#384a63);--ink:light-dark(#1e293b,#e2e8f0);--bright:light-dark(#0f172a,#f8fafc);--muted:light-dark(#475569,#9aa9c0);--accent:light-dark(#0369a1,#38bdf8);--on:light-dark(#e0f2fe,#0c2a3f);--red:light-dark(#c81e1e,#f87171);--amber:light-dark(#a16207,#fbbf24);--green:light-dark(#15803d,#34d399);
+--fr4:light-dark(#e3d3a4,#8d7b4f);--edge:light-dark(#334155,#cbd5e1);--hatch:light-dark(rgb(15 23 42/.32),rgb(2 6 23/.42));--lift:light-dark(#ffffff,#8ea2c2);--plastic:light-dark(#55647c,#33435c);--gold:light-dark(#d9a406,#eab308);--solder:light-dark(#aab7c8,#d5dde8);--f:#ef4444;--b:#3b82f6;--wall:light-dark(#b45f1f,#e08a45);--flow:#fff27a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+h1{font-size:19px;line-height:1.2;margin:0;color:var(--bright)}h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+h2{font-size:17px;line-height:1.25;margin:0;color:var(--bright)}h3{font-size:14px;margin:18px 0 6px;color:var(--bright)}
+p{margin:6px 0}
+button,select{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--border-hi);border-radius:8px;min-height:44px;padding:6px 14px;cursor:pointer}
+select{font-size:16px;width:100%}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--border-hi);border-radius:9px;background:var(--surface-2);padding:2px;gap:2px}
+.seg button{border:0;background:none;border-radius:7px;min-height:44px;flex:1 1 auto}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--accent);font-weight:650;box-shadow:inset 0 0 0 1px var(--accent)}
+#modes button{font-size:16px;padding-inline:18px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.tools>button[aria-pressed=true]{background:var(--on);border-color:var(--accent);color:var(--accent);font-weight:650}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px 20px}
+#stage{display:grid;gap:8px;align-content:start}
+.view{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.view svg{display:block;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.cap{position:absolute;left:8px;top:6px;font-size:13px;line-height:1.3;pointer-events:none;color:var(--muted);background:color-mix(in srgb,var(--surface) 82%,transparent);padding:2px 7px;border-radius:6px;max-width:72%}.cap b{color:var(--bright);font-size:14px}
+.thumb{position:absolute;width:44px;height:44px;margin:-22px;display:grid;place-items:center;touch-action:none;cursor:ns-resize;border-radius:50%}
+.thumb i{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--surface);display:grid;place-items:center;font:700 14px/1 system-ui;border:2px solid var(--surface);box-shadow:0 0 0 1.5px var(--accent)}
+#tz i{background:var(--bright);box-shadow:0 0 0 1.5px var(--bright)}#tt{cursor:ew-resize}
+aside{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.read{border-radius:9px;padding:10px 12px;margin:10px 0;background:var(--surface-2);border:1px solid var(--border)}
+.read b{display:block;font:700 30px/1.1 Consolas,ui-monospace,Menlo,monospace;color:var(--c,var(--bright));font-variant-numeric:tabular-nums}
+.read span{color:var(--muted)}.read p{margin:4px 0 0}
+ul{list-style:none;margin:0;padding:0}
+#list li+li{margin-top:4px}
+#list button{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:7px 10px}
+#list button[aria-current=true]{border-color:var(--accent);background:var(--on)}
+#list i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+#list em{font:600 14px Consolas,ui-monospace,Menlo,monospace;color:var(--e,var(--c));white-space:nowrap}
+#core li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;font-size:14px;padding:2px 0;border-bottom:1px solid var(--border)}
+#core i{border-radius:2px;background:var(--c)}#core em{font:13px/1.6 Consolas,ui-monospace,Menlo,monospace;color:var(--muted)}#core .air{color:var(--muted)}#core .air i{background:none;border-left:2px dotted var(--border-hi);border-radius:0;margin-left:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.row button{flex:1 1 auto}
+.note{font-size:13px;color:var(--muted)}
+.big{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:650}
+[hidden]{display:none!important}
+svg text{font:600 13px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--ink)}svg .t{font-weight:400;fill:var(--muted)}svg .halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+@keyframes flow{to{stroke-dashoffset:-18}}.flow{animation:flow .7s linear infinite}
+@media(prefers-reduced-motion:reduce){.flow{animation:none}}
+@media(min-width:900px) and (min-height:600px){html,body{height:100%}body{display:grid;grid-template-rows:auto minmax(0,1fr)}main{grid-template-columns:minmax(0,1fr) 350px;padding-bottom:12px}#stage,aside{min-height:0;height:100%}aside{overflow-y:auto}}
+@media(max-width:599px){.tools{margin-left:0;width:100%}.tools>*{flex:1 1 auto}#modes{width:100%}#modes button{padding-inline:8px}main{padding-inline:8px}header{padding-inline:10px}.tools .seg button,.tools>button{padding-inline:8px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Schnittansicht<small>Prototyp · Shield „env_station“ auf der K-Comp V2</small></h1>
+  <div class="seg" id="modes" role="group" aria-label="Frage an den Schnitt"><button id="m-fit" aria-pressed="true">Passt es?</button><button id="m-way" aria-pressed="false">Kommt der Strom an?</button></div>
+  <div class="tools">
+    <div class="seg" id="axis" role="group" aria-label="Richtung des Schnitts"><button id="ax-x" aria-pressed="true">Quer</button><button id="ax-y" aria-pressed="false">Längs</button></div>
+    <button id="map" aria-pressed="false">Luftspalt</button>
+    <div class="seg" id="made" role="group" aria-label="Herstellung der Platine" hidden><button id="fab" aria-pressed="true">Vom Fertiger</button><button id="lab" aria-pressed="false">Selbst gefräst</button></div>
+    <button id="loupe" aria-pressed="false">Kupferlupe</button>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <div class="view" id="v-sec"><svg id="sec" role="img" aria-label="Schnitt durch beide Platinen"></svg><div class="cap" id="c-sec"></div>
+      <div class="thumb" id="tz" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Höhe des waagrechten Schnitts B–B" aria-valuemin="-1.5" aria-valuemax="28"><i>B</i></div></div>
+    <div class="view" id="v-strip" hidden><svg id="strip" role="img" aria-label="Verlauf entlang des Stromwegs"></svg>
+      <div class="thumb" id="tt" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Ort auf dem Stromweg" aria-valuemin="0"><i>↔</i></div></div>
+    <div class="view" id="v-plan"><svg id="plan" role="img" aria-label="Draufsicht auf Shield und K-Comp-Platine"></svg><div class="cap" id="c-plan"></div>
+      <div class="thumb" id="tp" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Lage der Schnittlinie A–A"><i>A</i></div></div>
+  </div>
+  <aside id="panel" aria-live="off">
+    <h2 id="p-title"></h2>
+    <label id="p-net" hidden><span class="note">Stromweg</span><select id="net"></select></label>
+    <div class="read" id="read"></div>
+    <div class="row" id="acts"></div>
+    <h3 id="l-title"></h3><ul id="list"></ul>
+    <h3 id="k-title"></h3><ul id="core"></ul>
+    <p class="note" id="note"></p>
+  </aside>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="h1" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="var(--hatch)" stroke-width="2.2"/></pattern>
+  <pattern id="h2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V7" stroke="var(--hatch)" stroke-width="2.2"/></pattern>
+  <pattern id="h3" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="var(--hatch)" stroke-width="1.4"/></pattern>
+  <pattern id="h4" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V5" stroke="var(--hatch)" stroke-width="1.4"/></pattern>
+  <radialGradient id="glow"><stop offset="0" stop-color="#d9ffe2" stop-opacity=".95"/><stop offset=".25" stop-color="#4ade80" stop-opacity=".7"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/></radialGradient>
+</defs></svg>
+<script type="application/json" id="data">{"base":[0,100,3,74,13,50,29,29,50,13,74,3,100,0,13400,0,13426,3,13450,13,13471,29,13487,50,13497,74,13500,100,13500,9900,13497,9926,13487,9950,13471,9971,13450,9987,13426,9997,13400,10000,100,10000,74,9997,50,9987,29,9971,13,9950,3,9926,0,9900],"shield":[1450,850,1454,811,1465,774,1484,739,1509,709,1539,684,1574,665,1611,654,1650,650,6650,650,6689,654,6727,665,6761,684,6791,709,6816,739,6835,774,6846,811,6850,850,6850,5920,6846,5959,6835,5997,6816,6031,6791,6061,6761,6086,6727,6105,6689,6116,6650,6120,1650,6120,1611,6116,1574,6105,1539,6086,1509,6061,1484,6031,1465,5997,1454,5959,1450,5920],"cut":[],"zb":1100,"t":160,"bt":160,"holes":[[400,408,320],[7064,408,320],[13100,408,320],[400,9608,320],[7064,9608,320],[13100,9608,320]],"bodies":[["Fuß / Schraube","#1e293b","cz",400,408,0,550,220],["Fuß / Schraube","#1e293b","cz",400,408,-660,635,500],["Fuß / Schraube","#1e293b","cz",13100,408,0,550,220],["Fuß / Schraube","#1e293b","cz",13100,408,-660,635,500],["Fuß / Schraube","#1e293b","cz",400,9608,0,550,220],["Fuß / Schraube","#1e293b","cz",400,9608,-660,635,500],["Fuß / Schraube","#1e293b","cz",13100,9608,0,550,220],["Fuß / Schraube","#1e293b","cz",13100,9608,-660,635,500],["USB-B-Buchse","#cbd5e1","b",-455,5210,0,1630,1215,1060],["USB-B-Buchse","#0f172a","b",-465,5380,140,30,875,780],["USB-B-Buchse","#f1f5f9","b",-460,5640,380,35,355,300],["Netzteilbuchse","#1e293b","b",-405,879,0,1430,910,1100],["Netzteilbuchse","#94a3b8","cx",-410,1334,320,560,40],["Ein/Aus-Schalter","#94a3b8","b",0,2173,0,1077,1320,600],["Ein/Aus-Schalter","#0f172a","b",-478,2670,160,490,320,280],["Spannungsregler LM7805","#1e293b","b",370,3762,450,1020,380,900],["Spannungsregler LM7805","#cbd5e1","b",370,3722,450,1020,130,1500],["Bein von LM7805","#cbd5e1","b",600,3902,0,80,80,460],["Bein von LM7805","#cbd5e1","b",850,3902,0,80,80,460],["Bein von LM7805","#cbd5e1","b",1100,3902,0,80,80,460],["Spannungsregler LD1117V33","#1e293b","b",370,4365,450,1020,380,900],["Spannungsregler LD1117V33","#cbd5e1","b",370,4325,450,1020,130,1500],["Bein von LD1117V33","#cbd5e1","b",600,4505,0,80,80,460],["Bein von LD1117V33","#cbd5e1","b",850,4505,0,80,80,460],["Bein von LD1117V33","#cbd5e1","b",1100,4505,0,80,80,460],["MCP2221 DIP-14","#1e293b","b",1968,3658,0,762,1778,420],["ATmega328P DIP-28","#1e293b","b",4381,1563,0,762,3556,480],["Quarz 16 MHz","#cbd5e1","b",5563,2528,0,432,610,360],["ICSP-Stecker","#18181b","b",6280,1594,0,510,762,850],["Buchse H1 (I²C)","#18181b","b",2826,1880,0,1016,254,850],["Buchse H3 (I²C)","#18181b","b",11240,5500,0,254,1016,850],["Buchse H2 (I²C)","#18181b","b",12540,7340,0,254,1016,850],["Stecker EXT","#18181b","b",476,6830,0,508,254,850],["Steckbrett","#dc2626","b",7228,166,0,4900,3500,900],["Joystick-Befestigung","#1e293b","cz",1617,6318,-320,460,160],["Joystick-Befestigung","#1e293b","cz",1617,6318,0,460,500],["Joystick-Befestigung","#1e293b","cz",1617,6318,660,380,160],["Joystick-Befestigung","#1e293b","cz",3717,6318,-320,460,160],["Joystick-Befestigung","#1e293b","cz",3717,6318,0,460,500],["Joystick-Befestigung","#1e293b","cz",3717,6318,660,380,160],["Joystick-Befestigung","#1e293b","cz",1617,8968,-320,460,160],["Joystick-Befestigung","#1e293b","cz",1617,8968,0,460,500],["Joystick-Befestigung","#1e293b","cz",1617,8968,660,380,160],["Joystick-Befestigung","#1e293b","cz",3717,8968,-320,460,160],["Joystick-Befestigung","#1e293b","cz",3717,8968,0,460,500],["Joystick-Befestigung","#1e293b","cz",3717,8968,660,380,160],["Joystick-Platine","#1e293b","b",1367,6068,500,2600,3400,160],["Joystick-Stecker","#eab308","b",2060,9468,0,1220,290,620],["Joystick","#475569","b",1867,6840,660,1600,1600,1150],["Joystick","#334155","cz",2667,7640,1810,480,500],["Joystick","#0f172a","cz",2667,7640,2300,2400,450],["OLED-Befestigung","#1e293b","cz",8507,4334,-320,460,160],["OLED-Befestigung","#1e293b","cz",8507,4334,0,460,1000],["OLED-Befestigung","#1e293b","cz",8507,4334,1000,200,190],["OLED-Befestigung","#1e293b","cz",10607,4334,-320,460,160],["OLED-Befestigung","#1e293b","cz",10607,4334,0,460,1000],["OLED-Befestigung","#1e293b","cz",10607,4334,1000,200,190],["OLED-Befestigung","#1e293b","cz",10607,6434,-320,460,160],["OLED-Befestigung","#1e293b","cz",10607,6434,0,460,1000],["OLED-Befestigung","#1e293b","cz",10607,6434,1000,200,190],["OLED-Befestigung","#1e293b","cz",8507,6434,-320,460,160],["OLED-Befestigung","#1e293b","cz",8507,6434,0,460,1000],["OLED-Befestigung","#1e293b","cz",8507,6434,1000,200,190],["OLED-Buchse","#18181b","b",9050,4190,0,1016,254,1000],["OLED-Buchse","#18181b","b",10490,4880,0,254,1016,1000],["OLED-Platine","#1e3a8a","b",8307,4134,1000,2500,2500,160],["OLED-Glas","#020617","b",8360,4600,1160,2390,1520,140],["Buchse HC-05","#18181b","b",4320,6515,0,254,1524,850],["Buchse ESP-01","#18181b","b",4985,6770,0,508,1016,850],["DIP-Schalter S1","#dc2626","b",8572,7023,0,2033,763,550],["Taster RESET","#475569","b",399,7994,0,600,600,380],["Taster RESET","#18181b","cz",699,8294,380,340,320],["Taster SELECT","#475569","b",9034,8724,0,600,600,380],["Taster SELECT","#18181b","cz",9334,9024,380,340,320],["Taster START","#475569","b",10939,8724,0,600,600,380],["Taster START","#18181b","cz",11239,9024,380,340,320],["Potentiometer","#92400e","b",4912,9293,0,1480,160,2080],["Potentiometer","#e7dcb0","cy",5652,9063,440,1640,460],["Potentiometer","#cbd5e1","cy",5652,9578,440,1640,250],["Potentiometer","#94a3b8","cy",5652,9728,785,950,50],["Potentiometer","#e2e8f0","cy",5652,9853,685,1150,200],["Potentiometer","#cbd5e1","cy",5652,10063,910,700,620],["Potentiometer","#d1d5db","cy",5652,10813,960,600,880],["Potentiometer","#94a3b8","b",4812,9703,1120,120,240,280],["User LED 5mm","#ef4444","cz",7906,8770,0,500,750],["Power LED 3mm","#22c55e","cz",953,515,0,300,500],["TX LED 3mm","#eab308","cz",730,7531,0,300,500],["Summer","#0f172a","cz",12509,5373,0,1220,950],["Ultraschallsensor","#18181b","b",12460,2325,0,254,1016,850],["Ultraschallsensor","#18181b","b",12460,2325,850,254,1016,250],["Ultraschallsensor","#1d4ed8","b",12500,642,1100,180,4413,1800],["Ultraschallsensor","#cbd5e1","cx",13280,1750,1200,1600,1200],["Ultraschallsensor","#cbd5e1","cx",13280,3950,1200,1600,1200],["Widerstand R16 · 220R","#60a5fa","cx",12319,4579,35,230,620],["Bein von R16","#cbd5e1","cx",12319,4579,120,55,1016],["Bein von R16","#cbd5e1","cz",11811,4579,0,55,150],["Bein von R16","#cbd5e1","cz",12827,4579,0,55,150],["Widerstand R9 · 1k5","#60a5fa","cy",8096,7595,35,230,620],["Bein von R9","#cbd5e1","cy",8096,7595,120,55,1016],["Bein von R9","#cbd5e1","cz",8096,7087,0,55,150],["Bein von R9","#cbd5e1","cz",8096,8103,0,55,150],["Widerstand R8 · 10k","#60a5fa","cx",3556,5119,35,230,620],["Bein von R8","#cbd5e1","cx",3556,5119,120,55,1016],["Bein von R8","#cbd5e1","cz",3048,5119,0,55,150],["Bein von R8","#cbd5e1","cz",4064,5119,0,55,150],["Widerstand R26 · 1k5","#60a5fa","cy",2572,2229,35,230,620],["Bein von R26","#cbd5e1","cy",2572,2229,120,55,1016],["Bein von R26","#cbd5e1","cz",2572,1721,0,55,150],["Bein von R26","#cbd5e1","cz",2572,2737,0,55,150],["Widerstand R2 · 10k","#60a5fa","cx",3556,4357,35,230,620],["Bein von R2","#cbd5e1","cx",3556,4357,120,55,1016],["Bein von R2","#cbd5e1","cz",3048,4357,0,55,150],["Bein von R2","#cbd5e1","cz",4064,4357,0,55,150],["Widerstand R3 · 10k","#60a5fa","cy",3143,3309,35,230,620],["Bein von R3","#cbd5e1","cy",3143,3309,120,55,1016],["Bein von R3","#cbd5e1","cz",3143,2801,0,55,150],["Bein von R3","#cbd5e1","cz",3143,3817,0,55,150],["Widerstand R7 · 1k5","#60a5fa","cx",2667,7278,35,230,620],["Bein von R7","#cbd5e1","cx",2667,7278,120,55,1016],["Bein von R7","#cbd5e1","cz",2159,7278,0,55,150],["Bein von R7","#cbd5e1","cz",3175,7278,0,55,150],["Widerstand R6 · 1k5","#60a5fa","cx",2667,6928,35,230,620],["Bein von R6","#cbd5e1","cx",2667,6928,120,55,1016],["Bein von R6","#cbd5e1","cz",2159,6928,0,55,150],["Bein von R6","#cbd5e1","cz",3175,6928,0,55,150],["Widerstand R1 · 10k","#60a5fa","cx",3556,4738,35,230,620],["Bein von R1","#cbd5e1","cx",3556,4738,120,55,1016],["Bein von R1","#cbd5e1","cz",3048,4738,0,55,150],["Bein von R1","#cbd5e1","cz",4064,4738,0,55,150],["Widerstand R4 · 10k","#60a5fa","cy",3524,3309,35,230,620],["Bein von R4","#cbd5e1","cy",3524,3309,120,55,1016],["Bein von R4","#cbd5e1","cz",3524,2801,0,55,150],["Bein von R4","#cbd5e1","cz",3524,3817,0,55,150],["Widerstand R5 · 10k","#60a5fa","cy",3905,3309,35,230,620],["Bein von R5","#cbd5e1","cy",3905,3309,120,55,1016],["Bein von R5","#cbd5e1","cz",3905,2801,0,55,150],["Bein von R5","#cbd5e1","cz",3905,3817,0,55,150],["Kondensator C3 · 100n","#f59e0b","b",2034,6289,80,440,200,360],["Bein von C3","#cbd5e1","cz",2127,6389,0,50,100],["Bein von C3","#cbd5e1","cz",2381,6389,0,50,100],["Kondensator C6 · 22pF","#4a2c17","b",5679,3502,80,200,440,360],["Bein von C6","#cbd5e1","cz",5779,3595,0,50,100],["Bein von C6","#cbd5e1","cz",5779,3849,0,50,100],["Kondensator C7 · 22pF","#4a2c17","b",5679,1724,80,200,440,360],["Bein von C7","#cbd5e1","cz",5779,1817,0,50,100],["Bein von C7","#cbd5e1","cz",5779,2071,0,50,100],["Kondensator C5 · 100n","#f59e0b","b",5686,4257,80,440,200,360],["Bein von C5","#cbd5e1","cz",5779,4357,0,50,100],["Bein von C5","#cbd5e1","cz",6033,4357,0,50,100],["Kondensator C4 · 100n","#f59e0b","b",2828,6289,80,440,200,360],["Bein von C4","#cbd5e1","cz",2921,6389,0,50,100],["Bein von C4","#cbd5e1","cz",3175,6389,0,50,100],["Kondensator C10 · 100n","#f59e0b","b",4193,8384,80,440,200,360],["Bein von C10","#cbd5e1","cz",4286,8484,0,50,100],["Bein von C10","#cbd5e1","cz",4540,8484,0,50,100],["Kondensator C2 · 100n","#f59e0b","b",2123,2327,80,200,440,360],["Bein von C2","#cbd5e1","cz",2223,2420,0,50,100],["Bein von C2","#cbd5e1","cz",2223,2674,0,50,100],["Elko C11 · 47 µF","#1e293b","cz",2000,1721,0,560,1075],["Elko C11 · Metallbecher","#cbd5e1","cz",2000,1721,1075,510,25],["Elko C12 · 1 µF","#1e293b","cz",1683,2547,0,500,1075],["Elko C12 · Metallbecher","#cbd5e1","cz",1683,2547,1075,450,25],["Elko C1 · 1 µF","#1e293b","cz",1683,3182,0,500,1075],["Elko C1 · Metallbecher","#cbd5e1","cz",1683,3182,1075,450,25],["Elko C9 · 1 µF","#1e293b","cz",2350,3182,0,500,1075],["Elko C9 · Metallbecher","#cbd5e1","cz",2350,3182,1075,450,25],["Widerstand R14 · 10k","#60a5fa","cx",5652,8548,35,230,620],["Bein von R14","#cbd5e1","cx",5652,8548,120,55,1016],["Bein von R14","#cbd5e1","cz",5144,8548,0,55,150],["Bein von R14","#cbd5e1","cz",6160,8548,0,55,150],["Diode D1 · 1N4148","#ea580c","cx",11430,4928,35,180,380],["Bein von D1","#cbd5e1","cx",11430,4928,95,50,762],["Bein von D1","#cbd5e1","cz",11049,4928,0,50,130],["Bein von D1","#cbd5e1","cz",11811,4928,0,50,130],["Diode D2 · 1N4004","#0f172a","cy",1429,1499,35,260,500],["Bein von D2","#cbd5e1","cy",1429,1339,30,270,80],["Bein von D2","#cbd5e1","cy",1429,1499,135,65,1016],["Bein von D2","#cbd5e1","cz",1429,991,0,65,170],["Bein von D2","#cbd5e1","cz",1429,2007,0,65,170],["Widerstand R15 · 10k","#60a5fa","cx",12478,6293,35,230,620],["Bein von R15","#cbd5e1","cx",12478,6293,120,55,1016],["Bein von R15","#cbd5e1","cz",11970,6293,0,55,150],["Bein von R15","#cbd5e1","cz",12986,6293,0,55,150],["Widerstand R21 · 10k","#60a5fa","cx",6414,7913,35,230,620],["Bein von R21","#cbd5e1","cx",6414,7913,120,55,1016],["Bein von R21","#cbd5e1","cz",5906,7913,0,55,150],["Bein von R21","#cbd5e1","cz",6922,7913,0,55,150],["Widerstand R23 · 1k5","#60a5fa","cx",6414,7278,35,230,620],["Bein von R23","#cbd5e1","cx",6414,7278,120,55,1016],["Bein von R23","#cbd5e1","cz",5906,7278,0,55,150],["Bein von R23","#cbd5e1","cz",6922,7278,0,55,150],["Widerstand R22 · 1k5","#60a5fa","cx",6414,7595,35,230,620],["Bein von R22","#cbd5e1","cx",6414,7595,120,55,1016],["Bein von R22","#cbd5e1","cz",5906,7595,0,55,150],["Bein von R22","#cbd5e1","cz",6922,7595,0,55,150],["Widerstand R24 · 1k5","#60a5fa","cx",6414,6960,35,230,620],["Bein von R24","#cbd5e1","cx",6414,6960,120,55,1016],["Bein von R24","#cbd5e1","cz",5906,6960,0,55,150],["Bein von R24","#cbd5e1","cz",6922,6960,0,55,150],["Transistor T1 · BC547","#0f172a","cz",11335,4166,200,440,460],["Bein von T1","#cbd5e1","cz",11335,3944,0,50,220],["Bein von T1","#cbd5e1","cz",11049,4166,0,50,220],["Bein von T1","#cbd5e1","cz",11335,4388,0,50,220],["Widerstand R11 · 10k","#60a5fa","cx",12478,6674,35,230,620],["Bein von R11","#cbd5e1","cx",12478,6674,120,55,1016],["Bein von R11","#cbd5e1","cz",11970,6674,0,55,150],["Bein von R11","#cbd5e1","cz",12986,6674,0,55,150],["Widerstand R10 · 10k","#60a5fa","cx",12478,7055,35,230,620],["Bein von R10","#cbd5e1","cx",12478,7055,120,55,1016],["Bein von R10","#cbd5e1","cz",11970,7055,0,55,150],["Bein von R10","#cbd5e1","cz",12986,7055,0,55,150],["Widerstand R17 · 220R","#60a5fa","cx",2667,8421,35,230,620],["Bein von R17","#cbd5e1","cx",2667,8421,120,55,1016],["Bein von R17","#cbd5e1","cz",2159,8421,0,55,150],["Bein von R17","#cbd5e1","cz",3175,8421,0,55,150],["Widerstand R19 · 220R","#60a5fa","cx",12319,4230,35,230,620],["Bein von R19","#cbd5e1","cx",12319,4230,120,55,1016],["Bein von R19","#cbd5e1","cz",11811,4230,0,55,150],["Bein von R19","#cbd5e1","cz",12827,4230,0,55,150],["Widerstand R20 · 220R","#60a5fa","cx",12319,3880,35,230,620],["Bein von R20","#cbd5e1","cx",12319,3880,120,55,1016],["Bein von R20","#cbd5e1","cz",11811,3880,0,55,150],["Bein von R20","#cbd5e1","cz",12827,3880,0,55,150],["Sicherung F1","#d97706","b",1394,5003,120,260,740,750],["Bein von F1","#cbd5e1","cz",1524,5119,0,60,140],["Bein von F1","#cbd5e1","cz",1524,5627,0,60,140],["Widerstand R12 · 220R","#60a5fa","cx",11462,7690,35,230,620],["Bein von R12","#cbd5e1","cx",11462,7690,120,55,1016],["Bein von R12","#cbd5e1","cz",10954,7690,0,55,150],["Bein von R12","#cbd5e1","cz",11970,7690,0,55,150],["Widerstand R13 · 220R","#60a5fa","cx",11462,8103,35,230,620],["Bein von R13","#cbd5e1","cx",11462,8103,120,55,1016],["Bein von R13","#cbd5e1","cz",10954,8103,0,55,150],["Bein von R13","#cbd5e1","cz",11970,8103,0,55,150],["Widerstand R18 · 220R","#60a5fa","cx",2667,8040,35,230,620],["Bein von R18","#cbd5e1","cx",2667,8040,120,55,1016],["Bein von R18","#cbd5e1","cz",2159,8040,0,55,150],["Bein von R18","#cbd5e1","cz",3175,8040,0,55,150],["Widerstand R25 · 220R","#60a5fa","cx",6414,6643,35,230,620],["Bein von R25","#cbd5e1","cx",6414,6643,120,55,1016],["Bein von R25","#cbd5e1","cz",5906,6643,0,55,150],["Bein von R25","#cbd5e1","cz",6922,6643,0,55,150],["Kondensator C8 · 100n","#f59e0b","b",4193,8924,80,440,200,360],["Bein von C8","#cbd5e1","cz",4286,9024,0,50,100],["Bein von C8","#cbd5e1","cz",4540,9024,0,50,100]],"parts":[{"ref":"M1","p":[["#5b21b6","b",3275,1440,2364,1150,1520,160],["#cbd5e1","b",3375,2075,2524,250,250,95],["#0f172a","b",3760,1750,2524,140,70,55],["#0f172a","b",3760,1890,2524,140,70,55],["#b45309","b",3760,2270,2524,140,70,65]]},{"ref":"M2","p":[["#1d4ed8","b",3255,3490,2364,1050,1520,160],["#f1f5f9","b",3360,3630,2524,400,500,160],["#0f172a","b",3930,4200,2524,220,140,110],["#b45309","b",3360,4240,2524,140,70,65],["#b45309","b",3560,4240,2524,140,70,65]]},{"ref":"M3","p":[["#1d4ed8","b",4720,2020,2364,2000,3200,160],["#27272a","cz",5720,3220,2524,1950,500],["#cbd5e1","cz",5720,3220,3024,1830,90],["#94a3b8","cz",5720,3220,3114,1680,630],["#cbd5e1","cz",5720,3220,3744,1200,180]]},{"ref":"J1","p":[["#0f172a","b",4719,1333,1260,762,254,254],["#1e293b","b",4719,1333,1514,762,254,1150]]},{"ref":"R1","p":[["#6cb4ee","b",1880,1909,1260,240,640,260]]},{"ref":"D1","p":[["#ef4444","b",1938,3600,1260,124,200,80]]}],"names":{"HDR_IO_H":"10p","HDR_IO_L":"8p","HDR_POWER":"8p","HDR_ANALOG":"6p","M1":"BMP280","M2":"AHT10","M3":"MQ-135 Air Quality","J1":"DS18B20","R1":"330 Ω","D1":"grün"},"pads":[["HDR_IO_H","TOP_SCL","NET_I2C_SCL",1778,991,175,175,100,1,0,180,"h",2],["HDR_IO_H","TOP_SDA","NET_I2C_SDA",2032,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","TOP_AREF","NET_TOP_AREF",2286,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","TOP_GND","NET_GND",2540,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","D13","NET_D13",2794,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","D12","NET_D12",3048,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","D11","NET_D11",3302,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","D10","NET_D10",3556,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","D9","NET_D9",3810,991,175,175,100,1,1,180,"h",2],["HDR_IO_H","D8","NET_D8",4064,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D7","NET_D7",4572,991,175,175,100,1,0,180,"h",2],["HDR_IO_L","D6","NET_D6",4826,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D5","NET_D5",5080,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D4","NET_D4",5334,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D3","NET_D3",5588,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D2","NET_D2",5842,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D1","NET_D1",6096,991,175,175,100,1,1,180,"h",2],["HDR_IO_L","D0","NET_D0",6350,991,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_NC","NET_PWR_NC",2794,5817,175,175,100,1,0,180,"h",2],["HDR_POWER","PWR_IOREF","NET_PWR_IOREF",3048,5817,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_RESET","NET_RESET",3302,5817,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_3V3","NET_3V3",3556,5817,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_5V","NET_5V",3810,5817,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_GND1","NET_GND",4064,5817,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_GND2","NET_GND",4318,5817,175,175,100,1,1,180,"h",2],["HDR_POWER","PWR_VIN","NET_PWR_VIN",4572,5817,175,175,100,1,1,180,"h",2],["HDR_ANALOG","A0","NET_A0",5080,5817,175,175,100,1,0,180,"h",2],["HDR_ANALOG","A1","NET_A1",5334,5817,175,175,100,1,1,180,"h",2],["HDR_ANALOG","A2","NET_A2",5588,5817,175,175,100,1,1,180,"h",2],["HDR_ANALOG","A3","NET_A3",5842,5817,175,175,100,1,1,180,"h",2],["HDR_ANALOG","A4","NET_I2C_SDA",6096,5817,175,175,100,1,1,180,"h",2],["HDR_ANALOG","A5","NET_I2C_SCL",6350,5817,175,175,100,1,1,180,"h",2],["M1","VCC","NET_5V",4295,1565,175,175,100,1,0,0,"m",2],["M1","GND","NET_GND",4295,1819,175,175,100,1,1,0,"m",2],["M1","SCL","NET_I2C_SCL",4295,2073,175,175,100,1,1,0,"m",2],["M1","SDA","NET_I2C_SDA",4295,2327,175,175,100,1,1,0,"m",2],["M1","CSB",null,4295,2581,175,175,100,1,1,0,"m",2],["M1","SDO",null,4295,2835,175,175,100,1,1,0,"m",2],["M2","VIN","NET_5V",3399,4860,175,175,100,1,0,0,"m",2],["M2","GND","NET_GND",3653,4860,175,175,100,1,1,0,"m",2],["M2","SCL","NET_I2C_SCL",3907,4860,175,175,100,1,1,0,"m",2],["M2","SDA","NET_I2C_SDA",4161,4860,175,175,100,1,1,0,"m",2],["M3","VCC","NET_5V",5339,5000,175,175,100,1,0,0,"m",2],["M3","GND","NET_GND",5593,5000,175,175,100,1,1,0,"m",2],["M3","DO",null,5847,5000,175,175,100,1,1,0,"m",2],["M3","AO","NET_A3",6101,5000,175,175,100,1,1,0,"m",2],["J1","5V","NET_5V",4846,1460,175,175,100,1,0,0,"m",2],["J1","GND","NET_GND",5100,1460,175,175,100,1,1,0,"m",2],["J1","DQ","NET_D8",5354,1460,175,175,100,1,1,0,"m",2],["R1","1","NET_D9",2000,1721,170,170,80,1,1,90,"d",2],["R1","2","NET_LED1",2000,2737,170,170,80,1,1,90,"d",2],["D1","A","NET_LED1",2000,3600,100,130,0,0,0,90,"d",1],["D1","K","NET_GND",2000,3800,100,130,0,0,0,90,"d",1]],"traces":[["NET_5V",1,4295,1565,4382,1588,60],["NET_5V",1,4382,1588,4699,1588,60],["NET_5V",1,4699,1588,4763,1524,60],["NET_5V",1,4763,1524,4846,1460,60],["NET_A3",0,5842,5817,5842,5271,41],["NET_A3",0,5842,5271,6033,5080,41],["NET_A3",0,6033,5080,6101,5000,41],["NET_GND",1,4295,1819,4382,1842,60],["NET_GND",1,4382,1842,4826,1842,60],["NET_GND",1,4826,1842,5080,1588,60],["NET_GND",1,5080,1588,5080,1524,60],["NET_GND",1,5080,1524,5100,1460,60],["NET_D8",1,4064,991,4128,1080,41],["NET_D8",1,4128,1080,4318,1270,41],["NET_D8",1,4318,1270,5207,1270,41],["NET_D8",1,5207,1270,5334,1397,41],["NET_D8",1,5334,1397,5354,1460,41],["NET_5V",1,3810,5817,3874,5779,60],["NET_5V",1,3874,5779,3874,5715,60],["NET_5V",1,3874,5715,4572,5017,60],["NET_5V",1,4572,5017,5271,5017,60],["NET_5V",1,5271,5017,5339,5000,60],["NET_LED1",1,2000,2737,2032,2794,41],["NET_LED1",1,2032,2794,2032,3556,41],["NET_LED1",1,2032,3556,2000,3600,41],["NET_GND",0,4064,5817,4064,5334,60],["NET_GND",0,4064,5334,3683,4953,60],["NET_GND",0,3683,4953,3653,4860,60],["NET_5V",1,3874,5715,3874,5398,60],["NET_5V",1,3874,5398,3429,4953,60],["NET_5V",1,3429,4953,3399,4860,60],["NET_D9",1,3810,991,3747,1080,41],["NET_D9",1,3747,1080,3112,1715,41],["NET_D9",1,3112,1715,2096,1715,41],["NET_D9",1,2096,1715,2000,1721,41],["NET_GND",0,2540,991,2604,1080,60],["NET_GND",0,2604,1080,3366,1842,60],["NET_GND",0,3366,1842,4255,1842,60],["NET_GND",0,4255,1842,4295,1819,60],["NET_GND",1,3653,4860,3620,4826,60],["NET_GND",1,3620,4826,3556,4763,60],["NET_GND",1,3556,4763,3556,4699,60],["NET_GND",1,3556,4699,2858,4699,60],["NET_GND",1,2858,4699,2032,3874,60],["NET_GND",1,2032,3874,2000,3800,60],["NET_GND",1,4318,5817,4382,5779,60],["NET_GND",1,4382,5779,4382,5715,60],["NET_GND",1,4382,5715,4953,5144,60],["NET_GND",1,4953,5144,5525,5144,60],["NET_GND",1,5525,5144,5588,5080,60],["NET_GND",1,5588,5080,5593,5000,60],["NET_I2C_SCL",0,6350,5817,6287,5906,41],["NET_I2C_SCL",0,6287,5906,6223,5969,41],["NET_I2C_SCL",0,6223,5969,4890,5969,41],["NET_I2C_SCL",0,4890,5969,4699,5779,41],["NET_I2C_SCL",0,4699,5779,4699,5652,41],["NET_I2C_SCL",0,4699,5652,4001,4953,41],["NET_I2C_SCL",0,4001,4953,3907,4860,41],["NET_I2C_SDA",0,4161,4860,4191,4826,41],["NET_I2C_SDA",0,4191,4826,4191,3239,41],["NET_I2C_SDA",0,4191,3239,4445,2985,41],["NET_I2C_SDA",0,4445,2985,4445,2477,41],["NET_I2C_SDA",0,4445,2477,4382,2413,41],["NET_I2C_SDA",0,4382,2413,4295,2327,41],["NET_I2C_SCL",0,1778,991,1842,1080,41],["NET_I2C_SCL",0,1842,1080,2858,2096,41],["NET_I2C_SCL",0,2858,2096,4255,2096,41],["NET_I2C_SCL",0,4255,2096,4295,2073,41],["NET_I2C_SDA",1,6096,5817,6033,5779,41],["NET_I2C_SDA",1,6033,5779,5969,5715,41],["NET_I2C_SDA",1,5969,5715,5969,5652,41],["NET_I2C_SDA",1,5969,5652,5017,5652,41],["NET_I2C_SDA",0,5017,5652,4191,4826,41],["NET_5V",0,3399,4860,3429,4826,60],["NET_5V",0,3429,4826,3429,2413,60],["NET_5V",1,3429,2413,4255,1588,60],["NET_5V",1,4255,1588,4295,1565,60]],"vias":[["NET_I2C_SDA",5017,5652,51,102],["NET_5V",3429,2413,51,102]],"pour":[{"net":"NET_GND","f":0,"rings":[[6683,683,6715,693,6745,709,6770,730,6791,756,6807,785,6817,817,6820,852,6820,5919,6817,5953,6807,5985,6791,6015,6770,6040,6745,6061,6715,6077,6683,6087,6649,6090,1652,6090,1617,6087,1585,6077,1556,6061,1530,6040,1509,6015,1493,5985,1483,5953,1480,5919,1480,852,1483,817,1493,785,1509,756,1530,730,1556,709,1585,693,1617,683,1652,680,6649,680],[4257,2222,4248,2225,4219,2244,4212,2251,4193,2280,4190,2289,4183,2322,4183,2332,4190,2365,4193,2374,4212,2403,4219,2410,4248,2429,4257,2432,4290,2439,4300,2439,4333,2432,4336,2431,4350,2445,4400,2495,4400,2541,4397,2534,4378,2505,4371,2498,4342,2479,4333,2476,4300,2469,4290,2469,4257,2476,4248,2479,4219,2498,4212,2505,4193,2534,4190,2543,4183,2576,4183,2586,4190,2619,4193,2628,4212,2657,4219,2664,4248,2683,4257,2686,4290,2693,4300,2693,4333,2686,4342,2683,4371,2664,4378,2657,4397,2628,4400,2621,4400,2795,4397,2788,4378,2759,4371,2752,4342,2733,4333,2730,4300,2723,4290,2723,4257,2730,4248,2733,4219,2752,4212,2759,4193,2788,4190,2797,4183,2830,4183,2840,4190,2873,4193,2882,4212,2911,4219,2918,4248,2937,4257,2940,4290,2947,4300,2947,4333,2940,4342,2937,4371,2918,4378,2911,4397,2882,4400,2875,4400,2966,4159,3207,4154,3212,4156,3227,4146,3239,4146,4750,4123,4755,4114,4758,4085,4777,4078,4784,4059,4813,4056,4822,4049,4855,4049,4865,4056,4898,4059,4907,4078,4936,4085,4943,4114,4962,4123,4965,4156,4972,4166,4972,4199,4965,4208,4962,4237,4943,4240,4939,4943,5642,4941,5652,4947,5681,4963,5705,4980,5717,4968,5730,4968,5905,4987,5924,4908,5924,4744,5760,4744,5652,4744,5644,4732,5635,4731,5620,4033,4921,4032,4921,4012,4900,4012,4898,4019,4865,4019,4855,4012,4822,4009,4813,3990,4784,3983,4777,3954,4758,3945,4755,3912,4748,3902,4748,3869,4755,3860,4758,3831,4777,3824,4784,3805,4813,3802,4822,3795,4855,3795,4865,3802,4898,3805,4907,3824,4936,3831,4943,3860,4962,3869,4965,3902,4972,3912,4972,3945,4965,3948,4964,3969,4985,4654,5670,4654,5740,4648,5734,4619,5715,4610,5712,4577,5705,4567,5705,4534,5712,4525,5715,4496,5734,4489,5741,4470,5770,4467,5779,4460,5812,4460,5822,4467,5855,4470,5864,4489,5893,4496,5900,4525,5919,4534,5922,4567,5929,4577,5929,4610,5922,4619,5919,4648,5900,4655,5893,4674,5864,4677,5855,4683,5827,4858,6001,4863,6006,4878,6004,4890,6014,6223,6014,6230,6014,6240,6002,6255,6001,6319,5938,6323,5932,6323,5932,6328,5926,6345,5929,6355,5929,6388,5922,6397,5919,6426,5900,6433,5893,6452,5864,6455,5855,6462,5822,6462,5812,6455,5779,6452,5770,6433,5741,6426,5734,6397,5715,6388,5712,6355,5705,6345,5705,6312,5712,6303,5715,6274,5734,6267,5741,6248,5770,6245,5779,6238,5812,6238,5822,6245,5855,6248,5864,6254,5873,6252,5876,6204,5924,6127,5924,6134,5922,6143,5919,6172,5900,6179,5893,6198,5864,6201,5855,6208,5822,6208,5812,6201,5779,6198,5770,6179,5741,6172,5734,6143,5715,6134,5712,6101,5705,6091,5705,6058,5712,6049,5715,6020,5734,6013,5741,5994,5770,5991,5779,5984,5812,5984,5822,5991,5855,5994,5864,6013,5893,6020,5900,6049,5919,6058,5922,6065,5924,5873,5924,5880,5922,5889,5919,5918,5900,5925,5893,5944,5864,5947,5855,5954,5822,5954,5812,5947,5779,5944,5770,5925,5741,5918,5734,5889,5715,5887,5715,5887,5289,6065,5112,6067,5110,6067,5110,6069,5107,6096,5112,6106,5112,6139,5105,6148,5102,6177,5083,6184,5076,6203,5047,6206,5038,6213,5005,6213,4995,6206,4962,6203,4953,6184,4924,6177,4917,6148,4898,6139,4895,6106,4888,6096,4888,6063,4895,6054,4898,6025,4917,6018,4924,5999,4953,5996,4962,5989,4995,5989,5005,5996,5038,5999,5047,6000,5048,5999,5050,5810,5239,5805,5244,5807,5259,5797,5271,5797,5715,5795,5715,5766,5734,5759,5741,5740,5770,5737,5779,5730,5812,5730,5822,5737,5855,5740,5864,5759,5893,5766,5900,5795,5919,5804,5922,5811,5924,5619,5924,5626,5922,5635,5919,5664,5900,5671,5893,5690,5864,5693,5855,5700,5822,5700,5812,5693,5779,5690,5770,5671,5741,5664,5734,5635,5715,5626,5712,5593,5705,5583,5705,5550,5712,5541,5715,5512,5734,5505,5741,5486,5770,5483,5779,5476,5812,5476,5822,5483,5855,5486,5864,5505,5893,5512,5900,5541,5919,5550,5922,5557,5924,5365,5924,5372,5922,5381,5919,5410,5900,5417,5893,5436,5864,5439,5855,5446,5822,5446,5812,5439,5779,5436,5770,5417,5741,5410,5734,5381,5715,5372,5712,5339,5705,5329,5705,5296,5712,5287,5715,5258,5734,5251,5741,5232,5770,5229,5779,5222,5812,5222,5822,5229,5855,5232,5864,5251,5893,5258,5900,5287,5919,5296,5922,5303,5924,5173,5924,5193,5905,5193,5730,5168,5705,5071,5705,5087,5681,5092,5652,5087,5623,5070,5598,5046,5582,5017,5576,5007,5578,4270,4841,4266,4822,4263,4813,4244,4784,4237,4777,4236,4777,4236,3257,4477,3017,4482,3011,4480,2996,4490,2985,4490,2477,4490,2469,4478,2460,4477,2445,4414,2381,4413,2381,4400,2367,4400,2365,4407,2332,4407,2322,4400,2289,4397,2280,4378,2251,4371,2244,4342,2225,4333,2222,4300,2215,4290,2215],[3954,5856,3958,5867,3977,5896,3986,5904,4014,5923,4025,5927,4047,5932,4047,5835,3949,5835],[4082,5932,4103,5927,4114,5923,4143,5904,4151,5896,4170,5867,4174,5856,4179,5835,4156,5835,4082,5835],[4208,5856,4212,5867,4231,5896,4240,5904,4268,5923,4279,5927,4301,5932,4301,5835,4203,5835],[4336,5932,4357,5927,4368,5923,4397,5904,4405,5896,4424,5867,4428,5856,4433,5835,4336,5835],[2682,5730,2682,5905,2707,5930,2882,5930,2907,5905,2907,5730,2882,5705,2707,5705],[3010,5712,3001,5715,2972,5734,2965,5741,2946,5770,2943,5779,2936,5812,2936,5822,2943,5855,2946,5864,2965,5893,2972,5900,3001,5919,3010,5922,3043,5929,3053,5929,3086,5922,3095,5919,3124,5900,3131,5893,3150,5864,3153,5855,3160,5822,3160,5812,3153,5779,3150,5770,3131,5741,3124,5734,3095,5715,3086,5712,3053,5705,3043,5705],[3264,5712,3255,5715,3226,5734,3219,5741,3200,5770,3197,5779,3190,5812,3190,5822,3197,5855,3200,5864,3219,5893,3226,5900,3255,5919,3264,5922,3297,5929,3307,5929,3340,5922,3349,5919,3378,5900,3385,5893,3404,5864,3407,5855,3414,5822,3414,5812,3407,5779,3404,5770,3385,5741,3378,5734,3349,5715,3340,5712,3307,5705,3297,5705],[3518,5712,3509,5715,3480,5734,3473,5741,3454,5770,3451,5779,3444,5812,3444,5822,3451,5855,3454,5864,3473,5893,3480,5900,3509,5919,3518,5922,3551,5929,3561,5929,3594,5922,3603,5919,3632,5900,3639,5893,3658,5864,3661,5855,3668,5822,3668,5812,3661,5779,3658,5770,3639,5741,3632,5734,3603,5715,3594,5712,3561,5705,3551,5705],[3772,5712,3763,5715,3734,5734,3727,5741,3708,5770,3705,5779,3698,5812,3698,5822,3705,5855,3708,5864,3727,5893,3734,5900,3763,5919,3772,5922,3805,5929,3815,5929,3848,5922,3857,5919,3886,5900,3893,5893,3912,5864,3915,5855,3922,5822,3922,5812,3915,5779,3912,5770,3893,5741,3886,5734,3857,5715,3848,5712,3815,5705,3805,5705],[4025,5707,4014,5711,3986,5730,3977,5739,3958,5767,3954,5778,3949,5800,4047,5800,4047,5702],[4082,5800,4179,5800,4174,5778,4170,5767,4151,5739,4143,5730,4114,5711,4103,5707,4082,5702],[4279,5707,4268,5711,4240,5730,4231,5739,4212,5767,4208,5778,4203,5800,4227,5800,4301,5800,4301,5702],[4336,5800,4433,5800,4428,5778,4424,5767,4405,5739,4397,5730,4368,5711,4357,5707,4336,5702],[5483,5039,5487,5050,5506,5079,5515,5087,5543,5106,5554,5110,5576,5115,5576,5018,5478,5018],[5611,5115,5632,5110,5643,5106,5672,5087,5680,5079,5699,5050,5703,5039,5708,5018,5611,5018],[5227,4913,5227,5088,5252,5113,5427,5113,5452,5088,5452,4913,5427,4888,5252,4888],[5809,4895,5800,4898,5771,4917,5764,4924,5745,4953,5742,4962,5735,4995,5735,5005,5742,5038,5745,5047,5764,5076,5771,5083,5800,5102,5809,5105,5842,5112,5852,5112,5885,5105,5894,5102,5923,5083,5930,5076,5949,5047,5952,5038,5959,5005,5959,4995,5952,4962,5949,4953,5930,4924,5923,4917,5894,4898,5885,4895,5852,4888,5842,4888],[5554,4890,5543,4894,5515,4913,5506,4922,5487,4950,5483,4961,5478,4983,5576,4983,5576,4885],[5611,4983,5708,4983,5703,4961,5699,4950,5680,4922,5672,4913,5643,4894,5632,4890,5611,4885],[3543,4899,3547,4910,3566,4939,3575,4947,3603,4966,3614,4970,3636,4975,3636,4878,3538,4878],[3671,4975,3692,4970,3703,4966,3732,4947,3740,4939,3759,4910,3763,4899,3768,4878,3671,4878],[3400,2343,3375,2359,3359,2384,3353,2413,3359,2442,3374,2465,3374,4748,3312,4748,3287,4773,3287,4948,3312,4973,3487,4973,3512,4948,3512,4773,3487,4748,3484,4748,3484,2465,3499,2442,3505,2413,3499,2384,3483,2359,3458,2343,3429,2337],[3614,4750,3603,4754,3575,4773,3566,4782,3547,4810,3543,4821,3538,4843,3636,4843,3636,4745],[3671,4843,3768,4843,3763,4821,3759,4810,3740,4782,3732,4773,3703,4754,3692,4750,3671,4745],[1963,2634,1954,2638,1926,2656,1919,2663,1901,2691,1897,2700,1891,2732,1891,2742,1897,2775,1901,2784,1919,2811,1926,2818,1954,2837,1963,2840,1995,2847,2005,2847,2038,2840,2047,2837,2074,2818,2081,2811,2100,2784,2103,2775,2110,2742,2110,2732,2103,2700,2100,2691,2081,2663,2074,2656,2047,2638,2038,2634,2005,2628,1995,2628],[1666,904,1666,1079,1691,1104,1803,1104,1805,1106,1809,1112,1810,1112,2826,2128,2831,2132,2846,2130,2858,2141,4207,2141,4212,2149,4219,2156,4248,2175,4257,2178,4290,2185,4300,2185,4333,2178,4342,2175,4371,2156,4378,2149,4397,2120,4400,2111,4407,2078,4407,2068,4400,2035,4397,2026,4378,1997,4371,1990,4342,1971,4333,1968,4300,1961,4290,1961,4257,1968,4248,1971,4219,1990,4212,1997,4193,2026,4190,2035,4187,2050,2876,2050,1891,1065,1891,904,1866,879,1691,879],[4185,1858,4189,1869,4208,1898,4217,1906,4245,1925,4256,1929,4278,1934,4278,1837,4180,1837],[4313,1934,4334,1929,4345,1925,4374,1906,4382,1898,4401,1869,4405,1858,4410,1837,4313,1837],[1963,1618,1954,1622,1926,1640,1919,1647,1901,1675,1897,1684,1891,1716,1891,1726,1897,1759,1901,1768,1919,1795,1926,1802,1954,1821,1963,1824,1995,1831,2005,1831,2038,1824,2047,1821,2074,1802,2081,1795,2100,1768,2103,1759,2110,1726,2110,1716,2103,1684,2100,1675,2081,1647,2074,1640,2047,1622,2038,1618,2005,1612,1995,1612],[4256,1709,4245,1713,4217,1732,4208,1741,4189,1769,4185,1780,4180,1802,4278,1802,4278,1704],[4313,1802,4410,1802,4405,1780,4401,1769,4382,1741,4374,1732,4345,1713,4334,1709,4313,1704],[4183,1478,4183,1653,4208,1678,4383,1678,4408,1653,4408,1478,4383,1453,4208,1453],[4990,1499,4994,1510,5013,1539,5022,1547,5050,1566,5061,1570,5083,1575,5083,1478,4985,1478],[5118,1575,5139,1570,5150,1566,5179,1547,5187,1539,5206,1510,5210,1499,5215,1478,5118,1478],[4734,1373,4734,1548,4759,1573,4934,1573,4959,1548,4959,1373,4934,1348,4759,1348],[5316,1355,5307,1358,5278,1377,5271,1384,5252,1413,5249,1422,5242,1455,5242,1465,5249,1498,5252,1507,5271,1536,5278,1543,5307,1562,5316,1565,5349,1572,5359,1572,5392,1565,5401,1562,5430,1543,5437,1536,5456,1507,5459,1498,5466,1465,5466,1455,5459,1422,5456,1413,5437,1384,5430,1377,5401,1358,5392,1355,5359,1348,5349,1348],[5061,1350,5050,1354,5022,1373,5013,1382,4994,1410,4990,1421,4985,1443,5083,1443,5083,1345],[5118,1443,5215,1443,5210,1421,5206,1410,5187,1382,5179,1373,5150,1354,5139,1350,5118,1345],[2430,1030,2434,1041,2453,1070,2462,1078,2490,1097,2501,1101,2523,1106,2523,1009,2425,1009],[2558,1106,2579,1101,2590,1097,2619,1078,2627,1070,2646,1041,2650,1030,2655,1009,2558,1009],[4460,904,4460,1079,4485,1104,4660,1104,4685,1079,4685,904,4660,879,4485,879],[1994,886,1985,889,1956,908,1949,915,1930,944,1927,953,1920,986,1920,996,1927,1029,1930,1038,1949,1067,1956,1074,1985,1093,1994,1096,2027,1103,2037,1103,2070,1096,2079,1093,2108,1074,2115,1067,2134,1038,2137,1029,2144,996,2144,986,2137,953,2134,944,2115,915,2108,908,2079,889,2070,886,2037,879,2027,879],[2248,886,2239,889,2210,908,2203,915,2184,944,2181,953,2174,986,2174,996,2181,1029,2184,1038,2203,1067,2210,1074,2239,1093,2248,1096,2281,1103,2291,1103,2324,1096,2333,1093,2362,1074,2369,1067,2388,1038,2391,1029,2398,996,2398,986,2391,953,2388,944,2369,915,2362,908,2333,889,2324,886,2291,879,2281,879],[2756,886,2747,889,2718,908,2711,915,2692,944,2689,953,2682,986,2682,996,2689,1029,2692,1038,2711,1067,2718,1074,2747,1093,2756,1096,2789,1103,2799,1103,2832,1096,2841,1093,2870,1074,2877,1067,2896,1038,2899,1029,2906,996,2906,986,2899,953,2896,944,2877,915,2870,908,2841,889,2832,886,2799,879,2789,879],[3010,886,3001,889,2972,908,2965,915,2946,944,2943,953,2936,986,2936,996,2943,1029,2946,1038,2965,1067,2972,1074,3001,1093,3010,1096,3043,1103,3053,1103,3086,1096,3095,1093,3124,1074,3131,1067,3150,1038,3153,1029,3160,996,3160,986,3153,953,3150,944,3131,915,3124,908,3095,889,3086,886,3053,879,3043,879],[3264,886,3255,889,3226,908,3219,915,3200,944,3197,953,3190,986,3190,996,3197,1029,3200,1038,3219,1067,3226,1074,3255,1093,3264,1096,3297,1103,3307,1103,3340,1096,3349,1093,3378,1074,3385,1067,3404,1038,3407,1029,3414,996,3414,986,3407,953,3404,944,3385,915,3378,908,3349,889,3340,886,3307,879,3297,879],[3518,886,3509,889,3480,908,3473,915,3454,944,3451,953,3444,986,3444,996,3451,1029,3454,1038,3473,1067,3480,1074,3509,1093,3518,1096,3551,1103,3561,1103,3594,1096,3603,1093,3632,1074,3639,1067,3658,1038,3661,1029,3668,996,3668,986,3661,953,3658,944,3639,915,3632,908,3603,889,3594,886,3561,879,3551,879],[3772,886,3763,889,3734,908,3727,915,3708,944,3705,953,3698,986,3698,996,3705,1029,3708,1038,3727,1067,3734,1074,3763,1093,3772,1096,3805,1103,3815,1103,3848,1096,3857,1093,3886,1074,3893,1067,3912,1038,3915,1029,3922,996,3922,986,3915,953,3912,944,3893,915,3886,908,3857,889,3848,886,3815,879,3805,879],[4026,886,4017,889,3988,908,3981,915,3962,944,3959,953,3952,986,3952,996,3959,1029,3962,1038,3981,1067,3988,1074,4017,1093,4026,1096,4059,1103,4069,1103,4102,1096,4111,1093,4140,1074,4147,1067,4166,1038,4169,1029,4176,996,4176,986,4169,953,4166,944,4147,915,4140,908,4111,889,4102,886,4069,879,4059,879],[4788,886,4779,889,4750,908,4743,915,4724,944,4721,953,4714,986,4714,996,4721,1029,4724,1038,4743,1067,4750,1074,4779,1093,4788,1096,4821,1103,4831,1103,4864,1096,4873,1093,4902,1074,4909,1067,4928,1038,4931,1029,4938,996,4938,986,4931,953,4928,944,4909,915,4902,908,4873,889,4864,886,4831,879,4821,879],[5042,886,5033,889,5004,908,4997,915,4978,944,4975,953,4968,986,4968,996,4975,1029,4978,1038,4997,1067,5004,1074,5033,1093,5042,1096,5075,1103,5085,1103,5118,1096,5127,1093,5156,1074,5163,1067,5182,1038,5185,1029,5192,996,5192,986,5185,953,5182,944,5163,915,5156,908,5127,889,5118,886,5085,879,5075,879],[5296,886,5287,889,5258,908,5251,915,5232,944,5229,953,5222,986,5222,996,5229,1029,5232,1038,5251,1067,5258,1074,5287,1093,5296,1096,5329,1103,5339,1103,5372,1096,5381,1093,5410,1074,5417,1067,5436,1038,5439,1029,5446,996,5446,986,5439,953,5436,944,5417,915,5410,908,5381,889,5372,886,5339,879,5329,879],[5550,886,5541,889,5512,908,5505,915,5486,944,5483,953,5476,986,5476,996,5483,1029,5486,1038,5505,1067,5512,1074,5541,1093,5550,1096,5583,1103,5593,1103,5626,1096,5635,1093,5664,1074,5671,1067,5690,1038,5693,1029,5700,996,5700,986,5693,953,5690,944,5671,915,5664,908,5635,889,5626,886,5593,879,5583,879],[5804,886,5795,889,5766,908,5759,915,5740,944,5737,953,5730,986,5730,996,5737,1029,5740,1038,5759,1067,5766,1074,5795,1093,5804,1096,5837,1103,5847,1103,5880,1096,5889,1093,5918,1074,5925,1067,5944,1038,5947,1029,5954,996,5954,986,5947,953,5944,944,5925,915,5918,908,5889,889,5880,886,5847,879,5837,879],[6058,886,6049,889,6020,908,6013,915,5994,944,5991,953,5984,986,5984,996,5991,1029,5994,1038,6013,1067,6020,1074,6049,1093,6058,1096,6091,1103,6101,1103,6134,1096,6143,1093,6172,1074,6179,1067,6198,1038,6201,1029,6208,996,6208,986,6201,953,6198,944,6179,915,6172,908,6143,889,6134,886,6101,879,6091,879],[6312,886,6303,889,6274,908,6267,915,6248,944,6245,953,6238,986,6238,996,6245,1029,6248,1038,6267,1067,6274,1074,6303,1093,6312,1096,6345,1103,6355,1103,6388,1096,6397,1093,6426,1074,6433,1067,6452,1038,6455,1029,6462,996,6462,986,6455,953,6452,944,6433,915,6426,908,6397,889,6388,886,6355,879,6345,879],[2501,881,2490,885,2462,904,2453,913,2434,941,2430,952,2425,974,2523,974,2523,876],[2558,974,2655,974,2650,952,2646,941,2627,913,2619,904,2590,885,2579,881,2558,876]]}],"nets":{"NET_3V3":"+3.3V","NET_5V":"+5V","NET_A0":"A0","NET_A1":"A1","NET_A2":"A2","NET_A3":"A3","NET_D0":"D0","NET_D1":"D1","NET_D10":"~D10","NET_D11":"~D11","NET_D12":"D12","NET_D13":"D13","NET_D2":"D2","NET_D3":"~D3","NET_D4":"D4","NET_D5":"~D5","NET_D6":"~D6","NET_D7":"D7","NET_D8":"D8","NET_D9":"~D9","NET_GND":"GND","NET_I2C_SCL":"SCL","NET_I2C_SDA":"SDA","NET_PWR_IOREF":"IOREF","NET_PWR_NC":"NC","NET_PWR_VIN":"POWER VIN","NET_RESET":"RESET","NET_TOP_AREF":"AREF","NET_LED1":"LED1"}}</script>
+<script>
+{
+const fmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',').replace('-', '−');
+// ── Section engine: pure geometry in millimetres, no DOM ──────────────────────────────────────────────────────
+// A cut is a polyline seen from above. Every solid answers two questions: on which stretch [s0,s1] of the cut is it
+// hit, and between which heights. Straight cuts and cuts along a current path use the same code.
+const CU = 0.035; // copper 1 oz (typical)
+const WALL = 0.025; // plating of a hole wall (typical)
+const LEAD = 0.9; // solder tail below a PCB (constant of the app)
+const FILLET = { r: 0.86, h: 0.85 }; // solder cone (constants of the app)
+const EPS = 1e-9;
+
+/** Shapes seen from above. ivs = stretch of the segment inside the shape; has = point test (used by the self test). */
+const boxIv = (g, x0, y0, x1, y1) => {
+  let a = 0, b = g.L;
+  for (const [o, u, lo, hi] of [[g.x, g.ux, x0, x1], [g.y, g.uy, y0, y1]]) {
+    if (Math.abs(u) < EPS) { if (o <= lo || o >= hi) return []; continue; }
+    const p = (lo - o) / u, q = (hi - o) / u;
+    a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
+  }
+  return b - a > EPS ? [[a, b]] : [];
+};
+const discIv = (g, cx, cy, r) => {
+  const s = (cx - g.x) * g.ux + (cy - g.y) * g.uy, d = (cx - g.x) * g.uy - (cy - g.y) * g.ux, h2 = r * r - d * d;
+  if (h2 <= 0) return [];
+  const h = Math.sqrt(h2), a = Math.max(0, s - h), b = Math.min(g.L, s + h);
+  return b - a > EPS ? [[a, b]] : [];
+};
+const ringsIv = (g, rings) => {
+  const t = [];
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const da = (r[j][0] - g.x) * g.uy - (r[j][1] - g.y) * g.ux, db = (r[i][0] - g.x) * g.uy - (r[i][1] - g.y) * g.ux;
+    if (da > 0 === db > 0) continue;
+    const k = da / (da - db), x = r[j][0] + k * (r[i][0] - r[j][0]), y = r[j][1] + k * (r[i][1] - r[j][1]);
+    t.push((x - g.x) * g.ux + (y - g.y) * g.uy);
+  }
+  t.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i + 1 < t.length; i += 2) { const a = Math.max(0, t[i]), b = Math.min(g.L, t[i + 1]); if (b - a > EPS) out.push([a, b]); }
+  return out;
+};
+const joinIv = (list) => {
+  const out = [];
+  for (const [a, b] of list.slice().sort((p, q) => p[0] - q[0])) { const l = out[out.length - 1]; if (l && a <= l[1] + EPS) l[1] = Math.max(l[1], b); else out.push([a, b]); }
+  return out;
+};
+const minusIv = (list, holes) => {
+  let out = list;
+  for (const [c, d] of holes) out = out.flatMap(([a, b]) => (d <= a || c >= b ? [[a, b]] : [[a, Math.min(b, c)], [Math.max(a, d), b]].filter(([p, q]) => q - p > EPS)));
+  return out;
+};
+const capsuleIv = (g, x1, y1, x2, y2, r) => {
+  const l = Math.hypot(x2 - x1, y2 - y1), out = [...discIv(g, x1, y1, r), ...discIv(g, x2, y2, r)];
+  if (l > EPS) { const nx = -(y2 - y1) / l * r, ny = (x2 - x1) / l * r; out.push(...ringsIv(g, [[[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]])); }
+  return joinIv(out);
+};
+
+/** raw geometry (1 unit = 0.01 mm) -> list of solids */
+function makeScene(raw) {
+  const m = (v) => v / 100;
+  const ring = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([m(f[i]), m(f[i + 1])]); return o; };
+  const pads = raw.pads.map(([ref, pad, net, x, y, w, h, d, tht, round, rot, role, side]) => ({ ref, pad, net, x: m(x), y: m(y), w: m(rot % 180 ? h : w), h: m(rot % 180 ? w : h), d: m(d), tht: !!tht, round: !!round, role, side }));
+  const vias = raw.vias.map(([net, x, y, d, D]) => ({ net, x: m(x), y: m(y), d: m(d), D: m(D) }));
+  const traces = raw.traces.map(([net, f, x1, y1, x2, y2, w]) => ({ net, f, x1: m(x1), y1: m(y1), x2: m(x2), y2: m(y2), w: m(w) }));
+  const zb = m(raw.zb), zt = zb + m(raw.t), drills = [...pads.filter((p) => p.tht), ...vias].map((p) => [p.x, p.y, p.d / 2]);
+  const S = { zb, zt, bt: m(raw.bt), base: ring(raw.base), shield: ring(raw.shield), holes: raw.holes.map(([x, y, d]) => [m(x), m(y), m(d) / 2]), pads, vias, traces, nets: raw.nets, names: Object.fromEntries(Object.entries(raw.names).map(([k, v]) => [k, v.replace(' Air Quality', '')])), pour: raw.pour.map((p) => ({ net: p.net, f: p.f, rings: p.rings.map(ring) })), solids: [] };
+  const add = (o) => { o.id = S.solids.length; S.solids.push(o); return o; };
+  const prim = (p, o) => {
+    const [t, a, b, c, d, e, f] = [p[0], ...p.slice(1).map(m)];
+    if (t === 'b') return add({ ...o, t: 'box', x0: a, y0: b, x1: a + d, y1: b + e, z0: c, z1: c + f });
+    if (t === 'cz') return add({ ...o, t: 'cyl', x: a, y: b, r: d / 2, z0: c, z1: c + e });
+    return add({ ...o, t: 'lie', ax: t === 'cx' ? 'x' : 'y', x: a, y: b, h: e / 2, r: d / 2, z0: c, z1: c + d });
+  };
+  // boards
+  add({ k: 'pcb', own: 'base', name: 'K-Comp-Platine', t: 'ext', rings: [S.base], minus: S.holes, z0: -S.bt, z1: 0 });
+  add({ k: 'pcb', own: 'shield', name: 'Shield-Platine', t: 'ext', rings: [S.shield], minus: drills, z0: zb, z1: zt });
+  // base board parts
+  for (const b of raw.bodies) prim(b.slice(2), { k: 'body', own: 'base', name: b[0], col: b[1] });
+  // Shield copper
+  for (const p of S.pour) add({ k: 'cu', own: 'shield', name: `${raw.nets[p.net]}-Fläche ${p.f ? 'oben' : 'unten'} am Shield`, net: p.net, f: p.f, t: 'ext', rings: p.rings, minus: drills, ...cuZ(S, p.f) });
+  traces.forEach((t, i) => add({ k: 'cu', own: 'shield', name: 'Leiterbahn', net: t.net, f: t.f, tr: i, t: 'cap', x1: t.x1, y1: t.y1, x2: t.x2, y2: t.y2, r: t.w / 2, minus: drills, ...cuZ(S, t.f) }));
+  for (const p of pads) for (const f of p.tht ? [1, 0] : [p.side]) {
+    const o = { k: 'cu', own: 'shield', name: 'Lötauge', net: p.net, f, pad: p, minus: p.tht ? [[p.x, p.y, p.d / 2]] : [], ...cuZ(S, f) };
+    add(p.round ? { ...o, t: 'cyl', x: p.x, y: p.y, r: p.w / 2 } : { ...o, t: 'box', x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 });
+  }
+  for (const v of vias) for (const f of [1, 0]) add({ k: 'cu', own: 'shield', name: 'Via', net: v.net, f, via: v, t: 'cyl', x: v.x, y: v.y, r: v.D / 2, minus: [[v.x, v.y, v.d / 2]], ...cuZ(S, f) });
+  for (const p of [...pads.filter((q) => q.tht), ...vias]) add({ k: 'wall', own: 'shield', name: 'Kupferhülse', net: p.net, pad: p.ref ? p : null, via: p.ref ? null : p, t: 'cyl', x: p.x, y: p.y, r: p.d / 2 + WALL, minus: [[p.x, p.y, p.d / 2]], z0: zb - CU, z1: zt + CU });
+  // stacking headers and module sockets
+  const body = 1.25, pin = 0.32, tail = 0.31;
+  const sq = (p, r, o) => add({ ...o, t: 'box', x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r, pad: p, net: p.net });
+  const cone = (p, z0, z1, o) => add({ ...o, t: 'rev', x: p.x, y: p.y, r0: z1 > z0 ? FILLET.r : FILLET.r, z0: Math.min(z0, z1), z1: Math.max(z0, z1), up: z1 > z0, pad: p, net: p.net });
+  for (const p of pads.filter((q) => q.tht)) {
+    if (p.role === 'h') {
+      sq(p, body, { k: 'plastic', own: 'mate', name: 'Buchsenleiste', z0: 0, z1: zb - 2.54, col: '#1e293b' });
+      sq(p, tail, { k: 'gold', own: 'mate', name: 'Buchsenkontakt', z0: -S.bt - LEAD, z1: 0 });
+      sq(p, body, { k: 'plastic', own: 'mate', name: 'Stiftleiste', z0: zb - 2.54, z1: zb, col: '#1e293b' });
+      sq(p, pin, { k: 'gold', own: 'mate', name: 'Stift', z0: zb - 2.54 - 6.8, z1: zb + 3.3 });
+      cone(p, zt, zt + FILLET.h, { k: 'solder', own: 'mate', name: 'Lötstelle' });
+    } else if (p.role === 'm' && p.ref !== 'J1') {
+      sq(p, body, { k: 'plastic', own: 'shield', name: 'Modulbuchse', z0: zt, z1: zt + 8.5, col: '#1e293b' });
+      sq(p, tail, { k: 'gold', own: 'shield', low: 1, name: 'Bein der Modulbuchse', z0: zb - LEAD, z1: zt });
+      cone(p, zb, zb - FILLET.h, { k: 'solder', own: 'shield', low: 1, name: 'Lötstelle' });
+      sq(p, body, { k: 'plastic', own: 'shield', name: 'Stiftleiste', z0: zt + 8.5, z1: zt + 11.04, col: '#1e293b' });
+      sq(p, pin, { k: 'gold', own: 'shield', name: 'Modulstift', z0: zt + 1.7, z1: zt + 14.34 });
+      cone(p, zt + 12.64, zt + 12.64 + FILLET.h, { k: 'solder', own: 'shield', name: 'Lötstelle' });
+    } else if (p.role === 'm') {
+      sq(p, pin, { k: 'gold', own: 'shield', low: 1, name: 'Bein des Steckers', z0: zb - LEAD, z1: zt + 2.54 + 6.8 });
+      cone(p, zb, zb - FILLET.h, { k: 'solder', own: 'shield', low: 1, name: 'Lötstelle' });
+    } else {
+      add({ k: 'lead', own: 'shield', low: 1, name: 'Bein von ' + p.ref, ref: p.ref, t: 'cyl', x: p.x, y: p.y, r: 0.3, z0: zb - LEAD, z1: zt + 1.6, pad: p, net: p.net });
+      cone(p, zb, zb - FILLET.h, { k: 'solder', own: 'shield', low: 1, name: 'Lötstelle von ' + p.ref, ref: p.ref });
+    }
+  }
+  // Shield parts and modules
+  for (const q of raw.parts) q.p.forEach((p, i) => prim(p.slice(1), { k: q.ref[0] === 'M' && i === 0 ? 'mpcb' : 'body', own: 'shield', ref: q.ref, name: q.ref + (S.names[q.ref] ? ' · ' + S.names[q.ref] : ''), col: p[0] }));
+  for (const ref of new Set(pads.filter((p) => p.role === 'd' && p.tht).map((p) => p.ref))) { // horizontal legs of axial parts
+    const [a, b] = pads.filter((p) => p.ref === ref), bd = S.solids.find((s) => s.ref === ref && s.k === 'body');
+    for (const p of [a, b]) { const lo = Math.min(p.y, p.y < bd.y0 ? bd.y0 : bd.y1), hi = Math.max(p.y, p.y < bd.y0 ? bd.y0 : bd.y1); add({ k: 'lead', own: 'shield', ref, name: 'Bein von ' + ref, net: p.net, t: 'lie', ax: 'y', x: p.x, y: (lo + hi) / 2, h: (hi - lo) / 2, r: 0.3, z0: zt + 1, z1: zt + 1.6 }); }
+  }
+  return S;
+}
+/** Smallest outline of a solid seen from above, for silhouettes. */
+const boundsOf = (o) => (o.t === 'box' ? [o.x0, o.y0, o.x1, o.y1] : o.t === 'lie' ? (o.ax === 'x' ? [o.x - o.h, o.y - o.r, o.x + o.h, o.y + o.r] : [o.x - o.r, o.y - o.h, o.x + o.r, o.y + o.h]) : o.t === 'cyl' ? [o.x - o.r, o.y - o.r, o.x + o.r, o.y + o.r] : null);
+function cuZ(S, f) { return f ? { z0: S.zt, z1: S.zt + CU } : { z0: S.zb - CU, z1: S.zb }; }
+
+/** polyline -> segments with their offset along the unrolled cut */
+function makeCut(pts) {
+  const g = []; let S = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], L = Math.hypot(dx, dy);
+    if (L < 1e-6) continue;
+    g.push({ x: pts[i][0], y: pts[i][1], ux: dx / L, uy: dy / L, L, S }); S += L;
+  }
+  return { g, L: S };
+}
+function cutPoint(cut, s) {
+  let g = cut.g[0];
+  for (const h of cut.g) if (s >= h.S - EPS) g = h;
+  return [g.x + g.ux * (s - g.S), g.y + g.uy * (s - g.S)];
+}
+const planIv = (g, o) => {
+  let v = o.t === 'box' ? boxIv(g, o.x0, o.y0, o.x1, o.y1) : o.t === 'cyl' ? discIv(g, o.x, o.y, o.r) : o.t === 'cap' ? capsuleIv(g, o.x1, o.y1, o.x2, o.y2, o.r) : ringsIv(g, o.rings);
+  if (v.length && o.minus) for (const [x, y, r] of o.minus) v = minusIv(v, discIv(g, x, y, r));
+  return v;
+};
+/** Faces of the cut: rectangles {s0,s1,z0,z1}, or an outline `poly` for lying cylinders and solder cones. */
+function section(scene, cut, skip) {
+  const out = [];
+  for (const o of scene.solids) {
+    if (skip && skip(o)) continue;
+    let last = null;
+    for (const g of cut.g) {
+      if (o.t === 'lie' || o.t === 'rev') { const p = curved(g, o); if (p) out.push({ o, poly: p.map(([s, z]) => [s + g.S, z]), s0: Math.min(...p.map((q) => q[0])) + g.S, s1: Math.max(...p.map((q) => q[0])) + g.S, z0: Math.min(...p.map((q) => q[1])), z1: Math.max(...p.map((q) => q[1])) }); continue; }
+      for (const [a, b] of planIv(g, o)) {
+        if (last && Math.abs(last.s1 - (a + g.S)) < 1e-6) last.s1 = b + g.S; // same solid goes on around a bend
+        else out.push((last = { o, s0: a + g.S, s1: b + g.S, z0: o.z0, z1: o.z1 }));
+      }
+    }
+  }
+  return out;
+}
+function curved(g, o) {
+  const N = 24, up = [], dn = [];
+  if (o.t === 'rev') { // cone: radius shrinks from the board to the tip
+    for (let i = 0; i <= N; i++) {
+      const k = i / N, r = o.r0 * (1 - k) + 0.0001, z = o.up ? o.z0 + k * (o.z1 - o.z0) : o.z1 - k * (o.z1 - o.z0), v = discIv(g, o.x, o.y, r)[0];
+      if (v) { up.push([v[0], z]); dn.push([v[1], z]); }
+    }
+  } else {
+    const along = o.ax === 'x' ? g.ux : g.uy, across = o.ax === 'x' ? g.uy : g.ux; // direction parts
+    const a0 = o.ax === 'x' ? g.x - o.x : g.y - o.y, c0 = o.ax === 'x' ? g.y - o.y : g.x - o.x;
+    let lo = 0, hi = g.L;
+    for (const [p, u, lim] of [[a0, along, o.h], [c0, across, o.r]]) {
+      if (Math.abs(u) < EPS) { if (Math.abs(p) >= lim) return null; continue; }
+      const q = (-lim - p) / u, r = (lim - p) / u; lo = Math.max(lo, Math.min(q, r)); hi = Math.min(hi, Math.max(q, r));
+    }
+    if (hi - lo < EPS) return null;
+    const zc = (o.z0 + o.z1) / 2;
+    for (let i = 0; i <= N; i++) { const s = lo + (hi - lo) * (0.5 - 0.5 * Math.cos((Math.PI * i) / N)), c = c0 + across * s, h = Math.sqrt(Math.max(0, o.r * o.r - c * c)); up.push([s, zc + h]); dn.push([s, zc - h]); }
+  }
+  return up.length > 1 ? [...up, ...dn.reverse()] : null;
+}
+
+// ── Current path: net -> graph -> shortest way -> polyline the cut can follow ─────────────────────────────────
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const nearOn = (p, a, b) => { const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2)) : 0; return { t, q: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] }; };
+const insideRings = (x, y, rs) => { let c = false; for (const r of rs) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+
+/** Nodes are {x,y,f}; edges know what they are made of: trace, pour, pin (THT joint) or via. */
+function netGraph(S, net) {
+  const N = [], E = [];
+  const node = (x, y, f) => { let i = N.findIndex((n) => n.f === f && Math.hypot(n.x - x, n.y - y) < 0.004); if (i < 0) i = N.push({ x, y, f }) - 1; return i; };
+  const link = (a, b, o) => { if (a !== b) E.push({ a, b, len: Math.hypot(N[a].x - N[b].x, N[a].y - N[b].y) + (o.z || 0), ...o }); };
+  const spots = []; // things a trace can end on
+  for (const p of S.pads) if (p.net === net) for (const f of p.tht ? [1, 0] : [p.side]) spots.push({ x: p.x, y: p.y, f, r: Math.min(p.w, p.h) / 2, pad: p });
+  for (const v of S.vias) if (v.net === net) for (const f of [1, 0]) spots.push({ x: v.x, y: v.y, f, r: v.D / 2, via: v });
+  for (const s of spots) { s.n = node(s.x, s.y, s.f); N[s.n].pad = s.pad; N[s.n].via = s.via; }
+  const mine = S.traces.filter((t) => t.net === net);
+  for (const t of mine) {
+    const a = [t.x1, t.y1], b = [t.x2, t.y2], on = [[0, a], [1, b]];
+    for (const o of mine) if (o !== t && o.f === t.f) for (const p of [[o.x1, o.y1], [o.x2, o.y2]]) { const k = nearOn(p, a, b); if (dist(p, k.q) < t.w / 2) { on.push([k.t, k.q]); if (dist(p, k.q) >= 0.004) link(node(...p, t.f), node(...k.q, t.f), { kind: 'trace', f: t.f, w: t.w }); } }
+    for (const s of spots) if (s.f === t.f) { const k = nearOn([s.x, s.y], a, b); if (dist([s.x, s.y], k.q) < s.r) { on.push([k.t, k.q]); link(node(...k.q, t.f), s.n, { kind: 'trace', f: t.f, w: t.w }); } }
+    on.sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i + 1 < on.length; i++) link(node(...on[i][1], t.f), node(...on[i + 1][1], t.f), { kind: 'trace', f: t.f, w: t.w });
+  }
+  for (const p of S.pads) if (p.net === net && p.tht) link(node(p.x, p.y, 1), node(p.x, p.y, 0), { kind: 'pin', pad: p, z: 1.6 });
+  for (const v of S.vias) if (v.net === net) link(node(v.x, v.y, 1), node(v.x, v.y, 0), { kind: 'via', via: v, z: 1.6 });
+  for (const P of S.pour) if (P.net === net) {
+    const at = spots.filter((s) => s.f === P.f && [0, 1, 2, 3, 4, 5, 6, 7].some((i) => insideRings(s.x + (s.r + 0.1) * Math.cos((i * Math.PI) / 4), s.y + (s.r + 0.1) * Math.sin((i * Math.PI) / 4), P.rings)));
+    for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) link(at[i].n, at[j].n, { kind: 'pour', f: P.f, pour: P });
+  }
+  return { N, E };
+}
+function shortest(G, from, to) {
+  const D = G.N.map(() => Infinity), P = [], done = new Set(); D[from] = 0;
+  for (;;) {
+    let u = -1; for (let i = 0; i < D.length; i++) if (!done.has(i) && D[i] < Infinity && (u < 0 || D[i] < D[u])) u = i;
+    if (u < 0) return null; if (u === to) break; done.add(u);
+    for (const e of G.E) { const v = e.a === u ? e.b : e.b === u ? e.a : -1; if (v >= 0 && D[u] + e.len < D[v]) { D[v] = D[u] + e.len; P[v] = { e, u }; } }
+  }
+  const out = []; for (let v = to; v !== from; v = P[v].u) out.unshift({ e: P[v].e, a: G.N[P[v].u], b: G.N[v] });
+  return out;
+}
+/** Way inside a copper area: grid search, then pulled tight. */
+function throughPour(S, P, a, b) {
+  const g = 0.4, w = 0.18, ok = (x, y) => [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w]].every(([i, j]) => insideRings(x + i, y + j, P.rings)) || S.pads.some((p) => p.net === P.net && p.tht && Math.hypot(p.x - x, p.y - y) < 0.95) || S.vias.some((v) => v.net === P.net && Math.hypot(v.x - x, v.y - y) < 0.6);
+  const xs = P.rings[0].map((p) => p[0]), ys = P.rings[0].map((p) => p[1]), X = Math.min(...xs), Y = Math.min(...ys), W = Math.ceil((Math.max(...xs) - X) / g) + 1, H = Math.ceil((Math.max(...ys) - Y) / g) + 1;
+  const free = new Int8Array(W * H).fill(-1), at = (i, j) => { const k = j * W + i; if (free[k] < 0) free[k] = ok(X + i * g, Y + j * g) ? 1 : 0; return free[k]; };
+  const cell = (p) => { let best = null, bd = 9; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const u = Math.round((p[0] - X) / g) + i, v = Math.round((p[1] - Y) / g) + j; if (u < 0 || v < 0 || u >= W || v >= H || !at(u, v)) continue; const d = Math.hypot(X + u * g - p[0], Y + v * g - p[1]); if (d < bd) { bd = d; best = [u, v]; } } return best; };
+  const s = cell(a), e = cell(b); if (!s || !e) return [a, b];
+  const D = new Float64Array(W * H).fill(Infinity), Q = [[0, s[0], s[1]]], prev = new Int32Array(W * H).fill(-1); D[s[1] * W + s[0]] = 0;
+  while (Q.length) {
+    let m = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[m][0]) m = i;
+    const [, i, j] = Q.splice(m, 1)[0]; if (i === e[0] && j === e[1]) break;
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const p = i + u, q = j + v; if ((!u && !v) || p < 0 || q < 0 || p >= W || q >= H || !at(p, q)) continue; const d = D[j * W + i] + g * Math.hypot(u, v); if (d < D[q * W + p] - 1e-9) { D[q * W + p] = d; prev[q * W + p] = j * W + i; Q.push([d + Math.hypot(p - e[0], q - e[1]) * g, p, q]); } }
+  }
+  const pts = [b]; for (let k = e[1] * W + e[0]; k >= 0; k = prev[k]) pts.push([X + (k % W) * g, Y + Math.floor(k / W) * g]); pts.push(a); pts.reverse();
+  const see = (p, q) => { const n = Math.ceil(dist(p, q) / 0.1); for (let i = 0; i <= n; i++) if (!ok(p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n)) return false; return true; };
+  const out = [pts[0]]; for (let i = 0; i < pts.length - 1;) { let j = pts.length - 1; while (j > i + 1 && !see(pts[i], pts[j])) j--; out.push(pts[j]); i = j; }
+  return out;
+}
+
+// ── Air gap between the two boards: lowest point of the Shield minus highest point of the K-Comp board ─────────
+const GRID = 0.5;
+const isLow = (o) => o.own === 'shield' && o.z0 < 11 + 1e-6; // Shield board, copper below, leads, solder tips
+const isHigh = (o) => o.own === 'base'; // the mating headers belong together and do not count
+/** Along one cut: exact sweep over the face borders. With `near` only the 0.6 mm around that spot count. */
+function gapAlong(faces, near) {
+  const low = faces.filter((f) => isLow(f.o)), high = faces.filter((f) => isHigh(f.o));
+  const zAt = (f, s, up) => { if (!f.poly) return up ? f.z1 : f.z0; let z = up ? -Infinity : Infinity; for (let i = 0, j = f.poly.length - 1; i < f.poly.length; j = i++) { const [a, p] = f.poly[j], [b, q] = f.poly[i]; if ((s - a) * (s - b) <= 0 && a !== b) { const v = p + ((q - p) * (s - a)) / (b - a); z = up ? Math.max(z, v) : Math.min(z, v); } } return Number.isFinite(z) ? z : up ? f.z1 : f.z0; };
+  const cuts = [...new Set([...low, ...high].flatMap((f) => (f.poly ? [f.s0, (f.s0 + f.s1) / 2, f.s1] : [f.s0, f.s1])))].sort((a, b) => a - b);
+  let best = null;
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const s = (cuts[i] + cuts[i + 1]) / 2; if (cuts[i + 1] - cuts[i] < 1e-6 || (near != null && (cuts[i + 1] < near - 0.6 || cuts[i] > near + 0.6))) continue;
+    let l = null, h = null;
+    for (const f of low) if (f.s0 <= s && s <= f.s1) { const z = zAt(f, s, false); if (!l || z < l.z - 1e-9) l = { z, o: f.o }; }
+    if (!l) continue;
+    for (const f of high) if (f.s0 <= s && s <= f.s1) { const z = zAt(f, s, true); if (!h || z > h.z + 1e-9) h = { z, o: f.o }; }
+    if (h && (!best || l.z - h.z < best.gap - 1e-9)) best = { gap: l.z - h.z, s, zl: l.z, zh: h.z, low: l.o, high: h.o };
+  }
+  return best;
+}
+/** Everywhere: height maps on a grid. */
+function gapMap(S) {
+  const xs = S.shield.map((p) => p[0]), ys = S.shield.map((p) => p[1]), X = Math.min(...xs), Y = Math.min(...ys), W = Math.round((Math.max(...xs) - X) / GRID), H = Math.round((Math.max(...ys) - Y) / GRID);
+  const lo = new Float32Array(W * H).fill(Infinity), hi = new Float32Array(W * H).fill(-1.6), lw = [], hw = [];
+  for (const o of S.solids) {
+    const L = isLow(o), T = isHigh(o); if (!L && !T) continue;
+    const grow = L && o.t !== 'ext' ? 0.12 : 0; // a thin lead must not slip through the grid
+    const [a, b, c, d] = o.t === 'ext' ? [] : o.t === 'box' ? [o.x0, o.y0, o.x1, o.y1] : o.t === 'cap' ? [Math.min(o.x1, o.x2) - o.r, Math.min(o.y1, o.y2) - o.r, Math.max(o.x1, o.x2) + o.r, Math.max(o.y1, o.y2) + o.r] : o.t === 'lie' ? (o.ax === 'x' ? [o.x - o.h, o.y - o.r, o.x + o.h, o.y + o.r] : [o.x - o.r, o.y - o.h, o.x + o.r, o.y + o.h]) : [o.x - (o.r || o.r0), o.y - (o.r || o.r0), o.x + (o.r || o.r0), o.y + (o.r || o.r0)];
+    if (o.t === 'ext') { for (let j = 0; j < H; j++) for (const [p, q] of planIv({ x: X, y: Y + (j + 0.5) * GRID, ux: 1, uy: 0, L: W * GRID }, o)) for (let i = Math.max(0, Math.ceil(p / GRID - 0.5)); i < Math.min(W, q / GRID - 0.5); i++) { const k = j * W + i; if (L && o.z0 < lo[k]) { lo[k] = o.z0; lw[k] = o; } if (T && o.z1 > hi[k]) { hi[k] = o.z1; hw[k] = o; } } continue; }
+    for (let j = Math.max(0, Math.floor((b - Y - grow) / GRID)); j < Math.min(H, Math.ceil((d - Y + grow) / GRID)); j++) for (let i = Math.max(0, Math.floor((a - X - grow) / GRID)); i < Math.min(W, Math.ceil((c - X + grow) / GRID)); i++) {
+      const x = X + (i + 0.5) * GRID, y = Y + (j + 0.5) * GRID, k = j * W + i; let z0 = o.z0, z1 = o.z1;
+      if (o.t === 'cyl') { if (Math.hypot(x - o.x, y - o.y) > o.r + grow) continue; }
+      else if (o.t === 'cap') { if (Math.hypot(...[0, 1].map((n) => [x, y][n] - nearOn([x, y], [o.x1, o.y1], [o.x2, o.y2]).q[n])) > o.r) continue; }
+      else if (o.t === 'rev') { const q = Math.hypot(x - o.x, y - o.y); if (q > o.r0) continue; z0 = o.up ? o.z0 : o.z1 - (1 - q / o.r0) * (o.z1 - o.z0); }
+      else if (o.t === 'lie') { const q = o.ax === 'x' ? y - o.y : x - o.x, h = Math.sqrt(Math.max(0, o.r * o.r - q * q)), m = (o.z0 + o.z1) / 2; z0 = m - h; z1 = m + h; }
+      else if (x < o.x0 - grow || x > o.x1 + grow || y < o.y0 - grow || y > o.y1 + grow) continue;
+      if (L && z0 < lo[k]) { lo[k] = z0; lw[k] = o; } if (T && z1 > hi[k]) { hi[k] = z1; hw[k] = o; }
+    }
+  }
+  return { X, Y, W, H, lo, hi, lw, hw, at: (i, j) => lo[j * W + i] - hi[j * W + i] };
+}
+/** Tight spots: neighbouring cells with the same two partners become one entry. */
+function tightSpots(M, limit) {
+  const by = new Map();
+  for (let j = 0; j < M.H; j++) for (let i = 0; i < M.W; i++) {
+    const k = j * M.W + i, g = M.at(i, j); if (!(g < limit) || !M.hw[k]) continue;
+    const under = M.lw[k].low || M.lw[k].k === 'solder' ? M.lw[k].ref || (M.lw[k].pad && M.lw[k].pad.ref) : 'Shield', part = (M.hw[k].name.match(/\b[A-Z]{1,2}\d+\b/) || [M.hw[k].name])[0], id = under + '|' + part;
+    const e = by.get(id) || { under, part, gap: Infinity, n: 0, sx: 0, sy: 0, on: M.lw[k].low ? M.lw[k].pad : M.hw[k].t === 'cyl' ? M.hw[k] : null }; if (g < e.gap - 0.02) Object.assign(e, { gap: g, n: 0, sx: 0, sy: 0 });
+    if (g < e.gap + 0.02) { e.n++; e.sx += M.X + (i + 0.5) * GRID; e.sy += M.Y + (j + 0.5) * GRID; } by.set(id, e);
+  }
+  return [...by.values()].map((e) => ({ under: e.under, part: e.part, gap: e.gap, x: e.on ? e.on.x : e.sx / e.n, y: e.on ? e.on.y : e.sy / e.n })).sort((a, b) => a.gap - b.gap);
+}
+
+// ── From nets to a story: the way of the current as a cut line with stations ──────────────────────────────────
+const RHO = 1.72e-5; // copper, ohm·mm
+const CONTACT = 0.02; // spring contact, typical
+const LAYER = ['unten', 'oben'];
+const zLayer = (S, f) => (f ? S.zt + CU / 2 : S.zb - CU / 2);
+/** Can this side of the joint be reached with a soldering iron? Plastic of a header covers the pad under it. */
+const canSolder = (p, f) => !p.tht || p.role === 'd' || (p.role === 'h' ? f === 1 : f === 0);
+const cover = (p) => (p.role === 'h' ? 'der Kunststoff der Stiftleiste' : p.ref[0] === 'M' ? 'die Modulbuchse' : 'der Stecker');
+const padOf = (S, ref, pad) => S.pads.find((p) => p.ref === ref && p.pad === pad);
+
+function routeNet(S, net, a, b) {
+  const G = netGraph(S, net), at = (p, f) => G.N.findIndex((n) => n.pad === p && n.f === f), all = [];
+  for (const i of [at(a, 1), at(a, 0)]) for (const j of [at(b, 1), at(b, 0)]) if (i >= 0 && j >= 0) { const w = shortest(G, i, j); if (w) all.push([w.reduce((n, q) => n + q.e.len, 0), w]); }
+  return all.sort((p, q) => p[0] - q[0])[0]?.[1] ?? null;
+}
+/** hops: {net,a,b} runs along copper, {part,a,b} goes through a two-pin part. */
+function makeWay(S, hops, loop) {
+  const pts = [], legs = [], joints = [], st = []; let s = 0, z = 0;
+  const move = (x, y) => { if (pts.length) s += dist(pts[pts.length - 1], [x, y]); pts.push([x, y]); };
+  const station = (o) => st.push({ R: 0, U: 0, ...o, i: st.length });
+  const leg = (s0, z0, s1, z1, R = 0, kind = '') => { const q = st[st.length - 1]; q.R += R; legs.push({ s0, z0, s1, z1, R, U: 0, st: q.i, kind, len: Math.abs(s1 - s0) + Math.abs(z1 - z0) }); z = z1; };
+  const joint = (pad, f) => joints.push({ s, f, z: zLayer(S, f), pad, st: st.length - 1, open: !canSolder(pad, f) });
+  hops.forEach((h, n) => {
+    if (h.part) {
+      const top = h.tht ? S.zt + 1.3 : S.zt + 0.4; station({ k: 'part', ref: h.part, title: h.title, text: h.text });
+      leg(s, z, s, top); const s0 = s; move(h.b.x, h.b.y); leg(s0, top, s, top, h.R || 0, 'part'); legs[legs.length - 1].U = h.U || 0; st[st.length - 1].U = h.U || 0; leg(s, top, s, S.zt + CU / 2);
+      return;
+    }
+    const way = routeNet(S, h.net, h.a, h.b); if (!way) throw new Error('no way for ' + h.net);
+    const first = way[0].a.f, name = (S.nets[h.net] || h.net).replace('~', '');
+    if (n === 0) {
+      move(h.a.x, h.a.y); z = -S.bt;
+      station({ k: 'sock', title: 'Buchse ' + name, text: 'Vom Mikrocontroller kommt der Strom in die Buchse der K-Comp-Platine und über den Federkontakt auf den Stift.' }); leg(s, z, s, 5, CONTACT);
+      station({ k: 'pin', title: 'Stift ' + name, text: 'Der Stift geht durch das Loch im Shield. Gelötet wird oben, denn unten sitzt der Kunststoff der Stiftleiste.' }); leg(s, 5, s, zLayer(S, first), 0.002); joint(h.a, first);
+    } else if (h.a.tht) joint(h.a, first);
+    let tr = null;
+    for (const q of way) {
+      const { e, a, b } = q;
+      if (e.kind === 'pin' || e.kind === 'via') {
+        tr = null; const p = e.pad;
+        station({ k: e.kind, title: p ? `${p.ref}.${S.nets[p.net]}: Seitenwechsel` : 'Via: Seitenwechsel', text: p ? 'Die verkupferte Lochwand leitet den Strom auf die andere Seite.' : 'Die Hülse ist nur 25 µm dick und hat trotzdem weniger als 1 mΩ.' });
+        if (p) { joint(p, a.f); const j = joints.length; leg(s, z, s, zLayer(S, b.f), 0.0003); joint(p, b.f); joints[j].s = s; } else { joints.push({ s, f: a.f, z: (S.zb + S.zt) / 2, via: e.via, st: st.length - 1, open: true }); leg(s, z, s, zLayer(S, b.f), (RHO * 1.6) / (Math.PI * (e.via.d + WALL) * WALL)); }
+        continue;
+      }
+      const pour = e.kind === 'pour', line = pour ? throughPour(S, e.pour, [a.x, a.y], [b.x, b.y]) : [[a.x, a.y], [b.x, b.y]];
+      if (!tr || tr.pour !== pour) { station({ k: pour ? 'pour' : 'trace', title: pour ? 'GND-Fläche ' + LAYER[e.f] : 'Leiterbahn ' + LAYER[e.f], f: e.f, len: 0, w: e.w }); tr = { pour }; }
+      for (const p of line.slice(1)) { if (dist(p, pts[pts.length - 1]) < 1e-6) continue; const s0 = s; move(...p); st[st.length - 1].len += s - s0; leg(s0, z, s, z, pour ? 0.00005 * (s - s0) : (RHO * (s - s0)) / (e.w * CU), 'cu'); }
+      const q2 = st[st.length - 1]; q2.text = pour ? 'In der Fläche verteilt sich der Strom. Gezeichnet ist der kürzeste Weg.' : `${fmt(q2.len, 0)} mm lang, ${fmt(e.w, 1)} mm breit, aber nur 35 µm dick.`;
+    }
+    const last = way[way.length - 1].b.f;
+    if (n === hops.length - 1) {
+      const p = h.b; joint(p, last);
+      if (p.role === 'h') { station({ k: 'end', title: 'Stift ' + name, text: loop ? 'Zurück über Stift und Buchse zur K-Comp-Platine. Der Stromkreis ist geschlossen.' : 'Weiter über Stift und Buchse zur K-Comp-Platine.' }); joints[joints.length - 1].st = st.length - 1; leg(s, z, s, 5, 0.002); leg(s, 5, s, -S.bt, CONTACT); }
+      else { station({ k: 'end', title: `${p.ref} · ${S.names[p.ref]}`, text: 'Über Buchse und Stift hinauf ins Modul.' }); joints[joints.length - 1].st = st.length - 1; leg(s, z, s, S.zt + 12.8, CONTACT); }
+    } else if (h.b.tht) joint(h.b, last);
+  });
+  // room before the first and after the last pin, so that both headers are cut completely
+  const out = (p, q, d) => { const l = dist(p, q); return [p[0] + ((p[0] - q[0]) / l) * d, p[1] + ((p[1] - q[1]) / l) * d]; }, M = 3.4;
+  const clean = [out(pts[0], pts[1], M), ...pts, out(pts[pts.length - 1], pts[pts.length - 2], M)].filter((p, i, a) => !i || dist(p, a[i - 1]) > 1e-6);
+  let t = 0, R = 0, U = 0; const shift = M;
+  for (const l of legs) { l.s0 += shift; l.s1 += shift; l.t0 = t; t += l.len; l.t1 = t; l.R0 = R; R += l.R; l.U0 = U; U += l.U; }
+  for (const j of joints) { j.s += shift; const l = legs.find((q) => q.st === j.st) || legs[legs.length - 1]; j.t = Math.min(...legs.filter((q) => Math.min(q.s0, q.s1) - 1e-6 <= j.s && j.s <= Math.max(q.s0, q.s1) + 1e-6 && Math.min(q.z0, q.z1) - 0.9 <= j.z && j.z <= Math.max(q.z0, q.z1) + 0.9).map((q) => (Math.abs(q.s1 - j.s) < 1e-6 && Math.abs(q.z1 - j.z) < 0.9 ? q.t1 : q.t0)), l.t1); }
+  for (const q of st) { const ls = legs.filter((l) => l.st === q.i); q.t0 = ls[0].t0; q.t1 = ls[ls.length - 1].t1; q.s = ls.reduce((n, l) => n + (l.s0 + l.s1) / 2, 0) / ls.length; }
+  const I = loop ? (5 - U) / R : 0;
+  return { pts: clean, cut: makeCut(clean), legs, joints, st, len: t, R, U, I, loop, nets: new Set(hops.filter((h) => h.net).map((h) => h.net)), parts: new Set(hops.filter((h) => h.part).map((h) => h.part)), pads: new Set(joints.map((j) => j.pad).filter(Boolean)) };
+}
+function wayAt(w, t) {
+  const l = w.legs.find((q) => t < q.t1 - 1e-6) || w.legs[w.legs.length - 1], k = l.len ? Math.max(0, Math.min(1, (t - l.t0) / l.len)) : 0;
+  return { s: l.s0 + k * (l.s1 - l.s0), z: l.z0 + k * (l.z1 - l.z0), R: l.R0 + k * l.R, U: l.U0 + k * l.U, st: w.st[l.st], leg: l };
+}
+
+// ── View ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const lerp = (a, b, u) => a + (b - a) * u, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mmText = (v, d = 1) => { const s = fmt(Math.abs(v) < 0.05 ? 0 : v, d); return s + '\u00a0mm'; };
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const S = makeScene(JSON.parse($('data').textContent));
+for (const p of S.pads.filter((q) => q.tht)) S.solids.push({ id: S.solids.length, k: 'fill', own: 'shield', name: 'Lot im Loch', net: p.net, pad: p, t: 'cyl', x: p.x, y: p.y, r: p.d / 2, z0: S.zb + 1e-4, z1: S.zt });
+const BASE = S.solids.filter((o) => o.k === 'body' && o.own === 'base').length;
+const pad = (r, p) => padOf(S, r, p);
+const WAYS = [
+  { name: 'LED-Schleife: D9 → R1 → D1 → GND', loop: true, hops: [{ net: 'NET_D9', a: pad('HDR_IO_H', 'D9'), b: pad('R1', '1') }, { part: 'R1', tht: 1, a: pad('R1', '1'), b: pad('R1', '2'), R: 330, title: 'R1 · 330 Ω', text: 'Hier fällt die Spannung ab, die die LED nicht braucht. So stellt R1 den Strom ein.' }, { net: 'NET_LED1', a: pad('R1', '2'), b: pad('D1', 'A') }, { part: 'D1', a: pad('D1', 'A'), b: pad('D1', 'K'), U: 2.1, title: 'D1 · LED grün', text: 'Flussspannung 2,1 V (typisch). Hier wird aus Strom Licht.' }, { net: 'NET_GND', a: pad('D1', 'K'), b: pad('HDR_POWER', 'PWR_GND1') }] },
+  { name: 'SDA: A4 → BMP280', hops: [{ net: 'NET_I2C_SDA', a: pad('HDR_ANALOG', 'A4'), b: pad('M1', 'SDA') }] },
+  { name: '+5 V → DS18B20', hops: [{ net: 'NET_5V', a: pad('HDR_POWER', 'PWR_5V'), b: pad('J1', '5V') }] },
+  { name: 'A3 → MQ-135', hops: [{ net: 'NET_A3', a: pad('HDR_ANALOG', 'A3'), b: pad('M3', 'AO') }] }
+].map((w) => ({ ...makeWay(S, w.hops, w.loop), name: w.name }));
+
+const M = gapMap(S), tight = [];
+for (const e of tightSpots(M, 2.6)) if (!tight.some((q) => q.part === e.part)) tight.push(e);
+const tone = (g) => (g < -0.05 ? 'var(--red)' : g < 0.5 ? 'var(--amber)' : 'var(--green)');
+const stops = { x: [], y: [] }; // places worth a look, per direction of the cut
+{
+  const stop = (a, p, name) => { const q = stops[a].find((s) => Math.abs(s.p - p) < 0.45); if (!q) stops[a].push({ p, name }); else if (!q.name.includes(name)) q.name += ', ' + name; };
+  for (const e of tight) { stop('x', e.y, e.under === 'Shield' ? e.part : e.under + ' über ' + e.part); stop('y', e.x, e.under === 'Shield' ? e.part : e.under + ' über ' + e.part); }
+  for (const ref of new Set(S.pads.map((p) => p.ref))) { const q = S.pads.filter((p) => p.ref === ref), n = ref.replace('HDR_IO_H', 'Stifte D8 bis D13').replace('HDR_IO_L', 'Stifte D0 bis D7').replace('HDR_POWER', 'Stifte Power').replace('HDR_ANALOG', 'Stifte A0 bis A5'); if (q.every((p) => p.y === q[0].y)) stop('x', q[0].y, n); if (q.every((p) => p.x === q[0].x)) stop('y', q[0].x, n); }
+  for (const v of S.vias) { stop('x', v.y, 'Via ' + S.nets[v.net]); stop('y', v.x, 'Via ' + S.nets[v.net]); }
+  for (const a of 'xy') stops[a].sort((p, q) => p.p - q.p);
+}
+const LEVELS = [[28, 'über allem'], [14.1, 'Bauteile auf dem Shield'], [S.zt + CU / 2, 'Kupfer oben'], [11.8, 'mitten in der Platine'], [S.zb - CU / 2, 'Kupfer unten'], [10.4, 'Beinspitzen unter dem Shield'], [9.7, 'Kunststoff der Stiftleisten'], [4, 'Buchsen und Elkos'], [-0.8, 'mitten in der K-Comp-Platine']];
+const LIM = { x: [4.2, 63.6], y: [12.2, 70.8] };
+
+const st = { mode: 'fit', axis: 'x', map: false, lab: false, net: 0, loupe: false, quiz: 0, guess: null, old: false, pick: null };
+const A = { p: 8, z: 28, t: 0, rot: 0, lp: 0, mo: 0 }; // values that can glide
+const G = {}; let hover = null, playing = false;
+const way = () => WAYS[st.net];
+
+// ── Gliding values, one frame loop ───────────────────────────────────────────────────────────────────────────
+const tw = new Map(); let raf = 0;
+const ask = () => { raf ||= requestAnimationFrame(frame); };
+function frame(now) {
+  raf = 0;
+  for (const [k, a] of [...tw]) { a.t0 ??= now; const u = a.ms ? Math.min(1, (now - a.t0) / a.ms) : 1, e = a.lin ? u : u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; A[k] = lerp(a.from, a.to, e); if (u === 1) { tw.delete(k); a.done?.(); } }
+  render(); if (tw.size) ask();
+}
+const glide = (k, to, ms = 380, o = {}) => { tw.set(k, { from: A[k], to, ms: calm ? 0 : ms, ...o }); ask(); };
+const put = (k, v) => { tw.delete(k); A[k] = v; ask(); };
+
+// ── Layout: both views share one scale and one horizontal axis, so that they line up ─────────────────────────
+const ZT = 28, ZB = -3.4, C = { x: 41.5, y: 33.85 };
+const LENS = [[28, 0], [15.4, 0.1], [13.5, 0.19], [S.zt + CU, 0.27], [S.zt, 0.325], [S.zb, 0.56], [S.zb - CU, 0.615], [10.05, 0.72], [8.46, 0.785], [0, 0.9], [-1.6, 0.955], [-3.4, 1]];
+function layout() {
+  const wide = matchMedia('(min-width:900px) and (min-height:600px)').matches, W = $('v-plan').clientWidth, H = $('stage').clientHeight;
+  const w = st.mode === 'way', room = Math.max(wide ? 0 : 500, (wide ? H : innerHeight - document.querySelector('header').offsetHeight - 26) - 14); G.W = W;
+  if (!w) { G.k = Math.min(W / 64, room / (ZT - ZB + 61), 12); G.sec = (ZT - ZB) * G.k; G.plan = wide ? room + 2 - G.sec : 61 * G.k; }
+  else { G.strip = 92; const r = room - 8 - G.strip; G.sec = Math.round(r * 0.54); G.plan = r - G.sec; G.k = Math.min(G.plan / 58, W / 60); }
+  const v = W / G.k; G.x0 = v >= 152 ? 69 - v / 2 : v >= 84 ? -7 : 43 - v / 2; G.y0 = v >= 116 ? 50 - v / 2 : v >= 80 ? -5 : 35.3 - v / 2;
+  for (const [id, h] of [['sec', G.sec], ['strip', G.strip || 0], ['plan', G.plan]]) { $(id).setAttribute('height', h); $(id).setAttribute('viewBox', `0 0 ${W} ${h}`); $(id).style.height = h + 'px'; }
+  ask();
+}
+const planX0 = () => lerp((C.x - G.x0) * G.k, (C.y - G.y0) * G.k, -A.rot / 90);
+function planXY(x, y) { const a = (A.rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), dx = x - C.x, dy = y - C.y; return [planX0() + G.k * (c * dx - s * dy), G.plan / 2 + G.k * (s * dx + c * dy)]; }
+const lineY = (p) => (st.axis === 'x' ? G.plan / 2 + G.k * (p - C.y) : G.plan / 2 - G.k * (p - C.x));
+const lineP = (v) => (st.axis === 'x' ? C.y + (v - G.plan / 2) / G.k : C.x - (v - G.plan / 2) / G.k);
+const straight = () => (st.axis === 'x' ? [[G.x0, A.p], [G.x0 + G.W / G.k, A.p]] : [[A.p, G.y0], [A.p, G.y0 + G.W / G.k]]);
+function cutNow() {
+  if (A.mo <= 0) return makeCut(straight());
+  if (A.mo >= 1) return way().cut;
+  const [a, b] = straight(), c = way().cut, at = (S0) => S0 / c.L; // the straight line bends into the trace
+  return makeCut([...c.g.map((g) => [g.x, g.y, at(g.S)]), [...cutPoint(c, c.L), 1]].map(([x, y, f]) => [lerp(lerp(a[0], b[0], f), x, A.mo), lerp(lerp(a[1], b[1], f), y, A.mo)]));
+}
+function secMap(L) { // millimetres along the cut -> pixels
+  if (A.mo <= 0) return { k: G.k, s0: 0 };
+  const c = way().cut.L, full = Math.max((G.W - 34) / c, 7), kt = Math.min(full, G.sec / (ZT - ZB)), k = lerp(kt, full, A.lp), v = G.W / k, r = 34 / k, s = wayAt(way(), A.t).s;
+  const s0 = v - r >= c ? (c - v - r) / 2 : clamp(s - v / 2, -r, Math.max(-r, c - v)); // on a small screen the picture follows the marker
+  return { k: lerp(G.W / L, k, A.mo), s0: lerp(0, s0, A.mo) };
+}
+const lens = (z) => { for (let i = 1; i < LENS.length; i++) if (z >= LENS[i][0]) { const [a, p] = LENS[i - 1], [b, q] = LENS[i]; return p + ((q - p) * (a - z)) / (a - b); } return 1; };
+const zY = (z) => G.sec * lerp((ZT - z) / (ZT - ZB), lens(clamp(z, ZB, ZT)), A.lp);
+const zAt = (v) => { let a = ZB, b = ZT; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (zY(m) > v) a = m; else b = m; } return (a + b) / 2; };
+
+// ── Drawing: the section ─────────────────────────────────────────────────────────────────────────────────────
+const skip = (o) => st.lab && st.mode === 'way' && (o.k === 'wall' || o.k === 'fill');
+const RANK = { pcb: 0, body: 1, mpcb: 6, plastic: 2, wall: 4, fill: 4, cu: 5, solder: 7, lead: 7, gold: 8 };
+const rank = (o) => (o.k === 'body' && o.own === 'shield' ? 6 : RANK[o.k]);
+function skin(o) {
+  if (o.k === 'pcb') return ['var(--fr4)', o.own === 'base' ? 'h2' : 'h1'];
+  if (o.k === 'body' || o.k === 'mpcb') return [`color-mix(in srgb,${o.col} 74%,var(--lift))`, o.id % 2 ? 'h3' : 'h4'];
+  if (o.k === 'plastic') return ['var(--plastic)', o.name === 'Buchsenleiste' ? 'h3' : 'h4'];
+  if (o.k === 'cu') return [o.f ? 'var(--f)' : 'var(--b)', ''];
+  return [{ gold: 'var(--gold)', wall: 'var(--wall)' }[o.k] || 'var(--solder)', ''];
+}
+const short = (o) => (o.own === 'base' ? (o.name.match(/\b[A-Z]{1,2}\d+\b/) || [o.name.replace(/ DIP-\d+/, '')])[0] : o.name.replace(' · ', ' '));
+const onWay = (o, w) => (o.ref && w.parts.has(o.ref)) || (o.net && w.nets.has(o.net) && (o.k === 'cu' || (o.pad ? w.pads.has(o.pad) : !!o.via)));
+const pill = (x, y, text, col) => { const w = text.length * 7.7 + 14, l = clamp(x, 2, G.W - w - 2); return `<rect x="${l}" y="${y - 12}" width="${w}" height="24" rx="6" fill="var(--surface)" stroke="${col}" stroke-width="1.5"/><text x="${l + w / 2}" y="${y + 4.5}" text-anchor="middle" style="fill:${col};font-family:Consolas,ui-monospace,monospace;font-size:14px">${text}</text>`; };
+let shown = { gap: null, faces: [], map: { k: 1, s0: 0 }, L: 1, named: [] };
+function drawSec() {
+  const cut = cutNow(), m = secMap(cut.L), X = (s) => (s - m.s0) * m.k, w = way(), inWay = A.mo >= 1; let h = '';
+  const F = section(S, cut, skip), gap = A.mo ? null : gapAlong(F, st.pick == null || tw.has('p') ? null : st.axis === 'x' ? tight[st.pick].x - G.x0 : tight[st.pick].y - G.y0); shown = { gap, faces: F, map: m, L: cut.L };
+  if (st.quiz === 1) { $('sec').innerHTML = `<text class="t" x="50%" y="50%" text-anchor="middle" style="font-size:16px">Der Schnitt erscheint nach deinem Tipp.</text>`; return; }
+  const rect = (x0, y0, x1, y1) => `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z`;
+  if (st.old && !A.mo) h += oldView(X); else {
+    if (!A.mo) { // what stands up to 8 mm behind the cut
+      let d = ''; for (const o of S.solids) if ((o.k === 'body' || o.k === 'mpcb') && o.box) { const b = o.box, q = st.axis === 'x' ? A.p - b[3] : b[0] - A.p; if (q < 0 || q > 8) continue; const [a, e] = st.axis === 'x' ? [b[0] - G.x0, b[2] - G.x0] : [b[1] - G.y0, b[3] - G.y0]; d += rect(X(a), zY(Math.min(o.z1, ZT)), X(e), zY(o.z0)); }
+      h += `<path d="${d}" fill="var(--muted)" fill-opacity=".07" stroke="var(--muted)" stroke-opacity=".35"/>`;
+    }
+    const by = new Map(), labels = [];
+    for (const f of F.slice().sort((a, b) => rank(a.o) - rank(b.o) || a.o.id - b.o.id)) {
+      const o = f.o, [fill, hatch] = skin(o), dim = inWay && o.k !== 'pcb' && !onWay(o, w) ? 0.3 : 1; if (f.z0 >= ZT) continue;
+      let y0 = zY(Math.min(f.z1, ZT)), y1 = zY(f.z0); if (o.k === 'cu' && y1 - y0 < 1.6) { if (o.f) y0 = y1 - 1.6; else y1 = y0 + 1.6; }
+      const x0 = X(f.s0), x1 = X(f.s1); if (x1 < 0 || x0 > G.W) continue;
+      const d = f.poly ? 'M' + f.poly.map(([s, z]) => X(s).toFixed(1) + ' ' + zY(z).toFixed(1)).join('L') + 'Z' : rect(x0, y0, x1, y1), key = [rank(o), fill, hatch, dim].join('|');
+      if (!by.has(key)) by.set(key, { fill, hatch, dim, d: '', line: hatch || o.k !== 'cu' }); by.get(key).d += d;
+      if ((o.k === 'body' || o.k === 'mpcb') && dim === 1) { const t = short(o); if (x1 - x0 > t.length * 7.4 + 8 && y1 - y0 > 15 && !labels.some((l) => l[2] === t)) labels.push([clamp((x0 + x1) / 2, t.length * 3.7 + 36, G.W - t.length * 3.7 - 44), (y0 + y1) / 2 + 4.5, t]); }
+    }
+    for (const g of by.values()) h += `<g opacity="${g.dim}"><path d="${g.d}" style="fill:${g.fill}" stroke="var(--edge)" stroke-width="${g.line ? 0.8 : 0}"/>${g.hatch ? `<path d="${g.d}" fill="url(#${g.hatch})"/>` : ''}</g>`;
+    shown.named = labels.map((l) => l[2].split(' ')[0]);
+    h += labels.map(([x, y, t]) => `<text x="${x}" y="${y}" text-anchor="middle" style="fill:#fff;paint-order:stroke;stroke:rgb(2 6 23/.78);stroke-width:3.5px;stroke-linejoin:round">${esc(t)}</text>`).join('');
+  }
+  const sh = F.find((f) => f.o.k === 'pcb' && f.o.own === 'shield' && f.s1 - f.s0 > 3);
+  if (!A.mo && !st.old) h += `<text class="t" x="36" y="${G.sec - 3}">K-Comp-Platine</text>`;
+  if (sh && !A.mo && !st.old) h += `<text class="halo" x="${Math.max(X(sh.s0) - 8, 36)}" y="${zY(S.zt) - 6}" text-anchor="${X(sh.s0) - 8 > 90 ? 'end' : 'start'}">Shield</text>`;
+  h += ruler();
+  if (gap && !st.old) h += gapMark(gap, X);
+  if (inWay) h += wayMarks(w, X);
+  if (!A.mo) { const y = clamp(zY(A.z), 1, G.sec - 1); h += `<path d="M30 ${y}H${G.W}" stroke="var(--bright)" stroke-width="1.5" stroke-dasharray="14 4 2 4"/>`; }
+  $('sec').innerHTML = h;
+}
+function oldView(X) { // what the app draws today: silhouettes of everything
+  return S.solids.filter((o) => o.box && (o.k === 'body' || o.k === 'mpcb')).map((o) => { const b = o.box, [a, e] = st.axis === 'x' ? [b[0] - G.x0, b[2] - G.x0] : [b[1] - G.y0, b[3] - G.y0], y = zY(Math.min(o.z1, ZT)), hh = zY(o.z0) - y; return `<rect x="${X(a)}" y="${y}" width="${X(e) - X(a)}" height="${hh}" style="fill:color-mix(in srgb,${o.col} 80%,var(--lift))" fill-opacity=".45" stroke="var(--edge)"/>` + (X(e) - X(a) > 26 ? `<text x="${X((a + e) / 2)}" y="${y + hh / 2 + 4}" text-anchor="middle">${esc(o.name.slice(0, 12))}</text>` : ''); }).join('') + `<path d="M${X(st.axis === 'x' ? 14.5 - G.x0 : 6.5 - G.y0)} ${zY(S.zt)}H${X(st.axis === 'x' ? 68.5 - G.x0 : 61.2 - G.y0)}V${zY(S.zb)}H${X(st.axis === 'x' ? 14.5 - G.x0 : 6.5 - G.y0)}Z" fill="var(--fr4)" stroke="var(--edge)"/>`;
+}
+function ruler() {
+  let h = `<rect width="30" height="${G.sec}" fill="var(--surface)" fill-opacity=".86"/>`, used = [];
+  for (let z = -3; z <= 27; z++) h += `<path d="M24 ${zY(z)}h${z % 5 ? 4 : 6}" stroke="var(--muted)"/>`;
+  for (const z of A.lp > 0.5 ? [0, 11, 12.6, 5, 20, 15] : [0, 5, 10, 15, 20, 25]) { const y = zY(z); if (y < 44 || used.some((u) => Math.abs(u - y) < 16)) continue; used.push(y); h += `<text class="t" x="21" y="${y + 4.5}" text-anchor="end" style="font-size:13px">${fmt(z, z % 1 ? 1 : 0)}</text>`; }
+  return h;
+}
+function gapMark(g, X) {
+  const x = X(g.s), a = zY(g.zl), b = zY(g.zh), col = tone(g.gap), t = mmText(g.gap); let h = `<path d="M${x} ${Math.max(a, b)}V${G.sec}" stroke="${col}" stroke-dasharray="3 4"/>`;
+  if (g.gap < 0.5) h += `<rect x="${x - 8}" y="${Math.min(a, b) - 1}" width="16" height="${Math.abs(a - b) + 2}" fill="${col}" fill-opacity=".85"/><circle cx="${x}" cy="${(a + b) / 2}" r="${Math.max(17, Math.abs(a - b))}" fill="none" stroke="${col}" stroke-width="3"/>`;
+  else h += `<path d="M${x} ${a}V${b}M${x - 6} ${a}h12M${x - 6} ${b}h12" stroke="${col}" stroke-width="2.5"/>`;
+  return h + pill(x + 28, g.gap < 0.5 ? Math.max(a, b) + 26 : (a + b) / 2, t, col);
+}
+function wayMarks(w, X) {
+  const d = w.legs.map((l, i) => `${i ? 'L' : 'M'}${X(l.s0).toFixed(1)} ${zY(l.z0).toFixed(1)}L${X(l.s1).toFixed(1)} ${zY(l.z1).toFixed(1)}`).join(''); let h = '';
+  for (const g of w.cut.g.slice(1)) h += `<path d="M${X(g.S)} ${zY(0)}v7" stroke="var(--muted)"/>`;
+  if (w.loop && !cutOff(w)) { const l = w.st.find((q) => q.ref === 'D1'); h += `<ellipse cx="${X(l.s)}" cy="${zY(13.2)}" rx="${52}" ry="46" fill="url(#glow)"/>`; }
+  const at = (t) => { const q = wayAt(w, t); return [X(q.s), zY(q.z)]; }; h += flowLine(w, at, d);
+  for (const q of w.st) { if (!['pin', 'via', 'end', 'part'].includes(q.k) || shown.named.includes(q.ref) || X(q.s) < 0 || X(q.s) > G.W) continue; const n = q.k === 'part' ? q.ref : q.k === 'via' ? 'Via' : q.title.replace('Stift ', '').replace(': Seitenwechsel', '').replace(/ ·.*/, ''), x = clamp(X(q.s), n.length * 4 + 34, G.W - n.length * 4 - 4); h += `<rect x="${x - n.length * 4 - 5}" y="30" width="${n.length * 8 + 10}" height="20" rx="5" fill="var(--surface)" fill-opacity=".9"/><text x="${x}" y="44.5" text-anchor="middle">${esc(n)}</text>`; }
+  if (A.lp > 0.6) { const x = Math.max(X(3.4) + 26, 62); h += `<text class="halo" x="${x}" y="${zY(S.zt + CU) - 6}">Kupfer oben</text><text class="halo" x="${x}" y="${zY(S.zb - CU) + 16}">Kupfer unten</text><text class="halo" x="${x}" y="${(zY(S.zt) + zY(S.zb)) / 2 + 5}">Shield-Platine 1,6 mm</text>`; }
+  return h + dot(...at(A.t)) + crosses(w, at);
+}
+const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="19" fill="var(--bright)" fill-opacity=".22"/><circle cx="${x}" cy="${y}" r="6.5" fill="var(--flow)" stroke="#0b1220" stroke-width="2.5"/>`;
+const cutOff = (w) => st.lab && w.joints.some((j) => j.open);
+/** The way itself: running dashes while the circuit is closed, resting before a break, grey behind it. */
+function flowLine(w, at, all) {
+  const open = st.lab ? w.joints.filter((j) => j.open) : [];
+  if (!open.length) return `<path d="${all}" fill="none" stroke="#0b1220" stroke-opacity=".75" stroke-width="6" stroke-linejoin="round"/><path class="flow" d="${all}" fill="none" stroke="var(--flow)" stroke-width="3" stroke-dasharray="11 7" stroke-linejoin="round"/>`;
+  const t1 = open[0].t, part = (a, b) => { const ts = [a, ...w.legs.flatMap((l) => [l.t0, l.t1]).filter((t) => t > a && t < b), b]; return 'M' + ts.map((t) => at(t).map((v) => v.toFixed(1)).join(' ')).join('L'); };
+  return `<path d="${part(0, t1)}" fill="none" stroke="#0b1220" stroke-opacity=".75" stroke-width="6" stroke-linejoin="round"/><path d="${part(0, t1)}" fill="none" stroke="var(--flow)" stroke-width="3" stroke-linejoin="round"/><path d="${part(t1, w.len)}" fill="none" stroke="var(--muted)" stroke-width="3" stroke-dasharray="2 6"/>`;
+}
+const crosses = (w, at) => (st.lab ? w.joints.filter((j) => j.open) : []).map((j) => { const [x, y] = at(j.t); return `<circle cx="${x}" cy="${y}" r="13" fill="var(--surface)" stroke="var(--red)" stroke-width="3"/><path d="M${x - 5} ${y - 5}l10 10m0 -10l-10 10" stroke="var(--red)" stroke-width="3.2"/>`; }).join('');
+
+// ── Drawing: voltage or resistance along the way ─────────────────────────────────────────────────────────────
+function drawStrip() {
+  if (st.mode !== 'way') return;
+  const w = way(), X = (s) => (s - shown.map.s0) * shown.map.k, y0 = 74, y1 = 16, open = st.lab ? w.joints.filter((j) => j.open) : []; let h = '';
+  const V = (R, U) => (open.length ? 5 : 5 - w.I * R - U), Y = (v) => y0 - ((y0 - y1) * v) / (w.loop ? 5 : w.R * 1000);
+  const pt = [], stopT = open.length ? open[0].t : w.len; for (const l of w.legs) { if (l.t0 >= stopT - 1e-6) break; const a = w.loop ? V(l.R0, l.U0) : l.R0 * 1000, b = w.loop ? V(l.R0 + l.R, l.U0 + l.U) : (l.R0 + l.R) * 1000; pt.push([X(l.s0), Y(a)], [X(l.s1), Y(b)]); }
+  const line = 'M' + pt.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L'), cx = X(wayAt(w, A.t).s);
+  h += `<path d="${line}V${y0}H${pt[0][0]}Z" fill="var(--accent)" fill-opacity=".16"/><path d="M0 ${y0}H${G.W}" stroke="var(--border-hi)"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
+  if (w.loop) { h += `<text class="halo" x="${Math.max(pt[0][0] + 6, 6)}" y="${y1 + 16}">5 V</text>`; if (!open.length) for (const q of w.st) if (q.k === 'part') { const l = w.legs.find((e) => e.st === q.i && e.kind === 'part'), a = V(l.R0, l.U0), b = V(l.R0 + l.R, l.U0 + l.U), end = X(l.s1) + 100 > G.W; h += `<text class="halo" x="${end ? X(l.s0) - 7 : X(l.s1) + 7}" y="${(Y(a) + Y(b)) / 2 + (end ? 14 : 2)}" text-anchor="${end ? 'end' : 'start'}">−${fmt(a - b, 1)} V an ${q.ref}</text>`; } else if (q.k === 'end' && X(q.s) < G.W && X(q.s) - X(w.st.find((e) => e.ref === 'D1').s) > 190) h += `<text class="halo" x="${Math.min(X(q.s) - 8, G.W - 6)}" y="${y0 - 6}" text-anchor="end">0 V</text>`; if (open.length) { const a = X(open[0].s), b = X(open[open.length - 1].s); h += `<path d="M${a} ${y1 - 6}V${y0}M${b} ${y1 - 6}V${y0}" stroke="var(--red)" stroke-width="2"/><path d="M${b} ${y0}H${X(w.cut.L)}" stroke="var(--accent)" stroke-width="2.5"/>` + (b - a > 118 ? `<text class="halo" x="${(a + b) / 2}" y="${(y0 + y1) / 2 + 4}" text-anchor="middle">hängt in der Luft</text>` : '') + (G.W - b > 30 ? `<text class="halo" x="${b + 8}" y="${y0 - 8}">0 V</text>` : ''); } }
+  else h += `<text class="halo" x="${Math.min(pt[pt.length - 1][0] - 4, G.W - 6)}" y="${y1 + 2}" text-anchor="end" ${open.length ? 'style="fill:var(--red)"' : ''}>${open.length ? 'unterbrochen' : fmt(w.R * 1000, 0) + ' mΩ'}</text>`;
+  $('strip').innerHTML = h + `<path d="M${cx} 0V${G.strip}" stroke="var(--bright)" stroke-width="1.5"/>`;
+  $('tt').style.cssText = `left:${clamp(cx, 16, G.W - 16)}px;top:${y0 + 2}px`;
+}
+
+// ── Drawing: the plan, a horizontal cut at height z ──────────────────────────────────────────────────────────
+for (const o of S.solids) o.box = boundsOf(o);
+const byTop = S.solids.filter((o) => o.k !== 'wall' && o.k !== 'fill').sort((a, b) => a.z1 - b.z1 || a.id - b.id);
+const n3 = (v) => +v.toFixed(3), ringD = (r) => 'M' + r.map((p) => n3(p[0]) + ' ' + n3(p[1])).join('L') + 'Z', discD = (x, y, r) => `M${n3(x - r)} ${n3(y)}a${n3(r)} ${n3(r)} 0 1 0 ${n3(2 * r)} 0a${n3(r)} ${n3(r)} 0 1 0 ${n3(-2 * r)} 0Z`;
+function shapeD(o, z, isCut) {
+  if (o.t === 'ext') return o.rings.map(ringD).join('') + (o.k === 'pcb' ? o.minus.map((m) => discD(...m)).join('') : '');
+  if (o.t === 'cyl') return discD(o.x, o.y, o.r);
+  if (o.t === 'rev') return discD(o.x, o.y, isCut ? o.r0 * (o.up ? 1 - (z - o.z0) / (o.z1 - o.z0) : 1 - (o.z1 - z) / (o.z1 - o.z0)) : o.r0);
+  if (o.t === 'cap') { const l = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1, a = (-(o.y2 - o.y1) / l) * o.r, b = ((o.x2 - o.x1) / l) * o.r; return `M${n3(o.x1 + a)} ${n3(o.y1 + b)}A${o.r} ${o.r} 0 0 1 ${n3(o.x1 - a)} ${n3(o.y1 - b)}L${n3(o.x2 - a)} ${n3(o.y2 - b)}A${o.r} ${o.r} 0 0 1 ${n3(o.x2 + a)} ${n3(o.y2 + b)}Z`; }
+  let [x0, y0, x1, y1] = o.box; if (o.t === 'lie' && isCut) { const c = Math.sqrt(Math.max(0, o.r ** 2 - (z - (o.z0 + o.z1) / 2) ** 2)); if (o.ax === 'x') { y0 = o.y - c; y1 = o.y + c; } else { x0 = o.x - c; x1 = o.x + c; } }
+  return `M${n3(x0)} ${n3(y0)}H${n3(x1)}V${n3(y1)}H${n3(x0)}Z`;
+}
+let worldKey = '';
+function drawWorld() {
+  const z = A.z > 27.9 ? 99 : A.z, w = st.mode === 'way' ? way() : null, key = [n3(z), st.mode, st.net].join(); if (key === worldKey) return; worldKey = key;
+  const out = []; let last = null;
+  for (const o of byTop) {
+    if (o.z0 >= z) continue; const isCut = z < o.z1, [fill, hatch] = skin(o); let f = fill, op = 1;
+    if (!isCut) { if (o.own === 'base') f = o.k === 'pcb' ? 'color-mix(in srgb,#7c3aed 15%,var(--surface))' : `color-mix(in srgb,${o.col} 34%,var(--surface))`; else if (o.k === 'pcb') { f = 'color-mix(in srgb,var(--fr4) 55%,var(--surface))'; op = 0.82; } else if (o.k === 'body' || o.k === 'mpcb') op = w ? 0.14 : 0.42; }
+    if (w && !onWay(o, w) && o.k !== 'pcb' && o.own !== 'base') op *= 0.35;
+    const id = [f, op, isCut && hatch, o.t === 'ext'].join('|'), d = shapeD(o, z, isCut);
+    if (last && last.id === id && o.t !== 'ext') last.d += d; else out.push((last = { id, f, op, d, h: isCut && hatch ? (o.id % 2 ? 'h5' : 'h6') : '', e: o.t === 'ext', c: o.k === 'cu' }));
+  }
+  if (z > S.zt && !w) out.push({ f: 'var(--b)', op: 0.5, d: byTop.filter((o) => o.k === 'cu' && !o.f && o.t === 'cap').map((o) => shapeD(o, z, false)).join(''), c: 1 });
+  if (z > S.zt && w) out.push({ f: 'var(--b)', op: 0.6, d: byTop.filter((o) => o.k === 'cu' && !o.f && o.t === 'cap' && w.nets.has(o.net)).map((o) => shapeD(o, z, false)).join(''), c: 1 });
+  $('world').innerHTML = out.map((g) => `<path d="${g.d}" style="fill:${g.f}" fill-opacity="${g.op}" stroke="var(--edge)" stroke-opacity="${g.h ? 0.9 : 0.35}" stroke-width="${g.c ? 0 : g.h ? 0.12 : 0.08}" ${g.e ? 'fill-rule="evenodd"' : ''}/>${g.h ? `<path d="${g.d}" fill="url(#${g.h})" ${g.e ? 'fill-rule="evenodd"' : ''}/>` : ''}`).join('');
+}
+const mapImage = (() => { // the air gap everywhere, one pixel per half millimetre
+  const c = document.createElement('canvas'); c.width = M.W; c.height = M.H; const x = c.getContext('2d'), im = x.createImageData(M.W, M.H);
+  for (let k = 0; k < M.W * M.H; k++) { const g = M.lo[k] - M.hi[k]; if (!Number.isFinite(g)) continue; const [r, gg, b, a] = g < -0.05 ? [220, 38, 38, 255] : g < 0.5 ? [249, 115, 22, 235] : g < 2 ? [245, 158, 11, 200] : g < 5 ? [250, 204, 21, 90] : [0, 0, 0, 0]; im.data.set([r, gg, b, a], k * 4); }
+  x.putImageData(im, 0, 0); return c.toDataURL();
+})();
+const ribbon = { x: [], y: [] };
+for (let j = 0; j < M.H; j++) { let g = 99; for (let i = 0; i < M.W; i++) g = Math.min(g, M.at(i, j)); ribbon.x.push(g); }
+for (let i = 0; i < M.W; i++) { let g = 99; for (let j = 0; j < M.H; j++) g = Math.min(g, M.at(i, j)); ribbon.y.push(g); }
+function drawPlan() {
+  drawWorld(); $('world').setAttribute('transform', `translate(${planX0()} ${G.plan / 2}) rotate(${A.rot}) scale(${G.k}) translate(${-C.x} ${-C.y})`);
+  let h = ''; const w = way(), fit = st.mode === 'fit', turning = tw.has('rot');
+  if (fit && st.map && st.quiz !== 1) h += `<g transform="${$('world').getAttribute('transform')}"><image href="${mapImage}" x="${M.X}" y="${M.Y}" width="${M.W * GRID}" height="${M.H * GRID}" style="image-rendering:pixelated" opacity=".85"/></g>`;
+  for (const o of S.solids) if (o.ref && (o.k === 'mpcb' || (o.k === 'body' && !/^M/.test(o.ref) && o.z0 < 12.7)) && A.z > o.z0) { const [x, y] = planXY((o.box[0] + o.box[2]) / 2, o.k === 'mpcb' ? o.box[1] + 2 : (o.box[1] + o.box[3]) / 2); const mine = !fit && w.parts.has(o.ref); h += `<text class="halo" x="${x - (mine ? 14 : 0)}" y="${y + 5}" text-anchor="${mine ? 'end' : 'middle'}" ${!fit && !mine ? 'opacity=".55"' : ''}>${o.ref}</text>`; }
+  if (fit && !A.mo && !turning) {
+    const v = lineY(A.p);
+    if (st.quiz !== 1) {
+      const r = ribbon[st.axis], from = st.axis === 'x' ? M.Y : M.X; r.forEach((g, i) => { if (g < 2.6) { const a = lineY(from + i * GRID), b = lineY(from + (i + 1) * GRID); h += `<rect x="${G.W - 9}" y="${Math.min(a, b)}" width="9" height="${Math.abs(a - b) + 0.6}" fill="${tone(g < 0.5 ? g : 0.4)}" fill-opacity="${g < 0.5 ? 1 : 0.3}"/>`; } });
+      const g = shown.gap; if (g) { const x = g.s * G.k; h += `<path d="M${x} 0V${v}" stroke="${tone(g.gap)}" stroke-dasharray="3 4"/><circle cx="${x}" cy="${v}" r="9" fill="none" stroke="${tone(g.gap)}" stroke-width="3"/>`; }
+      h += `<path d="M0 ${v}H${G.W}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="18 5 3 5"/><path d="M3 ${v}h22M14 ${v - 2}v-17m-5 6l5 -7l5 7" fill="none" stroke="var(--accent)" stroke-width="3.5"/><text class="halo" x="30" y="${v - 7}" style="fill:var(--accent);font-size:16px">A</text>`;
+    }
+    if (hover != null && st.quiz !== 1) h += `<path d="M${hover * G.k} 0V${G.plan}" stroke="var(--muted)" stroke-dasharray="2 3"/>`;
+    if (st.guess) { const [x, y] = planXY(...st.guess); h += `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="var(--bright)" stroke-width="3"/><text class="halo" x="${x + 18}" y="${y + 5}">dein Tipp</text>`; }
+  } else if (!fit) {
+    if (A.mo < 1) h += `<path d="M${cutNow().g.flatMap((g) => [[g.x, g.y], [g.x + g.ux * g.L, g.y + g.uy * g.L]]).map((p) => planXY(...p).map((q) => q.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round"/>`;
+    else {
+      const at = (t) => planXY(...cutPoint(w.cut, wayAt(w, t).s)), all = 'M' + w.legs.flatMap((l) => [l.t0, l.t1]).map((t) => at(t).map((q) => q.toFixed(1)).join(' ')).join('L');
+      if (w.loop && !cutOff(w)) { const d = w.st.find((q) => q.ref === 'D1'), [x, y] = at((d.t0 + d.t1) / 2); h += `<circle cx="${x}" cy="${y}" r="34" fill="url(#glow)"/>`; }
+      h += flowLine(w, at, all) + dot(...at(A.t)) + crosses(w, at);
+    }
+  }
+  $('over').innerHTML = h; $('tp').hidden = !fit || turning || st.quiz === 1; $('tp').style.cssText = `left:${G.W - 22}px;top:${clamp(lineY(A.p), 14, G.plan - 14)}px`;
+}
+
+// ── Words beside the picture ─────────────────────────────────────────────────────────────────────────────────
+const html = (id, v) => { const e = $(id); if (e._h !== v) { e._h = v; e.innerHTML = v; } };
+function coreAt(s) { // drill core: what lies on top of each other at one spot
+  const F = shown.faces.filter((f) => f.s0 <= s && s <= f.s1).map((f) => { if (!f.poly) return f; const n = f.poly.length / 2, u = f.poly.slice(0, n); let b = 0; u.forEach((p, i) => { if (Math.abs(p[0] - s) < Math.abs(u[b][0] - s)) b = i; }); return { o: f.o, z0: Math.min(u[b][1], f.poly[f.poly.length - 1 - b][1]), z1: Math.max(u[b][1], f.poly[f.poly.length - 1 - b][1]) }; }).filter((f) => f.z1 - f.z0 > 1e-3);
+  const z = [...new Set(F.flatMap((f) => [f.z0, f.z1]))].sort((a, b) => b - a), out = [];
+  for (let i = 0; i + 1 < z.length; i++) { const m = (z[i] + z[i + 1]) / 2, f = F.filter((q) => q.z0 < m && m < q.z1).sort((a, b) => rank(b.o) - rank(a.o) || b.o.id - a.o.id)[0], l = out[out.length - 1], n = f ? f.o.name : 'Luft'; if (l && l.n === n) l.z0 = z[i + 1]; else out.push({ n, o: f?.o, z1: z[i], z0: z[i + 1] }); }
+  return out.filter((q) => q.z1 - q.z0 > 0.004);
+}
+const thick = (v) => (v < 0.1 ? fmt(v * 1000, 0) + '\u00a0µm' : fmt(v, 1) + '\u00a0mm');
+function words() {
+  const w = way(), fit = st.mode === 'fit', g = shown.gap;
+  if (fit) {
+    if (st.quiz === 1) { html('read', '<h2>Wo kommt das Shield der K-Comp-Platine am nächsten?</h2><p>Tippe in der Draufsicht auf die Stelle, an der du die kleinste Lücke vermutest.</p>'); }
+    else {
+      const b = tight[0], tip = st.quiz === 2 && st.guess ? guessGap(st.guess) : null;
+      html('read', tip != null ? `<span>Unter deinem Tipp</span><b style="--c:${tone(tip)}">${mmText(tip)}</b><p>${tip < 0.5 ? 'Gut gesehen: Hier berühren sich Shield und K-Comp-Platine.' : `Hier ist genug Luft. Am engsten ist es bei ${b.under} und ${b.part}: ${mmText(b.gap)}.`}</p>` : g ? `<span>${st.pick == null ? 'Engste Stelle in diesem Schnitt' : 'An dieser Stelle'}</span><b style="--c:${tone(g.gap)}">${mmText(g.gap)}</b><p>${esc(g.low.name)} ↔ ${esc(g.high.name)}. ${g.gap < -0.05 ? 'Kollision: Das obere Teil steckt rechnerisch im unteren.' : g.gap < 0.5 ? 'Die beiden Teile berühren sich.' : 'Genug Luft.'}</p>` : '<span>Dieser Schnitt trifft das Shield nicht.</span>');
+    }
+    const hit = new Set(shown.faces.filter((f) => f.o.k === 'body' && f.o.own === 'base').map((f) => f.o.id)).size;
+    html('note', `Der Schnitt trifft ${hit} von ${BASE} Körpern der K-Comp-Platine. Alle übrigen verdecken nichts mehr. Die Höhe der Elkos (11,0 mm) ist ein Modellwert und noch nicht am echten Board gemessen.`);
+    document.querySelectorAll('#list button').forEach((b, i) => b.setAttribute('aria-current', st.quiz !== 1 && (st.pick == null ? !!g && Math.hypot(...[0, 1].map((n) => cutPoint(makeCut(straight()), g.s)[n] - [tight[i].x, tight[i].y][n])) < 1 : st.pick === i)));
+  } else {
+    const q = wayAt(w, A.t), off = cutOff(w), n = w.joints.filter((j) => j.open).length, jo = st.lab && w.joints.find((j) => j.open && j.st === q.st.i), V = off ? null : 5 - w.I * q.R - q.U;
+    const fix = !jo ? '' : jo.via ? 'Unterbrochen: Ohne Kupferhülse verbindet das Loch nichts. Abhilfe: einen Draht durchstecken und auf beiden Seiten löten.' : `Unterbrochen: Das Kupfer liegt hier ${LAYER[jo.f]}, und dort verdeckt ${cover(jo.pad)} das Lötauge. Abhilfe: Kupfer ${LAYER[1 - jo.f]} heranführen oder daneben eine Drahtbrücke setzen.`;
+    html('read', `<span>${off ? `${n} ${n > 1 ? 'Unterbrechungen' : 'Unterbrechung'}` : w.loop ? 'Der Stromkreis ist geschlossen' : 'Widerstand der ganzen Leitung'}</span><b style="--c:${off ? 'var(--red)' : 'var(--green)'}">${off ? (w.loop ? '0 mA' : 'offen') : w.loop ? fmt(w.I * 1000, 1) + ' mA' : fmt(w.R * 1000, 0) + ' mΩ'}</b><p><strong>${esc(q.st.title)}</strong>${!off && w.loop ? ` · ${fmt(V, 2)} V gegen GND` : ''}</p><p>${esc(fix || q.st.text)}</p>`);
+    html('note', w.loop ? (off ? 'Ohne Strom fällt an R1 nichts ab. Vor der ersten Unterbrechung misst du deshalb noch Spannung gegen GND, dahinter nicht mehr. So findest du die Stelle mit dem Multimeter.' : 'Alle Kupferwege zusammen kosten weniger als 1 mV, R1 kostet 2,9 V. Kontakte (20 mΩ), Kupferdicke (35 µm) und Flussspannung sind typische Werte.') : 'Kontaktwiderstand (20 mΩ) und Kupferdicke (35 µm) sind typische Werte.');
+    document.querySelectorAll('#list button').forEach((b, i) => b.setAttribute('aria-current', i === q.st.i));
+  }
+  const s = fit ? hover ?? g?.s : wayAt(w, A.t).s;
+  html('core', s == null || st.quiz === 1 ? '' : coreAt(s).map((r) => `<li class="${r.o ? '' : 'air'}"><i style="--c:${r.o ? esc(skin(r.o)[0]) : ''}"></i><span>${esc(r.n)}</span><em>${thick(r.z1 - r.z0)}</em></li>`).join(''));
+  $('k-title').hidden = st.quiz === 1;
+  const near = stops[st.axis].find((q) => Math.abs(q.p - A.p) < 0.05), lv = LEVELS.find((l) => Math.abs(l[0] - A.z) < 0.02);
+  html('c-sec', st.quiz === 1 ? '' : fit ? (st.old ? '<b>Heutige 2.5D-Ansicht</b> zum Vergleich' : `<b>Schnitt A–A</b> bei ${st.axis} = ${fmt(A.p, 1)} mm${near && G.W > 640 ? ' · ' + near.name : ''}`.replace(st.axis + ' =', (st.axis === 'x' ? 'y' : 'x') + ' =')) + (A.lp > 0.9 ? ' · Höhen verzerrt' : '') : `<b>Stromweg, abgewickelt</b>${A.lp > 0.9 ? ` · Kupfer ${Math.round((G.sec * 0.055) / CU / shown.map.k)}-fach` : ''}`);
+  html('c-plan', fit ? (A.z > 27.9 ? '<b>Draufsicht</b>' : `<b>Schnitt B–B</b> bei z = ${fmt(A.z, 1)} mm${lv ? '<br>' + lv[1] : ''}`) + (st.map && st.quiz !== 1 ? '<br>rot: Kollision, orange: berührt, gelb: unter 5 mm' : '') : '<b>Draufsicht</b>');
+  $('tz').hidden = !fit || st.quiz === 1 || st.old; $('tz').style.cssText = `left:${G.W - 22}px;top:${clamp(zY(A.z), 16, G.sec - 14)}px`;
+  aria('tz', A.z, `${fmt(A.z, 1)} mm${lv ? ', ' + lv[1] : ''}`); const L = LIM[st.axis];
+  if (fit) { $('tp').setAttribute('aria-valuemin', 0); $('tp').setAttribute('aria-valuemax', n3(L[1] - L[0])); aria('tp', st.axis === 'x' ? L[1] - A.p : A.p - L[0], `${st.axis === 'x' ? 'y' : 'x'} = ${fmt(A.p, 1)} mm${near ? ', ' + near.name : ''}${g ? ', kleinste Lücke ' + mmText(g.gap) : ''}`); }
+  else { $('tt').setAttribute('aria-valuemax', n3(w.len)); aria('tt', A.t, wayAt(w, A.t).st.title); }
+}
+const aria = (id, v, t) => { $(id).setAttribute('aria-valuenow', n3(v)); $(id).setAttribute('aria-valuetext', t); };
+const guessGap = ([x, y]) => M.at(clamp(Math.floor((x - M.X) / GRID), 0, M.W - 1), clamp(Math.floor((y - M.Y) / GRID), 0, M.H - 1));
+/** Buttons and lists change only with the settings, so that the focus stays where it is while something glides. */
+function controls() {
+  const fit = st.mode === 'fit', w = way(), press = (id, v) => $(id).setAttribute('aria-pressed', v);
+  press('m-fit', fit); press('m-way', !fit); press('ax-x', st.axis === 'x'); press('ax-y', st.axis === 'y'); press('map', st.map); press('fab', !st.lab); press('lab', st.lab); press('loupe', st.loupe);
+  $('axis').hidden = $('map').hidden = !fit; $('made').hidden = fit; $('v-strip').hidden = fit; $('p-net').hidden = fit; $('net').value = st.net;
+  $('p-title').textContent = fit ? 'Passt das Shield auf die K-Comp-Platine?' : 'Was passiert auf dem Weg?'; $('l-title').textContent = fit ? 'Engstellen des ganzen Shields' : 'Stationen'; $('k-title').textContent = 'Bohrkern: was hier übereinander liegt';
+  $('l-title').hidden = $('list').hidden = st.quiz === 1;
+  html('acts', fit ? (st.quiz === 1 ? '<button id="b-stop">Abbrechen</button>' : `<button id="b-prev">◀ Vorige</button><button id="b-next">Nächste Stelle ▶</button><button id="b-quiz">Erst raten</button><button id="b-old" aria-pressed="${st.old}">${st.old ? 'Zurück zum Schnitt' : 'Vergleich: heutige 2.5D-Ansicht'}</button>`) : `<button id="b-prev">◀ Vorige</button><button id="b-next">Nächste ▶</button>${calm ? '' : '<button id="b-play" class="big">Dem Strom folgen</button>'}`);
+  html('list', fit ? tight.map((e, i) => `<li><button data-i="${i}" style="--c:${tone(e.gap)}"><i></i><span>${esc(e.under === 'Shield' ? 'Shield-Unterseite' : 'Bein von ' + e.under)} ↔ ${esc(e.part)}</span><em>${mmText(e.gap)}</em></button></li>`).join('') : w.st.map((q, i) => { const bad = st.lab && w.joints.some((j) => j.open && j.st === i); return `<li><button data-i="${i}" style="--e:${bad ? 'var(--red)' : 'var(--muted)'};--c:${bad ? 'var(--red)' : q.f === 0 ? 'var(--b)' : q.f === 1 ? 'var(--f)' : 'var(--muted)'}"><i></i><span>${esc(q.title)}</span><em>${bad ? 'offen' : q.k === 'part' ? (q.U ? fmt(q.U, 1) + ' V' : fmt(q.R, 0) + ' Ω') : q.R < 0.001 ? '< 1 mΩ' : fmt(q.R * 1000, 0) + ' mΩ'}</em></button></li>`; }).join(''));
+}
+function render() { if (!G.W) return; drawSec(); drawStrip(); drawPlan(); words(); }
+const refresh = () => { controls(); layout(); };
+
+// ── Hands ────────────────────────────────────────────────────────────────────────────────────────────────────
+const at = (id, e) => { const r = $(id).getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const snap = (v, list, px, scale) => { const q = list.reduce((b, c) => (Math.abs(c - v) < Math.abs(b - v) ? c : b), Infinity); return Math.abs(q - v) * scale < px ? q : v; };
+const moveP = (v) => (st.pick = null, 0) || put('p', clamp(snap(lineP(v), stops[st.axis].map((q) => q.p), 4, G.k), ...LIM[st.axis]));
+const moveZ = (v) => { const z = zAt(clamp(v, 0, G.sec)), l = LEVELS.reduce((b, c) => (Math.abs(zY(c[0]) - v) < Math.abs(zY(b[0]) - v) ? c : b)); put('z', Math.abs(zY(l[0]) - v) < 5 ? l[0] : clamp(z, -1.5, 28)); };
+const moveT = (x, y, pos) => { const w = way(); let b = 0, bd = 1e9; for (let t = 0; t <= w.len; t += 0.25) { const p = pos(t), d = Math.hypot(p[0] - x, (p[1] - y) * (y == null ? 0 : 1)); if (d < bd - 1e-6) { bd = d; b = t; } } playing = false; put('t', b); };
+const secPos = (t) => { const q = wayAt(way(), t); return [(q.s - shown.map.s0) * shown.map.k, zY(q.z)]; }, planPos = (t) => planXY(...cutPoint(way().cut, wayAt(way(), t).s));
+function drag(id, move, start) {
+  const el = $(id); el.addEventListener('pointerdown', (e) => {
+    if (e.button || (start && !start(e))) return; el.setPointerCapture(e.pointerId); if (el.classList.contains('thumb')) el.focus({ preventScroll: true }); move(e);
+    const mv = (q) => move(q), up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+drag('tp', (e) => moveP(at('plan', e)[1])); drag('tz', (e) => moveZ(at('sec', e)[1])); drag('tt', (e) => moveT(at('strip', e)[0], null, secPos));
+const mouse = (e) => e.pointerType === 'mouse'; // a finger scrolls the page, taps set the position
+drag('plan', (e) => { const [x, y] = at('plan', e); if (st.mode === 'fit') moveP(y); else moveT(x, y, planPos); }, (e) => mouse(e) && st.quiz !== 1);
+drag('sec', (e) => { const [x, y] = at('sec', e); if (st.mode === 'way') moveT(x, y, secPos); }, mouse); drag('strip', (e) => moveT(at('strip', e)[0], null, secPos), mouse);
+$('plan').addEventListener('click', (e) => { const [x, y] = at('plan', e); if (st.quiz === 1) { const a = (-A.rot * Math.PI) / 180, u = (x - planX0()) / G.k, v = (y - G.plan / 2) / G.k; st.guess = [C.x + Math.cos(a) * u - Math.sin(a) * v, C.y + Math.sin(a) * u + Math.cos(a) * v]; st.quiz = 2; A.p = clamp(st.guess[st.axis === 'x' ? 1 : 0], ...LIM[st.axis]); refresh(); } else if (e.pointerType !== 'mouse') { if (st.mode === 'fit') moveP(y); else moveT(x, y, planPos); } });
+$('sec').addEventListener('click', (e) => { if (e.pointerType === 'mouse') return; const [x, y] = at('sec', e); if (st.mode === 'way') moveT(x, y, secPos); else { hover = x / G.k; ask(); } });
+for (const id of ['sec', 'plan']) { $(id).addEventListener('pointermove', (e) => { if (!mouse(e) || st.mode !== 'fit' || e.buttons) return; hover = at(id, e)[0] / G.k; ask(); }); $(id).addEventListener('pointerleave', (e) => { if (mouse(e)) { hover = null; ask(); } }); }
+const step = (d) => {
+  st.pick = null; hover = null; playing = false;
+  if (st.mode === 'fit') { const l = stops[st.axis], q = d > 0 ? l.find((s) => s.p > A.p + 0.06) || l[0] : l.slice().reverse().find((s) => s.p < A.p - 0.06) || l[l.length - 1]; glide('p', q.p); }
+  else { const w = way(), i = wayAt(w, A.t).st.i, q = w.st[(i + d + w.st.length) % w.st.length]; glide('t', (q.t0 + q.t1) / 2, 500); }
+};
+const keys = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
+$('tp').addEventListener('keydown', (e) => { const s = st.axis === 'x' ? -1 : 1, k = keys[e.key]; if (k) put('p', clamp(A.p + s * k * (e.shiftKey ? 1 : 0.1), ...LIM[st.axis])); else if (e.key === 'PageUp') step(s); else if (e.key === 'PageDown') step(-s); else if (e.key === 'Home' || e.key === 'End') put('p', LIM[st.axis][(e.key === 'Home') === (s < 0) ? 1 : 0]); else return; hover = null; st.pick = null; e.preventDefault(); });
+$('tz').addEventListener('keydown', (e) => { const k = keys[e.key], z = LEVELS.map((l) => l[0]); if (k) put('z', clamp(A.z + k * (e.shiftKey ? 1 : 0.1), -1.5, 28)); else if (e.key === 'PageUp') glide('z', z.slice().reverse().find((v) => v > A.z + 0.01) ?? 28); else if (e.key === 'PageDown') glide('z', z.find((v) => v < A.z - 0.01) ?? -0.8); else if (e.key === 'Home') glide('z', -1.5); else if (e.key === 'End') glide('z', 28); else return; e.preventDefault(); });
+$('tt').addEventListener('keydown', (e) => { const k = keys[e.key]; playing = false; if (k) put('t', clamp(A.t + k * (e.shiftKey ? 5 : 0.5), 0, way().len)); else if (e.key === 'PageUp') step(1); else if (e.key === 'PageDown') step(-1); else if (e.key === 'Home') glide('t', 0); else if (e.key === 'End') glide('t', way().len); else return; e.preventDefault(); });
+
+function setMode(m) {
+  if (st.mode === m) return; Object.assign(st, { mode: m, pick: null, quiz: 0, guess: null, old: false, loupe: m === 'way' }); hover = null; playing = false; A.z = 28; tw.delete('z');
+  refresh(); if (m === 'way') { A.t = 0; glide('rot', 0, 500); } else glide('rot', st.axis === 'x' ? 0 : -90, 500); glide('mo', m === 'way' ? 1 : 0, 1100); glide('lp', st.loupe ? 1 : 0, 1100, { done: () => m === 'way' && play() });
+}
+function play() { if (calm) return; const w = way(), end = cutOff(w) ? w.joints.find((j) => j.open).t : w.len; if (A.t > end - 0.1) A.t = 0; playing = true; glide('t', end, (end - A.t) * 110, { lin: true, done: () => { playing = false; } }); }
+const act = {
+  'm-fit': () => setMode('fit'), 'm-way': () => setMode('way'),
+  'ax-x': () => axis('x'), 'ax-y': () => axis('y'), map: () => { st.map = !st.map; refresh(); }, fab: () => { st.lab = false; refresh(); }, lab: () => { st.lab = true; refresh(); const j = way().joints.find((q) => q.open); if (j) glide('t', j.t, 700); },
+  loupe: () => { st.loupe = !st.loupe; refresh(); glide('lp', st.loupe ? 1 : 0, 800); },
+  'b-prev': () => step(-1), 'b-next': () => step(1), 'b-play': play, 'b-old': () => { st.old = !st.old; refresh(); $('b-old')?.focus(); },
+  'b-quiz': () => { Object.assign(st, { pick: null, quiz: 1, guess: null, old: false, map: false }); hover = null; A.z = 28; refresh(); $('b-stop').focus(); }, 'b-stop': () => { st.quiz = 0; refresh(); $('b-quiz').focus(); }
+};
+function axis(a) { if (st.axis === a) return; const g = shown.gap, t = tight[0]; st.axis = a; st.pick = null; st.guess = null; if (st.quiz === 2) st.quiz = 0; hover = null; A.p = g && g.gap < 0.5 ? (a === 'x' ? cutPoint(makeCut([[A.p, G.y0], [A.p, 200]]), g.s)[1] : G.x0 + g.s) : a === 'x' ? t.y : t.x; A.p = clamp(snap(A.p, stops[a].map((q) => q.p), 5, G.k), ...LIM[a]); refresh(); glide('rot', a === 'x' ? 0 : -90, 600); }
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.i != null) { const i = +b.dataset.i; hover = null; playing = false; if (st.mode === 'fit') { if (st.quiz) { st.quiz = 0; st.guess = null; controls(); } if (st.old) { st.old = false; controls(); } st.pick = i; glide('p', st.axis === 'x' ? tight[i].y : tight[i].x); } else { const q = way().st[i]; glide('t', (q.t0 + q.t1) / 2, 500); } } else act[b.id]?.(); });
+$('net').innerHTML = WAYS.map((w, i) => `<option value="${i}">${esc(w.name)}</option>`).join('');
+$('net').addEventListener('change', (e) => { st.net = +e.target.value; A.t = 0; playing = false; tw.delete('t'); refresh(); });
+$('plan').innerHTML = '<defs><pattern id="h5" width=".9" height=".9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V1" stroke="var(--hatch)" stroke-width=".28"/></pattern><pattern id="h6" width=".9" height=".9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V1" stroke="var(--hatch)" stroke-width=".28"/></pattern></defs><g id="world"></g><g id="over"></g>';
+
+function start(d) {
+  if (d && d.st) { Object.assign(st, d.st); Object.assign(A, d.A); refresh(); } else { refresh(); glide('p', tight[0].y, 1700); }
+  const ro = new ResizeObserver(() => layout()); ro.observe($('stage'));
+}
+window.claude?.hot?.snapshot(() => ({ st, A: { ...A, mo: st.mode === 'way' ? 1 : 0, lp: st.loupe ? 1 : 0, rot: st.mode === 'fit' && st.axis === 'y' ? -90 : 0 } }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

@@ -44,15 +44,6 @@
 .cb-active-bar.is-empty {
   justify-content: center;
 }
-.cb-active-bar.is-drag-over,
-.code-block.is-drag-over {
-  border-color: #38bdf8 !important;
-  background: rgba(56, 189, 248, 0.1) !important;
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
-}
-#tabCode.cb-dragging .cb-active-bar {
-  border-color: #38bdf8;
-}
 .cb-drop-hint {
   font-size: var(--fs-sm);
   color: var(--muted);
@@ -202,24 +193,7 @@
   cursor: pointer;
 }
 
-/* Collapsible Structure Blocks Palette Drawer */
-.cb-drawer {
-  margin-bottom: 7px;
-  padding: 8px;
-  border-radius: 8px;
-  background: #0c1322;
-  border: 1px solid var(--border-hi);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  max-height: 235px;
-  overflow-y: auto;
-}
-.cb-pal-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+/* Group Label (API Browser) */
 .cb-pal-group-lbl {
   font-family: var(--mono);
   font-size: var(--fs-2xs);
@@ -227,70 +201,6 @@
   text-transform: uppercase;
   letter-spacing: 0.45px;
   color: #93c5fd;
-}
-.cb-pal-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
-  gap: 4px;
-}
-.cb-pal-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 6px;
-  border-radius: 6px;
-  background: #141e33;
-  border: 1px solid #263244;
-  border-left: 3px solid var(--cb-accent, #38bdf8);
-  color: #e2e8f0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-align: left;
-  cursor: grab;
-  transition: background 0.12s ease, border-color 0.12s ease;
-}
-.cb-pal-item:active {
-  cursor: grabbing;
-}
-.cb-pal-item:hover:not(.is-maxed) {
-  background: #1e293b;
-  border-color: var(--cb-accent, #38bdf8);
-}
-.cb-pal-item.is-maxed {
-  opacity: 0.62;
-  cursor: default;
-}
-.cb-pal-ico {
-  font-size: var(--fs-md);
-  line-height: 1;
-  flex-shrink: 0;
-}
-.cb-pal-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cb-star {
-  color: #fbbf24;
-  font-size: var(--fs-xs);
-}
-.cb-pal-ram {
-  font-family: var(--mono);
-  font-size: var(--fs-2xs);
-  color: #94a3b8;
-  flex-shrink: 0;
-}
-.cb-pal-plus {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: #38bdf8;
-  flex-shrink: 0;
-}
-.cb-pal-item.is-maxed .cb-pal-plus {
-  color: #4ade80;
 }
 
 /* Multi-Spot Code Highlighting ("Leuchtspur") & TODO Write-Zones inside #codeOutput */
@@ -378,32 +288,8 @@ html[data-theme="light"] .cb-field select {
 html[data-theme="light"] .cb-check {
   color: #1e293b;
 }
-html[data-theme="light"] .cb-drawer {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-}
 html[data-theme="light"] .cb-pal-group-lbl {
   color: #0369a1;
-}
-html[data-theme="light"] .cb-pal-item {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-html[data-theme="light"] .cb-pal-item:hover:not(.is-maxed) {
-  background: #f0f9ff;
-}
-html[data-theme="light"] .cb-star {
-  color: #d97706;
-}
-html[data-theme="light"] .cb-pal-ram {
-  color: #475569;
-}
-html[data-theme="light"] .cb-pal-plus {
-  color: #0284c7;
-}
-html[data-theme="light"] .cb-pal-item.is-maxed .cb-pal-plus {
-  color: #15803d;
 }
 html[data-theme="light"] .code-line.is-todo {
   background: #f0f9ff;
@@ -416,25 +302,7 @@ html[data-theme="light"] #codeOutput.code-block-hovering .code-line.is-spotlit {
 /* =========================================================================
    v24 PROGRAMMING TECHNIQUE KURZINFO POPUPS & VISUAL OVERVIEW HANDBOOK
    ========================================================================= */
-.cb-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid var(--border);
-}
-.cb-drawer-hint {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  font-weight: 600;
-}
-.cb-guide-btn {
-  padding: 2px 8px;
-  font-size: var(--fs-sm);
-}
 
-.cb-pal-info-btn,
 .cb-chip-info {
   width: 17px;
   height: 17px;
@@ -459,7 +327,6 @@ html[data-theme="light"] #codeOutput.code-block-hovering .code-line.is-spotlit {
   height: 15px;
   font-size: var(--fs-2xs);
 }
-.cb-pal-info-btn:hover,
 .cb-chip-info:hover {
   background: #0284c7;
   color: #ffffff;
@@ -582,13 +449,11 @@ html[data-theme="light"] #codeOutput.code-block-hovering .code-line.is-spotlit {
 }
 
 /* White-Mode Overrides for v24 Kurzinfo Popups (WCAG AA >= 4.5:1) */
-html[data-theme="light"] .cb-pal-info-btn,
 html[data-theme="light"] .cb-chip-info {
   background: #f1f5f9;
   color: #0369a1;
   border-color: #cbd5e1;
 }
-html[data-theme="light"] .cb-pal-info-btn:hover,
 html[data-theme="light"] .cb-chip-info:hover {
   background: #0284c7;
   color: #ffffff;
@@ -1152,8 +1017,7 @@ html[data-theme="light"] .api-field-chip { color: #15803d; background: #f0fdf4; 
    v25.2 FIX: PREVENT FLEXBOX CLIPPING IN ƒx API BROWSER & + BLOCKS DRAWERS
    ========================================================================= */
 .cb-active-bar,
-.cb-editor,
-.cb-drawer {
+.cb-editor {
   flex-shrink: 0;
 }
 .api-drawer {

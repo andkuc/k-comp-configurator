@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Top-Level Workspace Shell with Strict Module Lifecycle (mount/unmount/onProjectChange/onActiveNodeChange) & Lazy Loading.
 // Below the desktop width (< 1024 px, #91, #92): workspace button, bottom nav and banner come from the descriptors' `mobile` specs.
-import { escapeHtml } from '../core/state';
+import { escapeHtml } from '../core/html';
 import { appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
 import { deviceSession } from '../services';
 import { onLocaleChange, t } from '../i18n/index';
@@ -148,10 +148,6 @@ function unmountCurrentModule(): void {
     mountedContainer = null;
     appBus.emit('history:updateButtons');
   }
-}
-
-export function registerWorkspaceModule(mod: WorkspaceModule): void {
-  loadedModules.set(mod.id, mod);
 }
 
 export function getActiveWorkspace(): WorkspaceId {

@@ -16,7 +16,8 @@ import {
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { computeDipStates, getExternalPinClaims } from '../../core/hardware';
-import { escapeHtml, getActiveOnboardDefs, state } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { getActiveOnboardDefs, state } from '../../core/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import type { BoardOnboardPeripheral, DipSwitchState } from '../../types';
 import { $ } from '../dom-utils';

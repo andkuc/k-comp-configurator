@@ -28,13 +28,6 @@ body[data-workspace="device"] .workspace-stage {
   background: var(--surface);
   border: 1px solid var(--border);
 }
-.dev-toolbar-left,
-.dev-toolbar-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
 .dev-select {
   height: 28px;
   padding: 0 8px;
@@ -837,11 +830,6 @@ html[data-theme="light"] .dev-flash-msg {
 }
 
 /* v0.4.5-b: Browser Upload BETA Badge & Compatibility Info Modal */
-.dev-flash-btn-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
 .dev-flash-btn {
   display: inline-flex;
   align-items: center;
@@ -861,12 +849,6 @@ html[data-theme="light"] .dev-flash-msg {
   color: #d8b4fe;
   border: 1px solid rgba(192, 132, 252, 0.45);
   text-transform: uppercase;
-}
-.dev-info-icon-btn {
-  padding-left: 7px;
-  padding-right: 7px;
-  min-width: 28px;
-  font-weight: 600;
 }
 .dev-cap-info-btn {
   margin-left: auto;

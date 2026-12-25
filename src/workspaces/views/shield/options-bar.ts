@@ -11,7 +11,7 @@ import {
   unitToUm,
   type KneeMode
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';

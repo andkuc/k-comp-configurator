@@ -113,10 +113,6 @@ export function attachHostConsoleHwId(
   }
 }
 
-export function capFirst(str: string): string {
-  return str ? str[0].toUpperCase() + str.slice(1) : '';
-}
-
 export function trimTrailingEmpty(arr: SketchLine[]): SketchLine[] {
   while (arr.length && arr[arr.length - 1].text === '') arr.pop();
   return arr;

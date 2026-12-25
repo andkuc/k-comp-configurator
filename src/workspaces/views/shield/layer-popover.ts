@@ -3,7 +3,7 @@
 // Layer & Overlay Visibility Popover Manager (F.Cu, B.Cu, F.SilkS, B.SilkS, Edge.Cuts + Visual Overlays)
 import type { CopperLayerId, ShieldLayerId, ShieldSilkscreenOptions } from '../../../types';
 import { resolveSilkscreenOptions, type ShieldLayerPresetId } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';

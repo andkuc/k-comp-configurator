@@ -33,10 +33,6 @@ export function isOptionalPin(pinSpec: ComponentPinSpec | null | undefined): boo
   return Boolean(pinSpec && (pinSpec.tier === 'optional' || pinSpec.tier === 'config' || pinSpec.tier === 'unused'));
 }
 
-export function isConfigPin(pinSpec: ComponentPinSpec | null | undefined): boolean {
-  return Boolean(pinSpec && pinSpec.tier === 'config');
-}
-
 export function isRequiredPin(pinSpec: ComponentPinSpec | null | undefined): boolean {
   return Boolean(pinSpec && !isOptionalPin(pinSpec));
 }

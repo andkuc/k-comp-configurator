@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Zero-Dependency Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free, LOC & Rule-Based Ratchet Verification Script
+// Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free, LOC, Complexity & Rule-Based Ratchet Verification Script
+// (no dependencies but `typescript`, which complexity-rules.mjs parses with)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { evaluateRatchets } from './boundary-rules.mjs';
+import { COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
 
 const ROOT = process.cwd();
 const SRC_DIR = resolve(ROOT, 'src');
@@ -92,10 +94,11 @@ function stripComments(code) {
 
 const tsconfig = JSON.parse(readFileSync(resolve(ROOT, 'tsconfig.json'), 'utf-8'));
 const compilerOpts = tsconfig.compilerOptions || {};
-const globalStrictEnabled =
-  compilerOpts.strict === true &&
-  compilerOpts.noImplicitAny !== false &&
-  compilerOpts.strictNullChecks !== false;
+// Compiler checks that stay on for the whole repository: fix a finding, do not switch its check off (#150).
+const missingTsChecks = [
+  'strict', 'noImplicitAny', 'strictNullChecks', 'useUnknownInCatchVariables', 'noUnusedLocals',
+  'noUnusedParameters', 'noImplicitReturns', 'noFallthroughCasesInSwitch', 'noImplicitOverride'
+].filter((option) => compilerOpts[option] !== true);
 
 const files = walkTsFiles(SRC_DIR);
 const errors = [];
@@ -103,10 +106,11 @@ const softWarnings = [];
 const tightenHints = [];
 const graph = new Map();
 const ratchetRecords = [];
+const measuredFunctions = [];
 const seenRuntimeFiles = new Set();
 
-if (!globalStrictEnabled) {
-  errors.push('[STRICT-TS] tsconfig.json must keep strict: true, noImplicitAny: true, strictNullChecks: true');
+if (missingTsChecks.length > 0) {
+  errors.push(`[STRICT-TS] tsconfig.json must set ${missingTsChecks.join(', ')} to true`);
 }
 
 for (const file of files) {
@@ -217,6 +221,7 @@ for (const file of files) {
   if (layer !== 'test') {
     graph.set(rel, targets);
     ratchetRecords.push({ rel, layer, code: stripComments(code), targets });
+    if (layer !== 'i18n') measuredFunctions.push(...measureFunctions(rel, code));
   }
 }
 
@@ -225,7 +230,12 @@ const ratchets = evaluateRatchets(ratchetRecords);
 errors.push(...ratchets.errors);
 tightenHints.push(...ratchets.hints);
 
-// 8. Acyclic Module Graph (DAG) check across non-test runtime modules
+// 8. Branches per function: [COMPLEXITY] (limit and baseline in scripts/complexity-rules.mjs)
+const complexity = evaluateComplexity(measuredFunctions);
+errors.push(...complexity.errors);
+tightenHints.push(...complexity.hints);
+
+// 9. Acyclic Module Graph (DAG) check across non-test runtime modules
 const stateMap = new Map(); // 0=unvisited, 1=visiting, 2=done
 const stack = [];
 function dfs(node) {
@@ -258,7 +268,7 @@ if (errors.length > 0) {
 
 const strictCount = seenRuntimeFiles.size - LEGACY_NON_STRICT_FILES.size;
 console.log(
-  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK, core/state importers ${ratchets.stateImporterCount}).`
+  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK, core/state importers ${ratchets.stateImporterCount}, functions over ${COMPLEXITY_LIMIT} branches ${complexity.overLimit}).`
 );
 if (softWarnings.length > 0) {
   console.log(`Soft LOC advisories (${softWarnings.length} file(s) in ${SOFT_LOC_LIMIT + 1}-${HARD_LOC_LIMIT} lines):`);

@@ -37,48 +37,6 @@ const LED_VF_TABLE: Readonly<Record<string, number>> = {
   white: 3.1
 };
 
-const FOOTPRINT_TO_PART_DEF: Readonly<Record<string, string>> = {
-  'R_Axial_RM10.16': 'resistor',
-  R_SMD_0805: 'resistor',
-  'C_Disc_RM2.54': 'capacitor-ceramic',
-  C_SMD_0805: 'capacitor-ceramic',
-  'C_Elec_D5_RM2.0': 'capacitor-electrolytic',
-  'L_Axial_RM10.16': 'inductor',
-  'L_Radial_D6_RM2.54': 'inductor',
-  'Pot_Trimmer_RM2.54': 'potentiometer',
-  LED_D5mm: 'led',
-  LED_D3mm: 'led',
-  LED_SMD_0805: 'led',
-  LED_RGB_5mm_4P: 'rgb-led',
-  Diode_DO41: 'diode',
-  Transistor_TO92: 'npn',
-  MOSFET_TO220_Vert: 'nmos',
-  SW_Tactile_6x6mm: 'button',
-  'SW_Slide_SPDT_RM2.54': 'switch',
-  'SW_Toggle_SPDT_RM4.7': 'switch',
-  Buzzer_12mm: 'buzzer',
-  Relay_SPDT_SRD05V: 'relay',
-  Relay_SPDT_HK4100F: 'relay',
-  Relay_DPDT_Finder4052: 'relay',
-  TO220_Regulator_Vert: 'lm78xx',
-  TestPoint_1mm: 'testpoint'
-};
-
-export function inferPartDefIdFromFootprint(footprintId: string): string {
-  if (FOOTPRINT_TO_PART_DEF[footprintId]) return FOOTPRINT_TO_PART_DEF[footprintId];
-  if (/^(?:PinHeader|PinSocket)_1x\d+/.test(footprintId)) return 'pin-header';
-  if (/^Terminal_5\.08mm_\d+P$/.test(footprintId)) return 'terminal';
-  if (/^DIP_\d+_W7\.62mm$/.test(footprintId)) return 'dip-ic';
-  return footprintId;
-}
-
-export function listDiscretePartDefs(customParts?: ReadonlyArray<DiscretePartDef>): ReadonlyArray<DiscretePartDef> {
-  if (!customParts || customParts.length === 0) return CORE_DISCRETE_PARTS;
-  const byId = new Map<string, DiscretePartDef>(CORE_DISCRETE_PARTS.map((p) => [p.id, p]));
-  for (const cp of customParts) byId.set(cp.id, cp);
-  return Array.from(byId.values());
-}
-
 export function getDiscretePartDef(
   partDefId: string,
   customParts?: ReadonlyArray<DiscretePartDef>

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Mounted Global Side-Drawer Console for the Optional AI Assistant (Read-Only Advisory Mode)
-import { escapeHtml } from '../../core/state';
+import { escapeHtml } from '../../core/html';
 import { appBus, settingsStore } from '../../store';
 import { t } from '../../i18n/index';
 import { aiStore } from './ai-store';

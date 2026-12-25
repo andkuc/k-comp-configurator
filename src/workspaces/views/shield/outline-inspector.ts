@@ -10,7 +10,7 @@ import {
   mmToUm,
   resolveEffectiveOutline
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { formatKeepOutLabel } from './canvas-renderer';
 import { readNumberField } from './number-field';

@@ -59,19 +59,6 @@
   color: #991b1b;
   border-color: #fca5a5;
 }
-.bp-cap.is-strap {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-  border-color: rgba(245, 158, 11, 0.4);
-}
-:root[data-theme="light"] .bp-cap.is-strap {
-  background: #fef3c7;
-  color: #92400e;
-  border-color: #f59e0b;
-}
-.cat-item.is-unsupported {
-  opacity: 0.52;
-}
 @media (max-width: 1023px) {
   /* #84: compact up to 400 px (60 px), then growing with the viewport to 118 px at 632 px; .brand beats the global
      .board-select sizing in 08-workspace-shell.css */

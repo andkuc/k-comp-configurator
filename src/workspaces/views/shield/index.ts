@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Loaded 4-Phase 2-Layer Plug-In Shield PCB Layout Workspace Module
-import { escapeHtml, isLightTheme } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
+import { isLightTheme } from '../../../core/state';
 import { settingsStore } from '../../../store';
 import { appBus, type DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
@@ -17,7 +18,7 @@ import {
 import { createShieldCliHost } from './cli-host';
 import { createCliKeyboard } from './cli-keyboard';
 import { createShieldCommandBarController } from './command-bar';
-import { runShieldExportAction, type ShieldExportAction } from './export-panel';
+import { runShieldExportAction } from './export-panel';
 import { bindShieldGridDialogEvents, renderShieldGridDialogHtml } from './grid-dialog';
 import { createShieldInteractionController } from './interaction';
 import { bindShieldLayerPopoverEvents, renderShieldLayerPopoverHtml } from './layer-popover';

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Multi-Board Printable Hardware Lab Sheet (BOM, Jumper Counts, Board Config & STOPP-Punkt Sign-Off)
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
-import { state, escapeHtml, getCleanProjectName, formatRamAmount, getActiveOnboardDefs } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { state, getCleanProjectName, formatRamAmount, getActiveOnboardDefs } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import {

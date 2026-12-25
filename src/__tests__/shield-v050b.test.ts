@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Phase v0.5.0-b Verification: Circuit Patterns, E24 Physics, Breadboard Graduation, Logical Signals -> Rules/Codegen/@KTEST
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { buildSketchString } from '../core/codegen';

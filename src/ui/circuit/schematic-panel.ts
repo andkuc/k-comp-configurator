@@ -8,7 +8,8 @@ import {
   solveShieldDcOperatingPoint,
   type DcSimulationReport
 } from '../../core/shield';
-import { escapeHtml, isLightTheme, state } from '../../core/state';
+import { escapeHtml } from '../../core/html';
+import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import type { BoardProfile, CircuitDocument } from '../../types';
 

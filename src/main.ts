@@ -4,7 +4,8 @@
 import './styles/style.css';
 import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCarrierEnabled } from './boards';
-import { state, fetchSvgAssetText, getActiveOnboardDefs } from './core/state';
+import { state, getActiveOnboardDefs } from './core/state';
+import { fetchSvgAssetText } from './core/svg-asset';
 import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
 import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
@@ -36,7 +37,7 @@ import {
 } from './ui/modals';
 import {
   captureSnapshot, pushUndoState, performUndo,
-  tryLoadFromUrlHash, loadPreset, scheduleAutoSave, tryLoadFromAutoSave, resetToNewDesign
+  tryLoadFromUrlHash, loadPreset, scheduleAutoSave, tryLoadFromAutoSave
 } from './core/persistence';
 import { updateHistoryButtons } from './ui/history';
 import { announceStartupProject, bindShareLabels, populatePresets } from './ui/project-actions';

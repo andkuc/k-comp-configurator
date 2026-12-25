@@ -5,14 +5,13 @@ import {
   deriveStandoffFasteners,
   getFootprintDef,
   getMetricHardwareSpec,
-  inferThreadFromDrillMm,
   JUMPER_PITCH_PRESETS_MM,
   METRIC_THREAD_SIZES,
   normalizeStandoffParams,
   parseJumperPitchMm,
   STANDOFF_LENGTH_PRESETS_MM
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/state';
+import { escapeHtml } from '../../../core/html';
 import type {
   MetricThreadSize,
   MountingSide,

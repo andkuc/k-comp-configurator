@@ -19,7 +19,6 @@ import {
   cmdNormalizeViasToRules,
   cmdPlacePart,
   cmdResizeNetTraces,
-  cmdUpsertCopperZone,
   computeShieldConnectivity,
   computeShieldCopperPours,
   createDefaultGndZone,

@@ -14,7 +14,6 @@ import {
   decodeApiArtifactToFirmwareArtifact,
   decodeBase64ToBytes,
   deviceSession,
-  getCompilerProvider,
   normalizeCompilerServerUrl,
   normalizeDiagnosticPath,
   parseCompilerDiagnostics,
