@@ -71,7 +71,12 @@ describe('supply inputs of a board', () => {
   it('the jack needs the voltage of the regulator plus the drop of D2, VIN only that of the regulator', () => {
     expect(minInputVoltage(findPowerInput(KCOMP, 'DCJ_PLUS')!)).toBe(7.8);
     for (const pin of ['EXT_VIN', 'PWR_VIN']) expect(minInputVoltage(findPowerInput(KCOMP, pin)!)).toBe(7);
-    for (const pin of ['PWR_5V', 'PWR_GND1', 'DCJ_MINUS', 'D8']) expect(findPowerInput(KCOMP, pin), pin).toBeUndefined();
+    for (const pin of ['PWR_GND1', 'DCJ_MINUS', 'D8']) expect(findPowerInput(KCOMP, pin), pin).toBeUndefined();
+  });
+
+  it('a 5 V pin is an input too; its own lowest voltage counts more than the calculated one', () => {
+    expect(minInputVoltage(findPowerInput(KCOMP, 'PWR_5V')!)).toBe(4.5);
+    expect(minInputVoltage(findPowerInput(ESP32, '5V_L')!)).toBe(3.75);
   });
 
   it('an input without parts in between needs the voltage of the rail it feeds', () => {
@@ -89,7 +94,11 @@ describe('supply inputs of a board', () => {
     expect(errorsOf([{ ...jack, minusPin: 'toString' }])).toContain('unknown pin "toString"');
     expect(errorsOf([{ ...jack, connector: 'usb' }])).toContain('powerInputs[0].connector');
     expect(errorsOf([{ ...jack, feeds: '12V' }])).toContain('"12V"');
-    for (const stage of [null, { kind: 'diode', ref: 'D2' }, { kind: 'diode', ref: '', dropV: 1 }, { kind: 'constructor', ref: 'X' }]) {
+    expect(errorsOf([{ ...jack, plug: { outerMm: 5.5, innerMm: 2.1, plus: 'left' } }])).toContain('powerInputs[0].plug');
+    for (const key of ['minV', 'maxV', 'moduleMaxV']) expect(errorsOf([{ ...jack, [key]: 0 }])).toContain(`powerInputs[0].${key}`);
+    expect(errorsOf([{ ...jack, limitedBy: '' }])).toContain('powerInputs[0].limitedBy');
+    const regulator = { kind: 'linear-regulator', ref: 'IC4', outV: 5, dropoutV: 2 };
+    for (const stage of [null, { ...regulator, quiescentMa: -1 }, { ...regulator, rthKPerW: '65' }, { kind: 'diode', ref: 'D2' }, { kind: 'diode', ref: '', dropV: 1 }, { kind: 'constructor', ref: 'X' }]) {
       expect(errorsOf([{ ...jack, stages: [stage] }]), JSON.stringify(stage)).toContain('stages[0]: invalid stage');
     }
   });
@@ -107,6 +116,7 @@ describe('where the wire of a circuit part ends', () => {
 
   it('keeps the pin the user chose, also when that is the only one', () => {
     expect(pick('NET_GND', ['PWR_GND2'], ['NET_DC_IN', 'NET_GND'])).toBe('PWR_GND2');
+    expect(pick('NET_GND', ['PWR_GND2', 'PWR_GND1'], ['NET_5V', 'NET_GND']), 'a 5 V pin also feeds modules').toBe('PWR_GND2');
     expect(pick('NET_GND', ['DCJ_MINUS'], ['NET_D8', 'NET_GND'])).toBe('DCJ_MINUS');
     expect(pick('NET_VIN', ['PWR_VIN', 'EXT_VIN'], ['NET_VIN'])).toBe('PWR_VIN');
   });

@@ -3,6 +3,7 @@
 // Pure DOM-Free Single-Graph Auto-Schematic Generator (0% Sync-Drift, Inkscape-Safe SVG, Live DC Multimeter Overlays)
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../../types';
 import { isSupplyNetId } from '../board-nets';
+import { isSourcePart, readSupplySource } from '../power';
 import type { DcSimulationReport } from './dc-solver';
 import { getFootprintDef } from './footprints';
 
@@ -74,6 +75,21 @@ function netColor(netId: string, pal: SchematicPalette): string {
   return pal.signal;
 }
 
+/** Battery: long line plus, short line minus, one pair for a single cell, two for a pack. Adapter: circle with plus and minus. */
+function drawSourceSvg(part: PlacedShieldPart, cx: number, cy: number, pal: SchematicPalette): string {
+  const line = (x1: number, y1: number, x2: number, y2: number, w: number): string =>
+    `<line x1="${cx + x1}" y1="${cy + y1}" x2="${cx + x2}" y2="${cy + y2}" stroke="${pal.ink}" stroke-width="${w}"/>`;
+  const source = readSupplySource({ partDefId: part.partDefId ?? '', params: part.electricalParams ?? {} })?.source;
+  if (source?.kind !== 'battery') {
+    return `<circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="${pal.ink}" stroke-width="1.6"/>
+      ${line(-8, 0, -3, 0, 1.6)}${line(-5.5, -2.5, -5.5, 2.5, 1.6)}${line(3, 0, 8, 0, 1.6)}`;
+  }
+  const pairs = source.cell.size === '9V' ? 2 : Math.min(2, source.cells);
+  const left = 2 - pairs * 5;
+  const plates = Array.from({ length: pairs }, (_, i) => line(left + i * 10, -10, left + i * 10, 10, 1.6) + line(left + i * 10 + 5, -5, left + i * 10 + 5, 5, 3));
+  return `${line(-18, 0, left, 0, 1.5)}${plates.join('')}${line(left + pairs * 10 - 5, 0, 18, 0, 1.5)}`;
+}
+
 function drawSymbolSvg(
   part: PlacedShieldPart,
   cx: number,
@@ -83,6 +99,7 @@ function drawSymbolSvg(
 ): string {
   const fp = getFootprintDef(part.footprintId);
   const kind = fp?.electrical.modelKind || 'connector';
+  if (isSourcePart(part)) return drawSourceSvg(part, cx, cy, pal);
   const stroke = isActive && kind === 'led' ? pal.ledLit : pal.ink;
 
   if (kind === 'resistor') {

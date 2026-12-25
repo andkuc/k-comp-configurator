@@ -3,5 +3,7 @@
 // Public Barrel for Lazy-Loaded Discrete Circuit Domain Core (100% DOM-Free)
 export * from './resistor-color';
 export * from './parts-registry';
+export * from './power-parts';
 export * from './circuit-ops';
+export * from './supply-ops';
 export * from './shield-sync';

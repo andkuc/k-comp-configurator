@@ -54,7 +54,7 @@ describe('Settings modal shell & section navigation (#65)', () => {
 
     // Every section keeps its existing content (moved unchanged)
     expect(panel('level').querySelectorAll('[data-settings-preset]').length).toBe(3);
-    expect(panel('level').querySelectorAll('[data-settings-feature]').length).toBe(12);
+    expect(panel('level').querySelectorAll('[data-settings-feature]').length).toBe(13);
     expect(panel('display').querySelectorAll('[data-scale-row]').length).toBe(2);
     expect(panel('compile').querySelector('#settingsCompilerAddForm')).not.toBeNull();
     expect(panel('project').querySelector('#settingsAutoSaveSwitch')).not.toBeNull();

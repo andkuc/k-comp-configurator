@@ -42,9 +42,10 @@
       "plusPin": "DCJ_PLUS",
       "minusPin": "DCJ_MINUS",
       "connector": "barrel-jack",
+      "plug": { "outerMm": 5.5, "innerMm": 2.1, "plus": "center" },
       "stages": [
         { "kind": "diode", "ref": "D2", "dropV": 0.8 },
-        { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2 },
+        { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2, "quiescentMa": 5, "rthKPerW": 65 },
         { "kind": "selector", "ref": "S4", "position": "EXT" }
       ],
       "feeds": "5V"
@@ -55,10 +56,21 @@
       "minusPin": "EXT_GND",
       "connector": "pin-header",
       "stages": [
-        { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2 },
+        { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2, "quiescentMa": 5, "rthKPerW": 65 },
         { "kind": "selector", "ref": "S4", "position": "EXT" }
       ],
       "feeds": "5V"
+    },
+    {
+      "id": "5V_PIN",
+      "plusPin": "PWR_5V",
+      "minusPin": "PWR_GND1",
+      "connector": "pin-header",
+      "stages": [],
+      "feeds": "5V",
+      "minV": 4.5,
+      "maxV": 6,
+      "limitedBy": "ATmega328P"
     }
   ],
   "capabilities": {

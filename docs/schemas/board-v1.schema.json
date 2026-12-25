@@ -810,8 +810,23 @@
         "plusPin": { "type": "string", "minLength": 1 },
         "minusPin": { "type": "string", "minLength": 1 },
         "connector": { "enum": ["barrel-jack", "pin-header"] },
+        "plug": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outerMm", "innerMm", "plus"],
+          "description": "Plug that fits a DC jack.",
+          "properties": {
+            "outerMm": { "type": "number", "exclusiveMinimum": 0 },
+            "innerMm": { "type": "number", "exclusiveMinimum": 0 },
+            "plus": { "enum": ["center", "outer"] }
+          }
+        },
         "stages": { "type": "array", "items": { "$ref": "#/$defs/powerStage" } },
-        "feeds": { "type": "string", "minLength": 1, "description": "Capability of the rail behind the last stage, e.g. 5V." }
+        "feeds": { "type": "string", "minLength": 1, "description": "Capability of the rail behind the last stage, e.g. 5V." },
+        "minV": { "type": "number", "exclusiveMinimum": 0, "description": "Lowest voltage at which the board works as specified. Without it the stages and the rail decide." },
+        "maxV": { "type": "number", "exclusiveMinimum": 0, "description": "The voltage at the pin must stay below this value." },
+        "moduleMaxV": { "type": "number", "exclusiveMinimum": 0, "description": "The same limit as soon as a module hangs on this pin." },
+        "limitedBy": { "type": "string", "minLength": 1, "description": "Part that sets maxV, as printed on it." }
       }
     },
     "powerStage": {
@@ -835,7 +850,9 @@
             "kind": { "const": "linear-regulator" },
             "ref": { "type": "string", "minLength": 1 },
             "outV": { "type": "number", "exclusiveMinimum": 0 },
-            "dropoutV": { "type": "number", "exclusiveMinimum": 0 }
+            "dropoutV": { "type": "number", "exclusiveMinimum": 0 },
+            "quiescentMa": { "type": "number", "exclusiveMinimum": 0, "description": "Current the regulator needs for itself." },
+            "rthKPerW": { "type": "number", "exclusiveMinimum": 0, "description": "Temperature rise per watt without a heat sink." }
           }
         },
         {

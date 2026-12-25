@@ -11,7 +11,7 @@ import type {
 export const CIRCUIT_SCHEMA_ID = 'kcomp-circuit/1' as const;
 export const PART_SCHEMA_ID = 'kcomp-part/1' as const;
 
-export type DiscretePartCategory = 'passive' | 'semiconductor' | 'electromech' | 'connector' | 'ic';
+export type DiscretePartCategory = 'passive' | 'semiconductor' | 'electromech' | 'connector' | 'ic' | 'power';
 
 export type DiscreteGraphicKind =
   | 'resistor-axial'
@@ -34,7 +34,9 @@ export type DiscreteGraphicKind =
   | 'pin-header'
   | 'terminal'
   | 'testpoint'
-  | 'generic-ic';
+  | 'generic-ic'
+  | 'battery'
+  | 'dc-adapter';
 
 export interface DiscretePartPinDef {
   readonly id: string;
@@ -45,11 +47,14 @@ export interface DiscretePartPinDef {
 export interface DiscretePartParamOption {
   readonly value: string;
   readonly label: string;
+  /** Translation of `label`; parts of a project bring only their own text. */
+  readonly labelKey?: string;
 }
 
 export interface DiscretePartParamSpec {
   readonly key: string;
   readonly label: string;
+  readonly labelKey?: string;
   readonly kind: 'ohm' | 'number' | 'select' | 'boolean';
   readonly unit?: string;
   readonly min?: number;
@@ -57,6 +62,12 @@ export interface DiscretePartParamSpec {
   readonly step?: number;
   readonly options?: ReadonlyArray<DiscretePartParamOption>;
   readonly defaultValue: number | string | boolean;
+  /** 0 means "calculated by the app": the field is shown empty, and emptying it goes back to that. */
+  readonly zeroIsAuto?: boolean;
+  /** The field is offered from this level on. A value that differs from the default is always shown. */
+  readonly minLevel?: 'intermediate' | 'professional';
+  /** The field has no meaning while another parameter has this value. */
+  readonly hiddenWhen?: { readonly key: string; readonly equals: string };
 }
 
 /**
@@ -67,11 +78,14 @@ export interface DiscretePartDef {
   readonly schema: typeof PART_SCHEMA_ID;
   readonly id: string;
   readonly name: string;
+  readonly nameKey?: string;
   readonly category: DiscretePartCategory;
   readonly refPrefix: string;
   readonly modelKind: ElectricalModelKind;
   readonly graphicKind: DiscreteGraphicKind;
   readonly polarized?: boolean;
+  /** Lies beside the board: it has no footprint and is left out when the circuit goes to the Shield. */
+  readonly offBoard?: boolean;
   readonly pins: ReadonlyArray<DiscretePartPinDef>;
   readonly paramsSchema: ReadonlyArray<DiscretePartParamSpec>;
   readonly defaultParams: Readonly<Record<string, number | string | boolean>>;

@@ -16,6 +16,7 @@ import { selectOnly } from '../workbench/canvas-selection';
 import { bindCanvasInfo } from '../workbench/info-tip';
 import { clientToSvg } from '../workbench/shared';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
+import { partName } from './part-names';
 import {
   CIRCUIT_PART_H,
   CIRCUIT_PART_W,
@@ -231,13 +232,13 @@ export function renderCircuitWorkbenchLayer(
     bindCanvasInfo(g, (touch) => {
       const value = part.valueLabel ? `<span class="badge">${escapeHtml(part.valueLabel)}</span>` : '';
       const hint = t(touch ? 'touch.cardHint' : 'circuit.tipCardHint');
-      return { html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(def.name)}</strong> ${value}<br><span class="tip-muted">${escapeHtml(hint)}</span>` };
+      return { html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(partName(def))}</strong> ${value}<br><span class="tip-muted">${escapeHtml(hint)}</span>` };
     }, {
       key: `part:${part.id}`,
       solid: true,
       ...selection,
       actions: () => ({
-        title: `${part.refDes} · ${def.name}`,
+        title: `${part.refDes} · ${partName(def)}`,
         actions: [
           { icon: '↻', label: t('action.rotate'), run: () => cb.onRotatePart(part.id) },
           { icon: '⚙', label: t('action.properties'), run: cb.onShowProperties },

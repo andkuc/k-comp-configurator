@@ -70,7 +70,7 @@ function handleSwitchBoard(boardId: string, opts?: BoardSwitchOptions): Promise<
 }
 
 function renderWorkspaceViews(derived: DerivedWorkspace): void {
-  const { dipStates, warnings, sram, usbCurrent } = derived;
+  const { dipStates, warnings, sram, usbCurrent, supplies } = derived;
 
   syncCarrierVisuals();
   syncCarrierToggleUI();
@@ -80,7 +80,7 @@ function renderWorkspaceViews(derived: DerivedWorkspace): void {
   renderDipStrip(dipStates);
   renderCatalogList();
   renderSram(sram);
-  renderCurrent(usbCurrent);
+  renderCurrent(usbCurrent, supplies);
   renderWarnings(warnings);
   renderActiveComponentsInspector(dipStates);
   syncHardwareCircuitUi(derived);

@@ -29,6 +29,8 @@ export interface FeatureSettings {
   i2cAddressSwitch: boolean;
   advancedWireTools: boolean;
   discreteCircuits: boolean;
+  /** Batteries and power adapters; independent of `discreteCircuits`. */
+  powerSources: boolean;
   /** Code & Reference */
   codeBlocks: boolean;
   apiBrowser: boolean;
@@ -46,7 +48,7 @@ export type FeatureKey = keyof FeatureSettings;
 export interface UserSettingsState {
   /** Derived label: `basePreset` while the features match it, otherwise `'custom'`. */
   preset: SkillLevelPreset;
-  /** The experience level the user chose; every behaviour beyond the 12 feature flags follows it (#64). */
+  /** The experience level the user chose; every behaviour beyond the 13 feature flags follows it (#64). */
   basePreset: NamedSkillPreset;
   features: FeatureSettings;
   /** Local-only UI typography scale multiplier (0.86–1.30 in 0.02 steps). */
@@ -76,6 +78,7 @@ export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSe
     i2cAddressSwitch: false,
     advancedWireTools: false,
     discreteCircuits: false,
+    powerSources: false,
     codeBlocks: true,
     apiBrowser: true,
     codeProfiles: false,
@@ -90,6 +93,7 @@ export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSe
     i2cAddressSwitch: true,
     advancedWireTools: true,
     discreteCircuits: false,
+    powerSources: true,
     codeBlocks: true,
     apiBrowser: true,
     codeProfiles: false,
@@ -104,6 +108,7 @@ export const SKILL_PRESETS: Readonly<Record<NamedSkillPreset, Readonly<FeatureSe
     i2cAddressSwitch: true,
     advancedWireTools: true,
     discreteCircuits: true,
+    powerSources: true,
     codeBlocks: true,
     apiBrowser: true,
     codeProfiles: true,
@@ -120,6 +125,7 @@ export const FEATURE_KEYS: ReadonlyArray<FeatureKey> = [
   'i2cAddressSwitch',
   'advancedWireTools',
   'discreteCircuits',
+  'powerSources',
   'codeBlocks',
   'apiBrowser',
   'codeProfiles',

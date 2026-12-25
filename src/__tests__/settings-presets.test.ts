@@ -175,13 +175,13 @@ describe('Base Preset + Overrides: one extra switch never changes the experience
     expect(settingsStore.get().basePreset).toBe('beginner');
 
     // Toggling until the flags equal another preset still keeps the chosen base level
-    for (const k of ['optionalPins', 'advancedWireTools', 'shieldWorkspace'] as const) settingsStore.setFeature(k, true, false);
+    for (const k of ['optionalPins', 'advancedWireTools', 'powerSources', 'shieldWorkspace'] as const) settingsStore.setFeature(k, true, false);
     expect(settingsStore.get().features).toEqual(SKILL_PRESETS.intermediate);
     expect(settingsStore.getPreset()).toBe('custom');
     expect(settingsStore.getBasePreset()).toBe('beginner');
 
     // Undoing every override brings the label back without a preset click
-    for (const k of ['i2cAddressSwitch', 'optionalPins', 'advancedWireTools', 'shieldWorkspace'] as const) settingsStore.setFeature(k, false, false);
+    for (const k of ['i2cAddressSwitch', 'optionalPins', 'advancedWireTools', 'powerSources', 'shieldWorkspace'] as const) settingsStore.setFeature(k, false, false);
     expect(settingsStore.getPreset()).toBe('beginner');
 
     settingsStore.setFeature('plotterFft', true, false);
@@ -229,9 +229,13 @@ describe('Base Preset + Overrides: one extra switch never changes the experience
     expect(load({ preset: 'custom', features: { ...SKILL_PRESETS.beginner, i2cAddressSwitch: true } }))
       .toEqual({ preset: 'custom', base: 'beginner', overrides: ['i2cAddressSwitch'] });
 
-    // Ties go to the higher level: Beginner + 2 of the 4 Beginner/Intermediate flags is 2 away from both
-    const between = { ...SKILL_PRESETS.beginner, optionalPins: true, i2cAddressSwitch: true };
+    // Beginner + 3 of the 5 flags that Intermediate adds is nearer to Intermediate
+    const between = { ...SKILL_PRESETS.beginner, optionalPins: true, i2cAddressSwitch: true, powerSources: true };
     expect(load({ preset: 'custom', features: between })).toEqual({ preset: 'custom', base: 'intermediate', overrides: ['advancedWireTools', 'shieldWorkspace'] });
+
+    // Ties go to the higher level: 2 flags of Intermediate and 3 of Professional are 5 away from Beginner and from Professional
+    const tie = { ...SKILL_PRESETS.beginner, optionalPins: true, i2cAddressSwitch: true, powerRailSwitch: true, discreteCircuits: true, codeProfiles: true };
+    expect(load({ preset: 'custom', features: tie }).base).toBe('professional');
 
     // Stored basePreset wins over the label
     expect(load({ preset: 'custom', basePreset: 'intermediate', features: { ...SKILL_PRESETS.intermediate, plotterFft: true } }))

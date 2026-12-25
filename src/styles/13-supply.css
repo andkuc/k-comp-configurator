@@ -1,0 +1,107 @@
+/* SPDX-FileCopyrightText: 2025-2026 Andreas Kucher */
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* =========================================================================
+   SUPPLY — batteries and adapters in the parts list, supply card (#155)
+   ========================================================================= */
+.circuit-pal-more {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.circuit-pal-more summary {
+  padding: 4px 2px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.circuit-pal-more .circuit-chip-strip {
+  padding: 4px 0;
+}
+
+.supply-card {
+  --supply-light: var(--muted);
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--supply-light);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--ink-bright);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.supply-card.is-ok { --supply-light: #22c55e; }
+.supply-card.is-warn { --supply-light: #f59e0b; }
+.supply-card.is-bad { --supply-light: #ef4444; }
+.supply-card p { margin: 6px 0 0; }
+.supply-card summary { cursor: pointer; }
+.supply-light {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--supply-light);
+}
+.supply-table {
+  width: 100%;
+  margin-top: 7px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.supply-table th,
+.supply-table td {
+  padding: 3px 4px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.supply-table thead td,
+.supply-table thead th {
+  border-top: 0;
+  color: var(--muted);
+}
+.supply-table tbody th {
+  text-align: left;
+  font-weight: 600;
+  white-space: normal;
+}
+.supply-table .is-low {
+  color: #fca5a5;
+  font-weight: 700;
+}
+html[data-theme="light"] .supply-table .is-low {
+  color: #b91c1c;
+}
+.supply-bar {
+  height: 8px;
+  margin-top: 8px;
+  border: 1px solid var(--border-hi);
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.supply-bar span {
+  display: block;
+  height: 100%;
+  background: var(--supply-light);
+}
+.supply-steps,
+.supply-findings {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.supply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+/* #87: touch sizes for the parts list and the card (rules: see the block at the end of 01) */
+@media (pointer: coarse) {
+  .circuit-pal-more summary,
+  .circuit-pal-more .circuit-chip,
+  .supply-card summary {
+    min-height: var(--tap-min);
+  }
+}

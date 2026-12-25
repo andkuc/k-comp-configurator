@@ -3,6 +3,7 @@
 // Pure DOM-Free DC Operating-Point & Logic Solver for Virtual Multimeter (Seam 1 Stage 1, < 250 LOC)
 import type { BoardProfile, ShieldDocument } from '../../types';
 import { resolveBoardNet } from '../board-nets';
+import { sourceNetVoltages } from '../power';
 import { getFootprintDef } from './footprints';
 
 export interface DcStimulus {
@@ -75,10 +76,8 @@ export function solveShieldDcOperatingPoint(
   const pinOutputs = stimulus.pinOutputs ?? {};
   const extVolts = stimulus.externalVoltages ?? {};
 
-  const fixedVoltages = new Map<string, number>();
-  fixedVoltages.set('NET_GND', 0);
-  fixedVoltages.set('NET_5V', 5.0);
-  fixedVoltages.set('NET_3V3', 3.3);
+  // The rails of the board come last: a source on a rail does not change the voltage the rail is meant to have.
+  const fixedVoltages = new Map<string, number>([...sourceNetVoltages(doc.parts), ['NET_GND', 0], ['NET_5V', 5.0], ['NET_3V3', 3.3]]);
 
   const controls: DcInteractiveControl[] = [];
   const controlledNetIds = new Set<string>();

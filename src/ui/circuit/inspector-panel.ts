@@ -13,16 +13,21 @@ import {
 import { escapeHtml } from '../../core/html';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { settingsStore } from '../../store/settings';
 import type {
   BoardProfile,
   CircuitDocument,
   CircuitPartInstance,
-  DiscretePartDef
+  DiscretePartDef,
+  DiscretePartParamSpec,
+  SupplyStatus
 } from '../../types';
 import { isMobileShell } from '../layout/viewport';
+import { fieldLabel, partName } from './part-names';
 import { renderPartThumbSvg } from './part-svg';
+import { bindSupplyCardEvents, renderSupplyCardHtml, type SupplyCardCallbacks } from './supply-card';
 
-export interface CircuitInspectorCallbacks {
+export interface CircuitInspectorCallbacks extends SupplyCardCallbacks {
   readonly onSelectPart: (partId: string) => void;
   readonly onUpdatePartParams: (partId: string, patch: Record<string, number | string | boolean>) => void;
   readonly onAssignPinNet: (
@@ -39,10 +44,20 @@ export interface CircuitInspectorCallbacks {
   readonly onOpenShield: () => void;
 }
 
-function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef): string {
-  if (def.paramsSchema.length === 0) return '';
+/** Fields for the expert are offered from their level on, and always once they hold a value of their own. */
+function isFieldShown(spec: DiscretePartParamSpec, part: CircuitPartInstance): boolean {
+  const { hiddenWhen, minLevel } = spec;
+  if (hiddenWhen && String(part.params[hiddenWhen.key]) === hiddenWhen.equals) return false;
+  if (!minLevel || String(part.params[spec.key] ?? spec.defaultValue) !== String(spec.defaultValue)) return true;
+  const level = settingsStore.getBasePreset();
+  return level === 'professional' || level === minLevel;
+}
 
-  const fields = def.paramsSchema
+function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef): string {
+  const shown = def.paramsSchema.filter((spec) => isFieldShown(spec, part));
+  if (shown.length === 0) return '';
+
+  const fields = shown
     .map((spec) => {
       if (spec.kind === 'ohm') {
         const curOhm = Number(part.params[spec.key] ?? spec.defaultValue);
@@ -79,19 +94,20 @@ function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef):
         const isNum = typeof def.defaultParams[spec.key] === 'number';
         return `
           <label class="circuit-field">
-            <span>${escapeHtml(spec.label)}</span>
+            <span>${escapeHtml(fieldLabel(spec))}</span>
             <select class="circuit-select" data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" ${isNum ? 'data-param-type="number"' : ''}>
-              ${spec.options.map((o) => `<option value="${escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+              ${spec.options.map((o) => `<option value="${escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${escapeHtml(fieldLabel(o))}</option>`).join('')}
             </select>
           </label>`;
       }
 
       if (spec.kind === 'number') {
         const cur = Number(part.params[spec.key] ?? spec.defaultValue);
+        const value = spec.zeroIsAuto && cur === 0 ? `value="" placeholder="${escapeHtml(t('supply.auto'))}"` : `value="${cur}"`;
         return `
           <label class="circuit-field">
-            <span>${escapeHtml(spec.label)}${spec.unit ? ` (${escapeHtml(spec.unit)})` : ''}</span>
-            <input type="number" class="circuit-input" min="${spec.min ?? 0}" max="${spec.max ?? 1000000}" step="${spec.step ?? 1}" value="${cur}" data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" data-param-type="number"/>
+            <span>${escapeHtml(fieldLabel(spec))}${spec.unit ? ` (${escapeHtml(spec.unit)})` : ''}</span>
+            <input type="number" class="circuit-input" min="${spec.min ?? 0}" max="${spec.max ?? 1000000}" step="${spec.step ?? 1}" ${value} data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" data-param-type="number"/>
           </label>`;
       }
       return '';
@@ -163,13 +179,17 @@ export function renderCircuitInspectorHtml(
   board: BoardProfile,
   doc: CircuitDocument | null,
   selectedPartId: string | null,
-  pendingPinKey: string | null
+  pendingPinKey: string | null,
+  supplies: ReadonlyArray<SupplyStatus> = []
 ): string {
   const parts = doc?.parts || [];
   if (parts.length === 0) return '';
 
   const selectedPart = (selectedPartId ? parts.find((p) => p.id === selectedPartId) : null) || parts[0];
   const selectedDef = selectedPart ? getDiscretePartDef(selectedPart.partDefId, doc?.customParts) : undefined;
+
+  // Sources lie beside the board: with nothing else in the circuit, the Shield would open empty.
+  const hasShieldParts = parts.some((p) => !getDiscretePartDef(p.partDefId, doc?.customParts)?.offBoard);
 
   const chipsHtml = parts
     .map(
@@ -187,11 +207,12 @@ export function renderCircuitInspectorHtml(
           <div class="circuit-part-ed-head">
             ${renderPartThumbSvg(selectedDef, selectedPart.params)}
             <div>
-              <strong>${escapeHtml(selectedPart.refDes)} · ${escapeHtml(selectedDef.name)}</strong>
+              <strong>${escapeHtml(selectedPart.refDes)} · ${escapeHtml(partName(selectedDef))}</strong>
               <div class="circuit-part-ed-val">${escapeHtml(selectedPart.valueLabel)}</div>
             </div>
             <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${escapeHtml(selectedPart.id)}" title="${escapeHtml(t('circuit.removePart'))}">✕</button>
           </div>
+          ${renderSupplyCardHtml(board, doc, supplies.find((s) => s.partId === selectedPart.id), settingsStore.getBasePreset() === 'professional')}
           ${renderValueEditorHtml(selectedPart, selectedDef)}
           ${renderPinWiringHtml(board, doc, selectedPart, selectedDef, pendingPinKey)}
         </div>`
@@ -201,7 +222,7 @@ export function renderCircuitInspectorHtml(
     <div class="circuit-insp-box">
       <div class="circuit-insp-head">
         <strong>⏚ ${escapeHtml(t('circuit.inspectorHead'))} (${parts.length})</strong>
-        <button type="button" class="btn btn-xs" data-open-shield-ws>${escapeHtml(t('circuit.openInShield'))}</button>
+        ${hasShieldParts ? `<button type="button" class="btn btn-xs" data-open-shield-ws>${escapeHtml(t('circuit.openInShield'))}</button>` : ''}
       </div>
       <div class="circuit-chip-strip">${chipsHtml}</div>
       ${detailHtml}
@@ -209,6 +230,7 @@ export function renderCircuitInspectorHtml(
 }
 
 export function bindCircuitInspectorEvents(host: HTMLElement, cb: CircuitInspectorCallbacks): void {
+  bindSupplyCardEvents(host, cb);
   host.querySelectorAll<HTMLElement>('[data-select-cpart]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.selectCpart;

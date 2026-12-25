@@ -77,13 +77,15 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(false);
     expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(false);
 
-    // Switch left catalog to Discrete Circuit -> zero patterns, 5 categories, 22 standard parts
+    // Switch left catalog to Discrete Circuit -> zero patterns, 6 categories, 22 standard parts and the sources
     document.querySelector<HTMLElement>('[data-cat-src="circuit"]')?.click();
     const pal = document.getElementById('circuitCatalogPanel')!;
     expect(pal.classList.contains('hidden')).toBe(false);
     expect(pal.querySelectorAll('[data-hw-add-pattern]').length).toBe(0);
-    expect(pal.querySelectorAll('[data-hw-add-part]').length).toBe(22);
-    expect(pal.querySelectorAll('[data-circuit-cat]').length).toBe(6);
+    const added = [...pal.querySelectorAll<HTMLElement>('[data-hw-add-part]')].map((b) => b.dataset.hwAddPart!);
+    expect(added.filter((id) => !/^(battery:|dc-adapter)/.test(id)).length).toBe(22);
+    expect(new Set(added).size).toBe(added.length);
+    expect(pal.querySelectorAll('[data-circuit-cat]').length).toBe(7);
 
     // Place a Resistor and an LED (Shift+click = immediate add at the default grid position, #71)
     const unbindPlacement = bindPlacementSession();

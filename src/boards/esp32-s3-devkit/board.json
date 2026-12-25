@@ -37,6 +37,21 @@
     "usbMaxMa": 500,
     "baseCurrentMa": 80
   },
+  "powerInputs": [
+    {
+      "id": "5V_PIN",
+      "plusPin": "5V_L",
+      "minusPin": "GND_L1",
+      "connector": "pin-header",
+      "stages": [
+        { "kind": "linear-regulator", "ref": "U2", "outV": 3.3, "dropoutV": 0.45, "quiescentMa": 0.3, "rthKPerW": 117 }
+      ],
+      "feeds": "3V3",
+      "maxV": 20,
+      "moduleMaxV": 5.5,
+      "limitedBy": "SGM2212"
+    }
+  ],
   "capabilities": {
     "hasPinMux": true,
     "hardwareUartCount": 3,

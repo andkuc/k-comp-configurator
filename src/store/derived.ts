@@ -8,6 +8,7 @@ import {
   computeCriticalWarnings,
   computeDipStates,
   computeSramBreakdown,
+  computeSupplies,
   computeUartAssignments,
   computeUsbCurrent
 } from '../core/hardware';
@@ -24,6 +25,7 @@ export function deriveWorkspace(): DerivedWorkspace {
   const warnings = computeCriticalWarnings();
   const sram = computeSramBreakdown();
   const usbCurrent = computeUsbCurrent();
+  const supplies = computeSupplies();
   const netlist = deriveElectricalNetlist({
     board,
     catalog,
@@ -47,6 +49,7 @@ export function deriveWorkspace(): DerivedWorkspace {
     warnings,
     sram,
     usbCurrent,
+    supplies,
     netlist,
     circuitSummary,
     shieldSummary

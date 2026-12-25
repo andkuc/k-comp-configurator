@@ -7,9 +7,10 @@ import { normalizeCodeProfile } from '../code-profiles';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard, tDipName } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
-import type { DipSwitchState, SramBreakdown, UsbCurrentEstimate } from '../../types';
+import type { DipSwitchState, SramBreakdown, SupplyStatus, UsbCurrentEstimate } from '../../types';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 import { getExternalPinClaims } from './pin-allocator';
+import { computeSupplyStatuses } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
 
 export function computeDipStates(): DipSwitchState[] {
@@ -130,4 +131,17 @@ export function computeUsbCurrent(): UsbCurrentEstimate {
   }
 
   return { total: base + onboardMa + extMa, base, onboardMa, extMa, breakdown };
+}
+
+/** Batteries and adapters of the circuit, judged with the estimated current of board and modules. */
+export function computeSupplies(): SupplyStatus[] {
+  const modulePins = state.active.flatMap((inst) => Object.values(inst.pinMap ?? {}).filter((id) => id !== null));
+  return computeSupplyStatuses(getActiveBoard(), state.circuit, computeUsbCurrent().total, modulePins);
+}
+
+/** Current and its limit: those of the source that feeds the board (`ref`), otherwise those of USB. */
+export function computeCurrentBudget(supplies: ReadonlyArray<SupplyStatus> = computeSupplies()): { total: number; max: number; ref?: string } {
+  const source = supplies.find((s) => s.report);
+  if (source?.report) return { total: Math.round(source.report.loadMa), max: source.report.loadLimitMa, ref: source.refDes };
+  return { total: computeUsbCurrent().total, max: getActiveBoard().electrical.usbMaxMa };
 }

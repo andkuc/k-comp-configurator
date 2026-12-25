@@ -9,6 +9,7 @@ import type {
   FlashTargetOptions,
   ShieldSummary,
   SramBreakdown,
+  SupplyStatus,
   UartAssignment,
   UsbCurrentEstimate,
   WarningItem
@@ -28,6 +29,8 @@ export interface DerivedWorkspace {
   warnings: WarningItem[];
   sram: SramBreakdown;
   usbCurrent: UsbCurrentEstimate;
+  /** Batteries and adapters of the circuit. */
+  supplies?: SupplyStatus[];
   netlist: ElectricalNetlist;
   circuitSummary?: CircuitSummary | null;
   shieldSummary?: ShieldSummary | null;

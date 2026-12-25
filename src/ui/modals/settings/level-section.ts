@@ -46,7 +46,8 @@ export const FEATURE_GROUPS: ReadonlyArray<FeatureGroupMeta> = [
       { key: 'powerRailSwitch',   labelKey: 'settings.featPowerRail',        descKey: 'settings.featPowerRailDesc' },
       { key: 'i2cAddressSwitch',  labelKey: 'settings.featI2cAddr',          descKey: 'settings.featI2cAddrDesc' },
       { key: 'advancedWireTools', labelKey: 'settings.featWireTools',        descKey: 'settings.featWireToolsDesc' },
-      { key: 'discreteCircuits',  labelKey: 'settings.featDiscreteCircuits', descKey: 'settings.featDiscreteCircuitsDesc' }
+      { key: 'discreteCircuits',  labelKey: 'settings.featDiscreteCircuits', descKey: 'settings.featDiscreteCircuitsDesc' },
+      { key: 'powerSources',      labelKey: 'settings.featPowerSources',     descKey: 'settings.featPowerSourcesDesc' }
     ]
   },
   {

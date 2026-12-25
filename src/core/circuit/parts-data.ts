@@ -8,13 +8,15 @@ import {
   type DiscretePartPinDef
 } from '../../types';
 import { BASIC_DISCRETE_PARTS } from './parts-data-basic';
+import { POWER_PARTS } from './power-parts';
 
 export const DISCRETE_CATEGORY_ORDER: ReadonlyArray<DiscretePartCategory> = [
   'passive',
   'semiconductor',
   'electromech',
   'ic',
-  'connector'
+  'connector',
+  'power'
 ];
 
 export const LM324_PINS: ReadonlyArray<DiscretePartPinDef> = [
@@ -347,5 +349,6 @@ const EXTENDED_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
 
 export const CORE_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
   ...BASIC_DISCRETE_PARTS,
-  ...EXTENDED_DISCRETE_PARTS
+  ...EXTENDED_DISCRETE_PARTS,
+  ...POWER_PARTS
 ];

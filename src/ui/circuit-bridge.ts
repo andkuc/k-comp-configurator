@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Overhead Lazy Loader Bridge for Opt-In Hardware Discrete Circuit UI (0 KB Loaded When Disabled)
+import { isSourcePart } from '../core/power';
 import { state } from '../core/state';
 import { settingsStore, type DerivedWorkspace } from '../store';
+import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from './circuit-slots';
 import { $ } from './dom-utils';
 
 export interface LazyCircuitUiController {
-  sync(derived: DerivedWorkspace): void;
+  sync(derived: DerivedWorkspace, scope: CircuitUiScope): void;
   setDisabled(): void;
   onLocaleChange(): void;
 }
@@ -15,61 +17,68 @@ let cachedCtrl: LazyCircuitUiController | null = null;
 let loadingPromise: Promise<LazyCircuitUiController> | null = null;
 let latestDerived: DerivedWorkspace | null = null;
 
+/** Parts of a battery lead: a circuit made only of these and a source needs nothing but the short power list. */
+const LEAD_PARTS: ReadonlySet<string> = new Set(['diode', 'switch']);
+
 /**
- * Discrete Circuit UI is opt-in (enabled by default in Professional preset via `discreteCircuits`)
- * or auto-activated when opening a project that already contains discrete circuit parts.
+ * How much of the circuit UI is offered. `discreteCircuits` (Professional) opens all of it, `powerSources` (from
+ * Intermediate on) only the supply. A project that already contains circuit parts shows them in every level.
  */
-export function isDiscreteCircuitUiEnabled(): boolean {
-  if (settingsStore.getFeature('discreteCircuits')) return true;
-  return Boolean(state.circuit && state.circuit.parts.length > 0);
+export function getCircuitUiScope(): CircuitUiScope {
+  if (settingsStore.getFeature('discreteCircuits')) return 'full';
+  const parts = state.circuit?.parts ?? [];
+  const isSupplyOnly = parts.some(isSourcePart) && parts.every((p) => isSourcePart(p) || LEAD_PARTS.has(p.partDefId));
+  if (parts.length > 0) return isSupplyOnly ? 'power' : 'full';
+  return settingsStore.getFeature('powerSources') ? 'power' : 'off';
 }
 
-function hideAllSlotsImmediately(): void {
-  const ids = [
-    '#catalogSourceSwitch',
-    '#circuitCatalogPanel',
-    '#hwStageModeSwitch',
-    '#hwSchematicOverlay',
-    '#circuitWireBanner',
-    '#circuitInspectorSlot'
-  ];
-  for (const id of ids) {
-    const el = $(id) as HTMLElement | null;
-    if (el) el.classList.add('hidden');
-  }
-  const modBody = $('#modulesCatalogBody') as HTMLElement | null;
-  if (modBody) modBody.classList.remove('hidden');
-  const cw = $('#circuitWiresLayer') as SVGElement | null;
-  if (cw) cw.innerHTML = '';
-  const cl = $('#circuitLayer') as SVGElement | null;
-  if (cl) cl.innerHTML = '';
+export function isDiscreteCircuitUiEnabled(): boolean {
+  return getCircuitUiScope() !== 'off';
+}
+
+function loadController(source: CatalogSource): Promise<void> {
+  loadingPromise ??= import('./circuit/index')
+    .then((mod) => {
+      cachedCtrl = mod.createHardwareCircuitController(source);
+      const scope = getCircuitUiScope();
+      if (latestDerived && scope !== 'off') cachedCtrl.sync(latestDerived, scope);
+      return cachedCtrl;
+    })
+    .finally(() => {
+      loadingPromise = null;
+    });
+  return loadingPromise.then(() => undefined);
+}
+
+/** Shows only the switch above the parts list. The circuit code is loaded when somebody opens the second half. */
+function offerPowerList(): void {
+  hideCircuitSlots();
+  showCatalogSwitch('modules', 'power');
+  const btn = $('#catalogSourceSwitch [data-cat-src="circuit"]') as HTMLElement | null;
+  if (!btn) return;
+  btn.onclick = () => {
+    btn.onclick = null;
+    if (!cachedCtrl) void loadController('circuit');
+  };
 }
 
 export function syncHardwareCircuitUi(derived: DerivedWorkspace): Promise<void> {
   latestDerived = derived;
-  if (!isDiscreteCircuitUiEnabled()) {
-    if (cachedCtrl) cachedCtrl.setDisabled();
-    else hideAllSlotsImmediately();
-    return Promise.resolve();
-  }
+  const scope = getCircuitUiScope();
   if (cachedCtrl) {
-    cachedCtrl.sync(derived);
+    if (scope === 'off') cachedCtrl.setDisabled();
+    else cachedCtrl.sync(derived, scope);
     return Promise.resolve();
   }
-  if (!loadingPromise) {
-    loadingPromise = import('./circuit/index')
-      .then((mod) => {
-        cachedCtrl = mod.createHardwareCircuitController();
-        if (latestDerived && isDiscreteCircuitUiEnabled()) {
-          cachedCtrl.sync(latestDerived);
-        }
-        return cachedCtrl;
-      })
-      .finally(() => {
-        loadingPromise = null;
-      });
+  if (scope === 'off') {
+    hideCircuitSlots();
+    return Promise.resolve();
   }
-  return loadingPromise.then(() => undefined);
+  if (scope === 'power' && !state.circuit?.parts.length) {
+    if (!loadingPromise) offerPowerList();
+    return Promise.resolve();
+  }
+  return loadController('modules');
 }
 
 export function notifyHardwareCircuitLocaleChange(): void {

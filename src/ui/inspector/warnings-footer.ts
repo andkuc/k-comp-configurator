@@ -6,6 +6,7 @@ import { state, formatRamAmount } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openSheet } from '../layout/sheet';
 import {
+  computeCurrentBudget,
   reassignComponentPin,
   toggleOnboardComponent
 } from '../../core/hardware';
@@ -13,7 +14,7 @@ import { t } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
-import type { SramBreakdown, UsbCurrentEstimate, WarningItem } from '../../types';
+import type { SramBreakdown, SupplyStatus, UsbCurrentEstimate, WarningItem } from '../../types';
 
 export function renderSram(sramInfo: SramBreakdown | number | null | undefined): void {
   const isObj = typeof sramInfo === 'object' && sramInfo !== null;
@@ -49,14 +50,16 @@ export function renderSram(sramInfo: SramBreakdown | number | null | undefined):
   }
 }
 
-export function renderCurrent(cur: UsbCurrentEstimate): void {
+/** Current against the limit of whatever feeds the board: USB, or the battery or adapter at one of its inputs. */
+export function renderCurrent(cur: UsbCurrentEstimate, supplies: ReadonlyArray<SupplyStatus> = []): void {
   const pill = $('#currentText') as HTMLElement | null;
   if (!pill) return;
-  const maxMa = getActiveBoard().electrical.usbMaxMa;
-  const pct = Math.min(100, Math.round((cur.total / maxMa) * 100));
-  const lvl = cur.total >= 450 ? 'danger' : cur.total >= 350 ? 'warn' : 'ok';
-  pill.innerHTML = `<span class="gauge-lbl">5V ~${cur.total}mA</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`;
-  pill.title = `${t('bottom.currentTitle', { total: cur.total, max: maxMa })}\n${cur.breakdown.join('\n')}`;
+  const { total, max, ref } = computeCurrentBudget(supplies);
+  const pct = Math.min(100, Math.round((total / max) * 100));
+  const lvl = total >= max * 0.9 ? 'danger' : total >= max * 0.7 ? 'warn' : 'ok';
+  pill.innerHTML = `<span class="gauge-lbl">${escapeHtml(ref ?? '5V')} ~${total}mA</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`;
+  const head = ref ? t('bottom.currentTitleSource', { ref, total, max }) : t('bottom.currentTitle', { total, max });
+  pill.title = `${head}\n${cur.breakdown.join('\n')}`;
   pill.className = 'sram-pill current-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
 }
 

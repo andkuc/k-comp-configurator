@@ -1,6 +1,6 @@
 # Batteries, Holders & External Power: Concept
 
-> **Status:** 2026-12-25 · `PS-0` done (`#153`), `PS-1` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · decided: `PS-D2`, `PS-D7`; open: `PS-D1`, `PS-D3`–`PS-D6` (§9)
+> **Status:** 2026-12-25 · `PS-0` (`#153`) and `PS-1` (`#155`) done, `PS-2` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
 > **Scope:** 9 V blocks and AA/AAA packs as parts: electrically (jack, `VIN`, 5 V), mechanically (parametric holders on the Shield or beside the board) and as a teaching topic. Plus what else belongs to this group.
 > **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, `service-access` and `supply`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
 
@@ -10,7 +10,7 @@
 - **The outline of a holder can be computed, its holes cannot.** One rule per cell size meets the width of all eight AA/AAA holders of a manufacturer's catalog within 0.4 mm. Hole positions follow no rule at all. So the app derives the outline, asks for the holes, and never invents a drill hole.
 - **Packs of 4 and 5 AA do not suit the DC jack of the K-Comp V2.** It needs about 7.8 V for clean 5 V. 6 cells work for a while, 8 cells work well. A pack of 4 is right for servos and motors. This is the best lesson of the whole topic, so the app should show it instead of hiding the packs.
 - **On the K-Comp V2 only the 9 V holder and a single AA holder fit flat on the Shield.** For all other packs "beside the board, with a cable" is the normal case and has to be the default.
-- **First step (done, `PS-0`):** `VIN` and the jack are real electrical connections. Before, the app did not know that they belong together.
+- **Done:** `VIN` and the jack are real electrical connections (`PS-0`). Batteries and adapters are parts, and a card says whether they suit the board and for how long (`PS-1`).
 
 ## 2. Findings before `PS-0`
 
@@ -91,7 +91,7 @@ The jack needs 5 V + 2 V (regulator) + 0.8 V (D2) = **7.8 V**. The 2 V are the d
 
 | Pack (alkaline) | Nominal / fresh | K-Comp V2 through the jack | Good for |
 | :--- | :--- | :--- | :--- |
-| 3 AA | 4.5 / 4.8 V | no | ESP32-S3 at its 5 V pin (to be measured) |
+| 3 AA | 4.5 / 4.8 V | no | ESP32-S3 at its 5 V pin (§3.1), clean for a bit less than half of the capacity |
 | 4 AA | 6.0 / 6.4 V | **no:** about 3.6 V arrive at best | servos and motors as a second supply. **Never on the 5 V pin:** 6.4 V is above the 6.0 V limit of the ATmega328P |
 | 5 AA | 7.5 / 8.0 V | **no:** below 7.8 V almost at once | motors |
 | 6 AA | 9.0 / 9.6 V | yes, clean down to 1.30 V per cell, about a third of the run time at 100 mA | short demonstrations |
@@ -100,7 +100,22 @@ The jack needs 5 V + 2 V (regulator) + 0.8 V (D2) = **7.8 V**. The 2 V are the d
 
 - **More cells mean more heat.** With 8 fresh cells and 200 mA the LM7805 turns 1.4 W into heat, 70 to 90 K above room temperature without a heat sink. At 100 mA it is half of that.
 - **Rechargeable cells (NiMH)** have 1.2 V instead of 1.5 V: 6 cells give 7.2 V and are too few, 8 cells give 9.6 V and are right.
+- **The 5 V pin of the K-Comp V2** suits practically no pack: 4 AA are too strong, 3 AA behind a diode are too weak. The app sends the battery to the jack instead.
 - **What happens below 7.8 V?** The board does not stop at once. The 5 V rail sinks slowly, and with it the reference of `analogRead()`. Sensor values drift before anything fails visibly. That is why the app must show this limit.
+
+### 3.1 ESP32-S3 DevKitC-1
+
+The board has no jack. An external supply goes to the 5 V pin, never together with USB (user guide of the board: USB, 5 V pin and 3V3 pin exclude each other).
+
+| What | Value | From |
+| :--- | :--- | :--- |
+| Regulator of the board | SGM2212-3.3, input up to 20 V, dropout 0.45 V at most, 117 K/W | schematic V1.1, data sheet |
+| Lowest voltage at the 5 V pin | 3.3 V + 0.45 V = 3.75 V | calculated |
+| Highest voltage, nothing else on the pin | 20 V, long before that the regulator gets too hot | data sheet |
+| Highest voltage with modules on the 5 V pin | 5.5 V | the usual limit of 5 V modules |
+
+- **3 AA alkaline** or **4 AA NiMH**, each with a 1N5819, are the right packs. 4 AA alkaline are too strong as soon as a 5 V module is connected.
+- Copies of the board often have another regulator (AMS1117, dropout above 1 V). For those the numbers do not hold.
 
 ## 4. Teaching
 
@@ -236,12 +251,19 @@ One small JSON file per holder in `catalog/holders/`, with source and date. Addi
 src/types/power.ts                     contracts: cell, source, board input, supply report
 src/core/power/                        small, always loaded, DOM-free, no imports from circuit or shield
   cells.ts                             table of cells: size, weight, voltages, capacity at current, source
-  supply-report.ts                     source + board input + load → stations, limits, heat, run time
+  source.ts                            parameters of a part → source
+  supply-path.ts                       lead of a source: through diode, switch, 78xx to an input of the board
+  supply-report.ts                     source + lead + board input + load → stations, limits, heat, run time
 src/core/circuit/power-parts.ts        parts "battery" and "dc-adapter" (kcomp-part/1, category "power")
+src/core/circuit/supply-ops.ts         wiring to the jack, inserting the diode
+src/core/hardware/supply-text.ts       names, numbers and findings as text
+src/core/hardware/rules/supply.ts      warnings from the supply report
+src/ui/circuit/supply-card.ts          the card
+src/ui/modals/labsheet-supply.ts       lines of the parts list
+── with PS-2 ──
 src/core/shield/battery-holder.ts      values ⇄ holder ⇄ footprint ID, rule, checks, footprint, 3D body
 catalog/holders/<id>.json              presets, checked by docs/schemas/holder-v1.schema.json
 src/ui/circuit/holder-editor.ts        measuring card
-src/core/hardware/rules/supply.ts      warnings from the supply report
 ```
 
 - **Board data instead of board code.** `board.json` describes its inputs, and the calculation walks along the stations. A new board needs data only:
@@ -249,15 +271,16 @@ src/core/hardware/rules/supply.ts      warnings from the supply report
 ```json
 "powerInputs": [
   { "id": "DC_JACK", "plusPin": "DCJ_PLUS", "minusPin": "DCJ_MINUS", "connector": "barrel-jack",
+    "plug": { "outerMm": 5.5, "innerMm": 2.1, "plus": "center" },
     "stages": [
       { "kind": "diode", "ref": "D2", "dropV": 0.8 },
-      { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2 },
+      { "kind": "linear-regulator", "ref": "IC4", "outV": 5, "dropoutV": 2, "quiescentMa": 5, "rthKPerW": 65 },
       { "kind": "selector", "ref": "S4", "position": "EXT" } ],
     "feeds": "5V" }
 ]
 ```
 
-  The `EXT` header is a second input without the diode. `PS-1` adds the own current and the heat resistance of the regulator, because only the supply report reads them. The size of the plug follows when it is measured (§10).
+  The `EXT` header is a second input without the diode, the 5 V pin a third one without any stage. An input without a regulator names its limits: `minV`, `maxV`, `moduleMaxV` (when modules hang on the same pin) and the part they come from (`limitedBy`).
 - **The jack has capabilities of its own,** `DC_IN` and `DC_IN_GND`. Modules look for pins by capability, so none is ever offered the jack.
 
 - **One function for the report.** Card, warnings, lab sheet, enclosure (`supply` in #80) and tests all read `computeSupplyReport()`. No text and no limit is calculated twice.
@@ -266,12 +289,12 @@ src/core/hardware/rules/supply.ts      warnings from the supply report
 
 ### 7.2 Tidy up first
 
-Three small, behavior-preserving steps (`R1` is done). Without them the battery would become one more special case in long `if` chains.
+Three small, behavior-preserving steps (`R1` and `R2` are done). Without them the battery would become one more special case in long `if` chains.
 
 | Step | Today | Afterwards |
 | :--- | :--- | :--- |
 | `R1` ✓ | Pin → net is written six times | One `resolveBoardNet()` in `src/core/board-nets.ts`; `VIN` → `NET_VIN` in one place |
-| `R2` | `parts-registry.ts` asks for every part ID in three functions | One entry per part with its own `pins`, `package` and `normalize` |
+| `R2` ✓ | `parts-registry.ts` asks for every part ID in three functions | One entry per part with its own `pins`, `package` and `normalize` in `part-traits.ts` |
 | `R3` | `getFootprintDef()` tries all patterns in a row | A list of footprint builders; the holder is one more entry |
 
 `R1` itself changes nothing. `NET_VIN` is the first visible change, and old projects with `NET_PWR_VIN` are translated when they are opened (`src/core/board-net-migration.ts`).
@@ -289,19 +312,21 @@ Three small, behavior-preserving steps (`R1` is done). Without them the battery 
 
 | ID | Level | When | Way out offered |
 | :--- | :--- | :--- | :--- |
-| `SUP-01` | error | Fresh pack does not reach the voltage of the input (4 or 5 AA at the jack) | more cells, or use it as motor supply |
-| `SUP-02` | warning | Clean 5 V for less than half of the capacity (6 AA, 9 V block) | 8 AA |
-| `SUP-03` | error | Pack above the limit of a pin (4 AA alkaline on `5V`) | jack |
-| `SUP-04` | error | Battery on `VIN` without a diode | insert 1N5819 |
-| `SUP-05` | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply |
-| `SUP-06` | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
+| `SUP-01` ✓ | error | Nominal voltage below what the input needs (4 or 5 AA at the jack) | the smallest AA pack that works here |
+| `SUP-02` ✓ | warning | Clean 5 V for less than half of the capacity (6 AA, 9 V block) | the same |
+| `SUP-03` ✓ | error | Fresh pack at or above the limit of a pin (4 AA alkaline on `5V`) | – |
+| `SUP-04` ✓ | error | Battery without a diode on its way (on `VIN` or `5V`) | insert 1N5819 (button) |
+| `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply |
+| `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
 | `SUP-07` | error | Second supply without common GND | connect GND |
 | `SUP-08` | hint | No switch or no fuse in the battery lead | insert part |
 | `HOL-01` | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
 | `HOL-02` | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
 | `HOL-03` | hint | Cells cannot be taken out because a part or lid is in the way | – |
 
-If a battery feeds the board, `usb-power-budget` no longer applies and the limits of the input take its place.
+- `SUP-01` compares the nominal voltage, because a fresh pack loses its extra tenths within minutes: 5 AA have 8.0 V when fresh and would pass.
+- With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
+- If a source feeds the board, `usb-power-budget` no longer applies. The current gauge then shows the source and its limit.
 
 ## 9. Stages and Decisions
 
@@ -310,22 +335,22 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | Step | Content | Size | Done when |
 | :--- | :--- | :--- | :--- |
 | `PS-0` ✓ (`#153`) | `R1`, `NET_VIN`, jack terminals and `powerInputs` of the K-Comp V2 | S | Both `VIN` pins are one net; jack can be wired; old projects open unchanged otherwise |
-| `PS-1` | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet) and of the TinyArcBuddy (in its own repository, the bundle here is locked); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
+| `PS-1` ✓ (`#155`) | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet); those of the TinyArcBuddy are still open (they belong into its own repository, the bundle here is locked); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
 | `PS-2` | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
 | `PS-3` | Fuse, battery measurement with code block, connectors, `SUP-08` | M | A project warns on the OLED when its battery is low |
 | `PS-4` | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
 | `PS-5` | 18650 with protection, converters, battery compartment for #80 | – | decided later |
 
-`PS-1` already answers "which battery?" without any geometry. `PS-2` answers "does it fit?".
+`PS-1` answers "which battery?" without any geometry. `PS-2` answers "does it fit?". Until then a battery is in the wiring, the schematic and the parts list, but not on the Shield.
 
 | ID | Decision | Recommendation |
 | :--- | :--- | :--- |
-| `PS-D1` | Battery as a part, a module or a document of its own? | Part with the new category *Power* (§7.3). |
+| `PS-D1` | Battery as a part, a module or a document of its own? | **Decided 2026-12-25:** part with the new category *Power* (§7.3). |
 | `PS-D2` | From which level? Circuit parts are for *Professional* only today. | **Decided 2026-12-25: from *Intermediate* on,** for everything of this group: supply, batteries, holders. A switch of its own, off in *Beginner*; without `discreteCircuits` the list shows only *Power*. |
-| `PS-D3` | Offer 4 and 5 AA although the jack does not suit them? | Yes, with a clear message. Hiding them hides the lesson. |
-| `PS-D4` | Suggest hole positions if nothing was measured? | No. A wrong hole ruins the board, a missing one is noticed. |
-| `PS-D5` | Default mounting | Beside the board (§2.5). |
-| `PS-D6` | Lithium cells in the first version? | No. Later, and only with a protection circuit. |
+| `PS-D3` | Offer 4 and 5 AA although the jack does not suit them? | **Decided 2026-12-25:** yes, with a clear message. Hiding them hides the lesson. |
+| `PS-D4` | Suggest hole positions if nothing was measured? | **Decided 2026-12-25:** no. A wrong hole ruins the board, a missing one is noticed. |
+| `PS-D5` | Default mounting | **Decided 2026-12-25:** beside the board (§2.5). |
+| `PS-D6` | Lithium cells in the first version? | **Decided 2026-12-25:** no. Later, and only with a protection circuit. |
 | `PS-D7` | Order | **Decided 2026-12-25:** power before geometry, `PS-0` → `PS-1` → `PS-2`. |
 
 **Risks:**
@@ -339,17 +364,19 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | :--- | :--- |
 | From the schematic | way of the current, position of D2, F1 and S4 |
 | From data sheets | the DC jack of §2.4; cells: size, 23 g and 45.6 g, internal resistance of AA, capacity curves; the holders of §2.3 |
-| Typical values | LM7805: dropout 2 V at 1 A, own current 5 mA (8 mA at most), 50 to 65 K/W without heat sink; D2 0.8 V; fresh cell 1.6 V, NiMH 1.2 V |
-| Read from curves | run times and the shares in §3 |
+| Typical values | LM7805: dropout 2 V at 1 A, own current 5 mA (8 mA at most), 50 to 65 K/W without heat sink (the app uses 65); D2 0.8 V; fresh cell 1.6 V, NiMH 1.2 V; inside a 9 V block 1.7 Ω (one copy of the data sheet says 3.05 Ω); the highest useful current of each cell |
+| Read from curves | run times and the shares in §3; the app shows run times as a range of ±15 % |
 | Shop data | 6 AA holders, 4 AA holders with 61 to 63 mm |
 
 **To be checked on the real board:**
 1. Current from the battery with S4 in position "USB" (expected about 5 mA).
 2. Voltage at the jack at which +5 V starts to sink, at 50 and 200 mA.
 3. The holders used in class: length, width, height, holes.
+4. Which regulator the ESP32-S3 boards used in class have (§3.1).
 
 ## 11. Sources
 
 - Holders: [Keystone catalog page AA/AAA](https://learning.media.mit.edu/projects/gogo/parts_pdf/AApack%20-%201007.pdf), [RS PRO 3 AA](https://docs.rs-online.com/20de/A700000006711048.pdf), [Rapid 9 V](https://static.rapidonline.com/pdf/18-0590_v1.pdf), [Keystone 1294 9 V](https://www.farnell.com/datasheets/1703900.pdf). Shop data: 4 AA [1](https://make.net.za/product/6me0201/), [2](https://make.net.za/product/4-cell-aa-battery-holder-type-1/), [3](https://handsontec.com/index.php/product/aa-battery-holder-4x-cells/); 6 AA [RS](https://uk.rs-online.com/web/p/battery-holders/1854635), [Conrad](https://www.conrad.com/en/p/tru-components-tc-13220544-battery-tray-6x-aa-stud-and-socket-l-x-w-x-h-61-x-48-x-29-mm-3305136.html), [SBH361A, the outlier](https://www.datasheets.com/memory-protection-devices/sbh361a).
-- Cells: [Energizer E91 (AA)](https://www.farnell.com/datasheets/1571853.pdf), [Energizer 522 (9 V)](https://www-users.cs.york.ac.uk/~mjf/zergling/Datasheet/E522.pdf).
+- Cells: [Energizer E91 (AA)](https://www.farnell.com/datasheets/1571853.pdf) ([second copy](https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf)), [EN92 (AAA)](https://data.energizer.com/pdfs/EN92EU0126.pdf), [522 (9 V)](https://www-users.cs.york.ac.uk/~mjf/zergling/Datasheet/E522.pdf), [NH15 (AA NiMH)](https://data.energizer.com/pdfs/nh15-2300gl1220.pdf), [NH12 (AAA NiMH)](https://data.energizer.com/pdfs/nh12-800.pdf).
+- ESP32-S3: [schematic DevKitC-1 V1.1](https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf), [SGM2212](https://www.endrich.com/Datenbl%C3%A4tter/Aktive%20Komponenten/1690103353.pdf).
 - LM7805: [TI LM340 / LM7805](https://www.ti.com/lit/gpn/LM340) (dropout), [Fairchild LM78XX](https://www.eg.bucknell.edu/~dkelley/eceg350/lab/Datasheet_LM78xx.pdf) (65 K/W, input from 7 V). Which make is on the board is not in the schematic.

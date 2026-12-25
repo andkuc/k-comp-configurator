@@ -30,6 +30,8 @@ export interface FlashTargetOptions {
   pinId?: string | null;
   onboardId?: string | null;
   boardAnchorId?: string | null;
+  /** Part of the circuit to select, so that the inspector shows it. */
+  circuitPartId?: string | null;
   dipNum?: number | null;
   panIfOffscreen?: boolean;
 }

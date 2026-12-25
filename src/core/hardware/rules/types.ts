@@ -7,6 +7,7 @@ import type {
   CodeProfileId,
   DriverPackCore,
   PinClaim,
+  SupplyStatus,
   WarningItem
 } from '../../../types';
 
@@ -17,6 +18,8 @@ export interface HardwareRuleContext {
   readonly extClaims: Readonly<Record<string, PinClaim>>;
   readonly codeProfileId?: CodeProfileId;
   readonly driverPack?: DriverPackCore | null;
+  /** Batteries and adapters of the circuit. */
+  readonly supplies?: ReadonlyArray<SupplyStatus>;
 }
 
 export interface HardwareConstraintRule {

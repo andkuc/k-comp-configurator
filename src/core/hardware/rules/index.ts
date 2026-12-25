@@ -7,6 +7,7 @@ import { getDriverPackForProfile } from '../../../catalog';
 import { normalizeCodeProfile } from '../../code-profiles';
 import type { WarningItem } from '../../../types';
 import { getExternalPinClaims } from '../pin-allocator';
+import { computeSupplies } from '../resources';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 import { i2cCollisionRule } from './i2c-collision';
 import { dcMotorDriverRule, onboardPeripheralConflictRule, wirelessSlotRule } from './onboard-conflict';
@@ -19,6 +20,7 @@ import { avrHardwareTimerRule } from './avr-timers';
 import { driverCardinalityRule } from './driver-cardinality';
 import { driverResourcesRule } from './driver-resources';
 import { driverLoopCadenceRule } from './driver-loop-cadence';
+import { supplyRule } from './supply';
 
 export type { HardwareConstraintRule, HardwareRuleContext } from './types';
 export {
@@ -35,7 +37,8 @@ export {
   avrHardwareTimerRule,
   driverCardinalityRule,
   driverResourcesRule,
-  driverLoopCadenceRule
+  driverLoopCadenceRule,
+  supplyRule
 };
 
 export const DEFAULT_CONSTRAINT_RULES: ReadonlyArray<HardwareConstraintRule> = [
@@ -52,7 +55,8 @@ export const DEFAULT_CONSTRAINT_RULES: ReadonlyArray<HardwareConstraintRule> = [
   driverResourcesRule,
   driverLoopCadenceRule,
   pendingPinsRule,
-  usbPowerBudgetRule
+  usbPowerBudgetRule,
+  supplyRule
 ];
 
 export function evaluateConstraintRules(
@@ -80,7 +84,8 @@ export function computeCriticalWarnings(
     onboard: state.onboard,
     extClaims: getExternalPinClaims(),
     codeProfileId,
-    driverPack
+    driverPack,
+    supplies: computeSupplies()
   };
   return evaluateConstraintRules(ctx, rules);
 }

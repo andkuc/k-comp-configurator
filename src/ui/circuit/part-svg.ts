@@ -6,6 +6,7 @@ import { computeResistorColorBands, resolvePartPins } from '../../core/circuit';
 import { rotatePoint, type RoutingEdge } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
 import type { CircuitPartInstance, DiscretePartDef } from '../../types';
+import { renderSourceGraphicSvg, SOURCE_PIN_X, SOURCE_PIN_Y } from './power-part-svg';
 
 export const CIRCUIT_PART_W = 104;
 export const CIRCUIT_PART_H = 52;
@@ -64,6 +65,11 @@ export function getCircuitPartLocalPins(
       const lx = half > 1 ? x0 + (topIdx / (half - 1)) * span : CIRCUIT_PART_CX;
       return { pinId: p.id, pinName: p.name, localX: Math.round(lx), localY: 6, localExit: 'top' as const };
     });
+  }
+
+  // Batteries and adapters: both wires on the right
+  if (kind === 'battery' || kind === 'dc-adapter') {
+    return pins.map((p, i) => ({ pinId: p.id, pinName: p.name, localX: SOURCE_PIN_X, localY: SOURCE_PIN_Y[i], localExit: 'right' as const }));
   }
 
   // Relays: coil pins on left, switch contacts on right
@@ -401,11 +407,15 @@ export function renderPartGraphicInnerSvg(
     <text x="${CIRCUIT_PART_CX}" y="29" text-anchor="middle" font-size="9" font-weight="800" fill="#e2e8f0">${escapeHtml(icLabel)}</text>`;
 }
 
+function renderGraphicSvg(def: DiscretePartDef, params: CircuitPartInstance['params']): string {
+  return renderSourceGraphicSvg(def.graphicKind, params) ?? renderPartGraphicInnerSvg(def, params);
+}
+
 export function renderPartThumbSvg(
   def: DiscretePartDef,
   params: Readonly<Record<string, number | string | boolean>> = def.defaultParams
 ): string {
-  return `<svg class="circuit-part-thumb" viewBox="0 0 ${CIRCUIT_PART_W} ${CIRCUIT_PART_H}" width="60" height="30" aria-hidden="true">${renderPartGraphicInnerSvg(def, params)}</svg>`;
+  return `<svg class="circuit-part-thumb" viewBox="0 0 ${CIRCUIT_PART_W} ${CIRCUIT_PART_H}" width="60" height="30" aria-hidden="true">${renderGraphicSvg(def, params)}</svg>`;
 }
 
 export function renderFramelessCircuitPartSvg(
@@ -460,7 +470,7 @@ export function renderFramelessCircuitPartSvg(
     <g transform="rotate(${rot}, ${CIRCUIT_PART_CX}, ${CIRCUIT_PART_CY})">
       <rect x="6" y="4" width="${CIRCUIT_PART_W - 12}" height="${CIRCUIT_PART_H - 8}" fill="transparent"/>
       ${selRing}
-      ${renderPartGraphicInnerSvg(def, part.params)}
+      ${renderGraphicSvg(def, part.params)}
       ${pinDots}
     </g>
     <g pointer-events="none" transform="translate(${CIRCUIT_PART_CX}, ${labelY})">

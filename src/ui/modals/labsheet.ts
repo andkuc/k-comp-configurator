@@ -8,12 +8,13 @@ import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import {
   getCompDef, getDisplayLabel, computeDipStates, computeCriticalWarnings,
-  computeSram, computeUsbCurrent, computeUartAssignments, moduleRequires5vLogicWarning
+  computeCurrentBudget, computeSram, computeSupplies, computeUartAssignments, moduleRequires5vLogicWarning
 } from '../../core/hardware';
 import { computeLayoutBounds, updateBoardSvgState, renderDockedComponentsAndWires } from '../workbench';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
 import { appBus } from '../../store/bus';
+import { buildSupplyBomLines } from './labsheet-supply';
 
 function classifyWireColor(hex: string | undefined) {
   const c = String(hex || '').toLowerCase();
@@ -201,7 +202,7 @@ function buildBomData() {
 
   const totalJumpers = mfCount + mmCount + ffCount;
   return {
-    items,
+    items: [...items, ...buildSupplyBomLines(state.circuit, computeSupplies())],
     mfCount,
     mmCount,
     ffCount,
@@ -227,7 +228,6 @@ export function openPrintStopSheet() {
   const modeOb = board.onboardPeripherals.find((o) => o.modeVariants?.length);
   const hasModeToggle = Boolean(modeOb);
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
-  const maxMa = board.electrical.usbMaxMa;
 
   state.focusedId = null;
   const dipStates = computeDipStates();
@@ -235,7 +235,7 @@ export function openPrintStopSheet() {
   const sramUsed = computeSram();
   const sramPct = Math.round((sramUsed / board.electrical.sramBytes) * 100);
   const ramFmt = formatRamAmount(sramUsed, board.electrical.sramBytes);
-  const cur = computeUsbCurrent();
+  const current = computeCurrentBudget();
   const uartAssigns = computeUartAssignments();
 
   if (svg) {
@@ -478,7 +478,7 @@ export function openPrintStopSheet() {
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiProject'))}</div><div class="print-kpi-val">${escapeHtml(getCleanProjectName() || t('print.kpiUntitled'))}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiBoard'))}</div><div class="print-kpi-val">${escapeHtml(board.name)}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiJumpers'))}</div><div class="print-kpi-val">${escapeHtml(jumperKpiVal)}</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiCurrent'))}</div><div class="print-kpi-val">~${cur.total} mA / ${maxMa} mA</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiCurrent'))}</div><div class="print-kpi-val">~${current.total} mA / ${current.max} mA</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiSram'))}</div><div class="print-kpi-val">${sramPct}% (${escapeHtml(ramFmt.usedStr)} / ${escapeHtml(ramFmt.totalStr)})</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(hasModeToggle ? t('print.kpiOled') : t('print.kpiLogic'))}</div><div class="print-kpi-val">${escapeHtml(hasModeToggle && modeOb ? (state.onboard[modeOb.id] ? (getActiveOnboardVariant(modeOb, state.onboardVariants)?.isLowMemory ? t('print.oledPagedVal') : t('print.oledFullVal')) : t('print.oledDisabled')) : `${board.electrical.logicVoltage}V Logic${carrierActive ? ' · Breadboard' : ''}`)}</div></div>
     </div>

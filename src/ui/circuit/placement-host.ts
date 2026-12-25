@@ -3,10 +3,11 @@
 // Click-to-Place Host for Discrete Parts (#71): ghost preview (next reference designator, parameters of the last
 // placed part), commit with `workbenchPos` and selection. The circuit controller passes in its document access.
 // New parts start turned per graphic kind (#72 follow-up): pin 1 on top, current flowing top to bottom.
-import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../../core/circuit';
+import { addDiscretePart, connectToJack, createEmptyCircuit, getDiscretePartDef, resolvePartChoice } from '../../core/circuit';
 import { SVG_NS } from '../../core/constants';
+import { boardToMaster } from '../../core/routing';
 import type { AddDiscretePartOptions } from '../../core/circuit';
-import type { CircuitDocument, DiscreteGraphicKind, DiscretePartDef } from '../../types';
+import type { BoardProfile, CircuitDocument, DiscreteGraphicKind, DiscretePartDef } from '../../types';
 import { rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
 import type { DiscreteGhostPreview, DiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { getCircuitPartWorkbenchPos } from './canvas-layer';
@@ -15,6 +16,7 @@ import { CIRCUIT_PART_H, CIRCUIT_PART_W, renderFramelessCircuitPartSvg } from '.
 export interface DiscretePlacementDeps {
   /** The circuit of the active board, or `null` when there is none yet (never created by a preview). */
   getDoc(): CircuitDocument | null;
+  getBoard(): BoardProfile | null;
   /** The circuit of the active board, created empty when missing (only right before a commit). */
   ensureDoc(): CircuitDocument | null;
   /** Commits `next` with one undo step and selects `partId` in the circuit inspector. */
@@ -24,6 +26,8 @@ export interface DiscretePlacementDeps {
 }
 
 const GHOST_PART_ID = 'placement-ghost';
+/** Room for the two leads between a source and the jack. */
+const JACK_LEAD_GAP = 80;
 
 /**
  * Rotation a new part starts with, per graphic kind (exhaustive: a new kind has to decide). 90° turns the drawing
@@ -53,7 +57,9 @@ export const START_ROTATION: Readonly<Record<DiscreteGraphicKind, 0 | 90>> = {
   relay: 0,
   'opamp-quad': 0,
   'generic-ic': 0,
-  testpoint: 0
+  testpoint: 0,
+  battery: 0,
+  'dc-adapter': 0
 };
 
 /** Rotation a new part of `def` starts with (ghost and immediate add). */
@@ -61,14 +67,24 @@ export function getStartRotation(def: DiscretePartDef): number {
   return START_ROTATION[def.graphicKind] ?? 0;
 }
 
-/** Parameters (and package) copied from the last placed part of the same type. */
-function copiedOptions(doc: CircuitDocument, defId: string, copyFrom: string | null): AddDiscretePartOptions {
-  const src = copyFrom ? doc.parts.find((p) => p.id === copyFrom && p.partDefId === defId) : null;
-  if (!src) return {};
+/** Parameters (and package) copied from the last placed part of the same type; what the list entry sets wins. */
+function copiedOptions(doc: CircuitDocument, choiceId: string, copyFrom: string | null): AddDiscretePartOptions {
+  const { partDefId, params } = resolvePartChoice(choiceId);
+  const src = copyFrom ? doc.parts.find((p) => p.id === copyFrom && p.partDefId === partDefId) : null;
+  if (!src) return { params };
   return {
-    params: { ...src.params },
+    params: { ...src.params, ...params },
     ...(src.preferredPackageId ? { preferredPackageId: src.preferredPackageId } : {})
   };
+}
+
+/** Left of the jack, so the leads of a source that was added without choosing a place do not cross the board. */
+function spotBesideJack(board: BoardProfile): { readonly x: number; readonly y: number } | null {
+  const jack = board.powerInputs?.find((i) => i.connector === 'barrel-jack');
+  const pin = jack && board.pins[jack.plusPin];
+  if (!pin) return null;
+  const at = boardToMaster(pin.x, pin.y);
+  return { x: Math.round(at.x - CIRCUIT_PART_W - JACK_LEAD_GAP), y: Math.round(at.y - CIRCUIT_PART_H / 2) };
 }
 
 function partBounds(doc: CircuitDocument): PlacementBounds[] {
@@ -79,20 +95,27 @@ function partBounds(doc: CircuitDocument): PlacementBounds[] {
 }
 
 export function createDiscretePlacementHost(deps: DiscretePlacementDeps): DiscretePlacementHost {
-  const knownDef = (defId: string) => getDiscretePartDef(defId, deps.getDoc()?.customParts);
+  const defOf = (choiceId: string, doc: CircuitDocument | null) => getDiscretePartDef(resolvePartChoice(choiceId).partDefId, doc?.customParts);
+  /** Commits a new part. A source goes straight to the jack when that is free: the usual case needs no wiring. */
+  const commitNew = ({ doc, part }: ReturnType<typeof addDiscretePart>): void => {
+    const board = deps.getBoard();
+    const wired = board ? connectToJack(doc, board, part.id) : doc;
+    const spot = board && wired !== doc && !part.workbenchPos ? spotBesideJack(board) : null;
+    deps.commit(spot ? { ...wired, parts: wired.parts.map((p) => (p.id === part.id ? { ...p, workbenchPos: spot } : p)) } : wired, part.id);
+  };
 
   return {
-    has: (defId) => Boolean(knownDef(defId)),
+    has: (defId) => Boolean(defOf(defId, deps.getDoc())),
     existing(partIds) {
       const ids = new Set((deps.getDoc()?.parts || []).map((p) => p.id));
       return partIds.filter((id) => ids.has(id));
     },
     preview(defId, copyFrom): DiscreteGhostPreview | null {
       const doc = deps.getDoc() || createEmptyCircuit('placement-preview');
-      const def = getDiscretePartDef(defId, doc.customParts);
+      const def = defOf(defId, doc);
       if (!def) return null;
       // The same call as the commit, so reference designator and value label match what will be created.
-      const { part } = addDiscretePart(doc, defId, copiedOptions(doc, defId, copyFrom));
+      const { part } = addDiscretePart(doc, def.id, copiedOptions(doc, defId, copyFrom));
       const lightTheme = deps.isLightTheme();
       return {
         refDes: part.refDes,
@@ -113,21 +136,21 @@ export function createDiscretePlacementHost(deps: DiscretePlacementDeps): Discre
     },
     place(defId, pos, rotation, copyFrom) {
       const doc = deps.ensureDoc();
-      if (!doc || !getDiscretePartDef(defId, doc.customParts)) return null;
-      const res = addDiscretePart(doc, defId, {
+      const def = defOf(defId, doc);
+      if (!doc || !def) return null;
+      const res = addDiscretePart(doc, def.id, {
         ...copiedOptions(doc, defId, copyFrom),
         workbenchPos: { x: Math.round(pos.x), y: Math.round(pos.y) },
         rotation
       });
-      deps.commit(res.doc, res.part.id);
+      commitNew(res);
       return res.part.id;
     },
     addImmediately(defId) {
       const doc = deps.ensureDoc();
-      if (!doc || !getDiscretePartDef(defId, doc.customParts)) return;
-      const def = getDiscretePartDef(defId, doc.customParts);
-      const res = addDiscretePart(doc, defId, def ? { rotation: getStartRotation(def) } : {});
-      deps.commit(res.doc, res.part.id);
+      const def = defOf(defId, doc);
+      if (!doc || !def) return;
+      commitNew(addDiscretePart(doc, def.id, { ...copiedOptions(doc, defId, null), rotation: getStartRotation(def) }));
     },
     select: (partId) => deps.select(partId)
   };

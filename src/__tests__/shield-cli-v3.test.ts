@@ -19,7 +19,7 @@ import {
 import { state } from '../core/state';
 import { settingsStore } from '../store';
 import type { DerivedWorkspace } from '../store/bus';
-import { isDiscreteCircuitUiEnabled } from '../ui/circuit-bridge';
+import { getCircuitUiScope } from '../ui/circuit-bridge';
 import { WORKSPACES } from '../workspaces/registry';
 import { buildShieldCliAutocompleteContext, createShieldCliHost } from '../workspaces/views/shield/cli-host';
 import { createShieldCommandBarController, renderShieldCommandBarHtml } from '../workspaces/views/shield/command-bar';
@@ -359,15 +359,15 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
 
     settingsStore.applyPreset('beginner', false);
     expect(settingsStore.getFeature('shieldWorkspace')).toBe(false);
-    expect(isDiscreteCircuitUiEnabled()).toBe(false);
+    expect(getCircuitUiScope()).toBe('off');
 
     settingsStore.applyPreset('intermediate', false);
     expect(settingsStore.getFeature('shieldWorkspace')).toBe(true);
-    expect(isDiscreteCircuitUiEnabled()).toBe(false);
+    expect(getCircuitUiScope()).toBe('power');
 
     settingsStore.applyPreset('professional', false);
     expect(settingsStore.getFeature('shieldWorkspace')).toBe(true);
-    expect(isDiscreteCircuitUiEnabled()).toBe(true);
+    expect(getCircuitUiScope()).toBe('full');
 
     // 2. Mount Shield workspace across all 3 boards
     const host = document.createElement('div');

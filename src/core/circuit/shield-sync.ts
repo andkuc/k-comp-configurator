@@ -35,6 +35,7 @@ import {
   mapLogicalPinsToFootprintPads,
   resolvePartPackageId
 } from './parts-registry';
+import { withoutOffBoardParts } from './power-parts';
 import { createPlacementArea, findCollisionFreeSpot, type PlacementBoxUm } from './shield-placement';
 
 export interface ShieldSyncInput {
@@ -43,6 +44,8 @@ export interface ShieldSyncInput {
   readonly activeModules: ReadonlyArray<ActiveComponentInstance>;
   readonly circuit?: CircuitDocument | null;
   readonly existingShield?: ShieldDocument | null;
+  /** Keep batteries and adapters: only for the schematic, which draws the whole circuit. */
+  readonly includeOffBoard?: boolean;
 }
 
 export interface ShieldSyncSummary {
@@ -136,6 +139,21 @@ function ensureSyncedModuleFootprint(
   });
 }
 
+/**
+ * The part of the circuit that belongs on the Shield; `null` when there is none. A battery beside the board changes
+ * nothing for parts that were placed on the Shield without a circuit, so `staysWithoutCircuit` keeps exactly those.
+ */
+function circuitForShield(input: ShieldSyncInput): {
+  readonly circuit: CircuitDocument | null;
+  readonly staysWithoutCircuit: (part: PlacedShieldPart) => boolean;
+} {
+  const own = input.circuit?.boardId === input.board.id ? input.circuit : null;
+  if (!own || input.includeOffBoard) return { circuit: own, staysWithoutCircuit: () => true };
+  const circuit = withoutOffBoardParts(own, (p) => Boolean(getDiscretePartDef(p.partDefId, own.customParts)?.offBoard));
+  const onlySources = own.parts.length > 0 && circuit.parts.length === 0;
+  return { circuit: onlySources ? null : circuit, staysWithoutCircuit: (part) => !onlySources || !part.sourceCircuitPartId };
+}
+
 const MECH_ROLES = new Set(['base-header', 'mounting-hole', 'standoff', 'jumper', 'testpoint']);
 function isMechanicalRole(part: PlacedShieldPart): boolean {
   return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && !part.patternInstanceId && Boolean(part.role && MECH_ROLES.has(part.role));
@@ -155,7 +173,7 @@ function samePadNets(a: Readonly<Record<string, string>>, b: Readonly<Record<str
  */
 export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSyncResult {
   const { board, catalog, activeModules } = input;
-  const circuit = input.circuit && input.circuit.boardId === board.id ? input.circuit : null;
+  const { circuit, staysWithoutCircuit } = circuitForShield(input);
 
   // Register project-embedded custom footprints seam before layout resolution
   for (const cfp of circuit?.customFootprints || []) {
@@ -354,7 +372,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     }
   } else {
     // Legacy compatibility: when no CircuitDocument exists yet, preserve standalone discrete Shield parts
-    for (const dp of existingDiscretes) {
+    for (const dp of existingDiscretes.filter(staysWithoutCircuit)) {
       matchedExistingIds.add(dp.id);
       nextParts.push(dp);
     }

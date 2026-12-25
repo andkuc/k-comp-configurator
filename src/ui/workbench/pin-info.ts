@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Board Pin Info: label and who uses the pin, for the hover tooltip and the info pinned by a tap (#95)
 import { getActiveBoard } from '../../boards';
-import { findPowerInput, minInputVoltage } from '../../core/board-nets';
+import { findPowerInput, minInputVoltage, resolveBoardNet } from '../../core/board-nets';
 import { getExternalPinClaims, getOnboardPinUsage } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
 import { getNetMeta } from '../../core/net-meta';
@@ -28,7 +28,8 @@ function boardPinInfo(pinId: string): TouchInfo | null {
   if (!meta) return null;
   const ext = getExternalPinClaims()[pinId];
   const ob = getOnboardPinUsage()[pinId];
-  const input = findPowerInput(board, pinId);
+  // A 5 V pin can also take a supply, but its first purpose is to feed modules, so it keeps the info of a rail.
+  const input = resolveBoardNet(board, pinId).nominalVoltageV === undefined ? findPowerInput(board, pinId) : undefined;
   let status = t('tip.pinFree');
   if (meta.blocked) {
     status = t('tip.pinReserved', { reason: escapeHtml(tBlockedPin(pinId, true)) });

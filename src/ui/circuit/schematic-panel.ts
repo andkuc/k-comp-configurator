@@ -83,7 +83,8 @@ export function renderHardwareSchematicOverlay(
     catalog: state.catalog || CATALOG,
     activeModules: state.active,
     circuit: doc,
-    existingShield: state.shield
+    existingShield: state.shield,
+    includeOffBoard: true
   });
 
   const dcReport = solveShieldDcOperatingPoint(synced.doc, board, {

@@ -142,10 +142,10 @@ describe('Strict Workspace Module Lifecycle & Lazy Loading (v0.3.3)', () => {
 describe('Declarative Pluggable Hardware Constraint Rules (v0.3.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
 
-  it('registers all 14 built-in rules with unique IDs and supports custom board-scoped rule plugins', () => {
+  it('registers all 15 built-in rules with unique IDs and supports custom board-scoped rule plugins', () => {
     const ids = DEFAULT_CONSTRAINT_RULES.map((r) => r.id);
-    expect(ids.length).toBe(14);
-    expect(new Set(ids).size).toBe(14);
+    expect(ids.length).toBe(15);
+    expect(new Set(ids).size).toBe(15);
     expect(ids).toContain('avr-hardware-timers');
     expect(ids).toContain('driver-cardinality');
     expect(ids).toContain('driver-resources');

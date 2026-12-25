@@ -60,6 +60,7 @@ export type ElectricalModelKind =
   | 'ic-generic'
   | 'jumper'
   | 'testpoint'
+  | 'source'
   | 'mechanical';
 
 export interface PointUm {

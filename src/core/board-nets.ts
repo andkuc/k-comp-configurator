@@ -82,7 +82,8 @@ export function findPowerInput(board: BoardProfile, pinId: string): BoardPowerIn
 
 /**
  * Board pin at which the wire of a circuit part ends. A net can have several pins the user has wired to (`boardPinIds`).
- * The minus of a part whose plus is on a supply input stays at that input; all other wires end at a header pin.
+ * The minus of a part whose plus is on a pure supply input (jack, `VIN`) stays at that input; a 5 V pin also feeds
+ * modules, so nothing changes there. All other wires end at a header pin.
  */
 export function pickWireBoardPin(
   board: BoardProfile,
@@ -91,9 +92,10 @@ export function pickWireBoardPin(
   partNetIds: ReadonlyArray<string>
 ): string | null {
   const wired = boardPinIds.filter((id) => board.pins[id]);
-  const input = board.powerInputs?.find(
-    (i) => wired.includes(i.minusPin) && partNetIds.includes(resolveBoardNet(board, i.plusPin).id)
-  );
+  const input = board.powerInputs?.find((i) => {
+    const plus = resolveBoardNet(board, i.plusPin);
+    return plus.nominalVoltageV === undefined && wired.includes(i.minusPin) && partNetIds.includes(plus.id);
+  });
   if (input) return input.minusPin;
   if (wired.length > 0) return wired.find((id) => !board.pins[id].caps.includes('DC_IN_GND')) ?? wired[0];
   const i2c = [board.defaultI2cPins?.sda, board.defaultI2cPins?.scl];
@@ -103,11 +105,12 @@ export function pickWireBoardPin(
 
 /** Lowest input voltage at which the rail behind the input still has its full voltage. */
 export function minInputVoltage(input: BoardPowerInput): number {
+  if (input.minV !== undefined) return input.minV;
   const rail: BoardNet | undefined = SHARED_NETS.find((s) => s.cap === input.feeds)?.net;
   const needed = input.stages.reduceRight((v, stage) => {
     if (stage.kind === 'diode') return v + stage.dropV;
     if (stage.kind === 'linear-regulator') return stage.outV + stage.dropoutV;
     return v;
   }, rail?.nominalVoltageV ?? 0);
-  return Math.round(needed * 10) / 10;
+  return Math.round(needed * 100) / 100;
 }

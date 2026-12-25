@@ -4,9 +4,11 @@
 import {
   assignPartPinNet,
   connectPartPins,
+  connectToJack,
   createEmptyCircuit,
   disconnectCircuitInternalEdge,
   disconnectCircuitPin,
+  insertSupplyDiode,
   removeCircuitPart,
   rotateCircuitPart,
   setCircuitWireWaypoints,
@@ -17,6 +19,7 @@ import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
+import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from '../circuit-slots';
 import { $ } from '../dom-utils';
 import { isLayerOpen } from '../layout/dialog';
 import { isMobileShell } from '../layout/viewport';
@@ -35,13 +38,14 @@ import { clearCircuitDragOverlay } from './wire-drag';
 import type { SelectedCircuitWire } from './wire-renderer';
 
 export interface HardwareCircuitController {
-  sync(derived: DerivedWorkspace): void;
+  sync(derived: DerivedWorkspace, scope: CircuitUiScope): void;
   setDisabled(): void;
   onLocaleChange(): void;
 }
 
-export function createHardwareCircuitController(): HardwareCircuitController {
-  let catalogSource: 'modules' | 'circuit' = 'modules';
+/** `catalogSource`: the half of the parts list that is open at first; a click on "Power" is what loads this code. */
+export function createHardwareCircuitController(catalogSource: CatalogSource = 'modules'): HardwareCircuitController {
+  let scope: CircuitUiScope = 'full';
   let activeCategory: DiscretePartCategory | 'all' = 'all';
   let stageMode: 'workbench' | 'schematic' = 'workbench';
   let selectedPartId: string | null = null;
@@ -83,6 +87,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
   });
   registerDiscretePlacementHost(createDiscretePlacementHost({
     getDoc: () => (lastDerived && state.circuit?.boardId === lastDerived.board.id ? state.circuit : null),
+    getBoard: () => lastDerived?.board ?? null,
     ensureDoc: () => (lastDerived ? ensureCircuit(lastDerived.board) : null),
     commit: (next, partId) => { selectPart(partId); commitCircuit(next); },
     select: (partId) => { selectPart(partId); if (lastDerived) renderAll(lastDerived); },
@@ -159,6 +164,14 @@ export function createHardwareCircuitController(): HardwareCircuitController {
   function bindGlobalHooksOnce(): void {
     if (globalEventsBound) return;
     globalEventsBound = true;
+
+    // A click on a supply warning opens the card of the source it is about.
+    appBus.on('target:flash', ({ circuitPartId }) => {
+      if (!circuitPartId || !lastDerived || !state.circuit?.parts.some((p) => p.id === circuitPartId)) return;
+      selectPart(circuitPartId);
+      renderAll(lastDerived);
+      if (!isMobileShell()) revealCircuitInspector();
+    });
 
     const srcSwitch = $('#catalogSourceSwitch') as HTMLElement | null;
     srcSwitch?.querySelectorAll<HTMLElement>('[data-cat-src]').forEach((btn) => {
@@ -264,22 +277,14 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       selectedPartId = doc?.parts[0]?.id || null;
     }
 
-    const srcSwitch = $('#catalogSourceSwitch') as HTMLElement | null;
     const modBody = $('#modulesCatalogBody') as HTMLElement | null;
     const circuitPanel = $('#circuitCatalogPanel') as HTMLElement | null;
-    if (srcSwitch) {
-      srcSwitch.classList.remove('hidden');
-      srcSwitch.querySelectorAll<HTMLElement>('[data-cat-src]').forEach((b) => {
-        const active = b.dataset.catSrc === catalogSource;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-    }
+    showCatalogSwitch(catalogSource, scope);
     if (modBody) modBody.classList.toggle('hidden', catalogSource === 'circuit');
     if (circuitPanel) {
       circuitPanel.classList.toggle('hidden', catalogSource !== 'circuit');
       if (catalogSource === 'circuit') {
-        circuitPanel.innerHTML = renderCircuitPalettePanelHtml(doc, activeCategory);
+        circuitPanel.innerHTML = renderCircuitPalettePanelHtml(doc, activeCategory, scope);
         bindCircuitPaletteEvents(circuitPanel, {
           onSelectCategory: (cat) => {
             activeCategory = cat;
@@ -297,8 +302,11 @@ export function createHardwareCircuitController(): HardwareCircuitController {
 
     const stageSwitch = $('#hwStageModeSwitch') as HTMLElement | null;
     const schemOverlay = $('#hwSchematicOverlay') as HTMLElement | null;
+    // The short power list starts without a schematic; it comes with the first part.
+    const hasStageSwitch = scope === 'full' || Boolean(doc?.parts.length);
+    if (!hasStageSwitch) stageMode = 'workbench';
     if (stageSwitch) {
-      stageSwitch.classList.remove('hidden');
+      stageSwitch.classList.toggle('hidden', !hasStageSwitch);
       stageSwitch.querySelectorAll<HTMLElement>('[data-hw-stage]').forEach((b) => {
         const active = b.dataset.hwStage === stageMode;
         b.classList.toggle('active', active);
@@ -377,7 +385,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
 
     const inspSlot = $('#circuitInspectorSlot') as HTMLElement | null;
     if (inspSlot) {
-      const html = renderCircuitInspectorHtml(board, doc, selectedPartId, pendingKey);
+      const html = renderCircuitInspectorHtml(board, doc, selectedPartId, pendingKey, derived.supplies);
       inspSlot.classList.toggle('hidden', !html);
       inspSlot.innerHTML = html;
       if (html) {
@@ -401,6 +409,8 @@ export function createHardwareCircuitController(): HardwareCircuitController {
             appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
           },
           onRemovePart: removePart,
+          onInsertDiode: (partId) => { if (doc) commitCircuit(insertSupplyDiode(doc, partId)); },
+          onConnectToJack: (partId) => { if (doc) commitCircuit(connectToJack(doc, board, partId)); },
           onOpenShield: () => {
             const shieldBtn = document.querySelector<HTMLElement>('[data-workspace-tab="shield"]');
             shieldBtn?.click();
@@ -411,7 +421,8 @@ export function createHardwareCircuitController(): HardwareCircuitController {
   }
 
   return {
-    sync(derived: DerivedWorkspace): void {
+    sync(derived: DerivedWorkspace, nextScope: CircuitUiScope): void {
+      scope = nextScope;
       renderAll(derived);
     },
     setDisabled(): void {
@@ -421,24 +432,7 @@ export function createHardwareCircuitController(): HardwareCircuitController {
       pendingWire = null;
       selectedWire = null;
       setPendingLink(null);
-      const hideIds = [
-        '#catalogSourceSwitch',
-        '#circuitCatalogPanel',
-        '#hwStageModeSwitch',
-        '#hwSchematicOverlay',
-        '#circuitWireBanner',
-        '#circuitInspectorSlot'
-      ];
-      for (const id of hideIds) {
-        const el = $(id) as HTMLElement | null;
-        if (el) el.classList.add('hidden');
-      }
-      const modBody = $('#modulesCatalogBody') as HTMLElement | null;
-      if (modBody) modBody.classList.remove('hidden');
-      const cw = $('#circuitWiresLayer') as SVGElement | null;
-      if (cw) cw.innerHTML = '';
-      const cl = $('#circuitLayer') as SVGElement | null;
-      if (cl) cl.innerHTML = '';
+      hideCircuitSlots();
     },
     onLocaleChange(): void {
       if (lastDerived) renderAll(lastDerived);
