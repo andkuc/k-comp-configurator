@@ -9,6 +9,7 @@ import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyCheckId,
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
+const BUDDY = BOARDS.tinyarcbuddy;
 
 type Params = CircuitPartInstance['params'];
 
@@ -23,7 +24,7 @@ function withSource(choice: string, opts: { board?: BoardProfile; plus?: string;
 }
 
 function statusOf(doc: CircuitDocument, boardMa = 95, modulePins: string[] = []): SupplyStatus {
-  return computeSupplyStatuses(doc.boardId === ESP32.id ? ESP32 : KCOMP, doc, boardMa, modulePins)[0];
+  return computeSupplyStatuses(BOARDS[doc.boardId], doc, boardMa, modulePins)[0];
 }
 
 function reportOf(choice: string, boardMa = 95, opts: Parameters<typeof withSource>[1] = {}): SupplyReport {
@@ -137,6 +138,20 @@ describe('the other inputs', () => {
     expect([alone.requiredV, alone.pinLimitV, idsOf(alone)]).toEqual([3.75, 20, ['SUP-04']]);
     const shared = statusOf(doc, 80, ['5V_L']).report!;
     expect([shared.pinLimitV, idsOf(shared)]).toEqual([5.5, ['SUP-03', 'SUP-04']]);
+  });
+
+  it('Tiny Arc Buddy: 3 AA behind a diode fit its VCC pin, 2 are too weak, 4 too strong, and S4 has to be off', () => {
+    const behindDiode = (choice: string, params?: Params): SupplyReport => {
+      const { doc, id } = withSource(choice, { board: BUDDY, plus: 'VCC', minus: 'GND', params });
+      expect(idsOf(statusOf(doc, 4).report)).toContain('SUP-04');
+      return statusOf(insertSupplyDiode(doc, id), 4).report!;
+    };
+    expect(idsOf(behindDiode('battery:2xAA'))).toEqual(['SUP-01']);
+    expect(idsOf(behindDiode('battery:3xAA'))).toEqual([]);
+    expect(idsOf(behindDiode('battery:4xAA', { chemistry: 'nimh' }))).toEqual([]);
+    const strong = behindDiode('battery:4xAA');
+    expect([strong.requiredV, strong.pinLimitV, idsOf(strong)]).toEqual([3.05, 5.5, ['SUP-03']]);
+    expect(strong.input.stages).toEqual([{ kind: 'selector', ref: 'S4', position: 'OFF' }]);
   });
 
   it('a board without data for its inputs gives no report', () => {

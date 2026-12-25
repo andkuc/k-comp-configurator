@@ -57,6 +57,25 @@
       "PB5"
     ]
   },
+  "powerInputs": [
+    {
+      "id": "VCC_PIN",
+      "plusPin": "VCC",
+      "minusPin": "GND",
+      "connector": "pin-header",
+      "stages": [
+        {
+          "kind": "selector",
+          "ref": "S4",
+          "position": "OFF"
+        }
+      ],
+      "feeds": "3V3",
+      "minV": 2.7,
+      "maxV": 5.5,
+      "limitedBy": "ATtiny85"
+    }
+  ],
   "i2cHeaderOrder": [],
   "defaultI2cPins": {
     "sda": "PB3",

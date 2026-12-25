@@ -117,6 +117,14 @@ The board has no jack. An external supply goes to the 5 V pin, never together wi
 - **3 AA alkaline** or **4 AA NiMH**, each with a 1N5819, are the right packs. 4 AA alkaline are too strong as soon as a 5 V module is connected.
 - Copies of the board often have another regulator (AMS1117, dropout above 1 V). For those the numbers do not hold.
 
+### 3.2 Tiny Arc Buddy
+
+Its coin cell is connected to `VCC` only through the switch S4. There is no diode and no regulator, so an external battery at `VCC` and `GND` supplies the ATtiny85 and the OLED directly.
+
+- **2.7 to 5.5 V:** range of the ATtiny85 at 8 MHz (data sheet).
+- **S4 on `OFF`:** otherwise the external battery charges the coin cell.
+- **3 AA alkaline** or **4 AA NiMH**, each with a 1N5819, are the right packs. 2 AA are too weak behind the diode, 4 AA alkaline too strong.
+
 ## 4. Teaching
 
 ### 4.1 Three questions
@@ -335,7 +343,7 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | Step | Content | Size | Done when |
 | :--- | :--- | :--- | :--- |
 | `PS-0` ✓ (`#153`) | `R1`, `NET_VIN`, jack terminals and `powerInputs` of the K-Comp V2 | S | Both `VIN` pins are one net; jack can be wired; old projects open unchanged otherwise |
-| `PS-1` ✓ (`#155`) | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet); those of the TinyArcBuddy are still open (they belong into its own repository, the bundle here is locked); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
+| `PS-1` ✓ (`#155`) | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet); those of the TinyArcBuddy (`VCC` pin, in its own repository, here by sync); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
 | `PS-2` | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
 | `PS-3` | Fuse, battery measurement with code block, connectors, `SUP-08` | M | A project warns on the OLED when its battery is low |
 | `PS-4` | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
@@ -378,5 +386,6 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 
 - Holders: [Keystone catalog page AA/AAA](https://learning.media.mit.edu/projects/gogo/parts_pdf/AApack%20-%201007.pdf), [RS PRO 3 AA](https://docs.rs-online.com/20de/A700000006711048.pdf), [Rapid 9 V](https://static.rapidonline.com/pdf/18-0590_v1.pdf), [Keystone 1294 9 V](https://www.farnell.com/datasheets/1703900.pdf). Shop data: 4 AA [1](https://make.net.za/product/6me0201/), [2](https://make.net.za/product/4-cell-aa-battery-holder-type-1/), [3](https://handsontec.com/index.php/product/aa-battery-holder-4x-cells/); 6 AA [RS](https://uk.rs-online.com/web/p/battery-holders/1854635), [Conrad](https://www.conrad.com/en/p/tru-components-tc-13220544-battery-tray-6x-aa-stud-and-socket-l-x-w-x-h-61-x-48-x-29-mm-3305136.html), [SBH361A, the outlier](https://www.datasheets.com/memory-protection-devices/sbh361a).
 - Cells: [Energizer E91 (AA)](https://www.farnell.com/datasheets/1571853.pdf) ([second copy](https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf)), [EN92 (AAA)](https://data.energizer.com/pdfs/EN92EU0126.pdf), [522 (9 V)](https://www-users.cs.york.ac.uk/~mjf/zergling/Datasheet/E522.pdf), [NH15 (AA NiMH)](https://data.energizer.com/pdfs/nh15-2300gl1220.pdf), [NH12 (AAA NiMH)](https://data.energizer.com/pdfs/nh12-800.pdf).
+- ATtiny85: [data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-2586-AVR-8-bit-Microcontroller-ATtiny25-ATtiny45-ATtiny85_Datasheet.pdf); way of the current from `hardware/TinyArcBuddy.sch` in its repository.
 - ESP32-S3: [schematic DevKitC-1 V1.1](https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf), [SGM2212](https://www.endrich.com/Datenbl%C3%A4tter/Aktive%20Komponenten/1690103353.pdf).
 - LM7805: [TI LM340 / LM7805](https://www.ti.com/lit/gpn/LM340) (dropout), [Fairchild LM78XX](https://www.eg.bucknell.edu/~dkelley/eceg350/lab/Datasheet_LM78xx.pdf) (65 K/W, input from 7 V). Which make is on the board is not in the schematic.
