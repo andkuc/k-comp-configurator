@@ -132,7 +132,7 @@ body[data-workspace="shield"] .workspace-stage {
   gap: 5px;
 }
 .shield-panel-close {
-  padding: 0 5px;
+  padding: 1px 5px;
   min-width: 22px;
 }
 .shield-palette,
@@ -786,6 +786,13 @@ html[data-theme="light"] .shield-meter-bar {
   align-items: center;
   gap: 2px;
 }
+/* #148: buttons with a single character (grid 5 and 1, text L C R, layer ●) are not narrower than high */
+.shield-opt-seg .btn-xs,
+.shield-pop-chips .btn-xs,
+.shield-layer-row .btn-xs {
+  min-width: 24px;
+  justify-content: center;
+}
 .shield-file-btn {
   display: inline-flex;
   align-items: center;
@@ -1410,7 +1417,7 @@ html[data-theme="light"] .shield-explode-wrap input[type="range"] {
 .shield-cli-close {
   flex: 0 0 auto;
   min-width: 22px;
-  padding: 0 5px;
+  padding: 1px 5px;
 }
 .shield-cli-suggest {
   display: flex;
@@ -1684,6 +1691,12 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
 }
 .shield-sheet .shield-outline-zones-list {
   max-height: none;
+}
+/* #148: the small size is for the bars around the canvas; in a sheet, under a finger, the buttons stay as wide as a .btn */
+.shield-sheet .btn-xs {
+  padding: 5px 10px;
+  gap: 5px;
+  font-size: var(--fs-md);
 }
 .shield-sheet-grid {
   display: grid;

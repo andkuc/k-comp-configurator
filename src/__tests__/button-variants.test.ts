@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #123 Buttons: `.btn` alone looks like the theme and not like the browser, no default beats a variant, and every variant
 // the markup names has a rule. #149: white text on the blue fill, and the blue text of a chosen tab, have at least 4.5:1.
+// #148: `.btn-xs` is the small size of the Shield bars, and touch keeps its own minimum.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { beats, cascade, declarations, element, selectors, specificity, valueAt } from './helpers/css-cascade';
@@ -80,7 +81,7 @@ describe('#123 buttons without a variant', () => {
 describe('#123 variants', () => {
   it('no color or font of a plain .btn beats a variant', () => {
     const rules = cascade(); // with the rules in @media blocks
-    const firstVariant = rules.findIndex((r) => selectors(r).some((s) => /^\.btn-(?!sm\b)/.test(s)));
+    const firstVariant = rules.findIndex((r) => selectors(r).some((s) => /^\.btn-(?!(?:sm|xs)\b)/.test(s)));
     const plain = rules.flatMap((r, index) => selectors(r).map((selector) => ({ selector, index, props: Object.keys(declarations(r)) })))
       .filter(({ selector, props }) => /\.btn(?![\w-])(?::[^\s.]+(?:\([^\s]*\))?|\.active)*$/.test(selector) && props.some((p) => PAINT.includes(p)));
     expect(plain.map((p) => p.selector)).toEqual([PLAIN, HOVER, ACTIVE, ACTIVE_HOVER]);
@@ -95,18 +96,15 @@ describe('#123 variants', () => {
   });
 
   it('every btn-* class in the markup has a rule', () => {
-    /** Named in the markup without a rule: the size of `.btn` applies (follow-up #148). */
-    const WITHOUT_RULE = ['btn-xs'];
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).map((f) => f.replace(/\\/g, '/'))
       .filter((f) => f.endsWith('.ts') && !/(?:^|\/)(?:__tests__|packs|i18n)\//.test(f)).map((f) => `src/${f}`);
     const used = new Map<string, string>();
     for (const file of [...files, 'index.html']) {
       for (const [name] of readFileSync(file, 'utf8').matchAll(/(?<![\w-])btn-[a-z][a-z-]*/g)) if (!used.has(name)) used.set(name, file);
     }
-    expect([...used.keys()]).toEqual(expect.arrayContaining(['btn-primary', 'btn-ghost', 'btn-danger', 'btn-danger-ghost', 'btn-accent-ghost']));
+    expect([...used.keys()]).toEqual(expect.arrayContaining(['btn-xs', 'btn-primary', 'btn-ghost', 'btn-danger', 'btn-danger-ghost', 'btn-accent-ghost']));
     const styled = new Set(cascade().flatMap(selectors).flatMap((s) => s.match(/\.btn-[\w-]+/g) ?? []).map((c) => c.slice(1)));
-    expect([...used].filter(([name]) => !styled.has(name) && !WITHOUT_RULE.includes(name)).map(([name, file]) => `${name} (${file})`)).toEqual([]);
-    expect(WITHOUT_RULE.filter((name) => styled.has(name) || !used.has(name)), 'exceptions that are no longer needed').toEqual([]);
+    expect([...used].filter(([name]) => !styled.has(name)).map(([name, file]) => `${name} (${file})`)).toEqual([]);
   });
 });
 
@@ -173,5 +171,53 @@ describe('#149 the blue of chosen and primary controls', () => {
       const back = over(at('background'), rgba('var(--surface)', theme));
       expect(contrast(at('color'), back), `${chain}, ${theme}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('#148 the size of .btn-xs', () => {
+  const at = (chain: string, prop: string, viewport = {}): string => {
+    const value = valueAt(element(chain), prop, 1024, viewport);
+    if (value === null) throw new Error(`no ${prop} for ${chain}`);
+    return value;
+  };
+  const px = (value: string): number => parseFloat(value.replace(/var\((--[\w-]+)\)/, (_, name: string) => THEMES.dark[name] ?? '').replace(/^calc\(/, ''));
+  /** Font size and padding (at the sides, above and below the text) of a button. */
+  const size = (cls: string): { font: number; side: number; vertical: number } => {
+    const [vertical, side] = at(`html body button.${cls}`, 'padding').split(' ').map(px);
+    return { font: px(at(`html body button.${cls}`, 'font-size')), side, vertical };
+  };
+
+  it('is smaller than .btn-sm, which is smaller than .btn', () => {
+    const [xs, sm, md] = ['btn.btn-xs', 'btn.btn-sm', 'btn'].map(size);
+    for (const key of ['font', 'side', 'vertical'] as const) {
+      expect(xs[key], `xs < sm: ${key}`).toBeLessThan(sm[key]);
+      expect(sm[key], `sm < md: ${key}`).toBeLessThan(md[key]);
+    }
+  });
+
+  it('is as high as the fields beside it in the options bar', () => {
+    const { font, vertical } = size('btn.btn-xs');
+    const height = font * Number(at('html body button.btn.btn-xs', 'line-height')) + 2 * vertical + 2;
+    for (const field of ['input.shield-opt-num', 'input.shield-opt-text', 'select.shield-select.shield-opt-select']) {
+      expect(Math.abs(height - px(at(`html body div.shield-options-bar ${field}`, 'height'))), field).toBeLessThan(0.5);
+    }
+  });
+
+  it('a button with a single character is at least 24 px wide', () => {
+    for (const group of ['shield-opt-seg', 'shield-pop-chips', 'shield-layer-row']) {
+      expect(at(`html body div.${group} button.btn.btn-xs`, 'min-width'), group).toBe('24px');
+      expect(at(`html body div.${group} button.btn.btn-xs`, 'justify-content'), group).toBe('center');
+    }
+  });
+
+  it('keeps the touch sizes: --tap-min, and --tap-comfort in a sheet of the Shield view', () => {
+    const coarse = { coarse: true };
+    expect(at('html body div.shield-options-bar button.btn.btn-xs', 'min-height', coarse)).toBe('var(--tap-min)');
+    expect(at('html body div.shield-sheet div.shield-options-bar button.btn.btn-xs', 'min-height', coarse)).toBe('var(--tap-comfort)');
+    for (const prop of ['padding', 'font-size']) {
+      expect(at('html body div.shield-sheet div.shield-pop-chips button.btn.btn-xs', prop, coarse), `sheet, ${prop}`).toBe(at('html body button.btn', prop));
+      expect(at('html body div.shield-pop-chips button.btn.btn-xs', prop, coarse), `popover, ${prop}`).toBe(at('html body button.btn.btn-xs', prop));
+    }
+    expect(cascade().filter((r) => selectors(r).some((s) => /\.btn-xs/.test(s))).flatMap((r) => Object.keys(declarations(r))).filter((p) => /height$/.test(p) && p !== 'line-height')).toEqual([]);
   });
 });

@@ -123,6 +123,8 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .btn:where(.active) { background: var(--btn-on-bg); color: var(--btn-on-ink); border-color: var(--accent); }
 .btn:where(.active:hover:not(:disabled)) { color: var(--ink-bright); }
 .btn-sm { padding: 4px 9px; font-size: var(--fs-sm); }
+/* #148: 24 px high like the fields beside it in the Shield bars. The line height makes that the same in every font and with an emoji. */
+.btn-xs { padding: 3px 7px; font-size: var(--fs-xs); line-height: 1.4; gap: 4px; }
 .btn-primary { background: var(--accent-fill); color: #fff; border-color: transparent; }
 .btn-primary:hover { background: var(--accent-fill-hover); }
 .btn-danger { background: #b91c1c; color: #fff; border-color: transparent; }
