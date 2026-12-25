@@ -57,6 +57,8 @@ export function runShieldPreflightCheck(
   ];
   const ipc2221 = analyzeIpc2221Traces(doc, 10);
 
+  // Below a plug-in Shield its own joints need room, on a carrier the parts below the board that stands on it
+  const clearance = assembly.topology === 'top-shield' ? { code: 'MECH_LEAD_CLEARANCE', below: 'the Shield' } : { code: 'MECH_HEADROOM', below: `the ${board.shortName}` };
   const mechIssues: ShieldDiagnosticIssue[] = assembly.collisions.map((c, idx) => ({
     id: `mech_col_${idx}_${c.bodyAId}`,
     category: 'mechanics',
@@ -66,7 +68,7 @@ export function runShieldPreflightCheck(
     xUm: c.xUm,
     yUm: c.yUm,
     ...(c.gapUm !== undefined
-      ? { code: 'MECH_LEAD_CLEARANCE', title: c.severity === 'error' ? 'No room below the Shield' : 'Little air below the Shield' }
+      ? { code: clearance.code, title: `${c.severity === 'error' ? 'No room' : 'Little air'} below ${clearance.below}` }
       : { code: 'MECH_3D_COLLISION', title: '3D mechanical clearance collision' })
   }));
 

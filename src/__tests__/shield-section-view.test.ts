@@ -4,7 +4,6 @@
 // Finding, Skill Levels, Three Languages, and That Nothing of It Is Saved. Without matchMedia the lines jump instead of gliding.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { computeShieldCopperPours, createDefaultGndZone, createShieldFromBoard, gapAtCellUm, resolveAllPads } from '../core/shield';
 import { buildShareLink, serializeProjectDocument } from '../core/persistence';
 import { state } from '../core/state';
@@ -19,7 +18,7 @@ import { buildCutModel, type CutModel } from '../workspaces/views/shield/section
 import { createShieldSectionHost } from '../workspaces/views/shield/section-host';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
-import { C11, KCOMP, padOf, stackOf, withPart } from './helpers/section-scenes';
+import { C11, ESP32, KCOMP, padOf, stackOf, withPart } from './helpers/section-scenes';
 import { pointer } from './helpers/shield-touch-env';
 
 type Level = 'beginner' | 'intermediate' | 'professional';
@@ -47,7 +46,8 @@ const shieldWithR1 = () =>
 let mod: WorkspaceModule | null = null;
 /** The session of the open workspace. */
 let store: ShieldSessionStore;
-const project = (): DerivedWorkspace => ({ ...deriveWorkspace(), board: KCOMP });
+let board = KCOMP;
+const project = (): DerivedWorkspace => ({ ...deriveWorkspace(), board });
 
 const originalWidth = window.innerWidth;
 /** Sections of the bottom nav the workspace has asked for. */
@@ -75,7 +75,7 @@ async function openSection(level?: Level): Promise<void> {
 /** Model and scale of the pictures as the view has them, for its sizes without a real layout: 600 × 520 px. */
 function pictureOf(axis: 'x' | 'y' = 'x'): { model: CutModel; l: CutLayout } {
   const { board, doc, assembly, pours, cachedPads: pads } = store;
-  const model = buildCutModel({ board: board!, doc: doc!, assembly: assembly!, pours: pours?.islands ?? [], pads, components: CATALOG.components });
+  const model = buildCutModel({ board: board!, doc: doc!, assembly: assembly!, pours: pours?.islands ?? [], pads });
   return { model, l: computeCutLayout(model, axis, 600, 520) };
 }
 const atA = (): number => +grip('a').getAttribute('aria-valuenow')!;
@@ -102,6 +102,7 @@ const clickAt = (el: Element, x: number, y: number): void => {
 beforeEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
+  board = KCOMP;
   setActiveBoard('kcomp-v2');
   asked.length = 0;
   Object.assign(state, { boardId: 'kcomp-v2', active: [], circuit: null, shield: shieldWithR1() });
@@ -344,6 +345,27 @@ describe('#163 jumps to a place', () => {
     expect(reading()).toContain('Lead R1.2');
   });
 
+  it.each(['wing-carrier-70x76', 'compact-carrier-35x72'])('%s: a relay below the DevKit is shown there with the height the coach names (#159)', async (preset) => {
+    board = ESP32;
+    setActiveBoard(ESP32.id);
+    const doc = withPart(createShieldFromBoard(ESP32, preset), 'Relay_SPDT_SRD05V', { xUm: 12_700, yUm: 34_500 }, { id: 'k1', refDes: 'K1' });
+    Object.assign(state, { boardId: ESP32.id, shield: doc });
+    open();
+    click('[data-shield-phase="check"]');
+    const cards = all('[data-coach-focus]').filter((c) => c.querySelector('.shield-badge')!.textContent === 'MECHANICS');
+    expect(cards.map((c) => c.querySelector('strong')!.textContent)).toEqual(['No room below the ESP32-S3 DevKit']);
+    expect(cards[0].textContent).toContain('K1 (SRD-05V) needs 4.20 mm more room below the ESP32-S3 DevKit.');
+    cards[0].querySelector<HTMLElement>('[data-coach-section]')!.click();
+    await isDrawn();
+    expect(store.section).toMatchObject({ atUm: 34_500, nearUm: 12_700 });
+    expect(reading()).toContain('−4.2 mm');
+    expect(reading()).not.toContain('≈');
+    expect(all('[data-cut-spot]').map((b) => b.textContent)).toEqual(['ESP32-S3 DevKit ↔ K1−4.2\u00a0mm']);
+    expect(q('[data-cut-spot]').getAttribute('aria-current')).toBe('true');
+    click('button[data-cut-axis="y"]');
+    expect(reading()).toContain('−4.2 mm');
+  });
+
   it('on a phone the finding also brings the board into view, and the view has its own way back to 2D', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
     open();
@@ -404,7 +426,7 @@ describe('#163 the same picture on every level', () => {
     // Copper makes the Shield 35 µm thicker: in the model the capacitors stand in it, in the picture they only touch it
     const bare = createShieldFromBoard(KCOMP);
     const { board, doc, assembly } = stackOf(KCOMP, { ...bare, zones: [createDefaultGndZone(bare, 'B.Cu')] });
-    const { map } = buildCutModel({ board, doc, assembly, pours: computeShieldCopperPours(doc, board).islands, pads: resolveAllPads(doc), components: CATALOG.components });
+    const { map } = buildCutModel({ board, doc, assembly, pours: computeShieldCopperPours(doc, board).islands, pads: resolveAllPads(doc) });
     const lowest = Math.min(...Array.from({ length: map.rows * map.columns }, (_, i) => gapAtCellUm(map, i % map.columns, Math.floor(i / map.columns))));
     expect(Math.round(lowest)).toBe(-35);
     expect(gapMapSvg(map)).toContain('is-warn');

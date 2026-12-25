@@ -17,6 +17,7 @@ import {
   type WorldEnclosureFeature
 } from '../../types';
 import { primitiveAabbUm } from './body-geom';
+import { findCarrierIssues } from './carrier-clearance';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
 import { mmToUm, transformLocalToWorldUm } from './model';
@@ -250,7 +251,7 @@ export function buildMechanicalAssemblyIR(
   }
 
   // Live 3D AABB collision checks:
-  // 1) Shield parts vs Base-board solid bodies
+  // 1) Shield parts vs Base-board solid bodies, on a carrier also vs the underside of the base board
   // 2) Shield parts vs Shield parts
   // 3) Shield PCB slab (outline minus cutouts) vs Base-board tall components (when a preset overlaps a tall component!)
   const collisions: AssemblyCollisionIssue[] = [];
@@ -276,7 +277,13 @@ export function buildMechanicalAssemblyIR(
     }
   }
 
-  for (const sb of shieldBodies) {
+  // On a carrier the parts stand below the base board. What reaches through its PCB has this one finding, not another one
+  // for every body on top of it
+  const tooTall = isTopShield ? [] : findCarrierIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, boardName: board.shortName });
+  const throughBase = new Set(tooTall.filter((c) => c.severity === 'error').map((c) => c.bodyAId));
+  collisions.push(...tooTall);
+
+  for (const sb of shieldBodies.filter((b) => !throughBase.has(b.id))) {
     for (const bb of baseBodies) {
       const vol = overlapVolumeUm3(sb.aabbUm, bb.aabbUm);
       if (vol > 0) {

@@ -8,6 +8,7 @@ import {
   computeSideView,
   cutRangeUm,
   findCutStops,
+  findHeadroomSpots,
   findPlanLevels,
   findTightSpots,
   gapAtCellUm,
@@ -26,14 +27,12 @@ import {
   type Silhouette,
   type TightSpot
 } from '../../../../core/shield';
-import type { BoardProfile, ComponentDef, MechanicalAssemblyIR, ShieldDocument, ShieldOutlineRectUm } from '../../../../types';
+import type { BoardProfile, MechanicalAssemblyIR, ShieldDocument, ShieldOutlineRectUm } from '../../../../types';
 
 /** Gaps up to this size are in the list, in the ribbon and in the map. */
 export const TIGHT_LIMIT_UM = 2_500;
 /** Closer than this is a finding of the pre-flight check. */
 export const CLOSE_LIMIT_UM = 500;
-/** Two surfaces that lie on each other in the model. Copper alone makes 35 µm, and no height is known that well. */
-export const TOUCH_UM = 50;
 /** Two tight spots closer than this are at the same place. */
 export const SAME_SPOT_UM = 1_000;
 /** The plan above everything lies this far above the highest part. */
@@ -94,7 +93,6 @@ export interface CutModelInput {
   readonly assembly: MechanicalAssemblyIR;
   readonly pours: ReadonlyArray<ComputedPourIsland>;
   readonly pads: ReadonlyArray<ResolvedPad>;
-  readonly components: ReadonlyArray<ComponentDef>;
 }
 
 function unite(a: ShieldOutlineRectUm, b: ShieldOutlineRectUm): ShieldOutlineRectUm {
@@ -155,9 +153,9 @@ function collectParts(input: CutModelInput, scene: ShieldSectionScene): Map<stri
   return parts;
 }
 
-/** The bare board above a part says nothing new where a lead comes even closer to that part. */
+/** The bare Shield above a part says nothing new where a lead comes even closer to that part. */
 function worthListing(spot: TightSpot, i: number, all: ReadonlyArray<TightSpot>): boolean {
-  const isBare = spot.upper.kind === 'board' || FLAT_COPPER.has(spot.upper.kind);
+  const isBare = spot.upper.board === 'shield' && (spot.upper.kind === 'board' || FLAT_COPPER.has(spot.upper.kind));
   return !isBare || !all.slice(0, i).some((s) => Math.hypot(s.xUm - spot.xUm, s.yUm - spot.yUm) < SAME_SPOT_UM);
 }
 
@@ -171,10 +169,11 @@ function ribbonOf(map: AirGapMap, axis: CutAxis): RibbonMark[] {
 }
 
 export function buildCutModel(input: CutModelInput): CutModel {
-  const { board, doc, assembly, pours, pads, components } = input;
-  const scene = buildShieldSolids({ assembly, doc, pours, components });
+  const { board, doc, assembly, pours, pads } = input;
+  const scene = buildShieldSolids({ assembly, doc, pours });
   const map = buildAirGapMap(scene);
-  const spots = findTightSpots(map, TIGHT_LIMIT_UM).filter(worthListing);
+  const isCarrier = scene.upperBoard === 'base';
+  const spots = (isCarrier ? findHeadroomSpots(scene, TIGHT_LIMIT_UM) : findTightSpots(map, TIGHT_LIMIT_UM)).filter(worthListing);
   const parts = collectParts(input, scene);
   const range = { x: cutRangeUm(scene, 'x'), y: cutRangeUm(scene, 'y') };
   const { overallBoundsUm: all } = assembly;

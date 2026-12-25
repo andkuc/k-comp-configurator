@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Plan or Section B–B as SVG: Seen From Above in Pale Colours, Cut at the Chosen Height, With the Line A–A, Tight Spots & Air Gap Map
-import { gapAtCellUm, computePlan, type AirGap, type AirGapMap, type PlanFace, type ShieldSolid } from '../../../../core/shield';
+import { TOUCH_UM, gapAtCellUm, computePlan, type AirGap, type AirGapMap, type PlanFace, type ShieldSolid } from '../../../../core/shield';
 import { escapeHtml } from '../../../../core/html';
 import { GRIP_PX, type CutLayout } from './layout';
-import { CLOSE_LIMIT_UM, TIGHT_LIMIT_UM, TOUCH_UM, type CutModel, type RibbonMark } from './model';
+import { CLOSE_LIMIT_UM, TIGHT_LIMIT_UM, type CutModel, type RibbonMark } from './model';
 import { gapTone } from './names';
 import { holesPath, planPath, surfaceOf, textWidth } from './shapes';
 

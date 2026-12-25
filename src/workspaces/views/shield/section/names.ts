@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Words of the Section View (#163): What a Solid Is Called, Lengths, and Which Heights Are Only Model Values
-import { SOLDER_JOINT_UM, formatShieldCoordValue, type AirGap, type CutAxis, type CutStop, type ShieldSolid, type ShieldUnit, type TightSpot } from '../../../../core/shield';
+import { SOLDER_JOINT_UM, TOUCH_UM, formatShieldCoordValue, type AirGap, type CutAxis, type CutStop, type ShieldSolid, type ShieldUnit, type TightSpot } from '../../../../core/shield';
 import type { WorkspaceContext } from '../../../types';
-import { CLOSE_LIMIT_UM, TOUCH_UM, type CutModel } from './model';
+import { CLOSE_LIMIT_UM, type CutModel } from './model';
 
 type Translate = WorkspaceContext['t'];
 

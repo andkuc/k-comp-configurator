@@ -103,12 +103,15 @@ describe('#157 what hangs below the Shield', () => {
     expect(below({ ...doc, parts: [...doc.parts, standoff] })).toEqual([]);
   });
 
-  it('needs no check on a carrier, which lies below its base board', () => {
+  it('leaves a carrier, which lies below its base board, to the check of the room above its parts (#159)', () => {
     const esp = BOARDS['esp32-s3-devkit'];
     const carrier = createShieldFromBoard(esp);
     for (const side of ['top', 'bottom'] as const) {
       expect(below(withPart('R_Axial_RM10.16', 15_000, 30_000, { side }, carrier), esp)).toEqual([]);
     }
+    const relay = (side: 'top' | 'bottom') => below(withPart('Relay_SPDT_SRD05V', 12_700, 34_500, { id: 'k1', side }, carrier), esp);
+    expect(relay('top').map((c) => [c.bodyAId, c.gapUm])).toEqual([['k1', -4_200]]);
+    expect(relay('bottom')).toEqual([]);
   });
 
   it('measures parts on the bottom side against the board below, without repeating an overlap that is known', () => {

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Linked Section View of the Shield Stack (#163, Lazy Chunk): Section Above Plan, Each With the Slider of the Other, as SVG Without WebGL
-import { CATALOG } from '../../../../catalog';
 import {
   computeColumn,
   computeGapAlongCut,
@@ -385,7 +384,7 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
       }
       if (isNew) {
         source = inputs;
-        model = buildCutModel({ board, doc, assembly, pours: pours?.islands ?? [], pads: cachedPads, components: CATALOG.components });
+        model = buildCutModel({ board, doc, assembly, pours: pours?.islands ?? [], pads: cachedPads });
         drawn.clear();
         size = '';
         look = null;

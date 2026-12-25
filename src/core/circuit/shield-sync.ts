@@ -37,7 +37,7 @@ import {
   resolvePartPackageId
 } from './parts-registry';
 import { withoutOffBoardParts } from './power-parts';
-import { createPlacementArea, findCollisionFreeSpot, type PlacementBoxUm } from './shield-placement';
+import { createPlacementArea, findCollisionFreeSpot, keepClearOfBase, type PlacementBoxUm } from './shield-placement';
 
 export interface ShieldSyncInput {
   readonly board: BoardProfile;
@@ -136,6 +136,7 @@ function ensureSyncedModuleFootprint(
         colorHex: '#0ea5e9'
       }
     ],
+    ...(phys ? { moduleGeometry: phys } : {}),
     ...(bridge?.enclosureFeatures ? { enclosureFeatures: bridge.enclosureFeatures } : {})
   });
 }
@@ -196,6 +197,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     }));
   // New parts land on the real board edge (notches, cutout windows and drawn Edge.Cuts included)
   const placementArea = createPlacementArea(resolveEffectiveOutline(baseDoc).outline, keepOuts);
+  const placedOn = { board, doc: baseDoc, area: placementArea };
 
   const preservedMech = baseDoc.parts.filter(isMechanicalRole);
   const existingModules = baseDoc.parts.filter((p) => p.role === 'module-bridge');
@@ -284,7 +286,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     } else {
       const spot = findCollisionFreeSpot(placementArea, fp, occupied, nextParts.length);
       const refDes = allocateNextRefDes({ ...baseDoc, parts: nextParts }, fp.refPrefix);
-      const created: PlacedShieldPart = {
+      const first: PlacedShieldPart = {
         id: `mod_${inst.instanceId}`,
         refDes,
         footprintId: fp.id,
@@ -299,6 +301,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
         moduleBridgeMode: mode,
         padNets
       };
+      const created = keepClearOfBase(first, occupied, placedOn);
       addedCount++;
       nextParts.push(created);
       occupied.push(getPartCourtyardBoundsUm(created, fp));
@@ -350,7 +353,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
         occupied.push(getPartCourtyardBoundsUm(syncedPart, fp));
       } else {
         const spot = findCollisionFreeSpot(placementArea, fp, occupied, nextParts.length);
-        const created: PlacedShieldPart = {
+        const first: PlacedShieldPart = {
           id: cPart.id,
           refDes: cPart.refDes,
           footprintId: resolvedFpId,
@@ -366,6 +369,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
           padNets,
           electricalParams: { ...cPart.params }
         };
+        const created = keepClearOfBase(first, occupied, placedOn);
         addedCount++;
         nextParts.push(created);
         occupied.push(getPartCourtyardBoundsUm(created, fp));

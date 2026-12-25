@@ -5,7 +5,6 @@ import type {
   AssemblyBoardLayer,
   AssemblySolidBody,
   Body3dPrimitive,
-  ComponentDef,
   CopperLayerId,
   MechanicalAssemblyIR,
   PlacedShieldPart,
@@ -76,16 +75,16 @@ export interface ShieldSectionScene {
   /** In drawing order: what sits inside another solid comes after it. */
   readonly solids: ReadonlyArray<ShieldSolid>;
   readonly upperBoard: 'base' | 'shield';
-  /** Underside of the upper board. */
+  /** Underside and top of the upper board. */
   readonly upperBottomUm: number;
+  readonly upperTopUm: number;
   readonly shieldBoundsUm: ShieldOutlineRectUm;
 }
 
 export interface ShieldSectionInput {
-  readonly assembly: MechanicalAssemblyIR;
+  readonly assembly: Pick<MechanicalAssemblyIR, 'layers' | 'bodies'>;
   readonly doc: ShieldDocument;
   readonly pours: ReadonlyArray<ComputedPourIsland>;
-  readonly components: ReadonlyArray<ComponentDef>;
 }
 
 /** Surface on which something stands, and the direction away from it. Heights count from here. */
@@ -269,10 +268,11 @@ function addMatingHeaders(b: Build, base: AssemblyBoardLayer, shield: AssemblyBo
 }
 
 /** Bodies, header and joints of a breakout module, on the same measures as the 3D view. */
-function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | undefined, def: ComponentDef | undefined, pads: ReadonlyArray<ResolvedPad>): void {
+function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | undefined, pads: ReadonlyArray<ResolvedPad>): void {
   const face = b.faces[part.side];
   const mode = part.moduleBridgeMode;
-  const phys = def?.shieldBridge?.physicalMm;
+  const footprint = getFootprintDef(part.footprintId);
+  const phys = footprint?.moduleGeometry;
   const direct = mode === 'solder-on-shield';
   const thickMm = phys?.thicknessMm || 1.6;
   const shieldMm = b.thicknessUm / 1000;
@@ -296,7 +296,7 @@ function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | u
     );
   });
 
-  const at = (getFootprintDef(part.footprintId)?.pads ?? []).map((p) => ({ x: p.xUm / 1000, y: p.yUm / 1000 }));
+  const at = (footprint?.pads ?? []).map((p) => ({ x: p.xUm / 1000, y: p.yUm / 1000 }));
   let elements: HeaderElement[];
   if (mode === 'cable-breakout') elements = cableHeaderElements(at, shieldMm);
   else if (phys && upright) elements = uprightModuleHeaderElements(at.map((p) => p.x), computeUprightModuleLayout(phys, direct), shieldMm, direct);
@@ -364,7 +364,7 @@ function addDiscretePart(b: Build, part: PlacedShieldPart, body: AssemblySolidBo
 
 /** Turns a Shield on its base board into solids for the section, the side view and the air gap. */
 export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene {
-  const { assembly, doc, pours, components } = input;
+  const { assembly, doc, pours } = input;
   const base = assembly.layers.find((l) => l.id === 'base-board')!;
   const shield = assembly.layers.find((l) => l.id === 'shield-pcb')!;
   const pads = resolveAllPads(doc);
@@ -414,13 +414,15 @@ export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene
     if (part.role === 'base-header') continue;
     const [body, own] = [bodyById.get(part.id), padsByPart.get(part.id) ?? []];
     if (part.role !== 'module-bridge' || !part.sourceModuleCompId) addDiscretePart(build, part, body, own);
-    else addModule(build, part, body, components.find((c) => c.id === part.sourceModuleCompId), own);
+    else addModule(build, part, body, own);
   }
   const outline = shield.outlinePolygon;
+  const upper = shield.zBottomUm > base.zBottomUm ? shield : base;
   return {
     solids: [...solids, ...inner].map((o, id) => ({ ...o, id })),
-    upperBoard: shield.zBottomUm > base.zBottomUm ? 'shield' : 'base',
-    upperBottomUm: Math.max(shield.zBottomUm, base.zBottomUm),
+    upperBoard: upper === shield ? 'shield' : 'base',
+    upperBottomUm: upper.zBottomUm,
+    upperTopUm: upper.zBottomUm + upper.thicknessUm,
     shieldBoundsUm: solidBoundsUm({ id: 0, z0Um: 0, z1Um: 0, shape: 'plate', rings: [outline] })
   };
 }

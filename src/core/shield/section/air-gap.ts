@@ -5,12 +5,14 @@ import type { IntUm, PointUm, ShieldOutlineRectUm } from '../../../types';
 import { plansOverlap } from '../body-geom';
 import { commonLabel } from '../underside-clearance';
 import { makeCutLine, type Interval } from './intervals';
-import { heightsAbove } from './plan';
+import { heightsAbove, heightsAt as solidHeightsAt } from './plan';
 import { solidBoundsUm, uprightIntervals, type SectionFace } from './section';
 import type { ShieldSectionScene, ShieldSolid } from './solids';
 
 /** Two gaps closer than this are the same. */
 const SAME_UM = 1e-3;
+/** Two surfaces that lie on each other in the model. Copper alone makes 35 µm, and no height is known that well. */
+export const TOUCH_UM = 50;
 /** Way to each side of a spot that belongs to it. */
 const NEAR_SPOT_UM = 600;
 const GRID_UM: IntUm = 500;
@@ -29,15 +31,30 @@ export interface AirGap {
   readonly upper: ShieldSolid;
 }
 
-type Sides = Pick<ShieldSectionScene, 'upperBoard' | 'upperBottomUm'>;
+type Sides = Pick<ShieldSectionScene, 'upperBoard' | 'upperBottomUm' | 'upperTopUm'>;
 
 /** Hangs on the upper board: its underside and everything that reaches below it. */
-function hangsDown(o: ShieldSolid, sides: Sides): boolean {
+export function hangsDown(o: ShieldSolid, sides: Sides): boolean {
   return !o.mating && o.board === sides.upperBoard && o.z0Um < sides.upperBottomUm + SAME_UM;
 }
 
-function standsBelow(o: ShieldSolid, sides: Sides): boolean {
+export function standsBelow(o: ShieldSolid, sides: Sides): boolean {
   return !o.mating && o.board !== sides.upperBoard;
+}
+
+/**
+ * Belongs to a part on a carrier, but begins above the board that stands on it. Beside that board a sensor may reach over
+ * its edge, so this counts only where the same part also stands below it. Parts of a base board have no common owner.
+ */
+export function floatsAbove(o: ShieldSolid, sides: Pick<Sides, 'upperBoard' | 'upperTopUm'>): boolean {
+  return sides.upperBoard === 'base' && o.board === 'shield' && o.z0Um > sides.upperTopUm - SAME_UM;
+}
+
+/** Without what only floats above the upper board between two edges of a cut. */
+function withoutFloating(faces: ReadonlyArray<SectionFace<ShieldSolid>>, sides: Sides): ReadonlyArray<SectionFace<ShieldSolid>> {
+  if (!faces.some((f) => floatsAbove(f.solid, sides))) return faces;
+  const standing = new Set(faces.filter((f) => !floatsAbove(f.solid, sides)).map((f) => f.solid.ownerId));
+  return faces.filter((f) => standing.has(f.solid.ownerId));
 }
 
 /** Lowest and highest point of a face at `s`, which must lie on it. */
@@ -83,7 +100,7 @@ export function computeGapAlongCut(faces: ReadonlyArray<SectionFace<ShieldSolid>
     const [a, b] = [stops[i], stops[i + 1]];
     if (b - a < SAME_UM) continue;
     const covers = (f: SectionFace): boolean => f.s0Um <= a + SAME_UM && f.s1Um >= b - SAME_UM;
-    const [above, below] = [hanging.filter(covers), standing.filter(covers)];
+    const [above, below] = [hanging.filter(covers), withoutFloating(standing.filter(covers), sides)];
     if (above.length === 0 || below.length === 0) continue;
     // All edges between a and b are straight, so the smallest gap is at one end; the middle is the better place for flat ones
     for (const sUm of [(a + b) / 2, a, b]) {
@@ -136,9 +153,12 @@ export function buildAirGapMap(scene: ShieldSectionScene): AirGapMap {
     }
   };
 
+  /** The other solids of a part, to see whether it also stands below the place where one floats above the upper board. */
+  const standingOf = (o: ShieldSolid): ShieldSolid[] => scene.solids.filter((s) => s.ownerId === o.ownerId && standsBelow(s, scene) && !floatsAbove(s, scene));
   for (const o of scene.solids) {
     const hangs = hangsDown(o, scene);
     if (!hangs && !standsBelow(o, scene)) continue;
+    const standing = !hangs && floatsAbove(o, scene) ? standingOf(o) : null;
     const b = solidBoundsUm(o);
     // Half the diagonal of a cell always reaches a cell centre
     const growUm = Math.max(0, GRID_UM / Math.SQRT2 - Math.min(b.maxX - b.minX, b.maxY - b.minY) / 2);
@@ -157,8 +177,9 @@ export function buildAirGapMap(scene: ShieldSectionScene): AirGapMap {
         continue;
       }
       for (let i = first; i <= last; i++) {
-        const heights = heightsAbove(o, minX + (i + 0.5) * GRID_UM, y, growUm);
-        if (heights) put(o, hangs, row * columns + i, heights);
+        const x = minX + (i + 0.5) * GRID_UM;
+        const heights = heightsAbove(o, x, y, growUm);
+        if (heights && (!standing || standing.some((s) => solidHeightsAt(s, x, y)))) put(o, hangs, row * columns + i, heights);
       }
     }
   }
@@ -203,7 +224,10 @@ function placeSpot(d: SpotDraft): PointUm {
   return d.cells.reduce((best, p) => (away(p) < away(best) ? p : best));
 }
 
-/** Everything closer than `limitUm`, tightest first: one entry for each owner above and part below, with its worst gap. */
+/**
+ * Everything below a plug-in Shield closer than `limitUm`, tightest first: one entry for each owner above and part below, with
+ * its worst gap. For a carrier use `findHeadroomSpots`: here two parts that lie over each other count as one.
+ */
 export function findTightSpots(map: AirGapMap, limitUm: number): TightSpot[] {
   const drafts = new Map<string, SpotDraft>();
   for (let row = 0; row < map.rows; row++) {

@@ -160,7 +160,7 @@ function describe({ miss, labels }: { miss: NearMiss; labels: string[] }): strin
 /**
  * Checks what hangs below the Shield against the bodies of the base board: an overlap is an error, less than 0.5 mm of
  * air a warning. Only what the user can move counts, the bare Shield PCB has its own check. A carrier lies below its
- * base board, so nothing is found there.
+ * base board, so nothing is found there: `findCarrierIssues` checks it.
  */
 export function findUndersideIssues(input: {
   readonly doc: ShieldDocument;

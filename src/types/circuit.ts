@@ -1,12 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canonical DOM-Free Contracts for Electrical Discrete Circuits (kcomp-circuit/1) & Extensible Part Definitions (kcomp-part/1)
-import type {
-  ElectricalModelKind,
-  FootprintDef,
-  PadElectricalRole,
-  ShieldLogicalSignal
-} from './shield';
+import type { PadElectricalRole } from './module-geometry';
+import type { ElectricalModelKind, FootprintDef, ShieldLogicalSignal } from './shield';
 
 export const CIRCUIT_SCHEMA_ID = 'kcomp-circuit/1' as const;
 export const PART_SCHEMA_ID = 'kcomp-part/1' as const;

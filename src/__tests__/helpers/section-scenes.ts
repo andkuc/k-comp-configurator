@@ -45,7 +45,7 @@ export interface TestStack {
 export function stackOf(board: BoardProfile, doc: ShieldDocument): TestStack {
   const assembly = buildMechanicalAssemblyIR(board, doc);
   const pours = computeShieldCopperPours(doc, board).islands;
-  return { board, doc, assembly, scene: buildShieldSolids({ assembly, doc, pours, components: CATALOG.components }) };
+  return { board, doc, assembly, scene: buildShieldSolids({ assembly, doc, pours }) };
 }
 
 export function withPart(doc: ShieldDocument, footprintId: string, at: PointUm, extra: Partial<PlacedShieldPart> = {}): ShieldDocument {

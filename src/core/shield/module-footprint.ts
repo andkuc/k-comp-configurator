@@ -254,6 +254,7 @@ export function ensurePhysicalModuleFootprint(
     silkscreen,
     electrical: { modelKind: 'connector', defaultValueLabel: def.name },
     body3d,
+    moduleGeometry: phys,
     ...(def.shieldBridge?.enclosureFeatures ? { enclosureFeatures: def.shieldBridge.enclosureFeatures } : {})
   });
 }

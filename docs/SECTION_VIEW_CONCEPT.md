@@ -123,6 +123,7 @@ Both are done (`#157`, `#156`). They belong to the pre-flight and work without t
 **Lead clearance (`SV-1`).** Leads, solder tips and parts on the bottom of the Shield are compared with the bodies below.
 - Below 0 mm: error. Below 0.5 mm: warning. The text says that the height is a model value.
 - Only things the user can move count. The bare board above C1, C9, C11 and C12 (0 mm in the model) is no finding, otherwise every compact Shield would show four warnings. This can change after `#101`.
+- On a carrier the DevKit lies above the parts, so the same limits apply the other way round (`#159`): each part of the carrier against the PCB of the DevKit and what sits on its underside.
 
 **Solder access on unplated boards (`SV-2`).** The connectivity check gets a rule for boards without plated holes:
 
@@ -144,12 +145,12 @@ traces, vias, pads, pours ─────────┼─► solids ───�
 header stack, leads, solder tips ──┘             └─► air gap (tight spots, SV-1) ───┘
 ```
 
-- **Core (done, `#161`, `#163`):** `src/core/shield/section/` with `solids.ts`, `intervals.ts`, `section.ts`, `side-view.ts`, `plan.ts` (horizontal cut), `stops.ts` and `air-gap.ts`, DOM-free. For each solid the engine computes on which stretch of the cut line it is hit and between which heights. All files except `solids.ts`, `stops.ts` and `air-gap.ts` know nothing about Shields, so they can move to `src/core/assembly/` with `R2` of #80 and serve the enclosure's section slider.
+- **Core (done, `#161`, `#163`):** `src/core/shield/section/` with `solids.ts`, `intervals.ts`, `section.ts`, `side-view.ts`, `plan.ts` (horizontal cut), `stops.ts` and `air-gap.ts`, DOM-free. For each solid the engine computes on which stretch of the cut line it is hit and between which heights. On a carrier `headroom.ts` finds the worst place of each part (`#159`). All files except `solids.ts`, `stops.ts`, `air-gap.ts` and `headroom.ts` know nothing about Shields, so they can move to `src/core/assembly/` with `R2` of #80 and serve the enclosure's section slider.
 - **View (done, `#163`):** `src/workspaces/views/shield/section/`, loaded on first use like the 3D viewer, as SVG without WebGL. It replaced `stackup-view.ts` and also stands in where WebGL2 is missing. The grey picture is drawn once per direction and size; only the cut is drawn again while the line moves.
 - **Shared header stack (done, `#161`):** `src/core/shield/header-stack.ts` holds `computeMatingHeaderLayout()` and the boxes of all pins, sockets and joints, also below modules. 3D view and section read them from there, and a test compares what both draw.
 - **Entry points for the view:** `buildShieldSolids()` once per change of the design, then `computeSection()` for each position of the line, `computeSideView()` once per direction, `computeGapAlongCut()` for the gap of the cut, `buildAirGapMap()` with `findTightSpots()` for the list, the ribbon and the map.
 - **What differs from the prototype:** the side view sorts by the real depth at each place. The prototype sorts by the nearest point, so a part beside a round body could cover it by mistake. Leads and joints have the size that `#157` checks, and on milled boards the joints follow `#156`.
-- **Limits:** the map reads the middle of each cell (0.5 mm). An overlap narrower than half a cell can be missed, such as a pin just under the edge of the Shield; the cut itself is exact. Parts turned by odd angles are boxes along the axes, as in the collision check.
+- **Limits:** the map reads the middle of each cell (0.5 mm). An overlap narrower than half a cell can be missed, such as a pin just under the edge of the Shield; the cut itself is exact, and so is the list of tight spots on a carrier, which needs no map (`#159`). Parts turned by odd angles are boxes along the axes, as in the collision check.
 - **State:** session only (`viewMode: 'section'`, direction, position, height). No schema change, nothing in projects, share links or undo.
 - **Words:** a part has the same name in the picture, the list and the coach. `≈` stands before every length that depends on a model value, and the reading says which one. The position of the line has the unit of the grid like the pointer in 2D; heights and gaps are in mm like the texts of the coach.
 - **Touching:** up to 0.05 mm of gap or overlap counts as touching and is shown as 0. The copper alone is 35 µm thick, and no height is known that well.

@@ -4,6 +4,7 @@ export * from './codegen';
 export * from './board';
 export * from './power';
 export * from './catalog';
+export * from './module-geometry';
 export * from './driver-pack';
 export * from './project';
 export * from './patterns';

@@ -7,6 +7,7 @@ import type {
   IntUm,
   ShieldMountingTopology
 } from './mechanical';
+import type { ModulePhysicalGeometrySpec, PadElectricalRole } from './module-geometry';
 
 export const SHIELD_SCHEMA_ID = 'kcomp-shield/1' as const;
 export const FOOTPRINT_SCHEMA_ID = 'kcomp-footprint/1' as const;
@@ -18,25 +19,6 @@ export type MountingSide = 'top' | 'bottom';
 export type PadShape = 'circle' | 'rect' | 'roundrect' | 'oval';
 export type PadKind = 'tht' | 'smd' | 'npth';
 export type FabProfileId = 'fab-standard-2layer' | 'lab-cnc-mill' | 'custom';
-
-export type PadElectricalRole =
-  | 'passive'
-  | 'anode'
-  | 'cathode'
-  | 'gate'
-  | 'drain'
-  | 'source'
-  | 'base'
-  | 'collector'
-  | 'emitter'
-  | 'vcc'
-  | 'gnd'
-  | 'in'
-  | 'out'
-  | 'io'
-  | 'wiper'
-  | 'nc'
-  | 'mech';
 
 export type ElectricalModelKind =
   | 'resistor'
@@ -115,6 +97,8 @@ export interface FootprintDef {
    * soldered on the part's side too. Without it the part covers its pads there (headers, sockets, terminals, cans).
    */
   readonly openLeads?: true;
+  /** Measures of the breakout module this footprint was made from: its header, pins and board height follow from them. */
+  readonly moduleGeometry?: ModulePhysicalGeometrySpec;
   readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
 }
 
@@ -412,7 +396,7 @@ export interface AssemblyCollisionIssue {
   readonly bodyBId: string;
   readonly overlapVolumeUm3: number;
   readonly message: string;
-  /** Air between the two, negative for an overlap; set by the check of the Shield's underside. */
+  /** Air between the two, negative for an overlap; set by the checks of the room between the two boards. */
   readonly gapUm?: IntUm;
   /** Where they meet, for the views that show it. */
   readonly xUm?: IntUm;
