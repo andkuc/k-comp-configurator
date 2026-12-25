@@ -33,6 +33,7 @@ import {
   type ShieldCommand
 } from '../../../core/shield';
 
+import { equipAllBoardHolesAction } from './session-mounting';
 import type { ShieldToolId } from './tool-registry';
 
 /** One point set in the open draft: where the route stood before it, and the undo step it made. */
@@ -361,6 +362,8 @@ export function applyCoachQuickFixAction(host: RouteSessionHost, fix: ShieldCoac
     }
   } else if (fix.kind === 'route-airwire') {
     connectAirwire(host, fix.airwireId, fix.label);
+  } else if (fix.kind === 'equip-standoffs') {
+    equipAllBoardHolesAction(host);
   } else if (fix.kind === 'swap-trace-layers') {
     host.execute({ ...cmdFlipGroup({ partIds: [], traceIds: fix.traceIds, viaIds: [] }), label: fix.label });
   }

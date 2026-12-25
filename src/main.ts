@@ -32,7 +32,7 @@ import { renderSketchCode } from './ui/code-preview';
 import { renderCodeBlocksUI, bindCodeBlocksEvents, setSpotlightBlock } from './ui/code-blocks-panel';
 import { renderApiBrowserUI, bindApiBrowserEvents } from './ui/api-browser';
 import {
-  openComponentInfo, openPrintStopSheet, openSvgLibrary,
+  openComponentInfo, openSvgLibrary,
   openAboutModal, openSettingsModal, closeSettingsModal, renderSettingsModalBody
 } from './ui/modals';
 import {
@@ -44,7 +44,7 @@ import { announceStartupProject, bindShareLabels, populatePresets } from './ui/p
 import {
   applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
 } from './ui/topbar-chrome';
-import { openBlockInfoLazy, openBlocksOverviewLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
+import { openBlockInfoLazy, openBlocksOverviewLazy, openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
 import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/circuit-bridge';
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
@@ -150,7 +150,7 @@ function refreshLanguageUI(): void {
   }
   if (!$('#printModal')?.classList.contains('hidden')) {
     if (state.printModalTab === 'charter') void openProjectCharterLazy();
-    else openPrintStopSheet();
+    else void openLabSheetLazy();
   }
   if (!$('#svgModal')?.classList.contains('hidden')) {
     openSvgLibrary();
@@ -209,7 +209,7 @@ async function init(): Promise<void> {
     bindUIEvents({
       recomputeAndRender,
       switchBoard: (id) => handleSwitchBoard(id),
-      openPrintStopSheet,
+      openPrintStopSheet: () => void openLabSheetLazy(),
       openProjectCharterLazy,
       openSvgLibrary,
       openAboutModal,

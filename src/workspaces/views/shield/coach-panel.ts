@@ -4,6 +4,7 @@
 import { escapeHtml } from '../../../core/html';
 import type { ShieldDiagnosticIssue } from '../../../core/shield';
 import type { WorkspaceContext } from '../../types';
+import { measurePlacedHolder } from './holder-inspector';
 import type { ShieldSessionStore } from './session-store';
 
 export function renderPourControlsHtml(
@@ -112,6 +113,22 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
       ${issuesHtml}
       ${moreHtml}
     </div>`;
+}
+
+export function bindCoachFixes(host: HTMLElement, store: ShieldSessionStore, onRefresh: () => void): void {
+  host.querySelectorAll<HTMLElement>('[data-coach-fix]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const fix = store.preflight?.issues.find((i) => i.id === btn.dataset.coachFix)?.fix;
+      if (!fix) return;
+      if (fix.kind === 'measure-holder') {
+        measurePlacedHolder(store, fix.partId, onRefresh);
+        return;
+      }
+      store.applyCoachFix(fix);
+      onRefresh();
+    });
+  });
 }
 
 /** "Show in section" on a card of the coach (#163). The click goes on to the shell: on a phone it brings the board into view. */

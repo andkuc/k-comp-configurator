@@ -24,11 +24,12 @@ import type {
   SupplyStatus
 } from '../../types';
 import { isMobileShell } from '../layout/viewport';
+import { bindHolderSectionEvents, renderHolderSectionHtml, type HolderSectionCallbacks } from './holder-section';
 import { fieldLabel, partName } from './part-names';
 import { renderPartThumbSvg } from './part-svg';
 import { bindSupplyCardEvents, renderSupplyCardHtml, type SupplyCardCallbacks } from './supply-card';
 
-export interface CircuitInspectorCallbacks extends SupplyCardCallbacks {
+export interface CircuitInspectorCallbacks extends SupplyCardCallbacks, HolderSectionCallbacks {
   readonly onSelectPart: (partId: string) => void;
   readonly onUpdatePartParams: (partId: string, patch: Record<string, number | string | boolean>) => void;
   readonly onAssignPinNet: (
@@ -188,6 +189,7 @@ export function renderCircuitInspectorHtml(
 
   const selectedPart = (selectedPartId ? parts.find((p) => p.id === selectedPartId) : null) || parts[0];
   const selectedDef = selectedPart ? getDiscretePartDef(selectedPart.partDefId, doc?.customParts) : undefined;
+  const status = supplies.find((s) => s.partId === selectedPart?.id);
 
   // Sources lie beside the board: with nothing else in the circuit, the Shield would open empty.
   const hasShieldParts = parts.some((p) => !isOffBoardPart(p, doc?.customParts));
@@ -213,8 +215,9 @@ export function renderCircuitInspectorHtml(
             </div>
             <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${escapeHtml(selectedPart.id)}" title="${escapeHtml(t('circuit.removePart'))}">✕</button>
           </div>
-          ${renderSupplyCardHtml(board, doc, supplies.find((s) => s.partId === selectedPart.id), settingsStore.getBasePreset() === 'professional')}
+          ${renderSupplyCardHtml(board, doc, status, settingsStore.getBasePreset() === 'professional')}
           ${renderValueEditorHtml(selectedPart, selectedDef)}
+          ${renderHolderSectionHtml(selectedPart, status, settingsStore.getBasePreset())}
           ${renderPinWiringHtml(board, doc, selectedPart, selectedDef, pendingPinKey)}
         </div>`
       : '';
@@ -232,6 +235,7 @@ export function renderCircuitInspectorHtml(
 
 export function bindCircuitInspectorEvents(host: HTMLElement, cb: CircuitInspectorCallbacks): void {
   bindSupplyCardEvents(host, cb);
+  bindHolderSectionEvents(host, cb);
   host.querySelectorAll<HTMLElement>('[data-select-cpart]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.selectCpart;

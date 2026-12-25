@@ -3,6 +3,7 @@
 // Silkscreen Graphics, Package / Module Mount-Mode Switching & Snapped Part Placement for ShieldSessionStore
 import type {
   BoardProfile,
+  CircuitPartInstance,
   IntUm,
   MetricThreadSize,
   MountingSide,
@@ -15,8 +16,10 @@ import { CATALOG } from '../../../catalog';
 import {
   getDiscretePartDef,
   mapLogicalPinsToFootprintPads,
+  resolvePartPackageId,
   setPartPreferredPackage,
-  syncHardwareAndCircuitToShield
+  syncHardwareAndCircuitToShield,
+  updateDiscretePartParams
 } from '../../../core/circuit';
 import {
   buildStandoffFootprintId,
@@ -126,6 +129,34 @@ export function changePartPackageAction(
   if (state.circuit && part.sourceCircuitPartId) {
     state.circuit = setPartPreferredPackage(state.circuit, part.sourceCircuitPartId, nextFootprintId);
   }
+}
+
+/** The part of the circuit that a part on the Shield stands for. */
+export function findSourcePart(host: Pick<ShieldActionHost, 'doc'>, partId: string): CircuitPartInstance | undefined {
+  const sourceId = host.doc?.parts.find((p) => p.id === partId)?.sourceCircuitPartId;
+  return sourceId ? state.circuit?.parts.find((p) => p.id === sourceId) : undefined;
+}
+
+/**
+ * Measures from the card of a battery holder. They belong to the battery in the circuit; its footprint follows from them.
+ * Only the entries that change are written and taken back, so other changes to the circuit in between stay.
+ */
+export function updateBatteryHolderAction(host: ShieldActionHost, partId: string, patch: Readonly<Record<string, number | string>>): void {
+  const before = findSourcePart(host, partId);
+  if (!before) return;
+
+  const write = (doc: ShieldDocument, entries: Readonly<Record<string, number | string | boolean>>): ShieldDocument => {
+    if (!state.circuit) return doc;
+    state.circuit = updateDiscretePartParams(state.circuit, before.id, entries);
+    const part = state.circuit.parts.find((p) => p.id === before.id);
+    if (!part) return doc;
+    const { customParts, customFootprints } = state.circuit;
+    const footprintId = resolvePartPackageId(part, customParts, customFootprints);
+    const padNets = mapLogicalPinsToFootprintPads(getDiscretePartDef(part.partDefId, customParts), footprintId, part.pinNets);
+    return { ...doc, parts: doc.parts.map((p) => (p.id === partId ? { ...p, footprintId, padNets, electricalParams: { ...part.params } } : p)) };
+  };
+  const back = Object.fromEntries(Object.keys(patch).map((key) => [key, before.params[key] ?? '']));
+  host.execute({ label: `Measure Holder ${before.refDes}`, apply: (doc) => write(doc, patch), undo: (doc) => write(doc, back) });
 }
 
 export function changeModuleBridgeModeAction(

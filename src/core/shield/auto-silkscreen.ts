@@ -20,6 +20,7 @@ import { footprintSilkBodyLocalUm } from './auto-silkscreen-body';
 import { connectorPinCandidates, normalRotationDeg, pinOrigin, rowGeometry, type Vec } from './auto-silkscreen-pins';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
+import { parseHolderFootprintId } from './holder-footprint';
 import { getOutlineBoundsUm, getPartCourtyardBoundsUm, type RectBoundsUm } from './model';
 import { pointInBoardUm, resolveAllPads, type ResolvedPad } from './routing/geom';
 import { measureVectorTextDescentUm, measureVectorTextUm } from './vector-font';
@@ -62,6 +63,7 @@ const LABEL_SIZES: Readonly<Record<AutoSilkscreenLabelKind, { readonly heightUm:
 };
 const SILK_TO_PAD_CLEARANCE_UM = 150;
 const LABEL_TO_LABEL_GAP_UM = 100;
+const NAME_TO_VALUE_GAP_UM = 600;
 const BOARD_EDGE_INSET_UM = 250;
 const COURTYARD_GAPS_UM: ReadonlyArray<IntUm> = [150, 300, 1000, 2000];
 const NO_LABEL_ROLES: ReadonlySet<string> = new Set(['mounting-hole', 'standoff', 'base-header']);
@@ -320,6 +322,10 @@ function placeNamesAndValues(ctx: Ctx, doc: ShieldDocument): void {
     const shape = makeShape(value, 'value', 0, mirror);
     const sides = (['S', 'N', 'E', 'W'] as const).filter((s) => s !== refSide);
     const cands: Vec[] = ringCandidates(cb, sides, COURTYARD_GAPS_UM.slice(0, 1), shape.box);
+    if (refRect && parseHolderFootprintId(part.footprintId)) {
+      // A holder is often as wide as the board: then the value stands beside the name, not across the outline (#165)
+      cands.push(...ringCandidates(refRect, ['E', 'W'], [NAME_TO_VALUE_GAP_UM], shape.box));
+    }
     if (refRect) {
       cands.push({
         x: (refRect.minX + refRect.maxX) / 2 - (shape.box.minX + shape.box.maxX) / 2,

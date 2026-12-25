@@ -1,6 +1,6 @@
 # Batteries, Holders & External Power: Concept
 
-> **Status:** 2026-12-25 · `PS-0` (`#153`) and `PS-1` (`#155`) done, `PS-2` (`#165`) in progress: the core and the presets are there, card, drawing and `HOL` checks follow · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
+> **Status:** 2026-12-25 · `PS-0` (`#153`), `PS-1` (`#155`) and `PS-2` (`#165`) done, `PS-3` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
 > **Scope:** 9 V blocks and AA/AAA packs as parts: electrically (jack, `VIN`, 5 V), mechanically (parametric holders on the Shield or beside the board) and as a teaching topic. Plus what else belongs to this group.
 > **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, `service-access` and `supply`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
 
@@ -192,7 +192,7 @@ rule (cell + layout)   ──▶  fills the rest, except holes
 | :--- | :--- | :--- |
 | Cells | size (AA, AAA, 9 V), number, columns, layers, one or two cells in length | up to 4 cells side by side, more in 2 layers, as shops sell them |
 | Outline | length, width, height with cells (data sheets give the empty tray, so cells that stand out of it are added) | rule |
-| Holes | none · two on the center line · rectangle · free list of up to six points; diameter, countersink | **none** |
+| Holes | none · two on the center line, along or across · rectangle · free list of up to six points; diameter, countersink | **none** |
 | Connection | wires · 9 V press studs · DC plug 5.5 × 2.1 · PCB pins (positions) | wires |
 | Exit side | which end the wires leave | short side |
 | Mounting | beside the board · screwed · tape or cable tie · soldered | beside the board |
@@ -215,7 +215,10 @@ A drawing of the holder with letters, and one field per letter. The drawing foll
       └───────────────────────────┘ ▼      F  first hole to the edge
 ```
 
+With four holes there is also G, hole to hole across. The end view below the drawing shows C and the layers. The card opens from the battery in the Hardware inspector, from the holder on the Shield and from the finding `HOL-01`.
+
 - **Measure holes the easy way:** from inner edge to inner edge, plus one diameter. The field accepts both ways and does the sum.
+- **Nothing is guessed:** without D the drawing shows "D ?" and no hole. A value from the rule or a data sheet stands behind the empty field, never in it.
 - **Checks while typing:** shorter than the cell, narrower than the cells, a hole outside the holder, more than 15 % away from the rule ("really 85 mm?").
 - **Prove it on paper:** the 1:1 paper template of the Shield already exists. With the holder on it, students lay the real one on top before anything is drilled.
 
@@ -230,13 +233,15 @@ The Keystone drawings of the AA holders give the diameter of the holes, but not 
 | Mounting | Footprint on the Shield |
 | :--- | :--- |
 | Beside the board, plug in the jack | none; it only appears in the parts list |
-| Beside the board, wired to the Shield | the connector: screw terminal, pin header, later JST |
+| Beside the board, wired to the Shield | the connector: screw terminal, pin header, later JST (with `PS-3`) |
 | Screwed | outline, screw holes without copper, two solder pads at the wire exit (none with a DC plug: its lead passes the Shield by) |
 | Tape or cable tie | outline and solder pads (none with a DC plug) |
 | Soldered | outline, pins at their positions |
 
 - Moving, turning, top and bottom, collisions, drill files, 3D view and paper template work through the normal footprint. The 3D body consists of the tray and the visible cells, built from the boxes and cylinders the viewer already draws.
 - The height counts including the cells, so a screw below the cells and a lid above them are checked correctly.
+- The holes are holes everywhere: drill file, 3D board, section view and the drill marks of the paper template. The template also shows the exact outline of the holder, without the margin of the footprint.
+- The DC jack is on no pin header, so solder pads on the Shield cannot feed it. The inspector says so and names the way out: a holder with a DC plug.
 
 ## 6. What Else Makes Sense
 
@@ -277,7 +282,12 @@ src/core/shield/battery-holder.ts      entered values, data sheet and rule → h
 src/core/shield/holder-footprint.ts    holder ⇄ footprint ID, footprint, 3D body
 catalog/holders/<id>.json              presets, described by docs/schemas/holder-v1.schema.json
 src/catalog/holder-catalog.ts          loads them, holder-validator.ts checks them
-src/ui/circuit/holder-editor.ts        measuring card
+src/core/shield/holder-text.ts         letters, names of the measures, what is missing, in three languages
+src/core/shield/drc/holder-checks.ts   HOL-01 to HOL-03
+src/ui/circuit/holder-section.ts       mounting, holder, arrangement and size in the inspector
+src/ui/circuit/holder-editor.ts        measuring card, holder-drawing.ts its drawing
+src/ui/circuit/holder-bom.ts           holder, clip, screws and plug in the parts list
+src/workspaces/views/shield/holder-inspector.ts   the way from the Shield to the card
 ```
 
 - **Board data instead of board code.** `board.json` describes its inputs, and the calculation walks along the stations. A new board needs data only:
@@ -334,12 +344,13 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
 | `SUP-07` | error | Second supply without common GND | connect GND |
 | `SUP-08` | hint | No switch or no fuse in the battery lead | insert part |
-| `HOL-01` | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
-| `HOL-02` | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
-| `HOL-03` | hint | Cells cannot be taken out because a part or lid is in the way | – |
+| `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
+| `HOL-02` ✓ | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
+| `HOL-03` ✓ | hint | Cells cannot be taken out: a board or a part is in the way, or half of them lie below the holder (two layers) | – |
 
 - `SUP-01` compares the nominal voltage, because a fresh pack loses its extra tenths within minutes: 5 AA have 8.0 V when fresh and would pass.
 - With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
+- `HOL-02` offers standoffs only if the outline of the Shield covers mounting holes of the board. A carrier lies on the table and needs none.
 - If a source feeds the board, `usb-power-budget` no longer applies. The current gauge then shows the source and its limit.
 
 ## 9. Stages and Decisions
@@ -350,12 +361,12 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | :--- | :--- | :--- | :--- |
 | `PS-0` ✓ (`#153`) | `R1`, `NET_VIN`, jack terminals and `powerInputs` of the K-Comp V2 | S | Both `VIN` pins are one net; jack can be wired; old projects open unchanged otherwise |
 | `PS-1` ✓ (`#155`) | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet); those of the TinyArcBuddy (`VCC` pin, in its own repository, here by sync); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
-| `PS-2` | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
+| `PS-2` ✓ (`#165`) | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
 | `PS-3` | Fuse, battery measurement with code block, connectors, `SUP-08` | M | A project warns on the OLED when its battery is low |
 | `PS-4` | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
 | `PS-5` | 18650 with protection, converters, battery compartment for #80 | – | decided later |
 
-`PS-1` answers "which battery?" without any geometry. `PS-2` answers "does it fit?". Until then a battery is in the wiring, the schematic and the parts list, but not on the Shield.
+`PS-1` answers "which battery?" without any geometry. `PS-2` answers "does it fit?". Without a mounting a battery is in the wiring, the schematic and the parts list, but not on the Shield, as in all projects from before `PS-2`.
 
 | ID | Decision | Recommendation |
 | :--- | :--- | :--- |

@@ -113,6 +113,17 @@ function transformPartPrimitiveToWorld(
   };
 }
 
+/** Holes without copper that a part needs in the Shield: the hole of a standoff, the screw holes of a battery holder. */
+function partHoles(part: PlacedShieldPart): AssemblyBoardLayer['mountingHoles'] {
+  const pads = getFootprintDef(part.footprintId)?.pads ?? [];
+  if (part.role === 'mounting-hole' || part.role === 'standoff') {
+    return [{ id: part.refDes, xUm: part.xUm, yUm: part.yUm, drillUm: pads[0]?.drillUm ?? 3200, keepOutDiamUm: pads[0]?.widthUm ?? 6200 }];
+  }
+  return pads
+    .filter((pad) => pad.kind === 'npth' && pad.drillUm)
+    .map((pad) => ({ id: `${part.refDes}.${pad.id}`, ...transformLocalToWorldUm(pad.xUm, pad.yUm, part), drillUm: pad.drillUm!, keepOutDiamUm: pad.widthUm }));
+}
+
 /** Bodies that the views mark as colliding. Two that only come close to each other (warning with a gap) are not. */
 export function collidingBodyIds(asm: Pick<MechanicalAssemblyIR, 'collisions'> | null | undefined): Set<string> {
   const hits = (asm?.collisions ?? []).filter((c) => c.severity === 'error' || c.gapUm === undefined);
@@ -174,19 +185,7 @@ export function buildMechanicalAssemblyIR(
     cornerRadiusUm: effOutline.cornerRadiusUm,
     outlinePolygon: effOutline.polygon,
     cutouts: effOutline.cutouts.map((c) => c.polygon),
-    mountingHoles: shield.parts
-      .filter((p) => p.role === 'mounting-hole' || p.role === 'standoff')
-      .map((p) => {
-        const fp = getFootprintDef(p.footprintId);
-        const pad = fp?.pads[0];
-        return {
-          id: p.refDes,
-          xUm: p.xUm,
-          yUm: p.yUm,
-          drillUm: pad?.drillUm ?? 3200,
-          keepOutDiamUm: pad?.widthUm ?? 6200
-        };
-      })
+    mountingHoles: shield.parts.flatMap(partHoles)
   };
 
   const bodies: AssemblySolidBody[] = [];

@@ -194,7 +194,7 @@ describe('the card', () => {
     settingsStore.applyPreset('professional');
     expect((await showCard('battery:8xAA')).textContent).toMatch(/IC4 turns \d\.\d W into heat/);
     const keys = [...document.querySelectorAll<HTMLElement>('[data-part-param]')].map((f) => f.dataset.paramKey);
-    expect(keys).toEqual(['cellType', 'cells', 'chemistry', 'measuredMa', 'capacityMah', 'cellMilliohm']);
+    expect(keys).toEqual(['cellType', 'cells', 'chemistry', 'measuredMa', 'capacityMah', 'cellMilliohm', 'holderMount', 'holderLayout']);
     const measured = el('[data-param-key="measuredMa"]') as HTMLInputElement;
     expect([measured.value, measured.placeholder]).toEqual(['', 'automatic']);
     measured.value = '62';

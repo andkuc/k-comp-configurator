@@ -105,25 +105,39 @@ const pointList = (min: number, max: number): Reader => (raw) => {
   return points && points.length >= min ? formatHolderPoints(points) : undefined;
 };
 
+/** What a measure may be, in mm. The fields of the measuring card show the same limits. */
+export const HOLDER_RANGES = {
+  holderLengthMm: [5, 300],
+  holderWidthMm: [5, 300],
+  holderHeightMm: [5, 100],
+  holderHoleMm: [0.5, 10],
+  holderCountersinkMm: [1, 20],
+  holderHoleDistMm: [0.5, 300],
+  holderHoleAcrossMm: [0.5, 300],
+  holderHoleEdgeMm: [0, 300],
+  holderPinDrillMm: [0.5, 5]
+} as const satisfies Partial<Record<HolderKey, readonly [min: number, max: number]>>;
+export type HolderMeasure = keyof typeof HOLDER_RANGES;
+
 const READERS: Readonly<Record<HolderKey, Reader>> = {
   holderMount: oneOf('screwed', 'taped', 'soldered'),
   holderPreset: (raw) => (typeof raw === 'string' && /^[a-z0-9][a-z0-9-]{1,63}$/.test(raw) ? raw : undefined),
   holderLayout: (raw) => (typeof raw === 'string' && parseLayout(raw) ? raw : undefined),
-  holderLengthMm: length(5, 300),
-  holderWidthMm: length(5, 300),
-  holderHeightMm: length(5, 100),
+  holderLengthMm: length(...HOLDER_RANGES.holderLengthMm),
+  holderWidthMm: length(...HOLDER_RANGES.holderWidthMm),
+  holderHeightMm: length(...HOLDER_RANGES.holderHeightMm),
   holderHoles: oneOf('none', 'row', 'cross', 'rect', 'free'),
-  holderHoleMm: length(0.5, 10),
-  holderCountersinkMm: length(1, 20),
-  holderHoleDistMm: length(0.5, 300),
-  holderHoleAcrossMm: length(0.5, 300),
+  holderHoleMm: length(...HOLDER_RANGES.holderHoleMm),
+  holderCountersinkMm: length(...HOLDER_RANGES.holderCountersinkMm),
+  holderHoleDistMm: length(...HOLDER_RANGES.holderHoleDistMm),
+  holderHoleAcrossMm: length(...HOLDER_RANGES.holderHoleAcrossMm),
   holderHoleSpan: oneOf('inner'),
-  holderHoleEdgeMm: length(0, 300),
+  holderHoleEdgeMm: length(...HOLDER_RANGES.holderHoleEdgeMm),
   holderHolePoints: pointList(1, MAX_HOLDER_HOLES),
   holderConnection: oneOf('wires', 'studs', 'plug', 'pins'),
   holderExit: oneOf('left', 'right', 'top', 'bottom'),
   holderPinPoints: pointList(2, 2),
-  holderPinDrillMm: length(0.5, 5)
+  holderPinDrillMm: length(...HOLDER_RANGES.holderPinDrillMm)
 };
 export const HOLDER_KEYS = Object.keys(READERS) as ReadonlyArray<HolderKey>;
 

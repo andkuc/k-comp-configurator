@@ -6,7 +6,8 @@ import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-s
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
-import { getPartCourtyardBoundsUm, type RectBoundsUm } from '../model';
+import { parseHolderFootprintId } from '../holder-footprint';
+import { getPartCourtyardBoundsUm, transformLocalToWorldUm, type RectBoundsUm } from '../model';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import { createFabFrame } from './coords';
 
@@ -347,6 +348,13 @@ function buildShieldPaperTemplate(
     partOutlines.push(
       `<rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" fill="none" stroke="${isHdr ? '#dc2626' : '#64748b'}" stroke-width="${isHdr ? '0.24' : '0.16'}" stroke-dasharray="${isHdr ? '' : '1.0,0.8'}"/>`
     );
+    // The real holder is laid on this line before anything is drilled, so it is the exact outline without a margin (#165)
+    const holder = parseHolderFootprintId(part.footprintId);
+    if (holder) {
+      const [hx, hy] = [holder.lengthUm / 2, holder.widthUm / 2];
+      const corners = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([lx, ly]) => transformLocalToWorldUm(lx, ly, part));
+      partOutlines.push(`<polygon data-holder="${escXml(part.refDes)}" points="${mapPolyPoints(corners, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.30"/>`);
+    }
     if (isHdr) {
       const ty = headerIdBelow.has(part.id) ? y + h + 2.4 : y - 0.8;
       partOutlines.push(

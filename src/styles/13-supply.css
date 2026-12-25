@@ -97,11 +97,160 @@ html[data-theme="light"] .supply-table .is-low {
   margin-top: 7px;
 }
 
+/* Battery holder (#165): section in the inspector and the measuring card */
+/* As wide as its text: stretched over the column it would look like a field */
+.btn[data-holder-card] { align-self: flex-start; justify-self: start; }
+.holder-size,
+.holder-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-bright);
+}
+.holder-note {
+  padding-left: 8px;
+  border-left: 3px solid #f59e0b;
+}
+.modal-card.holder-card {
+  width: min(900px, 95vw);
+}
+.holder-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 20px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  font-size: var(--fs-sm);
+  color: var(--ink-bright);
+}
+.holder-view {
+  position: sticky;
+  top: -14px;
+  align-self: start;
+  background: var(--surface);
+}
+.holder-drawing {
+  display: block;
+  width: 100%;
+  max-height: 58vh;
+}
+.holder-notes {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.holder-notes li {
+  margin-top: 5px;
+  padding-left: 8px;
+  border-left: 3px solid var(--accent);
+}
+.holder-notes .is-warn { border-left-color: #f59e0b; }
+.holder-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.holder-fields p { margin: 0; }
+.holder-sheet a { color: var(--accent-ink); }
+.holder-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.holder-group h3 {
+  margin: 4px 0 0;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+.holder-row {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr) 84px 6.6em;
+  align-items: center;
+  gap: 8px;
+}
+.holder-row.is-choice { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.holder-row[hidden],
+.holder-point[hidden] { display: none; }
+.holder-letter {
+  font-family: var(--mono);
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+.holder-card .circuit-input[aria-invalid="true"] { border-color: #ef4444; }
+.holder-src {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.holder-src.is-measured { color: var(--accent-ink); font-weight: 700; }
+.holder-src.is-missing { color: #fca5a5; font-weight: 700; }
+html[data-theme="light"] .holder-src.is-missing { color: #b91c1c; }
+.holder-points,
+[data-holder-pins] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.holder-points[hidden],
+[data-holder-pins][hidden] { display: none; }
+.holder-point {
+  display: grid;
+  grid-template-columns: minmax(3.6em, 1fr) auto 78px auto 78px;
+  align-items: center;
+  gap: 6px;
+}
+
+.hd-tray { fill: var(--surface-3); stroke: var(--muted); stroke-width: 1.2; }
+.hd-cell { fill: var(--surface-2); stroke: var(--border-hi); stroke-width: 1; }
+.hd-pole { fill: var(--muted); font: 700 11px var(--mono); }
+.hd-dim { stroke: var(--ink-bright); stroke-width: 1; }
+.hd-help { stroke: var(--muted); stroke-width: 0.7; stroke-dasharray: 2 2; }
+.hd-axis { stroke: var(--accent-ink); stroke-width: 0.8; stroke-dasharray: 6 2 1.5 2; }
+.hd-hole { fill: var(--surface); stroke: var(--accent-ink); stroke-width: 1.6; }
+.hd-sink { fill: none; stroke: var(--accent-ink); stroke-width: 0.9; }
+.hd-pin { fill: #d97706; stroke: var(--ink-bright); stroke-width: 0.8; }
+.hd-origin { fill: var(--accent-ink); }
+.hd-plus { stroke: #ef4444; stroke-width: 2.4; }
+.hd-minus { stroke: var(--muted); stroke-width: 2.4; }
+.hd-text {
+  fill: var(--ink-bright);
+  stroke: var(--surface);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font: 600 12px var(--sans);
+}
+.hd-text.is-missing { font-size: 15px; }
+.hd-letter { fill: var(--accent-ink); font-weight: 800; }
+
+@media (max-width: 599px) {
+  .holder-body { grid-template-columns: minmax(0, 1fr); }
+  /* The drawing alone stays in sight while the fields below it are filled in */
+  .holder-view { display: contents; }
+  .holder-picture {
+    position: sticky;
+    top: -14px;
+    z-index: 1;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .holder-drawing { max-height: 36vh; }
+  body.is-keyboard-open .holder-drawing { max-height: 24vh; }
+  .holder-row.is-choice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}
+
 /* #87: touch sizes for the parts list and the card (rules: see the block at the end of 01) */
 @media (pointer: coarse) {
   .circuit-pal-more summary,
   .circuit-pal-more .circuit-chip,
   .supply-card summary {
     min-height: var(--tap-min);
+  }
+  /* One hand holds the calipers */
+  .holder-card .circuit-input,
+  .holder-card .circuit-select {
+    min-height: var(--tap-comfort);
   }
 }

@@ -44,6 +44,17 @@ export type ShieldCoachQuickFix =
       readonly kind: 'swap-trace-layers';
       readonly traceIds: ReadonlyArray<string>;
       readonly label: string;
+    }
+  | {
+      /** Standoffs in all holes shared with the base board. */
+      readonly kind: 'equip-standoffs';
+      readonly label: string;
+    }
+  | {
+      /** Opens the measuring card of a battery holder; nothing changes until something is typed in. */
+      readonly kind: 'measure-holder';
+      readonly partId: string;
+      readonly label: string;
     };
 
 export interface ShieldDiagnosticIssue {

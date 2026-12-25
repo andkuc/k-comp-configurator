@@ -23,7 +23,7 @@ import {
 import { buildSketchString } from '../core/codegen';
 import { CODE_PROFILES, getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { applyProjectDocument, getPresetsForBoard, loadPreset, serializeProjectDocument } from '../core/persistence';
-import { openPrintStopSheet } from '../ui/modals';
+import { openPrintStopSheet } from '../ui/modals/labsheet';
 import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCarrierRowHoleTargets } from '../core/carrier-breadboard';
 import { buildCarrierBreadboardLayer, renderCarrierActiveOverlay } from '../ui/workbench/carrier-breadboard-svg';
 import { getBoardGeometry, isBoardCarrierActive } from '../boards';

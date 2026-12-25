@@ -9,9 +9,10 @@ import { state } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
 import type { CopperLayerId, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
 import type { WorkspaceContext } from '../../types';
-import { bindShowInSection, renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
+import { bindCoachFixes, bindShowInSection, renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';
 import { renderExportSectionHtml, type ShieldExportAction } from './export-panel';
 import { bindSelectedGraphicCardEvents, renderSelectedGraphicCardHtml } from './graphic-inspector';
+import { bindHolderButton, renderHolderButtonHtml } from './holder-inspector';
 import { bindMechInspectorEvents, renderMechPartControlsHtml } from './mech-inspector';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
@@ -188,6 +189,7 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       <div class="shield-prop-sub">${escapeHtml(part.valueLabel || fp?.name || part.footprintId)}</div>
       ${packageSelectorHtml}
       ${mountModeHtml}
+      ${renderHolderButtonHtml(part, t)}
       ${renderMechPartControlsHtml(part, store, t)}
       <div class="shield-prop-coords">
         <span>X: ${formatShieldCoordValue(part.xUm, store.unit)} ${store.unit}</span>
@@ -386,6 +388,7 @@ export function bindShieldPanelEvents(
     });
   });
   bindMechInspectorEvents(host, store, handlers.onRefresh);
+  bindHolderButton(host, store, handlers.onRefresh);
   bindSelectedGraphicCardEvents(host, store, handlers.onRefresh);
   host.querySelectorAll<HTMLElement>('[data-toggle-pour]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -409,16 +412,7 @@ export function bindShieldPanelEvents(
       handlers.onRefresh();
     });
   });
-  host.querySelectorAll<HTMLElement>('[data-coach-fix]').forEach((btn) => {
-    btn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const iss = store.preflight?.issues.find((i) => i.id === btn.dataset.coachFix);
-      if (iss?.fix) {
-        store.applyCoachFix(iss.fix);
-        handlers.onRefresh();
-      }
-    });
-  });
+  bindCoachFixes(host, store, handlers.onRefresh);
   bindShowInSection(host, store, () => handlers.onRefresh());
   host.querySelectorAll<HTMLElement>('[data-coach-focus]').forEach((card) => {
     card.addEventListener('click', (ev) => {

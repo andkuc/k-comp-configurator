@@ -15,9 +15,9 @@ import { renderCatalogList } from '../ui/inspector';
 import { renderOnboardBar } from '../ui/inspector/onboard-strip';
 import { closeDialog, holdTrigger, openDialog } from '../ui/layout/dialog';
 import { closeSheet, openSheet } from '../ui/layout/sheet';
-import { openBlockInfoLazy, openBlocksOverviewLazy, openProjectCharterLazy } from '../ui/lazy-modals';
+import { openBlockInfoLazy, openBlocksOverviewLazy, openLabSheetLazy, openProjectCharterLazy } from '../ui/lazy-modals';
 import {
-  closeSettingsModal, openAboutModal, openComponentInfo, openPrintStopSheet, openSettingsModal, openSvgLibrary
+  closeSettingsModal, openAboutModal, openComponentInfo, openSettingsModal, openSvgLibrary
 } from '../ui/modals';
 import { activateWorkspace, initWorkspaceShell } from '../workspaces';
 import { cascade, cssRules, declarations } from './helpers/css-cascade';
@@ -103,7 +103,7 @@ beforeAll(() => {
   // The document listeners cannot be removed again, so the page is drawn and bound once.
   document.body.innerHTML = pageHtml;
   bindUIEvents({
-    recomputeAndRender: drawPage, switchBoard: async () => {}, openPrintStopSheet, openProjectCharterLazy, openSvgLibrary,
+    recomputeAndRender: drawPage, switchBoard: async () => {}, openPrintStopSheet: () => void openLabSheetLazy(), openProjectCharterLazy, openSvgLibrary,
     openAboutModal, openSettingsModal, closeSettingsModal, exportMasterSvg: noop, quickRotateComponent: noop,
     syncCarrierVisuals: noop, renderDockedComponentsAndWires: noop, resetViewFit: noop, applyViewBox: noop, setHoveredNet: noop,
     setHwHover: noop, flashTarget: noop

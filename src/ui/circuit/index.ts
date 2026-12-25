@@ -29,6 +29,7 @@ import { cancelPlacement, getPlacementSnapshot, isPlacementActive, markPlacement
 import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { clientToSvg } from '../workbench/shared';
 import { renderCircuitWorkbenchLayer } from './canvas-layer';
+import { openHolderCard } from './holder-editor';
 import { bindCircuitInspectorEvents, renderCircuitInspectorHtml, revealCircuitInspector } from './inspector-panel';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
@@ -146,6 +147,11 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       })
     });
     commitCircuit(res.doc);
+  }
+
+  function measureHolder(partId: string): void {
+    const part = state.circuit?.parts.find((p) => p.id === partId);
+    if (part) openHolderCard(part, (patch) => { if (state.circuit) commitCircuit(updateDiscretePartParams(state.circuit, partId, patch)); });
   }
 
   /** Banner, drop rings, and the tap on a board pin that ends the wire (#95). */
@@ -411,6 +417,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
           onRemovePart: removePart,
           onInsertDiode: (partId) => { if (doc) commitCircuit(insertSupplyDiode(doc, partId)); },
           onConnectToJack: (partId) => { if (doc) commitCircuit(connectToJack(doc, board, partId)); },
+          onOpenHolderCard: measureHolder,
           onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
         });
       }

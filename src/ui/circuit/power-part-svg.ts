@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Drawings of the sources on the canvas and in the parts list (Inkscape-safe, 104 × 52, both wires leave on the right)
-import type { CircuitPartInstance, DiscreteGraphicKind } from '../../types';
+import type { BatteryHolder, CircuitPartInstance, DiscreteGraphicKind } from '../../types';
 import { readAdapterParams, readBatteryParams } from '../../core/power';
+import { resolveBatteryHolder } from '../../core/shield/battery-holder';
 
 /** Height of the plus and the minus wire. */
 export const SOURCE_PIN_Y = [15, 37] as const;
 export const SOURCE_PIN_X = 98;
-
-const CELLS_PER_ROW = 4;
 
 function leads(fromX: number): string {
   const [plus, minus] = SOURCE_PIN_Y;
@@ -28,23 +27,40 @@ function roundCell(x: number, y: number, w: number, h: number, flip: boolean, co
     <rect x="${buttonX.toFixed(1)}" y="${(y + h * 0.32).toFixed(1)}" width="1.6" height="${(h * 0.36).toFixed(1)}" fill="#cbd5e1"/>`;
 }
 
-function packSvg(cells: number, isSmall: boolean, color: string): string {
-  const columns = Math.ceil(cells / CELLS_PER_ROW);
-  const rows = Math.min(cells, CELLS_PER_ROW);
-  const gap = 2;
-  const colW = (72 - gap * (columns + 1)) / columns;
-  const rowH = Math.min(isSmall ? 9 : 11, (44 - gap * (rows + 1)) / rows);
-  const trayH = rows * rowH + gap * (rows + 1);
-  const top = 26 - trayH / 2;
-  let out = '';
-  for (let i = 0; i < cells; i++) {
-    const col = Math.floor(i / CELLS_PER_ROW);
-    const row = i % CELLS_PER_ROW;
-    out += roundCell(8 + gap + col * (colW + gap) + 1, top + gap + row * (rowH + gap), colW - 2, rowH, row % 2 === 1, color);
-  }
+/** Space for the holder left of the wires, and how far a second layer looks out from below the first. */
+const TRAY = { x: 8, y: 4, w: 72, h: 44 } as const;
+const LAYER_SHIFT = 3.5;
+
+/** The holder in its proportions, cells by columns and layers. The wires start at the tray, however narrow it is. */
+function packSvg(h: BatteryHolder, color: string): string {
+  const { columns, layers, inLine } = h.layout;
+  const shift = layers === 2 ? LAYER_SHIFT : 0;
+  const scale = Math.min((TRAY.w - shift) / h.length.mm, (TRAY.h - shift) / h.width.mm);
+  const w = Math.max(24, h.length.mm * scale);
+  const height = Math.max(14, h.width.mm * scale);
+  const x = TRAY.x + (TRAY.w + shift - w) / 2;
+  const y = TRAY.y + (TRAY.h + shift - height) / 2;
+  const tray = (dx: number, dy: number): string =>
+    `<rect x="${(x + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}" width="${w.toFixed(1)}" height="${height.toFixed(1)}" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.2"/>`;
+
+  const gap = columns > 6 ? 0.8 : 1.6;
+  const rowH = (height - gap * (columns + 1)) / columns;
+  const colW = (w - gap * (inLine + 1)) / inLine;
+  const below = layers === 2
+    ? tray(-shift, -shift) + `<rect x="${(x - shift + 3).toFixed(1)}" y="${(y - shift + 1.2).toFixed(1)}" width="${(w - 6).toFixed(1)}" height="2" fill="${color}"/>`
+    : '';
+  const cells = Array.from({ length: Math.min(h.cells, columns * inLine) }, (_, i) => {
+    const row = Math.floor(i / inLine);
+    return roundCell(x + gap + (i % inLine) * (colW + gap) + 1, y + gap + row * (rowH + gap), colW - 2, rowH, row % 2 === 1, color);
+  });
+  const fromX = x + w;
+  const wire = (pinY: number, colorHex: string): string => {
+    const startY = Math.min(Math.max(pinY, y + 4), y + height - 4);
+    return `<path d="M${fromX.toFixed(1)} ${startY.toFixed(1)}H86V${pinY}H${SOURCE_PIN_X}" fill="none" stroke="${colorHex}" stroke-width="2"/>`;
+  };
   return `
-    ${leads(80)}
-    <rect x="8" y="${top.toFixed(1)}" width="72" height="${trayH.toFixed(1)}" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1.2"/>${out}`;
+    ${wire(SOURCE_PIN_Y[0], '#ef4444')}${wire(SOURCE_PIN_Y[1], '#64748b')}
+    ${below}${tray(0, 0)}${cells.join('')}`;
 }
 
 const BLOCK_SVG = `
@@ -70,5 +86,5 @@ export function renderSourceGraphicSvg(kind: DiscreteGraphicKind, params: Circui
   if (kind !== 'battery') return null;
   const p = readBatteryParams(params);
   if (p.cellType === '9V') return BLOCK_SVG;
-  return packSvg(p.cells, p.cellType === 'AAA', p.chemistry === 'nimh' ? '#16a34a' : '#d97706');
+  return packSvg(resolveBatteryHolder(params), p.chemistry === 'nimh' ? '#16a34a' : '#d97706');
 }

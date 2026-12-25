@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Lazy Dynamic-Import Loader for the Pattern Guide and Project Charter Modals (Zero Startup Bundle Overhead)
+// Lazy Dynamic-Import Loader for the Pattern Guide, Lab Sheet and Project Charter Modals (Zero Startup Bundle Overhead)
 import { state } from '../core/state';
 import { $ } from './dom-utils';
 import { closeDialog, holdTrigger } from './layout/dialog';
@@ -29,6 +29,13 @@ export function openBlockInfoLazy(type: string): void {
 export function openBlocksOverviewLazy(): void {
   const fromTrigger = holdTrigger();
   void loadBlockGuideMod().then((m) => fromTrigger(() => m.openBlocksOverview()));
+}
+
+/** The lab sheet knows battery holders, and nobody else needs those before the circuit or the Shield is open (#165). */
+export async function openLabSheetLazy(): Promise<void> {
+  const fromTrigger = holdTrigger();
+  const { openPrintStopSheet } = await import('./modals/labsheet');
+  fromTrigger(openPrintStopSheet);
 }
 
 export async function openProjectCharterLazy(): Promise<void> {
