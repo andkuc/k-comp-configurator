@@ -36,7 +36,7 @@ export function bindNudgeButtons(root: HTMLElement, actions: NudgeButtonActions)
     if (!dir || e.button !== 0 || held) return;
     e.preventDefault();
     pressed = true;
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    root.setPointerCapture?.(e.pointerId); // not the arrow: the first step can draw it again, with a new grid size
     if (!actions.move(...dir)) return;
     const repeat = (): void => {
       if (!held) return;

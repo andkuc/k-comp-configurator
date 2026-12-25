@@ -18,6 +18,7 @@ import { getShieldToolDef } from './tool-registry';
 export interface ShieldTouchBarHost extends Pick<ShieldTargetHost, 'store' | 't' | 'refreshPanels' | 'drawCanvas' | 'zoomTo' | 'openSheet'> {
   readonly interaction: ShieldInteractionController;
   readonly draw: ShieldRedraw['draw'];
+  readonly takeOver: ShieldRedraw['takeOver'];
   getSlot(): HTMLElement | null;
   getCanvas(): HTMLCanvasElement | null;
   /** Below the desktop width always, above it only while a finger is at work. */
@@ -273,7 +274,10 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
       }
     });
     releasePad = bindNudgeButtons(slot, {
-      move: (dx, dy) => nudge.move(dx, dy, step),
+      move(dx, dy) {
+        if (!nudge.active) host.takeOver(); // the step goes on from a typed X, and with a typed grid size (#147)
+        return nudge.move(dx, dy, step);
+      },
       commit: nudge.commit,
       cancel: nudge.cancel
     });

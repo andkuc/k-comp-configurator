@@ -1,17 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Drawing the panels again while somebody works in them (#135, #136). Nearly every edit writes the HTML of the options bar, the
-// inspector and the popover anew, and the control in use goes with it: a key press loses its focus, a mouse press its click.
+// Drawing the panels again while somebody works in them (#135, #136, #147). Nearly every edit writes the HTML of the options
+// bar, the inspector and the popover anew, and the control in use goes with it: a key press loses its focus, a mouse press its
+// click.
 import { refocus } from '../../../ui/layout/dialog';
 
 export interface ShieldRedraw {
   /**
    * Writes the content of a region; the control used with the keyboard keeps the focus. `false`: it stays as it is, with its
-   * listeners, the focus and what is half typed; under a pressed mouse button it is drawn after the click.
+   * listeners, the focus and what is half typed; under a pressed mouse button it is drawn after the click. Also `false` if what
+   * was half typed has just been taken over, and the region drawn with it.
    */
   draw(region: HTMLElement, html: string): boolean;
   /** For a redraw that no control of the panels asked for: regions that would look the same stay. */
   onlyChanges(step: () => void): void;
+  /** Leaves the field in use, so what was typed is stored: before anything that a press does without giving the focus away. */
+  takeOver(): void;
   /** Before all other listeners of the canvas: a press takes over what was typed while its part is still the selected one. */
   bindCanvas(canvas: HTMLCanvasElement): void;
   /** From here to `unmount()` an edit or a press, here or in a sheet, no longer drops the focus or the click. */
@@ -63,6 +67,11 @@ export function createShieldRedraw(refresh: () => void): ShieldRedraw {
     if (target instanceof HTMLElement && document.activeElement !== target) target.addEventListener('blur', goOn, { once: true });
   };
 
+  const takeOver = (): void => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el.matches(TYPED)) el.blur();
+  };
+
   const unmount = (): void => {
     abort?.abort();
     abort = null;
@@ -78,17 +87,22 @@ export function createShieldRedraw(refresh: () => void): ShieldRedraw {
       }
       const el = document.activeElement;
       const used = el instanceof HTMLElement && region.contains(el) && el.matches(KEEPS_FOCUS) ? el : null;
-      drawn.set(region, html);
-      region.innerHTML = html;
+      // The browser sends `change` for a half typed value at the latest when its field is removed. That draws the region with the
+      // new value, and `html`, which is older, would then be written over it (#147).
+      drawn.delete(region);
+      if (used instanceof HTMLInputElement && used.value !== used.defaultValue) takeOver();
+      const isNewer = drawn.has(region);
+      if (!isNewer) {
+        drawn.set(region, html);
+        region.innerHTML = html;
+      }
       if (used) refocus(used, 'end', region); // not anywhere: ↻ and ⇅ are in the options bar and in the inspector
-      return true;
+      return !isNewer;
     },
     onlyChanges,
+    takeOver,
     bindCanvas(canvas) {
-      canvas.addEventListener('pointerdown', () => {
-        const el = document.activeElement;
-        if (el instanceof HTMLElement && el.matches(TYPED)) el.blur();
-      });
+      canvas.addEventListener('pointerdown', takeOver);
     },
     bind() {
       unmount();

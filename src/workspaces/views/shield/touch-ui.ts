@@ -24,6 +24,7 @@ export interface ShieldTouchUiHost {
   /** The project as the panels show it now. */
   getDerived(): DerivedWorkspace;
   readonly draw: ShieldRedraw['draw'];
+  readonly takeOver: ShieldRedraw['takeOver'];
   readonly optionsHandlers: ShieldOptionsBarHandlers;
   readonly panelHandlers: ShieldPanelEventHandlers;
 }
@@ -106,6 +107,7 @@ export function createShieldTouchUi(host: ShieldTouchUiHost): ShieldTouchUi {
     ...common,
     interaction,
     draw: host.draw,
+    takeOver: host.takeOver,
     getSlot: () => query('[data-shield-touch-slot]'),
     getCanvas: host.getCanvas,
     isShown: () => mobile.active || touch.fingerActive,

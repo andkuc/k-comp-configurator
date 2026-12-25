@@ -305,6 +305,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     getCanvas: () => canvas,
     getDerived: () => project!,
     draw: redraw.draw,
+    takeOver: redraw.takeOver,
     optionsHandlers,
     panelHandlers
   });

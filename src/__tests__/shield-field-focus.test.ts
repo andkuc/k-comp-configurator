@@ -4,7 +4,8 @@
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
 // key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
 // to. #144, #145 An emptied field shows its stored value again, #146 so does one with a value that is not taken. #140 The
-// same as #136 for the bar above the canvas and the arrows beside it. The real module in jsdom, with the events in the order Chrome sends them.
+// same as #136 for the bar above the canvas and the arrows beside it. #147 The arrows go on from what was typed. The real module in
+// jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -171,6 +172,22 @@ function clickOn(sel: string): void {
   press(el, 0);
   el.focus();
   el.click();
+}
+
+const ARROW = '[data-nudge="1,0"]';
+/** Place of the selected part, in the bar above the canvas. */
+const at = (): string => q('.shield-touch-text span').textContent!;
+/** On a wide screen the bar comes with the finger. It touches the canvas and does nothing there. */
+function touchCanvas(): void {
+  for (const t of ['pointerdown', 'pointercancel']) pointer(q('.shield-canvas'), t, { x: 8, y: 8 });
+  lateRedraw();
+}
+function openWithPart(width: number, footprintId = TEST_POINT): void {
+  open(width);
+  if (width < 1024) click('[data-toggle-bom]');
+  place(footprintId);
+  key('Escape');
+  touchCanvas();
 }
 
 beforeEach(() => {
@@ -875,19 +892,12 @@ describe('#138 Enter and Space on a button', () => {
 describe('#140 the bar above the canvas and the arrows', () => {
   const act = (id: string): string => `[data-touch-act="${id}"]`;
   const STEP = '[data-nudge-step]';
-  const ARROW = '[data-nudge="1,0"]';
   const PLACES = [['below the desktop width', 900], ['after a touch on a wide screen', 1440]] as const;
   const CORNERS = [{ x: 200, y: 300 }, { x: 300, y: 380 }, { x: 420, y: 300 }, { x: 500, y: 420 }];
 
   const finger = (at: { x: number; y: number }): void => { for (const t of ['pointerdown', 'pointerup', 'pointerleave']) pointer(q('.shield-canvas'), t, at); };
-  /** On a wide screen the bar comes with the finger. It touches the canvas and does nothing there. */
-  function touchCanvas(): void {
-    for (const t of ['pointerdown', 'pointercancel']) pointer(q('.shield-canvas'), t, { x: 8, y: 8 });
-    lateRedraw();
-  }
   const bar = (): string => [...document.querySelectorAll<HTMLElement>('.shield-touch-bar [data-touch-act]')].map((b) => b.dataset.touchAct).join(' ');
   const bend = (): string => q(act('knee')).getAttribute('aria-label')!;
-  const at = (): string => q('.shield-touch-text span').textContent!;
   const drawings = (): number => doc().graphics.length;
   /** Presses the key and tells which control has the focus then: always one that is in the page. */
   function pressed(name: string): string {
@@ -900,13 +910,6 @@ describe('#140 the bar above the canvas and the arrows', () => {
     open(width);
     click(`[data-shield-rail-slot] [data-tool-mode="${tool}"]`);
     for (const corner of CORNERS.slice(0, corners)) finger(corner);
-  }
-  function openWithPart(width: number, footprintId = TEST_POINT): void {
-    open(width);
-    if (width < 1024) click('[data-toggle-bom]');
-    place(footprintId);
-    key('Escape');
-    touchCanvas();
   }
 
   describe.each(PLACES)('%s', (_name, width) => {
@@ -1074,6 +1077,208 @@ describe('#140 the bar above the canvas and the arrows', () => {
     await use('.sheet [data-st-form="round"]');
     expect(document.activeElement).toBe(q('.sheet [data-st-form="round"]'));
   });
+});
+
+describe('#147 an arrow after typing goes on from the typed value', () => {
+  beforeEach(() => localStorage.removeItem(SHIELD_GRID_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(SHIELD_GRID_STORAGE_KEY));
+
+  const INSPECTOR = '.shield-prop-coords';
+  const GRID = '[data-shield-popover-slot] [data-grid-size-input]';
+  const STEP_UM = 635; // 25 mil
+  const slot = (): HTMLElement => q('[data-shield-touch-slot]');
+  /**
+   * Types and leaves it at that. Measured in Chrome: the browser sends `change` when the field is left, or, if nobody leaves it, in
+   * the middle of the write that removes it, before the new content is there.
+   */
+  function halfTyped(sel: string, text: string): HTMLInputElement {
+    const field = type(sel, text);
+    const { set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+    let open = true;
+    const send = (): void => {
+      if (open) change(field);
+      open = false;
+    };
+    field.addEventListener('change', () => { open = false; }, true);
+    field.addEventListener('blur', send, { once: true });
+    vi.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(function (this: Element, html: string) {
+      if (open && this.contains(field) && document.activeElement === field) field.blur();
+      set!.call(this, html);
+    });
+    return field;
+  }
+  const arrowPress = (sel: string, how: string): HTMLElement => {
+    const arrow = q<HTMLElement>(sel);
+    pointer(arrow, 'pointerdown', { x: 0, y: 0 }, how);
+    return arrow;
+  };
+  /** The arrow has the pointer only as long as it is in the page; the click after it means nothing. */
+  function letGo(arrow: HTMLElement, how: string, type = 'pointerup'): void {
+    pointer(arrow.isConnected ? arrow : slot(), type, { x: 0, y: 0 }, how);
+    if (type === 'pointerup' && arrow.isConnected) arrow.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  }
+  /** Takes everything back until the part is where it was. */
+  function undoSteps(start: { xUm: number; yUm: number }): number {
+    let steps = 0;
+    while (JSON.stringify(testPoints()[0]) !== JSON.stringify(start) && steps < 9) {
+      mod.history!.undo();
+      steps++;
+    }
+    return steps;
+  }
+  /** Field, inspector and bar show the same. */
+  function shown(): { x: string; y: string } {
+    const [x, y] = [q(X).value, q(Y).value];
+    const both = `${Number(x).toFixed(1)} / ${Number(y).toFixed(1)}`;
+    expect([at().replace(/ mil$/, ''), [...q(INSPECTOR).textContent!.matchAll(/([\d.]+) mil/g)].map((m) => m[1]).join(' / ')]).toEqual([both, both]);
+    return { x, y };
+  }
+
+  describe.each(['mouse', 'touch', 'pen'])('%s', (how) => {
+    it.each([['X, ▶', X, '1,0', { xUm: 38_100 + STEP_UM }], ['X, ▼', X, '0,1', { xUm: 38_100 }], ['Y, ▼', Y, '0,1', { yUm: 38_100 + STEP_UM }], ['Y, ◀', Y, '-1,0', { yUm: 38_100 }]])('%s: two undo steps, the typed value and the arrow', (_name, field, dir, typed) => {
+      openWithPart(1440);
+      const start = testPoints()[0];
+      const [dx, dy] = dir.split(',').map(Number);
+      halfTyped(field, '1500');
+      const arrow = arrowPress(`[data-nudge="${dir}"]`, how);
+      expect(testPoints()[0], 'stored before the step').toEqual({ ...start, ...(field === X ? { xUm: 38_100 } : { yUm: 38_100 }) });
+      letGo(arrow, how);
+      expect(testPoints()[0]).toEqual({ xUm: start.xUm + dx * STEP_UM, yUm: start.yUm + dy * STEP_UM, ...typed });
+      expect(shown()[field === X ? 'x' : 'y']).toBe((Object.keys(typed)[0] === 'xUm' ? dx : dy) ? '1525' : '1500');
+      lateRedraw();
+      shown();
+      expect(undoSteps(start)).toBe(2);
+    });
+
+    it('a held arrow runs on, also when the typed value is stored with the project meanwhile, and is one step', () => {
+      vi.useFakeTimers();
+      try {
+        openWithPart(1440);
+        const start = testPoints()[0];
+        halfTyped(X, '1500');
+        const arrow = arrowPress(ARROW, how);
+        expect(at()).toMatch(/^1525/);
+        vi.advanceTimersByTime(180);
+        lateRedraw();
+        vi.advanceTimersByTime(220 + 4 * 90 + 10);
+        expect([at().split(' ')[0], q(ARROW) === arrow]).toEqual(['1650.0', true]);
+        letGo(arrow, how);
+        vi.advanceTimersByTime(1000);
+        expect(shown().x).toBe('1650');
+        expect(undoSteps(start)).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('the finger is taken away by the browser: the typed value stays, the step does not', () => {
+    openWithPart(1440);
+    const start = testPoints()[0];
+    halfTyped(X, '1500');
+    letGo(arrowPress(ARROW, 'touch'), 'touch', 'pointercancel');
+    expect([testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([38_100, '1500', 1]);
+  });
+
+  it('a click without a press, as from a screen reader', () => {
+    openWithPart(1440);
+    const start = testPoints()[0];
+    halfTyped(X, '1500');
+    click(ARROW);
+    expect([testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([38_100 + STEP_UM, '1525', 2]);
+  });
+
+  it.each(['', '-', '2650'])('%j is nothing new: one step from the stored value', (text) => {
+    openWithPart(1440);
+    type(X, '2650');
+    enter();
+    const start = testPoints()[0];
+    halfTyped(X, text);
+    letGo(arrowPress(ARROW, 'mouse'), 'mouse');
+    expect([testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([start.xUm + STEP_UM, '2675', 1]);
+  });
+
+  it('afterwards the next key belongs to the board, as after a press on it', () => {
+    openWithPart(1440);
+    halfTyped(X, '1500');
+    letGo(arrowPress(ARROW, 'mouse'), 'mouse');
+    expect(document.activeElement).toBe(document.body);
+    key('Backspace');
+    expect(testPoints()).toEqual([]);
+  });
+
+  it('the size of a graphic in the inspector', () => {
+    open();
+    click('[data-shield-rail-slot] [data-tool-mode="text"]');
+    mouse({ x: 300, y: 300 });
+    for (let i = 0; i < 2; i++) key('Escape'); // the text at the pointer, then the tool
+    touchCanvas();
+    const HEIGHT = '.shield-inspector [data-gfx-height]';
+    const graphic = () => doc().graphics[0];
+    const start = graphic();
+    halfTyped(HEIGHT, '80');
+    letGo(arrowPress(ARROW, 'mouse'), 'mouse');
+    expect([q(HEIGHT).value, graphic()]).toEqual(['80', { ...start, heightUm: 2032, xUm: expect.any(Number) }]);
+    expect(graphic().xUm).toBeGreaterThan(start.xUm);
+    mod.history!.undo();
+    expect(graphic()).toEqual({ ...start, heightUm: 2032 });
+    mod.history!.undo();
+    expect(graphic()).toEqual(start);
+  });
+
+  it('a new grid size counts for the first step already, and the arrows, drawn again with it, still end the press', () => {
+    vi.useFakeTimers();
+    try {
+      openWithPart(1440);
+      const captured = vi.fn();
+      Object.assign(slot(), { setPointerCapture: captured });
+      click('[data-toggle-popover="grid"]');
+      const start = testPoints()[0];
+      halfTyped(GRID, '100');
+      const arrow = arrowPress(ARROW, 'touch');
+      expect([arrow.isConnected, q('[data-nudge-step]').textContent, q(GRID).value, captured.mock.calls]).toEqual([false, '100 mil', '100', [[1]]]);
+      expect(testPoints()[0], 'still held').toEqual(start);
+      vi.advanceTimersByTime(400 + 90 + 10);
+      letGo(arrow, 'touch');
+      const end = testPoints()[0].xUm;
+      expect([end % 2540, Math.ceil(start.xUm / 2540) * 2540 + (start.xUm % 2540 ? 2 : 3) * 2540]).toEqual([0, end]);
+      vi.advanceTimersByTime(1000);
+      expect(testPoints()[0].xUm).toBe(end);
+      expect([shown().x, undoSteps(start)]).toEqual([String(end / 25.4), 1]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a finger moves the view while the grid menu is open: the field shows what is stored', () => {
+    openWithPart(1440);
+    click('[data-toggle-popover="grid"]');
+    const start = testPoints()[0];
+    halfTyped(X, '1500');
+    const cv = q('.shield-canvas');
+    pointer(cv, 'pointerdown', { x: 20, y: 20 });
+    for (const x of [40, 60, 80]) pointer(cv, 'pointermove', { x, y: 20 });
+    pointer(cv, 'pointerup', { x: 80, y: 20 });
+    expect([document.querySelector(GRID), testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([null, 38_100, '1500', 1]);
+  });
+
+  it.each([['the options bar', X, '1500', () => testPoints()[0].xUm, 38_100], ['the grid menu', GRID, '100', () => q('[data-nudge-step]').textContent, '100 mil']] as const)(
+    'drawn while somebody types in %s: the value is taken over and shown, the field keeps the focus and still listens', (_name, sel, text, stored, value) => {
+      openWithPart(1440);
+      click('[data-toggle-popover="grid"]');
+      const field = halfTyped(sel, text);
+      mod.onSectionChange!('board'); // draws everything
+      const now = q(sel);
+      expect([now === field, now === document.activeElement, now.value, stored()]).toEqual([false, true, text, value]);
+      shown();
+      const side = (): string => doc().parts.find((p) => p.footprintId === TEST_POINT)!.side;
+      const before = side();
+      click(FLIP);
+      expect(side(), 'one listener, not two').not.toBe(before);
+      type(sel, '50');
+      enter();
+      expect([q(sel).value, stored() === value]).toEqual(['50', false]);
+    });
 });
 
 describe('#139 the arrow keys in the fields of a graphic', () => {
