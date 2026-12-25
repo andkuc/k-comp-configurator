@@ -68,6 +68,7 @@ From the drawing of the part used on the board (footprint `DCJ0202`):
 | Terminals behind the front edge | 7.7 (middle), 10.9 (4.7 to the side), 13.9 (middle, at the back) |
 | Slots in the board | 3 × 1.0 × 3.0; terminals 4.0 long |
 
+- **Plus is the center pin** (confirmed by the maintainer 2026-12-25), minus the outer contact. In the schematic plus is pin 1, the terminal at the back.
 - **The plug is 5.5 × 2.1 mm.** One with 2.5 mm also goes in, but it sits loosely on the pin of 2.0 mm and can lose contact.
 - The footprint on the board fits: its terminals are 0.3 to 0.5 mm closer to the front edge. Body and keep-out in `board.json` are 0.1 mm larger than the drawing. Only the ring of the opening in the 3D view differs: Ø5.6 at 6.0 mm instead of Ø6.3 at 6.5 mm.
 
@@ -343,10 +344,9 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | Shop data | 6 AA holders, 4 AA holders with 61 to 63 mm |
 
 **To be checked on the real board:**
-1. Is the center contact of the jack plus? Plus is pin 1 at the back of the jack, which speaks for the center contact, but it is not measured.
-2. Current from the battery with S4 in position "USB" (expected about 5 mA).
-3. Voltage at the jack at which +5 V starts to sink, at 50 and 200 mA.
-4. The holders used in class: length, width, height, holes.
+1. Current from the battery with S4 in position "USB" (expected about 5 mA).
+2. Voltage at the jack at which +5 V starts to sink, at 50 and 200 mA.
+3. The holders used in class: length, width, height, holes.
 
 ## 11. Sources
 
