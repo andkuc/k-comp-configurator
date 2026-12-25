@@ -167,7 +167,7 @@ header stack, leads, solder tips ──┘      ├────► air gap (tigh
 
 ## 9. Stages and Decisions
 
-The working names become ticket numbers when the maintainer accepts them (next free number: `#151`).
+The working names become ticket numbers when the maintainer accepts them (next free number: `#152`).
 
 | Step | Content | Size | Needs | Done when |
 | :--- | :--- | :--- | :--- | :--- |

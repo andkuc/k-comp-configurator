@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #123 Buttons: `.btn` alone looks like the theme and not like the browser, no default beats a variant, and every variant
-// the markup names has a rule.
+// the markup names has a rule. #149: white text on the blue fill, and the blue text of a chosen tab, have at least 4.5:1.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { beats, cascade, declarations, selectors, specificity } from './helpers/css-cascade';
+import { beats, cascade, declarations, element, selectors, specificity, valueAt } from './helpers/css-cascade';
 
 const RULES = cascade().filter((r) => r.media.length === 0 && r.container.length === 0);
 const LIGHT = 'html[data-theme="light"]';
@@ -107,5 +107,71 @@ describe('#123 variants', () => {
     const styled = new Set(cascade().flatMap(selectors).flatMap((s) => s.match(/\.btn-[\w-]+/g) ?? []).map((c) => c.slice(1)));
     expect([...used].filter(([name]) => !styled.has(name) && !WITHOUT_RULE.includes(name)).map(([name, file]) => `${name} (${file})`)).toEqual([]);
     expect(WITHOUT_RULE.filter((name) => styled.has(name) || !used.has(name)), 'exceptions that are no longer needed').toEqual([]);
+  });
+});
+
+describe('#149 the blue of chosen and primary controls', () => {
+  const FOR_LIGHT = /^(?:html|:root)\[data-theme="light"\] /;
+  /** Selectors whose background the light theme replaces with a rule of its own. */
+  const REPLACED = new Set(cascade().filter((r) => declarations(r).background).flatMap(selectors).filter((s) => FOR_LIGHT.test(s)).map((s) => s.replace(FOR_LIGHT, '')));
+  /** Themes in which the background of a rule can be seen. */
+  const themesOf = (selector: string): string[] => (FOR_LIGHT.test(selector) ? ['light'] : REPLACED.has(selector) ? ['dark'] : ['dark', 'light']);
+  const WHITE = /^#fff(?:fff)?$/i;
+  /** What the cascade gives an element in a theme, 1440 px wide. */
+  const shown = (theme: string, chain: string, prop: string): Rgba => {
+    const value = valueAt(element(`html${theme === 'light' ? '[data-theme="light"]' : ''} body ${chain}`), prop, 1440);
+    if (!value) throw new Error(`no ${prop} for ${chain} in ${theme}`);
+    return rgba(value, theme);
+  };
+
+  it('no rule puts white text on a blue below 4.5:1', () => {
+    const found = cascade().flatMap((r) => {
+      const { background, color } = declarations(r);
+      if (!background || !WHITE.test(color ?? '') || /gradient|url\(|transparent|none/.test(background)) return [];
+      return selectors(r).flatMap((s) => themesOf(s).map((theme) => ({ s, theme, back: rgba(background, theme) })));
+    }).filter(({ back: [r, g, b, a] }) => a === 1 && b > r && b > g);
+    expect(new Set(found.map((f) => f.s)).size, 'rules this test looks at').toBeGreaterThan(40);
+    expect(found.filter((f) => contrast([255, 255, 255, 1], f.back) < 4.5).map((f) => `${f.s} (${f.theme})`)).toEqual([]);
+  });
+
+  it('primary buttons, tabs, rail, stepper and switches share one fill', () => {
+    const CHOSEN = [
+      'button.btn.btn-primary', 'button.btn.btn-accent-ghost.active', 'button.ws-tab-btn.active', 'button.hw-stage-btn.active', 'button.cat-src-btn.active',
+      'button.dev-vmode-btn.active', 'button.dev-pmode-btn.active', 'button.shield-rail-btn.active', 'button.shield-step-btn.active',
+      'button.shield-hud-btn.active', 'button.shield-status-btn.active', 'button.btn.btn-xs.shield-outline-dd-btn.active'
+    ];
+    for (const theme of Object.keys(THEMES)) for (const chain of CHOSEN) {
+      expect(shown(theme, chain, 'background'), `${chain}, ${theme}`).toEqual(rgba('var(--accent-fill)', theme));
+      expect(shown(theme, chain, 'color'), `${chain}, ${theme}`).toEqual([255, 255, 255, 1]);
+    }
+    expect(shown('light', 'button.print-mode-tab.active', 'background')).toEqual(rgba('var(--accent-fill)', 'light'));
+  });
+
+  it('hover of a primary button is another blue and stays readable', () => {
+    for (const theme of Object.keys(THEMES)) {
+      const hover = rgba(styleOf('.btn-primary:hover').background, theme);
+      expect(hover, theme).not.toEqual(shown(theme, 'button.btn.btn-primary', 'background'));
+      expect(contrast([255, 255, 255, 1], hover), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('badges on the fill are readable', () => {
+    const BADGES = ['button.shield-step-btn.active span.shield-step-badge', 'button.shield-step-btn.active span.shield-step-badge.is-err', 'button.btn.btn-primary span.dev-beta-badge'];
+    for (const theme of Object.keys(THEMES)) for (const chain of BADGES) {
+      const back = over(shown(theme, chain, 'background'), rgba('var(--accent-fill)', theme));
+      expect(contrast(shown(theme, chain, 'color'), back), `${chain}, ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // Drawer button "+ Blocks": hover, active and open, dark theme
+    const count = styleOf('.btn-accent-ghost:where(:hover, .active, .is-open) .btn-count-badge');
+    expect(contrast(rgba(count.color, 'dark'), over(rgba(count.background, 'dark'), rgba('var(--accent-fill)', 'dark')))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('a chosen tab with blue text is readable', () => {
+    for (const theme of Object.keys(THEMES)) for (const chain of ['button.itab.active', 'nav.mobile-nav button.mnav-btn[aria-current]', 'div.sheet button.sheet-item[aria-current]']) {
+      const width = chain.includes('mnav') ? 390 : 1440;
+      const at = (prop: string): Rgba => rgba(valueAt(element(`html${theme === 'light' ? '[data-theme="light"]' : ''} body ${chain}`), prop, width) ?? 'missing', theme);
+      const back = over(at('background'), rgba('var(--surface)', theme));
+      expect(contrast(at('color'), back), `${chain}, ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

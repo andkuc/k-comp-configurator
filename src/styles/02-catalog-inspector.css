@@ -192,7 +192,7 @@
 }
 .cat-info-btn:hover,
 .card-info-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   border-color: #38bdf8;
   color: #ffffff;
 }
@@ -806,7 +806,7 @@
 }
 .btn-accent-ghost:hover,
 .btn-accent-ghost.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
   border-color: #38bdf8;
 }

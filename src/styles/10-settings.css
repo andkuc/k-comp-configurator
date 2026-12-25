@@ -571,8 +571,8 @@ html[data-theme="light"] .settings-scale-btn:hover {
   background: #e2e8f0;
 }
 html[data-theme="light"] .settings-scale-btn.active {
-  background: #0369a1;
-  border-color: #0369a1;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .settings-scale-step {

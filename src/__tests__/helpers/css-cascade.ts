@@ -52,7 +52,8 @@ export function cssRules(file: string, css: string): CssRule[] {
 
 /** Every rule of the app stylesheet in cascade order. */
 export const cascade = (): CssRule[] => stylePartials().flatMap((f) => cssRules(f, readStyle(f)));
-export const selectors = (r: CssRule): string[] => r.selector.split(',').map((s) => s.trim());
+/** Selectors of a rule; a comma inside `:where(…)` does not separate them. */
+export const selectors = (r: CssRule): string[] => r.selector.split(/,(?![^()]*\))/).map((s) => s.trim());
 const parsedBodies = new WeakMap<CssRule, Record<string, string>>();
 /** `{ property: value }` of a rule body (last declaration wins, like the browser), parsed once per rule. */
 export const declarations = (r: CssRule): Record<string, string> => {
@@ -116,7 +117,7 @@ export const element = (chain: string): CssElement => {
   const parts = chain.trim().split(/\s+/);
   return { subject: new Set(simples(parts.pop() ?? '')), ancestors: new Set(parts.flatMap(simples)) };
 };
-/** Combinators are ignored (descendant ≈ child); `:not(.x)` and `:not([x])` are evaluated, state pseudo-classes never match. */
+/** Combinators are ignored (descendant ≈ child); `:not(.x)` and `:not([x])` are evaluated, `:root` is `html`, state pseudo-classes never match. */
 const matchesElement = (selector: string, el: CssElement): boolean => {
   const compounds = selector.trim().split(/\s*[>+~]\s*|\s+/).filter(Boolean);
   const subject = compounds.pop() ?? '';
@@ -124,7 +125,7 @@ const matchesElement = (selector: string, el: CssElement): boolean => {
     const parts = simples(compound);
     return parts.length > 0 && parts.every((p) => {
       const negated = /^:not\(([.#][\w-]+|\[[^\]]*\])\)$/.exec(p)?.[1];
-      return p === '*' || (negated ? !pool.has(negated) : !p.startsWith(':') && pool.has(p));
+      return p === '*' || (p === ':root' && pool.has('html')) || (negated ? !pool.has(negated) : !p.startsWith(':') && pool.has(p));
     });
   };
   return within(subject, el.subject) && compounds.every((c) => within(c, el.ancestors));

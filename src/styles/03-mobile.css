@@ -81,7 +81,7 @@
 }
 
 .sheet-item[aria-current] {
-  color: var(--accent);
+  color: var(--btn-on-ink);
   background: rgba(56, 189, 248, 0.12);
 }
 

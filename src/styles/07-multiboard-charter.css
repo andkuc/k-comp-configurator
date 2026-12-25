@@ -213,6 +213,7 @@ html[data-theme="light"] .leg-i2c-scl { stroke: #ca8a04; }
   color: #0b1120;
 }
 :root[data-theme="light"] .print-mode-tab.active {
+  background: var(--accent-fill);
   color: #ffffff;
 }
 

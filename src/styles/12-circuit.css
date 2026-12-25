@@ -40,7 +40,7 @@
   border-color: var(--accent);
 }
 .cat-src-btn.active {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
   color: #ffffff;
 }
@@ -156,7 +156,7 @@
   color: var(--ink-bright);
 }
 .hw-stage-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 @media (max-width: 1023px) {

@@ -71,7 +71,7 @@
   opacity: 1;
 }
 .resizer-collapse-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
   border-color: #38bdf8;
 }
@@ -231,7 +231,7 @@ button.pin-group-head:hover {
   transition: background 0.12s ease;
 }
 .toast-action-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
@@ -306,9 +306,9 @@ html[data-theme="light"] .resizer-collapse-btn {
   border-color: #cbd5e1;
 }
 html[data-theme="light"] .resizer-collapse-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--accent-fill);
 }
 html[data-theme="light"] .pin-filter-bar {
   background: #f1f5f9;
@@ -357,7 +357,7 @@ html[data-theme="light"] .toast-action-btn {
   border-color: #0284c7;
 }
 html[data-theme="light"] .toast-action-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .code-jump-bar {
@@ -793,7 +793,7 @@ html[data-theme="light"] .api-inline-code {
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 .cat-locate-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   border-color: #38bdf8;
   color: #fff;
 }
@@ -891,6 +891,11 @@ html[data-theme="light"] .api-inline-code {
   place-items: center;
   background: rgba(56, 189, 248, 0.2);
   color: #7dd3fc;
+}
+/* On the blue fill (dark theme; the badge of the light theme has a background of its own and still wins) */
+.btn-accent-ghost:where(:hover, .active, .is-open) .btn-count-badge {
+  background: var(--accent-fill-badge);
+  color: #ffffff;
 }
 
 /* Auto-Hide Empty Structure Chip Bar When Drawer Closed */
@@ -1012,7 +1017,7 @@ html[data-theme="light"] .cat-locate-btn {
   border-color: #7dd3fc;
 }
 html[data-theme="light"] .cat-locate-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .itab-badge,

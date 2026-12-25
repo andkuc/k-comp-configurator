@@ -285,7 +285,7 @@ body[data-workspace="device"] .workspace-stage {
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid #38bdf8;
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -454,7 +454,7 @@ html[data-theme="light"] .dev-telemetry-strip {
   color: var(--ink-bright);
 }
 .dev-vmode-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
@@ -640,7 +640,7 @@ html[data-theme="light"] .dev-telemetry-strip {
 
 /* Light theme overrides for Split View & Canvas Plotter */
 html[data-theme="light"] .dev-vmode-btn.active {
-  background: #0369a1;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .dev-plotter-legend {
@@ -710,7 +710,7 @@ html[data-theme="light"] .dev-plotter-canvas-wrap {
   color: var(--ink-bright);
 }
 .dev-pmode-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 .dev-rate-badge {
@@ -744,7 +744,7 @@ html[data-theme="light"] .dev-plotter-canvas-wrap {
 }
 
 html[data-theme="light"] .dev-pmode-btn.active {
-  background: #0369a1;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .dev-rate-badge {
@@ -849,6 +849,9 @@ html[data-theme="light"] .dev-flash-msg {
   color: #d8b4fe;
   border: 1px solid rgba(192, 132, 252, 0.45);
   text-transform: uppercase;
+}
+.btn-primary .dev-beta-badge {
+  background: var(--accent-fill-badge);
 }
 .dev-cap-info-btn {
   margin-left: auto;

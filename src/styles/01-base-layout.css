@@ -22,6 +22,10 @@
   --btn-border: var(--border-hi);
   --btn-on-bg: rgba(56, 189, 248, 0.16);
   --btn-on-ink: var(--accent);
+  /* #149: the blue behind white text (5.9:1, hover 7.6:1; the #0284c7 of before had 4.1:1), and what a badge on it is tinted with */
+  --accent-fill: #0369a1;
+  --accent-fill-hover: #075985;
+  --accent-fill-badge: rgba(2, 6, 23, 0.3);
 
   --sidebar-w: 244px;
   --inspector-w: 340px;
@@ -119,8 +123,8 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .btn:where(.active) { background: var(--btn-on-bg); color: var(--btn-on-ink); border-color: var(--accent); }
 .btn:where(.active:hover:not(:disabled)) { color: var(--ink-bright); }
 .btn-sm { padding: 4px 9px; font-size: var(--fs-sm); }
-.btn-primary { background: #0284c7; color: #fff; border-color: transparent; }
-.btn-primary:hover { background: #0369a1; }
+.btn-primary { background: var(--accent-fill); color: #fff; border-color: transparent; }
+.btn-primary:hover { background: var(--accent-fill-hover); }
 .btn-danger { background: #b91c1c; color: #fff; border-color: transparent; }
 .btn-danger:hover:not(:disabled) { background: #991b1b; }
 .btn-ghost { background: var(--surface-2); color: var(--ink); border-color: var(--border-hi); }

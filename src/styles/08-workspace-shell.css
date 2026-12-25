@@ -33,7 +33,7 @@
   background: rgba(148, 163, 184, 0.12);
 }
 .ws-tab-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 .ws-tab-ico {
@@ -175,7 +175,7 @@
   background: #e2e8f0;
 }
 :root[data-theme="light"] .ws-tab-btn.active {
-  background: #0369a1;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 :root[data-theme="light"] .ws-pill-tag {

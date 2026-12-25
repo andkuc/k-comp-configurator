@@ -92,7 +92,7 @@ body[data-workspace="shield"] .workspace-stage {
   opacity: 1;
 }
 .shield-rail-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   border-color: #38bdf8;
   color: #ffffff;
   opacity: 1;
@@ -655,7 +655,7 @@ html[data-theme="light"] .shield-meter-bar {
   background: rgba(148, 163, 184, 0.12);
 }
 .shield-step-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 .shield-step-badge {
@@ -680,7 +680,7 @@ html[data-theme="light"] .shield-meter-bar {
   color: #f87171;
 }
 .shield-step-btn.active .shield-step-badge {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--accent-fill-badge);
   color: #ffffff;
 }
 .shield-header-actions {
@@ -808,7 +808,7 @@ html[data-theme="light"] .shield-meter-bar {
   gap: 5px;
 }
 .shield-outline-dd-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   border-color: #38bdf8;
   color: #ffffff;
 }
@@ -846,7 +846,7 @@ html[data-theme="light"] .shield-meter-bar {
   color: var(--ink-bright);
 }
 html[data-theme="light"] .shield-outline-dd-btn.active {
-  background: #0369a1;
+  background: var(--accent-fill);
   border-color: #0284c7;
   color: #ffffff;
 }
@@ -878,7 +878,7 @@ html[data-theme="light"] .shield-outline-dd-btn.active {
   border-color: var(--accent);
 }
 .shield-status-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   border-color: #38bdf8;
   color: #ffffff;
 }
@@ -1006,7 +1006,7 @@ html[data-theme="light"] .shield-active-tool-chip {
 }
 html[data-theme="light"] .shield-rail-btn.active,
 html[data-theme="light"] .shield-status-btn.active {
-  background: #0369a1;
+  background: var(--accent-fill);
   border-color: #0284c7;
   color: #ffffff;
 }
@@ -1137,7 +1137,7 @@ html[data-theme="light"] .shield-view-below-badge {
   color: #ffffff;
 }
 .shield-hud-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 .shield-hud-sep {
@@ -1227,7 +1227,7 @@ html[data-theme="light"] .shield-hud-btn:hover {
   color: #0f172a;
 }
 html[data-theme="light"] .shield-hud-btn.active {
-  background: #0369a1;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .shield-step-badge.is-ok {
@@ -1510,7 +1510,7 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
 .shield-touch-btn.is-primary {
   padding: 0 10px;
   border-color: #0284c7;
-  background: #0369a1;
+  background: var(--accent-fill);
   color: #ffffff;
   font-size: var(--fs-md);
   font-weight: 700;

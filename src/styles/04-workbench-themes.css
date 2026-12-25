@@ -365,9 +365,9 @@ html[data-theme="light"] .btn-accent-ghost {
 }
 html[data-theme="light"] .btn-accent-ghost:hover,
 html[data-theme="light"] .btn-accent-ghost.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--accent-fill);
 }
 html[data-theme="light"] .project-name-input {
   background: #f8fafc;
@@ -414,9 +414,9 @@ html[data-theme="light"] .zoom-btn-text:hover {
   color: #0f172a;
 }
 html[data-theme="light"] .zoom-btn-text.is-active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--accent-fill);
 }
 html[data-theme="light"] .board-tooltip {
   background: rgba(255, 255, 255, 0.97);
@@ -445,9 +445,9 @@ html[data-theme="light"] .grp-mode-btn {
   border-color: #cbd5e1;
 }
 html[data-theme="light"] .grp-mode-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--accent-fill);
 }
 html[data-theme="light"] .cat-btn {
   background: #f8fafc;
@@ -455,9 +455,9 @@ html[data-theme="light"] .cat-btn {
   border-color: #cbd5e1;
 }
 html[data-theme="light"] .cat-btn.active {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--accent-fill);
 }
 html[data-theme="light"] .cat-item {
   background: #ffffff;
@@ -490,7 +490,7 @@ html[data-theme="light"] .cat-add-btn {
   color: #0f172a;
 }
 html[data-theme="light"] .cat-item.added .cat-add-btn {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .badge {
@@ -551,8 +551,8 @@ html[data-theme="light"] .ob-pill-info {
   color: #475569;
 }
 html[data-theme="light"] .ob-pill-info:hover {
-  background: #0284c7;
-  border-color: #0284c7;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .badge-onboard {
@@ -627,8 +627,8 @@ html[data-theme="light"] .itab {
   color: #475569;
 }
 html[data-theme="light"] .itab.active {
-  color: #0284c7;
-  border-bottom-color: #0284c7;
+  color: #0369a1;
+  border-bottom-color: #0369a1;
   background: #f8fafc;
 }
 html[data-theme="light"] .comp-card,
@@ -843,7 +843,7 @@ html[data-theme="light"] .inspector-resizer::after {
   font-weight: 600;
 }
 .lang-item.active .lang-tag {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
@@ -857,7 +857,7 @@ html[data-theme="light"] .lang-item.active {
   color: #0369a1;
 }
 html[data-theme="light"] .lang-item.active .lang-tag {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
 }
 html[data-theme="light"] .lang-item .lang-check {
@@ -900,7 +900,7 @@ html[data-theme="light"] .lang-item .lang-check {
     display: none;
   }
   .lang-menu-popover .lang-item.active {
-    background: #0284c7;
+    background: var(--accent-fill);
     border-color: #38bdf8;
     color: #ffffff;
   }
@@ -1011,9 +1011,9 @@ html[data-theme="light"] .cat-item.maxed .cat-add-btn {
 }
 html[data-theme="light"] .cat-info-btn:hover,
 html[data-theme="light"] .card-info-btn:hover {
-  background: #0284c7;
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: #0284c7;
+  border-color: var(--accent-fill);
 }
 html[data-theme="light"] .badge-proto {
   background: #ffe4e6;
@@ -1187,7 +1187,7 @@ html[data-theme="light"] .mnav-btn {
   color: #475569;
 }
 html[data-theme="light"] .mnav-btn[aria-current] {
-  color: #0284c7;
+  color: #0369a1;
 }
 html[data-theme="light"] .topbar-actions {
   background: var(--surface);
