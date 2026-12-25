@@ -4,9 +4,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BOARDS, setActiveBoard } from '../boards';
-import { MALE_PIN_HEADER_MM, buildMechanicalAssemblyIR, createShieldFromBoard, getFootprintDef } from '../core/shield';
+import { MALE_PIN_HEADER_MM, buildMechanicalAssemblyIR, computeMatingHeaderLayout, createShieldFromBoard, getFootprintDef } from '../core/shield';
 import type { BaseboardInstanceData } from '../workspaces/views/shield/viewer3d/base-instancing';
-import { buildMatingHeaders, computeMatingHeaderLayout } from '../workspaces/views/shield/viewer3d/mating-headers';
+import { buildMatingHeaders } from '../workspaces/views/shield/viewer3d/mating-headers';
 
 const BOARD_IDS = ['kcomp-v2', 'esp32-s3-devkit'] as const;
 

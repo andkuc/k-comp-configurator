@@ -6,15 +6,18 @@ import type { ComponentDef, FootprintDef, ModulePhysicalGeometrySpec, PlacedShie
 import {
   MALE_PIN_HEADER_MM,
   computeUprightModuleLayout,
+  flatModuleHeaderElements,
   isUprightModule,
   moduleHeaderSeries,
   modulePcbBottomMm,
-  uprightBodyToFootprintFrame
+  uprightBodyToFootprintFrame,
+  uprightModuleHeaderElements,
+  type HeaderElement,
+  type ModulePadMm
 } from '../../../../core/shield';
-import type { DetailPart } from './base-detail-kit';
 import { buildInstancedPartMeshes } from './base-instancing';
 import { buildPrimitiveMesh } from './component-meshes';
-import { flatModuleHeaderParts, uprightModuleHeaderParts, type ModulePadMm } from './module-headers';
+import { headerDetailPart } from './mating-headers';
 
 function buildRoundedBoardShape(
   widthMm: number,
@@ -127,8 +130,9 @@ function resolveCableWireColor(padName: string | undefined, def: ComponentDef | 
 }
 
 /** Headers, sockets & leads as instanced meshes in the module group frame (one draw call per geometry × finish). */
-function addHeaderParts(group: THREE.Group, parts: ReadonlyArray<DetailPart>): void {
-  for (const mesh of buildInstancedPartMeshes(parts.filter((p) => p.max[2] - p.min[2] > 1e-4), 0, 0)) group.add(mesh);
+function addHeaderParts(group: THREE.Group, bodyId: string, elements: ReadonlyArray<HeaderElement>): void {
+  const parts = elements.filter((el) => el.max[2] - el.min[2] > 1e-4).map((el) => headerDetailPart(bodyId, el));
+  for (const mesh of buildInstancedPartMeshes(parts, 0, 0)) group.add(mesh);
 }
 
 function padCentersMm(fp: FootprintDef): ModulePadMm[] {
@@ -243,7 +247,7 @@ function buildCableBreakout3D(
 
 /**
  * Upright breakout (e.g. HC-SR04) standing on a 90° bent pin header (or a bare part on straight leads) facing north (-Z):
- * 1) Female socket strip (socket mode) and the header / leads from `uprightModuleHeaderParts`, instanced,
+ * 1) Female socket strip (socket mode) and the header / leads from `uprightModuleHeaderElements`, instanced,
  * 2) Vertical textured module PCB with its component side (and all top bodies) facing north.
  */
 function buildUprightModule3D(
@@ -259,7 +263,7 @@ function buildUprightModule3D(
 ): THREE.Group {
   const layout = computeUprightModuleLayout(phys, isDirectSolder);
   const xs = fp.pads.map((pad) => pad.xUm / 1000);
-  addHeaderParts(group, uprightModuleHeaderParts(bodyId, xs, layout, shieldThickMm, isDirectSolder));
+  addHeaderParts(group, bodyId, uprightModuleHeaderElements(xs, layout, shieldThickMm, isDirectSolder));
 
   // Vertical module PCB: rotated 180° about Y so its textured component side faces north (-Z)
   const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
@@ -280,7 +284,7 @@ function buildUprightModule3D(
  * Builds a physically accurate 3D plugged-in breakout module (e.g. GY-BMI160) on the Shield PCB:
  * 1) Female socket strips + male header (insulator under the module PCB, datasheet pin) of the module's header family
  *    (`moduleHeaderSeries`: 2.54 mm, or 2.0 mm for the HLK-LD2450) under every physical pad, or the header soldered
- *    straight into the Shield (`flatModuleHeaderParts`, instanced),
+ *    straight into the Shield (`flatModuleHeaderElements`, instanced),
  * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture at the derived height
  *    (`modulePcbBottomMm`: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder; 2.0 mm family 6.3 / 2.0 mm),
  * 3) Lightweight 3D SMD bodies (QFN/LGA IC, LDO regulator, SMD passives) on top of the module PCB.
@@ -317,7 +321,7 @@ export function buildSyncedModule3D(
   // Fallback for catalog modules without full physicalMm yet: the same header stack + generic module PCB box from fp.body3d
   if (!def?.shieldBridge?.physicalMm) {
     const pcbBottomMm = modulePcbBottomMm(undefined, isDirectSolder);
-    addHeaderParts(group, flatModuleHeaderParts(bodyId, padCentersMm(fp), pcbBottomMm, 1.6, shieldThickMm, isDirectSolder));
+    addHeaderParts(group, bodyId, flatModuleHeaderElements(padCentersMm(fp), pcbBottomMm, 1.6, shieldThickMm, isDirectSolder));
     const pcbMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.48, metalness: 0.08 });
     for (const prim of fp.body3d) {
       if (prim.shape !== 'box') continue;
@@ -342,7 +346,7 @@ export function buildSyncedModule3D(
   // 1. Socket strip + male header with insulator, or the header soldered straight into the Shield
   const pcbBottomMm = modulePcbBottomMm(phys, isDirectSolder);
   const series = moduleHeaderSeries(phys);
-  addHeaderParts(group, flatModuleHeaderParts(bodyId, padCentersMm(fp), pcbBottomMm, thickMm, shieldThickMm, isDirectSolder, series));
+  addHeaderParts(group, bodyId, flatModuleHeaderElements(padCentersMm(fp), pcbBottomMm, thickMm, shieldThickMm, isDirectSolder, series));
 
   // 2. Extruded breakout PCB with real mounting holes & planar UV mapping for module.svg texture
   const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);

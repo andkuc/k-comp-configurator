@@ -2,16 +2,19 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Air Below a Plug-In Shield: Solder Joints, Leads & Bottom-Side Parts Against the Base Board (100% DOM-Free)
 import type { AssemblyCollisionIssue, AssemblySolidBody, Body3dPrimitive, IntUm, ShieldDocument, ShieldOutlineRectUm } from '../../types';
-import { primitiveAabbUm } from './body-geom';
+import { plansOverlap, primitiveAabbUm } from './body-geom';
 import { SOLDER_FILLET_MM, THT_LEAD_BELOW_MM } from './pin-headers';
 import { pointToSegmentDistUm, resolveAllPads } from './routing/geom';
 import { JOINT_AIR_UM, isUnplatedBoard } from './solder-access';
 
-/** Solder cone at the Shield, and the lead that comes out of it (0.6 mm wire, 0.64 mm square pin). */
-const CONE_RADIUS_UM = (SOLDER_FILLET_MM.diameter * 1000) / 2;
-const CONE_HEIGHT_UM = SOLDER_FILLET_MM.height * 1000;
-const LEAD_RADIUS_UM = 300;
-const LEAD_DEPTH_UM = THT_LEAD_BELOW_MM * 1000;
+/** Solder cone at the Shield, and the lead that comes out of it (0.6 mm wire, 0.64 mm square pin). The section draws it too. */
+export const SOLDER_JOINT_UM = {
+  coneRadius: (SOLDER_FILLET_MM.diameter * 1000) / 2,
+  coneHeight: SOLDER_FILLET_MM.height * 1000,
+  leadRadius: 300,
+  leadDepth: THT_LEAD_BELOW_MM * 1000
+} as const;
+const { coneRadius: CONE_RADIUS_UM, coneHeight: CONE_HEIGHT_UM, leadRadius: LEAD_RADIUS_UM, leadDepth: LEAD_DEPTH_UM } = SOLDER_JOINT_UM;
 
 /** Something of the Shield that comes too close to a body of the base board. */
 interface NearMiss {
@@ -125,7 +128,7 @@ function findBodyMisses(
 }
 
 /** The words with which all labels begin: "C11 (47µ)" for "C11 (47µ) Can" and "C11 (47µ) Metal Top". */
-function commonLabel(labels: ReadonlyArray<string>): string {
+export function commonLabel(labels: ReadonlyArray<string>): string {
   const words = labels[0].split(' ');
   const n = words.findIndex((w, i) => labels.some((l) => l.split(' ')[i] !== w));
   return n > 0 ? words.slice(0, n).join(' ') : labels[0];
@@ -135,10 +138,7 @@ function commonLabel(labels: ReadonlyArray<string>): string {
 function mergeBySpot(misses: ReadonlyArray<NearMiss>): Array<{ miss: NearMiss; labels: string[] }> {
   const out: Array<{ miss: NearMiss; labels: string[] }> = [];
   for (const miss of [...misses].sort((a, b) => a.gapUm - b.gapUm)) {
-    const same = out.find((o) => {
-      const [a, b] = [o.miss.body.aabbUm, miss.body.aabbUm];
-      return o.miss.ownerId === miss.ownerId && a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
-    });
+    const same = out.find((o) => o.miss.ownerId === miss.ownerId && plansOverlap(o.miss.body.aabbUm, miss.body.aabbUm));
     if (!same) out.push({ miss, labels: [miss.body.label] });
     else if (!same.labels.includes(miss.body.label)) same.labels.push(miss.body.label);
   }

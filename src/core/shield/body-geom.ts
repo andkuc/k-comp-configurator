@@ -1,7 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Bounding Boxes of 3D Body Primitives (Boxes & Upright or Lying Cylinders, 100% DOM-Free)
-import type { Aabb3dUm, Body3dPrimitive } from '../../types';
+import type { Aabb3dUm, Body3dPrimitive, ShieldOutlineRectUm } from '../../types';
+
+/** True when two bodies lie above each other. Parts of one component on the base board do. */
+export function plansOverlap(a: ShieldOutlineRectUm, b: ShieldOutlineRectUm): boolean {
+  return a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
+}
 
 /** Bounding box of a primitive in its own frame. A lying cylinder has its axis at half its diameter above `zUm`. */
 export function primitiveAabbUm(p: Body3dPrimitive): Aabb3dUm {
