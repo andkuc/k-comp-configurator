@@ -3,6 +3,7 @@
 
 import type { EnclosureFeatureHint } from './mechanical';
 import type { ModulePhysicalGeometrySpec } from './module-geometry';
+import type { ShieldModuleMountMode } from './shield';
 
 export interface OnboardCodeSnippet {
   includes?: string[];
@@ -108,13 +109,12 @@ export interface ModuleGuideDoc {
   readonly principleSections: ReadonlyArray<ModuleGuideSection>;
 }
 
-export type ModuleShieldBridgeMode = 'socket-on-shield' | 'solder-on-shield' | 'cable-breakout' | 'replace-with-discrete';
-
 export interface ModuleShieldBridgeSpec {
-  readonly defaultMode: ModuleShieldBridgeMode;
+  /** Mount mode of a new module, one of the modes it can have. */
+  readonly defaultMode: ShieldModuleMountMode;
+  /** Mount modes the module can have. Without it: all three with a pin table, otherwise cable only (`moduleMountModes`). */
+  readonly mountModes?: ReadonlyArray<ShieldModuleMountMode>;
   readonly socketFootprintId?: string;
-  readonly padPinMap?: Readonly<Record<string, string>>;
-  readonly discretePatternId?: string;
   readonly physicalMm?: ModulePhysicalGeometrySpec;
   readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
 }

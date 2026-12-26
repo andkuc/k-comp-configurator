@@ -17,7 +17,7 @@ import {
 } from '../core/shield';
 import type { AssemblyCollisionIssue, Body3dPrimitive, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode } from '../types';
 import { depthInside, makeRandom } from './helpers/section-oracle';
-import { C11, KCOMP, moduleBelow, stackOf, withPart, type TestStack } from './helpers/section-scenes';
+import { ANY_MODE_CATALOG, C11, KCOMP, moduleBelow, stackOf, withPart, type TestStack } from './helpers/section-scenes';
 
 const COMPACT = 'compact-header';
 const PRESETS = [COMPACT, 'full-cutout'];
@@ -45,7 +45,7 @@ function moduleAt(id: string, mode: ShieldModuleMountMode, at: PointUm, preset?:
 function solderedIn(doc: ShieldDocument, id: string): ShieldDocument {
   const activeModules = [{ instanceId: 'm0', compId: id, i2cHeader: null, pinMap: {}, customPos: null, rotation: 0 }];
   const existingShield = { ...doc, parts: doc.parts.map((p) => (p.role === 'module-bridge' ? { ...p, moduleBridgeMode: 'solder-on-shield' as const } : p)) };
-  return syncHardwareAndCircuitToShield({ board: KCOMP, catalog: CATALOG, activeModules, circuit: null, existingShield }).doc;
+  return syncHardwareAndCircuitToShield({ board: KCOMP, catalog: ANY_MODE_CATALOG, activeModules, circuit: null, existingShield }).doc;
 }
 
 /** A part of plain blocks below the Shield; places are measured from its middle, heights from the Shield down. */

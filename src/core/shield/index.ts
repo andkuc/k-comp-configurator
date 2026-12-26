@@ -66,7 +66,7 @@ export * from './shield-material';
 export * from './qr-place';
 export * from './patterns/e24';
 export * from './patterns/defs';
-export * from './breadboard-bridge';
+export * from './mount-modes';
 export * from './pin-headers';
 export * from './header-stack';
 export * from './module-footprint';

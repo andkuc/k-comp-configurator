@@ -25,9 +25,11 @@ import {
   getCachedFootprintDef,
   getFootprintDef,
   mmToUm,
+  moduleMountModes,
   moduleSocketHeightMm,
   registerDynamicFootprint,
   resolveEffectiveOutline,
+  resolveMountMode,
   syncBoardBaseHeaders
 } from '../shield';
 import {
@@ -45,7 +47,7 @@ export interface ShieldSyncInput {
   readonly activeModules: ReadonlyArray<ActiveComponentInstance>;
   readonly circuit?: CircuitDocument | null;
   readonly existingShield?: ShieldDocument | null;
-  /** Keep batteries and adapters: only for the schematic, which draws the whole circuit. */
+  /** Keep batteries, adapters and modules in a slot of the board: only for the schematic, which draws the whole circuit. */
   readonly includeOffBoard?: boolean;
 }
 
@@ -69,7 +71,8 @@ function ensureSyncedModuleFootprint(
   if (mode === 'cable-breakout') {
     const sig = pinNames.map((p) => p.replace(/[^A-Za-z0-9]/g, '')).join('-');
     const fpId = `ModCable_${def.id}_${sig}_${pinNames.length}p`;
-    return getCachedFootprintDef(fpId) || registerDynamicFootprint(buildCableBreakoutFootprint(fpId, def.name, pinNames));
+    const cable = getCachedFootprintDef(fpId);
+    return cable || registerDynamicFootprint({ ...buildCableBreakoutFootprint(fpId, def.name, pinNames), mountModes: moduleMountModes(def) });
   }
   const isDirectSolder = mode === 'solder-on-shield';
   const idPrefix = isDirectSolder ? 'ModSolder' : 'ModSock';
@@ -139,6 +142,7 @@ function ensureSyncedModuleFootprint(
       }
     ],
     ...(phys ? { moduleGeometry: phys } : {}),
+    mountModes: moduleMountModes(def),
     ...(bridge?.enclosureFeatures ? { enclosureFeatures: bridge.enclosureFeatures } : {})
   });
 }
@@ -211,7 +215,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
 
   let updatedCount = 0;
 
-  // 1. Sync Hardware External Modules (preserving position, side, rotation & socket/cable mode)
+  // 1. Sync Hardware External Modules (preserving position, side, rotation & mount mode)
   const compById = new Map(catalog.components.map((c) => [c.id, c]));
   for (const inst of activeModules) {
     const def = compById.get(inst.compId);
@@ -227,13 +231,9 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       existingModules.find((p) => p.sourceModuleInstanceId === inst.instanceId && !matchedExistingIds.has(p.id)) ||
       existingModules.find((p) => p.sourceModuleCompId === inst.compId && !matchedExistingIds.has(p.id));
 
-    const defaultMode: ShieldModuleMountMode =
-      def.shieldBridge?.defaultMode === 'solder-on-shield'
-        ? 'solder-on-shield'
-        : def.shieldBridge?.defaultMode === 'socket-on-shield' || def.interface === 'I2C'
-          ? 'socket-on-shield'
-          : 'cable-breakout';
-    const mode = existing?.moduleBridgeMode || defaultMode;
+    // A mode that the module does not have becomes its default one (#175)
+    const mode = resolveMountMode(def, existing?.moduleBridgeMode) ?? (input.includeOffBoard ? 'cable-breakout' : null);
+    if (!mode) continue;
     // For cable headers, match the real physical breakout header order when known (straight 1:1 Dupont ribbon!)
     const physPins = def.shieldBridge?.physicalMm?.pins;
     const orderedPins =

@@ -131,6 +131,8 @@ Update `"pinAnchors"` for all electrical pins in `pins[]` using the exact `[svgP
 | `standoffHeightMm` | `mm` | Height of the female socket strip on the Shield, `8.5` (`4.3` for a `2.0 mm` header). The core derives the module PCB height from it (`modulePcbBottomMm` in `src/core/shield/module-footprint.ts`): flat = socket + male-header insulator = `11.04 mm` (`2.0 mm`: `4.3 + 2.0 = 6.3 mm`); `solder-on-shield` drops the socket, so the insulator sits on the Shield (`2.54 mm`; `2.0 mm`) |
 | `headerPitchMm` | `mm` | Optional, flat modules only: `2.54` (default) or `2.0`. Selects the header family in `src/core/shield/pin-headers.ts` for socket, insulator and pin size and heights: `2.54` = BKL 10120921 header on the `8.5 mm` socket; `2.0` = Würth 62000821821 socket (`4.3 mm` high, `2.0 mm` per position) and the SMD male header of the HLK-LD2450 manual (insulator `2.0`, mating end `4.0`, pin `0.5 mm` square, no lead or solder fillet on the module top). It also sets the Shield pads (`HeaderSeries.pad`): `2.54` = `1.75 mm` copper / `Ø1.0 mm` drill, `2.0` = `Ø1.50 mm` / `Ø0.90 mm` (Würth hole), so neighbouring pads keep the `0.45 mm` Lab-CNC clearance (`0.50 mm` at `2.0 mm`); a pin's `drillMm` overrides the drill. The `lab-cnc-mill` annular ring (`0.45 mm`) is a via rule and does not apply to these pads (`#118`) |
 | `maxHeightMm` | `mm` | `standoffHeightMm + insulator (2.54 / 2.0) + thicknessMm + tallestTopBodyMm` (used for the section view & Z-collisions); upright modules: PCB bottom edge (see below) `+ heightMm`. Without `pins` the part of this height above the PCB is drawn as one plain block |
+| `defaultMode` | — | Next to `physicalMm`: mount mode of a new module, one of those below |
+| `mountModes` | — | Optional, next to `physicalMm`: all mount modes that the module can have (`socket-on-shield`, `solder-on-shield`, `cable-breakout`). Without it a module with `pins` has all three, and one without `pins` only the cable, so set it only for an exception. Sync, inspector and coach read the list from `moduleMountModes` in `src/core/shield/mount-modes.ts` |
 | `mountStyle` | — | Optional. `"flat"` (default, straight header) or `"upright"` (PCB stands on a 90° bent header, see below) |
 | `uprightLeads` | — | Optional, upright modules only. `"right-angle"` (default, 90° pin header) or `"straight"` (straight leads in the PCB mid-plane, e.g. the bare WH148 pot) |
 
@@ -187,7 +189,7 @@ npm run check
 Finally, do a quick 30-second visual sanity check in the browser (`npm run dev`):
 1. **Hardware Workbench:** Verify wires still attach cleanly to the updated `pinAnchors` on the module card (including after right-click `90°` rotation).
 2. **Shield 2D:** Verify all physical pads + mounting hole rings + pin names match the real PCB.
-3. **Shield 3D:**
+3. **Shield 3D**, in each mount mode that the inspector offers:
    - **Sockel (`socket-on-shield`):** Through-hole gold pins + solder fillets pierce the exact center of every SVG pad; mounting holes are punched cleanly; `topBodies3d` sit directly over their SVG silkscreen footprints.
    - **Direkt verlötet (`solder-on-shield`):** Module drops cleanly onto the low-profile header spacer (`2.54 mm`; `2.0 mm` for `headerPitchMm: 2.0`).
    - **Kabel (`cable-breakout`):** Centered `1×N` header with plugged Dupont connector and color-coded jumper wires in physical pin order.

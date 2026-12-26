@@ -6,6 +6,7 @@ import { plansOverlap, primitiveAabbUm } from './body-geom';
 import { findHeaderIssues, fitsOnBottom } from './header-clearance';
 import { getOutlineBoundsUm } from './model';
 import { mountedSocketUm } from './module-footprint';
+import { canRemount } from './mount-modes';
 import { findPartHeadroom, planWay, solidsByPart } from './section/headroom';
 import { solidBoundsUm } from './section/section';
 import { findSocketHit, socketSolids } from './section/socket-hit';
@@ -75,10 +76,10 @@ function missesOf(
   return [...toPcb, ...components.flatMap(missTo)];
 }
 
-/** True when a module has enough air at its place without its socket, which brings it closer to the Shield. */
+/** True when a module can be soldered in and has enough air at its place without its socket, which brings it closer to the Shield. */
 function fitsWithoutSocket(part: PlacedShieldPart, own: ReadonlyArray<ShieldSolid>, scene: ShieldSectionScene): boolean {
   const socketUm = mountedSocketUm(part);
-  if (socketUm === 0) return false;
+  if (socketUm === 0 || !canRemount(part, 'solder-on-shield')) return false;
   const raised = own.map((o) => ({ ...o, z0Um: o.z0Um + socketUm, z1Um: o.z1Um + socketUm }));
   return missesOf(part, raised, scene, []).length === 0 && !findSocketHit(raised, socketSolids(scene));
 }

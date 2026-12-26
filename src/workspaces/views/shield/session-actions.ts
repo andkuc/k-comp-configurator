@@ -23,6 +23,7 @@ import {
 } from '../../../core/circuit';
 import {
   buildStandoffFootprintId,
+  canRemount,
   cmdPlacePart,
   cmdUpsertGraphic,
   createPlacedPart,
@@ -141,7 +142,7 @@ export function changeModuleBridgeModeAction(
 ): void {
   if (!host.doc || !host.board) return;
   const part = host.doc.parts.find((p) => p.id === partId);
-  if (!part || part.role !== 'module-bridge' || part.moduleBridgeMode === nextMode) return;
+  if (!part || !canRemount(part, nextMode)) return;
   const patched: ShieldDocument = {
     ...host.doc,
     parts: host.doc.parts.map((p) => (p.id === partId ? { ...p, moduleBridgeMode: nextMode } : p))

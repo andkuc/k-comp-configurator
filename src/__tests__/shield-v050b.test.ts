@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Phase v0.5.0-b Verification: Circuit Patterns, E24 Physics, Breadboard Graduation, Logical Signals -> Rules/Codegen/@KTEST
+// Phase v0.5.0-b Verification: Circuit Patterns, E24 Physics, Modules on the Shield, Logical Signals -> Rules/Codegen/@KTEST
 import { describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
+import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import { buildSketchString } from '../core/codegen';
 import { addComponent, computeDipStates, computeUsbCurrent } from '../core/hardware';
 import { buildSelfTestSpec } from '../core/selftest';
@@ -11,15 +12,14 @@ import {
   CIRCUIT_PATTERNS,
   ShieldCommandStack,
   buildMechanicalAssemblyIR,
-  buildModuleGraduationCommand,
   calcAdcDivider,
   calcIpc2221MinWidthMm,
   calcLedSeriesResistor,
   cmdAddPatternBundle,
   cmdExplodePattern,
   createShieldFromBoard,
+  getFootprintDef,
   instantiateCircuitPattern,
-  listGraduatableModules,
   snapToE24
 } from '../core/shield';
 import { state } from '../core/state';
@@ -104,38 +104,16 @@ describe('Circuit Patterns & Electronics Physics (v0.5.0-b)', () => {
   });
 });
 
-describe('Breadboard-to-Shield Module Graduation (v0.5.0-b)', () => {
-  it('graduates wired catalog modules (socket-on-shield, cable-breakout, replace-with-discrete) with real 3D envelopes', async () => {
+describe('A module from the breadboard on the Shield (v0.5.0-b)', () => {
+  it('comes with its size, its I2C nets and the vent for the enclosure', async () => {
     const board = resetBoard('kcomp-v2');
     await addComponent('bmp280', { skipUndo: true });
-    await addComponent('led-single', { skipUndo: true });
-
-    let doc = createShieldFromBoard(board);
-    const stack = new ShieldCommandStack();
-    const list = listGraduatableModules(state.active, CATALOG, doc);
-    expect(list).toHaveLength(2);
-
-    const bmp = list.find((i) => i.def.id === 'bmp280')!;
-    expect(bmp.defaultMode).toBe('socket-on-shield');
-    expect(bmp.def.shieldBridge?.physicalMm?.widthMm).toBe(11.5);
-
-    const bmpCmd = buildModuleGraduationCommand(doc, board, bmp.instance, bmp.def, 'socket-on-shield', 30480, 30480)!;
-    doc = stack.execute(doc, bmpCmd);
-    const bmpPart = doc.parts.find((p) => p.sourceModuleCompId === 'bmp280')!;
-    expect(bmpPart).toBeDefined();
-    expect(Object.values(bmpPart.padNets)).toContain('NET_I2C_SDA');
-    expect(Object.values(bmpPart.padNets)).toContain('NET_I2C_SCL');
-
-    // MechanicalAssemblyIR includes BMP280's real 3D body & enclosure vent feature
-    const asm = buildMechanicalAssemblyIR(board, doc);
-    expect(asm.enclosureFeatures.some((f) => f.id.includes('env_vent'))).toBe(true);
-
-    // Discrete replacement turns led-single into a full status-led Circuit Pattern on the module's signal pin
-    const ledMod = list.find((i) => i.def.id === 'led-single')!;
-    expect(ledMod.availableModes).toContain('replace-with-discrete');
-    const ledCmd = buildModuleGraduationCommand(doc, board, ledMod.instance, ledMod.def, 'replace-with-discrete', 45720, 30480)!;
-    doc = stack.execute(doc, ledCmd);
-    expect(doc.patterns.some((p) => p.patternId === 'status-led')).toBe(true);
+    const { doc } = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules: state.active, circuit: null });
+    const bmp = doc.parts.find((p) => p.sourceModuleCompId === 'bmp280')!;
+    expect(bmp.moduleBridgeMode).toBe('socket-on-shield');
+    expect(getFootprintDef(bmp.footprintId)!.moduleGeometry?.widthMm).toBe(11.5);
+    expect(Object.values(bmp.padNets)).toEqual(expect.arrayContaining(['NET_I2C_SDA', 'NET_I2C_SCL']));
+    expect(buildMechanicalAssemblyIR(board, doc).enclosureFeatures.some((f) => f.id.includes('env_vent'))).toBe(true);
   });
 });
 

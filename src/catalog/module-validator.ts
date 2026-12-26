@@ -9,7 +9,7 @@ const SOURCE_HASH_RE = /^[0-9a-f]{8}$/;
 const VALID_RAILS = new Set(['3V3', '5V']);
 const VALID_PIN_TIERS = new Set(['required', 'optional', 'config', 'unused']);
 const VALID_FLOW_DIRS = new Set(['in', 'out', 'bi']);
-const VALID_SHIELD_BRIDGE_MODES = new Set(['socket-on-shield', 'solder-on-shield', 'cable-breakout', 'replace-with-discrete']);
+const VALID_MOUNT_MODES = new Set<unknown>(['socket-on-shield', 'solder-on-shield', 'cable-breakout']);
 const FORBIDDEN_TERM_RE = /\bArduino\b/i;
 const RAW_HTML_TAG_RE = /<\s*(?:script|iframe|object|embed|svg|style|filter|div|span|table|p|ul|ol|li|h[1-6])\b|javascript\s*:|\bon[a-z]+\s*=/i;
 
@@ -46,6 +46,23 @@ function validateHeaderPitch(pm: Record<string, unknown>): string[] {
     }
   }
   return [];
+}
+
+/**
+ * `defaultMode` has to be one of the modes the module can have: those in `mountModes`, or without that field all three with
+ * a pin table and only the cable without one (`moduleMountModes` in `src/core/shield/mount-modes.ts`).
+ */
+function validateMountModes(bridge: Record<string, unknown>): string[] {
+  const { defaultMode, mountModes, physicalMm } = bridge;
+  if (!VALID_MOUNT_MODES.has(defaultMode)) return ['shieldBridge.defaultMode: must be socket-on-shield | solder-on-shield | cable-breakout'];
+  if (mountModes === undefined) {
+    const hasPinTable = isRecord(physicalMm) && Array.isArray(physicalMm.pins) && physicalMm.pins.length > 0;
+    return hasPinTable || defaultMode === 'cable-breakout' ? [] : [`shieldBridge.defaultMode: ${String(defaultMode)} needs physicalMm.pins or mountModes`];
+  }
+  if (!Array.isArray(mountModes) || mountModes.length === 0 || new Set(mountModes).size !== mountModes.length || !mountModes.every((m) => VALID_MOUNT_MODES.has(m))) {
+    return ['shieldBridge.mountModes: must be a non-empty list of different mount modes'];
+  }
+  return mountModes.includes(defaultMode) ? [] : [`shieldBridge.defaultMode: ${String(defaultMode)} is not in mountModes`];
 }
 
 export function validateModuleJson(input: unknown, expectedId?: string): ModuleValidationResult {
@@ -144,9 +161,7 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
     if (!isRecord(input.shieldBridge)) {
       errors.push('shieldBridge: must be an object');
     } else {
-      if (typeof input.shieldBridge.defaultMode !== 'string' || !VALID_SHIELD_BRIDGE_MODES.has(input.shieldBridge.defaultMode)) {
-        errors.push('shieldBridge.defaultMode: must be socket-on-shield | solder-on-shield | cable-breakout | replace-with-discrete');
-      }
+      errors.push(...validateMountModes(input.shieldBridge));
       if (input.shieldBridge.physicalMm !== undefined) {
         const pm = input.shieldBridge.physicalMm;
         if (

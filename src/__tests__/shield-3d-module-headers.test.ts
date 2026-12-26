@@ -33,7 +33,7 @@ const PIN_MAPS: Record<string, Record<string, string>> = {
   'hc-sr04': { VCC: '5V', GND: 'GND', TRIG: 'D10', ECHO: 'D11' },
   potentiometer: { VCC: '5V', SIG: 'A3', GND: 'GND' },
   'oled-ssd1306': { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' },
-  cardkb: { '5V': '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' }
+  'tft-gc9a01': { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' }
 };
 
 function defOf(id: string): ComponentDef {
@@ -340,8 +340,8 @@ describe('#116 Shield module header stack', () => {
     }
   });
 
-  it('module without physical data (CardKB): same socket + insulator stack and a 12.64 mm envelope', () => {
-    const { part, fp, def } = synced('cardkb', 'socket-on-shield');
+  it('module without physical data (GC9A01): same socket + insulator stack and a 12.64 mm envelope', () => {
+    const { part, fp, def } = synced('tft-gc9a01', 'socket-on-shield');
     expect(def.shieldBridge?.physicalMm).toBeUndefined();
     expect(fp.body3d[0]).toMatchObject({ zUm: 0, heightUm: 12640 });
     const grp = buildSyncedModule3D(part, fp, def, null, TOP, BOT, 0, 0, false);

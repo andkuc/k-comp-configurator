@@ -172,14 +172,17 @@
       "required": ["defaultMode"],
       "properties": {
         "defaultMode": {
-          "enum": ["socket-on-shield", "solder-on-shield", "cable-breakout", "replace-with-discrete"]
+          "description": "Mount mode of a new module. One of mountModes, or without that field one of those that follow from physicalMm.pins.",
+          "enum": ["socket-on-shield", "solder-on-shield", "cable-breakout"]
+        },
+        "mountModes": {
+          "description": "All mount modes the module can have. Without it: all three with a pin table (physicalMm.pins), otherwise cable-breakout only.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["socket-on-shield", "solder-on-shield", "cable-breakout"] }
         },
         "socketFootprintId": { "type": "string", "minLength": 1 },
-        "padPinMap": {
-          "type": "object",
-          "additionalProperties": { "type": "string", "minLength": 1 }
-        },
-        "discretePatternId": { "type": "string", "minLength": 1 },
         "physicalMm": {
           "type": "object",
           "additionalProperties": false,

@@ -21,7 +21,7 @@ import {
 } from '../core/shield';
 import type { AssemblyCollisionIssue, BoardProfile, ModulePhysicalGeometrySpec, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode } from '../types';
 import { buildSyncedModule3D } from '../workspaces/views/shield/viewer3d/module-meshes';
-import { ESP32, KCOMP, stackOf, type TestStack } from './helpers/section-scenes';
+import { ANY_MODE_CATALOG, ESP32, KCOMP, stackOf, type TestStack } from './helpers/section-scenes';
 
 const SERVO = 'sg90-180';
 const [WING, COMPACT] = ['wing-carrier-70x76', 'compact-carrier-35x72'];
@@ -44,7 +44,7 @@ const change = (doc: ShieldDocument, extra: Partial<PlacedShieldPart>): ShieldDo
 function inMode(board: BoardProfile, doc: ShieldDocument, id: string, moduleBridgeMode?: ShieldModuleMountMode): ShieldDocument {
   const activeModules = [{ instanceId: 'm0', compId: id, i2cHeader: null, pinMap: {}, customPos: null, rotation: 0 }];
   const existingShield = moduleBridgeMode ? change(doc, { moduleBridgeMode }) : doc;
-  return syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules, circuit: null, existingShield }).doc;
+  return syncHardwareAndCircuitToShield({ board, catalog: ANY_MODE_CATALOG, activeModules, circuit: null, existingShield }).doc;
 }
 
 /** One module in this mode with the middle of its courtyard at this place. */
@@ -99,7 +99,7 @@ describe('#174 one height in every view', () => {
 
   it('no other module has more height in its data than the section draws', () => {
     const drawn = CATALOG.components.flatMap((c) => {
-      if (c.pins.length === 0) return [];
+      if (c.pins.length === 0 || c.onboardWirelessSlot) return [];
       const stack = stackOf(KCOMP, mounted(KCOMP, undefined, c.id, SOCKET, { xUm: 40_000, yUm: 34_000 }));
       const phys = c.shieldBridge?.physicalMm;
       // A pin table comes with measured bodies, their sum is up to 0.3 mm below the data (#116)

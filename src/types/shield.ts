@@ -99,6 +99,8 @@ export interface FootprintDef {
   readonly openLeads?: true;
   /** Measures of the breakout module this footprint was made from: its header, pins and board height follow from them. */
   readonly moduleGeometry?: ModulePhysicalGeometrySpec;
+  /** All mount modes of the module this footprint was made from. */
+  readonly mountModes?: ReadonlyArray<ShieldModuleMountMode>;
   readonly enclosureFeatures?: ReadonlyArray<EnclosureFeatureHint>;
 }
 

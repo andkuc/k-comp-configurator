@@ -3,10 +3,8 @@
 // #79 Pre-Flight Hint for Silkscreen Labels Omitted for Space: Generator Report, Info Card per Part & Coach Panel
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { CATALOG } from '../catalog';
 import {
   boardSupportsShield,
-  buildModuleGraduationCommand,
   checkAutoSilkscreenOmissions,
   cmdPlacePart,
   cmdSetSilkscreenOptions,
@@ -19,15 +17,13 @@ import { state } from '../core/state';
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../types';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { withPlainBmp280 } from './helpers/plain-module';
 import { buildKcompSample } from './helpers/shield-silk';
 
 /** kcomp-v2 shield with a BMP280 socket (M1) whose VCC label finds no room next to an unwired diode D1. */
 function buildCrowdedSample(): { board: BoardProfile; doc: ShieldDocument; mod: PlacedShieldPart; d1: PlacedShieldPart } {
   const board = BOARDS['kcomp-v2'];
-  const bmp = CATALOG.components.find((c) => c.id === 'bmp280')!;
-  const inst = { instanceId: 'bmp', compId: 'bmp280', i2cHeader: null, pinMap: { VCC: 'PWR_5V', GND: 'PWR_GND1', SCL: 'TOP_SCL', SDA: 'TOP_SDA' }, customPos: null, rotation: 0 };
-  let doc = createShieldFromBoard(board);
-  doc = buildModuleGraduationCommand(doc, board, inst, bmp, 'socket-on-shield', 30480, 40640)!.apply(doc);
+  let doc = withPlainBmp280(createShieldFromBoard(board), board, 'bmp', 30480, 40640);
   const d1 = createPlacedPart(doc, 'Diode_DO41', 25400, 35560)!; // cathode pad right above M1's VCC pad
   doc = cmdPlacePart(d1).apply(doc);
   return { board, doc, mod: doc.parts.find((p) => p.role === 'module-bridge')!, d1 };

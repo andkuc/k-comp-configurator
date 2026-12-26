@@ -83,5 +83,13 @@
     "verified": false,
     "macros": [],
     "functions": []
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "mountModes": [
+      "socket-on-shield",
+      "solder-on-shield",
+      "cable-breakout"
+    ]
   }
 }

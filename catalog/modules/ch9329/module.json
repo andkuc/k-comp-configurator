@@ -97,5 +97,13 @@
       14.1,
       79.47
     ]
+  },
+  "shieldBridge": {
+    "defaultMode": "socket-on-shield",
+    "mountModes": [
+      "socket-on-shield",
+      "solder-on-shield",
+      "cable-breakout"
+    ]
   }
 }

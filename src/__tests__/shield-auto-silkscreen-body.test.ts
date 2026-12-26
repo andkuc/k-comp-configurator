@@ -4,11 +4,9 @@
 // #78 Pin Labels for Every Connector Footprint (I2C Socket), None for Wire Jumpers & Test Points
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { CATALOG } from '../catalog';
 import {
   buildAutoSilkscreenLabels,
   buildJumperFootprintId,
-  buildModuleGraduationCommand,
   cmdAddPatternBundle,
   cmdPlacePart,
   createPlacedPart,
@@ -23,6 +21,7 @@ import {
   type ResolvedPad
 } from '../core/shield';
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../types';
+import { withPlainBmp280 } from './helpers/plain-module';
 import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
 
 /** World bounds of the part's silkscreen body rectangle, stroke included (parts at 90° steps). */
@@ -61,10 +60,7 @@ describe('#76 connector pin labels outside the part body', () => {
     add('Terminal_5.08mm_3P', 60960, 40640, { rotationDeg: 90 }, { '1': 'NET_5V', '2': 'NET_GND', '3': 'NET_D9' });
     add('Terminal_5.08mm_2P', 20320, 45720, { side: 'bottom', rotationDeg: 270 }, { '1': 'NET_5V', '2': 'NET_GND' });
     add('PinHeader_1x3_P2.54mm_Vertical', 50800, 48260, {}, { '1': 'NET_5V', '2': 'NET_GND', '3': 'NET_D9' });
-    const bmp = CATALOG.components.find((c) => c.id === 'bmp280')!;
-    const inst = { instanceId: 'bmp', compId: 'bmp280', i2cHeader: null, pinMap: { VCC: 'PWR_5V', GND: 'PWR_GND1', SCL: 'TOP_SCL', SDA: 'TOP_SDA' }, customPos: null, rotation: 0 };
-    doc = buildModuleGraduationCommand(doc, sample.board, inst, bmp, 'socket-on-shield', 30480, 40640)!.apply(doc);
-    return { board: sample.board, doc };
+    return { board: sample.board, doc: withPlainBmp280(doc, sample.board, 'bmp', 30480, 40640) };
   }
 
   it('screw-terminal pin labels clear the body by the gap, stay on the board and none is dropped (any rotation, both sides)', () => {

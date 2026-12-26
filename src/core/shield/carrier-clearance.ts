@@ -3,6 +3,7 @@
 // Room on a Carrier: Parts Against the Board That Stands on Its Sockets, and Against These Sockets (100% DOM-Free)
 import type { AssemblyCollisionIssue, IntUm, MechanicalAssemblyIR, PlacedShieldPart, ShieldDocument } from '../../types';
 import { mountedSocketUm } from './module-footprint';
+import { canRemount } from './mount-modes';
 import { TOUCH_UM, type TightSpot } from './section/air-gap';
 import { findPartHeadroom, hangingSolids, solidsByPart } from './section/headroom';
 import { solidBoundsUm, unionBoundsUm } from './section/section';
@@ -12,6 +13,8 @@ import { JOINT_AIR_UM } from './solder-access';
 
 /** Way that a part keeps to both sides together: to the edge of the carrier and to the board, or to the sockets. */
 const EDGE_UM = 1_000;
+/** Width of a cable header with its plug (`buildCableBreakoutFootprint`). */
+const CABLE_HEADER_UM = 2_540;
 
 /** What may reach up to the board: its own sockets, and what holds the two together. */
 function belongsBetween(part: PlacedShieldPart): boolean {
@@ -41,23 +44,24 @@ function fitsBetweenSockets(own: ReadonlyArray<ShieldSolid>, sockets: ReadonlyAr
   return narrowSideUm(own) + EDGE_UM <= Math.max(widthBetween('minX', 'maxX'), widthBetween('minY', 'maxY'));
 }
 
-/** True when the carrier is wide enough on one side of the board above it for this part, turned or not. */
-function fitsBeside(own: ReadonlyArray<ShieldSolid>, scene: ShieldSectionScene, base: ShieldSolid): boolean {
+/** Width of the carrier beside the board above it, on the side where there is most of it. */
+function widthBesideUm(scene: ShieldSectionScene, base: ShieldSolid): number {
   const [carrier, above] = [scene.shieldBoundsUm, solidBoundsUm(base)];
-  const beside = Math.max(above.minX - carrier.minX, carrier.maxX - above.maxX, above.minY - carrier.minY, carrier.maxY - above.maxY);
-  return narrowSideUm(own) + EDGE_UM <= beside;
+  return Math.max(above.minX - carrier.minX, carrier.maxX - above.maxX, above.minY - carrier.minY, carrier.maxY - above.maxY);
 }
 
 /** What helps here, in the order of the least work. */
 interface WaysOut {
   readonly beside: boolean;
+  /** Beside the board there is room at least for a cable header. */
+  readonly cable: boolean;
   /** Between the socket strips; only for a part that is on one of them. */
   readonly between?: boolean;
   readonly solder?: boolean;
 }
 
 function adviceFor(part: PlacedShieldPart, ways: WaysOut): string {
-  const canCable = !ways.beside && part.role === 'module-bridge' && part.moduleBridgeMode !== 'cable-breakout';
+  const canCable = !ways.beside && ways.cable && canRemount(part, 'cable-breakout');
   const places = [...(ways.beside ? ['beside that board'] : []), ...(ways.between ? ['between its sockets'] : [])];
   const steps = [
     ...(places.length > 0 ? [['Move', places.join(' or ')]] : []),
@@ -96,10 +100,14 @@ export function findCarrierIssues(input: {
   const base = hanging.find((o) => o.kind === 'board')!;
   const sockets = socketSolids(scene);
   const solids = solidsByPart(scene);
+  const besideUm = widthBesideUm(scene, base) - EDGE_UM;
+  /** The part itself, turned or not, or at least a cable to it. */
+  const waysBeside = (own: ReadonlyArray<ShieldSolid>) => ({ beside: narrowSideUm(own) <= besideUm, cable: CABLE_HEADER_UM <= besideUm });
 
   const roomIssue = (part: PlacedShieldPart, own: ReadonlyArray<ShieldSolid>, spot: TightSpot): AssemblyCollisionIssue => {
     const lowerUm = mountedSocketUm(part);
-    const ways = { beside: fitsBeside(own, scene, base), solder: lowerUm > 0 && fitsWithoutSocket(own, scene, hanging, lowerUm) };
+    const canSolder = lowerUm > 0 && canRemount(part, 'solder-on-shield');
+    const ways = { ...waysBeside(own), solder: canSolder && fitsWithoutSocket(own, scene, hanging, lowerUm) };
     return {
       severity: spot.gapUm < 0 ? 'error' : 'warning',
       bodyAId: part.id,
@@ -112,7 +120,7 @@ export function findCarrierIssues(input: {
     };
   };
   const socketIssue = (part: PlacedShieldPart, own: ReadonlyArray<ShieldSolid>, hit: SocketHit): AssemblyCollisionIssue => {
-    const ways = { beside: fitsBeside(own, scene, base), between: fitsBetweenSockets(own, sockets, hanging) };
+    const ways = { ...waysBeside(own), between: fitsBetweenSockets(own, sockets, hanging) };
     return {
       severity: 'error',
       bodyAId: part.id,

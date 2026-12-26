@@ -22,6 +22,7 @@ import {
 } from '../../core/shield';
 import type {
   BoardProfile,
+  CatalogData,
   CopperLayerId,
   MechanicalAssemblyIR,
   PlacedShieldPart,
@@ -35,6 +36,18 @@ export const KCOMP = BOARDS['kcomp-v2'];
 export const ESP32 = BOARDS['esp32-s3-devkit'];
 /** The tallest capacitor of the K-Comp V2: its metal top ends right where the Shield begins. */
 export const C11: PointUm = { xUm: 20_003, yUm: 17_212 };
+
+/**
+ * The catalog with every mount mode for every module, also where a module does not have it (#175). The geometry has to be
+ * right for any module data, and only these modules have no pin table or are as tall as a servo.
+ */
+export const ANY_MODE_CATALOG: CatalogData = {
+  ...CATALOG,
+  components: CATALOG.components.map((c) => ({
+    ...c,
+    shieldBridge: { defaultMode: 'cable-breakout', ...c.shieldBridge, mountModes: ['socket-on-shield', 'solder-on-shield', 'cable-breakout'] }
+  }))
+};
 
 export interface TestStack {
   readonly board: BoardProfile;
@@ -85,7 +98,7 @@ function withModules(board: BoardProfile, existingShield: ShieldDocument, module
     customPos: null,
     rotation: 0
   }));
-  const input = { board, catalog: CATALOG, activeModules, circuit: null };
+  const input = { board, catalog: ANY_MODE_CATALOG, activeModules, circuit: null };
   const { doc } = syncHardwareAndCircuitToShield({ ...input, existingShield });
   const wanted = (p: PlacedShieldPart): ModuleSpec | undefined => modules[activeModules.findIndex((m) => m.instanceId === p.sourceModuleInstanceId)];
   const patched = { ...doc, parts: doc.parts.map((p) => (wanted(p)?.mode ? { ...p, moduleBridgeMode: wanted(p)!.mode } : p)) };
@@ -186,7 +199,7 @@ export function carrierStack(): TestStack {
     { id: 'rf433-rx', pinMap: { VCC: '5V', GND: 'GND', DATA: 'GPIO12' }, mode: 'solder-on-shield', at: { xUm: 40_000, yUm: 52_000 }, rotationDeg: 180 },
     { id: 'potentiometer', pinMap: { VCC: '3V3', GND: 'GND', SIG: 'GPIO4' }, at: { xUm: 45_000, yUm: 68_000 }, rotationDeg: 270 },
     { id: 'ld2450', pinMap: { VCC: '5V', GND: 'GND', TX: 'GPIO17', RX: 'GPIO18' }, at: { xUm: -12_000, yUm: 42_000 } },
-    { id: 'cardkb', pinMap: { '5V': '5V', GND: 'GND', SCL: 'GPIO9', SDA: 'GPIO8' }, mode: 'socket-on-shield', at: { xUm: 8_000, yUm: 66_000 } },
+    { id: 'tft-gc9a01', pinMap: i2c, mode: 'socket-on-shield', at: { xUm: 8_000, yUm: 66_000 } },
     { id: 'oled-ssd1306', pinMap: i2c, mode: 'cable-breakout', at: { xUm: 12_000, yUm: 20_000 }, side: 'bottom' }
   ]);
   doc = withPart(doc, 'Diode_DO41', { xUm: 12_000, yUm: 40_000 }, { id: 'd9', refDes: 'D9', rotationDeg: 45 });

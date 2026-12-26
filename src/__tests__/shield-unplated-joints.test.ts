@@ -3,12 +3,10 @@
 // Deterministic Tests for #156: Solder Access on Boards Without Plated Holes (Connectivity, Coach, Repairs) & the A* Assist
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { CATALOG } from '../catalog';
 import {
   FAB_STANDARD_RULES,
   LAB_CNC_RULES,
   buildMechanicalAssemblyIR,
-  buildModuleGraduationCommand,
   computeShieldConnectivity,
   computeShieldCopperPours,
   createDefaultGndZone,
@@ -28,14 +26,12 @@ import { state } from '../core/state';
 import type { CopperLayerId, PlacedShieldPart, ShieldDocument, ShieldTraceSegment } from '../types';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { withPlainBmp280 } from './helpers/plain-module';
 
 const KCOMP = BOARDS['kcomp-v2'];
 
 function addSocket(doc: ShieldDocument, instanceId: string, xUm: number, yUm: number): ShieldDocument {
-  const bmp = CATALOG.components.find((c) => c.id === 'bmp280')!;
-  const pinMap = { VCC: 'PWR_5V', GND: 'PWR_GND1', SCL: 'TOP_SCL', SDA: 'TOP_SDA' };
-  const inst = { instanceId, compId: 'bmp280', i2cHeader: null, pinMap, customPos: null, rotation: 0 };
-  return buildModuleGraduationCommand(doc, KCOMP, inst, bmp, 'socket-on-shield', xUm, yUm)!.apply(doc);
+  return withPlainBmp280(doc, KCOMP, instanceId, xUm, yUm);
 }
 
 /** K-Comp V2 Shield with a BMP280 in a socket: M1.VCC, GND, SCL and SDA from x = 36.83 mm at y = 36.83 mm. */

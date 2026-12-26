@@ -98,8 +98,7 @@
     ]
   },
   "shieldBridge": {
-    "defaultMode": "replace-with-discrete",
-    "discretePatternId": "debounced-button",
+    "defaultMode": "cable-breakout",
     "physicalMm": {
       "widthMm": 12,
       "heightMm": 16,

@@ -3,7 +3,7 @@
 // Pure Layout-Only Shield Left Sidebar (Synced BOM + Mechanics) & Contextual Phase-Driven Right Inspector
 import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
-import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams } from '../../../core/shield';
+import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams, moduleMountModes } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
 import { state } from '../../../core/state';
 import type { DerivedWorkspace } from '../../../store/bus';
@@ -16,6 +16,12 @@ import { bindHolderButton, renderHolderButtonHtml } from './holder-inspector';
 import { bindMechInspectorEvents, renderMechPartControlsHtml } from './mech-inspector';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
+
+const MOUNT_MODE_TEXT: Readonly<Record<ShieldModuleMountMode, { readonly label: string; readonly tip: string }>> = {
+  'socket-on-shield': { label: 'shield.modeSocket', tip: 'shield.modeSocketTip' },
+  'solder-on-shield': { label: 'shield.modeSolder', tip: 'shield.modeSolderTip' },
+  'cable-breakout': { label: 'shield.modeCable', tip: 'shield.modeCableTip' }
+};
 
 function isElectricalPart(part: PlacedShieldPart): boolean {
   return (
@@ -42,11 +48,7 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
             const activeCls = store.selectedPartId === p.id ? 'active' : '';
             const badge =
               p.role === 'module-bridge'
-                ? (p.moduleBridgeMode === 'cable-breakout'
-                    ? t('shield.modeCable')
-                    : p.moduleBridgeMode === 'solder-on-shield'
-                      ? t('shield.modeSolder')
-                      : t('shield.modeSocket'))
+                ? t(MOUNT_MODE_TEXT[p.moduleBridgeMode ?? 'socket-on-shield'].label)
                 : (fp?.mountType.toUpperCase() || 'THT');
             return `
               <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${escapeHtml(p.id)}">
@@ -128,6 +130,23 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
     </div>`;
 }
 
+/** The mount modes of a module as buttons; one that has only a single mode shows it as text. */
+function renderMountModeHtml(part: PlacedShieldPart, t: WorkspaceContext['t']): string {
+  const def = part.role === 'module-bridge' ? (state.catalog || CATALOG).components.find((c) => c.id === part.sourceModuleCompId) : undefined;
+  const modes = def ? moduleMountModes(def) : [];
+  if (modes.length === 0) return '';
+  const title = escapeHtml(t('shield.mountModeLabel'));
+  if (modes.length === 1) {
+    const { label, tip } = MOUNT_MODE_TEXT[modes[0]];
+    return `<div class="shield-kv" data-mod-mode-only="${modes[0]}" title="${escapeHtml(t(tip))}"><span>${title}</span><strong>${escapeHtml(t(label))}</strong></div>`;
+  }
+  const buttons = modes.map((mode) => {
+    const { label, tip } = MOUNT_MODE_TEXT[mode];
+    return `<button type="button" class="btn btn-xs ${part.moduleBridgeMode === mode ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="${mode}" title="${escapeHtml(t(tip))}">${escapeHtml(t(label))}</button>`;
+  });
+  return `<div class="shield-field"><span>${title}</span><div class="shield-prop-actions">${buttons.join('')}</div></div>`;
+}
+
 function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
   const part = store.getSelectedPart();
   if (!part) return '';
@@ -152,34 +171,6 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       </label>`;
   }
 
-  // Module Mounting Mode Switcher (Socket on Shield <-> Direct Solder with Pin Header <-> Cable Breakout)
-  const modDef = part.sourceModuleCompId
-    ? (state.catalog || CATALOG).components.find((c) => c.id === part.sourceModuleCompId)
-    : undefined;
-  const canDirectSolder = Boolean(
-    modDef &&
-      (modDef.shieldBridge?.defaultMode === 'socket-on-shield' ||
-        modDef.shieldBridge?.defaultMode === 'solder-on-shield' ||
-        modDef.interface === 'I2C' ||
-        modDef.protoArea)
-  );
-  const curModMode = part.moduleBridgeMode || 'socket-on-shield';
-  const mountModeHtml =
-    part.role === 'module-bridge'
-      ? `<div class="shield-field">
-           <span>${escapeHtml(t('shield.mountModeLabel'))}</span>
-           <div class="shield-prop-actions">
-             <button type="button" class="btn btn-xs ${curModMode === 'socket-on-shield' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="socket-on-shield" title="${escapeHtml(t('shield.modeSocketTip'))}">${escapeHtml(t('shield.modeSocket'))}</button>
-             ${
-               canDirectSolder
-                 ? `<button type="button" class="btn btn-xs ${curModMode === 'solder-on-shield' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="solder-on-shield" title="${escapeHtml(t('shield.modeSolderTip'))}">${escapeHtml(t('shield.modeSolder'))}</button>`
-                 : ''
-             }
-             <button type="button" class="btn btn-xs ${curModMode === 'cable-breakout' ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="cable-breakout" title="${escapeHtml(t('shield.modeCableTip'))}">${escapeHtml(t('shield.modeCable'))}</button>
-           </div>
-         </div>`
-      : '';
-
   return `
     <div class="shield-prop-card">
       <div class="shield-prop-head">
@@ -188,7 +179,7 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       </div>
       <div class="shield-prop-sub">${escapeHtml(part.valueLabel || fp?.name || part.footprintId)}</div>
       ${packageSelectorHtml}
-      ${mountModeHtml}
+      ${renderMountModeHtml(part, t)}
       ${renderHolderButtonHtml(part, t)}
       ${renderMechPartControlsHtml(part, store, t)}
       <div class="shield-prop-coords">

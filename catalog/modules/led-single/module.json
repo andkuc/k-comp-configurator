@@ -101,8 +101,7 @@
     ]
   },
   "shieldBridge": {
-    "defaultMode": "replace-with-discrete",
-    "discretePatternId": "status-led",
+    "defaultMode": "cable-breakout",
     "physicalMm": {
       "widthMm": 10,
       "heightMm": 18,

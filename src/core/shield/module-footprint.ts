@@ -13,6 +13,7 @@ import {
 } from '../../types';
 import { getCachedFootprintDef, getFootprintDef, registerDynamicFootprint } from './footprints';
 import { mmToUm } from './model';
+import { moduleMountModes } from './mount-modes';
 import { RIGHT_ANGLE_PIN_HEADER_MM, headerSeriesForPitch, type HeaderSeries } from './pin-headers';
 
 /** Distance from the vertical leg row of a 90° pin header to the back face of the upright module PCB (mm). */
@@ -272,6 +273,7 @@ export function ensurePhysicalModuleFootprint(
     electrical: { modelKind: 'connector', defaultValueLabel: def.name },
     body3d,
     moduleGeometry: phys,
+    mountModes: moduleMountModes(def),
     ...(def.shieldBridge?.enclosureFeatures ? { enclosureFeatures: def.shieldBridge.enclosureFeatures } : {})
   });
 }
