@@ -141,6 +141,17 @@ export function solidBoundsUm(o: SectionSolid): { minX: number; minY: number; ma
   return { minX: o.xUm - rx, minY: o.yUm - ry, maxX: o.xUm + rx, maxY: o.yUm + ry };
 }
 
+/** Smallest rectangle around several solids seen from above. */
+export function unionBoundsUm(solids: ReadonlyArray<SectionSolid>): { minX: number; minY: number; maxX: number; maxY: number } {
+  const bounds = solids.map(solidBoundsUm);
+  return {
+    minX: Math.min(...bounds.map((b) => b.minX)),
+    minY: Math.min(...bounds.map((b) => b.minY)),
+    maxX: Math.max(...bounds.map((b) => b.maxX)),
+    maxY: Math.max(...bounds.map((b) => b.maxY))
+  };
+}
+
 /** Stretches on which the line is inside a solid with upright walls. */
 export function uprightIntervals(cut: CutLine, o: Exclude<SectionSolid, ConeShape | LogShape>): Interval[] {
   let list: Interval[];

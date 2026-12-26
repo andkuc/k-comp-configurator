@@ -3,7 +3,7 @@
 // Room Below the Board That Stands on a Carrier: the Smallest Gap Above Each Part, Exact, With Its Place (µm, 100% DOM-Free)
 import type { PointUm } from '../../../types';
 import { plansOverlap } from '../body-geom';
-import { floatsAbove, hangsDown, standsBelow, type TightSpot } from './air-gap';
+import { floatsAbove, hangsDown, type TightSpot } from './air-gap';
 import { heightsAt } from './plan';
 import { solidBoundsUm } from './section';
 import type { ShieldSectionScene, ShieldSolid } from './solids';
@@ -197,11 +197,11 @@ export function findPartHeadroom(
   return best;
 }
 
-/** Solids of each part of the Shield, without the sockets that hold the upper board and without copper. */
+/** Solids of each part of the Shield, without the headers that join the two boards and without copper. */
 export function solidsByPart(scene: ShieldSectionScene): Map<string, ShieldSolid[]> {
   const parts = new Map<string, ShieldSolid[]>();
   for (const o of scene.solids) {
-    if (!standsBelow(o, scene) || o.kind === 'board' || o.kind === 'copper' || o.kind === 'plating' || o.kind === 'fill') continue;
+    if (o.mating || o.board !== 'shield' || o.kind === 'board' || o.kind === 'copper' || o.kind === 'plating' || o.kind === 'fill') continue;
     const known = parts.get(o.ownerId);
     if (known) known.push(o);
     else parts.set(o.ownerId, [o]);

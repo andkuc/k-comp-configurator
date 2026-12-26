@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Room on a Carrier: Parts Against the Board That Stands on Its Sockets, and Against These Sockets (100% DOM-Free)
-import type { AssemblyCollisionIssue, IntUm, MechanicalAssemblyIR, PlacedShieldPart, PointUm, ShieldDocument, ShieldOutlineRectUm } from '../../types';
+import type { AssemblyCollisionIssue, IntUm, MechanicalAssemblyIR, PlacedShieldPart, ShieldDocument } from '../../types';
 import { getFootprintDef } from './footprints';
 import { moduleSocketHeightMm } from './module-footprint';
 import { mmToUm } from './model';
 import { TOUCH_UM, type TightSpot } from './section/air-gap';
-import { findPartHeadroom, hangingSolids, sharedPlace, solidsByPart } from './section/headroom';
-import { solidBoundsUm } from './section/section';
+import { findPartHeadroom, hangingSolids, solidsByPart } from './section/headroom';
+import { solidBoundsUm, unionBoundsUm } from './section/section';
+import { findSocketHit, socketSolids, type SocketHit } from './section/socket-hit';
 import { buildShieldSolids, type ShieldSectionScene, type ShieldSolid } from './section/solids';
 import { JOINT_AIR_UM } from './solder-access';
 
@@ -25,58 +26,22 @@ function socketUm(part: PlacedShieldPart): IntUm {
   return mmToUm(moduleSocketHeightMm(getFootprintDef(part.footprintId)?.moduleGeometry, false));
 }
 
-/** Plastic of the two halves of the headers that carry the board. Together they fill the whole height between the boards. */
-function socketSolids(scene: ShieldSectionScene): ShieldSolid[] {
-  return scene.solids.filter((o) => o.mating && o.kind === 'housing');
-}
-
 /** True when the module fits here without its socket: below the board, and not on top of the sockets that carry the board. */
 function fitsWithoutSocket(own: ReadonlyArray<ShieldSolid>, scene: ShieldSectionScene, hanging: ReadonlyArray<ShieldSolid>, lowerUm: IntUm): boolean {
   const lowered = own.map((o) => ({ ...o, z0Um: o.z0Um - lowerUm, z1Um: o.z1Um - lowerUm }));
   return !findPartHeadroom(lowered, hanging, scene, JOINT_AIR_UM) && !findSocketHit(lowered, socketSolids(scene));
 }
 
-/** The socket strips that a part goes through, with a place in the middle of the first one. */
-interface SocketHit {
-  readonly ownerId: string;
-  readonly refDes: ReadonlyArray<string>;
-  readonly at: PointUm;
-}
-
-function findSocketHit(own: ReadonlyArray<ShieldSolid>, sockets: ReadonlyArray<ShieldSolid>): SocketHit | null {
-  const hits = sockets.flatMap((socket) =>
-    own.flatMap((o) => {
-      const at = sharedPlace(o, socket);
-      return at ? [{ socket, at }] : [];
-    })
-  );
-  if (hits.length === 0) return null;
-  const { ownerId } = hits[0].socket;
-  const places = hits.filter((h) => h.socket.ownerId === ownerId).map((h) => h.at);
-  places.sort((a, b) => a.yUm - b.yUm || a.xUm - b.xUm);
-  return { ownerId, refDes: [...new Set(hits.map((h) => h.socket.refDes ?? h.socket.ownerId))], at: places[Math.floor(places.length / 2)] };
-}
-
-function unionOf(solids: ReadonlyArray<ShieldSolid>): ShieldOutlineRectUm {
-  const bounds = solids.map(solidBoundsUm);
-  return {
-    minX: Math.min(...bounds.map((b) => b.minX)),
-    minY: Math.min(...bounds.map((b) => b.minY)),
-    maxX: Math.max(...bounds.map((b) => b.maxX)),
-    maxY: Math.max(...bounds.map((b) => b.maxY))
-  };
-}
-
 /** The smaller side of a part from above: turned, it needs no more width than this. */
 function narrowSideUm(own: ReadonlyArray<ShieldSolid>): number {
-  const { minX, minY, maxX, maxY } = unionOf(own);
+  const { minX, minY, maxX, maxY } = unionBoundsUm(own);
   return Math.min(maxX - minX, maxY - minY);
 }
 
 /** True when the part is narrow enough for the room between two socket strips, turned or not, and low enough for it. */
 function fitsBetweenSockets(own: ReadonlyArray<ShieldSolid>, sockets: ReadonlyArray<ShieldSolid>, hanging: ReadonlyArray<ShieldSolid>): boolean {
   if (Math.max(...own.map((o) => o.z1Um)) > Math.min(...hanging.map((o) => o.z0Um)) - JOINT_AIR_UM) return false;
-  const strips = [...new Set(sockets.map((o) => o.ownerId))].map((id) => unionOf(sockets.filter((o) => o.ownerId === id)));
+  const strips = [...new Set(sockets.map((o) => o.ownerId))].map((id) => unionBoundsUm(sockets.filter((o) => o.ownerId === id)));
   const widthBetween = (from: 'minX' | 'minY', to: 'maxX' | 'maxY'): number => {
     const sorted = [...strips].sort((a, b) => a[from] - b[from]);
     return Math.max(0, ...sorted.slice(1).map((b, i) => b[from] - sorted[i][to]));
@@ -124,7 +89,8 @@ function describe(part: PlacedShieldPart, gapUm: number, boardName: string, ways
  * Checks every part on a carrier against the board above it and the sockets that carry it. Reaching into the board or into a
  * socket strip is an error, less than 0.5 mm of air below the board a warning. One finding for each part, at its worst
  * place; for one that goes through the board the sockets do not matter any more. It measures the solids that the section
- * view draws, so both name the same gap. On a plug-in Shield, which lies above its base board, `findUndersideIssues` does this.
+ * view draws, so both name the same gap. On a plug-in Shield, which lies above its base board,
+ * `findUndersideIssues` and `findHeaderIssues` do this.
  */
 export function findCarrierIssues(input: {
   readonly doc: ShieldDocument;
