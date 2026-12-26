@@ -277,7 +277,7 @@ describe('Lazy Shield PCB Workspace UI (v0.5.0-a)', () => {
     expect(derived.board.id).toBe('tinyarcbuddy');
     const tabHtml = document.getElementById('workspaceStage')!.innerHTML;
     expect(tabHtml).toContain('Tiny Arc Buddy');
-    expect(tabHtml).toContain('53.6 × 49.5 mm');
+    expect(tabHtml).toContain('54.0 × 50.0 mm');
     expect(tabHtml).not.toContain('shield-canvas');
   });
 });

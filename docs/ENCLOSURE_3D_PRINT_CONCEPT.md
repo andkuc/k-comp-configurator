@@ -91,9 +91,7 @@ The average air inside the box warms by only ≈ 2–3 K (P / (h·A) with h ≈ 
 
 The other boards call for different strategies:
 - **ESP32-S3 DevKitC-1** has no mounting holes, so the board is held by *cradle* clips along its long edges, or by bosses at the carrier's holes when a wing-carrier Shield exists. The antenna keep-out bans inserts and screws inside its volume.
-- **TinyArcBuddy** (coin cell, 3 arcade buttons, OLED) gets a `box` with a screw lid. Data gaps show up as `DATA-01` infos:
-  - there is no battery or service-access hint yet;
-  - `MH2` (x = 49.9) and `MH4` (x = 50.9) disagree and should be checked on a real PCB. The coupon's hole-pattern frame catches such errors before a long print.
+- **TinyArcBuddy** (coin cell, 3 arcade buttons, OLED) gets a `box` with a screw lid. The data gap shows up as a `DATA-01` info: there is no battery or service-access hint yet.
 
 ### 1.4 Skill matrix
 
@@ -264,7 +262,7 @@ export interface BoardMechanicalSpec {
 Data follow-ups, none of which need code:
 - **K-Comp V2:** feet as `standoff` on MH1/3/4/6, `heat-source` hints for the regulators, `ENC_ULTRASONIC` split into two gated circles, `mating` ids for the ports.
 - **ESP32-S3:** USB-C `mating` ids, cradle as default fastening.
-- **TinyArcBuddy:** a `service-access` hint for the coin cell, plus the hole check.
+- **TinyArcBuddy:** a `service-access` hint for the coin cell.
 - **Modules:** `panelMount` for a first classroom set.
 
 Synced bundles (TinyArcBuddy) get their data upstream first, so no local drift appears.
