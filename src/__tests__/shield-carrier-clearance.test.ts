@@ -338,8 +338,10 @@ describe('#159 automatic placement', () => {
   });
 
   it('leaves low modules below the DevKit, and what does not fit beside it stays with its finding', () => {
-    const low = moduleOf(sync(['ld2450'], carrier()), 'ld2450');
-    expect([low.rotationDeg, isBeside(low)]).toEqual([0, false]);
+    // Straight it would lie across the socket strips, so it is turned (#166)
+    const narrow = sync(['ld2450'], carrier(CARRIERS[1]));
+    const low = moduleOf(narrow, 'ld2450');
+    expect([low.rotationDeg, isBeside(low), under(narrow)]).toEqual([90, false, []]);
     const wide = sync(['oled-ssd1306'], carrier());
     expect(under(wide).map((c) => c.bodyAId)).toEqual([moduleOf(wide, 'oled-ssd1306').id]);
     // The compact carrier has 4.8 mm beside the DevKit

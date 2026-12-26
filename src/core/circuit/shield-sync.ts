@@ -24,7 +24,6 @@ import {
   ensurePhysicalModuleFootprint,
   getCachedFootprintDef,
   getFootprintDef,
-  getPartCourtyardBoundsUm,
   mmToUm,
   registerDynamicFootprint,
   resolveEffectiveOutline,
@@ -37,7 +36,7 @@ import {
   resolvePartPackageId
 } from './parts-registry';
 import { withoutOffBoardParts } from './power-parts';
-import { createPlacementArea, findCollisionFreeSpot, keepClearOfBase, type PlacementBoxUm } from './shield-placement';
+import { createPlacementArea, placeNewParts, type PlacementBoxUm } from './shield-placement';
 
 export interface ShieldSyncInput {
   readonly board: BoardProfile;
@@ -197,17 +196,16 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     }));
   // New parts land on the real board edge (notches, cutout windows and drawn Edge.Cuts included)
   const placementArea = createPlacementArea(resolveEffectiveOutline(baseDoc).outline, keepOuts);
-  const placedOn = { board, doc: baseDoc, area: placementArea };
 
   const preservedMech = baseDoc.parts.filter(isMechanicalRole);
   const existingModules = baseDoc.parts.filter((p) => p.role === 'module-bridge');
   const existingDiscretes = baseDoc.parts.filter((p) => !isMechanicalRole(p) && p.role !== 'module-bridge');
 
-  const occupied: PlacementBoxUm[] = preservedMech.map((p) => getPartCourtyardBoundsUm(p, getFootprintDef(p.footprintId)));
   const nextParts: PlacedShieldPart[] = [...preservedMech];
+  /** Still without a place: they get one when it is known which parts keep theirs (#166). */
+  const newParts = new Set<PlacedShieldPart>();
   const matchedExistingIds = new Set<string>();
 
-  let addedCount = 0;
   let updatedCount = 0;
 
   // 1. Sync Hardware External Modules (preserving position, side, rotation & socket/cable mode)
@@ -282,17 +280,15 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       };
       if (changed) updatedCount++;
       nextParts.push(syncedPart);
-      occupied.push(getPartCourtyardBoundsUm(syncedPart, fp));
     } else {
-      const spot = findCollisionFreeSpot(placementArea, fp, occupied, nextParts.length);
       const refDes = allocateNextRefDes({ ...baseDoc, parts: nextParts }, fp.refPrefix);
-      const first: PlacedShieldPart = {
+      const created: PlacedShieldPart = {
         id: `mod_${inst.instanceId}`,
         refDes,
         footprintId: fp.id,
         valueLabel: def.name,
-        xUm: spot.xUm,
-        yUm: spot.yUm,
+        xUm: 0,
+        yUm: 0,
         rotationDeg: 0,
         side: 'top',
         role: 'module-bridge',
@@ -301,10 +297,8 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
         moduleBridgeMode: mode,
         padNets
       };
-      const created = keepClearOfBase(first, occupied, placedOn);
-      addedCount++;
+      newParts.add(created);
       nextParts.push(created);
-      occupied.push(getPartCourtyardBoundsUm(created, fp));
     }
   }
 
@@ -326,7 +320,6 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
         circuit.customParts,
         circuit.customFootprints
       );
-      const fp = getFootprintDef(resolvedFpId) || undefined;
       const padNets = mapLogicalPinsToFootprintPads(partDef, resolvedFpId, cPart.pinNets);
 
       if (existing) {
@@ -350,16 +343,14 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
         };
         if (changed) updatedCount++;
         nextParts.push(syncedPart);
-        occupied.push(getPartCourtyardBoundsUm(syncedPart, fp));
       } else {
-        const spot = findCollisionFreeSpot(placementArea, fp, occupied, nextParts.length);
-        const first: PlacedShieldPart = {
+        const created: PlacedShieldPart = {
           id: cPart.id,
           refDes: cPart.refDes,
           footprintId: resolvedFpId,
           valueLabel: cPart.valueLabel,
-          xUm: spot.xUm,
-          yUm: spot.yUm,
+          xUm: 0,
+          yUm: 0,
           rotationDeg: 0,
           side: 'top',
           role: resolvedFpId === 'TestPoint_1mm' ? 'testpoint' : 'discrete',
@@ -369,10 +360,8 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
           padNets,
           electricalParams: { ...cPart.params }
         };
-        const created = keepClearOfBase(first, occupied, placedOn);
-        addedCount++;
+        newParts.add(created);
         nextParts.push(created);
-        occupied.push(getPartCourtyardBoundsUm(created, fp));
       }
     }
   } else {
@@ -427,12 +416,12 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
   return {
     doc: {
       ...baseDoc,
-      parts: nextParts,
+      parts: placeNewParts(nextParts, newParts, { board, doc: baseDoc, area: placementArea }),
       nets: Array.from(netMap.values()),
       patterns: nextPatterns
     },
     summary: {
-      addedCount,
+      addedCount: newParts.size,
       updatedCount,
       removedCount,
       orphanedTraceCount
