@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canvas 2D Copper Pour, 2-Layer Trace/Via (with Layer Dimming & Hover Net Glow), Ratsnest, Live Route / A* Preview & DRC Renderer
 import type { CopperLayerId, PointUm, ShieldTraceSegment } from '../../../types';
+import type { LiveClearanceHit } from '../../../core/shield';
 import type { ShieldOverlayPalette } from './overlay-palette';
 import type { ShieldSessionStore } from './session-store';
 import { copperLayerDrawOrder, viewSideLayerAlpha } from './view-side';
@@ -175,6 +176,23 @@ export function drawRatsnest(
   ctx.restore();
 }
 
+/** Circles where a route has less room than the rules ask for. */
+function drawTightPlaces(
+  ctx: CanvasRenderingContext2D,
+  store: ShieldSessionStore,
+  pal: ShieldOverlayPalette,
+  hits: ReadonlyArray<LiveClearanceHit>
+): void {
+  ctx.strokeStyle = pal.drcErr;
+  ctx.lineWidth = 2;
+  for (const hit of hits.slice(0, 6)) {
+    const sp = store.worldToScreenPx(hit.xUm, hit.yUm);
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
 export function drawLiveRouteAndAStar(
   ctx: CanvasRenderingContext2D,
   store: ShieldSessionStore,
@@ -212,28 +230,20 @@ export function drawLiveRouteAndAStar(
     }
     ctx.stroke();
 
-    if (draft.clearance && !draft.clearance.ok) {
-      for (const hit of draft.clearance.violations.slice(0, 6)) {
-        const sp = store.worldToScreenPx(hit.xUm, hit.yUm);
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
-        ctx.strokeStyle = pal.drcErr;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
+    drawTightPlaces(ctx, store, pal, draft.clearance?.violations ?? []);
     ctx.restore();
   }
 
   const astar = store.astarPreview;
   if (astar && astar.traces.length > 0) {
+    const color = astar.tight.length > 0 ? pal.drcErr : pal.astarGhost;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.setLineDash([7, 4]);
     for (const seg of astar.traces) {
       const a = store.worldToScreenPx(seg.x1Um, seg.y1Um);
       const b = store.worldToScreenPx(seg.x2Um, seg.y2Um);
-      ctx.strokeStyle = pal.astarGhost;
+      ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(2.4, seg.widthUm * scale);
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -245,10 +255,11 @@ export function drawLiveRouteAndAStar(
       const sp = store.worldToScreenPx(v.xUm, v.yUm);
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, Math.max(4, (v.diameterUm / 2) * scale), 0, Math.PI * 2);
-      ctx.strokeStyle = pal.astarGhost;
+      ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    drawTightPlaces(ctx, store, pal, astar.tight);
     ctx.restore();
   }
 }

@@ -17,6 +17,7 @@ import {
   mmToUm,
   normalizeGridConfig,
   pointToSegmentDistUm,
+  resolveEffectiveOutline,
   type ResolvedPad,
   type ShieldGridConfig
 } from '../../../core/shield';
@@ -64,7 +65,7 @@ export function computeFitViewport(
   padPx = 44
 ): ShieldViewport | null {
   if (!board.mechanical) return null;
-  const ob = getOutlineBoundsUm(doc.outline.polygon);
+  const ob = getOutlineBoundsUm(resolveEffectiveOutline(doc).outline.polygon);
   const minX = Math.min(0, ob.minX);
   const minY = Math.min(0, ob.minY);
   const maxX = Math.max(mmToUm(board.mechanical.widthMm), ob.maxX);

@@ -1701,6 +1701,7 @@ const locale: LocaleDefinition = {
     'shield.astarHint': 'Einzelnetz-A*-Vorschlag für die nächste offene Luftlinie berechnen',
     'shield.astarAccept': 'Übernehmen (Enter)',
     'shield.astarCancel': 'Verwerfen',
+    'shield.astarTight': 'Zu wenig Platz bei den roten Kreisen. Der Coach wird das melden.',
     'shield.gndPourTitle': 'GND-Kupferfläche (Pour)',
     'shield.pourBotBtn': 'GND Unten',
     'shield.pourTopBtn': 'GND Oben',

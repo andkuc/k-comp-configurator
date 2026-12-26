@@ -1701,6 +1701,7 @@ const locale: LocaleDefinition = {
     'shield.astarHint': 'Propozo një gjurmë A* 2-shtresore për lidhjen e ardhshme të hapur',
     'shield.astarAccept': 'Apliko (Enter)',
     'shield.astarCancel': 'Anulo',
+    'shield.astarTight': 'Shumë pak vend te rrathët e kuq. Kontrolli do ta raportojë.',
     'shield.gndPourTitle': 'Sipërfaqe Bakri GND',
     'shield.pourBotBtn': 'GND poshtë',
     'shield.pourTopBtn': 'GND sipër',

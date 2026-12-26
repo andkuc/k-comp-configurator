@@ -177,7 +177,6 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   updateGndPourOption(layer: CopperLayerId, patch: Partial<Pick<ShieldCopperZone, 'thermalRelief' | 'removeDeadCopper'>>): void { rt.updateGndPourOptionAction(this, layer, patch); }
   applyCoachFix(fix: ShieldCoachQuickFix): void { rt.applyCoachQuickFixAction(this, fix); }
   toggleSilkscreenQr(text: string): void { act.toggleSilkscreenQrAction(this, text); }
-  addSilkscreenText(labelText: string): void { act.addSilkscreenTextAction(this, labelText); }
   changePartPackage(partId: string, nextFootprintId: string): void { act.changePartPackageAction(this, partId, nextFootprintId); }
   updateBatteryHolder(partId: string, patch: Readonly<Record<string, number | string>>): void { act.updateBatteryHolderAction(this, partId, patch); }
   changeModuleBridgeMode(partId: string, nextMode: ShieldModuleMountMode): void { act.changeModuleBridgeModeAction(this, partId, nextMode); }

@@ -1700,6 +1700,7 @@ const locale: LocaleDefinition = {
     'shield.astarHint': 'Propose a single-net 2-layer A* route for the next open airwire',
     'shield.astarAccept': 'Apply (Enter)',
     'shield.astarCancel': 'Discard',
+    'shield.astarTight': 'Too little room at the red circles. The coach will report it.',
     'shield.gndPourTitle': 'GND Copper Pour',
     'shield.pourBotBtn': 'Bottom GND',
     'shield.pourTopBtn': 'Top GND',

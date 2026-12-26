@@ -26,8 +26,8 @@ import {
   cmdPlacePart,
   cmdUpsertGraphic,
   createPlacedPart,
+  findQrPlaceUm,
   getFootprintDef,
-  getOutlineBoundsUm,
   inferThreadFromDrillMm,
   isUprightModule,
   makeDefaultStandoffParams,
@@ -47,13 +47,12 @@ export interface ShieldActionHost {
 }
 
 export function toggleSilkscreenQrAction(host: ShieldActionHost, text: string): void {
-  if (!host.doc) return;
+  if (!host.doc || !host.board) return;
   const existing = host.doc.graphics.find((g) => g.kind === 'qr-project') || null;
   if (existing) {
     host.execute(cmdUpsertGraphic(existing, null, 'Remove Silkscreen QR'));
     return;
   }
-  const ob = getOutlineBoundsUm(host.doc.outline.polygon);
   const sizeUm = 9000;
   host.execute(
     cmdUpsertGraphic(
@@ -62,35 +61,11 @@ export function toggleSilkscreenQrAction(host: ShieldActionHost, text: string): 
         id: 'qr_project_1',
         layer: 'F.SilkS',
         kind: 'qr-project',
-        xUm: Math.max(ob.minX + 2000, ob.maxX - sizeUm - 2500),
-        yUm: ob.minY + 2500,
+        ...findQrPlaceUm(host.doc, host.board, sizeUm),
         sizeUm,
         text: text.slice(0, 120)
       },
       'Add Silkscreen QR'
-    )
-  );
-}
-
-export function addSilkscreenTextAction(host: ShieldActionHost, labelText: string): void {
-  if (!host.doc || !labelText.trim()) return;
-  const ob = getOutlineBoundsUm(host.doc.outline.polygon);
-  const clean = labelText.trim().slice(0, 32);
-  const existing = host.doc.graphics.find((g) => g.kind === 'text' && g.id === 'silk_title_1') || null;
-  host.execute(
-    cmdUpsertGraphic(
-      existing,
-      {
-        id: 'silk_title_1',
-        layer: 'F.SilkS',
-        kind: 'text',
-        xUm: Math.round((ob.minX + ob.maxX) / 2),
-        yUm: ob.minY + 4500,
-        heightUm: 1500,
-        strokeWidthUm: 220,
-        text: clean
-      },
-      'Update Silkscreen Label'
     )
   );
 }

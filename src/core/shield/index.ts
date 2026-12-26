@@ -63,6 +63,7 @@ export * from './section/headroom';
 export * from './section/socket-hit';
 export * from './section/stops';
 export * from './shield-material';
+export * from './qr-place';
 export * from './patterns/e24';
 export * from './patterns/defs';
 export * from './breadboard-bridge';

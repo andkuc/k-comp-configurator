@@ -26,6 +26,7 @@ import {
   routeAirwire,
   snapRouteTarget,
   type KneeMode,
+  type LiveClearanceHit,
   type LiveClearanceResult,
   type PreflightCoachReport,
   type ResolvedPad,
@@ -65,6 +66,8 @@ export interface AStarPreviewState {
   readonly netLabel: string;
   readonly traces: ReadonlyArray<ShieldTraceSegment>;
   readonly vias: ReadonlyArray<ShieldVia>;
+  /** Places with less room than the rules ask for; empty for a good route (#179). */
+  readonly tight: ReadonlyArray<LiveClearanceHit>;
 }
 
 export interface RouteSessionHost {
@@ -272,6 +275,13 @@ export function performViaAndLayerFlip(host: RouteSessionHost, rawXUm?: IntUm, r
   return true;
 }
 
+/** What the status line adds when the assist found no route with enough room: the tightest place (#179). */
+function tightNote(tight: ReadonlyArray<LiveClearanceHit>): string {
+  if (tight.length === 0) return '';
+  const lack = (h: LiveClearanceHit): number => h.requiredUm - h.actualUm;
+  return ` Too little room: ${tight.reduce((worst, h) => (lack(h) > lack(worst) ? h : worst)).reason}.`;
+}
+
 export function runAStarAssistAction(host: RouteSessionHost, airwireId?: string): boolean {
   if (!host.doc || !host.board || !host.preflight) return false;
   const airwires = host.preflight.connectivity.airwires;
@@ -294,9 +304,10 @@ export function runAStarAssistAction(host: RouteSessionHost, airwireId?: string)
     netId: target.netId,
     netLabel: target.netLabel,
     traces: res.traces,
-    vias: res.vias
+    vias: res.vias,
+    tight: res.tight
   };
-  host.statusMessage = `A* proposed ${res.traces.length} seg + ${res.vias.length} via for ${target.netLabel}.`;
+  host.statusMessage = `A* proposed ${res.traces.length} seg + ${res.vias.length} via for ${target.netLabel}.${tightNote(res.tight)}`;
   return true;
 }
 
@@ -305,8 +316,12 @@ function connectAirwire(host: RouteSessionHost, airwireId: string, label: string
   const airwire = host.preflight?.connectivity.airwires.find((a) => a.id === airwireId);
   if (!airwire || !host.preflight || !host.doc || !host.board) return;
   const res = routeAirwire(host.doc, host.board, airwire, host.preflight.pours.islands, host.activeLayer);
-  host.statusMessage = res.ok ? null : `A* Assist could not route ${airwire.netLabel}: ${res.reason || 'blocked'}`;
-  if (res.ok) host.execute(cmdAddRoute(res.traces, res.vias, `${label} (${airwire.netLabel})`));
+  if (!res.ok) {
+    host.statusMessage = `A* Assist could not route ${airwire.netLabel}: ${res.reason || 'blocked'}`;
+    return;
+  }
+  host.statusMessage = res.clear ? null : `A* connected ${airwire.netLabel}.${tightNote(res.tight)}`;
+  host.execute(cmdAddRoute(res.traces, res.vias, `${label} (${airwire.netLabel})`));
 }
 
 export function toggleGndPourAction(host: RouteSessionHost, layer: CopperLayerId): void {

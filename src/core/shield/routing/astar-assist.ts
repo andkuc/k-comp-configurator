@@ -15,7 +15,13 @@ import { LAYERS, NO_VIA, buildRouteGrid, layerBit, toGridX, toGridY, type RouteG
 import { collectNetCopper, type RatsnestAirwire } from './connectivity';
 import { distPointsUm, nearestPointOnSegmentUm } from './geom';
 import { buildNetGraph, pointInsideIsland, type NetCopper, type PourIslandConnectivityRef } from './net-graph';
-import { createRuleVia, evaluateLiveRouteClearance, getDefaultTraceWidthForNet, polylineToTraceSegments } from './router45';
+import {
+  createRuleVia,
+  evaluateLiveRouteClearance,
+  getDefaultTraceWidthForNet,
+  polylineToTraceSegments,
+  type LiveClearanceHit
+} from './router45';
 
 export interface AStarRouteRequest {
   readonly netId: string;
@@ -39,6 +45,8 @@ export interface AStarRouteResult {
   readonly ok: boolean;
   /** False when the route comes closer to other copper than the rules allow, because no better one was found. */
   readonly clear: boolean;
+  /** The places where it does; empty for a clear route. */
+  readonly tight: ReadonlyArray<LiveClearanceHit>;
   readonly traces: ReadonlyArray<ShieldTraceSegment>;
   readonly vias: ReadonlyArray<ShieldVia>;
   readonly expandedNodes: number;
@@ -324,12 +332,12 @@ function runGridPass(
   });
   if (!end) {
     const reason = 'No clear route found within clearance rules';
-    return { ok: false, clear: false, traces: [], vias: [], expandedNodes: expanded, reason };
+    return { ok: false, clear: false, tight: [], traces: [], vias: [], expandedNodes: expanded, reason };
   }
   const { traces, vias } = pathToCopper(doc, req.netId, widthUm, anchorEnds(req, path, end));
   // A step between two free grid points can still cut the corner of a pad
-  const clear = evaluateLiveRouteClearance(doc, board, traces, req.netId).ok;
-  return { ok: traces.length > 0, clear, traces, vias, expandedNodes: expanded };
+  const { ok: clear, violations: tight } = evaluateLiveRouteClearance(doc, board, traces, req.netId);
+  return { ok: traces.length > 0, clear, tight, traces, vias, expandedNodes: expanded };
 }
 
 /**

@@ -418,6 +418,16 @@ html[data-theme="light"] .shield-part-btn.active {
   background: rgba(16, 185, 129, 0.14);
   border: 1px solid rgba(16, 185, 129, 0.4);
 }
+.shield-astar-banner.is-tight {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+.shield-astar-tight {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  line-height: 1.35;
+  color: var(--ink-bright);
+}
 .shield-astar-text {
   display: flex;
   justify-content: space-between;
@@ -488,6 +498,10 @@ html[data-theme="light"] .shield-check-warn {
 html[data-theme="light"] .shield-astar-banner {
   background: #d1fae5;
   border-color: #34d399;
+}
+html[data-theme="light"] .shield-astar-banner.is-tight {
+  background: #fef3c7;
+  border-color: #f59e0b;
 }
 
 /* v0.5.0-d: Manufacturing & Lab Export Grid */

@@ -121,7 +121,9 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     if (store.astarPreview) {
       return {
         title: `A* · ${store.astarPreview.netLabel}`,
-        text: `${store.astarPreview.traces.length} seg · ${store.astarPreview.vias.length} via`,
+        text: store.astarPreview.tight.length > 0
+          ? `⚠ ${t('shield.astarTight')}`
+          : `${store.astarPreview.traces.length} seg · ${store.astarPreview.vias.length} via`,
         buttons: [
           { id: 'discard', icon: '✕', label: t('shield.astarCancel'), run: act(() => store.cancelDrafts()) },
           done(() => store.acceptAStarPreview(), 'accept')

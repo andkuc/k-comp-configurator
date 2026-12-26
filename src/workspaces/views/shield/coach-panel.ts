@@ -47,12 +47,14 @@ export function renderPourControlsHtml(
 export function renderAStarBannerHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
   const pre = store.astarPreview;
   if (!pre) return '';
+  const tightHtml = pre.tight.length > 0 ? `<p class="shield-astar-tight">⚠ ${escapeHtml(t('shield.astarTight'))}</p>` : '';
   return `
-    <div class="shield-astar-banner">
+    <div class="shield-astar-banner ${tightHtml ? 'is-tight' : ''}">
       <div class="shield-astar-text">
         <strong>A* Assist: ${escapeHtml(pre.netLabel)}</strong>
         <span>${pre.traces.length} seg · ${pre.vias.length} via</span>
       </div>
+      ${tightHtml}
       <div class="shield-prop-actions">
         <button type="button" class="btn btn-xs btn-primary" data-astar-act="accept">${escapeHtml(t('shield.astarAccept'))}</button>
         <button type="button" class="btn btn-xs" data-astar-act="cancel">${escapeHtml(t('shield.astarCancel'))}</button>
