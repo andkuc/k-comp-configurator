@@ -11,7 +11,7 @@ import type {
   ShieldVia
 } from '../../../types';
 import { isUnplatedBoard } from '../solder-access';
-import { NO_VIA, buildRouteGrid, layerBit, toGridX, toGridY, type RouteGrid } from './astar-grid';
+import { LAYERS, NO_VIA, buildRouteGrid, layerBit, toGridX, toGridY, type RouteGrid } from './astar-grid';
 import { collectNetCopper, type RatsnestAirwire } from './connectivity';
 import { distPointsUm, nearestPointOnSegmentUm } from './geom';
 import { buildNetGraph, pointInsideIsland, type NetCopper, type PourIslandConnectivityRef } from './net-graph';
@@ -49,8 +49,6 @@ export interface AStarRouteResult {
 interface PathPoint extends PointUm {
   readonly layer: CopperLayerId;
 }
-
-const LAYERS: ReadonlyArray<CopperLayerId> = ['F.Cu', 'B.Cu'];
 
 function otherLayer(layer: CopperLayerId): CopperLayerId {
   return layer === 'F.Cu' ? 'B.Cu' : 'F.Cu';

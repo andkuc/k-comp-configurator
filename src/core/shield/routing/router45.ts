@@ -10,6 +10,7 @@ import type {
   ShieldTraceSegment,
   ShieldVia
 } from '../../../types';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { snapUm } from '../model';
 import { calcIpc2221MinWidthMm } from '../patterns/e24';
 import {
@@ -291,6 +292,7 @@ export function evaluateLiveRouteClearance(
   const r = doc.rules;
   const pads = cachedPads ?? resolveAllPads(doc);
   const keepOuts = getCopperKeepOutRectsUm(board);
+  const { outline } = resolveEffectiveOutline(doc);
   const violations: LiveClearanceHit[] = [];
   let minObserved = Infinity;
 
@@ -300,11 +302,11 @@ export function evaluateLiveRouteClearance(
     const my = Math.round((seg.y1Um + seg.y2Um) / 2);
 
     // 1. Board outline & cutout edge clearance
-    if (!pointInBoardUm(mx, my, doc.outline) || !pointInBoardUm(seg.x2Um, seg.y2Um, doc.outline)) {
+    if (!pointInBoardUm(mx, my, outline) || !pointInBoardUm(seg.x2Um, seg.y2Um, outline)) {
       violations.push({ xUm: seg.x2Um, yUm: seg.y2Um, actualUm: 0, requiredUm: r.minEdgeClearanceUm, reason: 'Outside shield outline / inside cutout' });
       minObserved = 0;
     } else {
-      const edgeClr = distSegmentToBoardEdgeUm(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um, doc.outline) - halfW;
+      const edgeClr = distSegmentToBoardEdgeUm(seg.x1Um, seg.y1Um, seg.x2Um, seg.y2Um, outline) - halfW;
       minObserved = Math.min(minObserved, edgeClr);
       if (edgeClr < r.minEdgeClearanceUm - 2) {
         violations.push({ xUm: mx, yUm: my, actualUm: Math.max(0, Math.round(edgeClr)), requiredUm: r.minEdgeClearanceUm, reason: 'Too close to board edge/cutout' });
@@ -376,8 +378,8 @@ export function evaluateLiveRouteClearance(
 
   if (pendingVia) {
     const vr = pendingVia.diameterUm / 2;
-    const edgeClr = distPointToBoardEdgeUm(pendingVia.xUm, pendingVia.yUm, doc.outline) - vr;
-    if (!pointInBoardUm(pendingVia.xUm, pendingVia.yUm, doc.outline) || edgeClr < r.minEdgeClearanceUm - 2) {
+    const edgeClr = distPointToBoardEdgeUm(pendingVia.xUm, pendingVia.yUm, outline) - vr;
+    if (!pointInBoardUm(pendingVia.xUm, pendingVia.yUm, outline) || edgeClr < r.minEdgeClearanceUm - 2) {
       violations.push({
         xUm: pendingVia.xUm,
         yUm: pendingVia.yUm,

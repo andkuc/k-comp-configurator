@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Routing Grid of the A* Assist: Board Edge, Keep-Outs, Foreign Copper & Places Without Room for a Via (100% DOM-Free)
-import type { BoardProfile, CopperLayerId, IntUm, ShieldDocument, ShieldOutlineRectUm } from '../../../types';
+import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldBoardOutline, ShieldDocument, ShieldOutlineRectUm } from '../../../types';
+import { resolveEffectiveOutline } from '../edge-cuts';
 import { getOutlineBoundsUm } from '../model';
 import { SOLDER_FILLET_MM } from '../pin-headers';
 import { JOINT_AIR_UM, getStandingBodyRectsUm, getTallBaseRectsUm, isUnplatedBoard } from '../solder-access';
 import {
-  distPointToBoardEdgeUm,
   distPointToPadCopperUm,
   getCopperKeepOutRectsUm,
   keepOutAppliesToLayer,
@@ -20,6 +20,7 @@ import { createRuleVia } from './router45';
 /** Bits of `RouteGrid.flags` besides the two of `layerBit` (copper blocked): no via. */
 export const NO_VIA = 4;
 const BLOCKED = 7;
+export const LAYERS: ReadonlyArray<CopperLayerId> = ['F.Cu', 'B.Cu'];
 
 export interface RouteGrid {
   readonly stepUm: IntUm;
@@ -62,8 +63,12 @@ function insideRect(xUm: number, yUm: number, r: ShieldOutlineRectUm, marginUm: 
   return xUm >= r.minX - marginUm && xUm <= r.maxX + marginUm && yUm >= r.minY - marginUm && yUm <= r.maxY + marginUm;
 }
 
-function pointRect(p: { readonly xUm: IntUm; readonly yUm: IntUm }): ShieldOutlineRectUm {
-  return { minX: p.xUm, minY: p.yUm, maxX: p.xUm, maxY: p.yUm };
+function spanRect(a: PointUm, b: PointUm): ShieldOutlineRectUm {
+  return { minX: Math.min(a.xUm, b.xUm), minY: Math.min(a.yUm, b.yUm), maxX: Math.max(a.xUm, b.xUm), maxY: Math.max(a.yUm, b.yUm) };
+}
+
+function pointRect(p: PointUm): ShieldOutlineRectUm {
+  return spanRect(p, p);
 }
 
 /** What a new trace and a new via of the routed net need around their center line. */
@@ -74,28 +79,34 @@ interface RouteNeeds {
   readonly edgeUm: number;
 }
 
-function markBoardEdge(g: RouteGrid, doc: ShieldDocument, board: BoardProfile, need: RouteNeeds): void {
-  const keepOuts = getCopperKeepOutRectsUm(board);
+/** Outside of the board and in its cutouts nothing is allowed. Every edge then marks the places around it. */
+function markBoardEdge(g: RouteGrid, outline: ShieldBoardOutline, need: RouteNeeds): void {
+  for (let gy = 0; gy < g.rows; gy++) {
+    for (let gx = 0; gx < g.cols; gx++) {
+      if (!pointInBoardUm(g.originXUm + gx * g.stepUm, g.originYUm + gy * g.stepUm, outline)) g.flags[gy * g.cols + gx] = BLOCKED;
+    }
+  }
   const traceMargin = need.edgeUm + need.halfTraceUm;
   const viaMargin = need.edgeUm + need.viaRadiusUm;
-  for (let gy = 0; gy < g.rows; gy++) {
-    const wy = g.originYUm + gy * g.stepUm;
-    for (let gx = 0; gx < g.cols; gx++) {
-      const wx = g.originXUm + gx * g.stepUm;
-      const cell = gy * g.cols + gx;
-      const edgeDist = pointInBoardUm(wx, wy, doc.outline) ? distPointToBoardEdgeUm(wx, wy, doc.outline) : -1;
-      if (edgeDist < traceMargin) {
-        g.flags[cell] = BLOCKED;
-        continue;
-      }
-      if (edgeDist < viaMargin) g.flags[cell] |= NO_VIA;
-      for (const ko of keepOuts) {
-        if (insideRect(wx, wy, ko, need.viaRadiusUm)) g.flags[cell] |= NO_VIA;
-        if (!insideRect(wx, wy, ko, need.halfTraceUm)) continue;
-        if (keepOutAppliesToLayer(ko, 'F.Cu')) g.flags[cell] |= layerBit('F.Cu') | NO_VIA;
-        if (keepOutAppliesToLayer(ko, 'B.Cu')) g.flags[cell] |= layerBit('B.Cu') | NO_VIA;
-      }
-    }
+  for (const ring of [outline.polygon, ...outline.cutouts.map((c) => c.polygon)]) {
+    ring.forEach((b, i) => {
+      const a = ring[(i || ring.length) - 1];
+      forCellsAround(g, spanRect(a, b), Math.max(traceMargin, viaMargin), (cell, wx, wy) => {
+        const d = pointToSegmentDistUm(wx, wy, a.xUm, a.yUm, b.xUm, b.yUm);
+        if (d < traceMargin) g.flags[cell] = BLOCKED;
+        else if (d < viaMargin) g.flags[cell] |= NO_VIA;
+      });
+    });
+  }
+}
+
+function markCopperKeepOuts(g: RouteGrid, board: BoardProfile, need: RouteNeeds): void {
+  for (const ko of getCopperKeepOutRectsUm(board)) {
+    const layers = LAYERS.reduce((acc, l) => acc | (keepOutAppliesToLayer(ko, l) ? layerBit(l) : 0), 0);
+    forCellsAround(g, ko, Math.max(need.halfTraceUm, need.viaRadiusUm), (cell, wx, wy) => {
+      if (insideRect(wx, wy, ko, need.viaRadiusUm)) g.flags[cell] |= NO_VIA;
+      if (layers && insideRect(wx, wy, ko, need.halfTraceUm)) g.flags[cell] |= layers | NO_VIA;
+    });
   }
 }
 
@@ -128,12 +139,7 @@ function markTracesAndVias(g: RouteGrid, doc: ShieldDocument, netId: string, nee
     if (t.netId === netId) continue;
     const copperUm = t.widthUm / 2 + need.clearanceUm + need.halfTraceUm;
     const viaUm = t.widthUm / 2 + need.clearanceUm + need.viaRadiusUm;
-    const rect = {
-      minX: Math.min(t.x1Um, t.x2Um),
-      minY: Math.min(t.y1Um, t.y2Um),
-      maxX: Math.max(t.x1Um, t.x2Um),
-      maxY: Math.max(t.y1Um, t.y2Um)
-    };
+    const rect = spanRect({ xUm: t.x1Um, yUm: t.y1Um }, { xUm: t.x2Um, yUm: t.y2Um });
     forCellsAround(g, rect, Math.max(copperUm, viaUm), (cell, wx, wy) => {
       const d = pointToSegmentDistUm(wx, wy, t.x1Um, t.y1Um, t.x2Um, t.y2Um);
       if (d < copperUm) g.flags[cell] |= layerBit(t.layer) | NO_VIA;
@@ -182,14 +188,17 @@ export function buildRouteGrid(
     clearanceUm: doc.rules.minClearanceUm,
     edgeUm: doc.rules.minEdgeClearanceUm
   };
-  const ob = getOutlineBoundsUm(doc.outline.polygon);
+  // With the cutouts and the outline that the user has drawn, and with rounded corners, as in the design rule check
+  const { outline } = resolveEffectiveOutline(doc);
+  const ob = getOutlineBoundsUm(outline.polygon);
   const originXUm = Math.floor(ob.minX / stepUm) * stepUm;
   const originYUm = Math.floor(ob.minY / stepUm) * stepUm;
   const cols = Math.min(340, Math.max(4, Math.ceil((ob.maxX - originXUm) / stepUm) + 1));
   const rows = Math.min(340, Math.max(4, Math.ceil((ob.maxY - originYUm) / stepUm) + 1));
   const g: RouteGrid = { stepUm, cols, rows, originXUm, originYUm, flags: new Uint8Array(cols * rows) };
 
-  markBoardEdge(g, doc, board, need);
+  markBoardEdge(g, outline, need);
+  markCopperKeepOuts(g, board, need);
   markPads(g, doc, netId, need);
   markTracesAndVias(g, doc, netId, need);
   if (isUnplatedBoard(doc.rules)) markWireViaKeepOuts(g, doc, board, need.viaRadiusUm);
