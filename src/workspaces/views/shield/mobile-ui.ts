@@ -62,8 +62,6 @@ const SHEET_TITLES: Readonly<Record<ShieldSheetId, string>> = {
 };
 /** Controls whose effect is on the canvas. */
 export const SHOWS_ON_CANVAS = '[data-select-shield-part], [data-place-fp], [data-tool-mode], [data-act="astar"], [data-view-mode], [data-coach-section]';
-/** #168: `shield-sheet-grid` belongs to the buttons of the view sheet; its two columns also halve this sheet. */
-const GRID_SHEET = 'shield-sheet shield-sheet-grid';
 const CLOSES_SHEET = `${SHOWS_ON_CANVAS}, [data-opt-meta-apply], [data-ws-return], [data-toggle-bom]`;
 
 export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
@@ -102,7 +100,7 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
       return;
     }
     const { scrollTop } = body;
-    if (!host.draw(body, `<div class="${sheet.id === 'grid' ? GRID_SHEET : 'shield-sheet'}" data-shield-sheet-content="${sheet.id}">${content.html}</div>`)) return;
+    if (!host.draw(body, `<div class="shield-sheet" data-shield-sheet-content="${sheet.id}">${content.html}</div>`)) return;
     content.bind(body);
     body.scrollTop = scrollTop; // the focus stays on the same control, or in the sheet: ui/layout/dialog.ts
   };

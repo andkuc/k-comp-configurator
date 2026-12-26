@@ -1115,6 +1115,7 @@ html[data-theme="light"] .dev-info-foot-note {
   border-radius: 4px;
   background: rgba(15, 23, 42, 0.55);
   color: #fcd34d;
+  overflow-wrap: anywhere; /* a long address breaks and stays inside the box */
 }
 .dev-compiler-url-actions {
   display: flex;

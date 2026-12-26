@@ -11,6 +11,7 @@ import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceContext, WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { element, valueAt } from './helpers/css-cascade';
 import { pointer } from './helpers/shield-touch-env';
 import { WINDOW_H, installVisualViewport } from './helpers/visual-viewport';
 
@@ -107,7 +108,10 @@ describe('#96 Shield below the desktop width', () => {
       ['[data-shield-sheet="options"]', 'options'], ['[data-shield-sheet="grid"]', 'grid'], ['[data-shield-sheet="view"]', 'view'], ['[data-toggle-bom]', 'parts']
     ]) {
       click(btn);
-      expect(q(`.sheet .shield-sheet[data-shield-sheet-content="${sheet}"]`), sheet).not.toBeNull();
+      const content = q(`.sheet [data-shield-sheet-content="${sheet}"]`)!;
+      // One column over the whole width; the two columns of `.shield-sheet-grid` are for the buttons inside "view" (#168)
+      expect(valueAt(element(`div.sheet div.${[...content.classList].join('.')}`), 'grid-template-columns', 390), sheet).toBeNull();
+      expect(content.classList.contains('shield-sheet'), sheet).toBe(true);
       expect(q('[data-shield-popover-slot]')!.innerHTML, sheet).toBe('');
       closeSheet();
       expect(q('.sheet'), sheet).toBeNull();

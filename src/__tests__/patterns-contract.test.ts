@@ -528,6 +528,10 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     expect(document.querySelectorAll('[data-bguide-open]').length).toBe(20);
     expect(document.querySelector('.bguide-hw-section')).not.toBeNull();
 
+    // The filter shows the names of the levels, as the sections do (#98)
+    const pills = Array.from(document.querySelectorAll('[data-pguide-tier]'), (b) => b.textContent!.replace(' ★', ''));
+    expect(pills).toEqual(['bguide.filterAll', 'bguide.tier.L1', 'bguide.tier.L2', 'bguide.tier.L3'].map((key) => en.strings[key]));
+
     // Filter to L1 only (5 universal L1 patterns)
     document.querySelector<HTMLButtonElement>('[data-pguide-tier="L1"]')!.click();
     expect(document.querySelectorAll('[data-bguide-open]').length).toBe(5);

@@ -156,6 +156,10 @@ describe('#94 what each section shows (CSS)', () => {
     }
   });
 
+  it('breaks a long address in the hint of a `?compiler=` link inside its box (#171)', () => {
+    for (const w of [...MOBILE, 1440]) expect(valueAt(inShell('flash', pathOf('#devPendingCompilerUrl')), 'overflow-wrap', w), `${w}px`).toBe('anywhere');
+  });
+
   it('shows the log with filter and export below the flash tools, without plotter and send bar', () => {
     const inGrid = (path: string): string => path.replace('.dev-body-grid', '.dev-body-grid.mode-flash');
     for (const w of MOBILE) {

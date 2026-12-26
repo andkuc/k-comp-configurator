@@ -121,7 +121,7 @@ export function openBlocksOverview(): void {
       <div class="bguide-pill-group" role="group" aria-label="Tier filter">
         ${(['all', 'L1', 'L2', 'L3'] as const)
           .map((tier) => {
-            const lbl = tier === 'all' ? t('bguide.filterAll') : t(`bguide.filter${tier}`);
+            const lbl = tier === 'all' ? t('bguide.filterAll') : t(`bguide.tier.${tier}`);
             const recDot = tier !== 'all' && tier === recTier ? ' ★' : '';
             return `<button type="button" class="bguide-pill ${activeTierFilter === tier ? 'is-active' : ''}" data-pguide-tier="${tier}">${escapeHtml(lbl)}${recDot}</button>`;
           })
