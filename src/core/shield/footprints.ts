@@ -206,9 +206,10 @@ function boardHoleFromId(id: string): FootprintDef | null {
 
 /**
  * One entry per family of IDs that carry their own measures. The first builder that knows the ID wins, so saved projects
- * and share links get their footprints back without anything being registered beforehand.
+ * and share links get their footprints back without anything being registered beforehand. Every builder needs sample IDs in
+ * `shield-footprint-spacing.test.ts`, which holds their pads against the manufacturing rules.
  */
-const FOOTPRINT_BUILDERS: ReadonlyArray<FootprintBuilder> = [
+export const FOOTPRINT_BUILDERS: ReadonlyArray<FootprintBuilder> = [
   cableBreakoutFromId,
   headerFromId,
   boardHoleFromId,

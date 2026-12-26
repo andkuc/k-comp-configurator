@@ -163,27 +163,37 @@ describe('#118 DRC on breakout module pads', () => {
       expect(runShieldDrc(withRules(doc, rules), board), rules.profileId).toEqual([]);
     }
     const custom: ShieldDesignRules = { ...LAB_CNC_RULES, profileId: 'custom', minClearanceUm: 600 };
-    const clr = runShieldDrc(withRules(doc, custom), board).filter((i) => i.code === 'DRC_CLEARANCE');
-    expect(clr.length).toBeGreaterThan(0);
-    expect(clr[0].title).toContain('(0.50 mm < 0.60 mm)');
+    const clr = runShieldDrc(withRules(doc, custom), board);
+    expect(clr.map((i) => i.code)).toEqual(['DRC_PART_PADS']);
+    expect(clr[0].explanation).toMatch(/only 0\.50 mm are free of copper\. This board needs 0\.60 mm\. Set the mounting of the module to “Cable”\.$/);
   });
 
-  it('checks copper and drill spacing inside ModSock_ / ModSolder_ footprints, but not inside other footprints', () => {
+  it('checks copper and drill spacing inside ModSock_ / ModSolder_ footprints, with one finding for the module (#120)', () => {
     const { doc, part, fp } = syncedLd2450();
     const board = BOARDS['kcomp-v2'];
-    const codes = (d: ShieldDocument, code: string) => runShieldDrc(withRules(d, LAB_CNC_RULES), board).filter((i) => i.code === code);
+    const found = (d: ShieldDocument, rules: Readonly<ShieldDesignRules> = LAB_CNC_RULES) =>
+      runShieldDrc(withRules(d, rules), board).filter((i) => i.category === 'drc' && i.severity === 'error');
     // Old 1.75 mm copper at 2.0 mm pitch: 0.25 mm between neighbours (silent before #118)
     for (const id of ['ModSock_ld2450-old-pads_8p', 'ModSolder_ld2450-old-pads_8p']) {
-      const clr = codes(withPadVariant(doc, part, fp, id, 1750, 1000), 'DRC_CLEARANCE');
-      expect(clr.length, id).toBeGreaterThan(0);
-      expect(clr[0].title).toContain('(0.25 mm < 0.45 mm)');
+      const clr = found(withPadVariant(doc, part, fp, id, 1750, 1000));
+      expect(clr.map((i) => [i.code, i.partId]), id).toEqual([['DRC_PART_PADS', part.id]]);
+      expect(clr[0].explanation).toContain('only 0.25 mm are free of copper. This board needs 0.45 mm.');
     }
-    expect(codes(withPadVariant(doc, part, fp, 'KCompTest_ld2450-old-pads_8p', 1750, 1000), 'DRC_CLEARANCE')).toEqual([]);
+    // The advice is only a mode that the module has (#175)
+    const noCable: FootprintDef = { ...fp, mountModes: ['socket-on-shield'] };
+    const [fixed] = found(withPadVariant(doc, part, noCable, 'ModSock_ld2450-no-cable_8p', 1750, 1000));
+    expect(fixed.explanation).not.toContain('“Cable”');
+    expect(fixed.explanation).toContain('PCB manufacturer');
     // Ø1.60 mm holes at 2.0 mm pitch: 0.40 mm of material between the holes (< 0.50 mm)
-    const drill = codes(withPadVariant(doc, part, fp, 'ModSock_ld2450-big-drill_8p', 1750, 1600), 'DRC_DRILL_TO_DRILL');
-    expect(drill.length).toBeGreaterThan(0);
-    expect(drill[0].explanation).toContain('0.40 mm');
-    expect(codes(withPadVariant(doc, part, fp, 'KCompTest_ld2450-big-drill_8p', 1750, 1600), 'DRC_DRILL_TO_DRILL')).toEqual([]);
+    const drill = found(withPadVariant(doc, part, fp, 'ModSock_ld2450-big-drill_8p', 1500, 1600));
+    expect(drill).toHaveLength(1);
+    expect(drill[0].explanation).toContain('only 0.40 mm of the board remain. It needs 0.50 mm.');
+    // Modules are checked for the manufacturer as well, because their pads come from catalog data
+    const narrow = withPadVariant(doc, part, fp, 'ModSock_ld2450-wide-pads_8p', 1850, 1000);
+    expect(found(narrow, FAB_STANDARD_RULES)[0].explanation).toContain('only 0.15 mm are free of copper. This board needs 0.20 mm.');
+    // Everything else only where the mill makes the board (shield-footprint-spacing.test.ts)
+    const other = withPadVariant(doc, part, fp, 'KCompTest_ld2450-wide-pads_8p', 1850, 1000);
+    expect([found(other).length, found(other, FAB_STANDARD_RULES).length]).toEqual([1, 0]);
   });
 
   it('exports the LD2450 pads to KiCad at 1.50 mm copper / Ø0.90 mm drill with 0.50 mm between neighbours', () => {

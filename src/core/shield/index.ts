@@ -81,6 +81,7 @@ export * from './drc/types';
 export * from './drc/ipc2221';
 export * from './drc/erc';
 export * from './drc/drc';
+export * from './drc/part-pads';
 export * from './drc/silkscreen';
 export * from './drc/unplated';
 export * from './preflight-coach';

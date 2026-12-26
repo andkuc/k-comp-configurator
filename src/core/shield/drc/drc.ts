@@ -3,10 +3,10 @@
 // Pure DOM-Free Geometric Design Rule Check (DRC) Engine (Fab-Standard & Lab-CNC Profiles, IntUm)
 import type { BoardProfile, CopperLayerId, IntUm, ShieldDocument, ShieldTraceSegment, ShieldVia } from '../../../types';
 import { resolveEffectiveOutline } from '../edge-cuts';
-import { isModuleBreakoutFootprintId } from '../module-footprint';
 import { UniformSpatialGrid } from '../spatial-grid';
 import { runGraphicAndEdgeCutsDrc } from './drc-graphics';
 import { checkMinimumMaterialWebs } from './min-web';
+import { checkPadsWithinParts } from './part-pads';
 import {
   distPadToPadCopperUm,
   distPointToBoardEdgeUm,
@@ -108,8 +108,6 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
   const issues: ShieldDiagnosticIssue[] = [];
   const r = doc.rules;
   const pads = resolveAllPads(doc);
-  // Pads inside one part are verified footprint internals, except breakout modules: their spacing comes from catalog data (#118)
-  const modulePartIds = new Set(doc.parts.filter((p) => isModuleBreakoutFootprintId(p.footprintId)).map((p) => p.id));
   const keepOuts = getCopperKeepOutRectsUm(board);
   const effective = resolveEffectiveOutline(doc);
   const effOutline = effective.outline;
@@ -295,8 +293,8 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
         const aIsNpth = a.kind === 'pad' && a.pad.kind === 'npth';
         const bIsNpth = b.kind === 'pad' && b.pad.kind === 'npth';
         if (!aIsNpth && !bIsNpth && a.netId && b.netId && a.netId === b.netId) continue;
-        // Skip intra-footprint pad pairs on the same part (verified footprint internals), except breakout modules
-        if (a.kind === 'pad' && b.kind === 'pad' && a.pad.partId === b.pad.partId && !modulePartIds.has(a.pad.partId)) continue;
+        // Pads of one part have one finding of their own (checkPadsWithinParts)
+        if (a.kind === 'pad' && b.kind === 'pad' && a.pad.partId === b.pad.partId) continue;
 
         const pairKey = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
         if (seenPairs.has(pairKey)) continue;
@@ -337,7 +335,7 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
     for (let j = i + 1; j < drills.length; j++) {
       const a = drills[i];
       const b = drills[j];
-      if (a.partId && b.partId && a.partId === b.partId && !modulePartIds.has(a.partId)) continue;
+      if (a.partId && a.partId === b.partId) continue;
       const gap = distPointsUm(a.xUm, a.yUm, b.xUm, b.yUm) - (a.drillUm + b.drillUm) / 2;
       if (gap < r.minDrillToDrillUm - 2) {
         issues.push({
@@ -382,6 +380,9 @@ export function runShieldDrc(doc: ShieldDocument, board: BoardProfile): ShieldDi
 
   // 8. Board material webs below 2 mm (presets, user cutouts & custom Edge.Cuts; #105)
   issues.push(...checkMinimumMaterialWebs(doc, effective));
+
+  // 9. Pads inside one part (#118, #120)
+  issues.push(...checkPadsWithinParts(doc));
 
   return issues;
 }

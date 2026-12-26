@@ -125,9 +125,11 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     mountType: 'tht',
     refPrefix: 'C',
     minSkillLevel: 'beginner',
+    // Leads 0.5 ± 0.05 mm at 2.0 mm pitch (Panasonic EB-A data sheet). IPC-2222 / IPC-2221 level A: hole 0.55 + 0.25 = 0.80 mm,
+    // pad 0.80 + 2 × 0.05 + 0.60 = 1.50 mm. That leaves 0.50 mm between the pads, enough for the mill (0.45 mm, #120)
     pads: [
-      thtPad('1', -1000, 0, 1700, 800, 'anode', { pin1: true, name: '+' }),
-      thtPad('2', 1000, 0, 1700, 800, 'cathode', { name: '-' })
+      thtPad('1', -1000, 0, 1500, 800, 'anode', { pin1: true, name: '+' }),
+      thtPad('2', 1000, 0, 1500, 800, 'cathode', { name: '-' })
     ],
     courtyardUm: { xUm: -2800, yUm: -2800, widthUm: 5600, heightUm: 5600 },
     silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: 2500 }],
