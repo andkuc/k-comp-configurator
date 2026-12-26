@@ -17,7 +17,7 @@ export const COMPLEXITY_BASELINE = {
   'src/catalog/driver-pack-validator.ts#validateDriverPackL10n': 71,
   'src/catalog/module-validator.ts#validateModuleJson': 66,
   'src/core/circuit-summary.ts#sanitizeCircuitDocument': 57,
-  'src/core/circuit/shield-sync.ts#syncHardwareAndCircuitToShield': 55,
+  'src/core/circuit/shield-sync.ts#syncHardwareAndCircuitToShield': 54,
   'src/core/codegen/cpp-emitter.ts#buildCppSketchModel': 41,
   'src/core/codegen/hardware-emitter.ts#emitHardwareInit': 91,
   'src/core/codegen/micropython-emitter.ts#buildMicroPythonModel': 72,
