@@ -104,7 +104,6 @@ export function showPlacementHint(
   bar.classList.remove('hidden');
   bar.dataset.tone = tone;
   bar.dataset.input = input;
-  bar.classList.toggle('is-repeat', Boolean(repeat));
   bar.classList.toggle('is-touch', touch);
   const cancel = document.getElementById('btnPlacementCancel');
   if (cancel) {
@@ -139,7 +138,7 @@ export function hidePlacementHint(): void {
   const bar = getBar();
   if (bar) {
     bar.classList.add('hidden');
-    bar.classList.remove('is-repeat', 'is-touch');
+    bar.classList.remove('is-touch');
     delete bar.dataset.tone;
     delete bar.dataset.input;
   }

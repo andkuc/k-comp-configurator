@@ -199,10 +199,10 @@ describe('Settings › Experience Level: Customize, level dots and Based-on/Rest
     expect(card.getAttribute('aria-pressed')).toBe('true');
     expect(card.classList.contains('is-modified')).toBe(true);
     expect(card.querySelector('.sp-card-mod')?.textContent).toBe('+1');
-    expect(levelPanel().querySelector('.settings-base-txt')?.textContent).toBe('Based on Beginner · 1 change');
+    expect(levelPanel().querySelector('.settings-base-row > span')?.textContent).toBe('Based on Beginner · 1 change');
 
     levelPanel().querySelector<HTMLButtonElement>('[data-settings-feature="optionalPins"]')!.click();
-    expect(levelPanel().querySelector('.settings-base-txt')?.textContent).toBe('Based on Beginner · 2 changes');
+    expect(levelPanel().querySelector('.settings-base-row > span')?.textContent).toBe('Based on Beginner · 2 changes');
 
     levelPanel().querySelector<HTMLButtonElement>('#btnSettingsRestoreBase')!.click();
     expect(settingsStore.getPreset()).toBe('beginner');

@@ -50,7 +50,7 @@ function renderNavHtml(): string {
               tabindex="${active ? '0' : '-1'}"
               data-settings-nav="${id}">
         <span class="settings-nav-ico" aria-hidden="true">${meta.icon}</span>
-        <span class="settings-nav-label">${escapeHtml(t(meta.labelKey))}</span>
+        <span>${escapeHtml(t(meta.labelKey))}</span>
       </button>`;
   }).join('');
   return `<nav class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="${escapeHtml(t('settings.navLabel'))}">${items}</nav>`;
@@ -132,7 +132,7 @@ export function renderSettingsModalBody(): void {
         ${renderPanelHtml('display', renderDisplaySectionHtml(cur))}
         ${renderPanelHtml('compile', renderCompileSectionHtml(cur))}
         ${renderPanelHtml('project', renderProjectSectionHtml())}
-        ${renderPanelHtml('extensions', '<div id="settingsExtensionSlots" class="settings-extension-slots"></div>')}
+        ${renderPanelHtml('extensions', '<div id="settingsExtensionSlots"></div>')}
       </div>
     </div>
     <div class="settings-foot-row">

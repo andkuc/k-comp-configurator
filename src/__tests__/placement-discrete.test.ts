@@ -145,9 +145,9 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(state.circuit).toBeNull();
     expect(state.undoStack).toHaveLength(0);
 
-    const ghost = layer().querySelector('.placement-ghost[data-placement-kind="discrete"]')!;
-    expect(ghost.querySelector('.circuit-ghost')?.textContent).toContain('R1');
-    expect(layer().querySelector('.placement-wire, .placement-slot')).toBeNull();
+    const ghost = layer().querySelector('[data-placement-kind="discrete"]')!;
+    expect(ghost.querySelector('[data-ghost="part"]')?.textContent).toContain('R1');
+    expect(layer().querySelector('[data-ghost="wire"], [data-ghost="slot"]')).toBeNull();
     expect(hint().textContent).toContain(t('placement.hintRepeat', { name: 'R1', count: 0 }));
     expect(doneBtn().textContent).toBe(`✕ ${t('placement.done')}`);
     expect(palette('resistor').classList.contains('is-placing')).toBe(true);
@@ -169,7 +169,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     // The pointer still rests on R2, so the next ghost is flagged as overlapping it (allowed, amber).
     expect(getPlacementSnapshot()!.placement.overlaps).toBe(true);
     expect(hint().textContent).toContain(t('placement.hintRepeatOverlap', { name: 'R3', count: 2 }));
-    expect(layer().querySelector('.circuit-ghost')?.textContent).toContain('R3');
+    expect(layer().querySelector('[data-ghost="part"]')?.textContent).toContain('R3');
     // Each new part is selected right away, so its value can be changed in the inspector before the next click.
     expect(selectedChip()).toBe(parts()[1].id);
     // The palette is re-rendered after each commit and keeps its highlight.
@@ -182,7 +182,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(hint().dataset.tone).toBe('overlap');
     const text = hint().textContent;
     movePlacement(null);
-    expect(layer().querySelector('.placement-ghost')!.getAttribute('visibility')).toBe('hidden');
+    expect(layer().querySelector('[data-placement-kind]')!.getAttribute('visibility')).toBe('hidden');
     expect(hint().dataset.tone).toBe('overlap');
     expect(hint().textContent).toBe(text);
     movePlacement(spot(3));
@@ -197,7 +197,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     ohm.value = '220';
     ohm.dispatchEvent(new Event('change'));
     expect(isPlacementActive()).toBe(true);
-    expect(layer().querySelector('.circuit-ghost')?.textContent).toContain('220 Ω');
+    expect(layer().querySelector('[data-ghost="part"]')?.textContent).toContain('220 Ω');
 
     placeGhost(spot(1));
     expect(parts()[1].params.resistanceOhm).toBe(220);
@@ -215,10 +215,10 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(getPlacementSnapshot()!.rotation).toBe(180);
     // The selected R1 must not turn with it (the circuit controller's own R shortcut stays silent).
     expect(parts()[0].rotation || 0).toBe(90);
-    const outline = layer().querySelector('.placement-ghost-outline')!;
+    const outline = layer().querySelector('[data-ghost="outline"]')!;
     expect(outline.getAttribute('transform')).toBe(`rotate(180, ${(CIRCUIT_PART_W / 2).toFixed(1)}, ${(CIRCUIT_PART_H / 2).toFixed(1)})`);
-    expect(layer().querySelector('.placement-ghost')!.getAttribute('transform')).not.toContain('rotate');
-    expect(layer().querySelector('.circuit-ghost')!.innerHTML).toContain('rotate(180,');
+    expect(layer().querySelector('[data-placement-kind]')!.getAttribute('transform')).not.toContain('rotate');
+    expect(layer().querySelector('[data-ghost="part"]')!.innerHTML).toContain('rotate(180,');
 
     placeGhost(spot(1));
     expect(parts()[1].rotation).toBe(180);

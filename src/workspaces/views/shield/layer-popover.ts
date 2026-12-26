@@ -64,7 +64,7 @@ export function renderShieldLayerPopoverHtml(
   ).join('');
 
   return `
-    <div class="shield-popover shield-layer-popover" role="dialog" aria-label="${escapeHtml(t('shield.layersDialogTitle'))}" data-shield-layer-popover>
+    <div class="shield-popover" role="dialog" aria-label="${escapeHtml(t('shield.layersDialogTitle'))}" data-shield-layer-popover>
       <div class="shield-pop-head">
         <strong>⧉ ${escapeHtml(t('shield.layersDialogTitle'))} <kbd>Shift+L</kbd></strong>
         <button type="button" class="btn btn-xs" data-close-popover aria-label="Close">✕</button>

@@ -197,7 +197,7 @@ function buildPart2GradingHtml(prop: any, todayFallback: string): string {
 
   const renderSection = (titleKey: string, items: string[][]) => `
     <h4 class="print-sec-title">${escapeHtml(t(titleKey))}</h4>
-    <table class="print-table charter-eval-table">
+    <table class="print-table">
       <thead>
         <tr>
           <th>${escapeHtml(t('charter.evalColCriteria'))}</th>
@@ -274,7 +274,7 @@ export function openProjectCharter() {
     const dip = ob.dip ? dipById[ob.dip] : null;
     const isOn = dip ? dip.on : !!state.onboard[ob.id];
     const lbl = tOnboard(ob, 'name');
-    return `<span class="charter-ob-chip ${isOn ? 'is-on' : ''}"><span class="ch-chk">${isOn ? '☑' : '☐'}</span> ${escapeHtml(lbl)}</span>`;
+    return `<span class="charter-ob-chip ${isOn ? 'is-on' : ''}"><span>${isOn ? '☑' : '☐'}</span> ${escapeHtml(lbl)}</span>`;
   }).join('');
 
   // External components summary (scope advisory if > 3 modules)
@@ -353,7 +353,7 @@ export function openProjectCharter() {
     <div class="charter-sheet">
       <!-- Interactive toolbar (hidden on print) -->
       <div class="charter-toolbar no-print">
-        <div class="charter-toolbar-info">
+        <div>
           <span>📝 ${escapeHtml(t('charter.editHint'))}</span>
         </div>
         <div class="charter-toolbar-actions">
@@ -495,7 +495,7 @@ export function openProjectCharter() {
         </ul>
 
         <div class="charter-approval-box">
-          <div class="charter-approval-head"><strong>${escapeHtml(t('charter.approvalTitle'))}</strong></div>
+          <div><strong>${escapeHtml(t('charter.approvalTitle'))}</strong></div>
           <div class="charter-approval-opts">
             <span>☐ ${escapeHtml(t('charter.approvalOk'))}</span>
             <span>☐ ${escapeHtml(t('charter.approvalRevise'))}</span>

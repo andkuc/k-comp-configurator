@@ -114,19 +114,21 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
       optsDot.className = `dev-srv-dot ${statusCls}`;
     }
     if (chipBtn) {
-      chipBtn.classList.remove('is-online', 'is-offline', 'is-checking', 'is-serverless');
-      chipBtn.classList.add(statusCls);
+      chipBtn.className = 'dev-compiler-chip';
       if (!provider) {
         chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(t('dev.compilerServerless'))}</span>`;
         chipBtn.title = t('dev.compilerChipTitleServerless');
       } else if (compilerChecking) {
+        chipBtn.classList.add('is-checking');
         chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(provider.name)} · ${escapeHtml(t('dev.compilerChecking'))}</span>`;
         chipBtn.title = t('dev.compilerChipTitle');
       } else if (compilerHealth?.online) {
         const lat = compilerHealth.latencyMs !== undefined ? ` · ${compilerHealth.latencyMs} ms` : '';
+        chipBtn.classList.add('is-online');
         chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(provider.name)}${escapeHtml(lat)}</span>`;
         chipBtn.title = t('dev.compilerChipTitle');
       } else {
+        chipBtn.classList.add('is-offline');
         chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(provider.name)} · ${escapeHtml(t('dev.compilerOffline'))}</span>`;
         chipBtn.title = compilerHealth?.message || t('dev.compilerChipTitle');
       }

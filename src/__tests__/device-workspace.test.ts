@@ -528,7 +528,7 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     setActiveWorkspace('device');
 
     const stage = document.getElementById('workspaceStage')!;
-    expect(stage.querySelector('.dev-tb-conn')).not.toBeNull();
+    expect(stage.querySelector('.dev-tb-group[data-dev-group="conn"]')).not.toBeNull();
     expect(stage.querySelector('.dev-tb-fw')).not.toBeNull();
     expect(stage.querySelector('.dev-tb-view')).not.toBeNull();
 

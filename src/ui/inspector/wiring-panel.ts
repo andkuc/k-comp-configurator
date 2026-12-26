@@ -34,7 +34,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     const isCollapsed = Boolean(state.collapsedPinGroups && state.collapsedPinGroups.has(grpId));
     const body = rowsHtml || `<div class="bp-empty">${escapeHtml(t('inspector.pinFilterEmpty'))}</div>`;
     return `
-      <div class="pin-group-box ${isCollapsed ? 'is-collapsed' : ''}">
+      <div class="pin-group-box">
         <button type="button" class="pin-group-head" data-pin-group="${grpId}" aria-expanded="${!isCollapsed}">
           <span class="pin-group-title"><span class="bp-caret" aria-hidden="true">${isCollapsed ? '▸' : '▾'}</span>${escapeHtml(title)}</span>
           ${badgeHtml}

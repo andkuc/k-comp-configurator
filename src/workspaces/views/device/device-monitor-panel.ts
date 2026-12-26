@@ -42,7 +42,7 @@ function renderEntryHtml(entry: SerialLogEntry, showTs: boolean): string {
     ? `<span class="dev-log-ts">${escapeHtml(formatTimestampMs(entry.timestampMs))}</span>`
     : '';
   const prefix = entry.dir === 'tx' ? '<span class="dev-log-dir">TX &gt;</span>' : '';
-  return `<div class="dev-log-line is-${entry.dir}">${tsHtml}${prefix}<span class="dev-log-txt">${escapeHtml(entry.text)}</span></div>`;
+  return `<div class="dev-log-line${entry.dir === 'rx' ? '' : ` is-${entry.dir}`}">${tsHtml}${prefix}<span class="dev-log-txt">${escapeHtml(entry.text)}</span></div>`;
 }
 
 export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMonitorPanelController {
@@ -90,7 +90,6 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
 
     const btnPause = host.querySelector<HTMLButtonElement>('#btnDevPause');
     if (btnPause) {
-      btnPause.classList.toggle('is-active', snap.paused);
       btnPause.textContent = snap.paused ? `▶ ${t('dev.resume')}` : `⏸ ${t('dev.pause')}`;
     }
 

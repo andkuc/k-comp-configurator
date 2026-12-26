@@ -26,7 +26,7 @@ export function renderCarrierFeeders(
   const hitScale = readHitScale(usesTouchSizes(), state.vb);
   for (const cf of feeders) {
     const cfg = createSvgEl('g', {
-      class: 'wire-net-group carrier-feeder-group',
+      class: 'wire-net-group',
       'data-net-id': cf.netId
     });
 

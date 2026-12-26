@@ -127,7 +127,6 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     if (btnPairHid) {
       btnPairHid.classList.toggle('hidden', !showPairHid);
       btnPairHid.disabled = snap.flashActive;
-      btnPairHid.classList.toggle('is-active', mcp2221HidPaired);
       btnPairHid.textContent = mcp2221HidPaired
         ? `✓ ${t('dev.pairMcp2221PairedBtn')}`
         : `🔌 ${t('dev.pairMcp2221Btn')}`;
@@ -141,19 +140,17 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     const badgeEl = host.querySelector<HTMLElement>('#devAutoResetBadge');
     const infoEl = host.querySelector<HTMLElement>('#devAutoResetInfo');
     if (badgeEl || infoEl) {
-      let badgeCls = 'is-muted';
+      let badgeCls = '';
       let badgeText = t('dev.autoResetBadgeUnavailable');
       const missing = getMissingCapabilityCopy();
       let infoText = t(missing.resetNoSerial);
 
       if (!autoResetCap.supported) {
-        badgeCls = 'is-muted';
         badgeText = t('dev.autoResetBadgeUnavailable');
         infoText = autoResetCap.reason === 'unsupported-no-webhid'
           ? t(missing.resetNoHid)
           : t(missing.resetNoSerial);
       } else if (resetPreference === 'manual') {
-        badgeCls = 'is-muted';
         badgeText = t('dev.autoResetBadgeManual');
         infoText = t('dev.autoResetInfoManualSelected');
       } else if (autoResetCap.reason === 'supported-webhid') {
@@ -177,7 +174,7 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
       }
 
       if (badgeEl) {
-        badgeEl.className = `dev-ar-badge ${badgeCls}`;
+        badgeEl.className = `dev-ar-badge ${badgeCls}`.trim();
         badgeEl.textContent = badgeText;
       }
       if (infoEl) {

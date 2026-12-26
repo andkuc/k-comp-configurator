@@ -107,7 +107,7 @@ export function renderSupplyCardHtml(
 ): string {
   if (!status) return '';
   const { light, text } = summarize(board, status);
-  const summary = `<span class="supply-light is-${light}" aria-hidden="true"></span><span>${escapeHtml(text)}</span>`;
+  const summary = `<span class="supply-light" aria-hidden="true"></span><span>${escapeHtml(text)}</span>`;
   const buttons = [
     canConnectToJack(doc, board, status.partId)
       ? `<button type="button" class="btn btn-xs btn-primary" data-supply-jack="${escapeHtml(status.partId)}">${escapeHtml(t('supply.toJack'))}</button>`
@@ -118,8 +118,8 @@ export function renderSupplyCardHtml(
   ].join('');
   const body = status.report
     ? `<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status, status.report, showExpert)}</details>`
-    : `<div class="supply-line">${summary}</div>`;
-  return `<section class="supply-card is-${light}" aria-label="${escapeHtml(t('supply.cardTitle'))}">${body}${buttons ? `<div class="supply-actions">${buttons}</div>` : ''}</section>`;
+    : `<div>${summary}</div>`;
+  return `<section class="supply-card${light === 'off' ? '' : ` is-${light}`}" aria-label="${escapeHtml(t('supply.cardTitle'))}">${body}${buttons ? `<div class="supply-actions">${buttons}</div>` : ''}</section>`;
 }
 
 export function bindSupplyCardEvents(host: HTMLElement, cb: SupplyCardCallbacks): void {

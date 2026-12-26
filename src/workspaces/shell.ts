@@ -210,7 +210,7 @@ export function renderWorkspaceSwitcher(): void {
           : '');
     return `
       <button type="button"
-              class="ws-tab-btn ${isActive ? 'active' : ''} ${w.status === 'preview' ? 'is-preview' : ''} ${isLive ? 'is-live' : ''}"
+              class="ws-tab-btn ${isActive ? 'active' : ''}"
               data-ws-id="${w.id}"
               role="tab"
               aria-selected="${String(isActive)}"

@@ -8,7 +8,7 @@ import { setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { getActiveOnboardDefs, state } from '../core/state';
 import { serializeProjectDocument } from '../core/persistence';
-import { initI18n } from '../i18n';
+import { initI18n, t } from '../i18n';
 import {
   HttpCompilerProvider,
   decodeApiArtifactToFirmwareArtifact,
@@ -322,7 +322,9 @@ describe('Device Workspace UI: Health Chip, Verify, Build & Flash, Diagnostics &
     expect(stage.querySelector<HTMLButtonElement>('#btnDevFlashFile')!.classList.contains('hidden')).toBe(false);
 
     const chip = stage.querySelector<HTMLButtonElement>('#btnDevCompilerChip')!;
-    expect(chip.classList.contains('is-serverless')).toBe(true);
+    expect(chip.textContent).toBe(t('dev.compilerServerless'));
+    expect(chip.className).toBe('dev-compiler-chip');
+    expect(stage.querySelector('#devUploadOptsDot')!.classList.contains('is-serverless')).toBe(true);
     chip.click();
     expect(openedSettings).toBe(1);
     unsub();

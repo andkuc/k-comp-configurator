@@ -51,7 +51,7 @@ export interface ShellOptions {
 export function shellHtml(t: Translate, { details }: ShellOptions): string {
   const text = (key: string): string => escapeHtml(t(key));
   const grip = (letter: 'a' | 'b', label: string): string =>
-    `<div class="cut-grip is-${letter}" data-cut-grip="${letter}" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${label}"><span aria-hidden="true">${letter.toUpperCase()}</span></div>`;
+    `<div class="cut-grip${letter === 'b' ? ' is-b' : ''}" data-cut-grip="${letter}" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${label}"><span aria-hidden="true">${letter.toUpperCase()}</span></div>`;
   return `
     <div class="cut-view">
       <div class="cut-stage" data-cut-stage>
@@ -82,7 +82,7 @@ export function shellHtml(t: Translate, { details }: ShellOptions): string {
         <div data-cut-read></div>
         <h4>${text('shield.cutSpots')}</h4>
         <ul class="cut-spots" data-cut-spots></ul>
-        ${details ? `<h4>${text('shield.cutLayers')}</h4><ol class="cut-layers" data-cut-layers></ol>` : ''}
+        ${details ? `<h4>${text('shield.cutLayers')}</h4><ol data-cut-layers></ol>` : ''}
         <h4>${text('shield.cutLegend')}</h4>
         <ul class="cut-legend" data-cut-legend></ul>
       </aside>

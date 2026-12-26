@@ -92,7 +92,7 @@ describe('Breadboard Rail Allocator', () => {
     state.boardSvgEl = boardRoot;
 
     buildBreadboardBaseLayer(baseLayer);
-    expect(baseLayer.querySelectorAll('.bb-col-hit').length).toBeGreaterThan(0);
+    expect(baseLayer.querySelectorAll('[data-bb-col]').length).toBeGreaterThan(0);
 
     const rails = allocateBreadboardRails([
       { bpId: 'PWR_5V', p: { id: 'VCC', color: '#ef4444' }, start: { x: 100, y: 100 }, end: { x: 400, y: 400 } },

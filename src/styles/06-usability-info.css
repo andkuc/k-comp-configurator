@@ -1279,6 +1279,9 @@ html[data-theme="light"] .code-line.has-hw-link:hover {
   min-width: 0;
   flex-wrap: wrap;
 }
+.info-pin-left:has(.info-pin-sub) {
+  flex-wrap: nowrap; /* the dot stays in front of a long name of an onboard part */
+}
 .info-pin-name {
   font-family: var(--mono);
   font-size: var(--fs-md);

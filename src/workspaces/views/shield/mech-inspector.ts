@@ -45,7 +45,7 @@ export function renderMechPartControlsHtml(
       )
     ].join('');
     return `
-      <div class="shield-mech-cfg" data-jmp-part-id="${escapeHtml(part.id)}">
+      <div data-jmp-part-id="${escapeHtml(part.id)}">
         <div class="shield-field">
           <span>${escapeHtml(t('shield.jumperPitch'))}</span>
           <div class="shield-prop-actions" style="flex-wrap:wrap">${pitchChips}</div>
@@ -120,7 +120,7 @@ export function renderMechPartControlsHtml(
 
   const isHex = sp.form === 'hex';
   return `
-    <div class="shield-mech-cfg" data-mech-part-id="${escapeHtml(part.id)}">
+    <div data-mech-part-id="${escapeHtml(part.id)}">
       ${
         !part.locked
           ? `<label class="shield-field">

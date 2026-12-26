@@ -63,14 +63,13 @@ function getProfileBadgeLabel(ctx: PatternEvalContext): string {
   return t('bguide.badgeCpp');
 }
 
-function renderOverviewCard(spec: PatternSpec, ctx: PatternEvalContext, recTier: PatternTier | null): string {
+function renderOverviewCard(spec: PatternSpec, ctx: PatternEvalContext): string {
   const activeBlocks = state.codeBlocks || [];
   const cnt = activeBlocks.filter((b) => b.type === spec.id).length;
   const ram = spec.estimateSram(resolveDefaultPatternConfig(spec, ctx, cnt), ctx);
-  const isRec = recTier === spec.tier && spec.layer === 'universal';
 
   return `
-    <button type="button" class="bguide-ov-card ${cnt ? 'is-active' : ''} ${isRec ? 'is-tier-rec' : ''}"
+    <button type="button" class="bguide-ov-card ${cnt ? 'is-active' : ''}"
             style="--cb-accent:${spec.color}" data-bguide-open="${spec.id}">
       <div class="bguide-ov-head">
         <span class="bguide-ov-ico">${spec.icon}</span>
@@ -143,7 +142,7 @@ export function openBlocksOverview(): void {
         return `
           <div class="bguide-ov-section">
             <h3>${escapeHtml(t(`cb.group.${cat}`))}</h3>
-            <div class="bguide-ov-grid">${specs.map((s) => renderOverviewCard(s, ctx, recTier)).join('')}</div>
+            <div class="bguide-ov-grid">${specs.map((s) => renderOverviewCard(s, ctx)).join('')}</div>
           </div>`;
       })
       .filter(Boolean)
@@ -156,7 +155,7 @@ export function openBlocksOverview(): void {
       return `
         <div class="bguide-ov-section">
           <h3>${escapeHtml(t(`bguide.tier.${tier}`))}${recTag}</h3>
-          <div class="bguide-ov-grid">${specs.map((s) => renderOverviewCard(s, ctx, recTier)).join('')}</div>
+          <div class="bguide-ov-grid">${specs.map((s) => renderOverviewCard(s, ctx)).join('')}</div>
         </div>`;
     })
       .filter(Boolean)
@@ -168,7 +167,7 @@ export function openBlocksOverview(): void {
       <div class="bguide-ov-section bguide-hw-section">
         <h3>${escapeHtml(t('cb.group.hw_context'))}</h3>
         <p class="bguide-hw-note">${escapeHtml(t('bguide.hwContextNote'))}</p>
-        <div class="bguide-ov-grid">${hwContext.map((s) => renderOverviewCard(s, ctx, null)).join('')}</div>
+        <div class="bguide-ov-grid">${hwContext.map((s) => renderOverviewCard(s, ctx)).join('')}</div>
       </div>`
     : '';
 

@@ -124,7 +124,7 @@ export function createDiscretePlacementHost(deps: DiscretePlacementDeps): Discre
         obstacles: partBounds(doc),
         renderGhost(rotation: number): SVGGElement {
           const g = document.createElementNS(SVG_NS, 'g');
-          g.setAttribute('class', 'circuit-ghost');
+          g.setAttribute('data-ghost', 'part');
           g.innerHTML = renderFramelessCircuitPartSvg({ ...part, id: GHOST_PART_ID, rotation }, def, {
             selected: false,
             lightTheme,

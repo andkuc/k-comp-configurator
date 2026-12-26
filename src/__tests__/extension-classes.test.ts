@@ -1,62 +1,70 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #154 Every class in the markup of an extension has a rule, in the partials or in the stylesheet of the extension, and the
-// settings of the AI assistant are built like the section of the compile servers.
+// #154, #158 Every class in the markup has a rule, or a script looks for it; the settings of the AI assistant are built like
+// the section of the compile servers. markup-classes.test.ts has examples of what the scan reads.
 import { readFileSync, readdirSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_STORAGE_KEY, aiStore } from '../extensions/ai-assistant/ai-store';
 import { renderAiSettingsPanel } from '../extensions/ai-assistant/settings-panel';
-import type { AiChatMessage } from '../extensions/ai-assistant/types';
 import { settingsStore } from '../store/settings';
 import { bindCompileSection, renderCompileSectionHtml } from '../ui/modals/settings/compile-section';
-import { cascade, cssRules } from './helpers/css-cascade';
-import { classUses, compounds, withoutRule } from './helpers/markup-classes';
+import { cascade, cssRules, element, valueAt } from './helpers/css-cascade';
+import { byClass, compounds, idleClasses, scanMarkup, type Markup } from './helpers/markup-classes';
+import { openSources } from './helpers/string-values';
 
-const ROLES = { user: 'is-user', assistant: 'is-assistant', error: 'is-error' } satisfies Record<AiChatMessage['role'], string>;
-/** Names built from data, with everything they can become. */
-const COMPOSED = { 'is-${m.role}': Object.values(ROLES) };
-/** Classes that may stay without a rule, and why. */
+/** Classes that may stay without a rule, each with its file, and why. */
 const NO_RULE_NEEDED: Record<string, string> = {
-  'is-assistant': 'comes from the role of a message; an answer has the plain look of .ai-msg'
+  'is-assistant (src/extensions/ai-assistant/drawer-view.ts)': 'comes from the role of a message; an answer has the plain look of .ai-msg'
 };
 
-const EXTENSIONS = readdirSync('src/extensions', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `src/extensions/${d.name}`);
-const filesOf = (dir: string, end: string): string[] => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith(end)).map((f) => `${dir}/${f.replace(/\\/g, '/')}`);
+const ROOT = `${process.cwd().replace(/\\/g, '/')}/`;
+const EXTENSIONS = readdirSync('src/extensions', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `src/extensions/${d.name}/`);
+const filesOf = (dir: string, end: string): string[] => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith(end)).map((f) => `${dir}/${f.replace(/\\/g, '/')}`.replace('//', '/'));
 const read = (file: string): string => readFileSync(file, 'utf8');
+/** Part of the page, with rules of their own. */
+const DRAWINGS = filesOf('src/boards', 'board.svg');
 
-describe('#154 classes in the markup of extensions', () => {
-  it('every class has a rule that can apply to its element', () => {
-    expect(EXTENSIONS).toContain('src/extensions/ai-assistant');
-    const missing: string[] = [];
-    const seen = new Set<string>();
-    for (const dir of EXTENSIONS) {
-      const styled = compounds([...cascade(), ...filesOf(dir, '.css').flatMap((f) => cssRules(f, read(f)))]);
-      for (const file of filesOf(dir, '.ts')) {
-        const uses = classUses(read(file), COMPOSED);
-        uses.flatMap((u) => u.classes).forEach((c) => seen.add(c));
-        missing.push(...withoutRule(uses, styled).map((c) => `${c} (${file})`));
-      }
+/** All sources that write markup, `index.html` and the drawings of the boards. The script of an exported page is read like a file of its own. */
+function scanApp(): Markup {
+  const files = filesOf('src', '.ts').filter((f) => !/__tests__|catalog\/packs/.test(f)).map((f) => ROOT + f);
+  const scripts = files.map((f) => [`${f}.script.js`, /<script>([\s\S]*?)<\/script>/.exec(read(f))?.[1].replace(/\$\{[^}]*\}/g, '0') ?? '']);
+  return scanMarkup(openSources(files, Object.fromEntries(scripts.filter(([, code]) => code))), Object.fromEntries(['index.html', ...DRAWINGS].map((f) => [f, read(f)])));
+}
+
+describe('#154, #158 classes in the markup', () => {
+  let app: Markup;
+  let idle: string[];
+  const isExtension = (file: string): boolean => EXTENSIONS.some((dir) => file.startsWith(ROOT + dir));
+
+  beforeAll(() => {
+    app = scanApp();
+    const partials = compounds(cascade());
+    const added = new Map(EXTENSIONS.map((dir) => [dir, compounds(filesOf(dir, '.css').flatMap((f) => cssRules(f, read(f))))]));
+    const drawn = DRAWINGS.map((f) => compounds(cssRules(f, app.styles.get(f) ?? '')));
+    // The app has places that an extension fills and styles, like `#topbarExtensionSlot`.
+    const everywhere = byClass(partials, ...added.values(), ...drawn);
+    // An extension has the partials and its own stylesheet, so has the editor of the documents; an exported page has only its own.
+    const own = new Map([...app.styles].map(([file, css]) => [file, byClass(app.pages.has(file) ? [] : partials, compounds(cssRules(file, css)))]));
+    for (const [dir, rules] of added) {
+      const styled = byClass(partials, rules);
+      app.uses.filter((u) => u.file.startsWith(ROOT + dir)).forEach((u) => own.set(u.file, styled));
     }
-    expect(seen.size, 'classes this test looks at').toBeGreaterThan(60);
-    const excused = missing.filter((m) => m.split(' ')[0] in NO_RULE_NEEDED);
-    expect(missing.filter((m) => !excused.includes(m))).toEqual([]);
-    expect(excused.map((m) => m.split(' ')[0]), 'exceptions that are still needed').toEqual(Object.keys(NO_RULE_NEEDED));
+    idle = idleClasses(app, (file) => own.get(file) ?? everywhere, isExtension).map((found) => found.replace(ROOT, ''));
+  }, 240_000);
+
+  it('every class has a rule that can apply to its element, or a script looks for it', () => {
+    expect(idle.filter((found) => !(found in NO_RULE_NEEDED))).toEqual([]);
+    expect(idle, 'exceptions that are still needed').toEqual(Object.keys(NO_RULE_NEEDED));
   });
 
-  it('the scan reads conditions, constants, composed names and classes set by script', () => {
-    const source = `const mark = kind === 'compiler' && bad ? 'is-alert' : '';
-      \`<b class="a \${on ? 'is-on' : ''} \${mark}"></b><i class="b is-\${role}"></i>\`; el.className = 'c hidden'; el.classList.toggle('is-open', on);`;
-    expect(classUses(source, { 'is-${role}': ['is-x', 'is-y'] }).map((u) => u.classes)).toEqual([['a', 'is-on', 'is-alert'], ['b', 'is-x', 'is-y'], ['c', 'hidden'], ['is-open']]);
-    expect(() => classUses(source)).toThrow('is-${role}');
-  });
-
-  it('a state counts only with a rule for this element', () => {
-    const styled = compounds(cssRules('x.css', '.a.is-on > .b:hover, .c, .c:where(.is-open, .is-shut):not(.d) {}'));
-    const miss = (html: string): string[] => withoutRule(classUses(html), styled);
-    expect(miss('<i class="a is-on">')).toEqual([]);
-    expect(miss('<i class="b is-on">')).toEqual(['is-on']);
-    expect(miss('<i class="c is-shut">')).toEqual([]);
-    expect(miss('<i class="c d">')).toEqual(['d']);
+  it('the scan reads every class, and the files with a stylesheet of their own', () => {
+    expect(app.unread.map((u) => u.replace(ROOT, ''))).toEqual([]);
+    const seen = (uses: Markup['uses']): number => new Set(uses.flatMap((u) => u.names)).size;
+    expect(seen(app.uses), 'classes of the app').toBeGreaterThan(1200);
+    expect(seen(app.uses.filter((u) => isExtension(u.file))), 'classes of the extensions').toBeGreaterThan(60);
+    expect(seen(app.uses.filter((u) => u.file === 'index.html')), 'classes of index.html').toBeGreaterThan(150);
+    expect([...app.styles.keys()].map((f) => f.replace(ROOT, '')).sort()).toEqual([...DRAWINGS, 'src/core/shield/export/ibom.ts', 'src/core/shield/export/paper-template.ts', 'src/ui/doc-editor.ts'].sort());
+    expect([...app.pages].map((f) => f.replace(ROOT, '')).sort()).toEqual(['src/core/shield/export/ibom.ts', 'src/core/shield/export/paper-template.ts']);
   });
 });
 
@@ -67,7 +75,7 @@ describe('#154 AI settings look like the compile servers', () => {
   /** Tag and classes from the element up to its section, without what only one of the two has. */
   const path = (root: HTMLElement, sel: string): string[] => {
     const out: string[] = [];
-    for (let e = root.querySelector(sel); e && e !== root; e = e.parentElement) out.push([e.localName, ...[...e.classList].filter((c) => !/^(?:ai-srv-|settings-(?:srv-list|compiler-group)$)/.test(c))].join('.'));
+    for (let e = root.querySelector(sel); e && e !== root; e = e.parentElement) out.push([e.localName, ...[...e.classList].filter((c) => c !== 'ai-srv-name')].join('.'));
     if (out.length === 0) throw new Error(`missing ${sel}`);
     return out;
   };
@@ -104,6 +112,13 @@ describe('#154 AI settings look like the compile servers', () => {
     ];
     const bare = (p: string[]): string[] => p.map((s) => s.replace(/\.hidden$/, '')).filter((s) => s !== 'div.ai-settings-head-row');
     for (const [ai, compile] of SAME) expect(bare(path(host, ai)), ai).toEqual(bare(path(model, compile)));
+  });
+
+  it('a long address in the hint of a link breaks and does not widen the dialog (#158)', () => {
+    for (const root of [host, model]) {
+      const chain = path(root, '.settings-srv-pending code').reverse().join(' ');
+      expect(valueAt(element(chain), 'overflow-wrap', 390), chain).toBe('anywhere');
+    }
   });
 
   it('the result of a test stands below name and buttons, inside the row', async () => {

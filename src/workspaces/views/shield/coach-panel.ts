@@ -82,7 +82,7 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
       : pf.issues
           .slice(0, MAX_COACH_CARDS)
           .map((iss) => {
-            const sevCls = iss.severity === 'error' ? 'is-err' : (iss.severity === 'warning' ? 'is-warn' : 'is-info');
+            const sevCls = iss.severity === 'error' ? 'is-err' : (iss.severity === 'warning' ? 'is-warn' : '');
             const focusedCls = store.focusedIssueId === iss.id ? 'is-focused' : '';
             const fixBtn = iss.fix
               ? `<button type="button" class="btn btn-xs btn-primary shield-coach-fix" data-coach-fix="${escapeHtml(iss.id)}">${escapeHtml(iss.fix.label)}</button>`

@@ -130,7 +130,7 @@ export function renderCircuitWiresLayer(
       : roundedOrthoPath(basePts, 7);
 
     const grp = document.createElementNS(SVG_NS, 'g');
-    grp.setAttribute('class', `wire-net-group circuit-wire-group ${isSel ? 'is-selected' : ''}`);
+    grp.setAttribute('class', 'wire-net-group circuit-wire-group');
     grp.setAttribute('data-net-id', spec.wire.netId);
     grp.setAttribute('data-circuit-wire', spec.wire.wireId);
 
@@ -303,7 +303,6 @@ export function renderCircuitWiresLayer(
 
     if (isSel) {
       const delBtn = document.createElementNS(SVG_NS, 'g');
-      delBtn.setAttribute('class', 'circuit-wire-del-btn');
       delBtn.setAttribute('data-del-circuit-wire', spec.wire.wireId);
       delBtn.style.cursor = 'pointer';
       delBtn.innerHTML = `

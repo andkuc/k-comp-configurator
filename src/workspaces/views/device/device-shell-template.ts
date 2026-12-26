@@ -50,12 +50,12 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
   return `
       <div class="dev-workspace-shell">
         <div class="dev-toolbar">
-          <div class="dev-tb-group dev-tb-conn" role="group" aria-label="${escapeHtml(t('dev.groupConnLabel'))}">
+          <div class="dev-tb-group" data-dev-group="conn" role="group" aria-label="${escapeHtml(t('dev.groupConnLabel'))}">
             <button type="button" id="btnDevConnect" class="btn btn-primary btn-sm">${escapeHtml(t('dev.connectUsb'))}</button>
             <button type="button" id="btnDevSim" class="btn btn-ghost btn-sm">${escapeHtml(t('dev.startSim'))}</button>
             <select id="devBaudSelect" class="dev-select" aria-label="${escapeHtml(t('dev.baudLabel'))}">${baudOptions}</select>
             <button type="button" id="btnDevReset" class="btn btn-ghost btn-sm dev-icon-btn" title="${escapeHtml(t('dev.boardRestartTitle'))}" aria-label="${escapeHtml(t('dev.boardRestartTitle'))}">↻</button>
-            <span id="devStatusPill" class="dev-status-pill is-idle"></span>
+            <span id="devStatusPill" class="dev-status-pill"></span>
           </div>
 
           <div class="dev-tb-group dev-tb-fw dev-only-flash" role="group" aria-label="${escapeHtml(t('dev.groupFwLabel'))}">
@@ -120,7 +120,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
                 <span class="dev-up-card-label">${escapeHtml(t('dev.uploadCardServerTitle'))}</span>
               </div>
               <div class="dev-up-card-row">
-                <button type="button" id="btnDevCompilerChip" class="dev-compiler-chip is-serverless" title="${escapeHtml(t('dev.compilerChipTitleServerless'))}"></button>
+                <button type="button" id="btnDevCompilerChip" class="dev-compiler-chip" title="${escapeHtml(t('dev.compilerChipTitleServerless'))}"></button>
               </div>
               <p class="dev-up-card-hint">${escapeHtml(t('dev.uploadCardServerHint'))}</p>
             </div>
@@ -128,7 +128,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
             <div id="devAutoResetCard" class="dev-up-card">
               <div class="dev-up-card-head">
                 <span class="dev-up-card-label">${escapeHtml(t('dev.uploadCardResetTitle'))}</span>
-                <span id="devAutoResetBadge" class="dev-ar-badge is-muted"></span>
+                <span id="devAutoResetBadge" class="dev-ar-badge"></span>
               </div>
               <div id="devAutoResetControls" class="dev-up-card-row">
                 <select id="devResetModeSelect" class="dev-select dev-select-sm hidden" aria-label="${escapeHtml(t('dev.resetModeLabel'))}" title="${escapeHtml(t('dev.resetModeLabel'))}">
@@ -280,7 +280,7 @@ export function buildDeviceShellHtml(params: DeviceShellTemplateParams): string 
         </div>
 
         <div class="dev-monitor-foot">
-          <span id="devMonitorStats" class="dev-stats-text"></span>
+          <span id="devMonitorStats"></span>
           <span class="dev-next-hint">${escapeHtml(t('dev.plotFormatHint'))}</span>
         </div>
 

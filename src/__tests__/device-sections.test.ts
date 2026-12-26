@@ -132,7 +132,8 @@ describe('#94 what each section shows (CSS)', () => {
     const parts: string[] = [];
     for (let el = shell().querySelector<HTMLElement>(sel)!; el !== shell(); el = el.parentElement!) {
       const classes = Array.from(el.classList).filter((c) => c !== 'hidden' && !c.startsWith('mode-')).map((c) => `.${c}`).join('');
-      parts.unshift(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${classes}`);
+      const group = el.dataset.devGroup ? `[data-dev-group="${el.dataset.devGroup}"]` : '';
+      parts.unshift(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${classes}${group}`);
     }
     return parts.join(' ');
   }
@@ -149,7 +150,7 @@ describe('#94 what each section shows (CSS)', () => {
 
   it('keeps connection, errors, the link confirmation and a running upload in every section', () => {
     for (const w of MOBILE) {
-      for (const sel of ['.dev-tb-conn', '#devErrorBanner', '#devCompilerUrlBanner', '#devFlashBanner']) {
+      for (const sel of ['[data-dev-group="conn"]', '#devErrorBanner', '#devCompilerUrlBanner', '#devFlashBanner']) {
         expect(DEVICE_SECTIONS.some((s) => hidden(s, pathOf(sel), w)), `${sel} at ${w}px`).toBe(false);
       }
     }

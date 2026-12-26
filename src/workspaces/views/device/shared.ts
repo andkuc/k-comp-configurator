@@ -115,7 +115,7 @@ export function renderMemoryMeterHtml(label: string, used: number, max: number):
       <div class="dev-mem-meter ${levelCls}">
         <span class="dev-mem-lbl">${escapeHtml(label)}</span>
         <div class="dev-mem-track" aria-hidden="true"><div class="dev-mem-fill" style="width:${pct}%"></div></div>
-        <span class="dev-mem-val">${escapeHtml(formatByteCount(used))} / ${escapeHtml(formatByteCount(max))} (${pct}%)</span>
+        <span>${escapeHtml(formatByteCount(used))} / ${escapeHtml(formatByteCount(max))} (${pct}%)</span>
       </div>`;
 }
 

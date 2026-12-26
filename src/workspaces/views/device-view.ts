@@ -50,7 +50,7 @@ function getStatusMeta(snap: DeviceSessionSnapshot, t: WorkspaceContext['t']): {
   if (snap.portState === 'error') {
     return { cls: 'is-error', label: t('dev.statusError') };
   }
-  return { cls: 'is-idle', label: t('dev.statusDisconnected') };
+  return { cls: '', label: t('dev.statusDisconnected') };
 }
 
 export function createDeviceWorkspaceModule(): WorkspaceModule {
@@ -198,7 +198,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
     const statusEl = host.querySelector<HTMLElement>('#devStatusPill');
     if (statusEl) {
       const meta = getStatusMeta(snap, t);
-      statusEl.className = `dev-status-pill ${meta.cls}`;
+      statusEl.className = `dev-status-pill ${meta.cls}`.trim();
       const portText = snap.deviceInfo
         ? `${meta.label} · ${snap.deviceInfo.portLabel} (${snap.deviceInfo.baudRate})`
         : meta.label;

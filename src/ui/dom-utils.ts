@@ -37,7 +37,7 @@ export function showToast(msg: string, opts: ToastOptions | null = null): void {
   if (state.toastTimer !== null) clearTimeout(state.toastTimer);
   if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
     const onAction = opts.onAction;
-    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-action-btn">${escapeHtml(opts.actionLabel)}</button>`;
+    el.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" class="toast-action-btn">${escapeHtml(opts.actionLabel)}</button>`;
     el.classList.add('has-action');
     const btn = el.querySelector<HTMLButtonElement>('.toast-action-btn');
     if (btn) {

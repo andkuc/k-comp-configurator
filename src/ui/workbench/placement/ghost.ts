@@ -52,18 +52,18 @@ export function mountPlacementGhost(prepared: PreparedPlacement): void {
   if (!layer) return;
   const slotEl = prepared.slot
     ? svgEl('rect', {
-        class: 'placement-slot',
+        'data-ghost': 'slot',
         x: prepared.slot.x, y: prepared.slot.y, width: prepared.slot.w, height: prepared.slot.h, rx: 10,
         fill: 'none', stroke: GHOST_STATE_COLORS.free, 'stroke-width': 1.4, 'stroke-dasharray': '6,4', opacity: 0.75
       })
     : null;
-  const wiresG = svgEl('g', { class: 'placement-wires' });
-  const wrapper = svgEl('g', { class: 'placement-ghost', 'data-placement-kind': prepared.kind });
+  const wiresG = svgEl('g', {});
+  const wrapper = svgEl('g', { 'data-placement-kind': prepared.kind });
   const card = prepared.renderGhost(0);
   card.setAttribute('opacity', GHOST_OPACITY);
   wrapper.appendChild(card);
   const outline = svgEl('rect', {
-    class: 'placement-ghost-outline',
+    'data-ghost': 'outline',
     x: -4, y: -4, width: prepared.size.w + 8, height: prepared.size.h + 8, rx: 13,
     fill: 'none', stroke: GHOST_STATE_COLORS.free, 'stroke-width': 2, 'stroke-dasharray': '7,4'
   });
@@ -85,19 +85,19 @@ function renderPreviewWires(m: MountedGhost, placement: GhostPlacement, rotation
     if (!wire.to) {
       const ex = s.x + (s.x >= cx ? 18 : -18);
       m.wiresG.appendChild(svgEl('path', {
-        class: 'placement-wire is-missing', d: `M ${s.x.toFixed(1)} ${s.y.toFixed(1)} L ${ex.toFixed(1)} ${s.y.toFixed(1)}`,
+        'data-ghost': 'wire', d: `M ${s.x.toFixed(1)} ${s.y.toFixed(1)} L ${ex.toFixed(1)} ${s.y.toFixed(1)}`,
         fill: 'none', stroke: GHOST_STATE_COLORS.blocked, 'stroke-width': 2.2, 'stroke-dasharray': '3,2.5', 'stroke-linecap': 'round'
       }));
-      m.wiresG.appendChild(svgEl('circle', { class: 'placement-wire-end is-missing', cx: ex.toFixed(1), cy: s.y.toFixed(1), r: 2.6, fill: GHOST_STATE_COLORS.blocked }));
+      m.wiresG.appendChild(svgEl('circle', { cx: ex.toFixed(1), cy: s.y.toFixed(1), r: 2.6, fill: GHOST_STATE_COLORS.blocked }));
       continue;
     }
     const dx = wire.to.x - s.x;
     const d = `M ${s.x.toFixed(1)} ${s.y.toFixed(1)} C ${(s.x + dx * 0.45).toFixed(1)} ${s.y.toFixed(1)}, ${(wire.to.x - dx * 0.45).toFixed(1)} ${wire.to.y.toFixed(1)}, ${wire.to.x.toFixed(1)} ${wire.to.y.toFixed(1)}`;
     m.wiresG.appendChild(svgEl('path', {
-      class: 'placement-wire', d, fill: 'none', stroke: color || wire.color,
+      'data-ghost': 'wire', d, fill: 'none', stroke: color || wire.color,
       'stroke-width': 1.8, 'stroke-dasharray': '5,4', 'stroke-linecap': 'round', opacity: 0.9
     }));
-    m.wiresG.appendChild(svgEl('circle', { class: 'placement-wire-end', cx: wire.to.x.toFixed(1), cy: wire.to.y.toFixed(1), r: 2.4, fill: color || wire.color }));
+    m.wiresG.appendChild(svgEl('circle', { cx: wire.to.x.toFixed(1), cy: wire.to.y.toFixed(1), r: 2.4, fill: color || wire.color }));
   }
 }
 
@@ -129,10 +129,7 @@ export function updatePlacementGhost(placement: GhostPlacement | null, rotation:
   }
   m.wrapper.setAttribute('data-state', visual);
   m.outline.setAttribute('stroke', GHOST_STATE_COLORS[visual]);
-  if (m.slotEl) {
-    m.slotEl.setAttribute('stroke', placement.snapped ? GHOST_STATE_COLORS.slot : GHOST_STATE_COLORS.free);
-    m.slotEl.classList.toggle('is-snapped', placement.snapped);
-  }
+  m.slotEl?.setAttribute('stroke', placement.snapped ? GHOST_STATE_COLORS.slot : GHOST_STATE_COLORS.free);
   renderPreviewWires(m, placement, rotation, visual === 'blocked' ? GHOST_STATE_COLORS.blocked : null);
 }
 

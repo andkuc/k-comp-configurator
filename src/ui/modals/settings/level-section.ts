@@ -167,7 +167,7 @@ export function renderLevelSectionHtml(cur: Readonly<UserSettingsState>): string
   const baseRowHtml = overrides.length > 0
     ? `
       <div class="settings-base-row" role="status">
-        <span class="settings-base-txt">${escapeHtml(t(overrides.length === 1 ? 'settings.basedOnOne' : 'settings.basedOnMany', { preset: baseName, count: overrides.length }))}</span>
+        <span>${escapeHtml(t(overrides.length === 1 ? 'settings.basedOnOne' : 'settings.basedOnMany', { preset: baseName, count: overrides.length }))}</span>
         <button type="button" id="btnSettingsRestoreBase" class="btn btn-ghost btn-sm">↺ ${escapeHtml(t('settings.restoreBase', { preset: baseName }))}</button>
       </div>`
     : '';

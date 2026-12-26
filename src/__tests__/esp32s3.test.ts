@@ -214,7 +214,7 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     svg.appendChild(activeLayer);
     document.body.appendChild(svg);
     expect(() => buildCarrierBreadboardLayer(baseLayer)).not.toThrow();
-    expect(baseLayer.querySelectorAll('.carrier-rail-hit').length).toBe(ESP32_S3_DEVKIT_BOARD.carrier!.powerRails.length);
+    expect(baseLayer.querySelectorAll('[data-carrier-rail]').length).toBe(ESP32_S3_DEVKIT_BOARD.carrier!.powerRails.length);
     expect(() => renderCarrierActiveOverlay(res.activeStrips, res.activeRailIds)).not.toThrow();
     expect(activeLayer.querySelectorAll('line').length).toBe(res.activeRailIds.size + res.activeStrips.length);
     expect(svg.querySelectorAll('filter').length).toBe(0);

@@ -110,11 +110,11 @@ export function renderCompileSectionHtml(cur: Readonly<UserSettingsState>): stri
     : '';
 
   return `
-    <section class="settings-group settings-compiler-group">
+    <section class="settings-group">
       <h3 class="settings-group-title">${escapeHtml(t('settings.compilerHeading'))}</h3>
       <p class="settings-compiler-sub">${escapeHtml(t('settings.compilerDesc'))}</p>
       ${pendingHtml}
-      <div class="settings-group-list settings-srv-list">
+      <div class="settings-group-list">
         ${serverlessRow}
         ${serverRows}
       </div>

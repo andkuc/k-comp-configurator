@@ -145,7 +145,7 @@ function measureRowHtml(row: MeasureRow): string {
   return `
     <div class="holder-row" data-holder-row="${row.key}">
       <span class="holder-letter" aria-hidden="true">${row.id ? HOLDER_LETTERS[row.id] : ''}</span>
-      <span class="holder-name">${escapeHtml(name)}</span>
+      <span>${escapeHtml(name)}</span>
       ${numberInput(`min="${min}" max="${max}" data-holder-mm="${row.key}"`, `${row.id ? measureName(row.id) : name} (mm)`)}
       <span class="holder-src" data-holder-src="${row.key}"></span>
     </div>`;
@@ -153,7 +153,7 @@ function measureRowHtml(row: MeasureRow): string {
 
 const choiceRowHtml = (row: ChoiceRow, h: BatteryHolder, showExpert: boolean): string => `
     <label class="holder-row is-choice" data-holder-row="${row.key}">
-      <span class="holder-name">${escapeHtml(row.name())}</span>
+      <span>${escapeHtml(row.name())}</span>
       <select class="circuit-select" data-holder-choice="${row.key}">
         ${row.choices(h, showExpert).map(([value, name]) => `<option value="${value}">${escapeHtml(name)}</option>`).join('')}
       </select>
@@ -260,7 +260,8 @@ export function openHolderCard(part: CircuitPartInstance, onChange: (patch: Hold
       const source = one(`[data-holder-src="${row.key}"]`)!;
       const isMissing = !value && REQUIRED.has(row.key);
       source.textContent = value ? sourceName(value.source) : isMissing ? t('holder.srcMissing') : '';
-      source.className = `holder-src is-${value?.source ?? (isMissing ? 'missing' : 'none')}`;
+      source.classList.toggle('is-measured', value?.source === 'measured');
+      source.classList.toggle('is-missing', isMissing);
     }
     for (const row of CHOICES) {
       setHidden(one(`[data-holder-row="${row.key}"]`), !row.isShown(h));

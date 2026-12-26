@@ -131,7 +131,7 @@ function gapSvg(gap: AirGap, l: CutLayout, startUm: number, taken: Box[]): strin
   const left = right ? x + 22 : Math.max(RULER_PX + 2, x - 22 - width);
   taken.push([left - 2, y - 14, left + width + 2, y + 14], [x - 18, top - 18, x + 18, bottom + 18]);
   h += `<rect class="cut-pill" x="${left.toFixed(1)}" y="${(y - 12).toFixed(1)}" width="${width.toFixed(1)}" height="24" rx="6"/><text class="cut-pill-text" x="${(left + width / 2).toFixed(1)}" y="${(y + 4.5).toFixed(1)}">${text}</text>`;
-  return `<g class="cut-gap is-${tone}">${h}</g>`;
+  return `<g class="is-${tone}">${h}</g>`;
 }
 
 /** Cut parts in strong letters, grey ones of the Shield in pale letters, as far as there is room. */

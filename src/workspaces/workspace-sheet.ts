@@ -19,7 +19,7 @@ export function renderWorkspaceButton(visible: WorkspaceDescriptor[], active: Wo
   btn.classList.toggle('hidden', visible.length <= 1);
   btn.setAttribute('aria-label', `${t('mobile.workspaces')}: ${t(active.labelKey)}`);
   btn.innerHTML = `
-    <span class="mobile-ws-ico" aria-hidden="true">${active.icon}</span>
+    <span aria-hidden="true">${active.icon}</span>
     <span class="mobile-ws-lbl">${escapeHtml(t(active.labelKey))}</span>
     <span class="mobile-ws-caret" aria-hidden="true">▾</span>`;
 }

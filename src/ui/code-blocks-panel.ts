@@ -163,7 +163,7 @@ export function renderCodeBlocksUI(): void {
                data-cb-chip="${blk.blockId}"
                title="${escapeHtml(warnText || `${t(`cb.${spec.id}.desc`)}${ram ? ` (+${ram} B SRAM)` : ''}`)}">
             <span class="cb-chip-ico">${spec.icon}</span>
-            <span class="cb-chip-lbl">${escapeHtml(t(`cb.${spec.id}.short`))}${sum ? ` <span class="cb-chip-meta">${escapeHtml(sum)}</span>` : ''}</span>
+            <span>${escapeHtml(t(`cb.${spec.id}.short`))}${sum ? ` <span class="cb-chip-meta">${escapeHtml(sum)}</span>` : ''}</span>
             ${warnText ? `<span class="cb-chip-warn" aria-label="Warning">!</span>` : ''}
             <button type="button" class="cb-chip-btn cb-chip-info" data-cb-info="${spec.id}" title="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}" aria-label="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}">i</button>
             ${cfgBtn}

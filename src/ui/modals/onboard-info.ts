@@ -69,7 +69,7 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, boardName: string)
     return `
       <div class="info-pin-row">
         <div class="info-pin-left">
-          <span class="info-pin-dot" style="background:${escapeHtml(ob.accent || '#38bdf8')}"></span>
+          <span class="pin-dot" style="background:${escapeHtml(ob.accent || '#38bdf8')}"></span>
           <span class="info-pin-name">${escapeHtml(roleLabel)}${dipNote ? ` <span class="info-pin-sub">(${escapeHtml(dipNote)})</span>` : ''}</span>
         </div>
         <div class="info-pin-chips">

@@ -107,7 +107,7 @@ describe('#96 Shield below the desktop width', () => {
       ['[data-shield-sheet="options"]', 'options'], ['[data-shield-sheet="grid"]', 'grid'], ['[data-shield-sheet="view"]', 'view'], ['[data-toggle-bom]', 'parts']
     ]) {
       click(btn);
-      expect(q(`.sheet .shield-sheet-${sheet}`), sheet).not.toBeNull();
+      expect(q(`.sheet .shield-sheet[data-shield-sheet-content="${sheet}"]`), sheet).not.toBeNull();
       expect(q('[data-shield-popover-slot]')!.innerHTML, sheet).toBe('');
       closeSheet();
       expect(q('.sheet'), sheet).toBeNull();

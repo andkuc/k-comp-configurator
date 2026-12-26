@@ -255,7 +255,7 @@ export function renderCatalogList(): void {
       </div>`;
   }).join('');
   const onboardOnlyBanner = !supportsExternal
-    ? `<div class="cat-empty-hint">${escapeHtml(t('catalog.onboardOnlyHint'))}</div>`
+    ? `<div class="empty-state" data-onboard-only>${escapeHtml(t('catalog.onboardOnlyHint'))}</div>`
     : '';
   container.innerHTML = onboardOnlyBanner + onboardHtml + externalHtml;
 

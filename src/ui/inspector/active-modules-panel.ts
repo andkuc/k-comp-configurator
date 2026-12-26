@@ -135,7 +135,7 @@ function renderExternalCardHtml(
   // Compact connection badges directly under [i] [✕]: always show I2C address + connector, UART badge, or single pin
   const connBadges: string[] = [];
   if (addr) connBadges.push(`<span class="badge badge-i2c">${escapeHtml(addr)}</span>`);
-  if (inst.i2cHeader) connBadges.push(`<span class="badge badge-conn">${escapeHtml(inst.i2cHeader)}</span>`);
+  if (inst.i2cHeader) connBadges.push(`<span class="badge" data-i2c-header>${escapeHtml(inst.i2cHeader)}</span>`);
   if (uartBadgeHtml) connBadges.push(uartBadgeHtml);
   if (showProto) {
     connBadges.push(`<span class="badge badge-proto" title="${escapeHtml(tComp(def, 'protoNote') || t('catalog.protoFallback'))}">PROTO</span>`);

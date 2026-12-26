@@ -62,7 +62,6 @@ function onSegmentDragMove(ev: PointerEvent): void {
     capturePointerSafe(ds.pointerId);
     const svg = $('#masterSvg') as SVGSVGElement | null;
     if (svg) {
-      svg.classList.add('wire-seg-dragging');
       svg.classList.add(ds.axis === 'h' ? 'wire-seg-dragging-h' : 'wire-seg-dragging-v');
     }
   }
@@ -87,7 +86,7 @@ function onSegmentDragEnd(): void {
 
   const svg = $('#masterSvg') as SVGSVGElement | null;
   if (svg) {
-    svg.classList.remove('wire-seg-dragging', 'wire-seg-dragging-h', 'wire-seg-dragging-v');
+    svg.classList.remove('wire-seg-dragging-h', 'wire-seg-dragging-v');
   }
   if (!ds.moved) return;
 
@@ -118,7 +117,7 @@ function cancelSegmentDrag(): void {
   state.dragWireSeg = null;
   releasePointerSafe(ds.pointerId);
   const svg = $('#masterSvg') as SVGSVGElement | null;
-  if (svg) svg.classList.remove('wire-seg-dragging', 'wire-seg-dragging-h', 'wire-seg-dragging-v');
+  if (svg) svg.classList.remove('wire-seg-dragging-h', 'wire-seg-dragging-v');
   if (ds.moved) appBus.emit('workspace:recompute');
 }
 

@@ -65,7 +65,6 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
         stroke: '#ffffff',
         'stroke-opacity': '0.24',
         'stroke-width': '0.55',
-        class: 'bb-col-strip',
         'data-bb-col': colName,
         'pointer-events': 'none'
       }));
@@ -91,7 +90,6 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
         width: '8.6',
         height: (yMax - yMin + 8).toFixed(1),
         fill: 'transparent',
-        class: 'bb-col-hit',
         'data-bb-col': colName
       });
       bindCanvasInfo(hit, () => {

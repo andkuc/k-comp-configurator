@@ -182,11 +182,13 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       expect(state.dragWireSeg).not.toBeNull();
       pointer('pointermove', window, 1, { x: a.x + 20, y: a.y + 20 });
       expect(state.dragWireSeg!.moved).toBe(true);
+      const cursors = (): string[] => ['wire-seg-dragging-h', 'wire-seg-dragging-v'].filter((name) => svg.classList.contains(name));
+      expect(cursors()).toHaveLength(1);
 
       pointer('pointerdown', svg, 2, { x: a.x + 150, y: a.y });
       expect(state.dragWireSeg).toBeNull();
       expect(state.pinch).not.toBeNull();
-      expect(svg.classList.contains('wire-seg-dragging')).toBe(false);
+      expect(cursors()).toEqual([]);
       pointer('pointerup', window, 2, { x: a.x + 150, y: a.y });
       pointer('pointerup', window, 1, { x: a.x + 20, y: a.y + 20 });
       expect(wireSnapshot()).toBe(before);

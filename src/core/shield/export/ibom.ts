@@ -50,7 +50,7 @@ export function generateShieldIBomHtml(
   const tracesSvg = doc.traces
     .map(
       (t) =>
-        `<line class="ib-tr ib-layer-${t.layer === 'F.Cu' ? 'top' : 'bot'}" x1="${(t.x1Um / 1000).toFixed(2)}" y1="${(t.y1Um / 1000).toFixed(2)}" x2="${(t.x2Um / 1000).toFixed(2)}" y2="${(t.y2Um / 1000).toFixed(2)}" stroke="${t.layer === 'F.Cu' ? '#ef4444' : '#3b82f6'}" stroke-width="${Math.max(0.18, t.widthUm / 1000).toFixed(2)}" stroke-linecap="round" opacity="0.72"/>`
+        `<line x1="${(t.x1Um / 1000).toFixed(2)}" y1="${(t.y1Um / 1000).toFixed(2)}" x2="${(t.x2Um / 1000).toFixed(2)}" y2="${(t.y2Um / 1000).toFixed(2)}" stroke="${t.layer === 'F.Cu' ? '#ef4444' : '#3b82f6'}" stroke-width="${Math.max(0.18, t.widthUm / 1000).toFixed(2)}" stroke-linecap="round" opacity="0.72"/>`
     )
     .join('');
 

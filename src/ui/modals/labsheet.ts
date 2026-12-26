@@ -362,7 +362,7 @@ export function openPrintStopSheet() {
         <h4 class="print-sec-title">${escapeHtml(t('print.secBoardCfg'))}</h4>
         <div class="print-cfg-grid">
           ${cfgCards.map((c) => `
-            <div class="print-cfg-cell ${c.active ? 'on' : 'off'}">
+            <div class="print-cfg-cell${c.active ? ' on' : ''}">
               <strong>${escapeHtml(c.title)}: ${escapeHtml(c.val)}</strong>
               <small>${escapeHtml(c.sub)}</small>
             </div>`).join('')}

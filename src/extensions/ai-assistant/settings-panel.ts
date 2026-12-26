@@ -50,7 +50,7 @@ export function renderAiSettingsPanel(slotContainer: HTMLElement): void {
       <div class="settings-srv-pending" role="alert">
         <div class="settings-srv-pending-txt">
           <strong>${escapeHtml(t('ai.urlPendingTitle'))}</strong>
-          <code class="ai-srv-link">${escapeHtml(pending.baseUrl)}${pending.model ? ` · ${escapeHtml(pending.model)}` : ''}</code>
+          <code>${escapeHtml(pending.baseUrl)}${pending.model ? ` · ${escapeHtml(pending.model)}` : ''}</code>
         </div>
         <div class="settings-srv-pending-actions">
           <button type="button" id="btnAiConfirmUrl" class="btn btn-primary btn-sm">${escapeHtml(t('ai.urlAccept'))}</button>

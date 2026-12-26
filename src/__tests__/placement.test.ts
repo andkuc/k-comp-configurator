@@ -143,13 +143,13 @@ describe('#70 placement session (modules)', () => {
     expect(state.nextInst).toBe(1);
     expect(historyPushes()).toBe(0);
 
-    expect(layer().querySelector('.placement-ghost .comp-card-svg')).not.toBeNull();
-    expect(layer().querySelector('.placement-ghost .comp-quick-btn, .placement-ghost .comp-rotate-handle')).toBeNull();
-    expect(layer().querySelector('.placement-slot')).not.toBeNull();
+    expect(layer().querySelector('[data-placement-kind] .comp-card-svg')).not.toBeNull();
+    expect(layer().querySelector('[data-placement-kind] .comp-quick-btn, [data-placement-kind] .comp-rotate-handle')).toBeNull();
+    expect(layer().querySelector('[data-ghost="slot"]')).not.toBeNull();
     const planned = planModulePlacement('bmp280');
     const wired = planned.draft ? Object.values(planned.draft.pinMap).filter(Boolean).length : 0;
-    expect(layer().querySelectorAll('.placement-wire').length).toBe(wired);
-    expect(layer().querySelector('.placement-ghost')?.getAttribute('data-state')).toBe('slot');
+    expect(layer().querySelectorAll('[data-ghost="wire"]').length).toBe(wired);
+    expect(layer().querySelector('[data-placement-kind]')?.getAttribute('data-state')).toBe('slot');
 
     expect(hint().classList.contains('hidden')).toBe(false);
     expect(hint().textContent).toContain(getDisplayLabel(getCompDef('bmp280')));
@@ -216,7 +216,7 @@ describe('#70 placement session (modules)', () => {
     expect(placeGhost(boardCentre())).toBe('blocked');
     expect(isPlacementActive()).toBe(true);
     expect(state.active).toEqual([]);
-    expect(layer().querySelector('.placement-ghost')?.getAttribute('data-state')).toBe('blocked');
+    expect(layer().querySelector('[data-placement-kind]')?.getAttribute('data-state')).toBe('blocked');
     expect(hint().dataset.tone).toBe('blocked');
     expect(historyPushes()).toBe(0);
   });

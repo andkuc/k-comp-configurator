@@ -176,7 +176,7 @@ export function buildCarrierBreadboardLayer(container: SVGGElement): void {
     }
 
     const hit = createSvgEl('rect', {
-      class: 'kcomp-pin-hit carrier-rail-hit',
+      class: 'kcomp-pin-hit',
       'data-carrier-rail': rail.id,
       x: (rail.x - 6).toFixed(1),
       y: (yMin - 6).toFixed(1),
@@ -238,7 +238,7 @@ export function buildCarrierBreadboardLayer(container: SVGGElement): void {
     const rowMinX = Math.min(...holeXs) - 4;
     const rowMaxX = Math.max(...holeXs) + 4;
     const rowHit = createSvgEl('rect', {
-      class: 'kcomp-pin-hit carrier-row-hit',
+      class: 'kcomp-pin-hit',
       'data-pin': bpId,
       x: rowMinX.toFixed(1),
       y: (meta.y - 6.5).toFixed(1),

@@ -12,6 +12,7 @@ import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
 import { renderActiveComponentsInspector, renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals';
 import { mountBoardSvg, setHwHover } from '../ui/workbench';
+import { cascade, declarations, selectors } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 
 describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
@@ -100,6 +101,19 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     expect(k2Vb[0] + k2Vb[2]).toBeGreaterThan(oledZone!.x + oledZone!.w);
     expect(k2Crop?.querySelectorAll('.ob-hl.active').length).toBe(1);
 
+    // Every pin has its colored dot, as in the info of a module, and the dot stays beside a name of two lines (#158)
+    openComponentInfo('onboard_wireless');
+    const names = [...document.querySelectorAll<HTMLElement>('#infoModalBody .info-pin-left')];
+    expect(names.map((n) => n.textContent!.trim())).toEqual(['RX (Wireless Slot) (S1-7)', 'TX (Wireless Slot) (S1-8)']);
+    const rules = cascade().filter((r) => /\.(?:pin-dot|info-pin-left)\b/.test(r.selector) && r.media.length === 0);
+    const styleOf = (e: Element): Record<string, string> => Object.assign({}, ...rules.filter((r) => selectors(r).some((s) => e.matches(s))).map(declarations));
+    for (const name of names) {
+      const dot = name.firstElementChild as HTMLElement;
+      expect(dot.style.background).not.toBe('');
+      expect(styleOf(dot)).toMatchObject({ width: '8px', height: '8px', 'flex-shrink': '0' });
+      expect(styleOf(name)).toMatchObject({ display: 'flex', 'flex-wrap': 'nowrap' });
+    }
+
     // 2. ESP32-S3: searching "Wi-Fi" in All tab surfaces onboard_wifi and opens its info modal with cropped board SVG
     resetArchEnv('esp32-s3-devkit');
     mountDom();
@@ -142,7 +156,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     expect(modList.querySelectorAll('.comp-card .comp-card-icon img.comp-card-svg-icon').length).toBe(2);
     const bmiCard = Array.from(extCards).find((c) => c.textContent?.includes('GY-BMI160'))!;
     expect(bmiCard.querySelector('.comp-card-conn-badges .badge-i2c')?.textContent).toBe('0x69');
-    expect(bmiCard.querySelector('.comp-card-conn-badges .badge-conn')?.textContent).toMatch(/^H[1-3]$/);
+    expect(bmiCard.querySelector('.comp-card-conn-badges .badge[data-i2c-header]')?.textContent).toMatch(/^H[1-3]$/);
     const servoCard = Array.from(extCards).find((c) => c.textContent?.includes('SG90'))!;
     expect(servoCard.querySelector('.comp-card-conn-badges .comp-pin-pill')?.textContent).toMatch(/PWM → ~?D\d+/);
 

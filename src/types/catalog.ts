@@ -217,10 +217,11 @@ export interface LocalizedText {
   [lang: string]: string | undefined;
 }
 
+export type ApiPhase = 'setup' | 'config' | 'input' | 'output' | 'service';
 export interface LibraryApiFunction {
   sig: string;
   call: string;
-  phase?: string;
+  phase?: ApiPhase;
   desc: LocalizedText;
 }
 

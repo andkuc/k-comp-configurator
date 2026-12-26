@@ -112,7 +112,7 @@ export function planOverlaySvg({ model, layout: l, ribbon, atUm, startUm, gap }:
   const v = l.atToPx(atUm).toFixed(1);
   if (gap) {
     const x = l.sToPx(gap.sUm + startUm).toFixed(1);
-    h += `<g class="cut-gap is-${gapTone(gap.gapUm)}"><path class="cut-lead-line" d="M${x} 0V${v}"/><circle class="cut-gap-line" cx="${x}" cy="${v}" r="9"/></g>`;
+    h += `<g class="is-${gapTone(gap.gapUm)}"><path class="cut-lead-line" d="M${x} 0V${v}"/><circle class="cut-gap-line" cx="${x}" cy="${v}" r="9"/></g>`;
   }
   // The arrow shows the direction of view, as in a technical drawing: away from the reader of the plan
   h += `<path class="cut-line-a" d="M0 ${v}H${(l.widthPx - GRIP_PX / 2).toFixed(1)}"/><path class="cut-arrow" d="M4 ${v}h20M14 ${v}v-18m-5 7l5 -8l5 8"/><text class="cut-letter" x="28" y="${(+v - 6).toFixed(1)}">A</text>`;

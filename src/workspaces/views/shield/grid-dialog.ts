@@ -92,7 +92,7 @@ export function renderShieldGridDialogHtml(
     : '';
 
   return `
-    <div class="shield-popover shield-grid-popover" role="dialog" aria-label="${escapeHtml(t('shield.gridDialogTitle'))}" data-shield-grid-dialog>
+    <div class="shield-popover" role="dialog" aria-label="${escapeHtml(t('shield.gridDialogTitle'))}" data-shield-grid-dialog>
       <div class="shield-pop-head">
         <strong>⊞ ${escapeHtml(t('shield.gridDialogTitle'))} <kbd>G</kbd></strong>
         <button type="button" class="btn btn-xs" data-close-popover aria-label="Close">✕</button>

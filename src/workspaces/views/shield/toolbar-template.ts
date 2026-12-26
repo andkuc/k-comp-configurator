@@ -176,9 +176,9 @@ export function renderShieldStatusBarHtml(
           ⧉ ${escapeHtml(t('shield.layersButtonLabel'))}${layerBadge}
         </button>
         ${cliToggleHtml}
-        <span class="shield-status-stats" data-shield-hud-stats>—</span>
+        <span data-shield-hud-stats>—</span>
       </div>
       <span class="shield-status-hint" data-shield-shortcut-hint>${escapeHtml(t(SHORTCUT_HINTS[store.viewMode]))}</span>
-      <span class="shield-status-cursor" data-shield-cursor>—</span>
+      <span data-shield-cursor>—</span>
     </div>`;
 }

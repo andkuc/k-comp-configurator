@@ -33,6 +33,7 @@ import { appBus, projectStore } from '../store';
 import { renderCatalogList, renderCategoryTabs } from '../ui/inspector/catalog-panel';
 import { openOnboardInfo } from '../ui/modals/onboard-info';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
+import { element, valueAt } from './helpers/css-cascade';
 
 describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Test)', () => {
   beforeEach(() => {
@@ -144,7 +145,12 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     expect(document.querySelectorAll('#categoryTabs .cat-btn')).toHaveLength(1);
     expect(document.querySelectorAll('#catalogList [data-add]')).toHaveLength(0);
     expect(document.querySelectorAll('#catalogList [data-ob-card]')).toHaveLength(4);
-    expect(document.querySelector('#catalogList .cat-empty-hint')?.textContent).toContain('onboard');
+    const hint = document.querySelector('#catalogList [data-onboard-only]');
+    expect(hint?.textContent).toContain('onboard');
+    // The dashed box of "No external modules placed yet"; on phones and tablets it is as wide as all columns of the cards (#169)
+    expect(hint?.className).toBe('empty-state');
+    const box = element(`div.catalog-list div.${hint?.className}`);
+    for (const [width, catalog] of [[390, 370], [768, 300], [1023, 575]]) expect(valueAt(box, 'grid-column', width, { containers: { catalog } }), `${width}px`).toBe('1 / -1');
 
     // Onboard Info Modal renders cleanly from board.json + tinyarcbuddy-avr-v1 pack
     expect(openOnboardInfo('onboard_oled')).toBe(true);

@@ -17,14 +17,14 @@ import { getActiveBoard, getActiveOnboardVariant } from '../boards';
 import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
 import { appBus } from '../store/bus';
-import type { BoardOnboardPeripheral, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
+import type { ApiPhase, BoardOnboardPeripheral, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
 
 interface ApiBrowserEntry {
   key: string; group: 'onboard' | 'external'; title: string; sub: string; header: string; verified: boolean;
-  macros: string[]; fields: string[]; functions: Array<{ sig: string; call: string; phase?: string; desc?: Record<string, string | undefined> }>;
+  macros: string[]; fields: string[]; functions: Array<{ sig: string; call: string; phase?: ApiPhase; desc?: Record<string, string | undefined> }>;
   loopContract: DriverLoopContract | null; pdfLink: { url: string; filename: string } | null;
 }
-function mapDriverPhaseToUiPhase(phase: string): string {
+function mapDriverPhaseToUiPhase(phase: string): ApiPhase {
   if (phase === 'init' || phase === 'callback') return 'setup';
   if (phase === 'update') return 'service';
   if (phase === 'read') return 'input';

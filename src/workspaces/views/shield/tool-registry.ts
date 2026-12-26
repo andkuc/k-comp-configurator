@@ -267,7 +267,7 @@ export function renderShieldToolRailHtml(params: {
       const cls = [
         'shield-rail-btn',
         isActive ? 'active' : '',
-        emphasized ? 'is-phase-match' : 'is-phase-dim',
+        emphasized ? '' : 'is-phase-dim',
         !def.available ? 'is-upcoming' : ''
       ]
         .filter(Boolean)
@@ -282,7 +282,7 @@ export function renderShieldToolRailHtml(params: {
   const bomIcon = `<svg ${ICO_ATTRS}><rect x="3" y="3.5" width="12" height="11" rx="1.5"/><path d="M6.5 7h5M6.5 10.5h5"/></svg>`;
   return `
     <nav class="shield-tool-rail" aria-label="${escapeHtml(t('shield.toolsLabel'))}">
-      <button type="button" class="shield-rail-btn shield-rail-bom-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${bomOpen}" aria-label="${escapeHtml(t('shield.toggleBomPanel'))}: ${bomCount}" title="${escapeHtml(t('shield.toggleBomPanel'))}">
+      <button type="button" class="shield-rail-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${bomOpen}" aria-label="${escapeHtml(t('shield.toggleBomPanel'))}: ${bomCount}" title="${escapeHtml(t('shield.toggleBomPanel'))}">
         ${bomIcon}
         <span class="shield-rail-count">${bomCount}</span>
       </button>

@@ -137,7 +137,7 @@ export function createShieldTouchUi(host: ShieldTouchUiHost): ShieldTouchUi {
     syncOverlay: bar.sync,
     focusMetaInput() {
       if (mobile.active) mobile.openSheet('options');
-      const root = mobile.active ? document.querySelector('.shield-sheet-options') : chrome.getHost();
+      const root = mobile.active ? document.querySelector('[data-shield-sheet-content="options"]') : chrome.getHost();
       const input = root?.querySelector<HTMLInputElement>('[data-opt-meta-input]');
       input?.focus();
       input?.select();

@@ -650,6 +650,9 @@ html[data-theme="light"] .settings-scale-range {
   flex-direction: column;
   gap: 2px;
 }
+.settings-srv-pending code {
+  overflow-wrap: anywhere; /* a long address breaks and does not widen the dialog */
+}
 .settings-srv-pending-actions {
   display: flex;
   gap: 6px;

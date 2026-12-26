@@ -251,8 +251,10 @@ describe('#95 taps', () => {
     pickAction('Rotate');
     expect(part(partA).rotation).toBe(90);
     const wire = (): Element => q(`${boardWire()} .wire-hit-path`);
+    const selected = (): boolean => !!document.querySelector(`${boardWire()} [data-del-circuit-wire]`);
+    expect(selected()).toBe(false);
     tap(wire());
-    expect(q(boardWire()).classList.contains('is-selected')).toBe(true);
+    expect(selected()).toBe(true);
     expect(info()).toContain('R1:Pin 1');
     tap(wire());
     expect(sheetItems()).toEqual(['Delete wire']);

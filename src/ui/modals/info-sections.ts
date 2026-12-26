@@ -62,7 +62,7 @@ function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): string {
   const chainHtml = flow.steps.map((step, idx) => {
     const isLast = idx === flow.steps.length - 1;
     const isMcu = /^(?:k-comp|mcu|esp32)/i.test(step.trim()) || /k-comp/i.test(step);
-    const cls = `info-flow-node${isMcu ? ' is-kcomp' : ''}${idx === 0 ? ' is-start' : ''}${isLast ? ' is-end' : ''}`;
+    const cls = `info-flow-node${isMcu ? ' is-kcomp' : ''}`;
     return `<span class="${cls}">${escapeHtml(step)}</span>${isLast ? '' : `<span class="info-flow-arrow" aria-hidden="true">${arrow}</span>`}`;
   }).join('');
 
@@ -139,9 +139,9 @@ function severityLabel(severity: MergedInfoPitfall['severity']): string {
 function renderPitfallsDetailsHtml(pitfalls: MergedInfoPitfall[]): string {
   if (!pitfalls.length) return '';
   const itemsHtml = pitfalls.map((pf) => `
-    <li class="info-pitfall-item is-${pf.severity}">
+    <li class="info-pitfall-item">
       <span class="info-pitfall-sev is-${pf.severity}">${escapeHtml(severityLabel(pf.severity))}</span>
-      <span class="info-pitfall-text">${escapeHtml(pf.text)}</span>
+      <span>${escapeHtml(pf.text)}</span>
     </li>`).join('');
 
   return `
@@ -198,7 +198,7 @@ function renderUnifiedLibrarySectionHtml(
       </summary>
       <div class="info-doc-fragment info-example-body">
         ${exampleNoteHtml}
-        <pre><code class="language-cpp">${highlightCppCode(examplePlainCode)}</code></pre>
+        <pre><code>${highlightCppCode(examplePlainCode)}</code></pre>
       </div>
     </details>` : '';
 
