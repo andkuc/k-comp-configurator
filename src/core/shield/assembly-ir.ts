@@ -250,7 +250,7 @@ export function buildMechanicalAssemblyIR(
   }
 
   // Live 3D AABB collision checks:
-  // 1) Shield parts vs Base-board solid bodies, on a carrier also vs the underside of the base board
+  // 1) Shield parts vs Base-board solid bodies, on a carrier also vs the underside of the base board and its sockets
   // 2) Shield parts vs Shield parts
   // 3) Shield PCB slab (outline minus cutouts) vs Base-board tall components (when a preset overlaps a tall component!)
   const collisions: AssemblyCollisionIssue[] = [];
@@ -278,9 +278,9 @@ export function buildMechanicalAssemblyIR(
 
   // On a carrier the parts stand below the base board. What reaches through its PCB has this one finding, not another one
   // for every body on top of it
-  const tooTall = isTopShield ? [] : findCarrierIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, boardName: board.shortName });
-  const throughBase = new Set(tooTall.filter((c) => c.severity === 'error').map((c) => c.bodyAId));
-  collisions.push(...tooTall);
+  const onCarrier = isTopShield ? [] : findCarrierIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, boardName: board.shortName });
+  const throughBase = new Set(onCarrier.filter((c) => c.severity === 'error' && c.gapUm !== undefined).map((c) => c.bodyAId));
+  collisions.push(...onCarrier);
 
   for (const sb of shieldBodies.filter((b) => !throughBase.has(b.id))) {
     for (const bb of baseBodies) {

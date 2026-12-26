@@ -16,6 +16,8 @@ const CIRCLE_CORNERS = 48;
 const INSIDE_UM = 2;
 /** Overlaps smaller than this are rounding noise (µm²). */
 const MIN_AREA_UM2 = 1;
+/** Solids that share less than this in one direction only touch, as for the bounding boxes of the other bodies. */
+const TOUCH_OVERLAP_UM = 100;
 
 /** Outline seen from above, without holes. Every solid of a part is convex, and so is a board. */
 function outlineOf(o: ShieldSolid): Ring {
@@ -25,6 +27,18 @@ function outlineOf(o: ShieldSolid): Ring {
       const a = (2 * Math.PI * i) / CIRCLE_CORNERS;
       return { xUm: o.xUm + o.radiusUm * Math.cos(a), yUm: o.yUm + o.radiusUm * Math.sin(a) };
     });
+  }
+  if (o.shape === 'bar') {
+    // A lead that goes over to its body at an angle, with square ends
+    const [dx, dy] = [o.to.xUm - o.from.xUm, o.to.yUm - o.from.yUm];
+    const k = o.radiusUm / (Math.hypot(dx, dy) || 1);
+    const [ex, ey] = [dx * k, dy * k];
+    return [
+      { xUm: o.from.xUm - ex - ey, yUm: o.from.yUm - ey + ex },
+      { xUm: o.from.xUm - ex + ey, yUm: o.from.yUm - ey - ex },
+      { xUm: o.to.xUm + ex + ey, yUm: o.to.yUm + ey - ex },
+      { xUm: o.to.xUm + ex - ey, yUm: o.to.yUm + ey + ex }
+    ];
   }
   const b = solidBoundsUm(o);
   return [
@@ -74,6 +88,17 @@ function centroidOf(ring: Ring): PointUm {
     y += part * (a.yUm + b.yUm + origin.yUm);
   }
   return { xUm: x / (3 * area), yUm: y / (3 * area) };
+}
+
+/** Where two solids are in each other, seen from above: the middle of what they share. Null when they only touch. */
+export function sharedPlace(a: ShieldSolid, b: ShieldSolid): PointUm | null {
+  if (Math.min(a.z1Um, b.z1Um) - Math.max(a.z0Um, b.z0Um) <= TOUCH_OVERLAP_UM) return null;
+  const common = plansOverlap(solidBoundsUm(a), solidBoundsUm(b)) ? commonOutline(outlineOf(a), outlineOf(b)) : [];
+  if (common.length === 0) return null;
+  const sizeOf = (values: number[]): number => Math.max(...values) - Math.min(...values);
+  if (Math.min(sizeOf(common.map((p) => p.xUm)), sizeOf(common.map((p) => p.yUm))) <= TOUCH_OVERLAP_UM) return null;
+  const middle = centroidOf(common);
+  return { xUm: Math.round(middle.xUm), yUm: Math.round(middle.yUm) };
 }
 
 function nearestOn(ring: Ring, to: PointUm): PointUm {
