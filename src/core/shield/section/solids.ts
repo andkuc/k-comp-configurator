@@ -267,6 +267,15 @@ function addMatingHeaders(b: Build, base: AssemblyBoardLayer, shield: AssemblyBo
   }
 }
 
+/**
+ * True for a module without a pin table: its body in the assembly is only the envelope from the Shield up, with the height of
+ * the module data. The section draws its PCB on a standard header instead.
+ */
+export function isEnvelopeOnly(part: PlacedShieldPart): boolean {
+  if (part.role !== 'module-bridge' || part.moduleBridgeMode === 'cable-breakout') return false;
+  return !getFootprintDef(part.footprintId)?.moduleGeometry?.pins?.length;
+}
+
 /** Bodies, header and joints of a breakout module, on the same measures as the 3D view. */
 function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | undefined, pads: ReadonlyArray<ResolvedPad>): void {
   const face = b.faces[part.side];
@@ -284,9 +293,7 @@ function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | u
   body?.primitives.forEach((p, i) => {
     const { minZ, maxZ } = primitiveAabbUm(p);
     const isPcb = i === 0 && mode !== 'cable-breakout';
-    // Without a pin table the body is only the envelope from the Shield up. The board then sits on a standard header
-    const isEnvelope = isPcb && !phys?.pins?.length;
-    const extent = isEnvelope ? extentAt(face, pcbUm, pcbUm + mmToUm(thickMm)) : { z0Um: minZ, z1Um: maxZ };
+    const extent = isPcb && isEnvelopeOnly(part) ? extentAt(face, pcbUm, pcbUm + mmToUm(thickMm)) : { z0Um: minZ, z1Um: maxZ };
     const holes = isPcb && !upright ? (phys?.mountingHoles ?? []) : [];
     const drilled = holes.map((h) => ({ ...place.toWorld(mmToUm(h.xMm), mmToUm(h.yMm)), radiusUm: mmToUm(h.drillMm) / 2 }));
     b.add(

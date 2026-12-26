@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Room on a Carrier: Parts Against the Board That Stands on Its Sockets, and Against These Sockets (100% DOM-Free)
 import type { AssemblyCollisionIssue, IntUm, MechanicalAssemblyIR, PlacedShieldPart, ShieldDocument } from '../../types';
-import { getFootprintDef } from './footprints';
-import { moduleSocketHeightMm } from './module-footprint';
-import { mmToUm } from './model';
+import { mountedSocketUm } from './module-footprint';
 import { TOUCH_UM, type TightSpot } from './section/air-gap';
 import { findPartHeadroom, hangingSolids, solidsByPart } from './section/headroom';
 import { solidBoundsUm, unionBoundsUm } from './section/section';
@@ -18,12 +16,6 @@ const EDGE_UM = 1_000;
 /** What may reach up to the board: its own sockets, and what holds the two together. */
 function belongsBetween(part: PlacedShieldPart): boolean {
   return part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || Boolean(part.standoff);
-}
-
-/** Height that a module loses when it is soldered in without its socket; 0 when it has none. */
-function socketUm(part: PlacedShieldPart): IntUm {
-  if (part.role !== 'module-bridge' || part.moduleBridgeMode !== 'socket-on-shield') return 0;
-  return mmToUm(moduleSocketHeightMm(getFootprintDef(part.footprintId)?.moduleGeometry, false));
 }
 
 /** True when the module fits here without its socket: below the board, and not on top of the sockets that carry the board. */
@@ -90,7 +82,7 @@ function describe(part: PlacedShieldPart, gapUm: number, boardName: string, ways
  * socket strip is an error, less than 0.5 mm of air below the board a warning. One finding for each part, at its worst
  * place; for one that goes through the board the sockets do not matter any more. It measures the solids that the section
  * view draws, so both name the same gap. On a plug-in Shield, which lies above its base board,
- * `findUndersideIssues` and `findHeaderIssues` do this.
+ * `findBottomPartIssues` does this.
  */
 export function findCarrierIssues(input: {
   readonly doc: ShieldDocument;
@@ -106,7 +98,7 @@ export function findCarrierIssues(input: {
   const solids = solidsByPart(scene);
 
   const roomIssue = (part: PlacedShieldPart, own: ReadonlyArray<ShieldSolid>, spot: TightSpot): AssemblyCollisionIssue => {
-    const lowerUm = socketUm(part);
+    const lowerUm = mountedSocketUm(part);
     const ways = { beside: fitsBeside(own, scene, base), solder: lowerUm > 0 && fitsWithoutSocket(own, scene, hanging, lowerUm) };
     return {
       severity: spot.gapUm < 0 ? 'error' : 'warning',

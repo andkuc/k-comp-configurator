@@ -3,21 +3,19 @@
 // #172: Parts on the Bottom Side of a Plug-In Shield That Go Through Its Own Pin Headers: the Finding, Its Place & Advice That Works
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../catalog';
-import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import {
   collidingBodyIds,
   createShieldFromBoard,
   getFootprintDef,
-  getPartCourtyardBoundsUm,
   listPlaceableFootprints,
   registerDynamicFootprint,
   runShieldPreflightCheck,
   solidBoundsUm,
   type ShieldSolid
 } from '../core/shield';
-import type { AssemblyCollisionIssue, Body3dPrimitive, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode, ShieldOutlineRectUm } from '../types';
+import type { AssemblyCollisionIssue, Body3dPrimitive, PlacedShieldPart, PointUm, ShieldDocument, ShieldOutlineRectUm } from '../types';
 import { depthInside, makeRandom } from './helpers/section-oracle';
-import { ESP32, KCOMP, padOf, stackOf, withPart, type TestStack } from './helpers/section-scenes';
+import { ESP32, KCOMP, moduleBelow, padOf, stackOf, withPart, type TestStack } from './helpers/section-scenes';
 
 const COMPACT = 'compact-header';
 const PRESETS = [COMPACT, 'full-cutout'];
@@ -40,21 +38,6 @@ function block(at: PointUm, widthUm: number, depthUm: number, heightUm: number):
   const body3d: Body3dPrimitive[] = [{ shape: 'box', xUm: -widthUm / 2, yUm: -depthUm / 2, zUm: 0, widthUm, depthUm, heightUm }];
   registerDynamicFootprint({ ...getFootprintDef('Relay_SPDT_SRD05V')!, id: 'Test_Block172', pads: [], body3d });
   return below('Test_Block172', at, { valueLabel: 'Block' });
-}
-
-/** One module on the bottom side in this mount mode, with the middle of its courtyard at this place. */
-function withModule(id: string, mode: ShieldModuleMountMode, at: PointUm): ShieldDocument {
-  const activeModules = [{ instanceId: 'm0', compId: id, i2cHeader: null, pinMap: {}, customPos: null, rotation: 0 }];
-  const sync = (existingShield: ShieldDocument): ShieldDocument => syncHardwareAndCircuitToShield({ board: KCOMP, catalog: CATALOG, activeModules, circuit: null, existingShield }).doc;
-  const change = (doc: ShieldDocument, patch: (p: PlacedShieldPart) => Partial<PlacedShieldPart>): ShieldDocument => ({
-    ...doc,
-    parts: doc.parts.map((p) => (p.role === 'module-bridge' ? { ...p, ...patch(p) } : p))
-  });
-  const mounted = sync(change(sync(bare()), () => ({ moduleBridgeMode: mode })));
-  return change(mounted, (p) => {
-    const b = getPartCourtyardBoundsUm({ ...p, xUm: 0, yUm: 0, rotationDeg: 0, side: 'bottom' });
-    return { xUm: at.xUm - Math.round((b.minX + b.maxX) / 2), yUm: at.yUm - Math.round((b.minY + b.maxY) / 2), rotationDeg: 0, side: 'bottom' };
-  });
 }
 
 describe('#172 a part on the bottom side, on the pin headers of the Shield', () => {
@@ -193,7 +176,7 @@ describe('#172 the advice', () => {
     const places = [IO_Y, POWER_Y].flatMap((yUm) => [55_000, 34_000, 28_000, 61_000].map((xUm) => ({ xUm, yUm })));
     const parts: Array<[string, (at: PointUm) => ShieldDocument]> = listPlaceableFootprints().map((f) => [f.id, (at) => below(f.id, at)]);
     for (const c of CATALOG.components.filter((q) => q.shieldBridge)) {
-      for (const mode of ['solder-on-shield', 'socket-on-shield'] as const) parts.push([`${c.id} ${mode}`, (at) => withModule(c.id, mode, at)]);
+      for (const mode of ['solder-on-shield', 'socket-on-shield'] as const) parts.push([`${c.id} ${mode}`, (at) => moduleBelow(bare(), c.id, mode, at)]);
     }
     const seen = { here: [] as string[], onlyTop: [] as string[] };
     for (const [name, build] of parts) {
@@ -208,9 +191,11 @@ describe('#172 the advice', () => {
       else expect(issue.message, name).toMatch(/\)\. Place \w+ on top, clear of the headers\.$/);
       seen[here ? 'here' : 'onlyTop'].push(name);
     }
-    expect(Math.min(seen.here.length, seen.onlyTop.length), JSON.stringify(seen)).toBeGreaterThan(3);
-    // 9.5 mm high, so it fits below the Shield, but nowhere between the components of the base board
-    expect(seen.onlyTop).toContain('Buzzer_12mm');
+    expect(seen.here.length, JSON.stringify(seen)).toBeGreaterThan(3);
+    // 9.5 and 11 mm high, so they fit below the Shield, but nowhere between the components of the base board. A module on its
+    // socket is too deep for the base board everywhere, which is the finding it has then (#173)
+    expect(seen.onlyTop).toEqual(expect.arrayContaining(['Buzzer_12mm', 'C_Elec_D5_RM2.0']));
+    expect([...seen.here, ...seen.onlyTop].filter((name) => /^(ds18b20|led-single|push-button) socket/.test(name))).toEqual([]);
   });
 
   it('a cutout is no place for a part, and a place that needs a quarter turn counts', () => {

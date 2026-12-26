@@ -14,6 +14,7 @@ import {
   createPlacedPart,
   createRuleVia,
   createShieldFromBoard,
+  getPartCourtyardBoundsUm,
   resolveAllPads,
   routeAirwire,
   type ResolvedPad,
@@ -96,6 +97,16 @@ function withModules(board: BoardProfile, existingShield: ShieldDocument, module
       return m ? { ...p, ...(m.at ?? {}), rotationDeg: m.rotationDeg ?? p.rotationDeg, side: m.side ?? p.side } : p;
     })
   };
+}
+
+/** One module on the bottom side in this mount mode, with the middle of its courtyard at this place. */
+export function moduleBelow(start: ShieldDocument, id: string, mode: ShieldModuleMountMode, at: PointUm, rotationDeg = 0): ShieldDocument {
+  const doc = withModules(KCOMP, start, [{ id, pinMap: {}, mode }]);
+  const move = (p: PlacedShieldPart): PlacedShieldPart => {
+    const b = getPartCourtyardBoundsUm({ ...p, xUm: 0, yUm: 0, rotationDeg, side: 'bottom' });
+    return { ...p, xUm: at.xUm - Math.round((b.minX + b.maxX) / 2), yUm: at.yUm - Math.round((b.minY + b.maxY) / 2), rotationDeg, side: 'bottom' };
+  };
+  return { ...doc, parts: doc.parts.map((p) => (p.role === 'module-bridge' ? move(p) : p)) };
 }
 
 const I2C = { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' };

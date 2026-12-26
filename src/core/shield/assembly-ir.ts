@@ -17,10 +17,10 @@ import {
   type WorldEnclosureFeature
 } from '../../types';
 import { primitiveAabbUm } from './body-geom';
+import { findBottomPartIssues } from './bottom-parts-clearance';
 import { findCarrierIssues } from './carrier-clearance';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
-import { findHeaderIssues } from './header-clearance';
 import { mmToUm, transformLocalToWorldUm } from './model';
 import { roundPolygonCornersUm } from './outline-fillet';
 import { findShieldSlabCollisions } from './shield-material';
@@ -301,29 +301,12 @@ export function buildMechanicalAssemblyIR(
 
   collisions.push(...findShieldSlabCollisions(shieldLayer, baseBodies));
 
-  // 4) What hangs below a plug-in Shield (solder joints, leads, bottom-side parts) vs Base board, with a safety distance,
-  //    and its bottom-side parts vs the headers that join the two boards
-  const basePcb: Body3dPrimitive = {
-    shape: 'box',
-    xUm: 0,
-    yUm: 0,
-    zUm: baseZBottomUm,
-    widthUm: mmToUm(mech.widthMm),
-    depthUm: mmToUm(mech.heightMm),
-    heightUm: baseThickUm
-  };
-  const underside = findUndersideIssues({
-    doc: shield,
-    shieldZBottomUm,
-    basePcb: { id: 'base-board', owner: 'base-board', label: 'Base PCB', primitives: [basePcb], aabbUm: primitiveAabbUm(basePcb) },
-    baseBodies,
-    shieldBodies,
-    known: collisions
-  });
-  // A part that goes through the headers of the Shield has this one finding, not a warning about little air as well
-  const onHeaders = isTopShield ? findHeaderIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, known: [...collisions, ...underside] }) : [];
-  const throughHeaders = new Set(onHeaders.map((c) => c.bodyAId));
-  collisions.push(...underside.filter((c) => !throughHeaders.has(c.bodyAId)), ...onHeaders);
+  // 4) What hangs below a plug-in Shield vs Base board, with a safety distance: solder joints and leads, then the parts on
+  //    the bottom side, these also vs the headers that join the two boards
+  collisions.push(
+    ...findUndersideIssues({ doc: shield, shieldZBottomUm, baseBodies }),
+    ...(isTopShield ? findBottomPartIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, known: collisions }) : [])
+  );
 
   for (let i = 0; i < shieldBodies.length; i++) {
     for (let j = i + 1; j < shieldBodies.length; j++) {

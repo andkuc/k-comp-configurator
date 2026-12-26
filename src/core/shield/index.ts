@@ -51,6 +51,7 @@ export * from './body-geom';
 export * from './underside-clearance';
 export * from './carrier-clearance';
 export * from './header-clearance';
+export * from './bottom-parts-clearance';
 export * from './assembly-ir';
 export * from './section/intervals';
 export * from './section/section';

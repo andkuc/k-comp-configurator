@@ -119,7 +119,7 @@ describe('#157 what hangs below the Shield', () => {
     const [toBoard, ...rest] = relay.collisions.filter((c) => c.gapUm !== undefined);
     expect(rest).toEqual([]);
     expect(toBoard).toMatchObject({ severity: 'error', bodyBId: 'base-board', gapUm: -4_200 });
-    expect(toBoard.message).toContain('K1 on the bottom side needs 4.20 mm more room above the board below. Move K1 or place it on top.');
+    expect(toBoard.message).toContain('K1 on the bottom side needs 4.20 mm more room above the board below. Place K1 on top.');
     expect(relay.collisions.some((c) => c.gapUm === undefined && c.message.includes('ATmega328P'))).toBe(true);
 
     // A resistor on the bottom side overlaps C11, which the older check says

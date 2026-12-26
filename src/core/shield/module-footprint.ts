@@ -8,9 +8,10 @@ import {
   type FootprintDef,
   type FootprintPadDef,
   type IntUm,
-  type ModulePhysicalGeometrySpec
+  type ModulePhysicalGeometrySpec,
+  type PlacedShieldPart
 } from '../../types';
-import { getCachedFootprintDef, registerDynamicFootprint } from './footprints';
+import { getCachedFootprintDef, getFootprintDef, registerDynamicFootprint } from './footprints';
 import { mmToUm } from './model';
 import { RIGHT_ANGLE_PIN_HEADER_MM, headerSeriesForPitch, type HeaderSeries } from './pin-headers';
 
@@ -55,6 +56,12 @@ export function moduleHeaderSeries(phys: ModulePhysicalGeometrySpec | undefined)
  */
 export function moduleSocketHeightMm(phys: ModulePhysicalGeometrySpec | undefined, isDirectSolder: boolean): number {
   return isDirectSolder ? 0 : (phys?.standoffHeightMm ?? moduleHeaderSeries(phys).socket.height);
+}
+
+/** Height that a placed module loses when it is soldered in without its socket; 0 when it has none. */
+export function mountedSocketUm(part: PlacedShieldPart): IntUm {
+  if (part.role !== 'module-bridge' || part.moduleBridgeMode !== 'socket-on-shield') return 0;
+  return mmToUm(moduleSocketHeightMm(getFootprintDef(part.footprintId)?.moduleGeometry, false));
 }
 
 /**

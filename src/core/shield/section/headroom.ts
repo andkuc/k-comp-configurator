@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Room Below the Board That Stands on a Carrier: the Smallest Gap Above Each Part, Exact, With Its Place (µm, 100% DOM-Free)
+// Room Between the Two Boards: the Smallest Gap Above Each Part, Exact, With Its Place, and the Way Beside It (µm, 100% DOM-Free)
 import type { PointUm } from '../../../types';
 import { plansOverlap } from '../body-geom';
 import { floatsAbove, hangsDown, type TightSpot } from './air-gap';
@@ -114,6 +114,28 @@ function nearestOn(ring: Ring, to: PointUm): PointUm {
   return best.at;
 }
 
+/** How two solids lie to each other seen from above: they share a place, or there is a way between them. `at` is its middle. */
+export interface PlanWay {
+  readonly isShared: boolean;
+  readonly wayUm: number;
+  readonly at: PointUm;
+}
+
+export function planWay(a: ShieldSolid, b: ShieldSolid): PlanWay {
+  const [one, other] = [outlineOf(a), outlineOf(b)];
+  const rounded = (p: PointUm): PointUm => ({ xUm: Math.round(p.xUm), yUm: Math.round(p.yUm) });
+  const common = commonOutline(one, other);
+  if (common.length > 0) return { isShared: true, wayUm: 0, at: rounded(centroidOf(common)) };
+  // The shortest way between two convex outlines begins or ends at a corner
+  let best = { wayUm: Infinity, at: one[0] };
+  const pairs = [...one.map((p) => [p, nearestOn(other, p)]), ...other.map((p) => [p, nearestOn(one, p)])];
+  for (const [p, q] of pairs) {
+    const wayUm = Math.hypot(p.xUm - q.xUm, p.yUm - q.yUm);
+    if (wayUm < best.wayUm) best = { wayUm, at: { xUm: (p.xUm + q.xUm) / 2, yUm: (p.yUm + q.yUm) / 2 } };
+  }
+  return { isShared: false, wayUm: best.wayUm, at: rounded(best.at) };
+}
+
 /**
  * Places of an overlap at which the solid can be highest: anywhere for a flat top, so its middle comes first, and next to
  * the axis for a cone or a lying cylinder. The corners help where a hole takes the other places away.
@@ -171,7 +193,8 @@ function* placesBelow(o: ShieldSolid, standing: ReadonlyArray<ShieldSolid>, hang
 /**
  * Smallest gap between the solids of one part and what hangs above them, or null when there is none below `limitUm`. What
  * begins above the upper board counts only where the part also stands below it, like the lever of a joystick on its board;
- * the head of a sensor that reaches over the edge from beside does not.
+ * the head of a sensor that reaches over the edge from beside does not. On a plug-in Shield the part of the base board stands
+ * and the part of the Shield hangs.
  */
 export function findPartHeadroom(
   own: ReadonlyArray<ShieldSolid>,
