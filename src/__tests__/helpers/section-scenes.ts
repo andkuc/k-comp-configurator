@@ -89,7 +89,7 @@ interface ModuleSpec {
 }
 
 /** Modules as the app places them; a second pass gives each the wanted mount mode and place. */
-function withModules(board: BoardProfile, existingShield: ShieldDocument, modules: ReadonlyArray<ModuleSpec>): ShieldDocument {
+export function withModules(board: BoardProfile, existingShield: ShieldDocument, modules: ReadonlyArray<ModuleSpec>): ShieldDocument {
   const activeModules = modules.map((m, i) => ({
     instanceId: `m${i}`,
     compId: m.id,

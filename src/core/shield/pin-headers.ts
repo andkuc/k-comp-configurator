@@ -107,6 +107,3 @@ export const THT_LEAD_BELOW_MM = 0.9;
 
 /** Solder fillet cone around a pin's solder end (mm): the 3D view and the check of the Shield's underside share it. */
 export const SOLDER_FILLET_MM = { diameter: 1.72, height: 0.85 } as const;
-
-/** Envelope height of a socketed module without physical data: socket + male-header insulator + 1.6 mm PCB (mm). */
-export const DEFAULT_SOCKET_MODULE_HEIGHT_MM = FEMALE_SOCKET_HEIGHT_MM + MALE_PIN_HEADER_MM.insulator + 1.6;

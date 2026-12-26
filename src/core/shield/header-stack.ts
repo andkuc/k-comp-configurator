@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Sockets, Pins & Solder Joints Between Two Boards or Under a Breakout Module, for the 3D View & the Section (100% DOM-Free)
+import type { FootprintDef, ShieldModuleMountMode } from '../../types';
 import { mmToUm } from './model';
-import type { UprightModuleLayout } from './module-footprint';
+import { computeUprightModuleLayout, isUprightModule, moduleHeaderSeries, modulePcbBottomMm, type UprightModuleLayout } from './module-footprint';
 import {
   FEMALE_SOCKET_MM,
   HEADER_SERIES_2_54,
@@ -213,4 +214,16 @@ export function cableHeaderElements(pads: ReadonlyArray<ModulePadMm>, shieldThic
     column('contact', 'lower', p.x, p.y, h.pin, [leadBottomZ(shieldThickMm), h.insulator + h.mating]),
     bottomFillet(p.x, p.y, shieldThickMm)
   ]);
+}
+
+/** Sockets, pins and solder joints that carry a placed module in this mount mode (footprint frame, Z = 0 on the Shield). */
+export function moduleHeaderElements(fp: FootprintDef, mode: ShieldModuleMountMode | undefined, shieldThickMm: number): HeaderElement[] {
+  const pads = fp.pads.map((p) => ({ x: p.xUm / 1000, y: p.yUm / 1000 }));
+  if (mode === 'cable-breakout') return cableHeaderElements(pads, shieldThickMm);
+  const phys = fp.moduleGeometry;
+  const isDirectSolder = mode === 'solder-on-shield';
+  if (phys && isUprightModule(phys)) {
+    return uprightModuleHeaderElements(pads.map((p) => p.x), computeUprightModuleLayout(phys, isDirectSolder), shieldThickMm, isDirectSolder);
+  }
+  return flatModuleHeaderElements(pads, modulePcbBottomMm(phys, isDirectSolder), phys?.thicknessMm || 1.6, shieldThickMm, isDirectSolder, moduleHeaderSeries(phys));
 }

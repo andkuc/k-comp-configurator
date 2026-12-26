@@ -109,7 +109,7 @@ describe('#174 one height in every view', () => {
     expect(drawn).toEqual([SERVO]);
   });
 
-  it('the block is what the data has above the PCB, and soldered in a module is never lower than 5.2 mm', () => {
+  it('the block is what the data has above the PCB; without one the body of a module ends with its PCB (#176)', () => {
     const phys = (extra: Partial<ModulePhysicalGeometrySpec>): ModulePhysicalGeometrySpec => ({ widthMm: 20, heightMm: 10, thicknessMm: 1.6, maxHeightMm: 20, ...extra });
     expect(modulePcbBottomMm(phys({}), false) + 1.6).toBeCloseTo(12.64, 6);
     expect(moduleTopBlockUm(phys({}))).toBe(7_360);
@@ -117,7 +117,8 @@ describe('#174 one height in every view', () => {
     expect(moduleTopBlockUm(phys({ standoffHeightMm: 5 }))).toBe(10_860);
     for (const none of [undefined, phys({ maxHeightMm: 12.64 }), phys({ maxHeightMm: 8 }), phys({ pins: [{ id: 'A', xMm: 0, yMm: 0 }] })]) expect(moduleTopBlockUm(none)).toBe(0);
     for (const id of ['ds18b20', 'led-single', 'push-button', 'soil-moisture', 'sg90-360']) {
-      expect(heightsOf(stackOf(KCOMP, mounted(KCOMP, undefined, id, SOLDER, { xUm: 40_000, yUm: 34_000 }))).assembly, id).toBe(5_200);
+      const heightIn = (mode: Mounted): number => heightsOf(stackOf(KCOMP, mounted(KCOMP, undefined, id, mode, { xUm: 40_000, yUm: 34_000 }))).assembly;
+      expect([heightIn(SOCKET), heightIn(SOLDER)], id).toEqual([12_640, 4_140]);
     }
   });
 });
@@ -188,11 +189,11 @@ describe('#174 the servo on the bottom side of a plug-in Shield', () => {
     }
   });
 
-  it('a soldered module without a height in its data still counts with 5.2 mm, about 1 mm more than its PCB in the section', () => {
+  it('a soldered module without a height in its data counts with the PCB that the section draws (#176)', () => {
     // Beside the PCB of the joystick, and a little lower than the PCB of the module
     const stack = stackOf(KCOMP, mounted(KCOMP, 'full-cutout', 'cardkb', SOLDER, { xUm: 11_250, yUm: 70_000 }, 270, 'bottom'));
     const pcb = ownSolids(stack).find((o) => o.kind === 'module-board')!;
     expect(stack.scene.upperBottomUm - pcb.z0Um).toBe(4_140);
-    expect(issuesOf(stack).filter((c) => c.message.includes('Joystick')).map((c) => [c.severity, c.gapUm])).toEqual([['warning', 420]]);
+    expect(issuesOf(stack).filter((c) => c.message.includes('Joystick')).map((c) => [c.severity, c.gapUm])).toEqual([['warning', 494]]);
   });
 });

@@ -99,7 +99,7 @@ describe('#173 a socketed module without a pin table on the bottom side', () => 
     expect(gapInColumn(ownSolids(stack), board, issue.xUm!, issue.yUm!)).toBeCloseTo(-3_340, 0);
   });
 
-  it('the same goes for the third one, a single LED, whose envelope ends 2 mm above the base board', () => {
+  it('the same goes for the third one, a single LED', () => {
     const [issue, ...rest] = gaps(moduleAt('led-single', 'socket-on-shield', { xUm: 48_000, yUm: 54_000 }));
     expect(rest).toEqual([]);
     expect(issue).toMatchObject({ severity: 'error', bodyBId: 'base-board', gapUm: -3_340 });
@@ -190,7 +190,7 @@ describe('#173 the missing height', () => {
 
 describe('#173 one finding for each part and place', () => {
   it('a part that goes through the PCB has only this finding, also above components that nothing else reports', () => {
-    // The pins of the push-button go through R4_A and R5_A as well, its envelope ends above them
+    // The pins of the push-button go through R4_A and R5_A as well
     const stack = stackOf(KCOMP, moduleAt('push-button', 'socket-on-shield', { xUm: 37_000, yUm: 30_000 }));
     const { minX, minY, maxX, maxY } = solidBoundsUm(baseSolids(stack).find((o) => o.label === 'R4_A (10k) Resistor')!);
     expect(ownSolids(stack).some((o) => {

@@ -16,16 +16,9 @@ import { primitiveAabbUm } from '../body-geom';
 import type { ComputedPourIsland } from '../copper-pour';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
-import {
-  cableHeaderElements,
-  computeMatingHeaderLayout,
-  flatModuleHeaderElements,
-  matingPinElements,
-  uprightModuleHeaderElements,
-  type HeaderElement
-} from '../header-stack';
+import { computeMatingHeaderLayout, matingPinElements, moduleHeaderElements, type HeaderElement } from '../header-stack';
 import { mmToUm, transformLocalToWorldUm } from '../model';
-import { computeUprightModuleLayout, isUprightModule, moduleHeaderSeries, modulePcbBottomMm, moduleTopBlockUm } from '../module-footprint';
+import { isUprightModule } from '../module-footprint';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import { layersReachingPad } from '../routing/net-graph';
 import { buildShieldMaterialPaths } from '../shield-material';
@@ -267,15 +260,6 @@ function addMatingHeaders(b: Build, base: AssemblyBoardLayer, shield: AssemblyBo
   }
 }
 
-/**
- * True for a module without a pin table: its body in the assembly is only the envelope from the Shield up, with the height of
- * the module data. The section draws its PCB on a standard header instead, and on it a block for the rest of that height.
- */
-export function isEnvelopeOnly(part: PlacedShieldPart): boolean {
-  if (part.role !== 'module-bridge' || part.moduleBridgeMode === 'cable-breakout') return false;
-  return !getFootprintDef(part.footprintId)?.moduleGeometry?.pins?.length;
-}
-
 /** Bodies, header and joints of a breakout module, on the same measures as the 3D view. */
 function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | undefined, pads: ReadonlyArray<ResolvedPad>): void {
   const face = b.faces[part.side];
@@ -283,36 +267,24 @@ function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | u
   const footprint = getFootprintDef(part.footprintId);
   const phys = footprint?.moduleGeometry;
   const direct = mode === 'solder-on-shield';
-  const thickMm = phys?.thicknessMm || 1.6;
-  const shieldMm = b.thicknessUm / 1000;
   const info = { board: 'shield', ownerId: part.id, refDes: part.refDes } as const;
   const place: HeaderPlace = { face, rotationDeg: part.rotationDeg, toWorld: (xUm, yUm) => transformLocalToWorldUm(xUm, yUm, part) };
   const upright = mode !== 'cable-breakout' && isUprightModule(phys);
-  const pcbUm = mmToUm(modulePcbBottomMm(phys, direct));
 
   body?.primitives.forEach((p, i) => {
-    const { minZ, maxZ } = primitiveAabbUm(p);
+    const { minZ: z0Um, maxZ: z1Um } = primitiveAabbUm(p);
     const isPcb = i === 0 && mode !== 'cable-breakout';
-    const extent = isPcb && isEnvelopeOnly(part) ? extentAt(face, pcbUm, pcbUm + mmToUm(thickMm)) : { z0Um: minZ, z1Um: maxZ };
     const holes = isPcb && !upright ? (phys?.mountingHoles ?? []) : [];
     const drilled = holes.map((h) => ({ ...place.toWorld(mmToUm(h.xMm), mmToUm(h.yMm)), radiusUm: mmToUm(h.drillMm) / 2 }));
     b.add(
       { kind: isPcb ? 'module-board' : 'body', ...info, label: p.label ?? part.valueLabel, colorHex: p.colorHex },
-      { ...extent, ...(drilled.length > 0 ? { holes: drilled } : {}) },
+      { z0Um, z1Um, ...(drilled.length > 0 ? { holes: drilled } : {}) },
       primitiveShape(p)
     );
-    const blockUm = isPcb ? moduleTopBlockUm(phys) : 0;
-    if (blockUm === 0) return;
-    const topUm = pcbUm + mmToUm(thickMm);
-    b.add({ kind: 'body', ...info, label: p.label ?? part.valueLabel, colorHex: p.colorHex }, extentAt(face, topUm, topUm + blockUm), primitiveShape(p));
   });
 
   const at = (footprint?.pads ?? []).map((p) => ({ x: p.xUm / 1000, y: p.yUm / 1000 }));
-  let elements: HeaderElement[];
-  if (mode === 'cable-breakout') elements = cableHeaderElements(at, shieldMm);
-  else if (phys && upright) elements = uprightModuleHeaderElements(at.map((p) => p.x), computeUprightModuleLayout(phys, direct), shieldMm, direct);
-  else elements = flatModuleHeaderElements(at, modulePcbBottomMm(phys, direct), thickMm, shieldMm, direct, moduleHeaderSeries(phys));
-  for (const el of elements) {
+  for (const el of footprint ? moduleHeaderElements(footprint, mode, b.thicknessUm / 1000) : []) {
     const x = (el.min[0] + el.max[0]) / 2;
     const y = (el.min[1] + el.max[1]) / 2;
     const i = at.findIndex((p) => Math.abs(p.x - x) < 0.01 && (upright || Math.abs(p.y - y) < 0.01));

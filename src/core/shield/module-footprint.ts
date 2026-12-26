@@ -173,6 +173,84 @@ export function isModuleBreakoutFootprintId(footprintId: string): boolean {
 }
 
 /**
+ * PCB of a flat module at its height on the header, and on it what the module data gives: the measured bodies, or a block for
+ * the rest of the height. Footprint frame, Z = 0 on the Shield. Coach, section and 3D view all take the module from here.
+ */
+function flatModuleBodies(def: ComponentDef, isDirectSolder: boolean, widthUm: IntUm, depthUm: IntUm, centreXUm: IntUm): Body3dPrimitive[] {
+  const phys = def.shieldBridge?.physicalMm;
+  const pcbBottomUm = mmToUm(modulePcbBottomMm(phys, isDirectSolder));
+  const thickUm = mmToUm(phys?.thicknessMm ?? 1.6);
+  const topUm = pcbBottomUm + thickUm;
+  const blockUm = moduleTopBlockUm(phys);
+  const pcb = {
+    shape: 'box',
+    xUm: centreXUm - Math.round(widthUm / 2),
+    yUm: -Math.round(depthUm / 2),
+    zUm: pcbBottomUm,
+    widthUm,
+    depthUm,
+    heightUm: thickUm,
+    label: def.name,
+    colorHex: phys?.pcbColorHex || '#0ea5e9'
+  } as const;
+  return [
+    pcb,
+    ...(phys?.topBodies3d ?? []).map((b) => ({ ...b, xUm: centreXUm + b.xUm, zUm: topUm + b.zUm })),
+    ...(blockUm > 0 ? [{ ...pcb, zUm: topUm, heightUm: blockUm }] : [])
+  ];
+}
+
+/**
+ * Breakout footprint of a module without a pin table: its pins in one row of 2.54 mm from the origin on, its PCB above the
+ * middle of that row. Without any measures the PCB is a little larger than the row.
+ */
+export function ensurePinRowModuleFootprint(def: ComponentDef, pinNames: ReadonlyArray<string>, isDirectSolder: boolean): FootprintDef {
+  const fpId = `${isDirectSolder ? 'ModSolder' : 'ModSock'}_${def.id}_${pinNames.length}p`;
+  const cached = getCachedFootprintDef(fpId);
+  if (cached) return cached;
+
+  const pitchUm = 2540;
+  const pads: FootprintPadDef[] = pinNames.map((name, i) => ({
+    id: String(i + 1),
+    name,
+    kind: 'tht',
+    shape: i === 0 ? 'rect' : 'circle',
+    xUm: i * pitchUm,
+    yUm: 0,
+    widthUm: 1750,
+    heightUm: 1750,
+    drillUm: 1000,
+    layers: ['F.Cu', 'B.Cu'],
+    ...(i === 0 ? { pin1: true } : {}),
+    electricalRole: name === 'GND' ? 'gnd' : (name === 'VCC' || name === 'VIN' ? 'vcc' : 'io')
+  }));
+
+  const phys = def.shieldBridge?.physicalMm;
+  const physW = phys ? mmToUm(phys.widthMm) : Math.max(1, pinNames.length) * pitchUm + 1200;
+  const physH = phys ? mmToUm(phys.heightMm) : 4000;
+  const centreXUm = Math.round(((pinNames.length - 1) * pitchUm) / 2);
+  const x0 = centreXUm - Math.round(physW / 2);
+  const y0 = -Math.round(physH / 2);
+
+  return registerDynamicFootprint({
+    schema: FOOTPRINT_SCHEMA_ID,
+    id: fpId,
+    name: `${def.name} ${isDirectSolder ? 'Direct Solder' : 'Breakout Socket'} (${pinNames.length}p)`,
+    category: 'connector',
+    mountType: 'tht',
+    refPrefix: 'M',
+    pads,
+    courtyardUm: { xUm: x0 - 400, yUm: y0 - 400, widthUm: physW + 800, heightUm: physH + 800 },
+    silkscreen: [{ kind: 'rect', xUm: x0, yUm: y0, widthUm: physW, heightUm: physH }],
+    electrical: { modelKind: 'connector', defaultValueLabel: def.name },
+    body3d: flatModuleBodies(def, isDirectSolder, physW, physH, centreXUm),
+    ...(phys ? { moduleGeometry: phys } : {}),
+    mountModes: moduleMountModes(def),
+    ...(def.shieldBridge?.enclosureFeatures ? { enclosureFeatures: def.shieldBridge.enclosureFeatures } : {})
+  });
+}
+
+/**
  * Exact physical breakout footprint from `shieldBridge.physicalMm` (all physical pads incl. NC pins,
  * module PCB + top bodies as 3D envelope). Upright modules collapse their header row onto Y=0.
  * Pad copper and default drill come from the header family (2.54 mm: 1.75 / 1.0 mm, 2.0 mm: 1.50 / 0.90 mm);
@@ -210,7 +288,6 @@ export function ensurePhysicalModuleFootprint(
   const physH = mmToUm(phys.heightMm);
   const thickUm = mmToUm(phys.thicknessMm ?? 1.6);
   const x0 = -Math.round(physW / 2);
-  const pcbBody = { label: def.name, colorHex: phys.pcbColorHex || '#0ea5e9' };
 
   let body3d: Body3dPrimitive[];
   let silkscreen: FootprintDef['silkscreen'][number][];
@@ -218,6 +295,7 @@ export function ensurePhysicalModuleFootprint(
   if (upright) {
     const layout = computeUprightModuleLayout(phys, isDirectSolder);
     const frontUm = mmToUm(layout.frontFaceYMm);
+    const pcbBody = { label: def.name, colorHex: phys.pcbColorHex || '#0ea5e9' };
     body3d = [
       { shape: 'box', xUm: x0, yUm: frontUm, zUm: mmToUm(layout.pcbBottomMm), widthUm: physW, depthUm: thickUm, heightUm: physH, ...pcbBody },
       ...(phys.topBodies3d || []).map((b) => uprightBodyToFootprintFrame(b, phys, layout))
@@ -237,12 +315,7 @@ export function ensurePhysicalModuleFootprint(
     ];
   } else {
     const y0 = -Math.round(physH / 2);
-    const pcbBottomUm = mmToUm(modulePcbBottomMm(phys, isDirectSolder));
-    const pcbTopZ = pcbBottomUm + thickUm;
-    body3d = [
-      { shape: 'box', xUm: x0, yUm: y0, zUm: pcbBottomUm, widthUm: physW, depthUm: physH, heightUm: thickUm, ...pcbBody },
-      ...(phys.topBodies3d || []).map((b) => ({ ...b, zUm: pcbTopZ + b.zUm }))
-    ];
+    body3d = flatModuleBodies(def, isDirectSolder, physW, physH, 0);
     envelope = { minX: x0, maxX: x0 + physW, minY: y0, maxY: y0 + physH };
     silkscreen = [
       { kind: 'rect', xUm: x0, yUm: y0, widthUm: physW, heightUm: physH },

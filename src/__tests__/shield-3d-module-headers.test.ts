@@ -9,7 +9,6 @@ import { BOARDS } from '../boards';
 import { CATALOG, validateModuleJson } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import {
-  DEFAULT_SOCKET_MODULE_HEIGHT_MM,
   FEMALE_SOCKET_HEIGHT_MM,
   MALE_PIN_HEADER_MM,
   RIGHT_ANGLE_PIN_HEADER_MM,
@@ -121,14 +120,13 @@ function pcbBox(grp: THREE.Group): THREE.Box3 {
 }
 
 describe('#116 Shield module header stack', () => {
-  it('uses datasheet headers: straight 12.64 mm, right-angle 1.50 + 2.54 + 6.00 mm, 12.64 mm envelope without physical data', () => {
+  it('uses datasheet headers: straight 12.64 mm, right-angle 1.50 + 2.54 + 6.00 mm', () => {
     const h = MALE_PIN_HEADER_MM;
     const ra = RIGHT_ANGLE_PIN_HEADER_MM;
     expect(h.solder + h.insulator + h.mating).toBeCloseTo(12.64, 6);
     expect(ra.holeToInsulator + ra.insulator + ra.mating).toBeCloseTo(10.04, 6);
     expect(ra.rowOffset).toBeCloseTo(ra.insulator / 2, 6);
     expect(FEMALE_SOCKET_HEIGHT_MM).toBe(8.5);
-    expect(DEFAULT_SOCKET_MODULE_HEIGHT_MM).toBeCloseTo(12.64, 6);
   });
 
   it('derives the module PCB height from the female socket for every mount style', () => {
@@ -340,10 +338,10 @@ describe('#116 Shield module header stack', () => {
     }
   });
 
-  it('module without physical data (GC9A01): same socket + insulator stack and a 12.64 mm envelope', () => {
+  it('module without physical data (GC9A01): same socket + insulator stack, its PCB ends at 12.64 mm', () => {
     const { part, fp, def } = synced('tft-gc9a01', 'socket-on-shield');
     expect(def.shieldBridge?.physicalMm).toBeUndefined();
-    expect(fp.body3d[0]).toMatchObject({ zUm: 0, heightUm: 12640 });
+    expect(fp.body3d).toEqual([expect.objectContaining({ zUm: 11040, heightUm: 1600 })]);
     const grp = buildSyncedModule3D(part, fp, def, null, TOP, BOT, 0, 0, false);
     const list = instances(grp);
     const plas = plastic(list).sort((a, b) => a.box.min.y - b.box.min.y);

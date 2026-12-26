@@ -10,7 +10,6 @@ import {
   isUprightModule,
   moduleHeaderSeries,
   modulePcbBottomMm,
-  moduleTopBlockUm,
   uprightBodyToFootprintFrame,
   uprightModuleHeaderElements,
   type HeaderElement,
@@ -288,8 +287,9 @@ function buildUprightModule3D(
  *    straight into the Shield (`flatModuleHeaderElements`, instanced),
  * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture at the derived height
  *    (`modulePcbBottomMm`: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder; 2.0 mm family 6.3 / 2.0 mm),
- * 3) Lightweight 3D SMD bodies (QFN/LGA IC, LDO regulator, SMD passives) on top of the module PCB,
- * 4) For a module without a pin table a plain block for the rest of its height (`moduleTopBlockUm`).
+ * 3) What stands on that PCB: lightweight SMD bodies (QFN/LGA IC, LDO regulator, SMD passives), or for a module without a
+ *    pin table a plain block for the rest of its height.
+ * Place and height of 2) and 3) come from `fp.body3d`. A module without any measures gets a plain box as its PCB.
  */
 export function buildSyncedModule3D(
   part: PlacedShieldPart,
@@ -320,63 +320,31 @@ export function buildSyncedModule3D(
   }
 
   const isDirectSolder = part.moduleBridgeMode === 'solder-on-shield';
-  // Fallback for catalog modules without full physicalMm yet: the same header stack + generic module PCB box from fp.body3d
-  if (!def?.shieldBridge?.physicalMm) {
-    const pcbBottomMm = modulePcbBottomMm(undefined, isDirectSolder);
-    addHeaderParts(group, bodyId, flatModuleHeaderElements(padCentersMm(fp), pcbBottomMm, 1.6, shieldThickMm, isDirectSolder));
-    const pcbMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.48, metalness: 0.08 });
-    for (const prim of fp.body3d) {
-      if (prim.shape !== 'box') continue;
-      const slab = new THREE.Mesh(
-        new THREE.BoxGeometry(prim.widthUm / 1000, 1.6, prim.depthUm / 1000),
-        pcbMat
-      );
-      slab.position.set((prim.xUm + prim.widthUm / 2) / 1000, pcbBottomMm + 0.8, (prim.yUm + prim.depthUm / 2) / 1000);
-      slab.castShadow = true;
-      group.add(slab);
-    }
-    if (isColliding) addCollisionCage(group);
-    return group;
-  }
-
-  const phys = def.shieldBridge.physicalMm;
-  const thickMm = Math.max(0.8, phys.thicknessMm || 1.6);
-  if (isUprightModule(phys)) {
+  const phys = def?.shieldBridge?.physicalMm;
+  const thickMm = Math.max(0.8, phys?.thicknessMm || 1.6);
+  if (phys && isUprightModule(phys)) {
     return buildUprightModule3D(group, fp, phys, moduleTex, thickMm, isDirectSolder, shieldThickMm, bodyId, isColliding);
   }
 
   // 1. Socket strip + male header with insulator, or the header soldered straight into the Shield
-  const pcbBottomMm = modulePcbBottomMm(phys, isDirectSolder);
-  const series = moduleHeaderSeries(phys);
-  addHeaderParts(group, bodyId, flatModuleHeaderElements(padCentersMm(fp), pcbBottomMm, thickMm, shieldThickMm, isDirectSolder, series));
+  const headerElements = flatModuleHeaderElements(padCentersMm(fp), modulePcbBottomMm(phys, isDirectSolder), thickMm, shieldThickMm, isDirectSolder, moduleHeaderSeries(phys));
+  addHeaderParts(group, bodyId, headerElements);
 
-  // 2. Extruded breakout PCB with real mounting holes & planar UV mapping for module.svg texture
-  const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
-  pcbMesh.rotation.x = -Math.PI / 2;
-  pcbMesh.position.y = pcbBottomMm;
-  group.add(pcbMesh);
+  // 2. + 3. The PCB and what stands on it are the bodies of the footprint, so they are where the section and the coach have them
+  fp.body3d.forEach((prim, i) => {
+    if (i > 0 || !phys || prim.shape !== 'box') {
+      const color = new THREE.Color(prim.colorHex || '#1e293b');
+      group.add(buildPrimitiveMesh(prim, new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.18 })));
+      return;
+    }
+    // Extruded breakout PCB with real mounting holes & planar UV mapping for the module.svg texture
+    const pcbMesh = buildModulePcbMesh(phys, thickMm, moduleTex);
+    pcbMesh.rotation.x = -Math.PI / 2;
+    pcbMesh.position.set((prim.xUm + prim.widthUm / 2) / 1000, prim.zUm / 1000, (prim.yUm + prim.depthUm / 2) / 1000);
+    group.add(pcbMesh);
+  });
 
-  // 3. Lightweight 3D SMD bodies sitting on top of the module PCB
-  const pcbTopY = pcbBottomMm + thickMm;
-  for (const prim of phys.topBodies3d || []) {
-    const col = prim.colorHex ? new THREE.Color(prim.colorHex) : new THREE.Color(0x1e293b);
-    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.18 });
-    const mesh = buildPrimitiveMesh(prim, mat);
-    mesh.position.y += pcbTopY;
-    group.add(mesh);
-  }
-
-  // 4. The rest of the height of a module without a pin table, as in the section
-  const blockMm = moduleTopBlockUm(phys) / 1000;
-  if (blockMm > 0) {
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(fp.body3d[0]?.colorHex || '#1e293b'), roughness: 0.42, metalness: 0.18 });
-    const block = new THREE.Mesh(new THREE.BoxGeometry(phys.widthMm, blockMm, phys.heightMm), mat);
-    block.position.y = pcbTopY + blockMm / 2;
-    block.castShadow = true;
-    group.add(block);
-  }
-
-  // 5. Optional collision highlight cage
+  // 4. Optional collision highlight cage
   if (isColliding) addCollisionCage(group);
 
   return group;

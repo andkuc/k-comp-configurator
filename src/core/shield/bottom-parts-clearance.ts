@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Parts on the Bottom Side of a Plug-In Shield Against the Board Below, Measured on the Solids of the Section (100% DOM-Free)
 import type { AssemblyCollisionIssue, MechanicalAssemblyIR, PlacedShieldPart, ShieldDocument, ShieldOutlineRectUm } from '../../types';
-import { plansOverlap, primitiveAabbUm } from './body-geom';
+import { plansOverlap } from './body-geom';
 import { findHeaderIssues, fitsOnBottom } from './header-clearance';
 import { getOutlineBoundsUm } from './model';
 import { mountedSocketUm } from './module-footprint';
@@ -10,22 +10,12 @@ import { canRemount } from './mount-modes';
 import { findPartHeadroom, planWay, solidsByPart } from './section/headroom';
 import { solidBoundsUm } from './section/section';
 import { findSocketHit, socketSolids } from './section/socket-hit';
-import { buildShieldSolids, isEnvelopeOnly, type ShieldSectionScene, type ShieldSolid } from './section/solids';
+import { buildShieldSolids, type ShieldSectionScene, type ShieldSolid } from './section/solids';
 import { JOINT_AIR_UM } from './solder-access';
 import { componentName, reportMisses, type NearMiss } from './underside-clearance';
 
 type Assembly = Pick<MechanicalAssemblyIR, 'layers' | 'bodies'>;
 type Gap = Pick<NearMiss, 'gapUm' | 'xUm' | 'yUm'>;
-
-/** What a part is made of. A module without a pin table that is soldered in counts with its envelope, which ends above its drawn PCB. */
-function ownSolids(part: PlacedShieldPart, drawn: ReadonlyArray<ShieldSolid>, bodies: Assembly['bodies']): ShieldSolid[] {
-  const envelope = part.moduleBridgeMode === 'solder-on-shield' && isEnvelopeOnly(part) ? (bodies.find((b) => b.id === part.id)?.primitives ?? []) : [];
-  const boxes = envelope.map((p): ShieldSolid => {
-    const { minZ: z0Um, maxZ: z1Um, ...plan } = primitiveAabbUm(p);
-    return { id: -1, kind: 'body', board: 'shield', ownerId: part.id, refDes: part.refDes, shape: 'box', ...plan, z0Um, z1Um };
-  });
-  return [...drawn, ...boxes];
-}
 
 /**
  * Smallest gap below 0.5 mm between a part and one solid of the base board. Where the part reaches over or into the solid it
@@ -119,7 +109,7 @@ export function findBottomPartIssues(input: {
   // A standoff is meant to reach the board below
   const toBase = parts.flatMap((part): AssemblyCollisionIssue[] => {
     if (part.standoff) return [];
-    const own = ownSolids(part, drawn.get(part.id) ?? [], assembly.bodies);
+    const own = drawn.get(part.id) ?? [];
     return reportMisses(missesOf(part, own, scene, known), () => adviceFor(part, own, scene, cutouts));
   });
   const onHeaders = findHeaderIssues({ parts, scene, cutouts, known: [...known, ...toBase] });

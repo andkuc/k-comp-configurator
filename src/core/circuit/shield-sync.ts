@@ -2,14 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Deterministic Hardware + CircuitDocument -> ShieldDocument Live-Sync Engine (100% DOM-Free)
 import {
-  FOOTPRINT_SCHEMA_ID,
   type ActiveComponentInstance,
   type BoardProfile,
   type CatalogData,
   type CircuitDocument,
   type ComponentDef,
   type FootprintDef,
-  type FootprintPadDef,
   type PlacedShieldPart,
   type ShieldDocument,
   type ShieldModuleMountMode,
@@ -20,13 +18,12 @@ import {
   allocateNextRefDes,
   buildCableBreakoutFootprint,
   createShieldFromBoard,
-  DEFAULT_SOCKET_MODULE_HEIGHT_MM,
   ensurePhysicalModuleFootprint,
+  ensurePinRowModuleFootprint,
   getCachedFootprintDef,
   getFootprintDef,
   mmToUm,
   moduleMountModes,
-  moduleSocketHeightMm,
   registerDynamicFootprint,
   resolveEffectiveOutline,
   resolveMountMode,
@@ -75,7 +72,6 @@ function ensureSyncedModuleFootprint(
     return cable || registerDynamicFootprint({ ...buildCableBreakoutFootprint(fpId, def.name, pinNames), mountModes: moduleMountModes(def) });
   }
   const isDirectSolder = mode === 'solder-on-shield';
-  const idPrefix = isDirectSolder ? 'ModSolder' : 'ModSock';
   const bridge = def.shieldBridge;
   const phys = bridge?.physicalMm;
   if (!isDirectSolder && bridge?.socketFootprintId && !phys) {
@@ -85,66 +81,7 @@ function ensureSyncedModuleFootprint(
 
   // Exact physical breakout footprint when module.json defines real physical pin coordinates (flat or upright)
   if (phys?.pins && phys.pins.length > 0) return ensurePhysicalModuleFootprint(def, phys, isDirectSolder);
-
-  const fpId = `${idPrefix}_${def.id}_${pinNames.length}p`;
-  const cached = getCachedFootprintDef(fpId);
-  if (cached) return cached;
-
-  const pitchUm = 2540;
-  const pads: FootprintPadDef[] = pinNames.map((name, i) => ({
-    id: String(i + 1),
-    name,
-    kind: 'tht',
-    shape: i === 0 ? 'rect' : 'circle',
-    xUm: i * pitchUm,
-    yUm: 0,
-    widthUm: 1750,
-    heightUm: 1750,
-    drillUm: 1000,
-    layers: ['F.Cu', 'B.Cu'],
-    ...(i === 0 ? { pin1: true } : {}),
-    electricalRole: name === 'GND' ? 'gnd' : (name === 'VCC' || name === 'VIN' ? 'vcc' : 'io')
-  }));
-
-  const hdrSpanUm = Math.max(pitchUm, pinNames.length * pitchUm);
-  const physW = phys ? mmToUm(phys.widthMm) : hdrSpanUm + 1200;
-  const physH = phys ? mmToUm(phys.heightMm) : 4000;
-  // Without physical data: 8.5 mm socket + 2.54 mm male-header insulator + 1.6 mm PCB = 12.64 mm (#116)
-  const socketedUm = phys ? mmToUm(phys.maxHeightMm) : mmToUm(DEFAULT_SOCKET_MODULE_HEIGHT_MM);
-  // Soldered in, a module loses the height of its socket, but header, PCB and small parts on it stay (#174)
-  const maxZ = isDirectSolder ? Math.max(5200, socketedUm - mmToUm(moduleSocketHeightMm(phys, false))) : socketedUm;
-  const centerX = Math.round(((pinNames.length - 1) * pitchUm) / 2);
-  const x0 = centerX - Math.round(physW / 2);
-  const y0 = -Math.round(physH / 2);
-
-  return registerDynamicFootprint({
-    schema: FOOTPRINT_SCHEMA_ID,
-    id: fpId,
-    name: `${def.name} ${isDirectSolder ? 'Direct Solder' : 'Breakout Socket'} (${pinNames.length}p)`,
-    category: 'connector',
-    mountType: 'tht',
-    refPrefix: 'M',
-    pads,
-    courtyardUm: { xUm: x0 - 400, yUm: y0 - 400, widthUm: physW + 800, heightUm: physH + 800 },
-    silkscreen: [{ kind: 'rect', xUm: x0, yUm: y0, widthUm: physW, heightUm: physH }],
-    electrical: { modelKind: 'connector', defaultValueLabel: def.name },
-    body3d: [
-      {
-        shape: 'box',
-        xUm: x0,
-        yUm: y0,
-        zUm: 0,
-        widthUm: physW,
-        depthUm: physH,
-        heightUm: maxZ,
-        label: def.name,
-        colorHex: '#0ea5e9'
-      }
-    ],
-    ...(phys ? { moduleGeometry: phys } : {}),
-    mountModes: moduleMountModes(def),
-    ...(bridge?.enclosureFeatures ? { enclosureFeatures: bridge.enclosureFeatures } : {})
-  });
+  return ensurePinRowModuleFootprint(def, pinNames, isDirectSolder);
 }
 
 /**

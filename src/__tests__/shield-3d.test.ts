@@ -23,6 +23,7 @@ import {
   createShieldFromBoard,
   deriveStandoffFasteners,
   getEditableBaseRectUm,
+  ensurePhysicalModuleFootprint,
   getFootprintDef,
   getMetricHardwareSpec,
   getPartCourtyardBoundsUm,
@@ -224,7 +225,8 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
 
     // Direct Solder mode drops the 8.5 mm female socket: the male-header insulator sits on the Shield
     const solderPart = { ...modPart, moduleBridgeMode: 'solder-on-shield' as const };
-    const grpSolder = buildSyncedModule3D(solderPart, fp, bmiDef, null, 12.6, 11.0, 40, 40, false);
+    const solderFp = ensurePhysicalModuleFootprint(bmiDef, bmiDef.shieldBridge!.physicalMm!, true);
+    const grpSolder = buildSyncedModule3D(solderPart, solderFp, bmiDef, null, 12.6, 11.0, 40, 40, false);
     const solderBox = new THREE.Box3().setFromObject(grpSolder);
     expect(modBox.max.y - solderBox.max.y).toBeCloseTo(8.5, 4);
   });
@@ -353,7 +355,7 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
       const grpSock = buildSyncedModule3D(modPart, fp, def, null, 12.6, 11.0, 40, 40, false);
       const grpSolder = buildSyncedModule3D(
         { ...modPart, moduleBridgeMode: 'solder-on-shield' },
-        fp,
+        ensurePhysicalModuleFootprint(def, pm!, true),
         def,
         null,
         12.6,

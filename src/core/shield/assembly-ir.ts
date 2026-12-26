@@ -21,6 +21,7 @@ import { findBottomPartIssues } from './bottom-parts-clearance';
 import { findCarrierIssues } from './carrier-clearance';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
+import { moduleHeaderElements } from './header-stack';
 import { mmToUm, transformLocalToWorldUm } from './model';
 import { roundPolygonCornersUm } from './outline-fillet';
 import { findShieldSlabCollisions } from './shield-material';
@@ -39,7 +40,7 @@ function unionAabb(list: ReadonlyArray<Aabb3dUm>): Aabb3dUm {
   };
 }
 
-function overlapVolumeUm3(a: Aabb3dUm, b: Aabb3dUm): number {
+function boxOverlapUm3(a: Aabb3dUm, b: Aabb3dUm): number {
   const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
   const oy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
   const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
@@ -47,19 +48,31 @@ function overlapVolumeUm3(a: Aabb3dUm, b: Aabb3dUm): number {
   return ox * oy * oz;
 }
 
-/** Middle of the largest overlap of two bodies, for the views that show it. */
-function overlapPlaceUm(a: AssemblySolidBody, b: AssemblySolidBody): PointUm {
-  let best = { a: a.aabbUm, b: b.aabbUm, volume: 0 };
-  for (const p of a.primitives.map(primitiveAabbUm)) {
-    for (const q of b.primitives.map(primitiveAabbUm)) {
-      const volume = overlapVolumeUm3(p, q);
-      if (volume > best.volume) best = { a: p, b: q, volume };
+type Overlap = Pick<AssemblyCollisionIssue, 'overlapVolumeUm3'> & PointUm;
+
+/** The largest overlap between two lists of boxes, with the middle of it for the views that show it. */
+function largestOverlap(as: ReadonlyArray<Aabb3dUm>, bs: ReadonlyArray<Aabb3dUm>): Overlap | null {
+  let best: Overlap | null = null;
+  for (const a of as) {
+    for (const b of bs) {
+      const overlapVolumeUm3 = boxOverlapUm3(a, b);
+      if (overlapVolumeUm3 <= (best?.overlapVolumeUm3 ?? 0)) continue;
+      best = {
+        overlapVolumeUm3,
+        xUm: Math.round((Math.max(a.minX, b.minX) + Math.min(a.maxX, b.maxX)) / 2),
+        yUm: Math.round((Math.max(a.minY, b.minY) + Math.min(a.maxY, b.maxY)) / 2)
+      };
     }
   }
-  return {
-    xUm: Math.round((Math.max(best.a.minX, best.b.minX) + Math.min(best.a.maxX, best.b.maxX)) / 2),
-    yUm: Math.round((Math.max(best.a.minY, best.b.minY) + Math.min(best.a.maxY, best.b.maxY)) / 2)
-  };
+  return best;
+}
+
+const boxesOf = (body: AssemblySolidBody): Aabb3dUm[] => body.primitives.map(primitiveAabbUm);
+
+/** Overlap of the envelopes of two bodies, at the place where they share the most. */
+function bodyOverlap(a: AssemblySolidBody, b: AssemblySolidBody): Overlap | null {
+  const envelopes = largestOverlap([a.aabbUm], [b.aabbUm]);
+  return envelopes && { ...envelopes, ...largestOverlap(boxesOf(a), boxesOf(b)), overlapVolumeUm3: envelopes.overlapVolumeUm3 };
 }
 
 function transformPartPrimitiveToWorld(
@@ -112,6 +125,19 @@ function transformPartPrimitiveToWorld(
     ...(prim.label ? { label: prim.label } : {}),
     ...(prim.colorHex ? { colorHex: prim.colorHex } : {})
   };
+}
+
+/** Plastic of the socket or header that a module stands on. It is not in the body of the part, which has free room beside it. */
+function headerBoxesUm(part: PlacedShieldPart, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): Aabb3dUm[] {
+  const fp = getFootprintDef(part.footprintId);
+  // The plastic of a cable header is a body of its footprint
+  if (!fp || part.role !== 'module-bridge' || !part.sourceModuleCompId || part.moduleBridgeMode === 'cable-breakout') return [];
+  const plastic = moduleHeaderElements(fp, part.moduleBridgeMode, (shieldZTopUm - shieldZBottomUm) / 1000).filter((el) => el.kind === 'housing');
+  return plastic.map(({ min, max }) => {
+    const [xUm, yUm, zUm] = min.map(mmToUm);
+    const box = { shape: 'box', xUm, yUm, zUm, widthUm: mmToUm(max[0]) - xUm, depthUm: mmToUm(max[1]) - yUm, heightUm: mmToUm(max[2]) - zUm } as const;
+    return primitiveAabbUm(transformPartPrimitiveToWorld(box, part, shieldZBottomUm, shieldZTopUm));
+  });
 }
 
 /** Holes without copper that a part needs in the Shield: the hole of a standoff, the screw holes of a battery holder. */
@@ -283,18 +309,17 @@ export function buildMechanicalAssemblyIR(
   const throughBase = new Set(onCarrier.filter((c) => c.severity === 'error' && c.gapUm !== undefined).map((c) => c.bodyAId));
   collisions.push(...onCarrier);
 
+  // Below the PCB of a module there is room for low parts, but not in the socket or header that carries it. A header between
+  // the boards is measured by `findCarrierIssues` and `findBottomPartIssues`
+  const headers = new Map(shield.parts.map((part) => [part.id, headerBoxesUm(part, shieldZBottomUm, shieldZTopUm)]));
+  const between = new Set(shield.parts.filter((part) => part.side === betweenSide).map((part) => part.id));
+
   for (const sb of shieldBodies.filter((b) => !throughBase.has(b.id))) {
     for (const bb of baseBodies) {
-      const vol = overlapVolumeUm3(sb.aabbUm, bb.aabbUm);
-      if (vol > 0) {
-        collisions.push({
-          severity: 'error',
-          bodyAId: sb.id,
-          bodyBId: bb.id,
-          overlapVolumeUm3: vol,
-          message: `${sb.label} collides mechanically with base-board ${bb.label}`,
-          ...overlapPlaceUm(sb, bb)
-        });
+      const overlap = bodyOverlap(sb, bb) ?? largestOverlap(between.has(sb.id) ? [] : headers.get(sb.id)!, boxesOf(bb));
+      if (overlap) {
+        const message = `${sb.label} collides mechanically with base-board ${bb.label}`;
+        collisions.push({ severity: 'error', bodyAId: sb.id, bodyBId: bb.id, message, ...overlap });
       }
     }
   }
@@ -308,23 +333,14 @@ export function buildMechanicalAssemblyIR(
     ...(isTopShield ? findBottomPartIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, known: collisions }) : [])
   );
 
-  for (let i = 0; i < shieldBodies.length; i++) {
-    for (let j = i + 1; j < shieldBodies.length; j++) {
-      const a = shieldBodies[i];
-      const b = shieldBodies[j];
-      const vol = overlapVolumeUm3(a.aabbUm, b.aabbUm);
-      if (vol > 0) {
-        collisions.push({
-          severity: 'error',
-          bodyAId: a.id,
-          bodyBId: b.id,
-          overlapVolumeUm3: vol,
-          message: `${a.label} overlaps 3D envelope of ${b.label}`,
-          ...overlapPlaceUm(a, b)
-        });
-      }
+  shieldBodies.forEach((a, i) => {
+    for (const b of shieldBodies.slice(i + 1)) {
+      const [ofA, ofB] = [headers.get(a.id)!, headers.get(b.id)!];
+      const overlap = bodyOverlap(a, b) ?? largestOverlap([...boxesOf(a), ...ofA], ofB) ?? largestOverlap(ofA, boxesOf(b));
+      if (!overlap) continue;
+      collisions.push({ severity: 'error', bodyAId: a.id, bodyBId: b.id, message: `${a.label} overlaps 3D envelope of ${b.label}`, ...overlap });
     }
-  }
+  });
 
   const allBounds: Aabb3dUm[] = [
     ...bodies.map((b) => b.aabbUm),
