@@ -25,7 +25,7 @@ import {
   type HeaderElement
 } from '../header-stack';
 import { mmToUm, transformLocalToWorldUm } from '../model';
-import { computeUprightModuleLayout, isUprightModule, moduleHeaderSeries, modulePcbBottomMm } from '../module-footprint';
+import { computeUprightModuleLayout, isUprightModule, moduleHeaderSeries, modulePcbBottomMm, moduleTopBlockUm } from '../module-footprint';
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import { layersReachingPad } from '../routing/net-graph';
 import { buildShieldMaterialPaths } from '../shield-material';
@@ -269,7 +269,7 @@ function addMatingHeaders(b: Build, base: AssemblyBoardLayer, shield: AssemblyBo
 
 /**
  * True for a module without a pin table: its body in the assembly is only the envelope from the Shield up, with the height of
- * the module data. The section draws its PCB on a standard header instead.
+ * the module data. The section draws its PCB on a standard header instead, and on it a block for the rest of that height.
  */
 export function isEnvelopeOnly(part: PlacedShieldPart): boolean {
   if (part.role !== 'module-bridge' || part.moduleBridgeMode === 'cable-breakout') return false;
@@ -301,6 +301,10 @@ function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | u
       { ...extent, ...(drilled.length > 0 ? { holes: drilled } : {}) },
       primitiveShape(p)
     );
+    const blockUm = isPcb ? moduleTopBlockUm(phys) : 0;
+    if (blockUm === 0) return;
+    const topUm = pcbUm + mmToUm(thickMm);
+    b.add({ kind: 'body', ...info, label: p.label ?? part.valueLabel, colorHex: p.colorHex }, extentAt(face, topUm, topUm + blockUm), primitiveShape(p));
   });
 
   const at = (footprint?.pads ?? []).map((p) => ({ x: p.xUm / 1000, y: p.yUm / 1000 }));

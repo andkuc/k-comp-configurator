@@ -25,6 +25,7 @@ import {
   getCachedFootprintDef,
   getFootprintDef,
   mmToUm,
+  moduleSocketHeightMm,
   registerDynamicFootprint,
   resolveEffectiveOutline,
   syncBoardBaseHeaders
@@ -106,7 +107,9 @@ function ensureSyncedModuleFootprint(
   const physW = phys ? mmToUm(phys.widthMm) : hdrSpanUm + 1200;
   const physH = phys ? mmToUm(phys.heightMm) : 4000;
   // Without physical data: 8.5 mm socket + 2.54 mm male-header insulator + 1.6 mm PCB = 12.64 mm (#116)
-  const maxZ = isDirectSolder ? 5200 : (phys ? mmToUm(phys.maxHeightMm) : mmToUm(DEFAULT_SOCKET_MODULE_HEIGHT_MM));
+  const socketedUm = phys ? mmToUm(phys.maxHeightMm) : mmToUm(DEFAULT_SOCKET_MODULE_HEIGHT_MM);
+  // Soldered in, a module loses the height of its socket, but header, PCB and small parts on it stay (#174)
+  const maxZ = isDirectSolder ? Math.max(5200, socketedUm - mmToUm(moduleSocketHeightMm(phys, false))) : socketedUm;
   const centerX = Math.round(((pinNames.length - 1) * pitchUm) / 2);
   const x0 = centerX - Math.round(physW / 2);
   const y0 = -Math.round(physH / 2);

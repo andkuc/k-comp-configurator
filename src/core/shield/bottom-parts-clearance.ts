@@ -16,9 +16,9 @@ import { componentName, reportMisses, type NearMiss } from './underside-clearanc
 type Assembly = Pick<MechanicalAssemblyIR, 'layers' | 'bodies'>;
 type Gap = Pick<NearMiss, 'gapUm' | 'xUm' | 'yUm'>;
 
-/** What a part is made of. A module without a pin table also has the height of its data, which can be more than its PCB on a header. */
+/** What a part is made of. A module without a pin table that is soldered in counts with its envelope, which ends above its drawn PCB. */
 function ownSolids(part: PlacedShieldPart, drawn: ReadonlyArray<ShieldSolid>, bodies: Assembly['bodies']): ShieldSolid[] {
-  const envelope = isEnvelopeOnly(part) ? (bodies.find((b) => b.id === part.id)?.primitives ?? []) : [];
+  const envelope = part.moduleBridgeMode === 'solder-on-shield' && isEnvelopeOnly(part) ? (bodies.find((b) => b.id === part.id)?.primitives ?? []) : [];
   const boxes = envelope.map((p): ShieldSolid => {
     const { minZ: z0Um, maxZ: z1Um, ...plan } = primitiveAabbUm(p);
     return { id: -1, kind: 'body', board: 'shield', ownerId: part.id, refDes: part.refDes, shape: 'box', ...plan, z0Um, z1Um };

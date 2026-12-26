@@ -108,6 +108,16 @@ export function modulePcbBottomMm(phys: ModulePhysicalGeometrySpec | undefined, 
 }
 
 /**
+ * Height of what stands on the PCB of a module without a pin table (µm), like the case of a servo: the part of
+ * `maxHeightMm` above that PCB, the same on a socket and soldered in. 0 where the data has no height or ends below the
+ * PCB. A module with a pin table has its bodies in `topBodies3d`.
+ */
+export function moduleTopBlockUm(phys: ModulePhysicalGeometrySpec | undefined): IntUm {
+  if (!phys || phys.pins?.length) return 0;
+  return Math.max(0, mmToUm(phys.maxHeightMm - modulePcbBottomMm(phys, false) - (phys.thicknessMm || 1.6)));
+}
+
+/**
  * Maps a module-local top body (X/Y on the module PCB, Z=0 on its top face) onto the upright module
  * standing on its 90° header (footprint frame, µm, Z=0 on the Shield top). Facing north mirrors module X.
  */

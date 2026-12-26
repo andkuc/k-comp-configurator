@@ -10,6 +10,7 @@ import {
   isUprightModule,
   moduleHeaderSeries,
   modulePcbBottomMm,
+  moduleTopBlockUm,
   uprightBodyToFootprintFrame,
   uprightModuleHeaderElements,
   type HeaderElement,
@@ -287,7 +288,8 @@ function buildUprightModule3D(
  *    straight into the Shield (`flatModuleHeaderElements`, instanced),
  * 2) Extruded module PCB with real mounting holes and live-rasterized `module.svg` top texture at the derived height
  *    (`modulePcbBottomMm`: 11.04 mm on the 8.5 mm socket, 2.54 mm direct solder; 2.0 mm family 6.3 / 2.0 mm),
- * 3) Lightweight 3D SMD bodies (QFN/LGA IC, LDO regulator, SMD passives) on top of the module PCB.
+ * 3) Lightweight 3D SMD bodies (QFN/LGA IC, LDO regulator, SMD passives) on top of the module PCB,
+ * 4) For a module without a pin table a plain block for the rest of its height (`moduleTopBlockUm`).
  */
 export function buildSyncedModule3D(
   part: PlacedShieldPart,
@@ -364,7 +366,17 @@ export function buildSyncedModule3D(
     group.add(mesh);
   }
 
-  // 4. Optional collision highlight cage
+  // 4. The rest of the height of a module without a pin table, as in the section
+  const blockMm = moduleTopBlockUm(phys) / 1000;
+  if (blockMm > 0) {
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(fp.body3d[0]?.colorHex || '#1e293b'), roughness: 0.42, metalness: 0.18 });
+    const block = new THREE.Mesh(new THREE.BoxGeometry(phys.widthMm, blockMm, phys.heightMm), mat);
+    block.position.y = pcbTopY + blockMm / 2;
+    block.castShadow = true;
+    group.add(block);
+  }
+
+  // 5. Optional collision highlight cage
   if (isColliding) addCollisionCage(group);
 
   return group;

@@ -256,8 +256,7 @@ describe('#173 the advice', () => {
 
   it('advises to solder a module in exactly where that leaves no finding', { timeout: 30_000 }, () => {
     const seen = { solder: 0, not: 0 };
-    // The data of the servo has 29 mm on a socket and only 5.2 mm soldered in, so it is left out: it does not shrink that much
-    for (const { id } of CATALOG.components.filter((c) => c.shieldBridge && c.id !== 'sg90-180')) {
+    for (const { id } of CATALOG.components.filter((c) => c.shieldBridge)) {
       for (const [xUm, yUm] of [[40_000, 34_000], [46_000, 53_000], [30_000, 52_000], [61_000, 45_000]]) {
         const doc = moduleBelow(bare(), id, 'socket-on-shield', { xUm, yUm });
         const error = gaps(doc).find((c) => c.severity === 'error');
