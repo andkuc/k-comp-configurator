@@ -27,16 +27,15 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     expect(espUsb?.rects.filter((r) => !r.secondary)).toHaveLength(1);
     expect(espUsb?.rects.filter((r) => r.secondary)).toHaveLength(1);
 
-    // 2. K-Comp V2 C++: host Serial.begin / Serial.println get board_usb_serial; combined RF433 Serial.println keeps module hwId!
+    // 2. K-Comp V2 C++: host Serial.begin / Serial.println get board_usb_serial; the Serial.println of a module keeps its hwId!
     resetArchEnv('kcomp-v2');
-    await addComponent('rf433-tx', { skipUndo: true });
-    await addComponent('rf433-rx', { skipUndo: true });
-    const rfInst = state.active.find((a) => a.compId === 'rf433-tx')!;
+    await addComponent('bmp280', { skipUndo: true });
+    const moduleInst = state.active.find((a) => a.compId === 'bmp280')!;
     const cppRender = buildSketchRenderData([]);
     const serialBegin = cppRender.model.lines.find((l) => l.text.includes('Serial.begin(115200)'));
-    const rfErrSerial = cppRender.model.lines.find((l) => l.text.includes('433MHz RF driver init failed'));
+    const moduleErrSerial = cppRender.model.lines.find((l) => /Serial\.println\(.*BMP280/.test(l.text));
     expect(serialBegin?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
-    expect(rfErrSerial?.hwId).toBe(rfInst.instanceId);
+    expect(moduleErrSerial?.hwId).toBe(moduleInst.instanceId);
 
     // 3. ESP32-S3 MicroPython: host print(...) gets board_usb_serial
     resetArchEnv('esp32-s3-devkit');

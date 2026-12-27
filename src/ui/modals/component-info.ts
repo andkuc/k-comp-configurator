@@ -8,7 +8,7 @@ import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import {
   canAddComponent, formatVolts, getCompDef, countActiveByCompId, getDisplayLabel,
-  getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
+  getEffectiveMaxPerDesign, getPinOccupancy, withPartNames
 } from '../../core/hardware';
 import { badgeClass } from '../inspector';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { t, tComp, getLocale } from '../../i18n/index';
+import { noLibraryComment } from '../api-compat-badge';
 import { getActiveBoard } from '../../boards';
 import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
@@ -121,8 +122,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
     return '';
   }
 
-  const extClaims = getExternalPinClaims();
-  const obUsage = getOnboardPinUsage();
+  const pinOccupancy = getPinOccupancy();
   const activeInsts = state.active.filter((i) => i.compId === def.id);
   const assignedInstIds = new Set(activeInsts.map((i) => i.instanceId));
   let hasLiveChips = false;
@@ -133,19 +133,21 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
   const renderLivePinChip = (bpId: string, role: string | undefined, compPinId: string): string => {
     hasLiveChips = true;
     const lbl = shortBoardPinText(bpId, role);
-    const ext = extClaims[bpId];
-    const ob = obUsage[bpId];
+    const { claim: ext, onboard: ob, parts } = pinOccupancy(bpId);
     const assignedHere = activeInsts.some((inst) => inst.pinMap[compPinId] === bpId);
 
     if (assignedHere) {
       return `<span class="info-pin-chip is-assigned" title="${escapeHtml(t('info.pinTipAssigned', { pin: lbl }))}">${escapeHtml(lbl)}</span>`;
     }
     if (ext && !assignedInstIds.has(ext.instanceId)) {
-      return `<span class="info-pin-chip is-used" title="${escapeHtml(t('info.pinTipUsed', { pin: lbl, who: ext.compName }))}">${escapeHtml(lbl)}</span>`;
+      return `<span class="info-pin-chip is-used" title="${escapeHtml(t('info.pinTipUsed', { pin: lbl, who: withPartNames(ext.compName, parts) }))}">${escapeHtml(lbl)}</span>`;
     }
     if (ob) {
       const dipHint = ob.dip ? `S1-${ob.dip}` : ob.name;
-      return `<span class="info-pin-chip is-onboard" title="${escapeHtml(t('info.pinTipOnboard', { pin: lbl, name: ob.name, tag: dipHint }))}">${escapeHtml(lbl)}<span class="info-pin-sub">${escapeHtml(ob.dip ? `S1-${ob.dip}` : 'OB')}</span></span>`;
+      return `<span class="info-pin-chip is-onboard" title="${escapeHtml(t('info.pinTipOnboard', { pin: lbl, name: withPartNames(ob.name, parts), tag: dipHint }))}">${escapeHtml(lbl)}<span class="info-pin-sub">${escapeHtml(ob.dip ? `S1-${ob.dip}` : 'OB')}</span></span>`;
+    }
+    if (parts.length) {
+      return `<span class="info-pin-chip is-used" title="${escapeHtml(t('info.pinTipUsed', { pin: lbl, who: parts.join(', ') }))}">${escapeHtml(lbl)}</span>`;
     }
     return `<span class="info-pin-chip is-free" title="${escapeHtml(t('info.pinTipFree', { pin: lbl }))}">${escapeHtml(lbl)}</span>`;
   };
@@ -376,7 +378,7 @@ export function openComponentInfo(compId: string): void {
   } else if (def.requiresDriver === 'tb6612fng') {
     libText = '#include <kcomp_motor_i2c.h> // via TB6612FNG Motor Driver Shield';
   } else {
-    libText = t('info.noLibComment');
+    libText = noLibraryComment(def.id);
   }
   const canCopyLib = incs.length > 0 || def.requiresDriver === 'tb6612fng';
 

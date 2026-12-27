@@ -273,7 +273,7 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
     expect(getDriverCompat('bmi160', ESP32_S3_DEVKIT_BOARD)).toBe('portable-untested');
     expect(getDriverCompat('sg90-180', ESP32_S3_DEVKIT_BOARD)).toBe('portable-untested');
     expect(getDriverCompat('hc12', ESP32_S3_DEVKIT_BOARD)).toBe('avr-only');
-    expect(getDriverCompat('rf433-tx', ESP32_S3_DEVKIT_BOARD)).toBe('avr-only');
+    expect(getDriverCompat('rf433-tx', ESP32_S3_DEVKIT_BOARD)).toBe('unsupported');
     expect(getDriverCompat('onboard_start', ESP32_S3_DEVKIT_BOARD)).toBe('avr-only');
     expect(getDriverCompat('onboard_wifi', ESP32_S3_DEVKIT_BOARD)).toBe('verified');
     expect(getDriverCompat('cardkb', ESP32_S3_DEVKIT_BOARD)).toBe('verified');

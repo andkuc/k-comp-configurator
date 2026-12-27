@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FEATURE_KEYS } from '../store/settings-types';
+import { setLocale } from '../i18n';
 import { settingsStore } from '../store';
 import {
   WORKSPACES,
@@ -20,6 +21,8 @@ import {
   type WorkspaceId,
   type WorkspaceModule
 } from '../workspaces';
+import { openWorkspaceSheet } from '../workspaces/workspace-sheet';
+import { closeSheet } from '../ui/layout/sheet';
 import { resetArchEnv } from './helpers/test-env';
 
 const tabIds = (): string[] =>
@@ -220,6 +223,32 @@ describe('#54 C3 workspace descriptors', () => {
       expect(tabIds()).not.toContain('enclosure');
     } finally {
       WORKSPACES.splice(WORKSPACES.indexOf(row), 1);
+    }
+  });
+
+  it.each(['en', 'de', 'sq'])('names the target version of the descriptor in the view, the tab and the sheet, not one of its own (#99, %s)', async (lang) => {
+    const row = byId('program');
+    const planned = row.targetVersion!;
+    setLocale(lang);
+    initWorkspaceShell();
+    try {
+      for (const version of [planned, 'v9.8']) {
+        row.targetVersion = version;
+        resetWorkspaceShell();
+        renderWorkspaceSwitcher();
+        await activateWorkspace('program');
+        openWorkspaceSheet([row], 'hardware', () => {});
+        const shown = [
+          document.querySelector('#workspaceStage .ws-pill-tag')!.textContent!,
+          document.querySelector<HTMLElement>('#workspaceSwitchSlot [data-ws-id="program"]')!.title,
+          document.querySelector('.sheet-item-sub')!.textContent!
+        ];
+        closeSheet();
+        for (const text of shown) expect(text.match(/v\d+\.\d+/g), text).toEqual([version]);
+      }
+    } finally {
+      row.targetVersion = planned;
+      setLocale('en');
     }
   });
 

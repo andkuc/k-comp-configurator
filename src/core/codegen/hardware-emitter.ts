@@ -3,7 +3,7 @@
 // Pure Headless Onboard & External Hardware Initialization Emitter (Zero Global State)
 import { getActiveOnboardVariant } from '../../boards';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
-import { buildGenericScaffoldForComponent, getDriverCompat } from '../code-profiles';
+import { buildGenericScaffoldForComponent, getDriverCompat, hasNoDriverYet } from '../code-profiles';
 import type {
   ActiveComponentInstance,
   BoardProfile,
@@ -117,11 +117,7 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
   // 2. External modules initialization
   let servoSlotIdx = 0;
   const motorShieldCount = countActiveByCompId('tb6612fng');
-  const hasRfTx = hardware.active.some((i) => i.compId === 'rf433-tx');
-  const hasRfRx = hardware.active.some((i) => i.compId === 'rf433-rx');
-  const combinedRf433 = hasRfTx && hasRfRx;
   let motorEmitted = false;
-  let rfCombinedEmitted = false;
   const seenCounts: Record<string, number> = {};
   const uartAssigns = hardware.uartAssignments;
 
@@ -135,8 +131,9 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
     const thisServoSlot = isServo ? servoSlotIdx++ : 0;
     const hwId = inst.instanceId;
 
-    // Non-board-driver CodeProfile resolution ('generic-scaffold' or 'kcomp-portable' with auto-fallback for avr-only drivers)
-    if (!useBoardDriverPack) {
+    // Non-board-driver CodeProfile resolution ('generic-scaffold' or 'kcomp-portable' with auto-fallback for avr-only drivers).
+    // A module without a driver keeps the note of its own module.json in every profile.
+    if (!useBoardDriverPack && !hasNoDriverYet(def.id)) {
       const compat = getDriverCompat(def.id, board, activeProfile);
       const usePortableKcomp = activeProfile === 'kcomp-portable' && compat !== 'avr-only' && compat !== 'unsupported';
       if (!usePortableKcomp) {
@@ -190,26 +187,6 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
     if (inst.compId === 'dc-motor' && motorShieldCount > 0) continue;
 
     const c: DriverCodeTemplate = resolveDriverTemplate(activeDriver, inst.compId) || def.code || {};
-
-    if (combinedRf433 && (inst.compId === 'rf433-tx' || inst.compId === 'rf433-rx')) {
-      (c.includes || []).forEach((i) => buf.pushInclude(i, null, hwId));
-      (c.defines || []).forEach((d) => buf.pushDefine(resolveVars(d, board, inst, def, suffixStr, thisServoSlot), null, hwId));
-      if (!rfCombinedEmitted) {
-        rfCombinedEmitted = true;
-        buf.pushGlobal('RH_ASK rfDriver(2000, RF433_RX_PIN, RF433_TX_PIN, 0);', null, hwId);
-        buf.pushSetup('if (!rfDriver.init()) {', null, hwId);
-        buf.pushSetup('  Serial.println(F("CRITICAL ERROR: 433MHz RF driver init failed! Check wiring."));', null, hwId);
-        buf.pushSetup('  while (1);', null, hwId);
-        buf.pushSetup('}', null, hwId);
-        buf.pushHwLoop('// rfDriver.send((uint8_t*)msg, strlen(msg)); rfDriver.waitPacketSent();', null, hwId);
-        buf.pushHwLoop(
-          '// uint8_t buf[12]; uint8_t len = sizeof(buf); if (rfDriver.recv(buf, &len)) { /* handle */ }',
-          null,
-          hwId
-        );
-      }
-      continue;
-    }
 
     (c.includes || []).forEach((i) => buf.pushInclude(i, null, hwId));
 

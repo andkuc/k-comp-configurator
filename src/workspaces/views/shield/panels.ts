@@ -390,9 +390,8 @@ export function bindShieldPanelEvents(
   host.querySelectorAll<HTMLInputElement>('[data-pour-opt]').forEach((chk) => {
     chk.addEventListener('change', () => {
       const patch = chk.dataset.pourOpt === 'thermal' ? { thermalRelief: chk.checked } : { removeDeadCopper: chk.checked };
-      for (const z of store.doc?.zones || []) {
-        if (z.netId === 'NET_GND') store.updateGndPourOption(z.layer, patch);
-      }
+      const layers = new Set((store.doc?.zones ?? []).filter((z) => z.netId === 'NET_GND').map((z) => z.layer));
+      for (const layer of layers) store.updateGndPourOption(layer, patch);
       handlers.onRefresh();
     });
   });

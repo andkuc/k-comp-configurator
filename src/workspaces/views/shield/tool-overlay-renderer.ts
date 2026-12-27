@@ -8,6 +8,7 @@ import {
   formatShieldLength,
   getFootprintDef,
   getPartCourtyardBoundsUm,
+  getZonePolygonUm,
   isGroupSelectionEmpty
 } from '../../../core/shield';
 import type { ShieldSessionStore } from './session-store';
@@ -29,14 +30,15 @@ export function drawShieldToolOverlays(
 
   // 1. Unpoured copper zone outlines (so ripup-ed zones stay visibly inspectable)
   for (const z of store.doc.zones) {
-    if (z.poured !== false || z.polygon.length < 3) continue;
-    if (!store.layerVisibility[z.layer]) continue;
+    if (z.poured !== false || !store.layerVisibility[z.layer]) continue;
+    const polygon = getZonePolygonUm(store.doc, z);
+    if (polygon.length < 3) continue;
     ctx.save();
     ctx.beginPath();
-    const p0 = store.worldToScreenPx(z.polygon[0].xUm, z.polygon[0].yUm);
+    const p0 = store.worldToScreenPx(polygon[0].xUm, polygon[0].yUm);
     ctx.moveTo(p0.x, p0.y);
-    for (let i = 1; i < z.polygon.length; i++) {
-      const pt = store.worldToScreenPx(z.polygon[i].xUm, z.polygon[i].yUm);
+    for (let i = 1; i < polygon.length; i++) {
+      const pt = store.worldToScreenPx(polygon[i].xUm, polygon[i].yUm);
       ctx.lineTo(pt.x, pt.y);
     }
     ctx.closePath();

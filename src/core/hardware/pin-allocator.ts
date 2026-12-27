@@ -15,7 +15,7 @@ import type {
   SuitableBoardPin
 } from '../../types';
 import { getCompDef, getDisplayLabel, isPinOpen, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
-import { createCircuitPinLookup, isFreePin } from './circuit-pins';
+import { circuitClaimId, createCircuitPinLookup, createPinOccupancy, isFreePin, type PinOccupancy } from './circuit-pins';
 import { findMonitorDivider, isSourcePart } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
 
@@ -53,7 +53,7 @@ export function getExternalPinClaims(
   const circuit = state.circuit?.boardId === board.id ? state.circuit : null;
   for (const source of circuit?.parts.filter(isSourcePart) ?? []) {
     const pinId = circuit && findMonitorDivider(board, circuit, source)?.pinId;
-    if (pinId && !claims[pinId]) claims[pinId] = { instanceId: `circuit:${source.id}`, compName: source.refDes, compPinId: pinId };
+    if (pinId && !claims[pinId]) claims[pinId] = { instanceId: circuitClaimId(source.id), compName: source.refDes, compPinId: pinId };
   }
   const shieldSummary = summarizeShieldDocument(state.shield, board);
   if (shieldSummary) {
@@ -94,6 +94,11 @@ export function getOnboardPinUsage(): Record<string, OnboardPinUsageEntry> {
   }
 
   return used;
+}
+
+/** What is on each pin, for lists, tooltips and numbers. The claims alone leave out circuit parts: they also decide about DIP switches and conflicts. */
+export function getPinOccupancy(): (pinId: string) => PinOccupancy {
+  return createPinOccupancy(getActiveBoard(), state.circuit, getExternalPinClaims(), getOnboardPinUsage());
 }
 
 export function getPinUsageCounts(

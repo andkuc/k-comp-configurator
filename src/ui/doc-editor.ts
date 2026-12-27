@@ -11,6 +11,7 @@ import {
 import { resolveAssetUrl } from '../core/constants';
 import { escapeHtml } from '../core/html';
 import { t } from '../i18n/index';
+import { noLibraryComment } from './api-compat-badge';
 import type { ComponentDef, ModuleDocQuality, ModuleGuideDoc, SignalFlowDirection } from '../types';
 import { showToast } from './dom-utils';
 import { badgeClass } from './inspector';
@@ -238,7 +239,7 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
 
     const packTpl = activeDriver?.codeTemplates?.[def.id] || activeDriver?.codeTemplates?.default;
     const incs = packTpl?.includes || packTpl?.imports || (activeDriver ? [`#include <${activeDriver.entrypoint}>`] : (def.code?.includes || []));
-    const libText = incs.length ? incs.join('\n') : t('info.noLibComment');
+    const libText = incs.length ? incs.join('\n') : noLibraryComment(def.id);
 
     const unified = buildUnifiedInfoSections({
       compKey: def.id,

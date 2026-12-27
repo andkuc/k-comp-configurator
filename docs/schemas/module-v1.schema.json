@@ -398,7 +398,7 @@
         },
         "functions": {
           "type": "array",
-          "minItems": 1,
+          "description": "Empty together with verified: false marks a module as in progress: there is no driver for it yet.",
           "items": { "$ref": "#/$defs/portableApiFunction" }
         }
       }

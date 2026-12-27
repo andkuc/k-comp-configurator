@@ -249,7 +249,8 @@ export interface ShieldCopperZone {
   readonly thermalGapUm: IntUm;
   readonly removeDeadCopper: boolean;
   readonly poured?: boolean;
-  readonly polygon: ReadonlyArray<PointUm>;
+  /** Shape drawn by hand. Without one the zone is a board pour: it always reaches to the edge of the board (`getZonePolygonUm`, #180). */
+  readonly polygon?: ReadonlyArray<PointUm>;
 }
 
 export type ShieldGraphicKind =

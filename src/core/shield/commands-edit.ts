@@ -11,6 +11,7 @@ import type {
   ShieldVia
 } from '../../types';
 import type { ShieldCommand } from './commands';
+import { getZonePolygonUm } from './copper-pour';
 import { getFootprintDef } from './footprints';
 import { flipGraphicItem, getGraphicBoundsUm, translateGraphicItem } from './graphics-geom';
 import { getPartCourtyardBoundsUm } from './model';
@@ -338,7 +339,7 @@ export function hitTestZoneBoundary(
   toleranceUm: IntUm = 900
 ): ShieldCopperZone | null {
   for (const zone of doc.zones) {
-    const pts = zone.polygon;
+    const pts = getZonePolygonUm(doc, zone);
     if (pts.length < 3) continue;
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i];

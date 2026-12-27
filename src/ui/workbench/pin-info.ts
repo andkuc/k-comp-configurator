@@ -3,7 +3,7 @@
 // Board Pin Info: label and who uses the pin, for the hover tooltip and the info pinned by a tap (#95)
 import { getActiveBoard } from '../../boards';
 import { findPowerInput, minInputVoltage, resolveBoardNet } from '../../core/board-nets';
-import { getExternalPinClaims, getOnboardPinUsage } from '../../core/hardware';
+import { getPinOccupancy } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
 import { getNetMeta } from '../../core/net-meta';
 import { getLocale, t, tBlockedPin } from '../../i18n/index';
@@ -26,11 +26,12 @@ function boardPinInfo(pinId: string): TouchInfo | null {
   const board = getActiveBoard();
   const meta = board.pins[pinId];
   if (!meta) return null;
-  const ext = getExternalPinClaims()[pinId];
-  const ob = getOnboardPinUsage()[pinId];
+  const { claim: ext, onboard: ob, parts } = getPinOccupancy()(pinId);
   // A 5 V pin can also take a supply, but its first purpose is to feed modules, so it keeps the info of a rail.
   const input = resolveBoardNet(board, pinId).nominalVoltageV === undefined ? findPowerInput(board, pinId) : undefined;
-  let status = t('tip.pinFree');
+  const partsInfo = parts.length ? t('tip.pinParts', { parts: escapeHtml(parts.join(', ')) }) : '';
+  // A bus stays open for modules with pull-ups on it, every other pin is taken by its circuit parts (#197).
+  let status = partsInfo && !meta.shared ? '' : t('tip.pinFree');
   if (meta.blocked) {
     status = t('tip.pinReserved', { reason: escapeHtml(tBlockedPin(pinId, true)) });
   } else if (ext) {
@@ -43,7 +44,7 @@ function boardPinInfo(pinId: string): TouchInfo | null {
   } else if (meta.caps.includes('DC_IN_GND')) {
     status = escapeHtml(getNetMeta(pinId).label);
   }
-  return { html: `<strong>${escapeHtml(meta.label)}</strong><br>${status}` };
+  return { html: `<strong>${escapeHtml(meta.label)}</strong><br>${[status, partsInfo].filter(Boolean).join('<br>')}` };
 }
 
 /** Info of board pin `pinId` on its hit area; a tap also ends a circuit wire that waits for its second pin. */

@@ -76,6 +76,7 @@ function activeDescriptor(): WorkspaceDescriptor {
 function createWorkspaceContext(derivedOverride?: DerivedWorkspace): WorkspaceContext {
   const owner = activeDescriptor();
   return {
+    targetVersion: owner.targetVersion,
     getDerived: () => derivedOverride || projectStore.getDerived(),
     getActiveNodeId: () => projectStore.getActiveNodeId(),
     switchWorkspace: (id: WorkspaceId) => activateWorkspace(id),
@@ -214,7 +215,7 @@ export function renderWorkspaceSwitcher(): void {
               data-ws-id="${w.id}"
               role="tab"
               aria-selected="${String(isActive)}"
-              title="${escapeHtml(t(w.titleKey))}">
+              title="${escapeHtml(t(w.titleKey, { ver: w.targetVersion }))}">
         <span class="ws-tab-ico" aria-hidden="true">${w.icon}</span>
         <span class="ws-tab-lbl">${escapeHtml(t(w.labelKey))}</span>
         ${tagHtml}

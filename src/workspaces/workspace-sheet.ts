@@ -30,7 +30,7 @@ function entryHtml(ws: WorkspaceDescriptor, activeId: string): string {
       <span class="sheet-item-ico" aria-hidden="true">${ws.icon}</span>
       <span class="sheet-item-text">
         <span class="sheet-item-lbl">${escapeHtml(t(ws.labelKey))}</span>
-        <span class="sheet-item-sub">${escapeHtml(t(ws.titleKey))}</span>
+        <span class="sheet-item-sub">${escapeHtml(t(ws.titleKey, { ver: ws.targetVersion }))}</span>
       </span>
       ${ws.isLive?.() ? '<span class="ws-live-dot" aria-hidden="true"></span>' : ''}
     </button>`;

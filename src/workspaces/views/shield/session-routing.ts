@@ -19,6 +19,7 @@ import {
   cmdResizeNetTraces,
   cmdUpsertCopperZone,
   createDefaultGndZone,
+  findGndBoardPour,
   createRuleVia,
   evaluateLiveRouteClearance,
   getDefaultTraceWidthForNet,
@@ -341,7 +342,7 @@ function leadAroundVia(host: RouteSessionHost, viaId: string, label: string): vo
 
 export function toggleGndPourAction(host: RouteSessionHost, layer: CopperLayerId): void {
   if (!host.doc) return;
-  const existing = host.doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === layer) || null;
+  const existing = findGndBoardPour(host.doc, layer);
   if (existing) {
     host.execute(cmdUpsertCopperZone(existing, null, `Remove ${layer} GND Pour`));
   } else {
@@ -355,7 +356,7 @@ export function updateGndPourOptionAction(
   patch: Partial<Pick<ShieldCopperZone, 'thermalRelief' | 'removeDeadCopper'>>
 ): void {
   if (!host.doc) return;
-  const existing = host.doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === layer);
+  const existing = findGndBoardPour(host.doc, layer) ?? host.doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === layer);
   if (existing) {
     host.execute(cmdUpsertCopperZone(existing, { ...existing, ...patch }, `Update ${layer} GND Pour`));
   }
@@ -370,7 +371,7 @@ export function applyCoachQuickFixAction(host: RouteSessionHost, fix: ShieldCoac
   } else if (fix.kind === 'normalize-vias') {
     host.execute(cmdNormalizeViasToRules(host.doc));
   } else if (fix.kind === 'enable-gnd-pour') {
-    if (!host.doc.zones.some((z) => z.netId === 'NET_GND' && z.layer === fix.layer)) {
+    if (!findGndBoardPour(host.doc, fix.layer)) {
       toggleGndPourAction(host, fix.layer);
     }
   } else if (fix.kind === 'sync-pour-rules') {

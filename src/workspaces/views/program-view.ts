@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Program Workspace View Module (Preview Shell -> v0.5.0 Blockly + CodeMirror 6 over ProgramIR)
+// Program Workspace View Module (Preview Shell for Blockly + CodeMirror 6 over ProgramIR)
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import type { DerivedWorkspace } from '../../store/bus';
@@ -21,7 +21,7 @@ export function createProgramWorkspaceModule(): WorkspaceModule {
       <div class="ws-stage-card">
         <div class="ws-stage-head">
           <div>
-            <span class="ws-pill-tag">${escapeHtml(t('ws.roadmapTag', { ver: 'v0.5' }))}</span>
+            <span class="ws-pill-tag">${escapeHtml(t('ws.roadmapTag', { ver: context.targetVersion }))}</span>
             <h2>${escapeHtml(t('ws.programHeading'))}</h2>
             <p>${escapeHtml(t('ws.programDesc'))}</p>
           </div>

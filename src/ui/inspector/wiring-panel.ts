@@ -8,9 +8,9 @@ import {
   getCompDef,
   getDisplayLabel,
   getInstanceAddress,
-  getExternalPinClaims,
-  getOnboardPinUsage,
-  toggleOnboardComponent
+  getPinOccupancy,
+  toggleOnboardComponent,
+  withPartNames
 } from '../../core/hardware';
 import { t, tBlockedPin } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
@@ -24,9 +24,15 @@ import {
   hydrateOnboardActiveIcons
 } from './active-modules-panel';
 
+/** Who is on a pin. The circuit parts have a place of their own, so that a long module name does not push them out of sight. */
+function whoHtml(text: string, parts: ReadonlyArray<string>): string {
+  const names = parts.join(', ');
+  const extra = text && names ? ` <span class="bp-status-who bp-status-parts">· ${escapeHtml(names)}</span>` : '';
+  return `<span class="bp-status-who">${escapeHtml(text || names)}</span>${extra}`;
+}
+
 export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
-  const extClaims = getExternalPinClaims();
-  const obUsage = getOnboardPinUsage();
+  const pinOccupancy = getPinOccupancy();
   const allPins = getActiveBoard().pins;
   const flt = state.pinFilter || 'all';
   const keepRow = (isFree: boolean): boolean => flt === 'all' || (flt === 'free' ? isFree : !isFree);
@@ -45,8 +51,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
 
   const renderSignalRow = (bpId: string, displayName: string, capHint: string): string => {
     const meta = allPins[bpId];
-    const ext = extClaims[bpId];
-    const ob = obUsage[bpId];
+    const { claim: ext, onboard: ob, parts, partId } = pinOccupancy(bpId);
 
     if (meta && meta.blocked) {
       if (!keepRow(false)) return '';
@@ -58,25 +63,28 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
             <span class="bp-name">${displayName}</span>
             ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
           </span>
-          <span class="bp-right"><span class="bp-status-who">🔒 ${shortReason}</span></span>
+          <span class="bp-right">${whoHtml(`🔒 ${shortReason}`, parts)}</span>
         </div>`;
     }
 
-    if (ext) {
+    if (ext || (parts.length && !ob)) {
       if (!keepRow(false)) return '';
-      const inst = state.active.find((i) => i.instanceId === ext.instanceId);
+      const inst = state.active.find((i) => i.instanceId === ext?.instanceId);
       const def = inst ? getCompDef(inst.compId) : null;
-      const pSpec = def ? def.pins.find((p) => p.id === ext.compPinId) : null;
+      const pSpec = def ? def.pins.find((p) => p.id === ext?.compPinId) : null;
       const dotCol = pSpec?.color || '#38bdf8';
-      const whoLbl = `${def ? getDisplayLabel(def) : ext.compName} (${ext.compPinId})`;
+      const user = ext ? `${def ? getDisplayLabel(def) : ext.compName} (${ext.compPinId})` : '';
+      const whoLbl = withPartNames(user, parts);
+      // A signal of the Shield has nothing to show on the workbench, so its row is no button.
+      const focus = inst ? `data-focus-pin="${escapeHtml(inst.instanceId)}"` : (partId ? `data-focus-part="${escapeHtml(partId)}"` : '');
       return `
-        <div class="bp-row is-clickable" data-focus-pin="${ext.instanceId}" title="${escapeHtml(t('inspector.pinClickFocus', { who: whoLbl }))}">
+        <div class="bp-row ${focus ? 'is-clickable' : ''}" ${focus} title="${escapeHtml(focus ? t('inspector.pinClickFocus', { who: whoLbl }) : whoLbl)}">
           <span class="bp-left">
             <span class="pin-dot" style="background:${dotCol}"></span>
             <span class="bp-name">${displayName}</span>
             ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
           </span>
-          <span class="bp-right"><span class="bp-status-who">${escapeHtml(whoLbl)}</span></span>
+          <span class="bp-right">${whoHtml(user, parts)}</span>
         </div>`;
     }
 
@@ -85,14 +93,14 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
       const tag = ob.dip ? `S1-${ob.dip}` : 'ON';
       const canToggle = !ob.hardwired && !ob.lockedBySlot;
       return `
-        <div class="bp-row is-onboard" title="${escapeHtml(t('inspector.pinOnboardTitle', { name: ob.name }))}">
+        <div class="bp-row is-onboard" title="${escapeHtml(t('inspector.pinOnboardTitle', { name: withPartNames(ob.name, parts) }))}">
           <span class="bp-left">
             <span class="pin-dot" style="background:${ob.color}"></span>
             <span class="bp-name">${displayName}</span>
             ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
           </span>
           <span class="bp-right">
-            <span class="bp-status-who">${escapeHtml(ob.name)} (${tag})</span>
+            ${whoHtml(`${ob.name} (${tag})`, parts)}
             ${canToggle ? `<button class="bp-free-btn" type="button" data-free-ob="${ob.onboardId}" title="${escapeHtml(t('inspector.btnFreeTitle', { name: ob.name, pin: bpId }))}">${escapeHtml(t('inspector.btnFree'))}</button>` : ''}
           </span>
         </div>`;
@@ -122,8 +130,8 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     const i2cPins: Array<[string, string, string]> = entries
       .filter(([, m]) => m.group === 'i2c')
       .map(([id, m]) => [id, id, m.capHint || 'I2C']);
-    const analogFreeN = analogPins.filter(([id]) => !allPins[id]?.blocked && !extClaims[id] && !obUsage[id]).length;
-    const digitalFreeN = digitalPins.filter(([id]) => !allPins[id]?.blocked && !extClaims[id] && !obUsage[id]).length;
+    const analogFreeN = analogPins.filter(([id]) => pinOccupancy(id).isFree).length;
+    const digitalFreeN = digitalPins.filter(([id]) => pinOccupancy(id).isFree).length;
     const i2cExtNamesN = state.active
       .filter((i) => getCompDef(i.compId)?.interface === 'I2C')
       .map((i) => getDisplayLabel(getCompDef(i.compId)));
@@ -133,7 +141,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     const i2cRowsN = i2cPins.map(([id, lbl, cap]) => keepRow(!i2cExtNamesN.length) ? `
       <div class="bp-row ${!i2cExtNamesN.length ? 'is-free' : ''}">
         <span class="bp-left"><span class="pin-dot" style="background:${id === 'GPIO8' ? '#10b981' : '#eab308'}"></span><span class="bp-name">${lbl}</span><span class="bp-cap">${cap}</span></span>
-        <span class="bp-right"><span class="bp-status-who">${escapeHtml(i2cSummaryN)}</span></span>
+        <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummaryN, pinOccupancy(id).parts))}">${whoHtml(i2cSummaryN, pinOccupancy(id).parts)}</span>
       </div>` : '').join('');
     const countCap = (capName: string): number =>
       state.active.filter((i) => Object.values(i.pinMap).some((bp) => Boolean(bp && allPins[bp]?.caps?.includes(capName)))).length;
@@ -193,7 +201,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     ['D1',  'D1',   'TX'],
     ['D0',  'D0',   'RX']
   ];
-  const digitalFree = digitalList.filter(([id]) => !allPins[id]?.blocked && !extClaims[id] && !obUsage[id]).length;
+  const digitalFree = digitalList.filter(([id]) => pinOccupancy(id).isFree).length;
   const digitalRowsHtml = digitalList.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)).join('');
 
   const analogSig: Array<[string, string, string]> = [
@@ -202,7 +210,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     ['A2', 'A2', 'ADC'],
     ['A3', 'A3', 'ADC']
   ];
-  const analogFree = analogSig.filter(([id]) => !allPins[id]?.blocked && !extClaims[id] && !obUsage[id]).length;
+  const analogFree = analogSig.filter(([id]) => pinOccupancy(id).isFree).length;
   const i2cExtNames = state.active
     .filter((i) => getCompDef(i.compId)?.interface === 'I2C')
     .map((i) => getDisplayLabel(getCompDef(i.compId)));
@@ -214,16 +222,18 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     ? t('inspector.i2cBusUsed', { count: i2cUsers.length, list: `${i2cUsers.slice(0, 2).join(', ')}${i2cUsers.length > 2 ? '…' : ''}` })
     : t('inspector.i2cBusFree');
   const i2cFree = !i2cUsers.length;
+  const renderBusRow = (id: string, cap: string, dot: string): string => {
+    if (!keepRow(i2cFree)) return '';
+    const { parts } = pinOccupancy(id);
+    return `<div class="bp-row ${i2cFree ? 'is-free' : ''}">
+       <span class="bp-left"><span class="pin-dot" style="background:${dot}"></span><span class="bp-name">${id}</span><span class="bp-cap">${cap}</span></span>
+       <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummary, parts))}">${whoHtml(i2cSummary, parts)}</span>
+     </div>`;
+  };
   const analogRowsHtml = [
     ...analogSig.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)),
-    keepRow(i2cFree) ? `<div class="bp-row ${i2cFree ? 'is-free' : ''}">
-       <span class="bp-left"><span class="pin-dot" style="background:#10b981"></span><span class="bp-name">A4</span><span class="bp-cap">SDA</span></span>
-       <span class="bp-right"><span class="bp-status-who" title="${escapeHtml(i2cSummary)}">${escapeHtml(i2cSummary)}</span></span>
-     </div>` : '',
-    keepRow(i2cFree) ? `<div class="bp-row ${i2cFree ? 'is-free' : ''}">
-       <span class="bp-left"><span class="pin-dot" style="background:#eab308"></span><span class="bp-name">A5</span><span class="bp-cap">SCL</span></span>
-       <span class="bp-right"><span class="bp-status-who" title="${escapeHtml(i2cSummary)}">${escapeHtml(i2cSummary)}</span></span>
-     </div>` : ''
+    renderBusRow('A4', 'SDA', '#10b981'),
+    renderBusRow('A5', 'SCL', '#eab308')
   ].join('');
 
   const i2cHeadersList: Array<[string, string]> = [
@@ -320,12 +330,8 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
 }
 
 function countFreeIoPins(): number {
-  const board = getActiveBoard();
-  const extClaims = getExternalPinClaims();
-  const obUsage = getOnboardPinUsage();
-  const allPins = board.pins;
-  const ioPins = Object.entries(allPins).filter(([, m]) => m.signalPin).map(([id]) => id);
-  return ioPins.filter((id) => !allPins[id]?.blocked && !extClaims[id] && !obUsage[id]).length;
+  const pinOccupancy = getPinOccupancy();
+  return Object.entries(getActiveBoard().pins).filter(([id, m]) => m.signalPin && pinOccupancy(id).isFree).length;
 }
 
 export function renderActiveComponentsInspector(dipStates: DipSwitchState[], supplies: ReadonlyArray<SupplyStatus> = []): void {
@@ -394,6 +400,12 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
       uiSessionStore.patch({ focusedId: next });
       appBus.emit('workspace:recompute');
       if (next) appBus.emit('target:flash', { instanceId: next, panIfOffscreen: true });
+    });
+  });
+
+  list.querySelectorAll<HTMLElement>('[data-focus-part]').forEach((el) => {
+    el.addEventListener('click', () => {
+      appBus.emit('target:flash', { circuitPartId: el.dataset.focusPart });
     });
   });
 

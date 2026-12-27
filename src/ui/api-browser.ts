@@ -14,8 +14,9 @@ import {
   isDriverPackL10nLoaded, loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
 import { getActiveBoard, getActiveOnboardVariant } from '../boards';
-import { getDriverCompat, normalizeCodeProfile } from '../core/code-profiles';
+import { normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
+import { buildDriverCompatBadgeHtml, buildDriverStateBadgeHtml, buildPlainHeaderHtml } from './api-compat-badge';
 import { appBus } from '../store/bus';
 import type { ApiPhase, BoardOnboardPeripheral, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
 
@@ -425,21 +426,12 @@ export function renderApiBrowserUI() {
             <span class="api-comp-title">${escapeHtml(e.title)}</span>
             ${includeStmt
               ? `<button type="button" class="api-hdr-chip" data-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(e.header)}&gt;</span></button>`
-              : `<span class="api-hdr-plain">${escapeHtml(e.header)}</span>`}
+              : buildPlainHeaderHtml(e.key, e.header)}
             ${e.pdfLink
               ? `<a class="api-pdf-link" href="${escapeHtml(e.pdfLink.url)}" target="_blank" rel="noopener" title="${escapeHtml(t('info.docsOpenTitle', { file: e.pdfLink.filename }))}" aria-label="${escapeHtml(e.pdfLink.filename)}">📄</a>`
               : ''}
             ${buildLoopCadenceBadgeHtml(e.loopContract)}
-            ${(() => {
-              const curBoard = getActiveBoard();
-              if (curBoard.mcu.family !== 'avr') {
-                const compat = getDriverCompat(e.key, curBoard);
-                if (compat === 'avr-only') return `<span class="api-compat-badge is-avr" title="${escapeHtml(t('api.compatAvrOnlyTitle'))}">${escapeHtml(t('api.compatAvrOnly'))}</span>`;
-                if (compat === 'portable-untested') return `<span class="api-compat-badge is-beta" title="${escapeHtml(t('api.compatUntestedTitle'))}">${escapeHtml(t('api.compatUntested'))}</span>`;
-                return `<span class="api-compat-badge is-verified" title="${escapeHtml(t('api.compatVerifiedTitle'))}">${escapeHtml(t('api.compatVerified'))}</span>`;
-              }
-              return !e.verified ? `<span class="api-beta-badge" title="${escapeHtml(t('api.betaHint'))}">BETA</span>` : '';
-            })()}
+            ${buildDriverCompatBadgeHtml(e.key, e.verified, getActiveBoard())}
             <span class="api-fn-count">${e.functions.length}</span>
           </div>
           ${isOpen ? `<div class="api-comp-body">${fnsHtml}${fieldsHtml}${macrosHtml}</div>` : ''}
@@ -654,9 +646,9 @@ export function buildComponentApiCardHtml(compKey: string): string {
         <span class="api-comp-title">${escapeHtml(t('info.apiExpandLabel'))}</span>
         ${includeStmt
           ? `<button type="button" class="api-hdr-chip" data-info-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(entry.header)}&gt;</span></button>`
-          : `<span class="api-hdr-plain">${escapeHtml(entry.header)}</span>`}
+          : buildPlainHeaderHtml(entry.key, entry.header)}
         ${buildLoopCadenceBadgeHtml(entry.loopContract)}
-        ${!entry.verified ? `<span class="api-beta-badge" title="${escapeHtml(t('api.betaHint'))}">BETA</span>` : ''}
+        ${buildDriverStateBadgeHtml(entry.key, entry.verified)}
         <span class="api-fn-count">${escapeHtml(countLabel)}</span>
       </div>
       <div class="api-comp-body info-api-body hidden">

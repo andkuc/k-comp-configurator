@@ -752,6 +752,10 @@
   white-space: nowrap;
   max-width: 175px;
 }
+.bp-status-parts {
+  flex-shrink: 0;
+  max-width: 96px;
+}
 .bp-row.is-onboard .bp-status-who { color: #fde68a; }
 .bp-row.is-reserved .bp-status-who { color: #fca5a5; }
 .bp-free-btn {

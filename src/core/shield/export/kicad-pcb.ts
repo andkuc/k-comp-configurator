@@ -3,7 +3,7 @@
 // Zero-Dependency KiCad 8 (.kicad_pcb) S-Expression Exporter (Decision 6A — Zero-Lock-In Escape Hatch)
 import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
 import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
-import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
+import { computeShieldCopperPours, getZonePolygonUm, type ComputedPourIsland } from '../copper-pour';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
@@ -250,7 +250,7 @@ export function generateShieldKicadPcb(
   // 7. Copper Zones (+ optional computed filled polygons)
   for (const z of doc.zones) {
     const nNum = netIndex.get(z.netId) ?? 0;
-    const pts = z.polygon.map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
+    const pts = getZonePolygonUm(doc, z).map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
     const zoneIslands = islands.filter((i) => i.zoneId === z.id);
     lines.push(
       `  (zone`,

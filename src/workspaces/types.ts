@@ -48,6 +48,7 @@ export interface WorkspaceDescriptor {
   labelKey: string;
   titleKey: string;
   status: 'active' | 'preview';
+  /** Release a `preview` workspace is planned for. The only place with this number: texts take it as `{ver}`. */
   targetVersion?: string;
   /** Feature flag that shows the workspace; without one it is always available. */
   featureKey?: FeatureKey;
@@ -60,6 +61,8 @@ export interface WorkspaceDescriptor {
 }
 
 export interface WorkspaceContext {
+  /** `targetVersion` of the descriptor, for a view that announces it. */
+  targetVersion?: string;
   getDerived: () => DerivedWorkspace;
   getActiveNodeId: () => string;
   switchWorkspace: (id: WorkspaceId) => Promise<WorkspaceId>;

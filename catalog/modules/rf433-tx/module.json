@@ -74,51 +74,22 @@
     ]
   },
   "code": {
-    "includes": [
-      "#include <RH_ASK.h>"
-    ],
+    "includes": [],
     "defines": [
       "#define RF433_TX_PIN {{PIN_TX}}"
     ],
-    "globals": [
-      "RH_ASK rfTx(2000, 0, RF433_TX_PIN, 0);"
-    ],
+    "globals": [],
     "setup": [
-      "if (!rfTx.init()) {",
-      "  Serial.println(F(\"CRITICAL ERROR: 433MHz Transmitter init failed! Check wiring.\"));",
-      "  while (1);",
-      "}"
+      "pinMode(RF433_TX_PIN, OUTPUT);",
+      "// 433 MHz Transmitter: in progress, there is no library for it yet. Only its pin is set up, it does not send anything."
     ],
-    "loop": [
-      "// rfTx.send((uint8_t*)msg, strlen(msg)); rfTx.waitPacketSent();"
-    ]
+    "loop": []
   },
   "portableApi": {
-    "header": "RH_ASK.h",
-    "verified": true,
+    "header": "In progress (no driver yet)",
+    "verified": false,
     "macros": [],
-    "functions": [
-      {
-        "sig": "bool rfTx.init()",
-        "call": "if (!rfTx.init()) { while (1); }",
-        "phase": "setup",
-        "desc": {
-          "en": "Setup: Initializes the 433 MHz ASK transmitter driver.",
-          "de": "Setup: Initialisiert den 433-MHz-ASK-Funksender.",
-          "sq": "Setup: Inicializon dhënësin radio 433 MHz ASK."
-        }
-      },
-      {
-        "sig": "bool rfTx.send(uint8_t* data, uint8_t len)",
-        "call": "uint8_t code = 'A';\nrfTx.send(&code, 1);\nrfTx.waitPacketSent();",
-        "phase": "output",
-        "desc": {
-          "en": "Transmit: Sends 1 byte (or packet) over 433 MHz and waits until transmission completes.",
-          "de": "Senden: Überträgt 1 Byte (oder Paket) per 433-MHz-Funk und wartet auf Abschluss.",
-          "sq": "Transmeto: Dërgon 1 bajt (ose paketë) përmes 433 MHz dhe pret përfundimin."
-        }
-      }
-    ]
+    "functions": []
   },
   "shieldBridge": {
     "defaultMode": "socket-on-shield",

@@ -6,10 +6,14 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
+import { getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
+import { buildSketchString } from '../core/codegen';
 import { addComponent, getCompDef, getInstancePowerRail, setInstancePowerRail } from '../core/hardware';
 import { getActiveOnboardDefs, state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore } from '../store';
+import { buildComponentApiCardHtml } from '../ui/api-browser';
+import { openComponentInfo } from '../ui/modals';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 
 const MODULES = resolve(process.cwd(), 'catalog/modules');
@@ -58,6 +62,7 @@ function resetEnv(boardId: string): void {
   projectStore.reset();
   const board = setActiveBoard(boardId);
   state.boardId = board.id;
+  state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.catalog = CATALOG;
   state.active = [];
@@ -178,6 +183,88 @@ describe('Round TFT (SPI board, in progress until #125)', () => {
     }
     const code = [...def.code!.setup!, ...def.code!.loop!].join('\n');
     expect(code).not.toMatch(/while\s*\(1\)|Wire\./);
+  });
+});
+
+/** The sketch without its header comment, which explains `while (1);` in every sketch. */
+function sketchBody(): string {
+  return buildSketchString([]).replace(/^\/\*[\s\S]*?\*\//, '');
+}
+
+describe('433 MHz radio modules (in progress until #198)', () => {
+  const RADIO = ['rf433-rx', 'rf433-tx'];
+
+  it.each(RADIO)('marks %s as not supported yet in every language', (id) => {
+    resetEnv('kcomp-v2');
+    for (const lang of ['en', 'de', 'sq']) {
+      const guide = readFileSync(resolve(MODULES, id, `guide.${lang}.md`), 'utf8');
+      expect(guide).toMatch(/^friendlyName: .*\((in progress|in Arbeit|në punim)\)/m);
+      expect(guide).toMatch(/^shortWarn: .*(library|Bibliothek|bibliotekë)/m);
+      expect(guide).not.toMatch(/RH_ASK|RadioHead/);
+    }
+  });
+
+  it.each(
+    ['kcomp-v2', 'esp32-s3-devkit'].flatMap((boardId) =>
+      getSupportedProfiles(BOARDS[boardId])
+        .filter((p) => p.language === 'cpp')
+        .flatMap((p) => [['rf433-rx'], ['rf433-tx'], RADIO].map((ids) => ({ boardId, profile: p.id, ids })))
+    )
+  )('writes a sketch without a library for $ids on $boardId ($profile) and says so', async ({ boardId, profile, ids }) => {
+    resetEnv(boardId);
+    state.codeProfile = profile;
+    for (const id of ids) await addComponent(id, { skipUndo: true });
+    expect(state.active).toHaveLength(ids.length);
+
+    const code = sketchBody();
+    expect(code).not.toMatch(/#include|RH_ASK|while\s*\(1\)/);
+    expect(code.match(/in progress, there is no library for it yet/g)).toHaveLength(ids.length);
+    if (ids.includes('rf433-rx')) expect(code).toContain('pinMode(RF433_RX_PIN, INPUT);');
+    if (ids.includes('rf433-tx')) expect(code).toContain('pinMode(RF433_TX_PIN, OUTPUT);');
+  });
+});
+
+describe('Modules without a driver', () => {
+  it.each(['tft-gc9a01', 'rf433-rx', 'rf433-tx'])('never calls %s verified, on no board and in no profile', (id) => {
+    for (const board of Object.values(BOARDS)) {
+      resetEnv(board.id);
+      for (const profile of getSupportedProfiles(board)) {
+        state.codeProfile = profile.id;
+        expect(getDriverCompat(id, board, profile.id), `${board.id} ${profile.id}`).toBe('unsupported');
+        const card = buildComponentApiCardHtml(id);
+        expect(card).toContain('Not supported yet');
+        expect(card).not.toMatch(/BETA|no driver yet/);
+      }
+    }
+  });
+
+  it.each(['tft-gc9a01', 'rf433-rx', 'rf433-tx'])('does not claim in the info window that %s needs no library', (id) => {
+    resetEnv('kcomp-v2');
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8').replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/g, '');
+    openComponentInfo(id);
+    const text = document.querySelector('#infoModal')?.textContent ?? document.body.textContent ?? '';
+    expect(text).toContain('There is no library for this module yet');
+    expect(text).not.toContain('No external library needed');
+  });
+
+  it.each(['generic-scaffold', 'kcomp-portable'] as const)('does not stop the ESP32-S3 sketch (%s) because the round TFT stays silent on I2C', async (profile) => {
+    resetEnv('esp32-s3-devkit');
+    state.codeProfile = profile;
+    await addComponent('tft-gc9a01', { skipUndo: true });
+    const code = sketchBody();
+    expect(code).toContain('in progress, not usable yet');
+    expect(code).not.toMatch(/while\s*\(1\)/);
+  });
+
+  it('lets no module.json include a library that the compile server does not install', () => {
+    // Shipped with the board packages; everything else would end with "No such file or directory"
+    const installed = ['Wire.h', 'SPI.h', 'EEPROM.h', 'SoftwareSerial.h'];
+    for (const def of CATALOG.components) {
+      for (const line of def.code?.includes ?? []) {
+        const header = /#include\s*[<"]([^>"]+)[>"]/.exec(line)?.[1] ?? line;
+        expect(installed, `${def.id} includes ${header}`).toContain(header);
+      }
+    }
   });
 });
 

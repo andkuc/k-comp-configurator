@@ -7,7 +7,7 @@ import { state, getCleanProjectName, getActiveOnboardDefs } from '../core/state'
 import { $, syncProjectNameUI } from './dom-utils';
 import { openDialog } from './layout/dialog';
 import {
-  getCompDef, getDisplayLabel, getExternalPinClaims, getOnboardPinUsage,
+  getCompDef, getDisplayLabel, getPinOccupancy, withPartNames,
   computeDipStates, computeCriticalWarnings, computeUartAssignments
 } from '../core/hardware';
 import { CHARTER_WORK_PACKAGES, computeProposalHours, createEmptyProposal, normalizeProposal } from '../core/proposal';
@@ -45,26 +45,26 @@ function captureCleanDiagramSvg(): string {
 
 function buildLivePinManagementHtml(): string {
   const board = getActiveBoard();
-  const extClaims = getExternalPinClaims();
-  const obUsage = getOnboardPinUsage();
+  const pinOccupancy = getPinOccupancy();
   const allPins = board.pins;
+  const busParts = [...new Set(Object.values(board.defaultI2cPins ?? {}).flatMap((id) => pinOccupancy(id).parts))];
 
   const describePin = (bpId: string): { status: 'free' | 'used' | 'reserved'; text: string } => {
     const meta = allPins[bpId];
-    const ext = extClaims[bpId];
-    const ob = obUsage[bpId];
+    const { claim: ext, onboard: ob, parts } = pinOccupancy(bpId);
     if (ext) {
       const inst = state.active.find((i) => i.instanceId === ext.instanceId);
       const def = inst ? getCompDef(inst.compId) : null;
-      return { status: 'used', text: `${def ? getDisplayLabel(def) : ext.compName} (${ext.compPinId})` };
+      return { status: 'used', text: withPartNames(`${def ? getDisplayLabel(def) : ext.compName} (${ext.compPinId})`, parts) };
     }
     if (ob) {
       const tag = ob.dip ? `S1-${ob.dip}` : (ob.hardwired ? 'HW' : 'ON');
-      return { status: 'used', text: `${ob.name} (${tag})` };
+      return { status: 'used', text: withPartNames(`${ob.name} (${tag})`, parts) };
     }
     if (meta && meta.blocked) {
-      return { status: 'reserved', text: tBlockedPin(bpId, false) || meta.reason || t('charter.pinReserved') };
+      return { status: 'reserved', text: withPartNames(tBlockedPin(bpId, false) || meta.reason || t('charter.pinReserved'), parts) };
     }
+    if (parts.length) return { status: 'used', text: parts.join(', ') };
     return { status: 'free', text: t('charter.pinFree') };
   };
 
@@ -93,15 +93,13 @@ function buildLivePinManagementHtml(): string {
           return `${getDisplayLabel(d)}${d?.i2cAddr ? ` (${d.i2cAddr})` : ''}`;
         })
     ];
-    const i2cText = i2cUsers.length ? i2cUsers.join(' · ') : t('charter.pinFree');
-
     return `
       <table class="charter-pin-table">
         <tbody>
           ${rows}
           <tr>
             <td class="ch-pin-id"><strong>A4 / A5</strong></td>
-            <td colspan="3" class="ch-pin-st ${i2cUsers.length ? 'is-used' : 'is-free'}"><strong>I²C (SDA/SCL):</strong> ${escapeHtml(i2cText)}</td>
+            <td colspan="3" class="ch-pin-st ${i2cUsers.length ? 'is-used' : 'is-free'}"><strong>I²C (SDA/SCL):</strong> ${escapeHtml(withPartNames(i2cUsers.length ? i2cUsers.join(' · ') : t('charter.pinFree'), busParts))}</td>
           </tr>
         </tbody>
       </table>`;
@@ -112,7 +110,8 @@ function buildLivePinManagementHtml(): string {
   const usedPins: Array<{ id: string; desc: string }> = [];
   for (const [bpId, meta] of Object.entries(allPins)) {
     if (!meta.signalPin) continue;
-    if (extClaims[bpId] || obUsage[bpId]) {
+    const { claim, onboard, parts } = pinOccupancy(bpId);
+    if (claim || onboard || parts.length) {
       const info = describePin(bpId);
       const hole = carrierActive
         ? Object.entries(state.carrierWireMap || {}).find(([k]) => {
@@ -133,7 +132,7 @@ function buildLivePinManagementHtml(): string {
     });
 
   const freeCount = Object.entries(allPins)
-    .filter(([id, m]) => m.signalPin && !m.blocked && !extClaims[id] && !obUsage[id])
+    .filter(([id, m]) => m.signalPin && pinOccupancy(id).isFree)
     .length;
 
   const pairRows: string[] = [];
@@ -155,7 +154,7 @@ function buildLivePinManagementHtml(): string {
         ${pairRows.join('')}
         <tr>
           <td class="ch-pin-id"><strong>${escapeHtml(board.defaultI2cPins ? `${board.defaultI2cPins.sda}/${board.defaultI2cPins.scl}` : 'I²C')}</strong></td>
-          <td colspan="3" class="ch-pin-st ${i2cUsers.length ? 'is-used' : 'is-free'}"><strong>I²C Bus:</strong> ${escapeHtml(i2cUsers.length ? i2cUsers.join(' · ') : t('charter.pinFree'))} · ${escapeHtml(t('charter.freeIoSummary', { count: freeCount, board: board.shortName }))}</td>
+          <td colspan="3" class="ch-pin-st ${i2cUsers.length ? 'is-used' : 'is-free'}"><strong>I²C Bus:</strong> ${escapeHtml(withPartNames(i2cUsers.length ? i2cUsers.join(' · ') : t('charter.pinFree'), busParts))} · ${escapeHtml(t('charter.freeIoSummary', { count: freeCount, board: board.shortName }))}</td>
         </tr>
       </tbody>
     </table>`;

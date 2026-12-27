@@ -6,7 +6,7 @@ import { escapeHtml } from '../../core/html';
 import { state, getActiveOnboardDefs } from '../../core/state';
 import { $ } from '../dom-utils';
 import {
-  getCompDef, getExternalPinClaims, getOnboardPinUsage,
+  getCompDef, getPinOccupancy,
   getPendingPins, toggleDipSwitch, toggleOnboardComponent, computeDipStates
 } from '../../core/hardware';
 import { buildBreadboardBaseLayer } from './breadboard-svg';
@@ -319,8 +319,7 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
   if (!hl) return;
   hl.innerHTML = '';
 
-  const extClaims = getExternalPinClaims();
-  const obUsage = getOnboardPinUsage();
+  const pinOccupancy = getPinOccupancy();
 
   const drawPinCross = (pt: { x: number; y: number }, ringCol: string, crossCol: string, fillCol: string): void => {
     const r = document.createElementNS(SVG_NS, 'circle');
@@ -346,11 +345,12 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
   for (const bpId of signalPins) {
     const pt = getActiveBoard().pins[bpId];
     if (!pt) continue;
-    if (extClaims[bpId]) continue; // External connected wire dot drawn below
+    const { claim, onboard, isFree } = pinOccupancy(bpId);
+    if (claim) continue; // External connected wire dot drawn below
 
     if (pt.blocked) {
       drawPinCross(pt, '#ef4444', '#fecaca', 'rgba(127, 29, 29, 0.72)');
-    } else if (obUsage[bpId]) {
+    } else if (onboard) {
       drawPinCross(pt, '#f59e0b', '#fde68a', 'rgba(120, 53, 15, 0.68)');
       const pendingNeed = getPendingPins().some((pp) => pp.eligibleOnboard.some((c) => c.id === bpId));
       if (pendingNeed) {
@@ -364,7 +364,7 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
         pulse.setAttribute('class', 'pin-needs-free');
         hl.appendChild(pulse);
       }
-    } else {
+    } else if (isFree) {
       const freeRing = document.createElementNS(SVG_NS, 'circle');
       freeRing.setAttribute('cx', String(pt.x));
       freeRing.setAttribute('cy', String(pt.y));

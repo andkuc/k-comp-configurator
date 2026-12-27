@@ -3,6 +3,7 @@
 // Contextual Options Bar Controls & Event Bindings for the 6 v2 Drawing Tools (Polygon, Wire, Arc, Circle, Text, SVG/Logo)
 import type { ShieldLayerId, ShieldTextAlign } from '../../../types';
 import {
+  findGndBoardPour,
   umToUnit,
   unitToUm,
   type KneeMode,
@@ -71,7 +72,7 @@ export function renderShieldDrawOptionsHtml(
       const netOpts = doc.nets
         .map((n) => `<option value="${escapeHtml(n.id)}" ${cfg.zoneNetId === n.id ? 'selected' : ''}>${escapeHtml(n.label)}</option>`)
         .join('');
-      const hasBotGnd = doc.zones.some((z) => z.netId === 'NET_GND' && z.layer === 'B.Cu');
+      const hasBotGnd = findGndBoardPour(doc, 'B.Cu') !== null;
       return `
         <label class="shield-opt-group"><span>${escapeHtml(t('shield.drawLayerShort'))}</span>${layerSelect}</label>
         <label class="shield-opt-group"><span>Net</span><select class="shield-select shield-opt-select" data-draw-zone-net aria-label="Zone Net">${netOpts}</select></label>

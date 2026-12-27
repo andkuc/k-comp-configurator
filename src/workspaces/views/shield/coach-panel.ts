@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Didactic Pre-Flight Coach, Copper Pour Controls & Single-Net A* Assist Inspector Panel
 import { escapeHtml } from '../../../core/html';
-import type { ShieldDiagnosticIssue } from '../../../core/shield';
+import { findGndBoardPour, type ShieldDiagnosticIssue } from '../../../core/shield';
 import type { WorkspaceContext } from '../../types';
 import { measurePlacedHolder } from './holder-inspector';
 import type { ShieldSessionStore } from './session-store';
@@ -14,9 +14,9 @@ export function renderPourControlsHtml(
 ): string {
   const doc = store.doc;
   if (!doc) return '';
-  const botZone = doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === 'B.Cu');
-  const topZone = doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === 'F.Cu');
-  const activeZone = botZone || topZone;
+  const botZone = findGndBoardPour(doc, 'B.Cu');
+  const topZone = findGndBoardPour(doc, 'F.Cu');
+  const activeZone = botZone ?? topZone ?? doc.zones.find((z) => z.netId === 'NET_GND');
   const pour = store.pours;
 
   const statsLine =

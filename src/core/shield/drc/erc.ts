@@ -3,6 +3,7 @@
 // Pure DOM-Free Electrical Rules Check (ERC) Engine for 2-Layer Plug-In Shields
 import type { ShieldDocument } from '../../../types';
 import { isSupplyNetId } from '../../board-nets';
+import { findGndBoardPour } from '../copper-pour';
 import { getFootprintDef } from '../footprints';
 import type { ConnectivityReport } from '../routing/connectivity';
 import { resolveAllPads } from '../routing/geom';
@@ -27,7 +28,7 @@ export function runShieldErc(
   const issues: ShieldDiagnosticIssue[] = [];
   const pads = resolveAllPads(doc);
   const netMap = new Map(doc.nets.map((n) => [n.id, n]));
-  const hasGndZone = doc.zones.some((z) => z.netId === 'NET_GND');
+  const hasGndPour = findGndBoardPour(doc) !== null;
 
   // 1. Unrouted nets (grouped cleanly per net from MST Ratsnest)
   const firstAirwireByNet = new Map<string, (typeof connectivity.airwires)[number]>();
@@ -45,14 +46,14 @@ export function runShieldErc(
       severity: 'error',
       title: `Unrouted net ${aw.netLabel} (${cnt} open airwire${cnt > 1 ? 's' : ''})`,
       explanation:
-        netId === 'NET_GND' && !hasGndZone
+        netId === 'NET_GND' && !hasGndPour
           ? `GND has ${cnt} unconnected pad cluster(s). Enabling a Bottom GND Copper Pour with Thermal Reliefs connects GND automatically.`
           : `Net ${aw.netLabel} still has ${cnt} unconnected copper jump(s). Route with 45° snap or use single-net A* assist.`,
       xUm: Math.round((aw.fromXUm + aw.toXUm) / 2),
       yUm: Math.round((aw.fromYUm + aw.toYUm) / 2),
       layer: aw.fromLayer,
       netId,
-      ...(netId === 'NET_GND' && !hasGndZone
+      ...(netId === 'NET_GND' && !hasGndPour
         ? {
             fix: {
               kind: 'enable-gnd-pour',

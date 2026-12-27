@@ -5,6 +5,7 @@ import type { FabProfileId } from '../../../types';
 import {
   computeRulerMetrics,
   countGroupSelectionItems,
+  findGndBoardPour,
   formatShieldCoordValue,
   formatShieldLength,
   umToUnit,
@@ -62,7 +63,7 @@ export function renderShieldOptionsBarHtml(
     .join('');
 
   const layerLabel = store.activeLayer === 'F.Cu' ? t('shield.layerTopShort') : t('shield.layerBotShort');
-  const hasBotPour = doc.zones.some((z) => z.netId === 'NET_GND' && z.layer === 'B.Cu');
+  const hasBotPour = findGndBoardPour(doc, 'B.Cu') !== null;
   const hasUnpoured = doc.zones.some((z) => z.poured === false);
   const selectedPart = store.getSelectedPart();
 

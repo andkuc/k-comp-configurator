@@ -15,7 +15,7 @@ const HARD_LOC_LIMIT = 550;
 
 // Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
 const MAX_LINES_BASELINE = {
-  'src/ui/api-browser.ts': 735,
+  'src/ui/api-browser.ts': 727,
   'src/services/device-session.ts': 644,
   'src/ui/charter.ts': 611,
   'src/services/compiler-http.ts': 593

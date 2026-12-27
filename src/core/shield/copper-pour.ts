@@ -141,9 +141,19 @@ function extractIslandsFromTree(
   }
 }
 
+/** The pour that covers the whole board on this layer; a zone drawn by hand is none, however large it is. */
+export function findGndBoardPour(doc: ShieldDocument, layer?: CopperLayerId): ShieldCopperZone | null {
+  return doc.zones.find((z) => !z.polygon && z.netId === 'NET_GND' && (!layer || z.layer === layer)) ?? null;
+}
+
+/** Shape of a zone: as drawn by hand, or the board as it is now. */
+export function getZonePolygonUm(doc: ShieldDocument, zone: ShieldCopperZone): ReadonlyArray<PointUm> {
+  return zone.polygon ?? resolveEffectiveOutline(doc).outline.polygon;
+}
+
 /**
- * Creates a standard GND copper pour zone matching the active shield outline & design rules
- * (`fab-standard-2layer` vs `lab-cnc-mill`). Computed islands are never serialized into `ShieldDocument`.
+ * Creates a standard GND board pour for the active design rules (`fab-standard-2layer` vs `lab-cnc-mill`). It has no
+ * shape of its own, so it follows the outline. Computed islands are never serialized into `ShieldDocument`.
  */
 export function createDefaultGndZone(
   doc: ShieldDocument,
@@ -159,9 +169,48 @@ export function createDefaultGndZone(
     thermalRelief: true,
     thermalSpokeWidthUm: Math.max(r.minTraceWidthUm, r.profileId === 'lab-cnc-mill' ? 600 : 350),
     thermalGapUm: Math.max(r.minClearanceUm, r.profileId === 'lab-cnc-mill' ? 450 : 300),
-    removeDeadCopper: true,
-    polygon: doc.outline.polygon.map((p) => ({ xUm: p.xUm, yUm: p.yUm }))
+    removeDeadCopper: true
   };
+}
+
+type RawIsland = { outer: Path64; holes: Path64[] };
+
+/** Islands of one zone from cleaned-up paths. */
+function toRawIslands(paths: Paths64): RawIsland[] {
+  const tree = new PolyTree64();
+  booleanOpWithPolyTree(ClipType.Union, paths, null, tree, FillRule.NonZero);
+  const out: RawIsland[] = [];
+  extractIslandsFromTree(tree, out);
+  return out;
+}
+
+const ringAreaUm2 = (isl: RawIsland): number => Math.max(0, Math.abs(area(isl.outer)) - isl.holes.reduce((sum, h) => sum + Math.abs(area(h)), 0));
+const toMm2 = (um2: number): number => Number((um2 / 1_000_000).toFixed(2));
+
+/**
+ * Zones drawn by hand below a board pour of the same net are one piece of copper with it. Left apart, the Gerber file would
+ * cut the holes of one zone out of the copper of the other.
+ */
+function joinWithBoardPours(doc: ShieldDocument, islands: ReadonlyArray<ComputedPourIsland>): ReadonlyArray<ComputedPourIsland> {
+  let out = islands;
+  for (const pour of doc.zones.filter((z) => !z.polygon)) {
+    const same = out.filter((i) => i.layer === pour.layer && i.netId === pour.netId);
+    if (!same.some((i) => i.zoneId === pour.id) || same.every((i) => i.zoneId === pour.id)) continue;
+    const joined = toRawIslands(same.flatMap((i) => [i.outer, ...i.holes].map(toPath64)));
+    out = [
+      ...out.filter((i) => !same.includes(i)),
+      ...joined.map((isl, n) => ({
+        id: `isl_${pour.id}_joined_${n}`,
+        zoneId: pour.id,
+        netId: pour.netId,
+        layer: pour.layer,
+        outer: fromPath64(isl.outer),
+        holes: isl.holes.map(fromPath64),
+        areaMm2: toMm2(ringAreaUm2(isl))
+      }))
+    ];
+  }
+  return out;
 }
 
 /**
@@ -196,15 +245,15 @@ export function computeShieldCopperPours(
   const sortedZones = [...doc.zones].sort((a, b) => a.priority - b.priority);
   const islands: ComputedPourIsland[] = [];
   let removedDeadIslands = 0;
-  let totalAreaMm2 = 0;
   let seq = 0;
 
   for (const zone of sortedZones) {
-    if (zone.polygon.length < 3 || zone.poured === false) continue;
+    const polygon = getZonePolygonUm(doc, zone);
+    if (polygon.length < 3 || zone.poured === false) continue;
     const zoneClr = Math.max(doc.rules.minClearanceUm, zone.clearanceUm);
 
     // 1. Intersect zone polygon with inset board outline
-    let baseRegion = intersect(boardInset, [toPath64(zone.polygon)], FillRule.NonZero);
+    let baseRegion = intersect(boardInset, [toPath64(polygon)], FillRule.NonZero);
     if (baseRegion.length === 0) continue;
 
     // 2. Collect cutouts, copper keep-outs & foreign copper obstacles on this layer
@@ -299,19 +348,13 @@ export function computeShieldCopperPours(
     if (pouredPaths.length === 0) continue;
 
     // 4. Decompose into PolyTree64 (outer contour + nested holes) & apply dead-copper filter
-    const tree = new PolyTree64();
-    booleanOpWithPolyTree(ClipType.Union, pouredPaths, null, tree, FillRule.NonZero);
-    const rawIslands: Array<{ outer: Path64; holes: Path64[] }> = [];
-    extractIslandsFromTree(tree, rawIslands);
+    const rawIslands = toRawIslands(pouredPaths);
 
     const sameNetVias = doc.vias.filter((v) => v.netId === zone.netId);
     const sameNetTraces = doc.traces.filter((t) => t.netId === zone.netId && t.layer === zone.layer);
 
     for (const isl of rawIslands) {
-      const outerAreaUm2 = Math.abs(area(isl.outer));
-      let holesAreaUm2 = 0;
-      for (const h of isl.holes) holesAreaUm2 += Math.abs(area(h));
-      const netAreaUm2 = Math.max(0, outerAreaUm2 - holesAreaUm2);
+      const netAreaUm2 = ringAreaUm2(isl);
       if (netAreaUm2 < 250_000) continue; // Drop sub-0.25 mm² manufacturing slivers
 
       if (zone.removeDeadCopper) {
@@ -358,8 +401,6 @@ export function computeShieldCopperPours(
         }
       }
 
-      const areaMm2 = Number((netAreaUm2 / 1_000_000).toFixed(2));
-      totalAreaMm2 += areaMm2;
       islands.push({
         id: `isl_${zone.id}_${seq++}`,
         zoneId: zone.id,
@@ -367,14 +408,15 @@ export function computeShieldCopperPours(
         layer: zone.layer,
         outer: fromPath64(isl.outer),
         holes: isl.holes.map(fromPath64),
-        areaMm2
+        areaMm2: toMm2(netAreaUm2)
       });
     }
   }
 
+  const joined = joinWithBoardPours(doc, islands);
   return {
-    islands,
+    islands: joined,
     removedDeadIslands,
-    totalAreaMm2: Number(totalAreaMm2.toFixed(2))
+    totalAreaMm2: Number(joined.reduce((sum, i) => sum + i.areaMm2, 0).toFixed(2))
   };
 }

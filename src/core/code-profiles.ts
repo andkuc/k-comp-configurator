@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Extensible Code Profile Registry & Declarative Driver Compatibility Engine
-import { CATALOG, getDriverCompatFromPack } from '../catalog';
+import { CATALOG, getDriverCompatFromPack, getPortableApi } from '../catalog';
 import { isOptionalPin } from './pin-tiers';
 import type {
   ActiveComponentInstance,
@@ -84,7 +84,13 @@ export const CODE_PROFILES: Record<CodeProfileId, CodeProfileMeta> = {
 const CATALOG_BY_ID: ReadonlyMap<string, ComponentDef> = new Map(
   CATALOG.components.map((c) => [c.id, c])
 );
-const AVR_ONLY_INCLUDE_RE = /\b(?:SoftwareSerial|RH_ASK)\.h\b/i;
+const AVR_ONLY_INCLUDE_RE = /\bSoftwareSerial\.h\b/i;
+
+/** Modules in progress: `module.json` names no function and no verified driver (TFT `#125`, 433 MHz radio `#198`). */
+export function hasNoDriverYet(compKey: string): boolean {
+  const api = getPortableApi(compKey);
+  return !!api && api.verified === false && api.functions.length === 0;
+}
 
 export function getDriverCompat(
   compKey: string,
@@ -94,6 +100,7 @@ export function getDriverCompat(
   const activeProfile = normalizeCodeProfile(profileId, board);
   const fromActivePack = getDriverCompatFromPack(compKey, activeProfile, board.mcu, board.defaultDriverPackId);
   if (fromActivePack) return fromActivePack;
+  if (hasNoDriverYet(compKey)) return 'unsupported';
   if (board.mcu.family === 'avr' && activeProfile === 'board-driver-cpp') return 'verified';
 
   // Native onboard peripherals of the active board (e.g. ESP32-S3 Wi-Fi / RGB LED)
