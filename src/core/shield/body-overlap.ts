@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Where 3D Bodies Are in Each Other: Boxes & Round Bodies, One by One (µm, 100% DOM-Free)
-import type { Aabb3dUm, AssemblyCollisionIssue, Body3dPrimitive, PointUm } from '../../types';
-import { primitiveAabbUm } from './body-geom';
+// Where the Solids of Two Parts Are in Each Other, One by One: Exact for Straight Boxes & Round Bodies, a Search for the Rest (µm, 100% DOM-Free)
+import type { AssemblyCollisionIssue, PointUm } from '../../types';
+import { solidBoundsUm } from './section/section';
+import type { SectionSolid } from './section/shapes';
+import { solidOverlap } from './section/solid-overlap';
 
 /** Bodies that share less than this in one direction only touch. */
 const TOUCH_OVERLAP_UM = 100;
@@ -13,10 +15,15 @@ type Box = readonly [Range, Range, Range];
 /** The two directions across each axis. */
 const ACROSS: Readonly<Record<Axis, readonly [Axis, Axis]>> = { 0: [1, 2], 1: [0, 2], 2: [0, 1] };
 
-/** A body to compare: its box, and for a round one the direction in which it lies. */
+/**
+ * A body to compare: the box around it, and for a round one the direction in which it lies. Any other shape, such as a box at
+ * an odd angle or a solder cone, `isOdd` and is compared height by height.
+ */
 export interface OverlapBody {
+  readonly solid: SectionSolid;
   readonly box: Box;
   readonly roundAlong?: Axis;
+  readonly isOdd?: true;
 }
 type RoundBody = OverlapBody & { readonly roundAlong: Axis };
 
@@ -28,13 +35,13 @@ export interface OverlapGroup {
 
 export type BodyOverlap = Pick<AssemblyCollisionIssue, 'overlapVolumeUm3'> & PointUm;
 
-export function boxBody(b: Aabb3dUm): OverlapBody {
-  return { box: [[b.minX, b.maxX], [b.minY, b.maxY], [b.minZ, b.maxZ]] };
-}
-
-export function overlapBodyOf(p: Body3dPrimitive): OverlapBody {
-  const { box } = boxBody(primitiveAabbUm(p));
-  return p.shape === 'box' ? { box } : { box, roundAlong: p.axis === 'x' ? 0 : p.axis === 'y' ? 1 : 2 };
+export function overlapBodyOf(solid: SectionSolid): OverlapBody {
+  const { minX, minY, maxX, maxY } = solidBoundsUm(solid);
+  const box: Box = [[minX, maxX], [minY, maxY], [solid.z0Um, solid.z1Um]];
+  if (solid.shape === 'box') return { solid, box };
+  if (solid.shape === 'post') return { solid, box, roundAlong: 2 };
+  if (solid.shape === 'log' && !solid.turnDeg && !solid.taper) return { solid, box, roundAlong: solid.axis === 'x' ? 0 : 1 };
+  return { solid, box, isOdd: true };
 }
 
 export function groupOf(bodies: ReadonlyArray<OverlapBody>): OverlapGroup {
@@ -100,7 +107,7 @@ function betweenRounds(box: Box, a: RoundBody, b: RoundBody): Box | null {
   return out;
 }
 
-/** The box around what two bodies share, exact in every direction; null when they do not come this far. */
+/** The box around what two straight bodies share, exact in every direction; null when they do not come this far. */
 function sharedBox(box: Box, a: OverlapBody, b: OverlapBody): Box | null {
   if (!isRound(a)) return isRound(b) ? cutRound(box, b) : box;
   if (!isRound(b)) return cutRound(box, a);
@@ -109,21 +116,30 @@ function sharedBox(box: Box, a: OverlapBody, b: OverlapBody): Box | null {
   return cutRound(cutRound(cutRound(box, a), b), a);
 }
 
+/** What two bodies share, null when they do not meet or only touch. */
+function overlapOf(box: Box, a: OverlapBody, b: OverlapBody): BodyOverlap | null {
+  if (a.isOdd || b.isOdd) {
+    const found = solidOverlap(a.solid, b.solid, TOUCH_OVERLAP_UM);
+    return found && { overlapVolumeUm3: found.areaUm2 * (found.z1Um - found.z0Um), xUm: found.xUm, yUm: found.yUm };
+  }
+  const shared = sharedBox(box, a, b);
+  return shared && !isTouch(shared) ? { overlapVolumeUm3: volumeOf(shared), xUm: middleOf(shared[0]), yUm: middleOf(shared[1]) } : null;
+}
+
 /** The largest overlap between two groups of bodies, with the middle of it for the views that show it. */
 export function largestOverlap(one: OverlapGroup, other: OverlapGroup): BodyOverlap | null {
   if (!boxesMeet(one.bounds, other.bounds)) return null;
-  let [best, bestVolume]: [Box | null, number] = [null, 0];
+  let best: BodyOverlap | null = null;
   for (const a of one.bodies) {
     if (!boxesMeet(a.box, other.bounds)) continue;
     for (const b of other.bodies) {
       if (!boxesMeet(a.box, b.box)) continue;
       const box: Box = [common(a.box[0], b.box[0]), common(a.box[1], b.box[1]), common(a.box[2], b.box[2])];
       // The exact one is never larger than this
-      if (volumeOf(box) <= bestVolume) continue;
-      const shared = sharedBox(box, a, b);
-      if (!shared || isTouch(shared) || volumeOf(shared) <= bestVolume) continue;
-      [best, bestVolume] = [shared, volumeOf(shared)];
+      if (volumeOf(box) <= (best?.overlapVolumeUm3 ?? 0)) continue;
+      const found = overlapOf(box, a, b);
+      if (found && found.overlapVolumeUm3 > (best?.overlapVolumeUm3 ?? 0)) best = found;
     }
   }
-  return best && { overlapVolumeUm3: Math.round(bestVolume), xUm: Math.round(middleOf(best[0])), yUm: Math.round(middleOf(best[1])) };
+  return best && { overlapVolumeUm3: Math.round(best.overlapVolumeUm3), xUm: Math.round(best.xUm), yUm: Math.round(best.yUm) };
 }

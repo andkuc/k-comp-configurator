@@ -3,12 +3,14 @@
 // Side View of a Stack of Solids: What Stays Visible in Grey Behind a Cut (µm, 100% DOM-Free, Knows Nothing About Shields)
 import type { PointUm } from '../../../types';
 import { barMiddle, type Interval } from './intervals';
-import { coneRadiusAtUm, logRadiusUm, solidBoundsUm, type SectionPoint, type SectionSolid } from './section';
+import { logOutlineAt, logRadiusUm, turnedLogSilhouette } from './lying-round';
+import { coneRadiusAtUm, solidBoundsUm } from './section';
+import type { SectionPoint, SectionSolid } from './shapes';
 
 /** Pieces of a strip lie next to each other with less than this between them. */
 const STRIP_GAP_UM = 100;
 
-/** Outline of a solid seen from the side: the rectangle, a circle that fills it, or the `outline` inside it (cones). */
+/** Outline of a solid seen from the side: the rectangle, a circle that fills it, or the `outline` inside it (cones, turned round parts). */
 export interface Silhouette<T extends SectionSolid = SectionSolid> {
   readonly solid: T;
   readonly form: 'rect' | 'circle' | 'cone';
@@ -27,6 +29,7 @@ function silhouetteOf<T extends SectionSolid>(solid: T, axis: 'x' | 'y', rangeUm
   const [s0Um, s1Um, d0, d1] = axis === 'x' ? [b.minX, b.maxX, b.minY, b.maxY] : [b.minY, b.maxY, b.minX, b.maxX];
   if (d1 < rangeUm[0] || d0 > rangeUm[1]) return null;
   const rect = { solid, s0Um, s1Um, z0Um: o.z0Um, z1Um: o.z1Um, nearUm: axis === 'x' ? d1 : -d0 };
+  if (o.shape === 'log' && o.turnDeg) return { ...rect, form: 'cone', outline: turnedLogSilhouette(o, axis, (o.z0Um + o.z1Um) / 2) };
   if (o.shape === 'log' && o.axis !== axis) return { ...rect, form: 'circle' };
   if (o.shape === 'log' && o.taper) {
     const middle = (o.z0Um + o.z1Um) / 2;
@@ -100,6 +103,10 @@ function frontAtUm(g: Silhouette, axis: 'x' | 'y', s: number, z: number): number
   if (o.shape === 'box') return g.nearUm;
   const [c, depth] = split(o);
   const height = z - (o.z0Um + o.z1Um) / 2;
+  if (o.turnDeg) {
+    const at = logOutlineAt(o, height);
+    return at?.shape === 'plate' ? nearest(edges(at.rings)) : null;
+  }
   if (o.axis !== axis) return Math.hypot(s - c, height) < o.radiusUm ? g.nearUm : null;
   const { middle, slope } = logRadiusUm(o);
   return bulge(depth, middle + slope * (s - c), height);

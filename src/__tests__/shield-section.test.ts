@@ -362,10 +362,10 @@ describe('#161 the engine itself', () => {
   });
 
   it('knows nothing about Shields outside solids.ts and air-gap.ts, so that the enclosure can use it', () => {
-    for (const file of ['intervals', 'section', 'side-view']) {
+    for (const file of ['intervals', 'shapes', 'section', 'lying-round', 'side-view']) {
       const code = readFileSync(resolve(process.cwd(), `src/core/shield/section/${file}.ts`), 'utf8');
       const imports = [...code.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-      expect(imports.filter((i) => !['../../../types', './intervals', './section'].includes(i)), file).toEqual([]);
+      expect(imports.filter((i) => !['../../../types', './intervals', './lying-round', './section', './shapes'].includes(i)), file).toEqual([]);
     }
   });
 });

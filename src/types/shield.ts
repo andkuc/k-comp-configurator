@@ -388,13 +388,19 @@ export interface AssemblyBoardLayer {
   }>;
 }
 
+/**
+ * A body in the frame of the assembly. One that is turned to an odd angle is given as it was before the last part of the turn:
+ * `turnDeg` (between 0 and 90) goes around its own middle, from x towards y. Read it with `primitiveAabbUm` or `overlapBodyOf`.
+ */
+export type PlacedBody3d = Body3dPrimitive & { readonly turnDeg?: number };
+
 export interface AssemblySolidBody {
   readonly id: string;
   readonly owner: 'base-board' | 'shield-part' | 'shield-module';
   readonly refDes?: string;
   readonly label: string;
   readonly colorHex?: string;
-  readonly primitives: ReadonlyArray<Body3dPrimitive>;
+  readonly primitives: ReadonlyArray<PlacedBody3d>;
   readonly aabbUm: Aabb3dUm;
 }
 

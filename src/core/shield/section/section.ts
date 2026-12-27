@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Faces That a Vertical Cut Leaves in a Stack of Solids (µm, 100% DOM-Free, Knows Nothing About Shields)
-import type { PointUm } from '../../../types';
 import {
   belowZero,
   capsuleIntervals,
@@ -13,86 +12,8 @@ import {
   type CutLine,
   type Interval
 } from './intervals';
-
-export interface RoundHoleUm {
-  readonly xUm: number;
-  readonly yUm: number;
-  readonly radiusUm: number;
-}
-
-/** Height range of a solid, round holes that go all the way through, and how it looks from the side. */
-export interface SolidExtent {
-  readonly z0Um: number;
-  readonly z1Um: number;
-  readonly holes?: ReadonlyArray<RoundHoleUm>;
-  /** Too thin to be seen from the side, or hidden inside another solid. */
-  readonly sideHidden?: true;
-  /** Solids of one row with the same key are one piece from the side, such as the plastic of a pin header. */
-  readonly sideStrip?: string;
-}
-
-interface SolidBase extends SolidExtent {
-  /** Position in the list, which is also the drawing order: what sits inside another solid comes after it. */
-  readonly id: number;
-}
-
-export interface BoxShape {
-  readonly shape: 'box';
-  readonly minX: number;
-  readonly minY: number;
-  readonly maxX: number;
-  readonly maxY: number;
-}
-
-/** Upright cylinder. */
-export interface PostShape {
-  readonly shape: 'post';
-  readonly xUm: number;
-  readonly yUm: number;
-  readonly radiusUm: number;
-}
-
-/** Flat bar with round ends, such as a trace. */
-export interface BarShape {
-  readonly shape: 'bar';
-  readonly from: PointUm;
-  readonly to: PointUm;
-  readonly radiusUm: number;
-}
-
-/** Sheet with any outline; further rings are holes in it (even-odd rule). */
-export interface PlateShape {
-  readonly shape: 'plate';
-  readonly rings: ReadonlyArray<ReadonlyArray<PointUm>>;
-}
-
-/** Upright truncated cone, wide at the bottom (`narrow: 'up'`) or at the top. */
-export interface ConeShape {
-  readonly shape: 'cone';
-  readonly xUm: number;
-  readonly yUm: number;
-  readonly radiusUm: number;
-  readonly tipRadiusUm: number;
-  readonly narrow: 'up' | 'down';
-}
-
-/** Cylinder that lies along x or y; with `taper` a lying cone. Its (largest) diameter is the height range of the solid. */
-export interface LogShape {
-  readonly shape: 'log';
-  readonly axis: 'x' | 'y';
-  readonly xUm: number;
-  readonly yUm: number;
-  readonly halfLengthUm: number;
-  readonly radiusUm: number;
-  /** Radius at the narrow end, which points to larger (1) or smaller (-1) coordinates. */
-  readonly taper?: { readonly tipRadiusUm: number; readonly towards: 1 | -1 };
-}
-
-export type SolidShape = BoxShape | PostShape | BarShape | PlateShape | ConeShape | LogShape;
-export type SectionSolid = SolidBase & SolidShape;
-
-/** Point of a section: way along the cut line, and height. */
-export type SectionPoint = readonly [sUm: number, zUm: number];
+import { alongLog, logDirection, logRadiusUm } from './lying-round';
+import type { ConeShape, LogShape, SectionPoint, SectionSolid, SolidBase } from './shapes';
 
 /** Cut face: a rectangle, or the `outline` inside this rectangle for cones and lying cylinders. */
 export interface SectionFace<T extends SectionSolid = SectionSolid> {
@@ -113,13 +34,6 @@ export function coneRadiusAtUm(o: ConeShape & Pick<SolidBase, 'z0Um' | 'z1Um'>, 
   return o.radiusUm + (o.tipRadiusUm - o.radiusUm) * way;
 }
 
-/** Radius of a lying cylinder or cone as `middle + slope · way`, with the way along its axis from the middle. */
-export function logRadiusUm(o: LogShape): { readonly middle: number; readonly slope: number } {
-  if (!o.taper) return { middle: o.radiusUm, slope: 0 };
-  const { tipRadiusUm, towards } = o.taper;
-  return { middle: (o.radiusUm + tipRadiusUm) / 2, slope: (towards * (tipRadiusUm - o.radiusUm)) / (2 * o.halfLengthUm) };
-}
-
 /** Smallest rectangle around a solid seen from above. */
 export function solidBoundsUm(o: SectionSolid): { minX: number; minY: number; maxX: number; maxY: number } {
   if (o.shape === 'box') return o;
@@ -135,9 +49,8 @@ export function solidBoundsUm(o: SectionSolid): { minX: number; minY: number; ma
     }
     return b;
   }
-  const isLog = o.shape === 'log';
-  const rx = isLog && o.axis === 'x' ? o.halfLengthUm : o.radiusUm;
-  const ry = isLog && o.axis === 'y' ? o.halfLengthUm : o.radiusUm;
+  const [ux, uy] = o.shape === 'log' ? logDirection(o).map(Math.abs) : [0, 0];
+  const [rx, ry] = o.shape === 'log' ? [ux * o.halfLengthUm + uy * o.radiusUm, uy * o.halfLengthUm + ux * o.radiusUm] : [o.radiusUm, o.radiusUm];
   return { minX: o.xUm - rx, minY: o.yUm - ry, maxX: o.xUm + rx, maxY: o.yUm + ry };
 }
 
@@ -192,10 +105,9 @@ function coneOutline(cut: CutLine, o: ConeShape & SolidBase): SectionPoint[] | n
 }
 
 function logOutline(cut: CutLine, o: LogShape & SolidBase): SectionPoint[] | null {
-  const alongX = o.axis === 'x';
-  const [dx, dy] = [cut.xUm - o.xUm, cut.yUm - o.yUm];
-  const [way, wayRate] = alongX ? [dx, cut.ux] : [dy, cut.uy];
-  const [aside, asideRate] = alongX ? [dy, cut.uy] : [dx, cut.ux];
+  const [ux, uy] = logDirection(o);
+  const [way, aside] = alongLog(o, cut.xUm, cut.yUm);
+  const [wayRate, asideRate] = [cut.ux * ux + cut.uy * uy, cut.uy * ux - cut.ux * uy];
   const { middle: r, slope } = logRadiusUm(o);
   // Within the length, and closer to the axis than the radius there, on either side of it
   const inLength = stripInterval([0, cut.lengthUm], way, wayRate, o.halfLengthUm);

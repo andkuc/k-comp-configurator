@@ -20,12 +20,13 @@ import {
 } from '../core/shield';
 import type { ShieldOutlineRectUm } from '../types';
 import { depthInside, insideRings, makeRandom } from './helpers/section-oracle';
-import { carrierStack, milledStack, padOf, routedStation, type TestStack } from './helpers/section-scenes';
+import { carrierStack, milledStack, oddAnglesStack, padOf, routedStation, type TestStack } from './helpers/section-scenes';
 
 const STACKS: ReadonlyArray<readonly [string, () => TestStack]> = [
   ['the routed weather station on the K-Comp V2', routedStation],
   ['a milled board', milledStack],
-  ['a carrier below the ESP32-S3 with every kind of module header', carrierStack]
+  ['a carrier below the ESP32-S3 with every kind of module header', carrierStack],
+  ['parts at odd angles', oddAnglesStack]
 ];
 
 /** Curved outlines are polygons, so points this close to a curved surface do not count. */
@@ -136,6 +137,8 @@ describe.each(STACKS)('#163 %s', (_name, build) => {
         const [x, y] = next();
         const near = around(x, y);
         if (near.some((o) => o.z0Um < z && Math.abs(depthInside(o, x, y, Math.min(z, o.z1Um) - 1)) < tolerance(o) && o.z1Um - o.z0Um > 2)) continue;
+        // At its foot a solder cone is too low for the steps of the halving
+        if (near.some((o) => o.shape === 'cone' && Math.abs(Math.hypot(x - o.xUm, y - o.yUm) - o.radiusUm) < tolerance(o))) continue;
         const drawn = faces.find((face) => holds(face, x, y))?.f.solid;
         let first: ShieldSolid | undefined;
         let top = -Infinity;

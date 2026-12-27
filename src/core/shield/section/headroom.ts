@@ -4,91 +4,19 @@
 import type { PointUm } from '../../../types';
 import { plansOverlap } from '../body-geom';
 import { floatsAbove, hangsDown, type TightSpot } from './air-gap';
-import { heightsAt } from './plan';
+import { centroidOf, commonOutline, nearestOn, ringOf, type Ring } from './convex-rings';
+import { alongLog, logDirection } from './lying-round';
+import { fullOutline, heightsAt } from './plan';
 import { solidBoundsUm } from './section';
 import type { ShieldSectionScene, ShieldSolid } from './solids';
 
-type Ring = ReadonlyArray<PointUm>;
-
-/** Corners of the polygon that stands for a circle. */
-const CIRCLE_CORNERS = 48;
 /** Way from the edge of an overlap into it, so that a cut through the place hits both solids. */
 const INSIDE_UM = 2;
-/** Overlaps smaller than this are rounding noise (µm²). */
-const MIN_AREA_UM2 = 1;
 /** Solids that share less than this in one direction only touch, as for the bounding boxes of the other bodies. */
 const TOUCH_OVERLAP_UM = 100;
 
-/** Outline seen from above, without holes. Every solid of a part is convex, and so is a board. */
-function outlineOf(o: ShieldSolid): Ring {
-  if (o.shape === 'plate') return o.rings[0];
-  if (o.shape === 'post' || o.shape === 'cone') {
-    return Array.from({ length: CIRCLE_CORNERS }, (_, i) => {
-      const a = (2 * Math.PI * i) / CIRCLE_CORNERS;
-      return { xUm: o.xUm + o.radiusUm * Math.cos(a), yUm: o.yUm + o.radiusUm * Math.sin(a) };
-    });
-  }
-  if (o.shape === 'bar') {
-    // A lead that goes over to its body at an angle, with square ends
-    const [dx, dy] = [o.to.xUm - o.from.xUm, o.to.yUm - o.from.yUm];
-    const k = o.radiusUm / (Math.hypot(dx, dy) || 1);
-    const [ex, ey] = [dx * k, dy * k];
-    return [
-      { xUm: o.from.xUm - ex - ey, yUm: o.from.yUm - ey + ex },
-      { xUm: o.from.xUm - ex + ey, yUm: o.from.yUm - ey - ex },
-      { xUm: o.to.xUm + ex + ey, yUm: o.to.yUm + ey - ex },
-      { xUm: o.to.xUm + ex - ey, yUm: o.to.yUm + ey + ex }
-    ];
-  }
-  const b = solidBoundsUm(o);
-  return [
-    { xUm: b.minX, yUm: b.minY },
-    { xUm: b.maxX, yUm: b.minY },
-    { xUm: b.maxX, yUm: b.maxY },
-    { xUm: b.minX, yUm: b.maxY }
-  ];
-}
-
-/** Twice the area, positive for one direction of the corners and negative for the other. */
-function doubleArea(ring: Ring): number {
-  return ring.reduce((sum, b, i) => {
-    const a = ring[(i || ring.length) - 1];
-    return sum + a.xUm * b.yUm - b.xUm * a.yUm;
-  }, 0);
-}
-
-/** What two convex outlines have in common; empty when it is next to nothing. */
-function commonOutline(one: Ring, other: Ring): Ring {
-  const sign = Math.sign(doubleArea(other));
-  let out: PointUm[] = [...one];
-  other.forEach((b, i) => {
-    const a = other[(i || other.length) - 1];
-    // Distance to the edge from a to b, times its length: positive inside
-    const inside = (p: PointUm): number => sign * ((b.xUm - a.xUm) * (p.yUm - a.yUm) - (b.yUm - a.yUm) * (p.xUm - a.xUm));
-    const next: PointUm[] = [];
-    out.forEach((q, j) => {
-      const p = out[(j || out.length) - 1];
-      const [dp, dq] = [inside(p), inside(q)];
-      if (dp >= 0 !== dq >= 0) next.push({ xUm: p.xUm + ((q.xUm - p.xUm) * dp) / (dp - dq), yUm: p.yUm + ((q.yUm - p.yUm) * dp) / (dp - dq) });
-      if (dq >= 0) next.push(q);
-    });
-    out = next;
-  });
-  return Math.abs(doubleArea(out)) / 2 < MIN_AREA_UM2 ? [] : out;
-}
-
-function centroidOf(ring: Ring): PointUm {
-  const [origin] = ring;
-  let [x, y, area] = [0, 0, 0];
-  for (let i = 1; i + 1 < ring.length; i++) {
-    const [a, b] = [ring[i], ring[i + 1]];
-    const part = (a.xUm - origin.xUm) * (b.yUm - origin.yUm) - (b.xUm - origin.xUm) * (a.yUm - origin.yUm);
-    area += part;
-    x += part * (a.xUm + b.xUm + origin.xUm);
-    y += part * (a.yUm + b.yUm + origin.yUm);
-  }
-  return { xUm: x / (3 * area), yUm: y / (3 * area) };
-}
+/** Outline seen from above, without holes. */
+const outlineOf = (o: ShieldSolid): Ring => ringOf(fullOutline(o));
 
 /** Where two solids are in each other, seen from above: the middle of what they share. Null when they only touch. */
 export function sharedPlace(a: ShieldSolid, b: ShieldSolid): PointUm | null {
@@ -99,19 +27,6 @@ export function sharedPlace(a: ShieldSolid, b: ShieldSolid): PointUm | null {
   if (Math.min(sizeOf(common.map((p) => p.xUm)), sizeOf(common.map((p) => p.yUm))) <= TOUCH_OVERLAP_UM) return null;
   const middle = centroidOf(common);
   return { xUm: Math.round(middle.xUm), yUm: Math.round(middle.yUm) };
-}
-
-function nearestOn(ring: Ring, to: PointUm): PointUm {
-  let best = { at: ring[0], away: Infinity };
-  ring.forEach((b, i) => {
-    const a = ring[(i || ring.length) - 1];
-    const [dx, dy] = [b.xUm - a.xUm, b.yUm - a.yUm];
-    const way = Math.max(0, Math.min(1, ((to.xUm - a.xUm) * dx + (to.yUm - a.yUm) * dy) / (dx * dx + dy * dy || 1)));
-    const at = { xUm: a.xUm + way * dx, yUm: a.yUm + way * dy };
-    const away = Math.hypot(at.xUm - to.xUm, at.yUm - to.yUm);
-    if (away < best.away) best = { at, away };
-  });
-  return best.at;
 }
 
 /** How two solids lie to each other seen from above: they share a place, or there is a way between them. `at` is its middle. */
@@ -149,7 +64,10 @@ function placesIn(common: Ring, o: ShieldSolid): PointUm[] {
   };
   const axis: PointUm[] = [];
   if (o.shape === 'post' || o.shape === 'cone') axis.push(o);
-  if (o.shape === 'log') axis.push(o.axis === 'x' ? { xUm: middle.xUm, yUm: o.yUm } : { xUm: o.xUm, yUm: middle.yUm });
+  if (o.shape === 'log') {
+    const [[way], [ux, uy]] = [alongLog(o, middle.xUm, middle.yUm), logDirection(o)];
+    axis.push({ xUm: o.xUm + way * ux, yUm: o.yUm + way * uy });
+  }
   return [middle, ...axis, ...axis.map((p) => inwards(nearestOn(common, p))), ...common.map(inwards)].map((p) => ({
     xUm: Math.round(p.xUm),
     yUm: Math.round(p.yUm)

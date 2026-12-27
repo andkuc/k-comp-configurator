@@ -163,7 +163,7 @@ export function routedStation(): TestStack {
 /** Milled board: a trace on the covered side, a wire via, a lead with copper on both sides and a part on the bottom. */
 export function milledStack(): TestStack {
   let doc: ShieldDocument = { ...stationDoc(), rules: { ...LAB_CNC_RULES } };
-  doc = withPart(doc, 'R_Axial_RM10.16', { xUm: 55_000, yUm: 50_000 }, { id: 'r2', refDes: 'R2', rotationDeg: 30, side: 'bottom' });
+  doc = withPart(doc, 'R_Axial_RM10.16', { xUm: 55_000, yUm: 45_500 }, { id: 'r2', refDes: 'R2', rotationDeg: 30, side: 'bottom' });
   doc = withPart(doc, 'Transistor_TO92', { xUm: 60_000, yUm: 20_000 }, { id: 'q1', refDes: 'Q1', rotationDeg: 180 });
   doc = {
     ...doc,
@@ -206,4 +206,17 @@ export function carrierStack(): TestStack {
   doc = withPart(doc, 'DIP8_Socket', { xUm: 12_000, yUm: 30_000 }, { id: 'u1', refDes: 'U1', side: 'bottom', rotationDeg: 90 });
   doc = withPart(doc, 'Standoff_Hex_FF_M3_L11mm', { xUm: -12_000, yUm: 70_000 });
   return stackOf(ESP32, { ...doc, vias: [createRuleVia(doc, 'NET_GND', 12_000, 34_000)], zones: [createDefaultGndZone(doc, 'F.Cu')] });
+}
+
+/** Nothing stands straight: flat and upright modules with their joints, lying round bodies, leads that go over at an angle, both sides (#188). */
+export function oddAnglesStack(): TestStack {
+  let doc = withModules(KCOMP, createShieldFromBoard(KCOMP, 'full-cutout'), [
+    { id: 'hc-sr04', pinMap: {}, mode: 'solder-on-shield', at: { xUm: 60_000, yUm: 40_000 }, rotationDeg: 30 },
+    { id: 'ir-tx', pinMap: {}, mode: 'solder-on-shield', at: { xUm: 30_000, yUm: 44_000 }, rotationDeg: 45 },
+    { id: 'rf433-rx', pinMap: {}, mode: 'socket-on-shield', at: { xUm: 28_000, yUm: 20_000 }, rotationDeg: 200 },
+    { id: 'ir-rx', pinMap: {}, mode: 'solder-on-shield', at: { xUm: 72_000, yUm: 14_000 }, rotationDeg: 315, side: 'bottom' }
+  ]);
+  doc = withPart(doc, 'Diode_DO41', { xUm: 52_000, yUm: 20_000 }, { id: 'd9', refDes: 'D9', rotationDeg: 110 });
+  doc = withPart(doc, 'R_Axial_RM10.16', { xUm: 44_000, yUm: 52_000 }, { id: 'r2', refDes: 'R2', rotationDeg: 75, side: 'bottom' });
+  return stackOf(KCOMP, doc);
 }

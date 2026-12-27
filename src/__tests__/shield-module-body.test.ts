@@ -110,8 +110,11 @@ describe('#177 PCB, block and pins are at one place in every view', () => {
         const pads = resolveAllPads(stack.doc).filter((p) => p.partId === part.id);
         expect(Math.hypot(middleOf(xs) - middleOf(pads.map((p) => p.xUm)), middleOf(ys) - middleOf(pads.map((p) => p.yUm))), label).toBeLessThan(2);
 
-        // Section: PCB and block have this outline and stand on each other
-        for (const o of bodies) expect(rounded(boxOfSolids([o]).slice(0, 4)), label).toEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]);
+        // Section: PCB and block have this outline, turned with the module (#188), and stand on each other
+        for (const o of bodies) {
+          if (rotationDeg % 90) expectSamePlaces(o.shape === 'plate' ? o.rings[0] : [], corners, label);
+          else expect(rounded(boxOfSolids([o]).slice(0, 4)), label).toEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]);
+        }
         const face = side === 'top' ? stack.scene.upperTopUm : stack.scene.upperBottomUm;
         const heights = [bodies[0].z0Um, bodies[0].z1Um].map((z) => Math.abs(z - face)).sort((a, b) => a - b);
         expect(heights, label).toEqual(PCB_UM[mode]);

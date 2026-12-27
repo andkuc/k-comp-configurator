@@ -2,23 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // A Stack of Solids Cut at One Height and Seen From Above, and What Lies on Top of Each Other at One Place (µm, 100% DOM-Free,
 // Knows Nothing About Shields)
-import type { PointUm } from '../../../types';
 import { pointToSegmentDistUm } from '../routing/geom';
 import type { Interval } from './intervals';
-import {
-  coneRadiusAtUm,
-  logRadiusUm,
-  solidBoundsUm,
-  type BarShape,
-  type BoxShape,
-  type LogShape,
-  type PlateShape,
-  type PostShape,
-  type SectionSolid
-} from './section';
+import { alongLog, logOutlineAt, logRadiusUm } from './lying-round';
+import { coneRadiusAtUm, solidBoundsUm } from './section';
+import type { BarShape, BoxShape, PlateShape, PostShape, SectionSolid } from './shapes';
 
-/** Steps along the curved sides of a lying cone. */
-const CURVE_STEPS = 24;
 /** Thinner layers are rounding noise. */
 const MIN_LAYER_UM = 1e-3;
 
@@ -42,7 +31,7 @@ export function heightsAbove(o: Exclude<SectionSolid, PlateShape>, x: number, y:
     return pointToSegmentDistUm(x, y, o.from.xUm, o.from.yUm, o.to.xUm, o.to.yUm) <= o.radiusUm + growUm ? [o.z0Um, o.z1Um] : null;
   }
   if (o.shape === 'log') {
-    const [way, aside] = o.axis === 'x' ? [x - o.xUm, y - o.yUm] : [y - o.yUm, x - o.xUm];
+    const [way, aside] = alongLog(o, x, y);
     const { middle: r, slope } = logRadiusUm(o);
     const h2 = (r + slope * way) ** 2 - Math.max(0, Math.abs(aside) - growUm) ** 2;
     if (Math.abs(way) > o.halfLengthUm + growUm || h2 < 0) return null;
@@ -77,40 +66,16 @@ export function heightsAt(o: SectionSolid, x: number, y: number): Interval | nul
   return heightsAbove(o, x, y);
 }
 
-/** Outline of a lying cylinder or cone where it is as high as `aboveAxisUm`; 0 gives the whole one seen from above. */
-function logOutline(o: LogShape, aboveAxisUm: number): PlanOutline | null {
-  const { middle, slope } = logRadiusUm(o);
-  const half = o.halfLengthUm;
-  const alongX = o.axis === 'x';
-  if (slope === 0) {
-    const chord = Math.sqrt(Math.max(0, middle ** 2 - aboveAxisUm ** 2));
-    if (chord === 0) return null;
-    const [rx, ry] = alongX ? [half, chord] : [chord, half];
-    return { shape: 'box', minX: o.xUm - rx, minY: o.yUm - ry, maxX: o.xUm + rx, maxY: o.yUm + ry };
-  }
-  // The cone reaches this height only on the stretch where its radius is larger
-  const end = (Math.abs(aboveAxisUm) - middle) / slope;
-  const [from, to] = slope > 0 ? [Math.max(-half, end), half] : [-half, Math.min(half, end)];
-  if (to <= from) return null;
-  const one: PointUm[] = [];
-  const other: PointUm[] = [];
-  const steps = aboveAxisUm === 0 ? 1 : CURVE_STEPS;
-  for (let i = 0; i <= steps; i++) {
-    // Closer steps where the sides bend most, at the narrow end
-    const part = slope > 0 ? (i / steps) ** 2 : 1 - (1 - i / steps) ** 2;
-    const way = from + (to - from) * part;
-    const chord = Math.sqrt(Math.max(0, (middle + slope * way) ** 2 - aboveAxisUm ** 2));
-    const at = (aside: number): PointUm => (alongX ? { xUm: o.xUm + way, yUm: o.yUm + aside } : { xUm: o.xUm + aside, yUm: o.yUm + way });
-    one.push(at(chord));
-    other.push(at(-chord));
-  }
-  return { shape: 'plate', rings: [[...one, ...other.reverse()]] };
+/** Outline of a whole solid seen from above. */
+export function fullOutline(o: SectionSolid): PlanOutline {
+  if (o.shape === 'cone') return { shape: 'post', xUm: o.xUm, yUm: o.yUm, radiusUm: o.radiusUm };
+  return o.shape === 'log' ? logOutlineAt(o, 0)! : o;
 }
 
-/** Outline of a whole solid seen from above. */
-function fullOutline(o: SectionSolid): PlanOutline {
-  if (o.shape === 'cone') return { shape: 'post', xUm: o.xUm, yUm: o.yUm, radiusUm: o.radiusUm };
-  return o.shape === 'log' ? logOutline(o, 0)! : o;
+/** Outline of a solid at one height inside it, without its holes; null where a round one ends. */
+export function outlineAt(o: SectionSolid, zUm: number): PlanOutline | null {
+  if (o.shape === 'cone') return { shape: 'post', xUm: o.xUm, yUm: o.yUm, radiusUm: coneRadiusAtUm(o, zUm) };
+  return o.shape === 'log' ? logOutlineAt(o, zUm - (o.z0Um + o.z1Um) / 2) : o;
 }
 
 /** What a cut at `zUm`, which goes through the solid, leaves: the face, and the wider rest below it for round ones. */
@@ -123,7 +88,7 @@ function cutFaces<T extends SectionSolid>(solid: T, zUm: number): PlanFace<T>[] 
   }
   if (o.shape !== 'log') return [{ solid, state: 'cut', outline: o }];
   const aboveAxisUm = zUm - (o.z0Um + o.z1Um) / 2;
-  const outline = logOutline(o, aboveAxisUm);
+  const outline = logOutlineAt(o, aboveAxisUm);
   const rest: PlanFace<T>[] = aboveAxisUm > 0 ? [{ solid, state: 'below', outline: fullOutline(o) }] : [];
   return outline ? [...rest, { solid, state: 'cut', outline }] : rest;
 }

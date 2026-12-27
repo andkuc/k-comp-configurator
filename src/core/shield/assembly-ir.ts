@@ -11,19 +11,20 @@ import {
   type Body3dPrimitive,
   type IntUm,
   type MechanicalAssemblyIR,
+  type PlacedBody3d,
   type PlacedShieldPart,
   type ShieldDocument,
   type WorldEnclosureFeature
 } from '../../types';
-import { primitiveAabbUm } from './body-geom';
-import { boxBody, groupOf, largestOverlap, overlapBodyOf, type BodyOverlap, type OverlapBody, type OverlapGroup } from './body-overlap';
+import { primitiveAabbUm, splitTurn } from './body-geom';
+import { groupOf, largestOverlap, overlapBodyOf, type BodyOverlap, type OverlapBody, type OverlapGroup } from './body-overlap';
 import { findBottomPartIssues } from './bottom-parts-clearance';
 import { findCarrierIssues } from './carrier-clearance';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { getFootprintDef } from './footprints';
-import { moduleHeaderElements } from './header-stack';
 import { mmToUm, transformLocalToWorldUm } from './model';
 import { roundPolygonCornersUm } from './outline-fillet';
+import { bodySolid, buildPartSolids, type ShieldSolid, type ShieldSolidKind } from './section/solids';
 import { findShieldSlabCollisions } from './shield-material';
 import { buildStandoffBody3d, formatStandoffLabel } from './standoffs';
 import { findUndersideIssues } from './underside-clearance';
@@ -45,7 +46,15 @@ function transformPartPrimitiveToWorld(
   part: PlacedShieldPart,
   shieldZBottomUm: IntUm,
   shieldZTopUm: IntUm
-): Body3dPrimitive {
+): PlacedBody3d {
+  // Quarter turns swap the sides of a body, or the axis of a lying one. The rest of the turn stays with it
+  const { isSwapped, turnDeg } = splitTurn(part.rotationDeg);
+  if (prim.shape === 'box' && turnDeg) {
+    const [widthUm, depthUm] = isSwapped ? [prim.depthUm, prim.widthUm] : [prim.widthUm, prim.depthUm];
+    const middle = transformLocalToWorldUm(prim.xUm + prim.widthUm / 2, prim.yUm + prim.depthUm / 2, part);
+    const zUm = part.side === 'top' ? shieldZTopUm + prim.zUm : shieldZBottomUm - prim.zUm - prim.heightUm;
+    return { ...prim, xUm: Math.round(middle.xUm - widthUm / 2), yUm: Math.round(middle.yUm - depthUm / 2), zUm, widthUm, depthUm, turnDeg };
+  }
   if (prim.shape === 'box') {
     const corners = [
       transformLocalToWorldUm(prim.xUm, prim.yUm, part),
@@ -73,10 +82,9 @@ function transformPartPrimitiveToWorld(
 
   const center = transformLocalToWorldUm(prim.xUm, prim.yUm, part);
   const localAxis = prim.axis || 'z';
-  // Horizontal cylinders span their diameter in Z; a quarter-turn part rotation swaps their X/Y lying axis
+  // Horizontal cylinders span their diameter in Z
   const zSpanUm = localAxis === 'z' ? prim.heightUm : prim.diameterUm;
-  const quarterTurns = ((Math.round(part.rotationDeg / 90) % 4) + 4) % 4;
-  const axis = localAxis !== 'z' && quarterTurns % 2 === 1 ? (localAxis === 'x' ? 'y' : 'x') : localAxis;
+  const axis = localAxis !== 'z' && isSwapped ? (localAxis === 'x' ? 'y' : 'x') : localAxis;
   const zUm = part.side === 'top' ? shieldZTopUm + prim.zUm : shieldZBottomUm - prim.zUm - zSpanUm;
   return {
     shape: 'cylinder',
@@ -86,6 +94,7 @@ function transformPartPrimitiveToWorld(
     diameterUm: prim.diameterUm,
     heightUm: prim.heightUm,
     axis,
+    ...(turnDeg && axis !== 'z' ? { turnDeg } : {}),
     ...(prim.sides ? { sides: prim.sides } : {}),
     ...(prim.label ? { label: prim.label } : {}),
     ...(prim.colorHex ? { colorHex: prim.colorHex } : {})
@@ -98,26 +107,49 @@ interface PartSolids {
   readonly bodies: OverlapGroup;
   /** The bodies and the plastic of the socket or header that a module stands on. Beside that plastic there is free room. */
   readonly withPlastic: OverlapGroup;
-  /** Pins of a module, also where they come out on the other side of the Shield. */
+  /** Pins of a module, or leads of any other part, also where they come out on the other side of the Shield. */
   readonly pins: OverlapGroup;
+  readonly joints: OverlapGroup;
 }
 
-function partSolids(part: PlacedShieldPart, body: AssemblySolidBody, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): PartSolids {
-  const fp = getFootprintDef(part.footprintId);
-  const own = fp?.fillsEnvelope ? [boxBody(body.aabbUm)] : body.primitives.map(overlapBodyOf);
+/** The room that a part takes for itself: the box around all its bodies, turned with the part. */
+function envelopeOf(prims: ReadonlyArray<Body3dPrimitive>, part: PlacedShieldPart, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): OverlapBody {
+  const { minX: xUm, minY: yUm, minZ: zUm, maxX, maxY, maxZ } = unionAabb(prims.map(primitiveAabbUm));
+  const box = { shape: 'box', xUm, yUm, zUm, widthUm: maxX - xUm, depthUm: maxY - yUm, heightUm: maxZ - zUm } as const;
+  const [extent, shape] = bodySolid(transformPartPrimitiveToWorld(box, part, shieldZBottomUm, shieldZTopUm));
+  return overlapBodyOf({ id: 0, ...extent, ...shape });
+}
+
+/** `solids`: those of the part, as the section draws them. `envelope`: one body instead of its own ones. */
+function partSolids(solids: ReadonlyArray<ShieldSolid>, envelope: OverlapBody | null): PartSolids {
+  const of = (...kinds: ShieldSolidKind[]): OverlapBody[] => solids.filter((o) => kinds.includes(o.kind)).map(overlapBodyOf);
+  const own = envelope ? [envelope] : of('module-board', 'body');
+  const plastic = of('housing');
   const bodies = groupOf(own);
-  if (!fp || part.role !== 'module-bridge' || !part.sourceModuleCompId) return { bodies, withPlastic: bodies, pins: groupOf([]) };
-  const elements = moduleHeaderElements(fp, part.moduleBridgeMode, (shieldZTopUm - shieldZBottomUm) / 1000);
-  const boxesOf = (kind: 'housing' | 'contact'): OverlapBody[] =>
-    elements
-      .filter((el) => el.kind === kind)
-      .map(({ min, max }) => {
-        const [xUm, yUm, zUm] = min.map(mmToUm);
-        const box = { shape: 'box', xUm, yUm, zUm, widthUm: mmToUm(max[0]) - xUm, depthUm: mmToUm(max[1]) - yUm, heightUm: mmToUm(max[2]) - zUm } as const;
-        return overlapBodyOf(transformPartPrimitiveToWorld(box, part, shieldZBottomUm, shieldZTopUm));
-      });
-  // The plastic of a cable header is a body of its footprint
-  return { bodies, withPlastic: groupOf([...own, ...boxesOf('housing')]), pins: groupOf(boxesOf('contact')) };
+  return { bodies, withPlastic: plastic.length > 0 ? groupOf([...own, ...plastic]) : bodies, pins: groupOf(of('contact', 'lead')), joints: groupOf(of('joint')) };
+}
+
+type NamedSolids = readonly [body: AssemblySolidBody, solids: PartSolids];
+
+/**
+ * The one finding for two parts of the Shield, the worst first: they are in each other, or a pin or lead of one goes into the
+ * other. A solder joint in the way is a warning: it is small, its size is a typical value, and there are ways to make it flat.
+ */
+function overlapOfParts(one: NamedSolids, other: NamedSolids): (Pick<AssemblyCollisionIssue, 'severity' | 'message'> & BodyOverlap) | null {
+  const [[a, ofA], [b, ofB]] = [one, other];
+  const overlap = largestOverlap(ofA.withPlastic, ofB.withPlastic);
+  if (overlap) return { severity: 'error', message: `${a.label} overlaps 3D envelope of ${b.label}`, ...overlap };
+  const ways = [[one, other], [other, one]] as const;
+  for (const [[from, { pins }], [into, { bodies }]] of ways) {
+    const hit = largestOverlap(pins, bodies);
+    const what = from.owner === 'shield-module' ? 'Pins' : 'Leads';
+    if (hit) return { severity: 'error', message: `${what} of ${from.label} go into ${into.label}`, ...hit };
+  }
+  for (const [[from, { joints }], [into, { bodies }]] of ways) {
+    const hit = largestOverlap(joints, bodies);
+    if (hit) return { severity: 'warning', message: `A solder joint of ${from.label} reaches into ${into.label}`, ...hit };
+  }
+  return null;
 }
 
 /** Holes without copper that a part needs in the Shield: the hole of a standoff, the screw holes of a battery holder. */
@@ -292,8 +324,20 @@ export function buildMechanicalAssemblyIR(
   // Below the PCB of a module there is room for low parts, but not in the socket or header that carries it. A header between
   // the boards is measured by `findCarrierIssues` and `findBottomPartIssues`
   const partById = new Map(shield.parts.map((part) => [part.id, part]));
-  const solids = new Map(shieldBodies.map((b) => [b.id, partSolids(partById.get(b.id)!, b, shieldZBottomUm, shieldZTopUm)]));
-  const baseSolids = baseBodies.map((bb) => ({ bb, base: groupOf(bb.primitives.map(overlapBodyOf)) }));
+  const drawn = new Map<string, ShieldSolid[]>(shieldBodies.map((b) => [b.id, []]));
+  for (const o of buildPartSolids(shield, shieldLayer, shieldBodies)) drawn.get(o.ownerId)?.push(o);
+  const solids = new Map(
+    shieldBodies.map((b) => {
+      const part = partById.get(b.id)!;
+      const fp = getFootprintDef(part.footprintId);
+      return [b.id, partSolids(drawn.get(b.id)!, fp?.fillsEnvelope ? envelopeOf(fp.body3d, part, shieldZBottomUm, shieldZTopUm) : null)];
+    })
+  );
+  const solidOf = (p: PlacedBody3d): OverlapBody => {
+    const [extent, shape] = bodySolid(p);
+    return overlapBodyOf({ id: 0, ...extent, ...shape });
+  };
+  const baseSolids = baseBodies.map((bb) => ({ bb, base: groupOf(bb.primitives.map(solidOf)) }));
 
   for (const sb of shieldBodies.filter((b) => !throughBase.has(b.id))) {
     const { bodies: own, withPlastic } = solids.get(sb.id)!;
@@ -316,21 +360,13 @@ export function buildMechanicalAssemblyIR(
     ...(isTopShield ? findBottomPartIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, known: collisions }) : [])
   );
 
-  // Pins do not count against pins, pads or the plastic around them: the design rule check reports those
-  const pinsInto = (a: PartSolids, b: PartSolids): BodyOverlap | null => largestOverlap(a.pins, b.bodies);
+  // Pins and leads do not count against pins, pads or the plastic around them: the design rule check reports those
   shieldBodies.forEach((a, i) => {
     const ofA = solids.get(a.id)!;
     for (const b of shieldBodies.slice(i + 1)) {
       const ofB = solids.get(b.id)!;
-      const report = (message: string, overlap: BodyOverlap): unknown => collisions.push({ severity: 'error', bodyAId: a.id, bodyBId: b.id, message, ...overlap });
-      const overlap = largestOverlap(ofA.withPlastic, ofB.withPlastic);
-      if (overlap) {
-        report(`${a.label} overlaps 3D envelope of ${b.label}`, overlap);
-        continue;
-      }
-      const [aInB, bInA] = [pinsInto(ofA, ofB), pinsInto(ofB, ofA)];
-      if (aInB) report(`Pins of ${a.label} go into ${b.label}`, aInB);
-      else if (bInA) report(`Pins of ${b.label} go into ${a.label}`, bInA);
+      const found = overlapOfParts([a, ofA], [b, ofB]);
+      if (found) collisions.push({ bodyAId: a.id, bodyBId: b.id, ...found });
     }
   });
 

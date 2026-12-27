@@ -13,12 +13,13 @@ import {
   type Silhouette
 } from '../core/shield';
 import { depthInside, entersAt, insideRings, makeRandom } from './helpers/section-oracle';
-import { carrierStack, milledStack, routedStation, type TestStack } from './helpers/section-scenes';
+import { carrierStack, milledStack, oddAnglesStack, routedStation, type TestStack } from './helpers/section-scenes';
 
 const STACKS: ReadonlyArray<readonly [string, () => TestStack]> = [
   ['the routed weather station on the K-Comp V2', routedStation],
   ['a milled board', milledStack],
-  ['a carrier below the ESP32-S3 with every kind of module header', carrierStack]
+  ['a carrier below the ESP32-S3 with every kind of module header', carrierStack],
+  ['parts at odd angles', oddAnglesStack]
 ];
 
 /** Curved outlines are polygons, so points this close to a curved surface do not count. */

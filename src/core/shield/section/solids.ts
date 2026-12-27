@@ -4,15 +4,15 @@
 import type {
   AssemblyBoardLayer,
   AssemblySolidBody,
-  Body3dPrimitive,
   CopperLayerId,
   MechanicalAssemblyIR,
+  PlacedBody3d,
   PlacedShieldPart,
   PointUm,
   ShieldDocument,
   ShieldOutlineRectUm
 } from '../../../types';
-import { primitiveAabbUm } from '../body-geom';
+import { nearestOnBody, primitiveAabbUm, splitTurn } from '../body-geom';
 import type { ComputedPourIsland } from '../copper-pour';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
@@ -24,7 +24,8 @@ import { layersReachingPad } from '../routing/net-graph';
 import { buildShieldMaterialPaths } from '../shield-material';
 import { isUnplatedBoard } from '../solder-access';
 import { SOLDER_JOINT_UM } from '../underside-clearance';
-import { solidBoundsUm, type RoundHoleUm, type SectionSolid, type SolidExtent, type SolidShape } from './section';
+import { solidBoundsUm } from './section';
+import type { RoundHoleUm, SectionSolid, SolidExtent, SolidShape } from './shapes';
 
 /** Thickness of 1 oz copper and of the copper in a plated hole (typical values). */
 const COPPER_PER_OZ_UM = 35;
@@ -104,10 +105,18 @@ function extentAt(face: Face, fromUm: number, toUm: number): SolidExtent {
   return { z0Um: Math.min(a, b), z1Um: Math.max(a, b) };
 }
 
-function primitiveShape(p: Body3dPrimitive): SolidShape {
-  if (p.shape === 'box') return { shape: 'box', minX: p.xUm, minY: p.yUm, maxX: p.xUm + p.widthUm, maxY: p.yUm + p.depthUm };
+const turnOf = (turnDeg: number): { turnDeg?: number } => (turnDeg ? { turnDeg } : {});
+
+/** A body of the assembly as a solid, without what it is. */
+export function bodySolid(p: PlacedBody3d): [SolidExtent, SolidShape] {
+  const { minZ: z0Um, maxZ: z1Um } = primitiveAabbUm(p);
+  if (p.shape === 'box') {
+    const centre = { xUm: p.xUm + p.widthUm / 2, yUm: p.yUm + p.depthUm / 2 };
+    return [{ z0Um, z1Um }, turnedRect(centre, p.widthUm / 2, p.depthUm / 2, p.turnDeg ?? 0)];
+  }
   const at = { xUm: p.xUm, yUm: p.yUm, radiusUm: p.diameterUm / 2 };
-  return p.axis === 'x' || p.axis === 'y' ? { shape: 'log', axis: p.axis, ...at, halfLengthUm: p.heightUm / 2 } : { shape: 'post', ...at };
+  if (p.axis !== 'x' && p.axis !== 'y') return [{ z0Um, z1Um }, { shape: 'post', ...at }];
+  return [{ z0Um, z1Um }, { shape: 'log', axis: p.axis, ...turnOf(p.turnDeg ?? 0), ...at, halfLengthUm: p.heightUm / 2 }];
 }
 
 /** Rectangle around a point, turned with its part. */
@@ -141,10 +150,7 @@ function addBaseBodies(b: Build, bodies: ReadonlyArray<AssemblySolidBody>): void
   for (const body of bodies) {
     if (body.owner !== 'base-board') continue;
     const info: ShieldSolidInfo = { kind: 'body', board: 'base', ownerId: body.id, label: body.label, colorHex: body.colorHex };
-    for (const p of body.primitives) {
-      const { minZ: z0Um, maxZ: z1Um } = primitiveAabbUm(p);
-      b.add(info, { z0Um, z1Um }, primitiveShape(p));
-    }
+    for (const p of body.primitives) b.add(info, ...bodySolid(p));
   }
 }
 
@@ -239,9 +245,10 @@ function addHeaderElement(b: Build, el: HeaderElement, info: Omit<ShieldSolidInf
     b.add(solid, extent, { shape: 'cone', ...centre, radiusUm: halfX, tipRadiusUm, narrow });
     return;
   }
-  // On the front of an upright module. At odd angles the cone lies along the nearest axis
-  const turns = ((Math.round(rotationDeg / 90) % 4) + 4) % 4;
-  const lying = { axis: turns % 2 === 0 ? 'y' : 'x', taper: { tipRadiusUm, towards: turns === 1 || turns === 2 ? 1 : -1 } } as const;
+  // On the front of an upright module, which looks to -y before it is turned
+  const { isSwapped, turnDeg } = splitTurn(rotationDeg);
+  const quarters = Math.round((((rotationDeg - turnDeg) % 360) + 360) / 90) % 4;
+  const lying = { axis: isSwapped ? 'x' : 'y', ...turnOf(turnDeg), taper: { tipRadiusUm, towards: quarters === 1 || quarters === 2 ? 1 : -1 } } as const;
   b.add(solid, extent, { shape: 'log', ...centre, halfLengthUm: halfY, radiusUm: halfX, ...lying });
 }
 
@@ -272,14 +279,14 @@ function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | u
   const upright = mode !== 'cable-breakout' && isUprightModule(phys);
 
   body?.primitives.forEach((p, i) => {
-    const { minZ: z0Um, maxZ: z1Um } = primitiveAabbUm(p);
+    const [extent, shape] = bodySolid(p);
     const isPcb = i === 0 && mode !== 'cable-breakout';
     const holes = isPcb && !upright ? (phys?.mountingHoles ?? []) : [];
     const drilled = holes.map((h) => ({ ...place.toWorld(mmToUm(h.xMm), mmToUm(h.yMm)), radiusUm: mmToUm(h.drillMm) / 2 }));
     b.add(
       { kind: isPcb ? 'module-board' : 'body', ...info, label: p.label ?? part.valueLabel, colorHex: p.colorHex },
-      { z0Um, z1Um, ...(drilled.length > 0 ? { holes: drilled } : {}) },
-      primitiveShape(p)
+      { ...extent, ...(drilled.length > 0 ? { holes: drilled } : {}) },
+      shape
     );
   });
 
@@ -296,14 +303,13 @@ function addModule(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | u
 }
 
 /** Lead of a discrete part: straight up below its body, or up and over to a body that sits beside the pad. */
-function addLead(b: Build, pad: ResolvedPad, face: Face, primitives: ReadonlyArray<Body3dPrimitive>): void {
+function addLead(b: Build, pad: ResolvedPad, face: Face, primitives: ReadonlyArray<PlacedBody3d>): void {
   const { leadRadius: r, leadDepth } = SOLDER_JOINT_UM;
   const info: ShieldSolidInfo = { kind: 'lead', board: 'shield', ...padInfo(pad) };
   const nearest = primitives
     .map((p) => {
       const box = primitiveAabbUm(p);
-      const xUm = Math.min(Math.max(pad.xUm, box.minX), box.maxX);
-      const yUm = Math.min(Math.max(pad.yUm, box.minY), box.maxY);
+      const { xUm, yUm } = nearestOnBody(p, pad);
       const heights = [box.minZ, box.maxZ].map((z) => (z - face.zUm) * face.up);
       return { xUm, yUm, heights, distUm: Math.hypot(xUm - pad.xUm, yUm - pad.yUm) };
     })
@@ -315,12 +321,9 @@ function addLead(b: Build, pad: ResolvedPad, face: Face, primitives: ReadonlyArr
     const bendUm = Math.min(MAX_LEAD_BEND_UM, Math.max(r, (nearest.heights[0] + nearest.heights[1]) / 2));
     topUm = bendUm + r;
     const [dx, dy] = [nearest.xUm - pad.xUm, nearest.yUm - pad.yUm];
-    const middle = { xUm: pad.xUm + dx / 2, yUm: pad.yUm + dy / 2 };
-    const shape: SolidShape =
-      dx !== 0 && dy !== 0
-        ? { shape: 'bar', from: pad, to: nearest, radiusUm: r }
-        : { shape: 'log', axis: dx !== 0 ? 'x' : 'y', ...middle, halfLengthUm: nearest.distUm / 2, radiusUm: r };
-    b.add(info, extentAt(face, bendUm - r, bendUm + r), shape);
+    const { isSwapped, turnDeg } = splitTurn((Math.atan2(dy, dx) * 180) / Math.PI);
+    const lying = { axis: isSwapped ? 'y' : 'x', ...turnOf(turnDeg), halfLengthUm: nearest.distUm / 2, radiusUm: r } as const;
+    b.add(info, extentAt(face, bendUm - r, bendUm + r), { shape: 'log', xUm: pad.xUm + dx / 2, yUm: pad.yUm + dy / 2, ...lying });
   }
   b.add(info, extentAt(face, -b.thicknessUm - leadDepth, topUm), { shape: 'post', xUm: pad.xUm, yUm: pad.yUm, radiusUm: r });
 }
@@ -328,9 +331,8 @@ function addLead(b: Build, pad: ResolvedPad, face: Face, primitives: ReadonlyArr
 function addDiscretePart(b: Build, part: PlacedShieldPart, body: AssemblySolidBody | undefined, pads: ReadonlyArray<ResolvedPad>): void {
   const primitives = body?.primitives ?? [];
   for (const p of primitives) {
-    const { minZ: z0Um, maxZ: z1Um } = primitiveAabbUm(p);
     const info: ShieldSolidInfo = { kind: 'body', board: 'shield', ownerId: part.id, refDes: part.refDes, label: part.valueLabel, colorHex: p.colorHex };
-    b.add(info, { z0Um, z1Um }, primitiveShape(p));
+    b.add(info, ...bodySolid(p));
   }
   if (part.standoff || part.role === 'mounting-hole') return;
   for (const pad of pads) {
@@ -345,26 +347,33 @@ function addDiscretePart(b: Build, part: PlacedShieldPart, body: AssemblySolidBo
   }
 }
 
-/** Turns a Shield on its base board into solids for the section, the side view and the air gap. */
-export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene {
-  const { assembly, doc, pours } = input;
-  const base = assembly.layers.find((l) => l.id === 'base-board')!;
-  const shield = assembly.layers.find((l) => l.id === 'shield-pcb')!;
-  const pads = resolveAllPads(doc);
-  const drills = [
-    ...pads.filter((p) => p.drillUm > 0).map((p) => ({ xUm: p.xUm, yUm: p.yUm, radiusUm: p.drillUm / 2 })),
-    ...doc.vias.map((v) => ({ xUm: v.xUm, yUm: v.yUm, radiusUm: v.drillUm / 2 }))
-  ];
+/** Every part of the Shield but its headers: bodies, sockets, pins, leads and joints. */
+function addParts(b: Build, bodies: ReadonlyArray<AssemblySolidBody>, pads: ReadonlyArray<ResolvedPad>): void {
+  const padsByPart = new Map<string, ResolvedPad[]>();
+  for (const pad of pads) {
+    const known = padsByPart.get(pad.partId);
+    if (known) known.push(pad);
+    else padsByPart.set(pad.partId, [pad]);
+  }
+  const bodyById = new Map(bodies.map((body) => [body.id, body]));
+  for (const part of b.doc.parts) {
+    if (part.role === 'base-header') continue;
+    const [body, own] = [bodyById.get(part.id), padsByPart.get(part.id) ?? []];
+    if (part.role !== 'module-bridge' || !part.sourceModuleCompId) addDiscretePart(b, part, body, own);
+    else addModule(b, part, body, own);
+  }
+}
+
+function startBuild(doc: ShieldDocument, shield: AssemblyBoardLayer, scene: Pick<Build, 'pours' | 'drills'>): { build: Build; solids: ShieldSolid[]; inner: ShieldSolid[] } {
   const solids: ShieldSolid[] = [];
   /** Leads and pins go through boards, plastic and solder, so they come after all of them. */
   const inner: ShieldSolid[] = [];
   const build: Build = {
     doc,
-    pours,
+    ...scene,
     thicknessUm: shield.thicknessUm,
     faces: { top: { zUm: shield.zBottomUm + shield.thicknessUm, up: 1 }, bottom: { zUm: shield.zBottomUm, up: -1 } },
     unplated: isUnplatedBoard(doc.rules),
-    drills,
     add(info, extent, shape) {
       const list = info.kind === 'lead' || info.kind === 'contact' ? inner : solids;
       const solid: ShieldSolid = { id: 0, ...extent, ...shape, ...info };
@@ -378,12 +387,31 @@ export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene
       }
     }
   };
+  return { build, solids, inner };
+}
+
+/** The solids of the parts alone, as the section draws them without knowing the pours, for the check of the parts against each other. */
+export function buildPartSolids(doc: ShieldDocument, shield: AssemblyBoardLayer, bodies: ReadonlyArray<AssemblySolidBody>): ShieldSolid[] {
+  const { build, solids, inner } = startBuild(doc, shield, { pours: [], drills: [] });
+  addParts(build, bodies, resolveAllPads(doc));
+  return [...solids, ...inner];
+}
+
+/** Turns a Shield on its base board into solids for the section, the side view and the air gap. */
+export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene {
+  const { assembly, doc, pours } = input;
+  const base = assembly.layers.find((l) => l.id === 'base-board')!;
+  const shield = assembly.layers.find((l) => l.id === 'shield-pcb')!;
+  const pads = resolveAllPads(doc);
+  const drills = [
+    ...pads.filter((p) => p.drillUm > 0).map((p) => ({ xUm: p.xUm, yUm: p.yUm, radiusUm: p.drillUm / 2 })),
+    ...doc.vias.map((v) => ({ xUm: v.xUm, yUm: v.yUm, radiusUm: v.drillUm / 2 }))
+  ];
+  const { build, solids, inner } = startBuild(doc, shield, { pours, drills });
 
   addBoards(build, base, shield);
   addBaseBodies(build, assembly.bodies);
   addCopper(build, pads);
-  const padsByPart = new Map<string, ResolvedPad[]>();
-  for (const pad of pads) padsByPart.set(pad.partId, [...(padsByPart.get(pad.partId) ?? []), pad]);
   const pinned = pads.filter((p) => p.kind === 'tht' && p.partRole !== 'mounting-hole' && p.partRole !== 'standoff');
   if (!build.unplated) {
     for (const p of pinned) {
@@ -392,13 +420,7 @@ export function buildShieldSolids(input: ShieldSectionInput): ShieldSectionScene
     }
   } else addWireVias(build);
   addMatingHeaders(build, base, shield, pads);
-  const bodyById = new Map(assembly.bodies.map((body) => [body.id, body]));
-  for (const part of doc.parts) {
-    if (part.role === 'base-header') continue;
-    const [body, own] = [bodyById.get(part.id), padsByPart.get(part.id) ?? []];
-    if (part.role !== 'module-bridge' || !part.sourceModuleCompId) addDiscretePart(build, part, body, own);
-    else addModule(build, part, body, own);
-  }
+  addParts(build, assembly.bodies, pads);
   const outline = shield.outlinePolygon;
   const upper = shield.zBottomUm > base.zBottomUm ? shield : base;
   return {

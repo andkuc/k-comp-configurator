@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../catalog';
 import {
+  bodySolid,
   createShieldFromBoard,
   getFootprintDef,
   runShieldDrc,
@@ -13,10 +14,10 @@ import {
   type ShieldSolid
 } from '../core/shield';
 import { primitiveAabbUm } from '../core/shield/body-geom';
-import { groupOf, largestOverlap, overlapBodyOf } from '../core/shield/body-overlap';
+import { groupOf, largestOverlap, overlapBodyOf, type OverlapBody } from '../core/shield/body-overlap';
 import type { AssemblyCollisionIssue, Body3dPrimitive, PlacedShieldPart, ShieldDocument, ShieldModuleMountMode } from '../types';
 import { buildSyncedModule3D } from '../workspaces/views/shield/viewer3d/module-meshes';
-import { depthInside, makeRandom } from './helpers/section-oracle';
+import { commonDepthUm, depthInside, makeRandom } from './helpers/section-oracle';
 import { KCOMP, stackOf, withModules, withPart, type TestStack } from './helpers/section-scenes';
 
 const [SOCKET, SOLDER, CABLE] = ['socket-on-shield', 'solder-on-shield', 'cable-breakout'] as const;
@@ -33,26 +34,6 @@ const withBase = ({ assembly }: TestStack, label: RegExp): AssemblyCollisionIssu
   assembly.collisions.filter((c) => c.message.includes('collides mechanically') && label.test(assembly.bodies.find((b) => b.id === c.bodyBId)?.label ?? ''));
 
 const kindOf = (o: ShieldSolid): string => (o.kind === 'module-board' ? 'body' : o.kind);
-/** How deep two convex solids are in each other: a grid over what their boxes share, made finer around its best point. */
-function commonDepthUm(a: Parameters<typeof depthInside>[0], b: Parameters<typeof depthInside>[0]): number {
-  const [p, q] = [solidBoundsUm(a), solidBoundsUm(b)];
-  const from = [Math.max(p.minX, q.minX), Math.max(p.minY, q.minY), Math.max(a.z0Um, b.z0Um)];
-  const to = [Math.min(p.maxX, q.maxX), Math.min(p.maxY, q.maxY), Math.min(a.z1Um, b.z1Um)];
-  if (from.some((v, d) => to[d] <= v)) return -1;
-  let [low, high, best, at] = [from, to, -Infinity, from];
-  for (let round = 0; round < 7 && best < 60; round++) {
-    const n = round === 0 ? 8 : 4;
-    const step = high.map((v, d) => (v - low[d]) / n);
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) for (let k = 0; k <= n; k++) {
-      const point = [low[0] + i * step[0], low[1] + j * step[1], low[2] + k * step[2]] as const;
-      const depth = Math.min(depthInside(a, ...point), depthInside(b, ...point));
-      if (depth > best) [best, at] = [depth, [...point]];
-    }
-    low = at.map((v, d) => Math.max(from[d], v - 1.2 * step[d]));
-    high = at.map((v, d) => Math.min(to[d], v + 1.2 * step[d]));
-  }
-  return best;
-}
 /** Deepest overlap of these kinds of solids of two parts, from the solids that the section draws. */
 function drawnDepthUm({ scene }: TestStack, [one, other]: readonly [string, string], kinds: ReadonlyArray<readonly [string, string]>): number {
   const parts = solidsByPart(scene);
@@ -71,7 +52,11 @@ const PINS = [['body', 'contact']] as const;
 describe('#183 the shape that two bodies share', () => {
   const box = (xUm: number, yUm: number, zUm: number, widthUm: number, depthUm: number, heightUm: number): Body3dPrimitive => ({ shape: 'box', xUm, yUm, zUm, widthUm, depthUm, heightUm });
   const round = (axis: 'x' | 'y' | 'z', xUm: number, yUm: number, zUm: number, diameterUm: number, heightUm: number): Body3dPrimitive => ({ shape: 'cylinder', axis, xUm, yUm, zUm, diameterUm, heightUm });
-  const overlap = (a: Body3dPrimitive, b: Body3dPrimitive) => largestOverlap(groupOf([overlapBodyOf(a)]), groupOf([overlapBodyOf(b)]));
+  const bodyOf = (p: Body3dPrimitive): OverlapBody => {
+    const [extent, shape] = bodySolid(p);
+    return overlapBodyOf({ id: 0, ...extent, ...shape });
+  };
+  const overlap = (a: Body3dPrimitive, b: Body3dPrimitive) => largestOverlap(groupOf([bodyOf(a)]), groupOf([bodyOf(b)]));
   const cap = round('z', 0, 0, 0, 24_000, 4_500);
 
   it('the corner of a box beside a round body is free, and so are two round ones side by side', () => {
