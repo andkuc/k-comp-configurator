@@ -3,13 +3,18 @@
 // Loads the text of an SVG asset (URL, bundled path or data: URL); caching is up to the caller
 import { resolveAssetUrl } from './constants';
 
+/** atob() gives one character per byte; signs such as ° or Ω take two bytes in UTF-8. */
+function decodeBase64Utf8(payload: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)));
+}
+
 function decodeSvgDataUrl(dataUrl: string): string | null {
   const commaIdx = dataUrl.indexOf(',');
   if (commaIdx === -1) return null;
   const meta = dataUrl.slice(0, commaIdx);
   const payload = dataUrl.slice(commaIdx + 1);
   if (/;base64/i.test(meta)) {
-    return typeof atob === 'function' ? atob(payload) : null;
+    return typeof atob === 'function' ? decodeBase64Utf8(payload) : null;
   }
   try {
     return decodeURIComponent(payload);
