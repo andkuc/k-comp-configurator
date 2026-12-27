@@ -23,9 +23,10 @@ These are the checks that only a person with the devices can do. Everything else
 - [ ] **A4 Edit a Shield:** move a part with the arrows, draw a trace, open *Check*. Everything works without a mouse (`#96`).
 - [ ] **A5 Section:** *View & layers* → *Section*, drag the line with a finger. It follows smoothly, the measures are readable (`#163`).
 - [ ] **A6 Battery:** level *Intermediate*, add a battery to the circuit. The card *Supply* and *Measures and holes* of the holder are readable and usable (`#155`, `#165`).
-- [ ] **A7 Keyboard:** project name, and the command field in Device. The field stays visible, and the bar at the bottom comes back afterwards (`#97`).
-- [ ] **A8 Plotter:** Device → *Demo Stream*. Dragging sideways measures, up and down scrolls (`#94`).
-- [ ] **A9 Project:** save, load, and open a shared link from a messenger (`#93`).
+- [ ] **A7 Lead of a battery:** same battery. *Insert switch and fuse* and *Measure the battery* work with one tap each, the drawing stays readable, undo takes back one step at a time (`#185`).
+- [ ] **A8 Keyboard:** project name, and the command field in Device. The field stays visible, and the bar at the bottom comes back afterwards (`#97`).
+- [ ] **A9 Plotter:** Device → *Demo Stream*. Dragging sideways measures, up and down scrolls (`#94`).
+- [ ] **A10 Project:** save, load, and open a shared link from a messenger (`#93`).
 
 ## B. Boards on the PC (`#01`, `#02`)
 
@@ -56,6 +57,10 @@ Needs Chrome 148 or later (`chrome://version`). The phone cannot reach the compi
 - [ ] **D1** Battery holders used in class: length, width, height with cells, distance of the holes.
 - [ ] **D2** K-Comp V2: current from the battery with S4 on "USB"; about 5 mA are expected.
 - [ ] **D3** K-Comp V2: voltage at the jack at which +5 V starts to sink, at 50 mA and at 200 mA.
+- [ ] **D4** K-Comp V2 with a battery at the jack, *Measure the battery*, OLED on: multimeter at the battery and `batteryVolts` agree within about 0.3 V. With an adjustable supply instead of the battery, "BATTERY LOW" appears on the OLED below the voltage named in the card, and goes away 0.3 V above it (`#185`).
+- [ ] **D5** The same with +5 V already sinking (supply at 6 V): the warning stays (`#185`).
+- [ ] **D6** ESP32-S3 on 3 AA through the Shield or a breadboard, once in C++ with Wi-Fi switched on and once in MicroPython: `batteryVolts` agrees with the multimeter, the warning comes on the serial monitor (`#185`).
+- [ ] **D7** Fuse, JST XH and DC jack: put the real parts into the paper template of the Shield. The DC jack sits in three round holes of 3.2 mm; check that it does not wobble, and on which side its third contact is (`#185`, `#190`).
 
 These wait for hardware as well and have tickets of their own: `#101` (caliper check of the K-Comp V2), `#119` (LD2450 on a milled Shield), `#164` (regulator of the ESP32-S3 boards).
 

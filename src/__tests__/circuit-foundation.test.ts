@@ -84,7 +84,7 @@ describe('5-Band Metal-Film Resistor Color Code & E24 Parser/Formatter', () => {
 
 describe('6-Category Standard Parts Registry, Parametric Footprints & Custom Seam', () => {
   it('verifies all curated parts reference valid PCB footprints and excludes vertical resistors', () => {
-    expect(CORE_DISCRETE_PARTS.length).toBe(24);
+    expect(CORE_DISCRETE_PARTS.length).toBe(27);
     expect(getFootprintDef('R_Axial_Vert_RM2.54')).toBeNull();
     for (const part of CORE_DISCRETE_PARTS) {
       expect(part.schema).toBe(PART_SCHEMA_ID);

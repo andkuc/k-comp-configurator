@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The one place that puts a supply report into words, for the warnings bar, the supply card and the lab sheet
 import { getLocale, t } from '../../i18n/index';
-import type { BoardPowerInput, BoardProfile, HourRange, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
+import type { BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
 import { resolveBoardNet } from '../board-nets';
+import { formatOhm } from '../format-ohm';
 import { cellPackLabel } from '../power';
 
 export function formatNumber(value: number, minDigits = 0, maxDigits = minDigits): string {
@@ -41,9 +42,19 @@ function wayOut(r: SupplyReport, board: BoardProfile, id: SupplyFinding['id']): 
   return '';
 }
 
+/** Where the battery is measured, and below which voltage the code warns when there is a block for it. */
+export function monitorText(board: BoardProfile, m: BatteryMonitor, warnV: number | null): string {
+  const measured = t('supply.measured', { pin: resolveBoardNet(board, m.pinId).label, r1: formatOhm(m.r1Ohm), r2: formatOhm(m.r2Ohm) });
+  return warnV === null ? measured : `${measured} ${t('supply.warnsBelow', { volts: formatVolts(warnV) })}`;
+}
+
 /** One finding as a sentence with the values it is based on, followed by the way out. */
 export function supplyFindingText(board: BoardProfile, status: SupplyStatus, r: SupplyReport, finding: SupplyFinding): string {
   const base = { ref: status.refDes, value: sourceLabel(r.source), input: inputLabel(board, r.input) };
+  if (finding.id === 'SUP-09') {
+    const m = status.monitor;
+    return m ? t('supply.sup09', { pin: resolveBoardNet(board, m.pinId).label, volts: formatVolts(m.pinV), max: formatVolts(m.limitV) }) : '';
+  }
   const values = {
     ...base,
     nominal: formatVolts(r.nominalV),
@@ -55,16 +66,18 @@ export function supplyFindingText(board: BoardProfile, status: SupplyStatus, r: 
     part: r.input.limitedBy && r.pinLimitV === r.input.maxV ? ` (${r.input.limitedBy})` : '',
     load: Math.round(r.loadMa),
     limit: r.loadLimitMa,
+    fuse: r.loadLimitRef ?? '',
     reg: r.heat?.ref ?? '',
     rise: Math.round((r.heat?.riseK ?? 0) / 5) * 5
   };
-  const keys: Readonly<Record<SupplyFinding['id'], string>> = {
+  const keys: Readonly<Record<Exclude<SupplyFinding['id'], 'SUP-09'>, string>> = {
     'SUP-01': 'supply.sup01',
     'SUP-02': 'supply.sup02',
     'SUP-03': 'supply.sup03',
     'SUP-04': 'supply.sup04',
-    'SUP-05': 'supply.sup05',
-    'SUP-06': 'supply.sup06'
+    'SUP-05': r.loadLimitRef ? 'supply.sup05Fuse' : 'supply.sup05',
+    'SUP-06': 'supply.sup06',
+    'SUP-08': r.missingInLead.length > 1 ? 'supply.sup08' : r.missingInLead[0] === 'fuse' ? 'supply.sup08Fuse' : 'supply.sup08Switch'
   };
   return [t(keys[finding.id], values), wayOut(r, board, finding.id)].filter(Boolean).join(' ');
 }

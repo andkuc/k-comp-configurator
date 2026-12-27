@@ -18,6 +18,7 @@ import { settingsStore } from '../../store/settings';
 import type {
   BoardProfile,
   CircuitDocument,
+  CodeBlockInstance,
   CircuitPartInstance,
   DiscretePartDef,
   DiscretePartParamSpec,
@@ -46,17 +47,19 @@ export interface CircuitInspectorCallbacks extends SupplyCardCallbacks, HolderSe
   readonly onOpenShield: () => void;
 }
 
-/** Fields for the expert are offered from their level on, and always once they hold a value of their own. */
-function isFieldShown(spec: DiscretePartParamSpec, part: CircuitPartInstance): boolean {
-  const { hiddenWhen, minLevel } = spec;
+/** Fields for the expert are offered from their level on, those of a lead only there; both always once they hold a value of their own. */
+function isFieldShown(spec: DiscretePartParamSpec, part: CircuitPartInstance, isInLead: boolean): boolean {
+  const { hiddenWhen, minLevel, onlyInLead } = spec;
   if (hiddenWhen && String(part.params[hiddenWhen.key]) === hiddenWhen.equals) return false;
-  if (!minLevel || String(part.params[spec.key] ?? spec.defaultValue) !== String(spec.defaultValue)) return true;
+  if (String(part.params[spec.key] ?? spec.defaultValue) !== String(spec.defaultValue)) return true;
+  if (onlyInLead && !isInLead) return false;
+  if (!minLevel) return true;
   const level = settingsStore.getBasePreset();
   return level === 'professional' || level === minLevel;
 }
 
-function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef): string {
-  const shown = def.paramsSchema.filter((spec) => isFieldShown(spec, part));
+function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, isInLead: boolean): string {
+  const shown = def.paramsSchema.filter((spec) => isFieldShown(spec, part, isInLead));
   if (shown.length === 0) return '';
 
   const fields = shown
@@ -182,7 +185,8 @@ export function renderCircuitInspectorHtml(
   doc: CircuitDocument | null,
   selectedPartId: string | null,
   pendingPinKey: string | null,
-  supplies: ReadonlyArray<SupplyStatus> = []
+  supplies: ReadonlyArray<SupplyStatus> = [],
+  codeBlocks: ReadonlyArray<CodeBlockInstance> = []
 ): string {
   const parts = doc?.parts || [];
   if (parts.length === 0) return '';
@@ -191,7 +195,7 @@ export function renderCircuitInspectorHtml(
   const selectedDef = selectedPart ? getDiscretePartDef(selectedPart.partDefId, doc?.customParts) : undefined;
   const status = supplies.find((s) => s.partId === selectedPart?.id);
 
-  // Sources lie beside the board: with nothing else in the circuit, the Shield would open empty.
+  // Sources and their cables lie beside the board: with nothing else in the circuit, the Shield would open empty.
   const hasShieldParts = parts.some((p) => !isOffBoardPart(p, doc?.customParts));
 
   const chipsHtml = parts
@@ -215,8 +219,8 @@ export function renderCircuitInspectorHtml(
             </div>
             <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${escapeHtml(selectedPart.id)}" title="${escapeHtml(t('circuit.removePart'))}">✕</button>
           </div>
-          ${renderSupplyCardHtml(board, doc, status, settingsStore.getBasePreset() === 'professional')}
-          ${renderValueEditorHtml(selectedPart, selectedDef)}
+          ${renderSupplyCardHtml(board, doc, status, settingsStore.getBasePreset() === 'professional', codeBlocks.find((b) => b.type === 'battery_monitor'))}
+          ${renderValueEditorHtml(selectedPart, selectedDef, supplies.some((s) => s.leadRefs.includes(selectedPart.refDes)))}
           ${renderHolderSectionHtml(selectedPart, status, settingsStore.getBasePreset())}
           ${renderPinWiringHtml(board, doc, selectedPart, selectedDef, pendingPinKey)}
         </div>`

@@ -15,6 +15,7 @@ import type {
   SuitableBoardPin
 } from '../../types';
 import { getCompDef, getDisplayLabel, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
+import { findMonitorDivider, isSourcePart } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
 
 type PowerRoleKey = keyof BoardPowerPinPriority;
@@ -47,6 +48,11 @@ export function getExternalPinClaims(
         claims[bpId] = { instanceId: inst.instanceId, compName: def.name, compPinId: cpId };
       }
     }
+  }
+  const circuit = state.circuit?.boardId === board.id ? state.circuit : null;
+  for (const source of circuit?.parts.filter(isSourcePart) ?? []) {
+    const pinId = circuit && findMonitorDivider(board, circuit, source)?.pinId;
+    if (pinId && !claims[pinId]) claims[pinId] = { instanceId: `circuit:${source.id}`, compName: source.refDes, compPinId: pinId };
   }
   const shieldSummary = summarizeShieldDocument(state.shield, board);
   if (shieldSummary) {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Curated Passive & Semiconductor Standard Discrete Parts (kcomp-part/1, 100% DOM-Free)
 import { PART_SCHEMA_ID, type DiscretePartDef } from '../../types';
+import { LEAD_PLACE } from './power-parts';
 
 export const BASIC_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
   // ===================== 1. PASSIVE =====================
@@ -214,7 +215,8 @@ export const BASIC_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
           { value: 'Z5V1', label: 'Zener 5.1 V' }
         ],
         defaultValue: '1N5819'
-      }
+      },
+      LEAD_PLACE
     ],
     defaultParams: { diodeType: '1N5819', forwardVoltageV: 0.35 },
     defaultValueLabel: '1N5819',

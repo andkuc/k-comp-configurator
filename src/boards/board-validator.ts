@@ -185,6 +185,18 @@ function validateMechanicalSpec(rawMech: unknown, pinMap: Record<string, unknown
   }
 }
 
+function validateMcu(mcu: unknown, errors: string[]): void {
+  if (!isRecord(mcu)) {
+    errors.push('mcu: required object');
+    return;
+  }
+  if (!isNonEmptyString(mcu.id) || !MCU_ID_RE.test(mcu.id)) errors.push('mcu.id: invalid identifier');
+  if (!isNonEmptyString(mcu.family) || !MCU_ID_RE.test(mcu.family)) errors.push('mcu.family: invalid identifier');
+  if (!isNonNegInt(mcu.adcBits) || mcu.adcBits < 6) errors.push('mcu.adcBits: must be integer >= 6');
+  if (!isPosNum(mcu.adcRefV)) errors.push('mcu.adcRefV: must be positive number');
+  if (mcu.adcMaxV !== undefined && !isPosNum(mcu.adcMaxV)) errors.push('mcu.adcMaxV: must be positive number');
+}
+
 export function validateBoardJson(raw: unknown): BoardValidationResult {
   const errors: string[] = [];
   if (!isRecord(raw)) {
@@ -205,14 +217,7 @@ export function validateBoardJson(raw: unknown): BoardValidationResult {
   if (!isNonEmptyString(raw.author)) errors.push('author: required non-empty string');
   if (!isNonEmptyString(raw.license)) errors.push('license: required non-empty SPDX identifier');
 
-  if (!isRecord(raw.mcu)) {
-    errors.push('mcu: required object');
-  } else {
-    if (!isNonEmptyString(raw.mcu.id) || !MCU_ID_RE.test(raw.mcu.id)) errors.push('mcu.id: invalid identifier');
-    if (!isNonEmptyString(raw.mcu.family) || !MCU_ID_RE.test(raw.mcu.family)) errors.push('mcu.family: invalid identifier');
-    if (!isNonNegInt(raw.mcu.adcBits) || raw.mcu.adcBits < 6) errors.push('mcu.adcBits: must be integer >= 6');
-    if (!isPosNum(raw.mcu.adcRefV)) errors.push('mcu.adcRefV: must be positive number');
-  }
+  validateMcu(raw.mcu, errors);
 
   if (!isRecord(raw.viewBox) || !isPosNum(raw.viewBox.width) || !isPosNum(raw.viewBox.height)) {
     errors.push('viewBox: width and height must be positive numbers');

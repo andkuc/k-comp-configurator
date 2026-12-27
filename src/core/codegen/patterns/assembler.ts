@@ -80,6 +80,20 @@ export function pushHint(target: SketchLine[], hints: boolean, text: string, blo
   if (hints) target.push(makeLine(text, blockId));
 }
 
+/** Claims all names a longer template uses and returns the template function that puts in the ones really given out. */
+export function claimNames(
+  scope: PatternNameScope,
+  style: 'camel' | 'snake',
+  names: { readonly macros: ReadonlyArray<string>; readonly vars: ReadonlyArray<string>; readonly fns: ReadonlyArray<string> }
+): (text: string) => string {
+  const claimed = new Map<string, string>([
+    ...names.macros.map((n) => [n, scope.claimMacro(n, n)] as const),
+    ...names.vars.map((n) => [n, scope.claimVar(n, n, style)] as const),
+    ...names.fns.map((n) => [n, scope.claimFn(n, n, style)] as const)
+  ]);
+  return (text) => text.replace(/\w+/g, (word) => claimed.get(word) ?? word);
+}
+
 function appendUniqueLines(dest: SketchLine[], seen: Set<string>, src: ReadonlyArray<SketchLine>): void {
   for (const ln of src) {
     if (ln.text === '') {

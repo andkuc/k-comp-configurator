@@ -3,8 +3,10 @@
 // Lines of the lab sheet's parts list for batteries and adapters: cells, holder or clip, plug and the parts in the lead
 import { formatNumber, sourceLabel } from '../../core/hardware';
 import { t } from '../../i18n/index';
+import { findSourceConnector, FUSE_PART_ID, isShieldConnector } from '../../core/power';
 import type { BoardPowerInput, CircuitDocument, CircuitPartInstance, SupplyStatus } from '../../types';
 import { buildHolderLines } from '../circuit/holder-bom';
+import { connectorName } from '../circuit/part-names';
 
 export interface BomLine {
   readonly qty: number;
@@ -28,7 +30,14 @@ function plugName(input: BoardPowerInput): string {
   return `${t('supply.bomPlug')}${size}`;
 }
 
-function sourceLines({ source, refDes, report }: SupplyStatus, part: CircuitPartInstance | undefined): BomLine[] {
+/** What the lead of a source carries at its end so that it fits the connector on the Shield. A screw terminal takes bare wires. */
+function connectorPlug(connector: CircuitPartInstance | undefined): { readonly name: string; readonly spec: string } | null {
+  if (connector?.partDefId === 'jst-xh') return { name: t('supply.bomXhPlug'), spec: `${connector.valueLabel} · ${t('supply.bomWires')}` };
+  if (connector?.partDefId !== 'dc-jack') return null;
+  return { name: `${t('supply.bomPlug')} ${formatNumber(5.5, 1)} × ${formatNumber(2.1, 1)} mm`, spec: t('supply.plugPlusInside') };
+}
+
+function sourceLines({ source, refDes, report }: SupplyStatus, part: CircuitPartInstance | undefined, connector: CircuitPartInstance | undefined): BomLine[] {
   const input = report?.input.connector === 'barrel-jack' ? report.input : undefined;
   if (source.kind === 'adapter') {
     const spec = [`${sourceLabel(source)}, ${source.maxMa} mA`, ...(input ? [plugName(input), connectionText(input)] : [])];
@@ -36,7 +45,7 @@ function sourceLines({ source, refDes, report }: SupplyStatus, part: CircuitPart
   }
   const { cell, cells } = source;
   const isBlock = cell.size === '9V';
-  const plug = input ? { name: plugName(input), spec: connectionText(input) } : null;
+  const plug = input ? { name: plugName(input), spec: connectionText(input) } : connectorPlug(connector);
   const kind = t(cell.chemistry === 'nimh' ? 'supply.nimh' : 'supply.alkaline');
   return [
     { qty: cells, name: isBlock ? t('supply.bomBlock') : t('supply.bomCell', { size: cell.size }), spec: `${kind} · ${formatNumber(cell.nominalV, 1)} V`, source: refDes },
@@ -44,9 +53,26 @@ function sourceLines({ source, refDes, report }: SupplyStatus, part: CircuitPart
   ];
 }
 
+function leadLine(part: CircuitPartInstance): BomLine {
+  const model = part.partDefId === FUSE_PART_ID ? [`${part.params.fuseModel}`] : [];
+  return { qty: 1, name: part.valueLabel, spec: [t('supply.bomLead'), ...model].join(' · '), source: part.refDes };
+}
+
+function connectorLine(part: CircuitPartInstance): BomLine {
+  const name = isShieldConnector(part.partDefId) ? connectorName(part.partDefId) : part.valueLabel;
+  return { qty: 1, name, spec: `${part.valueLabel} · ${t('supply.placeShield')}`, source: part.refDes };
+}
+
+function monitorLine(part: CircuitPartInstance): BomLine {
+  return { qty: 1, name: part.valueLabel, spec: t('supply.bomMonitor'), source: part.refDes };
+}
+
 export function buildSupplyBomLines(circuit: CircuitDocument | null | undefined, supplies: ReadonlyArray<SupplyStatus>): BomLine[] {
   return supplies.flatMap((status) => {
     const lead = (circuit?.parts ?? []).filter((p) => status.leadRefs.includes(p.refDes));
-    return [...sourceLines(status, circuit?.parts.find((p) => p.id === status.partId)), ...lead.map((p) => ({ qty: 1, name: p.valueLabel, spec: t('supply.bomLead'), source: p.refDes }))];
+    const divider = (circuit?.parts ?? []).filter((p) => status.monitor?.partIds.includes(p.id));
+    const part = circuit?.parts.find((p) => p.id === status.partId);
+    const connector = circuit && part ? findSourceConnector(circuit, part) : undefined;
+    return [...sourceLines(status, part, connector), ...(connector ? [connectorLine(connector)] : []), ...lead.map(leadLine), ...divider.map(monitorLine)];
   });
 }

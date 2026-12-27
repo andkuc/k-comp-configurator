@@ -21,6 +21,7 @@ export type DiscreteGraphicKind =
   | 'buzzer'
   | 'relay'
   | 'diode'
+  | 'fuse'
   | 'bjt-npn'
   | 'bjt-pnp'
   | 'nmos'
@@ -31,6 +32,8 @@ export type DiscreteGraphicKind =
   | 'terminal'
   | 'testpoint'
   | 'generic-ic'
+  | 'jst-xh'
+  | 'dc-jack'
   | 'battery'
   | 'dc-adapter';
 
@@ -64,6 +67,8 @@ export interface DiscretePartParamSpec {
   readonly minLevel?: 'intermediate' | 'professional';
   /** The field has no meaning while another parameter has this value. */
   readonly hiddenWhen?: { readonly key: string; readonly equals: string };
+  /** The field is offered only while the part lies in the lead of a battery or adapter, or once it holds a value of its own. */
+  readonly onlyInLead?: boolean;
 }
 
 /**

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Compile-Time-Exhaustive MicroPython Structure Pattern Emitter Registry (all 23 canonical patterns)
+// Compile-Time-Exhaustive MicroPython Structure Pattern Emitter Registry (all 24 canonical patterns)
 import type { CodeBlockInstance, PatternEvalContext, PatternId } from '../../../../types';
 import {
   assemblePatternContributions,
@@ -32,6 +32,7 @@ import {
   emitPyStatusCodes,
   emitPyTelemetry
 } from './signal-safety';
+import { emitPyBatteryMonitor } from './battery-monitor';
 import {
   emitPyIrSwitch,
   emitPyJoy4Way,
@@ -62,7 +63,8 @@ export const PY_PATTERN_EMITTERS = {
   kcomp_btn_callbacks: emitPyKcompBtnCallbacks,
   kcomp_oled_grid: emitPyKcompOledGrid,
   joy_4way: emitPyJoy4Way,
-  ir_switch: emitPyIrSwitch
+  ir_switch: emitPyIrSwitch,
+  battery_monitor: emitPyBatteryMonitor
 } satisfies Record<PatternId, PatternEmitterFn>;
 
 export function emitPythonPatterns(

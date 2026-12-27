@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Overhead Lazy Loader Bridge for Opt-In Hardware Discrete Circuit UI (0 KB Loaded When Disabled)
-import { isSourcePart } from '../core/power';
+import { getActiveBoard } from '../boards';
+import { findMonitorDivider, isShieldConnector, isSourcePart } from '../core/power';
 import { state } from '../core/state';
 import { settingsStore, type DerivedWorkspace } from '../store';
+import type { CircuitDocument, CircuitPartInstance } from '../types';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from './circuit-slots';
 import { $ } from './dom-utils';
 
@@ -18,7 +20,17 @@ let loadingPromise: Promise<LazyCircuitUiController> | null = null;
 let latestDerived: DerivedWorkspace | null = null;
 
 /** Parts of a battery lead: a circuit made only of these and a source needs nothing but the short power list. */
-const LEAD_PARTS: ReadonlySet<string> = new Set(['diode', 'switch']);
+const LEAD_PARTS: ReadonlySet<string> = new Set(['switch', 'fuse', 'diode']);
+
+/** Source, lead, connector and the divider that measures the battery: all of it can be made with the supply card alone. */
+function isSupplyOnly(circuit: CircuitDocument): boolean {
+  const sources = circuit.parts.filter(isSourcePart);
+  const isSupplyPart = (p: CircuitPartInstance): boolean => isSourcePart(p) || LEAD_PARTS.has(p.partDefId) || isShieldConnector(p.partDefId);
+  if (sources.length === 0) return false;
+  if (circuit.parts.every(isSupplyPart)) return true;
+  const divider = new Set(sources.flatMap((s) => findMonitorDivider(getActiveBoard(), circuit, s)?.partIds ?? []));
+  return circuit.parts.every((p) => isSupplyPart(p) || divider.has(p.id));
+}
 
 /**
  * How much of the circuit UI is offered. `discreteCircuits` (Professional) opens all of it, `powerSources` (from
@@ -26,9 +38,7 @@ const LEAD_PARTS: ReadonlySet<string> = new Set(['diode', 'switch']);
  */
 export function getCircuitUiScope(): CircuitUiScope {
   if (settingsStore.getFeature('discreteCircuits')) return 'full';
-  const parts = state.circuit?.parts ?? [];
-  const isSupplyOnly = parts.some(isSourcePart) && parts.every((p) => isSourcePart(p) || LEAD_PARTS.has(p.partDefId));
-  if (parts.length > 0) return isSupplyOnly ? 'power' : 'full';
+  if (state.circuit?.parts.length) return isSupplyOnly(state.circuit) ? 'power' : 'full';
   return settingsStore.getFeature('powerSources') ? 'power' : 'off';
 }
 

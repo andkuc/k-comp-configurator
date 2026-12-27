@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Compile-Time-Exhaustive C/C++ Structure Pattern Emitter Registry (all 23 canonical patterns)
+// Compile-Time-Exhaustive C/C++ Structure Pattern Emitter Registry (all 24 canonical patterns)
 import type { CodeBlockInstance, PatternEvalContext, PatternId } from '../../../../types';
 import {
   assemblePatternContributions,
@@ -32,6 +32,7 @@ import {
   emitCppStatusCodes,
   emitCppTelemetry
 } from './signal-safety';
+import { emitCppBatteryMonitor } from './battery-monitor';
 import {
   emitCppIrSwitch,
   emitCppJoy4Way,
@@ -62,7 +63,8 @@ export const CPP_PATTERN_EMITTERS = {
   kcomp_btn_callbacks: emitCppKcompBtnCallbacks,
   kcomp_oled_grid: emitCppKcompOledGrid,
   joy_4way: emitCppJoy4Way,
-  ir_switch: emitCppIrSwitch
+  ir_switch: emitCppIrSwitch,
+  battery_monitor: emitCppBatteryMonitor
 } satisfies Record<PatternId, PatternEmitterFn>;
 
 export function emitCppPatterns(

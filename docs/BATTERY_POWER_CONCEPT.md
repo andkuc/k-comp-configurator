@@ -1,6 +1,6 @@
 # Batteries, Holders & External Power: Concept
 
-> **Status:** 2026-12-25 · `PS-0` (`#153`), `PS-1` (`#155`) and `PS-2` (`#165`) done, `PS-3` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
+> **Status:** 2026-12-27 · `PS-0` (`#153`), `PS-1` (`#155`), `PS-2` (`#165`) and `PS-3` (`#185`) done, `PS-4` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
 > **Scope:** 9 V blocks and AA/AAA packs as parts: electrically (jack, `VIN`, 5 V), mechanically (parametric holders on the Shield or beside the board) and as a teaching topic. Plus what else belongs to this group.
 > **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, `service-access` and `supply`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
 
@@ -10,7 +10,7 @@
 - **The outline of a holder can be computed, its holes cannot.** One rule per cell size meets the width of all eight AA/AAA holders of a manufacturer's catalog within 0.4 mm. Hole positions follow no rule at all. So the app derives the outline, asks for the holes, and never invents a drill hole.
 - **Packs of 4 and 5 AA do not suit the DC jack of the K-Comp V2.** It needs about 7.8 V for clean 5 V. 6 cells work for a while, 8 cells work well. A pack of 4 is right for servos and motors. This is the best lesson of the whole topic, so the app should show it instead of hiding the packs.
 - **On the K-Comp V2 only the 9 V holder and a single AA holder fit flat on the Shield.** For all other packs "beside the board, with a cable" is the normal case and has to be the default.
-- **Done:** `VIN` and the jack are real electrical connections (`PS-0`). Batteries and adapters are parts, and a card says whether they suit the board and for how long (`PS-1`).
+- **Done:** `VIN` and the jack are real electrical connections (`PS-0`). Batteries and adapters are parts, and a card says whether they suit the board and for how long (`PS-1`). Holders have a geometry (`PS-2`). A lead gets its fuse and switch with one click, and a program warns when the battery is low (`PS-3`).
 
 ## 2. Findings before `PS-0`
 
@@ -233,7 +233,7 @@ The Keystone drawings of the AA holders give the diameter of the holes, but not 
 | Mounting | Footprint on the Shield |
 | :--- | :--- |
 | Beside the board, plug in the jack | none; it only appears in the parts list |
-| Beside the board, wired to the Shield | the connector: screw terminal, pin header, later JST (with `PS-3`) |
+| Beside the board, wired to the Shield | the connector: JST XH, screw terminal or DC jack (§6.3) |
 | Screwed | outline, screw holes without copper, two solder pads at the wire exit (none with a DC plug: its lead passes the Shield by) |
 | Tape or cable tie | outline and solder pads (none with a DC plug) |
 | Soldered | outline, pins at their positions |
@@ -250,15 +250,47 @@ The Keystone drawings of the AA holders give the diameter of the holes, but not 
 | **With the first step** | DC adapter as a source | Same jack, same calculation, no geometry |
 | | Battery clip and DC plug as a connection | The normal way from a 9 V block or AA pack to the jack |
 | | Slide switch, 1N5819, screw terminal | Already there, only suggested at the right moment |
-| **Next** | Resettable fuse (PPTC) | Missing today; the most important protection part |
-| | Battery measurement: voltage divider plus code block | Joins electronics, `analogRead()` and maths; the calculation exists |
-| | Motor supply pins on TB6612 and servos | Only then do 4 and 5 AA have a use |
-| | Connectors JST-XH and DC jack for the Shield | What real projects use |
+| **With `PS-3`** | Resettable fuse (PPTC) | The most important protection part (§6.1) |
+| | Battery measurement: voltage divider plus code block | Joins electronics, `analogRead()` and maths (§6.2) |
+| | Connectors JST-XH and DC jack for the Shield | What real projects use (§6.3) |
+| **Next** | Motor supply pins on TB6612 and servos | Only then do 4 and 5 AA have a use |
 | **Later** | Buck and boost converter modules | Comparison with the LM7805: heat or efficiency |
 | | 18650 in a holder **with** protection circuit | Useful for ESP32 projects, needs its own safety rules |
 | | USB power bank | Works at once, but many switch off at small currents |
 | | CR2032 for the TinyArcBuddy | The holder is already on the board |
 | **No** | Charging lithium cells on a student Shield, bare LiPo packs, cells in parallel, mains voltage | Risk is out of proportion to the gain |
+
+### 6.1 Fuse and Switch
+
+- **Three fuses are enough:** MF-R050, MF-R090 and MF-R110 of Bourns. A PPTC carries less when it is warm, so the app picks the smallest one that still holds the current at 40 °C (0.41, 0.73 and 0.91 A).
+- **It costs voltage:** resistance × current, taken with the highest resistance of the data sheet after a trip (1.17 Ω for the MF-R050, so 0.06 V at 50 mA). The drop is one more station on the way to the board.
+- **Order in the lead:** source, fuse, switch, diode, board. A part that is inserted later goes to its place in this order.
+- **On the Shield or in the cable:** at the jack of the board the lead never touches the Shield, so parts inserted there hang in the cable. They are in the schematic and in the parts list, but not on the Shield. The place can be changed in the inspector.
+
+### 6.2 Measuring the Battery
+
+One button adds the divider and the code block *Battery Monitor*, in one step.
+
+| Board | Pin | Limit | Lower resistor | Upper resistor |
+| :--- | :--- | :--- | :--- | :--- |
+| K-Comp V2 | A3, then A0 (free pins only) | 5.0 V, the reference of the converter | 10 kΩ | 8 AA: 20 kΩ, 9 V block: 12 kΩ |
+| ESP32-S3 | an ADC1 pin | 2.9 V, end of the range the data sheet gives errors for | 10 kΩ | 3 AA: 9.1 kΩ |
+
+- **Reserve:** the upper resistor is calculated for a fresh pack plus 10 % and rounded up in the E24 series, so the pin gets less and never more. A pack that is exchanged for a stronger one gives `SUP-09`, and a button adapts the resistor.
+- **ESP32-S3:** never ADC2, because it does not work together with Wi-Fi, and no strapping pin.
+- **Place of the divider:** behind fuse and switch, so it does not drain a battery that is switched off. At the jack of the K-Comp V2 no header pin carries that net, so it starts at `VIN` behind D2, and the program adds the 0.8 V again.
+- **Warning level:** 5 % above the voltage at which +5 V begins to sink (at the jack: 7.8 V, so 8.2 V). The code block has a field for a value of your own.
+- **The reference sinks with the battery.** `analogRead()` of the K-Comp V2 compares with +5 V. When +5 V sinks, the readings get too high, so the program measures +5 V against the 1.1 V reference of the chip first and uses it when it is below 4.2 V. That reference is only 10 % accurate, so above 4.2 V the program calculates with 5.0 V.
+- **Output:** one measurement per second out of 16 readings. The warning takes the whole OLED ("BATTERY LOW 7.9 V") and ends 0.3 V above the limit. Without an OLED driver it goes to the serial monitor. Without a battery, for example on USB, it stays silent.
+- **No measurement** on the Tiny Arc Buddy: it has no free analog pin.
+
+### 6.3 Connectors on the Shield
+
+A source without wires offers two ways: to the jack of the board, or through the Shield with JST XH, screw terminal or DC jack. The second one puts connector, fuse, switch and 1N5819 on the Shield and takes the input that keeps +5 V clean the longest: `VIN` on the K-Comp V2, the 5 V pin on the ESP32-S3. An adapter already has a plug, so it gets the DC jack, and a diode only.
+
+- **The DC jack has round holes of Ø3.2 mm** instead of slots of 1.0 × 3.0 mm, because no export knows slots yet (`#190`). Its third contact stays free: it opens when a plug goes in.
+- **The opening has to be moved to the edge of the Shield by hand** (`#192`).
+- **Not on the Tiny Arc Buddy:** its `VCC` is on no header of the Shield.
 
 ## 7. Architecture
 
@@ -269,10 +301,10 @@ src/types/power.ts                     contracts: cell, source, board input, sup
 src/core/power/                        small, always loaded, DOM-free, no imports from circuit or shield
   cells.ts                             table of cells: size, weight, voltages, capacity at current, source
   source.ts                            parameters of a part → source
-  supply-path.ts                       lead of a source: through diode, switch, 78xx to an input of the board
+  supply-path.ts                       lead of a source: through diode, switch, fuse, 78xx to an input of the board
   supply-report.ts                     source + lead + board input + load → stations, limits, heat, run time
-src/core/circuit/power-parts.ts        parts "battery" and "dc-adapter" (kcomp-part/1, category "power")
-src/core/circuit/supply-ops.ts         wiring to the jack, inserting the diode
+src/core/circuit/power-parts.ts        parts "battery", "dc-adapter", "fuse", "jst-xh" and "dc-jack" (kcomp-part/1)
+src/core/circuit/supply-ops.ts         wiring to the jack or to a connector on the Shield, inserting the parts of the lead
 src/core/hardware/supply-text.ts       names, numbers and findings as text
 src/core/hardware/rules/supply.ts      warnings from the supply report
 src/ui/circuit/supply-card.ts          the card
@@ -288,6 +320,15 @@ src/ui/circuit/holder-section.ts       mounting, holder, arrangement and size in
 src/ui/circuit/holder-editor.ts        measuring card, holder-drawing.ts its drawing
 src/ui/circuit/holder-bom.ts           holder, clip, screws and plug in the parts list
 src/workspaces/views/shield/holder-inspector.ts   the way from the Shield to the card
+── with PS-3 ──
+src/core/power/fuse.ts                 the three fuses, and which one suits a current
+src/core/power/connectors.ts           connectors for the lead of a source, and the one a source ends in
+src/core/power/battery-monitor.ts      finds the divider of a battery, limit of the analog pin, warning level
+src/core/circuit/monitor-ops.ts        inserts the divider and adapts it to another battery
+src/core/hardware/battery-pin.ts       a free analog pin for it
+src/core/codegen/patterns/{cpp,python}/battery-monitor.ts   the code block
+src/core/shield/footprints-power.ts    footprints of fuses, JST XH and DC jack
+src/ui/circuit/supply-actions.ts       what the buttons of the card do, one undo step each
 ```
 
 - **Board data instead of board code.** `board.json` describes its inputs, and the calculation walks along the stations. A new board needs data only:
@@ -307,6 +348,7 @@ src/workspaces/views/shield/holder-inspector.ts   the way from the Shield to the
   The `EXT` header is a second input without the diode, the 5 V pin a third one without any stage. An input without a regulator names its limits: `minV`, `maxV`, `moduleMaxV` (when modules hang on the same pin) and the part they come from (`limitedBy`).
 - **The jack has capabilities of its own,** `DC_IN` and `DC_IN_GND`. Modules look for pins by capability, so none is ever offered the jack.
 
+- **The limit of the analog pins is board data too:** `mcu.adcMaxV` where it is below the reference (ESP32-S3: 2.9 V).
 - **One function for the report.** Card, warnings, lab sheet, enclosure (`supply` in #80) and tests all read `computeSupplyReport()`. No text and no limit is calculated twice.
 - **The footprint ID carries the holder,** as it does for standoffs, custom holes and terminals today. `getFootprintDef(id)` can rebuild it from a saved project or a share link, and nothing has to be registered beforehand. The part stores the entered values as plain `params`, which already pass through saving, undo and sync.
 - **0 KB for others:** geometry and editor stay in the lazy modules. Only the cell table and the report load always.
@@ -343,13 +385,15 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply |
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
 | `SUP-07` | error | Second supply without common GND | connect GND |
-| `SUP-08` | hint | No switch or no fuse in the battery lead | insert part |
+| `SUP-08` ✓ | hint | No switch or no fuse in the battery lead | insert what is missing (button) |
+| `SUP-09` ✓ | error | The divider of the battery measurement lets more through than the analog pin can measure | adapt the upper resistor (button) |
 | `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
 | `HOL-02` ✓ | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
 | `HOL-03` ✓ | hint | Cells cannot be taken out: a board or a part is in the way, or half of them lie below the holder (two layers) | – |
 
 - `SUP-01` compares the nominal voltage, because a fresh pack loses its extra tenths within minutes: 5 AA have 8.0 V when fresh and would pass.
 - With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
+- `SUP-08` stands only in the card. It changes no light and is not among the warnings, because such a lead works.
 - `HOL-02` offers standoffs only if the outline of the Shield covers mounting holes of the board. A carrier lies on the table and needs none.
 - If a source feeds the board, `usb-power-budget` no longer applies. The current gauge then shows the source and its limit.
 
@@ -362,7 +406,7 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | `PS-0` ✓ (`#153`) | `R1`, `NET_VIN`, jack terminals and `powerInputs` of the K-Comp V2 | S | Both `VIN` pins are one net; jack can be wired; old projects open unchanged otherwise |
 | `PS-1` ✓ (`#155`) | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet); those of the TinyArcBuddy (`VCC` pin, in its own repository, here by sync); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
 | `PS-2` ✓ (`#165`) | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
-| `PS-3` | Fuse, battery measurement with code block, connectors, `SUP-08` | M | A project warns on the OLED when its battery is low |
+| `PS-3` ✓ (`#185`) | Fuse, battery measurement with code block, connectors, `SUP-08`, `SUP-09` | M | A project warns on the OLED when its battery is low |
 | `PS-4` | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
 | `PS-5` | 18650 with protection, converters, battery compartment for #80 | – | decided later |
 
@@ -388,16 +432,23 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | Quality | Data |
 | :--- | :--- |
 | From the schematic | way of the current, position of D2, F1 and S4 |
-| From data sheets | the DC jack of §2.4; cells: size, 23 g and 45.6 g, internal resistance of AA, capacity curves; the holders of §2.3 |
+| From data sheets | fuses: size, pitch, resistance, current at 40 °C; JST XH: size, pins, holes, height with the plug; range of the analog pins of the ESP32-S3; the DC jack of §2.4; cells: size, 23 g and 45.6 g, internal resistance of AA, capacity curves; the holders of §2.3 |
 | Typical values | LM7805: dropout 2 V at 1 A, own current 5 mA (8 mA at most), 50 to 65 K/W without heat sink (the app uses 65); D2 0.8 V; fresh cell 1.6 V, NiMH 1.2 V; inside a 9 V block 1.7 Ω (one copy of the data sheet says 3.05 Ω); the highest useful current of each cell |
+| Calculated, not measured | drop of the fuse, divider, warning level, current of the divider |
 | Read from curves | run times and the shares in §3; the app shows run times as a range of ±15 % |
 | Shop data | 6 AA holders, 4 AA holders with 61 to 63 mm |
+
+**Measures that no source gives:**
+- MF-R: how far the leads stand apart across the thickness of the disc. The footprint puts both on the center line.
+- JST XH: room for the wires above the plug. The 3D view ends at the plug (9.8 mm).
+- DC jack: on which side the third contact is. It was taken from the package `DCJ0202` in the board file of the K-Comp V2.
 
 **To be checked on the real board:**
 1. Current from the battery with S4 in position "USB" (expected about 5 mA).
 2. Voltage at the jack at which +5 V starts to sink, at 50 and 200 mA.
 3. The holders used in class: length, width, height, holes.
 4. Which regulator the ESP32-S3 boards used in class have (§3.1, ticket `#164`).
+5. Battery measurement: shown voltage against a multimeter, and the warning on the OLED ([`MANUAL_TESTS.md`](./MANUAL_TESTS.md) D4 to D6). The MicroPython version has not run on a board yet.
 
 ## 11. Sources
 
@@ -406,3 +457,4 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 - ATtiny85: [data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-2586-AVR-8-bit-Microcontroller-ATtiny25-ATtiny45-ATtiny85_Datasheet.pdf); way of the current from `hardware/TinyArcBuddy.sch` in its repository.
 - ESP32-S3: [schematic DevKitC-1 V1.1](https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf), [SGM2212](https://www.endrich.com/Datenbl%C3%A4tter/Aktive%20Komponenten/1690103353.pdf).
 - LM7805: [TI LM340 / LM7805](https://www.ti.com/lit/gpn/LM340) (dropout), [Fairchild LM78XX](https://www.eg.bucknell.edu/~dkelley/eceg350/lab/Datasheet_LM78xx.pdf) (65 K/W, input from 7 V). Which make is on the board is not in the schematic.
+- Fuses: [Bourns MF-R](https://www.bourns.com/docs/Product-Datasheets/mfr.pdf). Connector: [JST XH](https://pcb.mit.edu/labs/lab_01_KiCAD/eXH.pdf). Analog pins: [ESP32-S3 data sheet](https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf). All three read on 2026-12-27.

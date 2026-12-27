@@ -65,7 +65,7 @@ Eine eigene, visuell klar abgesetzte Sektion am Ende des Auswahl-Dialogs. Sie er
 
 ---
 
-## 4. Vollständiger Muster-Katalog (19 Kern-Muster + 4 Kontext-Muster)
+## 4. Vollständiger Muster-Katalog (19 Kern-Muster + 5 Kontext-Muster)
 
 ### 4.1 Schicht 1 — Universelle Struktur-Muster
 
@@ -130,6 +130,7 @@ Erscheinen nur, wenn Board, Profil und Hardware exakt passen:
 | `kcomp_oled_grid` | `profile === 'kcomp-avr'` **und** `onboard_oled` aktiv | `L2` | Zellen-Raster mit `kcomp_oled_grid.h` (Full & Paged Mode) |
 | `joy_4way` | `profile === 'kcomp-avr'` **und** `onboard_joystick` aktiv | `L1` | 4-Wege-Richtungserkennung mit Totzone & Rückstell-Sperre |
 | `ir_switch` | `profile === 'kcomp-avr'` **und** Modul `ir-rx` platziert | `L2` | NEC-Fernbedienungs-Dispatcher (`isIRAvailable()` / `getIRCommand()`) |
+| `battery_monitor` | Spannungsteiler von einer Batterie zu einem Analog-Pin in der Schaltung, in allen Profilen | `L2` | Misst die Batterie einmal pro Sekunde und warnt am OLED, sonst am Serial Monitor (`#185`, [`BATTERY_POWER_CONCEPT.md`](./BATTERY_POWER_CONCEPT.md) §6.2) |
 
 > **Was entfällt bewusst:** `edge_debounce` (ersetzt durch `pin_interrupt`), `motor_seq` (verallgemeinert zu `step_seq`), `hid_guard` (verallgemeinert zu `safety_guard`), `debug_tick` (aufgewertet zu `telemetry`).  
 > **Harter Schnitt ohne Alt-Mapping:** Bestehende veraltete Block-IDs werden beim Laden defensiv verworfen statt stillschweigend gemappt — keine Legacy-Altlasten im Codebase-Vertrag.
@@ -317,7 +318,7 @@ Jeder Meilenstein bleibt eigenständig lauffähig, passierbar durch `npm run che
 
 ### Meilenstein P3 — Sprach-adaptiver Guide, Anti-Patterns, Stufen-Filter & i18n (EN/DE/SQ)
 - Modularer Guide (`src/ui/patterns/guide-modal.ts` + SVG-Primitives): 6 Kern-Kategorien + bedingte `hw_context`-Sektion, Filter `Alle / L1 / L2 / L3` und Gruppierung (`Kategorie` / `Lernstufe`).
-- Sprach-adaptive Vorschau (`C/C++` ↔ `MicroPython`) aus `guide-snippets.ts` + **Anti-Pattern vs. Muster**-Box + Inkscape-sichere SVG-Diagramme für alle 23 Muster.
+- Sprach-adaptive Vorschau (`C/C++` ↔ `MicroPython`) aus `guide-snippets.ts` + **Anti-Pattern vs. Muster**-Box + Inkscape-sichere SVG-Diagramme für alle 24 Muster.
 - Vollständige Übersetzungspflege (EN/DE/SQ) inkl. Umbenennung im UI auf **Struktur-Muster** / **Structure Patterns** + `npm run i18n:check`.
 
 ### Meilenstein P4 — Brücke zu `v0.5.0` Program Workspace (`ProgramIR` `kcomp-ir/1`)

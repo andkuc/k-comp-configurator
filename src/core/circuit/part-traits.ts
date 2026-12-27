@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // What a part computes from its parameters: pins, footprint, value label. One entry per part, everything else is data (100% DOM-Free)
 import type { DiscretePartPinDef } from '../../types';
-import { cellPackLabel, readAdapterParams, readBatteryParams } from '../power';
+import { cellPackLabel, FUSE_PART_ID, getFuseModel, readAdapterParams, readBatteryParams } from '../power';
 import { HOLDER_KEYS, readHolderEntries, resolveBatteryHolder } from '../shield/battery-holder';
+import { fuseFootprintId, xhFootprintId } from '../shield/footprints-power';
 import { batteryPackageId } from '../shield/holder-footprint';
 import { RELAY_DPDT_PINS, RELAY_SPDT_PINS } from './parts-data';
+import { isInCable, XH_PIN_COUNTS } from './power-parts';
 import { formatCapacitanceLabel, formatInductanceLabel, formatResistanceOhm } from './resistor-color';
 
 export type PartParams = Readonly<Record<string, number | string | boolean>>;
@@ -25,6 +27,8 @@ export interface PartTraits {
   readonly packageId?: (params: PartParams) => string | undefined;
   /** For a part that normally lies beside the board: these parameters put it on the Shield. */
   readonly onShield?: (params: PartParams) => boolean;
+  /** For a part that normally sits on the Shield: these parameters put it beside the board, into the cable. */
+  readonly besideBoard?: (params: PartParams) => boolean;
   /** Footprint as long as the user has chosen none; `undefined` takes the default of the part. */
   readonly defaultPackageId?: (params: PartParams) => string | undefined;
   readonly normalize?: (params: PartParams) => NormalizedPart;
@@ -54,6 +58,7 @@ function pinCountIn(params: PartParams, min: number, max: number, fallback: numb
 
 const headerPins = (p: PartParams): number => pinCountIn(p, 2, 10, 4);
 const terminalPins = (p: PartParams): number => pinCountIn(p, 2, 6, 2);
+const xhPins = (p: PartParams) => XH_PIN_COUNTS.find((n) => n === Number(p.pinCount)) ?? 2;
 
 function dipPins(params: PartParams): number {
   const raw = Number(params.pinCount ?? 8) || 8;
@@ -86,12 +91,21 @@ const relayOf = (p: PartParams): typeof DEFAULT_RELAY =>
   Object.hasOwn(RELAYS, relayModel(p)) ? RELAYS[relayModel(p)] : DEFAULT_RELAY;
 
 /** Parts that are only told apart by the name of their model. */
-function modelTraits(key: string, fallback: string, derive: (model: string) => PartParams = () => ({})): PartTraits {
+function modelTraits(key: string, fallback: string, derive: (model: string) => PartParams = () => ({})): Required<Pick<PartTraits, 'normalize'>> {
   return {
     normalize: (p) => {
       const model = String(p[key] || fallback);
       return { set: { [key]: model, ...derive(model) }, valueLabel: model };
     }
+  };
+}
+
+/** Parts that may hang in the cable of a source. `place` is stored only then, so every other part keeps its parameters. */
+function leadPart(traits: PartTraits & Required<Pick<PartTraits, 'normalize'>>): PartTraits {
+  return {
+    ...traits,
+    besideBoard: isInCable,
+    normalize: (p) => (isInCable(p) ? traits.normalize(p) : { ...traits.normalize(p), drop: ['place'] })
   };
 }
 
@@ -141,7 +155,14 @@ export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
       return { set: { commonType }, valueLabel: commonType === 'anode' ? 'RGB (CA)' : 'RGB (CC)' };
     }
   },
-  diode: modelTraits('diodeType', '1N5819', (m) => ({ forwardVoltageV: m === '1N5819' ? 0.35 : 0.7 })),
+  diode: leadPart(modelTraits('diodeType', '1N5819', (m) => ({ forwardVoltageV: m === '1N5819' ? 0.35 : 0.7 }))),
+  [FUSE_PART_ID]: leadPart({
+    packageId: (p) => fuseFootprintId(getFuseModel(p.fuseModel).id),
+    normalize: (p) => {
+      const { id, holdMa } = getFuseModel(p.fuseModel);
+      return { set: { fuseModel: id }, valueLabel: `PPTC ${holdMa / 1000} A` };
+    }
+  }),
   npn: modelTraits('model', 'BC547'),
   pnp: modelTraits('model', 'BC557'),
   nmos: {
@@ -149,10 +170,10 @@ export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
     defaultPackageId: (p) => (p.model === '2N7000' ? 'Transistor_TO92' : undefined)
   },
   lm78xx: modelTraits('regModel', 'LM7805'),
-  switch: {
+  switch: leadPart({
     packageId: (p) => (switchType(p) === 'toggle' ? 'SW_Toggle_SPDT_RM4.7' : 'SW_Slide_SPDT_RM2.54'),
     normalize: (p) => ({ set: { switchType: switchType(p) }, valueLabel: switchType(p) === 'toggle' ? 'Toggle SPDT' : 'Slide SPDT' })
-  },
+  }),
   buzzer: {
     normalize: (p) => {
       const buzzerType = oneOf(p.buzzerType, 'passive', 'active');
@@ -183,6 +204,11 @@ export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
     pins: (p) => numberedPins(terminalPins(p)),
     packageId: (p) => `Terminal_5.08mm_${terminalPins(p)}P`,
     normalize: (p) => ({ set: { pinCount: terminalPins(p) }, valueLabel: `Term ${terminalPins(p)}P` })
+  },
+  'jst-xh': {
+    pins: (p) => numberedPins(xhPins(p)),
+    packageId: (p) => xhFootprintId(xhPins(p)),
+    normalize: (p) => ({ set: { pinCount: xhPins(p) }, valueLabel: `XH ${xhPins(p)}P` })
   },
   battery: {
     packageId: batteryPackageId,

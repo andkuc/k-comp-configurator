@@ -12,11 +12,12 @@ import {
 } from '../../types';
 import { CORE_FOOTPRINTS } from './footprints-data';
 import { EXTRA_FOOTPRINTS } from './footprints-extra';
+import { POWER_FOOTPRINTS } from './footprints-power';
 import { buildCableBreakoutFootprint, synthesizeParametricConnectorFootprint } from './parametric-footprints';
 import { synthesizeBatteryHolderFootprint } from './holder-footprint';
 import { synthesizeMechanicalFootprint } from './standoffs';
 
-const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS];
+const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS, ...POWER_FOOTPRINTS];
 const coreMap = new Map<string, FootprintDef>(ALL_STATIC_FOOTPRINTS.map((f) => [f.id, f]));
 const dynamicCache = new Map<string, FootprintDef>();
 

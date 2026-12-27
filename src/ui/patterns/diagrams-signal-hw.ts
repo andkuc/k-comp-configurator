@@ -21,7 +21,8 @@ export const SIGNAL_HW_DIAGRAMS: Record<
   | 'kcomp_btn_callbacks'
   | 'kcomp_oled_grid'
   | 'joy_4way'
-  | 'ir_switch',
+  | 'ir_switch'
+  | 'battery_monitor',
   PatternDiagramRenderer
 > = {
   map_clamp: (p: DiagramPalette) =>
@@ -165,5 +166,16 @@ export const SIGNAL_HW_DIAGRAMS: Record<
        ${svgArrow(284, 49, 318, 49, p.okInk)}
        ${svgBox(322, 22, 120, 54, p.okBg, p.okInk, 'switch (irCmd)', p.okInk, 'IR_BTN_POWER…', p.ink)}
        ${svgFooterNote(p, 'Hardware Context: kcomp_ir_receiver.h (D2 / ~D3 interrupt)')}`
+    ),
+
+  battery_monitor: (p: DiagramPalette) =>
+    wrapDiagramSvg(
+      p,
+      `${svgBox(18, 22, 96, 54, p.card, p.border, 'Battery', p.ink, '8× AA', p.muted)}
+       ${svgArrow(116, 49, 152, 49, p.acc)}
+       ${svgBox(156, 22, 126, 54, p.hiBg, p.acc, 'R1 + R2', p.acc, 'analogRead()', p.ink)}
+       ${svgArrow(284, 49, 318, 49, p.warnInk)}
+       ${svgBox(322, 22, 120, 54, p.warnBg, p.warnInk, 'Battery low', p.warnInk, '< BATTERY_WARN_V', p.ink)}
+       ${svgFooterNote(p, 'volts = pin voltage × (R1 + R2) / R2')}`
     )
 };

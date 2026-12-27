@@ -113,5 +113,15 @@ export const SIGNAL_HW_GUIDE_SNIPPETS = {
       pyBad: `if raw_code == 0xFFA25D: ...  # undocumented hex`,
       pyGood: `if code == IR_BTN_POWER: ...  # named constant`
     }
+  },
+  battery_monitor: {
+    cpp: `#define BATTERY_RATIO 3.000f  // (R1 + R2) / R2\nfloat v = analogRead(A3) / 1024.0f * 5.0f * BATTERY_RATIO;\nif (v < BATTERY_WARN_V) batteryLow = true;`,
+    python: `BATTERY_RATIO = 2.200  # (R1 + R2) / R2\nv = battery_adc.read_uv() / 1_000_000 * BATTERY_RATIO\nif v < BATTERY_WARN_V: battery_low = True`,
+    antiPattern: {
+      cppBad: `if (analogRead(A3) < 540) ... // which voltage is that?`,
+      cppGood: `if (readBatteryVolts() < BATTERY_WARN_V) batteryLow = true;`,
+      pyBad: `if battery_adc.read() < 1700: ...  # which voltage is that?`,
+      pyGood: `if read_battery_volts() < BATTERY_WARN_V: battery_low = True`
+    }
   }
 } as const satisfies Record<string, PatternGuideSnippet>;

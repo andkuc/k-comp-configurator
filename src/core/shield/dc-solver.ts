@@ -60,6 +60,13 @@ interface BranchElem {
   readonly vOffsetV: number; // Series voltage drop (e.g. diode Vf: V_A - V_B - vOffset)
 }
 
+/** Fuses and switches in a lead pass the current. A switch counts as on when only one of its two sides is wired. */
+function closedContacts(kind: string, { padNets }: ShieldDocument['parts'][number]): BranchElem[] {
+  const isOneSided = Boolean(padNets['1']) !== Boolean(padNets['3']);
+  const [netA, netB] = kind === 'fuse' ? [padNets['1'], padNets['2']] : kind === 'switch-spdt' && isOneSided ? [padNets['2'], padNets['1'] || padNets['3']] : [];
+  return netA && netB && netA !== netB ? [{ netA, netB, gS: 10, vOffsetV: 0 }] : [];
+}
+
 /**
  * Solves steady-state DC node voltages, LED/MOSFET/resistor currents, and scaled MCU ADC counts
  * directly from the canonical single-graph `ShieldDocument`.
@@ -172,6 +179,7 @@ export function solveShieldDcOperatingPoint(
       const fp = getFootprintDef(part.footprintId);
       if (!fp) continue;
       const kind = fp.electrical.modelKind;
+      branches.push(...closedContacts(kind, part));
 
       if (kind === 'resistor') {
         const n1 = part.padNets['1'];

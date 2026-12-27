@@ -11,6 +11,7 @@ export {
   estimatePatternSram,
   computePatternsSram
 } from './registry';
+export { batteryWarnV } from './defs-hw-context';
 export {
   resolveDefaultPatternConfig,
   normalizePatternConfig,

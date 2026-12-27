@@ -4,7 +4,7 @@
 import { getActiveOnboardDefs, getCleanProjectName, state } from './state';
 import { getActiveBoard, getOnboardDipIds } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
-import { computeUartAssignments, getCompDef } from './hardware';
+import { computeUartAssignments, getBatteryMonitor, getCompDef } from './hardware';
 import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
 import { mergeLogicalSignals, synthesizeCircuitLogicalSignals } from './circuit-summary';
 import { synthesizeShieldLogicalSignals } from './shield-summary';
@@ -81,7 +81,8 @@ export function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): Sk
     activeOnboardIds,
     onboardVariants: hardware.onboardVariants,
     existingInstances: blocks,
-    driverPack: activePack
+    driverPack: activePack,
+    batteryMonitor: getBatteryMonitor()
   };
 
   return {

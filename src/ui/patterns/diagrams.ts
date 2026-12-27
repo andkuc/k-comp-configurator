@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Compile-Time-Exhaustive SVG Diagram Registry for All 23 Structure Patterns (Zero <filter>)
+// Compile-Time-Exhaustive SVG Diagram Registry for All 24 Structure Patterns (Zero <filter>)
 import type { PatternId } from '../../types';
 import { createDiagramPalette, type PatternDiagramRenderer } from './diagram-primitives';
 import { CORE_DIAGRAMS } from './diagrams-core';

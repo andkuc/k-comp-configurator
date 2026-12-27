@@ -34,6 +34,7 @@ export type ElectricalModelKind =
   | 'pnp'
   | 'switch-momentary'
   | 'switch-spdt'
+  | 'fuse'
   | 'buzzer'
   | 'relay'
   | 'regulator'

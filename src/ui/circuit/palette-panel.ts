@@ -37,7 +37,7 @@ const CAT_I18N: Readonly<Record<DiscretePartCategory, string>> = {
 };
 
 /** Parts of other categories that belong into the lead of a battery; the short list offers them too. */
-const LEAD_PARTS = { diode: 'supply.diode', switch: 'supply.switch' } as const;
+const LEAD_PARTS = { switch: 'supply.switch', fuse: 'supply.fuse', diode: 'supply.diode' } as const;
 
 /** "More packs" stays open while the list is drawn again. */
 let isMoreOpen = false;

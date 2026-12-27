@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Structure Patterns Contract Suite (Stages 1 & 2): All 23 Patterns, Board-Aware Defaults, Hard Cut, Zero-Collision Combinatorics & Declarative UI
+// Structure Patterns Contract Suite (Stages 1 & 2): All 24 Patterns, Board-Aware Defaults, Hard Cut, Zero-Collision Combinatorics & Declarative UI
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
@@ -83,10 +83,10 @@ function resetWorkbenchForCodegen(boardId: 'kcomp-v2' | 'esp32-s3-devkit', profi
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
 }
 
-describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard Cut (All 23 Patterns)', () => {
-  it('registers all 23 canonical PatternIds across Registry, C++ Emitters, Python Emitters and EN/DE/SQ i18n with zero forbidden terms', () => {
-    expect(PATTERN_IDS.length).toBe(23);
-    expect(PATTERN_LIST.length).toBe(23);
+describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard Cut (All 24 Patterns)', () => {
+  it('registers all 24 canonical PatternIds across Registry, C++ Emitters, Python Emitters and EN/DE/SQ i18n with zero forbidden terms', () => {
+    expect(PATTERN_IDS.length).toBe(24);
+    expect(PATTERN_LIST.length).toBe(24);
 
     for (const cat of PATTERN_CATEGORIES) {
       const key = `cb.group.${cat}`;
@@ -348,12 +348,13 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     { blockId: 'b_btn', type: 'kcomp_btn_callbacks', config: { buttons: 'both' } },
     { blockId: 'b_grid', type: 'kcomp_oled_grid', config: { cols: 4, rows: 3, cellSize: 16, cursor: true } },
     { blockId: 'b_joy', type: 'joy_4way', config: { threshold: 260 } },
-    { blockId: 'b_ir', type: 'ir_switch', config: {} }
+    { blockId: 'b_ir', type: 'ir_switch', config: {} },
+    { blockId: 'b_bat', type: 'battery_monitor', config: {} }
   ];
 
   beforeEach(() => resetWorkbenchForCodegen('kcomp-v2', 'board-driver-cpp'));
 
-  it('emits all 23 patterns combined on K-Comp V2 (AVR) in strict C order (includes < defines < types < globals < isr < helpers < EVA < setup < loop)', () => {
+  it('emits all 24 patterns combined on K-Comp V2 (AVR) in strict C order (includes < defines < types < globals < isr < helpers < EVA < setup < loop)', () => {
     state.onboard.onboard_start = true;
     state.onboard.onboard_select = true;
     state.onboard.onboard_oled = true;
@@ -480,7 +481,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     }
   });
 
-  it('renders declarative config editor HTML directly from PatternSpec.configSchema for all 23 patterns', () => {
+  it('renders declarative config editor HTML directly from PatternSpec.configSchema for all 24 patterns', () => {
     const ctx = makeEvalCtx({
       board: KCOMP_V2_BOARD,
       codeProfile: 'board-driver-cpp',

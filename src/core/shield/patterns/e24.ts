@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Electronics Physics Calculators: E24 Standard Series, LED Resistor, ADC Voltage Divider & IPC-2221 Trace Width
+import { formatOhm } from '../../format-ohm';
+
+export { formatOhm };
 
 const E24_MANTISSAS = [
   1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0,
@@ -32,12 +35,6 @@ export function snapToE24(targetOhm: number, mode: 'nearest' | 'ceil' = 'nearest
     }
   }
   return best;
-}
-
-export function formatOhm(ohm: number): string {
-  if (ohm >= 1_000_000) return `${Number((ohm / 1_000_000).toFixed(2))} MΩ`;
-  if (ohm >= 1_000) return `${Number((ohm / 1_000).toFixed(2))} kΩ`;
-  return `${Number(ohm.toFixed(1))} Ω`;
 }
 
 export interface LedResistorCalc {

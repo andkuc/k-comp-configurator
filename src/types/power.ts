@@ -74,8 +74,23 @@ export type SupplySource =
   | { readonly kind: 'battery'; readonly cell: CellModel; readonly cells: number }
   | { readonly kind: 'adapter'; readonly volts: number; readonly maxMa: number };
 
+/** One resettable fuse with the values of its data sheet. */
+export interface FuseModel {
+  readonly id: string;
+  /** Current it carries all the time at 23 °C, and in a warm enclosure at 40 °C. */
+  readonly holdMa: number;
+  readonly warmHoldMa: number;
+  /** Current at which it is sure to trip. */
+  readonly tripMa: number;
+  readonly ohm: number;
+  readonly maxV: number;
+}
+
 /** What the current passes on its way: the parts in the lead and those on the board. */
-export type SupplyStage = PowerStage | { readonly kind: 'switch'; readonly ref: string };
+export type SupplyStage =
+  | PowerStage
+  | { readonly kind: 'switch'; readonly ref: string }
+  | { readonly kind: 'fuse'; readonly ref: string; readonly ohm: number; readonly holdMa: number };
 
 export interface SupplyVoltages {
   readonly fresh: number;
@@ -87,7 +102,7 @@ export interface SupplyVoltages {
 /** The voltage behind one part of the way. The first station is the source itself. */
 export interface SupplyStation extends SupplyVoltages {
   readonly ref: string;
-  readonly kind: 'source' | 'diode' | 'linear-regulator';
+  readonly kind: 'source' | 'fuse' | 'diode' | 'linear-regulator';
 }
 
 export interface HourRange {
@@ -95,12 +110,16 @@ export interface HourRange {
   readonly to: number;
 }
 
-export type SupplyCheckId = 'SUP-01' | 'SUP-02' | 'SUP-03' | 'SUP-04' | 'SUP-05' | 'SUP-06';
+export type SupplyCheckId = 'SUP-01' | 'SUP-02' | 'SUP-03' | 'SUP-04' | 'SUP-05' | 'SUP-06' | 'SUP-08' | 'SUP-09';
 
+/** `hint`: the supply works, but something is worth adding. It is shown in the card only, never as a warning. */
 export interface SupplyFinding {
   readonly id: SupplyCheckId;
-  readonly severity: 'error' | 'warning';
+  readonly severity: 'error' | 'warning' | 'hint';
 }
+
+/** What a battery should have in its lead. */
+export type LeadProtection = 'fuse' | 'switch';
 
 /** Everything the app says about one supply. Card, warnings and lab sheet read it and calculate nothing themselves. */
 export interface SupplyReport {
@@ -117,6 +136,8 @@ export interface SupplyReport {
   readonly loadMa: number;
   readonly ownMa: number;
   readonly loadLimitMa: number;
+  /** The fuse that sets `loadLimitMa`; without it the source does. */
+  readonly loadLimitRef?: string;
   readonly loadMeasured: boolean;
   /** Share of the capacity after which the rail loses its full voltage (0 to 1). */
   readonly cleanShare: number;
@@ -126,11 +147,39 @@ export interface SupplyReport {
   readonly betterPack: string | null;
   /** The regulator that gets hottest, with a fresh source. */
   readonly heat: { readonly ref: string; readonly watts: number; readonly riseK: number } | null;
+  /** Only for batteries: what is missing in the lead (SUP-08). */
+  readonly missingInLead: ReadonlyArray<LeadProtection>;
   readonly findings: ReadonlyArray<SupplyFinding>;
 }
 
 /** `open`: no way to an input. `no-gnd`: plus arrives, minus does not. `reversed`: plus and minus are swapped. */
 export type SupplyLeadState = 'connected' | 'open' | 'no-gnd' | 'reversed';
+
+/** A voltage divider between a source and an analog pin, as it is in the circuit. */
+export interface MonitorDivider {
+  readonly pinId: string;
+  /** Between source and pin, between pin and GND; several resistors in parallel count as one. */
+  readonly r1Ohm: number;
+  readonly r2Ohm: number;
+  /** Volts at the source per volt at the pin. */
+  readonly ratio: number;
+  /** Lost in diodes between the source and the divider. */
+  readonly dropV: number;
+  readonly r1PartIds: ReadonlyArray<string>;
+  /** All parts of the measurement, the capacitor at the pin included. */
+  readonly partIds: ReadonlyArray<string>;
+}
+
+/** The battery measurement with everything the code needs. All values are calculated. */
+export interface BatteryMonitor extends MonitorDivider {
+  /** Voltage at the pin with a fresh battery, and the highest one the pin can measure. */
+  readonly pinV: number;
+  readonly limitV: number;
+  /** Battery voltage below which the code warns: shortly before the rail loses its full voltage. */
+  readonly warnV: number;
+  /** Below this value there is no battery at the input, e.g. because the board runs on USB. */
+  readonly presentV: number;
+}
 
 /** One source of the circuit and what became of it. */
 export interface SupplyStatus {
@@ -142,4 +191,6 @@ export interface SupplyStatus {
   readonly leadRefs: ReadonlyArray<string>;
   /** Present when the source is connected to an input of the board. */
   readonly report?: SupplyReport;
+  /** Present when a divider leads from this battery to an analog pin. */
+  readonly monitor?: BatteryMonitor;
 }

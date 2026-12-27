@@ -3,6 +3,7 @@
 // Barrel Re-Export for the Modular Multi-Board Hardware Constraint Engine (K-Comp V2 & ESP32-S3)
 export * from './hardware/catalog-queries';
 export * from './hardware/pin-allocator';
+export * from './hardware/battery-pin';
 export * from './hardware/resources';
 export * from './hardware/supply-text';
 export * from './hardware/rules';

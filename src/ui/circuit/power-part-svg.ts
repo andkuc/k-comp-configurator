@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Drawings of the sources on the canvas and in the parts list (Inkscape-safe, 104 × 52, both wires leave on the right)
+// Drawings of sources, fuse and connectors on the canvas and in the parts list (Inkscape-safe, 104 × 52; the wires of a source leave on the right)
 import type { BatteryHolder, CircuitPartInstance, DiscreteGraphicKind } from '../../types';
-import { readAdapterParams, readBatteryParams } from '../../core/power';
+import { getFuseModel, readAdapterParams, readBatteryParams } from '../../core/power';
 import { resolveBatteryHolder } from '../../core/shield/battery-holder';
 
 /** Height of the plus and the minus wire. */
@@ -80,8 +80,44 @@ function adapterSvg(volts: number): string {
     <text x="39" y="31" text-anchor="middle" font-size="13" font-weight="800" fill="#f8fafc">${volts} V</text>`;
 }
 
-/** The drawing of a source, or `null` for every other part. */
-export function renderSourceGraphicSvg(kind: DiscreteGraphicKind, params: CircuitPartInstance['params']): string | null {
+function fuseSvg(holdMa: number): string {
+  return `
+    <line x1="10" y1="26" x2="36" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="68" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="52" cy="26" r="17" fill="#f59e0b" stroke="#78350f" stroke-width="1.4"/>
+    <text x="52" y="29.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#451a03">${holdMa / 1000} A</text>`;
+}
+
+/** The housing from above, one post per pin. */
+function xhSvg(pinXs: ReadonlyArray<number>): string {
+  const x = Math.min(...pinXs) - 11;
+  const w = Math.max(...pinXs) + 11 - x;
+  const posts = pinXs.map((px) => `
+    <line x1="${px}" y1="32" x2="${px}" y2="44" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="${px - 2.5}" y="17" width="5" height="9" fill="#eab308" stroke="#713f12" stroke-width="0.8"/>`);
+  return `
+    <rect x="${x}" y="9" width="${w}" height="24" fill="#f1f5f9" stroke="#475569" stroke-width="1.3"/>
+    <rect x="${x + 4}" y="13" width="${w - 8}" height="16" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9"/>
+    ${posts.join('')}`;
+}
+
+/** Seen into the opening: the center pin is plus. */
+const DC_JACK_SVG = `
+    <line x1="10" y1="26" x2="28" y2="26" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="76" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="28" y="8" width="48" height="36" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.3"/>
+    <circle cx="52" cy="26" r="12" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+    <circle cx="52" cy="26" r="3.6" fill="#cbd5e1"/>`;
+
+/** The drawing of a source, a fuse or a connector for a lead, or `null` for every other part. */
+export function renderPowerGraphicSvg(
+  kind: DiscreteGraphicKind,
+  params: CircuitPartInstance['params'],
+  pins: ReadonlyArray<{ readonly localX: number }>
+): string | null {
+  if (kind === 'fuse') return fuseSvg(getFuseModel(params.fuseModel).holdMa);
+  if (kind === 'jst-xh') return xhSvg(pins.map((p) => p.localX));
+  if (kind === 'dc-jack') return DC_JACK_SVG;
   if (kind === 'dc-adapter') return adapterSvg(readAdapterParams(params).volts);
   if (kind !== 'battery') return null;
   const p = readBatteryParams(params);

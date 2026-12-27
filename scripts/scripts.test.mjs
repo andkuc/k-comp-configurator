@@ -258,7 +258,7 @@ test('export-rag-docs: exports full structured & flat German RAG bundles from SS
   const boards = loadBoardProfiles();
   assert.ok(boards.length >= 2);
   const patterns = loadPatternSpecs();
-  assert.equal(patterns.length, 23);
+  assert.equal(patterns.length, 24);
 
   const dir = mkdtempSync(join(tmpdir(), 'kcomp-rag-test-'));
   try {
@@ -267,7 +267,7 @@ test('export-rag-docs: exports full structured & flat German RAG bundles from SS
     assert.equal(manifest.schema, 'kcomp-rag-export/1');
     assert.equal(manifest.locale, 'de');
     assert.equal(manifest.lockVerified, true);
-    assert.equal(manifest.counts.patterns, 23);
+    assert.equal(manifest.counts.patterns, 24);
     assert.ok(manifest.counts.boards >= 2);
     assert.ok(manifest.counts.markdownFiles >= 70);
 

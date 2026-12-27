@@ -8,7 +8,7 @@ import {
   type DiscretePartPinDef
 } from '../../types';
 import { BASIC_DISCRETE_PARTS } from './parts-data-basic';
-import { POWER_PARTS } from './power-parts';
+import { LEAD_PLACE, POWER_PARTS } from './power-parts';
 
 export const DISCRETE_CATEGORY_ORDER: ReadonlyArray<DiscretePartCategory> = [
   'passive',
@@ -99,7 +99,8 @@ const EXTENDED_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
           { value: 'toggle', label: 'Toggle Switch SPDT (RM 4.7)' }
         ],
         defaultValue: 'slide'
-      }
+      },
+      LEAD_PLACE
     ],
     defaultParams: { switchType: 'slide' },
     defaultValueLabel: 'Slide SPDT',

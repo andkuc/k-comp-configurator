@@ -50,7 +50,8 @@ export const PATTERN_REGISTRY = {
   kcomp_btn_callbacks: byId('kcomp_btn_callbacks'),
   kcomp_oled_grid: byId('kcomp_oled_grid'),
   joy_4way: byId('joy_4way'),
-  ir_switch: byId('ir_switch')
+  ir_switch: byId('ir_switch'),
+  battery_monitor: byId('battery_monitor')
 } satisfies Record<PatternId, PatternSpec>;
 
 export const PATTERN_LIST: ReadonlyArray<PatternSpec> = PATTERN_IDS.map((id) => PATTERN_REGISTRY[id]);

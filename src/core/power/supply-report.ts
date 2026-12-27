@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Source + way to the board + load → voltages at every station, run time, heat and findings (100% DOM-Free)
 import type {
+  BatteryMonitor,
   BoardPowerInput,
   BoardProfile,
   CircuitDocument,
+  CircuitPartInstance,
   HourRange,
+  LeadProtection,
   SupplyFinding,
   SupplyReport,
   SupplySource,
@@ -14,6 +17,7 @@ import type {
   SupplyStatus
 } from '../../types';
 import { minInputVoltage, resolveBoardNet } from '../board-nets';
+import { adcLimitV, findMonitorDivider } from './battery-monitor';
 import { capacityAt, cellPackLabel, getCellModel, usedShareAt } from './cells';
 import { readSupplySource } from './source';
 import { traceSupplyLead } from './supply-path';
@@ -41,14 +45,17 @@ export interface SupplySetup {
   readonly modulesOnInput: boolean;
 }
 
-function voltageBehind(stage: SupplyStage, volts: number): number {
+/** `ma` is the current through the lead; only the fuse needs it, because its drop follows from its resistance. */
+function voltageBehind(stage: SupplyStage, volts: number, ma: number): number {
+  if (stage.kind === 'fuse') return Math.max(0, volts - (stage.ohm * ma) / 1000);
   if (stage.kind === 'diode') return Math.max(0, volts - stage.dropV);
   if (stage.kind === 'linear-regulator') return Math.min(stage.outV, Math.max(0, volts - stage.dropoutV));
   return volts;
 }
 
 /** Voltage a stage needs at its entrance so that `volts` come out. */
-function voltageBefore(stage: SupplyStage, volts: number): number {
+function voltageBefore(stage: SupplyStage, volts: number, ma: number): number {
+  if (stage.kind === 'fuse') return volts + (stage.ohm * ma) / 1000;
   if (stage.kind === 'diode') return volts + stage.dropV;
   if (stage.kind === 'linear-regulator') return stage.outV + stage.dropoutV;
   return volts;
@@ -60,16 +67,16 @@ function sourceVoltages(source: SupplySource): { nominal: number; fresh: number;
   return { nominal: cells * cell.nominalV, fresh: cells * cell.freshV, empty: cells * cell.emptyV };
 }
 
-function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, requiredV: number): SupplyStation[] {
+function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, requiredV: number, ma: number): SupplyStation[] {
   const { fresh, empty } = sourceVoltages(setup.source);
   let here = { fresh, limit: requiredV, empty };
   const out: SupplyStation[] = [{ ref: setup.sourceRef, kind: 'source', ...here }];
   for (const stage of stages) {
-    if (stage.kind !== 'diode' && stage.kind !== 'linear-regulator') continue;
+    if (stage.kind === 'switch' || stage.kind === 'selector') continue;
     here = {
-      fresh: voltageBehind(stage, here.fresh),
-      limit: voltageBehind(stage, here.limit),
-      empty: voltageBehind(stage, here.empty)
+      fresh: voltageBehind(stage, here.fresh, ma),
+      limit: voltageBehind(stage, here.limit, ma),
+      empty: voltageBehind(stage, here.empty, ma)
     };
     out.push({ ref: stage.ref, kind: stage.kind, ...here });
   }
@@ -85,7 +92,7 @@ function hottestRegulator(stages: ReadonlyArray<SupplyStage>, freshV: number, ma
       const riseK = watts * stage.rthKPerW;
       if (!hottest || riseK > hottest.riseK) hottest = { ref: stage.ref, watts, riseK };
     }
-    volts = voltageBehind(stage, volts);
+    volts = voltageBehind(stage, volts, ma);
   }
   return hottest;
 }
@@ -108,14 +115,28 @@ function findProblems(r: Draft, stages: ReadonlyArray<SupplyStage>): SupplyFindi
   if (r.cleanShare < MIN_CLEAN_SHARE) out.push({ id: 'SUP-02', severity: 'warning' });
   if (r.loadMa > r.loadLimitMa) out.push({ id: 'SUP-05', severity: 'warning' });
   if (r.heat && r.heat.riseK > MAX_RISE_K) out.push({ id: 'SUP-06', severity: 'warning' });
+  if (r.missingInLead.length > 0) out.push({ id: 'SUP-08', severity: 'hint' });
   return out;
 }
 
-/** The smallest usual AA pack of the same chemistry that works here. The diode is not a question of the pack. */
+/** The weakest link of the lead: a fuse that trips earlier than the source gives up, otherwise the source itself. */
+function findLoadLimit(source: SupplySource, lead: ReadonlyArray<SupplyStage>): Pick<SupplyReport, 'loadLimitMa' | 'loadLimitRef'> {
+  let limit: Pick<SupplyReport, 'loadLimitMa' | 'loadLimitRef'> = { loadLimitMa: source.kind === 'battery' ? source.cell.maxLoadMa : source.maxMa };
+  for (const s of lead) if (s.kind === 'fuse' && s.holdMa < limit.loadLimitMa) limit = { loadLimitMa: s.holdMa, loadLimitRef: s.ref };
+  return limit;
+}
+
+/** An adapter has a switch-off of its own and is unplugged; a battery delivers until it is empty. */
+function findMissingInLead(source: SupplySource, lead: ReadonlyArray<SupplyStage>): LeadProtection[] {
+  if (source.kind !== 'battery') return [];
+  return (['switch', 'fuse'] as const).filter((kind) => !lead.some((s) => s.kind === kind));
+}
+
+/** The smallest usual AA pack of the same chemistry that works here. Diode, switch and fuse are not a question of the pack. */
 function findBetterPack(setup: SupplySetup): string | null {
   const cell = getCellModel('AA', setup.source.kind === 'battery' ? setup.source.cell.chemistry : 'alkaline');
   const cells = USUAL_PACKS.find((n) =>
-    evaluateSupply({ ...setup, source: { kind: 'battery', cell, cells: n } }).findings.every((f) => f.id === 'SUP-04')
+    evaluateSupply({ ...setup, source: { kind: 'battery', cell, cells: n } }).findings.every((f) => f.id === 'SUP-04' || f.id === 'SUP-08')
   );
   return cells ? cellPackLabel(cell, cells) : null;
 }
@@ -130,12 +151,12 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
   const { source, input, lead } = setup;
   const stages: ReadonlyArray<SupplyStage> = [...lead, ...input.stages];
   const round = (v: number): number => Math.round(v * 100) / 100;
-  const requiredV = round(lead.reduceRight((v, stage) => voltageBefore(stage, v), minInputVoltage(input)));
   const { nominal, fresh } = sourceVoltages(source);
 
   const ownMa = stages.reduce((sum, s) => sum + (s.kind === 'linear-regulator' ? (s.quiescentMa ?? 0) : 0), 0);
   const loadMeasured = setup.measuredMa > 0;
   const loadMa = loadMeasured ? setup.measuredMa : setup.boardMa + ownMa;
+  const requiredV = round(lead.reduceRight((v, stage) => voltageBefore(stage, v, loadMa), minInputVoltage(input)));
 
   let cleanShare = source.kind === 'adapter' && source.volts >= requiredV ? 1 : 0;
   let runtime: SupplyReport['runtime'] = null;
@@ -148,20 +169,40 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
   const draft: Draft = {
     source,
     input,
-    stations: buildStations(setup, stages, requiredV),
+    stations: buildStations(setup, stages, requiredV, loadMa),
     nominalV: round(nominal),
     requiredV,
-    pinV: round(lead.reduce((v, stage) => voltageBehind(stage, v), fresh)),
+    // Without load nothing drops at a fuse: this is the highest voltage the pin can get.
+    pinV: round(lead.reduce((v, stage) => voltageBehind(stage, v, 0), fresh)),
     pinLimitV: (setup.modulesOnInput ? input.moduleMaxV : undefined) ?? input.maxV ?? null,
     loadMa,
     ownMa,
-    loadLimitMa: source.kind === 'battery' ? source.cell.maxLoadMa : source.maxMa,
+    ...findLoadLimit(source, lead),
     loadMeasured,
     cleanShare,
     runtime,
-    heat: hottestRegulator(stages, fresh, Math.max(0, loadMa - ownMa))
+    heat: hottestRegulator(stages, fresh, Math.max(0, loadMa - ownMa)),
+    missingInLead: findMissingInLead(source, lead)
   };
   return { ...draft, findings: findProblems(draft, stages) };
+}
+
+/** The code warns this much before the rail loses its full voltage, so there is time to change the cells. */
+const WARN_MARGIN = 1.05;
+
+function findBatteryMonitor(board: BoardProfile, circuit: CircuitDocument, part: CircuitPartInstance, report: SupplyReport): BatteryMonitor | null {
+  if (report.source.kind !== 'battery') return null;
+  const divider = findMonitorDivider(board, circuit, part);
+  if (!divider) return null;
+  const { fresh, empty } = sourceVoltages(report.source);
+  return {
+    ...divider,
+    // A diode without load loses next to nothing, so the pin may get the whole share of the battery.
+    pinV: fresh / divider.ratio,
+    limitV: adcLimitV(board),
+    warnV: Math.round(Math.max(report.requiredV * WARN_MARGIN, empty) * 10) / 10,
+    presentV: Math.round(empty * 5) / 10
+  };
 }
 
 /** Every source of a circuit with the state of its lead, and a report for those that reach the board. */
@@ -186,7 +227,14 @@ export function computeSupplyStatuses(
     const inputNet = resolveBoardNet(board, lead.input.plusPin).id;
     const modulesOnInput = modulePinIds.some((id) => resolveBoardNet(board, id).id === inputNet);
     const setup = { sourceRef: part.refDes, source, lead: lead.stages, input: lead.input, boardMa, measuredMa, modulesOnInput };
-    out.push({ ...base, report: computeSupplyReport(setup) });
+    const report = computeSupplyReport(setup);
+    const monitor = findBatteryMonitor(board, circuit, part, report);
+    if (!monitor) {
+      out.push({ ...base, report });
+      continue;
+    }
+    const isTooHigh = monitor.pinV > monitor.limitV;
+    out.push({ ...base, monitor, report: isTooHigh ? { ...report, findings: [...report.findings, { id: 'SUP-09', severity: 'error' }] } : report });
   }
   return out;
 }

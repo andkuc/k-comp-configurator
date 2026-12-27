@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #155 Batteries and adapters in the Hardware tab: who sees them, the short list, the card in three languages, warnings,
+// #155, #185 Batteries and adapters in the Hardware tab: who sees them, the short list, the card in three languages, warnings,
 // the current gauge, the lab sheet, the schematic and the Shield
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveBoard, getActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { addDiscretePart, connectToJack, createEmptyCircuit, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
+import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
 import { computeCriticalWarnings, computeCurrentBudget, computeSupplies } from '../core/hardware';
 import { renderAutoSchematicSvg, solveShieldDcOperatingPoint } from '../core/shield';
 import { boardToMaster } from '../core/routing';
@@ -85,7 +85,7 @@ describe('Intermediate loads the circuit code on demand', () => {
     el('[data-cat-src="circuit"]').click();
     await vi.waitFor(() => expect(isHidden('#circuitCatalogPanel')).toBe(false));
     const ids = [...document.querySelectorAll<HTMLElement>('.circuit-std-btn')].map((b) => b.dataset.hwAddPart);
-    expect(ids).toEqual(['battery:9V', 'battery:6xAA', 'battery:8xAA', 'dc-adapter', 'diode', 'switch']);
+    expect(ids).toEqual(['battery:9V', 'battery:6xAA', 'battery:8xAA', 'dc-adapter', 'switch', 'fuse', 'diode']);
     expect(document.querySelectorAll('.circuit-pal-more [data-hw-add-part]').length).toBe(20);
     expect(document.querySelector('[data-circuit-cat]')).toBeNull();
     expect(isHidden('#hwStageModeSwitch')).toBe(true);
@@ -222,11 +222,185 @@ describe('the card', () => {
     ] };
     await sync();
     expect(el('.supply-card summary').textContent).toContain('No diode between BT1 and Pin VIN');
-    el('[data-supply-diode]').click();
+    el('[data-supply-insert="diode"]').click();
     await sync();
     expect(parts().map((p) => p.valueLabel)).toEqual(['8× AA', '1N5819']);
     el(`[data-select-cpart="${parts()[0].id}"]`).click();
     expect(el('.supply-card').classList.contains('is-ok')).toBe(true);
+  });
+
+  it('SUP-08 is a hint: the light stays green, nothing in the warnings, one button inserts both parts (#185)', async () => {
+    settingsStore.applyPreset('intermediate');
+    const SENTENCES = {
+      en: ['The lead of BT1 has no switch and no fuse.', 'Insert switch and fuse'],
+      de: ['In der Leitung von BT1 fehlen Schalter und Sicherung.', 'Schalter und Sicherung einfügen'],
+      sq: ['Në kabllon e BT1 mungojnë çelësi dhe siguresa.', 'Shto çelës dhe siguresë']
+    } as const;
+    for (const locale of ['en', 'de', 'sq'] as const) {
+      await setLocaleAsync(locale);
+      const card = await showCard('battery:8xAA');
+      expect(card.classList.contains('is-ok')).toBe(true);
+      expect(card.querySelector('[data-supply-hint]')!.textContent).toContain(SENTENCES[locale][0]);
+      expect([...card.querySelectorAll('[data-supply-insert]')].map((b) => b.textContent)).toEqual([SENTENCES[locale][1]]);
+    }
+    setLocale('en');
+    await showCard('battery:8xAA');
+    expect(computeCriticalWarnings().filter((w) => w.target?.circuitPartId)).toEqual([]);
+    el('[data-supply-insert="switch fuse"]').click();
+    await sync();
+    expect(parts().map((p) => [p.refDes, p.valueLabel, p.params.place])).toEqual([['BT1', '8× AA', undefined], ['F1', 'PPTC 0.5 A', 'cable'], ['SW1', 'Slide SPDT', 'cable']]);
+    expect(getCircuitUiScope(), 'still only the supply').toBe('power');
+    const card = el('.supply-card');
+    expect([card.classList.contains('is-ok'), card.querySelector('[data-supply-hint]'), card.querySelector('[data-supply-insert]')]).toEqual([true, null, null]);
+    expect([...card.querySelectorAll('tbody th')].map((th) => th.textContent)).toEqual(['BT1 · 8× AA', 'F1 · Fuse', 'D2 · Diode', 'IC4 · Regulator']);
+    expect(document.querySelector('[data-open-shield-ws]'), 'everything hangs in the cable').toBeNull();
+  });
+
+  it('the place is asked for parts of a lead only', async () => {
+    settingsStore.applyPreset('professional');
+    state.circuit = addDiscretePart(circuitWith('battery:8xAA'), 'diode').doc;
+    await sync();
+    el(`[data-select-cpart="${parts()[1].id}"]`).click();
+    expect(document.querySelector('[data-param-key="place"]')).toBeNull();
+    el(`[data-select-cpart="${parts()[0].id}"]`).click();
+    el('[data-supply-insert]').click();
+    await sync();
+    el(`[data-select-cpart="${parts()[2].id}"]`).click();
+    const place = el('[data-param-key="place"]') as HTMLSelectElement;
+    expect([place.value, [...place.options].map((o) => o.textContent)]).toEqual(['cable', ['on the Shield', 'in the cable']]);
+    place.value = 'shield';
+    place.dispatchEvent(new Event('change'));
+    await sync();
+    expect('place' in parts()[2].params).toBe(false);
+    expect((el('[data-param-key="place"]') as HTMLSelectElement).value).toBe('shield');
+  });
+});
+
+describe('measuring the battery (#185)', () => {
+  const button = (action: string): HTMLElement | null => document.querySelector(`[data-supply-monitor-action="${action}"]`);
+  const undone: string[] = [];
+  let stopCounting = (): void => {};
+
+  beforeEach(() => {
+    undone.length = 0;
+    state.codeBlocks = [];
+    settingsStore.applyPreset('intermediate');
+    stopCounting = appBus.on('history:push', () => { undone.push('x'); });
+  });
+  afterEach(() => {
+    stopCounting();
+    state.codeBlocks = [];
+  });
+
+  it('one click adds divider and code block as one step; the short power list stays', async () => {
+    await showCard('battery:8xAA');
+    expect(button('measure')!.textContent).toBe('Measure the battery');
+    button('measure')!.click();
+    await sync();
+    expect(undone).toHaveLength(1);
+    expect(parts().map((p) => p.partDefId)).toEqual(['battery', 'resistor', 'resistor', 'capacitor-ceramic']);
+    expect(state.codeBlocks.map((b) => b.type)).toEqual(['battery_monitor']);
+    expect(getCircuitUiScope()).toBe('power');
+    expect(el('[data-supply-monitor]').textContent).toBe('A3 (Analog) measures the battery through 20 kΩ and 10 kΩ. The code warns below 8.2 V (calculated).');
+    expect([button('measure'), button('fit')]).toEqual([null, null]);
+    const lines = buildSupplyBomLines(state.circuit, computeSupplies()).filter((l) => l.spec === 'for the battery measurement');
+    expect(lines.map((l) => l.name)).toEqual(['20 kΩ 1%', '10 kΩ 1%', '100 nF']);
+  });
+
+  it('adds only the block when the divider is there, and corrects a divider that lets too much through', async () => {
+    await showCard('battery:9V');
+    button('measure')!.click();
+    state.codeBlocks = [];
+    await sync();
+    expect(button('measure')!.textContent).toBe('Add the code block');
+    button('measure')!.click();
+    expect([parts().length, state.codeBlocks.length]).toEqual([4, 1]);
+
+    state.circuit = { ...state.circuit!, parts: parts().map((p) => (p.partDefId === 'battery' ? { ...p, params: { ...p.params, cellType: 'AA', cells: 10 } } : p)) };
+    await sync();
+    expect(el('.supply-card').className).toContain('is-bad');
+    for (const [locale, text] of [['en', 'can measure only up to 5.0 V'], ['de', 'messen kann er nur bis 5,0 V'], ['sq', 'vetëm deri në 5,0 V']] as const) {
+      await setLocaleAsync(locale);
+      await sync();
+      expect(el('.supply-card').textContent).toContain(text);
+    }
+    button('fit')!.click();
+    await sync();
+    expect([el('.supply-card').className.includes('is-bad'), button('fit')]).toEqual([false, null]);
+  });
+
+  it('says why there is no button: no free pin, or a battery that is the reference itself', async () => {
+    await showCard('battery:8xAA');
+    const claim = (instanceId: string, pin: string) => ({ instanceId, compId: CATALOG.components.find((c) => c.pins.some((p) => p.role === 'ANALOG'))!.id, pinMap: { AO: pin } }) as unknown as (typeof state.active)[number];
+    state.active = [claim('m1', 'A0'), claim('m2', 'A3')];
+    await sync();
+    expect([button('measure'), el('[data-supply-monitor]').textContent]).toEqual([null, 'No analog pin is free for measuring the battery.']);
+    state.active = [];
+
+    const { doc, part } = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'battery', { params: resolvePartChoice('battery:4xAA').params, pinNets: { '+': 'NET_5V', '-': 'NET_GND' } });
+    state.circuit = doc;
+    expect(part.pinNets['+']).toBe('NET_5V');
+    await sync();
+    expect([button('measure'), el('[data-supply-monitor]').textContent!.includes('reference of the converter')]).toEqual([null, true]);
+    await showCard('dc-adapter');
+    expect([button('measure'), document.querySelector('[data-supply-monitor]')]).toEqual([null, null]);
+  });
+});
+
+describe('a connector on the Shield (#185)', () => {
+  const unwired = (choice: string): CircuitDocument => {
+    const c = resolvePartChoice(choice);
+    return addDiscretePart(createEmptyCircuit(getActiveBoard().id), c.partDefId, { params: c.params }).doc;
+  };
+  const ways = (): (string | null)[] => [...document.querySelectorAll('[data-supply-shield]')].map((b) => b.textContent);
+
+  it('the card asks which one, in three languages; one click is one step, and the way to the Shield is offered', async () => {
+    settingsStore.applyPreset('intermediate');
+    state.circuit = unwired('battery:8xAA');
+    for (const [locale, sentence, labels] of [
+      ['en', 'Or through the Shield, with fuse, switch and diode:', ['JST XH', 'Screw terminal', 'DC jack']],
+      ['de', 'Oder über das Shield, mit Sicherung, Schalter und Diode:', ['JST XH', 'Schraubklemme', 'DC-Buchse']],
+      ['sq', 'Ose përmes Shield-it, me siguresë, çelës dhe diodë:', ['JST XH', 'Klemë me vida', 'Fole DC']]
+    ] as const) {
+      await setLocaleAsync(locale);
+      await sync();
+      expect(el('.supply-card').textContent).toContain(sentence);
+      expect(ways()).toEqual(labels);
+    }
+    setLocale('en');
+    await sync();
+    const steps: string[] = [];
+    const stop = appBus.on('history:push', () => { steps.push('x'); });
+    el('[data-supply-shield="jst-xh"]').click();
+    stop();
+    await sync();
+    expect([steps.length, getCircuitUiScope(), ways()]).toEqual([1, 'power', []]);
+    expect(parts().map((p) => p.refDes).sort()).toEqual(['BT1', 'D1', 'F1', 'J1', 'SW1']);
+    expect(el('.supply-card').classList.contains('is-ok')).toBe(true);
+    expect(document.querySelector('[data-supply-hint]'), 'nothing is missing in the lead').toBeNull();
+    expect(isHidden('[data-open-shield-ws]')).toBe(false);
+    expect(document.querySelector('#circuitLayer')!.innerHTML).not.toContain('<filter');
+  });
+
+  it('an adapter brings its plug, so only the jack is offered; a source with wires is not asked', async () => {
+    settingsStore.applyPreset('intermediate');
+    state.circuit = unwired('dc-adapter');
+    await sync();
+    expect([el('.supply-card').textContent!.includes('Or through the Shield, with a diode:'), ways()]).toEqual([true, ['DC jack']]);
+    await showCard('battery:8xAA');
+    expect(ways()).toEqual([]);
+  });
+
+  it('the parts list names the counterpart in the cable', () => {
+    const lines = (connector: 'jst-xh' | 'terminal' | 'dc-jack'): string[] => {
+      const doc = unwired('battery:8xAA');
+      state.circuit = connectToShield(doc, getActiveBoard(), doc.parts[0].id, connector, 95);
+      return buildSupplyBomLines(state.circuit, computeSupplies()).map((l) => `${l.qty}× ${l.name} | ${l.spec} | ${l.source}`);
+    };
+    const onShield = ['1× PPTC 0.5 A | in the lead · MF-R050 | F1', '1× Slide SPDT | in the lead | SW1', '1× 1N5819 | in the lead | D1'];
+    expect(lines('jst-xh').filter((l) => /J1|JST/.test(l))).toEqual(['1× JST XH plug | XH 2P · with wires | BT1', '1× JST XH | XH 2P · on the Shield | J1']);
+    expect(lines('dc-jack').filter((l) => /J1|DC/.test(l))).toEqual(['1× DC plug 5.5 × 2.1 mm | plus inside | BT1', '1× DC jack | DC 5.5/2.1 · on the Shield | J1']);
+    for (const connector of ['jst-xh', 'terminal', 'dc-jack'] as const) expect(lines(connector)).toEqual(expect.arrayContaining(onShield));
   });
 });
 
@@ -272,6 +446,11 @@ describe('warnings, current and lab sheet', () => {
       '1× Holder 6× AA | with wires | BT1',
       '1× DC plug 5.5 × 2.1 mm | plus inside · S4: EXT | BT1'
     ]);
+    const battery = circuitWith('battery:6xAA');
+    expect(lines(insertLeadParts(battery, getActiveBoard(), battery.parts[0].id, ['switch', 'fuse'])).slice(3)).toEqual([
+      '1× PPTC 0.5 A | in the lead · MF-R050 | F1',
+      '1× Slide SPDT | in the lead | SW1'
+    ]);
     expect(lines(circuitWith('battery:9V'))[0]).toBe('1× 9 V block | Alkaline · 9.0 V | BT1');
     expect(lines(circuitWith('dc-adapter'))).toEqual(['1× Power adapter | 9 V DC, 1000 mA · DC plug 5.5 × 2.1 mm · plus inside · S4: EXT | PS1']);
     expect(lines(createEmptyCircuit('kcomp-v2'))).toEqual([]);
@@ -298,6 +477,22 @@ describe('Shield and schematic', () => {
     const existingShield = { ...shield, parts: [...shield.parts, { ...resistor, id: 'old', refDes: 'R9' }] };
     const next = syncShield(circuitWith('battery:6xAA'), { existingShield });
     expect(next.parts.filter((p) => p.role === 'discrete').map((p) => p.refDes)).toEqual(['R9']);
+  });
+
+  it('parts in the cable stay off the Shield, the others get their footprint (#185)', () => {
+    const battery = circuitWith('battery:8xAA');
+    const doc = insertLeadParts(battery, getActiveBoard(), battery.parts[0].id, ['switch', 'fuse']);
+    expect(syncShield(doc).parts).toEqual(syncShield(null).parts);
+    const fuse = doc.parts.find((p) => p.partDefId === 'fuse')!;
+    const mixed = { ...doc, parts: doc.parts.map((p) => (p === fuse ? { ...p, params: { fuseModel: 'MF-R090' } } : p)) };
+    expect(syncShield(mixed).parts.filter((p) => p.sourceCircuitPartId).map((p) => p.footprintId)).toEqual(['Fuse_PPTC_MF-R090']);
+  });
+
+  it('the DC view passes the voltage through fuse and switch (#185)', () => {
+    const battery = circuitWith('battery:8xAA');
+    const doc = syncShield(insertLeadParts(battery, getActiveBoard(), battery.parts[0].id, ['switch', 'fuse']), { includeOffBoard: true });
+    expect(solveShieldDcOperatingPoint(doc, getActiveBoard()).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
+    expect(renderAutoSchematicSvg(doc, getActiveBoard())).toContain('PPTC 0.5 A');
   });
 
   it('the schematic draws the source and the DC view knows its voltage', () => {

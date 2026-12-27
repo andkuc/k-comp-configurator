@@ -105,6 +105,10 @@ function drawSymbolSvg(
   if (kind === 'resistor') {
     return `<rect x="${cx - 18}" y="${cy - 6}" width="36" height="12" rx="1.5" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
   }
+  if (kind === 'fuse') {
+    return `<rect x="${cx - 14}" y="${cy - 6}" width="28" height="12" rx="1.5" fill="none" stroke="${stroke}" stroke-width="1.8"/>
+      <line x1="${cx - 18}" y1="${cy}" x2="${cx + 18}" y2="${cy}" stroke="${stroke}" stroke-width="1.5"/>`;
+  }
   if (kind === 'capacitor') {
     return `<line x1="${cx - 4}" y1="${cy - 10}" x2="${cx - 4}" y2="${cy + 10}" stroke="${stroke}" stroke-width="2"/>
       <line x1="${cx + 4}" y1="${cy - 10}" x2="${cx + 4}" y2="${cy + 10}" stroke="${stroke}" stroke-width="2"/>

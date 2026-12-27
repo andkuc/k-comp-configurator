@@ -4,6 +4,7 @@
 import type { BoardProfile } from './board';
 import type { CodeLanguage, CodeProfileId, SketchLine } from './codegen';
 import type { DriverPackCore } from './driver-pack';
+import type { BatteryMonitor } from './power';
 import type { CodeBlockInstance } from './project';
 
 export const PATTERN_CATEGORIES = [
@@ -54,7 +55,9 @@ export const PATTERN_IDS = [
   'kcomp_btn_callbacks',
   'kcomp_oled_grid',
   'joy_4way',
-  'ir_switch'
+  'ir_switch',
+  // Layer 2 on every board with an analog pin: needs a battery with a divider in the circuit
+  'battery_monitor'
 ] as const;
 
 export type PatternId = (typeof PATTERN_IDS)[number];
@@ -68,6 +71,8 @@ export interface PatternEvalContext {
   readonly onboardVariants: Readonly<Record<string, string>>;
   readonly existingInstances: ReadonlyArray<CodeBlockInstance>;
   readonly driverPack?: DriverPackCore | null;
+  /** The battery of the circuit whose voltage can be read, see `computeSupplies()`. */
+  readonly batteryMonitor?: BatteryMonitor | null;
 }
 
 export type PatternConfigFieldType = 'text' | 'number' | 'select' | 'checkbox' | 'list';

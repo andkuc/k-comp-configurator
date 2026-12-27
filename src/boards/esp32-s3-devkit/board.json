@@ -17,7 +17,8 @@
     "id": "esp32s3",
     "family": "esp32",
     "adcBits": 12,
-    "adcRefV": 3.3
+    "adcRefV": 3.3,
+    "adcMaxV": 2.9
   },
   "viewBox": {
     "width": 264,

@@ -32,13 +32,15 @@ export function getDiscretePartDef(
   return CORE_PART_MAP.get(canonicalId);
 }
 
-/** Lies beside the board: it has no footprint and is left out when the circuit goes to the Shield. A mounted battery does not. */
+/** Lies beside the board and is left out when the circuit goes to the Shield: batteries unless they are mounted there, adapters, and parts in the cable. */
 export function isOffBoardPart(
   part: Pick<CircuitPartInstance, 'partDefId' | 'params'>,
   customParts?: ReadonlyArray<DiscretePartDef>
 ): boolean {
   const def = getDiscretePartDef(part.partDefId, customParts);
-  return Boolean(def?.offBoard) && !getPartTraits(def!.id).onShield?.(part.params);
+  if (!def) return false;
+  const traits = getPartTraits(def.id);
+  return def.offBoard ? !traits.onShield?.(part.params) : Boolean(traits.besideBoard?.(part.params));
 }
 
 /**

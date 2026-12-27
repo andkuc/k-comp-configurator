@@ -32,6 +32,11 @@ export interface BoardMcuSpec {
   family: string;
   adcBits: number;
   adcRefV: number;
+  /**
+   * Highest voltage the converter measures, for chips with a reference of their own. Without it the rail is the reference:
+   * the range ends at `adcRefV`, and a sinking rail makes readings too high.
+   */
+  adcMaxV?: number;
 }
 
 export type I2CHeaderPinRole = 'VCC' | 'GND' | 'SCL' | 'SDA';

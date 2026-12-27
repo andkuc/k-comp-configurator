@@ -1,12 +1,18 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative Pattern Specifications — Layer 2 Dynamic Hardware-Context Patterns (DriverPack-capability scoped)
-import type { PatternEvalContext, PatternSpec } from '../../types';
+import type { BatteryMonitor, PatternEvalContext, PatternSpec } from '../../types';
 
 function packHasAnyDriver(ctx: PatternEvalContext, driverIds: ReadonlyArray<string>): boolean {
   const pack = ctx.driverPack;
   if (!pack) return false;
   return pack.drivers.some((d) => driverIds.includes(d.driverId));
+}
+
+/** The limit of the battery monitor in volts: set by hand, or the calculated one. */
+export function batteryWarnV(cfg: Record<string, unknown>, monitor: BatteryMonitor): number {
+  const byHand = Number(cfg.warnMv) / 1000;
+  return byHand > 0 ? byHand : monitor.warnV;
 }
 
 export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
@@ -158,5 +164,34 @@ export const HW_CONTEXT_PATTERN_SPECS: ReadonlyArray<PatternSpec> = [
     },
     estimateSram: () => 0,
     summary: () => 'NEC'
+  },
+  {
+    id: 'battery_monitor',
+    category: 'hw_context',
+    tier: 'L2',
+    layer: 'hw_context',
+    icon: '🔋',
+    color: '#f59e0b',
+    maxInstances: 1,
+    configSchema: [
+      {
+        key: 'warnMv',
+        type: 'number',
+        labelKey: 'cb.cfgWarnMv',
+        defaultValue: 0,
+        min: 0,
+        max: 30000,
+        step: 100
+      }
+    ],
+    isAvailable: (ctx) => Boolean(ctx.batteryMonitor),
+    isRecommended: (ctx) => Boolean(ctx.batteryMonitor),
+    validate: (_cfg, ctx) => {
+      if (!ctx.batteryMonitor) return { key: 'cb.warnNoBattery' };
+      const canDraw = ctx.codeProfile === 'board-driver-cpp' && packHasAnyDriver(ctx, ['oled']);
+      return canDraw && !ctx.activeOnboardIds.has('onboard_oled') ? { key: 'cb.warnBatteryNoOled' } : null;
+    },
+    estimateSram: () => 12,
+    summary: (cfg, ctx) => (ctx.batteryMonitor ? `< ${batteryWarnV(cfg, ctx.batteryMonitor).toFixed(1)} V` : '')
   }
 ];

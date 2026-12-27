@@ -4,11 +4,9 @@
 import {
   assignPartPinNet,
   connectPartPins,
-  connectToJack,
   createEmptyCircuit,
   disconnectCircuitInternalEdge,
   disconnectCircuitPin,
-  insertSupplyDiode,
   removeCircuitPart,
   rotateCircuitPart,
   setCircuitWireWaypoints,
@@ -35,6 +33,7 @@ import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palet
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
 import { renderHardwareSchematicOverlay, type SchematicMeterState } from './schematic-panel';
+import { createSupplyActions } from './supply-actions';
 import { clearCircuitDragOverlay } from './wire-drag';
 import type { SelectedCircuitWire } from './wire-renderer';
 
@@ -70,9 +69,10 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     return created;
   }
 
-  function commitCircuit(next: CircuitDocument): void {
+  function commitCircuit(next: CircuitDocument, alsoInStep?: () => void): void {
     appBus.emit('history:push');
     state.circuit = next;
+    alsoInStep?.();
     appBus.emit('workspace:recompute');
   }
 
@@ -391,7 +391,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
 
     const inspSlot = $('#circuitInspectorSlot') as HTMLElement | null;
     if (inspSlot) {
-      const html = renderCircuitInspectorHtml(board, doc, selectedPartId, pendingKey, derived.supplies);
+      const html = renderCircuitInspectorHtml(board, doc, selectedPartId, pendingKey, derived.supplies, state.codeBlocks);
       inspSlot.classList.toggle('hidden', !html);
       inspSlot.innerHTML = html;
       if (html) {
@@ -415,8 +415,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
             appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
           },
           onRemovePart: removePart,
-          onInsertDiode: (partId) => { if (doc) commitCircuit(insertSupplyDiode(doc, partId)); },
-          onConnectToJack: (partId) => { if (doc) commitCircuit(connectToJack(doc, board, partId)); },
+          ...createSupplyActions(doc, board, derived.usbCurrent.total, commitCircuit),
           onOpenHolderCard: measureHolder,
           onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
         });

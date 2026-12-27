@@ -872,7 +872,7 @@ export function exportRagDocs({
     writeDoc('03-modules', `03-driver-${drv.driverId}.md`, renderModuleDoc(null, drv, packCore, packL10n, lang, root));
   }
 
-  // 4. Structure Patterns (all 23)
+  // 4. Structure Patterns (all 24)
   for (const pat of patterns) {
     writeDoc('04-structure-patterns', `04-pattern-${pat.id}.md`, renderPatternDoc(pat, i18nParsed.map, lang));
   }

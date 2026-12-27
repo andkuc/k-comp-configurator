@@ -6,7 +6,7 @@ import { computeResistorColorBands, resolvePartPins } from '../../core/circuit';
 import { rotatePoint, type RoutingEdge } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
 import type { CircuitPartInstance, DiscretePartDef } from '../../types';
-import { renderSourceGraphicSvg, SOURCE_PIN_X, SOURCE_PIN_Y } from './power-part-svg';
+import { renderPowerGraphicSvg, SOURCE_PIN_X, SOURCE_PIN_Y } from './power-part-svg';
 
 export const CIRCUIT_PART_W = 104;
 export const CIRCUIT_PART_H = 52;
@@ -112,7 +112,7 @@ export function getCircuitPartLocalPins(
   }
 
   // Parametric Pin Header / Socket / Screw Terminal (bottom row evenly spaced)
-  if (kind === 'pin-header' || kind === 'terminal') {
+  if (kind === 'pin-header' || kind === 'terminal' || kind === 'jst-xh') {
     const n = pins.length;
     const span = Math.min(84, Math.max(24, (n - 1) * (kind === 'terminal' ? 16 : 11)));
     const x0 = CIRCUIT_PART_CX - span / 2;
@@ -408,7 +408,7 @@ export function renderPartGraphicInnerSvg(
 }
 
 function renderGraphicSvg(def: DiscretePartDef, params: CircuitPartInstance['params']): string {
-  return renderSourceGraphicSvg(def.graphicKind, params) ?? renderPartGraphicInnerSvg(def, params);
+  return renderPowerGraphicSvg(def.graphicKind, params, getCircuitPartLocalPins(def, params)) ?? renderPartGraphicInnerSvg(def, params);
 }
 
 export function renderPartThumbSvg(

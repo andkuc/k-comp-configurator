@@ -12,7 +12,7 @@ export const COMPLEXITY_LIMIT = 40;
  * moved function takes its entry along. Key: `file#outer.inner`, `*` stands for a function without a name.
  */
 export const COMPLEXITY_BASELINE = {
-  'src/boards/board-validator.ts#validateBoardJson': 95,
+  'src/boards/board-validator.ts#validateBoardJson': 87,
   'src/catalog/driver-pack-validator.ts#validateDriverPackCore': 98,
   'src/catalog/driver-pack-validator.ts#validateDriverPackL10n': 71,
   'src/catalog/module-validator.ts#validateModuleJson': 64,

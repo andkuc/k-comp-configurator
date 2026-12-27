@@ -36,6 +36,14 @@ export const adc2WifiConflictRule: HardwareConstraintRule = {
         }
       }
     }
+    for (const { monitor, refDes, partId } of ctx.supplies ?? []) {
+      if (!monitor || !adc2Set.has(monitor.pinId)) continue;
+      warns.push({
+        critical: true,
+        text: t('warn.adc2WifiConflict', { pin: monitor.pinId, name: refDes }),
+        target: { pinId: monitor.pinId, onboardId: 'onboard_wifi', circuitPartId: partId, panIfOffscreen: true }
+      });
+    }
     return warns;
   }
 };

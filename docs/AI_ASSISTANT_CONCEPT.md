@@ -15,7 +15,7 @@ Allein gelassen halluzinieren kleinere lokale Modelle (7B–32B) bei Embedded-Pr
 Das Zielbild verbindet beide Stärken:
 
 1. **Deterministischer Live-Kontext (aus dem Configurator):** Board, echte Verdrahtung, aktive Warnungen der 14 Regeln, ausschließlich die exakten APIs & Pitfalls der *tatsächlich platzierten* Module aus `kcomp-driver-pack/3`, Struktur-Muster sowie optional Compiler-Fehler und Serial-Log-Auszüge.
-2. **Kuratierte RAG-Wissensbasis (auf dem LLM-Server):** Automatisch aus dem bestehenden SSOT exportierte, chunk-optimierte Markdown-Unterlagen (Boards, Katalog-Auswahlmatrix, Physik-Guides, öffentliche Treiber-APIs, 23 Struktur-Muster + Anti-Patterns, Troubleshooting) ergänzt durch eigene Unterrichts- und Projektunterlagen der Lehrperson.
+2. **Kuratierte RAG-Wissensbasis (auf dem LLM-Server):** Automatisch aus dem bestehenden SSOT exportierte, chunk-optimierte Markdown-Unterlagen (Boards, Katalog-Auswahlmatrix, Physik-Guides, öffentliche Treiber-APIs, 24 Struktur-Muster + Anti-Patterns, Troubleshooting) ergänzt durch eigene Unterrichts- und Projektunterlagen der Lehrperson.
 3. **Kontrollierte Konsole („Vibe Coding light“, kein autonomer Agent):** Schüler nutzen das LLM als kontextbewussten Sparringspartner (Erklären, Strukturieren, Debuggen, Code-Snippets), bleiben aber aktiv Handelnde; Compiler-`Verify` und `@KTEST`-Selbsttest bleiben die verbindliche Realitätsprüfung.
 
 ---
@@ -155,7 +155,7 @@ Ein Zero-Dependency-CLI-Skript generiert aus dem bestehenden SSOT (`src/boards/`
 | `01-boards/<board>.md` | Pinout, 3.3 V / 5 V Logik, DIP S1, Timer1/Timer2, Strapping-Pins, ADC2/Wi-Fi, Reset/Flash | Präzise Hardware-Fakten pro Board |
 | `02-catalog-overview.md` | Kompakte Auswahlmatrix aller Module (Kategorie, Bus, Spannung, Kardinalität, Zweck) | Bauteilwahl & Projektplanung im Chat |
 | `03-modules/<id>.md` | 1–2 Seiten pro Modul: Physik-Guide + öffentliche API + `update*()`-Kadenz + Pitfalls + Minimalbeispiel | Saubere, in sich geschlossene Modul-Chunks |
-| `04-structure-patterns/<id>.md` | Die 23 Struktur-Muster inkl. Einsatzfall, Anti-Pattern und idiomatischem Beispiel | Einheitliches Vokabular zwischen Configurator & LLM |
+| `04-structure-patterns/<id>.md` | Die 24 Struktur-Muster inkl. Einsatzfall, Anti-Pattern und idiomatischem Beispiel | Einheitliches Vokabular zwischen Configurator & LLM |
 | `05-troubleshooting.md` | `@KTEST`-Interpretation, I²C-Scan-Diagnose, Top-15-Laborfehler | Schnelle Hilfe bei typischen Hardware-/Software-Fallen |
 
 ### 5.2 Manuelle Unterrichts-Ordner (außerhalb des offenen Repos)
