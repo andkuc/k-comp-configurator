@@ -97,6 +97,11 @@ export interface FootprintDef {
    * soldered on the part's side too. Without it the part covers its pads there (headers, sockets, terminals, cans).
    */
   readonly openLeads?: true;
+  /**
+   * The room between the bodies belongs to the part, although nothing is drawn there: the walls of a battery holder, the plug
+   * on lying pins. Without it another part may stand between them.
+   */
+  readonly fillsEnvelope?: true;
   /** Measures of the breakout module this footprint was made from: its header, pins and board height follow from them. */
   readonly moduleGeometry?: ModulePhysicalGeometrySpec;
   /** All mount modes of the module this footprint was made from. */

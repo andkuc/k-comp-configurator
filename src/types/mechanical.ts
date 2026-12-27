@@ -25,6 +25,8 @@ export type Body3dPrimitive =
       readonly colorHex?: string;
       /** Optional board onboard peripheral ID; when set, this pluggable 3D body is shown only while active in Hardware. */
       readonly onboardId?: string;
+      /** Real, so coach and section count it, but the 3D view leaves it out: artwork of the PCB is shown in its place. */
+      readonly notIn3dView?: true;
     }
   | {
       readonly shape: 'cylinder';
@@ -39,6 +41,8 @@ export type Body3dPrimitive =
       readonly colorHex?: string;
       /** Optional board onboard peripheral ID; when set, this pluggable 3D body is shown only while active in Hardware. */
       readonly onboardId?: string;
+      /** Real, so coach and section count it, but the 3D view leaves it out: artwork of the PCB is shown in its place. */
+      readonly notIn3dView?: true;
     };
 
 /** Semantic user/cable/sensor/RF access hint for clearance checks & future parametric 3D enclosures. */

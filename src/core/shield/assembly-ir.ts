@@ -12,11 +12,11 @@ import {
   type IntUm,
   type MechanicalAssemblyIR,
   type PlacedShieldPart,
-  type PointUm,
   type ShieldDocument,
   type WorldEnclosureFeature
 } from '../../types';
 import { primitiveAabbUm } from './body-geom';
+import { boxBody, groupOf, largestOverlap, overlapBodyOf, type BodyOverlap, type OverlapBody, type OverlapGroup } from './body-overlap';
 import { findBottomPartIssues } from './bottom-parts-clearance';
 import { findCarrierIssues } from './carrier-clearance';
 import { resolveEffectiveOutline } from './edge-cuts';
@@ -38,41 +38,6 @@ function unionAabb(list: ReadonlyArray<Aabb3dUm>): Aabb3dUm {
     maxY: Math.max(...list.map((a) => a.maxY)),
     maxZ: Math.max(...list.map((a) => a.maxZ))
   };
-}
-
-function boxOverlapUm3(a: Aabb3dUm, b: Aabb3dUm): number {
-  const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
-  const oy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
-  const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
-  if (ox <= 100 || oy <= 100 || oz <= 100) return 0; // 0.1 mm tolerance
-  return ox * oy * oz;
-}
-
-type Overlap = Pick<AssemblyCollisionIssue, 'overlapVolumeUm3'> & PointUm;
-
-/** The largest overlap between two lists of boxes, with the middle of it for the views that show it. */
-function largestOverlap(as: ReadonlyArray<Aabb3dUm>, bs: ReadonlyArray<Aabb3dUm>): Overlap | null {
-  let best: Overlap | null = null;
-  for (const a of as) {
-    for (const b of bs) {
-      const overlapVolumeUm3 = boxOverlapUm3(a, b);
-      if (overlapVolumeUm3 <= (best?.overlapVolumeUm3 ?? 0)) continue;
-      best = {
-        overlapVolumeUm3,
-        xUm: Math.round((Math.max(a.minX, b.minX) + Math.min(a.maxX, b.maxX)) / 2),
-        yUm: Math.round((Math.max(a.minY, b.minY) + Math.min(a.maxY, b.maxY)) / 2)
-      };
-    }
-  }
-  return best;
-}
-
-const boxesOf = (body: AssemblySolidBody): Aabb3dUm[] => body.primitives.map(primitiveAabbUm);
-
-/** Overlap of the envelopes of two bodies, at the place where they share the most. */
-function bodyOverlap(a: AssemblySolidBody, b: AssemblySolidBody): Overlap | null {
-  const envelopes = largestOverlap([a.aabbUm], [b.aabbUm]);
-  return envelopes && { ...envelopes, ...largestOverlap(boxesOf(a), boxesOf(b)), overlapVolumeUm3: envelopes.overlapVolumeUm3 };
 }
 
 function transformPartPrimitiveToWorld(
@@ -127,17 +92,32 @@ function transformPartPrimitiveToWorld(
   };
 }
 
-/** Plastic of the socket or header that a module stands on. It is not in the body of the part, which has free room beside it. */
-function headerBoxesUm(part: PlacedShieldPart, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): Aabb3dUm[] {
+/** What a part is compared with others by. */
+interface PartSolids {
+  /** Its bodies one by one, so the room between them is free, unless the footprint says that it belongs to the part. */
+  readonly bodies: OverlapGroup;
+  /** The bodies and the plastic of the socket or header that a module stands on. Beside that plastic there is free room. */
+  readonly withPlastic: OverlapGroup;
+  /** Pins of a module, also where they come out on the other side of the Shield. */
+  readonly pins: OverlapGroup;
+}
+
+function partSolids(part: PlacedShieldPart, body: AssemblySolidBody, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): PartSolids {
   const fp = getFootprintDef(part.footprintId);
+  const own = fp?.fillsEnvelope ? [boxBody(body.aabbUm)] : body.primitives.map(overlapBodyOf);
+  const bodies = groupOf(own);
+  if (!fp || part.role !== 'module-bridge' || !part.sourceModuleCompId) return { bodies, withPlastic: bodies, pins: groupOf([]) };
+  const elements = moduleHeaderElements(fp, part.moduleBridgeMode, (shieldZTopUm - shieldZBottomUm) / 1000);
+  const boxesOf = (kind: 'housing' | 'contact'): OverlapBody[] =>
+    elements
+      .filter((el) => el.kind === kind)
+      .map(({ min, max }) => {
+        const [xUm, yUm, zUm] = min.map(mmToUm);
+        const box = { shape: 'box', xUm, yUm, zUm, widthUm: mmToUm(max[0]) - xUm, depthUm: mmToUm(max[1]) - yUm, heightUm: mmToUm(max[2]) - zUm } as const;
+        return overlapBodyOf(transformPartPrimitiveToWorld(box, part, shieldZBottomUm, shieldZTopUm));
+      });
   // The plastic of a cable header is a body of its footprint
-  if (!fp || part.role !== 'module-bridge' || !part.sourceModuleCompId || part.moduleBridgeMode === 'cable-breakout') return [];
-  const plastic = moduleHeaderElements(fp, part.moduleBridgeMode, (shieldZTopUm - shieldZBottomUm) / 1000).filter((el) => el.kind === 'housing');
-  return plastic.map(({ min, max }) => {
-    const [xUm, yUm, zUm] = min.map(mmToUm);
-    const box = { shape: 'box', xUm, yUm, zUm, widthUm: mmToUm(max[0]) - xUm, depthUm: mmToUm(max[1]) - yUm, heightUm: mmToUm(max[2]) - zUm } as const;
-    return primitiveAabbUm(transformPartPrimitiveToWorld(box, part, shieldZBottomUm, shieldZTopUm));
-  });
+  return { bodies, withPlastic: groupOf([...own, ...boxesOf('housing')]), pins: groupOf(boxesOf('contact')) };
 }
 
 /** Holes without copper that a part needs in the Shield: the hole of a standoff, the screw holes of a battery holder. */
@@ -311,12 +291,15 @@ export function buildMechanicalAssemblyIR(
 
   // Below the PCB of a module there is room for low parts, but not in the socket or header that carries it. A header between
   // the boards is measured by `findCarrierIssues` and `findBottomPartIssues`
-  const headers = new Map(shield.parts.map((part) => [part.id, headerBoxesUm(part, shieldZBottomUm, shieldZTopUm)]));
-  const between = new Set(shield.parts.filter((part) => part.side === betweenSide).map((part) => part.id));
+  const partById = new Map(shield.parts.map((part) => [part.id, part]));
+  const solids = new Map(shieldBodies.map((b) => [b.id, partSolids(partById.get(b.id)!, b, shieldZBottomUm, shieldZTopUm)]));
+  const baseSolids = baseBodies.map((bb) => ({ bb, base: groupOf(bb.primitives.map(overlapBodyOf)) }));
 
   for (const sb of shieldBodies.filter((b) => !throughBase.has(b.id))) {
-    for (const bb of baseBodies) {
-      const overlap = bodyOverlap(sb, bb) ?? largestOverlap(between.has(sb.id) ? [] : headers.get(sb.id)!, boxesOf(bb));
+    const { bodies: own, withPlastic } = solids.get(sb.id)!;
+    const solid = partById.get(sb.id)!.side === betweenSide ? own : withPlastic;
+    for (const { bb, base } of baseSolids) {
+      const overlap = largestOverlap(solid, base);
       if (overlap) {
         const message = `${sb.label} collides mechanically with base-board ${bb.label}`;
         collisions.push({ severity: 'error', bodyAId: sb.id, bodyBId: bb.id, message, ...overlap });
@@ -333,12 +316,21 @@ export function buildMechanicalAssemblyIR(
     ...(isTopShield ? findBottomPartIssues({ doc: shield, assembly: { layers: [baseLayer, shieldLayer], bodies }, known: collisions }) : [])
   );
 
+  // Pins do not count against pins, pads or the plastic around them: the design rule check reports those
+  const pinsInto = (a: PartSolids, b: PartSolids): BodyOverlap | null => largestOverlap(a.pins, b.bodies);
   shieldBodies.forEach((a, i) => {
+    const ofA = solids.get(a.id)!;
     for (const b of shieldBodies.slice(i + 1)) {
-      const [ofA, ofB] = [headers.get(a.id)!, headers.get(b.id)!];
-      const overlap = bodyOverlap(a, b) ?? largestOverlap([...boxesOf(a), ...ofA], ofB) ?? largestOverlap(ofA, boxesOf(b));
-      if (!overlap) continue;
-      collisions.push({ severity: 'error', bodyAId: a.id, bodyBId: b.id, message: `${a.label} overlaps 3D envelope of ${b.label}`, ...overlap });
+      const ofB = solids.get(b.id)!;
+      const report = (message: string, overlap: BodyOverlap): unknown => collisions.push({ severity: 'error', bodyAId: a.id, bodyBId: b.id, message, ...overlap });
+      const overlap = largestOverlap(ofA.withPlastic, ofB.withPlastic);
+      if (overlap) {
+        report(`${a.label} overlaps 3D envelope of ${b.label}`, overlap);
+        continue;
+      }
+      const [aInB, bInA] = [pinsInto(ofA, ofB), pinsInto(ofB, ofA)];
+      if (aInB) report(`Pins of ${a.label} go into ${b.label}`, aInB);
+      else if (bInA) report(`Pins of ${b.label} go into ${a.label}`, bInA);
     }
   });
 

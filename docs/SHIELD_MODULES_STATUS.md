@@ -48,7 +48,7 @@ A project that has another mode gets the default one at the next sync. The inspe
 | `bmi160` | GY-BMI160 (6-Axis IMU) | I²C | `13.2 × 18.0` | `12` (7R + 5L, 10.16 mm row pitch) | 2× M2 | `10.0` | BMI160 LGA-14 IC, 662K LDO, SMD caps | `done` |
 | `bmp280` | BMP280 (Barometer) | I²C | `11.5 × 15.2` | `6` (right edge, 2.54 mm) | 2× M2.5 | `10.0` | Silver metal sensor can, 662K LDO, SMD caps | `done` |
 | `aht10` | AHT10 (Temp & Humidity) | I²C | `10.5 × 15.2` | `4` (bottom edge, 2.54 mm) | 1× M3 | `10.0` | White AHT10 sensor housing, 662K LDO, SMD caps | `done` |
-| `oled-ssd1306` | OLED SSD1306 128×64 | I²C | `27.3 × 27.8` | `4` (top edge, 2.54 mm) | 4× M2 | `5.4` | 4-sided raised OLED bezel (SVG artwork visible), copper FPC ribbon | `done` |
+| `oled-ssd1306` | OLED SSD1306 128×64 | I²C | `27.3 × 27.8` | `4` (top edge, 2.54 mm) | 4× M2 | `5.4` | 4-sided raised OLED bezel (SVG artwork visible, glass only for section and collisions), copper FPC ribbon | `done` |
 | `ina219` | INA219 Power Monitor | I²C | `25.4 × 22.3` | `6` (bottom edge, 2.54 mm) | 4× M2.5 | `6.4` | Green 2P 5.08 mm screw terminal + screws, R100 shunt, SOIC-8 IC | `done` |
 | `gy302` | GY-302 (BH1750 Lux) | I²C | `18.5 × 13.9` | `5` (left short edge, 2.54 mm) | 2× M3 | `8.0` | BH1750 WSOF6 between the holes, 662K LDO, pull-ups, SMD caps | `done` |
 | `vl53l1x` | VL53L1X (TOF0400C) | I²C | `20.5 × 13.0` | `6` (bottom edge, from the sensor side `SHUT INT SCL SDA GND VIN`, 2.54 mm) | 2× M2 | `8.0` | VL53L1X package + emitter/receiver windows, LDO, pull-ups, SMD caps | `done` |

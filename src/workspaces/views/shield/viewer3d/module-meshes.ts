@@ -271,7 +271,7 @@ function buildUprightModule3D(
   pcbMesh.position.set(0, layout.pcbBottomMm + phys.heightMm / 2, layout.backFaceYMm);
   group.add(pcbMesh);
 
-  for (const prim of phys.topBodies3d || []) {
+  for (const prim of (phys.topBodies3d || []).filter((b) => !b.notIn3dView)) {
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(prim.colorHex || '#1e293b'), roughness: 0.42, metalness: 0.18 });
     group.add(buildPrimitiveMesh(uprightBodyToFootprintFrame(prim, phys, layout), mat));
   }
@@ -332,6 +332,7 @@ export function buildSyncedModule3D(
 
   // 2. + 3. The PCB and what stands on it are the bodies of the footprint, so they are where the section and the coach have them
   fp.body3d.forEach((prim, i) => {
+    if (prim.notIn3dView) return;
     if (i > 0 || !phys || prim.shape !== 'box') {
       const color = new THREE.Color(prim.colorHex || '#1e293b');
       group.add(buildPrimitiveMesh(prim, new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.18 })));

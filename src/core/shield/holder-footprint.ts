@@ -271,6 +271,8 @@ export function synthesizeBatteryHolderFootprint(id: string): FootprintDef | nul
     electrical: { modelKind: 'source', polarized: true, defaultValueLabel: pack },
     // Leads come from the side; pins stand below the holder and are out of reach from above
     ...(g.leads ? { openLeads: true as const } : {}),
-    body3d: buildHolderBody3d(g)
+    body3d: buildHolderBody3d(g),
+    // The walls of the tray are not drawn, and the cells have to come out
+    fillsEnvelope: true
   };
 }

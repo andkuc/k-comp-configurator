@@ -155,6 +155,8 @@ export function synthesizeParametricConnectorFootprint(id: string): FootprintDef
       ],
       electrical: { modelKind: 'connector', defaultValueLabel: `${isSocket ? 'Socket' : 'Header'} 1×${count}` },
       body3d,
+      // A plug goes onto lying pins, so there is no room for another part below or above them
+      ...(isHoriz && !isSocket ? { fillsEnvelope: true as const } : {}),
       ...(enclosureFeatures.length ? { enclosureFeatures } : {})
     };
   }

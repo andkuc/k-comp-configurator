@@ -17,25 +17,46 @@ function blockedBelow(lowestUm: number, scene: ShieldSectionScene): ShieldOutlin
     .map((b) => ({ minX: b.minX - JOINT_AIR_UM, minY: b.minY - JOINT_AIR_UM, maxX: b.maxX + JOINT_AIR_UM, maxY: b.maxY + JOINT_AIR_UM }));
 }
 
+const contains = (a: ShieldOutlineRectUm, b: ShieldOutlineRectUm): boolean => a.minX <= b.minX && a.minY <= b.minY && a.maxX >= b.maxX && a.maxY >= b.maxY;
+const quarterTurn = ({ minX, minY, maxX, maxY }: ShieldOutlineRectUm): ShieldOutlineRectUm => ({ minX: -maxY, minY: minX, maxX: -minY, maxY: maxX });
+/** The ways, as a rectangle of dx and dy, that would put the box onto the place. */
+const waysOnto = (box: ShieldOutlineRectUm, place: ShieldOutlineRectUm): ShieldOutlineRectUm => ({
+  minX: place.minX - box.maxX,
+  minY: place.minY - box.maxY,
+  maxX: place.maxX - box.minX,
+  maxY: place.maxY - box.minY
+});
+
 /**
- * True when there is a place for the part somewhere on the bottom side, as it is or turned by a quarter. The part counts as
- * one box and the Shield as its bounds without the cutouts; the other parts of the Shield are left out. A free place can
- * always be pushed to the left and up until it touches something, so only such places are tried.
+ * True when there is a place for the part somewhere on the bottom side, as it is or turned by a quarter. Every solid of it
+ * counts as a box at its own height, and the Shield as its bounds without the cutouts; the other parts of the Shield are left
+ * out. A free place can always be pushed to the left and up until something is in the way, so only such places are tried.
  */
 export function fitsOnBottom(own: ReadonlyArray<ShieldSolid>, scene: ShieldSectionScene, cutouts: ReadonlyArray<ShieldOutlineRectUm>): boolean {
   const room = scene.shieldBoundsUm;
-  const blocked = [...blockedBelow(Math.min(...own.map((o) => o.z0Um)), scene), ...cutouts].filter((b) => plansOverlap(b, room));
-  // Too deep for the board below, and so for every place
-  if (blocked.some((b) => b.minX <= room.minX && b.minY <= room.minY && b.maxX >= room.maxX && b.maxY >= room.maxY)) return false;
-  const lefts = [...new Set([room.minX, ...blocked.map((b) => b.maxX)])];
-  const tops = [...new Set([room.minY, ...blocked.map((b) => b.maxY)])];
-  const { minX, minY, maxX, maxY } = unionBoundsUm(own);
-  const isFree = (x: number, y: number, width: number, depth: number): boolean => {
-    const place = { minX: x, minY: y, maxX: x + width, maxY: y + depth };
-    return place.maxX <= room.maxX && place.maxY <= room.maxY && !blocked.some((b) => plansOverlap(place, b));
+  const outer = unionBoundsUm(own);
+  // What lies above a deeper and larger solid of the same part is never in the way first
+  const deepest: Array<{ box: ShieldOutlineRectUm; blocked: ReadonlyArray<ShieldOutlineRectUm> }> = [{ box: outer, blocked: cutouts }];
+  for (const o of [...own].sort((a, b) => a.z0Um - b.z0Um)) {
+    const box = solidBoundsUm(o);
+    if (!deepest.slice(1).some((d) => contains(d.box, box))) deepest.push({ box, blocked: blockedBelow(o.z0Um, scene).filter((b) => plansOverlap(b, room)) });
+  }
+
+  const fits = (turn: (b: ShieldOutlineRectUm) => ShieldOutlineRectUm): boolean => {
+    const around = turn(outer);
+    const [firstX, lastX, firstY, lastY] = [room.minX - around.minX, room.maxX - around.maxX, room.minY - around.minY, room.maxY - around.maxY];
+    const taken = deepest.flatMap(({ box, blocked }) => blocked.map((b) => waysOnto(turn(box), b))).sort((a, b) => a.minY - b.minY);
+    // Too deep for the board below, and so for every place
+    if (taken.some((t) => t.minX < firstX && t.maxX > lastX && t.minY < firstY && t.maxY > lastY)) return false;
+    const columns = [...new Set([firstX, ...taken.map((t) => t.maxX)])].filter((dx) => dx >= firstX && dx <= lastX);
+    return columns.some((dx) => {
+      // From the top down, past everything that is in the way in this column
+      let dy = firstY;
+      for (const t of taken) if (t.minX < dx && dx < t.maxX && t.minY < dy) dy = Math.max(dy, t.maxY);
+      return dy <= lastY;
+    });
   };
-  const sizes = [[maxX - minX, maxY - minY], [maxY - minY, maxX - minX]];
-  return sizes.some(([width, depth]) => lefts.some((x) => tops.some((y) => isFree(x, y, width, depth))));
+  return fits((b) => b) || fits(quarterTurn);
 }
 
 function adviceFor(part: PlacedShieldPart, fitsHere: boolean): string {
