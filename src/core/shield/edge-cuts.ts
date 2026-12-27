@@ -40,7 +40,7 @@ function straightContours(outline: ShieldBoardOutline): EffectiveShieldOutline['
   return { outer: polygonToContour(outline.polygon), cutouts: outline.cutouts.map((c) => polygonToContour(c.polygon)) };
 }
 
-function polygonAreaAbsUm2(poly: ReadonlyArray<PointUm>): number {
+export function polygonAreaAbsUm2(poly: ReadonlyArray<PointUm>): number {
   if (poly.length < 3) return 0;
   let sum = 0;
   for (let i = 0; i < poly.length; i++) {

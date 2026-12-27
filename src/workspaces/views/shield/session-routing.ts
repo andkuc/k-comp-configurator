@@ -391,6 +391,9 @@ export function applyCoachQuickFixAction(host: RouteSessionHost, fix: ShieldCoac
         )
       );
     }
+  } else if (fix.kind === 'raise-zone') {
+    const prev = host.doc.zones.find((z) => z.id === fix.zoneId);
+    if (prev) host.execute(cmdUpsertCopperZone(prev, { ...prev, priority: fix.priority }, fix.label));
   } else if (fix.kind === 'route-airwire') {
     connectAirwire(host, fix.airwireId, fix.label);
   } else if (fix.kind === 'equip-standoffs') {

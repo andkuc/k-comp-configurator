@@ -226,12 +226,9 @@ export function buildShieldManufacturingFiles(
   const projectName = (opts.projectName || `${board.shortName} Shield`).trim();
   const slug = sanitizeFabSlug(projectName);
   const frame = createFabFrame(doc);
-  const islands = opts.cachedIslands ?? computeShieldCopperPours(doc, board).islands;
-  const preflight =
-    opts.cachedPreflight ??
-    runShieldPreflightCheck(doc, board, {
-      pours: { islands, removedDeadIslands: 0, totalAreaMm2: 0 }
-    });
+  const pours = opts.cachedIslands && opts.cachedPreflight ? null : computeShieldCopperPours(doc, board);
+  const islands = opts.cachedIslands ?? pours?.islands ?? [];
+  const preflight = opts.cachedPreflight ?? runShieldPreflightCheck(doc, board, { pours });
 
   const gerbers = generateShieldGerbers(doc, board, islands);
   const drills = generateShieldExcellon(doc);

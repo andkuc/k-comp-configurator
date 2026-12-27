@@ -10,11 +10,8 @@ import {
   area,
   booleanOpWithPolyTree,
   difference,
-  ellipse,
   inflatePaths,
   intersect,
-  pointInPolygon,
-  PointInPolygonResult,
   union,
   type Path64,
   type Paths64,
@@ -30,10 +27,20 @@ import type {
 } from '../../types';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { flattenGraphicItem } from './graphics-geom';
+import { orderZonesForFill } from './pour-order';
+import {
+  fromPath64,
+  makeCirclePath64,
+  makePadShapePath64,
+  makeThermalSpokesPaths64,
+  pointInsidePoly64,
+  toPath64
+} from './pour-paths';
 import {
   getCopperKeepOutRectsUm,
   keepOutAppliesToLayer,
   resolveAllPads,
+  type KeepOutRectUm,
   type ResolvedPad
 } from './routing/geom';
 
@@ -47,74 +54,17 @@ export interface ComputedPourIsland {
   readonly areaMm2: number;
 }
 
+/** A zone that has no copper at all, because zones of other nets that come before it take its room (#199). */
+export interface DisplacedZone {
+  readonly zoneId: string;
+  readonly byZoneIds: ReadonlyArray<string>;
+}
+
 export interface ComputedCopperPourReport {
   readonly islands: ReadonlyArray<ComputedPourIsland>;
+  readonly displaced: ReadonlyArray<DisplacedZone>;
   readonly removedDeadIslands: number;
   readonly totalAreaMm2: number;
-}
-
-function toPath64(pts: ReadonlyArray<PointUm>): Path64 {
-  return pts.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) }));
-}
-
-function fromPath64(path: Path64): PointUm[] {
-  return path.map((p) => ({ xUm: Math.round(p.x), yUm: Math.round(p.y) }));
-}
-
-function makeCirclePath64(cx: IntUm, cy: IntUm, radiusUm: IntUm, steps = 16): Path64 {
-  const r = Math.max(50, Math.round(radiusUm));
-  return ellipse({ x: Math.round(cx), y: Math.round(cy) }, r, r, steps);
-}
-
-function makeRotatedRectPath64(
-  cx: IntUm,
-  cy: IntUm,
-  widthUm: IntUm,
-  heightUm: IntUm,
-  rotDeg = 0
-): Path64 {
-  const hw = widthUm / 2;
-  const hh = heightUm / 2;
-  const rad = (rotDeg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const corners: ReadonlyArray<readonly [number, number]> = [
-    [-hw, -hh],
-    [hw, -hh],
-    [hw, hh],
-    [-hw, hh]
-  ];
-  return corners.map(([lx, ly]) => ({
-    x: Math.round(cx + lx * cos - ly * sin),
-    y: Math.round(cy + lx * sin + ly * cos)
-  }));
-}
-
-function makePadShapePath64(pad: ResolvedPad): Path64 {
-  if (pad.shape === 'circle' || pad.shape === 'oval') {
-    return makeCirclePath64(pad.xUm, pad.yUm, Math.round(Math.max(pad.widthUm, pad.heightUm) / 2), 16);
-  }
-  return makeRotatedRectPath64(pad.xUm, pad.yUm, pad.widthUm, pad.heightUm, pad.rotationDeg);
-}
-
-function makeThermalSpokesPaths64(pad: ResolvedPad, spokeWidthUm: IntUm, gapUm: IntUm): Paths64 {
-  const spanX = pad.widthUm + 2 * (gapUm + 450);
-  const spanY = pad.heightUm + 2 * (gapUm + 450);
-  const w = Math.max(150, Math.round(spokeWidthUm));
-  const rot = pad.shape === 'rect' || pad.shape === 'roundrect' ? pad.rotationDeg : 0;
-  return [
-    makeRotatedRectPath64(pad.xUm, pad.yUm, spanX, w, rot),
-    makeRotatedRectPath64(pad.xUm, pad.yUm, w, spanY, rot)
-  ];
-}
-
-function pointInsidePoly64(x: number, y: number, outer: Path64, holes: ReadonlyArray<Path64>): boolean {
-  const pt = { x: Math.round(x), y: Math.round(y) };
-  if (pointInPolygon(pt, outer) === PointInPolygonResult.IsOutside) return false;
-  for (const h of holes) {
-    if (pointInPolygon(pt, h) === PointInPolygonResult.IsInside) return false;
-  }
-  return true;
 }
 
 function extractIslandsFromTree(
@@ -213,16 +163,210 @@ function joinWithBoardPours(doc: ShieldDocument, islands: ReadonlyArray<Computed
   return out;
 }
 
+/** What is the same for every zone of a board. */
+interface FillInput {
+  readonly doc: ShieldDocument;
+  readonly allPads: ReadonlyArray<ResolvedPad>;
+  readonly keepOuts: ReadonlyArray<KeepOutRectUm>;
+  readonly edgeClr: IntUm;
+  readonly boardInset: Paths64;
+  readonly cutoutObstacles: Paths64;
+}
+
+interface ZoneFill {
+  readonly islands: ReadonlyArray<RawIsland>;
+  readonly removedDead: number;
+}
+
+const NO_COPPER: ZoneFill = { islands: [], removedDead: 0 };
+
+/** Dead-copper test: does a pad, a via or a trace of the net reach this island? */
+function isAnchored(
+  isl: RawIsland,
+  zone: ShieldCopperZone,
+  pads: ReadonlyArray<ResolvedPad>,
+  vias: ShieldDocument['vias'],
+  traces: ShieldDocument['traces']
+): boolean {
+  const has = (xUm: IntUm, yUm: IntUm): boolean => pointInsidePoly64(xUm, yUm, isl.outer, isl.holes);
+  return (
+    pads.some((p) => {
+      if (has(p.xUm, p.yUm)) return true;
+      // Spokes around the thermal relief ring
+      const r = Math.round(Math.max(p.widthUm, p.heightUm) / 2 + zone.thermalGapUm + 200);
+      return has(p.xUm + r, p.yUm) || has(p.xUm - r, p.yUm) || has(p.xUm, p.yUm + r) || has(p.xUm, p.yUm - r);
+    }) ||
+    vias.some((v) => has(v.xUm, v.yUm)) ||
+    traces.some((tr) => has(tr.x1Um, tr.y1Um) || has(tr.x2Um, tr.y2Um))
+  );
+}
+
+/** Copper of one zone. `foreignPours` is the room of the zones of other nets that come before it, clearance included. */
+function fillZone(input: FillInput, zone: ShieldCopperZone, foreignPours: Paths64): ZoneFill {
+  const { doc, allPads, keepOuts, edgeClr, boardInset, cutoutObstacles } = input;
+  const polygon = getZonePolygonUm(doc, zone);
+  if (polygon.length < 3) return NO_COPPER;
+  const zoneClr = Math.max(doc.rules.minClearanceUm, zone.clearanceUm);
+
+  // 1. Intersect zone polygon with inset board outline, without the room of the zones that come before it
+  const onBoard = intersect(boardInset, [toPath64(polygon)], FillRule.NonZero);
+  const baseRegion = foreignPours.length > 0 ? difference(onBoard, union(foreignPours, FillRule.NonZero), FillRule.NonZero) : onBoard;
+  if (baseRegion.length === 0) return NO_COPPER;
+
+  // 2. Collect cutouts, copper keep-outs & foreign copper obstacles on this layer
+  const obstacles: Paths64 = [...cutoutObstacles];
+
+  for (const ko of keepOuts) {
+    if (!keepOutAppliesToLayer(ko, zone.layer)) continue;
+    obstacles.push([
+      { x: ko.minX - zoneClr, y: ko.minY - zoneClr },
+      { x: ko.maxX + zoneClr, y: ko.minY - zoneClr },
+      { x: ko.maxX + zoneClr, y: ko.maxY + zoneClr },
+      { x: ko.minX - zoneClr, y: ko.maxY + zoneClr }
+    ]);
+  }
+
+  const sameNetPads: ResolvedPad[] = [];
+  for (const pad of allPads) {
+    if (!pad.layers.includes(zone.layer)) continue;
+    if (pad.kind !== 'npth' && pad.netId === zone.netId) {
+      sameNetPads.push(pad);
+      continue;
+    }
+    const padPoly = makePadShapePath64(pad);
+    const clr = pad.kind === 'npth' ? edgeClr : zoneClr;
+    const inflated = inflatePaths([padPoly], clr, JoinType.Round, EndType.Polygon, 2, 120);
+    for (const p of inflated) obstacles.push(p);
+  }
+
+  for (const tr of doc.traces) {
+    if (tr.layer !== zone.layer || tr.netId === zone.netId) continue;
+    const line: Path64 = [
+      { x: Math.round(tr.x1Um), y: Math.round(tr.y1Um) },
+      { x: Math.round(tr.x2Um), y: Math.round(tr.y2Um) }
+    ];
+    const inflated = inflatePaths([line], Math.round(tr.widthUm / 2 + zoneClr), JoinType.Round, EndType.Round, 2, 120);
+    for (const p of inflated) obstacles.push(p);
+  }
+
+  for (const v of doc.vias) {
+    if (v.netId === zone.netId) continue;
+    obstacles.push(makeCirclePath64(v.xUm, v.yUm, Math.round(v.diameterUm / 2 + zoneClr), 16));
+  }
+
+  // Subtract foreign free copper graphics on this layer
+  for (const g of doc.graphics) {
+    if (g.layer !== zone.layer) continue;
+    if (g.netId && g.netId === zone.netId) continue;
+    const flat = flattenGraphicItem(g);
+    for (const seg of flat.segments) {
+      const line: Path64 = [
+        { x: seg.x1Um, y: seg.y1Um },
+        { x: seg.x2Um, y: seg.y2Um }
+      ];
+      for (const p of inflatePaths([line], Math.round(seg.widthUm / 2 + zoneClr), JoinType.Round, EndType.Round, 2, 120)) {
+        obstacles.push(p);
+      }
+    }
+    for (const poly of flat.filledPolygons) {
+      if (poly.length < 3) continue;
+      for (const p of inflatePaths([toPath64(poly)], zoneClr, JoinType.Round, EndType.Polygon, 2, 120)) {
+        obstacles.push(p);
+      }
+    }
+  }
+
+  const mergedObstacles = obstacles.length > 0 ? union(obstacles, FillRule.NonZero) : [];
+  const availablePour =
+    mergedObstacles.length > 0 ? difference(baseRegion, mergedObstacles, FillRule.NonZero) : baseRegion;
+  if (availablePour.length === 0) return NO_COPPER;
+
+  // 3. Apply thermal reliefs: (availablePour \ thermalGaps) U (spokes ∩ availablePour)
+  let pouredPaths: Paths64 = availablePour;
+  if (zone.thermalRelief && sameNetPads.length > 0) {
+    const gapShapes: Paths64 = [];
+    const spokeShapes: Paths64 = [];
+    const gapUm = Math.max(150, zone.thermalGapUm);
+    const spokeUm = Math.max(150, zone.thermalSpokeWidthUm);
+
+    for (const pad of sameNetPads) {
+      const padPoly = makePadShapePath64(pad);
+      const gap = inflatePaths([padPoly], gapUm, JoinType.Round, EndType.Polygon, 2, 120);
+      for (const g of gap) gapShapes.push(g);
+      for (const s of makeThermalSpokesPaths64(pad, spokeUm, gapUm)) spokeShapes.push(s);
+    }
+
+    const mergedGaps = union(gapShapes, FillRule.NonZero);
+    const withoutPads = difference(availablePour, mergedGaps, FillRule.NonZero);
+    const clippedSpokes = intersect(union(spokeShapes, FillRule.NonZero), availablePour, FillRule.NonZero);
+    pouredPaths = union([...withoutPads, ...clippedSpokes], FillRule.NonZero);
+  }
+
+  // 4. Decompose into PolyTree64 (outer contour + nested holes) & apply dead-copper filter
+  const rawIslands = toRawIslands(pouredPaths);
+  const kept: RawIsland[] = [];
+  let removedDead = 0;
+
+  const sameNetVias = doc.vias.filter((v) => v.netId === zone.netId);
+  const sameNetTraces = doc.traces.filter((t) => t.netId === zone.netId && t.layer === zone.layer);
+
+  for (const isl of rawIslands) {
+    const netAreaUm2 = ringAreaUm2(isl);
+    if (netAreaUm2 < 250_000) continue; // Drop sub-0.25 mm² manufacturing slivers
+
+    if (zone.removeDeadCopper && !isAnchored(isl, zone, sameNetPads, sameNetVias, sameNetTraces)) {
+      removedDead++;
+      continue;
+    }
+    kept.push(isl);
+  }
+  return { islands: kept, removedDead };
+}
+
+interface FilledZone {
+  readonly zone: ShieldCopperZone;
+  readonly copper: Paths64;
+}
+
+/** A round corner made of straight pieces cuts inwards by up to this much. */
+const ARC_ERROR_UM = 5;
+
+/** The room that each earlier zone of another net on this layer takes: its copper and the larger clearance of the two, also at corners. */
+function roomOfForeignPours(doc: ShieldDocument, zone: ShieldCopperZone, filled: ReadonlyArray<FilledZone>): Array<{ zoneId: string; room: Paths64 }> {
+  return filled
+    .filter((f) => f.zone.layer === zone.layer && f.zone.netId !== zone.netId && f.copper.length > 0)
+    .map((f) => {
+      const gapUm = Math.max(doc.rules.minClearanceUm, zone.clearanceUm, f.zone.clearanceUm);
+      return { zoneId: f.zone.id, room: inflatePaths(f.copper, gapUm + ARC_ERROR_UM, JoinType.Round, EndType.Polygon, 2, ARC_ERROR_UM) };
+    });
+}
+
+/** Where a zone of another net leaves only the room of a pad free, the copper below that pad is no zone any more. */
+function liesUnderOwnPads(isl: RawIsland, input: FillInput, zone: ShieldCopperZone): boolean {
+  const pads = input.allPads.filter((p) => p.kind !== 'npth' && p.netId === zone.netId && p.layers.includes(zone.layer)).map(makePadShapePath64);
+  if (pads.length === 0) return false;
+  const covered = inflatePaths(pads, ARC_ERROR_UM, JoinType.Miter, EndType.Polygon);
+  return difference([isl.outer, ...isl.holes], union(covered, FillRule.NonZero), FillRule.NonZero).length === 0;
+}
+
+/** The zones that leave this one without copper; empty when it would have none without them either. */
+function findDisplacingZones(input: FillInput, zone: ShieldCopperZone, foreign: ReadonlyArray<{ zoneId: string; room: Paths64 }>): string[] {
+  if (foreign.length === 0) return [];
+  const alone = fillZone(input, zone, []).islands.flatMap((isl) => [isl.outer, ...isl.holes]);
+  return alone.length === 0 ? [] : foreign.filter((f) => intersect(alone, f.room, FillRule.NonZero).length > 0).map((f) => f.zoneId);
+}
+
 /**
  * Deterministically computes all copper pour polygons (with clearances, cutouts, copper keep-outs,
- * thermal relief spokes and optional dead-copper removal) using Clipper2 integer arithmetic.
+ * thermal relief spokes and optional dead-copper removal) using Clipper2 integer arithmetic. Zones of different nets
+ * never share copper: each one leaves room for those that come before it (`orderZonesForFill`, #199).
  */
 export function computeShieldCopperPours(
   doc: ShieldDocument,
   board: BoardProfile
 ): ComputedCopperPourReport {
   if (doc.zones.length === 0) {
-    return { islands: [], removedDeadIslands: 0, totalAreaMm2: 0 };
+    return { islands: [], displaced: [], removedDeadIslands: 0, totalAreaMm2: 0 };
   }
 
   const allPads = resolveAllPads(doc);
@@ -232,7 +376,7 @@ export function computeShieldCopperPours(
 
   const boardInset = inflatePaths([toPath64(effectiveOutline.polygon)], -edgeClr, JoinType.Miter, EndType.Polygon);
   if (boardInset.length === 0) {
-    return { islands: [], removedDeadIslands: 0, totalAreaMm2: 0 };
+    return { islands: [], displaced: [], removedDeadIslands: 0, totalAreaMm2: 0 };
   }
 
   const cutoutObstacles: Paths64 = [];
@@ -242,165 +386,25 @@ export function computeShieldCopperPours(
     for (const p of expanded) cutoutObstacles.push(p);
   }
 
-  const sortedZones = [...doc.zones].sort((a, b) => a.priority - b.priority);
+  const input: FillInput = { doc, allPads, keepOuts, edgeClr, boardInset, cutoutObstacles };
+  const filled: FilledZone[] = [];
+  const displaced: DisplacedZone[] = [];
   const islands: ComputedPourIsland[] = [];
   let removedDeadIslands = 0;
   let seq = 0;
 
-  for (const zone of sortedZones) {
-    const polygon = getZonePolygonUm(doc, zone);
-    if (polygon.length < 3 || zone.poured === false) continue;
-    const zoneClr = Math.max(doc.rules.minClearanceUm, zone.clearanceUm);
-
-    // 1. Intersect zone polygon with inset board outline
-    let baseRegion = intersect(boardInset, [toPath64(polygon)], FillRule.NonZero);
-    if (baseRegion.length === 0) continue;
-
-    // 2. Collect cutouts, copper keep-outs & foreign copper obstacles on this layer
-    const obstacles: Paths64 = [...cutoutObstacles];
-
-    for (const ko of keepOuts) {
-      if (!keepOutAppliesToLayer(ko, zone.layer)) continue;
-      obstacles.push([
-        { x: ko.minX - zoneClr, y: ko.minY - zoneClr },
-        { x: ko.maxX + zoneClr, y: ko.minY - zoneClr },
-        { x: ko.maxX + zoneClr, y: ko.maxY + zoneClr },
-        { x: ko.minX - zoneClr, y: ko.maxY + zoneClr }
-      ]);
+  for (const zone of orderZonesForFill(doc.zones)) {
+    if (zone.poured === false) continue;
+    const foreign = roomOfForeignPours(doc, zone, filled);
+    const fill = fillZone(input, zone, foreign.flatMap((f) => f.room));
+    const kept = foreign.length > 0 ? fill.islands.filter((isl) => !liesUnderOwnPads(isl, input, zone)) : fill.islands;
+    filled.push({ zone, copper: kept.flatMap((isl) => [isl.outer, ...isl.holes]) });
+    removedDeadIslands += fill.removedDead;
+    if (kept.length === 0) {
+      const byZoneIds = findDisplacingZones(input, zone, foreign);
+      if (byZoneIds.length > 0) displaced.push({ zoneId: zone.id, byZoneIds });
     }
-
-    const sameNetPads: ResolvedPad[] = [];
-    for (const pad of allPads) {
-      if (!pad.layers.includes(zone.layer)) continue;
-      if (pad.kind !== 'npth' && pad.netId === zone.netId) {
-        sameNetPads.push(pad);
-        continue;
-      }
-      const padPoly = makePadShapePath64(pad);
-      const clr = pad.kind === 'npth' ? edgeClr : zoneClr;
-      const inflated = inflatePaths([padPoly], clr, JoinType.Round, EndType.Polygon, 2, 120);
-      for (const p of inflated) obstacles.push(p);
-    }
-
-    for (const tr of doc.traces) {
-      if (tr.layer !== zone.layer || tr.netId === zone.netId) continue;
-      const line: Path64 = [
-        { x: Math.round(tr.x1Um), y: Math.round(tr.y1Um) },
-        { x: Math.round(tr.x2Um), y: Math.round(tr.y2Um) }
-      ];
-      const inflated = inflatePaths([line], Math.round(tr.widthUm / 2 + zoneClr), JoinType.Round, EndType.Round, 2, 120);
-      for (const p of inflated) obstacles.push(p);
-    }
-
-    for (const v of doc.vias) {
-      if (v.netId === zone.netId) continue;
-      obstacles.push(makeCirclePath64(v.xUm, v.yUm, Math.round(v.diameterUm / 2 + zoneClr), 16));
-    }
-
-    // Subtract foreign free copper graphics on this layer
-    for (const g of doc.graphics) {
-      if (g.layer !== zone.layer) continue;
-      if (g.netId && g.netId === zone.netId) continue;
-      const flat = flattenGraphicItem(g);
-      for (const seg of flat.segments) {
-        const line: Path64 = [
-          { x: seg.x1Um, y: seg.y1Um },
-          { x: seg.x2Um, y: seg.y2Um }
-        ];
-        for (const p of inflatePaths([line], Math.round(seg.widthUm / 2 + zoneClr), JoinType.Round, EndType.Round, 2, 120)) {
-          obstacles.push(p);
-        }
-      }
-      for (const poly of flat.filledPolygons) {
-        if (poly.length < 3) continue;
-        for (const p of inflatePaths([toPath64(poly)], zoneClr, JoinType.Round, EndType.Polygon, 2, 120)) {
-          obstacles.push(p);
-        }
-      }
-    }
-
-    const mergedObstacles = obstacles.length > 0 ? union(obstacles, FillRule.NonZero) : [];
-    const availablePour =
-      mergedObstacles.length > 0 ? difference(baseRegion, mergedObstacles, FillRule.NonZero) : baseRegion;
-    if (availablePour.length === 0) continue;
-
-    // 3. Apply thermal reliefs: (availablePour \ thermalGaps) U (spokes ∩ availablePour)
-    let pouredPaths: Paths64 = availablePour;
-    if (zone.thermalRelief && sameNetPads.length > 0) {
-      const gapShapes: Paths64 = [];
-      const spokeShapes: Paths64 = [];
-      const gapUm = Math.max(150, zone.thermalGapUm);
-      const spokeUm = Math.max(150, zone.thermalSpokeWidthUm);
-
-      for (const pad of sameNetPads) {
-        const padPoly = makePadShapePath64(pad);
-        const gap = inflatePaths([padPoly], gapUm, JoinType.Round, EndType.Polygon, 2, 120);
-        for (const g of gap) gapShapes.push(g);
-        for (const s of makeThermalSpokesPaths64(pad, spokeUm, gapUm)) spokeShapes.push(s);
-      }
-
-      const mergedGaps = union(gapShapes, FillRule.NonZero);
-      const withoutPads = difference(availablePour, mergedGaps, FillRule.NonZero);
-      const clippedSpokes = intersect(union(spokeShapes, FillRule.NonZero), availablePour, FillRule.NonZero);
-      pouredPaths = union([...withoutPads, ...clippedSpokes], FillRule.NonZero);
-    }
-
-    if (pouredPaths.length === 0) continue;
-
-    // 4. Decompose into PolyTree64 (outer contour + nested holes) & apply dead-copper filter
-    const rawIslands = toRawIslands(pouredPaths);
-
-    const sameNetVias = doc.vias.filter((v) => v.netId === zone.netId);
-    const sameNetTraces = doc.traces.filter((t) => t.netId === zone.netId && t.layer === zone.layer);
-
-    for (const isl of rawIslands) {
-      const netAreaUm2 = ringAreaUm2(isl);
-      if (netAreaUm2 < 250_000) continue; // Drop sub-0.25 mm² manufacturing slivers
-
-      if (zone.removeDeadCopper) {
-        let anchored = false;
-        for (const p of sameNetPads) {
-          if (pointInsidePoly64(p.xUm, p.yUm, isl.outer, isl.holes)) {
-            anchored = true;
-            break;
-          }
-          // Check spoke anchors around thermal relief ring
-          const r = Math.round(Math.max(p.widthUm, p.heightUm) / 2 + zone.thermalGapUm + 200);
-          if (
-            pointInsidePoly64(p.xUm + r, p.yUm, isl.outer, isl.holes) ||
-            pointInsidePoly64(p.xUm - r, p.yUm, isl.outer, isl.holes) ||
-            pointInsidePoly64(p.xUm, p.yUm + r, isl.outer, isl.holes) ||
-            pointInsidePoly64(p.xUm, p.yUm - r, isl.outer, isl.holes)
-          ) {
-            anchored = true;
-            break;
-          }
-        }
-        if (!anchored) {
-          for (const v of sameNetVias) {
-            if (pointInsidePoly64(v.xUm, v.yUm, isl.outer, isl.holes)) {
-              anchored = true;
-              break;
-            }
-          }
-        }
-        if (!anchored) {
-          for (const tr of sameNetTraces) {
-            if (
-              pointInsidePoly64(tr.x1Um, tr.y1Um, isl.outer, isl.holes) ||
-              pointInsidePoly64(tr.x2Um, tr.y2Um, isl.outer, isl.holes)
-            ) {
-              anchored = true;
-              break;
-            }
-          }
-        }
-        if (!anchored) {
-          removedDeadIslands++;
-          continue;
-        }
-      }
-
+    for (const isl of kept) {
       islands.push({
         id: `isl_${zone.id}_${seq++}`,
         zoneId: zone.id,
@@ -408,7 +412,7 @@ export function computeShieldCopperPours(
         layer: zone.layer,
         outer: fromPath64(isl.outer),
         holes: isl.holes.map(fromPath64),
-        areaMm2: toMm2(netAreaUm2)
+        areaMm2: toMm2(ringAreaUm2(isl))
       });
     }
   }
@@ -416,6 +420,7 @@ export function computeShieldCopperPours(
   const joined = joinWithBoardPours(doc, islands);
   return {
     islands: joined,
+    displaced,
     removedDeadIslands,
     totalAreaMm2: Number(joined.reduce((sum, i) => sum + i.areaMm2, 0).toFixed(2))
   };

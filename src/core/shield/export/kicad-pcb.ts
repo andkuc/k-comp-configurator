@@ -9,6 +9,8 @@ import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
 import { getOutlineBoundsUm } from '../model';
 import { arcMidpointUm, type OutlineContour } from '../outline-fillet';
+import { rankZonesForKicad } from '../pour-order';
+import { fractureIslandUm } from './fracture';
 import { buildQrSilkscreenRectsUm } from './qr-silkscreen';
 
 function escSexp(raw: string): string {
@@ -247,7 +249,9 @@ export function generateShieldKicadPcb(
     );
   }
 
-  // 7. Copper Zones (+ optional computed filled polygons)
+  // 7. Copper Zones (+ computed fills). KiCad takes a fill without `filled_areas_thickness no` for a drawing with a pen of
+  // `min_thickness` and makes it wider (#200).
+  const zoneRanks = rankZonesForKicad(doc.zones);
   for (const z of doc.zones) {
     const nNum = netIndex.get(z.netId) ?? 0;
     const pts = getZonePolygonUm(doc, z).map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
@@ -257,14 +261,15 @@ export function generateShieldKicadPcb(
       `    (net ${nNum})`,
       `    (net_name "${escSexp(z.netId)}")`,
       `    (layer "${z.layer}")`,
-      `    (priority ${z.priority})`,
+      `    (priority ${zoneRanks.get(z.id)})`,
       `    (connect_pads ${z.thermalRelief ? '' : 'yes '}(clearance ${fmtMm(z.clearanceUm)}))`,
       `    (min_thickness ${fmtMm(doc.rules.minTraceWidthUm)})`,
+      `    (filled_areas_thickness no)`,
       `    (fill yes (thermal_gap ${fmtMm(z.thermalGapUm)}) (thermal_bridge_width ${fmtMm(z.thermalSpokeWidthUm)}))`,
       `    (polygon (pts ${pts}))`
     );
     for (const isl of zoneIslands) {
-      const fpts = isl.outer.map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
+      const fpts = fractureIslandUm(isl.outer, isl.holes).map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
       lines.push(`    (filled_polygon (layer "${z.layer}") (pts ${fpts}))`);
     }
     lines.push(`  )`);

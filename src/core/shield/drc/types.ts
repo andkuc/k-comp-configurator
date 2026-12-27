@@ -34,6 +34,13 @@ export type ShieldCoachQuickFix =
       readonly label: string;
     }
   | {
+      /** Puts a zone before those of other nets that leave it without copper. */
+      readonly kind: 'raise-zone';
+      readonly zoneId: string;
+      readonly priority: number;
+      readonly label: string;
+    }
+  | {
       /** Lets the A* assist close one airwire. */
       readonly kind: 'route-airwire';
       readonly airwireId: string;

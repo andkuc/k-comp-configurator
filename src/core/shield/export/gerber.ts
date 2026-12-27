@@ -12,7 +12,7 @@ import type {
 } from '../../../types';
 import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
-import { resolveEffectiveOutline } from '../edge-cuts';
+import { polygonAreaAbsUm2, resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
 import { transformLocalToWorldUm } from '../model';
@@ -249,9 +249,14 @@ function emitCopperLayer(
 ): string {
   const w = new GerberWriter();
 
-  // 1. Copper Pours FIRST (Dark outer islands + Clear inner holes/thermal gaps) so traces/pads stay 100% solid on top
-  for (const isl of islands) {
-    if (isl.layer !== layer) continue;
+  // 1. Copper Pours FIRST (Dark outer islands + Clear inner holes/thermal gaps) so traces/pads stay 100% solid on top.
+  // A clear hole wipes everything drawn before it, so an island in the hole of another one has to come later: the larger
+  // outline is always the one around it (#199).
+  const byOutline = islands
+    .filter((isl) => isl.layer === layer)
+    .map((isl) => ({ isl, areaUm2: polygonAreaAbsUm2(isl.outer) }))
+    .sort((a, b) => b.areaUm2 - a.areaUm2);
+  for (const { isl } of byOutline) {
     w.setPolarity('D');
     w.region(toFabPolygon(isl.outer, frame));
     if (isl.holes.length > 0) {

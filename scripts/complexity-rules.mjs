@@ -30,7 +30,6 @@ export const COMPLEXITY_BASELINE = {
   'src/core/routing/corridors.ts#assignCorridorTracks': 51,
   'src/core/selftest.ts#buildSelfTestSpec': 78,
   'src/core/shield/cli.ts#executeShieldCliCommand': 46,
-  'src/core/shield/copper-pour.ts#computeShieldCopperPours': 59,
   'src/core/shield/dc-solver.ts#solveShieldDcOperatingPoint': 140,
   'src/core/shield/drc/drc.ts#runShieldDrc': 61,
   'src/core/shield/drc/erc.ts#runShieldErc': 50,
