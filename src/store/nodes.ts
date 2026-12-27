@@ -17,6 +17,7 @@ function cloneNode(node: ProjectNode): ProjectNode {
     modules: node.modules.map((m) => ({
       ...m,
       pinMap: { ...m.pinMap },
+      ...(m.supplyNets ? { supplyNets: { ...m.supplyNets } } : {}),
       ...(m.attachments ? { attachments: { ...m.attachments } } : {}),
       position: m.position ? { ...m.position } : null
     })),

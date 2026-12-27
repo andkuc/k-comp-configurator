@@ -210,6 +210,11 @@ export interface ShieldNetDef {
   readonly boardPinIds: ReadonlyArray<string>;
   readonly maxCurrentMa?: number;
   readonly nominalVoltageV?: number;
+  /**
+   * Only for the plus wire of a second supply for servos and motors: `source` is the net the battery or the adapter
+   * itself is on, `lead` one behind a switch or a fuse. Worked out anew at every sync.
+   */
+  readonly ownSupply?: 'source' | 'lead';
   readonly traceWidthOverrideUm?: IntUm;
 }
 

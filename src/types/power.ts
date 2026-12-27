@@ -110,12 +110,78 @@ export interface HourRange {
   readonly to: number;
 }
 
-export type SupplyCheckId = 'SUP-01' | 'SUP-02' | 'SUP-03' | 'SUP-04' | 'SUP-05' | 'SUP-06' | 'SUP-08' | 'SUP-09';
+export type SupplyCheckId = 'SUP-01' | 'SUP-02' | 'SUP-03' | 'SUP-04' | 'SUP-05' | 'SUP-06' | 'SUP-07' | 'SUP-08' | 'SUP-09';
 
 /** `hint`: the supply works, but something is worth adding. It is shown in the card only, never as a warning. */
 export interface SupplyFinding {
   readonly id: SupplyCheckId;
   readonly severity: 'error' | 'warning' | 'hint';
+  /** The load it is about; without it the finding belongs to the board or to the source. */
+  readonly load?: SupplyConsumer;
+}
+
+/** What a pin of a module needs that may get a supply of its own, as the data sheet of the part names it. */
+export interface PinSupplySpec {
+  /** The ground pin of the same load. */
+  readonly groundPin: string;
+  /** Lowest voltage at which it works, and the one from which on it has its full power (without it: `minV`). */
+  readonly minV: number;
+  readonly fullV?: number;
+  /** Current per motor it still delivers between `minV` and `fullV`. */
+  readonly reducedMa?: number;
+  /** Highest voltage for continuous use, and the one it must never get. */
+  readonly maxV: number;
+  readonly peakV: number;
+  /** Current at work, a part of `currentMa` of the module. A driver has none of its own: its motors decide. */
+  readonly currentMa?: number;
+  /** Current while it is blocked or starts. */
+  readonly stallMa?: number;
+  /** Only for a driver: how many motors it can feed from this pin. */
+  readonly motorOutputs?: number;
+  /** Data sheet with the date of the document or of reading. */
+  readonly source: string;
+}
+
+/** A motor that hangs on a driver module and gets the voltage of its motor supply. */
+export interface MotorSpec {
+  readonly minV: number;
+  readonly maxV: number;
+  /** Current without load, and while the motor is blocked, both at `maxV`. */
+  readonly idleMa: number;
+  readonly stallMa: number;
+  readonly source: string;
+}
+
+export interface MotorGroup extends MotorSpec {
+  readonly compId: string;
+  readonly count: number;
+}
+
+/** A module pin that hangs on a net of the circuit instead of a board pin. */
+export interface SupplyLoad {
+  readonly instanceId: string;
+  readonly compId: string;
+  readonly pinId: string;
+  readonly netId: string;
+  /** The nets of its ground pins; inside the module they are one point. */
+  readonly groundNets: ReadonlyArray<string>;
+  readonly needs: PinSupplySpec;
+  readonly currentMa: number;
+  readonly stallMa: number;
+  readonly motors: MotorGroup | null;
+}
+
+/** `weak`: does not work. `reduced`: works, but not with full power. `strong`: the part gets damaged. */
+export type SupplyFit = 'ok' | 'weak' | 'reduced' | 'strong';
+
+/** A load with the voltage that arrives at its pin. */
+export interface SupplyConsumer extends SupplyLoad {
+  readonly nominalV: number;
+  /** With a fresh battery and without load: the highest voltage the pin can get. */
+  readonly freshV: number;
+  readonly fit: SupplyFit;
+  /** True when the motors behind the driver get more than they are made for. */
+  readonly motorsTooFast: boolean;
 }
 
 /** What a battery should have in its lead. */
@@ -124,7 +190,10 @@ export type LeadProtection = 'fuse' | 'switch';
 /** Everything the app says about one supply. Card, warnings and lab sheet read it and calculate nothing themselves. */
 export interface SupplyReport {
   readonly source: SupplySource;
-  readonly input: BoardPowerInput;
+  /** The input of the board it feeds. Without it the source feeds only modules: a second supply. */
+  readonly input?: BoardPowerInput;
+  /** Servos and motors that get their current straight from this source. */
+  readonly consumers: ReadonlyArray<SupplyConsumer>;
   readonly stations: ReadonlyArray<SupplyStation>;
   readonly nominalV: number;
   /** Lowest voltage of the source at which the rail still has its full voltage. */
@@ -141,9 +210,9 @@ export interface SupplyReport {
   readonly loadMeasured: boolean;
   /** Share of the capacity after which the rail loses its full voltage (0 to 1). */
   readonly cleanShare: number;
-  /** Only for batteries. */
+  /** Only for batteries, and only when something draws current. */
   readonly runtime: { readonly clean: HourRange; readonly total: HourRange } | null;
-  /** The smallest usual AA pack that has no problem here; only offered when this source is too weak. */
+  /** A usual AA pack that has no problem here; only offered when this source does not fit. */
   readonly betterPack: string | null;
   /** The regulator that gets hottest, with a fresh source. */
   readonly heat: { readonly ref: string; readonly watts: number; readonly riseK: number } | null;
@@ -189,7 +258,7 @@ export interface SupplyStatus {
   readonly state: SupplyLeadState;
   /** Reference designators of the parts in the lead. */
   readonly leadRefs: ReadonlyArray<string>;
-  /** Present when the source is connected to an input of the board. */
+  /** Present when the source feeds the board or at least one module. */
   readonly report?: SupplyReport;
   /** Present when a divider leads from this battery to an analog pin. */
   readonly monitor?: BatteryMonitor;

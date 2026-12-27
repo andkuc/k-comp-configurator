@@ -18,6 +18,7 @@ import type {
 } from '../../../core/routing';
 import type { BreadboardHoleAssignment } from '../../../core/breadboard';
 import type { CarrierHoleAssignment, CarrierSide } from '../../../core/carrier-breadboard';
+import type { ModuleLinkTarget } from './module-links';
 
 export const WIRE_DASH_PATTERNS = {
   swUart: '6,3.5',
@@ -51,7 +52,9 @@ export interface WireDragMeta {
 }
 
 export interface WireDropTarget {
+  /** Empty for a pin of a circuit part (`part`). */
   boardPinId: string;
+  part?: ModuleLinkTarget;
   label: string;
   shortLabel: string;
   snapLabel?: string;

@@ -1,9 +1,9 @@
 ---
 docQuality: reviewed
-sourceHash: ddaf6c8f
+sourceHash: 2743c1ba
 friendlyName: Winkel-Servomotor (0–180°)
 subtitle: Positions-Mikroservo (0°–180°)
-maxReason: Bis zu 3 Servos passen gut zu den PWM-Pins und dem 5V-USB-Stromlimit.
+maxReason: Bis zu 3 Servos, je ein PWM-Pin. Bewegen sich mehrere zugleich, brauchen sie eine eigene Batterie.
 howToConnect: Orange → beliebiger PWM-Pin (~D9, ~D3, ~D5, ~D6, ~D10 oder ~D11), Rot → 5V, Braun → GND. Bei Nutzung von ~D9 muss DIP S1-6 (Summer) AUS sein.
 summary: Der SG90 Mikro-Servo ist ein kleiner, leichter Motor für präzise Bewegungen. Anders als ein normaler Gleichstrommotor, der frei dreht, kann man einem Servo genau sagen, wohin er zeigen oder wie schnell er drehen soll. Sie werden von Roboterarmen bis zu Antriebsrädern eingesetzt.
 ideas:
@@ -19,7 +19,8 @@ flow:
   - Mechanische Drehung
 flowNote: Die Pulsdauer (544–2400 µs alle 20 ms) bestimmt Winkel oder Drehgeschwindigkeit.
 hardwarePitfalls:
-  - critical: Blockierte oder mehrere SG90 ziehen Spitzen von 500–700 mA und können die MCU am USB-Port neu starten; ab 2 Servos eigene 5V-Quelle mit gemeinsamem GND nutzen.
+  - critical: Ein blockierter SG90 zieht bis zu 600 mA und kann die MCU am USB-Port neu starten. Dann hilft eine eigene Batterie — 4 AA-Zellen (4,8–6 V) mit gemeinsamem GND. Ab Intermediate fügt sie ein Knopf in der Modulkarte hinzu.
+  - critical: Nimm für den SG90 nie mehr als 4 AA-Zellen (6 V), und verbinde ihr Plus nie mit 5V am Board.
   - warning: Das Überdrücken der 0°/180°-Anschläge beschädigt das Kunststoffgetriebe.
 ---
 

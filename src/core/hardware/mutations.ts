@@ -23,6 +23,7 @@ import {
   pickBestSharedPin,
   rebalanceOverflowPowerPins
 } from './pin-allocator';
+import { clearSupplyNet } from './supply-nets';
 import {
   applyI2cConfigPinForAddress,
   applyPlannedInstance,
@@ -66,6 +67,7 @@ export function setPowerRailMode(mode: 'smart' | 'rail', opts: PowerRailModeOpti
       for (const p of def.pins) {
         if (!isRequiredPin(p)) continue;
         if (p.role !== 'GND' && p.role !== 'POWER_5V' && p.role !== 'POWER_3V3' && p.role !== 'RESET') continue;
+        if (inst.supplyNets?.[p.id]) continue;
         if (nextMode === 'rail') {
           const primaryPin = getPrimarySharedPinForRole(p.role, p.defaultPin || null);
           if (primaryPin) {
@@ -210,6 +212,7 @@ export function activateOptionalPin(
   }
 
   appBus.emit('history:push');
+  clearSupplyNet(inst, compPinId);
   inst.pinMap[compPinId] = chosenPin;
   if (inst.attachments?.[compPinId]) delete inst.attachments[compPinId];
   notifyToast(t('toast.optPinActivated', {
@@ -317,6 +320,7 @@ export function reassignComponentPin(instanceId: string, compPinId: string, newP
   if (!inst || !def || !board.pins[newPinId]) return false;
 
   appBus.emit('history:push');
+  clearSupplyNet(inst, compPinId);
   inst.pinMap[compPinId] = newPinId;
   if (inst.attachments && inst.attachments[compPinId]) {
     delete inst.attachments[compPinId];

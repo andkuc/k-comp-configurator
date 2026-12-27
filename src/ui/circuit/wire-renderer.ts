@@ -33,12 +33,15 @@ import { canvasDrags } from '../workbench/canvas-drag';
 import { handleHitRadius, pathHitWidth, readHitScale, segmentHitWidth } from '../workbench/hit-size';
 import { bindCanvasInfo, type CanvasInfo } from '../workbench/info-tip';
 import { clientToSvg } from '../workbench/shared';
+import { listModulePins } from '../workbench/wires/module-links';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
+import { wireDragHandlers } from '../workbench/wires/wire-drag';
 import { circuitWireDragHandlers } from './wire-drag';
 
 export type SelectedCircuitWire =
   | { readonly kind: 'board'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partId: string; readonly pinId: string }
-  | { readonly kind: 'internal'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partAId: string; readonly pinAId: string; readonly partBId: string; readonly pinBId: string };
+  | { readonly kind: 'internal'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partAId: string; readonly pinAId: string; readonly partBId: string; readonly pinBId: string }
+  | { readonly kind: 'module'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly instanceId: string; readonly modulePinId: string };
 
 export interface CircuitPinWorldRef {
   readonly part: CircuitPartInstance;
@@ -58,11 +61,15 @@ export interface CircuitWireRenderCallbacks {
   readonly selectWireByTouch: (wire: SelectedCircuitWire) => void;
   readonly onDeleteWire: (wire: SelectedCircuitWire) => void;
   readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
+  readonly onCommitModuleWaypoints: (instanceId: string, modulePinId: string, waypoints: Point2D[] | null) => void;
   readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
   readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
+  readonly onConnectModulePin: (partId: string, pinId: string, instanceId: string, modulePinId: string) => void;
 }
 
 const NODE_COLORS = ['#0ea5e9', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
+/** Wires to a module: the same red as the other supplies that do not come from the board. */
+const MODULE_SUPPLY_COLOR = '#e11d48';
 const FINE_GRID = GRID_SNAP / 2;
 
 const SHARED_NET_COLORS: Readonly<Record<SharedNetId, string>> = {
@@ -78,6 +85,12 @@ const SHARED_NET_COLORS: Readonly<Record<SharedNetId, string>> = {
 
 function netWireColor(netId: string, nodeIndex: number): string {
   return isSharedNetId(netId) ? SHARED_NET_COLORS[netId] : NODE_COLORS[nodeIndex % NODE_COLORS.length];
+}
+
+/** The wire ends at the part pin that lies nearest to the module. */
+function nearestRef(refs: ReadonlyArray<CircuitPinWorldRef>, { x, y }: Point2D): CircuitPinWorldRef | null {
+  const far = (r: CircuitPinWorldRef): number => Math.hypot(r.x - x, r.y - y);
+  return refs.reduce<CircuitPinWorldRef | null>((best, r) => (!best || far(r) < far(best) ? r : best), null);
 }
 
 function midpointOfPolyline(pts: ReadonlyArray<Point2D>): Point2D {
@@ -111,14 +124,13 @@ export function renderCircuitWiresLayer(
     readonly obstacles: ReadonlyArray<BoundingBox>;
     readonly color: string;
     readonly dashed: boolean;
-    readonly ownerPartId: string;
-    readonly ownerPinId: string;
-    readonly wireKey: string;
+    readonly onWaypoints: (waypoints: Point2D[] | null) => void;
     readonly savedWaypoints?: ReadonlyArray<Point2D>;
     readonly trackOffset: number;
     readonly tipTitle: string;
     readonly nodePillLabel?: string;
-    readonly boardHandleEnd?: boolean;
+    /** End to grab for a new wire. */
+    readonly handle?: { readonly at: Point2D; readonly pull: (press: PointerEvent) => DragHandlers };
   }): void => {
     const isSel = selected?.wireId === spec.wire.wireId;
     const basePts =
@@ -175,7 +187,7 @@ export function renderCircuitWiresLayer(
       cb.onDeleteWire(spec.wire);
     };
     const hasManualRoute = Boolean(spec.savedWaypoints && spec.savedWaypoints.length > 0);
-    const resetRoute = (): void => cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, null);
+    const resetRoute = (): void => spec.onWaypoints(null);
     const touch = {
       key: `cwire:${spec.wire.wireId}`,
       isSelected: () => cb.getSelectedWire()?.wireId === spec.wire.wireId,
@@ -234,7 +246,7 @@ export function renderCircuitWiresLayer(
               latestPts = dragOrthoSegment(basePts, seg.segIdx, seg.axis, targetCoord);
               showRoute(roundedOrthoPath(latestPts, 7));
             },
-            drop: () => cb.onCommitWaypoints(spec.ownerPartId, spec.wireKey, extractInteriorWaypoints(latestPts)),
+            drop: () => spec.onWaypoints(extractInteriorWaypoints(latestPts)),
             release: () => cb.onSelectWire(isSel ? null : spec.wire),
             cancel: () => showRoute(pathD)
           };
@@ -255,37 +267,21 @@ export function renderCircuitWiresLayer(
       }
     }
 
-    // Rewireable Board-Pin End-Handle (identical glowing drag-handle feel to external module wires!)
-    if (spec.boardHandleEnd) {
+    // Rewireable End-Handle (identical glowing drag-handle feel to external module wires!)
+    if (spec.handle) {
+      const { at, pull } = spec.handle;
       const hG = document.createElementNS(SVG_NS, 'g');
       hG.setAttribute('class', 'wire-drag-handle');
       hG.innerHTML = `
-        <circle class="wire-handle-hit" cx="${spec.end.x}" cy="${spec.end.y}" r="${handleHitRadius(hitScale)}" fill="transparent"/>
-        <circle class="drag-hover-ring" cx="${spec.end.x}" cy="${spec.end.y}" r="7.5" fill="none" stroke="${spec.color}" stroke-width="1.5" pointer-events="none"/>
-        <circle class="drag-dot" cx="${spec.end.x}" cy="${spec.end.y}" r="4.5" fill="${spec.color}" stroke="${light ? '#334155' : '#ffffff'}" stroke-width="1.3"/>`;
-      const pullEnd = (press: PointerEvent): DragHandlers => circuitWireDragHandlers(
-        press,
-        doc,
-        {
-          partId: spec.ownerPartId,
-          pinId: spec.ownerPinId,
-          startPt: spec.start,
-          exitDir: spec.startDir,
-          color: spec.color
-        },
-        {
-          getPartPos: cb.getPartPos,
-          onConnectBoardPin: cb.onConnectBoardPin,
-          onConnectPartPin: cb.onConnectPartPin
-        },
-        pointerKind(press.pointerType) === 'mouse'
-      );
-      bindCanvasInfo(hG, wireInfo, { ...touch, pin: true, drag: pullEnd });
+        <circle class="wire-handle-hit" cx="${at.x}" cy="${at.y}" r="${handleHitRadius(hitScale)}" fill="transparent"/>
+        <circle class="drag-hover-ring" cx="${at.x}" cy="${at.y}" r="7.5" fill="none" stroke="${spec.color}" stroke-width="1.5" pointer-events="none"/>
+        <circle class="drag-dot" cx="${at.x}" cy="${at.y}" r="4.5" fill="${spec.color}" stroke="${light ? '#334155' : '#ffffff'}" stroke-width="1.3"/>`;
+      bindCanvasInfo(hG, wireInfo, { ...touch, pin: true, drag: pull });
       hG.addEventListener('pointerdown', (ev) => {
         if (ev.button !== 0) return;
         ev.stopPropagation();
         ev.preventDefault();
-        canvasDrags.begin(ev, () => pullEnd(ev));
+        canvasDrags.begin(ev, () => pull(ev));
       });
       hG.addEventListener('contextmenu', deleteByMenu);
       grp.appendChild(hG);
@@ -340,22 +336,30 @@ export function renderCircuitWiresLayer(
         const approach = getBoardPinApproach(bpId);
         const bLbl = boardPin.label || bpId;
         const wireId = `bwire::${ref.part.id}::${ref.pinId}`;
+        const start = { x: ref.x, y: ref.y };
         renderSingleWire({
           wire: { kind: 'board', wireId, netId, netLabel, partId: ref.part.id, pinId: ref.pinId },
-          start: { x: ref.x, y: ref.y },
+          start,
           startDir: ref.exitDir,
           end: boardPt,
           endDir: approach,
           obstacles: [ref.bounds],
           color: col,
           dashed: false,
-          ownerPartId: ref.part.id,
-          ownerPinId: ref.pinId,
-          wireKey: ref.pinId,
+          onWaypoints: (wps) => cb.onCommitWaypoints(ref.part.id, ref.pinId, wps),
           savedWaypoints: ref.part.wireWaypoints?.[ref.pinId],
           trackOffset: (trackIdx++ % 4) * 6,
           tipTitle: `${ref.part.refDes}:${ref.pinName} → ${bLbl}`,
-          boardHandleEnd: true
+          handle: {
+            at: boardPt,
+            pull: (press) => circuitWireDragHandlers(
+              press,
+              doc,
+              { partId: ref.part.id, pinId: ref.pinId, startPt: start, exitDir: ref.exitDir, color: col },
+              cb,
+              pointerKind(press.pointerType) === 'mouse'
+            )
+          }
         });
       }
     } else if (pins.length >= 2) {
@@ -382,9 +386,7 @@ export function renderCircuitWiresLayer(
           obstacles: a.part.id === b.part.id ? [a.bounds] : [a.bounds, b.bounds],
           color: col,
           dashed: true,
-          ownerPartId: b.part.id,
-          ownerPinId: b.pinId,
-          wireKey,
+          onWaypoints: (wps) => cb.onCommitWaypoints(b.part.id, wireKey, wps),
           savedWaypoints: b.part.wireWaypoints?.[wireKey],
           trackOffset: (trackIdx++ % 4) * 6,
           tipTitle: `${a.part.refDes}:${a.pinName} ↔ ${b.part.refDes}:${b.pinName}`,
@@ -392,5 +394,39 @@ export function renderCircuitWiresLayer(
         });
       }
     }
+  }
+
+  // Modules with a supply of their own: from the module pin to the source, or to whatever lies nearest on that net
+  for (const pin of listModulePins()) {
+    const { netId, instanceId, pinId, exitDir } = pin;
+    const ref = netId ? nearestRef(netPins.get(netId) ?? [], pin) : null;
+    if (!netId || !ref) continue;
+    const start = { x: pin.x, y: pin.y };
+    const color = isSharedNetId(netId) ? SHARED_NET_COLORS[netId] : MODULE_SUPPLY_COLOR;
+    renderSingleWire({
+      wire: {
+        kind: 'module', wireId: `mwire::${instanceId}::${pinId}`, netId, netLabel: netLabels.get(netId) || netId.replace(/^NET_/, ''),
+        instanceId, modulePinId: pinId
+      },
+      start,
+      startDir: exitDir,
+      end: { x: ref.x, y: ref.y },
+      endDir: ref.exitDir,
+      obstacles: [pin.bounds, ref.bounds],
+      color,
+      dashed: false,
+      onWaypoints: (wps) => cb.onCommitModuleWaypoints(instanceId, pinId, wps),
+      savedWaypoints: pin.waypoints,
+      trackOffset: (trackIdx++ % 4) * 6,
+      tipTitle: `${pin.label} ↔ ${ref.part.refDes}:${ref.pinName}`,
+      handle: {
+        at: start,
+        pull: (press) => wireDragHandlers(
+          press,
+          { instanceId, compPinId: pinId, startPt: start, exitX: start.x + (exitDir === 'left' ? -24 : 24), vertical: exitDir === 'top' || exitDir === 'bottom' },
+          false
+        )
+      }
+    });
   }
 }

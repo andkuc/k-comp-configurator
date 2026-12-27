@@ -1,6 +1,6 @@
 ---
 docQuality: reviewed
-sourceHash: 13366dfd
+sourceHash: 1876db40
 friendlyName: Radar Ultrazëri Rrotullues
 subtitle: Skaner Ultrazëri mbi Servo
 maxReason: Përdor 2 pina dixhitalë + 1 pin PWM për një kullë skanimi.
@@ -19,7 +19,8 @@ flow:
   - Rrotullimi Fizik
 flowNote: Gjerësia e pulsit (544–2400 µs çdo 20 ms) i tregon servos këndin ose shpejtësinë e rrotullimit.
 hardwarePitfalls:
-  - critical: Servot e bllokuara ose disa servo tërheqin 500–700 mA dhe mund të rinisin MCU në USB; përdorni furnizim 5V me GND të përbashkët.
+  - critical: Një SG90 i bllokuar tërheq deri në 600 mA dhe mund të rinisë MCU në USB. Atëherë ndihmon një bateri e veçantë — 4 bateri AA (4,8–6 V) me GND të përbashkët. Nga niveli Intermediate e shton një buton në kartën e modulit.
+  - critical: Mos përdor kurrë më shumë se 4 bateri AA (6 V) për SG90 dhe mos e lidh kurrë plusin e tyre me 5V të bordit.
   - warning: Shtyrja e krahut përtej kufijve mekanikë 0°/180° dëmton dhëmbëzorët plastikë.
 ---
 

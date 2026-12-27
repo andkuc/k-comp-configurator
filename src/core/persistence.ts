@@ -99,6 +99,7 @@ function buildActiveNodeSnapshot(): ProjectNode {
       i2cHeader: i.i2cHeader || null,
       ...(i.i2cAddrOverride ? { i2cAddrOverride: i.i2cAddrOverride } : {}),
       pinMap: { ...i.pinMap },
+      ...(i.supplyNets && Object.keys(i.supplyNets).length ? { supplyNets: { ...i.supplyNets } } : {}),
       ...(i.attachments && Object.keys(i.attachments).length ? { attachments: { ...i.attachments } } : {}),
       ...(i.wireWaypoints && Object.keys(i.wireWaypoints).length
         ? {
@@ -191,6 +192,7 @@ export async function applyProjectDocument(rawDoc: unknown, pushHistory = true, 
       i2cHeader: m.i2cHeader || null,
       i2cAddrOverride: m.i2cAddrOverride || null,
       pinMap: { ...m.pinMap },
+      ...(m.supplyNets ? { supplyNets: { ...m.supplyNets } } : {}),
       attachments: m.attachments ? { ...m.attachments } : {},
       ...(m.wireWaypoints && Object.keys(m.wireWaypoints).length
         ? {

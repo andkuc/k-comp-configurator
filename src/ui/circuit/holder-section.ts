@@ -42,7 +42,7 @@ function mountOptions(h: BatteryHolder, isExpert: boolean): Option[] {
 
 /** Pads on the Shield cannot feed the jack: it is on no pin header, so only a plug gets there. */
 const wantsPlug = (h: BatteryHolder, status: SupplyStatus | undefined): boolean =>
-  h.mount !== 'beside' && h.connection !== 'plug' && status?.report?.input.connector === 'barrel-jack';
+  h.mount !== 'beside' && h.connection !== 'plug' && status?.report?.input?.connector === 'barrel-jack';
 
 /** Empty for other parts, and for beginners as long as nothing was chosen here (§4.3 of the concept). */
 export function renderHolderSectionHtml(part: CircuitPartInstance, status: SupplyStatus | undefined, level: NamedSkillPreset): string {

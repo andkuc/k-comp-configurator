@@ -7,7 +7,7 @@ import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import {
-  canAddComponent, getCompDef, countActiveByCompId, getDisplayLabel,
+  canAddComponent, formatVolts, getCompDef, countActiveByCompId, getDisplayLabel,
   getEffectiveMaxPerDesign, getExternalPinClaims, getOnboardPinUsage
 } from '../../core/hardware';
 import { badgeClass } from '../inspector';
@@ -26,7 +26,7 @@ import {
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { t, tComp, getLocale } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
-import type { BoardProfile, ComponentDef, ComponentPinSpec } from '../../types';
+import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 import { openOnboardInfo } from './onboard-info';
 
@@ -102,6 +102,11 @@ function resolveBoardConnectSummary(def: ComponentDef, board: BoardProfile, rawH
     return t('info.connectDefault');
   }
   return rawHowToConnect;
+}
+
+/** The voltage a battery for this pin may have. */
+function renderBatteryChip({ minV, fullV = minV, maxV }: PinSupplySpec): string {
+  return `<span class="info-pin-chip is-power">${escapeHtml(t('info.pinSupply', { min: formatVolts(fullV), max: formatVolts(maxV) }))}</span>`;
 }
 
 function buildRichPinMappingHtml(def: ComponentDef): string {
@@ -216,6 +221,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
     } else {
       destHtml = `<span class="info-pin-chip is-fixed">${escapeHtml(p.label)}</span>`;
     }
+    if (p.supply) destHtml = `${p.tier === 'supply' ? '' : destHtml}${renderBatteryChip(p.supply)}`;
 
     return `
       <div class="info-pin-row">

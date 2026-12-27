@@ -3,6 +3,7 @@
 
 import type { EnclosureFeatureHint } from './mechanical';
 import type { ModulePhysicalGeometrySpec } from './module-geometry';
+import type { MotorSpec, PinSupplySpec } from './power';
 import type { ShieldModuleMountMode } from './shield';
 
 export interface OnboardCodeSnippet {
@@ -33,7 +34,8 @@ export interface OnboardDef {
   [key: string]: any;
 }
 
-export type PinTier = 'required' | 'optional' | 'config' | 'unused';
+/** `supply`: a pin for a source of its own (motor supply). It stays open until the user connects one. */
+export type PinTier = 'required' | 'optional' | 'config' | 'unused' | 'supply';
 export type PowerRailChoice = '3V3' | '5V';
 
 export interface I2CAddrOption {
@@ -56,6 +58,10 @@ export interface ComponentPinSpec {
   preferred?: string[];
   codeKey?: string;
   note?: string;
+  /** The pin may hang on a source of the circuit instead of the board. */
+  supply?: PinSupplySpec;
+  /** Another pin of the module it is connected to on the module. */
+  joinedWith?: string;
   [key: string]: any;
 }
 
@@ -139,6 +145,8 @@ export interface ModuleJsonSpec {
   onboardEquivalent?: string;
   protoArea?: boolean;
   requiresDriver?: string;
+  /** Only for motors: what they need from the motor supply of their driver. */
+  motor?: MotorSpec;
   supportedBoards?: string[];
   maxPerDesign?: number;
   pins: ComponentPinSpec[];
@@ -170,6 +178,8 @@ export interface ComponentDef {
   onboardEquivalent?: string;
   protoArea?: boolean;
   requiresDriver?: string;
+  /** Only for motors: what they need from the motor supply of their driver. */
+  motor?: MotorSpec;
   supportedBoards?: string[];
   maxPerDesign?: number;
   maxReason?: string;

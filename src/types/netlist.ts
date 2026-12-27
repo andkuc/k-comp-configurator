@@ -22,7 +22,8 @@ export interface NetlistEndpoint {
   compName: string;
   compPinId: string;
   compPinRole: string;
-  boardPinId: string;
+  /** `null` for a pin with a supply of its own: it hangs on a net of the circuit. */
+  boardPinId: string | null;
   carrierHoleLabel?: string;
 }
 

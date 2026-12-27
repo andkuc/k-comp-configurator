@@ -11,6 +11,7 @@ import { boardToMaster } from '../../core/routing';
 import { getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import type { ComponentDef } from '../../types';
+import { offersSupply } from '../circuit-scope';
 import type { DragHandlers } from '../input/drags';
 import { pointerKind } from '../input/gestures';
 import { setTouchTarget } from '../input/touch-model';
@@ -385,6 +386,7 @@ function renderMountedWirelessModules(compLayer: Element): void {
 export function getCardChromeActions(): CardChromeActions {
   return {
     mobile: usesTouchSizes(),
+    offersSupply: offersSupply(state.circuit),
     isClickSuppressed: () => state.suppressClick,
     toggleFocus: (instanceId) => {
       state.focusedId = state.focusedId === instanceId ? null : instanceId;

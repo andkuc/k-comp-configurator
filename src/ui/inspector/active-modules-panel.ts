@@ -12,6 +12,7 @@ import {
   getDisplayLabel,
   getInstanceAddress,
   getInstancePowerRail,
+  isPinOpen,
   isRequiredPin,
   moduleSupportsDualPower,
   removeComponent,
@@ -25,9 +26,10 @@ import { t, tComp, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
-import type { ActiveComponentInstance, BoardProfile, ComponentDef, DipSwitchState } from '../../types';
+import type { ActiveComponentInstance, BoardProfile, ComponentDef, DipSwitchState, SupplyStatus } from '../../types';
 import { bindHwHover } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
+import { bindModuleSupplyEvents, renderModuleSupplyHtml } from './module-supply';
 
 export interface ActiveOnboardListEntry {
   id: string;
@@ -118,7 +120,8 @@ function renderExternalCardHtml(
   inst: ActiveComponentInstance,
   def: ComponentDef,
   board: BoardProfile,
-  uartAssigns: ReturnType<typeof computeUartAssignments>
+  uartAssigns: ReturnType<typeof computeUartAssignments>,
+  supplies: ReadonlyArray<SupplyStatus>
 ): string {
   const uartInfo = uartAssigns[inst.instanceId] || null;
   const uartBadgeHtml = uartInfo
@@ -130,7 +133,7 @@ function renderExternalCardHtml(
   const showProto = Boolean(def.protoArea && board.capabilities.hasBreadboard);
 
   const signalPins = collectExternalSignalPins(inst, def, board);
-  const unassigned = def.pins.filter((p) => p.selectable && isRequiredPin(p) && !inst.pinMap[p.id]);
+  const unassigned = def.pins.filter((p) => isPinOpen(inst, p));
 
   // Compact connection badges directly under [i] [✕]: always show I2C address + connector, UART badge, or single pin
   const connBadges: string[] = [];
@@ -207,8 +210,10 @@ function renderExternalCardHtml(
   const controlsHtml = ctrlChunks.length
     ? `<div class="comp-card-controls">${ctrlChunks.join('')}</div>`
     : '';
-  const cardBodyHtml = (controlsHtml || actionHtml || warnHtml)
-    ? `<div class="comp-card-body">${controlsHtml}${actionHtml}${warnHtml}</div>`
+  const supplyHtml = renderModuleSupplyHtml(inst, { active: state.active, circuit: state.circuit, supplies });
+  const bodyHtml = `${controlsHtml}${actionHtml}${warnHtml}${supplyHtml}`;
+  const cardBodyHtml = bodyHtml
+    ? `<div class="comp-card-body">${bodyHtml}</div>`
     : '';
 
   return `
@@ -262,7 +267,7 @@ function renderOnboardSectionHtml(obEntries: ActiveOnboardListEntry[]): string {
     </div>`;
 }
 
-export function buildActiveModulesSectionHtml(dipStates: DipSwitchState[]): { html: string; onboardEntries: ActiveOnboardListEntry[] } {
+export function buildActiveModulesSectionHtml(dipStates: DipSwitchState[], supplies: ReadonlyArray<SupplyStatus> = []): { html: string; onboardEntries: ActiveOnboardListEntry[] } {
   const board = getActiveBoard();
   const onboardEntries = getActiveOnboardListEntries(dipStates);
   const uartAssigns = computeUartAssignments();
@@ -276,7 +281,7 @@ export function buildActiveModulesSectionHtml(dipStates: DipSwitchState[]): { ht
         </div>
         ${state.active.map((inst) => {
           const def = getCompDef(inst.compId);
-          return def ? renderExternalCardHtml(inst, def, board, uartAssigns) : '';
+          return def ? renderExternalCardHtml(inst, def, board, uartAssigns, supplies) : '';
         }).join('')}
       </div>`
     : `
@@ -310,6 +315,7 @@ export function hydrateOnboardActiveIcons(container: HTMLElement, onboardEntries
 }
 
 export function bindActiveModulesEvents(list: HTMLElement): void {
+  bindModuleSupplyEvents(list);
   list.querySelectorAll<HTMLElement>('[data-card-hover]').forEach((card) => {
     const id = card.dataset.cardHover;
     if (!id) return;

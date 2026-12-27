@@ -14,6 +14,8 @@ import {
   type ShieldNetDef
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
+import { isRequiredPin } from '../pin-tiers';
+import { listModuleLoads, listOwnSupplyNets, type OwnSupplyNet } from '../power';
 import {
   allocateNextRefDes,
   buildCableBreakoutFootprint,
@@ -90,13 +92,15 @@ function ensureSyncedModuleFootprint(
  */
 function circuitForShield(input: ShieldSyncInput): {
   readonly circuit: CircuitDocument | null;
+  /** The whole circuit with its sources: module pins can hang on a net that no part on the Shield uses. */
+  readonly own: CircuitDocument | null;
   readonly staysWithoutCircuit: (part: PlacedShieldPart) => boolean;
 } {
   const own = input.circuit?.boardId === input.board.id ? input.circuit : null;
-  if (!own || input.includeOffBoard) return { circuit: own, staysWithoutCircuit: () => true };
+  if (!own || input.includeOffBoard) return { circuit: own, own, staysWithoutCircuit: () => true };
   const circuit = withoutOffBoardParts(own, (p) => isOffBoardPart(p, own.customParts));
   const onlySources = own.parts.length > 0 && circuit.parts.length === 0;
-  return { circuit: onlySources ? null : circuit, staysWithoutCircuit: (part) => !onlySources || !part.sourceCircuitPartId };
+  return { circuit: onlySources ? null : circuit, own, staysWithoutCircuit: (part) => !onlySources || !part.sourceCircuitPartId };
 }
 
 const MECH_ROLES = new Set(['base-header', 'mounting-hole', 'standoff', 'jumper', 'testpoint']);
@@ -112,13 +116,49 @@ function samePadNets(a: Readonly<Record<string, string>>, b: Readonly<Record<str
 }
 
 /**
+ * A connector for a battery and the plug of a servo are both a `J`. The name in the circuit is the one that parts list and
+ * wiring use, so the plug gives way when such a part is new. Names that were there before stay.
+ */
+function renameModules(parts: PlacedShieldPart[], newParts: Set<PlacedShieldPart>, doc: ShieldDocument): void {
+  const taken = new Set([...newParts].filter((p) => p.sourceCircuitPartId).map((p) => p.refDes));
+  parts.forEach((part, i) => {
+    if (part.role !== 'module-bridge' || !taken.has(part.refDes)) return;
+    const renamed = { ...part, refDes: allocateNextRefDes({ ...doc, parts }, part.refDes.replace(/\d+$/, '')) };
+    if (newParts.delete(part)) newParts.add(renamed);
+    parts[i] = renamed;
+  });
+}
+
+/** The net of a module pin: that of its board pin, or for a servo or motor with a supply of its own one of the circuit. */
+function netOfModulePin(board: BoardProfile, own: CircuitDocument | null, inst: ActiveComponentInstance, pinId: string): string | null {
+  const netId = inst.supplyNets?.[pinId];
+  if (netId) return own?.nets.some((n) => n.id === netId) ? netId : null;
+  const boardPin = inst.pinMap[pinId];
+  return boardPin ? resolveBoardNet(board, boardPin).id : null;
+}
+
+function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, supply: OwnSupplyNet | undefined): ShieldNetDef {
+  return {
+    id: cn.id,
+    label: cn.label,
+    kind: supply ? 'power' : cn.kind,
+    scope: cn.scope === 'board' ? 'board' : 'shield-internal',
+    boardPinIds: [...cn.boardPinIds],
+    ...(cn.maxCurrentMa !== undefined ? { maxCurrentMa: cn.maxCurrentMa } : {}),
+    ...(cn.nominalVoltageV !== undefined ? { nominalVoltageV: cn.nominalVoltageV } : {}),
+    ...supply,
+    ...(prev?.traceWidthOverrideUm !== undefined ? { traceWidthOverrideUm: prev.traceWidthOverrideUm } : {})
+  };
+}
+
+/**
  * Deterministically synchronizes wired Hardware external modules and `CircuitDocument` discrete parts
  * into a `ShieldDocument` while preserving all existing positions, rotations, sides, chosen packages,
  * mount modes, mechanical parts, traces, vias, copper zones, and silkscreen graphics.
  */
 export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSyncResult {
   const { board, catalog, activeModules } = input;
-  const { circuit, staysWithoutCircuit } = circuitForShield(input);
+  const { circuit, own, staysWithoutCircuit } = circuitForShield(input);
 
   // Register project-embedded custom footprints seam before layout resolution
   for (const cfp of circuit?.customFootprints || []) {
@@ -158,10 +198,9 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     const def = compById.get(inst.compId);
     if (!def) continue;
 
-    const activePins = def.pins.filter((p) => Boolean(inst.pinMap[p.id]));
-    const usedPins = activePins.length > 0
-      ? activePins
-      : def.pins.filter((p) => p.tier !== 'optional' && p.tier !== 'unused');
+    const netOfPin = (pinId: string): string | null => netOfModulePin(board, own, inst, pinId);
+    const activePins = def.pins.filter((p) => netOfPin(p.id) !== null);
+    const usedPins = activePins.length > 0 ? activePins : def.pins.filter((p) => p.tier === 'config' || isRequiredPin(p));
     if (usedPins.length === 0) continue;
 
     const existing =
@@ -189,15 +228,13 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     if (hasPhysicalPins) {
       const validPadIds = new Set(fp.pads.map((pad) => pad.id));
       for (const p of orderedPins) {
-        const bpId = inst.pinMap[p.id];
-        if (bpId && validPadIds.has(p.id)) {
-          padNets[p.id] = resolveBoardNet(board, bpId).id;
-        }
+        const netId = netOfPin(p.id);
+        if (netId && validPadIds.has(p.id)) padNets[p.id] = netId;
       }
     } else {
       orderedPins.forEach((p, idx) => {
-        const bpId = inst.pinMap[p.id];
-        if (bpId) padNets[String(idx + 1)] = resolveBoardNet(board, bpId).id;
+        const netId = netOfPin(p.id);
+        if (netId) padNets[String(idx + 1)] = netId;
       });
     }
 
@@ -312,27 +349,13 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
     }
   }
 
+  renameModules(nextParts, newParts, baseDoc);
+
   const prevElectricalCount = existingModules.length + existingDiscretes.length;
   const removedCount = Math.max(0, prevElectricalCount - matchedExistingIds.size);
 
   // 3. Merge Nets cleanly (preserve user traceWidthOverrideUm on existing nets)
   const netMap = new Map<string, ShieldNetDef>(baseDoc.nets.map((n) => [n.id, n]));
-  if (circuit) {
-    for (const cn of circuit.nets) {
-      const prev = netMap.get(cn.id);
-      netMap.set(cn.id, {
-        id: cn.id,
-        label: cn.label,
-        kind: cn.kind,
-        scope: cn.scope === 'board' ? 'board' : 'shield-internal',
-        boardPinIds: [...cn.boardPinIds],
-        ...(cn.maxCurrentMa !== undefined ? { maxCurrentMa: cn.maxCurrentMa } : {}),
-        ...(cn.nominalVoltageV !== undefined ? { nominalVoltageV: cn.nominalVoltageV } : {}),
-        ...(prev?.traceWidthOverrideUm !== undefined ? { traceWidthOverrideUm: prev.traceWidthOverrideUm } : {})
-      });
-    }
-  }
-
   // Ensure every pad net referenced by active parts exists in netMap
   const activePartNetIds = new Set<string>();
   for (const p of nextParts) {
@@ -340,6 +363,14 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): ShieldSy
       if (nid) activePartNetIds.add(nid);
     }
   }
+  if (own) {
+    const supplied = listOwnSupplyNets(board, own, listModuleLoads(activeModules, (id) => compById.get(id)));
+    const onShield = new Set(circuit?.nets.map((n) => n.id));
+    // A net that only a servo and its battery share is not in the circuit of the Shield, but its pad is.
+    const nets = own.nets.filter((n) => onShield.has(n.id) || (n.scope !== 'board' && activePartNetIds.has(n.id)));
+    for (const n of nets) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id)));
+  }
+
   const orphanedTraceCount = baseDoc.traces.filter((tr) => !activePartNetIds.has(tr.netId)).length;
 
   const nextPatterns = hasCircuitParts && circuit

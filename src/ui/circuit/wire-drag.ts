@@ -3,14 +3,16 @@
 // Interactive Drag-to-Wire & Click-to-Wire Live Rubberband Overlay for Discrete Components (Matches Module Wire UX)
 import { getActiveBoard } from '../../boards';
 import { getDiscretePartDef } from '../../core/circuit';
+import { isShieldConnector, isSourcePart } from '../../core/power';
 import { boardToMaster, type Point2D, type RoutingEdge } from '../../core/routing';
 import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
-import type { CircuitDocument } from '../../types';
+import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { capturePointerSafe, clientToSvg, createSvgEl, releasePointerSafe } from '../workbench/shared';
+import { listModulePins, type ModuleLinkTarget } from '../workbench/wires/module-links';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import { getWorldCircuitPartPins } from './part-svg';
 
@@ -29,6 +31,15 @@ export type CircuitDropTarget =
       readonly label: string;
       readonly shortLabel: string;
       readonly pt: Point2D;
+    }
+  | {
+      /** Supply pin of a servo or a motor driver. */
+      readonly kind: 'module-pin';
+      readonly instanceId: string;
+      readonly pinId: string;
+      readonly label: string;
+      readonly shortLabel: string;
+      readonly pt: Point2D;
     };
 
 export interface CircuitWireDragOrigin {
@@ -43,7 +54,12 @@ export interface CircuitWireDragCallbacks {
   readonly getPartPos: (partId: string, idx: number) => Point2D;
   readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
   readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
+  readonly onConnectModulePin: (partId: string, pinId: string, instanceId: string, modulePinId: string) => void;
 }
+
+/** Lead parts and connectors, too: a source rarely ends right at the module. */
+export const isSupplyPart = (p: CircuitPartInstance): boolean =>
+  isSourcePart(p) || isShieldConnector(p.partDefId) || p.partDefId === 'switch' || p.partDefId === 'fuse' || p.partDefId === 'diode';
 
 function stepOut(pt: Point2D, dir: RoutingEdge, dist: number): Point2D {
   if (dir === 'left') return { x: pt.x - dist, y: pt.y };
@@ -94,7 +110,25 @@ export function collectCircuitWireDropTargets(
     }
   });
 
+  // 3. Supply pins of servos and motor drivers, for the parts a supply is made of
+  if (doc.parts.some((p) => p.id === originPartId && isSupplyPart(p))) {
+    for (const { instanceId, pinId, label, x, y } of listModulePins()) {
+      targets.push({ kind: 'module-pin', instanceId, pinId, label, shortLabel: pinId, pt: { x, y } });
+    }
+  }
+
   return targets;
+}
+
+/** The other direction: pins of the circuit a supply pin of a module can be wired to. */
+export function listModuleLinkTargets(doc: CircuitDocument, getPartPos: (partId: string, idx: number) => Point2D): ModuleLinkTarget[] {
+  return doc.parts.flatMap((part, idx) => {
+    const def = isSupplyPart(part) ? getDiscretePartDef(part.partDefId, doc.customParts) : null;
+    if (!def) return [];
+    return getWorldCircuitPartPins(def, getPartPos(part.id, idx), part.rotation || 0, part.params).map((wp) => ({
+      partId: part.id, pinId: wp.pinId, label: `${part.refDes}:${wp.pinName}`, shortLabel: `${part.refDes}:${wp.pinId}`, pt: { x: wp.x, y: wp.y }
+    }));
+  });
 }
 
 export function findNearestCircuitDropTarget(
@@ -255,6 +289,7 @@ export function circuitWireDragHandlers(
     drop() {
       stop();
       if (snapped?.kind === 'board-pin') cb.onConnectBoardPin(origin.partId, origin.pinId, snapped.boardPinId);
+      else if (snapped?.kind === 'module-pin') cb.onConnectModulePin(origin.partId, origin.pinId, snapped.instanceId, snapped.pinId);
       else if (snapped) cb.onConnectPartPin(origin.partId, origin.pinId, snapped.partId, snapped.pinId);
     },
     cancel: stop

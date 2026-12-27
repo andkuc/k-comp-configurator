@@ -29,6 +29,7 @@ import { clientToSvg } from '../workbench/shared';
 import { renderCircuitWorkbenchLayer } from './canvas-layer';
 import { openHolderCard } from './holder-editor';
 import { bindCircuitInspectorEvents, renderCircuitInspectorHtml, revealCircuitInspector } from './inspector-panel';
+import { createModuleWires, followCircuit } from './module-wires';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
@@ -53,6 +54,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   let pendingWire: PendingWire | null = null;
   let lastDerived: DerivedWorkspace | null = null;
   let globalEventsBound = false;
+  let drawWires: () => void = () => {};
 
   const meterState: SchematicMeterState = {
     pinOutputs: {},
@@ -71,8 +73,10 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
 
   function commitCircuit(next: CircuitDocument, alsoInStep?: () => void): void {
     appBus.emit('history:push');
+    const prev = state.circuit;
     state.circuit = next;
     alsoInStep?.();
+    followCircuit(state.active, prev, next);
     appBus.emit('workspace:recompute');
   }
 
@@ -98,6 +102,11 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   function deleteWire(wire: SelectedCircuitWire): void {
     if (!lastDerived || !state.circuit) return;
     selectedWire = null;
+    if (wire.kind === 'module') {
+      appBus.emit('ui:toast', { msg: t('circuit.wireDeleted', { net: wire.netLabel }) });
+      moduleWires.release(wire.instanceId, wire.modulePinId);
+      return;
+    }
     const next =
       wire.kind === 'board'
         ? disconnectCircuitPin(state.circuit, wire.partId, wire.pinId)
@@ -147,6 +156,21 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       })
     });
     commitCircuit(res.doc);
+  }
+
+  const moduleWires = createModuleWires({
+    getActive: () => state.active,
+    getCircuit: () => (scope !== 'off' && state.circuit?.boardId === lastDerived?.board.id ? state.circuit : null),
+    getBoard: () => lastDerived?.board ?? null,
+    commit: commitCircuit,
+    redraw: () => drawWires()
+  });
+
+  function connectModulePin(partId: string, pinId: string, instanceId: string, modulePinId: string): void {
+    pendingWire = null;
+    selectedPartId = partId;
+    clearCircuitDragOverlay();
+    moduleWires.connect(partId, pinId, instanceId, modulePinId);
   }
 
   function measureHolder(partId: string): void {
@@ -337,7 +361,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       commitCircuit(next);
     };
     const pendingKey = pendingWire ? `${pendingWire.partId}::${pendingWire.pinId}` : null;
-    renderCircuitWorkbenchLayer(doc, {
+    drawWires = renderCircuitWorkbenchLayer(doc, {
       getSelectedPartId: () => selectedPartId,
       getSelectedWire: () => selectedWire,
       getPendingPinKey: () => pendingKey,
@@ -355,6 +379,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       onClickPartPin: handlePinClick,
       onConnectBoardPin: connectPinToBoard,
       onConnectPartPin: connectTwoPartPins,
+      onConnectModulePin: connectModulePin,
       onMovePart: (partId, x, y) => {
         if (!doc) return;
         const next: CircuitDocument = {
@@ -385,7 +410,8 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
           appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
         }
         commitCircuit(setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
-      }
+      },
+      onCommitModuleWaypoints: moduleWires.setWaypoints
     });
     syncPendingWire();
 
@@ -435,6 +461,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       pendingWire = null;
       selectedWire = null;
       setPendingLink(null);
+      drawWires = () => {};
       hideCircuitSlots();
     },
     onLocaleChange(): void {

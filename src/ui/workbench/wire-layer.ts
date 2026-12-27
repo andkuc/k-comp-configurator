@@ -9,7 +9,7 @@ import { allocateBreadboardRails } from '../../core/breadboard';
 import { allocateCarrierBreadboardConnections, type CarrierHoleAssignment } from '../../core/carrier-breadboard';
 import {
   rotatePoint, getRotatedBoxBounds, boardToMaster,
-  routeSmartWires, buildCurvedWirePath, buildCurvedFeederPath
+  routeSmartWires, buildCurvedWirePath, buildCurvedFeederPath, type Point2D
 } from '../../core/routing';
 import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
@@ -19,6 +19,7 @@ import { renderCarrierActiveOverlay } from './carrier-breadboard-svg';
 import { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 import { renderCarrierFeeders, renderBreadboardFeeders } from './wires/feeder-svg';
 import { renderComponentWiresAndHandles } from './wires/wire-svg';
+import { getModuleLinkHost, locateModulePins, setModulePins, type ModulePinPoint } from './wires/module-links';
 import {
   getWireDashPattern,
   isI2cSignalNet,
@@ -35,6 +36,15 @@ export { startSegmentDrag, resetWireWaypoints } from './wires/segment-drag';
 export type {
   WireDragMeta, WireDropTarget, LockedDropTarget, WireDragState, WireSegmentDragState, WorkbenchWireJob
 } from './wires/types';
+
+/** While a module moves, its wires to the circuit follow; otherwise the circuit draws them itself. */
+let wasDragging = false;
+
+function publishModulePins(pins: ReadonlyArray<ModulePinPoint>, isDragging: boolean): void {
+  setModulePins(pins);
+  if (isDragging || wasDragging) getModuleLinkHost()?.redraw();
+  wasDragging = isDragging;
+}
 
 export function renderWiresAndHandles(
   dragInstId: string | null = null,
@@ -66,6 +76,7 @@ export function renderWiresAndHandles(
 
   const board = getActiveBoard();
   const wireJobs: WorkbenchWireJob[] = [];
+  const modulePins: ModulePinPoint[] = [];
   let hasI2cSignal = false;
   for (const entry of (state.placedEntries as PlacedComponentEntry[])) {
     if (entry.isBoardMounted) continue;
@@ -81,19 +92,21 @@ export function renderWiresAndHandles(
     const drawY = entry.drawY + oy;
     const isFocused = !state.focusedId || state.focusedId === box.inst.instanceId || isDragged;
     const rb = getRotatedBoxBounds(box, rot);
+    const pointOf = (pinId: string): Point2D | null => {
+      const anchor = def.pinAnchors?.[pinId];
+      if (!anchor) return null;
+      const [ax, ay] = Array.isArray(anchor) ? anchor : [anchor.x, anchor.y];
+      return rotatePoint(drawX + ax * scale, drawY + ay * scale, cx, cy, rot);
+    };
+    modulePins.push(...locateModulePins(def, box.inst, rb, pointOf));
 
     for (const p of def.pins) {
       const bpId = box.inst.pinMap[p.id];
       if (!bpId) continue;
       const boardPtRaw = board.pins[bpId];
-      const compAnchor = def.pinAnchors?.[p.id];
-      if (!boardPtRaw || !compAnchor) continue;
+      const start = pointOf(p.id);
+      if (!boardPtRaw || !start) continue;
 
-      const anchorX = Array.isArray(compAnchor) ? compAnchor[0] : compAnchor.x;
-      const anchorY = Array.isArray(compAnchor) ? compAnchor[1] : compAnchor.y;
-      const rawStartX = drawX + anchorX * scale;
-      const rawStartY = drawY + anchorY * scale;
-      const start = rotatePoint(rawStartX, rawStartY, cx, cy, rot);
       const end = boardToMaster(boardPtRaw.x, boardPtRaw.y);
       const net = getNetMeta(bpId);
       const pinColor = p.color || '#94a3b8';
@@ -122,6 +135,7 @@ export function renderWiresAndHandles(
     }
   }
 
+  publishModulePins(modulePins, Boolean(dragInstId));
   ($('#legI2c') as HTMLElement | null)?.classList.toggle('hidden', !hasI2cSignal);
 
   // Promote shared pins used >= 2 times to dedicated breadboard distribution rails (Top half = Power, Bottom half = 4+ I²C Bus Expansion!)

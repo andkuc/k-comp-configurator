@@ -84,7 +84,9 @@ export function solveShieldDcOperatingPoint(
   const extVolts = stimulus.externalVoltages ?? {};
 
   // The rails of the board come last: a source on a rail does not change the voltage the rail is meant to have.
-  const fixedVoltages = new Map<string, number>([...sourceNetVoltages(doc.parts), ['NET_GND', 0], ['NET_5V', 5.0], ['NET_3V3', 3.3]]);
+  // On the Shield there is no battery to read, so the plus net of a second supply carries its voltage with it.
+  const secondSupply = doc.nets.flatMap((n): Array<[string, number]> => (n.ownSupply === 'source' && n.nominalVoltageV ? [[n.id, n.nominalVoltageV]] : []));
+  const fixedVoltages = new Map<string, number>([...secondSupply, ...sourceNetVoltages(doc.parts), ['NET_GND', 0], ['NET_5V', 5.0], ['NET_3V3', 3.3]]);
 
   const controls: DcInteractiveControl[] = [];
   const controlledNetIds = new Set<string>();

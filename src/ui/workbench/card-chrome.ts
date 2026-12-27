@@ -31,6 +31,8 @@ export interface RenderedComponentCard {
 export interface CardChromeActions {
   /** Hit areas sized for a finger. */
   mobile: boolean;
+  /** Batteries are offered: an open motor supply gets a pad. */
+  offersSupply: boolean;
   /** True right after a drag or pan ended, so the trailing click is ignored. */
   isClickSuppressed(): boolean;
   toggleFocus(instanceId: string): void;
@@ -231,7 +233,11 @@ function renderOptionalPinPad(
   plusTxt.textContent = '+';
   opG.appendChild(plusTxt);
 
-  const activate = (): void => { activateOptionalPin(box.inst.instanceId, op.id); };
+  const isSupply = op.tier === 'supply';
+  const activate = (): void => {
+    if (isSupply) appBus.emit('supply:own', { instanceId: box.inst.instanceId });
+    else activateOptionalPin(box.inst.instanceId, op.id);
+  };
   const pullWire = (ev: PointerEvent): DragHandlers => {
     const startMaster = rotatePoint(px, py, cx, cy, rot);
     return wireDragHandlers(ev, {
@@ -244,9 +250,10 @@ function renderOptionalPinPad(
   };
   bindCanvasInfo(opG, (touch) => {
     const noteStr = op.note ? `<br><span class="tip-muted">${escapeHtml(op.note)}</span>` : '';
-    const hint = t(touch ? 'touch.padHint' : 'tip.optPinClickOrDrag');
+    const hint = isSupply ? t(touch ? 'touch.supplyPadHint' : 'tip.supplyPad') : t(touch ? 'touch.padHint' : 'tip.optPinClickOrDrag');
+    const tag = isSupply ? '' : ` <span class="badge">${escapeHtml(t('pin.optionalTag'))}</span>`;
     return {
-      html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(op.id)}</strong> <span class="badge">${escapeHtml(t('pin.optionalTag'))}</span>${noteStr}<br><span class="tip-accent">${escapeHtml(hint)}</span>`
+      html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(op.id)}</strong>${tag}${noteStr}<br><span class="tip-accent">${escapeHtml(hint)}</span>`
     };
   }, { key: `pad:${box.inst.instanceId}:${op.id}`, pin: true, ...moduleTouch(box.inst, def), activate, drag: pullWire });
 
@@ -327,7 +334,7 @@ function renderRotationHandle(
   card.cardG.appendChild(rotG);
 }
 
-/** Pull-to-activate pads for inactive optional pins plus the mouse rotation handle. */
+/** Pull-to-activate pads for inactive optional pins and an open motor supply, plus the mouse rotation handle. */
 export function attachCardPinChrome(
   card: RenderedComponentCard,
   box: PlacedComponentBox,
@@ -335,9 +342,9 @@ export function attachCardPinChrome(
   light: boolean,
   actions: CardChromeActions
 ): void {
-  const inactiveOptPins = settingsStore.getFeature('optionalPins')
-    ? def.pins.filter((p) => p.tier === 'optional' && !box.inst.pinMap[p.id])
-    : [];
-  for (const op of inactiveOptPins) renderOptionalPinPad(card, box, def, op, light, actions);
+  const offersPad = (tier: ComponentDef['pins'][number]['tier']): boolean =>
+    tier === 'optional' ? settingsStore.getFeature('optionalPins') : tier === 'supply' && actions.offersSupply;
+  const openPins = def.pins.filter((p) => offersPad(p.tier) && !box.inst.pinMap[p.id] && !box.inst.supplyNets?.[p.id]);
+  for (const op of openPins) renderOptionalPinPad(card, box, def, op, light, actions);
   renderRotationHandle(card, box, def, light, actions);
 }

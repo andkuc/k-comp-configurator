@@ -2,7 +2,7 @@
 docQuality: reviewed
 friendlyName: Continuous Rotation Servo
 subtitle: Continuous Rotation Micro Servo
-maxReason: Up to 3 servos fit comfortably within K-Comp PWM pins and USB 5V power limits.
+maxReason: Up to 3 servos, one PWM pin each. When several move at once, they need a battery of their own.
 howToConnect: Orange wire → any PWM pin (~D9, ~D3, ~D5, ~D6, ~D10, or ~D11), Red → 5V, Brown → GND.
 summary: The SG90 Micro Servo is a small, lightweight motor used to create precise movements. Unlike a standard DC motor that spins freely, a servo can be told exactly where to point or how fast to spin. They are used for everything from robotic arms to driving wheels.
 ideas:
@@ -18,7 +18,8 @@ flow:
   - Physical Rotation
 flowNote: Pulse duration (544–2400 µs every 20 ms) tells the servo what angle to hold or speed to rotate at.
 hardwarePitfalls:
-  - critical: Stalled or multiple SG90 servos draw 500–700 mA peaks and can reset the MCU on USB power; use an external 5V supply with shared GND.
+  - critical: A blocked SG90 draws up to 600 mA and can reset the MCU on USB power. A battery of its own helps — 4 AA cells (4.8–6 V) with common GND. From Intermediate on, a button in the module card adds it.
+  - critical: Never use more than 4 AA cells (6 V) for the SG90, and never connect their plus to 5V of the board.
   - warning: Forcing the arm past its 0°/180° mechanical stops damages the plastic gears.
 ---
 

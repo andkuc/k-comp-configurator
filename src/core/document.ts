@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canonical ProjectDocument v1 Schema Validator & Deflate-Raw Base64URL Hash Codec
-import type { PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
+import type { CircuitDocument, PinAttachment, ProjectDocument, ProjectNode, WireWaypoint } from '../types';
 import { hasCapability } from '../services/capabilities';
 import { hasProposalContent, normalizeProposal } from './proposal';
 import { isPatternId } from './patterns';
@@ -210,6 +210,13 @@ export function sanitizeWireWaypoints(raw: unknown): Record<string, WireWaypoint
   return out;
 }
 
+/** Module pins on nets of the circuit. A net that the circuit does not have is left out, and the pin is open again. */
+function sanitizeSupplyNets(raw: unknown, circuit: CircuitDocument | null): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || !circuit) return {};
+  const known = new Set(circuit.nets.map((n) => n.id));
+  return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === 'string' && known.has(e[1])));
+}
+
 export function validateProjectDocument(raw: unknown): ProjectDocument {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid K-Comp project document');
@@ -223,6 +230,7 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
     if (!n || typeof n !== 'object' || typeof n.boardId !== 'string') {
       throw new Error(`Invalid project node at index ${idx}`);
     }
+    const circuit = sanitizeCircuitDocument(n.circuit);
     const modules = Array.isArray(n.modules)
       ? n.modules
           .filter((m: any) => m && typeof m === 'object' && typeof m.compId === 'string')
@@ -235,11 +243,13 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
               }
             }
             const wireWaypoints = sanitizeWireWaypoints(m.wireWaypoints);
+            const supplyNets = sanitizeSupplyNets(m.supplyNets, circuit);
             return {
               compId: String(m.compId),
               i2cHeader: typeof m.i2cHeader === 'string' ? m.i2cHeader : null,
               ...(typeof m.i2cAddrOverride === 'string' && m.i2cAddrOverride ? { i2cAddrOverride: m.i2cAddrOverride } : {}),
               pinMap: m.pinMap && typeof m.pinMap === 'object' ? { ...m.pinMap } : {},
+              ...(Object.keys(supplyNets).length ? { supplyNets } : {}),
               ...(Object.keys(attachments).length ? { attachments } : {}),
               ...(Object.keys(wireWaypoints).length ? { wireWaypoints } : {}),
               position: m.position && typeof m.position === 'object' ? { ...m.position } : null,
@@ -266,7 +276,6 @@ export function validateProjectDocument(raw: unknown): ProjectDocument {
       }
     }
 
-    const circuit = sanitizeCircuitDocument(n.circuit);
     const shield = sanitizeShieldDocument(n.shield);
 
     return {

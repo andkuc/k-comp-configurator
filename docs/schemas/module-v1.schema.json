@@ -115,6 +115,7 @@
       "pattern": "^[a-z0-9][a-z0-9-]{1,63}$",
       "description": "Optional companion driver module ID required to drive this actuator (e.g. 'tb6612fng')."
     },
+    "motor": { "$ref": "#/$defs/motorSpec" },
     "supportedBoards": {
       "type": "array",
       "uniqueItems": true,
@@ -285,7 +286,8 @@
         "role": { "type": "string", "minLength": 1 },
         "tier": {
           "type": "string",
-          "enum": ["required", "optional", "config", "unused"]
+          "enum": ["required", "optional", "config", "unused", "supply"],
+          "description": "supply: pin for a source of its own (motor supply), open until the user connects one."
         },
         "color": { "type": "string", "minLength": 1 },
         "selectable": { "type": "boolean" },
@@ -302,7 +304,44 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "codeKey": { "type": "string", "minLength": 1 },
-        "note": { "type": "string", "minLength": 1 }
+        "note": { "type": "string", "minLength": 1 },
+        "supply": { "$ref": "#/$defs/pinSupplySpec" },
+        "joinedWith": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Another pin of the module it is connected to on the module."
+        }
+      }
+    },
+    "pinSupplySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groundPin", "minV", "maxV", "peakV", "source"],
+      "description": "The pin may hang on a source of the circuit instead of the board. Values of the data sheet.",
+      "properties": {
+        "groundPin": { "type": "string", "minLength": 1, "description": "Ground pin of the same load." },
+        "minV": { "type": "number", "exclusiveMinimum": 0, "description": "Lowest voltage at which it works." },
+        "fullV": { "type": "number", "exclusiveMinimum": 0, "description": "From here on it has its full power; without it minV." },
+        "reducedMa": { "type": "number", "exclusiveMinimum": 0, "description": "Current per motor it still delivers between minV and fullV." },
+        "maxV": { "type": "number", "exclusiveMinimum": 0, "description": "Highest voltage for continuous use." },
+        "peakV": { "type": "number", "exclusiveMinimum": 0, "description": "Highest voltage for a short time." },
+        "currentMa": { "type": "number", "exclusiveMinimum": 0, "description": "Current at work, a part of currentMa of the module." },
+        "stallMa": { "type": "number", "exclusiveMinimum": 0, "description": "Current while it is blocked or starts." },
+        "motorOutputs": { "type": "integer", "minimum": 1, "description": "Only for a driver: how many motors it can feed from this pin." },
+        "source": { "type": "string", "minLength": 1, "description": "Data sheet with a date." }
+      }
+    },
+    "motorSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minV", "maxV", "idleMa", "stallMa", "source"],
+      "description": "What a motor needs from the motor supply of its driver.",
+      "properties": {
+        "minV": { "type": "number", "exclusiveMinimum": 0 },
+        "maxV": { "type": "number", "exclusiveMinimum": 0 },
+        "idleMa": { "type": "number", "exclusiveMinimum": 0, "description": "Current without load at maxV." },
+        "stallMa": { "type": "number", "exclusiveMinimum": 0, "description": "Current while it is blocked at maxV." },
+        "source": { "type": "string", "minLength": 1, "description": "Data sheet with a date." }
       }
     },
     "codeSpec": {

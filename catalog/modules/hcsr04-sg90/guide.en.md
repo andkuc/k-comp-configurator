@@ -18,7 +18,8 @@ flow:
   - Physical Rotation
 flowNote: Pulse duration (544–2400 µs every 20 ms) tells the servo what angle to hold or speed to rotate at.
 hardwarePitfalls:
-  - critical: Stalled or multiple SG90 servos draw 500–700 mA peaks and can reset the MCU on USB power; use an external 5V supply with shared GND.
+  - critical: A blocked SG90 draws up to 600 mA and can reset the MCU on USB power. A battery of its own helps — 4 AA cells (4.8–6 V) with common GND. From Intermediate on, a button in the module card adds it.
+  - critical: Never use more than 4 AA cells (6 V) for the SG90, and never connect their plus to 5V of the board.
   - warning: Forcing the arm past its 0°/180° mechanical stops damages the plastic gears.
 ---
 

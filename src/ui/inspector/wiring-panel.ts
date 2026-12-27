@@ -16,7 +16,7 @@ import { t, tBlockedPin } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
-import type { DipSwitchState } from '../../types';
+import type { DipSwitchState, SupplyStatus } from '../../types';
 import {
   bindActiveModulesEvents,
   buildActiveModulesSectionHtml,
@@ -328,7 +328,7 @@ function countFreeIoPins(): number {
   return ioPins.filter((id) => !allPins[id]?.blocked && !extClaims[id] && !obUsage[id]).length;
 }
 
-export function renderActiveComponentsInspector(dipStates: DipSwitchState[]): void {
+export function renderActiveComponentsInspector(dipStates: DipSwitchState[], supplies: ReadonlyArray<SupplyStatus> = []): void {
   const list = $('#activeComponentsList') as HTMLElement | null;
   if (!list) return;
 
@@ -363,7 +363,7 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[]): vo
     bodyHtml = buildAllBoardPinsHtml(dipStates);
     onboardToHydrate = [];
   } else {
-    const built = buildActiveModulesSectionHtml(dipStates);
+    const built = buildActiveModulesSectionHtml(dipStates, supplies);
     bodyHtml = built.html;
     onboardToHydrate = built.onboardEntries;
   }

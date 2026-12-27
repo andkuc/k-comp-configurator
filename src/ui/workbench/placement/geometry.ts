@@ -106,6 +106,9 @@ export function resolveGhostPlacement(input: GhostPlacementInput): GhostPlacemen
   return { box, snapped: inSlot, blocked, overlaps, customPos: inSlot ? null : { ...box } };
 }
 
+/** How far from its neighbour a part may land at most. */
+const SPOT_REACH = 900;
+
 /** Gap (SVG units) between the board outline and a ghost moved beside it (covers the grid-snap rounding). */
 export const BESIDE_BOARD_GAP = 24;
 
@@ -144,6 +147,32 @@ export function stepOffBoard(box: PlacementRect, rotation: number, board: Placem
   ];
   const way = ways.reduce((a, w) => (Math.abs(w.dx + w.dy) < Math.abs(a.dx + a.dy) ? w : a));
   return { x: centre.x + way.dx, y: centre.y + way.dy };
+}
+
+/**
+ * The nearest grid position to `near` where a part of `size` touches neither the board nor another part. `below`: room it
+ * should also have underneath, for parts that follow; given up when there is no such place.
+ */
+export function findFreeSpot(
+  near: PlacementBounds, size: { w: number; h: number }, board: PlacementBounds, others: readonly PlacementBounds[], step: number, below = 0
+): PlacementPoint | null {
+  const grown = [board, ...others].map((b) => ({ minX: b.minX - BESIDE_BOARD_GAP, minY: b.minY - BESIDE_BOARD_GAP, maxX: b.maxX + BESIDE_BOARD_GAP, maxY: b.maxY + BESIDE_BOARD_GAP }));
+  const cx = (near.minX + near.maxX) / 2;
+  const cy = (near.minY + near.maxY) / 2;
+  const reach = Math.ceil(SPOT_REACH / step);
+  let best: { x: number; y: number; dist: number } | null = null;
+  for (let i = -reach; i <= reach; i++) {
+    for (let k = -reach; k <= reach; k++) {
+      const x = Math.round((cx - size.w / 2) / step + i) * step;
+      const y = Math.round((cy - size.h / 2) / step + k) * step;
+      const dist = Math.hypot(x + size.w / 2 - cx, y + size.h / 2 - cy);
+      if (best && dist >= best.dist) continue;
+      const box = { minX: x, minY: y, maxX: x + size.w, maxY: y + size.h + below };
+      if (!grown.some((b) => boundsIntersect(box, b))) best = { x, y, dist };
+    }
+  }
+  if (best) return { x: best.x, y: best.y };
+  return below > 0 ? findFreeSpot(near, size, board, others, step) : null;
 }
 
 function shifted(b: PlacementBounds, dx: number, dy: number): PlacementBounds {

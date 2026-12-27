@@ -1,6 +1,6 @@
 ---
 docQuality: reviewed
-sourceHash: 5b716610
+sourceHash: c19f8bce
 friendlyName: Motor DC me Ingranazh / Rrotë
 subtitle: Motor me Ingranazh TT 1:48 (~200 RPM)
 maxReason: Deri në 4 motorë (2 për shield TB6612FNG × max 2 shield-e = robot 4WD).
@@ -21,8 +21,9 @@ flow:
 flowNote: "Vetëm me draiver: lidhet ekskluzivisht te daljet e motorit (A1/A2 ose B1/B2) të TB6612FNG me bateri të jashtme."
 hardwarePitfalls:
   - tip: Lidhja e drejtpërdrejtë në pinat e ATmega328P e dëmton përgjithmonë mikrokontrolluesin nga rryma e lartë dhe goditjet e tensionit!
+  - warning: Motori TT është ndërtuar për 3–6 V. Me 4 bateri AA në VM të draiverit ai merr tensionin e duhur.
   - tip: Shto fillimisht shield-in TB6612FNG.
   - tip: Nëse një rrotë rrotullohet mbrapsht, thjesht ndërroni dy telat e saj te terminali i TB6612FNG.
 ---
 
-Brenda motorit DC me ingranazhe, rryma në bobinat e bakrit brenda fushës së magnetit krijon moment rrotullues (forca e Lorencit), ndërsa ndërrimi i polaritetit kthen drejtimin. Për shkak të rrymave të larta të nisjes (300–800 mA) dhe tensionit induktiv, motori DC nuk lidhet kurrë direkt te pinat e ATmega328P, por gjithmonë përmes një ure-H si TB6612FNG.
+Brenda motorit DC me ingranazhe, rryma në bobinat e bakrit brenda fushës së magnetit krijon moment rrotullues (forca e Lorencit), ndërsa ndërrimi i polaritetit kthen drejtimin. Për shkak se një motor TT i bllokuar ose në nisje tërheq rreth 1,1 A në 3 V dhe 1,5 A në 6 V, dhe për shkak të tensionit induktiv, motori DC nuk lidhet kurrë direkt te pinat e ATmega328P, por gjithmonë përmes një ure-H si TB6612FNG.

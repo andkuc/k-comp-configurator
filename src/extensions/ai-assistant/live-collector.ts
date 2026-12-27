@@ -68,6 +68,9 @@ export function collectLiveAiContextPacket(): AiContextPacket {
         else if (/5V/i.test(v)) inferredRail = '5V';
       }
     }
+    for (const [k, netId] of Object.entries(inst.supplyNets ?? {})) {
+      pins[k] = `${state.circuit?.nets.find((n) => n.id === netId)?.label ?? netId} (circuit net, separate supply)`;
+    }
     return {
       instanceId: inst.instanceId,
       compId: inst.compId,

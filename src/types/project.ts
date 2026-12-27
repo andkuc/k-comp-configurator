@@ -47,7 +47,10 @@ export interface PlacedModuleRecord {
   compId: string;
   i2cHeader?: string | null;
   i2cAddrOverride?: string | null;
+  /** Board pins only. A pin in `supplyNets` has no entry here. */
   pinMap: Record<string, string | null>;
+  /** Module pins on a net of the circuit: motor and servo supply. The circuit never names a module, because instance IDs are new after every load. */
+  supplyNets?: Record<string, string>;
   attachments?: Record<string, PinAttachment>;
   wireWaypoints?: Record<string, WireWaypoint[]>;
   position?: { x: number; y: number; w?: number; h?: number } | null;

@@ -3,7 +3,7 @@
 // Component Card Rendering (#70): the workbench card look (frame, header, module art, missing-pin hint),
 // shared by placed cards and the placement ghost. Interactive chrome is attached by card-chrome.ts.
 import { SVG_NS } from '../../core/constants';
-import { getInstanceAddress, isRequiredPin } from '../../core/hardware';
+import { getInstanceAddress, isPinOpen } from '../../core/hardware';
 import { shortInterfaceLabel } from '../inspector';
 import { t } from '../../i18n/index';
 import type { ComponentDef } from '../../types';
@@ -47,7 +47,7 @@ function renderMissingPinHint(
   light: boolean
 ): void {
   // Highlight unassigned pins requiring student action (freeing an onboard pin)
-  const missingPins = def.pins.filter((p) => p.selectable && isRequiredPin(p) && !box.inst.pinMap[p.id]);
+  const missingPins = def.pins.filter((p) => isPinOpen(box.inst, p));
   if (!missingPins.length) return;
   const { cardG, frame, drawX, drawY, scale } = card;
   frame.setAttribute('stroke', '#f59e0b');

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Headless ESP32-S3 MicroPython CodeEmitter (Zero Global State)
 import { APP_VERSION } from '../constants';
+import { isOptionalPin } from '../pin-tiers';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, UartAssignment } from '../../types';
 import { emitPythonPatterns } from './patterns/python';
 import { emitMicroPythonShieldSignals } from './shield-emitter';
@@ -175,9 +176,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
 
     const signalPins = def.pins.filter(
       (p) =>
-        p.tier !== 'optional' &&
-        p.tier !== 'config' &&
-        p.tier !== 'unused' &&
+        !isOptionalPin(p) &&
         !['GND', 'POWER_5V', 'POWER_3V3', 'RESET', 'I2C_VCC', 'I2C_GND', 'I2C_SCL', 'I2C_SDA', 'SLOT'].includes(
           p.role || ''
         )

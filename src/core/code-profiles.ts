@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Extensible Code Profile Registry & Declarative Driver Compatibility Engine
 import { CATALOG, getDriverCompatFromPack } from '../catalog';
+import { isOptionalPin } from './pin-tiers';
 import type {
   ActiveComponentInstance,
   BoardProfile,
@@ -250,7 +251,7 @@ export function buildGenericScaffoldForComponent(
   }
 
   const signalPins = def.pins.filter((p) =>
-    p.tier !== 'optional' && p.tier !== 'config' && p.tier !== 'unused' &&
+    !isOptionalPin(p) &&
     !['GND', 'POWER_5V', 'POWER_3V3', 'RESET', 'I2C_VCC', 'I2C_GND', 'I2C_SCL', 'I2C_SDA', 'SLOT'].includes(p.role || '')
   );
 

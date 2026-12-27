@@ -56,6 +56,9 @@ export interface AppEventMap {
   /** Toggle Auto-Save with the same side effects as the Project-menu item (Settings › Project, #68). */
   'ui:setAutoSave': { enabled: boolean };
   'codeblock:spotlight': { blockId: string | null };
+  /** Give a servo or a motor driver a battery of its own, or take it off again. The circuit code loads with the first one. */
+  'supply:own': { instanceId: string };
+  'supply:off': { instanceId: string };
   'history:push': void;
   /**
    * The design is about to be replaced (undo/redo, project or preset load, new design, board switch).

@@ -7,7 +7,7 @@ const MODULE_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const HEX_ADDR_RE = /^0x[0-9A-Fa-f]{2}$/;
 const SOURCE_HASH_RE = /^[0-9a-f]{8}$/;
 const VALID_RAILS = new Set(['3V3', '5V']);
-const VALID_PIN_TIERS = new Set(['required', 'optional', 'config', 'unused']);
+const VALID_PIN_TIERS = new Set(['required', 'optional', 'config', 'unused', 'supply']);
 const VALID_FLOW_DIRS = new Set(['in', 'out', 'bi']);
 const VALID_MOUNT_MODES = new Set<unknown>(['socket-on-shield', 'solder-on-shield', 'cable-breakout']);
 const FORBIDDEN_TERM_RE = /\bArduino\b/i;
@@ -63,6 +63,51 @@ function validateMountModes(bridge: Record<string, unknown>): string[] {
     return ['shieldBridge.mountModes: must be a non-empty list of different mount modes'];
   }
   return mountModes.includes(defaultMode) ? [] : [`shieldBridge.defaultMode: ${String(defaultMode)} is not in mountModes`];
+}
+
+function isPositive(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+}
+
+/** Limits of a pin with a supply of its own: in order from the lowest to the highest voltage, and with their data sheet. */
+function validatePinSupplies(pins: ReadonlyArray<unknown>, moduleMa: unknown): string[] {
+  const errors: string[] = [];
+  const list = pins.filter((p): p is Record<string, unknown> => isRecord(p));
+  const ids = new Set(list.map((p) => p.id));
+  for (const p of list) {
+    if (p.joinedWith !== undefined && (!ids.has(p.joinedWith) || p.joinedWith === p.id)) {
+      errors.push(`pins[${String(p.id)}].joinedWith: must name another pin of the module`);
+    }
+    if (p.supply === undefined) continue;
+    const at = `pins[${String(p.id)}].supply`;
+    if (!isRecord(p.supply)) {
+      errors.push(`${at}: must be an object`);
+      continue;
+    }
+    const { groundPin, minV, fullV = minV, reducedMa, maxV, peakV, currentMa, stallMa, motorOutputs, source } = p.supply;
+    if (!ids.has(groundPin) || groundPin === p.id) errors.push(`${at}.groundPin: must name another pin of the module`);
+    if (![minV, fullV, maxV, peakV].every(isPositive) || !(Number(minV) <= Number(fullV) && Number(fullV) < Number(maxV) && Number(maxV) <= Number(peakV))) {
+      errors.push(`${at}: needs minV <= fullV < maxV <= peakV`);
+    }
+    if (p.supply.fullV !== undefined && !isPositive(reducedMa)) errors.push(`${at}.reducedMa: required with fullV`);
+    if (motorOutputs === undefined ? !isPositive(currentMa) || !isPositive(stallMa) : !Number.isInteger(motorOutputs) || !isPositive(motorOutputs)) {
+      errors.push(`${at}: needs currentMa and stallMa, or motorOutputs for a driver`);
+    }
+    if (isPositive(currentMa) && currentMa > Number(moduleMa ?? 0)) errors.push(`${at}.currentMa: must not exceed currentMa of the module`);
+    if (!isNonEmptyString(source)) errors.push(`${at}.source: data sheet required`);
+  }
+  return errors;
+}
+
+function validateMotor(motor: unknown): string[] {
+  if (motor === undefined) return [];
+  if (!isRecord(motor)) return ['motor: must be an object'];
+  const { minV, maxV, idleMa, stallMa, source } = motor;
+  const isInOrder = [minV, maxV, idleMa, stallMa].every(isPositive) && Number(minV) < Number(maxV) && Number(idleMa) < Number(stallMa);
+  return [
+    ...(isInOrder ? [] : ['motor: needs minV < maxV and idleMa < stallMa']),
+    ...(isNonEmptyString(source) ? [] : ['motor.source: data sheet required'])
+  ];
 }
 
 export function validateModuleJson(input: unknown, expectedId?: string): ModuleValidationResult {
@@ -148,6 +193,7 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
         errors.push(`pinAnchors: missing anchor for pin "${p.id}"`);
       }
     }
+    errors.push(...validatePinSupplies(input.pins, input.currentMa));
   }
 
   // Reject retired legacy fields in canonical kcomp-module/1
@@ -191,6 +237,8 @@ export function validateModuleJson(input: unknown, expectedId?: string): ModuleV
       }
     }
   }
+
+  errors.push(...validateMotor(input.motor));
 
   if (input.portableApi !== undefined) {
     if (!isRecord(input.portableApi) || !isNonEmptyString(input.portableApi.header) || !Array.isArray(input.portableApi.functions)) {

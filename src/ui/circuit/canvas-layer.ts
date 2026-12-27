@@ -11,10 +11,12 @@ import { appBus } from '../../store/bus';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
+import { setTouchTarget } from '../input/touch-model';
 import { canvasDrags } from '../workbench/canvas-drag';
 import { selectOnly } from '../workbench/canvas-selection';
 import { bindCanvasInfo } from '../workbench/info-tip';
-import { clientToSvg } from '../workbench/shared';
+import { clientToSvg, createSvgEl } from '../workbench/shared';
+import { listModulePins } from '../workbench/wires/module-links';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import { partName } from './part-names';
 import {
@@ -24,7 +26,7 @@ import {
   renderFramelessCircuitPartSvg,
   type WorldCircuitPinAnchor
 } from './part-svg';
-import { circuitWireDragHandlers } from './wire-drag';
+import { circuitWireDragHandlers, isSupplyPart } from './wire-drag';
 import {
   renderCircuitWiresLayer,
   type CircuitPinWorldRef,
@@ -44,10 +46,12 @@ export interface CircuitCanvasCallbacks {
   readonly onClickPartPin: (partId: string, pinId: string, touch?: boolean) => void;
   readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
   readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
+  readonly onConnectModulePin: (partId: string, pinId: string, instanceId: string, modulePinId: string) => void;
   readonly onMovePart: (partId: string, x: number, y: number) => void;
   readonly onSelectWire: (wire: SelectedCircuitWire | null) => void;
   readonly onDeleteWire: (wire: SelectedCircuitWire) => void;
   readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
+  readonly onCommitModuleWaypoints: (instanceId: string, modulePinId: string, waypoints: Point2D[] | null) => void;
 }
 
 export function getCircuitPartWorkbenchPos(
@@ -63,18 +67,19 @@ export function getCircuitPartWorkbenchPos(
   };
 }
 
+/** Returns how to draw only the wires again. */
 export function renderCircuitWorkbenchLayer(
   doc: CircuitDocument | null,
   cb: CircuitCanvasCallbacks
-): void {
+): () => void {
   const cardLayer = $('#circuitLayer') as SVGGElement | null;
   const wireLayer = $('#circuitWiresLayer') as SVGGElement | null;
   const masterSvg = $('#masterSvg') as SVGSVGElement | null;
-  if (!cardLayer || !wireLayer) return;
+  if (!cardLayer || !wireLayer) return () => {};
 
   cardLayer.innerHTML = '';
   wireLayer.innerHTML = '';
-  if (!doc || doc.parts.length === 0) return;
+  if (!doc || doc.parts.length === 0) return () => {};
 
   const light = isLightTheme();
   const selectedId = cb.getSelectedPartId();
@@ -93,8 +98,10 @@ export function renderCircuitWorkbenchLayer(
     onSelectWire: cb.onSelectWire,
     onDeleteWire: cb.onDeleteWire,
     onCommitWaypoints: cb.onCommitWaypoints,
+    onCommitModuleWaypoints: cb.onCommitModuleWaypoints,
     onConnectBoardPin: cb.onConnectBoardPin,
-    onConnectPartPin: cb.onConnectPartPin
+    onConnectPartPin: cb.onConnectPartPin,
+    onConnectModulePin: cb.onConnectModulePin
   };
 
   const buildNetPinPoints = (draggingPartId?: string): Map<string, CircuitPinWorldRef[]> => {
@@ -191,7 +198,7 @@ export function renderCircuitWorkbenchLayer(
         press,
         doc,
         { partId: part.id, pinId: pid, startPt: { x: from.x, y: from.y }, exitDir: from.exitDir, color: '#38bdf8' },
-        { getPartPos, onConnectBoardPin: cb.onConnectBoardPin, onConnectPartPin: cb.onConnectPartPin },
+        wireCallbacks,
         false
       );
       const wireByTap = (): void => { if (pid) cb.onClickPartPin(part.id, pid, true); };
@@ -274,5 +281,20 @@ export function renderCircuitWorkbenchLayer(
     cardLayer.appendChild(g);
   });
 
-  renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(), wireCallbacks);
+  // While a wire of the supply waits for its second end, the pins of servos and motor drivers take it, too.
+  const pendingPart = doc.parts.find((p) => p.id === pendingKey?.split('::')[0]);
+  if (pendingKey && pendingPart && isSupplyPart(pendingPart)) {
+    const fromPin = pendingKey.split('::')[1];
+    for (const pin of listModulePins()) {
+      const hit = createSvgEl('circle', { cx: pin.x, cy: pin.y, r: 12, fill: 'transparent', 'data-module-pin': `${pin.instanceId}::${pin.pinId}` });
+      const link = (): void => cb.onConnectModulePin(pendingPart.id, fromPin, pin.instanceId, pin.pinId);
+      setTouchTarget(hit, { key: `mpin:${pin.instanceId}:${pin.pinId}`, pin: true, link });
+      hit.addEventListener('click', (ev) => { ev.stopPropagation(); link(); });
+      cardLayer.appendChild(hit);
+    }
+  }
+
+  const drawWires = (): void => renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(), wireCallbacks);
+  drawWires();
+  return drawWires;
 }

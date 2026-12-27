@@ -3,9 +3,11 @@
 // Constraint Rules: Pending/Unassigned Pins (Action Required) & 5V USB Power Budget Check
 import { t } from '../../../i18n/index';
 import type { ActiveComponentInstance, WarningItem, WarningQuickAction } from '../../../types';
+import { boardCurrentOf } from '../../power';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
 import { getPendingPins } from '../pin-allocator';
 import { computeUsbCurrent } from '../resources';
+import { ownSupplyAction } from '../supply-nets';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const pendingPinsRule: HardwareConstraintRule = {
@@ -47,7 +49,7 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
   id: 'usb-power-budget',
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     // A source at an input of the board replaces USB, and its own limits are checked by the supply rule.
-    if (ctx.supplies?.some((s) => s.report)) return [];
+    if (ctx.supplies?.some((s) => s.report?.input)) return [];
     const cur = computeUsbCurrent();
     const maxMa = ctx.board.electrical.usbMaxMa;
     if (cur.total < Math.round(maxMa * 0.9)) return [];
@@ -55,7 +57,8 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
     let topInst: ActiveComponentInstance | null = null;
     let topMa = -1;
     for (const inst of ctx.active) {
-      const m = getCompDef(inst.compId)?.currentMa || 0;
+      const def = getCompDef(inst.compId);
+      const m = def ? boardCurrentOf(def, inst) : 0;
       if (m > topMa) {
         topMa = m;
         topInst = inst;
@@ -64,6 +67,7 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
     return [{
       critical: true,
       text: t('warn.usbPower', { total: cur.total, max: maxMa }),
+      quickActions: ownSupplyAction(ctx.active),
       target: topInst ? { instanceId: topInst.instanceId, panIfOffscreen: true } : null
     }];
   }

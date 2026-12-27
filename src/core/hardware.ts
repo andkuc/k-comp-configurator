@@ -5,6 +5,7 @@ export * from './hardware/catalog-queries';
 export * from './hardware/pin-allocator';
 export * from './hardware/battery-pin';
 export * from './hardware/resources';
+export * from './hardware/supply-nets';
 export * from './hardware/supply-text';
 export * from './hardware/rules';
 export * from './hardware/instance-planner';

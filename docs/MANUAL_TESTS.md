@@ -27,6 +27,7 @@ These are the checks that only a person with the devices can do. Everything else
 - [ ] **A8 Keyboard:** project name, and the command field in Device. The field stays visible, and the bar at the bottom comes back afterwards (`#97`).
 - [ ] **A9 Plotter:** Device → *Demo Stream*. Dragging sideways measures, up and down scrolls (`#94`).
 - [ ] **A10 Project:** save, load, and open a shared link from a messenger (`#93`).
+- [ ] **A11 Battery for a servo:** level *Intermediate*, add a servo, tap the button for a battery of its own in its card. Drawing and card stay readable, undo takes it back in one step. Then the same by hand: tap a pin of the battery, tap 5V of the servo (`#194`).
 
 ## B. Boards on the PC (`#01`, `#02`)
 
@@ -61,6 +62,9 @@ Needs Chrome 148 or later (`chrome://version`). The phone cannot reach the compi
 - [ ] **D5** The same with +5 V already sinking (supply at 6 V): the warning stays (`#185`).
 - [ ] **D6** ESP32-S3 on 3 AA through the Shield or a breadboard, once in C++ with Wi-Fi switched on and once in MicroPython: `batteryVolts` agrees with the multimeter, the warning comes on the serial monitor (`#185`).
 - [ ] **D7** Fuse, JST XH and DC jack: put the real parts into the paper template of the Shield. The DC jack sits in three round holes of 3.2 mm; check that it does not wobble, and on which side its third contact is (`#185`, `#190`).
+- [ ] **D8** Motor driver HW-648, without any power: continuity between GND of the motor terminal and GND of the pin header. If there is none, `joinedWith` at `M_GND` in `catalog/modules/tb6612fng/module.json` has to go (`#194`).
+- [ ] **D9** Servo on 4 AA with common GND, board on USB: it moves, and the board does not restart when you hold the arm. Without the GND wire it does not follow the program (`SUP-07`). With a multimeter: current of the servo while it moves (180 mA are assumed) (`#194`).
+- [ ] **D10** Two TT motors on the driver and 4 AA: current from the battery while the robot drives. No source gives this value, the app calculates with 160 mA per motor without load (`#194`).
 
 These wait for hardware as well and have tickets of their own: `#101` (caliper check of the K-Comp V2), `#119` (LD2450 on a milled Shield), `#164` (regulator of the ESP32-S3 boards).
 

@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Overhead Lazy Loader Bridge for Opt-In Hardware Discrete Circuit UI (0 KB Loaded When Disabled)
-import { getActiveBoard } from '../boards';
-import { findMonitorDivider, isShieldConnector, isSourcePart } from '../core/power';
+import { getActiveBoard, getBoardGeometry } from '../boards';
+import { GRID_SNAP } from '../core/constants';
+import { computeSupplies, disconnectModuleFromSource, getCompDef, getDisplayLabel } from '../core/hardware';
+import { getRotatedBoxBounds } from '../core/routing';
 import { state } from '../core/state';
-import { settingsStore, type DerivedWorkspace } from '../store';
-import type { CircuitDocument, CircuitPartInstance } from '../types';
+import { t } from '../i18n/index';
+import { appBus, type DerivedWorkspace } from '../store';
+import { circuitScopeOf } from './circuit-scope';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from './circuit-slots';
 import { $ } from './dom-utils';
+import { getPlacedCardBounds, panToComponent } from './workbench/layout';
 
 export interface LazyCircuitUiController {
   sync(derived: DerivedWorkspace, scope: CircuitUiScope): void;
@@ -19,28 +23,8 @@ let cachedCtrl: LazyCircuitUiController | null = null;
 let loadingPromise: Promise<LazyCircuitUiController> | null = null;
 let latestDerived: DerivedWorkspace | null = null;
 
-/** Parts of a battery lead: a circuit made only of these and a source needs nothing but the short power list. */
-const LEAD_PARTS: ReadonlySet<string> = new Set(['switch', 'fuse', 'diode']);
-
-/** Source, lead, connector and the divider that measures the battery: all of it can be made with the supply card alone. */
-function isSupplyOnly(circuit: CircuitDocument): boolean {
-  const sources = circuit.parts.filter(isSourcePart);
-  const isSupplyPart = (p: CircuitPartInstance): boolean => isSourcePart(p) || LEAD_PARTS.has(p.partDefId) || isShieldConnector(p.partDefId);
-  if (sources.length === 0) return false;
-  if (circuit.parts.every(isSupplyPart)) return true;
-  const divider = new Set(sources.flatMap((s) => findMonitorDivider(getActiveBoard(), circuit, s)?.partIds ?? []));
-  return circuit.parts.every((p) => isSupplyPart(p) || divider.has(p.id));
-}
-
-/**
- * How much of the circuit UI is offered. `discreteCircuits` (Professional) opens all of it, `powerSources` (from
- * Intermediate on) only the supply. A project that already contains circuit parts shows them in every level.
- */
-export function getCircuitUiScope(): CircuitUiScope {
-  if (settingsStore.getFeature('discreteCircuits')) return 'full';
-  if (state.circuit?.parts.length) return isSupplyOnly(state.circuit) ? 'power' : 'full';
-  return settingsStore.getFeature('powerSources') ? 'power' : 'off';
-}
+/** How much of the circuit UI is offered for the current project, see `circuitScopeOf`. */
+export const getCircuitUiScope = (): CircuitUiScope => circuitScopeOf(state.circuit);
 
 export function isDiscreteCircuitUiEnabled(): boolean {
   return getCircuitUiScope() !== 'off';
@@ -89,6 +73,47 @@ export function syncHardwareCircuitUi(derived: DerivedWorkspace): Promise<void> 
     return Promise.resolve();
   }
   return loadController('modules');
+}
+
+/**
+ * Gives a servo or a motor driver a supply of its own: joins a battery that suits it, otherwise adds 4 AA with a common
+ * ground. One undo step; afterwards the card of the battery is open.
+ */
+export async function giveOwnSupply(instanceId: string): Promise<void> {
+  const { planOwnSupply } = await import('./circuit/module-supply-actions');
+  const inst = state.active.find((i) => i.instanceId === instanceId);
+  if (!inst) return;
+  const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instanceId);
+  const geom = getBoardGeometry();
+  const plan = planOwnSupply({
+    board: getActiveBoard(),
+    circuit: state.circuit,
+    active: state.active,
+    supplies: computeSupplies(),
+    inst,
+    moduleBounds: entry ? getRotatedBoxBounds(entry.box) : null,
+    boardBounds: { minX: geom.left, minY: geom.top, maxX: geom.right, maxY: geom.bottom },
+    cards: getPlacedCardBounds(),
+    gridStep: GRID_SNAP
+  });
+  if (!plan) return;
+  appBus.emit('history:push');
+  state.circuit = plan.doc;
+  plan.connect();
+  appBus.emit('ui:toast', { msg: t('supply.ownDone', { name: getDisplayLabel(getCompDef(inst.compId)), ref: plan.refDes }) });
+  appBus.emit('workspace:recompute');
+  if (!cachedCtrl) await loadController('modules');
+  panToComponent(instanceId);
+  appBus.emit('target:flash', { circuitPartId: plan.partId });
+}
+
+/** The other way round: a servo gets its 5 V from the board again, a motor driver has no motor supply any more. */
+export function takeOffSupply(instanceId: string): void {
+  const inst = state.active.find((i) => i.instanceId === instanceId);
+  if (!inst?.supplyNets) return;
+  appBus.emit('history:push');
+  disconnectModuleFromSource(inst);
+  appBus.emit('workspace:recompute');
 }
 
 export function notifyHardwareCircuitLocaleChange(): void {

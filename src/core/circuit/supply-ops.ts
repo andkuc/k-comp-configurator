@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wiring steps the app does for the user: plug a source into the jack or wire it to the Shield, put fuse, switch and diode into its lead (100% DOM-Free)
-import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, SupplyReport } from '../../types';
+import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplyReport } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import {
   ADAPTER_PART_ID, computeSupplyStatuses, FUSE_PART_ID, isSourcePart, pickFuse, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
@@ -61,8 +61,15 @@ export function spotBelow(doc: CircuitDocument, source: CircuitPartInstance, gap
 }
 
 /** Cuts the plus wire where the part belongs and puts it in between. */
-function insertLeadPart(doc: CircuitDocument, board: BoardProfile, source: CircuitPartInstance, kind: LeadPartKind, loadMa: number): CircuitDocument {
-  const { plusWay, input } = traceSupplyLead(board, doc, source);
+function insertLeadPart(
+  doc: CircuitDocument,
+  board: BoardProfile,
+  source: CircuitPartInstance,
+  kind: LeadPartKind,
+  loadMa: number,
+  loads: ReadonlyArray<SupplyLoad>
+): CircuitDocument {
+  const { plusWay, input } = traceSupplyLead(board, doc, source, loads);
   const order = LEAD_PARTS.map((p) => p.kind as string);
   const spec = LEAD_PARTS.find((p) => p.kind === kind)!;
   const before = plusWay.filter(({ stage }) => order.includes(stage.kind) && order.indexOf(stage.kind) < order.indexOf(kind)).at(-1);
@@ -86,19 +93,23 @@ function insertLeadPart(doc: CircuitDocument, board: BoardProfile, source: Circu
   return connectPartPins(cut, upstream.id, upstreamPin, added.part.id, spec.inPin).doc;
 }
 
-/** Puts the parts into the plus wire of a source: fuse, switch, diode, seen from the source. `boardMa` picks the fuse. */
+/**
+ * Puts the parts into the plus wire of a source: fuse, switch, diode, seen from the source. `boardMa` picks the fuse,
+ * `loads` are the modules the source feeds.
+ */
 export function insertLeadParts(
   doc: CircuitDocument,
   board: BoardProfile,
   partId: string,
   kinds: ReadonlyArray<LeadPartKind>,
-  boardMa = 0
+  boardMa = 0,
+  loads: ReadonlyArray<SupplyLoad> = []
 ): CircuitDocument {
-  const loadMa = computeSupplyStatuses(board, doc, boardMa, []).find((s) => s.partId === partId)?.report?.loadMa ?? boardMa;
+  const loadMa = computeSupplyStatuses(board, doc, boardMa, [], loads).find((s) => s.partId === partId)?.report?.loadMa ?? boardMa;
   let next = doc;
   for (const { kind } of LEAD_PARTS) {
     const source = next.parts.find((p) => p.id === partId);
-    if (source && kinds.includes(kind)) next = insertLeadPart(next, board, source, kind, loadMa);
+    if (source && kinds.includes(kind)) next = insertLeadPart(next, board, source, kind, loadMa, loads);
   }
   return next;
 }
@@ -117,10 +128,10 @@ export function listShieldConnectors(doc: CircuitDocument, board: BoardProfile, 
 }
 
 /** The label above a turned part sits higher. */
-const TURNED_LABEL_ROOM = 12;
+export const TURNED_LABEL_ROOM = 12;
 
 /** The pins of a connector look the same way as those of its source. Downwards, the minus wire would run behind the parts of the lead. */
-function turnOf(source: CircuitPartInstance, connector: ShieldConnector): number {
+export function turnOf(source: CircuitPartInstance, connector: ShieldConnector): number {
   return (source.rotation ?? 0) + (connector === 'dc-jack' ? 0 : 270);
 }
 

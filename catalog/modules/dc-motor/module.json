@@ -11,6 +11,7 @@
   "currentMa": 0,
   "protoArea": false,
   "requiresDriver": "tb6612fng",
+  "motor": { "minV": 3, "maxV": 6, "idleMa": 160, "stallMa": 1500, "source": "TT motor 1:48, measured at 6 V without load and blocked (https://www.adafruit.com/product/3777, read 2026-12-27)" },
   "maxPerDesign": 4,
   "pins": [],
   "viewBox": [

@@ -217,6 +217,8 @@ describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
       onMovePart: noop,
       onSelectWire: noop,
       onDeleteWire: noop,
+      onConnectModulePin: noop,
+      onCommitModuleWaypoints: noop,
       onCommitWaypoints: noop
     };
     renderCircuitWorkbenchLayer(doc, cb);

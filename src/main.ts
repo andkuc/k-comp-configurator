@@ -45,7 +45,7 @@ import {
   applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
 } from './ui/topbar-chrome';
 import { openBlockInfoLazy, openBlocksOverviewLazy, openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
-import { notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi } from './ui/circuit-bridge';
+import { giveOwnSupply, notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi, takeOffSupply } from './ui/circuit-bridge';
 import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
 import { bindUIEvents } from './ui/app-events';
 import { bindTitleTips } from './ui/input/title-tips';
@@ -82,7 +82,7 @@ function renderWorkspaceViews(derived: DerivedWorkspace): void {
   renderSram(sram);
   renderCurrent(usbCurrent, supplies);
   renderWarnings(warnings);
-  renderActiveComponentsInspector(dipStates);
+  renderActiveComponentsInspector(dipStates, supplies);
   syncHardwareCircuitUi(derived);
   renderCodeBlocksUI();
   renderApiBrowserUI();
@@ -107,6 +107,8 @@ appBus.on('ui:syncWorkbenchToggles', () => syncWorkbenchToggles());
 appBus.on('ui:setMobileView', ({ view }) => setMobileView(view));
 bindMobileViewPolicy();
 appBus.on('codeblock:spotlight', ({ blockId }) => setSpotlightBlock(blockId));
+appBus.on('supply:own', ({ instanceId }) => { void giveOwnSupply(instanceId); });
+appBus.on('supply:off', ({ instanceId }) => takeOffSupply(instanceId));
 appBus.on('history:push', () => pushUndoState());
 appBus.on('history:undo', () => { void performUndo(); });
 appBus.on('history:updateButtons', () => updateHistoryButtons());

@@ -1,0 +1,65 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// One click gives a servo or a motor driver a supply of its own (lazy: only the click loads the circuit code). Plans the
+// new circuit; the caller stores it as one undo step.
+import { createEmptyCircuit, wireModuleSource, type ModuleSource } from '../../core/circuit';
+import { connectModuleToSource, getSupplyPin, getWouldBeLoad, pickBestSharedPin } from '../../core/hardware';
+import { pickOwnSupply } from '../../core/power';
+import type { ActiveComponentInstance, BoardProfile, CircuitDocument, SupplyStatus } from '../../types';
+import { findFreeSpot, rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
+import { getCircuitPartWorkbenchPos } from './canvas-layer';
+import { CIRCUIT_PART_H, CIRCUIT_PART_W } from './part-svg';
+
+export interface OwnSupplyRequest {
+  readonly board: BoardProfile;
+  readonly circuit: CircuitDocument | null;
+  readonly active: ReadonlyArray<ActiveComponentInstance>;
+  readonly supplies: ReadonlyArray<SupplyStatus>;
+  readonly inst: ActiveComponentInstance;
+  /** Where the module lies, and what else is on the canvas. */
+  readonly moduleBounds: PlacementBounds | null;
+  readonly boardBounds: PlacementBounds;
+  readonly cards: ReadonlyArray<PlacementBounds>;
+  readonly gridStep: number;
+}
+
+export interface OwnSupplyPlan extends ModuleSource {
+  readonly refDes: string;
+  /** Moves the module pins; called within the undo step. */
+  readonly connect: () => void;
+}
+
+/** Room below a new battery for its switch and its connector. */
+const LEAD_ROOM = 150;
+
+const partBounds = (doc: CircuitDocument): PlacementBounds[] => doc.parts.map((p, idx) => {
+  const { x, y } = getCircuitPartWorkbenchPos(p, idx);
+  return rotatedRectBounds({ x, y, w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, p.rotation || 0);
+});
+
+/** Joins a source that suits the module, otherwise adds 4 AA next to it. Null when there is nothing left to do. */
+export function planOwnSupply(req: OwnSupplyRequest): OwnSupplyPlan | null {
+  const { board, active, supplies, inst } = req;
+  const load = getWouldBeLoad(active, inst);
+  const pin = getSupplyPin(inst);
+  if (!load || !pin) return null;
+  const doc = req.circuit?.boardId === board.id ? req.circuit : createEmptyCircuit(board.id);
+  // Already on a source: then only its ground wire is still missing.
+  const feeding = inst.supplyNets?.[pin.id] ? supplies.find((s) => s.report?.consumers.some((c) => c.instanceId === inst.instanceId)) : undefined;
+  const known = feeding ?? pickOwnSupply(doc, supplies, load);
+  const spot = known || !req.moduleBounds
+    ? null
+    : findFreeSpot(req.moduleBounds, { w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, req.boardBounds, [...req.cards, ...partBounds(doc)], req.gridStep, LEAD_ROOM);
+  const gndPinId = pickBestSharedPin('GND', inst.pinMap[pin.supply.groundPin] ?? null);
+  const source = gndPinId ? wireModuleSource(doc, board, { gndPinId, ...(known ? { partId: known.partId } : {}), ...(spot ? { workbenchPos: spot } : {}) }) : null;
+  if (!source) return null;
+  // The second click of a double click finds everything wired: no empty undo step.
+  const { groundPin } = pin.supply;
+  const isWired = inst.supplyNets?.[pin.id] === source.plusNet && Boolean(inst.pinMap[groundPin] || inst.supplyNets?.[groundPin]);
+  if (source.doc === doc && isWired) return null;
+  return {
+    ...source,
+    refDes: source.doc.parts.find((p) => p.id === source.partId)?.refDes ?? '',
+    connect: () => connectModuleToSource(inst, source)
+  };
+}

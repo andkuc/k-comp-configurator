@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Rewire State Machine, Drop-Target Discovery & Rewire Commit Actions
-import type { I2CHeaderPinRole, PinAttachment } from '../../../types';
+import type { ComponentDef, I2CHeaderPinRole, PinAttachment } from '../../../types';
 import { state } from '../../../core/state';
 import { $, showToast } from '../../dom-utils';
 import {
   getCompDef, getDisplayLabel, getSuitableBoardPins, applyI2CHeaderMapping,
-  autoConnectPendingPins, getPinUsageCounts, moduleSupportsDualPower
+  autoConnectPendingPins, clearSupplyNet, getPinUsageCounts, moduleSupportsDualPower
 } from '../../../core/hardware';
+import { canUseSupplyNet } from '../../../core/power';
 import { getBreadboardDropTarget, type BreadboardRail } from '../../../core/breadboard';
 import {
   getCarrierRowAnchorBoardPt, getCarrierRowHoleTargets, getCarrierPowerRailTargets,
@@ -24,6 +25,7 @@ import {
 } from '../shared';
 import { setHoveredNet } from './net-highlight';
 import { renderDragOverlay } from './drag-overlay';
+import { getModuleLinkHost } from './module-links';
 import type { LockedDropTarget, WireDragMeta, WireDragState, WireDropTarget } from './types';
 
 const I2C_PIN_ROLES = ['I2C_VCC', 'I2C_GND', 'I2C_SCL', 'I2C_SDA'] as const;
@@ -92,9 +94,17 @@ export function wireDragHandlers(press: PointerEvent, meta: WireDragMeta, immedi
       }
       onWireDragMove(ev);
     },
-    drop: onWireDragEnd,
+    drop: dropWire,
     cancel: cancelWireDrag
   };
+}
+
+/** A supply pin of a servo or a motor driver may also end at a part of the circuit, e.g. at a battery. */
+function listPartTargets(def: ComponentDef, pinId: string): WireDropTarget[] {
+  if (!canUseSupplyNet(def, pinId)) return [];
+  return (getModuleLinkHost()?.listTargets() ?? []).map((part) => ({
+    boardPinId: '', part, label: part.label, shortLabel: part.shortLabel, masterPt: part.pt
+  }));
 }
 
 function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
@@ -120,7 +130,7 @@ function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
     ? collectOccupiedCarrierHoles(inst.instanceId, pSpec.id)
     : { occupiedRowHoles: new Map<string, Set<number>>(), occupiedRailHoles: new Map<string, Set<number>>() };
 
-  const validTargets: WireDropTarget[] = [];
+  const validTargets: WireDropTarget[] = listPartTargets(def, pSpec.id);
   const lockedTargets: LockedDropTarget[] = [];
 
   if (isI2C && def.i2cHeaderSelectable && hasMultiI2cHeaders) {
@@ -192,7 +202,7 @@ function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
         validTargets.push(rTgt);
       }
     }
-  } else {
+  } else if (validTargets.length === 0) {
     return;
   }
 
@@ -290,6 +300,24 @@ function cancelWireDrag(): void {
   dw.unfadeWire();
 }
 
+/** The click after a drop is not for the element below. */
+function suppressNextClick(): void {
+  state.suppressClick = true;
+  setTimeout(() => { state.suppressClick = false; }, 60);
+}
+
+function dropWire(): void {
+  const dw = state.dragWire as WireDragState | null;
+  const part = dw?.snappedTarget?.part;
+  if (!dw || !part) {
+    onWireDragEnd();
+    return;
+  }
+  cancelWireDrag();
+  suppressNextClick();
+  getModuleLinkHost()?.connect(dw.instanceId, dw.compPinId, part);
+}
+
 function onWireDragEnd(): void {
   const dw = state.dragWire as WireDragState | null;
   if (!dw) return;
@@ -341,6 +369,7 @@ function onWireDragEnd(): void {
 
       if (newPin !== dw.origPin || JSON.stringify(nextAtt) !== origAttJson) {
         appBus.emit('history:push');
+        clearSupplyNet(inst, dw.compPinId);
         inst.pinMap[dw.compPinId] = newPin;
         if (inst.wireWaypoints) delete inst.wireWaypoints[dw.compPinId];
         if (nextAtt === null) delete inst.attachments[dw.compPinId];
@@ -366,6 +395,7 @@ function onWireDragEnd(): void {
             if (!curInst) return;
             appBus.emit('history:push');
             state.onboard[targetObId] = false;
+            clearSupplyNet(curInst, targetCompPinId);
             curInst.pinMap[targetCompPinId] = targetPin;
             if (curInst.wireWaypoints) delete curInst.wireWaypoints[targetCompPinId];
             autoConnectPendingPins();
@@ -380,8 +410,7 @@ function onWireDragEnd(): void {
   }
 
   state.dragWire = null;
-  state.suppressClick = true;
-  setTimeout(() => { state.suppressClick = false; }, 60);
+  suppressNextClick();
   const overlayLayer = $('#dragOverlayLayer') as SVGGElement | null;
   if (overlayLayer) overlayLayer.innerHTML = '';
   appBus.emit('workspace:recompute');

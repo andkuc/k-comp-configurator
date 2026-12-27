@@ -14,6 +14,7 @@ import type {
   UnconnectedPinRef
 } from '../types';
 import { resolveBoardNet } from './board-nets';
+import { isPinOpen } from './pin-tiers';
 import { mergeLogicalSignals, summarizeCircuitDocument } from './circuit-summary';
 import { summarizeShieldDocument } from './shield-summary';
 
@@ -56,8 +57,7 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     for (const p of def.pins) {
       const bpId = inst.pinMap[p.id];
       if (!bpId) {
-        const isOpt = p.tier === 'optional' || p.tier === 'config' || p.tier === 'unused';
-        if (p.selectable && !isOpt) {
+        if (isPinOpen(inst, p)) {
           unconnectedPins.push({
             instanceId: inst.instanceId,
             compId: inst.compId,
@@ -119,27 +119,30 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
   const circuitPartIds = new Set<string>();
   if (circuitDoc) {
     const circuitNetDefs = new Map(circuitDoc.nets.map((n) => [n.id, n]));
+    const netOf = (netId: string): ElectricalNet => {
+      const known = netMap.get(netId);
+      if (known) return known;
+      const cDef = circuitNetDefs.get(netId);
+      const net: ElectricalNet = {
+        id: netId,
+        label: cDef?.label || netId,
+        kind: cDef?.kind || 'signal',
+        scope: cDef?.scope === 'board' ? 'board' : 'shield-internal',
+        boardPinIds: cDef ? [...cDef.boardPinIds] : [],
+        endpoints: [],
+        shieldEndpoints: [],
+        usesBreadboard: false,
+        ...(cDef?.maxCurrentMa !== undefined ? { maxCurrentMa: cDef.maxCurrentMa } : {}),
+        ...(cDef?.nominalVoltageV !== undefined ? { nominalVoltageV: cDef.nominalVoltageV } : {})
+      };
+      netMap.set(netId, net);
+      return net;
+    };
     for (const part of circuitDoc.parts) {
       circuitPartIds.add(part.id);
       for (const [pinId, netId] of Object.entries(part.pinNets)) {
         if (!netId) continue;
-        let net = netMap.get(netId);
-        if (!net) {
-          const cDef = circuitNetDefs.get(netId);
-          net = {
-            id: netId,
-            label: cDef?.label || netId,
-            kind: cDef?.kind || 'signal',
-            scope: cDef?.scope === 'board' ? 'board' : 'shield-internal',
-            boardPinIds: cDef ? [...cDef.boardPinIds] : [],
-            endpoints: [],
-            shieldEndpoints: [],
-            usesBreadboard: false,
-            ...(cDef?.maxCurrentMa !== undefined ? { maxCurrentMa: cDef.maxCurrentMa } : {}),
-            ...(cDef?.nominalVoltageV !== undefined ? { nominalVoltageV: cDef.nominalVoltageV } : {})
-          };
-          netMap.set(netId, net);
-        }
+        const net = netOf(netId);
         if (!net.shieldEndpoints) net.shieldEndpoints = [];
         net.shieldEndpoints.push({
           partId: part.id,
@@ -147,6 +150,23 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
           footprintId: part.preferredPackageId || part.partDefId,
           padId: pinId,
           ...(part.patternInstanceId ? { patternInstanceId: part.patternInstanceId } : {})
+        });
+        totalConnections++;
+      }
+    }
+    // Servos and motors with a supply of their own hang on nets of the circuit.
+    for (const inst of active) {
+      const def = compById.get(inst.compId);
+      for (const p of def?.pins ?? []) {
+        const netId = inst.supplyNets?.[p.id];
+        if (!def || !netId || !circuitNetDefs.has(netId)) continue;
+        netOf(netId).endpoints.push({
+          instanceId: inst.instanceId,
+          compId: inst.compId,
+          compName: def.name,
+          compPinId: p.id,
+          compPinRole: p.role || 'SIGNAL',
+          boardPinId: null
         });
         totalConnections++;
       }

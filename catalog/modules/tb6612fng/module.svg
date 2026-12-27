@@ -98,9 +98,9 @@
   <text x="187.48" y="150.85" fill="#ffffff" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">GND</text>
   <g><circle cx="195.73" cy="167.63" r="5.63" fill="#94a3b8" stroke="#64748b" stroke-width="0.9"/><circle cx="195.73" cy="167.63" r="3.15" fill="#1e293b"/></g>
   <text x="187.48" y="169.91" fill="#93c5fd" font-family="monospace" font-size="6" font-weight="bold" text-anchor="end">5V</text>
-  <g><circle cx="52.85" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="52.85" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <g data-pin="M_VM" class="comp-pad"><circle cx="52.85" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="52.85" cy="205.73" r="3.15" fill="#1e293b"/></g>
   <text x="52.85" y="196.73" fill="#fca5a5" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">VM</text>
-  <g><circle cx="71.9" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="71.9" cy="205.73" r="3.15" fill="#1e293b"/></g>
+  <g data-pin="M_GND" class="comp-pad"><circle cx="71.9" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="71.9" cy="205.73" r="3.15" fill="#1e293b"/></g>
   <text x="71.9" y="196.73" fill="#cbd5e1" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">GND</text>
   <g><circle cx="90.95" cy="205.73" r="5.63" fill="url(#goldPad)" stroke="#92400e" stroke-width="0.9"/><circle cx="90.95" cy="205.73" r="3.15" fill="#1e293b"/></g>
   <text x="90.95" y="196.73" fill="#fdba74" font-family="monospace" font-size="6" font-weight="bold" text-anchor="middle">A1</text>

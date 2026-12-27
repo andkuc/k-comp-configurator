@@ -97,6 +97,19 @@ html[data-theme="light"] .supply-table .is-low {
   margin-top: 7px;
 }
 
+/* Line in the card of a servo or a motor driver (#194) */
+.comp-supply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--ink-bright);
+}
+.comp-supply-row span { flex: 1 1 130px; }
+
 /* Battery holder (#165): section in the inspector and the measuring card */
 /* As wide as its text: stretched over the column it would look like a field */
 .btn[data-holder-card] { align-self: flex-start; justify-self: start; }

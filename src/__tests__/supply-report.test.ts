@@ -167,7 +167,7 @@ describe('the other inputs', () => {
     expect(idsOf(behindDiode('battery:4xAA', { chemistry: 'nimh' }))).toEqual([]);
     const strong = behindDiode('battery:4xAA');
     expect([strong.requiredV, strong.pinLimitV, idsOf(strong)]).toEqual([3.05, 5.5, ['SUP-03']]);
-    expect(strong.input.stages).toEqual([{ kind: 'selector', ref: 'S4', position: 'OFF' }]);
+    expect(strong.input!.stages).toEqual([{ kind: 'selector', ref: 'S4', position: 'OFF' }]);
   });
 
   it('a board without data for its inputs gives no report', () => {
@@ -334,7 +334,7 @@ describe('a source beside the board, wired to the Shield (#185)', () => {
     const next = connectToShield(doc, KCOMP, id, connector, 95);
     expect(plusRefs(next, id)).toEqual(['F1', 'SW1', 'D1']);
     const status = statusOf(next);
-    expect([status.state, status.report!.input.id, status.report!.findings]).toEqual(['connected', 'EXT_HEADER', []]);
+    expect([status.state, status.report!.input!.id, status.report!.findings]).toEqual(['connected', 'EXT_HEADER', []]);
     expect(next.parts.filter((p) => !isOffBoardPart(p)).map((p) => p.refDes).sort()).toEqual(['D1', 'F1', 'J1', 'SW1']);
     const source = next.parts.find((p) => p.id === id)!;
     expect(findSourceConnector(next, source)).toMatchObject({ partDefId: connector, refDes: 'J1' });
@@ -349,7 +349,7 @@ describe('a source beside the board, wired to the Shield (#185)', () => {
   it('takes the input that suits the source', () => {
     const inputOf = (choice: string, board: BoardProfile, params?: Params): string | undefined => {
       const { doc, id } = unwired(choice, board, params);
-      return statusOf(connectToShield(doc, board, id, choice === 'dc-adapter' ? 'dc-jack' : 'jst-xh', 95)).report?.input.id;
+      return statusOf(connectToShield(doc, board, id, choice === 'dc-adapter' ? 'dc-jack' : 'jst-xh', 95)).report?.input?.id;
     };
     expect([inputOf('battery:9V', KCOMP), inputOf('dc-adapter', KCOMP, { volts: 9 }), inputOf('dc-adapter', KCOMP, { volts: 5 })])
       .toEqual(['EXT_HEADER', 'EXT_HEADER', '5V_PIN']);

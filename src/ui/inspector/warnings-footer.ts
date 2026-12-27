@@ -14,7 +14,8 @@ import { t } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
-import type { SramBreakdown, SupplyStatus, UsbCurrentEstimate, WarningItem } from '../../types';
+import type { SramBreakdown, SupplyStatus, UsbCurrentEstimate, WarningItem, WarningQuickAction } from '../../types';
+import { offersSupply } from '../circuit-scope';
 
 export function renderSram(sramInfo: SramBreakdown | number | null | undefined): void {
   const isObj = typeof sramInfo === 'object' && sramInfo !== null;
@@ -65,15 +66,23 @@ export function renderCurrent(cur: UsbCurrentEstimate, supplies: ReadonlyArray<S
 
 const warningIcon = (w: WarningItem): string => (w.actionNeeded ? '⚡' : w.advisory ? 'ℹ' : '⚠');
 
+function quickActionHtml(qa: WarningQuickAction): string {
+  if (qa.pinReassign) {
+    return `<button class="warn-quick-btn" type="button" data-quick-inst="${escapeHtml(qa.pinReassign.instanceId)}" data-quick-cpin="${escapeHtml(qa.pinReassign.compPinId)}" data-quick-npin="${escapeHtml(qa.pinReassign.newPinId)}">${escapeHtml(qa.label)}</button>`;
+  }
+  if (qa.ownSupply) {
+    // Batteries are offered from Intermediate on, or when the project already has one.
+    return offersSupply(state.circuit)
+      ? `<button class="warn-quick-btn" type="button" data-quick-supply="${escapeHtml(qa.ownSupply.instanceId)}">${escapeHtml(qa.label)}</button>`
+      : '';
+  }
+  return `<button class="warn-quick-btn" type="button" data-quick-free="${escapeHtml(qa.onboardId || '')}">${escapeHtml(t('warn.disableBtn', { label: qa.label }))}</button>`;
+}
+
 /** One row per warning. In the sheet "locate" is a button, so it can be reached without a mouse. */
 function warningsHtml(warns: WarningItem[], inSheet = false): string {
   return warns.map((w, idx) => {
-    const quickHtml = (w.quickActions && w.quickActions.length)
-      ? w.quickActions.map((qa) => qa.pinReassign
-          ? `<button class="warn-quick-btn" type="button" data-quick-inst="${escapeHtml(qa.pinReassign.instanceId)}" data-quick-cpin="${escapeHtml(qa.pinReassign.compPinId)}" data-quick-npin="${escapeHtml(qa.pinReassign.newPinId)}">${escapeHtml(qa.label)}</button>`
-          : `<button class="warn-quick-btn" type="button" data-quick-free="${escapeHtml(qa.onboardId || '')}">${escapeHtml(t('warn.disableBtn', { label: qa.label }))}</button>`
-        ).join('')
-      : '';
+    const quickHtml = (w.quickActions ?? []).map(quickActionHtml).join('');
     const hasTarget = !!w.target;
     const locateHint = hasTarget ? ` title="${escapeHtml(t('warn.clickToLocate'))}"` : '';
     const jumpIcon = !hasTarget ? '' : inSheet
@@ -106,10 +115,19 @@ function bindWarningActions(root: HTMLElement, warns: WarningItem[], before: () 
     });
   });
 
+  root.querySelectorAll<HTMLElement>('[data-quick-supply]').forEach((btn) => {
+    btn.addEventListener('click', (e: MouseEvent) => {
+      e.stopPropagation();
+      const inst = btn.dataset.quickSupply;
+      before();
+      if (inst) appBus.emit('supply:own', { instanceId: inst });
+    });
+  });
+
   root.querySelectorAll<HTMLElement>('.warn-item.is-clickable').forEach((row) => {
     row.addEventListener('click', (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('[data-quick-free]') || target?.closest('[data-quick-npin]')) return;
+      if (target?.closest('.warn-quick-btn')) return;
       const idx = parseInt(row.dataset.warnIdx || '-1', 10);
       const w = warns[idx];
       if (!w || !w.target) return;

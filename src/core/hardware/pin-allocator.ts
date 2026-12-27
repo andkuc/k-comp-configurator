@@ -14,7 +14,7 @@ import type {
   PinClaim,
   SuitableBoardPin
 } from '../../types';
-import { getCompDef, getDisplayLabel, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
+import { getCompDef, getDisplayLabel, isPinOpen, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
 import { findMonitorDivider, isSourcePart } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
 
@@ -460,8 +460,7 @@ export function getPendingPins(): PendingPinEntry[] {
     const def = getCompDef(inst.compId);
     if (!def) continue;
     for (const p of def.pins) {
-      if (!p.selectable || !isRequiredPin(p)) continue;
-      if (inst.pinMap[p.id]) continue;
+      if (!isPinOpen(inst, p)) continue;
       const cands = getSuitableBoardPins(p, inst.instanceId, p.id);
       const eligibleOnboard = cands.filter(
         (c) => !c.takenBy && c.onboardBy && !c.onboardBy.lockedBySlot && !c.onboardBy.hardwired
@@ -478,7 +477,7 @@ export function autoConnectPendingPins(): string[] {
     const def = getCompDef(inst.compId);
     if (!def) continue;
     for (const p of def.pins) {
-      if (!p.selectable || !isRequiredPin(p) || inst.pinMap[p.id]) continue;
+      if (!isPinOpen(inst, p)) continue;
       const cands = getSuitableBoardPins(p, inst.instanceId, p.id);
       const freePin = cands.find((c) => !c.takenBy && !c.onboardBy);
       if (freePin) {

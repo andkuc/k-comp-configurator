@@ -3,6 +3,7 @@
 // Pure Component Catalog & Board-Aware Capability Queries (Optional Pins, I2C Addresses & Dual Power Rails)
 import { state } from '../state';
 import { normalizeCodeProfile } from '../code-profiles';
+import { isOptionalPin } from '../pin-tiers';
 import { getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { tComp } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
@@ -13,6 +14,8 @@ import type {
   PowerRailChoice,
   UartAssignment
 } from '../../types';
+
+export { isOptionalPin, isPinOpen, isRequiredPin } from '../pin-tiers';
 
 const HIGH_BAUD_UART_IDS = new Set(['ld2410c', 'ld2450', 'as608']);
 
@@ -27,14 +30,6 @@ export function countActiveByCompId(compId: string): number {
 export function getDisplayLabel(def: ComponentDef | null | undefined): string {
   if (!def) return '';
   return tComp(def, 'friendlyName') || def.friendlyName || def.name;
-}
-
-export function isOptionalPin(pinSpec: ComponentPinSpec | null | undefined): boolean {
-  return Boolean(pinSpec && (pinSpec.tier === 'optional' || pinSpec.tier === 'config' || pinSpec.tier === 'unused'));
-}
-
-export function isRequiredPin(pinSpec: ComponentPinSpec | null | undefined): boolean {
-  return Boolean(pinSpec && !isOptionalPin(pinSpec));
 }
 
 export interface EffectiveCardinalityLimit {

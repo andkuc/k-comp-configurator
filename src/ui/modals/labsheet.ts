@@ -15,6 +15,7 @@ import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
 import { appBus } from '../../store/bus';
 import { buildSupplyBomLines } from './labsheet-supply';
+import { listJumperPins, listSupplyWires, listWiredPins, needsMotorSupply, pinDestination } from './labsheet-wires';
 
 function classifyWireColor(hex: string | undefined) {
   const c = String(hex || '').toLowerCase();
@@ -85,7 +86,7 @@ function buildBomData() {
       source: t('print.bomLevelShifterNote')
     });
   }
-  if (byComp.has('tb6612fng')) {
+  if (needsMotorSupply(state.active, getCompDef)) {
     items.push({ qty: 1, name: t('print.bomBattery'), spec: t('print.bomBatterySpec'), source: t('print.bomBatteryNote') });
   }
   if (byComp.has('ad8232')) {
@@ -149,7 +150,7 @@ function buildBomData() {
     }
 
     const moduleHasFemaleSocket = !!def.protoArea || def.id === 'sg90-180' || def.id === 'sg90-360';
-    for (const p of def.pins) {
+    for (const p of listJumperPins(def)) {
       if (isStandaloneMaleHeader) {
         // Standalone ESP32-S3 male pin headers: female-socket modules need M-F, male-pin breakouts need F-F
         if (moduleHasFemaleSocket) mfCount++;
@@ -404,6 +405,7 @@ export function openPrintStopSheet() {
         </tr>`);
     }
   }
+  const wiring = { board, circuit: state.circuit, supplies: computeSupplies() };
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
@@ -422,13 +424,12 @@ export function openPrintStopSheet() {
           <td>${escapeHtml(t('print.dcDest'))}</td>
         </tr>`);
     } else {
-      for (const p of def.pins) {
-        const bpId = inst.pinMap[p.id];
+      for (const p of listWiredPins(inst, def)) {
         const bbBranch = state.breadboardRails
           .flatMap((r) => r.branches)
           .find((b) => b.box.inst.instanceId === inst.instanceId && b.p.id === p.id);
         const carrierHole = carrierActive ? state.carrierWireMap?.[`${inst.instanceId}::${p.id}`] : null;
-        const rawPinLbl = bpId ? (board.pins[bpId]?.label || bpId) : t('print.unassigned');
+        const rawPinLbl = pinDestination(inst, p.id, wiring);
 
         let bLbl = rawPinLbl;
         if (bbBranch && bbBranch.bbHole) {
@@ -450,6 +451,14 @@ export function openPrintStopSheet() {
       }
     }
   }
+
+  wireRows.push(...listSupplyWires(wiring).map(({ item, pin, dest }) => `
+    <tr>
+      <td><span class="print-chk"></span></td>
+      <td><strong>${escapeHtml(item)}</strong></td>
+      <td>${escapeHtml(pin)}</td>
+      <td><strong>${escapeHtml(dest)}</strong></td>
+    </tr>`));
 
   const safetyNotes = [
     ...warnings.map((w) => w.text),

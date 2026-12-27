@@ -3,8 +3,8 @@ docQuality: reviewed
 friendlyName: Dual Motor Driver Shield
 subtitle: I2C Dual DC Motor Driver Shield
 maxReason: Supports up to 2 shields (0x30 + 0x2F via AD0 solder bridge) for 4WD robots.
-shortWarn: "3.3V logic + RST→RESET. External 6–12V battery on VM. (2nd shield: bridge AD0 → 0x2F)"
-howToConnect: Wire 3V3 → K-Comp 3.3V (NOT 5V!), RST → K-Comp RESET, and GND/D1(SCL)/D2(SDA) to an I²C header. Power the motors via an external 6–12V battery on the VM/GND screw terminals.
+shortWarn: "3.3V logic + RST→RESET. External 4.5–13.5V battery on VM. (2nd shield: bridge AD0 → 0x2F)"
+howToConnect: Wire 3V3 → K-Comp 3.3V (NOT 5V!), RST → K-Comp RESET, and GND/D1(SCL)/D2(SDA) to an I²C header. Power the motors via a battery of their own (4.5–13.5V, for TT motors at most 6V) on the VM/GND screw terminals.
 summary: The I²C Dual Motor Driver Shield (HW-648 V1.0.1) lets you control up to two DC motors (four motors by chaining two shields). You can set each motor's speed, spin direction, braking mode, and timed or angle-based movements with simple commands.
 ideas:
   - 2WD or 4WD autonomous robot car
@@ -20,8 +20,9 @@ flow:
   - Motors A & B
 flowNote: The onboard STM32 decodes I2C packets and drives the dual TB6612FNG H-bridges using external VM power.
 hardwarePitfalls:
-  - critical: Never power VM from the MCU 5V pin; motor startup spikes reset the board. Always use an external 5–15 V battery pack or bench supply with common GND.
+  - critical: Never power VM from the MCU 5V pin; motor startup spikes reset the board. Always use a battery of their own or a bench supply with 4.5–13.5 V and common GND. Above 15 V the driver breaks.
   - critical: Logic supply (+3V3) must be 3.3V only — never connect 5V or VM to the 3V3 pin.
+  - warning: A blocked TT motor draws about 1.5 A at 6 V, but the driver carries only 1.2 A for long. Switch the motor off as soon as the robot is stuck.
   - warning: On the back of the shield, ensure the middle STBY pad is bridged to I2C and the RST solder jumper is bridged.
 ---
 

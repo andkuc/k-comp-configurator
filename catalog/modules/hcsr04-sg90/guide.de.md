@@ -1,6 +1,6 @@
 ---
 docQuality: reviewed
-sourceHash: 13366dfd
+sourceHash: 1876db40
 friendlyName: Drehbarer Ultraschall-Radar
 subtitle: Schwenkbarer Ultraschall-Abstandsscanner
 maxReason: Belegt 2 Digital-Pins + 1 PWM-Pin für einen einzelnen Radar-Turm.
@@ -19,7 +19,8 @@ flow:
   - Mechanische Drehung
 flowNote: Die Pulsdauer (544–2400 µs alle 20 ms) bestimmt Winkel oder Drehgeschwindigkeit.
 hardwarePitfalls:
-  - critical: Blockierte oder mehrere SG90 ziehen Spitzen von 500–700 mA und können die MCU am USB-Port neu starten; ab 2 Servos eigene 5V-Quelle mit gemeinsamem GND nutzen.
+  - critical: Ein blockierter SG90 zieht bis zu 600 mA und kann die MCU am USB-Port neu starten. Dann hilft eine eigene Batterie — 4 AA-Zellen (4,8–6 V) mit gemeinsamem GND. Ab Intermediate fügt sie ein Knopf in der Modulkarte hinzu.
+  - critical: Nimm für den SG90 nie mehr als 4 AA-Zellen (6 V), und verbinde ihr Plus nie mit 5V am Board.
   - warning: Das Überdrücken der 0°/180°-Anschläge beschädigt das Kunststoffgetriebe.
 ---
 

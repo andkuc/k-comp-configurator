@@ -273,7 +273,7 @@ function placeBaseHeaderPins(ctx: Ctx, doc: ShieldDocument, board: BoardProfile,
 }
 
 function placeConnectorPins(ctx: Ctx, doc: ShieldDocument, padsByPart: Map<string, ResolvedPad[]>, center: PointUm): void {
-  const netLabels = new Map(doc.nets.map((n) => [n.id, n.label || n.id]));
+  const nets = new Map(doc.nets.map((n) => [n.id, n]));
   for (const part of doc.parts) {
     if (part.role === 'base-header') continue;
     // #78: every connector by its electrical model (jumpers and test points are not), plus every module bridge
@@ -287,7 +287,10 @@ function placeConnectorPins(ctx: Ctx, doc: ShieldDocument, padsByPart: Map<strin
     const { normal, centroid } = rowGeometry(pads, center);
     const rotationDeg = normalRotationDeg(normal);
     for (const pad of pads) {
-      const text = shortenConnectorPinLabel(pad.padName, netLabels.get(pad.netId));
+      const net = nets.get(pad.netId);
+      // The plus pin of a servo is called 5V. With a battery of its own it carries another voltage: then its net is printed.
+      const name = net?.ownSupply && /5V$/.test(pad.padName) ? '' : pad.padName;
+      const text = shortenConnectorPinLabel(name, net?.label || net?.id);
       if (!text) continue;
       const away = normal.x * (pad.xUm - centroid.x) + normal.y * (pad.yUm - centroid.y);
       const dir = away < -50 ? { x: -normal.x, y: -normal.y } : normal;

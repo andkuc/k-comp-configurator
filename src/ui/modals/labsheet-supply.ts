@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lines of the lab sheet's parts list for batteries and adapters: cells, holder or clip, plug and the parts in the lead
-import { formatNumber, sourceLabel } from '../../core/hardware';
+import { consumerNames, formatNumber, sourceLabel } from '../../core/hardware';
 import { t } from '../../i18n/index';
 import { findSourceConnector, FUSE_PART_ID, isShieldConnector } from '../../core/power';
 import type { BoardPowerInput, CircuitDocument, CircuitPartInstance, SupplyStatus } from '../../types';
@@ -37,8 +37,10 @@ function connectorPlug(connector: CircuitPartInstance | undefined): { readonly n
   return { name: `${t('supply.bomPlug')} ${formatNumber(5.5, 1)} × ${formatNumber(2.1, 1)} mm`, spec: t('supply.plugPlusInside') };
 }
 
-function sourceLines({ source, refDes, report }: SupplyStatus, part: CircuitPartInstance | undefined, connector: CircuitPartInstance | undefined): BomLine[] {
-  const input = report?.input.connector === 'barrel-jack' ? report.input : undefined;
+function sourceLines({ source, refDes: ref, report }: SupplyStatus, part: CircuitPartInstance | undefined, connector: CircuitPartInstance | undefined): BomLine[] {
+  // With two batteries on the table the list says which one belongs to the servo.
+  const refDes = report && !report.input ? `${ref} (${consumerNames(report.consumers)})` : ref;
+  const input = report?.input?.connector === 'barrel-jack' ? report.input : undefined;
   if (source.kind === 'adapter') {
     const spec = [`${sourceLabel(source)}, ${source.maxMa} mA`, ...(input ? [plugName(input), connectionText(input)] : [])];
     return [{ qty: 1, name: t('supply.adapter'), spec: spec.join(' · '), source: refDes }];

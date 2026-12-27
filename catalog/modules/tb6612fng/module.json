@@ -60,6 +60,24 @@
       "role": "I2C_SDA",
       "color": "#10b981",
       "selectable": false
+    },
+    {
+      "id": "M_VM",
+      "label": "VM (Motor Supply +)",
+      "role": "MOTOR_VM",
+      "tier": "supply",
+      "color": "#ef4444",
+      "selectable": false,
+      "supply": { "groundPin": "M_GND", "minV": 2.5, "fullV": 4.5, "reducedMa": 400, "maxV": 13.5, "peakV": 15, "motorOutputs": 2, "source": "TB6612FNG: 2.5 to 13.5 V, 1.0 A per channel from 4.5 V on and 0.4 A below, absolute maximum 15 V (Toshiba 2014-10-01, page 3, https://kyohritsu.com/eclib/OTHER/DATASHEET/TOSHIBA/tb6612.pdf)" }
+    },
+    {
+      "id": "M_GND",
+      "label": "GND (Motor Supply −)",
+      "role": "GND",
+      "tier": "supply",
+      "color": "#334155",
+      "selectable": false,
+      "joinedWith": "GND"
     }
   ],
   "viewBox": [
@@ -86,6 +104,14 @@
     "D2": [
       195.73,
       91.43
+    ],
+    "M_VM": [
+      52.85,
+      205.73
+    ],
+    "M_GND": [
+      71.9,
+      205.73
     ]
   },
   "shieldBridge": {

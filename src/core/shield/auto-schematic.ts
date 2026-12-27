@@ -69,9 +69,9 @@ function esc(raw: string): string {
     .replaceAll('"', '&quot;');
 }
 
-function netColor(netId: string, pal: SchematicPalette): string {
+function netColor(netId: string, pal: SchematicPalette, ownSupplies: ReadonlySet<string>): string {
   if (netId === 'NET_GND') return pal.gnd;
-  if (isSupplyNetId(netId) || netId.includes('VLOAD') || netId.includes('VEXT')) return pal.power;
+  if (isSupplyNetId(netId) || ownSupplies.has(netId) || netId.includes('VLOAD') || netId.includes('VEXT')) return pal.power;
   return pal.signal;
 }
 
@@ -161,6 +161,7 @@ export function renderAutoSchematicSvg(
   const pal = getSchemPalette(Boolean(opts.lightTheme));
   const dc = opts.dcReport || null;
   const netLabels = new Map(doc.nets.map((n) => [n.id, n.label]));
+  const ownSupplies = new Set(doc.nets.filter((n) => n.ownSupply).map((n) => n.id));
 
   const userParts = doc.parts.filter(
     (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper'
@@ -262,7 +263,7 @@ export function renderAutoSchematicSvg(
       const pinElems: string[] = [];
       leftPins.forEach(([padId, netId], i) => {
         const yOff = cy + (i - (leftPins.length - 1) / 2) * 16;
-        const colNet = netColor(netId, pal);
+        const colNet = netColor(netId, pal, ownSupplies);
         const lbl = netLabels.get(netId) || netId || 'NC';
         const vStr = dc?.nets.get(netId) ? ` ${dc.nets.get(netId)!.voltageV.toFixed(2)}V` : '';
         pinElems.push(
@@ -272,7 +273,7 @@ export function renderAutoSchematicSvg(
       });
       rightPins.forEach(([padId, netId], i) => {
         const yOff = cy + (i - (rightPins.length - 1) / 2) * 16;
-        const colNet = netColor(netId, pal);
+        const colNet = netColor(netId, pal, ownSupplies);
         const lbl = netLabels.get(netId) || netId || 'NC';
         const vStr = dc?.nets.get(netId) ? ` ${dc.nets.get(netId)!.voltageV.toFixed(2)}V` : '';
         pinElems.push(
@@ -305,7 +306,7 @@ export function renderAutoSchematicSvg(
   const busRows = busNets
     .map((net, idx) => {
       const y = 84 + idx * 28;
-      const col = netColor(net.id, pal);
+      const col = netColor(net.id, pal, ownSupplies);
       const nr = dc?.nets.get(net.id);
       const valTxt = nr
         ? `${nr.voltageV.toFixed(2)}V${nr.adcCount !== undefined ? ` (${nr.adcCount})` : ''}`

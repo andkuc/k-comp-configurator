@@ -1,9 +1,9 @@
 ---
 docQuality: reviewed
-sourceHash: b6892ae6
+sourceHash: a3167dae
 friendlyName: Servomotor me Rrotullim të Vazhdueshëm
 subtitle: Mikro Servo me Rrotullim 360°
-maxReason: Deri në 3 servo përshtaten mirë me pinat PWM dhe kufirin 5V USB.
+maxReason: Deri në 3 servo, nga një pin PWM secila. Kur lëvizin disa njëherësh, u duhet një bateri e veçantë.
 howToConnect: Teli portokalli → cilido pin PWM (~D9, ~D3, ~D5, ~D6, ~D10 ose ~D11), I kuq → 5V, Kafe → GND.
 summary: Mikro-Servo SG90 është një motor i vogël dhe i lehtë për lëvizje të sakta. Ndryshe nga një motor standard DC që rrotullohet lirisht, një servoje mund t'i thuhet saktësisht ku të drejtohet ose sa shpejt të rrotullohet. Përdoren nga krahët robotikë deri te rrotat.
 ideas:
@@ -19,7 +19,8 @@ flow:
   - Rrotullimi Fizik
 flowNote: Gjerësia e pulsit (544–2400 µs çdo 20 ms) i tregon servos këndin ose shpejtësinë e rrotullimit.
 hardwarePitfalls:
-  - critical: Servot e bllokuara ose disa servo tërheqin 500–700 mA dhe mund të rinisin MCU në USB; përdorni furnizim 5V me GND të përbashkët.
+  - critical: Një SG90 i bllokuar tërheq deri në 600 mA dhe mund të rinisë MCU në USB. Atëherë ndihmon një bateri e veçantë — 4 bateri AA (4,8–6 V) me GND të përbashkët. Nga niveli Intermediate e shton një buton në kartën e modulit.
+  - critical: Mos përdor kurrë më shumë se 4 bateri AA (6 V) për SG90 dhe mos e lidh kurrë plusin e tyre me 5V të bordit.
   - warning: Shtyrja e krahut përtej kufijve mekanikë 0°/180° dëmton dhëmbëzorët plastikë.
 ---
 

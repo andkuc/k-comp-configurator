@@ -1,6 +1,6 @@
 # Batteries, Holders & External Power: Concept
 
-> **Status:** 2026-12-27 · `PS-0` (`#153`), `PS-1` (`#155`), `PS-2` (`#165`) and `PS-3` (`#185`) done, `PS-4` is next · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
+> **Status:** 2026-12-27 · `PS-0` (`#153`), `PS-1` (`#155`), `PS-2` (`#165`), `PS-3` (`#185`) and `PS-4` (`#194`) done, `PS-5` is decided later · findings from `k-comp-configurator@0b154b2`, board data from `K-CompV2.sch` in `k-comp-next@89deedf` · all decisions of §9 are made
 > **Scope:** 9 V blocks and AA/AAA packs as parts: electrically (jack, `VIN`, 5 V), mechanically (parametric holders on the Shield or beside the board) and as a teaching topic. Plus what else belongs to this group.
 > **Related:** [`ENCLOSURE_3D_PRINT_CONCEPT.md`](./ENCLOSURE_3D_PRINT_CONCEPT.md) (#80, `service-access` and `supply`) · [`BACKLOG.md`](./BACKLOG.md) #101 (measuring the K-Comp V2)
 
@@ -10,7 +10,7 @@
 - **The outline of a holder can be computed, its holes cannot.** One rule per cell size meets the width of all eight AA/AAA holders of a manufacturer's catalog within 0.4 mm. Hole positions follow no rule at all. So the app derives the outline, asks for the holes, and never invents a drill hole.
 - **Packs of 4 and 5 AA do not suit the DC jack of the K-Comp V2.** It needs about 7.8 V for clean 5 V. 6 cells work for a while, 8 cells work well. A pack of 4 is right for servos and motors. This is the best lesson of the whole topic, so the app should show it instead of hiding the packs.
 - **On the K-Comp V2 only the 9 V holder and a single AA holder fit flat on the Shield.** For all other packs "beside the board, with a cable" is the normal case and has to be the default.
-- **Done:** `VIN` and the jack are real electrical connections (`PS-0`). Batteries and adapters are parts, and a card says whether they suit the board and for how long (`PS-1`). Holders have a geometry (`PS-2`). A lead gets its fuse and switch with one click, and a program warns when the battery is low (`PS-3`).
+- **Done:** `VIN` and the jack are real electrical connections (`PS-0`). Batteries and adapters are parts, and a card says whether they suit the board and for how long (`PS-1`). Holders have a geometry (`PS-2`). A lead gets its fuse and switch with one click, and a program warns when the battery is low (`PS-3`). Servos and motors get a battery of their own with one click (`PS-4`).
 
 ## 2. Findings before `PS-0`
 
@@ -38,7 +38,7 @@ POWER header, pin VIN ─────┘
 | The jack has a body, a keep-out and an enclosure hint, but no terminal that a wire can reach. | `src/boards/kcomp-v2/board.json` |
 | `VIN` can be wired on the canvas but is missing in the pin list of the inspector. | `inspector-panel.ts` |
 | The current budget is always the one of USB (500 mA). | `resources.ts`, `usb-power-budget` |
-| A second supply for motors cannot be wired: the TB6612 module has no motor supply pins, the servo accepts only `5V`. The lab sheet lists a general "External Motor Power Supply" instead. | `catalog/modules/`, `labsheet.ts` |
+| A second supply for motors cannot be wired: the TB6612 module has no motor supply pins, the servo accepts only `5V`. The lab sheet lists a general "External Motor Power Supply" instead. Solved with `PS-4` (§6.4). | `catalog/modules/`, `labsheet.ts` |
 | Circuit templates for a protected power input and for a voltage divider exist, but no module uses them and I found no button for them. | `src/core/shield/patterns/defs.ts` |
 
 ### 2.3 The holders on the market
@@ -93,7 +93,7 @@ The jack needs 5 V + 2 V (regulator) + 0.8 V (D2) = **7.8 V**. The 2 V are the d
 | :--- | :--- | :--- | :--- |
 | 3 AA | 4.5 / 4.8 V | no | ESP32-S3 at its 5 V pin for short demonstrations (§3.1), behind the diode clean for about a fifth of the capacity |
 | 4 AA | 6.0 / 6.4 V | **no:** about 3.6 V arrive at best | servos and motors as a second supply. **Never on the 5 V pin:** 6.4 V is above the 6.0 V limit of the ATmega328P |
-| 5 AA | 7.5 / 8.0 V | **no:** below 7.8 V almost at once | motors |
+| 5 AA | 7.5 / 8.0 V | **no:** below 7.8 V almost at once | motors made for more than 6 V, behind a motor driver. For the usual TT motor (3 to 6 V) and for servos they are too strong; 5 AA NiMH (6.0 V) suit the TT motor |
 | 6 AA | 9.0 / 9.6 V | yes, clean down to 1.30 V per cell, about a third of the run time at 100 mA | short demonstrations |
 | 8 AA | 12.0 / 12.8 V | **yes**, clean down to 0.97 V per cell, nearly the whole capacity | projects that run for hours, up to about 100 mA |
 | 9 V block | 9.0 / 9.6 V | yes, clean for about a fifth of its run time at 30 mA | small, light, small currents; no servos, no motors |
@@ -155,8 +155,8 @@ Every supply is judged by the same three questions, each with a visible calculat
 | "9 V is 9 V" | 9 V block and 6 AA next to each other: same voltage, about five times the capacity |
 | "More cells last longer" | In series the voltages add up, the mAh do not |
 | "The battery is still at 7 V, so it is fine" | The chain shows where the 5 V break down |
-| "The servo resets my board" | Current peak × internal resistance = voltage drop |
-| "Two supplies, nothing works" | The common GND wire is missing |
+| "The servo resets my board" | A blocked servo draws up to 600 mA, USB gives 500 for everything. The card of the servo asks the question and adds a battery of its own (§6.4) |
+| "Two supplies, nothing works" | The common GND wire is missing. `SUP-07` says so and connects it |
 | Reading a drawing, using calipers | The measuring card (§5.3) and the paper test print |
 
 ### 4.3 Skill levels
@@ -253,7 +253,7 @@ The Keystone drawings of the AA holders give the diameter of the holes, but not 
 | **With `PS-3`** | Resettable fuse (PPTC) | The most important protection part (§6.1) |
 | | Battery measurement: voltage divider plus code block | Joins electronics, `analogRead()` and maths (§6.2) |
 | | Connectors JST-XH and DC jack for the Shield | What real projects use (§6.3) |
-| **Next** | Motor supply pins on TB6612 and servos | Only then do 4 and 5 AA have a use |
+| **With `PS-4`** | Motor supply pins on TB6612 and servos | Only then do 4 AA have a use (§6.4) |
 | **Later** | Buck and boost converter modules | Comparison with the LM7805: heat or efficiency |
 | | 18650 in a holder **with** protection circuit | Useful for ESP32 projects, needs its own safety rules |
 | | USB power bank | Works at once, but many switch off at small currents |
@@ -292,6 +292,24 @@ A source without wires offers two ways: to the jack of the board, or through the
 - **The opening has to be moved to the edge of the Shield by hand** (`#192`).
 - **Not on the Tiny Arc Buddy:** its `VCC` is on no header of the Shield.
 
+### 6.4 A Second Supply for Servos and Motors
+
+The board stays on USB or its own battery, the servo gets a second one, and both share GND.
+
+| Load | Works with | Too much | Current |
+| :--- | :--- | :--- | :--- |
+| Servo SG90 | 4.8 to 6 V | above 6.6 V when fresh | 180 mA moving, below 600 mA blocked |
+| Motor driver TB6612FNG, pin `VM` | 2.5 to 13.5 V, full current from 4.5 V on (1.0 A per channel, 0.4 A below) | 15 V | none of its own, its motors decide |
+| TT motor 1:48 behind the driver | 3 to 6 V | more than 6 V: warning, the program can still run it slower | 160 mA without load, 1.5 A blocked at 6 V |
+
+- **One button in the module card** adds 4 AA, wires plus to the servo or to `VM`, and minus to GND of the board. Back works the same way. A second servo joins a battery that suits it. Wires can be drawn by hand as well, from both ends, with the mouse, by touch or with two clicks.
+- **The card of the second battery** answers the same questions as that of the first: enough, too much, how long. 4 AA suit nearly everything. 3 AA are too weak for a servo, 5 AA too strong. From 3 servos on (540 mA) alkaline cells deliver too little, and the card names rechargeable ones.
+- **No news for old projects.** "Does the board restart as soon as something moves?" stands in the card of the servo as a hint, not among the warnings, and a driver without a motor supply is reported nowhere.
+- **No fuse for motors.** A motor that starts or is blocked draws many times its running current, so a fuse either trips for nothing or protects nothing. The card has a fixed note instead: take the battery off before you change the wiring. A fuse that somebody inserts is calculated like any other.
+- **On the Shield** plus of the second supply is a net of its own (`VMOT`), never 5V, and carries its voltage and the current of blocked motors. So the traces get wide enough, the multimeter shows 6 V, and beside the plug of the servo the Shield prints `VMOT` instead of `5V`. A connector brings a switch along, but no fuse and no diode: this supply never meets USB.
+- **The lab sheet** names the real battery and what it is for, and lists both of its wires. The general line for the motor supply is left only while a driver has none.
+- **Sketches do not change:** the program does not know where a servo gets its power from.
+
 ## 7. Architecture
 
 ### 7.1 Where things live
@@ -329,6 +347,17 @@ src/core/hardware/battery-pin.ts       a free analog pin for it
 src/core/codegen/patterns/{cpp,python}/battery-monitor.ts   the code block
 src/core/shield/footprints-power.ts    footprints of fuses, JST XH and DC jack
 src/ui/circuit/supply-actions.ts       what the buttons of the card do, one undo step each
+── with PS-4 ──
+catalog/modules/<id>/module.json       "supply" at a pin and "motor" at a module: limits and currents from the data sheet
+src/core/power/module-loads.ts         module pins on nets of the circuit → loads of a source; motors behind a driver
+src/core/power/own-supply.ts           which source suits a module; module pins follow the circuit
+src/core/power/own-supply-nets.ts      voltage and current of the net, for Shield and schematic
+src/core/circuit/module-supply-ops.ts  adds and wires the battery, common GND, connector on the Shield
+src/core/hardware/supply-nets.ts       connects a module pin to a net and back, one place for all ways to do it
+src/ui/inspector/module-supply.ts      the line in the module card
+src/ui/circuit/module-supply-card.ts   what the supply card says about servos and motors
+src/ui/circuit/module-wires.ts         wires between a battery and a module, module-links.ts joins both canvases
+src/ui/modals/labsheet-wires.ts        wiring list of the lab sheet
 ```
 
 - **Board data instead of board code.** `board.json` describes its inputs, and the calculation walks along the stations. A new board needs data only:
@@ -349,6 +378,7 @@ src/ui/circuit/supply-actions.ts       what the buttons of the card do, one undo
 - **The jack has capabilities of its own,** `DC_IN` and `DC_IN_GND`. Modules look for pins by capability, so none is ever offered the jack.
 
 - **The limit of the analog pins is board data too:** `mcu.adcMaxV` where it is below the reference (ESP32-S3: 2.9 V).
+- **A module names the net, the circuit does not know the module.** A pin that hangs on a net of the circuit stands in `supplyNets` of the module (`{ "5V": "NET_K1" }`), beside `pinMap`, which keeps board pins only. Module IDs are given out anew every time a project is opened, so a circuit must not refer to them. After every change of the circuit the module pins follow: to the new name of a net, or back to the board when the battery is gone.
 - **One function for the report.** Card, warnings, lab sheet, enclosure (`supply` in #80) and tests all read `computeSupplyReport()`. No text and no limit is calculated twice.
 - **The footprint ID carries the holder,** as it does for standoffs, custom holes and terminals today. `getFootprintDef(id)` can rebuild it from a saved project or a share link, and nothing has to be registered beforehand. The part stores the entered values as plain `params`, which already pass through saving, undo and sync.
 - **0 KB for others:** geometry and editor stay in the lazy modules. Only the cell table and the report load always.
@@ -373,19 +403,20 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | A document type of its own (`power` in the project) | Wiring, undo, sync and drawing would be built a second time |
 | Free drawing of holders in the Shield editor | Violates "the Shield never creates electrical parts", and the connection to the voltage would be lost |
 | Presets only | The next holder is always a different one (§2.3) |
+| A stand-in for the servo in the circuit | The servo would exist twice, and the two would have to be kept equal |
 
 ## 8. Checks
 
 | ID | Level | When | Way out offered |
 | :--- | :--- | :--- | :--- |
-| `SUP-01` ✓ | error | Nominal voltage below what the input needs (4 or 5 AA at the jack) | the smallest AA pack that works here |
+| `SUP-01` ✓ | error | Nominal voltage below what the input, the servo or the driver needs (4 or 5 AA at the jack, 3 AA at a servo). A driver below 4.5 V: warning, it works with less current | the smallest AA pack that works here |
 | `SUP-02` ✓ | warning | Clean 5 V for less than half of the capacity (6 AA, 9 V block) | the same |
-| `SUP-03` ✓ | error | Fresh pack at or above the limit of a pin (4 AA alkaline on `5V`) | – |
+| `SUP-03` ✓ | error | Fresh pack at or above the limit of a pin (4 AA alkaline on `5V`, 5 AA at a servo). Only the motors behind a driver get too much: warning | for servos and motors a pack that fits |
 | `SUP-04` ✓ | error | Battery without a diode on its way (on `VIN` or `5V`) | insert 1N5819 (button) |
-| `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply |
+| `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply (button, also for the USB warning) |
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
-| `SUP-07` | error | Second supply without common GND | connect GND |
-| `SUP-08` ✓ | hint | No switch or no fuse in the battery lead | insert what is missing (button) |
+| `SUP-07` ✓ | error | Second supply without common GND | connect GND (button) |
+| `SUP-08` ✓ | hint | No switch or no fuse in the battery lead; for servos and motors only the switch | insert what is missing (button) |
 | `SUP-09` ✓ | error | The divider of the battery measurement lets more through than the analog pin can measure | adapt the upper resistor (button) |
 | `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
 | `HOL-02` ✓ | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
@@ -407,7 +438,7 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | `PS-1` ✓ (`#155`) | `R2`; `powerInputs` of the ESP32-S3 (5 V pin, values from the data sheet); those of the TinyArcBuddy (`VCC` pin, in its own repository, here by sync); cells, supply report, parts "battery" and "adapter", supply card, `SUP-01` to `SUP-06`, exact line in the parts list | M | 4, 6, 8 AA and 9 V at the jack give the results of §3, in EN/DE/SQ |
 | `PS-2` ✓ (`#165`) | `R3`; holder rule, presets, measuring card, Hardware and Shield drawing, 3D, paper template, `HOL-01` to `HOL-03` | L | The rule meets the widths of §2.3 within 3 mm (except the outlier), entered values are met exactly; the drill file has the entered holes |
 | `PS-3` ✓ (`#185`) | Fuse, battery measurement with code block, connectors, `SUP-08`, `SUP-09` | M | A project warns on the OLED when its battery is low |
-| `PS-4` | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
+| `PS-4` ✓ (`#194`) | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
 | `PS-5` | 18650 with protection, converters, battery compartment for #80 | – | decided later |
 
 `PS-1` answers "which battery?" without any geometry. `PS-2` answers "does it fit?". Without a mounting a battery is in the wiring, the schematic and the parts list, but not on the Shield, as in all projects from before `PS-2`.
@@ -421,6 +452,8 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | `PS-D5` | Default mounting | **Decided 2026-12-25:** beside the board (§2.5). |
 | `PS-D6` | Lithium cells in the first version? | **Decided 2026-12-25:** no. Later, and only with a protection circuit. |
 | `PS-D7` | Order | **Decided 2026-12-25:** power before geometry, `PS-0` → `PS-1` → `PS-2`. |
+| `PS-D8` | How does a servo get to a battery? | **Decided 2026-12-27:** the module names the net (`supplyNets`), nothing stands in for it in the circuit (§7.1). |
+| `PS-D9` | Fuse for the second supply? | **Decided 2026-12-27:** no, only a note about short circuits (§6.4). |
 
 **Risks:**
 - *Run times look more exact than they are.* Always show a range and name the current it is based on.
@@ -434,13 +467,16 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | From the schematic | way of the current, position of D2, F1 and S4 |
 | From data sheets | fuses: size, pitch, resistance, current at 40 °C; JST XH: size, pins, holes, height with the plug; range of the analog pins of the ESP32-S3; the DC jack of §2.4; cells: size, 23 g and 45.6 g, internal resistance of AA, capacity curves; the holders of §2.3 |
 | Typical values | LM7805: dropout 2 V at 1 A, own current 5 mA (8 mA at most), 50 to 65 K/W without heat sink (the app uses 65); D2 0.8 V; fresh cell 1.6 V, NiMH 1.2 V; inside a 9 V block 1.7 Ω (one copy of the data sheet says 3.05 Ω); the highest useful current of each cell |
-| Calculated, not measured | drop of the fuse, divider, warning level, current of the divider |
+| Calculated, not measured | drop of the fuse, divider, warning level, current of the divider; run time of a servo battery; current of the board together with a blocked servo (45 + 600 mA on the K-Comp V2); width of the traces for blocked motors |
+| Data sheets and measurements of others | SG90, TB6612FNG and TT motor (§6.4). The data sheets of the SG90 do not agree: 4.8 to 6 V, up to 6.6 V for a short time |
 | Read from curves | run times and the shares in §3; the app shows run times as a range of ±15 % |
 | Shop data | 6 AA holders, 4 AA holders with 61 to 63 mm |
 
 **Measures that no source gives:**
 - MF-R: how far the leads stand apart across the thickness of the disc. The footprint puts both on the center line.
 - JST XH: room for the wires above the plug. The 3D view ends at the plug (9.8 mm).
+- TT motor: its current while it drives a robot. Run times with motors therefore hold without load, and the card says so. With a multimeter the real value can be entered (*Professional*).
+- Motor driver HW-648: no schematic was found. The app assumes that the GND of the motor terminal and that of the pin header are one ([`MANUAL_TESTS.md`](./MANUAL_TESTS.md) D8).
 - DC jack: on which side the third contact is. It was taken from the package `DCJ0202` in the board file of the K-Comp V2.
 
 **To be checked on the real board:**
@@ -458,3 +494,4 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 - ESP32-S3: [schematic DevKitC-1 V1.1](https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf), [SGM2212](https://www.endrich.com/Datenbl%C3%A4tter/Aktive%20Komponenten/1690103353.pdf).
 - LM7805: [TI LM340 / LM7805](https://www.ti.com/lit/gpn/LM340) (dropout), [Fairchild LM78XX](https://www.eg.bucknell.edu/~dkelley/eceg350/lab/Datasheet_LM78xx.pdf) (65 K/W, input from 7 V). Which make is on the board is not in the schematic.
 - Fuses: [Bourns MF-R](https://www.bourns.com/docs/Product-Datasheets/mfr.pdf). Connector: [JST XH](https://pcb.mit.edu/labs/lab_01_KiCAD/eXH.pdf). Analog pins: [ESP32-S3 data sheet](https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf). All three read on 2026-12-27.
+- Motors and servos, read on 2026-12-27: [TB6612FNG](https://kyohritsu.com/eclib/OTHER/DATASHEET/TOSHIBA/tb6612.pdf) (Toshiba 2014-10-01, page 3). SG90: [Luxorparts](https://www.kjell.com/globalassets/mediaassets/701916_87897_datasheet_en.pdf) (2017-11-30), [Altronics TA0132](https://www.auselectronicsdirect.com.au/assets/brochures/TA0132.pdf), [Tower Pro](https://www.towerpro.com.tw/product/sg90-7/) (4.8 V, no current given). TT motor 1:48: [Adafruit 3777](https://www.adafruit.com/product/3777), measured by the shop.

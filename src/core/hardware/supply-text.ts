@@ -6,6 +6,7 @@ import type { BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, SupplyFi
 import { resolveBoardNet } from '../board-nets';
 import { formatOhm } from '../format-ohm';
 import { cellPackLabel } from '../power';
+import { getCompDef, getDisplayLabel } from './catalog-queries';
 
 export function formatNumber(value: number, minDigits = 0, maxDigits = minDigits): string {
   return value.toLocaleString(getLocale(), { minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits });
@@ -48,29 +49,78 @@ export function monitorText(board: BoardProfile, m: BatteryMonitor, warnV: numbe
   return warnV === null ? measured : `${measured} ${t('supply.warnsBelow', { volts: formatVolts(warnV) })}`;
 }
 
+const loadName = (compId: string): string => getDisplayLabel(getCompDef(compId)) || compId;
+
+/** The servos and drivers a source feeds, each kind once: `Servo, 2× Motor driver`. */
+export function consumerNames(consumers: SupplyReport['consumers']): string {
+  const kinds = [...new Set(consumers.map((c) => c.compId))];
+  return kinds
+    .map((id) => ({ name: loadName(id), count: consumers.filter((c) => c.compId === id).length }))
+    .map(({ name, count }) => (count > 1 ? `${count}× ${name}` : name))
+    .join(', ');
+}
+
+type LoadFindingId = Exclude<SupplyFinding['id'], 'SUP-04' | 'SUP-06' | 'SUP-09'>;
+
+/** A finding about a servo or a motor instead of an input of the board. */
+function loadFindingText({ refDes }: SupplyStatus, r: SupplyReport, { id, load, severity }: SupplyFinding): string {
+  const { needs, motors } = load ?? r.consumers[0];
+  const isMotorLimit = id === 'SUP-03' && severity === 'warning' && motors !== null;
+  const values = {
+    ref: refDes,
+    value: sourceLabel(r.source),
+    input: load ? loadName(load.compId) : consumerNames(r.consumers),
+    motor: motors ? loadName(motors.compId) : '',
+    nominal: formatVolts(load?.nominalV ?? r.nominalV),
+    volts: formatVolts(load?.freshV ?? r.pinV),
+    needed: formatVolts(severity === 'warning' ? r.requiredV : needs.minV),
+    min: formatVolts(motors?.minV ?? needs.minV),
+    max: formatVolts(isMotorLimit ? motors.maxV : needs.maxV),
+    amps: formatNumber((needs.reducedMa ?? 0) / 1000, 1),
+    pct: Math.round(r.cleanShare * 100),
+    load: Math.round(r.loadMa),
+    limit: r.loadLimitMa,
+    fuse: r.loadLimitRef ?? ''
+  };
+  const keys: Readonly<Record<LoadFindingId, string>> = {
+    'SUP-01': severity === 'error' ? 'supply.sup01' : 'supply.sup01Reduced',
+    'SUP-02': 'supply.sup02Load',
+    'SUP-03': isMotorLimit ? 'supply.sup03Motor' : 'supply.sup03Load',
+    'SUP-05': r.loadLimitRef ? 'supply.sup05Fuse' : 'supply.sup05Load',
+    'SUP-07': 'supply.sup07',
+    'SUP-08': 'supply.sup08Load'
+  };
+  const hasBetterPack = r.betterPack && ['SUP-01', 'SUP-02', 'SUP-03', 'SUP-05'].includes(id);
+  return [t(keys[id as LoadFindingId], values), hasBetterPack ? t('supply.better', { pack: r.betterPack ?? '' }) : ''].filter(Boolean).join(' ');
+}
+
+const ONLY_BOARD: ReadonlyArray<SupplyFinding['id']> = ['SUP-04', 'SUP-06', 'SUP-09'];
+
 /** One finding as a sentence with the values it is based on, followed by the way out. */
 export function supplyFindingText(board: BoardProfile, status: SupplyStatus, r: SupplyReport, finding: SupplyFinding): string {
-  const base = { ref: status.refDes, value: sourceLabel(r.source), input: inputLabel(board, r.input) };
   if (finding.id === 'SUP-09') {
     const m = status.monitor;
     return m ? t('supply.sup09', { pin: resolveBoardNet(board, m.pinId).label, volts: formatVolts(m.pinV), max: formatVolts(m.limitV) }) : '';
   }
+  if (finding.id === 'SUP-07' || finding.load || (!r.input && !ONLY_BOARD.includes(finding.id))) return loadFindingText(status, r, finding);
   const values = {
-    ...base,
+    ref: status.refDes,
+    value: sourceLabel(r.source),
+    input: r.input ? inputLabel(board, r.input) : '',
     nominal: formatVolts(r.nominalV),
     needed: formatVolts(r.requiredV),
-    rail: railLabel(board, r.input),
+    rail: r.input ? railLabel(board, r.input) : '',
     pct: Math.round(r.cleanShare * 100),
     volts: formatVolts(r.pinV),
     max: formatVolts(r.pinLimitV ?? 0),
-    part: r.input.limitedBy && r.pinLimitV === r.input.maxV ? ` (${r.input.limitedBy})` : '',
+    part: r.input?.limitedBy && r.pinLimitV === r.input.maxV ? ` (${r.input.limitedBy})` : '',
     load: Math.round(r.loadMa),
     limit: r.loadLimitMa,
     fuse: r.loadLimitRef ?? '',
     reg: r.heat?.ref ?? '',
     rise: Math.round((r.heat?.riseK ?? 0) / 5) * 5
   };
-  const keys: Readonly<Record<Exclude<SupplyFinding['id'], 'SUP-09'>, string>> = {
+  const keys: Readonly<Record<Exclude<SupplyFinding['id'], 'SUP-07' | 'SUP-09'>, string>> = {
     'SUP-01': 'supply.sup01',
     'SUP-02': 'supply.sup02',
     'SUP-03': 'supply.sup03',

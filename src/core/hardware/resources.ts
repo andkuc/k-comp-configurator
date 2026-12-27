@@ -7,10 +7,11 @@ import { normalizeCodeProfile } from '../code-profiles';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard, tDipName } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
-import type { BatteryMonitor, DipSwitchState, SramBreakdown, SupplyStatus, UsbCurrentEstimate } from '../../types';
+import type { ActiveComponentInstance, BatteryMonitor, DipSwitchState, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate } from '../../types';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 import { getExternalPinClaims } from './pin-allocator';
-import { computeSupplyStatuses } from '../power';
+import { heaviestOnBoard } from './supply-nets';
+import { boardCurrentOf, computeSupplyStatuses, listModuleLoads } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
 
 export function computeDipStates(): DipSwitchState[] {
@@ -119,7 +120,7 @@ export function computeUsbCurrent(): UsbCurrentEstimate {
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
-    const m = def.currentMa || 0;
+    const m = boardCurrentOf(def, inst);
     extMa += m;
     if (m > 0) breakdown.push(`${getDisplayLabel(def)}: ${m} mA`);
   }
@@ -133,10 +134,18 @@ export function computeUsbCurrent(): UsbCurrentEstimate {
   return { total: base + onboardMa + extMa, base, onboardMa, extMa, breakdown };
 }
 
+/** Servos and motors of the design that hang on a source of the circuit. */
+export function getSupplyLoads(): SupplyLoad[] {
+  return listModuleLoads(state.active, getCompDef);
+}
+
+/** The servo a supply of its own would help most, `null` when none hangs on the board. */
+export const getHeaviestServo = (): ActiveComponentInstance | null => heaviestOnBoard(state.active);
+
 /** Batteries and adapters of the circuit, judged with the estimated current of board and modules. */
 export function computeSupplies(): SupplyStatus[] {
   const modulePins = state.active.flatMap((inst) => Object.values(inst.pinMap ?? {}).filter((id) => id !== null));
-  return computeSupplyStatuses(getActiveBoard(), state.circuit, computeUsbCurrent().total, modulePins);
+  return computeSupplyStatuses(getActiveBoard(), state.circuit, computeUsbCurrent().total, modulePins, getSupplyLoads());
 }
 
 /** The first battery with a divider; a second one would need a pin and a warning of its own. */
@@ -144,9 +153,9 @@ export function getBatteryMonitor(): BatteryMonitor | null {
   return computeSupplies().find((s) => s.monitor)?.monitor ?? null;
 }
 
-/** Current and its limit: those of the source that feeds the board (`ref`), otherwise those of USB. */
+/** Current and its limit: those of the source that feeds the board (`ref`), otherwise those of USB. A second supply never counts. */
 export function computeCurrentBudget(supplies: ReadonlyArray<SupplyStatus> = computeSupplies()): { total: number; max: number; ref?: string } {
-  const source = supplies.find((s) => s.report);
+  const source = supplies.find((s) => s.report?.input);
   if (source?.report) return { total: Math.round(source.report.loadMa), max: source.report.loadLimitMa, ref: source.refDes };
   return { total: computeUsbCurrent().total, max: getActiveBoard().electrical.usbMaxMa };
 }
