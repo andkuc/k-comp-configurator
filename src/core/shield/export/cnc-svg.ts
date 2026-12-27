@@ -2,11 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Lab CNC Isolation-Milling SVG Exporter (clipper2-ts Offsets, Inkscape-Safe, Exact mm, Zero <filter>)
 import {
-  EndType,
   FillRule,
-  JoinType,
-  ellipse,
-  inflatePaths,
   intersect,
   union,
   type Path64,
@@ -16,7 +12,8 @@ import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldDocument } from
 import { computeShieldCopperPours, type ComputedPourIsland } from '../copper-pour';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { flattenGraphicItem } from '../graphics-geom';
-import { resolveAllPads, type ResolvedPad } from '../routing/geom';
+import { growPaths64, makeCirclePath64, makePadShapePath64, makeStrokePaths64 } from '../pour-paths';
+import { resolveAllPads } from '../routing/geom';
 import { createFabFrame } from './coords';
 
 export interface CncIsolationOptions {
@@ -28,27 +25,6 @@ export interface CncIsolationOptions {
 
 function escAttr(raw: string): string {
   return raw.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-}
-
-function makePadPoly64(pad: ResolvedPad): Path64 {
-  if (pad.shape === 'circle' || pad.shape === 'oval') {
-    const r = Math.max(50, Math.round(Math.max(pad.widthUm, pad.heightUm) / 2));
-    return ellipse({ x: Math.round(pad.xUm), y: Math.round(pad.yUm) }, r, r, 16);
-  }
-  const hw = pad.widthUm / 2;
-  const hh = pad.heightUm / 2;
-  const rad = (pad.rotationDeg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  return [
-    [-hw, -hh],
-    [hw, -hh],
-    [hw, hh],
-    [-hw, hh]
-  ].map(([lx, ly]) => ({
-    x: Math.round(pad.xUm + lx * cos - ly * sin),
-    y: Math.round(pad.yUm + lx * sin + ly * cos)
-  }));
 }
 
 function pathToSvgD(
@@ -129,20 +105,14 @@ export function generateShieldCncIsolationSvg(
 
   for (const pad of pads) {
     if (pad.kind === 'npth' || !pad.layers.includes(layer)) continue;
-    addPoly(pad.netId || `unnet_${pad.key}`, makePadPoly64(pad));
+    addPoly(pad.netId || `unnet_${pad.key}`, makePadShapePath64(pad));
   }
   for (const tr of doc.traces) {
     if (tr.layer !== layer) continue;
-    const line: Path64 = [
-      { x: Math.round(tr.x1Um), y: Math.round(tr.y1Um) },
-      { x: Math.round(tr.x2Um), y: Math.round(tr.y2Um) }
-    ];
-    for (const p of inflatePaths([line], Math.round(tr.widthUm / 2), JoinType.Round, EndType.Round, 2, 120)) {
-      addPoly(tr.netId, p);
-    }
+    for (const p of makeStrokePaths64(tr)) addPoly(tr.netId, p);
   }
   for (const v of doc.vias) {
-    addPoly(v.netId, ellipse({ x: Math.round(v.xUm), y: Math.round(v.yUm) }, Math.round(v.diameterUm / 2), Math.round(v.diameterUm / 2), 16));
+    addPoly(v.netId, makeCirclePath64(v.xUm, v.yUm, v.diameterUm / 2));
   }
   for (const isl of islands) {
     addPoly(isl.netId, isl.outer.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) })));
@@ -152,10 +122,7 @@ export function generateShieldCncIsolationSvg(
     const gKey = g.netId || `gfx_${g.id}`;
     const flat = flattenGraphicItem(g);
     for (const seg of flat.segments) {
-      const line: Path64 = [{ x: seg.x1Um, y: seg.y1Um }, { x: seg.x2Um, y: seg.y2Um }];
-      for (const p of inflatePaths([line], Math.round(seg.widthUm / 2), JoinType.Round, EndType.Round, 2, 120)) {
-        addPoly(gKey, p);
-      }
+      for (const p of makeStrokePaths64(seg)) addPoly(gKey, p);
     }
     for (const poly of flat.filledPolygons) {
       if (poly.length >= 3) addPoly(gKey, poly.map((p) => ({ x: Math.round(p.xUm), y: Math.round(p.yUm) })));
@@ -173,11 +140,7 @@ export function generateShieldCncIsolationSvg(
     }
     for (let pass = 0; pass < passes; pass++) {
       const offsetUm = toolRadiusUm + pass * Math.round(toolDiamUm * 0.75);
-      const iso = intersect(
-        inflatePaths(merged, offsetUm, JoinType.Round, EndType.Polygon, 2, 120),
-        boardClip,
-        FillRule.NonZero
-      );
+      const iso = intersect(growPaths64(merged, offsetUm), boardClip, FillRule.NonZero);
       for (const ip of iso) {
         const d = pathToSvgD(ip, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX);
         if (d) toolPaths.push(`<path d="${d}"/>`);

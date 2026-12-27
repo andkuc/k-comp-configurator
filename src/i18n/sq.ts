@@ -1782,7 +1782,7 @@ const locale: LocaleDefinition = {
     'shield.thermalReliefs': 'Thermal Reliefs',
     'shield.deadCopper': 'Hiq bakrin e izoluar',
     'shield.pourOverlap': 'Sipërfaqet e bakrit {a} dhe {b} preken',
-    'shield.pourOverlapWhy': '{layer}: këtu bakri i tyre është i bashkuar, pra ka qark të shkurtër. Vizato njërën nga dy sipërfaqet në një vend tjetër.',
+    'shield.pourOverlapWhy': '{layer}: këtu bakri i tyre është i bashkuar, pra ka lidhje të shkurtër. Vizato njërën nga dy sipërfaqet në një vend tjetër.',
     'shield.pourDisplaced': 'Sipërfaqja e bakrit {net} nuk ka bakër',
     'shield.pourDisplacedWhy': '{layer}: sipërfaqja {others} vjen e para këtu dhe e zë të gjithë vendin. Jepi përparësi {net}, atëherë sipërfaqja tjetër mban distancë.',
     'shield.pourDisplacedBoard': '{layer}: sipërfaqja e vizatuar {others} e zë të gjithë vendin. Sipërfaqja {net} mbush vetëm atë që lënë të lirë sipërfaqet e vizatuara.',

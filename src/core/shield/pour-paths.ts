@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Clipper2 paths of pads, vias and thermal spokes for the copper pours (100% DOM-Free)
-import { ellipse, pointInPolygon, PointInPolygonResult, type Path64, type Paths64 } from 'clipper2-ts';
+import { EndType, JoinType, ellipse, inflatePaths, pointInPolygon, PointInPolygonResult, type Path64, type Paths64 } from 'clipper2-ts';
 import type { IntUm, PointUm } from '../../types';
 import type { ResolvedPad } from './routing/geom';
 
@@ -13,9 +13,34 @@ export function fromPath64(path: Path64): PointUm[] {
   return path.map((p) => ({ xUm: Math.round(p.x), yUm: Math.round(p.y) }));
 }
 
-export function makeCirclePath64(cx: IntUm, cy: IntUm, radiusUm: IntUm, steps = 16): Path64 {
+/**
+ * Round shapes are made of straight pieces. They always lie outside the true arc, and never by more than this (#201).
+ * A finer value brings nothing on a real board, but twice the corners in every file, check and section.
+ */
+const ARC_ERROR_UM = 20;
+/** Corners sit on whole micrometres, which moves an edge by less than this. */
+const ROUNDING_UM = 1;
+
+/** Circle for the room around copper or for the copper itself: covers the true one everywhere. */
+export function makeCirclePath64(cx: IntUm, cy: IntUm, radiusUm: IntUm): Path64 {
   const r = Math.max(50, Math.round(radiusUm));
-  return ellipse({ x: Math.round(cx), y: Math.round(cy) }, r, r, steps);
+  const steps = Math.ceil(Math.PI / Math.acos(r / (r + ARC_ERROR_UM)));
+  const outside = r / Math.cos(Math.PI / steps) + ROUNDING_UM;
+  return ellipse({ x: Math.round(cx), y: Math.round(cy) }, outside, outside, steps);
+}
+
+/** Grows shapes by a distance that is kept everywhere, also at corners and at the round ends of open lines. */
+export function growPaths64(paths: Paths64, byUm: number, end: EndType = EndType.Polygon): Paths64 {
+  return inflatePaths(paths, byUm + ARC_ERROR_UM + ROUNDING_UM, JoinType.Round, end, 2, ARC_ERROR_UM);
+}
+
+/** A line with round ends, as a trace or a stroke, with room around it. */
+export function makeStrokePaths64(line: { x1Um: IntUm; y1Um: IntUm; x2Um: IntUm; y2Um: IntUm; widthUm: IntUm }, roomUm = 0): Paths64 {
+  const path = [
+    { x: Math.round(line.x1Um), y: Math.round(line.y1Um) },
+    { x: Math.round(line.x2Um), y: Math.round(line.y2Um) }
+  ];
+  return growPaths64([path], line.widthUm / 2 + roomUm, EndType.Round);
 }
 
 function makeRotatedRectPath64(
@@ -44,7 +69,7 @@ function makeRotatedRectPath64(
 
 export function makePadShapePath64(pad: ResolvedPad): Path64 {
   if (pad.shape === 'circle' || pad.shape === 'oval') {
-    return makeCirclePath64(pad.xUm, pad.yUm, Math.round(Math.max(pad.widthUm, pad.heightUm) / 2), 16);
+    return makeCirclePath64(pad.xUm, pad.yUm, Math.round(Math.max(pad.widthUm, pad.heightUm) / 2));
   }
   return makeRotatedRectPath64(pad.xUm, pad.yUm, pad.widthUm, pad.heightUm, pad.rotationDeg);
 }
