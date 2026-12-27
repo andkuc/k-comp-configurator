@@ -94,6 +94,8 @@ export interface SuitableBoardPin {
   label: string;
   takenBy: PinClaim | null;
   onboardBy: OnboardPinUsageEntry | null;
+  /** Names of the circuit parts on this pin; `null` also for a bus pin that a module of the bus asks for. */
+  circuitBy: ReadonlyArray<string> | null;
   dip: number | null;
   shared: boolean;
   usageCount: number;

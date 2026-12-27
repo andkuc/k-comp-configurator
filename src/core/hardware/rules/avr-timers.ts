@@ -4,6 +4,7 @@
 import { t } from '../../../i18n/index';
 import type { BoardProfile, WarningItem, WarningQuickAction } from '../../../types';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
+import { isFreePin } from '../circuit-pins';
 import { getSuitableBoardPins } from '../pin-allocator';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
@@ -63,7 +64,7 @@ export const avrHardwareTimerRule: HardwareConstraintRule = {
       const cands = getSuitableBoardPins(pSpec, instId, compPinId, def);
       // Prefer a free pin avoiding BOTH busy timers first, then fallback to avoiding only the conflicting timer
       const strictSafe = cands.find((c) => {
-        if (c.takenBy || c.onboardBy) return false;
+        if (!isFreePin(c)) return false;
         if (avoidPins.has(c.id)) return false;
         if (timer1Busy && AVR_TIMER1_PWM_PINS.has(c.id)) return false;
         if (buzzerActive && AVR_TIMER2_PWM_PINS.has(c.id)) return false;
@@ -71,7 +72,7 @@ export const avrHardwareTimerRule: HardwareConstraintRule = {
       });
       if (strictSafe) return strictSafe.id;
 
-      const looseSafe = cands.find((c) => !c.takenBy && !c.onboardBy && !avoidPins.has(c.id));
+      const looseSafe = cands.find((c) => isFreePin(c) && !avoidPins.has(c.id));
       return looseSafe ? looseSafe.id : null;
     };
 

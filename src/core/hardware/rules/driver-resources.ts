@@ -4,6 +4,7 @@
 import { t, tOnboard } from '../../../i18n/index';
 import type { ActiveComponentInstance, DriverSpec, WarningItem, WarningQuickAction } from '../../../types';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
+import { isFreePin } from '../circuit-pins';
 import { getSuitableBoardPins } from '../pin-allocator';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
@@ -172,8 +173,8 @@ export const driverResourcesRule: HardwareConstraintRule = {
           if (!bpId || !affectedPins.has(bpId)) continue;
 
           const cands = getSuitableBoardPins(p, inst.instanceId, p.id, def);
-          const strictSafe = cands.find((c) => !c.takenBy && !c.onboardBy && !allBlockedTimerPins.has(c.id));
-          const looseSafe = strictSafe ?? cands.find((c) => !c.takenBy && !c.onboardBy && !affectedPins.has(c.id));
+          const strictSafe = cands.find((c) => isFreePin(c) && !allBlockedTimerPins.has(c.id));
+          const looseSafe = strictSafe ?? cands.find((c) => isFreePin(c) && !affectedPins.has(c.id));
           const quickActions: WarningQuickAction[] = looseSafe
             ? [{
                 pinReassign: { instanceId: inst.instanceId, compPinId: p.id, newPinId: looseSafe.id },

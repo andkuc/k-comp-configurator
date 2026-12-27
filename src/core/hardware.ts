@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Barrel Re-Export for the Modular Multi-Board Hardware Constraint Engine (K-Comp V2 & ESP32-S3)
 export * from './hardware/catalog-queries';
+export * from './hardware/circuit-pins';
 export * from './hardware/pin-allocator';
 export * from './hardware/battery-pin';
 export * from './hardware/resources';

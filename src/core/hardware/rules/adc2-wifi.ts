@@ -4,6 +4,7 @@
 import { t } from '../../../i18n/index';
 import type { BoardProfile, WarningItem } from '../../../types';
 import { getCompDef, getDisplayLabel, isWifiRadioActive } from '../catalog-queries';
+import { isFreePin } from '../circuit-pins';
 import { getSuitableBoardPins } from '../pin-allocator';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
@@ -23,7 +24,7 @@ export const adc2WifiConflictRule: HardwareConstraintRule = {
         const bpId = inst.pinMap[p.id];
         if (bpId && p.role === 'ANALOG' && adc2Set.has(bpId)) {
           const safeAdc1 = getSuitableBoardPins(p, inst.instanceId, p.id, def)
-            .find((c) => !c.takenBy && !c.onboardBy && !c.strapping && !c.isDefaultI2c && adc1Set.has(c.id));
+            .find((c) => isFreePin(c) && !c.strapping && !c.isDefaultI2c && adc1Set.has(c.id));
           warns.push({
             critical: true,
             text: t('warn.adc2WifiConflict', { pin: bpId, name: getDisplayLabel(def) }),

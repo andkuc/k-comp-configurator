@@ -15,6 +15,7 @@ import type {
   SuitableBoardPin
 } from '../../types';
 import { getCompDef, getDisplayLabel, isPinOpen, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
+import { createCircuitPinLookup, isFreePin } from './circuit-pins';
 import { findMonitorDivider, isSourcePart } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
 
@@ -325,6 +326,7 @@ export function getSuitableBoardPins(
   const wifiOn = isWifiRadioActive();
   const wantsAnalog = allowed.includes('ANALOG');
   const wantsPureI2c = allowed.includes('I2C_SDA') || allowed.includes('I2C_SCL');
+  const circuitPartsOn = createCircuitPinLookup(board, state.circuit, allowed);
 
   for (const [bpId, meta] of Object.entries(allPins)) {
     if (meta.blocked) continue;
@@ -343,6 +345,7 @@ export function getSuitableBoardPins(
       label: meta.label,
       takenBy: claims[bpId] || null,
       onboardBy: ob,
+      circuitBy: circuitPartsOn(bpId),
       dip: meta.dip || null,
       shared: !!meta.shared,
       usageCount: pinCounts[bpId] || 0,
@@ -373,8 +376,8 @@ export function getSuitableBoardPins(
 
   const pref = pinSpec.preferred || [];
   results.sort((a, b) => {
-    const aFree = !a.takenBy && !a.onboardBy;
-    const bFree = !b.takenBy && !b.onboardBy;
+    const aFree = isFreePin(a);
+    const bFree = isFreePin(b);
     if (aFree !== bFree) return aFree ? -1 : 1;
     if (!!a.takenBy !== !!b.takenBy) return a.takenBy ? 1 : -1;
 
@@ -463,7 +466,7 @@ export function getPendingPins(): PendingPinEntry[] {
       if (!isPinOpen(inst, p)) continue;
       const cands = getSuitableBoardPins(p, inst.instanceId, p.id);
       const eligibleOnboard = cands.filter(
-        (c) => !c.takenBy && c.onboardBy && !c.onboardBy.lockedBySlot && !c.onboardBy.hardwired
+        (c) => !c.takenBy && !c.circuitBy && c.onboardBy && !c.onboardBy.lockedBySlot && !c.onboardBy.hardwired
       );
       pending.push({ inst, def, pinSpec: p, eligibleOnboard });
     }
@@ -479,7 +482,7 @@ export function autoConnectPendingPins(): string[] {
     for (const p of def.pins) {
       if (!isPinOpen(inst, p)) continue;
       const cands = getSuitableBoardPins(p, inst.instanceId, p.id);
-      const freePin = cands.find((c) => !c.takenBy && !c.onboardBy);
+      const freePin = cands.find(isFreePin);
       if (freePin) {
         inst.pinMap[p.id] = freePin.id;
         connected.push(`${getDisplayLabel(def)} (${p.id}) → ${freePin.id}`);

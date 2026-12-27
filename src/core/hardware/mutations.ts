@@ -15,6 +15,7 @@ import {
   isRequiredPin,
   moduleSupportsDualPower
 } from './catalog-queries';
+import { isFreePin } from './circuit-pins';
 import {
   autoConnectPendingPins,
   getExternalPinClaims,
@@ -202,7 +203,7 @@ export function activateOptionalPin(
   let chosenPin = targetBoardPinId && board.pins[targetBoardPinId] ? targetBoardPinId : null;
   if (!chosenPin) {
     const cands = getSuitableBoardPins(pSpec, inst.instanceId, pSpec.id, def);
-    const freePin = cands.find((c) => !c.takenBy && !c.onboardBy);
+    const freePin = cands.find(isFreePin);
     chosenPin = freePin ? freePin.id : null;
   }
 

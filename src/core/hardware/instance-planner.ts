@@ -5,6 +5,7 @@
 import { getActiveBoard } from '../../boards';
 import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, WorkbenchState } from '../../types';
 import { canAddComponent, getCompDef, getInstanceAddress, isOptionalPin, moduleSupports3v3 } from './catalog-queries';
+import { isFreePin } from './circuit-pins';
 import { applyI2CHeaderMapping, getSuitableBoardPins, pickBestSharedPin, pickDefaultI2CHeader } from './pin-allocator';
 
 export interface PlanComponentOptions {
@@ -167,7 +168,7 @@ function allocateDraft(
     }
     if (p.selectable) {
       const cands = getSuitableBoardPins(p, inst.instanceId, p.id, def).filter((c) => c.shared || !pickedThisInst.has(c.id));
-      const trulyFree = cands.find((c) => !c.takenBy && !c.onboardBy);
+      const trulyFree = cands.find(isFreePin);
       if (trulyFree) {
         inst.pinMap[p.id] = trulyFree.id;
         if (!trulyFree.shared) pickedThisInst.add(trulyFree.id);

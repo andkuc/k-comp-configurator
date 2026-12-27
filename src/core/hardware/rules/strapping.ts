@@ -4,6 +4,7 @@
 import { t } from '../../../i18n/index';
 import type { BoardProfile, WarningItem } from '../../../types';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
+import { isFreePin } from '../circuit-pins';
 import { getSuitableBoardPins } from '../pin-allocator';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
@@ -22,7 +23,7 @@ export const strappingPinRule: HardwareConstraintRule = {
         const bpId = inst.pinMap[p.id];
         if (bpId && strappingSet.has(bpId)) {
           const safeCand = getSuitableBoardPins(p, inst.instanceId, p.id, def)
-            .find((c) => !c.takenBy && !c.onboardBy && !c.strapping && !c.isDefaultI2c);
+            .find((c) => isFreePin(c) && !c.strapping && !c.isDefaultI2c);
           warns.push({
             critical: false,
             advisory: true,

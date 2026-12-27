@@ -3,8 +3,8 @@
 // Picks the analog pin for a battery measurement (100% DOM-Free)
 import { getActiveBoard } from '../../boards';
 import type { CircuitDocument } from '../../types';
-import { resolveBoardNet } from '../board-nets';
 import { listAdcPins } from '../power';
+import { listCircuitPins } from './circuit-pins';
 import { getSuitableBoardPins } from './pin-allocator';
 
 /**
@@ -14,9 +14,9 @@ import { getSuitableBoardPins } from './pin-allocator';
 export function pickBatteryPin(circuit: CircuitDocument | null): string | null {
   const board = getActiveBoard();
   const usable = new Set(listAdcPins(board));
-  const wired = new Set((circuit?.parts ?? []).flatMap((p) => Object.values(p.pinNets)));
+  const wired = listCircuitPins(board, circuit);
   const free = getSuitableBoardPins({ id: 'ADC', role: 'ANALOG', allowedTypes: ['ANALOG'] })
     .filter((p) => usable.has(p.id) && !p.takenBy && !p.onboardBy && !p.shared && !p.strapping && p.adcChannel !== 'ADC2')
-    .filter((p) => !wired.has(resolveBoardNet(board, p.id).id));
+    .filter((p) => !wired.has(p.id));
   return (free.find((p) => !p.dip) ?? free[0])?.id ?? null;
 }
