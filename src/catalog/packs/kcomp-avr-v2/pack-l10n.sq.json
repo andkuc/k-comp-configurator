@@ -2129,7 +2129,7 @@
         "Rover me telekomandë",
         "Mini shirit transportues me motor"
       ],
-      "electrical": "Logjikë 3.3V (+3V3), Linja I2C (0x30 parazgjedhur; 0x2F/0x2E/0x2D alt.), Furnizim i Jashtëm VM 5V–15V DC",
+      "electrical": "Logjikë 3.3V (+3V3), Linja I2C (0x30 parazgjedhur; 0x2F/0x2E/0x2D alt.), Furnizim i Jashtëm VM 4.5V–13.5V DC",
       "electricalSections": [
         {
           "id": "electrical",
@@ -2148,7 +2148,7 @@
         },
         {
           "label": "Furnizimi i Motorëve (VM)",
-          "value": "5V deri 15V DC nga një burim i jashtëm."
+          "value": "4.5V deri 13.5V DC nga një burim i jashtëm, për motorët TT më së shumti 6V. Mbi 15V çipi i drejtuesit prishet."
         }
       ],
       "flowDir": "out",
@@ -2166,7 +2166,7 @@
           "id": "motor-i2c-hw-external-vm",
           "severity": "critical",
           "category": "power",
-          "text": "Kurrë mos e furnizoni VM nga pini 5V i MCU; rryma e nisjes rinis pllakën. Përdorni gjithmonë bateri 5–15 V ose burim laboratori me GND të përbashkët."
+          "text": "Kurrë mos e furnizoni VM nga pini 5V i MCU; rryma e nisjes rinis pllakën. Përdorni gjithmonë bateri 4.5–13.5 V ose burim laboratori me GND të përbashkët, për motorët TT më së shumti 6 V."
         },
         {
           "id": "motor-i2c-hw-3v3-logic",
@@ -4322,7 +4322,7 @@
           "id": "motor-i2c-external-vm-power",
           "severity": "critical",
           "category": "power",
-          "text": "Kurrë mos e furnizoni VM nga pini 5V i MCU! Rryma e nisjes ul tensionin dhe rinis MCU — lidheni gjithmonë VM dhe GND me një paketë të veçantë baterish 5–15 V ose burim laboratori."
+          "text": "Kurrë mos e furnizoni VM nga pini 5V i MCU! Rryma e nisjes ul tensionin dhe rinis MCU — lidheni gjithmonë VM dhe GND me një paketë të veçantë baterish 4.5–13.5 V ose burim laboratori, për motorët TT më së shumti 6 V."
         },
         {
           "id": "motor-i2c-3v3-logic-only",

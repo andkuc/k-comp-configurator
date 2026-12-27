@@ -1,9 +1,9 @@
 {
   "schema": "kcomp-driver-pack-lock/1",
   "packId": "kcomp-avr-v2",
-  "packVersion": "2.0.0-rc8",
+  "packVersion": "2.0.0-rc9",
   "sourceRepo": "https://github.com/andkuc/k-comp-next",
-  "sourceRef": "v2.0.0-rc8",
+  "sourceRef": "v2.0.0-rc9",
   "driverCount": 39,
   "locales": [
     "en",
@@ -13,19 +13,19 @@
   "files": {
     "pack-core.json": {
       "bytes": 282278,
-      "sha256": "4d669fc3e4b2d18323da24912136777cc72e04eaf3224e873616149ff995c7e1"
+      "sha256": "65140333bec3c8c6891a699e3200b94697a1a3522d74b2f03d073464b4f9ec20"
     },
     "pack-l10n.en.json": {
-      "bytes": 330840,
-      "sha256": "1a90a831ab96e5676cc8994c2d69862bcb46561c811ddf3ef8dd50344bd38090"
+      "bytes": 330970,
+      "sha256": "4d9c72cee0070286d1b249987fa3a29a2b977a0afdf5c41b3fa27261c9b26446"
     },
     "pack-l10n.de.json": {
-      "bytes": 339937,
-      "sha256": "ae8c38781a7ec5eebd0c0713fa9fceec661c5eb988c9bec5ab7c53ae4aea8fb3"
+      "bytes": 340087,
+      "sha256": "20a4972218264dda362a5355b3f22d259b580ac12f6514baff668d4a31a580b2"
     },
     "pack-l10n.sq.json": {
-      "bytes": 344428,
-      "sha256": "796744d47e36eb0a6604b43795ac9add257ac91aa7c37027af2c3d77f6ad2c34"
+      "bytes": 344590,
+      "sha256": "6412b32494dd463c9b02c480da4b2e6fbe2bd87931d95a6777dba7fbd1d72d9d"
     }
   }
 }

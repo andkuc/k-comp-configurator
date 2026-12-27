@@ -2129,7 +2129,7 @@
         "Ferngesteuerter Rover",
         "Motorisiertes Mini-Förderband"
       ],
-      "electrical": "3,3V Logik (+3V3), I2C-Bus (Standard 0x30; Alt. 0x2F/0x2E/0x2D), externe Motorspannung VM 5V–15V DC",
+      "electrical": "3,3V Logik (+3V3), I2C-Bus (Standard 0x30; Alt. 0x2F/0x2E/0x2D), externe Motorspannung VM 4,5V–13,5V DC",
       "electricalSections": [
         {
           "id": "electrical",
@@ -2148,7 +2148,7 @@
         },
         {
           "label": "Motorversorgung (VM)",
-          "value": "5V bis 15V DC aus einer externen Spannungsquelle."
+          "value": "4,5V bis 13,5V DC aus einer externen Spannungsquelle, für TT-Motoren höchstens 6V. Über 15V geht der Treiberchip kaputt."
         }
       ],
       "flowDir": "out",
@@ -2166,7 +2166,7 @@
           "id": "motor-i2c-hw-external-vm",
           "severity": "critical",
           "category": "power",
-          "text": "VM niemals vom 5V-Pin der MCU versorgen; Anlaufstromspitzen starten das Board neu. Immer eigenen 5–15-V-Akkupack oder Netzteil mit gemeinsamem GND nutzen."
+          "text": "VM niemals vom 5V-Pin der MCU versorgen; Anlaufstromspitzen starten das Board neu. Immer eigenen 4,5–13,5-V-Akkupack oder Netzteil mit gemeinsamem GND nutzen, für TT-Motoren höchstens 6 V."
         },
         {
           "id": "motor-i2c-hw-3v3-logic",
@@ -4322,7 +4322,7 @@
           "id": "motor-i2c-external-vm-power",
           "severity": "critical",
           "category": "power",
-          "text": "Motorleistung (VM) niemals vom 5V-Pin der MCU beziehen! Anlaufstromspitzen lassen die Spannung einbrechen und lösen Resets aus — VM und GND stets an einen eigenen 5–15-V-Akkupack oder ein Netzteil anschließen."
+          "text": "Motorleistung (VM) niemals vom 5V-Pin der MCU beziehen! Anlaufstromspitzen lassen die Spannung einbrechen und lösen Resets aus — VM und GND stets an einen eigenen 4,5–13,5-V-Akkupack oder ein Netzteil anschließen, für TT-Motoren höchstens 6 V."
         },
         {
           "id": "motor-i2c-3v3-logic-only",

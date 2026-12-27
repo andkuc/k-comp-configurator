@@ -2129,7 +2129,7 @@
         "Remote-controlled rover",
         "Motorized mini conveyor belt"
       ],
-      "electrical": "3.3V logic (+3V3), I2C Bus (0x30 default; 0x2F/0x2E/0x2D alt), External Motor Power VM 5V–15V DC",
+      "electrical": "3.3V logic (+3V3), I2C Bus (0x30 default; 0x2F/0x2E/0x2D alt), External Motor Power VM 4.5V–13.5V DC",
       "electricalSections": [
         {
           "id": "electrical",
@@ -2148,7 +2148,7 @@
         },
         {
           "label": "Motor Power (VM)",
-          "value": "5V to 15V DC from an external supply."
+          "value": "4.5V to 13.5V DC from an external supply, at most 6V for TT motors. Above 15V the driver chip breaks."
         }
       ],
       "flowDir": "out",
@@ -2166,7 +2166,7 @@
           "id": "motor-i2c-hw-external-vm",
           "severity": "critical",
           "category": "power",
-          "text": "Never power VM from the MCU 5V pin; motor startup spikes reset the board. Always use an external 5–15 V battery pack or bench supply with common GND."
+          "text": "Never power VM from the MCU 5V pin; motor startup spikes reset the board. Always use an external 4.5–13.5 V battery pack or bench supply with common GND, at most 6 V for TT motors."
         },
         {
           "id": "motor-i2c-hw-3v3-logic",
@@ -4322,7 +4322,7 @@
           "id": "motor-i2c-external-vm-power",
           "severity": "critical",
           "category": "power",
-          "text": "Never power the motor VM terminal from the MCU 5V pin. Startup current spikes collapse the supply rail and reset the MCU — always wire VM and GND to a separate 5–15 V battery pack or bench supply."
+          "text": "Never power the motor VM terminal from the MCU 5V pin. Startup current spikes collapse the supply rail and reset the MCU — always wire VM and GND to a separate 4.5–13.5 V battery pack or bench supply, at most 6 V for TT motors."
         },
         {
           "id": "motor-i2c-3v3-logic-only",

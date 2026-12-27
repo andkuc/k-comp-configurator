@@ -21,7 +21,7 @@ npm run sync -- --list
 npm run sync
 
 # Sync one specific source at an exact tag
-npm run sync -- --source kcomp-avr-v2 --ref v2.0.0-rc8
+npm run sync -- --source kcomp-avr-v2 --ref v2.0.0-rc9
 
 # Sync a standalone board bundle (board.json + board.svg + pack/) from a local checkout
 npm run sync -- --source tinyarcbuddy --local ../TinyArcBuddy
