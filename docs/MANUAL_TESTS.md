@@ -65,6 +65,7 @@ Needs Chrome 148 or later (`chrome://version`). The phone cannot reach the compi
 - [ ] **D8** Motor driver HW-648, without any power: continuity between GND of the motor terminal and GND of the pin header. If there is none, `joinedWith` at `M_GND` in `catalog/modules/tb6612fng/module.json` has to go (`#194`).
 - [ ] **D9** Servo on 4 AA with common GND, board on USB: it moves, and the board does not restart when you hold the arm. Without the GND wire it does not follow the program (`SUP-07`). With a multimeter: current of the servo while it moves (180 mA are assumed) (`#194`).
 - [ ] **D10** Two TT motors on the driver and 4 AA: current from the battery while the robot drives. No source gives this value, the app calculates with 160 mA per motor without load (`#194`).
+- [ ] **D11** DC jack, screw terminal and angled header at the edge of a Shield, 1 mm between courtyard and edge: the plug goes in all the way, and the wires do too. With a part in front: at which distance does it get in the way? The coach assumes 20 mm, and that parts lower than 1.5 mm never do (`#192`).
 
 These wait for hardware as well and have tickets of their own: `#101` (caliper check of the K-Comp V2), `#119` (LD2450 on a milled Shield), `#164` (regulator of the ESP32-S3 boards).
 

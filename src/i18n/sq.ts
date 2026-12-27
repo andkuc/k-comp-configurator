@@ -1790,6 +1790,8 @@ const locale: LocaleDefinition = {
     'shield.tightPadsModule': 'Vendose mënyrën e montimit të modulit te “{mode}”.',
     'shield.tightPadsHolder': 'Kontrollo pozicionet dhe vrimat e këmbëzave.',
     'shield.tightPadsFab': 'Ose porosite pllakën te një prodhues pllakash, me rregullat “{profile}”.',
+    'shield.portBlocked': '{ref}: diçka qëndron para hapjes',
+    'shield.portBlockedWhy': 'Më pak se {mm} mm para saj: {what}. Një spinë ose një tel mund të mos hyjë aty. Vendose {ref} në skaj të Shield-it me hapjen nga jashtë, ose zhvendos atë që qëndron përpara.',
     'shield.routedNets': 'Rrjetat e lidhura',
     'shield.airwires': 'lidhje',
     'shield.exportTitle': 'Eksporti i Prodhimit & Laboratorit',

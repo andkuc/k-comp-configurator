@@ -8,6 +8,7 @@ import { analyzeIpc2221Traces, type Ipc2221Report } from './drc/ipc2221';
 import { runShieldDrc } from './drc/drc';
 import { runShieldErc } from './drc/erc';
 import { checkBatteryHolders } from './drc/holder-checks';
+import { checkSidePorts } from './drc/port-checks';
 import { checkAutoSilkscreenOmissions } from './drc/silkscreen';
 import type { ShieldDiagnosticIssue } from './drc/types';
 import { checkUnplatedJoints } from './drc/unplated';
@@ -84,7 +85,7 @@ export function runShieldPreflightCheck(
   // #79: labels omitted for space are `info` hints only, so they never change the export status
   const silkIssues = checkAutoSilkscreenOmissions(doc, board);
 
-  const issues = [...ercIssues, ...drcIssues, ...ipc2221.issues, ...mechIssues, ...checkBatteryHolders(doc, assembly), ...silkIssues].sort(
+  const issues = [...ercIssues, ...drcIssues, ...ipc2221.issues, ...mechIssues, ...checkBatteryHolders(doc, assembly), ...checkSidePorts(doc, assembly), ...silkIssues].sort(
     (a, b) => severityOrder[a.severity] - severityOrder[b.severity]
   );
 

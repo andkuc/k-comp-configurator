@@ -1790,6 +1790,8 @@ const locale: LocaleDefinition = {
     'shield.tightPadsModule': 'Stelle die Montageart des Moduls auf „{mode}“.',
     'shield.tightPadsHolder': 'Prüfe die Positionen und die Löcher der Stifte.',
     'shield.tightPadsFab': 'Oder lass die Platine von einem Platinenfertiger machen, mit der Fertigung „{profile}“.',
+    'shield.portBlocked': '{ref}: Vor der Öffnung steht etwas',
+    'shield.portBlockedWhy': 'Weniger als {mm} mm davor: {what}. Ein Stecker oder ein Draht kommt dort vielleicht nicht hinein. Setze {ref} mit der Öffnung nach außen an den Rand des Shields oder verschiebe, was davor steht.',
     'shield.routedNets': 'Geroutete Netze',
     'shield.airwires': 'Luftlinien',
     'shield.exportTitle': 'Fertigungs- & Labor-Export',

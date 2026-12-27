@@ -1789,6 +1789,8 @@ const locale: LocaleDefinition = {
     'shield.tightPadsModule': 'Set the mounting of the module to “{mode}”.',
     'shield.tightPadsHolder': 'Check the positions and the holes of the pins.',
     'shield.tightPadsFab': 'Or have the board made by a PCB manufacturer, with the rules “{profile}”.',
+    'shield.portBlocked': '{ref}: something stands in front of the opening',
+    'shield.portBlockedWhy': 'Less than {mm} mm in front of it: {what}. A plug or a wire may not get in. Place {ref} at an edge of the Shield with the opening outwards, or move what stands in front of it.',
     'shield.routedNets': 'Routed Nets',
     'shield.airwires': 'airwires',
     'shield.exportTitle': 'Manufacturing & Lab Export',

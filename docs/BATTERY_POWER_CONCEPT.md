@@ -289,7 +289,7 @@ One button adds the divider and the code block *Battery Monitor*, in one step.
 A source without wires offers two ways: to the jack of the board, or through the Shield with JST XH, screw terminal or DC jack. The second one puts connector, fuse, switch and 1N5819 on the Shield and takes the input that keeps +5 V clean the longest: `VIN` on the K-Comp V2, the 5 V pin on the ESP32-S3. An adapter already has a plug, so it gets the DC jack, and a diode only.
 
 - **The DC jack has round holes of Ø3.2 mm** instead of slots of 1.0 × 3.0 mm, because no export knows slots yet (`#190`). Its third contact stays free: it opens when a plug goes in.
-- **The opening has to be moved to the edge of the Shield by hand** (`#192`).
+- **A new connector goes to the edge of the Shield with its opening outwards** when there is room (`#192`). One that is on the Shield already stays; the coach says when something stands in front of it.
 - **Not on the Tiny Arc Buddy:** its `VCC` is on no header of the Shield.
 
 ### 6.4 A Second Supply for Servos and Motors

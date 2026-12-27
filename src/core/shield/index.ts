@@ -53,6 +53,7 @@ export * from './carrier-clearance';
 export * from './header-clearance';
 export * from './bottom-parts-clearance';
 export * from './assembly-ir';
+export * from './port-room';
 export * from './section/intervals';
 export * from './section/shapes';
 export * from './section/section';

@@ -113,7 +113,7 @@ interface PartSolids {
 }
 
 /** The room that a part takes for itself: the box around all its bodies, turned with the part. */
-function envelopeOf(prims: ReadonlyArray<Body3dPrimitive>, part: PlacedShieldPart, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): OverlapBody {
+export function envelopeOf(prims: ReadonlyArray<Body3dPrimitive>, part: PlacedShieldPart, shieldZBottomUm: IntUm, shieldZTopUm: IntUm): OverlapBody {
   const { minX: xUm, minY: yUm, minZ: zUm, maxX, maxY, maxZ } = unionAabb(prims.map(primitiveAabbUm));
   const box = { shape: 'box', xUm, yUm, zUm, widthUm: maxX - xUm, depthUm: maxY - yUm, heightUm: maxZ - zUm } as const;
   const [extent, shape] = bodySolid(transformPartPrimitiveToWorld(box, part, shieldZBottomUm, shieldZTopUm));

@@ -1,147 +1,28 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure DOM-Free Auto-Placement of Newly Synced Shield Parts (keep-outs, occupied courtyards, real PCB material & room below the base board)
-import type { BoardProfile, FootprintDef, IntUm, PlacedShieldPart, PointUm, ShieldBoardOutline, ShieldDocument } from '../../types';
-import { buildMechanicalAssemblyIR, createMaterialRectTest, getFootprintDef, getOutlineBoundsUm, getPartCourtyardBoundsUm, mmToUm, snapUm } from '../shield';
+// Pure DOM-Free Auto-Placement of Newly Synced Shield Parts (free room, room below the base board, connectors at the edge & places beside the copper)
+import type { FootprintDef, IntUm, PlacedShieldPart, PointUm } from '../../types';
+import { buildMechanicalAssemblyIR, createPortTest, getFootprintDef, getPartCourtyardBoundsUm, getPortDirection, mmToUm, snapUm } from '../shield';
+import { createCopperTest, type PartTest } from './placement-copper';
+import { findEdgeRoom } from './placement-edge';
+import {
+  BOUNDS_MARGIN_UM,
+  boxesOverlap,
+  courtyardTurned,
+  CUTOUT_CLEARANCE_UM,
+  findTightSpot,
+  scanGrid,
+  type PlacedOn,
+  type PlacementArea,
+  type PlacementBoxUm,
+  type SpotTest
+} from './placement-spots';
 
-export interface PlacementBoxUm {
-  readonly minX: IntUm;
-  readonly minY: IntUm;
-  readonly maxX: IntUm;
-  readonly maxY: IntUm;
-}
+export { createPlacementArea, type PlacedOn, type PlacementArea, type PlacementBoxUm } from './placement-spots';
 
-/** Placement context of one sync run: outline bounds, keep-out boxes and a material test built once. */
-export interface PlacementArea {
-  readonly bounds: PlacementBoxUm;
-  readonly keepOuts: ReadonlyArray<PlacementBoxUm>;
-  /** Of the outline and its cutouts. */
-  readonly corners: ReadonlyArray<PointUm>;
-  readonly fitsMaterial: (rect: PlacementBoxUm) => boolean;
-}
-
-/** The Shield that new parts are placed on. */
-export interface PlacedOn {
-  readonly board: BoardProfile;
-  readonly doc: ShieldDocument;
-  readonly area: PlacementArea;
-}
-
-const BOUNDS_MARGIN_UM: IntUm = 3500; // courtyard to the outline bounding box
-const CUTOUT_CLEARANCE_UM: IntUm = 1000; // courtyard to notches, cutout windows & the outer edge
-const KEEPOUT_PAD_UM: IntUm = 400;
-const OCCUPIED_PAD_UM: IntUm = 600;
-const GRID_UM: IntUm = 2540;
 /** Beside the base board of a carrier there is little width to spare, so half a step counts. */
 const FINE_GRID_UM: IntUm = 1270;
 const DEFAULT_COURTYARD = { xUm: -3000, yUm: -2000, widthUm: 6000, heightUm: 4000 } as const;
-
-type Courtyard = FootprintDef['courtyardUm'];
-
-function boxesOverlap(a: PlacementBoxUm, b: PlacementBoxUm, padUm: IntUm): boolean {
-  return !(
-    a.maxX + padUm <= b.minX ||
-    a.minX - padUm >= b.maxX ||
-    a.maxY + padUm <= b.minY ||
-    a.minY - padUm >= b.maxY
-  );
-}
-
-function grow(b: PlacementBoxUm, padUm: IntUm): PlacementBoxUm {
-  return { minX: b.minX - padUm, minY: b.minY - padUm, maxX: b.maxX + padUm, maxY: b.maxY + padUm };
-}
-
-export function createPlacementArea(
-  outline: Pick<ShieldBoardOutline, 'polygon' | 'cutouts'>,
-  keepOuts: ReadonlyArray<PlacementBoxUm>
-): PlacementArea {
-  const b = getOutlineBoundsUm(outline.polygon);
-  return {
-    bounds: { minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY },
-    keepOuts,
-    corners: [...outline.polygon, ...outline.cutouts.flatMap((c) => c.polygon)],
-    fitsMaterial: createMaterialRectTest(outline.polygon, outline.cutouts.map((c) => c.polygon))
-  };
-}
-
-/** Grid spots in scan order up to the first free one, and whether a courtyard may lie at a place at all. */
-function scanGrid(area: PlacementArea, c: Courtyard, occupied: ReadonlyArray<PlacementBoxUm>, gridUm: IntUm = GRID_UM) {
-  const { bounds } = area;
-  const { isFree, fitsBoard } = makeSpotTests(area, c, occupied);
-  const startX = snapUm(bounds.minX + BOUNDS_MARGIN_UM - c.xUm, gridUm);
-  const endX = bounds.maxX - BOUNDS_MARGIN_UM - (c.xUm + c.widthUm);
-  const startY = snapUm(bounds.minY + BOUNDS_MARGIN_UM - c.yUm, gridUm);
-  const endY = bounds.maxY - BOUNDS_MARGIN_UM - (c.yUm + c.heightUm);
-  const grid: PointUm[] = [];
-
-  for (let y = startY; y <= endY; y += gridUm) {
-    for (let x = startX; x <= endX; x += gridUm) {
-      grid.push({ xUm: x, yUm: y });
-      if (isFree(x, y) && fitsBoard(x, y)) return { free: { xUm: x, yUm: y }, grid, fitsBoard };
-    }
-  }
-  return { free: null, grid, fitsBoard };
-}
-
-/** `isFree`: no other part there. `fitsBoard`: no keep-out, and PCB material below the whole courtyard. */
-function makeSpotTests(area: PlacementArea, c: Courtyard, occupied: ReadonlyArray<PlacementBoxUm>) {
-  const courtyardAt = (x: IntUm, y: IntUm): PlacementBoxUm => ({
-    minX: x + c.xUm,
-    minY: y + c.yUm,
-    maxX: x + c.xUm + c.widthUm,
-    maxY: y + c.yUm + c.heightUm
-  });
-  return {
-    isFree: (x: IntUm, y: IntUm): boolean => {
-      const cand = courtyardAt(x, y);
-      return !occupied.some((ob) => boxesOverlap(cand, ob, OCCUPIED_PAD_UM));
-    },
-    fitsBoard: (x: IntUm, y: IntUm): boolean => {
-      const cand = courtyardAt(x, y);
-      return !area.keepOuts.some((ko) => boxesOverlap(cand, ko, KEEPOUT_PAD_UM)) && area.fitsMaterial(grow(cand, CUTOUT_CLEARANCE_UM));
-    }
-  };
-}
-
-/**
- * The first free spot between the steps of the grid (#166). A part that fits somewhere can be pushed to the left and up
- * until it touches a part, a keep-out or an edge both ways, so only the places right beside those have to be tried.
- */
-function findTightSpot(area: PlacementArea, c: Courtyard, occupied: ReadonlyArray<PlacementBoxUm>, marginUm: IntUm): PointUm | null {
-  const { bounds, keepOuts, corners } = area;
-  const { isFree, fitsBoard } = makeSpotTests(area, c, occupied);
-  const inOrder = (starts: ReadonlyArray<IntUm>, first: IntUm, last: IntUm): IntUm[] =>
-    [...new Set([first, ...starts])].filter((v) => v >= first && v <= last).sort((a, b) => a - b);
-  const lefts = inOrder(
-    [
-      ...occupied.map((b) => b.maxX + OCCUPIED_PAD_UM),
-      ...keepOuts.map((b) => b.maxX + KEEPOUT_PAD_UM),
-      ...corners.map((p) => p.xUm + CUTOUT_CLEARANCE_UM)
-    ],
-    bounds.minX + marginUm,
-    bounds.maxX - marginUm - c.widthUm
-  );
-  const tops = inOrder(
-    [
-      ...occupied.map((b) => b.maxY + OCCUPIED_PAD_UM),
-      ...keepOuts.map((b) => b.maxY + KEEPOUT_PAD_UM),
-      ...corners.map((p) => p.yUm + CUTOUT_CLEARANCE_UM)
-    ],
-    bounds.minY + marginUm,
-    bounds.maxY - marginUm - c.heightUm
-  );
-  // A corner of the board inside the courtyard means no material there. That is much faster than the exact test
-  const pad = CUTOUT_CLEARANCE_UM;
-  const hasCornerInside = (left: IntUm, top: IntUm): boolean =>
-    corners.some((p) => p.xUm > left - pad && p.xUm < left + c.widthUm + pad && p.yUm > top - pad && p.yUm < top + c.heightUm + pad);
-  for (const top of tops) {
-    for (const left of lefts) {
-      const spot = { xUm: left - c.xUm, yUm: top - c.yUm };
-      if (isFree(spot.xUm, spot.yUm) && !hasCornerInside(left, top) && fitsBoard(spot.xUm, spot.yUm)) return spot;
-    }
-  }
-  return null;
-}
 
 /**
  * Scans a 2.54 mm grid row by row for the first spot whose courtyard avoids keep-outs and occupied
@@ -181,12 +62,19 @@ export function keepClearOfBase(
   occupied: ReadonlyArray<PlacementBoxUm>,
   on: PlacedOn
 ): PlacedShieldPart {
-  const { board, doc, area } = on;
-  const base = baseBelowParts(on);
-  if (!base) return part;
-  const isTooTall = buildMechanicalAssemblyIR(board, { ...doc, parts: [part] }).collisions.some((c) => c.bodyAId === part.id && c.gapUm !== undefined);
-  if (!isTooTall) return part;
+  return isTooTallBelowBase(part, on) ? findRoomBesideBase(part, occupied, on) ?? part : part;
+}
 
+/** Only on a carrier, where the base board stands above the parts. */
+function isTooTallBelowBase(part: PlacedShieldPart, on: PlacedOn): boolean {
+  return baseBelowParts(on) !== null &&
+    buildMechanicalAssemblyIR(on.board, { ...on.doc, parts: [part] }).collisions.some((c) => c.bodyAId === part.id && c.gapUm !== undefined);
+}
+
+function findRoomBesideBase(part: PlacedShieldPart, occupied: ReadonlyArray<PlacementBoxUm>, on: PlacedOn, accepts?: PartTest): PlacedShieldPart | null {
+  const { area } = on;
+  const base = baseBelowParts(on);
+  if (!base) return null;
   const { minX, minY, maxX, maxY } = area.bounds;
   // The front of a footprint is north. Turned by 270° it looks west, so it belongs to the left of the base board
   const ways = [
@@ -195,10 +83,17 @@ export function keepClearOfBase(
     { rotationDeg: 90, without: { minX, minY, maxX: base.maxX, maxY } }
   ];
   for (const { rotationDeg, without } of ways) {
-    const { free } = scanGrid({ ...area, keepOuts: [...area.keepOuts, without] }, courtyardTurned(part, rotationDeg), occupied, FINE_GRID_UM);
+    const { free } = scanGrid({ ...area, keepOuts: [...area.keepOuts, without] }, courtyardTurned(part, rotationDeg), occupied, {
+      gridUm: FINE_GRID_UM,
+      accepts: spotTestOf(part, rotationDeg, accepts)
+    });
     if (free) return { ...part, ...free, rotationDeg };
   }
-  return part;
+  return null;
+}
+
+function spotTestOf(part: PlacedShieldPart, rotationDeg: number, accepts?: PartTest): SpotTest | undefined {
+  return accepts && ((xUm, yUm) => accepts({ ...part, xUm, yUm, rotationDeg }));
 }
 
 /** The base board of a carrier from above; `null` on a plug-in Shield, which lies on top of it. */
@@ -207,33 +102,36 @@ function baseBelowParts({ board, doc }: PlacedOn): PlacementBoxUm | null {
   return mech && doc.outline.topology !== 'top-shield' ? { minX: 0, minY: 0, maxX: mmToUm(mech.widthMm), maxY: mmToUm(mech.heightMm) } : null;
 }
 
-/** The courtyard of a new part, measured from its position. */
-function courtyardTurned(part: PlacedShieldPart, rotationDeg: number): Courtyard {
-  const c = getPartCourtyardBoundsUm({ ...part, xUm: 0, yUm: 0, rotationDeg });
-  return { xUm: c.minX, yUm: c.minY, widthUm: c.maxX - c.minX, heightUm: c.maxY - c.minY };
-}
-
 /**
  * The last room there is for a new part that would cover another one (#166): between the steps of the grid, turned by a
  * quarter only if it does not fit straight, and closer to the edge only if there is no other room. `null` on a full board.
+ * With `accepts` it is the first of these places that passes, also on the grid (#195).
  */
-export function findLastRoom(part: PlacedShieldPart, occupied: ReadonlyArray<PlacementBoxUm>, on: PlacedOn): PlacedShieldPart | null {
+export function findLastRoom(
+  part: PlacedShieldPart,
+  occupied: ReadonlyArray<PlacementBoxUm>,
+  on: PlacedOn,
+  accepts?: PartTest
+): PlacedShieldPart | null {
   const { area } = on;
-  const straight = courtyardTurned(part, 0);
-  const turned = courtyardTurned(part, 90);
+  const onGrid = (rotationDeg: number): PointUm | null =>
+    scanGrid(area, courtyardTurned(part, rotationDeg), occupied, { accepts: spotTestOf(part, rotationDeg, accepts) }).free;
+  const between = (rotationDeg: number, marginUm: IntUm): PointUm | null =>
+    findTightSpot(area, courtyardTurned(part, rotationDeg), occupied, marginUm, spotTestOf(part, rotationDeg, accepts));
   const at = (rotationDeg: number, spot: PointUm | null): PlacedShieldPart | null => spot && { ...part, ...spot, rotationDeg };
   const found =
-    at(0, findTightSpot(area, straight, occupied, BOUNDS_MARGIN_UM)) ??
-    at(90, scanGrid(area, turned, occupied).free ?? findTightSpot(area, turned, occupied, BOUNDS_MARGIN_UM)) ??
-    at(0, findTightSpot(area, straight, occupied, CUTOUT_CLEARANCE_UM)) ??
-    at(90, findTightSpot(area, turned, occupied, CUTOUT_CLEARANCE_UM));
+    at(0, onGrid(0) ?? between(0, BOUNDS_MARGIN_UM)) ??
+    at(90, onGrid(90) ?? between(90, BOUNDS_MARGIN_UM)) ??
+    at(0, between(0, CUTOUT_CLEARANCE_UM)) ??
+    at(90, between(90, CUTOUT_CLEARANCE_UM));
   const base = baseBelowParts(on);
   if (!found || !base || found.rotationDeg === 0) return found;
   // To the left of the base board of a carrier the front looks to the left, as in `keepClearOfBase`, at the same place
   const box = getPartCourtyardBoundsUm(found);
   if (box.maxX > base.minX) return found;
-  const west = courtyardTurned(part, 270);
-  return { ...found, xUm: box.minX - west.xUm, yUm: box.minY - west.yUm, rotationDeg: 270 };
+  const c = courtyardTurned(part, 270);
+  const west = { ...found, xUm: box.minX - c.xUm, yUm: box.minY - c.yUm, rotationDeg: 270 };
+  return !accepts || accepts(west) ? west : found;
 }
 
 function coversAny(part: PlacedShieldPart, occupied: ReadonlyArray<PlacementBoxUm>): boolean {
@@ -241,22 +139,87 @@ function coversAny(part: PlacedShieldPart, occupied: ReadonlyArray<PlacementBoxU
   return occupied.some((o) => boxesOverlap(box, o, 0));
 }
 
+/** The place a part gets when only other parts, the PCB and the base board count. */
+function placeBesideParts(part: PlacedShieldPart, idx: number, occupied: ReadonlyArray<PlacementBoxUm>, on: PlacedOn): PlacedShieldPart {
+  const spot = findCollisionFreeSpot(on.area, getFootprintDef(part.footprintId) ?? undefined, occupied, idx);
+  const first = keepClearOfBase({ ...part, ...spot }, occupied, on);
+  return coversAny(first, occupied) ? findLastRoom(part, occupied, on) ?? first : first;
+}
+
+/** Any free place where the part passes, `null` when there is none. */
+function findRoomBesideCopper(part: PlacedShieldPart, occupied: ReadonlyArray<PlacementBoxUm>, on: PlacedOn, isClear: PartTest): PlacedShieldPart | null {
+  const found = findLastRoom(part, occupied, on, isClear);
+  return found && isTooTallBelowBase(found, on) ? findRoomBesideBase(part, occupied, on, isClear) : found;
+}
+
 /**
- * Gives every new part a place, one after the other in the order of the list. The places of all other parts are taken from
- * the start, wherever they are in the list (#166); those parts are returned as they are.
+ * A plug has to get into a DC jack, a wire into a screw terminal. So such a part goes to an edge, its opening outwards, and
+ * that counts more than the copper below it (#192). On a carrier first to an edge beside the base board. `null` for other
+ * parts, and where no edge has room.
+ */
+function placeAtEdge(part: PlacedShieldPart, occupied: ReadonlyArray<PlacementBoxUm>, on: PlacedOn, isClear: PartTest): PlacedShieldPart | null {
+  if (!getPortDirection(part)) return null;
+  const { area } = on;
+  const base = baseBelowParts(on);
+  const isOpen = createPortTest(on.board, on.doc);
+  const onCopper: PlacedShieldPart[] = [];
+  const tooTall: PlacedShieldPart[] = [];
+  const accepts = (p: PlacedShieldPart): boolean => {
+    if (!isOpen(p)) return false;
+    const secondChoice = isTooTallBelowBase(p, on) ? tooTall : isClear(p) ? null : onCopper;
+    secondChoice?.push(p);
+    return !secondChoice;
+  };
+  for (const at of base ? [{ ...area, keepOuts: [...area.keepOuts, base] }, area] : [area]) {
+    const found = findEdgeRoom(part, occupied, at, accepts);
+    if (found) return found;
+  }
+  if (onCopper.length > 0) return onCopper[0];
+  // Too tall for the room below the base board: further in, but beside that board, it can at least be mounted
+  return tooTall.length > 0 && !findRoomBesideBase(part, occupied, on) ? tooTall.find(isClear) ?? tooTall[0] : null;
+}
+
+/** One new part after the other, those that `goesFirst` picks before the rest. Also counts the parts that found no free room. */
+function placeInTurn(
+  parts: ReadonlyArray<PlacedShieldPart>,
+  newParts: ReadonlySet<PlacedShieldPart>,
+  on: PlacedOn,
+  goesFirst: (part: PlacedShieldPart) => boolean
+): { readonly placed: PlacedShieldPart[]; readonly covering: number } {
+  const occupied: PlacementBoxUm[] = parts.filter((p) => !newParts.has(p)).map((p) => getPartCourtyardBoundsUm(p));
+  const isClear = createCopperTest(on.doc);
+  const placed = [...parts];
+  let covering = 0;
+  const findPlace = (part: PlacedShieldPart, idx: number): PlacedShieldPart => {
+    const atEdge = placeAtEdge(part, occupied, on, isClear);
+    if (atEdge) return atEdge;
+    const besideParts = placeBesideParts(part, idx, occupied, on);
+    if (!coversAny(besideParts, occupied)) return isClear(besideParts) ? besideParts : findRoomBesideCopper(part, occupied, on, isClear) ?? besideParts;
+    covering++;
+    return besideParts;
+  };
+  const isNew = parts.map((part, idx) => ({ part, idx })).filter(({ part }) => newParts.has(part));
+  for (const { part, idx } of [...isNew.filter((n) => goesFirst(n.part)), ...isNew.filter((n) => !goesFirst(n.part))]) {
+    placed[idx] = findPlace(part, idx);
+    occupied.push(getPartCourtyardBoundsUm(placed[idx]));
+  }
+  return { placed, covering };
+}
+
+/**
+ * Gives every new part a place. The places of all other parts are taken from the start, wherever they are in the list (#166);
+ * those parts are returned as they are. A new part stays off the traces and vias as long as there is another free place (#195).
+ * Connectors come first, because only the edge is good for them (#192), then the rest in the order of the list. Where that
+ * leaves too little room, the order of the list alone may still have a place for every part.
  */
 export function placeNewParts(
   parts: ReadonlyArray<PlacedShieldPart>,
   newParts: ReadonlySet<PlacedShieldPart>,
   on: PlacedOn
 ): PlacedShieldPart[] {
-  const occupied: PlacementBoxUm[] = parts.filter((p) => !newParts.has(p)).map((p) => getPartCourtyardBoundsUm(p));
-  return parts.map((part, idx) => {
-    if (!newParts.has(part)) return part;
-    const spot = findCollisionFreeSpot(on.area, getFootprintDef(part.footprintId) ?? undefined, occupied, idx);
-    const first = keepClearOfBase({ ...part, ...spot }, occupied, on);
-    const placed = coversAny(first, occupied) ? findLastRoom(part, occupied, on) ?? first : first;
-    occupied.push(getPartCourtyardBoundsUm(placed));
-    return placed;
-  });
+  const needsEdge = (part: PlacedShieldPart): boolean => getPortDirection(part) !== null;
+  const edgeFirst = placeInTurn(parts, newParts, on, needsEdge);
+  if (edgeFirst.covering === 0 || ![...newParts].some(needsEdge)) return edgeFirst.placed;
+  const asListed = placeInTurn(parts, newParts, on, () => false);
+  return asListed.covering < edgeFirst.covering ? asListed.placed : edgeFirst.placed;
 }

@@ -354,7 +354,7 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     silkscreen: [{ kind: 'rect', xUm: -5080, yUm: -3800, widthUm: 10160, heightUm: 7600 }],
     electrical: { modelKind: 'connector', defaultValueLabel: 'Term 2P' },
     body3d: [{ shape: 'box', xUm: -5080, yUm: -3800, zUm: 0, widthUm: 10160, depthUm: 7600, heightUm: 10000, colorHex: '#16a34a' }],
-    enclosureFeatures: [{ id: 'term_port', kind: 'side-port', accessFace: 'west', xUm: -5080, yUm: -3800, zUm: 0, widthUm: 10160, heightUm: 10000, clearanceUm: 600, label: 'Screw Terminal' }]
+    enclosureFeatures: [{ id: 'term_port', kind: 'side-port', accessFace: 'south', xUm: -5080, yUm: -3800, zUm: 0, widthUm: 10160, heightUm: 10000, clearanceUm: 600, label: 'Screw Terminal' }]
   },
   {
     schema: FOOTPRINT_SCHEMA_ID,
