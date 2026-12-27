@@ -263,17 +263,39 @@ export function distSegmentToPadCopperUm(
   return best;
 }
 
-export function distPadToPadCopperUm(a: ResolvedPad, b: ResolvedPad): number {
-  const centerDist = Math.hypot(a.xUm - b.xUm, a.yUm - b.yUm);
-  const ra = Math.max(a.widthUm, a.heightUm) / 2;
-  const rb = Math.max(b.widthUm, b.heightUm) / 2;
-  if (a.shape === 'circle' && b.shape === 'circle') {
-    return Math.max(0, centerDist - ra - rb);
-  }
-  // Tight lower-bound using both directional point-to-pad distances
-  const dab = distPointToPadCopperUm(b.xUm, b.yUm, a) - rb;
-  const dba = distPointToPadCopperUm(a.xUm, a.yUm, b) - ra;
-  return Math.max(0, Math.min(dab, dba));
+/** What the distance between two pads needs to know: a pad on the board, or one in the frame of its footprint (not turned). */
+export type PadOutline = Pick<ResolvedPad, 'shape' | 'xUm' | 'yUm' | 'widthUm' | 'heightUm'> & { readonly rotationDeg?: number };
+
+/** Every pad is a rectangle with a round rim: `rim` is 0 for rectangles, a circle has only its rim, an oval has both. */
+function padCore(pad: PadOutline): { hw: number; hh: number; rim: number } {
+  const [w, h] = [pad.widthUm / 2, pad.heightUm / 2];
+  if (pad.shape === 'circle') return { hw: 0, hh: 0, rim: Math.max(w, h) };
+  const rim = pad.shape === 'oval' ? Math.min(w, h) : 0;
+  return { hw: w - rim, hh: h - rim, rim };
+}
+
+/** The corners of the core of `b`, seen from `a`: the nearest one to the core of `a`, and whether a side of `a` divides the two. */
+function cornersFrom(a: PadOutline, b: PadOutline): { nearUm: number; apart: boolean } {
+  const [ca, cb] = [padCore(a), padCore(b)];
+  const [ra, rb] = [a, b].map((p) => ((p.rotationDeg ?? 0) * Math.PI) / 180);
+  const [dx, dy] = [b.xUm - a.xUm, b.yUm - a.yUm];
+  const [cx, cy] = [dx * Math.cos(ra) + dy * Math.sin(ra), dy * Math.cos(ra) - dx * Math.sin(ra)];
+  const [cos, sin] = [Math.cos(rb - ra), Math.sin(rb - ra)];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => ({
+    x: cx + sx * cb.hw * cos - sy * cb.hh * sin,
+    y: cy + sx * cb.hw * sin + sy * cb.hh * cos
+  }));
+  return {
+    nearUm: Math.min(...corners.map((c) => Math.hypot(Math.max(0, Math.abs(c.x) - ca.hw), Math.max(0, Math.abs(c.y) - ca.hh)))),
+    apart: [1, -1].some((s) => corners.every((c) => s * c.x > ca.hw) || corners.every((c) => s * c.y > ca.hh))
+  };
+}
+
+/** Exact distance between the copper of two pads, turned or not (0 if they touch). Rounded rectangles count with their full corners. */
+export function distPadToPadCopperUm(a: PadOutline, b: PadOutline): number {
+  const [ab, ba] = [cornersFrom(a, b), cornersFrom(b, a)];
+  if (!ab.apart && !ba.apart) return 0;
+  return Math.max(0, Math.min(ab.nearUm, ba.nearUm) - padCore(a).rim - padCore(b).rim);
 }
 
 export function pointInPolygonUm(px: number, py: number, poly: ReadonlyArray<PointUm>): boolean {

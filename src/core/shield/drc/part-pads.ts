@@ -10,6 +10,7 @@ import { getFootprintDef } from '../footprints';
 import { transformLocalToWorldUm } from '../model';
 import { isModuleBreakoutFootprintId } from '../module-footprint';
 import { canRemount } from '../mount-modes';
+import { distPadToPadCopperUm } from '../routing/geom';
 import { isUnplatedBoard } from '../solder-access';
 import type { ShieldDiagnosticIssue } from './types';
 
@@ -20,7 +21,7 @@ export interface TightPads {
   readonly rule: PadSpacingRule;
   readonly a: FootprintPadDef;
   readonly b: FootprintPadDef;
-  /** Never negative: pads that overlap have no gap. */
+  /** 0 for pads that overlap. */
   readonly gapUm: number;
   readonly minUm: IntUm;
 }
@@ -29,15 +30,6 @@ type SpacingRules = Pick<ShieldDesignRules, 'minClearanceUm' | 'minDrillToDrillU
 
 /** The same rounding tolerance as in the rest of the design rule check. */
 const TOLERANCE_UM = 2;
-
-/** Pads of one part are never turned against each other, so their own frame gives the exact distance. Negative: overlap. */
-function gapBetween(a: FootprintPadDef, b: FootprintPadDef): number {
-  const round = (p: FootprintPadDef): number => (p.shape === 'circle' || p.shape === 'oval' ? Math.min(p.widthUm, p.heightUm) / 2 : 0);
-  const [ra, rb] = [round(a), round(b)];
-  const dx = Math.abs(a.xUm - b.xUm) - (a.widthUm + b.widthUm) / 2 + ra + rb;
-  const dy = Math.abs(a.yUm - b.yUm) - (a.heightUm + b.heightUm) / 2 + ra + rb;
-  return Math.hypot(Math.max(0, dx), Math.max(0, dy)) - ra - rb;
-}
 
 /** The hole of a pad as a round pad of its own. */
 function holeOf(pad: FootprintPadDef): FootprintPadDef {
@@ -51,11 +43,11 @@ function spacingsOf(a: FootprintPadDef, b: FootprintPadDef, oneNet: boolean, r: 
   const [bareA, bareB] = [a.kind === 'npth', b.kind === 'npth'];
   const shareLayer = a.layers.some((l) => b.layers.includes(l));
   if (bareA !== bareB) {
-    out.push({ rule: 'hole-to-copper', gapUm: gapBetween(bareA ? holeOf(a) : a, bareB ? holeOf(b) : b), minUm: r.minEdgeClearanceUm });
+    out.push({ rule: 'hole-to-copper', gapUm: distPadToPadCopperUm(bareA ? holeOf(a) : a, bareB ? holeOf(b) : b), minUm: r.minEdgeClearanceUm });
   } else if (!bareA && shareLayer && !oneNet) {
-    out.push({ rule: 'copper', gapUm: gapBetween(a, b), minUm: r.minClearanceUm });
+    out.push({ rule: 'copper', gapUm: distPadToPadCopperUm(a, b), minUm: r.minClearanceUm });
   }
-  if (a.drillUm && b.drillUm) out.push({ rule: 'holes', gapUm: gapBetween(holeOf(a), holeOf(b)), minUm: r.minDrillToDrillUm });
+  if (a.drillUm && b.drillUm) out.push({ rule: 'holes', gapUm: distPadToPadCopperUm(holeOf(a), holeOf(b)), minUm: r.minDrillToDrillUm });
   return out;
 }
 
@@ -73,7 +65,7 @@ export function findTightPads(pads: ReadonlyArray<FootprintPadDef>, rules: Spaci
       for (const s of spacingsOf(a, b, netA !== '' && netA === netB, rules)) {
         const onPurpose = s.gapUm <= 0 && !twoNets && s.rule !== 'hole-to-copper';
         if (onPurpose || s.gapUm >= s.minUm - TOLERANCE_UM || s.gapUm >= (tightest.get(s.rule)?.gapUm ?? Infinity)) continue;
-        tightest.set(s.rule, { ...s, a, b, gapUm: Math.max(0, s.gapUm) });
+        tightest.set(s.rule, { ...s, a, b });
       }
     }
   });
