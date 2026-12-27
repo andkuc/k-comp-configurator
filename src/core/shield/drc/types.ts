@@ -40,6 +40,12 @@ export type ShieldCoachQuickFix =
       readonly label: string;
     }
   | {
+      /** Takes a via that has no room off the board and connects its net another way. */
+      readonly kind: 'reroute-via';
+      readonly viaId: string;
+      readonly label: string;
+    }
+  | {
       /** Moves traces from the top to the bottom copper and the other way round. */
       readonly kind: 'swap-trace-layers';
       readonly traceIds: ReadonlyArray<string>;

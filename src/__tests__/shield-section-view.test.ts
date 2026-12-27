@@ -380,13 +380,13 @@ describe('#163 jumps to a place', () => {
     expect([store.viewMode, q('.shield-canvas').classList.contains('hidden')]).toEqual(['2d', false]);
   });
 
-  it('only findings about heights and covered joints lead to the section', () => {
+  it('only findings about heights, covered joints and wire vias without room lead to the section', () => {
     open();
     click('[data-shield-phase="check"]');
     const withButton = all('[data-coach-section]').map((b) => store.preflight!.issues.find((i) => i.id === b.dataset.coachSection)!);
     expect(withButton.length).toBeGreaterThan(0);
     for (const i of withButton) {
-      expect(i.category === 'mechanics' || i.code === 'DRC_COVERED_JOINT', i.code).toBe(true);
+      expect(i.category === 'mechanics' || i.code === 'DRC_COVERED_JOINT' || i.code === 'DRC_VIA_NO_ROOM', i.code).toBe(true);
       expect([typeof i.xUm, typeof i.yUm]).toEqual(['number', 'number']);
     }
   });

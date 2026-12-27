@@ -62,9 +62,9 @@ export function renderAStarBannerHtml(store: ShieldSessionStore, t: WorkspaceCon
     </div>`;
 }
 
-/** Findings about heights and covered joints are easier to understand from the side (#163). */
+/** Findings about heights, covered joints and wire vias without room are easier to understand from the side (#163, #189). */
 const isSeenInSection = (iss: ShieldDiagnosticIssue): boolean =>
-  (iss.category === 'mechanics' || iss.code === 'DRC_COVERED_JOINT') && iss.xUm !== undefined && iss.yUm !== undefined;
+  (iss.category === 'mechanics' || iss.code === 'DRC_COVERED_JOINT' || iss.code === 'DRC_VIA_NO_ROOM') && iss.xUm !== undefined && iss.yUm !== undefined;
 
 /** Cards at once: the most serious ones, the rest is only counted. */
 const MAX_COACH_CARDS = 12;

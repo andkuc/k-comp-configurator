@@ -11,6 +11,7 @@ import { checkBatteryHolders } from './drc/holder-checks';
 import { checkAutoSilkscreenOmissions } from './drc/silkscreen';
 import type { ShieldDiagnosticIssue } from './drc/types';
 import { checkUnplatedJoints } from './drc/unplated';
+import { checkWireViaRoom } from './drc/via-room';
 import { computeShieldConnectivity, type ConnectivityReport } from './routing/connectivity';
 
 export type PreflightStatus = 'ready' | 'warnings' | 'blocked';
@@ -54,7 +55,8 @@ export function runShieldPreflightCheck(
   });
   const drcIssues = [
     ...runShieldDrc(doc, board),
-    ...checkUnplatedJoints(doc, board, connectivity, pours.islands)
+    ...checkUnplatedJoints(doc, board, connectivity, pours.islands),
+    ...checkWireViaRoom(doc, assembly)
   ];
   const ipc2221 = analyzeIpc2221Traces(doc, 10);
 

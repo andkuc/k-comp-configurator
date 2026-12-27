@@ -23,6 +23,7 @@ import {
   evaluateLiveRouteClearance,
   getDefaultTraceWidthForNet,
   polylineToTraceSegments,
+  rerouteVia,
   routeAirwire,
   snapRouteTarget,
   type KneeMode,
@@ -324,6 +325,20 @@ function connectAirwire(host: RouteSessionHost, airwireId: string, label: string
   host.execute(cmdAddRoute(res.traces, res.vias, `${label} (${airwire.netLabel})`));
 }
 
+/** Quick fix of the coach: connects a net another way than through a via that has no room (#189). */
+function leadAroundVia(host: RouteSessionHost, viaId: string, label: string): void {
+  if (!host.doc || !host.board || !host.preflight) return;
+  const netId = host.doc.vias.find((v) => v.id === viaId)?.netId;
+  const netLabel = host.doc.nets.find((n) => n.id === netId)?.label ?? netId;
+  const res = rerouteVia(host.doc, host.board, viaId, host.preflight, label);
+  if (!res) {
+    host.statusMessage = `A* Assist found no other way for ${netLabel} without a new fault. Move the part, or lead the net by hand.`;
+    return;
+  }
+  host.execute(res.command);
+  host.statusMessage = res.hasNewRoute ? `${netLabel} now goes another way.` : `Via removed: ${netLabel} is connected without it.`;
+}
+
 export function toggleGndPourAction(host: RouteSessionHost, layer: CopperLayerId): void {
   if (!host.doc) return;
   const existing = host.doc.zones.find((z) => z.netId === 'NET_GND' && z.layer === layer) || null;
@@ -379,6 +394,8 @@ export function applyCoachQuickFixAction(host: RouteSessionHost, fix: ShieldCoac
     connectAirwire(host, fix.airwireId, fix.label);
   } else if (fix.kind === 'equip-standoffs') {
     equipAllBoardHolesAction(host);
+  } else if (fix.kind === 'reroute-via') {
+    leadAroundVia(host, fix.viaId, fix.label);
   } else if (fix.kind === 'swap-trace-layers') {
     host.execute({ ...cmdFlipGroup({ partIds: [], traceIds: fix.traceIds, viaIds: [] }), label: fix.label });
   }
