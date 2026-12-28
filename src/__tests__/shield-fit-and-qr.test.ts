@@ -18,11 +18,11 @@ import {
   resolveAllPads,
   resolveEffectiveOutline
 } from '../core/shield';
-import { state } from '../core/state';
 import type { BoardProfile, PointUm, ShieldDocument, ShieldGraphicItem } from '../types';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { computeFitViewport, worldToScreenPx } from '../workspaces/views/shield/session-viewport';
 import { KCOMP, stationDoc, withPart } from './helpers/section-scenes';
+import { state } from './helpers/project-state';
 
 const QR = 9_000;
 const PRESETS = Object.values(BOARDS).flatMap((board) =>
@@ -190,6 +190,5 @@ describe('#178 in the Shield workspace', () => {
     expect(hitsAt({ ...store.doc!, graphics: [] }, KCOMP, p(code.xUm, code.yUm))).toEqual([]);
     store.toggleSilkscreenQr('https://example.org/#shield=station');
     expect(store.doc!.graphics).toEqual([]);
-    store.dispose();
   });
 });

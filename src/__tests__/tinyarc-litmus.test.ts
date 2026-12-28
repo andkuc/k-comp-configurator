@@ -9,7 +9,8 @@ import {
   boardSupportsExternalModules,
   listAllPresets,
   setActiveBoard,
-  validateBoardJson
+  validateBoardJson,
+  getActiveOnboardDefs
 } from '../boards';
 import {
   CATALOG,
@@ -20,8 +21,6 @@ import {
 } from '../catalog';
 import { buildSketchModel } from '../core/codegen';
 import { computeCriticalWarnings, computeDipStates, computeSramBreakdown } from '../core/hardware';
-import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
-import { getActiveOnboardDefs, state } from '../core/state';
 import { initI18n } from '../i18n';
 import {
   deviceSession,
@@ -29,11 +28,13 @@ import {
   type CompileResult,
   type CompilerProvider
 } from '../services';
-import { appBus, projectStore } from '../store';
+import { projectStore } from '../store';
+import { openProject, serializeProjectDocument } from '../store/project';
 import { renderCatalogList, renderCategoryTabs } from '../ui/inspector/catalog-panel';
 import { openOnboardInfo } from '../ui/modals/onboard-info';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { element, valueAt } from './helpers/css-cascade';
+import { state } from './helpers/project-state';
 
 describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Test)', () => {
   beforeEach(() => {
@@ -53,11 +54,6 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     state.onboardVariants = {};
     state.projectName = 'SpaceInvaders';
     projectStore.reset();
-    appBus.handle('board:switch', ({ boardId }) => {
-      const next = setActiveBoard(boardId);
-      state.boardId = next.id;
-      state.codeProfile = next.defaultCodeProfile;
-    });
   });
 
   afterEach(async () => {
@@ -116,7 +112,7 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     expect(doc.nodes[0].boardId).toBe('tinyarcbuddy');
     expect(doc.nodes[0].codeProfile).toBe('board-driver-cpp');
     state.onboard.onboard_buzzer = false;
-    await applyProjectDocument(doc, false);
+    await openProject(doc, { step: false });
     expect(state.boardId).toBe('tinyarcbuddy');
     expect(state.onboard.onboard_buzzer).toBe(true);
   });

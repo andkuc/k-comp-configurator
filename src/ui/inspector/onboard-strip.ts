@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Auto-Wrapping 2-Row ONBOARD Peripheral Strip & DIP Switch Renderer
 import { escapeHtml } from '../../core/html';
-import { state, getActiveOnboardDefs } from '../../core/state';
+import { state } from '../../core/state';
 import { $, bindHwHover } from '../dom-utils';
-import { getExternalPinClaims, toggleDipSwitch, toggleOnboardComponent } from '../../core/hardware';
+import { getExternalPinClaims } from '../../core/hardware';
 import { t, tOnboard } from '../../i18n/index';
-import { getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
+import { getActiveOnboardDefs, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
+import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
 import type { DipSwitchState } from '../../types';
 
 let onboardResizeObserver: ResizeObserver | null = null;

@@ -26,10 +26,10 @@ import {
   type SmartWireJob
 } from '../core/routing';
 import { validateProjectDocument } from '../core/document';
-import { serializeProjectDocument } from '../core/persistence';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
+import { serializeProjectDocument } from '../store/project';
 import { renderCarrierFeeders } from '../ui/workbench/wires/feeder-svg';
+import { state } from './helpers/project-state';
 
 function countOrthoCrossings(polylines: ReadonlyArray<ReadonlyArray<Point2D>>): number {
   type Seg = { wi: number; horiz: boolean; c: number; lo: number; hi: number };

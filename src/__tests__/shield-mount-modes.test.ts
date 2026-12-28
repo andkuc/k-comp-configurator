@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOG, validateModuleJson } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import { buildMechanicalAssemblyIR, createShieldFromBoard, getFootprintDef, getPartCourtyardBoundsUm, moduleMountModes, resolveMountMode } from '../core/shield';
-import { state } from '../core/state';
-import type { ActiveComponentInstance, AssemblyCollisionIssue, BoardProfile, ComponentDef, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode } from '../types';
+import type { EditableInstance, AssemblyCollisionIssue, BoardProfile, ComponentDef, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode } from '../types';
 import { bindShieldPanelEvents, renderShieldSelectionCardHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { ESP32, KCOMP } from './helpers/section-scenes';
+import { state } from './helpers/project-state';
 
 const [SOCKET, SOLDER, CABLE] = ['socket-on-shield', 'solder-on-shield', 'cable-breakout'] as const;
 const ALL: ReadonlyArray<ShieldModuleMountMode> = [SOCKET, SOLDER, CABLE];
@@ -24,7 +24,7 @@ const FOOTPRINT: Record<ShieldModuleMountMode, string> = { [SOCKET]: 'ModSock_',
 
 const defOf = (id: string): ComponentDef => CATALOG.components.find((c) => c.id === id)!;
 const onShield = CATALOG.components.filter((c) => !NEVER.includes(c.id)).map((c) => c.id);
-const active = (compId: string): ActiveComponentInstance => ({ instanceId: 'm0', compId, i2cHeader: null, pinMap: {}, customPos: null, rotation: 0 });
+const active = (compId: string): EditableInstance => ({ instanceId: 'm0', compId, i2cHeader: null, pinMap: {}, customPos: null, rotation: 0 });
 const moduleIn = (doc: ShieldDocument): PlacedShieldPart | undefined => doc.parts.find((p) => p.role === 'module-bridge');
 const change = (doc: ShieldDocument, extra: Partial<PlacedShieldPart>): ShieldDocument => ({ ...doc, parts: doc.parts.map((p) => (p.role === 'module-bridge' ? { ...p, ...extra } : p)) });
 const sync = (id: string, existingShield: ShieldDocument, board = KCOMP): ShieldDocument =>

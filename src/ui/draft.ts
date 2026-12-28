@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// The draft of Auto-Save in the browser storage: written a moment after every change of the project, read at the start
+import { validateProjectDocument } from '../core/document';
+import { appBus } from '../store/bus';
+import { isEmptyProject, openProject, serializeProjectDocument } from '../store/project';
+import { isAutoSaveEnabled } from './chrome-prefs';
+
+const DRAFT_KEY = 'kcomp_autosave_v1';
+const WRITE_AFTER_MS = 380;
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelWrite(): void {
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+}
+
+/** Removes the draft and cancels a write that is due, so that it cannot come back right after (#68). */
+export function clearDraft(): void {
+  cancelWrite();
+  try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+}
+
+export function writeDraft(): void {
+  cancelWrite();
+  if (!isAutoSaveEnabled()) return;
+  try {
+    const doc = serializeProjectDocument();
+    if (isEmptyProject(doc)) localStorage.removeItem(DRAFT_KEY);
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify(doc));
+  } catch (_) {}
+}
+
+export function writeDraftSoon(): void {
+  cancelWrite();
+  timer = setTimeout(writeDraft, WRITE_AFTER_MS);
+}
+
+/** Opens the draft of the last visit, if there is one worth it. */
+export async function openDraft(): Promise<boolean> {
+  if (!isAutoSaveEnabled()) return false;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return false;
+    const doc = validateProjectDocument(JSON.parse(raw));
+    return !isEmptyProject(doc) && await openProject(doc, { step: false });
+  } catch (_) {
+    return false;
+  }
+}
+
+/** From now on the draft follows the project, beginning with the one that is open: it may be from a share link. */
+export function bindDraft(): void {
+  appBus.on('project:changed', writeDraftSoon);
+  appBus.on('design:replaced', ({ reason }) => { if (reason === 'new') clearDraft(); });
+  writeDraftSoon();
+}

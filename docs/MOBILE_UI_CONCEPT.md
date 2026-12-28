@@ -272,7 +272,7 @@ Notes:
 
     All JS checks go through it. The state is not mirrored to attributes on `html` as first planned: no rule needed it.
   - CSS cannot read custom properties inside `@media` or `@container`. Native `@custom-media` is also unavailable without a build plugin, and a plugin would be a new dependency. So CSS keeps literal values, and a Vitest contract test parses `src/styles/**/*.css`. It fails on any width or height literal that is not defined in `breakpoints.ts`. The other widths sit on an allowlist per file that only shrinks: 19 entries before #92, 10 after it (five of them steps of the desktop topbar).
-  - The core stays viewport-agnostic. `mutations.ts` and `persistence.ts` emit domain events; the UI decides about toasts, fitting and mobile views. `mobileView` lives only in `uiSessionStore` (together with #54 C2).
+  - The core stays viewport-agnostic. The actions in `src/store/project/` emit domain events; the UI decides about toasts, fitting and mobile views. `mobileView` lives only in `uiSessionStore` (together with #54 C2).
 - **Compact shell:**
   - **Top app bar:**
     - brand badge;

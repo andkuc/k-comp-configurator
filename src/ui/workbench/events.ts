@@ -7,7 +7,7 @@ import { $ } from '../dom-utils';
 import {
   applyViewBox, clientToSvg, clientToSvgWithVb, refitView, zoomAt,
   resetViewFit, zoomToBoard, capturePointerSafe, releasePointerSafe,
-  updateResetPositionsVisibility, autoLayoutComponents, refreshTouchHitSizes, scheduleTouchHitRefresh
+  autoLayoutComponents, resetModulePositions, refreshTouchHitSizes, scheduleTouchHitRefresh
 } from './layout';
 import { bindCanvasGestures, canvasDrags } from './canvas-drag';
 import { compRotateHandlers, startCompDrag } from './component-cards';
@@ -373,11 +373,5 @@ export function bindViewportAndDragEvents() {
 
   $('#btnAutoLayout')?.addEventListener('click', () => autoLayoutComponents());
 
-  $('#btnResetPositions').addEventListener('click', () => {
-    appBus.emit('history:push');
-    state.active.forEach((i) => { i.customPos = null; i.rotation = 0; delete i.wireWaypoints; });
-    updateResetPositionsVisibility();
-    resetViewFit();
-    appBus.emit('workspace:recompute');
-  });
+  $('#btnResetPositions').addEventListener('click', () => resetModulePositions());
 }

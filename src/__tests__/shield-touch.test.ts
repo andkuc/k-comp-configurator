@@ -4,7 +4,8 @@
 // mouse keeps its handlers.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getEditableBaseRectUm } from '../core/shield';
-import { state } from '../core/state';
+import { projectStore } from '../store';
+import { bindDraft } from '../ui/draft';
 import { GESTURE_DEFAULTS } from '../ui/input/gestures';
 import { closeSheet } from '../ui/layout/sheet';
 import { createNudge, nextNudgePosUm } from '../workspaces/views/shield/nudge';
@@ -13,11 +14,11 @@ import { AIM_OFFSET_PX } from '../workspaces/views/shield/touch-aim';
 import { TOUCH_REACH_PX, getMovableSelection, hitTestTouch, type CanvasPoint } from '../workspaces/views/shield/touch-hits';
 import { selectedItemActions, type ShieldTargetHost } from '../workspaces/views/shield/touch-targets';
 import { CANVAS, createShieldTouchEnv, pointer, type ShieldTouchEnv } from './helpers/shield-touch-env';
+import { state } from './helpers/project-state';
 
 const AUTOSAVE_KEY = 'kcomp_autosave_v1';
 const FAR: CanvasPoint = { x: 8, y: 8 };
 
-const { bootComplete } = state;
 let env: ShieldTouchEnv;
 let partId: string;
 let graphicId: string;
@@ -40,7 +41,9 @@ beforeEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
   state.shield = null;
-  Object.assign(state, { bootComplete: true, autoSaveEnabled: true }); // otherwise no draft is written at all
+  state.autoSaveEnabled = true; // otherwise no draft is written at all
+  projectStore.reset(); // forgets the listeners of the test before
+  bindDraft();
   env = createShieldTouchEnv();
   const { store } = env;
   const placed = store.placeNewPart('TestPoint_1mm', 30_480, 30_480)!;
@@ -56,9 +59,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   closeSheet();
-  env.store.dispose();
   state.shield = null;
-  state.bootComplete = bootComplete;
+  state.autoSaveEnabled = false;
   vi.useRealTimers();
 });
 

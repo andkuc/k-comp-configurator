@@ -23,11 +23,11 @@ import {
   type ComputedPourIsland
 } from '../core/shield';
 import { fractureIslandUm } from '../core/shield/export/fracture';
-import { state } from '../core/state';
 import { setLocale } from '../i18n';
 import type { CopperLayerId, FabProfileId, IntUm, PointUm, ShieldCopperZone, ShieldDocument } from '../types';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { closerThanMm2, copperOf, gerberRegions, mm2, pathOf, sharedMm2 } from './helpers/copper-area';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const rect = (x0: IntUm, y0: IntUm, x1: IntUm, y1: IntUm): PointUm[] =>

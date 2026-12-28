@@ -7,6 +7,7 @@ import type {
   DipSwitchState,
   ElectricalNetlist,
   FlashTargetOptions,
+  ProjectPart,
   ShieldSummary,
   SramBreakdown,
   SupplyStatus,
@@ -46,8 +47,6 @@ export interface AppEventMap {
   'settings:changed': { preset: string };
   'compiler:changed': { serverId: string | null };
   'ui:toast': { msg: string; opts?: ToastOptions | null };
-  'ui:syncProjectName': void;
-  'ui:syncWorkbenchToggles': void;
   'ui:setMobileView': { view: string };
   /** The canvas has to be in view; ui/layout/mobile-view.ts knows whether that takes a switch. */
   'ui:showBoard': void;
@@ -59,12 +58,15 @@ export interface AppEventMap {
   /** Give a servo or a motor driver a battery of its own, or take it off again. The circuit code loads with the first one. */
   'supply:own': { instanceId: string };
   'supply:off': { instanceId: string };
-  'history:push': void;
+  /** The project has other content now, its derived data and undo step are up to date. `parts`: which of the three are different (#54). */
+  'project:changed': { parts: ReadonlyArray<ProjectPart> };
   /**
-   * The design is about to be replaced (undo/redo, project or preset load, new design, board switch).
-   * `reason: 'history'` marks undo / redo, which keeps a repeat-mode placement open (#71).
+   * The design is about to be replaced as a whole. `history`: undo or redo, which keeps a repeat-mode placement open (#71).
+   * `new`: *New design*. `loaded`: preset, file, share link, draft or another board.
    */
-  'design:replaced': { reason?: 'history' } | undefined;
+  'design:replaced': { reason: 'history' | 'new' | 'loaded' };
+  /** The project is on another board now, before it is drawn. */
+  'board:changed': { boardId: string };
   /** Click-to-place entry point (#70/#71): catalog item, search `Enter`, component info **Add**, circuit palette part. */
   'placement:request': {
     kind?: 'module' | 'discrete';
@@ -75,13 +77,12 @@ export interface AppEventMap {
     mobile?: boolean;
   };
   /**
-   * A module instance joined the design (quick add, preset, project load or click-to-place), before the recompute.
-   * `notice` names the toast the core already showed, if any; layout reactions are the UI's (#88).
+   * The user added a module (at once or click-to-place), before the recompute. `notice` names the toast that is there
+   * already, if any; layout reactions are the UI's (#88).
    */
   'hardware:instanceAdded': { instanceId: string; compId: string; notice: 'pins-unassigned' | 'i2c-expanded' | null };
   /** A lab preset replaced the design, before the view fit and recompute (#88). */
   'preset:loaded': { presetId: string };
-  'history:undo': void;
   'history:updateButtons': void;
   'viewport:applyViewBox': void;
   'viewport:resetFit': void;
@@ -114,13 +115,10 @@ export interface AppEventMap {
 }
 
 export interface AppCommandMap {
-  'board:switch': {
-    req: { boardId: string; opts?: Record<string, unknown> };
-    res: Promise<void> | void;
-  };
-  'history:captureSnapshot': {
-    req: void;
-    res: string;
+  /** Get the pictures of a board and of modules ready. `false`: there is none of the board. Without a promise all is there already. */
+  'design:loadArt': {
+    req: { boardId: string; svgFiles: ReadonlyArray<string> };
+    res: boolean | Promise<boolean>;
   };
   'codegen:getSketch': {
     req: void;

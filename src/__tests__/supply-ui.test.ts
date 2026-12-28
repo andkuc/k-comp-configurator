@@ -9,9 +9,9 @@ import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, in
 import { computeCriticalWarnings, computeCurrentBudget, computeSupplies } from '../core/hardware';
 import { renderAutoSchematicSvg, solveShieldDcOperatingPoint } from '../core/shield';
 import { boardToMaster } from '../core/routing';
-import { state } from '../core/state';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import { appBus, deriveWorkspace, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
+import { getHistoryDepth } from '../store/project';
 import type { CircuitDocument, CircuitPartInstance } from '../types';
 import { CIRCUIT_PART_W } from '../ui/circuit/part-svg';
 import { getCircuitUiScope, syncHardwareCircuitUi } from '../ui/circuit-bridge';
@@ -19,6 +19,7 @@ import { renderCurrent } from '../ui/inspector/warnings-footer';
 import { buildSupplyBomLines } from '../ui/modals/labsheet-supply';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { state } from './helpers/project-state';
 
 let unbind = (): void => {};
 
@@ -278,17 +279,14 @@ describe('the card', () => {
 
 describe('measuring the battery (#185)', () => {
   const button = (action: string): HTMLElement | null => document.querySelector(`[data-supply-monitor-action="${action}"]`);
-  const undone: string[] = [];
-  let stopCounting = (): void => {};
+  let stepsBefore = 0;
 
   beforeEach(() => {
-    undone.length = 0;
     state.codeBlocks = [];
     settingsStore.applyPreset('intermediate');
-    stopCounting = appBus.on('history:push', () => { undone.push('x'); });
+    stepsBefore = getHistoryDepth().undo;
   });
   afterEach(() => {
-    stopCounting();
     state.codeBlocks = [];
   });
 
@@ -297,7 +295,7 @@ describe('measuring the battery (#185)', () => {
     expect(button('measure')!.textContent).toBe('Measure the battery');
     button('measure')!.click();
     await sync();
-    expect(undone).toHaveLength(1);
+    expect(getHistoryDepth().undo - stepsBefore).toBe(1);
     expect(parts().map((p) => p.partDefId)).toEqual(['battery', 'resistor', 'resistor', 'capacitor-ceramic']);
     expect(state.codeBlocks.map((b) => b.type)).toEqual(['battery_monitor']);
     expect(getCircuitUiScope()).toBe('power');
@@ -369,12 +367,10 @@ describe('a connector on the Shield (#185)', () => {
     }
     setLocale('en');
     await sync();
-    const steps: string[] = [];
-    const stop = appBus.on('history:push', () => { steps.push('x'); });
+    const steps = getHistoryDepth().undo;
     el('[data-supply-shield="jst-xh"]').click();
-    stop();
     await sync();
-    expect([steps.length, getCircuitUiScope(), ways()]).toEqual([1, 'power', []]);
+    expect([getHistoryDepth().undo - steps, getCircuitUiScope(), ways()]).toEqual([1, 'power', []]);
     expect(parts().map((p) => p.refDes).sort()).toEqual(['BT1', 'D1', 'F1', 'J1', 'SW1']);
     expect(el('.supply-card').classList.contains('is-ok')).toBe(true);
     expect(document.querySelector('[data-supply-hint]'), 'nothing is missing in the lead').toBeNull();

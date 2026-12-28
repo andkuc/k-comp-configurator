@@ -4,14 +4,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBoardGeometry, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { GRID_SNAP } from '../core/constants';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import { initI18n } from '../i18n';
-import { addComponent, getCompDef, getDisplayLabel, planModulePlacement } from '../core/hardware';
+import { getCompDef, getDisplayLabel } from '../core/hardware';
+import { addComponent, getHistoryDepth, planModulePlacement } from '../store/project';
 import { resolveGhostPlacement, rotatedRectBounds } from '../ui/workbench/placement/geometry';
 import {
   bindPlacementSession,
@@ -24,6 +24,7 @@ import {
   rotatePlacement
 } from '../ui/workbench/placement/session';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
+import { state } from './helpers/project-state';
 
 const BOARD = { minX: 400, minY: 150, maxX: 900, maxY: 550 };
 const SLOT = { x: 18, y: 18, w: 278, h: 193 };
@@ -132,7 +133,7 @@ describe('#70 placement session (modules)', () => {
     vi.restoreAllMocks();
   });
 
-  const historyPushes = (): number => events.filter((e) => e === 'history:push').length;
+  const steps = (): number => getHistoryDepth().undo;
   const layer = (): Element => document.getElementById('placementLayer')!;
   const hint = (): HTMLElement => document.getElementById('placementHint')!;
 
@@ -141,7 +142,7 @@ describe('#70 placement session (modules)', () => {
     expect(isPlacementActive()).toBe(true);
     expect(state.active).toEqual([]);
     expect(state.nextInst).toBe(1);
-    expect(historyPushes()).toBe(0);
+    expect(steps()).toBe(0);
 
     expect(layer().querySelector('[data-placement-kind] .comp-card-svg')).not.toBeNull();
     expect(layer().querySelector('[data-placement-kind] .comp-quick-btn, [data-placement-kind] .comp-rotate-handle')).toBeNull();
@@ -172,7 +173,7 @@ describe('#70 placement session (modules)', () => {
     (document.getElementById('btnPlacementCancel') as HTMLButtonElement).click();
     expect(isPlacementActive()).toBe(false);
     expect(state.active).toEqual([]);
-    expect(historyPushes()).toBe(0);
+    expect(steps()).toBe(0);
   });
 
   it('commits in the suggested slot as auto-docked (customPos null) with one undo step and the planned pins', async () => {
@@ -186,7 +187,7 @@ describe('#70 placement session (modules)', () => {
     expect(inst.rotation).toBe(0);
     expect(inst.pinMap).toEqual(planned.draft?.pinMap);
     expect(state.focusedId).toBe(inst.instanceId);
-    expect(historyPushes()).toBe(1);
+    expect(steps()).toBe(1);
     expect(layer().innerHTML).toBe('');
   });
 
@@ -208,7 +209,7 @@ describe('#70 placement session (modules)', () => {
     const free = state.active[1].customPos!;
     expect(free.x).toBe(Math.round(spot.x + 5 - Number(free.w) / 2));
     expect(free.y).toBe(Math.round(spot.y + 333 - Number(free.h) / 2));
-    expect(historyPushes()).toBe(2);
+    expect(steps()).toBe(2);
   });
 
   it('ignores a click on the board (red ghost) and keeps positioning', async () => {
@@ -218,7 +219,7 @@ describe('#70 placement session (modules)', () => {
     expect(state.active).toEqual([]);
     expect(layer().querySelector('[data-placement-kind]')?.getAttribute('data-state')).toBe('blocked');
     expect(hint().dataset.tone).toBe('blocked');
-    expect(historyPushes()).toBe(0);
+    expect(steps()).toBe(0);
   });
 
   it('toggles off on the same item, switches on another, and Enter (repeatConfirms) places', async () => {
@@ -252,12 +253,12 @@ describe('#70 placement session (modules)', () => {
     await vi.waitFor(() => expect(isPlacementActive()).toBe(true));
     const slotBefore = getPlacementSnapshot()!.placement.box;
 
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     appBus.emit('workspace:recompute');
     expect(isPlacementActive()).toBe(true);
     expect(getPlacementSnapshot()!.placement.box).not.toEqual(slotBefore);
 
-    appBus.emit('design:replaced');
+    appBus.emit('design:replaced', { reason: 'loaded' });
     expect(isPlacementActive()).toBe(false);
   });
 });

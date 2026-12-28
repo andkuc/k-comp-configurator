@@ -2,21 +2,15 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #69 Click-to-Place step 1: planComponentInstance() is pure, addComponent() = plan + commit with unchanged results.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
 import { initI18n } from '../i18n';
-import {
-  addComponent,
-  commitPlannedInstance,
-  planComponentInstance,
-  setPowerRailMode,
-  type ComponentInstancePlan,
-  type PlannedComponentInstance
-} from '../core/hardware';
+import { planComponentInstance, type ComponentInstancePlan, type PlannedComponentInstance } from '../core/hardware';
+import { addComponent, getHistoryDepth, placePlannedComponent, setPowerRailMode } from '../store/project';
+import { state } from './helpers/project-state';
 
 function resetWorkbench(boardId: string): void {
   initI18n();
@@ -72,7 +66,7 @@ async function planThenAdd(compId: string, opts: Parameters<typeof addComponent>
   expect(state.active).toBe(activeRef);
   state.active.forEach((inst, i) => expect(inst).toBe(instanceRefs[i]));
 
-  await addComponent(compId, { ...opts, skipUndo: true });
+  await addComponent(compId, { ...opts });
   const added = state.active[state.active.length - 1];
   expect(added).toEqual(plan.draft);
   expect(state.focusedId).toBe(plan.draft.instanceId);
@@ -111,7 +105,7 @@ describe('#69 planComponentInstance() — pure planning', () => {
     });
 
     it('keeps power pins and rail attachments in breadboard rail mode', async () => {
-      setPowerRailMode('rail', { skipUndo: true, silent: true });
+      setPowerRailMode('rail');
       const servo = await planThenAdd('sg90-180');
       expect(servo.draft.pinMap).toEqual({ PWM: 'D9', '5V': 'PWR_5V', GND: 'PWR_GND1' });
       expect(servo.draft.attachments).toEqual({
@@ -136,18 +130,17 @@ describe('#69 planComponentInstance() — pure planning', () => {
       expect(plan.draft.pinMap).toEqual({ VCC: 'H3_VCC', GND: 'TOP_GND', AO: null });
       expect(toasts).toEqual([]);
 
-      await addComponent('mq2', { skipUndo: true });
+      await addComponent('mq2');
       expect(state.active[2]).toEqual(plan.draft);
       expect(toasts).toHaveLength(1);
       expect(toasts[0]).toContain('AO (ANALOG)');
     });
 
-    it('applies a free position and rotation on commit and takes one undo snapshot', () => {
+    it('applies a free position and rotation on commit, as one undo step', () => {
       const plan = expectPlanned(planComponentInstance(state, 'sg90-180'));
-      const emitted: string[] = [];
-      vi.spyOn(appBus, 'emit').mockImplementation(((name: string) => { emitted.push(name); }) as never);
-      const inst = commitPlannedInstance(plan, { customPos: { x: 120, y: 48 }, rotation: 90 });
-      expect(emitted).toEqual(['history:push']);
+      const steps = getHistoryDepth().undo;
+      const inst = placePlannedComponent(plan, { customPos: { x: 120, y: 48 }, rotation: 90 })!;
+      expect(getHistoryDepth().undo).toBe(steps + 1);
       expect(inst.instanceId).toBe('inst_1');
       expect(inst.customPos).toEqual({ x: 120, y: 48 });
       expect(inst.rotation).toBe(90);

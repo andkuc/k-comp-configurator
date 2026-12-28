@@ -3,11 +3,12 @@
 // Wires between modules and circuit parts: connect, release and lay them, each in one undo step (second supply, #194)
 import { netForModulePin } from '../../core/circuit';
 import {
-  autoConnectPendingPins, clearSupplyNet, disconnectModuleFromSource, getCompDef, getDisplayLabel, getSupplyPin, setSupplyNet, syncModulesWithCircuit
+  autoConnectPendingPins, clearSupplyNet, disconnectModuleFromSource, getCompDef, getDisplayLabel, getSupplyPin, setSupplyNet
 } from '../../core/hardware';
 import type { Point2D } from '../../core/routing';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { editModule } from '../../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument } from '../../types';
 import { setModuleLinkHost } from '../workbench/wires/module-links';
 import { getCircuitPartWorkbenchPos } from './canvas-layer';
@@ -29,21 +30,8 @@ export interface ModuleWires {
   setWaypoints(instanceId: string, modulePinId: string, waypoints: Point2D[] | null): void;
 }
 
-/** After a change of the circuit: the module pins follow, and a module that lost its battery is named. */
-export function followCircuit(active: ReadonlyArray<ActiveComponentInstance>, prev: CircuitDocument | null, next: CircuitDocument): void {
-  const lost = syncModulesWithCircuit(active, prev, next);
-  if (lost.length > 0) appBus.emit('ui:toast', { msg: t('supply.sourceGone', { name: lost.map((def) => getDisplayLabel(def)).join(', ') }) });
-}
-
 export function createModuleWires(deps: ModuleWireDeps): ModuleWires {
   const find = (instanceId: string): ActiveComponentInstance | undefined => deps.getActive().find((i) => i.instanceId === instanceId);
-
-  /** One undo step for a change of the modules alone. */
-  const change = (edit: () => void): void => {
-    appBus.emit('history:push');
-    edit();
-    appBus.emit('workspace:recompute');
-  };
 
   const wires: ModuleWires = {
     connect(partId, pinId, instanceId, modulePinId) {
@@ -59,27 +47,26 @@ export function createModuleWires(deps: ModuleWireDeps): ModuleWires {
           net: joined.doc.nets.find((n) => n.id === joined.netId)?.label ?? joined.netId
         })
       });
-      deps.commit(joined.doc, () => { setSupplyNet(inst, modulePinId, joined.netId); });
+      deps.commit(joined.doc, (p) => {
+        const live = p.active.find((i) => i.instanceId === instanceId);
+        if (live) setSupplyNet(live, modulePinId, joined.netId);
+      });
     },
 
     /** Without its plus wire a module goes back to the board; without the ground wire only that one is gone. */
     release(instanceId, modulePinId) {
-      const inst = find(instanceId);
-      if (!inst) return;
-      change(() => {
-        if (getSupplyPin(inst)?.id === modulePinId) disconnectModuleFromSource(inst);
+      editModule(instanceId, (inst, p) => {
+        if (getSupplyPin(inst)?.id === modulePinId) disconnectModuleFromSource(p, inst);
         else {
           clearSupplyNet(inst, modulePinId);
-          autoConnectPendingPins();
+          autoConnectPendingPins(p);
         }
       });
     },
 
     setWaypoints(instanceId, modulePinId, waypoints) {
-      const inst = find(instanceId);
-      if (!inst) return;
       if (waypoints === null) appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
-      change(() => {
+      editModule(instanceId, (inst) => {
         const { [modulePinId]: _old, ...others } = inst.wireWaypoints ?? {};
         inst.wireWaypoints = { ...others, ...(waypoints?.length ? { [modulePinId]: waypoints } : {}) };
       });

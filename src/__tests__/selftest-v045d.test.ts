@@ -4,12 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { APP_VERSION, ASSET_VERSION } from '../core/constants';
-import { addComponent } from '../core/hardware';
 import { buildSelfTestSpec, generateSelfTestSketch } from '../core/selftest';
-import { getActiveOnboardDefs, state } from '../core/state';
 import { initI18n } from '../i18n';
 import {
   deviceSession,
@@ -20,7 +18,9 @@ import {
   registerCompilerProvider
 } from '../services';
 import { projectStore, settingsStore } from '../store';
+import { addComponent } from '../store/project';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
+import { state } from './helpers/project-state';
 
 function setupEnv(boardId = 'kcomp-v2'): void {
   initI18n();
@@ -61,7 +61,7 @@ describe('L0 Hardware Self-Test Spec & Standalone @KTEST Sketch Generator (v0.4.
     state.onboard.onboard_oled = true;
     state.onboard.onboard_pot = true;
     state.onboard.onboard_led = true;
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     const bmp = state.active.find((a) => a.compId === 'bmp280')!;
     bmp.i2cAddrOverride = '0x77';
     projectStore.recompute();
@@ -101,7 +101,7 @@ describe('L0 Hardware Self-Test Spec & Standalone @KTEST Sketch Generator (v0.4.
 
   it('generates ESP32-S3 Wire.begin(8, 9) standalone diagnostic sketch cleanly', async () => {
     setupEnv('esp32-s3-devkit');
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     projectStore.recompute();
 
     const derived = projectStore.getDerived();
@@ -146,7 +146,7 @@ describe('@KTEST Parser & Soll/Ist Self-Test Evaluator', () => {
 
   it('detects PASS, alternate-address WARN (0x77 vs 0x76), missing device FAIL, and unexpected bus responders', async () => {
     state.onboard.onboard_oled = true;
-    await addComponent('bmp280', { skipUndo: true }); // default 0x76, alt 0x77
+    await addComponent('bmp280'); // default 0x76, alt 0x77
     projectStore.recompute();
     const derived = projectStore.getDerived();
     const spec = buildSelfTestSpec({
@@ -200,7 +200,7 @@ describe('Device Workspace Self-Test UI, Demo Simulator SCAN/ACT & Release 0.4.5
     state.onboard.onboard_oled = true;
     state.onboard.onboard_pot = true;
     state.onboard.onboard_led = true;
-    await addComponent('aht10', { skipUndo: true });
+    await addComponent('aht10');
     projectStore.recompute();
 
     initWorkspaceShell();

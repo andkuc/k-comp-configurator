@@ -10,8 +10,8 @@ import { getCompDef } from '../../core/hardware';
 import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
-import { appBus } from '../../store/bus';
-import type { ActiveComponentInstance } from '../../types';
+import { changeProject } from '../../store/project';
+import type { ActiveComponentInstance, EditableInstance } from '../../types';
 
 export interface PlacedComponentBox {
   inst: ActiveComponentInstance;
@@ -335,16 +335,36 @@ export function updateResetPositionsVisibility() {
   syncWorkbenchToggles();
 }
 
-export function autoLayoutComponents() {
+/** Puts the modules into two columns, each on the side and at the height of the board pins it uses. */
+export function autoLayoutComponents(): void {
   if (!state.active.length) return;
-  appBus.emit('history:push');
+  changeProject((p) => arrangeInColumns(p.active), { redraw: 'always', beforeDraw: resetViewFit });
+  showToast(t('toast.autoLayoutDone'));
+}
 
+/** All modules back to their automatic places, angles and wire paths. */
+export function resetModulePositions(): void {
+  changeProject((p) => {
+    for (const inst of p.active) {
+      inst.customPos = null;
+      inst.rotation = 0;
+      delete inst.wireWaypoints;
+    }
+  }, { redraw: 'always', beforeDraw: resetViewFit });
+}
+
+interface ColumnEntry {
+  inst: EditableInstance;
+  avgY: number;
+}
+
+function arrangeInColumns(active: ReadonlyArray<EditableInstance>): void {
   const g = getBoardGeometry();
   const boardMidX = g.left + g.width / 2;
-  const leftGroup: Array<{ inst: ActiveComponentInstance; avgY: number }> = [];
-  const rightGroup: Array<{ inst: ActiveComponentInstance; avgY: number }> = [];
+  const leftGroup: ColumnEntry[] = [];
+  const rightGroup: ColumnEntry[] = [];
 
-  for (const inst of state.active) {
+  for (const inst of active) {
     const def = getCompDef(inst.compId);
     if (!def || def.onboardWirelessSlot) continue;
     let sumX = 0, sumY = 0, cnt = 0;
@@ -367,7 +387,7 @@ export function autoLayoutComponents() {
   leftGroup.sort((a, b) => a.avgY - b.avgY);
   rightGroup.sort((a, b) => a.avgY - b.avgY);
 
-  const placeColumn = (list: Array<{ inst: ActiveComponentInstance; avgY: number }>, side: 'left' | 'right'): void => {
+  const placeColumn = (list: ReadonlyArray<ColumnEntry>, side: 'left' | 'right'): void => {
     const count = list.length;
     if (!count) return;
     const padTop = 18;
@@ -386,8 +406,4 @@ export function autoLayoutComponents() {
 
   placeColumn(leftGroup, 'left');
   placeColumn(rightGroup, 'right');
-  updateResetPositionsVisibility();
-  resetViewFit();
-  appBus.emit('workspace:recompute');
-  showToast(t('toast.autoLayoutDone'));
 }

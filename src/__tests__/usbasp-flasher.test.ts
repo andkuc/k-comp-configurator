@@ -4,7 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOARDS, KCOMP_V2_BOARD, loadBoardBootloaderHex, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import {
   USBASP_FUNC_CONNECT,
@@ -34,6 +33,7 @@ import {
 } from '../services';
 import { projectStore, settingsStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
+import { state } from './helpers/project-state';
 
 interface MockUsbaspTargetConfig {
   signature: [number, number, number];

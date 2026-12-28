@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #185 Battery measurement: where a battery can be measured, the divider for it, the pin, SUP-09 and the generated code
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import {
   addDiscretePart, assignPartPinNet, canMeasureBattery, connectToJack, createEmptyCircuit, fitBatteryDivider, insertBatteryDivider,
@@ -12,8 +12,8 @@ import { buildPatternEvalContextFromState, listAvailablePatterns } from '../core
 import { buildSketchModel } from '../core/codegen';
 import { computeCriticalWarnings, computeDipStates, computeSupplies, getExternalPinClaims, pickBatteryPin } from '../core/hardware';
 import { computeSupplyStatuses, listMonitorTaps } from '../core/power';
-import { getActiveOnboardDefs, state } from '../core/state';
 import type { BatteryMonitor, BoardProfile, CircuitDocument, CodeBlockInstance, CodeProfileId, SupplyStatus } from '../types';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];

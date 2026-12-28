@@ -10,10 +10,10 @@ import { buildAutoSilkscreenLabels, getAutoSilkscreenLabelBoundsUm } from '../co
 import { generateShieldExcellon } from '../core/shield/export/excellon';
 import { generateShieldPaperTemplateSvg } from '../core/shield/export/paper-template';
 import { buildShieldSolids } from '../core/shield/section/solids';
-import { state } from '../core/state';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import type { CircuitDocument, CircuitPartInstance, PlacedShieldPart, ShieldDocument } from '../types';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { state } from './helpers/project-state';
 
 type Params = CircuitPartInstance['params'];
 const board = getBoardById('kcomp-v2')!;

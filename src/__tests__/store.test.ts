@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { initI18n } from '../i18n';
-import { addComponent } from '../core/hardware';
 import { appBus, projectStore, type DerivedWorkspace } from '../store';
+import { addComponent } from '../store/project';
+import { state } from './helpers/project-state';
 
 function resetStoreTest(boardId = 'esp32-s3-devkit') {
   initI18n();
@@ -40,8 +40,8 @@ describe('Typed AppBus & Central ProjectStore (v0.3.1)', () => {
     });
 
     // Adding a component emits workspace:recompute -> triggers projectStore.recompute() -> notifies subscribers!
-    await addComponent('bmi160', { skipUndo: true });
-    await addComponent('gy-neo6m', { skipUndo: true });
+    await addComponent('bmi160');
+    await addComponent('gy-neo6m');
 
     expect(snapshots.length).toBeGreaterThanOrEqual(2);
     const latest = projectStore.getDerived();
@@ -61,13 +61,13 @@ describe('Typed AppBus & Central ProjectStore (v0.3.1)', () => {
   });
 
   it('supports typed command handlers (handle/invoke) and clean reset()', () => {
-    expect(appBus.invoke('history:captureSnapshot')).toBeUndefined();
+    expect(appBus.invoke('codegen:getSketch')).toBeUndefined();
 
-    const unhandle = appBus.handle('history:captureSnapshot', () => '{"ok":true}');
-    expect(appBus.invoke('history:captureSnapshot')).toBe('{"ok":true}');
+    const unhandle = appBus.handle('codegen:getSketch', () => 'void setup() {}');
+    expect(appBus.invoke('codegen:getSketch')).toBe('void setup() {}');
 
     unhandle();
-    expect(appBus.invoke('history:captureSnapshot')).toBeUndefined();
+    expect(appBus.invoke('codegen:getSketch')).toBeUndefined();
   });
 
   it('routes hover, tooltip, and modal events cleanly across decoupled modules without hooks', () => {

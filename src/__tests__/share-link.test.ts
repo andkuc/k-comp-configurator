@@ -3,13 +3,14 @@
 // #93: a #cfg= link that cannot be opened says why (MF-28); sharing through the share sheet, clipboard or prompt
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeDocumentFromHashPayload, encodeBase64Url, encodeDocumentToHashPayload, ShareLinkError } from '../core/document';
-import { serializeProjectDocument, tryLoadFromUrlHash } from '../core/persistence';
-import { state } from '../core/state';
 import en from '../i18n/en';
 import { appBus } from '../store';
+import { serializeProjectDocument } from '../store/project';
 import { showToast } from '../ui/dom-utils';
 import { announceStartupProject, bindShareLabels, shareProjectLink } from '../ui/project-actions';
+import { openShareLink } from '../ui/share-link';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 const nav = navigator as unknown as Record<string, unknown>;
 const define = (key: string, value: unknown): void => { Object.defineProperty(nav, key, { configurable: true, value }); };
@@ -70,16 +71,16 @@ describe('#93 share links that cannot be opened (MF-28)', () => {
 
   it('reports the outcome of the link in the address bar and leaves the project alone on failure', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await tryLoadFromUrlHash()).toBe('none');
+    expect(await openShareLink()).toBe('none');
     state.projectName = 'Shared one';
     const full = await encodeDocumentToHashPayload(serializeProjectDocument());
     state.projectName = 'Mine';
     window.history.replaceState(null, '', `#cfg=${full.slice(0, -7)}`);
-    expect(await tryLoadFromUrlHash()).toBe('damaged');
+    expect(await openShareLink()).toBe('damaged');
     expect(state.projectName).toBe('Mine');
     expect(toasts).toEqual([]);
     window.history.replaceState(null, '', `#cfg=${full}`);
-    expect(await tryLoadFromUrlHash()).toBe('loaded');
+    expect(await openShareLink()).toBe('loaded');
     expect(state.projectName).toBe('Shared one');
     expect(toasts).toEqual([en.strings['toast.loadedShare']]);
   });

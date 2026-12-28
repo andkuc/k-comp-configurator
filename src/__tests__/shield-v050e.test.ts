@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { encodeShareDocumentWithShieldGuard } from '../core/document';
-import { serializeProjectDocument } from '../core/persistence';
 import {
   ShieldCommandStack,
   buildQrSilkscreenRectsUm,
@@ -24,10 +23,11 @@ import {
   renderAutoSchematicSvg,
   solveShieldDcOperatingPoint
 } from '../core/shield';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
+import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { state } from './helpers/project-state';
 
 function verifyBalancedSexp(sexp: string): void {
   let depth = 0;
@@ -85,11 +85,11 @@ describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)'
     const stack = new ShieldCommandStack();
 
     const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'okLed', boardPinId: 'D8', originXUm: 25400, originYUm: 25400 });
-    doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
     const btn = instantiateCircuitPattern({ doc, board, patternId: 'debounced-button', label: 'stopBtn', boardPinId: 'D2', originXUm: 45720, originYUm: 25400 });
-    doc = stack.execute(doc, cmdAddPatternBundle(btn.instance, btn.parts, btn.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(btn.instance, btn.parts, btn.newNets)).doc;
     const mos = instantiateCircuitPattern({ doc, board, patternId: 'nmos-lowside', label: 'fanFet', boardPinId: 'D10', originXUm: 25400, originYUm: 40640 });
-    doc = stack.execute(doc, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
 
     const swPart = btn.parts.find((p) => p.footprintId === 'SW_Tactile_6x6mm')!;
     const ledPart = led.parts.find((p) => p.footprintId === 'LED_D5mm')!;
@@ -140,17 +140,17 @@ describe('ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb Export & #cfg= 6 KB U
     let doc = createShieldFromBoard(board);
     const stack = new ShieldCommandStack();
     const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'qrLed', boardPinId: 'D8', originXUm: 25400, originYUm: 25400 });
-    doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
     doc = stack.execute(
-      doc,
+      { doc },
       cmdAddRoute(
         [{ id: 't1', netId: 'NET_D8', layer: 'F.Cu', x1Um: 25400, y1Um: 25400, x2Um: 35000, y2Um: 25400, widthUm: 300 }],
         [createRuleVia(doc, 'NET_D8', 35000, 25400)]
       )
-    );
-    doc = stack.execute(doc, cmdUpsertCopperZone(null, createDefaultGndZone(doc, 'B.Cu')));
+    ).doc;
+    doc = stack.execute({ doc }, cmdUpsertCopperZone(null, createDefaultGndZone(doc, 'B.Cu'))).doc;
     doc = stack.execute(
-      doc,
+      { doc },
       cmdUpsertGraphic(null, {
         id: 'qr_1',
         layer: 'F.SilkS',
@@ -160,7 +160,7 @@ describe('ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb Export & #cfg= 6 KB U
         sizeUm: 9000,
         text: 'KCOMP-V2-SHIELD'
       })
-    );
+    ).doc;
 
     // Gerber F.SilkS contains G36/G37 vector QR regions
     const gerbers = generateShieldGerbers(doc, board);

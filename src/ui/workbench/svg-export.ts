@@ -3,7 +3,8 @@
 // Inkscape-Safe Master SVG Export (Zero <filter>, UI Handles Stripped, RDF Authorship Metadata)
 import { COPYRIGHT_AUTHOR, COPYRIGHT_NOTICE, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state, getCleanProjectName, getProjectSlug } from '../../core/state';
+import { state } from '../../core/state';
+import { getCleanProjectName, getProjectSlug } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { computeDipStates } from '../../core/hardware';
 import { getActiveBoard } from '../../boards';

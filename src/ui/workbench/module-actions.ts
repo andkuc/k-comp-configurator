@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Module Actions (#95): what a card, its wires and its pads offer a finger. The entries of the action sheet do what
 // [i] [↻] [✕], right-click and double-click do with the mouse.
-import { getDisplayLabel, removeComponent } from '../../core/hardware';
+import { getDisplayLabel } from '../../core/hardware';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { editModule, removeComponent } from '../../store/project';
 import type { ActiveComponentInstance, ComponentDef } from '../../types';
 import type { ActionSheetSpec, SheetAction } from '../input/action-sheet';
 import type { TouchTarget } from '../input/touch-model';
 import { registerSelectionOwner, selectOnly } from './canvas-selection';
-import { updateResetPositionsVisibility } from './layout';
 
 /** The selected module; `state.focusedId` behind an accessor (set by component-cards.ts). */
 export interface ModuleFocus {
@@ -34,12 +34,10 @@ const isTurned = (inst: ActiveComponentInstance): boolean => Boolean(inst.rotati
 
 /** Turns to the next quarter. Module wires with a manual path go back to automatic routing. */
 export function rotateModule(inst: ActiveComponentInstance, deltaDeg: number): void {
-  appBus.emit('history:push');
-  inst.rotation = ((Math.round(((inst.rotation || 0) + deltaDeg) / 90) * 90) % 360 + 360) % 360;
-  delete inst.wireWaypoints;
-  focus?.set(inst.instanceId);
-  updateResetPositionsVisibility();
-  appBus.emit('workspace:recompute');
+  editModule(inst.instanceId, (m) => {
+    m.rotation = ((Math.round(((m.rotation || 0) + deltaDeg) / 90) * 90) % 360 + 360) % 360;
+    delete m.wireWaypoints;
+  }, { beforeDraw: () => focus?.set(inst.instanceId) });
 }
 
 /**
@@ -47,17 +45,14 @@ export function rotateModule(inst: ActiveComponentInstance, deltaDeg: number): v
  * A turned module also loses its manual wire paths, as in `rotateModule()`: they were drawn for the old angle.
  */
 export function resetModule(inst: ActiveComponentInstance, def: ComponentDef, what: 'placement' | 'rotation'): void {
-  const turned = isTurned(inst);
-  const moved = what === 'placement' && Boolean(inst.customPos);
-  if (!turned && !moved) return;
-  appBus.emit('history:push');
-  if (moved) inst.customPos = null;
-  if (turned) delete inst.wireWaypoints;
-  inst.rotation = 0;
-  updateResetPositionsVisibility();
-  const msg = what === 'placement' ? t('toast.resetCardPos', { name: def.name }) : t('toast.resetCardRot', { name: def.name });
-  appBus.emit('ui:toast', { msg });
-  appBus.emit('workspace:recompute');
+  const { changed } = editModule(inst.instanceId, (m) => {
+    if (what === 'placement') m.customPos = null;
+    if (!isTurned(m)) return;
+    m.rotation = 0;
+    delete m.wireWaypoints;
+  });
+  if (!changed) return;
+  appBus.emit('ui:toast', { msg: what === 'placement' ? t('toast.resetCardPos', { name: def.name }) : t('toast.resetCardRot', { name: def.name }) });
 }
 
 function moduleActions(inst: ActiveComponentInstance, def: ComponentDef): SheetAction[] {

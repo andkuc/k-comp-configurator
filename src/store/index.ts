@@ -3,8 +3,11 @@
 // Central ProjectStore Facade (Single-Pass Derived Hardware Cache, Multi-Node Graph & Reactive Subscriptions)
 import type { InterNodeLink, ProjectDocument, ProjectNode } from '../types';
 import { appBus, type DerivedWorkspace } from './bus';
-import { deriveWorkspace } from './derived';
+import { deriveWorkspace, dropDerived, getDerived } from './derived';
 import { nodeGraphStore } from './nodes';
+import { resetChanges } from './project/change';
+import { resetHistory } from './project/history';
+import { resetReplacing } from './project/replace';
 import { DEFAULT_NODE_ID, uiSessionStore, type UiSessionSnapshot } from './ui-session';
 import { DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore, type FeatureKey, type FeatureSettings, type NamedSkillPreset, type SkillLevelPreset, type UiScalePreset, type UserSettingsState } from './settings';
 
@@ -12,7 +15,6 @@ export { appBus, deriveWorkspace, nodeGraphStore, uiSessionStore, settingsStore,
 export type { AppCommandMap, AppEventMap, DerivedWorkspace, ToastOptions } from './bus';
 export type { UiSessionSnapshot, FeatureKey, FeatureSettings, NamedSkillPreset, SkillLevelPreset, UiScalePreset, UserSettingsState };
 
-let latestDerived: DerivedWorkspace | null = null;
 let wiredRecompute = false;
 
 function ensureRecomputeWired(): void {
@@ -27,8 +29,8 @@ export const projectStore = {
   /** Recomputes all derived hardware models in a single pass and broadcasts `workspace:updated`. */
   recompute(): DerivedWorkspace {
     ensureRecomputeWired();
-    const derived = deriveWorkspace();
-    latestDerived = derived;
+    dropDerived();
+    const derived = getDerived();
     appBus.emit('workspace:updated', derived);
     return derived;
   },
@@ -36,10 +38,7 @@ export const projectStore = {
   /** Returns the latest cached DerivedWorkspace snapshot (computing on demand if not yet derived). */
   getDerived(): DerivedWorkspace {
     ensureRecomputeWired();
-    if (!latestDerived) {
-      latestDerived = deriveWorkspace();
-    }
-    return latestDerived;
+    return getDerived();
   },
 
   /** Multi-node foundation: returns the active ProjectNode ID (defaults to `node_0`). */
@@ -100,9 +99,12 @@ export const projectStore = {
     return appBus.on('workspace:updated', listener);
   },
 
-  /** Resets bus listeners, command handlers, node graph, session state, and cached derivation (primarily for unit tests). */
+  /** Resets bus listeners, command handlers, node graph, session state, undo steps and cached derivation (primarily for unit tests). */
   reset(): void {
-    latestDerived = null;
+    dropDerived();
+    resetHistory();
+    resetChanges();
+    resetReplacing();
     wiredRecompute = false;
     appBus.reset();
     uiSessionStore.reset();

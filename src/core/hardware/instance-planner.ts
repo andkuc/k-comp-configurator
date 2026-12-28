@@ -3,7 +3,7 @@
 // Headless Instance Planner (#69): plans a module instance (I2C header & address, power and signal pins)
 // without touching the design, and applies a finished plan. No toasts, no bus events, no undo snapshots.
 import { getActiveBoard } from '../../boards';
-import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, WorkbenchState } from '../../types';
+import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, EditableInstance, ProjectState } from '../../types';
 import { canAddComponent, getCompDef, getInstanceAddress, isOptionalPin, moduleSupports3v3 } from './catalog-queries';
 import { isFreePin } from './circuit-pins';
 import { applyI2CHeaderMapping, getSuitableBoardPins, pickBestSharedPin, pickDefaultI2CHeader } from './pin-allocator';
@@ -15,10 +15,10 @@ export interface PlanComponentOptions {
 }
 
 /**
- * The design slice the planner reads and `applyPlannedInstance()` writes. Pass the `core/state` singleton:
- * the pin allocator reads the same live design, so any other object would give inconsistent plans.
+ * The design slice the planner reads and `applyPlannedInstance()` writes. Pass the live project: the pin allocator reads
+ * the same one, so any other object would give inconsistent plans.
  */
-export type PlannerDesign = Pick<WorkbenchState, 'active' | 'nextInst' | 'focusedId' | 'powerRailMode'>;
+export type PlannerDesign = Pick<ProjectState, 'active' | 'nextInst' | 'powerRailMode'>;
 
 export type PlanBlockedReason = 'unknown-component' | 'max-per-design' | 'slot-unsupported';
 
@@ -31,7 +31,7 @@ export interface PlannedPinRelocation {
 }
 
 export interface PlannedComponentInstance {
-  draft: ActiveComponentInstance;
+  draft: EditableInstance;
   /** Required selectable pins without a free board pin (left `null` in `draft.pinMap`). */
   unassignedPins: ComponentPinSpec[];
   relocations: PlannedPinRelocation[];
@@ -48,7 +48,7 @@ export interface BlockedComponentPlan {
 export type ComponentInstancePlan = PlannedComponentInstance | BlockedComponentPlan;
 
 export interface PlacementOptions {
-  customPos?: ActiveComponentInstance['customPos'];
+  customPos?: EditableInstance['customPos'];
   rotation?: number;
 }
 
@@ -62,7 +62,7 @@ export function getAddBlockedReason(compId: string): PlanBlockedReason | null {
 }
 
 /** Wires (or frees) the I2C address config pin of `inst` for the chosen address option. Mutates `inst` only. */
-export function applyI2cConfigPinForAddress(inst: ActiveComponentInstance, addr: string): void {
+export function applyI2cConfigPinForAddress(inst: EditableInstance, addr: string): void {
   const def = getCompDef(inst.compId);
   if (!def || !def.i2cAddrOptions?.length) return;
   const opt = def.i2cAddrOptions.find((o) => o.addr.toLowerCase() === addr.toLowerCase());
@@ -96,9 +96,9 @@ function allocateDraft(
   compId: string,
   def: ComponentDef,
   opts: PlanComponentOptions
-): { draft: ActiveComponentInstance; unassignedPins: ComponentPinSpec[] } {
+): { draft: EditableInstance; unassignedPins: ComponentPinSpec[] } {
   const board = getActiveBoard();
-  const inst: ActiveComponentInstance = {
+  const inst: EditableInstance = {
     instanceId: 'inst_' + design.nextInst,
     compId,
     i2cHeader: null,
@@ -113,7 +113,7 @@ function allocateDraft(
     const chosenHdr = (opts.i2cHeader && board.i2cHeaders?.[opts.i2cHeader])
       ? opts.i2cHeader
       : pickDefaultI2CHeader();
-    if (chosenHdr) applyI2CHeaderMapping(inst, def, chosenHdr);
+    if (chosenHdr) applyI2CHeaderMapping(design, inst, def, chosenHdr);
   }
 
   // A 2nd configurable I2C module whose default address is already used gets a free alternative address.
@@ -232,14 +232,14 @@ export function planComponentInstance(
 
 /**
  * Applies a plan to `design`: moves the relocated pins, appends the instance with the next instance id and the
- * given placement, and focuses it. Plain data mutation; undo snapshots and bus events stay with the caller.
+ * given placement. Plain data mutation for an edit of `changeProject()`; focus and bus events stay with the caller.
  * A relocation whose pin changed since planning is skipped (re-plan when the design changed in between).
  */
 export function applyPlannedInstance(
   design: PlannerDesign,
   planned: PlannedComponentInstance,
   placement: PlacementOptions = {}
-): ActiveComponentInstance {
+): EditableInstance {
   for (const r of planned.relocations) {
     const other = design.active.find((a) => a.instanceId === r.instanceId);
     if (other && (other.pinMap[r.compPinId] ?? null) === r.from) other.pinMap[r.compPinId] = r.to;
@@ -248,7 +248,7 @@ export function applyPlannedInstance(
   const attachments = Object.fromEntries(
     Object.entries(draft.attachments || {}).map(([pinId, att]) => [pinId, { ...att }])
   );
-  const inst: ActiveComponentInstance = {
+  const inst: EditableInstance = {
     ...draft,
     instanceId: 'inst_' + design.nextInst++,
     pinMap: { ...draft.pinMap },
@@ -257,6 +257,5 @@ export function applyPlannedInstance(
     rotation: placement.rotation ?? draft.rotation
   };
   design.active.push(inst);
-  design.focusedId = inst.instanceId;
   return inst;
 }

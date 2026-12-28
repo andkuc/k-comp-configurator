@@ -8,6 +8,7 @@ import { getRotatedBoxBounds } from '../core/routing';
 import { state } from '../core/state';
 import { t } from '../i18n/index';
 import { appBus, type DerivedWorkspace } from '../store';
+import { editModule, setCircuit } from '../store/project';
 import { circuitScopeOf } from './circuit-scope';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from './circuit-slots';
 import { $ } from './dom-utils';
@@ -97,11 +98,8 @@ export async function giveOwnSupply(instanceId: string): Promise<void> {
     gridStep: GRID_SNAP
   });
   if (!plan) return;
-  appBus.emit('history:push');
-  state.circuit = plan.doc;
-  plan.connect();
+  setCircuit(plan.doc, plan.connect);
   appBus.emit('ui:toast', { msg: t('supply.ownDone', { name: getDisplayLabel(getCompDef(inst.compId)), ref: plan.refDes }) });
-  appBus.emit('workspace:recompute');
   if (!cachedCtrl) await loadController('modules');
   panToComponent(instanceId);
   appBus.emit('target:flash', { circuitPartId: plan.partId });
@@ -109,11 +107,7 @@ export async function giveOwnSupply(instanceId: string): Promise<void> {
 
 /** The other way round: a servo gets its 5 V from the board again, a motor driver has no motor supply any more. */
 export function takeOffSupply(instanceId: string): void {
-  const inst = state.active.find((i) => i.instanceId === instanceId);
-  if (!inst?.supplyNets) return;
-  appBus.emit('history:push');
-  disconnectModuleFromSource(inst);
-  appBus.emit('workspace:recompute');
+  editModule(instanceId, (inst, p) => { if (inst.supplyNets) disconnectModuleFromSource(p, inst); });
 }
 
 export function notifyHardwareCircuitLocaleChange(): void {

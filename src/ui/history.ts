@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Undo / Redo of the Open Workspace (#130): Ctrl+Z, Ctrl+Y and ↶ ↷ in the topbar take the same way. A workspace with a
 // history of its own (Shield) gets the step and nobody else; everywhere else it is a step of the project.
-import { canRedoProject, canUndoProject, performRedo, performUndo } from '../core/persistence';
+import { canRedoProject, canUndoProject, performRedo, performUndo } from '../store/project';
 import { t } from '../i18n/index';
 import { getActiveWorkspace, getActiveWorkspaceHistory, getWorkspaceDescriptor, type WorkspaceHistory } from '../workspaces';
 import { $ } from './dom-utils';

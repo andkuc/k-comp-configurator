@@ -624,7 +624,7 @@ The exhaustive mapped type means that adding a kind to `EnclosureFeatureKind` fa
 - Undo/redo:
   - The enclosure session store keeps immutable document snapshots. Documents are tiny, so this is simpler than the Shield's command stack.
   - Each pointer gesture is one undo step.
-  - The change is committed to `projectStore` when the gesture ends, which fits `#54` C1 (`projectStore.commit`).
+  - The change goes into the project when the gesture ends, with an action in `src/store/project/` (`#54` C1).
 
 ---
 

@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared Vitest fixture: resets board, catalog, stores, workspace shell and a minimal workbench DOM between tests.
-import { setActiveBoard } from '../../boards';
+import { getActiveOnboardDefs, setActiveBoard } from '../../boards';
 import { CATALOG } from '../../catalog';
-import { getActiveOnboardDefs, state } from '../../core/state';
 import { initI18n } from '../../i18n';
 import { projectStore } from '../../store';
 import { resetWorkspaceShell } from '../../workspaces';
+import { state } from './project-state';
 
 export function resetArchEnv(boardId = 'esp32-s3-devkit'): void {
   initI18n();

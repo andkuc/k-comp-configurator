@@ -11,7 +11,7 @@ import {
   sanitizeFabSlug
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
-import { getCleanProjectName } from '../../../core/state';
+import { getCleanProjectName } from '../../../core/project-name';
 import { appBus } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';

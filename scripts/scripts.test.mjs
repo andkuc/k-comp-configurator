@@ -39,7 +39,7 @@ import {
   formatStaleReport,
   loadModularCatalog
 } from './l10n-stale.mjs';
-import { STATE_MODULE, detectBrowserTokens, evaluateRatchets } from './boundary-rules.mjs';
+import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectWriteDetours, evaluateRatchets } from './boundary-rules.mjs';
 import { COMPLEXITY_BASELINE, COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
 import { CdpPage, chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
@@ -727,7 +727,7 @@ test('doc-drift: linter reports every drift kind in a temp fixture', () => {
 
 test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them in codegen, services and catalog (#53)', () => {
   const rec = (rel, targets = [STATE_MODULE]) => ({ rel, layer: rel.split('/')[1], code: '', targets });
-  const empty = { coreStoreBaseline: new Set(), headlessBaseline: {} };
+  const empty = { headlessBaseline: {} };
 
   const atCeiling = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
   assert.deepEqual(atCeiling.errors, []);
@@ -753,22 +753,34 @@ test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them
   assert.match(cleanedZone.hints[0], /old\.ts no longer imports core\/state — remove from STATE_ZONE_BASELINE/);
 });
 
-test('boundary-rules: [LAYER] core ↛ store allows only the baseline files and hints when one is cleaned up (#53)', () => {
-  const base = { stateCeiling: 0, stateZoneBaseline: new Set(), headlessBaseline: {} };
-  const coreStoreBaseline = new Set(['src/core/legacy.ts']);
-  const records = [
-    { rel: 'src/core/legacy.ts', layer: 'core', code: '', targets: ['src/store/index.ts'] },
-    { rel: 'src/ui/view.ts', layer: 'ui', code: '', targets: ['src/store/index.ts'] }
-  ];
-  assert.deepEqual(evaluateRatchets(records, { ...base, coreStoreBaseline }).errors, []);
+test('boundary-rules: [PROJECT-WRITE] only the project actions write to the project (#54)', () => {
+  const base = { stateCeiling: 99, stateZoneBaseline: new Set(), headlessBaseline: {} };
+  const rec = (rel, code, targets = []) => ({ rel, layer: rel.split('/')[1], code, targets });
+  const check = (...records) => evaluateRatchets(records, base).errors;
 
-  const added = evaluateRatchets([...records, { rel: 'src/core/fresh.ts', layer: 'core', code: '', targets: ['src/store/bus.ts'] }], { ...base, coreStoreBaseline });
-  assert.equal(added.errors.length, 1);
-  assert.match(added.errors[0], /\[LAYER\] core must not import store \(src\/core\/fresh\.ts\)/);
+  // The view to read and the actions may, and reading is free for all
+  assert.deepEqual(check(
+    rec(STATE_MODULE, 'export const state: WorkbenchState = Object.assign(project, ui);', [PROJECT_MODULE]),
+    rec('src/store/project/change.ts', 'const p = x as ProjectState;', [PROJECT_MODULE]),
+    rec('src/ui/view.ts', 'const dw = state.dragWire as WireDragState | null; Object.assign(own, state.active[0]);', [STATE_MODULE])
+  ), []);
 
-  const cleaned = evaluateRatchets([{ rel: 'src/core/legacy.ts', layer: 'core', code: '', targets: [] }], { ...base, coreStoreBaseline });
-  assert.deepEqual(cleaned.errors, []);
-  assert.match(cleaned.hints[0], /legacy\.ts no longer imports store — remove from CORE_STORE_BASELINE/);
+  const imported = check(rec('src/ui/view.ts', '', [PROJECT_MODULE]));
+  assert.equal(imported.length, 1);
+  assert.match(imported[0], /\[PROJECT-WRITE\] src\/ui\/view\.ts .* import of src\/core\/project-state\.ts/);
+  assert.equal(check(rec('src/core/rule.ts', '', [PROJECT_MODULE])).length, 1);
+
+  for (const [code, detour] of [
+    ['Object.assign(state, { active: [] });', 'Object.assign() on state'],
+    ['Object.assign(state.active[0], { rotation: 90 });', 'Object.assign() on state'],
+    ['(state as any).projectName = "x";', 'a cast of state'],
+    ['(state.active[0] as any).rotation = 90;', 'a cast of a part of state'],
+    ['(state.circuit!.parts as unknown as Part[]).pop();', 'a cast of a part of state'],
+    ['const inst = find(id) as EditableInstance;', 'a cast to a writable type']
+  ]) {
+    assert.deepEqual(detectWriteDetours(code), [detour], code);
+    assert.match(check(rec('src/ui/view.ts', code))[0], /\[PROJECT-WRITE\]/);
+  }
 });
 
 test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types/viewport queries in headless layers beyond the baseline (#53, #88)', () => {
@@ -781,7 +793,7 @@ test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types/vi
   // Prose such as "the sync window." inside a string and a bare typeof guard are not browser access.
   assert.deepEqual(detectBrowserTokens('const msg = `tap RESET during the sync window.`; typeof window;'), []);
 
-  const base = { stateCeiling: 0, stateZoneBaseline: new Set(), coreStoreBaseline: new Set() };
+  const base = { stateCeiling: 0, stateZoneBaseline: new Set() };
   const headlessBaseline = { 'src/store/settings.ts': ['localStorage'] };
   const ok = evaluateRatchets([
     { rel: 'src/store/settings.ts', layer: 'store', code: 'localStorage.getItem("x")', targets: [] },

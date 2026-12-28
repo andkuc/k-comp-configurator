@@ -3,7 +3,6 @@
 // #179: The Routing Assist Says When Its Route Has Too Little Room (Status Line, Banner, Touch Bar, Preview on the Canvas & Quick Fix of the Coach)
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createShieldFromBoard, routeSingleNetAStar, runShieldDrc } from '../core/shield';
-import { state } from '../core/state';
 import { deriveWorkspace, settingsStore } from '../store';
 import type { ShieldDocument } from '../types';
 import type { WorkspaceModule } from '../workspaces/types';
@@ -12,6 +11,7 @@ import { getOverlayPalette } from '../workspaces/views/shield/overlay-palette';
 import { drawLiveRouteAndAStar } from '../workspaces/views/shield/overlay-renderer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { KCOMP, padOf, withPart } from './helpers/section-scenes';
+import { state } from './helpers/project-state';
 
 /** A resistor whose first pad is on +5V. Right below the pin header the way out of that pad passes the pin D13 too closely. */
 const withResistor = (at: { xUm: number; yUm: number }): ShieldDocument =>
@@ -87,7 +87,6 @@ describe('#179 the session', () => {
     expect(store.acceptAStarPreview()).toBe(true);
     expect(clearanceErrors(store.doc!)).toBeGreaterThan(before);
     expect(store.statusMessage).toBeNull();
-    store.dispose();
   });
 
   it('names the tightest place of several', () => {
@@ -95,7 +94,6 @@ describe('#179 the session', () => {
     expect(store.runAStarAssist()).toBe(true);
     expect(store.astarPreview!.tight.map((h) => [h.reason, h.actualUm])).toEqual([['Clearance to HDR_IO_L.D4', 193], ['Clearance to HDR_IO_L.D3', 35]]);
     expect(store.statusMessage).toContain('Too little room: Clearance to HDR_IO_L.D3.');
-    store.dispose();
   });
 
   it('a good proposal looks and reads as before', () => {
@@ -106,7 +104,6 @@ describe('#179 the session', () => {
     const { lines, circles, pal } = drawn(store);
     expect(lines).toEqual([pal.astarGhost]);
     expect(circles.filter((c) => c.color !== pal.astarGhost)).toEqual([]);
-    store.dispose();
   });
 
   it('a route drawn by hand keeps its circles', () => {
@@ -119,7 +116,6 @@ describe('#179 the session', () => {
     const { circles, pal } = drawn(store);
     expect(circles).toHaveLength(Math.min(6, store.routeDraft!.clearance!.violations.length));
     expect(circles.every((c) => c.color === pal.drcErr)).toBe(true);
-    store.dispose();
   });
 
   it('the quick fix of the coach routes at once, and says it afterwards', () => {
@@ -129,7 +125,6 @@ describe('#179 the session', () => {
       store.applyCoachFix({ kind: 'route-airwire', airwireId: airwire.id, label: 'Connect' });
       expect(store.doc!.traces.length).toBeGreaterThan(0);
       const message = store.statusMessage;
-      store.dispose();
       return message;
     };
     expect(connect(tightDoc())).toBe('A* connected +5V. Too little room: Clearance to HDR_IO_H.D13.');

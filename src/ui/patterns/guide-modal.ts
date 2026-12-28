@@ -13,16 +13,15 @@ import { state, isLightTheme } from '../../core/state';
 import { $ } from '../dom-utils';
 import { closeDialog, openDialog } from '../layout/dialog';
 import {
-  addCodeBlock,
   buildPatternEvalContextFromState,
   getPatternSpec,
   listAvailablePatterns,
-  removeCodeBlock,
   resolveDefaultPatternConfig
 } from '../../core/code-blocks';
 import { getPatternGuideSnippet } from '../../core/patterns';
 import { highlightCppCode, highlightPythonCode } from '../../core/codegen';
 import { settingsStore } from '../../store';
+import { addCodeBlock, removeCodeBlock } from '../../store/project';
 import { t } from '../../i18n/index';
 import { renderPatternDiagramSvg } from './diagrams';
 

@@ -17,8 +17,6 @@ export interface DiscretePlacementDeps {
   /** The circuit of the active board, or `null` when there is none yet (never created by a preview). */
   getDoc(): CircuitDocument | null;
   getBoard(): BoardProfile | null;
-  /** The circuit of the active board, created empty when missing (only right before a commit). */
-  ensureDoc(): CircuitDocument | null;
   /** Commits `next` with one undo step and selects `partId` in the circuit inspector. */
   commit(next: CircuitDocument, partId: string): void;
   select(partId: string): void;
@@ -98,6 +96,11 @@ function partBounds(doc: CircuitDocument): PlacementBounds[] {
 }
 
 export function createDiscretePlacementHost(deps: DiscretePlacementDeps): DiscretePlacementHost {
+  /** The circuit a new part goes into: the project gets one with its first part. */
+  const docToFill = (): CircuitDocument | null => {
+    const board = deps.getBoard();
+    return board && (deps.getDoc() ?? createEmptyCircuit(board.id));
+  };
   const defOf = (choiceId: string, doc: CircuitDocument | null) => getDiscretePartDef(resolvePartChoice(choiceId).partDefId, doc?.customParts);
   /** Commits a new part. A source goes straight to the jack when that is free: the usual case needs no wiring. */
   const commitNew = ({ doc, part }: ReturnType<typeof addDiscretePart>): void => {
@@ -138,7 +141,7 @@ export function createDiscretePlacementHost(deps: DiscretePlacementDeps): Discre
       };
     },
     place(defId, pos, rotation, copyFrom) {
-      const doc = deps.ensureDoc();
+      const doc = docToFill();
       const def = defOf(defId, doc);
       if (!doc || !def) return null;
       const res = addDiscretePart(doc, def.id, {
@@ -150,7 +153,7 @@ export function createDiscretePlacementHost(deps: DiscretePlacementDeps): Discre
       return res.part.id;
     },
     addImmediately(defId) {
-      const doc = deps.ensureDoc();
+      const doc = docToFill();
       const def = defOf(defId, doc);
       if (!doc || !def) return;
       commitNew(addDiscretePart(doc, def.id, { ...copiedOptions(doc, defId, null), rotation: getStartRotation(def) }));

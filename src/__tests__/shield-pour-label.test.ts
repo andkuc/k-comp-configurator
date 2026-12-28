@@ -18,11 +18,11 @@ import {
   resolveAllPads,
   type PourLabel
 } from '../core/shield';
-import { state } from '../core/state';
 import type { ActiveComponentInstance, IntUm, PointUm, ShieldCopperZone, ShieldDocument, ShieldTraceSegment } from '../types';
 import { renderShieldCanvas2D } from '../workspaces/views/shield/canvas-renderer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { copperOf, mm2, pathOf } from './helpers/copper-area';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const rect = (x0: IntUm, y0: IntUm, x1: IntUm, y1: IntUm): PointUm[] =>
@@ -134,7 +134,6 @@ describe('#205 on the canvas', () => {
     for (const z of zones) store.execute(cmdUpsertCopperZone(null, z));
   }
   afterEach(() => {
-    store.dispose();
     state.shield = null;
   });
 

@@ -1,30 +1,23 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
-import { appBus, projectStore } from '../store';
+import { projectStore } from '../store';
 import { initI18n } from '../i18n';
-import { addComponent } from '../core/hardware';
 import {
   computeProposalHours,
   createEmptyProposal,
   hasProposalContent
 } from '../core/proposal';
 import {
-  applyProjectDocument,
-  captureSnapshot,
-  resetToNewDesign,
-  restoreSnapshot,
-  serializeProjectDocument
-} from '../core/persistence';
-import {
   decodeDocumentFromHashPayload,
   encodeDocumentToHashPayload,
   validateProjectDocument
 } from '../core/document';
+import { addComponent, openProject, resetToNewDesign, serializeProjectDocument } from '../store/project';
 import { openProjectCharter } from '../ui/charter';
+import { state } from './helpers/project-state';
 
 function resetWorkbench(boardId = 'kcomp-v2') {
   initI18n();
@@ -47,12 +40,6 @@ function resetWorkbench(boardId = 'kcomp-v2') {
   }
 
   projectStore.reset();
-  appBus.handle('board:switch', ({ boardId: nextId }) => {
-    const b = setActiveBoard(nextId);
-    state.boardId = b.id;
-    state.codeProfile = b.defaultCodeProfile;
-    state.carrierEnabled = Boolean(b.carrier?.defaultEnabled);
-  });
 }
 
 describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= Round-Trip', () => {
@@ -70,7 +57,7 @@ describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= 
     state.projectName = 'Reaktions-Spiel';
     state.onboard.onboard_oled = true;
     state.onboard.onboard_buzzer = true;
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
 
     state.proposal.schoolYear = '2026/27';
     state.proposal.className = '1BH';
@@ -105,10 +92,10 @@ describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= 
     expect(decodedDoc.proposal).toBeDefined();
 
     // Reset state completely, then restore from decoded ProjectDocument
-    resetToNewDesign({ silent: true });
+    resetToNewDesign();
     expect(hasProposalContent(state.proposal)).toBe(false);
 
-    await applyProjectDocument(decodedDoc, false);
+    await openProject(decodedDoc, { step: false });
     expect(state.projectName).toBe('Reaktions-Spiel');
     expect(state.proposal.student1).toBe('Anna Müller');
     expect(state.proposal.student2).toBe('Ardit Çela');
@@ -122,16 +109,9 @@ describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= 
     expect(state.active).toHaveLength(1);
   });
 
-  it('preserves proposal edits across Undo/Redo snapshots and flags work packages > 10 h', async () => {
-    state.proposal.student1 = 'Max';
+  it('flags work packages > 10 h', () => {
     state.proposal.workPackages[2] = { goal: 'Huge task', hours: '12', who: 'S1' };
     expect(computeProposalHours(state.proposal).overLimitIndices).toEqual([2]);
-
-    const snap = captureSnapshot();
-    state.proposal.student1 = 'Changed';
-    await restoreSnapshot(snap);
-    expect(state.proposal.student1).toBe('Max');
-    expect(state.proposal.workPackages[2].hours).toBe('12');
   });
 
   it('renders fillable Project Charter UI with live DOM input binding & Part 2 toggle', async () => {
@@ -145,7 +125,7 @@ describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= 
         <div id="printSheet"></div>
       </div>`;
 
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     openProjectCharter();
 
     const s1Input = document.querySelector('[data-ch-field="student1"]') as HTMLInputElement;

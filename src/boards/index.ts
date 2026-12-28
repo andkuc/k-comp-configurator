@@ -179,6 +179,11 @@ export function getNextOnboardVariantId(
   return ob.modeVariants[(idx + 1) % ob.modeVariants.length].id;
 }
 
+/** The parts of the active board. */
+export function getActiveOnboardDefs(): BoardOnboardPeripheral[] {
+  return getActiveBoard().onboardPeripherals || [];
+}
+
 export function getOnboardDipIds(ob: BoardOnboardPeripheral): number[] {
   if (Array.isArray(ob.dipIds) && ob.dipIds.length > 0) return ob.dipIds;
   if (typeof ob.dip === 'number') return [ob.dip];

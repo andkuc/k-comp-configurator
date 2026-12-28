@@ -4,7 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { cmdSetZonePoured, cmdUpsertCopperZone, computeShieldCopperPours, createDefaultGndZone, getDesignRulesPreset } from '../core/shield';
-import { state } from '../core/state';
 import { deriveWorkspace, settingsStore } from '../store';
 import type { DerivedWorkspace } from '../store/bus';
 import type { CopperLayerId, IntUm, PointUm, ShieldCopperZone } from '../types';
@@ -15,6 +14,7 @@ import type { ShieldSessionStore } from '../workspaces/views/shield/session-stor
 import type { CanvasPoint } from '../workspaces/views/shield/touch-hits';
 import { selectedItemActions, type ShieldTargetHost } from '../workspaces/views/shield/touch-targets';
 import { createShieldTouchEnv, pointer, type ShieldTouchEnv } from './helpers/shield-touch-env';
+import { state } from './helpers/project-state';
 
 const rect = (x0: IntUm, y0: IntUm, x1: IntUm, y1: IntUm): PointUm[] =>
   [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([xUm, yUm]) => ({ xUm, yUm }));
@@ -27,7 +27,6 @@ const BESIDE = { xUm: 38_000, yUm: 31_000 };
 describe('#204 picking an area', () => {
   let env: ShieldTouchEnv;
   let store: ShieldSessionStore;
-  const { bootComplete } = state;
 
   const add = (id: string, polygon: PointUm[], more: Partial<ShieldCopperZone> = {}): void =>
     store.execute(cmdUpsertCopperZone(null, { ...createDefaultGndZone(store.doc!, 'F.Cu'), id, netId: 'NET_5V', removeDeadCopper: false, polygon, ...more }));
@@ -50,16 +49,13 @@ describe('#204 picking an area', () => {
     vi.useFakeTimers();
     document.body.innerHTML = '';
     state.shield = null;
-    state.bootComplete = true;
     env = createShieldTouchEnv();
     store = env.store;
     store.setToolMode('select');
   });
   afterEach(() => {
     closeSheet();
-    store.dispose();
     state.shield = null;
-    state.bootComplete = bootComplete;
     vi.useRealTimers();
   });
 
@@ -281,7 +277,6 @@ describe('#204 the card of an area', () => {
     const doc = env.store.doc!;
     areaId = 'z5';
     state.shield = { ...doc, zones: [createDefaultGndZone(doc, 'B.Cu'), { ...createDefaultGndZone(doc, 'F.Cu'), id: areaId, netId: 'NET_5V', polygon: FREE, removeDeadCopper: false }] };
-    env.store.dispose();
     document.body.innerHTML = '';
   });
   afterEach(() => {
@@ -393,6 +388,5 @@ describe('#204 the report of the pours', () => {
       ]
     }, board);
     expect([...emptyZoneIds].sort()).toEqual(['dead', 'displaced', 'outside']);
-    env.store.dispose();
   });
 });

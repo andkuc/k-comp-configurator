@@ -1,0 +1,180 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. The pictures come first,
+// the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
+import { DEFAULT_BOARD_ID, getActiveBoard, getBoardById, listAllPresets } from '../../boards';
+import { validateProjectDocument } from '../../core/document';
+import { applyPlannedInstance, getCompDef, planComponentInstance } from '../../core/hardware';
+import { project } from '../../core/project-state';
+import { t, tPreset } from '../../i18n/index';
+import type { PresetDef, ProjectDocument, ProjectNode, ProjectState } from '../../types';
+import { appBus, type AppEventMap, type ToastOptions } from '../bus';
+import { DEFAULT_NODE_ID } from '../ui-session';
+import { applyContent, boardOf, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
+import { loadArt } from './art';
+import { changeProject, type ChangeOptions } from './change';
+import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';
+import { readContent, type DesignContent, type ProjectContent, type TextsContent } from './snapshot';
+
+type Reason = AppEventMap['design:replaced']['reason'];
+
+const toast = (msg: string, opts: ToastOptions | null = null): void => { appBus.emit('ui:toast', { msg, opts }); };
+const undoAction = (): ToastOptions => ({ actionLabel: t('toast.undoBtn'), onAction: () => { void performUndo(); } });
+
+function sayBoardArtMissing(boardId: string): void {
+  toast(t('toast.boardArtMissing', { board: getBoardById(boardId)?.shortName ?? boardId }));
+}
+
+function swapDesign(reason: Reason, edit: (p: ProjectState) => void, opts: Pick<ChangeOptions<void>, 'step' | 'keeps' | 'beforeDraw'> = {}): boolean {
+  appBus.emit('design:replaced', { reason });
+  return changeProject(edit, {
+    ...opts,
+    redraw: 'always',
+    beforeDraw: () => {
+      opts.beforeDraw?.();
+      appBus.emit('viewport:resetFit');
+    }
+  }).changed;
+}
+
+let latestRequest = 0;
+
+/** Swaps as soon as the pictures are there. Of two requests the later one wins. */
+async function swapWithArt(boardId: string, compIds: ReadonlyArray<string>, swap: () => void): Promise<boolean> {
+  const request = ++latestRequest;
+  const art = loadArt(boardId, compIds);
+  const isThere = typeof art === 'boolean' ? art : await art;
+  if (request !== latestRequest) return false;
+  if (isThere) swap();
+  else sayBoardArtMissing(boardId);
+  return isThere;
+}
+
+// --- Undo and redo ---------------------------------------------------------------------------------------------------------
+
+let travelling: Promise<void> | null = null;
+
+async function travel(direction: HistoryDirection, pressedAt: number): Promise<void> {
+  const step = peekStep(direction);
+  // Whoever changes something after pressing undo does not want that change undone.
+  if (!step || getRecordedSteps() !== pressedAt) return;
+  if (step.parts.design !== undefined) {
+    const { nodes, activeNodeId } = JSON.parse(step.parts.design) as DesignContent;
+    const node = nodes.find((n) => n.id === activeNodeId) ?? nodes[0];
+    const art = loadArt(node.boardId, node.modules.map((m) => m.compId));
+    if (!(typeof art === 'boolean' ? art : await art)) return sayBoardArtMissing(node.boardId);
+    if (getRecordedSteps() !== pressedAt) return;
+  }
+  const now = readContent();
+  const putBack = (p: ProjectState): void => {
+    turnStep(direction, now);
+    applyContent(p, step.parts);
+  };
+  if (step.parts.design !== undefined) swapDesign('history', putBack, { step: false });
+  else changeProject(putBack, { step: false });
+  appBus.emit('history:updateButtons');
+  toast(t(direction === 'undo' ? 'toast.undo' : 'toast.redo'));
+}
+
+/** One after the other, also when the pictures of the first one are still on their way. */
+function travelInTurn(direction: HistoryDirection): Promise<void> {
+  const pressedAt = getRecordedSteps();
+  const turn = travelling ? travelling.then(() => travel(direction, pressedAt)) : travel(direction, pressedAt);
+  const done = turn.finally(() => { if (travelling === done) travelling = null; });
+  travelling = done;
+  return done;
+}
+
+export const performUndo = (): Promise<void> => travelInTurn('undo');
+export const performRedo = (): Promise<void> => travelInTurn('redo');
+
+// --- Another design --------------------------------------------------------------------------------------------------------
+
+/** A step for a new design brings back name and charter of the old one too, whether the new one has others or not. */
+const NEW_DESIGN_KEEPS = ['design', 'texts'] as const;
+
+export function resetToNewDesign(): void {
+  latestRequest++;
+  const changed = swapDesign('new', clearDesign, { keeps: NEW_DESIGN_KEEPS });
+  toast(t('toast.newDesign'), changed ? undoAction() : null);
+}
+
+const presetName = (preset: PresetDef): string => tPreset(preset, 'name').split('(')[0].trim();
+
+function applyPreset(p: ProjectState, preset: PresetDef, boardId: string): void {
+  if (boardId !== getActiveBoard().id) setBoard(p, boardId);
+  // A preset starts a new design: Shield, circuit, technique blocks and charter belong to the old one, undo brings them back
+  clearDesign(p);
+  setOnboard(p, preset.onboard, preset.onboardVariants);
+  p.projectName = presetName(preset);
+  for (const { id, ...opts } of preset.external) {
+    const plan = planComponentInstance(p, id, opts);
+    if (!plan.blockedReason) applyPlannedInstance(p, plan);
+  }
+}
+
+export async function loadPreset(presetId: string): Promise<void> {
+  const preset = listAllPresets().find((x) => x.id === presetId);
+  if (!preset) return;
+  const boardId = preset.boardId || DEFAULT_BOARD_ID;
+  await swapWithArt(boardId, preset.external.map((m) => m.id), () => {
+    swapDesign('loaded', (p) => applyPreset(p, preset, boardId), {
+      keeps: NEW_DESIGN_KEEPS,
+      beforeDraw: () => appBus.emit('preset:loaded', { presetId: preset.id })
+    });
+    toast(t('toast.presetLoaded', { name: presetName(preset) }), undoAction());
+  });
+}
+
+const contentOf = (doc: ProjectDocument): ProjectContent => {
+  const design: DesignContent = { activeNodeId: doc.nodes[0].id || DEFAULT_NODE_ID, nodes: doc.nodes, links: doc.links };
+  const texts: TextsContent = { name: doc.name, proposal: doc.proposal };
+  return { design: JSON.stringify(design), texts: JSON.stringify(texts), view: JSON.stringify(doc.uiPrefs) };
+};
+
+/** What of a document this version does not know. */
+function sayWhatIsUnknown(node: ProjectNode): void {
+  if (!getBoardById(node.boardId)) toast(t('toast.unknownBoardFallback', { board: node.boardId, fallback: boardOf(node).shortName }));
+  const unknown = node.modules.filter((m) => !getCompDef(m.compId)).map((m) => m.compId);
+  if (unknown.length > 0) toast(t('toast.unknownModulesSkipped', { count: unknown.length, list: unknown.join(', ') }));
+}
+
+/** Opens a document: file, share link, draft. Throws when it is none. `false`: not opened, the project is what it was. */
+export async function openProject(raw: unknown, opts: { readonly step?: boolean } = {}): Promise<boolean> {
+  const doc = validateProjectDocument(raw);
+  const node = doc.nodes[0];
+  return swapWithArt(boardOf(node).id, node.modules.map((m) => m.compId), () => {
+    swapDesign('loaded', (p) => applyContent(p, contentOf(doc)), { step: opts.step, keeps: NEW_DESIGN_KEEPS });
+    sayWhatIsUnknown(node);
+  });
+}
+
+/** Another board starts without modules, circuit and Shield. Technique blocks, name and charter stay. */
+export async function switchProjectBoard(boardId: string): Promise<boolean> {
+  const board = getBoardById(boardId);
+  if (!board) return false;
+  if (board.id === getActiveBoard().id) {
+    latestRequest++; // the board that is still loading is not wanted any more
+    return true;
+  }
+  return swapWithArt(board.id, [], () => {
+    swapDesign('loaded', (p) => {
+      setBoard(p, board.id);
+      clearHardware(p);
+    });
+    toast(t('toast.boardSwitched', { board: board.name }));
+  });
+}
+
+/** The empty project the app starts with: before the first drawing, so there is no step and nobody to tell. */
+export function startProject(boardId: string, carrierEnabled: boolean): void {
+  setBoard(project, boardId);
+  setCarrier(project, carrierEnabled);
+  clearHardware(project);
+}
+
+/** For tests: whatever still loads is not wanted any more. */
+export function resetReplacing(): void {
+  latestRequest++;
+  travelling = null;
+}

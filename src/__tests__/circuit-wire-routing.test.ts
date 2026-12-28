@@ -15,7 +15,6 @@ import {
   type Point2D,
   type RoutingEdge
 } from '../core/routing';
-import { state } from '../core/state';
 import type { CircuitDocument, DiscretePartDef } from '../types';
 import { renderCircuitWorkbenchLayer, type CircuitCanvasCallbacks } from '../ui/circuit/canvas-layer';
 import {
@@ -26,6 +25,7 @@ import {
   getCircuitPartLocalPins,
   getWorldCircuitPartPins
 } from '../ui/circuit/part-svg';
+import { state } from './helpers/project-state';
 
 const ROTATIONS = [0, 90, 180, 270] as const;
 const DIR_VEC: Readonly<Record<RoutingEdge, Point2D>> = {

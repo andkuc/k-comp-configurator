@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { validateProjectDocument } from '../core/document';
-import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import { summarizeShieldDocument } from '../core/shield-summary';
 import {
   LAB_CNC_RULES,
@@ -30,10 +29,11 @@ import {
   resolveAllPads,
   syncBoardBaseHeaders
 } from '../core/shield';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
+import { openProject, serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { state } from './helpers/project-state';
 
 describe('Shield PCB Headless Core (v0.5.0-a)', () => {
   it('hydrates locked base-board headers & presets on K-Comp V2 and ESP32-S3, and rejects TinyArcBuddy', () => {
@@ -136,38 +136,38 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     const led = createPlacedPart(doc, 'LED_D5mm', 30480, 30480)!;
     expect(led.refDes).toBe('D1');
 
-    doc = stack.execute(doc, cmdPlacePart(led));
+    doc = stack.execute({ doc }, cmdPlacePart(led)).doc;
     expect(doc.parts.some((p) => p.id === led.id)).toBe(true);
 
-    doc = stack.execute(doc, cmdMovePart(led.id, 30480, 30480, 35560, 33020));
+    doc = stack.execute({ doc }, cmdMovePart(led.id, 30480, 30480, 35560, 33020)).doc;
     expect(doc.parts.find((p) => p.id === led.id)?.xUm).toBe(35560);
 
-    doc = stack.execute(doc, cmdRotatePart(led.id, 0, 90));
+    doc = stack.execute({ doc }, cmdRotatePart(led.id, 0, 90)).doc;
     expect(doc.parts.find((p) => p.id === led.id)?.rotationDeg).toBe(90);
 
-    doc = stack.execute(doc, cmdFlipPartSide(led.id, 'top', 'bottom'));
+    doc = stack.execute({ doc }, cmdFlipPartSide(led.id, 'top', 'bottom')).doc;
     expect(doc.parts.find((p) => p.id === led.id)?.side).toBe('bottom');
 
     // Locked header cannot be moved or deleted
     const lockedHdr = doc.parts.find((p) => p.locked)!;
     const origX = lockedHdr.xUm;
-    doc = stack.execute(doc, cmdMovePart(lockedHdr.id, origX, lockedHdr.yUm, origX + 5000, lockedHdr.yUm));
+    doc = stack.execute({ doc }, cmdMovePart(lockedHdr.id, origX, lockedHdr.yUm, origX + 5000, lockedHdr.yUm)).doc;
     expect(doc.parts.find((p) => p.id === lockedHdr.id)?.xUm).toBe(origX);
-    doc = stack.execute(doc, cmdDeletePart(lockedHdr));
+    doc = stack.execute({ doc }, cmdDeletePart(lockedHdr)).doc;
     expect(doc.parts.some((p) => p.id === lockedHdr.id)).toBe(true);
 
     // Preset change & rules change keep user part intact
-    doc = stack.execute(doc, cmdChangePreset(board, doc, 'full-cutout'));
+    doc = stack.execute({ doc }, cmdChangePreset(board, doc, 'full-cutout')).doc;
     expect(doc.outline.presetId).toBe('full-cutout');
     expect(doc.parts.some((p) => p.id === led.id)).toBe(true);
 
-    doc = stack.execute(doc, cmdChangeDesignRules(doc.rules, LAB_CNC_RULES));
+    doc = stack.execute({ doc }, cmdChangeDesignRules(doc.rules, LAB_CNC_RULES)).doc;
     expect(doc.rules.profileId).toBe('lab-cnc-mill');
     expect(doc.rules.minTraceWidthUm).toBe(600);
 
     // Undo back to initial state
     while (stack.canUndo()) {
-      doc = stack.undo(doc)!;
+      doc = stack.undo({ doc })!.doc;
     }
     expect(doc.parts.some((p) => p.id === led.id)).toBe(false);
     expect(doc.rules.profileId).toBe('fab-standard-2layer');
@@ -233,7 +233,7 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     expect(validated.nodes[0].shield?.parts.some((p) => p.refDes === 'SW1')).toBe(true);
 
     state.shield = null;
-    await applyProjectDocument(validated, false);
+    await openProject(validated, { step: false });
     const restored = serializeProjectDocument().nodes[0].shield;
     expect(restored?.parts.some((p) => p.refDes === 'SW1')).toBe(true);
   });

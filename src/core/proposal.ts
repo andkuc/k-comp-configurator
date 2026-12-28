@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Student Project Charter (Proposal) Canonical Data Model & Sprint Estimator
-import type { ProjectProposal, ProposalWorkPackage } from '../types';
+import type { DeepReadonly, ProjectProposal } from '../types';
 
 export interface WorkPackageTemplate {
   id: number;
@@ -87,7 +87,7 @@ export function normalizeProposal(raw: unknown): ProjectProposal {
   return base;
 }
 
-export function cloneProposal(prop: ProjectProposal | null | undefined): ProjectProposal {
+export function cloneProposal(prop: DeepReadonly<ProjectProposal> | null | undefined): ProjectProposal {
   const p = normalizeProposal(prop);
   return {
     ...p,
@@ -95,7 +95,7 @@ export function cloneProposal(prop: ProjectProposal | null | undefined): Project
   };
 }
 
-export function hasProposalContent(prop: ProjectProposal | null | undefined): boolean {
+export function hasProposalContent(prop: DeepReadonly<ProjectProposal> | null | undefined): boolean {
   if (!prop) return false;
   const p = normalizeProposal(prop);
   const defaultSy = getDefaultSchoolYear();
@@ -136,13 +136,13 @@ export interface ProposalHoursSummary {
   overLimitIndices: number[];
 }
 
-export function computeProposalHours(prop: ProjectProposal): ProposalHoursSummary {
+export function computeProposalHours(prop: DeepReadonly<ProjectProposal>): ProposalHoursSummary {
   let s1Hours = 0;
   let s2Hours = 0;
   let bothHours = 0;
   const overLimitIndices: number[] = [];
 
-  (prop.workPackages || []).forEach((w: ProposalWorkPackage, idx: number) => {
+  (prop.workPackages || []).forEach((w, idx) => {
     const raw = String(w.hours || '').replace(',', '.').trim();
     const val = parseFloat(raw);
     if (!Number.isFinite(val) || val <= 0) return;

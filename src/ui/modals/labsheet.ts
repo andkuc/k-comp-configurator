@@ -3,7 +3,8 @@
 // Multi-Board Printable Hardware Lab Sheet (BOM, Jumper Counts, Board Config & STOPP-Punkt Sign-Off)
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state, getCleanProjectName, formatRamAmount, getActiveOnboardDefs } from '../../core/state';
+import { state, formatRamAmount } from '../../core/state';
+import { getCleanProjectName } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import {
@@ -12,7 +13,7 @@ import {
 } from '../../core/hardware';
 import { computeLayoutBounds, updateBoardSvgState, renderDockedComponentsAndWires } from '../workbench';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
-import { getActiveBoard, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
+import { getActiveBoard, getActiveOnboardDefs, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
 import { appBus } from '../../store/bus';
 import { buildSupplyBomLines } from './labsheet-supply';
 import { listJumperPins, listSupplyWires, listWiredPins, needsMotorSupply, pinDestination } from './labsheet-wires';

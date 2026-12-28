@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveBoard, KCOMP_V2_BOARD } from '../boards';
+import { getActiveBoard, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
 import { CATALOG } from '../catalog';
 import { setActiveBoard } from '../boards';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { allocateBreadboardRails, getBreadboardDropTarget } from '../core/breadboard';
 import {
-  addComponent,
   autoConnectPendingPins,
   canAddComponent,
   computeCriticalWarnings,
@@ -19,12 +17,10 @@ import {
   getCompDef,
   getPendingPins,
   pickDefaultI2CHeader,
-  rebalanceOverflowPowerPins,
-  removeComponent,
-  setPowerRailMode,
-  toggleDipSwitch,
-  toggleOnboardComponent
+  rebalanceOverflowPowerPins
 } from '../core/hardware';
+import { addComponent, removeComponent, setPowerRailMode, toggleDipSwitch, toggleOnboardComponent } from '../store/project';
+import { state } from './helpers/project-state';
 
 function resetWorkbenchState() {
   initI18n();
@@ -93,15 +89,15 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
   it('never silently disables active onboard peripherals and auto-connects once freed', async () => {
     // Enable onboard START (D3) and add an external module on D2 so both interrupt pins are occupied
     state.onboard.onboard_start = true;
-    await addComponent('ir-rx', { pinOverrides: { OUT: 'D2' }, skipUndo: true });
+    await addComponent('ir-rx', { pinOverrides: { OUT: 'D2' } });
     // Now add a second interrupt-requiring or analog-exhausted case:
     // Use potentiometer (A0) + joystick (A1/A2) + analog sensor on A3 -> no analog pins left
     state.onboard.onboard_pot = true;
     state.onboard.onboard_joystick = true;
-    await addComponent('soil-moisture', { pinOverrides: { AOUT: 'A3' }, skipUndo: true });
+    await addComponent('soil-moisture', { pinOverrides: { AOUT: 'A3' } });
 
     // Adding MQ-2 (needs ANALOG pin) must NOT disable onboard potentiometer (A0)
-    await addComponent('mq2', { skipUndo: true });
+    await addComponent('mq2');
     expect(state.onboard.onboard_pot).toBe(true);
     expect(state.onboard.onboard_joystick).toBe(true);
 
@@ -121,24 +117,24 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
 
   it('detects I2C address collisions between onboard OLED (0x3C) or two modules on the same address', async () => {
     // VL53L1X and TCS34725 both use 0x29
-    await addComponent('vl53l1x', { skipUndo: true });
-    await addComponent('tcs34725', { skipUndo: true });
+    await addComponent('vl53l1x');
+    await addComponent('tcs34725');
 
     const warns = computeCriticalWarnings();
     expect(warns.some((w) => w.critical && w.text.includes('0x29'))).toBe(true);
   });
 
   it('flags direct DC motor without TB6612FNG driver and clears warning once driver is added', async () => {
-    await addComponent('dc-motor', { skipUndo: true });
+    await addComponent('dc-motor');
     expect(computeCriticalWarnings().some((w) => w.critical && /TB6612FNG/i.test(w.text))).toBe(true);
 
-    await addComponent('tb6612fng', { skipUndo: true });
+    await addComponent('tb6612fng');
     expect(computeCriticalWarnings().some((w) => w.critical && /TB6612FNG/i.test(w.text))).toBe(false);
   });
 
   it('differentiates SoftwareSerial TX-only (CH9329 + 1 RX UART = advisory) vs 2 RX UARTs (critical)', async () => {
-    await addComponent('ch9329', { skipUndo: true });
-    await addComponent('hc12', { skipUndo: true });
+    await addComponent('ch9329');
+    await addComponent('hc12');
 
     const warnsTxOnly = computeCriticalWarnings();
     const uartAdvisory = warnsTxOnly.find((w) => w.advisory && !w.critical);
@@ -146,24 +142,24 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(warnsTxOnly.some((w) => w.critical && /SoftwareSerial|UART/i.test(w.text))).toBe(false);
 
     // Adding a second RX-listening UART (GY-NEO6M GPS) escalates to a critical warning
-    await addComponent('gy-neo6m', { skipUndo: true });
+    await addComponent('gy-neo6m');
     const warnsMultiRx = computeCriticalWarnings();
     expect(warnsMultiRx.some((w) => w.critical && /SoftwareSerial|UART/i.test(w.text))).toBe(true);
   });
 
   it('detects wireless slot conflict when HC-05 and ESP-01 are both placed', async () => {
-    await addComponent('hc05', { skipUndo: true });
+    await addComponent('hc05');
     const dipsOne = computeDipStates();
     expect(dipsOne.find((d) => d.id === 7)?.on).toBe(true);
     expect(dipsOne.find((d) => d.id === 8)?.on).toBe(true);
 
-    await addComponent('esp8266', { skipUndo: true });
+    await addComponent('esp8266');
     const warns = computeCriticalWarnings();
     expect(warns.some((w) => w.critical && /HC-05|ESP|Wireless/i.test(w.text))).toBe(true);
   });
 
   it('flags ultrasonic conflict if onboard distance sensor is active while D10/D11 are claimed externally', async () => {
-    await addComponent('sg90-180', { pinOverrides: { PWM: 'D10' }, skipUndo: true });
+    await addComponent('sg90-180', { pinOverrides: { PWM: 'D10' } });
     state.onboard.onboard_distance = true;
 
     const warns = computeCriticalWarnings();
@@ -171,10 +167,10 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
   });
 
   it('allocates I2C headers H2 -> H1 -> H3 and routes 4th+ I2C module onto shared H3 hub', async () => {
-    await addComponent('bmi160', { skipUndo: true });
-    await addComponent('aht10', { skipUndo: true });
-    await addComponent('gy302', { skipUndo: true });
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmi160');
+    await addComponent('aht10');
+    await addComponent('gy302');
+    await addComponent('bmp280');
 
     const headers = state.active.map((a) => a.i2cHeader);
     expect(headers).toEqual(['H2', 'H1', 'H3', 'H3']);
@@ -183,10 +179,10 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
 
   it('allocates free board GND/5V pins before breadboard overflow and relocates borrowed I2C header pins', async () => {
     // Place 4 non-I2C 5V modules -> should spread across PWR_5V and unused H1/H3/H2 VCC pins without duplicates
-    await addComponent('sg90-180', { skipUndo: true });
-    await addComponent('sg90-360', { skipUndo: true });
-    await addComponent('ir-rx', { skipUndo: true });
-    await addComponent('ds18b20', { skipUndo: true });
+    await addComponent('sg90-180');
+    await addComponent('sg90-360');
+    await addComponent('ir-rx');
+    await addComponent('ds18b20');
 
     const vccPins = state.active.map((inst) => {
       const def = getCompDef(inst.compId);
@@ -196,7 +192,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(new Set(vccPins).size).toBe(4);
 
     // Adding an I2C module claiming H2 must relocate any borrowed H2_VCC/H2_GND pins away from H2
-    await addComponent('bmi160', { i2cHeader: 'H2', skipUndo: true });
+    await addComponent('bmi160', { i2cHeader: 'H2' });
     const nonI2cUsingH2 = state.active
       .filter((inst) => inst.compId !== 'bmi160')
       .some((inst) => Object.values(inst.pinMap).some((bp) => bp === 'H2_VCC' || bp === 'H2_GND'));
@@ -207,7 +203,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(toRemove).toBeDefined();
     removeComponent(toRemove!.instanceId);
     expect(state.active.some((inst) => inst.compId === 'ds18b20')).toBe(false);
-    expect(autoConnectPendingPins()).toEqual([]);
+    expect(autoConnectPendingPins(state)).toEqual([]);
   });
 
   it('calculates 2 KB SRAM breakdown accurately including OLED Full vs Paged savings', () => {
@@ -229,8 +225,8 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
   });
 
   it('allows manually placing shared GND/5V pins on breadboard rails even when isolated pins are free', async () => {
-    await addComponent('sg90-180', { skipUndo: true });
-    await addComponent('ir-rx', { skipUndo: true });
+    await addComponent('sg90-180');
+    await addComponent('ir-rx');
 
     // Default smart mode uses two isolated GND pins (PWR_GND1 and PWR_GND2)
     const servo = state.active.find((a) => a.compId === 'sg90-180')!;
@@ -249,7 +245,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     ir.attachments = { GND: { kind: 'board-breadboard', forceRail: true } };
 
     // Rebalance must NOT undo the user's manual Breadboard GND placement!
-    rebalanceOverflowPowerPins();
+    rebalanceOverflowPowerPins(state);
     expect(ir.pinMap.GND).toBe('PWR_GND1');
     expect(ir.attachments.GND?.kind).toBe('board-breadboard');
 
@@ -263,20 +259,20 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(singleRails[0].half).toBe('B');
 
     // Switching global Power / GND mode to 'rail' consolidates all shared GND & 5V onto common breadboard rails
-    setPowerRailMode('rail', { skipUndo: true, silent: true });
+    setPowerRailMode('rail');
     expect(servo.pinMap.GND).toBe('PWR_GND1');
     expect(ir.pinMap.GND).toBe('PWR_GND1');
     expect(servo.pinMap['5V']).toBe('PWR_5V');
     expect(ir.pinMap.VCC).toBe('PWR_5V');
 
     // Newly added module in 'rail' mode also joins the shared breadboard rails directly
-    await addComponent('ds18b20', { skipUndo: true });
+    await addComponent('ds18b20');
     const temp = state.active.find((a) => a.compId === 'ds18b20')!;
     expect(temp.pinMap.GND).toBe('PWR_GND1');
     expect(temp.pinMap['5V']).toBe('PWR_5V');
 
     // Switching back to 'smart' spreads wires cleanly across isolated board pins again
-    setPowerRailMode('smart', { skipUndo: true, silent: true });
+    setPowerRailMode('smart');
     expect(new Set([servo.pinMap.GND, ir.pinMap.GND, temp.pinMap.GND]).size).toBe(3);
   });
 
@@ -285,9 +281,9 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(idle.total).toBe(KCOMP_V2_BOARD.electrical.baseCurrentMa);
 
     // MQ gas sensors draw ~150 mA each; 3 MQ sensors + 45 mA base >= 495 mA -> triggers USB warning
-    await addComponent('mq2', { skipUndo: true });
-    await addComponent('mq3', { skipUndo: true });
-    await addComponent('mq7', { skipUndo: true });
+    await addComponent('mq2');
+    await addComponent('mq3');
+    await addComponent('mq7');
 
     const loaded = computeUsbCurrent();
     expect(loaded.total).toBeGreaterThanOrEqual(450);

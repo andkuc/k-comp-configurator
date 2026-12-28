@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Moving, turning and resetting a module card: one undo step each (#126), and the draft of the autosave follows (#127).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addComponent, getCompDef } from '../core/hardware';
-import { captureSnapshot, clearAutoSaveDraft, performRedo, performUndo, scheduleAutoSave } from '../core/persistence';
-import { state } from '../core/state';
+import { getCompDef } from '../core/hardware';
 import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { addComponent, getHistoryDepth, performRedo, performUndo } from '../store/project';
+import { resetHistory } from '../store/project/history';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
+import { bindDraft, clearDraft } from '../ui/draft';
 import { canvasDrags } from '../ui/workbench/canvas-drag';
 import { quickRotateComponent, renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import { resetViewFit } from '../ui/workbench/layout';
 import { moduleTouch } from '../ui/workbench/module-actions';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
+import { captureSnapshot, state } from './helpers/project-state';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const AUTOSAVE_MS = 380;
@@ -75,23 +77,24 @@ afterAll(() => env.restoreWindow());
 beforeEach(async () => {
   recompute = vi.fn();
   toast = vi.fn();
-  env.reset(() => { recompute(); scheduleAutoSave(); }); // the draft is scheduled with every render, as in main.ts
-  appBus.handle('history:captureSnapshot', () => captureSnapshot());
+  env.reset(recompute);
+  bindDraft();
   appBus.on('ui:toast', ({ msg }) => toast(msg));
   env.setViewport(DESKTOP);
   settingsStore.applyPreset('professional');
-  await addComponent('joystick-2axis', { skipUndo: true });
-  await addComponent('bmp280', { skipUndo: true });
+  await addComponent('joystick-2axis');
+  await addComponent('bmp280');
   resetViewFit();
   vi.useFakeTimers();
-  Object.assign(state, { bootComplete: true, autoSaveEnabled: true, undoStack: [], redoStack: [] });
+  state.autoSaveEnabled = true;
   appBus.emit('workspace:recompute');
   settleDraft();
+  resetHistory();
   toast.mockClear();
 });
 afterEach(() => {
-  clearAutoSaveDraft();
-  Object.assign(state, { bootComplete: false, autoSaveEnabled: false });
+  clearDraft();
+  state.autoSaveEnabled = false;
   vi.useRealTimers();
   env.release();
   settingsStore.applyPreset('beginner');
@@ -103,12 +106,12 @@ describe('#126 resetting a card is an undo step', () => {
     const placed = layout();
     expect(placed[0]).toMatchObject({ position: { x: expect.any(Number) }, wireWaypoints: expect.any(Object) });
     expect(placed[0].rotation).not.toBe(0);
-    const steps = state.undoStack.length;
+    const steps = getHistoryDepth().undo;
 
     mouseEvent(card(), 'dblclick');
     const reset = layout();
     expect(reset[0]).toEqual({ position: null, rotation: 0, wireWaypoints: null });
-    expect(state.undoStack).toHaveLength(steps + 1);
+    expect(getHistoryDepth().undo).toBe(steps + 1);
     expect(toast).toHaveBeenCalledTimes(1);
 
     await performUndo();
@@ -122,11 +125,11 @@ describe('#126 resetting a card is an undo step', () => {
   it('double-click on the knob: only the angle and the wire paths go', async () => {
     placeByHand();
     const placed = layout();
-    const steps = state.undoStack.length;
+    const steps = getHistoryDepth().undo;
 
     mouseEvent(knob(), 'dblclick');
     expect(layout()[0]).toEqual({ position: placed[0].position, rotation: 0, wireWaypoints: null });
-    expect(state.undoStack).toHaveLength(steps + 1);
+    expect(getHistoryDepth().undo).toBe(steps + 1);
     await performUndo();
     expect(layout()).toEqual(placed);
   });
@@ -151,9 +154,9 @@ describe('#126 resetting a card is an undo step', () => {
     dragCard();
     dragCard({ x: -30, y: 80 });
     await performUndo();
-    expect(state.redoStack).toHaveLength(1);
+    expect(getHistoryDepth().redo).toBe(1);
     mouseEvent(card(), 'dblclick');
-    expect(state.redoStack).toHaveLength(0);
+    expect(getHistoryDepth().redo).toBe(0);
   });
 
   it('nothing to reset: no undo step, no toast, no draft', () => {
@@ -162,7 +165,7 @@ describe('#126 resetting a card is an undo step', () => {
     dragCard();
     settleDraft();
     mouseEvent(knob(), 'dblclick'); // moved, but not turned
-    expect(state.undoStack).toHaveLength(1);
+    expect(getHistoryDepth().undo).toBe(1);
     expect(toast).not.toHaveBeenCalled();
     expect(recompute).not.toHaveBeenCalled();
     vi.advanceTimersByTime(AUTOSAVE_MS);
@@ -188,7 +191,7 @@ describe('#126 resetting a card is an undo step', () => {
     expect(Array.from(layer.children)).toEqual(order);
     expect(capture).not.toHaveBeenCalled();
     expect(inst().rotation || 0).toBe(0);
-    expect(state.undoStack).toEqual([]);
+    expect(getHistoryDepth().undo).toBe(0);
 
     env.pointer('pointerdown', knob(), 1, START, 'mouse');
     env.pointer('pointermove', window, 1, { x: START.x + 60, y: START.y + 90 }, 'mouse');
@@ -219,13 +222,13 @@ describe('#127 the draft follows the cards', () => {
       prepare?.();
       settleDraft();
       const before = layout();
-      const steps = state.undoStack.length;
+      const steps = getHistoryDepth().undo;
 
       run();
       const after = layout();
       expect(after).not.toEqual(before);
       expect(recompute).toHaveBeenCalledTimes(1);
-      expect(state.undoStack).toHaveLength(steps + 1);
+      expect(getHistoryDepth().undo).toBe(steps + 1);
       vi.advanceTimersByTime(AUTOSAVE_MS);
       expect(draft()).toEqual(after);
 
@@ -258,12 +261,13 @@ describe('#127 the draft follows the cards', () => {
         appBus.emit('workspace:recompute');
         settleDraft();
         const before = layout();
+        const looks = card().getAttribute('transform');
         move(target(), { x: 60, y: 90 }, type);
-        expect(layout()).not.toEqual(before);
+        expect(card().getAttribute('transform')).not.toBe(looks);
         cancel();
         expect(canvasDrags.active).toBe(false);
-        expect(layout()).toEqual(before);
-        expect(state.undoStack).toEqual([]);
+        expect([layout(), card().getAttribute('transform')]).toEqual([before, looks]);
+        expect(getHistoryDepth().undo).toBe(0);
         expect(recompute).not.toHaveBeenCalled();
         vi.advanceTimersByTime(AUTOSAVE_MS * 3);
         expect(draft()).toBeNull();
@@ -271,20 +275,27 @@ describe('#127 the draft follows the cards', () => {
     }
   }
 
-  // Selecting a card schedules a draft too, and a finger drags it right after that.
-  it('a draft that comes due during a drag waits for its end', () => {
+  // A drag only moves the picture, so whatever is written in the meantime is the design before it (#54).
+  it('a draft that comes due during a drag has the card where it was, the drop brings the next one', () => {
     for (const target of [card, knob]) {
-      state.focusedId = inst().instanceId;
-      appBus.emit('workspace:recompute');
-      localStorage.removeItem(DRAFT_KEY);
+      quickRotateComponent(inst().instanceId, 90);
       const before = layout();
-      move(target(), { x: 60, y: 90 }, 'touch');
+      move(target(), { x: 60, y: 90 });
       vi.advanceTimersByTime(AUTOSAVE_MS * 3);
-      expect(draft()).toBeNull();
-      env.pointer('pointercancel', window, 1, START);
+      expect([layout(), draft()]).toEqual([before, before]);
+      lift();
+      expect(layout()).not.toEqual(before);
       vi.advanceTimersByTime(AUTOSAVE_MS);
-      expect(draft()).toEqual(before);
+      expect(draft()).toEqual(layout());
     }
+  });
+
+  it('a card dragged back to where it was is no step, and stays placed automatically', () => {
+    state.snapToGrid = false; // the grid would move a card that is placed automatically
+    move(card(), { x: 60, y: 40 });
+    env.pointer('pointermove', window, 1, START, 'mouse');
+    lift();
+    expect([layout()[0].position, getHistoryDepth().undo]).toEqual([null, 0]);
   });
 
   it('wire style and grid snap are saved with the switch', () => {
@@ -295,6 +306,6 @@ describe('#127 the draft follows the cards', () => {
     document.getElementById('btnSnapGrid')!.click();
     vi.advanceTimersByTime(AUTOSAVE_MS);
     expect(prefs()).toMatchObject({ wireMode: 'curved', snapToGrid: false });
-    expect(state.undoStack).toEqual([]);
+    expect(getHistoryDepth().undo).toBe(0);
   });
 });

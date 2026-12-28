@@ -75,16 +75,16 @@ export function syncCodeProfileUI(): void {
   const sel = $('#codeProfileSelect') as HTMLSelectElement | null;
   if (!sel) return;
   const profiles = getSupportedProfiles(board);
-  state.codeProfile = normalizeCodeProfile(state.codeProfile, board);
+  const current = normalizeCodeProfile(state.codeProfile, board);
   if (profiles.length <= 1 || !settingsStore.getFeature('codeProfiles')) {
     sel.classList.add('hidden');
     return;
   }
   sel.classList.remove('hidden');
   sel.innerHTML = profiles
-    .map((p) => `<option value="${p.id}"${p.id === state.codeProfile ? ' selected' : ''}>${t(p.labelKey)}</option>`)
+    .map((p) => `<option value="${p.id}"${p.id === current ? ' selected' : ''}>${t(p.labelKey)}</option>`)
     .join('');
-  sel.value = state.codeProfile;
+  sel.value = current;
 }
 
 export function syncBoardHeaderUI(): void {

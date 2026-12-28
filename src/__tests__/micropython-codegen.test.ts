@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // MicroPython (ESP32-S3) CodeEmitter, Syntax Highlighter, UI Sync & Persistence Regression Suite
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { initI18n } from '../i18n';
-import { state, getActiveOnboardDefs } from '../core/state';
 import {
   getCodeProfileMeta,
   getSketchDownloadFilename,
@@ -13,15 +12,16 @@ import {
   isCompiledCodeProfile,
   normalizeCodeProfile
 } from '../core/code-profiles';
-import { addComponent, computeDipStates } from '../core/hardware';
+import { computeDipStates } from '../core/hardware';
 import {
   buildSketchModel,
   getCodeEmitter,
   highlightPythonCode
 } from '../core/codegen';
 import { renderSketchCode } from '../ui/code-preview';
-import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
-import { appBus, projectStore } from '../store';
+import { projectStore } from '../store';
+import { addComponent, openProject, serializeProjectDocument } from '../store/project';
+import { state } from './helpers/project-state';
 
 function resetMicroPythonTestEnv(boardId = 'esp32-s3-devkit') {
   initI18n();
@@ -86,10 +86,10 @@ describe('MicroPython (ESP32-S3) Hardware & Structure Block Code Generation', ()
     state.onboard.onboard_rgb_led = true;
     state.onboard.onboard_wifi = true;
 
-    await addComponent('bmp280', { skipUndo: true });
-    await addComponent('gy-neo6m', { skipUndo: true });
-    await addComponent('soil-moisture', { skipUndo: true });
-    await addComponent('sg90-180', { skipUndo: true });
+    await addComponent('bmp280');
+    await addComponent('gy-neo6m');
+    await addComponent('soil-moisture');
+    await addComponent('sg90-180');
 
     const bmp = state.active.find((a) => a.compId === 'bmp280');
     expect(bmp).toBeDefined();
@@ -211,7 +211,7 @@ describe('Python Syntax Highlighter, DOM Sync & Project Persistence', () => {
   });
 
   it('round-trips codeProfile micropython-esp32 through ProjectDocument v1 persistence', async () => {
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     state.codeProfile = 'micropython-esp32';
 
     const doc = serializeProjectDocument();
@@ -219,12 +219,7 @@ describe('Python Syntax Highlighter, DOM Sync & Project Persistence', () => {
 
     // Reset to generic-scaffold and reload document
     state.codeProfile = 'generic-scaffold';
-    appBus.handle('board:switch', ({ boardId }) => {
-      const b = setActiveBoard(boardId);
-      state.boardId = b.id;
-      state.codeProfile = b.defaultCodeProfile;
-    });
-    await applyProjectDocument(doc, false);
+    await openProject(doc, { step: false });
     expect(state.codeProfile).toBe('micropython-esp32');
   });
 });

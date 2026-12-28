@@ -3,9 +3,9 @@
 // #97 (MF-18) Hardware view after a rotation or a new size class: an untouched view is fitted anew, one moved by hand stays.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BASE_VB } from '../core/constants';
-import { addComponent } from '../core/hardware';
 import { state } from '../core/state';
 import { appBus } from '../store/bus';
+import { addComponent } from '../store/project';
 import { computeLayoutBounds, refitView, resetViewFit, zoomToBoard } from '../ui/workbench/layout';
 import { type CanvasEnv, DESKTOP, PHONE, createCanvasEnv } from './helpers/canvas-env';
 
@@ -47,7 +47,7 @@ describe('#97 refit of the Hardware canvas', () => {
 
     it('takes in modules that came after the last fit', async () => {
       resetViewFit();
-      for (const id of ['joystick-2axis', 'bmp280']) await addComponent(id, { skipUndo: true });
+      for (const id of ['joystick-2axis', 'bmp280']) await addComponent(id);
       expect(state.active.length).toBe(2);
       refitView();
       expect(view()).toEqual(computeLayoutBounds());
@@ -59,7 +59,7 @@ describe('#97 refit of the Hardware canvas', () => {
       const moved = view();
       refitView();
       expect(view()).toEqual(moved);
-      await addComponent('bmp280', { skipUndo: true });
+      await addComponent('bmp280');
       const board = viewAfter(zoomToBoard);
       refitView();
       expect(view()).toEqual(board);

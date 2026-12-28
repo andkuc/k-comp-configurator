@@ -22,7 +22,6 @@ import {
   type ShieldCommand,
   type ShieldGroupSelection
 } from '../../../core/shield';
-import { state } from '../../../core/state';
 
 export type ShieldRipupMode = 'segment' | 'path' | 'net' | 'pour';
 
@@ -44,8 +43,7 @@ export interface ShieldToolActionHost {
 }
 
 /**
- * Bi-directional Name / Value update: writes back to `state.circuit` when the Shield part
- * originates from a Discrete Circuit part, keeping Undo/Redo 100% symmetric across both docs.
+ * Name or value of a part. A part that comes from the circuit gets it there too, in the same step.
  */
 export function updatePartMetaBidirectionalAction(
   host: ShieldToolActionHost,
@@ -71,28 +69,17 @@ export function updatePartMetaBidirectionalAction(
     ...(safeRef !== undefined ? { refDes: safeRef } : {}),
     ...(safeVal !== undefined ? { valueLabel: safeVal } : {})
   };
-  const baseCmd = cmdUpdatePartProps(part.id, prevMeta, nextMeta);
   const circuitPartId = part.sourceCircuitPartId;
-
-  if (!circuitPartId) {
-    host.execute(baseCmd);
-    return true;
-  }
-
   host.execute({
-    label: baseCmd.label,
-    apply: (doc) => {
-      if (state.circuit) {
-        state.circuit = updateDiscretePartMeta(state.circuit, circuitPartId, nextMeta);
-      }
-      return baseCmd.apply(doc);
-    },
-    undo: (doc) => {
-      if (state.circuit) {
-        state.circuit = updateDiscretePartMeta(state.circuit, circuitPartId, prevMeta);
-      }
-      return baseCmd.undo(doc);
-    }
+    ...cmdUpdatePartProps(part.id, prevMeta, nextMeta),
+    ...(circuitPartId
+      ? {
+          circuit: {
+            apply: (circuit) => updateDiscretePartMeta(circuit, circuitPartId, nextMeta),
+            undo: (circuit) => updateDiscretePartMeta(circuit, circuitPartId, prevMeta)
+          }
+        }
+      : {})
   });
   return true;
 }

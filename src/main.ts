@@ -3,134 +3,46 @@
 // K-Comp Configurator — TypeScript + Vite Entrypoint & Application Bootstrap
 import './styles/style.css';
 import { CATALOG } from './catalog';
-import { detectInitialBoardId, detectInitialCarrier, setActiveBoard, setActiveCarrierEnabled } from './boards';
-import { state, getActiveOnboardDefs } from './core/state';
-import { fetchSvgAssetText } from './core/svg-asset';
-import { $, syncProjectNameUI, showToast, setMobileView, updateMobileNavIndicators, syncWorkbenchToggles } from './ui/dom-utils';
+import { detectInitialBoardId, detectInitialCarrier, getBoardById } from './boards';
+import { state } from './core/state';
+import { $, syncProjectNameUI, showToast, syncWorkbenchToggles } from './ui/dom-utils';
 import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
 } from './ui/chrome-prefs';
 import { bindCompactTopbar } from './ui/layout/compact-topbar';
 import { bindKeyboardLayout } from './ui/layout/keyboard';
-import { bindMobileViewPolicy, openDefaultPane } from './ui/layout/mobile-view';
+import { openDefaultPane } from './ui/layout/mobile-view';
 import { isMobileShell } from './ui/layout/viewport';
-import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
+import { settingsStore } from './store';
+import { startProject } from './store/project';
 import {
-  mountBoardSvg, syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard,
-  quickRotateComponent, updateResetPositionsVisibility,
-  bindViewportAndDragEvents, updateBoardSvgState,
-  renderDockedComponentsAndWires, exportMasterSvg, setHoveredNet, setHwHover, flashTarget, panToComponent
+  applyViewBox, zoomToBoard, quickRotateComponent, bindViewportAndDragEvents,
+  renderDockedComponentsAndWires, exportMasterSvg, setHoveredNet, setHwHover, flashTarget
 } from './ui/workbench';
+import { bindSidebarResizer, bindInspectorResizer, renderCategoryTabs } from './ui/inspector';
+import { bindCodeBlocksEvents } from './ui/code-blocks-panel';
+import { bindApiBrowserEvents } from './ui/api-browser';
 import {
-  bindSidebarResizer, bindInspectorResizer, renderOnboardBar, renderDipStrip,
-  renderCategoryTabs, renderCatalogList, renderSram, renderCurrent,
-  renderWarnings, renderActiveComponentsInspector,
-  showCustomTooltip, pinTooltip, moveTooltip, hideTooltip
-} from './ui/inspector';
-import { buildSketchString } from './core/codegen';
-import { renderSketchCode } from './ui/code-preview';
-import { renderCodeBlocksUI, bindCodeBlocksEvents, setSpotlightBlock } from './ui/code-blocks-panel';
-import { renderApiBrowserUI, bindApiBrowserEvents } from './ui/api-browser';
-import {
-  openComponentInfo, openSvgLibrary,
-  openAboutModal, openSettingsModal, closeSettingsModal, renderSettingsModalBody
+  openComponentInfo, openSvgLibrary, openAboutModal, openSettingsModal, closeSettingsModal, renderSettingsModalBody
 } from './ui/modals';
-import {
-  captureSnapshot, pushUndoState, performUndo,
-  tryLoadFromUrlHash, loadPreset, scheduleAutoSave, tryLoadFromAutoSave
-} from './core/persistence';
+import { loadBoardArt } from './ui/design-art';
+import { openDraft } from './ui/draft';
+import { openShareLink } from './ui/share-link';
+import { showBoardOfProject } from './ui/board-switcher';
 import { updateHistoryButtons } from './ui/history';
 import { announceStartupProject, bindShareLabels, populatePresets } from './ui/project-actions';
-import {
-  applyFeatureSettingsToDom, syncBoardHeaderUI, syncCarrierToggleUI, syncCompilerProviderFromSettings
-} from './ui/topbar-chrome';
-import { openBlockInfoLazy, openBlocksOverviewLazy, openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
-import { giveOwnSupply, notifyHardwareCircuitLocaleChange, syncHardwareCircuitUi, takeOffSupply } from './ui/circuit-bridge';
-import { switchBoard, type BoardSwitchOptions } from './ui/board-switcher';
+import { applyFeatureSettingsToDom, syncBoardHeaderUI, syncCompilerProviderFromSettings } from './ui/topbar-chrome';
+import { openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
+import { notifyHardwareCircuitLocaleChange } from './ui/circuit-bridge';
 import { bindUIEvents } from './ui/app-events';
 import { bindTitleTips } from './ui/input/title-tips';
 import { registerWebGlProbe } from './ui/webgl-probe';
 import { bindDeviceWakeLock } from './ui/wake-lock-binding';
 import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
-import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, renderWorkspaceSwitcher } from './workspaces';
+import { activateWorkspace, initWorkspaceShell, renderWorkspaceSwitcher } from './workspaces';
+import { followProject, recomputeAndRender, wireApp } from './app-wiring';
 
-function recomputeAndRender(): void {
-  projectStore.recompute();
-}
-
-const boardSwitchDeps = {
-  mountBoardSvg,
-  zoomToBoard,
-  resetViewFit,
-  recomputeAndRender
-};
-
-function handleSwitchBoard(boardId: string, opts?: BoardSwitchOptions): Promise<void> {
-  return switchBoard(boardId, boardSwitchDeps, opts);
-}
-
-function renderWorkspaceViews(derived: DerivedWorkspace): void {
-  const { dipStates, warnings, sram, usbCurrent, supplies } = derived;
-
-  syncCarrierVisuals();
-  syncCarrierToggleUI();
-  updateBoardSvgState(dipStates);
-  renderDockedComponentsAndWires();
-  renderOnboardBar(dipStates);
-  renderDipStrip(dipStates);
-  renderCatalogList();
-  renderSram(sram);
-  renderCurrent(usbCurrent, supplies);
-  renderWarnings(warnings);
-  renderActiveComponentsInspector(dipStates, supplies);
-  syncHardwareCircuitUi(derived);
-  renderCodeBlocksUI();
-  renderApiBrowserUI();
-  renderSketchCode(dipStates);
-  updateResetPositionsVisibility();
-  updateMobileNavIndicators(warnings);
-  renderActiveWorkspaceStage(derived);
-  scheduleAutoSave();
-}
-
-// Wire central ProjectStore & Typed Application Event/Command Bus once before bootstrapping
-projectStore.subscribe(renderWorkspaceViews);
-settingsStore.subscribe(() => {
-  syncCompilerProviderFromSettings();
-  applyFeatureSettingsToDom();
-  applyUiScaleToDom();
-  if (state.bootComplete) recomputeAndRender();
-});
-appBus.on('ui:toast', ({ msg, opts }) => showToast(msg, opts ?? null));
-appBus.on('ui:syncProjectName', () => syncProjectNameUI());
-appBus.on('ui:syncWorkbenchToggles', () => syncWorkbenchToggles());
-appBus.on('ui:setMobileView', ({ view }) => setMobileView(view));
-bindMobileViewPolicy();
-appBus.on('codeblock:spotlight', ({ blockId }) => setSpotlightBlock(blockId));
-appBus.on('supply:own', ({ instanceId }) => { void giveOwnSupply(instanceId); });
-appBus.on('supply:off', ({ instanceId }) => takeOffSupply(instanceId));
-appBus.on('history:push', () => pushUndoState());
-appBus.on('history:undo', () => { void performUndo(); });
-appBus.on('history:updateButtons', () => updateHistoryButtons());
-appBus.on('modal:openComponentInfo', ({ compId }) => openComponentInfo(compId));
-appBus.on('modal:openBlockInfo', ({ type }) => openBlockInfoLazy(type));
-appBus.on('modal:openBlocksOverview', () => openBlocksOverviewLazy());
-appBus.on('modal:openSettings', ({ section }) => openSettingsModal(section));
-appBus.on('tooltip:showCustom', ({ html, ev }) => showCustomTooltip(html, ev));
-appBus.on('tooltip:pin', ({ html, at }) => pinTooltip(html, at));
-appBus.on('tooltip:move', ({ ev }) => moveTooltip(ev));
-appBus.on('tooltip:hide', () => hideTooltip());
-appBus.on('hover:net', ({ netId }) => setHoveredNet(netId));
-appBus.on('hover:hw', ({ hwId }) => setHwHover(hwId));
-appBus.on('viewport:applyViewBox', () => applyViewBox());
-appBus.on('viewport:resetFit', () => resetViewFit());
-appBus.on('viewport:zoomToBoard', () => zoomToBoard());
-appBus.on('viewport:panToComponent', ({ instanceId }) => panToComponent(instanceId));
-appBus.on('target:flash', (opts) => flashTarget(opts));
-appBus.on('preset:load', ({ presetId }) => { void loadPreset(presetId); });
-appBus.handle('history:captureSnapshot', () => captureSnapshot());
-appBus.handle('codegen:getSketch', () => buildSketchString(projectStore.getDerived().dipStates));
-appBus.handle('board:switch', ({ boardId, opts }) => handleSwitchBoard(boardId, opts as BoardSwitchOptions));
+wireApp();
 
 function refreshLanguageUI(): void {
   applyI18nToDom();
@@ -189,28 +101,14 @@ async function init(): Promise<void> {
     });
     onLocaleChange(() => refreshLanguageUI());
 
-    const initialBoardId = detectInitialBoardId();
-    const boardProfile = setActiveBoard(initialBoardId);
-    state.boardId = boardProfile.id;
-    state.codeProfile = boardProfile.defaultCodeProfile;
-    state.carrierEnabled = detectInitialCarrier(boardProfile);
-    setActiveCarrierEnabled(state.carrierEnabled);
-    const boardSvgText = await fetchSvgAssetText(boardProfile.svgAsset);
+    const boardId = detectInitialBoardId();
+    startProject(boardId, detectInitialCarrier(getBoardById(boardId)!));
+    await loadBoardArt(boardId);
     state.catalog = CATALOG;
-    mountBoardSvg(boardSvgText);
-
-    state.onboard = {};
-    state.onboardVariants = {};
-    for (const ob of getActiveOnboardDefs()) {
-      state.onboard[ob.id] = false;
-    }
-    syncBoardHeaderUI();
-
-    populatePresets();
+    showBoardOfProject();
     renderCategoryTabs();
     bindUIEvents({
       recomputeAndRender,
-      switchBoard: (id) => handleSwitchBoard(id),
       openPrintStopSheet: () => void openLabSheetLazy(),
       openProjectCharterLazy,
       openSvgLibrary,
@@ -219,9 +117,7 @@ async function init(): Promise<void> {
       closeSettingsModal,
       exportMasterSvg,
       quickRotateComponent,
-      syncCarrierVisuals,
       renderDockedComponentsAndWires,
-      resetViewFit,
       applyViewBox,
       setHoveredNet,
       setHwHover,
@@ -237,14 +133,14 @@ async function init(): Promise<void> {
     loadLayoutPrefs();
     openDefaultPane();
     state.autoSaveEnabled = detectInitialAutoSaveEnabled();
-    const shareLink = await tryLoadFromUrlHash();
-    const loadedFromAuto = shareLink !== 'loaded' && await tryLoadFromAutoSave();
+    const shareLink = await openShareLink();
+    const loadedFromAuto = shareLink !== 'loaded' && await openDraft();
     if (shareLink !== 'loaded' && !loadedFromAuto) {
       if (isMobileShell()) zoomToBoard();
       else applyViewBox();
     }
     announceStartupProject(shareLink, loadedFromAuto);
-    state.bootComplete = true;
+    followProject();
     updateHistoryButtons();
     syncWorkbenchToggles();
     applyThemeToDom();
@@ -252,7 +148,7 @@ async function init(): Promise<void> {
     initWorkspaceShell();
     bindDeviceWakeLock();
     recomputeAndRender();
-  notifyHardwareCircuitLocaleChange();
+    notifyHardwareCircuitLocaleChange();
 
     if (settingsStore.getPendingCompilerUrl()) {
       showToast(t('compiler.urlPendingToast'), {

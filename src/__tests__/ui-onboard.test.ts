@@ -6,14 +6,14 @@ import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD } from '../boards';
 import { buildSketchRenderData } from '../core/codegen';
-import { addComponent } from '../core/hardware';
-import { state } from '../core/state';
+import { addComponent } from '../store/project';
 import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
 import { renderActiveComponentsInspector, renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals';
 import { mountBoardSvg, setHwHover } from '../ui/workbench';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
@@ -29,7 +29,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
 
     // 2. K-Comp V2 C++: host Serial.begin / Serial.println get board_usb_serial; the Serial.println of a module keeps its hwId!
     resetArchEnv('kcomp-v2');
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     const moduleInst = state.active.find((a) => a.compId === 'bmp280')!;
     const cppRender = buildSketchRenderData([]);
     const serialBegin = cppRender.model.lines.find((l) => l.text.includes('Serial.begin(115200)'));
@@ -143,8 +143,8 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     mountBoardSvg(k2Svg43);
     state.onboard.onboard_oled = true;
     state.onboard.onboard_led = true;
-    await addComponent('bmi160', { skipUndo: true });
-    await addComponent('sg90-180', { skipUndo: true });
+    await addComponent('bmi160');
+    await addComponent('sg90-180');
     state.wiringSubTab = 'modules';
     renderActiveComponentsInspector([]);
 

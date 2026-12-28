@@ -24,7 +24,6 @@ export interface NetlistEndpoint {
   compPinRole: string;
   /** `null` for a pin with a supply of its own: it hangs on a net of the circuit. */
   boardPinId: string | null;
-  carrierHoleLabel?: string;
 }
 
 export interface ElectricalNet {
@@ -35,7 +34,6 @@ export interface ElectricalNet {
   boardPinIds: string[];
   endpoints: NetlistEndpoint[];
   shieldEndpoints?: ShieldNetEndpoint[];
-  usesBreadboard: boolean;
   uartKind?: 'hw' | 'sw';
   uartChannel?: number;
   maxCurrentMa?: number;

@@ -31,7 +31,6 @@ import {
   validateProjectDocument
 } from '../core/document';
 import { createPlacedPart, getFootprintDef } from '../core/shield';
-import { state } from '../core/state';
 import {
   FOOTPRINT_SCHEMA_ID,
   PART_SCHEMA_ID,
@@ -41,6 +40,7 @@ import {
   type FootprintDef,
   type ProjectDocument
 } from '../types';
+import { state } from './helpers/project-state';
 
 const KCOMP_V2 = getBoardById('kcomp-v2')!;
 

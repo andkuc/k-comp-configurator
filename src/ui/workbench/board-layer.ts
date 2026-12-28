@@ -3,16 +3,13 @@
 // PCB SVG Mounting, Carrier Synchronization, Onboard Hit Targets & Live Pin Status Layer
 import { SVG_NS } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state, getActiveOnboardDefs } from '../../core/state';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
-import {
-  getCompDef, getPinOccupancy,
-  getPendingPins, toggleDipSwitch, toggleOnboardComponent, computeDipStates
-} from '../../core/hardware';
+import { getCompDef, getPinOccupancy, getPendingPins, computeDipStates } from '../../core/hardware';
 import { buildBreadboardBaseLayer } from './breadboard-svg';
 import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
 import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
-import { getActiveBoard, getBoardGeometry, getOnboardDipIds, isBoardCarrierActive } from '../../boards';
+import { getActiveBoard, getActiveOnboardDefs, getBoardGeometry, getOnboardDipIds, isBoardCarrierActive } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
 import { getOnboardFlashRect } from './shared';
 import { panToComponent, refreshTouchHitSizes } from './layout';
@@ -20,6 +17,7 @@ import { setTouchTarget } from '../input/touch-model';
 import { bindCanvasInfo } from './info-tip';
 import { bindBoardPinInfo } from './pin-info';
 import type { DipSwitchState, FlashTargetOptions } from '../../types';
+import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
 
 export function mountBoardSvg(svgText: string): void {
   const board = getActiveBoard();

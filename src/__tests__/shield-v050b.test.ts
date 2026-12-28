@@ -6,7 +6,7 @@ import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import { buildSketchString } from '../core/codegen';
-import { addComponent, computeDipStates, computeUsbCurrent } from '../core/hardware';
+import { computeDipStates, computeUsbCurrent } from '../core/hardware';
 import { buildSelfTestSpec } from '../core/selftest';
 import {
   CIRCUIT_PATTERNS,
@@ -22,10 +22,11 @@ import {
   instantiateCircuitPattern,
   snapToE24
 } from '../core/shield';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
+import { addComponent } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { state } from './helpers/project-state';
 
 function resetBoard(boardId: string) {
   initI18n();
@@ -89,17 +90,17 @@ describe('Circuit Patterns & Electronics Physics (v0.5.0-b)', () => {
     expect(led.newNets).toHaveLength(1);
     expect(led.newNets[0].scope).toBe('shield-internal');
 
-    doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
     expect(doc.patterns).toHaveLength(1);
     expect(doc.parts.filter((p) => p.patternInstanceId === led.instance.id)).toHaveLength(2);
 
     // 1-click Explode dissolves pattern into independent discrete parts while preserving parts & nets
-    doc = stack.execute(doc, cmdExplodePattern(led.instance));
+    doc = stack.execute({ doc }, cmdExplodePattern(led.instance)).doc;
     expect(doc.patterns).toHaveLength(0);
     expect(doc.parts.some((p) => p.id === led.parts[0].id && !p.patternInstanceId)).toBe(true);
 
     // Undo restores the intact Circuit Pattern
-    doc = stack.undo(doc)!;
+    doc = stack.undo({ doc })!.doc;
     expect(doc.patterns).toHaveLength(1);
   });
 });
@@ -107,7 +108,7 @@ describe('Circuit Patterns & Electronics Physics (v0.5.0-b)', () => {
 describe('A module from the breadboard on the Shield (v0.5.0-b)', () => {
   it('comes with its size, its I2C nets and the vent for the enclosure', async () => {
     const board = resetBoard('kcomp-v2');
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     const { doc } = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules: state.active, circuit: null });
     const bmp = doc.parts.find((p) => p.sourceModuleCompId === 'bmp280')!;
     expect(bmp.moduleBridgeMode).toBe('socket-on-shield');
@@ -125,11 +126,11 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
 
     // Place MOSFET power stage on D9 (shares DIP S1-6 with onboard buzzer!) + Button on D2 + LED on D8
     const mos = instantiateCircuitPattern({ doc, board, patternId: 'nmos-lowside', label: 'fanMotor', boardPinId: 'D9', originXUm: 25400, originYUm: 25400 });
-    doc = stack.execute(doc, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
     const btn = instantiateCircuitPattern({ doc, board, patternId: 'debounced-button', label: 'stopBtn', boardPinId: 'D2', originXUm: 45720, originYUm: 25400 });
-    doc = stack.execute(doc, cmdAddPatternBundle(btn.instance, btn.parts, btn.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(btn.instance, btn.parts, btn.newNets)).doc;
     const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'runLed', boardPinId: 'D8', originXUm: 25400, originYUm: 40640 });
-    doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
 
     state.shield = doc;
     const derived = projectStore.recompute();
@@ -184,7 +185,7 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
       originYUm: 30000,
       params: { maxInputV: 16, r2Ohm: 10000 }
     });
-    doc = stack.execute(doc, cmdAddPatternBundle(div.instance, div.parts, div.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(div.instance, div.parts, div.newNets)).doc;
     state.shield = doc;
 
     const derived = projectStore.recompute();
@@ -204,7 +205,7 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
       <section id="workspaceStage" class="hidden"></section>
     `;
     const { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } = await import('../core/circuit');
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     let cDoc = createEmptyCircuit('kcomp-v2');
     const r = addDiscretePart(cDoc, 'resistor', { params: { resistanceOhm: 330 } });
     const led = addDiscretePart(r.doc, 'led', { params: { color: 'green' } });

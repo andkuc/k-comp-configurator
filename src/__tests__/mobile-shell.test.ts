@@ -6,7 +6,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '../core/state';
 import { setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
@@ -21,6 +20,7 @@ import {
   type CssRule
 } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 const MOBILE_VIEWS = ['board', 'parts', 'wiring', 'code'] as const;
 
@@ -33,7 +33,6 @@ function stubDeps(): AppEventDeps {
   const noop = vi.fn();
   return {
     recomputeAndRender: noop,
-    switchBoard: vi.fn(async () => {}),
     openPrintStopSheet: noop,
     openProjectCharterLazy: vi.fn(async () => {}),
     openSvgLibrary: noop,
@@ -42,9 +41,7 @@ function stubDeps(): AppEventDeps {
     closeSettingsModal: noop,
     exportMasterSvg: noop,
     quickRotateComponent: noop,
-    syncCarrierVisuals: noop,
     renderDockedComponentsAndWires: noop,
-    resetViewFit: noop,
     applyViewBox: noop,
     setHoveredNet: noop,
     setHwHover: noop,

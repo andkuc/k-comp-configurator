@@ -5,7 +5,6 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
-import { state } from '../core/state';
 import { registerCapabilityProbe } from '../services';
 import { deriveWorkspace, settingsStore } from '../store';
 import type { WorkspaceModule } from '../workspaces/types';
@@ -13,6 +12,7 @@ import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { createShield3DViewer, type Camera3DPreset, type Shield3DViewerHandle } from '../workspaces/views/shield/viewer3d/index';
 import { getFitDistance, getShown3D } from '../workspaces/views/shield/viewer3d/shown-boards';
+import { state } from './helpers/project-state';
 
 const gl = vi.hoisted(() => ({
   scene: null as unknown,

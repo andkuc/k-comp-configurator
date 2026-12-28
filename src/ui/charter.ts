@@ -3,19 +3,20 @@
 // Interactive Fillable Student Project Charter (Proposal) & Optional Part 2 Evaluation Sheet
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../core/constants';
 import { escapeHtml } from '../core/html';
-import { state, getCleanProjectName, getActiveOnboardDefs } from '../core/state';
-import { $, syncProjectNameUI } from './dom-utils';
+import { state } from '../core/state';
+import { getCleanProjectName } from '../core/project-name';
+import { $ } from './dom-utils';
 import { openDialog } from './layout/dialog';
 import {
   getCompDef, getDisplayLabel, getPinOccupancy, withPartNames,
   computeDipStates, computeCriticalWarnings, computeUartAssignments
 } from '../core/hardware';
-import { CHARTER_WORK_PACKAGES, computeProposalHours, createEmptyProposal, normalizeProposal } from '../core/proposal';
-import { scheduleAutoSave } from '../core/persistence';
-import { getActiveBoard, isBoardCarrierActive } from '../boards';
+import { CHARTER_WORK_PACKAGES, computeProposalHours, normalizeProposal } from '../core/proposal';
+import { getActiveBoard, getActiveOnboardDefs, isBoardCarrierActive } from '../boards';
 import { computeLayoutBounds, updateBoardSvgState, renderDockedComponentsAndWires } from './workbench';
 import { t, tOnboard, tBlockedPin, getLocale } from '../i18n/index';
 import { appBus } from '../store/bus';
+import { clearProposal, editProposal, setProjectName } from '../store/project';
 
 function captureCleanDiagramSvg(): string {
   const svg = $('#masterSvg');
@@ -246,8 +247,7 @@ function buildPart2GradingHtml(prop: any, todayFallback: string): string {
 
 export function openProjectCharter() {
   state.printModalTab = 'charter';
-  state.proposal = normalizeProposal(state.proposal);
-  const prop = state.proposal;
+  const prop = normalizeProposal(state.proposal);
   const board = getActiveBoard();
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
   const dipStates = computeDipStates();
@@ -544,18 +544,16 @@ export function openProjectCharter() {
 
   const projNameInp = sheet.querySelector('#charterProjectNameInput');
   projNameInp?.addEventListener('input', (e: any) => {
-    state.projectName = e.target.value;
-    syncProjectNameUI();
+    setProjectName(e.target.value);
     const pr = sheet.querySelector('#charterProjectNamePrint');
     if (pr) pr.textContent = getCleanProjectName() || t('print.kpiUntitled');
-    scheduleAutoSave();
   });
 
   sheet.querySelectorAll('[data-ch-field]').forEach((el: any) => {
     el.addEventListener('input', (e: any) => {
       const field = el.dataset.chField;
       const val = e.target.value;
-      (state.proposal as any)[field] = val;
+      editProposal((p) => { (p as any)[field] = val; });
       const pr = sheet.querySelector(`[data-ch-print="${field}"]`);
       if (pr) pr.textContent = val.trim() ? val : '—';
       const p2 = sheet.querySelector(`[data-p2-sync="${field}"]`);
@@ -564,7 +562,6 @@ export function openProjectCharter() {
         updateWhoLabels();
         refreshHours();
       }
-      scheduleAutoSave();
     });
   });
 
@@ -575,7 +572,7 @@ export function openProjectCharter() {
       const field = el.dataset.wpField;
       const val = e.target.value;
       if (!state.proposal.workPackages[idx]) return;
-      (state.proposal.workPackages[idx] as any)[field] = val;
+      editProposal((p) => { (p.workPackages[idx] as any)[field] = val; });
       const pr = sheet.querySelector(`[data-wp-print="${idx}:${field}"]`);
       if (pr) {
         if (field === 'hours') pr.textContent = val ? `${val} h` : '___ h';
@@ -588,20 +585,16 @@ export function openProjectCharter() {
         }
       }
       if (field === 'hours' || field === 'who') refreshHours();
-      scheduleAutoSave();
     });
   });
 
   sheet.querySelector('#chkCharterPart2')?.addEventListener('change', (e: any) => {
-    state.proposal.includeGrading = !!e.target.checked;
+    editProposal((p) => { p.includeGrading = !!e.target.checked; });
     sheet.querySelector('#charterPart2Box')?.classList.toggle('hidden', !state.proposal.includeGrading);
-    scheduleAutoSave();
   });
 
   sheet.querySelector('#btnCharterReset')?.addEventListener('click', () => {
-    appBus.emit('history:push');
-    state.proposal = createEmptyProposal();
-    scheduleAutoSave();
+    clearProposal();
     openProjectCharter();
   });
 

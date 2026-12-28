@@ -8,7 +8,7 @@
 // it, arrow keys move it by grid steps, ✓ / Enter place it.
 import { getActiveBoard, getBoardGeometry } from '../../../boards';
 import { GRID_SNAP } from '../../../core/constants';
-import { appBus } from '../../../store/bus';
+import { appBus, type AppEventMap } from '../../../store/bus';
 import { getCardGridSnap, getPlacedCardBounds, getVisibleCanvasCentre, panToBounds } from '../layout';
 import { focusPlacementHint, type RestorePlacementFocus } from './focus';
 import {
@@ -399,7 +399,7 @@ export function refreshPlacement(): void {
 }
 
 /** Undo / redo keep a repeat session open (§7: they remove / restore the last part); everything else cancels. */
-function onDesignReplaced(reason: 'history' | undefined): void {
+function onDesignReplaced(reason: AppEventMap['design:replaced']['reason']): void {
   if (reason === 'history' && session && PLACEMENT_TARGETS[session.kind].repeat) {
     session.reselect = true;
     return;
@@ -414,7 +414,7 @@ export function bindPlacementSession(): () => void {
   bindPlacementHint(() => { cancelPlacement(); }, () => { placeGhost(null); }, () => rotatePlacement(90));
   const offs = [
     appBus.on('placement:request', (req) => { void requestPlacement(req); }),
-    appBus.on('design:replaced', (e) => onDesignReplaced(e?.reason)),
+    appBus.on('design:replaced', ({ reason }) => onDesignReplaced(reason)),
     appBus.on('workspace:changed', () => { cancelPlacement(); }),
     appBus.on('workspace:recompute', () => refreshPlacement())
   ];

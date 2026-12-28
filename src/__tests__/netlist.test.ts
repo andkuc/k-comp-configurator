@@ -1,18 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
-import {
-  addComponent,
-  computeCriticalWarnings,
-  computeUartAssignments,
-  reassignComponentPin
-} from '../core/hardware';
+import { computeCriticalWarnings, computeUartAssignments } from '../core/hardware';
 import { deriveElectricalNetlist } from '../core/netlist';
+import { syncHardwareAndCircuitToShield } from '../core/circuit/shield-sync';
+import { addComponent, reassignComponentPin } from '../store/project';
+import { state } from './helpers/project-state';
 
 function setupBoard(boardId: string) {
   initI18n();
@@ -41,9 +38,9 @@ describe('Pure Headless Electrical Netlist Engine (v0.2.9)', () => {
   beforeEach(() => setupBoard('esp32-s3-devkit'));
 
   it('derives normalized power, I2C, and HW-UART nets on ESP32-S3 without any DOM dependency', async () => {
-    await addComponent('bmi160', { skipUndo: true });
-    await addComponent('aht10', { skipUndo: true });
-    await addComponent('gy-neo6m', { skipUndo: true });
+    await addComponent('bmi160');
+    await addComponent('aht10');
+    await addComponent('gy-neo6m');
 
     const netlist = deriveElectricalNetlist({
       board: ESP32_S3_DEVKIT_BOARD,
@@ -73,7 +70,7 @@ describe('Pure Headless Electrical Netlist Engine (v0.2.9)', () => {
   it('tracks K-Comp V2 I2C devices including onboard OLED cleanly', async () => {
     setupBoard('kcomp-v2');
     state.onboard.onboard_oled = true;
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
 
     const netlist = deriveElectricalNetlist({
       board: KCOMP_V2_BOARD,
@@ -86,6 +83,22 @@ describe('Pure Headless Electrical Netlist Engine (v0.2.9)', () => {
     expect(netlist.logicVoltage).toBe(5);
     expect(netlist.stats.i2cDevices).toBe(2);
   });
+
+  it('counts the wires of a module once, also when its socket is on the Shield', async () => {
+    setupBoard('kcomp-v2');
+    await addComponent('bmp280');
+    await addComponent('joystick-2axis');
+    const hardware = { board: KCOMP_V2_BOARD, catalog: CATALOG, active: state.active, onboard: state.onboard };
+    const shield = syncHardwareAndCircuitToShield({ board: KCOMP_V2_BOARD, catalog: CATALOG, activeModules: state.active }).doc;
+    expect(shield.parts.filter((p) => p.sourceModuleInstanceId)).toHaveLength(2);
+
+    const before = deriveElectricalNetlist(hardware);
+    expect(deriveElectricalNetlist({ ...hardware, shield }).stats).toEqual(before.stats);
+
+    // A socket whose module is no longer in the Hardware view still brings its own wires
+    const alone = deriveElectricalNetlist({ ...hardware, active: state.active.slice(0, 1), shield });
+    expect(alone.stats.totalConnections).toBe(before.stats.totalConnections);
+  });
 });
 
 describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
@@ -93,7 +106,7 @@ describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
 
   it('provides a 1-click quick-fix to move an ADC2 analog sensor onto a Wi-Fi-safe ADC1 pin', async () => {
     state.onboard.onboard_wifi = true;
-    await addComponent('ad8232', { skipUndo: true });
+    await addComponent('ad8232');
     const ecg = state.active[0];
     ecg.pinMap.OUTPUT = 'GPIO15';
 
@@ -111,7 +124,7 @@ describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
   });
 
   it('provides a 1-click quick-fix to move a module off a strapping pin (GPIO0)', async () => {
-    await addComponent('gy-neo6m', { skipUndo: true });
+    await addComponent('gy-neo6m');
     const gps = state.active[0];
     gps.pinMap.TX = 'GPIO0';
 

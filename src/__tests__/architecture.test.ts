@@ -3,18 +3,9 @@
 // Architecture Hardening Suite: UI Session Store, Workspace Lifecycle, Pluggable Rules, Device Services & Multi-Node Persistence.
 // Static layer/DAG/SPDX/DOM/state-import rules live in scripts/check-boundaries.mjs (+ boundary-rules.mjs); UI regressions in ui-*.test.ts / settings-presets.test.ts (#53).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
-import { state } from '../core/state';
-import {
-  DEFAULT_CONSTRAINT_RULES,
-  addComponent,
-  computeCriticalWarnings,
-  evaluateConstraintRules,
-  reassignComponentPin,
-  type HardwareConstraintRule
-} from '../core/hardware';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD } from '../boards';
+import { DEFAULT_CONSTRAINT_RULES, computeCriticalWarnings, evaluateConstraintRules, type HardwareConstraintRule } from '../core/hardware';
 import { DEFAULT_NODE_ID, appBus, projectStore, uiSessionStore, type DerivedWorkspace } from '../store';
-import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import {
   SerialLogRingBuffer,
   SerialPlotRingBuffer,
@@ -24,6 +15,7 @@ import {
   parseCompilerDiagnostics,
   parseSerialPlotLine
 } from '../services';
+import { addComponent, openProject, reassignComponentPin, serializeProjectDocument } from '../store/project';
 import {
   activateWorkspace,
   getActiveWorkspace,
@@ -35,6 +27,7 @@ import {
   type WorkspaceModule
 } from '../workspaces';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 describe('Store Separation & Multi-Node Session Foundation (v0.3.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
@@ -76,7 +69,7 @@ describe('Store Separation & Multi-Node Session Foundation (v0.3.3)', () => {
     appBus.on('ui:toast', ({ msg }) => toasts.push(msg));
 
     // Attempting to add K-Comp-V2-only wireless slot module on ESP32-S3 emits a ui:toast event
-    await addComponent('hc05', { skipUndo: true });
+    await addComponent('hc05');
     expect(toasts.length).toBe(1);
     expect(toasts[0]).toContain('ESP32-S3');
   });
@@ -124,7 +117,7 @@ describe('Strict Workspace Module Lifecycle & Lazy Loading (v0.3.3)', () => {
     projectStore.setActiveNodeId('node_1');
 
     // Re-activating same workspace does not invoke loader twice and calls onProjectChange
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     await activateWorkspace('device');
     expect(loaderCalls).toBe(1);
 
@@ -269,7 +262,7 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
 
   it('round-trips secondary nodes and inter-node links through canonical ProjectDocument v1 persistence', async () => {
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     const hostNode = projectStore.addNode('kcomp-v2', 'node_aux');
     expect(hostNode.id).toBe('node_aux');
     projectStore.addLink({
@@ -287,29 +280,21 @@ describe('Multi-Node Graph Store & Headless Core Isolation (v0.3.4)', () => {
 
     // Reset and restore -> multi-node topology stays intact!
     projectStore.reset();
-    appBus.handle('board:switch', ({ boardId }) => {
-      const b = setActiveBoard(boardId);
-      state.boardId = b.id;
-      state.codeProfile = b.defaultCodeProfile;
-    });
-    await applyProjectDocument(exported, false);
+    await openProject(exported, { step: false });
     expect(projectStore.listNodes().map((n) => n.id)).toEqual(['node_0', 'node_aux']);
     expect(projectStore.getLinks()).toHaveLength(1);
     expect(projectStore.getLinks()[0].id).toBe('link_uart_1');
   });
 
-  it('emits decoupled UI sync events over appBus from headless persistence without touching DOM', async () => {
+  it('tells the views over the appBus that another project is there, without touching the DOM', async () => {
     const events: string[] = [];
-    appBus.on('history:updateButtons', () => events.push('history:updateButtons'));
-    appBus.on('ui:syncProjectName', () => events.push('ui:syncProjectName'));
-    appBus.on('ui:syncWorkbenchToggles', () => events.push('ui:syncWorkbenchToggles'));
+    for (const name of ['design:replaced', 'history:updateButtons', 'workspace:recompute', 'project:changed'] as const) {
+      appBus.on(name, () => events.push(name));
+    }
+    await openProject({ ...serializeProjectDocument(), name: 'From a file' });
 
-    const doc = serializeProjectDocument();
-    await applyProjectDocument(doc, true);
-
-    expect(events).toContain('history:updateButtons');
-    expect(events).toContain('ui:syncProjectName');
-    expect(events).toContain('ui:syncWorkbenchToggles');
+    expect(state.projectName).toBe('From a file');
+    expect(events).toEqual(['design:replaced', 'history:updateButtons', 'workspace:recompute', 'project:changed']);
   });
 });
 
@@ -317,27 +302,27 @@ describe('ATmega328P Hardware Timer Conflict Guard (v0.4.4)', () => {
   beforeEach(() => resetArchEnv('kcomp-v2'));
 
   it('flags critical Timer1 ISR collision between Servo and 433 MHz RH_ASK on K-Comp V2, but stays silent on ESP32-S3', async () => {
-    await addComponent('sg90-180', { skipUndo: true });
-    await addComponent('rf433-tx', { skipUndo: true });
+    await addComponent('sg90-180');
+    await addComponent('rf433-tx');
 
     const k2Warns = computeCriticalWarnings();
     expect(k2Warns.some((w) => w.critical && /Timer1/i.test(w.text))).toBe(true);
 
     // Same combination on ESP32-S3 has independent LEDC / hardware timers -> zero AVR Timer1 warning!
     resetArchEnv('esp32-s3-devkit');
-    await addComponent('sg90-180', { skipUndo: true });
-    await addComponent('rf433-tx', { skipUndo: true });
+    await addComponent('sg90-180');
+    await addComponent('rf433-tx');
     const espWarns = computeCriticalWarnings();
     expect(espWarns.some((w) => /Timer1|Timer2/i.test(w.text))).toBe(false);
   });
 
   it('auto-avoids busy Timer1/Timer2 PWM pins on placement and offers 1-click Quick-Fix when manually wired to a conflicting pin', async () => {
     // 1. Place SG90 Servo (claims Timer1) and enable Buzzer (claims Timer2)
-    await addComponent('sg90-180', { pinOverrides: { PWM: 'D6' }, skipUndo: true });
+    await addComponent('sg90-180', { pinOverrides: { PWM: 'D6' } });
     state.onboard.onboard_buzzer = true;
 
     // 2. Adding vib-motor automatically dodges Timer1 (D9/D10) AND Timer2 (D3/D11) -> picks D5!
-    await addComponent('vib-motor', { skipUndo: true });
+    await addComponent('vib-motor');
     const vib = state.active.find((a) => a.compId === 'vib-motor')!;
     expect(vib.pinMap.IN).toBe('D5');
     expect(computeCriticalWarnings().filter((w) => w.critical)).toHaveLength(0);
@@ -362,7 +347,7 @@ describe('ATmega328P Hardware Timer Conflict Guard (v0.4.4)', () => {
 
   it('emits a non-critical Timer2 advisory when IR-TX is combined with Onboard Buzzer on K-Comp V2', async () => {
     state.onboard.onboard_buzzer = true;
-    await addComponent('ir-tx', { skipUndo: true });
+    await addComponent('ir-tx');
 
     const warns = computeCriticalWarnings();
     const adv = warns.find((w) => !w.critical && w.advisory && /Timer2/i.test(w.text));

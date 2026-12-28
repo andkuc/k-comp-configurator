@@ -14,11 +14,11 @@ import {
 } from '../core/shield';
 import { NO_VIA, buildRouteGrid } from '../core/shield/routing/astar-grid';
 import { distPointToBoardEdgeUm, getCopperKeepOutRectsUm, keepOutAppliesToLayer, pointInBoardUm } from '../core/shield/routing/geom';
-import { state } from '../core/state';
 import type { BoardProfile, PointUm, ShieldDocument, ShieldGraphicItem, ShieldTraceSegment } from '../types';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { makeRandom } from './helpers/section-oracle';
 import { ESP32, KCOMP, stationDoc } from './helpers/section-scenes';
+import { state } from './helpers/project-state';
 
 const p = (xUm: number, yUm: number): PointUm => ({ xUm, yUm });
 const rect = (x0: number, y0: number, x1: number, y1: number): PointUm[] => [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)];
@@ -261,6 +261,5 @@ describe('#160 in the Shield workspace', () => {
 
     expect(store.runAStarAssist(airwire.id)).toBe(true);
     expect(edgeErrors(store.doc!, store.astarPreview!)).toEqual([]);
-    store.dispose();
   });
 });

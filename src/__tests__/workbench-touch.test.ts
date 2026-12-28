@@ -5,8 +5,9 @@
 // zoom in the mobile viewport class, re-sized at zoom end and on a viewport-class change.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardGeometry } from '../boards';
-import { addComponent } from '../core/hardware';
 import { state } from '../core/state';
+import { addComponent, getHistoryDepth } from '../store/project';
+import { resetHistory } from '../store/project/history';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import {
   HANDLE_HIT_R, MIN_HIT_PX, SEGMENT_HIT_W,
@@ -80,12 +81,12 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
 
   beforeEach(async () => {
     env.reset();
-    await addComponent('ds18b20', { skipUndo: true });
-    await addComponent('soil-moisture', { skipUndo: true });
+    await addComponent('ds18b20');
+    await addComponent('soil-moisture');
     resetViewFit();
     renderDockedComponentsAndWires();
     refreshTouchHitSizes();
-    state.undoStack = [];
+    resetHistory();
     expect(handles().length).toBeGreaterThan(1);
   });
 
@@ -134,7 +135,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       expect(state.dragWire).toBeNull();
       expect(state.touchPointers.size).toBe(0);
       expect(wireSnapshot()).toBe(before);
-      expect(state.undoStack).toEqual([]);
+      expect(getHistoryDepth().undo).toBe(0);
       // The re-render shows the original wire again, not the faded drag look.
       const wireEl = document.querySelector(`[data-wire-key="${wireKey}"]`)!;
       expect(wireEl).not.toBeNull();
@@ -155,7 +156,8 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       expect(state.dragComp).not.toBeNull();
       pointer('pointermove', window, 1, { x: a.x + 40, y: a.y + 25 });
       expect(state.dragComp!.moved).toBe(true);
-      expect(inst.customPos).not.toBeNull();
+      expect(card.getAttribute('transform')).toMatch(/^translate\((?!0, 0\))/);
+      expect(wireSnapshot()).toBe(before); // only the picture moves, the project changes with the drop
 
       pointer('pointerdown', svg, 2, { x: a.x + 120, y: a.y });
       expect(state.dragComp).toBeNull();
@@ -165,7 +167,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       pointer('pointerup', window, 2, { x: a.x + 120, y: a.y });
       pointer('pointerup', window, 1, { x: a.x + 40, y: a.y + 25 });
       expect(wireSnapshot()).toBe(before);
-      expect(state.undoStack).toEqual([]);
+      expect(getHistoryDepth().undo).toBe(0);
     });
 
     it('a second finger cancels a moved wire-segment drag without an undo step', () => {
@@ -192,7 +194,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       pointer('pointerup', window, 2, { x: a.x + 150, y: a.y });
       pointer('pointerup', window, 1, { x: a.x + 20, y: a.y + 20 });
       expect(wireSnapshot()).toBe(before);
-      expect(state.undoStack).toEqual([]);
+      expect(getHistoryDepth().undo).toBe(0);
     });
 
     it('re-sizes the hit areas when the pinch ends (zoom end)', () => {
@@ -243,7 +245,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       pointer('pointerdown', seg, 1, a, 'mouse');
       pointer('pointermove', window, 1, { x: a.x + 30, y: a.y + 30 }, 'mouse');
       pointer('pointerup', window, 1, { x: a.x + 30, y: a.y + 30 }, 'mouse');
-      expect(state.undoStack).toHaveLength(1);
+      expect(getHistoryDepth().undo).toBe(1);
       expect(Object.keys(inst.wireWaypoints || {})).not.toHaveLength(0);
     });
   });

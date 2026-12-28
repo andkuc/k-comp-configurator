@@ -7,13 +7,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveBoard } from '../boards';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import {
   GESTURE_DEFAULTS, createGestureMachine, pointerKind, resolveGestureThresholds,
   type ClientPoint, type LongPress
 } from '../ui/input/gestures';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
+import { state } from './helpers/project-state';
 
 /** A synthetic pointer event (MouseEvent + pointerId / pointerType). */
 function ptr(type: string, pointerId: number, x: number, y: number, pointerType = 'touch'): PointerEvent {

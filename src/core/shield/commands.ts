@@ -3,6 +3,7 @@
 // Transactional Command Pattern & Undo/Redo Stack for Shield PCB Editor (100% DOM-Free)
 import type {
   BoardProfile,
+  CircuitDocument,
   CircuitPatternInstance,
   IntUm,
   MountingSide,
@@ -14,10 +15,30 @@ import type {
 import { withoutCustomOutlineGraphics } from './edge-cuts';
 import { applyPresetToShield } from './model';
 
+/** What the steps of the Shield work on. */
+export interface ShieldDesign {
+  readonly doc: ShieldDocument;
+  readonly circuit?: CircuitDocument | null;
+}
+
+/** The half of a step that belongs to the circuit, e.g. the value of a part. */
+export interface CircuitHalf {
+  apply(circuit: CircuitDocument): CircuitDocument;
+  undo(circuit: CircuitDocument): CircuitDocument;
+}
+
+/** One step. It writes only what it changes, so whatever else changed in the project since then stays. */
 export interface ShieldCommand {
   readonly label: string;
-  apply(doc: ShieldDocument): ShieldDocument;
-  undo(doc: ShieldDocument): ShieldDocument;
+  /** Runs first: `apply` and `undo` get the circuit as it is afterwards. */
+  readonly circuit?: CircuitHalf;
+  apply(doc: ShieldDocument, circuit?: CircuitDocument | null): ShieldDocument;
+  undo(doc: ShieldDocument, circuit?: CircuitDocument | null): ShieldDocument;
+}
+
+function runCommand({ doc, circuit }: ShieldDesign, cmd: ShieldCommand, way: 'apply' | 'undo'): ShieldDesign {
+  const nextCircuit = circuit && cmd.circuit ? cmd.circuit[way](circuit) : circuit;
+  return { doc: cmd[way](doc, nextCircuit), circuit: nextCircuit };
 }
 
 export class ShieldCommandStack {
@@ -29,26 +50,26 @@ export class ShieldCommandStack {
     this.maxDepth = Math.max(10, maxDepth);
   }
 
-  execute(doc: ShieldDocument, cmd: ShieldCommand): ShieldDocument {
-    const next = cmd.apply(doc);
+  execute(design: ShieldDesign, cmd: ShieldCommand): ShieldDesign {
+    const next = runCommand(design, cmd, 'apply');
     this.undoList.push(cmd);
     if (this.undoList.length > this.maxDepth) this.undoList.shift();
     this.redoList = [];
     return next;
   }
 
-  undo(doc: ShieldDocument): ShieldDocument | null {
+  undo(design: ShieldDesign): ShieldDesign | null {
     const cmd = this.undoList.pop();
     if (!cmd) return null;
     this.redoList.push(cmd);
-    return cmd.undo(doc);
+    return runCommand(design, cmd, 'undo');
   }
 
-  redo(doc: ShieldDocument): ShieldDocument | null {
+  redo(design: ShieldDesign): ShieldDesign | null {
     const cmd = this.redoList.pop();
     if (!cmd) return null;
     this.undoList.push(cmd);
-    return cmd.apply(doc);
+    return runCommand(design, cmd, 'apply');
   }
 
   canUndo(): boolean {

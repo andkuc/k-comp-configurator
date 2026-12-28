@@ -15,6 +15,7 @@ import {
 import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
+import { setCircuit } from '../../store/project';
 import { uiSessionStore } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from '../circuit-slots';
@@ -29,7 +30,7 @@ import { clientToSvg } from '../workbench/shared';
 import { renderCircuitWorkbenchLayer } from './canvas-layer';
 import { openHolderCard } from './holder-editor';
 import { bindCircuitInspectorEvents, renderCircuitInspectorHtml, revealCircuitInspector } from './inspector-panel';
-import { createModuleWires, followCircuit } from './module-wires';
+import { createModuleWires } from './module-wires';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
@@ -62,23 +63,9 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     pressedSwitches: new Set()
   };
 
-  function ensureCircuit(board: BoardProfile): CircuitDocument {
-    if (state.circuit && state.circuit.boardId === board.id) {
-      return state.circuit;
-    }
-    const created = createEmptyCircuit(board.id);
-    state.circuit = created;
-    return created;
-  }
-
-  function commitCircuit(next: CircuitDocument, alsoInStep?: () => void): void {
-    appBus.emit('history:push');
-    const prev = state.circuit;
-    state.circuit = next;
-    alsoInStep?.();
-    followCircuit(state.active, prev, next);
-    appBus.emit('workspace:recompute');
-  }
+  /** The circuit to build on. The project gets one with the first part. */
+  const circuitOf = (board: BoardProfile): CircuitDocument =>
+    (state.circuit?.boardId === board.id ? state.circuit : createEmptyCircuit(board.id));
 
   // Click-to-place (#71): the placement session reaches the circuit document only through this host.
   const selectPart = (partId: string): void => { selectedPartId = partId; selectedWire = null; pendingWire = null; };
@@ -93,8 +80,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   registerDiscretePlacementHost(createDiscretePlacementHost({
     getDoc: () => (lastDerived && state.circuit?.boardId === lastDerived.board.id ? state.circuit : null),
     getBoard: () => lastDerived?.board ?? null,
-    ensureDoc: () => (lastDerived ? ensureCircuit(lastDerived.board) : null),
-    commit: (next, partId) => { selectPart(partId); commitCircuit(next); },
+    commit: (next, partId) => { selectPart(partId); setCircuit(next); },
     select: (partId) => { selectPart(partId); if (lastDerived) renderAll(lastDerived); },
     isLightTheme
   }));
@@ -119,12 +105,12 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
             wire.pinBId
           );
     appBus.emit('ui:toast', { msg: t('circuit.wireDeleted', { net: wire.netLabel }) });
-    commitCircuit(next);
+    setCircuit(next);
   }
 
   function connectPinToBoard(partId: string, pinId: string, bpId: string): void {
     if (!lastDerived) return;
-    const doc = ensureCircuit(lastDerived.board);
+    const doc = circuitOf(lastDerived.board);
     const next = assignPartPinNet(doc, lastDerived.board, partId, pinId, {
       kind: 'board-pin',
       boardPinId: bpId
@@ -135,12 +121,12 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     });
     pendingWire = null;
     clearCircuitDragOverlay();
-    commitCircuit(next);
+    setCircuit(next);
   }
 
   function connectTwoPartPins(partAId: string, pinAId: string, partBId: string, pinBId: string): void {
     if (!lastDerived) return;
-    const doc = ensureCircuit(lastDerived.board);
+    const doc = circuitOf(lastDerived.board);
     const res = connectPartPins(doc, partAId, pinAId, partBId, pinBId);
     const pA = doc.parts.find((p) => p.id === partAId);
     const pB = doc.parts.find((p) => p.id === partBId);
@@ -155,14 +141,14 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
         net: netLbl
       })
     });
-    commitCircuit(res.doc);
+    setCircuit(res.doc);
   }
 
   const moduleWires = createModuleWires({
     getActive: () => state.active,
     getCircuit: () => (scope !== 'off' && state.circuit?.boardId === lastDerived?.board.id ? state.circuit : null),
     getBoard: () => lastDerived?.board ?? null,
-    commit: commitCircuit,
+    commit: setCircuit,
     redraw: () => drawWires()
   });
 
@@ -175,7 +161,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
 
   function measureHolder(partId: string): void {
     const part = state.circuit?.parts.find((p) => p.id === partId);
-    if (part) openHolderCard(part, (patch) => { if (state.circuit) commitCircuit(updateDiscretePartParams(state.circuit, partId, patch)); });
+    if (part) openHolderCard(part, (patch) => { if (state.circuit) setCircuit(updateDiscretePartParams(state.circuit, partId, patch)); });
   }
 
   /** Banner, drop rings, and the tap on a board pin that ends the wire (#95). */
@@ -272,14 +258,13 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
         deleteWire(selectedWire);
       } else if (ev.key.toLowerCase() === 'r' && !ev.ctrlKey && !ev.metaKey && selectedPartId && !state.focusedId) {
         ev.preventDefault();
-        commitCircuit(rotateCircuitPart(state.circuit, selectedPartId, 90));
+        setCircuit(rotateCircuitPart(state.circuit, selectedPartId, 90));
       }
     });
   }
 
   function handlePinClick(partId: string, pinId: string, touch = false): void {
     if (!lastDerived) return;
-    ensureCircuit(lastDerived.board);
     selectedWire = null;
     if (!pendingWire) {
       pendingWire = { partId, pinId, touch };
@@ -358,7 +343,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       selectedWire = null;
       const next = removeCircuitPart(doc, partId, false);
       selectedPartId = next.parts[0]?.id || null;
-      commitCircuit(next);
+      setCircuit(next);
     };
     const pendingKey = pendingWire ? `${pendingWire.partId}::${pendingWire.pinId}` : null;
     drawWires = renderCircuitWorkbenchLayer(doc, {
@@ -374,7 +359,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
         if (!doc) return;
         selectedPartId = partId;
         selectedWire = null;
-        commitCircuit(rotateCircuitPart(doc, partId, 90));
+        setCircuit(rotateCircuitPart(doc, partId, 90));
       },
       onClickPartPin: handlePinClick,
       onConnectBoardPin: connectPinToBoard,
@@ -391,7 +376,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
           })
         };
         selectedPartId = partId;
-        commitCircuit(next);
+        setCircuit(next);
       },
       onSelectWire: (wire) => {
         selectedWire = wire;
@@ -409,7 +394,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
         if (waypoints === null) {
           appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
         }
-        commitCircuit(setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
+        setCircuit(setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
       },
       onCommitModuleWaypoints: moduleWires.setWaypoints
     });
@@ -429,19 +414,19 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
           },
           onUpdatePartParams: (partId, patch) => {
             if (!doc) return;
-            commitCircuit(updateDiscretePartParams(doc, partId, patch));
+            setCircuit(updateDiscretePartParams(doc, partId, patch));
           },
           onAssignPinNet: (partId, pinId, target) => {
             if (!doc) return;
             selectedWire = null;
-            commitCircuit(assignPartPinNet(doc, board, partId, pinId, target));
+            setCircuit(assignPartPinNet(doc, board, partId, pinId, target));
           },
           onStartWireFromPin: (partId, pinId, ev) => {
             handlePinClick(partId, pinId, placementInputFor(ev) === 'touch');
             appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
           },
           onRemovePart: removePart,
-          ...createSupplyActions(doc, board, derived.usbCurrent.total, commitCircuit),
+          ...createSupplyActions(doc, board, derived.usbCurrent.total, setCircuit),
           onOpenHolderCard: measureHolder,
           onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
         });

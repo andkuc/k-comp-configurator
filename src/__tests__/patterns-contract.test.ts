@@ -3,7 +3,7 @@
 // Structure Patterns Contract Suite (Stages 1 & 2): All 24 Patterns, Board-Aware Defaults, Hard Cut, Zero-Collision Combinatorics & Declarative UI
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG, getDriverPackForProfile } from '../catalog';
 import { initI18n } from '../i18n';
 import en from '../i18n/en';
@@ -37,11 +37,11 @@ import { PY_PATTERN_EMITTERS, emitPythonPatterns } from '../core/codegen/pattern
 import { buildSketchModel } from '../core/codegen';
 import { computeDipStates } from '../core/hardware';
 import { validateProjectDocument } from '../core/document';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { projectStore } from '../store';
 import { buildPatternConfigEditorHtml } from '../ui/code-blocks-panel';
 import { PATTERN_DIAGRAMS, renderPatternDiagramSvg } from '../ui/patterns/diagrams';
 import { openBlockInfo, openBlocksOverview } from '../ui/block-guide';
+import { state } from './helpers/project-state';
 
 function makeEvalCtx(opts: {
   board?: BoardProfile;

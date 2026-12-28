@@ -35,7 +35,7 @@ const FORBIDDEN_LAYER_DEPS = {
   boards: new Set(['catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
   catalog: new Set(['boards', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
   services: new Set(['core', 'store', 'i18n', 'workspaces', 'ui', 'extensions']),
-  core: new Set(['workspaces', 'ui', 'extensions']),
+  core: new Set(['store', 'workspaces', 'ui', 'extensions']),
   store: new Set(['workspaces', 'ui', 'extensions']),
   ui: new Set(['extensions']),
   workspaces: new Set(['extensions'])
@@ -225,7 +225,7 @@ for (const file of files) {
   }
 }
 
-// 7. Rule-based ratchets: [STATE-RATCHET], [LAYER] core ↛ store, [HEADLESS+] (baselines in scripts/boundary-rules.mjs)
+// 7. Rules with baselines in scripts/boundary-rules.mjs: [STATE-RATCHET], [PROJECT-WRITE], [HEADLESS+]
 const ratchets = evaluateRatchets(ratchetRecords);
 errors.push(...ratchets.errors);
 tightenHints.push(...ratchets.hints);

@@ -3,7 +3,6 @@
 // Multi-Node Project Graph Store (Manages ProjectNode Map & InterNodeLink Topology)
 import type { InterNodeLink, ProjectDocument, ProjectNode } from '../types';
 import { DEFAULT_BOARD_ID, getBoardById } from '../boards';
-import { DEFAULT_NODE_ID } from './ui-session';
 
 function cloneNode(node: ProjectNode): ProjectNode {
   return {
@@ -120,7 +119,7 @@ export const nodeGraphStore = {
   },
 
   /** Hydrates the multi-node graph from a validated canonical ProjectDocument v1. */
-  syncFromDocument(doc: ProjectDocument): void {
+  syncFromDocument(doc: Pick<ProjectDocument, 'nodes' | 'links'>): void {
     nodeOrder.length = 0;
     nodeMap.clear();
     for (const node of doc.nodes) {
@@ -130,21 +129,12 @@ export const nodeGraphStore = {
   },
 
   /**
-   * Produces the full `nodes[]` array for serialization by merging the live active node
-   * snapshot with all secondary nodes stored in the graph.
-   * If the active node was not yet registered explicitly (e.g. a secondary node was added
-   * before the first save), it is inserted at index 0 so the active primary node stays `nodes[0]`.
+   * All nodes for a document, `active` in the place of its stored copy. A node that is not in the graph yet (a second one was
+   * added before the first save) comes first, so that the primary node stays `nodes[0]`.
    */
-  mergeActiveNodeIntoList(activeNodeSnapshot: ProjectNode): ProjectNode[] {
-    const activeId = activeNodeSnapshot.id || DEFAULT_NODE_ID;
-    const normalized: ProjectNode = { ...cloneNode(activeNodeSnapshot), id: activeId };
-    if (!nodeMap.has(activeId)) {
-      nodeOrder.unshift(activeId);
-      nodeMap.set(activeId, cloneNode(normalized));
-    } else {
-      nodeMap.set(activeId, cloneNode(normalized));
-    }
-    return this.listNodes();
+  listNodesWith(active: ProjectNode): ProjectNode[] {
+    const others = this.listNodes();
+    return nodeMap.has(active.id) ? others.map((n) => (n.id === active.id ? active : n)) : [active, ...others];
   },
 
   reset(): void {

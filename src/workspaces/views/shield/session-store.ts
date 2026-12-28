@@ -45,13 +45,13 @@ import {
   type KneeMode,
   type ShieldCoachQuickFix,
   type ShieldCommand,
+  type ShieldDesign,
   type ShieldGroupSelection
 } from '../../../core/shield';
 import { CATALOG } from '../../../catalog';
 import { sanitizeShieldDocument } from '../../../core/shield-summary';
 import { state } from '../../../core/state';
-import { scheduleAutoSave } from '../../../core/persistence';
-import { appBus } from '../../../store/bus';
+import { setShield } from '../../../store/project';
 import { createSectionState } from './section/state';
 import * as act from './session-actions';
 import * as gfx from './session-graphics';
@@ -78,7 +78,6 @@ export type {
 export { ShieldSessionViewState };
 
 export class ShieldSessionStore extends ShieldSessionViewState {
-  private syncTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Another design came in, so the next hydration starts over: its Shield may look the same, but the steps are not its own
    * (#132). An undo before that takes this back, and the steps stay if the content is the same (#130).
@@ -121,7 +120,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
     const isFresh = boardChanged || !this.doc || !existing || this.designReplaced;
     this.designReplaced = false;
     this.doc = synced.doc;
-    state.shield = synced.doc;
+    setShield(synced.doc);
     if (isFresh) {
       this.commands.clear();
       this.clearSelection();
@@ -237,9 +236,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
 
   execute(cmd: ShieldCommand): void {
     if (!this.doc) return;
-    this.doc = this.commands.execute(this.doc, cmd);
-    this.rebuildDerived();
-    this.commitToGlobalState(true);
+    this.take(this.commands.execute({ doc: this.doc, circuit: state.circuit }, cmd));
   }
 
   placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm, rotationDeg = 0): PlacedShieldPart | null {
@@ -338,27 +335,31 @@ export class ShieldSessionStore extends ShieldSessionViewState {
 
   undo(): boolean {
     if (!this.doc) return false;
-    const prev = this.commands.undo(this.doc);
+    const prev = this.commands.undo({ doc: this.doc, circuit: state.circuit });
     if (!prev) return false;
-    this.doc = prev;
+    this.doc = prev.doc;
     if (this.selectedPartId && !this.doc.parts.some((p) => p.id === this.selectedPartId)) this.selectedPartId = null;
     if (this.selectedTraceId && !this.doc.traces.some((t) => t.id === this.selectedTraceId)) this.selectedTraceId = null;
     if (this.selectedViaId && !this.doc.vias.some((v) => v.id === this.selectedViaId)) this.selectedViaId = null;
     if (this.selectedGraphicId && !this.doc.graphics.some((g) => g.id === this.selectedGraphicId)) this.selectedGraphicId = null;
     if (!this.getSelectedZone()) this.selectedZoneId = null;
-    this.rebuildDerived();
-    this.commitToGlobalState(true);
+    this.take(prev);
     return true;
   }
 
   redo(): boolean {
     if (!this.doc) return false;
-    const next = this.commands.redo(this.doc);
+    const next = this.commands.redo({ doc: this.doc, circuit: state.circuit });
     if (!next) return false;
-    this.doc = next;
-    this.rebuildDerived();
-    this.commitToGlobalState(true);
+    this.take(next);
     return true;
+  }
+
+  /** The result of a step, here and in the project. */
+  private take({ doc, circuit }: ShieldDesign): void {
+    this.doc = doc;
+    this.rebuildDerived();
+    setShield(doc, circuit);
   }
 
   private rebuildDerived(): void {
@@ -377,23 +378,5 @@ export class ShieldSessionStore extends ShieldSessionViewState {
     this.assembly = buildMechanicalAssemblyIR(this.board, this.doc, state.onboard);
     this.pours = computeShieldCopperPours(this.doc, this.board);
     this.preflight = runShieldPreflightCheck(this.doc, this.board, { assembly: this.assembly, pours: this.pours });
-  }
-
-  private commitToGlobalState(recomputeBus: boolean): void {
-    state.shield = this.doc;
-    if (!recomputeBus) return;
-    if (this.syncTimer !== null) clearTimeout(this.syncTimer);
-    this.syncTimer = setTimeout(() => {
-      this.syncTimer = null;
-      scheduleAutoSave();
-      appBus.emit('workspace:recompute');
-    }, 180);
-  }
-
-  dispose(): void {
-    if (this.syncTimer !== null) {
-      clearTimeout(this.syncTimer);
-      this.syncTimer = null;
-    }
   }
 }

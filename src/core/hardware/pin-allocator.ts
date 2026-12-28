@@ -5,19 +5,23 @@ import { state } from '../state';
 import { tOnboard } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type {
-  ActiveComponentInstance,
   BoardPowerPinPriority,
   ComponentDef,
   ComponentPinSpec,
+  EditableInstance,
   OnboardPinUsageEntry,
   PendingPinEntry,
   PinClaim,
+  ProjectState,
   SuitableBoardPin
 } from '../../types';
 import { getCompDef, getDisplayLabel, isPinOpen, isRequiredPin, isWifiRadioActive, moduleSupports3v3, moduleSupportsDualPower } from './catalog-queries';
 import { circuitClaimId, createCircuitPinLookup, createPinOccupancy, isFreePin, type PinOccupancy } from './circuit-pins';
 import { findMonitorDivider, isSourcePart } from '../power';
 import { summarizeShieldDocument } from '../shield-summary';
+
+/** What the functions here change. They look up free pins in the live project, so this has to be the one of `changeProject()`. */
+type EditableModules = Pick<ProjectState, 'active'>;
 
 type PowerRoleKey = keyof BoardPowerPinPriority;
 
@@ -235,6 +239,7 @@ export function pickBestSharedPin(
 }
 
 export function relocateBorrowedHeaderPins(
+  design: EditableModules,
   headerKey: string | null | undefined,
   claimingInstId: string | null = null
 ): void {
@@ -243,7 +248,7 @@ export function relocateBorrowedHeaderPins(
   if (!hdr || !hdr.supportsBreadboardHub) return;
   const gndPin = hdr.GND;
   const vccPin = hdr.VCC;
-  for (const inst of state.active) {
+  for (const inst of design.active) {
     if (inst.instanceId === claimingInstId || inst.i2cHeader === headerKey) continue;
     const def = getCompDef(inst.compId);
     if (!def) continue;
@@ -258,12 +263,12 @@ export function relocateBorrowedHeaderPins(
   }
 }
 
-export function rebalanceOverflowPowerPins(): void {
+export function rebalanceOverflowPowerPins(design: EditableModules): void {
   if (state.powerRailMode === 'rail') return;
   for (let pass = 0; pass < 24; pass++) {
     const counts = getPinUsageCounts();
     let moved = false;
-    for (const inst of state.active) {
+    for (const inst of design.active) {
       const def = getCompDef(inst.compId);
       if (!def) continue;
       for (const p of def.pins) {
@@ -434,12 +439,13 @@ export function pickDefaultI2CHeader(): string | null {
 }
 
 export function applyI2CHeaderMapping(
-  inst: ActiveComponentInstance,
+  design: EditableModules,
+  inst: EditableInstance,
   def: ComponentDef,
   headerKey: string
 ): void {
   const board = getActiveBoard();
-  relocateBorrowedHeaderPins(headerKey, inst.instanceId);
+  relocateBorrowedHeaderPins(design, headerKey, inst.instanceId);
   inst.i2cHeader = headerKey;
   const hdr = board.i2cHeaders?.[headerKey];
   if (!hdr) return;
@@ -479,9 +485,9 @@ export function getPendingPins(): PendingPinEntry[] {
   return pending;
 }
 
-export function autoConnectPendingPins(): string[] {
+export function autoConnectPendingPins(design: EditableModules): string[] {
   const connected: string[] = [];
-  for (const inst of state.active) {
+  for (const inst of design.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
     for (const p of def.pins) {

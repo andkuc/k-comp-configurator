@@ -2,18 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Click-to-Place Target Registry (#70–#72): what a placement session places. One declarative adapter per kind
 // (`module` here, `discrete` in target-discrete.ts), so the session itself has no per-kind branches.
-import {
-  addComponent,
-  getAddBlockedReason,
-  getCompDef,
-  getDisplayLabel,
-  placePlannedComponent,
-  planModulePlacement,
-  prepareModulePlacement
-} from '../../../core/hardware';
+import { getAddBlockedReason, getCompDef, getDisplayLabel } from '../../../core/hardware';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import { addComponent, placePlannedComponent, planModulePlacement, prepareModulePlacement } from '../../../store/project';
 import { boardToMaster } from '../../../core/routing';
 import type { ActiveComponentInstance, ComponentDef } from '../../../types';
 import { renderGhostCard } from '../component-cards';

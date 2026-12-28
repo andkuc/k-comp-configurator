@@ -8,7 +8,6 @@ import { setActiveBoard, getBoardById } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
 import { parseHolderFootprintId } from '../core/shield';
-import { state } from '../core/state';
 import { setLocale, setLocaleAsync, t } from '../i18n/index';
 import { appBus, deriveWorkspace, settingsStore, type NamedSkillPreset } from '../store';
 import type { CircuitPartInstance } from '../types';
@@ -20,6 +19,7 @@ import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { bindCoachFixes, renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { bindHolderButton, renderHolderButtonHtml } from '../workspaces/views/shield/holder-inspector';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { state } from './helpers/project-state';
 
 type Params = CircuitPartInstance['params'];
 const el = <T extends HTMLElement = HTMLElement>(sel: string): T => document.querySelector<T>(sel)!;

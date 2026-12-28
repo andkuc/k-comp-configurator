@@ -24,9 +24,9 @@ export function buildKcompSample(): { board: BoardProfile; doc: ShieldDocument }
   let doc = createShieldFromBoard(board);
   const stack = new ShieldCommandStack();
   const mos = instantiateCircuitPattern({ doc, board, patternId: 'nmos-lowside', label: 'fanCtrl', boardPinId: 'D10', originXUm: 25400, originYUm: 25400 });
-  doc = stack.execute(doc, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets));
+  doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
   const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'runLed', boardPinId: 'D8', originXUm: 45720, originYUm: 25400 });
-  doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+  doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
   return { board, doc };
 }
 

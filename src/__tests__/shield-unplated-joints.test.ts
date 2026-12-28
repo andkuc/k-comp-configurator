@@ -22,11 +22,11 @@ import {
   type AStarRouteResult,
   type ShieldDiagnosticIssue
 } from '../core/shield';
-import { state } from '../core/state';
 import type { CopperLayerId, PlacedShieldPart, ShieldDocument, ShieldTraceSegment } from '../types';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { withPlainBmp280 } from './helpers/plain-module';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 
@@ -194,7 +194,6 @@ describe('#156 the coach', () => {
     store.undo();
     expect(store.doc!.vias).toEqual([]);
     expect(store.doc!.traces).toHaveLength(1);
-    store.dispose();
   });
 
   it('moves a trace to the other side where that is enough, no via needed', () => {
@@ -210,7 +209,6 @@ describe('#156 the coach', () => {
     expect(store.preflight!.connectivity.coveredJoints).toEqual([]);
     store.undo();
     expect(store.doc!.traces.map((t) => t.layer)).toEqual(['F.Cu']);
-    store.dispose();
 
     // Not where other copper lies in the way: then the way leads around it
     const blocked = { ...base, traces: [...base.traces, ...trace(base, 'NET_D7', 'B.Cu', [44_000, 40_640], [48_000, 40_640])] };
@@ -241,7 +239,6 @@ describe('#156 the coach', () => {
     const shown = (el: HTMLElement) => [el.querySelectorAll('.shield-coach-card').length, el.querySelector('.shield-muted')?.textContent];
     expect(shown(panelWith(12))).toEqual([12, undefined]);
     expect(shown(panelWith(17))).toEqual([12, 'shield.coachMore 5']);
-    store.dispose();
   });
 
   it('lists the vias that need a wire and the leads that are soldered on both sides', () => {

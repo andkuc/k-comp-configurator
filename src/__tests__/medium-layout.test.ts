@@ -4,9 +4,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addComponent } from '../core/hardware';
 import { state } from '../core/state';
 import { appBus } from '../store/bus';
+import { addComponent } from '../store/project';
 import { uiSessionStore } from '../store/ui-session';
 import { setMobileView } from '../ui/dom-utils';
 import { renderCatalogList } from '../ui/inspector';
@@ -73,7 +73,7 @@ describe('#92 which pane is open', () => {
   it('keeps the pane for "locate", placement and presets; compact switches to the board', async () => {
     startAt(768, 1024);
     expect([isMobileShell(), isSinglePanel()]).toEqual([true, false]);
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     renderCatalogList();
     const flash = vi.fn();
     cleanup.push(appBus.on('target:flash', flash));

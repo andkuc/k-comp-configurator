@@ -4,17 +4,18 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
-import { addComponent, getCompDef, getInstancePowerRail, setInstancePowerRail } from '../core/hardware';
-import { getActiveOnboardDefs, state } from '../core/state';
+import { getCompDef, getInstancePowerRail } from '../core/hardware';
 import { initI18n } from '../i18n';
 import { projectStore } from '../store';
+import { addComponent, setInstancePowerRail } from '../store/project';
 import { buildComponentApiCardHtml } from '../ui/api-browser';
 import { openComponentInfo } from '../ui/modals';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
+import { state } from './helpers/project-state';
 
 const MODULES = resolve(process.cwd(), 'catalog/modules');
 
@@ -213,7 +214,7 @@ describe('433 MHz radio modules (in progress until #198)', () => {
   )('writes a sketch without a library for $ids on $boardId ($profile) and says so', async ({ boardId, profile, ids }) => {
     resetEnv(boardId);
     state.codeProfile = profile;
-    for (const id of ids) await addComponent(id, { skipUndo: true });
+    for (const id of ids) await addComponent(id);
     expect(state.active).toHaveLength(ids.length);
 
     const code = sketchBody();
@@ -250,7 +251,7 @@ describe('Modules without a driver', () => {
   it.each(['generic-scaffold', 'kcomp-portable'] as const)('does not stop the ESP32-S3 sketch (%s) because the round TFT stays silent on I2C', async (profile) => {
     resetEnv('esp32-s3-devkit');
     state.codeProfile = profile;
-    await addComponent('tft-gc9a01', { skipUndo: true });
+    await addComponent('tft-gc9a01');
     const code = sketchBody();
     expect(code).toContain('in progress, not usable yet');
     expect(code).not.toMatch(/while\s*\(1\)/);
@@ -275,7 +276,7 @@ describe('Modules plugged into the K-Comp V2 wireless slot', () => {
   ])('draws the header of $id exactly on the contacts of the slot', async ({ id, pins }) => {
     resetEnv('kcomp-v2');
     document.body.innerHTML = '<svg><g id="wiresLayer"></g><g id="componentsLayer"></g></svg>';
-    await addComponent(id, { skipUndo: true });
+    await addComponent(id);
     renderDockedComponentsAndWires();
     const pads = [...document.querySelectorAll('.onboard-mounted-module circle[fill="#eab308"]')]
       .map((c) => `${c.getAttribute('cx')},${c.getAttribute('cy')}`);
@@ -286,7 +287,7 @@ describe('Modules plugged into the K-Comp V2 wireless slot', () => {
 describe('External module wiring defaults that protect the hardware', () => {
   it.each(['kcomp-v2', 'esp32-s3-devkit'])('powers the AS608 from 3.3 V only on %s', async (boardId) => {
     resetEnv(boardId);
-    await addComponent('as608', { skipUndo: true });
+    await addComponent('as608');
     const inst = state.active[0];
     expect(getCompDef('as608')!.supportedRails).toEqual(['3V3']);
     expect(getInstancePowerRail(inst)).toBe('3V3');
@@ -297,7 +298,7 @@ describe('External module wiring defaults that protect the hardware', () => {
 
   it.each(['kcomp-v2', 'esp32-s3-devkit'])('ties SEL of the SPS30 to GND on %s, so that it answers on I2C', async (boardId) => {
     resetEnv(boardId);
-    await addComponent('sps30', { skipUndo: true });
+    await addComponent('sps30');
     expect(BOARDS[boardId].pins[state.active[0].pinMap.P4_SEL!].caps).toContain('GND');
   });
 });

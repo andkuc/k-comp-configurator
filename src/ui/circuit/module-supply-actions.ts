@@ -5,6 +5,7 @@
 import { createEmptyCircuit, wireModuleSource, type ModuleSource } from '../../core/circuit';
 import { connectModuleToSource, getSupplyPin, getWouldBeLoad, pickBestSharedPin } from '../../core/hardware';
 import { pickOwnSupply } from '../../core/power';
+import type { AlsoInStep } from '../../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument, SupplyStatus } from '../../types';
 import { findFreeSpot, rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
 import { getCircuitPartWorkbenchPos } from './canvas-layer';
@@ -25,8 +26,8 @@ export interface OwnSupplyRequest {
 
 export interface OwnSupplyPlan extends ModuleSource {
   readonly refDes: string;
-  /** Moves the module pins; called within the undo step. */
-  readonly connect: () => void;
+  /** Moves the module pins, in the same undo step as the new circuit. */
+  readonly connect: AlsoInStep;
 }
 
 /** Room below a new battery for its switch and its connector. */
@@ -60,6 +61,9 @@ export function planOwnSupply(req: OwnSupplyRequest): OwnSupplyPlan | null {
   return {
     ...source,
     refDes: source.doc.parts.find((p) => p.id === source.partId)?.refDes ?? '',
-    connect: () => connectModuleToSource(inst, source)
+    connect: (p) => {
+      const live = p.active.find((i) => i.instanceId === inst.instanceId);
+      if (live) connectModuleToSource(live, source);
+    }
   };
 }

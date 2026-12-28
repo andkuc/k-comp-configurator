@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, insertBatteryDivider } from '../core/circuit';
-import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import {
-  activateOptionalPin, addComponent, autoConnectPendingPins, computeCriticalWarnings, getExternalPinClaims, getPendingPins, getSuitableBoardPins,
-  listCircuitPins, planModulePlacement, reassignComponentPin, removeComponent
+  autoConnectPendingPins, computeCriticalWarnings, getExternalPinClaims, getPendingPins, getSuitableBoardPins, listCircuitPins
 } from '../core/hardware';
-import { state } from '../core/state';
+import {
+  activateOptionalPin, addComponent, openProject, planModulePlacement, reassignComponentPin, removeComponent, serializeProjectDocument
+} from '../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument, ComponentPinSpec } from '../types';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -33,7 +34,7 @@ function wire(board: BoardProfile, partDefId: string, legs: Record<string, strin
 }
 
 async function add(compId: string): Promise<ActiveComponentInstance> {
-  await addComponent(compId, { skipUndo: true });
+  await addComponent(compId);
   return state.active[state.active.length - 1];
 }
 const pinOf = (inst: ActiveComponentInstance, id: string): string | null | undefined => inst.pinMap[id];
@@ -61,7 +62,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const shared = pinOf(first, 'DQ')!;
     wire(board, 'led', { A: shared });
 
-    autoConnectPendingPins();
+    autoConnectPendingPins(state);
     expect(pinOf(first, 'DQ')).toBe(shared);
 
     removeComponent(first.instanceId);
@@ -80,7 +81,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const target = getSuitableBoardPins(spec as unknown as ComponentPinSpec, module.instanceId, 'DQ').find((p) => p.id === wanted)!;
     expect(target).toMatchObject({ takenBy: null, circuitBy: ['R1'] }); // the wire can be dragged to pins without `takenBy`
     expect(reassignComponentPin(module.instanceId, 'DQ', wanted)).toBe(true);
-    autoConnectPendingPins();
+    autoConnectPendingPins(state);
     expect(pinOf(module, 'DQ')).toBe(wanted);
   });
 
@@ -91,7 +92,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
 
     const module = await add('ds18b20');
     expect(pinOf(module, 'DQ')).toBeNull();
-    expect(autoConnectPendingPins()).toEqual([]);
+    expect(autoConnectPendingPins(state)).toEqual([]);
     expect(getPendingPins().map((p) => p.pinSpec.id)).toEqual(['DQ']);
   });
 
@@ -116,7 +117,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const warnings = computeCriticalWarnings().map((w) => w.text);
 
     start(board);
-    await applyProjectDocument(doc, false);
+    await openProject(doc, { step: false });
 
     expect(state.active.map((i) => i.pinMap)).toEqual([pinMap]);
     expect(JSON.stringify(Object.keys(getExternalPinClaims()).sort())).toBe(claims);

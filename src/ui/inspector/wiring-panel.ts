@@ -9,13 +9,13 @@ import {
   getDisplayLabel,
   getInstanceAddress,
   getPinOccupancy,
-  toggleOnboardComponent,
   withPartNames
 } from '../../core/hardware';
 import { t, tBlockedPin } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
+import { toggleOnboardComponent } from '../../store/project';
 import type { DipSwitchState, SupplyStatus } from '../../types';
 import {
   bindActiveModulesEvents,

@@ -103,9 +103,9 @@ beforeAll(() => {
   // The document listeners cannot be removed again, so the page is drawn and bound once.
   document.body.innerHTML = pageHtml;
   bindUIEvents({
-    recomputeAndRender: drawPage, switchBoard: async () => {}, openPrintStopSheet: () => void openLabSheetLazy(), openProjectCharterLazy, openSvgLibrary,
+    recomputeAndRender: drawPage, openPrintStopSheet: () => void openLabSheetLazy(), openProjectCharterLazy, openSvgLibrary,
     openAboutModal, openSettingsModal, closeSettingsModal, exportMasterSvg: noop, quickRotateComponent: noop,
-    syncCarrierVisuals: noop, renderDockedComponentsAndWires: noop, resetViewFit: noop, applyViewBox: noop, setHoveredNet: noop,
+    renderDockedComponentsAndWires: noop, applyViewBox: noop, setHoveredNet: noop,
     setHwHover: noop, flashTarget: noop
   } satisfies AppEventDeps);
   bindCodeBlocksEvents();

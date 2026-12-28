@@ -4,7 +4,8 @@
 import type { WarningItem } from '../types';
 import { getActiveBoard } from '../boards';
 import { escapeHtml } from '../core/html';
-import { getCleanProjectName, state } from '../core/state';
+import { state } from '../core/state';
+import { getCleanProjectName } from '../core/project-name';
 import { appBus, type ToastOptions } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
 import { t } from '../i18n/index';

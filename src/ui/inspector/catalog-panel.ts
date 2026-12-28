@@ -3,25 +3,20 @@
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state, getActiveOnboardDefs } from '../../core/state';
+import { state } from '../../core/state';
 import { $, bindHwHover } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
 import { placementInputFor } from '../workbench/placement/input';
 import {
-  canAddComponent,
-  computeDipStates,
-  countActiveByCompId,
-  getDisplayLabel,
-  getEffectiveMaxPerDesign,
-  getExternalPinClaims,
-  toggleOnboardComponent
+  canAddComponent, computeDipStates, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign, getExternalPinClaims
 } from '../../core/hardware';
-import { boardSupportsExternalModules, getActiveBoard, getOnboardDipIds } from '../../boards';
+import { boardSupportsExternalModules, getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
 import { getModuleGuide } from '../../catalog';
 import { getLocale, t, tComp, tCategory, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
+import { toggleOnboardComponent } from '../../store/project';
 import type { ComponentDef } from '../../types';
 
 const ONBOARD_CATEGORY = 'Onboard';

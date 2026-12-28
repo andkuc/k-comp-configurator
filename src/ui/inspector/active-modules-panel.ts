@@ -2,30 +2,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Sidebar Active Modules Panel (External Module Cards with SVG Icons & Inline Pin/Address Badges + Separate Compact Onboard Section)
 
-import { getActiveBoard, getOnboardDipIds } from '../../boards';
+import { getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
 import { resolveAssetUrl } from '../../core/constants';
 import {
-  activateOptionalPin,
-  computeUartAssignments,
-  deactivateOptionalPin,
-  getCompDef,
-  getDisplayLabel,
-  getInstanceAddress,
-  getInstancePowerRail,
-  isPinOpen,
-  isRequiredPin,
-  moduleSupportsDualPower,
-  removeComponent,
-  setInstanceI2CAddress,
-  setInstancePowerRail,
-  toggleOnboardComponent
+  computeUartAssignments, getCompDef, getDisplayLabel, getInstanceAddress, getInstancePowerRail, isPinOpen, isRequiredPin,
+  moduleSupportsDualPower
 } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
-import { getActiveOnboardDefs, state } from '../../core/state';
+import { state } from '../../core/state';
 import { t, tComp, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
+import {
+  activateOptionalPin, deactivateOptionalPin, removeComponent, setInstanceI2CAddress, setInstancePowerRail, toggleOnboardComponent
+} from '../../store/project';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, DipSwitchState, SupplyStatus } from '../../types';
 import { bindHwHover } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';

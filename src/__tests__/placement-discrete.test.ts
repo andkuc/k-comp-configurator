@@ -5,15 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBoardGeometry, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import { GRID_SNAP } from '../core/constants';
-import { buildProjectExportDocument, captureSnapshot, performRedo, performUndo, pushUndoState } from '../core/persistence';
-import { getActiveOnboardDefs, state } from '../core/state';
 import { initI18n, t } from '../i18n';
 import { deriveWorkspace, projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { buildProjectExportDocument, getHistoryDepth, performRedo, performUndo } from '../store/project';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { CIRCUIT_PART_H, CIRCUIT_PART_W } from '../ui/circuit/part-svg';
 import { getStartRotation } from '../ui/circuit/placement-host';
@@ -28,6 +27,7 @@ import {
   placeGhost,
   requestPlacement
 } from '../ui/workbench/placement/session';
+import { captureSnapshot, state } from './helpers/project-state';
 
 function resetWorkbench(): void {
   initI18n();
@@ -45,8 +45,6 @@ function resetWorkbench(): void {
   state.focusedId = null;
   state.nextInst = 1;
   state.snapToGrid = true;
-  state.undoStack = [];
-  state.redoStack = [];
   state.onboardVariants = {};
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
@@ -122,8 +120,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     loadAppShell();
     settingsStore.applyPreset('professional');
     offs.push(bindPlacementSession());
-    // As in the app: every committed change takes an undo snapshot and re-renders the (lazy) circuit UI.
-    offs.push(appBus.on('history:push', () => pushUndoState()));
+    // As in the app: every change draws the (lazy) circuit UI again
     offs.push(appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(deriveWorkspace()); }));
     await syncHardwareCircuitUi(deriveWorkspace());
     document.querySelector<HTMLElement>('[data-cat-src="circuit"]')!.click();
@@ -143,7 +140,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(snap.kind).toBe('discrete');
     expect(snap.label).toBe('R1');
     expect(state.circuit).toBeNull();
-    expect(state.undoStack).toHaveLength(0);
+    expect(getHistoryDepth().undo).toBe(0);
 
     const ghost = layer().querySelector('[data-placement-kind="discrete"]')!;
     expect(ghost.querySelector('[data-ghost="part"]')?.textContent).toContain('R1');
@@ -163,7 +160,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(parts().map((p) => p.refDes)).toEqual(['R1', 'R2']);
     expect(parts()[0].workbenchPos).toEqual({ x: snapped(spot(0).x, CIRCUIT_PART_W / 2), y: snapped(spot(0).y, CIRCUIT_PART_H / 2) });
     expect(parts()[1].workbenchPos!.y - parts()[0].workbenchPos!.y).toBe(120);
-    expect(state.undoStack).toHaveLength(2);
+    expect(getHistoryDepth().undo).toBe(2);
 
     expect(getPlacementSnapshot()!.label).toBe('R3');
     // The pointer still rests on R2, so the next ghost is flagged as overlapping it (allowed, amber).
@@ -203,7 +200,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(parts()[1].params.resistanceOhm).toBe(220);
     expect(parts()[1].valueLabel).toBe(parts()[0].valueLabel);
     // 2 parts + 1 value change = 3 undo steps
-    expect(state.undoStack).toHaveLength(3);
+    expect(getHistoryDepth().undo).toBe(3);
   });
 
   it('R rotates only the ghost (label stays upright); the placed part keeps the rotation of its ghost', async () => {
@@ -244,7 +241,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     await performUndo();
     placeGhost(spot(2));
     expect(parts().map((p) => p.refDes)).toEqual(['R1', 'R2']);
-    expect(state.redoStack).toHaveLength(0);
+    expect(getHistoryDepth().redo).toBe(0);
     expect(isPlacementActive()).toBe(true);
   });
 
@@ -282,7 +279,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
       expect(hint().classList.contains('hidden')).toBe(true);
       expect(palette('resistor').classList.contains('is-placing')).toBe(false);
     }
-    expect(state.undoStack).toHaveLength(3);
+    expect(getHistoryDepth().undo).toBe(3);
   });
 
   it('right-click rotates the ghost by 90° (Shift: back), keeps the mode open and swallows the context menu', async () => {
@@ -338,7 +335,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     key('Escape');
     expect(isPlacementActive()).toBe(false);
     expect(state.circuit).toBeNull();
-    expect(state.undoStack).toHaveLength(0);
+    expect(getHistoryDepth().undo).toBe(0);
     expect(layer().innerHTML).toBe('');
   });
 
@@ -365,7 +362,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
   it('board switch, workspace switch and project load end the mode; Shift+click adds immediately', async () => {
     await startRepeat();
     placeGhost(spot(0));
-    appBus.emit('design:replaced');
+    appBus.emit('design:replaced', { reason: 'loaded' });
     expect(isPlacementActive()).toBe(false);
     expect(parts()).toHaveLength(1);
 

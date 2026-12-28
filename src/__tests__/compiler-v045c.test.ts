@@ -4,10 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { getActiveOnboardDefs, state } from '../core/state';
-import { serializeProjectDocument } from '../core/persistence';
 import { initI18n, t } from '../i18n';
 import {
   HttpCompilerProvider,
@@ -23,8 +21,10 @@ import {
   type CompileRequest
 } from '../services';
 import { appBus, projectStore, settingsStore } from '../store';
+import { serializeProjectDocument } from '../store/project';
 import { renderSettingsModalBody } from '../ui/modals/settings';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
+import { state } from './helpers/project-state';
 
 const SAMPLE_IHEX = [
   ':100000000C9434000C9446000C9446000C9446006A',

@@ -3,13 +3,17 @@
 // #128 The end of a module wire with the mouse: a press in place stays a click, so the browser can send the double click
 // that disconnects an optional pin. jsdom sends every event it is told to; the tests check what a browser needs for it.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activateOptionalPin, addComponent, getCompDef } from '../core/hardware';
-import { captureSnapshot, performUndo } from '../core/persistence';
+import { getActiveBoard } from '../boards';
+import { CATALOG } from '../catalog';
+import { getCompDef, moduleSupportsDualPower } from '../core/hardware';
 import { state } from '../core/state';
 import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { activateOptionalPin, addComponent, getHistoryDepth, performUndo } from '../store/project';
+import { resetHistory } from '../store/project/history';
 import { resetViewFit } from '../ui/workbench/layout';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
+import { captureSnapshot } from './helpers/project-state';
 
 let env: CanvasEnv;
 let recompute: ReturnType<typeof vi.fn<() => void>>;
@@ -18,9 +22,9 @@ let optionalPin: string;
 
 const inst = () => state.active[0]; // undo creates new instances
 /** The wire ends come in the order of the connected pins; the optional one is the last that was connected. */
-const wireEnd = (pinId = optionalPin): SVGElement => {
-  const connected = getCompDef(inst().compId)!.pins.filter((p) => inst().pinMap[p.id]).map((p) => p.id);
-  return document.querySelectorAll<SVGElement>(`#handlesLayer .wire-net-group[data-inst-id="${inst().instanceId}"]`)[connected.indexOf(pinId)];
+const wireEnd = (pinId = optionalPin, of = inst()): SVGElement => {
+  const connected = getCompDef(of.compId)!.pins.filter((p) => of.pinMap[p.id]).map((p) => p.id);
+  return document.querySelectorAll<SVGElement>(`#handlesLayer .wire-net-group[data-inst-id="${of.instanceId}"]`)[connected.indexOf(pinId)];
 };
 const spot = (end: Element): Pt => {
   const dot = end.querySelector('.drag-dot')!;
@@ -39,13 +43,13 @@ beforeEach(async () => {
   env.svg.setPointerCapture = capture;
   env.setViewport(DESKTOP);
   settingsStore.applyPreset('professional');
-  await addComponent('joystick-2axis', { skipUndo: true });
+  await addComponent('joystick-2axis');
   optionalPin = getCompDef('joystick-2axis')!.pins.find((p) => p.tier === 'optional')!.id;
   expect(activateOptionalPin(inst().instanceId, optionalPin)).toBe(true);
   resetViewFit();
   state.focusedId = null;
   appBus.emit('workspace:recompute');
-  state.undoStack = [];
+  resetHistory();
   recompute.mockClear();
 });
 afterEach(() => {
@@ -76,7 +80,7 @@ describe('#128 wire end with the mouse', () => {
       expect(state.focusedId).toBeNull();
     }
     expect(captureSnapshot()).toBe(before);
-    expect(state.undoStack).toEqual([]);
+    expect(getHistoryDepth().undo).toBe(0);
   });
 
   it('a click selects the module, a second one keeps it', () => {
@@ -93,7 +97,7 @@ describe('#128 wire end with the mouse', () => {
     click(wireEnd());
     click(wireEnd(), 'dblclick');
     expect(inst().pinMap[optionalPin]).toBeUndefined();
-    expect(state.undoStack).toHaveLength(1);
+    expect(getHistoryDepth().undo).toBe(1);
     await performUndo();
     expect(inst().pinMap[optionalPin]).toBe(board);
   });
@@ -110,7 +114,30 @@ describe('#128 wire end with the mouse', () => {
     expect(capture).toHaveBeenCalledTimes(1);
     env.pointer('pointerup', window, 1, to, 'mouse');
     expect(inst().pinMap[optionalPin]).toBe(target.boardPinId);
-    expect(state.undoStack).toHaveLength(1);
+    expect(getHistoryDepth().undo).toBe(1);
     expect(recompute).toHaveBeenCalledTimes(1);
+  });
+
+  // #54: back on its own header the supply pin stayed at 3.3 V, because the module "was there already".
+  it('the supply pin of an I2C module goes to 3.3 V and back to its own header', async () => {
+    const def = CATALOG.components.find((c) => c.i2cHeaderSelectable && moduleSupportsDualPower(c))!;
+    await addComponent(def.id);
+    const { i2cHeader } = state.active[1];
+    const vcc = def.pins.find((p) => p.role === 'I2C_VCC')!.id;
+    const pinOf = (): string => state.active[1].pinMap[vcc]!;
+    const headerVcc = getActiveBoard().i2cHeaders[i2cHeader!].VCC!;
+    const dragVccTo = (boardPin: string): void => {
+      const end = wireEnd(vcc, state.active[1]);
+      env.pointer('pointerdown', end, 1, spot(end), 'mouse');
+      const target = state.dragWire!.validTargets.find((x: { boardPinId?: string }) => x.boardPinId === boardPin);
+      env.pointer('pointermove', window, 1, env.toClient(target.masterPt), 'mouse');
+      env.pointer('pointerup', window, 1, env.toClient(target.masterPt), 'mouse');
+    };
+    expect(pinOf()).toBe(headerVcc);
+    resetHistory();
+    dragVccTo('PWR_3V3');
+    expect(getActiveBoard().pins[pinOf()].caps).toContain('3V3');
+    dragVccTo(headerVcc);
+    expect([pinOf(), state.active[1].i2cHeader, getHistoryDepth().undo]).toEqual([headerVcc, i2cHeader, 2]);
   });
 });

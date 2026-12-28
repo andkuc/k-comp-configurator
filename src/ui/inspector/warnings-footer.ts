@@ -5,15 +5,12 @@ import { escapeHtml } from '../../core/html';
 import { state, formatRamAmount } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openSheet } from '../layout/sheet';
-import {
-  computeCurrentBudget,
-  reassignComponentPin,
-  toggleOnboardComponent
-} from '../../core/hardware';
+import { computeCurrentBudget } from '../../core/hardware';
 import { t } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
+import { reassignComponentPin, toggleOnboardComponent } from '../../store/project';
 import type { SramBreakdown, SupplyStatus, UsbCurrentEstimate, WarningItem, WarningQuickAction } from '../../types';
 import { offersSupply } from '../circuit-scope';
 

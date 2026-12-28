@@ -5,14 +5,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBoardGeometry, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { GRID_SNAP } from '../core/constants';
-import { pushUndoState } from '../core/persistence';
-import { getActiveOnboardDefs, state } from '../core/state';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { initI18n, t } from '../i18n';
 import { deriveWorkspace, projectStore, settingsStore } from '../store';
+import { getHistoryDepth } from '../store/project';
 import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { isLayerOpen, openDialog } from '../ui/layout/dialog';
@@ -33,6 +32,7 @@ import {
   movePlacement,
   requestPlacement
 } from '../ui/workbench/placement/session';
+import { state } from './helpers/project-state';
 
 const BOARD = { minX: 400, minY: 150, maxX: 900, maxY: 550 };
 
@@ -117,8 +117,6 @@ function resetWorkbench(): void {
   state.focusedId = null;
   state.nextInst = 1;
   state.snapToGrid = true;
-  state.undoStack = [];
-  state.redoStack = [];
   state.onboardVariants = {};
   state.onboard = {};
   state.vb = { x: 0, y: 0, w: 1600, h: 900 };
@@ -192,7 +190,7 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     vi.restoreAllMocks();
   });
 
-  const historyPushes = (): number => events.filter((e) => e.name === 'history:push').length;
+  const steps = (): number => getHistoryDepth().undo;
 
   it('touch: ghost at the suggested slot with ✓ Place / ✕ Cancel and the touch hint; a tap elsewhere is no drag', async () => {
     await requestPlacement({ id: 'bmp280', input: 'touch' });
@@ -230,7 +228,7 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     expect(isPlacementActive()).toBe(false);
     expect(state.active).toHaveLength(1);
     expect(state.active[0].customPos).toEqual(moved.customPos);
-    expect(historyPushes()).toBe(1);
+    expect(steps()).toBe(1);
   });
 
   it('touch: ↻ turns the ghost by 90° per tap and keeps it open; mouse and keyboard have right-click and R (#95)', async () => {
@@ -264,7 +262,7 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     cancelBtn().click();
     expect(isPlacementActive()).toBe(false);
     expect(state.active).toEqual([]);
-    expect(historyPushes()).toBe(0);
+    expect(steps()).toBe(0);
   });
 
   it('mobile: asks for the board before the ghost, then offers the jump to the inspector', async () => {
@@ -358,7 +356,6 @@ describe('#72 placement session (discrete parts, touch & keyboard repeat)', () =
     bindShortcutsOnce();
     settingsStore.applyPreset('professional');
     offs.push(bindPlacementSession());
-    offs.push(appBus.on('history:push', () => pushUndoState()));
     offs.push(appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(deriveWorkspace()); }));
     await syncHardwareCircuitUi(deriveWorkspace());
     document.querySelector<HTMLElement>('[data-cat-src="circuit"]')!.click();

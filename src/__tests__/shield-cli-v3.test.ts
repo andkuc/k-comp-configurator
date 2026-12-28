@@ -16,7 +16,6 @@ import {
   resolveShieldCliCommand,
   tokenizeShieldCliInput
 } from '../core/shield';
-import { state } from '../core/state';
 import { settingsStore } from '../store';
 import type { DerivedWorkspace } from '../store/bus';
 import { getCircuitUiScope } from '../ui/circuit-bridge';
@@ -31,6 +30,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { renderCanvasHudHtml, renderShieldStatusBarHtml } from '../workspaces/views/shield/toolbar-template';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
+import { state } from './helpers/project-state';
 
 const tMock = (key: string, vars?: Record<string, unknown> | null): string =>
   vars ? `${key}:${JSON.stringify(vars)}` : key;

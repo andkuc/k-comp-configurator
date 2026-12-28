@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Module pins on nets of the circuit: connect them, take them back, and let them follow the circuit. Undo steps and recompute belong to the caller
+// Module pins on nets of the circuit: connect them, take them back, and let them follow the circuit, all inside of an edit of `changeProject()`
 import { t } from '../../i18n/index';
-import type { ActiveComponentInstance, CircuitDocument, ComponentDef, SupplyLoad, WarningQuickAction } from '../../types';
+import type {
+  ActiveComponentInstance, CircuitDocument, ComponentDef, EditableInstance, ProjectState, SupplyLoad, WarningQuickAction
+} from '../../types';
 import { canUseSupplyNet, followSupplyNets, listSupplyPins, loadAt, type SupplyPinSpec } from '../power';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 import { autoConnectPendingPins } from './pin-allocator';
@@ -34,7 +36,7 @@ export function ownSupplyAction(active: ReadonlyArray<ActiveComponentInstance>):
 }
 
 /** Moves one pin from the board to a net of the circuit. */
-export function setSupplyNet(inst: ActiveComponentInstance, pinId: string, netId: string): boolean {
+export function setSupplyNet(inst: EditableInstance, pinId: string, netId: string): boolean {
   if (!canUseSupplyNet(getCompDef(inst.compId), pinId)) return false;
   inst.supplyNets = { ...inst.supplyNets, [pinId]: netId };
   delete inst.pinMap[pinId];
@@ -43,7 +45,7 @@ export function setSupplyNet(inst: ActiveComponentInstance, pinId: string, netId
   return true;
 }
 
-export function clearSupplyNet(inst: ActiveComponentInstance, pinId: string): void {
+export function clearSupplyNet(inst: EditableInstance, pinId: string): void {
   if (!inst.supplyNets) return;
   const { [pinId]: _gone, ...rest } = inst.supplyNets;
   if (Object.keys(rest).length > 0) inst.supplyNets = rest;
@@ -52,7 +54,7 @@ export function clearSupplyNet(inst: ActiveComponentInstance, pinId: string): vo
 }
 
 /** The plus wire to the source, and the ground wire too when the ground pin has none yet (a servo keeps the one to the board). */
-export function connectModuleToSource(inst: ActiveComponentInstance, nets: { readonly plusNet: string; readonly minusNet: string }): void {
+export function connectModuleToSource(inst: EditableInstance, nets: { readonly plusNet: string; readonly minusNet: string }): void {
   const pin = getSupplyPin(inst);
   if (!pin) return;
   setSupplyNet(inst, pin.id, nets.plusNet);
@@ -61,20 +63,20 @@ export function connectModuleToSource(inst: ActiveComponentInstance, nets: { rea
 }
 
 /** Takes a module off its source: a servo goes back to 5 V of the board, the motor pin of a driver stays open. */
-export function disconnectModuleFromSource(inst: ActiveComponentInstance): void {
+export function disconnectModuleFromSource(design: Pick<ProjectState, 'active'>, inst: EditableInstance): void {
   for (const pinId of Object.keys(inst.supplyNets ?? {})) clearSupplyNet(inst, pinId);
-  autoConnectPendingPins();
+  autoConnectPendingPins(design);
 }
 
 /** After a change of the circuit: pins follow a renamed net. Returns the modules that lost their source and are back on the board. */
 export function syncModulesWithCircuit(
-  active: ReadonlyArray<ActiveComponentInstance>,
+  design: Pick<ProjectState, 'active'>,
   prev: CircuitDocument | null,
   next: CircuitDocument | null
 ): ComponentDef[] {
   const lost = new Map<string, ComponentDef>();
-  for (const { instanceId, pinId, netId } of followSupplyNets(prev, next, active, getCompDef)) {
-    const inst = active.find((i) => i.instanceId === instanceId);
+  for (const { instanceId, pinId, netId } of followSupplyNets(prev, next, design.active, getCompDef)) {
+    const inst = design.active.find((i) => i.instanceId === instanceId);
     const def = inst && getCompDef(inst.compId);
     if (!inst || !def) continue;
     if (netId) setSupplyNet(inst, pinId, netId);
@@ -83,6 +85,6 @@ export function syncModulesWithCircuit(
       lost.set(instanceId, def);
     }
   }
-  if (lost.size > 0) autoConnectPendingPins();
+  if (lost.size > 0) autoConnectPendingPins(design);
   return [...lost.values()];
 }

@@ -9,13 +9,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
-import { state } from '../core/state';
 import { deriveWorkspace, settingsStore } from '../store';
 import type { DerivedWorkspace } from '../store/bus';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { pointer } from './helpers/shield-touch-env';
+import { state } from './helpers/project-state';
 
 const X = '[data-opt-part-x]';
 const Y = '[data-opt-part-y]';

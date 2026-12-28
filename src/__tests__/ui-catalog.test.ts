@@ -15,15 +15,16 @@ import {
 } from '../catalog';
 import { buildSketchRenderData } from '../core/codegen';
 import { mergeInfoPitfalls } from '../core/doc-sections';
-import { addComponent } from '../core/hardware';
-import { isCatalogGroupMode, state } from '../core/state';
+import { isCatalogGroupMode } from '../core/state';
 import { loadLocale, setLocale } from '../i18n';
 import { settingsStore } from '../store';
+import { addComponent } from '../store/project';
 import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 describe('#124 info modal sections in the scrolling body', () => {
   it('scrolls the body instead of squeezing sections with overflow: hidden (Pitfalls & Tips) to their border', () => {
@@ -140,9 +141,9 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     }
 
     // Place OLED + Potentiometer + HC-SR04 on ESP32-S3 and verify 3.3V allocation + C++ & MicroPython codegen
-    await addComponent('oled-ssd1306', { skipUndo: true });
-    await addComponent('potentiometer', { skipUndo: true });
-    await addComponent('hc-sr04', { skipUndo: true });
+    await addComponent('oled-ssd1306');
+    await addComponent('potentiometer');
+    await addComponent('hc-sr04');
     const potInst = state.active.find((a) => a.compId === 'potentiometer')!;
     expect(ESP32_S3_DEVKIT_BOARD.pins[potInst.pinMap.VCC || '']?.caps).toContain('3V3');
     const cppOut = buildSketchRenderData([]).model.plainText;

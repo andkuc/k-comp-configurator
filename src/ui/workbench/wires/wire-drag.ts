@@ -4,10 +4,7 @@
 import type { ComponentDef, I2CHeaderPinRole, PinAttachment } from '../../../types';
 import { state } from '../../../core/state';
 import { $, showToast } from '../../dom-utils';
-import {
-  getCompDef, getDisplayLabel, getSuitableBoardPins, applyI2CHeaderMapping,
-  autoConnectPendingPins, clearSupplyNet, getPinUsageCounts, moduleSupportsDualPower
-} from '../../../core/hardware';
+import { getCompDef, getPinUsageCounts, getSuitableBoardPins, moduleSupportsDualPower } from '../../../core/hardware';
 import { canUseSupplyNet } from '../../../core/power';
 import { getBreadboardDropTarget, type BreadboardRail } from '../../../core/breadboard';
 import {
@@ -18,6 +15,7 @@ import { boardToMaster } from '../../../core/routing';
 import { getActiveBoard, isBoardCarrierActive } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import { connectModulePin, moveToI2CHeader } from '../../../store/project';
 import type { DragHandlers } from '../../input/drags';
 import { pointerKind } from '../../input/gestures';
 import {
@@ -214,8 +212,6 @@ function startWireDrag(ev: PointerEvent, meta: WireDragMeta): void {
     compPinId: pSpec.id,
     color: pSpec.color || '#94a3b8',
     isI2C,
-    origHeader: inst.i2cHeader || null,
-    origPin: inst.pinMap[pSpec.id],
     startPt: meta.startPt,
     exitX: meta.exitX,
     vertical: meta.vertical,
@@ -282,22 +278,27 @@ function onWireDragMove(ev: PointerEvent): void {
   renderDragOverlay();
 }
 
-/**
- * Drops a running rewire drag without committing it: a second finger starts a pinch (#86), or the press ended in place.
- * Pin map, attachments, undo history and focus stay as before the press. Nothing is rendered: a new wire end under the
- * mouse would cost the browser the click and the double click that follow (#128).
- */
-function cancelWireDrag(): void {
+/** Takes the picture of the drag away; the wire looks as it did before the press. Nothing is rendered. */
+function endWireDrag(): WireDragState | null {
   const dw = state.dragWire as WireDragState | null;
-  if (!dw) return;
+  if (!dw) return null;
   releasePointerSafe(dw.pointerId);
   state.dragWire = null;
-  state.focusedId = dw.prevFocusedId;
-  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
-  if (masterSvg) masterSvg.classList.remove('wiring-drag');
+  $('#masterSvg')?.classList.remove('wiring-drag');
   const overlayLayer = $('#dragOverlayLayer') as SVGGElement | null;
   if (overlayLayer) overlayLayer.innerHTML = '';
   dw.unfadeWire();
+  return dw;
+}
+
+/**
+ * Drops a running rewire drag without committing it: a second finger starts a pinch (#86), or the press ended in place.
+ * The design and the focus stay as before the press. Nothing is rendered: a new wire end under the mouse would cost the
+ * browser the click and the double click that follow (#128).
+ */
+function cancelWireDrag(): void {
+  const dw = endWireDrag();
+  if (dw) state.focusedId = dw.prevFocusedId;
 }
 
 /** The click after a drop is not for the element below. */
@@ -307,111 +308,67 @@ function suppressNextClick(): void {
 }
 
 function dropWire(): void {
-  const dw = state.dragWire as WireDragState | null;
-  const part = dw?.snappedTarget?.part;
-  if (!dw || !part) {
-    onWireDragEnd();
+  const dw = endWireDrag();
+  if (!dw) return;
+  suppressNextClick();
+  const { snappedTarget: target, hoveredLocked: locked } = dw;
+  if (target?.part) {
+    state.focusedId = dw.prevFocusedId;
+    getModuleLinkHost()?.connect(dw.instanceId, dw.compPinId, target.part);
     return;
   }
-  cancelWireDrag();
-  suppressNextClick();
-  getModuleLinkHost()?.connect(dw.instanceId, dw.compPinId, part);
+  const changed = target ? connectToTarget(dw, target) : false;
+  if (!target && locked) reportLockedPin(dw, locked);
+  if (!changed) appBus.emit('workspace:recompute'); // the drag selected the module
 }
 
-function onWireDragEnd(): void {
-  const dw = state.dragWire as WireDragState | null;
-  if (!dw) return;
-  releasePointerSafe(dw.pointerId);
-  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
-  if (masterSvg) masterSvg.classList.remove('wiring-drag');
-
+/** Connects the pin with the board where the wire was dropped. */
+function connectToTarget(dw: WireDragState, target: WireDropTarget): boolean {
   const inst = state.active.find((i) => i.instanceId === dw.instanceId);
-  const def = inst ? getCompDef(inst.compId) : null;
-
-  if (dw.snappedTarget && inst && def) {
-    if (dw.isI2C && dw.snappedTarget.i2cHeader) {
-      const newHdr = dw.snappedTarget.i2cHeader;
-      if (newHdr !== dw.origHeader) {
-        appBus.emit('history:push');
-        if (inst.wireWaypoints) {
-          for (const p of def.pins) {
-            if ((I2C_PIN_ROLES as readonly string[]).includes(p.role || '')) {
-              delete inst.wireWaypoints[p.id];
-            }
-          }
-        }
-        applyI2CHeaderMapping(inst, def, newHdr);
-        autoConnectPendingPins();
-        showToast(t('toast.rewiredI2c', { comp: getDisplayLabel(def), header: newHdr }));
-      }
-    } else if (dw.snappedTarget.boardPinId) {
-      const newPin = dw.snappedTarget.boardPinId;
-      if (!inst.attachments) inst.attachments = {};
-      const origAttJson = JSON.stringify(inst.attachments[dw.compPinId] || null);
-      const isSharedRole = SHARED_ATTACHMENT_ROLES.includes(
-        (def.pins.find((p) => p.id === dw.compPinId)?.role) || ''
-      );
-      let nextAtt: PinAttachment | null = null;
-      if (dw.snappedTarget.forceBreadboard) {
-        nextAtt = { kind: 'board-breadboard', forceRail: true };
-      } else if (dw.snappedTarget.carrierRailId) {
-        nextAtt = typeof dw.snappedTarget.carrierRailHoleIdx === 'number'
-          ? { kind: 'carrier-rail', railId: dw.snappedTarget.carrierRailId, holeIndex: dw.snappedTarget.carrierRailHoleIdx }
-          : { kind: 'carrier-rail', railId: dw.snappedTarget.carrierRailId };
-      } else if (typeof dw.snappedTarget.carrierRowHoleIdx === 'number') {
-        nextAtt = { kind: 'carrier-row', holeIndex: dw.snappedTarget.carrierRowHoleIdx };
-      } else if (isSharedRole && isBoardCarrierActive(getActiveBoard(), state.carrierEnabled)) {
-        nextAtt = { kind: 'carrier-row' };
-      } else if (isSharedRole && getActiveBoard().breadboard) {
-        const counts = getPinUsageCounts(inst.instanceId, dw.compPinId);
-        nextAtt = (counts[newPin] || 0) >= 1 ? { kind: 'board-breadboard', forceRail: true } : null;
-      }
-
-      if (newPin !== dw.origPin || JSON.stringify(nextAtt) !== origAttJson) {
-        appBus.emit('history:push');
-        clearSupplyNet(inst, dw.compPinId);
-        inst.pinMap[dw.compPinId] = newPin;
-        if (inst.wireWaypoints) delete inst.wireWaypoints[dw.compPinId];
-        if (nextAtt === null) delete inst.attachments[dw.compPinId];
-        else inst.attachments[dw.compPinId] = nextAtt;
-        autoConnectPendingPins();
-        showToast(t('toast.rewired', { comp: getDisplayLabel(def), pin: dw.compPinId, dest: dw.snappedTarget.label }));
-      }
-    }
-  } else if (dw.hoveredLocked) {
-    const hl = dw.hoveredLocked;
-    if (hl.canToggle && hl.onboardId && inst && def) {
-      const targetInstId = inst.instanceId;
-      const targetCompPinId = dw.compPinId;
-      const targetPin = hl.boardPinId;
-      const targetObId = hl.onboardId;
-      showToast(
-        t('toast.rewiredBlocked', { pin: targetPin, name: hl.onboardName || '' }),
-        {
-          actionLabel: t('toast.freeAndConnect', { name: hl.onboardName || targetPin }),
-          duration: 5500,
-          onAction: () => {
-            const curInst = state.active.find((i) => i.instanceId === targetInstId);
-            if (!curInst) return;
-            appBus.emit('history:push');
-            state.onboard[targetObId] = false;
-            clearSupplyNet(curInst, targetCompPinId);
-            curInst.pinMap[targetCompPinId] = targetPin;
-            if (curInst.wireWaypoints) delete curInst.wireWaypoints[targetCompPinId];
-            autoConnectPendingPins();
-            showToast(t('toast.rewired', { comp: getDisplayLabel(def), pin: targetCompPinId, dest: targetPin }));
-            appBus.emit('workspace:recompute');
-          }
-        }
-      );
-    } else {
-      showToast(t('toast.rewiredBlocked', { pin: hl.boardPinId, name: hl.onboardName || '' }));
-    }
+  const role = getCompDef(inst?.compId ?? '')?.pins.find((p) => p.id === dw.compPinId)?.role ?? '';
+  if (!inst) return false;
+  if (dw.isI2C && target.i2cHeader) {
+    if (target.i2cHeader !== inst.i2cHeader) return moveToI2CHeader(dw.instanceId, target.i2cHeader);
+    // Its own header: the supply pin may come back from 3.3 V, the others are there already
+    const boardPinId = getActiveBoard().i2cHeaders[target.i2cHeader][role.replace('I2C_', '') as I2CHeaderPinRole];
+    return connectModulePin(dw.instanceId, dw.compPinId, { boardPinId });
   }
+  return connectModulePin(dw.instanceId, dw.compPinId, {
+    boardPinId: target.boardPinId,
+    attachment: attachmentAt(target, dw, role),
+    label: target.label
+  });
+}
 
-  state.dragWire = null;
-  suppressNextClick();
-  const overlayLayer = $('#dragOverlayLayer') as SVGGElement | null;
-  if (overlayLayer) overlayLayer.innerHTML = '';
-  appBus.emit('workspace:recompute');
+/** How the wire ends at the target: in the hole it was dropped on, or for shared nets where the board has room for one more. */
+function attachmentAt(target: WireDropTarget, dw: WireDragState, role: string): PinAttachment | null {
+  if (target.forceBreadboard) return { kind: 'board-breadboard', forceRail: true };
+  if (target.carrierRailId) {
+    return {
+      kind: 'carrier-rail',
+      railId: target.carrierRailId,
+      ...(typeof target.carrierRailHoleIdx === 'number' ? { holeIndex: target.carrierRailHoleIdx } : {})
+    };
+  }
+  if (typeof target.carrierRowHoleIdx === 'number') return { kind: 'carrier-row', holeIndex: target.carrierRowHoleIdx };
+  if (!SHARED_ATTACHMENT_ROLES.includes(role)) return null;
+  const board = getActiveBoard();
+  if (isBoardCarrierActive(board, state.carrierEnabled)) return { kind: 'carrier-row' };
+  const isTaken = Boolean(getPinUsageCounts(dw.instanceId, dw.compPinId)[target.boardPinId]);
+  return board.breadboard && isTaken ? { kind: 'board-breadboard', forceRail: true } : null;
+}
+
+/** The pin belongs to a part of the board: says so, and offers to switch that part off if this is possible. */
+function reportLockedPin(dw: WireDragState, locked: LockedDropTarget): void {
+  const { boardPinId, onboardId, onboardName } = locked;
+  const msg = t('toast.rewiredBlocked', { pin: boardPinId, name: onboardName || '' });
+  if (!locked.canToggle || !onboardId) {
+    showToast(msg);
+    return;
+  }
+  showToast(msg, {
+    actionLabel: t('toast.freeAndConnect', { name: onboardName || boardPinId }),
+    duration: 5500,
+    onAction: () => { connectModulePin(dw.instanceId, dw.compPinId, { boardPinId, freesOnboardId: onboardId }); }
+  });
 }

@@ -5,10 +5,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, insertBatteryDivider } from '../core/circuit';
-import { addComponent, computeCriticalWarnings, getExternalPinClaims, getPinOccupancy, reassignComponentPin } from '../core/hardware';
-import { state } from '../core/state';
+import { computeCriticalWarnings, getExternalPinClaims, getPinOccupancy } from '../core/hardware';
 import { setLocale } from '../i18n/index';
 import { appBus, deriveWorkspace, settingsStore } from '../store';
+import { addComponent, reassignComponentPin } from '../store/project';
 import type { ActiveComponentInstance, BoardProfile } from '../types';
 import { openProjectCharter } from '../ui/charter';
 import { renderActiveComponentsInspector } from '../ui/inspector';
@@ -17,6 +17,7 @@ import { openComponentInfo } from '../ui/modals/component-info';
 import { updateBoardSvgState } from '../ui/workbench/board-layer';
 import { bindBoardPinInfo } from '../ui/workbench/pin-info';
 import { createCanvasEnv, DESKTOP, type CanvasEnv } from './helpers/canvas-env';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -57,7 +58,7 @@ function wire(partDefId: string, leg: string, boardPinId: string): { id: string;
 }
 
 async function moduleOn(pin: string): Promise<ActiveComponentInstance> {
-  await addComponent('ds18b20', { skipUndo: true });
+  await addComponent('ds18b20');
   const inst = state.active[state.active.length - 1];
   expect(reassignComponentPin(inst.instanceId, 'DQ', pin)).toBe(true);
   return inst;

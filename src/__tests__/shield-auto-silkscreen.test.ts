@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { sanitizeShieldDocument } from '../core/shield-summary';
-import { state } from '../core/state';
 import {
   autoSilkscreenLabelToGraphic,
   buildAutoSilkscreenLabels,
@@ -30,6 +29,7 @@ import { bindShieldLayerPopoverEvents, renderShieldLayerPopoverHtml } from '../w
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
+import { state } from './helpers/project-state';
 
 const FORBIDDEN_RE = /\bArduino\b/i;
 const tMock = (key: string): string => key;
@@ -268,7 +268,6 @@ describe('#75 persistence, undo & layer popover', () => {
     expect(store.doc?.silkscreenOptions).toBeUndefined();
     store.redo();
     expect(store.doc?.silkscreenOptions).toEqual({ showNames: false });
-    store.dispose();
   });
 
   it('renders three silkscreen checkboxes in the layer popover and a change updates the document', () => {
@@ -288,6 +287,5 @@ describe('#75 persistence, undo & layer popover', () => {
     expect(changed).toBe(1);
     slot.innerHTML = renderShieldLayerPopoverHtml(store, getShieldSkillCapabilities('beginner'), tMock);
     expect(slot.querySelector<HTMLInputElement>('[data-silk-opt="values"]')?.checked).toBe(false);
-    store.dispose();
   });
 });

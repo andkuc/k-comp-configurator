@@ -13,10 +13,10 @@ import {
   runShieldPreflightCheck,
   solderJointGapUm
 } from '../core/shield';
-import { state } from '../core/state';
 import type { AssemblyCollisionIssue, PlacedShieldPart, ShieldDocument } from '../types';
 import { renderShieldCheckHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 /** The tallest capacitor of the K-Comp V2, 5.6 mm wide: its metal top ends right where the Shield begins. */
@@ -194,6 +194,5 @@ describe('#157 where the finding is shown', () => {
     };
     expect(classesFor(C11.xUm)).toEqual(['shield-check-err']);
     expect(classesFor(23_600)).toEqual(['shield-check-warn']);
-    store.dispose();
   });
 });

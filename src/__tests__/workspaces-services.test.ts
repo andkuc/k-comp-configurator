@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG, KCOMP_AVR_V2_PACK, getModuleGuide, listPortableApis, loadDriverPackL10n, loadModuleGuides } from '../catalog';
-import { state, getActiveOnboardDefs } from '../core/state';
-import { addComponent } from '../core/hardware';
 import { getLocale, initI18n, loadLocale, setLocaleAsync, t } from '../i18n';
 import {
   createEmptyProgramIR,
@@ -13,6 +11,7 @@ import {
   registerCompilerProvider
 } from '../services';
 import { projectStore } from '../store';
+import { addComponent } from '../store/project';
 import {
   WORKSPACES,
   activateWorkspace,
@@ -20,6 +19,7 @@ import {
   initWorkspaceShell,
   setActiveWorkspace
 } from '../workspaces';
+import { state } from './helpers/project-state';
 
 function setupWorkspaceDom(boardId = 'esp32-s3-devkit') {
   initI18n();
@@ -137,7 +137,7 @@ describe('Top-Level Workspace Shell (Hardware / Program / Device / Shield PCB)',
     expect(document.getElementById('workspace')?.classList.contains('hidden')).toBe(false);
     expect(document.getElementById('workspaceStage')?.classList.contains('hidden')).toBe(true);
 
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     projectStore.recompute();
 
     // Switch to Shield PCB workspace (lazy-loaded!) -> displays live ESP32-S3 mechanical dimensions & netlist stats

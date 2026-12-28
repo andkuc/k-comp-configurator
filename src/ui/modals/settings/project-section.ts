@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings › Project: Auto-Save, reset panel layout and clear all local K-Comp data on this device (#68)
 import { escapeHtml } from '../../../core/html';
-import { clearAutoSaveDraft } from '../../../core/persistence';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { isAutoSaveEnabled, resetLayoutPrefs } from '../../chrome-prefs';
+import { clearDraft } from '../../draft';
 
 /** Every browser-storage key the configurator writes starts with this prefix. */
 export const LOCAL_DATA_PREFIX = 'kcomp_';
@@ -87,7 +87,7 @@ export function bindProjectSection(body: HTMLElement, rerender: () => void): voi
 
   body.querySelector<HTMLButtonElement>('#btnSettingsClearData')?.addEventListener('click', () => {
     if (!window.confirm(t('settings.clearDataConfirm'))) return;
-    clearAutoSaveDraft();
+    clearDraft();
     clearKcompBrowserData();
     reloadPage();
   });

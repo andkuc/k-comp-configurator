@@ -196,6 +196,12 @@ export function synthesizeShieldLogicalSignals(
   return out;
 }
 
+/** Whether somebody worked on this Shield. Opening the tab alone puts one there with the headers and holes of the board. */
+export function hasShieldWork(doc: ShieldDocument): boolean {
+  return doc.parts.some((p) => !p.locked) || doc.traces.length > 0 || doc.vias.length > 0 || doc.zones.length > 0 || doc.graphics.length > 0
+    || doc.outline.baseRectUm !== undefined || doc.outline.mode === 'custom-edge-cuts';
+}
+
 /**
  * Pure, O(N) projection of a ShieldDocument into lightweight summary metrics, pin claims
  * & logical signals used by DerivedWorkspace without loading the heavy Shield PCB engine.

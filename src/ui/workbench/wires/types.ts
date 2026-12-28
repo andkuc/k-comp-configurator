@@ -85,8 +85,6 @@ export interface WireDragState {
   compPinId: string;
   color: string;
   isI2C: boolean;
-  origHeader: string | null;
-  origPin: string | null | undefined;
   startPt: Point2D;
   exitX: number;
   vertical: boolean;

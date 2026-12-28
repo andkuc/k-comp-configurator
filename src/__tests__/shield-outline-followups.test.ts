@@ -25,10 +25,10 @@ import {
   restoreParametricOutline,
   runShieldDrc
 } from '../core/shield';
-import { state } from '../core/state';
 import { bindOutlineInspectorEvents, renderOutlineInspectorHtml } from '../workspaces/views/shield/outline-inspector';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import type { BoardProfile, PointUm, ShieldBoardOutline, ShieldDocument, ShieldGraphicItem } from '../types';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const SHIELD_BOARDS: BoardProfile[] = Object.values(BOARDS).filter((b) => boardSupportsShield(b));

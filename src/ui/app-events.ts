@@ -2,24 +2,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Global Hardware Workbench DOM Event & Keyboard Shortcut Bindings
 import type { FlashTargetOptions } from '../types';
-import { getActiveBoard, getActiveOnboardVariant, getNextOnboardVariantId, setActiveCarrierEnabled } from '../boards';
-import { getSketchDownloadFilename, normalizeCodeProfile } from '../core/code-profiles';
-import { computeDipStates, toggleOnboardComponent } from '../core/hardware';
-import {
-  applyProjectDocument,
-  clearAutoSaveDraft,
-  loadPreset,
-  pushUndoState,
-  resetToNewDesign,
-  scheduleAutoSave
-} from '../core/persistence';
-import { getProjectSlug, isCatalogGroupMode, state } from '../core/state';
+import { getActiveBoard, getActiveOnboardVariant, getNextOnboardVariantId } from '../boards';
+import { getSketchDownloadFilename } from '../core/code-profiles';
+import { isCatalogGroupMode, state } from '../core/state';
+import { getProjectSlug } from '../core/project-name';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { appBus } from '../store';
+import {
+  loadPreset, openProject, resetToNewDesign, setCarrierEnabled, setCodeProfile, setOnboardVariant, setPowerRailMode, setProjectName, setViewSetting,
+  toggleOnboardComponent
+} from '../store/project';
 import { activateWorkspace } from '../workspaces';
 import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
-import { renderSketchCode } from './code-preview';
-import { $, showToast, syncProjectNameUI, syncWorkbenchToggles } from './dom-utils';
+import { chooseBoard } from './board-switcher';
+import { $, showToast } from './dom-utils';
+import { clearDraft, writeDraft } from './draft';
 import { redoStep, undoStep } from './history';
 import { renderCatalogList, renderCategoryTabs } from './inspector';
 import { closeDialog } from './layout/dialog';
@@ -28,13 +25,12 @@ import { refreshOpenBlockInfoSafe } from './lazy-modals';
 import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
 import {
-  closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, syncCarrierToggleUI, toggleMobileMenu
+  closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, toggleMobileMenu
 } from './topbar-chrome';
 import { placementInputFor } from './workbench/placement/input';
 
 export interface AppEventDeps {
   recomputeAndRender: () => void;
-  switchBoard: (boardId: string) => Promise<void>;
   openPrintStopSheet: () => void;
   openProjectCharterLazy: () => Promise<void>;
   openSvgLibrary: () => void;
@@ -43,9 +39,7 @@ export interface AppEventDeps {
   closeSettingsModal: () => void;
   exportMasterSvg: () => void;
   quickRotateComponent: (instanceId: string, deltaDeg: number) => void;
-  syncCarrierVisuals: () => void;
   renderDockedComponentsAndWires: () => void;
-  resetViewFit: () => void;
   applyViewBox: () => void;
   setHoveredNet: (netId: string | null) => void;
   setHwHover: (hwId: string | null) => void;
@@ -81,12 +75,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   });
 
   const projInp = $('#projectNameInput') as HTMLInputElement | null;
-  projInp?.addEventListener('input', (e: Event) => {
-    state.projectName = (e.target as HTMLInputElement).value;
-    syncProjectNameUI();
-    renderSketchCode(computeDipStates());
-    scheduleAutoSave();
-  });
+  projInp?.addEventListener('input', () => setProjectName(projInp.value));
 
   const presetSel = $('#presetSelect') as HTMLSelectElement | null;
   presetSel?.addEventListener('change', (e: Event) => {
@@ -97,25 +86,16 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   ($('#boardSelect') as HTMLSelectElement | null)?.addEventListener('change', (e: Event) => {
     const val = (e.target as HTMLSelectElement).value;
-    if (val) void deps.switchBoard(val);
+    if (val) void chooseBoard(val);
   });
 
   ($('#codeProfileSelect') as HTMLSelectElement | null)?.addEventListener('change', (e: Event) => {
-    state.codeProfile = normalizeCodeProfile((e.target as HTMLSelectElement).value, getActiveBoard());
-    renderSketchCode(computeDipStates());
-    scheduleAutoSave();
+    setCodeProfile((e.target as HTMLSelectElement).value);
   });
 
   ($('#btnCarrierToggle') as HTMLElement | null)?.addEventListener('click', () => {
-    const board = getActiveBoard();
-    if (!board.carrier) return;
-    pushUndoState();
-    state.carrierEnabled = !state.carrierEnabled;
-    setActiveCarrierEnabled(state.carrierEnabled);
-    deps.syncCarrierVisuals();
-    syncCarrierToggleUI();
-    deps.resetViewFit();
-    deps.recomputeAndRender();
+    if (!getActiveBoard().carrier) return;
+    setCarrierEnabled(!state.carrierEnabled);
     showToast(state.carrierEnabled ? t('toast.carrierOn') : t('toast.carrierOff'));
   });
 
@@ -127,10 +107,10 @@ export function bindUIEvents(deps: AppEventDeps): void {
   const switchAutoSave = (next: boolean): void => {
     setAutoSaveEnabled(next);
     if (next) {
-      scheduleAutoSave(true);
+      writeDraft();
       showToast(t('toast.autoSaveEnabled'));
     } else {
-      clearAutoSaveDraft();
+      clearDraft();
       showToast(t('toast.autoSaveDisabled'));
     }
   };
@@ -165,8 +145,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (!file) return;
     try {
       const text = await file.text();
-      await applyProjectDocument(JSON.parse(text), true);
-      showToast(t('toast.loadedFile', { file: file.name }));
+      if (await openProject(JSON.parse(text))) showToast(t('toast.loadedFile', { file: file.name }));
     } catch (err) {
       console.error(err);
       showToast(t('toast.loadError'));
@@ -205,17 +184,15 @@ export function bindUIEvents(deps: AppEventDeps): void {
   });
 
   ($('#btnWireMode') as HTMLElement | null)?.addEventListener('click', () => {
-    state.wireMode = state.wireMode === 'smart' ? 'curved' : 'smart';
-    syncWorkbenchToggles();
+    setViewSetting('wireMode', state.wireMode === 'smart' ? 'curved' : 'smart');
     showToast(state.wireMode === 'smart' ? t('toast.wireSmart') : t('toast.wireCurved'));
-    deps.renderDockedComponentsAndWires();
-    scheduleAutoSave();
   });
   ($('#btnSnapGrid') as HTMLElement | null)?.addEventListener('click', () => {
-    state.snapToGrid = !state.snapToGrid;
-    syncWorkbenchToggles();
+    setViewSetting('snapToGrid', !state.snapToGrid);
     showToast(state.snapToGrid ? t('toast.gridOn') : t('toast.gridOff'));
-    scheduleAutoSave();
+  });
+  ($('#btnPowerRailMode') as HTMLElement | null)?.addEventListener('click', () => {
+    setPowerRailMode(state.powerRailMode === 'rail' ? 'smart' : 'rail');
   });
   ($('#btnAutoLayout') as HTMLElement | null)?.addEventListener('click', () => closeHudOptions());
   ($('#btnResetPositions') as HTMLElement | null)?.addEventListener('click', () => closeHudOptions());
@@ -292,11 +269,9 @@ export function bindUIEvents(deps: AppEventDeps): void {
     if (!modeOb) return;
     const nextId = getNextOnboardVariantId(modeOb, state.onboardVariants);
     if (!nextId) return;
-    pushUndoState();
-    state.onboardVariants[modeOb.id] = nextId;
+    setOnboardVariant(modeOb.id, nextId);
     const nextVariant = getActiveOnboardVariant(modeOb, state.onboardVariants);
     showToast(nextVariant?.isLowMemory ? t('toast.oledPaged') : t('toast.oledFull'));
-    deps.recomputeAndRender();
   });
 
   const closeInfoModal = (): void => {

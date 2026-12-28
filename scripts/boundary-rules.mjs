@@ -15,12 +15,19 @@ export const STATE_FORBIDDEN_ZONES = ['src/core/codegen/', 'src/services/', 'src
 /** [STATE-RATCHET] Legacy files inside a forbidden zone that still import `core/state`. */
 export const STATE_ZONE_BASELINE = new Set([]);
 
-/** [LAYER] `core ↛ store`: the only core files still allowed to import the store layer. */
-export const CORE_STORE_BASELINE = new Set([
-  'src/core/code-blocks.ts',
-  'src/core/hardware/mutations.ts',
-  'src/core/persistence.ts'
-]);
+/** [PROJECT-WRITE] The project, open for writing (#54). Everybody else reads it through `core/state`. */
+export const PROJECT_MODULE = 'src/core/project-state.ts';
+
+/** [PROJECT-WRITE] Changes go through `changeProject()`, which adds the undo step, the drawing and the draft. */
+const mayWriteProject = (rel) => rel === STATE_MODULE || rel.startsWith('src/store/project/');
+
+/** [PROJECT-WRITE] What gets past the readonly types of `state`: `tsc` finds everything else. */
+const WRITE_DETOURS = [
+  ['Object.assign() on state', /\bObject\s*\.\s*assign\s*\(\s*state\b/],
+  ['a cast of state', /\bstate\s+as\b(?!\s+const\b)/],
+  ['a cast of a part of state', /\bstate(?:\s*\??\.\s*[\w$]+|\s*!|\s*\[[^\]]*\])+\s+as\s+(?:any|unknown)\b/],
+  ['a cast to a writable type', /\bas\s+(?:unknown\s+as\s+)?(?:ProjectState|EditableInstance)\b/]
+];
 
 /** [HEADLESS+] Layers that must stay free of browser globals, DOM element types and viewport queries. */
 export const HEADLESS_PLUS_LAYERS = new Set(['types', 'boards', 'catalog', 'store', 'services', 'core']);
@@ -31,7 +38,6 @@ export const HEADLESS_PLUS_LAYERS = new Set(['types', 'boards', 'catalog', 'stor
  */
 export const HEADLESS_PLUS_BASELINE = {
   'src/boards/index.ts': ['window'],
-  'src/core/persistence.ts': ['localStorage', 'window'],
   // Browser JS embedded in the generated standalone iBOM / paper-template HTML, not executed by the app.
   'src/core/shield/export/ibom.ts': ['localStorage', 'window'],
   'src/core/shield/export/paper-template.ts': ['window'],
@@ -64,18 +70,20 @@ export function detectBrowserTokens(code) {
  * `code` is comment-stripped source, `targets` are resolved repo-relative import paths. Test files are excluded by the caller.
  */
 
-/** Evaluates the three ratchets over all runtime files and returns `{ errors, hints }`. */
+/** The detours of WRITE_DETOURS a comment-stripped source takes. */
+export function detectWriteDetours(code) {
+  return WRITE_DETOURS.filter(([, re]) => re.test(code)).map(([name]) => name);
+}
+
+/** Evaluates the three rules over all runtime files and returns `{ errors, hints }`. */
 export function evaluateRatchets(records, opts = {}) {
   const stateCeiling = opts.stateCeiling ?? STATE_IMPORT_CEILING;
   const stateZoneBaseline = opts.stateZoneBaseline ?? STATE_ZONE_BASELINE;
-  const coreStoreBaseline = opts.coreStoreBaseline ?? CORE_STORE_BASELINE;
   const headlessBaseline = opts.headlessBaseline ?? HEADLESS_PLUS_BASELINE;
-  const getLayer = (rel) => rel.split('/')[1] || 'root';
 
   const errors = [];
   const hints = [];
   const stateImporters = [];
-  const coreStoreSeen = new Set();
   const seenFiles = new Set(records.map((r) => r.rel));
 
   for (const { rel, layer, code, targets } of records) {
@@ -86,10 +94,11 @@ export function evaluateRatchets(records, opts = {}) {
       }
     }
 
-    if (layer === 'core' && targets.some((t) => getLayer(t) === 'store')) {
-      coreStoreSeen.add(rel);
-      if (!coreStoreBaseline.has(rel)) {
-        errors.push(`[LAYER] core must not import store (${rel}); emit an appBus event or move the logic into src/store/`);
+    if (!mayWriteProject(rel)) {
+      const detours = detectWriteDetours(code);
+      if (targets.includes(PROJECT_MODULE)) detours.unshift(`an import of ${PROJECT_MODULE}`);
+      if (detours.length > 0) {
+        errors.push(`[PROJECT-WRITE] ${rel} writes past the project actions with ${detours.join(', ')}; use an action of src/store/project/ or changeProject()`);
       }
     }
 
@@ -114,9 +123,6 @@ export function evaluateRatchets(records, opts = {}) {
   }
   for (const rel of stateZoneBaseline) {
     if (!stateImporters.includes(rel)) hints.push(`[STATE-RATCHET] ${rel} no longer imports core/state — remove from STATE_ZONE_BASELINE`);
-  }
-  for (const rel of coreStoreBaseline) {
-    if (!coreStoreSeen.has(rel)) hints.push(`[LAYER] ${rel} no longer imports store — remove from CORE_STORE_BASELINE`);
   }
   for (const rel of Object.keys(headlessBaseline)) {
     if (!seenFiles.has(rel)) hints.push(`[HEADLESS+] ${rel} no longer exists — remove from HEADLESS_PLUS_BASELINE`);

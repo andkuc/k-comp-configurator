@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Structure Patterns UI Panel — Declarative Config-Schema Form Renderer, Active Chips & Code Spotlight
-import type { CodeBlockInstance, PatternConfigField, PatternEvalContext } from '../types';
+import type { CodeBlockInstance, DeepReadonly, PatternConfigField, PatternEvalContext } from '../types';
 import { escapeHtml } from '../core/html';
 import { state } from '../core/state';
 import { $ } from './dom-utils';
 import {
   buildPatternEvalContextFromState,
   getPatternSpec,
-  normalizePatternConfig,
-  removeCodeBlock
+  normalizePatternConfig
 } from '../core/code-blocks';
 import { resolveFieldBounds, resolveFieldOptions } from '../core/patterns';
 import { getLocale, t } from '../i18n/index';
 import { appBus } from '../store/bus';
+import { removeCodeBlock, setCodeBlockField, setViewSetting } from '../store/project';
 
 export function setSpotlightBlock(blockId: string | null): void {
   const codePre = $('#codeOutput') as HTMLElement | null;
@@ -82,7 +82,7 @@ function renderConfigFieldHtml(
 }
 
 export function buildPatternConfigEditorHtml(
-  blk: CodeBlockInstance,
+  blk: DeepReadonly<CodeBlockInstance>,
   ctx: PatternEvalContext
 ): string {
   const spec = getPatternSpec(blk.type);
@@ -116,6 +116,20 @@ export function buildPatternConfigEditorHtml(
     </div>
     <div class="cb-editor-body">${parts.join('')}</div>`;
 }
+
+type EditorField = HTMLInputElement | HTMLSelectElement;
+
+/** Counts how often somebody went into a field: what is typed during one visit is one undo step. */
+let fieldVisits = 0;
+
+function readField(field: EditorField): string | number | boolean {
+  if (field instanceof HTMLInputElement && field.type === 'checkbox') return field.checked;
+  if (field.type === 'number') return field.value === '' ? '' : Number(field.value);
+  return field.value;
+}
+
+/** The values in the open editor. As long as the block has the same ones, nobody but the editor changed them. */
+let shownConfig = '';
 
 export function renderCodeBlocksUI(): void {
   const hintsBtn = $('#btnCodeHints') as HTMLElement | null;
@@ -220,7 +234,9 @@ export function renderCodeBlocksUI(): void {
       editorBox.dataset.editingLang === currentLang &&
       !editorBox.classList.contains('hidden');
 
-    if (sameEditor && isFocusedInside) return;
+    // The fields stay while somebody types in them, except when undo gave the block other values.
+    if (sameEditor && isFocusedInside && JSON.stringify(editBlk.config) === shownConfig) return;
+    const focusedKey = isFocusedInside ? (activeEl as HTMLElement).dataset.cbKey : undefined;
 
     const html = buildPatternConfigEditorHtml(editBlk, ctx);
     if (!html) {
@@ -234,28 +250,25 @@ export function renderCodeBlocksUI(): void {
     editorBox.dataset.editingBlock = editBlk.blockId;
     editorBox.dataset.editingLang = currentLang;
     editorBox.innerHTML = html;
+    shownConfig = JSON.stringify(editBlk.config);
 
     editorBox.querySelector<HTMLElement>('#btnCloseCbEditor')?.addEventListener('click', () => {
       state.editingBlockId = null;
       renderCodeBlocksUI();
     });
 
-    editorBox.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-cb-key]').forEach((inp) => {
+    editorBox.querySelectorAll<EditorField>('[data-cb-key]').forEach((inp) => {
       const key = inp.dataset.cbKey;
       if (!key) return;
-      const isCheckbox = inp instanceof HTMLInputElement && inp.type === 'checkbox';
-      const isNumber = inp instanceof HTMLInputElement && inp.type === 'number';
-      const evt = inp.tagName === 'SELECT' || isCheckbox ? 'change' : 'input';
+      const evt = inp.tagName === 'SELECT' || inp.type === 'checkbox' ? 'change' : 'input';
+      inp.addEventListener('focus', () => { fieldVisits++; });
       inp.addEventListener(evt, () => {
-        if (isCheckbox) {
-          editBlk.config[key] = (inp as HTMLInputElement).checked;
-        } else if (isNumber) {
-          editBlk.config[key] = inp.value === '' ? '' : Number(inp.value);
-        } else {
-          editBlk.config[key] = inp.value;
-        }
-        appBus.emit('workspace:recompute');
+        const block = state.codeBlocks.find((b) => b.blockId === editBlk.blockId);
+        if (!block) return;
+        shownConfig = JSON.stringify({ ...block.config, [key]: readField(inp) });
+        setCodeBlockField(block.blockId, key, readField(inp), `${block.blockId}:${key}:${fieldVisits}`);
       });
+      if (key === focusedKey) inp.focus();
     });
   }
 }
@@ -271,8 +284,7 @@ export function bindCodeBlocksEvents(): void {
   const hintsBtn = $('#btnCodeHints') as HTMLElement | null;
   if (hintsBtn) {
     hintsBtn.addEventListener('click', () => {
-      state.codeHints = !state.codeHints;
-      appBus.emit('workspace:recompute');
+      setViewSetting('codeHints', !state.codeHints);
     });
   }
 }

@@ -5,7 +5,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { serializeProjectDocument } from '../core/persistence';
 import {
   LAB_CNC_RULES,
   ShieldCommandStack,
@@ -36,10 +35,11 @@ import {
   runShieldPreflightCheck,
   snapRouteTarget
 } from '../core/shield';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
+import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { state } from './helpers/project-state';
 
 function resetBoard(boardId: string) {
   initI18n();
@@ -110,7 +110,7 @@ describe('2-Layer Interactive 45° Routing, Via-Flip, MST Ratsnest & Single-Net 
       originXUm: 30480,
       originYUm: 30480
     });
-    doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
 
     const before = computeShieldConnectivity(doc);
     // 3 nets need routing: NET_D8 (header -> R1.1), NET_S_LED_1 (R1.2 -> D1.A), NET_GND (header -> D1.K)
@@ -127,7 +127,7 @@ describe('2-Layer Interactive 45° Routing, Via-Flip, MST Ratsnest & Single-Net 
     const via = createRuleVia(doc, rPad2.netId, midX, midY);
     const segBot = polylineToTraceSegments(build45PolylineUm(midX, midY, dPadA.xUm, dPadA.yUm, 'diag-first'), rPad2.netId, 'B.Cu', 300);
 
-    doc = stack.execute(doc, cmdAddRoute([...segTop, ...segBot], [via], '2-Layer Route'));
+    doc = stack.execute({ doc }, cmdAddRoute([...segTop, ...segBot], [via], '2-Layer Route')).doc;
     const after = computeShieldConnectivity(doc);
     expect(after.totalAirwires).toBe(2);
     expect(after.routedNetCount).toBe(1);
@@ -273,16 +273,16 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
       originYUm: 25400,
       params: { loadVoltageV: 12, loadCurrentMa: 1500, inductive: true }
     });
-    doc = stack.execute(doc, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets));
+    doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
 
     const drainNet = mos.newNets.find((n) => n.id.includes('DRAIN'))!;
     // Route drain net too narrow (0.30 mm for 1.5 A -> ΔT > 10 K)
     doc = stack.execute(
-      doc,
+      { doc },
       cmdAddRoute([
         { id: 'tr_drain_thin', netId: drainNet.id, layer: 'F.Cu', x1Um: 38100, y1Um: 25400, x2Um: 38100, y2Um: 34290, widthUm: 300 }
       ])
-    );
+    ).doc;
 
     expect(calcIpc2221TempRiseC(1500, 300, 1)).toBeGreaterThan(15);
     const ipcBefore = analyzeIpc2221Traces(doc, 10);
@@ -292,14 +292,14 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
 
     // Execute 1-click width fix!
     if (drainIssue!.fix?.kind === 'widen-net') {
-      doc = stack.execute(doc, cmdResizeNetTraces(drainIssue!.fix.netId, drainIssue!.fix.targetWidthUm, doc));
+      doc = stack.execute({ doc }, cmdResizeNetTraces(drainIssue!.fix.netId, drainIssue!.fix.targetWidthUm, doc)).doc;
     }
     const widened = doc.traces.find((t) => t.id === 'tr_drain_thin')!;
     expect(widened.widthUm).toBeGreaterThanOrEqual(600);
     expect(analyzeIpc2221Traces(doc, 10).issues.some((i) => i.netId === drainNet.id)).toBe(false);
 
     // Undo restores original width cleanly
-    doc = stack.undo(doc)!;
+    doc = stack.undo({ doc })!.doc;
     expect(doc.traces.find((t) => t.id === 'tr_drain_thin')!.widthUm).toBe(300);
   });
 
@@ -310,23 +310,23 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
 
     // Place a clean Fab-Standard trace (0.30 mm) + Fab-Standard via (0.30/0.60 mm) inside compact shield
     doc = stack.execute(
-      doc,
+      { doc },
       cmdAddRoute(
         [{ id: 'tr_fab', netId: 'NET_D5', layer: 'F.Cu', x1Um: 30000, y1Um: 30000, x2Um: 40000, y2Um: 30000, widthUm: 300 }],
         [{ id: 'via_fab', netId: 'NET_D5', xUm: 40000, yUm: 30000, drillUm: 300, diameterUm: 600 }]
       )
-    );
+    ).doc;
     expect(runShieldDrc(doc, board)).toEqual([]);
 
     // Switch manufacturing profile to Lab CNC Mill (0.60 mm min trace, 0.80/1.80 mm min via)
-    doc = stack.execute(doc, cmdChangeDesignRules(doc.rules, LAB_CNC_RULES));
+    doc = stack.execute({ doc }, cmdChangeDesignRules(doc.rules, LAB_CNC_RULES)).doc;
     const cncDrc = runShieldDrc(doc, board);
     expect(cncDrc.some((i) => i.code === 'DRC_TRACE_WIDTH')).toBe(true);
     expect(cncDrc.some((i) => i.code === 'DRC_VIA_RULES')).toBe(true);
 
     // Apply 1-click DRC fixes -> Lab CNC DRC becomes clean!
-    doc = stack.execute(doc, cmdNormalizeTraceWidthsToRules(doc));
-    doc = stack.execute(doc, cmdNormalizeViasToRules(doc));
+    doc = stack.execute({ doc }, cmdNormalizeTraceWidthsToRules(doc)).doc;
+    doc = stack.execute({ doc }, cmdNormalizeViasToRules(doc)).doc;
     expect(runShieldDrc(doc, board)).toEqual([]);
 
     // ERC detects reversed LED polarity & missing series resistor
@@ -338,8 +338,8 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
       ...createPlacedPart({ ...doc, parts: [...doc.parts, badLed] }, 'LED_D5mm', 45000, 42000)!,
       padNets: { A: 'NET_5V', K: 'NET_GND' }
     };
-    doc = stack.execute(doc, cmdPlacePart(badLed));
-    doc = stack.execute(doc, cmdPlacePart(bareLed));
+    doc = stack.execute({ doc }, cmdPlacePart(badLed)).doc;
+    doc = stack.execute({ doc }, cmdPlacePart(bareLed)).doc;
 
     const erc = runShieldErc(doc, computeShieldConnectivity(doc));
     expect(erc.some((i) => i.code === 'ERC_REVERSED_POLARITY' && i.partId === badLed.id)).toBe(true);

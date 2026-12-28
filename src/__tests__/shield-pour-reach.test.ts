@@ -19,11 +19,11 @@ import {
   type ResolvedPad,
   type ShieldDiagnosticIssue
 } from '../core/shield';
-import { state } from '../core/state';
 import { loadLocale, setLocale } from '../i18n';
 import type { ActiveComponentInstance, IntUm, PointUm, ShieldCopperZone, ShieldDocument, ShieldTraceSegment } from '../types';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { copperOf } from './helpers/copper-area';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const mil = (n: number): IntUm => Math.round(n * 25.4);
@@ -162,7 +162,6 @@ describe('#203 the coach says why', () => {
     expect(airwiresOf(store.doc)).toBe(0);
     store.undo();
     expect(store.doc.zones.find((z) => z.id === 'z5')?.clearanceUm).toBe(mil(78));
-    store.dispose();
   });
 
   it('an area that reaches nothing disappears as dead copper, and the finding says so', () => {

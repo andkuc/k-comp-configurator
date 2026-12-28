@@ -5,18 +5,18 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveBoard, setActiveBoard } from '../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
-import { addComponent, computeSupplies, computeUsbCurrent, getCompDef, getPendingPins } from '../core/hardware';
-import { restoreSnapshot } from '../core/persistence';
+import { computeSupplies, computeUsbCurrent, getCompDef, getPendingPins } from '../core/hardware';
 import { boardToMaster } from '../core/routing';
-import { state } from '../core/state';
 import { setLocale, setLocaleAsync, t } from '../i18n/index';
 import { appBus, deriveWorkspace, settingsStore } from '../store';
+import { addComponent, getHistoryDepth, performUndo } from '../store/project';
 import type { ActiveComponentInstance, CircuitPartInstance } from '../types';
 import { giveOwnSupply, syncHardwareCircuitUi, takeOffSupply } from '../ui/circuit-bridge';
 import { renderActiveComponentsInspector, renderWarnings } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals/component-info';
 import { getModuleLinkHost, listModulePins } from '../ui/workbench/wires/module-links';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
+import { state } from './helpers/project-state';
 
 let env: CanvasEnv;
 let rendered: Promise<void> = Promise.resolve();
@@ -30,7 +30,7 @@ const battery = (): CircuitPartInstance => partsOf('battery')[0];
 const inst = (n = 0): ActiveComponentInstance => state.active[n];
 const pinOf = (instanceId: string, pinId: string): Pt => listModulePins().find((p) => p.instanceId === instanceId && p.pinId === pinId)!;
 const partPin = (partId: string, pinId: string): Pt => getModuleLinkHost()!.listTargets().find((p) => p.partId === partId && p.pinId === pinId)!.pt;
-const steps = (): number => state.undoStack.length;
+const steps = (): number => getHistoryDepth().undo;
 
 async function show(): Promise<void> {
   appBus.emit('workspace:recompute');
@@ -41,11 +41,6 @@ async function giveBattery(n = 0): Promise<void> {
   button('own', n).click();
   await vi.waitFor(() => expect(inst(n).supplyNets).toBeDefined());
   await rendered;
-}
-
-function undo(): void {
-  restoreSnapshot(state.undoStack.pop()!);
-  appBus.emit('workspace:recompute');
 }
 
 /** A drag with the mouse, from one place on the canvas to another. */
@@ -112,7 +107,7 @@ describe('one click in the module card', () => {
     expect(document.querySelector(`[data-wire-key="${inst().instanceId}::5V"]`), 'no wire to the board any more').toBeNull();
     expect(el('.comp-supply-row').textContent).toContain('Power comes from BT1 (4× AA).');
 
-    undo();
+    await performUndo();
     await rendered;
     expect([state.circuit?.parts ?? [], inst().supplyNets, Boolean(inst().pinMap['5V'])]).toEqual([[], undefined, true]);
   });
@@ -125,7 +120,7 @@ describe('one click in the module card', () => {
     await Promise.all([giveOwnSupply(instanceId), giveOwnSupply(instanceId)]);
     expect([partsOf('battery').length, steps() - from]).toEqual([1, 1]);
 
-    undo();
+    await performUndo();
     await rendered;
     expect([state.circuit?.parts ?? [], inst().supplyNets]).toEqual([[], undefined]);
   });

@@ -8,14 +8,15 @@ import {
   addDiscretePart, assignPartPinNet, connectModulesToShield, connectToJack, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield,
   wireModuleSource
 } from '../core/circuit';
-import { addComponent, connectModuleToSource, disconnectModuleFromSource, getSupplyLoads } from '../core/hardware';
+import { connectModuleToSource, disconnectModuleFromSource, getSupplyLoads } from '../core/hardware';
 import {
   computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, renderAutoSchematicSvg, resolveAllPads, runShieldErc, solveShieldDcOperatingPoint
 } from '../core/shield';
-import { state } from '../core/state';
+import { addComponent } from '../store/project';
 import type { PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 const GND_PIN: Readonly<Record<string, string>> = { 'kcomp-v2': 'PWR_GND1', 'esp32-s3-devkit': 'GND_L1' };
 const BOTH = ['kcomp-v2', 'esp32-s3-devkit'] as const;
@@ -23,7 +24,7 @@ const BOTH = ['kcomp-v2', 'esp32-s3-devkit'] as const;
 /** Modules on a motor battery (4 AA, or `choice`), if asked for behind a connector on the Shield, and beside the battery of the board. */
 async function design(boardId: string, modules: string[], opts: { order?: ReadonlyArray<'board' | 'motor'>; choice?: string; connector?: 'jst-xh' | 'terminal' | 'dc-jack' } = {}): Promise<void> {
   resetArchEnv(boardId);
-  for (const id of modules) await addComponent(id, { skipUndo: true });
+  for (const id of modules) await addComponent(id);
   const board = BOARDS[boardId];
   let doc = createEmptyCircuit(boardId);
   for (const kind of opts.order ?? ['motor']) {
@@ -106,7 +107,7 @@ describe('the net of a servo with its own battery on the Shield', () => {
   it('back on the board it is 5V again, and the Shield keeps the place of the servo', async () => {
     await design('kcomp-v2', ['sg90-180']);
     const doc = shieldOf();
-    disconnectModuleFromSource(state.active[0]);
+    disconnectModuleFromSource(state, state.active[0]);
     const next = shieldOf(false, doc);
     expect(netAt(next, 'sg90-180', '5V')!.id).toBe('NET_5V');
     expect(moduleOf(next, 'sg90-180')).toMatchObject({ id: moduleOf(doc, 'sg90-180').id, xUm: moduleOf(doc, 'sg90-180').xUm });

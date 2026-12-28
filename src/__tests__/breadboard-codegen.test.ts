@@ -4,16 +4,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATALOG } from '../catalog';
-import { setActiveBoard } from '../boards';
-import { state, getActiveOnboardDefs } from '../core/state';
+import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
-import { addComponent, computeDipStates } from '../core/hardware';
+import { computeDipStates } from '../core/hardware';
 import { allocateBreadboardRails } from '../core/breadboard';
 import { buildBreadboardBaseLayer, renderBreadboardActiveRails } from '../ui/workbench/breadboard-svg';
 import { buildSketchString } from '../core/codegen';
-import { addCodeBlock } from '../core/code-blocks';
+import { addCodeBlock, addComponent } from '../store/project';
 import { bindCodeBlocksEvents, renderCodeBlocksUI } from '../ui/code-blocks-panel';
+import { state } from './helpers/project-state';
 
 function resetAll() {
   initI18n();
@@ -111,8 +111,8 @@ describe('Flat-C Sketch Code Generator', () => {
   it('generates clean .ino sketch with OLED paged toggle, fail-fast checks, and structure blocks', async () => {
     state.onboard.onboard_oled = true;
     state.onboardVariants.onboard_oled = 'paged';
-    await addComponent('bmi160', { skipUndo: true });
-    await addComponent('sg90-180', { pinOverrides: { PWM: 'D9' }, skipUndo: true });
+    await addComponent('bmi160');
+    await addComponent('sg90-180', { pinOverrides: { PWM: 'D9' } });
     addCodeBlock('fsm');
 
     const sketch = buildSketchString(computeDipStates());

@@ -48,9 +48,9 @@ import {
 import { createShield3DViewer } from '../workspaces/views/shield/viewer3d/index';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { deriveWorkspace } from '../store/derived';
-import { state } from '../core/state';
 import { initI18n, t } from '../i18n';
 import type { BoardProfile, Body3dPrimitive, MechanicalKeepOutZone } from '../types';
+import { state } from './helpers/project-state';
 
 /** Instances per bucket (`<geometry>|<finish>`) of the instanced header / socket / lead meshes in a module group. */
 function instanceCounts(grp: THREE.Group): Record<string, number> {

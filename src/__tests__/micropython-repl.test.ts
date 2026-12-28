@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // MicroPython Serverless Raw-REPL Uploader, selftest.py & Device Workspace Integration Tests (M2)
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { initI18n, t } from '../i18n';
-import { state, getActiveOnboardDefs } from '../core/state';
-import { addComponent, computeDipStates } from '../core/hardware';
+import { computeDipStates } from '../core/hardware';
 import { buildSketchString } from '../core/codegen';
 import { buildSelfTestSpec, generateMicroPythonSelfTest } from '../core/selftest';
 import {
@@ -25,7 +24,9 @@ import {
   type WebSerialPortLike
 } from '../services';
 import { appBus, projectStore, settingsStore } from '../store';
+import { addComponent } from '../store/project';
 import { createDeviceWorkspaceModule } from '../workspaces/views/device-view';
+import { state } from './helpers/project-state';
 
 interface MockReplState {
   opened: boolean;
@@ -338,9 +339,9 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
   });
 
   it('generates a standalone @KTEST MicroPython self-test script with I2C, ADC, PWM and zero forbidden terms', async () => {
-    await addComponent('bmp280', { skipUndo: true });
-    await addComponent('soil-moisture', { skipUndo: true });
-    await addComponent('sg90-180', { skipUndo: true });
+    await addComponent('bmp280');
+    await addComponent('soil-moisture');
+    await addComponent('sg90-180');
 
     const derived = projectStore.recompute();
     const spec = buildSelfTestSpec({
@@ -367,7 +368,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
   });
 
   it('shows serverless Upload & Run .py and Run Self-Test (.py) controls in Device Workspace without a compile server', async () => {
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     const derived = projectStore.recompute();
     appBus.handle('codegen:getSketch', () => buildSketchString(computeDipStates()));
 

@@ -5,10 +5,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveBoard } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
-import { addComponent, computeDipStates, getCompDef } from '../core/hardware';
-import { state } from '../core/state';
+import { computeDipStates, getCompDef } from '../core/hardware';
 import { deriveWorkspace, settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { addComponent, getHistoryDepth } from '../store/project';
+import { resetHistory } from '../store/project/history';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { GESTURE_DEFAULTS } from '../ui/input/gestures';
 import { closeSheet } from '../ui/layout/sheet';
@@ -16,6 +17,7 @@ import { canvasDrags } from '../ui/workbench/canvas-drag';
 import { refreshTouchHitSizes, resetViewFit } from '../ui/workbench/layout';
 import { setHoveredNet } from '../ui/workbench/wires/net-highlight';
 import { createCanvasEnv, type CanvasEnv, type Pt } from './helpers/canvas-env';
+import { state } from './helpers/project-state';
 
 let env: CanvasEnv;
 let svg: SVGSVGElement;
@@ -85,7 +87,7 @@ afterAll(() => env.restoreWindow());
 beforeEach(async () => {
   env.reset(() => { void syncHardwareCircuitUi(deriveWorkspace()); });
   settingsStore.applyPreset('professional');
-  await addComponent('joystick-2axis', { skipUndo: true });
+  await addComponent('joystick-2axis');
   module = state.active[0].instanceId;
   const board = getActiveBoard();
   const a = addDiscretePart(createEmptyCircuit(board.id), 'resistor', { workbenchPos: { x: 960, y: 120 }, rotation: 0 });
@@ -97,7 +99,7 @@ beforeEach(async () => {
   resetViewFit();
   tap(svg); // nothing selected, whatever the test before left behind
   appBus.emit('workspace:recompute');
-  state.undoStack = [];
+  resetHistory();
   window.dispatchEvent(new Event('blur')); // the tap above is not the first half of a double tap
 });
 afterEach(() => {
@@ -138,7 +140,7 @@ describe('#95 every canvas drag can be taken back', () => {
         fit();
         expect(design(), at).toBe(designBefore);
         expect(picture(), at).toBe(pictureBefore);
-        expect(state.undoStack, at).toEqual([]);
+        expect(getHistoryDepth().undo, at).toBe(0);
         expect(svg.getAttribute('class') ?? '', at).not.toMatch(/dragging|rotating|wiring|panning|hovering/);
       }
     });
@@ -168,7 +170,7 @@ describe('#95 every canvas drag can be taken back', () => {
       expect(svg.getAttribute('viewBox')).not.toBe(viewBox);
       env.pointer('pointerup', window, 1, { x: START.x + 40, y: START.y + 30 });
       expect(design()).toBe(before);
-      expect(state.undoStack).toEqual([]);
+      expect(getHistoryDepth().undo).toBe(0);
       expect(state.focusedId).toBeNull();
     });
   }
@@ -178,14 +180,14 @@ describe('#95 every canvas drag can be taken back', () => {
     drag(card(), { x: 40, y: 30 });
     env.pointer('pointerup', window, 1, { x: START.x + 40, y: START.y + 30 });
     expect(inst().customPos).toBeTruthy();
-    expect(state.undoStack).toHaveLength(1);
+    expect(getHistoryDepth().undo).toBe(1);
     tap(partEl(partA));
     expect(info()).not.toBeNull();
     drag(partEl(partA), { x: 40, y: 30 });
     expect(info()).toBeNull();
     env.pointer('pointerup', window, 1, { x: START.x + 40, y: START.y + 30 });
     expect(part(partA).workbenchPos).not.toEqual({ x: 960, y: 120 });
-    expect(state.undoStack).toHaveLength(2);
+    expect(getHistoryDepth().undo).toBe(2);
   });
 });
 
@@ -200,12 +202,12 @@ describe('#95 taps', () => {
     expect(sheetItems()).toEqual(['Rotate 90°', 'Info & PDF docs', 'Remove']);
     pickAction('Rotate');
     expect(inst().rotation).toBe(90);
-    expect(state.undoStack).toHaveLength(1);
+    expect(getHistoryDepth().undo).toBe(1);
     tap(card());
     expect(sheetItems()).toContain('Reset position and rotation');
     pickAction('Reset position');
     expect(inst().rotation).toBe(0);
-    expect(state.undoStack).toHaveLength(2);
+    expect(getHistoryDepth().undo).toBe(2);
     tap(card());
     pickAction('Remove');
     expect(state.active).toEqual([]);
@@ -327,10 +329,10 @@ describe('#95 taps', () => {
     expect(info()).toMatch(/tap again|used/i);
     tap(zone);
     expect(Boolean(state.onboard[id])).toBe(!before);
-    const undo = state.undoStack.length;
+    const undo = getHistoryDepth().undo;
     const dip = computeDipStates().find((d) => !d.forcedOff && !d.lockedOn)!;
     tap(q(`[data-dip="${dip.id}"]`));
-    expect(state.undoStack.length).toBeGreaterThan(undo);
+    expect(getHistoryDepth().undo).toBeGreaterThan(undo);
   });
 
   it('optional-pin pad: explains itself, connects on the second tap', () => {

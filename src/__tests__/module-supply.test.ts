@@ -12,14 +12,14 @@ import {
 import { getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
 import {
-  addComponent, computeCurrentBudget, computeDipStates, computeSupplies, computeUsbCurrent, connectModuleToSource, disconnectModuleFromSource, getBatteryMonitor, getPendingPins,
-  getSupplyLoads, getWouldBeLoad, reassignComponentPin, setPowerRailMode, supplyFindingText, syncModulesWithCircuit
+  computeCurrentBudget, computeDipStates, computeSupplies, computeUsbCurrent, connectModuleToSource, disconnectModuleFromSource,
+  getBatteryMonitor, getPendingPins, getSupplyLoads, getWouldBeLoad, supplyFindingText, syncModulesWithCircuit
 } from '../core/hardware';
-import { applyProjectDocument, serializeProjectDocument } from '../core/persistence';
 import { computeSupplyStatuses, findSourceConnector, listModuleLoads, pickOwnSupply, type ModuleInstance } from '../core/power';
-import { state } from '../core/state';
+import { addComponent, openProject, reassignComponentPin, serializeProjectDocument, setPowerRailMode } from '../store/project';
 import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyFinding, SupplyLoad, SupplyStatus } from '../types';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -178,7 +178,7 @@ describe('the board and its own supply are left alone', () => {
 
   async function design(boardId: string, order: ReadonlyArray<'board' | 'motor'>, modules = ['sg90-180']): Promise<void> {
     resetArchEnv(boardId);
-    for (const id of modules) await addComponent(id, { skipUndo: true });
+    for (const id of modules) await addComponent(id);
     const board = BOARDS[boardId];
     let doc = createEmptyCircuit(boardId);
     for (const kind of order) {
@@ -251,8 +251,8 @@ describe('the board and its own supply are left alone', () => {
   it('nothing wires the servo back to 5 V by itself, a board pin of the user does', async () => {
     await design('kcomp-v2', ['motor']);
     const inst = state.active[0];
-    setPowerRailMode('rail', { skipUndo: true });
-    await addComponent('hcsr04', { skipUndo: true });
+    setPowerRailMode('rail');
+    await addComponent('hcsr04');
     expect([inst.supplyNets, inst.pinMap['5V']]).toEqual([{ '5V': 'NET_K1' }, undefined]);
     reassignComponentPin(inst.instanceId, '5V', 'PWR_5V');
     expect([inst.supplyNets, inst.pinMap['5V']]).toEqual([undefined, 'PWR_5V']);
@@ -260,7 +260,7 @@ describe('the board and its own supply are left alone', () => {
 
   it('back to the board: the servo gets 5 V again, the driver stays open', async () => {
     await design('kcomp-v2', ['motor'], ['sg90-180', 'tb6612fng']);
-    state.active.forEach(disconnectModuleFromSource);
+    state.active.forEach((inst) => disconnectModuleFromSource(state, inst));
     expect(state.active.map((i) => i.supplyNets)).toEqual([undefined, undefined]);
     expect([Boolean(state.active[0].pinMap['5V']), state.active[1].pinMap.M_VM]).toEqual([true, undefined]);
   });
@@ -269,10 +269,10 @@ describe('the board and its own supply are left alone', () => {
     await design('kcomp-v2', ['motor']);
     const saved = JSON.parse(JSON.stringify(serializeProjectDocument()));
     expect(saved.nodes[0].modules[0].supplyNets).toEqual({ '5V': 'NET_K1' });
-    await applyProjectDocument(saved);
+    await openProject(saved);
     expect([state.active[0].supplyNets, computeSupplies()[0].report!.consumers[0].instanceId]).toEqual([{ '5V': 'NET_K1' }, state.active[0].instanceId]);
     delete saved.nodes[0].circuit;
-    await applyProjectDocument(saved);
+    await openProject(saved);
     expect(state.active[0].supplyNets).toBeUndefined();
     expect(getPendingPins().map((p) => p.pinSpec.id)).toEqual(['5V']);
     await design('kcomp-v2', []);
@@ -283,7 +283,7 @@ describe('the board and its own supply are left alone', () => {
     await design('kcomp-v2', ['motor']);
     const inst = state.active[0];
     const change = (next: CircuitDocument): string[] => {
-      const lost = syncModulesWithCircuit(state.active, state.circuit!, next).map((d) => d.id);
+      const lost = syncModulesWithCircuit(state, state.circuit!, next).map((d) => d.id);
       state.circuit = next;
       return lost;
     };
@@ -317,7 +317,7 @@ describe('the board and its own supply are left alone', () => {
 
   it('a second servo joins the battery that is there, but not one with the wrong voltage', async () => {
     await design('kcomp-v2', ['motor']);
-    await addComponent('sg90-180', { skipUndo: true });
+    await addComponent('sg90-180');
     const load = getWouldBeLoad(state.active, state.active[1])!;
     expect(pickOwnSupply(state.circuit, computeSupplies(), load)?.refDes).toBe('BT1');
     const tooStrong = { ...state.circuit!, parts: state.circuit!.parts.map((p) => ({ ...p, params: { ...p.params, cells: 6 } })) };

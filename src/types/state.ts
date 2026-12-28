@@ -7,7 +7,17 @@ import type { CodeProfileId } from './codegen';
 import type { CircuitDocument } from './circuit';
 import type { ShieldDocument } from './shield';
 
-export interface ActiveComponentInstance {
+/** Read-only all the way down; `any` stays `any`. */
+export type DeepReadonly<T> = 0 extends 1 & T
+  ? T
+  : T extends ReadonlyArray<infer Item>
+    ? ReadonlyArray<DeepReadonly<Item>>
+    : T extends object
+      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+      : T;
+
+/** A placed module inside of `changeProject()`; all other code gets it as `ActiveComponentInstance`. */
+export interface EditableInstance {
   instanceId: string;
   compId: string;
   i2cHeader: string | null;
@@ -21,6 +31,9 @@ export interface ActiveComponentInstance {
   customPos: { x: number; y: number; w?: number; h?: number } | null;
   rotation: number;
 }
+
+/** A placed module for everybody who only reads it. */
+export type ActiveComponentInstance = DeepReadonly<EditableInstance>;
 
 export interface DipSwitchState extends DipSwitchSpec {
   on: boolean;
@@ -120,21 +133,47 @@ export interface ViewBoxRect {
 
 export type CatalogGroupMode = 'topic' | 'bus';
 
-export interface WorkbenchState {
+/**
+ * The three things in a project that undo keeps apart (#54): the design itself with circuit and Shield, the project name with
+ * the charter, and the settings of the view.
+ */
+export type ProjectPart = 'design' | 'texts' | 'view';
+
+/** What a project consists of, the active node taken apart. Only `src/store/project/` writes it (`changeProject()`). */
+export interface ProjectState {
   boardId: string;
   codeProfile: CodeProfileId;
   carrierEnabled: boolean;
-  catalog: CatalogData | null;
-  boardSvgEl: SVGGElement | null;
+  powerRailMode: 'smart' | 'rail';
+  onboard: Record<string, boolean>;
+  onboardVariants: Record<string, string>;
+  active: EditableInstance[];
+  codeBlocks: CodeBlockInstance[];
+  circuit: CircuitDocument | null;
+  shield: ShieldDocument | null;
   projectName: string;
   proposal: ProjectProposal;
+  wireMode: 'smart' | 'curved';
+  snapToGrid: boolean;
+  codeHints: boolean;
+  /** Numbers of the next module and the next technique block. */
+  nextInst: number;
+  nextBlockInst: number;
+}
+
+/** The project for everybody who only reads it. Circuit and Shield are read-only documents already. */
+export type ProjectView = {
+  readonly [K in keyof ProjectState]: K extends 'circuit' | 'shield' ? ProjectState[K] : DeepReadonly<ProjectState[K]>;
+};
+
+/** What the UI remembers beside the project: selection, view, open panels, drags. */
+export interface WorkbenchUiState {
+  catalog: CatalogData | null;
+  boardSvgEl: SVGGElement | null;
   printModalTab: 'labsheet' | 'charter';
   theme: 'dark' | 'light';
   hoveredNet: string | null;
   svgCache: Map<string, SVGElement>;
-  onboard: Record<string, boolean>;
-  onboardVariants: Record<string, string>;
-  active: ActiveComponentInstance[];
   placedEntries: any[];
   breadboardRails: any[];
   carrierFeeders: any[];
@@ -143,12 +182,6 @@ export interface WorkbenchState {
   search: string;
   groupMode: CatalogGroupMode;
   category: string;
-  wireMode: string;
-  powerRailMode: 'smart' | 'rail';
-  snapToGrid: boolean;
-  undoStack: string[];
-  redoStack: string[];
-  nextInst: number;
   vb: ViewBoxRect;
   panning: any;
   touchPointers: Map<number, { clientX: number; clientY: number }>;
@@ -163,14 +196,8 @@ export interface WorkbenchState {
   pinLegendCollapsed: boolean;
   hoveredHwId: string | null;
   collapsedPinGroups: Set<string>;
-  bootComplete: boolean;
   autoSaveEnabled: boolean;
   latestSketch: string;
-  codeBlocks: CodeBlockInstance[];
-  circuit: CircuitDocument | null;
-  shield: ShieldDocument | null;
-  nextBlockInst: number;
-  codeHints: boolean;
   editingBlockId: string | null;
   openBlockInfo: string | null;
   apiDrawerOpen: boolean;
@@ -185,6 +212,8 @@ export interface WorkbenchState {
   dragWireSeg: any;
   toastTimer: ReturnType<typeof setTimeout> | null;
 }
+
+export interface WorkbenchState extends ProjectView, WorkbenchUiState {}
 
 export interface UartAssignment {
   kind: 'hw' | 'sw';

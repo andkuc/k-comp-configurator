@@ -14,6 +14,7 @@ import {
 } from '../../../core/routing';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import { setWirePath } from '../../../store/project';
 import type { DragHandlers } from '../../input/drags';
 import { capturePointerSafe, clientToSvg, releasePointerSafe } from '../shared';
 import { setHoveredNet } from './net-highlight';
@@ -91,23 +92,11 @@ function onSegmentDragEnd(): void {
   if (!ds.moved) return;
 
   releasePointerSafe(ds.pointerId);
-  // The undo snapshot is taken here, not on the first move (#86): the drag only changed the DOM so far, and a
-  // cancelled drag (cancelSegmentDrag) leaves no empty undo step behind.
-  appBus.emit('history:push');
-  const inst = state.active.find((i) => i.instanceId === ds.instanceId);
-  if (inst) {
-    const waypoints = extractInteriorWaypoints(ds.latestPts);
-    if (!inst.wireWaypoints) inst.wireWaypoints = {};
-    if (waypoints.length > 0) {
-      inst.wireWaypoints[ds.compPinId] = waypoints;
-    } else {
-      delete inst.wireWaypoints[ds.compPinId];
-    }
-  }
-
   state.suppressClick = true;
   setTimeout(() => { state.suppressClick = false; }, 60);
-  appBus.emit('workspace:recompute');
+  // The drag only moved the line on the canvas so far: the project gets the path here (#86, #54)
+  const changed = setWirePath(ds.instanceId, ds.compPinId, extractInteriorWaypoints(ds.latestPts));
+  if (!changed) appBus.emit('workspace:recompute');
 }
 
 /** Drops a running segment drag without committing it (#86: a second finger starts a pinch); the route stays. */
@@ -122,14 +111,8 @@ function cancelSegmentDrag(): void {
 }
 
 export function resetWireWaypoints(instanceId: string, compPinId: string): boolean {
-  const inst = state.active.find((i) => i.instanceId === instanceId);
-  if (!inst || !inst.wireWaypoints || !inst.wireWaypoints[compPinId]) return false;
-
-  appBus.emit('history:push');
-  delete inst.wireWaypoints[compPinId];
-  const def = getCompDef(inst.compId);
-  const compName = def ? getDisplayLabel(def) : inst.compId;
-  showToast(t('toast.wireRouteReset', { comp: compName, pin: compPinId }));
-  appBus.emit('workspace:recompute');
+  if (!setWirePath(instanceId, compPinId, [])) return false;
+  const def = getCompDef(state.active.find((i) => i.instanceId === instanceId)?.compId ?? '');
+  showToast(t('toast.wireRouteReset', { comp: def ? getDisplayLabel(def) : '', pin: compPinId }));
   return true;
 }

@@ -1,21 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Browser DOM Actions for Project Persistence (Save Dialog / Download, Share Link, Start-Up Toast & Presets)
-import { getActiveBoard } from '../boards';
-import {
-  buildProjectExportDocument,
-  buildShareLink,
-  getPresetsForBoard,
-  getProjectExportFilename,
-  resetToNewDesign,
-  type ShareLinkOutcome
-} from '../core/persistence';
+import { getBoardPresets } from '../boards';
 import { state } from '../core/state';
 import { t, tPreset } from '../i18n/index';
 import { hasCapability } from '../services';
 import { appBus, type ToastOptions } from '../store/bus';
+import { buildProjectExportDocument, getProjectExportFilename, resetToNewDesign } from '../store/project';
 import { $, showToast } from './dom-utils';
 import { hasFinePointer, onViewportChange } from './layout/viewport';
+import { buildShareLink, type ShareLinkOutcome } from './share-link';
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
 const toast = (msg: string, opts: ToastOptions | null = null): void => { appBus.emit('ui:toast', { msg, opts }); };
@@ -159,7 +153,7 @@ export function announceStartupProject(shareLink: ShareLinkOutcome, restoredAuto
 export function populatePresets(): void {
   const sel = $('#presetSelect') as HTMLSelectElement | null;
   if (!sel || !state.catalog) return;
-  const presets = getPresetsForBoard(getActiveBoard().id);
+  const presets = getBoardPresets();
   sel.innerHTML = `<option value="">${t('topbar.loadPreset')}</option>`;
   for (const p of presets) {
     const opt = document.createElement('option');

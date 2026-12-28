@@ -3,11 +3,11 @@
 // #88 / #92 Viewport service: size classes, answers and change events from a mocked matchMedia, the innerWidth fallback without it
 // (jsdom), and the single-panel policy that turns the core's domain events into mobile view reactions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addComponent, getCompDef, getDisplayLabel } from '../core/hardware';
-import { loadPreset } from '../core/persistence';
+import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { state } from '../core/state';
 import { t } from '../i18n';
 import { appBus } from '../store/bus';
+import { addComponent, loadPreset } from '../store/project';
 import { uiSessionStore } from '../store/ui-session';
 import { setMobileView } from '../ui/dom-utils';
 import { COMPACT_MAX_PX, MEDIUM_MAX_PX, PIN_LEGEND_COMPACT_MAX_PX, type SizeClass } from '../ui/layout/breakpoints';
@@ -257,7 +257,7 @@ describe('#88 single-panel policy for core domain events', () => {
   it('core: an added module is reported as a domain event, with no viewport or mobile-view decision', async () => {
     setInnerWidth(390);
     uiSessionStore.patch({ mobileView: 'parts' });
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     const added = events.find((e) => e.name === 'hardware:instanceAdded');
     expect(added?.payload).toEqual({ instanceId: state.active[0].instanceId, compId: 'bmp280', notice: null });
     expect(names().indexOf('hardware:instanceAdded')).toBeLessThan(names().indexOf('workspace:recompute'));
@@ -270,7 +270,7 @@ describe('#88 single-panel policy for core domain events', () => {
     unbind = bindMobileViewPolicy();
     setInnerWidth(390);
     setMobileView('parts');
-    await addComponent('bmp280', { skipUndo: true });
+    await addComponent('bmp280');
     expect(uiSessionStore.get().needsMobileFit).toBe(true);
     expect(toasts()).toEqual([t('toast.addedMobile', { name: getDisplayLabel(getCompDef('bmp280')!) })]);
 

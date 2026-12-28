@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Multi-Language Code Generator — Pluggable CodeEmitter Orchestrator & Public Barrel
-import { getActiveOnboardDefs, getCleanProjectName, state } from './state';
-import { getActiveBoard, getOnboardDipIds } from '../boards';
+import { state } from './state';
+import { getCleanProjectName } from './project-name';
+import { getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
 import { computeUartAssignments, getBatteryMonitor, getCompDef } from './hardware';
 import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
 import { mergeLogicalSignals, synthesizeCircuitLogicalSignals } from './circuit-summary';
 import { synthesizeShieldLogicalSignals } from './shield-summary';
-import type { CodeBlockInstance, ComponentDef, DipSwitchState, PatternEvalContext } from '../types';
+import type { ComponentDef, DipSwitchState, PatternEvalContext } from '../types';
 import { getCodeEmitter } from './codegen/registry';
 import type { CodeEmitter, HardwareSnapshot, SketchContext, SketchModel } from './codegen/types';
 
@@ -49,7 +50,7 @@ export function buildHardwareSnapshot(): HardwareSnapshot {
 
 export function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): SketchContext {
   const hints = state.codeHints !== false;
-  const blocks: CodeBlockInstance[] = state.codeBlocks || [];
+  const blocks = state.codeBlocks;
   const hardware = buildHardwareSnapshot();
   const { board, onboardDefs } = hardware;
   const activeProfile = normalizeCodeProfile(state.codeProfile, board);

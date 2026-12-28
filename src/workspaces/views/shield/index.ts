@@ -42,7 +42,7 @@ import { createShield3DHost } from './viewer3d-host';
 
 export function createShieldWorkspaceModule(): WorkspaceModule {
   const store = new ShieldSessionStore(() => getCaps().allowMilUnit);
-  appBus.on('design:replaced', (e) => { store.designReplaced = e?.reason !== 'history'; }); // also while Shield is closed (#132)
+  appBus.on('design:replaced', ({ reason }) => { store.designReplaced = reason !== 'history'; }); // also while Shield is closed (#132)
   let host: HTMLElement | null = null;
   let context: WorkspaceContext | null = null;
   let project: DerivedWorkspace | null = null;
@@ -419,7 +419,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       cliBar.reset();
       viewer3dHost.dispose();
       sectionHost.dispose();
-      store.dispose();
       canvas = null;
       slot3d = null;
       slotCut = null;

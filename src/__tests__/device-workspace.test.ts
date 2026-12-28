@@ -2,11 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Suite (v0.4.0): WebSerialTransport, SimulatorTransport, DeviceSessionController & Monitor UI
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
-import { addCodeBlock } from '../core/code-blocks';
-import { addComponent } from '../core/hardware';
-import { state, getActiveOnboardDefs } from '../core/state';
 import { initI18n, setLocaleAsync } from '../i18n';
 import { appBus } from '../store';
 import {
@@ -29,8 +26,9 @@ import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { computeCursorMeasurement, computePlotYBounds, getPlotChannelColor, resolveHoverSampleIndex } from '../workspaces/views/device-plotter';
 import { evaluateAutoResetSupport, formatExternalProgrammerCli } from '../workspaces/views/device/shared';
-import { applyProjectDocument } from '../core/persistence';
 import { PROJECT_SCHEMA_ID } from '../core/document';
+import { addCodeBlock, addComponent, openProject } from '../store/project';
+import { state } from './helpers/project-state';
 
 function createMockSerialApi(chunks: string[], vendorId = 0x303a, productId = 0x1001) {
   const written: string[] = [];
@@ -225,7 +223,7 @@ describe('Device Workspace Serial Monitor UI & Persistent Session Lifecycle (v0.
   });
 
   it('mounts the Serial Monitor, renders char_parser Quick-Send chips, and preserves live connection across workspace switches', async () => {
-    await addComponent('aht10', { skipUndo: true });
+    await addComponent('aht10');
     addCodeBlock('char_parser');
     projectStore.recompute();
 
@@ -303,7 +301,7 @@ describe('Canvas 2D Live Plotter Math, Controls & Split View (v0.4.1)', () => {
   });
 
   it('switches cleanly between Split, Monitor, and Plotter modes and populates clickable channel legend from Demo Stream', async () => {
-    await addComponent('bmi160', { skipUndo: true });
+    await addComponent('bmi160');
     projectStore.recompute();
 
     initWorkspaceShell();
@@ -438,7 +436,7 @@ describe('ECG Timebase, Hardware Timestamps, Measurement Cursor & Opt-In Radix-2
   });
 
   it('switches cleanly between Time (5s ECG default) and opt-in FFT mode in the Device Workspace UI', async () => {
-    await addComponent('ad8232', { skipUndo: true });
+    await addComponent('ad8232');
     projectStore.recompute();
 
     initWorkspaceShell();
@@ -639,7 +637,7 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     }
   });
 
-  it('formats external-programmer CLI hints and warns explicitly on unknown boardId/compId in applyProjectDocument (#47)', async () => {
+  it('formats external-programmer CLI hints and warns explicitly on unknown boardId/compId in openProject (#47)', async () => {
     const extBoard = {
       ...KCOMP_V2_BOARD,
       id: 'tiny-arc-buddy',
@@ -660,7 +658,7 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     const toasts: string[] = [];
     const unsub = appBus.on('ui:toast', ({ msg }) => toasts.push(msg));
     try {
-      await applyProjectDocument(
+      await openProject(
         {
           schema: PROJECT_SCHEMA_ID,
           appVersion: '0.4.6',
@@ -679,9 +677,7 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
           ],
           links: [],
           uiPrefs: { wireMode: 'smart', snapToGrid: true, codeHints: true }
-        },
-        false
-      );
+        }, { step: false });
     } finally {
       unsub();
     }

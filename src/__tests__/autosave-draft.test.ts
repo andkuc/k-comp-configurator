@@ -5,26 +5,28 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
-import { clearAutoSaveDraft, resetToNewDesign, scheduleAutoSave, tryLoadFromAutoSave } from '../core/persistence';
-import { state } from '../core/state';
+import { resetToNewDesign } from '../store/project';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
+import { bindDraft, clearDraft, openDraft, writeDraft } from '../ui/draft';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
 
 beforeEach(() => {
   resetArchEnv('kcomp-v2');
+  bindDraft();
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   bindUIEvents(new Proxy({}, { get: () => vi.fn() }) as AppEventDeps);
-  resetToNewDesign({ skipUndo: true, silent: true });
-  Object.assign(state, { bootComplete: true, autoSaveEnabled: true });
+  resetToNewDesign();
+  state.autoSaveEnabled = true;
 });
 afterEach(() => {
-  clearAutoSaveDraft();
-  resetToNewDesign({ skipUndo: true, silent: true });
-  Object.assign(state, { bootComplete: false, autoSaveEnabled: false });
+  clearDraft();
+  resetToNewDesign();
+  state.autoSaveEnabled = false;
   vi.useRealTimers();
 });
 
@@ -48,10 +50,10 @@ describe('#129 autosave draft', () => {
   it('a design of discrete parts alone is saved and comes back', async () => {
     const circuit = addDiscretePart(createEmptyCircuit(state.boardId), 'resistor', { workbenchPos: { x: 960, y: 120 }, rotation: 0 }).doc;
     state.circuit = circuit;
-    scheduleAutoSave(true);
+    writeDraft();
     expect(draft()).not.toBeNull();
     state.circuit = null; // the page reloads
-    expect(await tryLoadFromAutoSave()).toBe(true);
+    expect(await openDraft()).toBe(true);
     expect(state.circuit!.parts).toHaveLength(1);
     expect(state.circuit!.parts[0]).toMatchObject({ id: circuit.parts[0].id, workbenchPos: { x: 960, y: 120 } });
   });
@@ -59,12 +61,12 @@ describe('#129 autosave draft', () => {
   it('a circuit without parts counts as empty, when saving and when loading', async () => {
     state.circuit = createEmptyCircuit(state.boardId);
     localStorage.setItem(DRAFT_KEY, '{}');
-    scheduleAutoSave(true);
+    writeDraft();
     expect(draft()).toBeNull();
 
     state.projectName = 'x';
-    scheduleAutoSave(true);
+    writeDraft();
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft(), name: '' }));
-    expect(await tryLoadFromAutoSave()).toBe(false);
+    expect(await openDraft()).toBe(false);
   });
 });

@@ -16,11 +16,11 @@ import {
   computeShieldConnectivity
 } from '../core/shield';
 import { sanitizeShieldDocument } from '../core/shield-summary';
-import { state } from '../core/state';
 import type { IntUm, PointUm, ShieldDocument, ShieldGraphicItem } from '../types';
 import { renderPourControlsHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { stationDoc } from './helpers/section-scenes';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const rect = (x0: IntUm, y0: IntUm, x1: IntUm, y1: IntUm): PointUm[] =>

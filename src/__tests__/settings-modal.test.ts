@@ -3,12 +3,12 @@
 // #65/#66/#67/#68 Regression: Settings modal shell (section navigation, deep links, empty-Extensions rule), Experience Level, Display (theme & language),
 // Compile (collapsed add form), Project (Auto-Save, layout reset, clear local data), per-section resets and the level badge
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearAutoSaveDraft, scheduleAutoSave } from '../core/persistence';
 import { state } from '../core/state';
 import { getLocale, initI18n, setLocale } from '../i18n';
 import { appBus, settingsStore } from '../store';
 import { FEATURE_KEYS, SETTINGS_STORAGE_KEY, SKILL_PRESETS } from '../store/settings';
 import { applyThemeToDom, resetLayoutPrefs } from '../ui/chrome-prefs';
+import { clearDraft, writeDraftSoon } from '../ui/draft';
 import { resetLevelSectionUiState } from '../ui/modals/settings/level-section';
 import { applyFeatureSettingsToDom } from '../ui/topbar-chrome';
 import { closeSettingsModal, getActiveSettingsSection, openSettingsModal } from '../ui/modals/settings';
@@ -474,15 +474,13 @@ describe('Settings › Compile, Project and per-section resets (#68)', () => {
 
   it('cancels a pending debounced Auto-Save write when the draft is cleared (no draft reappears)', () => {
     vi.useFakeTimers();
-    const prev = { boot: state.bootComplete, auto: state.autoSaveEnabled };
-    state.bootComplete = true;
+    const prev = state.autoSaveEnabled;
     state.autoSaveEnabled = true;
-    scheduleAutoSave();
+    writeDraftSoon();
     expect(vi.getTimerCount()).toBe(1);
-    clearAutoSaveDraft();
+    clearDraft();
     expect(vi.getTimerCount()).toBe(0);
-    state.bootComplete = prev.boot;
-    state.autoSaveEnabled = prev.auto;
+    state.autoSaveEnabled = prev;
   });
 
   it('replaces the global footer reset with a level reset and a text-size reset that leave the other section alone', () => {

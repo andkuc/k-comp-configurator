@@ -6,11 +6,11 @@ import { setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
 import { boardToMaster } from '../core/routing';
-import { state } from '../core/state';
 import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { closeDialog, keepFocus, openDialog } from '../ui/layout/dialog';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
+import { state } from './helpers/project-state';
 
 function mountMinimalHardwareDom(): void {
   document.body.innerHTML = `

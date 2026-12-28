@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '../core/state';
 import { setLocaleAsync } from '../i18n';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
@@ -15,6 +14,7 @@ import { renderOnboardBar, renderWarnings } from '../ui/inspector';
 import { closeSheet } from '../ui/layout/sheet';
 import { cascade, declarations, element, selectors, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { state } from './helpers/project-state';
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('.sheet');

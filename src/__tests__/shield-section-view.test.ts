@@ -5,11 +5,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveBoard } from '../boards';
 import { computeShieldCopperPours, createDefaultGndZone, createShieldFromBoard, gapAtCellUm, resolveAllPads } from '../core/shield';
-import { buildShareLink, serializeProjectDocument } from '../core/persistence';
-import { state } from '../core/state';
 import { loadLocale, setLocale, t } from '../i18n';
 import { deriveWorkspace, settingsStore } from '../store';
 import { appBus, type DerivedWorkspace } from '../store/bus';
+import { serializeProjectDocument } from '../store/project';
+import { buildShareLink } from '../ui/share-link';
 import type { WorkspaceContext, WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { gapMapSvg } from '../workspaces/views/shield/section/draw-plan';
@@ -20,6 +20,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { C11, ESP32, KCOMP, padOf, stackOf, withPart } from './helpers/section-scenes';
 import { pointer } from './helpers/shield-touch-env';
+import { state } from './helpers/project-state';
 
 type Level = 'beginner' | 'intermediate' | 'professional';
 

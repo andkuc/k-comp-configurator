@@ -3,11 +3,12 @@
 // Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
 import { escapeHtml } from '../../../core/html';
 import { state } from '../../../core/state';
-import { getDisplayLabel, deactivateOptionalPin, isOptionalPin } from '../../../core/hardware';
+import { getDisplayLabel, isOptionalPin } from '../../../core/hardware';
 import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
+import { deactivateOptionalPin } from '../../../store/project';
 import { usesTouchSizes } from '../../layout/viewport';
 import { createSvgEl } from '../shared';
 import { HANDLE_HIT_R, handleHitRadius, pathHitWidth, readHitScale, segmentHitWidth } from '../hit-size';

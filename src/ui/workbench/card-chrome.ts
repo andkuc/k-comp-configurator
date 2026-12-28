@@ -4,11 +4,12 @@
 // optional-pin pads and the rotation handle (all stripped on SVG export, never on the placement ghost).
 import { SVG_NS } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { activateOptionalPin, getDisplayLabel, removeComponent } from '../../core/hardware';
+import { getDisplayLabel } from '../../core/hardware';
 import { rotatePoint } from '../../core/routing';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
+import { activateOptionalPin, removeComponent } from '../../store/project';
 import type { ComponentDef } from '../../types';
 import type { DragHandlers } from '../input/drags';
 import { setTouchTarget, type TouchInfo } from '../input/touch-model';

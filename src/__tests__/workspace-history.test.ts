@@ -8,17 +8,12 @@ import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
-import { addCodeBlock } from '../core/code-blocks';
-import { addComponent, removeComponent } from '../core/hardware';
-import {
-  applyProjectDocument, captureSnapshot, loadPreset, pushUndoState, resetToNewDesign, restoreSnapshot
-} from '../core/persistence';
 import { createEmptyProposal, hasProposalContent } from '../core/proposal';
 import { isGroupSelectionEmpty } from '../core/shield';
-import { state } from '../core/state';
 import { setLocaleAsync, t } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { addCodeBlock, addComponent, getHistoryDepth, loadPreset, openProject, performRedo, performUndo, removeComponent, resetToNewDesign } from '../store/project';
 import type { ProjectDocument } from '../types';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { openProjectCharter } from '../ui/charter';
@@ -29,6 +24,7 @@ import { activateWorkspace, initWorkspaceShell, renderActiveWorkspaceStage, type
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { pointer } from './helpers/shield-touch-env';
 import { resetArchEnv } from './helpers/test-env';
+import { captureSnapshot, state } from './helpers/project-state';
 
 /** The first switch to Shield imports its chunk. */
 const LAZY_LOAD_MS = 10_000;
@@ -45,7 +41,7 @@ const ctrl = (key: string, shiftKey = false): KeyboardEvent => press(key, { ctrl
 
 const testPoints = (): number => state.shield?.parts.filter((p) => p.footprintId === 'TestPoint_1mm').length ?? 0;
 const modules = (): string[] => state.active.map((i) => i.compId);
-const projectSteps = (): number[] => [state.undoStack.length, state.redoStack.length];
+const projectSteps = (): number[] => [getHistoryDepth().undo, getHistoryDepth().redo];
 
 /** With the mouse, as on the desktop: pick the part in the palette, click on the canvas, leave the tool. */
 function placeTestPoint(x = 300): void {
@@ -62,9 +58,9 @@ beforeAll(() => {
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   bindUIEvents({
-    recomputeAndRender: noop, switchBoard: async () => {}, openPrintStopSheet: noop, openProjectCharterLazy: async () => {},
+    recomputeAndRender: noop, openPrintStopSheet: noop, openProjectCharterLazy: async () => {},
     openSvgLibrary: noop, openAboutModal: noop, openSettingsModal: noop, closeSettingsModal: noop, exportMasterSvg: noop,
-    quickRotateComponent: quickRotate, syncCarrierVisuals: noop, renderDockedComponentsAndWires: noop, resetViewFit: noop,
+    quickRotateComponent: quickRotate, renderDockedComponentsAndWires: noop,
     applyViewBox: noop, setHoveredNet: noop, setHwHover: noop, flashTarget: noop
   } satisfies AppEventDeps);
 });
@@ -81,9 +77,8 @@ beforeEach(async () => {
   for (const [prop, value] of [['clientWidth', 800], ['clientHeight', 600]] as const) {
     Object.defineProperty(HTMLCanvasElement.prototype, prop, { configurable: true, get: () => value });
   }
-  Object.assign(state, { undoStack: [], redoStack: [], shield: null, circuit: null, focusedId: null });
+  Object.assign(state, { shield: null, circuit: null, focusedId: null });
   settingsStore.applyPreset('professional', false);
-  appBus.on('history:push', () => pushUndoState());
   appBus.on('history:updateButtons', () => updateHistoryButtons());
   projectStore.subscribe((derived) => renderActiveWorkspaceStage(derived));
   quickRotate.mockClear();
@@ -413,17 +408,16 @@ describe('#130 Shield steps belong to the document they were made in', () => {
     store = new ShieldSessionStore();
     store.hydrateForBoard(board);
   });
-  afterEach(() => store.dispose());
 
   it('a project undo that brings an older Shield back ends them: redo cannot add a part twice', async () => {
-    const older = captureSnapshot();
+    removeComponent(state.active[0].instanceId);
+    store.hydrateForBoard(board);
     store.placeNewPart('TestPoint_1mm', 10_000, 10_000);
-    const newer = captureSnapshot();
-    await restoreSnapshot(older);
+    await performUndo();
     store.hydrateForBoard(board);
     expect([testPoints(), store.commands.canUndo(), store.commands.canRedo()]).toEqual([0, false, false]);
     store.undo();
-    await restoreSnapshot(newer);
+    await performRedo();
     store.hydrateForBoard(board);
     store.redo();
     expect(testPoints()).toBe(1);
@@ -431,9 +425,8 @@ describe('#130 Shield steps belong to the document they were made in', () => {
 
   it('a project undo of something else keeps them', async () => {
     store.placeNewPart('TestPoint_1mm', 10_000, 10_000);
-    const snapshot = captureSnapshot();
     removeComponent(state.active[0].instanceId);
-    await restoreSnapshot(snapshot);
+    await performUndo();
     store.hydrateForBoard(board);
     expect(store.commands.canUndo()).toBe(true);
     store.undo();
@@ -492,7 +485,6 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     state.shield = null;
     store.hydrateForBoard(getBoardById('kcomp-v2')!);
     expect([isGroupSelectionEmpty(store.groupSelection), store.selectedTraceId, store.selectedPartId]).toEqual([true, null, null]);
-    store.dispose();
   });
 
   it('undo of New design brings the old Shield back, redo empties it again', async () => {
@@ -521,7 +513,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect(plain.nodes[0].shield).toBeUndefined();
     const before = modules();
     await designWithTestPoint();
-    await applyProjectDocument({ ...plain, nodes: [{ ...plain.nodes[0], modules: plain.nodes[0].modules.slice(0, 1) }] });
+    await openProject({ ...plain, nodes: [{ ...plain.nodes[0], modules: plain.nodes[0].modules.slice(0, 1) }] });
     await activateWorkspace('shield');
     expect([testPoints(), modules(), locked()]).toEqual([0, ['bmp280'], NO_STEPS]);
     await projectStep('z', before);
@@ -534,7 +526,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     placeTestPoint();
     ctrl('z');
     expect(locked()).toEqual([true, false]);
-    await applyProjectDocument(JSON.parse(file));
+    await openProject(JSON.parse(file));
     expect(locked()).toEqual(NO_STEPS);
     ctrl('y');
     expect(testPoints()).toBe(0);
@@ -571,7 +563,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
   }, LAZY_LOAD_MS);
 
   it('a preset gives the same project, whatever was open before', async () => {
-    resetToNewDesign({ silent: true });
+    resetToNewDesign();
     await loadPreset('env_station');
     const fromBlank = captureSnapshot();
     await addComponent('joystick-2axis');

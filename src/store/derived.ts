@@ -17,6 +17,16 @@ import { summarizeCircuitDocument } from '../core/circuit-summary';
 import { summarizeShieldDocument } from '../core/shield-summary';
 import type { DerivedWorkspace } from './bus';
 
+let latest: DerivedWorkspace | null = null;
+
+/** The derived data of the project as it is now. They are worked out once per change, by whoever asks first. */
+export const getDerived = (): DerivedWorkspace => (latest ??= deriveWorkspace());
+
+/** After a change: what was derived before does not count any more. */
+export function dropDerived(): void {
+  latest = null;
+}
+
 export function deriveWorkspace(): DerivedWorkspace {
   const board = getActiveBoard();
   const catalog = state.catalog || CATALOG;
@@ -33,8 +43,6 @@ export function deriveWorkspace(): DerivedWorkspace {
     onboard: state.onboard,
     carrierEnabled: isBoardCarrierActive(board, state.carrierEnabled),
     uartAssignments,
-    carrierWireMap: state.carrierWireMap,
-    breadboardRails: state.breadboardRails,
     circuit: state.circuit,
     shield: state.shield
   });

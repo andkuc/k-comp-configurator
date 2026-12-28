@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { PROJECT_SCHEMA_ID, validateProjectDocument } from '../core/document';
-import { performRedo, performUndo, pushUndoState } from '../core/persistence';
 import {
   computeFullBoardOutlineRectUm,
   convertOutlineToCustomEdgeCuts,
@@ -17,10 +16,11 @@ import {
   withoutCustomOutlineGraphics
 } from '../core/shield';
 import { sanitizeShieldDocument } from '../core/shield-summary';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore } from '../store';
+import { changeProject, performRedo, performUndo } from '../store/project';
 import type { PointUm, ShieldBoardOutline, ShieldDocument, ShieldGraphicItem } from '../types';
+import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 
@@ -187,22 +187,18 @@ describe('#113 Project-level undo/redo keeps the Shield outline settings', () =>
     state.catalog = CATALOG;
     state.active = [];
     state.codeBlocks = [];
-    state.undoStack = [];
-    state.redoStack = [];
     state.shield = null;
     projectStore.reset();
   });
 
-  it('restores the custom-mode and the rectangle-outline documents via restoreSnapshot', async () => {
+  it('restores the custom-mode and the rectangle-outline documents', async () => {
     const custom = convertOutlineToCustomEdgeCuts(presetWithUserCut());
     const ignored = fitDoc({ ignoredCutoutZoneIds: ['OLED_DISPLAY'], autoCutoutKeepOuts: true });
     const autoOff = fitDoc({ autoCutoutKeepOuts: false });
 
     state.shield = custom;
-    pushUndoState();
-    state.shield = ignored;
-    pushUndoState();
-    state.shield = autoOff;
+    changeProject((p) => { p.shield = ignored; });
+    changeProject((p) => { p.shield = autoOff; });
 
     await performUndo();
     expect(state.shield?.outline).toEqual(ignored.outline);

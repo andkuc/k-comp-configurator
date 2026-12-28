@@ -18,13 +18,13 @@ import {
   type PreflightCoachReport,
   type ShieldDiagnosticIssue
 } from '../core/shield';
-import { state } from '../core/state';
 import type { CopperLayerId, PlacedShieldPart, PointUm, ShieldDocument, ShieldTraceSegment, ShieldVia } from '../types';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { withPlainBmp280 } from './helpers/plain-module';
 import { commonDepthUm, makeRandom } from './helpers/section-oracle';
 import { KCOMP, autoRoute, padOf, stationDoc, withPart } from './helpers/section-scenes';
+import { state } from './helpers/project-state';
 
 /** K-Comp V2 Shield for the mill with a BMP280 in a socket: M1.VCC, GND, SCL and SDA from x = 36.83 mm at y = 36.83 mm. */
 const MILLED = withPlainBmp280({ ...createShieldFromBoard(KCOMP), rules: { ...LAB_CNC_RULES } }, KCOMP, 'bmp', 36_830, 36_830);
@@ -168,7 +168,6 @@ describe('#189 a part on a wire via', () => {
     panel.innerHTML = renderPreflightCoachHtml(store, (key) => key);
     expect(panel.querySelector(`[data-coach-fix="${issue.id}"]`)?.textContent).toBe('Lead +5V around');
     expect(panel.querySelector(`[data-coach-section="${issue.id}"]`)).not.toBeNull();
-    store.dispose();
   });
 });
 
@@ -193,7 +192,6 @@ describe('#189 the button leads the net around', () => {
     expect(store.statusMessage).toBe('+5V now goes another way.');
     store.undo();
     expect(copperOf(store.doc!)).toEqual(copper);
-    store.dispose();
   });
 
   it('a via that joins two pours gets a new place', () => {
@@ -205,7 +203,6 @@ describe('#189 the button leads the net around', () => {
     expect(findingsIn(store.preflight!)).toEqual([]);
     expect(openIn(store.doc!, 'NET_GND')).toBe(openIn(doc, 'NET_GND'));
     expect(store.doc!.vias.length).toBeGreaterThan(0);
-    store.dispose();
   });
 
   it('takes off a via that nothing needs, and says so', () => {
@@ -215,7 +212,6 @@ describe('#189 the button leads the net around', () => {
     expect(store.doc!.vias.map((v) => v.id)).toEqual(['v1']);
     expect(store.doc!.traces).toEqual(doc.traces);
     expect(store.statusMessage).toBe('Via removed: +5V is connected without it.');
-    store.dispose();
   });
 
   it('leaves no via behind that would be a wire for nothing', () => {
@@ -280,7 +276,6 @@ describe('#189 the button leads the net around', () => {
     press(store);
     expect(store.doc).toBe(doc);
     expect(store.statusMessage).toBe('A* Assist found no other way for +5V without a new fault. Move the part, or lead the net by hand.');
-    store.dispose();
   });
 
   it('is not content with a way that makes something else worse', () => {

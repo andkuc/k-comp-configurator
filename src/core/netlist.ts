@@ -9,6 +9,7 @@ import type {
   ElectricalNet,
   ElectricalNetKind,
   ElectricalNetlist,
+  PlacedShieldPart,
   ShieldDocument,
   UartAssignment,
   UnconnectedPinRef
@@ -21,22 +22,34 @@ import { summarizeShieldDocument } from './shield-summary';
 export interface DeriveNetlistInput {
   board: BoardProfile;
   catalog: CatalogData;
-  active: ActiveComponentInstance[];
-  onboard?: Record<string, boolean>;
+  active: ReadonlyArray<ActiveComponentInstance>;
+  onboard?: Readonly<Record<string, boolean>>;
   carrierEnabled?: boolean;
   uartAssignments?: Record<string, UartAssignment>;
-  carrierWireMap?: Record<string, { kind: string; label?: string }>;
-  breadboardRails?: Array<{ bpId: string }>;
   circuit?: CircuitDocument | null;
   shield?: ShieldDocument | null;
+}
+
+/** Roles without connections of their own: the headers of the board, screws and bridges on the board. */
+const ROLES_WITHOUT_CONNECTIONS: ReadonlySet<PlacedShieldPart['role']> = new Set<PlacedShieldPart['role']>([
+  'base-header', 'mounting-hole', 'standoff', 'jumper'
+]);
+
+/**
+ * Whether a Shield part brings connections that are not in the list yet. The socket of a module and the footprint of a
+ * circuit part do not: they are the same wires, counted with the module and with the circuit.
+ */
+function addsConnections(part: PlacedShieldPart, moduleIds: ReadonlySet<string>, circuitPartIds: ReadonlySet<string>): boolean {
+  if (ROLES_WITHOUT_CONNECTIONS.has(part.role)) return false;
+  if (part.sourceModuleInstanceId && moduleIds.has(part.sourceModuleInstanceId)) return false;
+  if (part.sourceCircuitPartId && circuitPartIds.has(part.sourceCircuitPartId)) return false;
+  return !circuitPartIds.has(part.id);
 }
 
 export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNetlist {
   const { board, catalog, active } = input;
   const carrierEnabled = Boolean(input.carrierEnabled && board.carrier);
   const uartMap = input.uartAssignments || {};
-  const carrierWireMap = input.carrierWireMap || {};
-  const bbPinSet = new Set((input.breadboardRails || []).map((r) => r.bpId));
   const compById = new Map(catalog.components.map((c) => [c.id, c]));
 
   const netMap = new Map<string, ElectricalNet>();
@@ -79,8 +92,7 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
           label: baseNet.label,
           kind,
           boardPinIds: [],
-          endpoints: [],
-          usesBreadboard: false
+          endpoints: []
         };
         netMap.set(baseNet.id, net);
       }
@@ -89,11 +101,6 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
         net.boardPinIds.push(bpId);
       }
 
-      const cHole = carrierWireMap[`${inst.instanceId}::${p.id}`];
-      const att = inst.attachments?.[p.id];
-      if (bbPinSet.has(bpId) || Boolean(cHole) || Boolean(att && att.kind !== 'board-pin')) {
-        net.usesBreadboard = true;
-      }
       if (isUartSignal && uartInfo) {
         net.kind = 'uart';
         net.uartKind = uartInfo.kind;
@@ -106,8 +113,7 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
         compName: def.name,
         compPinId: p.id,
         compPinRole: p.role || 'SIGNAL',
-        boardPinId: bpId,
-        ...(cHole?.label ? { carrierHoleLabel: cHole.label } : {})
+        boardPinId: bpId
       });
       totalConnections++;
     }
@@ -131,7 +137,6 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
         boardPinIds: cDef ? [...cDef.boardPinIds] : [],
         endpoints: [],
         shieldEndpoints: [],
-        usesBreadboard: false,
         ...(cDef?.maxCurrentMa !== undefined ? { maxCurrentMa: cDef.maxCurrentMa } : {}),
         ...(cDef?.nominalVoltageV !== undefined ? { nominalVoltageV: cDef.nominalVoltageV } : {})
       };
@@ -177,10 +182,9 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
   const shieldSummary = summarizeShieldDocument(shieldDoc, board);
   if (shieldDoc) {
     const shieldNetDefs = new Map(shieldDoc.nets.map((n) => [n.id, n]));
+    const moduleIds = new Set(active.map((inst) => inst.instanceId));
     for (const part of shieldDoc.parts) {
-      if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || part.role === 'jumper') continue;
-      if (part.sourceCircuitPartId && circuitPartIds.has(part.sourceCircuitPartId)) continue;
-      if (circuitPartIds.has(part.id)) continue;
+      if (!addsConnections(part, moduleIds, circuitPartIds)) continue;
       for (const [padId, netId] of Object.entries(part.padNets)) {
         if (!netId) continue;
         let net = netMap.get(netId);
@@ -194,7 +198,6 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
             boardPinIds: sDef ? [...sDef.boardPinIds] : [],
             endpoints: [],
             shieldEndpoints: [],
-            usesBreadboard: false,
             ...(sDef?.maxCurrentMa !== undefined ? { maxCurrentMa: sDef.maxCurrentMa } : {}),
             ...(sDef?.nominalVoltageV !== undefined ? { nominalVoltageV: sDef.nominalVoltageV } : {})
           };

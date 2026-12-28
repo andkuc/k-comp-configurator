@@ -28,10 +28,10 @@ import {
   instantiateCircuitPattern,
   toFabCoordsUm
 } from '../core/shield';
-import { state } from '../core/state';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { state } from './helpers/project-state';
 
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   const ds = new DecompressionStream('deflate-raw');
@@ -117,7 +117,7 @@ function buildSampleKcompShield() {
     originXUm: 25400,
     originYUm: 25400
   });
-  doc = stack.execute(doc, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets));
+  doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
 
   const led = instantiateCircuitPattern({
     doc,
@@ -128,11 +128,11 @@ function buildSampleKcompShield() {
     originXUm: 45720,
     originYUm: 25400
   });
-  doc = stack.execute(doc, cmdAddPatternBundle(led.instance, led.parts, led.newNets));
+  doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
 
   const via = createRuleVia(doc, 'NET_D10', 30480, 20320);
   doc = stack.execute(
-    doc,
+    { doc },
     cmdAddRoute(
       [
         { id: 'tr_top', netId: 'NET_D10', layer: 'F.Cu', x1Um: 25400, y1Um: 25400, x2Um: 30480, y2Um: 20320, widthUm: 300 },
@@ -140,8 +140,8 @@ function buildSampleKcompShield() {
       ],
       [via]
     )
-  );
-  doc = stack.execute(doc, cmdUpsertCopperZone(null, createDefaultGndZone(doc, 'B.Cu')));
+  ).doc;
+  doc = stack.execute({ doc }, cmdUpsertCopperZone(null, createDefaultGndZone(doc, 'B.Cu'))).doc;
 
   return { board, doc, via };
 }

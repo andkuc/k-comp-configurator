@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Onboard Peripheral Info Modal Renderer (Declarative Board Pin Bindings, DIP Switch, Driver Pack v3 API & Guides)
-import { getActiveBoard, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
+import { getActiveBoard, getActiveOnboardDefs, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
@@ -17,7 +17,7 @@ import {
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { computeDipStates, getExternalPinClaims } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
-import { getActiveOnboardDefs, state } from '../../core/state';
+import { state } from '../../core/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import type { BoardOnboardPeripheral, DipSwitchState } from '../../types';
 import { $ } from '../dom-utils';

@@ -16,7 +16,6 @@ import {
   runShieldDrc,
   solveArcFrom3PointsUm
 } from '../core/shield';
-import { state } from '../core/state';
 import type { DerivedWorkspace } from '../store/bus';
 import { renderShieldOptionsBarHtml } from '../workspaces/views/shield/options-bar';
 import { renderOutlineInspectorHtml } from '../workspaces/views/shield/outline-inspector';
@@ -25,6 +24,7 @@ import { getAllowedDrawLayersForTool } from '../workspaces/views/shield/session-
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { SHIELD_TOOLS } from '../workspaces/views/shield/tool-registry';
+import { state } from './helpers/project-state';
 
 const tMock = (key: string): string => key;
 

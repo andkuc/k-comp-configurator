@@ -13,12 +13,12 @@ import {
   getAutoSilkscreenLayout,
   runShieldPreflightCheck
 } from '../core/shield';
-import { state } from '../core/state';
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../types';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { withPlainBmp280 } from './helpers/plain-module';
 import { buildKcompSample } from './helpers/shield-silk';
+import { state } from './helpers/project-state';
 
 /** kcomp-v2 shield with a BMP280 socket (M1) whose VCC label finds no room next to an unwired diode D1. */
 function buildCrowdedSample(): { board: BoardProfile; doc: ShieldDocument; mod: PlacedShieldPart; d1: PlacedShieldPart } {
@@ -91,6 +91,5 @@ describe('#79 pre-flight hint for silkscreen labels omitted for space', () => {
     expect(html).toContain(`data-coach-focus="silk_omit_${mod.id}"`);
     expect(html).toContain('SILKSCREEN');
     expect(html).toContain(`Silkscreen: 1 label omitted on ${mod.refDes}`);
-    store.dispose();
   });
 });
