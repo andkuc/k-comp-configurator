@@ -10,6 +10,7 @@ import { runShieldErc } from './drc/erc';
 import { checkBatteryHolders } from './drc/holder-checks';
 import { checkSidePorts } from './drc/port-checks';
 import { checkDisplacedZones, checkPourOverlaps } from './drc/pour-checks';
+import { checkZoneReach } from './drc/pour-reach';
 import { checkAutoSilkscreenOmissions } from './drc/silkscreen';
 import type { ShieldDiagnosticIssue } from './drc/types';
 import { checkUnplatedJoints } from './drc/unplated';
@@ -60,7 +61,8 @@ export function runShieldPreflightCheck(
     ...checkUnplatedJoints(doc, board, connectivity, pours.islands),
     ...checkWireViaRoom(doc, assembly),
     ...checkPourOverlaps(doc, pours.islands),
-    ...checkDisplacedZones(doc, pours)
+    ...checkDisplacedZones(doc, pours),
+    ...checkZoneReach(doc, board, pours)
   ];
   const ipc2221 = analyzeIpc2221Traces(doc, 10);
 

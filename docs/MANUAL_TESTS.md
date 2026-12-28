@@ -28,6 +28,7 @@ These are the checks that only a person with the devices can do. Everything else
 - [ ] **A9 Plotter:** Device → *Demo Stream*. Dragging sideways measures, up and down scrolls (`#94`).
 - [ ] **A10 Project:** save, load, and open a shared link from a messenger (`#93`).
 - [ ] **A11 Battery for a servo:** level *Intermediate*, add a servo, tap the button for a battery of its own in its card. Drawing and card stay readable, undo takes it back in one step. Then the same by hand: tap a pin of the battery, tap 5V of the servo (`#194`).
+- [ ] **A12 Copper area:** Shield PCB → draw an area with the polygon tool, choose the select tool, tap the area. The bar below names net and layer, a second tap opens the menu, *Properties* opens the card. The net name on the area is readable. A quick double tap on the copper shows the whole board (`#204`, `#205`).
 
 ## B. Boards on the PC (`#01`, `#02`)
 

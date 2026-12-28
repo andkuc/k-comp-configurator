@@ -3,11 +3,12 @@
 // Shield Touch Targets (#96): what a tap, a second tap and a long-press do with a part, trace, via, graphic, group or the
 // outline. The canvas has no element per item, so the host builds the target from a hit test.
 import { escapeHtml } from '../../../core/html';
-import { formatShieldLength, type OutlineResizeHandle, type RectBoundsUm } from '../../../core/shield';
+import { formatShieldLength, getOutlineBoundsUm, getZonePolygonUm, netText, type OutlineResizeHandle, type RectBoundsUm } from '../../../core/shield';
 import type { ActionSheetSpec, SheetAction } from '../../../ui/input/action-sheet';
 import type { TouchTarget } from '../../../ui/input/touch-model';
 import type { WorkspaceContext } from '../../types';
 import { resolveShieldHoverTooltip } from './interaction-tools';
+import { formatShieldLayerName } from './layer-popover';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldCopperHit } from './session-tools';
 import { getMovableSelection, isInGroup, type ShieldHit } from './touch-hits';
@@ -38,7 +39,7 @@ export function isRemovablePart(store: ShieldSessionStore): boolean {
   return Boolean(part && !part.locked && !part.sourceModuleInstanceId && !part.sourceCircuitPartId);
 }
 
-/** Rotate, flip, zoom, properties and remove for the selected part, graphic or group. */
+/** Rotate, flip, zoom, properties and remove for the selected part, graphic or group; a copper area stays where it was drawn. */
 export function selectionActions(host: ShieldTargetHost): ActionSheetSpec | null {
   const { store, t } = host;
   const sel = getMovableSelection(store);
@@ -60,6 +61,14 @@ export function selectionActions(host: ShieldTargetHost): ActionSheetSpec | null
 
   const part = store.getSelectedPart();
   const graphic = store.getSelectedGraphic();
+  const zone = store.getSelectedZone();
+  if (!part && !graphic && zone && store.doc) {
+    const box = getOutlineBoundsUm(getZonePolygonUm(store.doc, zone));
+    return {
+      title: `${netText(store.doc, zone.netId)} · ${formatShieldLayerName(zone.layer, t)}`,
+      actions: [zoom(box), properties, edit(host, ICONS.remove, t('action.remove'), () => store.deleteZone(zone.id), true)]
+    };
+  }
   if (!part && !graphic) return null;
   const turn = edit(host, ICONS.rotate, rotate, () => store.rotateSelected(store.screenRotationDeg(store.rotateStepDeg)));
   const flip = edit(host, ICONS.flip, t('shield.actFlip'), () => store.flipSelectedSide());
@@ -171,12 +180,22 @@ export function shieldTouchTarget(host: ShieldTargetHost, hit: ShieldHit): Touch
       actions: () => selectionActions(host)
     };
   }
+  if (hit.kind === 'zone') {
+    const { id, netId } = hit.zone;
+    return {
+      key: `zone:${id}`,
+      isSelected: () => store.selectedZoneId === id,
+      select: select(() => { store.selectedZoneId = id; }),
+      info: () => ({ html: store.doc ? escapeHtml(netText(store.doc, netId)) : '', netId }),
+      actions: () => selectionActions(host)
+    };
+  }
   const { part, pad } = hit;
   return {
     // Another pad of the same part is another question, so it gets its own answer before the actions
     key: `part:${part.id}:${pad?.key ?? ''}`,
     isSelected: () => store.selectedPartId === part.id,
-    select: select(() => { store.selectedPartId = part.id; }),
+    select: select(() => store.selectPart(part.id)),
     info: () => pad
       ? { html: resolveShieldHoverTooltip(store, pad).tooltip ?? '', netId: pad.netId || null }
       : { html: [part.refDes, part.valueLabel].filter(Boolean).join(' · ') },

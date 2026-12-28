@@ -52,14 +52,12 @@ export function beginOutlineDrag(store: ShieldSessionStore, handle: OutlineResiz
   if (!store.doc) return;
   const origRect = getEditableBaseRectUm(store.doc.outline);
   st.outlineDrag = { handle, origDoc: store.doc, origRect, curRect: origRect };
-  store.selectedPartId = null;
-  store.selectedTraceId = null;
-  store.selectedViaId = null;
+  store.clearSelection();
 }
 
 /**
  * Fallback pointer-down handler once no placement / routing / tool / draw handler took the event:
- * outline resize handle first, then part (starts a drag unless locked), copper, and finally graphics.
+ * outline resize handle first, then part (starts a drag unless locked), trace or via, graphic, and finally copper area.
  */
 export function handleSelectPointerDown(
   store: ShieldSessionStore,
@@ -79,9 +77,7 @@ export function handleSelectPointerDown(
 
   const hitPart = store.hitTestPart(world.xUm, world.yUm);
   if (hitPart) {
-    store.selectedPartId = hitPart.id;
-    store.selectedTraceId = null;
-    store.selectedViaId = null;
+    store.selectPart(hitPart.id);
     if (!hitPart.locked) {
       st.partDrag = {
         partId: hitPart.id,
@@ -99,8 +95,7 @@ export function handleSelectPointerDown(
 
   const hitCopper = store.hitTestCopper(world.xUm, world.yUm);
   if (hitCopper) {
-    store.selectedPartId = null;
-    store.selectedGraphicId = null;
+    store.clearSelection();
     store.selectedTraceId = hitCopper.kind === 'trace' ? hitCopper.trace.id : null;
     store.selectedViaId = hitCopper.kind === 'via' ? hitCopper.via.id : null;
     cb.refreshPanels();
@@ -108,12 +103,12 @@ export function handleSelectPointerDown(
   }
 
   const hitGfx = store.hitTestGraphic(world.xUm, world.yUm);
-  store.selectedPartId = null;
-  store.selectedTraceId = null;
-  store.selectedViaId = null;
-  store.selectedGraphicId = hitGfx ? hitGfx.id : null;
+  store.clearSelection();
   if (hitGfx) {
+    store.selectedGraphicId = hitGfx.id;
     drawSt.graphicDrag = { graphicId: hitGfx.id, startXUm: world.xUm, startYUm: world.yUm, dxUm: 0, dyUm: 0 };
+  } else {
+    store.selectedZoneId = store.hitTestZone(world.xUm, world.yUm)?.id ?? null;
   }
   cb.refreshPanels();
 }

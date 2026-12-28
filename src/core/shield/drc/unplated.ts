@@ -7,11 +7,11 @@ import { collectNetCopper, type ConnectivityReport, type CoveredJoint } from '..
 import { resolveAllPads, type ResolvedPad } from '../routing/geom';
 import { buildNetGraph, layersReachingPad, type NetCopper, type PourIslandConnectivityRef } from '../routing/net-graph';
 import { evaluateLiveRouteClearance } from '../routing/router45';
+import { padLabel } from './names';
 import type { ShieldCoachQuickFix, ShieldDiagnosticIssue } from './types';
 
 const otherLayer = (layer: CopperLayerId): CopperLayerId => (layer === 'F.Cu' ? 'B.Cu' : 'F.Cu');
 const sideOf = (layer: CopperLayerId): string => (layer === 'F.Cu' ? 'top' : 'bottom');
-const padLabel = (p: ResolvedPad): string => `${p.refDes}.${p.padName}`;
 
 function joinLabels(labels: ReadonlyArray<string>, max = 8): string {
   return labels.length > max ? `${labels.slice(0, max).join(', ')} and ${labels.length - max} more` : labels.join(', ');

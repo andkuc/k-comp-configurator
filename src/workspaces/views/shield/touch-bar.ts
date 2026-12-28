@@ -200,6 +200,7 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     if (store.selectedTraceId || store.selectedViaId) {
       return { title: t(store.selectedTraceId ? 'shield.trace' : 'shield.toolVia'), text: '', buttons: [more, clear] };
     }
+    if (store.getSelectedZone()) return { title: selectionActions(actionHost)?.title ?? '', text: '', buttons: [more, clear] };
     return null;
   };
 

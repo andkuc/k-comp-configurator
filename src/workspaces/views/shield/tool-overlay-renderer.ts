@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Canvas 2D Tool Overlays: Unpoured Zone Outlines, Group Marquee & Highlights, MARK Origin Crosshair & Ruler Callout
+// Canvas 2D Tool Overlays: Group Marquee & Highlights, MARK Origin Crosshair & Ruler Callout
 import type { IntUm } from '../../../types';
 import {
   computeRulerMetrics,
@@ -8,7 +8,6 @@ import {
   formatShieldLength,
   getFootprintDef,
   getPartCourtyardBoundsUm,
-  getZonePolygonUm,
   isGroupSelectionEmpty
 } from '../../../core/shield';
 import type { ShieldSessionStore } from './session-store';
@@ -28,28 +27,7 @@ export function drawShieldToolOverlays(
 ): void {
   if (!store.doc || ov.isPreview) return;
 
-  // 1. Unpoured copper zone outlines (so ripup-ed zones stay visibly inspectable)
-  for (const z of store.doc.zones) {
-    if (z.poured !== false || !store.layerVisibility[z.layer]) continue;
-    const polygon = getZonePolygonUm(store.doc, z);
-    if (polygon.length < 3) continue;
-    ctx.save();
-    ctx.beginPath();
-    const p0 = store.worldToScreenPx(polygon[0].xUm, polygon[0].yUm);
-    ctx.moveTo(p0.x, p0.y);
-    for (let i = 1; i < polygon.length; i++) {
-      const pt = store.worldToScreenPx(polygon[i].xUm, polygon[i].yUm);
-      ctx.lineTo(pt.x, pt.y);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = z.layer === 'F.Cu' ? '#f87171' : '#60a5fa';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([6, 4]);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 2. Group selection highlights (parts, traces, vias + live drag ghost delta)
+  // 1. Group selection highlights (parts, traces, vias + live drag ghost delta)
   if (!isGroupSelectionEmpty(store.groupSelection)) {
     const dx = ov.groupDragDeltaUm?.dxUm ?? 0;
     const dy = ov.groupDragDeltaUm?.dyUm ?? 0;
@@ -94,7 +72,7 @@ export function drawShieldToolOverlays(
     ctx.restore();
   }
 
-  // 3. Active Group marquee rectangle
+  // 2. Active Group marquee rectangle
   if (ov.groupBoxUm) {
     const a = store.worldToScreenPx(ov.groupBoxUm.x1Um, ov.groupBoxUm.y1Um);
     const b = store.worldToScreenPx(ov.groupBoxUm.x2Um, ov.groupBoxUm.y2Um);
@@ -112,7 +90,7 @@ export function drawShieldToolOverlays(
     ctx.restore();
   }
 
-  // 4. MARK relative origin crosshair
+  // 3. MARK relative origin crosshair
   if (store.markOriginUm) {
     const sp = store.worldToScreenPx(store.markOriginUm.xUm, store.markOriginUm.yUm);
     const col = ov.lightTheme ? '#d97706' : '#fbbf24';
@@ -136,7 +114,7 @@ export function drawShieldToolOverlays(
     ctx.restore();
   }
 
-  // 5. Ruler measurement line (live drag or last measurement while ruler tool is active)
+  // 4. Ruler measurement line (live drag or last measurement while ruler tool is active)
   const ruler = ov.activeRulerUm || (store.toolMode === 'ruler' ? store.lastRuler : null);
   if (ruler) {
     const a = store.worldToScreenPx(ruler.x1Um, ruler.y1Um);

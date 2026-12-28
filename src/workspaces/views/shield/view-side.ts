@@ -2,12 +2,19 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Solder-Side View (#73): Layer Draw Order & Front-Layer Dimming for the Mirrored 2D Shield Canvas
 import type { CopperLayerId, MountingSide, ShieldLayerId } from '../../../types';
-import type { ShieldSessionStore } from './session-store';
+import type { ShieldPhase, ShieldToolId } from './tool-registry';
 
 /** Opacity of F.* layers while the board is seen from the solder side. */
 export const FRONT_LAYER_DIM_ALPHA = 0.35;
 
-type ViewSideStore = Pick<ShieldSessionStore, 'viewFromBelow' | 'activeLayer' | 'canvasStyle' | 'phase' | 'toolMode'>;
+/** Of the session, which asks here for the layer on top itself. */
+interface ViewSideStore {
+  readonly viewFromBelow: boolean;
+  readonly activeLayer: CopperLayerId;
+  readonly canvasStyle: 'cad' | 'preview';
+  readonly phase: ShieldPhase;
+  readonly toolMode: ShieldToolId;
+}
 
 /** Copper layers back-to-front: the active layer on top, or B.Cu on top when viewed from below. */
 export function copperLayerDrawOrder(store: ViewSideStore): ReadonlyArray<CopperLayerId> {

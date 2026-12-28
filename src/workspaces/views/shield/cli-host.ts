@@ -88,12 +88,7 @@ export function createShieldCliHost(
       store.viewMode = '2d';
     },
     setPhase: (phase) => store.setPhase(phase),
-    selectPart: (partId) => {
-      store.selectedPartId = partId;
-      store.selectedTraceId = null;
-      store.selectedViaId = null;
-      store.selectedGraphicId = null;
-    },
+    selectPart: (partId) => store.selectPart(partId),
 
     movePartTo: (partId, xUm, yUm) => store.setPartCoords(partId, xUm, yUm),
     rotatePart: (partId, deltaDeg) => {

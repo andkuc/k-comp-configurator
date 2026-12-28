@@ -21,6 +21,7 @@ import {
 } from './session-graphics';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
+import { ZONE_CLEARANCE_STEPS } from './zone-inspector';
 
 export interface ShieldDrawOptionsHandlers {
   onChanged: () => void;
@@ -77,9 +78,9 @@ export function renderShieldDrawOptionsHtml(
         <label class="shield-opt-group"><span>${escapeHtml(t('shield.drawLayerShort'))}</span>${layerSelect}</label>
         <label class="shield-opt-group"><span>Net</span><select class="shield-select shield-opt-select" data-draw-zone-net aria-label="Zone Net">${netOpts}</select></label>
         <label class="shield-opt-group"><span>${escapeHtml(t('shield.drawIsolate'))} (${unit})</span>
-          <input type="number" class="shield-opt-num" min="${unit === 'mil' ? '6' : '0.15'}" max="${unit === 'mil' ? '120' : '3'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${escapeHtml(fmtNum(umToUnit(cfg.zoneClearanceUm, unit), dec))}" data-draw-zone-clr aria-label="Isolate"/>
+          <input type="number" class="shield-opt-num" ${ZONE_CLEARANCE_STEPS[unit]} value="${escapeHtml(fmtNum(umToUnit(cfg.zoneClearanceUm, unit), dec))}" data-draw-zone-clr aria-label="Isolate"/>
         </label>
-        <label class="shield-opt-group"><span>Rank</span>
+        <label class="shield-opt-group"><span>${escapeHtml(t('shield.drawRankShort'))}</span>
           <input type="number" class="shield-opt-num shield-opt-num-xs" min="0" max="9" step="1" value="${cfg.zonePriority}" data-draw-zone-rank aria-label="Priority"/>
         </label>
         <label class="shield-chk"><input type="checkbox" data-draw-zone-thermal ${cfg.zoneThermalRelief ? 'checked' : ''}/> ${escapeHtml(t('shield.drawThermalShort'))}</label>

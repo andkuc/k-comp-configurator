@@ -9,6 +9,7 @@ import type {
   MountingSide,
   PlacedShieldPart,
   PointUm,
+  ShieldCopperZone,
   ShieldDocument,
   ShieldGraphicItem,
   ShieldLayerId,
@@ -22,6 +23,7 @@ import {
   ShieldCommandStack,
   UniformSpatialGrid,
   applyLayerVisibilityPreset,
+  findZoneAt,
   getEffectiveGridStepUm,
   normalizeGridConfig,
   type ComputedCopperPourReport,
@@ -54,6 +56,7 @@ import {
 } from './session-viewport';
 import { aimSectionAt, createSectionState, type ShieldSectionState } from './section/state';
 import type { ShieldPhase, ShieldToolId } from './tool-registry';
+import { copperLayerDrawOrder } from './view-side';
 
 export type { ActiveRouteDraft, AStarPreviewState, ShieldPhase, ShieldRipupMode, ShieldToolId, ShieldViewport };
 export type ShieldViewMode = '2d' | '3d' | 'section';
@@ -90,6 +93,7 @@ export class ShieldSessionViewState {
   selectedTraceId: string | null = null;
   selectedViaId: string | null = null;
   selectedGraphicId: string | null = null;
+  selectedZoneId: string | null = null;
   drawConfig: ShieldDrawToolConfig = createDefaultDrawConfig();
   groupSelection: ShieldGroupSelection = EMPTY_GROUP_SELECTION;
   ripupMode: ShieldRipupMode = 'segment';
@@ -213,11 +217,20 @@ export class ShieldSessionViewState {
   hitTestGraphic(xUm: IntUm, yUm: IntUm): ShieldGraphicItem | null {
     return this.doc ? hitTestGraphicInDoc(this.doc, xUm, yUm, this.layerVisibility) : null;
   }
+  /** A copper area that can be seen (#204). `reachPx` is for its edge. */
+  hitTestZone(xUm: IntUm, yUm: IntUm, reachPx = 5): ShieldCopperZone | null {
+    if (!this.doc || !this.showCopperPours || this.canvasStyle === 'preview') return null;
+    const layers = [...copperLayerDrawOrder(this)].reverse().filter((l) => this.layerVisibility[l]);
+    return findZoneAt(this.doc, this.pours, xUm, yUm, layers, (reachPx / this.viewport.pxPerMm) * 1000);
+  }
   getSelectedPart(): PlacedShieldPart | null {
     return this.doc && this.selectedPartId ? this.doc.parts.find((p) => p.id === this.selectedPartId) || null : null;
   }
   getSelectedGraphic(): ShieldGraphicItem | null {
     return this.doc && this.selectedGraphicId ? this.doc.graphics.find((g) => g.id === this.selectedGraphicId) || null : null;
+  }
+  getSelectedZone(): ShieldCopperZone | null {
+    return this.doc && this.selectedZoneId ? this.doc.zones.find((z) => z.id === this.selectedZoneId) || null : null;
   }
 
   clearSelection(): void {
@@ -225,6 +238,12 @@ export class ShieldSessionViewState {
     this.selectedTraceId = null;
     this.selectedViaId = null;
     this.selectedGraphicId = null;
+    this.selectedZoneId = null;
+  }
+  /** Only one thing is selected at a time: ✕, R and F would act on what was selected before (#204). */
+  selectPart(id: string | null): void {
+    this.clearSelection();
+    this.selectedPartId = id;
   }
 
   setToolMode(mode: ShieldToolMode): void {

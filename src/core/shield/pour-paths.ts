@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Clipper2 paths of pads, vias and thermal spokes for the copper pours (100% DOM-Free)
-import { EndType, JoinType, ellipse, inflatePaths, pointInPolygon, PointInPolygonResult, type Path64, type Paths64 } from 'clipper2-ts';
+import { EndType, JoinType, ellipse, inflatePaths, type Path64, type Paths64 } from 'clipper2-ts';
 import type { IntUm, PointUm } from '../../types';
 import type { ResolvedPad } from './routing/geom';
 
@@ -83,13 +83,4 @@ export function makeThermalSpokesPaths64(pad: ResolvedPad, spokeWidthUm: IntUm, 
     makeRotatedRectPath64(pad.xUm, pad.yUm, spanX, w, rot),
     makeRotatedRectPath64(pad.xUm, pad.yUm, w, spanY, rot)
   ];
-}
-
-export function pointInsidePoly64(x: number, y: number, outer: Path64, holes: ReadonlyArray<Path64>): boolean {
-  const pt = { x: Math.round(x), y: Math.round(y) };
-  if (pointInPolygon(pt, outer) === PointInPolygonResult.IsOutside) return false;
-  for (const h of holes) {
-    if (pointInPolygon(pt, h) === PointInPolygonResult.IsInside) return false;
-  }
-  return true;
 }

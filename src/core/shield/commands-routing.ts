@@ -61,17 +61,16 @@ export function cmdUpsertCopperZone(
   label = 'Update Copper Pour'
 ): ShieldCommand {
   const targetId = nextZone?.id || prevZone?.id || '';
-  return {
-    label,
-    apply: (doc) => {
-      const rest = doc.zones.filter((z) => z.id !== targetId);
-      return { ...doc, zones: nextZone ? [...rest, nextZone] : rest };
-    },
-    undo: (doc) => {
-      const rest = doc.zones.filter((z) => z.id !== targetId);
-      return { ...doc, zones: prevZone ? [...rest, prevZone] : rest };
-    }
-  };
+  // A changed zone keeps its place: of two with the same rank and size, the first one gets its copper first (#204)
+  const put = (doc: ShieldDocument, zone: ShieldCopperZone | null): ShieldDocument => ({
+    ...doc,
+    zones: !zone
+      ? doc.zones.filter((z) => z.id !== targetId)
+      : doc.zones.some((z) => z.id === targetId)
+        ? doc.zones.map((z) => (z.id === targetId ? zone : z))
+        : [...doc.zones, zone]
+  });
+  return { label, apply: (doc) => put(doc, nextZone), undo: (doc) => put(doc, prevZone) };
 }
 
 /** 1-Click IPC-2221 / DRC width upgrade for all traces belonging to a specific net. */

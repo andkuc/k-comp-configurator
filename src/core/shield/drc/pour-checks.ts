@@ -3,17 +3,15 @@
 // Copper zones of different nets: copper that overlaps, and zones that others leave without copper (#199, 100% DOM-Free)
 import { EndType, FillRule, JoinType, inflatePaths, intersect, type Paths64 } from 'clipper2-ts';
 import { t } from '../../../i18n/index';
-import type { CopperLayerId, PointUm, ShieldDocument } from '../../../types';
+import type { PointUm, ShieldDocument } from '../../../types';
 import { getZonePolygonUm, type ComputedCopperPourReport, type ComputedPourIsland } from '../copper-pour';
 import { getOutlineBoundsUm } from '../model';
 import { fromPath64, toPath64 } from '../pour-paths';
+import { layerText, netText } from './names';
 import type { ShieldDiagnosticIssue } from './types';
 
 /** Two edges on the same line are joined as well, so the copper grows by this much before the comparison. */
 const TOUCH_UM = 2;
-
-const layerText = (layer: CopperLayerId): string => t(layer === 'F.Cu' ? 'shield.layerFCu' : 'shield.layerBCu');
-const netText = (doc: ShieldDocument, netId: string): string => doc.nets.find((n) => n.id === netId)?.label ?? netId.replace(/^NET_/, '');
 
 function middleOf(points: ReadonlyArray<PointUm>): PointUm {
   const b = getOutlineBoundsUm(points);

@@ -209,6 +209,13 @@ export function createShieldTouch(host: ShieldTouchHost): ShieldTouchController 
       return;
     }
     if (hit?.kind !== 'outline') disarmOutline();
+    if (hit?.kind === 'zone' && end.count === 2) {
+      // Copper lies nearly everywhere, and two quick taps on a bare place of the board fit the view (#204)
+      store.clearSelection();
+      host.refreshPanels();
+      model.tap([], end, 2);
+      return;
+    }
     model.tap(chainFor(hit), end, end.count);
   };
 

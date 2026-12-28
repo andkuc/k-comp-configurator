@@ -52,9 +52,7 @@ export function handleV1bToolPointerDown(
   if (store.toolMode === 'rotate') {
     const hitRotPart = store.hitTestPart(world.xUm, world.yUm);
     if (hitRotPart) {
-      store.selectedPartId = hitRotPart.id;
-      store.selectedTraceId = null;
-      store.selectedViaId = null;
+      store.selectPart(hitRotPart.id);
       if (!hitRotPart.locked) store.rotatePart(hitRotPart.id, store.screenRotationDeg(store.rotateStepDeg));
       cb.refreshPanels();
     }
@@ -75,9 +73,7 @@ export function handleV1bToolPointerDown(
   if (store.toolMode === 'name' || store.toolMode === 'value') {
     const hitPart = store.hitTestPart(world.xUm, world.yUm);
     if (hitPart) {
-      store.selectedPartId = hitPart.id;
-      store.selectedTraceId = null;
-      store.selectedViaId = null;
+      store.selectPart(hitPart.id);
       cb.refreshPanels();
       cb.focusMetaInput();
     }

@@ -20,13 +20,13 @@ import {
 import type { BoardProfile, IntUm, PointUm, ShieldCopperZone, ShieldDocument } from '../../types';
 import { resolveEffectiveOutline } from './edge-cuts';
 import { flattenGraphicItem } from './graphics-geom';
+import { contactWidthUm, reachesShape, toPourCopper } from './pour-contact';
 import {
   growPaths64,
   makeCirclePath64,
   makePadShapePath64,
   makeStrokePaths64,
   makeThermalSpokesPaths64,
-  pointInsidePoly64,
   toPath64
 } from './pour-paths';
 import { getCopperKeepOutRectsUm, keepOutAppliesToLayer, resolveAllPads, type KeepOutRectUm, type ResolvedPad } from './routing/geom';
@@ -99,19 +99,14 @@ export function prepareFill(doc: ShieldDocument, board: BoardProfile): FillInput
 const ownPadsOf = (pads: ReadonlyArray<ResolvedPad>, zone: ShieldCopperZone): ResolvedPad[] =>
   pads.filter((p) => p.kind !== 'npth' && p.netId === zone.netId && p.layers.includes(zone.layer));
 
-/** Dead-copper test: does a pad, a via or a trace of the net reach this island? */
+/** Dead-copper test: does this island reach a pad, a via or a trace of the net? */
 export function isAnchored({ doc, allPads }: FillInput, zone: ShieldCopperZone, isl: RawIsland): boolean {
+  const copper = toPourCopper(pathsOf([isl]), contactWidthUm(doc.rules, zone));
   const ofNet = (x: { netId: string }): boolean => x.netId === zone.netId;
-  const has = (xUm: IntUm, yUm: IntUm): boolean => pointInsidePoly64(xUm, yUm, isl.outer, isl.holes);
   return (
-    ownPadsOf(allPads, zone).some((p) => {
-      if (has(p.xUm, p.yUm)) return true;
-      // Spokes around the thermal relief ring
-      const r = Math.round(Math.max(p.widthUm, p.heightUm) / 2 + zone.thermalGapUm + 200);
-      return has(p.xUm + r, p.yUm) || has(p.xUm - r, p.yUm) || has(p.xUm, p.yUm + r) || has(p.xUm, p.yUm - r);
-    }) ||
-    doc.vias.some((v) => ofNet(v) && has(v.xUm, v.yUm)) ||
-    doc.traces.some((tr) => ofNet(tr) && tr.layer === zone.layer && (has(tr.x1Um, tr.y1Um) || has(tr.x2Um, tr.y2Um)))
+    ownPadsOf(allPads, zone).some((p) => reachesShape(copper, [makePadShapePath64(p)])) ||
+    doc.vias.some((v) => ofNet(v) && reachesShape(copper, [makeCirclePath64(v.xUm, v.yUm, v.diameterUm / 2)])) ||
+    doc.traces.some((tr) => ofNet(tr) && tr.layer === zone.layer && reachesShape(copper, makeStrokePaths64(tr)))
   );
 }
 

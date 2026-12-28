@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Copper Pour Engine: all zones of a board, their order and their joints (clipper2-ts Integer Paths)
 import { EndType, FillRule, JoinType, inflatePaths, intersect, union, type Paths64 } from 'clipper2-ts';
-import type { BoardProfile, CopperLayerId, PointUm, ShieldCopperZone, ShieldDocument } from '../../types';
+import type { BoardProfile, CopperLayerId, IntUm, PointUm, ShieldCopperZone, ShieldDocument } from '../../types';
 import { resolveEffectiveOutline } from './edge-cuts';
 import {
   fillZone,
@@ -15,6 +15,7 @@ import {
   type FillInput,
   type RawIsland
 } from './pour-fill';
+import { contactWidthUm } from './pour-contact';
 import { orderZonesForFill } from './pour-order';
 import { fromPath64, growPaths64, toPath64 } from './pour-paths';
 
@@ -26,6 +27,8 @@ export interface ComputedPourIsland {
   readonly outer: ReadonlyArray<PointUm>;
   readonly holes: ReadonlyArray<ReadonlyArray<PointUm>>;
   readonly areaMm2: number;
+  /** Narrower copper is no contact with a pad, a via or a trace (#203). */
+  readonly contactUm: IntUm;
 }
 
 /** A zone that has no copper at all, because zones of other nets that come before it take its room (#199). */
@@ -37,6 +40,8 @@ export interface DisplacedZone {
 export interface ComputedCopperPourReport {
   readonly islands: ReadonlyArray<ComputedPourIsland>;
   readonly displaced: ReadonlyArray<DisplacedZone>;
+  /** Every filled zone without any copper, whatever the reason: of these only the outline is left to see (#204). */
+  readonly emptyZoneIds: ReadonlyArray<string>;
   readonly removedDeadIslands: number;
   readonly totalAreaMm2: number;
 }
@@ -127,20 +132,27 @@ function withoutDeadIslands(
   return islands.filter((isl) => live.has(isl) || pieces.some((piece) => overlap(piece, isl)));
 }
 
+interface JoinedIsland {
+  /** The one that the piece belongs to. */
+  readonly zone: ShieldCopperZone;
+  readonly isl: RawIsland;
+  readonly members: ReadonlyArray<ShieldCopperZone>;
+}
+
 /**
  * One piece of copper from zones of one net that meet: counted once, and no hole of one is cut out of the other in the
  * Gerber file. The piece belongs to the zone that comes last, a board pour if there is one. Zones that do not touch stay apart.
  */
-function joinSisters(input: FillInput, parts: ReadonlyArray<FilledZone>): { islands: Array<{ zone: ShieldCopperZone; isl: RawIsland }>; removedDead: number } {
-  if (parts.length === 1) return { islands: parts[0].islands.map((isl) => ({ zone: parts[0].zone, isl })), removedDead: 0 };
-  const islands: Array<{ zone: ShieldCopperZone; isl: RawIsland }> = [];
+function joinSisters(input: FillInput, parts: ReadonlyArray<FilledZone>): { islands: JoinedIsland[]; removedDead: number } {
+  if (parts.length === 1) return { islands: parts[0].islands.map((isl) => ({ zone: parts[0].zone, isl, members: [parts[0].zone] })), removedDead: 0 };
+  const islands: JoinedIsland[] = [];
   let removedDead = 0;
   for (const isl of toRawIslands(parts.flatMap((p) => pathsOf(p.islands)))) {
     if (isSliver(isl)) continue;
     const members = parts.filter((p) => p.islands.some((part) => overlap(isl, part))).map((p) => p.zone);
     const zone = members[members.length - 1];
     if (members.every((z) => z.removeDeadCopper) && !isAnchored(input, zone, isl)) removedDead++;
-    else islands.push({ zone, isl });
+    else islands.push({ zone, isl, members });
   }
   return { islands, removedDead };
 }
@@ -156,7 +168,7 @@ export function computeShieldCopperPours(
 ): ComputedCopperPourReport {
   const order = orderZonesForFill(doc.zones).filter((z) => z.poured !== false);
   const input = order.length > 0 ? prepareFill(doc, board) : null;
-  if (!input || input.boardInset.length === 0) return { islands: [], displaced: [], removedDeadIslands: 0, totalAreaMm2: 0 };
+  if (!input || input.boardInset.length === 0) return { islands: [], displaced: [], emptyZoneIds: order.map((z) => z.id), removedDeadIslands: 0, totalAreaMm2: 0 };
 
   const filled: FilledZone[] = [];
   const displaced: DisplacedZone[] = [];
@@ -193,6 +205,8 @@ export function computeShieldCopperPours(
     removedDeadIslands += joined.removedDead;
     return joined.islands;
   });
+  // A piece can come from several zones of a net, so the narrowest spokes among them count
+  const contactOf = (zone: ShieldCopperZone): IntUm => Math.min(...order.filter((z) => z === zone || areSisters(z, zone)).map((z) => contactWidthUm(doc.rules, z)));
   const report = islands.map(({ zone, isl }, n): ComputedPourIsland => ({
     id: `isl_${zone.id}_${n}`,
     zoneId: zone.id,
@@ -200,11 +214,13 @@ export function computeShieldCopperPours(
     layer: zone.layer,
     outer: fromPath64(isl.outer),
     holes: isl.holes.map(fromPath64),
-    areaMm2: toMm2(ringAreaUm2(isl))
+    areaMm2: toMm2(ringAreaUm2(isl)),
+    contactUm: contactOf(zone)
   }));
   return {
     islands: report,
     displaced,
+    emptyZoneIds: order.filter((z) => !islands.some((i) => i.members.includes(z))).map((z) => z.id),
     removedDeadIslands,
     totalAreaMm2: Number(report.reduce((sum, i) => sum + i.areaMm2, 0).toFixed(2))
   };

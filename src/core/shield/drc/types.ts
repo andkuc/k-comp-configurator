@@ -41,6 +41,13 @@ export type ShieldCoachQuickFix =
       readonly label: string;
     }
   | {
+      /** Less clearance around a zone, so that its copper gets to a pin between others (#203). */
+      readonly kind: 'set-zone-clearance';
+      readonly zoneId: string;
+      readonly clearanceUm: IntUm;
+      readonly label: string;
+    }
+  | {
       /** Lets the A* assist close one airwire. */
       readonly kind: 'route-airwire';
       readonly airwireId: string;

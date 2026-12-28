@@ -33,7 +33,7 @@ export const COMPLEXITY_BASELINE = {
   'src/core/shield/dc-solver.ts#solveShieldDcOperatingPoint': 140,
   'src/core/shield/drc/drc.ts#runShieldDrc': 61,
   'src/core/shield/drc/erc.ts#runShieldErc': 50,
-  'src/core/shield/export/kicad-pcb.ts#generateShieldKicadPcb': 76,
+  'src/core/shield/export/kicad-pcb.ts#generateShieldKicadPcb': 66,
   'src/core/shield/graphics-geom.ts#flattenGraphicItem': 60,
   'src/core/shield/svg-importer.ts#parsePathD': 41,
   'src/core/shield/svg-importer.ts#sanitizeAndFlattenSvg': 53,
@@ -58,7 +58,7 @@ export const COMPLEXITY_BASELINE = {
   'src/workspaces/views/shield/canvas-renderer.ts#drawPart': 53,
   'src/workspaces/views/shield/canvas-renderer.ts#renderShieldCanvas2D': 51,
   'src/workspaces/views/shield/interaction-keys.ts#dispatchShieldKeyDown': 89,
-  'src/workspaces/views/shield/options-bar-draw.ts#renderShieldDrawOptionsHtml': 53,
+  'src/workspaces/views/shield/options-bar-draw.ts#renderShieldDrawOptionsHtml': 50,
   'src/workspaces/views/shield/options-bar.ts#renderShieldOptionsBarHtml': 94,
   'src/workspaces/views/shield/viewer3d/component-meshes.ts#buildShieldPart3D': 54
 };

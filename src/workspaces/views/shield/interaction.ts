@@ -339,7 +339,7 @@ export function createShieldInteractionController(
         }
         const hitPart = store.hitTestPart(pd.worldXUm, pd.worldYUm);
         if (hitPart && !hitPart.locked) {
-          store.selectedPartId = hitPart.id;
+          store.selectPart(hitPart.id);
           store.rotatePart(hitPart.id, store.screenRotationDeg(90));
           cb.refreshPanels();
           return;

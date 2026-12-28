@@ -60,6 +60,7 @@ import * as outl from './session-outline';
 import * as rt from './session-routing';
 import * as tls from './session-tools';
 import { ShieldSessionViewState, type ShieldRipupMode } from './session-view-state';
+import * as zon from './session-zones';
 
 export type {
   AStarPreviewState,
@@ -128,8 +129,9 @@ export class ShieldSessionStore extends ShieldSessionViewState {
       this.placingFootprintId = null;
       this.section = createSectionState();
       this.cancelDrafts();
-    } else if (this.selectedPartId && !this.doc.parts.some((p) => p.id === this.selectedPartId)) {
-      this.selectedPartId = null;
+    } else {
+      if (!this.getSelectedPart()) this.selectedPartId = null;
+      if (!this.getSelectedZone()) this.selectedZoneId = null;
     }
     this.rebuildDerived();
   }
@@ -223,6 +225,8 @@ export class ShieldSessionStore extends ShieldSessionViewState {
   flipGraphic(id: string): boolean { return gfx.flipGraphicAction(this, id); }
   updateGraphic(id: string, patch: Partial<ShieldGraphicItem>): boolean { return gfx.updateGraphicAction(this, id, patch); }
   deleteGraphic(id: string): boolean { return gfx.deleteGraphicAction(this, id); }
+  updateZone(id: string, patch: zon.ShieldZonePatch): boolean { return zon.updateZoneAction(this, id, patch); }
+  deleteZone(id: string): boolean { return zon.deleteZoneAction(this, id); }
   switchOutlineMode(nextMode: ShieldOutlineMode): boolean { return gfx.switchOutlineModeAction(this, nextMode); }
 
   /** Toggles one kind of automatic silkscreen label (#75) as an undoable, persisted document change. */
@@ -240,7 +244,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
 
   placeNewPart(footprintId: string, rawXUm: IntUm, rawYUm: IntUm, rotationDeg = 0): PlacedShieldPart | null {
     const part = act.placePartWithSnapAction(this, footprintId, rawXUm, rawYUm, this.gridUm, this.activeSide, rotationDeg);
-    if (part) this.selectedPartId = part.id;
+    if (part) this.selectPart(part.id);
     return part;
   }
 
@@ -307,6 +311,10 @@ export class ShieldSessionStore extends ShieldSessionViewState {
       this.deleteGraphic(this.selectedGraphicId);
       return;
     }
+    if (this.selectedZoneId) {
+      this.deleteZone(this.selectedZoneId);
+      return;
+    }
     const part = this.getSelectedPart();
     // Only mechanical / standalone items can be deleted directly in Shield (electrical parts are owned by Hardware)
     const isElectricalSynced = Boolean(part?.sourceModuleInstanceId || part?.sourceCircuitPartId);
@@ -337,6 +345,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
     if (this.selectedTraceId && !this.doc.traces.some((t) => t.id === this.selectedTraceId)) this.selectedTraceId = null;
     if (this.selectedViaId && !this.doc.vias.some((v) => v.id === this.selectedViaId)) this.selectedViaId = null;
     if (this.selectedGraphicId && !this.doc.graphics.some((g) => g.id === this.selectedGraphicId)) this.selectedGraphicId = null;
+    if (!this.getSelectedZone()) this.selectedZoneId = null;
     this.rebuildDerived();
     this.commitToGlobalState(true);
     return true;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield Touch Hit-Testing (#96): what a finger means at a canvas point. The mouse order first, then whatever is nearest
 // within reach. DOM-free, all points in CSS canvas pixels.
-import type { PlacedShieldPart, ShieldGraphicItem } from '../../../types';
+import type { PlacedShieldPart, ShieldCopperZone, ShieldGraphicItem } from '../../../types';
 import {
   distPointsUm,
   getEditableBaseRectUm,
@@ -34,6 +34,7 @@ export type ShieldHit =
   | { readonly kind: 'part'; readonly part: PlacedShieldPart; readonly pad: ResolvedPad | null }
   | { readonly kind: 'copper'; readonly copper: ShieldCopperHit }
   | { readonly kind: 'graphic'; readonly graphic: ShieldGraphicItem }
+  | { readonly kind: 'zone'; readonly zone: ShieldCopperZone }
   | { readonly kind: 'outline'; readonly handle: OutlineResizeHandle };
 
 const reachUm = (store: ShieldSessionStore, px: number): number => (px / store.viewport.pxPerMm) * 1000;
@@ -126,7 +127,11 @@ export function hitTestTouch(store: ShieldSessionStore, at: CanvasPoint): Shield
   const frame = outlineDistance(store, xUm, yUm);
   const handle = frame === null ? null : outlineHandleAt(store, at, TOUCH_REACH_PX);
   if (frame !== null && handle) offer({ kind: 'outline', handle }, frame);
-  return (best as { hit: ShieldHit; distUm: number } | null)?.hit ?? null;
+  const nearest = (best as { hit: ShieldHit; distUm: number } | null)?.hit;
+  if (nearest) return nearest;
+  // Below everything else there is copper nearly everywhere. A group has no areas, there it is still empty board (#204)
+  const zone = store.toolMode === 'group' ? null : store.hitTestZone(xUm, yUm, TOUCH_REACH_PX);
+  return zone && { kind: 'zone', zone };
 }
 
 export type ShieldMovable =
@@ -182,7 +187,7 @@ export function isInGroup(store: ShieldSessionStore, hit: ShieldHit): boolean {
   const { partIds, traceIds, viaIds, graphicIds } = store.groupSelection;
   if (hit.kind === 'part') return partIds.includes(hit.part.id);
   if (hit.kind === 'graphic') return Boolean(graphicIds?.includes(hit.graphic.id));
-  if (hit.kind === 'outline') return false;
+  if (hit.kind === 'outline' || hit.kind === 'zone') return false;
   return hit.copper.kind === 'via' ? viaIds.includes(hit.copper.via.id) : traceIds.includes(hit.copper.trace.id);
 }
 

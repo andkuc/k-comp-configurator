@@ -35,6 +35,7 @@ import { drawStandoff2D } from './standoff-renderer';
 import { drawShieldToolOverlays } from './tool-overlay-renderer';
 import type { ShieldSessionStore } from './session-store';
 import { partSideDrawRank, viewSideLayerAlpha } from './view-side';
+import { drawPourLabels, drawZoneOutlines } from './zone-renderer';
 
 export interface ShieldRenderState {
   lightTheme: boolean;
@@ -331,6 +332,7 @@ export function renderShieldCanvas2D(
   // 2b. Copper Pours & Routed Traces / Vias
   const ovPal = getOverlayPalette(renderState.lightTheme, isPreview);
   drawCopperPours(ctx, store, ovPal);
+  drawPourLabels(ctx, store, ovPal);
   drawTracesAndVias(ctx, store, ovPal);
 
   // 3. Collision lookup set
@@ -363,6 +365,7 @@ export function renderShieldCanvas2D(
     drawRatsnest(ctx, store, ovPal);
     drawLiveRouteAndAStar(ctx, store, ovPal);
     drawDrcMarkers(ctx, store, ovPal);
+    drawZoneOutlines(ctx, store, ovPal);
   }
   const dragPart = renderState.draggingPartId ? store.doc.parts.find((p) => p.id === renderState.draggingPartId) : undefined;
   const groupDrag = !dragPart && renderState.groupDragDeltaUm ? renderState.groupDragDeltaUm : null;

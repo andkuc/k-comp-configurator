@@ -68,8 +68,10 @@ export interface ShieldGraphicActionHost {
   board: BoardProfile | null;
   activeLayer: CopperLayerId;
   selectedGraphicId: string | null;
+  selectedZoneId: string | null;
   drawConfig: ShieldDrawToolConfig;
   statusMessage: string | null;
+  clearSelection(): void;
   execute(cmd: ShieldCommand): void;
 }
 
@@ -174,6 +176,8 @@ export function commitPolygonToolAction(
     };
     host.execute(cmdUpsertCopperZone(null, zone, `Add Copper Pour (${zone.layer} ${netId.replace(/^NET_/, '')})`));
     host.statusMessage = `Added ${zone.layer} copper zone (${netId.replace(/^NET_/, '')})`;
+    host.clearSelection();
+    host.selectedZoneId = zone.id; // its card is where it can still be changed (#204)
     return zone;
   }
 
@@ -191,6 +195,7 @@ export function commitPolygonToolAction(
     points: cleanPts
   };
   host.execute(cmdAddGraphic(item));
+  host.clearSelection();
   host.selectedGraphicId = item.id;
   return item;
 }

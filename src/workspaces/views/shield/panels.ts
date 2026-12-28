@@ -16,6 +16,7 @@ import { bindHolderButton, renderHolderButtonHtml } from './holder-inspector';
 import { bindMechInspectorEvents, renderMechPartControlsHtml } from './mech-inspector';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
+import { bindZoneCardEvents, renderSelectedZoneCardHtml, renderZoneListHtml } from './zone-inspector';
 
 const MOUNT_MODE_TEXT: Readonly<Record<ShieldModuleMountMode, { readonly label: string; readonly tip: string }>> = {
   'socket-on-shield': { label: 'shield.modeSocket', tip: 'shield.modeSocketTip' },
@@ -199,9 +200,9 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
     </div>`;
 }
 
-/** Properties of the selected part or graphic, empty without one. */
+/** Properties of the selected part, graphic or copper area, empty without one. */
 export function renderShieldSelectionCardHtml(store: ShieldSessionStore, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): string {
-  return renderSelectedPartCardHtml(store, t) || renderSelectedGraphicCardHtml(store, caps, t);
+  return renderSelectedPartCardHtml(store, t) || renderSelectedGraphicCardHtml(store, caps, t) || renderSelectedZoneCardHtml(store, caps, t);
 }
 
 function renderAssemblyHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
@@ -280,7 +281,8 @@ export function renderShieldInspectorHtml(
           <strong>${conn ? `${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${escapeHtml(t('shield.airwires'))}` : '—'}</strong>
         </div>
       </div>
-      ${renderPourControlsHtml(store, t, caps.allowPourAdvancedOptions)}`;
+      ${renderPourControlsHtml(store, t, caps.allowPourAdvancedOptions)}
+      ${renderZoneListHtml(store, t)}`;
   } else if (store.phase === 'check') {
     phaseBody = `
       ${selectedHtml}
@@ -335,7 +337,7 @@ export function bindShieldPanelEvents(
       const pid = btn.dataset.selectShieldPart;
       const part = store.doc?.parts.find((p) => p.id === pid);
       if (!part) return;
-      store.selectedPartId = part.id;
+      store.selectPart(part.id);
       store.viewMode = '2d';
       handlers.onPanTo(part.xUm, part.yUm);
       handlers.onRefresh();
@@ -381,6 +383,7 @@ export function bindShieldPanelEvents(
   bindMechInspectorEvents(host, store, handlers.onRefresh);
   bindHolderButton(host, store, handlers.onRefresh);
   bindSelectedGraphicCardEvents(host, store, handlers.onRefresh);
+  bindZoneCardEvents(host, store, handlers.onRefresh);
   host.querySelectorAll<HTMLElement>('[data-toggle-pour]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.toggleGndPour(btn.dataset.togglePour as CopperLayerId);

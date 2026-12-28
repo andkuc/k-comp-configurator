@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Which Copper of One Net Is Connected: Pads, Traces, Vias & Pour Islands in a Union-Find (100% DOM-Free)
-import type { CopperLayerId, PointUm, ShieldTraceSegment, ShieldVia } from '../../../types';
+import type { CopperLayerId, IntUm, PointUm, ShieldTraceSegment, ShieldVia } from '../../../types';
+import { reachesShape, toPourCopper, type PourCopper } from '../pour-contact';
+import { makeCirclePath64, makePadShapePath64, makeStrokePaths64, toPath64 } from '../pour-paths';
 import {
   distPointToPadCopperUm,
   distPointsUm,
@@ -18,6 +20,8 @@ export interface PourIslandConnectivityRef {
   readonly layer: CopperLayerId;
   readonly outer: ReadonlyArray<PointUm>;
   readonly holes: ReadonlyArray<ReadonlyArray<PointUm>>;
+  /** A pad, via or trace is connected from this width on (`contactWidthUm`, #203). */
+  readonly contactUm: IntUm;
 }
 
 /** Copper of one net. */
@@ -73,25 +77,20 @@ export function pointInsideIsland(xUm: number, yUm: number, island: PourIslandCo
   return true;
 }
 
-function padTouchesIsland(pad: ResolvedPad, island: PourIslandConnectivityRef): boolean {
-  if (!pad.layers.includes(island.layer)) return false;
-  if (pointInsideIsland(pad.xUm, pad.yUm, island)) return true;
-  // Also check thermal spoke radial probes (4 cardinal + 4 diagonal at pad edge + 600 µm)
-  const probeR = Math.round(Math.max(pad.widthUm, pad.heightUm) / 2 + 650);
-  const probes: ReadonlyArray<readonly [number, number]> = [
-    [probeR, 0],
-    [-probeR, 0],
-    [0, probeR],
-    [0, -probeR],
-    [Math.round(probeR * 0.7), Math.round(probeR * 0.7)],
-    [-Math.round(probeR * 0.7), Math.round(probeR * 0.7)],
-    [Math.round(probeR * 0.7), -Math.round(probeR * 0.7)],
-    [-Math.round(probeR * 0.7), -Math.round(probeR * 0.7)]
-  ];
-  for (const [dx, dy] of probes) {
-    if (pointInsideIsland(pad.xUm + dx, pad.yUm + dy, island)) return true;
-  }
-  return false;
+/** Every pad of a net asks the same islands, and they never change. */
+const copperOfIsland = new WeakMap<PourIslandConnectivityRef, PourCopper>();
+
+function islandCopper(island: PourIslandConnectivityRef): PourCopper {
+  const known = copperOfIsland.get(island);
+  if (known) return known;
+  const copper = toPourCopper([island.outer, ...island.holes].map(toPath64), island.contactUm);
+  copperOfIsland.set(island, copper);
+  return copper;
+}
+
+/** Whether the copper of a pour island gets to a pad of its net. */
+export function islandReachesPad(island: PourIslandConnectivityRef, pad: ResolvedPad): boolean {
+  return pad.layers.includes(island.layer) && reachesShape(islandCopper(island), [makePadShapePath64(pad)]);
 }
 
 function traceTouchesTrace(a: ShieldTraceSegment, b: ShieldTraceSegment): boolean {
@@ -121,7 +120,7 @@ export function layersReachingPad(pad: ResolvedPad, net: Pick<NetCopper, 'traces
   return pad.layers.filter(
     (layer) =>
       net.traces.some((t) => t.layer === layer && traceTouchesPad(t, pad)) ||
-      net.islands.some((isl) => isl.layer === layer && padTouchesIsland(pad, isl))
+      net.islands.some((isl) => isl.layer === layer && islandReachesPad(isl, pad))
   );
 }
 
@@ -187,15 +186,13 @@ export function buildNetGraph(net: NetCopper): NetGraph {
 
   islands.forEach((isl, ii) => {
     pads.forEach((p, pi) => {
-      if (padTouchesIsland(p, isl)) joinPad(islandOffset + ii, pi, isl.layer);
+      if (islandReachesPad(isl, p)) joinPad(islandOffset + ii, pi, isl.layer);
     });
     vias.forEach((v, vi) => {
-      if (pointInsideIsland(v.xUm, v.yUm, isl)) dsu.union(islandOffset + ii, viaOffset + vi);
+      if (reachesShape(islandCopper(isl), [makeCirclePath64(v.xUm, v.yUm, v.diameterUm / 2)])) dsu.union(islandOffset + ii, viaOffset + vi);
     });
     traces.forEach((t, ti) => {
-      if (t.layer === isl.layer && (pointInsideIsland(t.x1Um, t.y1Um, isl) || pointInsideIsland(t.x2Um, t.y2Um, isl))) {
-        dsu.union(islandOffset + ii, traceOffset + ti);
-      }
+      if (t.layer === isl.layer && reachesShape(islandCopper(isl), makeStrokePaths64(t))) dsu.union(islandOffset + ii, traceOffset + ti);
     });
   });
 

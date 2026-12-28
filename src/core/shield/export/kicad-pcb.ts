@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency KiCad 8 (.kicad_pcb) S-Expression Exporter (Decision 6A — Zero-Lock-In Escape Hatch)
-import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
+import type { BoardProfile, FootprintPadDef, IntUm, PointUm, ShieldDocument } from '../../../types';
 import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
 import { computeShieldCopperPours, getZonePolygonUm, type ComputedPourIsland } from '../copper-pour';
 import { resolveEffectiveOutline } from '../edge-cuts';
@@ -26,6 +26,21 @@ function padShapeKiCad(shape: string): string {
   if (shape === 'roundrect') return 'roundrect';
   if (shape === 'oval') return 'oval';
   return 'circle';
+}
+
+/** One pad of a footprint, seen from the part. */
+function padLine(pad: FootprintPadDef, isBottom: boolean, netNo: number, netName: string): string {
+  const type = { npth: 'np_thru_hole', smd: 'smd', tht: 'thru_hole' }[pad.kind];
+  const smdLayers = isBottom ? '"B.Cu" "B.Mask"' : '"F.Cu" "F.Mask"';
+  const drill = pad.drillUm ? ` (drill ${fmtMm(pad.drillUm)})` : '';
+  const corner = pad.shape === 'roundrect' ? ` (roundrect_rratio ${pad.cornerRatio ?? 0.25})` : '';
+  const net = pad.kind === 'npth' ? '' : ` (net ${netNo} "${escSexp(netName)}")`;
+  // KiCad turns the spokes of round pads by 45° on its own. Filled again there, a pin between two others lost its joint (#203).
+  const spokes = pad.kind !== 'npth' && pad.shape === 'circle' ? ' (thermal_bridge_angle 90)' : '';
+  return (
+    `    (pad "${escSexp(pad.id)}" ${type} ${padShapeKiCad(pad.shape)} (at ${fmtMm(isBottom ? -pad.xUm : pad.xUm)} ${fmtMm(pad.yUm)})` +
+    ` (size ${fmtMm(pad.widthUm)} ${fmtMm(pad.heightUm)})${drill} (layers ${pad.kind === 'smd' ? smdLayers : '"*.Cu" "*.Mask"'})${corner}${net}${spokes})`
+  );
 }
 
 /**
@@ -123,28 +138,8 @@ export function generateShieldKicadPcb(
     }
 
     for (const pad of fp.pads) {
-      const netId = part.padNets[pad.id] || '';
-      const nNum = netIndex.get(netId) ?? 0;
-      const nName = nNum > 0 ? netId : '';
-      const px = fmtMm(part.side === 'bottom' ? -pad.xUm : pad.xUm);
-      const py = fmtMm(pad.yUm);
-      const pw = fmtMm(pad.widthUm);
-      const ph = fmtMm(pad.heightUm);
-      const kType = pad.kind === 'npth' ? 'np_thru_hole' : (pad.kind === 'smd' ? 'smd' : 'thru_hole');
-      const kLayers =
-        pad.kind === 'npth'
-          ? '"*.Cu" "*.Mask"'
-          : pad.kind === 'tht'
-            ? '"*.Cu" "*.Mask"'
-            : part.side === 'bottom'
-              ? '"B.Cu" "B.Mask"'
-              : '"F.Cu" "F.Mask"';
-      const drillSpec = pad.drillUm ? ` (drill ${fmtMm(pad.drillUm)})` : '';
-      const rrSpec = pad.shape === 'roundrect' ? ` (roundrect_rratio ${pad.cornerRatio ?? 0.25})` : '';
-      const netSpec = pad.kind === 'npth' ? '' : ` (net ${nNum} "${escSexp(nName)}")`;
-      lines.push(
-        `    (pad "${escSexp(pad.id)}" ${kType} ${padShapeKiCad(pad.shape)} (at ${px} ${py}) (size ${pw} ${ph})${drillSpec} (layers ${kLayers})${rrSpec}${netSpec})`
-      );
+      const netNo = netIndex.get(part.padNets[pad.id] || '') ?? 0;
+      lines.push(padLine(pad, part.side === 'bottom', netNo, netNo > 0 ? part.padNets[pad.id] : ''));
     }
 
     lines.push(`  )`);

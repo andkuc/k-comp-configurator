@@ -35,12 +35,11 @@ export interface ShieldToolActionHost {
   cachedPads: ReadonlyArray<ResolvedPad>;
   gridUm: IntUm;
   selectedPartId: string | null;
-  selectedTraceId: string | null;
-  selectedViaId: string | null;
   groupSelection: ShieldGroupSelection;
   ripupMode: ShieldRipupMode;
   statusMessage: string | null;
   hitTestCopper(xUm: IntUm, yUm: IntUm): ShieldCopperHit | null;
+  selectPart(id: string | null): void;
   execute(cmd: ShieldCommand): void;
 }
 
@@ -213,9 +212,7 @@ export function selectGroupRectAction(
     host.groupSelection,
     toggle ? 'toggle' : 'replace'
   );
-  host.selectedPartId = host.groupSelection.partIds.length === 1 ? host.groupSelection.partIds[0] : null;
-  host.selectedTraceId = null;
-  host.selectedViaId = null;
+  host.selectPart(host.groupSelection.partIds.length === 1 ? host.groupSelection.partIds[0] : null);
   return host.groupSelection;
 }
 
