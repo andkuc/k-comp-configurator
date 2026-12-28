@@ -21,6 +21,13 @@
 
 ## 2. Non-Negotiable Rules & Guardrails
 
+**Guiding principle: quality before quick wins.** Code quality, architecture and maintainability come before fast results.
+
+- **Solve the cause, do not build around it.** If the code a ticket touches is not solved really well (duplicated logic, a second rule for the same thing, hidden dependencies, scattered special cases), refactor it as part of the ticket.
+- **Name it first.** The plan lists the weak spot and the proposed refactoring. Tests that guard the current behavior come before the change.
+- **Outside the ticket:** file a row in `docs/BACKLOG.md` instead of a silent work-around.
+- **If a stopgap cannot be avoided,** the maintainer decides, and a backlog row records what the clean solution is.
+
 1. **Automated CI Gates Must Always Pass (`npm run check`):** enforced on every pull request by `.github/workflows/ci.yml` (`npm run check` + `npm run boards:sync-server -- --check` + `npm run l10n:stale -- --strict` + `npm run i18n:check`), plus its own job `mobile-audit` (`npm run audit:mobile` in Chrome against the checked-in list of known violations, `#122`; not part of `npm run check`). `deploy.yml` calls the same workflow before publishing GitHub Pages on `push: main`.
    - `npm run check:arch` (`scripts/check-boundaries.mjs`): enforces strict layer boundaries, acyclic runtime module DAG, 100% SPDX headers, zero legacy `window.KCOMP_*` globals, **global `strict: true` guard**, **100% DOM-free headless core**, rule-based ratchets in `scripts/boundary-rules.mjs` (`[STATE-RATCHET]`, `[HEADLESS+]`, and `[PROJECT-WRITE]`: the project changes only through the actions in `src/store/project/`, everybody else reads it), **LOC budget** (450 soft / 550 hard for new runtime files), and **at most 40 branches per function** (`[COMPLEXITY]` in `scripts/complexity-rules.mjs`; the listed older functions may only shrink).
    - `npm run test:all`: runs all Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suite (`scripts/scripts.test.mjs`).
@@ -56,7 +63,7 @@
 
 1. **One Chat = One Focused Milestone or Ticket Batch** (e.g., `v0.5.x` stabilization vs. `v0.6.0` Program Workspace; `andkuc/k-comp-next` stays in its own chat).
 2. **Plan Before Patching:** Inspect affected files first, state a concise change plan, then implement.
-3. **Small, Focused Iterations:** Do not mix unrelated refactorings, bugfixes, and new features in the same patch. Deliver compact **Changed-Files-ZIPs** by default (full ZIP only on explicit request).
+3. **Small, Focused Iterations:** Do not mix unrelated refactorings, bugfixes, and new features in the same patch. "Small" means focused, not makeshift: a refactoring the ticket needs belongs to the ticket, as its own step before the fix or feature. Deliver compact **Changed-Files-ZIPs** by default (full ZIP only on explicit request).
 4. **Regression Test Rule:** Every real-world bug fix should add or extend a deterministic Vitest or `node:test` case so it cannot regress.
 5. **Keep Living Docs Current:** When closing a ticket, move its row (status `done`, with the resolution note) from `docs/BACKLOG.md` to the same section in `docs/BACKLOG_DONE.md`; update `docs/ROADMAP.md` when completing milestones. Implemented plans and concepts go to `docs/archive/`.
 

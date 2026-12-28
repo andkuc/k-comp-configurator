@@ -23,6 +23,7 @@ Perform a **read-only** senior engineering review of the current change set in `
 4. **Tests & Maintainability:**
    - Are real bug fixes covered by deterministic regression tests (Vitest / `node:test`)?
    - Any unnecessary complexity or dead code that can be simplified cleanly?
+   - Does the change work around a weak spot (duplicated rule, special case, copied logic) that should be solved at its root?
 
 ## Output Format (Concise)
 Group findings strictly by severity — skip empty sections and avoid cosmetic nitpicks:
