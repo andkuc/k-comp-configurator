@@ -3,7 +3,8 @@
 // Multi-Board Printable Hardware Lab Sheet (BOM, Jumper Counts, Board Config & STOPP-Punkt Sign-Off)
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state, formatRamAmount } from '../../core/state';
+import { formatRamAmount } from '../../core/ram-format';
+import { state } from '../../core/state';
 import { getCleanProjectName } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
@@ -11,10 +12,10 @@ import {
   getCompDef, getDisplayLabel, computeDipStates, computeCriticalWarnings,
   computeCurrentBudget, computeSram, computeSupplies, computeUartAssignments, moduleRequires5vLogicWarning
 } from '../../core/hardware';
-import { computeLayoutBounds, updateBoardSvgState, renderDockedComponentsAndWires } from '../workbench';
+import { getCanvasDrawing, wireKeyOf } from '../workbench/canvas-drawing';
+import { takeCleanPicture } from '../workbench/clean-picture';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardDefs, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
-import { appBus } from '../../store/bus';
 import { buildSupplyBomLines } from './labsheet-supply';
 import { listJumperPins, listSupplyWires, listWiredPins, needsMotorSupply, pinDestination } from './labsheet-wires';
 
@@ -31,6 +32,7 @@ function classifyWireColor(hex: string | undefined) {
 // Compute complete board-aware Bill of Materials (BOM) & physical Jumper Wire counts (M-F, M-M, F-F, Grove, colors)
 
 function buildBomData() {
+  const { rails, feeders } = getCanvasDrawing();
   const board = getActiveBoard();
   const isBaseDipBoard = board.capabilities.hasDipSwitches;
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
@@ -124,17 +126,17 @@ function buildBomData() {
       spec: t('print.bomCarrierBreadboardSpec'),
       source: t('print.bomCarrierBreadboardNote')
     });
-    for (const cf of (state.carrierFeeders || [])) {
+    for (const cf of feeders) {
       mmCount++;
       addColor(cf.color);
     }
   }
 
   // 1. K-Comp V2 onboard breadboard feeders & column bridges are always Male-Male jumpers
-  for (const rail of (state.breadboardRails || [])) {
+  for (const rail of rails) {
     mmCount++;
     addColor(rail.color);
-    for (const _br of (rail.bridges || [])) {
+    for (const _br of rail.bridges) {
       mmCount++;
       addColor(rail.color);
     }
@@ -215,7 +217,6 @@ function buildBomData() {
 }
 
 export function openPrintStopSheet() {
-  state.printModalTab = 'labsheet';
   const heading = $('#printModalHeading');
   const subtitle = $('#printModalSubtitle');
   if (heading) heading.textContent = t('print.heading');
@@ -223,15 +224,11 @@ export function openPrintStopSheet() {
   $('#btnPrintTabLab')?.classList.add('active');
   $('#btnPrintTabCharter')?.classList.remove('active');
   $('#btnPrintShareLink')?.classList.add('hidden');
-  const svg = $('#masterSvg');
-  const prevFocused = state.focusedId;
-  const prevVb = { ...state.vb };
   const board = getActiveBoard();
   const modeOb = board.onboardPeripherals.find((o) => o.modeVariants?.length);
   const hasModeToggle = Boolean(modeOb);
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
 
-  state.focusedId = null;
   const dipStates = computeDipStates();
   const warnings = computeCriticalWarnings();
   const sramUsed = computeSram();
@@ -240,32 +237,11 @@ export function openPrintStopSheet() {
   const current = computeCurrentBudget();
   const uartAssigns = computeUartAssignments();
 
-  if (svg) {
-    updateBoardSvgState(dipStates);
-    renderDockedComponentsAndWires();
-  }
-
-  // Compute BOM AFTER renderDockedComponentsAndWires() so rails & carrierFeeders are 100% up-to-date
+  // The picture first: drawing the canvas works out the rails and feeders that the BOM counts
+  const picture = takeCleanPicture();
+  const svgMarkup = picture ? new XMLSerializer().serializeToString(picture) : '';
   const bom = buildBomData();
-
-  let svgMarkup = '';
-  if (svg) {
-    const bounds = computeLayoutBounds();
-    svg.setAttribute('viewBox', `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
-    const clone = svg.cloneNode(true);
-    clone.removeAttribute('id');
-    clone.setAttribute('viewBox', `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
-    clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .wire-hit-path').forEach((n: Element) => n.remove());
-    svgMarkup = new XMLSerializer().serializeToString(clone);
-  }
-
-  state.focusedId = prevFocused;
-  state.vb = prevVb;
-  appBus.emit('viewport:applyViewBox');
-  if (svg) {
-    updateBoardSvgState(dipStates);
-    renderDockedComponentsAndWires();
-  }
+  const { rails, feeders, carrierHoles } = getCanvasDrawing();
 
   // BOM Table Rows
   const bomRowsHtml = bom.items.map((it) => `
@@ -375,7 +351,7 @@ export function openPrintStopSheet() {
   // Section 3: Wiring Checklist (includes K-Comp V2 breadboard feeders AND ESP32-S3 carrier feeders + exact holes + UART tags)
   const wireRows: string[] = [];
   if (carrierActive) {
-    for (const cf of (state.carrierFeeders || [])) {
+    for (const cf of feeders) {
       const sideLbl = cf.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight');
       const pinLbl = board.pins[cf.feederPinId]?.label || cf.feederPinId;
       wireRows.push(`
@@ -387,7 +363,7 @@ export function openPrintStopSheet() {
         </tr>`);
     }
   }
-  for (const rail of (state.breadboardRails || [])) {
+  for (const rail of rails) {
     const srcLbl = board.pins[rail.bpId]?.label || rail.bpId;
     wireRows.push(`
       <tr class="print-row-rail">
@@ -396,7 +372,7 @@ export function openPrintStopSheet() {
         <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${rail.color}"></span>${escapeHtml(srcLbl)}</td>
         <td><strong>${escapeHtml(t('print.bbRailFeeds', { col: rail.feederHole.colName, count: rail.branches.length }))}</strong></td>
       </tr>`);
-    for (const br of (rail.bridges || [])) {
+    for (const br of rail.bridges) {
       wireRows.push(`
         <tr class="print-row-rail">
           <td><span class="print-chk"></span></td>
@@ -426,10 +402,10 @@ export function openPrintStopSheet() {
         </tr>`);
     } else {
       for (const p of listWiredPins(inst, def)) {
-        const bbBranch = state.breadboardRails
+        const bbBranch = rails
           .flatMap((r) => r.branches)
-          .find((b) => b.box.inst.instanceId === inst.instanceId && b.p.id === p.id);
-        const carrierHole = carrierActive ? state.carrierWireMap?.[`${inst.instanceId}::${p.id}`] : null;
+          .find((b) => b.box?.inst.instanceId === inst.instanceId && b.p.id === p.id);
+        const carrierHole = carrierActive ? carrierHoles[wireKeyOf(inst.instanceId, p.id)] : null;
         const rawPinLbl = pinDestination(inst, p.id, wiring);
 
         let bLbl = rawPinLbl;

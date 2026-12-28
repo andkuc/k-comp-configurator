@@ -11,7 +11,9 @@ import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
 import { getActiveBoard, getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import { changeProject } from '../../store/project';
-import type { ActiveComponentInstance, EditableInstance } from '../../types';
+import type { ActiveComponentInstance, EditableInstance, ViewBoxRect } from '../../types';
+import { findCard, getCanvasDrawing } from './canvas-drawing';
+import { getViewBox, setViewBox } from './view-box';
 
 export interface PlacedComponentBox {
   inst: ActiveComponentInstance;
@@ -30,17 +32,20 @@ import {
 
 export { clientToSvgWithVb, clientToSvg, capturePointerSafe, releasePointerSafe };
 
+/** Puts `getViewBox()` on the canvas. */
 export function applyViewBox(): void {
   const svg = $('#masterSvg');
-  if (!Number.isFinite(state.vb.x) || !Number.isFinite(state.vb.y) ||
-      !Number.isFinite(state.vb.w) || !Number.isFinite(state.vb.h) ||
-      state.vb.w <= 0 || state.vb.h <= 0) {
-    state.vb = { ...BASE_VB };
-  }
-  const { x, y, w, h } = state.vb;
+  const { x, y, w, h } = getViewBox();
   svg.setAttribute('viewBox', `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
   $('#btnZoomPct').textContent = `${Math.round((BASE_VB.w / w) * 100)}%`;
   scheduleTouchHitRefresh();
+}
+
+/** Shows this part of the canvas; numbers that make no view box give the default one. */
+export function showView(next: Readonly<ViewBoxRect>): void {
+  const isUsable = [next.x, next.y, next.w, next.h].every(Number.isFinite) && next.w > 0 && next.h > 0;
+  setViewBox(isUsable ? next : BASE_VB);
+  applyViewBox();
 }
 
 /** Quiet time after the last view box change or resize before the hit areas follow (#86: "zoom end"). */
@@ -54,7 +59,7 @@ export function refreshTouchHitSizes(): void {
   const svg = typeof document !== 'undefined' ? document.getElementById('masterSvg') : null;
   if (!svg) return;
   const boardScale = getBoardGeometry(getActiveBoard(), state.carrierEnabled).scale;
-  syncHitSizes(svg, readHitScale(usesTouchSizes(), state.vb), boardScale);
+  syncHitSizes(svg, readHitScale(usesTouchSizes(), getViewBox()), boardScale);
 }
 
 /** Debounced refreshTouchHitSizes(): runs once a pinch, wheel zoom or resize has settled. */
@@ -64,14 +69,10 @@ export function scheduleTouchHitRefresh(): void {
 }
 
 export function zoomAt(factor: number, centerX: number, centerY: number): void {
-  const newW = Math.max(BASE_VB.w / 4.5, Math.min(BASE_VB.w / 0.4, state.vb.w * factor));
-  const newH = newW * (BASE_VB.h / BASE_VB.w);
-  const ratio = newW / state.vb.w;
-  state.vb.x = centerX - (centerX - state.vb.x) * ratio;
-  state.vb.y = centerY - (centerY - state.vb.y) * ratio;
-  state.vb.w = newW;
-  state.vb.h = newH;
-  applyViewBox();
+  const { x, y, w } = getViewBox();
+  const newW = Math.max(BASE_VB.w / 4.5, Math.min(BASE_VB.w / 0.4, w * factor));
+  const ratio = newW / w;
+  showView({ x: centerX - (centerX - x) * ratio, y: centerY - (centerY - y) * ratio, w: newW, h: newW * (BASE_VB.h / BASE_VB.w) });
 }
 
 export function prepareCardFlipTexts(cardG: Element, box: PlacedComponentBox): void {
@@ -194,7 +195,7 @@ export function getCardGridSnap(): number | null {
 
 /** Rotated bounds of all rendered external module cards (board-mounted slot modules excluded). */
 export function getPlacedCardBounds(): Array<{ minX: number; minY: number; maxX: number; maxY: number }> {
-  return (state.placedEntries || []).filter((e) => !e.isBoardMounted).map((e) => getRotatedBoxBounds(e.box));
+  return getCanvasDrawing().cards.filter((e) => !e.isBoardMounted).map((e) => getRotatedBoxBounds(e.box));
 }
 
 export function computeLayoutBounds() {
@@ -232,20 +233,21 @@ export function computeLayoutBounds() {
   return { x: minX, y: minY, w, h };
 }
 
-/** The view right after a fit (or at the start). As long as `state.vb` is still this one, nobody has moved the canvas. */
-let lastFit = { board: false, vb: { ...BASE_VB } };
+/** The view right after a fit (or at the start). As long as the canvas still shows this one, nobody has moved it. */
+let lastFit: { board: boolean; vb: Readonly<ViewBoxRect> } = { board: false, vb: getViewBox() };
+
+function fitTo(board: boolean, vb: ViewBoxRect): void {
+  showView(vb);
+  lastFit = { board, vb: getViewBox() };
+}
 
 export function resetViewFit() {
-  state.vb = computeLayoutBounds();
-  lastFit = { board: false, vb: { ...state.vb } };
-  applyViewBox();
+  fitTo(false, computeLayoutBounds());
 }
 
 export function zoomToBoard() {
   const g = getBoardGeometry();
-  state.vb = { x: Math.round(g.left - 32), y: Math.round(g.top - 18), w: Math.round(g.width + 64), h: Math.round(g.height + 36) };
-  lastFit = { board: true, vb: { ...state.vb } };
-  applyViewBox();
+  fitTo(true, { x: Math.round(g.left - 32), y: Math.round(g.top - 18), w: Math.round(g.width + 64), h: Math.round(g.height + 36) });
 }
 
 /**
@@ -254,44 +256,41 @@ export function zoomToBoard() {
  * the SVG centres its view box; so does "Board" with modules around it.
  */
 export function refitView(): void {
-  const { x, y, w, h } = lastFit.vb;
-  if (x !== state.vb.x || y !== state.vb.y || w !== state.vb.w || h !== state.vb.h) return;
+  const now = getViewBox();
+  if ((['x', 'y', 'w', 'h'] as const).some((side) => now[side] !== lastFit.vb[side])) return;
   const empty = !state.active.length && !state.circuit?.parts.length;
   if (empty && isMobileShell()) zoomToBoard();
   else if (empty || !lastFit.board) resetViewFit();
 }
 
 export function panToComponent(instanceId: string): void {
-  const entry = (state.placedEntries || []).find((e) => e.box.inst.instanceId === instanceId);
+  const entry = findCard(instanceId);
   if (!entry) return;
   panToBounds(getRotatedBoxBounds(entry.box, entry.box.inst.rotation || 0));
 }
 
 /** Centre of the visible canvas area in SVG master coordinates (#72: start of a touch / keyboard ghost). */
 export function getVisibleCanvasCentre(): { x: number; y: number } {
-  return { x: state.vb.x + state.vb.w / 2, y: state.vb.y + state.vb.h / 2 };
+  const { x, y, w, h } = getViewBox();
+  return { x: x + w / 2, y: y + h / 2 };
 }
 
 /** Pans (or fits, if it is larger than the view) so that `rb` is fully visible; no change while it already is. */
 export function panToBounds(rb: { minX: number; minY: number; maxX: number; maxY: number }): void {
   const pad = 36;
-  const inView = rb.minX >= state.vb.x + pad &&
-    rb.maxX <= state.vb.x + state.vb.w - pad &&
-    rb.minY >= state.vb.y + pad &&
-    rb.maxY <= state.vb.y + state.vb.h - pad;
+  const { x, y, w, h } = getViewBox();
+  const inView = rb.minX >= x + pad && rb.maxX <= x + w - pad && rb.minY >= y + pad && rb.maxY <= y + h - pad;
   if (inView) return;
 
   const boxW = rb.maxX - rb.minX + pad * 2;
   const boxH = rb.maxY - rb.minY + pad * 2;
-  if (boxW > state.vb.w || boxH > state.vb.h) {
+  if (boxW > w || boxH > h) {
     resetViewFit();
     return;
   }
   const cx = (rb.minX + rb.maxX) / 2;
   const cy = (rb.minY + rb.maxY) / 2;
-  state.vb.x = cx - state.vb.w / 2;
-  state.vb.y = cy - state.vb.h / 2;
-  applyViewBox();
+  showView({ x: cx - w / 2, y: cy - h / 2, w, h });
 }
 
 export function renderRotationBadge(cx: number, cy: number, deg: number): void {

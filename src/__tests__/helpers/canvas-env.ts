@@ -5,7 +5,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getActiveOnboardDefs, setActiveBoard } from '../../boards';
-import { CATALOG } from '../../catalog';
 import { initI18n } from '../../i18n';
 import { projectStore } from '../../store';
 import { appBus } from '../../store/bus';
@@ -13,7 +12,12 @@ import { hideTooltip, pinTooltip, showCustomTooltip } from '../../ui/inspector';
 import { mountBoardSvg } from '../../ui/workbench/board-layer';
 import { renderDockedComponentsAndWires } from '../../ui/workbench/component-cards';
 import { bindViewportAndDragEvents } from '../../ui/workbench/events';
+import { resetCanvasDrawing } from '../../ui/workbench/canvas-drawing';
+import { resetClickGuard } from '../../ui/workbench/click-guard';
 import { screenPxPerUnit } from '../../ui/workbench/hit-size';
+import { getViewBox } from '../../ui/workbench/view-box';
+import { giveEveryModuleArt } from './component-art';
+import './id-lookup';
 import { state } from './project-state';
 
 export type Pt = { x: number; y: number };
@@ -66,13 +70,11 @@ export function createCanvasEnv(): CanvasEnv {
       setWidth(v.innerWidth);
       canvas = v.canvas;
     },
-    ppu: () => screenPxPerUnit(canvas, state.vb),
+    ppu: () => screenPxPerUnit(canvas, getViewBox()),
     toClient(pt) {
       const s = env.ppu();
-      return {
-        x: (canvas.width - state.vb.w * s) / 2 + (pt.x - state.vb.x) * s,
-        y: (canvas.height - state.vb.h * s) / 2 + (pt.y - state.vb.y) * s
-      };
+      const { x, y, w, h } = getViewBox();
+      return { x: (canvas.width - w * s) / 2 + (pt.x - x) * s, y: (canvas.height - h * s) / 2 + (pt.y - y) * s };
     },
     pointer(type, target, id, pt, pointerType = 'touch', button = 0) {
       const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: pt.x, clientY: pt.y, button });
@@ -86,17 +88,12 @@ export function createCanvasEnv(): CanvasEnv {
       initI18n();
       setActiveBoard('kcomp-v2');
       Object.assign(state, {
-        boardId: 'kcomp-v2', carrierEnabled: false, catalog: CATALOG, active: [], placedEntries: [], breadboardRails: [],
-        circuit: null, focusedId: null, wireMode: 'smart', nextInst: 1, snapToGrid: true,
-        onboard: {}, pinch: null, panning: null, dragWire: null, dragWireSeg: null, dragComp: null, rotateComp: null,
-        suppressClick: false
+        boardId: 'kcomp-v2', carrierEnabled: false, active: [], circuit: null, wireMode: 'smart', nextInst: 1, snapToGrid: true, onboard: {}
       });
       for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
-      state.touchPointers.clear();
-      state.svgCache.clear();
-      for (const comp of CATALOG.components) {
-        state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-      }
+      resetCanvasDrawing();
+      resetClickGuard();
+      giveEveryModuleArt();
       projectStore.reset(); // clears every bus listener, so the app wiring below comes after it
       offs.push(
         appBus.on('workspace:recompute', () => {

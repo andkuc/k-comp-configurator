@@ -156,7 +156,7 @@ export function changeModuleBridgeModeAction(
   };
   const synced = syncHardwareAndCircuitToShield({
     board: host.board,
-    catalog: state.catalog || CATALOG,
+    catalog: CATALOG,
     activeModules: state.active,
     circuit: state.circuit,
     existingShield: patched
@@ -192,7 +192,7 @@ export function findMagneticHoleTarget(
       const fp = getFootprintDef(p.footprintId);
       consider(p.xUm, p.yUm, (fp?.pads[0]?.drillUm ?? 3200) / 1000, p.id);
     } else if (p.role === 'module-bridge' && p.sourceModuleCompId && p.moduleBridgeMode !== 'cable-breakout') {
-      const comp = (state.catalog || CATALOG).components.find((c) => c.id === p.sourceModuleCompId);
+      const comp = CATALOG.components.find((c) => c.id === p.sourceModuleCompId);
       const phys = comp?.shieldBridge?.physicalMm;
       // Holes of an upright module are in its vertical PCB, so they never line up with Shield standoffs
       if (isUprightModule(phys)) continue;

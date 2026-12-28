@@ -270,7 +270,7 @@ export function createShieldTouch(host: ShieldTouchHost): ShieldTouchController 
     if (!end) return false;
     pinch = null;
     const { handoff } = end;
-    pan = handoff && {
+    pan = {
       startX: handoff.clientX, startY: handoff.clientY, panXUm: store.viewport.panXUm, panYUm: store.viewport.panYUm
     };
     return true;

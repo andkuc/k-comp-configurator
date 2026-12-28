@@ -10,7 +10,7 @@ import { hasBlockType } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
 import {
   KCOMP_AVR_V2_PACK, getDriverById, getDriverForComponent,
-  getDriverPackForProfile, getLocalizedDriverEntry, getPortableApi,
+  getDriverPackForProfile, getLocalizedDriverEntry, getPortableApi, CATALOG,
   isDriverPackL10nLoaded, loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
 import { getActiveBoard, getActiveOnboardVariant } from '../boards';
@@ -19,6 +19,20 @@ import { t, tOnboard, getLocale } from '../i18n/index';
 import { buildDriverCompatBadgeHtml, buildDriverStateBadgeHtml, buildPlainHeaderHtml } from './api-compat-badge';
 import { appBus } from '../store/bus';
 import type { ApiPhase, BoardOnboardPeripheral, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
+
+let isOpen = false;
+let showsAll = false;
+let search = '';
+/** The one entry that is unfolded. */
+let expandedKey: string | null = null;
+
+export const isApiDrawerOpen = (): boolean => isOpen;
+
+export function closeApiDrawer(): void {
+  isOpen = false;
+  $('#apiRefDrawer')?.classList.add('hidden');
+  $('#apiCodeResizer')?.classList.add('hidden');
+}
 
 interface ApiBrowserEntry {
   key: string; group: 'onboard' | 'external'; title: string; sub: string; header: string; verified: boolean;
@@ -206,7 +220,8 @@ export function formatApiDescription(text: string, sig: string, entry?: { fields
   return out;
 }
 
-function resolveActiveApiEntries(): ApiBrowserEntry[] {
+/** The functions of what the design uses, or of everything there is. */
+function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
   const dipStates = computeDipStates();
   const isOnboardActive = (ob: BoardOnboardPeripheral): boolean => {
     if (!state.onboard[ob.id]) return false;
@@ -214,7 +229,6 @@ function resolveActiveApiEntries(): ApiBrowserEntry[] {
     return !dip || dip.on;
   };
 
-  const showAll = !!state.apiShowAll;
   const loc = getLocale();
   const byTitleAlpha = (a: ApiBrowserEntry, b: ApiBrowserEntry): number => a.title.localeCompare(b.title, loc, { sensitivity: 'base', numeric: true });
 
@@ -272,8 +286,8 @@ function resolveActiveApiEntries(): ApiBrowserEntry[] {
   const extEntries: ApiBrowserEntry[] = [];
   const seenComp = new Set<string>();
   const extList: ComponentDef[] = showAll
-    ? (state.catalog?.components || [])
-    : (state.active || []).map((i) => getCompDef(i.compId)).filter((d): d is ComponentDef => Boolean(d));
+    ? CATALOG.components
+    : state.active.map((i) => getCompDef(i.compId)).filter((d): d is ComponentDef => Boolean(d));
 
   for (const def of extList) {
     if (seenComp.has(def.id)) continue;
@@ -320,14 +334,6 @@ async function copyTextWithFeedback(text: string, btnEl: HTMLElement | null, toa
   }
 }
 
-function countActiveBoardApis() {
-  const prev = state.apiShowAll;
-  state.apiShowAll = false;
-  const n = resolveActiveApiEntries().length;
-  state.apiShowAll = prev;
-  return n;
-}
-
 export function renderApiBrowserUI() {
   const btn = $('#btnToggleApiDrawer');
   const badge = $('#apiCountBadge');
@@ -336,17 +342,17 @@ export function renderApiBrowserUI() {
   if (!drawer) return;
 
   if (badge) {
-    const activeApiCount = countActiveBoardApis();
+    const activeApiCount = resolveApiEntries(false).length;
     badge.textContent = String(activeApiCount);
     badge.classList.toggle('hidden', activeApiCount === 0);
   }
   if (btn) {
-    btn.classList.toggle('is-open', !!state.apiDrawerOpen);
-    btn.setAttribute('aria-expanded', String(!!state.apiDrawerOpen));
+    btn.classList.toggle('is-open', isOpen);
+    btn.setAttribute('aria-expanded', String(isOpen));
   }
-  drawer.classList.toggle('hidden', !state.apiDrawerOpen);
-  if (resizer) resizer.classList.toggle('hidden', !state.apiDrawerOpen);
-  if (!state.apiDrawerOpen) return;
+  drawer.classList.toggle('hidden', !isOpen);
+  if (resizer) resizer.classList.toggle('hidden', !isOpen);
+  if (!isOpen) return;
 
   const activeBoard = getActiveBoard();
   const activeProfile = normalizeCodeProfile(state.codeProfile, activeBoard);
@@ -358,13 +364,13 @@ export function renderApiBrowserUI() {
   if (activePack && needsPackL10n) {
     drawer.innerHTML = `<div class="api-empty" style="padding:14px;">${escapeHtml(t('common.loading'))}</div>`;
     void loadDriverPackL10n(activePack.packId, activeLoc).then(() => {
-      if (state.apiDrawerOpen) renderApiBrowserUI();
+      if (isOpen) renderApiBrowserUI();
     });
     return;
   }
 
-  const q = (state.apiSearch || '').trim().toLowerCase();
-  const entries = resolveActiveApiEntries();
+  const q = search.trim().toLowerCase();
+  const entries = resolveApiEntries(showsAll);
 
   const filtered: ApiBrowserEntry[] = entries.map((e): ApiBrowserEntry | null => {
     if (!q) return e;
@@ -382,15 +388,12 @@ export function renderApiBrowserUI() {
     return { ...e, functions: matchedFns, macros: matchedMacros, fields: matchedFields };
   }).filter((e): e is ApiBrowserEntry => e !== null);
 
-  // Strict single-open accordion: none expanded by default (state.apiExpandedKey === null)
-  if (state.apiExpandedKey && !filtered.some((e) => e.key === state.apiExpandedKey)) {
-    state.apiExpandedKey = null;
-  }
+  if (!filtered.some((e) => e.key === expandedKey)) expandedKey = null;
 
   const renderGroup = (grpKey: string, items: ApiBrowserEntry[]): string => {
     if (!items.length) return '';
     const cards = items.map((e) => {
-      const isOpen = state.apiExpandedKey === e.key;
+      const isExpanded = expandedKey === e.key;
       const isStdHeader = e.header.endsWith('.h');
       const includeStmt = isStdHeader ? `#include <${e.header}>` : '';
 
@@ -420,9 +423,9 @@ export function renderApiBrowserUI() {
         </div>` : '';
 
       return `
-        <div class="api-comp-card ${isOpen ? 'is-open' : ''}">
+        <div class="api-comp-card ${isExpanded ? 'is-open' : ''}">
           <div class="api-comp-head" data-api-toggle="${escapeHtml(e.key)}">
-            <span class="api-caret" aria-hidden="true">${isOpen ? '▾' : '▸'}</span>
+            <span class="api-caret" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
             <span class="api-comp-title">${escapeHtml(e.title)}</span>
             ${includeStmt
               ? `<button type="button" class="api-hdr-chip" data-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(e.header)}&gt;</span></button>`
@@ -434,7 +437,7 @@ export function renderApiBrowserUI() {
             ${buildDriverCompatBadgeHtml(e.key, e.verified, getActiveBoard())}
             <span class="api-fn-count">${e.functions.length}</span>
           </div>
-          ${isOpen ? `<div class="api-comp-body">${fnsHtml}${fieldsHtml}${macrosHtml}</div>` : ''}
+          ${isExpanded ? `<div class="api-comp-body">${fnsHtml}${fieldsHtml}${macrosHtml}</div>` : ''}
         </div>`;
     }).join('');
 
@@ -455,9 +458,9 @@ export function renderApiBrowserUI() {
 
   drawer.innerHTML = `
     <div class="api-drawer-bar">
-      <input id="apiSearchInput" class="api-search-input" type="search" value="${escapeHtml(state.apiSearch || '')}" placeholder="${escapeHtml(t('api.searchPlaceholder'))}" autocomplete="off" />
-      <button type="button" id="btnApiScope" class="btn btn-ghost btn-sm api-scope-btn ${state.apiShowAll ? 'is-all' : ''}" title="${escapeHtml(t('api.scopeTitle'))}">
-        ${escapeHtml(state.apiShowAll ? t('api.scopeAll') : t('api.scopeActive'))}
+      <input id="apiSearchInput" class="api-search-input" type="search" value="${escapeHtml(search)}" placeholder="${escapeHtml(t('api.searchPlaceholder'))}" autocomplete="off" />
+      <button type="button" id="btnApiScope" class="btn btn-ghost btn-sm api-scope-btn ${showsAll ? 'is-all' : ''}" title="${escapeHtml(t('api.scopeTitle'))}">
+        ${escapeHtml(showsAll ? t('api.scopeAll') : t('api.scopeActive'))}
       </button>
     </div>
     <div class="api-drawer-hint">${escapeHtml(t('api.drawerHint'))}</div>
@@ -466,7 +469,7 @@ export function renderApiBrowserUI() {
   const inp = drawer.querySelector('#apiSearchInput');
   if (inp) {
     inp.addEventListener('input', (ev: any) => {
-      state.apiSearch = ev.target.value;
+      search = ev.target.value;
       const pos = ev.target.selectionStart;
       renderApiBrowserUI();
       const nextInp = $('#apiSearchInput');
@@ -478,7 +481,7 @@ export function renderApiBrowserUI() {
   }
 
   drawer.querySelector('#btnApiScope')?.addEventListener('click', () => {
-    state.apiShowAll = !state.apiShowAll;
+    showsAll = !showsAll;
     renderApiBrowserUI();
   });
 
@@ -488,8 +491,8 @@ export function renderApiBrowserUI() {
     bindHwHover(head, key);
     head.addEventListener('click', (ev: any) => {
       if (ev.target.closest('[data-api-inc]') || ev.target.closest('.api-pdf-link')) return;
-      const willOpen = state.apiExpandedKey !== key;
-      state.apiExpandedKey = willOpen ? key : null;
+      const willOpen = expandedKey !== key;
+      expandedKey = willOpen ? key : null;
       renderApiBrowserUI();
       if (willOpen) {
         const obKey = key === 'oled_grid' ? 'onboard_oled' : key;
@@ -530,39 +533,37 @@ export function renderApiBrowserUI() {
   });
 }
 
-export function bindApiResizer() {
+function bindApiResizer(): void {
   const resizer = $('#apiCodeResizer');
   const drawer = $('#apiRefDrawer');
   const tabCode = $('#tabCode');
   if (!resizer || !drawer || !tabCode) return;
 
-  let startY = 0;
-  let startH = 260;
+  /** Where the pointer and the drawer were when the drag began. */
+  let resizing: { startY: number; startH: number } | null = null;
 
   resizer.addEventListener('pointerdown', (e: any) => {
     e.preventDefault();
-    state.resizingApi = true;
-    startY = e.clientY;
-    startH = drawer.getBoundingClientRect().height;
+    resizing = { startY: e.clientY, startH: drawer.getBoundingClientRect().height };
     resizer.classList.add('dragging');
     document.body.classList.add('resizing-api');
     try { if (resizer.setPointerCapture) resizer.setPointerCapture(e.pointerId); } catch (_) {}
   });
 
   window.addEventListener('pointermove', (e: any) => {
-    if (!state.resizingApi) return;
+    if (!resizing) return;
     const tabRect = tabCode.getBoundingClientRect();
     const drawerRect = drawer.getBoundingClientRect();
     const minH = 110;
     const minCodeH = 100;
     const maxH = Math.max(minH, Math.round(tabRect.bottom - drawerRect.top - minCodeH - 22));
-    const newH = Math.max(minH, Math.min(maxH, Math.round(startH + (e.clientY - startY))));
+    const newH = Math.max(minH, Math.min(maxH, Math.round(resizing.startH + (e.clientY - resizing.startY))));
     document.documentElement.style.setProperty('--api-drawer-h', `${newH}px`);
   });
 
   const endResize = () => {
-    if (!state.resizingApi) return;
-    state.resizingApi = false;
+    if (!resizing) return;
+    resizing = null;
     resizer.classList.remove('dragging');
     document.body.classList.remove('resizing-api');
     saveLayoutPrefs();
@@ -576,11 +577,8 @@ export function bindApiBrowserEvents() {
   const btn = $('#btnToggleApiDrawer');
   if (!btn) return;
   btn.addEventListener('click', () => {
-    state.apiDrawerOpen = !state.apiDrawerOpen;
-    $('#codeBlocksActive')?.classList.toggle(
-      'is-collapsed-empty',
-      Boolean(state.apiDrawerOpen) && !(state.codeBlocks && state.codeBlocks.length)
-    );
+    isOpen = !isOpen;
+    $('#codeBlocksActive')?.classList.toggle('is-collapsed-empty', isOpen && state.codeBlocks.length === 0);
     renderApiBrowserUI();
   });
 }

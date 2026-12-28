@@ -9,7 +9,7 @@ import {
   type PatternTier
 } from '../../types';
 import { escapeHtml } from '../../core/html';
-import { state, isLightTheme } from '../../core/state';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { closeDialog, openDialog } from '../layout/dialog';
 import {
@@ -22,6 +22,7 @@ import { getPatternGuideSnippet } from '../../core/patterns';
 import { highlightCppCode, highlightPythonCode } from '../../core/codegen';
 import { settingsStore } from '../../store';
 import { addCodeBlock, removeCodeBlock } from '../../store/project';
+import { isLightTheme } from '../../store/ui-session';
 import { t } from '../../i18n/index';
 import { renderPatternDiagramSvg } from './diagrams';
 
@@ -32,6 +33,9 @@ const TIERS: ReadonlyArray<PatternTier> = ['L1', 'L2', 'L3'];
 
 let activeTierFilter: TierFilter = 'all';
 let activeGroupMode: GroupMode = 'category';
+
+/** The pattern in the dialog, or the overview of all; `null` while it is closed. */
+let shown: PatternId | 'overview' | null = null;
 
 function getRecommendedTier(): PatternTier {
   const preset = settingsStore.getBasePreset();
@@ -84,12 +88,12 @@ function renderOverviewCard(spec: PatternSpec, ctx: PatternEvalContext): string 
 const el = (sel: string): HTMLElement | null => $(sel) as HTMLElement | null;
 
 export function closeBlockInfoModal(): void {
-  state.openBlockInfo = null;
+  shown = null;
   closeDialog(el('#blockInfoModal'));
 }
 
 export function openBlocksOverview(): void {
-  state.openBlockInfo = '__overview__';
+  shown = 'overview';
   const modal = el('#blockInfoModal');
   const bodyEl = el('#blockModalBody');
   if (!modal || !bodyEl) return;
@@ -201,7 +205,7 @@ export function openBlockInfo(type: string): void {
     return;
   }
 
-  state.openBlockInfo = spec.id;
+  shown = spec.id;
   const modal = el('#blockInfoModal');
   const bodyEl = el('#blockModalBody');
   if (!modal || !bodyEl) return;
@@ -322,9 +326,8 @@ export function openBlockInfo(type: string): void {
 }
 
 export function refreshOpenBlockInfo(): void {
-  if (!state.openBlockInfo || el('#blockInfoModal')?.classList.contains('hidden')) return;
-  if (state.openBlockInfo === '__overview__') openBlocksOverview();
-  else openBlockInfo(state.openBlockInfo);
+  if (shown === 'overview') openBlocksOverview();
+  else if (shown) openBlockInfo(shown);
 }
 
 export function bindBlockGuideEvents(): void {

@@ -53,7 +53,8 @@ beforeAll(() => {
     <div id="hwStageModeSwitch" class="hidden"><button data-hw-stage="workbench"></button><button data-hw-stage="schematic"></button></div>
     <div id="hwSchematicOverlay" class="hidden"></div><div id="circuitWireBanner" class="hidden"></div>
     <div id="circuitInspectorSlot" class="hidden"></div><span id="currentText"></span>`;
-  unbind = bindPlacementSession();
+  const unbinds = [bindPlacementSession(), appBus.on('workspace:recompute', () => { void sync(); })];
+  unbind = () => unbinds.forEach((off) => off());
 });
 
 afterAll(() => {
@@ -63,7 +64,7 @@ afterAll(() => {
 
 beforeEach(() => {
   setActiveBoard('kcomp-v2');
-  Object.assign(state, { catalog: CATALOG, active: [], circuit: null, shield: null, onboard: {} });
+  Object.assign(state, { active: [], circuit: null, shield: null, onboard: {} });
 });
 
 afterEach(async () => {

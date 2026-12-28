@@ -4,7 +4,6 @@
 // clipper2-ts GND Copper Pour (Thermal Reliefs & Dead-Copper), ERC/DRC, IPC-2221 + 1-Click Fix & Pre-Flight Coach
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import {
   LAB_CNC_RULES,
   ShieldCommandStack,
@@ -47,7 +46,6 @@ function resetBoard(boardId: string) {
   const board = setActiveBoard(boardId);
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};

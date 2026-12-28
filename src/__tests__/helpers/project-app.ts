@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { vi } from 'vitest';
-import { followProject, recomputeAndRender, wireApp } from '../../app-wiring';
+import { followProject, wireApp } from '../../app-wiring';
 import { listBoards } from '../../boards';
 import { appBus, projectStore, settingsStore } from '../../store';
 import { bindUIEvents, type AppEventDeps } from '../../ui/app-events';
@@ -13,8 +13,11 @@ import { showBoardOfProject } from '../../ui/board-switcher';
 import { bindCodeBlocksEvents } from '../../ui/code-blocks-panel';
 import { forgetBoardArt, loadBoardArt } from '../../ui/design-art';
 import { clearDraft } from '../../ui/draft';
-import { bindViewportAndDragEvents, quickRotateComponent } from '../../ui/workbench';
+import { setAutoSaveEnabled } from '../../ui/chrome-prefs';
+import { bindViewportAndDragEvents } from '../../ui/workbench';
+import { resetClickGuard } from '../../ui/workbench/click-guard';
 import { initWorkspaceShell } from '../../workspaces';
+import './id-lookup';
 import { state } from './project-state';
 import { resetArchEnv } from './test-env';
 
@@ -45,8 +48,7 @@ function bindPageOnce(): Element[] {
   vi.stubGlobal('fetch', fetchPicture);
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
-  const deps: Partial<AppEventDeps> = { recomputeAndRender, quickRotateComponent };
-  bindUIEvents(new Proxy(deps, { get: (own, key) => Reflect.get(own, key) ?? (() => {}) }) as AppEventDeps);
+  bindUIEvents(new Proxy({}, { get: () => () => {} }) as AppEventDeps);
   bindCodeBlocksEvents();
   bindViewportAndDragEvents();
   shell = [...document.body.children];
@@ -61,9 +63,11 @@ export async function startApp(boardId = 'kcomp-v2'): Promise<void> {
   resetArchEnv(boardId);
   document.body.replaceChildren(...page);
   Object.assign(state, {
-    shield: null, circuit: null, focusedId: null, editingBlockId: null, projectName: '', onboardVariants: {},
-    wireMode: 'smart', snapToGrid: true, codeHints: true, powerRailMode: 'smart', autoSaveEnabled: true
+    shield: null, circuit: null, projectName: '', onboardVariants: {},
+    wireMode: 'smart', snapToGrid: true, codeHints: true, powerRailMode: 'smart'
   });
+  setAutoSaveEnabled(true);
+  resetClickGuard();
   settingsStore.applyPreset('professional', false);
   wireApp();
   toasts.length = 0;

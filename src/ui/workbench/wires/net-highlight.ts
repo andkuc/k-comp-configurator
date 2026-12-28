@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Electrical Net Highlighting & Hover-Only Board Pin Flags (Inkscape-Safe, zero <filter>)
 import { getNetMeta } from '../../../core/net-meta';
-import { state, isLightTheme } from '../../../core/state';
+import { state } from '../../../core/state';
 import { $ } from '../../dom-utils';
 import { getCompDef, computeUartAssignments } from '../../../core/hardware';
 import { getCarrierRowAnchorBoardPt } from '../../../core/carrier-breadboard';
 import { boardToMaster, type Point2D } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
+import { isLightTheme } from '../../../store/ui-session';
+import { isCanvasBusy } from '../canvas-drag';
 import { createSvgEl } from '../shared';
 
 interface PinFlagEntry {
@@ -23,20 +25,22 @@ interface PlacedFlagBox {
   w: number;
 }
 
+let hoveredNet: string | null = null;
+
 export function setHoveredNet(netId: string | null): void {
   const svg = $('#masterSvg') as SVGSVGElement | null;
   if (!svg) return;
-  if (state.hoveredNet === netId) return;
-  state.hoveredNet = netId || null;
+  if (hoveredNet === netId) return;
+  hoveredNet = netId;
 
   svg.querySelectorAll('.net-active').forEach((el) => el.classList.remove('net-active'));
-  if (!state.hoveredNet) {
+  if (!hoveredNet) {
     svg.classList.remove('net-hovering');
     renderPinFlags();
     return;
   }
   svg.classList.add('net-hovering');
-  svg.querySelectorAll(`[data-net-id="${state.hoveredNet}"]`).forEach((el) => {
+  svg.querySelectorAll(`[data-net-id="${hoveredNet}"]`).forEach((el) => {
     el.classList.add('net-active');
   });
   renderPinFlags();
@@ -46,8 +50,8 @@ export function renderPinFlags(): void {
   const layer = $('#pinFlagsLayer') as SVGGElement | null;
   if (!layer) return;
   layer.innerHTML = '';
-  // Strictly hover-only (never permanently stuck on focus, and completely hidden during any drag/rotate/pan!)
-  if (!state.hoveredNet || state.dragWire || state.dragWireSeg || state.dragComp || state.rotateComp || state.panning) return;
+  // Only while the pointer is on a net, and never during a press, a drag or a pinch
+  if (!hoveredNet || isCanvasBusy()) return;
 
   const light = isLightTheme();
   const seen = new Map<string, PinFlagEntry>();
@@ -61,7 +65,7 @@ export function renderPinFlags(): void {
       const bpId = inst.pinMap[p.id];
       if (!bpId) continue;
       const net = getNetMeta(bpId);
-      if (net.id !== state.hoveredNet) continue;
+      if (net.id !== hoveredNet) continue;
       if (seen.has(bpId)) continue;
       const raw = board.pins[bpId];
       if (!raw) continue;
@@ -80,7 +84,7 @@ export function renderPinFlags(): void {
   // Also show board pin flags for discrete circuit board nets (e.g. R1 -> D8)
   if (state.circuit && state.circuit.boardId === board.id) {
     for (const net of state.circuit.nets) {
-      if (net.id !== state.hoveredNet || net.scope !== 'board') continue;
+      if (net.id !== hoveredNet || net.scope !== 'board') continue;
       for (const bpId of net.boardPinIds) {
         if (seen.has(bpId)) continue;
         const raw = board.pins[bpId];

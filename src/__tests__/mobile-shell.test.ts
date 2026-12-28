@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { uiSessionStore } from '../store/ui-session';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { LAYOUT_STORAGE_KEY, loadLayoutPrefs, resetLayoutPrefs } from '../ui/chrome-prefs';
 import { bindHwHover, setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
@@ -32,7 +33,6 @@ function loadAppShell(): void {
 function stubDeps(): AppEventDeps {
   const noop = vi.fn();
   return {
-    recomputeAndRender: noop,
     openPrintStopSheet: noop,
     openProjectCharterLazy: vi.fn(async () => {}),
     openSvgLibrary: noop,
@@ -40,8 +40,6 @@ function stubDeps(): AppEventDeps {
     openSettingsModal: noop,
     closeSettingsModal: noop,
     exportMasterSvg: noop,
-    quickRotateComponent: noop,
-    renderDockedComponentsAndWires: noop,
     applyViewBox: noop,
     setHoveredNet: noop,
     setHwHover: noop,
@@ -518,8 +516,7 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
     legendBtn.click();
 
     expect(storedPrefs()).toEqual(DESKTOP_PREFS);
-    expect(state.sidebarCollapsed).toBe(true);
-    expect(state.inspectorCollapsed).toBe(true);
+    expect(uiSessionStore.get()).toMatchObject({ sidebarCollapsed: true, inspectorCollapsed: true });
     // The classes stay on: the CSS media scope, not the prefs, keeps the panels visible below 1024 px.
     expect(hwMain().classList.contains('sidebar-collapsed')).toBe(true);
     expect(hwMain().classList.contains('inspector-collapsed')).toBe(true);
@@ -527,8 +524,7 @@ describe('#82 compact session keeps the saved desktop layout prefs', () => {
     // Next start on a desktop viewport: focus mode comes back as saved.
     vi.stubGlobal('innerWidth', 1280);
     loadAppShell();
-    state.sidebarCollapsed = false;
-    state.inspectorCollapsed = false;
+    uiSessionStore.patch({ sidebarCollapsed: false, inspectorCollapsed: false });
     loadLayoutPrefs();
     expect(hwMain().classList.contains('sidebar-collapsed')).toBe(true);
     expect(hwMain().classList.contains('inspector-collapsed')).toBe(true);

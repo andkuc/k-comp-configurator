@@ -12,10 +12,12 @@ import { editModule, setCircuit } from '../store/project';
 import { circuitScopeOf } from './circuit-scope';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from './circuit-slots';
 import { $ } from './dom-utils';
+import { findCard } from './workbench/canvas-drawing';
 import { getPlacedCardBounds, panToComponent } from './workbench/layout';
 
 export interface LazyCircuitUiController {
   sync(derived: DerivedWorkspace, scope: CircuitUiScope): void;
+  drawCanvas(): void;
   setDisabled(): void;
   onLocaleChange(): void;
 }
@@ -84,7 +86,7 @@ export async function giveOwnSupply(instanceId: string): Promise<void> {
   const { planOwnSupply } = await import('./circuit/module-supply-actions');
   const inst = state.active.find((i) => i.instanceId === instanceId);
   if (!inst) return;
-  const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instanceId);
+  const entry = findCard(instanceId);
   const geom = getBoardGeometry();
   const plan = planOwnSupply({
     board: getActiveBoard(),
@@ -108,6 +110,11 @@ export async function giveOwnSupply(instanceId: string): Promise<void> {
 /** The other way round: a servo gets its 5 V from the board again, a motor driver has no motor supply any more. */
 export function takeOffSupply(instanceId: string): void {
   editModule(instanceId, (inst, p) => { if (inst.supplyNets) disconnectModuleFromSource(p, inst); });
+}
+
+/** Draws only the parts and wires on the canvas, if the circuit is in sight. */
+export function drawCircuitCanvas(): void {
+  cachedCtrl?.drawCanvas();
 }
 
 export function notifyHardwareCircuitLocaleChange(): void {

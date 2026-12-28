@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy Dynamic-Import Loader for the Pattern Guide, Lab Sheet and Project Charter Modals (Zero Startup Bundle Overhead)
-import { state } from '../core/state';
 import { $ } from './dom-utils';
-import { closeDialog, holdTrigger } from './layout/dialog';
+import { holdTrigger } from './layout/dialog';
 
 let blockGuideModPromise: Promise<typeof import('./block-guide')> | null = null;
 let blockGuideEventsBound = false;
 
-export function loadBlockGuideMod(): Promise<typeof import('./block-guide')> {
+function loadBlockGuideMod(): Promise<typeof import('./block-guide')> {
   if (!blockGuideModPromise) {
     blockGuideModPromise = import('./block-guide').then((mod) => {
       if (!blockGuideEventsBound) {
@@ -31,30 +30,33 @@ export function openBlocksOverviewLazy(): void {
   void loadBlockGuideMod().then((m) => fromTrigger(() => m.openBlocksOverview()));
 }
 
+/** Lab sheet and charter share a dialog; this one was opened last. */
+let openShownSheet = openLabSheetLazy;
+
 /** The lab sheet knows battery holders, and nobody else needs those before the circuit or the Shield is open (#165). */
 export async function openLabSheetLazy(): Promise<void> {
+  openShownSheet = openLabSheetLazy;
   const fromTrigger = holdTrigger();
   const { openPrintStopSheet } = await import('./modals/labsheet');
   fromTrigger(openPrintStopSheet);
 }
 
 export async function openProjectCharterLazy(): Promise<void> {
+  openShownSheet = openProjectCharterLazy;
   const fromTrigger = holdTrigger();
   const { openProjectCharter } = await import('./charter');
   fromTrigger(openProjectCharter);
 }
 
+/** Draws the open lab sheet or charter again, e.g. in another language. */
+export function refreshPrintSheet(): void {
+  if (!$('#printModal')?.classList.contains('hidden')) void openShownSheet();
+}
+
 export function closeBlockInfoModalSafe(): void {
-  if (blockGuideModPromise) {
-    void blockGuideModPromise.then((m) => m.closeBlockInfoModal());
-  } else {
-    closeDialog($('#blockInfoModal'));
-    state.openBlockInfo = null;
-  }
+  void blockGuideModPromise?.then((m) => m.closeBlockInfoModal());
 }
 
 export function refreshOpenBlockInfoSafe(): void {
-  if (blockGuideModPromise && state.openBlockInfo) {
-    void blockGuideModPromise.then((m) => m.refreshOpenBlockInfo());
-  }
+  void blockGuideModPromise?.then((m) => m.refreshOpenBlockInfo());
 }

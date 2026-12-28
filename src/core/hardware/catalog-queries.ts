@@ -4,7 +4,7 @@
 import { state } from '../state';
 import { normalizeCodeProfile } from '../code-profiles';
 import { isOptionalPin } from '../pin-tiers';
-import { getDriverForComponent, getDriverPackForProfile } from '../../catalog';
+import { CATALOG, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { tComp } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import type {
@@ -20,7 +20,7 @@ export { isOptionalPin, isPinOpen, isRequiredPin } from '../pin-tiers';
 const HIGH_BAUD_UART_IDS = new Set(['ld2410c', 'ld2450', 'as608']);
 
 export function getCompDef(compId: string): ComponentDef | undefined {
-  return state.catalog?.components.find((c) => c.id === compId);
+  return CATALOG.components.find((c) => c.id === compId);
 }
 
 export function countActiveByCompId(compId: string): number {

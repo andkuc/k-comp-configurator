@@ -55,8 +55,7 @@ export interface DeviceCompilePanelController {
 }
 
 function buildCurrentCompileRequest(derived: DerivedWorkspace): CompileRequest {
-  const invoked = appBus.invoke('codegen:getSketch');
-  const source = typeof invoked === 'string' && invoked.length > 0 ? invoked : (state.latestSketch || '');
+  const source = appBus.invoke('codegen:getSketch') ?? '';
   return {
     boardId: derived.board.id,
     mcu: derived.board.mcu.id,

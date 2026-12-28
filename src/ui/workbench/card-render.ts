@@ -8,11 +8,11 @@ import { shortInterfaceLabel } from '../inspector';
 import { t } from '../../i18n/index';
 import type { ComponentDef } from '../../types';
 import type { PlacedComponentBox } from './layout';
-import { attachCardHeaderChrome, attachCardPinChrome, type CardChromeActions, type RenderedComponentCard } from './card-chrome';
+import { attachCardHeaderChrome, attachCardPinChrome, type CardChromeOptions, type RenderedComponentCard } from './card-chrome';
 
 export interface ComponentCardOptions {
   light: boolean;
-  /** Cached module SVG (`state.svgCache`); the module art is skipped when it is missing. */
+  /** The picture of the module (../component-art.ts); the module art is skipped when it is missing. */
   svgEl: SVGElement | null | undefined;
   /** Card opacity (dimmed while another card is focused). */
   opacity: number;
@@ -21,7 +21,7 @@ export interface ComponentCardOptions {
   /** Prefix for cloned SVG ids, so two copies of one module never share ids. */
   idPrefix: string;
   /** Interactive chrome (buttons, handles, listeners); omitted for a static card such as the placement ghost. */
-  chrome?: CardChromeActions;
+  chrome?: CardChromeOptions;
 }
 
 export type { RenderedComponentCard } from './card-chrome';
@@ -195,7 +195,7 @@ export function renderComponentCard(
   const drawY = box.y + 27 + (innerH - drawH) / 2;
 
   const card: RenderedComponentCard = { cardG, frame, hdrContent, drawX, drawY, scale };
-  if (opts.chrome) attachCardHeaderChrome(card, box, def, light, opts.chrome);
+  if (opts.chrome) attachCardHeaderChrome(card, box, def, light);
   if (opts.svgEl) renderModuleArt(cardG, opts.svgEl, opts.idPrefix, drawX, drawY, scale);
   renderMissingPinHint(card, box, def, light);
   if (opts.chrome) attachCardPinChrome(card, box, def, light, opts.chrome);

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveBoard, getActiveOnboardDefs, setActiveBoard, getBoardPresets } from '../boards';
-import { CATALOG } from '../catalog';
 import { getNetMeta } from '../core/net-meta';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
@@ -15,6 +14,9 @@ import { buildCarrierBreadboardLayer, renderCarrierActiveOverlay } from '../ui/w
 import { getBoardGeometry, isBoardCarrierActive } from '../boards';
 import { addComponent, loadPreset, openProject, serializeProjectDocument } from '../store/project';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing, updateCanvasDrawing, wireKeyOf } from '../ui/workbench/canvas-drawing';
+import { canvasSelection } from '../store/canvas-selection';
 
 function resetForBoard(boardId: string) {
   initI18n();
@@ -22,14 +24,10 @@ function resetForBoard(boardId: string) {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = !!board.carrier?.defaultEnabled;
-  state.carrierFeeders = [];
-  state.carrierWireMap = {};
-  state.catalog = CATALOG;
   state.active = [];
-  state.placedEntries = [];
-  state.breadboardRails = [];
+  resetCanvasDrawing();
   state.codeBlocks = [];
-  state.focusedId = null;
+  canvasSelection.set(null);
   state.nextInst = 1;
   state.onboardVariants = {};
   state.onboard = {};
@@ -40,11 +38,7 @@ function resetForBoard(boardId: string) {
     state.onboard.onboard_wireless = false;
   }
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    const dummy = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    state.svgCache.set(comp.svgFile, dummy);
-  }
+  giveEveryModuleArt();
 
   projectStore.reset();
 }
@@ -363,15 +357,20 @@ describe('Board-Filtered Presets & Multi-Board Lab Sheet (v0.2.7)', () => {
     document.body.innerHTML = '<div id="printModal" class="hidden"><div id="printSheet"></div></div>';
 
     await loadPreset('esp32_iot_starter');
-    // Seed carrier feeders & wire map as workbench would during live render
-    state.carrierFeeders = [
-      { railId: 'BB_L_3V3', netId: 'NET_3V3', label: '+3.3V', color: '#fb923c', side: 'left', feederPinId: '3V3_L1' },
-      { railId: 'BB_L_GND', netId: 'NET_GND', label: 'GND', color: '#64748b', side: 'left', feederPinId: 'GND_L1' }
-    ];
-    state.carrierWireMap = {
-      [`${state.active[0].instanceId}::SDA`]: { kind: 'row', label: '12a' },
-      [`${state.active[0].instanceId}::VIN`]: { kind: 'rail', label: '+3.3V (L3)' }
-    };
+    // As the drawing of the canvas works them out; the sheet only names them
+    const pt = { x: 0, y: 0 };
+    const unseen = { feederRowHoleIdx: 0, pointsBoard: [], pointsMaster: [], pathD: '', startMaster: pt, endMaster: pt };
+    const sensor = state.active[0].instanceId;
+    updateCanvasDrawing({
+      feeders: [
+        { railId: 'BB_L_3V3', netId: 'NET_3V3', label: '+3.3V', color: '#fb923c', side: 'left', feederPinId: '3V3_L1', ...unseen },
+        { railId: 'BB_L_GND', netId: 'NET_GND', label: 'GND', color: '#64748b', side: 'left', feederPinId: 'GND_L1', ...unseen }
+      ],
+      carrierHoles: {
+        [wireKeyOf(sensor, 'SDA')]: { kind: 'row', bpId: 'GPIO8', holeIdx: 0, label: '12a', boardPt: pt, masterPt: pt },
+        [wireKeyOf(sensor, 'VIN')]: { kind: 'rail', railId: 'BB_L_3V3', holeIdx: 2, label: '+3.3V (L3)', boardPt: pt, masterPt: pt }
+      }
+    });
 
     // 1. ESP32-S3 mounted on Breadboard
     state.carrierEnabled = true;

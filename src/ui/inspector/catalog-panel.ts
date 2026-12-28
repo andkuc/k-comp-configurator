@@ -6,16 +6,17 @@ import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import { $, bindHwHover } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
+import { selectOnCanvas } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
 import {
   canAddComponent, computeDipStates, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign, getExternalPinClaims
 } from '../../core/hardware';
 import { boardSupportsExternalModules, getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
-import { getModuleGuide } from '../../catalog';
+import { CATALOG, getModuleGuide } from '../../catalog';
 import { getLocale, t, tComp, tCategory, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { canvasSelection } from '../../store/canvas-selection';
 import { settingsStore } from '../../store/settings';
-import { uiSessionStore } from '../../store/ui-session';
 import { toggleOnboardComponent } from '../../store/project';
 import type { ComponentDef } from '../../types';
 
@@ -23,16 +24,39 @@ const ONBOARD_CATEGORY = 'Onboard';
 const PREFERRED_TOPIC_ORDER = ['Environment', 'Medical & Bio', 'Light & Distance', 'Motion & Motors', 'Input & Display', 'Wireless & Comms'];
 const PREFERRED_BUS_ORDER = ['I2C Sensors', 'I2C Actuators & Input', 'UART Modules', 'PWM & Motion', 'Analog Sensors', 'Digital & 1-Wire'];
 
+type CatalogGroupMode = 'topic' | 'bus';
+
+let searchText = '';
+let groupMode: CatalogGroupMode = 'topic';
+/** `All`, `Onboard`, or a topic or bus of the modules. */
+let category = 'All';
+
+export function searchCatalog(text: string): void {
+  searchText = text;
+  renderCatalogList();
+}
+
+export function showCatalogCategory(next: string): void {
+  category = next;
+  renderCategoryTabs();
+  renderCatalogList();
+}
+
+export function groupCatalogBy(mode: CatalogGroupMode): void {
+  groupMode = mode;
+  showCatalogCategory('All');
+}
+
 export function hasBoardOnboardEquivalent(comp: ComponentDef): boolean {
   if (!comp.onboardEquivalent) return false;
   return getActiveOnboardDefs().some((ob) => ob.id === comp.onboardEquivalent);
 }
 
 export function renderCategoryTabs(): void {
-  const field: 'topic' | 'category' = state.groupMode === 'topic' ? 'topic' : 'category';
+  const field = groupMode === 'topic' ? 'topic' : 'category';
   const order = field === 'topic' ? PREFERRED_TOPIC_ORDER : PREFERRED_BUS_ORDER;
   const supportsExternal = boardSupportsExternalModules(getActiveBoard());
-  const components = supportsExternal ? (state.catalog?.components || []) : [];
+  const components = supportsExternal ? CATALOG.components : [];
   const rawCats = [...new Set(components.map((c) => c[field]).filter((v): v is string => Boolean(v)))].sort((a, b) => {
     const ia = order.indexOf(a);
     const ib = order.indexOf(b);
@@ -44,10 +68,10 @@ export function renderCategoryTabs(): void {
   const cats = !supportsExternal && hasOnboard
     ? [ONBOARD_CATEGORY]
     : (hasOnboard ? ['All', ONBOARD_CATEGORY, ...rawCats] : ['All', ...rawCats]);
-  if (!cats.includes(state.category)) state.category = cats[0] || 'All';
+  if (!cats.includes(category)) category = cats[0];
 
   document.querySelectorAll<HTMLElement>('.grp-mode-btn').forEach((b) => {
-    const isActive = b.dataset.groupMode === state.groupMode;
+    const isActive = b.dataset.groupMode === groupMode;
     b.classList.toggle('active', isActive);
     b.setAttribute('aria-selected', String(isActive));
   });
@@ -56,14 +80,10 @@ export function renderCategoryTabs(): void {
   if (!container) return;
   container.innerHTML = cats.map((c) => {
     const label = c === ONBOARD_CATEGORY ? t('catalog.catOnboard') : tCategory(c);
-    return `<button class="cat-btn ${state.category === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(label)}</button>`;
+    return `<button class="cat-btn ${category === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(label)}</button>`;
   }).join('');
   container.querySelectorAll<HTMLElement>('.cat-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.category = btn.dataset.cat || 'All';
-      renderCategoryTabs();
-      renderCatalogList();
-    });
+    btn.addEventListener('click', () => showCatalogCategory(btn.dataset.cat || 'All'));
   });
 }
 
@@ -169,20 +189,20 @@ function renderOnboardCatalogItemsHtml(query: string): string {
 }
 
 export function renderCatalogList(): void {
-  const q = state.search.trim().toLowerCase();
-  const field: 'topic' | 'category' = state.groupMode === 'topic' ? 'topic' : 'category';
-  const showOnboard = state.category === ONBOARD_CATEGORY || (state.category === 'All' && q.length > 0);
+  const q = searchText.trim().toLowerCase();
+  const field = groupMode === 'topic' ? 'topic' : 'category';
+  const showOnboard = category === ONBOARD_CATEGORY || (category === 'All' && q.length > 0);
   const onboardHtml = showOnboard ? renderOnboardCatalogItemsHtml(q) : '';
 
   const isBeginner = settingsStore.getBasePreset() === 'beginner';
   const supportsExternal = boardSupportsExternalModules(getActiveBoard());
-  const components = supportsExternal ? (state.catalog?.components || []) : [];
-  const list = state.category === ONBOARD_CATEGORY
+  const components = supportsExternal ? CATALOG.components : [];
+  const list = category === ONBOARD_CATEGORY
     ? []
     : components.filter((c) => {
         // On boards that already integrate this peripheral onboard (e.g. K-Comp V2), hide external duplicates in Beginner mode
         if (isBeginner && hasBoardOnboardEquivalent(c) && countActiveByCompId(c.id) === 0) return false;
-        if (state.category !== 'All' && c[field] !== state.category) return false;
+        if (category !== 'All' && c[field] !== category) return false;
         if (!q) return true;
         const guideSummary = getModuleGuide(c.id, getLocale())?.summary || '';
         const locSub = tComp(c, 'subtitle');
@@ -261,12 +281,10 @@ export function renderCatalogList(): void {
       if (!cid) return;
       const matches = state.active.filter((i) => i.compId === cid);
       if (!matches.length) return;
-      const curIdx = matches.findIndex((i) => i.instanceId === state.focusedId);
+      const curIdx = matches.findIndex((i) => i.instanceId === canvasSelection.moduleId());
       const next = matches[(curIdx + 1) % matches.length];
-      state.focusedId = next.instanceId;
-      uiSessionStore.patch({ focusedId: next.instanceId });
       appBus.emit('ui:showBoard');
-      appBus.emit('workspace:recompute');
+      selectOnCanvas({ kind: 'module', instanceId: next.instanceId });
       appBus.emit('target:flash', { instanceId: next.instanceId, panIfOffscreen: true });
     });
   });

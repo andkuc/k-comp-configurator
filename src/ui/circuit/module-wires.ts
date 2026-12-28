@@ -25,7 +25,8 @@ export interface ModuleWireDeps {
 }
 
 export interface ModuleWires {
-  connect(partId: string, pinId: string, instanceId: string, modulePinId: string): void;
+  /** Returns whether these two can be connected. */
+  connect(partId: string, pinId: string, instanceId: string, modulePinId: string): boolean;
   release(instanceId: string, modulePinId: string): void;
   setWaypoints(instanceId: string, modulePinId: string, waypoints: Point2D[] | null): void;
 }
@@ -39,7 +40,7 @@ export function createModuleWires(deps: ModuleWireDeps): ModuleWires {
       const doc = deps.getCircuit();
       const board = deps.getBoard();
       const joined = inst && doc && board ? netForModulePin(doc, board, partId, pinId, getSupplyPin(inst)?.id === modulePinId) : null;
-      if (!inst || !joined) return;
+      if (!inst || !joined) return false;
       appBus.emit('ui:toast', {
         msg: t('circuit.pinConnected', {
           a: `${joined.doc.parts.find((p) => p.id === partId)?.refDes ?? ''}:${pinId}`,
@@ -51,6 +52,7 @@ export function createModuleWires(deps: ModuleWireDeps): ModuleWires {
         const live = p.active.find((i) => i.instanceId === instanceId);
         if (live) setSupplyNet(live, modulePinId, joined.netId);
       });
+      return true;
     },
 
     /** Without its plus wire a module goes back to the board; without the ground wire only that one is gone. */
@@ -78,7 +80,7 @@ export function createModuleWires(deps: ModuleWireDeps): ModuleWires {
       const doc = deps.getCircuit();
       return doc ? listModuleLinkTargets(doc, (id, idx) => getCircuitPartWorkbenchPos(doc.parts.find((p) => p.id === id) ?? doc.parts[idx], idx)) : [];
     },
-    connect: (instanceId, modulePinId, target) => wires.connect(target.partId, target.pinId, instanceId, modulePinId),
+    connect: (instanceId, modulePinId, target) => { wires.connect(target.partId, target.pinId, instanceId, modulePinId); },
     redraw: deps.redraw
   });
   return wires;

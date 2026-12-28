@@ -13,6 +13,7 @@ import { isGroupSelectionEmpty } from '../core/shield';
 import { setLocaleAsync, t } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
+import { uiSessionStore } from '../store/ui-session';
 import { addCodeBlock, addComponent, getHistoryDepth, loadPreset, openProject, performRedo, performUndo, removeComponent, resetToNewDesign } from '../store/project';
 import type { ProjectDocument } from '../types';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
@@ -25,11 +26,11 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { pointer } from './helpers/shield-touch-env';
 import { resetArchEnv } from './helpers/test-env';
 import { captureSnapshot, state } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
 
 /** The first switch to Shield imports its chunk. */
 const LAZY_LOAD_MS = 10_000;
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string): T => document.getElementById(id) as T;
-const quickRotate = vi.fn();
 const originalWidth = window.innerWidth;
 
 function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
@@ -40,6 +41,8 @@ function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
 const ctrl = (key: string, shiftKey = false): KeyboardEvent => press(key, { ctrlKey: true, shiftKey });
 
 const testPoints = (): number => state.shield?.parts.filter((p) => p.footprintId === 'TestPoint_1mm').length ?? 0;
+/** The angle of every module; none is turned at the start of a test. */
+const angles = (): number[] => state.active.map((i) => i.rotation || 0);
 const modules = (): string[] => state.active.map((i) => i.compId);
 const projectSteps = (): number[] => [getHistoryDepth().undo, getHistoryDepth().redo];
 
@@ -58,9 +61,8 @@ beforeAll(() => {
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   bindUIEvents({
-    recomputeAndRender: noop, openPrintStopSheet: noop, openProjectCharterLazy: async () => {},
+    openPrintStopSheet: noop, openProjectCharterLazy: async () => {},
     openSvgLibrary: noop, openAboutModal: noop, openSettingsModal: noop, closeSettingsModal: noop, exportMasterSvg: noop,
-    quickRotateComponent: quickRotate, renderDockedComponentsAndWires: noop,
     applyViewBox: noop, setHoveredNet: noop, setHwHover: noop, flashTarget: noop
   } satisfies AppEventDeps);
 });
@@ -77,15 +79,14 @@ beforeEach(async () => {
   for (const [prop, value] of [['clientWidth', 800], ['clientHeight', 600]] as const) {
     Object.defineProperty(HTMLCanvasElement.prototype, prop, { configurable: true, get: () => value });
   }
-  Object.assign(state, { shield: null, circuit: null, focusedId: null });
+  Object.assign(state, { shield: null, circuit: null });
   settingsStore.applyPreset('professional', false);
   appBus.on('history:updateButtons', () => updateHistoryButtons());
   projectStore.subscribe((derived) => renderActiveWorkspaceStage(derived));
-  quickRotate.mockClear();
   initWorkspaceShell();
   await addComponent('bmp280');
   await addComponent('joystick-2axis');
-  state.focusedId = state.active[1].instanceId;
+  canvasSelection.set({ kind: 'module', instanceId: state.active[1].instanceId });
 });
 afterEach(async () => {
   await activateWorkspace('hardware');
@@ -157,17 +158,16 @@ describe('#130 Delete and R need Hardware on the screen', () => {
   for (const ws of ['shield', 'device', 'program'] as WorkspaceId[]) {
     it(`${ws}: the module that is still focused stays as it is`, async () => {
       await activateWorkspace(ws);
-      const focused = state.focusedId;
+      const focused = canvasSelection.moduleId();
       for (const key of ['Delete', 'Backspace', 'r', 'R']) press(key);
-      expect(modules()).toEqual(['bmp280', 'joystick-2axis']);
-      expect(quickRotate).not.toHaveBeenCalled();
-      expect(state.focusedId).toBe(focused);
+      expect([modules(), angles()]).toEqual([['bmp280', 'joystick-2axis'], [0, 0]]);
+      expect(canvasSelection.moduleId()).toBe(focused);
     }, LAZY_LOAD_MS);
   }
 
   it('hardware: R turns it and Delete removes it', () => {
     press('r');
-    expect(quickRotate).toHaveBeenCalledWith(state.focusedId, 90);
+    expect(angles()).toEqual([0, 90]);
     press('Delete');
     expect(modules()).toEqual(['bmp280']);
   });
@@ -225,7 +225,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     ctrl('z');
     await vi.waitFor(() => expect(modules()).toEqual(['bmp280']));
     const focused = state.active[0].instanceId;
-    state.focusedId = focused;
+    canvasSelection.set({ kind: 'module', instanceId: focused });
     const before = [captureSnapshot(), projectSteps()];
     expect(projectSteps().every((n) => n > 0)).toBe(true);
     openAbout();
@@ -233,12 +233,11 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     pressHistoryKeys();
     await new Promise((done) => { setTimeout(done, 0); });
     expect([captureSnapshot(), projectSteps()]).toEqual(before);
-    expect(quickRotate).not.toHaveBeenCalled();
-    expect([state.focusedId, isLayerOpen()]).toEqual([focused, true]);
+    expect([canvasSelection.moduleId(), isLayerOpen()]).toEqual([focused, true]);
 
     closeDialog(about());
     press('r');
-    expect(quickRotate).toHaveBeenCalledWith(focused, 90);
+    expect(angles()).toEqual([90]);
     press('Delete');
     expect(modules()).toEqual([]);
   });
@@ -272,7 +271,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
   it('Escape still closes the dialog, clears the selection and ends the tool in Shield', async () => {
     openAbout();
     type({ key: 'Escape' });
-    expect([isLayerOpen(), about().classList.contains('hidden'), state.focusedId]).toEqual([false, true, null]);
+    expect([isLayerOpen(), about().classList.contains('hidden'), canvasSelection.moduleId()]).toEqual([false, true, null]);
     await openShieldWithToolKeys();
     press('w');
     const tool = (): string | undefined => document.querySelector<HTMLElement>('[data-tool-mode].active')?.dataset.toolMode;
@@ -312,7 +311,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     for (const init of [{ key: 'r' }, { key: 'Delete' }, { key: 'Backspace' }, { key: 'z', ctrlKey: true }, { key: 'y', ctrlKey: true }]) {
       expect(type(init).defaultPrevented, init.key).toBe(false);
     }
-    expect([modules(), quickRotate.mock.calls.length]).toEqual([before, 0]);
+    expect([modules(), angles()]).toEqual([before, before.map(() => 0)]);
     field.remove();
   });
 });
@@ -397,7 +396,7 @@ describe('#134 Ctrl+S from a text field', () => {
     const before = [modules(), projectSteps()];
     for (const key of ['r', 's', 'Delete', 'Backspace']) expect(inField(key).defaultPrevented, key).toBe(false);
     for (const key of ['z', 'y', 'a', 'c', 'v', 'x']) expect(inField(key, { ctrlKey: true }).defaultPrevented, key).toBe(false);
-    expect([modules(), projectSteps(), files.length, quickRotate.mock.calls.length]).toEqual([...before, 0, 0]);
+    expect([modules(), projectSteps(), files.length]).toEqual([...before, 0]);
   });
 });
 
@@ -551,10 +550,10 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
   it('a preset leaves neither technique blocks nor the charter, undo brings both back', async () => {
     const before = modules();
     addCodeBlock('toggle');
-    state.editingBlockId = state.codeBlocks[0].blockId;
+    uiSessionStore.patch({ editingBlockId: state.codeBlocks[0].blockId });
     state.proposal = { ...createEmptyProposal(), teamName: 'Team Alpha' };
     await loadPreset('env_station');
-    expect([state.codeBlocks, state.editingBlockId, hasProposalContent(state.proposal)]).toEqual([[], null, false]);
+    expect([state.codeBlocks, uiSessionStore.get().editingBlockId, hasProposalContent(state.proposal)]).toEqual([[], null, false]);
     const preset = modules();
     await projectStep('z', before);
     expect([state.codeBlocks.map((b) => b.type), state.proposal.teamName]).toEqual([['toggle'], 'Team Alpha']);

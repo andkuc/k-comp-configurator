@@ -3,7 +3,6 @@
 // Deterministic Routing Geometry, Crossing, Obstacle-Avoidance, Breadboard/Carrier & SVG Hygiene Regression Suite
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getBoardGeometry, setActiveBoard, setActiveCarrierEnabled } from '../boards';
-import { CATALOG } from '../catalog';
 import { allocateBreadboardRails } from '../core/breadboard';
 import {
   allocateCarrierBreadboardConnections,
@@ -110,7 +109,6 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     setActiveBoard('kcomp-v2');
     state.boardId = 'kcomp-v2';
     state.carrierEnabled = false;
-    state.catalog = CATALOG;
   });
 
   it('simplifies colinear vertices and collapses 180-degree foldbacks cleanly (R7)', () => {

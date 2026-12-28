@@ -15,11 +15,10 @@ import {
 } from '../catalog';
 import { buildSketchRenderData } from '../core/codegen';
 import { mergeInfoPitfalls } from '../core/doc-sections';
-import { isCatalogGroupMode } from '../core/state';
 import { loadLocale, setLocale } from '../i18n';
 import { settingsStore } from '../store';
 import { addComponent } from '../store/project';
-import { renderCatalogList, renderCategoryTabs } from '../ui/inspector';
+import { groupCatalogBy, renderCatalogList, searchCatalog, showCatalogCategory } from '../ui/inspector/catalog-panel';
 import { openComponentInfo } from '../ui/modals';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
@@ -44,10 +43,6 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
 
   it('switches catalog grouping cleanly between Topic and Bus (regression for #34) and keeps the Project Menu focused (Lab Sheet inside; no Auto-Save or Clear-Modules items)', () => {
-    expect(isCatalogGroupMode('topic')).toBe(true);
-    expect(isCatalogGroupMode('bus')).toBe(true);
-    expect(isCatalogGroupMode('interface')).toBe(false);
-
     // Verify index.html structure: #btnPrintStop lives inside #projectMenuPopover (Auto-Save is in Settings › Project only),
     // #bottomBar is removed, ? help lives in .zoom-hud, and 5V/SRAM/OLED live in top-right #stageResourceHud
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
@@ -67,26 +62,19 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     expect(resourceHud?.querySelector('#sramText')).not.toBeNull();
     expect(resourceHud?.querySelector('#btnOledMode')).not.toBeNull();
 
-    // Catalog "By Bus" button switches state.groupMode to 'bus' and renders bus categories
+    // Catalog "By Bus" renders bus categories
     const topicBtn = document.querySelector<HTMLButtonElement>('.grp-mode-btn[data-group-mode="topic"]')!;
     const busBtn = document.querySelector<HTMLButtonElement>('.grp-mode-btn[data-group-mode="bus"]')!;
     expect(topicBtn).not.toBeNull();
     expect(busBtn).not.toBeNull();
 
-    state.groupMode = 'topic';
-    renderCategoryTabs();
+    groupCatalogBy('topic');
     const topicCats = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
     expect(topicBtn.classList.contains('active')).toBe(true);
     expect(busBtn.classList.contains('active')).toBe(false);
 
-    // Simulate click guard logic using canonical isCatalogGroupMode
-    expect(isCatalogGroupMode(busBtn.dataset.groupMode)).toBe(true);
-    if (isCatalogGroupMode(busBtn.dataset.groupMode)) state.groupMode = busBtn.dataset.groupMode;
-    renderCategoryTabs();
-    renderCatalogList();
-
+    groupCatalogBy('bus');
     const busCats = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
-    expect(state.groupMode).toBe('bus');
     expect(busBtn.classList.contains('active')).toBe(true);
     expect(busBtn.getAttribute('aria-selected')).toBe('true');
     expect(topicBtn.classList.contains('active')).toBe(false);
@@ -131,9 +119,8 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     resetArchEnv('esp32-s3-devkit');
     mountDom();
     settingsStore.applyPreset('beginner', false);
-    state.category = 'All';
-    state.search = '';
-    renderCatalogList();
+    showCatalogCategory('All');
+    searchCatalog('');
     for (const id of BASE_IDS) {
       const card = document.querySelector(`#catalogList .cat-item[data-add="${id}"]`);
       expect(card, `Base module ${id} should be visible on ESP32-S3 in Beginner mode`).not.toBeNull();
@@ -159,8 +146,6 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     // 2. K-Comp V2: Beginner hides external onboard duplicates; Pro shows them with .badge-also-onboard!
     resetArchEnv('kcomp-v2');
     mountDom();
-    state.category = 'All';
-    state.search = '';
     settingsStore.applyPreset('beginner', false);
     renderCatalogList();
     for (const id of BASE_IDS) {

@@ -20,9 +20,10 @@ import { renderCodeBlocksUI, setSpotlightBlock } from './ui/code-blocks-panel';
 import { renderApiBrowserUI } from './ui/api-browser';
 import { openComponentInfo, openSettingsModal } from './ui/modals';
 import { loadPreset } from './store/project';
+import { uiSessionStore } from './store/ui-session';
 import { updateHistoryButtons } from './ui/history';
 import { applyFeatureSettingsToDom, syncCarrierToggleUI, syncCodeProfileUI, syncCompilerProviderFromSettings } from './ui/topbar-chrome';
-import { openBlockInfoLazy, openBlocksOverviewLazy } from './ui/lazy-modals';
+import { openBlockInfoLazy, openBlocksOverviewLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
 import { giveOwnSupply, syncHardwareCircuitUi, takeOffSupply } from './ui/circuit-bridge';
 import { showBoardOfProject } from './ui/board-switcher';
 import { loadDesignArt } from './ui/design-art';
@@ -64,9 +65,17 @@ function showTexts(): void {
   renderSketchCode(projectStore.getDerived().dipStates);
 }
 
-/** The project of the start is open: from now on it goes into the draft, and a changed setting draws the page again. */
+/**
+ * The project of the start is open: from now on it goes into the draft, and a changed setting draws the page again. So does the
+ * theme, because everything in SVG takes its colours while it is drawn.
+ */
 export function followProject(): void {
   settingsStore.subscribe(recomputeAndRender);
+  uiSessionStore.subscribe((_, changed) => {
+    if (!changed.includes('theme')) return;
+    renderWorkspaceViews(projectStore.getDerived());
+    refreshOpenBlockInfoSafe();
+  });
   bindDraft();
 }
 

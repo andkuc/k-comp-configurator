@@ -27,6 +27,7 @@ import { appBus, projectStore, settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import { createDeviceWorkspaceModule } from '../workspaces/views/device-view';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 interface MockReplState {
   opened: boolean;
@@ -207,16 +208,12 @@ function resetM2Env() {
   state.boardId = board.id;
   state.codeProfile = 'micropython-esp32';
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  state.catalog = CATALOG;
   state.projectName = 'Classroom Lab';
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 }
 
 describe('MicroPython Raw-REPL Protocol Flasher (Serverless M2)', () => {

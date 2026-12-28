@@ -3,7 +3,6 @@
 // Phase v0.5.0-d Golden Verification: Gerber RS-274X, Excellon PTH/NPTH, BOM/CPL, iBOM, CNC SVG, 1:1 Paper & PKZIP
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import {
   ShieldCommandStack,
   buildShieldBomRows,
@@ -411,7 +410,6 @@ describe('Zero-Dependency PKZIP Manufacturing Bundle & Lazy Shield UI Export (v0
     settingsStore.applyPreset('professional', false);
     const board = setActiveBoard('kcomp-v2');
     state.boardId = board.id;
-    state.catalog = CATALOG;
     state.active = [];
     state.shield = null;
     document.body.innerHTML = `

@@ -13,13 +13,14 @@ import { state } from '../../core/state';
 import { t, tComp, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
-import { uiSessionStore } from '../../store/ui-session';
+import { canvasSelection } from '../../store/canvas-selection';
 import {
   activateOptionalPin, deactivateOptionalPin, removeComponent, setInstanceI2CAddress, setInstancePowerRail, toggleOnboardComponent
 } from '../../store/project';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, DipSwitchState, SupplyStatus } from '../../types';
 import { bindHwHover } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
+import { toggleModule } from '../workbench/canvas-selection';
 import { bindModuleSupplyEvents, renderModuleSupplyHtml } from './module-supply';
 
 export interface ActiveOnboardListEntry {
@@ -120,7 +121,7 @@ function renderExternalCardHtml(
     : '';
   const roleTitle = getDisplayLabel(def);
   const addr = getInstanceAddress(inst);
-  const isFocused = state.focusedId === inst.instanceId;
+  const isFocused = canvasSelection.moduleId() === inst.instanceId;
   const showProto = Boolean(def.protoArea && board.capabilities.hasBreadboard);
 
   const signalPins = collectExternalSignalPins(inst, def, board);
@@ -340,12 +341,8 @@ export function bindActiveModulesEvents(list: HTMLElement): void {
     el.addEventListener('click', (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('[data-remove]') || target?.closest('[data-card-info]')) return;
-      const id = el.dataset.focus || null;
-      const next = state.focusedId === id ? null : id;
-      state.focusedId = next;
-      uiSessionStore.patch({ focusedId: next });
-      appBus.emit('workspace:recompute');
-      if (next) appBus.emit('viewport:panToComponent', { instanceId: next });
+      const instanceId = el.dataset.focus ?? '';
+      if (toggleModule(instanceId)) appBus.emit('viewport:panToComponent', { instanceId });
     });
   });
 

@@ -3,7 +3,6 @@
 // Deterministic WebUSB USBasp Protocol, Brick-Guard, Tiny Arc Buddy & K-Comp V2 Optiboot Bootloader Test Suite
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOARDS, KCOMP_V2_BOARD, loadBoardBootloaderHex, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { initI18n } from '../i18n';
 import {
   USBASP_FUNC_CONNECT,
@@ -31,7 +30,7 @@ import {
   type WebUsbNavigatorApi,
   type WebUsbOutTransferResult
 } from '../services';
-import { projectStore, settingsStore } from '../store';
+import { appBus, projectStore, settingsStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state } from './helpers/project-state';
 
@@ -303,7 +302,6 @@ describe('Device Workspace WebUSB USBasp UI Integration', () => {
     initI18n();
     projectStore.reset();
     settingsStore.reset();
-    state.catalog = CATALOG;
     state.active = [];
     state.codeBlocks = [];
     document.body.innerHTML = `
@@ -333,7 +331,7 @@ describe('Device Workspace WebUSB USBasp UI Integration', () => {
     const b = setActiveBoard('tinyarcbuddy');
     state.boardId = b.id;
     state.codeProfile = b.defaultCodeProfile;
-    state.latestSketch = '#include <TinyArcBuddy.h>\nvoid setup() { buddyInit(); }\nvoid loop() {}\n';
+    appBus.handle('codegen:getSketch', () => '#include <TinyArcBuddy.h>\nvoid setup() { buddyInit(); }\nvoid loop() {}\n');
 
     const mock = createMockUsbaspDevice({
       signature: [0x1e, 0x93, 0x0b],

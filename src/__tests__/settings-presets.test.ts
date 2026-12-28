@@ -4,11 +4,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { state } from '../core/state';
 import { SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore } from '../store';
 import { SETTINGS_STORAGE_KEY } from '../store/settings';
 import { applyUiScaleToDom } from '../ui/chrome-prefs';
-import { renderCatalogList } from '../ui/inspector';
+import { searchCatalog, showCatalogCategory } from '../ui/inspector/catalog-panel';
 import { getActiveWorkspace, initWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { resetArchEnv } from './helpers/test-env';
@@ -197,9 +196,8 @@ describe('Base Preset + Overrides: one extra switch never changes the experience
 
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
-    state.category = 'All';
-    state.search = '';
-    renderCatalogList();
+    showCatalogCategory('All');
+    searchCatalog('');
     // K-Comp V2 Beginner hides external duplicates of onboard peripherals (#40) — also after a single override
     expect(document.querySelector('#catalogList .cat-item[data-add="oled-ssd1306"]')).toBeNull();
     expect(document.querySelectorAll('#catalogList .cat-item').length).toBeGreaterThan(0);

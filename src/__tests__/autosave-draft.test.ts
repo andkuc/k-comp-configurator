@@ -10,6 +10,7 @@ import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { bindDraft, clearDraft, openDraft, writeDraft } from '../ui/draft';
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
+import { setAutoSaveEnabled } from '../ui/chrome-prefs';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
@@ -21,12 +22,12 @@ beforeEach(() => {
   document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
   bindUIEvents(new Proxy({}, { get: () => vi.fn() }) as AppEventDeps);
   resetToNewDesign();
-  state.autoSaveEnabled = true;
+  setAutoSaveEnabled(true);
 });
 afterEach(() => {
   clearDraft();
   resetToNewDesign();
-  state.autoSaveEnabled = false;
+  setAutoSaveEnabled(false);
   vi.useRealTimers();
 });
 

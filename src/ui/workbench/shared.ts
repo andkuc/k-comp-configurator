@@ -1,30 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Shared Workbench SVG Helpers, Pointer Utilities & Ephemeral Canvas State
+// Shared Workbench SVG Helpers & Pointer Utilities
 import { SVG_NS } from '../../core/constants';
-import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import type { ViewBoxRect } from '../../types';
 import { getActiveBoard } from '../../boards';
+import { getViewBox } from './view-box';
 
-export interface CarrierWireHoleRef {
-  instId: string;
-  compPinId: string;
-  kind: string;
-  bpId?: string;
-  railId?: string;
-  holeIdx: number;
-}
-
-let lastCarrierWireHoles: CarrierWireHoleRef[] = [];
-
-export function getLastCarrierWireHoles(): CarrierWireHoleRef[] {
-  return lastCarrierWireHoles;
-}
-
-export function setLastCarrierWireHoles(holes: CarrierWireHoleRef[]): void {
-  lastCarrierWireHoles = holes;
-}
+/** The picture of the board, as `mountBoardSvg()` put it on the canvas. */
+export const getBoardPicture = (): SVGGElement | null => document.querySelector<SVGGElement>('#boardMount > #kcomp-board-root');
 
 export function getOnboardFlashRect(onboardId: string): { x: number; y: number; w: number; h: number } | null {
   const z = (getActiveBoard().onboardZones || []).find((item) => item.id === onboardId);
@@ -64,7 +48,7 @@ export function clientToSvgWithVb(
 }
 
 export function clientToSvg(clientX: number, clientY: number): { x: number; y: number } {
-  return clientToSvgWithVb(clientX, clientY, state.vb);
+  return clientToSvgWithVb(clientX, clientY, getViewBox());
 }
 
 export function capturePointerSafe(pointerId: number): void {

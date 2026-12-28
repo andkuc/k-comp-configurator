@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { GRID_SNAP } from '../core/constants';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
@@ -25,6 +24,9 @@ import {
 } from '../ui/workbench/placement/session';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
+import { canvasSelection } from '../store/canvas-selection';
 
 const BOARD = { minX: 400, minY: 150, maxX: 900, maxY: 550 };
 const SLOT = { x: 18, y: 18, w: 278, h: 193 };
@@ -74,13 +76,11 @@ function resetWorkbench(): void {
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
   state.codeProfile = 'board-driver-cpp';
-  state.catalog = CATALOG;
   state.active = [];
-  state.placedEntries = [];
-  state.breadboardRails = [];
+  resetCanvasDrawing();
   state.codeBlocks = [];
   state.powerRailMode = 'smart';
-  state.focusedId = null;
+  canvasSelection.set(null);
   state.nextInst = 1;
   state.snapToGrid = true;
   state.onboardVariants = {};
@@ -88,10 +88,7 @@ function resetWorkbench(): void {
   state.shield = null;
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   state.onboard.onboard_wireless = false;
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
   projectStore.reset();
 }
 
@@ -159,8 +156,7 @@ describe('#70 placement session (modules)', () => {
 
   it('cancels without a trace (Esc via the global shortcuts, then ✕)', async () => {
     bindGlobalShortcuts({
-      closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {},
-      recomputeAndRender: () => {}, quickRotateComponent: () => {}
+      closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {}
     });
     await requestPlacement({ id: 'bmp280' });
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -186,7 +182,7 @@ describe('#70 placement session (modules)', () => {
     expect(inst.customPos).toBeNull();
     expect(inst.rotation).toBe(0);
     expect(inst.pinMap).toEqual(planned.draft?.pinMap);
-    expect(state.focusedId).toBe(inst.instanceId);
+    expect(canvasSelection.moduleId()).toBe(inst.instanceId);
     expect(steps()).toBe(1);
     expect(layer().innerHTML).toBe('');
   });

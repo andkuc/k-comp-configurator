@@ -61,7 +61,7 @@ Resulting problems:
 Settings are **not** chosen on the canvas (decision 1). After the click:
 
 - the instance is committed with its position and planned pins, and **one** history snapshot is taken (like a card drag today);
-- the new card becomes the focused one (`focusedId`), the inspector scrolls it into view and flashes it, so header, I²C address, rail and pins are one glance away;
+- the new card is selected, the inspector scrolls it into view and flashes it, so header, I²C address, rail and pins are one glance away;
 - if a required pin could not be assigned, the card is flagged with `needs-action` (as today) and the toast names the pins;
 - on mobile the view stays on the board; the toast offers a jump to the inspector.
 

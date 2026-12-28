@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Red Prototyping Area (Breadboard) SVG Layer & Active Rail Rendering (Inkscape-Safe, zero <filter>)
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
 import { getDisplayLabel } from '../../core/hardware';
 import type { BreadboardRail } from '../../core/breadboard';
 import { t } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
+import { getCanvasDrawing } from './canvas-drawing';
 import { bindCanvasInfo } from './info-tip';
-import { createSvgEl } from './shared';
+import { createSvgEl, getBoardPicture } from './shared';
 
 export function buildBreadboardBaseLayer(container: SVGGElement): void {
   container.innerHTML = '';
@@ -22,6 +22,7 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
     width: '159',
     height: '104',
     rx: '4',
+    class: 'hit-area',
     fill: 'transparent',
     style: 'cursor:help'
   });
@@ -89,11 +90,12 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
         y: (yMin - 4).toFixed(1),
         width: '8.6',
         height: (yMax - yMin + 8).toFixed(1),
+        class: 'hit-area',
         fill: 'transparent',
         'data-bb-col': colName
       });
       bindCanvasInfo(hit, () => {
-        const activeRail = ((state.breadboardRails || []) as BreadboardRail[]).find((r) => r.colNames.includes(colName));
+        const activeRail = getCanvasDrawing().rails.find((r) => r.colNames.includes(colName));
         if (!activeRail) {
           return { html: t('tip.bbCol', { col: colName, half: half === 'T' ? t('tip.bbHalfTop') : t('tip.bbHalfBot') }) };
         }
@@ -117,8 +119,7 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
 }
 
 export function renderBreadboardActiveRails(rails: BreadboardRail[] | null | undefined): void {
-  if (!state.boardSvgEl) return;
-  const layer = state.boardSvgEl.querySelector<SVGGElement>('#kcomp-breadboard-rails');
+  const layer = getBoardPicture()?.querySelector<SVGGElement>('#kcomp-breadboard-rails');
   if (!layer) return;
   layer.innerHTML = '';
   const bb = getActiveBoard().breadboard;

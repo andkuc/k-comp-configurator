@@ -3,7 +3,6 @@
 // #191: an Automatic Choice Leaves Pins Alone That Parts of the Circuit Hang on; by Hand They Can Be Shared
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, insertBatteryDivider } from '../core/circuit';
 import {
   autoConnectPendingPins, computeCriticalWarnings, getExternalPinClaims, getPendingPins, getSuitableBoardPins, listCircuitPins
@@ -13,6 +12,7 @@ import {
 } from '../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument, ComponentPinSpec } from '../types';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -20,8 +20,8 @@ const CASES = [['kcomp-v2', KCOMP], ['esp32-s3-devkit', ESP32]] as const;
 
 function start(board: BoardProfile): void {
   setActiveBoard(board.id);
-  for (const c of CATALOG.components) state.svgCache.set(c.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  Object.assign(state, { catalog: CATALOG, boardId: board.id, active: [], onboard: {}, circuit: null, shield: null, focusedId: null, powerRailMode: 'smart' });
+  giveEveryModuleArt();
+  Object.assign(state, { boardId: board.id, active: [], onboard: {}, circuit: null, shield: null, powerRailMode: 'smart' });
 }
 
 /** A part with one leg on each of these pins; `null` leaves the leg free. */

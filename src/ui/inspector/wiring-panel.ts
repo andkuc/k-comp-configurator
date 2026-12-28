@@ -14,15 +14,37 @@ import {
 import { t, tBlockedPin } from '../../i18n/index';
 import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
-import { uiSessionStore } from '../../store/ui-session';
 import { toggleOnboardComponent } from '../../store/project';
 import type { DipSwitchState, SupplyStatus } from '../../types';
+import { getCanvasDrawing } from '../workbench/canvas-drawing';
+import { toggleModule } from '../workbench/canvas-selection';
 import {
   bindActiveModulesEvents,
   buildActiveModulesSectionHtml,
   getActiveOnboardListEntries,
   hydrateOnboardActiveIcons
 } from './active-modules-panel';
+
+type PinFilter = 'all' | 'used' | 'free';
+type WiringSubTab = 'modules' | 'pins';
+
+let pinFilter: PinFilter = 'all';
+let subTab: WiringSubTab = 'modules';
+const collapsedPinGroups = new Set<string>();
+
+function draw(): void {
+  appBus.emit('workspace:recompute');
+}
+
+export function showPins(filter: PinFilter): void {
+  pinFilter = filter;
+  draw();
+}
+
+export function showWiringTab(tab: WiringSubTab): void {
+  subTab = tab;
+  draw();
+}
 
 /** Who is on a pin. The circuit parts have a place of their own, so that a long module name does not push them out of sight. */
 function whoHtml(text: string, parts: ReadonlyArray<string>): string {
@@ -34,10 +56,10 @@ function whoHtml(text: string, parts: ReadonlyArray<string>): string {
 export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
   const pinOccupancy = getPinOccupancy();
   const allPins = getActiveBoard().pins;
-  const flt = state.pinFilter || 'all';
+  const flt = pinFilter;
   const keepRow = (isFree: boolean): boolean => flt === 'all' || (flt === 'free' ? isFree : !isFree);
   const wrapGroup = (grpId: string, title: string, badgeHtml: string, rowsHtml: string): string => {
-    const isCollapsed = Boolean(state.collapsedPinGroups && state.collapsedPinGroups.has(grpId));
+    const isCollapsed = collapsedPinGroups.has(grpId);
     const body = rowsHtml || `<div class="bp-empty">${escapeHtml(t('inspector.pinFilterEmpty'))}</div>`;
     return `
       <div class="pin-group-box">
@@ -267,9 +289,10 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
       </div>`;
   }).join('');
 
-  const i2cExpRails = (state.breadboardRails || []).filter((r: any) => Boolean(r.isI2cExpansion));
+  const { rails } = getCanvasDrawing();
+  const i2cExpRails = rails.filter((r) => r.isI2cExpansion);
   const i2cExpRowHtml = i2cExpRails.length ? (() => {
-    const cols: string[] = [...new Set<string>(i2cExpRails.flatMap((r: any) => (r.colNames || []) as string[]))];
+    const cols = [...new Set(i2cExpRails.flatMap((r) => r.colNames))];
     const colRange = cols.length > 1 ? `${cols[0]}–${cols[cols.length - 1]}` : (cols[0] || '');
     const hdr = i2cExpRails[0].i2cHeader || 'H3';
     const modCnt = i2cExpRails[0].branches.length;
@@ -288,8 +311,8 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
   const cGnd = countRail(['PWR_GND1', 'PWR_GND2', 'TOP_GND', 'EXT_GND', 'H1_GND', 'H2_GND', 'H3_GND']);
   const cRst = countRail(['PWR_RESET']);
   const bbRailTag = (pinIds: string[]): string => {
-    const hit = state.breadboardRails.filter((r: any) => pinIds.includes(r.bpId));
-    return hit.length ? ` • Breadboard ${hit.map((r: any) => r.colNames.join('+')).join(', ')}` : '';
+    const hit = rails.filter((r) => pinIds.includes(r.bpId));
+    return hit.length ? ` • Breadboard ${hit.map((r) => r.colNames.join('+')).join(', ')}` : '';
   };
   const fmtMod = (cnt: number): string => cnt === 1 ? t('inspector.modCount', { count: cnt }) : t('inspector.modCountPlural', { count: cnt });
   const sharedLbl = t('inspector.shared');
@@ -350,7 +373,6 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
   }
 
   const freeIoCount = countFreeIoPins();
-  const subTab = state.wiringSubTab === 'pins' ? 'pins' : 'modules';
   const subNavHtml = `
     <div class="wiring-subnav" role="tablist">
       <button type="button" class="wsub-btn ${subTab === 'modules' ? 'active' : ''}" data-wsub="modules" role="tab" aria-selected="${subTab === 'modules'}" title="${escapeHtml(badgeTip)}">
@@ -380,12 +402,7 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
   }
 
   list.querySelectorAll<HTMLElement>('[data-wsub]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.wsub === 'pins' ? 'pins' : 'modules';
-      state.wiringSubTab = next;
-      uiSessionStore.patch({ wiringSubTab: next });
-      appBus.emit('workspace:recompute');
-    });
+    btn.addEventListener('click', () => showWiringTab(btn.dataset.wsub === 'pins' ? 'pins' : 'modules'));
   });
 
   if (subTab === 'modules') {
@@ -394,12 +411,8 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
 
   list.querySelectorAll<HTMLElement>('[data-focus-pin]').forEach((el) => {
     el.addEventListener('click', () => {
-      const id = el.dataset.focusPin || null;
-      const next = state.focusedId === id ? null : id;
-      state.focusedId = next;
-      uiSessionStore.patch({ focusedId: next });
-      appBus.emit('workspace:recompute');
-      if (next) appBus.emit('target:flash', { instanceId: next, panIfOffscreen: true });
+      const instanceId = el.dataset.focusPin ?? '';
+      if (toggleModule(instanceId)) appBus.emit('target:flash', { instanceId, panIfOffscreen: true });
     });
   });
 
@@ -418,21 +431,15 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
   });
 
   list.querySelectorAll<HTMLElement>('[data-pin-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.pinFilter === 'used' ? 'used' : (btn.dataset.pinFilter === 'free' ? 'free' : 'all');
-      state.pinFilter = next;
-      uiSessionStore.patch({ pinFilter: next });
-      appBus.emit('workspace:recompute');
-    });
+    btn.addEventListener('click', () => showPins(btn.dataset.pinFilter as PinFilter));
   });
 
   list.querySelectorAll<HTMLElement>('[data-pin-group]').forEach((head) => {
     head.addEventListener('click', () => {
       const grp = head.dataset.pinGroup;
       if (!grp) return;
-      if (state.collapsedPinGroups.has(grp)) state.collapsedPinGroups.delete(grp);
-      else state.collapsedPinGroups.add(grp);
-      appBus.emit('workspace:recompute');
+      if (!collapsedPinGroups.delete(grp)) collapsedPinGroups.add(grp);
+      draw();
     });
   });
 }

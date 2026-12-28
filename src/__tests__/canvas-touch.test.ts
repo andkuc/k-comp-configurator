@@ -13,11 +13,13 @@ import { resetHistory } from '../store/project/history';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { GESTURE_DEFAULTS } from '../ui/input/gestures';
 import { closeSheet } from '../ui/layout/sheet';
-import { canvasDrags } from '../ui/workbench/canvas-drag';
+import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
 import { refreshTouchHitSizes, resetViewFit } from '../ui/workbench/layout';
 import { setHoveredNet } from '../ui/workbench/wires/net-highlight';
 import { createCanvasEnv, type CanvasEnv, type Pt } from './helpers/canvas-env';
 import { state } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
+import { getViewBox, setViewBox } from '../ui/workbench/view-box';
 
 let env: CanvasEnv;
 let svg: SVGSVGElement;
@@ -132,7 +134,7 @@ describe('#95 every canvas drag can be taken back', () => {
         expect(picture(), at).not.toBe(pictureBefore);
         takeBack();
         expect(canvasDrags.active, at).toBe(false);
-        expect(Boolean(state.pinch), at).toBe(way === 'pinch');
+        expect(getCanvasPhase() === 'pinching', at).toBe(way === 'pinch');
         // The fingers go on and lift: nothing left to change
         env.pointer('pointermove', window, 1, { x: START.x + 90, y: START.y }, type);
         env.pointer('pointerup', window, 1, START, type);
@@ -166,12 +168,12 @@ describe('#95 every canvas drag can be taken back', () => {
       const viewBox = svg.getAttribute('viewBox');
       drag(d.el(), { x: 40, y: 30 });
       expect(canvasDrags.active).toBe(false);
-      expect(state.panning?.moved).toBe(true);
+      expect([svg.classList.contains('panning'), getCanvasPhase()]).toEqual([true, 'dragging']);
       expect(svg.getAttribute('viewBox')).not.toBe(viewBox);
       env.pointer('pointerup', window, 1, { x: START.x + 40, y: START.y + 30 });
       expect(design()).toBe(before);
       expect(getHistoryDepth().undo).toBe(0);
-      expect(state.focusedId).toBeNull();
+      expect(canvasSelection.moduleId()).toBeNull();
     });
   }
 
@@ -194,7 +196,7 @@ describe('#95 every canvas drag can be taken back', () => {
 describe('#95 taps', () => {
   it('module card: selects with info, then the action sheet; rotate and remove work from there', () => {
     tap(card());
-    expect(state.focusedId).toBe(module);
+    expect(canvasSelection.moduleId()).toBe(module);
     expect(info()).toContain('tap again for actions');
     expect(sheetTitle()).toBeNull();
     tap(card());
@@ -216,7 +218,7 @@ describe('#95 taps', () => {
   it('[i] [↻] [✕] belong to the card until it is selected', () => {
     tap(card().querySelector('.comp-quick-remove')!);
     expect(state.active).toHaveLength(1);
-    expect(state.focusedId).toBe(module);
+    expect(canvasSelection.moduleId()).toBe(module);
     tap(card().querySelector('.comp-quick-rotate')!);
     expect(inst().rotation).toBe(90);
     expect(sheetTitle()).toBeNull();
@@ -227,7 +229,7 @@ describe('#95 taps', () => {
   it('module wire: selects the module, lights the net up, names the wire in the sheet', () => {
     const seg = (): Element => q(`#wiresLayer [data-inst-id="${module}"] .wire-seg-hit`);
     tap(seg());
-    expect(state.focusedId).toBe(module);
+    expect(canvasSelection.moduleId()).toBe(module);
     expect(svg.classList.contains('net-hovering')).toBe(true);
     expect(info()).not.toMatch(/click/i);
     tap(seg());
@@ -246,7 +248,7 @@ describe('#95 taps', () => {
   it('circuit part and wire: select one thing at a time, rotate and delete by touch alone', () => {
     tap(card());
     tap(partEl(partA));
-    expect(state.focusedId).toBeNull();
+    expect(canvasSelection.moduleId()).toBeNull();
     expect(info()).toContain('R1');
     tap(partEl(partA));
     expect(sheetItems()).toEqual(['Rotate 90°', 'Properties', 'Remove']);
@@ -350,18 +352,18 @@ describe('#95 taps', () => {
     vi.useFakeTimers();
     tap(card());
     tap(svg, { x: 20, y: 20 });
-    expect(state.focusedId).toBeNull();
+    expect(canvasSelection.moduleId()).toBeNull();
     vi.advanceTimersByTime(1000);
-    state.vb = { x: 0, y: 0, w: 500, h: 261 };
+    setViewBox({ x: 0, y: 0, w: 500, h: 261 });
     tap(svg, { x: 20, y: 20 });
-    expect(state.vb.w).toBe(500);
+    expect(getViewBox().w).toBe(500);
     tap(svg, { x: 20, y: 20 });
-    expect(state.vb.w).not.toBe(500);
+    expect(getViewBox().w).not.toBe(500);
     tap(card());
     expect(info()).not.toBeNull();
     env.pointer('pointerdown', document.body, 1, START);
     expect(info()).toBeNull();
-    expect(state.focusedId).toBe(module);
+    expect(canvasSelection.moduleId()).toBe(module);
   });
 
   it('the nearest pin under the finger counts, but not one that a card covers', () => {
@@ -377,12 +379,13 @@ describe('#95 taps', () => {
       tap(svg, { x: 20, y: 20 });
       stack = [card(), near];
       tap(card());
-      expect(state.focusedId).toBe(module);
+      expect(canvasSelection.moduleId()).toBe(module);
       expect(info()).not.toContain('D8');
       // Selected and covered by another element: the drag still gets it
       stack = [far, card()];
       drag(far, { x: 40, y: 30 });
-      expect(state.dragComp?.instanceId).toBe(module);
+      expect(svg.classList.contains('comp-dragging')).toBe(true);
+      expect(card().getAttribute('transform')).toMatch(/^translate\((?!0, 0\))/);
     } finally {
       delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
     }
@@ -407,7 +410,7 @@ describe('#95 long-press, native events and the mouse', () => {
       partEl(partA).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       expect(design(), type).toBe(before);
       expect(sheetTitle(), type).not.toBeNull();
-      expect(state.panning, type).toBeNull();
+      expect([svg.classList.contains('panning'), getCanvasPhase()], type).toEqual([false, 'idle']);
       closeSheet();
       vi.useRealTimers();
     }
@@ -460,7 +463,7 @@ describe('#95 long-press, native events and the mouse', () => {
       env.pointer('pointerdown', card(), 1, START, 'mouse');
       env.pointer('pointerup', window, 1, START, 'mouse');
       card().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-      expect(state.focusedId).toBeNull(); // the mouse toggles, as before
+      expect(canvasSelection.moduleId()).toBeNull(); // the mouse toggles, as before
     } finally {
       document.removeEventListener('click', outside);
       svg.removeEventListener('click', onCanvas);

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative DIP Switch Calculator, SRAM Breakdown & 5V USB Current Estimator
-import { state, formatRamAmount } from '../state';
+import { formatRamAmount } from '../ram-format';
+import { state } from '../state';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';

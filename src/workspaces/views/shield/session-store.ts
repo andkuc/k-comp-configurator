@@ -110,7 +110,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
 
     const synced = syncHardwareAndCircuitToShield({
       board,
-      catalog: state.catalog || CATALOG,
+      catalog: CATALOG,
       activeModules: state.active,
       circuit: state.circuit,
       existingShield: existing

@@ -10,10 +10,14 @@ import { setActiveBoard } from '../boards';
 import { initI18n } from '../i18n';
 import {
   GESTURE_DEFAULTS, createGestureMachine, pointerKind, resolveGestureThresholds,
-  type ClientPoint, type LongPress
+  type LongPress
 } from '../ui/input/gestures';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
 import { state } from './helpers/project-state';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
+import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
+import { CLICK_GUARD_MS, isClickIgnored, resetClickGuard } from '../ui/workbench/click-guard';
+import { getViewBox, setViewBox } from '../ui/workbench/view-box';
 
 /** A synthetic pointer event (MouseEvent + pointerId / pointerType). */
 function ptr(type: string, pointerId: number, x: number, y: number, pointerType = 'touch'): PointerEvent {
@@ -190,29 +194,17 @@ describe('#89 gesture machine: pinch priority', () => {
     expect(h.liftContact(up(1, 0, 0))).toEqual({ handoff: { pointerId: 2, clientX: 100, clientY: 0 } });
   });
 
-  it('a pinch whose contacts are gone ends on the next lift of any pointer, without a hand-off', () => {
-    const shared = new Map<number, ClientPoint>();
-    const g = createGestureMachine({ contacts: shared });
-    g.addContact(down(1, 0, 0));
-    g.addContact(down(2, 100, 0));
-    g.beginPinch();
-    shared.clear(); // the host forgot the fingers (as the tests' state reset does)
-    expect(g.pinchFrame()).toBeNull();
-    expect(g.liftContact(up(7, 0, 0, 'mouse'))).toEqual({ handoff: null });
-    expect(g.phase).toBe('idle');
-  });
-
-  it('counts only touch contacts by default, shares the contact map and can widen the contact types', () => {
-    const shared = new Map<number, ClientPoint>();
-    const g = createGestureMachine({ contacts: shared });
+  it('counts only touch contacts by default and can widen the contact types', () => {
+    const g = createGestureMachine();
     expect(g.addContact(down(1, 0, 0, 'mouse'))).toBe(0);
     expect(g.addContact(down(2, 0, 0, 'pen'))).toBe(0);
     expect(g.addContact(down(3, 5, 6))).toBe(1);
-    expect(shared.get(3)).toEqual({ clientX: 5, clientY: 6 });
     g.moveContact(move(3, 7, 8));
     g.moveContact(move(4, 1, 1)); // unknown pointer: not added
     g.moveContact(move(3, 99, 99, 'mouse')); // same id, other type: ignored
-    expect([...shared]).toEqual([[3, { clientX: 7, clientY: 8 }]]);
+    expect(g.contactCount).toBe(1);
+    g.addContact(down(5, 107, 8));
+    expect(g.beginPinch()).toMatchObject({ startDist: 100, midX: 57, midY: 8 });
     const pens = createGestureMachine({ contactTypes: ['touch', 'pen'] });
     pens.addContact(down(1, 0, 0, 'pen'));
     expect(pens.addContact(down(2, 60, 80))).toBe(2);
@@ -357,14 +349,13 @@ describe('#89 gesture machine: double-tap (fake timers)', () => {
 
 describe('#89 gesture machine: reset and a DOM host', () => {
   it('reset forgets contacts, pinch, press and the last tap', () => {
-    const shared = new Map<number, ClientPoint>();
-    const g = createGestureMachine({ contacts: shared });
+    const g = createGestureMachine();
     g.press(down(9, 0, 0));
     g.releasePress(up(9, 0, 0)); // a first tap
     g.addContact(down(1, 0, 0));
     g.press(down(1, 0, 0));
     g.reset();
-    expect(shared.size).toBe(0);
+    expect(g.contactCount).toBe(0);
     expect(g.phase).toBe('idle');
     expect(g.releasePress(up(1, 0, 0))).toBeNull();
     g.press(down(3, 0, 0));
@@ -439,72 +430,67 @@ describe('#89 / #95 Hardware canvas pan and pinch (events.ts)', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    state.vb = { x: 0, y: 0, w: 1600, h: 900 };
+    setViewBox({ x: 0, y: 0, w: 1600, h: 900 });
     state.active = [];
-    state.placedEntries = [];
-    state.touchPointers.clear();
-    state.pinch = null;
-    state.panning = null;
-    state.suppressClick = false;
+    resetCanvasDrawing();
+    window.dispatchEvent(new Event('blur')); // no finger left from the test before
+    resetClickGuard();
   });
+
+  const isPanning = (): boolean => svg.classList.contains('panning');
 
   it('a pan starts after more than 4 px with the mouse, 8 px with touch and pen', () => {
     for (const [i, [type, threshold]] of ([['touch', 8], ['mouse', 4], ['pen', 8]] as const).entries()) {
       const id = 10 + i;
       send('pointerdown', id, 500, 400, type);
-      expect(state.panning?.pointerId).toBe(id);
+      expect(isPanning()).toBe(true);
       send('pointermove', id, 500 + threshold, 400, type);
-      expect(state.panning.moved).toBe(false);
+      expect(getCanvasPhase()).toBe('pending');
       // The mouse moves the view from the first pixel; a finger may wobble while it taps.
-      expect(state.vb.x, type).toBeCloseTo(type === 'mouse' ? -threshold : 0, 6);
+      expect(getViewBox().x, type).toBeCloseTo(type === 'mouse' ? -threshold : 0, 6);
       send('pointerup', id, 500 + threshold, 400, type);
-      expect(state.suppressClick).toBe(false); // still a click
+      expect(isClickIgnored()).toBe(false); // still a click
 
-      state.vb = { x: 0, y: 0, w: 1600, h: 900 };
+      setViewBox({ x: 0, y: 0, w: 1600, h: 900 });
       send('pointerdown', id, 500, 400, type);
       send('pointermove', id, 500 + threshold, 401, type);
-      expect(state.panning.moved).toBe(true);
-      expect(state.vb.x).toBe(-threshold);
+      expect(getCanvasPhase()).toBe('dragging');
+      expect(getViewBox().x).toBe(-threshold);
       send('pointerup', id, 500 + threshold, 401, type);
-      expect(state.panning).toBeNull();
-      expect(state.suppressClick).toBe(true);
-      vi.advanceTimersByTime(60);
-      expect(state.suppressClick).toBe(false);
-      state.vb = { x: 0, y: 0, w: 1600, h: 900 };
+      expect(isPanning()).toBe(false);
+      expect(isClickIgnored()).toBe(true);
+      vi.advanceTimersByTime(CLICK_GUARD_MS);
+      expect(isClickIgnored()).toBe(false);
+      setViewBox({ x: 0, y: 0, w: 1600, h: 900 });
     }
   });
 
   it('after a pinch the finger left down keeps panning the view (hand-off)', () => {
     send('pointerdown', 1, 600, 400);
     send('pointerdown', 2, 800, 400);
-    expect(state.touchPointers.size).toBe(2);
-    expect(state.pinch).not.toBeNull();
-    expect(state.panning).toBeNull();
+    expect([getCanvasPhase(), isPanning()]).toEqual(['pinching', false]);
     send('pointermove', 2, 1000, 400); // spread: zoom in
-    const zoomedW = state.vb.w;
+    const zoomedW = getViewBox().w;
     expect(zoomedW).toBeLessThan(1600);
     send('pointerup', 2, 1000, 400);
-    expect(state.pinch).toBeNull();
-    expect(state.panning).toMatchObject({ pointerId: 1, startClientX: 600, startClientY: 400, moved: true });
-    const x0 = state.vb.x;
+    expect([getCanvasPhase(), isPanning()]).toEqual(['dragging', true]);
+    const x0 = getViewBox().x;
     send('pointermove', 1, 550, 400);
-    expect(state.vb.x).toBeCloseTo(x0 + 50 * (zoomedW / 1600), 6);
-    expect(state.vb.w).toBe(zoomedW);
+    expect(getViewBox().x).toBeCloseTo(x0 + 50 * (zoomedW / 1600), 6);
+    expect(getViewBox().w).toBe(zoomedW);
     send('pointerup', 1, 550, 400);
-    expect(state.panning).toBeNull();
-    expect(state.touchPointers.size).toBe(0);
+    expect([getCanvasPhase(), isPanning()]).toEqual(['idle', false]);
   });
 
   it('a window blur forgets the fingers and the pinch', () => {
     send('pointerdown', 1, 600, 400);
     send('pointerdown', 2, 800, 400);
-    expect(state.pinch).not.toBeNull();
+    expect(getCanvasPhase()).toBe('pinching');
     window.dispatchEvent(new Event('blur'));
-    expect(state.touchPointers.size).toBe(0);
-    expect(state.pinch).toBeNull();
+    expect(getCanvasPhase()).toBe('idle');
     send('pointerdown', 3, 600, 400); // a fresh first finger pans again
-    expect(state.pinch).toBeNull();
-    expect(state.panning?.pointerId).toBe(3);
+    expect([getCanvasPhase(), isPanning()]).toEqual(['pending', true]);
+    expect(canvasDrags.active).toBe(false);
     send('pointerup', 3, 600, 400);
   });
 });

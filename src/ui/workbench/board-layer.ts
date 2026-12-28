@@ -11,7 +11,11 @@ import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
 import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
 import { getActiveBoard, getActiveOnboardDefs, getBoardGeometry, getOnboardDipIds, isBoardCarrierActive } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
-import { getOnboardFlashRect } from './shared';
+import { canvasSelection } from '../../store/canvas-selection';
+import { canvasDrags } from './canvas-drag';
+import { findCard } from './canvas-drawing';
+import { isClickIgnored } from './click-guard';
+import { getBoardPicture, getOnboardFlashRect } from './shared';
 import { panToComponent, refreshTouchHitSizes } from './layout';
 import { setTouchTarget } from '../input/touch-model';
 import { bindCanvasInfo } from './info-tip';
@@ -42,7 +46,6 @@ export function mountBoardSvg(svgText: string): void {
   const boardGroup = svgRoot.querySelector<any>('#kcomp-board-root');
   const imported = document.importNode(boardGroup, true);
   mount.appendChild(imported);
-  state.boardSvgEl = imported;
 
   imported.querySelectorAll('.kcomp-pin-hit').forEach((hit: Element) => {
     bindBoardPinInfo(hit, hit.getAttribute('data-pin') || '');
@@ -79,8 +82,7 @@ export function mountBoardSvg(svgText: string): void {
     r.setAttribute('style', `--ob-accent:${z.accent}`);
     r.addEventListener('click', (e: any) => {
       e.stopPropagation();
-      if (state.suppressClick || state.dragWire || state.dragComp || state.rotateComp) return;
-      toggleOnboardComponent(z.id);
+      if (!isClickIgnored() && !canvasDrags.active) toggleOnboardComponent(z.id);
     });
     bindCanvasInfo(r, (touch) => {
       const obDef = getActiveOnboardDefs().find((o) => o.id === z.id);
@@ -160,12 +162,14 @@ export function syncCarrierVisuals() {
   refreshTouchHitSizes(); // #86: the board scale changed, so did the on-screen pin size
 }
 
+let hoveredHwId: string | null = null;
+
 export function setHwHover(hwId: string | null): void {
   const svg = $('#masterSvg');
   if (!svg) return;
   const norm = hwId === 'oled_grid' ? 'onboard_oled' : (hwId || null);
-  if (state.hoveredHwId === norm) return;
-  state.hoveredHwId = norm;
+  if (hoveredHwId === norm) return;
+  hoveredHwId = norm;
 
   svg.querySelectorAll('.hw-hl').forEach((el: Element) => el.classList.remove('hw-hl'));
   if (!norm) {
@@ -175,12 +179,13 @@ export function setHwHover(hwId: string | null): void {
 
   let matched = false;
   if (norm.startsWith('onboard_')) {
-    const obHl = state.boardSvgEl?.querySelector<any>(`#ob-hl-${norm}`);
-    const obHit = state.boardSvgEl?.querySelector<any>(`[data-ob-hit="${norm}"]`);
+    const board = getBoardPicture();
+    const obHl = board?.querySelector(`#ob-hl-${norm}`);
+    const obHit = board?.querySelector(`[data-ob-hit="${norm}"]`);
     if (obHl) { obHl.classList.add('hw-hl'); matched = true; }
     if (obHit) { obHit.classList.add('hw-hl'); matched = true; }
   } else if (norm.startsWith('board_')) {
-    state.boardSvgEl?.querySelectorAll(`[data-board-anchor="${norm}"]`).forEach((el: Element) => {
+    getBoardPicture()?.querySelectorAll(`[data-board-anchor="${norm}"]`).forEach((el: Element) => {
       el.classList.add('hw-hl');
       matched = true;
     });
@@ -215,7 +220,7 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
   g.setAttribute('pointer-events', 'none');
 
   if (opts.instanceId) {
-    const entry = (state.placedEntries || []).find((e) => e.box.inst.instanceId === opts.instanceId);
+    const entry = findCard(opts.instanceId);
     if (entry) {
       const rb = getRotatedBoxBounds(entry.box, entry.box.inst.rotation || 0);
       const r = document.createElementNS(SVG_NS, 'rect');
@@ -289,7 +294,7 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
 }
 
 export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): void {
-  const boardEl = state.boardSvgEl;
+  const boardEl = getBoardPicture();
   if (!boardEl) return;
 
   const dipById: Record<number, DipSwitchState> = {};
@@ -376,10 +381,11 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
     }
   }
 
+  const selectedId = canvasSelection.moduleId();
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def || def.onboardWirelessSlot) continue;
-    const isFocused = !state.focusedId || state.focusedId === inst.instanceId;
+    const isFocused = !selectedId || selectedId === inst.instanceId;
     for (const p of def.pins) {
       const bpId = inst.pinMap[p.id];
       if (!bpId) continue;

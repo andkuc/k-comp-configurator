@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Global Keyboard Shortcuts (Escape Dismiss, Undo/Redo, Save, Delete & Quick-Rotate)
-import { state } from '../core/state';
 import { closeLanguageMenu } from '../i18n/index';
-import { removeComponent } from '../store/project';
 import { uiSessionStore } from '../store/ui-session';
 import { $ } from './dom-utils';
 import { redoStep, undoStep } from './history';
@@ -12,6 +10,7 @@ import { closeDialog, isLayerOpen, keepFocus } from './layout/dialog';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';
 import { closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp } from './topbar-chrome';
+import { clearCanvasSelection, getPendingLink, getSelectionKeys } from './workbench/canvas-selection';
 import { cancelPlacement, isPlacementActive, nudgePlacement, placeGhost, rotatePlacement } from './workbench/placement/session';
 
 /** Arrow keys while placing (#72): one grid step per press, `Shift` = 5 steps. */
@@ -22,13 +21,13 @@ const NUDGE_KEYS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1]
 };
 
+const isHardware = (): boolean => uiSessionStore.get().activeWorkspace === 'hardware';
+
 export interface GlobalShortcutDeps {
   closeInfoModal: () => void;
   closeSettingsModal: () => void;
   setHoveredNet: (netId: string | null) => void;
   setHwHover: (hwId: string | null) => void;
-  recomputeAndRender: () => void;
-  quickRotateComponent: (instanceId: string, deltaDeg: number) => void;
 }
 
 export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
@@ -51,9 +50,10 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       deps.setHoveredNet(null);
       deps.setHwHover(null);
       hideTooltip();
-      if (state.focusedId) {
-        state.focusedId = null;
-        deps.recomputeAndRender();
+      // The canvas is out of sight in every other workspace, and in a field Escape belongs to the field (#130).
+      if (isHardware() && !inInput) {
+        getPendingLink()?.cancel();
+        clearCanvasSelection();
       }
       // After the page was drawn again: the button that gets the focus back would be replaced otherwise (#131).
       deps.closeInfoModal();
@@ -112,16 +112,15 @@ export function bindGlobalShortcuts(deps: GlobalShortcutDeps): void {
       redoStep();
       return;
     }
-    // The focused module is out of sight in every other workspace, and Shield has these keys itself (#130).
-    if (uiSessionStore.get().activeWorkspace !== 'hardware') return;
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace') && state.focusedId) {
+    // The selection is out of sight in every other workspace, and Shield has these keys itself (#130).
+    if (!isHardware() || isPlacementActive() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const keys = getSelectionKeys();
+    if (keys && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
-      removeComponent(state.focusedId);
-      return;
-    }
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'r' && state.focusedId) {
+      keys.remove();
+    } else if (keys?.rotate && e.key.toLowerCase() === 'r') {
       e.preventDefault();
-      deps.quickRotateComponent(state.focusedId, e.shiftKey ? -90 : 90);
+      keys.rotate(e.shiftKey ? -90 : 90);
     }
   });
 }

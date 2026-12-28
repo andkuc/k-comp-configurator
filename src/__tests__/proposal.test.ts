@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import {
@@ -18,6 +17,7 @@ import {
 import { addComponent, openProject, resetToNewDesign, serializeProjectDocument } from '../store/project';
 import { openProjectCharter } from '../ui/charter';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 function resetWorkbench(boardId = 'kcomp-v2') {
   initI18n();
@@ -25,7 +25,6 @@ function resetWorkbench(boardId = 'kcomp-v2') {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = !!board.carrier?.defaultEnabled;
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.projectName = '';
@@ -34,10 +33,7 @@ function resetWorkbench(boardId = 'kcomp-v2') {
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 
   projectStore.reset();
 }

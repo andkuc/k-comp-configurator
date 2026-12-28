@@ -5,15 +5,18 @@ import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import { getDiscretePartDef } from '../../core/circuit';
 import { getRotatedBoxBounds, type Point2D } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
-import { isLightTheme, state } from '../../core/state';
+import { state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { canvasSelection } from '../../store/canvas-selection';
+import { isLightTheme } from '../../store/ui-session';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { setTouchTarget } from '../input/touch-model';
 import { canvasDrags } from '../workbench/canvas-drag';
-import { selectOnly } from '../workbench/canvas-selection';
+import { selectOnCanvas } from '../workbench/canvas-selection';
+import { isClickIgnored } from '../workbench/click-guard';
 import { bindCanvasInfo } from '../workbench/info-tip';
 import { clientToSvg, createSvgEl } from '../workbench/shared';
 import { listModulePins } from '../workbench/wires/module-links';
@@ -30,28 +33,17 @@ import { circuitWireDragHandlers, isSupplyPart } from './wire-drag';
 import {
   renderCircuitWiresLayer,
   type CircuitPinWorldRef,
-  type SelectedCircuitWire
+  type CircuitWireRenderCallbacks
 } from './wire-renderer';
 
-export interface CircuitCanvasCallbacks {
-  readonly getSelectedPartId: () => string | null;
-  readonly getSelectedWire: () => SelectedCircuitWire | null;
+/** What somebody can do to the circuit on the canvas. */
+export interface CircuitCanvasCallbacks extends Omit<CircuitWireRenderCallbacks, 'getPartPos'> {
   readonly getPendingPinKey: () => string | null;
-  readonly onSelectPart: (partId: string) => void;
-  /** Sets the selection without rendering (touch: `selectOnly()` renders). */
-  readonly setSelection: (partId: string | null, wire: SelectedCircuitWire | null) => void;
   readonly onShowProperties: () => void;
   readonly onRemovePart: (partId: string) => void;
   readonly onRotatePart: (partId: string) => void;
   readonly onClickPartPin: (partId: string, pinId: string, touch?: boolean) => void;
-  readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
-  readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
-  readonly onConnectModulePin: (partId: string, pinId: string, instanceId: string, modulePinId: string) => void;
   readonly onMovePart: (partId: string, x: number, y: number) => void;
-  readonly onSelectWire: (wire: SelectedCircuitWire | null) => void;
-  readonly onDeleteWire: (wire: SelectedCircuitWire) => void;
-  readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
-  readonly onCommitModuleWaypoints: (instanceId: string, modulePinId: string, waypoints: Point2D[] | null) => void;
 }
 
 export function getCircuitPartWorkbenchPos(
@@ -74,7 +66,6 @@ export function renderCircuitWorkbenchLayer(
 ): () => void {
   const cardLayer = $('#circuitLayer') as SVGGElement | null;
   const wireLayer = $('#circuitWiresLayer') as SVGGElement | null;
-  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
   if (!cardLayer || !wireLayer) return () => {};
 
   cardLayer.innerHTML = '';
@@ -82,7 +73,7 @@ export function renderCircuitWorkbenchLayer(
   if (!doc || doc.parts.length === 0) return () => {};
 
   const light = isLightTheme();
-  const selectedId = cb.getSelectedPartId();
+  const selectedId = canvasSelection.partId();
   const pendingKey = cb.getPendingPinKey();
   const netLabels = new Map<string, string>(doc.nets.map((n) => [n.id, n.label]));
 
@@ -91,18 +82,7 @@ export function renderCircuitWorkbenchLayer(
   const getPartPos = (partId: string, idx: number): Point2D =>
     partPosById.get(partId) || getCircuitPartWorkbenchPos(doc.parts[idx], idx);
 
-  const wireCallbacks = {
-    getSelectedWire: cb.getSelectedWire,
-    selectWireByTouch: (wire: SelectedCircuitWire): void => selectOnly(() => cb.setSelection(null, wire)),
-    getPartPos,
-    onSelectWire: cb.onSelectWire,
-    onDeleteWire: cb.onDeleteWire,
-    onCommitWaypoints: cb.onCommitWaypoints,
-    onCommitModuleWaypoints: cb.onCommitModuleWaypoints,
-    onConnectBoardPin: cb.onConnectBoardPin,
-    onConnectPartPin: cb.onConnectPartPin,
-    onConnectModulePin: cb.onConnectModulePin
-  };
+  const wireCallbacks: CircuitWireRenderCallbacks = { ...cb, getPartPos };
 
   const buildNetPinPoints = (draggingPartId?: string): Map<string, CircuitPinWorldRef[]> => {
     const map = new Map<string, CircuitPinWorldRef[]>();
@@ -151,8 +131,8 @@ export function renderCircuitWorkbenchLayer(
     });
 
     const selection = {
-      isSelected: () => cb.getSelectedPartId() === part.id,
-      select: () => selectOnly(() => cb.setSelection(part.id, null))
+      isSelected: () => canvasSelection.partId() === part.id,
+      select: () => selectOnCanvas({ kind: 'part', partId: part.id })
     };
 
     // Component drag to reposition (using accurate aspect-aware clientToSvg)
@@ -178,7 +158,6 @@ export function renderCircuitWorkbenchLayer(
           renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(part.id), wireCallbacks);
         },
         drop: () => cb.onMovePart(part.id, next.x, next.y),
-        release: () => cb.onSelectPart(part.id),
         cancel() {
           if (next === pos) return;
           showAt(pos);
@@ -231,7 +210,7 @@ export function renderCircuitWorkbenchLayer(
 
       pinEl.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        if (pid) cb.onClickPartPin(part.id, pid);
+        if (pid && !isClickIgnored()) cb.onClickPartPin(part.id, pid);
       });
     });
 
@@ -269,14 +248,9 @@ export function renderCircuitWorkbenchLayer(
       ev.stopPropagation();
       appBus.emit('tooltip:hide');
       setHoveredNet(null);
-
-      if (!masterSvg) {
-        cb.onSelectPart(part.id);
-        return;
-      }
-
       canvasDrags.begin(ev, () => movePart(ev));
     });
+    g.addEventListener('click', () => { if (!isClickIgnored()) selection.select(); });
 
     cardLayer.appendChild(g);
   });
@@ -286,7 +260,7 @@ export function renderCircuitWorkbenchLayer(
   if (pendingKey && pendingPart && isSupplyPart(pendingPart)) {
     const fromPin = pendingKey.split('::')[1];
     for (const pin of listModulePins()) {
-      const hit = createSvgEl('circle', { cx: pin.x, cy: pin.y, r: 12, fill: 'transparent', 'data-module-pin': `${pin.instanceId}::${pin.pinId}` });
+      const hit = createSvgEl('circle', { cx: pin.x, cy: pin.y, r: 12, class: 'hit-area', fill: 'transparent', 'data-module-pin': `${pin.instanceId}::${pin.pinId}` });
       const link = (): void => cb.onConnectModulePin(pendingPart.id, fromPin, pin.instanceId, pin.pinId);
       setTouchTarget(hit, { key: `mpin:${pin.instanceId}:${pin.pinId}`, pin: true, link });
       hit.addEventListener('click', (ev) => { ev.stopPropagation(); link(); });

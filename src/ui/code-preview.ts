@@ -4,13 +4,11 @@
 import type { DipSwitchState } from '../types';
 import { buildSketchRenderData } from '../core/codegen';
 import { escapeHtml } from '../core/html';
-import { state } from '../core/state';
 import { t } from '../i18n/index';
 import { $ } from './dom-utils';
 
 export function renderSketchCode(dipStates: ReadonlyArray<DipSwitchState>): void {
   const { emitter, model } = buildSketchRenderData(dipStates);
-  state.latestSketch = model.plainText;
 
   // Sync language-aware UI labels (jump anchor, download button & tab badge)
   const incBtn = $('#codeJumpBar [data-jump-target="includes"]') as HTMLElement | null;

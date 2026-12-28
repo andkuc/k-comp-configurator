@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // K-Comp Configurator — TypeScript + Vite Entrypoint & Application Bootstrap
 import './styles/style.css';
-import { CATALOG } from './catalog';
 import { detectInitialBoardId, detectInitialCarrier, getBoardById } from './boards';
-import { state } from './core/state';
 import { $, syncProjectNameUI, showToast, syncWorkbenchToggles } from './ui/dom-utils';
 import {
-  initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, detectInitialAutoSaveEnabled
+  initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, initAutoSave
 } from './ui/chrome-prefs';
 import { bindCompactTopbar } from './ui/layout/compact-topbar';
 import { bindKeyboardLayout } from './ui/layout/keyboard';
@@ -16,14 +14,13 @@ import { isMobileShell } from './ui/layout/viewport';
 import { settingsStore } from './store';
 import { startProject } from './store/project';
 import {
-  applyViewBox, zoomToBoard, quickRotateComponent, bindViewportAndDragEvents,
-  renderDockedComponentsAndWires, exportMasterSvg, setHoveredNet, setHwHover, flashTarget
+  applyViewBox, zoomToBoard, bindViewportAndDragEvents, exportMasterSvg, setHoveredNet, setHwHover, flashTarget
 } from './ui/workbench';
-import { bindSidebarResizer, bindInspectorResizer, renderCategoryTabs } from './ui/inspector';
+import { bindPanelResizers, renderCategoryTabs } from './ui/inspector';
 import { bindCodeBlocksEvents } from './ui/code-blocks-panel';
 import { bindApiBrowserEvents } from './ui/api-browser';
 import {
-  openComponentInfo, openSvgLibrary, openAboutModal, openSettingsModal, closeSettingsModal, renderSettingsModalBody
+  openSvgLibrary, openAboutModal, refreshComponentInfo, openSettingsModal, closeSettingsModal, renderSettingsModalBody
 } from './ui/modals';
 import { loadBoardArt } from './ui/design-art';
 import { openDraft } from './ui/draft';
@@ -32,7 +29,7 @@ import { showBoardOfProject } from './ui/board-switcher';
 import { updateHistoryButtons } from './ui/history';
 import { announceStartupProject, bindShareLabels, populatePresets } from './ui/project-actions';
 import { applyFeatureSettingsToDom, syncBoardHeaderUI, syncCompilerProviderFromSettings } from './ui/topbar-chrome';
-import { openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe } from './ui/lazy-modals';
+import { openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe, refreshPrintSheet } from './ui/lazy-modals';
 import { notifyHardwareCircuitLocaleChange } from './ui/circuit-bridge';
 import { bindUIEvents } from './ui/app-events';
 import { bindTitleTips } from './ui/input/title-tips';
@@ -59,13 +56,8 @@ function refreshLanguageUI(): void {
   recomputeAndRender();
   notifyHardwareCircuitLocaleChange();
 
-  if (state.openInfoCompId && !$('#compInfoModal')?.classList.contains('hidden')) {
-    openComponentInfo(state.openInfoCompId);
-  }
-  if (!$('#printModal')?.classList.contains('hidden')) {
-    if (state.printModalTab === 'charter') void openProjectCharterLazy();
-    else void openLabSheetLazy();
-  }
+  refreshComponentInfo();
+  refreshPrintSheet();
   if (!$('#svgModal')?.classList.contains('hidden')) {
     openSvgLibrary();
   }
@@ -104,11 +96,9 @@ async function init(): Promise<void> {
     const boardId = detectInitialBoardId();
     startProject(boardId, detectInitialCarrier(getBoardById(boardId)!));
     await loadBoardArt(boardId);
-    state.catalog = CATALOG;
     showBoardOfProject();
     renderCategoryTabs();
     bindUIEvents({
-      recomputeAndRender,
       openPrintStopSheet: () => void openLabSheetLazy(),
       openProjectCharterLazy,
       openSvgLibrary,
@@ -116,8 +106,6 @@ async function init(): Promise<void> {
       openSettingsModal,
       closeSettingsModal,
       exportMasterSvg,
-      quickRotateComponent,
-      renderDockedComponentsAndWires,
       applyViewBox,
       setHoveredNet,
       setHwHover,
@@ -126,13 +114,12 @@ async function init(): Promise<void> {
     bindCodeBlocksEvents();
     bindApiBrowserEvents();
     bindViewportAndDragEvents();
-    bindSidebarResizer();
-    bindInspectorResizer();
+    bindPanelResizers();
     syncProjectNameUI();
 
     loadLayoutPrefs();
     openDefaultPane();
-    state.autoSaveEnabled = detectInitialAutoSaveEnabled();
+    initAutoSave();
     const shareLink = await openShareLink();
     const loadedFromAuto = shareLink !== 'loaded' && await openDraft();
     if (shareLink !== 'loaded' && !loadedFromAuto) {

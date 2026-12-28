@@ -3,24 +3,25 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CATALOG } from '../catalog';
 import { getActiveOnboardDefs, setActiveBoard } from '../boards';
 import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { computeDipStates } from '../core/hardware';
 import { allocateBreadboardRails } from '../core/breadboard';
-import { buildBreadboardBaseLayer, renderBreadboardActiveRails } from '../ui/workbench/breadboard-svg';
+import { mountBoardSvg } from '../ui/workbench/board-layer';
+import { renderBreadboardActiveRails } from '../ui/workbench/breadboard-svg';
+import { getBoardPicture } from '../ui/workbench/shared';
 import { buildSketchString } from '../core/codegen';
 import { addCodeBlock, addComponent } from '../store/project';
 import { bindCodeBlocksEvents, renderCodeBlocksUI } from '../ui/code-blocks-panel';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 function resetAll() {
   initI18n();
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
   state.codeProfile = 'board-driver-cpp';
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.nextInst = 1;
@@ -33,11 +34,7 @@ function resetAll() {
   }
   state.onboard.onboard_wireless = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    const dummy = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    state.svgCache.set(comp.svgFile, dummy);
-  }
+  giveEveryModuleArt();
 
   projectStore.reset();
 }
@@ -83,16 +80,11 @@ describe('Breadboard Rail Allocator', () => {
   });
 
   it('renders Inkscape-safe breadboard base and active rail layers (zero <filter>) via UI SVG module', () => {
-    const boardRoot = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    const baseLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    const railsLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    railsLayer.setAttribute('id', 'kcomp-breadboard-rails');
-    boardRoot.appendChild(baseLayer);
-    boardRoot.appendChild(railsLayer);
-    state.boardSvgEl = boardRoot;
-
-    buildBreadboardBaseLayer(baseLayer);
-    expect(baseLayer.querySelectorAll('[data-bb-col]').length).toBeGreaterThan(0);
+    document.body.innerHTML = '<svg id="masterSvg"><g id="boardMount"></g></svg>';
+    mountBoardSvg(readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8'));
+    const boardRoot = getBoardPicture()!;
+    const railsLayer = boardRoot.querySelector('#kcomp-breadboard-rails')!;
+    expect(boardRoot.querySelector('#kcomp-breadboard-base')!.querySelectorAll('[data-bb-col]').length).toBeGreaterThan(0);
 
     const rails = allocateBreadboardRails([
       { bpId: 'PWR_5V', p: { id: 'VCC', color: '#ef4444' }, start: { x: 100, y: 100 }, end: { x: 400, y: 400 } },
@@ -101,7 +93,7 @@ describe('Breadboard Rail Allocator', () => {
     renderBreadboardActiveRails(rails);
     expect(railsLayer.querySelectorAll('.bb-rail-group').length).toBe(1);
     expect(boardRoot.querySelectorAll('filter').length).toBe(0);
-    state.boardSvgEl = null;
+    document.body.innerHTML = '';
   });
 });
 

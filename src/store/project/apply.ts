@@ -7,7 +7,6 @@ import { normalizeCodeProfile } from '../../core/code-profiles';
 import { getCompDef } from '../../core/hardware';
 import { isPatternId } from '../../core/patterns';
 import { createEmptyProposal, normalizeProposal } from '../../core/proposal';
-import { state } from '../../core/state';
 import type { BoardProfile, EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
 import { nodeGraphStore } from '../nodes';
 import { DEFAULT_NODE_ID, uiSessionStore } from '../ui-session';
@@ -45,7 +44,6 @@ export function clearHardware(p: ProjectState): void {
   p.circuit = null;
   p.shield = null;
   setOnboard(p);
-  state.focusedId = null;
 }
 
 /** Empties all that belongs to a design. New design and presets share it, so that neither forgets a part (#132). */
@@ -57,7 +55,6 @@ export function clearDesign(p: ProjectState): void {
   p.projectName = '';
   p.proposal = createEmptyProposal();
   p.powerRailMode = 'smart';
-  state.editingBlockId = null;
 }
 
 const toInstance = (p: ProjectState, m: PlacedModuleRecord): EditableInstance => ({
@@ -83,7 +80,6 @@ function setCodeBlocks(p: ProjectState, records: ProjectNode['codeBlocks']): voi
     type: b.type,
     config: { ...b.config }
   }));
-  if (!p.codeBlocks.some((b) => b.blockId === state.editingBlockId)) state.editingBlockId = null;
 }
 
 function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignContent): void {
@@ -102,7 +98,6 @@ function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignCont
   setCodeBlocks(p, node.codeBlocks);
   p.circuit = node.circuit?.boardId === board.id ? node.circuit : null;
   p.shield = node.shield?.boardId === board.id ? node.shield : null;
-  state.focusedId = null;
 }
 
 /** Puts the given parts back; the others stay as they are. */

@@ -14,6 +14,7 @@ import { bindMobileViewPolicy, openDefaultPane } from '../ui/layout/mobile-view'
 import { isMobileShell, isSinglePanel } from '../ui/layout/viewport';
 import { cascade, declarations, element, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { canvasSelection } from '../store/canvas-selection';
 
 const view = (): string => uiSessionStore.get().mobileView;
 let cleanup: Array<() => void> = [];
@@ -89,7 +90,7 @@ describe('#92 which pane is open', () => {
     resizeTo(390, 844);
     locate();
     expect(view()).toBe('board');
-    expect(state.focusedId).toBe(state.active[0].instanceId);
+    expect(canvasSelection.moduleId()).toBe(state.active[0].instanceId);
   });
 
   it('refreshes the canvas when a pane takes or returns width', () => {

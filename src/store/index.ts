@@ -8,10 +8,11 @@ import { nodeGraphStore } from './nodes';
 import { resetChanges } from './project/change';
 import { resetHistory } from './project/history';
 import { resetReplacing } from './project/replace';
-import { DEFAULT_NODE_ID, uiSessionStore, type UiSessionSnapshot } from './ui-session';
+import { canvasSelection } from './canvas-selection';
+import { DEFAULT_NODE_ID, isLightTheme, uiSessionStore, type UiSessionSnapshot } from './ui-session';
 import { DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore, type FeatureKey, type FeatureSettings, type NamedSkillPreset, type SkillLevelPreset, type UiScalePreset, type UserSettingsState } from './settings';
 
-export { appBus, deriveWorkspace, nodeGraphStore, uiSessionStore, settingsStore, DEFAULT_NODE_ID, DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS };
+export { appBus, canvasSelection, deriveWorkspace, isLightTheme, nodeGraphStore, uiSessionStore, settingsStore, DEFAULT_NODE_ID, DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS };
 export type { AppCommandMap, AppEventMap, DerivedWorkspace, ToastOptions } from './bus';
 export type { UiSessionSnapshot, FeatureKey, FeatureSettings, NamedSkillPreset, SkillLevelPreset, UiScalePreset, UserSettingsState };
 

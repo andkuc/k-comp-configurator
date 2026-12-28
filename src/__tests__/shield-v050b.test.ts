@@ -26,6 +26,7 @@ import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
+import { giveEveryModuleArt } from './helpers/component-art';
 import { state } from './helpers/project-state';
 
 function resetBoard(boardId: string) {
@@ -34,7 +35,6 @@ function resetBoard(boardId: string) {
   const board = setActiveBoard(boardId);
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
@@ -43,10 +43,7 @@ function resetBoard(boardId: string) {
   }
   state.circuit = null;
   state.shield = null;
-  const dummySvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const c of CATALOG.components) {
-    state.svgCache.set(c.svgFile, dummySvg);
-  }
+  giveEveryModuleArt();
   return board;
 }
 

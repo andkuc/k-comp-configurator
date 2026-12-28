@@ -5,13 +5,14 @@ import { getActiveBoard } from '../../boards';
 import { getDiscretePartDef } from '../../core/circuit';
 import { isShieldConnector, isSourcePart } from '../../core/power';
 import { boardToMaster, type Point2D, type RoutingEdge } from '../../core/routing';
-import { isLightTheme, state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { isLightTheme } from '../../store/ui-session';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { capturePointerSafe, clientToSvg, createSvgEl, releasePointerSafe } from '../workbench/shared';
+import { getViewBox } from '../workbench/view-box';
 import { listModulePins, type ModuleLinkTarget } from '../workbench/wires/module-links';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import { getWorldCircuitPartPins } from './part-svg';
@@ -217,10 +218,11 @@ export function renderCircuitDragOverlay(
     ? t('drag.dropTo', { label: snapped.label })
     : t('circuit.dragPrompt');
   const pw = pillText.length * 6.0 + 16;
-  const vbLeft = state.vb.x + 8;
-  const vbRight = state.vb.x + state.vb.w - pw - 8;
+  const view = getViewBox();
+  const vbLeft = view.x + 8;
+  const vbRight = view.x + view.w - pw - 8;
   const px = Math.max(vbLeft, Math.min(vbRight, end.x - pw / 2));
-  const preferAbove = end.y - 42 >= state.vb.y + 6;
+  const preferAbove = end.y - 42 >= view.y + 6;
   const py = preferAbove ? (end.y - 42) : (end.y + 22);
 
   layer.appendChild(createSvgEl('rect', {

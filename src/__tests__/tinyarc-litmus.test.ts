@@ -13,7 +13,6 @@ import {
   getActiveOnboardDefs
 } from '../boards';
 import {
-  CATALOG,
   getDriverPackById,
   loadDriverPackL10n,
   validateDriverPackCore,
@@ -42,7 +41,6 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     const b = setActiveBoard('tinyarcbuddy');
     state.boardId = b.id;
     state.codeProfile = b.defaultCodeProfile;
-    state.catalog = CATALOG;
     state.active = [];
     state.codeBlocks = [];
     state.onboard = {

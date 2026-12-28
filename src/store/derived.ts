@@ -29,7 +29,6 @@ export function dropDerived(): void {
 
 export function deriveWorkspace(): DerivedWorkspace {
   const board = getActiveBoard();
-  const catalog = state.catalog || CATALOG;
   const dipStates = computeDipStates();
   const uartAssignments = computeUartAssignments();
   const warnings = computeCriticalWarnings();
@@ -38,7 +37,7 @@ export function deriveWorkspace(): DerivedWorkspace {
   const supplies = computeSupplies();
   const netlist = deriveElectricalNetlist({
     board,
-    catalog,
+    catalog: CATALOG,
     active: state.active,
     onboard: state.onboard,
     carrierEnabled: isBoardCarrierActive(board, state.carrierEnabled),

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pictures of boards and modules: loaded before a design needs them, so that the project itself never waits (`design:loadArt`)
 import { getActiveBoard, getBoardById } from '../boards';
-import { loadComponentSvg, state } from '../core/state';
 import { fetchSvgAssetText } from '../core/svg-asset';
 import type { AppCommandMap } from '../store/bus';
+import { getComponentArt, loadComponentArt } from './component-art';
 import { mountBoardSvg } from './workbench';
 
 /** Board id to the text of its picture. */
@@ -27,12 +27,12 @@ export function mountBoardArt(): void {
 
 /** Answers `design:loadArt`. A module without a picture is still a module: the canvas shows its card without one. */
 export function loadDesignArt({ boardId, svgFiles }: AppCommandMap['design:loadArt']['req']): boolean | Promise<boolean> {
-  const missing = svgFiles.filter((file) => !state.svgCache.has(file));
+  const missing = svgFiles.filter((file) => !getComponentArt(file));
   if (boardSvgs.has(boardId) && missing.length === 0) return true;
   const warn = (what: string) => (err: unknown): false => {
     console.warn(`No picture for ${what}:`, err);
     return false;
   };
   const board = loadBoardArt(boardId).then(() => true, warn(boardId));
-  return Promise.all([board, ...missing.map((file) => loadComponentSvg(file).catch(warn(file)))]).then(() => board);
+  return Promise.all([board, ...missing.map((file) => loadComponentArt(file).catch(warn(file)))]).then(() => board);
 }

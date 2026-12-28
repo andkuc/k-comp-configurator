@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import { GRID_SNAP } from '../core/constants';
 import { initI18n, t } from '../i18n';
@@ -28,30 +27,28 @@ import {
   requestPlacement
 } from '../ui/workbench/placement/session';
 import { captureSnapshot, state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
+import { canvasSelection } from '../store/canvas-selection';
 
 function resetWorkbench(): void {
   initI18n();
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
   state.codeProfile = 'board-driver-cpp';
-  state.catalog = CATALOG;
   state.active = [];
-  state.placedEntries = [];
-  state.breadboardRails = [];
+  resetCanvasDrawing();
   state.codeBlocks = [];
   state.circuit = null;
   state.shield = null;
   state.powerRailMode = 'smart';
-  state.focusedId = null;
+  canvasSelection.set(null);
   state.nextInst = 1;
   state.snapToGrid = true;
   state.onboardVariants = {};
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
   projectStore.reset();
 }
 
@@ -83,8 +80,7 @@ function bindShortcutsOnce(): void {
   if (shortcutsBound) return;
   shortcutsBound = true;
   bindGlobalShortcuts({
-    closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {},
-    recomputeAndRender: () => {}, quickRotateComponent: () => {}
+    closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {}
   });
 }
 

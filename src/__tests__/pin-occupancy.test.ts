@@ -12,12 +12,14 @@ import { addComponent, reassignComponentPin } from '../store/project';
 import type { ActiveComponentInstance, BoardProfile } from '../types';
 import { openProjectCharter } from '../ui/charter';
 import { renderActiveComponentsInspector } from '../ui/inspector';
-import { buildAllBoardPinsHtml } from '../ui/inspector/wiring-panel';
+import { buildAllBoardPinsHtml, showPins, showWiringTab } from '../ui/inspector/wiring-panel';
 import { openComponentInfo } from '../ui/modals/component-info';
 import { updateBoardSvgState } from '../ui/workbench/board-layer';
 import { bindBoardPinInfo } from '../ui/workbench/pin-info';
+import { getBoardPicture } from '../ui/workbench/shared';
 import { createCanvasEnv, DESKTOP, type CanvasEnv } from './helpers/canvas-env';
 import { state } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -35,13 +37,15 @@ beforeEach(() => {
   settingsStore.applyPreset('professional');
   env.reset(() => renderActiveComponentsInspector(deriveWorkspace().dipStates));
   env.setViewport(DESKTOP);
-  Object.assign(state, { onboard: {}, pinFilter: 'all', wiringSubTab: 'pins', focusedId: null });
-  state.collapsedPinGroups?.clear();
+  state.onboard = {};
+  canvasSelection.set(null);
+  showPins('all');
+  showWiringTab('pins');
 });
 afterEach(() => {
+  showPins('all');
+  showWiringTab('modules');
   env.release();
-  state.wiringSubTab = 'modules';
-  state.pinFilter = 'all';
 });
 
 function useBoard(board: BoardProfile): void {
@@ -106,11 +110,9 @@ describe.each([['kcomp-v2', KCOMP, 'D5', 'A3', 'D1 (LED)'], ['esp32-s3-devkit', 
 
   it('is found under "Used" and not under "Free"', () => {
     wire('led', 'A', digital);
-    state.pinFilter = 'free';
-    show();
+    showPins('free');
     expect(row(digital)).toBeUndefined();
-    state.pinFilter = 'used';
-    show();
+    showPins('used');
     expect(who(digital)).toBe(ledName);
   });
 
@@ -145,7 +147,7 @@ describe.each([['kcomp-v2', KCOMP, 'D5', 'A3', 'D1 (LED)'], ['esp32-s3-devkit', 
     row(digital)!.click();
     off();
     expect(asked).toEqual([{ circuitPartId: led.id }]);
-    expect(state.focusedId).toBeNull();
+    expect(canvasSelection.moduleId()).toBeNull();
   });
 
   it('module info and project charter do not call the pin free', async () => {
@@ -194,7 +196,7 @@ describe('#197 special pins', () => {
     useBoard(KCOMP);
     const drawn = (): { rings: number; marks: number } => {
       updateBoardSvgState(deriveWorkspace().dipStates);
-      const layer = state.boardSvgEl!.querySelector('#kcomp-pin-highlights')!;
+      const layer = getBoardPicture()!.querySelector('#kcomp-pin-highlights')!;
       return { rings: layer.querySelectorAll('circle[stroke="#22c55e"]').length, marks: layer.querySelectorAll('path').length };
     };
     const before = drawn();
@@ -223,7 +225,7 @@ describe('#197 special pins', () => {
     expect(who('A3')).toBe('BT1 (A3) · R1, R2, C1');
     expect(getPinOccupancy()('A3').partId).toBe(added.part.id);
     row('A3')!.click();
-    expect(state.focusedId).toBeNull();
+    expect(canvasSelection.moduleId()).toBeNull();
   });
 
   it('the list is the same without a circuit', () => {

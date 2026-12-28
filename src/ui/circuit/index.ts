@@ -4,7 +4,6 @@
 import {
   assignPartPinNet,
   connectPartPins,
-  createEmptyCircuit,
   disconnectCircuitInternalEdge,
   disconnectCircuitPin,
   removeCircuitPart,
@@ -12,22 +11,23 @@ import {
   setCircuitWireWaypoints,
   updateDiscretePartParams
 } from '../../core/circuit';
-import { isLightTheme, state } from '../../core/state';
+import type { Point2D } from '../../core/routing';
+import { state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus, type DerivedWorkspace } from '../../store/bus';
+import { canvasSelection } from '../../store/canvas-selection';
 import { setCircuit } from '../../store/project';
-import { uiSessionStore } from '../../store/ui-session';
-import type { BoardProfile, CircuitDocument, DiscretePartCategory } from '../../types';
+import { isLightTheme } from '../../store/ui-session';
+import type { BoardProfile, CircuitDocument, CircuitWireRef, DiscretePartCategory } from '../../types';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from '../circuit-slots';
 import { $ } from '../dom-utils';
-import { isLayerOpen } from '../layout/dialog';
 import { isMobileShell } from '../layout/viewport';
-import { registerSelectionOwner, setPendingLink } from '../workbench/canvas-selection';
+import { clearCanvasSelection, registerSelectionKeys, selectOnCanvas, setPendingLink } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
-import { cancelPlacement, getPlacementSnapshot, isPlacementActive, markPlacementSource } from '../workbench/placement/session';
+import { cancelPlacement, getPlacementSnapshot, markPlacementSource } from '../workbench/placement/session';
 import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { clientToSvg } from '../workbench/shared';
-import { renderCircuitWorkbenchLayer } from './canvas-layer';
+import { renderCircuitWorkbenchLayer, type CircuitCanvasCallbacks } from './canvas-layer';
 import { openHolderCard } from './holder-editor';
 import { bindCircuitInspectorEvents, renderCircuitInspectorHtml, revealCircuitInspector } from './inspector-panel';
 import { createModuleWires } from './module-wires';
@@ -35,12 +35,12 @@ import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palet
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
 import { renderHardwareSchematicOverlay, type SchematicMeterState } from './schematic-panel';
-import { createSupplyActions } from './supply-actions';
-import { clearCircuitDragOverlay } from './wire-drag';
-import type { SelectedCircuitWire } from './wire-renderer';
+import { createSupplyActions, type CommitCircuit } from './supply-actions';
 
 export interface HardwareCircuitController {
   sync(derived: DerivedWorkspace, scope: CircuitUiScope): void;
+  /** Draws only what is on the canvas. */
+  drawCanvas(): void;
   setDisabled(): void;
   onLocaleChange(): void;
 }
@@ -50,11 +50,11 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   let scope: CircuitUiScope = 'full';
   let activeCategory: DiscretePartCategory | 'all' = 'all';
   let stageMode: 'workbench' | 'schematic' = 'workbench';
-  let selectedPartId: string | null = null;
-  let selectedWire: SelectedCircuitWire | null = null;
+  /** The part in the inspector: the one that was selected last, it stays there when something else is selected. */
+  let shownPartId: string | null = null;
   let pendingWire: PendingWire | null = null;
+  /** `null` while the circuit is out of sight. */
   let lastDerived: DerivedWorkspace | null = null;
-  let globalEventsBound = false;
   let drawWires: () => void = () => {};
 
   const meterState: SchematicMeterState = {
@@ -63,394 +63,284 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     pressedSwitches: new Set()
   };
 
-  /** The circuit to build on. The project gets one with the first part. */
-  const circuitOf = (board: BoardProfile): CircuitDocument =>
-    (state.circuit?.boardId === board.id ? state.circuit : createEmptyCircuit(board.id));
+  const getBoard = (): BoardProfile | null => lastDerived?.board ?? null;
+  /** The circuit on the canvas. The project gets one with the first part. */
+  const getCircuit = (): CircuitDocument | null => (state.circuit && state.circuit.boardId === getBoard()?.id ? state.circuit : null);
+  const findPart = (partId: string): CircuitDocument['parts'][number] | undefined => getCircuit()?.parts.find((p) => p.id === partId);
 
-  // Click-to-place (#71): the placement session reaches the circuit document only through this host.
-  const selectPart = (partId: string): void => { selectedPartId = partId; selectedWire = null; pendingWire = null; };
-  registerSelectionOwner('circuit', {
-    clear() {
-      const had = Boolean(selectedPartId || selectedWire);
-      selectedPartId = null;
-      selectedWire = null;
-      return had;
-    }
-  });
-  registerDiscretePlacementHost(createDiscretePlacementHost({
-    getDoc: () => (lastDerived && state.circuit?.boardId === lastDerived.board.id ? state.circuit : null),
-    getBoard: () => lastDerived?.board ?? null,
-    commit: (next, partId) => { selectPart(partId); setCircuit(next); },
-    select: (partId) => { selectPart(partId); if (lastDerived) renderAll(lastDerived); },
-    isLightTheme
-  }));
+  /** One undo step. Draws in any case: the selection or the waiting wire may be another one now. */
+  const commit: CommitCircuit = (next, alsoInStep) => { setCircuit(next, alsoInStep, { redraw: 'always' }); };
+  const edit = (change: (doc: CircuitDocument) => CircuitDocument): void => {
+    const doc = getCircuit();
+    if (doc) commit(change(doc));
+  };
+  const redraw = (): void => { if (lastDerived) renderAll(lastDerived); };
+  const selectPart = (partId: string): void => selectOnCanvas({ kind: 'part', partId });
 
-  function deleteWire(wire: SelectedCircuitWire): void {
-    if (!lastDerived || !state.circuit) return;
-    selectedWire = null;
-    if (wire.kind === 'module') {
-      appBus.emit('ui:toast', { msg: t('circuit.wireDeleted', { net: wire.netLabel }) });
-      moduleWires.release(wire.instanceId, wire.modulePinId);
-      return;
-    }
-    const next =
-      wire.kind === 'board'
-        ? disconnectCircuitPin(state.circuit, wire.partId, wire.pinId)
-        : disconnectCircuitInternalEdge(
-            state.circuit,
-            wire.netId,
-            wire.partAId,
-            wire.pinAId,
-            wire.partBId,
-            wire.pinBId
-          );
-    appBus.emit('ui:toast', { msg: t('circuit.wireDeleted', { net: wire.netLabel }) });
-    setCircuit(next);
+  const moduleWires = createModuleWires({ getActive: () => state.active, getCircuit, getBoard, commit, redraw: () => drawWires() });
+
+  function rotatePart(partId: string, deltaDeg = 90): void {
+    canvasSelection.set({ kind: 'part', partId });
+    edit((doc) => rotateCircuitPart(doc, partId, deltaDeg));
   }
 
-  function connectPinToBoard(partId: string, pinId: string, bpId: string): void {
-    if (!lastDerived) return;
-    const doc = circuitOf(lastDerived.board);
-    const next = assignPartPinNet(doc, lastDerived.board, partId, pinId, {
-      kind: 'board-pin',
-      boardPinId: bpId
-    });
-    const part = doc.parts.find((p) => p.id === partId);
-    appBus.emit('ui:toast', {
-      msg: t('circuit.pinConnected', { a: `${part?.refDes || ''}:${pinId}`, b: bpId, net: bpId })
-    });
+  function movePart(partId: string, x: number, y: number): void {
+    canvasSelection.set({ kind: 'part', partId });
+    edit((doc) => ({
+      ...doc,
+      parts: doc.parts.map((p) => {
+        if (p.id !== partId) return p;
+        const { wireWaypoints: _resetWires, ...rest } = p;
+        return { ...rest, workbenchPos: { x, y } };
+      })
+    }));
+  }
+
+  const removePart = (partId: string): void => edit((doc) => removeCircuitPart(doc, partId, false));
+
+  function deleteWire(wire: CircuitWireRef): void {
+    if (!getCircuit()) return;
+    appBus.emit('ui:toast', { msg: t('circuit.wireDeleted', { net: wire.netLabel }) });
+    if (wire.kind === 'module') moduleWires.release(wire.instanceId, wire.modulePinId);
+    else if (wire.kind === 'board') edit((doc) => disconnectCircuitPin(doc, wire.partId, wire.pinId));
+    else edit((doc) => disconnectCircuitInternalEdge(doc, wire.netId, wire.partAId, wire.pinAId, wire.partBId, wire.pinBId));
+  }
+
+  function setWireRoute(partId: string, wireKey: string, waypoints: Point2D[] | null): void {
+    if (waypoints === null) appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
+    edit((doc) => setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
+  }
+
+  function connectPinToBoard(partId: string, pinId: string, boardPinId: string): void {
+    const doc = getCircuit();
+    const board = getBoard();
+    if (!doc || !board) return;
     pendingWire = null;
-    clearCircuitDragOverlay();
-    setCircuit(next);
+    appBus.emit('ui:toast', {
+      msg: t('circuit.pinConnected', { a: `${findPart(partId)?.refDes || ''}:${pinId}`, b: boardPinId, net: boardPinId })
+    });
+    commit(assignPartPinNet(doc, board, partId, pinId, { kind: 'board-pin', boardPinId }));
   }
 
   function connectTwoPartPins(partAId: string, pinAId: string, partBId: string, pinBId: string): void {
-    if (!lastDerived) return;
-    const doc = circuitOf(lastDerived.board);
+    const doc = getCircuit();
+    if (!doc) return;
     const res = connectPartPins(doc, partAId, pinAId, partBId, pinBId);
-    const pA = doc.parts.find((p) => p.id === partAId);
-    const pB = doc.parts.find((p) => p.id === partBId);
-    const netLbl = res.doc.nets.find((n) => n.id === res.netId)?.label || res.netId;
     pendingWire = null;
-    selectedPartId = partBId;
-    clearCircuitDragOverlay();
+    canvasSelection.set({ kind: 'part', partId: partBId });
     appBus.emit('ui:toast', {
       msg: t('circuit.pinConnected', {
-        a: `${pA?.refDes || ''}:${pinAId}`,
-        b: `${pB?.refDes || ''}:${pinBId}`,
-        net: netLbl
+        a: `${findPart(partAId)?.refDes || ''}:${pinAId}`,
+        b: `${findPart(partBId)?.refDes || ''}:${pinBId}`,
+        net: res.doc.nets.find((n) => n.id === res.netId)?.label || res.netId
       })
     });
-    setCircuit(res.doc);
+    commit(res.doc);
   }
-
-  const moduleWires = createModuleWires({
-    getActive: () => state.active,
-    getCircuit: () => (scope !== 'off' && state.circuit?.boardId === lastDerived?.board.id ? state.circuit : null),
-    getBoard: () => lastDerived?.board ?? null,
-    commit: setCircuit,
-    redraw: () => drawWires()
-  });
 
   function connectModulePin(partId: string, pinId: string, instanceId: string, modulePinId: string): void {
     pendingWire = null;
-    selectedPartId = partId;
-    clearCircuitDragOverlay();
-    moduleWires.connect(partId, pinId, instanceId, modulePinId);
+    canvasSelection.set({ kind: 'part', partId });
+    if (!moduleWires.connect(partId, pinId, instanceId, modulePinId)) redraw();
+  }
+
+  /** The first pin waits for the second one, or gives up when it is the same. */
+  function handlePinClick(partId: string, pinId: string, touch = false): void {
+    if (pendingWire && (pendingWire.partId !== partId || pendingWire.pinId !== pinId)) {
+      connectTwoPartPins(pendingWire.partId, pendingWire.pinId, partId, pinId);
+      return;
+    }
+    pendingWire = pendingWire ? null : { partId, pinId, touch };
+    selectPart(partId);
   }
 
   function measureHolder(partId: string): void {
-    const part = state.circuit?.parts.find((p) => p.id === partId);
-    if (part) openHolderCard(part, (patch) => { if (state.circuit) setCircuit(updateDiscretePartParams(state.circuit, partId, patch)); });
+    const part = findPart(partId);
+    if (part) openHolderCard(part, (patch) => edit((doc) => updateDiscretePartParams(doc, partId, patch)));
   }
 
-  /** Banner, drop rings, and the tap on a board pin that ends the wire (#95). */
+  /** Banner, drop rings, and the click or tap on a board pin that ends the wire (#95). */
   function syncPendingWire(): void {
     const from = pendingWire;
-    renderPendingWireBanner(state.circuit, from);
+    renderPendingWireBanner(getCircuit(), from);
     setPendingLink(from && {
       toBoardPin: (boardPinId) => connectPinToBoard(from.partId, from.pinId, boardPinId),
       cancel() {
         pendingWire = null;
-        if (lastDerived) renderAll(lastDerived);
+        redraw();
       }
     });
   }
 
-  function bindGlobalHooksOnce(): void {
-    if (globalEventsBound) return;
-    globalEventsBound = true;
-
+  function bindPage(): void {
     // A click on a supply warning opens the card of the source it is about.
     appBus.on('target:flash', ({ circuitPartId }) => {
-      if (!circuitPartId || !lastDerived || !state.circuit?.parts.some((p) => p.id === circuitPartId)) return;
+      if (!circuitPartId || !findPart(circuitPartId)) return;
+      pendingWire = null;
       selectPart(circuitPartId);
-      renderAll(lastDerived);
       if (!isMobileShell()) revealCircuitInspector();
     });
 
-    const srcSwitch = $('#catalogSourceSwitch') as HTMLElement | null;
-    srcSwitch?.querySelectorAll<HTMLElement>('[data-cat-src]').forEach((btn) => {
+    document.querySelectorAll<HTMLElement>('#catalogSourceSwitch [data-cat-src]').forEach((btn) => {
       btn.addEventListener('click', () => {
         catalogSource = btn.dataset.catSrc === 'circuit' ? 'circuit' : 'modules';
-        if (lastDerived) renderAll(lastDerived);
+        redraw();
       });
     });
 
-    const stageSwitch = $('#hwStageModeSwitch') as HTMLElement | null;
-    stageSwitch?.querySelectorAll<HTMLElement>('[data-hw-stage]').forEach((btn) => {
+    document.querySelectorAll<HTMLElement>('#hwStageModeSwitch [data-hw-stage]').forEach((btn) => {
       btn.addEventListener('click', () => {
         stageMode = btn.dataset.hwStage === 'schematic' ? 'schematic' : 'workbench';
         if (stageMode === 'schematic') {
           pendingWire = null;
-          selectedWire = null;
+          // The schematic shows a selected part, too; modules and wires of the canvas are behind it
+          if (!canvasSelection.partId()) clearCanvasSelection();
         }
-        if (lastDerived) renderAll(lastDerived);
+        redraw();
       });
     });
 
-    const masterSvg = $('#masterSvg') as SVGSVGElement | null;
-    masterSvg?.addEventListener('pointermove', (ev) => {
-      if (!pendingWire || !state.circuit || stageMode !== 'workbench' || ev.pointerType === 'touch') return;
-      renderPendingWire(state.circuit, pendingWire, clientToSvg(ev.clientX, ev.clientY));
-    });
-
-    masterSvg?.addEventListener('click', (ev) => {
-      if (!lastDerived) return;
-      const target = ev.target as Element | null;
-      const pinHit = target?.closest('.kcomp-pin-hit');
-      if (pendingWire && pinHit) {
-        const bpId = pinHit.getAttribute('data-pin');
-        if (bpId) {
-          ev.stopPropagation();
-          connectPinToBoard(pendingWire.partId, pendingWire.pinId, bpId);
-          return;
-        }
-      }
-      if (pendingWire && !target?.closest('[data-circuit-pin]')) {
-        pendingWire = null;
-        clearCircuitDragOverlay();
-        renderAll(lastDerived);
-        return;
-      }
-      if (selectedWire && !target?.closest('[data-circuit-wire]') && !target?.closest('[data-circuit-card]')) {
-        selectedWire = null;
-        renderAll(lastDerived);
-      }
-    });
-
-    window.addEventListener('keydown', (ev) => {
-      const tag = (ev.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (!lastDerived || !state.circuit || stageMode !== 'workbench') return;
-      if (uiSessionStore.get().activeWorkspace !== 'hardware') return; // the selection is out of sight there (#130)
-      if (isPlacementActive()) return; // Esc / R / Enter belong to the placement session (#71)
-      if (ev.key !== 'Escape' && isLayerOpen()) return; // the circuit lies behind a dialog (#133)
-
-      if (ev.key === 'Escape') {
-        if (pendingWire || selectedWire) {
-          pendingWire = null;
-          selectedWire = null;
-          renderAll(lastDerived);
-        }
-      } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedWire) {
-        ev.preventDefault();
-        deleteWire(selectedWire);
-      } else if (ev.key.toLowerCase() === 'r' && !ev.ctrlKey && !ev.metaKey && selectedPartId && !state.focusedId) {
-        ev.preventDefault();
-        setCircuit(rotateCircuitPart(state.circuit, selectedPartId, 90));
-      }
+    document.querySelector<SVGSVGElement>('#masterSvg')?.addEventListener('pointermove', (ev) => {
+      const doc = getCircuit();
+      if (!pendingWire || !doc || stageMode !== 'workbench' || ev.pointerType === 'touch') return;
+      renderPendingWire(doc, pendingWire, clientToSvg(ev.clientX, ev.clientY));
     });
   }
 
-  function handlePinClick(partId: string, pinId: string, touch = false): void {
-    if (!lastDerived) return;
-    selectedWire = null;
-    if (!pendingWire) {
-      pendingWire = { partId, pinId, touch };
-      selectedPartId = partId;
-      renderAll(lastDerived);
-      return;
-    }
-    if (pendingWire.partId === partId && pendingWire.pinId === pinId) {
+  registerSelectionKeys('circuit', (selection) => {
+    if (selection.kind === 'module' || stageMode !== 'workbench') return null;
+    return selection.kind === 'wire'
+      ? { remove: () => deleteWire(selection.wire) }
+      : { remove: () => removePart(selection.partId), rotate: (deltaDeg) => rotatePart(selection.partId, deltaDeg) };
+  });
+
+  // Click-to-place (#71): the placement session reaches the circuit document only through this host.
+  registerDiscretePlacementHost(createDiscretePlacementHost({
+    getDoc: getCircuit,
+    getBoard,
+    commit(next, partId) {
       pendingWire = null;
-      renderAll(lastDerived);
-      return;
+      canvasSelection.set({ kind: 'part', partId });
+      commit(next);
+    },
+    select(partId) {
+      pendingWire = null;
+      selectPart(partId);
+    },
+    isLightTheme
+  }));
+
+  const canvasCallbacks: CircuitCanvasCallbacks = {
+    getPendingPinKey: () => (pendingWire ? `${pendingWire.partId}::${pendingWire.pinId}` : null),
+    onRotatePart: rotatePart,
+    onMovePart: movePart,
+    onRemovePart: removePart,
+    onShowProperties: revealCircuitInspector,
+    onClickPartPin: handlePinClick,
+    onConnectBoardPin: connectPinToBoard,
+    onConnectPartPin: connectTwoPartPins,
+    onConnectModulePin: connectModulePin,
+    onDeleteWire: deleteWire,
+    onCommitWaypoints: setWireRoute,
+    onCommitModuleWaypoints: moduleWires.setWaypoints
+  };
+
+  const drawCanvas = (): void => { drawWires = renderCircuitWorkbenchLayer(getCircuit(), canvasCallbacks); };
+
+  function renderPartsList(doc: CircuitDocument | null): void {
+    const panel = $('#circuitCatalogPanel') as HTMLElement | null;
+    showCatalogSwitch(catalogSource, scope);
+    ($('#modulesCatalogBody') as HTMLElement | null)?.classList.toggle('hidden', catalogSource === 'circuit');
+    panel?.classList.toggle('hidden', catalogSource !== 'circuit');
+    if (!panel || catalogSource !== 'circuit') return;
+    panel.innerHTML = renderCircuitPalettePanelHtml(doc, activeCategory, scope);
+    bindCircuitPaletteEvents(panel, {
+      onSelectCategory: (cat) => {
+        activeCategory = cat;
+        redraw();
+      },
+      onAddPart: (partDefId: string, ev: MouseEvent) => {
+        appBus.emit('placement:request', {
+          kind: 'discrete', id: partDefId, quick: ev.shiftKey, input: placementInputFor(ev), mobile: isMobileShell()
+        });
+      }
+    });
+    markPlacementSource();
+  }
+
+  function renderStage(board: BoardProfile, doc: CircuitDocument | null): void {
+    const stageSwitch = $('#hwStageModeSwitch') as HTMLElement | null;
+    const schematic = $('#hwSchematicOverlay') as HTMLElement | null;
+    // The short power list starts without a schematic; it comes with the first part.
+    const hasStageSwitch = scope === 'full' || Boolean(doc?.parts.length);
+    if (!hasStageSwitch) stageMode = 'workbench';
+    stageSwitch?.classList.toggle('hidden', !hasStageSwitch);
+    stageSwitch?.querySelectorAll<HTMLElement>('[data-hw-stage]').forEach((b) => {
+      const active = b.dataset.hwStage === stageMode;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    schematic?.classList.toggle('hidden', stageMode !== 'schematic');
+    if (schematic && stageMode === 'schematic') {
+      renderHardwareSchematicOverlay(schematic, board, doc, canvasSelection.partId(), meterState, redraw);
     }
-    const fromPinId = pendingWire.pinId;
-    const fromPartId = pendingWire.partId;
-    connectTwoPartPins(fromPartId, fromPinId, partId, pinId);
+  }
+
+  function renderInspector({ board, supplies, usbCurrent }: DerivedWorkspace, doc: CircuitDocument | null): void {
+    const slot = $('#circuitInspectorSlot') as HTMLElement | null;
+    if (!slot) return;
+    const html = renderCircuitInspectorHtml(board, doc, shownPartId, canvasCallbacks.getPendingPinKey(), supplies, state.codeBlocks);
+    slot.classList.toggle('hidden', !html);
+    slot.innerHTML = html;
+    if (!html) return;
+    bindCircuitInspectorEvents(slot, {
+      onSelectPart: selectPart,
+      onUpdatePartParams: (partId, patch) => edit((d) => updateDiscretePartParams(d, partId, patch)),
+      onAssignPinNet: (partId, pinId, target) => edit((d) => assignPartPinNet(d, board, partId, pinId, target)),
+      onStartWireFromPin: (partId, pinId, ev) => {
+        handlePinClick(partId, pinId, placementInputFor(ev) === 'touch');
+        appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
+      },
+      onRemovePart: removePart,
+      ...createSupplyActions(doc, board, usbCurrent.total, commit),
+      onOpenHolderCard: measureHolder,
+      onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
+    });
   }
 
   function renderAll(derived: DerivedWorkspace): void {
     lastDerived = derived;
-    bindGlobalHooksOnce();
+    const doc = getCircuit();
+    shownPartId = canvasSelection.partId() ?? shownPartId;
+    if (pendingWire && !findPart(pendingWire.partId)) pendingWire = null;
 
-    const board = derived.board;
-    const doc = state.circuit && state.circuit.boardId === board.id ? state.circuit : null;
-    if (selectedPartId && !doc?.parts.some((p) => p.id === selectedPartId)) {
-      selectedPartId = doc?.parts[0]?.id || null;
-    }
-
-    const modBody = $('#modulesCatalogBody') as HTMLElement | null;
-    const circuitPanel = $('#circuitCatalogPanel') as HTMLElement | null;
-    showCatalogSwitch(catalogSource, scope);
-    if (modBody) modBody.classList.toggle('hidden', catalogSource === 'circuit');
-    if (circuitPanel) {
-      circuitPanel.classList.toggle('hidden', catalogSource !== 'circuit');
-      if (catalogSource === 'circuit') {
-        circuitPanel.innerHTML = renderCircuitPalettePanelHtml(doc, activeCategory, scope);
-        bindCircuitPaletteEvents(circuitPanel, {
-          onSelectCategory: (cat) => {
-            activeCategory = cat;
-            if (lastDerived) renderAll(lastDerived);
-          },
-          onAddPart: (partDefId: string, ev: MouseEvent) => {
-            appBus.emit('placement:request', {
-              kind: 'discrete', id: partDefId, quick: ev.shiftKey, input: placementInputFor(ev), mobile: isMobileShell()
-            });
-          }
-        });
-        markPlacementSource();
-      }
-    }
-
-    const stageSwitch = $('#hwStageModeSwitch') as HTMLElement | null;
-    const schemOverlay = $('#hwSchematicOverlay') as HTMLElement | null;
-    // The short power list starts without a schematic; it comes with the first part.
-    const hasStageSwitch = scope === 'full' || Boolean(doc?.parts.length);
-    if (!hasStageSwitch) stageMode = 'workbench';
-    if (stageSwitch) {
-      stageSwitch.classList.toggle('hidden', !hasStageSwitch);
-      stageSwitch.querySelectorAll<HTMLElement>('[data-hw-stage]').forEach((b) => {
-        const active = b.dataset.hwStage === stageMode;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-    }
-    if (schemOverlay) {
-      schemOverlay.classList.toggle('hidden', stageMode !== 'schematic');
-      if (stageMode === 'schematic') {
-        renderHardwareSchematicOverlay(schemOverlay, board, doc, selectedPartId, meterState, () => {
-          if (lastDerived) renderAll(lastDerived);
-        });
-      }
-    }
-
-    const removePart = (partId: string): void => {
-      if (!doc) return;
-      pendingWire = null;
-      selectedWire = null;
-      const next = removeCircuitPart(doc, partId, false);
-      selectedPartId = next.parts[0]?.id || null;
-      setCircuit(next);
-    };
-    const pendingKey = pendingWire ? `${pendingWire.partId}::${pendingWire.pinId}` : null;
-    drawWires = renderCircuitWorkbenchLayer(doc, {
-      getSelectedPartId: () => selectedPartId,
-      getSelectedWire: () => selectedWire,
-      getPendingPinKey: () => pendingKey,
-      onSelectPart: (partId) => {
-        selectedPartId = partId;
-        selectedWire = null;
-        if (lastDerived) renderAll(lastDerived);
-      },
-      onRotatePart: (partId) => {
-        if (!doc) return;
-        selectedPartId = partId;
-        selectedWire = null;
-        setCircuit(rotateCircuitPart(doc, partId, 90));
-      },
-      onClickPartPin: handlePinClick,
-      onConnectBoardPin: connectPinToBoard,
-      onConnectPartPin: connectTwoPartPins,
-      onConnectModulePin: connectModulePin,
-      onMovePart: (partId, x, y) => {
-        if (!doc) return;
-        const next: CircuitDocument = {
-          ...doc,
-          parts: doc.parts.map((p) => {
-            if (p.id !== partId) return p;
-            const { wireWaypoints: _resetWires, ...rest } = p;
-            return { ...rest, workbenchPos: { x, y } };
-          })
-        };
-        selectedPartId = partId;
-        setCircuit(next);
-      },
-      onSelectWire: (wire) => {
-        selectedWire = wire;
-        if (lastDerived) renderAll(lastDerived);
-      },
-      setSelection: (partId, wire) => {
-        selectedPartId = partId;
-        selectedWire = wire;
-      },
-      onRemovePart: removePart,
-      onShowProperties: revealCircuitInspector,
-      onDeleteWire: deleteWire,
-      onCommitWaypoints: (partId, wireKey, waypoints) => {
-        if (!doc) return;
-        if (waypoints === null) {
-          appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
-        }
-        setCircuit(setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
-      },
-      onCommitModuleWaypoints: moduleWires.setWaypoints
-    });
+    renderPartsList(doc);
+    renderStage(derived.board, doc);
+    drawCanvas();
     syncPendingWire();
-
-    const inspSlot = $('#circuitInspectorSlot') as HTMLElement | null;
-    if (inspSlot) {
-      const html = renderCircuitInspectorHtml(board, doc, selectedPartId, pendingKey, derived.supplies, state.codeBlocks);
-      inspSlot.classList.toggle('hidden', !html);
-      inspSlot.innerHTML = html;
-      if (html) {
-        bindCircuitInspectorEvents(inspSlot, {
-          onSelectPart: (partId) => {
-            selectedPartId = partId;
-            selectedWire = null;
-            if (lastDerived) renderAll(lastDerived);
-          },
-          onUpdatePartParams: (partId, patch) => {
-            if (!doc) return;
-            setCircuit(updateDiscretePartParams(doc, partId, patch));
-          },
-          onAssignPinNet: (partId, pinId, target) => {
-            if (!doc) return;
-            selectedWire = null;
-            setCircuit(assignPartPinNet(doc, board, partId, pinId, target));
-          },
-          onStartWireFromPin: (partId, pinId, ev) => {
-            handlePinClick(partId, pinId, placementInputFor(ev) === 'touch');
-            appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
-          },
-          onRemovePart: removePart,
-          ...createSupplyActions(doc, board, derived.usbCurrent.total, setCircuit),
-          onOpenHolderCard: measureHolder,
-          onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
-        });
-      }
-    }
+    renderInspector(derived, doc);
   }
 
+  bindPage();
   return {
     sync(derived: DerivedWorkspace, nextScope: CircuitUiScope): void {
       scope = nextScope;
       renderAll(derived);
+    },
+    drawCanvas(): void {
+      if (lastDerived) drawCanvas();
     },
     setDisabled(): void {
       if (getPlacementSnapshot()?.kind === 'discrete') cancelPlacement();
       catalogSource = 'modules';
       stageMode = 'workbench';
       pendingWire = null;
-      selectedWire = null;
       setPendingLink(null);
+      if (canvasSelection.get() && !canvasSelection.moduleId()) canvasSelection.set(null);
+      lastDerived = null;
       drawWires = () => {};
       hideCircuitSlots();
     },
-    onLocaleChange(): void {
-      if (lastDerived) renderAll(lastDerived);
-    }
+    onLocaleChange: redraw
   };
 }

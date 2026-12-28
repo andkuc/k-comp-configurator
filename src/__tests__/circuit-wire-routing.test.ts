@@ -3,7 +3,6 @@
 // Regression Suite: Discrete Part Wires on Rotated Parts (pin anchors, exit directions, body-aware routing, #74)
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActiveBoard, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import {
   boardToMaster,
@@ -183,7 +182,6 @@ describe('body-aware circuit wire routing (#74)', () => {
 describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
   beforeEach(() => {
     setActiveBoard('esp32-s3-devkit');
-    state.catalog = CATALOG;
     state.wireMode = 'manhattan' as typeof state.wireMode;
     document.body.innerHTML = `<svg id="masterSvg" viewBox="0 0 1320 690"><g id="circuitWiresLayer"></g><g id="circuitLayer"></g></svg>`;
   });
@@ -203,11 +201,7 @@ describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
     doc = assignPartPinNet(doc, board, added.part.id, '2', { kind: 'board-pin', boardPinId: 'GPIO47' });
     const noop = (): void => undefined;
     const cb: CircuitCanvasCallbacks = {
-      getSelectedPartId: () => null,
-      getSelectedWire: () => null,
       getPendingPinKey: () => null,
-      onSelectPart: noop,
-      setSelection: noop,
       onShowProperties: noop,
       onRemovePart: noop,
       onRotatePart: noop,
@@ -215,7 +209,6 @@ describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
       onConnectBoardPin: noop,
       onConnectPartPin: noop,
       onMovePart: noop,
-      onSelectWire: noop,
       onDeleteWire: noop,
       onConnectModulePin: noop,
       onCommitModuleWaypoints: noop,

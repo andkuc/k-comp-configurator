@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Plotter Subbar DOM Template, Toolbar Sync, Rate Badge, & Clickable Channel Legend
 import { escapeHtml } from '../../../../core/html';
-import { isLightTheme } from '../../../../core/state';
+import { isLightTheme } from '../../../../store/ui-session';
 import { settingsStore } from '../../../../store/settings';
 import { estimateSampleRate, type SerialPlotSample } from '../../../../services';
 import {

@@ -3,7 +3,6 @@
 // Deterministic Tests for #113: Loading a Project Keeps the Shield Outline Mode & Rectangle-Outline Settings
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { PROJECT_SCHEMA_ID, validateProjectDocument } from '../core/document';
 import {
   computeFullBoardOutlineRectUm,
@@ -184,7 +183,6 @@ describe('#113 Project-level undo/redo keeps the Shield outline settings', () =>
     state.boardId = board.id;
     state.codeProfile = board.defaultCodeProfile;
     state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-    state.catalog = CATALOG;
     state.active = [];
     state.codeBlocks = [];
     state.shield = null;

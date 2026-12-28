@@ -21,6 +21,7 @@ import { projectStore, settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 function setupEnv(boardId = 'kcomp-v2'): void {
   initI18n();
@@ -33,16 +34,12 @@ function setupEnv(boardId = 'kcomp-v2'): void {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 
   document.body.innerHTML = `
     <nav id="workspaceSwitchSlot"></nav>

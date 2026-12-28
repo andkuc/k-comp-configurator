@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The one way to change the project (#54): undo step, derived data, drawing and draft follow from what really changed, so no
 // caller has to think of them.
+import { isInProject } from '../../core/canvas-selection';
 import { project } from '../../core/project-state';
 import type { ProjectPart, ProjectState } from '../../types';
 import { appBus } from '../bus';
+import { canvasSelection } from '../canvas-selection';
 import { dropDerived } from '../derived';
+import { uiSessionStore } from '../ui-session';
 import { recordStep } from './history';
 import { PROJECT_PARTS, readContent, type ProjectContent } from './snapshot';
 
@@ -44,6 +47,14 @@ function redraw(when: 'now' | 'soon'): void {
   else appBus.emit('workspace:recompute');
 }
 
+/** What was selected or open may be gone now, or it came back under another ID (undo, a file). */
+function forgetWhatIsGone(): void {
+  const selection = canvasSelection.get();
+  if (selection && !isInProject(project, selection)) canvasSelection.set(null);
+  const { editingBlockId } = uiSessionStore.get();
+  if (!project.codeBlocks.some((b) => b.blockId === editingBlockId)) uiSessionStore.patch({ editingBlockId: null });
+}
+
 /** All that follows from an edit. */
 function settle(before: ProjectContent, boardId: string, opts: Omit<ChangeOptions<never>, 'beforeDraw'>, beforeDraw?: () => void): boolean {
   const after = readContent();
@@ -53,6 +64,7 @@ function settle(before: ProjectContent, boardId: string, opts: Omit<ChangeOption
     dropDerived();
     if (opts.step !== false) recordStep(before, after, PROJECT_PARTS.filter((part) => parts.includes(part) || opts.keeps?.includes(part)), opts.mergeKey);
   }
+  forgetWhatIsGone();
   if (project.boardId !== boardId) appBus.emit('board:changed', { boardId: project.boardId });
   beforeDraw?.();
   if (opts.redraw === 'always' || parts.includes('design') || parts.includes('view')) redraw(opts.redraw === 'soon' ? 'soon' : 'now');

@@ -289,8 +289,7 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
       if (!context) return;
       const d = deps.getDerived() || context.getDerived();
       const targetBoard = d.board;
-      const invoked = appBus.invoke('codegen:getSketch');
-      const source = typeof invoked === 'string' && invoked.length > 0 ? invoked : (state.latestSketch || '');
+      const source = appBus.invoke('codegen:getSketch') ?? '';
       if (!source.trim()) return;
       try {
         const artifact = createMicroPythonScriptArtifact(source, {

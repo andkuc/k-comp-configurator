@@ -4,7 +4,6 @@
 // ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb S-Expression Export & #cfg= 6 KB URL Guard
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { encodeShareDocumentWithShieldGuard } from '../core/document';
 import {
   ShieldCommandStack,
@@ -186,7 +185,6 @@ describe('ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb Export & #cfg= 6 KB U
     projectStore.reset();
     const board = setActiveBoard('kcomp-v2');
     state.boardId = board.id;
-    state.catalog = CATALOG;
     state.active = [];
     state.codeBlocks = [];
 
@@ -221,7 +219,6 @@ describe('Lazy Shield Workspace v0.5.0-e UI (Auto-Schematic, Multimeter, Silkscr
     settingsStore.applyPreset('professional', false);
     const board = setActiveBoard('kcomp-v2');
     state.boardId = board.id;
-    state.catalog = CATALOG;
     state.active = [];
     state.circuit = null;
     state.shield = null;

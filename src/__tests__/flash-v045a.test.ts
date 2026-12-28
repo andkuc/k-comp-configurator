@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { initI18n } from '../i18n';
 import {
   CRC_EOP,
@@ -41,6 +40,7 @@ import {
 import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 /** Builds a valid Intel HEX record line with exact 2's complement checksum. */
 function makeHexRecord(addr: number, recType: number, data: number[]): string {
@@ -273,17 +273,13 @@ function setupDeviceDom(boardId = 'kcomp-v2') {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 
   document.body.innerHTML = `
     <nav id="workspaceSwitchSlot"></nav>

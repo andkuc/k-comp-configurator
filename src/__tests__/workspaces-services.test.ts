@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG, KCOMP_AVR_V2_PACK, getModuleGuide, listPortableApis, loadDriverPackL10n, loadModuleGuides } from '../catalog';
+import { KCOMP_AVR_V2_PACK, getModuleGuide, listPortableApis, loadDriverPackL10n, loadModuleGuides } from '../catalog';
 import { getLocale, initI18n, loadLocale, setLocaleAsync, t } from '../i18n';
 import {
   createEmptyProgramIR,
@@ -20,6 +20,7 @@ import {
   setActiveWorkspace
 } from '../workspaces';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 function setupWorkspaceDom(boardId = 'esp32-s3-devkit') {
   initI18n();
@@ -28,16 +29,12 @@ function setupWorkspaceDom(boardId = 'esp32-s3-devkit') {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 
   document.body.innerHTML = `
     <nav id="workspaceSwitchSlot"></nav>

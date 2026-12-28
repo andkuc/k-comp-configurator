@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Browser DOM Actions for Project Persistence (Save Dialog / Download, Share Link, Start-Up Toast & Presets)
 import { getBoardPresets } from '../boards';
-import { state } from '../core/state';
 import { t, tPreset } from '../i18n/index';
 import { hasCapability } from '../services';
 import { appBus, type ToastOptions } from '../store/bus';
@@ -152,7 +151,7 @@ export function announceStartupProject(shareLink: ShareLinkOutcome, restoredAuto
 
 export function populatePresets(): void {
   const sel = $('#presetSelect') as HTMLSelectElement | null;
-  if (!sel || !state.catalog) return;
+  if (!sel) return;
   const presets = getBoardPresets();
   sel.innerHTML = `<option value="">${t('topbar.loadPreset')}</option>`;
   for (const p of presets) {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Ephemeral UI Session Store (Workspace, Active Node, Theme, Focus, Hover & Panel Flags)
+// What the UI remembers beside the project, as far as several files share it. What only one file needs stays private there (#54).
+import type { CanvasSelection } from '../types';
 import { appBus } from './bus';
 
 export const DEFAULT_NODE_ID = 'node_0';
@@ -8,15 +9,15 @@ export const DEFAULT_NODE_ID = 'node_0';
 export interface UiSessionSnapshot {
   activeWorkspace: string;
   activeNodeId: string;
+  /** What draws with it is drawn again by a change, see `followProject()` in app-wiring.ts. */
   theme: 'dark' | 'light';
-  focusedId: string | null;
-  hoveredNet: string | null;
-  hoveredHwId: string | null;
+  /** Read and set it with `canvasSelection` in ./canvas-selection. */
+  selection: CanvasSelection | null;
+  /** The technique block whose editor is open. */
+  editingBlockId: string | null;
   sidebarCollapsed: boolean;
   inspectorCollapsed: boolean;
   pinLegendCollapsed: boolean;
-  wiringSubTab: 'modules' | 'pins';
-  pinFilter: 'all' | 'used' | 'free';
   /** Compact-layout Hardware panel (`board`, `parts`, `wiring`, `code`); the only owner since #88. */
   mobileView: string;
   /** A module was added while another compact panel was showing: the next switch to `board` fits the view. */
@@ -32,77 +33,51 @@ type UiSessionListener = (
   changedKeys: ReadonlyArray<keyof UiSessionSnapshot>
 ) => void;
 
-function createDefaultSession(): UiSessionSnapshot {
-  return {
-    activeWorkspace: 'hardware',
-    activeNodeId: DEFAULT_NODE_ID,
-    theme: 'dark',
-    focusedId: null,
-    hoveredNet: null,
-    hoveredHwId: null,
-    sidebarCollapsed: false,
-    inspectorCollapsed: false,
-    pinLegendCollapsed: false,
-    wiringSubTab: 'modules',
-    pinFilter: 'all',
-    mobileView: 'board',
-    needsMobileFit: false,
-    onboardStripOpen: false,
-    workspaceSections: {}
-  };
-}
+const DEFAULT_SESSION: Readonly<UiSessionSnapshot> = {
+  activeWorkspace: 'hardware',
+  activeNodeId: DEFAULT_NODE_ID,
+  theme: 'dark',
+  selection: null,
+  editingBlockId: null,
+  sidebarCollapsed: false,
+  inspectorCollapsed: false,
+  pinLegendCollapsed: false,
+  mobileView: 'board',
+  needsMobileFit: false,
+  onboardStripOpen: false,
+  workspaceSections: {}
+};
 
-let session: UiSessionSnapshot = createDefaultSession();
+/** Replaced by every change, so a snapshot somebody holds stays as it was. */
+let session = DEFAULT_SESSION;
 const listeners = new Set<UiSessionListener>();
 
 export const uiSessionStore = {
-  get(): Readonly<UiSessionSnapshot> {
-    return { ...session };
-  },
+  get: (): Readonly<UiSessionSnapshot> => session,
 
   patch(partial: Partial<UiSessionSnapshot>): Readonly<UiSessionSnapshot> {
-    const changed: Array<keyof UiSessionSnapshot> = [];
-    const prevWorkspace = session.activeWorkspace;
-    const prevNodeId = session.activeNodeId;
+    const before = session;
+    const changed = (Object.keys(partial) as Array<keyof UiSessionSnapshot>)
+      .filter((key) => partial[key] !== undefined && partial[key] !== before[key]);
+    if (changed.length === 0) return session;
 
-    for (const key of Object.keys(partial) as Array<keyof UiSessionSnapshot>) {
-      const nextVal = partial[key];
-      if (nextVal !== undefined && session[key] !== nextVal) {
-        (session as Record<keyof UiSessionSnapshot, unknown>)[key] = nextVal;
-        changed.push(key);
-      }
+    const now = { ...before, ...Object.fromEntries(changed.map((key) => [key, partial[key]])) };
+    session = now;
+    for (const fn of Array.from(listeners)) fn(now, changed);
+    if (changed.includes('activeWorkspace')) {
+      appBus.emit('workspace:changed', { workspaceId: now.activeWorkspace, previousId: before.activeWorkspace });
     }
-
-    if (changed.length > 0) {
-      const snap = this.get();
-      for (const fn of Array.from(listeners)) {
-        fn(snap, changed);
-      }
-      if (changed.includes('activeWorkspace')) {
-        appBus.emit('workspace:changed', {
-          workspaceId: session.activeWorkspace,
-          previousId: prevWorkspace
-        });
-      }
-      if (changed.includes('activeNodeId')) {
-        appBus.emit('node:changed', {
-          nodeId: session.activeNodeId,
-          previousNodeId: prevNodeId
-        });
-      }
+    if (changed.includes('activeNodeId')) {
+      appBus.emit('node:changed', { nodeId: now.activeNodeId, previousNodeId: before.activeNodeId });
     }
-    return this.get();
+    return session;
   },
 
   setActiveNodeId(nodeId: string): string {
-    const clean = (nodeId || '').trim() || DEFAULT_NODE_ID;
-    this.patch({ activeNodeId: clean });
-    return session.activeNodeId;
+    return this.patch({ activeNodeId: (nodeId || '').trim() || DEFAULT_NODE_ID }).activeNodeId;
   },
 
-  getActiveNodeId(): string {
-    return session.activeNodeId;
-  },
+  getActiveNodeId: (): string => session.activeNodeId,
 
   subscribe(listener: UiSessionListener): () => void {
     listeners.add(listener);
@@ -112,7 +87,9 @@ export const uiSessionStore = {
   },
 
   reset(): void {
-    session = createDefaultSession();
+    session = DEFAULT_SESSION;
     listeners.clear();
   }
 };
+
+export const isLightTheme = (): boolean => session.theme === 'light';

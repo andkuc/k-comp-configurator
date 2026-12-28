@@ -19,10 +19,12 @@ import {
   type RoutingEdge
 } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
-import { isLightTheme, state } from '../../core/state';
+import { state } from '../../core/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
-import type { CircuitDocument, CircuitPartInstance } from '../../types';
+import { canvasSelection } from '../../store/canvas-selection';
+import { isLightTheme } from '../../store/ui-session';
+import type { CircuitDocument, CircuitPartInstance, CircuitWireRef } from '../../types';
 import { $ } from '../dom-utils';
 import type { ActionSheetSpec } from '../input/action-sheet';
 import type { DragHandlers } from '../input/drags';
@@ -30,18 +32,16 @@ import { pointerKind } from '../input/gestures';
 import { setTouchTarget } from '../input/touch-model';
 import { usesTouchSizes } from '../layout/viewport';
 import { canvasDrags } from '../workbench/canvas-drag';
+import { selectOnCanvas } from '../workbench/canvas-selection';
+import { isClickIgnored } from '../workbench/click-guard';
 import { handleHitRadius, pathHitWidth, readHitScale, segmentHitWidth } from '../workbench/hit-size';
 import { bindCanvasInfo, type CanvasInfo } from '../workbench/info-tip';
 import { clientToSvg } from '../workbench/shared';
+import { getViewBox } from '../workbench/view-box';
 import { listModulePins } from '../workbench/wires/module-links';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import { wireDragHandlers } from '../workbench/wires/wire-drag';
-import { circuitWireDragHandlers } from './wire-drag';
-
-export type SelectedCircuitWire =
-  | { readonly kind: 'board'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partId: string; readonly pinId: string }
-  | { readonly kind: 'internal'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly partAId: string; readonly pinAId: string; readonly partBId: string; readonly pinBId: string }
-  | { readonly kind: 'module'; readonly wireId: string; readonly netId: string; readonly netLabel: string; readonly instanceId: string; readonly modulePinId: string };
+import { circuitWireDragHandlers, type CircuitWireDragCallbacks } from './wire-drag';
 
 export interface CircuitPinWorldRef {
   readonly part: CircuitPartInstance;
@@ -54,17 +54,10 @@ export interface CircuitPinWorldRef {
   readonly bounds: BoundingBox;
 }
 
-export interface CircuitWireRenderCallbacks {
-  readonly getSelectedWire: () => SelectedCircuitWire | null;
-  readonly getPartPos: (partId: string, idx: number) => Point2D;
-  readonly onSelectWire: (wire: SelectedCircuitWire | null) => void;
-  readonly selectWireByTouch: (wire: SelectedCircuitWire) => void;
-  readonly onDeleteWire: (wire: SelectedCircuitWire) => void;
+export interface CircuitWireRenderCallbacks extends CircuitWireDragCallbacks {
+  readonly onDeleteWire: (wire: CircuitWireRef) => void;
   readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
   readonly onCommitModuleWaypoints: (instanceId: string, modulePinId: string, waypoints: Point2D[] | null) => void;
-  readonly onConnectBoardPin: (partId: string, pinId: string, boardPinId: string) => void;
-  readonly onConnectPartPin: (partAId: string, pinAId: string, partBId: string, pinBId: string) => void;
-  readonly onConnectModulePin: (partId: string, pinId: string, instanceId: string, modulePinId: string) => void;
 }
 
 const NODE_COLORS = ['#0ea5e9', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
@@ -111,12 +104,12 @@ export function renderCircuitWiresLayer(
   const masterSvg = $('#masterSvg') as SVGSVGElement | null;
   const isCurved = state.wireMode === 'curved';
   const light = isLightTheme();
-  const selected = cb.getSelectedWire();
-  const hitScale = readHitScale(usesTouchSizes(), state.vb);
+  const selectedId = canvasSelection.wire()?.wireId;
+  const hitScale = readHitScale(usesTouchSizes(), getViewBox());
   const netLabels = new Map<string, string>(doc.nets.map((n) => [n.id, n.label]));
 
   const renderSingleWire = (spec: {
-    readonly wire: SelectedCircuitWire;
+    readonly wire: CircuitWireRef;
     readonly start: Point2D;
     readonly startDir: RoutingEdge;
     readonly end: Point2D;
@@ -132,7 +125,7 @@ export function renderCircuitWiresLayer(
     /** End to grab for a new wire. */
     readonly handle?: { readonly at: Point2D; readonly pull: (press: PointerEvent) => DragHandlers };
   }): void => {
-    const isSel = selected?.wireId === spec.wire.wireId;
+    const isSel = selectedId === spec.wire.wireId;
     const basePts =
       !isCurved && spec.savedWaypoints && spec.savedWaypoints.length > 0
         ? attachManualWaypoints(spec.start, spec.end, spec.savedWaypoints)
@@ -188,10 +181,14 @@ export function renderCircuitWiresLayer(
     };
     const hasManualRoute = Boolean(spec.savedWaypoints && spec.savedWaypoints.length > 0);
     const resetRoute = (): void => spec.onWaypoints(null);
+    const resetByDoubleClick = (ev: Event): void => {
+      ev.stopPropagation();
+      if (hasManualRoute) resetRoute();
+    };
     const touch = {
       key: `cwire:${spec.wire.wireId}`,
-      isSelected: () => cb.getSelectedWire()?.wireId === spec.wire.wireId,
-      select: () => cb.selectWireByTouch(spec.wire),
+      isSelected: () => canvasSelection.wire()?.wireId === spec.wire.wireId,
+      select: () => selectOnCanvas({ kind: 'wire', wire: spec.wire }),
       actions: (): ActionSheetSpec => ({
         title: `${spec.tipTitle} (${spec.wire.netLabel})`,
         actions: [
@@ -199,6 +196,12 @@ export function renderCircuitWiresLayer(
           { icon: '✕', label: t('action.deleteWire'), danger: true, run: deleteWire }
         ]
       })
+    };
+
+    /** A second click lets go of it. */
+    const toggleByClick = (ev: Event): void => {
+      ev.stopPropagation();
+      if (!isClickIgnored()) selectOnCanvas(isSel ? null : { kind: 'wire', wire: spec.wire });
     };
 
     const hit = document.createElementNS(SVG_NS, 'path');
@@ -210,14 +213,8 @@ export function renderCircuitWiresLayer(
     hit.setAttribute('data-hit-w', '12');
     hit.style.cursor = 'pointer';
     bindCanvasInfo(hit, wireInfo, touch);
-    hit.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      cb.onSelectWire(isSel ? null : spec.wire);
-    });
-    hit.addEventListener('dblclick', (ev) => {
-      ev.stopPropagation();
-      if (hasManualRoute) resetRoute();
-    });
+    hit.addEventListener('click', toggleByClick);
+    hit.addEventListener('dblclick', resetByDoubleClick);
     hit.addEventListener('contextmenu', deleteByMenu);
     grp.appendChild(hit);
 
@@ -247,7 +244,6 @@ export function renderCircuitWiresLayer(
               showRoute(roundedOrthoPath(latestPts, 7));
             },
             drop: () => spec.onWaypoints(extractInteriorWaypoints(latestPts)),
-            release: () => cb.onSelectWire(isSel ? null : spec.wire),
             cancel: () => showRoute(pathD)
           };
         };
@@ -258,10 +254,8 @@ export function renderCircuitWiresLayer(
           appBus.emit('tooltip:hide');
           canvasDrags.begin(ev, dragSegment);
         });
-        segHit.addEventListener('dblclick', (ev) => {
-          ev.stopPropagation();
-          if (hasManualRoute) resetRoute();
-        });
+        segHit.addEventListener('click', toggleByClick);
+        segHit.addEventListener('dblclick', resetByDoubleClick);
         segHit.addEventListener('contextmenu', deleteByMenu);
         grp.appendChild(segHit);
       }
@@ -306,7 +300,10 @@ export function renderCircuitWiresLayer(
         <text x="${mid.x}" y="${mid.y + 3.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">✕</text>`;
       delBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        deleteWire();
+        // It appears right under the pointer that selected the wire: the second half of a double click still means the wire
+        if (ev.detail < 2) return deleteWire();
+        toggleByClick(ev);
+        resetByDoubleClick(ev);
       });
       // It appears right under the finger that selected the wire: a second tap there opens the actions as well
       setTouchTarget(delBtn, { ...touch, info: () => wireInfo(true) });

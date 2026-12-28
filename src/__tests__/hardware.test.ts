@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActiveBoard, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
-import { CATALOG } from '../catalog';
 import { setActiveBoard } from '../boards';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
@@ -21,19 +20,20 @@ import {
 } from '../core/hardware';
 import { addComponent, removeComponent, setPowerRailMode, toggleDipSwitch, toggleOnboardComponent } from '../store/project';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
+import { canvasSelection } from '../store/canvas-selection';
 
 function resetWorkbenchState() {
   initI18n();
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
   state.codeProfile = 'board-driver-cpp';
-  state.catalog = CATALOG;
   state.active = [];
-  state.placedEntries = [];
-  state.breadboardRails = [];
+  resetCanvasDrawing();
   state.codeBlocks = [];
   state.powerRailMode = 'smart';
-  state.focusedId = null;
+  canvasSelection.set(null);
   state.nextInst = 1;
   state.onboardVariants = {};
   state.onboard = {};
@@ -43,11 +43,7 @@ function resetWorkbenchState() {
   state.onboard.onboard_wireless = false;
 
   // Stub SVG cache so addComponent() runs fully offline in jsdom
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    const dummy = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    state.svgCache.set(comp.svgFile, dummy);
-  }
+  giveEveryModuleArt();
 
   projectStore.reset();
 }

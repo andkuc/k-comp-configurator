@@ -15,8 +15,11 @@ import type { DragHandlers } from '../input/drags';
 import { setTouchTarget, type TouchInfo } from '../input/touch-model';
 import type { PlacedComponentBox } from './layout';
 import { canvasDrags } from './canvas-drag';
+import { toggleModule } from './canvas-selection';
+import { compRotateHandlers, startCompDrag } from './card-drag';
+import { isClickIgnored } from './click-guard';
 import { bindCanvasInfo, bindHoverTip } from './info-tip';
-import { moduleTouch, resetModule } from './module-actions';
+import { moduleTouch, resetModule, rotateModule } from './module-actions';
 import { wireDragHandlers } from './wire-layer';
 
 /** A rendered card (card-render.ts) with the anchors the chrome attaches to. */
@@ -29,18 +32,12 @@ export interface RenderedComponentCard {
   scale: number;
 }
 
-export interface CardChromeActions {
+/** What the card offers depends on. */
+export interface CardChromeOptions {
   /** Hit areas sized for a finger. */
   mobile: boolean;
   /** Batteries are offered: an open motor supply gets a pad. */
   offersSupply: boolean;
-  /** True right after a drag or pan ended, so the trailing click is ignored. */
-  isClickSuppressed(): boolean;
-  toggleFocus(instanceId: string): void;
-  quickRotate(instanceId: string, deltaDeg: number): void;
-  /** Starts moving the card (touch: only while it is selected). */
-  dragCard(press: PointerEvent, instanceId: string): DragHandlers | null;
-  rotateByHandle(press: PointerEvent, instanceId: string): DragHandlers | null;
 }
 
 const CARD_CONTROL_SELECTORS = ['.comp-rotate-handle', '.comp-quick-btn', '.opt-pin-pad'];
@@ -58,18 +55,17 @@ function cardTouchInfo(def: ComponentDef): TouchInfo {
   };
 }
 
-function bindCardListeners(cardG: SVGGElement, box: PlacedComponentBox, def: ComponentDef, actions: CardChromeActions): void {
+function bindCardListeners(cardG: SVGGElement, box: PlacedComponentBox, def: ComponentDef): void {
   setTouchTarget(cardG, {
     key: cardKey(box),
     solid: true,
     ...moduleTouch(box.inst, def),
     info: () => cardTouchInfo(def),
-    drag: (press) => actions.dragCard(press, box.inst.instanceId)
+    drag: (press) => startCompDrag(press, box.inst.instanceId)
   });
   cardG.addEventListener('click', (e: MouseEvent) => {
     e.stopPropagation();
-    if (actions.isClickSuppressed() || hitsControl(e)) return;
-    actions.toggleFocus(box.inst.instanceId);
+    if (!isClickIgnored() && !hitsControl(e)) toggleModule(box.inst.instanceId);
   });
   cardG.addEventListener('dblclick', (e: MouseEvent) => {
     e.stopPropagation();
@@ -81,7 +77,7 @@ function bindCardListeners(cardG: SVGGElement, box: PlacedComponentBox, def: Com
     e.preventDefault();
     e.stopPropagation();
     appBus.emit('tooltip:hide');
-    actions.quickRotate(box.inst.instanceId, 90);
+    rotateModule(box.inst.instanceId, 90);
   });
 }
 
@@ -148,10 +144,9 @@ export function attachCardHeaderChrome(
   card: RenderedComponentCard,
   box: PlacedComponentBox,
   def: ComponentDef,
-  light: boolean,
-  actions: CardChromeActions
+  light: boolean
 ): void {
-  bindCardListeners(card.cardG, box, def, actions);
+  bindCardListeners(card.cardG, box, def);
   const qy = box.y + 3.5;
   const borderCol = light ? '#cbd5e1' : '#384a63';
   const btnFill = light ? '#ffffff' : '#0f172a';
@@ -167,7 +162,7 @@ export function attachCardHeaderChrome(
       cls: 'comp-quick-rotate', x: box.x + box.w - 39, label: '↻',
       fontFamily: 'system-ui, sans-serif', fontStyle: '', fontSize: '11',
       stroke: borderCol, fill: btnFill, textFill: light ? '#0f172a' : '#e0f2fe',
-      onClick: (e) => actions.quickRotate(box.inst.instanceId, e?.shiftKey ? -90 : 90),
+      onClick: (e) => rotateModule(box.inst.instanceId, e?.shiftKey ? -90 : 90),
       tipHtml: t('card.rotTip')
     },
     {
@@ -188,7 +183,7 @@ function renderOptionalPinPad(
   def: ComponentDef,
   op: ComponentDef['pins'][number],
   light: boolean,
-  actions: CardChromeActions
+  options: CardChromeOptions
 ): void {
   const anc = def.pinAnchors?.[op.id];
   if (!anc) return;
@@ -207,7 +202,7 @@ function renderOptionalPinPad(
   const hitC = document.createElementNS(SVG_NS, 'circle');
   hitC.setAttribute('cx', px.toFixed(1));
   hitC.setAttribute('cy', py.toFixed(1));
-  hitC.setAttribute('r', actions.mobile ? '13' : '8.5');
+  hitC.setAttribute('r', options.mobile ? '13' : '8.5');
   hitC.setAttribute('fill', 'transparent');
   opG.appendChild(hitC);
 
@@ -272,7 +267,7 @@ function renderRotationHandle(
   box: PlacedComponentBox,
   def: ComponentDef,
   light: boolean,
-  actions: CardChromeActions
+  options: CardChromeOptions
 ): void {
   const cx = box.x + box.w / 2;
   const rotG = document.createElementNS(SVG_NS, 'g');
@@ -292,7 +287,7 @@ function renderRotationHandle(
   const rotHit = document.createElementNS(SVG_NS, 'circle');
   rotHit.setAttribute('cx', cx.toFixed(1));
   rotHit.setAttribute('cy', (box.y - 18).toFixed(1));
-  rotHit.setAttribute('r', actions.mobile ? '18' : '12');
+  rotHit.setAttribute('r', options.mobile ? '18' : '12');
   rotHit.setAttribute('fill', 'transparent');
   rotG.appendChild(rotHit);
 
@@ -326,7 +321,7 @@ function renderRotationHandle(
     key: cardKey(box),
     ...moduleTouch(box.inst, def),
     info: () => cardTouchInfo(def),
-    drag: (press) => actions.rotateByHandle(press, box.inst.instanceId)
+    drag: (press) => compRotateHandlers(press, box.inst.instanceId)
   });
   rotG.addEventListener('dblclick', (e: MouseEvent) => {
     e.stopPropagation();
@@ -341,11 +336,11 @@ export function attachCardPinChrome(
   box: PlacedComponentBox,
   def: ComponentDef,
   light: boolean,
-  actions: CardChromeActions
+  options: CardChromeOptions
 ): void {
   const offersPad = (tier: ComponentDef['pins'][number]['tier']): boolean =>
-    tier === 'optional' ? settingsStore.getFeature('optionalPins') : tier === 'supply' && actions.offersSupply;
+    tier === 'optional' ? settingsStore.getFeature('optionalPins') : tier === 'supply' && options.offersSupply;
   const openPins = def.pins.filter((p) => offersPad(p.tier) && !box.inst.pinMap[p.id] && !box.inst.supplyNets?.[p.id]);
-  for (const op of openPins) renderOptionalPinPad(card, box, def, op, light, actions);
-  renderRotationHandle(card, box, def, light, actions);
+  for (const op of openPins) renderOptionalPinPad(card, box, def, op, light, options);
+  renderRotationHandle(card, box, def, light, options);
 }

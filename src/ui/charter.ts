@@ -13,36 +13,10 @@ import {
 } from '../core/hardware';
 import { CHARTER_WORK_PACKAGES, computeProposalHours, normalizeProposal } from '../core/proposal';
 import { getActiveBoard, getActiveOnboardDefs, isBoardCarrierActive } from '../boards';
-import { computeLayoutBounds, updateBoardSvgState, renderDockedComponentsAndWires } from './workbench';
+import { getCanvasDrawing } from './workbench/canvas-drawing';
+import { takeCleanPicture } from './workbench/clean-picture';
 import { t, tOnboard, tBlockedPin, getLocale } from '../i18n/index';
-import { appBus } from '../store/bus';
 import { clearProposal, editProposal, setProjectName } from '../store/project';
-
-function captureCleanDiagramSvg(): string {
-  const svg = $('#masterSvg');
-  if (!svg) return '';
-  const prevFocused = state.focusedId;
-  const prevVb = { ...state.vb };
-  const dipStates = computeDipStates();
-
-  state.focusedId = null;
-  updateBoardSvgState(dipStates);
-  renderDockedComponentsAndWires();
-
-  const bounds = computeLayoutBounds();
-  svg.setAttribute('viewBox', `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
-  const clone = svg.cloneNode(true);
-  clone.removeAttribute('id');
-  clone.querySelectorAll('.kcomp-pin-hit, #kcomp-onboard-hit-layer, #dragOverlayLayer, #pinFlagsLayer, .hw-flash-group, .drag-hover-ring, .comp-rotate-handle, .comp-quick-rotate, .comp-quick-btn, .pin-needs-free, .wire-hit-path').forEach((n: Element) => n.remove());
-  const markup = new XMLSerializer().serializeToString(clone);
-
-  state.focusedId = prevFocused;
-  state.vb = prevVb;
-  appBus.emit('viewport:applyViewBox');
-  updateBoardSvgState(dipStates);
-  renderDockedComponentsAndWires();
-  return markup;
-}
 
 function buildLivePinManagementHtml(): string {
   const board = getActiveBoard();
@@ -115,7 +89,7 @@ function buildLivePinManagementHtml(): string {
     if (claim || onboard || parts.length) {
       const info = describePin(bpId);
       const hole = carrierActive
-        ? Object.entries(state.carrierWireMap || {}).find(([k]) => {
+        ? Object.entries(getCanvasDrawing().carrierHoles).find(([k]) => {
             const [instId, cpId] = k.split('::');
             const inst = state.active.find((a) => a.instanceId === instId);
             return inst && inst.pinMap[cpId] === bpId;
@@ -246,14 +220,14 @@ function buildPart2GradingHtml(prop: any, todayFallback: string): string {
 }
 
 export function openProjectCharter() {
-  state.printModalTab = 'charter';
   const prop = normalizeProposal(state.proposal);
   const board = getActiveBoard();
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
   const dipStates = computeDipStates();
   const warnings = computeCriticalWarnings();
   const uartAssigns = computeUartAssignments();
-  const svgMarkup = captureCleanDiagramSvg();
+  const picture = takeCleanPicture();
+  const svgMarkup = picture ? new XMLSerializer().serializeToString(picture) : '';
   const today = new Date().toLocaleDateString(getLocale() === 'de' ? 'de-AT' : (getLocale() === 'sq' ? 'sq-AL' : undefined));
 
   // Sync modal header & tabs

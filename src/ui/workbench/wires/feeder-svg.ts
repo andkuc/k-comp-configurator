@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Breadboard & Centered-Carrier Power-Rail Feeder Wire SVG Rendering (Inkscape-Safe, zero <filter>)
 import { escapeHtml } from '../../../core/html';
-import { state } from '../../../core/state';
 import type { BreadboardRail } from '../../../core/breadboard';
 import type { CarrierFeederSpec } from '../../../core/carrier-breadboard';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
+import { canvasSelection } from '../../../store/canvas-selection';
 import { bindCanvasInfo } from '../info-tip';
 import { usesTouchSizes } from '../../layout/viewport';
 import { pathHitWidth, readHitScale } from '../hit-size';
 import { createSvgEl } from '../shared';
+import { getViewBox } from '../view-box';
 import { WIRE_DASH_PATTERNS, isI2cSignalNet, type WireRenderTheme } from './types';
 
 /**
@@ -23,7 +24,7 @@ export function renderCarrierFeeders(
   theme: WireRenderTheme
 ): void {
   const endDotStroke = theme.light ? theme.dotOutline : '#ffffff';
-  const hitScale = readHitScale(usesTouchSizes(), state.vb);
+  const hitScale = readHitScale(usesTouchSizes(), getViewBox());
   for (const cf of feeders) {
     const cfg = createSvgEl('g', {
       class: 'wire-net-group',
@@ -94,13 +95,14 @@ export function renderBreadboardFeeders(
   theme: WireRenderTheme
 ): void {
   const board = getActiveBoard();
-  const hitScale = readHitScale(usesTouchSizes(), state.vb);
+  const hitScale = readHitScale(usesTouchSizes(), getViewBox());
 
+  const selectedId = canvasSelection.moduleId();
   for (const rail of rails) {
     if (!rail.feederPathD || !rail.feederStartPt) continue;
     const feederKey = `feeder::${rail.bpId}`;
-    const anyBranchFocused = !state.focusedId
-      || rail.branches.some((b) => b.box?.inst.instanceId === state.focusedId)
+    const anyBranchFocused = !selectedId
+      || rail.branches.some((b) => b.box?.inst.instanceId === selectedId)
       || Boolean(dragInstId);
     const fOp = anyBranchFocused ? 0.96 : 0.2;
 

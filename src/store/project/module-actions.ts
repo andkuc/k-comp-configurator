@@ -8,10 +8,10 @@ import {
   type ComponentInstancePlan, type PlacementOptions, type PlanBlockedReason, type PlanComponentOptions, type PlannedComponentInstance
 } from '../../core/hardware';
 import { project } from '../../core/project-state';
-import { state } from '../../core/state';
 import { t, tComp } from '../../i18n/index';
 import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec } from '../../types';
 import { appBus } from '../bus';
+import { canvasSelection } from '../canvas-selection';
 import { loadArt } from './art';
 import { changeProject } from './change';
 import { findModule } from './module-edit';
@@ -22,7 +22,7 @@ function notifyAddBlocked(compId: string, def: ComponentDef, reason: PlanBlocked
   if (reason === 'max-per-design') {
     const existing = project.active.find((a) => a.compId === compId);
     if (existing) {
-      state.focusedId = existing.instanceId;
+      canvasSelection.set({ kind: 'module', instanceId: existing.instanceId });
       appBus.emit('workspace:recompute');
     }
     const eff = getEffectiveMaxPerDesign(compId);
@@ -65,7 +65,7 @@ export function placePlannedComponent(planned: PlannedComponentInstance, placeme
   if (!def) return null;
   const { result: inst } = changeProject((p) => applyPlannedInstance(p, planned, placement), {
     beforeDraw: (added) => {
-      state.focusedId = added.instanceId;
+      canvasSelection.set({ kind: 'module', instanceId: added.instanceId });
       announceAdded(def, added, planned.unassignedPins);
     }
   });
@@ -90,7 +90,6 @@ export async function addComponent(compId: string, opts: PlanComponentOptions = 
 export function removeComponent(instanceId: string): void {
   const found = findModule(instanceId);
   if (!found) return;
-  if (state.focusedId === instanceId) state.focusedId = null;
   const { result: reconnected } = changeProject((p) => {
     p.active = p.active.filter((i) => i.instanceId !== instanceId);
     rebalanceOverflowPowerPins(p);

@@ -22,6 +22,7 @@ import {
 import { activateWorkspace, initWorkspaceShell } from '../workspaces';
 import { cascade, cssRules, declarations } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { canvasSelection } from '../store/canvas-selection';
 
 /** The guide and the charter import their chunk on the first call. */
 const LAZY_LOAD_MS = 10_000;
@@ -103,10 +104,8 @@ beforeAll(() => {
   // The document listeners cannot be removed again, so the page is drawn and bound once.
   document.body.innerHTML = pageHtml;
   bindUIEvents({
-    recomputeAndRender: drawPage, openPrintStopSheet: () => void openLabSheetLazy(), openProjectCharterLazy, openSvgLibrary,
-    openAboutModal, openSettingsModal, closeSettingsModal, exportMasterSvg: noop, quickRotateComponent: noop,
-    renderDockedComponentsAndWires: noop, applyViewBox: noop, setHoveredNet: noop,
-    setHwHover: noop, flashTarget: noop
+    openPrintStopSheet: () => void openLabSheetLazy(), openProjectCharterLazy, openSvgLibrary,
+    openAboutModal, openSettingsModal, closeSettingsModal, exportMasterSvg: noop, applyViewBox: noop, setHoveredNet: noop, setHwHover: noop, flashTarget: noop
   } satisfies AppEventDeps);
   bindCodeBlocksEvents();
   // As main.ts does
@@ -121,7 +120,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   hiddenNow = HIDDEN.desktop;
-  state.focusedId = null;
+  canvasSelection.set(null);
   drawPage();
   (active() as HTMLElement | null)?.blur();
 });
@@ -209,9 +208,9 @@ describe('#131 focus return', () => {
   it('Escape with a selected module draws the page first', async () => {
     const back = await opened(byName('component info'));
     const old = $(back);
-    state.focusedId = 'ds18b20_1';
+    canvasSelection.set({ kind: 'module', instanceId: 'ds18b20_1' });
     press('Escape');
-    expect(state.focusedId).toBeNull();
+    expect(canvasSelection.moduleId()).toBeNull();
     expect(old.isConnected).toBe(false);
     expect(active()).toBe($(back));
   });

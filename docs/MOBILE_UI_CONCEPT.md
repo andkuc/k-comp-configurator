@@ -778,7 +778,7 @@ Cross-dependencies:
   - All drags of the Hardware canvas run on one controller (`src/ui/input/drags.ts`). That also finishes the rest of `#86`: optional-pin pad, circuit pin wire, circuit part and circuit wire segment stop on a second finger and go back.
   - Changed for the mouse: every drag starts after 4 px (3, 3.5, 4.5 or 5 px before, 3 SVG units for circuit parts), and a `pointercancel` restores instead of keeping the last position.
   - ↻ in the hint bar keeps a free ghost beside the board when the turned part would overlap it.
-  - The two selection stores (modules, circuit) stay; `canvas-selection.ts` keeps them exclusive for touch. Merging them belongs to #54.
+  - The two selection stores (modules, circuit) stay; `canvas-selection.ts` keeps them exclusive for touch. *(Merged into one selection for every kind of input in #54 C2.)*
   - Reusable for #96: `drags.ts`, `touch-model.ts` and `action-sheet.ts` in `src/ui/input/` know nothing about the Hardware canvas.
   - **Simulated only:** touch events sent through the DevTools protocol to desktop Chrome at 390×844, 844×390, 600×960 and 1024×768, plus the jsdom suites. Desktop Chrome does not open the context menu of Android by itself; that path is covered with synthetic events only.
   - **Open:** a real Android phone (§11, rows 5 and 17). Native `title` tooltips outside the canvas came with #97.

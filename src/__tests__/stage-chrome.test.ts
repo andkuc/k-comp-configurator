@@ -15,6 +15,7 @@ import { closeSheet } from '../ui/layout/sheet';
 import { cascade, declarations, element, selectors, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('.sheet');
@@ -72,7 +73,7 @@ describe('#92 warnings counter and sheet', () => {
     expect(byId('warningsBar').querySelector('button.warn-locate-btn')).toBeNull();
     locate[0].click();
     expect(flash).toHaveBeenCalledOnce();
-    expect(state.focusedId).toBe('servo_1');
+    expect(canvasSelection.moduleId()).toBe('servo_1');
     expect(chip.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(chip);
     off();

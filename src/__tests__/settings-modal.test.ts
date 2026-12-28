@@ -3,11 +3,11 @@
 // #65/#66/#67/#68 Regression: Settings modal shell (section navigation, deep links, empty-Extensions rule), Experience Level, Display (theme & language),
 // Compile (collapsed add form), Project (Auto-Save, layout reset, clear local data), per-section resets and the level badge
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '../core/state';
 import { getLocale, initI18n, setLocale } from '../i18n';
 import { appBus, settingsStore } from '../store';
 import { FEATURE_KEYS, SETTINGS_STORAGE_KEY, SKILL_PRESETS } from '../store/settings';
-import { applyThemeToDom, resetLayoutPrefs } from '../ui/chrome-prefs';
+import { uiSessionStore } from '../store/ui-session';
+import { applyThemeToDom, resetLayoutPrefs, isAutoSaveEnabled, setAutoSaveEnabled } from '../ui/chrome-prefs';
 import { clearDraft, writeDraftSoon } from '../ui/draft';
 import { resetLevelSectionUiState } from '../ui/modals/settings/level-section';
 import { applyFeatureSettingsToDom } from '../ui/topbar-chrome';
@@ -410,12 +410,12 @@ describe('Settings › Compile, Project and per-section resets (#68)', () => {
   });
 
   it('toggles Auto-Save through the shared ui:setAutoSave bus event', () => {
-    const prev = state.autoSaveEnabled;
-    state.autoSaveEnabled = true;
+    const prev = isAutoSaveEnabled();
+    setAutoSaveEnabled(true);
     const requested: boolean[] = [];
     unsubs.push(appBus.on('ui:setAutoSave', ({ enabled }) => {
       requested.push(enabled);
-      state.autoSaveEnabled = enabled;
+      setAutoSaveEnabled(enabled);
     }));
     openSettingsModal('project');
     const sw = () => sec('project').querySelector<HTMLButtonElement>('#settingsAutoSaveSwitch')!;
@@ -424,15 +424,14 @@ describe('Settings › Compile, Project and per-section resets (#68)', () => {
     expect(requested).toEqual([false]);
     expect(sw().getAttribute('aria-checked')).toBe('false');
     expect(getActiveSettingsSection()).toBe('project');
-    state.autoSaveEnabled = prev;
+    setAutoSaveEnabled(prev);
   });
 
   it('resets the panel layout: stored widths, CSS sizes and collapsed panels', () => {
     localStorage.setItem('kcomp_layout_v2', JSON.stringify({ sidebarW: 400 }));
     document.documentElement.style.setProperty('--sidebar-w', '400px');
     document.documentElement.style.setProperty('--inspector-w', '500px');
-    state.sidebarCollapsed = true;
-    state.inspectorCollapsed = true;
+    uiSessionStore.patch({ sidebarCollapsed: true, inspectorCollapsed: true });
     const toasts: string[] = [];
     unsubs.push(appBus.on('ui:toast', ({ msg }) => toasts.push(msg)));
 
@@ -441,8 +440,7 @@ describe('Settings › Compile, Project and per-section resets (#68)', () => {
     expect(localStorage.getItem('kcomp_layout_v2')).toBeNull();
     expect(document.documentElement.style.getPropertyValue('--sidebar-w')).toBe('');
     expect(document.documentElement.style.getPropertyValue('--inspector-w')).toBe('');
-    expect(state.sidebarCollapsed).toBe(false);
-    expect(state.inspectorCollapsed).toBe(false);
+    expect(uiSessionStore.get()).toMatchObject({ sidebarCollapsed: false, inspectorCollapsed: false });
     expect(toasts).toEqual(['Panel layout reset']);
     resetLayoutPrefs();
   });
@@ -473,14 +471,14 @@ describe('Settings › Compile, Project and per-section resets (#68)', () => {
   });
 
   it('cancels a pending debounced Auto-Save write when the draft is cleared (no draft reappears)', () => {
+    const prev = isAutoSaveEnabled();
+    setAutoSaveEnabled(true);
     vi.useFakeTimers();
-    const prev = state.autoSaveEnabled;
-    state.autoSaveEnabled = true;
     writeDraftSoon();
     expect(vi.getTimerCount()).toBe(1);
     clearDraft();
     expect(vi.getTimerCount()).toBe(0);
-    state.autoSaveEnabled = prev;
+    setAutoSaveEnabled(prev);
   });
 
   it('replaces the global footer reset with a level reset and a text-size reset that leave the other section alone', () => {

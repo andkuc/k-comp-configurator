@@ -5,7 +5,6 @@ import { resolveAssetUrl } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
-import { openDialog } from '../layout/dialog';
 import {
   canAddComponent, formatVolts, getCompDef, countActiveByCompId, getDisplayLabel,
   getEffectiveMaxPerDesign, getPinOccupancy, withPartNames
@@ -28,6 +27,7 @@ import { t, tComp, getLocale } from '../../i18n/index';
 import { noLibraryComment } from '../api-compat-badge';
 import { getActiveBoard } from '../../boards';
 import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
+import { getInfoDialogId, openInfoDialog } from './info-dialog';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 import { openOnboardInfo } from './onboard-info';
 
@@ -284,12 +284,11 @@ export function openComponentInfo(compId: string): void {
   const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
 
   if (needsGuides || needsActivePackL10n) {
-    state.openInfoCompId = def.id;
     const loaders: Array<Promise<unknown>> = [];
     if (needsGuides) loaders.push(loadModuleGuides(lang));
     if (activePack && needsActivePackL10n) loaders.push(loadDriverPackL10n(activePack.packId, lang));
     void Promise.all(loaders).then(() => {
-      if (state.openInfoCompId === def.id) openComponentInfo(def.id);
+      if (getInfoDialogId() === def.id) openComponentInfo(def.id);
     });
   }
 
@@ -433,7 +432,6 @@ export function openComponentInfo(compId: string): void {
   bodyEl.scrollTop = 0;
   bindUnifiedInfoSectionEvents(bodyEl, def.id, libText, unified.examplePlainCode);
 
-  state.openInfoCompId = def.id;
   updateInfoModalDocLink(def);
 
   const addBtn = $('#btnInfoAddComp');
@@ -443,7 +441,13 @@ export function openComponentInfo(compId: string): void {
     ? t('info.btnAdded', { cnt, max })
     : (cnt ? t('info.btnAddAnother', { cnt, max }) : t('info.btnAdd'));
 
-  openDialog($('#compInfoModal'), $('#infoModalBody'));
+  openInfoDialog(def.id);
+}
+
+/** Draws the open info dialog again, e.g. in another language. */
+export function refreshComponentInfo(): void {
+  const id = getInfoDialogId();
+  if (id) openComponentInfo(id);
 }
 
 // Categorize wire color hex into standard classroom jumper color buckets

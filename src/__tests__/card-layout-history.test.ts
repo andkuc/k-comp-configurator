@@ -10,11 +10,12 @@ import { resetHistory } from '../store/project/history';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { bindDraft, clearDraft } from '../ui/draft';
 import { canvasDrags } from '../ui/workbench/canvas-drag';
-import { quickRotateComponent, renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import { resetViewFit } from '../ui/workbench/layout';
-import { moduleTouch } from '../ui/workbench/module-actions';
+import { moduleTouch, rotateModule } from '../ui/workbench/module-actions';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
 import { captureSnapshot, state } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
+import { setAutoSaveEnabled } from '../ui/chrome-prefs';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const AUTOSAVE_MS = 380;
@@ -69,8 +70,7 @@ const placeByHand = (): void => {
 
 beforeAll(() => {
   env = createCanvasEnv();
-  const deps: Partial<AppEventDeps> = { quickRotateComponent, renderDockedComponentsAndWires };
-  bindUIEvents(new Proxy(deps, { get: (own, key) => Reflect.get(own, key) ?? vi.fn() }) as AppEventDeps);
+  bindUIEvents(new Proxy({}, { get: () => vi.fn() }) as AppEventDeps);
 });
 afterAll(() => env.restoreWindow());
 
@@ -86,7 +86,7 @@ beforeEach(async () => {
   await addComponent('bmp280');
   resetViewFit();
   vi.useFakeTimers();
-  state.autoSaveEnabled = true;
+  setAutoSaveEnabled(true);
   appBus.emit('workspace:recompute');
   settleDraft();
   resetHistory();
@@ -94,7 +94,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   clearDraft();
-  state.autoSaveEnabled = false;
+  setAutoSaveEnabled(false);
   vi.useRealTimers();
   env.release();
   settingsStore.applyPreset('beginner');
@@ -181,7 +181,7 @@ describe('#126 resetting a card is an undo step', () => {
     expect(order.indexOf(card())).toBeLessThan(order.length - 1);
 
     env.pointer('pointerdown', knob(), 1, START, 'mouse');
-    expect(state.rotateComp).not.toBeNull();
+    expect(canvasDrags.active).toBe(true);
     expect(Array.from(layer.children)).toEqual(order);
     expect(capture).not.toHaveBeenCalled();
 
@@ -210,7 +210,7 @@ describe('#127 the draft follows the cards', () => {
     { name: '↻ on the card', run: () => { mouseEvent(card().querySelector('.comp-quick-rotate')!, 'click'); } },
     {
       name: 'the R key',
-      prepare: () => { state.focusedId = inst().instanceId; },
+      prepare: () => { canvasSelection.set({ kind: 'module', instanceId: inst().instanceId }); },
       run: () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true })); }
     },
     { name: '"Reset positions"', prepare: placeByHand, run: () => document.getElementById('btnResetPositions')!.click() },
@@ -257,7 +257,7 @@ describe('#127 the draft follows the cards', () => {
   for (const [name, target] of [['card', card], ['knob', knob]] as const) {
     for (const [how, type, cancel] of CANCELS) {
       it(`${name} drag cancelled by ${how} (${type}): no undo step, no draft`, () => {
-        state.focusedId = inst().instanceId; // a finger drags only what is selected
+        canvasSelection.set({ kind: 'module', instanceId: inst().instanceId }); // a finger drags only what is selected
         appBus.emit('workspace:recompute');
         settleDraft();
         const before = layout();
@@ -278,7 +278,7 @@ describe('#127 the draft follows the cards', () => {
   // A drag only moves the picture, so whatever is written in the meantime is the design before it (#54).
   it('a draft that comes due during a drag has the card where it was, the drop brings the next one', () => {
     for (const target of [card, knob]) {
-      quickRotateComponent(inst().instanceId, 90);
+      rotateModule(inst().instanceId, 90);
       const before = layout();
       move(target(), { x: 60, y: 90 });
       vi.advanceTimersByTime(AUTOSAVE_MS * 3);

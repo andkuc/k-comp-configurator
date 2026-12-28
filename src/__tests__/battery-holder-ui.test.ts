@@ -5,7 +5,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveBoard, getBoardById } from '../boards';
-import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
 import { parseHolderFootprintId } from '../core/shield';
 import { setLocale, setLocaleAsync, t } from '../i18n/index';
@@ -57,7 +56,7 @@ function open(params: Params, level: NamedSkillPreset = 'intermediate'): HolderP
 
 beforeEach(() => {
   setActiveBoard('kcomp-v2');
-  Object.assign(state, { catalog: CATALOG, active: [], circuit: null, shield: null, onboard: {} });
+  Object.assign(state, { active: [], circuit: null, shield: null, onboard: {} });
 });
 afterEach(() => {
   card()?.querySelector<HTMLElement>('[data-holder-close]')!.click();

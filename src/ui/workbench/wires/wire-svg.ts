@@ -7,15 +7,19 @@ import { getDisplayLabel, isOptionalPin } from '../../../core/hardware';
 import { extractOrthoSegments } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
-import { appBus } from '../../../store/bus';
+import { canvasSelection } from '../../../store/canvas-selection';
 import { deactivateOptionalPin } from '../../../store/project';
 import { usesTouchSizes } from '../../layout/viewport';
 import { createSvgEl } from '../shared';
 import { HANDLE_HIT_R, handleHitRadius, pathHitWidth, readHitScale, segmentHitWidth } from '../hit-size';
 import type { DragHandlers } from '../../input/drags';
 import { canvasDrags } from '../canvas-drag';
+import { wireKeyOf } from '../canvas-drawing';
+import { selectOnCanvas, toggleModule } from '../canvas-selection';
+import { isClickIgnored } from '../click-guard';
 import { bindCanvasInfo, type CanvasInfo } from '../info-tip';
 import { moduleTouch } from '../module-actions';
+import { getViewBox } from '../view-box';
 import { setHoveredNet } from './net-highlight';
 import { wireDragHandlers } from './wire-drag';
 import { resetWireWaypoints, startSegmentDrag } from './segment-drag';
@@ -34,10 +38,11 @@ export function renderComponentWiresAndHandles(
   const board = getActiveBoard();
   // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen for touch); desktop keeps
   // 9 / 11 units. A fixed wire end has no gesture, so it keeps its base size and covers no pins.
-  const hitScale = readHitScale(usesTouchSizes(), state.vb);
+  const hitScale = readHitScale(usesTouchSizes(), getViewBox());
   const handleR = handleHitRadius(hitScale);
   const fixedEndR = String(hitScale.mobile ? HANDLE_HIT_R.mobile : HANDLE_HIT_R.desktop);
   const segW = segmentHitWidth(hitScale);
+  const selectedId = canvasSelection.moduleId();
 
   for (const job of wireJobs) {
     const {
@@ -47,8 +52,8 @@ export function renderComponentWiresAndHandles(
     if (!routed) continue;
 
     const drawCol = wireColor || p.color;
-    const wireKey = `${box.inst.instanceId}::${p.id}`;
-    const wireOp = state.focusedId && !isFocused ? 0.14 : 0.94;
+    const wireKey = wireKeyOf(box.inst.instanceId, p.id);
+    const wireOp = selectedId && !isFocused ? 0.14 : 0.94;
 
     const wg = createSvgEl('g', {
       class: 'wire-net-group',
@@ -124,9 +129,7 @@ export function renderComponentWiresAndHandles(
       };
       const clickWire = (ev: Event): void => {
         ev.stopPropagation();
-        if (state.suppressClick) return;
-        state.focusedId = state.focusedId === box.inst.instanceId ? null : box.inst.instanceId;
-        appBus.emit('workspace:recompute');
+        if (!isClickIgnored()) toggleModule(box.inst.instanceId);
       };
       const dblClickWire = (ev: Event): void => {
         ev.stopPropagation();
@@ -212,7 +215,7 @@ export function renderComponentWiresAndHandles(
       cy: end.y.toFixed(1),
       r: isDraggable ? handleR : fixedEndR,
       fill: 'transparent',
-      ...(isDraggable ? { class: 'wire-handle-hit' } : {})
+      class: isDraggable ? 'wire-handle-hit' : 'hit-area'
     }));
 
     if (isDraggable) {
@@ -255,9 +258,8 @@ export function renderComponentWiresAndHandles(
       });
       hG.addEventListener('click', (ev: Event) => {
         ev.stopPropagation();
-        if (state.suppressClick || state.focusedId === box.inst.instanceId) return;
-        state.focusedId = box.inst.instanceId;
-        appBus.emit('workspace:recompute');
+        if (isClickIgnored() || canvasSelection.moduleId() === box.inst.instanceId) return;
+        selectOnCanvas({ kind: 'module', instanceId: box.inst.instanceId });
       });
       if (isRemovable) {
         hG.addEventListener('dblclick', (ev: Event) => {

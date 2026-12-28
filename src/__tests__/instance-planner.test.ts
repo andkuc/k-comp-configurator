@@ -3,7 +3,6 @@
 // #69 Click-to-Place step 1: planComponentInstance() is pure, addComponent() = plan + commit with unchanged results.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
@@ -11,19 +10,20 @@ import { initI18n } from '../i18n';
 import { planComponentInstance, type ComponentInstancePlan, type PlannedComponentInstance } from '../core/hardware';
 import { addComponent, getHistoryDepth, placePlannedComponent, setPowerRailMode } from '../store/project';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
+import { canvasSelection } from '../store/canvas-selection';
 
 function resetWorkbench(boardId: string): void {
   initI18n();
   setActiveBoard(boardId);
   state.boardId = boardId;
   state.codeProfile = 'board-driver-cpp';
-  state.catalog = CATALOG;
   state.active = [];
-  state.placedEntries = [];
-  state.breadboardRails = [];
+  resetCanvasDrawing();
   state.codeBlocks = [];
   state.powerRailMode = 'smart';
-  state.focusedId = null;
+  canvasSelection.set(null);
   state.nextInst = 1;
   state.onboardVariants = {};
   state.onboard = {};
@@ -31,10 +31,7 @@ function resetWorkbench(boardId: string): void {
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   state.onboard.onboard_wireless = false;
   // Stub SVG cache so addComponent() runs fully offline in jsdom
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
   projectStore.reset();
 }
 
@@ -42,7 +39,7 @@ function snapshotDesign(): string {
   return JSON.stringify({
     active: state.active,
     nextInst: state.nextInst,
-    focusedId: state.focusedId,
+    focusedId: canvasSelection.moduleId(),
     powerRailMode: state.powerRailMode,
     needsMobileFit: uiSessionStore.get().needsMobileFit
   });
@@ -69,7 +66,7 @@ async function planThenAdd(compId: string, opts: Parameters<typeof addComponent>
   await addComponent(compId, { ...opts });
   const added = state.active[state.active.length - 1];
   expect(added).toEqual(plan.draft);
-  expect(state.focusedId).toBe(plan.draft.instanceId);
+  expect(canvasSelection.moduleId()).toBe(plan.draft.instanceId);
   for (const r of plan.relocations) {
     expect(state.active.find((a) => a.instanceId === r.instanceId)?.pinMap[r.compPinId]).toBe(r.to);
   }
@@ -148,7 +145,7 @@ describe('#69 planComponentInstance() — pure planning', () => {
       expect(inst.pinMap).not.toBe(plan.draft.pinMap);
       expect(plan.draft.customPos).toBeNull();
       expect(state.nextInst).toBe(2);
-      expect(state.focusedId).toBe('inst_1');
+      expect(canvasSelection.moduleId()).toBe('inst_1');
     });
 
     it('returns a block reason instead of toasting', () => {

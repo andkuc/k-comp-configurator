@@ -51,6 +51,7 @@ import {
   type DriverPackL10n
 } from '../types';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 const SCHEMAS_DIR = resolve(process.cwd(), 'docs/schemas');
 
@@ -622,17 +623,13 @@ function setupLiveBoardEnv(boardId: 'kcomp-v2' | 'esp32-s3-devkit', codeProfile?
   const board = setActiveBoard(boardId);
   state.boardId = board.id;
   state.codeProfile = (codeProfile as any) || board.defaultCodeProfile;
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.codeHints = true;
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
   return board;
 }
 

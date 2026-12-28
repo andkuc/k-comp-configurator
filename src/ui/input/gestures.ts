@@ -89,8 +89,8 @@ export interface PinchFrame {
 }
 
 export interface PinchEnd {
-  /** The finger still down: it continues as a press that is already dragging, or `null` when none is left. */
-  handoff: (ClientPoint & { pointerId: number }) | null;
+  /** The finger still down: it continues as a press that is already dragging. */
+  handoff: ClientPoint & { pointerId: number };
 }
 
 export interface PressMove {
@@ -115,8 +115,6 @@ export type LongPress = PressInfo;
 
 export interface GestureMachineOptions {
   thresholds?: GestureThresholdOverrides;
-  /** Contact storage; pass a shared map when other code reads the tracked pointers. */
-  contacts?: Map<number, ClientPoint>;
   /** Pointer types that count as pinch contacts (default: touch). */
   contactTypes?: readonly string[];
   /** Without it the machine never starts a long-press timer. */
@@ -165,9 +163,8 @@ interface LastTap extends ClientPoint {
 
 export function createGestureMachine(options: GestureMachineOptions = {}): GestureMachine {
   const thresholds = resolveGestureThresholds(options.thresholds);
-  const contacts = options.contacts ?? new Map<number, ClientPoint>();
+  const contacts = new Map<number, ClientPoint & { pointerType: string }>();
   const contactTypes = options.contactTypes ?? ['touch'];
-  const contactTypeOf = new Map<number, string>();
   const onLongPress = options.onLongPress;
   const holds = options.holds;
   let press: PressState | null = null;
@@ -201,39 +198,24 @@ export function createGestureMachine(options: GestureMachineOptions = {}): Gestu
     thresholds,
 
     addContact(e) {
-      if (contactTypes.includes(e.pointerType)) {
-        if (contacts.size === 0) contactTypeOf.clear(); // the shared map may have been cleared elsewhere
-        contacts.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-        contactTypeOf.set(e.pointerId, e.pointerType);
-      }
+      const { pointerId, pointerType, clientX, clientY } = e;
+      if (contactTypes.includes(pointerType)) contacts.set(pointerId, { pointerType, clientX, clientY });
       return contacts.size;
     },
 
     moveContact(e) {
-      if (contactTypes.includes(e.pointerType) && contacts.has(e.pointerId)) {
-        contacts.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-      }
+      const contact = contacts.get(e.pointerId);
+      if (contact?.pointerType === e.pointerType) contacts.set(e.pointerId, { ...contact, clientX: e.clientX, clientY: e.clientY });
     },
 
     liftContact(e) {
       contacts.delete(e.pointerId);
-      contactTypeOf.delete(e.pointerId);
       if (!pinch || contacts.size >= 2) return null;
       pinch = null;
-      const rest = contacts.size === 1 ? contacts.entries().next().value as [number, ClientPoint] : null;
-      if (!rest) return { handoff: null };
-      const [pointerId, pt] = rest;
-      press = {
-        pointerId,
-        pointerType: contactTypeOf.get(pointerId) ?? contactTypes[0] ?? 'touch',
-        clientX: pt.clientX,
-        clientY: pt.clientY,
-        startX: pt.clientX,
-        startY: pt.clientY,
-        dragged: true,
-        held: false
-      };
-      return { handoff: { pointerId, clientX: pt.clientX, clientY: pt.clientY } };
+      // A pinch has two contacts at least, so one is left
+      const [[pointerId, { pointerType, clientX, clientY }]] = contacts;
+      press = { pointerId, pointerType, clientX, clientY, startX: clientX, startY: clientY, dragged: true, held: false };
+      return { handoff: { pointerId, clientX, clientY } };
     },
 
     beginPinch() {
@@ -325,7 +307,6 @@ export function createGestureMachine(options: GestureMachineOptions = {}): Gestu
     reset() {
       clearLongPress();
       contacts.clear();
-      contactTypeOf.clear();
       press = null;
       pinch = null;
       lastTap = null;

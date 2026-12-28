@@ -281,7 +281,7 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
  */
 export function getBreadboardDropTarget(
   pinSpec: BreadboardPinSpecLike,
-  existingRails: BreadboardRail[] | null | undefined
+  existingRails: readonly BreadboardRail[]
 ): BreadboardDropTarget | null {
   const board = getActiveBoard();
   const bb = board.breadboard;

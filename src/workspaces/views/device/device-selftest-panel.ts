@@ -32,7 +32,7 @@ export interface DeviceSelfTestPanelController {
 export function getCurrentSelfTestSpec(derived: DerivedWorkspace): SelfTestSpec {
   return buildSelfTestSpec({
     board: derived.board,
-    catalog: state.catalog || CATALOG,
+    catalog: CATALOG,
     active: state.active || [],
     onboard: state.onboard || {},
     dipStates: derived.dipStates,

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canvas 2D Radix-2 FFT Spectrum Renderer (Nyquist Metadata, 50 Hz Reference, Peak & Hover Crosshair)
-import { isLightTheme } from '../../../../core/state';
+import { isLightTheme } from '../../../../store/ui-session';
 import { computeChannelSpectrum } from '../../../../services';
 import {
   PLOT_CANVAS_PAD,

@@ -8,7 +8,8 @@ import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD } from '../boards';
 import { buildSketchRenderData } from '../core/codegen';
 import { addComponent } from '../store/project';
 import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
-import { renderActiveComponentsInspector, renderCatalogList, renderCategoryTabs, renderOnboardBar } from '../ui/inspector';
+import { renderActiveComponentsInspector, renderOnboardBar } from '../ui/inspector';
+import { searchCatalog, showCatalogCategory } from '../ui/inspector/catalog-panel';
 import { openComponentInfo } from '../ui/modals';
 import { mountBoardSvg, setHwHover } from '../ui/workbench';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
@@ -71,10 +72,8 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     mountDom();
     const k2Svg = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
     mountBoardSvg(k2Svg);
-    state.category = 'Onboard';
-    state.search = '';
-    renderCategoryTabs();
-    renderCatalogList();
+    searchCatalog('');
+    showCatalogCategory('Onboard');
     renderOnboardBar([]);
 
     const catTabs = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
@@ -118,10 +117,8 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     mountDom();
     const espSvg = readFileSync(resolve(process.cwd(), 'src/boards/esp32-s3-devkit/board.svg'), 'utf-8');
     mountBoardSvg(espSvg);
-    state.category = 'All';
-    state.search = 'wi-fi';
-    renderCategoryTabs();
-    renderCatalogList();
+    showCatalogCategory('All');
+    searchCatalog('wi-fi');
     renderOnboardBar([]);
 
     expect(document.querySelector('#catalogList .cat-item-onboard[data-ob-card="onboard_wifi"]')).not.toBeNull();
@@ -145,7 +142,6 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     state.onboard.onboard_led = true;
     await addComponent('bmi160');
     await addComponent('sg90-180');
-    state.wiringSubTab = 'modules';
     renderActiveComponentsInspector([]);
 
     const modList = document.querySelector<HTMLElement>('#activeComponentsList')!;

@@ -3,7 +3,6 @@
 // Device Workspace Suite (v0.4.0): WebSerialTransport, SimulatorTransport, DeviceSessionController & Monitor UI
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { initI18n, setLocaleAsync } from '../i18n';
 import { appBus } from '../store';
 import {
@@ -29,6 +28,7 @@ import { evaluateAutoResetSupport, formatExternalProgrammerCli } from '../worksp
 import { PROJECT_SCHEMA_ID } from '../core/document';
 import { addCodeBlock, addComponent, openProject } from '../store/project';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 function createMockSerialApi(chunks: string[], vendorId = 0x303a, productId = 0x1001) {
   const written: string[] = [];
@@ -107,17 +107,13 @@ function setupDeviceDom(boardId = 'esp32-s3-devkit') {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 
   document.body.innerHTML = `
     <nav id="workspaceSwitchSlot"></nav>

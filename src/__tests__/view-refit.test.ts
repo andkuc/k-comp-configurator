@@ -8,9 +8,10 @@ import { appBus } from '../store/bus';
 import { addComponent } from '../store/project';
 import { computeLayoutBounds, refitView, resetViewFit, zoomToBoard } from '../ui/workbench/layout';
 import { type CanvasEnv, DESKTOP, PHONE, createCanvasEnv } from './helpers/canvas-env';
+import { getViewBox, setViewBox } from '../ui/workbench/view-box';
 
 let env: CanvasEnv;
-const view = () => ({ ...state.vb });
+const view = () => ({ ...getViewBox() });
 const viewAfter = (fit: () => void) => { fit(); return view(); };
 
 beforeAll(() => { env = createCanvasEnv(); });
@@ -22,10 +23,10 @@ describe('#97 refit of the Hardware canvas', () => {
     env.setViewport(PHONE);
     resetViewFit();
     const before = view();
-    state.panning = { x: 0, y: 0, vb: { ...state.vb } } as unknown as typeof state.panning;
+    env.pointer('pointerdown', env.svg, 1, { x: 60, y: 60 });
     appBus.emit('viewport:refit');
     expect(view()).toEqual(before);
-    state.panning = null;
+    env.pointer('pointerup', window, 1, { x: 60, y: 60 });
     appBus.emit('viewport:refit');
     expect(view()).not.toEqual(before);
   });
@@ -55,7 +56,7 @@ describe('#97 refit of the Hardware canvas', () => {
 
     it('keeps a view that was moved or zoomed by hand, and "Board" with modules around it', async () => {
       resetViewFit();
-      state.vb.x += 40;
+      setViewBox({ ...view(), x: view().x + 40 });
       const moved = view();
       refitView();
       expect(view()).toEqual(moved);

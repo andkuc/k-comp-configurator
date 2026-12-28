@@ -1,124 +1,110 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Left Sidebar & Right Inspector Resizable Splitters with Persisted Collapse State
-import { state } from '../../core/state';
+// The two splitters beside the canvas: drag for the width of the panel, a click folds it away or out again
+import { appBus } from '../../store/bus';
+import { uiSessionStore } from '../../store/ui-session';
+import { saveLayoutPrefs, setPanelCollapsed } from '../chrome-prefs';
 import { $ } from '../dom-utils';
 import { getViewportWidth } from '../layout/viewport';
-import { applyPanelCollapseState, saveLayoutPrefs } from '../chrome-prefs';
-import { appBus } from '../../store/bus';
 
-function getCssPxVar(name: string, fallback: number): number {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const val = parseFloat(raw);
-  return Number.isFinite(val) ? val : fallback;
+interface SidePanel {
+  readonly resizer: string;
+  readonly collapseBtn: string;
+  readonly collapsedKey: 'sidebarCollapsed' | 'inspectorCollapsed';
+  readonly widthVar: string;
+  readonly defaultWidth: number;
+  readonly minWidth: number;
+  readonly maxWidth: number;
+  /** On the body while its width changes. */
+  readonly bodyClass: string;
+  widthAt(clientX: number): number;
 }
 
-export function bindSidebarResizer(): void {
-  const resizer = $('#sidebarResizer') as HTMLElement | null;
+const SIDEBAR: SidePanel = {
+  resizer: '#sidebarResizer',
+  collapseBtn: '#btnCollapseSidebar',
+  collapsedKey: 'sidebarCollapsed',
+  widthVar: '--sidebar-w',
+  defaultWidth: 236,
+  minWidth: 192,
+  maxWidth: 520,
+  bodyClass: 'resizing-sidebar',
+  widthAt: (clientX) => clientX
+};
+
+const INSPECTOR: SidePanel = {
+  resizer: '#inspectorResizer',
+  collapseBtn: '#btnCollapseInspector',
+  collapsedKey: 'inspectorCollapsed',
+  widthVar: '--inspector-w',
+  defaultWidth: 330,
+  minWidth: 240,
+  maxWidth: 720,
+  bodyClass: 'resizing-inspector',
+  widthAt: (clientX) => getViewportWidth() - clientX
+};
+
+const FOLDED_WIDTH = 16;
+const MIN_CANVAS_WIDTH = 340;
+
+let resizing: SidePanel | null = null;
+
+/** The pointer changes the width of a panel; the canvas ignores it as long. */
+export const isPanelResizing = (): boolean => resizing !== null;
+
+function currentWidth(panel: SidePanel): number {
+  if (uiSessionStore.get()[panel.collapsedKey]) return FOLDED_WIDTH;
+  const width = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(panel.widthVar));
+  return Number.isFinite(width) ? width : panel.defaultWidth;
+}
+
+function setCollapsed(panel: SidePanel, collapsed: boolean): void {
+  setPanelCollapsed(panel.collapsedKey, collapsed);
+  appBus.emit('viewport:applyViewBox');
+}
+
+function bindResizer(panel: SidePanel, other: SidePanel): void {
+  const resizer = $(panel.resizer) as HTMLElement | null;
   if (!resizer) return;
+  const isCollapsed = (): boolean => uiSessionStore.get()[panel.collapsedKey];
+  const isOnButton = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.resizer-collapse-btn'));
 
-  const colBtn = $('#btnCollapseSidebar') as HTMLElement | null;
-  if (colBtn) {
-    colBtn.addEventListener('pointerdown', (e: PointerEvent) => e.stopPropagation());
-    colBtn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      state.sidebarCollapsed = !state.sidebarCollapsed;
-      applyPanelCollapseState();
-      saveLayoutPrefs();
-      appBus.emit('viewport:applyViewBox');
-    });
-  }
-
+  const collapseBtn = $(panel.collapseBtn) as HTMLElement | null;
+  collapseBtn?.addEventListener('pointerdown', (e: PointerEvent) => e.stopPropagation());
+  collapseBtn?.addEventListener('click', (e: MouseEvent) => {
+    e.stopPropagation();
+    setCollapsed(panel, !isCollapsed());
+  });
   resizer.addEventListener('click', (e: MouseEvent) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (state.sidebarCollapsed && !target?.closest('.resizer-collapse-btn')) {
-      state.sidebarCollapsed = false;
-      applyPanelCollapseState();
-      saveLayoutPrefs();
-      appBus.emit('viewport:applyViewBox');
-    }
+    if (isCollapsed() && !isOnButton(e)) setCollapsed(panel, false);
   });
 
   resizer.addEventListener('pointerdown', (e: PointerEvent) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest('.resizer-collapse-btn') || state.sidebarCollapsed) return;
+    if (isOnButton(e) || isCollapsed()) return;
     e.preventDefault();
-    state.resizingSidebar = true;
+    resizing = panel;
     resizer.classList.add('dragging');
-    document.body.classList.add('resizing-sidebar');
+    document.body.classList.add(panel.bodyClass);
   });
-
   window.addEventListener('pointermove', (e: PointerEvent) => {
-    if (!state.resizingSidebar) return;
-    const inspW = state.inspectorCollapsed ? 16 : getCssPxVar('--inspector-w', 330);
-    const minW = 192;
-    const maxW = Math.max(minW, Math.min(520, getViewportWidth() - inspW - 340));
-    const newW = Math.max(minW, Math.min(maxW, e.clientX));
-    document.documentElement.style.setProperty('--sidebar-w', `${Math.round(newW)}px`);
+    if (resizing !== panel) return;
+    const { minWidth, maxWidth } = panel;
+    const room = getViewportWidth() - currentWidth(other) - MIN_CANVAS_WIDTH;
+    const width = Math.max(minWidth, Math.min(maxWidth, room, panel.widthAt(e.clientX)));
+    document.documentElement.style.setProperty(panel.widthVar, `${Math.round(width)}px`);
   });
-
   const endResize = (): void => {
-    if (!state.resizingSidebar) return;
-    state.resizingSidebar = false;
+    if (resizing !== panel) return;
+    resizing = null;
     resizer.classList.remove('dragging');
-    document.body.classList.remove('resizing-sidebar');
+    document.body.classList.remove(panel.bodyClass);
     saveLayoutPrefs();
   };
   window.addEventListener('pointerup', endResize);
   window.addEventListener('pointercancel', endResize);
 }
 
-export function bindInspectorResizer(): void {
-  const resizer = $('#inspectorResizer') as HTMLElement | null;
-  if (!resizer) return;
-
-  const colBtn = $('#btnCollapseInspector') as HTMLElement | null;
-  if (colBtn) {
-    colBtn.addEventListener('pointerdown', (e: PointerEvent) => e.stopPropagation());
-    colBtn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      state.inspectorCollapsed = !state.inspectorCollapsed;
-      applyPanelCollapseState();
-      saveLayoutPrefs();
-      appBus.emit('viewport:applyViewBox');
-    });
-  }
-
-  resizer.addEventListener('click', (e: MouseEvent) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (state.inspectorCollapsed && !target?.closest('.resizer-collapse-btn')) {
-      state.inspectorCollapsed = false;
-      applyPanelCollapseState();
-      saveLayoutPrefs();
-      appBus.emit('viewport:applyViewBox');
-    }
-  });
-
-  resizer.addEventListener('pointerdown', (e: PointerEvent) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest('.resizer-collapse-btn') || state.inspectorCollapsed) return;
-    e.preventDefault();
-    state.resizingInspector = true;
-    resizer.classList.add('dragging');
-    document.body.classList.add('resizing-inspector');
-  });
-
-  window.addEventListener('pointermove', (e: PointerEvent) => {
-    if (!state.resizingInspector) return;
-    const sideW = state.sidebarCollapsed ? 16 : getCssPxVar('--sidebar-w', 236);
-    const minW = 240;
-    const maxW = Math.max(minW, Math.min(720, getViewportWidth() - sideW - 340));
-    const newW = Math.max(minW, Math.min(maxW, getViewportWidth() - e.clientX));
-    document.documentElement.style.setProperty('--inspector-w', `${Math.round(newW)}px`);
-  });
-
-  const endResize = (): void => {
-    if (!state.resizingInspector) return;
-    state.resizingInspector = false;
-    resizer.classList.remove('dragging');
-    document.body.classList.remove('resizing-inspector');
-    saveLayoutPrefs();
-  };
-  window.addEventListener('pointerup', endResize);
-  window.addEventListener('pointercancel', endResize);
+export function bindPanelResizers(): void {
+  bindResizer(SIDEBAR, INSPECTOR);
+  bindResizer(INSPECTOR, SIDEBAR);
 }

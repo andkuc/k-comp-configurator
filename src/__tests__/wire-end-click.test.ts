@@ -8,12 +8,16 @@ import { CATALOG } from '../catalog';
 import { getCompDef, moduleSupportsDualPower } from '../core/hardware';
 import { state } from '../core/state';
 import { settingsStore } from '../store';
+import type { ActiveComponentInstance } from '../types';
 import { appBus } from '../store/bus';
 import { activateOptionalPin, addComponent, getHistoryDepth, performUndo } from '../store/project';
 import { resetHistory } from '../store/project/history';
+import { canvasDrags } from '../ui/workbench/canvas-drag';
 import { resetViewFit } from '../ui/workbench/layout';
+import { findDropTargets } from '../ui/workbench/wires/drop-targets';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
 import { captureSnapshot } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
 
 let env: CanvasEnv;
 let recompute: ReturnType<typeof vi.fn<() => void>>;
@@ -29,6 +33,12 @@ const wireEnd = (pinId = optionalPin, of = inst()): SVGElement => {
 const spot = (end: Element): Pt => {
   const dot = end.querySelector('.drag-dot')!;
   return env.toClient({ x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')) });
+};
+/** The spot of the first target this accepts, as the drag that is under way offers it. */
+const dropSpot = (of: ActiveComponentInstance, pinId: string, accepts: (boardPinId: string) => boolean): { boardPinId: string; at: Pt } => {
+  const def = getCompDef(of.compId)!;
+  const { boardPinId, masterPt } = findDropTargets(of, def, def.pins.find((p) => p.id === pinId)!)!.valid.find((x) => accepts(x.boardPinId))!;
+  return { boardPinId, at: env.toClient(masterPt) };
 };
 const picture = (): string => ['wiresLayer', 'handlesLayer', 'dragOverlayLayer'].map((id) => document.getElementById(id)!.innerHTML).join('\n');
 const click = (target: Element, type = 'click'): boolean => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
@@ -47,7 +57,7 @@ beforeEach(async () => {
   optionalPin = getCompDef('joystick-2axis')!.pins.find((p) => p.tier === 'optional')!.id;
   expect(activateOptionalPin(inst().instanceId, optionalPin)).toBe(true);
   resetViewFit();
-  state.focusedId = null;
+  canvasSelection.set(null);
   appBus.emit('workspace:recompute');
   resetHistory();
   recompute.mockClear();
@@ -76,8 +86,8 @@ describe('#128 wire end with the mouse', () => {
       expect(recompute).not.toHaveBeenCalled();
       expect(picture()).toBe(look);
       expect(env.svg.classList.contains('wiring-drag')).toBe(false);
-      expect(state.dragWire).toBeNull();
-      expect(state.focusedId).toBeNull();
+      expect(canvasDrags.active).toBe(false);
+      expect(canvasSelection.moduleId()).toBeNull();
     }
     expect(captureSnapshot()).toBe(before);
     expect(getHistoryDepth().undo).toBe(0);
@@ -85,9 +95,9 @@ describe('#128 wire end with the mouse', () => {
 
   it('a click selects the module, a second one keeps it', () => {
     click(wireEnd());
-    expect(state.focusedId).toBe(inst().instanceId);
+    expect(canvasSelection.moduleId()).toBe(inst().instanceId);
     click(wireEnd());
-    expect(state.focusedId).toBe(inst().instanceId);
+    expect(canvasSelection.moduleId()).toBe(inst().instanceId);
     expect(recompute).toHaveBeenCalledTimes(1);
   });
 
@@ -107,13 +117,12 @@ describe('#128 wire end with the mouse', () => {
     const at = spot(end);
     const board = inst().pinMap[optionalPin];
     env.pointer('pointerdown', end, 1, at, 'mouse');
-    const target = state.dragWire!.validTargets.find((x: { boardPinId?: string }) => x.boardPinId !== board);
-    const to = env.toClient(target.masterPt);
+    const { boardPinId, at: to } = dropSpot(inst(), optionalPin, (pin) => pin !== board);
     env.pointer('pointermove', window, 1, { x: (at.x + to.x) / 2, y: (at.y + to.y) / 2 }, 'mouse');
     env.pointer('pointermove', window, 1, to, 'mouse');
     expect(capture).toHaveBeenCalledTimes(1);
     env.pointer('pointerup', window, 1, to, 'mouse');
-    expect(inst().pinMap[optionalPin]).toBe(target.boardPinId);
+    expect(inst().pinMap[optionalPin]).toBe(boardPinId);
     expect(getHistoryDepth().undo).toBe(1);
     expect(recompute).toHaveBeenCalledTimes(1);
   });
@@ -129,9 +138,9 @@ describe('#128 wire end with the mouse', () => {
     const dragVccTo = (boardPin: string): void => {
       const end = wireEnd(vcc, state.active[1]);
       env.pointer('pointerdown', end, 1, spot(end), 'mouse');
-      const target = state.dragWire!.validTargets.find((x: { boardPinId?: string }) => x.boardPinId === boardPin);
-      env.pointer('pointermove', window, 1, env.toClient(target.masterPt), 'mouse');
-      env.pointer('pointerup', window, 1, env.toClient(target.masterPt), 'mouse');
+      const { at: to } = dropSpot(state.active[1], vcc, (pin) => pin === boardPin);
+      env.pointer('pointermove', window, 1, to, 'mouse');
+      env.pointer('pointerup', window, 1, to, 'mouse');
     };
     expect(pinOf()).toBe(headerVcc);
     resetHistory();

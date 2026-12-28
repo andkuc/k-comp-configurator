@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wire Layer Orchestrator & Public Barrel (Rendering, Drag-to-Rewire, Net Highlighting & Pin Flags)
 import { getNetMeta } from '../../core/net-meta';
-import { state, isLightTheme } from '../../core/state';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { computeUartAssignments } from '../../core/hardware';
 import { allocateBreadboardRails } from '../../core/breadboard';
-import { allocateCarrierBreadboardConnections, type CarrierHoleAssignment } from '../../core/carrier-breadboard';
+import { allocateCarrierBreadboardConnections } from '../../core/carrier-breadboard';
 import {
   rotatePoint, getRotatedBoxBounds, boardToMaster,
   routeSmartWires, buildCurvedWirePath, buildCurvedFeederPath, type Point2D
 } from '../../core/routing';
 import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
-import { setLastCarrierWireHoles, type CarrierWireHoleRef } from './shared';
+import { canvasSelection } from '../../store/canvas-selection';
+import { isLightTheme } from '../../store/ui-session';
 import { renderBreadboardActiveRails } from './breadboard-svg';
+import { getCanvasDrawing, updateCanvasDrawing, wireKeyOf } from './canvas-drawing';
 import { renderCarrierActiveOverlay } from './carrier-breadboard-svg';
 import { setHoveredNet, renderPinFlags } from './wires/net-highlight';
 import { renderCarrierFeeders, renderBreadboardFeeders } from './wires/feeder-svg';
@@ -24,18 +26,14 @@ import {
   getWireDashPattern,
   isI2cSignalNet,
   isI2cSignalRole,
-  type PlacedComponentEntry,
   type WireRenderTheme,
   type WorkbenchWireJob
 } from './wires/types';
 
 export { setHoveredNet, renderPinFlags } from './wires/net-highlight';
-export { renderDragOverlay } from './wires/drag-overlay';
 export { wireDragHandlers } from './wires/wire-drag';
-export { startSegmentDrag, resetWireWaypoints } from './wires/segment-drag';
-export type {
-  WireDragMeta, WireDropTarget, LockedDropTarget, WireDragState, WireSegmentDragState, WorkbenchWireJob
-} from './wires/types';
+export { resetWireWaypoints } from './wires/segment-drag';
+export type { WireDragMeta, WireDropTarget, LockedDropTarget, WorkbenchWireJob } from './wires/types';
 
 /** While a module moves, its wires to the circuit follow; otherwise the circuit draws them itself. */
 let wasDragging = false;
@@ -78,7 +76,8 @@ export function renderWiresAndHandles(
   const wireJobs: WorkbenchWireJob[] = [];
   const modulePins: ModulePinPoint[] = [];
   let hasI2cSignal = false;
-  for (const entry of (state.placedEntries as PlacedComponentEntry[])) {
+  const selectedId = canvasSelection.moduleId();
+  for (const entry of getCanvasDrawing().cards) {
     if (entry.isBoardMounted) continue;
     const { def, scale } = entry;
     const isDragged = Boolean(dragInstId && entry.box.inst.instanceId === dragInstId);
@@ -90,7 +89,7 @@ export function renderWiresAndHandles(
     const cy = box.y + box.h / 2;
     const drawX = entry.drawX + ox;
     const drawY = entry.drawY + oy;
-    const isFocused = !state.focusedId || state.focusedId === box.inst.instanceId || isDragged;
+    const isFocused = !selectedId || selectedId === box.inst.instanceId || isDragged;
     const rb = getRotatedBoxBounds(box, rot);
     const pointOf = (pinId: string): Point2D | null => {
       const anchor = def.pinAnchors?.[pinId];
@@ -140,31 +139,15 @@ export function renderWiresAndHandles(
 
   // Promote shared pins used >= 2 times to dedicated breadboard distribution rails (Top half = Power, Bottom half = 4+ I²C Bus Expansion!)
   const rails = allocateBreadboardRails(wireJobs);
-  state.breadboardRails = rails;
   renderBreadboardActiveRails(rails);
 
   // If a centered breadboard carrier is active (e.g. ESP32-S3 on Breadboard), map wires to breadboard rows & power rails!
   const carrierAlloc = allocateCarrierBreadboardConnections(wireJobs);
-  state.carrierFeeders = carrierAlloc.feeders;
-  const cwMap: Record<string, CarrierHoleAssignment> = {};
-  const lastHoles: CarrierWireHoleRef[] = [];
-  for (const j of wireJobs) {
-    if (j.carrierHole) {
-      cwMap[`${j.box.inst.instanceId}::${j.p.id}`] = j.carrierHole;
-      if (typeof j.carrierHole.holeIdx === 'number') {
-        lastHoles.push({
-          instId: j.box.inst.instanceId,
-          compPinId: j.p.id,
-          kind: j.carrierHole.kind,
-          bpId: j.carrierHole.kind === 'row' ? j.carrierHole.bpId : undefined,
-          railId: j.carrierHole.kind === 'rail' ? j.carrierHole.railId : undefined,
-          holeIdx: j.carrierHole.holeIdx
-        });
-      }
-    }
-  }
-  state.carrierWireMap = cwMap;
-  setLastCarrierWireHoles(lastHoles);
+  updateCanvasDrawing({
+    rails,
+    feeders: carrierAlloc.feeders,
+    carrierHoles: Object.fromEntries(wireJobs.flatMap((j) => (j.carrierHole ? [[wireKeyOf(j.box.inst.instanceId, j.p.id), j.carrierHole]] : [])))
+  });
   renderCarrierActiveOverlay(carrierAlloc.activeStrips, carrierAlloc.activeRailIds);
 
   if (state.wireMode === 'smart') {
@@ -198,7 +181,7 @@ export function renderWiresAndHandles(
   }
 
   // 0. Centered Breadboard Carrier Power-Rail Feeders
-  renderCarrierFeeders(wiresLayer, carrierAlloc.feeders || [], theme);
+  renderCarrierFeeders(wiresLayer, carrierAlloc.feeders, theme);
   // 1. K-Comp Breadboard Distribution Feeders
   renderBreadboardFeeders(wiresLayer, rails, dragInstId, theme);
   // 2. Individual Component Wires & Draggable End-Handles

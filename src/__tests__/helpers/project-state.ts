@@ -4,9 +4,9 @@
 // the actions in `store/project` only.
 import { state as readable } from '../../core/state';
 import { serializeProjectDocument } from '../../store/project';
-import type { ProjectState, WorkbenchUiState } from '../../types';
+import type { ProjectState } from '../../types';
 
-export const state = readable as unknown as ProjectState & WorkbenchUiState;
+export const state = readable as unknown as ProjectState;
 
 /** The whole project as text, to compare two moments. */
 export const captureSnapshot = (): string => JSON.stringify(serializeProjectDocument());

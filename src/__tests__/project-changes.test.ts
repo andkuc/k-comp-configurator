@@ -4,14 +4,16 @@
 // not, undo and redo to the exact state, derived data that match, and names and settings that no undo of the design takes
 // back. Without a page; what the user clicks is in project-changes-app.test.ts.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveBoard, getBoardPresets, listBoards } from '../boards';
-import { connectToJack } from '../core/circuit';
+import { BOARDS, getActiveBoard, getBoardPresets, listBoards, setActiveBoard } from '../boards';
+import { connectToJack, createEmptyCircuit } from '../core/circuit';
 import { getCompDef, getInstancePowerRail, getSuitableBoardPins, isFreePin } from '../core/hardware';
+import { createEmptyProposal } from '../core/proposal';
+import { createShieldFromBoard } from '../core/shield';
 import { state } from '../core/state';
 import { deriveWorkspace, projectStore } from '../store';
 import { appBus } from '../store/bus';
 import * as projectApi from '../store/project';
-import type { ProjectDocument } from '../types';
+import type { ProjectDocument, ProjectState } from '../types';
 import { resetWireWaypoints } from '../ui/workbench/wire-layer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { captureSnapshot, state as writable } from './helpers/project-state';
@@ -390,6 +392,41 @@ describe('the Shield', () => {
     store.changePartPackage(partId, 'R_1206');
     store.undo();
     expect(steps()).toEqual(depth);
+  });
+});
+
+describe('it holds the design and nothing the UI remembers', () => {
+  /**
+   * Another value for each field. What is not saved belongs to the UI: into `store/ui-session.ts` when several files share it,
+   * otherwise into the file that needs it.
+   */
+  const OTHER: Omit<ProjectState, 'nextInst' | 'nextBlockInst'> = {
+    boardId: 'kcomp-v2',
+    codeProfile: 'micropython-esp32',
+    carrierEnabled: false,
+    powerRailMode: 'rail',
+    onboard: { onboard_wifi: true },
+    onboardVariants: { onboard_oled: 'paged' },
+    active: [{ instanceId: 'x_1', compId: 'bmp280', i2cHeader: null, pinMap: {}, customPos: null, rotation: 0 }],
+    codeBlocks: [{ blockId: 'b_1', type: 'toggle', config: {} }],
+    circuit: createEmptyCircuit('esp32-s3-devkit'),
+    shield: createShieldFromBoard(BOARDS['esp32-s3-devkit']),
+    projectName: 'Other',
+    proposal: { ...createEmptyProposal(), teamName: 'Team Alpha' },
+    wireMode: 'curved',
+    snapToGrid: false,
+    codeHints: false
+  };
+
+  it('every field is saved with the project, except the two that count modules and technique blocks', () => {
+    expect(Object.keys(state).sort()).toEqual([...Object.keys(OTHER), 'nextInst', 'nextBlockInst'].sort());
+    for (const [field, value] of Object.entries(OTHER)) {
+      startProject(field === 'onboardVariants' ? 'kcomp-v2' : 'esp32-s3-devkit');
+      const before = captureSnapshot();
+      if (field === 'boardId') setActiveBoard(OTHER.boardId);
+      Object.assign(writable, { [field]: value });
+      expect(captureSnapshot(), field).not.toBe(before);
+    }
   });
 });
 

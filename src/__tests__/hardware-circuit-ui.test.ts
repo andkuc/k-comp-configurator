@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Integration Tests for Paket 2: Opt-In Hardware Discrete Circuit UI, Live Resistor Color Bands, Pin-to-Pin Wiring & Schematic+Multimeter
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
 import { boardToMaster } from '../core/routing';
 import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
+import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { closeDialog, keepFocus, openDialog } from '../ui/layout/dialog';
+import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { state } from './helpers/project-state';
+import { canvasSelection } from '../store/canvas-selection';
 
 function mountMinimalHardwareDom(): void {
   document.body.innerHTML = `
@@ -42,9 +44,13 @@ function mountMinimalHardwareDom(): void {
   `;
 }
 
+// `document` outlives each test, so the keys are bound once.
+beforeAll(() => bindGlobalShortcuts({ closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {} }));
+
+let unsubscribe = (): void => {};
 beforeEach(() => {
+  unsubscribe = appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(deriveWorkspace()); });
   setActiveBoard('kcomp-v2');
-  state.catalog = CATALOG;
   state.active = [];
   state.circuit = null;
   state.shield = null;
@@ -52,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  unsubscribe();
   settingsStore.applyPreset('beginner');
   state.circuit = null;
   state.shield = null;
@@ -164,7 +171,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     settingsStore.applyPreset('beginner'); // the controller outlives a test: back to the workbench view
     await syncHardwareCircuitUi(deriveWorkspace());
     settingsStore.applyPreset('professional');
-    state.focusedId = null;
+    canvasSelection.set(null);
     const part = (id: string, partDefId: string, x: number, pinNets: Record<string, string>) => ({
       id, refDes: id.toUpperCase(), partDefId, valueLabel: '', params: {}, pinNets, workbenchPos: { x, y: 300 }, rotation: 0
     });

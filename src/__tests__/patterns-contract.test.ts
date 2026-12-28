@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG, getDriverPackForProfile } from '../catalog';
+import { getDriverPackForProfile } from '../catalog';
 import { initI18n } from '../i18n';
 import en from '../i18n/en';
 import de from '../i18n/de';
@@ -73,7 +73,6 @@ function resetWorkbenchForCodegen(boardId: 'kcomp-v2' | 'esp32-s3-devkit', profi
   const board = setActiveBoard(boardId);
   state.boardId = board.id;
   state.codeProfile = profile;
-  state.catalog = CATALOG;
   state.active = [];
   state.codeBlocks = [];
   state.codeHints = true;

@@ -21,8 +21,8 @@ import { state } from '../../core/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import type { BoardOnboardPeripheral, DipSwitchState } from '../../types';
 import { $ } from '../dom-utils';
-import { openDialog } from '../layout/dialog';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
+import { getInfoDialogId, openInfoDialog } from './info-dialog';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 
 export interface OnboardStatusSummary {
@@ -118,14 +118,13 @@ export function openOnboardInfo(obId: string): boolean {
   const needsActivePackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, lang));
   const needsCanonicalPhysics = !ob.info?.electrical && !isDriverPackL10nLoaded(KCOMP_AVR_V2_PACK.packId, lang);
   if (needsActivePackL10n || needsCanonicalPhysics) {
-    state.openInfoCompId = obId;
     const loaders: Array<Promise<unknown>> = [];
     if (activePack && needsActivePackL10n) loaders.push(loadDriverPackL10n(activePack.packId, lang));
     if (needsCanonicalPhysics && activePack?.packId !== KCOMP_AVR_V2_PACK.packId) {
       loaders.push(loadDriverPackL10n(KCOMP_AVR_V2_PACK.packId, lang));
     }
     void Promise.all(loaders).then(() => {
-      if (state.openInfoCompId === obId) openOnboardInfo(obId);
+      if (getInfoDialogId() === obId) openOnboardInfo(obId);
     });
   }
 
@@ -253,7 +252,6 @@ export function openOnboardInfo(obId: string): boolean {
   bodyEl.scrollTop = 0;
   bindUnifiedInfoSectionEvents(bodyEl, obId, libText, unified.examplePlainCode);
 
-  state.openInfoCompId = obId;
   const docLink = $('#infoModalDocLink') as HTMLAnchorElement | null;
   if (docLink) {
     const packPdf = activePack && activeDriver ? resolveDriverPdfLink(activePack, activeDriver, lang) : null;
@@ -279,6 +277,6 @@ export function openOnboardInfo(obId: string): boolean {
       : (status.isOn ? t('info.btnDisableOnboard') : t('info.btnEnableOnboard'));
   }
 
-  openDialog($('#compInfoModal'), $('#infoModalBody'));
+  openInfoDialog(obId);
   return true;
 }

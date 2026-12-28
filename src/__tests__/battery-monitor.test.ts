@@ -3,7 +3,6 @@
 // #185 Battery measurement: where a battery can be measured, the divider for it, the pin, SUP-09 and the generated code
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, getActiveOnboardDefs, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import {
   addDiscretePart, assignPartPinNet, canMeasureBattery, connectToJack, createEmptyCircuit, fitBatteryDivider, insertBatteryDivider,
   insertLeadParts, resolvePartChoice, updateDiscretePartParams
@@ -45,7 +44,7 @@ const block = (config: CodeBlockInstance['config'] = {}): CodeBlockInstance => (
 
 beforeEach(() => {
   setActiveBoard('kcomp-v2');
-  Object.assign(state, { catalog: CATALOG, active: [], circuit: null, shield: null, onboard: {}, codeBlocks: [], onboardVariants: {} });
+  Object.assign(state, { active: [], circuit: null, shield: null, onboard: {}, codeBlocks: [], onboardVariants: {} });
 });
 
 afterEach(() => {

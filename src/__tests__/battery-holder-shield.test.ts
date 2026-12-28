@@ -117,7 +117,7 @@ describe('HOL-02 a heavy pack on pin headers', () => {
 
   it('standoffs solve it with one click where the board has holes for them', () => {
     setActiveBoard('kcomp-v2');
-    Object.assign(state, { catalog: CATALOG, active: [], circuit: circuitWith({ cells: 6, holderMount: 'taped' }), shield: null, onboard: {} });
+    Object.assign(state, { active: [], circuit: circuitWith({ cells: 6, holderMount: 'taped' }), shield: null, onboard: {} });
     const store = new ShieldSessionStore();
     store.hydrateForBoard(board);
     const find = (): ShieldDiagnosticIssue | undefined => store.preflight!.issues.find((i) => i.code === 'HOL_HEAVY_PACK');
@@ -176,7 +176,7 @@ describe('measuring on the Shield', () => {
 
   beforeEach(() => {
     setActiveBoard('kcomp-v2');
-    Object.assign(state, { catalog: CATALOG, active: [], circuit: circuitWith({ cells: 3, holderMount: 'screwed', holderLengthMm: 60 }), shield: null, onboard: {} });
+    Object.assign(state, { active: [], circuit: circuitWith({ cells: 3, holderMount: 'screwed', holderLengthMm: 60 }), shield: null, onboard: {} });
     store = new ShieldSessionStore();
     store.hydrateForBoard(board);
   });

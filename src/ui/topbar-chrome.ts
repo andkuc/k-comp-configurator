@@ -7,6 +7,7 @@ import { state } from '../core/state';
 import { t } from '../i18n/index';
 import { HttpCompilerProvider, getCompilerProvider, registerCompilerProvider } from '../services';
 import { settingsStore } from '../store';
+import { closeApiDrawer } from './api-browser';
 import { $ } from './dom-utils';
 
 export function closeProjectMenu(): void {
@@ -167,14 +168,8 @@ export function applyFeatureSettingsToDom(): void {
 
   // Library API Reference drawer
   const apiBtn = $('#btnToggleApiDrawer') as HTMLElement | null;
-  const apiDrawer = $('#apiRefDrawer') as HTMLElement | null;
-  const apiResizer = $('#apiCodeResizer') as HTMLElement | null;
   if (apiBtn) apiBtn.classList.toggle('hidden', !features.apiBrowser);
-  if (!features.apiBrowser) {
-    state.apiDrawerOpen = false;
-    apiDrawer?.classList.add('hidden');
-    apiResizer?.classList.add('hidden');
-  }
+  if (!features.apiBrowser) closeApiDrawer();
 
   // Code-Tab Flash shortcut
   const codeFlashBtn = $('#btnCodeToDevice') as HTMLElement | null;

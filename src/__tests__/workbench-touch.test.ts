@@ -8,6 +8,8 @@ import { getBoardGeometry } from '../boards';
 import { state } from '../core/state';
 import { addComponent, getHistoryDepth } from '../store/project';
 import { resetHistory } from '../store/project/history';
+import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
+import { findCard } from '../ui/workbench/canvas-drawing';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import {
   HANDLE_HIT_R, MIN_HIT_PX, SEGMENT_HIT_W,
@@ -15,6 +17,8 @@ import {
 } from '../ui/workbench/hit-size';
 import { HIT_REFRESH_MS, refreshTouchHitSizes, resetViewFit } from '../ui/workbench/layout';
 import { DESKTOP, PHONE, createCanvasEnv, type CanvasEnv, type Pt } from './helpers/canvas-env';
+import { canvasSelection } from '../store/canvas-selection';
+import { getViewBox, setViewBox } from '../ui/workbench/view-box';
 
 describe('#86 hit size vs. zoom (hit-size.ts)', () => {
   it('measures screen pixels per SVG unit like preserveAspectRatio="xMidYMid meet"', () => {
@@ -67,6 +71,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
   const pinHits = (): SVGCircleElement[] =>
     Array.from(document.querySelectorAll<SVGCircleElement>('#boardMount circle.kcomp-pin-hit'));
   const instOf = (el: Element) => state.active.find((i) => i.instanceId === el.closest('[data-inst-id]')!.getAttribute('data-inst-id'))!;
+  const isRewiring = (): boolean => svg.classList.contains('wiring-drag');
   const wireSnapshot = () => JSON.stringify(state.active.map((i) => ({
     pinMap: i.pinMap, attachments: i.attachments ?? null, waypoints: i.wireWaypoints ?? null,
     pos: i.customPos ?? null, rot: i.rotation || 0
@@ -98,32 +103,32 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
   describe('a second finger always wins', () => {
     it('a pinch that starts on a rewire handle changes the viewBox and leaves the wire unchanged', () => {
       const inst = instOf(handles()[0]);
-      state.focusedId = inst.instanceId; // #95: a finger drags only what is selected
+      canvasSelection.set({ kind: 'module', instanceId: inst.instanceId }); // #95: a finger drags only what is selected
       renderDockedComponentsAndWires();
       const [hit, otherHit] = handles();
       const before = wireSnapshot();
       const vbBefore = svg.getAttribute('viewBox');
       const a = toClient(circleCentre(hit));
       pointer('pointerdown', hit, 1, a);
-      expect(state.dragWire).toBeNull(); // a press alone could still be a tap
+      expect(isRewiring()).toBe(false); // a press alone could still be a tap
       pointer('pointermove', window, 1, { x: a.x + 9, y: a.y });
-      expect(state.dragWire).not.toBeNull(); // the first finger did start the rewire drag
-      const wireKey = `${inst.instanceId}::${state.dragWire!.compPinId}`;
+      expect(isRewiring()).toBe(true); // the first finger did start the rewire drag
+      const faded = document.querySelector('#wiresLayer [data-wire-key][opacity="0.18"]')!;
+      const wireKey = faded.getAttribute('data-wire-key');
       // The finger moves onto another free pin: lifting it now would rewire.
-      const target = state.dragWire!.validTargets.find((tgt: { boardPinId?: string }) => tgt.boardPinId !== state.dragWire!.origPin);
-      expect(target).toBeTruthy();
-      const onTarget = toClient(target.masterPt);
+      const at = circleCentre(hit);
+      const target = Array.from(document.querySelectorAll('#dragOverlayLayer circle.pin-drop-target'), circleCentre)
+        .find((pt) => Math.hypot(pt.x - at.x, pt.y - at.y) > 40)!;
+      const onTarget = toClient(target);
       pointer('pointermove', window, 1, onTarget);
-      expect(state.dragWire!.snappedTarget).not.toBeNull();
+      expect(document.querySelectorAll('#dragOverlayLayer .pin-drop-snap')).toHaveLength(1);
 
       // The second finger lands on another rewire handle: it starts no drag of its own.
       const b = toClient(circleCentre(otherHit));
       pointer('pointerdown', otherHit, 2, b);
-      expect(state.dragWire).toBeNull();
-      expect(state.pinch).not.toBeNull();
-      expect(svg.classList.contains('wiring-drag')).toBe(false);
+      expect([canvasDrags.active, isRewiring(), getCanvasPhase()]).toEqual([false, false, 'pinching']);
       expect(document.getElementById('dragOverlayLayer')!.innerHTML).toBe('');
-      expect(state.focusedId).toBe(inst.instanceId);
+      expect(canvasSelection.moduleId()).toBe(inst.instanceId);
 
       // Spread the fingers: the view zooms in.
       pointer('pointermove', window, 2, { x: b.x + (b.x - onTarget.x) * 1.5, y: b.y + (b.y - onTarget.y) * 1.5 });
@@ -131,9 +136,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       pointer('pointerup', window, 2, b);
       pointer('pointerup', window, 1, onTarget);
 
-      expect(state.pinch).toBeNull();
-      expect(state.dragWire).toBeNull();
-      expect(state.touchPointers.size).toBe(0);
+      expect([canvasDrags.active, getCanvasPhase()]).toEqual([false, 'idle']);
       expect(wireSnapshot()).toBe(before);
       expect(getHistoryDepth().undo).toBe(0);
       // The re-render shows the original wire again, not the faded drag look.
@@ -145,23 +148,22 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
 
     it('a second finger cancels a moved card drag and puts the card back', () => {
       const inst = instOf(document.querySelector('#componentsLayer .comp-card-svg[data-inst-id]')!);
-      state.focusedId = inst.instanceId;
+      canvasSelection.set({ kind: 'module', instanceId: inst.instanceId });
       renderDockedComponentsAndWires();
       const card = document.querySelector<SVGGElement>(`#componentsLayer .comp-card-svg[data-inst-id="${inst.instanceId}"]`)!;
       expect(inst.customPos ?? null).toBeNull(); // auto-placed
       const before = wireSnapshot();
-      const entry = state.placedEntries.find((e) => e.box.inst.instanceId === inst.instanceId)!;
-      const a = toClient({ x: entry.box.x + entry.box.w / 2, y: entry.box.y + entry.box.h / 2 });
+      const { box } = findCard(inst.instanceId)!;
+      const a = toClient({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
       pointer('pointerdown', card, 1, a);
-      expect(state.dragComp).not.toBeNull();
+      expect([canvasDrags.active, getCanvasPhase()]).toEqual([true, 'pending']);
       pointer('pointermove', window, 1, { x: a.x + 40, y: a.y + 25 });
-      expect(state.dragComp!.moved).toBe(true);
+      expect([svg.classList.contains('comp-dragging'), getCanvasPhase()]).toEqual([true, 'dragging']);
       expect(card.getAttribute('transform')).toMatch(/^translate\((?!0, 0\))/);
       expect(wireSnapshot()).toBe(before); // only the picture moves, the project changes with the drop
 
       pointer('pointerdown', svg, 2, { x: a.x + 120, y: a.y });
-      expect(state.dragComp).toBeNull();
-      expect(state.pinch).not.toBeNull();
+      expect([canvasDrags.active, getCanvasPhase()]).toEqual([false, 'pinching']);
       expect(inst.customPos).toBeNull();
       expect(svg.classList.contains('comp-dragging')).toBe(false);
       pointer('pointerup', window, 2, { x: a.x + 120, y: a.y });
@@ -171,9 +173,9 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
     });
 
     it('a second finger cancels a moved wire-segment drag without an undo step', () => {
-      state.focusedId = instOf(document.querySelector('#wiresLayer .wire-seg-hit')!).instanceId;
+      canvasSelection.set({ kind: 'module', instanceId: instOf(document.querySelector('#wiresLayer .wire-seg-hit')!).instanceId });
       renderDockedComponentsAndWires();
-      const seg = document.querySelector<SVGLineElement>(`#wiresLayer [data-inst-id="${state.focusedId}"] .wire-seg-hit`)!;
+      const seg = document.querySelector<SVGLineElement>(`#wiresLayer [data-inst-id="${canvasSelection.moduleId()}"] .wire-seg-hit`)!;
       const before = wireSnapshot();
       const mid = {
         x: (Number(seg.getAttribute('x1')) + Number(seg.getAttribute('x2'))) / 2,
@@ -181,15 +183,14 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       };
       const a = toClient(mid);
       pointer('pointerdown', seg, 1, a);
-      expect(state.dragWireSeg).not.toBeNull();
+      expect([canvasDrags.active, getCanvasPhase()]).toEqual([true, 'pending']);
       pointer('pointermove', window, 1, { x: a.x + 20, y: a.y + 20 });
-      expect(state.dragWireSeg!.moved).toBe(true);
+      expect(getCanvasPhase()).toBe('dragging');
       const cursors = (): string[] => ['wire-seg-dragging-h', 'wire-seg-dragging-v'].filter((name) => svg.classList.contains(name));
       expect(cursors()).toHaveLength(1);
 
       pointer('pointerdown', svg, 2, { x: a.x + 150, y: a.y });
-      expect(state.dragWireSeg).toBeNull();
-      expect(state.pinch).not.toBeNull();
+      expect([canvasDrags.active, getCanvasPhase()]).toEqual([false, 'pinching']);
       expect(cursors()).toEqual([]);
       pointer('pointerup', window, 2, { x: a.x + 150, y: a.y });
       pointer('pointerup', window, 1, { x: a.x + 20, y: a.y + 20 });
@@ -205,7 +206,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       pointer('pointerdown', svg, 2, b);
       // Pinch in: the view zooms out, so the hit areas must grow (in SVG units) to stay 24 px on screen.
       pointer('pointermove', window, 2, { x: a.x + 40, y: a.y });
-      const zoomedOutW = state.vb.w;
+      const zoomedOutW = getViewBox().w;
       expect(zoomedOutW).toBeGreaterThan(1320);
       pointer('pointerup', window, 2, { x: a.x + 40, y: a.y });
       pointer('pointerup', window, 1, a);
@@ -223,13 +224,11 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       const [hit] = handles();
       const a = toClient(circleCentre(hit));
       pointer('pointerdown', hit, 1, a, 'mouse');
-      expect(state.dragWire).not.toBeNull();
-      expect(state.touchPointers.size).toBe(0);
+      expect([isRewiring(), getCanvasPhase()]).toEqual([true, 'pending']);
       pointer('pointerdown', svg, 2, { x: a.x + 100, y: a.y }, 'mouse');
-      expect(state.dragWire).not.toBeNull();
-      expect(state.pinch).toBeNull();
+      expect([isRewiring(), getCanvasPhase()]).toEqual([true, 'pending']);
       pointer('pointerup', window, 1, a, 'mouse');
-      expect(state.dragWire).toBeNull();
+      expect([isRewiring(), canvasDrags.active, getCanvasPhase()]).toEqual([false, false, 'idle']);
     });
 
     it('a mouse segment drag still leaves exactly one undo step and commits the route', () => {
@@ -253,7 +252,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
   describe('hit areas in screen pixels', () => {
     it('at Fit on a 390 px phone, rewire-handle, segment and pin hit areas are at least 24 px on screen', () => {
       vi.useFakeTimers();
-      state.vb = { x: 0, y: 0, w: 900, h: 470 };
+      setViewBox({ x: 0, y: 0, w: 900, h: 470 });
       resetViewFit(); // Fit → applyViewBox → hit areas follow once the zoom has settled
       vi.advanceTimersByTime(HIT_REFRESH_MS);
       const s = ppu();
@@ -294,7 +293,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
     });
 
     it('zoomed in on a phone, handles keep their 15 units, pins still reach 24 px, fixed wire ends never grow', () => {
-      state.vb = { x: 300, y: 100, w: 1320 / 4.5, h: 690 / 4.5 }; // maximum zoom
+      setViewBox({ x: 300, y: 100, w: 1320 / 4.5, h: 690 / 4.5 }); // maximum zoom
       refreshTouchHitSizes();
       const s = ppu();
       expect(s).toBeGreaterThan(1.3);

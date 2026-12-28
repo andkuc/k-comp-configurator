@@ -9,8 +9,9 @@ import {
   type DcSimulationReport
 } from '../../core/shield';
 import { escapeHtml } from '../../core/html';
-import { isLightTheme, state } from '../../core/state';
+import { state } from '../../core/state';
 import { t } from '../../i18n/index';
+import { isLightTheme } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument } from '../../types';
 
 export interface SchematicMeterState {
@@ -80,7 +81,7 @@ export function renderHardwareSchematicOverlay(
   // Project live CircuitDocument + active modules into a transient ShieldDocument for Auto-Schematic & DC Solver
   const synced = syncHardwareAndCircuitToShield({
     board,
-    catalog: state.catalog || CATALOG,
+    catalog: CATALOG,
     activeModules: state.active,
     circuit: doc,
     existingShield: state.shield,

@@ -3,8 +3,8 @@
 // Shared Live Board-SVG Crop Helper for Onboard Peripherals (Zero Duplicate DOM IDs, 100% SSOT via board.onboardZones)
 
 import { SVG_NS } from '../core/constants';
-import { state } from '../core/state';
 import type { BoardProfile } from '../types';
+import { getBoardPicture } from './workbench/shared';
 
 export interface OnboardCropOptions {
   className?: string;
@@ -19,7 +19,8 @@ export function buildOnboardBoardCropSvg(
   opts: OnboardCropOptions = {}
 ): SVGSVGElement | null {
   const zone = board.onboardZones?.find((z) => z.id === obId);
-  if (!zone || !state.boardSvgEl) return null;
+  const boardPicture = getBoardPicture();
+  if (!zone || !boardPicture) return null;
 
   const minPad = opts.minPad ?? 14;
   const pad = Math.max(minPad, Math.round(Math.min(zone.w, zone.h) * 0.22));
@@ -43,7 +44,7 @@ export function buildOnboardBoardCropSvg(
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', ariaLabel);
 
-  const boardClone = state.boardSvgEl.cloneNode(true) as SVGGElement;
+  const boardClone = boardPicture.cloneNode(true) as SVGGElement;
   boardClone.querySelectorAll(
     '#kcomp-pin-highlights, #kcomp-pin-hits, #kcomp-onboard-hit-layer, #kcomp-board-anchors-layer, #kcomp-breadboard-base, #kcomp-breadboard-rails, .kcomp-pin-hit, .hw-flash-group, .pin-drop-target, .pin-drop-snap'
   ).forEach((el) => el.remove());

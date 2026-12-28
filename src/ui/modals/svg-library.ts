@@ -3,7 +3,7 @@
 // Standalone Inkscape-Safe SVG Library Gallery Modal
 import { resolveAssetUrl } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { CATALOG } from '../../catalog';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import { listBoards } from '../../boards';
@@ -14,7 +14,7 @@ export function openSvgLibrary(): void {
     name: b.name,
     file: b.svgAsset
   }));
-  const compItems = (state.catalog?.components || []).map((c) => ({
+  const compItems = CATALOG.components.map((c) => ({
     id: c.id,
     name: c.name,
     file: c.svgFile

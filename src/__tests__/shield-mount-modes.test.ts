@@ -118,7 +118,7 @@ describe('#175 the inspector', () => {
   };
   const buttons = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[data-mod-mode]')];
 
-  beforeEach(() => Object.assign(state, { catalog: CATALOG, circuit: null, shield: null }));
+  beforeEach(() => Object.assign(state, { circuit: null, shield: null }));
   afterEach(() => Object.assign(state, { active: [], circuit: null, shield: null }));
 
   it('has one button for each mode of a module, and shows a single one as text', { timeout: 60_000 }, () => {

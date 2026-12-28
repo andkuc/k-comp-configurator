@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Footer Resource Gauges (SRAM / 5V USB Current), Clickable Warnings Bar & Canvas Tooltips
 import { escapeHtml } from '../../core/html';
-import { state, formatRamAmount } from '../../core/state';
+import { formatRamAmount } from '../../core/ram-format';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openSheet } from '../layout/sheet';
 import { computeCurrentBudget } from '../../core/hardware';
 import { t } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
-import { uiSessionStore } from '../../store/ui-session';
 import { reassignComponentPin, toggleOnboardComponent } from '../../store/project';
 import type { SramBreakdown, SupplyStatus, UsbCurrentEstimate, WarningItem, WarningQuickAction } from '../../types';
 import { offersSupply } from '../circuit-scope';
+import { selectOnCanvas } from '../workbench/canvas-selection';
 
 export function renderSram(sramInfo: SramBreakdown | number | null | undefined): void {
   const isObj = typeof sramInfo === 'object' && sramInfo !== null;
@@ -129,11 +130,7 @@ function bindWarningActions(root: HTMLElement, warns: WarningItem[], before: () 
       const w = warns[idx];
       if (!w || !w.target) return;
       before();
-      if (w.target.instanceId) {
-        state.focusedId = w.target.instanceId;
-        uiSessionStore.patch({ focusedId: w.target.instanceId });
-        appBus.emit('workspace:recompute');
-      }
+      if (w.target.instanceId) selectOnCanvas({ kind: 'module', instanceId: w.target.instanceId });
       appBus.emit('target:flash', w.target);
     });
   });

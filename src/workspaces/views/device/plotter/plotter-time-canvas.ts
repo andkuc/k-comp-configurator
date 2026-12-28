@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canvas 2D Time-Domain Renderer (ECG Timebase, 2-Point Δt/BPM Cursor, Hover Crosshair & PNG Header)
-import { isLightTheme } from '../../../../core/state';
+import { isLightTheme } from '../../../../store/ui-session';
 import {
   formatTimestampMs,
   sliceSamplesByTimeWindow,

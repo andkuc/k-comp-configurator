@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { GRID_SNAP } from '../core/constants';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { initI18n, t } from '../i18n';
@@ -16,6 +15,7 @@ import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { isLayerOpen, openDialog } from '../ui/layout/dialog';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
+import { getCanvasPhase } from '../ui/workbench/canvas-drag';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
 import { getVisibleCanvasCentre } from '../ui/workbench/layout';
 import { boundsIntersect, freeStartPoint, nextRepeatPoint, rotatedRectBounds, stepOffBoard } from '../ui/workbench/placement/geometry';
@@ -33,6 +33,10 @@ import {
   requestPlacement
 } from '../ui/workbench/placement/session';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
+import { canvasSelection } from '../store/canvas-selection';
+import { getViewBox, setViewBox } from '../ui/workbench/view-box';
 
 const BOARD = { minX: 400, minY: 150, maxX: 900, maxY: 550 };
 
@@ -106,28 +110,20 @@ function resetWorkbench(): void {
   setActiveBoard('kcomp-v2');
   state.boardId = 'kcomp-v2';
   state.codeProfile = 'board-driver-cpp';
-  state.catalog = CATALOG;
   state.active = [];
-  state.placedEntries = [];
-  state.breadboardRails = [];
+  resetCanvasDrawing();
   state.codeBlocks = [];
   state.circuit = null;
   state.shield = null;
   state.powerRailMode = 'smart';
-  state.focusedId = null;
+  canvasSelection.set(null);
   state.nextInst = 1;
   state.snapToGrid = true;
   state.onboardVariants = {};
   state.onboard = {};
-  state.vb = { x: 0, y: 0, w: 1600, h: 900 };
-  state.touchPointers.clear();
-  state.pinch = null;
-  state.panning = null;
+  setViewBox({ x: 0, y: 0, w: 1600, h: 900 });
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
   projectStore.reset();
 }
 
@@ -162,8 +158,7 @@ function bindShortcutsOnce(): void {
   if (shortcutsBound) return;
   shortcutsBound = true;
   bindGlobalShortcuts({
-    closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {},
-    recomputeAndRender: () => {}, quickRotateComponent: () => {}
+    closeInfoModal: () => {}, closeSettingsModal: () => {}, setHoveredNet: () => {}, setHwHover: () => {}
   });
 }
 
@@ -446,10 +441,10 @@ describe('#72 canvas touch routing (events.ts)', () => {
   });
 
   beforeEach(() => {
-    state.vb = { x: 0, y: 0, w: 1600, h: 900 };
+    setViewBox({ x: 0, y: 0, w: 1600, h: 900 });
     state.active = [];
-    state.placedEntries = [];
-    state.touchPointers.clear();
+    resetCanvasDrawing();
+    window.dispatchEvent(new Event('blur')); // no finger left from the test before
   });
 
   afterEach(() => {
@@ -465,14 +460,14 @@ describe('#72 canvas touch routing (events.ts)', () => {
     touch('pointerup', 1, { x: on.x + 300, y: on.y + 200 });
     const dragged = getPlacementSnapshot()!.placement.box;
     expect(Math.abs(dragged.x - (slot.x + 300))).toBeLessThanOrEqual(GRID_SNAP / 2);
-    expect(state.vb.x).toBe(0);
+    expect(getViewBox().x).toBe(0);
     expect(state.active).toEqual([]);
 
     const off = { x: 1500, y: 850 };
     touch('pointerdown', 2, off);
     touch('pointermove', 2, { x: off.x - 100, y: off.y });
     touch('pointerup', 2, { x: off.x - 100, y: off.y });
-    expect(state.vb.x).toBe(100);
+    expect(getViewBox().x).toBe(100);
     expect(getPlacementSnapshot()!.placement.box).toEqual(dragged);
     expect(state.active).toEqual([]);
     expect(isPlacementActive()).toBe(true);
@@ -484,12 +479,12 @@ describe('#72 canvas touch routing (events.ts)', () => {
     const on = { x: slot.x + 30, y: slot.y + 30 };
     touch('pointerdown', 1, on);
     touch('pointerdown', 2, { x: on.x + 200, y: on.y });
-    expect(state.pinch).not.toBeNull();
+    expect(getCanvasPhase()).toBe('pinching');
     touch('pointermove', 2, { x: on.x + 400, y: on.y });
-    expect(state.vb.w).toBeLessThan(1600);
+    expect(getViewBox().w).toBeLessThan(1600);
     touch('pointerup', 2, { x: on.x + 400, y: on.y });
     touch('pointerup', 1, on);
-    expect(state.pinch).toBeNull();
+    expect(getCanvasPhase()).toBe('idle');
     expect(getPlacementSnapshot()!.placement.box).toEqual(slot);
     expect(isPlacementActive()).toBe(true);
   });

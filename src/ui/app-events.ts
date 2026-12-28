@@ -4,7 +4,7 @@
 import type { FlashTargetOptions } from '../types';
 import { getActiveBoard, getActiveOnboardVariant, getNextOnboardVariantId } from '../boards';
 import { getSketchDownloadFilename } from '../core/code-profiles';
-import { isCatalogGroupMode, state } from '../core/state';
+import { state } from '../core/state';
 import { getProjectSlug } from '../core/project-name';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { appBus } from '../store';
@@ -13,24 +13,25 @@ import {
   toggleOnboardComponent
 } from '../store/project';
 import { activateWorkspace } from '../workspaces';
-import { applyPinLegendState, saveLayoutPrefs, setAutoSaveEnabled, toggleTheme } from './chrome-prefs';
+import { uiSessionStore } from '../store/ui-session';
+import { isAutoSaveEnabled, setAutoSaveEnabled, togglePinLegend, toggleTheme } from './chrome-prefs';
 import { chooseBoard } from './board-switcher';
 import { $, showToast } from './dom-utils';
 import { clearDraft, writeDraft } from './draft';
 import { redoStep, undoStep } from './history';
-import { renderCatalogList, renderCategoryTabs } from './inspector';
+import { groupCatalogBy, searchCatalog } from './inspector';
 import { closeDialog } from './layout/dialog';
 import { hasTouchPointer, isMobileShell } from './layout/viewport';
-import { refreshOpenBlockInfoSafe } from './lazy-modals';
+import { closeInfoDialog } from './modals';
 import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
 import {
   closeHudOptions, closeMobileMenu, closeProjectMenu, closeShortcutsHelp, toggleMobileMenu
 } from './topbar-chrome';
+import { selectOnCanvas } from './workbench/canvas-selection';
 import { placementInputFor } from './workbench/placement/input';
 
 export interface AppEventDeps {
-  recomputeAndRender: () => void;
   openPrintStopSheet: () => void;
   openProjectCharterLazy: () => Promise<void>;
   openSvgLibrary: () => void;
@@ -38,8 +39,6 @@ export interface AppEventDeps {
   openSettingsModal: () => void;
   closeSettingsModal: () => void;
   exportMasterSvg: () => void;
-  quickRotateComponent: (instanceId: string, deltaDeg: number) => void;
-  renderDockedComponentsAndWires: () => void;
   applyViewBox: () => void;
   setHoveredNet: (netId: string | null) => void;
   setHwHover: (hwId: string | null) => void;
@@ -52,12 +51,11 @@ function bindDialogClosers(dialog: string, button: string, close = (): void => c
   $(dialog)?.addEventListener('click', (e: MouseEvent) => { if (e.target === e.currentTarget) close(); });
 }
 
+const getSketch = (): string => appBus.invoke('codegen:getSketch') ?? '';
+
 export function bindUIEvents(deps: AppEventDeps): void {
   const searchInput = $('#searchInput') as HTMLInputElement | null;
-  searchInput?.addEventListener('input', (e: Event) => {
-    state.search = (e.target as HTMLInputElement).value;
-    renderCatalogList();
-  });
+  searchInput?.addEventListener('input', () => searchCatalog(searchInput.value));
   searchInput?.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Enter') return;
     const first = $('#catalogList .cat-item:not(.maxed)') as HTMLElement | null;
@@ -115,18 +113,15 @@ export function bindUIEvents(deps: AppEventDeps): void {
     }
   };
   appBus.on('ui:setAutoSave', ({ enabled }) => {
-    if (enabled !== !!state.autoSaveEnabled) switchAutoSave(enabled);
+    if (enabled !== isAutoSaveEnabled()) switchAutoSave(enabled);
   });
 
   const switchTheme = (): void => {
-    const next = toggleTheme();
-    showToast(next === 'light' ? t('toast.themeLight') : t('toast.themeDark'));
-    deps.renderDockedComponentsAndWires();
-    refreshOpenBlockInfoSafe();
+    showToast(toggleTheme() === 'light' ? t('toast.themeLight') : t('toast.themeDark'));
   };
   ($('#btnThemeToggle') as HTMLElement | null)?.addEventListener('click', switchTheme);
   appBus.on('ui:setTheme', ({ theme }) => {
-    if (theme !== state.theme) switchTheme();
+    if (theme !== uiSessionStore.get().theme) switchTheme();
   });
 
   ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', undoStep);
@@ -178,9 +173,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   ($('#btnPinLegendToggle') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
     e.stopPropagation();
-    state.pinLegendCollapsed = !state.pinLegendCollapsed;
-    applyPinLegendState();
-    saveLayoutPrefs();
+    togglePinLegend();
   });
 
   ($('#btnWireMode') as HTMLElement | null)?.addEventListener('click', () => {
@@ -216,8 +209,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
       } else if (hwId.startsWith('board_')) {
         deps.flashTarget({ boardAnchorId: hwId });
       } else {
-        state.focusedId = hwId;
-        deps.recomputeAndRender();
+        selectOnCanvas({ kind: 'module', instanceId: hwId });
         deps.flashTarget({ instanceId: hwId, panIfOffscreen: true });
       }
     });
@@ -255,12 +247,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   document.querySelectorAll<HTMLElement>('.grp-mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (isCatalogGroupMode(btn.dataset.groupMode)) {
-        state.groupMode = btn.dataset.groupMode;
-      }
-      state.category = 'All';
-      renderCategoryTabs();
-      renderCatalogList();
+      const { groupMode } = btn.dataset;
+      if (groupMode === 'topic' || groupMode === 'bus') groupCatalogBy(groupMode);
     });
   });
 
@@ -274,11 +262,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     showToast(nextVariant?.isLowMemory ? t('toast.oledPaged') : t('toast.oledFull'));
   });
 
-  const closeInfoModal = (): void => {
-    state.openInfoCompId = null;
-    closeDialog($('#compInfoModal'));
-  };
-  bindDialogClosers('#compInfoModal', '#btnCloseInfoModal', closeInfoModal);
+  bindDialogClosers('#compInfoModal', '#btnCloseInfoModal', closeInfoDialog);
   ($('#btnInfoAddComp') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
     const cid = ($('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId;
     if (!cid) return;
@@ -287,7 +271,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     } else {
       appBus.emit('placement:request', { id: cid, quick: e.shiftKey, input: placementInputFor(e), mobile: isMobileShell() });
     }
-    closeInfoModal(); // last: the focus goes back to a button that the change has just drawn again
+    closeInfoDialog(); // last: the focus goes back to a button that the change has just drawn again
   });
 
   const projMenuBtn = $('#btnProjectMenu') as HTMLElement | null;
@@ -306,12 +290,10 @@ export function bindUIEvents(deps: AppEventDeps): void {
   }
 
   bindGlobalShortcuts({
-    closeInfoModal,
+    closeInfoModal: closeInfoDialog,
     closeSettingsModal: deps.closeSettingsModal,
     setHoveredNet: deps.setHoveredNet,
-    setHwHover: deps.setHwHover,
-    recomputeAndRender: deps.recomputeAndRender,
-    quickRotateComponent: deps.quickRotateComponent
+    setHwHover: deps.setHwHover
   });
 
   ($('#btnExportDiagram') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.exportMasterSvg(); });
@@ -324,16 +306,14 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   ($('#btnCopyCode') as HTMLElement | null)?.addEventListener('click', async () => {
     const copyBtn = $('#btnCopyCode') as HTMLElement | null;
-    const codeText = state.latestSketch || ($('#codeOutput code') as HTMLElement | null)?.textContent || '';
-    await navigator.clipboard.writeText(codeText);
+    await navigator.clipboard.writeText(getSketch());
     if (copyBtn) {
       copyBtn.textContent = t('inspector.copied');
       setTimeout(() => { copyBtn.textContent = t('inspector.copyCode'); }, 1300);
     }
   });
   ($('#btnDownloadIno') as HTMLElement | null)?.addEventListener('click', () => {
-    const codeText = state.latestSketch || ($('#codeOutput code') as HTMLElement | null)?.textContent || '';
-    const blob = new Blob([codeText], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([getSketch()], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -352,23 +332,6 @@ export function bindUIEvents(deps: AppEventDeps): void {
       tab.classList.add('active');
       if (tab.dataset.tab) ($('#' + tab.dataset.tab) as HTMLElement | null)?.classList.add('active');
     });
-  });
-
-  ($('#masterSvg') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    const el = e.target as HTMLElement | null;
-    if (
-      state.suppressClick ||
-      el?.closest('.comp-card-svg') ||
-      el?.closest('.wire-drag-handle') ||
-      el?.closest('[data-dip]') ||
-      el?.closest('.ob-pcb-hit')
-    ) {
-      return;
-    }
-    if (state.focusedId) {
-      state.focusedId = null;
-      deps.recomputeAndRender();
-    }
   });
 
   const menuBtn = $('#btnMobileMenu') as HTMLElement | null;

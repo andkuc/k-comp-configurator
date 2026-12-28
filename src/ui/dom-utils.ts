@@ -32,10 +32,12 @@ export function syncProjectNameUI(): void {
   document.title = clean ? t('app.titleProject', { name: clean }) : t('app.title');
 }
 
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function showToast(msg: string, opts: ToastOptions | null = null): void {
   const el = $('#statusToast') as HTMLElement | null;
   if (!el) return;
-  if (state.toastTimer !== null) clearTimeout(state.toastTimer);
+  clearTimeout(toastTimer);
   if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
     const onAction = opts.onAction;
     el.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" class="toast-action-btn">${escapeHtml(opts.actionLabel)}</button>`;
@@ -44,18 +46,18 @@ export function showToast(msg: string, opts: ToastOptions | null = null): void {
     if (btn) {
       btn.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation();
-        if (state.toastTimer !== null) clearTimeout(state.toastTimer);
+        clearTimeout(toastTimer);
         el.classList.add('hidden');
         onAction();
       });
     }
     el.classList.remove('hidden');
-    state.toastTimer = setTimeout(() => el.classList.add('hidden'), opts.duration || 4800);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), opts.duration || 4800);
   } else {
     el.classList.remove('has-action');
     el.textContent = msg;
     el.classList.remove('hidden');
-    state.toastTimer = setTimeout(() => el.classList.add('hidden'), (opts && opts.duration) || 2600);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), (opts && opts.duration) || 2600);
   }
 }
 

@@ -3,11 +3,11 @@
 // Rule-based boundary ratchets for check-boundaries.mjs (#53): pure functions over per-file records, unit-tested in scripts.test.mjs.
 // Every baseline below may only shrink; growth is an error, shrinkage yields a tighten hint.
 
-/** The legacy global state singleton every ratchet below counts imports of. */
+/** The project for everybody who reads it (#54); every ratchet below counts imports of it. */
 export const STATE_MODULE = 'src/core/state.ts';
 
 /** [STATE-RATCHET] Ceiling for non-test files importing `core/state` (may only shrink). */
-export const STATE_IMPORT_CEILING = 73;
+export const STATE_IMPORT_CEILING = 52;
 
 /** [STATE-RATCHET] Zones where importing `core/state` is forbidden outright (pure codegen, headless services, catalog loaders). */
 export const STATE_FORBIDDEN_ZONES = ['src/core/codegen/', 'src/services/', 'src/catalog/'];
@@ -41,10 +41,7 @@ export const HEADLESS_PLUS_BASELINE = {
   // Browser JS embedded in the generated standalone iBOM / paper-template HTML, not executed by the app.
   'src/core/shield/export/ibom.ts': ['localStorage', 'window'],
   'src/core/shield/export/paper-template.ts': ['window'],
-  // #88: viewport check, theme / Auto-Save start detection and storage keys moved to src/ui/.
-  'src/core/state.ts': ['SVG*Element'],
-  'src/store/settings.ts': ['localStorage', 'window'],
-  'src/types/state.ts': ['SVG*Element']
+  'src/store/settings.ts': ['localStorage', 'window']
 };
 
 const BROWSER_TOKEN_PATTERNS = [

@@ -4,7 +4,6 @@
 import { getPatternSpec, PATTERN_REGISTRY, resolveDefaultPatternConfig } from '../../core/patterns';
 import { buildPatternEvalContextFromState } from '../../core/code-blocks';
 import { project } from '../../core/project-state';
-import { state } from '../../core/state';
 import { t } from '../../i18n/index';
 import type { CodeBlockInstance, PatternId, ProjectState } from '../../types';
 import { appBus } from '../bus';
@@ -31,7 +30,6 @@ export function addCodeBlock(type: string): void {
 
 export function removeCodeBlock(blockId: string): void {
   if (!project.codeBlocks.some((b) => b.blockId === blockId)) return;
-  if (state.editingBlockId === blockId) state.editingBlockId = null;
   appBus.emit('codeblock:spotlight', { blockId: null });
   changeProject((p) => { p.codeBlocks = p.codeBlocks.filter((b) => b.blockId !== blockId); });
 }

@@ -1,285 +1,34 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Draggable/Rotatable External Component Cards & Onboard-Mounted Wireless Slot Modules
-import { GRID_SNAP } from '../../core/constants';
+// Draws the cards of all modules, also of those plugged into the wireless slot of the board. Moving and turning: ./card-drag.
 import { escapeHtml } from '../../core/html';
-import { state, isLightTheme } from '../../core/state';
+import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { usesTouchSizes } from '../layout/viewport';
 import { getCompDef, getDisplayLabel } from '../../core/hardware';
-import { boardToMaster, type Point2D } from '../../core/routing';
+import { boardToMaster } from '../../core/routing';
 import { getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import type { ComponentDef } from '../../types';
 import { offersSupply } from '../circuit-scope';
-import type { DragHandlers } from '../input/drags';
-import { pointerKind } from '../input/gestures';
+import { getComponentArt } from '../component-art';
 import { setTouchTarget } from '../input/touch-model';
 import { buildMountedEsp01Art, buildMountedHc05Art } from './mounted-module-art';
 import { createSvgEl } from './shared';
-import {
-  clientToSvg, capturePointerSafe, releasePointerSafe,
-  prepareCardFlipTexts, updateCardTextOrientations,
-  computePlacedBoxes, renderRotationBadge,
-  type PlacedComponentBox
-} from './layout';
-import { setHoveredNet, renderWiresAndHandles } from './wire-layer';
+import { computePlacedBoxes, prepareCardFlipTexts, updateCardTextOrientations, type PlacedComponentBox } from './layout';
+import { renderWiresAndHandles } from './wire-layer';
 import { appBus } from '../../store/bus';
-import { editModule, removeComponent } from '../../store/project';
+import { canvasSelection } from '../../store/canvas-selection';
+import { removeComponent } from '../../store/project';
+import { isLightTheme } from '../../store/ui-session';
+import { updateCanvasDrawing } from './canvas-drawing';
+import { toggleModule } from './canvas-selection';
 import { renderComponentCard, type RenderedComponentCard } from './card-render';
-import type { CardChromeActions } from './card-chrome';
+import type { CardChromeOptions } from './card-chrome';
+import { isClickIgnored } from './click-guard';
 import { bindCanvasInfo } from './info-tip';
-import { bindModuleFocus, moduleTouch, rotateModule } from './module-actions';
+import { moduleTouch } from './module-actions';
 import type { PlacedComponentEntry } from './wires/types';
-
-bindModuleFocus({ get: () => state.focusedId, set: (instanceId) => { state.focusedId = instanceId; } });
-
-interface CardGesture {
-  instanceId: string;
-  pointerId: number;
-  moved: boolean;
-  entry: PlacedComponentEntry;
-}
-
-interface CompDragState extends CardGesture {
-  startSvg: Point2D;
-  origX: number;
-  origY: number;
-  w: number;
-  h: number;
-  dx: number;
-  dy: number;
-}
-
-interface CompRotateState extends CardGesture {
-  cx: number;
-  cy: number;
-  startAngle: number;
-  origRot: number;
-  currentRot: number;
-}
-
-/** A running drag or rotation only changes the picture; the project gets the result with the drop (#54). */
-export function startCompDrag(ev: PointerEvent, instId: string): DragHandlers | null {
-  const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instId);
-  if (!entry) return null;
-
-  ev.preventDefault();
-  ev.stopPropagation();
-  appBus.emit('tooltip:hide');
-  setHoveredNet(null);
-  const pf = $('#pinFlagsLayer'); if (pf) pf.innerHTML = '';
-
-  const drag: CompDragState = {
-    instanceId: instId,
-    pointerId: ev.pointerId,
-    startSvg: clientToSvg(ev.clientX, ev.clientY),
-    origX: entry.box.x,
-    origY: entry.box.y,
-    w: entry.box.w,
-    h: entry.box.h,
-    dx: 0,
-    dy: 0,
-    moved: false,
-    entry
-  };
-  state.dragComp = drag;
-  return { move: onCompDragMove, drop: onCompDragEnd, cancel: cancelCompDrag };
-}
-
-function onCompDragMove(ev: PointerEvent): void {
-  const dc = state.dragComp as CompDragState | null;
-  if (!dc) return;
-
-  if (!dc.moved) {
-    dc.moved = true;
-    capturePointerSafe(dc.pointerId);
-    $('#masterSvg').classList.add('comp-dragging');
-    appBus.emit('tooltip:hide');
-    // Raise dragged card to top of #componentsLayer WITHOUT destroying it!
-    if (dc.entry.cardG && dc.entry.cardG.parentNode) {
-      dc.entry.cardG.classList.add('is-dragging');
-      dc.entry.cardG.setAttribute('opacity', '1');
-      dc.entry.cardG.parentNode.appendChild(dc.entry.cardG);
-    }
-  }
-
-  const cur = clientToSvg(ev.clientX, ev.clientY);
-  const onGrid = state.snapToGrid && !ev.altKey;
-  // Without the grid the way counts in whole units: a card placed automatically may lie between them, back there it is 0
-  const wayTo = (orig: number, way: number): number => (onGrid ? Math.round((orig + way) / GRID_SNAP) * GRID_SNAP - orig : Math.round(way));
-  dc.dx = wayTo(dc.origX, cur.x - dc.startSvg.x);
-  dc.dy = wayTo(dc.origY, cur.y - dc.startSvg.y);
-
-  // Smooth 60fps in-place SVG translation (preserving any active rotation) — zero DOM thrashing!
-  const rot = dc.entry.box.inst.rotation || 0;
-  const cx = dc.origX + dc.w / 2;
-  const cy = dc.origY + dc.h / 2;
-  if (dc.entry.cardG) {
-    dc.entry.cardG.setAttribute(
-      'transform',
-      rot
-        ? `translate(${dc.dx}, ${dc.dy}) rotate(${rot}, ${cx.toFixed(1)}, ${cy.toFixed(1)})`
-        : `translate(${dc.dx}, ${dc.dy})`
-    );
-  }
-  // Re-route only wires & pin handles live with shifted coordinates
-  renderWiresAndHandles(dc.instanceId, dc.dx, dc.dy, rot);
-}
-
-function endCompDrag(): CompDragState | null {
-  const dc = state.dragComp as CompDragState | null;
-  if (!dc) return null;
-  releasePointerSafe(dc.pointerId);
-  if (dc.entry.cardG) dc.entry.cardG.classList.remove('is-dragging');
-  $('#masterSvg').classList.remove('comp-dragging');
-  state.dragComp = null;
-  return dc;
-}
-
-/** #86: a second finger (or `pointercancel`) puts the card back. */
-function cancelCompDrag(): void {
-  if (endCompDrag()?.moved) renderDockedComponentsAndWires();
-}
-
-function onCompDragEnd(): void {
-  const dc = endCompDrag();
-  if (!dc?.moved) return;
-  suppressCardClick();
-  editModule(dc.instanceId, (inst) => {
-    // Back where it was: a card that is placed automatically stays that way
-    if (dc.dx || dc.dy) inst.customPos = { x: Math.round(dc.origX + dc.dx), y: Math.round(dc.origY + dc.dy), w: dc.w, h: dc.h };
-  }, { redraw: 'always' });
-}
-
-/** The click after a drop is not for the card below. */
-function suppressCardClick(): void {
-  state.suppressClick = true;
-  setTimeout(() => { state.suppressClick = false; }, 80);
-}
-
-/** Rotation knob: turns past the drag threshold; the mouse shows the angle from the press on. */
-export function compRotateHandlers(press: PointerEvent, instId: string): DragHandlers {
-  const immediate = pointerKind(press.pointerType) === 'mouse';
-  let started = immediate;
-  if (immediate) startCompRotate(press, instId);
-  return {
-    immediate,
-    move(ev, inPlace) {
-      if (inPlace) return; // still a click: a hand that is not quite still must not turn the module
-      if (!started) startCompRotate(press, instId);
-      started = true;
-      onCompRotateMove(ev);
-    },
-    drop: onCompRotateEnd,
-    cancel: cancelCompRotate
-  };
-}
-
-function startCompRotate(ev: PointerEvent, instId: string): void {
-  const entry = state.placedEntries.find((e) => e.box.inst.instanceId === instId);
-  if (!entry) return;
-
-  ev.preventDefault();
-  ev.stopPropagation();
-  appBus.emit('tooltip:hide');
-  setHoveredNet(null);
-  const pf = $('#pinFlagsLayer'); if (pf) pf.innerHTML = '';
-
-  const cx = entry.box.x + entry.box.w / 2;
-  const cy = entry.box.y + entry.box.h / 2;
-  const pt = clientToSvg(ev.clientX, ev.clientY);
-  const startAngle = (Math.atan2(pt.y - cy, pt.x - cx) * 180) / Math.PI;
-  const origRot = entry.box.inst.rotation || 0;
-
-  if (entry.cardG) entry.cardG.classList.add('is-rotating');
-  $('#masterSvg').classList.add('comp-rotating');
-
-  const rotation: CompRotateState = {
-    instanceId: instId,
-    pointerId: ev.pointerId,
-    cx,
-    cy,
-    startAngle,
-    origRot,
-    currentRot: origRot,
-    moved: false,
-    entry
-  };
-  state.rotateComp = rotation;
-  renderRotationBadge(cx, cy, origRot);
-}
-
-function onCompRotateMove(ev: PointerEvent): void {
-  const rc = state.rotateComp as CompRotateState | null;
-  if (!rc) return;
-
-  const pt = clientToSvg(ev.clientX, ev.clientY);
-  const curAngle = (Math.atan2(pt.y - rc.cy, pt.x - rc.cx) * 180) / Math.PI;
-  let deg = rc.origRot + (curAngle - rc.startAngle);
-  deg = ((deg % 360) + 360) % 360;
-
-  if (ev.shiftKey) {
-    deg = Math.round(deg / 15) * 15;
-  } else {
-    deg = Math.round(deg);
-    // Subtle magnetic snap to cardinal angles (0, 90, 180, 270) within ±2°
-    for (const snap of [0, 90, 180, 270, 360]) {
-      if (Math.abs(deg - snap) <= 2) { deg = snap; break; }
-    }
-  }
-  if (deg >= 360) deg = 0;
-
-  if (deg !== rc.origRot && !rc.moved) {
-    rc.moved = true;
-    // Not on the press: with the pointer captured or the card raised, the knob gets no click and no double click (#126)
-    capturePointerSafe(rc.pointerId);
-    if (rc.entry.cardG && rc.entry.cardG.parentNode) {
-      rc.entry.cardG.setAttribute('opacity', '1');
-      rc.entry.cardG.parentNode.appendChild(rc.entry.cardG);
-    }
-  }
-  rc.currentRot = deg;
-
-  if (rc.entry.cardG) {
-    rc.entry.cardG.setAttribute('transform', `rotate(${deg}, ${rc.cx.toFixed(1)}, ${rc.cy.toFixed(1)})`);
-    updateCardTextOrientations(rc.entry.cardG, deg);
-  }
-  renderRotationBadge(rc.cx, rc.cy, deg);
-  renderWiresAndHandles(rc.instanceId, 0, 0, deg);
-}
-
-function endCompRotate(): CompRotateState | null {
-  const rc = state.rotateComp as CompRotateState | null;
-  if (!rc) return null;
-  releasePointerSafe(rc.pointerId);
-  if (rc.entry.cardG) rc.entry.cardG.classList.remove('is-rotating');
-  $('#masterSvg').classList.remove('comp-rotating');
-  $('#dragOverlayLayer').innerHTML = '';
-  state.rotateComp = null;
-  return rc;
-}
-
-function cancelCompRotate(): void {
-  if (endCompRotate()?.moved) renderDockedComponentsAndWires();
-}
-
-function onCompRotateEnd(): void {
-  const rc = endCompRotate();
-  if (!rc?.moved) return;
-  suppressCardClick();
-  editModule(rc.instanceId, (inst) => {
-    if (rc.currentRot === rc.origRot) return;
-    inst.rotation = rc.currentRot;
-    delete inst.wireWaypoints; // drawn for the old angle
-  }, { redraw: 'always' });
-}
-
-export function quickRotateComponent(instId: string, deltaDeg = 90): void {
-  const inst = state.active.find((i) => i.instanceId === instId);
-  if (!inst || getCompDef(inst.compId)?.onboardWirelessSlot) return;
-  rotateModule(inst, deltaDeg);
-}
 
 /** [i] and [✕] on a mounted module; a finger reaches them only while the module is selected. */
 function bindMountedButton(btnG: SVGElement, instId: string, run: () => void): void {
@@ -287,22 +36,23 @@ function bindMountedButton(btnG: SVGElement, instId: string, run: () => void): v
   setTouchTarget(btnG, {
     key: 'mounted-btn',
     direct() {
-      if (state.focusedId !== instId) return false;
+      if (canvasSelection.moduleId() !== instId) return false;
       run();
       return true;
     }
   });
 }
 
-function renderMountedWirelessModules(compLayer: Element): void {
+function renderMountedWirelessModules(compLayer: Element): PlacedComponentEntry[] {
   const mounted = state.active.filter((i) => getCompDef(i.compId)?.onboardWirelessSlot);
-  if (!mounted.length) return;
   const isConflict = mounted.length > 1;
   const light = isLightTheme();
+  const selectedId = canvasSelection.moduleId();
 
-  mounted.forEach((inst, idx) => {
+  return mounted.flatMap((inst, idx) => {
     const def = getCompDef(inst.compId);
-    if (!def) return;
+    if (!def) return [];
+    const isSelected = selectedId === inst.instanceId;
     const isHc05 = inst.compId === 'hc05';
     const rx = isHc05 ? 197 : 226; // pads (rx + 6, rx + 14) sit on the slot's contacts
     const ry = (isHc05 ? 198 : 204) + (isConflict && idx > 0 ? 7 : 0);
@@ -311,21 +61,18 @@ function renderMountedWirelessModules(compLayer: Element): void {
 
     const tl = boardToMaster(rx, ry);
     const br = boardToMaster(rx + rw, ry + rh);
-    const box = { inst, side: 'board', x: tl.x, y: tl.y, w: br.x - tl.x, h: br.y - tl.y };
-    const isFocused = !state.focusedId || state.focusedId === inst.instanceId;
-    const cardOpacity = state.focusedId && !isFocused ? 0.45 : 1;
-
+    const box: PlacedComponentEntry['box'] = { inst, x: tl.x, y: tl.y, w: br.x - tl.x, h: br.y - tl.y };
     const cardG = createSvgEl('g', {
-      class: `comp-card-svg onboard-mounted-module${state.focusedId === inst.instanceId ? ' is-focused' : ''}`,
+      class: `comp-card-svg onboard-mounted-module${isSelected ? ' is-focused' : ''}`,
       'data-inst-id': inst.instanceId,
-      opacity: cardOpacity
+      opacity: selectedId && !isSelected ? 0.45 : 1
     });
 
     const pcbG = createSvgEl('g', {
       transform: `translate(${getBoardGeometry().tx}, ${getBoardGeometry().ty}) scale(${getBoardGeometry().scale})`
     });
-    if (isHc05) buildMountedHc05Art(pcbG, rx, ry, rw, rh, state.focusedId === inst.instanceId, isConflict);
-    else buildMountedEsp01Art(pcbG, rx, ry, rw, rh, state.focusedId === inst.instanceId, isConflict);
+    if (isHc05) buildMountedHc05Art(pcbG, rx, ry, rw, rh, isSelected, isConflict);
+    else buildMountedEsp01Art(pcbG, rx, ry, rw, rh, isSelected, isConflict);
     cardG.appendChild(pcbG);
 
     // Compact quick-action buttons [i] & [✕] at top-right (stripped cleanly on SVG export!)
@@ -356,11 +103,9 @@ function renderMountedWirelessModules(compLayer: Element): void {
     bindMountedButton(rmBtnG, inst.instanceId, () => removeComponent(inst.instanceId));
     cardG.appendChild(rmBtnG);
 
-    cardG.addEventListener('click', (e: any) => {
+    cardG.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (state.suppressClick || e.target.closest('.comp-quick-btn')) return;
-      state.focusedId = state.focusedId === inst.instanceId ? null : inst.instanceId;
-      appBus.emit('workspace:recompute');
+      if (!isClickIgnored()) toggleModule(inst.instanceId);
     });
     bindCanvasInfo(cardG, (touch) => ({
       html: `<strong>${escapeHtml(getDisplayLabel(def))}</strong> (${escapeHtml(def.voltage)})<br><span class="tip-accent">${escapeHtml(t('tip.mountedSlot'))}</span>`
@@ -368,63 +113,48 @@ function renderMountedWirelessModules(compLayer: Element): void {
     }), { key: `card:${inst.instanceId}`, solid: true, ...moduleTouch(inst, def) });
 
     compLayer.appendChild(cardG);
-    state.placedEntries.push({ box, def, cardG, drawX: box.x, drawY: box.y, scale: 1, isBoardMounted: true });
+    return [{ box, def, cardG, drawX: box.x, drawY: box.y, scale: 1, isBoardMounted: true }];
   });
-}
-
-export function getCardChromeActions(): CardChromeActions {
-  return {
-    mobile: usesTouchSizes(),
-    offersSupply: offersSupply(state.circuit),
-    isClickSuppressed: () => state.suppressClick,
-    toggleFocus: (instanceId) => {
-      state.focusedId = state.focusedId === instanceId ? null : instanceId;
-      appBus.emit('workspace:recompute');
-    },
-    quickRotate: (instanceId, deltaDeg) => quickRotateComponent(instanceId, deltaDeg),
-    dragCard: startCompDrag,
-    rotateByHandle: compRotateHandlers
-  };
 }
 
 /** Static card look for the placement ghost (#70): cached module art, no buttons, handles or listeners. */
 export function renderGhostCard(box: PlacedComponentBox, def: ComponentDef): RenderedComponentCard {
   return renderComponentCard(box, def, {
     light: isLightTheme(),
-    svgEl: state.svgCache.get(def.svgFile),
+    svgEl: getComponentArt(def.svgFile),
     opacity: 1,
     focused: false,
     idPrefix: 'ghost_'
   });
 }
 
-export function renderDockedComponentsAndWires() {
+export function renderDockedComponentsAndWires(): void {
   const compLayer = $('#componentsLayer');
   compLayer.innerHTML = '';
-  state.placedEntries = [];
 
-  const placed = computePlacedBoxes();
+  const cards: PlacedComponentEntry[] = [];
   const light = isLightTheme();
-  const chrome = getCardChromeActions();
+  const selectedId = canvasSelection.moduleId();
+  const chrome: CardChromeOptions = { mobile: usesTouchSizes(), offersSupply: offersSupply(state.circuit) };
 
-  for (const box of placed) {
+  for (const box of computePlacedBoxes()) {
     const def = getCompDef(box.inst.compId);
     if (!def) continue;
-    const isFocused = !state.focusedId || state.focusedId === box.inst.instanceId;
+    const isSelected = selectedId === box.inst.instanceId;
     const { cardG, drawX, drawY, scale } = renderComponentCard(box, def, {
       light,
-      svgEl: state.svgCache.get(def.svgFile),
-      opacity: state.focusedId && !isFocused ? 0.42 : 1,
-      focused: state.focusedId === box.inst.instanceId,
+      svgEl: getComponentArt(def.svgFile),
+      opacity: selectedId && !isSelected ? 0.42 : 1,
+      focused: isSelected,
       idPrefix: box.inst.instanceId + '_',
       chrome
     });
     compLayer.appendChild(cardG);
     prepareCardFlipTexts(cardG, box);
     updateCardTextOrientations(cardG, box.inst.rotation || 0);
-    state.placedEntries.push({ box, def, cardG, drawX, drawY, scale });
+    cards.push({ box, def, cardG, drawX, drawY, scale });
   }
 
-  renderMountedWirelessModules(compLayer);
+  updateCanvasDrawing({ cards: [...cards, ...renderMountedWirelessModules(compLayer)] });
   renderWiresAndHandles(null, 0, 0);
 }

@@ -3,7 +3,6 @@
 // Headless Shield PCB Engine, Command Stack, 3D Assembly IR, Persistence & Lazy UI Suite (v0.5.0-a)
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, setActiveBoard } from '../boards';
-import { CATALOG } from '../catalog';
 import { validateProjectDocument } from '../core/document';
 import { summarizeShieldDocument } from '../core/shield-summary';
 import {
@@ -214,7 +213,6 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     projectStore.reset();
     const board = setActiveBoard('kcomp-v2');
     state.boardId = board.id;
-    state.catalog = CATALOG;
     state.active = [];
     state.codeBlocks = [];
 
@@ -255,7 +253,6 @@ describe('Lazy Shield PCB Workspace UI (v0.5.0-a)', () => {
   it('lazy-loads the Shield PCB workspace on K-Comp V2 and renders unsupported state cleanly on TinyArcBuddy', async () => {
     const kcomp = setActiveBoard('kcomp-v2');
     state.boardId = kcomp.id;
-    state.catalog = CATALOG;
     state.active = [];
     state.shield = null;
     projectStore.recompute();

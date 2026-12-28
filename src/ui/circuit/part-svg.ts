@@ -456,7 +456,7 @@ export function renderFramelessCircuitPartSvg(
       const cls = netId ? 'circuit-pin-hit wire-net-group' : 'circuit-pin-hit';
       return `
         <g class="${cls}${isPending ? ' is-pending' : ''}" data-circuit-pin="${escapeHtml(part.id)}" data-pin-id="${escapeHtml(p.pinId)}" data-pin-name="${escapeHtml(p.pinName)}"${netAttr} style="cursor:grab">
-          <circle cx="${p.localX}" cy="${p.localY}" r="9.5" fill="transparent"/>
+          <circle class="hit-area" cx="${p.localX}" cy="${p.localY}" r="9.5" fill="transparent"/>
           <circle class="circuit-pin-ring" cx="${p.localX}" cy="${p.localY}" r="7.5" fill="none" stroke="${dotFill}" stroke-width="1.6" pointer-events="none"/>
           <circle class="circuit-pin-dot drag-dot" cx="${p.localX}" cy="${p.localY}" r="${isPending ? 5.8 : 4.1}" fill="${dotFill}" stroke="${opts.lightTheme ? '#ffffff' : '#0b1120'}" stroke-width="1.4"/>
         </g>`;
@@ -468,7 +468,7 @@ export function renderFramelessCircuitPartSvg(
 
   return `
     <g transform="rotate(${rot}, ${CIRCUIT_PART_CX}, ${CIRCUIT_PART_CY})">
-      <rect x="6" y="4" width="${CIRCUIT_PART_W - 12}" height="${CIRCUIT_PART_H - 8}" fill="transparent"/>
+      <rect class="hit-area" x="6" y="4" width="${CIRCUIT_PART_W - 12}" height="${CIRCUIT_PART_H - 8}" fill="transparent"/>
       ${selRing}
       ${renderGraphicSvg(def, part.params)}
       ${pinDots}

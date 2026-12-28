@@ -447,7 +447,7 @@ export function computeBoardResources(board: BoardProfile, snap: HardwareSnapsho
 - **State:**
   - `uiSessionStore` gains `inspectorTab` and `inspectorDetailId`.
   - `wiringSubTab`, `pinFilter` and `collapsedPinGroups` are retired.
-  - The selection stays `focusedId` until #54 C2 splits the state.
+  - The selection is `canvasSelection` (done in #54 C2): one module, one part or one wire.
 - **Budgets:**
   - every new file stays under 450 lines (LOC ratchet);
   - no new dependency;
@@ -563,7 +563,7 @@ IDs are assigned when the rows move into `BACKLOG.md` after the decisions.
 ### 12.3 Selection model & master–detail ergonomics (`§6.1`, `H-D3`)
 
 - **Hidden double-click & desktop/touch mismatch:** Under "selecting never switches tabs on its own", clicking a module on the canvas while on `Board` or `Checks` yields no visible panel response on desktop, whereas touch (§6.8) opens the detail on a single tap.
-- **Back-and-forth tax when wiring sequentially:** Stepping through 7 modules via `← Modules` → scroll → click is repetitive, and the relationship between `← Modules` and clearing `focusedId` is unspecified.
+- **Back-and-forth tax when wiring sequentially:** Stepping through 7 modules via `← Modules` → scroll → click is repetitive, and the relationship between `← Modules` and clearing the selection is unspecified.
 - **Proposed refinements:**
   - **1:1 sync inside `Modules`:** single-click on a canvas card opens its detail directly; clicking empty canvas closes the detail and clears selection.
   - **Discoverable bridge from other tabs:** clicking a card while on `Board`, `Checks`, or `Code` keeps the current tab active (preventing surprise switches) but shows an explicit context strip (`BMP280 selected · [Open wiring & details →]`) or an inline floating action bar on the selected canvas card.

@@ -14,6 +14,8 @@ import { resolveFieldBounds, resolveFieldOptions } from '../core/patterns';
 import { getLocale, t } from '../i18n/index';
 import { appBus } from '../store/bus';
 import { removeCodeBlock, setCodeBlockField, setViewSetting } from '../store/project';
+import { uiSessionStore } from '../store/ui-session';
+import { isApiDrawerOpen } from './api-browser';
 
 export function setSpotlightBlock(blockId: string | null): void {
   const codePre = $('#codeOutput') as HTMLElement | null;
@@ -145,6 +147,7 @@ export function renderCodeBlocksUI(): void {
 
   const ctx = buildPatternEvalContextFromState();
   const blocks = state.codeBlocks || [];
+  const { editingBlockId } = uiSessionStore.get();
 
   if (countBadge) {
     countBadge.textContent = String(blocks.length);
@@ -153,7 +156,7 @@ export function renderCodeBlocksUI(): void {
 
   if (!blocks.length) {
     activeBar.classList.add('is-empty');
-    activeBar.classList.toggle('is-collapsed-empty', Boolean(state.apiDrawerOpen));
+    activeBar.classList.toggle('is-collapsed-empty', isApiDrawerOpen());
     activeBar.innerHTML = `<span class="cb-drop-hint">${escapeHtml(t('cb.dropHint'))}</span>`;
   } else {
     activeBar.classList.remove('is-empty', 'is-collapsed-empty');
@@ -166,7 +169,7 @@ export function renderCodeBlocksUI(): void {
         const warnObj = spec.validate(normCfg, ctx);
         const warnText = warnObj ? t(warnObj.key, warnObj.params || null) : null;
         const ram = spec.estimateSram(normCfg, ctx);
-        const isEditing = state.editingBlockId === blk.blockId;
+        const isEditing = editingBlockId === blk.blockId;
         const cfgBtn =
           spec.configSchema.length > 0
             ? `<button type="button" class="cb-chip-btn ${isEditing ? 'is-active' : ''}" data-cb-edit="${blk.blockId}" title="${escapeHtml(t('cb.editTitle'))}" aria-label="${escapeHtml(t('cb.editTitle'))}">⚙</button>`
@@ -202,7 +205,7 @@ export function renderCodeBlocksUI(): void {
       btn.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation();
         const bid = btn.dataset.cbEdit || null;
-        state.editingBlockId = state.editingBlockId === bid ? null : bid;
+        uiSessionStore.patch({ editingBlockId: editingBlockId === bid ? null : bid });
         renderCodeBlocksUI();
       });
     });
@@ -215,10 +218,9 @@ export function renderCodeBlocksUI(): void {
     });
   }
 
-  const editBlk = state.editingBlockId ? blocks.find((b) => b.blockId === state.editingBlockId) : null;
+  const editBlk = blocks.find((b) => b.blockId === editingBlockId);
   if (editorBox) {
     if (!editBlk) {
-      state.editingBlockId = null;
       editorBox.classList.add('hidden');
       editorBox.removeAttribute('data-editing-block');
       editorBox.removeAttribute('data-editing-lang');
@@ -240,7 +242,7 @@ export function renderCodeBlocksUI(): void {
 
     const html = buildPatternConfigEditorHtml(editBlk, ctx);
     if (!html) {
-      state.editingBlockId = null;
+      uiSessionStore.patch({ editingBlockId: null });
       editorBox.classList.add('hidden');
       editorBox.innerHTML = '';
       return;
@@ -253,7 +255,7 @@ export function renderCodeBlocksUI(): void {
     shownConfig = JSON.stringify(editBlk.config);
 
     editorBox.querySelector<HTMLElement>('#btnCloseCbEditor')?.addEventListener('click', () => {
-      state.editingBlockId = null;
+      uiSessionStore.patch({ editingBlockId: null });
       renderCodeBlocksUI();
     });
 

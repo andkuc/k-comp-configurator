@@ -133,7 +133,7 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
 
 /** The mount modes of a module as buttons; one that has only a single mode shows it as text. */
 function renderMountModeHtml(part: PlacedShieldPart, t: WorkspaceContext['t']): string {
-  const def = part.role === 'module-bridge' ? (state.catalog || CATALOG).components.find((c) => c.id === part.sourceModuleCompId) : undefined;
+  const def = part.role === 'module-bridge' ? CATALOG.components.find((c) => c.id === part.sourceModuleCompId) : undefined;
   const modes = def ? moduleMountModes(def) : [];
   if (modes.length === 0) return '';
   const title = escapeHtml(t('shield.mountModeLabel'));

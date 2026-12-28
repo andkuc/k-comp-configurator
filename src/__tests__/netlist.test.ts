@@ -10,6 +10,8 @@ import { deriveElectricalNetlist } from '../core/netlist';
 import { syncHardwareAndCircuitToShield } from '../core/circuit/shield-sync';
 import { addComponent, reassignComponentPin } from '../store/project';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
+import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 
 function setupBoard(boardId: string) {
   initI18n();
@@ -17,19 +19,13 @@ function setupBoard(boardId: string) {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = !!board.carrier?.defaultEnabled;
-  state.catalog = CATALOG;
   state.active = [];
-  state.breadboardRails = [];
-  state.carrierFeeders = [];
-  state.carrierWireMap = {};
+  resetCanvasDrawing();
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 
   projectStore.reset();
 }

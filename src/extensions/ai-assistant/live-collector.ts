@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Live Workspace Context Collector (Reads Existing Read-Only Store/Bus Contracts, Zero DOM)
+import { CATALOG } from '../../catalog';
 import { state } from '../../core/state';
 import {
   getDriverForComponent,
@@ -54,7 +55,7 @@ export function collectLiveAiContextPacket(): AiContextPacket {
     void loadDriverPackL10n(pack.packId, locale);
   }
 
-  const catalogById = new Map((state.catalog?.components || []).map((c) => [c.id, c]));
+  const catalogById = new Map(CATALOG.components.map((c) => [c.id, c]));
   const activeModules: AiPlacedModuleInfo[] = (state.active || []).map((inst) => {
     const def = catalogById.get(inst.compId);
     const driver = getDriverForComponent(inst.compId, state.codeProfile, derived.board.mcu, derived.board.defaultDriverPackId);

@@ -15,6 +15,7 @@ import { TOUCH_REACH_PX, getMovableSelection, hitTestTouch, type CanvasPoint } f
 import { selectedItemActions, type ShieldTargetHost } from '../workspaces/views/shield/touch-targets';
 import { CANVAS, createShieldTouchEnv, pointer, type ShieldTouchEnv } from './helpers/shield-touch-env';
 import { state } from './helpers/project-state';
+import { setAutoSaveEnabled } from '../ui/chrome-prefs';
 
 const AUTOSAVE_KEY = 'kcomp_autosave_v1';
 const FAR: CanvasPoint = { x: 8, y: 8 };
@@ -41,7 +42,7 @@ beforeEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
   state.shield = null;
-  state.autoSaveEnabled = true; // otherwise no draft is written at all
+  setAutoSaveEnabled(true); // otherwise no draft is written at all
   projectStore.reset(); // forgets the listeners of the test before
   bindDraft();
   env = createShieldTouchEnv();
@@ -60,7 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   closeSheet();
   state.shield = null;
-  state.autoSaveEnabled = false;
+  setAutoSaveEnabled(false);
   vi.useRealTimers();
 });
 

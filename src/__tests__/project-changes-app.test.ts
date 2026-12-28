@@ -20,6 +20,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { art, byId, DRAFT_MS, readDraft, startApp, toasts, type, wait } from './helpers/project-app';
 import { captureSnapshot } from './helpers/project-state';
 import { addTwoModules, blockId, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
+import { forgetComponentArt } from '../ui/component-art';
 
 const design = (): ProjectDocument['nodes'] => serializeProjectDocument().nodes;
 const messages = (): string[] => toasts.map((toast) => toast.msg);
@@ -30,7 +31,7 @@ describe('the buttons of the canvas and the topbar: one step each', () => {
   const BUTTONS: ReadonlyArray<{ name: string; board?: string; prepare?: () => unknown; run: () => unknown }> = [
     { name: 'supply mode', prepare: addTwoModules, run: () => byId('btnPowerRailMode').click() },
     { name: 'mode of the display', prepare: () => toggleOnboardComponent('onboard_oled'), run: () => byId('btnOledMode').click() },
-    { name: 'turn a module', prepare: addTwoModules, run: () => rotateModule(state.active[0], 90) },
+    { name: 'turn a module', prepare: addTwoModules, run: () => rotateModule(state.active[0].instanceId, 90) },
     { name: 'tidy up', prepare: addTwoModules, run: () => byId('btnAutoLayout').click() },
     {
       name: 'reset positions', prepare: async () => { await addTwoModules(); byId('btnAutoLayout').click(); },
@@ -141,7 +142,7 @@ describe('another board', () => {
 });
 
 describe('pictures that take time or do not arrive', () => {
-  beforeEach(() => { state.svgCache.clear(); });
+  beforeEach(() => { forgetComponentArt(); });
 
   it('two quick clicks on a module that may exist once: one module, one step', async () => {
     art.delayMs = 20;
@@ -168,7 +169,7 @@ describe('pictures that take time or do not arrive', () => {
     const one = captureSnapshot();
     await loadPreset('esp32_iot_starter');
     const two = captureSnapshot();
-    state.svgCache.clear();
+    forgetComponentArt();
     art.delayMs = 20;
     await Promise.all([performUndo(), wait(5).then(() => performUndo())]);
     expect([modules(), steps()]).toEqual([[], [0, 2]]);
@@ -181,7 +182,7 @@ describe('pictures that take time or do not arrive', () => {
   it('a change while an undo loads is not lost', async () => {
     await addComponent('bmp280');
     removeComponent(instanceId());
-    state.svgCache.clear();
+    forgetComponentArt();
     art.delayMs = 20;
     const undoing = performUndo();
     await wait(5);
@@ -220,7 +221,7 @@ describe('pictures that take time or do not arrive', () => {
     type(byId<HTMLInputElement>('projectNameInput'), 'Complete');
     const doc = serializeProjectDocument();
     resetToNewDesign();
-    state.svgCache.clear();
+    forgetComponentArt();
     art.missing = [getCompDef('bmp280')!.svgFile];
     expect(await openProject(doc)).toBe(true);
     expect([modules(), state.projectName]).toEqual([['bmp280', 'joystick-2axis'], 'Complete']);

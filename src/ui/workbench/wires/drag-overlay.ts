@@ -1,23 +1,24 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Rewire Drop-Target Overlay & Live Preview Wire (Inkscape-Safe, zero <filter>)
-import { state, isLightTheme } from '../../../core/state';
 import { $ } from '../../dom-utils';
 import { boardToMaster } from '../../../core/routing';
 import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
+import { isLightTheme } from '../../../store/ui-session';
 import { createSvgEl } from '../shared';
-import type { WireDragState } from './types';
+import { getViewBox } from '../view-box';
+import type { WireDragPicture } from './types';
 
-export function renderDragOverlay(): void {
+/** `null`: takes the picture away. */
+export function renderDragOverlay(dw: WireDragPicture | null): void {
   const layer = $('#dragOverlayLayer') as SVGGElement | null;
   if (!layer) return;
   layer.innerHTML = '';
-  const dw = state.dragWire as WireDragState | null;
   if (!dw) return;
 
   const validIds = new Set(dw.validTargets.map((tgt) => tgt.boardPinId));
-  const lockedIds = new Set((dw.lockedTargets || []).map((lt) => lt.boardPinId));
+  const lockedIds = new Set(dw.lockedTargets.map((lt) => lt.boardPinId));
   const light = isLightTheme();
 
   // Dim all non-valid board pins so valid green drop targets stand out immediately
@@ -33,7 +34,7 @@ export function renderDragOverlay(): void {
   }
 
   // Draw amber dashed indicators on pins locked by enabled onboard peripherals
-  for (const lt of (dw.lockedTargets || [])) {
+  for (const lt of dw.lockedTargets) {
     const isHov = Boolean(dw.hoveredLocked && dw.hoveredLocked.boardPinId === lt.boardPinId);
     layer.appendChild(createSvgEl('circle', {
       cx: lt.masterPt.x.toFixed(1),
@@ -139,10 +140,11 @@ export function renderDragOverlay(): void {
     ? t('drag.dropTo', { label: dw.snappedTarget.label })
     : (dw.hoveredLocked ? t('drag.lockedHint', { label: dw.hoveredLocked.label }) : t('drag.prompt'));
   const pw = pillText.length * 6.2 + 16;
-  const vbLeft = state.vb.x + 8;
-  const vbRight = state.vb.x + state.vb.w - pw - 8;
+  const vb = getViewBox();
+  const vbLeft = vb.x + 8;
+  const vbRight = vb.x + vb.w - pw - 8;
   const px = Math.max(vbLeft, Math.min(vbRight, end.x - pw / 2));
-  const preferAbove = end.y - 44 >= state.vb.y + 6;
+  const preferAbove = end.y - 44 >= vb.y + 6;
   const py = preferAbove ? (end.y - 44) : (end.y + 24);
 
   layer.appendChild(createSvgEl('rect', {

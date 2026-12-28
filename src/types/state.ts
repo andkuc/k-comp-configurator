@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import type { CatalogData, ComponentDef, ComponentPinSpec } from './catalog';
+import type { ComponentDef, ComponentPinSpec } from './catalog';
 import type { DipSwitchSpec } from './board';
 import type { CodeBlockInstance, PinAttachment, ProjectProposal, WireWaypoint } from './project';
 import type { CodeProfileId } from './codegen';
@@ -131,8 +131,6 @@ export interface ViewBoxRect {
   h: number;
 }
 
-export type CatalogGroupMode = 'topic' | 'bus';
-
 /**
  * The three things in a project that undo keeps apart (#54): the design itself with circuit and Shield, the project name with
  * the charter, and the settings of the view.
@@ -165,55 +163,6 @@ export interface ProjectState {
 export type ProjectView = {
   readonly [K in keyof ProjectState]: K extends 'circuit' | 'shield' ? ProjectState[K] : DeepReadonly<ProjectState[K]>;
 };
-
-/** What the UI remembers beside the project: selection, view, open panels, drags. */
-export interface WorkbenchUiState {
-  catalog: CatalogData | null;
-  boardSvgEl: SVGGElement | null;
-  printModalTab: 'labsheet' | 'charter';
-  theme: 'dark' | 'light';
-  hoveredNet: string | null;
-  svgCache: Map<string, SVGElement>;
-  placedEntries: any[];
-  breadboardRails: any[];
-  carrierFeeders: any[];
-  carrierWireMap: Record<string, any>;
-  focusedId: string | null;
-  search: string;
-  groupMode: CatalogGroupMode;
-  category: string;
-  vb: ViewBoxRect;
-  panning: any;
-  touchPointers: Map<number, { clientX: number; clientY: number }>;
-  pinch: any;
-  resizingSidebar: boolean;
-  resizingInspector: boolean;
-  resizingApi: boolean;
-  sidebarCollapsed: boolean;
-  inspectorCollapsed: boolean;
-  pinFilter: string;
-  wiringSubTab: string;
-  pinLegendCollapsed: boolean;
-  hoveredHwId: string | null;
-  collapsedPinGroups: Set<string>;
-  autoSaveEnabled: boolean;
-  latestSketch: string;
-  editingBlockId: string | null;
-  openBlockInfo: string | null;
-  apiDrawerOpen: boolean;
-  apiShowAll: boolean;
-  apiSearch: string;
-  apiExpandedKey: string | null;
-  openInfoCompId: string | null;
-  suppressClick: boolean;
-  dragComp: any;
-  rotateComp: any;
-  dragWire: any;
-  dragWireSeg: any;
-  toastTimer: ReturnType<typeof setTimeout> | null;
-}
-
-export interface WorkbenchState extends ProjectView, WorkbenchUiState {}
 
 export interface UartAssignment {
   kind: 'hw' | 'sw';

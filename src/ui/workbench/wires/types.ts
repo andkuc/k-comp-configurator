@@ -13,7 +13,6 @@ import type {
   Point2D,
   RoutedWireGeometry,
   RoutingEdge,
-  SegmentAxis,
   SmartWireJob
 } from '../../../core/routing';
 import type { BreadboardHoleAssignment } from '../../../core/breadboard';
@@ -79,24 +78,14 @@ export interface LockedDropTarget {
   masterPt: Point2D;
 }
 
-export interface WireDragState {
-  instanceId: string;
-  pointerId: number;
-  compPinId: string;
-  color: string;
-  isI2C: boolean;
-  startPt: Point2D;
-  exitX: number;
-  vertical: boolean;
-  validTargets: WireDropTarget[];
-  lockedTargets: LockedDropTarget[];
-  snappedTarget: WireDropTarget | null;
-  hoveredLocked: LockedDropTarget | null;
-  cursorPt: Point2D;
-  /** Focus before the press (a drag focuses its component; a cancel restores this, #86). */
-  prevFocusedId: string | null;
-  /** Gives the original wire, faded during the drag, its look back. */
-  unfadeWire: () => void;
+/** What the overlay of a rewire drag shows (drag-overlay.ts). */
+export interface WireDragPicture extends Readonly<Pick<WireDragMeta, 'startPt' | 'exitX' | 'vertical'>> {
+  readonly color: string;
+  readonly validTargets: readonly WireDropTarget[];
+  readonly lockedTargets: readonly LockedDropTarget[];
+  readonly snappedTarget: WireDropTarget | null;
+  readonly hoveredLocked: LockedDropTarget | null;
+  readonly cursorPt: Point2D;
 }
 
 export interface PlacedComponentBox {
@@ -115,7 +104,7 @@ export interface PlacedComponentEntry {
   scale: number;
   drawX: number;
   drawY: number;
-  cardG?: SVGGElement | null;
+  cardG: SVGElement;
 }
 
 export interface NetMeta {
@@ -152,17 +141,4 @@ export interface WireRenderTheme {
   light: boolean;
   haloCol: string;
   dotOutline: string;
-}
-
-export interface WireSegmentDragState {
-  instanceId: string;
-  compPinId: string;
-  pointerId: number;
-  segIdx: number;
-  axis: SegmentAxis;
-  basePts: Point2D[];
-  latestPts: Point2D[];
-  moved: boolean;
-  wireEl: SVGPathElement | null;
-  haloEl: SVGPathElement | null;
 }

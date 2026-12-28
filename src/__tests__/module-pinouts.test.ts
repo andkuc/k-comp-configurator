@@ -16,6 +16,7 @@ import { buildComponentApiCardHtml } from '../ui/api-browser';
 import { openComponentInfo } from '../ui/modals';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import { state } from './helpers/project-state';
+import { giveEveryModuleArt } from './helpers/component-art';
 
 const MODULES = resolve(process.cwd(), 'catalog/modules');
 
@@ -65,16 +66,12 @@ function resetEnv(boardId: string): void {
   state.boardId = board.id;
   state.codeProfile = board.defaultCodeProfile;
   state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  state.catalog = CATALOG;
   state.active = [];
   state.nextInst = 1;
   state.powerRailMode = 'smart';
   state.onboard = {};
   for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
-  state.svgCache.clear();
-  for (const comp of CATALOG.components) {
-    state.svgCache.set(comp.svgFile, document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
-  }
+  giveEveryModuleArt();
 }
 
 describe('External module drawings: pinouts match the real hardware', () => {
