@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Dependency KiCad 8 (.kicad_pcb) S-Expression Exporter (Decision 6A — Zero-Lock-In Escape Hatch)
-import type { BoardProfile, FootprintPadDef, IntUm, PointUm, ShieldDocument } from '../../../types';
+import type { BoardProfile, FootprintPadDef, IntUm, PlacedShieldPart, PointUm, ShieldDocument } from '../../../types';
 import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
-import { computeShieldCopperPours, getZonePolygonUm, type ComputedPourIsland } from '../copper-pour';
+import { computeShieldCopperPours, getZonePolygonUm, type ComputedCopperPourReport } from '../copper-pour';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
 import { flattenGraphicItem } from '../graphics-geom';
@@ -28,17 +28,25 @@ function padShapeKiCad(shape: string): string {
   return 'circle';
 }
 
-/** One pad of a footprint, seen from the part. */
-function padLine(pad: FootprintPadDef, isBottom: boolean, netNo: number, netName: string): string {
+/** KiCad counts angles the other way round. */
+const kicadAngle = (deg: number): number => (360 - (((deg % 360) + 360) % 360)) % 360;
+
+const angleSuffix = (angle: number): string => (angle ? ` ${angle}` : '');
+
+/** One pad of a footprint: its place is seen from the part, but its angle from the board (#206). */
+function padLine(pad: FootprintPadDef, part: PlacedShieldPart, netNo: number, netName: string): string {
+  const isBottom = part.side === 'bottom';
+  const angle = kicadAngle(part.rotationDeg);
   const type = { npth: 'np_thru_hole', smd: 'smd', tht: 'thru_hole' }[pad.kind];
   const smdLayers = isBottom ? '"B.Cu" "B.Mask"' : '"F.Cu" "F.Mask"';
   const drill = pad.drillUm ? ` (drill ${fmtMm(pad.drillUm)})` : '';
   const corner = pad.shape === 'roundrect' ? ` (roundrect_rratio ${pad.cornerRatio ?? 0.25})` : '';
   const net = pad.kind === 'npth' ? '' : ` (net ${netNo} "${escSexp(netName)}")`;
   // KiCad turns the spokes of round pads by 45° on its own. Filled again there, a pin between two others lost its joint (#203).
-  const spokes = pad.kind !== 'npth' && pad.shape === 'circle' ? ' (thermal_bridge_angle 90)' : '';
+  // Ours always point along the edges of the board, and the angle is counted from the pad.
+  const spokes = pad.kind !== 'npth' && pad.shape === 'circle' ? ` (thermal_bridge_angle ${90 - (angle % 90)})` : '';
   return (
-    `    (pad "${escSexp(pad.id)}" ${type} ${padShapeKiCad(pad.shape)} (at ${fmtMm(isBottom ? -pad.xUm : pad.xUm)} ${fmtMm(pad.yUm)})` +
+    `    (pad "${escSexp(pad.id)}" ${type} ${padShapeKiCad(pad.shape)} (at ${fmtMm(isBottom ? -pad.xUm : pad.xUm)} ${fmtMm(pad.yUm)}${angleSuffix(angle)})` +
     ` (size ${fmtMm(pad.widthUm)} ${fmtMm(pad.heightUm)})${drill} (layers ${pad.kind === 'smd' ? smdLayers : '"*.Cu" "*.Mask"'})${corner}${net}${spokes})`
   );
 }
@@ -51,7 +59,7 @@ function padLine(pad: FootprintPadDef, isBottom: boolean, netNo: number, netName
 export function generateShieldKicadPcb(
   doc: ShieldDocument,
   board: BoardProfile,
-  cachedIslands?: ReadonlyArray<ComputedPourIsland>
+  cachedPours?: Pick<ComputedCopperPourReport, 'islands' | 'emptyZoneIds'>
 ): string {
   const eff = resolveEffectiveOutline(doc);
   const ob = getOutlineBoundsUm(eff.outline.polygon);
@@ -61,7 +69,7 @@ export function generateShieldKicadPcb(
   const mapX = (xUm: IntUm): string => fmtMm(xUm + offXUm);
   const mapY = (yUm: IntUm): string => fmtMm(yUm + offYUm);
 
-  const islands = cachedIslands ?? computeShieldCopperPours(doc, board).islands;
+  const { islands, emptyZoneIds } = cachedPours ?? computeShieldCopperPours(doc, board);
   const netIndex = new Map<string, number>();
   const netLabels = new Map<string, string>();
   const lines: string[] = [
@@ -114,14 +122,14 @@ export function generateShieldKicadPcb(
     const silkLayer = part.side === 'bottom' ? 'B.SilkS' : 'F.SilkS';
     // Reference/Value live on Fab: the printed labels are the automatic gr_text items below (#75)
     const fabLayer = part.side === 'bottom' ? 'B.Fab' : 'F.Fab';
-    const kRot = ((360 - (part.rotationDeg % 360)) + 360) % 360;
+    const mirrored = part.side === 'bottom' ? ' (justify mirror)' : '';
 
     lines.push(
       `  (footprint "KComp:${escSexp(fp.id)}"`,
       `    (layer "${layer}")`,
-      `    (at ${mapX(part.xUm)} ${mapY(part.yUm)}${kRot ? ` ${kRot}` : ''})`,
-      `    (property "Reference" "${escSexp(part.refDes)}" (at 0 -2.2 0) (layer "${fabLayer}") (effects (font (size 1 1) (thickness 0.15))))`,
-      `    (property "Value" "${escSexp(part.valueLabel)}" (at 0 2.2 0) (layer "${fabLayer}") (effects (font (size 0.9 0.9) (thickness 0.15))))`
+      `    (at ${mapX(part.xUm)} ${mapY(part.yUm)}${angleSuffix(kicadAngle(part.rotationDeg))})`,
+      `    (property "Reference" "${escSexp(part.refDes)}" (at 0 -2.2 0) (layer "${fabLayer}") (effects (font (size 1 1) (thickness 0.15))${mirrored}))`,
+      `    (property "Value" "${escSexp(part.valueLabel)}" (at 0 2.2 0) (layer "${fabLayer}") (effects (font (size 0.9 0.9) (thickness 0.15))${mirrored}))`
     );
 
     const mapLocalX = (xUm: IntUm): string => fmtMm(part.side === 'bottom' ? -xUm : xUm);
@@ -139,7 +147,7 @@ export function generateShieldKicadPcb(
 
     for (const pad of fp.pads) {
       const netNo = netIndex.get(part.padNets[pad.id] || '') ?? 0;
-      lines.push(padLine(pad, part.side === 'bottom', netNo, netNo > 0 ? part.padNets[pad.id] : ''));
+      lines.push(padLine(pad, part, netNo, netNo > 0 ? part.padNets[pad.id] : ''));
     }
 
     lines.push(`  )`);
@@ -176,14 +184,13 @@ export function generateShieldKicadPcb(
     const sw = fmtMm(g.strokeWidthUm ?? 180);
     if (g.kind === 'text' && g.text) {
       const h = fmtMm(g.heightUm ?? 1200);
-      const rot = ((360 - ((g.rotationDeg ?? 0) % 360)) + 360) % 360;
       const justifyParts: string[] = [];
       if (g.align === 'left') justifyParts.push('left');
       else if (g.align === 'right') justifyParts.push('right');
       if (g.mirror ?? (g.layer === 'B.SilkS' || g.layer === 'B.Cu')) justifyParts.push('mirror');
       const justSpec = justifyParts.length > 0 ? ` (justify ${justifyParts.join(' ')})` : '';
       lines.push(
-        `  (gr_text "${escSexp(g.text)}" (at ${mapX(g.xUm)} ${mapY(g.yUm)}${rot ? ` ${rot}` : ''}) (layer "${g.layer}") (effects (font (size ${h} ${h}) (thickness ${sw}))${justSpec}))`
+        `  (gr_text "${escSexp(g.text)}" (at ${mapX(g.xUm)} ${mapY(g.yUm)}${angleSuffix(kicadAngle(g.rotationDeg ?? 0))}) (layer "${g.layer}") (effects (font (size ${h} ${h}) (thickness ${sw}))${justSpec}))`
       );
     } else if (g.kind === 'qr-project' && g.text) {
       const qr = buildQrSilkscreenRectsUm(g.text, g.xUm, g.yUm, g.sizeUm ?? 9000);
@@ -245,9 +252,11 @@ export function generateShieldKicadPcb(
   }
 
   // 7. Copper Zones (+ computed fills). KiCad takes a fill without `filled_areas_thickness no` for a drawing with a pen of
-  // `min_thickness` and makes it wider (#200).
-  const zoneRanks = rankZonesForKicad(doc.zones);
-  for (const z of doc.zones) {
+  // `min_thickness` and makes it wider (#200). A zone without copper stays out: KiCad fills every zone it finds again, also a
+  // cleared one and one that was all dead copper (#206).
+  const zones = doc.zones.filter((z) => z.poured !== false && !emptyZoneIds.includes(z.id));
+  const zoneRanks = rankZonesForKicad(zones);
+  for (const z of zones) {
     const nNum = netIndex.get(z.netId) ?? 0;
     const pts = getZonePolygonUm(doc, z).map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
     const zoneIslands = islands.filter((i) => i.zoneId === z.id);
@@ -260,7 +269,7 @@ export function generateShieldKicadPcb(
       `    (connect_pads ${z.thermalRelief ? '' : 'yes '}(clearance ${fmtMm(z.clearanceUm)}))`,
       `    (min_thickness ${fmtMm(doc.rules.minTraceWidthUm)})`,
       `    (filled_areas_thickness no)`,
-      `    (fill yes (thermal_gap ${fmtMm(z.thermalGapUm)}) (thermal_bridge_width ${fmtMm(z.thermalSpokeWidthUm)}))`,
+      `    (fill yes ${z.removeDeadCopper ? '' : '(island_removal_mode 1) '}(thermal_gap ${fmtMm(z.thermalGapUm)}) (thermal_bridge_width ${fmtMm(z.thermalSpokeWidthUm)}))`,
       `    (polygon (pts ${pts}))`
     );
     for (const isl of zoneIslands) {

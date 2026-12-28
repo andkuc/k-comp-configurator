@@ -145,7 +145,7 @@ export async function runShieldExportAction(
   }
 
   if (action === 'kicad') {
-    const kicad = generateShieldKicadPcb(store.doc, store.board, cachedIslands);
+    const kicad = generateShieldKicadPcb(store.doc, store.board, store.pours ?? undefined);
     const fname = `${slug}.kicad_pcb`;
     downloadBlob(fname, kicad, 'text/plain;charset=utf-8');
     appBus.emit('ui:toast', { msg: t('shield.exportDone', { file: fname }) });
