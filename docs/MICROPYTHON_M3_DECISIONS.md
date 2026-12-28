@@ -1,6 +1,6 @@
 # MicroPython ESP32-S3 — Milestone M3 (`micropython-esp32` Driver-Pack v3) Decision Log
 
-> **Status:** `ON HOLD / PARKED` (tracked in [`docs/BACKLOG.md`](./BACKLOG.md) as `#18` / `#31`)  
+> **Status:** `ON HOLD / PARKED` (tracked in [`docs/BACKLOG.md`](./BACKLOG.md) as `#31`; `M1` and `M2` were `#18`, closed in [`docs/BACKLOG_DONE.md`](./BACKLOG_DONE.md))  
 > **Prerequisites already shipped:**
 > - **M1 (Done):** Pluggable `CodeEmitter` registry (`src/core/codegen/`), `micropython-esp32` profile on ESP32-S3 (`machine.Pin`, `I2C`, `ADC.ATTN_11DB`, `PWM`, `UART`, `neopixel`, `network`), all structure blocks with `time.ticks_ms()`/`time.ticks_diff()`, zero-dependency Python syntax highlighter, `.py` export & language-aware UI labels.
 > - **M2 (Done):** Zero-dependency serverless Web Serial Raw-REPL uploader (`MicroPythonReplFlasher`), standalone Layer-0 `_kcomp_selftest.py` (`@KTEST` protocol without touching `main.py`), and Device Workspace **`Upload & Run .py`** & **`Run Self-Test (.py)`** controls (100% serverless, no compile server needed).
