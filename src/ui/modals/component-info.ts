@@ -7,7 +7,7 @@ import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import {
   canAddComponent, formatVolts, getCompDef, countActiveByCompId, getDisplayLabel,
-  getEffectiveMaxPerDesign, getPinOccupancy, withPartNames
+  getEffectiveMaxPerDesign, withPartNames
 } from '../../core/hardware';
 import { badgeClass } from '../inspector';
 import {
@@ -26,6 +26,7 @@ import { normalizeCodeProfile } from '../../core/code-profiles';
 import { t, tComp, getLocale } from '../../i18n/index';
 import { noLibraryComment } from '../api-compat-badge';
 import { getActiveBoard } from '../../boards';
+import { projectStore } from '../../store';
 import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
 import { getInfoDialogId, openInfoDialog } from './info-dialog';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
@@ -122,7 +123,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
     return '';
   }
 
-  const pinOccupancy = getPinOccupancy();
+  const { pinOccupancy } = projectStore.getDerived();
   const activeInsts = state.active.filter((i) => i.compId === def.id);
   const assignedInstIds = new Set(activeInsts.map((i) => i.instanceId));
   let hasLiveChips = false;
@@ -133,7 +134,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
   const renderLivePinChip = (bpId: string, role: string | undefined, compPinId: string): string => {
     hasLiveChips = true;
     const lbl = shortBoardPinText(bpId, role);
-    const { claim: ext, onboard: ob, parts } = pinOccupancy(bpId);
+    const { claim: ext, onboard: ob, parts } = pinOccupancy[bpId];
     const assignedHere = activeInsts.some((inst) => inst.pinMap[compPinId] === bpId);
 
     if (assignedHere) {
@@ -298,10 +299,10 @@ export function openComponentInfo(compId: string): void {
   const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, lang) : null;
 
   const roleTitle = getDisplayLabel(def);
-  const cnt = countActiveByCompId(def.id);
-  const effLimit = getEffectiveMaxPerDesign(def.id);
+  const cnt = countActiveByCompId(state, def.id);
+  const effLimit = getEffectiveMaxPerDesign(state, def.id);
   const max = effLimit.max;
-  const maxed = !canAddComponent(def.id);
+  const maxed = !canAddComponent(state, def.id);
   const effectiveSram = activeDriver ? activeDriver.sramBytes.default : (def.sram || 0);
 
   $('#infoModalTitle').textContent = roleTitle;

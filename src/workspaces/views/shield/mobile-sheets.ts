@@ -3,7 +3,7 @@
 // Shield Sheet Contents (#96): the desktop panels, options and popovers again, inside a sheet. `.shield-palette` and
 // `.shield-inspector` stay as wrappers because the event binders look for them.
 import { escapeHtml } from '../../../core/html';
-import type { DerivedWorkspace } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import { bindShieldHudEvents, type ShieldChromeHost } from './chrome-events';
 import { bindShieldGridDialogEvents, renderShieldGridDialogHtml } from './grid-dialog';

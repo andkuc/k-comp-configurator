@@ -3,7 +3,7 @@
 // Phase v0.5.0-e Verification: Virtual DC Multimeter Solver, Single-Graph Auto-Schematic,
 // ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb S-Expression Export & #cfg= 6 KB URL Guard
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { encodeShareDocumentWithShieldGuard } from '../core/document';
 import {
   ShieldCommandStack,
@@ -26,7 +26,7 @@ import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 function verifyBalancedSexp(sexp: string): void {
   let depth = 0;
@@ -183,8 +183,7 @@ describe('ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb Export & #cfg= 6 KB U
   it('enforces Decision 4A #cfg= 6 KB URL guard by keeping small shields intact and stripping dense routing when over limit', async () => {
     initI18n();
     projectStore.reset();
-    const board = setActiveBoard('kcomp-v2');
-    state.boardId = board.id;
+    const board = useBoard('kcomp-v2');
     state.active = [];
     state.codeBlocks = [];
 
@@ -217,8 +216,7 @@ describe('Lazy Shield Workspace v0.5.0-e UI (Auto-Schematic, Multimeter, Silkscr
     projectStore.reset();
     resetWorkspaceShell();
     settingsStore.applyPreset('professional', false);
-    const board = setActiveBoard('kcomp-v2');
-    state.boardId = board.id;
+    useBoard('kcomp-v2');
     state.active = [];
     state.circuit = null;
     state.shield = null;
@@ -231,7 +229,7 @@ describe('Lazy Shield Workspace v0.5.0-e UI (Auto-Schematic, Multimeter, Silkscr
 
   it('switches Board Preview, Silkscreen QR, Package THT->SMD & KiCad controls in the 4-phase Shield UI', async () => {
     const { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } = await import('../core/circuit');
-    const board = setActiveBoard('kcomp-v2');
+    const board = useBoard('kcomp-v2');
     const r = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor', { params: { resistanceOhm: 330 } });
     const led = addDiscretePart(r.doc, 'led', { params: { color: 'green' } });
     let cDoc = assignPartPinNet(led.doc, board, r.part.id, '1', { kind: 'board-pin', boardPinId: 'D8' });

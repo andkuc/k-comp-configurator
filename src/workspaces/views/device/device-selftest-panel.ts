@@ -15,7 +15,8 @@ import {
   type SelfTestCheckItem,
   type SelfTestSpec
 } from '../../../services';
-import { appBus, type DerivedWorkspace } from '../../../store/bus';
+import { appBus } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import { triggerDownload, type DeviceViewHostContext } from './shared';
 
 export interface DeviceSelfTestPanelDeps extends DeviceViewHostContext {
@@ -225,7 +226,7 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
       const d = deps.getDerived() || context.getDerived();
       const { isPy, code } = buildActiveSelfTest(d);
       const ext = isPy ? 'py' : 'ino';
-      triggerDownload(`${getProjectSlug(d.board.id)}_selftest_l0.${ext}`, code, 'text/plain;charset=utf-8');
+      triggerDownload(`${getProjectSlug(state, d.board.id)}_selftest_l0.${ext}`, code, 'text/plain;charset=utf-8');
     });
   }
 

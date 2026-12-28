@@ -4,7 +4,7 @@
 // 2D after a lost graphics context. The real module in jsdom, sizes from innerWidth.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
-import { deriveWorkspace, settingsStore } from '../store';
+import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceContext, WorkspaceModule } from '../workspaces/types';
@@ -13,7 +13,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { element, valueAt } from './helpers/css-cascade';
 import { pointer } from './helpers/shield-touch-env';
 import { WINDOW_H, installVisualViewport } from './helpers/visual-viewport';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 const viewer = vi.hoisted(() => ({ lost: null as null | (() => void), dispose: vi.fn() }));
 vi.mock('../workspaces/views/shield/viewer3d/index', () => ({
@@ -44,7 +44,7 @@ function open(width: number, section = 'board'): void {
   sections = [];
   const board = getBoardById('kcomp-v2')!;
   const ctx: WorkspaceContext = {
-    getDerived: () => ({ ...deriveWorkspace(), board }),
+    getDerived: () => ({ ...derive(), board }),
     getActiveNodeId: () => 'main',
     switchWorkspace: async (id) => id,
     openHardwareCodeTab: () => {},

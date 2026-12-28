@@ -102,6 +102,30 @@ export interface OnboardPinUsageEntry {
   hardwired?: boolean;
 }
 
+/** Everything on a board pin, for what the user is shown (#197). */
+export interface PinOccupancy {
+  /** Module, Shield or the divider of a battery. */
+  readonly claim: PinClaim | null;
+  readonly onboard: OnboardPinUsageEntry | null;
+  /** Names of the circuit parts, empty without any. */
+  readonly parts: ReadonlyArray<string>;
+  /** Circuit part a click on the pin selects; `null` when there is none. */
+  readonly partId: string | null;
+  /** Not reserved, and nothing is on it: the pins the numbers of free pins count. */
+  readonly isFree: boolean;
+}
+
+/** A part of the board as the user sees it. */
+export interface OnboardState {
+  readonly isOn: boolean;
+  /** Something else uses its pins, so it stays off. */
+  readonly isBlocked: boolean;
+  /** Who does, or what the DIP switch says about it; empty when it is not blocked. */
+  readonly blockReason: string;
+  /** Its first DIP switch. */
+  readonly dip: DipSwitchState | null;
+}
+
 export interface SuitableBoardPin {
   id: string;
   label: string;
@@ -163,6 +187,18 @@ export interface ProjectState {
 export type ProjectView = {
   readonly [K in keyof ProjectState]: K extends 'circuit' | 'shield' ? ProjectState[K] : DeepReadonly<ProjectState[K]>;
 };
+
+/**
+ * The design of a project, for all that is worked out from it (#54): calculations, warning rules, choice of pins, planner and
+ * sketch. The live project is one, and so is any copy, so a result never depends on what the app shows at the moment.
+ */
+export type Design = Pick<
+  ProjectView,
+  'boardId' | 'codeProfile' | 'carrierEnabled' | 'powerRailMode' | 'onboard' | 'onboardVariants' | 'active' | 'codeBlocks' | 'circuit' | 'shield'
+>;
+
+/** A design whose modules may change: the project inside of `changeProject()`, or the copy the planner works on. */
+export type EditableDesign = Omit<Design, 'active'> & { active: EditableInstance[] };
 
 export interface UartAssignment {
   kind: 'hw' | 'sw';

@@ -4,10 +4,10 @@
 import { getNetMeta } from '../../../core/net-meta';
 import { state } from '../../../core/state';
 import { $ } from '../../dom-utils';
-import { getCompDef, computeUartAssignments } from '../../../core/hardware';
+import { getCompDef } from '../../../core/hardware';
 import { getCarrierRowAnchorBoardPt } from '../../../core/carrier-breadboard';
 import { boardToMaster, type Point2D } from '../../../core/routing';
-import { getActiveBoard } from '../../../boards';
+import { projectStore } from '../../../store';
 import { isLightTheme } from '../../../store/ui-session';
 import { isCanvasBusy } from '../canvas-drag';
 import { createSvgEl } from '../shared';
@@ -55,8 +55,7 @@ export function renderPinFlags(): void {
 
   const light = isLightTheme();
   const seen = new Map<string, PinFlagEntry>();
-  const uartAssigns = computeUartAssignments();
-  const board = getActiveBoard();
+  const { board, uartAssignments } = projectStore.getDerived();
 
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
@@ -72,7 +71,7 @@ export function renderPinFlags(): void {
       const anchor = getCarrierRowAnchorBoardPt(bpId) || raw;
       const mPt = boardToMaster(anchor.x, anchor.y);
       const isUartSig = p.role === 'UART_RX' || p.role === 'UART_TX';
-      const uInfo = isUartSig ? uartAssigns[inst.instanceId] : null;
+      const uInfo = isUartSig ? uartAssignments[inst.instanceId] : null;
       const baseLbl = (raw.label || bpId).replace(/^PWR_/, '').replace(/^TOP_/, '').replace(/^EXT_/, '');
       const shortLbl = uInfo ? `${uInfo.shortTag} · ${baseLbl}` : baseLbl;
       // Push flags AWAY from the PCB pin row: above top headers, below mid/bottom headers

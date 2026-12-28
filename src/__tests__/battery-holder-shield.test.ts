@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #165 A battery holder on the Shield: 3D board, section, paper template, the checks HOL-01 to HOL-03 and measuring it there
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getBoardById, setActiveBoard } from '../boards';
+import { getBoardById } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToJack, createEmptyCircuit, removeCircuitPart, syncHardwareAndCircuitToShield, updateDiscretePartMeta } from '../core/circuit';
 import { buildMechanicalAssemblyIR, parseHolderFootprintId, renderAutoSchematicSvg, resolveAllPads, runShieldPreflightCheck, solveShieldDcOperatingPoint, type ShieldDiagnosticIssue } from '../core/shield';
@@ -13,7 +13,7 @@ import { buildShieldSolids } from '../core/shield/section/solids';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import type { CircuitDocument, CircuitPartInstance, PlacedShieldPart, ShieldDocument } from '../types';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 type Params = CircuitPartInstance['params'];
 const board = getBoardById('kcomp-v2')!;
@@ -116,7 +116,7 @@ describe('HOL-02 a heavy pack on pin headers', () => {
   });
 
   it('standoffs solve it with one click where the board has holes for them', () => {
-    setActiveBoard('kcomp-v2');
+    useBoard('kcomp-v2');
     Object.assign(state, { active: [], circuit: circuitWith({ cells: 6, holderMount: 'taped' }), shield: null, onboard: {} });
     const store = new ShieldSessionStore();
     store.hydrateForBoard(board);
@@ -175,7 +175,7 @@ describe('measuring on the Shield', () => {
   const battery = (): CircuitPartInstance => state.circuit!.parts.find((p) => p.partDefId === 'battery')!;
 
   beforeEach(() => {
-    setActiveBoard('kcomp-v2');
+    useBoard('kcomp-v2');
     Object.assign(state, { active: [], circuit: circuitWith({ cells: 3, holderMount: 'screwed', holderLengthMm: 60 }), shield: null, onboard: {} });
     store = new ShieldSessionStore();
     store.hydrateForBoard(board);

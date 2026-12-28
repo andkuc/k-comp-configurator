@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Suite (v0.4.0): WebSerialTransport, SimulatorTransport, DeviceSessionController & Monitor UI
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
 import { initI18n, setLocaleAsync } from '../i18n';
 import { appBus } from '../store';
 import {
@@ -27,7 +27,7 @@ import { computeCursorMeasurement, computePlotYBounds, getPlotChannelColor, reso
 import { evaluateAutoResetSupport, formatExternalProgrammerCli } from '../workspaces/views/device/shared';
 import { PROJECT_SCHEMA_ID } from '../core/document';
 import { addCodeBlock, addComponent, openProject } from '../store/project';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 function createMockSerialApi(chunks: string[], vendorId = 0x303a, productId = 0x1001) {
@@ -103,10 +103,8 @@ function setupDeviceDom(boardId = 'esp32-s3-devkit') {
   initI18n();
   resetWorkspaceShell();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};

@@ -33,7 +33,7 @@ export const driverLoopCadenceRule: HardwareConstraintRule = {
     const activeRefs: ActiveDriverRef[] = [];
     const seenDriverIds = new Set<string>();
 
-    for (const inst of ctx.active) {
+    for (const inst of ctx.design.active) {
       const drv = pack.drivers.find((d) => d.componentIds.includes(inst.compId));
       if (!drv || seenDriverIds.has(drv.driverId)) continue;
       seenDriverIds.add(drv.driverId);
@@ -46,7 +46,7 @@ export const driverLoopCadenceRule: HardwareConstraintRule = {
     }
 
     for (const ob of ctx.board.onboardPeripherals) {
-      if (!ctx.onboard[ob.id]) continue;
+      if (!ctx.design.onboard[ob.id]) continue;
       const drv = pack.drivers.find((d) => d.componentIds.includes(ob.id));
       if (!drv || seenDriverIds.has(drv.driverId)) continue;
       seenDriverIds.add(drv.driverId);

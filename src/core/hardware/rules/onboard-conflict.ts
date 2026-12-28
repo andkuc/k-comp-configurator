@@ -9,7 +9,7 @@ import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 export const wirelessSlotRule: HardwareConstraintRule = {
   id: 'wireless-slot-conflict',
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
-    const wirelessInsts = ctx.active.filter((i) => getCompDef(i.compId)?.onboardWirelessSlot);
+    const wirelessInsts = ctx.design.active.filter((i) => getCompDef(i.compId)?.onboardWirelessSlot);
     if (wirelessInsts.length <= 1) return [];
     const wirelessObId = ctx.board.onboardPeripherals.find((o) => o.isWirelessSlot)?.id;
     return [{
@@ -27,8 +27,8 @@ export const wirelessSlotRule: HardwareConstraintRule = {
 export const dcMotorDriverRule: HardwareConstraintRule = {
   id: 'dc-motor-driver',
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
-    const dcMotorInst = ctx.active.find((i) => i.compId === 'dc-motor');
-    if (!dcMotorInst || ctx.active.some((i) => i.compId === 'tb6612fng')) return [];
+    const dcMotorInst = ctx.design.active.find((i) => i.compId === 'dc-motor');
+    if (!dcMotorInst || ctx.design.active.some((i) => i.compId === 'tb6612fng')) return [];
     return [{
       critical: true,
       text: t('warn.dcNeedsDriver'),
@@ -42,10 +42,10 @@ export const onboardPeripheralConflictRule: HardwareConstraintRule = {
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     const warns: WarningItem[] = [];
     for (const ob of (ctx.board.onboardPeripherals || [])) {
-      if (!ctx.onboard[ob.id] || !ob.conflictPins?.length) continue;
-      const hitPin = ob.conflictPins.find((pid) => Boolean(ctx.extClaims[pid]));
+      if (!ctx.design.onboard[ob.id] || !ob.conflictPins?.length) continue;
+      const hitPin = ob.conflictPins.find((pid) => Boolean(ctx.pinClaims[pid]));
       if (hitPin) {
-        const claim = ctx.extClaims[hitPin];
+        const claim = ctx.pinClaims[hitPin];
         warns.push({
           critical: true,
           text: t(ob.conflictWarningKey || 'warn.ultrasonicConflict'),

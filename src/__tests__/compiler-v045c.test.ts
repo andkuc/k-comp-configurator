@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs } from '../boards';
 import { initI18n, t } from '../i18n';
 import {
   HttpCompilerProvider,
@@ -23,7 +23,7 @@ import { appBus, projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { renderSettingsModalBody } from '../ui/modals/settings';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 const SAMPLE_IHEX = [
   ':100000000C9434000C9446000C9446000C9446006A',
@@ -53,10 +53,8 @@ function setupDeviceDom(boardId = 'kcomp-v2'): void {
   registerCompilerProvider(null);
   if (typeof localStorage !== 'undefined') localStorage.clear();
 
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};

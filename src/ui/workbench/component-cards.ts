@@ -5,7 +5,7 @@ import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { usesTouchSizes } from '../layout/viewport';
-import { getCompDef, getDisplayLabel } from '../../core/hardware';
+import { getCompDef, getDisplayLabel, getInstanceAddress } from '../../core/hardware';
 import { boardToMaster } from '../../core/routing';
 import { getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
@@ -122,6 +122,7 @@ export function renderGhostCard(box: PlacedComponentBox, def: ComponentDef): Ren
   return renderComponentCard(box, def, {
     light: isLightTheme(),
     svgEl: getComponentArt(def.svgFile),
+    address: getInstanceAddress(state, box.inst),
     opacity: 1,
     focused: false,
     idPrefix: 'ghost_'
@@ -144,6 +145,7 @@ export function renderDockedComponentsAndWires(): void {
     const { cardG, drawX, drawY, scale } = renderComponentCard(box, def, {
       light,
       svgEl: getComponentArt(def.svgFile),
+      address: getInstanceAddress(state, box.inst),
       opacity: selectedId && !isSelected ? 0.42 : 1,
       focused: isSelected,
       idPrefix: box.inst.instanceId + '_',

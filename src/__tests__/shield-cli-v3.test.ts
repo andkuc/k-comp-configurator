@@ -17,7 +17,6 @@ import {
   tokenizeShieldCliInput
 } from '../core/shield';
 import { settingsStore } from '../store';
-import type { DerivedWorkspace } from '../store/bus';
 import { getCircuitUiScope } from '../ui/circuit-bridge';
 import { WORKSPACES } from '../workspaces/registry';
 import { buildShieldCliAutocompleteContext, createShieldCliHost } from '../workspaces/views/shield/cli-host';
@@ -30,31 +29,11 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { renderCanvasHudHtml, renderShieldStatusBarHtml } from '../workspaces/views/shield/toolbar-template';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
+import { deriveEmpty } from './helpers/design';
 import { state } from './helpers/project-state';
 
 const tMock = (key: string, vars?: Record<string, unknown> | null): string =>
   vars ? `${key}:${JSON.stringify(vars)}` : key;
-
-function makeDerived(boardId: string): DerivedWorkspace {
-  const board = getBoardById(boardId);
-  if (!board) throw new Error(`Missing board ${boardId}`);
-  return {
-    board,
-    dipStates: [],
-    uartAssignments: {},
-    warnings: [],
-    sram: { used: 0, total: 2048, breakdown: [] },
-    usbCurrent: { total: 40, base: 40, onboardMa: 0, extMa: 0, breakdown: [] },
-    netlist: {
-      boardId: board.id,
-      logicVoltage: board.electrical.logicVoltage,
-      carrierEnabled: false,
-      nets: [],
-      unconnectedPins: [],
-      stats: { totalNets: 0, totalConnections: 0, powerNets: 0, i2cDevices: 0, uartChannels: 0 }
-    }
-  };
-}
 
 describe('Shield v3 — Headless Eagle CLI Tokenizer, Coordinates, Autocomplete & History', () => {
   it('tokenizes quotes, parentheses, and commas and resolves all 22 commands with zero alias collisions', () => {
@@ -376,7 +355,7 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
 
     // K-Comp V2 -> full shell + CLI open in Pro
     mod.mount(host, {
-      getDerived: () => makeDerived('kcomp-v2'),
+      getDerived: () => deriveEmpty('kcomp-v2'),
       getActiveNodeId: () => 'main',
       switchWorkspace: async () => 'hardware',
       openHardwareCodeTab: () => {},
@@ -387,12 +366,12 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     expect(host.querySelector('.shield-canvas-wrap')?.classList.contains('has-cli-open')).toBe(true);
 
     // ESP32-S3 DevKitC-1 -> wing-carrier board mounts cleanly with CLI
-    mod.onProjectChange?.(makeDerived('esp32-s3-devkit'));
+    mod.onProjectChange?.(deriveEmpty('esp32-s3-devkit'));
     expect(host.innerHTML).toContain('25.4 × 69.0 mm');
     expect(host.querySelector('[data-shield-cli-input]')).not.toBeNull();
 
     // TinyArcBuddy -> graceful unsupported card, zero CLI bar
-    mod.onProjectChange?.(makeDerived('tinyarcbuddy'));
+    mod.onProjectChange?.(deriveEmpty('tinyarcbuddy'));
     expect(host.innerHTML).toContain('shield.unsupportedTitle');
     expect(host.querySelector('[data-shield-cli-input]')).toBeNull();
 
@@ -400,7 +379,7 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
   });
 
   it('keeps empty canvas free of empty-banner, moves Outline & Keep-Out checkboxes into Options Bar dropdown, uses intuitive layer names & prevents options-bar clipping', () => {
-    const derived = makeDerived('kcomp-v2');
+    const derived = deriveEmpty('kcomp-v2');
     const store = new ShieldSessionStore();
     store.hydrateForBoard(derived.board);
     const pro = getShieldSkillCapabilities('professional');
@@ -458,7 +437,7 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     document.body.appendChild(host);
     const mod = createShieldWorkspaceModule();
     mod.mount(host, {
-      getDerived: () => makeDerived('kcomp-v2'),
+      getDerived: () => deriveEmpty('kcomp-v2'),
       getActiveNodeId: () => 'main',
       switchWorkspace: async () => 'hardware',
       openHardwareCodeTab: () => {},

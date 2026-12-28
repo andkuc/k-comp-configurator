@@ -8,8 +8,8 @@ import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const supplyRule: HardwareConstraintRule = {
   id: 'supply',
-  evaluate({ board, supplies, active }: HardwareRuleContext): WarningItem[] {
-    return (supplies ?? []).flatMap((status) => {
+  evaluate({ board, supplies, design }: HardwareRuleContext): WarningItem[] {
+    return supplies.flatMap((status) => {
       const { report } = status;
       if (!report) return [];
       return report.findings.filter((f) => f.severity !== 'hint').map((finding): WarningItem => ({
@@ -17,7 +17,7 @@ export const supplyRule: HardwareConstraintRule = {
         advisory: finding.severity === 'warning',
         text: supplyFindingText(board, status, report, finding),
         // A larger fuse is the way out when the fuse is the limit.
-        ...(finding.id === 'SUP-05' && report.input && !report.loadLimitRef ? { quickActions: ownSupplyAction(active) } : {}),
+        ...(finding.id === 'SUP-05' && report.input && !report.loadLimitRef ? { quickActions: ownSupplyAction(design.active) } : {}),
         target: { ...(report.input ? { pinId: report.input.plusPin } : {}), circuitPartId: status.partId, panIfOffscreen: true }
       }));
     });

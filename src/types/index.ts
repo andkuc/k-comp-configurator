@@ -12,6 +12,7 @@ export * from './i18n';
 export * from './state';
 export * from './selection';
 export * from './netlist';
+export * from './derived';
 export * from './shield';
 export * from './circuit';
 export * from './holder';

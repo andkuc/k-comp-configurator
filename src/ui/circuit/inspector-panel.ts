@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Inspector Contextual Discrete Component Editor (5-Band Resistor Color Code, Parametric Options & Pin/Node Wiring)
+import { boardOf } from '../../boards';
 import { listWirableSharedNets, resolveBoardNet } from '../../core/board-nets';
 import {
   computeResistorColorBands,
@@ -18,8 +19,8 @@ import { settingsStore } from '../../store/settings';
 import type {
   BoardProfile,
   CircuitDocument,
-  CodeBlockInstance,
   CircuitPartInstance,
+  Design,
   DiscretePartDef,
   DiscretePartParamSpec,
   SupplyStatus
@@ -181,15 +182,15 @@ function renderPinWiringHtml(
 }
 
 export function renderCircuitInspectorHtml(
-  board: BoardProfile,
-  doc: CircuitDocument | null,
+  design: Design,
+  supplies: ReadonlyArray<SupplyStatus>,
   selectedPartId: string | null,
-  pendingPinKey: string | null,
-  supplies: ReadonlyArray<SupplyStatus> = [],
-  codeBlocks: ReadonlyArray<CodeBlockInstance> = []
+  pendingPinKey: string | null
 ): string {
+  const doc = design.circuit;
   const parts = doc?.parts || [];
   if (parts.length === 0) return '';
+  const board = boardOf(design);
 
   const selectedPart = (selectedPartId ? parts.find((p) => p.id === selectedPartId) : null) || parts[0];
   const selectedDef = selectedPart ? getDiscretePartDef(selectedPart.partDefId, doc?.customParts) : undefined;
@@ -219,7 +220,7 @@ export function renderCircuitInspectorHtml(
             </div>
             <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${escapeHtml(selectedPart.id)}" title="${escapeHtml(t('circuit.removePart'))}">✕</button>
           </div>
-          ${renderSupplyCardHtml(board, doc, status, settingsStore.getBasePreset() === 'professional', codeBlocks.find((b) => b.type === 'battery_monitor'))}
+          ${renderSupplyCardHtml(design, doc, status, settingsStore.getBasePreset() === 'professional')}
           ${renderValueEditorHtml(selectedPart, selectedDef, supplies.some((s) => s.leadRefs.includes(selectedPart.refDes)))}
           ${renderHolderSectionHtml(selectedPart, status, settingsStore.getBasePreset())}
           ${renderPinWiringHtml(board, doc, selectedPart, selectedDef, pendingPinKey)}

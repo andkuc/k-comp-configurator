@@ -6,12 +6,11 @@ import { formatRamAmount } from '../../core/ram-format';
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { openSheet } from '../layout/sheet';
-import { computeCurrentBudget } from '../../core/hardware';
 import { t } from '../../i18n/index';
 import { getActiveBoard, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { reassignComponentPin, toggleOnboardComponent } from '../../store/project';
-import type { SramBreakdown, SupplyStatus, UsbCurrentEstimate, WarningItem, WarningQuickAction } from '../../types';
+import type { DerivedWorkspace, SramBreakdown, WarningItem, WarningQuickAction } from '../../types';
 import { offersSupply } from '../circuit-scope';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 
@@ -50,15 +49,15 @@ export function renderSram(sramInfo: SramBreakdown | number | null | undefined):
 }
 
 /** Current against the limit of whatever feeds the board: USB, or the battery or adapter at one of its inputs. */
-export function renderCurrent(cur: UsbCurrentEstimate, supplies: ReadonlyArray<SupplyStatus> = []): void {
+export function renderCurrent({ usbCurrent, currentBudget }: Pick<DerivedWorkspace, 'usbCurrent' | 'currentBudget'>): void {
   const pill = $('#currentText') as HTMLElement | null;
   if (!pill) return;
-  const { total, max, ref } = computeCurrentBudget(supplies);
+  const { total, max, ref } = currentBudget;
   const pct = Math.min(100, Math.round((total / max) * 100));
   const lvl = total >= max * 0.9 ? 'danger' : total >= max * 0.7 ? 'warn' : 'ok';
   pill.innerHTML = `<span class="gauge-lbl">${escapeHtml(ref ?? '5V')} ~${total}mA</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`;
   const head = ref ? t('bottom.currentTitleSource', { ref, total, max }) : t('bottom.currentTitle', { total, max });
-  pill.title = `${head}\n${cur.breakdown.join('\n')}`;
+  pill.title = `${head}\n${usbCurrent.breakdown.join('\n')}`;
   pill.className = 'sram-pill current-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
 }
 
@@ -78,7 +77,7 @@ function quickActionHtml(qa: WarningQuickAction): string {
 }
 
 /** One row per warning. In the sheet "locate" is a button, so it can be reached without a mouse. */
-function warningsHtml(warns: WarningItem[], inSheet = false): string {
+function warningsHtml(warns: ReadonlyArray<WarningItem>, inSheet = false): string {
   return warns.map((w, idx) => {
     const quickHtml = (w.quickActions ?? []).map(quickActionHtml).join('');
     const hasTarget = !!w.target;
@@ -92,7 +91,7 @@ function warningsHtml(warns: WarningItem[], inSheet = false): string {
 }
 
 /** Quick actions and "locate" of the rows in `root`; `before` runs ahead of each of them (the sheet closes itself). */
-function bindWarningActions(root: HTMLElement, warns: WarningItem[], before: () => void = () => {}): void {
+function bindWarningActions(root: HTMLElement, warns: ReadonlyArray<WarningItem>, before: () => void = () => {}): void {
   root.querySelectorAll<HTMLElement>('[data-quick-free]').forEach((btn) => {
     btn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
@@ -137,7 +136,7 @@ function bindWarningActions(root: HTMLElement, warns: WarningItem[], before: () 
 }
 
 /** The list behind the counter chip, as a sheet; it closes before an action so the board is in view for the result. */
-function openWarningsSheet(chip: HTMLElement, warns: WarningItem[]): void {
+function openWarningsSheet(chip: HTMLElement, warns: ReadonlyArray<WarningItem>): void {
   const sheet = openSheet({
     title: t('warn.count', { count: warns.length }),
     closeLabel: t('modal.close'),
@@ -150,7 +149,7 @@ function openWarningsSheet(chip: HTMLElement, warns: WarningItem[]): void {
 }
 
 /** Bar above the canvas and, for phones, the counter chip next to the onboard strip; CSS shows one of the two (#92). */
-export function renderWarnings(warns: WarningItem[]): void {
+export function renderWarnings(warns: ReadonlyArray<WarningItem>): void {
   const bar = $('#warningsBar') as HTMLElement | null;
   const chip = $('#btnWarnings') as HTMLElement | null;
   const advisoryOnly = warns.length > 0 && warns.every((w) => !!w.advisory);

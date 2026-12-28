@@ -3,12 +3,12 @@
 // #194 A battery for servos and motors on the canvas: the button in the module card and in the warning, wires in both
 // directions, the card of the battery in three languages, and undo. The real canvas and inspector in jsdom.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard, setActiveBoard } from '../boards';
+import { getActiveBoard } from '../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
-import { computeSupplies, computeUsbCurrent, getCompDef, getPendingPins } from '../core/hardware';
+import { getCompDef } from '../core/hardware';
 import { boardToMaster } from '../core/routing';
 import { setLocale, setLocaleAsync, t } from '../i18n/index';
-import { appBus, deriveWorkspace, settingsStore } from '../store';
+import { appBus, settingsStore } from '../store';
 import { addComponent, getHistoryDepth, performUndo } from '../store/project';
 import type { ActiveComponentInstance, CircuitPartInstance } from '../types';
 import { giveOwnSupply, syncHardwareCircuitUi, takeOffSupply } from '../ui/circuit-bridge';
@@ -16,7 +16,7 @@ import { renderActiveComponentsInspector, renderWarnings } from '../ui/inspector
 import { openComponentInfo } from '../ui/modals/component-info';
 import { getModuleLinkHost, listModulePins } from '../ui/workbench/wires/module-links';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 let env: CanvasEnv;
 let rendered: Promise<void> = Promise.resolve();
@@ -63,8 +63,8 @@ beforeEach(() => {
   settingsStore.applyPreset('intermediate');
   toasts.length = 0;
   env.reset(() => {
-    const d = deriveWorkspace();
-    renderActiveComponentsInspector(d.dipStates, d.supplies);
+    const d = derive();
+    renderActiveComponentsInspector(d);
     renderWarnings(d.warnings);
     rendered = syncHardwareCircuitUi(d);
   });
@@ -83,11 +83,10 @@ afterEach(async () => {
 
 describe('one click in the module card', () => {
   it.each(['kcomp-v2', 'esp32-s3-devkit'])('servo on 4 AA with a common GND, in one undo step (%s)', async (boardId) => {
-    setActiveBoard(boardId);
-    state.boardId = boardId;
+    useBoard(boardId);
     await addComponent('sg90-180');
     await show();
-    const before = computeUsbCurrent().total;
+    const before = derive().usbCurrent.total;
     expect([button('own').textContent, el('.comp-supply-row').textContent]).toEqual(['Own battery (4× AA)', expect.stringContaining('Does the board restart')]);
 
     const from = steps();
@@ -98,9 +97,9 @@ describe('one click in the module card', () => {
     expect(inst().supplyNets).toEqual({ '5V': battery().pinNets['+'] });
     expect(inst().pinMap.GND, 'the ground wire of the servo stays').toBeTruthy();
     expect(inst().pinMap['5V']).toBeUndefined();
-    expect([getPendingPins(), document.querySelector('.comp-action-note')]).toEqual([[], null]);
-    expect(before - computeUsbCurrent().total, 'only the logic part of the module is left on the board').toBe(180);
-    expect(computeSupplies()[0]).toMatchObject({ state: 'connected', report: { findings: [{ id: 'SUP-08', severity: 'hint' }] } });
+    expect([derive().pendingPins, document.querySelector('.comp-action-note')]).toEqual([[], null]);
+    expect(before - derive().usbCurrent.total, 'only the logic part of the module is left on the board').toBe(180);
+    expect(derive().supplies[0]).toMatchObject({ state: 'connected', report: { findings: [{ id: 'SUP-08', severity: 'hint' }] } });
 
     const plusWire = el('[data-circuit-wire^="mwire::"]');
     expect(plusWire.dataset.netId).toBe(battery().pinNets['+']);
@@ -135,7 +134,7 @@ describe('one click in the module card', () => {
     await vi.waitFor(() => expect(inst(1).supplyNets).toEqual(inst(0).supplyNets));
     await rendered;
     expect([partsOf('battery').length, all('[data-circuit-wire^="mwire::"]').length]).toEqual([1, 2]);
-    expect(computeSupplies()[0].report!.loadMa).toBe(360);
+    expect(derive().supplies[0].report!.loadMa).toBe(360);
 
     button('off', 0).click();
     expect([inst(0).supplyNets, Boolean(inst(0).pinMap['5V']), inst(1).supplyNets === undefined]).toEqual([undefined, true, false]);
@@ -188,7 +187,7 @@ describe('wires by hand', () => {
     expect(inst().supplyNets).toEqual({ '5V': battery().pinNets['+'] });
     expect(toasts.at(-1)).toMatch(/^Connected BT1:\+ ↔ .+ 5V \(VMOT\)$/);
 
-    expect(computeSupplies()[0].report!.findings[0]).toMatchObject({ id: 'SUP-07', severity: 'error' });
+    expect(derive().supplies[0].report!.findings[0]).toMatchObject({ id: 'SUP-07', severity: 'error' });
     expect(el('.supply-card').className).toContain('is-bad');
     expect(el('.supply-card').textContent).toContain('no common GND');
     el('[data-supply-ground]').click();
@@ -274,16 +273,16 @@ describe('card and warnings', () => {
     await addComponent('sg90-180');
     await addComponent('sg90-180');
     const { doc, part } = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'battery', { params: { cellType: 'AA', cells: 8 } });
-    state.circuit = connectToJack(doc, deriveWorkspace().board, part.id);
+    state.circuit = connectToJack(doc, derive().board, part.id);
     await show();
-    expect(computeSupplies()[0].report!.findings.map((f) => f.id)).toContain('SUP-05');
+    expect(derive().supplies[0].report!.findings.map((f) => f.id)).toContain('SUP-05');
     const quick = el('#warningsBar [data-quick-supply]');
     expect([quick.textContent, el('[data-supply-own]').textContent]).toEqual([expect.stringMatching(/: own battery$/), expect.stringMatching(/: own battery$/)]);
     quick.click();
     await vi.waitFor(() => expect(partsOf('battery').length).toBe(2));
     await rendered;
     expect(state.active.filter((i) => i.supplyNets).length).toBe(1);
-    expect(computeSupplies().map((s) => Boolean(s.report?.input))).toEqual([true, false]);
+    expect(derive().supplies.map((s) => Boolean(s.report?.input))).toEqual([true, false]);
   });
 
   it('too much for USB: the same way out', async () => {

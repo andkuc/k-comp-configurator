@@ -3,10 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs } from '../boards';
 import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
-import { computeDipStates } from '../core/hardware';
 import { allocateBreadboardRails } from '../core/breadboard';
 import { mountBoardSvg } from '../ui/workbench/board-layer';
 import { renderBreadboardActiveRails } from '../ui/workbench/breadboard-svg';
@@ -14,13 +13,12 @@ import { getBoardPicture } from '../ui/workbench/shared';
 import { buildSketchString } from '../core/codegen';
 import { addCodeBlock, addComponent } from '../store/project';
 import { bindCodeBlocksEvents, renderCodeBlocksUI } from '../ui/code-blocks-panel';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 function resetAll() {
   initI18n();
-  setActiveBoard('kcomp-v2');
-  state.boardId = 'kcomp-v2';
+  useBoard('kcomp-v2');
   state.codeProfile = 'board-driver-cpp';
   state.active = [];
   state.codeBlocks = [];
@@ -107,7 +105,7 @@ describe('Flat-C Sketch Code Generator', () => {
     await addComponent('sg90-180', { pinOverrides: { PWM: 'D9' } });
     addCodeBlock('fsm');
 
-    const sketch = buildSketchString(computeDipStates());
+    const sketch = buildSketchString(state, derive());
     expect(sketch).toContain('#include <kcomp_oled_paged.h>');
     expect(sketch).toContain('#include <kcomp_bmi160.h>');
     expect(sketch).toContain('#include <kcomp_servo_sg90.h>');

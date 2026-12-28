@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure Component Catalog & Board-Aware Capability Queries (Optional Pins, I2C Addresses & Dual Power Rails)
-import { state } from '../state';
 import { normalizeCodeProfile } from '../code-profiles';
 import { isOptionalPin } from '../pin-tiers';
 import { CATALOG, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { tComp } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import type {
   ActiveComponentInstance,
+  BoardProfile,
   ComponentDef,
   ComponentPinSpec,
+  Design,
   PowerRailChoice,
   UartAssignment
 } from '../../types';
@@ -23,8 +24,8 @@ export function getCompDef(compId: string): ComponentDef | undefined {
   return CATALOG.components.find((c) => c.id === compId);
 }
 
-export function countActiveByCompId(compId: string): number {
-  return state.active.filter((a) => a.compId === compId).length;
+export function countActiveByCompId({ active }: Pick<Design, 'active'>, compId: string): number {
+  return active.filter((a) => a.compId === compId).length;
 }
 
 export function getDisplayLabel(def: ComponentDef | null | undefined): string {
@@ -44,21 +45,21 @@ export interface EffectiveCardinalityLimit {
 
 /**
  * Computes the effective placement limit for a component as min(hardwareMax, driverMax)
- * based on the active BoardProfile and CodeProfileId's registered DriverPack.
+ * based on the BoardProfile of the design and the registered DriverPack of its CodeProfileId.
  */
-export function getEffectiveMaxPerDesign(compId: string): EffectiveCardinalityLimit {
+export function getEffectiveMaxPerDesign(design: Design, compId: string): EffectiveCardinalityLimit {
   const def = getCompDef(compId);
   const hardwareMax = def?.maxPerDesign ?? 1;
-  const board = getActiveBoard();
-  const profileId = normalizeCodeProfile(state.codeProfile, board);
+  const board = boardOf(design);
+  const profileId = normalizeCodeProfile(design.codeProfile, board);
   const pack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
   const drv = pack ? getDriverForComponent(compId, profileId, board.mcu, board.defaultDriverPackId) : null;
   const driverMax = drv ? drv.cardinality.maxInstances : null;
 
-  let activeForDriver = countActiveByCompId(compId);
+  let activeForDriver = countActiveByCompId(design, compId);
   if (drv && drv.componentIds.length > 1) {
     const sharedSet = new Set(drv.componentIds);
-    activeForDriver = state.active.filter((a) => sharedSet.has(a.compId)).length;
+    activeForDriver = design.active.filter((a) => sharedSet.has(a.compId)).length;
   }
 
   const max = driverMax !== null ? Math.min(hardwareMax, driverMax) : hardwareMax;
@@ -75,21 +76,21 @@ export function getEffectiveMaxPerDesign(compId: string): EffectiveCardinalityLi
   };
 }
 
-export function canAddComponent(compId: string): boolean {
+export function canAddComponent(design: Design, compId: string): boolean {
   const def = getCompDef(compId);
   if (!def) return false;
-  const eff = getEffectiveMaxPerDesign(compId);
-  if (countActiveByCompId(compId) >= eff.max) return false;
+  const eff = getEffectiveMaxPerDesign(design, compId);
+  if (countActiveByCompId(design, compId) >= eff.max) return false;
   if (eff.driverMax !== null && eff.activeForDriver >= eff.driverMax) return false;
   return true;
 }
 
-export function getInstanceAddress(inst: ActiveComponentInstance): string | null {
+export function getInstanceAddress(design: Pick<Design, 'active'>, inst: ActiveComponentInstance): string | null {
   const def = getCompDef(inst.compId);
   if (!def || !def.i2cAddr) return null;
   if (inst.i2cAddrOverride) return inst.i2cAddrOverride;
   if (inst.compId === 'tb6612fng') {
-    const shields = state.active.filter((a) => a.compId === 'tb6612fng');
+    const shields = design.active.filter((a) => a.compId === 'tb6612fng');
     return shields.findIndex((a) => a.instanceId === inst.instanceId) === 1
       ? (def.secondI2cAddr || '0x2F')
       : def.i2cAddr;
@@ -130,20 +131,19 @@ export function getPrimaryPowerPin(def: ComponentDef | null | undefined): Compon
   ) || null;
 }
 
-export function getInstancePowerRail(inst: ActiveComponentInstance): PowerRailChoice | null {
+export function getInstancePowerRail(board: BoardProfile, inst: ActiveComponentInstance): PowerRailChoice | null {
   const def = getCompDef(inst.compId);
   const pwrPin = getPrimaryPowerPin(def);
   if (!pwrPin) return null;
   const bpId = inst.pinMap[pwrPin.id];
   if (!bpId) return null;
-  const caps = getActiveBoard().pins[bpId]?.caps || [];
+  const caps = board.pins[bpId]?.caps || [];
   if (caps.includes('3V3')) return '3V3';
   if (caps.includes('5V')) return '5V';
   return null;
 }
 
-export function moduleRequires5vLogicWarning(def: ComponentDef | null | undefined): boolean {
-  const board = getActiveBoard();
+export function moduleRequires5vLogicWarning(board: BoardProfile, def: ComponentDef | null | undefined): boolean {
   if (!def || board.electrical.logicVoltage >= 5) return false;
   if (def.id === 'dc-motor' || def.onboardWirelessSlot) return false;
   return !moduleSupports3v3(def);
@@ -160,10 +160,10 @@ export function getUartDefaultBaud(compId: string): number {
  * or Software UART (SW-UART fallback on 3rd+ ESP32-S3 UART or all external K-Comp V2 UARTs).
  * High-baud modules (LD2410C, LD2450, AS608) receive priority for hardware UART controllers.
  */
-export function computeUartAssignments(): Record<string, UartAssignment> {
-  const board = getActiveBoard();
+export function computeUartAssignments(design: Design): Record<string, UartAssignment> {
+  const board = boardOf(design);
   const freeHwUarts = Math.max(0, (board.capabilities.hardwareUartCount || 1) - 1);
-  const uartInsts = state.active.filter((i) => {
+  const uartInsts = design.active.filter((i) => {
     const d = getCompDef(i.compId);
     return Boolean(d && (d.interface === 'UART' || d.onboardWirelessSlot));
   });
@@ -209,8 +209,6 @@ export function computeUartAssignments(): Record<string, UartAssignment> {
   return out;
 }
 
-export function isWifiRadioActive(): boolean {
-  const board = getActiveBoard();
-  if (!board.capabilities.hasWifi) return false;
-  return !!state.onboard.onboard_wifi;
+export function isWifiRadioActive(design: Design): boolean {
+  return Boolean(boardOf(design).capabilities.hasWifi && design.onboard.onboard_wifi);
 }

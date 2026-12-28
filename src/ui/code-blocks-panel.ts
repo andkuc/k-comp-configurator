@@ -6,12 +6,13 @@ import { escapeHtml } from '../core/html';
 import { state } from '../core/state';
 import { $ } from './dom-utils';
 import {
-  buildPatternEvalContextFromState,
+  buildPatternContext,
   getPatternSpec,
   normalizePatternConfig
 } from '../core/code-blocks';
 import { resolveFieldBounds, resolveFieldOptions } from '../core/patterns';
 import { getLocale, t } from '../i18n/index';
+import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import { removeCodeBlock, setCodeBlockField, setViewSetting } from '../store/project';
 import { uiSessionStore } from '../store/ui-session';
@@ -145,7 +146,7 @@ export function renderCodeBlocksUI(): void {
     hintsBtn.setAttribute('aria-pressed', String(!!state.codeHints));
   }
 
-  const ctx = buildPatternEvalContextFromState();
+  const ctx = buildPatternContext(state, projectStore.getDerived());
   const blocks = state.codeBlocks || [];
   const { editingBlockId } = uiSessionStore.get();
 

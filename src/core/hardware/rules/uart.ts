@@ -3,14 +3,14 @@
 // Constraint Rule: Board-Aware HW-UART vs. SoftwareSerial Channel & Baud Validation
 import { t } from '../../../i18n/index';
 import type { WarningItem } from '../../../types';
-import { computeUartAssignments, getCompDef, getDisplayLabel } from '../catalog-queries';
+import { getCompDef, getDisplayLabel } from '../catalog-queries';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const uartConstraintRule: HardwareConstraintRule = {
   id: 'uart-channels',
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     const warns: WarningItem[] = [];
-    const uartInsts = ctx.active.filter((i) => {
+    const uartInsts = ctx.design.active.filter((i) => {
       const d = getCompDef(i.compId);
       return Boolean(d && (d.interface === 'UART' || d.onboardWirelessSlot));
     });
@@ -37,7 +37,7 @@ export const uartConstraintRule: HardwareConstraintRule = {
         });
       }
     } else if (freeHwUarts > 0 && uartInsts.length > freeHwUarts) {
-      const assigns = computeUartAssignments();
+      const assigns = ctx.uartAssignments;
       const swInsts = uartInsts.filter((i) => assigns[i.instanceId]?.kind === 'sw');
       const highBaudOnSw = swInsts.find((i) => assigns[i.instanceId]?.highBaud);
       if (highBaudOnSw) {

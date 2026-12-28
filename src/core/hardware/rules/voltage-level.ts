@@ -18,11 +18,11 @@ export const logicLevel3v3Rule: HardwareConstraintRule = {
     const warns: WarningItem[] = [];
     const is3v3Board = ctx.board.electrical.logicVoltage < 5;
 
-    for (const inst of ctx.active) {
+    for (const inst of ctx.design.active) {
       const def = getCompDef(inst.compId);
       if (!def) continue;
 
-      if (is3v3Board && moduleRequires5vLogicWarning(def)) {
+      if (is3v3Board && moduleRequires5vLogicWarning(ctx.board, def)) {
         warns.push({
           critical: true,
           text: t('warn.logicLevel3v3', { name: getDisplayLabel(def), board: ctx.board.shortName }),
@@ -32,7 +32,7 @@ export const logicLevel3v3Rule: HardwareConstraintRule = {
       }
 
       if (moduleSupportsDualPower(def)) {
-        const activeRail = getInstancePowerRail(inst);
+        const activeRail = getInstancePowerRail(ctx.board, inst);
         if (is3v3Board && activeRail === '5V') {
           warns.push({
             critical: false,

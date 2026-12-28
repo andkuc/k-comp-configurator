@@ -5,7 +5,7 @@ import { t, tOnboard } from '../../../i18n/index';
 import type { ActiveComponentInstance, DriverSpec, WarningItem, WarningQuickAction } from '../../../types';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
 import { isFreePin } from '../circuit-pins';
-import { getSuitableBoardPins } from '../pin-allocator';
+import { getSuitableBoardPins } from '../pin-choice';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 interface ActiveDriverHit {
@@ -26,7 +26,7 @@ function collectActiveDrivers(ctx: HardwareRuleContext): ActiveDriverHit[] {
   if (!pack) return [];
   const hits: ActiveDriverHit[] = [];
 
-  for (const inst of ctx.active) {
+  for (const inst of ctx.design.active) {
     const drv = pack.drivers.find((d) => d.componentIds.includes(inst.compId));
     if (!drv) continue;
     const def = getCompDef(inst.compId);
@@ -39,7 +39,7 @@ function collectActiveDrivers(ctx: HardwareRuleContext): ActiveDriverHit[] {
   }
 
   for (const ob of ctx.board.onboardPeripherals) {
-    if (!ctx.onboard[ob.id]) continue;
+    if (!ctx.design.onboard[ob.id]) continue;
     const drv = pack.drivers.find((d) => d.componentIds.includes(ob.id));
     if (!drv) continue;
     hits.push({
@@ -115,8 +115,8 @@ export const driverResourcesRule: HardwareConstraintRule = {
       }
 
       for (const targetId of hit.driver.conflictsWith) {
-        const collidingExt = ctx.active.find((a) => a.compId === targetId);
-        const collidingOb = !collidingExt && ctx.onboard[targetId]
+        const collidingExt = ctx.design.active.find((a) => a.compId === targetId);
+        const collidingOb = !collidingExt && ctx.design.onboard[targetId]
           ? ctx.board.onboardPeripherals.find((o) => o.id === targetId)
           : undefined;
         if (!collidingExt && !collidingOb) continue;
@@ -152,7 +152,7 @@ export const driverResourcesRule: HardwareConstraintRule = {
     for (const timerId of claimedTimers.keys()) {
       for (const pin of timerPwmPins[timerId] || []) allBlockedTimerPins.add(pin);
     }
-    if (ctx.board.mcu.family === 'avr' && ctx.onboard.onboard_buzzer) {
+    if (ctx.board.mcu.family === 'avr' && ctx.design.onboard.onboard_buzzer) {
       for (const pin of timerPwmPins.timer2 || []) allBlockedTimerPins.add(pin);
     }
 
@@ -160,7 +160,7 @@ export const driverResourcesRule: HardwareConstraintRule = {
       const affectedPins = new Set(timerPwmPins[timerId] || []);
       if (!affectedPins.size) continue;
 
-      for (const inst of ctx.active) {
+      for (const inst of ctx.design.active) {
         const instDriver = pack.drivers.find((d) => d.componentIds.includes(inst.compId));
         if (instDriver && instDriver.mcuResources.usesAnalogWritePwm === false) continue;
         if (inst.compId === ownerHit.compId) continue;
@@ -172,7 +172,7 @@ export const driverResourcesRule: HardwareConstraintRule = {
           const bpId = inst.pinMap[p.id];
           if (!bpId || !affectedPins.has(bpId)) continue;
 
-          const cands = getSuitableBoardPins(p, inst.instanceId, p.id, def);
+          const cands = getSuitableBoardPins(ctx.design, { spec: p, def, instanceId: inst.instanceId });
           const strictSafe = cands.find((c) => isFreePin(c) && !allBlockedTimerPins.has(c.id));
           const looseSafe = strictSafe ?? cands.find((c) => isFreePin(c) && !affectedPins.has(c.id));
           const quickActions: WarningQuickAction[] = looseSafe

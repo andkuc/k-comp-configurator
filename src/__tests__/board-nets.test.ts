@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // External supply of a board: VIN as one net, the DC jack as a connection, and projects saved before that
 import { afterEach, describe, expect, it } from 'vitest';
-import { BOARDS, listBoards, setActiveBoard, validateBoardJson } from '../boards';
+import { BOARDS, listBoards, validateBoardJson } from '../boards';
 import { CATALOG } from '../catalog';
 import { findPowerInput, listWirableSharedNets, minInputVoltage, pickWireBoardPin, resolveBoardNet } from '../core/board-nets';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
@@ -12,12 +12,13 @@ import { getNetMeta } from '../core/net-meta';
 import { createShieldFromBoard, getDefaultTraceWidthForNet, instantiateCircuitPattern } from '../core/shield';
 import { sanitizeShieldDocument } from '../core/shield-summary';
 import type { CircuitDocument, ShieldDocument } from '../types';
+import { state, useBoard } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
 const JACK_PINS = ['DCJ_PLUS', 'DCJ_MINUS'];
 
-afterEach(() => setActiveBoard('kcomp-v2'));
+afterEach(() => useBoard('kcomp-v2'));
 
 describe('VIN and the DC jack as nets', () => {
   it('both VIN pins are one supply net without a fixed voltage', () => {
@@ -33,7 +34,7 @@ describe('VIN and the DC jack as nets', () => {
 
   it('every shared net has a name of its own for the user', () => {
     for (const board of listBoards()) {
-      setActiveBoard(board.id);
+      useBoard(board.id);
       for (const { pinId, net } of listWirableSharedNets(board)) {
         const meta = getNetMeta(pinId);
         expect(meta.id).toBe(net.id);
@@ -48,11 +49,11 @@ describe('VIN and the DC jack as nets', () => {
 
   it('no module is ever offered a pin of the jack', () => {
     for (const role of ['GND', 'POWER_5V', 'POWER_3V3', 'RESET']) {
-      expect(getSharedPinCandidates(role).filter((id) => JACK_PINS.includes(id)), role).toEqual([]);
+      expect(getSharedPinCandidates(state, role).filter((id) => JACK_PINS.includes(id)), role).toEqual([]);
     }
     for (const def of CATALOG.components) {
       for (const pin of def.pins) {
-        const offered = getSuitableBoardPins(pin, null, null, def).map((p) => p.id);
+        const offered = getSuitableBoardPins(state, { spec: pin, def }).map((p) => p.id);
         expect(offered.filter((id) => JACK_PINS.includes(id)), `${def.id}:${pin.id}`).toEqual([]);
       }
     }

@@ -1,21 +1,20 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs } from '../boards';
 import { initI18n } from '../i18n';
-import { appBus, projectStore, type DerivedWorkspace } from '../store';
+import { appBus, projectStore } from '../store';
+import type { DerivedWorkspace } from '../types';
 import { addComponent } from '../store/project';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 
 function resetStoreTest(boardId = 'esp32-s3-devkit') {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.active = [];
   resetCanvasDrawing();
   state.onboard = {};

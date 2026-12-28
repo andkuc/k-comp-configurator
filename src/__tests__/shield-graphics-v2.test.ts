@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Unit & Integration Tests for Shield PCB Editor v2 (All 15 Tools, 5-Layer Graphics, Hybrid Edge.Cuts, DRC & Exports)
 import { afterEach, describe, expect, it } from 'vitest';
-import { getBoardById } from '../boards';
 import {
   buildMechanicalAssemblyIR,
   buildVectorTextSegmentsWorld,
@@ -16,7 +15,6 @@ import {
   runShieldDrc,
   solveArcFrom3PointsUm
 } from '../core/shield';
-import type { DerivedWorkspace } from '../store/bus';
 import { renderShieldOptionsBarHtml } from '../workspaces/views/shield/options-bar';
 import { renderOutlineInspectorHtml } from '../workspaces/views/shield/outline-inspector';
 import { renderShieldPaletteHtml } from '../workspaces/views/shield/panels';
@@ -24,30 +22,10 @@ import { getAllowedDrawLayersForTool } from '../workspaces/views/shield/session-
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { SHIELD_TOOLS } from '../workspaces/views/shield/tool-registry';
+import { deriveEmpty } from './helpers/design';
 import { state } from './helpers/project-state';
 
 const tMock = (key: string): string => key;
-
-function makeDerived(boardId = 'kcomp-v2'): DerivedWorkspace {
-  const board = getBoardById(boardId);
-  if (!board) throw new Error(`Missing board ${boardId}`);
-  return {
-    board,
-    dipStates: [],
-    uartAssignments: {},
-    warnings: [],
-    sram: { used: 0, total: 2048, breakdown: [] },
-    usbCurrent: { total: 40, base: 40, onboardMa: 0, extMa: 0, breakdown: [] },
-    netlist: {
-      boardId: board.id,
-      logicVoltage: 5,
-      carrierEnabled: false,
-      nets: [],
-      unconnectedPins: [],
-      stats: { totalNets: 0, totalConnections: 0, powerNets: 0, i2cDevices: 0, uartChannels: 0 }
-    }
-  };
-}
 
 describe('Shield v2 — All 15 Tools, 5-Layer Graphics & Skill-Tier Layer Rules', () => {
   afterEach(() => {
@@ -79,7 +57,7 @@ describe('Shield v2 — All 15 Tools, 5-Layer Graphics & Skill-Tier Layer Rules'
   });
 
   it('creates Copper Zones vs. Graphic Polygons, Wire, Arc (3-pt), Circle, Text & SVG with full Undo/Redo and Group Edit', () => {
-    const derived = makeDerived('kcomp-v2');
+    const derived = deriveEmpty('kcomp-v2');
     const store = new ShieldSessionStore();
     store.hydrateForBoard(derived.board);
 
@@ -184,7 +162,7 @@ describe('Shield v2 — Hybrid Edge.Cuts, Free Copper DRC, 3D Assembly & Exports
   });
 
   it('treats closed inner Edge.Cuts as cutouts in Pour, DRC, 3D Assembly & Exports, detects open contours, and supports custom outline mode', () => {
-    const derived = makeDerived('kcomp-v2');
+    const derived = deriveEmpty('kcomp-v2');
     const board = derived.board;
     const store = new ShieldSessionStore();
     store.hydrateForBoard(board);

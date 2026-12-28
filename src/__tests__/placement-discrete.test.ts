@@ -5,11 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, getBoardGeometry } from '../boards';
 import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import { GRID_SNAP } from '../core/constants';
 import { initI18n, t } from '../i18n';
-import { deriveWorkspace, projectStore, settingsStore } from '../store';
+import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { buildProjectExportDocument, getHistoryDepth, performRedo, performUndo } from '../store/project';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
@@ -26,15 +26,14 @@ import {
   placeGhost,
   requestPlacement
 } from '../ui/workbench/placement/session';
-import { captureSnapshot, state } from './helpers/project-state';
+import { captureSnapshot, derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 
 function resetWorkbench(): void {
   initI18n();
-  setActiveBoard('kcomp-v2');
-  state.boardId = 'kcomp-v2';
+  useBoard('kcomp-v2');
   state.codeProfile = 'board-driver-cpp';
   state.active = [];
   resetCanvasDrawing();
@@ -117,8 +116,8 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     settingsStore.applyPreset('professional');
     offs.push(bindPlacementSession());
     // As in the app: every change draws the (lazy) circuit UI again
-    offs.push(appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(deriveWorkspace()); }));
-    await syncHardwareCircuitUi(deriveWorkspace());
+    offs.push(appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(derive()); }));
+    await syncHardwareCircuitUi(derive());
     document.querySelector<HTMLElement>('[data-cat-src="circuit"]')!.click();
   });
 

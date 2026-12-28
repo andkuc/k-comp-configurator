@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Strict TypeScript Contracts for the Optional, Clean-Eject AI Assistant Extension (100% DOM-Free)
-import type { CodeBlockInstance, CodeProfileId, DriverSpec, LocalizedDriverEntry } from '../../types';
-import type { DerivedWorkspace } from '../../store/bus';
+import type { CodeBlockInstance, CodeProfileId, DerivedWorkspace, DriverSpec, LocalizedDriverEntry } from '../../types';
 import type { SkillLevelPreset } from '../../store/settings';
 
 export type AiCapabilityMode = 'readonly';

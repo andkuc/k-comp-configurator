@@ -3,9 +3,9 @@
 // Architecture Hardening Suite: UI Session Store, Workspace Lifecycle, Pluggable Rules, Device Services & Multi-Node Persistence.
 // Static layer/DAG/SPDX/DOM/state-import rules live in scripts/check-boundaries.mjs (+ boundary-rules.mjs); UI regressions in ui-*.test.ts / settings-presets.test.ts (#53).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD } from '../boards';
-import { DEFAULT_CONSTRAINT_RULES, computeCriticalWarnings, evaluateConstraintRules, type HardwareConstraintRule } from '../core/hardware';
-import { DEFAULT_NODE_ID, appBus, projectStore, uiSessionStore, type DerivedWorkspace } from '../store';
+import { DEFAULT_CONSTRAINT_RULES, type HardwareConstraintRule } from '../core/hardware';
+import { DEFAULT_NODE_ID, appBus, projectStore, uiSessionStore } from '../store';
+import type { DerivedWorkspace } from '../types';
 import {
   SerialLogRingBuffer,
   SerialPlotRingBuffer,
@@ -27,7 +27,8 @@ import {
   type WorkspaceModule
 } from '../workspaces';
 import { resetArchEnv } from './helpers/test-env';
-import { state } from './helpers/project-state';
+import { emptyDesign, warningsOf } from './helpers/design';
+import { derive, state } from './helpers/project-state';
 
 describe('Store Separation & Multi-Node Session Foundation (v0.3.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
@@ -151,20 +152,14 @@ describe('Declarative Pluggable Hardware Constraint Rules (v0.3.3)', () => {
     };
 
     // Does NOT trigger on ESP32-S3
-    const espRes = evaluateConstraintRules(
-      { board: ESP32_S3_DEVKIT_BOARD, active: [], onboard: {}, extClaims: {} },
-      [customAvrRule]
-    );
+    const espRes = warningsOf(emptyDesign('esp32-s3-devkit'), [customAvrRule]);
     expect(espRes).toHaveLength(0);
 
     // DOES trigger on K-Comp V2 (ATmega328P)
-    const avrRes = evaluateConstraintRules(
-      { board: KCOMP_V2_BOARD, active: [], onboard: {}, extClaims: {} },
-      [customAvrRule]
-    );
+    const avrRes = warningsOf(emptyDesign('kcomp-v2'), [customAvrRule]);
     expect(avrRes).toHaveLength(1);
     expect(avrRes[0].text).toBe('AVR custom advisory');
-    expect(computeCriticalWarnings([])).toEqual([]);
+    expect(warningsOf(emptyDesign('kcomp-v2'), [])).toEqual([]);
   });
 });
 
@@ -305,14 +300,14 @@ describe('ATmega328P Hardware Timer Conflict Guard (v0.4.4)', () => {
     await addComponent('sg90-180');
     await addComponent('rf433-tx');
 
-    const k2Warns = computeCriticalWarnings();
+    const k2Warns = derive().warnings;
     expect(k2Warns.some((w) => w.critical && /Timer1/i.test(w.text))).toBe(true);
 
     // Same combination on ESP32-S3 has independent LEDC / hardware timers -> zero AVR Timer1 warning!
     resetArchEnv('esp32-s3-devkit');
     await addComponent('sg90-180');
     await addComponent('rf433-tx');
-    const espWarns = computeCriticalWarnings();
+    const espWarns = derive().warnings;
     expect(espWarns.some((w) => /Timer1|Timer2/i.test(w.text))).toBe(false);
   });
 
@@ -325,31 +320,31 @@ describe('ATmega328P Hardware Timer Conflict Guard (v0.4.4)', () => {
     await addComponent('vib-motor');
     const vib = state.active.find((a) => a.compId === 'vib-motor')!;
     expect(vib.pinMap.IN).toBe('D5');
-    expect(computeCriticalWarnings().filter((w) => w.critical)).toHaveLength(0);
+    expect(derive().warnings.filter((w) => w.critical)).toHaveLength(0);
 
     // 3. Manually rewire vib-motor onto D10 (Timer1 PWM) -> triggers critical Timer1 PWM warning with Quick-Fix to D5!
     reassignComponentPin(vib.instanceId, 'IN', 'D10');
-    const t1Warn = computeCriticalWarnings().find((w) => w.critical && /Timer1/i.test(w.text) && /D10/.test(w.text));
+    const t1Warn = derive().warnings.find((w) => w.critical && /Timer1/i.test(w.text) && /D10/.test(w.text));
     expect(t1Warn).toBeDefined();
     expect(t1Warn?.quickActions?.[0]?.pinReassign?.newPinId).toBe('D5');
 
     // 4. Manually rewire vib-motor onto D3 (Timer2 PWM while Buzzer is ON) -> triggers critical Timer2 warning with Quick-Fix to D5!
     reassignComponentPin(vib.instanceId, 'IN', 'D3');
-    const t2Warn = computeCriticalWarnings().find((w) => w.critical && /Timer2/i.test(w.text) && /D3/.test(w.text));
+    const t2Warn = derive().warnings.find((w) => w.critical && /Timer2/i.test(w.text) && /D3/.test(w.text));
     expect(t2Warn).toBeDefined();
     expect(t2Warn?.quickActions?.[0]?.pinReassign?.newPinId).toBe('D5');
 
     // Applying the 1-click Quick-Fix resolves the conflict cleanly
     const qa = t2Warn!.quickActions![0].pinReassign!;
     reassignComponentPin(qa.instanceId, qa.compPinId, qa.newPinId);
-    expect(computeCriticalWarnings().some((w) => w.critical && /Timer2/i.test(w.text))).toBe(false);
+    expect(derive().warnings.some((w) => w.critical && /Timer2/i.test(w.text))).toBe(false);
   });
 
   it('emits a non-critical Timer2 advisory when IR-TX is combined with Onboard Buzzer on K-Comp V2', async () => {
     state.onboard.onboard_buzzer = true;
     await addComponent('ir-tx');
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     const adv = warns.find((w) => !w.critical && w.advisory && /Timer2/i.test(w.text));
     expect(adv).toBeDefined();
     expect(adv!.text).toContain('kcomp_ir_transmitter.h');

@@ -1,13 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pluggable Hardware Constraint Rule Registry & Evaluator
-import { state } from '../../state';
-import { getActiveBoard } from '../../../boards';
-import { getDriverPackForProfile } from '../../../catalog';
-import { normalizeCodeProfile } from '../../code-profiles';
 import type { WarningItem } from '../../../types';
-import { getExternalPinClaims } from '../pin-allocator';
-import { computeSupplies } from '../resources';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 import { i2cCollisionRule } from './i2c-collision';
 import { dcMotorDriverRule, onboardPeripheralConflictRule, wirelessSlotRule } from './onboard-conflict';
@@ -70,22 +64,4 @@ export function evaluateConstraintRules(
     if (hits.length) warns.push(...hits);
   }
   return warns;
-}
-
-export function computeCriticalWarnings(
-  rules: ReadonlyArray<HardwareConstraintRule> = DEFAULT_CONSTRAINT_RULES
-): WarningItem[] {
-  const board = getActiveBoard();
-  const codeProfileId = normalizeCodeProfile(state.codeProfile, board);
-  const driverPack = getDriverPackForProfile(codeProfileId, board.mcu, board.defaultDriverPackId);
-  const ctx: HardwareRuleContext = {
-    board,
-    active: state.active,
-    onboard: state.onboard,
-    extClaims: getExternalPinClaims(),
-    codeProfileId,
-    driverPack,
-    supplies: computeSupplies()
-  };
-  return evaluateConstraintRules(ctx, rules);
 }

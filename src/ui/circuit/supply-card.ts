@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Supply card in the inspector: traffic light and one sentence, opened with voltages, run time, findings and what to set
+import { boardOf } from '../../boards';
 import { canConnectToJack, canMeasureBattery, listShieldConnectors, type LeadPartKind } from '../../core/circuit';
 import {
-  formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, getHeaviestServo, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
+  formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
   supplyFindingText
 } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
 import { listAdcPins, type ShieldConnector } from '../../core/power';
 import { t } from '../../i18n/index';
-import type { BoardProfile, CircuitDocument, CodeBlockInstance, SupplyReport, SupplyStation, SupplyStatus } from '../../types';
+import type { BoardProfile, CircuitDocument, Design, SupplyReport, SupplyStation, SupplyStatus } from '../../types';
 import { moduleSupplySummary, renderModuleLoadsHtml, renderModuleShieldWayHtml, renderShortCircuitNote } from './module-supply-card';
 import { connectorName } from './part-names';
 
@@ -106,12 +107,9 @@ interface MonitorState {
   readonly buttons: ReadonlyArray<{ readonly action: MonitorAction; readonly label: string }>;
 }
 
-function getMonitorState(
-  board: BoardProfile,
-  doc: CircuitDocument,
-  { report, monitor, partId }: SupplyStatus,
-  block: CodeBlockInstance | undefined
-): MonitorState {
+function getMonitorState(design: Design, doc: CircuitDocument, { report, monitor, partId }: SupplyStatus): MonitorState {
+  const board = boardOf(design);
+  const block = design.codeBlocks.find((b) => b.type === 'battery_monitor');
   if (report?.source.kind !== 'battery' || !report.input || listAdcPins(board).length === 0) return { text: '', buttons: [] };
   if (monitor) {
     const buttons = [
@@ -121,7 +119,7 @@ function getMonitorState(
     return { text: monitorText(board, monitor, block ? batteryWarnV(block.config, monitor) : null), buttons };
   }
   if (!canMeasureBattery(doc, board, partId)) return { text: t('supply.noMeasure'), buttons: [] };
-  if (!pickBatteryPin(doc)) return { text: t('supply.noPin'), buttons: [] };
+  if (!pickBatteryPin(design)) return { text: t('supply.noPin'), buttons: [] };
   return { text: '', buttons: [{ action: 'measure', label: 'supply.measure' }] };
 }
 
@@ -161,24 +159,16 @@ function renderShieldWayHtml(board: BoardProfile, doc: CircuitDocument, status: 
   return buttons.length ? `<p>${escapeHtml(t(source.kind === 'battery' ? 'supply.viaShield' : 'supply.viaShieldAdapter'))}</p><div class="supply-actions">${buttons.join('')}</div>` : '';
 }
 
-/**
- * The card of a source, or an empty string for every other part. `showExpert` adds heat, for Professional. `block` is the
- * battery monitor of the program, if there is one.
- */
-export function renderSupplyCardHtml(
-  board: BoardProfile,
-  doc: CircuitDocument,
-  status: SupplyStatus | undefined,
-  showExpert: boolean,
-  block?: CodeBlockInstance
-): string {
+/** The card of a source, or an empty string for every other part. `showExpert` adds heat, for Professional. */
+export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, status: SupplyStatus | undefined, showExpert: boolean): string {
   if (!status) return '';
+  const board = boardOf(design);
   const { light, text } = summarize(board, status);
   const hint = status.report?.findings.find((f) => f.severity === 'hint');
   const hintHtml = status.report && hint ? `<p data-supply-hint>${escapeHtml(supplyFindingText(board, status, status.report, hint))}</p>` : '';
-  const monitor = getMonitorState(board, doc, status, block);
+  const monitor = getMonitorState(design, doc, status);
   // Too much current for the source: a servo with a battery of its own takes the load off it.
-  const heavy = status.report?.input && !status.report.loadLimitRef && status.report.findings.some((f) => f.id === 'SUP-05') ? getHeaviestServo() : null;
+  const heavy = status.report?.input && !status.report.loadLimitRef && status.report.findings.some((f) => f.id === 'SUP-05') ? heaviestOnBoard(design.active) : null;
   const summary = `<span class="supply-light" aria-hidden="true"></span><span>${escapeHtml(text)}</span>`;
   const buttons = [
     canConnectToJack(doc, board, status.partId)

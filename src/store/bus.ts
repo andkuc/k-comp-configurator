@@ -1,40 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Strictly Typed Application Event & Command Bus
-import type {
-  BoardProfile,
-  CircuitSummary,
-  DipSwitchState,
-  ElectricalNetlist,
-  FlashTargetOptions,
-  ProjectPart,
-  ShieldSummary,
-  SramBreakdown,
-  SupplyStatus,
-  UartAssignment,
-  UsbCurrentEstimate,
-  WarningItem
-} from '../types';
+import type { DerivedWorkspace, FlashTargetOptions, ProjectPart } from '../types';
 import type { SettingsSectionId } from './settings-types';
 
 export interface ToastOptions {
   actionLabel?: string;
   onAction?: () => void;
   duration?: number;
-}
-
-export interface DerivedWorkspace {
-  board: BoardProfile;
-  dipStates: DipSwitchState[];
-  uartAssignments: Record<string, UartAssignment>;
-  warnings: WarningItem[];
-  sram: SramBreakdown;
-  usbCurrent: UsbCurrentEstimate;
-  /** Batteries and adapters of the circuit. */
-  supplies?: SupplyStatus[];
-  netlist: ElectricalNetlist;
-  circuitSummary?: CircuitSummary | null;
-  shieldSummary?: ShieldSummary | null;
 }
 
 export interface AppEventMap {

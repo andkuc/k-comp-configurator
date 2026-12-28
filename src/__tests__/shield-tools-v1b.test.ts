@@ -11,35 +11,14 @@ import {
   findConnectedTracePathIds,
   selectGroupInRect
 } from '../core/shield';
-import type { DerivedWorkspace } from '../store/bus';
 import { renderShieldOptionsBarHtml } from '../workspaces/views/shield/options-bar';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { SHIELD_TOOLS } from '../workspaces/views/shield/tool-registry';
+import { deriveEmpty } from './helpers/design';
 import { state } from './helpers/project-state';
 
 const tMock = (key: string): string => key;
-
-function makeDerived(boardId = 'kcomp-v2'): DerivedWorkspace {
-  const board = getBoardById(boardId);
-  if (!board) throw new Error(`Missing board ${boardId}`);
-  return {
-    board,
-    dipStates: [],
-    uartAssignments: {},
-    warnings: [],
-    sram: { used: 0, total: 2048, breakdown: [] },
-    usbCurrent: { total: 40, base: 40, onboardMa: 0, extMa: 0, breakdown: [] },
-    netlist: {
-      boardId: board.id,
-      logicVoltage: 5,
-      carrierEnabled: false,
-      nets: [],
-      unconnectedPins: [],
-      stats: { totalNets: 0, totalConnections: 0, powerNets: 0, i2cDevices: 0, uartChannels: 0 }
-    }
-  };
-}
 
 describe('Shield v1b — Ripup Graph Traversal, Pour Unpour & Undo/Redo', () => {
   afterEach(() => {
@@ -236,7 +215,7 @@ describe('Shield v1b — Bi-Directional Name/Value Sync, Routing/Via Options & R
     expect(SHIELD_TOOLS.filter((t) => t.available)).toHaveLength(15);
 
     // Default Fab rules: 16 mil (406 um) trace width & sensible 20 mil / 40 mil (508 / 1016 um) default Via
-    const derived = makeDerived('kcomp-v2');
+    const derived = deriveEmpty('kcomp-v2');
     const store = new ShieldSessionStore();
     store.hydrateForBoard(derived.board);
     expect(store.doc!.rules.defaultTraceWidthUm).toBe(406);

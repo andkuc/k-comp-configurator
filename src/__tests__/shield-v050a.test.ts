@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Shield PCB Engine, Command Stack, 3D Assembly IR, Persistence & Lazy UI Suite (v0.5.0-a)
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { validateProjectDocument } from '../core/document';
 import { summarizeShieldDocument } from '../core/shield-summary';
 import {
@@ -32,7 +32,7 @@ import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { openProject, serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 describe('Shield PCB Headless Core (v0.5.0-a)', () => {
   it('hydrates locked base-board headers & presets on K-Comp V2 and ESP32-S3, and rejects TinyArcBuddy', () => {
@@ -211,8 +211,7 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
   it('persists ShieldDocument cleanly in ProjectDocument (.kcomp.json) and projects lightweight ShieldSummary', async () => {
     initI18n();
     projectStore.reset();
-    const board = setActiveBoard('kcomp-v2');
-    state.boardId = board.id;
+    const board = useBoard('kcomp-v2');
     state.active = [];
     state.codeBlocks = [];
 
@@ -251,8 +250,7 @@ describe('Lazy Shield PCB Workspace UI (v0.5.0-a)', () => {
   });
 
   it('lazy-loads the Shield PCB workspace on K-Comp V2 and renders unsupported state cleanly on TinyArcBuddy', async () => {
-    const kcomp = setActiveBoard('kcomp-v2');
-    state.boardId = kcomp.id;
+    useBoard('kcomp-v2');
     state.active = [];
     state.shield = null;
     projectStore.recompute();
@@ -266,8 +264,7 @@ describe('Lazy Shield PCB Workspace UI (v0.5.0-a)', () => {
     expect(html).toContain('135.0 × 100.0 mm');
 
     // Switch to TinyArcBuddy -> renders standalone non-shield info card with enclosure feature count
-    const tab = setActiveBoard('tinyarcbuddy');
-    state.boardId = tab.id;
+    useBoard('tinyarcbuddy');
     state.shield = null;
     const derived = projectStore.recompute();
     await activateWorkspace('shield');

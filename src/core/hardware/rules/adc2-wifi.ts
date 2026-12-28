@@ -5,7 +5,7 @@ import { t } from '../../../i18n/index';
 import type { BoardProfile, WarningItem } from '../../../types';
 import { getCompDef, getDisplayLabel, isWifiRadioActive } from '../catalog-queries';
 import { isFreePin } from '../circuit-pins';
-import { getSuitableBoardPins } from '../pin-allocator';
+import { getSuitableBoardPins } from '../pin-choice';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const adc2WifiConflictRule: HardwareConstraintRule = {
@@ -14,16 +14,16 @@ export const adc2WifiConflictRule: HardwareConstraintRule = {
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     const adc2Set = new Set(ctx.board.capabilities.adc2WifiConflictPins || []);
     const adc1Set = new Set(ctx.board.capabilities.adc1Pins || []);
-    if (!adc2Set.size || !isWifiRadioActive()) return [];
+    if (!adc2Set.size || !isWifiRadioActive(ctx.design)) return [];
 
     const warns: WarningItem[] = [];
-    for (const inst of ctx.active) {
+    for (const inst of ctx.design.active) {
       const def = getCompDef(inst.compId);
       if (!def) continue;
       for (const p of def.pins) {
         const bpId = inst.pinMap[p.id];
         if (bpId && p.role === 'ANALOG' && adc2Set.has(bpId)) {
-          const safeAdc1 = getSuitableBoardPins(p, inst.instanceId, p.id, def)
+          const safeAdc1 = getSuitableBoardPins(ctx.design, { spec: p, def, instanceId: inst.instanceId })
             .find((c) => isFreePin(c) && !c.strapping && !c.isDefaultI2c && adc1Set.has(c.id));
           warns.push({
             critical: true,
@@ -37,7 +37,7 @@ export const adc2WifiConflictRule: HardwareConstraintRule = {
         }
       }
     }
-    for (const { monitor, refDes, partId } of ctx.supplies ?? []) {
+    for (const { monitor, refDes, partId } of ctx.supplies) {
       if (!monitor || !adc2Set.has(monitor.pinId)) continue;
       warns.push({
         critical: true,

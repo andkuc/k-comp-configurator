@@ -4,9 +4,10 @@
 import { getActiveBoard } from '../../boards';
 import {
   applyI2cConfigPinForAddress, applyI2CHeaderMapping, autoConnectPendingPins, clearSupplyNet, getCompDef, getDisplayLabel, getPrimaryPowerPin,
-  getPrimarySharedPinForRole, getSuitableBoardPins, isFreePin, isOptionalPin, isRequiredPin, moduleSupportsDualPower, pickBestSharedPin,
-  rebalanceOverflowPowerPins
+  getPrimarySharedPinForRole, getSuitableBoardPins, isFreePin, isOptionalPin, isRequiredPin, isSupplyRole, moduleSupportsDualPower,
+  pickBestSharedPin, rebalanceOverflowPowerPins
 } from '../../core/hardware';
+import { project } from '../../core/project-state';
 import { t } from '../../i18n/index';
 import type {
   ActiveComponentInstance, ComponentDef, ComponentPinSpec, EditableInstance, PinAttachment, PowerRailChoice, ProjectState, WireWaypoint
@@ -96,7 +97,7 @@ export function activateOptionalPin(instanceId: string, compPinId: string, wante
   const comp = getDisplayLabel(found.def);
   const chosen = wantedBoardPinId && pins[wantedBoardPinId]
     ? wantedBoardPinId
-    : getSuitableBoardPins(spec, instanceId, spec.id, found.def).find(isFreePin)?.id;
+    : getSuitableBoardPins(project, { spec, def: found.def, instanceId }).find(isFreePin)?.id;
   if (!chosen) {
     notifyToast(t('toast.optPinNoFree', { comp, pin: compPinId }));
     return false;
@@ -125,11 +126,12 @@ export function deactivateOptionalPin(instanceId: string, compPinId: string): bo
 
 function pickRailPin(inst: ActiveComponentInstance, pwrPin: ComponentPinSpec, rail: PowerRailChoice): string | null {
   const { pins, i2cHeaders } = getActiveBoard();
-  if (rail === '3V3') return pickBestSharedPin('POWER_3V3', null, null, inst.instanceId, pwrPin.id);
+  const pin = { instanceId: inst.instanceId, compPinId: pwrPin.id };
+  if (rail === '3V3') return pickBestSharedPin(project, 'POWER_3V3', { pin });
   // Back to 5 V, an I2C module prefers the VCC pin of the header it sits on
   const headerVcc = pwrPin.role === 'I2C_VCC' && inst.i2cHeader ? i2cHeaders[inst.i2cHeader]?.VCC : undefined;
   if (headerVcc && pins[headerVcc]?.caps?.includes('5V')) return headerVcc;
-  return pickBestSharedPin('POWER_5V', null, null, inst.instanceId, pwrPin.id);
+  return pickBestSharedPin(project, 'POWER_5V', { pin });
 }
 
 export function setInstancePowerRail(instanceId: string, rail: PowerRailChoice): boolean {
@@ -150,15 +152,13 @@ export function setInstanceI2CAddress(instanceId: string, addr: string): boolean
   const found = findModule(instanceId);
   const opt = found?.def.i2cAddrOptions?.find((o) => o.addr.toLowerCase() === addr.toLowerCase());
   if (!found || !opt) return false;
-  const { changed } = editModule(instanceId, (inst) => {
+  const { changed } = editModule(instanceId, (inst, p) => {
     inst.i2cAddrOverride = opt.addr === found.def.i2cAddr ? null : opt.addr;
-    applyI2cConfigPinForAddress(inst, opt.addr);
+    applyI2cConfigPinForAddress(p, inst, opt.addr);
   });
   if (changed) notifyToast(t('toast.i2cAddrChanged', { comp: getDisplayLabel(found.def), addr: opt.addr }));
   return true;
 }
-
-const RAIL_ROLES: ReadonlyArray<string> = ['GND', 'POWER_5V', 'POWER_3V3', 'RESET'];
 
 /** `rail`: all modules get their supply over the breadboard. `smart`: over the pins of the board, as long as there are free ones. */
 export function setPowerRailMode(mode: ProjectState['powerRailMode']): void {
@@ -169,8 +169,8 @@ export function setPowerRailMode(mode: ProjectState['powerRailMode']): void {
       const def = getCompDef(inst.compId);
       if (!def || def.onboardWirelessSlot) continue;
       for (const pin of def.pins) {
-        if (!isRequiredPin(pin) || !pin.role || !RAIL_ROLES.includes(pin.role) || inst.supplyNets?.[pin.id]) continue;
-        const railPin = mode === 'rail' ? getPrimarySharedPinForRole(pin.role, pin.defaultPin || null) : null;
+        if (!isRequiredPin(pin) || !isSupplyRole(pin.role) || inst.supplyNets?.[pin.id]) continue;
+        const railPin = mode === 'rail' ? getPrimarySharedPinForRole(p, pin.role, pin.defaultPin) : null;
         if (mode === 'smart') dropAttachment(inst, pin.id);
         else if (railPin) {
           inst.pinMap[pin.id] = railPin;

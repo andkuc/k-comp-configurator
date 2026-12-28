@@ -119,6 +119,11 @@ export function getBoardById(boardId: string | null | undefined): BoardProfile |
   return BOARDS[boardId] || null;
 }
 
+/** The board of a design or of a node. A file may name one that does not exist here, then it is the default board. */
+export function boardOf({ boardId }: { readonly boardId: string }): BoardProfile {
+  return BOARDS[boardId] ?? BOARDS[DEFAULT_BOARD_ID];
+}
+
 export function getActiveBoard(): BoardProfile {
   return BOARDS[activeBoardId] || BOARDS[DEFAULT_BOARD_ID] || discoveredBoards[0];
 }

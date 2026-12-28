@@ -12,6 +12,7 @@ import {
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
 import { getCleanProjectName } from '../../../core/project-name';
+import { state } from '../../../core/state';
 import { appBus } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
@@ -85,7 +86,7 @@ export async function runShieldExportAction(
   t: WorkspaceContext['t']
 ): Promise<void> {
   if (!store.doc || !store.board) return;
-  const projectName = getCleanProjectName() || `${store.board.shortName} Shield`;
+  const projectName = getCleanProjectName(state) || `${store.board.shortName} Shield`;
   const slug = sanitizeFabSlug(projectName);
   const cachedIslands = store.pours?.islands;
 

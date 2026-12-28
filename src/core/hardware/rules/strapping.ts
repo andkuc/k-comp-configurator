@@ -5,7 +5,7 @@ import { t } from '../../../i18n/index';
 import type { BoardProfile, WarningItem } from '../../../types';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
 import { isFreePin } from '../circuit-pins';
-import { getSuitableBoardPins } from '../pin-allocator';
+import { getSuitableBoardPins } from '../pin-choice';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const strappingPinRule: HardwareConstraintRule = {
@@ -16,13 +16,13 @@ export const strappingPinRule: HardwareConstraintRule = {
     if (!strappingSet.size) return [];
 
     const warns: WarningItem[] = [];
-    for (const inst of ctx.active) {
+    for (const inst of ctx.design.active) {
       const def = getCompDef(inst.compId);
       if (!def) continue;
       for (const p of def.pins) {
         const bpId = inst.pinMap[p.id];
         if (bpId && strappingSet.has(bpId)) {
-          const safeCand = getSuitableBoardPins(p, inst.instanceId, p.id, def)
+          const safeCand = getSuitableBoardPins(ctx.design, { spec: p, def, instanceId: inst.instanceId })
             .find((c) => isFreePin(c) && !c.strapping && !c.isDefaultI2c);
           warns.push({
             critical: false,

@@ -4,11 +4,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActiveBoard, getBoardById } from '../boards';
+import { getBoardById } from '../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
 import { parseHolderFootprintId } from '../core/shield';
 import { setLocale, setLocaleAsync, t } from '../i18n/index';
-import { appBus, deriveWorkspace, settingsStore, type NamedSkillPreset } from '../store';
+import { appBus, settingsStore, type NamedSkillPreset } from '../store';
 import type { CircuitPartInstance } from '../types';
 import { buildHolderLines } from '../ui/circuit/holder-bom';
 import { openHolderCard, type HolderPatch } from '../ui/circuit/holder-editor';
@@ -18,7 +18,7 @@ import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { bindCoachFixes, renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { bindHolderButton, renderHolderButtonHtml } from '../workspaces/views/shield/holder-inspector';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 type Params = CircuitPartInstance['params'];
 const el = <T extends HTMLElement = HTMLElement>(sel: string): T => document.querySelector<T>(sel)!;
@@ -55,7 +55,7 @@ function open(params: Params, level: NamedSkillPreset = 'intermediate'): HolderP
 }
 
 beforeEach(() => {
-  setActiveBoard('kcomp-v2');
+  useBoard('kcomp-v2');
   Object.assign(state, { active: [], circuit: null, shield: null, onboard: {} });
 });
 afterEach(() => {
@@ -256,7 +256,7 @@ describe('from the Hardware inspector', () => {
     const board = getBoardById('kcomp-v2')!;
     const { doc, part } = addDiscretePart(createEmptyCircuit(board.id), 'battery', { params: { cells: 8, holderMount: 'screwed' } });
     state.circuit = connectToJack(doc, board, part.id);
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
     appBus.emit('target:flash', { circuitPartId: part.id });
     await vi.waitFor(() => expect(document.querySelector('#circuitInspectorSlot [data-holder-card]')).not.toBeNull());
     expect(el('#circuitInspectorSlot').textContent).toContain(t('holder.noJack'));
@@ -264,7 +264,7 @@ describe('from the Hardware inspector', () => {
     type(mm('holderLengthMm'), '111.5');
     expect(state.circuit!.parts[0].params).toMatchObject({ holderLengthMm: 111.5 });
     el('[data-holder-close]').click();
-    await syncHardwareCircuitUi(deriveWorkspace()); // in the app, `workspace:recompute` does that
+    await syncHardwareCircuitUi(derive()); // in the app, `workspace:recompute` does that
     expect(el('#circuitInspectorSlot .holder-size').textContent).toMatch(/^111\.5 × .*measured, computed$/);
   });
 });

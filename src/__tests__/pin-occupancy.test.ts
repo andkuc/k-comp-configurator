@@ -3,13 +3,12 @@
 // #197: Pin list, pin info, numbers of free pins, rings on the board, module info and project charter name the circuit
 // parts on a pin. The real canvas and inspector in jsdom; what a pin is taken by for DIP switches and conflicts stays.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, insertBatteryDivider } from '../core/circuit';
-import { computeCriticalWarnings, getExternalPinClaims, getPinOccupancy } from '../core/hardware';
 import { setLocale } from '../i18n/index';
-import { appBus, deriveWorkspace, settingsStore } from '../store';
+import { appBus, settingsStore } from '../store';
 import { addComponent, reassignComponentPin } from '../store/project';
-import type { ActiveComponentInstance, BoardProfile } from '../types';
+import type { ActiveComponentInstance } from '../types';
 import { openProjectCharter } from '../ui/charter';
 import { renderActiveComponentsInspector } from '../ui/inspector';
 import { buildAllBoardPinsHtml, showPins, showWiringTab } from '../ui/inspector/wiring-panel';
@@ -18,7 +17,7 @@ import { updateBoardSvgState } from '../ui/workbench/board-layer';
 import { bindBoardPinInfo } from '../ui/workbench/pin-info';
 import { getBoardPicture } from '../ui/workbench/shared';
 import { createCanvasEnv, DESKTOP, type CanvasEnv } from './helpers/canvas-env';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { canvasSelection } from '../store/canvas-selection';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -35,7 +34,7 @@ afterAll(() => {
 beforeEach(() => {
   setLocale('en');
   settingsStore.applyPreset('professional');
-  env.reset(() => renderActiveComponentsInspector(deriveWorkspace().dipStates));
+  env.reset(() => renderActiveComponentsInspector(derive()));
   env.setViewport(DESKTOP);
   state.onboard = {};
   canvasSelection.set(null);
@@ -48,16 +47,12 @@ afterEach(() => {
   env.release();
 });
 
-function useBoard(board: BoardProfile): void {
-  setActiveBoard(board.id);
-  state.boardId = board.id;
-}
-
-/** A part with its first leg on this pin; returns its name. */
+/** A part with its first leg on this pin, seen by the app like every change; returns its name. */
 function wire(partDefId: string, leg: string, boardPinId: string): { id: string; refDes: string } {
   const board = BOARDS[state.boardId];
   const added = addDiscretePart(state.circuit ?? createEmptyCircuit(board.id), partDefId, {});
   state.circuit = assignPartPinNet(added.doc, board, added.part.id, leg, { kind: 'board-pin', boardPinId });
+  show();
   return added.part;
 }
 
@@ -91,7 +86,7 @@ function pinInfo(pinId: string): string {
 }
 
 describe.each([['kcomp-v2', KCOMP, 'D5', 'A3', 'D1 (LED)'], ['esp32-s3-devkit', ESP32, 'GPIO15', 'GPIO5', 'D1']] as const)('#197 a circuit part on a pin of %s', (_, board, digital, analog, ledName) => {
-  beforeEach(() => useBoard(board));
+  beforeEach(() => useBoard(board.id));
 
   it('stands in the list with its name, and every number of free pins counts it', () => {
     show();
@@ -167,20 +162,20 @@ describe.each([['kcomp-v2', KCOMP, 'D5', 'A3', 'D1 (LED)'], ['esp32-s3-devkit', 
   });
 
   it('no conflict and no other claim comes from it, so the wire of a module can still be dragged there', async () => {
-    const claims = Object.keys(getExternalPinClaims());
+    const claims = Object.keys(derive().pinClaims);
     wire('resistor', '1', digital);
-    expect(Object.keys(getExternalPinClaims())).toEqual(claims);
-    const warnings = computeCriticalWarnings().length;
+    expect(Object.keys(derive().pinClaims)).toEqual(claims);
+    const warnings = derive().warnings.length;
     const inst = await moduleOn(digital);
     expect(inst.pinMap.DQ).toBe(digital);
-    expect(computeCriticalWarnings()).toHaveLength(warnings);
+    expect(derive().warnings).toHaveLength(warnings);
   });
 });
 
 describe('#197 special pins', () => {
   it('pull-ups on the I2C bus are named, and the bus stays open for modules', () => {
     for (const [board, sda] of [[KCOMP, 'A4'], [ESP32, 'GPIO8']] as const) {
-      useBoard(board);
+      useBoard(board.id);
       state.circuit = null;
       show();
       const before = numbers();
@@ -193,9 +188,9 @@ describe('#197 special pins', () => {
   });
 
   it('the green ring for a free pin goes away, the cross of an onboard part stays', () => {
-    useBoard(KCOMP);
+    useBoard(KCOMP.id);
     const drawn = (): { rings: number; marks: number } => {
-      updateBoardSvgState(deriveWorkspace().dipStates);
+      updateBoardSvgState(derive());
       const layer = getBoardPicture()!.querySelector('#kcomp-pin-highlights')!;
       return { rings: layer.querySelectorAll('circle[stroke="#22c55e"]').length, marks: layer.querySelectorAll('path').length };
     };
@@ -205,7 +200,7 @@ describe('#197 special pins', () => {
   });
 
   it('a part next to something onboard: both names, and the button that frees the pin stays', () => {
-    useBoard(KCOMP);
+    useBoard(KCOMP.id);
     const onboard = KCOMP.onboardPeripherals.find((o) => o.pins?.some((p) => p.dip && !p.hardwired && /^D/.test(p.pinId)))!;
     const pin = onboard.pins!.find((p) => p.dip && /^D/.test(p.pinId))!.pinId;
     state.onboard[onboard.id] = true;
@@ -216,23 +211,23 @@ describe('#197 special pins', () => {
   });
 
   it('a measured battery: a click on its pin selects the battery and does not fade the modules', () => {
-    useBoard(KCOMP);
+    useBoard(KCOMP.id);
     const added = addDiscretePart(createEmptyCircuit(KCOMP.id), 'battery', { params: { cellType: 'AA', cells: 8 } });
     const plus = assignPartPinNet(added.doc, KCOMP, added.part.id, '+', { kind: 'board-pin', boardPinId: 'PWR_VIN' });
     const doc = assignPartPinNet(plus, KCOMP, added.part.id, '-', { kind: 'board-pin', boardPinId: 'PWR_GND1' });
     state.circuit = insertBatteryDivider(doc, KCOMP, added.part.id, 'A3');
     show();
     expect(who('A3')).toBe('BT1 (A3) · R1, R2, C1');
-    expect(getPinOccupancy()('A3').partId).toBe(added.part.id);
+    expect(derive().pinOccupancy.A3.partId).toBe(added.part.id);
     row('A3')!.click();
     expect(canvasSelection.moduleId()).toBeNull();
   });
 
   it('the list is the same without a circuit', () => {
-    useBoard(KCOMP);
+    useBoard(KCOMP.id);
     state.circuit = null;
-    const before = buildAllBoardPinsHtml([]);
+    const before = buildAllBoardPinsHtml(derive());
     state.circuit = createEmptyCircuit(KCOMP.id);
-    expect(buildAllBoardPinsHtml([])).toBe(before);
+    expect(buildAllBoardPinsHtml(derive())).toBe(before);
   });
 });

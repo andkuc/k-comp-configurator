@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Parts of the board and their DIP switches
 import { getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
-import { autoConnectPendingPins, getCompDef, getExternalPinClaims } from '../../core/hardware';
+import { autoConnectPendingPins, getCompDef } from '../../core/hardware';
 import { project } from '../../core/project-state';
 import { t, tDipName, tOnboard } from '../../i18n/index';
 import type { BoardOnboardPeripheral } from '../../types';
+import { getDerived } from '../derived';
 import { changeProject } from './change';
 import { notifyToast } from './notice';
 
@@ -24,7 +25,7 @@ function isSlotFree(slot: BoardOnboardPeripheral): boolean {
     notifyToast(t('toast.dipWirelessLocked'));
     return false;
   }
-  const claims = getExternalPinClaims();
+  const claims = getDerived().pinClaims;
   const taken = slot.pins?.find((p) => claims[p.pinId]);
   if (taken) notifyToast(t('toast.dipWirelessExternal', { who: claims[taken.pinId].compName }));
   return !taken;
@@ -42,7 +43,7 @@ export function toggleDipSwitch(dipNum: number): void {
     if (isSlotFree(ob)) switchOnboard(ob.id);
     return;
   }
-  const claim = getExternalPinClaims()[dip.pin];
+  const claim = getDerived().pinClaims[dip.pin];
   if (claim) {
     notifyToast(t('toast.dipPinExternal', { pin: dip.pin, who: claim.compName, name: tDipName(dip) }));
     return;
@@ -58,7 +59,7 @@ export function toggleOnboardComponent(obId: string): void {
     toggleDipSwitch(dipId);
     return;
   }
-  const claims = project.onboard[obId] ? {} : getExternalPinClaims();
+  const claims = project.onboard[obId] ? {} : getDerived().pinClaims;
   const taken = ob.pins?.find((p) => claims[p.pinId]);
   if (taken) {
     notifyToast(t('toast.dipPinExternal', { pin: taken.pinId, who: claims[taken.pinId].compName, name: tOnboard(ob, 'name') }));

@@ -6,14 +6,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActiveBoard } from '../boards';
 import { initI18n } from '../i18n';
 import {
   GESTURE_DEFAULTS, createGestureMachine, pointerKind, resolveGestureThresholds,
   type LongPress
 } from '../ui/input/gestures';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
 import { CLICK_GUARD_MS, isClickIgnored, resetClickGuard } from '../ui/workbench/click-guard';
@@ -420,7 +419,7 @@ describe('#89 / #95 Hardware canvas pan and pinch (events.ts)', () => {
 
   beforeAll(() => {
     initI18n();
-    setActiveBoard('kcomp-v2');
+    useBoard('kcomp-v2');
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
     svg = document.getElementById('masterSvg') as unknown as SVGSVGElement;

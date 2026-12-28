@@ -4,7 +4,7 @@
 // has no PointerEvent, so they are MouseEvents that carry pointerId / pointerType.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getActiveOnboardDefs, setActiveBoard } from '../../boards';
+import { getActiveOnboardDefs } from '../../boards';
 import { initI18n } from '../../i18n';
 import { projectStore } from '../../store';
 import { appBus } from '../../store/bus';
@@ -18,7 +18,7 @@ import { screenPxPerUnit } from '../../ui/workbench/hit-size';
 import { getViewBox } from '../../ui/workbench/view-box';
 import { giveEveryModuleArt } from './component-art';
 import './id-lookup';
-import { state } from './project-state';
+import { state, useBoard } from './project-state';
 
 export type Pt = { x: number; y: number };
 export type Viewport = { innerWidth: number; canvas: { width: number; height: number } };
@@ -86,7 +86,7 @@ export function createCanvasEnv(): CanvasEnv {
       window.dispatchEvent(new Event('blur')); // forgets contacts, presses and drags of the test before
       env.setViewport(PHONE);
       initI18n();
-      setActiveBoard('kcomp-v2');
+      useBoard('kcomp-v2');
       Object.assign(state, {
         boardId: 'kcomp-v2', carrierEnabled: false, active: [], circuit: null, wireMode: 'smart', nextInst: 1, snapToGrid: true, onboard: {}
       });

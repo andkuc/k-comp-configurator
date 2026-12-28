@@ -13,14 +13,14 @@ import { state } from '../../core/state';
 import { $ } from '../dom-utils';
 import { closeDialog, openDialog } from '../layout/dialog';
 import {
-  buildPatternEvalContextFromState,
+  buildPatternContext,
   getPatternSpec,
   listAvailablePatterns,
   resolveDefaultPatternConfig
 } from '../../core/code-blocks';
 import { getPatternGuideSnippet } from '../../core/patterns';
 import { highlightCppCode, highlightPythonCode } from '../../core/codegen';
-import { settingsStore } from '../../store';
+import { projectStore, settingsStore } from '../../store';
 import { addCodeBlock, removeCodeBlock } from '../../store/project';
 import { isLightTheme } from '../../store/ui-session';
 import { t } from '../../i18n/index';
@@ -111,7 +111,7 @@ export function openBlocksOverview(): void {
     el(id)?.classList.add('hidden');
   }
 
-  const ctx = buildPatternEvalContextFromState();
+  const ctx = buildPatternContext(state, projectStore.getDerived());
   const available = listAvailablePatterns(ctx);
   const recTier = getRecommendedTier();
   const matchesTier = (s: PatternSpec): boolean => activeTierFilter === 'all' || s.tier === activeTierFilter;
@@ -210,7 +210,7 @@ export function openBlockInfo(type: string): void {
   const bodyEl = el('#blockModalBody');
   if (!modal || !bodyEl) return;
 
-  const ctx = buildPatternEvalContextFromState();
+  const ctx = buildPatternContext(state, projectStore.getDerived());
   const isPython = ctx.language === 'python';
   const available = listAvailablePatterns(ctx);
   const activeBlocks = state.codeBlocks || [];

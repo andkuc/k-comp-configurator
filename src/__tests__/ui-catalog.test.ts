@@ -23,7 +23,7 @@ import { openComponentInfo } from '../ui/modals';
 import { WIRE_DASH_PATTERNS, getWireDashPattern } from '../ui/workbench/wires/types';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 describe('#124 info modal sections in the scrolling body', () => {
   it('scrolls the body instead of squeezing sections with overflow: hidden (Pitfalls & Tips) to their border', () => {
@@ -133,13 +133,13 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     await addComponent('hc-sr04');
     const potInst = state.active.find((a) => a.compId === 'potentiometer')!;
     expect(ESP32_S3_DEVKIT_BOARD.pins[potInst.pinMap.VCC || '']?.caps).toContain('3V3');
-    const cppOut = buildSketchRenderData([]).model.plainText;
+    const cppOut = buildSketchRenderData(state, derive()).model.plainText;
     expect(cppOut).toContain('OLED_SSD1306_ADDR');
     expect(cppOut).toContain('POTENTIOMETER_SIG_PIN');
     expect(cppOut).toContain('HC_SR04_TRIG_PIN');
     expect(cppOut).not.toMatch(/Serial\.println\("[^"]*"\s*\(/);
     state.codeProfile = 'micropython-esp32';
-    const pyOut = buildSketchRenderData([]).model.plainText;
+    const pyOut = buildSketchRenderData(state, derive()).model.plainText;
     expect(pyOut).toContain('OLED_SSD1306_ADDR');
     expect(pyOut).toContain('HC_SR04_TRIG_PIN');
 

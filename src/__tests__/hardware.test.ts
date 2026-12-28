@@ -2,32 +2,19 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getActiveBoard, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
-import { setActiveBoard } from '../boards';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { allocateBreadboardRails, getBreadboardDropTarget } from '../core/breadboard';
-import {
-  autoConnectPendingPins,
-  canAddComponent,
-  computeCriticalWarnings,
-  computeDipStates,
-  computeSramBreakdown,
-  computeUsbCurrent,
-  getCompDef,
-  getPendingPins,
-  pickDefaultI2CHeader,
-  rebalanceOverflowPowerPins
-} from '../core/hardware';
+import { autoConnectPendingPins, canAddComponent, getCompDef, pickDefaultI2CHeader, rebalanceOverflowPowerPins } from '../core/hardware';
 import { addComponent, removeComponent, setPowerRailMode, toggleDipSwitch, toggleOnboardComponent } from '../store/project';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 
 function resetWorkbenchState() {
   initI18n();
-  setActiveBoard('kcomp-v2');
-  state.boardId = 'kcomp-v2';
+  useBoard('kcomp-v2');
   state.codeProfile = 'board-driver-cpp';
   state.active = [];
   resetCanvasDrawing();
@@ -67,7 +54,7 @@ describe('K-Comp V2 Board Profile & Blank Board Defaults', () => {
     }
     expect(state.onboard.onboard_wireless).toBe(false);
 
-    const dips = computeDipStates();
+    const dips = derive().dipStates;
     expect(dips.find((d) => d.id === 1)?.on).toBe(true);
     for (let id = 2; id <= 8; id++) {
       expect(dips.find((d) => d.id === id)?.on).toBe(false);
@@ -75,7 +62,7 @@ describe('K-Comp V2 Board Profile & Blank Board Defaults', () => {
 
     // Attempt to turn off locked Auto-Reset switch S1-1 must have no effect
     toggleDipSwitch(1);
-    expect(computeDipStates().find((d) => d.id === 1)?.on).toBe(true);
+    expect(derive().dipStates.find((d) => d.id === 1)?.on).toBe(true);
   });
 });
 
@@ -97,16 +84,16 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(state.onboard.onboard_pot).toBe(true);
     expect(state.onboard.onboard_joystick).toBe(true);
 
-    const pending = getPendingPins();
+    const pending = derive().pendingPins;
     expect(pending.some((p) => p.def.id === 'mq2')).toBe(true);
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.actionNeeded)).toBe(true);
 
     // Manually freeing onboard potentiometer (S1-3) auto-connects the pending MQ-2 pin to A0
     toggleOnboardComponent('onboard_pot');
     expect(state.onboard.onboard_pot).toBe(false);
-    expect(getPendingPins()).toHaveLength(0);
+    expect(derive().pendingPins).toHaveLength(0);
     const mq2 = state.active.find((a) => a.compId === 'mq2');
     expect(mq2?.pinMap.AO).toBe('A0');
   });
@@ -116,41 +103,41 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     await addComponent('vl53l1x');
     await addComponent('tcs34725');
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.critical && w.text.includes('0x29'))).toBe(true);
   });
 
   it('flags direct DC motor without TB6612FNG driver and clears warning once driver is added', async () => {
     await addComponent('dc-motor');
-    expect(computeCriticalWarnings().some((w) => w.critical && /TB6612FNG/i.test(w.text))).toBe(true);
+    expect(derive().warnings.some((w) => w.critical && /TB6612FNG/i.test(w.text))).toBe(true);
 
     await addComponent('tb6612fng');
-    expect(computeCriticalWarnings().some((w) => w.critical && /TB6612FNG/i.test(w.text))).toBe(false);
+    expect(derive().warnings.some((w) => w.critical && /TB6612FNG/i.test(w.text))).toBe(false);
   });
 
   it('differentiates SoftwareSerial TX-only (CH9329 + 1 RX UART = advisory) vs 2 RX UARTs (critical)', async () => {
     await addComponent('ch9329');
     await addComponent('hc12');
 
-    const warnsTxOnly = computeCriticalWarnings();
+    const warnsTxOnly = derive().warnings;
     const uartAdvisory = warnsTxOnly.find((w) => w.advisory && !w.critical);
     expect(uartAdvisory).toBeDefined();
     expect(warnsTxOnly.some((w) => w.critical && /SoftwareSerial|UART/i.test(w.text))).toBe(false);
 
     // Adding a second RX-listening UART (GY-NEO6M GPS) escalates to a critical warning
     await addComponent('gy-neo6m');
-    const warnsMultiRx = computeCriticalWarnings();
+    const warnsMultiRx = derive().warnings;
     expect(warnsMultiRx.some((w) => w.critical && /SoftwareSerial|UART/i.test(w.text))).toBe(true);
   });
 
   it('detects wireless slot conflict when HC-05 and ESP-01 are both placed', async () => {
     await addComponent('hc05');
-    const dipsOne = computeDipStates();
+    const dipsOne = derive().dipStates;
     expect(dipsOne.find((d) => d.id === 7)?.on).toBe(true);
     expect(dipsOne.find((d) => d.id === 8)?.on).toBe(true);
 
     await addComponent('esp8266');
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.critical && /HC-05|ESP|Wireless/i.test(w.text))).toBe(true);
   });
 
@@ -158,7 +145,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     await addComponent('sg90-180', { pinOverrides: { PWM: 'D10' } });
     state.onboard.onboard_distance = true;
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.critical && /D10|D11|Ultrasonic|Ultraschall/i.test(w.text))).toBe(true);
   });
 
@@ -170,7 +157,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
 
     const headers = state.active.map((a) => a.i2cHeader);
     expect(headers).toEqual(['H2', 'H1', 'H3', 'H3']);
-    expect(pickDefaultI2CHeader()).toBe('H3');
+    expect(pickDefaultI2CHeader(state)).toBe('H3');
   });
 
   it('allocates free board GND/5V pins before breadboard overflow and relocates borrowed I2C header pins', async () => {
@@ -203,18 +190,18 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
   });
 
   it('calculates 2 KB SRAM breakdown accurately including OLED Full vs Paged savings', () => {
-    const empty = computeSramBreakdown();
+    const empty = derive().sram;
     expect(empty.used).toBe(KCOMP_V2_BOARD.electrical.sramBaseOverheadBytes);
     expect(empty.total).toBe(2048);
 
     state.onboard.onboard_oled = true;
     state.onboardVariants = {};
-    const fullOled = computeSramBreakdown();
+    const fullOled = derive().sram;
     // Real audited K-Comp v2 kcomp_oled.h SRAM (1030 B = 1024 B framebuffer + 6 B state)
     expect(fullOled.used).toBe(210 + 1030);
 
     state.onboardVariants.onboard_oled = 'paged';
-    const pagedOled = computeSramBreakdown();
+    const pagedOled = derive().sram;
     // Real audited K-Comp v2 kcomp_oled_paged.h SRAM (136 B = 128 B page buffer + 8 B state)
     expect(pagedOled.used).toBe(210 + 136);
     expect(fullOled.used - pagedOled.used).toBe(894);
@@ -273,7 +260,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
   });
 
   it('estimates 5V USB current and warns at >= 450 mA', async () => {
-    const idle = computeUsbCurrent();
+    const idle = derive().usbCurrent;
     expect(idle.total).toBe(KCOMP_V2_BOARD.electrical.baseCurrentMa);
 
     // MQ gas sensors draw ~150 mA each; 3 MQ sensors + 45 mA base >= 495 mA -> triggers USB warning
@@ -281,9 +268,9 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     await addComponent('mq3');
     await addComponent('mq7');
 
-    const loaded = computeUsbCurrent();
+    const loaded = derive().usbCurrent;
     expect(loaded.total).toBeGreaterThanOrEqual(450);
-    expect(computeCriticalWarnings().some((w) => w.critical && /mA|USB/i.test(w.text))).toBe(true);
-    expect(canAddComponent('mq2')).toBe(false);
+    expect(derive().warnings.some((w) => w.critical && /mA|USB/i.test(w.text))).toBe(true);
+    expect(canAddComponent(state, 'mq2')).toBe(false);
   });
 });

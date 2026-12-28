@@ -15,7 +15,7 @@ export const i2cCollisionRule: HardwareConstraintRule = {
     const addrOnboard: Record<string, string> = {};
 
     for (const ob of (ctx.board.onboardPeripherals || [])) {
-      if (ob.i2cAddr && ctx.onboard[ob.id]) {
+      if (ob.i2cAddr && ctx.design.onboard[ob.id]) {
         if (!addrMap[ob.i2cAddr]) addrMap[ob.i2cAddr] = [];
         addrMap[ob.i2cAddr].push(ob.shortName || ob.name);
         if (addrInst[ob.i2cAddr] === undefined) addrInst[ob.i2cAddr] = null;
@@ -23,8 +23,8 @@ export const i2cCollisionRule: HardwareConstraintRule = {
       }
     }
 
-    for (const inst of ctx.active) {
-      const addr = getInstanceAddress(inst);
+    for (const inst of ctx.design.active) {
+      const addr = getInstanceAddress(ctx.design, inst);
       const def = getCompDef(inst.compId);
       if (addr && def) {
         if (!addrMap[addr]) addrMap[addr] = [];

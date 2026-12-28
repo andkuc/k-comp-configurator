@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Phase v0.5.0-d Golden Verification: Gerber RS-274X, Excellon PTH/NPTH, BOM/CPL, iBOM, CNC SVG, 1:1 Paper & PKZIP
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import {
   ShieldCommandStack,
   buildShieldBomRows,
@@ -30,7 +30,7 @@ import {
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   const ds = new DecompressionStream('deflate-raw');
@@ -408,8 +408,7 @@ describe('Zero-Dependency PKZIP Manufacturing Bundle & Lazy Shield UI Export (v0
     projectStore.reset();
     resetWorkspaceShell();
     settingsStore.applyPreset('professional', false);
-    const board = setActiveBoard('kcomp-v2');
-    state.boardId = board.id;
+    useBoard('kcomp-v2');
     state.active = [];
     state.shield = null;
     document.body.innerHTML = `

@@ -4,7 +4,8 @@
 import { escapeHtml } from '../../../core/html';
 import { isLightTheme } from '../../../store/ui-session';
 import { settingsStore } from '../../../store';
-import { appBus, type DerivedWorkspace } from '../../../store/bus';
+import { appBus } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
 import { renderShieldCanvas2D } from './canvas-renderer';
 import {

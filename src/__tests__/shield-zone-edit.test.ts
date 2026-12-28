@@ -4,9 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { cmdSetZonePoured, cmdUpsertCopperZone, computeShieldCopperPours, createDefaultGndZone, getDesignRulesPreset } from '../core/shield';
-import { deriveWorkspace, settingsStore } from '../store';
-import type { DerivedWorkspace } from '../store/bus';
-import type { CopperLayerId, IntUm, PointUm, ShieldCopperZone } from '../types';
+import { settingsStore } from '../store';
+import type { CopperLayerId, DerivedWorkspace, IntUm, PointUm, ShieldCopperZone } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
@@ -14,7 +13,7 @@ import type { ShieldSessionStore } from '../workspaces/views/shield/session-stor
 import type { CanvasPoint } from '../workspaces/views/shield/touch-hits';
 import { selectedItemActions, type ShieldTargetHost } from '../workspaces/views/shield/touch-targets';
 import { createShieldTouchEnv, pointer, type ShieldTouchEnv } from './helpers/shield-touch-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 const rect = (x0: IntUm, y0: IntUm, x1: IntUm, y1: IntUm): PointUm[] =>
   [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([xUm, yUm]) => ({ xUm, yUm }));
@@ -233,7 +232,7 @@ describe('#204 the card of an area', () => {
     return el;
   };
   const CARD = '[data-selected-zone-card]';
-  const project = (): DerivedWorkspace => ({ ...deriveWorkspace(), board: getBoardById('kcomp-v2')! });
+  const project = (): DerivedWorkspace => ({ ...derive(), board: getBoardById('kcomp-v2')! });
   let mod: WorkspaceModule;
   let areaId: string;
   const zone = (): ShieldCopperZone | undefined => state.shield!.zones.find((z) => z.id === areaId);

@@ -3,7 +3,7 @@
 // #54 C2 without a page: when a selection still points to something, what the store of the UI hands out, and the guard against
 // the click after a drag. What the user does with it is in canvas-selection-app.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard, setActiveBoard } from '../boards';
+import { getActiveBoard } from '../boards';
 import { assignPartPinNet } from '../core/circuit';
 import { isInProject } from '../core/canvas-selection';
 import { canvasSelection } from '../store/canvas-selection';
@@ -11,6 +11,7 @@ import { isLightTheme, uiSessionStore } from '../store/ui-session';
 import type { ActiveComponentInstance, CanvasSelection, CircuitDocument, CircuitWireRef } from '../types';
 import { CLICK_GUARD_MS, ignoreNextClick, isClickIgnored, resetClickGuard } from '../ui/workbench/click-guard';
 import { circuitOf } from './helpers/project-steps';
+import { useBoard } from './helpers/project-state';
 
 const wire = (ref: Partial<CircuitWireRef> & Pick<CircuitWireRef, 'kind'>): CanvasSelection =>
   ({ kind: 'wire', wire: { wireId: 'w', netLabel: '', ...ref } as CircuitWireRef });
@@ -25,7 +26,7 @@ describe('a selection points to something in the project', () => {
   let netId: string;
 
   beforeEach(() => {
-    setActiveBoard('kcomp-v2');
+    useBoard('kcomp-v2');
     circuit = circuitOf('resistor', 'resistor');
     [a, b] = circuit.parts.map((p) => p.id);
     circuit = assignPartPinNet(circuit, getActiveBoard(), a, '1', { kind: 'board-pin', boardPinId: 'D8' });

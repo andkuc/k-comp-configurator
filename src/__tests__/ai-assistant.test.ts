@@ -21,26 +21,18 @@ import {
 import { renderAssistantMarkdown } from '../extensions/ai-assistant/markdown-render';
 import { KCOMP_V2_BOARD } from '../boards';
 import { getDriverForComponent } from '../catalog/driver-pack-registry';
-import type { DerivedWorkspace } from '../store/bus';
+import { deriveEmpty } from './helpers/design';
+import type { DerivedWorkspace } from '../types';
 
 function makeDerived(): DerivedWorkspace {
   return {
-    board: KCOMP_V2_BOARD,
+    ...deriveEmpty(KCOMP_V2_BOARD.id),
     dipStates: [{ id: 1, pin: 'D2', name: 'START', defaultOn: true, on: true, reason: 'onboard' }],
-    uartAssignments: {},
     warnings: [
       { critical: false, text: 'Timer1 PWM on D9/D10 disabled while servo active' }
     ],
     sram: { used: 680, total: 2048, breakdown: [] },
-    usbCurrent: { total: 120, base: 45, onboardMa: 0, extMa: 75, breakdown: [] },
-    netlist: {
-      boardId: 'kcomp-v2',
-      logicVoltage: 5,
-      carrierEnabled: false,
-      nets: [],
-      unconnectedPins: [],
-      stats: { totalNets: 0, totalConnections: 0, powerNets: 0, i2cDevices: 0, uartChannels: 0 }
-    }
+    usbCurrent: { total: 120, base: 45, onboardMa: 0, extMa: 75, breakdown: [] }
   };
 }
 

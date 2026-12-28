@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Tests for #113: Loading a Project Keeps the Shield Outline Mode & Rectangle-Outline Settings
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { PROJECT_SCHEMA_ID, validateProjectDocument } from '../core/document';
 import {
   computeFullBoardOutlineRectUm,
@@ -19,7 +19,7 @@ import { initI18n } from '../i18n';
 import { projectStore } from '../store';
 import { changeProject, performRedo, performUndo } from '../store/project';
 import type { PointUm, ShieldBoardOutline, ShieldDocument, ShieldGraphicItem } from '../types';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 
@@ -179,10 +179,8 @@ describe('#113 Loading a project keeps the Shield outline settings', () => {
 describe('#113 Project-level undo/redo keeps the Shield outline settings', () => {
   beforeEach(() => {
     initI18n();
-    const board = setActiveBoard('kcomp-v2');
-    state.boardId = board.id;
+    const board = useBoard('kcomp-v2');
     state.codeProfile = board.defaultCodeProfile;
-    state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
     state.active = [];
     state.codeBlocks = [];
     state.shield = null;

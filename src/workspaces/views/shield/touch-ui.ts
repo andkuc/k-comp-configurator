@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield Touch & Compact Editing (#96): puts the touch controller, its overlay and the layout below the desktop width
 // together for the workspace module. With a mouse at desktop width none of it shows or acts.
-import type { DerivedWorkspace } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import { openActionSheet } from '../../../ui/input/action-sheet';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldChromeHost } from './chrome-events';

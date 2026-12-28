@@ -5,11 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, getBoardGeometry } from '../boards';
 import { GRID_SNAP } from '../core/constants';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { initI18n, t } from '../i18n';
-import { deriveWorkspace, projectStore, settingsStore } from '../store';
+import { projectStore, settingsStore } from '../store';
 import { getHistoryDepth } from '../store/project';
 import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
@@ -32,7 +32,7 @@ import {
   movePlacement,
   requestPlacement
 } from '../ui/workbench/placement/session';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
@@ -107,8 +107,7 @@ describe('#72 input kind of an activation', () => {
 
 function resetWorkbench(): void {
   initI18n();
-  setActiveBoard('kcomp-v2');
-  state.boardId = 'kcomp-v2';
+  useBoard('kcomp-v2');
   state.codeProfile = 'board-driver-cpp';
   state.active = [];
   resetCanvasDrawing();
@@ -351,8 +350,8 @@ describe('#72 placement session (discrete parts, touch & keyboard repeat)', () =
     bindShortcutsOnce();
     settingsStore.applyPreset('professional');
     offs.push(bindPlacementSession());
-    offs.push(appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(deriveWorkspace()); }));
-    await syncHardwareCircuitUi(deriveWorkspace());
+    offs.push(appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(derive()); }));
+    await syncHardwareCircuitUi(derive());
     document.querySelector<HTMLElement>('[data-cat-src="circuit"]')!.click();
   });
 

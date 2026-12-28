@@ -21,8 +21,6 @@ export const COMPLEXITY_BASELINE = {
   'src/core/codegen/cpp-emitter.ts#buildCppSketchModel': 41,
   'src/core/codegen/hardware-emitter.ts#emitHardwareInit': 85,
   'src/core/codegen/micropython-emitter.ts#buildMicroPythonModel': 72,
-  'src/core/hardware/pin-allocator.ts#getSharedPinCandidates': 42,
-  'src/core/hardware/pin-allocator.ts#getSuitableBoardPins': 57,
   'src/core/hardware/rules/driver-resources.ts#evaluate': 63,
   'src/core/netlist.ts#deriveElectricalNetlist': 56,
   'src/core/routing.ts#routeSmartWires': 49,

@@ -5,8 +5,8 @@ import { escapeHtml } from '../core/html';
 import { state } from '../core/state';
 import { $, bindHwHover, showToast } from './dom-utils';
 import { saveLayoutPrefs } from './chrome-prefs';
-import { getCompDef, getDisplayLabel, computeDipStates } from '../core/hardware';
-import { hasBlockType } from '../core/code-blocks';
+import { getCompDef, getDisplayLabel } from '../core/hardware';
+import { buildPatternContext } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
 import {
   KCOMP_AVR_V2_PACK, getDriverById, getDriverForComponent,
@@ -17,8 +17,9 @@ import { getActiveBoard, getActiveOnboardVariant } from '../boards';
 import { normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
 import { buildDriverCompatBadgeHtml, buildDriverStateBadgeHtml, buildPlainHeaderHtml } from './api-compat-badge';
+import { projectStore } from '../store';
 import { appBus } from '../store/bus';
-import type { ApiPhase, BoardOnboardPeripheral, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
+import type { ApiPhase, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
 
 let isOpen = false;
 let showsAll = false;
@@ -222,12 +223,7 @@ export function formatApiDescription(text: string, sig: string, entry?: { fields
 
 /** The functions of what the design uses, or of everything there is. */
 function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
-  const dipStates = computeDipStates();
-  const isOnboardActive = (ob: BoardOnboardPeripheral): boolean => {
-    if (!state.onboard[ob.id]) return false;
-    const dip = ob.dip ? dipStates.find((d) => d.id === ob.dip) : null;
-    return !dip || dip.on;
-  };
+  const { activeOnboardIds } = buildPatternContext(state, projectStore.getDerived());
 
   const loc = getLocale();
   const byTitleAlpha = (a: ApiBrowserEntry, b: ApiBrowserEntry): number => a.title.localeCompare(b.title, loc, { sensitivity: 'base', numeric: true });
@@ -238,7 +234,7 @@ function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
   const obEntries: ApiBrowserEntry[] = [];
   const obSource = board.onboardPeripherals || [];
   for (const ob of obSource) {
-    if (!showAll && !isOnboardActive(ob)) continue;
+    if (!showAll && !activeOnboardIds.has(ob.id)) continue;
     const packHit = resolvePackApiEntry(ob.id, board, profileId, loc);
     const api = packHit ? null : getPortableApi(ob.id);
     if (!packHit && !api) continue;
@@ -260,7 +256,7 @@ function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
       pdfLink: packHit?.pdfLink || null
     });
 
-    if (ob.id === 'onboard_oled' && (showAll || isOnboardActive(ob) || hasBlockType('kcomp_oled_grid'))) {
+    if (ob.id === 'onboard_oled' && (showAll || activeOnboardIds.has(ob.id) || state.codeBlocks.some((b) => b.type === 'kcomp_oled_grid'))) {
       const gridPack = resolvePackApiEntry('oled_grid', board, profileId, loc);
       const gridApi = gridPack ? null : getPortableApi('oled_grid');
       if (gridPack || gridApi) {

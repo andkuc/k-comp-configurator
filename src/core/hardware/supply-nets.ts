@@ -3,7 +3,7 @@
 // Module pins on nets of the circuit: connect them, take them back, and let them follow the circuit, all inside of an edit of `changeProject()`
 import { t } from '../../i18n/index';
 import type {
-  ActiveComponentInstance, CircuitDocument, ComponentDef, EditableInstance, ProjectState, SupplyLoad, WarningQuickAction
+  ActiveComponentInstance, CircuitDocument, ComponentDef, EditableDesign, EditableInstance, SupplyLoad, WarningQuickAction
 } from '../../types';
 import { canUseSupplyNet, followSupplyNets, listSupplyPins, loadAt, type SupplyPinSpec } from '../power';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
@@ -63,14 +63,14 @@ export function connectModuleToSource(inst: EditableInstance, nets: { readonly p
 }
 
 /** Takes a module off its source: a servo goes back to 5 V of the board, the motor pin of a driver stays open. */
-export function disconnectModuleFromSource(design: Pick<ProjectState, 'active'>, inst: EditableInstance): void {
+export function disconnectModuleFromSource(design: EditableDesign, inst: EditableInstance): void {
   for (const pinId of Object.keys(inst.supplyNets ?? {})) clearSupplyNet(inst, pinId);
   autoConnectPendingPins(design);
 }
 
 /** After a change of the circuit: pins follow a renamed net. Returns the modules that lost their source and are back on the board. */
 export function syncModulesWithCircuit(
-  design: Pick<ProjectState, 'active'>,
+  design: EditableDesign,
   prev: CircuitDocument | null,
   next: CircuitDocument | null
 ): ComponentDef[] {

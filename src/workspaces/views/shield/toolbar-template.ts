@@ -3,7 +3,7 @@
 // 4-Phase Header, Unified Canvas View HUD & Interactive Status Bar Templates for Shield PCB Editor
 import { countHiddenShieldLayers, formatGridButtonSummary } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
-import type { DerivedWorkspace } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import type { Shield3DBoards, ShieldSessionStore, ShieldViewMode } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';

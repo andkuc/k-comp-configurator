@@ -2,18 +2,15 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Puts the content of a document, or an empty design, into the live project. No undo step, no events, no pictures: that is up
 // to the callers in this folder, they do it inside of `changeProject()`.
-import { DEFAULT_BOARD_ID, getActiveBoard, getActiveOnboardDefs, getBoardById, setActiveBoard, setActiveCarrierEnabled } from '../../boards';
+import { boardOf, getActiveBoard, getActiveOnboardDefs, setActiveBoard, setActiveCarrierEnabled } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { getCompDef } from '../../core/hardware';
 import { isPatternId } from '../../core/patterns';
 import { createEmptyProposal, normalizeProposal } from '../../core/proposal';
-import type { BoardProfile, EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
+import type { EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
 import { nodeGraphStore } from '../nodes';
 import { DEFAULT_NODE_ID, uiSessionStore } from '../ui-session';
 import type { DesignContent, ProjectContent, TextsContent, ViewContent } from './snapshot';
-
-/** The board of a node. A file may name one that does not exist here, then it opens on the default board. */
-export const boardOf = (node: Pick<ProjectNode, 'boardId'>): BoardProfile => getBoardById(node.boardId) ?? getBoardById(DEFAULT_BOARD_ID)!;
 
 export function setCarrier(p: ProjectState, on: boolean): void {
   p.carrierEnabled = Boolean(getActiveBoard().carrier) && on;

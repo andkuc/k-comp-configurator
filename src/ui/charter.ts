@@ -7,26 +7,23 @@ import { state } from '../core/state';
 import { getCleanProjectName } from '../core/project-name';
 import { $ } from './dom-utils';
 import { openDialog } from './layout/dialog';
-import {
-  getCompDef, getDisplayLabel, getPinOccupancy, withPartNames,
-  computeDipStates, computeCriticalWarnings, computeUartAssignments
-} from '../core/hardware';
+import { getCompDef, getDisplayLabel, occupancyOf, withPartNames } from '../core/hardware';
 import { CHARTER_WORK_PACKAGES, computeProposalHours, normalizeProposal } from '../core/proposal';
-import { getActiveBoard, getActiveOnboardDefs, isBoardCarrierActive } from '../boards';
+import { isBoardCarrierActive } from '../boards';
 import { getCanvasDrawing } from './workbench/canvas-drawing';
 import { takeCleanPicture } from './workbench/clean-picture';
 import { t, tOnboard, tBlockedPin, getLocale } from '../i18n/index';
+import { projectStore } from '../store';
 import { clearProposal, editProposal, setProjectName } from '../store/project';
+import type { DerivedWorkspace } from '../types';
 
-function buildLivePinManagementHtml(): string {
-  const board = getActiveBoard();
-  const pinOccupancy = getPinOccupancy();
+function buildLivePinManagementHtml({ board, pinOccupancy }: DerivedWorkspace): string {
   const allPins = board.pins;
-  const busParts = [...new Set(Object.values(board.defaultI2cPins ?? {}).flatMap((id) => pinOccupancy(id).parts))];
+  const busParts = [...new Set(Object.values(board.defaultI2cPins ?? {}).flatMap((id) => pinOccupancy[id].parts))];
 
   const describePin = (bpId: string): { status: 'free' | 'used' | 'reserved'; text: string } => {
     const meta = allPins[bpId];
-    const { claim: ext, onboard: ob, parts } = pinOccupancy(bpId);
+    const { claim: ext, onboard: ob, parts } = occupancyOf(pinOccupancy, bpId);
     if (ext) {
       const inst = state.active.find((i) => i.instanceId === ext.instanceId);
       const def = inst ? getCompDef(inst.compId) : null;
@@ -85,7 +82,7 @@ function buildLivePinManagementHtml(): string {
   const usedPins: Array<{ id: string; desc: string }> = [];
   for (const [bpId, meta] of Object.entries(allPins)) {
     if (!meta.signalPin) continue;
-    const { claim, onboard, parts } = pinOccupancy(bpId);
+    const { claim, onboard, parts } = pinOccupancy[bpId];
     if (claim || onboard || parts.length) {
       const info = describePin(bpId);
       const hole = carrierActive
@@ -107,7 +104,7 @@ function buildLivePinManagementHtml(): string {
     });
 
   const freeCount = Object.entries(allPins)
-    .filter(([id, m]) => m.signalPin && pinOccupancy(id).isFree)
+    .filter(([id, m]) => m.signalPin && pinOccupancy[id].isFree)
     .length;
 
   const pairRows: string[] = [];
@@ -221,11 +218,9 @@ function buildPart2GradingHtml(prop: any, todayFallback: string): string {
 
 export function openProjectCharter() {
   const prop = normalizeProposal(state.proposal);
-  const board = getActiveBoard();
+  const derived = projectStore.getDerived();
+  const { board, onboardStates, warnings, uartAssignments } = derived;
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
-  const dipStates = computeDipStates();
-  const warnings = computeCriticalWarnings();
-  const uartAssigns = computeUartAssignments();
   const picture = takeCleanPicture();
   const svgMarkup = picture ? new XMLSerializer().serializeToString(picture) : '';
   const today = new Date().toLocaleDateString(getLocale() === 'de' ? 'de-AT' : (getLocale() === 'sq' ? 'sq-AL' : undefined));
@@ -240,12 +235,8 @@ export function openProjectCharter() {
   $('#btnPrintShareLink')?.classList.remove('hidden');
 
   // Onboard components checklist (auto-synced from active board)
-  const dipById: Record<number, any> = {};
-  dipStates.forEach((d) => { dipById[d.id] = d; });
-  const onboardDefs = getActiveOnboardDefs();
-  const onboardChipsHtml = onboardDefs.map((ob) => {
-    const dip = ob.dip ? dipById[ob.dip] : null;
-    const isOn = dip ? dip.on : !!state.onboard[ob.id];
+  const onboardChipsHtml = board.onboardPeripherals.map((ob) => {
+    const { isOn } = onboardStates[ob.id];
     const lbl = tOnboard(ob, 'name');
     return `<span class="charter-ob-chip ${isOn ? 'is-on' : ''}"><span>${isOn ? '☑' : '☐'}</span> ${escapeHtml(lbl)}</span>`;
   }).join('');
@@ -255,7 +246,7 @@ export function openProjectCharter() {
     ? state.active.map((inst, idx) => {
         const def = getCompDef(inst.compId);
         if (!def) return '';
-        const uInfo = uartAssigns[inst.instanceId];
+        const uInfo = uartAssignments[inst.instanceId];
         const sigStr = uInfo
           ? `${def.interface} (${uInfo.badgeLabel})`
           : (def.i2cAddr ? `${def.interface} (${def.i2cAddr})` : def.interface);
@@ -390,8 +381,8 @@ export function openProjectCharter() {
         <div class="charter-concept-stack">
           <label class="charter-field">
             <span>${escapeHtml(t('charter.lblProjectName'))}</span>
-            <input type="text" class="charter-input charter-edit-ctrl" id="charterProjectNameInput" value="${escapeHtml(getCleanProjectName())}" placeholder="${escapeHtml(t('topbar.projectPlaceholder'))}" maxlength="60" />
-            <span class="charter-print-val" id="charterProjectNamePrint">${escapeHtml(getCleanProjectName() || t('print.kpiUntitled'))}</span>
+            <input type="text" class="charter-input charter-edit-ctrl" id="charterProjectNameInput" value="${escapeHtml(getCleanProjectName(state))}" placeholder="${escapeHtml(t('topbar.projectPlaceholder'))}" maxlength="60" />
+            <span class="charter-print-val" id="charterProjectNamePrint">${escapeHtml(getCleanProjectName(state) || t('print.kpiUntitled'))}</span>
           </label>
           <label class="charter-field">
             <span>${escapeHtml(t('charter.lblSlogan'))}</span>
@@ -429,7 +420,7 @@ export function openProjectCharter() {
         ${svgMarkup ? `<div class="print-svg-box charter-svg-box">${svgMarkup}</div>` : ''}
 
         <div class="charter-sub-lbl">${escapeHtml(t('charter.lblPinMgmt'))}</div>
-        ${buildLivePinManagementHtml()}
+        ${buildLivePinManagementHtml(derived)}
 
         <label class="charter-field" style="margin-top:8px;">
           <span>${escapeHtml(t('charter.lblBoardMods'))}</span>
@@ -520,7 +511,7 @@ export function openProjectCharter() {
   projNameInp?.addEventListener('input', (e: any) => {
     setProjectName(e.target.value);
     const pr = sheet.querySelector('#charterProjectNamePrint');
-    if (pr) pr.textContent = getCleanProjectName() || t('print.kpiUntitled');
+    if (pr) pr.textContent = getCleanProjectName(state) || t('print.kpiUntitled');
   });
 
   sheet.querySelectorAll('[data-ch-field]').forEach((el: any) => {

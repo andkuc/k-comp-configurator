@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Strict Top-Level Workspace Module Lifecycle & Mobile Contracts (Hardware | Program | Device | Shield PCB)
-import type { DerivedWorkspace } from '../store/bus';
 import type { FeatureKey } from '../store/settings-types';
-import type { CapabilityId } from '../types';
+import type { CapabilityId, DerivedWorkspace } from '../types';
 import type { SizeClass } from '../ui/layout/breakpoints';
 
 export type WorkspaceId = 'hardware' | 'program' | 'device' | 'shield';

@@ -3,7 +3,7 @@
 // #179: The Routing Assist Says When Its Route Has Too Little Room (Status Line, Banner, Touch Bar, Preview on the Canvas & Quick Fix of the Coach)
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createShieldFromBoard, routeSingleNetAStar, runShieldDrc } from '../core/shield';
-import { deriveWorkspace, settingsStore } from '../store';
+import { settingsStore } from '../store';
 import type { ShieldDocument } from '../types';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
@@ -11,7 +11,7 @@ import { getOverlayPalette } from '../workspaces/views/shield/overlay-palette';
 import { drawLiveRouteAndAStar } from '../workspaces/views/shield/overlay-renderer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { KCOMP, padOf, withPart } from './helpers/section-scenes';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 /** A resistor whose first pad is on +5V. Right below the pin header the way out of that pad passes the pin D13 too closely. */
 const withResistor = (at: { xUm: number; yUm: number }): ShieldDocument =>
@@ -145,7 +145,7 @@ describe('#179 the workspace', () => {
     state.shield = doc;
     mod = createShieldWorkspaceModule();
     mod.mount(q('#host')!, {
-      getDerived: () => ({ ...deriveWorkspace(), board: KCOMP }),
+      getDerived: () => ({ ...derive(), board: KCOMP }),
       getActiveNodeId: () => 'main',
       switchWorkspace: async (id) => id,
       openHardwareCodeTab: vi.fn(),

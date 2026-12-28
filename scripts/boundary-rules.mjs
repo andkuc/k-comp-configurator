@@ -7,13 +7,13 @@
 export const STATE_MODULE = 'src/core/state.ts';
 
 /** [STATE-RATCHET] Ceiling for non-test files importing `core/state` (may only shrink). */
-export const STATE_IMPORT_CEILING = 52;
+export const STATE_IMPORT_CEILING = 50;
 
-/** [STATE-RATCHET] Zones where importing `core/state` is forbidden outright (pure codegen, headless services, catalog loaders). */
-export const STATE_FORBIDDEN_ZONES = ['src/core/codegen/', 'src/services/', 'src/catalog/'];
+/** [STATE-RATCHET] Zones where importing `core/state` is forbidden outright: a calculation gets the design handed in (#54). */
+export const STATE_FORBIDDEN_ZONES = ['src/core/', 'src/services/', 'src/catalog/'];
 
 /** [STATE-RATCHET] Legacy files inside a forbidden zone that still import `core/state`. */
-export const STATE_ZONE_BASELINE = new Set([]);
+export const STATE_ZONE_BASELINE = new Set(['src/core/carrier-breadboard.ts']);
 
 /** [PROJECT-WRITE] The project, open for writing (#54). Everybody else reads it through `core/state`. */
 export const PROJECT_MODULE = 'src/core/project-state.ts';
@@ -26,7 +26,7 @@ const WRITE_DETOURS = [
   ['Object.assign() on state', /\bObject\s*\.\s*assign\s*\(\s*state\b/],
   ['a cast of state', /\bstate\s+as\b(?!\s+const\b)/],
   ['a cast of a part of state', /\bstate(?:\s*\??\.\s*[\w$]+|\s*!|\s*\[[^\]]*\])+\s+as\s+(?:any|unknown)\b/],
-  ['a cast to a writable type', /\bas\s+(?:unknown\s+as\s+)?(?:ProjectState|EditableInstance)\b/]
+  ['a cast to a writable type', /\bas\s+(?:unknown\s+as\s+)?(?:ProjectState|EditableDesign|EditableInstance)\b/]
 ];
 
 /** [HEADLESS+] Layers that must stay free of browser globals, DOM element types and viewport queries. */

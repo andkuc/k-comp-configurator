@@ -2,18 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Flexible Module Pins (Optional Signal Pins, I2C Address Selector & Dual 3.3V/5V Power Rail Control)
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, boardOf, getActiveOnboardDefs } from '../boards';
 import { CATALOG } from '../catalog';
-import {
-  computeCriticalWarnings,
-  computeDipStates,
-  getCompDef,
-  getInstanceAddress,
-  getInstancePowerRail,
-  getPendingPins,
-  getSuitableBoardPins,
-  moduleSupportsDualPower
-} from '../core/hardware';
+import { getCompDef, getInstanceAddress, getInstancePowerRail, getSuitableBoardPins, moduleSupportsDualPower } from '../core/hardware';
 import { deriveElectricalNetlist } from '../core/netlist';
 import { buildSketchString } from '../core/codegen';
 import { initI18n } from '../i18n';
@@ -22,16 +13,14 @@ import {
   activateOptionalPin, addComponent, deactivateOptionalPin, openProject, serializeProjectDocument, setInstanceI2CAddress,
   setInstancePowerRail
 } from '../store/project';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 function resetEnv(boardId = 'esp32-s3-devkit') {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.active = [];
   state.codeBlocks = [];
   state.nextInst = 1;
@@ -53,7 +42,7 @@ describe('Optional Signal Pins (Pull-to-Activate & Deactivate, v0.3.6)', () => {
 
     expect(mq2.pinMap.AO).toBeTruthy();
     expect(mq2.pinMap.DO).toBeUndefined();
-    expect(getPendingPins()).toHaveLength(0);
+    expect(derive().pendingPins).toHaveLength(0);
 
     const netBefore = deriveElectricalNetlist({
       board: ESP32_S3_DEVKIT_BOARD,
@@ -65,13 +54,13 @@ describe('Optional Signal Pins (Pull-to-Activate & Deactivate, v0.3.6)', () => {
     // Activate optional DO pin -> automatically assigns a free digital GPIO & appears in generated code
     expect(activateOptionalPin(mq2.instanceId, 'DO')).toBe(true);
     expect(mq2.pinMap.DO).toBeTruthy();
-    const sketchOn = buildSketchString(computeDipStates());
+    const sketchOn = buildSketchString(state, derive());
     expect(sketchOn).toContain('MQ2_DO_PIN');
 
     // Deactivate optional DO pin -> frees the pin & removes it from generated code
     expect(deactivateOptionalPin(mq2.instanceId, 'DO')).toBe(true);
     expect(mq2.pinMap.DO).toBeUndefined();
-    const sketchOff = buildSketchString(computeDipStates());
+    const sketchOff = buildSketchString(state, derive());
     expect(sketchOff).not.toContain('MQ2_DO_PIN');
   });
 });
@@ -83,30 +72,30 @@ describe('Configurable I2C Address Pins (BMP280 / GY-302 / BMI160, v0.3.6)', () 
     await addComponent('bmp280');
     await addComponent('bmp280');
     expect(state.active).toHaveLength(2);
-    expect(getInstanceAddress(state.active[0])).toBe('0x76');
-    expect(getInstanceAddress(state.active[1])).toBe('0x77');
+    expect(getInstanceAddress(state, state.active[0])).toBe('0x76');
+    expect(getInstanceAddress(state, state.active[1])).toBe('0x77');
     expect(state.active[1].pinMap.SDO).toBeTruthy();
 
     // No I2C address collision between the two BMP280 instances
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => /0x76|0x77/i.test(w.text))).toBe(false);
 
     // Round-trip i2cAddrOverride through canonical ProjectDocument v1
     const doc = serializeProjectDocument();
     expect(doc.nodes[0].modules[1].i2cAddrOverride).toBe('0x77');
     await openProject(doc, { step: false });
-    expect(getInstanceAddress(state.active[1])).toBe('0x77');
+    expect(getInstanceAddress(state, state.active[1])).toBe('0x77');
 
     // Now test BMI160 (0x69) + SPS-30 (0x69) collision resolved via 1-click address switch to 0x68 (SAO -> GND)
     resetEnv('kcomp-v2');
     await addComponent('bmi160');
     await addComponent('sps30');
-    expect(computeCriticalWarnings().some((w) => w.critical && /0x69/i.test(w.text))).toBe(true);
+    expect(derive().warnings.some((w) => w.critical && /0x69/i.test(w.text))).toBe(true);
 
     expect(setInstanceI2CAddress(state.active[0].instanceId, '0x68')).toBe(true);
-    expect(getInstanceAddress(state.active[0])).toBe('0x68');
+    expect(getInstanceAddress(state, state.active[0])).toBe('0x68');
     expect(state.active[0].pinMap.SAO).toBeTruthy();
-    expect(computeCriticalWarnings().some((w) => w.critical && /0x69/i.test(w.text))).toBe(false);
+    expect(derive().warnings.some((w) => w.critical && /0x69/i.test(w.text))).toBe(false);
   });
 });
 
@@ -117,45 +106,45 @@ describe('Board-Aware Dual 3.3V / 5V Power Rail Defaults & Manual Switching (v0.
     await addComponent('bmi160');
     const bmiEsp = state.active[0];
     expect(moduleSupportsDualPower(getCompDef('bmi160'))).toBe(true);
-    expect(getInstancePowerRail(bmiEsp)).toBe('3V3');
-    expect(computeCriticalWarnings()).toHaveLength(0);
+    expect(getInstancePowerRail(boardOf(state), bmiEsp)).toBe('3V3');
+    expect(derive().warnings).toHaveLength(0);
 
     expect(setInstancePowerRail(bmiEsp.instanceId, '5V')).toBe(true);
-    expect(getInstancePowerRail(bmiEsp)).toBe('5V');
-    const espAdv = computeCriticalWarnings();
+    expect(getInstancePowerRail(boardOf(state), bmiEsp)).toBe('5V');
+    const espAdv = derive().warnings;
     expect(espAdv.some((w) => !w.critical && w.advisory && /5V/i.test(w.text))).toBe(true);
 
     // Strict 3.3V-only AD8232 refuses switching to 5V!
     await addComponent('ad8232');
     const ecg = state.active.find((i) => i.compId === 'ad8232')!;
     expect(setInstancePowerRail(ecg.instanceId, '5V')).toBe(false);
-    expect(getInstancePowerRail(ecg)).toBe('3V3');
+    expect(getInstancePowerRail(boardOf(state), ecg)).toBe('3V3');
 
     // 2. K-Comp V2 (5V board): BMI160 defaults to 5V, can switch to 3.3V (PWR_3V3) with gentle advisory
     resetEnv('kcomp-v2');
     await addComponent('bmi160');
     const bmiAvr = state.active[0];
-    expect(getInstancePowerRail(bmiAvr)).toBe('5V');
-    expect(computeCriticalWarnings()).toHaveLength(0);
+    expect(getInstancePowerRail(boardOf(state), bmiAvr)).toBe('5V');
+    expect(derive().warnings).toHaveLength(0);
 
-    const vinSpec = getCompDef('bmi160')!.pins.find((p) => p.id === 'VIN')!;
-    const suitable = getSuitableBoardPins(vinSpec, bmiAvr.instanceId, 'VIN', getCompDef('bmi160')!);
+    const def = getCompDef('bmi160')!;
+    const suitable = getSuitableBoardPins(state, { spec: def.pins.find((p) => p.id === 'VIN')!, def, instanceId: bmiAvr.instanceId });
     expect(suitable.some((c) => c.id === 'PWR_3V3')).toBe(true);
 
     expect(setInstancePowerRail(bmiAvr.instanceId, '3V3')).toBe(true);
     expect(bmiAvr.pinMap.VIN).toBe('PWR_3V3');
-    expect(getInstancePowerRail(bmiAvr)).toBe('3V3');
-    expect(computeCriticalWarnings().some((w) => !w.critical && w.advisory && /3\.3V|3,3V/i.test(w.text))).toBe(true);
+    expect(getInstancePowerRail(boardOf(state), bmiAvr)).toBe('3V3');
+    expect(derive().warnings.some((w) => !w.critical && w.advisory && /3\.3V|3,3V/i.test(w.text))).toBe(true);
 
     // Switch back to 5V restores the I2C header VCC cleanly
     expect(setInstancePowerRail(bmiAvr.instanceId, '5V')).toBe(true);
-    expect(getInstancePowerRail(bmiAvr)).toBe('5V');
-    expect(computeCriticalWarnings()).toHaveLength(0);
+    expect(getInstancePowerRail(boardOf(state), bmiAvr)).toBe('5V');
+    expect(derive().warnings).toHaveLength(0);
 
     // Strict 5V-only MQ-2 refuses switching to 3.3V!
     await addComponent('mq2');
     const mq2 = state.active.find((i) => i.compId === 'mq2')!;
     expect(setInstancePowerRail(mq2.instanceId, '3V3')).toBe(false);
-    expect(getInstancePowerRail(mq2)).toBe('5V');
+    expect(getInstancePowerRail(boardOf(state), mq2)).toBe('5V');
   });
 });

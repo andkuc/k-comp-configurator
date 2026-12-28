@@ -7,6 +7,8 @@
 > **Nachtrag 2026-12-28:** Hebel 3 aus Abschnitt 5 ist mit `#54` C1 umgesetzt, die Regel `core ↛ store` gilt jetzt ohne Ausnahme. Das Projekt ändert sich nur noch über `src/store/project/` ([`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.E). `src/core/persistence.ts` und `src/core/hardware/mutations.ts` gibt es nicht mehr; Verweise darauf im Text beschreiben den Stand von damals.
 >
 > **Nachtrag 2 vom 2026-12-28:** Auch Hebel 4 ist umgesetzt (`#54` C2). `state` enthält nur noch das Projekt. Was mehrere UI-Dateien teilen, steht einmal in `uiSessionStore`, alles andere gehört der Datei, die es braucht ([`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.F). Statt vier Teiltypen in einem Objekt gibt es also gar kein gemeinsames Objekt mehr. `core/state` importieren noch 52 Laufzeitdateien statt 102.
+>
+> **Nachtrag 3 vom 2026-12-28:** Die Rechnungen bekommen das Projekt jetzt übergeben (`#54` C3a). `src/core/` liest `state` nicht mehr, bis auf `carrier-breadboard.ts`; `deriveWorkspace(design)` ist rein und liegt in `src/core/` ([`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.G). Offen ist noch C3b: das Board nur aus dem Projekt und der Umzug von `state` in den Store.
 
 **Kernbefund:** Die eigentliche Wahrheitsquelle ist nicht `projectStore`, sondern das veränderliche globale Objekt `state` in [`src/core/state.ts`](../src/core/state.ts). `projectStore` leitet daraus nur ab. Fast alle Hotspots und die meisten „zu viele Stellen anfassen“-Probleme gehen darauf zurück.
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs } from '../boards';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import {
@@ -16,15 +16,13 @@ import {
 } from '../core/document';
 import { addComponent, openProject, resetToNewDesign, serializeProjectDocument } from '../store/project';
 import { openProjectCharter } from '../ui/charter';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 function resetWorkbench(boardId = 'kcomp-v2') {
   initI18n();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = !!board.carrier?.defaultEnabled;
   state.active = [];
   state.codeBlocks = [];
   state.projectName = '';

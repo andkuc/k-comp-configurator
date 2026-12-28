@@ -3,15 +3,16 @@
 // Deterministic Tests for #115: Datasheet-True Mating Pin Headers in the Shield 3D Viewer (Length, Stack, Instancing)
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { MALE_PIN_HEADER_MM, buildMechanicalAssemblyIR, computeMatingHeaderLayout, createShieldFromBoard, getFootprintDef } from '../core/shield';
 import type { BaseboardInstanceData } from '../workspaces/views/shield/viewer3d/base-instancing';
 import { buildMatingHeaders } from '../workspaces/views/shield/viewer3d/mating-headers';
+import { useBoard } from './helpers/project-state';
 
 const BOARD_IDS = ['kcomp-v2', 'esp32-s3-devkit'] as const;
 
 function setup(id: (typeof BOARD_IDS)[number]) {
-  setActiveBoard(id);
+  useBoard(id);
   const board = BOARDS[id];
   const doc = createShieldFromBoard(board);
   const asm = buildMechanicalAssemblyIR(board, doc);
@@ -23,7 +24,7 @@ function setup(id: (typeof BOARD_IDS)[number]) {
 
 const len = (z: readonly [number, number]): number => z[1] - z[0];
 
-afterEach(() => setActiveBoard('kcomp-v2'));
+afterEach(() => useBoard('kcomp-v2'));
 
 describe('#115 mating pin headers', () => {
   it('uses the BKL 10120921 datasheet values (A 12.64 = B 6.80 + 2.54 + C 3.30)', () => {

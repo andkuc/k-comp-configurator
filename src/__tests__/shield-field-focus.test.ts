@@ -9,13 +9,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
-import { deriveWorkspace, settingsStore } from '../store';
-import type { DerivedWorkspace } from '../store/bus';
+import { settingsStore } from '../store';
+import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { pointer } from './helpers/shield-touch-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 const X = '[data-opt-part-x]';
 const Y = '[data-opt-part-y]';
@@ -45,7 +45,7 @@ function open(width = 1440): void {
   // Letters choose a tool instead of going into the command line
   document.querySelector<HTMLElement>('[data-shield-cli-autotype].active')?.click();
 }
-const project = (): DerivedWorkspace => ({ ...deriveWorkspace(), board: getBoardById('kcomp-v2')! });
+const project = (): DerivedWorkspace => ({ ...derive(), board: getBoardById('kcomp-v2')! });
 /** What the shell does 180 ms after an edit. */
 const lateRedraw = (): void => mod.onProjectChange!(project());
 
@@ -453,8 +453,7 @@ describe('#135 a redraw nobody typed for leaves the field alone', () => {
     const phase = q<HTMLElement>('[data-shield-phase="place"]');
     const nets = (): string => q<HTMLElement>('.shield-inspector').textContent!;
     const changed = project();
-    changed.netlist = { ...changed.netlist, stats: { ...changed.netlist.stats, totalNets: 77 } };
-    mod.onProjectChange!(changed);
+    mod.onProjectChange!({ ...changed, netlist: { ...changed.netlist, stats: { ...changed.netlist.stats, totalNets: 77 } } });
     expect([phase.isConnected, nets().includes('77 Nets')]).toEqual([true, true]);
     phase.click();
     expect(nets()).toContain('77 Nets');

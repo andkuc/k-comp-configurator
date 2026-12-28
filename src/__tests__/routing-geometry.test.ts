@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Routing Geometry, Crossing, Obstacle-Avoidance, Breadboard/Carrier & SVG Hygiene Regression Suite
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getBoardGeometry, setActiveBoard, setActiveCarrierEnabled } from '../boards';
+import { getBoardGeometry, setActiveCarrierEnabled } from '../boards';
 import { allocateBreadboardRails } from '../core/breadboard';
 import {
   allocateCarrierBreadboardConnections,
@@ -28,7 +28,7 @@ import { validateProjectDocument } from '../core/document';
 import { initI18n } from '../i18n';
 import { serializeProjectDocument } from '../store/project';
 import { renderCarrierFeeders } from '../ui/workbench/wires/feeder-svg';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 function countOrthoCrossings(polylines: ReadonlyArray<ReadonlyArray<Point2D>>): number {
   type Seg = { wi: number; horiz: boolean; c: number; lo: number; hi: number };
@@ -106,8 +106,7 @@ function makeJob(
 describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () => {
   beforeEach(() => {
     initI18n();
-    setActiveBoard('kcomp-v2');
-    state.boardId = 'kcomp-v2';
+    useBoard('kcomp-v2');
     state.carrierEnabled = false;
   });
 
@@ -178,7 +177,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     const denseJobs: SmartWireJob[] = [];
     const pinIds = ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'A0', 'A1', 'A2', 'A3'];
     pinIds.forEach((bpId, idx) => {
-      const raw = setActiveBoard('kcomp-v2').pins[bpId];
+      const raw = useBoard('kcomp-v2').pins[bpId];
       denseJobs.push(
         makeJob(
           `c_${Math.floor(idx / 4)}`,
@@ -198,7 +197,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
 
     // Tight placement: card dragged to within 10 px of board left edge
     const tightRb: BoundingBox = { minX: g.left - 288, minY: 200, maxX: g.left - 10, maxY: 340 };
-    const rawD6 = setActiveBoard('kcomp-v2').pins.D6;
+    const rawD6 = useBoard('kcomp-v2').pins.D6;
     const tightJob = makeJob('tight_1', 'D6', tightRb, { x: tightRb.maxX - 4, y: 260 }, boardToMaster(rawD6.x, rawD6.y));
     routeSmartWires([tightJob], []);
     expect(tightJob.leftX).toBeGreaterThan(tightRb.maxX);
@@ -206,7 +205,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
   });
 
   it('routes 1-pin, rotated 90/180/270-degree, and top-placed cards without crossing card bodies or misclassifying cardSide (R3, R4)', () => {
-    const board = setActiveBoard('kcomp-v2');
+    const board = useBoard('kcomp-v2');
     const g = getBoardGeometry();
 
     // 1. Single-pin card with pin near bottom edge -> must exit bottom, not left/right
@@ -250,7 +249,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
   });
 
   it('picks the shorter Manhattan perimeter wrapSide for opposite-side targets (R4)', () => {
-    const board = setActiveBoard('esp32-s3-devkit');
+    const board = useBoard('esp32-s3-devkit');
     setActiveCarrierEnabled(true);
     state.carrierEnabled = true;
 
@@ -286,7 +285,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
 
   it('routes parallel bundles with ZERO avoidable crossings on K-Comp V2 bottom corner and ESP32-S3 left/right edges (R5)', () => {
     // 1. K-Comp V2: 4 wires from left card to bottom pins A0..A3 (previously crossed at bottom-left corner!)
-    const k2 = setActiveBoard('kcomp-v2');
+    const k2 = useBoard('kcomp-v2');
     const leftRb: BoundingBox = { minX: 18, minY: 180, maxX: 296, maxY: 340 };
     const k2BottomJobs = ['A0', 'A1', 'A2', 'A3'].map((bpId, i) =>
       makeJob('bot_bundle', bpId, leftRb, { x: 290, y: 210 + i * 24 }, boardToMaster(k2.pins[bpId].x, k2.pins[bpId].y))
@@ -295,7 +294,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     expect(countOrthoCrossings(k2BottomJobs.map((j) => j.pts || []))).toBe(0);
 
     // 2. ESP32-S3 carrier: 4 descending parallel wires on left edge
-    setActiveBoard('esp32-s3-devkit');
+    useBoard('esp32-s3-devkit');
     setActiveCarrierEnabled(true);
     state.carrierEnabled = true;
     const g = getBoardGeometry();
@@ -328,7 +327,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
 
   it('keeps breadboard microDx inside half-pitch, rounds carrier feeders above label, and applies SVG export classes (R6, R8)', () => {
     // 1. Breadboard microDx strictly within half a column pitch (10.925 / 2 = 5.46 px)
-    const k2 = setActiveBoard('kcomp-v2');
+    const k2 = useBoard('kcomp-v2');
     state.carrierEnabled = false;
     const gndPt = boardToMaster(k2.pins.PWR_GND1.x, k2.pins.PWR_GND1.y);
     const bbJobs = [0, 1, 2, 3, 4].map((i) => ({
@@ -344,7 +343,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     }
 
     // 2. ESP32-S3 carrier cross-board +5V feeder uses rounded Q path, clears bottom label, and excludes occupied rail hole
-    const esp = setActiveBoard('esp32-s3-devkit');
+    const esp = useBoard('esp32-s3-devkit');
     setActiveCarrierEnabled(true);
     state.carrierEnabled = true;
     const p5v = boardToMaster(esp.pins['5V_L'].x, esp.pins['5V_L'].y);
@@ -438,7 +437,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
     expect(attached.some((pt) => Math.abs(pt.y - 96) < 0.5)).toBe(true);
 
     // 4. routeSmartWires locks manual waypoints against overlap displacement while auto wires dodge them
-    const k2 = setActiveBoard('kcomp-v2');
+    const k2 = useBoard('kcomp-v2');
     const rb: BoundingBox = { minX: 18, minY: 160, maxX: 296, maxY: 320 };
     const manualJob = makeJob(
       'm_1',

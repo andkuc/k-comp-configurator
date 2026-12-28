@@ -725,7 +725,7 @@ test('doc-drift: linter reports every drift kind in a temp fixture', () => {
   }
 });
 
-test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them in codegen, services and catalog (#53)', () => {
+test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them in core, services and catalog (#53, #54)', () => {
   const rec = (rel, targets = [STATE_MODULE]) => ({ rel, layer: rel.split('/')[1], code: '', targets });
   const empty = { headlessBaseline: {} };
 
@@ -742,7 +742,7 @@ test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them
   assert.deepEqual(shrunk.errors, []);
   assert.match(shrunk.hints[0], /lower STATE_IMPORT_CEILING from 2/);
 
-  for (const rel of ['src/core/codegen/new-emitter.ts', 'src/services/new-service.ts', 'src/catalog/new-loader.ts']) {
+  for (const rel of ['src/core/hardware/new-rule.ts', 'src/core/codegen/new-emitter.ts', 'src/services/new-service.ts', 'src/catalog/new-loader.ts']) {
     const zoned = evaluateRatchets([rec(rel)], { ...empty, stateCeiling: 10, stateZoneBaseline: new Set() });
     assert.equal(zoned.errors.length, 1, rel);
     assert.match(zoned.errors[0], new RegExp(`\\[STATE-RATCHET\\] ${rel} must not import core/state`));
@@ -776,7 +776,8 @@ test('boundary-rules: [PROJECT-WRITE] only the project actions write to the proj
     ['(state as any).projectName = "x";', 'a cast of state'],
     ['(state.active[0] as any).rotation = 90;', 'a cast of a part of state'],
     ['(state.circuit!.parts as unknown as Part[]).pop();', 'a cast of a part of state'],
-    ['const inst = find(id) as EditableInstance;', 'a cast to a writable type']
+    ['const inst = find(id) as EditableInstance;', 'a cast to a writable type'],
+    ['const design = read() as EditableDesign;', 'a cast to a writable type']
   ]) {
     assert.deepEqual(detectWriteDetours(code), [detour], code);
     assert.match(check(rec('src/ui/view.ts', code))[0], /\[PROJECT-WRITE\]/);

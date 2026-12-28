@@ -8,14 +8,13 @@ import {
   getCompDef,
   getDisplayLabel,
   getInstanceAddress,
-  getPinOccupancy,
+  occupancyOf,
   withPartNames
 } from '../../core/hardware';
 import { t, tBlockedPin } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
 import { appBus } from '../../store/bus';
 import { toggleOnboardComponent } from '../../store/project';
-import type { DipSwitchState, SupplyStatus } from '../../types';
+import type { DerivedWorkspace } from '../../types';
 import { getCanvasDrawing } from '../workbench/canvas-drawing';
 import { toggleModule } from '../workbench/canvas-selection';
 import {
@@ -53,9 +52,8 @@ function whoHtml(text: string, parts: ReadonlyArray<string>): string {
   return `<span class="bp-status-who">${escapeHtml(text || names)}</span>${extra}`;
 }
 
-export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
-  const pinOccupancy = getPinOccupancy();
-  const allPins = getActiveBoard().pins;
+export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace): string {
+  const allPins = board.pins;
   const flt = pinFilter;
   const keepRow = (isFree: boolean): boolean => flt === 'all' || (flt === 'free' ? isFree : !isFree);
   const wrapGroup = (grpId: string, title: string, badgeHtml: string, rowsHtml: string): string => {
@@ -73,7 +71,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
 
   const renderSignalRow = (bpId: string, displayName: string, capHint: string): string => {
     const meta = allPins[bpId];
-    const { claim: ext, onboard: ob, parts, partId } = pinOccupancy(bpId);
+    const { claim: ext, onboard: ob, parts, partId } = occupancyOf(pinOccupancy, bpId);
 
     if (meta && meta.blocked) {
       if (!keepRow(false)) return '';
@@ -140,7 +138,6 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
       </div>`;
   };
 
-  const board = getActiveBoard();
   if (board.capabilities.hasPinMux) {
     const entries = Object.entries(allPins);
     const analogPins: Array<[string, string, string]> = entries
@@ -152,8 +149,8 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     const i2cPins: Array<[string, string, string]> = entries
       .filter(([, m]) => m.group === 'i2c')
       .map(([id, m]) => [id, id, m.capHint || 'I2C']);
-    const analogFreeN = analogPins.filter(([id]) => pinOccupancy(id).isFree).length;
-    const digitalFreeN = digitalPins.filter(([id]) => pinOccupancy(id).isFree).length;
+    const analogFreeN = analogPins.filter(([id]) => pinOccupancy[id].isFree).length;
+    const digitalFreeN = digitalPins.filter(([id]) => pinOccupancy[id].isFree).length;
     const i2cExtNamesN = state.active
       .filter((i) => getCompDef(i.compId)?.interface === 'I2C')
       .map((i) => getDisplayLabel(getCompDef(i.compId)));
@@ -163,7 +160,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     const i2cRowsN = i2cPins.map(([id, lbl, cap]) => keepRow(!i2cExtNamesN.length) ? `
       <div class="bp-row ${!i2cExtNamesN.length ? 'is-free' : ''}">
         <span class="bp-left"><span class="pin-dot" style="background:${id === 'GPIO8' ? '#10b981' : '#eab308'}"></span><span class="bp-name">${lbl}</span><span class="bp-cap">${cap}</span></span>
-        <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummaryN, pinOccupancy(id).parts))}">${whoHtml(i2cSummaryN, pinOccupancy(id).parts)}</span>
+        <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummaryN, pinOccupancy[id].parts))}">${whoHtml(i2cSummaryN, pinOccupancy[id].parts)}</span>
       </div>` : '').join('');
     const countCap = (capName: string): number =>
       state.active.filter((i) => Object.values(i.pinMap).some((bp) => Boolean(bp && allPins[bp]?.caps?.includes(capName)))).length;
@@ -223,7 +220,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     ['D1',  'D1',   'TX'],
     ['D0',  'D0',   'RX']
   ];
-  const digitalFree = digitalList.filter(([id]) => pinOccupancy(id).isFree).length;
+  const digitalFree = digitalList.filter(([id]) => occupancyOf(pinOccupancy, id).isFree).length;
   const digitalRowsHtml = digitalList.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)).join('');
 
   const analogSig: Array<[string, string, string]> = [
@@ -232,11 +229,11 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     ['A2', 'A2', 'ADC'],
     ['A3', 'A3', 'ADC']
   ];
-  const analogFree = analogSig.filter(([id]) => pinOccupancy(id).isFree).length;
+  const analogFree = analogSig.filter(([id]) => occupancyOf(pinOccupancy, id).isFree).length;
   const i2cExtNames = state.active
     .filter((i) => getCompDef(i.compId)?.interface === 'I2C')
     .map((i) => getDisplayLabel(getCompDef(i.compId)));
-  const i2cOnboardNames = getActiveBoard().onboardPeripherals
+  const i2cOnboardNames = board.onboardPeripherals
     .filter((o) => Boolean(o.i2cAddr && state.onboard[o.id]))
     .map((o) => o.shortName || o.name);
   const i2cUsers = [...i2cOnboardNames, ...i2cExtNames];
@@ -246,7 +243,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
   const i2cFree = !i2cUsers.length;
   const renderBusRow = (id: string, cap: string, dot: string): string => {
     if (!keepRow(i2cFree)) return '';
-    const { parts } = pinOccupancy(id);
+    const { parts } = occupancyOf(pinOccupancy, id);
     return `<div class="bp-row ${i2cFree ? 'is-free' : ''}">
        <span class="bp-left"><span class="pin-dot" style="background:${dot}"></span><span class="bp-name">${id}</span><span class="bp-cap">${cap}</span></span>
        <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummary, parts))}">${whoHtml(i2cSummary, parts)}</span>
@@ -279,7 +276,7 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     const firstId = assigned[0].instanceId;
     const lbl = assigned.map((i) => {
       const d = getCompDef(i.compId);
-      const a = getInstanceAddress(i);
+      const a = getInstanceAddress(state, i);
       return `${getDisplayLabel(d)}${a ? ' (' + a + ')' : ''}`;
     }).join(' + ');
     return `
@@ -352,16 +349,14 @@ export function buildAllBoardPinsHtml(_dipStates: DipSwitchState[]): string {
     </div>`;
 }
 
-function countFreeIoPins(): number {
-  const pinOccupancy = getPinOccupancy();
-  return Object.entries(getActiveBoard().pins).filter(([id, m]) => m.signalPin && pinOccupancy(id).isFree).length;
-}
+const countFreeIoPins = ({ board, pinOccupancy }: DerivedWorkspace): number =>
+  Object.entries(board.pins).filter(([id, m]) => m.signalPin && pinOccupancy[id].isFree).length;
 
-export function renderActiveComponentsInspector(dipStates: DipSwitchState[], supplies: ReadonlyArray<SupplyStatus> = []): void {
+export function renderActiveComponentsInspector(derived: DerivedWorkspace): void {
   const list = $('#activeComponentsList') as HTMLElement | null;
   if (!list) return;
 
-  const activeOnboardEntries = getActiveOnboardListEntries(dipStates);
+  const activeOnboardEntries = getActiveOnboardListEntries(derived);
   const totalModules = state.active.length + activeOnboardEntries.length;
   const badgeTip = t('inspector.modulesBadgeTitle', { ext: state.active.length, ob: activeOnboardEntries.length });
 
@@ -372,7 +367,7 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
     wiringBadge.classList.toggle('hidden', totalModules === 0);
   }
 
-  const freeIoCount = countFreeIoPins();
+  const freeIoCount = countFreeIoPins(derived);
   const subNavHtml = `
     <div class="wiring-subnav" role="tablist">
       <button type="button" class="wsub-btn ${subTab === 'modules' ? 'active' : ''}" data-wsub="modules" role="tab" aria-selected="${subTab === 'modules'}" title="${escapeHtml(badgeTip)}">
@@ -388,10 +383,10 @@ export function renderActiveComponentsInspector(dipStates: DipSwitchState[], sup
   let bodyHtml = '';
   let onboardToHydrate = activeOnboardEntries;
   if (subTab === 'pins') {
-    bodyHtml = buildAllBoardPinsHtml(dipStates);
+    bodyHtml = buildAllBoardPinsHtml(derived);
     onboardToHydrate = [];
   } else {
-    const built = buildActiveModulesSectionHtml(dipStates, supplies);
+    const built = buildActiveModulesSectionHtml(derived);
     bodyHtml = built.html;
     onboardToHydrate = built.onboardEntries;
   }

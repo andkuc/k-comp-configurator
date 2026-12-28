@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Central ProjectStore Facade (Single-Pass Derived Hardware Cache, Multi-Node Graph & Reactive Subscriptions)
-import type { InterNodeLink, ProjectDocument, ProjectNode } from '../types';
-import { appBus, type DerivedWorkspace } from './bus';
-import { deriveWorkspace, dropDerived, getDerived } from './derived';
+import type { DerivedWorkspace, InterNodeLink, ProjectDocument, ProjectNode } from '../types';
+import { appBus } from './bus';
+import { dropDerived, getDerived } from './derived';
 import { nodeGraphStore } from './nodes';
 import { resetChanges } from './project/change';
 import { resetHistory } from './project/history';
@@ -12,8 +12,8 @@ import { canvasSelection } from './canvas-selection';
 import { DEFAULT_NODE_ID, isLightTheme, uiSessionStore, type UiSessionSnapshot } from './ui-session';
 import { DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore, type FeatureKey, type FeatureSettings, type NamedSkillPreset, type SkillLevelPreset, type UiScalePreset, type UserSettingsState } from './settings';
 
-export { appBus, canvasSelection, deriveWorkspace, isLightTheme, nodeGraphStore, uiSessionStore, settingsStore, DEFAULT_NODE_ID, DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS };
-export type { AppCommandMap, AppEventMap, DerivedWorkspace, ToastOptions } from './bus';
+export { appBus, canvasSelection, isLightTheme, nodeGraphStore, uiSessionStore, settingsStore, DEFAULT_NODE_ID, DEFAULT_FONT_SCALE, DEFAULT_SKILL_PRESET, FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP, SKILL_PRESETS, UI_SCALE_FACTORS };
+export type { AppCommandMap, AppEventMap, ToastOptions } from './bus';
 export type { UiSessionSnapshot, FeatureKey, FeatureSettings, NamedSkillPreset, SkillLevelPreset, UiScalePreset, UserSettingsState };
 
 let wiredRecompute = false;

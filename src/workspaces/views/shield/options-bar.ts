@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Contextual Top Options Bar (Tool- & Phase-Adaptive Parameters for All 9 v1a+v1b Tools)
-import type { FabProfileId } from '../../../types';
+import type { DerivedWorkspace, FabProfileId } from '../../../types';
 import {
   computeRulerMetrics,
   countGroupSelectionItems,
@@ -13,7 +13,6 @@ import {
   type KneeMode
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
-import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';
 import { readNumberField, readPositiveField } from './number-field';

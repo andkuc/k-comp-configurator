@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Multi-Language Code Generator — Pluggable CodeEmitter Orchestrator & Public Barrel
-import { state } from './state';
-import { getCleanProjectName } from './project-name';
-import { getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../boards';
-import { getDriverPackForProfile } from '../catalog';
-import { computeUartAssignments, getBatteryMonitor, getCompDef } from './hardware';
-import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
+import { boardOf } from '../boards';
+import type { ComponentDef, DerivedWorkspace, Design, ProjectView } from '../types';
 import { mergeLogicalSignals, synthesizeCircuitLogicalSignals } from './circuit-summary';
+import { buildPatternContext } from './code-blocks';
+import { getCompDef } from './hardware';
+import { getCleanProjectName } from './project-name';
 import { synthesizeShieldLogicalSignals } from './shield-summary';
-import type { ComponentDef, DipSwitchState, PatternEvalContext } from '../types';
 import { getCodeEmitter } from './codegen/registry';
 import type { CodeEmitter, HardwareSnapshot, SketchContext, SketchModel } from './codegen/types';
 
@@ -18,10 +16,15 @@ export { highlightCppCode, highlightCppSignature } from './codegen/cpp-highlight
 export { highlightPythonCode } from './codegen/python-highlighter';
 export { getCodeEmitter } from './codegen/registry';
 
-export function buildHardwareSnapshot(): HardwareSnapshot {
-  const board = getActiveBoard();
-  const onboardDefs = getActiveOnboardDefs();
-  const active = state.active.slice();
+/** The project a sketch is written for. */
+export type SketchProject = Design & Pick<ProjectView, 'projectName' | 'codeHints'>;
+
+/** What is worked out from it already (`deriveWorkspace()`). */
+export type SketchFacts = Pick<DerivedWorkspace, 'dipStates' | 'uartAssignments' | 'batteryMonitor'>;
+
+function buildHardwareSnapshot(design: Design, uartAssignments: SketchFacts['uartAssignments']): HardwareSnapshot {
+  const board = boardOf(design);
+  const { active } = design;
   const componentDefs = new Map<string, ComponentDef>();
   const activeCountsByCompId = new Map<string, number>();
 
@@ -35,67 +38,31 @@ export function buildHardwareSnapshot(): HardwareSnapshot {
 
   return {
     board,
-    onboardDefs,
+    onboardDefs: board.onboardPeripherals,
     active,
-    onboardVariants: { ...(state.onboardVariants || {}) },
-    uartAssignments: computeUartAssignments(),
+    onboardVariants: design.onboardVariants,
+    uartAssignments,
     componentDefs,
     activeCountsByCompId,
     shieldSignals: mergeLogicalSignals(
-      synthesizeCircuitLogicalSignals(state.circuit, board),
-      synthesizeShieldLogicalSignals(state.shield, board)
+      synthesizeCircuitLogicalSignals(design.circuit, board),
+      synthesizeShieldLogicalSignals(design.shield, board)
     )
   };
 }
 
-export function buildSketchContext(dipStates: ReadonlyArray<DipSwitchState>): SketchContext {
-  const hints = state.codeHints !== false;
-  const blocks = state.codeBlocks;
-  const hardware = buildHardwareSnapshot();
-  const { board, onboardDefs } = hardware;
-  const activeProfile = normalizeCodeProfile(state.codeProfile, board);
-  const profileMeta = getCodeProfileMeta(activeProfile, board);
-  const activePack = getDriverPackForProfile(activeProfile, board.mcu, board.defaultDriverPackId);
-  const useBoardDriverPack = activeProfile === 'board-driver-cpp' && Boolean(activePack);
-
-  const isOnboardActive = (obId: string): boolean => {
-    if (!state.onboard[obId]) return false;
-    const ob = onboardDefs.find((o) => o.id === obId);
-    if (!ob) return false;
-    const dipIds = getOnboardDipIds(ob);
-    if (!dipIds.length) return true;
-    const dips = dipIds.map((id) => dipStates.find((d) => d.id === id)).filter((d): d is DipSwitchState => Boolean(d));
-    return !dips.length || dips.some((d) => d.on);
-  };
-
-  const activeOnboardIds = new Set<string>();
-  for (const ob of onboardDefs) {
-    if (isOnboardActive(ob.id)) activeOnboardIds.add(ob.id);
-  }
-  const activeCompIds = new Set<string>(hardware.active.map((inst) => inst.compId));
-
-  const patternCtx: PatternEvalContext = {
-    board,
-    codeProfile: activeProfile,
-    language: profileMeta.language,
-    activeCompIds,
-    activeOnboardIds,
-    onboardVariants: hardware.onboardVariants,
-    existingInstances: blocks,
-    driverPack: activePack,
-    batteryMonitor: getBatteryMonitor()
-  };
-
+export function buildSketchContext(project: SketchProject, facts: SketchFacts): SketchContext {
+  const patternCtx = buildPatternContext(project, facts);
   return {
-    board,
-    hardware,
-    activeProfile,
-    useBoardDriverPack,
-    hints,
-    dipStates,
-    blocks,
-    projTitle: getCleanProjectName(),
-    isOnboardActive,
+    board: patternCtx.board,
+    hardware: buildHardwareSnapshot(project, facts.uartAssignments),
+    activeProfile: patternCtx.codeProfile,
+    useBoardDriverPack: patternCtx.codeProfile === 'board-driver-cpp' && Boolean(patternCtx.driverPack),
+    hints: project.codeHints,
+    dipStates: facts.dipStates,
+    blocks: project.codeBlocks,
+    projTitle: getCleanProjectName(project),
+    isOnboardActive: (obId) => patternCtx.activeOnboardIds.has(obId),
     patternCtx
   };
 }
@@ -105,16 +72,16 @@ export interface SketchRenderData {
   model: SketchModel;
 }
 
-export function buildSketchRenderData(dipStates: ReadonlyArray<DipSwitchState>): SketchRenderData {
-  const ctx = buildSketchContext(dipStates);
+export function buildSketchRenderData(project: SketchProject, facts: SketchFacts): SketchRenderData {
+  const ctx = buildSketchContext(project, facts);
   const emitter = getCodeEmitter(ctx.activeProfile);
   return { emitter, model: emitter.buildModel(ctx) };
 }
 
-export function buildSketchModel(dipStates: ReadonlyArray<DipSwitchState>): SketchModel {
-  return buildSketchRenderData(dipStates).model;
+export function buildSketchModel(project: SketchProject, facts: SketchFacts): SketchModel {
+  return buildSketchRenderData(project, facts).model;
 }
 
-export function buildSketchString(dipStates: ReadonlyArray<DipSwitchState>): string {
-  return buildSketchModel(dipStates).plainText;
+export function buildSketchString(project: SketchProject, facts: SketchFacts): string {
+  return buildSketchModel(project, facts).plainText;
 }

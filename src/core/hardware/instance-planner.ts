@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless Instance Planner (#69): plans a module instance (I2C header & address, power and signal pins)
 // without touching the design, and applies a finished plan. No toasts, no bus events, no undo snapshots.
-import { getActiveBoard } from '../../boards';
-import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, EditableInstance, ProjectState } from '../../types';
-import { canAddComponent, getCompDef, getInstanceAddress, isOptionalPin, moduleSupports3v3 } from './catalog-queries';
-import { isFreePin } from './circuit-pins';
-import { applyI2CHeaderMapping, getSuitableBoardPins, pickBestSharedPin, pickDefaultI2CHeader } from './pin-allocator';
+import { boardOf } from '../../boards';
+import type {
+  ActiveComponentInstance, ComponentDef, ComponentPinSpec, DeepReadonly, Design, EditableDesign, EditableInstance
+} from '../../types';
+import { canAddComponent, getCompDef, getInstanceAddress, isOptionalPin } from './catalog-queries';
+import { applyI2CHeaderMapping, connectWithoutAsking } from './pin-allocator';
+import { pickBestSharedPin, pickDefaultI2CHeader } from './pin-choice';
 
 export interface PlanComponentOptions {
   i2cHeader?: string | null;
@@ -14,11 +16,8 @@ export interface PlanComponentOptions {
   pinOverrides?: Record<string, string>;
 }
 
-/**
- * The design slice the planner reads and `applyPlannedInstance()` writes. Pass the live project: the pin allocator reads
- * the same one, so any other object would give inconsistent plans.
- */
-export type PlannerDesign = Pick<ProjectState, 'active' | 'nextInst' | 'powerRailMode'>;
+/** The planner also says which number the new module gets. */
+type PlannerDesign = Design & { readonly nextInst: number };
 
 export type PlanBlockedReason = 'unknown-component' | 'max-per-design' | 'slot-unsupported';
 
@@ -52,17 +51,17 @@ export interface PlacementOptions {
   rotation?: number;
 }
 
-/** Why `compId` cannot be added to the current design right now, or `null` when it can. */
-export function getAddBlockedReason(compId: string): PlanBlockedReason | null {
+/** Why `compId` cannot be added to the design right now, or `null` when it can. */
+export function getAddBlockedReason(design: Design, compId: string): PlanBlockedReason | null {
   const def = getCompDef(compId);
   if (!def) return 'unknown-component';
-  if (!canAddComponent(compId)) return 'max-per-design';
-  if (def.onboardWirelessSlot && !getActiveBoard().capabilities.hasWirelessSlot) return 'slot-unsupported';
+  if (!canAddComponent(design, compId)) return 'max-per-design';
+  if (def.onboardWirelessSlot && !boardOf(design).capabilities.hasWirelessSlot) return 'slot-unsupported';
   return null;
 }
 
 /** Wires (or frees) the I2C address config pin of `inst` for the chosen address option. Mutates `inst` only. */
-export function applyI2cConfigPinForAddress(inst: EditableInstance, addr: string): void {
+export function applyI2cConfigPinForAddress(design: Design, inst: EditableInstance, addr: string): void {
   const def = getCompDef(inst.compId);
   if (!def || !def.i2cAddrOptions?.length) return;
   const opt = def.i2cAddrOptions.find((o) => o.addr.toLowerCase() === addr.toLowerCase());
@@ -75,32 +74,27 @@ export function applyI2cConfigPinForAddress(inst: EditableInstance, addr: string
     return;
   }
 
-  const board = getActiveBoard();
-  let targetRole: 'GND' | 'POWER_3V3' | 'POWER_5V' = 'GND';
-  if (opt.tieTo === 'VCC') {
-    targetRole = board.electrical.logicVoltage < 5 ? 'POWER_3V3' : 'POWER_5V';
-  }
-  const best = pickBestSharedPin(targetRole, null, null, inst.instanceId, cfgPinId);
+  const vccRole = boardOf(design).electrical.logicVoltage < 5 ? 'POWER_3V3' : 'POWER_5V';
+  const best = pickBestSharedPin(design, opt.tieTo === 'VCC' ? vccRole : 'GND', { pin: { instanceId: inst.instanceId, compPinId: cfgPinId } });
   if (best) {
     inst.pinMap[cfgPinId] = best;
     if (inst.attachments) delete inst.attachments[cfgPinId];
   }
 }
 
-function isSharedPowerRole(role: string | undefined): role is 'GND' | 'POWER_5V' | 'POWER_3V3' | 'RESET' {
-  return role === 'GND' || role === 'POWER_5V' || role === 'POWER_3V3' || role === 'RESET';
-}
+/** The read-only types protect the design; a copy of it may be changed. */
+const copyToEdit = <T extends object>(original: DeepReadonly<T>): T => structuredClone(original) as T;
 
+/** Adds the module to `design` first: its own wires count like those of the others, so no two of them share a pin without need. */
 function allocateDraft(
-  design: PlannerDesign,
-  compId: string,
+  design: EditableDesign & PlannerDesign,
   def: ComponentDef,
   opts: PlanComponentOptions
 ): { draft: EditableInstance; unassignedPins: ComponentPinSpec[] } {
-  const board = getActiveBoard();
+  const board = boardOf(design);
   const inst: EditableInstance = {
     instanceId: 'inst_' + design.nextInst,
-    compId,
+    compId: def.id,
     i2cHeader: null,
     i2cAddrOverride: opts.i2cAddrOverride || null,
     pinMap: {},
@@ -108,18 +102,20 @@ function allocateDraft(
     customPos: null,
     rotation: 0
   };
+  const others = [...design.active];
+  design.active.push(inst);
 
   if (def.i2cHeaderSelectable) {
     const chosenHdr = (opts.i2cHeader && board.i2cHeaders?.[opts.i2cHeader])
       ? opts.i2cHeader
-      : pickDefaultI2CHeader();
+      : pickDefaultI2CHeader(design);
     if (chosenHdr) applyI2CHeaderMapping(design, inst, def, chosenHdr);
   }
 
   // A 2nd configurable I2C module whose default address is already used gets a free alternative address.
   if (!inst.i2cAddrOverride && def.i2cAddrOptions && def.i2cAddrOptions.length > 1) {
     const usedAddrs = new Set(
-      design.active.map((a) => getInstanceAddress(a)).filter((x): x is string => Boolean(x))
+      others.map((a) => getInstanceAddress(design, a)).filter((x): x is string => Boolean(x))
     );
     if (def.i2cAddr && usedAddrs.has(def.i2cAddr)) {
       const freeOpt = def.i2cAddrOptions.find((o) => !usedAddrs.has(o.addr));
@@ -128,60 +124,26 @@ function allocateDraft(
   }
 
   const unassignedPins: ComponentPinSpec[] = [];
-  const pickedThisInst = new Set<string>();
-  const is3v3Board = board.electrical.logicVoltage < 5;
-
-  for (const p of def.pins) {
-    if (inst.pinMap[p.id]) continue;
+  for (const spec of def.pins) {
+    if (inst.pinMap[spec.id]) continue;
     // Explicit pin overrides win even for optional/config pins (e.g. presets).
-    const override = opts.pinOverrides?.[p.id];
+    const override = opts.pinOverrides?.[spec.id];
     if (override && board.pins[override]) {
-      inst.pinMap[p.id] = override;
-      pickedThisInst.add(override);
+      inst.pinMap[spec.id] = override;
       continue;
     }
     // Optional & config pins stay un-wired by default for clean, clutter-free boards.
-    if (isOptionalPin(p)) continue;
+    if (isOptionalPin(spec)) continue;
 
-    if (p.fixedPin && board.pins[p.fixedPin]) {
-      inst.pinMap[p.id] = p.fixedPin;
-      continue;
-    }
-    if (p.defaultPin || isSharedPowerRole(p.role)) {
-      let targetRole = p.role;
-      if (is3v3Board && p.role === 'POWER_5V' && moduleSupports3v3(def)) {
-        targetRole = 'POWER_3V3';
-      }
-      if (isSharedPowerRole(targetRole)) {
-        const best = pickBestSharedPin(targetRole, p.defaultPin || null, pickedThisInst, inst.instanceId, p.id);
-        inst.pinMap[p.id] = best;
-        if (design.powerRailMode === 'rail' && board.breadboard && inst.attachments) {
-          inst.attachments[p.id] = { kind: 'board-breadboard', forceRail: true };
-        }
-        if (best) pickedThisInst.add(best);
-        continue;
-      }
-      if (p.defaultPin && board.pins[p.defaultPin]) {
-        inst.pinMap[p.id] = p.defaultPin;
-        continue;
-      }
-    }
-    if (p.selectable) {
-      const cands = getSuitableBoardPins(p, inst.instanceId, p.id, def).filter((c) => c.shared || !pickedThisInst.has(c.id));
-      const trulyFree = cands.find(isFreePin);
-      if (trulyFree) {
-        inst.pinMap[p.id] = trulyFree.id;
-        if (!trulyFree.shared) pickedThisInst.add(trulyFree.id);
-      } else {
-        inst.pinMap[p.id] = null;
-        unassignedPins.push(p);
-      }
+    if (!connectWithoutAsking(design, inst, def, spec) && spec.selectable) {
+      inst.pinMap[spec.id] = null;
+      unassignedPins.push(spec);
     }
   }
 
   // Wire the config pin if an alternative I2C address was chosen.
   if (inst.i2cAddrOverride && def.i2cAddrOptions?.length) {
-    applyI2cConfigPinForAddress(inst, inst.i2cAddrOverride);
+    applyI2cConfigPinForAddress(design, inst, inst.i2cAddrOverride);
   }
   return { draft: inst, unassignedPins };
 }
@@ -203,31 +165,24 @@ function diffRelocations(
 }
 
 /**
- * Plans a new instance of `compId` for the current design: header, address, power and signal pins exactly as
- * `addComponent()` assigns them. Leaves `design` unchanged: the I2C header mapping may hand borrowed GND/VCC pins
- * of other instances back to the power rail, so allocation runs against `pinMap` copies (swapped into
- * `design.active` synchronously and always restored) and those moves are returned as `relocations`.
+ * Plans a new instance of `compId`: header, address, power and signal pins exactly as `addComponent()` assigns them. The I2C
+ * header mapping may hand borrowed GND/VCC pins of other instances back to the power rail, so it works on a list of its own and
+ * returns those moves as `relocations`; `design` stays as it is.
  */
 export function planComponentInstance(
   design: PlannerDesign,
   compId: string,
   opts: PlanComponentOptions = {}
 ): ComponentInstancePlan {
-  const blockedReason = getAddBlockedReason(compId);
+  const blockedReason = getAddBlockedReason(design, compId);
   const def = getCompDef(compId);
   if (blockedReason || !def) {
     return { draft: null, unassignedPins: [], relocations: [], blockedReason: blockedReason || 'unknown-component' };
   }
 
-  const live = design.active;
-  const sandbox = live.map((inst) => ({ ...inst, pinMap: { ...inst.pinMap } }));
-  design.active = sandbox;
-  try {
-    const { draft, unassignedPins } = allocateDraft(design, compId, def, opts);
-    return { draft, unassignedPins, relocations: diffRelocations(live, sandbox) };
-  } finally {
-    design.active = live;
-  }
+  const active = copyToEdit<EditableInstance[]>(design.active);
+  const { draft, unassignedPins } = allocateDraft({ ...design, active }, def, opts);
+  return { draft, unassignedPins, relocations: diffRelocations(design.active, active) };
 }
 
 /**
@@ -236,7 +191,7 @@ export function planComponentInstance(
  * A relocation whose pin changed since planning is skipped (re-plan when the design changed in between).
  */
 export function applyPlannedInstance(
-  design: PlannerDesign,
+  design: EditableDesign & { nextInst: number },
   planned: PlannedComponentInstance,
   placement: PlacementOptions = {}
 ): EditableInstance {

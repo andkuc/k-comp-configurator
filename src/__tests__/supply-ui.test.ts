@@ -3,14 +3,13 @@
 // #155, #185 Batteries and adapters in the Hardware tab: who sees them, the short list, the card in three languages, warnings,
 // the current gauge, the lab sheet, the schematic and the Shield
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActiveBoard, getActiveBoard } from '../boards';
+import { getActiveBoard } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
-import { computeCriticalWarnings, computeCurrentBudget, computeSupplies } from '../core/hardware';
 import { renderAutoSchematicSvg, solveShieldDcOperatingPoint } from '../core/shield';
 import { boardToMaster } from '../core/routing';
 import { setLocale, setLocaleAsync } from '../i18n/index';
-import { appBus, deriveWorkspace, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
+import { appBus, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
 import { getHistoryDepth } from '../store/project';
 import type { CircuitDocument, CircuitPartInstance } from '../types';
 import { CIRCUIT_PART_W } from '../ui/circuit/part-svg';
@@ -19,13 +18,13 @@ import { renderCurrent } from '../ui/inspector/warnings-footer';
 import { buildSupplyBomLines } from '../ui/modals/labsheet-supply';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 let unbind = (): void => {};
 
 const el = (sel: string): HTMLElement => document.querySelector<HTMLElement>(sel)!;
 const isHidden = (sel: string): boolean => el(sel).classList.contains('hidden');
-const sync = (): Promise<void> => syncHardwareCircuitUi(deriveWorkspace());
+const sync = (): Promise<void> => syncHardwareCircuitUi(derive());
 const parts = (): ReadonlyArray<CircuitPartInstance> => state.circuit?.parts ?? [];
 
 /** A circuit with one source at the jack (or unwired on a board without one). */
@@ -63,13 +62,13 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  setActiveBoard('kcomp-v2');
+  useBoard('kcomp-v2');
   Object.assign(state, { active: [], circuit: null, shield: null, onboard: {} });
 });
 
 afterEach(async () => {
   setLocale('en');
-  setActiveBoard('kcomp-v2');
+  useBoard('kcomp-v2');
   settingsStore.applyPreset('beginner');
   Object.assign(state, { active: [], circuit: null, shield: null });
   await sync();
@@ -247,7 +246,7 @@ describe('the card', () => {
     }
     setLocale('en');
     await showCard('battery:8xAA');
-    expect(computeCriticalWarnings().filter((w) => w.target?.circuitPartId)).toEqual([]);
+    expect(derive().warnings.filter((w) => w.target?.circuitPartId)).toEqual([]);
     el('[data-supply-insert="switch fuse"]').click();
     await sync();
     expect(parts().map((p) => [p.refDes, p.valueLabel, p.params.place])).toEqual([['BT1', '8× AA', undefined], ['F1', 'PPTC 0.5 A', 'cable'], ['SW1', 'Slide SPDT', 'cable']]);
@@ -302,7 +301,7 @@ describe('measuring the battery (#185)', () => {
     expect(getCircuitUiScope()).toBe('power');
     expect(el('[data-supply-monitor]').textContent).toBe('A3 (Analog) measures the battery through 20 kΩ and 10 kΩ. The code warns below 8.2 V (calculated).');
     expect([button('measure'), button('fit')]).toEqual([null, null]);
-    const lines = buildSupplyBomLines(state.circuit, computeSupplies()).filter((l) => l.spec === 'for the battery measurement');
+    const lines = buildSupplyBomLines(state.circuit, derive().supplies).filter((l) => l.spec === 'for the battery measurement');
     expect(lines.map((l) => l.name)).toEqual(['20 kΩ 1%', '10 kΩ 1%', '100 nF']);
   });
 
@@ -392,7 +391,7 @@ describe('a connector on the Shield (#185)', () => {
     const lines = (connector: 'jst-xh' | 'terminal' | 'dc-jack'): string[] => {
       const doc = unwired('battery:8xAA');
       state.circuit = connectToShield(doc, getActiveBoard(), doc.parts[0].id, connector, 95);
-      return buildSupplyBomLines(state.circuit, computeSupplies()).map((l) => `${l.qty}× ${l.name} | ${l.spec} | ${l.source}`);
+      return buildSupplyBomLines(state.circuit, derive().supplies).map((l) => `${l.qty}× ${l.name} | ${l.spec} | ${l.source}`);
     };
     const onShield = ['1× PPTC 0.5 A | in the lead · MF-R050 | F1', '1× Slide SPDT | in the lead | SW1', '1× 1N5819 | in the lead | D1'];
     expect(lines('jst-xh').filter((l) => /J1|JST/.test(l))).toEqual(['1× JST XH plug | XH 2P · with wires | BT1', '1× JST XH | XH 2P · on the Shield | J1']);
@@ -402,7 +401,7 @@ describe('a connector on the Shield (#185)', () => {
 });
 
 describe('warnings, current and lab sheet', () => {
-  const texts = (): string[] => computeCriticalWarnings().map((w) => w.text);
+  const texts = (): string[] => derive().warnings.map((w) => w.text);
   const load = (compId: string, count: number): void => {
     state.active = Array.from({ length: count }, (_, i) => ({ instanceId: `m${i}`, compId, pinMap: {} }) as unknown as (typeof state.active)[number]);
   };
@@ -411,7 +410,7 @@ describe('warnings, current and lab sheet', () => {
     settingsStore.applyPreset('intermediate');
     state.circuit = addDiscretePart(circuitWith('battery:4xAA'), 'diode').doc;
     await sync();
-    const warning = computeCriticalWarnings().find((w) => w.target?.circuitPartId)!;
+    const warning = derive().warnings.find((w) => w.target?.circuitPartId)!;
     expect(warning).toMatchObject({ critical: true, target: { pinId: 'DCJ_PLUS', circuitPartId: parts()[0].id } });
     el(`[data-select-cpart="${parts()[1].id}"]`).click();
     expect(document.querySelector('.supply-card')).toBeNull();
@@ -423,11 +422,11 @@ describe('warnings, current and lab sheet', () => {
     const heavy = CATALOG.components.reduce((a, b) => ((b.currentMa || 0) > (a.currentMa || 0) ? b : a));
     load(heavy.id, Math.ceil(600 / heavy.currentMa!));
     expect(texts().some((s) => /USB/.test(s))).toBe(true);
-    expect(computeCurrentBudget()).toMatchObject({ max: 500 });
+    expect(derive().currentBudget).toMatchObject({ max: 500 });
     state.circuit = circuitWith('dc-adapter');
     expect(texts().filter((s) => /USB/.test(s))).toEqual([]);
-    expect(computeCurrentBudget()).toMatchObject({ max: 1000, ref: 'PS1' });
-    renderCurrent(deriveWorkspace().usbCurrent, computeSupplies());
+    expect(derive().currentBudget).toMatchObject({ max: 1000, ref: 'PS1' });
+    renderCurrent(derive());
     expect(el('#currentText').textContent).toMatch(/^PS1 ~\d+mA$/);
     state.circuit = circuitWith('battery:9V');
     expect(texts().some((s) => /suited for 100 mA at most/.test(s))).toBe(true);
@@ -436,7 +435,7 @@ describe('warnings, current and lab sheet', () => {
   it('the parts list names cells, holder or clip, plug and lead', () => {
     const lines = (doc: CircuitDocument): string[] => {
       state.circuit = doc;
-      return buildSupplyBomLines(doc, computeSupplies()).map((l) => `${l.qty}× ${l.name} | ${l.spec} | ${l.source}`);
+      return buildSupplyBomLines(doc, derive().supplies).map((l) => `${l.qty}× ${l.name} | ${l.spec} | ${l.source}`);
     };
     expect(lines(circuitWith('battery:6xAA'))).toEqual([
       '6× AA cell | Alkaline · 1.5 V | BT1',

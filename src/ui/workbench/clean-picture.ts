@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The picture of the Hardware canvas for lab sheet, charter and SVG export: the whole design as if nobody was working on it, so
 // without selection, hover, buttons and the invisible areas that catch pointer and finger (#54). New controls go into CONTROLS.
-import { computeDipStates } from '../../core/hardware';
+import { projectStore } from '../../store';
 import { canvasSelection } from '../../store/canvas-selection';
 import { drawCircuitCanvas } from '../circuit-bridge';
 import { setHwHover, updateBoardSvgState } from './board-layer';
@@ -27,7 +27,7 @@ const CONTROLS = [
 ].join(',');
 
 function drawCanvas(): void {
-  updateBoardSvgState(computeDipStates());
+  updateBoardSvgState(projectStore.getDerived());
   renderDockedComponentsAndWires();
   drawCircuitCanvas();
 }

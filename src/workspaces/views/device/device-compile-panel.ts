@@ -19,8 +19,8 @@ import {
   type IHexFirmwareArtifact,
   type WebUsbDeviceLike
 } from '../../../services';
-import type { BoardProfile } from '../../../types';
-import { appBus, type DerivedWorkspace } from '../../../store/bus';
+import type { BoardProfile, DerivedWorkspace } from '../../../types';
+import { appBus } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
 import {
   extractSketchLibraries,

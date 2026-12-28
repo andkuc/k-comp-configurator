@@ -19,7 +19,6 @@ import {
   umToMil,
   unitToUm
 } from '../core/shield';
-import type { DerivedWorkspace } from '../store/bus';
 import { renderShieldGridDialogHtml } from '../workspaces/views/shield/grid-dialog';
 import { renderShieldLayerPopoverHtml } from '../workspaces/views/shield/layer-popover';
 import { renderShieldOptionsBarHtml } from '../workspaces/views/shield/options-bar';
@@ -30,6 +29,7 @@ import {
   getVisibleToolsForRail,
   renderShieldToolRailHtml
 } from '../workspaces/views/shield/tool-registry';
+import { deriveEmpty } from './helpers/design';
 import {
   renderCanvasHudHtml,
   renderShieldHeaderHtml,
@@ -209,22 +209,7 @@ describe('Shield v1a — Session Store & De-Duplicated Shell Templates', () => {
     const board = getBoardById('kcomp-v2');
     if (!board) throw new Error('Expected kcomp-v2 board profile');
     store.hydrateForBoard(board);
-    const derived: DerivedWorkspace = {
-      board,
-      dipStates: [],
-      uartAssignments: {},
-      warnings: [],
-      sram: { used: 0, total: 2048, breakdown: [] },
-      usbCurrent: { total: 40, base: 40, onboardMa: 0, extMa: 0, breakdown: [] },
-      netlist: {
-        boardId: board.id,
-        logicVoltage: 5,
-        carrierEnabled: false,
-        nets: [],
-        unconnectedPins: [],
-        stats: { totalNets: 0, totalConnections: 0, powerNets: 0, i2cDevices: 0, uartChannels: 0 }
-      }
-    };
+    const derived = deriveEmpty(board.id);
     const beg = getShieldSkillCapabilities('beginner');
     const pro = getShieldSkillCapabilities('professional');
 

@@ -3,7 +3,8 @@
 // Top-Level Workspace Shell with Strict Module Lifecycle (mount/unmount/onProjectChange/onActiveNodeChange) & Lazy Loading.
 // Below the desktop width (< 1024 px, #91, #92): workspace button, bottom nav and banner come from the descriptors' `mobile` specs.
 import { escapeHtml } from '../core/html';
-import { appBus, projectStore, settingsStore, uiSessionStore, type DerivedWorkspace } from '../store';
+import { appBus, projectStore, settingsStore, uiSessionStore } from '../store';
+import type { DerivedWorkspace } from '../types';
 import { deviceSession } from '../services';
 import { onLocaleChange, t } from '../i18n/index';
 import { closeSheet } from '../ui/layout/sheet';

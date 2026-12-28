@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARDS, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { BOARDS, boardOf, getActiveOnboardDefs } from '../boards';
 import { CATALOG } from '../catalog';
 import { getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
@@ -15,7 +15,7 @@ import { addComponent, setInstancePowerRail } from '../store/project';
 import { buildComponentApiCardHtml } from '../ui/api-browser';
 import { openComponentInfo } from '../ui/modals';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 const MODULES = resolve(process.cwd(), 'catalog/modules');
@@ -62,10 +62,8 @@ function wiredOrder(id: string, axis: 0 | 1): string[] {
 function resetEnv(boardId: string): void {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.active = [];
   state.nextInst = 1;
   state.powerRailMode = 'smart';
@@ -186,7 +184,7 @@ describe('Round TFT (SPI board, in progress until #125)', () => {
 
 /** The sketch without its header comment, which explains `while (1);` in every sketch. */
 function sketchBody(): string {
-  return buildSketchString([]).replace(/^\/\*[\s\S]*?\*\//, '');
+  return buildSketchString(state, derive()).replace(/^\/\*[\s\S]*?\*\//, '');
 }
 
 describe('433 MHz radio modules (in progress until #198)', () => {
@@ -287,10 +285,10 @@ describe('External module wiring defaults that protect the hardware', () => {
     await addComponent('as608');
     const inst = state.active[0];
     expect(getCompDef('as608')!.supportedRails).toEqual(['3V3']);
-    expect(getInstancePowerRail(inst)).toBe('3V3');
+    expect(getInstancePowerRail(boardOf(state), inst)).toBe('3V3');
     expect(BOARDS[boardId].pins[inst.pinMap.VCC!].caps).toContain('3V3');
     setInstancePowerRail(inst.instanceId, '5V');
-    expect(getInstancePowerRail(inst)).toBe('3V3');
+    expect(getInstancePowerRail(boardOf(state), inst)).toBe('3V3');
   });
 
   it.each(['kcomp-v2', 'esp32-s3-devkit'])('ties SEL of the SPS30 to GND on %s, so that it answers on I2C', async (boardId) => {

@@ -14,9 +14,9 @@ import {
   type IHexFirmwareArtifact,
   type WebUsbDeviceLike
 } from '../../../services';
-import { appBus, type DerivedWorkspace } from '../../../store/bus';
+import { appBus } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
-import type { BoardProfile } from '../../../types';
+import type { BoardProfile, DerivedWorkspace } from '../../../types';
 import { getMissingCapabilityCopy } from './capability-copy';
 import type { DeviceViewHostContext } from './shared';
 

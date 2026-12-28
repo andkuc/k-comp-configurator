@@ -8,13 +8,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY, type ShieldUnit } from '../core/shield';
-import { deriveWorkspace, settingsStore } from '../store';
-import type { DerivedWorkspace } from '../store/bus';
+import { settingsStore } from '../store';
+import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { pointer } from './helpers/shield-touch-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 type Level = 'beginner' | 'intermediate' | 'professional';
 
@@ -40,7 +40,7 @@ const buttonOf = (label: string): HTMLElement =>
 let mod: WorkspaceModule;
 /** What the canvas writes, newest last. */
 let written: string[];
-const project = (): DerivedWorkspace => ({ ...deriveWorkspace(), board: getBoardById('kcomp-v2')! });
+const project = (): DerivedWorkspace => ({ ...derive(), board: getBoardById('kcomp-v2')! });
 /** As the settings do it: the level alone hides the Shield for "Beginner", then the project is drawn again. */
 function setLevel(level: Level): void {
   settingsStore.applyPreset(level, false);

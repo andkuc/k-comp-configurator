@@ -1,15 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Structure Patterns of the Current Project: Evaluation Context & Facade (Zero DOM; domain logic is in src/core/patterns/)
-import {
-  PATTERN_CATEGORIES,
-  type PatternEvalContext
-} from '../types';
-import { getActiveBoard } from '../boards';
+// Structure Patterns of a Project: Evaluation Context & Facade (Zero DOM; domain logic is in src/core/patterns/)
+import { PATTERN_CATEGORIES, type BoardOnboardPeripheral, type DerivedWorkspace, type Design, type PatternEvalContext } from '../types';
+import { boardOf, getOnboardDipIds } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
-import { state } from './state';
 import { getCodeProfileMeta, normalizeCodeProfile } from './code-profiles';
-import { getBatteryMonitor } from './hardware';
 import {
   PATTERN_LIST,
   PATTERN_REGISTRY,
@@ -37,30 +32,30 @@ export {
   resolveParserSourceLabel
 };
 
-export function buildPatternEvalContextFromState(): PatternEvalContext {
-  const board = getActiveBoard();
-  const codeProfile = normalizeCodeProfile(state.codeProfile, board);
-  const profileMeta = getCodeProfileMeta(codeProfile, board);
-  const activeCompIds = new Set<string>((state.active || []).map((i) => i.compId));
-  const activeOnboardIds = new Set<string>(
-    Object.entries(state.onboard || {})
-      .filter(([, on]) => Boolean(on))
-      .map(([id]) => id)
-  );
+/** What the DIP switches say decides about the code: a part that a module has pushed off its pins gets none. */
+type PatternFacts = Pick<DerivedWorkspace, 'dipStates' | 'batteryMonitor'>;
 
+/** A part of the board that the sketch may talk to. A module in the wireless slot is one of its own, so the slot alone is not. */
+function hasCode(design: Design, ob: BoardOnboardPeripheral, { dipStates }: PatternFacts): boolean {
+  if (!design.onboard[ob.id]) return false;
+  const dipIds = getOnboardDipIds(ob);
+  const dips = dipStates.filter((d) => dipIds.includes(d.id));
+  return !dips.length || dips.some((d) => d.on);
+}
+
+/** What the structure patterns know about the project, in the panel as in the sketch. */
+export function buildPatternContext(design: Design, facts: PatternFacts): PatternEvalContext {
+  const board = boardOf(design);
+  const codeProfile = normalizeCodeProfile(design.codeProfile, board);
   return {
     board,
     codeProfile,
-    language: profileMeta.language,
-    activeCompIds,
-    activeOnboardIds,
-    onboardVariants: { ...(state.onboardVariants || {}) },
-    existingInstances: state.codeBlocks || [],
+    language: getCodeProfileMeta(codeProfile, board).language,
+    activeCompIds: new Set(design.active.map((i) => i.compId)),
+    activeOnboardIds: new Set(board.onboardPeripherals.filter((ob) => hasCode(design, ob, facts)).map((ob) => ob.id)),
+    onboardVariants: design.onboardVariants,
+    existingInstances: design.codeBlocks,
     driverPack: getDriverPackForProfile(codeProfile, board.mcu, board.defaultDriverPackId),
-    batteryMonitor: getBatteryMonitor()
+    batteryMonitor: facts.batteryMonitor
   };
-}
-
-export function hasBlockType(type: string): boolean {
-  return (state.codeBlocks || []).some((b) => b.type === type);
 }

@@ -5,8 +5,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getActiveBoard } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
-import { computeDipStates, getCompDef } from '../core/hardware';
-import { deriveWorkspace, settingsStore } from '../store';
+import { getCompDef } from '../core/hardware';
+import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { addComponent, getHistoryDepth } from '../store/project';
 import { resetHistory } from '../store/project/history';
@@ -17,7 +17,7 @@ import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
 import { refreshTouchHitSizes, resetViewFit } from '../ui/workbench/layout';
 import { setHoveredNet } from '../ui/workbench/wires/net-highlight';
 import { createCanvasEnv, type CanvasEnv, type Pt } from './helpers/canvas-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 import { canvasSelection } from '../store/canvas-selection';
 import { getViewBox, setViewBox } from '../ui/workbench/view-box';
 
@@ -87,7 +87,7 @@ beforeAll(async () => {
 afterAll(() => env.restoreWindow());
 
 beforeEach(async () => {
-  env.reset(() => { void syncHardwareCircuitUi(deriveWorkspace()); });
+  env.reset(() => { void syncHardwareCircuitUi(derive()); });
   settingsStore.applyPreset('professional');
   await addComponent('joystick-2axis');
   module = state.active[0].instanceId;
@@ -97,7 +97,7 @@ beforeEach(async () => {
   partA = a.part.id;
   partB = b.part.id;
   state.circuit = assignPartPinNet(b.doc, board, partA, '1', { kind: 'board-pin', boardPinId: 'D8' });
-  await syncHardwareCircuitUi(deriveWorkspace());
+  await syncHardwareCircuitUi(derive());
   resetViewFit();
   tap(svg); // nothing selected, whatever the test before left behind
   appBus.emit('workspace:recompute');
@@ -332,7 +332,7 @@ describe('#95 taps', () => {
     tap(zone);
     expect(Boolean(state.onboard[id])).toBe(!before);
     const undo = getHistoryDepth().undo;
-    const dip = computeDipStates().find((d) => !d.forcedOff && !d.lockedOn)!;
+    const dip = derive().dipStates.find((d) => !d.forcedOff && !d.lockedOn)!;
     tap(q(`[data-dip="${dip.id}"]`));
     expect(getHistoryDepth().undo).toBeGreaterThan(undo);
   });

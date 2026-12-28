@@ -13,7 +13,8 @@ import {
   type CompilerHealthStatus,
   type FlashResetPreference
 } from '../../../services';
-import { appBus, type DerivedWorkspace } from '../../../store/bus';
+import { appBus } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import { settingsStore } from '../../../store/settings';
 import type { DeviceViewHostContext } from './shared';
 

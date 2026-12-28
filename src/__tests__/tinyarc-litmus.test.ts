@@ -4,14 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  BOARDS,
-  boardSupportsExternalModules,
-  listAllPresets,
-  setActiveBoard,
-  validateBoardJson,
-  getActiveOnboardDefs
-} from '../boards';
+import { BOARDS, boardSupportsExternalModules, listAllPresets, validateBoardJson, getActiveOnboardDefs } from '../boards';
 import {
   getDriverPackById,
   loadDriverPackL10n,
@@ -19,7 +12,6 @@ import {
   validateDriverPackL10n
 } from '../catalog';
 import { buildSketchModel } from '../core/codegen';
-import { computeCriticalWarnings, computeDipStates, computeSramBreakdown } from '../core/hardware';
 import { initI18n } from '../i18n';
 import {
   deviceSession,
@@ -33,13 +25,12 @@ import { renderCatalogList, renderCategoryTabs } from '../ui/inspector/catalog-p
 import { openOnboardInfo } from '../ui/modals/onboard-info';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { element, valueAt } from './helpers/css-cascade';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Test)', () => {
   beforeEach(() => {
     initI18n();
-    const b = setActiveBoard('tinyarcbuddy');
-    state.boardId = b.id;
+    const b = useBoard('tinyarcbuddy');
     state.codeProfile = b.defaultCodeProfile;
     state.active = [];
     state.codeBlocks = [];
@@ -58,8 +49,7 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     registerCompilerProvider(null);
     await deviceSession.resetForTests();
     resetWorkspaceShell();
-    setActiveBoard('kcomp-v2');
-    state.boardId = 'kcomp-v2';
+    useBoard('kcomp-v2');
     state.codeProfile = 'board-driver-cpp';
     document.body.innerHTML = '';
   });
@@ -87,7 +77,7 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     }
 
     // Codegen emits <TinyArcBuddy.h> + v3 oledInit()/btnInit()/btnUpdate()/soundInit() with ZERO Serial.begin (hardwareUartCount = 0)
-    const model = buildSketchModel(computeDipStates());
+    const model = buildSketchModel(state, derive());
     expect(model.plainText).toContain('#include <TinyArcBuddy.h>');
     expect(model.plainText).toContain('oledInit();');
     expect(model.plainText).toContain('btnInit();');
@@ -97,12 +87,12 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     expect(model.plainText).not.toMatch(/\bArduino\b/i);
 
     // ATtiny85 512 B SRAM budget (20 B base + 0 OLED + 18 Buttons + 1 Buzzer = 39 B)
-    const sram = computeSramBreakdown();
+    const sram = derive().sram;
     expect(sram.total).toBe(512);
     expect(sram.used).toBe(20 + 0 + 18 + 1);
 
     // Generic rules run cleanly with zero K-Comp V2 timer false positives
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.filter((w) => w.critical)).toEqual([]);
 
     // Persistence round-trip preserves tinyarcbuddy boardId & onboard state

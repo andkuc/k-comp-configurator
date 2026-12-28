@@ -2,17 +2,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // What the user does with technique blocks
 import { getPatternSpec, PATTERN_REGISTRY, resolveDefaultPatternConfig } from '../../core/patterns';
-import { buildPatternEvalContextFromState } from '../../core/code-blocks';
+import { buildPatternContext } from '../../core/code-blocks';
+import { deriveWorkspace } from '../../core/derive-workspace';
 import { project } from '../../core/project-state';
 import { t } from '../../i18n/index';
 import type { CodeBlockInstance, PatternId, ProjectState } from '../../types';
 import { appBus } from '../bus';
 import { changeProject } from './change';
 
-/** Adds a block with its defaults inside of an edit that changes more than the code. */
+/**
+ * Adds a block with its defaults inside of an edit that changes more than the code. They fit the project as the edit has it by
+ * now, e.g. a battery that comes in the same step.
+ */
 export function appendCodeBlock(p: ProjectState, type: PatternId): void {
   const count = p.codeBlocks.filter((b) => b.type === type).length;
-  const config = resolveDefaultPatternConfig(PATTERN_REGISTRY[type], buildPatternEvalContextFromState(), count);
+  const config = resolveDefaultPatternConfig(PATTERN_REGISTRY[type], buildPatternContext(p, deriveWorkspace(p)), count);
   p.codeBlocks.push({ blockId: `blk_${p.nextBlockInst++}`, type, config });
 }
 

@@ -3,7 +3,7 @@
 // Deterministic Tests for #114: Render-Only Baseboard Detail Models (AABB Containment, Unchanged Assembly IR, Draw-Call Budget)
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { computeResistorColorBands } from '../core/circuit';
 import { buildMechanicalAssemblyIR, createShieldFromBoard } from '../core/shield';
 import type { BoardProfile, MechanicalAssemblyIR } from '../types';
@@ -16,13 +16,14 @@ import {
   getDetailMaterial,
   isSharedResource
 } from '../workspaces/views/shield/viewer3d/base-instancing';
+import { useBoard } from './helpers/project-state';
 
 const BOARD_IDS = ['kcomp-v2', 'esp32-s3-devkit'] as const;
 /** Max. InstancedMeshes (= colour-pass draw calls) of the baseboard bodies; before #114 one mesh per primitive. */
 const DRAW_CALL_BUDGET: Readonly<Record<(typeof BOARD_IDS)[number], number>> = { 'kcomp-v2': 40, 'esp32-s3-devkit': 10 };
 
 function assemblyFor(board: BoardProfile): MechanicalAssemblyIR {
-  setActiveBoard(board.id);
+  useBoard(board.id);
   return buildMechanicalAssemblyIR(board, createShieldFromBoard(board));
 }
 
@@ -37,7 +38,7 @@ function partsOf(asm: MechanicalAssemblyIR, labelPart: string) {
   return buildBaseboardDetailParts(asm, new Set()).filter((p) => p.bodyId === body!.id);
 }
 
-afterEach(() => setActiveBoard('kcomp-v2'));
+afterEach(() => useBoard('kcomp-v2'));
 
 describe('#114 baseboard detail models', () => {
   for (const id of BOARD_IDS) {

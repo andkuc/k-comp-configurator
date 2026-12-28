@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Regression Suite: Discrete Part Wires on Rotated Parts (pin anchors, exit directions, body-aware routing, #74)
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveBoard, setActiveBoard } from '../boards';
+import { getActiveBoard } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import {
   boardToMaster,
@@ -24,7 +24,7 @@ import {
   getCircuitPartLocalPins,
   getWorldCircuitPartPins
 } from '../ui/circuit/part-svg';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 const ROTATIONS = [0, 90, 180, 270] as const;
 const DIR_VEC: Readonly<Record<RoutingEdge, Point2D>> = {
@@ -101,7 +101,7 @@ describe('discrete part pin anchors under rotation', () => {
 });
 
 describe('body-aware circuit wire routing (#74)', () => {
-  beforeEach(() => setActiveBoard('esp32-s3-devkit'));
+  beforeEach(() => useBoard('esp32-s3-devkit'));
 
   it('standing resistor (90°): wire from the top pin wraps around the body instead of running through it', () => {
     const def = resistorDef();
@@ -181,7 +181,7 @@ describe('body-aware circuit wire routing (#74)', () => {
 
 describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
   beforeEach(() => {
-    setActiveBoard('esp32-s3-devkit');
+    useBoard('esp32-s3-devkit');
     state.wireMode = 'manhattan' as typeof state.wireMode;
     document.body.innerHTML = `<svg id="masterSvg" viewBox="0 0 1320 690"><g id="circuitWiresLayer"></g><g id="circuitLayer"></g></svg>`;
   });

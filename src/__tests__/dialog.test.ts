@@ -5,7 +5,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { computeDipStates } from '../core/hardware';
 import { state } from '../core/state';
 import { appBus } from '../store/bus';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
@@ -23,6 +22,7 @@ import { activateWorkspace, initWorkspaceShell } from '../workspaces';
 import { cascade, cssRules, declarations } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { canvasSelection } from '../store/canvas-selection';
+import { derive } from './helpers/project-state';
 
 /** The guide and the charter import their chunk on the first call. */
 const LAZY_LOAD_MS = 10_000;
@@ -61,7 +61,7 @@ const pageHtml = ((): string => {
 })();
 function drawPage(): void {
   renderCatalogList();
-  renderOnboardBar(computeDipStates());
+  renderOnboardBar(derive().onboardStates);
 }
 
 interface DialogCase {

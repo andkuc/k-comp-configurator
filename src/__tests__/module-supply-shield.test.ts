@@ -8,7 +8,7 @@ import {
   addDiscretePart, assignPartPinNet, connectModulesToShield, connectToJack, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield,
   wireModuleSource
 } from '../core/circuit';
-import { connectModuleToSource, disconnectModuleFromSource, getSupplyLoads } from '../core/hardware';
+import { connectModuleToSource, disconnectModuleFromSource } from '../core/hardware';
 import {
   computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, renderAutoSchematicSvg, resolveAllPads, runShieldErc, solveShieldDcOperatingPoint
 } from '../core/shield';
@@ -16,7 +16,7 @@ import { addComponent } from '../store/project';
 import type { PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
 import { resetArchEnv } from './helpers/test-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 const GND_PIN: Readonly<Record<string, string>> = { 'kcomp-v2': 'PWR_GND1', 'esp32-s3-devkit': 'GND_L1' };
 const BOTH = ['kcomp-v2', 'esp32-s3-devkit'] as const;
@@ -41,7 +41,7 @@ async function design(boardId: string, modules: string[], opts: { order?: Readon
     const added = addDiscretePart(doc, c.partDefId, { params: c.params });
     const wired = wireModuleSource(added.doc, board, { partId: added.part.id, gndPinId: GND_PIN[boardId] })!;
     state.active.forEach((inst) => connectModuleToSource(inst, wired));
-    doc = opts.connector ? connectModulesToShield(wired.doc, board, wired.partId, opts.connector, getSupplyLoads()) : wired.doc;
+    doc = opts.connector ? connectModulesToShield(wired.doc, board, wired.partId, opts.connector, derive().supplyLoads) : wired.doc;
   }
   state.circuit = doc;
 }
@@ -86,7 +86,7 @@ describe('the net of a servo with its own battery on the Shield', () => {
     const doc = shieldOf();
     expect(names(doc)).toEqual(['Servo SG90 (180°):J1']);
     const source = state.circuit!.parts[0];
-    state.circuit = connectModulesToShield(state.circuit!, BOARDS['kcomp-v2'], source.id, 'terminal', getSupplyLoads());
+    state.circuit = connectModulesToShield(state.circuit!, BOARDS['kcomp-v2'], source.id, 'terminal', derive().supplyLoads);
     const next = shieldOf(false, doc);
     expect(new Set(names(next).map((n) => n.split(':')[1])).size).toBe(2);
     expect(next.parts.find((p) => p.sourceCircuitPartId && p.refDes === 'J1')?.partDefId).toBe('terminal');
@@ -196,7 +196,7 @@ describe('lab sheet', () => {
   it('a servo behind a switch goes to the switch, and the battery goes there too', async () => {
     await design('kcomp-v2', ['sg90-180']);
     const id = state.circuit!.parts[0].id;
-    state.circuit = insertLeadParts(state.circuit!, BOARDS['kcomp-v2'], id, ['switch'], 0, getSupplyLoads());
+    state.circuit = insertLeadParts(state.circuit!, BOARDS['kcomp-v2'], id, ['switch'], 0, derive().supplyLoads);
     const el = sheet();
     expect(rowsWith(el, '| 5V |').map((row) => row.split(' | ').at(-1))).toEqual([expect.stringMatching(/^SW1 \d \(4× AA\)$/)]);
     expect(rowsWith(el, '| + |')).toEqual([expect.stringMatching(/^BT1 \(4× AA\) \| \+ \| SW1 \d$/)]);

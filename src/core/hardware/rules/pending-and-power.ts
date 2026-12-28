@@ -5,17 +5,14 @@ import { t } from '../../../i18n/index';
 import type { ActiveComponentInstance, WarningItem, WarningQuickAction } from '../../../types';
 import { boardCurrentOf } from '../../power';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
-import { getPendingPins } from '../pin-allocator';
-import { computeUsbCurrent } from '../resources';
 import { ownSupplyAction } from '../supply-nets';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const pendingPinsRule: HardwareConstraintRule = {
   id: 'pending-unassigned-pins',
-  evaluate(): WarningItem[] {
+  evaluate({ pendingPins }: HardwareRuleContext): WarningItem[] {
     const warns: WarningItem[] = [];
-    const pending = getPendingPins();
-    for (const pp of pending) {
+    for (const pp of pendingPins) {
       const capStr = (pp.pinSpec.allowedTypes || ['IO']).join('/');
       const seenOb = new Set<string>();
       const quickBtns: WarningQuickAction[] = [];
@@ -49,14 +46,14 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
   id: 'usb-power-budget',
   evaluate(ctx: HardwareRuleContext): WarningItem[] {
     // A source at an input of the board replaces USB, and its own limits are checked by the supply rule.
-    if (ctx.supplies?.some((s) => s.report?.input)) return [];
-    const cur = computeUsbCurrent();
+    if (ctx.supplies.some((s) => s.report?.input)) return [];
+    const cur = ctx.usbCurrent;
     const maxMa = ctx.board.electrical.usbMaxMa;
     if (cur.total < Math.round(maxMa * 0.9)) return [];
 
     let topInst: ActiveComponentInstance | null = null;
     let topMa = -1;
-    for (const inst of ctx.active) {
+    for (const inst of ctx.design.active) {
       const def = getCompDef(inst.compId);
       const m = def ? boardCurrentOf(def, inst) : 0;
       if (m > topMa) {
@@ -67,7 +64,7 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
     return [{
       critical: true,
       text: t('warn.usbPower', { total: cur.total, max: maxMa }),
-      quickActions: ownSupplyAction(ctx.active),
+      quickActions: ownSupplyAction(ctx.design.active),
       target: topInst ? { instanceId: topInst.instanceId, panIfOffscreen: true } : null
     }];
   }

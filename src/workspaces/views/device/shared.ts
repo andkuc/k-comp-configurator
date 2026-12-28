@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types, host access contracts & pure helper utilities for Device Workspace submodules
 import { escapeHtml } from '../../../core/html';
-import type { BoardProfile, BoardResetStrategyId } from '../../../types';
+import type { BoardProfile, BoardResetStrategyId, DerivedWorkspace } from '../../../types';
 import { isWebHidAvailable, isWebSerialAvailable, type CompileDiagnostic } from '../../../services';
-import type { DerivedWorkspace } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 
 export type DeviceViewMode = 'monitor' | 'split' | 'plotter';

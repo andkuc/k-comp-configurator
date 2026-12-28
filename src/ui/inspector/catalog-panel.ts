@@ -8,17 +8,17 @@ import { $, bindHwHover } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
-import {
-  canAddComponent, computeDipStates, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign, getExternalPinClaims
-} from '../../core/hardware';
+import { canAddComponent, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign } from '../../core/hardware';
 import { boardSupportsExternalModules, getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
 import { CATALOG, getModuleGuide } from '../../catalog';
 import { getLocale, t, tComp, tCategory, tOnboard } from '../../i18n/index';
+import { projectStore } from '../../store';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
 import { settingsStore } from '../../store/settings';
 import { toggleOnboardComponent } from '../../store/project';
 import type { ComponentDef } from '../../types';
+import { onboardSwitchTitle } from '../onboard-text';
 
 const ONBOARD_CATEGORY = 'Onboard';
 const PREFERRED_TOPIC_ORDER = ['Environment', 'Medical & Bio', 'Light & Distance', 'Motion & Motors', 'Input & Display', 'Wireless & Comms'];
@@ -110,10 +110,7 @@ function renderOnboardCatalogItemsHtml(query: string): string {
   const obDefs = getActiveOnboardDefs();
   if (!obDefs.length) return '';
 
-  const dipStates = computeDipStates();
-  const dipById: Record<number, (typeof dipStates)[number]> = {};
-  dipStates.forEach((d) => { dipById[d.id] = d; });
-  const extClaims = getExternalPinClaims();
+  const { onboardStates } = projectStore.getDerived();
 
   interface ObCardEntry {
     id: string;
@@ -122,48 +119,35 @@ function renderOnboardCatalogItemsHtml(query: string): string {
     tag: string;
     accent: string;
     isOn: boolean;
-    extBlocked: boolean;
+    isBlocked: boolean;
     title: string;
     searchBlob: string;
   }
 
   const entries: ObCardEntry[] = obDefs.map((ob) => {
     const dipIds = getOnboardDipIds(ob);
-    const dips = dipIds.map((id) => dipById[id]).filter((d): d is (typeof dipStates)[number] => Boolean(d));
-    const claimedPin = Array.isArray(ob.pins) ? ob.pins.find((p) => Boolean(extClaims[p.pinId])) : null;
-    const extBlocked = Boolean(dips.some((d) => d.forcedOff) || (!dips.length && claimedPin));
-    const isOn = dips.length ? (!extBlocked && dips.some((d) => d.on)) : (!extBlocked && Boolean(state.onboard[ob.id]));
+    const obState = onboardStates[ob.id];
     const obName = tOnboard(ob, 'name');
     const obShort = tOnboard(ob, 'shortName') || obName;
     const tag = dipIds.length ? `S1-${dipIds.join(',')}` : (ob.pinInfo || '').split(' ')[0];
-    const blockReason = dips.find((d) => d.forcedOff)?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
-    const title = extBlocked
-      ? (ob.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: obName, reason: blockReason }))
-      : (ob.isWirelessSlot
-          ? t('onboard.wirelessTitle')
-          : t('onboard.toggleTitle', {
-              name: obName,
-              pinInfo: ob.pinInfo || '',
-              action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable')
-            }));
     return {
       id: ob.id,
       name: obName,
       pinInfo: ob.pinInfo || board.shortName,
-      tag: extBlocked ? 'EXT' : tag,
+      tag: obState.isBlocked ? 'EXT' : tag,
       accent: ob.accent || '#38bdf8',
-      isOn,
-      extBlocked,
-      title,
+      isOn: obState.isOn,
+      isBlocked: obState.isBlocked,
+      title: onboardSwitchTitle(ob, obState),
       searchBlob: `onboard ${ob.id} ${ob.name} ${obName} ${obShort} ${ob.pinInfo || ''} ${tag} ${ob.info?.summary || ''}`.toLowerCase()
     };
   });
 
   const filtered = query ? entries.filter((e) => e.searchBlob.includes(query)) : entries;
   return filtered.map((e) => {
-    const btnText = e.extBlocked ? '✕' : (e.isOn ? '✓' : '+');
+    const btnText = e.isBlocked ? '✕' : (e.isOn ? '✓' : '+');
     return `
-      <div class="cat-item cat-item-onboard ${e.isOn ? 'added' : ''} ${e.extBlocked ? 'maxed' : ''}"
+      <div class="cat-item cat-item-onboard ${e.isOn ? 'added' : ''} ${e.isBlocked ? 'maxed' : ''}"
            style="--ob-accent:${escapeHtml(e.accent)}"
            data-ob-card="${escapeHtml(e.id)}"
            title="${escapeHtml(e.title)}">
@@ -174,7 +158,7 @@ function renderOnboardCatalogItemsHtml(query: string): string {
           </div>
           <div class="cat-card-actions">
             <button class="cat-info-btn" type="button" data-info="${escapeHtml(e.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: e.name }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: e.name }))}">i</button>
-            <button class="cat-add-btn" type="button" ${e.extBlocked ? 'disabled' : ''} aria-label="${escapeHtml(e.title)}">${btnText}</button>
+            <button class="cat-add-btn" type="button" ${e.isBlocked ? 'disabled' : ''} aria-label="${escapeHtml(e.title)}">${btnText}</button>
           </div>
         </div>
         <div class="cat-ob-body">
@@ -201,7 +185,7 @@ export function renderCatalogList(): void {
     ? []
     : components.filter((c) => {
         // On boards that already integrate this peripheral onboard (e.g. K-Comp V2), hide external duplicates in Beginner mode
-        if (isBeginner && hasBoardOnboardEquivalent(c) && countActiveByCompId(c.id) === 0) return false;
+        if (isBeginner && hasBoardOnboardEquivalent(c) && countActiveByCompId(state, c.id) === 0) return false;
         if (category !== 'All' && c[field] !== category) return false;
         if (!q) return true;
         const guideSummary = getModuleGuide(c.id, getLocale())?.summary || '';
@@ -213,10 +197,10 @@ export function renderCatalogList(): void {
   const container = $('#catalogList') as HTMLElement | null;
   if (!container) return;
   const externalHtml = list.map((c) => {
-    const cnt = countActiveByCompId(c.id);
-    const eff = getEffectiveMaxPerDesign(c.id);
+    const cnt = countActiveByCompId(state, c.id);
+    const eff = getEffectiveMaxPerDesign(state, c.id);
     const max = eff.max;
-    const maxed = !canAddComponent(c.id);
+    const maxed = !canAddComponent(state, c.id);
     const btnText = maxed ? (max === 1 ? '✓' : `${cnt}/${max}`) : (cnt ? `${cnt}/${max}` : '+');
     const roleTitle = getDisplayLabel(c);
     const limitReason = eff.limitedByDriver && eff.packId && eff.driverMax !== null

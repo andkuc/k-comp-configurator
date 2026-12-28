@@ -6,13 +6,13 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { registerCapabilityProbe } from '../services';
-import { deriveWorkspace, settingsStore } from '../store';
+import { settingsStore } from '../store';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { createShield3DViewer, type Camera3DPreset, type Shield3DViewerHandle } from '../workspaces/views/shield/viewer3d/index';
 import { getFitDistance, getShown3D } from '../workspaces/views/shield/viewer3d/shown-boards';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 const gl = vi.hoisted(() => ({
   scene: null as unknown,
@@ -255,7 +255,7 @@ describe('#141 the switch in the workspace', () => {
     document.body.appendChild(host);
     mod = createShieldWorkspaceModule();
     mod.mount(host, {
-      getDerived: () => ({ ...deriveWorkspace(), board: getBoardById(KCOMP)! }), getActiveNodeId: () => 'main', switchWorkspace: async (id) => id,
+      getDerived: () => ({ ...derive(), board: getBoardById(KCOMP)! }), getActiveNodeId: () => 'main', switchWorkspace: async (id) => id,
       openHardwareCodeTab: () => {}, setSection: () => {}, t: (key) => key
     });
     mod.onViewportChange!({ size: width < 600 ? 'compact' : width < 1024 ? 'medium' : 'expanded' });
@@ -324,7 +324,7 @@ describe('#141 the switch in the workspace', () => {
     click('[data-view-mode="2d"]');
     await show3d();
     expect([pressed()[1], boardIsDrawn()]).toEqual(['shield:true', false]);
-    mod.onProjectChange!({ ...deriveWorkspace(), board: getBoardById(KCOMP)! });
+    mod.onProjectChange!({ ...derive(), board: getBoardById(KCOMP)! });
     expect(boardIsDrawn()).toBe(false);
     const viewers = gl.created;
     gl.scene = null;

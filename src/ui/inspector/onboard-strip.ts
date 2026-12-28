@@ -4,13 +4,13 @@
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import { $, bindHwHover } from '../dom-utils';
-import { getExternalPinClaims } from '../../core/hardware';
 import { t, tOnboard } from '../../i18n/index';
 import { getActiveOnboardDefs, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
-import type { DipSwitchState } from '../../types';
+import type { DipSwitchState, OnboardState } from '../../types';
+import { onboardSwitchTitle } from '../onboard-text';
 
 let onboardResizeObserver: ResizeObserver | null = null;
 let onboardWrapRaf = 0;
@@ -97,20 +97,13 @@ function renderOnboardToggle(on: number, total: number): void {
   applyOnboardFold();
 }
 
-export function renderOnboardBar(dipStates: DipSwitchState[]): void {
+export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardState>>): void {
   const strip = $('#onboardStrip') as HTMLElement | null;
   if (!strip) return;
-  const dipById: Record<number, DipSwitchState> = {};
-  dipStates.forEach((d) => { dipById[d.id] = d; });
-
-  const extClaims = getExternalPinClaims();
-  const obDefs = getActiveOnboardDefs();
-  const chips = obDefs.map((ob) => {
+  const chips = getActiveOnboardDefs().map((ob) => {
     const dipIds = getOnboardDipIds(ob);
-    const dips = dipIds.map((id) => dipById[id]).filter((d): d is DipSwitchState => Boolean(d));
-    const claimedPin = Array.isArray(ob.pins) ? ob.pins.find((p) => Boolean(extClaims[p.pinId])) : null;
-    const extBlocked = Boolean(dips.some((d) => d.forcedOff) || (!dips.length && claimedPin));
-    const isOn = dips.length ? (!extBlocked && dips.some((d) => d.on)) : (!extBlocked && Boolean(state.onboard[ob.id]));
+    const obState = onboardStates[ob.id];
+    const { isOn, isBlocked } = obState;
     const obName = tOnboard(ob, 'name');
     const obShort = tOnboard(ob, 'shortName') || obName;
     const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
@@ -119,21 +112,15 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
       : (activeVariant
           ? (activeVariant.shortLabelKey ? t(activeVariant.shortLabelKey) : activeVariant.shortLabel)
           : (ob.pinInfo || '').split(' ')[0]);
-    const blockReason = dips.find((d) => d.forcedOff)?.reason || (claimedPin ? extClaims[claimedPin.pinId].compName : '');
-    const title = extBlocked
-      ? (ob.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: obName, reason: blockReason }))
-      : (ob.isWirelessSlot
-          ? t('onboard.wirelessTitle')
-          : t('onboard.toggleTitle', { name: obName, pinInfo: ob.pinInfo || '', action: isOn ? t('onboard.actionDisable') : t('onboard.actionEnable') }));
 
     return `
-      <div class="ob-pill ${isOn ? 'active' : ''} ${extBlocked ? 'ext-blocked' : ''}"
+      <div class="ob-pill ${isOn ? 'active' : ''} ${isBlocked ? 'ext-blocked' : ''}"
            style="--ob-accent:${ob.accent || '#38bdf8'}"
            data-ob-pill="${ob.id}">
-        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${escapeHtml(title)}">
+        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${escapeHtml(onboardSwitchTitle(ob, obState))}">
           <span class="ob-dot"></span>
           <span>${escapeHtml(obShort)}</span>
-          <span class="ob-dip-tag">${extBlocked ? 'EXT' : escapeHtml(tag)}</span>
+          <span class="ob-dip-tag">${isBlocked ? 'EXT' : escapeHtml(tag)}</span>
         </button>
         <button class="ob-pill-info" type="button" data-ob-info="${ob.id}" title="${escapeHtml(t('catalog.infoTitle', { role: obName }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: obName }))}">i</button>
       </div>`;
@@ -163,7 +150,7 @@ export function renderOnboardBar(dipStates: DipSwitchState[]): void {
   syncOnboardWrapLayout(true);
 }
 
-export function renderDipStrip(dipStates: DipSwitchState[]): void {
+export function renderDipStrip(dipStates: ReadonlyArray<DipSwitchState>): void {
   const strip = $('#dipStrip') as HTMLElement | null;
   if (!strip) return;
   strip.innerHTML = dipStates.map((d) =>

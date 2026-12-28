@@ -94,7 +94,7 @@ describe('#92 foldable onboard strip', () => {
   it('starts folded, counts what is on, unfolds on tap and stays that way over a re-render', () => {
     const bar = document.querySelector<HTMLElement>('.onboard-bar')!;
     const toggle = byId('btnOnboardToggle');
-    const render = (): void => renderOnboardBar(projectStore.getDerived().dipStates);
+    const render = (): void => renderOnboardBar(projectStore.getDerived().onboardStates);
     render();
     const total = bar.querySelectorAll('.ob-pill').length;
     expect(byId('onboardCount').textContent).toBe(`${bar.querySelectorAll('.ob-pill.active').length}/${total}`);

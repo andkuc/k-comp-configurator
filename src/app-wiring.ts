@@ -5,7 +5,8 @@
 import { showToast, setMobileView, syncProjectNameUI, updateMobileNavIndicators } from './ui/dom-utils';
 import { applyUiScaleToDom } from './ui/chrome-prefs';
 import { bindMobileViewPolicy } from './ui/layout/mobile-view';
-import { appBus, projectStore, settingsStore, type DerivedWorkspace } from './store';
+import { appBus, projectStore, settingsStore } from './store';
+import type { DerivedWorkspace } from './types';
 import {
   syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard, updateResetPositionsVisibility, updateBoardSvgState,
   renderDockedComponentsAndWires, setHoveredNet, setHwHover, flashTarget, panToComponent
@@ -15,6 +16,7 @@ import {
   showCustomTooltip, pinTooltip, moveTooltip, hideTooltip
 } from './ui/inspector';
 import { buildSketchString } from './core/codegen';
+import { state } from './core/state';
 import { renderSketchCode } from './ui/code-preview';
 import { renderCodeBlocksUI, setSpotlightBlock } from './ui/code-blocks-panel';
 import { renderApiBrowserUI } from './ui/api-browser';
@@ -36,33 +38,31 @@ export function recomputeAndRender(): void {
 }
 
 function renderWorkspaceViews(derived: DerivedWorkspace): void {
-  const { dipStates, warnings, sram, usbCurrent, supplies } = derived;
-
   syncCarrierVisuals();
   syncCarrierToggleUI();
   syncCodeProfileUI();
-  updateBoardSvgState(dipStates);
+  updateBoardSvgState(derived);
   renderDockedComponentsAndWires();
-  renderOnboardBar(dipStates);
-  renderDipStrip(dipStates);
+  renderOnboardBar(derived.onboardStates);
+  renderDipStrip(derived.dipStates);
   renderCatalogList();
-  renderSram(sram);
-  renderCurrent(usbCurrent, supplies);
-  renderWarnings(warnings);
-  renderActiveComponentsInspector(dipStates, supplies);
+  renderSram(derived.sram);
+  renderCurrent(derived);
+  renderWarnings(derived.warnings);
+  renderActiveComponentsInspector(derived);
   syncHardwareCircuitUi(derived);
   renderCodeBlocksUI();
   renderApiBrowserUI();
-  renderSketchCode(dipStates);
+  renderSketchCode(derived);
   updateResetPositionsVisibility();
-  updateMobileNavIndicators(warnings);
+  updateMobileNavIndicators(derived.warnings);
   renderActiveWorkspaceStage(derived);
 }
 
 /** Name and charter are not on the canvas: a new name goes into the topbar and the head of the sketch. */
 function showTexts(): void {
   syncProjectNameUI();
-  renderSketchCode(projectStore.getDerived().dipStates);
+  renderSketchCode(projectStore.getDerived());
 }
 
 /**
@@ -114,5 +114,5 @@ export function wireApp(): void {
   appBus.on('viewport:panToComponent', ({ instanceId }) => panToComponent(instanceId));
   appBus.on('target:flash', (opts) => flashTarget(opts));
   appBus.on('preset:load', ({ presetId }) => { void loadPreset(presetId); });
-  appBus.handle('codegen:getSketch', () => buildSketchString(projectStore.getDerived().dipStates));
+  appBus.handle('codegen:getSketch', () => buildSketchString(state, projectStore.getDerived()));
 }

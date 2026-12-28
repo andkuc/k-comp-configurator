@@ -14,11 +14,11 @@ import {
 import type { Point2D } from '../../core/routing';
 import { state } from '../../core/state';
 import { t } from '../../i18n/index';
-import { appBus, type DerivedWorkspace } from '../../store/bus';
+import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
 import { setCircuit } from '../../store/project';
 import { isLightTheme } from '../../store/ui-session';
-import type { BoardProfile, CircuitDocument, CircuitWireRef, DiscretePartCategory } from '../../types';
+import type { BoardProfile, CircuitDocument, CircuitWireRef, DerivedWorkspace, DiscretePartCategory } from '../../types';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from '../circuit-slots';
 import { $ } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
@@ -286,10 +286,11 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     }
   }
 
-  function renderInspector({ board, supplies, usbCurrent }: DerivedWorkspace, doc: CircuitDocument | null): void {
+  function renderInspector(derived: DerivedWorkspace): void {
+    const { board, supplies } = derived;
     const slot = $('#circuitInspectorSlot') as HTMLElement | null;
     if (!slot) return;
-    const html = renderCircuitInspectorHtml(board, doc, shownPartId, canvasCallbacks.getPendingPinKey(), supplies, state.codeBlocks);
+    const html = renderCircuitInspectorHtml(state, supplies, shownPartId, canvasCallbacks.getPendingPinKey());
     slot.classList.toggle('hidden', !html);
     slot.innerHTML = html;
     if (!html) return;
@@ -302,7 +303,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
         appBus.emit('ui:showBoard'); // the second pin is on the canvas; phones show one panel at a time
       },
       onRemovePart: removePart,
-      ...createSupplyActions(doc, board, usbCurrent.total, commit),
+      ...createSupplyActions(state, derived, commit),
       onOpenHolderCard: measureHolder,
       onOpenShield: () => appBus.emit('workspace:open', { workspaceId: 'shield' })
     });
@@ -318,7 +319,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     renderStage(derived.board, doc);
     drawCanvas();
     syncPendingWire();
-    renderInspector(derived, doc);
+    renderInspector(derived);
   }
 
   bindPage();

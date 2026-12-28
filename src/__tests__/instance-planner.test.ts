@@ -2,22 +2,21 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #69 Click-to-Place step 1: planComponentInstance() is pure, addComponent() = plan + commit with unchanged results.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs } from '../boards';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
 import { initI18n } from '../i18n';
 import { planComponentInstance, type ComponentInstancePlan, type PlannedComponentInstance } from '../core/hardware';
 import { addComponent, getHistoryDepth, placePlannedComponent, setPowerRailMode } from '../store/project';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 
 function resetWorkbench(boardId: string): void {
   initI18n();
-  setActiveBoard(boardId);
-  state.boardId = boardId;
+  useBoard(boardId);
   state.codeProfile = 'board-driver-cpp';
   state.active = [];
   resetCanvasDrawing();
@@ -170,7 +169,8 @@ describe('#69 planComponentInstance() — pure planning', () => {
       const second = await planThenAdd('bmp280');
       expect(second.draft.i2cHeader).toBe('I2C0');
       expect(second.draft.i2cAddrOverride).toBe('0x77');
-      expect(second.draft.pinMap).toEqual({ VCC: '3V3_L2', GND: 'GND_R1', SCL: 'GPIO9', SDA: 'GPIO8', SDO: '3V3_L2' });
+      // Both 3V3 pins have a wire, one of them that of this module: the address pin goes to the preferred one
+      expect(second.draft.pinMap).toEqual({ VCC: '3V3_L2', GND: 'GND_R1', SCL: 'GPIO9', SDA: 'GPIO8', SDO: '3V3_L1' });
     });
   });
 });

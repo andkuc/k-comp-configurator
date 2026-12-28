@@ -28,7 +28,7 @@ export function syncProjectNameUI(): void {
   if (inp && inp.value !== state.projectName) {
     inp.value = state.projectName || '';
   }
-  const clean = getCleanProjectName();
+  const clean = getCleanProjectName(state);
   document.title = clean ? t('app.titleProject', { name: clean }) : t('app.title');
 }
 
@@ -91,7 +91,7 @@ export function setMobileView(view: string): void {
 let navHasWarnings = false;
 
 /** Module count and warning dot of the bottom nav. Without an argument (nav rebuilt) the last warnings still count. */
-export function updateMobileNavIndicators(warnings?: WarningItem[] | null): void {
+export function updateMobileNavIndicators(warnings?: ReadonlyArray<WarningItem> | null): void {
   if (warnings !== undefined) navHasWarnings = Boolean(warnings?.length);
   const badge = $('#mnavCountBadge') as HTMLElement | null;
   if (badge) {

@@ -3,11 +3,11 @@
 // #163 the Linked Section View in the Shield Workspace: Both Grips by Mouse, Finger & Keys, Jumps From the List, a Grey Part & a
 // Finding, Skill Levels, Three Languages, and That Nothing of It Is Saved. Without matchMedia the lines jump instead of gliding.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActiveBoard } from '../boards';
 import { computeShieldCopperPours, createDefaultGndZone, createShieldFromBoard, gapAtCellUm, resolveAllPads } from '../core/shield';
 import { loadLocale, setLocale, t } from '../i18n';
-import { deriveWorkspace, settingsStore } from '../store';
-import { appBus, type DerivedWorkspace } from '../store/bus';
+import { settingsStore } from '../store';
+import { appBus } from '../store/bus';
+import type { DerivedWorkspace } from '../types';
 import { serializeProjectDocument } from '../store/project';
 import { buildShareLink } from '../ui/share-link';
 import type { WorkspaceContext, WorkspaceModule } from '../workspaces/types';
@@ -20,7 +20,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { C11, ESP32, KCOMP, padOf, stackOf, withPart } from './helpers/section-scenes';
 import { pointer } from './helpers/shield-touch-env';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 type Level = 'beginner' | 'intermediate' | 'professional';
 
@@ -48,7 +48,7 @@ let mod: WorkspaceModule | null = null;
 /** The session of the open workspace. */
 let store: ShieldSessionStore;
 let board = KCOMP;
-const project = (): DerivedWorkspace => ({ ...deriveWorkspace(), board });
+const project = (): DerivedWorkspace => ({ ...derive(), board });
 
 const originalWidth = window.innerWidth;
 /** Sections of the bottom nav the workspace has asked for. */
@@ -104,7 +104,7 @@ beforeEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
   board = KCOMP;
-  setActiveBoard('kcomp-v2');
+  useBoard('kcomp-v2');
   asked.length = 0;
   Object.assign(state, { boardId: 'kcomp-v2', active: [], circuit: null, shield: shieldWithR1() });
   setLocale('en', false);
@@ -348,7 +348,7 @@ describe('#163 jumps to a place', () => {
 
   it.each(['wing-carrier-70x76', 'compact-carrier-35x72'])('%s: a relay below the DevKit is shown there with the height the coach names (#159)', async (preset) => {
     board = ESP32;
-    setActiveBoard(ESP32.id);
+    useBoard(ESP32.id);
     const doc = withPart(createShieldFromBoard(ESP32, preset), 'Relay_SPDT_SRD05V', { xUm: 12_700, yUm: 34_500 }, { id: 'k1', refDes: 'K1' });
     Object.assign(state, { boardId: ESP32.id, shield: doc });
     open();

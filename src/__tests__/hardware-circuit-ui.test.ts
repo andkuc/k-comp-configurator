@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Integration Tests for Paket 2: Opt-In Hardware Discrete Circuit UI, Live Resistor Color Bands, Pin-to-Pin Wiring & Schematic+Multimeter
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { setActiveBoard } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
 import { boardToMaster } from '../core/routing';
-import { deriveWorkspace, settingsStore, uiSessionStore } from '../store';
+import { settingsStore, uiSessionStore } from '../store';
 import { appBus } from '../store/bus';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { closeDialog, keepFocus, openDialog } from '../ui/layout/dialog';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { canvasSelection } from '../store/canvas-selection';
 
 function mountMinimalHardwareDom(): void {
@@ -49,8 +48,8 @@ beforeAll(() => bindGlobalShortcuts({ closeInfoModal: () => {}, closeSettingsMod
 
 let unsubscribe = (): void => {};
 beforeEach(() => {
-  unsubscribe = appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(deriveWorkspace()); });
-  setActiveBoard('kcomp-v2');
+  unsubscribe = appBus.on('workspace:recompute', () => { void syncHardwareCircuitUi(derive()); });
+  useBoard('kcomp-v2');
   state.active = [];
   state.circuit = null;
   state.shield = null;
@@ -69,7 +68,7 @@ afterEach(() => {
 describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', () => {
   it('stays completely hidden in Beginner mode (0 UI clutter)', () => {
     settingsStore.applyPreset('beginner');
-    syncHardwareCircuitUi(deriveWorkspace());
+    syncHardwareCircuitUi(derive());
 
     expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(true);
     expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(true);
@@ -79,7 +78,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
 
   it('lazy-loads Discrete Circuit UI in Professional mode, renders live 4-band resistor SVG, wires pin-to-pin & opens Auto-Schematic', async () => {
     settingsStore.applyPreset('professional');
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
 
     expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(false);
     expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(false);
@@ -98,9 +97,9 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     const unbindPlacement = bindPlacementSession();
     const quickClick = (sel: string) => pal.querySelector<HTMLElement>(sel)?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
     quickClick('[data-hw-add-part="resistor"]');
-    syncHardwareCircuitUi(deriveWorkspace());
+    syncHardwareCircuitUi(derive());
     quickClick('[data-hw-add-part="led"]');
-    syncHardwareCircuitUi(deriveWorkspace());
+    syncHardwareCircuitUi(derive());
     unbindPlacement();
 
     expect(state.circuit?.parts.length).toBe(2);
@@ -114,7 +113,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     const ohmInput = document.querySelector<HTMLInputElement>(`[data-part-ohm="${r1.id}"]`)!;
     ohmInput.value = '4k7';
     ohmInput.dispatchEvent(new Event('change'));
-    syncHardwareCircuitUi(deriveWorkspace());
+    syncHardwareCircuitUi(derive());
 
     expect(state.circuit!.parts.find((p) => p.id === r1.id)?.valueLabel).toBe('4.7 kΩ 1%');
     expect(circuitLayer.innerHTML).toContain('#eab308');
@@ -127,7 +126,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     document.getElementById('masterSvg')?.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 200, clientY: 200 }));
     expect(document.getElementById('dragOverlayLayer')?.querySelectorAll('.pin-drop-target, .pin-drop-snap').length).toBeGreaterThan(5);
     circuitLayer.querySelector(`[data-circuit-pin="${d1.id}"][data-pin-id="A"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    syncHardwareCircuitUi(deriveWorkspace());
+    syncHardwareCircuitUi(derive());
 
     expect(state.circuit!.nets.some((n) => n.id === 'NET_K1')).toBe(true);
     expect(document.getElementById('circuitWiresLayer')?.innerHTML).toContain('K1');
@@ -146,7 +145,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     const r1Card = circuitLayer.querySelector(`[data-circuit-card="${r1.id}"]`)!;
     const r1Before = state.circuit!.parts.find((p) => p.id === r1.id)?.rotation || 0;
     r1Card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
     expect(state.circuit!.parts.find((p) => p.id === r1.id)?.rotation || 0).toBe((r1Before + 90) % 360);
 
     // Click Manhattan wire to select it -> shows inline delete button -> click deletes NET_K1 cleanly
@@ -155,7 +154,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     const delBtn = wireLayer.querySelector('[data-del-circuit-wire]');
     expect(delBtn).not.toBeNull();
     delBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
     expect(state.circuit!.nets.some((n) => n.id === 'NET_K1')).toBe(false);
 
     // Switch stage to Schematic & Virtual DC Multimeter overlay
@@ -169,7 +168,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
   /** R1 and D1 with one wire between them. */
   async function mountWiredPair(): Promise<void> {
     settingsStore.applyPreset('beginner'); // the controller outlives a test: back to the workbench view
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
     settingsStore.applyPreset('professional');
     canvasSelection.set(null);
     const part = (id: string, partDefId: string, x: number, pinNets: Record<string, string>) => ({
@@ -180,7 +179,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       parts: [part('r1', 'resistor', 1000, { '2': 'NET_K1' }), part('d1', 'led', 1100, { A: 'NET_K1' })],
       nets: [{ id: 'NET_K1', label: 'K1', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] }]
     } as unknown as NonNullable<typeof state.circuit>;
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
   }
   const press = (key: string): void => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); };
   const rotation = (): number => state.circuit!.parts.find((p) => p.id === 'r1')!.rotation || 0;
@@ -201,7 +200,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       press('r');
       expect(rotation()).toBe(90);
 
-      await syncHardwareCircuitUi(deriveWorkspace());
+      await syncHardwareCircuitUi(derive());
       selectWire();
       uiSessionStore.patch({ activeWorkspace: 'shield' });
       press('Delete');
@@ -222,7 +221,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     old.focus();
     old.value = '4k7';
     // jsdom sends no `change` on blur, and no recompute is bound here
-    old.addEventListener('blur', () => { old.dispatchEvent(new Event('change', { bubbles: true })); void syncHardwareCircuitUi(deriveWorkspace()); }, { once: true });
+    old.addEventListener('blur', () => { old.dispatchEvent(new Event('change', { bubbles: true })); void syncHardwareCircuitUi(derive()); }, { once: true });
     keepFocus(() => old.blur());
     expect(state.circuit!.parts.find((p) => p.id === 'r1')!.params.resistanceOhm).toBe(4700);
     const now = document.querySelector<HTMLInputElement>(OHM)!;
@@ -244,7 +243,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     press('r');
     expect(rotation()).toBe(90);
 
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
     selectWire();
     openDialog(dialog);
     for (const key of ['Delete', 'Backspace']) press(key);
@@ -259,7 +258,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
   });
 
   it('draws the wires of a part at the DC jack to the jack, and the GND wire of another part to the header', async () => {
-    const board = setActiveBoard('kcomp-v2');
+    const board = useBoard('kcomp-v2');
     settingsStore.applyPreset('professional');
     const ids: string[] = [];
     let doc = createEmptyCircuit(board.id);
@@ -272,7 +271,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       });
     }
     state.circuit = doc;
-    await syncHardwareCircuitUi(deriveWorkspace());
+    await syncHardwareCircuitUi(derive());
 
     const endOf = (partId: string, pin: string): string | null | undefined => {
       const dot = document.querySelector(`[data-circuit-wire="bwire::${partId}::${pin}"] .drag-dot`);

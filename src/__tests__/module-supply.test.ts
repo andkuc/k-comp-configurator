@@ -11,15 +11,12 @@ import {
 } from '../core/circuit';
 import { getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
-import {
-  computeCurrentBudget, computeDipStates, computeSupplies, computeUsbCurrent, connectModuleToSource, disconnectModuleFromSource,
-  getBatteryMonitor, getPendingPins, getSupplyLoads, getWouldBeLoad, supplyFindingText, syncModulesWithCircuit
-} from '../core/hardware';
+import { connectModuleToSource, disconnectModuleFromSource, getWouldBeLoad, supplyFindingText, syncModulesWithCircuit } from '../core/hardware';
 import { computeSupplyStatuses, findSourceConnector, listModuleLoads, pickOwnSupply, type ModuleInstance } from '../core/power';
 import { addComponent, openProject, reassignComponentPin, serializeProjectDocument, setPowerRailMode } from '../store/project';
 import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyFinding, SupplyLoad, SupplyStatus } from '../types';
 import { resetArchEnv } from './helpers/test-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -200,52 +197,52 @@ describe('the board and its own supply are left alone', () => {
 
   it.each(['kcomp-v2', 'esp32-s3-devkit'])('the servo leaves the current of the board (%s)', async (boardId) => {
     await design(boardId, []);
-    expect(computeUsbCurrent().total).toBe(BASE_MA[boardId] + 180);
+    expect(derive().usbCurrent.total).toBe(BASE_MA[boardId] + 180);
     await design(boardId, ['motor']);
-    expect(computeUsbCurrent().total).toBe(BASE_MA[boardId]);
+    expect(derive().usbCurrent.total).toBe(BASE_MA[boardId]);
     // No source feeds the board, so its limit is that of USB.
-    expect(computeCurrentBudget()).toEqual({ total: BASE_MA[boardId], max: BOARDS[boardId].electrical.usbMaxMa });
-    expect(getPendingPins()).toEqual([]);
+    expect(derive().currentBudget).toEqual({ total: BASE_MA[boardId], max: BOARDS[boardId].electrical.usbMaxMa });
+    expect(derive().pendingPins).toEqual([]);
   });
 
   it.each([
     ['kcomp-v2', ['board', 'motor']], ['kcomp-v2', ['motor', 'board']], ['esp32-s3-devkit', ['board', 'motor']], ['esp32-s3-devkit', ['motor', 'board']]
   ] as const)('two sources on %s, added as %j: each keeps to its own', async (boardId, order) => {
     await design(boardId, order);
-    const supplies = computeSupplies();
+    const supplies = derive().supplies;
     const own = supplies.find((s) => s.report && !s.report.input)!;
     const main = supplies.find((s) => s.report?.input)!;
     expect(supplies.map((s) => s.refDes)).toEqual(['BT1', 'BT2']);
     expect([own.report!.loadMa, own.report!.consumers.length, main.report!.consumers.length]).toEqual([180, 1, 0]);
-    expect(computeCurrentBudget().ref).toBe(main.refDes);
-    expect(computeCurrentBudget().total).toBe(Math.round(main.report!.loadMa));
+    expect(derive().currentBudget.ref).toBe(main.refDes);
+    expect(derive().currentBudget.total).toBe(Math.round(main.report!.loadMa));
     expect(main.report!.loadMa).toBe(BASE_MA[boardId] + main.report!.ownMa);
     // The second battery has no way to an input, so nothing measures it.
-    expect([own.monitor, getBatteryMonitor()]).toEqual([undefined, null]);
+    expect([own.monitor, derive().batteryMonitor]).toEqual([undefined, null]);
   });
 
   it('one source for both: the load is the sum, the board still counts as fed by it', async () => {
     await design('esp32-s3-devkit', ['board']);
     const net = state.circuit!.parts.find((p) => p.partDefId === 'battery')!.pinNets['+'];
     connectModuleToSource(state.active[0], { plusNet: net, minusNet: 'NET_GND' });
-    const [status] = computeSupplies();
+    const [status] = derive().supplies;
     expect([status.report!.input!.feeds.length > 0, status.report!.loadMa]).toEqual([true, BASE_MA['esp32-s3-devkit'] + 180 + status.report!.ownMa]);
-    expect(computeCurrentBudget().ref).toBe('BT1');
+    expect(derive().currentBudget.ref).toBe('BT1');
   });
 
   it('only the servo of the radar moves over, the distance sensor stays on the board', async () => {
     await design('kcomp-v2', ['motor'], ['hcsr04-sg90']);
     expect(state.active[0].supplyNets).toEqual({ SERVO_5V: 'NET_K1' });
     expect([state.active[0].pinMap.VCC, state.active[0].pinMap.SERVO_GND].every(Boolean)).toBe(true);
-    expect(computeUsbCurrent().total).toBe(KCOMP.electrical.baseCurrentMa + 15);
+    expect(derive().usbCurrent.total).toBe(KCOMP.electrical.baseCurrentMa + 15);
   });
 
   it('a driver gets both motor wires; without them nothing is reported', async () => {
     await design('kcomp-v2', [], ['tb6612fng']);
-    expect([getPendingPins(), state.active[0].supplyNets]).toEqual([[], undefined]);
+    expect([derive().pendingPins, state.active[0].supplyNets]).toEqual([[], undefined]);
     await design('kcomp-v2', ['motor'], ['tb6612fng']);
     expect(state.active[0].supplyNets).toEqual({ M_VM: 'NET_K1', M_GND: 'NET_GND' });
-    expect(computeUsbCurrent().total).toBe(KCOMP.electrical.baseCurrentMa + 10);
+    expect(derive().usbCurrent.total).toBe(KCOMP.electrical.baseCurrentMa + 10);
   });
 
   it('nothing wires the servo back to 5 V by itself, a board pin of the user does', async () => {
@@ -270,11 +267,11 @@ describe('the board and its own supply are left alone', () => {
     const saved = JSON.parse(JSON.stringify(serializeProjectDocument()));
     expect(saved.nodes[0].modules[0].supplyNets).toEqual({ '5V': 'NET_K1' });
     await openProject(saved);
-    expect([state.active[0].supplyNets, computeSupplies()[0].report!.consumers[0].instanceId]).toEqual([{ '5V': 'NET_K1' }, state.active[0].instanceId]);
+    expect([state.active[0].supplyNets, derive().supplies[0].report!.consumers[0].instanceId]).toEqual([{ '5V': 'NET_K1' }, state.active[0].instanceId]);
     delete saved.nodes[0].circuit;
     await openProject(saved);
     expect(state.active[0].supplyNets).toBeUndefined();
-    expect(getPendingPins().map((p) => p.pinSpec.id)).toEqual(['5V']);
+    expect(derive().pendingPins.map((p) => p.pinSpec.id)).toEqual(['5V']);
     await design('kcomp-v2', []);
     expect(JSON.stringify(serializeProjectDocument())).not.toContain('supplyNets');
   });
@@ -288,8 +285,8 @@ describe('the board and its own supply are left alone', () => {
       return lost;
     };
     const bt = state.circuit!.parts[0].id;
-    expect(change(insertLeadParts(state.circuit!, KCOMP, bt, ['switch'], 0, getSupplyLoads()))).toEqual([]);
-    expect([inst.supplyNets, computeSupplies()[0].leadRefs]).toEqual([{ '5V': 'NET_K1' }, ['SW1']]);
+    expect(change(insertLeadParts(state.circuit!, KCOMP, bt, ['switch'], 0, derive().supplyLoads))).toEqual([]);
+    expect([inst.supplyNets, derive().supplies[0].leadRefs]).toEqual([{ '5V': 'NET_K1' }, ['SW1']]);
 
     // Joined with a net of the board, the internal name disappears.
     const cap = addDiscretePart(state.circuit!, 'capacitor-elec', {});
@@ -306,7 +303,7 @@ describe('the board and its own supply are left alone', () => {
     const modules = ['sg90-180', 'hcsr04-sg90', 'tb6612fng', 'dc-motor'];
     const sketches = (): string[] => getSupportedProfiles(BOARDS[boardId]).map(({ id }) => {
       state.codeProfile = id;
-      return buildSketchString(computeDipStates());
+      return buildSketchString(state, derive());
     });
     await design(boardId, [], modules);
     const onBoard = sketches();
@@ -319,12 +316,12 @@ describe('the board and its own supply are left alone', () => {
     await design('kcomp-v2', ['motor']);
     await addComponent('sg90-180');
     const load = getWouldBeLoad(state.active, state.active[1])!;
-    expect(pickOwnSupply(state.circuit, computeSupplies(), load)?.refDes).toBe('BT1');
+    expect(pickOwnSupply(state.circuit, derive().supplies, load)?.refDes).toBe('BT1');
     const tooStrong = { ...state.circuit!, parts: state.circuit!.parts.map((p) => ({ ...p, params: { ...p.params, cells: 6 } })) };
-    expect(pickOwnSupply(tooStrong, computeSupplyStatuses(KCOMP, tooStrong, 45, [], getSupplyLoads()), load)).toBeNull();
+    expect(pickOwnSupply(tooStrong, computeSupplyStatuses(KCOMP, tooStrong, 45, [], derive().supplyLoads), load)).toBeNull();
     // The battery of the board is none for a servo, even with a voltage that would fit.
     await design('esp32-s3-devkit', ['board']);
-    expect(pickOwnSupply(state.circuit, computeSupplies(), getWouldBeLoad(state.active, state.active[0])!)).toBeNull();
+    expect(pickOwnSupply(state.circuit, derive().supplies, getWouldBeLoad(state.active, state.active[0])!)).toBeNull();
   });
 
   it('every finding has a sentence without a gap', async () => {

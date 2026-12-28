@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // MicroPython (ESP32-S3) CodeEmitter, Syntax Highlighter, UI Sync & Persistence Regression Suite
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
 import { initI18n } from '../i18n';
 import {
   getCodeProfileMeta,
@@ -11,7 +11,6 @@ import {
   isCompiledCodeProfile,
   normalizeCodeProfile
 } from '../core/code-profiles';
-import { computeDipStates } from '../core/hardware';
 import {
   buildSketchModel,
   getCodeEmitter,
@@ -20,16 +19,14 @@ import {
 import { renderSketchCode } from '../ui/code-preview';
 import { projectStore } from '../store';
 import { addComponent, openProject, serializeProjectDocument } from '../store/project';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 function resetMicroPythonTestEnv(boardId = 'esp32-s3-devkit') {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = boardId === 'esp32-s3-devkit' ? 'micropython-esp32' : board.defaultCodeProfile;
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.projectName = '';
   state.active = [];
   state.codeBlocks = [];
@@ -91,7 +88,7 @@ describe('MicroPython (ESP32-S3) Hardware & Structure Block Code Generation', ()
     expect(bmp).toBeDefined();
     expect(state.active).toHaveLength(4);
 
-    const model = buildSketchModel(computeDipStates());
+    const model = buildSketchModel(state, derive());
     const code = model.plainText;
 
     // Imports & header
@@ -147,7 +144,7 @@ describe('MicroPython (ESP32-S3) Hardware & Structure Block Code Generation', ()
       { blockId: 'blk_tel', type: 'telemetry', config: { intervalMs: 1000, format: 'log' } }
     ];
 
-    const model = buildSketchModel(computeDipStates());
+    const model = buildSketchModel(state, derive());
     const code = model.plainText;
 
     expect(code).toContain('STATE_IDLE = 0');
@@ -194,7 +191,7 @@ describe('Python Syntax Highlighter, DOM Sync & Project Persistence', () => {
       </div>
       <pre id="codeOutput"><code></code></pre>`;
 
-    renderSketchCode(computeDipStates());
+    renderSketchCode(derive());
 
     expect(document.querySelector('[data-tab="tabCode"] span')!.textContent).toBe('Code (.py)');
     expect(document.getElementById('btnDownloadIno')!.textContent).toBe('Download .py');

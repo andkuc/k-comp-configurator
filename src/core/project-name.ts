@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The name of the project: as the user wrote it, and as part of a file name
-import { getActiveBoard } from '../boards';
-import { state } from './state';
+// The name of a project: as the user wrote it, and as part of a file name
+import type { ProjectView } from '../types';
 
-export function getCleanProjectName(): string {
-  return (state.projectName || '').trim();
+type NamedProject = Pick<ProjectView, 'projectName'>;
+
+export function getCleanProjectName({ projectName }: NamedProject): string {
+  return (projectName || '').trim();
 }
 
-export function getProjectSlug(fallback: string = getActiveBoard().id): string {
-  const clean = getCleanProjectName()
+/** `fallback`: the file name of a project without a name. */
+export function getProjectSlug(project: NamedProject, fallback: string): string {
+  const clean = getCleanProjectName(project)
     .toLowerCase()
     .replace(/[ä]/g, 'ae').replace(/[ö]/g, 'oe').replace(/[ü]/g, 'ue').replace(/[ß]/g, 'ss')
     .replace(/[^a-z0-9]+/g, '-')

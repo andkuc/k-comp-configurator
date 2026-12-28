@@ -3,7 +3,7 @@
 // Program Workspace View Module (Preview Shell for Blockly + CodeMirror 6 over ProgramIR)
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
-import type { DerivedWorkspace } from '../../store/bus';
+import type { DerivedWorkspace } from '../../types';
 import type { WorkspaceContext, WorkspaceModule } from '../types';
 
 export function createProgramWorkspaceModule(): WorkspaceModule {

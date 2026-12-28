@@ -12,7 +12,7 @@ import {
   type LineEndingMode,
   type SerialLogEntry
 } from '../../../services';
-import type { DerivedWorkspace } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import type { DeviceLayout } from './device-sections';
 import { createSendBarKeyboard } from './device-send-keyboard';
 import { triggerDownload, type DeviceViewHostContext } from './shared';
@@ -233,13 +233,13 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
     host.querySelector<HTMLButtonElement>('#btnDevExportLog')?.addEventListener('click', () => {
       const txt = deviceSession.exportLogText();
       if (!txt) return;
-      triggerDownload(`${getProjectSlug('kcomp')}-serial.txt`, txt, 'text/plain;charset=utf-8');
+      triggerDownload(`${getProjectSlug(state, 'kcomp')}-serial.txt`, txt, 'text/plain;charset=utf-8');
     });
 
     host.querySelector<HTMLButtonElement>('#btnDevExportCsv')?.addEventListener('click', () => {
       const csv = deviceSession.exportPlotCsv();
       if (!csv) return;
-      triggerDownload(`${getProjectSlug('kcomp')}-telemetry.csv`, csv, 'text/csv;charset=utf-8');
+      triggerDownload(`${getProjectSlug(state, 'kcomp')}-telemetry.csv`, csv, 'text/csv;charset=utf-8');
     });
 
     const logViewport = host.querySelector<HTMLElement>('#devLogViewport');

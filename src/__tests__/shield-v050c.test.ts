@@ -3,7 +3,7 @@
 // Phase v0.5.0-c Verification: 2-Layer 45° Routing, Via-Flip, MST Ratsnest, Single-Net A* Assist,
 // clipper2-ts GND Copper Pour (Thermal Reliefs & Dead-Copper), ERC/DRC, IPC-2221 + 1-Click Fix & Pre-Flight Coach
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import {
   LAB_CNC_RULES,
   ShieldCommandStack,
@@ -38,13 +38,12 @@ import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 function resetBoard(boardId: string) {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
   state.active = [];
   state.codeBlocks = [];
@@ -379,7 +378,7 @@ describe('Lazy Shield Workspace v0.5.0-c UI Integration (Routing, GND Pour, A* A
 
   it('renders 4-phase routing, Pre-Flight Coach, GND Pour & A* Assist controls and applies 1-click actions', async () => {
     const { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } = await import('../core/circuit');
-    const board = setActiveBoard('kcomp-v2');
+    const board = useBoard('kcomp-v2');
     const r = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor', { params: { resistanceOhm: 330 } });
     const led = addDiscretePart(r.doc, 'led', { params: { color: 'green' } });
     let cDoc = assignPartPinNet(led.doc, board, r.part.id, '1', { kind: 'board-pin', boardPinId: 'D8' });

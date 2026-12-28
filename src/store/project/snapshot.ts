@@ -65,7 +65,7 @@ export function serializeProjectDocument(): ProjectDocument {
   return {
     schema: PROJECT_SCHEMA_ID,
     appVersion: APP_VERSION,
-    name: getCleanProjectName(),
+    name: getCleanProjectName(project),
     nodes: nodeGraphStore.listNodesWith(activeNode()),
     links: nodeGraphStore.getLinks(),
     ...(hasProposalContent(project.proposal) ? { proposal: cloneProposal(project.proposal) } : {}),
@@ -85,7 +85,7 @@ export function buildProjectExportDocument(): ProjectDocument {
 }
 
 export function getProjectExportFilename(): string {
-  return `${getProjectSlug(`${getActiveBoard().id}-project`)}.kcomp.json`;
+  return `${getProjectSlug(project, `${getActiveBoard().id}-project`)}.kcomp.json`;
 }
 
 function nodeHasHardware({ modules, circuit, shield }: ProjectNode): boolean {

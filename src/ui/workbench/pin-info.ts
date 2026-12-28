@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Board Pin Info: label and who uses the pin, for the hover tooltip and the info pinned by a tap (#95)
-import { getActiveBoard } from '../../boards';
 import { findPowerInput, minInputVoltage, resolveBoardNet } from '../../core/board-nets';
-import { getPinOccupancy } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
 import { getNetMeta } from '../../core/net-meta';
 import { getLocale, t, tBlockedPin } from '../../i18n/index';
+import { projectStore } from '../../store';
 import type { BoardPowerInput } from '../../types';
 import type { TouchInfo } from '../input/touch-model';
 import { getPendingLink } from './canvas-selection';
@@ -23,10 +22,10 @@ function supplyInputInfo(input: BoardPowerInput): string {
 }
 
 function boardPinInfo(pinId: string): TouchInfo | null {
-  const board = getActiveBoard();
+  const { board, pinOccupancy } = projectStore.getDerived();
   const meta = board.pins[pinId];
   if (!meta) return null;
-  const { claim: ext, onboard: ob, parts } = getPinOccupancy()(pinId);
+  const { claim: ext, onboard: ob, parts } = pinOccupancy[pinId];
   // A 5 V pin can also take a supply, but its first purpose is to feed modules, so it keeps the info of a rail.
   const input = resolveBoardNet(board, pinId).nominalVoltageV === undefined ? findPowerInput(board, pinId) : undefined;
   const partsInfo = parts.length ? t('tip.pinParts', { parts: escapeHtml(parts.join(', ')) }) : '';

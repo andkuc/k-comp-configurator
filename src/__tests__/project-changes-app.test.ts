@@ -7,7 +7,7 @@ import { getActiveBoard, getBoardById } from '../boards';
 import { getCompDef } from '../core/hardware';
 import { state } from '../core/state';
 import { t } from '../i18n';
-import { deriveWorkspace, projectStore } from '../store';
+import { projectStore } from '../store';
 import {
   addCodeBlock, addComponent, loadPreset, openProject, performRedo, performUndo, removeComponent, resetToNewDesign, serializeProjectDocument,
   setPowerRailMode, switchProjectBoard, toggleDipSwitch, toggleOnboardComponent
@@ -18,7 +18,7 @@ import { rotateModule } from '../ui/workbench/module-actions';
 import { activateWorkspace } from '../workspaces';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { art, byId, DRAFT_MS, readDraft, startApp, toasts, type, wait } from './helpers/project-app';
-import { captureSnapshot } from './helpers/project-state';
+import { captureSnapshot, derive } from './helpers/project-state';
 import { addTwoModules, blockId, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
 import { forgetComponentArt } from '../ui/component-art';
 
@@ -298,10 +298,10 @@ describe('the Shield tab', () => {
     await addComponent('bmp280');
     putCircuit('resistor');
     await activateWorkspace('shield');
-    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(deriveWorkspace()));
+    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
     expect(projectStore.getDerived().shieldSummary).not.toBeNull();
     toggleDipSwitch(2);
-    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(deriveWorkspace()));
+    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
     await activateWorkspace('hardware');
   }, 15_000);
 });

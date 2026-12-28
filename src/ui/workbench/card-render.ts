@@ -3,7 +3,7 @@
 // Component Card Rendering (#70): the workbench card look (frame, header, module art, missing-pin hint),
 // shared by placed cards and the placement ghost. Interactive chrome is attached by card-chrome.ts.
 import { SVG_NS } from '../../core/constants';
-import { getInstanceAddress, isPinOpen } from '../../core/hardware';
+import { isPinOpen } from '../../core/hardware';
 import { shortInterfaceLabel } from '../inspector';
 import { t } from '../../i18n/index';
 import type { ComponentDef } from '../../types';
@@ -14,6 +14,8 @@ export interface ComponentCardOptions {
   light: boolean;
   /** The picture of the module (../component-art.ts); the module art is skipped when it is missing. */
   svgEl: SVGElement | null | undefined;
+  /** Its I2C address, `null` without one. */
+  address: string | null;
   /** Card opacity (dimmed while another card is focused). */
   opacity: number;
   /** Highlighted frame (the focused card). */
@@ -95,8 +97,7 @@ export function renderComponentCard(
   def: ComponentDef,
   opts: ComponentCardOptions
 ): RenderedComponentCard {
-  const { light } = opts;
-  const addr = getInstanceAddress(box.inst);
+  const { light, address: addr } = opts;
   const rot = box.inst.rotation || 0;
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;

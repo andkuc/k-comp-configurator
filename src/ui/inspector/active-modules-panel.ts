@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Sidebar Active Modules Panel (External Module Cards with SVG Icons & Inline Pin/Address Badges + Separate Compact Onboard Section)
 
-import { getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
+import { getActiveBoard, getOnboardDipIds } from '../../boards';
 import { resolveAssetUrl } from '../../core/constants';
 import {
-  computeUartAssignments, getCompDef, getDisplayLabel, getInstanceAddress, getInstancePowerRail, isPinOpen, isRequiredPin,
-  moduleSupportsDualPower
+  getCompDef, getDisplayLabel, getInstanceAddress, getInstancePowerRail, isPinOpen, isRequiredPin, moduleSupportsDualPower
 } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
@@ -17,7 +16,7 @@ import { canvasSelection } from '../../store/canvas-selection';
 import {
   activateOptionalPin, deactivateOptionalPin, removeComponent, setInstanceI2CAddress, setInstancePowerRail, toggleOnboardComponent
 } from '../../store/project';
-import type { ActiveComponentInstance, BoardProfile, ComponentDef, DipSwitchState, SupplyStatus } from '../../types';
+import type { ActiveComponentInstance, BoardProfile, ComponentDef, DerivedWorkspace } from '../../types';
 import { bindHwHover } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 import { toggleModule } from '../workbench/canvas-selection';
@@ -71,17 +70,13 @@ function collectExternalSignalPins(
   return chips;
 }
 
-export function getActiveOnboardListEntries(dipStates: DipSwitchState[]): ActiveOnboardListEntry[] {
-  const dipById = new Map<number, DipSwitchState>(dipStates.map((d) => [d.id, d]));
+export function getActiveOnboardListEntries({ board, onboardStates }: DerivedWorkspace): ActiveOnboardListEntry[] {
   const entries: ActiveOnboardListEntry[] = [];
 
-  for (const ob of getActiveOnboardDefs()) {
-    const dipIds = getOnboardDipIds(ob);
-    const dips = dipIds.map((id) => dipById.get(id)).filter((d): d is DipSwitchState => Boolean(d));
-    const forcedOff = dips.some((d) => d.forcedOff);
-    const isOn = dips.length ? (!forcedOff && dips.some((d) => d.on)) : Boolean(state.onboard[ob.id]);
-    if (!isOn) continue;
+  for (const ob of board.onboardPeripherals) {
+    if (!onboardStates[ob.id].isOn) continue;
 
+    const dipIds = getOnboardDipIds(ob);
     const pinParts: string[] = [];
     const dipTag = dipIds.length ? `S1-${dipIds.join(',')}` : '';
     if (dipTag) pinParts.push(dipTag);
@@ -111,16 +106,14 @@ export function getActiveOnboardListEntries(dipStates: DipSwitchState[]): Active
 function renderExternalCardHtml(
   inst: ActiveComponentInstance,
   def: ComponentDef,
-  board: BoardProfile,
-  uartAssigns: ReturnType<typeof computeUartAssignments>,
-  supplies: ReadonlyArray<SupplyStatus>
+  { board, uartAssignments, supplies }: DerivedWorkspace
 ): string {
-  const uartInfo = uartAssigns[inst.instanceId] || null;
+  const uartInfo = uartAssignments[inst.instanceId] || null;
   const uartBadgeHtml = uartInfo
     ? `<span class="badge ${uartInfo.kind === 'hw' ? 'badge-uart-hw' : 'badge-uart-sw'}" title="${escapeHtml(uartInfo.kind === 'hw' ? t('uart.hwBadgeTitle', { ch: uartInfo.channel, baud: uartInfo.baud }) : t('uart.swBadgeTitle', { baud: uartInfo.baud }))}">${escapeHtml(uartInfo.badgeLabel)}</span>`
     : '';
   const roleTitle = getDisplayLabel(def);
-  const addr = getInstanceAddress(inst);
+  const addr = getInstanceAddress(state, inst);
   const isFocused = canvasSelection.moduleId() === inst.instanceId;
   const showProto = Boolean(def.protoArea && board.capabilities.hasBreadboard);
 
@@ -169,7 +162,7 @@ function renderExternalCardHtml(
 
   const ctrlChunks: string[] = [];
   if (settingsStore.getFeature('powerRailSwitch') && moduleSupportsDualPower(def)) {
-    const curRail = getInstancePowerRail(inst);
+    const curRail = getInstancePowerRail(board, inst);
     ctrlChunks.push(`
       <div class="comp-rail-toggle" role="group" aria-label="${escapeHtml(t('inspector.powerRailLabel'))}">
         <button type="button" class="rail-opt-btn is-3v3 ${curRail === '3V3' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="3V3" title="${escapeHtml(t('inspector.rail3v3Title'))}">3.3V</button>
@@ -259,10 +252,8 @@ function renderOnboardSectionHtml(obEntries: ActiveOnboardListEntry[]): string {
     </div>`;
 }
 
-export function buildActiveModulesSectionHtml(dipStates: DipSwitchState[], supplies: ReadonlyArray<SupplyStatus> = []): { html: string; onboardEntries: ActiveOnboardListEntry[] } {
-  const board = getActiveBoard();
-  const onboardEntries = getActiveOnboardListEntries(dipStates);
-  const uartAssigns = computeUartAssignments();
+export function buildActiveModulesSectionHtml(derived: DerivedWorkspace): { html: string; onboardEntries: ActiveOnboardListEntry[] } {
+  const onboardEntries = getActiveOnboardListEntries(derived);
 
   const externalSectionHtml = state.active.length
     ? `
@@ -273,7 +264,7 @@ export function buildActiveModulesSectionHtml(dipStates: DipSwitchState[], suppl
         </div>
         ${state.active.map((inst) => {
           const def = getCompDef(inst.compId);
-          return def ? renderExternalCardHtml(inst, def, board, uartAssigns, supplies) : '';
+          return def ? renderExternalCardHtml(inst, def, derived) : '';
         }).join('')}
       </div>`
     : `

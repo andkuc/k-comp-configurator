@@ -317,7 +317,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = getSketchDownloadFilename(getProjectSlug(`${getActiveBoard().id}_init`), state.codeProfile, getActiveBoard());
+    a.download = getSketchDownloadFilename(getProjectSlug(state, `${getActiveBoard().id}_init`), state.codeProfile, getActiveBoard());
     a.click();
     URL.revokeObjectURL(url);
   });

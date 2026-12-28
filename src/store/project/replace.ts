@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. The pictures come first,
 // the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
-import { DEFAULT_BOARD_ID, getActiveBoard, getBoardById, listAllPresets } from '../../boards';
+import { boardOf, DEFAULT_BOARD_ID, getActiveBoard, getBoardById, listAllPresets } from '../../boards';
 import { validateProjectDocument } from '../../core/document';
 import { applyPlannedInstance, getCompDef, planComponentInstance } from '../../core/hardware';
 import { project } from '../../core/project-state';
@@ -10,7 +10,7 @@ import { t, tPreset } from '../../i18n/index';
 import type { PresetDef, ProjectDocument, ProjectNode, ProjectState } from '../../types';
 import { appBus, type AppEventMap, type ToastOptions } from '../bus';
 import { DEFAULT_NODE_ID } from '../ui-session';
-import { applyContent, boardOf, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
+import { applyContent, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
 import { loadArt } from './art';
 import { changeProject, type ChangeOptions } from './change';
 import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';

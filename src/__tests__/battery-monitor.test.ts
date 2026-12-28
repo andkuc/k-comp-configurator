@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #185 Battery measurement: where a battery can be measured, the divider for it, the pin, SUP-09 and the generated code
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { BOARDS, getActiveOnboardDefs } from '../boards';
 import {
   addDiscretePart, assignPartPinNet, canMeasureBattery, connectToJack, createEmptyCircuit, fitBatteryDivider, insertBatteryDivider,
   insertLeadParts, resolvePartChoice, updateDiscretePartParams
 } from '../core/circuit';
-import { buildPatternEvalContextFromState, listAvailablePatterns } from '../core/code-blocks';
+import { buildPatternContext, listAvailablePatterns } from '../core/code-blocks';
 import { buildSketchModel } from '../core/codegen';
-import { computeCriticalWarnings, computeDipStates, computeSupplies, getExternalPinClaims, pickBatteryPin } from '../core/hardware';
+import { pickBatteryPin } from '../core/hardware';
 import { computeSupplyStatuses, listMonitorTaps } from '../core/power';
 import type { BatteryMonitor, BoardProfile, CircuitDocument, CodeBlockInstance, CodeProfileId, SupplyStatus } from '../types';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -43,12 +43,12 @@ function measured({ doc, id }: Wired): { doc: CircuitDocument; status: SupplySta
 const block = (config: CodeBlockInstance['config'] = {}): CodeBlockInstance => ({ blockId: 'b1', type: 'battery_monitor', config });
 
 beforeEach(() => {
-  setActiveBoard('kcomp-v2');
+  useBoard('kcomp-v2');
   Object.assign(state, { active: [], circuit: null, shield: null, onboard: {}, codeBlocks: [], onboardVariants: {} });
 });
 
 afterEach(() => {
-  setActiveBoard('kcomp-v2');
+  useBoard('kcomp-v2');
   Object.assign(state, { active: [], circuit: null, codeBlocks: [], onboard: {}, onboardVariants: {} });
 });
 
@@ -158,22 +158,22 @@ describe('the divider', () => {
 });
 
 describe('the pin', () => {
-  const use = (board: string, w: Wired): void => { setActiveBoard(board); state.circuit = w.doc; };
+  const use = (board: string, w: Wired): void => { useBoard(board); state.circuit = w.doc; };
 
   it('takes A3 first, then A0 behind its DIP switch, and never the joystick', () => {
     use('kcomp-v2', battery('battery:8xAA', KCOMP));
-    expect(pickBatteryPin(state.circuit)).toBe('A3');
+    expect(pickBatteryPin(state)).toBe('A3');
     const { part, doc } = addDiscretePart(state.circuit!, 'resistor', {});
     state.circuit = assignPartPinNet(doc, KCOMP, part.id, '1', { kind: 'board-pin', boardPinId: 'A3' });
-    expect(pickBatteryPin(state.circuit)).toBe('A0');
+    expect(pickBatteryPin(state)).toBe('A0');
     state.onboard = { onboard_pot: true };
-    expect(pickBatteryPin(state.circuit)).toBeNull();
+    expect(pickBatteryPin(state)).toBeNull();
   });
 
   it('never takes ADC2, a strapping pin or the bus on the ESP32-S3', () => {
     use('esp32-s3-devkit', battery('battery:4xAA', ESP32, '5V_L'));
     const seen: string[] = [];
-    for (let pin = pickBatteryPin(state.circuit); pin; pin = pickBatteryPin(state.circuit)) {
+    for (let pin = pickBatteryPin(state); pin; pin = pickBatteryPin(state)) {
       seen.push(pin);
       const { part, doc } = addDiscretePart(state.circuit!, 'resistor', {});
       state.circuit = assignPartPinNet(doc, ESP32, part.id, '1', { kind: 'board-pin', boardPinId: pin });
@@ -184,15 +184,15 @@ describe('the pin', () => {
   it('belongs to the battery: modules and onboard parts see that it is taken', () => {
     const w = battery('battery:8xAA', KCOMP);
     state.circuit = insertBatteryDivider(w.doc, KCOMP, w.id, 'A0');
-    expect(getExternalPinClaims().A0).toEqual({ instanceId: `circuit:${w.id}`, compName: 'BT1', compPinId: 'A0' });
-    expect(computeDipStates().find((d) => d.pin === 'A0')).toMatchObject({ on: false, forcedOff: true });
+    expect(derive().pinClaims.A0).toEqual({ instanceId: `circuit:${w.id}`, compName: 'BT1', compPinId: 'A0' });
+    expect(derive().dipStates.find((d) => d.pin === 'A0')).toMatchObject({ on: false, forcedOff: true });
   });
 
   it('warns about a hand-wired ADC2 pin while Wi-Fi is on', () => {
     const w = battery('battery:4xAA', ESP32, '5V_L');
     use('esp32-s3-devkit', { ...w, doc: insertBatteryDivider(w.doc, ESP32, w.id, 'GPIO12') });
-    const texts = (): string[] => computeCriticalWarnings().map((x) => x.text).filter((x) => x.includes('ADC2'));
-    expect(computeSupplies()[0].monitor?.pinId).toBe('GPIO12');
+    const texts = (): string[] => derive().warnings.map((x) => x.text).filter((x) => x.includes('ADC2'));
+    expect(derive().supplies[0].monitor?.pinId).toBe('GPIO12');
     expect(texts()).toEqual([]);
     state.onboard = { onboard_wifi: true };
     expect(texts()).toHaveLength(1);
@@ -202,13 +202,13 @@ describe('the pin', () => {
 
 describe('the code', () => {
   function sketch(board: BoardProfile, profile: CodeProfileId, w: Wired | null, opts: { onboard?: Record<string, boolean>; variant?: string; blocks?: CodeBlockInstance[] } = {}): string {
-    setActiveBoard(board.id);
+    useBoard(board.id);
     const off = Object.fromEntries(getActiveOnboardDefs().map((ob) => [ob.id, false]));
     Object.assign(state, {
       boardId: board.id, codeProfile: profile, codeHints: true, codeBlocks: opts.blocks ?? [block()], circuit: w && measured(w).doc,
       onboard: { ...off, ...opts.onboard }, onboardVariants: opts.variant ? { onboard_oled: opts.variant } : {}
     });
-    return buildSketchModel(computeDipStates()).plainText;
+    return buildSketchModel(state, derive()).plainText;
   }
   const numberOf = (code: string, name: string): number => Number(code.match(new RegExp(`${name}\\s*=?\\s*([\\d.]+)`))![1]);
   const OLED = { onboard_oled: true };
@@ -281,7 +281,7 @@ describe('the code', () => {
   });
 
   it('the block is offered only when a battery can be measured', () => {
-    const isOffered = (): boolean => listAvailablePatterns(buildPatternEvalContextFromState()).some((s) => s.id === 'battery_monitor');
+    const isOffered = (): boolean => listAvailablePatterns(buildPatternContext(state, derive())).some((s) => s.id === 'battery_monitor');
     const w = battery('battery:8xAA', KCOMP);
     state.circuit = w.doc;
     expect(isOffered()).toBe(false);

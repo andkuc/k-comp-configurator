@@ -25,7 +25,7 @@ function notifyAddBlocked(compId: string, def: ComponentDef, reason: PlanBlocked
       canvasSelection.set({ kind: 'module', instanceId: existing.instanceId });
       appBus.emit('workspace:recompute');
     }
-    const eff = getEffectiveMaxPerDesign(compId);
+    const eff = getEffectiveMaxPerDesign(project, compId);
     const why = eff.limitedByDriver && eff.packId && eff.driverMax !== null
       ? t('toast.driverLimitReason', { pack: eff.packId, max: eff.driverMax, mode: eff.multiInstanceMode || 'singleton' })
       : (tComp(def, 'maxReason') || t('toast.hardwareLimit'));
@@ -55,7 +55,7 @@ export const planModulePlacement = (compId: string): ComponentInstancePlan => pl
 
 /** Gets the picture for the placement ghost, then plans the module. */
 export async function prepareModulePlacement(compId: string): Promise<ComponentInstancePlan> {
-  if (!getAddBlockedReason(compId)) await loadArt(project.boardId, [compId]);
+  if (!getAddBlockedReason(project, compId)) await loadArt(project.boardId, [compId]);
   return planModulePlacement(compId);
 }
 
@@ -78,7 +78,7 @@ export async function addComponent(compId: string, opts: PlanComponentOptions = 
   const def = getCompDef(compId);
   if (!def) return;
   // The picture first: the plan has to fit the design as it is when the module goes in, also after two quick clicks.
-  if (!getAddBlockedReason(compId)) {
+  if (!getAddBlockedReason(project, compId)) {
     const art = loadArt(project.boardId, [compId]);
     if (typeof art !== 'boolean') await art;
   }

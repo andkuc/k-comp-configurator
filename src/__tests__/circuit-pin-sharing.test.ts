@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #191: an Automatic Choice Leaves Pins Alone That Parts of the Circuit Hang on; by Hand They Can Be Shared
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, insertBatteryDivider } from '../core/circuit';
-import {
-  autoConnectPendingPins, computeCriticalWarnings, getExternalPinClaims, getPendingPins, getSuitableBoardPins, listCircuitPins
-} from '../core/hardware';
+import { autoConnectPendingPins, getSuitableBoardPins, listCircuitPins } from '../core/hardware';
 import {
   activateOptionalPin, addComponent, openProject, planModulePlacement, reassignComponentPin, removeComponent, serializeProjectDocument
 } from '../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument, ComponentPinSpec } from '../types';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -19,7 +17,7 @@ const ESP32 = BOARDS['esp32-s3-devkit'];
 const CASES = [['kcomp-v2', KCOMP], ['esp32-s3-devkit', ESP32]] as const;
 
 function start(board: BoardProfile): void {
-  setActiveBoard(board.id);
+  useBoard(board.id);
   giveEveryModuleArt();
   Object.assign(state, { boardId: board.id, active: [], onboard: {}, circuit: null, shield: null, powerRailMode: 'smart' });
 }
@@ -39,7 +37,7 @@ async function add(compId: string): Promise<ActiveComponentInstance> {
 }
 const pinOf = (inst: ActiveComponentInstance, id: string): string | null | undefined => inst.pinMap[id];
 const DIGITAL: ComponentPinSpec = { id: 'IO', role: 'DIGITAL', allowedTypes: ['DIGITAL'] };
-const freeDigital = (): string[] => getSuitableBoardPins(DIGITAL).filter((p) => !p.takenBy && !p.onboardBy).map((p) => p.id);
+const freeDigital = (): string[] => getSuitableBoardPins(state, { spec: DIGITAL, def: null }).filter((p) => !p.takenBy && !p.onboardBy).map((p) => p.id);
 
 describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
   beforeEach(() => start(board));
@@ -77,8 +75,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const module = await add('ds18b20');
     expect(pinOf(module, 'DQ')).not.toBe(wanted);
 
-    const spec = { id: 'DQ', role: 'DIGITAL', allowedTypes: ['DIGITAL'] } as const;
-    const target = getSuitableBoardPins(spec as unknown as ComponentPinSpec, module.instanceId, 'DQ').find((p) => p.id === wanted)!;
+    const target = getSuitableBoardPins(state, { spec: { ...DIGITAL, id: 'DQ' }, def: null, instanceId: module.instanceId }).find((p) => p.id === wanted)!;
     expect(target).toMatchObject({ takenBy: null, circuitBy: ['R1'] }); // the wire can be dragged to pins without `takenBy`
     expect(reassignComponentPin(module.instanceId, 'DQ', wanted)).toBe(true);
     autoConnectPendingPins(state);
@@ -93,7 +90,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const module = await add('ds18b20');
     expect(pinOf(module, 'DQ')).toBeNull();
     expect(autoConnectPendingPins(state)).toEqual([]);
-    expect(getPendingPins().map((p) => p.pinSpec.id)).toEqual(['DQ']);
+    expect(derive().pendingPins.map((p) => p.pinSpec.id)).toEqual(['DQ']);
   });
 
   it('GND and the supply are for all, and old names of the claims stay as they were', async () => {
@@ -105,7 +102,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
 
     expect(listCircuitPins(board, state.circuit).size).toBe(0);
     expect((await add('sg90-180')).pinMap).toEqual(wired);
-    expect(Object.values(getExternalPinClaims()).every((c) => !c.instanceId.startsWith('circuit:'))).toBe(true);
+    expect(Object.values(derive().pinClaims).every((c) => !c.instanceId.startsWith('circuit:'))).toBe(true);
   });
 
   it('a project from before opens with the same pins and no new warning', async () => {
@@ -113,15 +110,15 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     wire(board, 'led', { A: pinOf(module, 'DQ')! });
     const pinMap = { ...module.pinMap };
     const doc = JSON.parse(JSON.stringify(serializeProjectDocument()));
-    const claims = JSON.stringify(Object.keys(getExternalPinClaims()).sort());
-    const warnings = computeCriticalWarnings().map((w) => w.text);
+    const claims = JSON.stringify(Object.keys(derive().pinClaims).sort());
+    const warnings = derive().warnings.map((w) => w.text);
 
     start(board);
     await openProject(doc, { step: false });
 
     expect(state.active.map((i) => i.pinMap)).toEqual([pinMap]);
-    expect(JSON.stringify(Object.keys(getExternalPinClaims()).sort())).toBe(claims);
-    expect(computeCriticalWarnings().map((w) => w.text)).toEqual(warnings);
+    expect(JSON.stringify(Object.keys(derive().pinClaims).sort())).toBe(claims);
+    expect(derive().warnings.map((w) => w.text)).toEqual(warnings);
   });
 });
 
@@ -130,8 +127,8 @@ describe('#191 buses and quick fixes', () => {
     start(ESP32);
     wire(ESP32, 'resistor', { '1': 'GPIO8' });
     const sda: ComponentPinSpec = { id: 'SDA', role: 'I2C_SDA' };
-    expect(getSuitableBoardPins(sda).find((p) => p.id === 'GPIO8')).toMatchObject({ circuitBy: null });
-    expect(getSuitableBoardPins(DIGITAL).find((p) => p.id === 'GPIO8')).toMatchObject({ circuitBy: ['R1'] });
+    expect(getSuitableBoardPins(state, { spec: sda, def: null }).find((p) => p.id === 'GPIO8')).toMatchObject({ circuitBy: null });
+    expect(getSuitableBoardPins(state, { spec: DIGITAL, def: null }).find((p) => p.id === 'GPIO8')).toMatchObject({ circuitBy: ['R1'] });
   });
 
   it('an optional pin that is switched on looks for a pin without circuit parts', async () => {
@@ -150,7 +147,7 @@ describe('#191 buses and quick fixes', () => {
 
   it('the button that moves a pin away from a strapping pin does not offer the pin of an LED', async () => {
     const offered = (): string | undefined =>
-      computeCriticalWarnings().flatMap((w) => w.quickActions ?? []).find((a) => a.pinReassign)?.pinReassign?.newPinId;
+      derive().warnings.flatMap((w) => w.quickActions ?? []).find((a) => a.pinReassign)?.pinReassign?.newPinId;
     start(ESP32);
     const inst = await add('ds18b20');
     reassignComponentPin(inst.instanceId, 'DQ', 'GPIO3');
@@ -167,7 +164,7 @@ describe('#191 buses and quick fixes', () => {
     const plus = assignPartPinNet(added.doc, KCOMP, added.part.id, '+', { kind: 'board-pin', boardPinId: 'PWR_VIN' });
     const doc = assignPartPinNet(plus, KCOMP, added.part.id, '-', { kind: 'board-pin', boardPinId: 'PWR_GND1' });
     state.circuit = insertBatteryDivider(doc, KCOMP, added.part.id, 'A3');
-    expect(getExternalPinClaims().A3).toMatchObject({ compName: 'BT1' });
+    expect(derive().pinClaims.A3).toMatchObject({ compName: 'BT1' });
     expect(listCircuitPins(KCOMP, state.circuit).get('A3')).toEqual(['R1', 'R2', 'C1']);
   });
 });

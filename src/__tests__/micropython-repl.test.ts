@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // MicroPython Serverless Raw-REPL Uploader, selftest.py & Device Workspace Integration Tests (M2)
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
 import { CATALOG } from '../catalog';
 import { initI18n, t } from '../i18n';
-import { computeDipStates } from '../core/hardware';
 import { buildSketchString } from '../core/codegen';
 import { buildSelfTestSpec, generateMicroPythonSelfTest } from '../core/selftest';
 import {
@@ -26,7 +25,7 @@ import {
 import { appBus, projectStore, settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import { createDeviceWorkspaceModule } from '../workspaces/views/device-view';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
 interface MockReplState {
@@ -204,10 +203,8 @@ function resetM2Env() {
   initI18n();
   projectStore.reset();
   registerCompilerProvider(null);
-  const board = setActiveBoard('esp32-s3-devkit');
-  state.boardId = board.id;
+  useBoard('esp32-s3-devkit');
   state.codeProfile = 'micropython-esp32';
-  state.carrierEnabled = Boolean(board.carrier?.defaultEnabled);
   state.projectName = 'Classroom Lab';
   state.active = [];
   state.codeBlocks = [];
@@ -367,7 +364,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
   it('shows serverless Upload & Run .py and Run Self-Test (.py) controls in Device Workspace without a compile server', async () => {
     await addComponent('bmp280');
     const derived = projectStore.recompute();
-    appBus.handle('codegen:getSketch', () => buildSketchString(computeDipStates()));
+    appBus.handle('codegen:getSketch', () => buildSketchString(state, derive()));
 
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -402,7 +399,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
     await new Promise((r) => setTimeout(r, 40));
     expect(deviceSession.isConnected()).toBe(true);
 
-    const artifact = createMicroPythonScriptArtifact(buildSketchString(computeDipStates()), {
+    const artifact = createMicroPythonScriptArtifact(buildSketchString(state, derive()), {
       filename: 'main.py',
       remotePath: 'main.py',
       boardId: derived.board.id

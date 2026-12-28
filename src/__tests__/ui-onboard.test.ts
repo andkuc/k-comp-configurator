@@ -4,17 +4,20 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { buildSketchRenderData } from '../core/codegen';
+import { t } from '../i18n/index';
+import { projectStore } from '../store';
 import { addComponent } from '../store/project';
 import { BOARD_USB_SERIAL_ANCHOR_ID } from '../types';
 import { renderActiveComponentsInspector, renderOnboardBar } from '../ui/inspector';
 import { searchCatalog, showCatalogCategory } from '../ui/inspector/catalog-panel';
 import { openComponentInfo } from '../ui/modals';
 import { mountBoardSvg, setHwHover } from '../ui/workbench';
+import { updateBoardSvgState } from '../ui/workbench/board-layer';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
-import { state } from './helpers/project-state';
+import { derive, state } from './helpers/project-state';
 
 describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
@@ -32,7 +35,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     resetArchEnv('kcomp-v2');
     await addComponent('bmp280');
     const moduleInst = state.active.find((a) => a.compId === 'bmp280')!;
-    const cppRender = buildSketchRenderData([]);
+    const cppRender = buildSketchRenderData(state, derive());
     const serialBegin = cppRender.model.lines.find((l) => l.text.includes('Serial.begin(115200)'));
     const moduleErrSerial = cppRender.model.lines.find((l) => /Serial\.println\(.*BMP280/.test(l.text));
     expect(serialBegin?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
@@ -41,7 +44,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     // 3. ESP32-S3 MicroPython: host print(...) gets board_usb_serial
     resetArchEnv('esp32-s3-devkit');
     state.codeProfile = 'micropython-esp32';
-    const pyRender = buildSketchRenderData([]);
+    const pyRender = buildSketchRenderData(state, derive());
     const pyInitPrint = pyRender.model.lines.find((l) => l.text.includes('print("All ESP32-S3'));
     expect(pyInitPrint?.hwId).toBe(BOARD_USB_SERIAL_ANCHOR_ID);
 
@@ -74,7 +77,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     mountBoardSvg(k2Svg);
     searchCatalog('');
     showCatalogCategory('Onboard');
-    renderOnboardBar([]);
+    renderOnboardBar(derive().onboardStates);
 
     const catTabs = Array.from(document.querySelectorAll<HTMLElement>('#categoryTabs .cat-btn')).map((b) => b.dataset.cat);
     expect(catTabs).toContain('Onboard');
@@ -119,7 +122,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     mountBoardSvg(espSvg);
     showCatalogCategory('All');
     searchCatalog('wi-fi');
-    renderOnboardBar([]);
+    renderOnboardBar(derive().onboardStates);
 
     expect(document.querySelector('#catalogList .cat-item-onboard[data-ob-card="onboard_wifi"]')).not.toBeNull();
     expect(document.querySelectorAll('#onboardStrip .ob-pill .ob-pill-info[data-ob-info]').length).toBe(2);
@@ -132,6 +135,38 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     expect(wifiGlow?.style.opacity).toBe('1');
   });
 
+  it('a part of the board that a module keeps off is off in the strip, the catalog, its info, the lists and on the board (#54)', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    // DIP switches decide on the first board, the second one has none
+    for (const [boardId, onboardId] of [['kcomp-v2', 'onboard_led'], ['esp32-s3-devkit', 'onboard_rgb_led']] as const) {
+      resetArchEnv(boardId);
+      document.body.innerHTML = html.slice(html.indexOf('<main'), html.lastIndexOf('</div>') + 6);
+      mountBoardSvg(readFileSync(resolve(process.cwd(), `src/boards/${boardId}/board.svg`), 'utf-8'));
+      showCatalogCategory('All');
+      const pin = boardOf(state).onboardPeripherals.find((o) => o.id === onboardId)!.pins![0].pinId;
+      state.onboard[onboardId] = true;
+      const whatIsOn = (): Record<string, boolean> => {
+        const derived = projectStore.recompute();
+        renderOnboardBar(derived.onboardStates);
+        renderActiveComponentsInspector(derived);
+        searchCatalog('onboard');
+        updateBoardSvgState(derived);
+        openComponentInfo(onboardId);
+        const has = (sel: string, cls: string): boolean => document.querySelector(sel)!.classList.contains(cls);
+        return {
+          strip: has(`[data-ob-pill="${onboardId}"]`, 'active'),
+          catalog: has(`[data-ob-card="${onboardId}"]`, 'added'),
+          info: document.querySelector('#infoModalBadges')!.textContent!.includes(t('info.onboardStatusActive')),
+          board: has(`#ob-hl-${onboardId}`, 'active'),
+          list: document.querySelector(`#activeComponentsList [data-ob-flash="${onboardId}"]`) !== null
+        };
+      };
+      expect(whatIsOn(), boardId).toEqual({ strip: true, catalog: true, info: true, board: true, list: true });
+      state.active = [{ instanceId: 'inst_1', compId: 'ds18b20', i2cHeader: null, pinMap: { DQ: pin }, customPos: null, rotation: 0 }];
+      expect(whatIsOn(), boardId).toEqual({ strip: false, catalog: false, info: false, board: false, list: false });
+    }
+  });
+
   it('renders right-sidebar Modules tab with SVG icons, inline pin/address badges & always-visible compact Onboard section (#43)', async () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     resetArchEnv('kcomp-v2');
@@ -142,7 +177,7 @@ describe('Onboard Peripherals & Board Anchors UI (v0.4.3)', () => {
     state.onboard.onboard_led = true;
     await addComponent('bmi160');
     await addComponent('sg90-180');
-    renderActiveComponentsInspector([]);
+    renderActiveComponentsInspector(derive());
 
     const modList = document.querySelector<HTMLElement>('#activeComponentsList')!;
     const extCards = modList.querySelectorAll('.active-external-section .comp-card');

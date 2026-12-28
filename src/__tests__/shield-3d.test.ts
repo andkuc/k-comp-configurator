@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { CATALOG, validateModuleJson } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import { createPlacementArea, findCollisionFreeSpot } from '../core/circuit/shield-placement';
@@ -47,10 +47,9 @@ import {
 } from '../workspaces/views/shield/viewer3d/part-meshes';
 import { createShield3DViewer } from '../workspaces/views/shield/viewer3d/index';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
-import { deriveWorkspace } from '../store/derived';
 import { initI18n, t } from '../i18n';
 import type { BoardProfile, Body3dPrimitive, MechanicalKeepOutZone } from '../types';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 /** Instances per bucket (`<geometry>|<finish>`) of the instanced header / socket / lead meshes in a module group. */
 function instanceCounts(grp: THREE.Group): Record<string, number> {
@@ -65,7 +64,7 @@ const totalInstances = (grp: THREE.Group): number => Object.values(instanceCount
 describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => {
   beforeEach(async () => {
     await initI18n();
-    setActiveBoard('kcomp-v2');
+    useBoard('kcomp-v2');
     state.active = [];
     state.circuit = null;
     state.shield = null;
@@ -156,7 +155,7 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     document.body.appendChild(host);
     const ws = createShieldWorkspaceModule();
     ws.mount(host, {
-      getDerived: () => deriveWorkspace(),
+      getDerived: () => derive(),
       getActiveNodeId: () => 'node-1',
       openHardwareCodeTab: () => {},
       setSection: () => {},
@@ -772,7 +771,7 @@ describe('K-Comp V2 onboard potentiometer, keep-outs & shield preset mechanics (
       .map((c) => asm.bodies.find((b) => b.id === c.bodyBId)?.label || c.bodyBId);
 
   beforeEach(() => {
-    setActiveBoard('kcomp-v2');
+    useBoard('kcomp-v2');
   });
 
   it('seats the WH148 pot on the Eagle P1_P pads with the M7 bushing and shaft over the south edge', () => {

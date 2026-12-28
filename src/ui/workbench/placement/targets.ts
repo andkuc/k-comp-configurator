@@ -4,6 +4,7 @@
 // (`module` here, `discrete` in target-discrete.ts), so the session itself has no per-kind branches.
 import { getAddBlockedReason, getCompDef, getDisplayLabel } from '../../../core/hardware';
 import { getActiveBoard } from '../../../boards';
+import { state } from '../../../core/state';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { addComponent, placePlannedComponent, planModulePlacement, prepareModulePlacement } from '../../../store/project';
@@ -111,7 +112,7 @@ export const MODULE_PLACEMENT_TARGET: PlacementTarget = {
   sourceAttr: 'data-add',
   async load(compId: string): Promise<boolean> {
     const def = getCompDef(compId);
-    if (!def || def.onboardWirelessSlot || getAddBlockedReason(compId)) return false;
+    if (!def || def.onboardWirelessSlot || getAddBlockedReason(state, compId)) return false;
     const plan = await prepareModulePlacement(compId);
     return !plan.blockedReason;
   },

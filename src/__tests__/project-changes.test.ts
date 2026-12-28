@@ -4,19 +4,19 @@
 // not, undo and redo to the exact state, derived data that match, and names and settings that no undo of the design takes
 // back. Without a page; what the user clicks is in project-changes-app.test.ts.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, getActiveBoard, getBoardPresets, listBoards, setActiveBoard } from '../boards';
+import { BOARDS, boardOf, getActiveBoard, getBoardPresets, listBoards, setActiveBoard } from '../boards';
 import { connectToJack, createEmptyCircuit } from '../core/circuit';
 import { getCompDef, getInstancePowerRail, getSuitableBoardPins, isFreePin } from '../core/hardware';
 import { createEmptyProposal } from '../core/proposal';
 import { createShieldFromBoard } from '../core/shield';
 import { state } from '../core/state';
-import { deriveWorkspace, projectStore } from '../store';
+import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import * as projectApi from '../store/project';
 import type { ProjectDocument, ProjectState } from '../types';
 import { resetWireWaypoints } from '../ui/workbench/wire-layer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { captureSnapshot, state as writable } from './helpers/project-state';
+import { captureSnapshot, derive, state as writable } from './helpers/project-state';
 import { addTwoModules, blockId, circuitOf, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
 import { resetArchEnv } from './helpers/test-env';
 
@@ -34,7 +34,7 @@ const design = (): ProjectDocument['nodes'] => serializeProjectDocument().nodes;
 function otherPin(pinId: string): string {
   const [inst] = state.active;
   const def = getCompDef(inst.compId)!;
-  const pins = getSuitableBoardPins(def.pins.find((p) => p.id === pinId)!, inst.instanceId, pinId, def);
+  const pins = getSuitableBoardPins(state, { spec: def.pins.find((p) => p.id === pinId)!, def, instanceId: inst.instanceId });
   return pins.find((p) => isFreePin(p) && p.id !== inst.pinMap[pinId])!.id;
 }
 const otherHeader = (): string => Object.keys(getActiveBoard().i2cHeaders).find((key) => key !== state.active[0].i2cHeader)!;
@@ -84,7 +84,7 @@ const EFFECTIVE: ReadonlyArray<Action> = [
   },
   {
     name: 'choose the other supply rail', covers: 'setInstancePowerRail', prepare: addTwoModules,
-    run: () => setInstancePowerRail(instanceId(), getInstancePowerRail(state.active[0]) === '5V' ? '3V3' : '5V')
+    run: () => setInstancePowerRail(instanceId(), getInstancePowerRail(boardOf(state), state.active[0]) === '5V' ? '3V3' : '5V')
   },
   { name: 'choose another I2C address', covers: 'setInstanceI2CAddress', prepare: addTwoModules, run: () => setInstanceI2CAddress(instanceId(), '0x77') },
   { name: 'supply over the breadboard rails', covers: 'setPowerRailMode', prepare: addTwoModules, run: () => setPowerRailMode('rail') },
@@ -117,7 +117,7 @@ const WITHOUT_EFFECT: ReadonlyArray<Action> = [
   { name: 'add a module that may exist only once', run: () => addComponent('bmp280') },
   { name: 'remove an unknown module', run: () => removeComponent('inst_999') },
   { name: 'the supply mode that is already set', run: () => setPowerRailMode('smart') },
-  { name: 'the supply rail that is already set', run: () => setInstancePowerRail(instanceId(), getInstancePowerRail(state.active[0])!) },
+  { name: 'the supply rail that is already set', run: () => setInstancePowerRail(instanceId(), getInstancePowerRail(boardOf(state), state.active[0])!) },
   { name: 'the I2C address that is already set', run: () => setInstanceI2CAddress(instanceId(), getCompDef('bmp280')!.i2cAddr!) },
   { name: 'the pin that is already connected', run: () => reassignComponentPin(instanceId(1), 'VRX', state.active[1].pinMap.VRX!) },
   { name: 'a wire dropped where it was', run: () => connectModulePin(instanceId(1), 'VRX', { boardPinId: state.active[1].pinMap.VRX! }) },
@@ -226,7 +226,7 @@ describe('any order of steps', () => {
           at += nextUndo - undo;
         }
         expect(now, `action ${i}`).toBe(states[at]);
-        expect(projectStore.getDerived()).toEqual(deriveWorkspace());
+        expect(projectStore.getDerived()).toEqual(derive());
       }
       while (canRedoProject()) { await performRedo(); expect(captureSnapshot()).toBe(states[++at]); }
       while (canUndoProject()) { await performUndo(); expect(captureSnapshot()).toBe(states[--at]); }

@@ -4,6 +4,7 @@
 import { COPYRIGHT_AUTHOR, COPYRIGHT_NOTICE, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
 import { getCleanProjectName, getProjectSlug } from '../../core/project-name';
+import { state } from '../../core/state';
 import { getActiveBoard } from '../../boards';
 import { takeCleanPicture } from './clean-picture';
 
@@ -13,7 +14,8 @@ export function exportMasterSvg(): void {
 
   // Inject Inkscape-safe Dublin Core / RDF authorship metadata (zero <filter> tags)
   const boardTitle = getActiveBoard().shortName;
-  const titleText = escapeHtml(getCleanProjectName() ? `${getCleanProjectName()} — ${boardTitle} Wiring` : `${boardTitle} Wiring Diagram`);
+  const name = getCleanProjectName(state);
+  const titleText = escapeHtml(name ? `${name} — ${boardTitle} Wiring` : `${boardTitle} Wiring Diagram`);
   const metaDoc = new DOMParser().parseFromString(
     `<metadata xmlns="http://www.w3.org/2000/svg" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#">` +
     `<rdf:RDF><cc:Work rdf:about="">` +
@@ -36,7 +38,7 @@ export function exportMasterSvg(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${getProjectSlug(getActiveBoard().id)}-wiring.svg`;
+  a.download = `${getProjectSlug(state, getActiveBoard().id)}-wiring.svg`;
   a.click();
   URL.revokeObjectURL(url);
 }

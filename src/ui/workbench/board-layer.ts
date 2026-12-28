@@ -5,12 +5,13 @@ import { SVG_NS } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
-import { getCompDef, getPinOccupancy, getPendingPins, computeDipStates } from '../../core/hardware';
+import { getCompDef } from '../../core/hardware';
 import { buildBreadboardBaseLayer } from './breadboard-svg';
 import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
 import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
-import { getActiveBoard, getActiveOnboardDefs, getBoardGeometry, getOnboardDipIds, isBoardCarrierActive } from '../../boards';
+import { getActiveBoard, getActiveOnboardDefs, getBoardGeometry, isBoardCarrierActive } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
+import { projectStore } from '../../store';
 import { canvasSelection } from '../../store/canvas-selection';
 import { canvasDrags } from './canvas-drag';
 import { findCard } from './canvas-drawing';
@@ -20,7 +21,8 @@ import { panToComponent, refreshTouchHitSizes } from './layout';
 import { setTouchTarget } from '../input/touch-model';
 import { bindCanvasInfo } from './info-tip';
 import { bindBoardPinInfo } from './pin-info';
-import type { DipSwitchState, FlashTargetOptions } from '../../types';
+import { onboardBlockedText } from '../onboard-text';
+import type { DerivedWorkspace, FlashTargetOptions } from '../../types';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
 
 export function mountBoardSvg(svgText: string): void {
@@ -87,17 +89,12 @@ export function mountBoardSvg(svgText: string): void {
     bindCanvasInfo(r, (touch) => {
       const obDef = getActiveOnboardDefs().find((o) => o.id === z.id);
       if (!obDef) return null;
-      const dipStates = computeDipStates();
-      const dipIds = getOnboardDipIds(obDef);
-      const dips = dipIds.map((id) => dipStates.find((d) => d.id === id)).filter((d): d is DipSwitchState => Boolean(d));
-      const blockedDip = dips.find((d) => d.forcedOff);
-      const blocked = Boolean(blockedDip);
-      const isOn = dips.length ? (!blocked && dips.some((d) => d.on)) : Boolean(state.onboard[obDef.id]);
-      const hint = isOn
+      const obState = projectStore.getDerived().onboardStates[obDef.id];
+      const hint = obState.isOn
         ? t(touch ? 'touch.zoneDisable' : 'onboard.pcbClickDisable')
         : t(touch ? 'touch.zoneEnable' : 'onboard.pcbClickEnable');
-      const status = blocked
-        ? escapeHtml(obDef.isWirelessSlot ? t('onboard.wirelessBlocked') : t('onboard.disabledReason', { name: tOnboard(obDef, 'name'), reason: blockedDip?.reason || '' }))
+      const status = obState.isBlocked
+        ? escapeHtml(onboardBlockedText(obDef, obState))
         : `<span class="tip-accent">${escapeHtml(hint)}</span>`;
       return { html: `<strong>${escapeHtml(tOnboard(obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}` };
     }, { key: `zone:${z.id}`, activate: () => toggleOnboardComponent(z.id) });
@@ -293,36 +290,24 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
   }
 }
 
-export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): void {
+export function updateBoardSvgState({ board, dipStates, onboardStates, pinOccupancy, pendingPins }: DerivedWorkspace): void {
   const boardEl = getBoardPicture();
   if (!boardEl) return;
 
-  const dipById: Record<number, DipSwitchState> = {};
   for (const d of dipStates) {
-    dipById[d.id] = d;
     const slider = boardEl.querySelector<any>(`#dip-s1-${d.id}`);
     if (!slider) continue;
     slider.setAttribute('y', d.on ? '0.5' : '7.5');
     slider.setAttribute('fill', d.on ? '#ffffff' : (d.forcedOff ? '#fde047' : '#fca5a5'));
   }
 
-  const setObHl = (id: string, isOn: boolean): void => {
-    const g = boardEl.querySelector<any>(`#ob-hl-${id}`);
-    if (g) g.classList.toggle('active', !!isOn);
-  };
-  const board = getActiveBoard();
-  for (const ob of getActiveOnboardDefs()) {
-    const dipIds = getOnboardDipIds(ob);
-    const dips = dipIds.map((id) => dipById[id]).filter((d): d is DipSwitchState => Boolean(d));
-    const isOn = dips.length ? dips.some((d) => d.on) : Boolean(state.onboard[ob.id]);
-    setObHl(ob.id, isOn);
-  }
+  for (const [id, { isOn }] of Object.entries(onboardStates)) boardEl.querySelector(`#ob-hl-${id}`)?.classList.toggle('active', isOn);
 
   const hl = boardEl.querySelector<any>('#kcomp-pin-highlights');
   if (!hl) return;
   hl.innerHTML = '';
 
-  const pinOccupancy = getPinOccupancy();
+  const wantedPins = new Set(pendingPins.flatMap((pp) => pp.eligibleOnboard.map((c) => c.id)));
 
   const drawPinCross = (pt: { x: number; y: number }, ringCol: string, crossCol: string, fillCol: string): void => {
     const r = document.createElementNS(SVG_NS, 'circle');
@@ -344,19 +329,16 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
     hl.appendChild(xPath);
   };
 
-  const signalPins = Object.entries(board.pins).filter(([, meta]) => meta.signalPin).map(([id]) => id);
-  for (const bpId of signalPins) {
-    const pt = getActiveBoard().pins[bpId];
-    if (!pt) continue;
-    const { claim, onboard, isFree } = pinOccupancy(bpId);
+  for (const [bpId, pt] of Object.entries(board.pins)) {
+    if (!pt.signalPin) continue;
+    const { claim, onboard, isFree } = pinOccupancy[bpId];
     if (claim) continue; // External connected wire dot drawn below
 
     if (pt.blocked) {
       drawPinCross(pt, '#ef4444', '#fecaca', 'rgba(127, 29, 29, 0.72)');
     } else if (onboard) {
       drawPinCross(pt, '#f59e0b', '#fde68a', 'rgba(120, 53, 15, 0.68)');
-      const pendingNeed = getPendingPins().some((pp) => pp.eligibleOnboard.some((c) => c.id === bpId));
-      if (pendingNeed) {
+      if (wantedPins.has(bpId)) {
         const pulse = document.createElementNS(SVG_NS, 'circle');
         pulse.setAttribute('cx', String(pt.x));
         pulse.setAttribute('cy', String(pt.y));
@@ -389,7 +371,7 @@ export function updateBoardSvgState(dipStates: ReadonlyArray<DipSwitchState>): v
     for (const p of def.pins) {
       const bpId = inst.pinMap[p.id];
       if (!bpId) continue;
-      const pt = getActiveBoard().pins[bpId];
+      const pt = board.pins[bpId];
       if (!pt) continue;
       const c = document.createElementNS(SVG_NS, 'circle');
       c.setAttribute('cx', String(pt.x));

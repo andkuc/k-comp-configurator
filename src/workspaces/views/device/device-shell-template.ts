@@ -7,7 +7,7 @@ import {
   type DeviceSessionSnapshot,
   type FlashResetPreference
 } from '../../../services';
-import type { DerivedWorkspace } from '../../../store/bus';
+import type { DerivedWorkspace } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import { getExperimentalFlashNote, getMissingCapabilityCopy } from './capability-copy';
 import type { DeviceViewMode } from './shared';

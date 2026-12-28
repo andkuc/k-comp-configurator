@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Phase v0.5.0-b Verification: Circuit Patterns, E24 Physics, Modules on the Shield, Logical Signals -> Rules/Codegen/@KTEST
 import { describe, expect, it } from 'vitest';
-import { BOARDS, setActiveBoard } from '../boards';
+import { BOARDS } from '../boards';
 import { CATALOG } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import { buildSketchString } from '../core/codegen';
-import { computeDipStates, computeUsbCurrent } from '../core/hardware';
 import { buildSelfTestSpec } from '../core/selftest';
 import {
   CIRCUIT_PATTERNS,
@@ -27,13 +26,12 @@ import { projectStore, settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { giveEveryModuleArt } from './helpers/component-art';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 function resetBoard(boardId: string) {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
   state.active = [];
   state.codeBlocks = [];
@@ -137,16 +135,16 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
     expect(derived.netlist.shieldSignals).toHaveLength(3);
 
     // 2. DIP S1-6 (Buzzer on D9) is automatically forced OFF because Shield claims D9!
-    const dip6 = computeDipStates().find((d) => d.id === 6)!;
+    const dip6 = derive().dipStates.find((d) => d.id === 6)!;
     expect(dip6.forcedOff).toBe(true);
     expect(dip6.reason).toContain('fanMotor');
 
     // 3. USB power budget includes Shield current
-    const usb = computeUsbCurrent();
+    const usb = derive().usbCurrent;
     expect(usb.breakdown.some((b) => b.startsWith('Shield PCB:'))).toBe(true);
 
     // 4. C++ Codegen emits clean helpers for all 3 Shield signals
-    const cpp = buildSketchString(derived.dipStates);
+    const cpp = buildSketchString(state, derived);
     expect(cpp).toContain('#define PIN_SHIELD_FAN_MOTOR 9');
     expect(cpp).toContain('void setShieldFanMotorPwm(uint8_t duty)');
     expect(cpp).toContain('bool isShieldStopBtnPressed()');
@@ -186,7 +184,7 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
     state.shield = doc;
 
     const derived = projectStore.recompute();
-    const py = buildSketchString(derived.dipStates);
+    const py = buildSketchString(state, derived);
     expect(py).toContain('SHIELD_BATT_VOLTAGE_PIN = 4');
     expect(py).toContain('SHIELD_BATT_VOLTAGE_RATIO = 4.9000');
     expect(py).toContain('ADC(Pin(SHIELD_BATT_VOLTAGE_PIN), atten=ADC.ATTN_11DB)');

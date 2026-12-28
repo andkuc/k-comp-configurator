@@ -21,7 +21,7 @@ export const driverCardinalityRule: HardwareConstraintRule = {
 
     const byDriver = new Map<string, { driver: DriverSpec; instances: ActiveComponentInstance[]; onboardCount: number }>();
 
-    for (const inst of ctx.active) {
+    for (const inst of ctx.design.active) {
       const drv = findDriverForComponentInPack(pack, inst.compId);
       if (!drv) continue;
       const bucket = byDriver.get(drv.driverId) ?? { driver: drv, instances: [], onboardCount: 0 };
@@ -29,7 +29,7 @@ export const driverCardinalityRule: HardwareConstraintRule = {
       byDriver.set(drv.driverId, bucket);
     }
 
-    for (const [obId, enabled] of Object.entries(ctx.onboard)) {
+    for (const [obId, enabled] of Object.entries(ctx.design.onboard)) {
       if (!enabled) continue;
       const drv = findDriverForComponentInPack(pack, obId);
       if (!drv) continue;

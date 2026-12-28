@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic WebUSB USBasp Protocol, Brick-Guard, Tiny Arc Buddy & K-Comp V2 Optiboot Bootloader Test Suite
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOARDS, KCOMP_V2_BOARD, loadBoardBootloaderHex, setActiveBoard } from '../boards';
+import { BOARDS, KCOMP_V2_BOARD, loadBoardBootloaderHex } from '../boards';
 import { initI18n } from '../i18n';
 import {
   USBASP_FUNC_CONNECT,
@@ -32,7 +32,7 @@ import {
 } from '../services';
 import { appBus, projectStore, settingsStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 
 interface MockUsbaspTargetConfig {
   signature: [number, number, number];
@@ -321,15 +321,13 @@ describe('Device Workspace WebUSB USBasp UI Integration', () => {
     registerCompilerProvider(null);
     await deviceSession.resetForTests();
     resetWorkspaceShell();
-    setActiveBoard('kcomp-v2');
-    state.boardId = 'kcomp-v2';
+    useBoard('kcomp-v2');
     state.codeProfile = 'board-driver-cpp';
     document.body.innerHTML = '';
   });
 
   it('enables direct Build & Flash (USBasp), Flash .hex (USBasp) & Burn Fuses (8 MHz) on Tiny Arc Buddy when WebUSB is available', async () => {
-    const b = setActiveBoard('tinyarcbuddy');
-    state.boardId = b.id;
+    const b = useBoard('tinyarcbuddy');
     state.codeProfile = b.defaultCodeProfile;
     appBus.handle('codegen:getSketch', () => '#include <TinyArcBuddy.h>\nvoid setup() { buddyInit(); }\nvoid loop() {}\n');
 
@@ -393,8 +391,7 @@ describe('Device Workspace WebUSB USBasp UI Integration', () => {
   });
 
   it('shows K-Comp V2 Bootloader & Fuses USBasp card only in Intermediate/Professional presets (hidden in Beginner)', () => {
-    const b = setActiveBoard('kcomp-v2');
-    state.boardId = b.id;
+    const b = useBoard('kcomp-v2');
     state.codeProfile = b.defaultCodeProfile;
     setMockNavigatorUsb({
       async getDevices() {

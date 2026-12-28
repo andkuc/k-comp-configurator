@@ -3,7 +3,7 @@
 // Structure Patterns Contract Suite (Stages 1 & 2): All 24 Patterns, Board-Aware Defaults, Hard Cut, Zero-Collision Combinatorics & Declarative UI
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
 import { initI18n } from '../i18n';
 import en from '../i18n/en';
@@ -35,13 +35,12 @@ import {
 import { CPP_PATTERN_EMITTERS, emitCppPatterns } from '../core/codegen/patterns/cpp';
 import { PY_PATTERN_EMITTERS, emitPythonPatterns } from '../core/codegen/patterns/python';
 import { buildSketchModel } from '../core/codegen';
-import { computeDipStates } from '../core/hardware';
 import { validateProjectDocument } from '../core/document';
 import { projectStore } from '../store';
 import { buildPatternConfigEditorHtml } from '../ui/code-blocks-panel';
 import { PATTERN_DIAGRAMS, renderPatternDiagramSvg } from '../ui/patterns/diagrams';
 import { openBlockInfo, openBlocksOverview } from '../ui/block-guide';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 
 function makeEvalCtx(opts: {
   board?: BoardProfile;
@@ -70,8 +69,7 @@ function makeEvalCtx(opts: {
 function resetWorkbenchForCodegen(boardId: 'kcomp-v2' | 'esp32-s3-devkit', profile: CodeProfileId) {
   initI18n();
   projectStore.reset();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  useBoard(boardId);
   state.codeProfile = profile;
   state.active = [];
   state.codeBlocks = [];
@@ -360,7 +358,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     state.onboard.onboard_joystick = true;
     state.codeBlocks = [...all19UniversalPlusMulti, ...allHwContext];
 
-    const code = buildSketchModel(computeDipStates()).plainText;
+    const code = buildSketchModel(state, derive()).plainText;
 
     const idxInclude = code.indexOf('#include <kcomp_oled_grid.h>');
     const idxDefine = code.indexOf('#define STATE_IDLE 0');
@@ -403,7 +401,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     resetWorkbenchForCodegen('esp32-s3-devkit', 'generic-scaffold');
     state.codeBlocks = [...all19UniversalPlusMulti, ...allHwContext];
 
-    const code = buildSketchModel(computeDipStates()).plainText;
+    const code = buildSketchModel(state, derive()).plainText;
     expect(code).toContain('void IRAM_ATTR onIrqEventIsr() {');
     expect(code).toContain('void IRAM_ATTR onIrqEventIsr2() {');
     expect(code).toContain('struct SensorData {');
@@ -416,7 +414,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
     resetWorkbenchForCodegen('esp32-s3-devkit', 'micropython-esp32');
     state.codeBlocks = [...all19UniversalPlusMulti, ...allHwContext];
 
-    const code = buildSketchModel(computeDipStates()).plainText;
+    const code = buildSketchModel(state, derive()).plainText;
     expect(code).toContain('from machine import Pin');
     expect(code).toContain('class SensorData:');
     expect(code).toContain('__slots__ = ("timestamp_ms", "raw_value", "valid")');
@@ -469,7 +467,7 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
           state.codeBlocks = withEva
             ? [...all19UniversalPlusMulti]
             : all19UniversalPlusMulti.filter((b) => b.type !== 'eva');
-          const pyCode = buildSketchModel(computeDipStates()).plainText;
+          const pyCode = buildSketchModel(state, derive()).plainText;
           const res = spawnSync(pyBin, ['-c', 'import ast, sys; ast.parse(sys.stdin.read())'], {
             input: pyCode,
             encoding: 'utf-8'

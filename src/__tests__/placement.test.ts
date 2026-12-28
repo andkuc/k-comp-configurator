@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, getBoardGeometry, setActiveBoard } from '../boards';
+import { getActiveOnboardDefs, getBoardGeometry } from '../boards';
 import { GRID_SNAP } from '../core/constants';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
@@ -23,7 +23,7 @@ import {
   rotatePlacement
 } from '../ui/workbench/placement/session';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
-import { state } from './helpers/project-state';
+import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
@@ -73,8 +73,7 @@ describe('#70 resolveGhostPlacement()', () => {
 
 function resetWorkbench(): void {
   initI18n();
-  setActiveBoard('kcomp-v2');
-  state.boardId = 'kcomp-v2';
+  useBoard('kcomp-v2');
   state.codeProfile = 'board-driver-cpp';
   state.active = [];
   resetCanvasDrawing();

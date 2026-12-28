@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveBoard, getActiveOnboardDefs, setActiveBoard, getBoardPresets } from '../boards';
+import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveBoard, getActiveOnboardDefs, getBoardPresets } from '../boards';
 import { getNetMeta } from '../core/net-meta';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
-import { computeCriticalWarnings, computeDipStates, computeSramBreakdown, computeUartAssignments } from '../core/hardware';
 import { buildSketchString } from '../core/codegen';
 import { CODE_PROFILES, getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
@@ -13,17 +12,15 @@ import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCa
 import { buildCarrierBreadboardLayer, renderCarrierActiveOverlay } from '../ui/workbench/carrier-breadboard-svg';
 import { getBoardGeometry, isBoardCarrierActive } from '../boards';
 import { addComponent, loadPreset, openProject, serializeProjectDocument } from '../store/project';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing, updateCanvasDrawing, wireKeyOf } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 
 function resetForBoard(boardId: string) {
   initI18n();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = !!board.carrier?.defaultEnabled;
   state.active = [];
   resetCanvasDrawing();
   state.codeBlocks = [];
@@ -61,13 +58,13 @@ describe('Declarative Multi-Board Schema & Mechanical Spec (v0.2.0)', () => {
     expect(esp.capabilities.hasBreadboard).toBe(false);
     expect(esp.mechanical?.headers).toHaveLength(2);
     expect(esp.mechanical?.keepOutZones?.some((z) => z.id === 'ANTENNA_KEEPOUT')).toBe(true);
-    expect(computeDipStates()).toEqual([]);
+    expect(derive().dipStates).toEqual([]);
   });
 
   it('starts ESP32-S3 with all onboard features disabled and 512 KB SRAM model', () => {
     expect(state.onboard.onboard_wifi).toBe(false);
     expect(state.onboard.onboard_rgb_led).toBe(false);
-    const sram = computeSramBreakdown();
+    const sram = derive().sram;
     expect(sram.total).toBe(524288);
     expect(sram.used).toBe(32768);
   });
@@ -82,11 +79,11 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     expect(bmi?.pinMap.VIN).toMatch(/^3V3_/);
     expect(bmi?.pinMap.SDA).toBe('GPIO8');
     expect(bmi?.pinMap.SCL).toBe('GPIO9');
-    expect(computeCriticalWarnings()).toHaveLength(0);
+    expect(derive().warnings).toHaveLength(0);
 
     // 5V-only analog sensor (MQ-2) triggers a critical 3.3V logic-level warning
     await addComponent('mq2');
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.critical && /3\.3V|3,3V/i.test(w.text))).toBe(true);
   });
 
@@ -95,11 +92,11 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     await addComponent('ad8232');
     const ecg = state.active.find((a) => a.compId === 'ad8232');
     expect(ESP32_S3_DEVKIT_BOARD.capabilities.adc1Pins).toContain(ecg?.pinMap.OUTPUT);
-    expect(computeCriticalWarnings().some((w) => /ADC2/i.test(w.text))).toBe(false);
+    expect(derive().warnings.some((w) => /ADC2/i.test(w.text))).toBe(false);
 
     // Manually moving analog signal onto an ADC2 pin (GPIO15) while Wi-Fi is active must raise critical ADC2 conflict
     ecg!.pinMap.OUTPUT = 'GPIO15';
-    expect(computeCriticalWarnings().some((w) => w.critical && /ADC2/i.test(w.text))).toBe(true);
+    expect(derive().warnings.some((w) => w.critical && /ADC2/i.test(w.text))).toBe(true);
   });
 
   it('avoids strapping pins automatically and raises an advisory if manually assigned', async () => {
@@ -110,16 +107,16 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     expect(strapSet.has(gps.pinMap.RX!)).toBe(false);
 
     gps.pinMap.TX = 'GPIO0';
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.advisory && w.text.includes('GPIO0'))).toBe(true);
   });
 
   it('assigns HW-UART1/2 with high-baud priority and falls back to SW-UART cleanly on a 3rd UART', async () => {
     await addComponent('gy-neo6m');
     await addComponent('as608');
-    expect(computeCriticalWarnings().some((w) => /SoftwareSerial|UART/i.test(w.text))).toBe(false);
+    expect(derive().warnings.some((w) => /SoftwareSerial|UART/i.test(w.text))).toBe(false);
 
-    const assigns2 = computeUartAssignments();
+    const assigns2 = derive().uartAssignments;
     const as608Inst = state.active.find((a) => a.compId === 'as608')!;
     const gpsInst = state.active.find((a) => a.compId === 'gy-neo6m')!;
     expect(assigns2[as608Inst.instanceId].kind).toBe('hw');
@@ -129,14 +126,14 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
 
     // 3rd low-baud UART (HC-12, 9600 baud) falls back to SW-UART with an advisory (not hard critical)
     await addComponent('hc12');
-    const assigns3 = computeUartAssignments();
+    const assigns3 = derive().uartAssignments;
     const hc12Inst = state.active.find((a) => a.compId === 'hc12')!;
     expect(assigns3[hc12Inst.instanceId].kind).toBe('sw');
     expect(assigns3[hc12Inst.instanceId].badgeLabel).toBe('SW-UART');
-    expect(computeCriticalWarnings().some((w) => w.advisory && /Software UART|EspSoftwareSerial/i.test(w.text))).toBe(true);
+    expect(derive().warnings.some((w) => w.advisory && /Software UART|EspSoftwareSerial/i.test(w.text))).toBe(true);
 
     // Codegen emits Serial1, Serial2 AND EspSoftwareSerial fallback for the 3rd UART
-    const code = buildSketchString([]);
+    const code = buildSketchString(state, derive());
     expect(code).toContain('Serial1.begin(57600');
     expect(code).toContain('Serial2.begin(9600');
     expect(code).toContain('EspSoftwareSerial::UART');
@@ -147,7 +144,7 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     await addComponent('ld2450');
     await addComponent('as608');
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     expect(warns.some((w) => w.critical && /baud|Software UART/i.test(w.text))).toBe(true);
   });
 
@@ -261,7 +258,7 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
     await addComponent('bmi160');
     await addComponent('gy-neo6m');
 
-    const code = buildSketchString([]);
+    const code = buildSketchString(state, derive());
     expect(code).toContain('#define I2C_SDA_PIN 8');
     expect(code).toContain('#define I2C_SCL_PIN 9');
     expect(code).toContain('Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);');
@@ -275,7 +272,7 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
     await addComponent('bmi160');
     await addComponent('hc12');
 
-    const code = buildSketchString([]);
+    const code = buildSketchString(state, derive());
     expect(code).toContain('#include <kcomp_bmi160.h>');
     expect(code).toContain('BETA: GY-BMI160');
     expect(code).toContain('ATmega328P-only');
@@ -338,14 +335,14 @@ describe('Board-Filtered Presets & Multi-Board Lab Sheet (v0.2.7)', () => {
     expect(state.onboard.onboard_wifi).toBe(true);
     expect(state.onboard.onboard_rgb_led).toBe(true);
     expect(state.active).toHaveLength(3);
-    expect(computeCriticalWarnings().filter((w) => w.critical)).toHaveLength(0);
+    expect(derive().warnings.filter((w) => w.critical)).toHaveLength(0);
 
     // Loading ESP32 Biometric & Dual-UART preset uses ADC1 + 2x HW-UART with 0 critical warnings
     await loadPreset('esp32_bio_lab');
     expect(state.onboard.onboard_wifi).toBe(true);
     expect(state.onboard.onboard_rgb_led).toBe(false);
     expect(state.active).toHaveLength(4);
-    expect(computeCriticalWarnings().filter((w) => w.critical)).toHaveLength(0);
+    expect(derive().warnings.filter((w) => w.critical)).toHaveLength(0);
 
     // Loading a K-Comp V2 preset automatically switches board to kcomp-v2
     await loadPreset('driver_license');

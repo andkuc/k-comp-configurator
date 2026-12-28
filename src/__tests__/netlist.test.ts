@@ -1,24 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, setActiveBoard } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
 import { CATALOG } from '../catalog';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
-import { computeCriticalWarnings, computeUartAssignments } from '../core/hardware';
 import { deriveElectricalNetlist } from '../core/netlist';
 import { syncHardwareAndCircuitToShield } from '../core/circuit/shield-sync';
 import { addComponent, reassignComponentPin } from '../store/project';
-import { state } from './helpers/project-state';
+import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 
 function setupBoard(boardId: string) {
   initI18n();
-  const board = setActiveBoard(boardId);
-  state.boardId = board.id;
+  const board = useBoard(boardId);
   state.codeProfile = board.defaultCodeProfile;
-  state.carrierEnabled = !!board.carrier?.defaultEnabled;
   state.active = [];
   resetCanvasDrawing();
   state.onboard = {};
@@ -44,7 +41,7 @@ describe('Pure Headless Electrical Netlist Engine (v0.2.9)', () => {
       active: state.active,
       onboard: state.onboard,
       carrierEnabled: true,
-      uartAssignments: computeUartAssignments()
+      uartAssignments: derive().uartAssignments
     });
 
     expect(netlist.boardId).toBe('esp32-s3-devkit');
@@ -106,7 +103,7 @@ describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
     const ecg = state.active[0];
     ecg.pinMap.OUTPUT = 'GPIO15';
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     const adc2Warn = warns.find((w) => w.critical && /ADC2/i.test(w.text));
     expect(adc2Warn).toBeDefined();
     expect(adc2Warn!.quickActions).toHaveLength(1);
@@ -116,7 +113,7 @@ describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
 
     expect(reassignComponentPin(qa.instanceId, qa.compPinId, qa.newPinId)).toBe(true);
     expect(ecg.pinMap.OUTPUT).toBe(qa.newPinId);
-    expect(computeCriticalWarnings().some((w) => /ADC2/i.test(w.text))).toBe(false);
+    expect(derive().warnings.some((w) => /ADC2/i.test(w.text))).toBe(false);
   });
 
   it('provides a 1-click quick-fix to move a module off a strapping pin (GPIO0)', async () => {
@@ -124,7 +121,7 @@ describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
     const gps = state.active[0];
     gps.pinMap.TX = 'GPIO0';
 
-    const warns = computeCriticalWarnings();
+    const warns = derive().warnings;
     const strapWarn = warns.find((w) => w.advisory && w.text.includes('GPIO0'));
     expect(strapWarn).toBeDefined();
     expect(strapWarn!.quickActions).toHaveLength(1);
@@ -133,6 +130,6 @@ describe('ESP32-S3 1-Click Warning Quick-Fix Actions', () => {
     expect(ESP32_S3_DEVKIT_BOARD.capabilities.strappingPins).not.toContain(qa.newPinId);
 
     reassignComponentPin(qa.instanceId, qa.compPinId, qa.newPinId);
-    expect(computeCriticalWarnings().some((w) => w.text.includes('GPIO0'))).toBe(false);
+    expect(derive().warnings.some((w) => w.text.includes('GPIO0'))).toBe(false);
   });
 });

@@ -15,53 +15,25 @@ import {
   resolveDriverPdfLink
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
-import { computeDipStates, getExternalPinClaims } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
 import { state } from '../../core/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
-import type { BoardOnboardPeripheral, DipSwitchState } from '../../types';
+import { projectStore } from '../../store';
+import type { BoardOnboardPeripheral, DerivedWorkspace } from '../../types';
 import { $ } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
+import { onboardBlockedText } from '../onboard-text';
 import { getInfoDialogId, openInfoDialog } from './info-dialog';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 
-export interface OnboardStatusSummary {
-  isOn: boolean;
-  extBlocked: boolean;
-  blockReason: string;
-  dip: DipSwitchState | null;
-}
-
-export function getOnboardStatusSummary(
-  ob: BoardOnboardPeripheral,
-  dipStates: ReadonlyArray<DipSwitchState>
-): OnboardStatusSummary {
-  const extClaims = getExternalPinClaims();
-  const dipIds = getOnboardDipIds(ob);
-  const dips = dipIds
-    .map((id) => dipStates.find((d) => d.id === id))
-    .filter((d): d is DipSwitchState => Boolean(d));
-  const claimedPin = Array.isArray(ob.pins) ? ob.pins.find((p) => Boolean(extClaims[p.pinId])) : null;
-  const blockedDip = dips.find((d) => d.forcedOff) || null;
-  const extBlocked = Boolean(blockedDip || (!dips.length && claimedPin));
-  const isOn = dips.length
-    ? (!extBlocked && dips.some((d) => d.on))
-    : (!extBlocked && Boolean(state.onboard[ob.id]));
-  const blockReason = blockedDip
-    ? (ob.isWirelessSlot ? t('onboard.wirelessBlocked') : blockedDip.reason)
-    : (claimedPin ? extClaims[claimedPin.pinId].compName : '');
-  return { isOn, extBlocked, blockReason, dip: dips[0] || null };
-}
-
-function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, boardName: string): string {
-  const extClaims = getExternalPinClaims();
+function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, { board, pinClaims }: DerivedWorkspace): string {
   const pins = ob.pins || [];
   if (!pins.length) {
     return `<p class="info-connect-summary">${escapeHtml(ob.pinInfo || t('info.onboardNoPinsNote'))}</p>`;
   }
 
   const rowsHtml = pins.map((binding) => {
-    const claim = extClaims[binding.pinId];
+    const claim = pinClaims[binding.pinId];
     const roleLabel = binding.roleLabel || binding.pinId;
     const dipNote = binding.dip ? `S1-${binding.dip}` : (binding.hardwired ? t('info.onboardHardwired') : '');
     const statusCls = claim ? 'is-used' : 'is-assigned';
@@ -82,7 +54,7 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, boardName: string)
     <div class="info-pin-grid">
       <div class="info-pin-grid-head">
         <span>${escapeHtml(t('info.pinColModule'))}</span>
-        <span>${escapeHtml(t('info.pinColBoard', { board: boardName }))}</span>
+        <span>${escapeHtml(t('info.pinColBoard', { board: board.shortName }))}</span>
       </div>
       ${rowsHtml}
     </div>`;
@@ -128,8 +100,8 @@ export function openOnboardInfo(obId: string): boolean {
     });
   }
 
-  const dipStates = computeDipStates();
-  const status = getOnboardStatusSummary(ob, dipStates);
+  const derived = projectStore.getDerived();
+  const status = derived.onboardStates[ob.id];
   const title = tOnboard(ob, 'name');
   const pinInfo = ob.pinInfo || '';
   const accent = ob.accent || '#38bdf8';
@@ -148,7 +120,7 @@ export function openOnboardInfo(obId: string): boolean {
     activeDriver?.loopContract.required && activeDriver.loopContract.updateFn && activeDriver.loopContract.maxPeriodMs
       ? `<span class="badge badge-warn">⏱ ${escapeHtml(t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs }))}</span>`
       : '';
-  const statusBadge = status.extBlocked
+  const statusBadge = status.isBlocked
     ? `<span class="badge badge-warn">${escapeHtml(t('info.onboardStatusBlocked'))}</span>`
     : status.isOn
       ? `<span class="badge badge-analog">${escapeHtml(t('info.onboardStatusActive'))}</span>`
@@ -231,14 +203,14 @@ export function openOnboardInfo(obId: string): boolean {
       </div>
     </div>
 
-    ${status.extBlocked ? `<div class="comp-warn-note danger">⚠ ${escapeHtml(t('onboard.disabledReason', { name: title, reason: status.blockReason }))}</div>` : ''}
+    ${status.isBlocked ? `<div class="comp-warn-note danger">⚠ ${escapeHtml(onboardBlockedText(ob, status))}</div>` : ''}
 
     ${unified.electricalHtml}
     ${unified.factsAndFlowHtml}
 
     <div class="info-section">
       <h3>🔌 ${escapeHtml(t('info.onboardPinsTitle'))}</h3>
-      ${buildOnboardPinTableHtml(ob, board.shortName)}
+      ${buildOnboardPinTableHtml(ob, derived)}
     </div>
 
     ${unified.pitfallsHtml}
@@ -271,8 +243,8 @@ export function openOnboardInfo(obId: string): boolean {
   const addBtn = $('#btnInfoAddComp') as HTMLButtonElement | null;
   if (addBtn) {
     addBtn.dataset.compId = obId;
-    addBtn.disabled = status.extBlocked;
-    addBtn.textContent = status.extBlocked
+    addBtn.disabled = status.isBlocked;
+    addBtn.textContent = status.isBlocked
       ? t('info.onboardStatusBlocked')
       : (status.isOn ? t('info.btnDisableOnboard') : t('info.btnEnableOnboard'));
   }

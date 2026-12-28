@@ -8,14 +8,13 @@ import { state } from '../../core/state';
 import { getCleanProjectName } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
-import {
-  getCompDef, getDisplayLabel, computeDipStates, computeCriticalWarnings,
-  computeCurrentBudget, computeSram, computeSupplies, computeUartAssignments, moduleRequires5vLogicWarning
-} from '../../core/hardware';
+import { getCompDef, getDisplayLabel, moduleRequires5vLogicWarning } from '../../core/hardware';
 import { getCanvasDrawing, wireKeyOf } from '../workbench/canvas-drawing';
 import { takeCleanPicture } from '../workbench/clean-picture';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
-import { getActiveBoard, getActiveOnboardDefs, getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
+import { getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
+import { projectStore } from '../../store';
+import type { DerivedWorkspace } from '../../types';
 import { buildSupplyBomLines } from './labsheet-supply';
 import { listJumperPins, listSupplyWires, listWiredPins, needsMotorSupply, pinDestination } from './labsheet-wires';
 
@@ -31,9 +30,8 @@ function classifyWireColor(hex: string | undefined) {
 
 // Compute complete board-aware Bill of Materials (BOM) & physical Jumper Wire counts (M-F, M-M, F-F, Grove, colors)
 
-function buildBomData() {
+function buildBomData({ board, supplies }: DerivedWorkspace) {
   const { rails, feeders } = getCanvasDrawing();
-  const board = getActiveBoard();
   const isBaseDipBoard = board.capabilities.hasDipSwitches;
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
   const isStandaloneMaleHeader = !isBaseDipBoard && !carrierActive;
@@ -68,7 +66,7 @@ function buildBomData() {
   for (const [compId, qty] of byComp.entries()) {
     const def = getCompDef(compId);
     if (!def) continue;
-    if (moduleRequires5vLogicWarning(def)) needsLevelShifter = true;
+    if (moduleRequires5vLogicWarning(board, def)) needsLevelShifter = true;
     let src = t('print.bomAssortment');
     if (def.onboardWirelessSlot) src = t('print.bomOnboardSlot');
     else if (def.protoArea) src = isBaseDipBoard ? t('print.bomProtoArea') : t('print.bomBreadboardMount');
@@ -206,7 +204,7 @@ function buildBomData() {
 
   const totalJumpers = mfCount + mmCount + ffCount;
   return {
-    items: [...items, ...buildSupplyBomLines(state.circuit, computeSupplies())],
+    items: [...items, ...buildSupplyBomLines(state.circuit, supplies)],
     mfCount,
     mmCount,
     ffCount,
@@ -224,23 +222,21 @@ export function openPrintStopSheet() {
   $('#btnPrintTabLab')?.classList.add('active');
   $('#btnPrintTabCharter')?.classList.remove('active');
   $('#btnPrintShareLink')?.classList.add('hidden');
-  const board = getActiveBoard();
+  const derived = projectStore.getDerived();
+  const { board, dipStates, warnings, uartAssignments, supplies } = derived;
   const modeOb = board.onboardPeripherals.find((o) => o.modeVariants?.length);
   const hasModeToggle = Boolean(modeOb);
   const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
 
-  const dipStates = computeDipStates();
-  const warnings = computeCriticalWarnings();
-  const sramUsed = computeSram();
+  const sramUsed = derived.sram.used;
   const sramPct = Math.round((sramUsed / board.electrical.sramBytes) * 100);
   const ramFmt = formatRamAmount(sramUsed, board.electrical.sramBytes);
-  const current = computeCurrentBudget();
-  const uartAssigns = computeUartAssignments();
+  const current = derived.currentBudget;
 
   // The picture first: drawing the canvas works out the rails and feeders that the BOM counts
   const picture = takeCleanPicture();
   const svgMarkup = picture ? new XMLSerializer().serializeToString(picture) : '';
-  const bom = buildBomData();
+  const bom = buildBomData(derived);
   const { rails, feeders, carrierHoles } = getCanvasDrawing();
 
   // BOM Table Rows
@@ -307,8 +303,8 @@ export function openPrintStopSheet() {
         active: true
       }
     ];
-    for (const ob of getActiveOnboardDefs()) {
-      const isOn = !!state.onboard[ob.id];
+    for (const ob of board.onboardPeripherals) {
+      const { isOn } = derived.onboardStates[ob.id];
       cfgCards.push({
         title: tOnboard(ob, 'shortName') || ob.name,
         val: isOn ? t('common.on') : t('common.off'),
@@ -325,9 +321,9 @@ export function openPrintStopSheet() {
         active: i2cCount > 0
       });
     }
-    const uartList = Object.entries(uartAssigns);
+    const uartList = Object.values(uartAssignments);
     if (uartList.length) {
-      const summary = uartList.map(([, u]) => u.badgeLabel).join(', ');
+      const summary = uartList.map((u) => u.badgeLabel).join(', ');
       cfgCards.push({
         title: t('print.cfgUartTitle'),
         val: summary,
@@ -382,13 +378,13 @@ export function openPrintStopSheet() {
         </tr>`);
     }
   }
-  const wiring = { board, circuit: state.circuit, supplies: computeSupplies() };
+  const wiring = { board, circuit: state.circuit, supplies };
   for (const inst of state.active) {
     const def = getCompDef(inst.compId);
     if (!def) continue;
     const role = getDisplayLabel(def);
     const protoTag = def.protoArea ? ` [${t('info.badgeProto')}]` : '';
-    const uInfo = uartAssigns[inst.instanceId] || null;
+    const uInfo = uartAssignments[inst.instanceId] || null;
     const uartTag = uInfo
       ? ` <span class="print-uart-tag ${uInfo.kind === 'hw' ? 'is-hw' : 'is-sw'}">${escapeHtml(uInfo.badgeLabel)}</span>`
       : '';
@@ -461,7 +457,7 @@ export function openPrintStopSheet() {
     </div>
 
     <div class="print-meta-grid">
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiProject'))}</div><div class="print-kpi-val">${escapeHtml(getCleanProjectName() || t('print.kpiUntitled'))}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiProject'))}</div><div class="print-kpi-val">${escapeHtml(getCleanProjectName(state) || t('print.kpiUntitled'))}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiBoard'))}</div><div class="print-kpi-val">${escapeHtml(board.name)}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiJumpers'))}</div><div class="print-kpi-val">${escapeHtml(jumperKpiVal)}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiCurrent'))}</div><div class="print-kpi-val">~${current.total} mA / ${current.max} mA</div></div>

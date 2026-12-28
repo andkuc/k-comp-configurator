@@ -12,7 +12,8 @@ import {
   isWebSerialAvailable,
   type DeviceSessionSnapshot
 } from '../../services';
-import { appBus, type DerivedWorkspace } from '../../store/bus';
+import { appBus } from '../../store/bus';
+import type { DerivedWorkspace } from '../../types';
 import { settingsStore } from '../../store/settings';
 import { uiSessionStore } from '../../store/ui-session';
 import { getSizeClass, matchesViewport, onViewportChange } from '../../ui/layout/viewport';
@@ -298,7 +299,7 @@ export function createDeviceWorkspaceModule(): WorkspaceModule {
         plotter = null;
       }
       plotter = createDevicePlotter(plotPane, t, (dataUrl) => {
-        triggerDataUrlDownload(`${getProjectSlug('kcomp')}-plot.png`, dataUrl);
+        triggerDataUrlDownload(`${getProjectSlug(state, 'kcomp')}-plot.png`, dataUrl);
       });
     }
 

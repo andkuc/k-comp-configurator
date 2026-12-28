@@ -4,7 +4,6 @@
 import { getNetMeta } from '../../core/net-meta';
 import { state } from '../../core/state';
 import { $ } from '../dom-utils';
-import { computeUartAssignments } from '../../core/hardware';
 import { allocateBreadboardRails } from '../../core/breadboard';
 import { allocateCarrierBreadboardConnections } from '../../core/carrier-breadboard';
 import {
@@ -12,6 +11,7 @@ import {
   routeSmartWires, buildCurvedWirePath, buildCurvedFeederPath, type Point2D
 } from '../../core/routing';
 import { getActiveBoard } from '../../boards';
+import { projectStore } from '../../store';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
 import { isLightTheme } from '../../store/ui-session';
@@ -65,7 +65,7 @@ export function renderWiresAndHandles(
     dotOutline: light ? '#334155' : '#0f172a'
   };
 
-  const uartAssigns = computeUartAssignments();
+  const uartAssigns = projectStore.getDerived().uartAssignments;
   const uartValues = Object.values(uartAssigns);
   const hasHwUart = uartValues.some((u) => u.kind === 'hw');
   const hasSwUart = uartValues.some((u) => u.kind === 'sw');

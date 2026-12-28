@@ -98,7 +98,7 @@ function listPinTargets(inst: ActiveComponentInstance, def: ComponentDef, pin: C
   const occupied = isBoardCarrierActive(board, state.carrierEnabled) ? collectOccupiedCarrierHoles(inst.instanceId, pin.id) : null;
   const valid: WireDropTarget[] = [];
   const locked: LockedDropTarget[] = [];
-  for (const c of getSuitableBoardPins(pin, inst.instanceId, pin.id, def)) {
+  for (const c of getSuitableBoardPins(state, { spec: pin, def, instanceId: inst.instanceId })) {
     const raw = board.pins[c.id];
     if (c.takenBy || !raw) continue;
     if (c.onboardBy) {
@@ -176,6 +176,6 @@ function attachmentAt(target: WireDropTarget, instanceId: string, pinId: string,
   if (!SHARED_ATTACHMENT_ROLES.includes(role)) return null;
   const board = getActiveBoard();
   if (isBoardCarrierActive(board, state.carrierEnabled)) return { kind: 'carrier-row' };
-  const isTaken = Boolean(getPinUsageCounts(instanceId, pinId)[target.boardPinId]);
+  const isTaken = Boolean(getPinUsageCounts(state, { instanceId, compPinId: pinId })[target.boardPinId]);
   return board.breadboard && isTaken ? { kind: 'board-breadboard', forceRail: true } : null;
 }

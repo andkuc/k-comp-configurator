@@ -5,10 +5,10 @@ import { expect } from 'vitest';
 import { getActiveBoard } from '../../boards';
 import { addDiscretePart, createEmptyCircuit, resolvePartChoice } from '../../core/circuit';
 import { state } from '../../core/state';
-import { deriveWorkspace, projectStore } from '../../store';
+import { projectStore } from '../../store';
 import { addComponent, getHistoryDepth, performRedo, performUndo, setCircuit } from '../../store/project';
 import type { CircuitDocument } from '../../types';
-import { captureSnapshot } from './project-state';
+import { captureSnapshot, derive } from './project-state';
 
 /** Undo and redo steps. */
 export const steps = (): number[] => [getHistoryDepth().undo, getHistoryDepth().redo];
@@ -29,7 +29,7 @@ export const circuitOf = (...choices: string[]): CircuitDocument => choices.redu
 export const putCircuit = (...choices: string[]): void => setCircuit(circuitOf(...choices));
 
 function expectFreshDerived(when: string): void {
-  expect(projectStore.getDerived(), `derived data ${when}`).toEqual(deriveWorkspace());
+  expect(projectStore.getDerived(), `derived data ${when}`).toEqual(derive());
 }
 
 /** Does something that changes the project: one step, and undo and redo lead to exactly the same project again. */
