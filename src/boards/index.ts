@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative Multi-Board Package Registry (Auto-Discovered via Vite Glob, Zero Hardcoded Board Lists)
-import type { BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, PresetDef } from '../types';
+import type { BoardCarrierSpec, BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BoardSetup, PresetDef } from '../types';
 
 export { validateBoardJson, type BoardValidationResult } from './board-validator';
 export { getBoardL10n, isBoardL10nLoaded, loadBoardL10n, registerBoardL10n } from './board-l10n';
@@ -25,9 +25,12 @@ const rawBoard3dSvgUrls = import.meta.glob('./*/board-3d.svg', {
   import: 'default'
 }) as Record<string, string>;
 
+/** The folder says which board a preset is for; what a file says about it itself does not count. */
+type RawPresetJson = Omit<PresetDef, 'boardId'>;
+
 const rawPresetModules = import.meta.glob('./*/presets.json', { eager: true }) as Record<
   string,
-  { default: PresetDef[] } | PresetDef[]
+  { default: RawPresetJson[] } | RawPresetJson[]
 >;
 
 const rawBootloaderHexLoaders = import.meta.glob('./*/bootloader.hex', {
@@ -71,11 +74,11 @@ export async function loadBoardBootloaderHex(boardId: string): Promise<string | 
 const presetsByBoardId = new Map<string, PresetDef[]>();
 for (const [path, mod] of Object.entries(rawPresetModules)) {
   const folder = extractFolderId(path);
-  const rawList = ((mod as { default?: PresetDef[] })?.default ?? mod) as PresetDef[];
+  const rawList = ((mod as { default?: RawPresetJson[] })?.default ?? mod) as RawPresetJson[];
   if (!folder || !Array.isArray(rawList)) continue;
   presetsByBoardId.set(
     folder,
-    rawList.map((p) => ({ ...p, boardId: p.boardId || folder }))
+    rawList.map((p) => ({ ...p, boardId: folder }))
   );
 }
 
@@ -111,9 +114,6 @@ export const DEFAULT_BOARD_ID = BOARDS['kcomp-v2'] ? 'kcomp-v2' : (discoveredBoa
 export const KCOMP_V2_BOARD: BoardProfile = BOARDS['kcomp-v2'];
 export const ESP32_S3_DEVKIT_BOARD: BoardProfile = BOARDS['esp32-s3-devkit'];
 
-let activeBoardId = DEFAULT_BOARD_ID;
-let activeCarrierEnabled = Boolean(BOARDS[DEFAULT_BOARD_ID]?.carrier?.defaultEnabled);
-
 export function getBoardById(boardId: string | null | undefined): BoardProfile | null {
   if (!boardId) return null;
   return BOARDS[boardId] || null;
@@ -124,27 +124,16 @@ export function boardOf({ boardId }: { readonly boardId: string }): BoardProfile
   return BOARDS[boardId] ?? BOARDS[DEFAULT_BOARD_ID];
 }
 
-export function getActiveBoard(): BoardProfile {
-  return BOARDS[activeBoardId] || BOARDS[DEFAULT_BOARD_ID] || discoveredBoards[0];
-}
-
-export function setActiveBoard(boardId: string): BoardProfile {
-  activeBoardId = BOARDS[boardId] ? boardId : DEFAULT_BOARD_ID;
-  const board = getActiveBoard();
-  activeCarrierEnabled = Boolean(board.carrier?.defaultEnabled);
-  return board;
-}
-
-export function setActiveCarrierEnabled(enabled: boolean): void {
-  const board = getActiveBoard();
-  activeCarrierEnabled = Boolean(board.carrier && enabled);
+/** The breadboard this board sits on. */
+export function carrierOf(design: BoardSetup): BoardCarrierSpec | null {
+  return (design.carrierEnabled && boardOf(design).carrier) || null;
 }
 
 export function listBoards(): BoardProfile[] {
   return Object.values(BOARDS);
 }
 
-export function getBoardPresets(boardId: string = getActiveBoard().id): PresetDef[] {
+export function getBoardPresets(boardId: string): PresetDef[] {
   return presetsByBoardId.get(boardId) || [];
 }
 
@@ -157,7 +146,7 @@ export function listAllPresets(): PresetDef[] {
   return all;
 }
 
-export function boardSupportsExternalModules(board: BoardProfile = getActiveBoard()): boolean {
+export function boardSupportsExternalModules(board: BoardProfile): boolean {
   return board.capabilities.supportsExternalModules !== false;
 }
 
@@ -184,28 +173,18 @@ export function getNextOnboardVariantId(
   return ob.modeVariants[(idx + 1) % ob.modeVariants.length].id;
 }
 
-/** The parts of the active board. */
-export function getActiveOnboardDefs(): BoardOnboardPeripheral[] {
-  return getActiveBoard().onboardPeripherals || [];
-}
-
 export function getOnboardDipIds(ob: BoardOnboardPeripheral): number[] {
   if (Array.isArray(ob.dipIds) && ob.dipIds.length > 0) return ob.dipIds;
   if (typeof ob.dip === 'number') return [ob.dip];
   return [];
 }
 
-export function isBoardCarrierActive(board: BoardProfile = getActiveBoard(), carrierOverride?: boolean): boolean {
-  if (!board.carrier) return false;
-  if (typeof carrierOverride === 'boolean') return carrierOverride;
-  return activeCarrierEnabled;
-}
-
-export function getBoardGeometry(board: BoardProfile = getActiveBoard(), carrierOverride?: boolean) {
-  const useCarrier = isBoardCarrierActive(board, carrierOverride);
-  if (useCarrier && board.carrier) {
-    const { tx, ty, scale } = board.carrier.canvasPlacement;
-    const b = board.carrier.localBounds;
+/** Where the board is on the canvas, together with the breadboard it sits on. */
+export function getBoardGeometry(design: BoardSetup) {
+  const carrier = carrierOf(design);
+  if (carrier) {
+    const { tx, ty, scale } = carrier.canvasPlacement;
+    const b = carrier.localBounds;
     const left = tx + b.minX * scale;
     const right = tx + b.maxX * scale;
     const top = ty + b.minY * scale;
@@ -223,6 +202,7 @@ export function getBoardGeometry(board: BoardProfile = getActiveBoard(), carrier
       carrierActive: true
     };
   }
+  const board = boardOf(design);
   const { tx, ty, scale } = board.canvasPlacement;
   const w = board.viewBox.width * scale;
   const h = board.viewBox.height * scale;

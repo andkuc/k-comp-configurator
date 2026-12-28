@@ -5,7 +5,7 @@ import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import { getDiscretePartDef } from '../../core/circuit';
 import { getRotatedBoxBounds, type Point2D } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';

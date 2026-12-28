@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// All that may change the project, and the ways to save it. Everybody else reads it through `core/state` and `projectStore`.
+// All that may change the project, and the ways to save it. Everybody else reads it through `store/state` and `projectStore`.
 export { changeProject, type ChangeOptions, type ProjectChange } from './change';
 export { canRedoProject, canUndoProject, getHistoryDepth } from './history';
 export {

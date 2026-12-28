@@ -32,7 +32,7 @@ function boardPinInfo(pinId: string): TouchInfo | null {
   // A bus stays open for modules with pull-ups on it, every other pin is taken by its circuit parts (#197).
   let status = partsInfo && !meta.shared ? '' : t('tip.pinFree');
   if (meta.blocked) {
-    status = t('tip.pinReserved', { reason: escapeHtml(tBlockedPin(pinId, true)) });
+    status = t('tip.pinReserved', { reason: escapeHtml(tBlockedPin(board, pinId, true)) });
   } else if (ext) {
     status = t('tip.pinWired', { comp: escapeHtml(ext.compName), pin: escapeHtml(ext.compPinId) });
   } else if (ob) {
@@ -41,7 +41,7 @@ function boardPinInfo(pinId: string): TouchInfo | null {
   } else if (input) {
     status = supplyInputInfo(input);
   } else if (meta.caps.includes('DC_IN_GND')) {
-    status = escapeHtml(getNetMeta(pinId).label);
+    status = escapeHtml(getNetMeta(board, pinId).label);
   }
   return { html: `<strong>${escapeHtml(meta.label)}</strong><br>${[status, partsInfo].filter(Boolean).join('<br>')}` };
 }

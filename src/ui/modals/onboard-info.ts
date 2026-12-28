@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Onboard Peripheral Info Modal Renderer (Declarative Board Pin Bindings, DIP Switch, Driver Pack v3 API & Guides)
-import { getActiveBoard, getActiveOnboardDefs, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
+import { boardOf, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
@@ -16,10 +16,10 @@ import {
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import { projectStore } from '../../store';
-import type { BoardOnboardPeripheral, DerivedWorkspace } from '../../types';
+import type { BoardOnboardPeripheral, BoardProfile, DerivedWorkspace } from '../../types';
 import { $ } from '../dom-utils';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 import { onboardBlockedText } from '../onboard-text';
@@ -60,8 +60,8 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, { board, pinClaims
     </div>`;
 }
 
-function getFallbackOnboardIdeas(ob: BoardOnboardPeripheral, boardId: string): string[] {
-  const localized = tOnboardInfo(ob, boardId);
+function getFallbackOnboardIdeas(board: BoardProfile, ob: BoardOnboardPeripheral): string[] {
+  const localized = tOnboardInfo(board, ob);
   if (localized.ideas?.length) return localized.ideas;
   const equiv = CATALOG.components.find((c) => c.onboardEquivalent === ob.id)
     || (ob.selftestRole === 'digital-pullup' ? CATALOG.components.find((c) => c.id === 'push-button') : undefined);
@@ -73,8 +73,8 @@ function getFallbackOnboardIdeas(ob: BoardOnboardPeripheral, boardId: string): s
 }
 
 export function openOnboardInfo(obId: string): boolean {
-  const board = getActiveBoard();
-  const ob = getActiveOnboardDefs().find((o) => o.id === obId) || null;
+  const board = boardOf(state);
+  const ob = board.onboardPeripherals.find((o) => o.id === obId) || null;
   if (!ob || !$('#infoModalTitle') || !$('#infoModalBody')) return false;
 
   const profileId = normalizeCodeProfile(state.codeProfile, board);
@@ -102,14 +102,14 @@ export function openOnboardInfo(obId: string): boolean {
 
   const derived = projectStore.getDerived();
   const status = derived.onboardStates[ob.id];
-  const title = tOnboard(ob, 'name');
+  const title = tOnboard(board, ob, 'name');
   const pinInfo = ob.pinInfo || '';
   const accent = ob.accent || '#38bdf8';
   const effectiveSram = activeDriver
     ? activeDriver.sramBytes.default
     : (activeVariant ? activeVariant.sramBytes : (ob.sram || 0));
 
-  const boardInfo = tOnboardInfo(ob, board.id);
+  const boardInfo = tOnboardInfo(board, ob);
   const physicsGuide = getCachedPhysicsGuide(obId, lang, activePack?.packId);
   const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, lang) : null;
 
@@ -174,7 +174,7 @@ export function openOnboardInfo(obId: string): boolean {
     canCopyLib
   });
 
-  const ideas = physicsGuide?.ideas?.length ? physicsGuide.ideas : getFallbackOnboardIdeas(ob, board.id);
+  const ideas = physicsGuide?.ideas?.length ? physicsGuide.ideas : getFallbackOnboardIdeas(board, ob);
   const ideasHtml = ideas.length
     ? `<div class="info-ideas">${ideas.map((item) => `<span class="info-idea-chip">💡 ${escapeHtml(item)}</span>`).join('')}</div>`
     : '';
@@ -203,7 +203,7 @@ export function openOnboardInfo(obId: string): boolean {
       </div>
     </div>
 
-    ${status.isBlocked ? `<div class="comp-warn-note danger">⚠ ${escapeHtml(onboardBlockedText(ob, status))}</div>` : ''}
+    ${status.isBlocked ? `<div class="comp-warn-note danger">⚠ ${escapeHtml(onboardBlockedText(board, ob, status))}</div>` : ''}
 
     ${unified.electricalHtml}
     ${unified.factsAndFlowHtml}

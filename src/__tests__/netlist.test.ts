@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
@@ -19,7 +19,7 @@ function setupBoard(boardId: string) {
   state.active = [];
   resetCanvasDrawing();
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
   giveEveryModuleArt();

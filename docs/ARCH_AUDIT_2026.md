@@ -9,8 +9,10 @@
 > **Nachtrag 2 vom 2026-12-28:** Auch Hebel 4 ist umgesetzt (`#54` C2). `state` enthält nur noch das Projekt. Was mehrere UI-Dateien teilen, steht einmal in `uiSessionStore`, alles andere gehört der Datei, die es braucht ([`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.F). Statt vier Teiltypen in einem Objekt gibt es also gar kein gemeinsames Objekt mehr. `core/state` importieren noch 52 Laufzeitdateien statt 102.
 >
 > **Nachtrag 3 vom 2026-12-28:** Die Rechnungen bekommen das Projekt jetzt übergeben (`#54` C3a). `src/core/` liest `state` nicht mehr, bis auf `carrier-breadboard.ts`; `deriveWorkspace(design)` ist rein und liegt in `src/core/` ([`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.G). Offen ist noch C3b: das Board nur aus dem Projekt und der Umzug von `state` in den Store.
+>
+> **Nachtrag 4 vom 2026-12-28:** Mit C3b ist `#54` abgeschlossen. Es gibt kein aktives Board mehr in `src/boards/`: Board und Carrier stehen nur im Projekt, und Rechnungen, Texte, Routing und Ansichten bekommen sie übergeben ([`ARCHITECTURE.md`](./ARCHITECTURE.md) §3.G). `state.ts` liegt jetzt in `src/store/`, 49 Laufzeitdateien importieren es. Die neue Regel `[HIDDEN-STATE]` verbietet Variablen auf Modulebene in `src/types/`, `src/boards/`, `src/catalog/` und `src/core/`. Die Links auf `state.ts` im Text zeigen auf den neuen Ort, die Beschreibung bleibt die von damals.
 
-**Kernbefund:** Die eigentliche Wahrheitsquelle ist nicht `projectStore`, sondern das veränderliche globale Objekt `state` in [`src/core/state.ts`](../src/core/state.ts). `projectStore` leitet daraus nur ab. Fast alle Hotspots und die meisten „zu viele Stellen anfassen“-Probleme gehen darauf zurück.
+**Kernbefund:** Die eigentliche Wahrheitsquelle ist nicht `projectStore`, sondern das veränderliche globale Objekt `state` in [`src/core/state.ts`](../src/store/state.ts). `projectStore` leitet daraus nur ab. Fast alle Hotspots und die meisten „zu viele Stellen anfassen“-Probleme gehen darauf zurück.
 
 ---
 
@@ -18,7 +20,7 @@
 
 | Wahrheitsquelle | Inhalt | Problem |
 | :--- | :--- | :--- |
-| **`state`** in [`src/core/state.ts:14`](../src/core/state.ts#L14) (Typ `WorkbenchState`, [`src/types/state.ts`](../src/types/state.ts), etwa 80 Felder) | Projektdaten (`active`, `onboard`, `codeBlocks`, `circuit`, `shield`), UI-Session (`theme`, `focusedId`, `pinFilter` …), Interaktionszustand (`dragComp`, `panning`, `touchPointers`), Undo-Stacks, DOM-Referenzen (`boardSvgEl: SVGGElement`), Caches (`svgCache`) | Wird von **102 Dateien** importiert und aus rund 30 Dateien direkt beschrieben (z. B. 36 Zuweisungen in `persistence.ts`, 17 in [`ui/workbench/events.ts`](../src/ui/workbench/events.ts), 16 in [`ui/app-events.ts`](../src/ui/app-events.ts)). DOM-Referenzen liegen damit in der „headless“ Core-Schicht. |
+| **`state`** in [`src/core/state.ts:14`](../src/store/state.ts#L14) (Typ `WorkbenchState`, [`src/types/state.ts`](../src/types/state.ts), etwa 80 Felder) | Projektdaten (`active`, `onboard`, `codeBlocks`, `circuit`, `shield`), UI-Session (`theme`, `focusedId`, `pinFilter` …), Interaktionszustand (`dragComp`, `panning`, `touchPointers`), Undo-Stacks, DOM-Referenzen (`boardSvgEl: SVGGElement`), Caches (`svgCache`) | Wird von **102 Dateien** importiert und aus rund 30 Dateien direkt beschrieben (z. B. 36 Zuweisungen in `persistence.ts`, 17 in [`ui/workbench/events.ts`](../src/ui/workbench/events.ts), 16 in [`ui/app-events.ts`](../src/ui/app-events.ts)). DOM-Referenzen liegen damit in der „headless“ Core-Schicht. |
 | **`uiSessionStore`** ([`src/store/ui-session.ts`](../src/store/ui-session.ts)) | `theme`, `focusedId`, `hoveredNet`, `hoveredHwId`, `sidebarCollapsed`, `inspectorCollapsed`, `pinLegendCollapsed`, `wiringSubTab`, `pinFilter`, `mobileView` | **Alle zehn Felder gibt es auch in `state`.** Der Abgleich passiert von Hand: Die UI schreibt beide, z. B. `uiSessionStore.patch({ theme: state.theme })` in [`chrome-prefs.ts:34`](../src/ui/chrome-prefs.ts#L34). Es gibt 54 direkte Schreibzugriffe auf diese Felder in `state`, aber nur 12 `patch`-Aufrufe. |
 | **`nodeGraphStore`** ([`src/store/nodes.ts`](../src/store/nodes.ts)) | Sekundäre Knoten und Links | Der **aktive Knoten liegt in `state`**, die übrigen in `nodeGraphStore`. Zusammengeführt wird erst beim Speichern über `mergeActiveNodeIntoList` (`persistence.ts:129`). Ein Knotenwechsel ohne Speichern verliert dadurch leicht Daten. |
 | **`ShieldSessionStore.doc`** ([`shield/session-store.ts:98`](../src/workspaces/views/shield/session-store.ts#L98)) vs. `state.shield` | Shield-Dokument | Zwei Kopien, die von Hand zurückgeschrieben werden ([`session-store.ts:188`](../src/workspaces/views/shield/session-store.ts#L188), [`:514`](../src/workspaces/views/shield/session-store.ts#L514)). |
@@ -41,7 +43,7 @@
 | [`src/__tests__/architecture.test.ts`](../src/__tests__/architecture.test.ts) (1241 LOC) | **25 / 54** | Sammelbecken für UI-Regressionen, CSS-Regex und Prüfungen, die `check-boundaries` schon macht. Siehe Abschnitt 4. |
 | [`src/main.ts`](../src/main.ts) | 17 | 50 Imports und Bus-Verdrahtung beim Start; jede neue Funktion wird hier eingehängt. |
 | i18n `en/de/sq.ts` | etwa 42 Commits (127 Datei-Änderungen) | Fast jeder Commit berührt drei Dateien mit je 120 KB. Mit `i18n-tool` ist das beherrschbar, aber Diffs und Merge-Konflikte bleiben groß. |
-| [`src/core/state.ts`](../src/core/state.ts) + [`src/types/state.ts`](../src/types/state.ts) | 14 + 12 | Jedes neue UI-Flag landet im globalen Objekt. |
+| [`src/core/state.ts`](../src/store/state.ts) + [`src/types/state.ts`](../src/types/state.ts) | 14 + 12 | Jedes neue UI-Flag landet im globalen Objekt. |
 | [`src/core/codegen.ts`](../src/core/codegen.ts), [`src/ui/api-browser.ts`](../src/ui/api-browser.ts), `src/core/persistence.ts`, [`src/store/bus.ts`](../src/store/bus.ts) | 12 / 11 / 10 / 9 | `bus.ts`: Jedes neue Event erfordert eine Änderung an der zentralen `AppEventMap`. |
 
 **Die [LOC-SOFT]-Dateien (17) zerfallen in drei Gruppen:**

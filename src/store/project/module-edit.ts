@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // One module of the project: find it, change it
 import { getCompDef } from '../../core/hardware';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import type { ActiveComponentInstance, ComponentDef, EditableInstance, ProjectState } from '../../types';
 import { changeProject, type ChangeOptions, type ProjectChange } from './change';
 

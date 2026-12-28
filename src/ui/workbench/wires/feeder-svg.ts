@@ -4,9 +4,9 @@
 import { escapeHtml } from '../../../core/html';
 import type { BreadboardRail } from '../../../core/breadboard';
 import type { CarrierFeederSpec } from '../../../core/carrier-breadboard';
-import { getActiveBoard } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { canvasSelection } from '../../../store/canvas-selection';
+import type { BoardProfile } from '../../../types';
 import { bindCanvasInfo } from '../info-tip';
 import { usesTouchSizes } from '../../layout/viewport';
 import { pathHitWidth, readHitScale } from '../hit-size';
@@ -90,11 +90,11 @@ export function renderCarrierFeeders(
  */
 export function renderBreadboardFeeders(
   wiresLayer: SVGGElement,
+  board: BoardProfile,
   rails: BreadboardRail[],
   dragInstId: string | null,
   theme: WireRenderTheme
 ): void {
-  const board = getActiveBoard();
   const hitScale = readHitScale(usesTouchSizes(), getViewBox());
 
   const selectedId = canvasSelection.moduleId();

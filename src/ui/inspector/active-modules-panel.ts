@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Sidebar Active Modules Panel (External Module Cards with SVG Icons & Inline Pin/Address Badges + Separate Compact Onboard Section)
 
-import { getActiveBoard, getOnboardDipIds } from '../../boards';
+import { boardOf, getOnboardDipIds } from '../../boards';
 import { resolveAssetUrl } from '../../core/constants';
 import {
   getCompDef, getDisplayLabel, getInstanceAddress, getInstancePowerRail, isPinOpen, isRequiredPin, moduleSupportsDualPower
 } from '../../core/hardware';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { t, tComp, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
@@ -93,7 +93,7 @@ export function getActiveOnboardListEntries({ board, onboardStates }: DerivedWor
 
     entries.push({
       id: ob.id,
-      name: tOnboard(ob, 'name'),
+      name: tOnboard(board, ob, 'name'),
       pinBadge: pinParts.join(' · '),
       accent: ob.accent || '#38bdf8',
       canDisable: true
@@ -281,7 +281,7 @@ export function buildActiveModulesSectionHtml(derived: DerivedWorkspace): { html
 }
 
 export function hydrateOnboardActiveIcons(container: HTMLElement, onboardEntries: ActiveOnboardListEntry[]): void {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   for (const ob of onboardEntries) {
     const slot = container.querySelector<HTMLElement>(`.ob-active-icon[data-ob-crop="${ob.id}"]`);
     if (!slot) continue;

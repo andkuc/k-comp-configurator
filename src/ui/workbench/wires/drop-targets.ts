@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Where the wire of a module pin may go, and connecting it there. The drag itself is in ./wire-drag.
 import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec, I2CHeaderPinRole, PinAttachment } from '../../../types';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { getCompDef, getPinUsageCounts, getSuitableBoardPins, moduleSupportsDualPower } from '../../../core/hardware';
 import { canUseSupplyNet } from '../../../core/power';
 import { getBreadboardDropTarget } from '../../../core/breadboard';
 import { getCarrierRowAnchorBoardPt, getCarrierRowHoleTargets, getCarrierPowerRailTargets } from '../../../core/carrier-breadboard';
 import { boardToMaster } from '../../../core/routing';
-import { getActiveBoard, isBoardCarrierActive } from '../../../boards';
+import { boardOf, carrierOf } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { connectModulePin, moveToI2CHeader } from '../../../store/project';
 import { getCanvasDrawing, wireKeyOf } from '../canvas-drawing';
@@ -60,7 +60,7 @@ function listPartTargets(def: ComponentDef, pinId: string): WireDropTarget[] {
 
 /** Boards with several I²C headers: the module moves there with all its wires, so every pin of a header leads to it. */
 function listHeaderTargets(def: ComponentDef, pin: ComponentPinSpec): WireDropTarget[] {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const targets: WireDropTarget[] = [];
   for (const [hk, header] of Object.entries(board.i2cHeaders)) {
     const mainPin = header[headerRoleOf(pin.role ?? '')];
@@ -73,7 +73,7 @@ function listHeaderTargets(def: ComponentDef, pin: ComponentPinSpec): WireDropTa
         i2cHeader: hk,
         label: t('drag.i2cHeader', { hk }),
         shortLabel: bpId === mainPin ? hk : '',
-        masterPt: boardToMaster(raw.x, raw.y)
+        masterPt: boardToMaster(state, raw.x, raw.y)
       });
     }
   }
@@ -85,7 +85,7 @@ function listHeaderTargets(def: ComponentDef, pin: ComponentPinSpec): WireDropTa
         boardPinId: bpId,
         label: raw.label || bpId,
         shortLabel: bpId.replace('PWR_', ''),
-        masterPt: boardToMaster(raw.x, raw.y)
+        masterPt: boardToMaster(state, raw.x, raw.y)
       });
     }
   }
@@ -94,15 +94,15 @@ function listHeaderTargets(def: ComponentDef, pin: ComponentPinSpec): WireDropTa
 
 /** The free pins of the board that suit, and those that a part of the board holds. */
 function listPinTargets(inst: ActiveComponentInstance, def: ComponentDef, pin: ComponentPinSpec): DropTargets {
-  const board = getActiveBoard();
-  const occupied = isBoardCarrierActive(board, state.carrierEnabled) ? collectOccupiedCarrierHoles(inst.instanceId, pin.id) : null;
+  const board = boardOf(state);
+  const occupied = carrierOf(state) ? collectOccupiedCarrierHoles(inst.instanceId, pin.id) : null;
   const valid: WireDropTarget[] = [];
   const locked: LockedDropTarget[] = [];
   for (const c of getSuitableBoardPins(state, { spec: pin, def, instanceId: inst.instanceId })) {
     const raw = board.pins[c.id];
     if (c.takenBy || !raw) continue;
     if (c.onboardBy) {
-      const anchor = getCarrierRowAnchorBoardPt(c.id) || raw;
+      const anchor = getCarrierRowAnchorBoardPt(state, c.id) || raw;
       locked.push({
         boardPinId: c.id,
         onboardId: c.onboardBy.onboardId,
@@ -110,31 +110,31 @@ function listPinTargets(inst: ActiveComponentInstance, def: ComponentDef, pin: C
         canToggle: !c.onboardBy.hardwired && !c.onboardBy.lockedBySlot,
         label: t('drag.lockedByOnboard', { pin: c.id, name: c.onboardBy.name }),
         shortLabel: c.id,
-        masterPt: boardToMaster(anchor.x, anchor.y)
+        masterPt: boardToMaster(state, anchor.x, anchor.y)
       });
     } else if (occupied) {
       // Every free hole of the row on its own (e.g. 1a, 1b, 1c, 1d)
-      valid.push(...getCarrierRowHoleTargets(c.id, raw, occupied.rows));
+      valid.push(...getCarrierRowHoleTargets(state, c.id, raw, occupied.rows));
     } else {
       valid.push({
         boardPinId: c.id,
         label: c.label,
         shortLabel: c.id.replace('PWR_', ''),
-        masterPt: boardToMaster(raw.x, raw.y)
+        masterPt: boardToMaster(state, raw.x, raw.y)
       });
     }
   }
   // The supply rail of a breadboard on the board, and each hole of the outer rails of a carrier breadboard
-  const rail = getBreadboardDropTarget(pin, getCanvasDrawing().rails);
+  const rail = getBreadboardDropTarget(state, pin, getCanvasDrawing().rails);
   if (rail) valid.push(rail);
-  if (occupied) valid.push(...getCarrierPowerRailTargets(pin, def, occupied.rails));
+  if (occupied) valid.push(...getCarrierPowerRailTargets(state, pin, def, occupied.rails));
   return { valid, locked };
 }
 
 /** Where the pin may go; `null` for a pin that cannot be moved. */
 export function findDropTargets(inst: ActiveComponentInstance, def: ComponentDef, pin: ComponentPinSpec): DropTargets | null {
   const parts = listPartTargets(def, pin.id);
-  const hasMultiI2cHeaders = Object.keys(getActiveBoard().i2cHeaders || {}).length > 1;
+  const hasMultiI2cHeaders = Object.keys(boardOf(state).i2cHeaders || {}).length > 1;
   if (isI2cPin(pin) && def.i2cHeaderSelectable && hasMultiI2cHeaders) {
     return { valid: [...parts, ...listHeaderTargets(def, pin)], locked: [] };
   }
@@ -153,7 +153,7 @@ export function connectToTarget(instanceId: string, pinId: string, target: WireD
   if (target.i2cHeader) {
     if (target.i2cHeader !== inst.i2cHeader) return moveToI2CHeader(instanceId, target.i2cHeader);
     // Its own header: the supply pin may come back from 3.3 V, the others are there already
-    return connectModulePin(instanceId, pinId, { boardPinId: getActiveBoard().i2cHeaders[target.i2cHeader][headerRoleOf(role)] });
+    return connectModulePin(instanceId, pinId, { boardPinId: boardOf(state).i2cHeaders[target.i2cHeader][headerRoleOf(role)] });
   }
   return connectModulePin(instanceId, pinId, {
     boardPinId: target.boardPinId,
@@ -174,8 +174,7 @@ function attachmentAt(target: WireDropTarget, instanceId: string, pinId: string,
   }
   if (typeof target.carrierRowHoleIdx === 'number') return { kind: 'carrier-row', holeIndex: target.carrierRowHoleIdx };
   if (!SHARED_ATTACHMENT_ROLES.includes(role)) return null;
-  const board = getActiveBoard();
-  if (isBoardCarrierActive(board, state.carrierEnabled)) return { kind: 'carrier-row' };
+  if (carrierOf(state)) return { kind: 'carrier-row' };
   const isTaken = Boolean(getPinUsageCounts(state, { instanceId, compPinId: pinId })[target.boardPinId]);
-  return board.breadboard && isTaken ? { kind: 'board-breadboard', forceRail: true } : null;
+  return boardOf(state).breadboard && isTaken ? { kind: 'board-breadboard', forceRail: true } : null;
 }

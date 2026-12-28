@@ -3,15 +3,19 @@
 // #54 C3: calculations, planning and sketch take the design they are given. They neither look at the project in the store nor
 // change what they get, and a pin is chosen by one rule, whether a module is new or a pin lost its place later.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BOARDS, boardOf, getBoardPresets, listBoards } from '../boards';
+import { BOARDS, boardOf, carrierOf, getBoardGeometry, getBoardPresets, listBoards } from '../boards';
 import { CATALOG } from '../catalog';
+import { allocateBreadboardRails } from '../core/breadboard';
+import { allocateCarrierBreadboardConnections } from '../core/carrier-breadboard';
 import { getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
 import { deriveWorkspace } from '../core/derive-workspace';
 import { applyPlannedInstance, autoConnectPendingPins, planComponentInstance } from '../core/hardware';
+import { boardToMaster, buildCurvedFeederPath, buildCurvedWirePath, routeSmartWires } from '../core/routing';
+import { setLocale, setLocaleAsync } from '../i18n';
 import { projectStore } from '../store';
 import { loadPreset } from '../store/project';
-import type { Design, EditableDesign, ProjectState } from '../types';
+import type { BoardSetup, Design, EditableDesign, ProjectState } from '../types';
 import { emptyDesign } from './helpers/design';
 import { state, useBoard } from './helpers/project-state';
 import { resetArchEnv } from './helpers/test-env';
@@ -30,26 +34,63 @@ function allResultsOf(design: ProjectState): string {
 }
 
 describe('#54 a design is all the input there is', () => {
-  const designs: { name: string; design: ProjectState; results: string }[] = [];
+  const designs: { name: string; design: ProjectState }[] = [];
   beforeAll(async () => {
     for (const { id } of listBoards()) {
       for (const preset of getBoardPresets(id)) {
         resetArchEnv(id);
         await loadPreset(preset.id);
-        const design = deepFreeze(structuredClone(state));
-        designs.push({ name: `${id}: ${preset.id}`, design, results: allResultsOf(design) });
+        designs.push({ name: `${id}: ${preset.id}`, design: deepFreeze(structuredClone(state)) });
       }
     }
   });
-  afterAll(() => { projectStore.reset(); });
+  afterAll(() => {
+    setLocale('en');
+    projectStore.reset();
+  });
 
-  it('results are the same while the app shows another design on another board', () => {
+  // The names of the parts of a board, of its DIP switches and of its blocked pins are translated per board
+  it.each(['en', 'de', 'sq'])('%s: results are the same while the app shows another design on another board', async (locale) => {
+    await setLocaleAsync(locale);
     expect(designs.length).toBeGreaterThan(5);
-    for (const { name, design, results } of designs) {
+    for (const { name, design } of designs) {
+      Object.assign(state, structuredClone(design));
+      useBoard(design.boardId);
+      const results = allResultsOf(design);
       useBoard(Object.keys(BOARDS).find((id) => id !== design.boardId)!);
       Object.assign(state, { active: [], onboard: {}, codeBlocks: [], circuit: null, shield: null });
       expect(allResultsOf(design), name).toBe(results);
     }
+  });
+});
+
+describe('#54 wires and breadboards come from the board and the carrier they are given', () => {
+  /** Two wires from every pin of the board, so that shared pins get a rail, drawn in both ways. */
+  function drawingOf(setup: BoardSetup): string {
+    const board = boardOf(setup);
+    const wires = Object.entries(board.pins).flatMap(([bpId, pin], i) => [0, 1].map((n) => {
+      const x = n ? 20 : 1100;
+      const y = 40 + (i % 8) * 70;
+      return {
+        bpId, p: { id: `p${i}`, color: '#fff' }, net: { id: bpId }, box: { inst: { instanceId: `card${n}_${i % 8}` }, x, y, w: 120, h: 60 },
+        rb: { minX: x, minY: y, maxX: x + 120, maxY: y + 60 }, start: { x: x + (n ? 120 : 0), y: y + 10 }, end: boardToMaster(setup, pin.x, pin.y)
+      };
+    }));
+    const rails = allocateBreadboardRails(setup, wires);
+    const { activeRailIds, ...carrier } = allocateCarrierBreadboardConnections(setup, wires);
+    const curved = wires.map((w, i) => buildCurvedWirePath(setup, { ...w.box, _curBpId: w.bpId }, w.start, w.end, i % 11, 0));
+    const feeders = rails.map((rail, i) => buildCurvedFeederPath(setup, rail, i));
+    routeSmartWires(setup, wires, rails);
+    const all = [getBoardGeometry(setup), wires, rails, feeders, carrier, [...activeRailIds], curved];
+    return JSON.stringify(all, (key, value) => (key === 'branches' ? value.length : value)); // a rail and its wires know each other
+  }
+
+  it('in any order, whatever was drawn before', () => {
+    const setups = listBoards().flatMap(({ id }) => [true, false].map((carrierEnabled): BoardSetup => Object.freeze({ boardId: id, carrierEnabled })));
+    const drawings = setups.map(drawingOf);
+    expect([...setups].reverse().map(drawingOf).reverse()).toEqual(drawings);
+    // Every board has a drawing of its own, and one more on its carrier
+    expect(new Set(drawings).size).toBe(listBoards().length + setups.filter((s) => carrierOf(s)).length);
   });
 });
 

@@ -3,13 +3,13 @@
 // Interactive Fillable Student Project Charter (Proposal) & Optional Part 2 Evaluation Sheet
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../core/constants';
 import { escapeHtml } from '../core/html';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { getCleanProjectName } from '../core/project-name';
 import { $ } from './dom-utils';
 import { openDialog } from './layout/dialog';
 import { getCompDef, getDisplayLabel, occupancyOf, withPartNames } from '../core/hardware';
 import { CHARTER_WORK_PACKAGES, computeProposalHours, normalizeProposal } from '../core/proposal';
-import { isBoardCarrierActive } from '../boards';
+import { carrierOf } from '../boards';
 import { getCanvasDrawing } from './workbench/canvas-drawing';
 import { takeCleanPicture } from './workbench/clean-picture';
 import { t, tOnboard, tBlockedPin, getLocale } from '../i18n/index';
@@ -34,7 +34,7 @@ function buildLivePinManagementHtml({ board, pinOccupancy }: DerivedWorkspace): 
       return { status: 'used', text: withPartNames(`${ob.name} (${tag})`, parts) };
     }
     if (meta && meta.blocked) {
-      return { status: 'reserved', text: withPartNames(tBlockedPin(bpId, false) || meta.reason || t('charter.pinReserved'), parts) };
+      return { status: 'reserved', text: withPartNames(tBlockedPin(board, bpId) || meta.reason || t('charter.pinReserved'), parts) };
     }
     if (parts.length) return { status: 'used', text: parts.join(', ') };
     return { status: 'free', text: t('charter.pinFree') };
@@ -78,7 +78,7 @@ function buildLivePinManagementHtml({ board, pinOccupancy }: DerivedWorkspace): 
   }
 
   // Generic board (e.g. ESP32-S3 DevKitC-1): show all assigned GPIO & I2C pins in compact 2-column table + free I/O summary
-  const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
+  const carrierActive = Boolean(carrierOf(state));
   const usedPins: Array<{ id: string; desc: string }> = [];
   for (const [bpId, meta] of Object.entries(allPins)) {
     if (!meta.signalPin) continue;
@@ -220,7 +220,7 @@ export function openProjectCharter() {
   const prop = normalizeProposal(state.proposal);
   const derived = projectStore.getDerived();
   const { board, onboardStates, warnings, uartAssignments } = derived;
-  const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
+  const carrierActive = Boolean(carrierOf(state));
   const picture = takeCleanPicture();
   const svgMarkup = picture ? new XMLSerializer().serializeToString(picture) : '';
   const today = new Date().toLocaleDateString(getLocale() === 'de' ? 'de-AT' : (getLocale() === 'sq' ? 'sq-AL' : undefined));
@@ -237,7 +237,7 @@ export function openProjectCharter() {
   // Onboard components checklist (auto-synced from active board)
   const onboardChipsHtml = board.onboardPeripherals.map((ob) => {
     const { isOn } = onboardStates[ob.id];
-    const lbl = tOnboard(ob, 'name');
+    const lbl = tOnboard(board, ob, 'name');
     return `<span class="charter-ob-chip ${isOn ? 'is-on' : ''}"><span>${isOn ? '☑' : '☐'}</span> ${escapeHtml(lbl)}</span>`;
   }).join('');
 

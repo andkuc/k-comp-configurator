@@ -3,7 +3,7 @@
 // Inspector Code Preview Renderer — Multi-Language Syntax Highlighting, Jump Anchors & UI Sync
 import { buildSketchRenderData, type SketchFacts } from '../core/codegen';
 import { escapeHtml } from '../core/html';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { t } from '../i18n/index';
 import { $ } from './dom-utils';
 

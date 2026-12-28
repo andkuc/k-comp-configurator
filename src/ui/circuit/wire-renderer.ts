@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Manhattan Orthogonal Wire Router, Global Net Highlighting, Tooltips, Draggable Segments & Rewire End-Handles
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import { isSharedNetId, pickWireBoardPin, type SharedNetId } from '../../core/board-nets';
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import {
@@ -19,7 +19,7 @@ import {
   type RoutingEdge
 } from '../../core/routing';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
@@ -315,7 +315,7 @@ export function renderCircuitWiresLayer(
 
   let colorIdx = 0;
   let trackIdx = 0;
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const wiredPins = new Map(doc.nets.map((n) => [n.id, n.boardPinIds]));
 
   for (const [netId, pins] of netPins.entries()) {
@@ -329,8 +329,8 @@ export function renderCircuitWiresLayer(
         const bpId = boardPinOf(ref);
         if (!bpId) continue;
         const boardPin = board.pins[bpId];
-        const boardPt = boardToMaster(boardPin.x, boardPin.y);
-        const approach = getBoardPinApproach(bpId);
+        const boardPt = boardToMaster(state, boardPin.x, boardPin.y);
+        const approach = getBoardPinApproach(board, bpId);
         const bLbl = boardPin.label || bpId;
         const wireId = `bwire::${ref.part.id}::${ref.pinId}`;
         const start = { x: ref.x, y: ref.y };

@@ -6,14 +6,14 @@
 // A right-click (like `R`) rotates the ghost by 90°.
 // Touch and keyboard (#72, §5) start the ghost at the suggested slot (or the middle of the view); one finger drags
 // it, arrow keys move it by grid steps, ✓ / Enter place it.
-import { getActiveBoard, getBoardGeometry } from '../../../boards';
 import { GRID_SNAP } from '../../../core/constants';
+import { projectStore } from '../../../store';
 import { appBus, type AppEventMap } from '../../../store/bus';
-import { getCardGridSnap, getPlacedCardBounds, getVisibleCanvasCentre, panToBounds } from '../layout';
+import { getBoardBounds, getCardGridSnap, getPlacedCardBounds, getVisibleCanvasCentre, panToBounds } from '../layout';
 import { focusPlacementHint, type RestorePlacementFocus } from './focus';
 import {
   freeStartPoint, nextRepeatPoint, resolveGhostPlacement, rotatedRectBounds, stepOffBoard,
-  type GhostPlacement, type PlacementBounds, type PlacementPoint
+  type GhostPlacement, type PlacementPoint
 } from './geometry';
 import { clearPlacementGhost, getGhostVisualState, mountPlacementGhost, updatePlacementGhost, type GhostVisualState } from './ghost';
 import { bindPlacementHint, hidePlacementHint, showPlacementHint } from './hint-bar';
@@ -104,18 +104,13 @@ export function getPlacementSnapshot(): {
   };
 }
 
-function boardBounds(): PlacementBounds {
-  const geom = getBoardGeometry();
-  return { minX: geom.left, minY: geom.top, maxX: geom.right, maxY: geom.bottom };
-}
-
 function resolveCurrent(s: PlacementSession): GhostPlacement {
   return resolveGhostPlacement({
     pointer: s.pointer,
     size: s.prepared.size,
     rotation: s.rotation,
     slot: s.prepared.slot,
-    board: boardBounds(),
+    board: getBoardBounds(),
     others: [...getPlacedCardBounds(), ...(s.prepared.obstacles || [])],
     gridSnap: s.altKey ? null : getCardGridSnap(),
     snapRadius: s.precise ? 0.5 : undefined
@@ -143,7 +138,7 @@ function keepGhostInView(s: PlacementSession): void {
 
 /** Without a pointer the ghost starts at the suggested slot, or — without one — in the middle of the view. */
 function placeWithoutPointer(s: PlacementSession): void {
-  s.pointer = s.prepared.slot ? null : freeStartPoint(getVisibleCanvasCentre(), s.prepared.size, s.rotation, boardBounds());
+  s.pointer = s.prepared.slot ? null : freeStartPoint(getVisibleCanvasCentre(), s.prepared.size, s.rotation, getBoardBounds());
   s.visible = true;
 }
 
@@ -213,7 +208,7 @@ export async function requestPlacement(req: PlacementRequest): Promise<void> {
   // §7: on mobile the board comes first, so the ghost starts in the view the user will see.
   if (req.mobile) appBus.emit('ui:showBoard');
   const s: PlacementSession = {
-    kind, id: req.id, prepared, boardId: getActiveBoard().id, rotation: prepared.startRotation ?? 0, pointer: null, visible: true, altKey: false,
+    kind, id: req.id, prepared, boardId: projectStore.getDerived().board.id, rotation: prepared.startRotation ?? 0, pointer: null, visible: true, altKey: false,
     placed: [], tone: 'free', reselect: false, input, precise: input === 'keyboard', grab: null,
     mobile: Boolean(req.mobile), restoreFocus: null
   };
@@ -319,7 +314,7 @@ export function rotatePlacement(deltaDeg = 90): void {
     // Nothing follows a finger that is up: a turn into the board would leave ✓ disabled (#95)
     const turned = resolveCurrent(session);
     if (turned.blocked) {
-      session.pointer = stepOffBoard(turned.box, session.rotation, boardBounds());
+      session.pointer = stepOffBoard(turned.box, session.rotation, getBoardBounds());
       keepGhostInView(session);
     }
   }
@@ -368,7 +363,7 @@ function placeAndRepeat(s: PlacementSession, placement: GhostPlacement): PlaceRe
   s.placed.push(placedId);
   // Touch ✓ / keyboard Enter: the next ghost waits on the next grid position instead of on top of this part.
   if (s.input !== 'pointer') {
-    s.pointer = nextRepeatPoint(placement.box, s.rotation, getCardGridSnap() ?? GRID_SNAP, boardBounds());
+    s.pointer = nextRepeatPoint(placement.box, s.rotation, getCardGridSnap() ?? GRID_SNAP, getBoardBounds());
     s.visible = true;
   }
   refreshPlacement();
@@ -379,7 +374,7 @@ function placeAndRepeat(s: PlacementSession, placement: GhostPlacement): PlaceRe
 /** Re-plans after a design change (pins, slot, preview wires); cancels when the item can no longer be placed. */
 export function refreshPlacement(): void {
   if (!session) return;
-  if (getActiveBoard().id !== session.boardId) {
+  if (projectStore.getDerived().board.id !== session.boardId) {
     cancelPlacement();
     return;
   }

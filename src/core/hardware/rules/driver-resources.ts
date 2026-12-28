@@ -45,7 +45,7 @@ function collectActiveDrivers(ctx: HardwareRuleContext): ActiveDriverHit[] {
     hits.push({
       driver: drv,
       compId: ob.id,
-      label: tOnboard(ob, 'name') || ob.name,
+      label: tOnboard(ctx.board, ob, 'name'),
       onboardId: ob.id
     });
   }
@@ -127,7 +127,7 @@ export const driverResourcesRule: HardwareConstraintRule = {
 
         const secondLabel = collidingExt
           ? getDisplayLabel(getCompDef(collidingExt.compId))
-          : (collidingOb ? (tOnboard(collidingOb, 'name') || collidingOb.name) : targetId);
+          : (collidingOb ? tOnboard(ctx.board, collidingOb, 'name') : targetId);
 
         const timerSuffix = hit.driver.mcuResources.timers?.length
           ? ` (${hit.driver.mcuResources.timers.map(formatTimerLabel).join(', ')})`

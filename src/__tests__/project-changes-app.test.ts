@@ -3,9 +3,9 @@
 // #54 C1: the rules of project-changes.test.ts on the real page. Buttons and fields, pictures that load slowly or not at all,
 // the draft, the message with *Undo*, and the Shield tab.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard, getBoardById } from '../boards';
+import { getBoardById, boardOf } from '../boards';
 import { getCompDef } from '../core/hardware';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { t } from '../i18n';
 import { projectStore } from '../store';
 import {
@@ -121,7 +121,7 @@ describe('another board', () => {
   it('clears modules, circuit and Shield, asks before, and undo brings all of it back', async () => {
     await addComponent('bmp280');
     putCircuit('resistor');
-    new ShieldSessionStore().hydrateForBoard(getActiveBoard());
+    new ShieldSessionStore().hydrateForBoard(boardOf(state));
     const before = design();
     expect(before[0].shield).toBeDefined();
     await choose('esp32-s3-devkit');
@@ -212,7 +212,7 @@ describe('pictures that take time or do not arrive', () => {
     await wait(5);
     art.delayMs = 0;
     await Promise.all([first, switchProjectBoard('esp32-s3-devkit')]);
-    expect([state.boardId, getActiveBoard().id]).toEqual(['esp32-s3-devkit', 'esp32-s3-devkit']);
+    expect(state.boardId).toBe('esp32-s3-devkit');
   });
 
   it('a file with a module whose picture is missing opens completely', async () => {
@@ -256,7 +256,7 @@ describe('pictures that take time or do not arrive', () => {
     forgetBoardArt();
     art.missing = ['/tinyarcbuddy/'];
     await performUndo();
-    expect([captureSnapshot(), steps(), getActiveBoard().id]).toEqual([...before, 'kcomp-v2']);
+    expect([captureSnapshot(), steps(), state.boardId]).toEqual([...before, 'kcomp-v2']);
     expect(messages().at(-1)).toBe(t('toast.boardArtMissing', { board: getBoardById('tinyarcbuddy')!.shortName }));
   });
 });
@@ -271,7 +271,7 @@ describe('the draft', () => {
       () => type(field, 'Station'),
       () => byId('btnWireMode').click(),
       () => putCircuit('resistor'),
-      () => { new ShieldSessionStore().hydrateForBoard(getActiveBoard()); },
+      () => { new ShieldSessionStore().hydrateForBoard(boardOf(state)); },
       () => performUndo(),
       () => performRedo(),
       () => loadPreset('env_station')

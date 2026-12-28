@@ -72,13 +72,14 @@ export function getExternalPinClaims(design: Design, except?: ModulePinRef): Rec
 
 /** The pins of the parts of the board that are switched on, and of the wireless slot with a module in it. */
 export function getOnboardPinUsage(design: Design): Record<string, OnboardPinUsageEntry> {
+  const board = boardOf(design);
   const used: Record<string, OnboardPinUsageEntry> = {};
   const hasWirelessComp = design.active.some((i) => getCompDef(i.compId)?.onboardWirelessSlot);
 
-  for (const ob of boardOf(design).onboardPeripherals) {
+  for (const ob of board.onboardPeripherals) {
     const isSlotLocked = Boolean(ob.isWirelessSlot && hasWirelessComp);
     if (!design.onboard[ob.id] && !isSlotLocked) continue;
-    const baseName = tOnboard(ob, 'name');
+    const baseName = tOnboard(board, ob, 'name');
     for (const p of (ob.pins || [])) {
       const label = p.roleSuffix ? `${baseName} ${p.roleSuffix}` : (p.roleLabel || baseName);
       used[p.pinId] = {

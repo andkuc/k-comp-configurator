@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, getBoardGeometry } from '../boards';
+import { getBoardGeometry, boardOf } from '../boards';
 import { GRID_SNAP } from '../core/constants';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
@@ -85,7 +85,7 @@ function resetWorkbench(): void {
   state.onboardVariants = {};
   state.onboard = {};
   state.shield = null;
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   state.onboard.onboard_wireless = false;
   giveEveryModuleArt();
   projectStore.reset();
@@ -97,13 +97,13 @@ function loadAppShell(): void {
 }
 
 function boardCentre(): { x: number; y: number } {
-  const g = getBoardGeometry();
+  const g = getBoardGeometry(state);
   return { x: (g.left + g.right) / 2, y: (g.top + g.bottom) / 2 };
 }
 
 /** A free canvas spot right of the board, away from the docked columns. */
 function freeSpot(): { x: number; y: number } {
-  const g = getBoardGeometry();
+  const g = getBoardGeometry(state);
   return { x: g.right + 400, y: g.top + 120 };
 }
 

@@ -3,7 +3,7 @@
 // #54 C2 without a page: when a selection still points to something, what the store of the UI hands out, and the guard against
 // the click after a drag. What the user does with it is in canvas-selection-app.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard } from '../boards';
+import { KCOMP_V2_BOARD } from '../boards';
 import { assignPartPinNet } from '../core/circuit';
 import { isInProject } from '../core/canvas-selection';
 import { canvasSelection } from '../store/canvas-selection';
@@ -29,8 +29,8 @@ describe('a selection points to something in the project', () => {
     useBoard('kcomp-v2');
     circuit = circuitOf('resistor', 'resistor');
     [a, b] = circuit.parts.map((p) => p.id);
-    circuit = assignPartPinNet(circuit, getActiveBoard(), a, '1', { kind: 'board-pin', boardPinId: 'D8' });
-    circuit = assignPartPinNet(circuit, getActiveBoard(), b, '1', { kind: 'board-pin', boardPinId: 'D8' });
+    circuit = assignPartPinNet(circuit, KCOMP_V2_BOARD, a, '1', { kind: 'board-pin', boardPinId: 'D8' });
+    circuit = assignPartPinNet(circuit, KCOMP_V2_BOARD, b, '1', { kind: 'board-pin', boardPinId: 'D8' });
     netId = circuit.parts[0].pinNets['1']!;
   });
 
@@ -48,7 +48,7 @@ describe('a selection points to something in the project', () => {
     const internal = wire({ kind: 'internal', netId, partAId: a, pinAId: '1', partBId: b, pinBId: '1' });
     const both = (doc: CircuitDocument | null): boolean[] => [board, internal].map((s) => isInProject({ active: [], circuit: doc }, s));
     expect(both(circuit)).toEqual([true, true]);
-    const moved = assignPartPinNet(circuit, getActiveBoard(), b, '1', { kind: 'board-pin', boardPinId: 'D7' });
+    const moved = assignPartPinNet(circuit, KCOMP_V2_BOARD, b, '1', { kind: 'board-pin', boardPinId: 'D7' });
     expect(both(moved)).toEqual([true, false]);
     expect(both({ ...circuit, parts: circuit.parts.slice(1) })).toEqual([false, false]);
     expect(both(null)).toEqual([false, false]);

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs } from '../boards';
+import { boardOf } from '../boards';
 import { initI18n, t } from '../i18n';
 import {
   HttpCompilerProvider,
@@ -59,7 +59,7 @@ function setupDeviceDom(boardId = 'kcomp-v2'): void {
   state.codeBlocks = [];
   state.onboard = {};
   appBus.handle('codegen:getSketch', () => '#include <Wire.h>\nvoid setup() {}\nvoid loop() {}\n');
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
 
   document.body.innerHTML = `
     <nav id="workspaceSwitchSlot"></nav>

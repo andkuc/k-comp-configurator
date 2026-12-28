@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Wiring Inspector Panel (Active Module Cards, Empty-Start Onboarding & Grouped Board-Pins Matrix)
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import {
   getCompDef,
@@ -75,9 +75,9 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
 
     if (meta && meta.blocked) {
       if (!keepRow(false)) return '';
-      const shortReason = tBlockedPin(bpId, false) || meta.reason || 'Reserved';
+      const shortReason = tBlockedPin(board, bpId) || meta.reason || 'Reserved';
       return `
-        <div class="bp-row is-reserved" title="${escapeHtml(tBlockedPin(bpId, true))}">
+        <div class="bp-row is-reserved" title="${escapeHtml(tBlockedPin(board, bpId, true))}">
           <span class="bp-left">
             <span class="pin-dot" style="background:#ef4444"></span>
             <span class="bp-name">${displayName}</span>

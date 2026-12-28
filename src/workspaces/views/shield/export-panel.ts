@@ -12,7 +12,7 @@ import {
 } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
 import { getCleanProjectName } from '../../../core/project-name';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { appBus } from '../../../store/bus';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';

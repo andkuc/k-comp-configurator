@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workbench Viewport, Zoom/Pan Geometry, Card Layout & Orientation Helpers
 import { SVG_NS, BASE_VB, GRID_SNAP } from '../../core/constants';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
 import { isMobileShell, usesTouchSizes } from '../layout/viewport';
 import { readHitScale, syncHitSizes } from './hit-size';
 import { getCompDef } from '../../core/hardware';
-import { getRotatedBoxBounds, boardToMaster } from '../../core/routing';
-import { getActiveBoard, getBoardGeometry } from '../../boards';
+import { getRotatedBoxBounds, boardToMaster, type BoundingBox } from '../../core/routing';
+import { boardOf, getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import { changeProject } from '../../store/project';
-import type { ActiveComponentInstance, EditableInstance, ViewBoxRect } from '../../types';
+import type { ActiveComponentInstance, EditableDesign, EditableInstance, ViewBoxRect } from '../../types';
 import { findCard, getCanvasDrawing } from './canvas-drawing';
 import { getViewBox, setViewBox } from './view-box';
 
@@ -58,7 +58,7 @@ export function refreshTouchHitSizes(): void {
   hitRefreshTimer = null;
   const svg = typeof document !== 'undefined' ? document.getElementById('masterSvg') : null;
   if (!svg) return;
-  const boardScale = getBoardGeometry(getActiveBoard(), state.carrierEnabled).scale;
+  const boardScale = getBoardGeometry(state).scale;
   syncHitSizes(svg, readHitScale(usesTouchSizes(), getViewBox()), boardScale);
 }
 
@@ -193,8 +193,14 @@ export function getCardGridSnap(): number | null {
   return state.snapToGrid ? GRID_SNAP : null;
 }
 
+/** The board on the canvas, together with the breadboard it sits on. */
+export function getBoardBounds(): BoundingBox {
+  const { left, top, right, bottom } = getBoardGeometry(state);
+  return { minX: left, minY: top, maxX: right, maxY: bottom };
+}
+
 /** Rotated bounds of all rendered external module cards (board-mounted slot modules excluded). */
-export function getPlacedCardBounds(): Array<{ minX: number; minY: number; maxX: number; maxY: number }> {
+export function getPlacedCardBounds(): BoundingBox[] {
   return getCanvasDrawing().cards.filter((e) => !e.isBoardMounted).map((e) => getRotatedBoxBounds(e.box));
 }
 
@@ -213,9 +219,9 @@ export function computeLayoutBounds() {
     maxY = Math.max(maxY, rb.maxY + 38);
   }
   if (boxes.length) {
-    const geom = getBoardGeometry();
-    minY = Math.min(minY, geom.top - 60);
-    maxY = Math.max(maxY, geom.bottom + 75);
+    const board = getBoardBounds();
+    minY = Math.min(minY, board.minY - 60);
+    maxY = Math.max(maxY, board.maxY + 75);
   }
 
   const rawW = maxX - minX;
@@ -246,7 +252,7 @@ export function resetViewFit() {
 }
 
 export function zoomToBoard() {
-  const g = getBoardGeometry();
+  const g = getBoardGeometry(state);
   fitTo(true, { x: Math.round(g.left - 32), y: Math.round(g.top - 18), w: Math.round(g.width + 64), h: Math.round(g.height + 36) });
 }
 
@@ -337,7 +343,7 @@ export function updateResetPositionsVisibility() {
 /** Puts the modules into two columns, each on the side and at the height of the board pins it uses. */
 export function autoLayoutComponents(): void {
   if (!state.active.length) return;
-  changeProject((p) => arrangeInColumns(p.active), { redraw: 'always', beforeDraw: resetViewFit });
+  changeProject((p) => arrangeInColumns(p), { redraw: 'always', beforeDraw: resetViewFit });
   showToast(t('toast.autoLayoutDone'));
 }
 
@@ -357,22 +363,23 @@ interface ColumnEntry {
   avgY: number;
 }
 
-function arrangeInColumns(active: ReadonlyArray<EditableInstance>): void {
-  const g = getBoardGeometry();
+function arrangeInColumns(design: EditableDesign): void {
+  const { pins } = boardOf(design);
+  const g = getBoardGeometry(design);
   const boardMidX = g.left + g.width / 2;
   const leftGroup: ColumnEntry[] = [];
   const rightGroup: ColumnEntry[] = [];
 
-  for (const inst of active) {
+  for (const inst of design.active) {
     const def = getCompDef(inst.compId);
     if (!def || def.onboardWirelessSlot) continue;
     let sumX = 0, sumY = 0, cnt = 0;
     for (const p of def.pins) {
       const bpId = inst.pinMap[p.id];
-      const raw = bpId && getActiveBoard().pins[bpId];
+      const raw = bpId && pins[bpId];
       if (!raw) continue;
       const weight = (p.role === 'POWER' || p.role === 'GND') ? 0.25 : 1.0;
-      const mPt = boardToMaster(raw.x, raw.y);
+      const mPt = boardToMaster(design, raw.x, raw.y);
       sumX += mPt.x * weight;
       sumY += mPt.y * weight;
       cnt += weight;

@@ -44,7 +44,7 @@ export function computeSramBreakdown(design: Design): SramBreakdown {
       used += b;
       if (b > 0) {
         const bLbl = b >= 4096 ? `${(b / 1024).toFixed(1)} KB` : `${b} B`;
-        breakdown.push(`${tOnboard(ob, 'shortName') || ob.name}: ${bLbl}`);
+        breakdown.push(`${tOnboard(board, ob, 'shortName')}: ${bLbl}`);
       }
     }
   }
@@ -81,7 +81,7 @@ export function computeUsbCurrent(design: Design): UsbCurrentEstimate {
     if (!design.onboard[ob.id]) continue;
     const m = ob.currentMa || 0;
     onboardMa += m;
-    if (m >= 10) breakdown.push(t('current.onboard', { name: tOnboard(ob, 'shortName') || ob.name, ma: m }));
+    if (m >= 10) breakdown.push(t('current.onboard', { name: tOnboard(board, ob, 'shortName'), ma: m }));
   }
 
   let extMa = 0;

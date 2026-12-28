@@ -4,7 +4,7 @@
 // (jsdom), and the single-panel policy that turns the core's domain events into mobile view reactions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { t } from '../i18n';
 import { appBus } from '../store/bus';
 import { addComponent, loadPreset } from '../store/project';

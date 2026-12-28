@@ -4,7 +4,7 @@
 import { getPatternSpec, PATTERN_REGISTRY, resolveDefaultPatternConfig } from '../../core/patterns';
 import { buildPatternContext } from '../../core/code-blocks';
 import { deriveWorkspace } from '../../core/derive-workspace';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import { t } from '../../i18n/index';
 import type { CodeBlockInstance, PatternId, ProjectState } from '../../types';
 import { appBus } from '../bus';

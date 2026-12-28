@@ -197,6 +197,9 @@ export type Design = Pick<
   'boardId' | 'codeProfile' | 'carrierEnabled' | 'powerRailMode' | 'onboard' | 'onboardVariants' | 'active' | 'codeBlocks' | 'circuit' | 'shield'
 >;
 
+/** Which board a design is on, and whether it sits on its breadboard: where the pins are on the canvas follows from that. */
+export type BoardSetup = Pick<Design, 'boardId' | 'carrierEnabled'>;
+
 /** A design whose modules may change: the project inside of `changeProject()`, or the copy the planner works on. */
 export type EditableDesign = Omit<Design, 'active'> & { active: EditableInstance[] };
 

@@ -3,15 +3,14 @@
 // Shared Workbench SVG Helpers & Pointer Utilities
 import { SVG_NS } from '../../core/constants';
 import { $ } from '../dom-utils';
-import type { ViewBoxRect } from '../../types';
-import { getActiveBoard } from '../../boards';
+import type { BoardProfile, ViewBoxRect } from '../../types';
 import { getViewBox } from './view-box';
 
 /** The picture of the board, as `mountBoardSvg()` put it on the canvas. */
 export const getBoardPicture = (): SVGGElement | null => document.querySelector<SVGGElement>('#boardMount > #kcomp-board-root');
 
-export function getOnboardFlashRect(onboardId: string): { x: number; y: number; w: number; h: number } | null {
-  const z = (getActiveBoard().onboardZones || []).find((item) => item.id === onboardId);
+export function getOnboardFlashRect(board: BoardProfile, onboardId: string): { x: number; y: number; w: number; h: number } | null {
+  const z = (board.onboardZones || []).find((item) => item.id === onboardId);
   if (!z) return null;
   return z.flashRect || { x: z.x, y: z.y, w: z.w, h: z.h };
 }

@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. The pictures come first,
 // the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
-import { boardOf, DEFAULT_BOARD_ID, getActiveBoard, getBoardById, listAllPresets } from '../../boards';
+import { boardOf, getBoardById, listAllPresets } from '../../boards';
 import { validateProjectDocument } from '../../core/document';
 import { applyPlannedInstance, getCompDef, planComponentInstance } from '../../core/hardware';
-import { project } from '../../core/project-state';
 import { t, tPreset } from '../../i18n/index';
 import type { PresetDef, ProjectDocument, ProjectNode, ProjectState } from '../../types';
 import { appBus, type AppEventMap, type ToastOptions } from '../bus';
+import { dropDerived } from '../derived';
+import { project } from '../project-state';
 import { DEFAULT_NODE_ID } from '../ui-session';
 import { applyContent, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
 import { loadArt } from './art';
@@ -99,10 +100,10 @@ export function resetToNewDesign(): void {
   toast(t('toast.newDesign'), changed ? undoAction() : null);
 }
 
-const presetName = (preset: PresetDef): string => tPreset(preset, 'name').split('(')[0].trim();
+const presetName = (preset: PresetDef): string => tPreset(preset).split('(')[0].trim();
 
-function applyPreset(p: ProjectState, preset: PresetDef, boardId: string): void {
-  if (boardId !== getActiveBoard().id) setBoard(p, boardId);
+function applyPreset(p: ProjectState, preset: PresetDef): void {
+  if (preset.boardId !== p.boardId) setBoard(p, preset.boardId);
   // A preset starts a new design: Shield, circuit, technique blocks and charter belong to the old one, undo brings them back
   clearDesign(p);
   setOnboard(p, preset.onboard, preset.onboardVariants);
@@ -116,9 +117,8 @@ function applyPreset(p: ProjectState, preset: PresetDef, boardId: string): void 
 export async function loadPreset(presetId: string): Promise<void> {
   const preset = listAllPresets().find((x) => x.id === presetId);
   if (!preset) return;
-  const boardId = preset.boardId || DEFAULT_BOARD_ID;
-  await swapWithArt(boardId, preset.external.map((m) => m.id), () => {
-    swapDesign('loaded', (p) => applyPreset(p, preset, boardId), {
+  await swapWithArt(preset.boardId, preset.external.map((m) => m.id), () => {
+    swapDesign('loaded', (p) => applyPreset(p, preset), {
       keeps: NEW_DESIGN_KEEPS,
       beforeDraw: () => appBus.emit('preset:loaded', { presetId: preset.id })
     });
@@ -153,7 +153,7 @@ export async function openProject(raw: unknown, opts: { readonly step?: boolean 
 export async function switchProjectBoard(boardId: string): Promise<boolean> {
   const board = getBoardById(boardId);
   if (!board) return false;
-  if (board.id === getActiveBoard().id) {
+  if (board.id === project.boardId) {
     latestRequest++; // the board that is still loading is not wanted any more
     return true;
   }
@@ -171,6 +171,7 @@ export function startProject(boardId: string, carrierEnabled: boolean): void {
   setBoard(project, boardId);
   setCarrier(project, carrierEnabled);
   clearHardware(project);
+  dropDerived();
 }
 
 /** For tests: whatever still loads is not wanted any more. */

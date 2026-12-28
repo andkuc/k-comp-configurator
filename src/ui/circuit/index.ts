@@ -12,7 +12,7 @@ import {
   updateDiscretePartParams
 } from '../../core/circuit';
 import type { Point2D } from '../../core/routing';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
@@ -217,7 +217,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   // Click-to-place (#71): the placement session reaches the circuit document only through this host.
   registerDiscretePlacementHost(createDiscretePlacementHost({
     getDoc: getCircuit,
-    getBoard,
+    getBoardSetup: () => (lastDerived ? state : null),
     commit(next, partId) {
       pendingWire = null;
       canvasSelection.set({ kind: 'part', partId });

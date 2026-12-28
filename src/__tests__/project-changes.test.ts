@@ -4,12 +4,12 @@
 // not, undo and redo to the exact state, derived data that match, and names and settings that no undo of the design takes
 // back. Without a page; what the user clicks is in project-changes-app.test.ts.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, boardOf, getActiveBoard, getBoardPresets, listBoards, setActiveBoard } from '../boards';
+import { BOARDS, boardOf, getBoardPresets, listBoards } from '../boards';
 import { connectToJack, createEmptyCircuit } from '../core/circuit';
 import { getCompDef, getInstancePowerRail, getSuitableBoardPins, isFreePin } from '../core/hardware';
 import { createEmptyProposal } from '../core/proposal';
 import { createShieldFromBoard } from '../core/shield';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import * as projectApi from '../store/project';
@@ -37,7 +37,7 @@ function otherPin(pinId: string): string {
   const pins = getSuitableBoardPins(state, { spec: def.pins.find((p) => p.id === pinId)!, def, instanceId: inst.instanceId });
   return pins.find((p) => isFreePin(p) && p.id !== inst.pinMap[pinId])!.id;
 }
-const otherHeader = (): string => Object.keys(getActiveBoard().i2cHeaders).find((key) => key !== state.active[0].i2cHeader)!;
+const otherHeader = (): string => Object.keys(boardOf(state).i2cHeaders).find((key) => key !== state.active[0].i2cHeader)!;
 
 /** An empty project; without a page every picture counts as there. */
 function startProject(boardId = 'kcomp-v2'): void {
@@ -73,7 +73,7 @@ const EFFECTIVE: ReadonlyArray<Action> = [
   },
   {
     name: 'switch a part of the board off for a pin', prepare: async () => { toggleDipSwitch(2); await addTwoModules(); },
-    run: () => connectModulePin(instanceId(1), 'SW', { boardPinId: getActiveBoard().dipSwitches!.find((d) => d.id === 2)!.pin, freesOnboardId: 'onboard_led' })
+    run: () => connectModulePin(instanceId(1), 'SW', { boardPinId: boardOf(state).dipSwitches!.find((d) => d.id === 2)!.pin, freesOnboardId: 'onboard_led' })
   },
   { name: 'move a module to another I2C header', covers: 'moveToI2CHeader', prepare: addTwoModules, run: () => moveToI2CHeader(instanceId(), otherHeader()) },
   { name: 'draw a wire', covers: 'setWirePath', prepare: addTwoModules, run: () => setWirePath(instanceId(1), 'VRX', [{ x: 300, y: 200 }, { x: 300, y: 260 }]) },
@@ -330,7 +330,7 @@ describe('saved and opened again it is the same project', () => {
     setPowerRailMode('rail');
     addCodeBlock('fsm');
     changeProject((p) => {
-      const board = getActiveBoard();
+      const board = boardOf(state);
       const doc = circuitOf('battery:8xAA', 'resistor');
       p.circuit = connectToJack(doc, board, doc.parts[0].id);
       p.active[0].wireWaypoints = { VCC: [{ x: 300, y: 200 }, { x: 300, y: 260 }] };
@@ -339,7 +339,7 @@ describe('saved and opened again it is the same project', () => {
       p.projectName = 'All of it';
       p.proposal = { ...p.proposal, teamName: 'Team 1' };
     });
-    new ShieldSessionStore().hydrateForBoard(getActiveBoard());
+    new ShieldSessionStore().hydrateForBoard(boardOf(state));
     projectStore.addNode('esp32-s3-devkit', 'node_aux');
     projectStore.addLink({ id: 'link_1', fromNodeId: 'node_0', toNodeId: 'node_aux', bus: 'uart' });
     await expectRoundTrip();
@@ -352,7 +352,7 @@ describe('the Shield', () => {
   function openShield(): { store: ShieldSessionStore; partId: string } {
     putCircuit('resistor');
     const store = new ShieldSessionStore();
-    store.hydrateForBoard(getActiveBoard());
+    store.hydrateForBoard(boardOf(state));
     return { store, partId: store.doc!.parts.find((p) => p.sourceCircuitPartId)!.id };
   }
 
@@ -381,7 +381,7 @@ describe('the Shield', () => {
     const before = captureSnapshot();
     const changes: unknown[] = [];
     appBus.on('project:changed', (change) => changes.push(change));
-    for (let i = 0; i < 3; i++) store.hydrateForBoard(getActiveBoard());
+    for (let i = 0; i < 3; i++) store.hydrateForBoard(boardOf(state));
     expect(changes).toEqual([]);
     expect(captureSnapshot()).toBe(before);
   });
@@ -423,7 +423,6 @@ describe('it holds the design and nothing the UI remembers', () => {
     for (const [field, value] of Object.entries(OTHER)) {
       startProject(field === 'onboardVariants' ? 'kcomp-v2' : 'esp32-s3-devkit');
       const before = captureSnapshot();
-      if (field === 'boardId') setActiveBoard(OTHER.boardId);
       Object.assign(writable, { [field]: value });
       expect(captureSnapshot(), field).not.toBe(before);
     }

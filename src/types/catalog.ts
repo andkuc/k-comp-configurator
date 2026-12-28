@@ -206,7 +206,7 @@ export interface PresetExternalItem {
 
 export interface PresetDef {
   id: string;
-  boardId?: string;
+  boardId: string;
   name: string;
   description: string;
   onboard: Record<string, boolean>;

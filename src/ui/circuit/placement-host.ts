@@ -3,11 +3,12 @@
 // Click-to-Place Host for Discrete Parts (#71): ghost preview (next reference designator, parameters of the last
 // placed part), commit with `workbenchPos` and selection. The circuit controller passes in its document access.
 // New parts start turned per graphic kind (#72 follow-up): pin 1 on top, current flowing top to bottom.
+import { boardOf } from '../../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit, getDiscretePartDef, resolvePartChoice } from '../../core/circuit';
 import { SVG_NS } from '../../core/constants';
 import { boardToMaster } from '../../core/routing';
 import type { AddDiscretePartOptions } from '../../core/circuit';
-import type { BoardProfile, CircuitDocument, DiscreteGraphicKind, DiscretePartDef } from '../../types';
+import type { BoardSetup, CircuitDocument, DiscreteGraphicKind, DiscretePartDef } from '../../types';
 import { rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
 import type { DiscreteGhostPreview, DiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { getCircuitPartWorkbenchPos } from './canvas-layer';
@@ -16,7 +17,8 @@ import { CIRCUIT_PART_H, CIRCUIT_PART_W, renderFramelessCircuitPartSvg } from '.
 export interface DiscretePlacementDeps {
   /** The circuit of the active board, or `null` when there is none yet (never created by a preview). */
   getDoc(): CircuitDocument | null;
-  getBoard(): BoardProfile | null;
+  /** The board on the canvas, or `null` while the circuit is out of sight. */
+  getBoardSetup(): BoardSetup | null;
   /** Commits `next` with one undo step and selects `partId` in the circuit inspector. */
   commit(next: CircuitDocument, partId: string): void;
   select(partId: string): void;
@@ -80,11 +82,12 @@ function copiedOptions(doc: CircuitDocument, choiceId: string, copyFrom: string 
 }
 
 /** Left of the jack, so the leads of a source that was added without choosing a place do not cross the board. */
-function spotBesideJack(board: BoardProfile): { readonly x: number; readonly y: number } | null {
+function spotBesideJack(design: BoardSetup): { readonly x: number; readonly y: number } | null {
+  const board = boardOf(design);
   const jack = board.powerInputs?.find((i) => i.connector === 'barrel-jack');
   const pin = jack && board.pins[jack.plusPin];
   if (!pin) return null;
-  const at = boardToMaster(pin.x, pin.y);
+  const at = boardToMaster(design, pin.x, pin.y);
   return { x: Math.round(at.x - CIRCUIT_PART_W - JACK_LEAD_GAP), y: Math.round(at.y - CIRCUIT_PART_H / 2) };
 }
 
@@ -98,15 +101,15 @@ function partBounds(doc: CircuitDocument): PlacementBounds[] {
 export function createDiscretePlacementHost(deps: DiscretePlacementDeps): DiscretePlacementHost {
   /** The circuit a new part goes into: the project gets one with its first part. */
   const docToFill = (): CircuitDocument | null => {
-    const board = deps.getBoard();
-    return board && (deps.getDoc() ?? createEmptyCircuit(board.id));
+    const design = deps.getBoardSetup();
+    return design && (deps.getDoc() ?? createEmptyCircuit(design.boardId));
   };
   const defOf = (choiceId: string, doc: CircuitDocument | null) => getDiscretePartDef(resolvePartChoice(choiceId).partDefId, doc?.customParts);
   /** Commits a new part. A source goes straight to the jack when that is free: the usual case needs no wiring. */
   const commitNew = ({ doc, part }: ReturnType<typeof addDiscretePart>): void => {
-    const board = deps.getBoard();
-    const wired = board ? connectToJack(doc, board, part.id) : doc;
-    const spot = board && wired !== doc && !part.workbenchPos ? spotBesideJack(board) : null;
+    const design = deps.getBoardSetup();
+    const wired = design ? connectToJack(doc, boardOf(design), part.id) : doc;
+    const spot = design && wired !== doc && !part.workbenchPos ? spotBesideJack(design) : null;
     deps.commit(spot ? { ...wired, parts: wired.parts.map((p) => (p.id === part.id ? { ...p, workbenchPos: spot } : p)) } : wired, part.id);
   };
 

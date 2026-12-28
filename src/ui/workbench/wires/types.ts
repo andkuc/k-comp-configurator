@@ -3,6 +3,7 @@
 // Strict TypeScript Contracts for Workbench Wire Rendering, Highlighting & Drag-to-Rewire
 import type {
   ActiveComponentInstance,
+  BoardSetup,
   ComponentDef,
   ComponentPinSpec,
   PinAttachment,
@@ -80,6 +81,7 @@ export interface LockedDropTarget {
 
 /** What the overlay of a rewire drag shows (drag-overlay.ts). */
 export interface WireDragPicture extends Readonly<Pick<WireDragMeta, 'startPt' | 'exitX' | 'vertical'>> {
+  readonly design: BoardSetup;
   readonly color: string;
   readonly validTargets: readonly WireDropTarget[];
   readonly lockedTargets: readonly LockedDropTarget[];

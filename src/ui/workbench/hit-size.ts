@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Touch Hit Areas in Screen Pixels (#86, #95): rewire handles, wires and board pins never drop below 24 px on screen
-// below the desktop width and on touch devices, at any zoom. Desktop with a mouse keeps its SVG-unit sizes. No core/state
+// below the desktop width and on touch devices, at any zoom. Desktop with a mouse keeps its SVG-unit sizes. No store/state
 // import: callers pass the size class, the view box and the board scale in.
 
 /** WCAG 2.2 SC 2.5.8 minimum target size, in CSS pixels. */

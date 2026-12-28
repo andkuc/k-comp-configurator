@@ -3,7 +3,7 @@
 // #95 One finger on the Hardware canvas: select, then drag; tap, second tap, long-press; and every drag of the canvas is
 // put back by a second finger or a cancelled pointer. The mouse keeps its handlers and thresholds.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
 import { getCompDef } from '../core/hardware';
 import { settingsStore } from '../store';
@@ -91,7 +91,7 @@ beforeEach(async () => {
   settingsStore.applyPreset('professional');
   await addComponent('joystick-2axis');
   module = state.active[0].instanceId;
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const a = addDiscretePart(createEmptyCircuit(board.id), 'resistor', { workbenchPos: { x: 960, y: 120 }, rotation: 0 });
   const b = addDiscretePart(a.doc, 'led', { workbenchPos: { x: 1100, y: 300 }, rotation: 0 });
   partA = a.part.id;

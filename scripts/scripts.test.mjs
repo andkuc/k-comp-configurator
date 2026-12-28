@@ -39,7 +39,7 @@ import {
   formatStaleReport,
   loadModularCatalog
 } from './l10n-stale.mjs';
-import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectWriteDetours, evaluateRatchets } from './boundary-rules.mjs';
+import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets } from './boundary-rules.mjs';
 import { COMPLEXITY_BASELINE, COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
 import { CdpPage, chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
@@ -725,36 +725,37 @@ test('doc-drift: linter reports every drift kind in a temp fixture', () => {
   }
 });
 
-test('boundary-rules: [STATE-RATCHET] caps core/state importers and forbids them in core, services and catalog (#53, #54)', () => {
+test('boundary-rules: [STATE-RATCHET] caps the files that import store/state (#53, #54)', () => {
   const rec = (rel, targets = [STATE_MODULE]) => ({ rel, layer: rel.split('/')[1], code: '', targets });
-  const empty = { headlessBaseline: {} };
+  const opts = { headlessBaseline: {}, stateCeiling: 2 };
 
-  const atCeiling = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
+  const atCeiling = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts')], opts);
   assert.deepEqual(atCeiling.errors, []);
   assert.deepEqual(atCeiling.hints, []);
   assert.equal(atCeiling.stateImporterCount, 2);
 
-  const grown = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts'), rec('src/ui/c.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
+  const grown = evaluateRatchets([rec('src/ui/a.ts'), rec('src/ui/b.ts'), rec('src/ui/c.ts')], opts);
   assert.equal(grown.errors.length, 1);
-  assert.match(grown.errors[0], /\[STATE-RATCHET\] 3 files import core\/state \(ratchet ceiling: 2\)/);
+  assert.match(grown.errors[0], /\[STATE-RATCHET\] 3 files import store\/state \(ratchet ceiling: 2\)/);
 
-  const shrunk = evaluateRatchets([rec('src/ui/a.ts')], { ...empty, stateCeiling: 2, stateZoneBaseline: new Set() });
+  const shrunk = evaluateRatchets([rec('src/ui/a.ts')], opts);
   assert.deepEqual(shrunk.errors, []);
   assert.match(shrunk.hints[0], /lower STATE_IMPORT_CEILING from 2/);
 
-  for (const rel of ['src/core/hardware/new-rule.ts', 'src/core/codegen/new-emitter.ts', 'src/services/new-service.ts', 'src/catalog/new-loader.ts']) {
-    const zoned = evaluateRatchets([rec(rel)], { ...empty, stateCeiling: 10, stateZoneBaseline: new Set() });
-    assert.equal(zoned.errors.length, 1, rel);
-    assert.match(zoned.errors[0], new RegExp(`\\[STATE-RATCHET\\] ${rel} must not import core/state`));
-  }
-  const legacyZone = evaluateRatchets([rec('src/core/codegen/old.ts')], { ...empty, stateCeiling: 1, stateZoneBaseline: new Set(['src/core/codegen/old.ts']) });
-  assert.deepEqual(legacyZone.errors, []);
-  const cleanedZone = evaluateRatchets([rec('src/core/codegen/old.ts', [])], { ...empty, stateCeiling: 0, stateZoneBaseline: new Set(['src/core/codegen/old.ts']) });
-  assert.match(cleanedZone.hints[0], /old\.ts no longer imports core\/state — remove from STATE_ZONE_BASELINE/);
+  assert.ok(existsSync(STATE_MODULE) && existsSync(PROJECT_MODULE), 'a file that moved away would never be counted');
+});
+
+test('boundary-rules: [HIDDEN-STATE] boards, types, catalog and core remember nothing between two calls (#54)', () => {
+  assert.deepEqual(detectModuleVariables("export let activeBoardId = 'a';\nlet count = 0;\nvar old: string;"), ['activeBoardId', 'count', 'old']);
+  assert.deepEqual(detectModuleVariables('const cache = new Map();\nfunction f() {\n  let sum = 0;\n}\nletter();'), []);
+
+  const check = (layer) => evaluateRatchets([{ rel: `src/${layer}/new.ts`, layer, code: 'let active = null;', targets: [] }], { headlessBaseline: {}, stateCeiling: 0 }).errors;
+  for (const layer of ['types', 'boards', 'catalog', 'core']) assert.match(check(layer)[0], /\[HIDDEN-STATE\] src\/\w+\/new\.ts remembers active/);
+  for (const layer of ['store', 'services', 'i18n', 'ui', 'workspaces']) assert.deepEqual(check(layer), []);
 });
 
 test('boundary-rules: [PROJECT-WRITE] only the project actions write to the project (#54)', () => {
-  const base = { stateCeiling: 99, stateZoneBaseline: new Set(), headlessBaseline: {} };
+  const base = { stateCeiling: 99, headlessBaseline: {} };
   const rec = (rel, code, targets = []) => ({ rel, layer: rel.split('/')[1], code, targets });
   const check = (...records) => evaluateRatchets(records, base).errors;
 
@@ -767,7 +768,7 @@ test('boundary-rules: [PROJECT-WRITE] only the project actions write to the proj
 
   const imported = check(rec('src/ui/view.ts', '', [PROJECT_MODULE]));
   assert.equal(imported.length, 1);
-  assert.match(imported[0], /\[PROJECT-WRITE\] src\/ui\/view\.ts .* import of src\/core\/project-state\.ts/);
+  assert.match(imported[0], /\[PROJECT-WRITE\] src\/ui\/view\.ts .* import of src\/store\/project-state\.ts/);
   assert.equal(check(rec('src/core/rule.ts', '', [PROJECT_MODULE])).length, 1);
 
   for (const [code, detour] of [
@@ -794,7 +795,7 @@ test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types/vi
   // Prose such as "the sync window." inside a string and a bare typeof guard are not browser access.
   assert.deepEqual(detectBrowserTokens('const msg = `tap RESET during the sync window.`; typeof window;'), []);
 
-  const base = { stateCeiling: 0, stateZoneBaseline: new Set() };
+  const base = { stateCeiling: 0 };
   const headlessBaseline = { 'src/store/settings.ts': ['localStorage'] };
   const ok = evaluateRatchets([
     { rel: 'src/store/settings.ts', layer: 'store', code: 'localStorage.getItem("x")', targets: [] },
@@ -874,7 +875,7 @@ test('complexity-rules: [COMPLEXITY] caps new functions, lets listed ones only s
 test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53, #150)', () => {
   const out = execFileSync(process.execPath, ['scripts/check-boundaries.mjs'], { encoding: 'utf-8' });
   assert.match(out, /Architecture check PASSED/);
-  assert.doesNotMatch(out, /\[(?:STATE-RATCHET|LAYER|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
+  assert.doesNotMatch(out, /\[(?:STATE-RATCHET|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
   assert.doesNotMatch(out, /\[COMPLEXITY\]/, 'a function got simpler — update COMPLEXITY_BASELINE in scripts/complexity-rules.mjs');
 });
 

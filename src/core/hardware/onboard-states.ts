@@ -21,7 +21,7 @@ export function computeDipStates(design: Design, claims: PinClaims): DipSwitchSt
     if (claim) return { on: false, forcedOff: true, reason: t('dip.external', { comp: claim.compName }) };
     const on = Boolean(dip.onboardId && design.onboard[dip.onboardId]);
     if (!on) return { on, reason: t('dip.off') };
-    return { on, reason: isWirelessSlot ? t('dip.wirelessEnabled') : t('dip.active', { name: tDipName(dip) }) };
+    return { on, reason: isWirelessSlot ? t('dip.wirelessEnabled') : t('dip.active', { name: tDipName(board, dip) }) };
   };
   return (board.dipSwitches ?? []).map((dip) => ({ ...dip, ...stateOf(dip) }));
 }

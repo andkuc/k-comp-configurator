@@ -39,7 +39,7 @@ import {
   transformLocalToWorldUm,
   type ShieldCommand
 } from '../../../core/shield';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { equipHoleWithStandoffAction } from './session-mounting';
 
 export interface ShieldActionHost {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // MicroPython Serverless Raw-REPL Uploader, selftest.py & Device Workspace Integration Tests (M2)
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { initI18n, t } from '../i18n';
 import { buildSketchString } from '../core/codegen';
@@ -209,7 +209,7 @@ function resetM2Env() {
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   giveEveryModuleArt();
 }
 

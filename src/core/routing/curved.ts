@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Classic Curved Bézier Wire Routing & Breadboard Feeder Curves (100% DOM-Free)
-import { getActiveBoard, getBoardGeometry } from '../../boards';
+import { boardOf, getBoardGeometry } from '../../boards';
+import type { BoardProfile, BoardSetup } from '../../types';
 import {
   boardToMaster,
   getRotatedBoxBounds,
@@ -21,8 +22,8 @@ export interface BreadboardFeederRail {
   feederStartPt?: Point2D;
 }
 
-export function getBoardPinApproach(bpId: string): RoutingEdge {
-  const meta = getActiveBoard().pins[bpId];
+export function getBoardPinApproach(board: BoardProfile, bpId: string): RoutingEdge {
+  const meta = board.pins[bpId];
   if (!meta) return 'bottom';
   if (meta.approach) return meta.approach;
   const g = meta.group;
@@ -35,19 +36,20 @@ export function getBoardPinApproach(bpId: string): RoutingEdge {
 }
 
 export function buildCurvedWirePath(
+  design: BoardSetup,
   box: RoutableBox,
   start: Point2D,
   end: Point2D,
   laneOffset: number,
   rotOverride: number | null = null
 ): RoutedWireGeometry {
-  const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry();
+  const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry(design);
   const rb = getRotatedBoxBounds(box, rotOverride);
   const cardLeftOfBoard = rb.maxX <= (BOARD_TX + 25);
   const cardRightOfBoard = rb.minX >= (BOARD_RIGHT - 25);
   const approach: RoutingEdge = box._isBreadboard
     ? 'top'
-    : (box._carrierApproach || getBoardPinApproach(box._curBpId || ''));
+    : (box._carrierApproach || getBoardPinApproach(boardOf(design), box._curBpId || ''));
 
   if (cardLeftOfBoard) {
     // Opposite-side target on the right edge: arc smoothly over the shorter top/bottom board edge instead of crossing the PCB
@@ -119,12 +121,13 @@ export function buildCurvedWirePath(
   };
 }
 
-export function buildCurvedFeederPath(rail: BreadboardFeederRail, idx: number): { start: Point2D; d: string } {
-  const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry();
-  const raw = getActiveBoard().pins[rail.bpId];
-  const start = boardToMaster(raw.x, raw.y);
+export function buildCurvedFeederPath(design: BoardSetup, rail: BreadboardFeederRail, idx: number): { start: Point2D; d: string } {
+  const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry(design);
+  const board = boardOf(design);
+  const raw = board.pins[rail.bpId];
+  const start = boardToMaster(design, raw.x, raw.y);
   const end = rail.feederHole.masterPt;
-  const app = getBoardPinApproach(rail.bpId);
+  const app = getBoardPinApproach(board, rail.bpId);
   const off = idx * 10;
   if (app === 'bottom') {
     const botY = BOARD_BOTTOM + 18 + off;

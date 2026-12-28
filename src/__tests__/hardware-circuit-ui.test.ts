@@ -278,7 +278,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       return dot && `${dot.getAttribute('cx')},${dot.getAttribute('cy')}`;
     };
     const at = (pinId: string): string => {
-      const pt = boardToMaster(board.pins[pinId].x, board.pins[pinId].y);
+      const pt = boardToMaster(state, board.pins[pinId].x, board.pins[pinId].y);
       return `${pt.x},${pt.y}`;
     };
     expect(endOf(ids[0], '2')).toBe(at('PWR_GND1'));

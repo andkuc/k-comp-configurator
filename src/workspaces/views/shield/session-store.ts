@@ -50,7 +50,7 @@ import {
 } from '../../../core/shield';
 import { CATALOG } from '../../../catalog';
 import { sanitizeShieldDocument } from '../../../core/shield-summary';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { setShield } from '../../../store/project';
 import { createSectionState } from './section/state';
 import * as act from './session-actions';

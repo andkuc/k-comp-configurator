@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Suite (v0.4.0): WebSerialTransport, SimulatorTransport, DeviceSessionController & Monitor UI
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { initI18n, setLocaleAsync } from '../i18n';
 import { appBus } from '../store';
 import {
@@ -108,7 +108,7 @@ function setupDeviceDom(boardId = 'esp32-s3-devkit') {
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
   giveEveryModuleArt();

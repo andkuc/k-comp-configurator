@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Rewire: a wire end or an optional-pin pad on its way to another pin
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { $, showToast } from '../../dom-utils';
 import { getCompDef } from '../../../core/hardware';
 import type { Point2D } from '../../../core/routing';
@@ -84,6 +84,7 @@ function pickWireUp(press: PointerEvent, meta: WireDragMeta): Pick<DragHandlers,
   let snappedTarget: WireDropTarget | null = null;
   let hoveredLocked: LockedDropTarget | null = null;
   const draw = (): void => renderDragOverlay({
+    design: state,
     startPt: meta.startPt,
     exitX: meta.exitX,
     vertical: meta.vertical,

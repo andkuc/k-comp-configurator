@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, boardSupportsExternalModules, listAllPresets, validateBoardJson, getActiveOnboardDefs } from '../boards';
+import { BOARDS, boardSupportsExternalModules, listAllPresets, validateBoardJson, boardOf } from '../boards';
 import {
   getDriverPackById,
   loadDriverPackL10n,
@@ -59,7 +59,7 @@ describe('Step 5 (#48) — Real Synced Tiny Arc Buddy (Zero-Core-Edit Litmus Tes
     expect(board).toBeDefined();
     expect(validateBoardJson(board).errors).toEqual([]);
     expect(boardSupportsExternalModules(board)).toBe(false);
-    expect(getActiveOnboardDefs()).toHaveLength(4);
+    expect(boardOf(state).onboardPeripherals).toHaveLength(4);
     expect(listAllPresets().filter((p) => p.boardId === 'tinyarcbuddy').length).toBeGreaterThanOrEqual(2);
 
     const svgRaw = readFileSync(resolve(process.cwd(), 'src/boards/tinyarcbuddy/board.svg'), 'utf-8');

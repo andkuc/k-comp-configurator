@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The project as a document (.kcomp.json, share link, draft) and as content to compare and to keep for undo
-import { getActiveBoard } from '../../boards';
+import { boardOf, carrierOf } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { APP_VERSION, CONFIGURATOR_REPO_URL, COPYRIGHT_AUTHOR } from '../../core/constants';
 import { PROJECT_SCHEMA_ID } from '../../core/document';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import { cloneProposal, hasProposalContent } from '../../core/proposal';
 import { hasShieldWork } from '../../core/shield-summary';
 import { getCleanProjectName, getProjectSlug } from '../../core/project-name';
@@ -41,7 +41,7 @@ function toRecord(inst: EditableInstance): PlacedModuleRecord {
 }
 
 function activeNode(): ProjectNode {
-  const board = getActiveBoard();
+  const board = boardOf(project);
   const variants = Object.fromEntries(board.onboardPeripherals.flatMap((ob) => {
     const chosen = project.onboardVariants[ob.id];
     return ob.modeVariants?.some((v) => v.id === chosen) ? [[ob.id, chosen]] : [];
@@ -50,7 +50,7 @@ function activeNode(): ProjectNode {
     id: uiSessionStore.getActiveNodeId(),
     boardId: board.id,
     codeProfile: normalizeCodeProfile(project.codeProfile, board),
-    carrierId: board.carrier && project.carrierEnabled ? board.carrier.id : null,
+    carrierId: carrierOf(project)?.id ?? null,
     powerDistribution: project.powerRailMode,
     onboard: { ...project.onboard },
     ...(Object.keys(variants).length ? { onboardVariants: variants } : {}),
@@ -85,7 +85,7 @@ export function buildProjectExportDocument(): ProjectDocument {
 }
 
 export function getProjectExportFilename(): string {
-  return `${getProjectSlug(project, `${getActiveBoard().id}-project`)}.kcomp.json`;
+  return `${getProjectSlug(project, `${project.boardId}-project`)}.kcomp.json`;
 }
 
 function nodeHasHardware({ modules, circuit, shield }: ProjectNode): boolean {

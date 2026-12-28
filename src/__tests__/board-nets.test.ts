@@ -34,9 +34,8 @@ describe('VIN and the DC jack as nets', () => {
 
   it('every shared net has a name of its own for the user', () => {
     for (const board of listBoards()) {
-      useBoard(board.id);
       for (const { pinId, net } of listWirableSharedNets(board)) {
-        const meta = getNetMeta(pinId);
+        const meta = getNetMeta(board, pinId);
         expect(meta.id).toBe(net.id);
         expect(meta.label, `${board.id}:${pinId}`).not.toMatch(/^net\.|^Signal/);
       }

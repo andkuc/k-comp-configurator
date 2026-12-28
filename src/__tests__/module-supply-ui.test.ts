@@ -3,7 +3,7 @@
 // #194 A battery for servos and motors on the canvas: the button in the module card and in the warning, wires in both
 // directions, the card of the battery in three languages, and undo. The real canvas and inspector in jsdom.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
 import { getCompDef } from '../core/hardware';
 import { boardToMaster } from '../core/routing';
@@ -198,7 +198,7 @@ describe('wires by hand', () => {
   it('from the servo to the battery, and back to the board', async () => {
     const id = await servoAndBattery();
     const fiveVolt = inst().pinMap['5V']!;
-    const boardPt = boardToMaster(getActiveBoard().pins[fiveVolt].x, getActiveBoard().pins[fiveVolt].y);
+    const boardPt = boardToMaster(state, boardOf(state).pins[fiveVolt].x, boardOf(state).pins[fiveVolt].y);
     const isAtPin = (h: Element): boolean => [...h.querySelectorAll('circle')].some((c) => Math.hypot(Number(c.getAttribute('cx')) - boardPt.x, Number(c.getAttribute('cy')) - boardPt.y) < 1);
     drag([...document.querySelectorAll('#handlesLayer .wire-drag-handle')].find(isAtPin)!, boardPt, partPin(id, '+'));
     await rendered;

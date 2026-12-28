@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace View Orchestrator: Serial Monitor, Live Plotter, Browser Flasher, Multi-Server Compile & L0 Self-Test
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { getProjectSlug } from '../../core/project-name';
 import {
   buildSimulatorContextFromBoard,

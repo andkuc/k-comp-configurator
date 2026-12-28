@@ -3,7 +3,7 @@
 // #97 (MF-18) Hardware view after a rotation or a new size class: an untouched view is fitted anew, one moved by hand stays.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BASE_VB } from '../core/constants';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { appBus } from '../store/bus';
 import { addComponent } from '../store/project';
 import { computeLayoutBounds, refitView, resetViewFit, zoomToBoard } from '../ui/workbench/layout';

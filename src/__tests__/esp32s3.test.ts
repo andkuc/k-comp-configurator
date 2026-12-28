@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveBoard, getActiveOnboardDefs, getBoardPresets } from '../boards';
+import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf, carrierOf, getBoardGeometry, getBoardPresets } from '../boards';
 import { getNetMeta } from '../core/net-meta';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
@@ -10,7 +10,6 @@ import { CODE_PROFILES, getDriverCompat, getSupportedProfiles } from '../core/co
 import { openPrintStopSheet } from '../ui/modals/labsheet';
 import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCarrierRowHoleTargets } from '../core/carrier-breadboard';
 import { buildCarrierBreadboardLayer, renderCarrierActiveOverlay } from '../ui/workbench/carrier-breadboard-svg';
-import { getBoardGeometry, isBoardCarrierActive } from '../boards';
 import { addComponent, loadPreset, openProject, serializeProjectDocument } from '../store/project';
 import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
@@ -28,7 +27,7 @@ function resetForBoard(boardId: string) {
   state.nextInst = 1;
   state.onboardVariants = {};
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) {
+  for (const ob of boardOf(state).onboardPeripherals) {
     state.onboard[ob.id] = false;
   }
   if (board.capabilities.hasWirelessSlot) {
@@ -49,7 +48,7 @@ describe('Declarative Multi-Board Schema & Mechanical Spec (v0.2.0)', () => {
     expect(KCOMP_V2_BOARD.mechanical?.widthMm).toBeGreaterThan(100);
     expect(KCOMP_V2_BOARD.mechanical?.headers.every((h) => h.pitchMm === 2.54)).toBe(true);
 
-    const esp = getActiveBoard();
+    const esp = boardOf(state);
     expect(esp.id).toBe('esp32-s3-devkit');
     expect(esp.electrical.logicVoltage).toBe(3.3);
     expect(esp.capabilities.hasPinMux).toBe(true);
@@ -149,9 +148,9 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
   });
 
   it('mounts ESP32-S3 centered on Breadboard by default with Left 3.3V/GND & Right 5V/GND rails', () => {
-    expect(isBoardCarrierActive(ESP32_S3_DEVKIT_BOARD, state.carrierEnabled)).toBe(true);
-    const geomOn = getBoardGeometry(ESP32_S3_DEVKIT_BOARD, true);
-    const geomOff = getBoardGeometry(ESP32_S3_DEVKIT_BOARD, false);
+    expect(carrierOf(state)).toBe(ESP32_S3_DEVKIT_BOARD.carrier);
+    const geomOn = getBoardGeometry({ ...state, carrierEnabled: true });
+    const geomOff = getBoardGeometry({ ...state, carrierEnabled: false });
     expect(geomOn.carrierActive).toBe(true);
     expect(geomOff.carrierActive).toBe(false);
     expect(geomOn.width).toBeGreaterThan(geomOff.width);
@@ -164,7 +163,7 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
       { bpId: 'GND_R1', p: { id: 'GND', color: '#64748b' }, net: { id: 'NET_GND' }, start: { x: 1120, y: 240 }, end: { x: 760, y: 140 } },
       { bpId: 'GPIO4',  p: { id: 'OUT', color: '#22c55e' }, net: { id: 'GPIO4' },   start: { x: 150, y: 180 }, end: { x: 540, y: 180 } }
     ];
-    const res = allocateCarrierBreadboardConnections(jobs);
+    const res = allocateCarrierBreadboardConnections(state, jobs);
     expect(jobs[0].carrierHole?.railId).toBe('BB_L_3V3');
     expect(jobs[1].carrierHole?.railId).toBe('BB_R_5V');
     expect(jobs[2].carrierHole?.railId).toBe('BB_L_GND');
@@ -187,37 +186,37 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     svg.appendChild(baseLayer);
     svg.appendChild(activeLayer);
     document.body.appendChild(svg);
-    expect(() => buildCarrierBreadboardLayer(baseLayer)).not.toThrow();
+    expect(() => buildCarrierBreadboardLayer(state, baseLayer)).not.toThrow();
     expect(baseLayer.querySelectorAll('[data-carrier-rail]').length).toBe(ESP32_S3_DEVKIT_BOARD.carrier!.powerRails.length);
-    expect(() => renderCarrierActiveOverlay(res.activeStrips, res.activeRailIds)).not.toThrow();
+    expect(() => renderCarrierActiveOverlay(state, res.activeStrips, res.activeRailIds)).not.toThrow();
     expect(activeLayer.querySelectorAll('line').length).toBe(res.activeRailIds.size + res.activeStrips.length);
     expect(svg.querySelectorAll('filter').length).toBe(0);
     svg.remove();
 
     // getNetMeta classifies all ESP32-S3 power/GND/I2C pins cleanly via board caps
-    expect(getNetMeta('3V3_L1').id).toBe('NET_3V3');
-    expect(getNetMeta('3V3_L2').id).toBe('NET_3V3');
-    expect(getNetMeta('5V_L').id).toBe('NET_5V');
-    expect(getNetMeta('GND_L1').id).toBe('NET_GND');
-    expect(getNetMeta('GND_R2').id).toBe('NET_GND');
-    expect(getNetMeta('GPIO8').id).toBe('NET_I2C_SDA');
-    expect(getNetMeta('GPIO9').id).toBe('NET_I2C_SCL');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, '3V3_L1').id).toBe('NET_3V3');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, '3V3_L2').id).toBe('NET_3V3');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, '5V_L').id).toBe('NET_5V');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, 'GND_L1').id).toBe('NET_GND');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, 'GND_R2').id).toBe('NET_GND');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, 'GPIO8').id).toBe('NET_I2C_SDA');
+    expect(getNetMeta(ESP32_S3_DEVKIT_BOARD, 'GPIO9').id).toBe('NET_I2C_SCL');
 
     // Every ESP32 row exposes all 4 individual breadboard tie-point holes (e.g. 1a, 1b, 1c, 1d)
-    const row1Targets = getCarrierRowHoleTargets('3V3_L1', ESP32_S3_DEVKIT_BOARD.pins['3V3_L1']);
+    const row1Targets = getCarrierRowHoleTargets(state, '3V3_L1', ESP32_S3_DEVKIT_BOARD.pins['3V3_L1']);
     expect(row1Targets).toHaveLength(4);
     expect(row1Targets.some((t) => t.snapLabel === '1b · 3V3_L1' && t.carrierRowHoleIdx === 2)).toBe(true);
 
     // Explicit rail drag targets expose individual holes along both Left and Right GND rails
-    const gndTargets = getCarrierPowerRailTargets({ role: 'GND', allowedTypes: ['GND'] });
+    const gndTargets = getCarrierPowerRailTargets(state, { role: 'GND', allowedTypes: ['GND'] });
     expect(new Set(gndTargets.map((t) => t.carrierRailId))).toEqual(new Set(['BB_L_GND', 'BB_R_GND']));
 
     // Moving a 3.3V wire specifically onto hole 1b (typed carrier-row holeIndex: 2) or exact power rail hole (typed carrier-rail)
     const manualJobs: any[] = [
-      { bpId: '3V3_L1', p: { id: 'VCC', color: '#fb923c' }, net: getNetMeta('3V3_L1'), start: { x: 150, y: 120 }, end: { x: 540, y: 140 }, attachment: { kind: 'carrier-row', holeIndex: 2 } },
-      { bpId: 'GND_L1', p: { id: 'GND', color: '#64748b' }, net: getNetMeta('GND_L1'), start: { x: 150, y: 240 }, end: { x: 540, y: 520 }, attachment: { kind: 'carrier-rail', railId: 'BB_R_GND', holeIndex: 5 } }
+      { bpId: '3V3_L1', p: { id: 'VCC', color: '#fb923c' }, net: getNetMeta(ESP32_S3_DEVKIT_BOARD, '3V3_L1'), start: { x: 150, y: 120 }, end: { x: 540, y: 140 }, attachment: { kind: 'carrier-row', holeIndex: 2 } },
+      { bpId: 'GND_L1', p: { id: 'GND', color: '#64748b' }, net: getNetMeta(ESP32_S3_DEVKIT_BOARD, 'GND_L1'), start: { x: 150, y: 240 }, end: { x: 540, y: 520 }, attachment: { kind: 'carrier-rail', railId: 'BB_R_GND', holeIndex: 5 } }
     ];
-    allocateCarrierBreadboardConnections(manualJobs);
+    allocateCarrierBreadboardConnections(state, manualJobs);
     expect(manualJobs[0].carrierHole?.kind).toBe('row');
     expect(manualJobs[0].carrierHole?.label).toBe('1b');
     expect(manualJobs[0].carrierHole?.holeIdx).toBe(2);
@@ -313,7 +312,7 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
       uiPrefs: { wireMode: 'smart' as const, snapToGrid: true, codeHints: true }
     };
     await openProject(k2Doc, { step: false });
-    expect(getActiveBoard().id).toBe('kcomp-v2');
+    expect(state.boardId).toBe('kcomp-v2');
     expect(state.boardId).toBe('kcomp-v2');
     expect(state.onboard.onboard_oled).toBe(true);
     expect(state.active).toHaveLength(1);
@@ -331,7 +330,7 @@ describe('Board-Filtered Presets & Multi-Board Lab Sheet (v0.2.7)', () => {
 
     // Loading ESP32 IoT preset turns on Wi-Fi & RGB LED and leaves 0 critical warnings
     await loadPreset('esp32_iot_starter');
-    expect(getActiveBoard().id).toBe('esp32-s3-devkit');
+    expect(state.boardId).toBe('esp32-s3-devkit');
     expect(state.onboard.onboard_wifi).toBe(true);
     expect(state.onboard.onboard_rgb_led).toBe(true);
     expect(state.active).toHaveLength(3);
@@ -346,7 +345,7 @@ describe('Board-Filtered Presets & Multi-Board Lab Sheet (v0.2.7)', () => {
 
     // Loading a K-Comp V2 preset automatically switches board to kcomp-v2
     await loadPreset('driver_license');
-    expect(getActiveBoard().id).toBe('kcomp-v2');
+    expect(state.boardId).toBe('kcomp-v2');
     expect(state.onboard.onboard_oled).toBe(true);
   });
 

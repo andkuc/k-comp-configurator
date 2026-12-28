@@ -34,6 +34,7 @@ const FORBIDDEN_LAYER_DEPS = {
   types: new Set(['boards', 'catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
   boards: new Set(['catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
   catalog: new Set(['boards', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
+  i18n: new Set(['core', 'store', 'services', 'workspaces', 'ui', 'extensions']), // a text gets the board it names handed in
   services: new Set(['core', 'store', 'i18n', 'workspaces', 'ui', 'extensions']),
   core: new Set(['store', 'workspaces', 'ui', 'extensions']),
   store: new Set(['workspaces', 'ui', 'extensions']),
@@ -225,7 +226,7 @@ for (const file of files) {
   }
 }
 
-// 7. Rules with baselines in scripts/boundary-rules.mjs: [STATE-RATCHET], [PROJECT-WRITE], [HEADLESS+]
+// 7. Rules with baselines in scripts/boundary-rules.mjs: [STATE-RATCHET], [HIDDEN-STATE], [PROJECT-WRITE], [HEADLESS+]
 const ratchets = evaluateRatchets(ratchetRecords);
 errors.push(...ratchets.errors);
 tightenHints.push(...ratchets.hints);
@@ -268,7 +269,7 @@ if (errors.length > 0) {
 
 const strictCount = seenRuntimeFiles.size - LEGACY_NON_STRICT_FILES.size;
 console.log(
-  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK, core/state importers ${ratchets.stateImporterCount}, functions over ${COMPLEXITY_LIMIT} branches ${complexity.overLimit}).`
+  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK, store/state importers ${ratchets.stateImporterCount}, functions over ${COMPLEXITY_LIMIT} branches ${complexity.overLimit}).`
 );
 if (softWarnings.length > 0) {
   console.log(`Soft LOC advisories (${softWarnings.length} file(s) in ${SOFT_LOC_LIMIT + 1}-${HARD_LOC_LIMIT} lines):`);

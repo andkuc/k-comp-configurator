@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared DOM Query Helper, Status Toast & Workbench Chrome Sync Utilities
 import type { WarningItem } from '../types';
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { escapeHtml } from '../core/html';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { getCleanProjectName } from '../core/project-name';
 import { appBus, type ToastOptions } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
@@ -124,7 +124,7 @@ export function syncWorkbenchToggles(): void {
   }
   const prm = $('#btnPowerRailMode') as HTMLElement | null;
   if (prm) {
-    const hasBb = !!getActiveBoard().breadboard;
+    const hasBb = !!boardOf(state).breadboard;
     prm.classList.toggle('hidden', !hasBb);
     const val = prm.querySelector('.hud-opt-val');
     const isRail = state.powerRailMode === 'rail';

@@ -3,8 +3,8 @@
 // Click-to-Place Target Registry (#70–#72): what a placement session places. One declarative adapter per kind
 // (`module` here, `discrete` in target-discrete.ts), so the session itself has no per-kind branches.
 import { getAddBlockedReason, getCompDef, getDisplayLabel } from '../../../core/hardware';
-import { getActiveBoard } from '../../../boards';
-import { state } from '../../../core/state';
+import { boardOf } from '../../../boards';
+import { state } from '../../../store/state';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { addComponent, placePlannedComponent, planModulePlacement, prepareModulePlacement } from '../../../store/project';
@@ -57,7 +57,7 @@ function wireColorFor(pinRole: string | undefined, pinColor: string | undefined,
 }
 
 function collectPreviewWires(def: ComponentDef, draft: ActiveComponentInstance, drawX: number, drawY: number, scale: number): PreviewWire[] {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const out: PreviewWire[] = [];
   for (const p of def.pins) {
     if (!(p.id in draft.pinMap)) continue;
@@ -66,7 +66,7 @@ function collectPreviewWires(def: ComponentDef, draft: ActiveComponentInstance, 
     const [ax, ay] = Array.isArray(anc) ? anc : [anc.x, anc.y];
     const bpId = draft.pinMap[p.id];
     const bp = bpId ? board.pins[bpId] : null;
-    const to = bp ? boardToMaster(bp.x, bp.y) : null;
+    const to = bp ? boardToMaster(state, bp.x, bp.y) : null;
     out.push({ local: { x: drawX + ax * scale, y: drawY + ay * scale }, to, color: wireColorFor(p.role, p.color, bp?.caps || []) });
   }
   return out;

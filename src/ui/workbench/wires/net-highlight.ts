@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Electrical Net Highlighting & Hover-Only Board Pin Flags (Inkscape-Safe, zero <filter>)
 import { getNetMeta } from '../../../core/net-meta';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { $ } from '../../dom-utils';
 import { getCompDef } from '../../../core/hardware';
 import { getCarrierRowAnchorBoardPt } from '../../../core/carrier-breadboard';
@@ -63,13 +63,13 @@ export function renderPinFlags(): void {
     for (const p of def.pins) {
       const bpId = inst.pinMap[p.id];
       if (!bpId) continue;
-      const net = getNetMeta(bpId);
+      const net = getNetMeta(board, bpId);
       if (net.id !== hoveredNet) continue;
       if (seen.has(bpId)) continue;
       const raw = board.pins[bpId];
       if (!raw) continue;
-      const anchor = getCarrierRowAnchorBoardPt(bpId) || raw;
-      const mPt = boardToMaster(anchor.x, anchor.y);
+      const anchor = getCarrierRowAnchorBoardPt(state, bpId) || raw;
+      const mPt = boardToMaster(state, anchor.x, anchor.y);
       const isUartSig = p.role === 'UART_RX' || p.role === 'UART_TX';
       const uInfo = isUartSig ? uartAssignments[inst.instanceId] : null;
       const baseLbl = (raw.label || bpId).replace(/^PWR_/, '').replace(/^TOP_/, '').replace(/^EXT_/, '');
@@ -88,8 +88,8 @@ export function renderPinFlags(): void {
         if (seen.has(bpId)) continue;
         const raw = board.pins[bpId];
         if (!raw) continue;
-        const anchor = getCarrierRowAnchorBoardPt(bpId) || raw;
-        const mPt = boardToMaster(anchor.x, anchor.y);
+        const anchor = getCarrierRowAnchorBoardPt(state, bpId) || raw;
+        const mPt = boardToMaster(state, anchor.x, anchor.y);
         const shortLbl = (raw.label || bpId).replace(/^PWR_/, '').replace(/^TOP_/, '').replace(/^EXT_/, '');
         const dir: -1 | 1 = raw.y < 145 ? -1 : 1;
         const col = net.id === 'NET_5V' ? '#ef4444' : (net.id === 'NET_GND' ? '#94a3b8' : '#38bdf8');

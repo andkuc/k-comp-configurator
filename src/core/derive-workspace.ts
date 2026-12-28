@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // All that is worked out from a design, each thing once: pins, DIP switches, UART channels, current, supplies, warnings, netlist.
 // Pure: the same design gives the same result, whatever the app shows. The store keeps the result of the live project.
-import { boardOf } from '../boards';
+import { boardOf, carrierOf } from '../boards';
 import { CATALOG, getDriverPackForProfile } from '../catalog';
 import type { DerivedWorkspace, Design } from '../types';
 import { summarizeCircuitDocument } from './circuit-summary';
@@ -56,7 +56,7 @@ export function deriveWorkspace(design: Design): DerivedWorkspace {
       catalog: CATALOG,
       active: design.active,
       onboard: design.onboard,
-      carrierEnabled: Boolean(board.carrier && design.carrierEnabled),
+      carrierEnabled: Boolean(carrierOf(design)),
       uartAssignments,
       circuit: design.circuit,
       shield: design.shield

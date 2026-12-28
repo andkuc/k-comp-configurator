@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, getBoardGeometry } from '../boards';
+import { getBoardGeometry, boardOf } from '../boards';
 import { GRID_SNAP } from '../core/constants';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { initI18n, t } from '../i18n';
@@ -121,7 +121,7 @@ function resetWorkbench(): void {
   state.onboardVariants = {};
   state.onboard = {};
   setViewBox({ x: 0, y: 0, w: 1600, h: 900 });
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   giveEveryModuleArt();
   projectStore.reset();
 }
@@ -143,12 +143,12 @@ const centreOf = (box: { x: number; y: number; w: number; h: number }) => ({ x: 
 
 /** A free canvas spot right of the board, away from the docked columns. */
 function freeSpot(): { x: number; y: number } {
-  const g = getBoardGeometry();
+  const g = getBoardGeometry(state);
   return { x: g.right + 400, y: g.top + 120 };
 }
 
 function boardCentre(): { x: number; y: number } {
-  const g = getBoardGeometry();
+  const g = getBoardGeometry(state);
   return { x: (g.left + g.right) / 2, y: (g.top + g.bottom) / 2 };
 }
 

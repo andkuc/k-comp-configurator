@@ -5,7 +5,7 @@ import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
 import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams, moduleMountModes } from '../../../core/shield';
 import { escapeHtml } from '../../../core/html';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import type { CopperLayerId, DerivedWorkspace, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import { bindCoachFixes, bindShowInSection, renderAStarBannerHtml, renderPourControlsHtml, renderPreflightCoachHtml } from './coach-panel';

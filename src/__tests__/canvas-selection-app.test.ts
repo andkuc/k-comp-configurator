@@ -4,8 +4,8 @@
 // and a picture of the canvas shows the design and nothing of its handling.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assignPartPinNet } from '../core/circuit';
-import { getActiveBoard } from '../boards';
-import { state } from '../core/state';
+import { boardOf } from '../boards';
+import { state } from '../store/state';
 import { addComponent, performUndo, setCircuit } from '../store/project';
 import { openProjectCharter } from '../ui/charter';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
@@ -35,7 +35,7 @@ function selected(): string[] {
 async function buildDesign(): Promise<void> {
   await addComponent('bmp280');
   const doc = circuitOf('resistor', 'resistor');
-  setCircuit(assignPartPinNet(doc, getActiveBoard(), doc.parts[0].id, '1', { kind: 'board-pin', boardPinId: 'D8' }));
+  setCircuit(assignPartPinNet(doc, boardOf(state), doc.parts[0].id, '1', { kind: 'board-pin', boardPinId: 'D8' }));
   await found(WIRE);
   pressKey('Escape');
 }

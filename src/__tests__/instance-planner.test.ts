@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #69 Click-to-Place step 1: planComponentInstance() is pure, addComponent() = plan + commit with unchanged results.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs } from '../boards';
+import { boardOf } from '../boards';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
@@ -27,7 +27,7 @@ function resetWorkbench(boardId: string): void {
   state.onboardVariants = {};
   state.onboard = {};
   state.shield = null;
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   state.onboard.onboard_wireless = false;
   // Stub SVG cache so addComponent() runs fully offline in jsdom
   giveEveryModuleArt();

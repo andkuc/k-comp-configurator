@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveOnboardDefs } from '../boards';
+import { KCOMP_V2_BOARD, boardOf } from '../boards';
 import { appBus, projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { allocateBreadboardRails } from '../core/breadboard';
@@ -27,7 +27,7 @@ function resetAll() {
   state.onboardVariants = {};
   state.projectName = 'UnitTestBot';
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) {
+  for (const ob of boardOf(state).onboardPeripherals) {
     state.onboard[ob.id] = false;
   }
   state.onboard.onboard_wireless = false;
@@ -48,7 +48,7 @@ describe('Breadboard Rail Allocator', () => {
       { bpId: 'PWR_GND1', p: { id: 'GND', color: '#64748b' }, start: { x: 120, y: 200 }, end: { x: 410, y: 400 } }
     ];
 
-    const rails = allocateBreadboardRails(wireJobs);
+    const rails = allocateBreadboardRails(state, wireJobs);
     const vccRail = rails.find((r) => r.bpId === 'PWR_5V');
     const gndRail = rails.find((r) => r.bpId === 'PWR_GND1');
 
@@ -68,7 +68,7 @@ describe('Breadboard Rail Allocator', () => {
       { bpId: 'H3_SDA', p: { id: 'SDA', role: 'I2C_SDA', color: '#38bdf8' }, start: { x: 900, y: 330 + yOffset }, end: { x: 800, y: 380 } }
     ]);
 
-    const rails = allocateBreadboardRails([...makeI2cJobs(0), ...makeI2cJobs(40)]);
+    const rails = allocateBreadboardRails(state, [...makeI2cJobs(0), ...makeI2cJobs(40)]);
     expect(rails).toHaveLength(4);
     for (const r of rails) {
       expect(r.isI2cExpansion).toBe(true);
@@ -84,11 +84,11 @@ describe('Breadboard Rail Allocator', () => {
     const railsLayer = boardRoot.querySelector('#kcomp-breadboard-rails')!;
     expect(boardRoot.querySelector('#kcomp-breadboard-base')!.querySelectorAll('[data-bb-col]').length).toBeGreaterThan(0);
 
-    const rails = allocateBreadboardRails([
+    const rails = allocateBreadboardRails(state, [
       { bpId: 'PWR_5V', p: { id: 'VCC', color: '#ef4444' }, start: { x: 100, y: 100 }, end: { x: 400, y: 400 } },
       { bpId: 'PWR_5V', p: { id: 'VCC', color: '#ef4444' }, start: { x: 120, y: 100 }, end: { x: 400, y: 400 } }
     ]);
-    renderBreadboardActiveRails(rails);
+    renderBreadboardActiveRails(KCOMP_V2_BOARD, rails);
     expect(railsLayer.querySelectorAll('.bb-rail-group').length).toBe(1);
     expect(boardRoot.querySelectorAll('filter').length).toBe(0);
     document.body.innerHTML = '';

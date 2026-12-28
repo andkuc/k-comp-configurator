@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { appBus } from '../store/bus';
 import { addComponent } from '../store/project';
 import { uiSessionStore } from '../store/ui-session';

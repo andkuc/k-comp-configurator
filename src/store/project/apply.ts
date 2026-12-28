@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Puts the content of a document, or an empty design, into the live project. No undo step, no events, no pictures: that is up
 // to the callers in this folder, they do it inside of `changeProject()`.
-import { boardOf, getActiveBoard, getActiveOnboardDefs, setActiveBoard, setActiveCarrierEnabled } from '../../boards';
+import { boardOf } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { getCompDef } from '../../core/hardware';
 import { isPatternId } from '../../core/patterns';
@@ -13,13 +13,12 @@ import { DEFAULT_NODE_ID, uiSessionStore } from '../ui-session';
 import type { DesignContent, ProjectContent, TextsContent, ViewContent } from './snapshot';
 
 export function setCarrier(p: ProjectState, on: boolean): void {
-  p.carrierEnabled = Boolean(getActiveBoard().carrier) && on;
-  setActiveCarrierEnabled(p.carrierEnabled);
+  p.carrierEnabled = Boolean(boardOf(p).carrier) && on;
 }
 
 /** Changes to a board with its default code profile and carrier. Modules and the rest stay, see `clearHardware()`. */
 export function setBoard(p: ProjectState, boardId: string): void {
-  const board = setActiveBoard(boardId);
+  const board = boardOf({ boardId });
   p.boardId = board.id;
   p.codeProfile = normalizeCodeProfile(undefined, board);
   setCarrier(p, Boolean(board.carrier?.defaultEnabled));
@@ -27,7 +26,7 @@ export function setBoard(p: ProjectState, boardId: string): void {
 
 /** Switches the parts of the board; what `on` does not name is off, a mode that does not exist is the default one. */
 export function setOnboard(p: ProjectState, on: Readonly<Record<string, boolean>> = {}, variants: PresetDef['onboardVariants'] = {}): void {
-  const defs = getActiveOnboardDefs();
+  const defs = boardOf(p).onboardPeripherals;
   p.onboard = Object.fromEntries(defs.map((ob) => [ob.id, Boolean(on[ob.id])]));
   p.onboardVariants = Object.fromEntries(defs.flatMap((ob) => {
     const chosen = variants?.[ob.id];
@@ -85,7 +84,6 @@ function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignCont
   uiSessionStore.setActiveNodeId(node.id || DEFAULT_NODE_ID);
 
   const board = boardOf(node);
-  if (board.id !== getActiveBoard().id) setBoard(p, board.id);
   p.boardId = board.id;
   p.codeProfile = normalizeCodeProfile(node.codeProfile, board);
   setCarrier(p, node.carrierId === board.carrier?.id);

@@ -97,7 +97,6 @@ async function init(): Promise<void> {
     startProject(boardId, detectInitialCarrier(getBoardById(boardId)!));
     await loadBoardArt(boardId);
     showBoardOfProject();
-    renderCategoryTabs();
     bindUIEvents({
       openPrintStopSheet: () => void openLabSheetLazy(),
       openProjectCharterLazy,

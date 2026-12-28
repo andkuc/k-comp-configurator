@@ -4,19 +4,16 @@
 // Every baseline below may only shrink; growth is an error, shrinkage yields a tighten hint.
 
 /** The project for everybody who reads it (#54); every ratchet below counts imports of it. */
-export const STATE_MODULE = 'src/core/state.ts';
+export const STATE_MODULE = 'src/store/state.ts';
 
-/** [STATE-RATCHET] Ceiling for non-test files importing `core/state` (may only shrink). */
-export const STATE_IMPORT_CEILING = 50;
+/**
+ * [STATE-RATCHET] Ceiling for non-test files importing `store/state` (may only shrink). Calculations cannot import it at all:
+ * the layer rules keep types, boards, catalog, services and core away from the store.
+ */
+export const STATE_IMPORT_CEILING = 49;
 
-/** [STATE-RATCHET] Zones where importing `core/state` is forbidden outright: a calculation gets the design handed in (#54). */
-export const STATE_FORBIDDEN_ZONES = ['src/core/', 'src/services/', 'src/catalog/'];
-
-/** [STATE-RATCHET] Legacy files inside a forbidden zone that still import `core/state`. */
-export const STATE_ZONE_BASELINE = new Set(['src/core/carrier-breadboard.ts']);
-
-/** [PROJECT-WRITE] The project, open for writing (#54). Everybody else reads it through `core/state`. */
-export const PROJECT_MODULE = 'src/core/project-state.ts';
+/** [PROJECT-WRITE] The project, open for writing (#54). Everybody else reads it through `store/state`. */
+export const PROJECT_MODULE = 'src/store/project-state.ts';
 
 /** [PROJECT-WRITE] Changes go through `changeProject()`, which adds the undo step, the drawing and the draft. */
 const mayWriteProject = (rel) => rel === STATE_MODULE || rel.startsWith('src/store/project/');
@@ -28,6 +25,17 @@ const WRITE_DETOURS = [
   ['a cast of a part of state', /\bstate(?:\s*\??\.\s*[\w$]+|\s*!|\s*\[[^\]]*\])+\s+as\s+(?:any|unknown)\b/],
   ['a cast to a writable type', /\bas\s+(?:unknown\s+as\s+)?(?:ProjectState|EditableDesign|EditableInstance)\b/]
 ];
+
+/** [HIDDEN-STATE] Layers that remember nothing between two calls (#54): the board and the design are always handed in. */
+export const STATELESS_LAYERS = new Set(['types', 'boards', 'catalog', 'core']);
+
+/** [HIDDEN-STATE] A variable of the module that can get another value. A `const` cache of what never changes is fine. */
+const MODULE_VARIABLE = /^(?:export\s+)?(?:let|var)\s+([\w$]+)/gm;
+
+/** The module variables of a comment-stripped source. Code of the repo is indented, so column 0 is the module itself. */
+export function detectModuleVariables(code) {
+  return [...code.matchAll(MODULE_VARIABLE)].map(([, name]) => name);
+}
 
 /** [HEADLESS+] Layers that must stay free of browser globals, DOM element types and viewport queries. */
 export const HEADLESS_PLUS_LAYERS = new Set(['types', 'boards', 'catalog', 'store', 'services', 'core']);
@@ -72,10 +80,9 @@ export function detectWriteDetours(code) {
   return WRITE_DETOURS.filter(([, re]) => re.test(code)).map(([name]) => name);
 }
 
-/** Evaluates the three rules over all runtime files and returns `{ errors, hints }`. */
+/** Evaluates the four rules over all runtime files and returns `{ errors, hints }`. */
 export function evaluateRatchets(records, opts = {}) {
   const stateCeiling = opts.stateCeiling ?? STATE_IMPORT_CEILING;
-  const stateZoneBaseline = opts.stateZoneBaseline ?? STATE_ZONE_BASELINE;
   const headlessBaseline = opts.headlessBaseline ?? HEADLESS_PLUS_BASELINE;
 
   const errors = [];
@@ -84,11 +91,11 @@ export function evaluateRatchets(records, opts = {}) {
   const seenFiles = new Set(records.map((r) => r.rel));
 
   for (const { rel, layer, code, targets } of records) {
-    if (targets.includes(STATE_MODULE)) {
-      stateImporters.push(rel);
-      if (STATE_FORBIDDEN_ZONES.some((zone) => rel.startsWith(zone)) && !stateZoneBaseline.has(rel)) {
-        errors.push(`[STATE-RATCHET] ${rel} must not import core/state (forbidden in ${STATE_FORBIDDEN_ZONES.join(', ')}); pass data in explicitly`);
-      }
+    if (targets.includes(STATE_MODULE)) stateImporters.push(rel);
+
+    const variables = STATELESS_LAYERS.has(layer) ? detectModuleVariables(code) : [];
+    if (variables.length > 0) {
+      errors.push(`[HIDDEN-STATE] ${rel} remembers ${variables.join(', ')} between two calls; take it as a parameter or keep it in src/store/`);
     }
 
     if (!mayWriteProject(rel)) {
@@ -114,12 +121,9 @@ export function evaluateRatchets(records, opts = {}) {
   }
 
   if (stateImporters.length > stateCeiling) {
-    errors.push(`[STATE-RATCHET] ${stateImporters.length} files import core/state (ratchet ceiling: ${stateCeiling}); new code must take explicit inputs instead`);
+    errors.push(`[STATE-RATCHET] ${stateImporters.length} files import store/state (ratchet ceiling: ${stateCeiling}); new code must take explicit inputs instead`);
   } else if (stateImporters.length < stateCeiling) {
-    hints.push(`[STATE-RATCHET] ${stateImporters.length} files import core/state — lower STATE_IMPORT_CEILING from ${stateCeiling}`);
-  }
-  for (const rel of stateZoneBaseline) {
-    if (!stateImporters.includes(rel)) hints.push(`[STATE-RATCHET] ${rel} no longer imports core/state — remove from STATE_ZONE_BASELINE`);
+    hints.push(`[STATE-RATCHET] ${stateImporters.length} files import store/state — lower STATE_IMPORT_CEILING from ${stateCeiling}`);
   }
   for (const rel of Object.keys(headlessBaseline)) {
     if (!seenFiles.has(rel)) hints.push(`[HEADLESS+] ${rel} no longer exists — remove from HEADLESS_PLUS_BASELINE`);

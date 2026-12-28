@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The derived data of the live project, kept until it changes
 import { deriveWorkspace } from '../core/derive-workspace';
-import { state } from '../core/state';
 import type { DerivedWorkspace } from '../types';
+import { state } from './state';
 
 let latest: DerivedWorkspace | null = null;
 

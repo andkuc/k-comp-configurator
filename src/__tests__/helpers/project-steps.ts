@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // What holds for every change of the project (#54), and short ways to a design with something in it
 import { expect } from 'vitest';
-import { getActiveBoard } from '../../boards';
 import { addDiscretePart, createEmptyCircuit, resolvePartChoice } from '../../core/circuit';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { projectStore } from '../../store';
 import { addComponent, getHistoryDepth, performRedo, performUndo, setCircuit } from '../../store/project';
 import type { CircuitDocument } from '../../types';
@@ -24,7 +23,7 @@ export async function addTwoModules(): Promise<void> {
 export const circuitOf = (...choices: string[]): CircuitDocument => choices.reduce((doc, choice) => {
   const { partDefId, params } = resolvePartChoice(choice);
   return addDiscretePart(doc, partDefId, { params }).doc;
-}, createEmptyCircuit(getActiveBoard().id));
+}, createEmptyCircuit(state.boardId));
 
 export const putCircuit = (...choices: string[]): void => setCircuit(circuitOf(...choices));
 

@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs, getActiveOnboardVariant, listAllPresets, registerBoardL10n } from '../boards';
+import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardVariant, listAllPresets, registerBoardL10n, boardOf } from '../boards';
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
@@ -620,7 +620,7 @@ function setupLiveBoardEnv(boardId: 'kcomp-v2' | 'esp32-s3-devkit', codeProfile?
   state.codeBlocks = [];
   state.codeHints = true;
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
   giveEveryModuleArt();
   return board;
@@ -956,15 +956,15 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
       expect(Array.isArray(bmpInfo.ideas) && bmpInfo.ideas.length > 0).toBe(true);
 
       // Board DIP, onboard & preset translation + EN fallback
-      expect(tDipName(dip2, false)).toBe('LED Rouge (~D5)');
-      expect(tDipName(dip3, false)).toBe('Potentiometer (A0)');
-      expect(tDipName(dip3, true)).toBe('Pot');
-      expect(tOnboard(oledOb, 'shortName')).toBe('OLED FR');
-      expect(tOnboard(oledOb, 'name')).toBe(oledOb.name);
-      expect(tOnboard(ledOb, 'name')).toBe(ledOb.name);
-      expect(tPreset(envPreset, 'name')).toBe('Station Météo');
+      expect(tDipName(KCOMP_V2_BOARD, dip2, false)).toBe('LED Rouge (~D5)');
+      expect(tDipName(KCOMP_V2_BOARD, dip3, false)).toBe('Potentiometer (A0)');
+      expect(tDipName(KCOMP_V2_BOARD, dip3, true)).toBe('Pot');
+      expect(tOnboard(KCOMP_V2_BOARD, oledOb, 'shortName')).toBe('OLED FR');
+      expect(tOnboard(KCOMP_V2_BOARD, oledOb, 'name')).toBe(oledOb.name);
+      expect(tOnboard(KCOMP_V2_BOARD, ledOb, 'name')).toBe(ledOb.name);
+      expect(tPreset(envPreset)).toBe('Station Météo');
       expect(tPreset(envPreset, 'description')).toBe(envPreset.description);
-      expect(tPreset(iotPreset, 'name')).toBe('IoT Sensor Node (BMI160 + AHT10 + GPS)');
+      expect(tPreset(iotPreset)).toBe('IoT Sensor Node (BMI160 + AHT10 + GPS)');
     } finally {
       setLocale('en', false);
     }

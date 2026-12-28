@@ -3,7 +3,7 @@
 // Structure Patterns UI Panel — Declarative Config-Schema Form Renderer, Active Chips & Code Spotlight
 import type { CodeBlockInstance, DeepReadonly, PatternConfigField, PatternEvalContext } from '../types';
 import { escapeHtml } from '../core/html';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { $ } from './dom-utils';
 import {
   buildPatternContext,

@@ -3,10 +3,10 @@
 // #128 The end of a module wire with the mouse: a press in place stays a click, so the browser can send the double click
 // that disconnects an optional pin. jsdom sends every event it is told to; the tests check what a browser needs for it.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { getCompDef, moduleSupportsDualPower } from '../core/hardware';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { settingsStore } from '../store';
 import type { ActiveComponentInstance } from '../types';
 import { appBus } from '../store/bus';
@@ -134,7 +134,7 @@ describe('#128 wire end with the mouse', () => {
     const { i2cHeader } = state.active[1];
     const vcc = def.pins.find((p) => p.role === 'I2C_VCC')!.id;
     const pinOf = (): string => state.active[1].pinMap[vcc]!;
-    const headerVcc = getActiveBoard().i2cHeaders[i2cHeader!].VCC!;
+    const headerVcc = boardOf(state).i2cHeaders[i2cHeader!].VCC!;
     const dragVccTo = (boardPin: string): void => {
       const end = wireEnd(vcc, state.active[1]);
       env.pointer('pointerdown', end, 1, spot(end), 'mouse');
@@ -145,7 +145,7 @@ describe('#128 wire end with the mouse', () => {
     expect(pinOf()).toBe(headerVcc);
     resetHistory();
     dragVccTo('PWR_3V3');
-    expect(getActiveBoard().pins[pinOf()].caps).toContain('3V3');
+    expect(boardOf(state).pins[pinOf()].caps).toContain('3V3');
     dragVccTo(headerVcc);
     expect([pinOf(), state.active[1].i2cHeader, getHistoryDepth().undo]).toEqual([headerVcc, i2cHeader, 2]);
   });

@@ -3,7 +3,7 @@
 // Scrollable Student Component Info Modal (SVG Hero, Electrical Principle, Signal Flow, Live Pin Map & Inline API)
 import { resolveAssetUrl } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import {
   canAddComponent, formatVolts, getCompDef, countActiveByCompId, getDisplayLabel,
@@ -25,7 +25,7 @@ import {
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { t, tComp, getLocale } from '../../i18n/index';
 import { noLibraryComment } from '../api-compat-badge';
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import { projectStore } from '../../store';
 import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
 import { getInfoDialogId, openInfoDialog } from './info-dialog';
@@ -36,7 +36,7 @@ function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
   if (!def) return;
   const docLink = $('#infoModalDocLink');
   if (!docLink) return;
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
   const activeDriver = activePack ? getDriverForComponent(def.id, profileId, board.mcu, board.defaultDriverPackId) : null;
@@ -59,7 +59,7 @@ const PIN_DISPLAY_ORDER = [
 ];
 
 function shortBoardPinText(bpId: string, role?: string): string {
-  const meta = getActiveBoard()?.pins?.[bpId];
+  const meta = boardOf(state).pins[bpId];
   if (!meta) return bpId;
   if (role === 'INT') {
     if (bpId === 'D2') return 'D2 (INT0)';
@@ -71,7 +71,7 @@ function shortBoardPinText(bpId: string, role?: string): string {
 
 function getAllPossibleSignalPins(pinSpec: ComponentPinSpec): string[] {
   const allowed = pinSpec.allowedTypes || [];
-  const allPins = getActiveBoard()?.pins || {};
+  const allPins = boardOf(state).pins;
   const list: string[] = [];
   for (const [bpId, meta] of Object.entries(allPins)) {
     if (meta.blocked) continue;
@@ -153,7 +153,7 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
     return `<span class="info-pin-chip is-free" title="${escapeHtml(t('info.pinTipFree', { pin: lbl }))}">${escapeHtml(lbl)}</span>`;
   };
 
-  const activeBoard = getActiveBoard();
+  const activeBoard = boardOf(state);
   const renderI2cHeaderChips = () => {
     const hdrKeys = activeBoard?.i2cHeaderOrder?.length ? activeBoard.i2cHeaderOrder : Object.keys(activeBoard?.i2cHeaders || {});
     if (!hdrKeys.length) return '';
@@ -275,7 +275,7 @@ export function openComponentInfo(compId: string): void {
     return;
   }
   if (!$('#infoModalTitle') || !$('#infoModalBody')) return;
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
   const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);

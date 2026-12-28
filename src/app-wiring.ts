@@ -16,12 +16,12 @@ import {
   showCustomTooltip, pinTooltip, moveTooltip, hideTooltip
 } from './ui/inspector';
 import { buildSketchString } from './core/codegen';
-import { state } from './core/state';
 import { renderSketchCode } from './ui/code-preview';
 import { renderCodeBlocksUI, setSpotlightBlock } from './ui/code-blocks-panel';
 import { renderApiBrowserUI } from './ui/api-browser';
 import { openComponentInfo, openSettingsModal } from './ui/modals';
 import { loadPreset } from './store/project';
+import { state } from './store/state';
 import { uiSessionStore } from './store/ui-session';
 import { updateHistoryButtons } from './ui/history';
 import { applyFeatureSettingsToDom, syncCarrierToggleUI, syncCodeProfileUI, syncCompilerProviderFromSettings } from './ui/topbar-chrome';

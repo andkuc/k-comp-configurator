@@ -8,15 +8,15 @@ import {
 import { escapeHtml } from '../../core/html';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
-import { getActiveBoard } from '../../boards';
 import { t } from '../../i18n/index';
+import { projectStore } from '../../store';
 
 export function openAboutModal(): void {
   const body = $('#aboutModalBody');
   if (!body) return;
   body.innerHTML = `
     <div class="about-hero-box">
-      <div class="about-badge">${escapeHtml(getActiveBoard().badge)}</div>
+      <div class="about-badge">${escapeHtml(projectStore.getDerived().board.badge)}</div>
       <div>
         <div class="about-title-line"><strong>K-Comp Configurator</strong> <span class="badge">v${escapeHtml(APP_VERSION)}</span></div>
         <div class="about-author-line">© ${escapeHtml(COPYRIGHT_YEARS)} ${escapeHtml(COPYRIGHT_AUTHOR)}</div>

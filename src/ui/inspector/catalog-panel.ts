@@ -3,13 +3,13 @@
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $, bindHwHover } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
 import { canAddComponent, countActiveByCompId, getDisplayLabel, getEffectiveMaxPerDesign } from '../../core/hardware';
-import { boardSupportsExternalModules, getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
+import { boardOf, boardSupportsExternalModules, getOnboardDipIds } from '../../boards';
 import { CATALOG, getModuleGuide } from '../../catalog';
 import { getLocale, t, tComp, tCategory, tOnboard } from '../../i18n/index';
 import { projectStore } from '../../store';
@@ -49,13 +49,14 @@ export function groupCatalogBy(mode: CatalogGroupMode): void {
 
 export function hasBoardOnboardEquivalent(comp: ComponentDef): boolean {
   if (!comp.onboardEquivalent) return false;
-  return getActiveOnboardDefs().some((ob) => ob.id === comp.onboardEquivalent);
+  return boardOf(state).onboardPeripherals.some((ob) => ob.id === comp.onboardEquivalent);
 }
 
 export function renderCategoryTabs(): void {
   const field = groupMode === 'topic' ? 'topic' : 'category';
   const order = field === 'topic' ? PREFERRED_TOPIC_ORDER : PREFERRED_BUS_ORDER;
-  const supportsExternal = boardSupportsExternalModules(getActiveBoard());
+  const board = boardOf(state);
+  const supportsExternal = boardSupportsExternalModules(board);
   const components = supportsExternal ? CATALOG.components : [];
   const rawCats = [...new Set(components.map((c) => c[field]).filter((v): v is string => Boolean(v)))].sort((a, b) => {
     const ia = order.indexOf(a);
@@ -64,7 +65,7 @@ export function renderCategoryTabs(): void {
     const rb = ib === -1 ? order.length : ib;
     return ra !== rb ? ra - rb : a.localeCompare(b);
   });
-  const hasOnboard = getActiveOnboardDefs().length > 0;
+  const hasOnboard = board.onboardPeripherals.length > 0;
   const cats = !supportsExternal && hasOnboard
     ? [ONBOARD_CATEGORY]
     : (hasOnboard ? ['All', ONBOARD_CATEGORY, ...rawCats] : ['All', ...rawCats]);
@@ -106,11 +107,8 @@ export function shortInterfaceLabel(iface: string): string {
 }
 
 function renderOnboardCatalogItemsHtml(query: string): string {
-  const board = getActiveBoard();
-  const obDefs = getActiveOnboardDefs();
-  if (!obDefs.length) return '';
-
-  const { onboardStates } = projectStore.getDerived();
+  const { board, onboardStates } = projectStore.getDerived();
+  if (!board.onboardPeripherals.length) return '';
 
   interface ObCardEntry {
     id: string;
@@ -124,11 +122,11 @@ function renderOnboardCatalogItemsHtml(query: string): string {
     searchBlob: string;
   }
 
-  const entries: ObCardEntry[] = obDefs.map((ob) => {
+  const entries: ObCardEntry[] = board.onboardPeripherals.map((ob) => {
     const dipIds = getOnboardDipIds(ob);
     const obState = onboardStates[ob.id];
-    const obName = tOnboard(ob, 'name');
-    const obShort = tOnboard(ob, 'shortName') || obName;
+    const obName = tOnboard(board, ob, 'name');
+    const obShort = tOnboard(board, ob, 'shortName');
     const tag = dipIds.length ? `S1-${dipIds.join(',')}` : (ob.pinInfo || '').split(' ')[0];
     return {
       id: ob.id,
@@ -138,7 +136,7 @@ function renderOnboardCatalogItemsHtml(query: string): string {
       accent: ob.accent || '#38bdf8',
       isOn: obState.isOn,
       isBlocked: obState.isBlocked,
-      title: onboardSwitchTitle(ob, obState),
+      title: onboardSwitchTitle(board, ob, obState),
       searchBlob: `onboard ${ob.id} ${ob.name} ${obName} ${obShort} ${ob.pinInfo || ''} ${tag} ${ob.info?.summary || ''}`.toLowerCase()
     };
   });
@@ -179,7 +177,7 @@ export function renderCatalogList(): void {
   const onboardHtml = showOnboard ? renderOnboardCatalogItemsHtml(q) : '';
 
   const isBeginner = settingsStore.getBasePreset() === 'beginner';
-  const supportsExternal = boardSupportsExternalModules(getActiveBoard());
+  const supportsExternal = boardSupportsExternalModules(boardOf(state));
   const components = supportsExternal ? CATALOG.components : [];
   const list = category === ONBOARD_CATEGORY
     ? []

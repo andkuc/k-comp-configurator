@@ -3,8 +3,8 @@
 // The project, open for writing. `src/store/project/` alone imports it (`[PROJECT-WRITE]` in check:arch), because every change
 // has to go through `changeProject()`. Whoever reads takes `state` from ./state, the same object behind a read-only type.
 import { DEFAULT_BOARD_ID } from '../boards';
+import { createEmptyProposal } from '../core/proposal';
 import type { ProjectState } from '../types';
-import { createEmptyProposal } from './proposal';
 
 export const project: ProjectState = {
   boardId: DEFAULT_BOARD_ID,

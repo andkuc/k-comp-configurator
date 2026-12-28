@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Centered Breadboard Carrier SVG Layer & Active Strip/Rail Overlay (Inkscape-Safe, zero <filter>)
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
-import { getActiveBoard, isBoardCarrierActive } from '../../boards';
+import { boardOf, carrierOf } from '../../boards';
 import { getCarrierRowNum, type CarrierActiveStrip } from '../../core/carrier-breadboard';
 import { t } from '../../i18n/index';
 import { isLightTheme } from '../../store/ui-session';
+import type { BoardSetup } from '../../types';
 import { bindCanvasInfo } from './info-tip';
 import { bindBoardPinInfo } from './pin-info';
 import { createSvgEl } from './shared';
@@ -17,12 +17,12 @@ import { createSvgEl } from './shared';
  * Right power rails: +5V VBUS (red) & GND (blue).
  * Every MCU pin row has 4 exposed horizontal tie-point holes extending outward on its side.
  */
-export function buildCarrierBreadboardLayer(container: SVGGElement): void {
+export function buildCarrierBreadboardLayer(design: BoardSetup, container: SVGGElement): void {
   container.innerHTML = '';
-  const board = getActiveBoard();
-  if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return;
+  const board = boardOf(design);
+  const carrier = carrierOf(design);
+  if (!carrier) return;
 
-  const carrier = board.carrier;
   const light = isLightTheme();
   const b = carrier.localBounds;
 
@@ -267,6 +267,7 @@ export function buildCarrierBreadboardLayer(container: SVGGElement): void {
  * Highlights active horizontal breadboard copper strips & active vertical power rails inside #kcomp-carrier-active.
  */
 export function renderCarrierActiveOverlay(
+  design: BoardSetup,
   activeStrips: CarrierActiveStrip[],
   activeRailIds: Set<string>
 ): void {
@@ -274,10 +275,10 @@ export function renderCarrierActiveOverlay(
   if (!layer) return;
   layer.innerHTML = '';
 
-  const board = getActiveBoard();
-  if (!isBoardCarrierActive(board, state.carrierEnabled) || !board.carrier) return;
+  const carrier = carrierOf(design);
+  if (!carrier) return;
 
-  for (const rail of board.carrier.powerRails) {
+  for (const rail of carrier.powerRails) {
     if (!activeRailIds.has(rail.id)) continue;
     const g = createSvgEl('g', { class: 'wire-net-group', 'data-net-id': rail.netId });
     g.appendChild(createSvgEl('line', {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace MicroPython Firmware Guided Installer (Option A Serverless + Option B Local Server 1-Click Cache)
 import { getCodeProfileMeta } from '../../../core/code-profiles';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import {
   boardHasMicropythonFirmware,
   createEspSingleBinArtifact,

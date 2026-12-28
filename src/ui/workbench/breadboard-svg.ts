@@ -5,14 +5,14 @@ import { escapeHtml } from '../../core/html';
 import { getDisplayLabel } from '../../core/hardware';
 import type { BreadboardRail } from '../../core/breadboard';
 import { t } from '../../i18n/index';
-import { getActiveBoard } from '../../boards';
+import type { BoardProfile } from '../../types';
 import { getCanvasDrawing } from './canvas-drawing';
 import { bindCanvasInfo } from './info-tip';
 import { createSvgEl, getBoardPicture } from './shared';
 
-export function buildBreadboardBaseLayer(container: SVGGElement): void {
+export function buildBreadboardBaseLayer(board: BoardProfile, container: SVGGElement): void {
   container.innerHTML = '';
-  const bb = getActiveBoard().breadboard;
+  const bb = board.breadboard;
   if (!bb) return;
   const { cols: BB_COLS, colX: BB_COL_X, topY: BB_TOP_Y, botY: BB_BOT_Y } = bb;
 
@@ -99,7 +99,7 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
         if (!activeRail) {
           return { html: t('tip.bbCol', { col: colName, half: half === 'T' ? t('tip.bbHalfTop') : t('tip.bbHalfBot') }) };
         }
-        const srcLbl = getActiveBoard().pins[activeRail.bpId]?.label || activeRail.bpId;
+        const srcLbl = board.pins[activeRail.bpId]?.label || activeRail.bpId;
         const users = activeRail.branches.map((b) => `${escapeHtml(getDisplayLabel(b.def))} (${escapeHtml(b.p.id)})`).join(', ');
         return {
           netId: activeRail.netId,
@@ -118,11 +118,11 @@ export function buildBreadboardBaseLayer(container: SVGGElement): void {
   }
 }
 
-export function renderBreadboardActiveRails(rails: BreadboardRail[] | null | undefined): void {
+export function renderBreadboardActiveRails(board: BoardProfile, rails: BreadboardRail[] | null | undefined): void {
   const layer = getBoardPicture()?.querySelector<SVGGElement>('#kcomp-breadboard-rails');
   if (!layer) return;
   layer.innerHTML = '';
-  const bb = getActiveBoard().breadboard;
+  const bb = board.breadboard;
   if (!bb) return;
   const { colX: BB_COL_X, topY: BB_TOP_Y, botY: BB_BOT_Y } = bb;
 

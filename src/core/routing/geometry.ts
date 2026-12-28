@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure 2D Routing Geometry, Orthogonal Polyline Simplification, Rounded Paths & Obstacle-Aware Overlap Resolver (100% DOM-Free)
 import { getBoardGeometry } from '../../boards';
+import type { BoardSetup } from '../../types';
 
 export type RoutingEdge = 'top' | 'bottom' | 'left' | 'right';
 
@@ -81,8 +82,9 @@ export function getRotatedBoxBounds(b: RoutableBox, rotOverride: number | null =
   };
 }
 
-export function boardToMaster(x: number, y: number): Point2D {
-  const g = getBoardGeometry();
+/** From a place on the board, as in `board.json`, to the canvas. */
+export function boardToMaster(design: BoardSetup, x: number, y: number): Point2D {
+  const g = getBoardGeometry(design);
   return { x: g.tx + x * g.scale, y: g.ty + y * g.scale };
 }
 

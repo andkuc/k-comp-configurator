@@ -4,6 +4,7 @@
 import { getBoardPresets } from '../boards';
 import { t, tPreset } from '../i18n/index';
 import { hasCapability } from '../services';
+import { projectStore } from '../store';
 import { appBus, type ToastOptions } from '../store/bus';
 import { buildProjectExportDocument, getProjectExportFilename, resetToNewDesign } from '../store/project';
 import { $, showToast } from './dom-utils';
@@ -152,12 +153,12 @@ export function announceStartupProject(shareLink: ShareLinkOutcome, restoredAuto
 export function populatePresets(): void {
   const sel = $('#presetSelect') as HTMLSelectElement | null;
   if (!sel) return;
-  const presets = getBoardPresets();
+  const presets = getBoardPresets(projectStore.getDerived().board.id);
   sel.innerHTML = `<option value="">${t('topbar.loadPreset')}</option>`;
   for (const p of presets) {
     const opt = document.createElement('option');
     opt.value = p.id;
-    opt.textContent = tPreset(p, 'name');
+    opt.textContent = tPreset(p);
     sel.appendChild(opt);
   }
 }

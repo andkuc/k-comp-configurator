@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Regression Suite: Discrete Part Wires on Rotated Parts (pin anchors, exit directions, body-aware routing, #74)
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import {
   boardToMaster,
@@ -194,7 +194,7 @@ describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
   }
 
   it.each(ROTATIONS)('board wire starts exactly at the pin dot and leaves outward at %i°', (rot) => {
-    const board = getActiveBoard();
+    const board = boardOf(state);
     let doc: CircuitDocument = createEmptyCircuit(board.id);
     const added = addDiscretePart(doc, 'resistor', { workbenchPos: { x: 700, y: 260 }, rotation: rot });
     doc = assignPartPinNet(added.doc, board, added.part.id, '1', { kind: 'board-pin', boardPinId: 'GPIO1' });
@@ -224,7 +224,7 @@ describe('rendered circuit wires on the Hardware Workbench (#74)', () => {
     expect(strokes).toHaveLength(2);
     for (const wp of pins) {
       const boardPin = board.pins[wp.pinId === '1' ? 'GPIO1' : 'GPIO47'];
-      const boardPt = boardToMaster(boardPin.x, boardPin.y);
+      const boardPt = boardToMaster(state, boardPin.x, boardPin.y);
       const path = strokes
         .map((s) => parseD(s.getAttribute('d') || ''))
         .find((p) => Math.abs(p[0].x - wp.x) < 0.11 && Math.abs(p[0].y - wp.y) < 0.11);

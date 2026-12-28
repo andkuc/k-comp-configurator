@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
 import { escapeHtml } from '../../../core/html';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { getDisplayLabel, isOptionalPin } from '../../../core/hardware';
 import { extractOrthoSegments } from '../../../core/routing';
-import { getActiveBoard } from '../../../boards';
+import { boardOf } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { canvasSelection } from '../../../store/canvas-selection';
 import { deactivateOptionalPin } from '../../../store/project';
@@ -35,7 +35,7 @@ export function renderComponentWiresAndHandles(
   dragInstId: string | null,
   theme: WireRenderTheme
 ): void {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   // #86: rewire-handle and segment hit areas follow the zoom (≥ 24 px on screen for touch); desktop keeps
   // 9 / 11 units. A fixed wire end has no gesture, so it keeps its base size and covers no pins.
   const hitScale = readHitScale(usesTouchSizes(), getViewBox());

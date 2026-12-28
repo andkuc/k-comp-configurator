@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Wire & Click-to-Wire Live Rubberband Overlay for Discrete Components (Matches Module Wire UX)
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import { getDiscretePartDef } from '../../core/circuit';
 import { isShieldConnector, isSourcePart } from '../../core/power';
 import { boardToMaster, type Point2D, type RoutingEdge } from '../../core/routing';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
+import { state } from '../../store/state';
 import { isLightTheme } from '../../store/ui-session';
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
@@ -76,12 +77,11 @@ export function collectCircuitWireDropTargets(
   getPartPos: (partId: string, idx: number) => Point2D
 ): CircuitDropTarget[] {
   const targets: CircuitDropTarget[] = [];
-  const board = getActiveBoard();
 
   // 1. All unblocked board pins (Signal, Power 5V/3V3/GND, I2C)
-  for (const [bpId, meta] of Object.entries(board.pins || {})) {
+  for (const [bpId, meta] of Object.entries(boardOf(state).pins)) {
     if (meta.blocked) continue;
-    const pt = boardToMaster(meta.x, meta.y);
+    const pt = boardToMaster(state, meta.x, meta.y);
     const shortLbl = (meta.label || bpId).replace(/^PWR_/, '').replace(/^TOP_/, '').replace(/^EXT_/, '');
     targets.push({
       kind: 'board-pin',

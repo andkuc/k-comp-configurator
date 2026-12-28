@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveBoard, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { KCOMP_V2_BOARD, boardOf } from '../boards';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { allocateBreadboardRails, getBreadboardDropTarget } from '../core/breadboard';
@@ -24,7 +24,7 @@ function resetWorkbenchState() {
   state.nextInst = 1;
   state.onboardVariants = {};
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) {
+  for (const ob of boardOf(state).onboardPeripherals) {
     state.onboard[ob.id] = false;
   }
   state.onboard.onboard_wireless = false;
@@ -39,7 +39,7 @@ describe('K-Comp V2 Board Profile & Blank Board Defaults', () => {
   beforeEach(resetWorkbenchState);
 
   it('exposes the K-Comp V2 board profile with 2 KB SRAM and 8 DIP switches', () => {
-    const board = getActiveBoard();
+    const board = boardOf(state);
     expect(board.id).toBe('kcomp-v2');
     expect(board.electrical.sramBytes).toBe(2048);
     expect(board.electrical.sramBaseOverheadBytes).toBe(210);
@@ -49,7 +49,7 @@ describe('K-Comp V2 Board Profile & Blank Board Defaults', () => {
   });
 
   it('starts on a blank board with all onboard peripherals disabled and DIP S1-1 locked ON', () => {
-    for (const ob of getActiveOnboardDefs()) {
+    for (const ob of boardOf(state).onboardPeripherals) {
       expect(state.onboard[ob.id]).toBe(false);
     }
     expect(state.onboard.onboard_wireless).toBe(false);
@@ -219,7 +219,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
 
     // Simulate user manually dragging IR-RX GND onto the red Breadboard GND drop target!
     const gndSpec = getCompDef('ir-rx')!.pins.find((p) => p.id === 'GND')!;
-    const bbTarget = getBreadboardDropTarget(gndSpec, []);
+    const bbTarget = getBreadboardDropTarget(state, gndSpec, []);
     expect(bbTarget).not.toBeNull();
     expect(bbTarget!.boardPinId).toBe('PWR_GND1');
     expect(bbTarget!.forceBreadboard).toBe(true);
@@ -236,7 +236,7 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     const singleJob = [
       { bpId: 'PWR_GND1', p: { id: 'GND', color: '#64748b' }, start: { x: 100, y: 200 }, end: { x: 410, y: 400 }, forceBreadboard: true }
     ];
-    const singleRails = allocateBreadboardRails(singleJob);
+    const singleRails = allocateBreadboardRails(state, singleJob);
     expect(singleRails).toHaveLength(1);
     expect(singleRails[0].bpId).toBe('PWR_GND1');
     expect(singleRails[0].half).toBe('B');

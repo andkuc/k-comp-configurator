@@ -3,7 +3,7 @@
 // The one way to change the project (#54): undo step, derived data, drawing and draft follow from what really changed, so no
 // caller has to think of them.
 import { isInProject } from '../../core/canvas-selection';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import type { ProjectPart, ProjectState } from '../../types';
 import { appBus } from '../bus';
 import { canvasSelection } from '../canvas-selection';

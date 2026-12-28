@@ -3,7 +3,7 @@
 // Structure Patterns Contract Suite (Stages 1 & 2): All 24 Patterns, Board-Aware Defaults, Hard Cut, Zero-Collision Combinatorics & Declarative UI
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { getDriverPackForProfile } from '../catalog';
 import { initI18n } from '../i18n';
 import en from '../i18n/en';
@@ -77,7 +77,7 @@ function resetWorkbenchForCodegen(boardId: 'kcomp-v2' | 'esp32-s3-devkit', profi
   state.onboardVariants = {};
   state.projectName = 'ContractTest';
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
 }
 
 describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard Cut (All 24 Patterns)', () => {

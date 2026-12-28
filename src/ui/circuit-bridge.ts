@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Zero-Overhead Lazy Loader Bridge for Opt-In Hardware Discrete Circuit UI (0 KB Loaded When Disabled)
-import { getBoardGeometry } from '../boards';
 import { GRID_SNAP } from '../core/constants';
 import { disconnectModuleFromSource, getCompDef, getDisplayLabel } from '../core/hardware';
 import { getRotatedBoxBounds } from '../core/routing';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { t } from '../i18n/index';
 import { appBus, projectStore } from '../store';
 import type { DerivedWorkspace } from '../types';
@@ -14,7 +13,7 @@ import { circuitScopeOf } from './circuit-scope';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from './circuit-slots';
 import { $ } from './dom-utils';
 import { findCard } from './workbench/canvas-drawing';
-import { getPlacedCardBounds, panToComponent } from './workbench/layout';
+import { getBoardBounds, getPlacedCardBounds, panToComponent } from './workbench/layout';
 
 export interface LazyCircuitUiController {
   sync(derived: DerivedWorkspace, scope: CircuitUiScope): void;
@@ -88,13 +87,12 @@ export async function giveOwnSupply(instanceId: string): Promise<void> {
   const inst = state.active.find((i) => i.instanceId === instanceId);
   if (!inst) return;
   const entry = findCard(instanceId);
-  const geom = getBoardGeometry();
   const plan = planOwnSupply({
     design: state,
     supplies: projectStore.getDerived().supplies,
     inst,
     moduleBounds: entry ? getRotatedBoxBounds(entry.box) : null,
-    boardBounds: { minX: geom.left, minY: geom.top, maxX: geom.right, maxY: geom.bottom },
+    boardBounds: getBoardBounds(),
     cards: getPlacedCardBounds(),
     gridStep: GRID_SNAP
   });

@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Modules: pins, wires, supply and bus address
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import {
   applyI2cConfigPinForAddress, applyI2CHeaderMapping, autoConnectPendingPins, clearSupplyNet, getCompDef, getDisplayLabel, getPrimaryPowerPin,
   getPrimarySharedPinForRole, getSuitableBoardPins, isFreePin, isOptionalPin, isRequiredPin, isSupplyRole, moduleSupportsDualPower,
   pickBestSharedPin, rebalanceOverflowPowerPins
 } from '../../core/hardware';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import { t } from '../../i18n/index';
 import type {
   ActiveComponentInstance, ComponentDef, ComponentPinSpec, EditableInstance, PinAttachment, PowerRailChoice, ProjectState, WireWaypoint
@@ -34,7 +34,7 @@ const attachmentKey = (a: PinAttachment | null | undefined): string =>
 
 /** Moves the wire of a module pin. The pin loses its net of the circuit and the path of the wire; put back where it was, it keeps both. */
 export function connectModulePin(instanceId: string, compPinId: string, target: PinTarget): boolean {
-  const boardPin = getActiveBoard().pins[target.boardPinId];
+  const boardPin = boardOf(project).pins[target.boardPinId];
   const found = findModule(instanceId);
   if (!found || !boardPin) return false;
   const { changed } = editModule(instanceId, (inst, p) => {
@@ -55,7 +55,7 @@ export function connectModulePin(instanceId: string, compPinId: string, target: 
 
 /** Moves a module pin and shows where it is now (the fixes of the warnings). */
 export function reassignComponentPin(instanceId: string, compPinId: string, boardPinId: string): boolean {
-  if (!findModule(instanceId) || !getActiveBoard().pins[boardPinId]) return false;
+  if (!findModule(instanceId) || !boardOf(project).pins[boardPinId]) return false;
   connectModulePin(instanceId, compPinId, { boardPinId });
   flash(instanceId, boardPinId);
   return true;
@@ -90,7 +90,7 @@ const findOptionalPin = (def: ComponentDef, compPinId: string): ComponentPinSpec
   def.pins.find((p) => p.id === compPinId && isOptionalPin(p)) ?? null;
 
 export function activateOptionalPin(instanceId: string, compPinId: string, wantedBoardPinId: string | null = null): boolean {
-  const { pins } = getActiveBoard();
+  const { pins } = boardOf(project);
   const found = findModule(instanceId);
   const spec = found && findOptionalPin(found.def, compPinId);
   if (!spec) return false;
@@ -125,7 +125,7 @@ export function deactivateOptionalPin(instanceId: string, compPinId: string): bo
 }
 
 function pickRailPin(inst: ActiveComponentInstance, pwrPin: ComponentPinSpec, rail: PowerRailChoice): string | null {
-  const { pins, i2cHeaders } = getActiveBoard();
+  const { pins, i2cHeaders } = boardOf(project);
   const pin = { instanceId: inst.instanceId, compPinId: pwrPin.id };
   if (rail === '3V3') return pickBestSharedPin(project, 'POWER_3V3', { pin });
   // Back to 5 V, an I2C module prefers the VCC pin of the header it sits on
@@ -164,7 +164,7 @@ export function setInstanceI2CAddress(instanceId: string, addr: string): boolean
 export function setPowerRailMode(mode: ProjectState['powerRailMode']): void {
   changeProject((p) => {
     p.powerRailMode = mode;
-    if (!getActiveBoard().breadboard) return;
+    if (!boardOf(p).breadboard) return;
     for (const inst of p.active) {
       const def = getCompDef(inst.compId);
       if (!def || def.onboardWirelessSlot) continue;

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // How much of the circuit UI a project and a skill level get. Small and without the loader, so every panel can ask.
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { findMonitorDivider, isShieldConnector, isSourcePart } from '../core/power';
 import { settingsStore } from '../store/settings';
 import type { CircuitDocument, CircuitPartInstance } from '../types';
@@ -16,7 +16,7 @@ function isSupplyOnly(circuit: CircuitDocument): boolean {
   const isSupplyPart = (p: CircuitPartInstance): boolean => isSourcePart(p) || LEAD_PARTS.has(p.partDefId) || isShieldConnector(p.partDefId);
   if (sources.length === 0) return false;
   if (circuit.parts.every(isSupplyPart)) return true;
-  const divider = new Set(sources.flatMap((s) => findMonitorDivider(getActiveBoard(), circuit, s)?.partIds ?? []));
+  const divider = new Set(sources.flatMap((s) => findMonitorDivider(boardOf(circuit), circuit, s)?.partIds ?? []));
   return circuit.parts.every((p) => isSupplyPart(p) || divider.has(p.id));
 }
 

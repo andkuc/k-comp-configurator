@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { APP_VERSION, ASSET_VERSION } from '../core/constants';
 import { buildSelfTestSpec, generateSelfTestSketch } from '../core/selftest';
@@ -35,7 +35,7 @@ function setupEnv(boardId = 'kcomp-v2'): void {
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
 
   giveEveryModuleArt();
 

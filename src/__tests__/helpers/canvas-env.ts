@@ -4,7 +4,7 @@
 // has no PointerEvent, so they are MouseEvents that carry pointerId / pointerType.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getActiveOnboardDefs } from '../../boards';
+import { boardOf } from '../../boards';
 import { initI18n } from '../../i18n';
 import { projectStore } from '../../store';
 import { appBus } from '../../store/bus';
@@ -90,7 +90,7 @@ export function createCanvasEnv(): CanvasEnv {
       Object.assign(state, {
         boardId: 'kcomp-v2', carrierEnabled: false, active: [], circuit: null, wireMode: 'smart', nextInst: 1, snapToGrid: true, onboard: {}
       });
-      for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+      for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
       resetCanvasDrawing();
       resetClickGuard();
       giveEveryModuleArt();

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wire Layer Orchestrator & Public Barrel (Rendering, Drag-to-Rewire, Net Highlighting & Pin Flags)
 import { getNetMeta } from '../../core/net-meta';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { allocateBreadboardRails } from '../../core/breadboard';
 import { allocateCarrierBreadboardConnections } from '../../core/carrier-breadboard';
@@ -10,7 +10,7 @@ import {
   rotatePoint, getRotatedBoxBounds, boardToMaster,
   routeSmartWires, buildCurvedWirePath, buildCurvedFeederPath, type Point2D
 } from '../../core/routing';
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import { projectStore } from '../../store';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
@@ -72,7 +72,7 @@ export function renderWiresAndHandles(
   ($('#legHwUart') as HTMLElement | null)?.classList.toggle('hidden', !hasHwUart);
   ($('#legSwUart') as HTMLElement | null)?.classList.toggle('hidden', !hasSwUart);
 
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const wireJobs: WorkbenchWireJob[] = [];
   const modulePins: ModulePinPoint[] = [];
   let hasI2cSignal = false;
@@ -106,8 +106,8 @@ export function renderWiresAndHandles(
       const start = pointOf(p.id);
       if (!boardPtRaw || !start) continue;
 
-      const end = boardToMaster(boardPtRaw.x, boardPtRaw.y);
-      const net = getNetMeta(bpId);
+      const end = boardToMaster(state, boardPtRaw.x, boardPtRaw.y);
+      const net = getNetMeta(board, bpId);
       const pinColor = p.color || '#94a3b8';
       const pinWithColor: WorkbenchWireJob['p'] = p.color ? (p as WorkbenchWireJob['p']) : { ...p, color: pinColor };
       const isUartSignal = p.role === 'UART_RX' || p.role === 'UART_TX';
@@ -138,24 +138,25 @@ export function renderWiresAndHandles(
   ($('#legI2c') as HTMLElement | null)?.classList.toggle('hidden', !hasI2cSignal);
 
   // Promote shared pins used >= 2 times to dedicated breadboard distribution rails (Top half = Power, Bottom half = 4+ I²C Bus Expansion!)
-  const rails = allocateBreadboardRails(wireJobs);
-  renderBreadboardActiveRails(rails);
+  const rails = allocateBreadboardRails(state, wireJobs);
+  renderBreadboardActiveRails(board, rails);
 
   // If a centered breadboard carrier is active (e.g. ESP32-S3 on Breadboard), map wires to breadboard rows & power rails!
-  const carrierAlloc = allocateCarrierBreadboardConnections(wireJobs);
+  const carrierAlloc = allocateCarrierBreadboardConnections(state, wireJobs);
   updateCanvasDrawing({
     rails,
     feeders: carrierAlloc.feeders,
     carrierHoles: Object.fromEntries(wireJobs.flatMap((j) => (j.carrierHole ? [[wireKeyOf(j.box.inst.instanceId, j.p.id), j.carrierHole]] : [])))
   });
-  renderCarrierActiveOverlay(carrierAlloc.activeStrips, carrierAlloc.activeRailIds);
+  renderCarrierActiveOverlay(state, carrierAlloc.activeStrips, carrierAlloc.activeRailIds);
 
   if (state.wireMode === 'smart') {
-    routeSmartWires(wireJobs, rails);
+    routeSmartWires(state, wireJobs, rails);
   } else {
     wireJobs.forEach((job, idx) => {
       const laneOffset = ((idx % 11) - 5) * 9;
       job.routed = buildCurvedWirePath(
+        state,
         {
           ...job.box,
           _curBpId: job.bpId,
@@ -169,7 +170,7 @@ export function renderWiresAndHandles(
       );
     });
     rails.forEach((rail, idx) => {
-      const f = buildCurvedFeederPath(rail, idx);
+      const f = buildCurvedFeederPath(state, rail, idx);
       rail.feederPathD = f.d;
       rail.feederStartPt = f.start;
     });
@@ -183,7 +184,7 @@ export function renderWiresAndHandles(
   // 0. Centered Breadboard Carrier Power-Rail Feeders
   renderCarrierFeeders(wiresLayer, carrierAlloc.feeders, theme);
   // 1. K-Comp Breadboard Distribution Feeders
-  renderBreadboardFeeders(wiresLayer, rails, dragInstId, theme);
+  renderBreadboardFeeders(wiresLayer, board, rails, dragInstId, theme);
   // 2. Individual Component Wires & Draggable End-Handles
   renderComponentWiresAndHandles(wiresLayer, handlesLayer, wireJobs, netCounts, dragInstId, theme);
   // 3. Hover-only Pin Flags

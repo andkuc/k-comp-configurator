@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Parts of the board and their DIP switches
-import { getActiveBoard, getActiveOnboardDefs, getOnboardDipIds } from '../../boards';
+import { boardOf, getOnboardDipIds } from '../../boards';
 import { autoConnectPendingPins, getCompDef } from '../../core/hardware';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import { t, tDipName, tOnboard } from '../../i18n/index';
 import type { BoardOnboardPeripheral } from '../../types';
 import { getDerived } from '../derived';
@@ -32,37 +32,39 @@ function isSlotFree(slot: BoardOnboardPeripheral): boolean {
 }
 
 export function toggleDipSwitch(dipNum: number): void {
-  const dip = (getActiveBoard().dipSwitches || []).find((d) => d.id === dipNum);
+  const board = boardOf(project);
+  const dip = (board.dipSwitches || []).find((d) => d.id === dipNum);
   if (!dip) return;
   if (dip.lockedOn) {
     notifyToast(t('toast.dipAutoResetLocked'));
     return;
   }
-  const ob = dip.onboardId ? getActiveOnboardDefs().find((o) => o.id === dip.onboardId) : null;
+  const ob = dip.onboardId ? board.onboardPeripherals.find((o) => o.id === dip.onboardId) : null;
   if (ob?.isWirelessSlot) {
     if (isSlotFree(ob)) switchOnboard(ob.id);
     return;
   }
   const claim = getDerived().pinClaims[dip.pin];
   if (claim) {
-    notifyToast(t('toast.dipPinExternal', { pin: dip.pin, who: claim.compName, name: tDipName(dip) }));
+    notifyToast(t('toast.dipPinExternal', { pin: dip.pin, who: claim.compName, name: tDipName(board, dip) }));
     return;
   }
   if (dip.onboardId && project.onboard[dip.onboardId] !== undefined) switchOnboard(dip.onboardId);
 }
 
 export function toggleOnboardComponent(obId: string): void {
-  const ob = getActiveOnboardDefs().find((o) => o.id === obId);
+  const board = boardOf(project);
+  const ob = board.onboardPeripherals.find((o) => o.id === obId);
   if (!ob) return;
   const [dipId] = getOnboardDipIds(ob);
-  if (dipId !== undefined && getActiveBoard().capabilities.hasDipSwitches) {
+  if (dipId !== undefined && board.capabilities.hasDipSwitches) {
     toggleDipSwitch(dipId);
     return;
   }
   const claims = project.onboard[obId] ? {} : getDerived().pinClaims;
   const taken = ob.pins?.find((p) => claims[p.pinId]);
   if (taken) {
-    notifyToast(t('toast.dipPinExternal', { pin: taken.pinId, who: claims[taken.pinId].compName, name: tOnboard(ob, 'name') }));
+    notifyToast(t('toast.dipPinExternal', { pin: taken.pinId, who: claims[taken.pinId].compName, name: tOnboard(board, ob, 'name') }));
     return;
   }
   switchOnboard(obId);

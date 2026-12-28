@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Library API & Functions Browser (Onboard A-Z -> External A-Z, Strict Accordion, Resizable Split)
 import { escapeHtml } from '../core/html';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { $, bindHwHover, showToast } from './dom-utils';
 import { saveLayoutPrefs } from './chrome-prefs';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
@@ -13,7 +13,7 @@ import {
   getDriverPackForProfile, getLocalizedDriverEntry, getPortableApi, CATALOG,
   isDriverPackL10nLoaded, loadDriverPackL10n, resolveDriverPdfLink
 } from '../catalog';
-import { getActiveBoard, getActiveOnboardVariant } from '../boards';
+import { boardOf, getActiveOnboardVariant } from '../boards';
 import { normalizeCodeProfile } from '../core/code-profiles';
 import { t, tOnboard, getLocale } from '../i18n/index';
 import { buildDriverCompatBadgeHtml, buildDriverStateBadgeHtml, buildPlainHeaderHtml } from './api-compat-badge';
@@ -229,7 +229,7 @@ function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
   const byTitleAlpha = (a: ApiBrowserEntry, b: ApiBrowserEntry): number => a.title.localeCompare(b.title, loc, { sensitivity: 'base', numeric: true });
 
   // 1. Onboard Peripherals FIRST (sorted A-Z by localized title)
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const obEntries: ApiBrowserEntry[] = [];
   const obSource = board.onboardPeripherals || [];
@@ -245,7 +245,7 @@ function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
     obEntries.push({
       key: ob.id,
       group: 'onboard',
-      title: tOnboard(ob, 'name'),
+      title: tOnboard(board, ob, 'name'),
       sub: ob.pinInfo || '',
       header: hdr,
       verified: packHit ? packHit.verified : api?.verified !== false,
@@ -350,7 +350,7 @@ export function renderApiBrowserUI() {
   if (resizer) resizer.classList.toggle('hidden', !isOpen);
   if (!isOpen) return;
 
-  const activeBoard = getActiveBoard();
+  const activeBoard = boardOf(state);
   const activeProfile = normalizeCodeProfile(state.codeProfile, activeBoard);
   const activePack = getDriverPackForProfile(activeProfile, activeBoard.mcu, activeBoard.defaultDriverPackId)
     || (activeProfile === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
@@ -430,7 +430,7 @@ export function renderApiBrowserUI() {
               ? `<a class="api-pdf-link" href="${escapeHtml(e.pdfLink.url)}" target="_blank" rel="noopener" title="${escapeHtml(t('info.docsOpenTitle', { file: e.pdfLink.filename }))}" aria-label="${escapeHtml(e.pdfLink.filename)}">📄</a>`
               : ''}
             ${buildLoopCadenceBadgeHtml(e.loopContract)}
-            ${buildDriverCompatBadgeHtml(e.key, e.verified, getActiveBoard())}
+            ${buildDriverCompatBadgeHtml(e.key, e.verified, activeBoard)}
             <span class="api-fn-count">${e.functions.length}</span>
           </div>
           ${isExpanded ? `<div class="api-comp-body">${fnsHtml}${fieldsHtml}${macrosHtml}</div>` : ''}
@@ -582,7 +582,7 @@ export function bindApiBrowserEvents() {
 // Reusable expandable library reference card (functions, struct fields, #define macros & #include)
 // Used inside the Component Info popup with identical formatting & click-to-copy behavior as ƒx API
 export function buildComponentApiCardHtml(compKey: string): string {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
   const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
@@ -654,7 +654,7 @@ export function buildComponentApiCardHtml(compKey: string): string {
 
 export function bindComponentApiCardEvents(containerEl: HTMLElement | null, compKey: string): void {
   if (!containerEl) return;
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
   const packHit = resolvePackApiEntry(compKey, board, profileId, lang);

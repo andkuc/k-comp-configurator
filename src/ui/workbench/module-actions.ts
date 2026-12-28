@@ -3,7 +3,7 @@
 // Module Actions (#95): what a card, its wires and its pads offer a finger, and what the keys do with a selected module. The
 // entries of the action sheet do what [i] [↻] [✕], right-click and double-click do with the mouse.
 import { getCompDef, getDisplayLabel } from '../../core/hardware';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';

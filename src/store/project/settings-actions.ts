@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings of the project: code profile, carrier, modes of board parts, name and charter, view of the canvas
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { createEmptyProposal } from '../../core/proposal';
 import type { ProjectProposal, ProjectState } from '../../types';
@@ -10,7 +10,7 @@ import { setCarrier } from './apply';
 import { changeProject } from './change';
 
 export function setCodeProfile(profileId: string): void {
-  changeProject((p) => { p.codeProfile = normalizeCodeProfile(profileId, getActiveBoard()); });
+  changeProject((p) => { p.codeProfile = normalizeCodeProfile(profileId, boardOf(p)); });
 }
 
 /** The breadboard under a board without one of its own. */

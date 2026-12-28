@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Global Hardware Workbench DOM Event & Keyboard Shortcut Bindings
 import type { FlashTargetOptions } from '../types';
-import { getActiveBoard, getActiveOnboardVariant, getNextOnboardVariantId } from '../boards';
+import { boardOf, getActiveOnboardVariant, getNextOnboardVariantId } from '../boards';
 import { getSketchDownloadFilename } from '../core/code-profiles';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { getProjectSlug } from '../core/project-name';
 import { closeLanguageMenu, t } from '../i18n/index';
 import { appBus } from '../store';
@@ -92,7 +92,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   });
 
   ($('#btnCarrierToggle') as HTMLElement | null)?.addEventListener('click', () => {
-    if (!getActiveBoard().carrier) return;
+    if (!boardOf(state).carrier) return;
     setCarrierEnabled(!state.carrierEnabled);
     showToast(state.carrierEnabled ? t('toast.carrierOn') : t('toast.carrierOff'));
   });
@@ -253,7 +253,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   });
 
   ($('#btnOledMode') as HTMLElement | null)?.addEventListener('click', () => {
-    const modeOb = getActiveBoard().onboardPeripherals.find((o) => o.modeVariants?.length && state.onboard[o.id]);
+    const modeOb = boardOf(state).onboardPeripherals.find((o) => o.modeVariants?.length && state.onboard[o.id]);
     if (!modeOb) return;
     const nextId = getNextOnboardVariantId(modeOb, state.onboardVariants);
     if (!nextId) return;
@@ -317,7 +317,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = getSketchDownloadFilename(getProjectSlug(state, `${getActiveBoard().id}_init`), state.codeProfile, getActiveBoard());
+    a.download = getSketchDownloadFilename(getProjectSlug(state, `${state.boardId}_init`), state.codeProfile, boardOf(state));
     a.click();
     URL.revokeObjectURL(url);
   });

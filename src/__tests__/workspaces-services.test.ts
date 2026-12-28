@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveOnboardDefs } from '../boards';
+import { boardOf } from '../boards';
 import { KCOMP_AVR_V2_PACK, getModuleGuide, listPortableApis, loadDriverPackL10n, loadModuleGuides } from '../catalog';
 import { getLocale, initI18n, loadLocale, setLocaleAsync, t } from '../i18n';
 import {
@@ -30,7 +30,7 @@ function setupWorkspaceDom(boardId = 'esp32-s3-devkit') {
   state.active = [];
   state.codeBlocks = [];
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
 
   giveEveryModuleArt();
 

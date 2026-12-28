@@ -3,13 +3,13 @@
 // PCB SVG Mounting, Carrier Synchronization, Onboard Hit Targets & Live Pin Status Layer
 import { SVG_NS } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { getCompDef } from '../../core/hardware';
 import { buildBreadboardBaseLayer } from './breadboard-svg';
 import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
 import { boardToMaster, getRotatedBoxBounds } from '../../core/routing';
-import { getActiveBoard, getActiveOnboardDefs, getBoardGeometry, isBoardCarrierActive } from '../../boards';
+import { boardOf, carrierOf, getBoardGeometry } from '../../boards';
 import { t, tOnboard } from '../../i18n/index';
 import { projectStore } from '../../store';
 import { canvasSelection } from '../../store/canvas-selection';
@@ -26,8 +26,8 @@ import type { DerivedWorkspace, FlashTargetOptions } from '../../types';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
 
 export function mountBoardSvg(svgText: string): void {
-  const board = getActiveBoard();
-  const geom = getBoardGeometry(board);
+  const board = boardOf(state);
+  const geom = getBoardGeometry(state);
   const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   const svgRoot = doc.documentElement;
   const mount = $('#boardMount');
@@ -43,7 +43,7 @@ export function mountBoardSvg(svgText: string): void {
   carrierActiveG.setAttribute('id', 'kcomp-carrier-active');
   mount.appendChild(carrierBaseG);
   mount.appendChild(carrierActiveG);
-  buildCarrierBreadboardLayer(carrierBaseG);
+  buildCarrierBreadboardLayer(state, carrierBaseG);
 
   const boardGroup = svgRoot.querySelector<any>('#kcomp-board-root');
   const imported = document.importNode(boardGroup, true);
@@ -87,16 +87,17 @@ export function mountBoardSvg(svgText: string): void {
       if (!isClickIgnored() && !canvasDrags.active) toggleOnboardComponent(z.id);
     });
     bindCanvasInfo(r, (touch) => {
-      const obDef = getActiveOnboardDefs().find((o) => o.id === z.id);
+      const { board: current, onboardStates } = projectStore.getDerived();
+      const obDef = current.onboardPeripherals.find((o) => o.id === z.id);
       if (!obDef) return null;
-      const obState = projectStore.getDerived().onboardStates[obDef.id];
+      const obState = onboardStates[obDef.id];
       const hint = obState.isOn
         ? t(touch ? 'touch.zoneDisable' : 'onboard.pcbClickDisable')
         : t(touch ? 'touch.zoneEnable' : 'onboard.pcbClickEnable');
       const status = obState.isBlocked
-        ? escapeHtml(onboardBlockedText(obDef, obState))
+        ? escapeHtml(onboardBlockedText(current, obDef, obState))
         : `<span class="tip-accent">${escapeHtml(hint)}</span>`;
-      return { html: `<strong>${escapeHtml(tOnboard(obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}` };
+      return { html: `<strong>${escapeHtml(tOnboard(current, obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}` };
     }, { key: `zone:${z.id}`, activate: () => toggleOnboardComponent(z.id) });
     obHitG.appendChild(r);
   }
@@ -139,21 +140,20 @@ export function mountBoardSvg(svgText: string): void {
     imported.appendChild(obHitG);
     imported.appendChild(anchorG);
   }
-  buildBreadboardBaseLayer(bbBaseG);
+  buildBreadboardBaseLayer(board, bbBaseG);
   refreshTouchHitSizes(); // #86: pin hit areas ≥ 24 px on screen in the mobile class
 }
 
 export function syncCarrierVisuals() {
-  const board = getActiveBoard();
-  const geom = getBoardGeometry(board, state.carrierEnabled);
+  const geom = getBoardGeometry(state);
   const mount = $('#boardMount');
   if (mount) {
     mount.setAttribute('transform', `translate(${geom.tx}, ${geom.ty}) scale(${geom.scale})`);
   }
   const carrierBaseG = document.querySelector<SVGGElement>('#kcomp-carrier-base');
-  if (carrierBaseG) buildCarrierBreadboardLayer(carrierBaseG);
+  if (carrierBaseG) buildCarrierBreadboardLayer(state, carrierBaseG);
   const carrierActiveG = document.querySelector<SVGGElement>('#kcomp-carrier-active');
-  if (carrierActiveG && !isBoardCarrierActive(board, state.carrierEnabled)) {
+  if (carrierActiveG && !carrierOf(state)) {
     carrierActiveG.innerHTML = '';
   }
   refreshTouchHitSizes(); // #86: the board scale changed, so did the on-screen pin size
@@ -206,6 +206,7 @@ let flashTimer: ReturnType<typeof setTimeout> | null = null;
 export function flashTarget(opts: FlashTargetOptions = {}): void {
   const svg = $('#masterSvg');
   if (!svg) return;
+  const board = boardOf(state);
   if (opts.instanceId && opts.panIfOffscreen) {
     panToComponent(opts.instanceId);
   }
@@ -230,11 +231,11 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
       g.appendChild(r);
     }
   }
-  const obFlash = opts.onboardId ? getOnboardFlashRect(opts.onboardId) : null;
+  const obFlash = opts.onboardId ? getOnboardFlashRect(board, opts.onboardId) : null;
   if (obFlash) {
     const b = obFlash;
-    const tl = boardToMaster(b.x, b.y);
-    const br = boardToMaster(b.x + b.w, b.y + b.h);
+    const tl = boardToMaster(state, b.x, b.y);
+    const br = boardToMaster(state, b.x + b.w, b.y + b.h);
     const r = document.createElementNS(SVG_NS, 'rect');
     r.setAttribute('x', (tl.x - 5).toFixed(1));
     r.setAttribute('y', (tl.y - 5).toFixed(1));
@@ -245,11 +246,11 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
     g.appendChild(r);
   }
   if (opts.boardAnchorId) {
-    const anchor = (getActiveBoard()?.boardAnchors || []).find((a) => a.id === opts.boardAnchorId);
+    const anchor = (board.boardAnchors || []).find((a) => a.id === opts.boardAnchorId);
     const primaryRects = anchor ? anchor.rects.filter((rect) => !rect.secondary) : [];
     for (const b of primaryRects) {
-      const tl = boardToMaster(b.x, b.y);
-      const br = boardToMaster(b.x + b.w, b.y + b.h);
+      const tl = boardToMaster(state, b.x, b.y);
+      const br = boardToMaster(state, b.x + b.w, b.y + b.h);
       const r = document.createElementNS(SVG_NS, 'rect');
       r.setAttribute('x', (tl.x - 5).toFixed(1));
       r.setAttribute('y', (tl.y - 5).toFixed(1));
@@ -260,9 +261,9 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
       g.appendChild(r);
     }
   }
-  if (opts.pinId && getActiveBoard()?.pins?.[opts.pinId]) {
-    const raw = getActiveBoard().pins[opts.pinId];
-    const pt = boardToMaster(raw.x, raw.y);
+  const raw = opts.pinId ? board.pins[opts.pinId] : null;
+  if (raw) {
+    const pt = boardToMaster(state, raw.x, raw.y);
     const c = document.createElementNS(SVG_NS, 'circle');
     c.setAttribute('cx', pt.x.toFixed(1));
     c.setAttribute('cy', pt.y.toFixed(1));
@@ -272,8 +273,8 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
   }
   if (opts.dipNum && opts.dipNum >= 1 && opts.dipNum <= 8) {
     const dx = 335 + (opts.dipNum - 1) * 10;
-    const tl = boardToMaster(dx - 3, 228);
-    const br = boardToMaster(dx + 9, 250);
+    const tl = boardToMaster(state, dx - 3, 228);
+    const br = boardToMaster(state, dx + 9, 250);
     const r = document.createElementNS(SVG_NS, 'rect');
     r.setAttribute('x', tl.x.toFixed(1));
     r.setAttribute('y', tl.y.toFixed(1));

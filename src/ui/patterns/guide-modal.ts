@@ -9,7 +9,7 @@ import {
   type PatternTier
 } from '../../types';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { closeDialog, openDialog } from '../layout/dialog';
 import {

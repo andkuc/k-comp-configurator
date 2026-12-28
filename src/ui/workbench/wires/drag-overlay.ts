@@ -3,7 +3,7 @@
 // Interactive Drag-to-Rewire Drop-Target Overlay & Live Preview Wire (Inkscape-Safe, zero <filter>)
 import { $ } from '../../dom-utils';
 import { boardToMaster } from '../../../core/routing';
-import { getActiveBoard } from '../../../boards';
+import { boardOf } from '../../../boards';
 import { t } from '../../../i18n/index';
 import { isLightTheme } from '../../../store/ui-session';
 import { createSvgEl } from '../shared';
@@ -22,9 +22,9 @@ export function renderDragOverlay(dw: WireDragPicture | null): void {
   const light = isLightTheme();
 
   // Dim all non-valid board pins so valid green drop targets stand out immediately
-  for (const [bpId, raw] of Object.entries(getActiveBoard().pins || {})) {
+  for (const [bpId, raw] of Object.entries(boardOf(dw.design).pins)) {
     if (validIds.has(bpId) || lockedIds.has(bpId)) continue;
-    const pt = boardToMaster(raw.x, raw.y);
+    const pt = boardToMaster(dw.design, raw.x, raw.y);
     layer.appendChild(createSvgEl('circle', {
       cx: pt.x.toFixed(1),
       cy: pt.y.toFixed(1),

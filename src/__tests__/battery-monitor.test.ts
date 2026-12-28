@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #185 Battery measurement: where a battery can be measured, the divider for it, the pin, SUP-09 and the generated code
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS, getActiveOnboardDefs } from '../boards';
+import { BOARDS, boardOf } from '../boards';
 import {
   addDiscretePart, assignPartPinNet, canMeasureBattery, connectToJack, createEmptyCircuit, fitBatteryDivider, insertBatteryDivider,
   insertLeadParts, resolvePartChoice, updateDiscretePartParams
@@ -203,7 +203,7 @@ describe('the pin', () => {
 describe('the code', () => {
   function sketch(board: BoardProfile, profile: CodeProfileId, w: Wired | null, opts: { onboard?: Record<string, boolean>; variant?: string; blocks?: CodeBlockInstance[] } = {}): string {
     useBoard(board.id);
-    const off = Object.fromEntries(getActiveOnboardDefs().map((ob) => [ob.id, false]));
+    const off = Object.fromEntries(boardOf(state).onboardPeripherals.map((ob) => [ob.id, false]));
     Object.assign(state, {
       boardId: board.id, codeProfile: profile, codeHints: true, codeBlocks: opts.blocks ?? [block()], circuit: w && measured(w).doc,
       onboard: { ...off, ...opts.onboard }, onboardVariants: opts.variant ? { onboard_oled: opts.variant } : {}

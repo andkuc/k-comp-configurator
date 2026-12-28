@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pictures of boards and modules: loaded before a design needs them, so that the project itself never waits (`design:loadArt`)
-import { getActiveBoard, getBoardById } from '../boards';
+import { getBoardById } from '../boards';
 import { fetchSvgAssetText } from '../core/svg-asset';
 import type { AppCommandMap } from '../store/bus';
+import type { BoardProfile } from '../types';
 import { getComponentArt, loadComponentArt } from './component-art';
 import { mountBoardSvg } from './workbench';
 
@@ -18,10 +19,10 @@ export async function loadBoardArt(boardId: string): Promise<void> {
 /** For tests: every picture is fetched again. */
 export const forgetBoardArt = (): void => boardSvgs.clear();
 
-/** Puts the picture of the active board on the canvas. */
-export function mountBoardArt(): void {
-  const svg = boardSvgs.get(getActiveBoard().id);
-  if (svg === undefined) throw new Error(`The picture of ${getActiveBoard().id} was not loaded`);
+/** Puts the picture of the board on the canvas. */
+export function mountBoardArt({ id }: BoardProfile): void {
+  const svg = boardSvgs.get(id);
+  if (svg === undefined) throw new Error(`The picture of ${id} was not loaded`);
   mountBoardSvg(svg);
 }
 

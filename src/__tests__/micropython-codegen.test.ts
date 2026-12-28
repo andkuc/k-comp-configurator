@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // MicroPython (ESP32-S3) CodeEmitter, Syntax Highlighter, UI Sync & Persistence Regression Suite
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardDefs } from '../boards';
+import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { initI18n } from '../i18n';
 import {
   getCodeProfileMeta,
@@ -32,7 +32,7 @@ function resetMicroPythonTestEnv(boardId = 'esp32-s3-devkit') {
   state.codeBlocks = [];
   state.codeHints = true;
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   giveEveryModuleArt();
 }
 

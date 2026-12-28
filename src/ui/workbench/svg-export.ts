@@ -4,8 +4,8 @@
 import { COPYRIGHT_AUTHOR, COPYRIGHT_NOTICE, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
 import { getCleanProjectName, getProjectSlug } from '../../core/project-name';
-import { state } from '../../core/state';
-import { getActiveBoard } from '../../boards';
+import { state } from '../../store/state';
+import { boardOf } from '../../boards';
 import { takeCleanPicture } from './clean-picture';
 
 export function exportMasterSvg(): void {
@@ -13,7 +13,7 @@ export function exportMasterSvg(): void {
   if (!picture) return;
 
   // Inject Inkscape-safe Dublin Core / RDF authorship metadata (zero <filter> tags)
-  const boardTitle = getActiveBoard().shortName;
+  const boardTitle = boardOf(state).shortName;
   const name = getCleanProjectName(state);
   const titleText = escapeHtml(name ? `${name} — ${boardTitle} Wiring` : `${boardTitle} Wiring Diagram`);
   const metaDoc = new DOMParser().parseFromString(
@@ -38,7 +38,7 @@ export function exportMasterSvg(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${getProjectSlug(state, getActiveBoard().id)}-wiring.svg`;
+  a.download = `${getProjectSlug(state, state.boardId)}-wiring.svg`;
   a.click();
   URL.revokeObjectURL(url);
 }

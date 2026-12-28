@@ -3,7 +3,7 @@
 // Device Workspace Browser Flash Controls, WebHID Pairing & Flash Progress Submodule
 import { getCodeProfileMeta } from '../../../core/code-profiles';
 import { escapeHtml } from '../../../core/html';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import {
   boardSupportsUsbasp,
   createEspSingleBinArtifact,

@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Red Prototyping Area (Breadboard) Power Distribution Rails & 4+ I²C Bus Expansion Hub Allocator (100% DOM-Free)
-import type { BoardPowerPinPriority, ComponentDef } from '../types';
+import type { BoardPowerPinPriority, BoardSetup, ComponentDef } from '../types';
 import { getNetMeta } from './net-meta';
 import { boardToMaster, type Point2D } from './routing';
 import { t } from '../i18n/index';
-import { getActiveBoard, getBoardGeometry } from '../boards';
+import { boardOf, getBoardGeometry } from '../boards';
 
 export type BreadboardHalf = 'T' | 'B';
 
@@ -88,11 +88,12 @@ export interface BreadboardDropTarget {
   masterPt: Point2D;
 }
 
-export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): BreadboardRail[] {
-  const bb = getActiveBoard().breadboard;
+export function allocateBreadboardRails(design: BoardSetup, wireJobs: BreadboardWireJob[]): BreadboardRail[] {
+  const board = boardOf(design);
+  const bb = board.breadboard;
   if (!bb) return [];
   const { cols: BB_COLS, colX: BB_COL_X, topY: BB_TOP_Y, botY: BB_BOT_Y } = bb;
-  const { tx: BOARD_TX } = getBoardGeometry();
+  const { tx: BOARD_TX } = getBoardGeometry(design);
   const byBp = new Map<string, BreadboardWireJob[]>();
   for (const j of wireJobs) {
     let list = byBp.get(j.bpId);
@@ -108,7 +109,6 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
   let nextBotCol = 1; // Bottom half (B2..B16): automatic 4+ I²C Bus Expansion Hub (VCC, GND, SCL, SDA)
 
   // Stable ordering: place Power rails first, then grouped I²C expansion pins in clean VCC/GND/SCL/SDA order
-  const board = getActiveBoard();
   const i2cPinOrder: Record<string, number> = { VCC: 0, GND: 1, SCL: 2, SDA: 3 };
   const entries = Array.from(byBp.entries()).sort(([a], [b]) => {
     const ma = board.pins[a];
@@ -136,8 +136,8 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
     const isI2cExp = Boolean(meta.headerId && meta.headerRole);
     const hdrId = meta.headerId || null;
     const hdrRole = meta.headerRole || null;
-    const netCheck = getNetMeta(bpId);
-    const isBottomGndRail = !isI2cExp && !hasI2cBottomHub && netCheck.id === 'NET_GND';
+    const net = getNetMeta(board, bpId);
+    const isBottomGndRail = !isI2cExp && !hasI2cBottomHub && net.id === 'NET_GND';
     const half: BreadboardHalf = (isI2cExp || isBottomGndRail) ? 'B' : 'T';
     const ys = half === 'B' ? BB_BOT_Y : BB_TOP_Y;
 
@@ -177,7 +177,7 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
     const feederCol = colsUsed[0];
     const feederRow = 0;
     const feederBoardPt: Point2D = { x: BB_COL_X[feederCol], y: ys[feederRow] };
-    const feederMasterPt = boardToMaster(feederBoardPt.x, feederBoardPt.y);
+    const feederMasterPt = boardToMaster(design, feederBoardPt.x, feederBoardPt.y);
 
     const branchSlots: Array<{ col: number; row: number; microDx: number }> = [];
     const bridges: BreadboardBridge[] = [];
@@ -216,7 +216,6 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
       }
     }
 
-    const net = getNetMeta(bpId);
     const rail: BreadboardRail = {
       bpId,
       netId: net.id,
@@ -251,7 +250,7 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
     lst.forEach((job, idx) => {
       const slot = branchSlots[idx] || branchSlots[branchSlots.length - 1];
       const bPt: Point2D = { x: BB_COL_X[slot.col], y: ys[slot.row] };
-      const mPt = boardToMaster(bPt.x, bPt.y);
+      const mPt = boardToMaster(design, bPt.x, bPt.y);
       job.bbHole = {
         col: slot.col,
         row: slot.row,
@@ -280,10 +279,11 @@ export function allocateBreadboardRails(wireJobs: BreadboardWireJob[]): Breadboa
  * or creating a fresh rail slot on the appropriate half (bottom = GND, top = +5V / +3.3V / RESET).
  */
 export function getBreadboardDropTarget(
+  design: BoardSetup,
   pinSpec: BreadboardPinSpecLike,
   existingRails: readonly BreadboardRail[]
 ): BreadboardDropTarget | null {
-  const board = getActiveBoard();
+  const board = boardOf(design);
   const bb = board.breadboard;
   if (!bb) return null;
 
@@ -323,7 +323,7 @@ export function getBreadboardDropTarget(
       isBreadboardTarget: true,
       label: t('drag.bbRailTarget', { name: railName, col: matchRail.colNames.join('+') }),
       shortLabel: `⊞ ${shortLbl} (${matchRail.colNames[0]})`,
-      masterPt: boardToMaster(bb.colX[lastCol], midY)
+      masterPt: boardToMaster(design, bb.colX[lastCol], midY)
     };
   }
 
@@ -349,6 +349,6 @@ export function getBreadboardDropTarget(
     isBreadboardTarget: true,
     label: t('drag.bbRailTarget', { name: railName, col: colName }),
     shortLabel: `⊞ ${shortLbl}`,
-    masterPt: boardToMaster(bb.colX[targetCol], midY)
+    masterPt: boardToMaster(design, bb.colX[targetCol], midY)
   };
 }

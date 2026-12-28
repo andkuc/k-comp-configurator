@@ -5,7 +5,7 @@
 // zoom in the mobile viewport class, re-sized at zoom end and on a viewport-class change.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardGeometry } from '../boards';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { addComponent, getHistoryDepth } from '../store/project';
 import { resetHistory } from '../store/project/history';
 import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
@@ -257,7 +257,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       vi.advanceTimersByTime(HIT_REFRESH_MS);
       const s = ppu();
       expect(s).toBeLessThan(0.31);
-      const boardScale = getBoardGeometry().scale;
+      const boardScale = getBoardGeometry(state).scale;
       expect(handles().length).toBeGreaterThan(1);
       for (const h of handles()) expect(2 * Number(h.getAttribute('r')) * s).toBeGreaterThanOrEqual(MIN_HIT_PX);
       const segs = Array.from(document.querySelectorAll('.wire-seg-hit'));
@@ -288,7 +288,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       const s = ppu();
       for (const h of handles()) expect(2 * Number(h.getAttribute('r')) * s).toBeGreaterThanOrEqual(MIN_HIT_PX);
       for (const pin of pinHits()) {
-        expect(2 * Number(pin.getAttribute('r')) * getBoardGeometry().scale * s).toBeGreaterThanOrEqual(MIN_HIT_PX);
+        expect(2 * Number(pin.getAttribute('r')) * getBoardGeometry(state).scale * s).toBeGreaterThanOrEqual(MIN_HIT_PX);
       }
     });
 
@@ -298,7 +298,7 @@ describe('#86 touch canvas (events.ts, wire-svg.ts, board-layer.ts)', () => {
       const s = ppu();
       expect(s).toBeGreaterThan(1.3);
       for (const h of handles()) expect(h.getAttribute('r')).toBe('15'); // 2 × 15 × 1.33 ≈ 40 px
-      const boardScale = getBoardGeometry().scale;
+      const boardScale = getBoardGeometry(state).scale;
       expect(2 * 4.8 * boardScale * s).toBeLessThan(MIN_HIT_PX); // even here a bare pin is ≈ 15 px
       for (const pin of pinHits()) {
         expect(Number(pin.getAttribute('r'))).toBe(hitRadius(4.8, boardScale * s));

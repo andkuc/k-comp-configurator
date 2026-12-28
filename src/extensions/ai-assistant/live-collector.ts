@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Live Workspace Context Collector (Reads Existing Read-Only Store/Bus Contracts, Zero DOM)
 import { CATALOG } from '../../catalog';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import {
   getDriverForComponent,
   getDriverPackForProfile,

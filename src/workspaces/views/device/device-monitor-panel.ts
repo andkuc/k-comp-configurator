@@ -3,7 +3,7 @@
 // Device Workspace Serial Monitor, Log Viewport, Quick-Send & Export Submodule
 import { parseCharList } from '../../../core/code-blocks';
 import { escapeHtml } from '../../../core/html';
-import { state } from '../../../core/state';
+import { state } from '../../../store/state';
 import { getProjectSlug } from '../../../core/project-name';
 import {
   deviceSession,

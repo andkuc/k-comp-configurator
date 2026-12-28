@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Draws the cards of all modules, also of those plugged into the wireless slot of the board. Moving and turning: ./card-drag.
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { usesTouchSizes } from '../layout/viewport';
 import { getCompDef, getDisplayLabel, getInstanceAddress } from '../../core/hardware';
@@ -59,8 +59,8 @@ function renderMountedWirelessModules(compLayer: Element): PlacedComponentEntry[
     const rw = isHc05 ? 99 : 73;
     const rh = isHc05 ? 64 : 52;
 
-    const tl = boardToMaster(rx, ry);
-    const br = boardToMaster(rx + rw, ry + rh);
+    const tl = boardToMaster(state, rx, ry);
+    const br = boardToMaster(state, rx + rw, ry + rh);
     const box: PlacedComponentEntry['box'] = { inst, x: tl.x, y: tl.y, w: br.x - tl.x, h: br.y - tl.y };
     const cardG = createSvgEl('g', {
       class: `comp-card-svg onboard-mounted-module${isSelected ? ' is-focused' : ''}`,
@@ -68,9 +68,8 @@ function renderMountedWirelessModules(compLayer: Element): PlacedComponentEntry[
       opacity: selectedId && !isSelected ? 0.45 : 1
     });
 
-    const pcbG = createSvgEl('g', {
-      transform: `translate(${getBoardGeometry().tx}, ${getBoardGeometry().ty}) scale(${getBoardGeometry().scale})`
-    });
+    const { tx, ty, scale } = getBoardGeometry(state);
+    const pcbG = createSvgEl('g', { transform: `translate(${tx}, ${ty}) scale(${scale})` });
     if (isHc05) buildMountedHc05Art(pcbG, rx, ry, rw, rh, isSelected, isConflict);
     else buildMountedEsp01Art(pcbG, rx, ry, rw, rh, isSelected, isConflict);
     cardG.appendChild(pcbG);

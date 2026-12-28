@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getActiveOnboardDefs } from '../boards';
+import { boardOf } from '../boards';
 import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import {
@@ -28,7 +28,7 @@ function resetWorkbench(boardId = 'kcomp-v2') {
   state.projectName = '';
   state.proposal = createEmptyProposal();
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   if (board.capabilities.hasWirelessSlot) state.onboard.onboard_wireless = false;
 
   giveEveryModuleArt();

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Auto-Wrapping 2-Row ONBOARD Peripheral Strip & DIP Switch Renderer
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { $, bindHwHover } from '../dom-utils';
 import { t, tOnboard } from '../../i18n/index';
-import { getActiveOnboardDefs, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
+import { boardOf, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
@@ -100,12 +100,13 @@ function renderOnboardToggle(on: number, total: number): void {
 export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardState>>): void {
   const strip = $('#onboardStrip') as HTMLElement | null;
   if (!strip) return;
-  const chips = getActiveOnboardDefs().map((ob) => {
+  const board = boardOf(state);
+  const chips = board.onboardPeripherals.map((ob) => {
     const dipIds = getOnboardDipIds(ob);
     const obState = onboardStates[ob.id];
     const { isOn, isBlocked } = obState;
-    const obName = tOnboard(ob, 'name');
-    const obShort = tOnboard(ob, 'shortName') || obName;
+    const obName = tOnboard(board, ob, 'name');
+    const obShort = tOnboard(board, ob, 'shortName');
     const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
     const tag = dipIds.length
       ? `S1-${dipIds.join(',')}`
@@ -117,7 +118,7 @@ export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardS
       <div class="ob-pill ${isOn ? 'active' : ''} ${isBlocked ? 'ext-blocked' : ''}"
            style="--ob-accent:${ob.accent || '#38bdf8'}"
            data-ob-pill="${ob.id}">
-        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${escapeHtml(onboardSwitchTitle(ob, obState))}">
+        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${escapeHtml(onboardSwitchTitle(board, ob, obState))}">
           <span class="ob-dot"></span>
           <span>${escapeHtml(obShort)}</span>
           <span class="ob-dip-tag">${isBlocked ? 'EXT' : escapeHtml(tag)}</span>

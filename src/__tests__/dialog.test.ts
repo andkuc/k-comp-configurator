@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { appBus } from '../store/bus';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
 import { bindCodeBlocksEvents } from '../ui/code-blocks-panel';

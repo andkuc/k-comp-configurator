@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Smart Orthogonal Perimeter Wire Routing & Public Routing Barrel (100% DOM-Free)
-import { getActiveBoard, getBoardGeometry } from '../boards';
+import { boardOf, getBoardGeometry } from '../boards';
+import type { BoardSetup } from '../types';
 import {
   boardToMaster,
   resolveSmartOverlaps,
@@ -86,10 +87,12 @@ function closestBoxEdge(pt: Point2D, rb: BoundingBox): RoutingEdge {
 }
 
 export function routeSmartWires(
+  design: BoardSetup,
   wireJobs: SmartWireJob[],
   rails?: ReadonlyArray<BreadboardFeederRail> | null
 ): void {
-  const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry();
+  const board = boardOf(design);
+  const { left: BOARD_TX, top: BOARD_TY, right: BOARD_RIGHT, bottom: BOARD_BOTTOM } = getBoardGeometry(design);
   const boardRect: BoundingBox = { minX: BOARD_TX, minY: BOARD_TY, maxX: BOARD_RIGHT, maxY: BOARD_BOTTOM };
 
   const byCard = new Map<string, SmartWireJob[]>();
@@ -99,7 +102,7 @@ export function routeSmartWires(
   for (const j of wireJobs) {
     const rb = j.rb;
     j.cardSide = classifyCardSide(rb, boardRect);
-    j.approach = j.bbHole ? 'top' : (j.carrierApproach || getBoardPinApproach(j.bpId));
+    j.approach = j.bbHole ? 'top' : (j.carrierApproach || getBoardPinApproach(board, j.bpId));
     j.targetOff = 0;
     const cid = j.box.inst.instanceId;
     if (!seenCardIds.has(cid)) {
@@ -140,12 +143,11 @@ export function routeSmartWires(
   }
 
   // Slight X separation for H1 vertical shafts if a Digital pin 3.5px away is also wired
-  const activeBoard = getActiveBoard();
   const wiredDigitalXs = wireJobs
-    .filter((z) => !z.bbHole && activeBoard.pins[z.bpId]?.group === 'digital')
+    .filter((z) => !z.bbHole && board.pins[z.bpId]?.group === 'digital')
     .map((z) => z.end.x);
   for (const j of wireJobs) {
-    if (!j.bbHole && activeBoard.pins[j.bpId]?.group === 'i2c_h1') {
+    if (!j.bbHole && board.pins[j.bpId]?.group === 'i2c_h1') {
       if (wiredDigitalXs.some((dx) => Math.abs(j.end.x - dx) < 4.5)) {
         j.targetOff = 2.4;
       }
@@ -207,10 +209,10 @@ export function routeSmartWires(
 
   // 3. Build Feeder wire jobs (K-Comp shared pin -> Breadboard column hole 0)
   const feederJobs: FeederWireJob[] = (rails || []).map((rail) => {
-    const raw = activeBoard.pins[rail.bpId];
-    const srcPt = boardToMaster(raw.x, raw.y);
+    const raw = board.pins[rail.bpId];
+    const srcPt = boardToMaster(design, raw.x, raw.y);
     const dstPt = rail.feederHole.masterPt;
-    const srcApp = getBoardPinApproach(rail.bpId);
+    const srcApp = getBoardPinApproach(board, rail.bpId);
     return {
       isFeeder: true,
       rail,

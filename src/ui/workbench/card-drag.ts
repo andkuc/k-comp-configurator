@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Moving and turning a module card. A running drag only changes the picture; the project gets the result with the drop (#54).
 import { GRID_SNAP } from '../../core/constants';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { appBus } from '../../store/bus';
 import { editModule } from '../../store/project';
 import { $ } from '../dom-utils';

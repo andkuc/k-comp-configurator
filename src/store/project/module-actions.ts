@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Modules: add and remove
-import { getActiveBoard } from '../../boards';
+import { boardOf } from '../../boards';
 import {
   applyPlannedInstance, autoConnectPendingPins, getAddBlockedReason, getCompDef, getDisplayLabel, getEffectiveMaxPerDesign,
   planComponentInstance, rebalanceOverflowPowerPins,
   type ComponentInstancePlan, type PlacementOptions, type PlanBlockedReason, type PlanComponentOptions, type PlannedComponentInstance
 } from '../../core/hardware';
-import { project } from '../../core/project-state';
+import { project } from '../project-state';
 import { t, tComp } from '../../i18n/index';
 import type { ActiveComponentInstance, ComponentDef, ComponentPinSpec } from '../../types';
 import { appBus } from '../bus';
@@ -31,7 +31,7 @@ function notifyAddBlocked(compId: string, def: ComponentDef, reason: PlanBlocked
       : (tComp(def, 'maxReason') || t('toast.hardwareLimit'));
     notifyToast(t('toast.maxComp', { max: eff.max, name: getDisplayLabel(def), reason: why }));
   } else if (reason === 'slot-unsupported') {
-    notifyToast(t('toast.slotUnsupported', { name: getDisplayLabel(def), board: getActiveBoard().shortName }));
+    notifyToast(t('toast.slotUnsupported', { name: getDisplayLabel(def), board: boardOf(project).shortName }));
   }
 }
 
@@ -43,7 +43,7 @@ function announceAdded(def: ComponentDef, inst: ActiveComponentInstance, unassig
     const pins = unassignedPins.map((p) => `${p.id} (${(p.allowedTypes || ['IO']).join('/')})`).join(', ');
     notifyToast(t('toast.actionNeededAdd', { name: getDisplayLabel(def), pins }));
     notice = 'pins-unassigned';
-  } else if (getActiveBoard().capabilities.hasBreadboard && onHeader >= 2) {
+  } else if (boardOf(project).capabilities.hasBreadboard && onHeader >= 2) {
     notifyToast(t('toast.i2cExpanded', { header: inst.i2cHeader }));
     notice = 'i2c-expanded';
   }

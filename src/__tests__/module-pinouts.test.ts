@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARDS, boardOf, getActiveOnboardDefs } from '../boards';
+import { BOARDS, boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
@@ -68,7 +68,7 @@ function resetEnv(boardId: string): void {
   state.nextInst = 1;
   state.powerRailMode = 'smart';
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   giveEveryModuleArt();
 }
 

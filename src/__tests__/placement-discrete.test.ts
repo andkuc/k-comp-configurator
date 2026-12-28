@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveOnboardDefs, getBoardGeometry } from '../boards';
+import { getBoardGeometry, boardOf } from '../boards';
 import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
 import { GRID_SNAP } from '../core/constants';
 import { initI18n, t } from '../i18n';
@@ -46,7 +46,7 @@ function resetWorkbench(): void {
   state.snapToGrid = true;
   state.onboardVariants = {};
   state.onboard = {};
-  for (const ob of getActiveOnboardDefs()) state.onboard[ob.id] = false;
+  for (const ob of boardOf(state).onboardPeripherals) state.onboard[ob.id] = false;
   giveEveryModuleArt();
   projectStore.reset();
 }
@@ -58,7 +58,7 @@ function loadAppShell(): void {
 
 /** Free canvas spots right of the board (never blocked), `n` grid rows apart. */
 function spot(n: number): { x: number; y: number } {
-  const g = getBoardGeometry();
+  const g = getBoardGeometry(state);
   return { x: g.right + 300, y: g.top + 60 + n * 120 };
 }
 

@@ -4,7 +4,7 @@
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { escapeHtml } from '../../core/html';
 import { formatRamAmount } from '../../core/ram-format';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { getCleanProjectName } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
@@ -12,7 +12,7 @@ import { getCompDef, getDisplayLabel, moduleRequires5vLogicWarning } from '../..
 import { getCanvasDrawing, wireKeyOf } from '../workbench/canvas-drawing';
 import { takeCleanPicture } from '../workbench/clean-picture';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
-import { getActiveOnboardVariant, isBoardCarrierActive } from '../../boards';
+import { carrierOf, getActiveOnboardVariant } from '../../boards';
 import { projectStore } from '../../store';
 import type { DerivedWorkspace } from '../../types';
 import { buildSupplyBomLines } from './labsheet-supply';
@@ -33,7 +33,7 @@ function classifyWireColor(hex: string | undefined) {
 function buildBomData({ board, supplies }: DerivedWorkspace) {
   const { rails, feeders } = getCanvasDrawing();
   const isBaseDipBoard = board.capabilities.hasDipSwitches;
-  const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
+  const carrierActive = Boolean(carrierOf(state));
   const isStandaloneMaleHeader = !isBaseDipBoard && !carrierActive;
 
   const baseBoardItem = isBaseDipBoard
@@ -226,7 +226,7 @@ export function openPrintStopSheet() {
   const { board, dipStates, warnings, uartAssignments, supplies } = derived;
   const modeOb = board.onboardPeripherals.find((o) => o.modeVariants?.length);
   const hasModeToggle = Boolean(modeOb);
-  const carrierActive = isBoardCarrierActive(board, state.carrierEnabled);
+  const carrierActive = Boolean(carrierOf(state));
 
   const sramUsed = derived.sram.used;
   const sramPct = Math.round((sramUsed / board.electrical.sramBytes) * 100);
@@ -281,7 +281,7 @@ export function openPrintStopSheet() {
     const dipCells = dipStates.map((d) => `
       <div class="print-dip-cell ${d.on ? 'on' : 'off'}">
         <strong>S1-${d.id}: ${d.on ? t('common.on') : t('common.off')}</strong>
-        <small>${escapeHtml(d.pin)} (${escapeHtml(tDipName(d, true))})</small>
+        <small>${escapeHtml(d.pin)} (${escapeHtml(tDipName(board, d, true))})</small>
       </div>`).join('');
     section2Html = `
       <div>
@@ -306,7 +306,7 @@ export function openPrintStopSheet() {
     for (const ob of board.onboardPeripherals) {
       const { isOn } = derived.onboardStates[ob.id];
       cfgCards.push({
-        title: tOnboard(ob, 'shortName') || ob.name,
+        title: tOnboard(board, ob, 'shortName'),
         val: isOn ? t('common.on') : t('common.off'),
         sub: ob.pinInfo || '',
         active: isOn

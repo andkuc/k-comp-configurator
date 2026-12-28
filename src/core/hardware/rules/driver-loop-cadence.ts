@@ -52,7 +52,7 @@ export const driverLoopCadenceRule: HardwareConstraintRule = {
       seenDriverIds.add(drv.driverId);
       activeRefs.push({
         driver: drv,
-        label: tOnboard(ob, 'name') || ob.name,
+        label: tOnboard(ctx.board, ob, 'name'),
         onboardId: ob.id
       });
     }

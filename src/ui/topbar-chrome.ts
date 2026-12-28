@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Topbar Header, Popover Chrome, Feature-Flag DOM Visibility & Compiler Provider Sync
-import { getActiveBoard, isBoardCarrierActive, listBoards } from '../boards';
+import { boardOf, carrierOf, listBoards } from '../boards';
 import { getSupportedProfiles, normalizeCodeProfile } from '../core/code-profiles';
-import { state } from '../core/state';
+import { state } from '../store/state';
 import { t } from '../i18n/index';
 import { HttpCompilerProvider, getCompilerProvider, registerCompilerProvider } from '../services';
 import { settingsStore } from '../store';
@@ -59,20 +59,19 @@ export function closeShortcutsHelp(): void {
 }
 
 export function syncCarrierToggleUI(): void {
-  const board = getActiveBoard();
   const btn = $('#btnCarrierToggle') as HTMLElement | null;
   if (!btn) return;
-  const hasCarrier = !!board.carrier;
+  const hasCarrier = !!boardOf(state).carrier;
   btn.classList.toggle('hidden', !hasCarrier);
   if (!hasCarrier) return;
-  const on = isBoardCarrierActive(board, state.carrierEnabled);
+  const on = Boolean(carrierOf(state));
   btn.classList.toggle('is-active', on);
   btn.setAttribute('aria-pressed', String(on));
   btn.textContent = on ? `⊞ ${t('hud.carrierOn')}` : `⊞ ${t('hud.carrierOff')}`;
 }
 
 export function syncCodeProfileUI(): void {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const sel = $('#codeProfileSelect') as HTMLSelectElement | null;
   if (!sel) return;
   const profiles = getSupportedProfiles(board);
@@ -89,7 +88,7 @@ export function syncCodeProfileUI(): void {
 }
 
 export function syncBoardHeaderUI(): void {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const badgeEl = $('#brandBadge') as HTMLElement | null;
   const titleEl = $('#brandBoardTitle') as HTMLElement | null;
   const sel = $('#boardSelect') as HTMLSelectElement | null;

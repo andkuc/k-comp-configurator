@@ -9,7 +9,7 @@ import {
   type DcSimulationReport
 } from '../../core/shield';
 import { escapeHtml } from '../../core/html';
-import { state } from '../../core/state';
+import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { isLightTheme } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument } from '../../types';

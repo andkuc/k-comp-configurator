@@ -3,7 +3,7 @@
 // #155, #185 Batteries and adapters in the Hardware tab: who sees them, the short list, the card in three languages, warnings,
 // the current gauge, the lab sheet, the schematic and the Shield
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveBoard } from '../boards';
+import { boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
 import { renderAutoSchematicSvg, solveShieldDcOperatingPoint } from '../core/shield';
@@ -29,7 +29,7 @@ const parts = (): ReadonlyArray<CircuitPartInstance> => state.circuit?.parts ?? 
 
 /** A circuit with one source at the jack (or unwired on a board without one). */
 function circuitWith(choice: string, params: CircuitPartInstance['params'] = {}): CircuitDocument {
-  const board = getActiveBoard();
+  const board = boardOf(state);
   const c = resolvePartChoice(choice);
   const { doc, part } = addDiscretePart(createEmptyCircuit(board.id), c.partDefId, { params: { ...c.params, ...params } });
   return connectToJack(doc, board, part.id);
@@ -150,7 +150,7 @@ describe('who sees the supply', () => {
     expect(isHidden('#hwStageModeSwitch'), 'the schematic comes with the first part').toBe(false);
     expect(el('.supply-card').textContent).toContain('Not connected to the board yet.');
     expect(document.querySelector('[data-supply-jack]'), 'the jack is taken').toBeNull();
-    const jackX = boardToMaster(getActiveBoard().pins.DCJ_PLUS.x, 0).x;
+    const jackX = boardToMaster(state, boardOf(state).pins.DCJ_PLUS.x, 0).x;
     expect(parts()[0].workbenchPos!.x + CIRCUIT_PART_W, 'beside the jack, so no lead crosses the board').toBeLessThan(jackX);
     expect(parts()[1].workbenchPos, 'without a jack at the usual place').toBeUndefined();
   });
@@ -348,7 +348,7 @@ describe('measuring the battery (#185)', () => {
 describe('a connector on the Shield (#185)', () => {
   const unwired = (choice: string): CircuitDocument => {
     const c = resolvePartChoice(choice);
-    return addDiscretePart(createEmptyCircuit(getActiveBoard().id), c.partDefId, { params: c.params }).doc;
+    return addDiscretePart(createEmptyCircuit(state.boardId), c.partDefId, { params: c.params }).doc;
   };
   const ways = (): (string | null)[] => [...document.querySelectorAll('[data-supply-shield]')].map((b) => b.textContent);
 
@@ -390,7 +390,7 @@ describe('a connector on the Shield (#185)', () => {
   it('the parts list names the counterpart in the cable', () => {
     const lines = (connector: 'jst-xh' | 'terminal' | 'dc-jack'): string[] => {
       const doc = unwired('battery:8xAA');
-      state.circuit = connectToShield(doc, getActiveBoard(), doc.parts[0].id, connector, 95);
+      state.circuit = connectToShield(doc, boardOf(state), doc.parts[0].id, connector, 95);
       return buildSupplyBomLines(state.circuit, derive().supplies).map((l) => `${l.qty}× ${l.name} | ${l.spec} | ${l.source}`);
     };
     const onShield = ['1× PPTC 0.5 A | in the lead · MF-R050 | F1', '1× Slide SPDT | in the lead | SW1', '1× 1N5819 | in the lead | D1'];
@@ -443,7 +443,7 @@ describe('warnings, current and lab sheet', () => {
       '1× DC plug 5.5 × 2.1 mm | plus inside · S4: EXT | BT1'
     ]);
     const battery = circuitWith('battery:6xAA');
-    expect(lines(insertLeadParts(battery, getActiveBoard(), battery.parts[0].id, ['switch', 'fuse'])).slice(3)).toEqual([
+    expect(lines(insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse'])).slice(3)).toEqual([
       '1× PPTC 0.5 A | in the lead · MF-R050 | F1',
       '1× Slide SPDT | in the lead | SW1'
     ]);
@@ -455,7 +455,7 @@ describe('warnings, current and lab sheet', () => {
 
 describe('Shield and schematic', () => {
   const syncShield = (circuit: CircuitDocument | null, extra: object = {}) =>
-    syncHardwareAndCircuitToShield({ board: getActiveBoard(), catalog: CATALOG, activeModules: [], circuit, ...extra }).doc;
+    syncHardwareAndCircuitToShield({ board: boardOf(state), catalog: CATALOG, activeModules: [], circuit, ...extra }).doc;
 
   it('a source never gets onto the Shield, nor a net that only it uses', () => {
     const base = syncShield(null);
@@ -477,7 +477,7 @@ describe('Shield and schematic', () => {
 
   it('parts in the cable stay off the Shield, the others get their footprint (#185)', () => {
     const battery = circuitWith('battery:8xAA');
-    const doc = insertLeadParts(battery, getActiveBoard(), battery.parts[0].id, ['switch', 'fuse']);
+    const doc = insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse']);
     expect(syncShield(doc).parts).toEqual(syncShield(null).parts);
     const fuse = doc.parts.find((p) => p.partDefId === 'fuse')!;
     const mixed = { ...doc, parts: doc.parts.map((p) => (p === fuse ? { ...p, params: { fuseModel: 'MF-R090' } } : p)) };
@@ -486,17 +486,17 @@ describe('Shield and schematic', () => {
 
   it('the DC view passes the voltage through fuse and switch (#185)', () => {
     const battery = circuitWith('battery:8xAA');
-    const doc = syncShield(insertLeadParts(battery, getActiveBoard(), battery.parts[0].id, ['switch', 'fuse']), { includeOffBoard: true });
-    expect(solveShieldDcOperatingPoint(doc, getActiveBoard()).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
-    expect(renderAutoSchematicSvg(doc, getActiveBoard())).toContain('PPTC 0.5 A');
+    const doc = syncShield(insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse']), { includeOffBoard: true });
+    expect(solveShieldDcOperatingPoint(doc, boardOf(state)).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
+    expect(renderAutoSchematicSvg(doc, boardOf(state))).toContain('PPTC 0.5 A');
   });
 
   it('the schematic draws the source and the DC view knows its voltage', () => {
     const doc = syncShield(circuitWith('battery:8xAA'), { includeOffBoard: true });
-    const report = solveShieldDcOperatingPoint(doc, getActiveBoard());
+    const report = solveShieldDcOperatingPoint(doc, boardOf(state));
     expect(report.nets.get('NET_DC_IN')?.voltageV).toBe(12);
     expect(report.nets.get('NET_5V')?.voltageV).toBe(5);
-    const svg = renderAutoSchematicSvg(doc, getActiveBoard(), { dcReport: report });
+    const svg = renderAutoSchematicSvg(doc, boardOf(state), { dcReport: report });
     expect(svg).toContain('BT1');
     expect(svg).toContain('8× AA');
     expect(svg).not.toContain('<filter');
