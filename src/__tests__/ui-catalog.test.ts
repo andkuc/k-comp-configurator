@@ -340,5 +340,5 @@ describe('Catalog, Project Menu & Component Info Modal UI (v0.4.3)', () => {
     }
 
     await setLocale('en');
-  }, 15000);
+  });
 });

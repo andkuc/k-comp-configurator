@@ -132,7 +132,7 @@ describe('Catalog & SVG Asset Integrity', () => {
     expect(roundTripped.flow).toEqual(sampleEn.flow);
     expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).not.toContain('<script>');
     expect(renderGuideMarkdownToSafeHtml('<script>alert(1)</script> **safe** `code`')).toContain('<strong>safe</strong>');
-  }, 15_000);
+  });
 
   it('accepts SPI as a module interface and SVG label, and still rejects vendor names', () => {
     const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'catalog/modules/bmp280/module.json'), 'utf-8')) as Record<string, unknown>;

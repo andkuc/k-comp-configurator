@@ -163,8 +163,11 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       // #109: half the logical CPUs (about one worker per physical core). With the default (all threads but
       // one) the jsdom UI suites, which import the whole app, starve the main-process transform pipeline and
-      // hit the 5 s test timeout (12 threads: 28 failures). Measured there: 6 workers 37 s, 2 workers 120 s.
+      // run into the test timeout (12 threads: 28 failures at 5 s). Measured there: 6 workers 37 s, 2 workers 120 s.
       maxWorkers: '50%',
+      // #228: the limit is there for a test that hangs, not for a slow computer. With a throttled processor good tests
+      // take up to 6 s. A test that works longer on purpose, such as hundreds of random parts, names its own limit.
+      testTimeout: 20_000,
       globals: true,
       setupFiles: ['src/__tests__/setup.ts'],
       include: ['src/__tests__/**/*.test.ts']

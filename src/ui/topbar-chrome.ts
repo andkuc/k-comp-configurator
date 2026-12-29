@@ -58,16 +58,20 @@ export function closeShortcutsHelp(): void {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+/** Drawn also while it is hidden, like the code profiles below, so that nothing of the board before stays in the page (#228). */
 export function syncCarrierToggleUI(): void {
   const btn = $('#btnCarrierToggle') as HTMLElement | null;
   if (!btn) return;
-  const hasCarrier = !!boardOf(state).carrier;
-  btn.classList.toggle('hidden', !hasCarrier);
-  if (!hasCarrier) return;
   const on = Boolean(carrierOf(state));
+  btn.classList.toggle('hidden', !boardOf(state).carrier);
   btn.classList.toggle('is-active', on);
   btn.setAttribute('aria-pressed', String(on));
   btn.textContent = on ? `⊞ ${t('hud.carrierOn')}` : `⊞ ${t('hud.carrierOff')}`;
+}
+
+/** Puts these choices into a list, one of them chosen. */
+function fillList(sel: HTMLSelectElement, choices: ReadonlyArray<{ readonly id: string; readonly label: string }>, chosen: string): void {
+  sel.replaceChildren(...choices.map(({ id, label }) => new Option(label, id, id === chosen, id === chosen)));
 }
 
 export function syncCodeProfileUI(): void {
@@ -75,16 +79,8 @@ export function syncCodeProfileUI(): void {
   const sel = $('#codeProfileSelect') as HTMLSelectElement | null;
   if (!sel) return;
   const profiles = getSupportedProfiles(board);
-  const current = normalizeCodeProfile(state.codeProfile, board);
-  if (profiles.length <= 1 || !settingsStore.getFeature('codeProfiles')) {
-    sel.classList.add('hidden');
-    return;
-  }
-  sel.classList.remove('hidden');
-  sel.innerHTML = profiles
-    .map((p) => `<option value="${p.id}"${p.id === current ? ' selected' : ''}>${t(p.labelKey)}</option>`)
-    .join('');
-  sel.value = current;
+  sel.classList.toggle('hidden', profiles.length <= 1 || !settingsStore.getFeature('codeProfiles'));
+  fillList(sel, profiles.map(({ id, labelKey }) => ({ id, label: t(labelKey) })), normalizeCodeProfile(state.codeProfile, board));
 }
 
 export function syncBoardHeaderUI(): void {
@@ -94,12 +90,7 @@ export function syncBoardHeaderUI(): void {
   const sel = $('#boardSelect') as HTMLSelectElement | null;
   if (badgeEl) badgeEl.textContent = board.badge;
   if (titleEl) titleEl.textContent = board.shortName;
-  if (sel) {
-    sel.innerHTML = listBoards()
-      .map((b) => `<option value="${b.id}"${b.id === board.id ? ' selected' : ''}>${b.shortName}</option>`)
-      .join('');
-    sel.value = board.id;
-  }
+  if (sel) fillList(sel, listBoards().map(({ id, shortName }) => ({ id, label: shortName })), board.id);
   syncCodeProfileUI();
   syncCarrierToggleUI();
 }
