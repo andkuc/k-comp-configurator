@@ -3,7 +3,7 @@
 // Pure Headless Codegen Emitters (C++ & MicroPython) for Synthesized ShieldLogicalSignals
 import type { BoardProfile, ShieldLogicalSignal } from '../../types';
 import { boardPinToMcuExpr } from '../selftest';
-import { makeLine, type SketchBuffers, type SketchLine } from './types';
+import { makeLine, type MicroPythonTargets, type SketchBuffers } from './types';
 
 function toConstName(label: string): string {
   const clean = label
@@ -89,15 +89,8 @@ export function emitCppShieldSignals(
   }
 }
 
-export interface MicroPythonShieldEmitTargets {
-  machineImports: Set<string>;
-  constants: SketchLine[];
-  hwObjects: SketchLine[];
-  hwLoopHints: SketchLine[];
-}
-
 export function emitMicroPythonShieldSignals(
-  targets: MicroPythonShieldEmitTargets,
+  targets: MicroPythonTargets,
   board: BoardProfile,
   signals: ReadonlyArray<ShieldLogicalSignal>
 ): void {

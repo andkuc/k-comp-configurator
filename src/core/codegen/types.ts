@@ -51,6 +51,14 @@ export interface SketchContext {
   patternCtx: PatternEvalContext;
 }
 
+/** The parts of a MicroPython sketch that modules and Shield signals add lines to. */
+export interface MicroPythonTargets {
+  machineImports: Set<string>;
+  constants: SketchLine[];
+  hwObjects: SketchLine[];
+  hwLoopHints: SketchLine[];
+}
+
 export interface CodeEmitter {
   readonly id: string;
   readonly language: CodeLanguage;
