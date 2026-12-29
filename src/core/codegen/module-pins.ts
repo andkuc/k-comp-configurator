@@ -14,6 +14,8 @@ export interface SketchPin {
   readonly constName: string;
   /** `hc_sr04_trig`: the object MicroPython works with. */
   readonly varName: string;
+  /** `raw_potentiometer`, `raw_joystick_2axis_vrx`: what a hint calls the value read from an analog pin. */
+  readonly rawName: string;
   readonly use: PinUse;
 }
 
@@ -46,7 +48,9 @@ export const EXTRA_PIN_NOTE: Readonly<Record<PinUse, string>> = {
 const NO_SIGNAL = new Set(['GND', 'POWER_5V', 'POWER_3V3', 'RESET', 'I2C_VCC', 'I2C_GND', 'I2C_SCL', 'I2C_SDA', 'SLOT']);
 const DRIVEN_BY_BOARD = new Set(['TRIG', 'SCK', 'LED', 'SET', 'SDN']);
 
-const nameOf = (id: string): string => id.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+/** `LO+` and `LO-` are two pins: a sign becomes a word, a hyphen between two words only separates them. */
+const nameOf = (id: string): string =>
+  id.toUpperCase().replaceAll('+', '_PLUS').replace(/-$/, '_MINUS').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
 function useOf(compId: string, { id, role }: ComponentPinSpec): PinUse {
   if (role === 'ANALOG') return 'analog';
@@ -58,12 +62,17 @@ function useOf(compId: string, { id, role }: ComponentPinSpec): PinUse {
 function describeModule(def: ComponentDef, inst: ActiveComponentInstance, nr: number, suffix: string): SketchModule {
   const constBase = `${nameOf(def.id)}${suffix}`;
   const varBase = constBase.toLowerCase();
-  const toPin = (spec: ComponentPinSpec): SketchPin => ({
-    spec,
-    constName: `${constBase}_${nameOf(spec.id)}_PIN`,
-    varName: `${varBase}_${nameOf(spec.id).toLowerCase()}`,
-    use: useOf(def.id, spec)
-  });
+  const hasOneAnalogPin = def.pins.filter((p) => p.role === 'ANALOG').length === 1;
+  const toPin = (spec: ComponentPinSpec): SketchPin => {
+    const varName = `${varBase}_${nameOf(spec.id).toLowerCase()}`;
+    return {
+      spec,
+      constName: `${constBase}_${nameOf(spec.id)}_PIN`,
+      varName,
+      rawName: `raw_${hasOneAnalogPin ? varBase : varName}`,
+      use: useOf(def.id, spec)
+    };
+  };
   const signals = def.pins.filter((p) => !isOptionalPin(p) && !NO_SIGNAL.has(p.role || '')).map(toPin);
   return {
     inst,

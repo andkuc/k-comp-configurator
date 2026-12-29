@@ -13,8 +13,8 @@
 #define I2C_SCL_PIN 9
 #define MAX30102_ADDR 0x57
 #define AD8232_OUTPUT_PIN 4
-#define AD8232_LO_PIN 5
-#define AD8232_LO_PIN 6
+#define AD8232_LO_PLUS_PIN 5
+#define AD8232_LO_MINUS_PIN 6
 #define GY_NEO6M_RX_PIN 18
 #define GY_NEO6M_TX_PIN 17
 #define AS608_RX_PIN 41
@@ -30,8 +30,8 @@ void setup() {
     while (1) { delay(10); }
   }
   pinMode(AD8232_OUTPUT_PIN, INPUT); // 12-bit ADC (0..4095, max 3.3V!)
-  pinMode(AD8232_LO_PIN, INPUT); // AD8232 ECG Monitor (LO+)
-  pinMode(AD8232_LO_PIN, INPUT); // AD8232 ECG Monitor (LO-)
+  pinMode(AD8232_LO_PLUS_PIN, INPUT); // AD8232 ECG Monitor (LO+)
+  pinMode(AD8232_LO_MINUS_PIN, INPUT); // AD8232 ECG Monitor (LO-)
   Serial2.begin(9600, SERIAL_8N1, GY_NEO6M_RX_PIN, GY_NEO6M_TX_PIN); // GY-NEO6M GPS (HW-UART2)
   Serial1.begin(57600, SERIAL_8N1, AS608_RX_PIN, AS608_TX_PIN); // AS608 Fingerprint (HW-UART1)
   Serial.println("All ESP32-S3 DevKit modules initialized.");

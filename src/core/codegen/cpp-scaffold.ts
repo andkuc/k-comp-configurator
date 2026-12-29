@@ -61,12 +61,12 @@ function addUart(out: ModuleScaffold, board: BoardProfile, { def, inst, constBas
 }
 
 function addSignals(out: ModuleScaffold, board: BoardProfile, { def, inst, signals }: SketchModule): void {
-  for (const { spec, constName, use } of signals) {
+  for (const { spec, constName, rawName, use } of signals) {
     out.defines.push(`#define ${constName} ${cppPinValue(board, inst, spec)}`);
     let note = `${def.name} (${spec.id})`;
     if (use === 'analog') {
       note = '12-bit ADC (0..4095, max 3.3V!)';
-      out.loop.push(`// int raw_${def.id.toLowerCase().replace(/[^a-z0-9]+/g, '_')} = analogRead(${constName});`);
+      out.loop.push(`// int ${rawName} = analogRead(${constName});`);
     } else if (use === 'pwm') {
       note = `PWM / LEDC output (${def.name})`;
       out.loop.push(`// analogWrite(${constName}, 128); // or LEDC / servo driver (${def.name})`);

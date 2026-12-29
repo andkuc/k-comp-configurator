@@ -55,18 +55,18 @@ function writeUart(out: ModuleWriter, board: BoardProfile, { def, inst, constBas
   }
   out.use('Pin', 'UART');
   out.object(`${varBase}_uart = UART(${args.join(', ')})  # ${def.name} (${uart.badgeLabel})`);
-  out.hint(`# if ${varBase}_uart.any(): data = ${varBase}_uart.read()  # ${def.name}`);
+  out.hint(`# if ${varBase}_uart.any(): ${varBase}_data = ${varBase}_uart.read()  # ${def.name}`);
 }
 
-function writeSignals(out: ModuleWriter, board: BoardProfile, { def, inst, varBase, signals }: SketchModule): void {
+function writeSignals(out: ModuleWriter, board: BoardProfile, { def, inst, signals }: SketchModule): void {
   const isServo = SERVOS.has(def.id);
-  for (const { spec, constName, varName, use } of signals) {
+  for (const { spec, constName, varName, rawName, use } of signals) {
     out.use('Pin');
     out.constant(`${constName} = ${pinNumber(board, inst, spec)}`);
     if (use === 'analog') {
       out.use('ADC');
       out.object(`${varName} = ADC(Pin(${constName}), atten=ADC.ATTN_11DB)  # 12-bit ADC (0..4095, max 3.3V!)`);
-      out.hint(`# raw_${varBase} = ${varName}.read()  # 0..4095 (${def.name})`);
+      out.hint(`# ${rawName} = ${varName}.read()  # 0..4095 (${def.name})`);
     } else if (use === 'pwm') {
       out.use('PWM');
       const [freq, note] = isServo ? [50, '50 Hz servo PWM (duty_u16: ~1638..8192)'] : [1000, `PWM output (${def.name})`];

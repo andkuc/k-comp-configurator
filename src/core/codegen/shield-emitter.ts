@@ -121,7 +121,7 @@ export function emitMicroPythonShieldSignals(
       const pull = sig.pullMode === 'internal-pullup' ? ', Pin.PULL_UP' : '';
       targets.hwObjects.push(makeLine(`shield_${baseSnake} = Pin(${pinConst}, Pin.IN${pull})`, null, hwId));
       targets.hwLoopHints.push(
-        makeLine(`# pressed = (shield_${baseSnake}.value() == ${sig.activeLow ? 0 : 1})`, null, hwId)
+        makeLine(`# ${baseSnake}_pressed = (shield_${baseSnake}.value() == ${sig.activeLow ? 0 : 1})`, null, hwId)
       );
     } else if (sig.kind === 'digital-output') {
       targets.hwObjects.push(makeLine(`shield_${baseSnake} = Pin(${pinConst}, Pin.OUT, value=0)`, null, hwId));

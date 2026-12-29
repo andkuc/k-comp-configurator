@@ -1,4 +1,6 @@
 [
   { "ticket": "#223", "result": "results.pendingPins", "designs": 208, "reason": "an open pin names its module by ID and no longer carries the module with its drawing" },
-  { "ticket": "#224", "result": "all", "designs": 176, "reason": "all designs on the TinyArcBuddy and no other: this board takes no external modules, neither from the catalog nor from a file" }
+  { "ticket": "#224", "result": "all", "designs": 176, "reason": "all designs on the TinyArcBuddy and no other: this board takes no external modules, neither from the catalog nor from a file" },
+  { "ticket": "#219", "result": "sketch.generic-scaffold.ino", "designs": 32, "reason": "every pin of a module has a name of its own: LO+ and LO- of the AD8232, and the value a hint reads from X and Y of the joystick" },
+  { "ticket": "#219", "result": "sketch.micropython-esp32.py", "designs": 76, "reason": "the same names as in C++, and the data a hint reads from a UART is named after its module" }
 ]

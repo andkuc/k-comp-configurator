@@ -42,7 +42,7 @@ def setup():
 def loop():
     # TODO: Read/control GY-BMI160 over I2C (BMI160_ADDR)
     # TODO: Read/control AHT10 over I2C (AHT10_ADDR)
-    # if gy_neo6m_uart.any(): data = gy_neo6m_uart.read()  # GY-NEO6M GPS
+    # if gy_neo6m_uart.any(): gy_neo6m_data = gy_neo6m_uart.read()  # GY-NEO6M GPS
     time.sleep_ms(10)
 
 if __name__ == "__main__":
