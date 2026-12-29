@@ -170,7 +170,7 @@ export function setPowerRailMode(mode: ProjectState['powerRailMode']): void {
       if (!def || def.onboardWirelessSlot) continue;
       for (const pin of def.pins) {
         if (!isRequiredPin(pin) || !isSupplyRole(pin.role) || inst.supplyNets?.[pin.id]) continue;
-        const railPin = mode === 'rail' ? getPrimarySharedPinForRole(p, pin.role, pin.defaultPin) : null;
+        const railPin = mode === 'rail' ? getPrimarySharedPinForRole(p, pin.role) : null;
         if (mode === 'smart') dropAttachment(inst, pin.id);
         else if (railPin) {
           inst.pinMap[pin.id] = railPin;

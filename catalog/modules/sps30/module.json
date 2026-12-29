@@ -47,7 +47,6 @@
       "allowedTypes": [
         "GND"
       ],
-      "defaultPin": "PWR_GND1",
       "note": "Interface select: tie to GND for I2C; left open, the sensor starts in UART mode"
     },
     {

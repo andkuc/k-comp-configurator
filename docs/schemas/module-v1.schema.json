@@ -292,7 +292,6 @@
         "color": { "type": "string", "minLength": 1 },
         "selectable": { "type": "boolean" },
         "fixedPin": { "type": "string", "minLength": 1 },
-        "defaultPin": { "type": "string", "minLength": 1 },
         "allowedTypes": {
           "type": "array",
           "uniqueItems": true,

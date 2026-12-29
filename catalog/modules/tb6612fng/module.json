@@ -26,8 +26,7 @@
       "selectable": true,
       "allowedTypes": [
         "3V3"
-      ],
-      "defaultPin": "PWR_3V3"
+      ]
     },
     {
       "id": "RST",
@@ -37,8 +36,7 @@
       "selectable": true,
       "allowedTypes": [
         "RESET"
-      ],
-      "defaultPin": "PWR_RESET"
+      ]
     },
     {
       "id": "GND",

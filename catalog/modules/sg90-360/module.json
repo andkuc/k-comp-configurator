@@ -43,7 +43,6 @@
       "allowedTypes": [
         "5V"
       ],
-      "defaultPin": "PWR_5V",
       "supply": { "groundPin": "GND", "minV": 4.8, "maxV": 6, "peakV": 6.6, "currentMa": 180, "stallMa": 600, "source": "SG90: 4.8 to 6 V, below 600 mA (Luxorparts 2017-11-30, https://www.kjell.com/globalassets/mediaassets/701916_87897_datasheet_en.pdf); up to 6.6 V for a short time (https://www.auselectronicsdirect.com.au/assets/brochures/TA0132.pdf, read 2026-12-27)" }
     },
     {
@@ -54,8 +53,7 @@
       "selectable": true,
       "allowedTypes": [
         "GND"
-      ],
-      "defaultPin": "PWR_GND1"
+      ]
     }
   ],
   "viewBox": [

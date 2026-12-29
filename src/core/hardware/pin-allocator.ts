@@ -18,7 +18,6 @@ export function relocateBorrowedHeaderPins(design: EditableDesign, headerKey: st
       const borrowed = spec.role === 'GND' ? header.GND : spec.role === 'POWER_5V' ? header.VCC : null;
       if (!spec.role || !borrowed || inst.pinMap[spec.id] !== borrowed) continue;
       inst.pinMap[spec.id] = pickBestSharedPin(design, spec.role, {
-        fallback: spec.defaultPin || (spec.role === 'GND' ? 'PWR_GND1' : 'PWR_5V'),
         pin: { instanceId: inst.instanceId, compPinId: spec.id },
         reservedHeader: headerKey
       });
@@ -61,8 +60,8 @@ export function applyI2CHeaderMapping(design: EditableDesign, inst: EditableInst
   if (!header) return;
 
   const is3v3Board = board.electrical.logicVoltage < 5;
-  const supply = (role: string, spec: ComponentPinSpec, fallback: string): string | null =>
-    (is3v3Board ? pickBestSharedPin(design, role, { fallback, pin: { instanceId: inst.instanceId, compPinId: spec.id } }) : fallback);
+  const supply = (role: string, spec: ComponentPinSpec, headerPin: string): string =>
+    (is3v3Board ? pickBestSharedPin(design, role, { pin: { instanceId: inst.instanceId, compPinId: spec.id } }) : null) ?? headerPin;
   for (const spec of def.pins) {
     if (spec.role === 'I2C_VCC') inst.pinMap[spec.id] = supply(moduleSupports3v3(def) ? 'POWER_3V3' : 'POWER_5V', spec, header.VCC);
     if (spec.role === 'I2C_GND') inst.pinMap[spec.id] = supply('GND', spec, header.GND);

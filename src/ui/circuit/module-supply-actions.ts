@@ -51,7 +51,7 @@ export function planOwnSupply(req: OwnSupplyRequest): OwnSupplyPlan | null {
   const spot = known || !req.moduleBounds
     ? null
     : findFreeSpot(req.moduleBounds, { w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, req.boardBounds, [...req.cards, ...partBounds(doc)], req.gridStep, LEAD_ROOM);
-  const gndPinId = pickBestSharedPin(design, 'GND', { fallback: inst.pinMap[pin.supply.groundPin] });
+  const gndPinId = pickBestSharedPin(design, 'GND');
   const source = gndPinId ? wireModuleSource(doc, board, { gndPinId, ...(known ? { partId: known.partId } : {}), ...(spot ? { workbenchPos: spot } : {}) }) : null;
   if (!source) return null;
   // The second click of a double click finds everything wired: no empty undo step.

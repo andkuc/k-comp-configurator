@@ -23,8 +23,7 @@
       "selectable": true,
       "allowedTypes": [
         "3V3"
-      ],
-      "defaultPin": "PWR_3V3"
+      ]
     },
     {
       "id": "GND",
@@ -34,8 +33,7 @@
       "selectable": true,
       "allowedTypes": [
         "GND"
-      ],
-      "defaultPin": "PWR_GND1"
+      ]
     },
     {
       "id": "OUTPUT",

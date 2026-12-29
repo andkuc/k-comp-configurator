@@ -25,8 +25,7 @@
       "allowedTypes": [
         "3V3",
         "5V"
-      ],
-      "defaultPin": "PWR_5V"
+      ]
     },
     {
       "id": "SIG",
@@ -53,8 +52,7 @@
       "selectable": true,
       "allowedTypes": [
         "GND"
-      ],
-      "defaultPin": "PWR_GND1"
+      ]
     }
   ],
   "viewBox": [

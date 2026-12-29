@@ -20,8 +20,7 @@
       "selectable": true,
       "allowedTypes": [
         "5V"
-      ],
-      "defaultPin": "PWR_5V"
+      ]
     },
     {
       "id": "TRIG",
@@ -65,8 +64,7 @@
       "selectable": true,
       "allowedTypes": [
         "GND"
-      ],
-      "defaultPin": "PWR_GND1"
+      ]
     }
   ],
   "viewBox": [

@@ -37,8 +37,7 @@
       "selectable": true,
       "allowedTypes": [
         "GND"
-      ],
-      "defaultPin": "PWR_GND1"
+      ]
     }
   ],
   "viewBox": [

@@ -53,7 +53,6 @@ export interface ComponentPinSpec {
   color?: string;
   selectable?: boolean;
   fixedPin?: string;
-  defaultPin?: string;
   allowedTypes?: string[];
   preferred?: string[];
   codeKey?: string;

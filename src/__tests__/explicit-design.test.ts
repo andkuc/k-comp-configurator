@@ -10,7 +10,7 @@ import { allocateCarrierBreadboardConnections } from '../core/carrier-breadboard
 import { getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
 import { deriveWorkspace } from '../core/derive-workspace';
-import { applyPlannedInstance, autoConnectPendingPins, planComponentInstance } from '../core/hardware';
+import { applyPlannedInstance, autoConnectPendingPins, moduleSupports3v3, planComponentInstance } from '../core/hardware';
 import { boardToMaster, buildCurvedFeederPath, buildCurvedWirePath, routeSmartWires } from '../core/routing';
 import { setLocale, setLocaleAsync } from '../i18n';
 import { projectStore } from '../store';
@@ -130,6 +130,28 @@ describe('#54 one rule for the pin a module gets when nobody chooses', () => {
     const { P5_GND: bus, P4_SEL: select } = withModule(boardId, 'smart', 'sps30')!.active[0].pinMap;
     expect([bus, select].every(Boolean)).toBe(true);
     expect(select).not.toBe(bus);
+  });
+
+  // What is right for a role says the board, never the module: PWR_5V is a pin of one board only
+  const CAPS: Readonly<Record<string, string>> = { GND: 'GND', POWER_5V: '5V', POWER_3V3: '3V3', RESET: 'RESET' };
+
+  it.each(CASES)('%s, %s: a supply pin goes to a pin of the board that has this supply, or stays open (#224)', (boardId, mode) => {
+    const { pins, electrical } = boardOf({ boardId });
+    let wired = 0;
+    for (const def of CATALOG.components) {
+      const inst = withModule(boardId, mode, def.id)?.active[0];
+      for (const spec of def.pins) {
+        const pinId = inst?.pinMap[spec.id];
+        if (!pinId) continue;
+        expect(Object.keys(pins), `${def.id}:${spec.id}`).toContain(pinId);
+        const wanted = CAPS[spec.role ?? ''];
+        if (!wanted) continue;
+        const suits = wanted === '5V' && electrical.logicVoltage < 5 && moduleSupports3v3(def) ? '3V3' : wanted;
+        expect(pins[pinId].caps, `${def.id}:${spec.id} on ${pinId}`).toContain(suits);
+        wired++;
+      }
+    }
+    expect(wired).toBeGreaterThan(20);
   });
 
   it('without a free pin nothing is written', () => {

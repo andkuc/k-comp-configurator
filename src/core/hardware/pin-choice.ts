@@ -20,8 +20,6 @@ export function isSupplyRole(role: string | undefined): role is SupplyRole {
 }
 
 export interface SharedPinOptions {
-  /** The pin when the board has none for this role. */
-  readonly fallback?: string | null;
   /** The module pin it is for. */
   readonly pin?: ModulePinRef;
   /** An I2C header that a module is about to take, so it lends nothing. */
@@ -50,27 +48,26 @@ export function getSharedPinCandidates(design: Design, role: string, opts: Share
   return [...new Set(wanted)].filter((id) => pins[id] && !pins[id].blocked);
 }
 
-/** The pin everything of this role meets on, e.g. for the rails of the breadboard. */
-export function getPrimarySharedPinForRole(design: Design, role: string, fallback: string | null = null): string | null {
+/** The pin everything of this role meets on, e.g. for the rails of the breadboard. `null`: the board has none. */
+export function getPrimarySharedPinForRole(design: Design, role: string): string | null {
   const board = boardOf(design);
   const [preferred] = isSupplyRole(role) ? board.powerPinPriority[role] ?? [] : [];
-  return preferred && board.pins[preferred] ? preferred : getSharedPinCandidates(design, role)[0] ?? fallback;
+  return preferred && board.pins[preferred] ? preferred : getSharedPinCandidates(design, role)[0] ?? null;
 }
 
-/** A supply pin for one more wire: a free one, otherwise one that is a rail already. */
+/** A supply pin for one more wire: a free one, otherwise one that is a rail already. `null`: the board has no such supply. */
 export function pickBestSharedPin(design: Design, role: string, opts: SharedPinOptions = {}): string | null {
   const board = boardOf(design);
-  const { fallback = null } = opts;
   const candidates = getSharedPinCandidates(design, role, opts);
-  if (!candidates.length) return fallback;
+  if (!candidates.length) return null;
   const counts = getPinUsageCounts(design, opts.pin);
   const railWith = (wires: number): string | undefined => candidates.find((id) => !board.pins[id].headerId && (counts[id] || 0) >= wires);
   const orFirst = (id: string | null | undefined): string => (id && candidates.includes(id) ? id : candidates[0]);
 
   if (design.powerRailMode === 'rail' && board.breadboard && isSupplyRole(role)) {
-    return railWith(1) ?? orFirst(getPrimarySharedPinForRole(design, role, fallback));
+    return railWith(1) ?? orFirst(getPrimarySharedPinForRole(design, role));
   }
-  return candidates.find((id) => !counts[id]) ?? railWith(2) ?? orFirst((isSupplyRole(role) && board.powerPinPriority[role]?.[0]) || fallback);
+  return candidates.find((id) => !counts[id]) ?? railWith(2) ?? orFirst(isSupplyRole(role) ? board.powerPinPriority[role]?.[0] : null);
 }
 
 /** The module pin that a board pin is looked for. */
@@ -194,8 +191,7 @@ export function pickModulePin(design: Design, request: PinRequest & { readonly d
   if (spec.fixedPin && board.pins[spec.fixedPin]) return spec.fixedPin;
   const takes3v3 = spec.role === 'POWER_5V' && board.electrical.logicVoltage < 5 && moduleSupports3v3(def);
   const role = takes3v3 ? 'POWER_3V3' : spec.role;
-  if (isSupplyRole(role)) return pickBestSharedPin(design, role, { fallback: spec.defaultPin, pin: pinOf(request) });
-  if (spec.defaultPin && board.pins[spec.defaultPin]) return spec.defaultPin;
+  if (isSupplyRole(role)) return pickBestSharedPin(design, role, { pin: pinOf(request) });
   if (!spec.selectable) return null;
   return getSuitableBoardPins(design, request).find(isFreePin)?.id ?? null;
 }
