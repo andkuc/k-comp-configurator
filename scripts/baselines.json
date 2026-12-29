@@ -16,7 +16,7 @@
     "src/core/carrier-breadboard.ts#getCarrierPowerRailTargets": 31,
     "src/core/circuit/shield-sync.ts#syncHardwareAndCircuitToShield": 49,
     "src/core/codegen/cpp-emitter.ts#buildCppSketchModel": 41,
-    "src/core/codegen/hardware-emitter.ts#emitHardwareInit": 74,
+    "src/core/codegen/hardware-emitter.ts#emitHardwareInit": 51,
     "src/core/codegen/micropython-emitter.ts#buildMicroPythonModel": 36,
     "src/core/hardware/rules/avr-timers.ts#evaluate": 30,
     "src/core/hardware/rules/driver-resources.ts#evaluate": 62,

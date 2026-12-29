@@ -2,5 +2,7 @@
   { "ticket": "#223", "result": "results.pendingPins", "designs": 208, "reason": "an open pin names its module by ID and no longer carries the module with its drawing" },
   { "ticket": "#224", "result": "all", "designs": 176, "reason": "all designs on the TinyArcBuddy and no other: this board takes no external modules, neither from the catalog nor from a file" },
   { "ticket": "#219", "result": "sketch.generic-scaffold.ino", "designs": 32, "reason": "every pin of a module has a name of its own: LO+ and LO- of the AD8232, and the value a hint reads from X and Y of the joystick" },
-  { "ticket": "#219", "result": "sketch.micropython-esp32.py", "designs": 76, "reason": "the same names as in C++, and the data a hint reads from a UART is named after its module" }
+  { "ticket": "#219", "result": "sketch.micropython-esp32.py", "designs": 76, "reason": "the same names as in C++, and the data a hint reads from a UART is named after its module" },
+  { "ticket": "#220", "result": "sketch.board-driver-cpp.ino", "designs": 131, "reason": "TinyArcBuddy: the hint for a click stands inside its block; K-Comp V2: the define of the external OLED has its address (#230)" },
+  { "ticket": "#230", "result": "sketch.kcomp-portable.ino", "designs": 7, "reason": "the define of the external OLED has its address and no placeholder" }
 ]

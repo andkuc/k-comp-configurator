@@ -17,6 +17,7 @@ import {
   type UartAssignment
 } from '../../types';
 import type { Html } from '../html';
+import { isComment, splitIntoBlocks } from './cpp-blocks';
 
 export type { SketchLine };
 
@@ -84,7 +85,8 @@ export interface SketchBuffers {
   pushGlobal: (line: string, blockId?: string | null, hwId?: string | null) => void;
   pushSetup: (line: string, blockId?: string | null, hwId?: string | null) => void;
   pushService: (line: string, blockId?: string | null, hwId?: string | null) => void;
-  pushHwLoop: (line: string, blockId?: string | null, hwId?: string | null) => void;
+  /** What a driver does in the loop. A comment for itself becomes a hint below the code, a block stays in one piece. */
+  pushHwLoop: (lines: ReadonlyArray<string>, hwId: string) => void;
   pushHint: (arr: SketchLine[], text: string, bid?: string | null) => void;
 }
 
@@ -186,12 +188,13 @@ export function createSketchBuffers(hints: boolean): SketchBuffers {
       setupLines.push(makeLine(line, blockId, hwId));
     },
     pushService,
-    pushHwLoop: (line, blockId = null, hwId = null) => {
-      if (!line.trim().startsWith('//')) {
-        pushService(line, blockId, hwId);
-      } else if (!hwCommentSet.has(line)) {
-        hwCommentSet.add(line);
-        hwCommentLoop.push(makeLine(line, blockId, hwId));
+    pushHwLoop: (lines, hwId) => {
+      for (const block of splitIntoBlocks(lines)) {
+        const [target, seen] = isComment(block[0]) ? [hwCommentLoop, hwCommentSet] : [serviceLoop, serviceSet];
+        const text = block.join('\n');
+        if (seen.has(text)) continue;
+        seen.add(text);
+        target.push(...block.map((line) => makeLine(line, null, hwId)));
       }
     },
     pushHint: (arr, text, bid = null) => {

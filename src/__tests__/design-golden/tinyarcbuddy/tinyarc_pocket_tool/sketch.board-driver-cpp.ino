@@ -17,7 +17,7 @@ void setup() {
 void loop() {
   btnUpdate();
   if (btnClicked(BTN_FIRE)) {
-  }
     // Action on FIRE click
+  }
   // Timing: btnUpdate() requires <= 20 ms loop cadence (avoid blocking delay())
 }
