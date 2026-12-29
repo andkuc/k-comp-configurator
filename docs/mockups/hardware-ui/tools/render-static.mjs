@@ -7,7 +7,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CdpPage, findChrome, launchChrome } from '../../../../scripts/mobile-audit/browser.mjs';
+import { findChrome, launchChrome } from '../../../../scripts/browser/chrome.mjs';
+import { CdpPage } from '../../../../scripts/browser/page.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const [SRC = fileURLToPath(new URL('../Main.dc.html', import.meta.url)), OUT = join(ROOT, 'mobile-audit-report', 'hardware-ui-mockup'), ONLY] = process.argv.slice(2);

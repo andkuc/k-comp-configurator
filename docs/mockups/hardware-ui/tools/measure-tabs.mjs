@@ -6,7 +6,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CdpPage, findChrome, launchChrome } from '../../../../scripts/mobile-audit/browser.mjs';
+import { findChrome, launchChrome } from '../../../../scripts/browser/chrome.mjs';
+import { CdpPage } from '../../../../scripts/browser/page.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const DIR = process.argv[2] || join(ROOT, 'mobile-audit-report', 'hardware-ui-mockup');
 for (const f of ['a-board-int', 'b-modules']) {

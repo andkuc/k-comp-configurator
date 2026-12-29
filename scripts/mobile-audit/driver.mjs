@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { waitFor } from '../browser/page.mjs';
 import { evaluateScenario } from './evaluate.mjs';
 import { pngSignature } from './png.mjs';
 import { probePage } from './probe.mjs';
@@ -19,15 +20,6 @@ export function seedScript({ lang = 'en', theme = 'dark' } = {}) {
   localStorage.setItem('kcomp_lang', ${js(lang)});
   localStorage.setItem('kcomp_theme', ${js(theme)});
 } catch (_) {} })();`;
-}
-
-async function waitFor(page, expression, timeoutMs, what = expression) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    if (await page.evaluate(`Boolean(${expression})`).catch(() => false)) return;
-    if (Date.now() > deadline) throw new Error(`timed out after ${timeoutMs} ms waiting for ${what}`);
-    await new Promise((r) => setTimeout(r, 120));
-  }
 }
 
 const visibleExpr = (sel) => `Array.from(document.querySelectorAll(${js(sel)})).some((e) => e.checkVisibility())`;

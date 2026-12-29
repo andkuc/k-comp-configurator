@@ -42,7 +42,6 @@ import {
 import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets } from './boundary-rules.mjs';
 import { COMPLEXITY_BASELINE, COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
-import { CdpPage, chromeCandidates, findChrome } from './mobile-audit/browser.mjs';
 import { seedScript } from './mobile-audit/driver.mjs';
 import {
   THRESHOLDS,
@@ -938,25 +937,6 @@ test('mobile-audit: parseAuditArgs reads every flag, keeps the defaults and reje
   assert.throws(() => parseAuditArgs(['--bogus']), /Unknown option "--bogus"/);
 });
 
-test('mobile-audit: Chrome/Edge discovery per platform, CHROME_PATH first, explicit --chrome must exist (#83)', () => {
-  const win = chromeCandidates('win32', {
-    PROGRAMFILES: 'C:\\Program Files', 'PROGRAMFILES(X86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local'
-  });
-  assert.equal(win[0], 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
-  const lastChrome = win.findLastIndex((p) => p.endsWith('chrome.exe'));
-  const firstEdge = win.findIndex((p) => p.endsWith('msedge.exe'));
-  assert.ok(lastChrome < firstEdge && win.includes('C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'), 'Chrome before Edge');
-  const linux = chromeCandidates('linux', { PATH: '/opt/bin:/usr/bin' });
-  assert.ok(linux.includes('/opt/bin/google-chrome') && linux.includes('/usr/bin/chromium') && linux.includes('/snap/bin/chromium'));
-  assert.equal(new Set(linux).size, linux.length, 'no duplicate candidates');
-  assert.equal(chromeCandidates('darwin', { CHROME_PATH: '/x/chrome' })[0], '/x/chrome');
-  assert.ok(chromeCandidates('darwin', {}).includes('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'));
-
-  assert.equal(findChrome(null, { platform: 'linux', env: { PATH: '/usr/bin' }, exists: (p) => p === '/usr/bin/chromium' }), '/usr/bin/chromium');
-  assert.throws(() => findChrome(null, { platform: 'linux', env: { PATH: '' }, exists: () => false }), /No Chrome or Edge found/);
-  assert.throws(() => findChrome('/nope/chrome', { exists: () => false }), /--chrome=\/nope\/chrome does not exist/);
-});
-
 /** Probe-shaped fixtures: rects are [left, top, right, bottom] in CSS px. */
 const auditTarget = (sel, rect, extra = {}) => ({
   sel, label: sel, tag: 'button', rect, fraction: 1, screen: rect, clippedBy: null, scroller: null,
@@ -1280,15 +1260,6 @@ test('mobile-audit: the checked-in list is valid, recorded on Linux, and CI runs
   assert.deepEqual([opts.strict, opts.baseline, opts.only, opts.preset], [true, KNOWN_FILE, null, DEFAULT_PRESET]);
   const checked = new Set(auditIds(buildScenarioGroups({ langs: opts.langs, themes: opts.themes })));
   for (const v of list.violations) for (const id of v.scenarios) assert.ok(checked.has(id), `CI never checks ${id}, so its entry would never be removed`);
-});
-
-test('mobile-audit: a browser crash rejects open and later DevTools calls instead of hanging the run (#122)', async () => {
-  const ws = { send() {}, close() {} };
-  const page = new CdpPage(ws);
-  const open = page.send('Runtime.evaluate');
-  ws.onclose();
-  await assert.rejects(open, /Runtime\.evaluate: browser connection closed/);
-  await assert.rejects(page.send('Page.enable'), /Page\.enable: browser connection closed/);
 });
 
 test('mobile-audit: seeded storage keys and view selectors still exist in the app (drift guard, #83)', () => {

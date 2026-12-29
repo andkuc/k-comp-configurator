@@ -14,7 +14,7 @@ A clickable mockup of the Hardware workspace concept. It covers the right panel 
 | `Main.dc.html` | The artboard: template, styles and logic (`class Component`, `renderVals()`) in the claude.ai Design canvas format. Same as the canvas file except for the SPDX comment in line 2. |
 | `canvas.json` | The canvas index: one artboard (1440 × 900, fills the window, interactive) and the German "how to try it" note. |
 | `tools/check-mockup.mjs` | Offline check, Node built-ins only: runs the logic with a stub, resolves every template hole, walks 65 click steps with 26 assertions. |
-| `tools/render-static.mjs` | Renders 10 fixed states to static HTML and PNG in a local Chrome or Edge (`scripts/mobile-audit/browser.mjs`) and reports elements outside or clipped in the panel. |
+| `tools/render-static.mjs` | Renders 10 fixed states to static HTML and PNG in a local Chrome or Edge (`scripts/browser/`) and reports elements outside or clipped in the panel. |
 | `tools/measure-tabs.mjs` | Natural width of the tab bars at 100 % and 130 % (the `H-D1` width check, concept §13.3). |
 
 ## Open It

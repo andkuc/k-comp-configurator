@@ -6,7 +6,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CdpPage, findChrome, launchChrome, resolveApp } from './mobile-audit/browser.mjs';
+import { resolveApp } from './browser/app-server.mjs';
+import { findChrome, launchChrome } from './browser/chrome.mjs';
+import { CdpPage } from './browser/page.mjs';
 import { prepareGroup, runScenario } from './mobile-audit/driver.mjs';
 import { THRESHOLDS, auditExitCode, diffReports, formatDiff, formatScenarioLine, formatSummary, summarize } from './mobile-audit/evaluate.mjs';
 import { isKnownList, knownAsBaseline, knownFromReport, validateKnownList } from './mobile-audit/known.mjs';

@@ -43,7 +43,7 @@
 - **Screenshots:**
   - Desktop at 1440 × 900 and 1440 × 1900, German UI, dark theme, Professional and Beginner.
   - Presets: `driver_license` and `env_station` (K-Comp V2), `esp32_iot_starter` (ESP32-S3), `tinyarc_arcade` (TinyArcBuddy), plus an empty project.
-  - Driven by the CDP client of `npm run audit:mobile` (`scripts/mobile-audit/browser.mjs`). The screenshots are not committed.
+  - Driven by the CDP client in `scripts/browser/`, which `npm run audit:mobile` uses too. The screenshots are not committed.
 - **Out of scope:**
   - the catalog;
   - the content of the Code tab;
