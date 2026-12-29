@@ -26,6 +26,7 @@
     "l10n:stale": "node scripts/l10n-stale.mjs",
     "audit:mobile": "node scripts/mobile-audit.mjs",
     "test:browser": "node scripts/browser-flows.mjs",
+    "compare:designs": "node scripts/compare-designs.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:backend": "node --test server/compile-service/server.test.mjs",

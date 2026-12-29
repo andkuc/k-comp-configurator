@@ -1,0 +1,60 @@
+// @vitest-environment node
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// The random designs behind `npm run compare:designs` (#210): the same every time, and nothing but data goes to the other version
+import { describe, expect, it } from 'vitest';
+import { listBoards } from '../boards';
+import { recordDesign } from './design-record/record';
+import { repeatDesign, rollDesign, type DesignPlan } from './design-record/random-designs';
+import { STEP_NAMES } from './design-record/steps';
+
+const seedsTo = (last: number): number[] => Array.from({ length: last }, (_, i) => i + 1);
+const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+describe('random designs', () => {
+  it('the steps alone lead to the design they were rolled for', async () => {
+    for (const seed of seedsTo(15)) {
+      const plan = await rollDesign(seed);
+      const rolled = plain(recordDesign().project);
+      expect((await repeatDesign(plain(plan))).built.project, `design ${seed}`).toEqual(rolled);
+    }
+  });
+
+  it('are the same whatever was worked out before', async () => {
+    const work = async (seed: number) => {
+      const plan = await rollDesign(seed);
+      return { plan, results: await repeatDesign(plan) };
+    };
+    const forwards = new Map<number, unknown>();
+    for (const seed of seedsTo(15)) forwards.set(seed, await work(seed));
+    for (const seed of seedsTo(15).reverse()) expect(await work(seed), `design ${seed}`).toEqual(forwards.get(seed));
+  });
+
+  it('have every board and every step', async () => {
+    const plans: DesignPlan[] = [];
+    for (const seed of seedsTo(150)) plans.push(await rollDesign(seed));
+    expect(new Set(plans.map((p) => p.boardId))).toEqual(new Set(listBoards().map((b) => b.id)));
+    expect(new Set(plans.flatMap((p) => p.steps.map((step) => step.do)))).toEqual(new Set(STEP_NAMES));
+  });
+
+  it('come without an error', async () => {
+    for (const seed of seedsTo(30)) {
+      const { built, opened } = await repeatDesign(await rollDesign(seed));
+      expect([built.error, opened.error], `design ${seed}`).toEqual([undefined, undefined]);
+    }
+  });
+
+  it('what this version does not know is a result, not a crash', async () => {
+    const plan = await rollDesign(1);
+    const { built, opened } = await repeatDesign({ ...plan, steps: [{ do: 'fly', with: {} }], modules: ['no-such-module'] });
+    expect(built).toEqual({ error: 'this version knows no step "fly"' });
+    expect(opened['offers.plans']).toEqual({});
+  });
+
+  it('leaves clock and chance as they were', async () => {
+    const { now } = Date;
+    const { random } = Math;
+    await rollDesign(2);
+    expect([Date.now, Math.random]).toEqual([now, random]);
+  });
+});

@@ -23,6 +23,18 @@ function shorten(value, max) {
   return text.length > max ? `${text.slice(0, max)}… (${Array.isArray(value) ? `${value.length} entries` : `${text.length} characters`})` : text;
 }
 
+/** What one list has and the other one has not, `null` when that is nothing. */
+function entriesOnlyIn(list, other) {
+  const known = new Set(other.map((entry) => JSON.stringify(entry)));
+  const only = list.filter((entry) => !known.has(JSON.stringify(entry)));
+  return only.length ? only : null;
+}
+
 export function formatDifference({ path, before, after }, max = 100) {
-  return `${path || '(all)'}: ${shorten(before, max)} → ${shorten(after, max)}`;
+  const name = path || '(all)';
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const [gone, added] = [entriesOnlyIn(before, after), entriesOnlyIn(after, before)];
+    if (gone || added) return `${name}: ${[gone && `gone ${shorten(gone, max)}`, added && `new ${shorten(added, max)}`].filter(Boolean).join(', ')}`;
+  }
+  return `${name}: ${shorten(before, max)} → ${shorten(after, max)}`;
 }

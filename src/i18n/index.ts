@@ -332,7 +332,9 @@ export function tCategory(rawName: string): string {
   return rawName;
 }
 
-export function applyI18nToDom(root: Document | Element = document): void {
+/** Without a page (Node) there is nothing to translate. */
+export function applyI18nToDom(root: Document | Element | undefined = globalThis.document): void {
+  if (!root) return;
   root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n;
     if (key) el.textContent = t(key);
