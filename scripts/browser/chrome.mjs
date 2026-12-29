@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { CdpPage } from './page.mjs';
 
 /** Candidate browser executables in search order: `CHROME_PATH`, then Chrome, then Edge (Chromium on Linux/macOS). */
 export function chromeCandidates(platform = process.platform, env = process.env) {
@@ -55,22 +56,41 @@ export async function launchChrome(executable, { headless = true, timeoutMs = 20
   let stderr = '';
   proc.stderr.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
   const exited = new Promise((r) => proc.once('exit', r));
+  const isRunning = () => proc.exitCode === null && proc.signalCode === null;
+  let browserUrl = null;
   const close = async () => {
-    if (proc.exitCode === null && proc.signalCode === null) {
-      proc.kill();
-      await Promise.race([exited, sleep(5000)]);
+    // Asked to close, the browser ends its helper processes first: a killed one leaves them writing into the profile
+    if (browserUrl) void askToClose(browserUrl);
+    else proc.kill();
+    await Promise.race([exited, sleep(5000, undefined, { ref: false })]);
+    if (isRunning()) {
+      proc.kill('SIGKILL');
+      await exited;
     }
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (err) {
+      // Does no harm: every run has a new profile, and this one is in the temp folder of the system
+      console.warn(`The browser profile ${profile} could not be removed: ${err.message}`);
+    }
   };
   const portFile = join(profile, 'DevToolsActivePort');
   const deadline = Date.now() + timeoutMs;
   let port = 0;
   while (!port) {
-    if (proc.exitCode !== null) { await close(); throw new Error(`Browser exited early (${proc.exitCode}): ${stderr.trim()}`); }
+    if (!isRunning()) { await close(); throw new Error(`Browser exited early (${proc.exitCode}): ${stderr.trim()}`); }
     if (Date.now() > deadline) { await close(); throw new Error(`Browser did not open a DevTools port within ${timeoutMs} ms`); }
     if (existsSync(portFile)) port = Number(readFileSync(portFile, 'utf-8').split(/\r?\n/)[0]) || 0;
     if (!port) await sleep(100);
   }
   const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  browserUrl = version.webSocketDebuggerUrl;
   return { port, version: version.Browser || 'unknown', close };
+}
+
+/** Nobody waits for the answer: the browser may be gone before it comes, and one that hangs never gives it. */
+async function askToClose(browserUrl) {
+  const browser = await CdpPage.connect(browserUrl).catch(() => null);
+  await browser?.send('Browser.close').catch(() => {});
+  browser?.close();
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The configurator to look at: a server that runs already, or Vite on a free port.
-import { spawn } from 'node:child_process';
+// The configurator to look at: a server that runs already, the dev server or the finished build on a free port.
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
@@ -46,14 +46,19 @@ export async function resolveApp({ url = null, root = process.cwd(), log = () =>
   return startVite({ root, log });
 }
 
-/** Starts `vite` (dev server) on a free port; `close` stops it again. */
-export async function startVite({ root = process.cwd(), log = () => {} } = {}) {
-  const viteBin = resolve(root, 'node_modules/vite/bin/vite.js');
-  if (!existsSync(viteBin)) throw new Error('No dev server found and node_modules/vite is missing: run "npm ci" first.');
+const viteBin = (root) => {
+  const file = resolve(root, 'node_modules/vite/bin/vite.js');
+  if (!existsSync(file)) throw new Error('node_modules/vite is missing: run "npm ci" first.');
+  return file;
+};
+
+/** Starts a server of Vite on a free port; `close` stops it again. */
+async function startServer(command, { root, log }) {
+  const bin = viteBin(root);
   const port = await freePort();
-  const devUrl = `http://127.0.0.1:${port}/`;
-  log(`Starting Vite on ${devUrl}`);
-  const proc = spawn(process.execPath, [viteBin, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+  const url = `http://127.0.0.1:${port}/`;
+  log(`Starting ${['vite', ...command].join(' ')} on ${url}`);
+  const proc = spawn(process.execPath, [bin, ...command, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
   let output = '';
@@ -64,14 +69,26 @@ export async function startVite({ root = process.cwd(), log = () => {} } = {}) {
   const close = async () => {
     if (proc.exitCode === null && proc.signalCode === null) {
       proc.kill();
-      await Promise.race([exited, sleep(5000)]);
+      await Promise.race([exited, sleep(5000, undefined, { ref: false })]);
     }
   };
   const deadline = Date.now() + 60000;
-  while (!(await isAppUp(devUrl))) {
+  while (!(await isAppUp(url))) {
     if (proc.exitCode !== null) throw new Error(`Vite exited (${proc.exitCode}): ${output.trim()}`);
-    if (Date.now() > deadline) { await close(); throw new Error(`Vite did not answer on ${devUrl} within 60 s`); }
+    if (Date.now() > deadline) { await close(); throw new Error(`Vite did not answer on ${url} within 60 s`); }
     await sleep(300);
   }
-  return { url: devUrl, started: true, close };
+  return { url, started: true, close };
+}
+
+/** The dev server. */
+export const startVite = ({ root = process.cwd(), log = () => {} } = {}) => startServer([], { root, log });
+
+/** The finished build in `dist/`, the files that go online. */
+export const startPreview = ({ root = process.cwd(), log = () => {} } = {}) => startServer(['preview'], { root, log });
+
+/** Builds `dist/` like `npm run build`, without the type check. */
+export function buildApp({ root = process.cwd() } = {}) {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [viteBin(root), 'build'], { cwd: root, encoding: 'utf-8', windowsHide: true });
+  if (status !== 0) throw new Error(`The build failed (${status}):\n${`${stdout}${stderr}`.trim()}`);
 }

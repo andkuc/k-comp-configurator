@@ -5,12 +5,32 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const POLL_MS = 120;
 
-/** One page target over the DevTools protocol: `send`, events via `on`, `evaluate` and `navigate`. */
+/** The text that calls `fn` in the page. It gets `args` as data and sees nothing else of the file it is written in. */
+export function callText(fn, ...args) {
+  return `(${fn})(${args.map((arg) => JSON.stringify(arg) ?? 'undefined').join(', ')})`;
+}
+
+/** One page target over the DevTools protocol: `send`, events via `on`, `evaluate`, `call` and `navigate`. */
 export class CdpPage {
   static async open(port) {
-    if (typeof WebSocket !== 'function') throw new Error('This Node.js has no global WebSocket; use Node 22 or newer.');
     const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    return CdpPage.connect(target.webSocketDebuggerUrl);
+  }
+
+  /** A page with a browser storage of its own, like a private window. `close` throws both away. */
+  static async openPrivate(port) {
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    const browser = await CdpPage.connect(webSocketDebuggerUrl);
+    const { browserContextId } = await browser.send('Target.createBrowserContext', { disposeOnDetach: true });
+    const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId });
+    const page = await CdpPage.connect(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
+    page.onClose = () => browser.close();
+    return page;
+  }
+
+  static async connect(url) {
+    if (typeof WebSocket !== 'function') throw new Error('This Node.js has no global WebSocket; use Node 22 or newer.');
+    const ws = new WebSocket(url);
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('DevTools WebSocket failed')); });
     return new CdpPage(ws);
   }
@@ -72,6 +92,9 @@ export class CdpPage {
     return r.result.value;
   }
 
+  /** Runs a function in the page and returns what it returns, as data. */
+  call(fn, ...args) { return this.evaluate(callText(fn, ...args)); }
+
   async navigate(url, timeoutMs = 60000) {
     const loaded = this.once('Page.loadEventFired', timeoutMs);
     await this.send('Page.navigate', { url });
@@ -79,7 +102,9 @@ export class CdpPage {
   }
 
   close() {
+    this.closed = true;
     try { this.ws.close(); } catch (_) {}
+    this.onClose?.();
   }
 }
 

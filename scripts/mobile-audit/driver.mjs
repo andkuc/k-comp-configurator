@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { waitFor } from '../browser/page.mjs';
+import { spotOn } from '../browser/spot.mjs';
 import { evaluateScenario } from './evaluate.mjs';
 import { pngSignature } from './png.mjs';
 import { probePage } from './probe.mjs';
@@ -40,21 +41,7 @@ const TAP_PAUSE_MS = 350;
 /** A real finger on a spot where the element is on top (canvas elements cover each other). */
 async function tap(page, sel, times = 1) {
   for (let i = 0; i < times; i++) {
-    const at = await page.evaluate(`(() => {
-      const all = Array.from(document.querySelectorAll(${js(sel)})).filter((e) => e.checkVisibility());
-      if (!all.length) throw new Error('no visible element matches ' + ${js(sel)});
-      if (!(all[0] instanceof SVGElement)) all[0].scrollIntoView({ block: 'nearest' });
-      const steps = [0.5, 0.35, 0.65, 0.2, 0.8];
-      for (const el of all) {
-        const r = el.getBoundingClientRect();
-        for (const fy of steps) for (const fx of steps) {
-          const p = { x: Math.round(r.x + r.width * fx), y: Math.round(r.y + r.height * fy) };
-          const hit = document.elementFromPoint(p.x, p.y);
-          if (hit && (el === hit || el.contains(hit))) return p;
-        }
-      }
-      throw new Error('covered or off screen: ' + ${js(sel)});
-    })()`);
+    const at = await spotOn(page, sel);
     await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
     await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await new Promise((r) => setTimeout(r, TAP_PAUSE_MS));
@@ -140,7 +127,7 @@ export async function runScenario(page, scenario, { screenshotDir = null, errors
     if (view.ready) await waitFor(page, visibleExpr(view.ready), 20000, view.ready);
     await settle(page);
     const spec = { region: view.region, canvas: view.canvas || [], metrics: view.metrics || {} };
-    const raw = await page.evaluate(`(${probePage.toString()})(${js(spec)})`);
+    const raw = await page.call(probePage, spec);
     let screenshot = null;
     if (screenshotDir) {
       await freezeForScreenshot(page);

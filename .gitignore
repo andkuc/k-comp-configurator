@@ -6,6 +6,7 @@ coverage/
 dist-snapshots/
 dist-rag/
 mobile-audit-report/
+browser-flows-report/
 k-comp-configurator-*.zip
 *.tsbuildinfo
 

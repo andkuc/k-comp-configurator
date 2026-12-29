@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { resolveApp } from './app-server.mjs';
-import { chromeCandidates, findChrome } from './chrome.mjs';
-import { CdpPage, waitFor } from './page.mjs';
+import { chromeCandidates, findChrome, launchChrome } from './chrome.mjs';
+import { CdpPage, callText, waitFor } from './page.mjs';
 
 test('browser: Chrome/Edge discovery per platform, CHROME_PATH first, explicit --chrome must exist (#83)', () => {
   const win = chromeCandidates('win32', {
@@ -25,6 +25,16 @@ test('browser: Chrome/Edge discovery per platform, CHROME_PATH first, explicit -
   assert.equal(findChrome(null, { platform: 'linux', env: { PATH: '/usr/bin' }, exists: (p) => p === '/usr/bin/chromium' }), '/usr/bin/chromium');
   assert.throws(() => findChrome(null, { platform: 'linux', env: { PATH: '' }, exists: () => false }), /No Chrome or Edge found/);
   assert.throws(() => findChrome('/nope/chrome', { exists: () => false }), /--chrome=\/nope\/chrome does not exist/);
+});
+
+test('browser: one that ends at once is reported with its last words (#210)', async () => {
+  // Node knows none of the options of a browser
+  await assert.rejects(launchChrome(process.execPath), /Browser exited early \(9\): .*bad option/);
+});
+
+test('browser: a function runs in the page with its arguments as data (#210)', () => {
+  const text = callText((a, b, c) => [a.name, b, c], { name: `it's "x"` }, undefined, 3);
+  assert.deepEqual((0, eval)(text), [`it's "x"`, undefined, 3]);
 });
 
 test('browser: a crash rejects open and later DevTools calls instead of hanging the run (#122)', async () => {
