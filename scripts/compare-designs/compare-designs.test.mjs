@@ -3,18 +3,14 @@
 // The tool behind `npm run compare:designs` without working out designs: which version it compares with, what counts as a
 // difference and which ones are wanted. The designs are tested in src/__tests__/design-record.test.ts.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { parseCompareArgs } from '../compare-designs.mjs';
+import { withThrowawayRepo } from '../shared/throwaway-repo.mjs';
 import { prepareBase } from './base.mjs';
 import { checkIntendedList, compareDesign, groupByResult, judge } from './compare.mjs';
-
-// Set in a Git hook, for example: with them, the repos of these tests would write into the index of the real one
-for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name];
 
 const entry = (result, designs, ticket = '#1') => ({ ticket, result, designs, reason: 'wanted' });
 /** Designs that differ in the given results: `{ 'results.sram': 2 }` are two of them. */
@@ -82,33 +78,17 @@ test('compare-designs: intended.json is complete, a ticket and a reason are a mu
 const githubEnv = { GITHUB_REPOSITORY: 'a/b' };
 const published = (sha) => async () => ({ ok: true, json: async () => ({ workflow_runs: [{ head_sha: sha }] }) });
 
-/** Runs `work` with a folder that has a repo in `origin`: a.txt is "old" in the first commit and "new" in the second. */
-async function withRepo(work) {
-  const dir = mkdtempSync(join(tmpdir(), 'kcomp-compare-'));
-  const git = (folder, ...args) => {
-    const { status, stdout, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: join(dir, folder), encoding: 'utf-8' });
-    assert.equal(status, 0, stderr);
-    return stdout.trim();
-  };
-  const commit = (text) => {
-    writeFileSync(join(dir, 'origin', 'a.txt'), text);
-    git('origin', 'add', '.');
-    git('origin', 'commit', '--quiet', '-m', text);
-    return git('origin', 'rev-parse', 'HEAD');
-  };
-  try {
-    git('.', 'init', '--quiet', 'origin');
-    const old = commit('old');
-    commit('new');
-    await work({ dir, git, commit, old });
-  } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  }
-}
+/** A repo where a.txt is "old" in the first commit and "new" in the second. `commit(text)` makes one more. */
+const withTwoCommits = (work) => withThrowawayRepo(async ({ dir, git, commit: commitFiles }) => {
+  const commit = (text) => commitFiles({ 'a.txt': text });
+  const old = commit('old');
+  commit('new');
+  await work({ dir, git, commit, old });
+});
 
 const textIn = (base) => readFileSync(join(base.dir, 'a.txt'), 'utf-8');
 
-test('compare-designs: the copy has the files of the commit, and nothing changes in the working folder', () => withRepo(async ({ dir, git }) => {
+test('compare-designs: the copy has the files of the commit, and nothing changes in the working folder', () => withTwoCommits(async ({ dir, git }) => {
   const root = join(dir, 'origin');
   writeFileSync(join(root, 'a.txt'), 'not committed');
   const before = git('origin', 'status', '--porcelain');
@@ -123,7 +103,7 @@ test('compare-designs: the copy has the files of the commit, and nothing changes
   await assert.rejects(prepareBase('nope', { root }), /--base=nope is no commit, no branch and no folder/);
 }));
 
-test('compare-designs: a published commit that is missing is fetched, and a complete history stays complete', () => withRepo(async ({ dir, git, commit, old }) => {
+test('compare-designs: a published commit that is missing is fetched, and a complete history stays complete', () => withTwoCommits(async ({ dir, git, commit, old }) => {
   const url = pathToFileURL(join(dir, 'origin')).href;
   git('.', 'clone', '--quiet', '--depth=1', url, 'ci');
   git('.', 'clone', '--quiet', url, 'local');

@@ -49,3 +49,21 @@ export async function resolveCommit(wanted, { root, ...github }) {
   const commit = wanted === 'published' ? await findPublishedCommit(github) : findCommit(root, wanted);
   return commit && (findCommit(root, commit) ?? fetchCommit(root, commit));
 }
+
+/** Where the work on the working files began: the newest commit of `origin/main` in them. Null without git or without that branch. */
+export function findStart(root) {
+  const { ok, out } = git(root, ['merge-base', 'HEAD', 'origin/main']);
+  return ok ? out : null;
+}
+
+/** What stands in a commit, and which files in `folder` are others now. */
+export function openCommit(root, commit, folder) {
+  return {
+    name: commit.slice(0, 7),
+    changed: new Set(mustGit(root, ['diff', '--name-only', commit, '--', folder]).split('\n')),
+    read: (file) => {
+      const { ok, out } = git(root, ['show', `${commit}:${file}`]);
+      return ok ? out : null;
+    }
+  };
+}

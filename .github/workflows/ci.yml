@@ -20,9 +20,15 @@ jobs:
     name: Arch, tests, build & sync/l10n gates
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
     steps:
+      # Of a pull request GitHub checks out the merge: its first parent is the branch it goes to.
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v7
@@ -41,6 +47,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # An exception with a reason has an entry in scripts/baseline-exceptions.json.
+      - name: Old debt that is changed gets smaller (#216)
+        run: npm run check:arch -- --base=${{ github.event_name == 'pull_request' && 'HEAD^1' || 'published' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Architecture, all test suites & production build (npm run check)
         run: npm run check

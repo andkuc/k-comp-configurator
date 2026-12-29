@@ -39,13 +39,14 @@ const DOCUMENT_METHODS = new Set(['write', 'writeln']);
 /** A closing tag, a tag with an attribute, or one that ends itself. Not `<name>` alone: that is a placeholder in a message. */
 const HAS_TAG = /<\/[a-z][\w:-]*\s*>|<[a-z][\w:-]*\s[^<>]*=|<[a-z][^<>]*\/>|<[bh]r>/i;
 
-const WHAT_TO_DO = {
-  writes: ['writes markup into the page directly', 'use setHtml() or appendHtml() of src/ui/markup.ts'],
-  values: ['puts values into markup in ordinary strings', 'use html`…` of src/core/html.ts, which escapes by itself'],
-  raw: ['declares strings to be finished markup', 'use html`…`; rawHtml() is only for markup that comes with the app'],
-  code: ['has a script in its markup, which the policy of the page does not run', 'use addEventListener()']
+/** What is counted, and what to do about it. */
+export const MARKUP_KINDS = {
+  writes: { counts: 'direct writes of markup into the page', todo: 'use setHtml() or appendHtml() of src/ui/markup.ts' },
+  values: { counts: 'values in markup of ordinary strings', todo: 'use html`…` of src/core/html.ts, which escapes by itself' },
+  raw: { counts: 'strings declared to be finished markup', todo: 'use html`…`; rawHtml() is only for markup that comes with the app' },
+  code: { counts: 'strings with a script in their markup, which the policy of the page does not run', todo: 'use addEventListener()' }
 };
-const KINDS = Object.keys(WHAT_TO_DO);
+const KINDS = Object.keys(MARKUP_KINDS);
 
 const K = ts.SyntaxKind;
 const nameOf = (node) => (ts.isPropertyAccessExpression(node) ? node.name.text
@@ -203,32 +204,20 @@ export function measureMarkup(files, compilerOptions) {
 }
 
 /**
- * Compares measured files with MARKUP_PLACES and the `markup` of baselines.json, file → `{ writes, values, raw, code }`. Returns
- * `{ errors, hints, total }`.
+ * What stands in measured files past the template without belonging there: `{ errors, numbers }`, with `markup.writes` → file →
+ * `{ value, at }` in `numbers`. MARKUP_PLACES has to be exact.
  */
-export function evaluateMarkup(records, baseline, places = MARKUP_PLACES) {
-  const errors = [];
-  const hints = [];
-  const total = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
-  for (const record of records) {
-    const { rel, misplaced } = record;
-    errors.push(...misplaced.map(({ line, message }) => `[MARKUP] ${rel}:${line} ${message}`));
+export function countMarkup(records, places = MARKUP_PLACES) {
+  const errors = records.flatMap(({ rel, misplaced }) => misplaced.map(({ line, message }) => `[MARKUP] ${rel}:${line} ${message}`));
+  const numbers = Object.fromEntries(KINDS.map((kind) => [`markup.${kind}`, {}]));
+  const measured = new Map(records.map((record) => [record.rel, record]));
+  for (const rel of new Set([...measured.keys(), ...Object.keys(places)])) {
     for (const kind of KINDS) {
-      const count = record[kind].length;
+      const lines = measured.get(rel)?.[kind] ?? [];
       const place = places[rel]?.[kind] ?? 0;
-      const ceiling = place + (baseline[rel]?.[kind] ?? 0);
-      const [what, instead] = WHAT_TO_DO[kind];
-      total[kind] += count;
-      if (count > ceiling) {
-        errors.push(`[MARKUP] ${rel} ${what}: ${count} (ratchet ceiling: ${ceiling}), lines ${[...new Set(record[kind])].join(', ')}; ${instead}`);
-      } else if (count < ceiling) {
-        hints.push(`[MARKUP] ${rel} ${what}: only ${count} now — lower \`${kind}\` in ${count < place ? 'MARKUP_PLACES' : 'baselines.json'} from ${ceiling}`);
-      }
+      if (lines.length < place) errors.push(`[MARKUP] ${rel} has ${lines.length} ${MARKUP_KINDS[kind].counts}, MARKUP_PLACES in scripts/markup-rules.mjs says ${place}; correct it there`);
+      if (lines.length > place) numbers[`markup.${kind}`][rel] = { value: lines.length - place, at: `lines ${[...new Set(lines)].join(', ')}` };
     }
   }
-  const measured = new Set(records.map(({ rel }) => rel));
-  for (const rel of [...Object.keys(places), ...Object.keys(baseline)]) {
-    if (!measured.has(rel)) hints.push(`[MARKUP] ${rel} no longer exists — remove it from ${rel in places ? 'MARKUP_PLACES' : 'baselines.json'}`);
-  }
-  return { errors, hints, total };
+  return { errors, numbers };
 }

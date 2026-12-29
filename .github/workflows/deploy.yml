@@ -22,7 +22,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
-      actions: read # Which commit is online? (job compare-designs)
+      actions: read # Which commit is online? (jobs check and compare-designs)
 
   build:
     runs-on: ubuntu-latest

@@ -40,7 +40,7 @@ import {
   loadModularCatalog
 } from './l10n-stale.mjs';
 import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets } from './boundary-rules.mjs';
-import { COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
+import { countBranches } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
 import { seedScript } from './mobile-audit/driver.mjs';
 import {
@@ -825,7 +825,7 @@ test('boundary-rules: [HEADLESS+] flags window./web storage/DOM element types/vi
 });
 
 test('complexity-rules: counts the branches of every function by itself, under a key that names its owners (#150)', () => {
-  const measured = (code) => Object.fromEntries(measureFunctions('src/a.ts', code).map((f) => [f.key.replace('src/a.ts#', ''), f.complexity]));
+  const measured = (code) => Object.fromEntries(Object.entries(countBranches('src/a.ts', code)).map(([key, { value }]) => [key.replace('src/a.ts#', ''), value]));
   assert.deepEqual(measured('function plain() { return 1; }'), { plain: 1 });
   assert.deepEqual(
     measured('function f(a, b) { if (a && b) return a ?? b; for (const x of a) while (x) a ||= b; try { b(); } catch { return a ? 1 : 2; } }'),
@@ -842,46 +842,14 @@ test('complexity-rules: counts the branches of every function by itself, under a
   assert.deepEqual(measured('class C { constructor(a) { this.a = a || 1; } get b() { return this.a ? 1 : 2; } }'), { 'C.constructor': 2, 'C.b': 2 });
   // Types and overload signatures have no body, text and comments do not count.
   assert.deepEqual(measured('type T = (a: string) => void; interface I { m(): void } function g(a: string): void; function g(a: any) { /* if (a) */ return "a ? b : c"; }'), { g: 1 });
-});
-
-test('complexity-rules: [COMPLEXITY] caps new functions, lets listed ones only shrink and hints at stale entries (#150)', () => {
-  const fn = (name, complexity) => ({ key: `src/a.ts#${name}`, line: 7, complexity });
-  const evaluate = (functions) => evaluateComplexity(functions, { 'src/a.ts#old': 20 }, 10);
-  const atLimit = evaluate([fn('fresh', 10), fn('old', 20)]);
-  assert.deepEqual(atLimit, { errors: [], hints: [], overLimit: 1 });
-
-  const fresh = evaluate([fn('fresh', 11), fn('old', 20)]);
-  assert.equal(fresh.errors.length, 1);
-  assert.match(fresh.errors[0], /^\[COMPLEXITY\] src\/a\.ts#fresh \(line 7\) has 11 branches \(limit: 10\)/);
-
-  const grown = evaluate([fn('old', 21)]);
-  assert.equal(grown.errors.length, 1);
-  assert.match(grown.errors[0], /#old \(line 7\) grew to 21 branches \(ratchet ceiling: 20\)/);
-
-  const shrunk = evaluate([fn('old', 15)]);
-  assert.deepEqual(shrunk.errors, []);
-  assert.match(shrunk.hints[0], /#old is down to 15 branches — lower its entry in baselines\.json from 20/);
-  for (const functions of [[fn('old', 10)], []]) {
-    const stale = evaluate(functions);
-    assert.deepEqual(stale.errors, []);
-    assert.match(stale.hints[0], /#old is within the limit of 10 or gone — remove it from baselines\.json/);
-  }
   // Two callbacks can share a key: the more complex one counts.
-  assert.match(evaluate([fn('old', 21), fn('old', 12)]).errors[0], /grew to 21/);
+  assert.deepEqual(countBranches('src/a.ts', '[].map((x) => x);\n[].map((x) => x || 1);\n[].map((x) => x);'), { 'src/a.ts#*': { value: 2, at: 'line 2' } });
 });
 
-test('baselines.json: every number is above the limit of its rule, or it has no effect (#216)', () => {
-  const { complexity, markup } = JSON.parse(readFileSync('scripts/baselines.json', 'utf-8'));
-  assert.ok(Object.values(complexity).every((branches) => branches > COMPLEXITY_LIMIT));
-  assert.ok(Object.values(markup).every((counts) => Object.values(counts).every((count) => count > 0)));
-});
-
-test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53, #150, #211)', () => {
+test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53, #150, #211, #216)', () => {
   const out = execFileSync(process.execPath, ['scripts/check-boundaries.mjs'], { encoding: 'utf-8' });
   assert.match(out, /Architecture check PASSED/);
   assert.doesNotMatch(out, /\[(?:STATE-RATCHET|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
-  assert.doesNotMatch(out, /\[COMPLEXITY\]/, 'a function got simpler — update scripts/baselines.json');
-  assert.doesNotMatch(out, /\[MARKUP\]/, 'less markup is written by hand — update scripts/baselines.json or MARKUP_PLACES');
 });
 
 // ---- mobile-audit (#83): pure scenario, argument, browser-discovery and evaluation logic (the browser run is its own CI job, #122)

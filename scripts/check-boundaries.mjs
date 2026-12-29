@@ -2,21 +2,36 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free, LOC, Complexity, Markup, Policy & Rule-Based Ratchet Verification Script
 // (no dependencies but `typescript`, which complexity-rules.mjs and markup-rules.mjs parse with)
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { BASELINES_FILE, RULES, formatList, judgeNumbers, lowered, parseList } from './baselines.mjs';
+import { checkBetter } from './better-rules.mjs';
 import { evaluateRatchets } from './boundary-rules.mjs';
-import { COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
-import { evaluateMarkup, measureMarkup } from './markup-rules.mjs';
+import { countBranches } from './complexity-rules.mjs';
+import { countMarkup, measureMarkup } from './markup-rules.mjs';
 import { PAGE, TEMPLATES, evaluatePolicy } from './policy-rules.mjs';
 
+const USAGE = `Usage: npm run check:arch -- [options]
+
+  --base=<version>  Commit or branch that [BETTER] compares with (default: where the work on origin/main began), or "published"
+                    for the commit that is online (asks GitHub)
+  --lower           Writes numbers that are lower by now into ${BASELINES_FILE}. Never adds or raises one`;
+
+const options = { base: null, lower: false };
+for (const arg of process.argv.slice(2)) {
+  if (arg === '--lower') options.lower = true;
+  else if (arg.startsWith('--base=') && arg.length > 7) options.base = arg.slice(7);
+  else {
+    console.error(`${arg === '--help' ? '' : `Unknown option "${arg}"\n`}${USAGE}`);
+    process.exit(2);
+  }
+}
+
 const ROOT = process.cwd();
+const readText = (file) => readFileSync(resolve(ROOT, file), 'utf-8');
 const SRC_DIR = resolve(ROOT, 'src');
 
 const SOFT_LOC_LIMIT = 450;
-const HARD_LOC_LIMIT = 550;
-
-// What was above a limit when its rule came: lines per file, branches per function, markup per file. May only shrink.
-const baselines = JSON.parse(readFileSync(resolve(ROOT, 'scripts/baselines.json'), 'utf-8'));
 
 // 100% Strict TypeScript across the entire codebase (0 legacy non-strict exceptions remaining).
 const LEGACY_NON_STRICT_FILES = new Set([]);
@@ -104,7 +119,8 @@ const softWarnings = [];
 const tightenHints = [];
 const graph = new Map();
 const ratchetRecords = [];
-const measuredFunctions = [];
+/** What baselines.mjs judges: rule → file or function → `{ value, at }`. */
+const measured = { lines: {}, complexity: {} };
 const runtimeFiles = [];
 const seenRuntimeFiles = new Set();
 
@@ -148,21 +164,11 @@ for (const file of files) {
     }
   }
 
-  // 5. LOC budget ratchet (450 soft warning, 550 hard limit; baseline ceilings for legacy monoliths)
+  // 5. Lines per file: [LOC] (hard limit in baselines.mjs)
   if (!isLocExempt(rel)) {
-    const baseline = baselines.lines[rel];
-    if (typeof baseline === 'number') {
-      if (lineCount > baseline) {
-        errors.push(`[LOC] ${rel} grew to ${lineCount} lines (ratchet ceiling: ${baseline})`);
-      } else if (lineCount <= HARD_LOC_LIMIT) {
-        tightenHints.push(`[LOC] ${rel} shrank to ${lineCount} lines (<= ${HARD_LOC_LIMIT}) — remove from baselines.json`);
-      } else if (baseline - lineCount >= 50) {
-        tightenHints.push(`[LOC] ${rel} shrank to ${lineCount} lines (baseline ${baseline}) — tighten baselines.json`);
-      }
-    } else if (lineCount > HARD_LOC_LIMIT) {
-      errors.push(`[LOC] ${rel} has ${lineCount} lines (hard limit: ${HARD_LOC_LIMIT} lines)`);
-    } else if (lineCount > SOFT_LOC_LIMIT) {
-      softWarnings.push(`[LOC-SOFT] ${rel}: ${lineCount} lines (target <= ${SOFT_LOC_LIMIT}, hard limit ${HARD_LOC_LIMIT})`);
+    measured.lines[rel] = { value: lineCount };
+    if (lineCount > SOFT_LOC_LIMIT && lineCount <= RULES.lines.limit) {
+      softWarnings.push(`[LOC-SOFT] ${rel}: ${lineCount} lines (target <= ${SOFT_LOC_LIMIT}, hard limit ${RULES.lines.limit})`);
     }
   }
 
@@ -221,7 +227,7 @@ for (const file of files) {
     graph.set(rel, targets);
     runtimeFiles.push({ rel, path: file });
     ratchetRecords.push({ rel, layer, code: stripComments(code), targets });
-    if (layer !== 'i18n') measuredFunctions.push(...measureFunctions(rel, code));
+    if (layer !== 'i18n') Object.assign(measured.complexity, countBranches(rel, code));
   }
 }
 
@@ -230,21 +236,27 @@ const ratchets = evaluateRatchets(ratchetRecords);
 errors.push(...ratchets.errors);
 tightenHints.push(...ratchets.hints);
 
-// 8. Branches per function: [COMPLEXITY] (limit in scripts/complexity-rules.mjs)
-const complexity = evaluateComplexity(measuredFunctions, baselines.complexity);
-errors.push(...complexity.errors);
-tightenHints.push(...complexity.hints);
-
-// 9. How markup is written and gets into the page: [MARKUP] (scripts/markup-rules.mjs)
-const markup = evaluateMarkup(measureMarkup(runtimeFiles, compilerOpts), baselines.markup);
+// 8. How markup is written and gets into the page: [MARKUP] (scripts/markup-rules.mjs)
+const markup = countMarkup(measureMarkup(runtimeFiles, compilerOpts));
 errors.push(...markup.errors);
-tightenHints.push(...markup.hints);
+Object.assign(measured, markup.numbers);
 
-// 10. What the page may run and load: [POLICY] (index.html and the templates in deploy/, scripts/policy-rules.mjs)
-const readText = (file) => readFileSync(resolve(ROOT, file), 'utf-8');
+// 9. Lines, branches and markup against their limits and the list of what is above them from earlier: [LOC], [COMPLEXITY], [MARKUP]
+const baselines = parseList(readText(BASELINES_FILE));
+if (!baselines) throw new Error(`${BASELINES_FILE} has to be { rule: { file or function: number } } with the rules ${Object.keys(RULES).join(', ')}`);
+const exactBaselines = lowered(measured, baselines);
+if (options.lower) writeFileSync(resolve(ROOT, BASELINES_FILE), formatList(exactBaselines));
+errors.push(...judgeNumbers(measured, options.lower ? exactBaselines : baselines));
+
+// 10. Whoever changes what stands in that list makes it better: [BETTER] (scripts/better-rules.mjs)
+const better = await checkBetter(exactBaselines, { root: ROOT, base: options.base });
+errors.push(...better.errors);
+tightenHints.push(...better.hints);
+
+// 11. What the page may run and load: [POLICY] (index.html and the templates in deploy/, scripts/policy-rules.mjs)
 errors.push(...evaluatePolicy({ page: readText(PAGE), templates: Object.fromEntries(TEMPLATES.map((file) => [file, readText(file)])) }));
 
-// 11. Acyclic Module Graph (DAG) check across non-test runtime modules
+// 12. Acyclic Module Graph (DAG) check across non-test runtime modules
 const stateMap = new Map(); // 0=unvisited, 1=visiting, 2=done
 const stack = [];
 function dfs(node) {
@@ -277,10 +289,10 @@ if (errors.length > 0) {
 
 const strictCount = seenRuntimeFiles.size - LEGACY_NON_STRICT_FILES.size;
 console.log(
-  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, LOC ratchet OK, store/state importers ${ratchets.stateImporterCount}, functions over ${COMPLEXITY_LIMIT} branches ${complexity.overLimit}, direct writes of markup ${markup.total.writes}).`
+  `Architecture check PASSED: ${files.length} TS files verified (0 boundary violations, 0 cycles, 100% SPDX, strict ${strictCount}/${seenRuntimeFiles.size}, store/state importers ${ratchets.stateImporterCount}, above a limit from earlier: ${Object.entries(exactBaselines).map(([rule, entries]) => `${rule} ${Object.keys(entries).length}`).join(', ')}; [BETTER] ${better.note}).`
 );
 if (softWarnings.length > 0) {
-  console.log(`Soft LOC advisories (${softWarnings.length} file(s) in ${SOFT_LOC_LIMIT + 1}-${HARD_LOC_LIMIT} lines):`);
+  console.log(`Soft LOC advisories (${softWarnings.length} file(s) in ${SOFT_LOC_LIMIT + 1}-${RULES.lines.limit} lines):`);
   for (const w of softWarnings) console.log('  -', w);
 }
 if (tightenHints.length > 0) {

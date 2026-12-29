@@ -1,8 +1,8 @@
 {
   "lines": {
-    "src/services/compiler-http.ts": 593,
+    "src/services/compiler-http.ts": 586,
     "src/services/device-session.ts": 644,
-    "src/ui/api-browser.ts": 725
+    "src/ui/api-browser.ts": 721
   },
   "complexity": {
     "src/boards/board-validator.ts#validateBoardJson": 87,
@@ -50,25 +50,41 @@
     "src/workspaces/views/shield/options-bar.ts#renderShieldOptionsBarHtml": 94,
     "src/workspaces/views/shield/viewer3d/component-meshes.ts#buildShieldPart3D": 54
   },
-  "markup": {
-    "src/catalog/module-markdown.ts": { "values": 12 },
-    "src/i18n/index.ts": { "writes": 3, "values": 4 },
-    "src/ui/api-browser.ts": { "writes": 2, "values": 88 },
-    "src/ui/api-compat-badge.ts": { "values": 5 },
-    "src/ui/inspector/catalog-panel.ts": { "writes": 2, "values": 49 },
-    "src/ui/modals/about.ts": { "writes": 1, "values": 15 },
-    "src/ui/modals/info-sections.ts": { "raw": 1 },
-    "src/ui/modals/svg-library.ts": { "writes": 1, "values": 6 },
-    "src/ui/patterns/diagram-primitives.ts": { "values": 32 },
-    "src/ui/patterns/diagrams-core.ts": { "values": 104 },
-    "src/ui/patterns/diagrams-signal-hw.ts": { "values": 48 },
-    "src/ui/patterns/guide-modal.ts": { "writes": 3, "values": 61 },
-    "src/ui/project-actions.ts": { "writes": 1, "values": 1 },
-    "src/ui/topbar-chrome.ts": { "writes": 2, "values": 6 },
-    "src/workspaces/mobile-nav.ts": { "writes": 2, "values": 8 },
-    "src/workspaces/shell.ts": { "writes": 3, "values": 12 },
-    "src/workspaces/views/device-view.ts": { "writes": 2, "values": 1 },
-    "src/workspaces/views/device/device-flash-info-modal.ts": { "writes": 1, "values": 30 },
-    "src/workspaces/views/device/device-shell-template.ts": { "values": 118 }
+  "markup.writes": {
+    "src/i18n/index.ts": 3,
+    "src/ui/api-browser.ts": 2,
+    "src/ui/inspector/catalog-panel.ts": 2,
+    "src/ui/modals/about.ts": 1,
+    "src/ui/modals/svg-library.ts": 1,
+    "src/ui/patterns/guide-modal.ts": 3,
+    "src/ui/project-actions.ts": 1,
+    "src/ui/topbar-chrome.ts": 2,
+    "src/workspaces/mobile-nav.ts": 2,
+    "src/workspaces/shell.ts": 3,
+    "src/workspaces/views/device-view.ts": 2,
+    "src/workspaces/views/device/device-flash-info-modal.ts": 1
+  },
+  "markup.values": {
+    "src/catalog/module-markdown.ts": 12,
+    "src/i18n/index.ts": 4,
+    "src/ui/api-browser.ts": 88,
+    "src/ui/api-compat-badge.ts": 5,
+    "src/ui/inspector/catalog-panel.ts": 49,
+    "src/ui/modals/about.ts": 15,
+    "src/ui/modals/svg-library.ts": 6,
+    "src/ui/patterns/diagram-primitives.ts": 32,
+    "src/ui/patterns/diagrams-core.ts": 104,
+    "src/ui/patterns/diagrams-signal-hw.ts": 48,
+    "src/ui/patterns/guide-modal.ts": 61,
+    "src/ui/project-actions.ts": 1,
+    "src/ui/topbar-chrome.ts": 6,
+    "src/workspaces/mobile-nav.ts": 8,
+    "src/workspaces/shell.ts": 12,
+    "src/workspaces/views/device-view.ts": 1,
+    "src/workspaces/views/device/device-flash-info-modal.ts": 30,
+    "src/workspaces/views/device/device-shell-template.ts": 118
+  },
+  "markup.raw": {
+    "src/ui/modals/info-sections.ts": 1
   }
 }
