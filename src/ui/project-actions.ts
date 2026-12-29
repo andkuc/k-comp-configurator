@@ -9,7 +9,8 @@ import { appBus, type ToastOptions } from '../store/bus';
 import { buildProjectExportDocument, getProjectExportFilename, resetToNewDesign } from '../store/project';
 import { $, showToast } from './dom-utils';
 import { hasFinePointer, onViewportChange } from './layout/viewport';
-import { buildShareLink, type ShareLinkOutcome } from './share-link';
+import { PROBLEM_TOAST_MS, type OpenOutcome } from './open-problem';
+import { buildShareLink } from './share-link';
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
 const toast = (msg: string, opts: ToastOptions | null = null): void => { appBus.emit('ui:toast', { msg, opts }); };
@@ -137,16 +138,13 @@ export function bindShareLabels(): void {
  * The one toast after start-up. There is a single toast element, so the reason why a share link failed and the note
  * about the auto-save that was restored instead share it (#93, MF-28).
  */
-export function announceStartupProject(shareLink: ShareLinkOutcome, restoredAutoSave: boolean): void {
-  const parts: string[] = [];
-  if (shareLink === 'damaged') parts.push(t('toast.shareLinkDamaged'));
-  if (shareLink === 'unsupported') parts.push(t('toast.shareLinkUnsupported'));
-  const failed = parts.length > 0;
-  if (restoredAutoSave) parts.push(t('toast.restoredAutoSave'));
+export function announceStartupProject(shareLink: OpenOutcome, draft: OpenOutcome): void {
+  const problems = [shareLink.problem, draft.problem].filter((text) => text !== undefined);
+  const parts = draft.loaded ? [...problems, t('toast.restoredAutoSave')] : problems;
   if (!parts.length) return;
   showToast(parts.join(' '), {
-    duration: failed ? 10000 : 5000,
-    ...(restoredAutoSave ? { actionLabel: t('toast.newDesignBtn'), onAction: () => resetToNewDesign() } : {})
+    duration: problems.length ? PROBLEM_TOAST_MS : 5000,
+    ...(draft.loaded ? { actionLabel: t('toast.newDesignBtn'), onAction: () => resetToNewDesign() } : {})
   });
 }
 

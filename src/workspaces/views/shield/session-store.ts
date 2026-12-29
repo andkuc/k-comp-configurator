@@ -49,7 +49,6 @@ import {
   type ShieldGroupSelection
 } from '../../../core/shield';
 import { CATALOG } from '../../../catalog';
-import { sanitizeShieldDocument } from '../../../core/shield-summary';
 import { state } from '../../../store/state';
 import { setShield } from '../../../store/project';
 import { createSectionState } from './section/state';
@@ -105,8 +104,7 @@ export class ShieldSessionStore extends ShieldSessionViewState {
     const existing = state.shield && state.shield.boardId === board.id ? state.shield : null;
     // Project undo or another project put a different document here: the steps belong to the one that is gone, and "redo"
     // would add its parts a second time (#130). The same content (undo of something else) keeps them.
-    const content = (doc: ShieldDocument): string => JSON.stringify(sanitizeShieldDocument(doc));
-    if (this.doc && existing && existing !== this.doc && content(existing) !== content(this.doc)) this.commands.clear();
+    if (this.doc && existing && existing !== this.doc && JSON.stringify(existing) !== JSON.stringify(this.doc)) this.commands.clear();
 
     const synced = syncHardwareAndCircuitToShield({
       board,

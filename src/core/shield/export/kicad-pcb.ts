@@ -190,19 +190,19 @@ export function generateShieldKicadPcb(
       if (g.mirror ?? (g.layer === 'B.SilkS' || g.layer === 'B.Cu')) justifyParts.push('mirror');
       const justSpec = justifyParts.length > 0 ? ` (justify ${justifyParts.join(' ')})` : '';
       lines.push(
-        `  (gr_text "${escSexp(g.text)}" (at ${mapX(g.xUm)} ${mapY(g.yUm)}${angleSuffix(kicadAngle(g.rotationDeg ?? 0))}) (layer "${g.layer}") (effects (font (size ${h} ${h}) (thickness ${sw}))${justSpec}))`
+        `  (gr_text "${escSexp(g.text)}" (at ${mapX(g.xUm)} ${mapY(g.yUm)}${angleSuffix(kicadAngle(g.rotationDeg ?? 0))}) (layer "${escSexp(g.layer)}") (effects (font (size ${h} ${h}) (thickness ${sw}))${justSpec}))`
       );
     } else if (g.kind === 'qr-project' && g.text) {
       const qr = buildQrSilkscreenRectsUm(g.text, g.xUm, g.yUm, g.sizeUm ?? 9000);
       for (const rc of qr.rects) {
         lines.push(
-          `  (gr_rect (start ${mapX(rc.xUm)} ${mapY(rc.yUm)}) (end ${mapX(rc.xUm + rc.widthUm)} ${mapY(rc.yUm + rc.heightUm)}) (stroke (width 0.05) (type solid)) (fill solid) (layer "${g.layer}"))`
+          `  (gr_rect (start ${mapX(rc.xUm)} ${mapY(rc.yUm)}) (end ${mapX(rc.xUm + rc.widthUm)} ${mapY(rc.yUm + rc.heightUm)}) (stroke (width 0.05) (type solid)) (fill solid) (layer "${escSexp(g.layer)}"))`
         );
       }
     } else if (g.kind === 'circle') {
       const r = Math.max(50, g.radiusUm ?? 1500);
       lines.push(
-        `  (gr_circle (center ${mapX(g.xUm)} ${mapY(g.yUm)}) (end ${mapX(g.xUm + r)} ${mapY(g.yUm)}) (stroke (width ${sw}) (type solid)) (fill ${g.filled ? 'solid' : 'none'}) (layer "${g.layer}"))`
+        `  (gr_circle (center ${mapX(g.xUm)} ${mapY(g.yUm)}) (end ${mapX(g.xUm + r)} ${mapY(g.yUm)}) (stroke (width ${sw}) (type solid)) (fill ${g.filled ? 'solid' : 'none'}) (layer "${escSexp(g.layer)}"))`
       );
     } else if (g.kind === 'arc') {
       const r = Math.max(50, g.radiusUm ?? 2000);
@@ -218,18 +218,18 @@ export function generateShieldKicadPcb(
       const ex = Math.round(g.xUm + Math.cos(a1) * r);
       const ey = Math.round(g.yUm + Math.sin(a1) * r);
       lines.push(
-        `  (gr_arc (start ${mapX(sx)} ${mapY(sy)}) (mid ${mapX(mx)} ${mapY(my)}) (end ${mapX(ex)} ${mapY(ey)}) (stroke (width ${sw}) (type solid)) (layer "${g.layer}"))`
+        `  (gr_arc (start ${mapX(sx)} ${mapY(sy)}) (mid ${mapX(mx)} ${mapY(my)}) (end ${mapX(ex)} ${mapY(ey)}) (stroke (width ${sw}) (type solid)) (layer "${escSexp(g.layer)}"))`
       );
     } else {
       const flat = flattenGraphicItem(g);
       for (const poly of flat.filledPolygons) {
         if (poly.length < 3) continue;
         const pStr = poly.map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
-        lines.push(`  (gr_poly (pts ${pStr}) (stroke (width 0.05) (type solid)) (fill solid) (layer "${g.layer}"))`);
+        lines.push(`  (gr_poly (pts ${pStr}) (stroke (width 0.05) (type solid)) (fill solid) (layer "${escSexp(g.layer)}"))`);
       }
       for (const seg of flat.segments) {
         lines.push(
-          `  (gr_line (start ${mapX(seg.x1Um)} ${mapY(seg.y1Um)}) (end ${mapX(seg.x2Um)} ${mapY(seg.y2Um)}) (stroke (width ${fmtMm(seg.widthUm)}) (type solid)) (layer "${g.layer}"))`
+          `  (gr_line (start ${mapX(seg.x1Um)} ${mapY(seg.y1Um)}) (end ${mapX(seg.x2Um)} ${mapY(seg.y2Um)}) (stroke (width ${fmtMm(seg.widthUm)}) (type solid)) (layer "${escSexp(g.layer)}"))`
         );
       }
     }
@@ -239,7 +239,7 @@ export function generateShieldKicadPcb(
   for (const tr of doc.traces) {
     const nNum = netIndex.get(tr.netId) ?? 0;
     lines.push(
-      `  (segment (start ${mapX(tr.x1Um)} ${mapY(tr.y1Um)}) (end ${mapX(tr.x2Um)} ${mapY(tr.y2Um)}) (width ${fmtMm(tr.widthUm)}) (layer "${tr.layer}") (net ${nNum}))`
+      `  (segment (start ${mapX(tr.x1Um)} ${mapY(tr.y1Um)}) (end ${mapX(tr.x2Um)} ${mapY(tr.y2Um)}) (width ${fmtMm(tr.widthUm)}) (layer "${escSexp(tr.layer)}") (net ${nNum}))`
     );
   }
 
@@ -264,7 +264,7 @@ export function generateShieldKicadPcb(
       `  (zone`,
       `    (net ${nNum})`,
       `    (net_name "${escSexp(z.netId)}")`,
-      `    (layer "${z.layer}")`,
+      `    (layer "${escSexp(z.layer)}")`,
       `    (priority ${zoneRanks.get(z.id)})`,
       `    (connect_pads ${z.thermalRelief ? '' : 'yes '}(clearance ${fmtMm(z.clearanceUm)}))`,
       `    (min_thickness ${fmtMm(doc.rules.minTraceWidthUm)})`,
@@ -274,7 +274,7 @@ export function generateShieldKicadPcb(
     );
     for (const isl of zoneIslands) {
       const fpts = fractureIslandUm(isl.outer, isl.holes).map((p) => `(xy ${mapX(p.xUm)} ${mapY(p.yUm)})`).join(' ');
-      lines.push(`    (filled_polygon (layer "${z.layer}") (pts ${fpts}))`);
+      lines.push(`    (filled_polygon (layer "${escSexp(z.layer)}") (pts ${fpts}))`);
     }
     lines.push(`  )`);
   }

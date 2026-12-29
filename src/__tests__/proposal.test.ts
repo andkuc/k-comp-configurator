@@ -11,9 +11,9 @@ import {
 } from '../core/proposal';
 import {
   decodeDocumentFromHashPayload,
-  encodeDocumentToHashPayload,
-  validateProjectDocument
+  encodeDocumentToHashPayload
 } from '../core/document';
+import { readProject } from '../core/format/project-format';
 import { addComponent, openProject, resetToNewDesign, serializeProjectDocument } from '../store/project';
 import { openProjectCharter } from '../ui/charter';
 import { state, useBoard } from './helpers/project-state';
@@ -44,7 +44,7 @@ describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= 
     const doc = serializeProjectDocument();
     expect(doc.schema).toBe('kcomp-project/1');
     expect(doc.proposal).toBeUndefined();
-    expect(() => validateProjectDocument({ v: 23, act: [] })).toThrow();
+    expect(() => readProject({ v: 23, act: [] })).toThrow();
   });
 
   it('round-trips full UTF-8 Project Charter + hardware cleanly via .kcomp.json and Base64URL #cfg=', async () => {
@@ -81,7 +81,7 @@ describe('Student Project Charter — Data Model, Persistence & Base64URL #cfg= 
     const doc = serializeProjectDocument();
     const encoded = await encodeDocumentToHashPayload(doc);
     expect(encoded).toMatch(/^[zj]\.[A-Za-z0-9_-]+$/);
-    const decodedDoc = await decodeDocumentFromHashPayload(encoded);
+    const decodedDoc = readProject(await decodeDocumentFromHashPayload(encoded));
     expect(decodedDoc.schema).toBe('kcomp-project/1');
     expect(decodedDoc.proposal).toBeDefined();
 

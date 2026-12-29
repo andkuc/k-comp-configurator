@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// A project of somebody else (#211): a script in every text of it never runs, whether it comes as a file or as a share link. A file
+// that is no project, or a wrong one, is refused with a reason, and so is a draft that got damaged.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openAppCode } from '../../app-code.mjs';
+import { expectSame } from '../expect.mjs';
+
+/** Leaves an attribute or an element and then fails to load a picture, which would run the script. */
+const scriptFrom = (field) => ` '"></textarea></title></script><img src="data:," onerror="(window.ranFrom ??= []).push('${field}')">`;
+
+/** A design that uses every field of the format; one copy has a script in every text, one a script where an angle should be. */
+async function makeProjects() {
+  const app = await openAppCode(process.cwd());
+  try {
+    const { fullProject } = await app.load('/src/__tests__/helpers/full-project.ts');
+    const { withTexts } = await app.load('/src/__tests__/helpers/evil-project.ts');
+    const { encodeDocumentToHashPayload } = await app.load('/src/core/document.ts');
+    const project = await fullProject();
+    const evil = withTexts(project, scriptFrom);
+    const wrong = structuredClone(project);
+    wrong.nodes[0].shield.parts[0].rotationDeg = scriptFrom('rotationDeg');
+    return { evil, wrong, link: await encodeDocumentToHashPayload(evil) };
+  } finally {
+    await app.close();
+  }
+}
+
+export default {
+  id: 'foreign-project',
+  async run({ open, step }) {
+    const folder = mkdtempSync(join(tmpdir(), 'kcomp-foreign-'));
+    try {
+      const { evil, wrong, link } = await makeProjects();
+      const fileWith = (name, text) => {
+        const file = join(folder, name);
+        writeFileSync(file, text);
+        return file;
+      };
+      const app = await open();
+      const { user } = app;
+      const expectNothingRan = async () => assert.deepEqual(await app.page.call(() => window.ranFrom ?? []), []);
+      const lookAround = async () => {
+        await app.selectModule('bmp280');
+        await user.click(await app.part());
+        for (const sheet of ['#btnProjectCharter', '#btnPrintStop']) {
+          await app.choose('#btnProjectMenu', sheet);
+          await user.click('#btnClosePrintModal');
+        }
+        for (const workspace of ['program', 'device', 'shield', 'hardware']) await app.openWorkspace(workspace);
+        await expectNothingRan();
+      };
+
+      await step('a file with a script in every text opens, and none of them runs', async () => {
+        await app.openFile(fileWith('station.kcomp.json', JSON.stringify(evil)));
+        assert.equal((await app.project()).name, evil.name.trim());
+        await lookAround();
+      });
+
+      await step('a file with a script where a number should be is refused, and the project stays', async () => {
+        const before = await app.project();
+        await app.openFile(fileWith('wrong.kcomp.json', JSON.stringify(wrong)));
+        assert.match(await app.message(), /wrong\.kcomp\.json was not opened.*nodes\[0\]\.shield\.parts\[0\]\.rotationDeg.*a number/);
+        app.expectReported(/FormatError/);
+        expectSame(await app.project(), before);
+      });
+
+      await step('so is a file that is no project at all', async () => {
+        for (const [text, reason] of [['hello', /no valid JSON/], ['{"a":1}', /no project of this configurator/]]) {
+          await app.openFile(fileWith('notes.json', text));
+          assert.match(await app.message(), reason);
+          app.expectReported(/SyntaxError|FormatError/);
+        }
+      });
+
+      await step('the same project as a share link', async () => {
+        const visitor = await open();
+        await visitor.visitShareLink(link);
+        assert.equal((await visitor.project()).name, evil.name.trim());
+        assert.deepEqual(await visitor.page.call(() => window.ranFrom ?? []), []);
+        visitor.close();
+      });
+
+      await step('a draft that got damaged: the app starts, says so and is empty', async () => {
+        await app.reload({ draft: JSON.stringify(wrong) });
+        assert.match(await app.message(), /last session was not restored.*rotationDeg/);
+        app.expectReported(/auto-save draft/);
+        await expectNothingRan();
+        assert.equal(await app.project(), null);
+        await app.addModule('bmp280');
+        assert.equal((await app.design()).modules.length, 1);
+      });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+};

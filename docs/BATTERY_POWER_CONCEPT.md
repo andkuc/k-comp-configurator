@@ -393,7 +393,7 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `R2` ✓ | `parts-registry.ts` asks for every part ID in three functions | One entry per part with its own `pins`, `package` and `normalize` in `part-traits.ts` |
 | `R3` ✓ | `getFootprintDef()` tries all patterns in a row | A list of footprint builders; the holder is one more entry |
 
-`R1` itself changes nothing. `NET_VIN` is the first visible change, and old projects with `NET_PWR_VIN` are translated when they are opened (`src/core/board-net-migration.ts`).
+`R1` itself changes nothing. `NET_VIN` is the first visible change. Projects with `NET_PWR_VIN` were translated when they were opened, until `#222` took the translation out.
 
 ### 7.3 Rejected
 

@@ -120,12 +120,12 @@ async function init(): Promise<void> {
     openDefaultPane();
     initAutoSave();
     const shareLink = await openShareLink();
-    const loadedFromAuto = shareLink !== 'loaded' && await openDraft();
-    if (shareLink !== 'loaded' && !loadedFromAuto) {
+    const draft = shareLink.loaded ? { loaded: false } : await openDraft();
+    if (!shareLink.loaded && !draft.loaded) {
       if (isMobileShell()) zoomToBoard();
       else applyViewBox();
     }
-    announceStartupProject(shareLink, loadedFromAuto);
+    announceStartupProject(shareLink, draft);
     followProject();
     updateHistoryButtons();
     syncWorkbenchToggles();

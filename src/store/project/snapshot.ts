@@ -4,7 +4,7 @@
 import { boardOf, carrierOf } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { APP_VERSION, CONFIGURATOR_REPO_URL, COPYRIGHT_AUTHOR } from '../../core/constants';
-import { PROJECT_SCHEMA_ID } from '../../core/document';
+import { PROJECT_SCHEMA_ID } from '../../core/format/project-format';
 import { project } from '../project-state';
 import { cloneProposal, hasProposalContent } from '../../core/proposal';
 import { hasShieldWork } from '../../core/shield-summary';

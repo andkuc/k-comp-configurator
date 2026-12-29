@@ -23,6 +23,7 @@ import { groupCatalogBy, searchCatalog } from './inspector';
 import { closeDialog } from './layout/dialog';
 import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { closeInfoDialog } from './modals';
+import { PROBLEM_TOAST_MS, describeOpenProblem } from './open-problem';
 import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
 import {
@@ -143,7 +144,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
       if (await openProject(JSON.parse(text))) showToast(t('toast.loadedFile', { file: file.name }));
     } catch (err) {
       console.error(err);
-      showToast(t('toast.loadError'));
+      showToast(describeOpenProblem(err, 'open.fileFailed', { file: file.name }), { duration: PROBLEM_TOAST_MS });
     }
   });
 

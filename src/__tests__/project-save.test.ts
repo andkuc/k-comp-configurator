@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // "Save Project Locally": browser save dialog where available, plain download fallback, silent cancel
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROJECT_SCHEMA_ID } from '../core/document';
+import { PROJECT_SCHEMA_ID } from '../core/format/project-format';
 import { appBus } from '../store';
 import en from '../i18n/en';
 import { saveProjectFile } from '../ui/project-actions';

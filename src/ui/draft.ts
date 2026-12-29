@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The draft of Auto-Save in the browser storage: written a moment after every change of the project, read at the start
-import { validateProjectDocument } from '../core/document';
+import { readProject } from '../core/format/project-format';
 import { appBus } from '../store/bus';
 import { isEmptyProject, openProject, serializeProjectDocument } from '../store/project';
 import { isAutoSaveEnabled } from './chrome-prefs';
+import { describeOpenProblem, type OpenOutcome } from './open-problem';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const WRITE_AFTER_MS = 380;
@@ -36,16 +37,21 @@ export function writeDraftSoon(): void {
   timer = setTimeout(writeDraft, WRITE_AFTER_MS);
 }
 
+/** Without access to the storage nothing was saved there either. */
+function readDraft(): string | null {
+  try { return localStorage.getItem(DRAFT_KEY); } catch (_) { return null; }
+}
+
 /** Opens the draft of the last visit, if there is one worth it. */
-export async function openDraft(): Promise<boolean> {
-  if (!isAutoSaveEnabled()) return false;
+export async function openDraft(): Promise<OpenOutcome> {
+  const raw = isAutoSaveEnabled() ? readDraft() : null;
+  if (!raw) return { loaded: false };
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return false;
-    const doc = validateProjectDocument(JSON.parse(raw));
-    return !isEmptyProject(doc) && await openProject(doc, { step: false });
-  } catch (_) {
-    return false;
+    const doc = readProject(JSON.parse(raw));
+    return { loaded: !isEmptyProject(doc) && await openProject(doc, { step: false }) };
+  } catch (err) {
+    console.warn('Invalid auto-save draft ignored:', err);
+    return { loaded: false, problem: describeOpenProblem(err, 'open.draftFailed') };
   }
 }
 

@@ -35,7 +35,7 @@ import {
 import { CPP_PATTERN_EMITTERS, emitCppPatterns } from '../core/codegen/patterns/cpp';
 import { PY_PATTERN_EMITTERS, emitPythonPatterns } from '../core/codegen/patterns/python';
 import { buildSketchModel } from '../core/codegen';
-import { validateProjectDocument } from '../core/document';
+import { complaintAboutProject, projectFile } from './helpers/project-file';
 import { projectStore } from '../store';
 import { buildPatternConfigEditorHtml } from '../ui/code-blocks-panel';
 import { PATTERN_DIAGRAMS, renderPatternDiagramSvg } from '../ui/patterns/diagrams';
@@ -233,40 +233,13 @@ describe('Stage 1 — Pattern Completeness, Board-Aware Defaults, Hygiene & Hard
     ).toBe(7 + 19 + 8);
   });
 
-  it('enforces hard cut: defensively drops obsolete pre-P1 block IDs in validateProjectDocument()', () => {
-    expect(isPatternId('debug_tick')).toBe(false);
-    expect(isPatternId('btn_callbacks')).toBe(false);
-    expect(isPatternId('oled_grid')).toBe(false);
-    expect(isPatternId('motor_seq')).toBe(false);
-    expect(isPatternId('hid_guard')).toBe(false);
-    expect(isPatternId('edge_debounce')).toBe(false);
-
-    const doc = validateProjectDocument({
-      schema: 'kcomp-project/1',
-      appVersion: '0.4.6',
-      name: 'LegacyTest',
-      nodes: [
-        {
-          id: 'node_0',
-          boardId: 'kcomp-v2',
-          codeProfile: 'kcomp-avr',
-          onboard: {},
-          oledPaged: false,
-          modules: [],
-          codeBlocks: [
-            { type: 'fsm', config: { states: 'IDLE, RUN' } },
-            { type: 'debug_tick', config: { intervalMs: 500 } },
-            { type: 'pin_interrupt', config: { name: 'enc', pin: 'D2', edge: 'RISING', mode: 'counter' } },
-            { type: 'edge_debounce', config: {} },
-            { type: 'telemetry', config: { intervalMs: 200, format: 'plotter' } }
-          ]
-        }
-      ],
-      links: [],
-      uiPrefs: { wireMode: 'smart', snapToGrid: true, codeHints: true }
-    });
-
-    expect(doc.nodes[0].codeBlocks.map((b) => b.type)).toEqual(['fsm', 'pin_interrupt', 'telemetry']);
+  it('a project with a block nobody knows is not opened, and the message names the block', () => {
+    const withBlock = (type: string): unknown => projectFile({ boardId: 'kcomp-v2', codeBlocks: [{ type: 'fsm', config: { states: 'IDLE, RUN' } }, { type, config: {} }] });
+    expect(complaintAboutProject(withBlock('telemetry'))).toBeNull();
+    for (const type of ['debug_tick', 'btn_callbacks', 'oled_grid', 'motor_seq', 'hid_guard', 'edge_debounce', 'constructor']) {
+      expect(isPatternId(type), type).toBe(false);
+      expect(complaintAboutProject(withBlock(type)), type).toBe('nodes[0].codeBlocks[1].type: choice');
+    }
   });
 
   it('strictly hides and never emits K-Comp AVR hw_context patterns on ESP32-S3 profiles', () => {

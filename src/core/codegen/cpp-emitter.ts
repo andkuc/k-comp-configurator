@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Flat-C / C++ CodeEmitter for K-Comp V2 (AVR) and Generic/Portable ESP32-S3 profiles
 import { APP_VERSION } from '../constants';
+import { commentText } from './comment-text';
 import { emitHardwareInit } from './hardware-emitter';
 import { emitCppShieldSignals } from './shield-emitter';
 import { emitCppPatterns } from './patterns/cpp';
@@ -51,7 +52,7 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
   const dipSummary = dipStates.map((d) => `S1-${d.id}:${d.on ? 'ON' : 'OFF'}`).join(' ');
 
   out.push(makeLine('/*'));
-  if (projTitle) out.push(makeLine(` * Project: ${projTitle}`));
+  if (projTitle) out.push(makeLine(` * Project: ${commentText(projTitle)}`));
   out.push(
     makeLine(
       hasBlocks

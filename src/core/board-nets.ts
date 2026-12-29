@@ -35,7 +35,7 @@ function findSharedNet(board: BoardProfile, pinId: string): BoardNet | undefined
   return SHARED_NETS.find((s) => caps.includes(s.cap))?.net;
 }
 
-/** Net of a pin that shares its net with no other pin; also the name older projects used for `VIN` pins. */
+/** Net of a pin that shares its net with no other pin. */
 function ownNetId(pinId: string): string {
   return `NET_${pinId}`;
 }
@@ -60,16 +60,6 @@ export function listWirableSharedNets(board: BoardProfile): Array<{ readonly pin
   for (const pinId of Object.keys(board.pins)) {
     const net = findSharedNet(board, pinId);
     if (net && net.kind !== 'reset' && !out.some((x) => x.net.id === net.id)) out.push({ pinId, net });
-  }
-  return out;
-}
-
-/** Old name → net of today, for pins that had a net of their own before they shared one. */
-export function boardNetAliases(board: BoardProfile): ReadonlyMap<string, BoardNet> {
-  const out = new Map<string, BoardNet>();
-  for (const pinId of Object.keys(board.pins)) {
-    const net = findSharedNet(board, pinId);
-    if (net && net.id !== ownNetId(pinId)) out.set(ownNetId(pinId), net);
   }
   return out;
 }

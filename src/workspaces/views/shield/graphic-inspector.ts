@@ -71,7 +71,7 @@ export function renderSelectedGraphicCardHtml(
       <div class="shield-prop-coords">
         <span>X: ${formatShieldCoordValue(g.xUm, unit)} ${unit}</span>
         <span>Y: ${formatShieldCoordValue(g.yUm, unit)} ${unit}</span>
-        <span>${g.rotationDeg ?? 0}°</span>
+        <span>${escapeHtml(g.rotationDeg ?? 0)}°</span>
       </div>
       <div class="shield-prop-actions">
         <button type="button" class="btn btn-xs" data-gfx-act="rotate">↻ 90° (R)</button>

@@ -296,11 +296,10 @@ describe('Extensible CodeProfile Engine & Canonical ProjectDocument v1', () => {
       nodes: [{
         id: 'node_0',
         boardId: 'kcomp-v2',
-        codeProfile: 'kcomp-avr' as const,
+        codeProfile: 'board-driver-cpp' as const,
         carrierId: null,
         powerDistribution: 'smart' as const,
         onboard: { onboard_oled: true },
-        oledPaged: false,
         modules: [{
           compId: 'bmi160',
           i2cHeader: 'H2',

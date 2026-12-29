@@ -15,11 +15,11 @@ import {
   runShieldErc,
   computeShieldConnectivity
 } from '../core/shield';
-import { sanitizeShieldDocument } from '../core/shield-summary';
 import type { IntUm, PointUm, ShieldDocument, ShieldGraphicItem } from '../types';
 import { renderPourControlsHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { stationDoc } from './helpers/section-scenes';
+import { reloadShield } from './helpers/project-file';
 import { state } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -94,8 +94,7 @@ describe('#180 the GND pour of the button', () => {
 
   it('still follows after saving and loading', () => {
     press();
-    const loaded = sanitizeShieldDocument(JSON.parse(JSON.stringify(store.doc)))!;
-    fillsBoard(widened(loaded));
+    fillsBoard(widened(reloadShield(store.doc!)));
   });
 
   it('a click on the new edge takes the copper out, and KiCad gets the new edge', () => {

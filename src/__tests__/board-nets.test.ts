@@ -1,17 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// External supply of a board: VIN as one net, the DC jack as a connection, and projects saved before that
+// External supply of a board: VIN as one net and the DC jack as a connection
 import { afterEach, describe, expect, it } from 'vitest';
 import { BOARDS, listBoards, validateBoardJson } from '../boards';
 import { CATALOG } from '../catalog';
 import { findPowerInput, listWirableSharedNets, minInputVoltage, pickWireBoardPin, resolveBoardNet } from '../core/board-nets';
-import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
-import { sanitizeCircuitDocument } from '../core/circuit-summary';
 import { getSharedPinCandidates, getSuitableBoardPins } from '../core/hardware';
 import { getNetMeta } from '../core/net-meta';
-import { createShieldFromBoard, getDefaultTraceWidthForNet, instantiateCircuitPattern } from '../core/shield';
-import { sanitizeShieldDocument } from '../core/shield-summary';
-import type { CircuitDocument, ShieldDocument } from '../types';
+import { createShieldFromBoard, instantiateCircuitPattern } from '../core/shield';
 import { state, useBoard } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -127,57 +123,5 @@ describe('where the wire of a circuit part ends', () => {
     expect(resolveBoardNet(KCOMP, pick('NET_5V', [], [])!).id).toBe('NET_5V');
     expect(pick('NET_K1', [], [])).toBeNull();
     expect(pick('NET_D8', ['GONE'], [])).toBe('D8');
-  });
-});
-
-describe('projects saved when each VIN pin had its own net', () => {
-  function oldCircuit(): CircuitDocument {
-    let doc = createEmptyCircuit(KCOMP.id);
-    for (const pin of ['EXT_VIN', 'PWR_VIN', 'D8']) {
-      const added = addDiscretePart(doc, 'resistor');
-      doc = assignPartPinNet(added.doc, KCOMP, added.part.id, '1', { kind: 'board-pin', boardPinId: pin });
-    }
-    const signal = (id: string, pin: string) => ({ id, label: pin, kind: 'signal' as const, scope: 'board' as const, boardPinIds: [pin], nominalVoltageV: 5 });
-    return {
-      ...doc,
-      parts: doc.parts.map((p, i) => ({ ...p, pinNets: { '1': ['NET_EXT_VIN', 'NET_PWR_VIN', 'NET_D8'][i], '2': 'NET_GND' } })),
-      nets: [signal('NET_EXT_VIN', 'EXT_VIN'), signal('NET_PWR_VIN', 'PWR_VIN'), signal('NET_D8', 'D8')]
-    };
-  }
-
-  it('a circuit opens with one VIN net that knows both pins', () => {
-    const doc = sanitizeCircuitDocument(JSON.parse(JSON.stringify(oldCircuit())))!;
-    expect(doc.parts.map((p) => p.pinNets['1'])).toEqual(['NET_VIN', 'NET_VIN', 'NET_D8']);
-    expect(doc.nets).toEqual([
-      { id: 'NET_VIN', label: 'VIN', kind: 'power', scope: 'board', boardPinIds: ['EXT_VIN', 'PWR_VIN'] },
-      expect.objectContaining({ id: 'NET_D8', nominalVoltageV: 5 })
-    ]);
-  });
-
-  it('a Shield keeps its copper on VIN: pads, traces, vias, zones and graphics', () => {
-    const now = createShieldFromBoard(KCOMP);
-    const copper = {
-      ...now,
-      nets: now.nets.map((n) => (n.id === 'NET_VIN' ? { ...n, maxCurrentMa: 700 } : n)),
-      traces: [{ id: 't1', netId: 'NET_VIN', layer: 'F.Cu', x1Um: 0, y1Um: 0, x2Um: 1000, y2Um: 0, widthUm: 400 }],
-      vias: [{ id: 'v1', netId: 'NET_VIN', xUm: 0, yUm: 0, drillUm: 400, diameterUm: 800 }],
-      zones: [{ id: 'z1', netId: 'NET_VIN', layer: 'F.Cu', polygon: [] }],
-      graphics: [{ id: 'g1', netId: 'NET_VIN', layer: 'F.Cu', kind: 'circle', xUm: 0, yUm: 0 }, { id: 'g2', layer: 'F.SilkS', kind: 'circle', xUm: 0, yUm: 0 }]
-    } as unknown as ShieldDocument;
-    const old = JSON.parse(JSON.stringify(copper).replaceAll('NET_VIN', 'NET_PWR_VIN')) as { nets: Array<Record<string, unknown>> };
-    old.nets = old.nets.map((n) => (n.id === 'NET_PWR_VIN' ? { ...n, label: 'POWER VIN', kind: 'signal', nominalVoltageV: 5 } : n));
-
-    const opened = sanitizeShieldDocument(old)!;
-    expect(opened).toEqual(sanitizeShieldDocument(copper));
-    expect(JSON.stringify(opened)).not.toContain('NET_PWR_VIN');
-    expect(getDefaultTraceWidthForNet(opened, 'NET_VIN')).toBeGreaterThanOrEqual(opened.rules.powerTraceWidthUm);
-  });
-
-  it('leaves documents of today, of unknown boards and broken entries as they are', () => {
-    const shield = createShieldFromBoard(KCOMP);
-    expect(sanitizeShieldDocument(shield)!.parts).toBe(shield.parts);
-    const foreign = { ...oldCircuit(), boardId: 'some-other-board' };
-    expect(sanitizeCircuitDocument(foreign)!.parts[0].pinNets['1']).toBe('NET_EXT_VIN');
-    expect(() => sanitizeShieldDocument({ ...shield, parts: [null], traces: [null], nets: [null] })).not.toThrow();
   });
 });

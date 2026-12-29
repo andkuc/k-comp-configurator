@@ -113,7 +113,7 @@ function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, 
         return `
           <label class="circuit-field">
             <span>${escapeHtml(fieldLabel(spec))}${spec.unit ? ` (${escapeHtml(spec.unit)})` : ''}</span>
-            <input type="number" class="circuit-input" min="${spec.min ?? 0}" max="${spec.max ?? 1000000}" step="${spec.step ?? 1}" ${value} data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" data-param-type="number"/>
+            <input type="number" class="circuit-input" min="${escapeHtml(spec.min ?? 0)}" max="${escapeHtml(spec.max ?? 1000000)}" step="${escapeHtml(spec.step ?? 1)}" ${value} data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" data-param-type="number"/>
           </label>`;
       }
       return '';

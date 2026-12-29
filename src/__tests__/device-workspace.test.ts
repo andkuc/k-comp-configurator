@@ -25,7 +25,7 @@ import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { computeCursorMeasurement, computePlotYBounds, getPlotChannelColor, resolveHoverSampleIndex } from '../workspaces/views/device-plotter';
 import { evaluateAutoResetSupport, formatExternalProgrammerCli } from '../workspaces/views/device/shared';
-import { PROJECT_SCHEMA_ID } from '../core/document';
+import { PROJECT_SCHEMA_ID } from '../core/format/project-format';
 import { addCodeBlock, addComponent, openProject } from '../store/project';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';

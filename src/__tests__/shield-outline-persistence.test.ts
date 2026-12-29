@@ -3,7 +3,7 @@
 // Deterministic Tests for #113: Loading a Project Keeps the Shield Outline Mode & Rectangle-Outline Settings
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { PROJECT_SCHEMA_ID, validateProjectDocument } from '../core/document';
+import { readProject } from '../core/format/project-format';
 import {
   computeFullBoardOutlineRectUm,
   convertOutlineToCustomEdgeCuts,
@@ -11,14 +11,13 @@ import {
   getEditableBaseRectUm,
   rebuildShieldOutlineFromRect,
   resolveEffectiveOutline,
-  restoreParametricOutline,
-  withoutCustomOutlineGraphics
+  restoreParametricOutline
 } from '../core/shield';
-import { sanitizeShieldDocument } from '../core/shield-summary';
 import { initI18n } from '../i18n';
 import { projectStore } from '../store';
 import { changeProject, performRedo, performUndo } from '../store/project';
 import type { PointUm, ShieldBoardOutline, ShieldDocument, ShieldGraphicItem } from '../types';
+import { complaintAbout, projectFile, viaJson } from './helpers/project-file';
 import { state, useBoard } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -37,11 +36,10 @@ function edgeLoop(id: string, poly: PointUm[]): ShieldGraphicItem {
 /** Synthetic Edge.Cuts loops written by `convertOutlineToCustomEdgeCuts`. */
 const frozenGraphics = (doc: ShieldDocument) => doc.graphics.filter((g) => g.id === 'edge_outer_outline' || g.id.startsWith('edge_auto_cutout_'));
 
-/** Loads a shield the way autosave restore, file import and `#cfg=` links do: JSON round trip through `validateProjectDocument`. */
+/** Loads a shield the way autosave restore, file import and `#cfg=` links do: JSON round trip through `readProject`. */
 function loadShield(shield: ShieldDocument): ShieldDocument {
-  const raw: unknown = JSON.parse(JSON.stringify({ schema: PROJECT_SCHEMA_ID, nodes: [{ id: 'node_main', boardId: shield.boardId, shield }] }));
-  const loaded = validateProjectDocument(raw).nodes[0].shield;
-  if (!loaded) throw new Error('shield dropped by validateProjectDocument');
+  const loaded = readProject(viaJson(projectFile({ boardId: shield.boardId, shield }))).nodes[0].shield;
+  if (!loaded) throw new Error('the file lost its Shield');
   return loaded;
 }
 
@@ -62,7 +60,7 @@ const nextOutlineAction = (doc: ShieldDocument): ShieldBoardOutline =>
   rebuildShieldOutlineFromRect(doc, KCOMP, getEditableBaseRectUm(doc.outline)).outline;
 
 describe('#113 Loading a project keeps the Shield outline settings', () => {
-  it('keeps the custom Edge.Cuts mode, its frozen loops and the effective outline through validateProjectDocument', () => {
+  it('keeps the custom Edge.Cuts mode, its frozen loops and the effective outline after saving and loading', () => {
     const cases: Array<[string, ShieldDocument]> = [
       ['full-cutout', convertOutlineToCustomEdgeCuts(presetWithUserCut())],
       ['fit without OLED_DISPLAY', convertOutlineToCustomEdgeCuts(fitDoc({ ignoredCutoutZoneIds: ['OLED_DISPLAY'] }))],
@@ -102,77 +100,38 @@ describe('#113 Loading a project keeps the Shield outline settings', () => {
     expect(loadShield(autoOff).outline.autoCutoutKeepOuts).toBe(false);
   });
 
-  it('drops invalid outline values and keeps only the valid ones', () => {
+  it('keeps valid outline values as they are and refuses the others, with their place', () => {
     const doc = fitDoc({ ignoredCutoutZoneIds: ['OLED_DISPLAY'] });
     const rect = doc.outline.baseRectUm!;
-    const load = (outline: Record<string, unknown>) => {
-      const loaded = sanitizeShieldDocument({ ...doc, outline: { ...doc.outline, ...outline } });
-      if (!loaded) throw new Error('shield rejected');
-      return loaded.outline;
-    };
+    const withOutline = (outline: Record<string, unknown>) => ({ ...doc, outline: { ...doc.outline, ...outline } }) as ShieldDocument;
+    const load = (outline: Record<string, unknown>) => loadShield(withOutline(outline)).outline;
+    const complaint = (outline: Record<string, unknown>) => complaintAbout(() => loadShield(withOutline(outline)))?.replace('nodes[0].shield.outline.', '');
 
-    expect(load({ mode: 'custom-edge-cuts' }).mode).toBe('custom-edge-cuts');
-    expect(load({ mode: 'parametric' }).mode).toBe('parametric');
-    for (const mode of ['freeform', 'CUSTOM-EDGE-CUTS', 42, true, null, {}]) {
-      expect(load({ mode }), String(mode)).not.toHaveProperty('mode');
-    }
+    for (const mode of ['custom-edge-cuts', 'parametric']) expect(load({ mode }).mode).toBe(mode);
+    for (const mode of ['freeform', 'CUSTOM-EDGE-CUTS', 42, true, null, {}]) expect(complaint({ mode }), String(mode)).toBe('mode: choice');
 
-    expect(load({ baseRectUm: { ...rect, maxX: rect.maxX + 0.4 } }).baseRectUm).toEqual(rect);
     expect(load({ baseRectUm: { ...rect, extra: 1 } }).baseRectUm).toEqual(rect);
-    const badRects: unknown[] = [
-      { ...rect, maxY: undefined },
-      { minX: rect.minX, minY: rect.minY, maxX: rect.maxX },
-      { ...rect, minX: '0' },
-      { ...rect, maxX: Number.NaN },
-      { ...rect, maxY: Number.POSITIVE_INFINITY },
-      { ...rect, minY: null },
-      [rect.minX, rect.minY, rect.maxX, rect.maxY],
-      null,
-      'rect'
-    ];
-    for (const baseRectUm of badRects) {
-      expect(load({ baseRectUm }), JSON.stringify(baseRectUm)).not.toHaveProperty('baseRectUm');
-    }
+    for (const [baseRectUm, wrong] of [
+      [{ ...rect, maxY: undefined }, 'baseRectUm.maxY: number'],
+      [{ ...rect, minX: '0' }, 'baseRectUm.minX: number'],
+      [{ ...rect, maxX: Number.NaN }, 'baseRectUm.maxX: number'],
+      [{ ...rect, maxY: Number.POSITIVE_INFINITY }, 'baseRectUm.maxY: number'],
+      [{ ...rect, minY: null }, 'baseRectUm.minY: number'],
+      [[rect.minX, rect.minY, rect.maxX, rect.maxY], 'baseRectUm: object'],
+      [null, 'baseRectUm: object'],
+      ['rect', 'baseRectUm: object']
+    ] as const) expect(complaint({ baseRectUm }), JSON.stringify(baseRectUm)).toBe(wrong);
 
     expect(load({ ignoredCutoutZoneIds: [] }).ignoredCutoutZoneIds).toEqual([]);
-    expect(load({ ignoredCutoutZoneIds: ['OLED_DISPLAY', 7, null, { id: 'X' }, 'WIRELESS_SLOT'] }).ignoredCutoutZoneIds).toEqual([
-      'OLED_DISPLAY',
-      'WIRELESS_SLOT'
-    ]);
+    expect(complaint({ ignoredCutoutZoneIds: ['OLED_DISPLAY', 7] })).toBe('ignoredCutoutZoneIds[1]: id');
     for (const ignoredCutoutZoneIds of ['OLED_DISPLAY', { 0: 'OLED_DISPLAY' }, 3, null]) {
-      expect(load({ ignoredCutoutZoneIds }), JSON.stringify(ignoredCutoutZoneIds)).not.toHaveProperty('ignoredCutoutZoneIds');
+      expect(complaint({ ignoredCutoutZoneIds }), JSON.stringify(ignoredCutoutZoneIds)).toBe('ignoredCutoutZoneIds: list');
     }
 
-    expect(load({ autoCutoutKeepOuts: false }).autoCutoutKeepOuts).toBe(false);
-    expect(load({ autoCutoutKeepOuts: true }).autoCutoutKeepOuts).toBe(true);
+    for (const autoCutoutKeepOuts of [false, true]) expect(load({ autoCutoutKeepOuts }).autoCutoutKeepOuts).toBe(autoCutoutKeepOuts);
     for (const autoCutoutKeepOuts of ['false', 0, 1, null, []]) {
-      expect(load({ autoCutoutKeepOuts }), JSON.stringify(autoCutoutKeepOuts)).not.toHaveProperty('autoCutoutKeepOuts');
+      expect(complaint({ autoCutoutKeepOuts }), JSON.stringify(autoCutoutKeepOuts)).toBe('autoCutoutKeepOuts: flag');
     }
-  });
-
-  it('cleans stale frozen loops from a parametric document on load and gives the board back', () => {
-    const custom = convertOutlineToCustomEdgeCuts(presetWithUserCut());
-    // A project re-saved before #113 (mode lost, frozen loops kept) and one with an explicit parametric mode
-    const stale: ShieldDocument[] = [
-      { ...custom, outline: { ...custom.outline, mode: undefined } },
-      { ...custom, outline: { ...custom.outline, mode: 'parametric' } }
-    ];
-    const preset = presetWithUserCut();
-    for (const doc of stale) {
-      const label = String(doc.outline.mode);
-      expect(frozenGraphics(doc).length, label).toBeGreaterThan(0);
-      const loaded = loadShield(doc);
-      expect(frozenGraphics(loaded), label).toEqual([]);
-      expect(loaded.graphics, label).toEqual(withoutCustomOutlineGraphics(doc).graphics);
-      expect(loaded.graphics.map((g) => g.id), label).toEqual(['user_cut']);
-      const eff = resolveEffectiveOutline(loaded);
-      expect(eff.mode, label).toBe('parametric');
-      expect(eff.userCutoutPolygons, label).toHaveLength(1);
-      // Same board as the preset with the user cutout (an explicit `mode: 'parametric'` is kept)
-      expect({ ...eff.outline, mode: 'parametric' }, label).toEqual({ ...resolveEffectiveOutline(preset).outline, mode: 'parametric' });
-    }
-    // Parametric documents without frozen loops keep their graphics as they are
-    expect(loadShield(preset).graphics).toEqual(preset.graphics);
   });
 });
 

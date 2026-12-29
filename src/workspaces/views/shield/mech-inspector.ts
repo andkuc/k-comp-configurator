@@ -156,7 +156,7 @@ export function renderMechPartControlsHtml(
       <div class="shield-field">
         <span>${escapeHtml(t('shield.standoffLength'))}</span>
         <div class="shield-prop-actions">
-          <input type="number" class="shield-silk-input" style="max-width:74px" min="3" max="40" step="0.5" value="${sp.lengthMm}" data-st-len-input/>
+          <input type="number" class="shield-silk-input" style="max-width:74px" min="3" max="40" step="0.5" value="${escapeHtml(sp.lengthMm)}" data-st-len-input/>
           <button type="button" class="btn btn-xs" data-st-len-preset="${stackMm}">${escapeHtml(t('shield.standoffMatchStack'))} (${stackMm} mm)</button>
         </div>
         <div class="shield-prop-actions" style="flex-wrap:wrap;margin-top:4px">${presetChips}</div>

@@ -25,6 +25,11 @@ export function readBoardPage() {
   };
 }
 
+export function readMessage() {
+  const message = document.getElementById('statusToast');
+  return message.classList.contains('hidden') ? null : message.textContent;
+}
+
 export function readTooltip() {
   const tooltip = document.getElementById('boardTooltip');
   return tooltip.classList.contains('hidden') ? null : tooltip.querySelector('strong')?.textContent ?? null;

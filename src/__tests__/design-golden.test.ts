@@ -11,6 +11,7 @@ import { listAllPresets, listBoards } from '../boards';
 import { loadPreset, openProject } from '../store/project';
 import { recordDesign, startFresh, type DesignRecord } from './design-record/record';
 import { jsonText } from './helpers/json-text';
+import { viaJson } from './helpers/project-file';
 
 const GOLDEN_DIR = resolve(__dirname, 'design-golden');
 
@@ -50,7 +51,7 @@ describe('design golden files', () => {
 describe('design record', () => {
   it.each(DESIGNS)('$boardId/$id: saved and opened again it is the same design', async (design) => {
     const before = await record(design);
-    const file: unknown = JSON.parse(JSON.stringify(before.project));
+    const file = viaJson({ ...before.project, appVersion: '0.5.0' });
     expect(await record({ boardId: design.boardId, open: async () => { await openProject(file); } })).toEqual(before);
   });
 

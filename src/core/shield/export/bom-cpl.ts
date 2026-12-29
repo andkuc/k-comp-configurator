@@ -33,6 +33,14 @@ function csvCell(raw: string | number): string {
   return s;
 }
 
+/**
+ * Text a person wrote. A spreadsheet takes a cell that begins with `=`, `+`, `-` or `@` for a formula and works it out (#211), with an
+ * apostrophe in front it stays text. The same after a semicolon: there a German spreadsheet starts a new cell.
+ */
+function csvText(raw: string): string {
+  return csvCell(raw.replace(/(^|[;\t\r\n])(?= *[=+\-@])/g, "$1'"));
+}
+
 export function buildShieldBomRows(doc: ShieldDocument): ShieldBomRow[] {
   const groups = new Map<
     string,
@@ -130,8 +138,8 @@ export function generateShieldBomCsv(doc: ShieldDocument): string {
   for (const r of rows) {
     lines.push(
       [
-        csvCell(r.comment),
-        csvCell(r.designators.join(' ')),
+        csvText(r.comment),
+        csvText(r.designators.join(' ')),
         csvCell(r.footprintId),
         csvCell(r.quantity),
         csvCell(r.mountType.toUpperCase()),
@@ -169,8 +177,8 @@ export function generateShieldCplCsv(doc: ShieldDocument): string {
   for (const r of rows) {
     lines.push(
       [
-        csvCell(r.designator),
-        csvCell(r.value),
+        csvText(r.designator),
+        csvText(r.value),
         csvCell(r.packageName),
         csvCell(r.midXMm),
         csvCell(r.midYMm),

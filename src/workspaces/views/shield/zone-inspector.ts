@@ -35,7 +35,7 @@ export function renderSelectedZoneCardHtml(store: ShieldSessionStore, caps: Shie
     ? ''
     : `<label class="shield-field" title="${escapeHtml(t('shield.zoneRankTip'))}">
         <span>${escapeHtml(t('shield.drawRankShort'))}</span>
-        <input type="number" class="shield-silk-input" min="0" max="9" step="1" value="${zone.priority}" data-zone-rank/>
+        <input type="number" class="shield-silk-input" min="0" max="9" step="1" value="${escapeHtml(zone.priority)}" data-zone-rank/>
       </label>
       <label class="shield-chk"><input type="checkbox" data-zone-thermal ${zone.thermalRelief ? 'checked' : ''}/> ${escapeHtml(t('shield.drawThermalShort'))}</label>
       <label class="shield-chk"><input type="checkbox" data-zone-dead ${zone.removeDeadCopper ? 'checked' : ''}/> ${escapeHtml(t('shield.drawDeadShort'))}</label>`;

@@ -3,7 +3,7 @@
 // Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. The pictures come first,
 // the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
 import { boardOf, getBoardById, listAllPresets } from '../../boards';
-import { validateProjectDocument } from '../../core/document';
+import { readProject } from '../../core/format/project-format';
 import { applyPlannedInstance, getCompDef, planComponentInstance } from '../../core/hardware';
 import { t, tPreset } from '../../i18n/index';
 import type { PresetDef, ProjectDocument, ProjectNode, ProjectState } from '../../types';
@@ -139,9 +139,12 @@ function sayWhatIsUnknown(node: ProjectNode): void {
   if (unknown.length > 0) toast(t('toast.unknownModulesSkipped', { count: unknown.length, list: unknown.join(', ') }));
 }
 
-/** Opens a document: file, share link, draft. Throws when it is none. `false`: not opened, the project is what it was. */
+/**
+ * Opens a document from outside: file, share link, draft. Throws a `FormatError` when a field is not what it should be, and
+ * `false` means that the pictures are missing. Both times the project is what it was.
+ */
 export async function openProject(raw: unknown, opts: { readonly step?: boolean } = {}): Promise<boolean> {
-  const doc = validateProjectDocument(raw);
+  const doc = readProject(raw);
   const node = doc.nodes[0];
   return swapWithArt(boardOf(node).id, node.modules.map((m) => m.compId), () => {
     swapDesign('loaded', (p) => applyContent(p, contentOf(doc)), { step: opts.step, keeps: NEW_DESIGN_KEEPS });

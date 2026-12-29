@@ -16,6 +16,7 @@ import * as projectApi from '../store/project';
 import type { ProjectDocument, ProjectState } from '../types';
 import { resetWireWaypoints } from '../ui/workbench/wire-layer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
+import { projectFile } from './helpers/project-file';
 import { captureSnapshot, derive, state as writable } from './helpers/project-state';
 import { addTwoModules, blockId, circuitOf, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
 import { resetArchEnv } from './helpers/test-env';
@@ -271,7 +272,7 @@ describe('names, charter and settings of the view', () => {
   for (const [name, replace] of [
     ['New design', () => resetToNewDesign()],
     ['a preset', () => loadPreset('env_station')],
-    ['a file', () => openProject({ ...serializeProjectDocument(), name: 'From a file', proposal: undefined, nodes: [{ id: 'node_0', boardId: 'kcomp-v2' }] })]
+    ['a file', () => openProject(projectFile({ boardId: 'kcomp-v2' }, { name: 'From a file', uiPrefs: serializeProjectDocument().uiPrefs }))]
   ] as const) {
     it(`${name}: undo brings the old ones back, also when the new design got a name since`, async () => {
       await addComponent('bmp280');

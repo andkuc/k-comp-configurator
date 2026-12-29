@@ -24,7 +24,7 @@ import {
   type Point2D,
   type SmartWireJob
 } from '../core/routing';
-import { validateProjectDocument } from '../core/document';
+import { readProject } from '../core/format/project-format';
 import { initI18n } from '../i18n';
 import { serializeProjectDocument } from '../store/project';
 import { renderCarrierFeeders } from '../ui/workbench/wires/feeder-svg';
@@ -468,7 +468,7 @@ describe('Routing Geometry, Polyline Simplification & Obstacle Avoidance', () =>
       rotation: 0
     }];
     const doc = serializeProjectDocument();
-    const validated = validateProjectDocument(JSON.parse(JSON.stringify(doc)));
+    const validated = readProject(JSON.parse(JSON.stringify(doc)));
     expect(validated.nodes[0].modules[0].wireWaypoints?.SIG).toEqual(waypoints);
     state.active = [];
   });

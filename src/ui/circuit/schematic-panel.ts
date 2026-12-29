@@ -30,7 +30,7 @@ function renderMeterBarHtml(dc: DcSimulationReport): string {
               const val = Number(c.value);
               return `<label class="shield-meter-ctrl">
                 <span>${escapeHtml(c.label)}: <strong>${val.toFixed(1)} V</strong></span>
-                <input type="range" min="${c.min ?? 0}" max="${c.max ?? 16}" step="${c.step ?? 0.1}" value="${val}" data-hw-meter-volt="${escapeHtml(c.id)}"/>
+                <input type="range" min="${escapeHtml(c.min ?? 0)}" max="${escapeHtml(c.max ?? 16)}" step="${escapeHtml(c.step ?? 0.1)}" value="${escapeHtml(val)}" data-hw-meter-volt="${escapeHtml(c.id)}"/>
               </label>`;
             }
             if (c.kind === 'pin-toggle') {

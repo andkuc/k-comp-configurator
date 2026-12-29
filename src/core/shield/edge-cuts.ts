@@ -10,7 +10,6 @@ import type {
   ShieldGraphicItem,
   ShieldOutlineMode
 } from '../../types';
-import { FROZEN_CUTOUT_ID_PREFIX, FROZEN_OUTER_OUTLINE_ID, isFrozenOutlineGraphicId } from '../shield-summary';
 import { flattenGraphicItem } from './graphics-geom';
 import { getHeaderFilletProtection, rebuildShieldOutlineFromRect } from './outline-editor';
 import { filletShieldOutline, polygonToContour, type OutlineContour } from './outline-fillet';
@@ -35,6 +34,15 @@ export interface EffectiveShieldOutline {
 }
 
 const CHAIN_TOL_UM = 160;
+
+/** Synthetic Edge.Cuts graphics written by `convertOutlineToCustomEdgeCuts` (outer outline + frozen cutouts). */
+const FROZEN_OUTER_OUTLINE_ID = 'edge_outer_outline';
+const FROZEN_CUTOUT_ID_PREFIX = 'edge_auto_cutout_';
+
+/** They belong to custom mode; in parametric mode they would become user cutouts (#111). */
+function isFrozenOutlineGraphicId(id: string): boolean {
+  return id === FROZEN_OUTER_OUTLINE_ID || id.startsWith(FROZEN_CUTOUT_ID_PREFIX);
+}
 
 function straightContours(outline: ShieldBoardOutline): EffectiveShieldOutline['contours'] {
   return { outer: polygonToContour(outline.polygon), cutouts: outline.cutouts.map((c) => polygonToContour(c.polygon)) };

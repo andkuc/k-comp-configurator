@@ -55,7 +55,6 @@ describe('#93 share links that cannot be opened (MF-28)', () => {
     const plain = `j.${encodeBase64Url(JSON.stringify(serializeProjectDocument()))}`;
     expect(await reasonOf(plain)).toBe('decoded');
     expect(await reasonOf(plain.slice(0, -9))).toBe('damaged');
-    expect(await reasonOf(`j.${encodeBase64Url('{"schema":"something-else/9"}')}`)).toBe('damaged');
     expect(await reasonOf('')).toBe('damaged');
     expect(await reasonOf('q.abc')).toBe('damaged');
   });
@@ -71,16 +70,18 @@ describe('#93 share links that cannot be opened (MF-28)', () => {
 
   it('reports the outcome of the link in the address bar and leaves the project alone on failure', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await openShareLink()).toBe('none');
+    expect(await openShareLink()).toEqual({ loaded: false });
     state.projectName = 'Shared one';
     const full = await encodeDocumentToHashPayload(serializeProjectDocument());
     state.projectName = 'Mine';
     window.history.replaceState(null, '', `#cfg=${full.slice(0, -7)}`);
-    expect(await openShareLink()).toBe('damaged');
+    expect(await openShareLink()).toEqual({ loaded: false, problem: en.strings['toast.shareLinkDamaged'] });
+    window.history.replaceState(null, '', `#cfg=j.${encodeBase64Url('{"schema":"something-else/9"}')}`);
+    expect((await openShareLink()).problem).toBe(`${en.strings['open.linkFailed']} ${en.strings['open.noProject']}`);
     expect(state.projectName).toBe('Mine');
     expect(toasts).toEqual([]);
     window.history.replaceState(null, '', `#cfg=${full}`);
-    expect(await openShareLink()).toBe('loaded');
+    expect(await openShareLink()).toEqual({ loaded: true });
     expect(state.projectName).toBe('Shared one');
     expect(toasts).toEqual([en.strings['toast.loadedShare']]);
   });
@@ -93,16 +94,19 @@ describe('#93 share links that cannot be opened (MF-28)', () => {
     const restored = en.strings['toast.restoredAutoSave'];
     const button = en.strings['toast.newDesignBtn'];
 
-    announceStartupProject('none', false);
-    announceStartupProject('loaded', false);
+    const none = { loaded: false };
+    const loaded = { loaded: true };
+
+    announceStartupProject(none, none);
+    announceStartupProject(loaded, none);
     expect(shown()).toBe('');
-    announceStartupProject('damaged', false);
+    announceStartupProject({ loaded: false, problem: damaged }, none);
     expect(shown()).toBe(damaged);
-    announceStartupProject('unsupported', false);
-    expect(shown()).toBe(en.strings['toast.shareLinkUnsupported']);
-    announceStartupProject('none', true);
+    announceStartupProject(none, loaded);
     expect(shown()).toBe(`${restored}${button}`);
-    announceStartupProject('damaged', true);
+    announceStartupProject(none, { loaded: false, problem: 'draft is wrong' });
+    expect(shown()).toBe('draft is wrong');
+    announceStartupProject({ loaded: false, problem: damaged }, loaded);
     expect(shown()).toBe(`${damaged} ${restored}${button}`);
 
     state.projectName = 'Mine';

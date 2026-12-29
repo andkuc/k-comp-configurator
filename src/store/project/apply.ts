@@ -5,7 +5,6 @@
 import { boardOf } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { getCompDef } from '../../core/hardware';
-import { isPatternId } from '../../core/patterns';
 import { createEmptyProposal, normalizeProposal } from '../../core/proposal';
 import type { EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
 import { nodeGraphStore } from '../nodes';
@@ -53,13 +52,19 @@ export function clearDesign(p: ProjectState): void {
   p.powerRailMode = 'smart';
 }
 
+/** A pin on a net the circuit does not have is open again: the circuit may be missing, or belong to another board. */
+function knownSupplyNets({ supplyNets }: PlacedModuleRecord, { circuit }: ProjectState): Pick<EditableInstance, 'supplyNets'> {
+  const known = Object.entries(supplyNets ?? {}).filter(([, netId]) => circuit?.nets.some((n) => n.id === netId));
+  return known.length ? { supplyNets: Object.fromEntries(known) } : {};
+}
+
 const toInstance = (p: ProjectState, m: PlacedModuleRecord): EditableInstance => ({
   instanceId: `inst_${p.nextInst++}`,
   compId: m.compId,
   i2cHeader: m.i2cHeader || null,
   i2cAddrOverride: m.i2cAddrOverride || null,
   pinMap: { ...m.pinMap },
-  ...(m.supplyNets ? { supplyNets: { ...m.supplyNets } } : {}),
+  ...knownSupplyNets(m, p),
   attachments: { ...m.attachments },
   ...(m.wireWaypoints && Object.keys(m.wireWaypoints).length
     ? { wireWaypoints: Object.fromEntries(Object.entries(m.wireWaypoints).map(([pin, points]) => [pin, points.map((pt) => ({ ...pt }))])) }
@@ -71,7 +76,7 @@ const toInstance = (p: ProjectState, m: PlacedModuleRecord): EditableInstance =>
 /** A block of the same kind at the same place is the same block, so an undo does not close its editor. */
 function setCodeBlocks(p: ProjectState, records: ProjectNode['codeBlocks']): void {
   const before = p.codeBlocks;
-  p.codeBlocks = records.filter((b) => isPatternId(b.type)).map((b, i) => ({
+  p.codeBlocks = records.map((b, i) => ({
     blockId: before[i]?.type === b.type ? before[i].blockId : `blk_${p.nextBlockInst++}`,
     type: b.type,
     config: { ...b.config }
@@ -88,10 +93,10 @@ function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignCont
   p.codeProfile = normalizeCodeProfile(node.codeProfile, board);
   setCarrier(p, node.carrierId === board.carrier?.id);
   p.powerRailMode = node.powerDistribution === 'rail' ? 'rail' : 'smart';
+  p.circuit = node.circuit?.boardId === board.id ? node.circuit : null;
   p.active = node.modules.filter((m) => getCompDef(m.compId)).map((m) => toInstance(p, m));
   setOnboard(p, node.onboard, node.onboardVariants);
   setCodeBlocks(p, node.codeBlocks);
-  p.circuit = node.circuit?.boardId === board.id ? node.circuit : null;
   p.shield = node.shield?.boardId === board.id ? node.shield : null;
 }
 

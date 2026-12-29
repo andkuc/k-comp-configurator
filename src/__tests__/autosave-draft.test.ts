@@ -54,7 +54,7 @@ describe('#129 autosave draft', () => {
     writeDraft();
     expect(draft()).not.toBeNull();
     state.circuit = null; // the page reloads
-    expect(await openDraft()).toBe(true);
+    expect(await openDraft()).toEqual({ loaded: true });
     expect(state.circuit!.parts).toHaveLength(1);
     expect(state.circuit!.parts[0]).toMatchObject({ id: circuit.parts[0].id, workbenchPos: { x: 960, y: 120 } });
   });
@@ -68,6 +68,6 @@ describe('#129 autosave draft', () => {
     state.projectName = 'x';
     writeDraft();
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft(), name: '' }));
-    expect(await openDraft()).toBe(false);
+    expect(await openDraft()).toEqual({ loaded: false });
   });
 });

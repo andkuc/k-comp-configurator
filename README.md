@@ -83,7 +83,7 @@ All commands work identically in Windows PowerShell, macOS Zsh, and Linux Bash (
 - **Optional Multi-Server Compile Client:** `HttpCompilerProvider` (`/api/v1/health`, `/api/v1/compile`) with `localStorage`-only server profiles, optional Bearer auth, explicit `?compiler=<url>` confirmation, LRU cache, Flash/RAM meters, and sanitized structured diagnostics.
 
 ### 4. Lab Workflow, Persistence & Internationalization
-- **Lab Sheet, Fillable Project Charter & Persistence (`src/ui/modals/`, `src/ui/charter.ts`, `src/core/document.ts`):** Board-aware BOM, tie-point checklist, fillable team proposal saved in canonical `kcomp-project/1` `.kcomp.json` files and Deflate-compressed `#cfg=` links.
+- **Lab Sheet, Fillable Project Charter & Persistence (`src/ui/modals/`, `src/ui/charter.ts`, `src/core/format/`):** Board-aware BOM, tie-point checklist, fillable team proposal saved in canonical `kcomp-project/1` `.kcomp.json` files and Deflate-compressed `#cfg=` links.
 - **Themes, Skill Presets & Lazy-Loaded i18n:** Dark Mode + WCAG-AA White Mode, scalable UI/Code typography, Beginner/Intermediate/Professional feature presets, and 3 locales (English default + lazy-loaded German & Albanian).
 
 ---

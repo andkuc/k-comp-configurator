@@ -21,15 +21,14 @@ import {
   updateDiscretePartParams
 } from '../core/circuit';
 import {
-  sanitizeCircuitDocument,
   summarizeCircuitDocument
 } from '../core/circuit-summary';
 import {
   decodeDocumentFromHashPayload,
   encodeDocumentToHashPayload,
-  PROJECT_SCHEMA_ID,
-  validateProjectDocument
 } from '../core/document';
+import { readProject } from '../core/format/project-format';
+import { projectFile } from './helpers/project-file';
 import { createPlacedPart, getFootprintDef } from '../core/shield';
 import {
   FOOTPRINT_SCHEMA_ID,
@@ -38,7 +37,6 @@ import {
   type CircuitDocument,
   type DiscretePartDef,
   type FootprintDef,
-  type ProjectDocument
 } from '../types';
 import { state } from './helpers/project-state';
 
@@ -311,31 +309,10 @@ describe('CircuitDocument Operations, Pin-to-Pin Wiring & Shield Live-Sync', () 
     });
     expect(sync3.summary.removedCount).toBe(1);
 
-    const projDoc: ProjectDocument = {
-      schema: PROJECT_SCHEMA_ID,
-      appVersion: '0.5.0',
-      name: 'Circuit Test',
-      nodes: [
-        {
-          id: 'node_0',
-          boardId: KCOMP_V2.id,
-          codeProfile: 'board-driver-cpp',
-          carrierId: null,
-          powerDistribution: 'smart',
-          onboard: {},
-          modules: [],
-          codeBlocks: [],
-          circuit: updatedCircuit,
-          shield: sync3.doc
-        }
-      ],
-      links: [],
-      uiPrefs: { wireMode: 'smart', snapToGrid: true, codeHints: true }
-    };
-    const validated = validateProjectDocument(projDoc);
-    expect(sanitizeCircuitDocument(validated.nodes[0].circuit)?.parts.length).toBe(2);
+    const validated = readProject(projectFile({ boardId: KCOMP_V2.id, circuit: updatedCircuit, shield: sync3.doc }));
+    expect(validated.nodes[0].circuit?.parts.length).toBe(2);
     const encoded = await encodeDocumentToHashPayload(validated);
-    const decoded = await decodeDocumentFromHashPayload(encoded);
+    const decoded = readProject(await decodeDocumentFromHashPayload(encoded));
     expect(decoded.nodes[0].circuit?.parts.length).toBe(2);
   });
 

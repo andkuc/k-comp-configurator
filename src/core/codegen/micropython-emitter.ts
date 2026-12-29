@@ -3,6 +3,7 @@
 // Pure Headless ESP32-S3 MicroPython CodeEmitter (Zero Global State)
 import { APP_VERSION } from '../constants';
 import { isOptionalPin } from '../pin-tiers';
+import { commentText } from './comment-text';
 import type { ActiveComponentInstance, BoardProfile, ComponentDef, UartAssignment } from '../../types';
 import { emitPythonPatterns } from './patterns/python';
 import { emitMicroPythonShieldSignals } from './shield-emitter';
@@ -248,7 +249,7 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
   // 4. Assemble final MicroPython file
   const out: SketchLine[] = [];
   out.push(makeLine('# =========================================================================='));
-  if (projTitle) out.push(makeLine(`# Project: ${projTitle}`));
+  if (projTitle) out.push(makeLine(`# Project: ${commentText(projTitle)}`));
   out.push(
     makeLine(
       hasBlocks

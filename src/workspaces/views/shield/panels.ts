@@ -175,7 +175,7 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
     <div class="shield-prop-card">
       <div class="shield-prop-head">
         <strong>${escapeHtml(part.refDes)}</strong>
-        <span class="shield-badge">${part.locked ? escapeHtml(t('shield.locked')) : part.side.toUpperCase()}</span>
+        <span class="shield-badge">${part.locked ? escapeHtml(t('shield.locked')) : escapeHtml(part.side.toUpperCase())}</span>
       </div>
       <div class="shield-prop-sub">${escapeHtml(part.valueLabel || fp?.name || part.footprintId)}</div>
       ${packageSelectorHtml}
@@ -185,7 +185,7 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       <div class="shield-prop-coords">
         <span>X: ${formatShieldCoordValue(part.xUm, store.unit)} ${store.unit}</span>
         <span>Y: ${formatShieldCoordValue(part.yUm, store.unit)} ${store.unit}</span>
-        <span>${part.rotationDeg}°</span>
+        <span>${escapeHtml(part.rotationDeg)}°</span>
       </div>
       ${
         part.locked

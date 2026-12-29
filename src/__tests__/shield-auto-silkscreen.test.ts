@@ -3,7 +3,6 @@
 // #75 Automatic WYSIWYG Shield Silkscreen: RefDes, Compact Values & Pinout across Gerber, KiCad, Paper, 2D & Persistence
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { sanitizeShieldDocument } from '../core/shield-summary';
 import {
   autoSilkscreenLabelToGraphic,
   buildAutoSilkscreenLabels,
@@ -29,6 +28,7 @@ import { bindShieldLayerPopoverEvents, renderShieldLayerPopoverHtml } from '../w
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
 import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
+import { complaintAbout, reloadShield } from './helpers/project-file';
 import { state } from './helpers/project-state';
 
 const FORBIDDEN_RE = /\bArduino\b/i;
@@ -247,11 +247,13 @@ describe('#75 options & the five consumers', () => {
 });
 
 describe('#75 persistence, undo & layer popover', () => {
-  it('round-trips silkscreenOptions through the project sanitizer (booleans only)', () => {
+  it('saves the switches with the Shield, and takes nothing but true and false there', () => {
     const { doc } = buildKcompSample();
-    const raw = JSON.parse(JSON.stringify({ ...doc, silkscreenOptions: { showNames: false, showValues: 'no', junk: true } }));
-    expect(sanitizeShieldDocument(raw)?.silkscreenOptions).toEqual({ showNames: false });
-    expect(sanitizeShieldDocument(JSON.parse(JSON.stringify(doc)))).not.toHaveProperty('silkscreenOptions');
+    const options = { showNames: false, showPinLabels: true };
+    expect(reloadShield({ ...doc, silkscreenOptions: options }).silkscreenOptions).toEqual(options);
+    expect(reloadShield(doc)).not.toHaveProperty('silkscreenOptions');
+    const wrong = { ...doc, silkscreenOptions: { showValues: 'no' } } as unknown as ShieldDocument;
+    expect(complaintAbout(() => reloadShield(wrong))).toBe('shield.silkscreenOptions.showValues: flag');
   });
 
   it('toggles an option through the store with undo/redo', () => {

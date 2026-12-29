@@ -3,7 +3,7 @@
 // Headless Shield PCB Engine, Command Stack, 3D Assembly IR, Persistence & Lazy UI Suite (v0.5.0-a)
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { validateProjectDocument } from '../core/document';
+import { readProject } from '../core/format/project-format';
 import { summarizeShieldDocument } from '../core/shield-summary';
 import {
   LAB_CNC_RULES,
@@ -225,7 +225,7 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     expect(summarizeShieldDocument(state.shield, board)?.partCount).toBe(doc.parts.length + 1);
 
     const exported = serializeProjectDocument();
-    const validated = validateProjectDocument(JSON.parse(JSON.stringify(exported)));
+    const validated = readProject(JSON.parse(JSON.stringify(exported)));
     expect(validated.nodes[0].shield?.schema).toBe('kcomp-shield/1');
     expect(validated.nodes[0].shield?.parts.some((p) => p.refDes === 'SW1')).toBe(true);
 

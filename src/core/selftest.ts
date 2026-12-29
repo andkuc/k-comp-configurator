@@ -21,6 +21,7 @@ import {
   type SelfTestSpec,
   type SelfTestUnconnectedPin
 } from '../services/selftest-runner';
+import { commentText } from './codegen/comment-text';
 
 export { generateMicroPythonSelfTest } from './selftest-micropython';
 export interface BuildSelfTestSpecInput {
@@ -328,7 +329,7 @@ export function generateSelfTestSketch(spec: SelfTestSpec): string {
   lines.push('');
 
   if (spec.deadmanPin) {
-    lines.push(`static const int KTEST_DEADMAN_PIN = ${spec.deadmanPin.mcuPinExpr}; // ${spec.deadmanPin.label}`);
+    lines.push(`static const int KTEST_DEADMAN_PIN = ${spec.deadmanPin.mcuPinExpr}; // ${commentText(spec.deadmanPin.label)}`);
   }
   lines.push('static unsigned long ktestLastActMs = 0;');
   lines.push('static const unsigned long KTEST_ACT_COOLDOWN_MS = 1500;');
@@ -374,15 +375,15 @@ export function generateSelfTestSketch(spec: SelfTestSpec): string {
   } else {
     for (const act of spec.actuators) {
       if (act.kind === 'buzzer') {
-        lines.push(`  tone(${act.mcuPinExpr}, 880, 120); // ${act.label}`);
+        lines.push(`  tone(${act.mcuPinExpr}, 880, 120); // ${commentText(act.label)}`);
         lines.push('  delay(140);');
         lines.push(`  noTone(${act.mcuPinExpr});`);
       } else if (act.kind === 'led') {
-        lines.push(`  digitalWrite(${act.mcuPinExpr}, HIGH); // ${act.label}`);
+        lines.push(`  digitalWrite(${act.mcuPinExpr}, HIGH); // ${commentText(act.label)}`);
         lines.push('  delay(180);');
         lines.push(`  digitalWrite(${act.mcuPinExpr}, LOW);`);
       } else {
-        lines.push(`  analogWrite(${act.mcuPinExpr}, 64); // ${act.label}`);
+        lines.push(`  analogWrite(${act.mcuPinExpr}, 64); // ${commentText(act.label)}`);
         lines.push('  delay(150);');
         lines.push(`  analogWrite(${act.mcuPinExpr}, 0);`);
       }
@@ -404,13 +405,13 @@ export function generateSelfTestSketch(spec: SelfTestSpec): string {
   }
   for (const pin of spec.inputPins) {
     if (pin.mode === 'digital-pullup') {
-      lines.push(`  pinMode(${pin.mcuPinExpr}, INPUT_PULLUP); // ${pin.label}`);
+      lines.push(`  pinMode(${pin.mcuPinExpr}, INPUT_PULLUP); // ${commentText(pin.label)}`);
     } else if (pin.mode === 'digital-in') {
-      lines.push(`  pinMode(${pin.mcuPinExpr}, INPUT); // ${pin.label}`);
+      lines.push(`  pinMode(${pin.mcuPinExpr}, INPUT); // ${commentText(pin.label)}`);
     }
   }
   for (const act of spec.actuators) {
-    lines.push(`  pinMode(${act.mcuPinExpr}, OUTPUT); // ${act.label}`);
+    lines.push(`  pinMode(${act.mcuPinExpr}, OUTPUT); // ${commentText(act.label)}`);
     lines.push(`  digitalWrite(${act.mcuPinExpr}, LOW);`);
   }
   lines.push('  delay(80);');

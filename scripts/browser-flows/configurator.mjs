@@ -6,7 +6,7 @@ import { CdpPage, callText, waitFor } from '../browser/page.mjs';
 import { spotOn } from '../browser/spot.mjs';
 import { watchIdle } from './idle.mjs';
 import {
-  centersOf, countWork, findEmptySpot, findLongestWirePiece, readBoardPage, readCardIds, readList, readShieldCanvas, readTooltip, toDrawing, writeWhereMissing
+  centersOf, countWork, findEmptySpot, findLongestWirePiece, readBoardPage, readCardIds, readList, readMessage, readShieldCanvas, readTooltip, toDrawing, writeWhereMissing
 } from './in-page.mjs';
 import { User } from './user.mjs';
 
@@ -40,7 +40,7 @@ export class Configurator {
   /** Opens the app like somebody who has never been there. */
   static async open(port, url, { board = 'kcomp-v2' } = {}) {
     const page = await CdpPage.openPrivate(port);
-    const app = new Configurator(page, await watchIdle(page));
+    const app = new Configurator(page, await watchIdle(page), url);
     await page.send('Page.enable');
     await page.send('Runtime.enable');
     await page.send('Log.enable');
@@ -52,8 +52,9 @@ export class Configurator {
     return app;
   }
 
-  constructor(page, untilIdle) {
+  constructor(page, untilIdle, address) {
     this.page = page;
+    this.address = address;
     this.untilIdle = untilIdle;
     this.user = new User(page, untilIdle);
     /** What the browser reports: exceptions, errors and warnings of the console, files that are missing. */
@@ -85,10 +86,37 @@ export class Configurator {
     await this.untilIdle();
   }
 
-  async reload() {
+  /** `draft`: what stands in the storage instead of the draft the app wrote. */
+  async reload({ draft = null } = {}) {
     // Without ?board=, which is a wish for the start and not part of the project
-    await this.page.navigate(await this.page.call(() => location.origin + location.pathname));
+    const address = await this.page.call(() => location.origin + location.pathname);
+    // Before the app starts and after it has written its own one for the last time
+    const source = draft === null ? '' : callText((key, text) => localStorage.setItem(key, text), DRAFT_KEY, draft);
+    const { identifier } = await this.page.send('Page.addScriptToEvaluateOnNewDocument', { source });
+    await this.page.navigate(address);
+    await this.page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
     await this.untilStarted();
+  }
+
+  /** Follows a share link; `payload` is what stands behind `cfg=`. */
+  async visitShareLink(payload) {
+    await this.page.navigate('about:blank');
+    await this.page.navigate(`${this.address}#cfg=${payload}`);
+    await this.untilStarted();
+  }
+
+  /** Takes a file from the disk, as the dialog of the browser would. */
+  async openFile(path) {
+    const { root } = await this.page.send('DOM.getDocument');
+    const { nodeId } = await this.page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#projectFileInput' });
+    await this.page.send('DOM.setFileInputFiles', { nodeId, files: [path] });
+    await this.untilIdle();
+  }
+
+  /** The browser has reported something, and all of it was to be expected. */
+  expectReported(pattern) {
+    const reported = this.errors.splice(0);
+    if (!reported.length || !reported.every((text) => pattern.test(text))) throw new Error(`expected ${pattern}, the browser reports:\n${reported.join('\n')}`);
   }
 
   // --- Reading ---------------------------------------------------------------------------------------------------------------
@@ -119,6 +147,9 @@ export class Configurator {
 
   /** All on the page that depends on the board. */
   boardPage() { return this.page.call(readBoardPage); }
+
+  /** The message at the edge of the page, `null` without one. */
+  message() { return this.page.call(readMessage); }
 
   /** The name in the tooltip that is open on the canvas, `null` without one. */
   tooltip() { return this.page.call(readTooltip); }

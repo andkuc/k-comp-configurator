@@ -81,7 +81,7 @@ export function generateShieldIBomHtml(
       const cx = ((b.minX + b.maxX) / 2000).toFixed(2);
       const cy = ((b.minY + b.maxY) / 2000).toFixed(2);
       const refEsc = escHtml(part.refDes);
-      return `<g class="ib-part ib-side-${part.side}" data-ref="${refEsc}">
+      return `<g class="ib-part ib-side-${escHtml(part.side)}" data-ref="${refEsc}">
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.4" fill="rgba(148,163,184,0.14)" stroke="${part.side === 'top' ? '#e2e8f0' : '#a78bfa'}" stroke-width="0.22"/>
         <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="1.45" font-family="monospace" fill="#f8fafc">${refEsc}</text>
       </g>`;
@@ -91,7 +91,7 @@ export function generateShieldIBomHtml(
   const rowsHtml = bom
     .map((r, idx) => {
       const refsAttr = escHtml(r.designators.join(','));
-      return `<tr class="ib-row" data-idx="${idx}" data-refs="${refsAttr}" data-side="${r.side}">
+      return `<tr class="ib-row" data-idx="${idx}" data-refs="${refsAttr}" data-side="${escHtml(r.side)}">
         <td><input type="checkbox" class="ib-chk" data-key="${escHtml(r.footprintId + '::' + r.comment)}" aria-label="Mark ${escHtml(r.comment)} soldered"/></td>
         <td class="mono">${escHtml(r.designators.join(', '))}</td>
         <td><strong>${escHtml(r.comment)}</strong><div class="sub">${escHtml(r.footprintName)}</div></td>
@@ -143,7 +143,7 @@ export function generateShieldIBomHtml(
 <header>
   <div>
     <h1>${escHtml(projectName)} — iBOM Soldering Guide</h1>
-    <div class="meta">${escHtml(board.shortName)} · ${frame.widthMm.toFixed(1)} × ${frame.heightMm.toFixed(1)} mm · ${doc.rules.profileId} · <span id="prog">0 / ${bom.length} groups</span></div>
+    <div class="meta">${escHtml(board.shortName)} · ${frame.widthMm.toFixed(1)} × ${frame.heightMm.toFixed(1)} mm · ${escHtml(doc.rules.profileId)} · <span id="prog">0 / ${bom.length} groups</span></div>
   </div>
   <div class="ctrls">
     <button type="button" class="active" data-side-filter="all">All Sides</button>
