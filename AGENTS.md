@@ -100,7 +100,7 @@ To preserve deep reasoning quality without wasting context tokens on megabyte da
 
 A gate guarantees, a text only reminds. Each point says what checks it: a script in CI, or the reviewer until the ticket named there brings the script.
 
-1. **Leave it better, measurably.** Whoever changes a file or function that stands on a baseline (`MAX_LINES_BASELINE`, `COMPLEXITY_BASELINE`, `MARKUP_BASELINE`) lowers its value in the same ticket. Purely mechanical edits (a rename, a moved import) are exempt. *(Growth: `npm run check:arch`. Lowering: review, script with `#216`.)*
+1. **Leave it better, measurably.** Whoever changes a file or function that stands in `scripts/baselines.json` (lines per file, branches per function, markup by hand) lowers its value in the same ticket. Purely mechanical edits (a rename, a moved import) are exempt. *(Growth: `npm run check:arch`. Lowering: review, script with `#216`.)*
 2. **One commit, one purpose,** in this order: tests that guard the current behavior, refactoring that changes no behavior, fix or feature. A mechanical change across many files is a commit of its own. Whoever does not commit hands the steps over one by one. *(Review.)*
 3. **Every new rule gets a gate.** What no script can check becomes a question of the review, not one more rule. Text that only repeats what a gate reports is removed. *(Review.)*
 4. **No legacy baggage.** Whoever changes a format, an ID or an interface changes everything in the repo that uses it and removes the old way in the same ticket: presets, tests, golden files, docs. Nothing stays behind for older data (§2.6). *(Review.)*

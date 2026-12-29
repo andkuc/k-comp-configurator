@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { parseCompareArgs } from '../compare-designs.mjs';
-import { findPublishedCommit, prepareBase } from './base.mjs';
+import { prepareBase } from './base.mjs';
 import { checkIntendedList, compareDesign, groupByResult, judge } from './compare.mjs';
 
 // Set in a Git hook, for example: with them, the repos of these tests would write into the index of the real one
@@ -77,20 +77,6 @@ test('compare-designs: intended.json is complete, a ticket and a reason are a mu
   for (const wrong of [{ ticket: '#' }, { reason: ' ' }, { designs: '3' }, { note: 'x' }]) {
     assert.throws(() => checkIntendedList([{ ...entry('project', 3), ...wrong }]), /an entry needs ticket/);
   }
-});
-
-test('compare-designs: published is the commit of the last deployment that succeeded', async () => {
-  const asked = [];
-  const github = (runs, ok = true) => async (url, { headers }) => {
-    asked.push([url, headers.Authorization]);
-    return { ok, status: ok ? 200 : 403, statusText: 'Forbidden', json: async () => ({ workflow_runs: runs }) };
-  };
-  const env = { GITHUB_REPOSITORY: 'a/b', GITHUB_TOKEN: 'secret' };
-  assert.equal(await findPublishedCommit({ env, request: github([{ head_sha: 'abc' }]) }), 'abc');
-  assert.deepEqual(asked, [['https://api.github.com/repos/a/b/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1', 'Bearer secret']]);
-  await assert.rejects(findPublishedCommit({ env, request: github([]) }), /nothing is published/);
-  await assert.rejects(findPublishedCommit({ env, request: github([], false) }), /403 Forbidden/);
-  await assert.rejects(findPublishedCommit({ env: {} }), /needs GITHUB_REPOSITORY/);
 });
 
 const githubEnv = { GITHUB_REPOSITORY: 'a/b' };

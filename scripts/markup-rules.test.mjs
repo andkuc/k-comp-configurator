@@ -6,7 +6,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
-import { MARKUP_BASELINE, evaluateMarkup, measureMarkup, placesOfValues } from './markup-rules.mjs';
+import { evaluateMarkup, measureMarkup, placesOfValues } from './markup-rules.mjs';
 
 const { compilerOptions } = JSON.parse(readFileSync('tsconfig.json', 'utf-8'));
 const KNOWN = `import { html, rawHtml, type Html } from './html';
@@ -138,21 +138,22 @@ test('markup-rules: [MARKUP] a file off the list writes nothing past the templat
   const file = (rel, writes = 0, values = 0, raw = 0) => ({
     rel, writes: Array(writes).fill(4), values: Array(values).fill(5), raw: Array(raw).fill(6), code: [], misplaced: []
   });
-  const baseline = { 'src/ui/old.ts': { writes: 2, values: 3 } };
-  assert.deepEqual(evaluateMarkup([file('src/ui/old.ts', 2, 3), file('src/ui/new.ts')], baseline), { errors: [], hints: [], total: { writes: 2, values: 3, raw: 0, code: 0 } });
+  // One of the two writes belongs there, the other one is from before the template
+  const evaluate = (records) => evaluateMarkup(records, { 'src/ui/old.ts': { writes: 1, values: 3 } }, { 'src/ui/old.ts': { writes: 1 } });
+  assert.deepEqual(evaluate([file('src/ui/old.ts', 2, 3), file('src/ui/new.ts')]), { errors: [], hints: [], total: { writes: 2, values: 3, raw: 0, code: 0 } });
 
-  const { errors } = evaluateMarkup([file('src/ui/old.ts', 2, 4), file('src/ui/new.ts', 1, 0, 1)], baseline);
+  const { errors } = evaluate([file('src/ui/old.ts', 2, 4), file('src/ui/new.ts', 1, 0, 1)]);
   assert.equal(errors.length, 3);
   assert.match(errors[0], /^\[MARKUP\] src\/ui\/old\.ts puts values into markup in ordinary strings: 4 \(ratchet ceiling: 3\), lines 5; use html`…`/);
   assert.match(errors[1], /^\[MARKUP\] src\/ui\/new\.ts writes markup into the page directly: 1 \(ratchet ceiling: 0\), lines 4; use setHtml\(\)/);
   assert.match(errors[2], /^\[MARKUP\] src\/ui\/new\.ts declares strings to be finished markup: 1/);
 
   const misplaced = [{ line: 9, message: '${x} stands in a tag' }];
-  assert.deepEqual(evaluateMarkup([{ ...file('src/ui/old.ts', 2, 3), misplaced }], baseline).errors, ['[MARKUP] src/ui/old.ts:9 ${x} stands in a tag']);
+  assert.deepEqual(evaluate([{ ...file('src/ui/old.ts', 2, 3), misplaced }]).errors, ['[MARKUP] src/ui/old.ts:9 ${x} stands in a tag']);
 
-  const shrunk = evaluateMarkup([file('src/ui/old.ts', 1, 3)], baseline);
+  const shrunk = evaluate([file('src/ui/old.ts', 1, 3)]);
   assert.deepEqual(shrunk.errors, []);
-  assert.match(shrunk.hints[0], /only 1 now — lower `writes` in MARKUP_BASELINE from 2/);
-  assert.match(evaluateMarkup([], baseline).hints[0], /old\.ts no longer exists — remove it from MARKUP_BASELINE/);
-  assert.ok(Object.values(MARKUP_BASELINE).every((entry) => Object.values(entry).every((count) => count > 0)), 'a zero has no effect');
+  assert.match(shrunk.hints[0], /only 1 now — lower `writes` in baselines\.json from 2/);
+  assert.match(evaluate([file('src/ui/old.ts', 0, 3)]).hints[0], /lower `writes` in MARKUP_PLACES from 2/);
+  assert.match(evaluateMarkup([], { 'src/ui/old.ts': { writes: 1 } }, {}).hints[0], /old\.ts no longer exists — remove it from baselines\.json/);
 });

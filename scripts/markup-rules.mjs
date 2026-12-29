@@ -7,40 +7,28 @@ import ts from 'typescript';
 import { CODE_IN_MARKUP } from './policy-rules.mjs';
 
 /**
- * Files that go past html`…` and setHtml(). Numbers may only shrink and no entry may be added; a renamed or moved file takes its
- * entry along. None of them puts a text of a project into markup by hand.
+ * What is counted per file:
  * - `writes`: markup put into the page directly (innerHTML, insertAdjacentHTML, document.write …). Emptying with `''` is free.
  * - `values`: `${…}` in ordinary strings with markup, where nothing escapes by itself.
  * - `raw`: uses of rawHtml(), and casts to `Html`.
- * - `code`: strings with a script in their markup, which the policy of the page (index.html) does not run. The iBOM is a page of its
- *   own with a policy of its own.
+ * - `code`: strings with a script in their markup, which the policy of the page (index.html) does not run.
+ *
+ * The files from before the template stand in baselines.json; none of them puts a text of a project into markup by hand. Here
+ * stand the places that go past the template for good, each with its reason.
  */
-export const MARKUP_BASELINE = {
-  'src/catalog/module-markdown.ts': { values: 12 },
-  'src/core/shield/export/ibom.ts': { code: 1 },
-  'src/i18n/index.ts': { writes: 3, values: 4 },
-  'src/ui/api-browser.ts': { writes: 2, values: 88 },
-  'src/ui/api-compat-badge.ts': { values: 5 },
-  'src/ui/component-art.ts': { writes: 1 },
-  'src/ui/inspector/catalog-panel.ts': { writes: 2, values: 49 },
+export const MARKUP_PLACES = {
+  // The one way into the page, and the texts of the app with tags of their own
   'src/ui/markup.ts': { writes: 2, raw: 1 },
-  'src/ui/modals/about.ts': { writes: 1, values: 15 },
-  'src/ui/modals/info-sections.ts': { raw: 3 },
-  'src/ui/modals/svg-library.ts': { writes: 1, values: 6 },
-  'src/ui/patterns/diagram-primitives.ts': { values: 32 },
-  'src/ui/patterns/diagrams-core.ts': { values: 104 },
-  'src/ui/patterns/diagrams-signal-hw.ts': { values: 48 },
-  'src/ui/patterns/guide-modal.ts': { writes: 3, values: 61 },
-  'src/ui/project-actions.ts': { writes: 1, values: 1 },
-  'src/ui/topbar-chrome.ts': { writes: 2, values: 6 },
+  // Drawings of modules and boards are read as SVG, where nothing runs
+  'src/ui/component-art.ts': { writes: 1 },
   'src/ui/workbench/board-layer.ts': { writes: 1 },
   'src/ui/workbench/svg-export.ts': { writes: 1 },
-  'src/workspaces/mobile-nav.ts': { writes: 2, values: 8 },
-  'src/workspaces/shell.ts': { writes: 3, values: 12 },
-  'src/workspaces/views/device/device-flash-info-modal.ts': { writes: 1, values: 30 },
-  'src/workspaces/views/device/device-shell-template.ts': { values: 118 },
-  'src/workspaces/views/device-view.ts': { writes: 2, values: 1 },
-  'src/workspaces/views/shield/export-panel.ts': { writes: 1 }
+  // Guides that a driver pack brings along
+  'src/ui/modals/info-sections.ts': { raw: 2 },
+  // The paper template in a window of its own
+  'src/workspaces/views/shield/export-panel.ts': { writes: 1 },
+  // A saved page with a policy of its own
+  'src/core/shield/export/ibom.ts': { code: 1 }
 };
 
 /** Properties and methods that take a string as markup. `write` and `writeln` count on a document only. */
@@ -214,8 +202,11 @@ export function measureMarkup(files, compilerOptions) {
   });
 }
 
-/** Compares measured files with the baseline and returns `{ errors, hints, total }`. */
-export function evaluateMarkup(records, baseline = MARKUP_BASELINE) {
+/**
+ * Compares measured files with MARKUP_PLACES and the `markup` of baselines.json, file → `{ writes, values, raw, code }`. Returns
+ * `{ errors, hints, total }`.
+ */
+export function evaluateMarkup(records, baseline, places = MARKUP_PLACES) {
   const errors = [];
   const hints = [];
   const total = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
@@ -224,19 +215,20 @@ export function evaluateMarkup(records, baseline = MARKUP_BASELINE) {
     errors.push(...misplaced.map(({ line, message }) => `[MARKUP] ${rel}:${line} ${message}`));
     for (const kind of KINDS) {
       const count = record[kind].length;
-      const ceiling = baseline[rel]?.[kind] ?? 0;
+      const place = places[rel]?.[kind] ?? 0;
+      const ceiling = place + (baseline[rel]?.[kind] ?? 0);
       const [what, instead] = WHAT_TO_DO[kind];
       total[kind] += count;
       if (count > ceiling) {
         errors.push(`[MARKUP] ${rel} ${what}: ${count} (ratchet ceiling: ${ceiling}), lines ${[...new Set(record[kind])].join(', ')}; ${instead}`);
       } else if (count < ceiling) {
-        hints.push(`[MARKUP] ${rel} ${what}: only ${count} now — lower \`${kind}\` in MARKUP_BASELINE from ${ceiling}`);
+        hints.push(`[MARKUP] ${rel} ${what}: only ${count} now — lower \`${kind}\` in ${count < place ? 'MARKUP_PLACES' : 'baselines.json'} from ${ceiling}`);
       }
     }
   }
   const measured = new Set(records.map(({ rel }) => rel));
-  for (const rel of Object.keys(baseline)) {
-    if (!measured.has(rel)) hints.push(`[MARKUP] ${rel} no longer exists — remove it from MARKUP_BASELINE`);
+  for (const rel of [...Object.keys(places), ...Object.keys(baseline)]) {
+    if (!measured.has(rel)) hints.push(`[MARKUP] ${rel} no longer exists — remove it from ${rel in places ? 'MARKUP_PLACES' : 'baselines.json'}`);
   }
   return { errors, hints, total };
 }

@@ -15,12 +15,8 @@ const SRC_DIR = resolve(ROOT, 'src');
 const SOFT_LOC_LIMIT = 450;
 const HARD_LOC_LIMIT = 550;
 
-// Explicit ratchet baselines for legacy runtime files exceeding HARD_LOC_LIMIT (may only shrink over time).
-const MAX_LINES_BASELINE = {
-  'src/ui/api-browser.ts': 725,
-  'src/services/device-session.ts': 644,
-  'src/services/compiler-http.ts': 593
-};
+// What was above a limit when its rule came: lines per file, branches per function, markup per file. May only shrink.
+const baselines = JSON.parse(readFileSync(resolve(ROOT, 'scripts/baselines.json'), 'utf-8'));
 
 // 100% Strict TypeScript across the entire codebase (0 legacy non-strict exceptions remaining).
 const LEGACY_NON_STRICT_FILES = new Set([]);
@@ -154,14 +150,14 @@ for (const file of files) {
 
   // 5. LOC budget ratchet (450 soft warning, 550 hard limit; baseline ceilings for legacy monoliths)
   if (!isLocExempt(rel)) {
-    const baseline = MAX_LINES_BASELINE[rel];
+    const baseline = baselines.lines[rel];
     if (typeof baseline === 'number') {
       if (lineCount > baseline) {
         errors.push(`[LOC] ${rel} grew to ${lineCount} lines (ratchet ceiling: ${baseline})`);
       } else if (lineCount <= HARD_LOC_LIMIT) {
-        tightenHints.push(`[LOC] ${rel} shrank to ${lineCount} lines (<= ${HARD_LOC_LIMIT}) — remove from MAX_LINES_BASELINE`);
+        tightenHints.push(`[LOC] ${rel} shrank to ${lineCount} lines (<= ${HARD_LOC_LIMIT}) — remove from baselines.json`);
       } else if (baseline - lineCount >= 50) {
-        tightenHints.push(`[LOC] ${rel} shrank to ${lineCount} lines (baseline ${baseline}) — tighten MAX_LINES_BASELINE`);
+        tightenHints.push(`[LOC] ${rel} shrank to ${lineCount} lines (baseline ${baseline}) — tighten baselines.json`);
       }
     } else if (lineCount > HARD_LOC_LIMIT) {
       errors.push(`[LOC] ${rel} has ${lineCount} lines (hard limit: ${HARD_LOC_LIMIT} lines)`);
@@ -234,13 +230,13 @@ const ratchets = evaluateRatchets(ratchetRecords);
 errors.push(...ratchets.errors);
 tightenHints.push(...ratchets.hints);
 
-// 8. Branches per function: [COMPLEXITY] (limit and baseline in scripts/complexity-rules.mjs)
-const complexity = evaluateComplexity(measuredFunctions);
+// 8. Branches per function: [COMPLEXITY] (limit in scripts/complexity-rules.mjs)
+const complexity = evaluateComplexity(measuredFunctions, baselines.complexity);
 errors.push(...complexity.errors);
 tightenHints.push(...complexity.hints);
 
-// 9. How markup is written and gets into the page: [MARKUP] (baseline in scripts/markup-rules.mjs)
-const markup = evaluateMarkup(measureMarkup(runtimeFiles, compilerOpts));
+// 9. How markup is written and gets into the page: [MARKUP] (scripts/markup-rules.mjs)
+const markup = evaluateMarkup(measureMarkup(runtimeFiles, compilerOpts), baselines.markup);
 errors.push(...markup.errors);
 tightenHints.push(...markup.hints);
 
