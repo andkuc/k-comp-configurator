@@ -1,0 +1,115 @@
+{
+  "batteryMonitor": null,
+  "circuitSummary": null,
+  "currentBudget": { "max": 30, "total": 26 },
+  "dipStates": [
+    {
+      "defaultOn": true,
+      "id": 1,
+      "name": "S1 Buzzer / ICSP Isolation",
+      "note": "Set S1 OFF before ICSP flashing via USBasp so the passive buzzer does not load MISO (PB1).",
+      "on": true,
+      "onboardId": "onboard_buzzer",
+      "pin": "PB1",
+      "reason": "S1 Buzzer / ICSP Isolation active",
+      "shortName": "S1 Audio"
+    }
+  ],
+  "netlist": {
+    "boardId": "tinyarcbuddy",
+    "carrierEnabled": false,
+    "logicVoltage": 3,
+    "nets": [],
+    "stats": { "i2cDevices": 1, "powerNets": 0, "totalConnections": 0, "totalNets": 0, "uartChannels": 0 },
+    "unconnectedPins": []
+  },
+  "onboardStates": {
+    "onboard_buttons": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": true },
+    "onboard_buzzer": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 1,
+        "name": "S1 Buzzer / ICSP Isolation",
+        "note": "Set S1 OFF before ICSP flashing via USBasp so the passive buzzer does not load MISO (PB1).",
+        "on": true,
+        "onboardId": "onboard_buzzer",
+        "pin": "PB1",
+        "reason": "S1 Buzzer / ICSP Isolation active",
+        "shortName": "S1 Audio"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_eeprom": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": true },
+    "onboard_oled": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": true }
+  },
+  "pendingPins": [],
+  "pinClaims": {},
+  "pinOccupancy": {
+    "GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PB0": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#22c55e", "dip": null, "hardwired": true, "name": "3-Button Controls (LEFT, RIGHT, FIRE) LEFT", "onboardId": "onboard_buttons" },
+      "partId": null,
+      "parts": []
+    },
+    "PB1": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#facc15", "dip": 1, "hardwired": false, "name": "Passive Piezo Buzzer SIG", "onboardId": "onboard_buzzer" },
+      "partId": null,
+      "parts": []
+    },
+    "PB2": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#22c55e", "dip": null, "hardwired": true, "name": "3-Button Controls (LEFT, RIGHT, FIRE) RIGHT", "onboardId": "onboard_buttons" },
+      "partId": null,
+      "parts": []
+    },
+    "PB3": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#38bdf8", "dip": null, "hardwired": true, "name": "0.96\" SSD1306 OLED (128x64, Bufferless) SDA", "onboardId": "onboard_oled" },
+      "partId": null,
+      "parts": []
+    },
+    "PB4": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#38bdf8", "dip": null, "hardwired": true, "name": "0.96\" SSD1306 OLED (128x64, Bufferless) SCL", "onboardId": "onboard_oled" },
+      "partId": null,
+      "parts": []
+    },
+    "PB5": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#22c55e", "dip": null, "hardwired": true, "name": "3-Button Controls (LEFT, RIGHT, FIRE) FIRE", "onboardId": "onboard_buttons" },
+      "partId": null,
+      "parts": []
+    },
+    "VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
+  },
+  "shieldSummary": null,
+  "sram": { "breakdown": ["System base & Serial: 20 B", "Buttons: 18 B", "Buzzer: 1 B"], "total": 512, "used": 39 },
+  "supplies": [],
+  "supplyLoads": [],
+  "uartAssignments": {},
+  "usbCurrent": { "base": 4, "breakdown": ["K-Comp V2 base: 4 mA", "Onboard OLED: 12 mA"], "extMa": 0, "onboardMa": 22, "total": 26 },
+  "warnings": [
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_buttons", "panIfOffscreen": true },
+      "text": "Timing advisory (tinyarcbuddy-avr-v1): 0.96\" SSD1306 OLED (128x64, Bufferless) can block for up to 240 ms, which may starve 3-Button Controls (LEFT, RIGHT, FIRE) (btnUpdate() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_buttons", "panIfOffscreen": true },
+      "text": "Timing advisory (tinyarcbuddy-avr-v1): Passive Piezo Buzzer can block for up to 500 ms, which may starve 3-Button Controls (LEFT, RIGHT, FIRE) (btnUpdate() requires ≤ 20 ms)."
+    }
+  ]
+}

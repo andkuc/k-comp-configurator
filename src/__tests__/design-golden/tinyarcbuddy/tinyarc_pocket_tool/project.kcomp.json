@@ -1,0 +1,18 @@
+{
+  "links": [],
+  "name": "Silent Pocket Tool",
+  "nodes": [
+    {
+      "boardId": "tinyarcbuddy",
+      "carrierId": null,
+      "codeBlocks": [],
+      "codeProfile": "board-driver-cpp",
+      "id": "node_0",
+      "modules": [],
+      "onboard": { "onboard_buttons": true, "onboard_buzzer": false, "onboard_eeprom": false, "onboard_oled": true },
+      "powerDistribution": "smart"
+    }
+  ],
+  "schema": "kcomp-project/1",
+  "uiPrefs": { "codeHints": true, "snapToGrid": true, "wireMode": "smart" }
+}

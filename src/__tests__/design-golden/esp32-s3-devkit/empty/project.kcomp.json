@@ -1,0 +1,18 @@
+{
+  "links": [],
+  "name": "",
+  "nodes": [
+    {
+      "boardId": "esp32-s3-devkit",
+      "carrierId": "breadboard-center",
+      "codeBlocks": [],
+      "codeProfile": "generic-scaffold",
+      "id": "node_0",
+      "modules": [],
+      "onboard": { "onboard_rgb_led": false, "onboard_wifi": false },
+      "powerDistribution": "smart"
+    }
+  ],
+  "schema": "kcomp-project/1",
+  "uiPrefs": { "codeHints": true, "snapToGrid": true, "wireMode": "smart" }
+}

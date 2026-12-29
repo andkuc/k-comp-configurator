@@ -1,0 +1,542 @@
+{
+  "batteryMonitor": null,
+  "circuitSummary": null,
+  "currentBudget": { "max": 500, "total": 293 },
+  "dipStates": [
+    {
+      "defaultOn": true,
+      "id": 1,
+      "lockedOn": true,
+      "name": "Auto-Reset (MCP2221)",
+      "note": "Keep ON for USB Sketch Upload!",
+      "on": true,
+      "pin": "RESET",
+      "reason": "USB Upload Auto-Reset (Always ON)",
+      "shortName": "Reset"
+    },
+    {
+      "defaultOn": true,
+      "id": 2,
+      "name": "Red LED (~D5)",
+      "note": "OFF if ~D5 is used externally",
+      "on": true,
+      "onboardId": "onboard_led",
+      "pin": "D5",
+      "reason": "Red LED (~D5) active",
+      "shortName": "LED"
+    },
+    {
+      "defaultOn": true,
+      "id": 3,
+      "name": "Potentiometer (A0)",
+      "note": "OFF if A0 is used externally",
+      "on": true,
+      "onboardId": "onboard_pot",
+      "pin": "A0",
+      "reason": "Potentiometer (A0) active",
+      "shortName": "Pot"
+    },
+    {
+      "defaultOn": true,
+      "id": 4,
+      "name": "START Button (~D3)",
+      "note": "OFF if ~D3 is used externally",
+      "on": true,
+      "onboardId": "onboard_start",
+      "pin": "D3",
+      "reason": "START Button (~D3) active",
+      "shortName": "START"
+    },
+    {
+      "defaultOn": true,
+      "id": 5,
+      "name": "SELECT Button (D4)",
+      "note": "OFF if D4 is used externally",
+      "on": true,
+      "onboardId": "onboard_select",
+      "pin": "D4",
+      "reason": "SELECT Button (D4) active",
+      "shortName": "SELECT"
+    },
+    {
+      "defaultOn": true,
+      "forcedOff": true,
+      "id": 6,
+      "name": "Buzzer (~D9)",
+      "note": "OFF if ~D9 is used externally (e.g. Servo)",
+      "on": false,
+      "onboardId": "onboard_buzzer",
+      "pin": "D9",
+      "reason": "External: Servo SG90 (180°)",
+      "shortName": "Buzzer"
+    },
+    {
+      "defaultOn": true,
+      "forcedOff": true,
+      "id": 7,
+      "name": "Wireless Slot RX (~D6)",
+      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D6",
+      "on": false,
+      "onboardId": "onboard_wireless",
+      "pin": "D6",
+      "reason": "External: CH9329 USB HID",
+      "shortName": "RX"
+    },
+    {
+      "defaultOn": true,
+      "forcedOff": true,
+      "id": 8,
+      "name": "Wireless Slot TX (D7)",
+      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D7",
+      "on": false,
+      "onboardId": "onboard_wireless",
+      "pin": "D7",
+      "reason": "External: CH9329 USB HID",
+      "shortName": "TX"
+    }
+  ],
+  "netlist": {
+    "boardId": "kcomp-v2",
+    "carrierEnabled": false,
+    "logicVoltage": 5,
+    "nets": [
+      {
+        "boardPinIds": ["H2_VCC", "PWR_5V", "H1_VCC"],
+        "endpoints": [
+          {
+            "boardPinId": "H2_VCC",
+            "compId": "bmi160",
+            "compName": "GY-BMI160",
+            "compPinId": "VIN",
+            "compPinRole": "I2C_VCC",
+            "instanceId": "inst_1"
+          },
+          {
+            "boardPinId": "PWR_5V",
+            "compId": "sg90-180",
+            "compName": "Servo SG90 (180°)",
+            "compPinId": "5V",
+            "compPinRole": "POWER_5V",
+            "instanceId": "inst_2"
+          },
+          {
+            "boardPinId": "H1_VCC",
+            "compId": "ch9329",
+            "compName": "CH9329 USB HID",
+            "compPinId": "5V",
+            "compPinRole": "POWER_5V",
+            "instanceId": "inst_3"
+          }
+        ],
+        "id": "NET_5V",
+        "kind": "power",
+        "label": "+5V"
+      },
+      {
+        "boardPinIds": ["D6"],
+        "endpoints": [
+          {
+            "boardPinId": "D6",
+            "compId": "ch9329",
+            "compName": "CH9329 USB HID",
+            "compPinId": "TX",
+            "compPinRole": "UART_RX",
+            "instanceId": "inst_3"
+          }
+        ],
+        "id": "NET_D6",
+        "kind": "uart",
+        "label": "~D6 (PWM)",
+        "uartChannel": 1,
+        "uartKind": "sw"
+      },
+      {
+        "boardPinIds": ["D7"],
+        "endpoints": [
+          {
+            "boardPinId": "D7",
+            "compId": "ch9329",
+            "compName": "CH9329 USB HID",
+            "compPinId": "RX",
+            "compPinRole": "UART_TX",
+            "instanceId": "inst_3"
+          }
+        ],
+        "id": "NET_D7",
+        "kind": "uart",
+        "label": "D7",
+        "uartChannel": 1,
+        "uartKind": "sw"
+      },
+      {
+        "boardPinIds": ["D9"],
+        "endpoints": [
+          {
+            "boardPinId": "D9",
+            "compId": "sg90-180",
+            "compName": "Servo SG90 (180°)",
+            "compPinId": "PWM",
+            "compPinRole": "PWM",
+            "instanceId": "inst_2"
+          }
+        ],
+        "id": "NET_D9",
+        "kind": "signal",
+        "label": "~D9 (PWM)"
+      },
+      {
+        "boardPinIds": ["H2_GND", "PWR_GND1", "PWR_GND2"],
+        "endpoints": [
+          {
+            "boardPinId": "H2_GND",
+            "compId": "bmi160",
+            "compName": "GY-BMI160",
+            "compPinId": "GND",
+            "compPinRole": "I2C_GND",
+            "instanceId": "inst_1"
+          },
+          {
+            "boardPinId": "PWR_GND1",
+            "compId": "sg90-180",
+            "compName": "Servo SG90 (180°)",
+            "compPinId": "GND",
+            "compPinRole": "GND",
+            "instanceId": "inst_2"
+          },
+          {
+            "boardPinId": "PWR_GND2",
+            "compId": "ch9329",
+            "compName": "CH9329 USB HID",
+            "compPinId": "GND",
+            "compPinRole": "GND",
+            "instanceId": "inst_3"
+          }
+        ],
+        "id": "NET_GND",
+        "kind": "gnd",
+        "label": "GND"
+      },
+      {
+        "boardPinIds": ["H2_SCL"],
+        "endpoints": [
+          {
+            "boardPinId": "H2_SCL",
+            "compId": "bmi160",
+            "compName": "GY-BMI160",
+            "compPinId": "SCL",
+            "compPinRole": "I2C_SCL",
+            "instanceId": "inst_1"
+          }
+        ],
+        "id": "NET_I2C_SCL",
+        "kind": "i2c",
+        "label": "I2C_SCL"
+      },
+      {
+        "boardPinIds": ["H2_SDA"],
+        "endpoints": [
+          {
+            "boardPinId": "H2_SDA",
+            "compId": "bmi160",
+            "compName": "GY-BMI160",
+            "compPinId": "SDA",
+            "compPinRole": "I2C_SDA",
+            "instanceId": "inst_1"
+          }
+        ],
+        "id": "NET_I2C_SDA",
+        "kind": "i2c",
+        "label": "I2C_SDA"
+      }
+    ],
+    "stats": { "i2cDevices": 2, "powerNets": 2, "totalConnections": 11, "totalNets": 7, "uartChannels": 1 },
+    "unconnectedPins": []
+  },
+  "onboardStates": {
+    "onboard_buzzer": {
+      "blockReason": "External: Servo SG90 (180°)",
+      "dip": {
+        "defaultOn": true,
+        "forcedOff": true,
+        "id": 6,
+        "name": "Buzzer (~D9)",
+        "note": "OFF if ~D9 is used externally (e.g. Servo)",
+        "on": false,
+        "onboardId": "onboard_buzzer",
+        "pin": "D9",
+        "reason": "External: Servo SG90 (180°)",
+        "shortName": "Buzzer"
+      },
+      "isBlocked": true,
+      "isOn": false
+    },
+    "onboard_distance": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": false },
+    "onboard_joystick": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": false },
+    "onboard_led": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 2,
+        "name": "Red LED (~D5)",
+        "note": "OFF if ~D5 is used externally",
+        "on": true,
+        "onboardId": "onboard_led",
+        "pin": "D5",
+        "reason": "Red LED (~D5) active",
+        "shortName": "LED"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_oled": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": true },
+    "onboard_pot": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 3,
+        "name": "Potentiometer (A0)",
+        "note": "OFF if A0 is used externally",
+        "on": true,
+        "onboardId": "onboard_pot",
+        "pin": "A0",
+        "reason": "Potentiometer (A0) active",
+        "shortName": "Pot"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_select": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 5,
+        "name": "SELECT Button (D4)",
+        "note": "OFF if D4 is used externally",
+        "on": true,
+        "onboardId": "onboard_select",
+        "pin": "D4",
+        "reason": "SELECT Button (D4) active",
+        "shortName": "SELECT"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_start": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 4,
+        "name": "START Button (~D3)",
+        "note": "OFF if ~D3 is used externally",
+        "on": true,
+        "onboardId": "onboard_start",
+        "pin": "D3",
+        "reason": "START Button (~D3) active",
+        "shortName": "START"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_wireless": {
+      "blockReason": "External: CH9329 USB HID",
+      "dip": {
+        "defaultOn": true,
+        "forcedOff": true,
+        "id": 7,
+        "name": "Wireless Slot RX (~D6)",
+        "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D6",
+        "on": false,
+        "onboardId": "onboard_wireless",
+        "pin": "D6",
+        "reason": "External: CH9329 USB HID",
+        "shortName": "RX"
+      },
+      "isBlocked": true,
+      "isOn": false
+    }
+  },
+  "pendingPins": [],
+  "pinClaims": {
+    "D6": { "compName": "CH9329 USB HID", "compPinId": "TX", "instanceId": "inst_3" },
+    "D7": { "compName": "CH9329 USB HID", "compPinId": "RX", "instanceId": "inst_3" },
+    "D9": { "compName": "Servo SG90 (180°)", "compPinId": "PWM", "instanceId": "inst_2" }
+  },
+  "pinOccupancy": {
+    "A0": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#fbbf24", "dip": 3, "hardwired": false, "name": "Potentiometer", "onboardId": "onboard_pot" },
+      "partId": null,
+      "parts": []
+    },
+    "A1": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "A2": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "A3": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "A4": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "A5": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D0": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "D1": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "D10": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D11": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D12": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D13": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D2": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D3": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#22c55e", "dip": 4, "hardwired": false, "name": "START Button", "onboardId": "onboard_start" },
+      "partId": null,
+      "parts": []
+    },
+    "D4": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#0ea5e9", "dip": 5, "hardwired": false, "name": "SELECT Button", "onboardId": "onboard_select" },
+      "partId": null,
+      "parts": []
+    },
+    "D5": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#ef4444", "dip": 2, "hardwired": false, "name": "Red LED", "onboardId": "onboard_led" },
+      "partId": null,
+      "parts": []
+    },
+    "D6": {
+      "claim": { "compName": "CH9329 USB HID", "compPinId": "TX", "instanceId": "inst_3" },
+      "isFree": false,
+      "onboard": null,
+      "partId": null,
+      "parts": []
+    },
+    "D7": {
+      "claim": { "compName": "CH9329 USB HID", "compPinId": "RX", "instanceId": "inst_3" },
+      "isFree": false,
+      "onboard": null,
+      "partId": null,
+      "parts": []
+    },
+    "D8": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D9": {
+      "claim": { "compName": "Servo SG90 (180°)", "compPinId": "PWM", "instanceId": "inst_2" },
+      "isFree": false,
+      "onboard": null,
+      "partId": null,
+      "parts": []
+    },
+    "DCJ_MINUS": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DCJ_PLUS": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_ECHO": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_TRIG": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_3V3": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_CHPD": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_NC1": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_NC2": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_RES": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_RX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_TX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "EXT_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "EXT_VIN": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_RX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_TX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_3V3": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_5V": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_GND1": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_GND2": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_IOREF": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_NC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_RESET": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_VIN": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_AREF": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
+  },
+  "shieldSummary": null,
+  "sram": {
+    "breakdown": [
+      "System base & Serial: 210 B",
+      "OLED (Full): 1030 B",
+      "START: 26 B",
+      "SELECT: 26 B",
+      "Motion & Tilt Sensor (IMU): 12 B",
+      "Angle Servo Motor (0–180°): 36 B",
+      "USB Keyboard & Mouse Adapter: 110 B",
+      "Tip: Switch OLED to Paged to save 894 B RAM"
+    ],
+    "total": 2048,
+    "used": 1450
+  },
+  "supplies": [],
+  "supplyLoads": [],
+  "uartAssignments": { "inst_3": { "badgeLabel": "SW-UART", "baud": 9600, "channel": 1, "highBaud": false, "kind": "sw", "serialObj": "swSerial", "shortTag": "SW" } },
+  "usbCurrent": {
+    "base": 45,
+    "breakdown": [
+      "K-Comp V2 base: 45 mA",
+      "Onboard OLED: 20 mA",
+      "Onboard Red LED: 15 mA",
+      "Motion & Tilt Sensor (IMU): 4 mA",
+      "Angle Servo Motor (0–180°): 180 mA",
+      "USB Keyboard & Mouse Adapter: 25 mA"
+    ],
+    "extMa": 209,
+    "onboardMa": 39,
+    "total": 293
+  },
+  "warnings": [
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "instanceId": "inst_3", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): USB Keyboard & Mouse Adapter can block for up to 500 ms, which may starve START Button (updateButtonStart() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "instanceId": "inst_3", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): USB Keyboard & Mouse Adapter can block for up to 500 ms, which may starve SELECT Button (updateButtonSelect() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_start", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): OLED Display 0.96\" can block for up to 30 ms, which may starve START Button (updateButtonStart() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_select", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): OLED Display 0.96\" can block for up to 30 ms, which may starve SELECT Button (updateButtonSelect() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_start", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): Red LED can block for up to 5000 ms, which may starve START Button (updateButtonStart() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_select", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): Red LED can block for up to 5000 ms, which may starve SELECT Button (updateButtonSelect() requires ≤ 20 ms)."
+    }
+  ]
+}

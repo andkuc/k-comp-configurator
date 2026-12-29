@@ -1,0 +1,44 @@
+{
+  "links": [],
+  "name": "Starter Lab",
+  "nodes": [
+    {
+      "boardId": "kcomp-v2",
+      "carrierId": null,
+      "codeBlocks": [],
+      "codeProfile": "board-driver-cpp",
+      "id": "node_0",
+      "modules": [
+        {
+          "compId": "bmi160",
+          "i2cHeader": "H2",
+          "pinMap": { "GND": "H2_GND", "SCL": "H2_SCL", "SDA": "H2_SDA", "VIN": "H2_VCC" },
+          "position": null,
+          "rotation": 0
+        },
+        { "compId": "sg90-180", "i2cHeader": null, "pinMap": { "5V": "PWR_5V", "GND": "PWR_GND1", "PWM": "D9" }, "position": null, "rotation": 0 },
+        {
+          "compId": "ch9329",
+          "i2cHeader": null,
+          "pinMap": { "5V": "H1_VCC", "GND": "PWR_GND2", "RX": "D7", "TX": "D6" },
+          "position": null,
+          "rotation": 0
+        }
+      ],
+      "onboard": {
+        "onboard_buzzer": false,
+        "onboard_distance": false,
+        "onboard_joystick": false,
+        "onboard_led": true,
+        "onboard_oled": true,
+        "onboard_pot": true,
+        "onboard_select": true,
+        "onboard_start": true,
+        "onboard_wireless": false
+      },
+      "powerDistribution": "smart"
+    }
+  ],
+  "schema": "kcomp-project/1",
+  "uiPrefs": { "codeHints": true, "snapToGrid": true, "wireMode": "smart" }
+}

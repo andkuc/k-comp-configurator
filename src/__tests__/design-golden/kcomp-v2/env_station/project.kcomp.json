@@ -1,0 +1,45 @@
+{
+  "links": [],
+  "name": "Environmental Monitor",
+  "nodes": [
+    {
+      "boardId": "kcomp-v2",
+      "carrierId": null,
+      "codeBlocks": [],
+      "codeProfile": "board-driver-cpp",
+      "id": "node_0",
+      "modules": [
+        {
+          "compId": "bmp280",
+          "i2cHeader": "H1",
+          "pinMap": { "GND": "H1_GND", "SCL": "H1_SCL", "SDA": "H1_SDA", "VCC": "H1_VCC" },
+          "position": null,
+          "rotation": 0
+        },
+        {
+          "compId": "aht10",
+          "i2cHeader": "H2",
+          "pinMap": { "GND": "H2_GND", "SCL": "H2_SCL", "SDA": "H2_SDA", "VIN": "H2_VCC" },
+          "position": null,
+          "rotation": 0
+        },
+        { "compId": "mq135", "i2cHeader": null, "pinMap": { "AO": "A3", "GND": "PWR_GND1", "VCC": "PWR_5V" }, "position": null, "rotation": 0 },
+        { "compId": "ds18b20", "i2cHeader": null, "pinMap": { "5V": "H3_VCC", "DQ": "D8", "GND": "PWR_GND2" }, "position": null, "rotation": 0 }
+      ],
+      "onboard": {
+        "onboard_buzzer": false,
+        "onboard_distance": false,
+        "onboard_joystick": false,
+        "onboard_led": false,
+        "onboard_oled": true,
+        "onboard_pot": false,
+        "onboard_select": true,
+        "onboard_start": true,
+        "onboard_wireless": false
+      },
+      "powerDistribution": "smart"
+    }
+  ],
+  "schema": "kcomp-project/1",
+  "uiPrefs": { "codeHints": true, "snapToGrid": true, "wireMode": "smart" }
+}

@@ -1,0 +1,446 @@
+{
+  "batteryMonitor": null,
+  "circuitSummary": null,
+  "currentBudget": { "max": 500, "total": 227 },
+  "dipStates": [
+    {
+      "defaultOn": true,
+      "id": 1,
+      "lockedOn": true,
+      "name": "Auto-Reset (MCP2221)",
+      "note": "Keep ON for USB Sketch Upload!",
+      "on": true,
+      "pin": "RESET",
+      "reason": "USB Upload Auto-Reset (Always ON)",
+      "shortName": "Reset"
+    },
+    {
+      "defaultOn": true,
+      "id": 2,
+      "name": "Red LED (~D5)",
+      "note": "OFF if ~D5 is used externally",
+      "on": false,
+      "onboardId": "onboard_led",
+      "pin": "D5",
+      "reason": "OFF",
+      "shortName": "LED"
+    },
+    {
+      "defaultOn": true,
+      "id": 3,
+      "name": "Potentiometer (A0)",
+      "note": "OFF if A0 is used externally",
+      "on": false,
+      "onboardId": "onboard_pot",
+      "pin": "A0",
+      "reason": "OFF",
+      "shortName": "Pot"
+    },
+    {
+      "defaultOn": true,
+      "id": 4,
+      "name": "START Button (~D3)",
+      "note": "OFF if ~D3 is used externally",
+      "on": true,
+      "onboardId": "onboard_start",
+      "pin": "D3",
+      "reason": "START Button (~D3) active",
+      "shortName": "START"
+    },
+    {
+      "defaultOn": true,
+      "id": 5,
+      "name": "SELECT Button (D4)",
+      "note": "OFF if D4 is used externally",
+      "on": true,
+      "onboardId": "onboard_select",
+      "pin": "D4",
+      "reason": "SELECT Button (D4) active",
+      "shortName": "SELECT"
+    },
+    {
+      "defaultOn": true,
+      "id": 6,
+      "name": "Buzzer (~D9)",
+      "note": "OFF if ~D9 is used externally (e.g. Servo)",
+      "on": false,
+      "onboardId": "onboard_buzzer",
+      "pin": "D9",
+      "reason": "OFF",
+      "shortName": "Buzzer"
+    },
+    {
+      "defaultOn": true,
+      "id": 7,
+      "name": "Wireless Slot RX (~D6)",
+      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D6",
+      "on": false,
+      "onboardId": "onboard_wireless",
+      "pin": "D6",
+      "reason": "OFF",
+      "shortName": "RX"
+    },
+    {
+      "defaultOn": true,
+      "id": 8,
+      "name": "Wireless Slot TX (D7)",
+      "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D7",
+      "on": false,
+      "onboardId": "onboard_wireless",
+      "pin": "D7",
+      "reason": "OFF",
+      "shortName": "TX"
+    }
+  ],
+  "netlist": {
+    "boardId": "kcomp-v2",
+    "carrierEnabled": false,
+    "logicVoltage": 5,
+    "nets": [
+      {
+        "boardPinIds": ["H1_VCC", "H2_VCC", "PWR_5V", "H3_VCC"],
+        "endpoints": [
+          { "boardPinId": "H1_VCC", "compId": "bmp280", "compName": "BMP280", "compPinId": "VCC", "compPinRole": "I2C_VCC", "instanceId": "inst_1" },
+          { "boardPinId": "H2_VCC", "compId": "aht10", "compName": "AHT10", "compPinId": "VIN", "compPinRole": "I2C_VCC", "instanceId": "inst_2" },
+          {
+            "boardPinId": "PWR_5V",
+            "compId": "mq135",
+            "compName": "MQ-135 Air Quality",
+            "compPinId": "VCC",
+            "compPinRole": "POWER_5V",
+            "instanceId": "inst_3"
+          },
+          { "boardPinId": "H3_VCC", "compId": "ds18b20", "compName": "DS18B20", "compPinId": "5V", "compPinRole": "POWER_5V", "instanceId": "inst_4" }
+        ],
+        "id": "NET_5V",
+        "kind": "power",
+        "label": "+5V"
+      },
+      {
+        "boardPinIds": ["A3"],
+        "endpoints": [
+          {
+            "boardPinId": "A3",
+            "compId": "mq135",
+            "compName": "MQ-135 Air Quality",
+            "compPinId": "AO",
+            "compPinRole": "ANALOG",
+            "instanceId": "inst_3"
+          }
+        ],
+        "id": "NET_A3",
+        "kind": "signal",
+        "label": "A3 (Analog)"
+      },
+      {
+        "boardPinIds": ["D8"],
+        "endpoints": [{ "boardPinId": "D8", "compId": "ds18b20", "compName": "DS18B20", "compPinId": "DQ", "compPinRole": "DIGITAL", "instanceId": "inst_4" }],
+        "id": "NET_D8",
+        "kind": "signal",
+        "label": "D8"
+      },
+      {
+        "boardPinIds": ["H1_GND", "H2_GND", "PWR_GND1", "PWR_GND2"],
+        "endpoints": [
+          { "boardPinId": "H1_GND", "compId": "bmp280", "compName": "BMP280", "compPinId": "GND", "compPinRole": "I2C_GND", "instanceId": "inst_1" },
+          { "boardPinId": "H2_GND", "compId": "aht10", "compName": "AHT10", "compPinId": "GND", "compPinRole": "I2C_GND", "instanceId": "inst_2" },
+          {
+            "boardPinId": "PWR_GND1",
+            "compId": "mq135",
+            "compName": "MQ-135 Air Quality",
+            "compPinId": "GND",
+            "compPinRole": "GND",
+            "instanceId": "inst_3"
+          },
+          { "boardPinId": "PWR_GND2", "compId": "ds18b20", "compName": "DS18B20", "compPinId": "GND", "compPinRole": "GND", "instanceId": "inst_4" }
+        ],
+        "id": "NET_GND",
+        "kind": "gnd",
+        "label": "GND"
+      },
+      {
+        "boardPinIds": ["H1_SCL", "H2_SCL"],
+        "endpoints": [
+          { "boardPinId": "H1_SCL", "compId": "bmp280", "compName": "BMP280", "compPinId": "SCL", "compPinRole": "I2C_SCL", "instanceId": "inst_1" },
+          { "boardPinId": "H2_SCL", "compId": "aht10", "compName": "AHT10", "compPinId": "SCL", "compPinRole": "I2C_SCL", "instanceId": "inst_2" }
+        ],
+        "id": "NET_I2C_SCL",
+        "kind": "i2c",
+        "label": "I2C_SCL"
+      },
+      {
+        "boardPinIds": ["H1_SDA", "H2_SDA"],
+        "endpoints": [
+          { "boardPinId": "H1_SDA", "compId": "bmp280", "compName": "BMP280", "compPinId": "SDA", "compPinRole": "I2C_SDA", "instanceId": "inst_1" },
+          { "boardPinId": "H2_SDA", "compId": "aht10", "compName": "AHT10", "compPinId": "SDA", "compPinRole": "I2C_SDA", "instanceId": "inst_2" }
+        ],
+        "id": "NET_I2C_SDA",
+        "kind": "i2c",
+        "label": "I2C_SDA"
+      }
+    ],
+    "stats": { "i2cDevices": 3, "powerNets": 2, "totalConnections": 14, "totalNets": 6, "uartChannels": 0 },
+    "unconnectedPins": []
+  },
+  "onboardStates": {
+    "onboard_buzzer": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 6,
+        "name": "Buzzer (~D9)",
+        "note": "OFF if ~D9 is used externally (e.g. Servo)",
+        "on": false,
+        "onboardId": "onboard_buzzer",
+        "pin": "D9",
+        "reason": "OFF",
+        "shortName": "Buzzer"
+      },
+      "isBlocked": false,
+      "isOn": false
+    },
+    "onboard_distance": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": false },
+    "onboard_joystick": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": false },
+    "onboard_led": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 2,
+        "name": "Red LED (~D5)",
+        "note": "OFF if ~D5 is used externally",
+        "on": false,
+        "onboardId": "onboard_led",
+        "pin": "D5",
+        "reason": "OFF",
+        "shortName": "LED"
+      },
+      "isBlocked": false,
+      "isOn": false
+    },
+    "onboard_oled": { "blockReason": "", "dip": null, "isBlocked": false, "isOn": true },
+    "onboard_pot": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 3,
+        "name": "Potentiometer (A0)",
+        "note": "OFF if A0 is used externally",
+        "on": false,
+        "onboardId": "onboard_pot",
+        "pin": "A0",
+        "reason": "OFF",
+        "shortName": "Pot"
+      },
+      "isBlocked": false,
+      "isOn": false
+    },
+    "onboard_select": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 5,
+        "name": "SELECT Button (D4)",
+        "note": "OFF if D4 is used externally",
+        "on": true,
+        "onboardId": "onboard_select",
+        "pin": "D4",
+        "reason": "SELECT Button (D4) active",
+        "shortName": "SELECT"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_start": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 4,
+        "name": "START Button (~D3)",
+        "note": "OFF if ~D3 is used externally",
+        "on": true,
+        "onboardId": "onboard_start",
+        "pin": "D3",
+        "reason": "START Button (~D3) active",
+        "shortName": "START"
+      },
+      "isBlocked": false,
+      "isOn": true
+    },
+    "onboard_wireless": {
+      "blockReason": "",
+      "dip": {
+        "defaultOn": true,
+        "id": 7,
+        "name": "Wireless Slot RX (~D6)",
+        "note": "ON only for onboard HC-05 / ESP-8266; OFF for external D6",
+        "on": false,
+        "onboardId": "onboard_wireless",
+        "pin": "D6",
+        "reason": "OFF",
+        "shortName": "RX"
+      },
+      "isBlocked": false,
+      "isOn": false
+    }
+  },
+  "pendingPins": [],
+  "pinClaims": {
+    "A3": { "compName": "MQ-135 Air Quality", "compPinId": "AO", "instanceId": "inst_3" },
+    "D8": { "compName": "DS18B20", "compPinId": "DQ", "instanceId": "inst_4" }
+  },
+  "pinOccupancy": {
+    "A0": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "A1": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "A2": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "A3": {
+      "claim": { "compName": "MQ-135 Air Quality", "compPinId": "AO", "instanceId": "inst_3" },
+      "isFree": false,
+      "onboard": null,
+      "partId": null,
+      "parts": []
+    },
+    "A4": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "A5": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D0": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "D1": { "claim": null, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "D10": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D11": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D12": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D13": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D2": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D3": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#22c55e", "dip": 4, "hardwired": false, "name": "START Button", "onboardId": "onboard_start" },
+      "partId": null,
+      "parts": []
+    },
+    "D4": {
+      "claim": null,
+      "isFree": false,
+      "onboard": { "color": "#0ea5e9", "dip": 5, "hardwired": false, "name": "SELECT Button", "onboardId": "onboard_select" },
+      "partId": null,
+      "parts": []
+    },
+    "D5": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D6": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D7": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "D8": { "claim": { "compName": "DS18B20", "compPinId": "DQ", "instanceId": "inst_4" }, "isFree": false, "onboard": null, "partId": null, "parts": [] },
+    "D9": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DCJ_MINUS": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DCJ_PLUS": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_ECHO": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_TRIG": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "DIST_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_3V3": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_CHPD": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_NC1": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_NC2": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_RES": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_RX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "ESP_TX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "EXT_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "EXT_VIN": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H1_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H2_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "H3_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_RX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_TX": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "HC05_VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_3V3": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_5V": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_GND1": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_GND2": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_IOREF": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_NC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_RESET": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "PWR_VIN": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_AREF": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_GND": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
+    "TOP_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
+  },
+  "shieldSummary": null,
+  "sram": {
+    "breakdown": [
+      "System base & Serial: 210 B",
+      "OLED (Full): 1030 B",
+      "START: 26 B",
+      "SELECT: 26 B",
+      "Pressure & Temp Sensor: 30 B",
+      "Humidity & Temp Sensor: 1 B",
+      "Air Quality Gas Sensor: 44 B",
+      "Waterproof Temp Probe: 12 B",
+      "Tip: Switch OLED to Paged to save 894 B RAM"
+    ],
+    "total": 2048,
+    "used": 1379
+  },
+  "supplies": [],
+  "supplyLoads": [],
+  "uartAssignments": {},
+  "usbCurrent": {
+    "base": 45,
+    "breakdown": [
+      "K-Comp V2 base: 45 mA",
+      "Onboard OLED: 20 mA",
+      "Pressure & Temp Sensor: 3 mA",
+      "Humidity & Temp Sensor: 4 mA",
+      "Air Quality Gas Sensor: 150 mA",
+      "Waterproof Temp Probe: 3 mA"
+    ],
+    "extMa": 160,
+    "onboardMa": 22,
+    "total": 227
+  },
+  "warnings": [
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "instanceId": "inst_2", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): Humidity & Temp Sensor can block for up to 80 ms, which may starve START Button (updateButtonStart() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "instanceId": "inst_2", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): Humidity & Temp Sensor can block for up to 80 ms, which may starve SELECT Button (updateButtonSelect() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "instanceId": "inst_3", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): Air Quality Gas Sensor can block for up to 500 ms, which may starve START Button (updateButtonStart() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "instanceId": "inst_3", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): Air Quality Gas Sensor can block for up to 500 ms, which may starve SELECT Button (updateButtonSelect() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_start", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): OLED Display 0.96\" can block for up to 30 ms, which may starve START Button (updateButtonStart() requires ≤ 20 ms)."
+    },
+    {
+      "advisory": true,
+      "critical": false,
+      "target": { "onboardId": "onboard_select", "panIfOffscreen": true },
+      "text": "Timing advisory (kcomp-avr-v2): OLED Display 0.96\" can block for up to 30 ms, which may starve SELECT Button (updateButtonSelect() requires ≤ 20 ms)."
+    }
+  ]
+}

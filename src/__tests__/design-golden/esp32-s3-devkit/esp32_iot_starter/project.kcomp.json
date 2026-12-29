@@ -1,0 +1,40 @@
+{
+  "links": [],
+  "name": "IoT Sensor Node",
+  "nodes": [
+    {
+      "boardId": "esp32-s3-devkit",
+      "carrierId": "breadboard-center",
+      "codeBlocks": [],
+      "codeProfile": "generic-scaffold",
+      "id": "node_0",
+      "modules": [
+        {
+          "compId": "bmi160",
+          "i2cHeader": "I2C0",
+          "pinMap": { "GND": "GND_L1", "SCL": "GPIO9", "SDA": "GPIO8", "VIN": "3V3_L1" },
+          "position": null,
+          "rotation": 0
+        },
+        {
+          "compId": "aht10",
+          "i2cHeader": "I2C0",
+          "pinMap": { "GND": "GND_R1", "SCL": "GPIO9", "SDA": "GPIO8", "VIN": "3V3_L2" },
+          "position": null,
+          "rotation": 0
+        },
+        {
+          "compId": "gy-neo6m",
+          "i2cHeader": null,
+          "pinMap": { "GND": "GND_R2", "RX": "GPIO17", "TX": "GPIO18", "VCC": "3V3_L1" },
+          "position": null,
+          "rotation": 0
+        }
+      ],
+      "onboard": { "onboard_rgb_led": true, "onboard_wifi": true },
+      "powerDistribution": "smart"
+    }
+  ],
+  "schema": "kcomp-project/1",
+  "uiPrefs": { "codeHints": true, "snapToGrid": true, "wireMode": "smart" }
+}

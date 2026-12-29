@@ -1,0 +1,28 @@
+{
+  "links": [],
+  "name": "",
+  "nodes": [
+    {
+      "boardId": "kcomp-v2",
+      "carrierId": null,
+      "codeBlocks": [],
+      "codeProfile": "board-driver-cpp",
+      "id": "node_0",
+      "modules": [],
+      "onboard": {
+        "onboard_buzzer": false,
+        "onboard_distance": false,
+        "onboard_joystick": false,
+        "onboard_led": false,
+        "onboard_oled": false,
+        "onboard_pot": false,
+        "onboard_select": false,
+        "onboard_start": false,
+        "onboard_wireless": false
+      },
+      "powerDistribution": "smart"
+    }
+  ],
+  "schema": "kcomp-project/1",
+  "uiPrefs": { "codeHints": true, "snapToGrid": true, "wireMode": "smart" }
+}
