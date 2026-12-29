@@ -84,11 +84,17 @@ describe('Hardware Constraint Engine — Pin Governance & Conflicts', () => {
     expect(state.onboard.onboard_pot).toBe(true);
     expect(state.onboard.onboard_joystick).toBe(true);
 
-    const pending = derive().pendingPins;
-    expect(pending.some((p) => p.def.id === 'mq2')).toBe(true);
-
-    const warns = derive().warnings;
-    expect(warns.some((w) => w.actionNeeded)).toBe(true);
+    const { instanceId } = state.active.find((a) => a.compId === 'mq2')!;
+    expect(derive().pendingPins).toEqual([
+      { instanceId, compId: 'mq2', pinId: 'AO', allowedTypes: ['ANALOG'], eligibleOnboard: [expect.objectContaining({ id: 'A0' })] }
+    ]);
+    expect(derive().warnings.filter((w) => w.actionNeeded)).toEqual([{
+      critical: true,
+      actionNeeded: true,
+      text: 'Action Needed: Smoke & Gas Sensor (AO) needs a free ANALOG pin. Disable an onboard component to auto-connect:',
+      quickActions: [{ onboardId: 'onboard_pot', label: 'Potentiometer (S1-3) → A0' }],
+      target: { instanceId, pinId: 'A0', dipNum: 3, panIfOffscreen: true }
+    }]);
 
     // Manually freeing onboard potentiometer (S1-3) auto-connects the pending MQ-2 pin to A0
     toggleOnboardComponent('onboard_pot');

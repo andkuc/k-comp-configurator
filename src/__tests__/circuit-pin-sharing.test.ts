@@ -90,7 +90,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const module = await add('ds18b20');
     expect(pinOf(module, 'DQ')).toBeNull();
     expect(autoConnectPendingPins(state)).toEqual([]);
-    expect(derive().pendingPins.map((p) => p.pinSpec.id)).toEqual(['DQ']);
+    expect(derive().pendingPins.map((p) => p.pinId)).toEqual(['DQ']);
   });
 
   it('GND and the supply are for all, and old names of the claims stay as they were', async () => {

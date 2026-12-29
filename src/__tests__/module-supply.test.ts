@@ -271,7 +271,7 @@ describe('the board and its own supply are left alone', () => {
     delete saved.nodes[0].circuit;
     await openProject(saved);
     expect(state.active[0].supplyNets).toBeUndefined();
-    expect(derive().pendingPins.map((p) => p.pinSpec.id)).toEqual(['5V']);
+    expect(derive().pendingPins.map((p) => p.pinId)).toEqual(['5V']);
     await design('kcomp-v2', []);
     expect(JSON.stringify(serializeProjectDocument())).not.toContain('supplyNets');
   });

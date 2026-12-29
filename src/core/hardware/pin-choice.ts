@@ -215,9 +215,10 @@ export function getPendingPins(design: Design): PendingPinEntry[] {
     const def = getCompDef(inst.compId);
     if (!def) return [];
     return def.pins.filter((spec) => isPinOpen(inst, spec)).map((spec) => ({
-      inst,
-      def,
-      pinSpec: spec,
+      instanceId: inst.instanceId,
+      compId: def.id,
+      pinId: spec.id,
+      allowedTypes: spec.allowedTypes ?? ['IO'],
       eligibleOnboard: getSuitableBoardPins(design, { spec, def, instanceId: inst.instanceId }).filter(
         ({ takenBy, circuitBy, onboardBy }) => !takenBy && !circuitBy && onboardBy && !onboardBy.lockedBySlot && !onboardBy.hardwired
       )

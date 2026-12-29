@@ -12,11 +12,10 @@ export const pendingPinsRule: HardwareConstraintRule = {
   id: 'pending-unassigned-pins',
   evaluate({ pendingPins }: HardwareRuleContext): WarningItem[] {
     const warns: WarningItem[] = [];
-    for (const pp of pendingPins) {
-      const capStr = (pp.pinSpec.allowedTypes || ['IO']).join('/');
+    for (const { instanceId, compId, pinId, allowedTypes, eligibleOnboard } of pendingPins) {
       const seenOb = new Set<string>();
       const quickBtns: WarningQuickAction[] = [];
-      for (const c of pp.eligibleOnboard) {
+      for (const c of eligibleOnboard) {
         if (!c.onboardBy || seenOb.has(c.onboardBy.onboardId)) continue;
         seenOb.add(c.onboardBy.onboardId);
         quickBtns.push({
@@ -24,14 +23,14 @@ export const pendingPinsRule: HardwareConstraintRule = {
           label: `${c.onboardBy.name}${c.onboardBy.dip ? ' (S1-' + c.onboardBy.dip + ')' : ''} → ${c.id}`
         });
       }
-      const firstElig = pp.eligibleOnboard[0];
+      const firstElig = eligibleOnboard[0];
       warns.push({
         critical: true,
         actionNeeded: true,
-        text: t('warn.actionNeeded', { name: getDisplayLabel(pp.def), pin: pp.pinSpec.id, caps: capStr }),
+        text: t('warn.actionNeeded', { name: getDisplayLabel(getCompDef(compId)), pin: pinId, caps: allowedTypes.join('/') }),
         quickActions: quickBtns.slice(0, 4),
         target: {
-          instanceId: pp.inst.instanceId,
+          instanceId,
           pinId: firstElig ? firstElig.id : null,
           dipNum: firstElig && firstElig.onboardBy ? firstElig.onboardBy.dip : null,
           panIfOffscreen: true

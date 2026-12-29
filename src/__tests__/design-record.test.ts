@@ -4,6 +4,7 @@
 // The random designs behind `npm run compare:designs` (#210): the same every time, and nothing but data goes to the other version
 import { describe, expect, it } from 'vitest';
 import { listBoards } from '../boards';
+import { CATALOG } from '../catalog';
 import { recordDesign } from './design-record/record';
 import { repeatDesign, rollDesign, type DesignPlan } from './design-record/random-designs';
 import { STEP_NAMES } from './design-record/steps';
@@ -41,6 +42,17 @@ describe('random designs', () => {
     for (const seed of seedsTo(30)) {
       const { built, opened } = await repeatDesign(await rollDesign(seed));
       expect([built.error, opened.error], `design ${seed}`).toEqual([undefined, undefined]);
+    }
+  });
+
+  it('no result carries a drawing: it would differ in every design when somebody edits the drawing or its line ends (#223)', async () => {
+    const drawings = CATALOG.components.map((c) => c.svgFile).filter((file) => file !== undefined);
+    expect(drawings.length).toBeGreaterThan(20);
+    for (const seed of seedsTo(30)) {
+      for (const [way, results] of Object.entries(await repeatDesign(await rollDesign(seed)))) {
+        const carriers = Object.entries(results).filter(([, value]) => drawings.some((file) => JSON.stringify(value)?.includes(file)));
+        expect(carriers.map(([name]) => name), `design ${seed}, ${way}`).toEqual([]);
+      }
     }
   });
 

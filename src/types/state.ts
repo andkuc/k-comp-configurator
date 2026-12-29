@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import type { ComponentDef, ComponentPinSpec } from './catalog';
 import type { DipSwitchSpec } from './board';
 import type { CodeBlockInstance, PinAttachment, ProjectProposal, WireWaypoint } from './project';
 import type { CodeProfileId } from './codegen';
@@ -141,11 +140,15 @@ export interface SuitableBoardPin {
   isDefaultI2c?: boolean;
 }
 
+/** A module pin that needs a wire and has none. Module and pin only by ID, as everywhere in what is worked out. */
 export interface PendingPinEntry {
-  inst: ActiveComponentInstance;
-  def: ComponentDef;
-  pinSpec: ComponentPinSpec;
-  eligibleOnboard: SuitableBoardPin[];
+  readonly instanceId: string;
+  readonly compId: string;
+  readonly pinId: string;
+  /** Kinds of board pins it can go to. */
+  readonly allowedTypes: ReadonlyArray<string>;
+  /** Pins that a part of the board could give up for it. */
+  readonly eligibleOnboard: ReadonlyArray<SuitableBoardPin>;
 }
 
 export interface ViewBoxRect {
