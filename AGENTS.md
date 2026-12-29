@@ -54,7 +54,7 @@
    - `server/compile-service/` must remain **zero external npm dependencies** (Node 22 built-ins only). Docker images are built **locally only** (no automated public GHCR image publishing).
    - Server profiles and optional Bearer tokens live **only** in browser `localStorage` (`settingsStore`) — never in `.kcomp.json` or `#cfg=` share links.
 6. **Clean Modernization (No Legacy Baggage):**
-   - Backwards compatibility to obsolete pre-v1 formats is not required; keep schemas clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-driver-pack/3`).
+   - Backwards compatibility to obsolete pre-v1 formats is not required; keep schemas clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-driver-pack/3`). From v1 on, a format that a release has published is a promise (§5.4).
    - Every `kcomp_*.h` header emitted by the configurator must exist verbatim (exact lowercase) in a registered `DriverPack` under `src/catalog/packs/` (verified by `src/__tests__/integrity.test.ts`).
 
 ---
@@ -91,3 +91,20 @@ To preserve deep reasoning quality without wasting context tokens on megabyte da
    - **Sync driver packs & board bundles (pinned in `sync-sources.json`):** `npm run sync` (all enabled sources) or `npm run sync -- --source <id> [--dry-run] [--local=<path>]`. `npm run pack:sync` is a shortcut for `--source kcomp-avr-v2`. To move to a new upstream release, bump `ref` in `sync-sources.json` (and matching board `compile` pins) first; `--ref=<tag>` without that bump only warns and fails the version-pin test.
 2. **Always Read Real Logic & Schemas Thoroughly:** The rule above applies **only** to tabular/generated data files — never skip reading actual application code (`src/core/`, `src/services/`, `src/ui/`, `src/workspaces/`) or JSON Schemas (`docs/schemas/`).
 3. **Scope Code Searches Cleanly:** Exclude `src/catalog/packs/` when grepping for TypeScript symbols so search output stays clean and noise-free. See the **Task → Files** table in `docs/ARCHITECTURE.md` for fast entry points.
+
+---
+
+## 5. Definition of Done
+
+A gate guarantees, a text only reminds. Each point says what checks it: a script in CI, or the reviewer until the ticket named there brings the script.
+
+1. **Leave it better, measurably.** Whoever changes a file or function that stands on a baseline (`MAX_LINES_BASELINE`, `COMPLEXITY_BASELINE`) lowers its value in the same ticket. Purely mechanical edits (a rename, a moved import) are exempt. *(Growth: `npm run check:arch`. Lowering: review, script with `#216`.)*
+2. **One commit, one purpose,** in this order: tests that guard the current behavior, refactoring that changes no behavior, fix or feature. A mechanical change across many files is a commit of its own. Whoever does not commit hands the steps over one by one. *(Review.)*
+3. **Every new rule gets a gate.** What no script can check becomes a question of the review, not one more rule. Text that only repeats what a gate reports is removed. *(Review.)*
+4. **Published formats are a promise.** Every project file and share link that a release has written stays readable. A change of a format needs a migration and a sample file of the old one. *(Review, script with `#212`.)*
+5. **Everything from outside is untrusted:** project files, share links, serial data, answers of servers. Validate it where it comes in, escape it where it goes into the page. *(Review, script with `#211`.)*
+6. **No silent failure.** A swallowed error says in a comment why it does no harm. For all others the user learns what happened and what to do. *(Review, script with `#213`.)*
+7. **Checks are part of the product.** A script that proved a change belongs into the repo if it would prove the next one, too. *(Review, first ones with `#210`.)*
+8. **Decisions are written down:** context, choice, rejected alternatives. They stand in the resolution note of the ticket until `#217` gives them a place of their own. *(Review.)*
+9. **A fresh session reviews.** `/review-diff` runs before the commit, in a session that did not write the code. The author does not approve their own change. *(Maintainer.)*
+10. **Explainable to a student.** If it takes more than a paragraph to say what a module does and why, it is not simple enough yet. *(Review.)*
