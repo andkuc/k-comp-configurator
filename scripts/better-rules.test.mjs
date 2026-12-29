@@ -74,6 +74,13 @@ test('better-rules: a function that gets another name or file is still the same 
   assert.deepEqual(move(`${FILE}#h`, { [FILE]: RENAMED.replace('n > 1', 'n > 2') }, 80), [`${FILE}#h: is new in the list with 80 branches`]);
 });
 
+test('better-rules: a lower limit brings functions into the list, which is no fault of those that did not change', () => {
+  const old = { list: {}, files: { [FILE]: CODE } };
+  const list = { complexity: { [`${FILE}#f`]: 30 } };
+  assert.deepEqual(find(old, { list, files: { [FILE]: CODE } }), []);
+  assert.deepEqual(find(old, { list, files: { [FILE]: CHANGED } }), [`${FILE}#f: is new in the list with 30 branches`]);
+});
+
 test('better-rules: for a file that changes any of its numbers will do', () => {
   const list = (lines, values, branches) => ({ lines: { [FILE]: lines }, 'markup.values': { [FILE]: values }, ...(branches && { complexity: { [`${FILE}#g`]: branches } }) });
   const old = { list: list(600, 5, 50), files: { [FILE]: CODE } };

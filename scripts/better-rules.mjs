@@ -90,8 +90,10 @@ export function findNotBetter({ before, now, changed }) {
     const old = findBefore(entry, { gone, listed, shapeBefore, shapeNow });
     if (old && old.key !== key) gone.splice(gone.indexOf(old), 1);
     const { counts } = RULES[rule];
-    if (!old) report(key, `is new in the list with ${value} ${counts}`);
-    else if (value > old.value) report(key, `went from ${old.value} to ${value} ${counts}`);
+    if (!old) {
+      // The same code as before is only new in the list because the limit got lower
+      if (shapeBefore(key) !== shapeNow(key)) report(key, `is new in the list with ${value} ${counts}`);
+    } else if (value > old.value) report(key, `went from ${old.value} to ${value} ${counts}`);
     else if (value < old.value) betterFiles.add(file);
     else if (rule !== 'complexity') sameFiles.set(file, old.file);
     else if ((old.key !== key || changed.has(file)) && shapeBefore(old.key) !== shapeNow(key)) report(key, `has changed and still has ${value} ${counts}`);

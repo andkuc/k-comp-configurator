@@ -10,7 +10,7 @@ export const BASELINES_FILE = 'scripts/baselines.json';
 /** `counts`: what the number is, `todo`: what to do when it is too high. The key is a file, for branches `file#outer.inner`. */
 export const RULES = {
   lines: { tag: 'LOC', limit: 550, counts: 'lines', todo: 'split it' },
-  complexity: { tag: 'COMPLEXITY', limit: 40, counts: 'branches', todo: 'move a part of it into a function of its own' },
+  complexity: { tag: 'COMPLEXITY', limit: 25, counts: 'branches', todo: 'move a part of it into a function of its own' },
   ...Object.fromEntries(Object.entries(MARKUP_KINDS).map(([kind, says]) => [`markup.${kind}`, { tag: 'MARKUP', limit: 0, ...says }]))
 };
 
