@@ -4,6 +4,7 @@
 // every text in it is escaped. What goes past that is counted per file and may only shrink; a value in a place where escaping
 // does not help is an error everywhere. Unit-tested in markup-rules.test.mjs.
 import ts from 'typescript';
+import { CODE_IN_MARKUP } from './policy-rules.mjs';
 
 /**
  * Files that go past html`…` and setHtml(). Numbers may only shrink and no entry may be added; a renamed or moved file takes its
@@ -11,9 +12,12 @@ import ts from 'typescript';
  * - `writes`: markup put into the page directly (innerHTML, insertAdjacentHTML, document.write …). Emptying with `''` is free.
  * - `values`: `${…}` in ordinary strings with markup, where nothing escapes by itself.
  * - `raw`: uses of rawHtml(), and casts to `Html`.
+ * - `code`: strings with a script in their markup, which the policy of the page (index.html) does not run. The iBOM is a page of its
+ *   own with a policy of its own.
  */
 export const MARKUP_BASELINE = {
   'src/catalog/module-markdown.ts': { values: 12 },
+  'src/core/shield/export/ibom.ts': { code: 1 },
   'src/i18n/index.ts': { writes: 3, values: 4 },
   'src/ui/api-browser.ts': { writes: 2, values: 88 },
   'src/ui/api-compat-badge.ts': { values: 5 },
@@ -50,7 +54,8 @@ const HAS_TAG = /<\/[a-z][\w:-]*\s*>|<[a-z][\w:-]*\s[^<>]*=|<[a-z][^<>]*\/>|<[bh
 const WHAT_TO_DO = {
   writes: ['writes markup into the page directly', 'use setHtml() or appendHtml() of src/ui/markup.ts'],
   values: ['puts values into markup in ordinary strings', 'use html`…` of src/core/html.ts, which escapes by itself'],
-  raw: ['declares strings to be finished markup', 'use html`…`; rawHtml() is only for markup that comes with the app']
+  raw: ['declares strings to be finished markup', 'use html`…`; rawHtml() is only for markup that comes with the app'],
+  code: ['has a script in its markup, which the policy of the page does not run', 'use addEventListener()']
 };
 const KINDS = Object.keys(WHAT_TO_DO);
 
@@ -97,6 +102,9 @@ function valuesInString(node) {
   const isSum = ts.isBinaryExpression(node) && node.operatorToken.kind === K.PlusToken;
   return isSum && [node.left, node.right].some((side) => ts.isStringLiteralLike(side) && HAS_TAG.test(side.text)) ? [node] : [];
 }
+
+/** Whether a string has a script in its markup: an element, onclick="…" or javascript: */
+const hasCode = (node) => (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) && CODE_IN_MARKUP.test(textsOf(node).join('…'));
 
 /**
  * Where each value of a template stands: `text`, `quotes` (of an attribute), `tag` (outside of quotes), `unquoted` (right after
@@ -183,7 +191,7 @@ function misplacedIn(node, checker) {
 
 /**
  * Measures source files with the types of the compiler. `files`: `[{ rel, path }]`, `compilerOptions` as in tsconfig.json.
- * Returns `{ rel, writes, values, raw, misplaced }` per file: line numbers, and messages for `misplaced`.
+ * Returns `{ rel, writes, values, raw, code, misplaced }` per file: line numbers, and messages for `misplaced`.
  */
 export function measureMarkup(files, compilerOptions) {
   const { options } = ts.convertCompilerOptionsFromJson(compilerOptions, process.cwd());
@@ -192,10 +200,11 @@ export function measureMarkup(files, compilerOptions) {
   return files.map(({ rel, path }) => {
     const source = program.getSourceFile(path);
     const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-    const found = { rel, writes: [], values: [], raw: [], misplaced: [] };
+    const found = { rel, writes: [], values: [], raw: [], code: [], misplaced: [] };
     const visit = (node) => {
       if (isDirectWrite(node, checker)) found.writes.push(lineOf(node));
       if (isRaw(node)) found.raw.push(lineOf(node));
+      if (hasCode(node)) found.code.push(lineOf(node));
       found.values.push(...valuesInString(node).map(lineOf));
       found.misplaced.push(...misplacedIn(node, checker).map((it) => ({ line: lineOf(it.node), message: `\${${it.node.getText()}} ${it.why}` })));
       ts.forEachChild(node, visit);

@@ -40,8 +40,11 @@ export function findChrome(explicit, { platform = process.platform, env = proces
   return hit;
 }
 
-/** Starts a headless browser on a free DevTools port with a throw-away profile. */
-export async function launchChrome(executable, { headless = true, timeoutMs = 20000 } = {}) {
+/**
+ * Starts a headless browser on a free DevTools port with a throw-away profile. `webgl`: also where there is no graphics card, like
+ * on the CI runner. Chrome then draws 3D with the processor, which it does only when asked. The app offers its 3D view only if that works.
+ */
+export async function launchChrome(executable, { headless = true, webgl = false, timeoutMs = 20000 } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'kcomp-browser-'));
   const args = [
     headless ? '--headless=new' : null,
@@ -49,6 +52,7 @@ export async function launchChrome(executable, { headless = true, timeoutMs = 20
     `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
     '--disable-background-networking', '--disable-component-update', '--mute-audio', '--disable-gpu',
+    webgl ? '--enable-unsafe-swiftshader' : null,
     typeof process.getuid === 'function' && process.getuid() === 0 ? '--no-sandbox' : null,
     'about:blank'
   ].filter(Boolean);

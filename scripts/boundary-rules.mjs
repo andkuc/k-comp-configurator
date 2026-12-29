@@ -46,9 +46,8 @@ export const HEADLESS_PLUS_LAYERS = new Set(['types', 'boards', 'catalog', 'stor
  */
 export const HEADLESS_PLUS_BASELINE = {
   'src/boards/index.ts': ['window'],
-  // Browser JS embedded in the generated standalone iBOM / paper-template HTML, not executed by the app.
+  // Browser JS embedded in the generated standalone iBOM HTML, not executed by the app.
   'src/core/shield/export/ibom.ts': ['localStorage', 'window'],
-  'src/core/shield/export/paper-template.ts': ['window'],
   'src/store/settings.ts': ['localStorage', 'window']
 };
 

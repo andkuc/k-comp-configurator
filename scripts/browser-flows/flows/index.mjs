@@ -6,7 +6,8 @@ import boardSwitch from './board-switch.mjs';
 import foreignProject from './foreign-project.mjs';
 import oneSelection from './one-selection.mjs';
 import placeAndDrag from './place-and-drag.mjs';
+import policy from './policy.mjs';
 import shield from './shield.mjs';
 import undoRedo from './undo-redo.mjs';
 
-export const FLOWS = Object.freeze([placeAndDrag, undoRedo, autoSave, boardSwitch, oneSelection, shield, foreignProject]);
+export const FLOWS = Object.freeze([placeAndDrag, undoRedo, autoSave, boardSwitch, oneSelection, shield, foreignProject, policy]);

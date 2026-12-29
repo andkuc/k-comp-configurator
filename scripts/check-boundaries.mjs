@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free, LOC, Complexity, Markup & Rule-Based Ratchet Verification Script
+// Architectural Boundary, Acyclic DAG, SPDX, Strict-TS, DOM-Free, LOC, Complexity, Markup, Policy & Rule-Based Ratchet Verification Script
 // (no dependencies but `typescript`, which complexity-rules.mjs and markup-rules.mjs parse with)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { evaluateRatchets } from './boundary-rules.mjs';
 import { COMPLEXITY_LIMIT, evaluateComplexity, measureFunctions } from './complexity-rules.mjs';
 import { evaluateMarkup, measureMarkup } from './markup-rules.mjs';
+import { PAGE, TEMPLATES, evaluatePolicy } from './policy-rules.mjs';
 
 const ROOT = process.cwd();
 const SRC_DIR = resolve(ROOT, 'src');
@@ -243,7 +244,11 @@ const markup = evaluateMarkup(measureMarkup(runtimeFiles, compilerOpts));
 errors.push(...markup.errors);
 tightenHints.push(...markup.hints);
 
-// 10. Acyclic Module Graph (DAG) check across non-test runtime modules
+// 10. What the page may run and load: [POLICY] (index.html and the templates in deploy/, scripts/policy-rules.mjs)
+const readText = (file) => readFileSync(resolve(ROOT, file), 'utf-8');
+errors.push(...evaluatePolicy({ page: readText(PAGE), templates: Object.fromEntries(TEMPLATES.map((file) => [file, readText(file)])) }));
+
+// 11. Acyclic Module Graph (DAG) check across non-test runtime modules
 const stateMap = new Map(); // 0=unvisited, 1=visiting, 2=done
 const stack = [];
 function dfs(node) {

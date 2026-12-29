@@ -91,7 +91,7 @@ async function runFlows(opts, flows, root) {
   const onSigint = () => { void cleanup().finally(() => process.exit(130)); };
   process.once('SIGINT', onSigint);
   try {
-    chrome = await launchChrome(chromePath);
+    chrome = await launchChrome(chromePath, { webgl: true });
     console.log(`[test:browser] ${chrome.version}`);
     const failed = [];
     for (const flow of flows) {

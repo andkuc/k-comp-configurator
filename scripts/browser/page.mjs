@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // One page of the browser over the DevTools protocol (Node 22 fetch + WebSocket, no dependencies).
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const POLL_MS = 120;
@@ -25,7 +27,37 @@ export class CdpPage {
     const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId });
     const page = await CdpPage.connect(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
     page.onClose = () => browser.close();
+    page.window = { port, browser, browserContextId, targetId };
     return page;
+  }
+
+  /** Does something that opens another window, and returns the page in it. Only for a page of `openPrivate`. */
+  async windowOpenedBy(action, timeoutMs = 10000) {
+    const { port, browser, targetId } = this.window;
+    const opened = async () => (await browser.send('Target.getTargets')).targetInfos.filter((t) => t.openerId === targetId).map((t) => t.targetId);
+    const before = await opened();
+    await action();
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const id = (await opened()).find((one) => !before.includes(one));
+      if (id) return CdpPage.connect(`ws://127.0.0.1:${port}/devtools/page/${id}`);
+      if (Date.now() > deadline) throw new Error(`no window opened within ${timeoutMs} ms`);
+      await sleep(POLL_MS);
+    }
+  }
+
+  /** Does something that saves a file, and returns its path in `folder`. Only for a page of `openPrivate`. */
+  async fileSavedBy(action, folder, timeoutMs = 15000) {
+    const { browser, browserContextId } = this.window;
+    await browser.send('Browser.setDownloadBehavior', { behavior: 'allow', browserContextId, downloadPath: folder, eventsEnabled: true });
+    let name = '';
+    browser.on('Browser.downloadWillBegin', ({ suggestedFilename }) => { name = suggestedFilename; });
+    const saved = new Promise((done) => browser.on('Browser.downloadProgress', ({ state }) => { if (state === 'completed') done(); }));
+    await action();
+    await Promise.race([saved, sleep(timeoutMs, undefined, { ref: false })]);
+    const file = join(folder, name);
+    if (!name || !existsSync(file)) throw new Error(`no file was saved within ${timeoutMs} ms`);
+    return file;
   }
 
   static async connect(url) {

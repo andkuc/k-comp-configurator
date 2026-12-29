@@ -19,6 +19,22 @@ import type { ShieldSessionStore } from './session-store';
 
 export type ShieldExportAction = 'zip' | 'paper-print' | 'paper-svg' | 'ibom' | 'cnc-bot' | 'cnc-top' | 'kicad' | 'qr';
 
+/** Shows a page in a window of its own, where its button prints it. Returns false when the browser does not allow a window. */
+function openToPrint(markup: string): boolean {
+  const popup = window.open('', '_blank');
+  if (!popup) return false;
+  popup.document.open();
+  popup.document.write(markup);
+  popup.document.close();
+  // The policy of the app (index.html) holds in this window, too: no script in the markup would run
+  const button = popup.document.getElementById('print');
+  if (button) {
+    button.hidden = false;
+    button.addEventListener('click', () => popup.print());
+  }
+  return true;
+}
+
 function downloadBlob(filename: string, content: string | Uint8Array, mimeType: string): void {
   const part: BlobPart = typeof content === 'string' ? content : Uint8Array.from(content);
   const blob = new Blob([part], { type: mimeType });
@@ -104,13 +120,7 @@ export async function runShieldExportAction(
 
   if (action === 'paper-print') {
     const html = generatePrintablePaperTemplateHtml(store.doc, store.board, projectName);
-    const popup = typeof window !== 'undefined' ? window.open('', '_blank') : null;
-    if (popup && popup.document) {
-      popup.document.open();
-      popup.document.write(html);
-      popup.document.close();
-      return;
-    }
+    if (openToPrint(html)) return;
     const fname = `${slug}-Paper-1to1-TestFit.html`;
     downloadBlob(fname, html, 'text/html;charset=utf-8');
     appBus.emit('ui:toast', { msg: t('shield.exportDone', { file: fname }) });

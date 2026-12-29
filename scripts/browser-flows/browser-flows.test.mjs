@@ -104,10 +104,11 @@ test('browser-flows: a drag holds the button until the drop, a double click coun
 
 test('browser-flows: IDs, storage keys and waiting times are those of the app (drift guard)', () => {
   const ours = ['configurator.mjs', 'in-page.mjs', ...FLOWS.map((f) => `flows/${f.id}.mjs`)].map((f) => read(`scripts/browser-flows/${f}`)).join('\n');
-  const html = read('index.html');
+  // The page of the app and the two it writes, which the flow `policy` opens
+  const pages = ['index.html', 'src/core/shield/export/paper-template.ts', 'src/core/shield/export/ibom.ts'].map(read).join('\n');
   const ids = new Set([...ours.matchAll(/(?:['"`\s]#|getElementById\(')([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size >= 15, 'expected the IDs the flows use');
-  for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html lacks #${id}`);
+  for (const id of ids) assert.ok(pages.includes(`id="${id}"`), `no page has #${id}`);
   assert.match(read('src/ui/draft.ts'), /DRAFT_KEY = 'kcomp_autosave_v1'/);
   assert.match(read('src/ui/chrome-prefs.ts'), /AUTOSAVE_PREF_KEY = 'kcomp_autosave_enabled'/);
   assert.match(read('src/store/settings-types.ts'), /SETTINGS_STORAGE_KEY = 'kcomp_settings_v1'/);

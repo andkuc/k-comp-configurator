@@ -3,6 +3,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- What this page may run and load (#211): scripts only as files of the app, never from its markup. GitHub Pages sends no headers of
+       its own, so it stands here; deploy/ sends the same as a header. Checked by [POLICY], explained in docs/ARCHITECTURE.md §3.H. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http: https:; base-uri 'none'; form-action 'none'" />
   <meta name="author" content="Andreas Kucher" />
   <meta name="copyright" content="Copyright (c) 2025-2026 Andreas Kucher" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />

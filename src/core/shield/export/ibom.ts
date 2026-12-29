@@ -15,6 +15,12 @@ function polyToSvgPoints(pts: ReadonlyArray<PointUm>): string {
 }
 
 /**
+ * The policy of the saved page (#211): it loads nothing and runs one script only, its own, told by the hash. After a change of the
+ * script `shield-export-golden.test.ts` says the new one.
+ */
+const POLICY = "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-aq4ODBr5C7v8GMwHsVec/uVLyA5nED65eQsY/Qc3Rmw='; base-uri 'none'; form-action 'none'";
+
+/**
  * Emits a self-contained, 100% offline interactive HTML iBOM soldering helper with
  * synchronized PCB vector map, Top/Bottom filter, value-group highlighting & saved checkboxes.
  */
@@ -88,6 +94,7 @@ export function generateShieldIBomHtml(
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="${POLICY}"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>${projectName} — Interactive Assembly Guide (iBOM)</title>
 <style>
@@ -130,7 +137,7 @@ export function generateShieldIBomHtml(
     <button type="button" class="active" data-side-filter="all">All Sides</button>
     <button type="button" data-side-filter="top">Top</button>
     <button type="button" data-side-filter="bottom">Bottom</button>
-    <button type="button" onclick="window.print()">Print</button>
+    <button type="button" id="print">Print</button>
   </div>
 </header>
 <main>
@@ -198,6 +205,7 @@ export function generateShieldIBomHtml(
       parts.forEach(function(p){ p.classList.toggle('hidden', side !== 'all' && !p.classList.contains('ib-side-' + side)); });
     });
   });
+  d.getElementById('print').addEventListener('click', function(){ window.print(); });
   syncDone();
 })();
 </script>

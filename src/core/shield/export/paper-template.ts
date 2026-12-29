@@ -403,7 +403,10 @@ export function generateShieldPaperTemplateSvg(
   return buildShieldPaperTemplate(doc, board, projectName).svg.toString();
 }
 
-/** Wraps the calibrated 1:1 SVG into a clean print-ready A4 HTML wrapper enforcing exact physical mm dimensions. */
+/**
+ * Wraps the calibrated 1:1 SVG into a clean print-ready A4 HTML wrapper enforcing exact physical mm dimensions. It has no script:
+ * the button is hidden until the app, which opened the sheet, lets it print.
+ */
 export function generatePrintablePaperTemplateHtml(
   doc: ShieldDocument,
   board: BoardProfile,
@@ -428,7 +431,7 @@ export function generatePrintablePaperTemplateHtml(
 </head>
 <body>
 <div class="bar">
-  <button type="button" onclick="window.print()">Print 1:1 (Actual Size / 100%)</button>
+  <button type="button" id="print" hidden>Print 1:1 (Actual Size / 100%)</button>
   <span>Disable "Fit to Page" in your print dialog and verify the 50.0 mm rulers with a physical ruler.</span>
 </div>
 <div class="sheet">${svg}</div>

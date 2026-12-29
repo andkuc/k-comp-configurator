@@ -50,7 +50,7 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.className = 'shield-3d-canvas';
   renderer.domElement.setAttribute('aria-label', 'Shield 3D PCB Preview');
 

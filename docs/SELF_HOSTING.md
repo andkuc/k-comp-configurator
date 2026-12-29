@@ -112,13 +112,23 @@ Choose one of the ready-to-use templates in [`deploy/`](../deploy/):
 
 Replace the placeholder domain (`kcomp.example.org`) and upstream URL(s), keep only the provider blocks you want to allow, and reload Nginx/Caddy.
 
+**Content-Security-Policy.** The app brings a policy along in `index.html`: the browser runs scripts only as files of the app, never one that a project file or a share link carries. Both templates send the same policy as a header and narrow it. The browser obeys both, so a header can only forbid more. Two parts are yours to adapt:
+
+| Part of the header | Set to | Change it when |
+| :--- | :--- | :--- |
+| `connect-src` | `'self' http://localhost:8787` | the browser itself talks to another server. `'self'` covers the routes of your proxy (`/ai-api/…`, `/compile-api`), the second address is the compile service on the computer of the student. Add for example `https://compile.example.org`, or `http://localhost:11434` for a local Ollama. A server that is missing here looks as if it were off; the console of the browser (F12) names the policy as the reason |
+| `frame-ancestors` | `'self'` | a page of another server shows the app in a frame, for example `'self' https://lms.example.org` for a learning platform |
+
+Leave the rest as it is, `npm run check:arch` compares it with `index.html`. Without such a header (GitHub Pages, any plain web server) the policy in `index.html` holds alone. It allows every server, because the addresses of compile server and AI assistant are free to choose, so it does not keep data from being sent somewhere. A header with a short `connect-src` makes that harder, but it is no wall (a page can always open another address). What protects the data is that no foreign script runs in the first place.
+
 ### Step 3: Mandatory Proxy Security Checklist
-Before going live, verify all 5 guardrails on your reverse proxy:
+Before going live, verify all 6 guardrails on your reverse proxy:
 - [ ] **No Open Proxy:** Upstream hostnames are hardcoded in the proxy config (never taken from client query/header values).
 - [ ] **Strict Path & Method Whitelist:** Only `GET .../models` and `POST .../chat/completions` are forwarded; every other path under `/ai-api/` returns `404`.
 - [ ] **No Token Logging:** Do not log `$http_authorization` or request headers in access/error logs.
 - [ ] **Unbuffered SSE Streaming:** `proxy_buffering off` (Nginx) or `flush_interval -1` (Caddy) is active so tokens stream immediately and clicking **Stop** aborts the upstream request.
 - [ ] **Body Size & Timeout Limits:** Cap request bodies (e.g., `256 KB`) and set a sensible read timeout (`120s`).
+- [ ] **Content-Security-Policy:** The header arrives with the page (`curl -sI https://kcomp.example.org/ | grep -i content-security`), and `connect-src` names only servers you use.
 
 ### Step 4: Share Ready-to-Use Classroom Links
 Once hosted, you can give students a pre-filled link so nobody has to type URLs or model IDs (the configurator always asks for explicit user confirmation and **never** accepts tokens in URLs):

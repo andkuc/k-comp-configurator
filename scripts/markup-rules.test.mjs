@@ -52,6 +52,15 @@ const RAW = {
   "import { rawHtml as fine } from './html'; fine(name);": 1,
   'html`${name}`;': 0
 };
+const CODE = {
+  'html`<button onclick="window.print()">Print</button>`;': 1,
+  "'<img src=x onerror=\"go()\">';": 1,
+  "html`onclick='go()'`;": 1,
+  'html`<script>go();</script><b>${name}</b>`;': 1,
+  "'javascript:go()';": 1,
+  'html`<b title="on = off" data-on="1">${name}</b>`;': 0,
+  'el.onclick = () => n; `turn it on: ${name}`;': 0
+};
 const UNPROTECTED = {
   'html`<b ${name}>`;': /^\$\{name\} stands in a tag, outside of quotes/,
   'html`<b ${anything}>`;': /in a tag, outside of quotes/,
@@ -80,7 +89,7 @@ before(() => {
   dir = mkdtempSync(join(tmpdir(), 'kcomp-markup-'));
   copyFileSync('src/core/html.ts', join(dir, 'html.ts'));
   writeFileSync(join(dir, 'known.ts'), KNOWN);
-  const all = [...[WRITES, VALUES, RAW, UNPROTECTED].flatMap(Object.keys), ...PROTECTED];
+  const all = [...[WRITES, VALUES, RAW, CODE, UNPROTECTED].flatMap(Object.keys), ...PROTECTED];
   const files = all.map((code, i) => {
     const path = join(dir, `case${i}.ts`);
     writeFileSync(path, `import { el, html, maybe, n, name, names, anything, piece, pieces, popup, rawHtml, stream, word } from './known';\nimport type { Html } from './html';\n${code}\n`);
@@ -103,6 +112,10 @@ test('markup-rules: counts what is declared to be finished markup', () => {
   for (const [code, count] of Object.entries(RAW)) assert.equal(measured.get(code).raw.length, count, code);
 });
 
+test('markup-rules: counts the strings with a script in their markup, which the policy of the page does not run', () => {
+  for (const [code, count] of Object.entries(CODE)) assert.equal(measured.get(code).code.length, count, code);
+});
+
 test('markup-rules: a value in a place of a template where escaping does not help is an error', () => {
   for (const [code, message] of Object.entries(UNPROTECTED)) {
     const { misplaced } = measured.get(code);
@@ -123,10 +136,10 @@ test('markup-rules: knows where a value stands, also after a > in quotes and in 
 
 test('markup-rules: [MARKUP] a file off the list writes nothing past the template, a listed one may only write less', () => {
   const file = (rel, writes = 0, values = 0, raw = 0) => ({
-    rel, writes: Array(writes).fill(4), values: Array(values).fill(5), raw: Array(raw).fill(6), misplaced: []
+    rel, writes: Array(writes).fill(4), values: Array(values).fill(5), raw: Array(raw).fill(6), code: [], misplaced: []
   });
   const baseline = { 'src/ui/old.ts': { writes: 2, values: 3 } };
-  assert.deepEqual(evaluateMarkup([file('src/ui/old.ts', 2, 3), file('src/ui/new.ts')], baseline), { errors: [], hints: [], total: { writes: 2, values: 3, raw: 0 } });
+  assert.deepEqual(evaluateMarkup([file('src/ui/old.ts', 2, 3), file('src/ui/new.ts')], baseline), { errors: [], hints: [], total: { writes: 2, values: 3, raw: 0, code: 0 } });
 
   const { errors } = evaluateMarkup([file('src/ui/old.ts', 2, 4), file('src/ui/new.ts', 1, 0, 1)], baseline);
   assert.equal(errors.length, 3);

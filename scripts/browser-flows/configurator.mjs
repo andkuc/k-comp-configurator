@@ -62,6 +62,15 @@ export class Configurator {
     /** Questions of the browser (`confirm`) and the answer to the next one. */
     this.questions = [];
     this.answer = null;
+    this.watchErrorsOf(page);
+    page.on('Page.javascriptDialogOpening', ({ message }) => {
+      this.questions.push(message);
+      if (this.answer === null) this.errors.push(`a question nobody expected: ${message}`);
+      void page.send('Page.handleJavaScriptDialog', { accept: this.answer === true });
+    });
+  }
+
+  watchErrorsOf(page) {
     page.on('Runtime.exceptionThrown', ({ exceptionDetails: e }) => this.errors.push(e.exception?.description ?? e.text));
     page.on('Runtime.consoleAPICalled', ({ type, args }) => {
       if (type === 'error' || type === 'warning') this.errors.push(`console.${type}: ${args.map((a) => a.value ?? a.description).join(' ')}`);
@@ -70,11 +79,16 @@ export class Configurator {
       // Every browser asks for this one by itself, the app has none
       if (level === 'error' && !url.endsWith('/favicon.ico')) this.errors.push(`${text} ${url}`.trim());
     });
-    page.on('Page.javascriptDialogOpening', ({ message }) => {
-      this.questions.push(message);
-      if (this.answer === null) this.errors.push(`a question nobody expected: ${message}`);
-      void page.send('Page.handleJavaScriptDialog', { accept: this.answer === true });
-    });
+  }
+
+  /** The page in the window that opens, and somebody to use it. What the browser reports there counts like here. */
+  async windowOpenedBy(action) {
+    const page = await this.page.windowOpenedBy(action);
+    this.watchErrorsOf(page);
+    await page.send('Runtime.enable');
+    // Reports what has been logged so far, too
+    await page.send('Log.enable');
+    return { page, user: new User(page, async () => {}) };
   }
 
   close() { this.page.close(); }

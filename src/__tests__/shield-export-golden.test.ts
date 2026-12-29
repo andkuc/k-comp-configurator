@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Phase v0.5.0-d Golden Verification: Gerber RS-274X, Excellon PTH/NPTH, BOM/CPL, iBOM, CNC SVG, 1:1 Paper & PKZIP
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import {
@@ -229,6 +230,20 @@ describe('BOM/CPL, Offline Interactive iBOM, CNC Isolation SVG & Calibrated 1:1 
     expect(html).not.toMatch(/<script\s+src=/i);
     expect(html).not.toMatch(/<filter\b/i);
     expect(html).not.toMatch(/\bArduino\b/i);
+  });
+
+  it('the iBOM allows its own script and no other, whatever the project says (#211)', () => {
+    const { board, doc } = buildSampleKcompShield();
+    const policies = ['Fan Shield', '<script>evil()</script>'].map((name) => {
+      const page = new DOMParser().parseFromString(generateShieldIBomHtml(doc, board, name), 'text/html');
+      const [script] = page.scripts;
+      expect(page.scripts.length).toBe(1);
+      const policy = page.head.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')?.content ?? '';
+      expect(policy).toContain("default-src 'none'");
+      expect(/script-src ([^;]*)/.exec(policy)?.[1], 'POLICY in ibom.ts').toBe(`'sha256-${createHash('sha256').update(script.text).digest('base64')}'`);
+      return policy;
+    });
+    expect(policies[0]).toBe(policies[1]);
   });
 
   it('emits Inkscape-safe CNC Isolation SVG (clipper2-ts offsets) & calibrated 1:1 Paper Test-Fit SVG with 50 mm rulers', () => {

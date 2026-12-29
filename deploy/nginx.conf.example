@@ -29,8 +29,15 @@ server {
     root /srv/kcomp/dist;
     index index.html;
 
+    # The header names what the app may run and load, like the <meta> in index.html; the browser obeys both. Change two parts only:
+    # - connect-src: every server the browser itself talks to. 'self' covers the routes of this file, http://localhost:8787 is the
+    #   compile service on the computer of the student. Add others here, e.g. https://compile.example.org or a local Ollama at
+    #   http://localhost:11434, or their requests fail as if the server were off.
+    # - frame-ancestors: pages that may show the app in a frame, e.g. 'self' https://lms.example.org for a learning platform.
+    # A location with an add_header of its own does not inherit this one, so it stands where index.html comes from.
     location / {
         try_files $uri $uri/ /index.html;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://localhost:8787; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" always;
     }
 
     # Cache immutable Vite hashed assets aggressively
