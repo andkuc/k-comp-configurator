@@ -8,6 +8,7 @@ import { getDiscretePartDef } from '../core/circuit';
 import { encodeDocumentToHashPayload } from '../core/document';
 import { PROJECT_FORMAT } from '../core/format/project-format';
 import type { Html } from '../core/html';
+import { createAiDrawer } from '../extensions/ai-assistant/drawer-view';
 import { t } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
@@ -145,6 +146,15 @@ function openDialogs(): void {
   }
 }
 
+/** The assistant shows what it sends along: the project as Markdown. */
+function openAssistant(): void {
+  const drawer = createAiDrawer();
+  drawer.open();
+  byId('btnAiTogglePreview')!.click();
+  expect(byId('aiAssistantDrawer')!.textContent).toContain(EVIL_TAG);
+  drawer.dispose();
+}
+
 async function crawlShield(): Promise<void> {
   await activateWorkspace('shield');
   const { parts: allParts, zones, graphics } = shieldSession.doc!;
@@ -173,6 +183,7 @@ describe('a project with markup in every text', () => {
     await openAsFile(evil);
     await crawlHardware();
     openDialogs();
+    openAssistant();
     for (const id of ['program', 'device'] as WorkspaceId[]) {
       await activateWorkspace(id);
       hoverAll(document.body);

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Mounted Global Side-Drawer Console for the Optional AI Assistant (Read-Only Advisory Mode)
-import { escapeHtml } from '../../core/html';
+import { html, joinHtml } from '../../core/html';
 import { appBus, settingsStore } from '../../store';
 import { t } from '../../i18n/index';
+import { setHtml } from '../../ui/markup';
 import { aiStore } from './ai-store';
 import { streamAiChatCompletion } from './http-client';
 import { renderAssistantMarkdown } from './markdown-render';
@@ -79,29 +80,27 @@ export function createAiDrawer(): AiDrawerController {
     const listEl = host.querySelector<HTMLElement>('#aiMessagesList');
     if (!listEl) return;
     if (messages.length === 0) {
-      listEl.innerHTML = `
+      setHtml(listEl, html`
         <div class="ai-empty-state">
           <div class="ai-empty-icon">✦</div>
-          <p>${escapeHtml(t('ai.welcomeText'))}</p>
-        </div>`;
+          <p>${t('ai.welcomeText')}</p>
+        </div>`);
       return;
     }
 
     const copyLbl = t('ai.copyCode');
-    listEl.innerHTML = messages
-      .map((m) => {
-        const bodyHtml =
-          m.role === 'assistant'
-            ? renderAssistantMarkdown(m.content || (m.streaming ? '…' : ''), copyLbl)
-            : `<p class="ai-md-p">${escapeHtml(m.content).replace(/\n/g, '<br>')}</p>`;
-        const meta = m.contextTokens ? `<span class="ai-msg-meta">~${m.contextTokens} tok</span>` : '';
-        return `
-          <article class="ai-msg is-${m.role}">
-            <div class="ai-msg-role">${escapeHtml(m.role === 'user' ? t('ai.roleUser') : m.role === 'error' ? t('ai.roleError') : t('ai.roleAssistant'))}${meta}</div>
-            <div>${bodyHtml}</div>
-          </article>`;
-      })
-      .join('');
+    setHtml(listEl, html`${messages.map((m) => {
+      const bodyHtml =
+        m.role === 'assistant'
+          ? renderAssistantMarkdown(m.content || (m.streaming ? '…' : ''), copyLbl)
+          : html`<p class="ai-md-p">${joinHtml(m.content.split('\n'), html`<br>`)}</p>`;
+      const meta = m.contextTokens ? html`<span class="ai-msg-meta">~${m.contextTokens} tok</span>` : '';
+      return html`
+        <article class="ai-msg is-${m.role}">
+          <div class="ai-msg-role">${m.role === 'user' ? t('ai.roleUser') : m.role === 'error' ? t('ai.roleError') : t('ai.roleAssistant')}${meta}</div>
+          <div>${bodyHtml}</div>
+        </article>`;
+    })}`);
 
     listEl.querySelectorAll<HTMLButtonElement>('[data-ai-copy]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -131,67 +130,67 @@ export function createAiDrawer(): AiDrawerController {
     const chipsHtml = CONTEXT_CHIPS.map((c) => {
       const checked = snap.contextSelection[c.key];
       const highlight = c.key === 'compiler' && hasCompileErr ? 'is-alert' : '';
-      return `
-        <button type="button" class="ai-ctx-chip ${checked ? 'is-on' : ''} ${highlight}" data-ai-chip="${c.key}" aria-pressed="${checked}">
-          <span>${checked ? '✓' : '+'}</span> ${escapeHtml(t(c.labelKey))}
+      return html`
+        <button type="button" class="ai-ctx-chip ${checked ? 'is-on' : ''} ${highlight}" data-ai-chip="${c.key}" aria-pressed="${String(checked)}">
+          <span>${checked ? '✓' : '+'}</span> ${t(c.labelKey)}
         </button>`;
-    }).join('');
+    });
 
     const customCodeHtml = snap.contextSelection.customCode
-      ? `
+      ? html`
         <div class="ai-custom-code-box">
           <div class="ai-custom-code-head">
-            <span>${escapeHtml(t('ai.customCodeLabel'))}</span>
-            ${compileSnap?.sourceCode ? `<button type="button" id="btnAiLoadCompiled" class="btn btn-ghost btn-xs">${escapeHtml(t('ai.loadCompiledBtn'))}</button>` : ''}
+            <span>${t('ai.customCodeLabel')}</span>
+            ${compileSnap?.sourceCode ? html`<button type="button" id="btnAiLoadCompiled" class="btn btn-ghost btn-xs">${t('ai.loadCompiledBtn')}</button>` : ''}
           </div>
-          <textarea id="aiCustomCodeInput" class="ai-custom-code-input" rows="4" placeholder="${escapeHtml(t('ai.customCodePlaceholder'))}">${escapeHtml(getCustomCodeDraft())}</textarea>
+          <textarea id="aiCustomCodeInput" class="ai-custom-code-input" rows="4" placeholder="${t('ai.customCodePlaceholder')}">${getCustomCodeDraft()}</textarea>
         </div>`
       : '';
 
     const previewHtml = previewExpanded
-      ? `
+      ? html`
         <div class="ai-preview-box">
-          <div class="ai-preview-sub">${escapeHtml(t('ai.previewSystemLabel'))}</div>
-          <pre class="ai-preview-pre">${escapeHtml(packet.systemInstruction)}</pre>
-          <div class="ai-preview-sub">${escapeHtml(t('ai.previewContextLabel'))}</div>
-          <pre class="ai-preview-pre">${escapeHtml(packet.contextMarkdown)}</pre>
+          <div class="ai-preview-sub">${t('ai.previewSystemLabel')}</div>
+          <pre class="ai-preview-pre">${packet.systemInstruction}</pre>
+          <div class="ai-preview-sub">${t('ai.previewContextLabel')}</div>
+          <pre class="ai-preview-pre">${packet.contextMarkdown}</pre>
         </div>`
       : '';
 
     const tokenWarningHtml = !snap.hasToken
-      ? `
+      ? html`
         <div class="ai-token-prompt">
-          <span>${escapeHtml(t('ai.missingTokenPrompt'))}</span>
+          <span>${t('ai.missingTokenPrompt')}</span>
           <div class="ai-token-prompt-row">
-            <input id="aiQuickToken" type="password" class="settings-input" placeholder="${escapeHtml(t('ai.tokenPlaceholder'))}" autocomplete="off" />
-            <button type="button" id="btnAiQuickTokenSave" class="btn btn-primary btn-xs">${escapeHtml(t('ai.tokenSaveBtn'))}</button>
+            <input id="aiQuickToken" type="password" class="settings-input" placeholder="${t('ai.tokenPlaceholder')}" autocomplete="off" />
+            <button type="button" id="btnAiQuickTokenSave" class="btn btn-primary btn-xs">${t('ai.tokenSaveBtn')}</button>
           </div>
         </div>`
       : '';
 
-    rootEl.innerHTML = `
+    setHtml(rootEl, html`
       <header class="ai-drawer-head">
         <div class="ai-drawer-title-wrap">
-          <strong>✦ ${escapeHtml(profile?.label || t('ai.drawerTitle'))}</strong>
+          <strong>✦ ${profile?.label || t('ai.drawerTitle')}</strong>
           <div class="ai-drawer-badges">
-            ${profile?.model ? `<span class="ai-pill">${escapeHtml(profile.model)}</span>` : ''}
-            <span class="ai-pill is-skill">${escapeHtml(preset)}</span>
-            <span class="ai-pill is-ro">${escapeHtml(t('ai.readOnlyBadge'))}</span>
+            ${profile?.model ? html`<span class="ai-pill">${profile.model}</span>` : ''}
+            <span class="ai-pill is-skill">${preset}</span>
+            <span class="ai-pill is-ro">${t('ai.readOnlyBadge')}</span>
           </div>
         </div>
         <div class="ai-drawer-actions">
-          ${snap.hasToken ? `<button type="button" id="btnAiDrawerLogout" class="btn btn-ghost btn-xs" title="${escapeHtml(t('ai.tokenClearBtn'))}">⎋</button>` : ''}
-          <button type="button" id="btnAiDrawerSettings" class="btn btn-ghost btn-xs" title="${escapeHtml(t('menu.settings'))}">⚙</button>
-          <button type="button" id="btnAiClearChat" class="btn btn-ghost btn-xs" title="${escapeHtml(t('ai.clearChat'))}">🗑</button>
-          <button type="button" id="btnAiClose" class="btn btn-ghost btn-xs" aria-label="${escapeHtml(t('ai.close'))}">✕</button>
+          ${snap.hasToken ? html`<button type="button" id="btnAiDrawerLogout" class="btn btn-ghost btn-xs" title="${t('ai.tokenClearBtn')}">⎋</button>` : ''}
+          <button type="button" id="btnAiDrawerSettings" class="btn btn-ghost btn-xs" title="${t('menu.settings')}">⚙</button>
+          <button type="button" id="btnAiClearChat" class="btn btn-ghost btn-xs" title="${t('ai.clearChat')}">🗑</button>
+          <button type="button" id="btnAiClose" class="btn btn-ghost btn-xs" aria-label="${t('ai.close')}">✕</button>
         </div>
       </header>
 
       <div class="ai-quick-row">
-        <button type="button" class="ai-quick-btn" data-ai-quick="warnings" ${busy ? 'disabled' : ''}>${escapeHtml(t('ai.quickWarnings'))}</button>
-        <button type="button" class="ai-quick-btn ${hasCompileErr ? 'is-alert' : ''}" data-ai-quick="compile" ${busy ? 'disabled' : ''}>${escapeHtml(t('ai.quickCompile'))}</button>
-        <button type="button" class="ai-quick-btn" data-ai-quick="pattern" ${busy ? 'disabled' : ''}>${escapeHtml(t('ai.quickPattern'))}</button>
-        <button type="button" class="ai-quick-btn" data-ai-quick="review" ${busy ? 'disabled' : ''}>${escapeHtml(t('ai.quickReview'))}</button>
+        <button type="button" class="ai-quick-btn" data-ai-quick="warnings" ${busy ? 'disabled' : ''}>${t('ai.quickWarnings')}</button>
+        <button type="button" class="ai-quick-btn ${hasCompileErr ? 'is-alert' : ''}" data-ai-quick="compile" ${busy ? 'disabled' : ''}>${t('ai.quickCompile')}</button>
+        <button type="button" class="ai-quick-btn" data-ai-quick="pattern" ${busy ? 'disabled' : ''}>${t('ai.quickPattern')}</button>
+        <button type="button" class="ai-quick-btn" data-ai-quick="review" ${busy ? 'disabled' : ''}>${t('ai.quickReview')}</button>
       </div>
 
       ${tokenWarningHtml}
@@ -201,19 +200,19 @@ export function createAiDrawer(): AiDrawerController {
         <div class="ai-ctx-bar">
           <div class="ai-ctx-chips">${chipsHtml}</div>
           <button type="button" id="btnAiTogglePreview" class="ai-preview-toggle">
-            ${escapeHtml(t('ai.inspectContext'))} (~${packet.estimatedTokens} tok) ${previewExpanded ? '▾' : '▸'}
+            ${t('ai.inspectContext')} (~${packet.estimatedTokens} tok) ${previewExpanded ? '▾' : '▸'}
           </button>
         </div>
         ${customCodeHtml}
         ${previewHtml}
         <form id="aiChatForm" class="ai-input-row">
-          <textarea id="aiPromptInput" class="ai-prompt-input" rows="2" placeholder="${escapeHtml(t('ai.inputPlaceholder'))}" ${busy ? 'disabled' : ''}>${escapeHtml(draftPrompt)}</textarea>
+          <textarea id="aiPromptInput" class="ai-prompt-input" rows="2" placeholder="${t('ai.inputPlaceholder')}" ${busy ? 'disabled' : ''}>${draftPrompt}</textarea>
           ${busy
-            ? `<button type="button" id="btnAiStop" class="btn btn-danger btn-sm">${escapeHtml(t('ai.stopBtn'))}</button>`
-            : `<button type="submit" id="btnAiSend" class="btn btn-primary btn-sm">${escapeHtml(t('ai.sendBtn'))}</button>`}
+            ? html`<button type="button" id="btnAiStop" class="btn btn-danger btn-sm">${t('ai.stopBtn')}</button>`
+            : html`<button type="submit" id="btnAiSend" class="btn btn-primary btn-sm">${t('ai.sendBtn')}</button>`}
         </form>
-        <div class="ai-disclaimer">${escapeHtml(t('ai.disclaimer'))}</div>
-      </section>`;
+        <div class="ai-disclaimer">${t('ai.disclaimer')}</div>
+      </section>`);
 
     renderMessagesList(rootEl);
     bindDrawerEvents(rootEl);

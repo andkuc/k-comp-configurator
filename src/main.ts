@@ -3,6 +3,8 @@
 // K-Comp Configurator — TypeScript + Vite Entrypoint & Application Bootstrap
 import './styles/style.css';
 import { detectInitialBoardId, detectInitialCarrier, getBoardById } from './boards';
+import { html } from './core/html';
+import { setHtml } from './ui/markup';
 import { $, syncProjectNameUI, showToast, syncWorkbenchToggles } from './ui/dom-utils';
 import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, initAutoSave
@@ -159,7 +161,7 @@ async function init(): Promise<void> {
         window.location.protocol === 'file:' ||
         (err && (err.message === 'HTTP load failed' || (err.name === 'TypeError' && /fetch/i.test(err.message))));
       if (!isFileOrFetch) {
-        banner.innerHTML = `<strong>Startup error:</strong> <code>${String(err && err.message ? err.message : err).replaceAll('<', '&lt;')}</code> (see browser DevTools Console for details).`;
+        setHtml(banner, html`<strong>Startup error:</strong> <code>${String(err && err.message ? err.message : err)}</code> (see browser DevTools Console for details).`);
       }
       banner.classList.remove('hidden');
     }

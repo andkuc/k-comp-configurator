@@ -871,11 +871,12 @@ test('complexity-rules: [COMPLEXITY] caps new functions, lets listed ones only s
   assert.ok(Object.values(COMPLEXITY_BASELINE).every((n) => n > COMPLEXITY_LIMIT), 'an entry at or below the limit has no effect');
 });
 
-test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53, #150)', () => {
+test('boundary-rules: the real src/ tree passes all ratchets with exact, untightenable baselines (#53, #150, #211)', () => {
   const out = execFileSync(process.execPath, ['scripts/check-boundaries.mjs'], { encoding: 'utf-8' });
   assert.match(out, /Architecture check PASSED/);
   assert.doesNotMatch(out, /\[(?:STATE-RATCHET|HEADLESS\+)\]/, 'a ratchet baseline can be tightened — update scripts/boundary-rules.mjs');
   assert.doesNotMatch(out, /\[COMPLEXITY\]/, 'a function got simpler — update COMPLEXITY_BASELINE in scripts/complexity-rules.mjs');
+  assert.doesNotMatch(out, /\[MARKUP\]/, 'less markup is written by hand — update MARKUP_BASELINE in scripts/markup-rules.mjs');
 });
 
 // ---- mobile-audit (#83): pure scenario, argument, browser-discovery and evaluation logic (the browser run is its own CI job, #122)

@@ -19,6 +19,7 @@ import {
   streamAiChatCompletion
 } from '../extensions/ai-assistant/http-client';
 import { renderAssistantMarkdown } from '../extensions/ai-assistant/markdown-render';
+import { renderAiSettingsPanel } from '../extensions/ai-assistant/settings-panel';
 import { KCOMP_V2_BOARD } from '../boards';
 import { getDriverForComponent } from '../catalog/driver-pack-registry';
 import { deriveEmpty } from './helpers/design';
@@ -240,10 +241,36 @@ describe('AI Assistant — HTTP Client, SSE Streaming & Thinking Filter', () => 
 
 describe('AI Assistant — XSS-Safe Markdown Renderer', () => {
   it('escapes raw HTML tags and renders fenced code blocks with copy buttons', () => {
-    const html = renderAssistantMarkdown('## Title\n<script>alert(1)</script>\n```cpp\ninitBMP280();\n```', 'Copy');
+    const html = String(renderAssistantMarkdown('## Title\n<script>alert(1)</script>\n```cpp\ninitBMP280();\n```', 'Copy'));
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('data-ai-copy="initBMP280()%3B"');
     expect(html).toContain('Copy');
+  });
+
+  it('knows headings, lists, quotes, bold, italic and code, also inside of each other', () => {
+    expect(String(renderAssistantMarkdown('# One\n### Two\n- **use `a*b` now**\n2. *it*\n> Note\n\nEnd', 'Copy'))).toBe([
+      '<h3 class="ai-md-h">One</h3>', '<h4 class="ai-md-h">Two</h4>',
+      '<ul class="ai-md-list"><li><strong>use <code class="ai-inline-code">a*b</code> now</strong></li><li><em>it</em></li></ul>',
+      '<blockquote class="ai-md-quote">Note</blockquote>', '<p class="ai-md-p">End</p>'
+    ].join('\n'));
+  });
+
+  it('shows what an answer says about its own marks as text', () => {
+    // The mark of the renderer for a finished piece: an answer cannot ask for one
+    expect(String(renderAssistantMarkdown('`x` \uE0000\uE000', 'Copy'))).toBe('<p class="ai-md-p"><code class="ai-inline-code">x</code> 0</p>');
+  });
+
+  it('the settings show the server out of a link as text', () => {
+    const evil = '<img src=x onerror="alert(1)">';
+    aiStore.init(`?ai=${encodeURIComponent('https://llm.example.org/api')}&aiModel=${encodeURIComponent(evil)}&aiLabel=${encodeURIComponent(evil)}`);
+    const slot = document.createElement('div');
+    renderAiSettingsPanel(slot);
+    expect(slot.textContent).toContain(evil);
+    aiStore.confirmPendingUrlConfig();
+    renderAiSettingsPanel(slot);
+    expect(slot.querySelector('.ai-srv-name')?.textContent).toContain(evil);
+    expect(slot.querySelector('img')).toBeNull();
+    aiStore.reset();
   });
 });
