@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // A project of somebody else (#211): a script in every text of it never runs, whether it comes as a file or as a share link. A file
-// that is no project, or a wrong one, is refused with a reason, and so is a draft that got damaged.
+// that is no project, or a wrong one, is refused with a reason, and so is a draft that got damaged. What the board of a file does not
+// take is left out, and the message says so (#207, #224).
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +13,7 @@ import { expectSame } from '../expect.mjs';
 /** Leaves an attribute or an element and then fails to load a picture, which would run the script. */
 const scriptFrom = (field) => ` '"></textarea></title></script><img src="data:," onerror="(window.ranFrom ??= []).push('${field}')">`;
 
-/** A design that uses every field of the format; one copy has a script in every text, one a script where an angle should be. */
+/** A design that uses every field of the format; one copy has a script in every text, one a script where an angle should be, one another board. */
 async function makeProjects() {
   const app = await openAppCode(process.cwd());
   try {
@@ -23,7 +24,9 @@ async function makeProjects() {
     const evil = withTexts(project, scriptFrom);
     const wrong = structuredClone(project);
     wrong.nodes[0].shield.parts[0].rotationDeg = scriptFrom('rotationDeg');
-    return { evil, wrong, link: await encodeDocumentToHashPayload(evil) };
+    const [node] = project.nodes;
+    const otherBoard = { ...project, nodes: [{ ...node, boardId: 'tinyarcbuddy' }] };
+    return { evil, wrong, otherBoard, link: await encodeDocumentToHashPayload(evil) };
   } finally {
     await app.close();
   }
@@ -34,7 +37,7 @@ export default {
   async run({ open, step }) {
     const folder = mkdtempSync(join(tmpdir(), 'kcomp-foreign-'));
     try {
-      const { evil, wrong, link } = await makeProjects();
+      const { evil, wrong, otherBoard, link } = await makeProjects();
       const fileWith = (name, text) => {
         const file = join(folder, name);
         writeFileSync(file, text);
@@ -74,6 +77,15 @@ export default {
           assert.match(await app.message(), reason);
           app.expectReported(/SyntaxError|FormatError/);
         }
+      });
+
+      await step('a file with modules its board does not take opens without them, and says both in one message', async () => {
+        const visitor = await open();
+        await visitor.openFile(fileWith('buddy.kcomp.json', JSON.stringify(otherBoard)));
+        assert.match(await visitor.message(), /^Loaded project: buddy\.kcomp\.json\nTiny Arc Buddy takes no external modules\. Left out: .+/);
+        const { boardId, modules } = await visitor.design();
+        assert.deepEqual([boardId, modules], ['tinyarcbuddy', []]);
+        visitor.close();
       });
 
       await step('the same project as a share link', async () => {

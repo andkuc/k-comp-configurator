@@ -9,7 +9,7 @@ import {
   syncHardwareAndCircuitToShield, wireModuleSource
 } from '../../core/circuit';
 import { getSupportedProfiles } from '../../core/code-profiles';
-import { connectModuleToSource, getCompDef } from '../../core/hardware';
+import { connectModuleToSource, getCompDef, getModuleRefusal } from '../../core/hardware';
 import { PATTERN_LIST } from '../../core/patterns';
 import { isOptionalPin } from '../../core/pin-tiers';
 import { listAdcPins } from '../../core/power';
@@ -72,7 +72,10 @@ const STEP_KINDS: Readonly<Record<string, StepKind>> = {
   }),
   addModule: kind({
     weight: 12,
-    choose: (dice) => complete({ compId: dice.pick(dice.onceIn(6) ? CATALOG.components.filter(hasOwnSupply) : CATALOG.components)?.id }),
+    choose: (dice) => {
+      const taken = CATALOG.components.filter((def) => !getModuleRefusal(board(), def.id));
+      return complete({ compId: dice.pick(dice.onceIn(6) ? taken.filter(hasOwnSupply) : taken)?.id });
+    },
     take: ({ compId }) => api.addComponent(compId)
   }),
   removeModule: kind({

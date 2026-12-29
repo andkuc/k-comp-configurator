@@ -4,7 +4,7 @@
 // the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
 import { boardOf, getBoardById, listAllPresets } from '../../boards';
 import { readProject } from '../../core/format/project-format';
-import { applyPlannedInstance, getCompDef, planComponentInstance } from '../../core/hardware';
+import { applyPlannedInstance, planComponentInstance } from '../../core/hardware';
 import { t, tPreset } from '../../i18n/index';
 import type { PresetDef, ProjectDocument, ProjectNode, ProjectState } from '../../types';
 import { appBus, type AppEventMap, type ToastOptions } from '../bus';
@@ -15,15 +15,15 @@ import { applyContent, clearDesign, clearHardware, setBoard, setCarrier, setOnbo
 import { loadArt } from './art';
 import { changeProject, type ChangeOptions } from './change';
 import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';
+import { describeRefusedModules, notifyToast } from './notice';
 import { readContent, type DesignContent, type ProjectContent, type TextsContent } from './snapshot';
 
 type Reason = AppEventMap['design:replaced']['reason'];
 
-const toast = (msg: string, opts: ToastOptions | null = null): void => { appBus.emit('ui:toast', { msg, opts }); };
 const undoAction = (): ToastOptions => ({ actionLabel: t('toast.undoBtn'), onAction: () => { void performUndo(); } });
 
 function sayBoardArtMissing(boardId: string): void {
-  toast(t('toast.boardArtMissing', { board: getBoardById(boardId)?.shortName ?? boardId }));
+  notifyToast(t('toast.boardArtMissing', { board: getBoardById(boardId)?.shortName ?? boardId }));
 }
 
 function swapDesign(reason: Reason, edit: (p: ProjectState) => void, opts: Pick<ChangeOptions<void>, 'step' | 'keeps' | 'beforeDraw'> = {}): boolean {
@@ -74,7 +74,7 @@ async function travel(direction: HistoryDirection, pressedAt: number): Promise<v
   if (step.parts.design !== undefined) swapDesign('history', putBack, { step: false });
   else changeProject(putBack, { step: false });
   appBus.emit('history:updateButtons');
-  toast(t(direction === 'undo' ? 'toast.undo' : 'toast.redo'));
+  notifyToast(t(direction === 'undo' ? 'toast.undo' : 'toast.redo'));
 }
 
 /** One after the other, also when the pictures of the first one are still on their way. */
@@ -97,7 +97,7 @@ const NEW_DESIGN_KEEPS = ['design', 'texts'] as const;
 export function resetToNewDesign(): void {
   latestRequest++;
   const changed = swapDesign('new', clearDesign, { keeps: NEW_DESIGN_KEEPS });
-  toast(t('toast.newDesign'), changed ? undoAction() : null);
+  notifyToast(t('toast.newDesign'), changed ? undoAction() : null);
 }
 
 const presetName = (preset: PresetDef): string => tPreset(preset).split('(')[0].trim();
@@ -122,7 +122,7 @@ export async function loadPreset(presetId: string): Promise<void> {
       keeps: NEW_DESIGN_KEEPS,
       beforeDraw: () => appBus.emit('preset:loaded', { presetId: preset.id })
     });
-    toast(t('toast.presetLoaded', { name: presetName(preset) }), undoAction());
+    notifyToast(t('toast.presetLoaded', { name: presetName(preset) }), undoAction());
   });
 }
 
@@ -132,24 +132,30 @@ const contentOf = (doc: ProjectDocument): ProjectContent => {
   return { design: JSON.stringify(design), texts: JSON.stringify(texts), view: JSON.stringify(doc.uiPrefs) };
 };
 
-/** What of a document this version does not know. */
-function sayWhatIsUnknown(node: ProjectNode): void {
-  if (!getBoardById(node.boardId)) toast(t('toast.unknownBoardFallback', { board: node.boardId, fallback: boardOf(node).shortName }));
-  const unknown = node.modules.filter((m) => !getCompDef(m.compId)).map((m) => m.compId);
-  if (unknown.length > 0) toast(t('toast.unknownModulesSkipped', { count: unknown.length, list: unknown.join(', ') }));
+export interface OpenedProject {
+  readonly loaded: boolean;
+  /** What of the document is not there, in words for the user. Who opens it shows them with its own message: there is one place for messages (#207). */
+  readonly notes: ReadonlyArray<string>;
+}
+
+/** What of a document does not open: a board or modules nobody knows, and modules the board does not take. */
+function listWhatIsLeftOut(node: ProjectNode): string[] {
+  const board = boardOf(node);
+  const unknownBoard = getBoardById(node.boardId) ? [] : [t('toast.unknownBoardFallback', { board: node.boardId, fallback: board.shortName })];
+  return [...unknownBoard, ...describeRefusedModules(board, node.modules.map((m) => m.compId))];
 }
 
 /**
  * Opens a document from outside: file, share link, draft. Throws a `FormatError` when a field is not what it should be, and
- * `false` means that the pictures are missing. Both times the project is what it was.
+ * not `loaded` means that the pictures are missing. Both times the project is what it was.
  */
-export async function openProject(raw: unknown, opts: { readonly step?: boolean } = {}): Promise<boolean> {
+export async function openProject(raw: unknown, opts: { readonly step?: boolean } = {}): Promise<OpenedProject> {
   const doc = readProject(raw);
   const node = doc.nodes[0];
-  return swapWithArt(boardOf(node).id, node.modules.map((m) => m.compId), () => {
+  const loaded = await swapWithArt(boardOf(node).id, node.modules.map((m) => m.compId), () => {
     swapDesign('loaded', (p) => applyContent(p, contentOf(doc)), { step: opts.step, keeps: NEW_DESIGN_KEEPS });
-    sayWhatIsUnknown(node);
   });
+  return { loaded, notes: loaded ? listWhatIsLeftOut(node) : [] };
 }
 
 /** Another board starts without modules, circuit and Shield. Technique blocks, name and charter stay. */
@@ -165,7 +171,7 @@ export async function switchProjectBoard(boardId: string): Promise<boolean> {
       setBoard(p, board.id);
       clearHardware(p);
     });
-    toast(t('toast.boardSwitched', { board: board.name }));
+    notifyToast(t('toast.boardSwitched', { board: board.name }));
   });
 }
 

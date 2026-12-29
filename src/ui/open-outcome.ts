@@ -1,18 +1,30 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Why a project from outside was not opened, in words for the user (#93, #211)
+// What came of opening a project from outside, in words for the user (#93, #207, #211)
 import { ShareLinkError } from '../core/document';
 import { FormatError } from '../core/format/shape';
 import { t } from '../i18n/index';
+import type { ToastOptions } from '../store/bus';
+import type { OpenedProject } from '../store/project';
+import { showToast } from './dom-utils';
 
-/** What came of opening the link in the address bar or the draft. `problem` is the reason if there was one that did not open. */
-export interface OpenOutcome {
-  readonly loaded: boolean;
+/** `problem` is the reason if there was a file, a link or a draft that did not open. */
+export interface OpenOutcome extends OpenedProject {
   readonly problem?: string;
 }
 
-/** Long enough to read the place in the file. */
-export const PROBLEM_TOAST_MS = 10000;
+export const NOT_OPENED: OpenOutcome = { loaded: false, notes: [] };
+
+/** Long enough to read the place in the file, or what of it is left out. */
+const READING_MS = 10000;
+
+/** Says it all in one message, a line for each thing. `opened` is the line when it worked. */
+export function announceOutcomes(outcomes: ReadonlyArray<OpenOutcome & { readonly opened: string }>, opts: ToastOptions = {}): void {
+  const lines = outcomes.flatMap(({ loaded, opened, notes, problem }) => [...(problem ? [problem] : []), ...(loaded ? [opened, ...notes] : [])]);
+  if (!lines.length) return;
+  const isMoreToRead = outcomes.some(({ notes, problem }) => problem || notes.length);
+  showToast(lines.join('\n'), isMoreToRead ? { ...opts, duration: READING_MS } : opts);
+}
 
 /** A reason nobody foresaw stays out of the message; the caller writes it to the console. */
 function whatIsWrong(err: unknown): string {

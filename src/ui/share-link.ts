@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The project in the address bar (`#cfg=`): build the link, open the one the page came with, take it away again
 import { decodeDocumentFromHashPayload, encodeShareDocumentWithShieldGuard } from '../core/document';
-import { t } from '../i18n/index';
 import { appBus } from '../store/bus';
 import { openProject, serializeProjectDocument } from '../store/project';
-import { describeOpenProblem, type OpenOutcome } from './open-problem';
+import { NOT_OPENED, describeOpenProblem, type OpenOutcome } from './open-outcome';
 
 const PREFIX = '#cfg=';
 
@@ -28,17 +27,15 @@ export async function buildShareLink(): Promise<ProjectShareLink> {
   return { url, strippedShieldRouting };
 }
 
-/** Opens the link in the address bar, if there is one. A failure leaves the project alone, project-actions.ts tells the user why (#93). */
+/** Opens the link in the address bar, if there is one. A failure leaves the project alone. project-actions.ts tells the user what came of it (#93). */
 export async function openShareLink(): Promise<OpenOutcome> {
   const { hash } = window.location;
-  if (!hash.startsWith(PREFIX)) return { loaded: false };
+  if (!hash.startsWith(PREFIX)) return NOT_OPENED;
   try {
-    if (!await openProject(await decodeDocumentFromHashPayload(hash.slice(PREFIX.length)), { step: false })) return { loaded: false };
-    appBus.emit('ui:toast', { msg: t('toast.loadedShare') });
-    return { loaded: true };
+    return await openProject(await decodeDocumentFromHashPayload(hash.slice(PREFIX.length)), { step: false });
   } catch (err) {
     console.warn('Invalid #cfg hash ignored:', err);
-    return { loaded: false, problem: describeOpenProblem(err, 'open.linkFailed') };
+    return { ...NOT_OPENED, problem: describeOpenProblem(err, 'open.linkFailed') };
   }
 }
 

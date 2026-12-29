@@ -5,7 +5,7 @@ import { readProject } from '../core/format/project-format';
 import { appBus } from '../store/bus';
 import { isEmptyProject, openProject, serializeProjectDocument } from '../store/project';
 import { isAutoSaveEnabled } from './chrome-prefs';
-import { describeOpenProblem, type OpenOutcome } from './open-problem';
+import { NOT_OPENED, describeOpenProblem, type OpenOutcome } from './open-outcome';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const WRITE_AFTER_MS = 380;
@@ -45,13 +45,13 @@ function readDraft(): string | null {
 /** Opens the draft of the last visit, if there is one worth it. */
 export async function openDraft(): Promise<OpenOutcome> {
   const raw = isAutoSaveEnabled() ? readDraft() : null;
-  if (!raw) return { loaded: false };
+  if (!raw) return NOT_OPENED;
   try {
     const doc = readProject(JSON.parse(raw));
-    return { loaded: !isEmptyProject(doc) && await openProject(doc, { step: false }) };
+    return isEmptyProject(doc) ? NOT_OPENED : await openProject(doc, { step: false });
   } catch (err) {
     console.warn('Invalid auto-save draft ignored:', err);
-    return { loaded: false, problem: describeOpenProblem(err, 'open.draftFailed') };
+    return { ...NOT_OPENED, problem: describeOpenProblem(err, 'open.draftFailed') };
   }
 }
 

@@ -4,7 +4,7 @@
 export { changeProject, type ChangeOptions, type ProjectChange } from './change';
 export { canRedoProject, canUndoProject, getHistoryDepth } from './history';
 export {
-  loadPreset, openProject, performRedo, performUndo, resetToNewDesign, startProject, switchProjectBoard
+  loadPreset, openProject, performRedo, performUndo, resetToNewDesign, startProject, switchProjectBoard, type OpenedProject
 } from './replace';
 export { buildProjectExportDocument, getProjectExportFilename, hasHardware, isEmptyProject, serializeProjectDocument } from './snapshot';
 export * from './block-actions';

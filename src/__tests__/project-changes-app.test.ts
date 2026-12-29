@@ -3,10 +3,10 @@
 // #54 C1: the rules of project-changes.test.ts on the real page. Buttons and fields, pictures that load slowly or not at all,
 // the draft, the message with *Undo*, and the Shield tab.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBoardById, boardOf } from '../boards';
+import { boardOf, getBoardById, getBoardPresets, listBoards } from '../boards';
 import { getCompDef } from '../core/hardware';
 import { state } from '../store/state';
-import { t } from '../i18n';
+import { t, tPreset } from '../i18n';
 import { projectStore } from '../store';
 import {
   addCodeBlock, addComponent, loadPreset, openProject, performRedo, performUndo, removeComponent, resetToNewDesign, serializeProjectDocument,
@@ -14,6 +14,7 @@ import {
 } from '../store/project';
 import type { ProjectDocument } from '../types';
 import { forgetBoardArt } from '../ui/design-art';
+import { populatePresets } from '../ui/project-actions';
 import { rotateModule } from '../ui/workbench/module-actions';
 import { activateWorkspace } from '../workspaces';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
@@ -47,6 +48,15 @@ describe('the buttons of the canvas and the topbar: one step each', () => {
       await expectOneStep(run);
     });
   }
+});
+
+describe('the list of presets', () => {
+  it.each(listBoards().map(({ id }) => id))('%s: has those of the board, below its heading', async (boardId) => {
+    await startApp(boardId);
+    populatePresets();
+    const options = [...byId<HTMLSelectElement>('presetSelect').options].map(({ value, text }) => [value, text]);
+    expect(options).toEqual([['', t('topbar.loadPreset')], ...getBoardPresets(boardId).map((p) => [p.id, tPreset(p)])]);
+  });
 });
 
 describe('project name and settings of the view', () => {
@@ -223,7 +233,7 @@ describe('pictures that take time or do not arrive', () => {
     resetToNewDesign();
     forgetComponentArt();
     art.missing = [getCompDef('bmp280')!.svgFile];
-    expect(await openProject(doc)).toBe(true);
+    expect(await openProject(doc)).toEqual({ loaded: true, notes: [] });
     expect([modules(), state.projectName]).toEqual([['bmp280', 'joystick-2axis'], 'Complete']);
   });
 
@@ -243,7 +253,7 @@ describe('pictures that take time or do not arrive', () => {
     art.missing = ['/tinyarcbuddy/'];
     toasts.length = 0;
     expect(await switchProjectBoard('tinyarcbuddy')).toBe(false);
-    expect(await openProject({ ...doc, nodes: [{ ...doc.nodes[0], boardId: 'tinyarcbuddy', modules: [] }] })).toBe(false);
+    expect(await openProject({ ...doc, nodes: [{ ...doc.nodes[0], boardId: 'tinyarcbuddy', modules: [] }] })).toEqual({ loaded: false, notes: [] });
     expect([captureSnapshot(), steps()]).toEqual(before);
     expect(messages()).toHaveLength(2);
   });

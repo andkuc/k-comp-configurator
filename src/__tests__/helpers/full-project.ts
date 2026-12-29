@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // A design that uses every field a project file has (#211). It works, so all views, reports and exports have something to show.
-import { boardOf } from '../../boards';
+import { boardOf, boardSupportsExternalModules } from '../../boards';
 import { CATALOG } from '../../catalog';
 import { addDiscretePart, createEmptyCircuit, resolveBoardPinNetDef, syncHardwareAndCircuitToShield } from '../../core/circuit';
 import {
@@ -181,12 +181,14 @@ function fullShield(boardId: string, pinId: string): ShieldDocument {
 /** The project file of such a design. It is built with the actions of the app, so the project that is open now gets lost. */
 export async function fullProject(boardId = 'kcomp-v2'): Promise<ProjectDocument> {
   startFresh(boardId);
-  await addComponent('bmp280');
-  await addComponent('joystick-2axis');
-  await addComponent('sg90-180');
-  const [sensor, joystick] = state.active;
-  setInstanceI2CAddress(sensor.instanceId, '0x77');
-  setWirePath(joystick.instanceId, Object.keys(joystick.pinMap)[0], [{ x: 600, y: 200 }]);
+  if (boardSupportsExternalModules(boardOf(state))) {
+    await addComponent('bmp280');
+    await addComponent('joystick-2axis');
+    await addComponent('sg90-180');
+    const [sensor, joystick] = state.active;
+    setInstanceI2CAddress(sensor.instanceId, '0x77');
+    setWirePath(joystick.instanceId, Object.keys(joystick.pinMap)[0], [{ x: 600, y: 200 }]);
+  }
   const taken = new Set(state.active.flatMap((inst) => Object.values(inst.pinMap)));
   const [free] = Object.entries(boardOf(state).pins).find(([id, pin]) => pin.caps.includes('PWM') && !pin.blocked && !pin.strapping && !taken.has(id))!;
   setCircuit(fullCircuit(boardId, free));

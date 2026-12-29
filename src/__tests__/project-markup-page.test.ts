@@ -103,11 +103,11 @@ const WAYS: Readonly<Record<string, (doc: ProjectDocument) => Promise<void>>> = 
   'a file': openAsFile,
   'a share link': async (doc) => {
     window.location.hash = `#cfg=${await encodeDocumentToHashPayload(doc)}`;
-    expect(await openShareLink()).toEqual({ loaded: true });
+    expect(await openShareLink()).toEqual({ loaded: true, notes: [] });
   },
   'a draft': async (doc) => {
     localStorage.setItem('kcomp_autosave_v1', JSON.stringify(doc));
-    expect(await openDraft()).toEqual({ loaded: true });
+    expect(await openDraft()).toEqual({ loaded: true, notes: [] });
   }
 };
 

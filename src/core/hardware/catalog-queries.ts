@@ -5,7 +5,7 @@ import { normalizeCodeProfile } from '../code-profiles';
 import { isOptionalPin } from '../pin-tiers';
 import { CATALOG, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { tComp } from '../../i18n/index';
-import { boardOf } from '../../boards';
+import { boardOf, boardSupportsExternalModules } from '../../boards';
 import type {
   ActiveComponentInstance,
   BoardProfile,
@@ -22,6 +22,16 @@ const HIGH_BAUD_UART_IDS = new Set(['ld2410c', 'ld2450', 'as608']);
 
 export function getCompDef(compId: string): ComponentDef | undefined {
   return CATALOG.components.find((c) => c.id === compId);
+}
+
+export type ModuleRefusal = 'unknown-component' | 'external-unsupported' | 'slot-unsupported';
+
+/** Why a board cannot have this module, whatever else is in the design, or `null` when it can (#224). */
+export function getModuleRefusal(board: BoardProfile, compId: string): ModuleRefusal | null {
+  const def = getCompDef(compId);
+  if (!def) return 'unknown-component';
+  if (!boardSupportsExternalModules(board)) return 'external-unsupported';
+  return def.onboardWirelessSlot && !board.capabilities.hasWirelessSlot ? 'slot-unsupported' : null;
 }
 
 export function countActiveByCompId({ active }: Pick<Design, 'active'>, compId: string): number {

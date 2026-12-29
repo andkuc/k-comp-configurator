@@ -7,9 +7,9 @@ import { hasCapability } from '../services';
 import { projectStore } from '../store';
 import { appBus, type ToastOptions } from '../store/bus';
 import { buildProjectExportDocument, getProjectExportFilename, resetToNewDesign } from '../store/project';
-import { $, showToast } from './dom-utils';
+import { $ } from './dom-utils';
 import { hasFinePointer, onViewportChange } from './layout/viewport';
-import { PROBLEM_TOAST_MS, type OpenOutcome } from './open-problem';
+import { announceOutcomes, type OpenOutcome } from './open-outcome';
 import { buildShareLink } from './share-link';
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
@@ -134,29 +134,17 @@ export function bindShareLabels(): void {
   onViewportChange('finePointer', sync);
 }
 
-/**
- * The one toast after start-up. There is a single toast element, so the reason why a share link failed and the note
- * about the auto-save that was restored instead share it (#93, MF-28).
- */
+/** The one message after start-up: a share link that failed and the draft that was opened instead share it (#93, MF-28). */
 export function announceStartupProject(shareLink: OpenOutcome, draft: OpenOutcome): void {
-  const problems = [shareLink.problem, draft.problem].filter((text) => text !== undefined);
-  const parts = draft.loaded ? [...problems, t('toast.restoredAutoSave')] : problems;
-  if (!parts.length) return;
-  showToast(parts.join(' '), {
-    duration: problems.length ? PROBLEM_TOAST_MS : 5000,
-    ...(draft.loaded ? { actionLabel: t('toast.newDesignBtn'), onAction: () => resetToNewDesign() } : {})
-  });
+  announceOutcomes(
+    [{ ...shareLink, opened: t('toast.loadedShare') }, { ...draft, opened: t('toast.restoredAutoSave') }],
+    draft.loaded ? { duration: 5000, actionLabel: t('toast.newDesignBtn'), onAction: () => resetToNewDesign() } : {}
+  );
 }
 
 export function populatePresets(): void {
   const sel = $('#presetSelect') as HTMLSelectElement | null;
   if (!sel) return;
   const presets = getBoardPresets(projectStore.getDerived().board.id);
-  sel.innerHTML = `<option value="">${t('topbar.loadPreset')}</option>`;
-  for (const p of presets) {
-    const opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = tPreset(p);
-    sel.appendChild(opt);
-  }
+  sel.replaceChildren(new Option(t('topbar.loadPreset'), ''), ...presets.map((p) => new Option(tPreset(p), p.id)));
 }

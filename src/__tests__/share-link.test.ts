@@ -7,6 +7,7 @@ import en from '../i18n/en';
 import { appBus } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { showToast } from '../ui/dom-utils';
+import { NOT_OPENED } from '../ui/open-outcome';
 import { announceStartupProject, bindShareLabels, shareProjectLink } from '../ui/project-actions';
 import { openShareLink } from '../ui/share-link';
 import { resetArchEnv } from './helpers/test-env';
@@ -70,20 +71,19 @@ describe('#93 share links that cannot be opened (MF-28)', () => {
 
   it('reports the outcome of the link in the address bar and leaves the project alone on failure', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await openShareLink()).toEqual({ loaded: false });
+    expect(await openShareLink()).toEqual(NOT_OPENED);
     state.projectName = 'Shared one';
     const full = await encodeDocumentToHashPayload(serializeProjectDocument());
     state.projectName = 'Mine';
     window.history.replaceState(null, '', `#cfg=${full.slice(0, -7)}`);
-    expect(await openShareLink()).toEqual({ loaded: false, problem: en.strings['toast.shareLinkDamaged'] });
+    expect(await openShareLink()).toEqual({ ...NOT_OPENED, problem: en.strings['toast.shareLinkDamaged'] });
     window.history.replaceState(null, '', `#cfg=j.${encodeBase64Url('{"schema":"something-else/9"}')}`);
     expect((await openShareLink()).problem).toBe(`${en.strings['open.linkFailed']} ${en.strings['open.noProject']}`);
     expect(state.projectName).toBe('Mine');
-    expect(toasts).toEqual([]);
     window.history.replaceState(null, '', `#cfg=${full}`);
-    expect(await openShareLink()).toEqual({ loaded: true });
+    expect(await openShareLink()).toEqual({ loaded: true, notes: [] });
     expect(state.projectName).toBe('Shared one');
-    expect(toasts).toEqual([en.strings['toast.loadedShare']]);
+    expect(toasts, 'the message is up to announceStartupProject()').toEqual([]);
   });
 
   it('shows the reason in the toast, also when the auto-save was restored instead', () => {
@@ -94,20 +94,20 @@ describe('#93 share links that cannot be opened (MF-28)', () => {
     const restored = en.strings['toast.restoredAutoSave'];
     const button = en.strings['toast.newDesignBtn'];
 
-    const none = { loaded: false };
-    const loaded = { loaded: true };
+    const loaded = { loaded: true, notes: [] };
 
-    announceStartupProject(none, none);
-    announceStartupProject(loaded, none);
+    announceStartupProject(NOT_OPENED, NOT_OPENED);
     expect(shown()).toBe('');
-    announceStartupProject({ loaded: false, problem: damaged }, none);
+    announceStartupProject(loaded, NOT_OPENED);
+    expect(shown()).toBe(en.strings['toast.loadedShare']);
+    announceStartupProject({ ...NOT_OPENED, problem: damaged }, NOT_OPENED);
     expect(shown()).toBe(damaged);
-    announceStartupProject(none, loaded);
+    announceStartupProject(NOT_OPENED, loaded);
     expect(shown()).toBe(`${restored}${button}`);
-    announceStartupProject(none, { loaded: false, problem: 'draft is wrong' });
+    announceStartupProject(NOT_OPENED, { ...NOT_OPENED, problem: 'draft is wrong' });
     expect(shown()).toBe('draft is wrong');
-    announceStartupProject({ loaded: false, problem: damaged }, loaded);
-    expect(shown()).toBe(`${damaged} ${restored}${button}`);
+    announceStartupProject({ ...NOT_OPENED, problem: damaged }, loaded);
+    expect(shown()).toBe(`${damaged}\n${restored}${button}`);
 
     state.projectName = 'Mine';
     toast.querySelector<HTMLButtonElement>('.toast-action-btn')!.click();

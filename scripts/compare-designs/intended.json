@@ -1,8 +1,4 @@
 [
   { "ticket": "#223", "result": "results.pendingPins", "designs": 208, "reason": "an open pin names its module by ID and no longer carries the module with its drawing" },
-  { "ticket": "#224", "result": "results.pendingPins", "designs": 217, "reason": "together with #223: on the TinyArcBuddy, which has no 5 V, the 5 V pin of a module is open" },
-  { "ticket": "#224", "result": "project", "designs": 126, "reason": "TinyArcBuddy only: no module is on PWR_5V any more, a pin this board does not have" },
-  { "ticket": "#224", "result": "results.netlist", "designs": 126, "reason": "TinyArcBuddy only: the open 5 V pin is not connected instead of on a net that does not exist" },
-  { "ticket": "#224", "result": "results.warnings", "designs": 126, "reason": "TinyArcBuddy only: the open 5 V pin is reported" },
-  { "ticket": "#224", "result": "offers.plans", "designs": 176, "reason": "TinyArcBuddy only: a new module leaves its 5 V pin open" }
+  { "ticket": "#224", "result": "all", "designs": 176, "reason": "all designs on the TinyArcBuddy and no other: this board takes no external modules, neither from the catalog nor from a file" }
 ]

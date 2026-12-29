@@ -311,7 +311,7 @@ describe('saved and opened again it is the same project', () => {
   async function expectRoundTrip(): Promise<void> {
     const saved = serializeProjectDocument();
     resetToNewDesign();
-    expect(await openProject(JSON.parse(JSON.stringify(saved)))).toBe(true);
+    expect(await openProject(JSON.parse(JSON.stringify(saved)))).toEqual({ loaded: true, notes: [] });
     expect(serializeProjectDocument()).toEqual(saved);
   }
 

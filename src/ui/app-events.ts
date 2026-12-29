@@ -23,7 +23,7 @@ import { groupCatalogBy, searchCatalog } from './inspector';
 import { closeDialog } from './layout/dialog';
 import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { closeInfoDialog } from './modals';
-import { PROBLEM_TOAST_MS, describeOpenProblem } from './open-problem';
+import { NOT_OPENED, announceOutcomes, describeOpenProblem } from './open-outcome';
 import { saveProjectFile, shareProjectLink } from './project-actions';
 import { bindGlobalShortcuts } from './shortcuts';
 import {
@@ -139,12 +139,12 @@ export function bindUIEvents(deps: AppEventDeps): void {
     const file = inp.files?.[0];
     inp.value = '';
     if (!file) return;
+    const opened = t('toast.loadedFile', { file: file.name });
     try {
-      const text = await file.text();
-      if (await openProject(JSON.parse(text))) showToast(t('toast.loadedFile', { file: file.name }));
+      announceOutcomes([{ ...await openProject(JSON.parse(await file.text())), opened }]);
     } catch (err) {
       console.error(err);
-      showToast(describeOpenProblem(err, 'open.fileFailed', { file: file.name }), { duration: PROBLEM_TOAST_MS });
+      announceOutcomes([{ ...NOT_OPENED, opened, problem: describeOpenProblem(err, 'open.fileFailed', { file: file.name }) }]);
     }
   });
 

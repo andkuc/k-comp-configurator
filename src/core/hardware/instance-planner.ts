@@ -6,7 +6,7 @@ import { boardOf } from '../../boards';
 import type {
   ActiveComponentInstance, ComponentDef, ComponentPinSpec, DeepReadonly, Design, EditableDesign, EditableInstance
 } from '../../types';
-import { canAddComponent, getCompDef, getInstanceAddress, isOptionalPin } from './catalog-queries';
+import { canAddComponent, getCompDef, getInstanceAddress, getModuleRefusal, isOptionalPin, type ModuleRefusal } from './catalog-queries';
 import { applyI2CHeaderMapping, connectWithoutAsking } from './pin-allocator';
 import { pickBestSharedPin, pickDefaultI2CHeader } from './pin-choice';
 
@@ -19,7 +19,7 @@ export interface PlanComponentOptions {
 /** The planner also says which number the new module gets. */
 type PlannerDesign = Design & { readonly nextInst: number };
 
-export type PlanBlockedReason = 'unknown-component' | 'max-per-design' | 'slot-unsupported';
+export type PlanBlockedReason = ModuleRefusal | 'max-per-design';
 
 /** A pin of an already placed instance that the plan moves (borrowed I2C header GND/VCC handed back). */
 export interface PlannedPinRelocation {
@@ -53,11 +53,7 @@ export interface PlacementOptions {
 
 /** Why `compId` cannot be added to the design right now, or `null` when it can. */
 export function getAddBlockedReason(design: Design, compId: string): PlanBlockedReason | null {
-  const def = getCompDef(compId);
-  if (!def) return 'unknown-component';
-  if (!canAddComponent(design, compId)) return 'max-per-design';
-  if (def.onboardWirelessSlot && !boardOf(design).capabilities.hasWirelessSlot) return 'slot-unsupported';
-  return null;
+  return getModuleRefusal(boardOf(design), compId) ?? (canAddComponent(design, compId) ? null : 'max-per-design');
 }
 
 /** Wires (or frees) the I2C address config pin of `inst` for the chosen address option. Mutates `inst` only. */

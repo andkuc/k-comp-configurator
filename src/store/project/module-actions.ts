@@ -15,24 +15,21 @@ import { canvasSelection } from '../canvas-selection';
 import { loadArt } from './art';
 import { changeProject } from './change';
 import { findModule } from './module-edit';
-import { flash, notifyToast } from './notice';
+import { describeRefusedModules, flash, notifyToast } from './notice';
 import { performUndo } from './replace';
 
 function notifyAddBlocked(compId: string, def: ComponentDef, reason: PlanBlockedReason): void {
-  if (reason === 'max-per-design') {
-    const existing = project.active.find((a) => a.compId === compId);
-    if (existing) {
-      canvasSelection.set({ kind: 'module', instanceId: existing.instanceId });
-      appBus.emit('workspace:recompute');
-    }
-    const eff = getEffectiveMaxPerDesign(project, compId);
-    const why = eff.limitedByDriver && eff.packId && eff.driverMax !== null
-      ? t('toast.driverLimitReason', { pack: eff.packId, max: eff.driverMax, mode: eff.multiInstanceMode || 'singleton' })
-      : (tComp(def, 'maxReason') || t('toast.hardwareLimit'));
-    notifyToast(t('toast.maxComp', { max: eff.max, name: getDisplayLabel(def), reason: why }));
-  } else if (reason === 'slot-unsupported') {
-    notifyToast(t('toast.slotUnsupported', { name: getDisplayLabel(def), board: boardOf(project).shortName }));
+  if (reason !== 'max-per-design') return notifyToast(describeRefusedModules(boardOf(project), [compId]).join(' '));
+  const existing = project.active.find((a) => a.compId === compId);
+  if (existing) {
+    canvasSelection.set({ kind: 'module', instanceId: existing.instanceId });
+    appBus.emit('workspace:recompute');
   }
+  const eff = getEffectiveMaxPerDesign(project, compId);
+  const why = eff.limitedByDriver && eff.packId && eff.driverMax !== null
+    ? t('toast.driverLimitReason', { pack: eff.packId, max: eff.driverMax, mode: eff.multiInstanceMode || 'singleton' })
+    : (tComp(def, 'maxReason') || t('toast.hardwareLimit'));
+  notifyToast(t('toast.maxComp', { max: eff.max, name: getDisplayLabel(def), reason: why }));
 }
 
 /** Says what is special about a new module. The reaction of the compact layout belongs to the UI, see ui/layout/mobile-view.ts (#88). */

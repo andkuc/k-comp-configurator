@@ -3,14 +3,14 @@
 // #54 C3: calculations, planning and sketch take the design they are given. They neither look at the project in the store nor
 // change what they get, and a pin is chosen by one rule, whether a module is new or a pin lost its place later.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BOARDS, boardOf, carrierOf, getBoardGeometry, getBoardPresets, listBoards } from '../boards';
+import { BOARDS, boardOf, boardSupportsExternalModules, carrierOf, getBoardGeometry, getBoardPresets, listBoards } from '../boards';
 import { CATALOG } from '../catalog';
 import { allocateBreadboardRails } from '../core/breadboard';
 import { allocateCarrierBreadboardConnections } from '../core/carrier-breadboard';
 import { getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString } from '../core/codegen';
 import { deriveWorkspace } from '../core/derive-workspace';
-import { applyPlannedInstance, autoConnectPendingPins, moduleSupports3v3, planComponentInstance } from '../core/hardware';
+import { applyPlannedInstance, autoConnectPendingPins, moduleSupports3v3, pickModulePin, planComponentInstance } from '../core/hardware';
 import { boardToMaster, buildCurvedFeederPath, buildCurvedWirePath, routeSmartWires } from '../core/routing';
 import { setLocale, setLocaleAsync } from '../i18n';
 import { projectStore } from '../store';
@@ -96,7 +96,7 @@ describe('#54 wires and breadboards come from the board and the carrier they are
 
 describe('#54 one rule for the pin a module gets when nobody chooses', () => {
   type RailMode = Design['powerRailMode'];
-  const CASES = listBoards().flatMap((b): [string, RailMode][] => [[b.id, 'smart'], [b.id, 'rail']]);
+  const CASES = listBoards().filter(boardSupportsExternalModules).flatMap((b): [string, RailMode][] => [[b.id, 'smart'], [b.id, 'rail']]);
 
   /** The design with this module on it, or null when the board cannot take it. */
   function withModule(boardId: string, powerRailMode: RailMode, compId: string): (EditableDesign & { nextInst: number }) | null {
@@ -154,12 +154,21 @@ describe('#54 one rule for the pin a module gets when nobody chooses', () => {
     expect(wired).toBeGreaterThan(20);
   });
 
+  it('a board without 5 V has no pin for a module that needs it, whichever module asks (#224)', () => {
+    const design = emptyDesign('tinyarcbuddy');
+    const { pins, electrical } = boardOf(design);
+    expect(Object.values(pins).filter((pin) => pin.caps.includes('5V'))).toEqual([]);
+    const need5v = CATALOG.components.filter((def) => electrical.logicVoltage >= 5 || !moduleSupports3v3(def))
+      .flatMap((def) => def.pins.filter((spec) => spec.role === 'POWER_5V').map((spec) => ({ def, spec })));
+    expect(need5v.length).toBeGreaterThan(10);
+    expect(need5v.filter((request) => pickModulePin(design, request)).map(({ def }) => def.id)).toEqual([]);
+  });
+
   it('without a free pin nothing is written', () => {
-    const design = withModule('tinyarcbuddy', 'smart', 'ds18b20')!;
-    for (let i = 0; i < 60 && !deriveWorkspace(design).pendingPins.length; i++) {
-      const plan = planComponentInstance(design, 'led-single');
-      if (plan.blockedReason) break;
-      applyPlannedInstance(design, plan);
+    const design = withModule('kcomp-v2', 'smart', 'ds18b20')!;
+    for (const { id } of CATALOG.components) {
+      const plan = planComponentInstance(design, id);
+      if (!plan.blockedReason) applyPlannedInstance(design, plan);
     }
     expect(deriveWorkspace(design).pendingPins.length, 'the board is full').toBeGreaterThan(0);
     expect(autoConnectPendingPins(deepFreeze(design))).toEqual([]);

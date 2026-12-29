@@ -26,6 +26,7 @@ import {
 } from './ui/modals';
 import { loadBoardArt } from './ui/design-art';
 import { openDraft } from './ui/draft';
+import { NOT_OPENED } from './ui/open-outcome';
 import { openShareLink } from './ui/share-link';
 import { showBoardOfProject } from './ui/board-switcher';
 import { updateHistoryButtons } from './ui/history';
@@ -122,7 +123,7 @@ async function init(): Promise<void> {
     openDefaultPane();
     initAutoSave();
     const shareLink = await openShareLink();
-    const draft = shareLink.loaded ? { loaded: false } : await openDraft();
+    const draft = shareLink.loaded ? NOT_OPENED : await openDraft();
     if (!shareLink.loaded && !draft.loaded) {
       if (isMobileShell()) zoomToBoard();
       else applyViewBox();

@@ -395,7 +395,7 @@ textarea::placeholder { color: var(--muted); }
 /* No box of its own: the live region around the toast (#97) */
 .toast-region { display: contents; }
 .status-toast {
-  position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); max-width: min(92vw, 440px); text-align: center;
+  position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); max-width: min(92vw, 440px); text-align: center; white-space: pre-line;
   background: #431407; border: 1px solid #f59e0b; color: #fde68a;
   padding: 5px 12px; border-radius: 7px; font-size: var(--fs-sm); font-weight: 600;
   z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none;

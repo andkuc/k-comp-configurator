@@ -4,7 +4,7 @@
 // to the callers in this folder, they do it inside of `changeProject()`.
 import { boardOf } from '../../boards';
 import { normalizeCodeProfile } from '../../core/code-profiles';
-import { getCompDef } from '../../core/hardware';
+import { getModuleRefusal } from '../../core/hardware';
 import { createEmptyProposal, normalizeProposal } from '../../core/proposal';
 import type { EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
 import { nodeGraphStore } from '../nodes';
@@ -94,7 +94,7 @@ function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignCont
   setCarrier(p, node.carrierId === board.carrier?.id);
   p.powerRailMode = node.powerDistribution === 'rail' ? 'rail' : 'smart';
   p.circuit = node.circuit?.boardId === board.id ? node.circuit : null;
-  p.active = node.modules.filter((m) => getCompDef(m.compId)).map((m) => toInstance(p, m));
+  p.active = node.modules.filter((m) => !getModuleRefusal(board, m.compId)).map((m) => toInstance(p, m));
   setOnboard(p, node.onboard, node.onboardVariants);
   setCodeBlocks(p, node.codeBlocks);
   p.shield = node.shield?.boardId === board.id ? node.shield : null;

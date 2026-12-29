@@ -4,7 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, boardOf } from '../boards';
 import { initI18n, setLocaleAsync } from '../i18n';
-import { appBus } from '../store';
 import {
   DeviceSessionController,
   SimulatorTransport,
@@ -25,8 +24,8 @@ import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { computeCursorMeasurement, computePlotYBounds, getPlotChannelColor, resolveHoverSampleIndex } from '../workspaces/views/device-plotter';
 import { evaluateAutoResetSupport, formatExternalProgrammerCli } from '../workspaces/views/device/shared';
-import { PROJECT_SCHEMA_ID } from '../core/format/project-format';
 import { addCodeBlock, addComponent, openProject } from '../store/project';
+import { projectFile } from './helpers/project-file';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
@@ -649,34 +648,9 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     expect(formatExternalProgrammerCli(extBoard)).toBe('avrdude -c usbasp -p t85 -U flash:w:tiny-arc-buddy.hex:i');
     expect(formatExternalProgrammerCli(extBoard, 'custom.hex')).toBe('avrdude -c usbasp -p t85 -U flash:w:custom.hex:i');
 
-    const toasts: string[] = [];
-    const unsub = appBus.on('ui:toast', ({ msg }) => toasts.push(msg));
-    try {
-      await openProject(
-        {
-          schema: PROJECT_SCHEMA_ID,
-          appVersion: '0.4.6',
-          name: 'UnknownTest',
-          nodes: [
-            {
-              id: 'node_0',
-              boardId: 'nonexistent-board-xyz',
-              codeProfile: 'board-driver-cpp',
-              carrierId: null,
-              powerDistribution: 'smart',
-              onboard: {},
-              modules: [{ compId: 'mystery-sensor-99', pinMap: {} }],
-              codeBlocks: []
-            }
-          ],
-          links: [],
-          uiPrefs: { wireMode: 'smart', snapToGrid: true, codeHints: true }
-        }, { step: false });
-    } finally {
-      unsub();
-    }
-
-    expect(toasts.some((m) => m.includes('nonexistent-board-xyz'))).toBe(true);
-    expect(toasts.some((m) => m.includes('mystery-sensor-99'))).toBe(true);
+    const { notes } = await openProject(
+      projectFile({ boardId: 'nonexistent-board-xyz', modules: [{ compId: 'mystery-sensor-99', pinMap: {} }] }, { name: 'UnknownTest' }), { step: false }
+    );
+    expect(notes).toEqual([expect.stringContaining('nonexistent-board-xyz'), expect.stringContaining('mystery-sensor-99')]);
   });
 });
