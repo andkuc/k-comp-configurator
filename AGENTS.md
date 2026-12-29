@@ -54,7 +54,9 @@
    - `server/compile-service/` must remain **zero external npm dependencies** (Node 22 built-ins only). Docker images are built **locally only** (no automated public GHCR image publishing).
    - Server profiles and optional Bearer tokens live **only** in browser `localStorage` (`settingsStore`) — never in `.kcomp.json` or `#cfg=` share links.
 6. **Clean Modernization (No Legacy Baggage):**
-   - Backwards compatibility to obsolete pre-v1 formats is not required; keep schemas clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-driver-pack/3`). From v1 on, a format that a release has published is a promise (§5.4).
+   - **No backwards compatibility for now** (decision of the maintainer, 2026-12-29). It becomes a topic some day in the more distant future, and only the maintainer says when. Until then project files, share links, drafts, schemas, IDs and internal interfaces may change freely: choose the design that is best today, without migrations, aliases, shims or special cases for older data.
+   - Schemas stay clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-driver-pack/3`). A format shared with a companion repo changes there, too, in a step of its own (§3.1).
+   - What can no longer be read gets a clear message, never a crash (§5.6).
    - Every `kcomp_*.h` header emitted by the configurator must exist verbatim (exact lowercase) in a registered `DriverPack` under `src/catalog/packs/` (verified by `src/__tests__/integrity.test.ts`).
 
 ---
@@ -101,7 +103,7 @@ A gate guarantees, a text only reminds. Each point says what checks it: a script
 1. **Leave it better, measurably.** Whoever changes a file or function that stands on a baseline (`MAX_LINES_BASELINE`, `COMPLEXITY_BASELINE`) lowers its value in the same ticket. Purely mechanical edits (a rename, a moved import) are exempt. *(Growth: `npm run check:arch`. Lowering: review, script with `#216`.)*
 2. **One commit, one purpose,** in this order: tests that guard the current behavior, refactoring that changes no behavior, fix or feature. A mechanical change across many files is a commit of its own. Whoever does not commit hands the steps over one by one. *(Review.)*
 3. **Every new rule gets a gate.** What no script can check becomes a question of the review, not one more rule. Text that only repeats what a gate reports is removed. *(Review.)*
-4. **Published formats are a promise.** Every project file and share link that a release has written stays readable. A change of a format needs a migration and a sample file of the old one. *(Review, script with `#212`.)*
+4. **No legacy baggage.** Whoever changes a format, an ID or an interface changes everything in the repo that uses it and removes the old way in the same ticket: presets, tests, golden files, docs. Nothing stays behind for older data (§2.6). *(Review.)*
 5. **Everything from outside is untrusted:** project files, share links, serial data, answers of servers. Validate it where it comes in, escape it where it goes into the page. *(Review, script with `#211`.)*
 6. **No silent failure.** A swallowed error says in a comment why it does no harm. For all others the user learns what happened and what to do. *(Review, script with `#213`.)*
 7. **Checks are part of the product.** A script that proved a change belongs into the repo if it would prove the next one, too. *(Review. Three to build on: `test:browser`, `design-golden` and `compare:designs`, see `docs/ARCHITECTURE.md` §3.C.)*
