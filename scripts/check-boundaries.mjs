@@ -17,7 +17,6 @@ const HARD_LOC_LIMIT = 550;
 const MAX_LINES_BASELINE = {
   'src/ui/api-browser.ts': 725,
   'src/services/device-session.ts': 644,
-  'src/ui/charter.ts': 577,
   'src/services/compiler-http.ts': 593
 };
 

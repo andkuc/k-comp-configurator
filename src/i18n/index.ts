@@ -206,16 +206,13 @@ function mergeDefinedRecord(
 export function t(key: string, params: Record<string, unknown> | null = null): string {
   const active = getLocaleDef(currentCode);
   const fallback = getFallbackLocaleDef();
-  let raw = (active && active.strings && active.strings[key] !== undefined)
+  const raw = (active && active.strings && active.strings[key] !== undefined)
     ? active.strings[key]
     : (fallback && fallback.strings && fallback.strings[key] !== undefined ? fallback.strings[key] : key);
 
-  if (params && typeof raw === 'string') {
-    for (const [k, v] of Object.entries(params)) {
-      raw = raw.replaceAll(`{${k}}`, String(v ?? ''));
-    }
-  }
-  return raw;
+  if (!params || typeof raw !== 'string') return raw;
+  // In one go: a value that contains `{name}` itself stays as it is
+  return raw.replace(/\{(\w+)\}/g, (placeholder, name: string) => (name in params ? String(params[name] ?? '') : placeholder));
 }
 
 export function tComp(def: Record<string, any> | null | undefined, field: string): string {

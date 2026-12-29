@@ -25,6 +25,7 @@ import {
   restoreParametricOutline,
   runShieldDrc
 } from '../core/shield';
+import { setHtml } from '../ui/markup';
 import { bindOutlineInspectorEvents, renderOutlineInspectorHtml } from '../workspaces/views/shield/outline-inspector';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import type { BoardProfile, PointUm, ShieldBoardOutline, ShieldDocument, ShieldGraphicItem } from '../types';
@@ -214,13 +215,12 @@ describe('#107 Corner radius input in the outline inspector', () => {
 
   it('renders the mm input in parametric mode only and commits it on change', () => {
     const store = storeWith();
-    const html = renderOutlineInspectorHtml(store, tMock);
-    expect(html).toContain('data-outline-radius');
-    expect(html).toContain('value="2.0"');
-    expect(html).toContain('shield.outlineCornerRadius');
-
     const host = document.createElement('div');
-    host.innerHTML = html;
+    setHtml(host, renderOutlineInspectorHtml(store, tMock));
+    expect(host.innerHTML).toContain('data-outline-radius');
+    expect(host.innerHTML).toContain('value="2.0"');
+    expect(host.innerHTML).toContain('shield.outlineCornerRadius');
+
     let changed = 0;
     bindOutlineInspectorEvents(host, store, () => changed++);
     const input = host.querySelector<HTMLInputElement>('[data-outline-radius]')!;
@@ -233,7 +233,7 @@ describe('#107 Corner radius input in the outline inspector', () => {
     expect(store.doc!.outline.cornerRadiusUm).toBe(3500);
 
     expect(store.switchOutlineMode('custom-edge-cuts')).toBe(true);
-    expect(renderOutlineInspectorHtml(store, tMock)).not.toContain('data-outline-radius');
+    expect(String(renderOutlineInspectorHtml(store, tMock))).not.toContain('data-outline-radius');
     const customDoc = store.doc;
     store.setOutlineCornerRadius(1000); // custom Edge.Cuts are milled as drawn: no radius, no undo step
     expect(store.doc).toBe(customDoc);

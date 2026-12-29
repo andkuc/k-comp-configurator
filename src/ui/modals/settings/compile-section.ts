@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings › Compile: serverless mode, local-only compile server profiles, health probe, ?compiler= confirmation (#65) & collapsed add form (#68)
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import { probeCompilerServer, type CompilerHealthStatus, type CompilerServerProfile } from '../../../services';
 import { settingsStore, type UserSettingsState } from '../../../store/settings';
@@ -22,53 +22,53 @@ export function resetCompileSectionErrors(): void {
   addFormOpen = false;
 }
 
-function renderProbeFeedbackHtml(serverId: string): string {
-  if (!lastProbe || lastProbe.serverId !== serverId) return '';
+function renderProbeFeedbackHtml(serverId: string): Html | null {
+  if (!lastProbe || lastProbe.serverId !== serverId) return null;
   if (lastProbe.loading) {
-    return `<div class="settings-srv-probe is-loading">${escapeHtml(t('settings.compilerTesting'))}</div>`;
+    return html`<div class="settings-srv-probe is-loading">${t('settings.compilerTesting')}</div>`;
   }
   const st = lastProbe.status;
-  if (!st) return '';
+  if (!st) return null;
   if (st.online) {
     const boardsTxt = st.boards && st.boards.length ? st.boards.join(', ') : '—';
     const queueTxt = st.queue ? `${st.queue.active}/${st.queue.maxConcurrent}` : '—';
     const latencyTxt = st.latencyMs !== undefined ? `${st.latencyMs} ms` : '—';
     const verTxt = st.serverVersion ? ` · v${st.serverVersion}` : '';
-    return `
+    return html`
       <div class="settings-srv-probe is-ok" role="status">
-        <strong>● ${escapeHtml(t('settings.compilerOnline'))}${escapeHtml(verTxt)}</strong>
-        <span>${escapeHtml(t('settings.compilerProbeMeta', { latency: latencyTxt, boards: boardsTxt, queue: queueTxt }))}</span>
+        <strong>● ${t('settings.compilerOnline')}${verTxt}</strong>
+        <span>${t('settings.compilerProbeMeta', { latency: latencyTxt, boards: boardsTxt, queue: queueTxt })}</span>
       </div>`;
   }
-  return `
+  return html`
     <div class="settings-srv-probe is-err" role="status">
-      <strong>○ ${escapeHtml(t('settings.compilerOffline'))}</strong>
-      <span>${escapeHtml(st.message || t('settings.compilerUnreachable'))}</span>
+      <strong>○ ${t('settings.compilerOffline')}</strong>
+      <span>${st.message || t('settings.compilerUnreachable')}</span>
     </div>`;
 }
 
-function renderServerRowHtml(srv: CompilerServerProfile, isAct: boolean): string {
+function renderServerRowHtml(srv: CompilerServerProfile, isAct: boolean): Html {
   const lockBadge = srv.authToken
-    ? `<span class="settings-tag is-adv" title="${escapeHtml(t('settings.compilerTokenSet'))}">🔑</span>`
+    ? html`<span class="settings-tag is-adv" title="${t('settings.compilerTokenSet')}">🔑</span>`
     : '';
   const builtinBadge = srv.builtin
-    ? `<span class="settings-tag is-beta">${escapeHtml(t('settings.compilerBuiltinTag'))}</span>`
+    ? html`<span class="settings-tag is-beta">${t('settings.compilerBuiltinTag')}</span>`
     : '';
   const removeBtn = !srv.builtin
-    ? `<button type="button" class="btn btn-ghost btn-sm" data-compiler-remove="${escapeHtml(srv.id)}" title="${escapeHtml(t('settings.compilerRemoveTitle'))}">✕</button>`
+    ? html`<button type="button" class="btn btn-ghost btn-sm" data-compiler-remove="${srv.id}" title="${t('settings.compilerRemoveTitle')}">✕</button>`
     : '';
-  return `
+  return html`
     <div class="settings-srv-row ${isAct ? 'is-active' : ''}">
       <div class="settings-srv-main">
         <label class="settings-srv-pick">
-          <input type="radio" name="settingsCompilerServer" value="${escapeHtml(srv.id)}" ${isAct ? 'checked' : ''} data-compiler-select="${escapeHtml(srv.id)}" />
+          <input type="radio" name="settingsCompilerServer" value="${srv.id}" ${isAct ? 'checked' : ''} data-compiler-select="${srv.id}" />
           <span class="settings-srv-meta">
-            <span class="settings-srv-name">${escapeHtml(srv.label)} ${builtinBadge} ${lockBadge}</span>
-            <code class="settings-srv-url">${escapeHtml(srv.url)}</code>
+            <span class="settings-srv-name">${srv.label} ${builtinBadge} ${lockBadge}</span>
+            <code class="settings-srv-url">${srv.url}</code>
           </span>
         </label>
         <div class="settings-srv-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-compiler-test="${escapeHtml(srv.id)}">${escapeHtml(t('settings.compilerTestBtn'))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-compiler-test="${srv.id}">${t('settings.compilerTestBtn')}</button>
           ${removeBtn}
         </div>
       </div>
@@ -76,58 +76,58 @@ function renderServerRowHtml(srv: CompilerServerProfile, isAct: boolean): string
     </div>`;
 }
 
-export function renderCompileSectionHtml(cur: Readonly<UserSettingsState>): string {
+export function renderCompileSectionHtml(cur: Readonly<UserSettingsState>): Html {
   const activeId = cur.activeCompilerServerId;
   const pendingUrl = settingsStore.getPendingCompilerUrl();
   const pendingHtml = pendingUrl
-    ? `<div class="settings-srv-pending" role="status">
+    ? html`<div class="settings-srv-pending" role="status">
          <div class="settings-srv-pending-txt">
-           <strong>${escapeHtml(t('compiler.urlConfirmTitle'))}</strong>
-           <code>${escapeHtml(pendingUrl)}</code>
+           <strong>${t('compiler.urlConfirmTitle')}</strong>
+           <code>${pendingUrl}</code>
          </div>
          <div class="settings-srv-pending-actions">
-           <button type="button" id="btnSettingsConfirmUrlSrv" class="btn btn-primary btn-sm">${escapeHtml(t('compiler.urlConfirmAccept'))}</button>
-           <button type="button" id="btnSettingsDismissUrlSrv" class="btn btn-ghost btn-sm">${escapeHtml(t('compiler.urlConfirmDismiss'))}</button>
+           <button type="button" id="btnSettingsConfirmUrlSrv" class="btn btn-primary btn-sm">${t('compiler.urlConfirmAccept')}</button>
+           <button type="button" id="btnSettingsDismissUrlSrv" class="btn btn-ghost btn-sm">${t('compiler.urlConfirmDismiss')}</button>
          </div>
        </div>`
     : '';
 
   const serverlessActive = activeId === null;
-  const serverlessRow = `
+  const serverlessRow = html`
     <div class="settings-srv-row ${serverlessActive ? 'is-active' : ''}">
       <label class="settings-srv-pick">
         <input type="radio" name="settingsCompilerServer" value="" ${serverlessActive ? 'checked' : ''} data-compiler-select="" />
         <span class="settings-srv-meta">
-          <span class="settings-srv-name">${escapeHtml(t('settings.compilerNoneTitle'))}</span>
-          <span class="settings-srv-url">${escapeHtml(t('settings.compilerNoneDesc'))}</span>
+          <span class="settings-srv-name">${t('settings.compilerNoneTitle')}</span>
+          <span class="settings-srv-url">${t('settings.compilerNoneDesc')}</span>
         </span>
       </label>
     </div>`;
 
-  const serverRows = cur.compilerServers.map((srv) => renderServerRowHtml(srv, activeId === srv.id)).join('');
+  const serverRows = cur.compilerServers.map((srv) => renderServerRowHtml(srv, activeId === srv.id));
   const errHtml = addServerError
-    ? `<div class="settings-srv-form-err" role="alert">${escapeHtml(addServerError)}</div>`
+    ? html`<div class="settings-srv-form-err" role="alert">${addServerError}</div>`
     : '';
 
-  return `
+  return html`
     <section class="settings-group">
-      <h3 class="settings-group-title">${escapeHtml(t('settings.compilerHeading'))}</h3>
-      <p class="settings-compiler-sub">${escapeHtml(t('settings.compilerDesc'))}</p>
+      <h3 class="settings-group-title">${t('settings.compilerHeading')}</h3>
+      <p class="settings-compiler-sub">${t('settings.compilerDesc')}</p>
       ${pendingHtml}
       <div class="settings-group-list">
         ${serverlessRow}
         ${serverRows}
       </div>
-      <button type="button" id="btnSettingsCompilerAddToggle" class="btn btn-ghost btn-sm settings-srv-add-toggle ${addFormOpen ? 'hidden' : ''}" aria-expanded="${String(addFormOpen)}" aria-controls="settingsCompilerAddForm">+ ${escapeHtml(t('settings.compilerAddToggle'))}</button>
+      <button type="button" id="btnSettingsCompilerAddToggle" class="btn btn-ghost btn-sm settings-srv-add-toggle ${addFormOpen ? 'hidden' : ''}" aria-expanded="${String(addFormOpen)}" aria-controls="settingsCompilerAddForm">+ ${t('settings.compilerAddToggle')}</button>
       <form id="settingsCompilerAddForm" class="settings-srv-form ${addFormOpen ? '' : 'hidden'}" autocomplete="off">
         <div class="settings-srv-form-grid">
-          <input type="text" id="settingsCompilerLabel" class="settings-input" placeholder="${escapeHtml(t('settings.compilerLabelPh'))}" aria-label="${escapeHtml(t('settings.compilerLabelPh'))}" />
-          <input type="url" id="settingsCompilerUrl" class="settings-input" placeholder="${escapeHtml(t('settings.compilerUrlPh'))}" aria-label="${escapeHtml(t('settings.compilerUrlPh'))}" required />
-          <input type="password" id="settingsCompilerToken" class="settings-input" placeholder="${escapeHtml(t('settings.compilerTokenPh'))}" aria-label="${escapeHtml(t('settings.compilerTokenPh'))}" />
-          <button type="submit" id="btnSettingsCompilerAdd" class="btn btn-primary btn-sm">+ ${escapeHtml(t('settings.compilerAddBtn'))}</button>
+          <input type="text" id="settingsCompilerLabel" class="settings-input" placeholder="${t('settings.compilerLabelPh')}" aria-label="${t('settings.compilerLabelPh')}" />
+          <input type="url" id="settingsCompilerUrl" class="settings-input" placeholder="${t('settings.compilerUrlPh')}" aria-label="${t('settings.compilerUrlPh')}" required />
+          <input type="password" id="settingsCompilerToken" class="settings-input" placeholder="${t('settings.compilerTokenPh')}" aria-label="${t('settings.compilerTokenPh')}" />
+          <button type="submit" id="btnSettingsCompilerAdd" class="btn btn-primary btn-sm">+ ${t('settings.compilerAddBtn')}</button>
         </div>
         ${errHtml}
-        <div class="settings-srv-privacy">${escapeHtml(t('settings.compilerTokenLocalNote'))}</div>
+        <div class="settings-srv-privacy">${t('settings.compilerTokenLocalNote')}</div>
       </form>
     </section>`;
 }

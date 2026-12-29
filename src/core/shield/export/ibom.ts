@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Interactive Offline HTML Assembly & Soldering Assistant (iBOM, Zero External CDNs, Zero <filter>)
+import { html } from '../../html';
 import type { BoardProfile, PointUm, ShieldDocument } from '../../../types';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { getFootprintDef } from '../footprints';
@@ -8,15 +9,6 @@ import { getPartCourtyardBoundsUm } from '../model';
 import { resolveAllPads } from '../routing/geom';
 import { buildShieldBomRows } from './bom-cpl';
 import { createFabFrame, sanitizeFabSlug } from './coords';
-
-function escHtml(raw: string): string {
-  return raw
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 function polyToSvgPoints(pts: ReadonlyArray<PointUm>): string {
   return pts.map((p) => `${(p.xUm / 1000).toFixed(2)},${(p.yUm / 1000).toFixed(2)}`).join(' ');
@@ -42,17 +34,15 @@ export function generateShieldIBomHtml(
   const vbH = (frame.heightMm + padMm * 2).toFixed(2);
 
   const eff = resolveEffectiveOutline(doc).outline;
-  const outlineSvg = `<polygon points="${polyToSvgPoints(eff.polygon)}" fill="#0f291e" stroke="#34d399" stroke-width="0.35"/>`;
+  const outlineSvg = html`<polygon points="${polyToSvgPoints(eff.polygon)}" fill="#0f291e" stroke="#34d399" stroke-width="0.35"/>`;
   const cutoutsSvg = eff.cutouts
-    .map((c) => `<polygon points="${polyToSvgPoints(c.polygon)}" fill="#0b1120" stroke="#f59e0b" stroke-width="0.25" stroke-dasharray="1.2,0.8"/>`)
-    .join('');
+    .map((c) => html`<polygon points="${polyToSvgPoints(c.polygon)}" fill="#0b1120" stroke="#f59e0b" stroke-width="0.25" stroke-dasharray="1.2,0.8"/>`);
 
   const tracesSvg = doc.traces
     .map(
       (t) =>
-        `<line x1="${(t.x1Um / 1000).toFixed(2)}" y1="${(t.y1Um / 1000).toFixed(2)}" x2="${(t.x2Um / 1000).toFixed(2)}" y2="${(t.y2Um / 1000).toFixed(2)}" stroke="${t.layer === 'F.Cu' ? '#ef4444' : '#3b82f6'}" stroke-width="${Math.max(0.18, t.widthUm / 1000).toFixed(2)}" stroke-linecap="round" opacity="0.72"/>`
-    )
-    .join('');
+        html`<line x1="${(t.x1Um / 1000).toFixed(2)}" y1="${(t.y1Um / 1000).toFixed(2)}" x2="${(t.x2Um / 1000).toFixed(2)}" y2="${(t.y2Um / 1000).toFixed(2)}" stroke="${t.layer === 'F.Cu' ? '#ef4444' : '#3b82f6'}" stroke-width="${Math.max(0.18, t.widthUm / 1000).toFixed(2)}" stroke-linecap="round" opacity="0.72"/>`
+    );
 
   const padsSvg = pads
     .map((p) => {
@@ -60,14 +50,13 @@ export function generateShieldIBomHtml(
       const cy = (p.yUm / 1000).toFixed(2);
       const r = Math.max(0.35, Math.max(p.widthUm, p.heightUm) / 2000).toFixed(2);
       if (p.kind === 'npth') {
-        return `<circle cx="${cx}" cy="${cy}" r="${((p.drillUm || 3200) / 2000).toFixed(2)}" fill="#0b1120" stroke="#94a3b8" stroke-width="0.2"/>`;
+        return html`<circle cx="${cx}" cy="${cy}" r="${((p.drillUm || 3200) / 2000).toFixed(2)}" fill="#0b1120" stroke="#94a3b8" stroke-width="0.2"/>`;
       }
       const drill = p.drillUm
-        ? `<circle cx="${cx}" cy="${cy}" r="${(p.drillUm / 2000).toFixed(2)}" fill="#0b1120"/>`
+        ? html`<circle cx="${cx}" cy="${cy}" r="${(p.drillUm / 2000).toFixed(2)}" fill="#0b1120"/>`
         : '';
-      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f59e0b" opacity="0.88"/>${drill}`;
-    })
-    .join('');
+      return html`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f59e0b" opacity="0.88"/>${drill}`;
+    });
 
   const partsSvg = doc.parts
     .filter((p) => p.role !== 'mounting-hole')
@@ -80,35 +69,27 @@ export function generateShieldIBomHtml(
       const h = Math.max(1.2, (b.maxY - b.minY) / 1000).toFixed(2);
       const cx = ((b.minX + b.maxX) / 2000).toFixed(2);
       const cy = ((b.minY + b.maxY) / 2000).toFixed(2);
-      const refEsc = escHtml(part.refDes);
-      return `<g class="ib-part ib-side-${escHtml(part.side)}" data-ref="${refEsc}">
+      return html`<g class="ib-part ib-side-${part.side}" data-ref="${part.refDes}">
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.4" fill="rgba(148,163,184,0.14)" stroke="${part.side === 'top' ? '#e2e8f0' : '#a78bfa'}" stroke-width="0.22"/>
-        <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="1.45" font-family="monospace" fill="#f8fafc">${refEsc}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="1.45" font-family="monospace" fill="#f8fafc">${part.refDes}</text>
       </g>`;
-    })
-    .join('');
+    });
 
   const rowsHtml = bom
-    .map((r, idx) => {
-      const refsAttr = escHtml(r.designators.join(','));
-      return `<tr class="ib-row" data-idx="${idx}" data-refs="${refsAttr}" data-side="${escHtml(r.side)}">
-        <td><input type="checkbox" class="ib-chk" data-key="${escHtml(r.footprintId + '::' + r.comment)}" aria-label="Mark ${escHtml(r.comment)} soldered"/></td>
-        <td class="mono">${escHtml(r.designators.join(', '))}</td>
-        <td><strong>${escHtml(r.comment)}</strong><div class="sub">${escHtml(r.footprintName)}</div></td>
+    .map((r, idx) => html`<tr class="ib-row" data-idx="${idx}" data-refs="${r.designators.join(',')}" data-side="${r.side}">
+        <td><input type="checkbox" class="ib-chk" data-key="${r.footprintId + '::' + r.comment}" aria-label="Mark ${r.comment} soldered"/></td>
+        <td class="mono">${r.designators.join(', ')}</td>
+        <td><strong>${r.comment}</strong><div class="sub">${r.footprintName}</div></td>
         <td class="mono">${r.quantity}</td>
-        <td class="mono">${escHtml(r.side.toUpperCase())}</td>
-      </tr>`;
-    })
-    .join('');
+        <td class="mono">${r.side.toUpperCase()}</td>
+      </tr>`);
 
-  const storageKeyJson = JSON.stringify(`kcomp_ibom_${slug}`).replaceAll('<', '\\u003c');
-
-  return `<!DOCTYPE html>
+  return html`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>${escHtml(projectName)} — Interactive Assembly Guide (iBOM)</title>
+<title>${projectName} — Interactive Assembly Guide (iBOM)</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #e2e8f0; display: flex; flex-direction: column; height: 100vh; }
@@ -139,11 +120,11 @@ export function generateShieldIBomHtml(
   @media print { body { background: #fff; color: #0f172a; height: auto; } header, button { display: none; } main { display: block; } }
 </style>
 </head>
-<body>
+<body data-storage-key="kcomp_ibom_${slug}">
 <header>
   <div>
-    <h1>${escHtml(projectName)} — iBOM Soldering Guide</h1>
-    <div class="meta">${escHtml(board.shortName)} · ${frame.widthMm.toFixed(1)} × ${frame.heightMm.toFixed(1)} mm · ${escHtml(doc.rules.profileId)} · <span id="prog">0 / ${bom.length} groups</span></div>
+    <h1>${projectName} — iBOM Soldering Guide</h1>
+    <div class="meta">${board.shortName} · ${frame.widthMm.toFixed(1)} × ${frame.heightMm.toFixed(1)} mm · ${doc.rules.profileId} · <span id="prog">0 / ${bom.length} groups</span></div>
   </div>
   <div class="ctrls">
     <button type="button" class="active" data-side-filter="all">All Sides</button>
@@ -168,7 +149,7 @@ export function generateShieldIBomHtml(
 <script>
 (function(){
   var d = globalThis['doc' + 'ument'];
-  var key = ${storageKeyJson};
+  var key = d.body.dataset.storageKey;
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) {}
   var rows = Array.prototype.slice.call(d.querySelectorAll('tr.ib-row'));
@@ -222,5 +203,5 @@ export function generateShieldIBomHtml(
 </script>
 </body>
 </html>
-`;
+`.toString();
 }

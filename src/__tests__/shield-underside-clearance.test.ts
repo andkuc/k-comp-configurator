@@ -14,6 +14,7 @@ import {
   solderJointGapUm
 } from '../core/shield';
 import type { AssemblyCollisionIssue, PlacedShieldPart, ShieldDocument } from '../types';
+import { setHtml } from '../ui/markup';
 import { renderShieldCheckHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { state } from './helpers/project-state';
@@ -187,7 +188,7 @@ describe('#157 where the finding is shown', () => {
     const classesFor = (xUm: number): string[] => {
       store.assembly = buildMechanicalAssemblyIR(KCOMP, withR1(xUm, C11.yUm));
       const panel = document.createElement('div');
-      panel.innerHTML = renderShieldCheckHtml(store, (key: string) => key);
+      setHtml(panel, renderShieldCheckHtml(store, (key: string) => key));
       return [...panel.querySelectorAll('.shield-check-err, .shield-check-warn')]
         .filter((el) => el.textContent?.includes('R1.1'))
         .map((el) => el.className);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copper Area Card for the Shield PCB Right Inspector, and the list to pick an area without a mouse (#204)
 import { netText, umToUnit, unitToUm, type ShieldUnit } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
 import { readNumberField, readPositiveField } from './number-field';
@@ -10,71 +10,69 @@ import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
 
 /** The fields of the polygon tool and of the card take the same values. */
-export const ZONE_CLEARANCE_STEPS: Readonly<Record<ShieldUnit, string>> = {
-  mm: 'min="0.15" max="3" step="0.05"',
-  mil: 'min="6" max="120" step="1"'
+export const ZONE_CLEARANCE_STEPS: Readonly<Record<ShieldUnit, Html>> = {
+  mm: html`min="0.15" max="3" step="0.05"`,
+  mil: html`min="6" max="120" step="1"`
 };
 
 const formatClearance = (um: number, unit: ShieldUnit): string => String(Number(umToUnit(um, unit).toFixed(unit === 'mil' ? 1 : 2)));
 
-export function renderSelectedZoneCardHtml(store: ShieldSessionStore, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): string {
+export function renderSelectedZoneCardHtml(store: ShieldSessionStore, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): Html | null {
   const { doc, unit } = store;
   const zone = store.getSelectedZone();
-  if (!doc || !zone) return '';
+  if (!doc || !zone) return null;
   // The pour of the board is GND: that is what its button in the options bar puts on and takes off again
   const netField = zone.polygon
-    ? `<label class="shield-field">
+    ? html`<label class="shield-field">
         <span>Net</span>
         <select class="shield-select shield-select-full" data-zone-net>${doc.nets
-          .map((n) => `<option value="${escapeHtml(n.id)}" ${n.id === zone.netId ? 'selected' : ''}>${escapeHtml(n.label)}</option>`)
-          .join('')}</select>
+          .map((n) => html`<option value="${n.id}" ${n.id === zone.netId ? 'selected' : ''}>${n.label}</option>`)}</select>
       </label>`
     : '';
   // Whoever has no polygon tool does not know these from drawing either
   const moreFields = caps.isBeginner
     ? ''
-    : `<label class="shield-field" title="${escapeHtml(t('shield.zoneRankTip'))}">
-        <span>${escapeHtml(t('shield.drawRankShort'))}</span>
-        <input type="number" class="shield-silk-input" min="0" max="9" step="1" value="${escapeHtml(zone.priority)}" data-zone-rank/>
+    : html`<label class="shield-field" title="${t('shield.zoneRankTip')}">
+        <span>${t('shield.drawRankShort')}</span>
+        <input type="number" class="shield-silk-input" min="0" max="9" step="1" value="${zone.priority}" data-zone-rank/>
       </label>
-      <label class="shield-chk"><input type="checkbox" data-zone-thermal ${zone.thermalRelief ? 'checked' : ''}/> ${escapeHtml(t('shield.drawThermalShort'))}</label>
-      <label class="shield-chk"><input type="checkbox" data-zone-dead ${zone.removeDeadCopper ? 'checked' : ''}/> ${escapeHtml(t('shield.drawDeadShort'))}</label>`;
+      <label class="shield-chk"><input type="checkbox" data-zone-thermal ${zone.thermalRelief ? 'checked' : ''}/> ${t('shield.drawThermalShort')}</label>
+      <label class="shield-chk"><input type="checkbox" data-zone-dead ${zone.removeDeadCopper ? 'checked' : ''}/> ${t('shield.drawDeadShort')}</label>`;
   const isEmpty = zone.poured === false || Boolean(store.pours?.emptyZoneIds.includes(zone.id));
 
-  return `
+  return html`
     <div class="shield-prop-card" data-selected-zone-card>
       <div class="shield-prop-head">
-        <strong>${escapeHtml(netText(doc, zone.netId))}</strong>
-        <span class="shield-badge" title="${escapeHtml(zone.layer)}">${escapeHtml(formatShieldLayerName(zone.layer, t))}</span>
+        <strong>${netText(doc, zone.netId)}</strong>
+        <span class="shield-badge" title="${zone.layer}">${formatShieldLayerName(zone.layer, t)}</span>
       </div>
-      <p class="shield-muted">${escapeHtml(t(zone.polygon ? 'shield.zoneDrawn' : 'shield.zoneBoard'))}</p>
-      ${isEmpty ? `<p class="shield-muted" data-zone-empty>⚠ ${escapeHtml(t('shield.zoneEmpty'))}</p>` : ''}
+      <p class="shield-muted">${t(zone.polygon ? 'shield.zoneDrawn' : 'shield.zoneBoard')}</p>
+      ${isEmpty ? html`<p class="shield-muted" data-zone-empty>⚠ ${t('shield.zoneEmpty')}</p>` : ''}
       ${netField}
       <label class="shield-field">
-        <span>${escapeHtml(t('shield.drawIsolate'))} (${unit})</span>
+        <span>${t('shield.drawIsolate')} (${unit})</span>
         <input type="number" class="shield-silk-input" ${ZONE_CLEARANCE_STEPS[unit]} value="${formatClearance(Math.max(doc.rules.minClearanceUm, zone.clearanceUm), unit)}" data-zone-clr/>
       </label>
       ${moreFields}
       <div class="shield-prop-actions">
-        <button type="button" class="btn btn-xs btn-danger" data-zone-delete>✕ ${escapeHtml(t('action.remove'))}</button>
+        <button type="button" class="btn btn-xs btn-danger" data-zone-delete>✕ ${t('action.remove')}</button>
       </div>
     </div>`;
 }
 
 /** Every area as a button: with the keyboard there is no click on the board. */
-export function renderZoneListHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+export function renderZoneListHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html | null {
   const { doc } = store;
-  if (!doc || doc.zones.length === 0) return '';
-  return `
+  if (!doc || doc.zones.length === 0) return null;
+  return html`
     <div class="shield-section">
-      <h4>${escapeHtml(t('shield.zoneList'))}</h4>
+      <h4>${t('shield.zoneList')}</h4>
       ${doc.zones
-        .map((z) => `
-          <button type="button" class="shield-part-btn ${store.selectedZoneId === z.id ? 'active' : ''}" data-select-zone="${escapeHtml(z.id)}">
-            <span class="shield-part-name">${escapeHtml(netText(doc, z.netId))}</span>
-            <span class="shield-part-meta"><span>${escapeHtml(formatShieldLayerName(z.layer, t))}</span></span>
-          </button>`)
-        .join('')}
+        .map((z) => html`
+          <button type="button" class="shield-part-btn ${store.selectedZoneId === z.id ? 'active' : ''}" data-select-zone="${z.id}">
+            <span class="shield-part-name">${netText(doc, z.netId)}</span>
+            <span class="shield-part-meta"><span>${formatShieldLayerName(z.layer, t)}</span></span>
+          </button>`)}
     </div>`;
 }
 

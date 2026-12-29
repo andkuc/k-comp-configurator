@@ -19,6 +19,7 @@ import {
   type ShieldDiagnosticIssue
 } from '../core/shield';
 import type { CopperLayerId, PlacedShieldPart, PointUm, ShieldDocument, ShieldTraceSegment, ShieldVia } from '../types';
+import { setHtml } from '../ui/markup';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { withPlainBmp280 } from './helpers/plain-module';
@@ -165,7 +166,7 @@ describe('#189 a part on a wire via', () => {
     const store = openStore(over(SUPPLY, 'DIP8_Socket'));
     const [issue] = findingsIn(store.preflight!);
     const panel = document.createElement('div');
-    panel.innerHTML = renderPreflightCoachHtml(store, (key) => key);
+    setHtml(panel, renderPreflightCoachHtml(store, (key) => key));
     expect(panel.querySelector(`[data-coach-fix="${issue.id}"]`)?.textContent).toBe('Lead +5V around');
     expect(panel.querySelector(`[data-coach-section="${issue.id}"]`)).not.toBeNull();
   });

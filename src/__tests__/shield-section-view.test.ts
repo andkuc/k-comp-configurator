@@ -3,6 +3,7 @@
 // #163 the Linked Section View in the Shield Workspace: Both Grips by Mouse, Finger & Keys, Jumps From the List, a Grey Part & a
 // Finding, Skill Levels, Three Languages, and That Nothing of It Is Saved. Without matchMedia the lines jump instead of gliding.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { html } from '../core/html';
 import { computeShieldCopperPours, createDefaultGndZone, createShieldFromBoard, gapAtCellUm, resolveAllPads } from '../core/shield';
 import { loadLocale, setLocale, t } from '../i18n';
 import { settingsStore } from '../store';
@@ -430,8 +431,8 @@ describe('#163 the same picture on every level', () => {
     const { map } = buildCutModel({ board, doc, assembly, pours: computeShieldCopperPours(doc, board).islands, pads: resolveAllPads(doc) });
     const lowest = Math.min(...Array.from({ length: map.rows * map.columns }, (_, i) => gapAtCellUm(map, i % map.columns, Math.floor(i / map.columns))));
     expect(Math.round(lowest)).toBe(-35);
-    expect(gapMapSvg(map)).toContain('is-warn');
-    expect(gapMapSvg(map)).not.toContain('is-err');
+    expect(String(gapMapSvg(map))).toContain('is-warn');
+    expect(String(gapMapSvg(map))).not.toContain('is-err');
     expect(text('[data-cut-legend]')).toContain(t('shield.cutKeyOverlap'));
   });
 });
@@ -492,7 +493,7 @@ describe('#163 when the view cannot be loaded', () => {
     const slot = document.createElement('div');
     const onLeave = vi.fn(() => { session.viewMode = '2d'; });
     const make = () => createShieldSectionHost(session, {
-      getSlot: () => slot, getContext: () => ({ t }) as unknown as WorkspaceContext, getCaps: () => getShieldSkillCapabilities('professional'), renderLoadingHtml: (x) => x, onLeave
+      getSlot: () => slot, getContext: () => ({ t }) as unknown as WorkspaceContext, getCaps: () => getShieldSkillCapabilities('professional'), renderLoadingHtml: (x) => html`${x}`, onLeave
     });
     session.viewMode = 'section';
     make().ensure();

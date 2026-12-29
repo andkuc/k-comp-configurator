@@ -3,12 +3,13 @@
 // Touch Model (#95, concept §8.3): what a tap or a long-press means on a canvas. The first tap selects and shows the
 // details a mouse gets on hover, the second one on the same element acts; dragging needs the selection first. Elements
 // register what they can do, the host canvas shows it. No state import and no knowledge of a particular canvas (#96).
+import type { Html } from '../../core/html';
 import type { ActionSheetSpec } from './action-sheet';
 import type { DragHandlers } from './drags';
 import type { ClientPoint } from './gestures';
 
 export interface TouchInfo {
-  html: string;
+  html: Html;
   /** Net to highlight along with it. */
   netId?: string | null;
 }

@@ -22,6 +22,7 @@ import type { BoardProfile, CircuitDocument, CircuitWireRef, DerivedWorkspace, D
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from '../circuit-slots';
 import { $ } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
+import { setHtml } from '../markup';
 import { clearCanvasSelection, registerSelectionKeys, selectOnCanvas, setPendingLink } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
 import { cancelPlacement, getPlacementSnapshot, markPlacementSource } from '../workbench/placement/session';
@@ -253,7 +254,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     ($('#modulesCatalogBody') as HTMLElement | null)?.classList.toggle('hidden', catalogSource === 'circuit');
     panel?.classList.toggle('hidden', catalogSource !== 'circuit');
     if (!panel || catalogSource !== 'circuit') return;
-    panel.innerHTML = renderCircuitPalettePanelHtml(doc, activeCategory, scope);
+    setHtml(panel, renderCircuitPalettePanelHtml(doc, activeCategory, scope));
     bindCircuitPaletteEvents(panel, {
       onSelectCategory: (cat) => {
         activeCategory = cat;
@@ -290,10 +291,13 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     const { board, supplies } = derived;
     const slot = $('#circuitInspectorSlot') as HTMLElement | null;
     if (!slot) return;
-    const html = renderCircuitInspectorHtml(state, supplies, shownPartId, canvasCallbacks.getPendingPinKey());
-    slot.classList.toggle('hidden', !html);
-    slot.innerHTML = html;
-    if (!html) return;
+    const content = renderCircuitInspectorHtml(state, supplies, shownPartId, canvasCallbacks.getPendingPinKey());
+    slot.classList.toggle('hidden', !content);
+    if (!content) {
+      slot.innerHTML = '';
+      return;
+    }
+    setHtml(slot, content);
     bindCircuitInspectorEvents(slot, {
       onSelectPart: selectPart,
       onUpdatePartParams: (partId, patch) => edit((d) => updateDiscretePartParams(d, partId, patch)),

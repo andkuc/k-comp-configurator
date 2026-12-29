@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared types, host access contracts & pure helper utilities for Device Workspace submodules
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { BoardProfile, BoardResetStrategyId, DerivedWorkspace } from '../../../types';
 import { isWebHidAvailable, isWebSerialAvailable, type CompileDiagnostic } from '../../../services';
 import type { WorkspaceContext } from '../../types';
@@ -107,24 +107,24 @@ export function formatExternalProgrammerCli(board: BoardProfile, filename?: stri
   return template.replaceAll('{file}', targetFile);
 }
 
-export function renderMemoryMeterHtml(label: string, used: number, max: number): string {
+export function renderMemoryMeterHtml(label: string, used: number, max: number): Html {
   const pct = Math.max(0, Math.min(100, Math.round((used / Math.max(1, max)) * 100)));
   const levelCls = pct >= 90 ? 'is-crit' : (pct >= 75 ? 'is-warn' : 'is-ok');
-  return `
+  return html`
       <div class="dev-mem-meter ${levelCls}">
-        <span class="dev-mem-lbl">${escapeHtml(label)}</span>
+        <span class="dev-mem-lbl">${label}</span>
         <div class="dev-mem-track" aria-hidden="true"><div class="dev-mem-fill" style="width:${pct}%"></div></div>
-        <span>${escapeHtml(formatByteCount(used))} / ${escapeHtml(formatByteCount(max))} (${pct}%)</span>
+        <span>${formatByteCount(used)} / ${formatByteCount(max)} (${pct}%)</span>
       </div>`;
 }
 
-export function renderDiagnosticRowHtml(diag: CompileDiagnostic): string {
+export function renderDiagnosticRowHtml(diag: CompileDiagnostic): Html {
   const loc = diag.column ? `${diag.file}:${diag.line}:${diag.column}` : `${diag.file}:${diag.line}`;
   const tag = diag.severity === 'error' ? 'ERR' : (diag.severity === 'warning' ? 'WARN' : 'NOTE');
-  return `
+  return html`
       <div class="dev-diag-row is-${diag.severity}">
         <span class="dev-diag-sev">${tag}</span>
-        <code class="dev-diag-loc">${escapeHtml(loc)}</code>
-        <span class="dev-diag-msg">${escapeHtml(diag.message)}</span>
+        <code class="dev-diag-loc">${loc}</code>
+        <span class="dev-diag-msg">${diag.message}</span>
       </div>`;
 }

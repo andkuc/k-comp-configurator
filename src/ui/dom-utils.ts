@@ -3,12 +3,13 @@
 // Shared DOM Query Helper, Status Toast & Workbench Chrome Sync Utilities
 import type { WarningItem } from '../types';
 import { boardOf } from '../boards';
-import { escapeHtml } from '../core/html';
+import { html } from '../core/html';
 import { state } from '../store/state';
 import { getCleanProjectName } from '../core/project-name';
 import { appBus, type ToastOptions } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
 import { t } from '../i18n/index';
+import { setHtml } from './markup';
 import { isSinglePanel } from './layout/viewport';
 
 export const $ = (sel: string): any => document.querySelector(sel);
@@ -40,7 +41,7 @@ export function showToast(msg: string, opts: ToastOptions | null = null): void {
   clearTimeout(toastTimer);
   if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
     const onAction = opts.onAction;
-    el.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" class="toast-action-btn">${escapeHtml(opts.actionLabel)}</button>`;
+    setHtml(el, html`<span>${msg}</span><button type="button" class="toast-action-btn">${opts.actionLabel}</button>`);
     el.classList.add('has-action');
     const btn = el.querySelector<HTMLButtonElement>('.toast-action-btn');
     if (btn) {

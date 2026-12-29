@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield Touch Targets (#96): what a tap, a second tap and a long-press do with a part, trace, via, graphic, group or the
 // outline. The canvas has no element per item, so the host builds the target from a hit test.
-import { escapeHtml } from '../../../core/html';
+import { html } from '../../../core/html';
 import { formatShieldLength, getOutlineBoundsUm, getZonePolygonUm, netText, type OutlineResizeHandle, type RectBoundsUm } from '../../../core/shield';
 import type { ActionSheetSpec, SheetAction } from '../../../ui/input/action-sheet';
 import type { TouchTarget } from '../../../ui/input/touch-model';
@@ -74,7 +74,7 @@ export function selectionActions(host: ShieldTargetHost): ActionSheetSpec | null
   const flip = edit(host, ICONS.flip, t('shield.actFlip'), () => store.flipSelectedSide());
   return {
     title: part ? [part.refDes, part.valueLabel].filter(Boolean).join(' · ') : t(GRAPHIC_LABELS[graphic!.kind] ?? 'shield.toolSvgLogo'),
-    ...(part?.locked ? { note: escapeHtml(t('shield.optLockedProtected')) } : {}),
+    ...(part?.locked ? { note: html`${t('shield.optLockedProtected')}` } : {}),
     actions: [
       ...(sel ? [turn, flip, zoom(sel.box)] : []),
       properties,
@@ -119,7 +119,7 @@ function outlineActions(host: ShieldTargetHost): ActionSheetSpec {
   const { store, t } = host;
   return {
     title: t('shield.outlineTitle'),
-    note: escapeHtml(t('shield.outlineTouchHint')),
+    note: html`${t('shield.outlineTouchHint')}`,
     actions: [
       edit(host, '⬚', t('shield.outlineFitBoard'), () => store.fitOutlineToBaseboard()),
       edit(host, '⤢', t('shield.outlineCompact'), () => store.compactOutlineToParts()),
@@ -167,7 +167,7 @@ export function shieldTouchTarget(host: ShieldTargetHost, hit: ShieldHit): Touch
         if (copper.kind === 'trace') store.selectedTraceId = item.id;
         else store.selectedViaId = item.id;
       }),
-      info: () => ({ html: resolveShieldHoverTooltip(store, at).tooltip ?? '', netId: item.netId }),
+      info: () => ({ html: html`${resolveShieldHoverTooltip(store, at).tooltip}`, netId: item.netId }),
       actions: () => copperActions(host, copper)
     };
   }
@@ -186,7 +186,7 @@ export function shieldTouchTarget(host: ShieldTargetHost, hit: ShieldHit): Touch
       key: `zone:${id}`,
       isSelected: () => store.selectedZoneId === id,
       select: select(() => { store.selectedZoneId = id; }),
-      info: () => ({ html: store.doc ? escapeHtml(netText(store.doc, netId)) : '', netId }),
+      info: () => ({ html: html`${store.doc && netText(store.doc, netId)}`, netId }),
       actions: () => selectionActions(host)
     };
   }
@@ -197,8 +197,8 @@ export function shieldTouchTarget(host: ShieldTargetHost, hit: ShieldHit): Touch
     isSelected: () => store.selectedPartId === part.id,
     select: select(() => store.selectPart(part.id)),
     info: () => pad
-      ? { html: resolveShieldHoverTooltip(store, pad).tooltip ?? '', netId: pad.netId || null }
-      : { html: [part.refDes, part.valueLabel].filter(Boolean).join(' · ') },
+      ? { html: html`${resolveShieldHoverTooltip(store, pad).tooltip}`, netId: pad.netId || null }
+      : { html: html`${[part.refDes, part.valueLabel].filter(Boolean).join(' · ')}` },
     actions: () => selectionActions(host)
   };
 }

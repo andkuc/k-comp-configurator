@@ -7,7 +7,7 @@ import {
   formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
   supplyFindingText
 } from '../../core/hardware';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
 import { listAdcPins, type ShieldConnector } from '../../core/power';
 import { t } from '../../i18n/index';
@@ -56,41 +56,41 @@ function stationName(st: SupplyStation, r: SupplyReport): string {
 }
 
 /** The voltage behind every part on the way, for a fresh source, at the limit and when it is empty. */
-function renderStationsHtml(r: SupplyReport): string {
+function renderStationsHtml(r: SupplyReport): Html {
   const columns = r.source.kind === 'battery' ? (['fresh', 'limit', 'empty'] as const) : (['fresh', 'limit'] as const);
   const heads = { fresh: r.source.kind === 'battery' ? 'supply.colFresh' : 'supply.volts', limit: 'supply.colLimit', empty: 'supply.colEmpty' };
   const rows = r.stations.map((st, i) => {
     const isLast = i === r.stations.length - 1;
     const cells = columns.map((c) => {
       const isLow = st[c] < st.limit - 0.005;
-      const mark = isLast ? ` <span aria-hidden="true">${isLow ? '✗' : '✓'}</span>` : '';
-      return `<td class="${isLow ? 'is-low' : ''}">${formatNumber(st[c], 1)} V${mark}</td>`;
+      const mark = isLast ? html` <span aria-hidden="true">${isLow ? '✗' : '✓'}</span>` : '';
+      return html`<td class="${isLow ? 'is-low' : ''}">${formatNumber(st[c], 1)} V${mark}</td>`;
     });
-    return `<tr><th scope="row">${escapeHtml(stationName(st, r))}</th>${cells.join('')}</tr>`;
+    return html`<tr><th scope="row">${stationName(st, r)}</th>${cells}</tr>`;
   });
-  return `
+  return html`
     <table class="supply-table">
-      <thead><tr><td></td>${columns.map((c) => `<th scope="col">${escapeHtml(t(heads[c]))}</th>`).join('')}</tr></thead>
-      <tbody>${rows.join('')}</tbody>
+      <thead><tr><td></td>${columns.map((c) => html`<th scope="col">${t(heads[c])}</th>`)}</tr></thead>
+      <tbody>${rows}</tbody>
     </table>`;
 }
 
-function renderRuntimeHtml(r: SupplyReport): string {
+function renderRuntimeHtml(r: SupplyReport): Html {
   const ma = Math.round(r.loadMa);
   const load = t(r.loadMeasured ? 'supply.loadMeasured' : 'supply.loadEstimated', { ma });
-  if (!r.runtime) return `<p>${escapeHtml(load)}</p>`;
+  if (!r.runtime) return html`<p>${load}</p>`;
   const pct = Math.round(r.cleanShare * 100);
   const text = pct > 0
     ? t('supply.runtime', { clean: formatHours(r.runtime.clean), total: formatHours(r.runtime.total) })
     : t('supply.runtimeNever', { total: formatHours(r.runtime.total) });
-  return `
+  return html`
     <div class="supply-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-    <p>${escapeHtml(load)} ${escapeHtml(text)}</p>`;
+    <p>${load} ${text}</p>`;
 }
 
 /** What has to be done on the real board. */
-function renderStepsHtml({ input }: SupplyReport): string {
-  if (!input) return '';
+function renderStepsHtml({ input }: SupplyReport): Html | null {
+  if (!input) return null;
   const { plug, stages } = input;
   const steps: string[] = [];
   if (plug) {
@@ -98,7 +98,7 @@ function renderStepsHtml({ input }: SupplyReport): string {
     steps.push(t(plug.plus === 'center' ? 'supply.plugCenter' : 'supply.plugOuter', size));
   }
   for (const s of stages) if (s.kind === 'selector') steps.push(t('tip.supplySwitch', { ref: s.ref, pos: s.position }));
-  return steps.length ? `<ul class="supply-steps">${steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : '';
+  return steps.length ? html`<ul class="supply-steps">${steps.map((s) => html`<li>${s}</li>`)}</ul>` : null;
 }
 
 interface MonitorState {
@@ -123,70 +123,69 @@ function getMonitorState(design: Design, doc: CircuitDocument, { report, monitor
   return { text: '', buttons: [{ action: 'measure', label: 'supply.measure' }] };
 }
 
-function renderDetailsHtml(board: BoardProfile, status: SupplyStatus, r: SupplyReport, monitorLine: string, showExpert: boolean): string {
+function renderDetailsHtml(board: BoardProfile, status: SupplyStatus, r: SupplyReport, monitorLine: string, showExpert: boolean): Html {
   const problems = r.findings.filter((f) => f.severity !== 'hint');
   const findings = problems
-    .map((f) => `<li>${escapeHtml(supplyFindingText(board, status, r, f))}</li>`)
-    .join('');
+    .map((f) => html`<li>${supplyFindingText(board, status, r, f)}</li>`);
   const heat = showExpert && r.heat && r.heat.watts >= 0.05
-    ? `<p>${escapeHtml(t('supply.heat', { ref: r.heat.ref, watts: formatNumber(r.heat.watts, 1), rise: Math.round(r.heat.riseK) }))}</p>`
+    ? html`<p>${t('supply.heat', { ref: r.heat.ref, watts: formatNumber(r.heat.watts, 1), rise: Math.round(r.heat.riseK) })}</p>`
     : '';
   const limit = r.input ? t('supply.limit', { input: inputLabel(board, r.input), needed: formatVolts(r.requiredV), rail: railLabel(board, r.input) }) : '';
-  return `
+  return html`
     ${renderStationsHtml(r)}
-    ${limit ? `<p>${escapeHtml(limit)}</p>` : ''}
+    ${limit ? html`<p>${limit}</p>` : ''}
     ${renderRuntimeHtml(r)}
     ${renderModuleLoadsHtml(r)}
-    ${monitorLine ? `<p data-supply-monitor>${escapeHtml(monitorLine)}</p>` : ''}
+    ${monitorLine ? html`<p data-supply-monitor>${monitorLine}</p>` : ''}
     ${heat}
     ${renderStepsHtml(r)}
-    ${problems.length > 1 ? `<ul class="supply-findings">${findings}</ul>` : ''}`;
+    ${problems.length > 1 ? html`<ul class="supply-findings">${findings}</ul>` : ''}`;
 }
 
 const INSERT_TEXT = { diode: 'supply.insertDiode', switch: 'supply.insertSwitch', fuse: 'supply.insertFuse' } as const;
 
-function renderInsertButton(partId: string, kinds: ReadonlyArray<LeadPartKind>): string {
+function renderInsertButton(partId: string, kinds: ReadonlyArray<LeadPartKind>): Html {
   const label = t(kinds.length > 1 ? 'supply.insertSwitchFuse' : INSERT_TEXT[kinds[0]]);
-  return `<button type="button" class="btn btn-xs btn-primary" data-supply-insert="${kinds.join(' ')}" data-supply-part="${escapeHtml(partId)}">${escapeHtml(label)}</button>`;
+  return html`<button type="button" class="btn btn-xs btn-primary" data-supply-insert="${kinds.join(' ')}" data-supply-part="${partId}">${label}</button>`;
 }
 
 /** The other way to the board, for a source without wires: over a connector on the Shield. */
-function renderShieldWayHtml(board: BoardProfile, doc: CircuitDocument, status: SupplyStatus): string {
+function renderShieldWayHtml(board: BoardProfile, doc: CircuitDocument, status: SupplyStatus): Html | null {
   const { partId, source, report } = status;
   if (report && !report.input) return renderModuleShieldWayHtml(board, doc, status);
   const buttons = listShieldConnectors(doc, board, partId).map((c) =>
-    `<button type="button" class="btn btn-xs" data-supply-shield="${c}" data-supply-part="${escapeHtml(partId)}">${escapeHtml(connectorName(c))}</button>`);
-  return buttons.length ? `<p>${escapeHtml(t(source.kind === 'battery' ? 'supply.viaShield' : 'supply.viaShieldAdapter'))}</p><div class="supply-actions">${buttons.join('')}</div>` : '';
+    html`<button type="button" class="btn btn-xs" data-supply-shield="${c}" data-supply-part="${partId}">${connectorName(c)}</button>`);
+  return buttons.length ? html`<p>${t(source.kind === 'battery' ? 'supply.viaShield' : 'supply.viaShieldAdapter')}</p><div class="supply-actions">${buttons}</div>` : null;
 }
 
-/** The card of a source, or an empty string for every other part. `showExpert` adds heat, for Professional. */
-export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, status: SupplyStatus | undefined, showExpert: boolean): string {
-  if (!status) return '';
+/** The card of a source, `null` for every other part. `showExpert` adds heat, for Professional. */
+export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, status: SupplyStatus | undefined, showExpert: boolean): Html | null {
+  if (!status) return null;
   const board = boardOf(design);
   const { light, text } = summarize(board, status);
   const hint = status.report?.findings.find((f) => f.severity === 'hint');
-  const hintHtml = status.report && hint ? `<p data-supply-hint>${escapeHtml(supplyFindingText(board, status, status.report, hint))}</p>` : '';
+  const hintHtml = status.report && hint ? html`<p data-supply-hint>${supplyFindingText(board, status, status.report, hint)}</p>` : '';
   const monitor = getMonitorState(design, doc, status);
   // Too much current for the source: a servo with a battery of its own takes the load off it.
   const heavy = status.report?.input && !status.report.loadLimitRef && status.report.findings.some((f) => f.id === 'SUP-05') ? heaviestOnBoard(design.active) : null;
-  const summary = `<span class="supply-light" aria-hidden="true"></span><span>${escapeHtml(text)}</span>`;
+  const summary = html`<span class="supply-light" aria-hidden="true"></span><span>${text}</span>`;
   const buttons = [
     canConnectToJack(doc, board, status.partId)
-      ? `<button type="button" class="btn btn-xs btn-primary" data-supply-jack="${escapeHtml(status.partId)}">${escapeHtml(t('supply.toJack'))}</button>`
+      ? html`<button type="button" class="btn btn-xs btn-primary" data-supply-jack="${status.partId}">${t('supply.toJack')}</button>`
       : '',
     status.report?.findings.some((f) => f.id === 'SUP-07')
-      ? `<button type="button" class="btn btn-xs btn-primary" data-supply-ground="${escapeHtml(status.partId)}">${escapeHtml(t('supply.joinGround'))}</button>`
+      ? html`<button type="button" class="btn btn-xs btn-primary" data-supply-ground="${status.partId}">${t('supply.joinGround')}</button>`
       : '',
-    heavy ? `<button type="button" class="btn btn-xs btn-primary" data-supply-own="${escapeHtml(heavy.instanceId)}">${escapeHtml(t('supply.ownFor', { name: getDisplayLabel(getCompDef(heavy.compId)) }))}</button>` : '',
+    heavy ? html`<button type="button" class="btn btn-xs btn-primary" data-supply-own="${heavy.instanceId}">${t('supply.ownFor', { name: getDisplayLabel(getCompDef(heavy.compId)) })}</button>` : '',
     status.report?.findings.some((f) => f.id === 'SUP-04') ? renderInsertButton(status.partId, ['diode']) : '',
     status.report && hint ? renderInsertButton(status.partId, status.report.missingInLead) : '',
     ...monitor.buttons.map(({ action, label }) =>
-      `<button type="button" class="btn btn-xs${action === 'fit' ? ' btn-primary' : ''}" data-supply-monitor-action="${action}" data-supply-part="${escapeHtml(status.partId)}">${escapeHtml(t(label))}</button>`)
-  ].join('');
+      html`<button type="button" class="btn btn-xs${action === 'fit' ? ' btn-primary' : ''}" data-supply-monitor-action="${action}" data-supply-part="${status.partId}">${t(label)}</button>`)
+  ].filter(Boolean);
   const body = status.report
-    ? `<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status, status.report, monitor.text, showExpert)}</details>`
-    : `<div>${summary}</div>`;
-  return `<section class="supply-card${light === 'off' ? '' : ` is-${light}`}" aria-label="${escapeHtml(t('supply.cardTitle'))}">${body}${renderShortCircuitNote(status.report)}${hintHtml}${buttons ? `<div class="supply-actions">${buttons}</div>` : ''}${renderShieldWayHtml(board, doc, status)}</section>`;
+    ? html`<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status, status.report, monitor.text, showExpert)}</details>`
+    : html`<div>${summary}</div>`;
+  return html`<section class="supply-card${light === 'off' ? '' : ` is-${light}`}" aria-label="${t('supply.cardTitle')}">${body}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}</section>`;
 }
 
 export function bindSupplyCardEvents(host: HTMLElement, cb: SupplyCardCallbacks): void {

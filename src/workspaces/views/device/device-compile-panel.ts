@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Compile, Health-Check & Diagnostics Panel Submodule
-import { escapeHtml } from '../../../core/html';
+import { html } from '../../../core/html';
 import { state } from '../../../store/state';
 import { isCompiledCodeProfile } from '../../../core/code-profiles';
 import {
@@ -22,6 +22,7 @@ import {
 import type { BoardProfile, DerivedWorkspace } from '../../../types';
 import { appBus } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
+import { setHtml } from '../../../ui/markup';
 import {
   extractSketchLibraries,
   formatByteCount,
@@ -115,20 +116,20 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
     if (chipBtn) {
       chipBtn.className = 'dev-compiler-chip';
       if (!provider) {
-        chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(t('dev.compilerServerless'))}</span>`;
+        setHtml(chipBtn, html`<span class="dev-srv-dot" aria-hidden="true"></span><span>${t('dev.compilerServerless')}</span>`);
         chipBtn.title = t('dev.compilerChipTitleServerless');
       } else if (compilerChecking) {
         chipBtn.classList.add('is-checking');
-        chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(provider.name)} · ${escapeHtml(t('dev.compilerChecking'))}</span>`;
+        setHtml(chipBtn, html`<span class="dev-srv-dot" aria-hidden="true"></span><span>${provider.name} · ${t('dev.compilerChecking')}</span>`);
         chipBtn.title = t('dev.compilerChipTitle');
       } else if (compilerHealth?.online) {
         const lat = compilerHealth.latencyMs !== undefined ? ` · ${compilerHealth.latencyMs} ms` : '';
         chipBtn.classList.add('is-online');
-        chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(provider.name)}${escapeHtml(lat)}</span>`;
+        setHtml(chipBtn, html`<span class="dev-srv-dot" aria-hidden="true"></span><span>${provider.name}${lat}</span>`);
         chipBtn.title = t('dev.compilerChipTitle');
       } else {
         chipBtn.classList.add('is-offline');
-        chipBtn.innerHTML = `<span class="dev-srv-dot" aria-hidden="true"></span><span>${escapeHtml(provider.name)} · ${escapeHtml(t('dev.compilerOffline'))}</span>`;
+        setHtml(chipBtn, html`<span class="dev-srv-dot" aria-hidden="true"></span><span>${provider.name} · ${t('dev.compilerOffline')}</span>`);
         chipBtn.title = compilerHealth?.message || t('dev.compilerChipTitle');
       }
     }
@@ -153,13 +154,13 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
       btnBuildFlash.classList.toggle('hidden', !provider || !isCompiled);
       const usbaspDirect = isExtProgrammer && boardSupportsUsbasp(board) && isWebUsbAvailable();
       if (usbaspDirect) {
-        btnBuildFlash.innerHTML = `⚡ ${escapeHtml(t('dev.usbaspBuildFlash'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
+        setHtml(btnBuildFlash, html`⚡ ${t('dev.usbaspBuildFlash')} <span class="dev-beta-badge">${t('dev.flashBetaBadge')}</span>`);
         btnBuildFlash.disabled = !provider || !isCompiled || compileActive || snap.flashActive;
       } else if (isExtProgrammer) {
-        btnBuildFlash.innerHTML = `⬇ ${escapeHtml(t('dev.extProgBuildAndDownload'))}`;
+        setHtml(btnBuildFlash, html`⬇ ${t('dev.extProgBuildAndDownload')}`);
         btnBuildFlash.disabled = !provider || !isCompiled || compileActive || snap.flashActive;
       } else {
-        btnBuildFlash.innerHTML = `⚡ ${escapeHtml(t('dev.buildFlash'))} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
+        setHtml(btnBuildFlash, html`⚡ ${t('dev.buildFlash')} <span class="dev-beta-badge">${t('dev.flashBetaBadge')}</span>`);
         btnBuildFlash.disabled =
           !provider || !isCompiled || compileActive || snap.flashActive || !flashSupported || (!webSerialOk && !simActive);
       }
@@ -245,9 +246,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
           if (memEl) {
             const mem: CompileMemoryUsage | undefined = res.memory;
             if (mem) {
-              memEl.innerHTML =
-                renderMemoryMeterHtml('Flash', mem.flashUsed, mem.flashMax) +
-                renderMemoryMeterHtml('RAM', mem.ramUsed, mem.ramMax);
+              setHtml(memEl, html`${renderMemoryMeterHtml('Flash', mem.flashUsed, mem.flashMax)}${renderMemoryMeterHtml('RAM', mem.ramUsed, mem.ramMax)}`);
               memEl.classList.remove('hidden');
             } else {
               memEl.innerHTML = '';
@@ -257,7 +256,7 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
 
           if (diagsEl) {
             if (res.diagnostics.length > 0) {
-              diagsEl.innerHTML = res.diagnostics.map(renderDiagnosticRowHtml).join('');
+              setHtml(diagsEl, html`${res.diagnostics.map(renderDiagnosticRowHtml)}`);
               diagsEl.classList.remove('hidden');
             } else {
               diagsEl.innerHTML = '';

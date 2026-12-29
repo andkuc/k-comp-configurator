@@ -9,6 +9,7 @@ import { SVG_NS } from '../../core/constants';
 import { boardToMaster } from '../../core/routing';
 import type { AddDiscretePartOptions } from '../../core/circuit';
 import type { BoardSetup, CircuitDocument, DiscreteGraphicKind, DiscretePartDef } from '../../types';
+import { setHtml } from '../markup';
 import { rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
 import type { DiscreteGhostPreview, DiscretePlacementHost } from '../workbench/placement/target-discrete';
 import { getCircuitPartWorkbenchPos } from './canvas-layer';
@@ -134,11 +135,11 @@ export function createDiscretePlacementHost(deps: DiscretePlacementDeps): Discre
         renderGhost(rotation: number): SVGGElement {
           const g = document.createElementNS(SVG_NS, 'g');
           g.setAttribute('data-ghost', 'part');
-          g.innerHTML = renderFramelessCircuitPartSvg({ ...part, id: GHOST_PART_ID, rotation }, def, {
+          setHtml(g, renderFramelessCircuitPartSvg({ ...part, id: GHOST_PART_ID, rotation }, def, {
             selected: false,
             lightTheme,
             pendingPinKey: null
-          });
+          }));
           return g;
         }
       };

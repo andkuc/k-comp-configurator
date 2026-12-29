@@ -12,7 +12,7 @@ import {
   parseResistanceOhm,
   resolvePartPins
 } from '../../core/circuit';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
@@ -59,9 +59,9 @@ function isFieldShown(spec: DiscretePartParamSpec, part: CircuitPartInstance, is
   return level === 'professional' || level === minLevel;
 }
 
-function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, isInLead: boolean): string {
+function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, isInLead: boolean): Html | null {
   const shown = def.paramsSchema.filter((spec) => isFieldShown(spec, part, isInLead));
-  if (shown.length === 0) return '';
+  if (shown.length === 0) return null;
 
   const fields = shown
     .map((spec) => {
@@ -70,26 +70,26 @@ function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, 
         const curTol = Number(part.params.tolerancePct ?? 1) || 1;
         const bands = def.graphicKind === 'resistor-axial' ? computeResistorColorBands(curOhm, curTol) : null;
         const e24Opts = E24_CLASSROOM_OHMS.map(
-          (val) => `<option value="${val}" ${Math.abs(val - curOhm) < 0.5 ? 'selected' : ''}>${escapeHtml(formatResistanceOhm(val))}</option>`
-        ).join('');
+          (val) => html`<option value="${val}" ${Math.abs(val - curOhm) < 0.5 ? 'selected' : ''}>${formatResistanceOhm(val)}</option>`
+        );
         const bandStrip = bands
-          ? `<div class="circuit-color-strip" title="${escapeHtml(bands.bands.map((b) => b.name).join(' · '))}">
-               ${bands.bands.map((b) => `<span class="circuit-band-dot" style="background:${b.hex}"></span>`).join('')}
-               <span class="circuit-band-txt">${escapeHtml(bands.formatted)}</span>
+          ? html`<div class="circuit-color-strip" title="${bands.bands.map((b) => b.name).join(' · ')}">
+               ${bands.bands.map((b) => html`<span class="circuit-band-dot" style="background:${b.hex}"></span>`)}
+               <span class="circuit-band-txt">${bands.formatted}</span>
              </div>`
           : '';
-        return `
+        return html`
           <div class="circuit-field-row">
             <label class="circuit-field">
-              <span>${escapeHtml(t('circuit.e24Preset'))}</span>
-              <select class="circuit-select" data-part-e24="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}">
-                <option value="">${escapeHtml(formatResistanceOhm(curOhm))}</option>
+              <span>${t('circuit.e24Preset')}</span>
+              <select class="circuit-select" data-part-e24="${part.id}" data-param-key="${spec.key}">
+                <option value="">${formatResistanceOhm(curOhm)}</option>
                 ${e24Opts}
               </select>
             </label>
             <label class="circuit-field">
-              <span>${escapeHtml(t('circuit.customOhm'))}</span>
-              <input type="text" class="circuit-input" value="${escapeHtml(formatResistanceOhm(curOhm))}" data-part-ohm="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}"/>
+              <span>${t('circuit.customOhm')}</span>
+              <input type="text" class="circuit-input" value="${formatResistanceOhm(curOhm)}" data-part-ohm="${part.id}" data-param-key="${spec.key}"/>
             </label>
           </div>
           ${bandStrip}`;
@@ -98,29 +98,28 @@ function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, 
       if (spec.kind === 'select' && spec.options) {
         const cur = String(part.params[spec.key] ?? spec.defaultValue);
         const isNum = typeof def.defaultParams[spec.key] === 'number';
-        return `
+        return html`
           <label class="circuit-field">
-            <span>${escapeHtml(fieldLabel(spec))}</span>
-            <select class="circuit-select" data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" ${isNum ? 'data-param-type="number"' : ''}>
-              ${spec.options.map((o) => `<option value="${escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${escapeHtml(fieldLabel(o))}</option>`).join('')}
+            <span>${fieldLabel(spec)}</span>
+            <select class="circuit-select" data-part-param="${part.id}" data-param-key="${spec.key}" ${isNum ? html`data-param-type="number"` : ''}>
+              ${spec.options.map((o) => html`<option value="${o.value}" ${o.value === cur ? 'selected' : ''}>${fieldLabel(o)}</option>`)}
             </select>
           </label>`;
       }
 
       if (spec.kind === 'number') {
         const cur = Number(part.params[spec.key] ?? spec.defaultValue);
-        const value = spec.zeroIsAuto && cur === 0 ? `value="" placeholder="${escapeHtml(t('supply.auto'))}"` : `value="${cur}"`;
-        return `
+        const value = spec.zeroIsAuto && cur === 0 ? html`value="" placeholder="${t('supply.auto')}"` : html`value="${cur}"`;
+        return html`
           <label class="circuit-field">
-            <span>${escapeHtml(fieldLabel(spec))}${spec.unit ? ` (${escapeHtml(spec.unit)})` : ''}</span>
-            <input type="number" class="circuit-input" min="${escapeHtml(spec.min ?? 0)}" max="${escapeHtml(spec.max ?? 1000000)}" step="${escapeHtml(spec.step ?? 1)}" ${value} data-part-param="${escapeHtml(part.id)}" data-param-key="${escapeHtml(spec.key)}" data-param-type="number"/>
+            <span>${fieldLabel(spec)}${spec.unit ? ` (${spec.unit})` : ''}</span>
+            <input type="number" class="circuit-input" min="${spec.min ?? 0}" max="${spec.max ?? 1000000}" step="${spec.step ?? 1}" ${value} data-part-param="${part.id}" data-param-key="${spec.key}" data-param-type="number"/>
           </label>`;
       }
       return '';
-    })
-    .join('');
+    });
 
-  return `<div class="circuit-subsec"><div class="circuit-subsec-lbl">${escapeHtml(t('circuit.valueField'))}</div>${fields}</div>`;
+  return html`<div class="circuit-subsec"><div class="circuit-subsec-lbl">${t('circuit.valueField')}</div>${fields}</div>`;
 }
 
 function renderPinWiringHtml(
@@ -129,7 +128,7 @@ function renderPinWiringHtml(
   part: CircuitPartInstance,
   def: DiscretePartDef,
   pendingPinKey: string | null
-): string {
+): Html {
   const internalNets = doc.nets.filter((n) => n.scope === 'circuit-internal');
   const powerPins = listWirableSharedNets(board).map(({ pinId, net }) => ({ bpId: pinId, label: net.label, netId: net.id }));
 
@@ -149,36 +148,32 @@ function renderPinWiringHtml(
             .filter((p) => p.id !== part.id && Object.values(p.pinNets).includes(n.id))
             .map((p) => p.refDes);
           const peerTxt = peers.length ? ` (${peers.slice(0, 2).join(', ')})` : '';
-          return `<option value="net:${escapeHtml(n.id)}" ${curNet === n.id ? 'selected' : ''}>${escapeHtml(n.label)}${escapeHtml(peerTxt)}</option>`;
-        })
-        .join('');
+          return html`<option value="net:${n.id}" ${curNet === n.id ? 'selected' : ''}>${n.label}${peerTxt}</option>`;
+        });
 
       const pwrOpts = powerPins
-        .map((p) => `<option value="bp:${escapeHtml(p.bpId)}" ${curNet === p.netId ? 'selected' : ''}>${escapeHtml(p.label)}</option>`)
-        .join('');
+        .map((p) => html`<option value="bp:${p.bpId}" ${curNet === p.netId ? 'selected' : ''}>${p.label}</option>`);
 
       const sigOpts = signalPins
-        .map((p) => `<option value="bp:${escapeHtml(p.bpId)}" ${curNet === p.netId ? 'selected' : ''}>${escapeHtml(p.label)}</option>`)
-        .join('');
+        .map((p) => html`<option value="bp:${p.bpId}" ${curNet === p.netId ? 'selected' : ''}>${p.label}</option>`);
 
-      return `
+      return html`
         <div class="circuit-pin-row">
-          <span class="circuit-pin-lbl">${escapeHtml(pin.name)}</span>
-          <select class="circuit-select circuit-pin-sel" data-pin-net-part="${escapeHtml(part.id)}" data-pin-net-id="${escapeHtml(pin.id)}">
-            <option value="none" ${!curNet ? 'selected' : ''}>${escapeHtml(t('circuit.unconnected'))}</option>
-            <optgroup label="${escapeHtml(t('circuit.groupNodes'))}">
+          <span class="circuit-pin-lbl">${pin.name}</span>
+          <select class="circuit-select circuit-pin-sel" data-pin-net-part="${part.id}" data-pin-net-id="${pin.id}">
+            <option value="none" ${!curNet ? 'selected' : ''}>${t('circuit.unconnected')}</option>
+            <optgroup label="${t('circuit.groupNodes')}">
               ${nodeOpts}
-              <option value="new-node">${escapeHtml(t('circuit.newNode'))}</option>
+              <option value="new-node">${t('circuit.newNode')}</option>
             </optgroup>
-            <optgroup label="${escapeHtml(t('circuit.groupPower'))}">${pwrOpts}</optgroup>
-            <optgroup label="${escapeHtml(t('circuit.groupPins'))}">${sigOpts}</optgroup>
+            <optgroup label="${t('circuit.groupPower')}">${pwrOpts}</optgroup>
+            <optgroup label="${t('circuit.groupPins')}">${sigOpts}</optgroup>
           </select>
-          <button type="button" class="btn btn-xs ${isPending ? 'btn-primary' : ''}" data-wire-start="${escapeHtml(part.id)}" data-wire-pin="${escapeHtml(pin.id)}" title="${escapeHtml(t('circuit.wireStartBtn'))}">⚡</button>
+          <button type="button" class="btn btn-xs ${isPending ? 'btn-primary' : ''}" data-wire-start="${part.id}" data-wire-pin="${pin.id}" title="${t('circuit.wireStartBtn')}">⚡</button>
         </div>`;
-    })
-    .join('');
+    });
 
-  return `<div class="circuit-subsec"><div class="circuit-subsec-lbl">${escapeHtml(t('circuit.pinWiring'))}</div>${rows}</div>`;
+  return html`<div class="circuit-subsec"><div class="circuit-subsec-lbl">${t('circuit.pinWiring')}</div>${rows}</div>`;
 }
 
 export function renderCircuitInspectorHtml(
@@ -186,10 +181,10 @@ export function renderCircuitInspectorHtml(
   supplies: ReadonlyArray<SupplyStatus>,
   selectedPartId: string | null,
   pendingPinKey: string | null
-): string {
+): Html | null {
   const doc = design.circuit;
   const parts = doc?.parts || [];
-  if (parts.length === 0) return '';
+  if (parts.length === 0) return null;
   const board = boardOf(design);
 
   const selectedPart = (selectedPartId ? parts.find((p) => p.id === selectedPartId) : null) || parts[0];
@@ -201,24 +196,23 @@ export function renderCircuitInspectorHtml(
 
   const chipsHtml = parts
     .map(
-      (p) => `<button type="button" class="circuit-chip ${p.id === selectedPart?.id ? 'active' : ''}" data-select-cpart="${escapeHtml(p.id)}">
-        <strong>${escapeHtml(p.refDes)}</strong>
-        <span>${escapeHtml(p.valueLabel)}</span>
+      (p) => html`<button type="button" class="circuit-chip ${p.id === selectedPart?.id ? 'active' : ''}" data-select-cpart="${p.id}">
+        <strong>${p.refDes}</strong>
+        <span>${p.valueLabel}</span>
       </button>`
-    )
-    .join('');
+    );
 
   const detailHtml =
     selectedPart && selectedDef && doc
-      ? `
+      ? html`
         <div class="circuit-part-editor">
           <div class="circuit-part-ed-head">
             ${renderPartThumbSvg(selectedDef, selectedPart.params)}
             <div>
-              <strong>${escapeHtml(selectedPart.refDes)} · ${escapeHtml(partName(selectedDef))}</strong>
-              <div class="circuit-part-ed-val">${escapeHtml(selectedPart.valueLabel)}</div>
+              <strong>${selectedPart.refDes} · ${partName(selectedDef)}</strong>
+              <div class="circuit-part-ed-val">${selectedPart.valueLabel}</div>
             </div>
-            <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${escapeHtml(selectedPart.id)}" title="${escapeHtml(t('circuit.removePart'))}">✕</button>
+            <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${selectedPart.id}" title="${t('circuit.removePart')}">✕</button>
           </div>
           ${renderSupplyCardHtml(design, doc, status, settingsStore.getBasePreset() === 'professional')}
           ${renderValueEditorHtml(selectedPart, selectedDef, supplies.some((s) => s.leadRefs.includes(selectedPart.refDes)))}
@@ -227,11 +221,11 @@ export function renderCircuitInspectorHtml(
         </div>`
       : '';
 
-  return `
+  return html`
     <div class="circuit-insp-box">
       <div class="circuit-insp-head">
-        <strong>⏚ ${escapeHtml(t('circuit.inspectorHead'))} (${parts.length})</strong>
-        ${hasShieldParts ? `<button type="button" class="btn btn-xs" data-open-shield-ws>${escapeHtml(t('circuit.openInShield'))}</button>` : ''}
+        <strong>⏚ ${t('circuit.inspectorHead')} (${parts.length})</strong>
+        ${hasShieldParts ? html`<button type="button" class="btn btn-xs" data-open-shield-ws>${t('circuit.openInShield')}</button>` : ''}
       </div>
       <div class="circuit-chip-strip">${chipsHtml}</div>
       ${detailHtml}

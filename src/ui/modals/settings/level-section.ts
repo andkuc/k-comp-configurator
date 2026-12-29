@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings › Experience Level: preset cards, "Based on … · n changes · Restore" and the Customize switches with per-preset icon dots (#65, #66)
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import {
   DEFAULT_SKILL_PRESET,
@@ -92,53 +92,53 @@ function presetTitle(id: NamedSkillPreset): string {
   return card ? t(card.titleKey) : id;
 }
 
-function renderLevelDotsHtml(key: FeatureKey): string {
+function renderLevelDotsHtml(key: FeatureKey): Html {
   const onIn = PRESET_CARDS.filter((c) => SKILL_PRESETS[c.id][key]);
   const label = t('settings.levelOnIn', { levels: onIn.map((c) => t(c.titleKey)).join(', ') });
   const dots = PRESET_CARDS.map((c) => {
     const on = SKILL_PRESETS[c.id][key];
-    return `<span class="settings-lvl-dot${on ? ' is-on' : ''}" data-lvl="${c.id}">${c.icon}</span>`;
-  }).join('');
-  return `<span class="settings-lvl-dots" role="img" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${dots}</span>`;
+    return html`<span class="settings-lvl-dot${on ? ' is-on' : ''}" data-lvl="${c.id}">${c.icon}</span>`;
+  });
+  return html`<span class="settings-lvl-dots" role="img" title="${label}" aria-label="${label}">${dots}</span>`;
 }
 
-function renderFeatureGroupsHtml(cur: Readonly<UserSettingsState>, overrides: ReadonlySet<FeatureKey>): string {
+function renderFeatureGroupsHtml(cur: Readonly<UserSettingsState>, overrides: ReadonlySet<FeatureKey>): Html[] {
   return FEATURE_GROUPS.map((grp) => {
     const rows = grp.items.map((item) => {
       const on = cur.features[item.key];
       const changed = overrides.has(item.key);
       const changedHtml = changed
-        ? `<span class="settings-override-tag">${escapeHtml(t('settings.overrideTag'))}</span>`
+        ? html`<span class="settings-override-tag">${t('settings.overrideTag')}</span>`
         : '';
-      return `
+      return html`
         <div class="settings-row ${changed ? 'is-override' : ''}" data-feature-row="${item.key}">
           <div class="settings-row-info">
             <div class="settings-row-title">
-              <span>${escapeHtml(t(item.labelKey))}</span>
+              <span>${t(item.labelKey)}</span>
               ${changedHtml}
             </div>
-            <div class="settings-row-desc">${escapeHtml(t(item.descKey))}</div>
+            <div class="settings-row-desc">${t(item.descKey)}</div>
           </div>
           ${renderLevelDotsHtml(item.key)}
           <button type="button"
                   class="settings-switch ${on ? 'is-on' : ''}"
                   role="switch"
                   aria-checked="${String(on)}"
-                  aria-label="${escapeHtml(t(item.labelKey))}"
+                  aria-label="${t(item.labelKey)}"
                   data-settings-feature="${item.key}">
             <span class="settings-switch-thumb" aria-hidden="true"></span>
           </button>
         </div>`;
-    }).join('');
-    return `
+    });
+    return html`
       <section class="settings-group">
-        <h3 class="settings-group-title">${escapeHtml(t(grp.titleKey))}</h3>
+        <h3 class="settings-group-title">${t(grp.titleKey)}</h3>
         <div class="settings-group-list">${rows}</div>
       </section>`;
-  }).join('');
+  });
 }
 
-export function renderLevelSectionHtml(cur: Readonly<UserSettingsState>): string {
+export function renderLevelSectionHtml(cur: Readonly<UserSettingsState>): Html {
   const overrides = diffFromPreset(cur.basePreset, cur.features);
   const overrideSet = new Set(overrides);
 
@@ -146,50 +146,50 @@ export function renderLevelSectionHtml(cur: Readonly<UserSettingsState>): string
     const isBase = cur.basePreset === p.id;
     const mark = isBase
       ? (overrides.length > 0
-          ? `<span class="sp-card-mod" aria-hidden="true">+${overrides.length}</span>`
-          : '<span class="sp-card-check" aria-hidden="true">✓</span>')
+          ? html`<span class="sp-card-mod" aria-hidden="true">+${overrides.length}</span>`
+          : html`<span class="sp-card-check" aria-hidden="true">✓</span>`)
       : '';
-    return `
+    return html`
       <button type="button"
               class="settings-preset-card ${isBase ? 'active' : ''} ${isBase && overrides.length > 0 ? 'is-modified' : ''}"
               data-settings-preset="${p.id}"
               aria-pressed="${String(isBase)}">
         <div class="sp-card-top">
           <span class="sp-card-ico" aria-hidden="true">${p.icon}</span>
-          <strong>${escapeHtml(t(p.titleKey))}</strong>
+          <strong>${t(p.titleKey)}</strong>
           ${mark}
         </div>
-        <span class="sp-card-desc">${escapeHtml(t(p.descKey))}</span>
+        <span class="sp-card-desc">${t(p.descKey)}</span>
       </button>`;
-  }).join('');
+  });
 
   const baseName = presetTitle(cur.basePreset);
   const baseRowHtml = overrides.length > 0
-    ? `
+    ? html`
       <div class="settings-base-row" role="status">
-        <span>${escapeHtml(t(overrides.length === 1 ? 'settings.basedOnOne' : 'settings.basedOnMany', { preset: baseName, count: overrides.length }))}</span>
-        <button type="button" id="btnSettingsRestoreBase" class="btn btn-ghost btn-sm">↺ ${escapeHtml(t('settings.restoreBase', { preset: baseName }))}</button>
+        <span>${t(overrides.length === 1 ? 'settings.basedOnOne' : 'settings.basedOnMany', { preset: baseName, count: overrides.length })}</span>
+        <button type="button" id="btnSettingsRestoreBase" class="btn btn-ghost btn-sm">↺ ${t('settings.restoreBase', { preset: baseName })}</button>
       </div>`
     : '';
 
   const open = customizeOpen ?? overrides.length > 0;
-  return `
+  return html`
     <div class="settings-section-head">
-      <span>${escapeHtml(t('settings.presetsHeading'))}</span>
+      <span>${t('settings.presetsHeading')}</span>
     </div>
-    <div class="settings-preset-grid" role="group" aria-label="${escapeHtml(t('settings.presetsHeading'))}">
+    <div class="settings-preset-grid" role="group" aria-label="${t('settings.presetsHeading')}">
       ${presetsHtml}
     </div>
     ${baseRowHtml}
     <details class="settings-customize" id="settingsCustomize" ${open ? 'open' : ''}>
-      <summary class="settings-customize-summary">${escapeHtml(t('settings.customizeSummary'))}</summary>
-      <p class="settings-customize-hint">${escapeHtml(t('settings.customizeHint'))}</p>
+      <summary class="settings-customize-summary">${t('settings.customizeSummary')}</summary>
+      <p class="settings-customize-hint">${t('settings.customizeHint')}</p>
       <div class="settings-groups-wrap">
         ${renderFeatureGroupsHtml(cur, overrideSet)}
       </div>
     </details>
     <div class="settings-section-foot">
-      <button type="button" id="btnSettingsResetLevel" class="btn btn-ghost btn-sm" ${cur.basePreset === DEFAULT_SKILL_PRESET && overrides.length === 0 ? 'disabled' : ''}>↺ ${escapeHtml(t('settings.resetLevelBtn', { preset: presetTitle(DEFAULT_SKILL_PRESET) }))}</button>
+      <button type="button" id="btnSettingsResetLevel" class="btn btn-ghost btn-sm" ${cur.basePreset === DEFAULT_SKILL_PRESET && overrides.length === 0 ? 'disabled' : ''}>↺ ${t('settings.resetLevelBtn', { preset: presetTitle(DEFAULT_SKILL_PRESET) })}</button>
     </div>`;
 }
 

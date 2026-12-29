@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Canvas Pointer & Keyboard Controller (Part Drag, 45° Routing, Via Flip, Hover Net Highlight & Tooltips)
 import type { IntUm } from '../../../types';
+import { html, type HtmlValue } from '../../../core/html';
 import {
   formatShieldCoordPair,
   formatShieldCoordValue,
   snapUm,
   type OutlineResizeHandle
 } from '../../../core/shield';
+import { setHtml } from '../../../ui/markup';
 import {
   cancelDrawDrag,
   commitActiveDrawDraft,
@@ -95,7 +97,7 @@ export interface ShieldInteractionController {
   /** `pointercancel` or a second finger: the running drag leaves no trace, neither an undo step nor a draft (#96). */
   cancelDrag(): void;
   showCursor(world: WorldPoint): void;
-  showTooltip(cssX: number, cssY: number, text: string): void;
+  showTooltip(cssX: number, cssY: number, content: HtmlValue): void;
   hideTooltip(): void;
   rotateGhost(): void;
   hideGhost(): void;
@@ -141,10 +143,10 @@ export function createShieldInteractionController(
     }
   };
 
-  const showTooltip = (cssX: number, cssY: number, text: string): void => {
+  const showTooltip = (cssX: number, cssY: number, content: HtmlValue): void => {
     const tip = cb.getTooltipEl();
     if (!tip) return;
-    tip.textContent = text;
+    setHtml(tip, html`${content}`);
     tip.style.left = `${Math.round(cssX + 12)}px`;
     tip.style.top = `${Math.round(Math.max(8, cssY - 28))}px`;
     tip.classList.remove('hidden');

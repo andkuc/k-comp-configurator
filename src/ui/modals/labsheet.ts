@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Multi-Board Printable Hardware Lab Sheet (BOM, Jumper Counts, Board Config & STOPP-Punkt Sign-Off)
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { formatRamAmount } from '../../core/ram-format';
 import { state } from '../../store/state';
 import { getCleanProjectName } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import { getCompDef, getDisplayLabel, moduleRequires5vLogicWarning } from '../../core/hardware';
+import { setHtml } from '../markup';
 import { getCanvasDrawing, wireKeyOf } from '../workbench/canvas-drawing';
 import { takeCleanPicture } from '../workbench/clean-picture';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
@@ -235,19 +236,18 @@ export function openPrintStopSheet() {
 
   // The picture first: drawing the canvas works out the rails and feeders that the BOM counts
   const picture = takeCleanPicture();
-  const svgMarkup = picture ? new XMLSerializer().serializeToString(picture) : '';
   const bom = buildBomData(derived);
   const { rails, feeders, carrierHoles } = getCanvasDrawing();
 
   // BOM Table Rows
-  const bomRowsHtml = bom.items.map((it) => `
+  const bomRowsHtml = bom.items.map((it) => html`
     <tr class="${it.isWire ? 'print-row-wire' : ''}">
       <td><span class="print-chk"></span></td>
       <td style="text-align:center;font-family:var(--mono);font-weight:800;">${it.qty}×</td>
-      <td><strong>${escapeHtml(it.name)}</strong></td>
-      <td>${escapeHtml(it.spec)}</td>
-      <td>${escapeHtml(it.source)}</td>
-    </tr>`).join('');
+      <td><strong>${it.name}</strong></td>
+      <td>${it.spec}</td>
+      <td>${it.source}</td>
+    </tr>`);
 
   const splitParts: string[] = [];
   if (bom.mfCount > 0) splitParts.push(`${bom.mfCount} M–F`);
@@ -258,34 +258,34 @@ export function openPrintStopSheet() {
     : (bom.groveCount ? `${bom.groveCount}× Grove` : '0×');
 
   const colorChipsHtml = bom.colors.length
-    ? `<div class="print-wire-colors">${bom.colors.map((c) => `
+    ? html`<div class="print-wire-colors">${bom.colors.map((c) => html`
         <span class="print-color-chip">
           <span class="pin-dot" style="background:${c.dot}"></span>
-          <strong>${c.count}×</strong> ${escapeHtml(t(c.i18n))}
-        </span>`).join('')}</div>`
+          <strong>${c.count}×</strong> ${t(c.i18n)}
+        </span>`)}</div>`
     : '';
 
   const breakdownStr = splitParts.length ? splitParts.join(' • ') : t('print.jumperBreakdown', { mf: bom.mfCount, mm: bom.mmCount });
-  const jumperSummaryHtml = `
+  const jumperSummaryHtml = html`
     <div class="print-jumper-bar">
       <div class="print-jumper-head">
-        <strong>🔌 ${escapeHtml(bom.totalJumpers > 0 ? t('print.jumperSummary', { total: bom.totalJumpers }) : t('print.jumperNone'))}</strong>
-        ${bom.totalJumpers > 0 ? `<span class="print-jumper-split">${escapeHtml(breakdownStr)}${bom.groveCount ? ' ' + escapeHtml(t('print.jumperGroveTag', { grove: bom.groveCount })) : ''}</span>` : (bom.groveCount ? `<span class="print-jumper-split">${escapeHtml(t('print.jumperGroveTag', { grove: bom.groveCount }))}</span>` : '')}
+        <strong>🔌 ${bom.totalJumpers > 0 ? t('print.jumperSummary', { total: bom.totalJumpers }) : t('print.jumperNone')}</strong>
+        ${bom.totalJumpers > 0 ? html`<span class="print-jumper-split">${breakdownStr}${bom.groveCount ? html`${' '}${t('print.jumperGroveTag', { grove: bom.groveCount })}` : ''}</span>` : (bom.groveCount ? html`<span class="print-jumper-split">${t('print.jumperGroveTag', { grove: bom.groveCount })}</span>` : '')}
       </div>
       ${colorChipsHtml}
     </div>`;
 
   // Section 2: Either K-Comp V2 DIP Switch Block S1 OR Board Configuration & Pin-Mux Summary (ESP32-S3 etc.)
-  let section2Html = '';
+  let section2Html: Html;
   if (dipStates.length) {
-    const dipCells = dipStates.map((d) => `
+    const dipCells = dipStates.map((d) => html`
       <div class="print-dip-cell ${d.on ? 'on' : 'off'}">
         <strong>S1-${d.id}: ${d.on ? t('common.on') : t('common.off')}</strong>
-        <small>${escapeHtml(d.pin)} (${escapeHtml(tDipName(board, d, true))})</small>
-      </div>`).join('');
-    section2Html = `
+        <small>${d.pin} (${tDipName(board, d, true)})</small>
+      </div>`);
+    section2Html = html`
       <div>
-        <h4 class="print-sec-title">${escapeHtml(t('print.secDip'))}</h4>
+        <h4 class="print-sec-title">${t('print.secDip')}</h4>
         <div class="print-dip-row">${dipCells}</div>
       </div>`;
   } else {
@@ -331,50 +331,50 @@ export function openPrintStopSheet() {
         active: true
       });
     }
-    section2Html = `
+    section2Html = html`
       <div>
-        <h4 class="print-sec-title">${escapeHtml(t('print.secBoardCfg'))}</h4>
+        <h4 class="print-sec-title">${t('print.secBoardCfg')}</h4>
         <div class="print-cfg-grid">
-          ${cfgCards.map((c) => `
+          ${cfgCards.map((c) => html`
             <div class="print-cfg-cell${c.active ? ' on' : ''}">
-              <strong>${escapeHtml(c.title)}: ${escapeHtml(c.val)}</strong>
-              <small>${escapeHtml(c.sub)}</small>
-            </div>`).join('')}
+              <strong>${c.title}: ${c.val}</strong>
+              <small>${c.sub}</small>
+            </div>`)}
         </div>
       </div>`;
   }
 
   // Section 3: Wiring Checklist (includes K-Comp V2 breadboard feeders AND ESP32-S3 carrier feeders + exact holes + UART tags)
-  const wireRows: string[] = [];
+  const wireRows: Html[] = [];
   if (carrierActive) {
     for (const cf of feeders) {
       const sideLbl = cf.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight');
       const pinLbl = board.pins[cf.feederPinId]?.label || cf.feederPinId;
-      wireRows.push(`
+      wireRows.push(html`
         <tr class="print-row-rail">
           <td><span class="print-chk"></span></td>
-          <td><strong>${escapeHtml(t('print.carrierFeederRow', { rail: cf.label, side: sideLbl }))}</strong></td>
-          <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${cf.color}"></span>${escapeHtml(pinLbl)}</td>
-          <td><strong>${escapeHtml(t('print.carrierFeederDest', { rail: cf.label, side: sideLbl }))}</strong></td>
+          <td><strong>${t('print.carrierFeederRow', { rail: cf.label, side: sideLbl })}</strong></td>
+          <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${cf.color}"></span>${pinLbl}</td>
+          <td><strong>${t('print.carrierFeederDest', { rail: cf.label, side: sideLbl })}</strong></td>
         </tr>`);
     }
   }
   for (const rail of rails) {
     const srcLbl = board.pins[rail.bpId]?.label || rail.bpId;
-    wireRows.push(`
+    wireRows.push(html`
       <tr class="print-row-rail">
         <td><span class="print-chk"></span></td>
-        <td><strong>${escapeHtml(t('print.bbRailRow', { label: rail.label }))}</strong></td>
-        <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${rail.color}"></span>${escapeHtml(srcLbl)}</td>
-        <td><strong>${escapeHtml(t('print.bbRailFeeds', { col: rail.feederHole.colName, count: rail.branches.length }))}</strong></td>
+        <td><strong>${t('print.bbRailRow', { label: rail.label })}</strong></td>
+        <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${rail.color}"></span>${srcLbl}</td>
+        <td><strong>${t('print.bbRailFeeds', { col: rail.feederHole.colName, count: rail.branches.length })}</strong></td>
       </tr>`);
     for (const br of rail.bridges) {
-      wireRows.push(`
+      wireRows.push(html`
         <tr class="print-row-rail">
           <td><span class="print-chk"></span></td>
-          <td><strong>${escapeHtml(t('print.bbBridgeRow', { label: rail.label }))}</strong></td>
-          <td>${escapeHtml(t('print.bbHoleShort', { col: br.fromName, hole: 4 }))}</td>
-          <td><strong>${escapeHtml(t('print.bbHoleShort', { col: br.toName, hole: 4 }))}</strong></td>
+          <td><strong>${t('print.bbBridgeRow', { label: rail.label })}</strong></td>
+          <td>${t('print.bbHoleShort', { col: br.fromName, hole: 4 })}</td>
+          <td><strong>${t('print.bbHoleShort', { col: br.toName, hole: 4 })}</strong></td>
         </tr>`);
     }
   }
@@ -386,15 +386,15 @@ export function openPrintStopSheet() {
     const protoTag = def.protoArea ? ` [${t('info.badgeProto')}]` : '';
     const uInfo = uartAssignments[inst.instanceId] || null;
     const uartTag = uInfo
-      ? ` <span class="print-uart-tag ${uInfo.kind === 'hw' ? 'is-hw' : 'is-sw'}">${escapeHtml(uInfo.badgeLabel)}</span>`
+      ? html` <span class="print-uart-tag ${uInfo.kind === 'hw' ? 'is-hw' : 'is-sw'}">${uInfo.badgeLabel}</span>`
       : '';
     if (!def.pins.length && def.requiresDriver) {
-      wireRows.push(`
+      wireRows.push(html`
         <tr>
           <td><span class="print-chk"></span></td>
-          <td><strong>${escapeHtml(role)}</strong> (${escapeHtml(def.name)})</td>
+          <td><strong>${role}</strong> (${def.name})</td>
           <td>M+ / M−</td>
-          <td>${escapeHtml(t('print.dcDest'))}</td>
+          <td>${t('print.dcDest')}</td>
         </tr>`);
     } else {
       for (const p of listWiredPins(inst, def)) {
@@ -414,23 +414,23 @@ export function openPrintStopSheet() {
         }
 
         const isUartPin = p.role === 'UART_RX' || p.role === 'UART_TX';
-        wireRows.push(`
+        wireRows.push(html`
           <tr>
             <td><span class="print-chk"></span></td>
-            <td><strong>${escapeHtml(role)}</strong> (${escapeHtml(def.name)})${escapeHtml(protoTag)}${isUartPin ? uartTag : ''}</td>
-            <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${p.color}"></span>${escapeHtml(p.id)}</td>
-            <td><strong>${escapeHtml(bLbl)}</strong></td>
+            <td><strong>${role}</strong> (${def.name})${protoTag}${isUartPin ? uartTag : ''}</td>
+            <td><span class="pin-dot" style="display:inline-block;vertical-align:middle;margin-right:5px;background:${p.color}"></span>${p.id}</td>
+            <td><strong>${bLbl}</strong></td>
           </tr>`);
       }
     }
   }
 
-  wireRows.push(...listSupplyWires(wiring).map(({ item, pin, dest }) => `
+  wireRows.push(...listSupplyWires(wiring).map(({ item, pin, dest }) => html`
     <tr>
       <td><span class="print-chk"></span></td>
-      <td><strong>${escapeHtml(item)}</strong></td>
-      <td>${escapeHtml(pin)}</td>
-      <td><strong>${escapeHtml(dest)}</strong></td>
+      <td><strong>${item}</strong></td>
+      <td>${pin}</td>
+      <td><strong>${dest}</strong></td>
     </tr>`));
 
   const safetyNotes = [
@@ -447,42 +447,42 @@ export function openPrintStopSheet() {
     ? t('print.colBoardBreadboardPin', { board: board.shortName })
     : t('print.colBoardPinDynamic', { board: board.shortName });
 
-  $('#printSheet').innerHTML = `
+  setHtml($('#printSheet'), html`
     <div class="stop-banner">
       <div class="stop-oct">!</div>
       <div>
-        <h3>${escapeHtml(t('print.bannerTitle'))}</h3>
-        <p>${escapeHtml(bannerDesc)}</p>
+        <h3>${t('print.bannerTitle')}</h3>
+        <p>${bannerDesc}</p>
       </div>
     </div>
 
     <div class="print-meta-grid">
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiProject'))}</div><div class="print-kpi-val">${escapeHtml(getCleanProjectName(state) || t('print.kpiUntitled'))}</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiBoard'))}</div><div class="print-kpi-val">${escapeHtml(board.name)}</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiJumpers'))}</div><div class="print-kpi-val">${escapeHtml(jumperKpiVal)}</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiCurrent'))}</div><div class="print-kpi-val">~${current.total} mA / ${current.max} mA</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(t('print.kpiSram'))}</div><div class="print-kpi-val">${sramPct}% (${escapeHtml(ramFmt.usedStr)} / ${escapeHtml(ramFmt.totalStr)})</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${escapeHtml(hasModeToggle ? t('print.kpiOled') : t('print.kpiLogic'))}</div><div class="print-kpi-val">${escapeHtml(hasModeToggle && modeOb ? (state.onboard[modeOb.id] ? (getActiveOnboardVariant(modeOb, state.onboardVariants)?.isLowMemory ? t('print.oledPagedVal') : t('print.oledFullVal')) : t('print.oledDisabled')) : `${board.electrical.logicVoltage}V Logic${carrierActive ? ' · Breadboard' : ''}`)}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiProject')}</div><div class="print-kpi-val">${getCleanProjectName(state) || t('print.kpiUntitled')}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiBoard')}</div><div class="print-kpi-val">${board.name}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiJumpers')}</div><div class="print-kpi-val">${jumperKpiVal}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiCurrent')}</div><div class="print-kpi-val">~${current.total} mA / ${current.max} mA</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiSram')}</div><div class="print-kpi-val">${sramPct}% (${ramFmt.usedStr} / ${ramFmt.totalStr})</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${hasModeToggle ? t('print.kpiOled') : t('print.kpiLogic')}</div><div class="print-kpi-val">${hasModeToggle && modeOb ? (state.onboard[modeOb.id] ? (getActiveOnboardVariant(modeOb, state.onboardVariants)?.isLowMemory ? t('print.oledPagedVal') : t('print.oledFullVal')) : t('print.oledDisabled')) : `${board.electrical.logicVoltage}V Logic${carrierActive ? ' · Breadboard' : ''}`}</div></div>
     </div>
 
-    <div class="print-svg-box">${svgMarkup}</div>
+    <div class="print-svg-box"></div>
 
-    ${safetyNotes.length ? `
+    ${safetyNotes.length ? html`
       <div class="print-warn-box">
-        <strong>${escapeHtml(t('print.safetyTitle'))}</strong>
-        <ul>${safetyNotes.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>
+        <strong>${t('print.safetyTitle')}</strong>
+        <ul>${safetyNotes.map((s) => html`<li>${s}</li>`)}</ul>
       </div>` : ''}
 
     <div>
-      <h4 class="print-sec-title">${escapeHtml(t('print.secBom'))}</h4>
+      <h4 class="print-sec-title">${t('print.secBom')}</h4>
       <table class="print-table">
         <thead>
           <tr>
-            <th style="width:28px">${escapeHtml(t('print.colOk'))}</th>
-            <th style="width:46px;text-align:center">${escapeHtml(t('print.bomColQty'))}</th>
-            <th>${escapeHtml(t('print.bomColItem'))}</th>
-            <th>${escapeHtml(t('print.bomColModel'))}</th>
-            <th>${escapeHtml(t('print.bomColSource'))}</th>
+            <th style="width:28px">${t('print.colOk')}</th>
+            <th style="width:46px;text-align:center">${t('print.bomColQty')}</th>
+            <th>${t('print.bomColItem')}</th>
+            <th>${t('print.bomColModel')}</th>
+            <th>${t('print.bomColSource')}</th>
           </tr>
         </thead>
         <tbody>${bomRowsHtml}</tbody>
@@ -493,23 +493,25 @@ export function openPrintStopSheet() {
     ${section2Html}
 
     <div>
-      <h4 class="print-sec-title">${escapeHtml(t('print.secWires', { count: wireRows.length }))}</h4>
-      ${wireRows.length ? `
+      <h4 class="print-sec-title">${t('print.secWires', { count: wireRows.length })}</h4>
+      ${wireRows.length ? html`
         <table class="print-table">
-          <thead><tr><th style="width:28px">${escapeHtml(t('print.colOk'))}</th><th>${escapeHtml(t('print.colModule'))}</th><th>${escapeHtml(t('print.colModPin'))}</th><th>${escapeHtml(boardPinColHead)}</th></tr></thead>
-          <tbody>${wireRows.join('')}</tbody>
-        </table>` : `<p style="font-size:12px;color:#475569;margin:4px 0;">${escapeHtml(t('print.noExternal'))}</p>`}
+          <thead><tr><th style="width:28px">${t('print.colOk')}</th><th>${t('print.colModule')}</th><th>${t('print.colModPin')}</th><th>${boardPinColHead}</th></tr></thead>
+          <tbody>${wireRows}</tbody>
+        </table>` : html`<p style="font-size:12px;color:#475569;margin:4px 0;">${t('print.noExternal')}</p>`}
     </div>
 
     <div class="print-sign-grid">
-      <div class="print-sign-field">${escapeHtml(t('print.signStudent'))}</div>
-      <div class="print-sign-field">${escapeHtml(t('print.signDate', { date: today }))}</div>
-      <div class="print-sign-field">${escapeHtml(t('print.signTeacher'))}</div>
+      <div class="print-sign-field">${t('print.signStudent')}</div>
+      <div class="print-sign-field">${t('print.signDate', { date: today })}</div>
+      <div class="print-sign-field">${t('print.signTeacher')}</div>
     </div>
     <div class="print-copyright-foot">
-      <span>K-Comp Configurator v${escapeHtml(APP_VERSION)} · © ${escapeHtml(COPYRIGHT_YEARS)} ${escapeHtml(COPYRIGHT_AUTHOR)}</span>
-      <span>${escapeHtml(CONFIGURATOR_REPO_URL.replace('https://', ''))}</span>
-    </div>`;
+      <span>K-Comp Configurator v${APP_VERSION} · © ${COPYRIGHT_YEARS} ${COPYRIGHT_AUTHOR}</span>
+      <span>${CONFIGURATOR_REPO_URL.replace('https://', '')}</span>
+    </div>`);
+
+  if (picture) $('#printSheet .print-svg-box').append(picture);
 
   openDialog($('#printModal'), $('#printSheet'));
 }

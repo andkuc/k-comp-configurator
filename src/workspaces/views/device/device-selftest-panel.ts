@@ -4,7 +4,7 @@
 import { CATALOG } from '../../../catalog';
 import { getCodeProfileMeta } from '../../../core/code-profiles';
 import { buildSelfTestSpec, generateMicroPythonSelfTest, generateSelfTestSketch } from '../../../core/selftest';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { state } from '../../../store/state';
 import { getProjectSlug } from '../../../core/project-name';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../../../services';
 import { appBus } from '../../../store/bus';
 import type { DerivedWorkspace } from '../../../types';
+import { setHtml } from '../../../ui/markup';
 import { triggerDownload, type DeviceViewHostContext } from './shared';
 
 export interface DeviceSelfTestPanelDeps extends DeviceViewHostContext {
@@ -41,19 +42,19 @@ export function getCurrentSelfTestSpec(derived: DerivedWorkspace): SelfTestSpec 
   });
 }
 
-function renderSelfTestItemHtml(item: SelfTestCheckItem): string {
+function renderSelfTestItemHtml(item: SelfTestCheckItem): Html {
   const icon =
     item.status === 'pass'
       ? '✓'
       : (item.status === 'fail'
           ? '✕'
           : (item.status === 'warn' ? '⚠' : (item.status === 'info' ? '•' : '○')));
-  const hintHtml = item.hint ? `<span class="dev-st-hint">${escapeHtml(item.hint)}</span>` : '';
-  return `
+  const hintHtml = item.hint ? html`<span class="dev-st-hint">${item.hint}</span>` : '';
+  return html`
       <div class="dev-st-row is-${item.status}">
         <span class="dev-st-ico" aria-hidden="true">${icon}</span>
-        <span class="dev-st-lbl">${escapeHtml(item.label)}</span>
-        <code class="dev-st-detail">${escapeHtml(item.detail)}</code>
+        <span class="dev-st-lbl">${item.label}</span>
+        <code class="dev-st-detail">${item.detail}</code>
         ${hintHtml}
       </div>`;
 }
@@ -147,9 +148,9 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
     const listEl = panel.querySelector<HTMLElement>('#devSelfTestList');
     if (listEl) {
       if (report.items.length === 0) {
-        listEl.innerHTML = `<div class="dev-st-empty">${escapeHtml(t('dev.selfTestEmptyBoard'))}</div>`;
+        setHtml(listEl, html`<div class="dev-st-empty">${t('dev.selfTestEmptyBoard')}</div>`);
       } else {
-        listEl.innerHTML = report.items.map(renderSelfTestItemHtml).join('');
+        setHtml(listEl, html`${report.items.map(renderSelfTestItemHtml)}`);
       }
     }
 

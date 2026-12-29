@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Inspector Code Preview Renderer — Multi-Language Syntax Highlighting, Jump Anchors & UI Sync
 import { buildSketchRenderData, type SketchFacts } from '../core/codegen';
-import { escapeHtml } from '../core/html';
+import { html, joinHtml } from '../core/html';
 import { state } from '../store/state';
 import { t } from '../i18n/index';
+import { setHtml } from './markup';
 import { $ } from './dom-utils';
 
 export function renderSketchCode(facts: SketchFacts): void {
@@ -27,19 +28,17 @@ export function renderSketchCode(facts: SketchFacts): void {
 
   // Render per-line spans with line numbers, Multi-Spot Hover Highlighting, TODO zones & jump anchors
   let seenInc = false;
-  const html = model.lines
-    .map((ln, idx) => {
-      const inner = ln.text ? emitter.highlightLine(ln.text) : '';
-      const cls = `code-line${ln.isTodo ? ' is-todo' : ''}${ln.hwId ? ' has-hw-link' : ''}`;
-      const attr = ln.blockId ? ` data-block-id="${escapeHtml(ln.blockId)}"` : '';
-      const hwAttr = ln.hwId ? ` data-hw-id="${escapeHtml(ln.hwId)}"` : '';
-      const trimmed = (ln.text || '').trim();
-      const jump = emitter.detectJumpAnchor(trimmed, seenInc);
-      if (jump === 'includes') seenInc = true;
-      const jumpAttr = jump ? ` data-jump="${jump}"` : '';
-      return `<span class="${cls}" data-ln="${idx + 1}"${attr}${hwAttr}${jumpAttr}>${inner}</span>`;
-    })
-    .join('\n');
+  const lines = model.lines.map((ln, idx) => {
+    const inner = ln.text ? emitter.highlightLine(ln.text) : '';
+    const cls = `code-line${ln.isTodo ? ' is-todo' : ''}${ln.hwId ? ' has-hw-link' : ''}`;
+    const attr = ln.blockId ? html` data-block-id="${ln.blockId}"` : '';
+    const hwAttr = ln.hwId ? html` data-hw-id="${ln.hwId}"` : '';
+    const trimmed = (ln.text || '').trim();
+    const jump = emitter.detectJumpAnchor(trimmed, seenInc);
+    if (jump === 'includes') seenInc = true;
+    const jumpAttr = jump ? html` data-jump="${jump}"` : '';
+    return html`<span class="${cls}" data-ln="${idx + 1}"${attr}${hwAttr}${jumpAttr}>${inner}</span>`;
+  });
 
-  codeEl.innerHTML = html;
+  setHtml(codeEl, joinHtml(lines, '\n'));
 }

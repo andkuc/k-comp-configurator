@@ -84,7 +84,7 @@ describe('the lead of a battery beside the board, on the Shield', () => {
   });
 
   it('the schematic draws all of them without a filter', () => {
-    const svg = renderAutoSchematicSvg(shieldOf(wired('battery:8xAA', 'dc-jack')), KCOMP);
+    const svg = String(renderAutoSchematicSvg(shieldOf(wired('battery:8xAA', 'dc-jack')), KCOMP));
     for (const ref of ['J1', 'F1', 'SW1', 'D1']) expect(svg).toContain(ref);
     expect(svg).not.toContain('<filter');
   });

@@ -488,7 +488,7 @@ describe('Shield and schematic', () => {
     const battery = circuitWith('battery:8xAA');
     const doc = syncShield(insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse']), { includeOffBoard: true });
     expect(solveShieldDcOperatingPoint(doc, boardOf(state)).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
-    expect(renderAutoSchematicSvg(doc, boardOf(state))).toContain('PPTC 0.5 A');
+    expect(String(renderAutoSchematicSvg(doc, boardOf(state)))).toContain('PPTC 0.5 A');
   });
 
   it('the schematic draws the source and the DC view knows its voltage', () => {
@@ -496,7 +496,7 @@ describe('Shield and schematic', () => {
     const report = solveShieldDcOperatingPoint(doc, boardOf(state));
     expect(report.nets.get('NET_DC_IN')?.voltageV).toBe(12);
     expect(report.nets.get('NET_5V')?.voltageV).toBe(5);
-    const svg = renderAutoSchematicSvg(doc, boardOf(state), { dcReport: report });
+    const svg = String(renderAutoSchematicSvg(doc, boardOf(state), { dcReport: report }));
     expect(svg).toContain('BT1');
     expect(svg).toContain('8× AA');
     expect(svg).not.toContain('<filter');

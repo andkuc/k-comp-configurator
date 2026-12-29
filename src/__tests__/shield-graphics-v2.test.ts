@@ -144,12 +144,12 @@ describe('Shield v2 — All 15 Tools, 5-Layer Graphics & Skill-Tier Layer Rules'
     expect(store.doc!.graphics).toHaveLength(countBefore);
 
     // Left BOM panel no longer has legacy single silkscreen text input; Options Bar renders all 6 v2 tools
-    const palHtml = renderShieldPaletteHtml(store, tMock);
+    const palHtml = String(renderShieldPaletteHtml(store, tMock));
     expect(palHtml).not.toContain('data-silk-text-input');
     const pro = getShieldSkillCapabilities('professional');
     for (const tool of ['polygon', 'wire', 'arc', 'circle', 'text', 'svg'] as const) {
       store.setToolMode(tool);
-      const html = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+      const html = String(renderShieldOptionsBarHtml(store, derived, pro, tMock));
       expect(html).toContain('data-draw-layer');
     }
   });
@@ -235,7 +235,7 @@ describe('Shield v2 — Hybrid Edge.Cuts, Free Copper DRC, 3D Assembly & Exports
     expect(store.switchOutlineMode('custom-edge-cuts')).toBe(true);
     expect(store.doc!.outline.mode).toBe('custom-edge-cuts');
     expect(store.doc!.graphics.some((g) => g.id === 'edge_outer_outline')).toBe(true);
-    const insHtml = renderOutlineInspectorHtml(store, tMock);
+    const insHtml = String(renderOutlineInspectorHtml(store, tMock));
     expect(insHtml).toContain('data-outline-mode="custom-edge-cuts"');
 
     expect(store.switchOutlineMode('parametric')).toBe(true);

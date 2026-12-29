@@ -13,7 +13,7 @@ import { startApp } from './helpers/project-app';
 /** What a pointer over the parts of the board says. */
 function tips(): string[] {
   const seen: string[] = [];
-  const off = appBus.on('tooltip:showCustom', ({ html }) => { seen.push(html); });
+  const off = appBus.on('tooltip:showCustom', ({ html }) => { seen.push(String(html)); });
   for (const el of document.querySelectorAll('.ob-pcb-hit, .board-anchor-hit, .kcomp-pin-hit')) {
     el.dispatchEvent(new MouseEvent('pointerenter'));
     el.dispatchEvent(new MouseEvent('pointerleave'));

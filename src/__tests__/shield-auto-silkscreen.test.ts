@@ -23,6 +23,7 @@ import {
   type AutoSilkscreenLabel
 } from '../core/shield';
 import type { ShieldDocument, ShieldSilkscreenOptions } from '../types';
+import { setHtml } from '../ui/markup';
 import { renderShieldCanvas2D } from '../workspaces/views/shield/canvas-renderer';
 import { bindShieldLayerPopoverEvents, renderShieldLayerPopoverHtml } from '../workspaces/views/shield/layer-popover';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
@@ -276,7 +277,7 @@ describe('#75 persistence, undo & layer popover', () => {
     const store = freshStore();
     store.openPopover = 'layers';
     const slot = document.createElement('div');
-    slot.innerHTML = renderShieldLayerPopoverHtml(store, getShieldSkillCapabilities('beginner'), tMock);
+    setHtml(slot, renderShieldLayerPopoverHtml(store, getShieldSkillCapabilities('beginner'), tMock));
     expect(slot.textContent).toContain('shield.silkAutoTitle');
     const boxes = Array.from(slot.querySelectorAll<HTMLInputElement>('[data-silk-opt]'));
     expect(boxes.map((b) => b.dataset.silkOpt)).toEqual(['names', 'values', 'pins']);
@@ -287,7 +288,7 @@ describe('#75 persistence, undo & layer popover', () => {
     boxes[1].dispatchEvent(new Event('change'));
     expect(store.doc?.silkscreenOptions).toEqual({ showValues: false });
     expect(changed).toBe(1);
-    slot.innerHTML = renderShieldLayerPopoverHtml(store, getShieldSkillCapabilities('beginner'), tMock);
+    setHtml(slot, renderShieldLayerPopoverHtml(store, getShieldSkillCapabilities('beginner'), tMock));
     expect(slot.querySelector<HTMLInputElement>('[data-silk-opt="values"]')?.checked).toBe(false);
   });
 });

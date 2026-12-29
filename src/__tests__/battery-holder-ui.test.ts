@@ -6,6 +6,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
+import { html } from '../core/html';
 import { parseHolderFootprintId } from '../core/shield';
 import { setLocale, setLocaleAsync, t } from '../i18n/index';
 import { appBus, settingsStore, type NamedSkillPreset } from '../store';
@@ -14,6 +15,7 @@ import { buildHolderLines } from '../ui/circuit/holder-bom';
 import { openHolderCard, type HolderPatch } from '../ui/circuit/holder-editor';
 import { renderHolderSectionHtml } from '../ui/circuit/holder-section';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
+import { setHtml } from '../ui/markup';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { bindCoachFixes, renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { bindHolderButton, renderHolderButtonHtml } from '../workspaces/views/shield/holder-inspector';
@@ -67,28 +69,28 @@ afterEach(() => {
 
 describe('section in the inspector', () => {
   const keysOf = (params: Params, level: NamedSkillPreset): string[] =>
-    [...renderHolderSectionHtml(battery(params), undefined, level).matchAll(/data-param-key="(\w+)"/g)].map((m) => m[1]);
+    [...String(renderHolderSectionHtml(battery(params), undefined, level)).matchAll(/data-param-key="(\w+)"/g)].map((m) => m[1]);
 
   it('beginners see it only when something was chosen before', () => {
-    expect(renderHolderSectionHtml(battery({ cells: 3 }), undefined, 'beginner')).toBe('');
+    expect(renderHolderSectionHtml(battery({ cells: 3 }), undefined, 'beginner')).toBeNull();
     expect(keysOf({ cells: 3, holderMount: 'taped' }, 'beginner')).toContain('holderMount');
   });
 
   it('offers only holders and arrangements for these cells', () => {
     expect(keysOf({ cells: 3 }, 'intermediate')).toEqual(['holderMount', 'holderPreset', 'holderLayout']);
-    const nineVolt = renderHolderSectionHtml(battery({ cellType: '9V' }), undefined, 'intermediate');
+    const nineVolt = String(renderHolderSectionHtml(battery({ cellType: '9V' }), undefined, 'intermediate'));
     expect(nineVolt).toContain('Rapid');
     expect(nineVolt).not.toContain('holderLayout');
     expect(keysOf({ cells: 3, holderPreset: 'rs-pro-1854646' }, 'intermediate'), 'the data sheet knows the arrangement').not.toContain('holderLayout');
   });
 
   it('soldering needs a holder with pins or the professional level', () => {
-    const canSolder = (params: Params, level: NamedSkillPreset): boolean => renderHolderSectionHtml(battery(params), undefined, level).includes('value="soldered"');
+    const canSolder = (params: Params, level: NamedSkillPreset): boolean => String(renderHolderSectionHtml(battery(params), undefined, level)).includes('value="soldered"');
     expect([canSolder({ cells: 3 }, 'intermediate'), canSolder({ cells: 3 }, 'professional'), canSolder({ cells: 3, holderMount: 'soldered' }, 'intermediate')]).toEqual([false, true, true]);
   });
 
   it('says where the size comes from and what is missing', () => {
-    const html = renderHolderSectionHtml(battery({ cells: 3, holderMount: 'screwed', holderHoles: 'row', holderLengthMm: 61.5 }), undefined, 'intermediate');
+    const html = String(renderHolderSectionHtml(battery({ cells: 3, holderMount: 'screwed', holderHoles: 'row', holderLengthMm: 61.5 }), undefined, 'intermediate'));
     expect(html).toMatch(/61\.5 × [\d.]+ × [\d.]+ mm · measured, computed/);
     expect(html).toContain('Still missing for the mounting: D · Hole to hole, E · Hole diameter.');
   });
@@ -279,7 +281,7 @@ describe('from the Shield', () => {
     const holder = store.doc!.parts.find((p) => p.partDefId === 'battery')!;
     const refresh = vi.fn();
     const host = document.createElement('div');
-    host.innerHTML = renderPreflightCoachHtml(store, t) + renderHolderButtonHtml(holder, t);
+    setHtml(host, html`${renderPreflightCoachHtml(store, t)}${renderHolderButtonHtml(holder, t)}`);
     bindCoachFixes(host, store, refresh);
     bindHolderButton(host, store, refresh);
 
@@ -294,7 +296,7 @@ describe('from the Shield', () => {
 
     host.querySelector<HTMLElement>('[data-holder-card]')!.click();
     expect(mm('holderHoleDistMm').value).toBe('31');
-    expect(renderHolderButtonHtml({ ...holder, partDefId: 'resistor' }, t)).toBe('');
+    expect(renderHolderButtonHtml({ ...holder, partDefId: 'resistor' }, t)).toBeNull();
   });
 });
 

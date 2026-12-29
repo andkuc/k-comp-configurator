@@ -7,7 +7,7 @@ import { resolveAssetUrl } from '../../core/constants';
 import {
   getCompDef, getDisplayLabel, getInstanceAddress, getInstancePowerRail, isPinOpen, isRequiredPin, moduleSupportsDualPower
 } from '../../core/hardware';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { state } from '../../store/state';
 import { t, tComp, tOnboard } from '../../i18n/index';
 import { appBus } from '../../store/bus';
@@ -107,10 +107,10 @@ function renderExternalCardHtml(
   inst: ActiveComponentInstance,
   def: ComponentDef,
   { board, uartAssignments, supplies }: DerivedWorkspace
-): string {
+): Html {
   const uartInfo = uartAssignments[inst.instanceId] || null;
   const uartBadgeHtml = uartInfo
-    ? `<span class="badge ${uartInfo.kind === 'hw' ? 'badge-uart-hw' : 'badge-uart-sw'}" title="${escapeHtml(uartInfo.kind === 'hw' ? t('uart.hwBadgeTitle', { ch: uartInfo.channel, baud: uartInfo.baud }) : t('uart.swBadgeTitle', { baud: uartInfo.baud }))}">${escapeHtml(uartInfo.badgeLabel)}</span>`
+    ? html`<span class="badge ${uartInfo.kind === 'hw' ? 'badge-uart-hw' : 'badge-uart-sw'}" title="${uartInfo.kind === 'hw' ? t('uart.hwBadgeTitle', { ch: uartInfo.channel, baud: uartInfo.baud }) : t('uart.swBadgeTitle', { baud: uartInfo.baud })}">${uartInfo.badgeLabel}</span>`
     : '';
   const roleTitle = getDisplayLabel(def);
   const addr = getInstanceAddress(state, inst);
@@ -121,12 +121,12 @@ function renderExternalCardHtml(
   const unassigned = def.pins.filter((p) => isPinOpen(inst, p));
 
   // Compact connection badges directly under [i] [✕]: always show I2C address + connector, UART badge, or single pin
-  const connBadges: string[] = [];
-  if (addr) connBadges.push(`<span class="badge badge-i2c">${escapeHtml(addr)}</span>`);
-  if (inst.i2cHeader) connBadges.push(`<span class="badge" data-i2c-header>${escapeHtml(inst.i2cHeader)}</span>`);
+  const connBadges: Html[] = [];
+  if (addr) connBadges.push(html`<span class="badge badge-i2c">${addr}</span>`);
+  if (inst.i2cHeader) connBadges.push(html`<span class="badge" data-i2c-header>${inst.i2cHeader}</span>`);
   if (uartBadgeHtml) connBadges.push(uartBadgeHtml);
   if (showProto) {
-    connBadges.push(`<span class="badge badge-proto" title="${escapeHtml(tComp(def, 'protoNote') || t('catalog.protoFallback'))}">PROTO</span>`);
+    connBadges.push(html`<span class="badge badge-proto" title="${tComp(def, 'protoNote') || t('catalog.protoFallback')}">PROTO</span>`);
   }
 
   const inlineSinglePin = signalPins.length === 1 && !addr && !inst.i2cHeader && !uartInfo;
@@ -134,48 +134,48 @@ function renderExternalCardHtml(
     const sp = signalPins[0];
     connBadges.push(
       sp.missing
-        ? `<span class="comp-pin-pill is-missing">! ${escapeHtml(sp.pinId)}</span>`
-        : `<span class="comp-pin-pill"><span class="pin-dot" style="background:${sp.color}"></span>${escapeHtml(sp.pinId)} → ${escapeHtml(sp.boardPin!)}</span>`
+        ? html`<span class="comp-pin-pill is-missing">! ${sp.pinId}</span>`
+        : html`<span class="comp-pin-pill"><span class="pin-dot" style="background:${sp.color}"></span>${sp.pinId} → ${sp.boardPin!}</span>`
     );
   }
 
   // Multi-pin strip (for 2+ signal pins or UART RX/TX) directly inside header bottom so title stays crisp
   const pinStripHtml = !inlineSinglePin && signalPins.length > 0
-    ? `<div class="comp-card-pins">${signalPins.map((sp) => (
+    ? html`<div class="comp-card-pins">${signalPins.map((sp) => (
         sp.missing
-          ? `<span class="comp-pin-pill is-missing">! ${escapeHtml(sp.pinId)}</span>`
-          : `<span class="comp-pin-pill"><span class="pin-dot" style="background:${sp.color}"></span>${escapeHtml(sp.pinId)} → ${escapeHtml(sp.boardPin!)}</span>`
-      )).join('')}</div>`
+          ? html`<span class="comp-pin-pill is-missing">! ${sp.pinId}</span>`
+          : html`<span class="comp-pin-pill"><span class="pin-dot" style="background:${sp.color}"></span>${sp.pinId} → ${sp.boardPin!}</span>`
+      ))}</div>`
     : '';
 
   const warnText = tComp(def, 'shortWarn') || '';
   const warnHtml = warnText
-    ? `<div class="comp-warn-note ${/ONLY|NEVER|Skip|DANGER|CRITICAL|MANDATORY|NUR|NIEMALS|überspringen|GEFAHR|KRITISCH|STRENG|VETËM|KURRË|Anashkalo|RREZIK|KRITIKE|DETYRUESHME|STRIKT/i.test(warnText) ? 'danger' : ''}">${escapeHtml(warnText)}</div>`
+    ? html`<div class="comp-warn-note ${/ONLY|NEVER|Skip|DANGER|CRITICAL|MANDATORY|NUR|NIEMALS|überspringen|GEFAHR|KRITISCH|STRENG|VETËM|KURRË|Anashkalo|RREZIK|KRITIKE|DETYRUESHME|STRIKT/i.test(warnText) ? 'danger' : ''}">${warnText}</div>`
     : '';
 
   const actionHtml = unassigned.length
-    ? `<div class="comp-action-note">${escapeHtml(t('inspector.actionRequired', {
+    ? html`<div class="comp-action-note">${t('inspector.actionRequired', {
         caps: unassigned.map((p) => (p.allowedTypes || ['IO']).join('/')).join(', '),
         pins: unassigned.map((p) => p.id).join(', ')
-      }))}</div>`
+      })}</div>`
     : '';
 
-  const ctrlChunks: string[] = [];
+  const ctrlChunks: Html[] = [];
   if (settingsStore.getFeature('powerRailSwitch') && moduleSupportsDualPower(def)) {
     const curRail = getInstancePowerRail(board, inst);
-    ctrlChunks.push(`
-      <div class="comp-rail-toggle" role="group" aria-label="${escapeHtml(t('inspector.powerRailLabel'))}">
-        <button type="button" class="rail-opt-btn is-3v3 ${curRail === '3V3' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="3V3" title="${escapeHtml(t('inspector.rail3v3Title'))}">3.3V</button>
-        <button type="button" class="rail-opt-btn is-5v ${curRail === '5V' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="5V" title="${escapeHtml(t('inspector.rail5vTitle'))}">5V</button>
+    ctrlChunks.push(html`
+      <div class="comp-rail-toggle" role="group" aria-label="${t('inspector.powerRailLabel')}">
+        <button type="button" class="rail-opt-btn is-3v3 ${curRail === '3V3' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="3V3" title="${t('inspector.rail3v3Title')}">3.3V</button>
+        <button type="button" class="rail-opt-btn is-5v ${curRail === '5V' ? 'active' : ''}" data-set-rail-inst="${inst.instanceId}" data-set-rail="5V" title="${t('inspector.rail5vTitle')}">5V</button>
       </div>`);
   }
   if (settingsStore.getFeature('i2cAddressSwitch') && def.i2cAddrOptions && def.i2cAddrOptions.length > 1) {
     const curAddr = (addr || def.i2cAddr || '').toLowerCase();
     const addrBtns = def.i2cAddrOptions.map((o) => {
       const isSel = o.addr.toLowerCase() === curAddr;
-      return `<button type="button" class="addr-opt-btn ${isSel ? 'active' : ''}" data-set-addr-inst="${inst.instanceId}" data-set-addr="${escapeHtml(o.addr)}" title="${escapeHtml(o.note || o.addr)}">${escapeHtml(o.addr)}</button>`;
-    }).join('');
-    ctrlChunks.push(`<div class="comp-addr-toggle" role="group" aria-label="${escapeHtml(t('inspector.i2cAddrLabel'))}">${addrBtns}</div>`);
+      return html`<button type="button" class="addr-opt-btn ${isSel ? 'active' : ''}" data-set-addr-inst="${inst.instanceId}" data-set-addr="${o.addr}" title="${o.note || o.addr}">${o.addr}</button>`;
+    });
+    ctrlChunks.push(html`<div class="comp-addr-toggle" role="group" aria-label="${t('inspector.i2cAddrLabel')}">${addrBtns}</div>`);
   }
   const showAllOpt = settingsStore.getFeature('optionalPins');
   const optPins = def.pins.filter((p) => p.tier === 'optional' && (showAllOpt || Boolean(inst.pinMap[p.id])));
@@ -187,21 +187,19 @@ function renderExternalCardHtml(
       const tip = isOn
         ? t('inspector.optPinOffTitle', { pin: op.id, dest: wiredPin })
         : t('inspector.optPinOnTitle', { pin: op.id, note: op.note || '' });
-      return `<button type="button" class="opt-pin-chip ${isOn ? 'is-on' : ''}" data-opt-toggle-inst="${inst.instanceId}" data-opt-toggle-pin="${escapeHtml(op.id)}" title="${escapeHtml(tip)}">${escapeHtml(lbl)}${isOn ? ' <span class="opt-chip-x" aria-hidden="true">×</span>' : ''}</button>`;
-    }).join('');
-    ctrlChunks.push(`<div class="comp-opt-pins">${optBtns}</div>`);
+      return html`<button type="button" class="opt-pin-chip ${isOn ? 'is-on' : ''}" data-opt-toggle-inst="${inst.instanceId}" data-opt-toggle-pin="${op.id}" title="${tip}">${lbl}${isOn ? html` <span class="opt-chip-x" aria-hidden="true">×</span>` : ''}</button>`;
+    });
+    ctrlChunks.push(html`<div class="comp-opt-pins">${optBtns}</div>`);
   }
 
   const controlsHtml = ctrlChunks.length
-    ? `<div class="comp-card-controls">${ctrlChunks.join('')}</div>`
+    ? html`<div class="comp-card-controls">${ctrlChunks}</div>`
     : '';
   const supplyHtml = renderModuleSupplyHtml(inst, { active: state.active, circuit: state.circuit, supplies });
-  const bodyHtml = `${controlsHtml}${actionHtml}${warnHtml}${supplyHtml}`;
-  const cardBodyHtml = bodyHtml
-    ? `<div class="comp-card-body">${bodyHtml}</div>`
-    : '';
+  const body = [controlsHtml, actionHtml, warnHtml, supplyHtml].filter(Boolean);
+  const cardBodyHtml = body.length > 0 && html`<div class="comp-card-body">${body}</div>`;
 
-  return `
+  return html`
     <div class="comp-card ${isFocused ? 'focused' : ''} ${unassigned.length ? 'needs-action' : ''}" data-card-hover="${inst.instanceId}">
       <div class="comp-card-head" data-focus="${inst.instanceId}">
         <div class="comp-card-icon" aria-hidden="true">
@@ -209,15 +207,15 @@ function renderExternalCardHtml(
         </div>
         <div class="comp-card-main">
           <div class="comp-card-top-row">
-            <div class="comp-card-title">${escapeHtml(roleTitle)}</div>
+            <div class="comp-card-title">${roleTitle}</div>
             <div class="comp-card-actions">
-              <button class="card-info-btn" type="button" data-card-info="${def.id}" title="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: roleTitle }))}">i</button>
-              <button class="btn btn-sm btn-danger-ghost" type="button" data-remove="${inst.instanceId}" title="${escapeHtml(t('inspector.remove'))}" aria-label="${escapeHtml(t('inspector.remove'))}">✕</button>
+              <button class="card-info-btn" type="button" data-card-info="${def.id}" title="${t('catalog.infoTitle', { role: roleTitle })}" aria-label="${t('catalog.infoTitle', { role: roleTitle })}">i</button>
+              <button class="btn btn-sm btn-danger-ghost" type="button" data-remove="${inst.instanceId}" title="${t('inspector.remove')}" aria-label="${t('inspector.remove')}">✕</button>
             </div>
           </div>
           <div class="comp-card-meta-row">
-            <span class="comp-card-sub">${escapeHtml(def.name)} · ~${def.currentMa || 0} mA</span>
-            ${connBadges.length ? `<div class="comp-card-conn-badges">${connBadges.join('')}</div>` : ''}
+            <span class="comp-card-sub">${def.name} · ~${def.currentMa || 0} mA</span>
+            ${connBadges.length ? html`<div class="comp-card-conn-badges">${connBadges}</div>` : ''}
           </div>
           ${pinStripHtml}
         </div>
@@ -226,56 +224,56 @@ function renderExternalCardHtml(
     </div>`;
 }
 
-function renderOnboardSectionHtml(obEntries: ActiveOnboardListEntry[]): string {
-  if (!obEntries.length) return '';
-  const rowsHtml = obEntries.map((ob) => `
-    <div class="ob-active-row" style="--ob-accent:${escapeHtml(ob.accent)}" data-ob-card-hover="${escapeHtml(ob.id)}" data-ob-flash="${escapeHtml(ob.id)}">
-      <div class="ob-active-icon" data-ob-crop="${escapeHtml(ob.id)}" aria-hidden="true">
+function renderOnboardSectionHtml(obEntries: ActiveOnboardListEntry[]): Html | null {
+  if (!obEntries.length) return null;
+  const rowsHtml = obEntries.map((ob) => html`
+    <div class="ob-active-row" style="--ob-accent:${ob.accent}" data-ob-card-hover="${ob.id}" data-ob-flash="${ob.id}">
+      <div class="ob-active-icon" data-ob-crop="${ob.id}" aria-hidden="true">
         <span class="ob-dot"></span>
       </div>
       <div class="ob-active-meta">
-        <span class="ob-active-name">${escapeHtml(ob.name)}</span>
-        ${ob.pinBadge ? `<span class="ob-active-pin">${escapeHtml(ob.pinBadge)}</span>` : ''}
+        <span class="ob-active-name">${ob.name}</span>
+        ${ob.pinBadge ? html`<span class="ob-active-pin">${ob.pinBadge}</span>` : ''}
       </div>
       <div class="comp-card-actions">
-        <button class="card-info-btn" type="button" data-card-info="${escapeHtml(ob.id)}" title="${escapeHtml(t('catalog.infoTitle', { role: ob.name }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: ob.name }))}">i</button>
-        ${ob.canDisable ? `<button class="btn btn-sm btn-danger-ghost" type="button" data-ob-disable="${escapeHtml(ob.id)}" title="${escapeHtml(t('inspector.onboardDisable'))}" aria-label="${escapeHtml(t('inspector.onboardDisable'))}">✕</button>` : ''}
+        <button class="card-info-btn" type="button" data-card-info="${ob.id}" title="${t('catalog.infoTitle', { role: ob.name })}" aria-label="${t('catalog.infoTitle', { role: ob.name })}">i</button>
+        ${ob.canDisable ? html`<button class="btn btn-sm btn-danger-ghost" type="button" data-ob-disable="${ob.id}" title="${t('inspector.onboardDisable')}" aria-label="${t('inspector.onboardDisable')}">✕</button>` : ''}
       </div>
-    </div>`).join('');
+    </div>`);
 
-  return `
+  return html`
     <div class="active-onboard-section">
       <div class="section-mini-head">
-        <span>${escapeHtml(t('inspector.onboardHead', { count: obEntries.length }))}</span>
+        <span>${t('inspector.onboardHead', { count: obEntries.length })}</span>
       </div>
       <div class="ob-active-list">${rowsHtml}</div>
     </div>`;
 }
 
-export function buildActiveModulesSectionHtml(derived: DerivedWorkspace): { html: string; onboardEntries: ActiveOnboardListEntry[] } {
+export function buildActiveModulesSectionHtml(derived: DerivedWorkspace): { html: Html; onboardEntries: ActiveOnboardListEntry[] } {
   const onboardEntries = getActiveOnboardListEntries(derived);
 
   const externalSectionHtml = state.active.length
-    ? `
+    ? html`
       <div class="active-external-section">
         <div class="section-mini-head">
-          <span>${escapeHtml(t('inspector.externalHead', { count: state.active.length }))}</span>
-          <span>${escapeHtml(t('inspector.dragHint'))}</span>
+          <span>${t('inspector.externalHead', { count: state.active.length })}</span>
+          <span>${t('inspector.dragHint')}</span>
         </div>
         ${state.active.map((inst) => {
           const def = getCompDef(inst.compId);
           return def ? renderExternalCardHtml(inst, def, derived) : '';
-        }).join('')}
+        })}
       </div>`
-    : `
+    : html`
       <div class="empty-state empty-state-compact">
-        <div class="empty-state-msg">${escapeHtml(t('empty.noModules'))}</div>
+        <div class="empty-state-msg">${t('empty.noModules')}</div>
       </div>`;
 
   const onboardSectionHtml = renderOnboardSectionHtml(onboardEntries);
 
   return {
-    html: `<div class="active-modules-wrap">${externalSectionHtml}${onboardSectionHtml}</div>`,
+    html: html`<div class="active-modules-wrap">${externalSectionHtml}${onboardSectionHtml}</div>`,
     onboardEntries
   };
 }

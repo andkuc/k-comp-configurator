@@ -238,13 +238,13 @@ describe('Shield v1b — Bi-Directional Name/Value Sync, Routing/Via Options & R
     // Options bar rendering across v1b tools
     const pro = getShieldSkillCapabilities('professional');
     store.setToolMode('route');
-    expect(renderShieldOptionsBarHtml(store, derived, pro, tMock)).toContain('data-opt-route-width');
+    expect(String(renderShieldOptionsBarHtml(store, derived, pro, tMock))).toContain('data-opt-route-width');
     store.setToolMode('ripup');
-    expect(renderShieldOptionsBarHtml(store, derived, pro, tMock)).toContain('data-opt-ripup-mode="path"');
+    expect(String(renderShieldOptionsBarHtml(store, derived, pro, tMock))).toContain('data-opt-ripup-mode="path"');
     store.setToolMode('group');
-    expect(renderShieldOptionsBarHtml(store, derived, pro, tMock)).toContain('data-opt-grp="rotate"');
+    expect(String(renderShieldOptionsBarHtml(store, derived, pro, tMock))).toContain('data-opt-grp="rotate"');
     store.setToolMode('ruler');
     store.markOriginUm = { xUm: 10000, yUm: 10000 };
-    expect(renderShieldOptionsBarHtml(store, derived, pro, tMock)).toContain('data-opt-clear-mark');
+    expect(String(renderShieldOptionsBarHtml(store, derived, pro, tMock))).toContain('data-opt-clear-mark');
   });
 });

@@ -11,7 +11,7 @@ import {
   type ShieldGridStyle,
   type ShieldUnit
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { readPositiveField } from './number-field';
 import type { ShieldSessionStore } from './session-store';
@@ -23,17 +23,17 @@ function formatInputVal(val: number, unit: ShieldUnit): string {
 }
 
 /** The browser counts the steps from `min`: with 0.025 the arrow keys went from 0.5 to 0.525 mm. 0.025 mm can still be typed. */
-const STEPS: Readonly<Record<ShieldUnit, string>> = {
-  mm: 'min="0.05" max="25.4" step="0.05"',
-  mil: 'min="1" max="1000" step="1"'
+const STEPS: Readonly<Record<ShieldUnit, Html>> = {
+  mm: html`min="0.05" max="25.4" step="0.05"`,
+  mil: html`min="1" max="1000" step="1"`
 };
 
 export function renderShieldGridDialogHtml(
   store: ShieldSessionStore,
   caps: ShieldSkillCapabilities,
   t: WorkspaceContext['t']
-): string {
-  if (store.openPopover !== 'grid') return '';
+): Html | null {
+  if (store.openPopover !== 'grid') return null;
 
   const cfg = store.gridConfig;
   const { unit } = store;
@@ -47,43 +47,41 @@ export function renderShieldGridDialogHtml(
     .map((val) => {
       const um = unitToUm(val, unit);
       const isAct = Math.abs(cfg.sizeUm - um) <= 2;
-      return `<button type="button" class="btn btn-xs ${isAct ? 'btn-primary' : ''}" data-grid-size-um="${um}">${val}</button>`;
-    })
-    .join('');
+      return html`<button type="button" class="btn btn-xs ${isAct ? 'btn-primary' : ''}" data-grid-size-um="${um}">${val}</button>`;
+    });
 
   const altSectionHtml = caps.allowAltGrid
-    ? `<div class="shield-pop-field">
+    ? html`<div class="shield-pop-field">
          <div class="shield-pop-lbl-row">
-           <span>${escapeHtml(t('shield.gridAltLabel'))} <kbd>Alt</kbd></span>
-           <input type="number" class="shield-pop-num" ${STEPS[unit]} value="${escapeHtml(formatInputVal(altVal, unit))}" data-grid-alt-input aria-label="Alt Grid (${unit})"/>
+           <span>${t('shield.gridAltLabel')} <kbd>Alt</kbd></span>
+           <input type="number" class="shield-pop-num" ${STEPS[unit]} value="${formatInputVal(altVal, unit)}" data-grid-alt-input aria-label="Alt Grid (${unit})"/>
          </div>
          <div class="shield-pop-chips">
            ${altPresets
              .map((val) => {
                const um = unitToUm(val, unit);
                const isAct = Math.abs(cfg.altSizeUm - um) <= 2;
-               return `<button type="button" class="btn btn-xs ${isAct ? 'btn-primary' : ''}" data-grid-alt-um="${um}">${val}</button>`;
-             })
-             .join('')}
+               return html`<button type="button" class="btn btn-xs ${isAct ? 'btn-primary' : ''}" data-grid-alt-um="${um}">${val}</button>`;
+             })}
          </div>
        </div>`
     : '';
 
   const multSectionHtml = caps.allowCustomGridSize
-    ? `<div class="shield-pop-field">
-         <span>${escapeHtml(t('shield.gridMultiple'))}</span>
+    ? html`<div class="shield-pop-field">
+         <span>${t('shield.gridMultiple')}</span>
          <div class="shield-pop-chips">
            ${GRID_MULTIPLE_CHOICES.map(
              (m) =>
-               `<button type="button" class="btn btn-xs ${cfg.multiple === m ? 'btn-primary' : ''}" data-grid-mult="${m}">×${m}</button>`
-           ).join('')}
+               html`<button type="button" class="btn btn-xs ${cfg.multiple === m ? 'btn-primary' : ''}" data-grid-mult="${m}">×${m}</button>`
+           )}
          </div>
        </div>`
     : '';
 
   const unitSwitchHtml = caps.allowMilUnit
-    ? `<div class="shield-pop-field">
-         <span>${escapeHtml(t('shield.gridUnit'))}</span>
+    ? html`<div class="shield-pop-field">
+         <span>${t('shield.gridUnit')}</span>
          <div class="shield-pop-chips">
            <button type="button" class="btn btn-xs ${unit === 'mm' ? 'btn-primary' : ''}" data-grid-unit="mm">mm</button>
            <button type="button" class="btn btn-xs ${unit === 'mil' ? 'btn-primary' : ''}" data-grid-unit="mil">mil</button>
@@ -91,20 +89,20 @@ export function renderShieldGridDialogHtml(
        </div>`
     : '';
 
-  return `
-    <div class="shield-popover" role="dialog" aria-label="${escapeHtml(t('shield.gridDialogTitle'))}" data-shield-grid-dialog>
+  return html`
+    <div class="shield-popover" role="dialog" aria-label="${t('shield.gridDialogTitle')}" data-shield-grid-dialog>
       <div class="shield-pop-head">
-        <strong>⊞ ${escapeHtml(t('shield.gridDialogTitle'))} <kbd>G</kbd></strong>
+        <strong>⊞ ${t('shield.gridDialogTitle')} <kbd>G</kbd></strong>
         <button type="button" class="btn btn-xs" data-close-popover aria-label="Close">✕</button>
       </div>
       <div class="shield-pop-body">
         ${unitSwitchHtml}
         <div class="shield-pop-field">
           <div class="shield-pop-lbl-row">
-            <span>${escapeHtml(t('shield.gridSizeLabel'))} (${unit})</span>
+            <span>${t('shield.gridSizeLabel')} (${unit})</span>
             ${
               caps.allowCustomGridSize
-                ? `<input type="number" class="shield-pop-num" ${STEPS[unit]} value="${escapeHtml(formatInputVal(mainVal, unit))}" data-grid-size-input aria-label="Grid Size (${unit})"/>`
+                ? html`<input type="number" class="shield-pop-num" ${STEPS[unit]} value="${formatInputVal(mainVal, unit)}" data-grid-size-input aria-label="Grid Size (${unit})"/>`
                 : ''
             }
           </div>
@@ -112,17 +110,17 @@ export function renderShieldGridDialogHtml(
         </div>
         ${altSectionHtml}
         <div class="shield-pop-field">
-          <span>${escapeHtml(t('shield.gridStyleLabel'))}</span>
+          <span>${t('shield.gridStyleLabel')}</span>
           <div class="shield-pop-chips">
-            <button type="button" class="btn btn-xs ${cfg.style === 'dots' ? 'btn-primary' : ''}" data-grid-style="dots">${escapeHtml(t('shield.gridDots'))}</button>
-            <button type="button" class="btn btn-xs ${cfg.style === 'lines' ? 'btn-primary' : ''}" data-grid-style="lines">${escapeHtml(t('shield.gridLines'))}</button>
-            <button type="button" class="btn btn-xs ${cfg.style === 'off' ? 'btn-primary' : ''}" data-grid-style="off">${escapeHtml(t('shield.gridOff'))}</button>
+            <button type="button" class="btn btn-xs ${cfg.style === 'dots' ? 'btn-primary' : ''}" data-grid-style="dots">${t('shield.gridDots')}</button>
+            <button type="button" class="btn btn-xs ${cfg.style === 'lines' ? 'btn-primary' : ''}" data-grid-style="lines">${t('shield.gridLines')}</button>
+            <button type="button" class="btn btn-xs ${cfg.style === 'off' ? 'btn-primary' : ''}" data-grid-style="off">${t('shield.gridOff')}</button>
           </div>
         </div>
         ${multSectionHtml}
       </div>
       <div class="shield-pop-foot">
-        <button type="button" class="btn btn-xs" data-grid-reset>${escapeHtml(t('shield.gridReset'))}</button>
+        <button type="button" class="btn btn-xs" data-grid-reset>${t('shield.gridReset')}</button>
       </div>
     </div>`;
 }

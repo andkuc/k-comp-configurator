@@ -3,7 +3,7 @@
 // What the supply card says about servos and motors on a source: voltage against their limits, current, and the lead
 import { consumerNames, formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel } from '../../core/hardware';
 import { listModuleConnectors } from '../../core/circuit';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { t } from '../../i18n/index';
 import type { BoardProfile, CircuitDocument, SupplyConsumer, SupplyReport, SupplyStatus } from '../../types';
 import { connectorName } from './part-names';
@@ -26,29 +26,29 @@ function rangeLines({ compId, needs, motors, nominalV }: SupplyConsumer): string
 }
 
 /** What every load may get and gets, the limit, and the current when something is blocked. */
-export function renderModuleLoadsHtml(r: SupplyReport): string {
-  if (r.consumers.length === 0) return '';
-  const lines = [...new Set(r.consumers.flatMap(rangeLines))].map((l) => `<li>${escapeHtml(l)}</li>`);
+export function renderModuleLoadsHtml(r: SupplyReport): Html | null {
+  if (r.consumers.length === 0) return null;
+  const lines = [...new Set(r.consumers.flatMap(rangeLines))].map((l) => html`<li>${l}</li>`);
   const stallMa = r.consumers.reduce((sum, c) => sum + c.stallMa, 0);
   const notes = [
     r.input ? '' : t('supply.limitLoad', { needed: formatVolts(r.requiredV) }),
     stallMa > 0 ? t('supply.stall', { amps: formatNumber(stallMa / 1000, 1) }) : '',
     r.consumers.some((c) => c.motors) ? t('supply.motorsIdle') : ''
   ].filter(Boolean);
-  return `<ul class="supply-steps" data-supply-loads>${lines.join('')}</ul>${notes.map((n) => `<p>${escapeHtml(n)}</p>`).join('')}`;
+  return html`<ul class="supply-steps" data-supply-loads>${lines}</ul>${notes.map((n) => html`<p>${n}</p>`)}`;
 }
 
 /** Fixed note below the card of a motor battery: it has no fuse, so the user has to be careful. */
-export function renderShortCircuitNote(r: SupplyReport | undefined): string {
-  return r && !r.input && r.source.kind === 'battery' ? `<p data-supply-short>${escapeHtml(t('supply.shortCircuit'))}</p>` : '';
+export function renderShortCircuitNote(r: SupplyReport | undefined): Html | null {
+  return r && !r.input && r.source.kind === 'battery' ? html`<p data-supply-short>${t('supply.shortCircuit')}</p>` : null;
 }
 
 /** Connectors on the Shield for a source that feeds modules only. */
-export function renderModuleShieldWayHtml(board: BoardProfile, doc: CircuitDocument, { partId, source, report }: SupplyStatus): string {
-  if (!report || report.input) return '';
+export function renderModuleShieldWayHtml(board: BoardProfile, doc: CircuitDocument, { partId, source, report }: SupplyStatus): Html | null {
+  if (!report || report.input) return null;
   const buttons = listModuleConnectors(doc, board, partId, report.consumers).map((c) =>
-    `<button type="button" class="btn btn-xs" data-supply-shield="${c}" data-supply-part="${escapeHtml(partId)}">${escapeHtml(connectorName(c))}</button>`);
-  if (!buttons.length) return '';
+    html`<button type="button" class="btn btn-xs" data-supply-shield="${c}" data-supply-part="${partId}">${connectorName(c)}</button>`);
+  if (!buttons.length) return null;
   const adds = source.kind === 'battery' && report.missingInLead.includes('switch');
-  return `<p>${escapeHtml(t(adds ? 'supply.viaShieldSwitch' : 'supply.viaShieldPlain'))}</p><div class="supply-actions">${buttons.join('')}</div>`;
+  return html`<p>${t(adds ? 'supply.viaShieldSwitch' : 'supply.viaShieldPlain')}</p><div class="supply-actions">${buttons}</div>`;
 }

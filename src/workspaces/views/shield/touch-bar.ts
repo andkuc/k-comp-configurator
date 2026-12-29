@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield Touch Overlay (#96): context bar with what the mouse does by right-click, double-click and keys, nudge pad, grip
 // beside the selection and the crosshair for aiming. Lies over the canvas and is brought up to date after every redraw.
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { computeRulerMetrics, countGroupSelectionItems, formatShieldCoordValue, formatShieldLength } from '../../../core/shield';
 import type { ShieldInteractionController } from './interaction';
 import { commitActiveDrawDraft, handleDrawToolRightClick, removeLastDraftPoint } from './interaction-draw';
@@ -227,18 +227,18 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
   /** Selection actions only read the store here; the sheet itself is opened by the touch host. */
   const actionHost: ShieldTargetHost = { ...host, isOutlineArmed: () => false, armOutline: () => {} };
 
-  const barHtml = (spec: BarSpec): string => `
-    <div class="shield-touch-text"><strong>${escapeHtml(spec.title)}</strong><span>${escapeHtml(spec.text)}</span></div>
-    ${spec.buttons.map((b) => `<button type="button" class="shield-touch-btn${b.primary ? ' is-primary' : ''}" data-touch-act="${b.id}"${b.pressed === undefined ? '' : ` aria-pressed="${b.pressed}"`} aria-label="${escapeHtml(b.label)}" title="${escapeHtml(b.label)}"><span aria-hidden="true">${b.icon}</span>${b.primary ? `<span>${escapeHtml(b.label)}</span>` : ''}</button>`).join('')}`;
+  const barHtml = (spec: BarSpec): Html => html`
+    <div class="shield-touch-text"><strong>${spec.title}</strong><span>${spec.text}</span></div>
+    ${spec.buttons.map((b) => html`<button type="button" class="shield-touch-btn${b.primary ? ' is-primary' : ''}" data-touch-act="${b.id}"${b.pressed === undefined ? '' : html` aria-pressed="${String(b.pressed)}"`} aria-label="${b.label}" title="${b.label}"><span aria-hidden="true">${b.icon}</span>${b.primary ? html`<span>${b.label}</span>` : ''}</button>`)}`;
 
-  const padHtml = (): string => {
+  const padHtml = (): Html => {
     const size = formatShieldLength(nudgeStepUm(store, step), store.unit);
-    const arrow = (dx: number, dy: number, icon: string, key: string): string =>
-      `<button type="button" class="shield-touch-btn" data-nudge="${dx},${dy}" aria-label="${escapeHtml(t(key))}">${icon}</button>`;
-    return `
+    const arrow = (dx: number, dy: number, icon: string, key: string): Html =>
+      html`<button type="button" class="shield-touch-btn" data-nudge="${dx},${dy}" aria-label="${t(key)}">${icon}</button>`;
+    return html`
       ${arrow(0, -1, '▲', 'shield.nudgeUp')}
       ${arrow(-1, 0, '◀', 'shield.nudgeLeft')}
-      <button type="button" class="shield-touch-btn shield-nudge-step" data-nudge-step aria-label="${escapeHtml(t('shield.nudgeStep', { step: size }))}">${escapeHtml(size)}</button>
+      <button type="button" class="shield-touch-btn shield-nudge-step" data-nudge-step aria-label="${t('shield.nudgeStep', { step: size })}">${size}</button>
       ${arrow(1, 0, '▶', 'shield.nudgeRight')}
       ${arrow(0, 1, '▼', 'shield.nudgeDown')}`;
   };
@@ -247,9 +247,9 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
    * One child per element of the overlay, touched only when it changes: a held arrow must survive the redraws it causes, and
    * `draw()` alone writes the same content anew. While a button in it is pressed, nothing is drawn, so it is not noted either.
    */
-  const place = (slot: HTMLElement, cls: string, html: string | null, attrs: Record<string, string> = {}): HTMLElement | null => {
+  const place = (slot: HTMLElement, cls: string, content: Html | null, attrs: Record<string, string> = {}): HTMLElement | null => {
     let el = slot.querySelector<HTMLElement>(`:scope > .${cls}`);
-    if (html === null) {
+    if (content === null) {
       el?.remove();
       return null;
     }
@@ -259,7 +259,8 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
       for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
       slot.appendChild(el);
     }
-    if (rendered.get(el) !== html && host.draw(el, html)) rendered.set(el, html);
+    const markup = content.toString();
+    if (rendered.get(el) !== markup && host.draw(el, content)) rendered.set(el, markup);
     return el;
   };
   const rendered = new WeakMap<HTMLElement, string>();
@@ -330,10 +331,10 @@ export function createShieldTouchBar(host: ShieldTouchBarHost): ShieldTouchBar {
     pad?.classList.toggle('is-left', padSide.left);
 
     grip = sel && host.isFingerActive() ? findGrip(sel, w, h, padShown) : null;
-    const gripEl = place(slot, 'shield-grip', grip && '✥', { 'aria-hidden': 'true' });
+    const gripEl = place(slot, 'shield-grip', grip && html`✥`, { 'aria-hidden': 'true' });
     if (gripEl && grip) gripEl.style.transform = `translate(${Math.round(grip.x)}px, ${Math.round(grip.y)}px)`;
 
-    const aimEl = place(slot, 'shield-aim', shown && aim ? '' : null, { 'aria-hidden': 'true' });
+    const aimEl = place(slot, 'shield-aim', shown && aim ? html`` : null, { 'aria-hidden': 'true' });
     if (aimEl && aim) aimEl.style.transform = `translate(${Math.round(aim.x)}px, ${Math.round(aim.y)}px)`;
   }
 

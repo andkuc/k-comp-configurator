@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Breadboard & Centered-Carrier Power-Rail Feeder Wire SVG Rendering (Inkscape-Safe, zero <filter>)
-import { escapeHtml } from '../../../core/html';
+import { html } from '../../../core/html';
 import type { BreadboardRail } from '../../../core/breadboard';
 import type { CarrierFeederSpec } from '../../../core/carrier-breadboard';
 import { t } from '../../../i18n/index';
@@ -9,6 +9,7 @@ import { canvasSelection } from '../../../store/canvas-selection';
 import type { BoardProfile } from '../../../types';
 import { bindCanvasInfo } from '../info-tip';
 import { usesTouchSizes } from '../../layout/viewport';
+import { tHtml } from '../../markup';
 import { pathHitWidth, readHitScale } from '../hit-size';
 import { createSvgEl } from '../shared';
 import { getViewBox } from '../view-box';
@@ -78,7 +79,7 @@ export function renderCarrierFeeders(
     });
     bindCanvasInfo(cHit, () => ({
       netId: cf.netId,
-      html: `<strong>${escapeHtml(t('carrier.feederTip', { pin: cf.feederPinId, rail: cf.label }))}</strong>`
+      html: html`<strong>${t('carrier.feederTip', { pin: cf.feederPinId, rail: cf.label })}</strong>`
     }), { key: `feeder:${cf.feederPinId}:${cf.netId}` });
     cfg.appendChild(cHit);
     wiresLayer.appendChild(cfg);
@@ -153,11 +154,11 @@ export function renderBreadboardFeeders(
       });
       bindCanvasInfo(fHit, () => ({
         netId: rail.netId,
-        html: t('tip.wireFeederHover', {
-          label: escapeHtml(rail.label),
-          src: escapeHtml(board.pins[rail.bpId]?.label || rail.bpId),
-          col: escapeHtml(rail.feederHole.colName),
-          net: escapeHtml(rail.netLabel),
+        html: tHtml('tip.wireFeederHover', {
+          label: rail.label,
+          src: board.pins[rail.bpId]?.label || rail.bpId,
+          col: rail.feederHole.colName,
+          net: rail.netLabel,
           count: rail.branches.length
         })
       }), { key: feederKey });

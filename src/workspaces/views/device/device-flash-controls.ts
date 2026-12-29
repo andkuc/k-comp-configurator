@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Browser Flash Controls, WebHID Pairing & Flash Progress Submodule
 import { getCodeProfileMeta } from '../../../core/code-profiles';
-import { escapeHtml } from '../../../core/html';
+import { html } from '../../../core/html';
 import { state } from '../../../store/state';
 import {
   boardSupportsUsbasp,
@@ -27,6 +27,7 @@ import {
 import { appBus } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
 import type { BoardProfile, DerivedWorkspace } from '../../../types';
+import { setHtml } from '../../../ui/markup';
 import { getMissingCapabilityCopy } from './capability-copy';
 import { evaluateAutoResetSupport, type DeviceViewHostContext } from './shared';
 
@@ -86,7 +87,7 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
     if (btnFlashFile) {
       btnFlashFile.classList.toggle('hidden', isExtProgrammer && !usbaspDirectOk);
       const flashLabel = usbaspDirectOk ? t('dev.usbaspFlashHex') : (isEspBoard ? t('dev.flashBin') : t('dev.flashHex'));
-      btnFlashFile.innerHTML = `⚡ ${escapeHtml(flashLabel)} <span class="dev-beta-badge">${escapeHtml(t('dev.flashBetaBadge'))}</span>`;
+      setHtml(btnFlashFile, html`⚡ ${flashLabel} <span class="dev-beta-badge">${t('dev.flashBetaBadge')}</span>`);
       const isSecondary = hasCompiler || isMicroPython;
       btnFlashFile.classList.toggle('btn-primary', !isSecondary);
       btnFlashFile.classList.toggle('btn-ghost', isSecondary);
@@ -199,10 +200,8 @@ export function createDeviceFlashControls(deps: DeviceFlashControlsDeps): Device
       if (offsetSel.dataset.boardKey !== expectedKey) {
         offsetSel.dataset.boardKey = expectedKey;
         const validValues = new Set(['auto', ...presets.map((p) => `0x${p.offset.toString(16)}`)]);
-        offsetSel.innerHTML = [
-          `<option value="auto">${escapeHtml(t('dev.flashOffsetAuto'))}</option>`,
-          ...presets.map((p) => `<option value="0x${p.offset.toString(16)}">${escapeHtml(p.label)}</option>`)
-        ].join('');
+        const presetOptions = presets.map((p) => html`<option value="0x${p.offset.toString(16)}">${p.label}</option>`);
+        setHtml(offsetSel, html`<option value="auto">${t('dev.flashOffsetAuto')}</option>${presetOptions}`);
         if (!validValues.has(flashOffsetSelection)) {
           flashOffsetSelection = 'auto';
         }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Supply line in the card of a servo or a motor driver: where its power comes from, and the button for a battery of its own
 import { getSupplyPin, getWouldBeLoad, sourceLabel } from '../../core/hardware';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { pickOwnSupply, PROPOSED_SOURCE } from '../../core/power';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
@@ -15,16 +15,16 @@ export interface ModuleSupplyContext {
   readonly supplies: ReadonlyArray<SupplyStatus>;
 }
 
-const row = (text: string, button: string): string => `<div class="comp-supply-row"><span>${escapeHtml(text)}</span>${button}</div>`;
+const row = (text: string, button: Html): Html => html`<div class="comp-supply-row"><span>${text}</span>${button}</div>`;
 
-const button = (action: 'own' | 'off', instanceId: string, label: string): string =>
-  `<button type="button" class="btn btn-xs" data-module-supply="${action}" data-supply-inst="${escapeHtml(instanceId)}">${escapeHtml(label)}</button>`;
+const button = (action: 'own' | 'off', instanceId: string, label: string): Html =>
+  html`<button type="button" class="btn btn-xs" data-module-supply="${action}" data-supply-inst="${instanceId}">${label}</button>`;
 
-/** Empty for every module that cannot have a supply of its own, and while the skill level offers no batteries. */
-export function renderModuleSupplyHtml(inst: ActiveComponentInstance, { active, circuit, supplies }: ModuleSupplyContext): string {
+/** Nothing for every module that cannot have a supply of its own, and while the skill level offers no batteries. */
+export function renderModuleSupplyHtml(inst: ActiveComponentInstance, { active, circuit, supplies }: ModuleSupplyContext): Html | null {
   const pin = getSupplyPin(inst);
   const load = getWouldBeLoad(active, inst);
-  if (!pin || !load || !offersSupply(circuit)) return '';
+  if (!pin || !load || !offersSupply(circuit)) return null;
   const netId = inst.supplyNets?.[pin.id];
   if (netId) {
     const source = supplies.find((s) => s.report?.consumers.some((c) => c.instanceId === inst.instanceId));

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Individual Component Wire Paths & Interactive Rewire End-Handles (Inkscape-Safe, zero <filter>)
-import { escapeHtml } from '../../../core/html';
+import { html } from '../../../core/html';
 import { state } from '../../../store/state';
 import { getDisplayLabel, isOptionalPin } from '../../../core/hardware';
 import { extractOrthoSegments } from '../../../core/routing';
@@ -20,6 +20,7 @@ import { isClickIgnored } from '../click-guard';
 import { bindCanvasInfo, type CanvasInfo } from '../info-tip';
 import { moduleTouch } from '../module-actions';
 import { getViewBox } from '../view-box';
+import { tHtml } from '../../markup';
 import { setHoveredNet } from './net-highlight';
 import { wireDragHandlers } from './wire-drag';
 import { resetWireWaypoints, startSegmentDrag } from './segment-drag';
@@ -108,23 +109,21 @@ export function renderComponentWiresAndHandles(
       const canDragSegments = state.wireMode === 'smart' && Boolean(job.pts && job.pts.length >= 2);
       const wireInfo: CanvasInfo = (touch) => {
         const bLbl = board.pins[bpId]?.label || bpId;
-        const uartSuffix = uartInfo ? ` · <strong>${escapeHtml(uartInfo.badgeLabel)}</strong>` : '';
+        const uartSuffix = uartInfo ? html` · <strong>${uartInfo.badgeLabel}</strong>` : '';
         const routeStr = bbHole
-          ? t('tip.wireHandleVia', { col: escapeHtml(bbHole.colName), hole: bbHole.holeNum, dest: escapeHtml(bLbl) })
-          : (carrierHole
-              ? `${escapeHtml(t('carrier.holeVia', { hole: carrierHole.label, dest: bLbl }))}${uartSuffix}`
-              : `${t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) })}${uartSuffix}`);
+          ? tHtml('tip.wireHandleVia', { col: bbHole.colName, hole: bbHole.holeNum, dest: bLbl })
+          : html`${carrierHole ? t('carrier.holeVia', { hole: carrierHole.label, dest: bLbl }) : tHtml('tip.wireHandleDirect', { dest: bLbl })}${uartSuffix}`;
         const segKey = touch ? 'touch.wireHint' : (hasManualRoute ? 'tip.wireSegDragHint' : 'tip.wireSegAutoHint');
         const hintKey = canDragSegments ? segKey : (touch ? 'touch.actionsHint' : null);
         return {
           netId: net.id,
-          html: t(touch ? 'touch.wireInfo' : 'tip.wireHover', {
-            comp: escapeHtml(getDisplayLabel(def)),
-            pin: escapeHtml(p.id),
+          html: html`${tHtml(touch ? 'touch.wireInfo' : 'tip.wireHover', {
+            comp: getDisplayLabel(def),
+            pin: p.id,
             route: routeStr,
-            net: escapeHtml(net.label),
+            net: net.label,
             netCount: t('net.wireCount', { count: netCounts[net.id] || 1 })
-          }) + (hintKey ? `<br><span class="tip-muted">${escapeHtml(t(hintKey))}</span>` : '')
+          })}${hintKey && html`<br><span class="tip-muted">${t(hintKey)}</span>`}`
         };
       };
       const clickWire = (ev: Event): void => {
@@ -270,13 +269,13 @@ export function renderComponentWiresAndHandles(
       bindCanvasInfo(hG, (byTouch) => {
         const bLbl = board.pins[bpId]?.label || bpId;
         const viaStr = bbHole
-          ? t('tip.wireHandleVia', { col: escapeHtml(bbHole.colName), hole: bbHole.holeNum, dest: escapeHtml(bLbl) })
-          : t('tip.wireHandleDirect', { dest: escapeHtml(bLbl) });
-        const optHint = isRemovable && !byTouch ? `<br><span class="tip-muted">${escapeHtml(t('tip.optPinDblClickOff'))}</span>` : '';
+          ? tHtml('tip.wireHandleVia', { col: bbHole.colName, hole: bbHole.holeNum, dest: bLbl })
+          : tHtml('tip.wireHandleDirect', { dest: bLbl });
+        const optHint = isRemovable && !byTouch ? html`<br><span class="tip-muted">${t('tip.optPinDblClickOff')}</span>` : '';
         const dragHint = t(byTouch ? 'touch.handleHint' : 'tip.wireHandleDragHint');
         return {
           netId: net.id,
-          html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(p.id)}</strong><br>${viaStr}<br><span class="tip-accent">${escapeHtml(dragHint)}</span>${optHint}`
+          html: html`<strong>${getDisplayLabel(def)} • ${p.id}</strong><br>${viaStr}<br><span class="tip-accent">${dragHint}</span>${optHint}`
         };
       }, { ...touch, pin: true, drag: startDrag });
     }

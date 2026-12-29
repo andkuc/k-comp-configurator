@@ -3,9 +3,11 @@
 // #211: a project of somebody else is opened as a file, a share link and a draft, with markup in every text. Whatever the page shows
 // of it, in the workspaces, in dialogs, tooltips, print views and the picture, stays text.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { boardOf } from '../boards';
 import { getDiscretePartDef } from '../core/circuit';
 import { encodeDocumentToHashPayload } from '../core/document';
 import { PROJECT_FORMAT } from '../core/format/project-format';
+import type { Html } from '../core/html';
 import { t } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
@@ -44,9 +46,13 @@ const SHOWN_EVERYWHERE = [
 /** Fields that became markup, and all that were shown as text, since the last `startApp()`. */
 const became = new Set<string>();
 const shown = new Set<string>();
+/** Markup around a value that is not there: it shows nothing, never "null". */
+const leftOver = new Set<string>();
+const LEFT_OVER = /.{0,80}(?:>\s*(?:null|undefined|\[object Object\])\s*(?:<|$)|="(?:null|undefined|\[object Object\])")/gs;
 
 function look(root: ParentNode, text: string): void {
   for (const field of evilIn(root)) became.add(field);
+  for (const [piece] of text.matchAll(LEFT_OVER)) leftOver.add(piece);
   for (const [, field] of text.matchAll(new RegExp(`${EVIL_TAG} title=(?:"|&quot;)([\\w.[\\]*<>]+)(?:"|&quot;)`, 'g'))) shown.add(field);
 }
 
@@ -80,8 +86,7 @@ let shieldSession: ShieldSessionStore;
 beforeEach(async () => {
   ShieldSessionStore.prototype.hydrateForBoard = function (board): void { shieldSession = this; hydrateForBoard.call(this, board); };
   await startApp();
-  became.clear();
-  shown.clear();
+  for (const seen of [became, shown, leftOver]) seen.clear();
 });
 const { hydrateForBoard } = ShieldSessionStore.prototype;
 
@@ -108,8 +113,9 @@ const WAYS: Readonly<Record<string, (doc: ProjectDocument) => Promise<void>>> = 
 /** The mouse goes over everything, so all tooltips come up. */
 function hoverAll(root: ParentNode): void {
   for (const el of root.querySelectorAll('*')) {
-    for (const type of ['mouseenter', 'mouseover', 'mousemove', 'mouseleave']) {
-      el.dispatchEvent(new MouseEvent(type, { bubbles: !['mouseenter', 'mouseleave'].includes(type) }));
+    for (const step of ['enter', 'over', 'move', 'leave']) {
+      const bubbles = step === 'over' || step === 'move';
+      for (const device of ['pointer', 'mouse']) el.dispatchEvent(new MouseEvent(`${device}${step}`, { bubbles }));
     }
   }
 }
@@ -131,7 +137,8 @@ async function crawlHardware(): Promise<void> {
 }
 
 function openDialogs(): void {
-  const infos = state.active.map(({ compId }) => (): void => appBus.emit('modal:openComponentInfo', { compId }));
+  const withInfo = [...state.active.map(({ compId }) => compId), ...boardOf(state).onboardPeripherals.map(({ id }) => id)];
+  const infos = withInfo.map((compId) => (): void => appBus.emit('modal:openComponentInfo', { compId }));
   for (const open of [openProjectCharter, openPrintStopSheet, openAboutModal, openSettingsModal, openSvgLibrary, ...infos]) {
     open();
     for (const dialog of document.querySelectorAll<HTMLElement>('.modal:not(.hidden), [role="dialog"]:not(.hidden)')) closeDialog(dialog);
@@ -173,6 +180,7 @@ describe('a project with markup in every text', () => {
     await crawlShield();
     look(document, document.body.innerHTML);
     expect([...became]).toEqual([]);
+    expect([...leftOver]).toEqual([]);
     // Something of every kind was there to be seen
     expect([...shown]).toEqual(expect.arrayContaining(SHOWN_EVERYWHERE));
   }, CRAWL_MS);
@@ -191,14 +199,14 @@ describe('a project with markup in every text', () => {
 
 describe('should a value without its type ever get past the reader, it is shown as text, too', () => {
   /** Puts markup into every number, choice and name in turn. Draws all that shows it; what cannot be drawn at all shows nothing. */
-  function everyPlace(under: string, start: number, draw: (evilPart: unknown) => ReadonlyArray<() => string>, whole: unknown): number {
+  function everyPlace(under: string, start: number, draw: (evilPart: unknown) => ReadonlyArray<() => Html | string | null>, whole: unknown): number {
     let drawn = 0;
     const markup = new Set<string>();
     for (const { keys, field, value } of placesOf(PROJECT_FORMAT, project)) {
       if (!field.startsWith(under) || typeof value === 'object') continue;
       for (const show of draw(withValueAt(whole, keys.slice(start), evilMarkup(field)))) {
         let html = '';
-        try { html = show(); } catch { continue; }
+        try { html = String(show()); } catch { continue; }
         drawn++;
         if (html.includes(EVIL_TAG)) for (const found of evilInHtml(html)) markup.add(found);
       }
@@ -233,7 +241,7 @@ describe('should a value without its type ever get past the reader, it is shown 
     const real = shieldSession.doc!;
     const drawn = everyPlace('nodes[].shield.', 3, (evilShield) => {
       const doc = evilShield as ShieldDocument;
-      const select = (choose: () => void) => (): string => {
+      const select = (choose: () => void) => (): Html | null => {
         shieldSession.doc = doc;
         shieldSession.clearSelection();
         choose();

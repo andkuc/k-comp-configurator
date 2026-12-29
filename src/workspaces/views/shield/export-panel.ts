@@ -10,7 +10,7 @@ import {
   generateShieldPaperTemplateSvg,
   sanitizeFabSlug
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { getCleanProjectName } from '../../../core/project-name';
 import { state } from '../../../store/state';
 import { appBus } from '../../../store/bus';
@@ -36,44 +36,44 @@ export function renderExportSectionHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t'],
   isPro = true
-): string {
-  if (!store.doc) return '';
+): Html | null {
+  if (!store.doc) return null;
   const errs = store.preflight?.errorCount ?? 0;
   const hasQr = store.doc.graphics.some((g) => g.kind === 'qr-project');
   const statusBanner =
     errs > 0
-      ? `<div class="shield-check-warn">⚠ ${escapeHtml(t('shield.exportWarnBlocked', { count: errs }))}</div>`
-      : `<div class="shield-check-ok">✓ ${escapeHtml(store.preflight?.coachSummary || t('shield.exportTitle'))}</div>`;
+      ? html`<div class="shield-check-warn">⚠ ${t('shield.exportWarnBlocked', { count: errs })}</div>`
+      : html`<div class="shield-check-ok">✓ ${store.preflight?.coachSummary || t('shield.exportTitle')}</div>`;
 
   const proCard = isPro
-    ? `<div class="shield-fab-card">
-         <div class="shield-fab-head">${escapeHtml(t('shield.fabStep3Title'))}</div>
+    ? html`<div class="shield-fab-card">
+         <div class="shield-fab-head">${t('shield.fabStep3Title')}</div>
          <div class="shield-export-grid">
-           <button type="button" class="btn btn-xs" data-shield-export="cnc-bot">⬇ ${escapeHtml(t('shield.exportCncBot'))}</button>
-           <button type="button" class="btn btn-xs" data-shield-export="cnc-top">⬇ ${escapeHtml(t('shield.exportCncTop'))}</button>
-           <button type="button" class="btn btn-xs" data-shield-export="kicad">⬇ ${escapeHtml(t('shield.exportKicad'))}</button>
+           <button type="button" class="btn btn-xs" data-shield-export="cnc-bot">⬇ ${t('shield.exportCncBot')}</button>
+           <button type="button" class="btn btn-xs" data-shield-export="cnc-top">⬇ ${t('shield.exportCncTop')}</button>
+           <button type="button" class="btn btn-xs" data-shield-export="kicad">⬇ ${t('shield.exportKicad')}</button>
          </div>
        </div>`
     : '';
 
-  return `
+  return html`
     <div class="shield-fab-flow">
       ${statusBanner}
       <div class="shield-fab-card">
-        <div class="shield-fab-head">${escapeHtml(t('shield.fabStep1Title'))}</div>
-        <p class="shield-muted">${escapeHtml(t('shield.fabStep1Desc'))}</p>
+        <div class="shield-fab-head">${t('shield.fabStep1Title')}</div>
+        <p class="shield-muted">${t('shield.fabStep1Desc')}</p>
         <div class="shield-export-grid">
-          <button type="button" class="btn btn-xs btn-primary" data-shield-export="paper-print">🖨 ${escapeHtml(t('shield.exportPaper'))}</button>
-          <button type="button" class="btn btn-xs" data-shield-export="paper-svg">⬇ ${escapeHtml(t('shield.exportPaperSvg'))}</button>
+          <button type="button" class="btn btn-xs btn-primary" data-shield-export="paper-print">🖨 ${t('shield.exportPaper')}</button>
+          <button type="button" class="btn btn-xs" data-shield-export="paper-svg">⬇ ${t('shield.exportPaperSvg')}</button>
         </div>
       </div>
       <div class="shield-fab-card">
-        <div class="shield-fab-head">${escapeHtml(t('shield.fabStep2Title'))}</div>
-        <p class="shield-muted">${escapeHtml(t('shield.fabStep2Desc'))}</p>
+        <div class="shield-fab-head">${t('shield.fabStep2Title')}</div>
+        <p class="shield-muted">${t('shield.fabStep2Desc')}</p>
         <div class="shield-export-grid">
-          <button type="button" class="btn btn-xs btn-primary" data-shield-export="zip">⬇ ${escapeHtml(t('shield.exportZip'))}</button>
-          <button type="button" class="btn btn-xs" data-shield-export="ibom">⬇ ${escapeHtml(t('shield.exportIbom'))}</button>
-          <button type="button" class="btn btn-xs ${hasQr ? 'active' : ''}" data-shield-export="qr">⊞ ${escapeHtml(t('shield.toggleQr'))}</button>
+          <button type="button" class="btn btn-xs btn-primary" data-shield-export="zip">⬇ ${t('shield.exportZip')}</button>
+          <button type="button" class="btn btn-xs" data-shield-export="ibom">⬇ ${t('shield.exportIbom')}</button>
+          <button type="button" class="btn btn-xs ${hasQr ? 'active' : ''}" data-shield-export="qr">⊞ ${t('shield.toggleQr')}</button>
         </div>
       </div>
       ${proCard}

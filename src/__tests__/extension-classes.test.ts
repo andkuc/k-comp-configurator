@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_STORAGE_KEY, aiStore } from '../extensions/ai-assistant/ai-store';
 import { renderAiSettingsPanel } from '../extensions/ai-assistant/settings-panel';
 import { settingsStore } from '../store/settings';
+import { setHtml } from '../ui/markup';
 import { bindCompileSection, renderCompileSectionHtml } from '../ui/modals/settings/compile-section';
 import { cascade, cssRules, element, valueAt } from './helpers/css-cascade';
 import { byClass, compounds, idleClasses, scanMarkup, type Markup } from './helpers/markup-classes';
@@ -91,7 +92,7 @@ describe('#154 AI settings look like the compile servers', () => {
     settingsStore.init();
     settingsStore.addCompilerServer({ label: 'Lab', url: 'http://192.168.0.21:8787' }, true);
     settingsStore.setPendingCompilerUrl('http://192.168.0.20:8787');
-    const draw = (): void => { model.innerHTML = renderCompileSectionHtml(settingsStore.get()); bindCompileSection(model, draw); };
+    const draw = (): void => { setHtml(model, renderCompileSectionHtml(settingsStore.get())); bindCompileSection(model, draw); };
     draw();
   });
 

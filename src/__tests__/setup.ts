@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Vitest jsdom Setup: Lightweight Canvas 2D Context Stub (eliminates jsdom Not-Implemented noise in Plotter tests)
+// and an Error for a Check of Markup as if It Were a String
+import { html } from '../core/html';
+
+// Vitest takes `Html` for an empty list, so `expect(markup).not.toContain('…')` would be green whatever is in it
+Object.defineProperty(Object.getPrototypeOf(html``), 'length', {
+  get() { throw new Error('This is markup, not a string: expect(String(markup))'); }
+});
 
 if (typeof HTMLCanvasElement !== 'undefined') {
   const noop = () => {};

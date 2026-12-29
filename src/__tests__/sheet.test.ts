@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #91 Bottom sheet primitive: dialog semantics, focus trap, Escape, backdrop and focus return
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { html } from '../core/html';
 import { closeSheet, openSheet, type SheetHandle } from '../ui/layout/sheet';
 import { cascade, declarations, selectors } from './helpers/css-cascade';
 
@@ -21,7 +22,7 @@ function open(extra: Partial<Parameters<typeof openSheet>[0]> = {}): SheetHandle
   return openSheet({
     title: 'Pick <one>',
     closeLabel: 'Close',
-    html: '<button id="a">A</button><button id="gone" class="hidden">-</button><button id="off" disabled>-</button><button id="b" aria-current="page">B</button>',
+    html: html`<button id="a">A</button><button id="gone" class="hidden">-</button><button id="off" disabled>-</button><button id="b" aria-current="page">B</button>`,
     trigger: trigger(),
     ...extra
   });
@@ -50,7 +51,7 @@ describe('#91 bottom sheet', () => {
     expect(focusedId()).toBe('a');
     open({ initialFocus: '[aria-current]' });
     expect(focusedId()).toBe('b');
-    open({ html: '<p>Nothing to press</p>' });
+    open({ html: html`<p>Nothing to press</p>` });
     expect(document.activeElement).toBe(panel());
   });
 

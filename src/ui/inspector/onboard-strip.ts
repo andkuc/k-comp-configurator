@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Auto-Wrapping 2-Row ONBOARD Peripheral Strip & DIP Switch Renderer
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { state } from '../../store/state';
 import { $, bindHwHover } from '../dom-utils';
 import { t, tOnboard } from '../../i18n/index';
@@ -10,6 +10,7 @@ import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
 import type { DipSwitchState, OnboardState } from '../../types';
+import { setHtml } from '../markup';
 import { onboardSwitchTitle } from '../onboard-text';
 
 let onboardResizeObserver: ResizeObserver | null = null;
@@ -114,20 +115,20 @@ export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardS
           ? (activeVariant.shortLabelKey ? t(activeVariant.shortLabelKey) : activeVariant.shortLabel)
           : (ob.pinInfo || '').split(' ')[0]);
 
-    return `
+    return html`
       <div class="ob-pill ${isOn ? 'active' : ''} ${isBlocked ? 'ext-blocked' : ''}"
            style="--ob-accent:${ob.accent || '#38bdf8'}"
            data-ob-pill="${ob.id}">
-        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${escapeHtml(onboardSwitchTitle(board, ob, obState))}">
+        <button class="ob-pill-main" type="button" data-ob-toggle="${ob.id}" title="${onboardSwitchTitle(board, ob, obState)}">
           <span class="ob-dot"></span>
-          <span>${escapeHtml(obShort)}</span>
-          <span class="ob-dip-tag">${isBlocked ? 'EXT' : escapeHtml(tag)}</span>
+          <span>${obShort}</span>
+          <span class="ob-dip-tag">${isBlocked ? 'EXT' : tag}</span>
         </button>
-        <button class="ob-pill-info" type="button" data-ob-info="${ob.id}" title="${escapeHtml(t('catalog.infoTitle', { role: obName }))}" aria-label="${escapeHtml(t('catalog.infoTitle', { role: obName }))}">i</button>
+        <button class="ob-pill-info" type="button" data-ob-info="${ob.id}" title="${t('catalog.infoTitle', { role: obName })}" aria-label="${t('catalog.infoTitle', { role: obName })}">i</button>
       </div>`;
   });
 
-  strip.innerHTML = chips.join('') + '<span class="ob-row-break hidden" aria-hidden="true"></span>';
+  setHtml(strip, html`${chips}<span class="ob-row-break hidden" aria-hidden="true"></span>`);
   strip.querySelectorAll<HTMLElement>('[data-ob-pill]').forEach((pill) => {
     const obId = pill.dataset.obPill;
     if (!obId) return;
@@ -154,9 +155,9 @@ export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardS
 export function renderDipStrip(dipStates: ReadonlyArray<DipSwitchState>): void {
   const strip = $('#dipStrip') as HTMLElement | null;
   if (!strip) return;
-  strip.innerHTML = dipStates.map((d) =>
-    `<button class="dip-pill ${d.on ? 'on' : 'off'} ${d.lockedOn ? 'locked' : ''}" data-dip-btn="${d.id}" title="S1-${d.id} (${d.pin}): ${escapeHtml(d.reason)}">${d.id}:${d.on ? 'ON' : 'OFF'}</button>`
-  ).join('');
+  setHtml(strip, html`${dipStates.map((d) =>
+    html`<button class="dip-pill ${d.on ? 'on' : 'off'} ${d.lockedOn ? 'locked' : ''}" data-dip-btn="${d.id}" title="S1-${d.id} (${d.pin}): ${d.reason}">${d.id}:${d.on ? 'ON' : 'OFF'}</button>`
+  )}`);
   strip.querySelectorAll<HTMLElement>('[data-dip-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const dipId = parseInt(btn.dataset.dipBtn || '', 10);

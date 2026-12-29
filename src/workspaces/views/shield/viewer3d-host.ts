@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy 3D Viewer Lifecycle for the Shield Workspace (dynamic import keeps the 2D path at 0 KB). Without WebGL: the section view
 // (#163); after a lost graphics context: back to 2D (#96)
+import type { Html } from '../../../core/html';
 import { appBus } from '../../../store/bus';
+import { setHtml } from '../../../ui/markup';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import type { Shield3DViewerHandle } from './viewer3d/index';
@@ -11,8 +13,8 @@ export interface Shield3DHostCallbacks {
   readonly getSlot: () => HTMLElement | null;
   readonly getContext: () => WorkspaceContext | null;
   readonly isLightTheme: () => boolean;
-  /** Renders the "loading 3D" placeholder text (already localized, unescaped). */
-  readonly renderLoadingHtml: (text: string) => string;
+  /** Renders the "loading 3D" placeholder text (already localized). */
+  readonly renderLoadingHtml: (text: string) => Html;
   /** Called after leaving 3D: to the section view (WebGL missing or the chunk failed to load) or to 2D (context lost). */
   readonly onFallback: () => void;
 }
@@ -64,7 +66,7 @@ export function createShield3DHost(store: ShieldSessionStore, cb: Shield3DHostCa
       }
       if (loading3d) return;
       loading3d = true;
-      slot3d.innerHTML = cb.renderLoadingHtml(context.t('shield.loading3d'));
+      setHtml(slot3d, cb.renderLoadingHtml(context.t('shield.loading3d')));
       void import('./viewer3d/index')
         .then((mod) => {
           loading3d = false;

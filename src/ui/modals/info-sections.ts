@@ -4,7 +4,7 @@
 
 import { highlightCppCode } from '../../core/codegen/cpp-highlighter';
 import { mergeInfoPitfalls, type MergedInfoPitfall } from '../../core/doc-sections';
-import { escapeHtml } from '../../core/html';
+import { html, rawHtml, type Html } from '../../core/html';
 import { t } from '../../i18n/index';
 import type {
   DriverPackCore,
@@ -44,17 +44,17 @@ export interface UnifiedInfoSectionsInput {
 }
 
 export interface UnifiedInfoSectionsOutput {
-  heroIntroHtml: string;
-  electricalHtml: string;
-  factsAndFlowHtml: string;
-  pitfallsHtml: string;
-  librarySectionHtml: string;
+  heroIntroHtml: Html | null;
+  electricalHtml: Html | null;
+  factsAndFlowHtml: Html | null;
+  pitfallsHtml: Html | null;
+  librarySectionHtml: Html;
   examplePlainCode: string;
   pitfalls: MergedInfoPitfall[];
 }
 
-function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): string {
-  if (!flow || !flow.steps.length) return '';
+function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): Html | null {
+  if (!flow || !flow.steps.length) return null;
   const dir = flow.dir || 'in';
   const arrow = dir === 'bi' ? '⇄' : '→';
   const dirLabel = dir === 'out' ? t('info.flowOut') : (dir === 'bi' ? t('info.flowBi') : t('info.flowIn'));
@@ -63,68 +63,67 @@ function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): string {
     const isLast = idx === flow.steps.length - 1;
     const isMcu = /^(?:k-comp|mcu|esp32)/i.test(step.trim()) || /k-comp/i.test(step);
     const cls = `info-flow-node${isMcu ? ' is-kcomp' : ''}`;
-    return `<span class="${cls}">${escapeHtml(step)}</span>${isLast ? '' : `<span class="info-flow-arrow" aria-hidden="true">${arrow}</span>`}`;
-  }).join('');
+    return html`<span class="${cls}">${step}</span>${isLast ? '' : html`<span class="info-flow-arrow" aria-hidden="true">${arrow}</span>`}`;
+  });
 
-  return `
+  return html`
     <div class="info-flow-subblock">
       <div class="info-sec-head info-flow-subhead">
-        <h4>🔀 ${escapeHtml(t('info.signalFlowTitle'))}</h4>
-        <span class="info-dir-badge is-${dir}">${escapeHtml(dirLabel)}</span>
+        <h4>🔀 ${t('info.signalFlowTitle')}</h4>
+        <span class="info-dir-badge is-${dir}">${dirLabel}</span>
       </div>
       <div class="info-flow-chain">${chainHtml}</div>
-      ${flow.note ? `<p class="info-flow-note">${escapeHtml(flow.note)}</p>` : ''}
+      ${flow.note ? html`<p class="info-flow-note">${flow.note}</p>` : ''}
     </div>`;
 }
 
 function renderElectricalBlockHtml(
   sections: ReadonlyArray<LocalizedDocSection> | undefined,
   fallbackText: string
-): string {
+): Html | null {
   if (sections && sections.length) {
     const blocks = sections.map((sec) => {
       const heading = sec.title?.trim() || `⚡ ${t('info.electricalTitle')}`;
-      return `
+      return html`
       <div class="info-elec-subsection">
-        <h3>${escapeHtml(heading)}</h3>
-        <div class="info-doc-fragment">${sec.bodyHtml}</div>
+        <h3>${heading}</h3>
+        <div class="info-doc-fragment">${rawHtml(sec.bodyHtml)}</div>
       </div>`;
-    }).join('');
-    return `<div class="info-section info-elec-box">${blocks}</div>`;
+    });
+    return html`<div class="info-section info-elec-box">${blocks}</div>`;
   }
-  if (!fallbackText) return '';
-  return `
+  if (!fallbackText) return null;
+  return html`
     <div class="info-section info-elec-box">
-      <h3>⚡ ${escapeHtml(t('info.electricalTitle'))}</h3>
-      <p>${escapeHtml(fallbackText)}</p>
+      <h3>⚡ ${t('info.electricalTitle')}</h3>
+      <p>${fallbackText}</p>
     </div>`;
 }
 
-function buildFactsListHtml(items: ReadonlyArray<LocalizedFactItem | HardwareFactItem> | undefined): string {
-  if (!items || !items.length) return '';
+function buildFactsListHtml(items: ReadonlyArray<LocalizedFactItem | HardwareFactItem> | undefined): Html | null {
+  if (!items || !items.length) return null;
   const lis = items
     .filter((f) => f.label && f.value)
-    .map((f) => `<li><strong>${escapeHtml(f.label)}:</strong> ${escapeHtml(f.value)}</li>`)
-    .join('');
-  return lis ? `<ul>${lis}</ul>` : '';
+    .map((f) => html`<li><strong>${f.label}:</strong> ${f.value}</li>`);
+  return lis.length > 0 ? html`<ul>${lis}</ul>` : null;
 }
 
 function renderFactsAndFlowHtml(
   structuredFacts: ReadonlyArray<LocalizedFactItem> | undefined,
   fallbackFacts: HardwareFactItem[] | undefined,
   signalFlow: SignalFlowSpec | null
-): string {
+): Html | null {
   const factsHtml = buildFactsListHtml(structuredFacts) || buildFactsListHtml(fallbackFacts);
   const flowHtml = buildSignalFlowChainHtml(signalFlow);
-  if (!factsHtml && !flowHtml) return '';
+  if (!factsHtml && !flowHtml) return null;
 
   if (!factsHtml) {
-    return `<div class="info-section info-flow-card">${flowHtml}</div>`;
+    return html`<div class="info-section info-flow-card">${flowHtml}</div>`;
   }
 
-  return `
+  return html`
     <div class="info-section info-facts-card">
-      <h3>📋 ${escapeHtml(t('info.hardwareFactsTitle'))}</h3>
+      <h3>📋 ${t('info.hardwareFactsTitle')}</h3>
       <div class="info-doc-fragment info-facts-list">${factsHtml}</div>
       ${flowHtml}
     </div>`;
@@ -136,19 +135,19 @@ function severityLabel(severity: MergedInfoPitfall['severity']): string {
   return t('info.severityTip');
 }
 
-function renderPitfallsDetailsHtml(pitfalls: MergedInfoPitfall[]): string {
-  if (!pitfalls.length) return '';
-  const itemsHtml = pitfalls.map((pf) => `
+function renderPitfallsDetailsHtml(pitfalls: MergedInfoPitfall[]): Html | null {
+  if (!pitfalls.length) return null;
+  const itemsHtml = pitfalls.map((pf) => html`
     <li class="info-pitfall-item">
-      <span class="info-pitfall-sev is-${pf.severity}">${escapeHtml(severityLabel(pf.severity))}</span>
-      <span>${escapeHtml(pf.text)}</span>
-    </li>`).join('');
+      <span class="info-pitfall-sev is-${pf.severity}">${severityLabel(pf.severity)}</span>
+      <span>${pf.text}</span>
+    </li>`);
 
-  return `
+  return html`
     <details class="info-section info-pitfalls-details">
       <summary class="info-details-summary">
         <span class="info-details-caret" aria-hidden="true">▸</span>
-        <span class="info-details-title">⚠ ${escapeHtml(t('info.pitfallsSummary', { count: pitfalls.length }))}</span>
+        <span class="info-details-title">⚠ ${t('info.pitfallsSummary', { count: pitfalls.length })}</span>
       </summary>
       <ul class="info-pitfall-list">${itemsHtml}</ul>
     </details>`;
@@ -157,44 +156,42 @@ function renderPitfallsDetailsHtml(pitfalls: MergedInfoPitfall[]): string {
 function renderUnifiedLibrarySectionHtml(
   input: UnifiedInfoSectionsInput,
   examplePlainCode: string
-): string {
+): Html {
   const sectionTitle = input.driverPack && input.activeDriver
     ? `${t('info.driverPackSection')} (${input.driverPack.packId})`
     : t('info.libApiSection');
 
   const introText = input.driverL10n?.intro || input.driverL10n?.summary || '';
   const introHtml = introText
-    ? `<p class="info-connect-summary info-driver-intro">${escapeHtml(introText)}</p>`
+    ? html`<p class="info-connect-summary info-driver-intro">${introText}</p>`
     : '';
 
-  const metaHints: string[] = [];
+  const metaHints: Html[] = [];
   if (input.driverL10n?.cardinalityNote) {
-    metaHints.push(`<p class="info-driver-meta"><strong>ℹ</strong> ${escapeHtml(input.driverL10n.cardinalityNote)}</p>`);
+    metaHints.push(html`<p class="info-driver-meta"><strong>ℹ</strong> ${input.driverL10n.cardinalityNote}</p>`);
   }
   if (input.driverL10n?.loopHint) {
-    metaHints.push(`<p class="info-driver-meta"><strong>⏱</strong> ${escapeHtml(input.driverL10n.loopHint)}</p>`);
+    metaHints.push(html`<p class="info-driver-meta"><strong>⏱</strong> ${input.driverL10n.loopHint}</p>`);
   }
 
-  const apiCardHtml = buildComponentApiCardHtml(input.compKey);
+  const apiCardHtml = rawHtml(buildComponentApiCardHtml(input.compKey));
 
-  const extraRefsHtml = (input.driverL10n?.sections || []).map((sec) => `
+  const extraRefsHtml = (input.driverL10n?.sections || []).map((sec) => html`
     <div class="info-driver-ref-block">
-      <h4>${escapeHtml(sec.title)}</h4>
-      <div class="info-doc-fragment">${sec.bodyHtml}</div>
-    </div>`).join('');
+      <h4>${sec.title}</h4>
+      <div class="info-doc-fragment">${rawHtml(sec.bodyHtml)}</div>
+    </div>`);
 
-  const exampleTitleHtml = input.driverL10n?.exampleTitle
-    ? escapeHtml(input.driverL10n.exampleTitle)
-    : `📝 ${escapeHtml(t('info.exampleShow'))}`;
+  const exampleTitle = input.driverL10n?.exampleTitle || `📝 ${t('info.exampleShow')}`;
   const exampleNoteHtml = input.driverL10n?.exampleNote
-    ? `<p>${escapeHtml(input.driverL10n.exampleNote)}</p>`
+    ? html`<p>${input.driverL10n.exampleNote}</p>`
     : '';
-  const exampleHtml = examplePlainCode ? `
+  const exampleHtml = examplePlainCode ? html`
     <details class="info-example-details">
       <summary class="info-details-summary">
         <span class="info-details-caret" aria-hidden="true">▸</span>
-        <span class="info-details-title">${exampleTitleHtml}</span>
-        <button id="btnInfoCopyExample" class="btn btn-ghost btn-sm info-copy-btn info-example-copy-btn" type="button">${escapeHtml(t('info.copyExample'))}</button>
+        <span class="info-details-title">${exampleTitle}</span>
+        <button id="btnInfoCopyExample" class="btn btn-ghost btn-sm info-copy-btn info-example-copy-btn" type="button">${t('info.copyExample')}</button>
       </summary>
       <div class="info-doc-fragment info-example-body">
         ${exampleNoteHtml}
@@ -202,14 +199,14 @@ function renderUnifiedLibrarySectionHtml(
       </div>
     </details>` : '';
 
-  return `
+  return html`
     <div class="info-section info-library-section">
-      <h3>📚 ${escapeHtml(sectionTitle)}</h3>
+      <h3>📚 ${sectionTitle}</h3>
       ${introHtml}
-      ${metaHints.join('')}
+      ${metaHints}
       <div class="info-lib-row">
-        <code class="info-lib-code">${escapeHtml(input.libText)}</code>
-        ${input.canCopyLib ? `<button id="btnInfoCopyLib" class="btn btn-ghost btn-sm info-copy-btn" type="button">${escapeHtml(t('info.copyInclude'))}</button>` : ''}
+        <code class="info-lib-code">${input.libText}</code>
+        ${input.canCopyLib ? html`<button id="btnInfoCopyLib" class="btn btn-ghost btn-sm info-copy-btn" type="button">${t('info.copyInclude')}</button>` : ''}
       </div>
       ${apiCardHtml}
       ${extraRefsHtml}
@@ -225,8 +222,8 @@ export function buildUnifiedInfoSections(input: UnifiedInfoSectionsInput): Unifi
   );
   const examplePlainCode = (input.activeDriver?.example?.code || '').trim();
   const heroIntroHtml = input.physicsGuide?.summary
-    ? `<p>${escapeHtml(input.physicsGuide.summary)}</p>`
-    : '';
+    ? html`<p>${input.physicsGuide.summary}</p>`
+    : null;
 
   return {
     heroIntroHtml,

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Centered Breadboard Carrier SVG Layer & Active Strip/Rail Overlay (Inkscape-Safe, zero <filter>)
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { boardOf, carrierOf } from '../../boards';
 import { getCarrierRowNum, type CarrierActiveStrip } from '../../core/carrier-breadboard';
 import { t } from '../../i18n/index';
@@ -187,7 +187,7 @@ export function buildCarrierBreadboardLayer(design: BoardSetup, container: SVGGE
       fill: 'transparent'
     });
     bindCanvasInfo(hit, () => ({
-      html: `<strong>${escapeHtml(t('carrier.railTipTitle', { label: rail.label }))}</strong><br>${escapeHtml(t('carrier.railTipSub', { side: rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight') }))}`
+      html: html`<strong>${t('carrier.railTipTitle', { label: rail.label })}</strong><br>${t('carrier.railTipSub', { side: rail.side === 'left' ? t('carrier.sideLeft') : t('carrier.sideRight') })}`
     }), { key: `rail:${rail.id}` });
     container.appendChild(hit);
   }

@@ -3,7 +3,7 @@
 // Interactive Component Card Chrome (#70): focus/reset/rotate listeners, [i] [↻] [✕] header buttons,
 // optional-pin pads and the rotation handle (all stripped on SVG export, never on the placement ghost).
 import { SVG_NS } from '../../core/constants';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { getDisplayLabel } from '../../core/hardware';
 import { rotatePoint } from '../../core/routing';
 import { t } from '../../i18n/index';
@@ -17,6 +17,7 @@ import type { PlacedComponentBox } from './layout';
 import { canvasDrags } from './canvas-drag';
 import { toggleModule } from './canvas-selection';
 import { compRotateHandlers, startCompDrag } from './card-drag';
+import { tHtml } from '../markup';
 import { isClickIgnored } from './click-guard';
 import { bindCanvasInfo, bindHoverTip } from './info-tip';
 import { moduleTouch, resetModule, rotateModule } from './module-actions';
@@ -51,7 +52,7 @@ const cardKey = (box: PlacedComponentBox): string => `card:${box.inst.instanceId
 
 function cardTouchInfo(def: ComponentDef): TouchInfo {
   return {
-    html: `<strong>${escapeHtml(getDisplayLabel(def))}</strong> (${escapeHtml(def.voltage)})<br><span class="tip-accent">${escapeHtml(t('touch.cardHint'))}</span>`
+    html: html`<strong>${getDisplayLabel(def)}</strong> (${def.voltage})<br><span class="tip-accent">${t('touch.cardHint')}</span>`
   };
 }
 
@@ -93,7 +94,7 @@ interface ActionButtonSpec {
   textFill: string;
   /** `null`: tapped. */
   onClick: (e: MouseEvent | null) => void;
-  tipHtml: string;
+  tipHtml: Html;
 }
 
 function makeCardActionBtn(spec: ActionButtonSpec, qy: number, isSelected: () => boolean): SVGGElement {
@@ -156,21 +157,21 @@ export function attachCardHeaderChrome(
       fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: 'italic', fontSize: '11',
       stroke: borderCol, fill: btnFill, textFill: light ? '#0369a1' : '#38bdf8',
       onClick: () => appBus.emit('modal:openComponentInfo', { compId: def.id }),
-      tipHtml: t('card.infoTip', { name: escapeHtml(getDisplayLabel(def)) })
+      tipHtml: tHtml('card.infoTip', { name: getDisplayLabel(def) })
     },
     {
       cls: 'comp-quick-rotate', x: box.x + box.w - 39, label: '↻',
       fontFamily: 'system-ui, sans-serif', fontStyle: '', fontSize: '11',
       stroke: borderCol, fill: btnFill, textFill: light ? '#0f172a' : '#e0f2fe',
       onClick: (e) => rotateModule(box.inst.instanceId, e?.shiftKey ? -90 : 90),
-      tipHtml: t('card.rotTip')
+      tipHtml: tHtml('card.rotTip')
     },
     {
       cls: 'comp-quick-remove', x: box.x + box.w - 20, label: '✕',
       fontFamily: 'system-ui, sans-serif', fontStyle: '', fontSize: '9.5',
       stroke: light ? '#fca5a5' : '#7f1d1d', fill: light ? '#fef2f2' : '#1f0d12', textFill: light ? '#b91c1c' : '#fca5a5',
       onClick: () => removeComponent(box.inst.instanceId),
-      tipHtml: t('card.delTip', { name: escapeHtml(getDisplayLabel(def)) })
+      tipHtml: tHtml('card.delTip', { name: getDisplayLabel(def) })
     }
   ];
   const { isSelected } = moduleTouch(box.inst, def);
@@ -245,11 +246,11 @@ function renderOptionalPinPad(
     }, false);
   };
   bindCanvasInfo(opG, (touch) => {
-    const noteStr = op.note ? `<br><span class="tip-muted">${escapeHtml(op.note)}</span>` : '';
+    const noteStr = op.note ? html`<br><span class="tip-muted">${op.note}</span>` : '';
     const hint = isSupply ? t(touch ? 'touch.supplyPadHint' : 'tip.supplyPad') : t(touch ? 'touch.padHint' : 'tip.optPinClickOrDrag');
-    const tag = isSupply ? '' : ` <span class="badge">${escapeHtml(t('pin.optionalTag'))}</span>`;
+    const tag = isSupply ? '' : html` <span class="badge">${t('pin.optionalTag')}</span>`;
     return {
-      html: `<strong>${escapeHtml(getDisplayLabel(def))} • ${escapeHtml(op.id)}</strong>${tag}${noteStr}<br><span class="tip-accent">${escapeHtml(hint)}</span>`
+      html: html`<strong>${getDisplayLabel(def)} • ${op.id}</strong>${tag}${noteStr}<br><span class="tip-accent">${hint}</span>`
     };
   }, { key: `pad:${box.inst.instanceId}:${op.id}`, pin: true, ...moduleTouch(box.inst, def), activate, drag: pullWire });
 
@@ -316,7 +317,7 @@ function renderRotationHandle(
   rotArrow.setAttribute('pointer-events', 'none');
   rotG.appendChild(rotArrow);
 
-  bindHoverTip(rotG, () => ({ html: t('card.rotHandleTip', { name: escapeHtml(def.name), deg: box.inst.rotation || 0 }) }));
+  bindHoverTip(rotG, () => ({ html: tHtml('card.rotHandleTip', { name: def.name, deg: box.inst.rotation || 0 }) }));
   setTouchTarget(rotG, {
     key: cardKey(box),
     ...moduleTouch(box.inst, def),

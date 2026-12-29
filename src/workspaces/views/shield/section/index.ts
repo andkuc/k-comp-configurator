@@ -12,7 +12,9 @@ import {
   type SectionFace,
   type ShieldSolid
 } from '../../../../core/shield';
+import { html, type HtmlValue } from '../../../../core/html';
 import type { PointUm } from '../../../../types';
+import { setHtml } from '../../../../ui/markup';
 import type { WorkspaceContext } from '../../../types';
 import type { ShieldSessionStore } from '../session-store';
 import type { ShieldSkillCapabilities } from '../skill-capabilities';
@@ -74,11 +76,11 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
   const t: WorkspaceContext['t'] = (key, vars) => hooks.getContext()?.t(key, vars) ?? key;
   const el = <T extends Element = HTMLElement>(name: string): T | null => slot.querySelector<T>(`[data-cut-${name}]`);
   /** Writes a part only when its key has changed, so buttons keep the focus while the line moves. */
-  const write = (name: string, key: string, html: () => string): void => {
+  const write = (name: string, key: string, content: () => HtmlValue): void => {
     if (drawn.get(name) === key) return;
     drawn.set(name, key);
     const target = el<Element>(name);
-    if (target) target.innerHTML = html();
+    if (target) setHtml(target, html`${content()}`);
   };
   const motion = createMotion(() => render());
 
@@ -99,18 +101,18 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
   const drawPlan = (m: CutModel, l: CutLayout, cut: CutNow, showMap: boolean): void => {
     const zUm = heightOf();
     write('plan', `${zUm}`, () => planSvg(m, zUm));
-    write('gaps', `${showMap}`, () => (showMap ? gapMapSvg(m.map) : ''));
+    write('gaps', `${showMap}`, () => showMap && gapMapSvg(m.map));
     const turning = turnedFrom && motion.now.turn < 1 ? { from: turnedFrom, part: motion.now.turn } : null;
     el<SVGGElement>('world')!.setAttribute('transform', planMatrix(l, turning));
     write('over', turning ? 'turning' : `${size}|${motion.now.at}|${cut.gap?.sUm}`, () =>
-      turning ? '' : planOverlaySvg({ model: m, layout: l, ribbon: m.ribbon[l.axis], atUm: motion.now.at, startUm: cut.startUm, gap: cut.gap }));
+      !turning && planOverlaySvg({ model: m, layout: l, ribbon: m.ribbon[l.axis], atUm: motion.now.at, startUm: cut.startUm, gap: cut.gap }));
   };
 
   const drawLook = (m: CutModel, l: CutLayout): void => {
     const shown = look ?? (markUm === null ? null : { view: 'section', sUm: markUm, solid: null, part: undefined, canJump: false, at: [0, 0] } as const);
     const lines = look?.solid ? [solidName(look.solid, m, t), ...(look.canJump ? [t('shield.cutJump')] : [])] : [];
     for (const view of ['section', 'plan'] as const) {
-      slot.querySelector(`[data-cut-look="${view}"]`)!.innerHTML = shown ? lookSvg(shown, l, view, lines) : '';
+      setHtml(slot.querySelector(`[data-cut-look="${view}"]`)!, shown && lookSvg(shown, l, view, lines));
     }
     slot.querySelector('[data-cut-svg="section"]')!.classList.toggle('is-jump', !!look?.canJump);
   };
@@ -147,7 +149,7 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
     captionB.textContent = isTop ? t('shield.cutPlan') : [t('shield.cutPlanAt'), heightText(heightOf()), levelHere(m) || null].filter(Boolean).join(' · ');
 
     const reading = readingHtml(cut.gap, state.nearUm !== null, m, t);
-    write('read', reading, () => reading);
+    write('read', reading.toString(), () => reading);
     write('spots', 'once', () => spotsHtml(m, t));
     write('legend', `${state.showMap}`, () => legendHtml(m, state.showMap, t));
     const place = cut.gap && pointOnCut(cut.line, cut.gap.sUm);
@@ -160,7 +162,7 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
       const sUm = look?.sUm ?? markUm ?? (cut.gap ? cut.gap.sUm + cut.startUm : null);
       const p = sUm === null ? null : pointOnCut(cut.line, sUm - cut.startUm);
       const layers = layersHtml(p ? computeColumn(m.scene.solids, p.xUm, p.yUm) : [], m, t);
-      write('layers', layers, () => layers);
+      write('layers', layers.toString(), () => layers);
     }
 
     const [lo, hi] = m.range[l.axis];
@@ -193,7 +195,7 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
       drawn.set('names', size);
       paleNames = sideNamePlaces(m, l);
     }
-    el<Element>('faces')!.innerHTML = sectionSvg({ model: m, layout: l, faces: now.faces, startUm: now.startUm, gap: now.gap, paleNames, zUm: details ? heightOf() : null });
+    setHtml(el<Element>('faces')!, sectionSvg({ model: m, layout: l, faces: now.faces, startUm: now.startUm, gap: now.gap, paleNames, zUm: details ? heightOf() : null }));
     drawPlan(m, l, now, !!details && s.section.showMap);
     drawLook(m, l);
     drawTools(s.section);
@@ -376,7 +378,7 @@ export function createShieldSectionView(slot: HTMLElement, hooks: ShieldSectionH
       const caps = hooks.getCaps();
       if (caps.allowSectionDetails !== details) {
         details = caps.allowSectionDetails;
-        slot.innerHTML = shellHtml(t, { details });
+        setHtml(slot, shellHtml(t, { details }));
         slot.removeEventListener('click', onClick);
         drawn.clear();
         size = '';

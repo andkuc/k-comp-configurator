@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Battery holder in the Shield (#165): the measuring card of the Hardware view, opened from the part or from a finding
 import { BATTERY_PART_ID } from '../../../core/power';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { PlacedShieldPart } from '../../../types';
 import { openHolderCard } from '../../../ui/circuit/holder-editor';
 import type { WorkspaceContext } from '../../types';
 import { findSourcePart } from './session-actions';
 import type { ShieldSessionStore } from './session-store';
 
-export function renderHolderButtonHtml(part: PlacedShieldPart, t: WorkspaceContext['t']): string {
-  if (part.partDefId !== BATTERY_PART_ID) return '';
-  return `<button type="button" class="btn btn-xs" data-holder-card="${escapeHtml(part.id)}">${escapeHtml(t('holder.openCard'))}</button>`;
+export function renderHolderButtonHtml(part: PlacedShieldPart, t: WorkspaceContext['t']): Html | null {
+  if (part.partDefId !== BATTERY_PART_ID) return null;
+  return html`<button type="button" class="btn btn-xs" data-holder-card="${part.id}">${t('holder.openCard')}</button>`;
 }
 
 /** Every finished input is one step that can be undone. */

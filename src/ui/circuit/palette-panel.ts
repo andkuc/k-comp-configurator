@@ -10,7 +10,7 @@ import {
   QUICK_SOURCES,
   resolvePartChoice
 } from '../../core/circuit';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { CELL_COUNTS } from '../../core/power';
 import { t } from '../../i18n/index';
 import type { CircuitDocument, DiscretePartCategory, DiscretePartDef } from '../../types';
@@ -42,56 +42,56 @@ const LEAD_PARTS = { switch: 'supply.switch', fuse: 'supply.fuse', diode: 'suppl
 /** "More packs" stays open while the list is drawn again. */
 let isMoreOpen = false;
 
-function renderPartButton(id: string, part: DiscretePartDef, title: string, sub: string, params = part.defaultParams): string {
-  return `
-          <button type="button" class="circuit-std-btn" data-hw-add-part="${escapeHtml(id)}">
+function renderPartButton(id: string, part: DiscretePartDef, title: string, sub: string, params = part.defaultParams): Html {
+  return html`
+          <button type="button" class="circuit-std-btn" data-hw-add-part="${id}">
             ${renderPartThumbSvg(part, params)}
             <span class="circuit-std-info">
-              <strong>${escapeHtml(title)}</strong>
-              <span>${escapeHtml(sub)}</span>
+              <strong>${title}</strong>
+              <span>${sub}</span>
             </span>
           </button>`;
 }
 
-function renderStandardButton(part: DiscretePartDef, title = partName(part)): string {
+function renderStandardButton(part: DiscretePartDef, title = partName(part)): Html {
   return renderPartButton(part.id, part, title, `${part.defaultValueLabel} · ${part.pins.length}p`);
 }
 
 /** Four ready-made sources first, every other pack behind "More packs". */
-function renderPowerSectionHtml(): string {
+function renderPowerSectionHtml(): Html {
   const quick = QUICK_SOURCES.map((id) => {
     const choice = resolvePartChoice(id);
     const def = getDiscretePartDef(choice.partDefId);
     if (!def) return '';
     const { params, valueLabel } = normalizePartParamsAndLabel(def, choice.params);
     return renderPartButton(id, def, valueLabel, partName(def), params);
-  }).join('');
+  });
   const packs = (['AA', 'AAA'] as const).map((size) => {
     const chips = CELL_COUNTS.map((n) => packChoiceId(n, size))
       .filter((id) => !QUICK_SOURCES.includes(id))
-      .map((id) => `<button type="button" class="circuit-chip" data-hw-add-part="${id}">${id.slice(id.indexOf(':') + 1).replace('x', '× ')}</button>`);
-    return `<div class="circuit-chip-strip">${chips.join('')}</div>`;
+      .map((id) => html`<button type="button" class="circuit-chip" data-hw-add-part="${id}">${id.slice(id.indexOf(':') + 1).replace('x', '× ')}</button>`);
+    return html`<div class="circuit-chip-strip">${chips}</div>`;
   });
-  return `
+  return html`
         <div class="circuit-pal-section">
-          <div class="circuit-pal-sec-title">${escapeHtml(t('circuit.catPower'))}</div>
+          <div class="circuit-pal-sec-title">${t('circuit.catPower')}</div>
           <div class="circuit-std-grid">${quick}</div>
           <details class="circuit-pal-more" ${isMoreOpen ? 'open' : ''}>
-            <summary>${escapeHtml(t('supply.more'))}</summary>
-            ${packs.join('')}
+            <summary>${t('supply.more')}</summary>
+            ${packs}
           </details>
         </div>`;
 }
 
-function renderLeadPartsHtml(): string {
+function renderLeadPartsHtml(): Html {
   const buttons = Object.entries(LEAD_PARTS).map(([id, nameKey]) => {
     const def = getDiscretePartDef(id);
     return def ? renderStandardButton(def, t(nameKey)) : '';
   });
-  return `
+  return html`
         <div class="circuit-pal-section">
-          <div class="circuit-pal-sec-title">${escapeHtml(t('supply.leadParts'))}</div>
-          <div class="circuit-std-grid">${buttons.join('')}</div>
+          <div class="circuit-pal-sec-title">${t('supply.leadParts')}</div>
+          <div class="circuit-std-grid">${buttons}</div>
         </div>`;
 }
 
@@ -99,18 +99,18 @@ export function renderCircuitPalettePanelHtml(
   doc: CircuitDocument | null,
   activeCategory: DiscretePartCategory | 'all' = 'all',
   scope: CircuitUiScope = 'full'
-): string {
-  if (scope === 'power') return `<div class="circuit-pal-scroll">${renderPowerSectionHtml()}${renderLeadPartsHtml()}</div>`;
+): Html {
+  if (scope === 'power') return html`<div class="circuit-pal-scroll">${renderPowerSectionHtml()}${renderLeadPartsHtml()}</div>`;
   const customParts = doc?.customParts || [];
   const allParts = [...CORE_DISCRETE_PARTS, ...customParts];
 
-  const filterBar = `
+  const filterBar = html`
     <div class="circuit-cat-tabs" role="tablist">
-      <button type="button" class="circuit-cat-pill ${activeCategory === 'all' ? 'active' : ''}" data-circuit-cat="all">${escapeHtml(t('circuit.catAll'))}</button>
+      <button type="button" class="circuit-cat-pill ${activeCategory === 'all' ? 'active' : ''}" data-circuit-cat="all">${t('circuit.catAll')}</button>
       ${DISCRETE_CATEGORY_ORDER.map(
         (cat) =>
-          `<button type="button" class="circuit-cat-pill ${activeCategory === cat ? 'active' : ''}" data-circuit-cat="${cat}">${escapeHtml(t(CAT_I18N[cat]))}</button>`
-      ).join('')}
+          html`<button type="button" class="circuit-cat-pill ${activeCategory === cat ? 'active' : ''}" data-circuit-cat="${cat}">${t(CAT_I18N[cat])}</button>`
+      )}
     </div>`;
 
   const visibleCats = activeCategory === 'all' ? DISCRETE_CATEGORY_ORDER : [activeCategory];
@@ -119,16 +119,15 @@ export function renderCircuitPalettePanelHtml(
       if (cat === 'power') return renderPowerSectionHtml();
       const list = allParts.filter((p) => p.category === cat);
       if (list.length === 0) return '';
-      const cards = list.map((p) => renderStandardButton(p)).join('');
-      return `
+      const cards = list.map((p) => renderStandardButton(p));
+      return html`
         <div class="circuit-pal-section">
-          <div class="circuit-pal-sec-title">${escapeHtml(t(CAT_I18N[cat]))}</div>
+          <div class="circuit-pal-sec-title">${t(CAT_I18N[cat])}</div>
           <div class="circuit-std-grid">${cards}</div>
         </div>`;
-    })
-    .join('');
+    });
 
-  return `
+  return html`
     <div class="circuit-pal-scroll">
       ${filterBar}
       ${sectionsHtml}

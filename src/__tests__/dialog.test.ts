@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { html } from '../core/html';
 import { state } from '../store/state';
 import { appBus } from '../store/bus';
 import { bindUIEvents, type AppEventDeps } from '../ui/app-events';
@@ -317,7 +318,7 @@ describe('#131 two layers', () => {
 
   it('a dialog above a sheet: Escape closes the dialog, then the sheet', () => {
     const trigger = activate('#btnProjectMenu');
-    const sheet = openSheet({ title: 'Sheet', closeLabel: 'Close', html: '<button id="inSheet">x</button>', trigger });
+    const sheet = openSheet({ title: 'Sheet', closeLabel: 'Close', html: html`<button id="inSheet">x</button>`, trigger });
     openAboutModal();
     expect($('.sheet').hasAttribute('inert')).toBe(true);
     press('Escape');

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Calibrated 1:1 Paper Test-Fit Template Exporter (Decision 7A, Exact mm, Inkscape-Safe, Zero <filter>)
+import { html, joinHtml, type Html } from '../../html';
 import type { BoardProfile, IntUm, PointUm, ShieldDocument } from '../../../types';
 import { autoSilkscreenLabelToGraphic, getAutoSilkscreenLabels } from '../auto-silkscreen';
 import { resolveEffectiveOutline } from '../edge-cuts';
@@ -21,17 +22,9 @@ interface BoundsMm {
 }
 
 interface PaperTemplateResult {
-  readonly svg: string;
+  readonly svg: Html;
   readonly sheetW: number;
   readonly sheetH: number;
-}
-
-function escXml(raw: string): string {
-  return raw
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }
 
 function mapPolyPoints(pts: ReadonlyArray<PointUm>, offXMm: number, offYMm: number): string {
@@ -236,31 +229,31 @@ function buildShieldPaperTemplate(
   // 1. Wrapped calibration header & instructions
   const headerTextElems = headerLines.map(
     (line, idx) =>
-      `<text x="${marginLeft}" y="${(headerStartY + idx * headerStepY).toFixed(2)}" font-family="sans-serif" font-size="3.0" font-weight="700" fill="#0f172a">${escXml(line)}</text>`
+      html`<text x="${marginLeft}" y="${(headerStartY + idx * headerStepY).toFixed(2)}" font-family="sans-serif" font-size="3.0" font-weight="700" fill="#0f172a">${line}</text>`
   );
   const noteTextElems = calNoteLines.map(
     (line, idx) =>
-      `<text x="${marginLeft}" y="${(noteStartY + idx * noteStepY).toFixed(2)}" font-family="sans-serif" font-size="2.1" fill="#475569">${escXml(line)}</text>`
+      html`<text x="${marginLeft}" y="${(noteStartY + idx * noteStepY).toFixed(2)}" font-family="sans-serif" font-size="2.1" fill="#475569">${line}</text>`
   );
 
   // 2. Horizontal 50.0 mm calibration ruler (with 10 mm graduations)
-  const hCalTicks: string[] = [];
+  const hCalTicks: Html[] = [];
   for (let mm = 0; mm <= 50; mm += 10) {
     const tx = marginLeft + mm;
-    hCalTicks.push(`<line x1="${tx.toFixed(2)}" y1="${(hCalY - 2.4).toFixed(2)}" x2="${tx.toFixed(2)}" y2="${(hCalY + 2.4).toFixed(2)}" stroke="#0f172a" stroke-width="0.3"/>`);
-    hCalTicks.push(`<text x="${tx.toFixed(2)}" y="${(hCalY - 3.2).toFixed(2)}" text-anchor="middle" font-family="monospace" font-size="2.3" fill="#0f172a">${mm}</text>`);
+    hCalTicks.push(html`<line x1="${tx.toFixed(2)}" y1="${(hCalY - 2.4).toFixed(2)}" x2="${tx.toFixed(2)}" y2="${(hCalY + 2.4).toFixed(2)}" stroke="#0f172a" stroke-width="0.3"/>`);
+    hCalTicks.push(html`<text x="${tx.toFixed(2)}" y="${(hCalY - 3.2).toFixed(2)}" text-anchor="middle" font-family="monospace" font-size="2.3" fill="#0f172a">${mm}</text>`);
   }
 
   // 3. Vertical 50.0 mm calibration ruler
-  const vCalTicks: string[] = [];
+  const vCalTicks: Html[] = [];
   for (let mm = 0; mm <= 50; mm += 10) {
     const ty = vCalY0 + mm;
-    vCalTicks.push(`<line x1="${(vCalX - 2.2).toFixed(2)}" y1="${ty.toFixed(2)}" x2="${(vCalX + 2.2).toFixed(2)}" y2="${ty.toFixed(2)}" stroke="#0f172a" stroke-width="0.3"/>`);
-    vCalTicks.push(`<text x="${(vCalX - 2.8).toFixed(2)}" y="${(ty + 0.8).toFixed(2)}" text-anchor="end" font-family="monospace" font-size="2.1" fill="#0f172a">${mm}</text>`);
+    vCalTicks.push(html`<line x1="${(vCalX - 2.2).toFixed(2)}" y1="${ty.toFixed(2)}" x2="${(vCalX + 2.2).toFixed(2)}" y2="${ty.toFixed(2)}" stroke="#0f172a" stroke-width="0.3"/>`);
+    vCalTicks.push(html`<text x="${(vCalX - 2.8).toFixed(2)}" y="${(ty + 0.8).toFixed(2)}" text-anchor="end" font-family="monospace" font-size="2.1" fill="#0f172a">${mm}</text>`);
   }
 
   // 4. Base-board reference keep-outs (clipped strictly to shield outline so compact shields never collide with rulers or clip off-sheet)
-  const keepOutElems: string[] = [];
+  const keepOutElems: Html[] = [];
   if (mech?.keepOutZones) {
     const outMinX = frame.bounds.minX / 1000;
     const outMinY = frame.bounds.minY / 1000;
@@ -277,43 +270,42 @@ function buildShieldPaperTemplate(
       const rx = ix1 + offX;
       const ry = iy1 + offY;
       keepOutElems.push(
-        `<rect x="${rx.toFixed(3)}" y="${ry.toFixed(3)}" width="${rw.toFixed(3)}" height="${rh.toFixed(3)}" fill="none" stroke="#94a3b8" stroke-width="0.18" stroke-dasharray="1.5,1.2"/>`
+        html`<rect x="${rx.toFixed(3)}" y="${ry.toFixed(3)}" width="${rw.toFixed(3)}" height="${rh.toFixed(3)}" fill="none" stroke="#94a3b8" stroke-width="0.18" stroke-dasharray="1.5,1.2"/>`
       );
     }
   }
 
   // 5. Shield cutting outline & cutouts (including closed user Edge.Cuts loops)
-  const outlinePoly = `<polygon points="${mapPolyPoints(eff.outline.polygon, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.35"/>`;
+  const outlinePoly = html`<polygon points="${mapPolyPoints(eff.outline.polygon, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.35"/>`;
   const cutoutPolys = eff.outline.cutouts
     .map(
       (c) =>
-        `<polygon points="${mapPolyPoints(c.polygon, offX, offY)}" fill="none" stroke="#b45309" stroke-width="0.30" stroke-dasharray="2.2,1.2"/>`
-    )
-    .join('\n    ');
+        html`<polygon points="${mapPolyPoints(c.polygon, offX, offY)}" fill="none" stroke="#b45309" stroke-width="0.30" stroke-dasharray="2.2,1.2"/>`
+    );
 
   // 5b. Top silkscreen: custom graphics (text, wires, arcs, circles, polygons, SVG logos) + automatic labels
-  const silkElems: string[] = [];
-  const pushFlatSilk = (flat: FlattenedGraphic, out: string[]): void => {
+  const silkElems: Html[] = [];
+  const pushFlatSilk = (flat: FlattenedGraphic, out: Html[]): void => {
     for (const seg of flat.segments) {
       out.push(
-        `<line x1="${mapX(seg.x1Um).toFixed(3)}" y1="${mapY(seg.y1Um).toFixed(3)}" x2="${mapX(seg.x2Um).toFixed(3)}" y2="${mapY(seg.y2Um).toFixed(3)}" stroke="#1e293b" stroke-width="${Math.max(0.12, seg.widthUm / 1000).toFixed(3)}" stroke-linecap="round"/>`
+        html`<line x1="${mapX(seg.x1Um).toFixed(3)}" y1="${mapY(seg.y1Um).toFixed(3)}" x2="${mapX(seg.x2Um).toFixed(3)}" y2="${mapY(seg.y2Um).toFixed(3)}" stroke="#1e293b" stroke-width="${Math.max(0.12, seg.widthUm / 1000).toFixed(3)}" stroke-linecap="round"/>`
       );
     }
     for (const poly of flat.filledPolygons) {
       if (poly.length >= 3) {
-        out.push(`<polygon points="${mapPolyPoints(poly, offX, offY)}" fill="#1e293b" stroke="none"/>`);
+        out.push(html`<polygon points="${mapPolyPoints(poly, offX, offY)}" fill="#1e293b" stroke="none"/>`);
       }
     }
   };
   for (const flat of silkFlattened.slice(0, silkFlattened.length - autoSilk.length)) pushFlatSilk(flat, silkElems);
   for (const a of autoSilk) {
-    const segs: string[] = [];
+    const segs: Html[] = [];
     pushFlatSilk(a.flat, segs);
-    silkElems.push(`<g data-silk-label="${escXml(a.text)}">${segs.join('')}</g>`);
+    silkElems.push(html`<g data-silk-label="${a.text}">${segs}</g>`);
   }
 
   // 6. Locked header & mounting-hole precision drill crosshairs
-  const drillMarkers: string[] = [];
+  const drillMarkers: Html[] = [];
   for (const pad of pads) {
     if (!pad.drillUm || pad.drillUm <= 0) continue;
     const cx = mapX(pad.xUm);
@@ -323,20 +315,20 @@ function buildShieldPaperTemplate(
     const isHdr = pad.partRole === 'base-header';
     const col = pad.kind === 'npth' ? '#0f172a' : (isHdr ? '#dc2626' : '#334155');
 
-    drillMarkers.push(`<circle cx="${cx.toFixed(3)}" cy="${cy.toFixed(3)}" r="${r.toFixed(3)}" fill="none" stroke="${col}" stroke-width="${isHdr ? '0.24' : '0.16'}"/>`);
-    drillMarkers.push(`<line x1="${(cx - cross).toFixed(3)}" y1="${cy.toFixed(3)}" x2="${(cx + cross).toFixed(3)}" y2="${cy.toFixed(3)}" stroke="${col}" stroke-width="0.14"/>`);
-    drillMarkers.push(`<line x1="${cx.toFixed(3)}" y1="${(cy - cross).toFixed(3)}" x2="${cx.toFixed(3)}" y2="${(cy + cross).toFixed(3)}" stroke="${col}" stroke-width="0.14"/>`);
+    drillMarkers.push(html`<circle cx="${cx.toFixed(3)}" cy="${cy.toFixed(3)}" r="${r.toFixed(3)}" fill="none" stroke="${col}" stroke-width="${isHdr ? '0.24' : '0.16'}"/>`);
+    drillMarkers.push(html`<line x1="${(cx - cross).toFixed(3)}" y1="${cy.toFixed(3)}" x2="${(cx + cross).toFixed(3)}" y2="${cy.toFixed(3)}" stroke="${col}" stroke-width="0.14"/>`);
+    drillMarkers.push(html`<line x1="${cx.toFixed(3)}" y1="${(cy - cross).toFixed(3)}" x2="${cx.toFixed(3)}" y2="${(cy + cross).toFixed(3)}" stroke="${col}" stroke-width="0.14"/>`);
 
     // Highlight Pin-1 of each base header with a crisp square box for anti-mirror verification
     if (isHdr && pad.padId === '1') {
       drillMarkers.push(
-        `<rect x="${(cx - 1.1).toFixed(3)}" y="${(cy - 1.1).toFixed(3)}" width="2.200" height="2.200" fill="none" stroke="#dc2626" stroke-width="0.24"/>`
+        html`<rect x="${(cx - 1.1).toFixed(3)}" y="${(cy - 1.1).toFixed(3)}" width="2.200" height="2.200" fill="none" stroke="#dc2626" stroke-width="0.24"/>`
       );
     }
   }
 
   // 7. Component courtyards (+ red header-ID fit aid on base headers; all other names are vector silk labels)
-  const partOutlines: string[] = [];
+  const partOutlines: Html[] = [];
   for (const part of doc.parts) {
     const fp = getFootprintDef(part.footprintId);
     const b = getPartCourtyardBoundsUm(part, fp);
@@ -346,51 +338,51 @@ function buildShieldPaperTemplate(
     const h = (b.maxY - b.minY) / 1000;
     const isHdr = part.role === 'base-header';
     partOutlines.push(
-      `<rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" fill="none" stroke="${isHdr ? '#dc2626' : '#64748b'}" stroke-width="${isHdr ? '0.24' : '0.16'}" stroke-dasharray="${isHdr ? '' : '1.0,0.8'}"/>`
+      html`<rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" fill="none" stroke="${isHdr ? '#dc2626' : '#64748b'}" stroke-width="${isHdr ? '0.24' : '0.16'}" stroke-dasharray="${isHdr ? '' : '1.0,0.8'}"/>`
     );
     // The real holder is laid on this line before anything is drilled, so it is the exact outline without a margin (#165)
     const holder = parseHolderFootprintId(part.footprintId);
     if (holder) {
       const [hx, hy] = [holder.lengthUm / 2, holder.widthUm / 2];
       const corners = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([lx, ly]) => transformLocalToWorldUm(lx, ly, part));
-      partOutlines.push(`<polygon data-holder="${escXml(part.refDes)}" points="${mapPolyPoints(corners, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.30"/>`);
+      partOutlines.push(html`<polygon data-holder="${part.refDes}" points="${mapPolyPoints(corners, offX, offY)}" fill="none" stroke="#0f172a" stroke-width="0.30"/>`);
     }
     if (isHdr) {
       const ty = headerIdBelow.has(part.id) ? y + h + 2.4 : y - 0.8;
       partOutlines.push(
-        `<text x="${(x + w / 2).toFixed(3)}" y="${ty.toFixed(3)}" text-anchor="middle" font-family="monospace" font-size="2.0" fill="#b91c1c">${escXml(part.refDes)}</text>`
+        html`<text x="${(x + w / 2).toFixed(3)}" y="${ty.toFixed(3)}" text-anchor="middle" font-family="monospace" font-size="2.0" fill="#b91c1c">${part.refDes}</text>`
       );
     }
   }
 
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+  const svg = html`<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">
-  <title>${escXml(headerLine)}</title>
+  <title>${headerLine}</title>
   <rect x="0" y="0" width="${sheetW.toFixed(2)}" height="${sheetH.toFixed(2)}" fill="#ffffff"/>
   <g id="layer-calibration">
-    ${headerTextElems.join('\n    ')}
-    ${noteTextElems.join('\n    ')}
+    ${joinHtml(headerTextElems, '\n    ')}
+    ${joinHtml(noteTextElems, '\n    ')}
     <line x1="${marginLeft}" y1="${hCalY}" x2="${marginLeft + 50}" y2="${hCalY}" stroke="#0f172a" stroke-width="0.45"/>
-    ${hCalTicks.join('\n    ')}
+    ${joinHtml(hCalTicks, '\n    ')}
     <text x="${marginLeft + 52}" y="${(hCalY + 0.8).toFixed(2)}" font-family="monospace" font-size="2.3" font-weight="700" fill="#0f172a">50.0 mm CHECK</text>
     <line x1="${vCalX}" y1="${vCalY0}" x2="${vCalX}" y2="${(vCalY0 + 50).toFixed(2)}" stroke="#0f172a" stroke-width="0.45"/>
-    ${vCalTicks.join('\n    ')}
+    ${joinHtml(vCalTicks, '\n    ')}
   </g>
   <g id="layer-base-keepouts">
-    ${keepOutElems.join('\n    ')}
+    ${joinHtml(keepOutElems, '\n    ')}
   </g>
   <g id="layer-shield-cut">
     ${outlinePoly}
-    ${cutoutPolys}
+    ${joinHtml(cutoutPolys, '\n    ')}
   </g>
   <g id="layer-silkscreen">
-    ${silkElems.join('\n    ')}
+    ${joinHtml(silkElems, '\n    ')}
   </g>
   <g id="layer-parts">
-    ${partOutlines.join('\n    ')}
+    ${joinHtml(partOutlines, '\n    ')}
   </g>
   <g id="layer-drills">
-    ${drillMarkers.join('\n    ')}
+    ${joinHtml(drillMarkers, '\n    ')}
   </g>
 </svg>
 `;
@@ -408,7 +400,7 @@ export function generateShieldPaperTemplateSvg(
   board: BoardProfile,
   projectName = 'K-Comp Shield'
 ): string {
-  return buildShieldPaperTemplate(doc, board, projectName).svg;
+  return buildShieldPaperTemplate(doc, board, projectName).svg.toString();
 }
 
 /** Wraps the calibrated 1:1 SVG into a clean print-ready A4 HTML wrapper enforcing exact physical mm dimensions. */
@@ -419,11 +411,11 @@ export function generatePrintablePaperTemplateHtml(
 ): string {
   const { svg, sheetW, sheetH } = buildShieldPaperTemplate(doc, board, projectName);
   const pageSize = sheetW > 186 && sheetW > sheetH ? 'A4 landscape' : 'A4';
-  return `<!DOCTYPE html>
+  return html`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>${escXml(projectName)} — 1:1 Paper Test-Fit</title>
+<title>${projectName} — 1:1 Paper Test-Fit</title>
 <style>
   @page { size: ${pageSize}; margin: 10mm; }
   body { margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
@@ -442,5 +434,5 @@ export function generatePrintablePaperTemplateHtml(
 <div class="sheet">${svg}</div>
 </body>
 </html>
-`;
+`.toString();
 }

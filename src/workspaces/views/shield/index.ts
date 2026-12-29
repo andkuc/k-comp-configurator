@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy-Loaded 4-Phase 2-Layer Plug-In Shield PCB Layout Workspace Module
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { isLightTheme } from '../../../store/ui-session';
 import { settingsStore } from '../../../store';
 import { appBus } from '../../../store/bus';
 import type { DerivedWorkspace } from '../../../types';
 import type { WorkspaceContext, WorkspaceModule } from '../../types';
+import { setHtml } from '../../../ui/markup';
 import { renderShieldCanvas2D } from './canvas-renderer';
 import {
   bindShieldHeaderEvents,
@@ -91,7 +92,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
   });
 
   const cliKeyboard = createCliKeyboard(() => host?.querySelector<HTMLElement>('[data-shield-cli-slot]') ?? null);
-  const renderLoadingHtml = (text: string): string => `<div class="shield-3d-loading">${escapeHtml(text)}</div>`;
+  const renderLoadingHtml = (text: string): Html => html`<div class="shield-3d-loading">${text}</div>`;
   const switchView = (): void => {
     refreshChrome();
     drawCanvas();
@@ -204,7 +205,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       bindShieldHudEvents(hudSlot, chromeHost);
     }
     // Below the desktop width grid and layers are sheets
-    const popHtml = mobile.active ? '' : renderShieldGridDialogHtml(store, caps, context.t) + renderShieldLayerPopoverHtml(store, caps, context.t);
+    const popHtml = mobile.active ? null : html`${renderShieldGridDialogHtml(store, caps, context.t)}${renderShieldLayerPopoverHtml(store, caps, context.t)}`;
     if (popSlot && redraw.draw(popSlot, popHtml)) {
       bindShieldGridDialogEvents(popSlot, store, refreshPanels);
       bindShieldLayerPopoverEvents(popSlot, store, optionsHandlers.onHeaderRefresh);
@@ -229,9 +230,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     const inspectorHtml = mobile.active && mobile.section === 'check'
       ? renderShieldCheckHtml(store, context.t)
       : renderShieldInspectorHtml(store, context.t, project, getCaps());
-    for (const [column, html] of [['.shield-palette', renderShieldPaletteHtml(store, context.t)], ['.shield-inspector', inspectorHtml]]) {
+    for (const [column, content] of [['.shield-palette', renderShieldPaletteHtml(store, context.t)], ['.shield-inspector', inspectorHtml]] as const) {
       const el = host.querySelector<HTMLElement>(column);
-      if (el && redraw.draw(el, html)) bindShieldPanelEvents(el, store, panelHandlers);
+      if (el && redraw.draw(el, content)) bindShieldPanelEvents(el, store, panelHandlers);
     }
   };
   const refreshPanels = (): void => {
@@ -317,7 +318,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
 
   function renderUnsupported(derived: DerivedWorkspace): void {
     if (!host || !context) return;
-    host.innerHTML = renderUnsupportedShieldHtml(derived, context.t);
+    setHtml(host, renderUnsupportedShieldHtml(derived, context.t));
     host.querySelector<HTMLElement>('[data-ws-return]')?.addEventListener('click', () => {
       void context?.switchWorkspace('hardware');
     });
@@ -336,7 +337,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       return;
     }
 
-    host.innerHTML = `
+    setHtml(host, html`
       <div class="shield-ws-shell">
         <div class="shield-header-bar">
           <div data-shield-header-slot></div>
@@ -356,9 +357,9 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
             <div data-shield-status-slot></div>
             <div class="shield-touch-slot" data-shield-touch-slot></div>
           </div>
-          <aside class="shield-inspector" aria-label="${escapeHtml(t('shield.inspectorTitle'))}"></aside>
+          <aside class="shield-inspector" aria-label="${t('shield.inspectorTitle')}"></aside>
         </div>
-      </div>`;
+      </div>`);
 
     canvas = host.querySelector<HTMLCanvasElement>('.shield-canvas');
     slot3d = host.querySelector<HTMLElement>('[data-shield-3d-slot]');

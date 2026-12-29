@@ -243,12 +243,12 @@ describe('#73 solder-side view — rendering', () => {
     expect(calls).not.toContain('transform');
     for (const a of scaleArgs) expect(a.every((v) => v > 0)).toBe(true);
 
-    const hud = renderCanvasHudHtml(store, tMock);
+    const hud = String(renderCanvasHudHtml(store, tMock));
     expect(hud).toContain('data-shield-view-below');
     expect(hud).toContain('shield.viewFromBelowBadge');
     expect(hud).toMatch(/data-act="view-below" aria-pressed="true"/);
     store.setViewFromBelow(false, W, H);
-    expect(renderCanvasHudHtml(store, tMock)).not.toContain('data-shield-view-below');
+    expect(String(renderCanvasHudHtml(store, tMock))).not.toContain('data-shield-view-below');
   });
 });
 

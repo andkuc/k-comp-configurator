@@ -8,8 +8,9 @@ import {
   type ShieldCliHost,
   type ShieldCliResult
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
+import { setHtml } from '../../../ui/markup';
 import { buildShieldCliAutocompleteContext } from './cli-host';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities, ShieldSkillLevel } from './skill-capabilities';
@@ -37,23 +38,22 @@ export function renderShieldCommandBarHtml(params: {
   readonly feedback: ShieldCliResult | null;
   readonly candidates: ReadonlyArray<string>;
   readonly t: WorkspaceContext['t'];
-}): string {
+}): Html | null {
   const { open, autoType = true, caps, feedback, candidates, t } = params;
-  if (!caps.showCommandLineToggle || !open) return '';
+  if (!caps.showCommandLineToggle || !open) return null;
 
   const candHtml =
     candidates.length > 1
-      ? `<div class="shield-cli-suggest" data-shield-cli-suggest>${candidates
+      ? html`<div class="shield-cli-suggest" data-shield-cli-suggest>${candidates
           .slice(0, 8)
-          .map((c) => `<button type="button" class="shield-cli-chip" data-cli-pick="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
-          .join('')}</div>`
+          .map((c) => html`<button type="button" class="shield-cli-chip" data-cli-pick="${c}">${c}</button>`)}</div>`
       : '';
 
   const fbCls = feedback ? `is-${feedback.severity}` : '';
   const fbText = feedback ? feedback.message : t('shield.cliReadyHint');
   const autoTip = autoType ? t('shield.cliAutoTypeTipOn') : t('shield.cliAutoTypeTipOff');
 
-  return `
+  return html`
     <div class="shield-cli-bar" data-shield-cli-bar>
       <div class="shield-cli-row">
         <span class="shield-cli-prompt" aria-hidden="true">&gt;</span>
@@ -66,12 +66,12 @@ export function renderShieldCommandBarHtml(params: {
           autocorrect="off"
           enterkeyhint="go"
           spellcheck="false"
-          placeholder="${escapeHtml(t('shield.cliPlaceholder'))}"
-          aria-label="${escapeHtml(t('shield.cliLabel'))}"
+          placeholder="${t('shield.cliPlaceholder')}"
+          aria-label="${t('shield.cliLabel')}"
         />
-        <span class="shield-cli-feedback ${fbCls}" data-shield-cli-feedback role="status">${escapeHtml(fbText)}</span>
-        <button type="button" class="btn btn-xs shield-cli-autotype ${autoType ? 'active' : ''}" data-shield-cli-autotype aria-pressed="${autoType}" title="${escapeHtml(autoTip)}">${escapeHtml(t('shield.cliAutoTypeBtn'))}</button>
-        <button type="button" class="btn btn-xs shield-cli-close" data-shield-cli-close title="${escapeHtml(t('shield.cliToggleTip'))}" aria-label="Close">✕</button>
+        <span class="shield-cli-feedback ${fbCls}" data-shield-cli-feedback role="status">${fbText}</span>
+        <button type="button" class="btn btn-xs shield-cli-autotype ${autoType ? 'active' : ''}" data-shield-cli-autotype aria-pressed="${String(autoType)}" title="${autoTip}">${t('shield.cliAutoTypeBtn')}</button>
+        <button type="button" class="btn btn-xs shield-cli-close" data-shield-cli-close title="${t('shield.cliToggleTip')}" aria-label="Close">✕</button>
       </div>
       ${candHtml}
     </div>`;
@@ -133,10 +133,9 @@ export function createShieldCommandBarController(
       const div = document.createElement('div');
       div.className = 'shield-cli-suggest';
       div.setAttribute('data-shield-cli-suggest', '');
-      div.innerHTML = lastCandidates
+      setHtml(div, html`${lastCandidates
         .slice(0, 8)
-        .map((c) => `<button type="button" class="shield-cli-chip" data-cli-pick="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
-        .join('');
+        .map((c) => html`<button type="button" class="shield-cli-chip" data-cli-pick="${c}">${c}</button>`)}`);
       bar.appendChild(div);
       bindSuggestionPicks(slot, t);
     }
@@ -182,14 +181,14 @@ export function createShieldCommandBarController(
       return;
     }
 
-    slot.innerHTML = renderShieldCommandBarHtml({
+    setHtml(slot, renderShieldCommandBarHtml({
       open,
       autoType,
       caps,
       feedback: lastFeedback,
       candidates: lastCandidates,
       t
-    });
+    }));
 
     const inp = slot.querySelector<HTMLInputElement>('[data-shield-cli-input]');
     const autoBtn = slot.querySelector<HTMLButtonElement>('[data-shield-cli-autotype]');

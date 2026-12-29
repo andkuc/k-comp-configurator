@@ -168,12 +168,12 @@ describe('Python Syntax Highlighter, DOM Sync & Project Persistence', () => {
   beforeEach(() => resetMicroPythonTestEnv('esp32-s3-devkit'));
 
   it('highlights MicroPython syntax tokens cleanly and escapes HTML entities', () => {
-    const html = highlightPythonCode('i2c = I2C(0, freq=400_000)  # <safe> & "ok"');
+    const html = String(highlightPythonCode('i2c = I2C(0, freq=400_000)  # <safe> & "ok"'));
     expect(html).toContain('<span class="tok-type">I2C</span>');
     expect(html).toContain('<span class="tok-num">400_000</span>');
     expect(html).toContain('<span class="tok-com"># &lt;safe&gt; &amp; &quot;ok&quot;</span>');
 
-    const kwHtml = highlightPythonCode('def setup(): return True');
+    const kwHtml = String(highlightPythonCode('def setup(): return True'));
     expect(kwHtml).toContain('<span class="tok-kw">def</span>');
     expect(kwHtml).toContain('<span class="tok-fn">setup</span>');
     expect(kwHtml).toContain('<span class="tok-kw">return</span>');

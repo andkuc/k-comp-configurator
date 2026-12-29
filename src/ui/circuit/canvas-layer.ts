@@ -4,7 +4,7 @@
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import { getDiscretePartDef } from '../../core/circuit';
 import { getRotatedBoxBounds, type Point2D } from '../../core/routing';
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
@@ -14,6 +14,7 @@ import type { CircuitDocument, CircuitPartInstance } from '../../types';
 import { $ } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { setTouchTarget } from '../input/touch-model';
+import { setHtml } from '../markup';
 import { canvasDrags } from '../workbench/canvas-drag';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 import { isClickIgnored } from '../workbench/click-guard';
@@ -124,11 +125,11 @@ export function renderCircuitWorkbenchLayer(
     g.setAttribute('data-circuit-card', part.id);
     g.setAttribute('transform', `translate(${pos.x}, ${pos.y})`);
     g.style.cursor = 'grab';
-    g.innerHTML = renderFramelessCircuitPartSvg(part, def, {
+    setHtml(g, renderFramelessCircuitPartSvg(part, def, {
       selected: selectedId === part.id,
       lightTheme: light,
       pendingPinKey: pendingKey
-    });
+    }));
 
     const selection = {
       isSelected: () => canvasSelection.partId() === part.id,
@@ -183,12 +184,12 @@ export function renderCircuitWorkbenchLayer(
       const wireByTap = (): void => { if (pid) cb.onClickPartPin(part.id, pid, true); };
       bindCanvasInfo(pinEl, (touch) => {
         const netTxt = netId
-          ? `<span class="badge">${escapeHtml(netLabels.get(netId) || netId.replace(/^NET_/, ''))}</span>`
-          : `<span class="tip-muted">${escapeHtml(t('circuit.unconnected'))}</span>`;
+          ? html`<span class="badge">${netLabels.get(netId) || netId.replace(/^NET_/, '')}</span>`
+          : html`<span class="tip-muted">${t('circuit.unconnected')}</span>`;
         const hint = t(touch ? 'touch.pinHint' : 'circuit.tipPinConnect');
         return {
           netId,
-          html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(pinName)}</strong> ${netTxt}<br><span class="tip-accent">${escapeHtml(hint)}</span>`
+          html: html`<strong>${part.refDes} · ${pinName}</strong> ${netTxt}<br><span class="tip-accent">${hint}</span>`
         };
       }, {
         key: `cpin:${part.id}:${pid}`,
@@ -216,9 +217,9 @@ export function renderCircuitWorkbenchLayer(
 
     // Component body tooltip (a pin puts its own over it)
     bindCanvasInfo(g, (touch) => {
-      const value = part.valueLabel ? `<span class="badge">${escapeHtml(part.valueLabel)}</span>` : '';
+      const value = part.valueLabel ? html`<span class="badge">${part.valueLabel}</span>` : '';
       const hint = t(touch ? 'touch.cardHint' : 'circuit.tipCardHint');
-      return { html: `<strong>${escapeHtml(part.refDes)} · ${escapeHtml(partName(def))}</strong> ${value}<br><span class="tip-muted">${escapeHtml(hint)}</span>` };
+      return { html: html`<strong>${part.refDes} · ${partName(def)}</strong> ${value}<br><span class="tip-muted">${hint}</span>` };
     }, {
       key: `part:${part.id}`,
       solid: true,

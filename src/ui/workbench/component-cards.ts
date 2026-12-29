@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Draws the cards of all modules, also of those plugged into the wireless slot of the board. Moving and turning: ./card-drag.
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { usesTouchSizes } from '../layout/viewport';
@@ -107,8 +107,7 @@ function renderMountedWirelessModules(compLayer: Element): PlacedComponentEntry[
       if (!isClickIgnored()) toggleModule(inst.instanceId);
     });
     bindCanvasInfo(cardG, (touch) => ({
-      html: `<strong>${escapeHtml(getDisplayLabel(def))}</strong> (${escapeHtml(def.voltage)})<br><span class="tip-accent">${escapeHtml(t('tip.mountedSlot'))}</span>`
-        + (touch ? `<br><span class="tip-muted">${escapeHtml(t('touch.actionsHint'))}</span>` : '')
+      html: html`<strong>${getDisplayLabel(def)}</strong> (${def.voltage})<br><span class="tip-accent">${t('tip.mountedSlot')}</span>${touch && html`<br><span class="tip-muted">${t('touch.actionsHint')}</span>`}`
     }), { key: `card:${inst.instanceId}`, solid: true, ...moduleTouch(inst, def) });
 
     compLayer.appendChild(cardG);

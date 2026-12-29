@@ -3,14 +3,16 @@
 // Sheet (#91, #92): the one modal panel of the mobile shell. Texts and content come from the caller, focus and page from
 // dialog.ts (#131).
 // Looks: `.sheet*` in 03-mobile.css (< 1024 px only), from the bottom on compact widths, from the right on medium ones.
+import { html, type Html } from '../../core/html';
+import { setHtml } from '../markup';
 import { enterLayer, focusPageIfLost, focusables, leaveLayer } from './dialog';
 
 export interface SheetOptions {
   title: string;
   /** Accessible name of the ✕ button. */
   closeLabel: string;
-  /** Inner HTML of the scrolling body; the caller escapes its texts. */
-  html: string;
+  /** Content of the scrolling body; without it the caller fills `body` itself. */
+  html?: Html;
   /** Gets the focus back on close; default: whatever had it before, else the region behind the sheet. */
   trigger?: HTMLElement | null;
   /** Selector inside the body to focus first; default: the first focusable element there. */
@@ -31,19 +33,19 @@ export function openSheet(opts: SheetOptions): SheetHandle {
 
   const root = document.createElement('div');
   root.className = 'sheet';
-  root.innerHTML = `
+  setHtml(root, html`
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
       <div class="sheet-head">
         <h2 id="sheetTitle" class="sheet-title"></h2>
         <button type="button" class="sheet-close">✕</button>
       </div>
       <div class="sheet-body"></div>
-    </div>`;
+    </div>`);
   const body = root.querySelector<HTMLElement>('.sheet-body')!;
   const closeBtn = root.querySelector<HTMLElement>('.sheet-close')!;
   root.querySelector<HTMLElement>('.sheet-title')!.textContent = opts.title;
   closeBtn.setAttribute('aria-label', opts.closeLabel);
-  body.innerHTML = opts.html;
+  if (opts.html) setHtml(body, opts.html);
 
   const handle: SheetHandle = {
     body,

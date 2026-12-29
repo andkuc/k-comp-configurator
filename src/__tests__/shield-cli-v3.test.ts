@@ -259,14 +259,14 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     const pro = getShieldSkillCapabilities('professional');
 
     // Status bar toggle button gating
-    expect(renderShieldStatusBarHtml(store, beg, tMock, false)).not.toContain('data-toggle-cli');
-    expect(renderShieldStatusBarHtml(store, mid, tMock, false)).toContain('data-toggle-cli');
-    expect(renderShieldStatusBarHtml(store, pro, tMock, true)).toContain('data-toggle-cli');
+    expect(String(renderShieldStatusBarHtml(store, beg, tMock, false))).not.toContain('data-toggle-cli');
+    expect(String(renderShieldStatusBarHtml(store, mid, tMock, false))).toContain('data-toggle-cli');
+    expect(String(renderShieldStatusBarHtml(store, pro, tMock, true))).toContain('data-toggle-cli');
 
     // HTML rendering gating
-    expect(renderShieldCommandBarHtml({ open: true, caps: beg, feedback: null, candidates: [], t: tMock })).toBe('');
-    expect(renderShieldCommandBarHtml({ open: false, caps: mid, feedback: null, candidates: [], t: tMock })).toBe('');
-    expect(renderShieldCommandBarHtml({ open: true, caps: pro, feedback: null, candidates: [], t: tMock })).toContain('data-shield-cli-input');
+    expect(renderShieldCommandBarHtml({ open: true, caps: beg, feedback: null, candidates: [], t: tMock })).toBeNull();
+    expect(renderShieldCommandBarHtml({ open: false, caps: mid, feedback: null, candidates: [], t: tMock })).toBeNull();
+    expect(String(renderShieldCommandBarHtml({ open: true, caps: pro, feedback: null, candidates: [], t: tMock }))).toContain('data-shield-cli-input');
 
     // Controller default states & DOM keyboard flow
     const host = createShieldCliHost(store, () => pro, { fitCanvas: () => {}, zoomBy: () => {}, panTo: () => {} });
@@ -385,26 +385,26 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     const pro = getShieldSkillCapabilities('professional');
 
     // 1. No empty-state banner on the PCB canvas when zero parts are placed
-    const hudHtml = renderCanvasHudHtml(store, tMock);
+    const hudHtml = String(renderCanvasHudHtml(store, tMock));
     expect(hudHtml).not.toContain('shield-empty-banner');
     expect(hudHtml).not.toContain('shield.emptyCanvasHint');
 
     // 2. Right Inspector is decluttered (no outline W/H, mode, or keep-out checkboxes)
-    const inspHtml = renderShieldInspectorHtml(store, tMock, derived, pro);
+    const inspHtml = String(renderShieldInspectorHtml(store, tMock, derived, pro));
     expect(inspHtml).not.toContain('data-outline-w');
     expect(inspHtml).not.toContain('data-outline-zone');
     expect(inspHtml).not.toContain('data-outline-inspector');
 
     // 3. Top Options Bar carries inline W/H + clickable Keep-Outs & Outline checkbox dropdown
     store.changePreset('full-cutout');
-    const optClosed = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    const optClosed = String(renderShieldOptionsBarHtml(store, derived, pro, tMock));
     expect(optClosed).toContain('data-outline-w');
     expect(optClosed).toContain('data-outline-h');
     expect(optClosed).toContain('data-toggle-outline-menu');
     expect(optClosed).not.toContain('data-shield-outline-dropdown');
 
     store.togglePopover('outline');
-    const optOpen = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    const optOpen = String(renderShieldOptionsBarHtml(store, derived, pro, tMock));
     expect(optOpen).toContain('data-shield-outline-dropdown');
     expect(optOpen).toContain('data-outline-auto-cutout');
     expect(optOpen).toContain('data-outline-zone=');
@@ -413,12 +413,12 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
     expect(formatShieldLayerName('F.SilkS', tMock)).toBe('shield.layerFSilk');
     expect(formatShieldLayerName('Edge.Cuts', tMock)).toBe('shield.layerEdge');
     store.openPopover = 'layers';
-    const layerPopHtml = renderShieldLayerPopoverHtml(store, pro, tMock);
+    const layerPopHtml = String(renderShieldLayerPopoverHtml(store, pro, tMock));
     expect(layerPopHtml).toContain('>shield.layerFSilk<');
     expect(layerPopHtml).not.toContain('<span class="shield-layer-id">F.SilkS</span>');
 
     store.setToolMode('text');
-    const textOptHtml = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    const textOptHtml = String(renderShieldOptionsBarHtml(store, derived, pro, tMock));
     expect(textOptHtml).toContain('>shield.layerFSilk</option>');
     expect(textOptHtml).not.toContain('>F.SilkS</option>');
 

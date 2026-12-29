@@ -11,7 +11,7 @@ import {
   parseJumperPitchMm,
   STANDOFF_LENGTH_PRESETS_MM
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type {
   MetricThreadSize,
   MountingSide,
@@ -29,37 +29,37 @@ export function renderMechPartControlsHtml(
   part: PlacedShieldPart,
   store: ShieldSessionStore,
   t: WorkspaceContext['t']
-): string {
+): Html | null {
   // Case 0: Wire Jumper (0 Ohm bridge for single-sided classroom PCBs)
   if (part.role === 'jumper') {
     const curPitch = parseJumperPitchMm(part.footprintId) ?? 10.16;
     const curNet = part.padNets['1'] || '';
     const pitchChips = JUMPER_PITCH_PRESETS_MM.map(
       (rm) =>
-        `<button type="button" class="btn btn-xs ${Math.abs(curPitch - rm) < 0.05 ? 'btn-primary' : ''}" data-jmp-pitch="${rm}">${rm}</button>`
-    ).join('');
+        html`<button type="button" class="btn btn-xs ${Math.abs(curPitch - rm) < 0.05 ? 'btn-primary' : ''}" data-jmp-pitch="${rm}">${rm}</button>`
+    );
     const netOpts = [
-      `<option value="" ${!curNet ? 'selected' : ''}>${escapeHtml(t('shield.jumperAutoNet'))}</option>`,
+      html`<option value="" ${!curNet ? 'selected' : ''}>${t('shield.jumperAutoNet')}</option>`,
       ...(store.doc?.nets || []).map(
-        (n) => `<option value="${escapeHtml(n.id)}" ${n.id === curNet ? 'selected' : ''}>${escapeHtml(n.label)}</option>`
+        (n) => html`<option value="${n.id}" ${n.id === curNet ? 'selected' : ''}>${n.label}</option>`
       )
-    ].join('');
-    return `
-      <div data-jmp-part-id="${escapeHtml(part.id)}">
+    ];
+    return html`
+      <div data-jmp-part-id="${part.id}">
         <div class="shield-field">
-          <span>${escapeHtml(t('shield.jumperPitch'))}</span>
+          <span>${t('shield.jumperPitch')}</span>
           <div class="shield-prop-actions" style="flex-wrap:wrap">${pitchChips}</div>
         </div>
         <label class="shield-field">
-          <span>${escapeHtml(t('shield.jumperNet'))}</span>
+          <span>${t('shield.jumperNet')}</span>
           <select class="shield-select shield-select-full" data-jmp-net>${netOpts}</select>
         </label>
-        <p class="shield-muted" style="font-size:var(--fs-2xs);margin:2px 0 0">${escapeHtml(t('shield.jumperHint'))}</p>
+        <p class="shield-muted" style="font-size:var(--fs-2xs);margin:2px 0 0">${t('shield.jumperHint')}</p>
       </div>`;
   }
 
   const isMech = part.role === 'mounting-hole' || part.role === 'standoff';
-  if (!isMech) return '';
+  if (!isMech) return null;
 
   const stackMm = store.assembly ? Math.round((store.assembly.stackHeightUm / 1000) * 10) / 10 : 11;
 
@@ -70,28 +70,26 @@ export function renderMechPartControlsHtml(
     const exactMetric = METRIC_THREAD_SIZES.find((th) => Math.abs(getMetricHardwareSpec(th).drillMm - drillMm) < 0.04);
     const threadOpts = [
       ...METRIC_THREAD_SIZES.map(
-        (th) => `<option value="${th}" ${th === exactMetric ? 'selected' : ''}>${th} (Ø${getMetricHardwareSpec(th).drillMm.toFixed(1)} mm)</option>`
+        (th) => html`<option value="${th}" ${th === exactMetric ? 'selected' : ''}>${th} (Ø${getMetricHardwareSpec(th).drillMm.toFixed(1)} mm)</option>`
       ),
-      `<option value="__custom__" ${!exactMetric ? 'selected' : ''}>${escapeHtml(t('shield.holeCustom'))} (Ø${drillMm.toFixed(1)} mm)</option>`
-    ].join('');
+      html`<option value="__custom__" ${!exactMetric ? 'selected' : ''}>${t('shield.holeCustom')} (Ø${drillMm.toFixed(1)} mm)</option>`
+    ];
 
-    return `
+    return html`
       ${
         !part.locked
-          ? `<label class="shield-field">
-               <span>${escapeHtml(t('shield.standoffThread'))}</span>
-               <select class="shield-select shield-select-full" data-mech-hole-thread="${escapeHtml(part.id)}">${threadOpts}</select>
+          ? html`<label class="shield-field">
+               <span>${t('shield.standoffThread')}</span>
+               <select class="shield-select shield-select-full" data-mech-hole-thread="${part.id}">${threadOpts}</select>
              </label>
              <label class="shield-field">
-               <span>${escapeHtml(t('shield.holeDiameter'))}</span>
-               <input type="number" class="shield-silk-input" min="1" max="15" step="0.1" value="${drillMm.toFixed(1)}" data-mech-hole-diam="${escapeHtml(part.id)}"/>
+               <span>${t('shield.holeDiameter')}</span>
+               <input type="number" class="shield-silk-input" min="1" max="15" step="0.1" value="${drillMm.toFixed(1)}" data-mech-hole-diam="${part.id}"/>
              </label>`
           : ''
       }
       <div class="shield-prop-actions">
-        <button type="button" class="btn btn-xs btn-primary" data-mech-equip-one="${escapeHtml(part.id)}">⬡ ${escapeHtml(
-          part.locked ? t('shield.equipStandoff') : t('shield.convertToStandoff')
-        )}</button>
+        <button type="button" class="btn btn-xs btn-primary" data-mech-equip-one="${part.id}">⬡ ${part.locked ? t('shield.equipStandoff') : t('shield.convertToStandoff')}</button>
       </div>`;
   }
 
@@ -103,13 +101,13 @@ export function renderMechPartControlsHtml(
     fasteners.length > 0 ? fasteners.map((f) => `${f.quantity}× ${f.comment}`).join(' + ') : '—';
 
   const threadOpts = METRIC_THREAD_SIZES.map(
-    (th) => `<option value="${th}" ${th === sp.thread ? 'selected' : ''}>${th} (Ø${getMetricHardwareSpec(th).drillMm.toFixed(1)} · SW${getMetricHardwareSpec(th).hexAcrossFlatsMm})</option>`
-  ).join('');
+    (th) => html`<option value="${th}" ${th === sp.thread ? 'selected' : ''}>${th} (Ø${getMetricHardwareSpec(th).drillMm.toFixed(1)} · SW${getMetricHardwareSpec(th).hexAcrossFlatsMm})</option>`
+  );
 
   const presetChips = STANDOFF_LENGTH_PRESETS_MM.map(
     (len) =>
-      `<button type="button" class="btn btn-xs ${Math.abs(sp.lengthMm - len) < 0.05 ? 'btn-primary' : ''}" data-st-len-preset="${len}">${len}</button>`
-  ).join('');
+      html`<button type="button" class="btn btn-xs ${Math.abs(sp.lengthMm - len) < 0.05 ? 'btn-primary' : ''}" data-st-len-preset="${len}">${len}</button>`
+  );
 
   const matOpts: Array<{ id: StandoffMaterial; label: string }> = [
     { id: 'brass', label: t('shield.matBrass') },
@@ -119,34 +117,34 @@ export function renderMechPartControlsHtml(
   ];
 
   const isHex = sp.form === 'hex';
-  return `
-    <div data-mech-part-id="${escapeHtml(part.id)}">
+  return html`
+    <div data-mech-part-id="${part.id}">
       ${
         !part.locked
-          ? `<label class="shield-field">
-               <span>${escapeHtml(t('shield.standoffThread'))}</span>
+          ? html`<label class="shield-field">
+               <span>${t('shield.standoffThread')}</span>
                <select class="shield-select shield-select-full" data-st-thread>${threadOpts}</select>
              </label>`
-          : `<div class="shield-kv"><span>${escapeHtml(t('shield.standoffThread'))}</span><strong>${escapeHtml(sp.thread)} · SW${spec.hexAcrossFlatsMm}</strong></div>`
+          : html`<div class="shield-kv"><span>${t('shield.standoffThread')}</span><strong>${sp.thread} · SW${spec.hexAcrossFlatsMm}</strong></div>`
       }
       <div class="shield-field">
-        <span>${escapeHtml(t('shield.standoffForm'))}</span>
+        <span>${t('shield.standoffForm')}</span>
         <div class="shield-prop-actions">
-          <button type="button" class="btn btn-xs ${isHex ? 'btn-primary' : ''}" data-st-form="hex">⬡ ${escapeHtml(t('shield.standoffHex'))}</button>
-          <button type="button" class="btn btn-xs ${!isHex ? 'btn-primary' : ''}" data-st-form="round">◯ ${escapeHtml(t('shield.standoffRound'))}</button>
+          <button type="button" class="btn btn-xs ${isHex ? 'btn-primary' : ''}" data-st-form="hex">⬡ ${t('shield.standoffHex')}</button>
+          <button type="button" class="btn btn-xs ${!isHex ? 'btn-primary' : ''}" data-st-form="round">◯ ${t('shield.standoffRound')}</button>
         </div>
       </div>
       ${
         isHex
-          ? `<div class="shield-field">
-               <span>${escapeHtml(t('shield.standoffGender'))}</span>
+          ? html`<div class="shield-field">
+               <span>${t('shield.standoffGender')}</span>
                <div class="shield-prop-actions">
                  <button type="button" class="btn btn-xs ${sp.gender === 'ff' ? 'btn-primary' : ''}" data-st-gender="ff">F/F</button>
                  <button type="button" class="btn btn-xs ${sp.gender === 'mf' ? 'btn-primary' : ''}" data-st-gender="mf">M/F</button>
                  <button type="button" class="btn btn-xs ${sp.gender === 'mm' ? 'btn-primary' : ''}" data-st-gender="mm">M/M</button>
                  ${
                    sp.gender === 'mf'
-                     ? `<button type="button" class="btn btn-xs ${sp.flipStud ? 'btn-primary' : ''}" data-st-flip-stud>${escapeHtml(t('shield.standoffFlipStud'))}</button>`
+                     ? html`<button type="button" class="btn btn-xs ${sp.flipStud ? 'btn-primary' : ''}" data-st-flip-stud>${t('shield.standoffFlipStud')}</button>`
                      : ''
                  }
                </div>
@@ -154,35 +152,35 @@ export function renderMechPartControlsHtml(
           : ''
       }
       <div class="shield-field">
-        <span>${escapeHtml(t('shield.standoffLength'))}</span>
+        <span>${t('shield.standoffLength')}</span>
         <div class="shield-prop-actions">
-          <input type="number" class="shield-silk-input" style="max-width:74px" min="3" max="40" step="0.5" value="${escapeHtml(sp.lengthMm)}" data-st-len-input/>
-          <button type="button" class="btn btn-xs" data-st-len-preset="${stackMm}">${escapeHtml(t('shield.standoffMatchStack'))} (${stackMm} mm)</button>
+          <input type="number" class="shield-silk-input" style="max-width:74px" min="3" max="40" step="0.5" value="${sp.lengthMm}" data-st-len-input/>
+          <button type="button" class="btn btn-xs" data-st-len-preset="${stackMm}">${t('shield.standoffMatchStack')} (${stackMm} mm)</button>
         </div>
         <div class="shield-prop-actions" style="flex-wrap:wrap;margin-top:4px">${presetChips}</div>
       </div>
       <label class="shield-field">
-        <span>${escapeHtml(t('shield.standoffMaterial'))}</span>
+        <span>${t('shield.standoffMaterial')}</span>
         <select class="shield-select shield-select-full" data-st-mat>
-          ${matOpts.map((m) => `<option value="${m.id}" ${m.id === sp.material ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
+          ${matOpts.map((m) => html`<option value="${m.id}" ${m.id === sp.material ? 'selected' : ''}>${m.label}</option>`)}
         </select>
       </label>
       <div class="shield-field">
-        <span>${escapeHtml(t('shield.standoffSide'))}</span>
+        <span>${t('shield.standoffSide')}</span>
         <div class="shield-prop-actions">
-          <button type="button" class="btn btn-xs ${part.side === 'bottom' ? 'btn-primary' : ''}" data-st-side="bottom">${escapeHtml(t('shield.standoffSideBottom'))}</button>
-          <button type="button" class="btn btn-xs ${part.side === 'top' ? 'btn-primary' : ''}" data-st-side="top">${escapeHtml(t('shield.standoffSideTop'))}</button>
+          <button type="button" class="btn btn-xs ${part.side === 'bottom' ? 'btn-primary' : ''}" data-st-side="bottom">${t('shield.standoffSideBottom')}</button>
+          <button type="button" class="btn btn-xs ${part.side === 'top' ? 'btn-primary' : ''}" data-st-side="top">${t('shield.standoffSideTop')}</button>
         </div>
       </div>
       <label class="shield-field" style="flex-direction:row;align-items:center;gap:6px;cursor:pointer">
         <input type="checkbox" data-st-fasteners ${sp.includeFasteners !== false ? 'checked' : ''}/>
-        <span>${escapeHtml(t('shield.standoffFasteners'))}</span>
+        <span>${t('shield.standoffFasteners')}</span>
       </label>
-      <div class="shield-muted" style="font-size:var(--fs-2xs)">${escapeHtml(fastenerSummary)}</div>
+      <div class="shield-muted" style="font-size:var(--fs-2xs)">${fastenerSummary}</div>
       ${
         part.locked
-          ? `<div class="shield-prop-actions" style="margin-top:4px">
-               <button type="button" class="btn btn-xs btn-danger" data-mech-unequip="${escapeHtml(part.id)}">✕ ${escapeHtml(t('shield.removeStandoff'))}</button>
+          ? html`<div class="shield-prop-actions" style="margin-top:4px">
+               <button type="button" class="btn btn-xs btn-danger" data-mech-unequip="${part.id}">✕ ${t('shield.removeStandoff')}</button>
              </div>`
           : ''
       }

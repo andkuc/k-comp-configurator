@@ -3,11 +3,12 @@
 // Waiting Circuit Wire: one pin is chosen, the second one is still to come. Banner, drop rings and, with a mouse or pen,
 // the preview cable to the pointer. A finger has no position between taps, so it gets the rings alone (#95).
 import { getDiscretePartDef } from '../../core/circuit';
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import type { Point2D } from '../../core/routing';
 import { t } from '../../i18n/index';
 import type { CircuitDocument } from '../../types';
 import { $ } from '../dom-utils';
+import { setHtml } from '../markup';
 import { getCircuitPartWorkbenchPos } from './canvas-layer';
 import { getWorldCircuitPartPins } from './part-svg';
 import {
@@ -55,6 +56,6 @@ export function renderPendingWireBanner(doc: CircuitDocument | null, pending: Pe
   const part = doc.parts.find((p) => p.id === pending.partId);
   const from = `${part?.refDes || 'Part'}:${pending.pinId}`;
   banner.classList.remove('hidden');
-  banner.innerHTML = `<span>⚡ ${escapeHtml(t(pending.touch ? 'touch.wireFromPin' : 'circuit.wireFromPin', { from }))}</span>`;
+  setHtml(banner, html`<span>⚡ ${t(pending.touch ? 'touch.wireFromPin' : 'circuit.wireFromPin', { from })}</span>`);
   if (pending.touch) renderPendingWire(doc, pending, null);
 }

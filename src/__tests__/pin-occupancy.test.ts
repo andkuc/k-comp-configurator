@@ -79,7 +79,7 @@ function pinInfo(pinId: string): string {
   const hit = document.createElement('div');
   bindBoardPinInfo(hit, pinId);
   let html = '';
-  const off = appBus.on('tooltip:showCustom', (tip) => { html = tip.html; });
+  const off = appBus.on('tooltip:showCustom', (tip) => { html = String(tip.html); });
   hit.dispatchEvent(new MouseEvent('pointerenter'));
   off();
   return html;
@@ -228,6 +228,6 @@ describe('#197 special pins', () => {
     state.circuit = null;
     const before = buildAllBoardPinsHtml(derive());
     state.circuit = createEmptyCircuit(KCOMP.id);
-    expect(buildAllBoardPinsHtml(derive())).toBe(before);
+    expect(buildAllBoardPinsHtml(derive())).toEqual(before);
   });
 });

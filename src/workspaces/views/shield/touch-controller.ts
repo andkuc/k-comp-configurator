@@ -3,6 +3,7 @@
 // Shield Canvas Touch (#96, concept §8.3): the host of ui/input for the one <canvas> of the editor. A finger pans, drags what
 // is selected or aims with a crosshair above it, two fingers pinch, taps and long-presses go to the touch model. The kind of
 // pointer decides: the mouse handlers in interaction.ts never see a finger, a pen uses them with a drag threshold.
+import type { HtmlValue } from '../../../core/html';
 import { openActionSheet } from '../../../ui/input/action-sheet';
 import { createDragController, type DragHandlers } from '../../../ui/input/drags';
 import { createGestureMachine, type ClientPoint, type PressEnd } from '../../../ui/input/gestures';
@@ -75,8 +76,8 @@ export function createShieldTouch(host: ShieldTouchHost): ShieldTouchController 
   };
 
   /** Clear of the finger and inside the canvas. */
-  const showTip = (at: CanvasPoint, text: string): void => {
-    interaction.showTooltip(at.x, at.y, text);
+  const showTip = (at: CanvasPoint, content: HtmlValue): void => {
+    interaction.showTooltip(at.x, at.y, content);
     const tip = host.getTooltipEl();
     if (!tip || !canvas) return;
     const maxLeft = canvas.clientWidth - tip.offsetWidth - 8;

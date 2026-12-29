@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings › Project: Auto-Save, reset panel layout and clear all local K-Comp data on this device (#68)
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { isAutoSaveEnabled, resetLayoutPrefs } from '../../chrome-prefs';
@@ -36,34 +36,34 @@ export function clearKcompBrowserData(): string[] {
   return removed;
 }
 
-function renderActionRowHtml(labelKey: string, descKey: string, controlHtml: string): string {
-  return `
+function renderActionRowHtml(labelKey: string, descKey: string, control: Html): Html {
+  return html`
     <div class="settings-row">
       <div class="settings-row-info">
-        <div class="settings-row-title"><span>${escapeHtml(t(labelKey))}</span></div>
-        <div class="settings-row-desc">${escapeHtml(t(descKey))}</div>
+        <div class="settings-row-title"><span>${t(labelKey)}</span></div>
+        <div class="settings-row-desc">${t(descKey)}</div>
       </div>
-      ${controlHtml}
+      ${control}
     </div>`;
 }
 
-export function renderProjectSectionHtml(): string {
+export function renderProjectSectionHtml(): Html {
   const autoSave = isAutoSaveEnabled();
-  const autoSaveSwitch = `
+  const autoSaveSwitch = html`
     <button type="button"
             class="settings-switch ${autoSave ? 'is-on' : ''}"
             role="switch"
             aria-checked="${String(autoSave)}"
-            aria-label="${escapeHtml(t('menu.autoSave'))}"
+            aria-label="${t('menu.autoSave')}"
             id="settingsAutoSaveSwitch">
       <span class="settings-switch-thumb" aria-hidden="true"></span>
     </button>`;
-  const layoutBtn = `<button type="button" id="btnSettingsResetLayout" class="btn btn-ghost btn-sm">↺ ${escapeHtml(t('settings.resetLayoutBtn'))}</button>`;
-  const clearBtn = `<button type="button" id="btnSettingsClearData" class="btn btn-ghost btn-sm settings-danger-btn">🗑 ${escapeHtml(t('settings.clearDataBtn'))}</button>`;
+  const layoutBtn = html`<button type="button" id="btnSettingsResetLayout" class="btn btn-ghost btn-sm">↺ ${t('settings.resetLayoutBtn')}</button>`;
+  const clearBtn = html`<button type="button" id="btnSettingsClearData" class="btn btn-ghost btn-sm settings-danger-btn">🗑 ${t('settings.clearDataBtn')}</button>`;
 
-  return `
+  return html`
     <section class="settings-group">
-      <h3 class="settings-group-title">${escapeHtml(t('settings.groupProject'))}</h3>
+      <h3 class="settings-group-title">${t('settings.groupProject')}</h3>
       <div class="settings-group-list">
         ${renderActionRowHtml('menu.autoSave', 'settings.autoSaveDesc', autoSaveSwitch)}
         ${renderActionRowHtml('settings.resetLayoutLabel', 'settings.resetLayoutDesc', layoutBtn)}

@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
+import { html } from '../core/html';
 import { createEmptyProposal, hasProposalContent } from '../core/proposal';
 import { isGroupSelectionEmpty } from '../core/shield';
 import { setLocaleAsync, t } from '../i18n';
@@ -214,7 +215,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     expect(isLayerOpen()).toBe(true);
     closeDialog(about());
     expect(isLayerOpen()).toBe(false);
-    openSheet({ title: 'Sheet', closeLabel: 'Close', html: '' });
+    openSheet({ title: 'Sheet', closeLabel: 'Close', html: html`` });
     expect(isLayerOpen()).toBe(true);
     closeSheet();
     expect(isLayerOpen()).toBe(false);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Inkscape-Safe Master SVG Export (Zero <filter>, UI Handles Stripped, RDF Authorship Metadata)
 import { COPYRIGHT_AUTHOR, COPYRIGHT_NOTICE, CONFIGURATOR_REPO_URL } from '../../core/constants';
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { getCleanProjectName, getProjectSlug } from '../../core/project-name';
 import { state } from '../../store/state';
 import { boardOf } from '../../boards';
@@ -15,17 +15,17 @@ export function exportMasterSvg(): void {
   // Inject Inkscape-safe Dublin Core / RDF authorship metadata (zero <filter> tags)
   const boardTitle = boardOf(state).shortName;
   const name = getCleanProjectName(state);
-  const titleText = escapeHtml(name ? `${name} — ${boardTitle} Wiring` : `${boardTitle} Wiring Diagram`);
+  const titleText = name ? `${name} — ${boardTitle} Wiring` : `${boardTitle} Wiring Diagram`;
+  const work = [
+    html`<dc:format>image/svg+xml</dc:format>`,
+    html`<dc:title>${titleText}</dc:title>`,
+    html`<dc:creator><cc:Agent><dc:title>${COPYRIGHT_AUTHOR}</dc:title></cc:Agent></dc:creator>`,
+    html`<dc:rights><cc:Agent><dc:title>${COPYRIGHT_NOTICE}</dc:title></cc:Agent></dc:rights>`,
+    html`<dc:source>${CONFIGURATOR_REPO_URL}</dc:source>`,
+    html`<cc:license rdf:resource="https://polyformproject.org/licenses/noncommercial/1.0.0/" />`
+  ];
   const metaDoc = new DOMParser().parseFromString(
-    `<metadata xmlns="http://www.w3.org/2000/svg" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#">` +
-    `<rdf:RDF><cc:Work rdf:about="">` +
-    `<dc:format>image/svg+xml</dc:format>` +
-    `<dc:title>${titleText}</dc:title>` +
-    `<dc:creator><cc:Agent><dc:title>${escapeHtml(COPYRIGHT_AUTHOR)}</dc:title></cc:Agent></dc:creator>` +
-    `<dc:rights><cc:Agent><dc:title>${escapeHtml(COPYRIGHT_NOTICE)}</dc:title></cc:Agent></dc:rights>` +
-    `<dc:source>${escapeHtml(CONFIGURATOR_REPO_URL)}</dc:source>` +
-    `<cc:license rdf:resource="https://polyformproject.org/licenses/noncommercial/1.0.0/" />` +
-    `</cc:Work></rdf:RDF></metadata>`,
+    html`<metadata xmlns="http://www.w3.org/2000/svg" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#"><rdf:RDF><cc:Work rdf:about="">${work}</cc:Work></rdf:RDF></metadata>`.toString(),
     'image/svg+xml'
   );
   if (metaDoc.documentElement && metaDoc.documentElement.localName === 'metadata') {

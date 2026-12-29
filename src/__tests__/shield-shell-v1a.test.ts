@@ -135,9 +135,10 @@ describe('Shield v1a — 3-Tier Skill Capabilities & 15-Tool Registry', () => {
     expect(shortcuts.size).toBe(15);
 
     for (const tool of SHIELD_TOOLS) {
-      expect(tool.iconSvg).toContain('<svg');
-      expect(tool.iconSvg).not.toContain('<filter');
-      expect(tool.iconSvg.toLowerCase()).not.toContain('arduino');
+      const icon = String(tool.iconSvg);
+      expect(icon).toContain('<svg');
+      expect(icon).not.toContain('<filter');
+      expect(icon.toLowerCase()).not.toContain('arduino');
     }
   });
 
@@ -214,60 +215,60 @@ describe('Shield v1a — Session Store & De-Duplicated Shell Templates', () => {
     const pro = getShieldSkillCapabilities('professional');
 
     // Header has 4-phase stepper and NO duplicate grid select or 2D/3D view mode toggles
-    const headerHtml = renderShieldHeaderHtml(store, derived, tMock);
+    const headerHtml = String(renderShieldHeaderHtml(store, derived, tMock));
     expect(headerHtml).toContain('data-shield-phase="place"');
     expect(headerHtml).not.toContain('data-shield-grid');
     expect(headerHtml).not.toContain('data-view-mode');
 
     // Check-phase options bar has NO duplicate 2D/3D buttons (they live solely in Canvas HUD)
     store.setPhase('check');
-    const checkOptPro = renderShieldOptionsBarHtml(store, derived, pro, tMock);
+    const checkOptPro = String(renderShieldOptionsBarHtml(store, derived, pro, tMock));
     expect(checkOptPro).not.toContain('data-view-mode');
     expect(checkOptPro).toContain('data-toggle="ipc"');
 
-    const checkOptBeg = renderShieldOptionsBarHtml(store, derived, beg, tMock);
+    const checkOptBeg = String(renderShieldOptionsBarHtml(store, derived, beg, tMock));
     expect(checkOptBeg).not.toContain('data-toggle="ipc"');
 
     // Canvas HUD is the single place for 2D / 3D / Section
-    const hudHtml = renderCanvasHudHtml(store, tMock);
+    const hudHtml = String(renderCanvasHudHtml(store, tMock));
     expect(hudHtml).toContain('data-view-mode="2d"');
     expect(hudHtml).toContain('data-view-mode="3d"');
     expect(hudHtml).toContain('data-view-mode="section"');
 
     // Status bar exposes Grid & Layers dialog triggers
-    const statusHtml = renderShieldStatusBarHtml(store, pro, tMock);
+    const statusHtml = String(renderShieldStatusBarHtml(store, pro, tMock));
     expect(statusHtml).toContain('data-toggle-popover="grid"');
     expect(statusHtml).toContain('data-toggle-popover="layers"');
 
     // Grid dialog respects Beginner vs. Pro capabilities (mil & Alt-Grid hidden for Beginner)
     store.openPopover = 'grid';
-    const begGridHtml = renderShieldGridDialogHtml(store, beg, tMock);
+    const begGridHtml = String(renderShieldGridDialogHtml(store, beg, tMock));
     expect(begGridHtml).not.toContain('data-grid-unit="mil"');
     expect(begGridHtml).not.toContain('data-grid-alt-input');
 
-    const proGridHtml = renderShieldGridDialogHtml(store, pro, tMock);
+    const proGridHtml = String(renderShieldGridDialogHtml(store, pro, tMock));
     expect(proGridHtml).toContain('data-grid-unit="mil"');
     expect(proGridHtml).toContain('data-grid-alt-input');
 
     // Layer popover respects Beginner (3 layers) vs Pro (5 layers + IPC)
     store.openPopover = 'layers';
-    const begLayerHtml = renderShieldLayerPopoverHtml(store, beg, tMock);
+    const begLayerHtml = String(renderShieldLayerPopoverHtml(store, beg, tMock));
     expect(begLayerHtml).toContain('data-layer-vis="F.Cu"');
     expect(begLayerHtml).not.toContain('data-layer-vis="Edge.Cuts"');
 
-    const proLayerHtml = renderShieldLayerPopoverHtml(store, pro, tMock);
+    const proLayerHtml = String(renderShieldLayerPopoverHtml(store, pro, tMock));
     expect(proLayerHtml).toContain('data-layer-vis="Edge.Cuts"');
     expect(proLayerHtml).toContain('data-ov-toggle="ipc"');
 
     // Tool rail renders BOM toggle + active tool state
-    const railHtml = renderShieldToolRailHtml({
+    const railHtml = String(renderShieldToolRailHtml({
       activeTool: 'select',
       phase: 'place',
       bomOpen: true,
       bomCount: 3,
       caps: pro,
       t: tMock
-    });
+    }));
     expect(railHtml).toContain('data-toggle-bom');
     expect(railHtml).toContain('data-tool-mode="select"');
     expect(railHtml).toContain('data-tool-mode="ruler"');

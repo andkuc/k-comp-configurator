@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Wiring Inspector Panel (Active Module Cards, Empty-Start Onboarding & Grouped Board-Pins Matrix)
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import {
@@ -15,6 +15,7 @@ import { t, tBlockedPin } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { toggleOnboardComponent } from '../../store/project';
 import type { DerivedWorkspace } from '../../types';
+import { setHtml } from '../markup';
 import { getCanvasDrawing } from '../workbench/canvas-drawing';
 import { toggleModule } from '../workbench/canvas-selection';
 import {
@@ -46,49 +47,49 @@ export function showWiringTab(tab: WiringSubTab): void {
 }
 
 /** Who is on a pin. The circuit parts have a place of their own, so that a long module name does not push them out of sight. */
-function whoHtml(text: string, parts: ReadonlyArray<string>): string {
+function whoHtml(text: string, parts: ReadonlyArray<string>): Html {
   const names = parts.join(', ');
-  const extra = text && names ? ` <span class="bp-status-who bp-status-parts">· ${escapeHtml(names)}</span>` : '';
-  return `<span class="bp-status-who">${escapeHtml(text || names)}</span>${extra}`;
+  const extra = text && names ? html` <span class="bp-status-who bp-status-parts">· ${names}</span>` : '';
+  return html`<span class="bp-status-who">${text || names}</span>${extra}`;
 }
 
-export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace): string {
+export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace): Html {
   const allPins = board.pins;
   const flt = pinFilter;
   const keepRow = (isFree: boolean): boolean => flt === 'all' || (flt === 'free' ? isFree : !isFree);
-  const wrapGroup = (grpId: string, title: string, badgeHtml: string, rowsHtml: string): string => {
+  const wrapGroup = (grpId: string, title: string, badgeHtml: Html, rows: ReadonlyArray<Html | '' | false | null>): Html => {
     const isCollapsed = collapsedPinGroups.has(grpId);
-    const body = rowsHtml || `<div class="bp-empty">${escapeHtml(t('inspector.pinFilterEmpty'))}</div>`;
-    return `
+    const body = rows.some(Boolean) ? rows : html`<div class="bp-empty">${t('inspector.pinFilterEmpty')}</div>`;
+    return html`
       <div class="pin-group-box">
-        <button type="button" class="pin-group-head" data-pin-group="${grpId}" aria-expanded="${!isCollapsed}">
-          <span class="pin-group-title"><span class="bp-caret" aria-hidden="true">${isCollapsed ? '▸' : '▾'}</span>${escapeHtml(title)}</span>
+        <button type="button" class="pin-group-head" data-pin-group="${grpId}" aria-expanded="${String(!isCollapsed)}">
+          <span class="pin-group-title"><span class="bp-caret" aria-hidden="true">${isCollapsed ? '▸' : '▾'}</span>${title}</span>
           ${badgeHtml}
         </button>
-        ${isCollapsed ? '' : `<div class="pin-group-rows">${body}</div>`}
+        ${isCollapsed ? '' : html`<div class="pin-group-rows">${body}</div>`}
       </div>`;
   };
 
-  const renderSignalRow = (bpId: string, displayName: string, capHint: string): string => {
+  const renderSignalRow = (bpId: string, displayName: string, capHint: string): Html | null => {
     const meta = allPins[bpId];
     const { claim: ext, onboard: ob, parts, partId } = occupancyOf(pinOccupancy, bpId);
 
     if (meta && meta.blocked) {
-      if (!keepRow(false)) return '';
+      if (!keepRow(false)) return null;
       const shortReason = tBlockedPin(board, bpId) || meta.reason || 'Reserved';
-      return `
-        <div class="bp-row is-reserved" title="${escapeHtml(tBlockedPin(board, bpId, true))}">
+      return html`
+        <div class="bp-row is-reserved" title="${tBlockedPin(board, bpId, true)}">
           <span class="bp-left">
             <span class="pin-dot" style="background:#ef4444"></span>
             <span class="bp-name">${displayName}</span>
-            ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
+            ${capHint ? html`<span class="bp-cap">${capHint}</span>` : ''}
           </span>
           <span class="bp-right">${whoHtml(`🔒 ${shortReason}`, parts)}</span>
         </div>`;
     }
 
     if (ext || (parts.length && !ob)) {
-      if (!keepRow(false)) return '';
+      if (!keepRow(false)) return null;
       const inst = state.active.find((i) => i.instanceId === ext?.instanceId);
       const def = inst ? getCompDef(inst.compId) : null;
       const pSpec = def ? def.pins.find((p) => p.id === ext?.compPinId) : null;
@@ -96,45 +97,45 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
       const user = ext ? `${def ? getDisplayLabel(def) : ext.compName} (${ext.compPinId})` : '';
       const whoLbl = withPartNames(user, parts);
       // A signal of the Shield has nothing to show on the workbench, so its row is no button.
-      const focus = inst ? `data-focus-pin="${escapeHtml(inst.instanceId)}"` : (partId ? `data-focus-part="${escapeHtml(partId)}"` : '');
-      return `
-        <div class="bp-row ${focus ? 'is-clickable' : ''}" ${focus} title="${escapeHtml(focus ? t('inspector.pinClickFocus', { who: whoLbl }) : whoLbl)}">
+      const focus = inst ? html`data-focus-pin="${inst.instanceId}"` : (partId ? html`data-focus-part="${partId}"` : '');
+      return html`
+        <div class="bp-row ${focus ? 'is-clickable' : ''}" ${focus} title="${focus ? t('inspector.pinClickFocus', { who: whoLbl }) : whoLbl}">
           <span class="bp-left">
             <span class="pin-dot" style="background:${dotCol}"></span>
             <span class="bp-name">${displayName}</span>
-            ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
+            ${capHint ? html`<span class="bp-cap">${capHint}</span>` : ''}
           </span>
           <span class="bp-right">${whoHtml(user, parts)}</span>
         </div>`;
     }
 
     if (ob) {
-      if (!keepRow(false)) return '';
+      if (!keepRow(false)) return null;
       const tag = ob.dip ? `S1-${ob.dip}` : 'ON';
       const canToggle = !ob.hardwired && !ob.lockedBySlot;
-      return `
-        <div class="bp-row is-onboard" title="${escapeHtml(t('inspector.pinOnboardTitle', { name: withPartNames(ob.name, parts) }))}">
+      return html`
+        <div class="bp-row is-onboard" title="${t('inspector.pinOnboardTitle', { name: withPartNames(ob.name, parts) })}">
           <span class="bp-left">
             <span class="pin-dot" style="background:${ob.color}"></span>
             <span class="bp-name">${displayName}</span>
-            ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
+            ${capHint ? html`<span class="bp-cap">${capHint}</span>` : ''}
           </span>
           <span class="bp-right">
             ${whoHtml(`${ob.name} (${tag})`, parts)}
-            ${canToggle ? `<button class="bp-free-btn" type="button" data-free-ob="${ob.onboardId}" title="${escapeHtml(t('inspector.btnFreeTitle', { name: ob.name, pin: bpId }))}">${escapeHtml(t('inspector.btnFree'))}</button>` : ''}
+            ${canToggle ? html`<button class="bp-free-btn" type="button" data-free-ob="${ob.onboardId}" title="${t('inspector.btnFreeTitle', { name: ob.name, pin: bpId })}">${t('inspector.btnFree')}</button>` : ''}
           </span>
         </div>`;
     }
 
-    if (!keepRow(true)) return '';
-    return `
-      <div class="bp-row is-free" title="${escapeHtml(t('inspector.pinFreeTitle', { pin: displayName }))}">
+    if (!keepRow(true)) return null;
+    return html`
+      <div class="bp-row is-free" title="${t('inspector.pinFreeTitle', { pin: displayName })}">
         <span class="bp-left">
           <span class="pin-dot" style="background:#22c55e"></span>
           <span class="bp-name">${displayName}</span>
-          ${capHint ? `<span class="bp-cap">${capHint}</span>` : ''}
+          ${capHint ? html`<span class="bp-cap">${capHint}</span>` : ''}
         </span>
-        <span class="bp-right"><span class="bp-status-free">${escapeHtml(t('inspector.statusFree'))}</span></span>
+        <span class="bp-right"><span class="bp-status-free">${t('inspector.statusFree')}</span></span>
       </div>`;
   };
 
@@ -157,11 +158,11 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
     const i2cSummaryN = i2cExtNamesN.length
       ? t('inspector.i2cBusUsed', { count: i2cExtNamesN.length, list: i2cExtNamesN.slice(0, 2).join(', ') })
       : t('inspector.i2cBusFree');
-    const i2cRowsN = i2cPins.map(([id, lbl, cap]) => keepRow(!i2cExtNamesN.length) ? `
+    const i2cRowsN = i2cPins.map(([id, lbl, cap]) => keepRow(!i2cExtNamesN.length) ? html`
       <div class="bp-row ${!i2cExtNamesN.length ? 'is-free' : ''}">
         <span class="bp-left"><span class="pin-dot" style="background:${id === 'GPIO8' ? '#10b981' : '#eab308'}"></span><span class="bp-name">${lbl}</span><span class="bp-cap">${cap}</span></span>
-        <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummaryN, pinOccupancy[id].parts))}">${whoHtml(i2cSummaryN, pinOccupancy[id].parts)}</span>
-      </div>` : '').join('');
+        <span class="bp-right" title="${withPartNames(i2cSummaryN, pinOccupancy[id].parts)}">${whoHtml(i2cSummaryN, pinOccupancy[id].parts)}</span>
+      </div>` : '');
     const countCap = (capName: string): number =>
       state.active.filter((i) => Object.values(i.pinMap).some((bp) => Boolean(bp && allPins[bp]?.caps?.includes(capName)))).length;
     const sharedLblN = t('inspector.shared');
@@ -179,28 +180,28 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
     ];
     const powerRowsN = powerRowsSpecN
       .filter(([, , , , isFree]) => keepRow(isFree))
-      .map(([name, col, cap, txt]) => `
+      .map(([name, col, cap, txt]) => html`
       <div class="bp-row">
-        <span class="bp-left"><span class="pin-dot" style="background:${col}"></span><span class="bp-name">${name}</span><span class="bp-cap">${escapeHtml(cap)}</span></span>
-        <span class="bp-right"><span class="bp-status-who">${escapeHtml(txt)}</span></span>
-      </div>`).join('');
-    const filterTabsN = `
+        <span class="bp-left"><span class="pin-dot" style="background:${col}"></span><span class="bp-name">${name}</span><span class="bp-cap">${cap}</span></span>
+        <span class="bp-right"><span class="bp-status-who">${txt}</span></span>
+      </div>`);
+    const filterTabsN = html`
       <div class="pin-filter-bar" role="tablist">
-        <button type="button" class="pin-flt-btn ${flt === 'all' ? 'active' : ''}" data-pin-filter="all">${escapeHtml(t('inspector.pinFilterAll'))}</button>
-        <button type="button" class="pin-flt-btn ${flt === 'used' ? 'active' : ''}" data-pin-filter="used">${escapeHtml(t('inspector.pinFilterUsed'))}</button>
-        <button type="button" class="pin-flt-btn ${flt === 'free' ? 'active' : ''}" data-pin-filter="free">${escapeHtml(t('inspector.pinFilterFree'))}</button>
+        <button type="button" class="pin-flt-btn ${flt === 'all' ? 'active' : ''}" data-pin-filter="all">${t('inspector.pinFilterAll')}</button>
+        <button type="button" class="pin-flt-btn ${flt === 'used' ? 'active' : ''}" data-pin-filter="used">${t('inspector.pinFilterUsed')}</button>
+        <button type="button" class="pin-flt-btn ${flt === 'free' ? 'active' : ''}" data-pin-filter="free">${t('inspector.pinFilterFree')}</button>
       </div>`;
-    return `
+    return html`
       <div class="board-pins-panel">
         <div class="section-mini-head">
-          <span>${escapeHtml(board.shortName)} — ${escapeHtml(t('inspector.boardPinsHead'))}</span>
-          <span>${escapeHtml(t('inspector.freeIoCount', { count: digitalFreeN + analogFreeN }))}</span>
+          <span>${board.shortName} — ${t('inspector.boardPinsHead')}</span>
+          <span>${t('inspector.freeIoCount', { count: digitalFreeN + analogFreeN })}</span>
         </div>
         ${filterTabsN}
-        ${wrapGroup('analog', 'ADC1 (Wi-Fi Safe)', `<span class="pin-group-free ${analogFreeN ? '' : 'none-free'}">${escapeHtml(t('inspector.freeCount', { count: analogFreeN }))}</span>`, analogPins.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)).join(''))}
-        ${wrapGroup('digital', t('inspector.groupDigital'), `<span class="pin-group-free ${digitalFreeN ? '' : 'none-free'}">${escapeHtml(t('inspector.freeCount', { count: digitalFreeN }))}</span>`, digitalPins.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)).join(''))}
-        ${wrapGroup('i2c', 'I²C (GPIO Matrix)', `<span class="pin-group-free">${escapeHtml(sharedLblN)}</span>`, i2cRowsN)}
-        ${wrapGroup('power', t('inspector.groupPower'), `<span class="pin-group-free">${escapeHtml(sharedLblN)}</span>`, powerRowsN)}
+        ${wrapGroup('analog', 'ADC1 (Wi-Fi Safe)', html`<span class="pin-group-free ${analogFreeN ? '' : 'none-free'}">${t('inspector.freeCount', { count: analogFreeN })}</span>`, analogPins.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)))}
+        ${wrapGroup('digital', t('inspector.groupDigital'), html`<span class="pin-group-free ${digitalFreeN ? '' : 'none-free'}">${t('inspector.freeCount', { count: digitalFreeN })}</span>`, digitalPins.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)))}
+        ${wrapGroup('i2c', 'I²C (GPIO Matrix)', html`<span class="pin-group-free">${sharedLblN}</span>`, i2cRowsN)}
+        ${wrapGroup('power', t('inspector.groupPower'), html`<span class="pin-group-free">${sharedLblN}</span>`, powerRowsN)}
       </div>`;
   }
 
@@ -221,7 +222,7 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
     ['D0',  'D0',   'RX']
   ];
   const digitalFree = digitalList.filter(([id]) => occupancyOf(pinOccupancy, id).isFree).length;
-  const digitalRowsHtml = digitalList.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)).join('');
+  const digitalRowsHtml = digitalList.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap));
 
   const analogSig: Array<[string, string, string]> = [
     ['A0', 'A0', 'ADC'],
@@ -241,19 +242,19 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
     ? t('inspector.i2cBusUsed', { count: i2cUsers.length, list: `${i2cUsers.slice(0, 2).join(', ')}${i2cUsers.length > 2 ? '…' : ''}` })
     : t('inspector.i2cBusFree');
   const i2cFree = !i2cUsers.length;
-  const renderBusRow = (id: string, cap: string, dot: string): string => {
-    if (!keepRow(i2cFree)) return '';
+  const renderBusRow = (id: string, cap: string, dot: string): Html | null => {
+    if (!keepRow(i2cFree)) return null;
     const { parts } = occupancyOf(pinOccupancy, id);
-    return `<div class="bp-row ${i2cFree ? 'is-free' : ''}">
+    return html`<div class="bp-row ${i2cFree ? 'is-free' : ''}">
        <span class="bp-left"><span class="pin-dot" style="background:${dot}"></span><span class="bp-name">${id}</span><span class="bp-cap">${cap}</span></span>
-       <span class="bp-right" title="${escapeHtml(withPartNames(i2cSummary, parts))}">${whoHtml(i2cSummary, parts)}</span>
+       <span class="bp-right" title="${withPartNames(i2cSummary, parts)}">${whoHtml(i2cSummary, parts)}</span>
      </div>`;
   };
   const analogRowsHtml = [
     ...analogSig.map(([id, lbl, cap]) => renderSignalRow(id, lbl, cap)),
     renderBusRow('A4', 'SDA', '#10b981'),
     renderBusRow('A5', 'SCL', '#eab308')
-  ].join('');
+  ];
 
   const i2cHeadersList: Array<[string, string]> = [
     ['H1', t('inspector.headerTopLeft')],
@@ -266,10 +267,10 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
     if (!assigned.length) {
       i2cFreeCount++;
       if (!keepRow(true)) return '';
-      return `
+      return html`
         <div class="bp-row is-free">
-          <span class="bp-left"><span class="pin-dot" style="background:#22c55e"></span><span class="bp-name">${hk}</span><span class="bp-cap">${escapeHtml(loc)}</span></span>
-          <span class="bp-right"><span class="bp-status-free">${escapeHtml(t('inspector.statusFree'))}</span></span>
+          <span class="bp-left"><span class="pin-dot" style="background:#22c55e"></span><span class="bp-name">${hk}</span><span class="bp-cap">${loc}</span></span>
+          <span class="bp-right"><span class="bp-status-free">${t('inspector.statusFree')}</span></span>
         </div>`;
     }
     if (!keepRow(false)) return '';
@@ -279,12 +280,12 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
       const a = getInstanceAddress(state, i);
       return `${getDisplayLabel(d)}${a ? ' (' + a + ')' : ''}`;
     }).join(' + ');
-    return `
-      <div class="bp-row is-clickable" data-focus-pin="${firstId}" title="${escapeHtml(lbl)}">
-        <span class="bp-left"><span class="pin-dot" style="background:#a855f7"></span><span class="bp-name">${hk}</span><span class="bp-cap">${escapeHtml(loc)}</span></span>
-        <span class="bp-right"><span class="bp-status-who">${escapeHtml(lbl)}</span></span>
+    return html`
+      <div class="bp-row is-clickable" data-focus-pin="${firstId}" title="${lbl}">
+        <span class="bp-left"><span class="pin-dot" style="background:#a855f7"></span><span class="bp-name">${hk}</span><span class="bp-cap">${loc}</span></span>
+        <span class="bp-right"><span class="bp-status-who">${lbl}</span></span>
       </div>`;
-  }).join('');
+  });
 
   const { rails } = getCanvasDrawing();
   const i2cExpRails = rails.filter((r) => r.isI2cExpansion);
@@ -294,10 +295,10 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
     const hdr = i2cExpRails[0].i2cHeader || 'H3';
     const modCnt = i2cExpRails[0].branches.length;
     const desc = t('inspector.i2cExpandedRow', { cols: colRange, count: modCnt, header: hdr });
-    return `
-      <div class="bp-row is-i2c-expanded" title="${escapeHtml(desc)}">
-        <span class="bp-left"><span class="pin-dot" style="background:#c084fc"></span><span class="bp-name">BUS</span><span class="bp-cap">${escapeHtml(t('inspector.i2cExpandedTag'))}</span></span>
-        <span class="bp-right"><span class="bp-status-who">${escapeHtml(colRange)} (${modCnt}× via ${hdr})</span></span>
+    return html`
+      <div class="bp-row is-i2c-expanded" title="${desc}">
+        <span class="bp-left"><span class="pin-dot" style="background:#c084fc"></span><span class="bp-name">BUS</span><span class="bp-cap">${t('inspector.i2cExpandedTag')}</span></span>
+        <span class="bp-right"><span class="bp-status-who">${colRange} (${modCnt}× via ${hdr})</span></span>
       </div>`;
   })() : '';
 
@@ -322,30 +323,30 @@ export function buildAllBoardPinsHtml({ board, pinOccupancy }: DerivedWorkspace)
   ];
   const powerRowsHtml = powerRowsSpec
     .filter(([, , , , isFree]) => keepRow(isFree))
-    .map(([name, col, cap, txt]) => `
+    .map(([name, col, cap, txt]) => html`
     <div class="bp-row">
-      <span class="bp-left"><span class="pin-dot" style="background:${col}"></span><span class="bp-name">${name}</span><span class="bp-cap">${escapeHtml(cap)}</span></span>
-      <span class="bp-right"><span class="bp-status-who">${escapeHtml(txt)}</span></span>
-    </div>`).join('');
+      <span class="bp-left"><span class="pin-dot" style="background:${col}"></span><span class="bp-name">${name}</span><span class="bp-cap">${cap}</span></span>
+      <span class="bp-right"><span class="bp-status-who">${txt}</span></span>
+    </div>`);
 
-  const filterTabsHtml = `
+  const filterTabsHtml = html`
     <div class="pin-filter-bar" role="tablist">
-      <button type="button" class="pin-flt-btn ${flt === 'all' ? 'active' : ''}" data-pin-filter="all">${escapeHtml(t('inspector.pinFilterAll'))}</button>
-      <button type="button" class="pin-flt-btn ${flt === 'used' ? 'active' : ''}" data-pin-filter="used">${escapeHtml(t('inspector.pinFilterUsed'))}</button>
-      <button type="button" class="pin-flt-btn ${flt === 'free' ? 'active' : ''}" data-pin-filter="free">${escapeHtml(t('inspector.pinFilterFree'))}</button>
+      <button type="button" class="pin-flt-btn ${flt === 'all' ? 'active' : ''}" data-pin-filter="all">${t('inspector.pinFilterAll')}</button>
+      <button type="button" class="pin-flt-btn ${flt === 'used' ? 'active' : ''}" data-pin-filter="used">${t('inspector.pinFilterUsed')}</button>
+      <button type="button" class="pin-flt-btn ${flt === 'free' ? 'active' : ''}" data-pin-filter="free">${t('inspector.pinFilterFree')}</button>
     </div>`;
 
-  return `
+  return html`
     <div class="board-pins-panel">
       <div class="section-mini-head">
-        <span>${escapeHtml(t('inspector.boardPinsHead'))}</span>
-        <span>${escapeHtml(t('inspector.freeIoCount', { count: digitalFree + analogFree }))}</span>
+        <span>${t('inspector.boardPinsHead')}</span>
+        <span>${t('inspector.freeIoCount', { count: digitalFree + analogFree })}</span>
       </div>
       ${filterTabsHtml}
-      ${wrapGroup('digital', t('inspector.groupDigital'), `<span class="pin-group-free ${digitalFree ? '' : 'none-free'}">${escapeHtml(t('inspector.freeCount', { count: digitalFree }))}</span>`, digitalRowsHtml)}
-      ${wrapGroup('analog', t('inspector.groupAnalog'), `<span class="pin-group-free ${analogFree ? '' : 'none-free'}">${escapeHtml(t('inspector.freeCount', { count: analogFree }))}</span>`, analogRowsHtml)}
-      ${wrapGroup('i2c', t('inspector.groupI2c'), `<span class="pin-group-free ${i2cFreeCount ? '' : 'none-free'}">${escapeHtml(t('inspector.freeCount', { count: i2cFreeCount }))}</span>`, `${i2cRowsHtml}${keepRow(false) ? i2cExpRowHtml : ''}`)}
-      ${wrapGroup('power', t('inspector.groupPower'), `<span class="pin-group-free">${escapeHtml(sharedLbl)}</span>`, powerRowsHtml)}
+      ${wrapGroup('digital', t('inspector.groupDigital'), html`<span class="pin-group-free ${digitalFree ? '' : 'none-free'}">${t('inspector.freeCount', { count: digitalFree })}</span>`, digitalRowsHtml)}
+      ${wrapGroup('analog', t('inspector.groupAnalog'), html`<span class="pin-group-free ${analogFree ? '' : 'none-free'}">${t('inspector.freeCount', { count: analogFree })}</span>`, analogRowsHtml)}
+      ${wrapGroup('i2c', t('inspector.groupI2c'), html`<span class="pin-group-free ${i2cFreeCount ? '' : 'none-free'}">${t('inspector.freeCount', { count: i2cFreeCount })}</span>`, [...i2cRowsHtml, keepRow(false) && i2cExpRowHtml])}
+      ${wrapGroup('power', t('inspector.groupPower'), html`<span class="pin-group-free">${sharedLbl}</span>`, powerRowsHtml)}
     </div>`;
 }
 
@@ -368,19 +369,19 @@ export function renderActiveComponentsInspector(derived: DerivedWorkspace): void
   }
 
   const freeIoCount = countFreeIoPins(derived);
-  const subNavHtml = `
+  const subNavHtml = html`
     <div class="wiring-subnav" role="tablist">
-      <button type="button" class="wsub-btn ${subTab === 'modules' ? 'active' : ''}" data-wsub="modules" role="tab" aria-selected="${subTab === 'modules'}" title="${escapeHtml(badgeTip)}">
-        <span>${escapeHtml(t('inspector.subModules'))}</span>
+      <button type="button" class="wsub-btn ${subTab === 'modules' ? 'active' : ''}" data-wsub="modules" role="tab" aria-selected="${String(subTab === 'modules')}" title="${badgeTip}">
+        <span>${t('inspector.subModules')}</span>
         <span class="wsub-pill">${totalModules}</span>
       </button>
-      <button type="button" class="wsub-btn ${subTab === 'pins' ? 'active' : ''}" data-wsub="pins" role="tab" aria-selected="${subTab === 'pins'}">
-        <span>${escapeHtml(t('inspector.subPins'))}</span>
-        <span class="wsub-pill is-free">${escapeHtml(t('inspector.freeCount', { count: freeIoCount }))}</span>
+      <button type="button" class="wsub-btn ${subTab === 'pins' ? 'active' : ''}" data-wsub="pins" role="tab" aria-selected="${String(subTab === 'pins')}">
+        <span>${t('inspector.subPins')}</span>
+        <span class="wsub-pill is-free">${t('inspector.freeCount', { count: freeIoCount })}</span>
       </button>
     </div>`;
 
-  let bodyHtml = '';
+  let bodyHtml: Html;
   let onboardToHydrate = activeOnboardEntries;
   if (subTab === 'pins') {
     bodyHtml = buildAllBoardPinsHtml(derived);
@@ -391,7 +392,7 @@ export function renderActiveComponentsInspector(derived: DerivedWorkspace): void
     onboardToHydrate = built.onboardEntries;
   }
 
-  list.innerHTML = `${subNavHtml}${bodyHtml}`;
+  setHtml(list, html`${subNavHtml}${bodyHtml}`);
   if (onboardToHydrate.length) {
     hydrateOnboardActiveIcons(list, onboardToHydrate);
   }

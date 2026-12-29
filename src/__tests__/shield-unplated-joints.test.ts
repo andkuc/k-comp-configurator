@@ -23,6 +23,7 @@ import {
   type ShieldDiagnosticIssue
 } from '../core/shield';
 import type { CopperLayerId, PlacedShieldPart, ShieldDocument, ShieldTraceSegment } from '../types';
+import { setHtml } from '../ui/markup';
 import { renderPreflightCoachHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { withPlainBmp280 } from './helpers/plain-module';
@@ -233,7 +234,7 @@ describe('#156 the coach', () => {
       const issues = Array.from({ length: n }, (_, i) => ({ ...issue, id: `i${i}`, title: `Finding ${i}` }));
       store.preflight = { ...store.preflight!, issues };
       const el = document.createElement('div');
-      el.innerHTML = renderPreflightCoachHtml(store, t);
+      setHtml(el, renderPreflightCoachHtml(store, t));
       return el;
     };
     const shown = (el: HTMLElement) => [el.querySelectorAll('.shield-coach-card').length, el.querySelector('.shield-muted')?.textContent];

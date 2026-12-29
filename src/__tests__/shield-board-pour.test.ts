@@ -16,6 +16,7 @@ import {
   computeShieldConnectivity
 } from '../core/shield';
 import type { IntUm, PointUm, ShieldDocument, ShieldGraphicItem } from '../types';
+import { setHtml } from '../ui/markup';
 import { renderPourControlsHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { stationDoc } from './helpers/section-scenes';
@@ -63,7 +64,7 @@ const drawByHand = (netId = 'NET_GND'): string => {
 };
 const buttonIsOn = (): boolean => {
   const host = document.createElement('div');
-  host.innerHTML = renderPourControlsHtml(store, (k) => k);
+  setHtml(host, renderPourControlsHtml(store, (k) => k));
   return host.querySelector('[data-toggle-pour="B.Cu"]')!.classList.contains('btn-primary');
 };
 

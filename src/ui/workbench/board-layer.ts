@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // PCB SVG Mounting, Carrier Synchronization, Onboard Hit Targets & Live Pin Status Layer
 import { SVG_NS } from '../../core/constants';
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { getCompDef } from '../../core/hardware';
@@ -95,9 +95,9 @@ export function mountBoardSvg(svgText: string): void {
         ? t(touch ? 'touch.zoneDisable' : 'onboard.pcbClickDisable')
         : t(touch ? 'touch.zoneEnable' : 'onboard.pcbClickEnable');
       const status = obState.isBlocked
-        ? escapeHtml(onboardBlockedText(current, obDef, obState))
-        : `<span class="tip-accent">${escapeHtml(hint)}</span>`;
-      return { html: `<strong>${escapeHtml(tOnboard(current, obDef, 'name'))}</strong> (${escapeHtml(obDef.pinInfo || '')})<br>${status}` };
+        ? onboardBlockedText(current, obDef, obState)
+        : html`<span class="tip-accent">${hint}</span>`;
+      return { html: html`<strong>${tOnboard(current, obDef, 'name')}</strong> (${obDef.pinInfo || ''})<br>${status}` };
     }, { key: `zone:${z.id}`, activate: () => toggleOnboardComponent(z.id) });
     obHitG.appendChild(r);
   }
@@ -118,11 +118,9 @@ export function mountBoardSvg(svgText: string): void {
       r.setAttribute('style', `--anchor-accent:${anchor.accent}`);
       if (anchor.labelKey || anchor.descKey || anchor.label || anchor.desc) {
         bindCanvasInfo(r, () => {
-          const rawTitle = anchor.labelKey ? t(anchor.labelKey) : (anchor.label || '');
-          const rawDesc = anchor.descKey ? t(anchor.descKey) : (anchor.desc || '');
-          const title = rawTitle ? `<strong>${escapeHtml(rawTitle)}</strong>` : '';
-          const desc = rawDesc ? `${title ? '<br>' : ''}${escapeHtml(rawDesc)}` : '';
-          return { html: `${title}${desc}` };
+          const title = anchor.labelKey ? t(anchor.labelKey) : (anchor.label || '');
+          const desc = anchor.descKey ? t(anchor.descKey) : (anchor.desc || '');
+          return { html: html`${title && html`<strong>${title}</strong>`}${title && desc && html`<br>`}${desc}` };
         }, { key: `anchor:${anchor.id}` });
       }
       anchorG.appendChild(r);

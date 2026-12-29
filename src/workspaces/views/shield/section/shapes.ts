@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // SVG Paths & Surfaces of the Section View: Cut Is Coloured and Hatched, Everything Else Is Pale (Colours: 14-section.css)
 import type { PlanOutline, RoundHoleUm, SectionPoint, ShieldSolid } from '../../../../core/shield';
+import { html, type Html } from '../../../../core/html';
 import type { PointUm } from '../../../../types';
 
 const px = (v: number): string => v.toFixed(1);
@@ -32,8 +33,8 @@ export function planPath(o: PlanOutline): string {
 export interface Surface {
   /** Names the colour in the stylesheet. */
   readonly cls: string;
-  /** Own colour of a body, as a variable for the stylesheet. */
-  readonly style: string;
+  /** Attribute with the own colour of a body, as a variable for the stylesheet. */
+  readonly style: Html | null;
   /** Id of the hatch pattern; copper and solder are too small for one. */
   readonly hatch: '' | '1' | '2' | '3' | '4';
 }
@@ -57,10 +58,10 @@ const FILLS: Readonly<Record<ShieldSolid['kind'], string>> = {
 export function surfaceOf(o: ShieldSolid): Surface {
   const cls = o.kind === 'copper' && o.layer === 'B.Cu' ? 'cut-c-bottom' : FILLS[o.kind];
   const onBase = o.board === 'base';
-  if (o.kind === 'board') return { cls, style: '', hatch: onBase ? '2' : '1' };
-  if (o.kind === 'housing') return { cls, style: '', hatch: onBase ? '3' : '4' };
-  if (o.kind !== 'body' && o.kind !== 'module-board') return { cls, style: '', hatch: '' };
-  const colour = o.colorHex && HEX.test(o.colorHex) ? `style="--cut-own:${o.colorHex}"` : '';
+  if (o.kind === 'board') return { cls, style: null, hatch: onBase ? '2' : '1' };
+  if (o.kind === 'housing') return { cls, style: null, hatch: onBase ? '3' : '4' };
+  if (o.kind !== 'body' && o.kind !== 'module-board') return { cls, style: null, hatch: '' };
+  const colour = o.colorHex && HEX.test(o.colorHex) ? html`style="--cut-own:${o.colorHex}"` : null;
   return { cls, style: colour, hatch: o.id % 2 === 0 ? '3' : '4' };
 }
 

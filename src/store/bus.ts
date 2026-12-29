@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Strictly Typed Application Event & Command Bus
+import type { Html } from '../core/html';
 import type { DerivedWorkspace, FlashTargetOptions, ProjectPart } from '../types';
 import type { SettingsSectionId } from './settings-types';
 
@@ -66,9 +67,9 @@ export interface AppEventMap {
   'hover:net': { netId: string | null };
   'hover:hw': { hwId: string | null };
   'target:flash': FlashTargetOptions;
-  'tooltip:showCustom': { html: string; ev?: unknown };
+  'tooltip:showCustom': { html: Html; ev?: unknown };
   /** Stays next to the finger until something hides it (#95). */
-  'tooltip:pin': { html: string; at: { clientX: number; clientY: number } };
+  'tooltip:pin': { html: Html; at: { clientX: number; clientY: number } };
   'tooltip:move': { ev: unknown };
   'tooltip:hide': void;
   'modal:openComponentInfo': { compId: string };

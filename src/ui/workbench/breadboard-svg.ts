@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Red Prototyping Area (Breadboard) SVG Layer & Active Rail Rendering (Inkscape-Safe, zero <filter>)
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { getDisplayLabel } from '../../core/hardware';
 import type { BreadboardRail } from '../../core/breadboard';
 import { t } from '../../i18n/index';
 import type { BoardProfile } from '../../types';
+import { tHtml } from '../markup';
 import { getCanvasDrawing } from './canvas-drawing';
 import { bindCanvasInfo } from './info-tip';
 import { createSvgEl, getBoardPicture } from './shared';
@@ -26,7 +27,7 @@ export function buildBreadboardBaseLayer(board: BoardProfile, container: SVGGEle
     fill: 'transparent',
     style: 'cursor:help'
   });
-  bindCanvasInfo(areaHit, () => ({ html: t('tip.bbArea') }), { key: 'bb:area' });
+  bindCanvasInfo(areaHit, () => ({ html: tHtml('tip.bbArea') }), { key: 'bb:area' });
   container.appendChild(areaHit);
 
   // Subtle dashed center trench divider (top 4-hole strips are electrically separate from bottom 4-hole strips)
@@ -97,20 +98,20 @@ export function buildBreadboardBaseLayer(board: BoardProfile, container: SVGGEle
       bindCanvasInfo(hit, () => {
         const activeRail = getCanvasDrawing().rails.find((r) => r.colNames.includes(colName));
         if (!activeRail) {
-          return { html: t('tip.bbCol', { col: colName, half: half === 'T' ? t('tip.bbHalfTop') : t('tip.bbHalfBot') }) };
+          return { html: tHtml('tip.bbCol', { col: colName, half: half === 'T' ? t('tip.bbHalfTop') : t('tip.bbHalfBot') }) };
         }
         const srcLbl = board.pins[activeRail.bpId]?.label || activeRail.bpId;
-        const users = activeRail.branches.map((b) => `${escapeHtml(getDisplayLabel(b.def))} (${escapeHtml(b.p.id)})`).join(', ');
+        const users = activeRail.branches.map((b) => `${getDisplayLabel(b.def)} (${b.p.id})`).join(', ');
         return {
           netId: activeRail.netId,
-          html: t('tip.bbRail', {
-            label: escapeHtml(activeRail.label),
+          html: html`${tHtml('tip.bbRail', {
+            label: activeRail.label,
             cols: activeRail.colNames.join(' + '),
-            src: escapeHtml(srcLbl),
+            src: srcLbl,
             feeder: activeRail.feederHole.colName,
             count: activeRail.branches.length,
             bridged: activeRail.bridges.length ? t('tip.bbBridged') : ''
-          }) + `<br><span class="tip-muted">${users}</span>`
+          })}<br><span class="tip-muted">${users}</span>`
         };
       }, { key: `bb:${colName}` });
       container.appendChild(hit);

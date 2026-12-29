@@ -224,7 +224,7 @@ describe('schematic and meter', () => {
     expect(doc.parts.filter((p) => p.partDefId === 'battery')).toHaveLength(1);
     const dcReport = solveShieldDcOperatingPoint(doc, board);
     expect([dcReport.nets.get('NET_DC_IN')?.voltageV, dcReport.nets.get('NET_5V')?.voltageV]).toEqual([12, 5]);
-    const svg = renderAutoSchematicSvg(doc, board, { dcReport });
+    const svg = String(renderAutoSchematicSvg(doc, board, { dcReport }));
     expect(svg.match(/>BT1</g)).toHaveLength(1);
     expect(svg).toContain('8× AA');
   });

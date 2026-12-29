@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Device Workspace Serial Monitor, Log Viewport, Quick-Send & Export Submodule
 import { parseCharList } from '../../../core/code-blocks';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { state } from '../../../store/state';
 import { getProjectSlug } from '../../../core/project-name';
 import {
@@ -13,6 +13,7 @@ import {
   type SerialLogEntry
 } from '../../../services';
 import type { DerivedWorkspace } from '../../../types';
+import { appendHtml, setHtml } from '../../../ui/markup';
 import type { DeviceLayout } from './device-sections';
 import { createSendBarKeyboard } from './device-send-keyboard';
 import { triggerDownload, type DeviceViewHostContext } from './shared';
@@ -38,12 +39,12 @@ function getQuickParserCommands(): string[] {
   return parseCharList(parserBlk.config?.chars);
 }
 
-function renderEntryHtml(entry: SerialLogEntry, showTs: boolean): string {
+function renderEntryHtml(entry: SerialLogEntry, showTs: boolean): Html {
   const tsHtml = showTs
-    ? `<span class="dev-log-ts">${escapeHtml(formatTimestampMs(entry.timestampMs))}</span>`
+    ? html`<span class="dev-log-ts">${formatTimestampMs(entry.timestampMs)}</span>`
     : '';
-  const prefix = entry.dir === 'tx' ? '<span class="dev-log-dir">TX &gt;</span>' : '';
-  return `<div class="dev-log-line${entry.dir === 'rx' ? '' : ` is-${entry.dir}`}">${tsHtml}${prefix}<span class="dev-log-txt">${escapeHtml(entry.text)}</span></div>`;
+  const prefix = entry.dir === 'tx' ? html`<span class="dev-log-dir">TX &gt;</span>` : '';
+  return html`<div class="dev-log-line${entry.dir === 'rx' ? '' : ` is-${entry.dir}`}">${tsHtml}${prefix}<span class="dev-log-txt">${entry.text}</span></div>`;
 }
 
 export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMonitorPanelController {
@@ -70,9 +71,9 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
     }
     const connected = deviceSession.isConnected();
     row.classList.remove('hidden');
-    row.innerHTML = `
-      <span class="dev-quick-lbl">${escapeHtml(context.t('dev.quickSend'))}</span>
-      ${cmds.map((ch) => `<button type="button" class="dev-quick-chip" data-dev-quick-cmd="${escapeHtml(ch)}" ${connected ? '' : 'disabled'}>${escapeHtml(ch)}</button>`).join('')}`;
+    setHtml(row, html`
+      <span class="dev-quick-lbl">${context.t('dev.quickSend')}</span>
+      ${cmds.map((ch) => html`<button type="button" class="dev-quick-chip" data-dev-quick-cmd="${ch}" ${connected ? '' : 'disabled'}>${ch}</button>`)}`);
     row.querySelectorAll<HTMLButtonElement>('[data-dev-quick-cmd]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const cmd = btn.dataset.devQuickCmd;
@@ -116,9 +117,9 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
         const pills = snap.plotChannels.map((ch) => {
           const val = latest.channels[ch];
           const valStr = val !== undefined ? String(val) : '—';
-          return `<span class="dev-ch-pill"><span class="dev-ch-name">${escapeHtml(ch)}</span><strong>${escapeHtml(valStr)}</strong></span>`;
-        }).join('');
-        chStrip.innerHTML = `<span class="dev-ch-head">${escapeHtml(t('dev.liveChannels'))}</span>${pills}<span class="dev-ch-meta">${snap.sampleCount} ${escapeHtml(t('dev.samples'))}</span>`;
+          return html`<span class="dev-ch-pill"><span class="dev-ch-name">${ch}</span><strong>${valStr}</strong></span>`;
+        });
+        setHtml(chStrip, html`<span class="dev-ch-head">${t('dev.liveChannels')}</span>${pills}<span class="dev-ch-meta">${snap.sampleCount} ${t('dev.samples')}</span>`);
         chStrip.classList.remove('hidden');
       } else {
         chStrip.classList.add('hidden');
@@ -159,14 +160,14 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
         lastRenderedEntryId === 0;
 
       if (entries.length === 0) {
-        outEl.innerHTML = `<div class="dev-log-empty">${escapeHtml(t('dev.emptyLog'))}</div>`;
+        setHtml(outEl, html`<div class="dev-log-empty">${t('dev.emptyLog')}</div>`);
         lastRenderedEntryId = 0;
       } else if (needsFullRebuild) {
         const filtered = q ? entries.filter((e) => e.text.toLowerCase().includes(q)) : entries;
         if (!filtered.length) {
-          outEl.innerHTML = `<div class="dev-log-empty">${escapeHtml(t('dev.noFilterMatch'))}</div>`;
+          setHtml(outEl, html`<div class="dev-log-empty">${t('dev.noFilterMatch')}</div>`);
         } else {
-          outEl.innerHTML = filtered.map((e) => renderEntryHtml(e, snap.showTimestamps)).join('');
+          setHtml(outEl, html`${filtered.map((e) => renderEntryHtml(e, snap.showTimestamps))}`);
         }
         lastRenderedEntryId = entries[entries.length - 1].id;
       } else {
@@ -174,7 +175,7 @@ export function createDeviceMonitorPanel(deps: DeviceMonitorPanelDeps): DeviceMo
         if (fresh.length) {
           const emptyPlaceholder = outEl.querySelector('.dev-log-empty');
           if (emptyPlaceholder) emptyPlaceholder.remove();
-          outEl.insertAdjacentHTML('beforeend', fresh.map((e) => renderEntryHtml(e, snap.showTimestamps)).join(''));
+          appendHtml(outEl, html`${fresh.map((e) => renderEntryHtml(e, snap.showTimestamps))}`);
           while (outEl.childElementCount > 2000 && outEl.firstElementChild) {
             outEl.firstElementChild.remove();
           }

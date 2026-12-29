@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Didactic Pre-Flight Coach, Copper Pour Controls & Single-Net A* Assist Inspector Panel
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { findGndBoardPour, type ShieldDiagnosticIssue } from '../../../core/shield';
 import type { WorkspaceContext } from '../../types';
 import { measurePlacedHolder } from './holder-inspector';
@@ -11,9 +11,9 @@ export function renderPourControlsHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t'],
   isPro = true
-): string {
+): Html | null {
   const doc = store.doc;
-  if (!doc) return '';
+  if (!doc) return null;
   const botZone = findGndBoardPour(doc, 'B.Cu');
   const topZone = findGndBoardPour(doc, 'F.Cu');
   const activeZone = botZone ?? topZone ?? doc.zones.find((z) => z.netId === 'NET_GND');
@@ -21,43 +21,43 @@ export function renderPourControlsHtml(
 
   const statsLine =
     pour && pour.islands.length > 0
-      ? `<div class="shield-kv"><span>${escapeHtml(t('shield.pourArea'))}</span><strong>${pour.totalAreaMm2.toFixed(1)} mm² · ${pour.islands.length}×${pour.removedDeadIslands > 0 ? ` (−${pour.removedDeadIslands} dead)` : ''}</strong></div>`
+      ? html`<div class="shield-kv"><span>${t('shield.pourArea')}</span><strong>${pour.totalAreaMm2.toFixed(1)} mm² · ${pour.islands.length}×${pour.removedDeadIslands > 0 ? ` (−${pour.removedDeadIslands} dead)` : ''}</strong></div>`
       : '';
 
   const optsHtml =
     activeZone && isPro
-      ? `<div class="shield-pour-opts">
-           <label class="shield-chk"><input type="checkbox" data-pour-opt="thermal" ${activeZone.thermalRelief ? 'checked' : ''} /> ${escapeHtml(t('shield.thermalReliefs'))}</label>
-           <label class="shield-chk"><input type="checkbox" data-pour-opt="dead" ${activeZone.removeDeadCopper ? 'checked' : ''} /> ${escapeHtml(t('shield.deadCopper'))}</label>
+      ? html`<div class="shield-pour-opts">
+           <label class="shield-chk"><input type="checkbox" data-pour-opt="thermal" ${activeZone.thermalRelief ? 'checked' : ''} /> ${t('shield.thermalReliefs')}</label>
+           <label class="shield-chk"><input type="checkbox" data-pour-opt="dead" ${activeZone.removeDeadCopper ? 'checked' : ''} /> ${t('shield.deadCopper')}</label>
          </div>`
       : '';
 
-  return `
+  return html`
     <div class="shield-section">
-      <h4>${escapeHtml(t('shield.gndPourTitle'))}</h4>
+      <h4>${t('shield.gndPourTitle')}</h4>
       <div class="shield-prop-actions">
-        <button type="button" class="btn btn-xs ${botZone ? 'btn-primary' : ''}" data-toggle-pour="B.Cu">${escapeHtml(t('shield.pourBotBtn'))}</button>
-        <button type="button" class="btn btn-xs ${topZone ? 'btn-primary' : ''}" data-toggle-pour="F.Cu">${escapeHtml(t('shield.pourTopBtn'))}</button>
+        <button type="button" class="btn btn-xs ${botZone ? 'btn-primary' : ''}" data-toggle-pour="B.Cu">${t('shield.pourBotBtn')}</button>
+        <button type="button" class="btn btn-xs ${topZone ? 'btn-primary' : ''}" data-toggle-pour="F.Cu">${t('shield.pourTopBtn')}</button>
       </div>
       ${optsHtml}
       ${statsLine}
     </div>`;
 }
 
-export function renderAStarBannerHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+export function renderAStarBannerHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html | null {
   const pre = store.astarPreview;
-  if (!pre) return '';
-  const tightHtml = pre.tight.length > 0 ? `<p class="shield-astar-tight">⚠ ${escapeHtml(t('shield.astarTight'))}</p>` : '';
-  return `
+  if (!pre) return null;
+  const tightHtml = pre.tight.length > 0 ? html`<p class="shield-astar-tight">⚠ ${t('shield.astarTight')}</p>` : '';
+  return html`
     <div class="shield-astar-banner ${tightHtml ? 'is-tight' : ''}">
       <div class="shield-astar-text">
-        <strong>A* Assist: ${escapeHtml(pre.netLabel)}</strong>
+        <strong>A* Assist: ${pre.netLabel}</strong>
         <span>${pre.traces.length} seg · ${pre.vias.length} via</span>
       </div>
       ${tightHtml}
       <div class="shield-prop-actions">
-        <button type="button" class="btn btn-xs btn-primary" data-astar-act="accept">${escapeHtml(t('shield.astarAccept'))}</button>
-        <button type="button" class="btn btn-xs" data-astar-act="cancel">${escapeHtml(t('shield.astarCancel'))}</button>
+        <button type="button" class="btn btn-xs btn-primary" data-astar-act="accept">${t('shield.astarAccept')}</button>
+        <button type="button" class="btn btn-xs" data-astar-act="cancel">${t('shield.astarCancel')}</button>
       </div>
     </div>`;
 }
@@ -69,9 +69,9 @@ const isSeenInSection = (iss: ShieldDiagnosticIssue): boolean =>
 /** Cards at once: the most serious ones, the rest is only counted. */
 const MAX_COACH_CARDS = 12;
 
-export function renderPreflightCoachHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+export function renderPreflightCoachHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html | null {
   const pf = store.preflight;
-  if (!pf) return '';
+  if (!pf) return null;
 
   const statusCls =
     pf.status === 'ready' ? 'shield-check-ok' : (pf.status === 'warnings' ? 'shield-check-warn' : 'shield-check-err');
@@ -87,30 +87,29 @@ export function renderPreflightCoachHtml(store: ShieldSessionStore, t: Workspace
             const sevCls = iss.severity === 'error' ? 'is-err' : (iss.severity === 'warning' ? 'is-warn' : '');
             const focusedCls = store.focusedIssueId === iss.id ? 'is-focused' : '';
             const fixBtn = iss.fix
-              ? `<button type="button" class="btn btn-xs btn-primary shield-coach-fix" data-coach-fix="${escapeHtml(iss.id)}">${escapeHtml(iss.fix.label)}</button>`
+              ? html`<button type="button" class="btn btn-xs btn-primary shield-coach-fix" data-coach-fix="${iss.id}">${iss.fix.label}</button>`
               : '';
-            return `
-            <div class="shield-coach-card ${sevCls} ${focusedCls}" data-coach-focus="${escapeHtml(iss.id)}">
+            return html`
+            <div class="shield-coach-card ${sevCls} ${focusedCls}" data-coach-focus="${iss.id}">
               <div class="shield-coach-head">
-                <span class="shield-badge">${escapeHtml(iss.category.toUpperCase())}</span>
-                <strong>${escapeHtml(iss.title)}</strong>
+                <span class="shield-badge">${iss.category.toUpperCase()}</span>
+                <strong>${iss.title}</strong>
               </div>
-              <p class="shield-coach-exp">${escapeHtml(iss.explanation)}</p>
+              <p class="shield-coach-exp">${iss.explanation}</p>
               ${fixBtn}
-              ${isSeenInSection(iss) ? `<button type="button" class="btn btn-xs shield-coach-fix" data-coach-section="${escapeHtml(iss.id)}">${escapeHtml(t('shield.showInSection'))}</button>` : ''}
+              ${isSeenInSection(iss) ? html`<button type="button" class="btn btn-xs shield-coach-fix" data-coach-section="${iss.id}">${t('shield.showInSection')}</button>` : ''}
             </div>`;
-          })
-          .join('');
+          });
   const hidden = pf.issues.length - MAX_COACH_CARDS;
-  const moreHtml = hidden > 0 ? `<p class="shield-muted">${escapeHtml(t('shield.coachMore', { count: hidden }))}</p>` : '';
+  const moreHtml = hidden > 0 ? html`<p class="shield-muted">${t('shield.coachMore', { count: hidden })}</p>` : '';
 
-  return `
+  return html`
     <div class="shield-section">
-      <h4>${escapeHtml(t('shield.coachTitle'))} (${pf.errorCount}E / ${pf.warningCount}W)</h4>
-      <div class="${statusCls}">${statusIcon} ${escapeHtml(pf.coachSummary)}</div>
+      <h4>${t('shield.coachTitle')} (${pf.errorCount}E / ${pf.warningCount}W)</h4>
+      <div class="${statusCls}">${statusIcon} ${pf.coachSummary}</div>
       <div class="shield-kv">
-        <span>${escapeHtml(t('shield.routedNets'))}</span>
-        <strong>${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${escapeHtml(t('shield.airwires'))}</strong>
+        <span>${t('shield.routedNets')}</span>
+        <strong>${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${t('shield.airwires')}</strong>
       </div>
       ${issuesHtml}
       ${moreHtml}

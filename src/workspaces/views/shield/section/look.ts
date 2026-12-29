@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // What Lies Under the Pointer in Either View, Where the Cut Goes for a Part, and the Frame That Both Views Show Around It
 import { placeOnCut, solidSeenAt, type SectionFace, type ShieldSolid } from '../../../../core/shield';
-import { escapeHtml } from '../../../../core/html';
+import { html, type Html } from '../../../../core/html';
 import { silhouetteAt } from './draw-section';
 import { RULER_PX, type CutLayout } from './layout';
 import type { CutModel, CutPart } from './model';
@@ -50,27 +50,24 @@ export function positionInPart(model: CutModel, l: CutLayout, part: CutPart): nu
   return Math.abs(row - middle) < PIN_ROW_UM ? row : middle;
 }
 
-function frameSvg(part: CutPart, l: CutLayout, view: Look['view']): string {
+function frameSvg(part: CutPart, l: CutLayout, view: Look['view']): Html {
   const { minX, minY, maxX, maxY } = part.bounds;
   const [s0, s1] = l.axis === 'x' ? [minX, maxX] : [minY, maxY];
   const [a, b] = view === 'section' ? [[l.sToPx(s0), l.zToPx(part.z1Um)], [l.sToPx(s1), l.zToPx(part.z0Um)]] : [l.planToPx(minX, minY), l.planToPx(maxX, maxY)];
   const [x, y] = [Math.min(a[0], b[0]) - 2, Math.min(a[1], b[1]) - 2];
-  return `<rect class="cut-frame-mark" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(Math.abs(a[0] - b[0]) + 4).toFixed(1)}" height="${(Math.abs(a[1] - b[1]) + 4).toFixed(1)}" rx="4"/>`;
+  return html`<rect class="cut-frame-mark" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(Math.abs(a[0] - b[0]) + 4).toFixed(1)}" height="${(Math.abs(a[1] - b[1]) + 4).toFixed(1)}" rx="4"/>`;
 }
 
 /** The same place and the same frame in both views; the words stand where the pointer is. */
-export function lookSvg(look: Look, l: CutLayout, view: Look['view'], lines: ReadonlyArray<string>): string {
+export function lookSvg(look: Look, l: CutLayout, view: Look['view'], lines: ReadonlyArray<string>): Html {
   const heightPx = view === 'section' ? l.sectionPx : l.planPx;
   const x = l.sToPx(look.sUm).toFixed(1);
-  let h = `<path class="cut-look-line" d="M${x} 0V${heightPx.toFixed(1)}"/>`;
-  if (look.part && look.part.kind !== 'board') h += frameSvg(look.part, l, view);
-  if (view !== look.view || lines.length === 0) return h;
+  const place = html`<path class="cut-look-line" d="M${x} 0V${heightPx.toFixed(1)}"/>${look.part && look.part.kind !== 'board' && frameSvg(look.part, l, view)}`;
+  if (view !== look.view || lines.length === 0) return place;
   const width = Math.max(...lines.map(textWidth)) + 18;
   const height = lines.length * 18 + 8;
   const left = Math.max(RULER_PX + 2, Math.min(l.widthPx - width - 4, look.at[0] + 14));
   const top = look.at[1] - height - 12 > 0 ? look.at[1] - height - 12 : Math.min(heightPx - height - 2, look.at[1] + 16);
-  return (
-    `${h}<rect class="cut-tip" x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${width.toFixed(1)}" height="${height}" rx="6"/>` +
-    lines.map((line, i) => `<text class="cut-tip-text ${i > 0 ? 'is-hint' : ''}" x="${(left + 9).toFixed(1)}" y="${(top + 17 + i * 18).toFixed(1)}">${escapeHtml(line)}</text>`).join('')
-  );
+  const words = lines.map((line, i) => html`<text class="cut-tip-text ${i > 0 ? 'is-hint' : ''}" x="${(left + 9).toFixed(1)}" y="${(top + 17 + i * 18).toFixed(1)}">${line}</text>`);
+  return html`${place}<rect class="cut-tip" x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${width.toFixed(1)}" height="${height}" rx="6"/>${words}`;
 }

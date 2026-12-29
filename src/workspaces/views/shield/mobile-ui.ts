@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shield below the Desktop Width (#96, concept §8.4): sections of the bottom nav, the bar above the canvas, and the panels
 // that are columns on the desktop as sheets. Everything inside comes from the desktop renderers and their event binders.
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { formatGridButtonSummary, formatShieldLength } from '../../../core/shield';
 import { closeSheet, openSheet, type SheetHandle } from '../../../ui/layout/sheet';
 import { isKeyboardOpen, isMobileShell, isSinglePanel } from '../../../ui/layout/viewport';
@@ -15,7 +15,8 @@ import type { ShieldSheetId } from './touch-targets';
 export type ShieldSection = 'board' | '3d' | 'phases' | 'check';
 
 export interface ShieldSheetContent {
-  html: string;
+  /** `null`: there is nothing to show. */
+  html: Html | null;
   bind(body: HTMLElement): void;
 }
 
@@ -24,7 +25,7 @@ export interface ShieldMobileHost {
   getContext(): WorkspaceContext | null;
   getHost(): HTMLElement | null;
   getCanvas(): HTMLCanvasElement | null;
-  /** Desktop renderer and binder behind a sheet; empty HTML closes it. */
+  /** Desktop renderer and binder behind a sheet; one with nothing to show closes. */
   getSheetContent(id: ShieldSheetId): ShieldSheetContent;
   refreshPanels(): void;
   drawCanvas(): void;
@@ -100,7 +101,7 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
       return;
     }
     const { scrollTop } = body;
-    if (!host.draw(body, `<div class="shield-sheet" data-shield-sheet-content="${sheet.id}">${content.html}</div>`)) return;
+    if (!host.draw(body, html`<div class="shield-sheet" data-shield-sheet-content="${sheet.id}">${content.html}</div>`)) return;
     content.bind(body);
     body.scrollTop = scrollTop; // the focus stays on the same control, or in the sheet: ui/layout/dialog.ts
   };
@@ -116,7 +117,6 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
     const handle = openSheet({
       title: t(SHEET_TITLES[id]),
       closeLabel: t('modal.close'),
-      html: '',
       onClose() {
         if (sheet?.handle !== handle) return;
         sheet = null;
@@ -150,23 +150,23 @@ export function createShieldMobileUi(host: ShieldMobileHost): ShieldMobileUi {
     const state = copper
       ? `${store.activeLayer}${store.toolMode === 'route' ? ` · ${store.routeWidthUm === null ? 'Auto' : formatShieldLength(store.routeWidthUm, store.unit)}` : ''}`
       : '';
-    const button = (attrs: string, icon: string, label: string, disabled = false): string =>
-      `<button type="button" class="shield-touch-btn" ${attrs} ${disabled ? 'disabled' : ''} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"><span aria-hidden="true">${icon}</span></button>`;
+    const button = (attrs: Html, icon: string, label: string, disabled = false): Html =>
+      html`<button type="button" class="shield-touch-btn" ${attrs} ${disabled ? 'disabled' : ''} aria-label="${label}" title="${label}"><span aria-hidden="true">${icon}</span></button>`;
     const grid = `${t('shield.gridDialogTitle')}: ${formatGridButtonSummary({ ...store.gridConfig, unit: store.unit })}`;
-    const html = !isMobileShell() ? '' : `
-      <div class="shield-mobile-bar" role="toolbar" aria-label="${escapeHtml(t('shield.toolsLabel'))}">
-        ${button('data-mobile-act="undo"', '↶', t('toast.undo'), !store.commands.canUndo())}
-        ${button('data-mobile-act="redo"', '↷', t('toast.redo'), !store.commands.canRedo())}
-        <button type="button" class="shield-touch-btn shield-mobile-tool" data-shield-sheet="options" title="${escapeHtml(t('shield.optionsBarLabel'))}">
-          ${def.iconSvg}<span class="shield-mobile-tool-text"><span>${escapeHtml(t(def.labelKey))}</span>${state ? `<small>${escapeHtml(state)}</small>` : ''}</span><span aria-hidden="true">▾</span>
+    const bar = html`${isMobileShell() && html`
+      <div class="shield-mobile-bar" role="toolbar" aria-label="${t('shield.toolsLabel')}">
+        ${button(html`data-mobile-act="undo"`, '↶', t('toast.undo'), !store.commands.canUndo())}
+        ${button(html`data-mobile-act="redo"`, '↷', t('toast.redo'), !store.commands.canRedo())}
+        <button type="button" class="shield-touch-btn shield-mobile-tool" data-shield-sheet="options" title="${t('shield.optionsBarLabel')}">
+          ${def.iconSvg}<span class="shield-mobile-tool-text"><span>${t(def.labelKey)}</span>${state ? html`<small>${state}</small>` : ''}</span><span aria-hidden="true">▾</span>
         </button>
-        ${button('data-mobile-act="fit"', '⛶', t('shield.fit'))}
-        ${button('data-shield-sheet="grid"', '⊞', grid)}
-        ${button('data-shield-sheet="view"', '⧉', t('shield.viewSheetTitle'))}
-      </div>`;
-    if (html === barHtml && slot.childElementCount > 0) return;
-    if (!host.draw(slot, html)) return;
-    barHtml = html;
+        ${button(html`data-mobile-act="fit"`, '⛶', t('shield.fit'))}
+        ${button(html`data-shield-sheet="grid"`, '⊞', grid)}
+        ${button(html`data-shield-sheet="view"`, '⧉', t('shield.viewSheetTitle'))}
+      </div>`}`;
+    if (bar.toString() === barHtml && slot.childElementCount > 0) return;
+    if (!host.draw(slot, bar)) return;
+    barHtml = bar.toString();
     slot.querySelectorAll<HTMLElement>('[data-shield-sheet]').forEach((btn) => {
       btn.addEventListener('click', () => open(btn.dataset.shieldSheet as ShieldSheetId));
     });

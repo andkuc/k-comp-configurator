@@ -153,7 +153,7 @@ describe('schematic', () => {
     const doc = shieldOf(true);
     const board = BOARDS[boardId];
     const dcReport = solveShieldDcOperatingPoint(doc, board);
-    const svg = new DOMParser().parseFromString(renderAutoSchematicSvg(doc, board, { lightTheme: true, dcReport }), 'image/svg+xml');
+    const svg = new DOMParser().parseFromString(String(renderAutoSchematicSvg(doc, board, { lightTheme: true, dcReport })), 'image/svg+xml');
     const labels = [...svg.querySelectorAll('text')].filter((el) => el.textContent!.includes('VMOT'));
     expect(labels).toHaveLength(2);
     for (const el of labels) {

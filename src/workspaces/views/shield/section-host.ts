@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Lazy Section View Lifecycle for the Shield Workspace (#163): the chunk loads on first use, 2D and 3D pay nothing for it
+import type { Html } from '../../../core/html';
 import { appBus } from '../../../store/bus';
+import { setHtml } from '../../../ui/markup';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSectionHandle, ShieldSectionHooks } from './section/index';
 import type { ShieldSessionStore } from './session-store';
 
 export interface ShieldSectionHostCallbacks extends ShieldSectionHooks {
   readonly getSlot: () => HTMLElement | null;
-  /** Placeholder while the chunk loads (text already localized, unescaped). */
-  readonly renderLoadingHtml: (text: string) => string;
+  /** Placeholder while the chunk loads (text already localized). */
+  readonly renderLoadingHtml: (text: string) => Html;
 }
 
 export interface ShieldSectionHost {
@@ -41,7 +43,7 @@ export function createShieldSectionHost(store: ShieldSessionStore, cb: ShieldSec
       }
       if (loading) return;
       loading = true;
-      slot.innerHTML = cb.renderLoadingHtml(context.t('shield.cutLoading'));
+      setHtml(slot, cb.renderLoadingHtml(context.t('shield.cutLoading')));
       void import('./section/index')
         .then((mod) => {
           loading = false;

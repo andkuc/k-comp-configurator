@@ -87,7 +87,7 @@ describe('#79 pre-flight hint for silkscreen labels omitted for space', () => {
     store.hydrateForBoard(board);
     store.doc = doc;
     store.preflight = runShieldPreflightCheck(doc, board);
-    const html = renderPreflightCoachHtml(store, (key: string): string => key);
+    const html = String(renderPreflightCoachHtml(store, (key: string): string => key));
     expect(html).toContain(`data-coach-focus="silk_omit_${mod.id}"`);
     expect(html).toContain('SILKSCREEN');
     expect(html).toContain(`Silkscreen: 1 label omitted on ${mod.refDes}`);

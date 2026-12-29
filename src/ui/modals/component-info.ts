@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Scrollable Student Component Info Modal (SVG Hero, Electrical Principle, Signal Flow, Live Pin Map & Inline API)
 import { resolveAssetUrl } from '../../core/constants';
-import { escapeHtml } from '../../core/html';
+import { html, type Html, type HtmlValue } from '../../core/html';
 import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import {
@@ -28,6 +28,7 @@ import { noLibraryComment } from '../api-compat-badge';
 import { boardOf } from '../../boards';
 import { projectStore } from '../../store';
 import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
+import { setHtml } from '../markup';
 import { getInfoDialogId, openInfoDialog } from './info-dialog';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 import { openOnboardInfo } from './onboard-info';
@@ -107,20 +108,20 @@ function resolveBoardConnectSummary(def: ComponentDef, board: BoardProfile, rawH
 }
 
 /** The voltage a battery for this pin may have. */
-function renderBatteryChip({ minV, fullV = minV, maxV }: PinSupplySpec): string {
-  return `<span class="info-pin-chip is-power">${escapeHtml(t('info.pinSupply', { min: formatVolts(fullV), max: formatVolts(maxV) }))}</span>`;
+function renderBatteryChip({ minV, fullV = minV, maxV }: PinSupplySpec): Html {
+  return html`<span class="info-pin-chip is-power">${t('info.pinSupply', { min: formatVolts(fullV), max: formatVolts(maxV) })}</span>`;
 }
 
-function buildRichPinMappingHtml(def: ComponentDef): string {
+function buildRichPinMappingHtml(def: ComponentDef): Html | null {
   if (!def.pins.length) {
     if (def.requiresDriver === 'tb6612fng') {
-      return `
+      return html`
         <div class="info-pin-driver-note">
           <span>⚡</span>
-          <span>${escapeHtml(t('info.pinMotorDriverNote'))}</span>
+          <span>${t('info.pinMotorDriverNote')}</span>
         </div>`;
     }
-    return '';
+    return null;
   }
 
   const { pinOccupancy } = projectStore.getDerived();
@@ -131,26 +132,26 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
   let hasI2cNote = false;
   let hasUartNote = false;
 
-  const renderLivePinChip = (bpId: string, role: string | undefined, compPinId: string): string => {
+  const renderLivePinChip = (bpId: string, role: string | undefined, compPinId: string): Html => {
     hasLiveChips = true;
     const lbl = shortBoardPinText(bpId, role);
     const { claim: ext, onboard: ob, parts } = pinOccupancy[bpId];
     const assignedHere = activeInsts.some((inst) => inst.pinMap[compPinId] === bpId);
 
     if (assignedHere) {
-      return `<span class="info-pin-chip is-assigned" title="${escapeHtml(t('info.pinTipAssigned', { pin: lbl }))}">${escapeHtml(lbl)}</span>`;
+      return html`<span class="info-pin-chip is-assigned" title="${t('info.pinTipAssigned', { pin: lbl })}">${lbl}</span>`;
     }
     if (ext && !assignedInstIds.has(ext.instanceId)) {
-      return `<span class="info-pin-chip is-used" title="${escapeHtml(t('info.pinTipUsed', { pin: lbl, who: withPartNames(ext.compName, parts) }))}">${escapeHtml(lbl)}</span>`;
+      return html`<span class="info-pin-chip is-used" title="${t('info.pinTipUsed', { pin: lbl, who: withPartNames(ext.compName, parts) })}">${lbl}</span>`;
     }
     if (ob) {
       const dipHint = ob.dip ? `S1-${ob.dip}` : ob.name;
-      return `<span class="info-pin-chip is-onboard" title="${escapeHtml(t('info.pinTipOnboard', { pin: lbl, name: withPartNames(ob.name, parts), tag: dipHint }))}">${escapeHtml(lbl)}<span class="info-pin-sub">${escapeHtml(ob.dip ? `S1-${ob.dip}` : 'OB')}</span></span>`;
+      return html`<span class="info-pin-chip is-onboard" title="${t('info.pinTipOnboard', { pin: lbl, name: withPartNames(ob.name, parts), tag: dipHint })}">${lbl}<span class="info-pin-sub">${ob.dip ? `S1-${ob.dip}` : 'OB'}</span></span>`;
     }
     if (parts.length) {
-      return `<span class="info-pin-chip is-used" title="${escapeHtml(t('info.pinTipUsed', { pin: lbl, who: parts.join(', ') }))}">${escapeHtml(lbl)}</span>`;
+      return html`<span class="info-pin-chip is-used" title="${t('info.pinTipUsed', { pin: lbl, who: parts.join(', ') })}">${lbl}</span>`;
     }
-    return `<span class="info-pin-chip is-free" title="${escapeHtml(t('info.pinTipFree', { pin: lbl }))}">${escapeHtml(lbl)}</span>`;
+    return html`<span class="info-pin-chip is-free" title="${t('info.pinTipFree', { pin: lbl })}">${lbl}</span>`;
   };
 
   const activeBoard = boardOf(state);
@@ -163,47 +164,47 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
       const holders = state.active.filter((i) => i.i2cHeader === hk);
       const assignedHere = holders.some((i) => i.compId === def.id);
       if (assignedHere) {
-        return `<span class="info-pin-chip is-assigned" title="${escapeHtml(t('info.pinTipAssigned', { pin: hk }))}">${hk}</span>`;
+        return html`<span class="info-pin-chip is-assigned" title="${t('info.pinTipAssigned', { pin: hk })}">${hk}</span>`;
       }
       if (holders.length) {
         const who = holders.map((i) => getDisplayLabel(getCompDef(i.compId))).join(' + ');
-        return `<span class="info-pin-chip is-used" title="${escapeHtml(t('info.pinTipUsed', { pin: hk, who }))}">${hk}</span>`;
+        return html`<span class="info-pin-chip is-used" title="${t('info.pinTipUsed', { pin: hk, who })}">${hk}</span>`;
       }
-      return `<span class="info-pin-chip is-free" title="${escapeHtml(t('info.pinTipFree', { pin: hk }))}">${hk}</span>`;
-    }).join('');
+      return html`<span class="info-pin-chip is-free" title="${t('info.pinTipFree', { pin: hk })}">${hk}</span>`;
+    });
   };
 
   const rowsHtml = def.pins.map((p: ComponentPinSpec) => {
-    let destHtml = '';
+    let destHtml: HtmlValue = '';
     let roleHint = '';
 
     if (p.role === 'POWER_5V' || p.role === 'I2C_VCC') {
       const is33Only = (def.voltage || '').includes('3.3V ONLY') || (p.label || '').includes('3.3V');
       const supports33 = Array.isArray(def.supportedRails) && def.supportedRails.includes('3V3');
       if (is33Only) {
-        destHtml = `<span class="info-pin-chip is-power-warn">3.3V !</span>`;
+        destHtml = html`<span class="info-pin-chip is-power-warn">3.3V !</span>`;
       } else if (activeBoard.electrical.logicVoltage === 3.3 && supports33) {
-        destHtml = `<span class="info-pin-chip is-power">3.3V</span>`;
+        destHtml = html`<span class="info-pin-chip is-power">3.3V</span>`;
       } else {
-        destHtml = `<span class="info-pin-chip is-power">5V</span>`;
+        destHtml = html`<span class="info-pin-chip is-power">5V</span>`;
       }
     } else if (p.role === 'POWER_3V3') {
-      destHtml = `<span class="info-pin-chip is-power-warn">3.3V !</span>`;
+      destHtml = html`<span class="info-pin-chip is-power-warn">3.3V !</span>`;
     } else if (p.role === 'GND' || p.role === 'I2C_GND') {
-      destHtml = `<span class="info-pin-chip is-power">GND</span>`;
+      destHtml = html`<span class="info-pin-chip is-power">GND</span>`;
     } else if (p.role === 'RESET') {
-      destHtml = `<span class="info-pin-chip is-fixed">RESET (S1-1 ON)</span>`;
+      destHtml = html`<span class="info-pin-chip is-fixed">RESET (S1-1 ON)</span>`;
     } else if (p.role === 'SLOT') {
       if (p.id === 'VCC' || p.id === '3V3') {
-        destHtml = `<span class="info-pin-chip is-power">${p.id === '3V3' ? '3.3V' : '5V'} (${escapeHtml(t('info.pinSlotShort'))})</span>`;
+        destHtml = html`<span class="info-pin-chip is-power">${p.id === '3V3' ? '3.3V' : '5V'} (${t('info.pinSlotShort')})</span>`;
       } else if (p.id === 'GND') {
-        destHtml = `<span class="info-pin-chip is-power">GND (${escapeHtml(t('info.pinSlotShort'))})</span>`;
+        destHtml = html`<span class="info-pin-chip is-power">GND (${t('info.pinSlotShort')})</span>`;
       } else if (p.id === 'TX') {
-        destHtml = `<span class="info-pin-chip is-fixed">D6 (S1-7 ON)</span>`;
+        destHtml = html`<span class="info-pin-chip is-fixed">D6 (S1-7 ON)</span>`;
       } else if (p.id === 'RX') {
-        destHtml = `<span class="info-pin-chip is-fixed">D7 (S1-8 ON)</span>`;
+        destHtml = html`<span class="info-pin-chip is-fixed">D7 (S1-8 ON)</span>`;
       } else {
-        destHtml = `<span class="info-pin-chip is-fixed">${escapeHtml(p.label)}</span>`;
+        destHtml = html`<span class="info-pin-chip is-fixed">${p.label}</span>`;
       }
     } else if (p.role === 'I2C_SDA' || p.role === 'I2C_SCL') {
       const sdaLbl = activeBoard?.defaultI2cPins?.sda || 'A4';
@@ -211,8 +212,8 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
       const busTag = p.role === 'I2C_SDA' ? `SDA (${sdaLbl})` : `SCL (${sclLbl})`;
       const hdrChips = renderI2cHeaderChips();
       destHtml = hdrChips
-        ? `<span class="info-pin-bus-tag">${escapeHtml(busTag)}</span><span class="info-pin-via">${escapeHtml(t('info.pinViaHeaders'))}</span>${hdrChips}`
-        : `<span class="info-pin-bus-tag">${escapeHtml(busTag)}</span>`;
+        ? html`<span class="info-pin-bus-tag">${busTag}</span><span class="info-pin-via">${t('info.pinViaHeaders')}</span>${hdrChips}`
+        : html`<span class="info-pin-bus-tag">${busTag}</span>`;
     } else if (p.selectable) {
       if (p.role === 'ANALOG') hasAnalogNote = true;
       if (p.role === 'UART_RX') { hasUartNote = true; roleHint = '→ K-Comp RX'; }
@@ -220,22 +221,22 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
       if (p.role === 'PWM') roleHint = 'PWM';
       if (p.role === 'INT') roleHint = activeBoard.mcu.family === 'avr' ? 'INT0/1' : 'INT';
       const candidates = getAllPossibleSignalPins(p);
-      destHtml = candidates.map((bpId) => renderLivePinChip(bpId, p.role, p.id)).join('');
+      destHtml = candidates.map((bpId) => renderLivePinChip(bpId, p.role, p.id));
     } else {
-      destHtml = `<span class="info-pin-chip is-fixed">${escapeHtml(p.label)}</span>`;
+      destHtml = html`<span class="info-pin-chip is-fixed">${p.label}</span>`;
     }
-    if (p.supply) destHtml = `${p.tier === 'supply' ? '' : destHtml}${renderBatteryChip(p.supply)}`;
+    if (p.supply) destHtml = [p.tier !== 'supply' && destHtml, renderBatteryChip(p.supply)];
 
-    return `
+    return html`
       <div class="info-pin-row">
         <div class="info-pin-left">
           <span class="pin-dot" style="background:${p.color}"></span>
-          <span class="info-pin-name">${escapeHtml(p.id)}</span>
-          ${roleHint ? `<span class="info-pin-role">${escapeHtml(roleHint)}</span>` : ''}
+          <span class="info-pin-name">${p.id}</span>
+          ${roleHint ? html`<span class="info-pin-role">${roleHint}</span>` : ''}
         </div>
         <div class="info-pin-chips">${destHtml}</div>
       </div>`;
-  }).join('');
+  });
 
   const extraNotes = [];
   if (hasAnalogNote && activeBoard.capabilities.hasDipSwitches) extraNotes.push(t('info.pinAnalogNote'));
@@ -244,23 +245,23 @@ function buildRichPinMappingHtml(def: ComponentDef): string {
   }
   if (hasUartNote && activeBoard.capabilities.hardwareUartCount <= 1) extraNotes.push(t('info.pinUartCross'));
 
-  const legendHtml = hasLiveChips ? `
+  const legendHtml = hasLiveChips ? html`
     <div class="info-pin-legend">
-      <span class="ip-leg"><span class="ip-dot is-free"></span>${escapeHtml(t('info.pinLegendFree'))}</span>
-      ${activeBoard.capabilities.hasOnboardPeripherals ? `<span class="ip-leg"><span class="ip-dot is-onboard"></span>${escapeHtml(t(activeBoard.capabilities.hasDipSwitches ? 'info.pinLegendOnboard' : 'info.pinLegendOnboardNoDip'))}</span>` : ''}
-      <span class="ip-leg"><span class="ip-dot is-used"></span>${escapeHtml(t('info.pinLegendUsed'))}</span>
-      ${activeInsts.length ? `<span class="ip-leg"><span class="ip-dot is-assigned"></span>${escapeHtml(t('info.pinLegendAssigned'))}</span>` : ''}
+      <span class="ip-leg"><span class="ip-dot is-free"></span>${t('info.pinLegendFree')}</span>
+      ${activeBoard.capabilities.hasOnboardPeripherals ? html`<span class="ip-leg"><span class="ip-dot is-onboard"></span>${t(activeBoard.capabilities.hasDipSwitches ? 'info.pinLegendOnboard' : 'info.pinLegendOnboardNoDip')}</span>` : ''}
+      <span class="ip-leg"><span class="ip-dot is-used"></span>${t('info.pinLegendUsed')}</span>
+      ${activeInsts.length ? html`<span class="ip-leg"><span class="ip-dot is-assigned"></span>${t('info.pinLegendAssigned')}</span>` : ''}
     </div>` : '';
 
   const notesHtml = extraNotes.length
-    ? `<div class="info-pin-notes">${extraNotes.map((n) => `<span>ℹ ${escapeHtml(n)}</span>`).join('')}</div>`
+    ? html`<div class="info-pin-notes">${extraNotes.map((n) => html`<span>ℹ ${n}</span>`)}</div>`
     : '';
 
-  return `
+  return html`
     <div class="info-pin-grid">
       <div class="info-pin-grid-head">
-        <span>${escapeHtml(t('info.pinColModule'))}</span>
-        <span>${escapeHtml(t('info.pinColBoard', { board: activeBoard.shortName }))}</span>
+        <span>${t('info.pinColModule')}</span>
+        <span>${t('info.pinColBoard', { board: activeBoard.shortName })}</span>
       </div>
       ${rowsHtml}
     </div>
@@ -310,32 +311,32 @@ export function openComponentInfo(compId: string): void {
 
   const driverCardBadge = activeDriver
     ? (activeDriver.cardinality.maxInstances === 1
-        ? `<span class="badge badge-warn">${escapeHtml(t('info.cardinalitySingleton'))}</span>`
+        ? html`<span class="badge badge-warn">${t('info.cardinalitySingleton')}</span>`
         : (activeDriver.cardinality.maxInstances !== null
-            ? `<span class="badge">${escapeHtml(t('info.cardinalityMulti', { max: activeDriver.cardinality.maxInstances }))}</span>`
+            ? html`<span class="badge">${t('info.cardinalityMulti', { max: activeDriver.cardinality.maxInstances })}</span>`
             : ''))
     : '';
   const loopCadenceBadge = (activeDriver?.loopContract.required && activeDriver.loopContract.updateFn && activeDriver.loopContract.maxPeriodMs)
-    ? `<span class="badge badge-warn">⏱ ${escapeHtml(t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs }))}</span>`
+    ? html`<span class="badge badge-warn">⏱ ${t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs })}</span>`
     : '';
 
   const showProtoNote = Boolean(def.protoArea && board.capabilities.hasBreadboard);
   const badges = [
-    `<span class="badge ${badgeClass(def.interface)}">${def.interface}</span>`,
-    def.i2cAddr ? `<span class="badge">I²C ${def.i2cAddr}</span>` : '',
-    `<span class="badge ${(def.voltage || '').includes('ONLY') ? 'badge-warn' : ''}">${def.voltage || ''}</span>`,
-    `<span class="badge">~${def.currentMa || 0} mA</span>`,
-    `<span class="badge">~${effectiveSram} B RAM</span>`,
-    `<span class="badge">Max ${max}×</span>`,
+    html`<span class="badge ${badgeClass(def.interface)}">${def.interface}</span>`,
+    def.i2cAddr ? html`<span class="badge">I²C ${def.i2cAddr}</span>` : '',
+    html`<span class="badge ${(def.voltage || '').includes('ONLY') ? 'badge-warn' : ''}">${def.voltage || ''}</span>`,
+    html`<span class="badge">~${def.currentMa || 0} mA</span>`,
+    html`<span class="badge">~${effectiveSram} B RAM</span>`,
+    html`<span class="badge">Max ${max}×</span>`,
     driverCardBadge,
     loopCadenceBadge,
-    showProtoNote ? `<span class="badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''
-  ].filter(Boolean).join('');
-  $('#infoModalBadges').innerHTML = badges;
+    showProtoNote && html`<span class="badge badge-proto">${t('info.badgeProto')}</span>`
+  ];
+  setHtml($('#infoModalBadges'), html`${badges}`);
 
   const ideasList = physicsGuide?.ideas?.length ? physicsGuide.ideas : (modGuide?.ideas || []);
   const ideasHtml = ideasList.length
-    ? `<div class="info-ideas">${ideasList.map((id: string) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
+    ? html`<div class="info-ideas">${ideasList.map((id: string) => html`<span class="info-idea-chip">💡 ${id}</span>`)}</div>`
     : '';
 
   const elecText = physicsGuide?.electrical || '';
@@ -399,36 +400,36 @@ export function openComponentInfo(compId: string): void {
   const pinMappingHtml = buildRichPinMappingHtml(def);
   const connectSummary = resolveBoardConnectSummary(def, board, modGuide?.howToConnect || '');
   const heroDescHtml = unified.heroIntroHtml
-    ? `<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
-    : `<p>${escapeHtml(modGuide?.summary || tComp(def, 'subtitle'))}</p>`;
+    ? html`<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
+    : html`<p>${modGuide?.summary || tComp(def, 'subtitle')}</p>`;
 
   const bodyEl = $('#infoModalBody');
-  bodyEl.innerHTML = `
+  setHtml(bodyEl, html`
     <div class="info-hero-grid">
       <div class="info-svg-stage">
-        <img class="info-svg-preview" src="${resolveAssetUrl(def.svgFile)}" alt="${escapeHtml(roleTitle)}" />
-        ${showProtoNote ? `<span class="info-svg-tag badge badge-proto">${escapeHtml(t('info.badgeProto'))}</span>` : ''}
+        <img class="info-svg-preview" src="${resolveAssetUrl(def.svgFile)}" alt="${roleTitle}" />
+        ${showProtoNote ? html`<span class="info-svg-tag badge badge-proto">${t('info.badgeProto')}</span>` : ''}
       </div>
       <div class="info-hero-text">
-        <h3>${escapeHtml(t('info.whatItDoes'))}</h3>
+        <h3>${t('info.whatItDoes')}</h3>
         ${heroDescHtml}
         ${ideasHtml}
       </div>
     </div>
 
-    ${showProtoNote ? `<div class="comp-warn-note danger">🔴 <strong>${escapeHtml(t('info.protoArea'))}</strong> ${escapeHtml(tComp(def, 'protoNote') || t('info.protoDefault'))}</div>` : ''}
+    ${showProtoNote ? html`<div class="comp-warn-note danger">🔴 <strong>${t('info.protoArea')}</strong> ${tComp(def, 'protoNote') || t('info.protoDefault')}</div>` : ''}
 
     ${unified.electricalHtml}
     ${unified.factsAndFlowHtml}
 
     <div class="info-section">
-      <h3>🔌 ${escapeHtml(t('info.pinMappingBoardTitle', { board: board.shortName }))}</h3>
-      <p class="info-connect-summary">${escapeHtml(connectSummary)}</p>
+      <h3>🔌 ${t('info.pinMappingBoardTitle', { board: board.shortName })}</h3>
+      <p class="info-connect-summary">${connectSummary}</p>
       ${pinMappingHtml}
     </div>
 
     ${unified.pitfallsHtml}
-    ${unified.librarySectionHtml}`;
+    ${unified.librarySectionHtml}`);
 
   bodyEl.scrollTop = 0;
   bindUnifiedInfoSectionEvents(bodyEl, def.id, libText, unified.examplePlainCode);

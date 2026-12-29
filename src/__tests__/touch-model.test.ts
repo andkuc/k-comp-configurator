@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #95 Reusable touch parts without a canvas: tap model, drag controller, action sheet
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { html } from '../core/html';
 import { openActionSheet, type ActionSheetSpec } from '../ui/input/action-sheet';
 import { createDragController, type DragHandlers } from '../ui/input/drags';
 import { createGestureMachine } from '../ui/input/gestures';
@@ -27,7 +28,7 @@ describe('#95 touch model: first tap selects, second tap acts', () => {
     key,
     isSelected: () => selected === key,
     select: () => { selected = key; log.push(`select ${key}`); },
-    info: () => ({ html: key }),
+    info: () => ({ html: html`${key}` }),
     actions: () => ({ ...SPEC, title: key }),
     ...extra
   });
@@ -59,7 +60,7 @@ describe('#95 touch model: first tap selects, second tap acts', () => {
     m.tap([card('a')], AT, 1);
     expect(log).toEqual(['select a', 'info a', 'actions a']);
     log = [];
-    const pin: TouchTarget = { key: 'pin', info: () => ({ html: 'pin' }) };
+    const pin: TouchTarget = { key: 'pin', info: () => ({ html: html`pin` }) };
     m.tap([pin], AT, 1);
     m.dismiss();
     m.tap([pin], AT, 1);
@@ -71,7 +72,7 @@ describe('#95 touch model: first tap selects, second tap acts', () => {
 
   it('a second tap activates what has an action of its own instead of a sheet', () => {
     const m = model();
-    const zone: TouchTarget = { key: 'zone', info: () => ({ html: 'zone' }), activate: () => log.push('toggle') };
+    const zone: TouchTarget = { key: 'zone', info: () => ({ html: html`zone` }), activate: () => log.push('toggle') };
     m.tap([zone], AT, 1);
     m.tap([zone], AT, 1);
     m.tap([zone], AT, 1); // informs about the new state first
@@ -83,8 +84,8 @@ describe('#95 touch model: first tap selects, second tap acts', () => {
     m.tap([card('a')], AT, 1);
     m.tap([], AT, 1);
     m.tap([], AT, 2);
-    m.tap([{ key: 'pin', info: () => ({ html: 'pin' }) }], AT, 1);
-    m.tap([{ key: 'pin', info: () => ({ html: 'pin' }) }], AT, 2);
+    m.tap([{ key: 'pin', info: () => ({ html: html`pin` }) }], AT, 1);
+    m.tap([{ key: 'pin', info: () => ({ html: html`pin` }) }], AT, 2);
     expect(log).toEqual(['select a', 'info a', 'clear', 'fit', 'info pin', 'fit']);
   });
 
@@ -214,7 +215,7 @@ describe('#95 action sheet', () => {
     const run = vi.fn(() => expect(document.querySelector('.sheet')).toBeNull());
     openActionSheet({
       title: 'R1',
-      note: '<b>5 V</b>',
+      note: html`<b>5 V</b>`,
       actions: [{ icon: '↻', label: 'Turn <90>', run }, { icon: '✕', label: 'Remove', danger: true, run: vi.fn() }]
     }, 'Close');
     const items = Array.from(document.querySelectorAll<HTMLElement>('.sheet-item'));

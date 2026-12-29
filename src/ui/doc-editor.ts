@@ -9,12 +9,13 @@ import {
   serializeModuleGuideMarkdown, setRuntimeModuleGuideOverride, validateModuleGuideDoc
 } from '../catalog';
 import { resolveAssetUrl } from '../core/constants';
-import { escapeHtml } from '../core/html';
+import { html } from '../core/html';
 import { t } from '../i18n/index';
 import { noLibraryComment } from './api-compat-badge';
 import type { ComponentDef, ModuleDocQuality, ModuleGuideDoc, SignalFlowDirection } from '../types';
 import { showToast } from './dom-utils';
 import { badgeClass } from './inspector';
+import { setHtml } from './markup';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './modals/info-sections';
 
 const STYLE_ID = 'kcompDocEditorStyles';
@@ -136,14 +137,14 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Module Guide Editor');
 
-  overlay.innerHTML = `
+  setHtml(overlay, html`
     <div class="de-shell">
       <div class="de-head">
         <div class="de-head-left">
           <span class="de-title">📝 Module Guide Editor</span>
           <select id="deModSelect" class="select-ctrl" aria-label="Module"></select>
           <div id="deLocTabs" class="de-tabs" role="tablist">
-            ${SUPPORTED_LOCALES.map((l) => `<button type="button" class="de-tab ${l === curLocale ? 'active' : ''}" data-de-loc="${l}">${l.toUpperCase()}</button>`).join('')}
+            ${SUPPORTED_LOCALES.map((l) => html`<button type="button" class="de-tab ${l === curLocale ? 'active' : ''}" data-de-loc="${l}">${l.toUpperCase()}</button>`)}
           </div>
           <select id="deBoardSelect" class="select-ctrl" aria-label="Preview board"></select>
           <div id="deModeTabs" class="de-tabs">
@@ -164,19 +165,15 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
         <div class="de-pane de-pane-edit" id="deEditPane"></div>
         <div class="de-pane de-pane-preview" id="dePreviewPane"></div>
       </div>
-    </div>`;
+    </div>`);
   document.body.appendChild(overlay);
 
   const modSelect = overlay.querySelector<HTMLSelectElement>('#deModSelect')!;
-  modSelect.innerHTML = modules
-    .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.id)} — ${escapeHtml(m.name)}</option>`)
-    .join('');
+  setHtml(modSelect, html`${modules.map((m) => html`<option value="${m.id}">${m.id} — ${m.name}</option>`)}`);
   modSelect.value = curModuleId;
 
   const boardSelect = overlay.querySelector<HTMLSelectElement>('#deBoardSelect')!;
-  boardSelect.innerHTML = boards
-    .map((b) => `<option value="${escapeHtml(b.id)}">Preview: ${escapeHtml(b.shortName)}</option>`)
-    .join('');
+  setHtml(boardSelect, html`${boards.map((b) => html`<option value="${b.id}">Preview: ${b.shortName}</option>`)}`);
   boardSelect.value = curBoardId;
 
   const editPane = overlay.querySelector<HTMLElement>('#deEditPane')!;
@@ -257,36 +254,36 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
 
     const roleTitle = effective.friendlyName || def.name;
     const ideasHtml = effective.ideas.length
-      ? `<div class="info-ideas">${effective.ideas.map((id) => `<span class="info-idea-chip">💡 ${escapeHtml(id)}</span>`).join('')}</div>`
+      ? html`<div class="info-ideas">${effective.ideas.map((id) => html`<span class="info-idea-chip">💡 ${id}</span>`)}</div>`
       : '';
     const badgesHtml = [
-      `<span class="badge ${badgeClass(def.interface)}">${escapeHtml(def.interface)}</span>`,
-      def.i2cAddr ? `<span class="badge">I²C ${escapeHtml(def.i2cAddr)}</span>` : '',
-      def.voltage ? `<span class="badge">${escapeHtml(def.voltage)}</span>` : '',
-      `<span class="badge">~${def.currentMa || 0} mA</span>`,
-      `<span class="badge">~${effectiveSram} B RAM</span>`
-    ].filter(Boolean).join('');
+      html`<span class="badge ${badgeClass(def.interface)}">${def.interface}</span>`,
+      def.i2cAddr ? html`<span class="badge">I²C ${def.i2cAddr}</span>` : '',
+      def.voltage ? html`<span class="badge">${def.voltage}</span>` : '',
+      html`<span class="badge">~${def.currentMa || 0} mA</span>`,
+      html`<span class="badge">~${effectiveSram} B RAM</span>`
+    ];
 
-    previewPane.innerHTML = `
+    setHtml(previewPane, html`
       <div class="de-preview-head">
-        <h2>${escapeHtml(roleTitle)}</h2>
-        <div class="info-model-sub">${escapeHtml(def.name)} — ${escapeHtml(effective.subtitle || '')} · <strong>${escapeHtml(board.shortName)}</strong></div>
+        <h2>${roleTitle}</h2>
+        <div class="info-model-sub">${def.name} — ${effective.subtitle || ''} · <strong>${board.shortName}</strong></div>
         <div class="info-badges-row" style="margin-top:6px">${badgesHtml}</div>
       </div>
       <div class="info-hero-grid">
         <div class="info-svg-stage">
-          <img class="info-svg-preview" src="${resolveAssetUrl(def.svgFile)}" alt="${escapeHtml(roleTitle)}" />
+          <img class="info-svg-preview" src="${resolveAssetUrl(def.svgFile)}" alt="${roleTitle}" />
         </div>
         <div class="info-hero-text">
-          <h3>${escapeHtml(t('info.whatItDoes'))}</h3>
-          <div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml || `<p>${escapeHtml(effective.summary)}</p>`}</div>
+          <h3>${t('info.whatItDoes')}</h3>
+          <div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml || html`<p>${effective.summary}</p>`}</div>
           ${ideasHtml}
         </div>
       </div>
       ${unified.electricalHtml}
       ${unified.factsAndFlowHtml}
       ${unified.pitfallsHtml}
-      ${unified.librarySectionHtml}`;
+      ${unified.librarySectionHtml}`);
 
     bindUnifiedInfoSectionEvents(previewPane, def.id, libText, unified.examplePlainCode);
   };
@@ -296,39 +293,39 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
     const parsed = parseModuleGuideMarkdown(rawMd, curModuleId, curLocale);
 
     if (editMode === 'raw') {
-      editPane.innerHTML = `<div id="deValidationBox" class="de-status">Validating…</div><textarea id="deRawTextarea" class="de-raw-area" spellcheck="false">${escapeHtml(rawMd)}</textarea>`;
+      setHtml(editPane, html`<div id="deValidationBox" class="de-status">Validating…</div><textarea id="deRawTextarea" class="de-raw-area" spellcheck="false">${rawMd}</textarea>`);
       const area = editPane.querySelector<HTMLTextAreaElement>('#deRawTextarea')!;
       area.addEventListener('input', () => {
         drafts.set(draftKey(curModuleId, curLocale), area.value);
         void renderPreview();
       });
     } else {
-      editPane.innerHTML = `
+      setHtml(editPane, html`
         <div id="deValidationBox" class="de-status">Validating…</div>
         <div class="de-grid2">
-          <div class="de-field"><label>friendlyName</label><input id="deFName" value="${escapeHtml(parsed.friendlyName || '')}" /></div>
-          <div class="de-field"><label>subtitle</label><input id="deFSub" value="${escapeHtml(parsed.subtitle || '')}" /></div>
+          <div class="de-field"><label>friendlyName</label><input id="deFName" value="${parsed.friendlyName || ''}" /></div>
+          <div class="de-field"><label>subtitle</label><input id="deFSub" value="${parsed.subtitle || ''}" /></div>
         </div>
         <div class="de-grid2">
           <div class="de-field"><label>docQuality</label><select id="deFQual"><option value="reviewed" ${parsed.docQuality !== 'draft' ? 'selected' : ''}>reviewed</option><option value="draft" ${parsed.docQuality === 'draft' ? 'selected' : ''}>draft</option></select></div>
           <div class="de-field"><label>flowDir</label><select id="deFDir"><option value="in" ${parsed.flowDir === 'in' ? 'selected' : ''}>in</option><option value="out" ${parsed.flowDir === 'out' ? 'selected' : ''}>out</option><option value="bi" ${parsed.flowDir === 'bi' ? 'selected' : ''}>bi</option></select></div>
         </div>
-        <div class="de-field"><label>summary (1–2 sentences)</label><textarea id="deFSummary" rows="2">${escapeHtml(parsed.summary)}</textarea></div>
+        <div class="de-field"><label>summary (1–2 sentences)</label><textarea id="deFSummary" rows="2">${parsed.summary}</textarea></div>
         <div class="de-grid2">
-          <div class="de-field"><label>ideas (one per line)</label><textarea id="deFIdeas" rows="3">${escapeHtml(parsed.ideas.join('\n'))}</textarea></div>
-          <div class="de-field"><label>flow steps (one per line)</label><textarea id="deFFlow" rows="3">${escapeHtml(parsed.flow.join('\n'))}</textarea></div>
+          <div class="de-field"><label>ideas (one per line)</label><textarea id="deFIdeas" rows="3">${parsed.ideas.join('\n')}</textarea></div>
+          <div class="de-field"><label>flow steps (one per line)</label><textarea id="deFFlow" rows="3">${parsed.flow.join('\n')}</textarea></div>
         </div>
-        <div class="de-field"><label>flowNote</label><input id="deFFlowNote" value="${escapeHtml(parsed.flowNote || '')}" /></div>
-        <div class="de-field"><label>hardwarePitfalls (severity: text — critical | warning | tip)</label><textarea id="deFPitfalls" rows="3" class="de-mono">${escapeHtml(formatPitfallLines(parsed))}</textarea></div>
-        <div class="de-field"><label>principle (Markdown body — supports ### headings, lists, **bold**, \`code\`)</label><textarea id="deFBody" rows="7" class="de-mono">${escapeHtml(parsed.principleMarkdown)}</textarea></div>
+        <div class="de-field"><label>flowNote</label><input id="deFFlowNote" value="${parsed.flowNote || ''}" /></div>
+        <div class="de-field"><label>hardwarePitfalls (severity: text — critical | warning | tip)</label><textarea id="deFPitfalls" rows="3" class="de-mono">${formatPitfallLines(parsed)}</textarea></div>
+        <div class="de-field"><label>principle (Markdown body — supports ### headings, lists, **bold**, \`code\`)</label><textarea id="deFBody" rows="7" class="de-mono">${parsed.principleMarkdown}</textarea></div>
         <div class="de-grid2">
-          <div class="de-field"><label>shortWarn (optional)</label><input id="deFShortWarn" value="${escapeHtml(parsed.shortWarn || '')}" /></div>
-          <div class="de-field"><label>maxReason (optional)</label><input id="deFMaxReason" value="${escapeHtml(parsed.maxReason || '')}" /></div>
+          <div class="de-field"><label>shortWarn (optional)</label><input id="deFShortWarn" value="${parsed.shortWarn || ''}" /></div>
+          <div class="de-field"><label>maxReason (optional)</label><input id="deFMaxReason" value="${parsed.maxReason || ''}" /></div>
         </div>
         <div class="de-grid2">
-          <div class="de-field"><label>protoNote (optional)</label><input id="deFProtoNote" value="${escapeHtml(parsed.protoNote || '')}" /></div>
-          <div class="de-field"><label>howToConnect (optional)</label><input id="deFConnect" value="${escapeHtml(parsed.howToConnect || '')}" /></div>
-        </div>`;
+          <div class="de-field"><label>protoNote (optional)</label><input id="deFProtoNote" value="${parsed.protoNote || ''}" /></div>
+          <div class="de-field"><label>howToConnect (optional)</label><input id="deFConnect" value="${parsed.howToConnect || ''}" /></div>
+        </div>`);
 
       const syncFromForm = (): void => {
         const val = (id: string) => (editPane.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`#${id}`)?.value ?? '').trim();

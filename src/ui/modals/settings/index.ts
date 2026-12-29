@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings Modal Shell: left section navigation (Experience Level, Display, Compile, Project, Extensions) over focused section modules (#65, #68)
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../../store/settings';
 import { $ } from '../../dom-utils';
 import { closeDialog, openDialog } from '../../layout/dialog';
+import { setHtml } from '../../markup';
 import { bindCompileSection, renderCompileSectionHtml, resetCompileSectionErrors } from './compile-section';
 import { bindDisplaySection, renderDisplaySectionHtml } from './display-section';
 import { bindLevelSection, renderLevelSectionHtml } from './level-section';
@@ -36,11 +37,11 @@ export function isSettingsSectionId(val: unknown): val is SettingsSectionId {
   return typeof val === 'string' && (SETTINGS_SECTION_IDS as ReadonlyArray<string>).includes(val);
 }
 
-function renderNavHtml(): string {
+function renderNavHtml(): Html {
   const items = SETTINGS_SECTION_IDS.map((id) => {
     const meta = SECTIONS[id];
     const active = id === activeSection;
-    return `
+    return html`
       <button type="button"
               class="settings-nav-btn ${active ? 'active' : ''}"
               role="tab"
@@ -50,14 +51,14 @@ function renderNavHtml(): string {
               tabindex="${active ? '0' : '-1'}"
               data-settings-nav="${id}">
         <span class="settings-nav-ico" aria-hidden="true">${meta.icon}</span>
-        <span>${escapeHtml(t(meta.labelKey))}</span>
+        <span>${t(meta.labelKey)}</span>
       </button>`;
-  }).join('');
-  return `<nav class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="${escapeHtml(t('settings.navLabel'))}">${items}</nav>`;
+  });
+  return html`<nav class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="${t('settings.navLabel')}">${items}</nav>`;
 }
 
-function renderPanelHtml(id: SettingsSectionId, inner: string): string {
-  return `
+function renderPanelHtml(id: SettingsSectionId, inner: Html): Html {
+  return html`
     <section class="settings-panel ${id === activeSection ? '' : 'hidden'}"
              role="tabpanel"
              id="settingsPanel-${id}"
@@ -124,7 +125,7 @@ export function renderSettingsModalBody(): void {
   const rerender = (): void => renderSettingsModalBody();
   const prevScroll = body.querySelector<HTMLElement>('.settings-panels')?.scrollTop ?? 0;
 
-  body.innerHTML = `
+  setHtml(body, html`
     <div class="settings-layout">
       ${renderNavHtml()}
       <div class="settings-panels">
@@ -132,12 +133,12 @@ export function renderSettingsModalBody(): void {
         ${renderPanelHtml('display', renderDisplaySectionHtml(cur))}
         ${renderPanelHtml('compile', renderCompileSectionHtml(cur))}
         ${renderPanelHtml('project', renderProjectSectionHtml())}
-        ${renderPanelHtml('extensions', '<div id="settingsExtensionSlots"></div>')}
+        ${renderPanelHtml('extensions', html`<div id="settingsExtensionSlots"></div>`)}
       </div>
     </div>
     <div class="settings-foot-row">
-      <span class="settings-foot-note">${escapeHtml(t('settings.autoSavedNote'))}</span>
-    </div>`;
+      <span class="settings-foot-note">${t('settings.autoSavedNote')}</span>
+    </div>`);
   // A re-render after a click must not jump the section back to the top
   const panels = body.querySelector<HTMLElement>('.settings-panels');
   if (panels) panels.scrollTop = prevScroll;

@@ -10,7 +10,7 @@ import {
   mmToUm,
   resolveEffectiveOutline
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { formatKeepOutLabel } from './canvas-renderer';
 import { readNumberField } from './number-field';
@@ -20,10 +20,10 @@ import type { ShieldSessionStore } from './session-store';
 export function renderOutlineInspectorHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t']
-): string {
+): Html | null {
   const doc = store.doc;
   const board = store.board;
-  if (!doc || !board) return '';
+  if (!doc || !board) return null;
 
   const mode = doc.outline.mode ?? 'parametric';
   const eff = resolveEffectiveOutline(doc);
@@ -32,60 +32,59 @@ export function renderOutlineInspectorHtml(
 
   const edgeStatusHtml =
     eff.issues.length > 0
-      ? `<div class="shield-check-warn">⚠ ${escapeHtml(eff.issues[0].message)}</div>`
+      ? html`<div class="shield-check-warn">⚠ ${eff.issues[0].message}</div>`
       : eff.userCutoutPolygons.length > 0
-        ? `<div class="shield-check-ok">✓ ${escapeHtml(t('shield.outlineUserCutouts', { count: eff.userCutoutPolygons.length }))}</div>`
+        ? html`<div class="shield-check-ok">✓ ${t('shield.outlineUserCutouts', { count: eff.userCutoutPolygons.length })}</div>`
         : '';
 
   const radiusMm = (clampCornerRadiusUm(doc.outline.cornerRadiusUm) / 1000).toFixed(1);
-  const radiusHtml = `
-    <label class="shield-opt-group" title="${escapeHtml(t('shield.outlineCornerRadiusTip'))}">
-      <span>${escapeHtml(t('shield.outlineCornerRadius'))}</span>
-      <input type="number" class="shield-opt-num shield-opt-num-xs" min="0" max="${MAX_CORNER_RADIUS_UM / 1000}" step="0.5" value="${radiusMm}" data-outline-radius aria-label="${escapeHtml(t('shield.outlineCornerRadius'))}"/>
+  const radiusHtml = html`
+    <label class="shield-opt-group" title="${t('shield.outlineCornerRadiusTip')}">
+      <span>${t('shield.outlineCornerRadius')}</span>
+      <input type="number" class="shield-opt-num shield-opt-num-xs" min="0" max="${MAX_CORNER_RADIUS_UM / 1000}" step="0.5" value="${radiusMm}" data-outline-radius aria-label="${t('shield.outlineCornerRadius')}"/>
       <span>mm</span>
     </label>`;
 
-  const modeSwitcherHtml = `
+  const modeSwitcherHtml = html`
     <div class="shield-outline-mode-bar" role="group" aria-label="Outline Mode">
-      <button type="button" class="btn btn-xs ${mode === 'parametric' ? 'btn-primary' : ''}" data-outline-mode="parametric">${escapeHtml(t('shield.outlineModeParametric'))}</button>
-      <button type="button" class="btn btn-xs ${mode === 'custom-edge-cuts' ? 'btn-primary' : ''}" data-outline-mode="custom-edge-cuts">${escapeHtml(t('shield.outlineModeCustom'))}</button>
+      <button type="button" class="btn btn-xs ${mode === 'parametric' ? 'btn-primary' : ''}" data-outline-mode="parametric">${t('shield.outlineModeParametric')}</button>
+      <button type="button" class="btn btn-xs ${mode === 'custom-edge-cuts' ? 'btn-primary' : ''}" data-outline-mode="custom-edge-cuts">${t('shield.outlineModeCustom')}</button>
     </div>`;
 
   const zonesHtml =
     zones.length === 0
-      ? `<p class="shield-muted">${escapeHtml(t('shield.outlineNoZones'))}</p>`
-      : `<div class="shield-outline-zones-box">
-           <div class="shield-pop-subtitle">${escapeHtml(t('shield.outlineCutoutZones'))} (${zones.length})</div>
+      ? html`<p class="shield-muted">${t('shield.outlineNoZones')}</p>`
+      : html`<div class="shield-outline-zones-box">
+           <div class="shield-pop-subtitle">${t('shield.outlineCutoutZones')} (${zones.length})</div>
            <div class="shield-outline-zones-list">
              ${zones
                .map(
-                 (z) => `
-                   <label class="shield-chk" title="${escapeHtml(z.reason)}">
-                     <input type="checkbox" data-outline-zone="${escapeHtml(z.id)}" ${z.cutoutActive ? 'checked' : ''}/>
-                     <span>${escapeHtml(formatKeepOutLabel(z.id))}</span>
+                 (z) => html`
+                   <label class="shield-chk" title="${z.reason}">
+                     <input type="checkbox" data-outline-zone="${z.id}" ${z.cutoutActive ? 'checked' : ''}/>
+                     <span>${formatKeepOutLabel(z.id)}</span>
                    </label>`
-               )
-               .join('')}
+               )}
            </div>
          </div>`;
 
-  return `
+  return html`
     <div class="shield-outline-dd-body" data-outline-inspector>
       ${modeSwitcherHtml}
       ${edgeStatusHtml}
       ${
         mode === 'custom-edge-cuts'
-          ? `<p class="shield-muted">${escapeHtml(t('shield.outlineCustomHint'))}</p>`
-          : `<p class="shield-muted">${escapeHtml(t('shield.outlineDragHint'))}</p>
+          ? html`<p class="shield-muted">${t('shield.outlineCustomHint')}</p>`
+          : html`<p class="shield-muted">${t('shield.outlineDragHint')}</p>
              <div class="shield-prop-actions">
-               <button type="button" class="btn btn-xs" data-outline-fit>⬚ ${escapeHtml(t('shield.outlineFitBoard'))}</button>
-               <button type="button" class="btn btn-xs" data-outline-compact>⤢ ${escapeHtml(t('shield.outlineCompact'))}</button>
+               <button type="button" class="btn btn-xs" data-outline-fit>⬚ ${t('shield.outlineFitBoard')}</button>
+               <button type="button" class="btn btn-xs" data-outline-compact>⤢ ${t('shield.outlineCompact')}</button>
              </div>
              ${radiusHtml}
              <div class="shield-pop-divider"></div>
              <label class="shield-chk">
                <input type="checkbox" data-outline-auto-cutout ${autoOn ? 'checked' : ''}/>
-               <span>${escapeHtml(t('shield.outlineAutoCutout'))}</span>
+               <span>${t('shield.outlineAutoCutout')}</span>
              </label>
              ${zonesHtml}`
       }
@@ -96,10 +95,10 @@ export function renderOutlineInspectorHtml(
 export function renderShieldOutlineBarControlsHtml(
   store: ShieldSessionStore,
   t: WorkspaceContext['t']
-): string {
+): Html | null {
   const doc = store.doc;
   const board = store.board;
-  if (!doc || !board) return '';
+  if (!doc || !board) return null;
 
   const mode = doc.outline.mode ?? 'parametric';
   const eff = resolveEffectiveOutline(doc);
@@ -112,40 +111,40 @@ export function renderShieldOutlineBarControlsHtml(
 
   const sizeControlsHtml =
     mode === 'parametric'
-      ? `<label class="shield-opt-group" title="${escapeHtml(t('shield.outlineWidth'))}">
+      ? html`<label class="shield-opt-group" title="${t('shield.outlineWidth')}">
            <span>B</span>
-           <input type="number" class="shield-opt-num" min="15" max="220" step="1" value="${wMm}" data-outline-w aria-label="${escapeHtml(t('shield.outlineWidth'))}"/>
+           <input type="number" class="shield-opt-num" min="15" max="220" step="1" value="${wMm}" data-outline-w aria-label="${t('shield.outlineWidth')}"/>
          </label>
          <span class="shield-opt-hint" aria-hidden="true">×</span>
-         <label class="shield-opt-group" title="${escapeHtml(t('shield.outlineHeight'))}">
+         <label class="shield-opt-group" title="${t('shield.outlineHeight')}">
            <span>H</span>
-           <input type="number" class="shield-opt-num" min="15" max="220" step="1" value="${hMm}" data-outline-h aria-label="${escapeHtml(t('shield.outlineHeight'))}"/>
+           <input type="number" class="shield-opt-num" min="15" max="220" step="1" value="${hMm}" data-outline-h aria-label="${t('shield.outlineHeight')}"/>
            <span>mm</span>
          </label>`
-      : `<span class="shield-opt-pill">${escapeHtml(t('shield.outlineModeCustom'))}</span>`;
+      : html`<span class="shield-opt-pill">${t('shield.outlineModeCustom')}</span>`;
 
   const badgeHtml =
     eff.issues.length > 0
-      ? `<span class="shield-status-pill-badge">⚠</span>`
+      ? html`<span class="shield-status-pill-badge">⚠</span>`
       : activeCutouts > 0
-        ? `<span class="shield-badge">${activeCutouts}</span>`
+        ? html`<span class="shield-badge">${activeCutouts}</span>`
         : '';
 
   const dropdownHtml = isOpen
-    ? `<div class="shield-popover shield-outline-dropdown" role="dialog" aria-label="${escapeHtml(t('shield.outlineTitle'))}" data-shield-outline-dropdown>
+    ? html`<div class="shield-popover shield-outline-dropdown" role="dialog" aria-label="${t('shield.outlineTitle')}" data-shield-outline-dropdown>
          <div class="shield-pop-head">
-           <strong>⬚ ${escapeHtml(t('shield.outlineTitle'))}</strong>
+           <strong>⬚ ${t('shield.outlineTitle')}</strong>
            <button type="button" class="btn btn-xs" data-close-outline-menu aria-label="Close">✕</button>
          </div>
          ${renderOutlineInspectorHtml(store, t)}
        </div>`
     : '';
 
-  return `
+  return html`
     ${sizeControlsHtml}
     <div class="shield-outline-dd-wrap">
-      <button type="button" class="btn btn-xs shield-outline-dd-btn ${isOpen ? 'active' : ''}" data-toggle-outline-menu aria-expanded="${isOpen}" title="${escapeHtml(t('shield.outlineMenuTip'))}">
-        ⬚ ${escapeHtml(t('shield.outlineMenuBtn'))}${badgeHtml} ▾
+      <button type="button" class="btn btn-xs shield-outline-dd-btn ${isOpen ? 'active' : ''}" data-toggle-outline-menu aria-expanded="${String(isOpen)}" title="${t('shield.outlineMenuTip')}">
+        ⬚ ${t('shield.outlineMenuBtn')}${badgeHtml} ▾
       </button>
       ${dropdownHtml}
     </div>`;

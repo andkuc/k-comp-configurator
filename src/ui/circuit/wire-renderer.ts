@@ -18,7 +18,7 @@ import {
   type Point2D,
   type RoutingEdge
 } from '../../core/routing';
-import { escapeHtml } from '../../core/html';
+import { html } from '../../core/html';
 import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
@@ -31,6 +31,7 @@ import type { DragHandlers } from '../input/drags';
 import { pointerKind } from '../input/gestures';
 import { setTouchTarget } from '../input/touch-model';
 import { usesTouchSizes } from '../layout/viewport';
+import { setHtml } from '../markup';
 import { canvasDrags } from '../workbench/canvas-drag';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 import { isClickIgnored } from '../workbench/click-guard';
@@ -166,7 +167,7 @@ export function renderCircuitWiresLayer(
       const hint = !byTouch ? 'circuit.tipWireActions' : isCurved ? 'touch.actionsHint' : 'touch.wireHint';
       return {
         netId: spec.wire.netId,
-        html: `<strong>${escapeHtml(spec.tipTitle)}</strong> <span class="badge">${escapeHtml(spec.wire.netLabel)}</span><br><span class="tip-muted">${escapeHtml(t(hint))}</span>`
+        html: html`<strong>${spec.tipTitle}</strong> <span class="badge">${spec.wire.netLabel}</span><br><span class="tip-muted">${t(hint)}</span>`
       };
     };
     const deleteByMenu = (ev: Event): void => {
@@ -266,10 +267,10 @@ export function renderCircuitWiresLayer(
       const { at, pull } = spec.handle;
       const hG = document.createElementNS(SVG_NS, 'g');
       hG.setAttribute('class', 'wire-drag-handle');
-      hG.innerHTML = `
+      setHtml(hG, html`
         <circle class="wire-handle-hit" cx="${at.x}" cy="${at.y}" r="${handleHitRadius(hitScale)}" fill="transparent"/>
         <circle class="drag-hover-ring" cx="${at.x}" cy="${at.y}" r="7.5" fill="none" stroke="${spec.color}" stroke-width="1.5" pointer-events="none"/>
-        <circle class="drag-dot" cx="${at.x}" cy="${at.y}" r="4.5" fill="${spec.color}" stroke="${light ? '#334155' : '#ffffff'}" stroke-width="1.3"/>`;
+        <circle class="drag-dot" cx="${at.x}" cy="${at.y}" r="4.5" fill="${spec.color}" stroke="${light ? '#334155' : '#ffffff'}" stroke-width="1.3"/>`);
       bindCanvasInfo(hG, wireInfo, { ...touch, pin: true, drag: pull });
       hG.addEventListener('pointerdown', (ev) => {
         if (ev.button !== 0) return;
@@ -285,9 +286,9 @@ export function renderCircuitWiresLayer(
     if (spec.nodePillLabel && !isSel) {
       const pill = document.createElementNS(SVG_NS, 'g');
       pill.setAttribute('pointer-events', 'none');
-      pill.innerHTML = `
+      setHtml(pill, html`
         <rect x="${mid.x - 16}" y="${mid.y - 8}" width="32" height="15" rx="7" fill="${spec.color}"/>
-        <text x="${mid.x}" y="${mid.y + 3}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="ui-monospace,Consolas,monospace" fill="#ffffff">${escapeHtml(spec.nodePillLabel.slice(0, 6))}</text>`;
+        <text x="${mid.x}" y="${mid.y + 3}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="ui-monospace,Consolas,monospace" fill="#ffffff">${spec.nodePillLabel.slice(0, 6)}</text>`);
       grp.appendChild(pill);
     }
 
@@ -295,9 +296,9 @@ export function renderCircuitWiresLayer(
       const delBtn = document.createElementNS(SVG_NS, 'g');
       delBtn.setAttribute('data-del-circuit-wire', spec.wire.wireId);
       delBtn.style.cursor = 'pointer';
-      delBtn.innerHTML = `
+      setHtml(delBtn, html`
         <circle cx="${mid.x}" cy="${mid.y}" r="10" fill="#ef4444" stroke="#ffffff" stroke-width="1.6"/>
-        <text x="${mid.x}" y="${mid.y + 3.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">✕</text>`;
+        <text x="${mid.x}" y="${mid.y + 3.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">✕</text>`);
       delBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         // It appears right under the pointer that selected the wire: the second half of a double click still means the wire

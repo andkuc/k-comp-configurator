@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Footer Resource Gauges (SRAM / 5V USB Current), Clickable Warnings Bar & Canvas Tooltips
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { formatRamAmount } from '../../core/ram-format';
 import { state } from '../../store/state';
 import { $ } from '../dom-utils';
@@ -12,6 +12,7 @@ import { appBus } from '../../store/bus';
 import { reassignComponentPin, toggleOnboardComponent } from '../../store/project';
 import type { DerivedWorkspace, SramBreakdown, WarningItem, WarningQuickAction } from '../../types';
 import { offersSupply } from '../circuit-scope';
+import { setHtml } from '../markup';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 
 export function renderSram(sramInfo: SramBreakdown | number | null | undefined): void {
@@ -23,7 +24,7 @@ export function renderSram(sramInfo: SramBreakdown | number | null | undefined):
   const pill = $('#sramText') as HTMLElement | null;
   if (pill) {
     const lvl = pct >= 85 ? 'danger' : pct >= 70 ? 'warn' : 'ok';
-    pill.innerHTML = `<span class="gauge-lbl">SRAM ${pct}%</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`;
+    setHtml(pill, html`<span class="gauge-lbl">SRAM ${pct}%</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`);
     const fmt = formatRamAmount(used, total);
     const head = total >= 16384
       ? `RAM: ${fmt.usedStr} / ${fmt.totalStr} (${pct}%)`
@@ -55,7 +56,7 @@ export function renderCurrent({ usbCurrent, currentBudget }: Pick<DerivedWorkspa
   const { total, max, ref } = currentBudget;
   const pct = Math.min(100, Math.round((total / max) * 100));
   const lvl = total >= max * 0.9 ? 'danger' : total >= max * 0.7 ? 'warn' : 'ok';
-  pill.innerHTML = `<span class="gauge-lbl">${escapeHtml(ref ?? '5V')} ~${total}mA</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`;
+  setHtml(pill, html`<span class="gauge-lbl">${ref ?? '5V'} ~${total}mA</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`);
   const head = ref ? t('bottom.currentTitleSource', { ref, total, max }) : t('bottom.currentTitle', { total, max });
   pill.title = `${head}\n${usbCurrent.breakdown.join('\n')}`;
   pill.className = 'sram-pill current-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
@@ -63,31 +64,32 @@ export function renderCurrent({ usbCurrent, currentBudget }: Pick<DerivedWorkspa
 
 const warningIcon = (w: WarningItem): string => (w.actionNeeded ? '⚡' : w.advisory ? 'ℹ' : '⚠');
 
-function quickActionHtml(qa: WarningQuickAction): string {
+function quickActionHtml(qa: WarningQuickAction): Html | null {
   if (qa.pinReassign) {
-    return `<button class="warn-quick-btn" type="button" data-quick-inst="${escapeHtml(qa.pinReassign.instanceId)}" data-quick-cpin="${escapeHtml(qa.pinReassign.compPinId)}" data-quick-npin="${escapeHtml(qa.pinReassign.newPinId)}">${escapeHtml(qa.label)}</button>`;
+    return html`<button class="warn-quick-btn" type="button" data-quick-inst="${qa.pinReassign.instanceId}" data-quick-cpin="${qa.pinReassign.compPinId}" data-quick-npin="${qa.pinReassign.newPinId}">${qa.label}</button>`;
   }
   if (qa.ownSupply) {
     // Batteries are offered from Intermediate on, or when the project already has one.
     return offersSupply(state.circuit)
-      ? `<button class="warn-quick-btn" type="button" data-quick-supply="${escapeHtml(qa.ownSupply.instanceId)}">${escapeHtml(qa.label)}</button>`
-      : '';
+      ? html`<button class="warn-quick-btn" type="button" data-quick-supply="${qa.ownSupply.instanceId}">${qa.label}</button>`
+      : null;
   }
-  return `<button class="warn-quick-btn" type="button" data-quick-free="${escapeHtml(qa.onboardId || '')}">${escapeHtml(t('warn.disableBtn', { label: qa.label }))}</button>`;
+  return html`<button class="warn-quick-btn" type="button" data-quick-free="${qa.onboardId || ''}">${t('warn.disableBtn', { label: qa.label })}</button>`;
 }
 
 /** One row per warning. In the sheet "locate" is a button, so it can be reached without a mouse. */
-function warningsHtml(warns: ReadonlyArray<WarningItem>, inSheet = false): string {
-  return warns.map((w, idx) => {
-    const quickHtml = (w.quickActions ?? []).map(quickActionHtml).join('');
+function warningsHtml(warns: ReadonlyArray<WarningItem>, inSheet = false): Html {
+  const rows = warns.map((w, idx) => {
+    const quickHtml = (w.quickActions ?? []).map(quickActionHtml);
     const hasTarget = !!w.target;
-    const locateHint = hasTarget ? ` title="${escapeHtml(t('warn.clickToLocate'))}"` : '';
+    const locateHint = hasTarget ? html` title="${t('warn.clickToLocate')}"` : '';
     const jumpIcon = !hasTarget ? '' : inSheet
-      ? `<button class="warn-locate-btn" type="button" aria-label="${escapeHtml(t('warn.clickToLocate'))}">⌖</button>`
-      : `<span class="warn-locate-ico" aria-hidden="true">⌖</span>`;
+      ? html`<button class="warn-locate-btn" type="button" aria-label="${t('warn.clickToLocate')}">⌖</button>`
+      : html`<span class="warn-locate-ico" aria-hidden="true">⌖</span>`;
     const cls = `warn-item${w.actionNeeded ? ' action-needed' : ''}${w.advisory ? ' is-advisory' : ''}${hasTarget ? ' is-clickable' : ''}`;
-    return `<div class="${cls}" data-warn-idx="${idx}"${locateHint}><span>${warningIcon(w)}</span><span class="warn-text">${escapeHtml(w.text)}</span>${quickHtml}${jumpIcon}</div>`;
-  }).join('');
+    return html`<div class="${cls}" data-warn-idx="${idx}"${locateHint}><span>${warningIcon(w)}</span><span class="warn-text">${w.text}</span>${quickHtml}${jumpIcon}</div>`;
+  });
+  return html`${rows}`;
 }
 
 /** Quick actions and "locate" of the rows in `root`; `before` runs ahead of each of them (the sheet closes itself). */
@@ -159,12 +161,12 @@ export function renderWarnings(warns: ReadonlyArray<WarningItem>): void {
   }
   if (!warns.length) return;
   if (bar) {
-    bar.innerHTML = warningsHtml(warns);
+    setHtml(bar, warningsHtml(warns));
     bindWarningActions(bar, warns);
   }
   if (chip) {
     const lead = warns.find((w) => w.actionNeeded) ?? warns.find((w) => !w.advisory) ?? warns[0];
-    chip.innerHTML = `<span aria-hidden="true">${warningIcon(lead)}</span><span>${warns.length}</span>`;
+    setHtml(chip, html`<span aria-hidden="true">${warningIcon(lead)}</span><span>${warns.length}</span>`);
     chip.setAttribute('aria-label', t('warn.count', { count: warns.length }));
     chip.onclick = () => openWarningsSheet(chip, warns);
   }
@@ -174,20 +176,20 @@ export function renderWarnings(warns: ReadonlyArray<WarningItem>): void {
 const PIN_GAP_PX = 26;
 const PIN_MARGIN_PX = 8;
 
-export function showCustomTooltip(html: string, ev?: unknown): void {
+export function showCustomTooltip(content: Html, ev?: unknown): void {
   const tip = $('#boardTooltip') as HTMLElement | null;
   if (!tip) return;
-  tip.innerHTML = html;
+  setHtml(tip, content);
   tip.classList.remove('hidden', 'is-pinned');
   moveTooltip(ev);
 }
 
 /** Info pinned by a tap (#95): above the finger, below it where there is no room, always inside the canvas. */
-export function pinTooltip(html: string, at: { clientX: number; clientY: number }): void {
+export function pinTooltip(content: Html, at: { clientX: number; clientY: number }): void {
   const wrapEl = $('#canvasWrapper') as HTMLElement | null;
   const tip = $('#boardTooltip') as HTMLElement | null;
   if (!wrapEl || !tip) return;
-  tip.innerHTML = html;
+  setHtml(tip, content);
   tip.classList.remove('hidden');
   tip.classList.add('is-pinned');
   // At the left edge the box gets its full width, so it is measured there.

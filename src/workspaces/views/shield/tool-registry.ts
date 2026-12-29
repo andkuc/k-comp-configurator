@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative 15-Tool Registry, Skill/Phase Filtering & Vertical Left Icon-Rail Renderer for Shield PCB Editor
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import {
   meetsShieldSkill,
@@ -39,10 +39,10 @@ export interface ShieldToolDef {
   readonly phases: ReadonlyArray<ShieldPhase>;
   readonly milestone: ShieldToolMilestone;
   readonly available: boolean;
-  readonly iconSvg: string;
+  readonly iconSvg: Html;
 }
 
-const ICO_ATTRS = 'viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICO_ATTRS = html`viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
 
 export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
   // Group 1: Edit
@@ -55,7 +55,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'route', 'check', 'fabricate'],
     milestone: 'v1a',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M4 3l9 6-4.2 1.2L7 14.5z"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M4 3l9 6-4.2 1.2L7 14.5z"/></svg>`
   },
   {
     id: 'group',
@@ -66,7 +66,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'route'],
     milestone: 'v1b',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><rect x="3" y="3" width="12" height="12" rx="1.5" stroke-dasharray="2.5 2"/><circle cx="7" cy="7" r="1.2" fill="currentColor"/><circle cx="11" cy="11" r="1.2" fill="currentColor"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><rect x="3" y="3" width="12" height="12" rx="1.5" stroke-dasharray="2.5 2"/><circle cx="7" cy="7" r="1.2" fill="currentColor"/><circle cx="11" cy="11" r="1.2" fill="currentColor"/></svg>`
   },
   {
     id: 'rotate',
@@ -77,7 +77,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place'],
     milestone: 'v1a',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M13.5 6.5A5 5 0 1 0 14 10"/><path d="M13.5 3v3.5H10"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M13.5 6.5A5 5 0 1 0 14 10"/><path d="M13.5 3v3.5H10"/></svg>`
   },
   {
     id: 'name',
@@ -88,7 +88,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'route'],
     milestone: 'v1b',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M3.5 13V5l5 8V5"/><path d="M11.5 13h3.5"/><path d="M11.5 9.5h2.5"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M3.5 13V5l5 8V5"/><path d="M11.5 13h3.5"/><path d="M11.5 9.5h2.5"/></svg>`
   },
   {
     id: 'value',
@@ -99,7 +99,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place'],
     milestone: 'v1b',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M3 10h2.5l1.5-4 2 8 2-6 1.5 2H15"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M3 10h2.5l1.5-4 2 8 2-6 1.5 2H15"/></svg>`
   },
 
   // Group 2: Copper
@@ -112,7 +112,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['route'],
     milestone: 'v1a',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><circle cx="4" cy="14" r="1.7"/><circle cx="14" cy="4" r="1.7"/><path d="M5.4 12.6L8 10h2l2.6-4.6"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><circle cx="4" cy="14" r="1.7"/><circle cx="14" cy="4" r="1.7"/><path d="M5.4 12.6L8 10h2l2.6-4.6"/></svg>`
   },
   {
     id: 'ripup',
@@ -123,7 +123,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['route'],
     milestone: 'v1b',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M3 14l4-4m4-4l4-3"/><path d="M6.5 6.5l5 5m0-5l-5 5"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M3 14l4-4m4-4l4-3"/><path d="M6.5 6.5l5 5m0-5l-5 5"/></svg>`
   },
   {
     id: 'via',
@@ -134,7 +134,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['route'],
     milestone: 'v1a',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><circle cx="9" cy="9" r="5"/><circle cx="9" cy="9" r="1.8"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><circle cx="9" cy="9" r="5"/><circle cx="9" cy="9" r="1.8"/></svg>`
   },
   {
     id: 'polygon',
@@ -145,7 +145,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['route', 'place'],
     milestone: 'v2',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><polygon points="4,4 14,3 15,12 9,15 3,11"/><path d="M6 9l5-4m-4 7l6-5" stroke-width="1.1"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><polygon points="4,4 14,3 15,12 9,15 3,11"/><path d="M6 9l5-4m-4 7l6-5" stroke-width="1.1"/></svg>`
   },
 
   // Group 3: Draw
@@ -158,7 +158,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'route'],
     milestone: 'v2',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M3.5 14.5L9 9l5.5-5.5"/><circle cx="3.5" cy="14.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="3.5" r="1.2" fill="currentColor"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M3.5 14.5L9 9l5.5-5.5"/><circle cx="3.5" cy="14.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="3.5" r="1.2" fill="currentColor"/></svg>`
   },
   {
     id: 'arc',
@@ -169,7 +169,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place'],
     milestone: 'v2',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M4 14A10 10 0 0 1 14 4"/><circle cx="4" cy="14" r="1.2" fill="currentColor"/><circle cx="14" cy="4" r="1.2" fill="currentColor"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M4 14A10 10 0 0 1 14 4"/><circle cx="4" cy="14" r="1.2" fill="currentColor"/><circle cx="14" cy="4" r="1.2" fill="currentColor"/></svg>`
   },
   {
     id: 'circle',
@@ -180,7 +180,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place'],
     milestone: 'v2',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><circle cx="9" cy="9" r="5.5"/><circle cx="9" cy="9" r="1" fill="currentColor"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><circle cx="9" cy="9" r="5.5"/><circle cx="9" cy="9" r="1" fill="currentColor"/></svg>`
   },
   {
     id: 'text',
@@ -191,7 +191,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'fabricate'],
     milestone: 'v2',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M4 4.5h10M9 4.5v9.5M6.5 14h5"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M4 4.5h10M9 4.5v9.5M6.5 14h5"/></svg>`
   },
   {
     id: 'svg',
@@ -202,7 +202,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'fabricate'],
     milestone: 'v2',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><rect x="3" y="3" width="12" height="12" rx="1.8"/><circle cx="7" cy="7" r="1.3"/><path d="M4.5 13l3.2-3.2 2.2 2.2 2-2 2.6 3"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><rect x="3" y="3" width="12" height="12" rx="1.8"/><circle cx="7" cy="7" r="1.3"/><path d="M4.5 13l3.2-3.2 2.2 2.2 2-2 2.6 3"/></svg>`
   },
 
   // Group 4: Measure
@@ -215,7 +215,7 @@ export const SHIELD_TOOLS: ReadonlyArray<ShieldToolDef> = [
     phases: ['place', 'route', 'check'],
     milestone: 'v1b',
     available: true,
-    iconSvg: `<svg ${ICO_ATTRS}><path d="M3.5 12.5l9-9 2 2-9 9z"/><path d="M6.5 9.5l1.3 1.3M9 7l1.3 1.3"/></svg>`
+    iconSvg: html`<svg ${ICO_ATTRS}><path d="M3.5 12.5l9-9 2 2-9 9z"/><path d="M6.5 9.5l1.3 1.3M9 7l1.3 1.3"/></svg>`
   }
 ];
 
@@ -253,14 +253,14 @@ export function renderShieldToolRailHtml(params: {
   bomCount: number;
   caps: ShieldSkillCapabilities;
   t: WorkspaceContext['t'];
-}): string {
+}): Html {
   const { activeTool, phase, bomOpen, bomCount, caps, t } = params;
   const visible = getVisibleToolsForRail(caps, phase);
 
   let lastGroup: ShieldToolGroup | null = null;
   const toolButtons = visible
     .map(({ def, emphasized }) => {
-      const sep = lastGroup && lastGroup !== def.group ? '<span class="shield-rail-sep" aria-hidden="true"></span>' : '';
+      const sep = lastGroup && lastGroup !== def.group ? html`<span class="shield-rail-sep" aria-hidden="true"></span>` : '';
       lastGroup = def.group;
       const label = t(def.labelKey);
       const isActive = activeTool === def.id;
@@ -275,14 +275,13 @@ export function renderShieldToolRailHtml(params: {
       const title = def.available
         ? `${label} (${def.shortcut})`
         : `${label} (${def.shortcut}) · ${t('shield.toolUpcoming', { phase: def.milestone })}`;
-      return `${sep}<button type="button" class="${cls}" data-tool-mode="${def.id}" ${def.available ? '' : 'disabled'} title="${escapeHtml(title)}" aria-label="${escapeHtml(label)}" aria-pressed="${isActive}">${def.iconSvg}</button>`;
-    })
-    .join('');
+      return html`${sep}<button type="button" class="${cls}" data-tool-mode="${def.id}" ${def.available ? '' : 'disabled'} title="${title}" aria-label="${label}" aria-pressed="${String(isActive)}">${def.iconSvg}</button>`;
+    });
 
-  const bomIcon = `<svg ${ICO_ATTRS}><rect x="3" y="3.5" width="12" height="11" rx="1.5"/><path d="M6.5 7h5M6.5 10.5h5"/></svg>`;
-  return `
-    <nav class="shield-tool-rail" aria-label="${escapeHtml(t('shield.toolsLabel'))}">
-      <button type="button" class="shield-rail-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${bomOpen}" aria-label="${escapeHtml(t('shield.toggleBomPanel'))}: ${bomCount}" title="${escapeHtml(t('shield.toggleBomPanel'))}">
+  const bomIcon = html`<svg ${ICO_ATTRS}><rect x="3" y="3.5" width="12" height="11" rx="1.5"/><path d="M6.5 7h5M6.5 10.5h5"/></svg>`;
+  return html`
+    <nav class="shield-tool-rail" aria-label="${t('shield.toolsLabel')}">
+      <button type="button" class="shield-rail-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${String(bomOpen)}" aria-label="${t('shield.toggleBomPanel')}: ${bomCount}" title="${t('shield.toggleBomPanel')}">
         ${bomIcon}
         <span class="shield-rail-count">${bomCount}</span>
       </button>

@@ -3,7 +3,7 @@
 // Selected Graphic Item Property Card for the Shield PCB Right Inspector
 import type { ShieldLayerId } from '../../../types';
 import { formatShieldCoordValue, umToUnit, unitToUm, type ShieldUnit } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import { formatShieldLayerName } from './layer-popover';
 import { readPositiveField } from './number-field';
@@ -14,29 +14,28 @@ import type { ShieldSkillCapabilities } from './skill-capabilities';
  * The browser counts the steps from `min`: with 0.08 the arrow keys went from 11 to 11.1 mil. So `min` is the smallest multiple of
  * `step` that is taken over as it is, see the 400 and 80 µm below; less can still be typed. Both units end at 200 mm.
  */
-const STEPS: Readonly<Record<'height' | 'stroke', Readonly<Record<ShieldUnit, string>>>> = {
-  height: { mm: 'min="0.4" max="200" step="0.1"', mil: 'min="20" max="7870" step="5"' },
-  stroke: { mm: 'min="0.1" max="200" step="0.05"', mil: 'min="4" max="7870" step="1"' }
+const STEPS: Readonly<Record<'height' | 'stroke', Readonly<Record<ShieldUnit, Html>>>> = {
+  height: { mm: html`min="0.4" max="200" step="0.1"`, mil: html`min="20" max="7870" step="5"` },
+  stroke: { mm: html`min="0.1" max="200" step="0.05"`, mil: html`min="4" max="7870" step="1"` }
 };
 
 export function renderSelectedGraphicCardHtml(
   store: ShieldSessionStore,
   caps: ShieldSkillCapabilities,
   t: WorkspaceContext['t']
-): string {
+): Html | null {
   const g = store.getSelectedGraphic();
-  if (!g) return '';
+  if (!g) return null;
   const { unit } = store;
   const dec = unit === 'mil' ? 1 : 2;
   const layerOpts = caps.availableLayers
     .filter((l) => (l !== 'F.Cu' && l !== 'B.Cu') || caps.allowFreeCopperLayers || g.layer === l)
-    .map((l) => `<option value="${l}" ${l === g.layer ? 'selected' : ''}>${escapeHtml(formatShieldLayerName(l, t))}</option>`)
-    .join('');
+    .map((l) => html`<option value="${l}" ${l === g.layer ? 'selected' : ''}>${formatShieldLayerName(l, t)}</option>`);
 
   const textField =
     g.kind === 'text'
-      ? `<label class="shield-field"><span>${escapeHtml(t('shield.toolText'))}</span>
-           <input type="text" class="shield-silk-input" maxlength="48" value="${escapeHtml(g.text || '')}" data-gfx-text/>
+      ? html`<label class="shield-field"><span>${t('shield.toolText')}</span>
+           <input type="text" class="shield-silk-input" maxlength="48" value="${g.text || ''}" data-gfx-text/>
          </label>
          <label class="shield-field"><span>H (${unit})</span>
            <input type="number" class="shield-silk-input" ${STEPS.height[unit]} value="${Number(umToUnit(g.heightUm ?? 1400, unit).toFixed(dec))}" data-gfx-height/>
@@ -45,24 +44,24 @@ export function renderSelectedGraphicCardHtml(
 
   const fillToggle =
     (g.kind === 'circle' || g.kind === 'polygon') && g.layer !== 'Edge.Cuts'
-      ? `<label class="shield-chk"><input type="checkbox" data-gfx-filled ${g.filled ? 'checked' : ''}/> ${escapeHtml(t('shield.drawFilled'))}</label>`
+      ? html`<label class="shield-chk"><input type="checkbox" data-gfx-filled ${g.filled ? 'checked' : ''}/> ${t('shield.drawFilled')}</label>`
       : '';
 
   const strokeField =
     g.kind !== 'qr-project'
-      ? `<label class="shield-field"><span>${escapeHtml(t('shield.optWidthShort'))} (${unit})</span>
+      ? html`<label class="shield-field"><span>${t('shield.optWidthShort')} (${unit})</span>
            <input type="number" class="shield-silk-input" ${STEPS.stroke[unit]} value="${Number(umToUnit(g.strokeWidthUm ?? 200, unit).toFixed(dec))}" data-gfx-stroke/>
          </label>`
       : '';
 
-  return `
+  return html`
     <div class="shield-prop-card" data-selected-graphic-card>
       <div class="shield-prop-head">
-        <strong>${escapeHtml(g.label || g.kind.toUpperCase())}</strong>
-        <span class="shield-badge" title="${escapeHtml(g.layer)}">${escapeHtml(formatShieldLayerName(g.layer, t))}</span>
+        <strong>${g.label || g.kind.toUpperCase()}</strong>
+        <span class="shield-badge" title="${g.layer}">${formatShieldLayerName(g.layer, t)}</span>
       </div>
       <label class="shield-field">
-        <span>${escapeHtml(t('shield.drawLayerShort'))}</span>
+        <span>${t('shield.drawLayerShort')}</span>
         <select class="shield-select shield-select-full" data-gfx-layer>${layerOpts}</select>
       </label>
       ${textField}
@@ -71,7 +70,7 @@ export function renderSelectedGraphicCardHtml(
       <div class="shield-prop-coords">
         <span>X: ${formatShieldCoordValue(g.xUm, unit)} ${unit}</span>
         <span>Y: ${formatShieldCoordValue(g.yUm, unit)} ${unit}</span>
-        <span>${escapeHtml(g.rotationDeg ?? 0)}°</span>
+        <span>${g.rotationDeg ?? 0}°</span>
       </div>
       <div class="shield-prop-actions">
         <button type="button" class="btn btn-xs" data-gfx-act="rotate">↻ 90° (R)</button>

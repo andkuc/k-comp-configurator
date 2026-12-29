@@ -4,7 +4,7 @@
 import { isSupplyNetId } from '../../core/board-nets';
 import { computeResistorColorBands, resolvePartPins } from '../../core/circuit';
 import { rotatePoint, type RoutingEdge } from '../../core/routing';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import type { CircuitPartInstance, DiscretePartDef } from '../../types';
 import { renderPowerGraphicSvg, SOURCE_PIN_X, SOURCE_PIN_Y } from './power-part-svg';
 
@@ -172,7 +172,7 @@ export function getWorldCircuitPartPins(
 export function renderPartGraphicInnerSvg(
   def: DiscretePartDef,
   params: Readonly<Record<string, number | string | boolean>>
-): string {
+): Html {
   const kind = def.graphicKind;
 
   if (kind === 'resistor-axial') {
@@ -181,7 +181,7 @@ export function renderPartGraphicInnerSvg(
     const code = computeResistorColorBands(ohms, tol);
     const [b1, b2, b3, b4, b5] = code.bands;
     const stroke = tol >= 5 ? '#92400e' : '#1d4ed8';
-    return `
+    return html`
       <line x1="6" y1="26" x2="22" y2="26" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round"/>
       <line x1="82" y1="26" x2="98" y2="26" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round"/>
       <rect x="20" y="15" width="64" height="22" rx="8" fill="${code.bodyHex}" stroke="${stroke}" stroke-width="1.3"/>
@@ -193,7 +193,7 @@ export function renderPartGraphicInnerSvg(
   }
 
   if (kind === 'inductor') {
-    return `
+    return html`
       <line x1="6" y1="26" x2="24" y2="26" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round"/>
       <line x1="80" y1="26" x2="98" y2="26" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round"/>
       <rect x="23" y="16" width="58" height="20" rx="6" fill="#15803d" stroke="#052e16" stroke-width="1.3"/>
@@ -203,7 +203,7 @@ export function renderPartGraphicInnerSvg(
   if (kind === 'led') {
     const colorKey = String(params.color || 'green').toLowerCase();
     const col = LED_HEX[colorKey] || LED_HEX.green;
-    return `
+    return html`
       <line x1="10" y1="26" x2="36" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <line x1="68" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="52" cy="26" r="14" fill="${col.body}" stroke="#0f172a" stroke-width="1.3"/>
@@ -214,7 +214,7 @@ export function renderPartGraphicInnerSvg(
   }
 
   if (kind === 'rgb-led') {
-    return `
+    return html`
       <line x1="28" y1="30" x2="28" y2="46" stroke="#ef4444" stroke-width="2.3" stroke-linecap="round"/>
       <line x1="44" y1="30" x2="44" y2="46" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
       <line x1="60" y1="30" x2="60" y2="46" stroke="#22c55e" stroke-width="2.3" stroke-linecap="round"/>
@@ -227,7 +227,7 @@ export function renderPartGraphicInnerSvg(
 
   if (kind === 'capacitor-ceramic' || kind === 'capacitor-elec') {
     if (kind === 'capacitor-elec') {
-      return `
+      return html`
         <line x1="10" y1="26" x2="36" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
         <line x1="68" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
         <circle cx="52" cy="26" r="14" fill="#1d4ed8" stroke="#0f172a" stroke-width="1.3"/>
@@ -235,7 +235,7 @@ export function renderPartGraphicInnerSvg(
         <text x="43" y="29" font-size="10" font-weight="800" fill="#ffffff">+</text>
         <text x="59.5" y="29" font-size="10" font-weight="800" fill="#0f172a">−</text>`;
     }
-    return `
+    return html`
       <line x1="10" y1="26" x2="38" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <line x1="66" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <ellipse cx="52" cy="26" rx="14" ry="11" fill="#d97706" stroke="#78350f" stroke-width="1.4"/>
@@ -243,7 +243,7 @@ export function renderPartGraphicInnerSvg(
   }
 
   if (kind === 'button') {
-    return `
+    return html`
       <line x1="10" y1="26" x2="34" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <line x1="70" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <rect x="34" y="11" width="36" height="30" rx="4" fill="#334155" stroke="#94a3b8" stroke-width="1.3"/>
@@ -254,20 +254,20 @@ export function renderPartGraphicInnerSvg(
 
   if (kind === 'switch') {
     const isToggle = String(params.switchType || 'slide') === 'toggle';
-    return `
+    return html`
       <line x1="36" y1="33" x2="36" y2="46" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
       <line x1="52" y1="33" x2="52" y2="46" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
       <line x1="68" y1="33" x2="68" y2="46" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
       <rect x="26" y="14" width="52" height="20" rx="4" fill="${isToggle ? '#1d4ed8' : '#334155'}" stroke="#94a3b8" stroke-width="1.3"/>
       ${
         isToggle
-          ? '<circle cx="52" cy="22" r="5" fill="#94a3b8"/><line x1="52" y1="22" x2="64" y2="6" stroke="#e2e8f0" stroke-width="3.6" stroke-linecap="round"/>'
-          : '<rect x="32" y="18" width="40" height="12" rx="3" fill="#0f172a"/><rect x="35" y="19.5" width="16" height="9" rx="2" fill="#e2e8f0"/>'
+          ? html`<circle cx="52" cy="22" r="5" fill="#94a3b8"/><line x1="52" y1="22" x2="64" y2="6" stroke="#e2e8f0" stroke-width="3.6" stroke-linecap="round"/>`
+          : html`<rect x="32" y="18" width="40" height="12" rx="3" fill="#0f172a"/><rect x="35" y="19.5" width="16" height="9" rx="2" fill="#e2e8f0"/>`
       }`;
   }
 
   if (kind === 'buzzer') {
-    return `
+    return html`
       <line x1="10" y1="26" x2="36" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <line x1="68" y1="26" x2="94" y2="26" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="52" cy="26" r="16" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
@@ -283,11 +283,10 @@ export function renderPartGraphicInnerSvg(
     const leads = pins
       .map((p) =>
         p.localExit === 'left'
-          ? `<line x1="8" y1="${p.localY}" x2="22" y2="${p.localY}" stroke="#cbd5e1" stroke-width="2.2"/>`
-          : `<line x1="82" y1="${p.localY}" x2="96" y2="${p.localY}" stroke="#cbd5e1" stroke-width="2.2"/>`
-      )
-      .join('');
-    return `
+          ? html`<line x1="8" y1="${p.localY}" x2="22" y2="${p.localY}" stroke="#cbd5e1" stroke-width="2.2"/>`
+          : html`<line x1="82" y1="${p.localY}" x2="96" y2="${p.localY}" stroke="#cbd5e1" stroke-width="2.2"/>`
+      );
+    return html`
       ${leads}
       <rect x="20" y="6" width="64" height="40" rx="4" fill="${fill}" stroke="#0f172a" stroke-width="1.3"/>
       <rect x="27" y="17" width="14" height="18" rx="1.5" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.85"/>
@@ -296,7 +295,7 @@ export function renderPartGraphicInnerSvg(
   }
 
   if (kind === 'diode') {
-    return `
+    return html`
       <line x1="6" y1="26" x2="28" y2="26" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round"/>
       <line x1="76" y1="26" x2="98" y2="26" stroke="#94a3b8" stroke-width="2.8" stroke-linecap="round"/>
       <rect x="28" y="16" width="48" height="20" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.3"/>
@@ -305,7 +304,7 @@ export function renderPartGraphicInnerSvg(
 
   if (kind === 'bjt-npn' || kind === 'bjt-pnp') {
     const tag = kind === 'bjt-pnp' ? 'PNP' : 'NPN';
-    return `
+    return html`
       <path d="M32 30 L32 18 A20 14 0 0 1 72 18 L72 30 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.3"/>
       <line x1="36" y1="30" x2="36" y2="46" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
       <line x1="52" y1="30" x2="52" y2="46" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
@@ -322,19 +321,19 @@ export function renderPartGraphicInnerSvg(
           ? 'ADJ OUT IN'
           : 'IN GND OUT';
     const topTag = kind === 'regulator' ? String(params.regModel || def.defaultValueLabel) : '';
-    return `
+    return html`
       <rect x="30" y="4" width="44" height="9" rx="2" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
       <circle cx="52" cy="8.5" r="2.5" fill="#1e293b"/>
       <rect x="30" y="13" width="44" height="20" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
       <line x1="36" y1="33" x2="36" y2="46" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
       <line x1="52" y1="33" x2="52" y2="46" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
       <line x1="68" y1="33" x2="68" y2="46" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
-      ${topTag ? `<text x="52" y="21.5" text-anchor="middle" font-size="7" font-weight="800" fill="#38bdf8">${escapeHtml(topTag)}</text>` : ''}
+      ${topTag ? html`<text x="52" y="21.5" text-anchor="middle" font-size="7" font-weight="800" fill="#38bdf8">${topTag}</text>` : ''}
       <text x="52" y="${topTag ? '30' : '26'}" text-anchor="middle" font-size="6.8" font-weight="700" fill="#e2e8f0">${pinLbl}</text>`;
   }
 
   if (kind === 'potentiometer') {
-    return `
+    return html`
       <rect x="33" y="6" width="38" height="28" rx="4" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.3"/>
       <circle cx="52" cy="20" r="9.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.2"/>
       <line x1="47" y1="20" x2="57" y2="20" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
@@ -354,14 +353,13 @@ export function renderPartGraphicInnerSvg(
     const items = pins
       .map((p) =>
         isFemale
-          ? `<line x1="${p.localX}" y1="32" x2="${p.localX}" y2="44" stroke="#94a3b8" stroke-width="2.2"/><rect x="${p.localX - 2.4}" y="19" width="4.8" height="4.8" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>`
-          : `<line x1="${p.localX}" y1="${isAngled ? 12 : 10}" x2="${p.localX}" y2="44" stroke="#eab308" stroke-width="2.4" stroke-linecap="round"/>`
-      )
-      .join('');
-    return `
+          ? html`<line x1="${p.localX}" y1="32" x2="${p.localX}" y2="44" stroke="#94a3b8" stroke-width="2.2"/><rect x="${p.localX - 2.4}" y="19" width="4.8" height="4.8" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>`
+          : html`<line x1="${p.localX}" y1="${isAngled ? 12 : 10}" x2="${p.localX}" y2="44" stroke="#eab308" stroke-width="2.4" stroke-linecap="round"/>`
+      );
+    return html`
       ${items}
       <rect x="${minX}" y="${isFemale ? 14 : 21}" width="${w}" height="${isFemale ? 18 : 11}" rx="2.5" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
-      ${isAngled ? `<text x="${CIRCUIT_PART_CX}" y="12" text-anchor="middle" font-size="7" font-weight="800" fill="#38bdf8">90°</text>` : ''}`;
+      ${isAngled ? html`<text x="${CIRCUIT_PART_CX}" y="12" text-anchor="middle" font-size="7" font-weight="800" fill="#38bdf8">90°</text>` : ''}`;
   }
 
   if (kind === 'terminal') {
@@ -371,19 +369,18 @@ export function renderPartGraphicInnerSvg(
     const w = Math.max(36, maxX - minX);
     const screws = pins
       .map(
-        (p) => `
+        (p) => html`
         <line x1="${p.localX}" y1="34" x2="${p.localX}" y2="44" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="${p.localX}" cy="22" r="5.5" fill="#cbd5e1" stroke="#475569" stroke-width="1.1"/>
         <line x1="${p.localX - 3.5}" y1="18.5" x2="${p.localX + 3.5}" y2="25.5" stroke="#334155" stroke-width="1.7"/>`
-      )
-      .join('');
-    return `
+      );
+    return html`
       <rect x="${minX}" y="9" width="${w}" height="26" rx="4" fill="#15803d" stroke="#052e16" stroke-width="1.3"/>
       ${screws}`;
   }
 
   if (kind === 'testpoint') {
-    return `
+    return html`
       <line x1="${CIRCUIT_PART_CX}" y1="28" x2="${CIRCUIT_PART_CX}" y2="42" stroke="#eab308" stroke-width="2.8" stroke-linecap="round"/>
       <circle cx="${CIRCUIT_PART_CX}" cy="20" r="10" fill="none" stroke="#eab308" stroke-width="3.2"/>
       <circle cx="${CIRCUIT_PART_CX}" cy="20" r="4" fill="#fef08a"/>`;
@@ -394,28 +391,27 @@ export function renderPartGraphicInnerSvg(
   const leads = pins
     .map((p) =>
       p.localExit === 'top'
-        ? `<line x1="${p.localX}" y1="6" x2="${p.localX}" y2="14" stroke="#cbd5e1" stroke-width="2"/>`
-        : `<line x1="${p.localX}" y1="38" x2="${p.localX}" y2="46" stroke="#cbd5e1" stroke-width="2"/>`
-    )
-    .join('');
+        ? html`<line x1="${p.localX}" y1="6" x2="${p.localX}" y2="14" stroke="#cbd5e1" stroke-width="2"/>`
+        : html`<line x1="${p.localX}" y1="38" x2="${p.localX}" y2="46" stroke="#cbd5e1" stroke-width="2"/>`
+    );
   const icLabel = kind === 'opamp-quad' ? 'LM324' : `DIP-${pins.length}`;
-  return `
+  return html`
     ${leads}
     <rect x="10" y="13" width="84" height="26" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.3"/>
     <path d="M10 22 A4 4 0 0 1 10 30" fill="#475569"/>
     <circle cx="17" cy="34" r="2" fill="#94a3b8"/>
-    <text x="${CIRCUIT_PART_CX}" y="29" text-anchor="middle" font-size="9" font-weight="800" fill="#e2e8f0">${escapeHtml(icLabel)}</text>`;
+    <text x="${CIRCUIT_PART_CX}" y="29" text-anchor="middle" font-size="9" font-weight="800" fill="#e2e8f0">${icLabel}</text>`;
 }
 
-function renderGraphicSvg(def: DiscretePartDef, params: CircuitPartInstance['params']): string {
+function renderGraphicSvg(def: DiscretePartDef, params: CircuitPartInstance['params']): Html {
   return renderPowerGraphicSvg(def.graphicKind, params, getCircuitPartLocalPins(def, params)) ?? renderPartGraphicInnerSvg(def, params);
 }
 
 export function renderPartThumbSvg(
   def: DiscretePartDef,
   params: Readonly<Record<string, number | string | boolean>> = def.defaultParams
-): string {
-  return `<svg class="circuit-part-thumb" viewBox="0 0 ${CIRCUIT_PART_W} ${CIRCUIT_PART_H}" width="60" height="30" aria-hidden="true">${renderGraphicSvg(def, params)}</svg>`;
+): Html {
+  return html`<svg class="circuit-part-thumb" viewBox="0 0 ${CIRCUIT_PART_W} ${CIRCUIT_PART_H}" width="60" height="30" aria-hidden="true">${renderGraphicSvg(def, params)}</svg>`;
 }
 
 export function renderFramelessCircuitPartSvg(
@@ -426,7 +422,7 @@ export function renderFramelessCircuitPartSvg(
     readonly lightTheme: boolean;
     readonly pendingPinKey: string | null;
   }
-): string {
+): Html {
   const rot = ((part.rotation || 0) % 360 + 360) % 360;
   const localPins = getCircuitPartLocalPins(def, part.params);
   const labelCol = opts.lightTheme ? '#0f172a' : '#f1f5f9';
@@ -435,7 +431,7 @@ export function renderFramelessCircuitPartSvg(
   const labelY = rot === 90 || rot === 270 ? -22 : -8;
 
   const selRing = opts.selected
-    ? `<rect x="2" y="2" width="${CIRCUIT_PART_W - 4}" height="${CIRCUIT_PART_H - 4}" rx="8" fill="rgba(56,189,248,0.08)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,3"/>`
+    ? html`<rect x="2" y="2" width="${CIRCUIT_PART_W - 4}" height="${CIRCUIT_PART_H - 4}" rx="8" fill="rgba(56,189,248,0.08)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,3"/>`
     : '';
 
   const pinDots = localPins
@@ -452,21 +448,20 @@ export function renderFramelessCircuitPartSvg(
             : netId
               ? '#22c55e'
               : '#38bdf8';
-      const netAttr = netId ? ` data-net-id="${escapeHtml(netId)}"` : '';
+      const netAttr = netId ? html` data-net-id="${netId}"` : '';
       const cls = netId ? 'circuit-pin-hit wire-net-group' : 'circuit-pin-hit';
-      return `
-        <g class="${cls}${isPending ? ' is-pending' : ''}" data-circuit-pin="${escapeHtml(part.id)}" data-pin-id="${escapeHtml(p.pinId)}" data-pin-name="${escapeHtml(p.pinName)}"${netAttr} style="cursor:grab">
+      return html`
+        <g class="${cls}${isPending ? ' is-pending' : ''}" data-circuit-pin="${part.id}" data-pin-id="${p.pinId}" data-pin-name="${p.pinName}"${netAttr} style="cursor:grab">
           <circle class="hit-area" cx="${p.localX}" cy="${p.localY}" r="9.5" fill="transparent"/>
           <circle class="circuit-pin-ring" cx="${p.localX}" cy="${p.localY}" r="7.5" fill="none" stroke="${dotFill}" stroke-width="1.6" pointer-events="none"/>
           <circle class="circuit-pin-dot drag-dot" cx="${p.localX}" cy="${p.localY}" r="${isPending ? 5.8 : 4.1}" fill="${dotFill}" stroke="${opts.lightTheme ? '#ffffff' : '#0b1120'}" stroke-width="1.4"/>
         </g>`;
-    })
-    .join('');
+    });
 
   const valTxt = part.valueLabel ? ` · ${part.valueLabel}` : '';
   const pillW = Math.max(48, Math.min(134, (part.refDes.length + valTxt.length) * 5.8 + 14));
 
-  return `
+  return html`
     <g transform="rotate(${rot}, ${CIRCUIT_PART_CX}, ${CIRCUIT_PART_CY})">
       <rect class="hit-area" x="6" y="4" width="${CIRCUIT_PART_W - 12}" height="${CIRCUIT_PART_H - 8}" fill="transparent"/>
       ${selRing}
@@ -476,7 +471,7 @@ export function renderFramelessCircuitPartSvg(
     <g pointer-events="none" transform="translate(${CIRCUIT_PART_CX}, ${labelY})">
       <rect x="${-pillW / 2}" y="-11" width="${pillW}" height="14" rx="4" fill="${haloBg}"/>
       <text x="0" y="-1" text-anchor="middle" font-size="9.5" font-weight="700" font-family="ui-monospace,Consolas,monospace">
-        <tspan fill="${labelCol}">${escapeHtml(part.refDes)}</tspan><tspan fill="${valCol}">${escapeHtml(valTxt)}</tspan>
+        <tspan fill="${labelCol}">${part.refDes}</tspan><tspan fill="${valCol}">${valTxt}</tspan>
       </text>
     </g>`;
 }

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Workspace Button & Sheet (#91): the topbar switcher of the compact layout, where the tablist has no room
-import { escapeHtml } from '../core/html';
+import { html, type Html } from '../core/html';
 import { t } from '../i18n/index';
 import { openSheet } from '../ui/layout/sheet';
+import { setHtml } from '../ui/markup';
 import type { WorkspaceDescriptor } from './types';
 
 const boundButtons = new WeakSet<HTMLElement>();
@@ -18,21 +19,21 @@ export function renderWorkspaceButton(visible: WorkspaceDescriptor[], active: Wo
   }
   btn.classList.toggle('hidden', visible.length <= 1);
   btn.setAttribute('aria-label', `${t('mobile.workspaces')}: ${t(active.labelKey)}`);
-  btn.innerHTML = `
+  setHtml(btn, html`
     <span aria-hidden="true">${active.icon}</span>
-    <span class="mobile-ws-lbl">${escapeHtml(t(active.labelKey))}</span>
-    <span class="mobile-ws-caret" aria-hidden="true">▾</span>`;
+    <span class="mobile-ws-lbl">${t(active.labelKey)}</span>
+    <span class="mobile-ws-caret" aria-hidden="true">▾</span>`);
 }
 
-function entryHtml(ws: WorkspaceDescriptor, activeId: string): string {
-  return `
-    <button type="button" class="sheet-item" data-mws-id="${ws.id}"${ws.id === activeId ? ' aria-current="page"' : ''}>
+function entryHtml(ws: WorkspaceDescriptor, activeId: string): Html {
+  return html`
+    <button type="button" class="sheet-item" data-mws-id="${ws.id}"${ws.id === activeId ? html` aria-current="page"` : ''}>
       <span class="sheet-item-ico" aria-hidden="true">${ws.icon}</span>
       <span class="sheet-item-text">
-        <span class="sheet-item-lbl">${escapeHtml(t(ws.labelKey))}</span>
-        <span class="sheet-item-sub">${escapeHtml(t(ws.titleKey, { ver: ws.targetVersion }))}</span>
+        <span class="sheet-item-lbl">${t(ws.labelKey)}</span>
+        <span class="sheet-item-sub">${t(ws.titleKey, { ver: ws.targetVersion })}</span>
       </span>
-      ${ws.isLive?.() ? '<span class="ws-live-dot" aria-hidden="true"></span>' : ''}
+      ${ws.isLive?.() ? html`<span class="ws-live-dot" aria-hidden="true"></span>` : ''}
     </button>`;
 }
 
@@ -42,7 +43,7 @@ export function openWorkspaceSheet(workspaces: WorkspaceDescriptor[], activeId: 
   const sheet = openSheet({
     title: t('mobile.workspaces'),
     closeLabel: t('modal.close'),
-    html: workspaces.map((w) => entryHtml(w, activeId)).join(''),
+    html: html`${workspaces.map((w) => entryHtml(w, activeId))}`,
     trigger,
     initialFocus: '[aria-current]',
     onClose: () => trigger?.setAttribute('aria-expanded', 'false')

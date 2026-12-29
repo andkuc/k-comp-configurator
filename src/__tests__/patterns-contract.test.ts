@@ -464,12 +464,12 @@ describe('Stage 2 — All-19 Universal + Multi-Instance Combinatorics, Ordering 
         type: spec.id,
         config: resolveDefaultPatternConfig(spec, ctx, 0)
       };
-      const html = buildPatternConfigEditorHtml(inst, ctx);
+      const editor = buildPatternConfigEditorHtml(inst, ctx);
       if (spec.configSchema.length === 0) {
-        expect(html).toBe('');
+        expect(editor).toBeNull();
       } else {
         for (const field of spec.configSchema) {
-          expect(html, `Missing field ${field.key} in editor for ${spec.id}`).toContain(`data-cb-key="${field.key}"`);
+          expect(String(editor), `Missing field ${field.key} in editor for ${spec.id}`).toContain(`data-cb-key="${field.key}"`);
         }
       }
     }

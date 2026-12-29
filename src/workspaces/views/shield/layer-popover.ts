@@ -3,7 +3,7 @@
 // Layer & Overlay Visibility Popover Manager (F.Cu, B.Cu, F.SilkS, B.SilkS, Edge.Cuts + Visual Overlays)
 import type { CopperLayerId, ShieldLayerId, ShieldSilkscreenOptions } from '../../../types';
 import { resolveSilkscreenOptions, type ShieldLayerPresetId } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldSessionStore } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
@@ -32,8 +32,8 @@ export function renderShieldLayerPopoverHtml(
   store: ShieldSessionStore,
   caps: ShieldSkillCapabilities,
   t: WorkspaceContext['t']
-): string {
-  if (store.openPopover !== 'layers') return '';
+): Html | null {
+  if (store.openPopover !== 'layers') return null;
 
   const layersHtml = caps.availableLayers
     .map((id) => {
@@ -41,47 +41,46 @@ export function renderShieldLayerPopoverHtml(
       const visible = store.layerVisibility[id];
       const isCopper = id === 'F.Cu' || id === 'B.Cu';
       const isActive = isCopper && store.activeLayer === id;
-      return `
+      return html`
         <div class="shield-layer-row">
-          <label class="shield-chk" title="${escapeHtml(id)}">
+          <label class="shield-chk" title="${id}">
             <input type="checkbox" data-layer-vis="${id}" ${visible ? 'checked' : ''} />
             <span class="shield-layer-swatch" style="background:${meta.swatch}"></span>
-            <span class="shield-layer-name">${escapeHtml(t(meta.labelKey))}</span>
+            <span class="shield-layer-name">${t(meta.labelKey)}</span>
           </label>
           ${
             isCopper
-              ? `<button type="button" class="btn btn-xs ${isActive ? 'btn-primary' : ''}" data-set-active-layer="${id}">${isActive ? '●' : '○'}</button>`
+              ? html`<button type="button" class="btn btn-xs ${isActive ? 'btn-primary' : ''}" data-set-active-layer="${id}">${isActive ? '●' : '○'}</button>`
               : ''
           }
         </div>`;
-    })
-    .join('');
+    });
 
   const silk = resolveSilkscreenOptions(store.doc);
   const silkHtml = SILK_OPTIONS.map(
     (o) =>
-      `<label class="shield-chk"><input type="checkbox" data-silk-opt="${o.id}" ${silk[o.key] ? 'checked' : ''} /> ${escapeHtml(t(o.labelKey))}</label>`
-  ).join('');
+      html`<label class="shield-chk"><input type="checkbox" data-silk-opt="${o.id}" ${silk[o.key] ? 'checked' : ''} /> ${t(o.labelKey)}</label>`
+  );
 
-  return `
-    <div class="shield-popover" role="dialog" aria-label="${escapeHtml(t('shield.layersDialogTitle'))}" data-shield-layer-popover>
+  return html`
+    <div class="shield-popover" role="dialog" aria-label="${t('shield.layersDialogTitle')}" data-shield-layer-popover>
       <div class="shield-pop-head">
-        <strong>⧉ ${escapeHtml(t('shield.layersDialogTitle'))} <kbd>Shift+L</kbd></strong>
+        <strong>⧉ ${t('shield.layersDialogTitle')} <kbd>Shift+L</kbd></strong>
         <button type="button" class="btn btn-xs" data-close-popover aria-label="Close">✕</button>
       </div>
       <div class="shield-pop-body">
         <div class="shield-pop-chips">
-          <button type="button" class="btn btn-xs" data-layer-preset="all">${escapeHtml(t('shield.layerPresetAll'))}</button>
+          <button type="button" class="btn btn-xs" data-layer-preset="all">${t('shield.layerPresetAll')}</button>
           <button type="button" class="btn btn-xs" data-layer-preset="top">Top</button>
           <button type="button" class="btn btn-xs" data-layer-preset="bottom">Bottom</button>
-          <button type="button" class="btn btn-xs" data-layer-preset="silk-mech">${escapeHtml(t('shield.layerPresetSilk'))}</button>
+          <button type="button" class="btn btn-xs" data-layer-preset="silk-mech">${t('shield.layerPresetSilk')}</button>
         </div>
         <div class="shield-layer-list">${layersHtml}</div>
         <div class="shield-pop-divider"></div>
-        <div class="shield-pop-subtitle">${escapeHtml(t('shield.silkAutoTitle'))}</div>
+        <div class="shield-pop-subtitle">${t('shield.silkAutoTitle')}</div>
         <div class="shield-overlay-grid">${silkHtml}</div>
         <div class="shield-pop-divider"></div>
-        <div class="shield-pop-subtitle">${escapeHtml(t('shield.overlaysTitle'))}</div>
+        <div class="shield-pop-subtitle">${t('shield.overlaysTitle')}</div>
         <div class="shield-overlay-grid">
           <label class="shield-chk"><input type="checkbox" data-ov-toggle="xray" ${store.showXRay ? 'checked' : ''} /> X-Ray</label>
           <label class="shield-chk"><input type="checkbox" data-ov-toggle="keepouts" ${store.showKeepOuts ? 'checked' : ''} /> Keep-Outs</label>
@@ -89,10 +88,10 @@ export function renderShieldLayerPopoverHtml(
           <label class="shield-chk"><input type="checkbox" data-ov-toggle="courtyards" ${store.showCourtyards ? 'checked' : ''} /> Courtyards</label>
           <label class="shield-chk"><input type="checkbox" data-ov-toggle="pours" ${store.showCopperPours ? 'checked' : ''} /> Copper Pours</label>
           <label class="shield-chk"><input type="checkbox" data-ov-toggle="drc" ${store.showDrcMarkers ? 'checked' : ''} /> DRC</label>
-          <label class="shield-chk"><input type="checkbox" data-ov-toggle="dim" ${store.dimInactiveLayers ? 'checked' : ''} /> ${escapeHtml(t('shield.overlayDim'))}</label>
+          <label class="shield-chk"><input type="checkbox" data-ov-toggle="dim" ${store.dimInactiveLayers ? 'checked' : ''} /> ${t('shield.overlayDim')}</label>
           ${
             caps.allowIpcOverlay
-              ? `<label class="shield-chk"><input type="checkbox" data-ov-toggle="ipc" ${store.showIpcOverlay ? 'checked' : ''} /> IPC-2221</label>`
+              ? html`<label class="shield-chk"><input type="checkbox" data-ov-toggle="ipc" ${store.showIpcOverlay ? 'checked' : ''} /> IPC-2221</label>`
               : ''
           }
         </div>

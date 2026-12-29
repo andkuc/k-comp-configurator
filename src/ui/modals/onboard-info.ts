@@ -15,21 +15,22 @@ import {
   resolveDriverPdfLink
 } from '../../catalog';
 import { normalizeCodeProfile } from '../../core/code-profiles';
-import { escapeHtml } from '../../core/html';
+import { html, type Html } from '../../core/html';
 import { state } from '../../store/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import { projectStore } from '../../store';
 import type { BoardOnboardPeripheral, BoardProfile, DerivedWorkspace } from '../../types';
 import { $ } from '../dom-utils';
+import { setHtml } from '../markup';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 import { onboardBlockedText } from '../onboard-text';
 import { getInfoDialogId, openInfoDialog } from './info-dialog';
 import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
 
-function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, { board, pinClaims }: DerivedWorkspace): string {
+function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, { board, pinClaims }: DerivedWorkspace): Html {
   const pins = ob.pins || [];
   if (!pins.length) {
-    return `<p class="info-connect-summary">${escapeHtml(ob.pinInfo || t('info.onboardNoPinsNote'))}</p>`;
+    return html`<p class="info-connect-summary">${ob.pinInfo || t('info.onboardNoPinsNote')}</p>`;
   }
 
   const rowsHtml = pins.map((binding) => {
@@ -38,23 +39,23 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, { board, pinClaims
     const dipNote = binding.dip ? `S1-${binding.dip}` : (binding.hardwired ? t('info.onboardHardwired') : '');
     const statusCls = claim ? 'is-used' : 'is-assigned';
     const statusTxt = claim ? `${binding.pinId} (${claim.compName})` : binding.pinId;
-    return `
+    return html`
       <div class="info-pin-row">
         <div class="info-pin-left">
-          <span class="pin-dot" style="background:${escapeHtml(ob.accent || '#38bdf8')}"></span>
-          <span class="info-pin-name">${escapeHtml(roleLabel)}${dipNote ? ` <span class="info-pin-sub">(${escapeHtml(dipNote)})</span>` : ''}</span>
+          <span class="pin-dot" style="background:${ob.accent || '#38bdf8'}"></span>
+          <span class="info-pin-name">${roleLabel}${dipNote ? html` <span class="info-pin-sub">(${dipNote})</span>` : ''}</span>
         </div>
         <div class="info-pin-chips">
-          <span class="info-pin-chip ${statusCls}">${escapeHtml(statusTxt)}</span>
+          <span class="info-pin-chip ${statusCls}">${statusTxt}</span>
         </div>
       </div>`;
-  }).join('');
+  });
 
-  return `
+  return html`
     <div class="info-pin-grid">
       <div class="info-pin-grid-head">
-        <span>${escapeHtml(t('info.pinColModule'))}</span>
-        <span>${escapeHtml(t('info.pinColBoard', { board: board.shortName }))}</span>
+        <span>${t('info.pinColModule')}</span>
+        <span>${t('info.pinColBoard', { board: board.shortName })}</span>
       </div>
       ${rowsHtml}
     </div>`;
@@ -118,23 +119,23 @@ export function openOnboardInfo(obId: string): boolean {
 
   const loopCadenceBadge =
     activeDriver?.loopContract.required && activeDriver.loopContract.updateFn && activeDriver.loopContract.maxPeriodMs
-      ? `<span class="badge badge-warn">⏱ ${escapeHtml(t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs }))}</span>`
+      ? html`<span class="badge badge-warn">⏱ ${t('info.loopCadenceBadge', { fn: activeDriver.loopContract.updateFn, ms: activeDriver.loopContract.maxPeriodMs })}</span>`
       : '';
   const statusBadge = status.isBlocked
-    ? `<span class="badge badge-warn">${escapeHtml(t('info.onboardStatusBlocked'))}</span>`
+    ? html`<span class="badge badge-warn">${t('info.onboardStatusBlocked')}</span>`
     : status.isOn
-      ? `<span class="badge badge-analog">${escapeHtml(t('info.onboardStatusActive'))}</span>`
-      : `<span class="badge">${escapeHtml(t('info.onboardStatusInactive'))}</span>`;
+      ? html`<span class="badge badge-analog">${t('info.onboardStatusActive')}</span>`
+      : html`<span class="badge">${t('info.onboardStatusInactive')}</span>`;
 
   const dipIds = getOnboardDipIds(ob);
-  $('#infoModalBadges')!.innerHTML = [
-    `<span class="badge badge-onboard" style="--ob-accent:${escapeHtml(accent)}">${escapeHtml(t('onboard.label'))}</span>`,
+  setHtml($('#infoModalBadges')!, html`${[
+    html`<span class="badge badge-onboard" style="--ob-accent:${accent}">${t('onboard.label')}</span>`,
     statusBadge,
-    dipIds.length ? `<span class="badge">DIP S1-${dipIds.join(',')}</span>` : '',
-    ob.currentMa ? `<span class="badge">~${ob.currentMa} mA</span>` : '',
-    effectiveSram > 0 ? `<span class="badge">~${effectiveSram} B RAM</span>` : '',
+    dipIds.length ? html`<span class="badge">DIP S1-${dipIds.join(',')}</span>` : '',
+    ob.currentMa ? html`<span class="badge">~${ob.currentMa} mA</span>` : '',
+    effectiveSram > 0 ? html`<span class="badge">~${effectiveSram} B RAM</span>` : '',
     loopCadenceBadge
-  ].filter(Boolean).join('');
+  ]}`);
 
   const summaryText =
     driverL10n?.summary
@@ -176,45 +177,45 @@ export function openOnboardInfo(obId: string): boolean {
 
   const ideas = physicsGuide?.ideas?.length ? physicsGuide.ideas : getFallbackOnboardIdeas(board, ob);
   const ideasHtml = ideas.length
-    ? `<div class="info-ideas">${ideas.map((item) => `<span class="info-idea-chip">💡 ${escapeHtml(item)}</span>`).join('')}</div>`
+    ? html`<div class="info-ideas">${ideas.map((item) => html`<span class="info-idea-chip">💡 ${item}</span>`)}</div>`
     : '';
 
   const cropSvg = buildOnboardBoardCropSvg(board, obId, title);
-  const fallbackEmblemHtml = `
+  const fallbackEmblemHtml = html`
     <div class="info-onboard-emblem" aria-hidden="true">
       <span class="info-onboard-dot"></span>
-      <span class="info-onboard-tag">${escapeHtml(board.badge)}</span>
+      <span class="info-onboard-tag">${board.badge}</span>
     </div>`;
   const heroDescHtml = unified.heroIntroHtml
-    ? `<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
-    : `<p>${escapeHtml(summaryText)}</p>`;
+    ? html`<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
+    : html`<p>${summaryText}</p>`;
 
   const bodyEl = $('#infoModalBody') as HTMLElement;
-  bodyEl.innerHTML = `
+  setHtml(bodyEl, html`
     <div class="info-hero-grid">
-      <div class="info-svg-stage info-onboard-svg-stage" style="--ob-accent:${escapeHtml(accent)}">
+      <div class="info-svg-stage info-onboard-svg-stage" style="--ob-accent:${accent}">
         ${cropSvg ? '' : fallbackEmblemHtml}
-        <span class="info-svg-tag badge badge-onboard" style="--ob-accent:${escapeHtml(accent)}">${escapeHtml(board.badge)}</span>
+        <span class="info-svg-tag badge badge-onboard" style="--ob-accent:${accent}">${board.badge}</span>
       </div>
       <div class="info-hero-text">
-        <h3>${escapeHtml(t('info.whatItDoes'))}</h3>
+        <h3>${t('info.whatItDoes')}</h3>
         ${heroDescHtml}
         ${ideasHtml}
       </div>
     </div>
 
-    ${status.isBlocked ? `<div class="comp-warn-note danger">⚠ ${escapeHtml(onboardBlockedText(board, ob, status))}</div>` : ''}
+    ${status.isBlocked ? html`<div class="comp-warn-note danger">⚠ ${onboardBlockedText(board, ob, status)}</div>` : ''}
 
     ${unified.electricalHtml}
     ${unified.factsAndFlowHtml}
 
     <div class="info-section">
-      <h3>🔌 ${escapeHtml(t('info.onboardPinsTitle'))}</h3>
+      <h3>🔌 ${t('info.onboardPinsTitle')}</h3>
       ${buildOnboardPinTableHtml(ob, derived)}
     </div>
 
     ${unified.pitfallsHtml}
-    ${unified.librarySectionHtml}`;
+    ${unified.librarySectionHtml}`);
 
   if (cropSvg) {
     const stageEl = bodyEl.querySelector('.info-onboard-svg-stage');

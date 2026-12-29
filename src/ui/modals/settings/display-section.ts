@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Settings › Display: colour theme & language (#67) and independent interface / code-monitor text sizes (#65)
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { getAvailableLocales, getLocale, getLocaleDef, setLocaleAsync, t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { uiSessionStore } from '../../../store/ui-session';
@@ -35,32 +35,32 @@ const MIN_PCT = Math.round(FONT_SCALE_MIN * 100);
 const MAX_PCT = Math.round(FONT_SCALE_MAX * 100);
 const STEP_PCT = Math.round(FONT_SCALE_STEP * 100);
 
-function renderFontScaleRowHtml(kind: FontScaleKind, labelKey: string, descKey: string, value: number): string {
+function renderFontScaleRowHtml(kind: FontScaleKind, labelKey: string, descKey: string, value: number): Html {
   const norm = normalizeFontScale(value);
   const pct = Math.round(norm * 100);
   const matched = detectMatchingUiScalePreset(norm);
   const presetsHtml = UI_SCALE_OPTIONS.map((opt) => {
     const active = matched === opt.id;
     const optPct = Math.round(UI_SCALE_FACTORS[opt.id] * 100);
-    return `
+    return html`
       <button type="button"
               class="settings-scale-btn ${active ? 'active' : ''}"
               data-scale-kind="${kind}"
               data-scale-preset="${opt.id}"
               aria-pressed="${String(active)}">
-        <span>${escapeHtml(t(opt.labelKey))}</span>
+        <span>${t(opt.labelKey)}</span>
         <span class="settings-scale-pct">${optPct}%</span>
       </button>`;
-  }).join('');
+  });
 
-  return `
+  return html`
     <div class="settings-row settings-row-scale" data-scale-row="${kind}">
       <div class="settings-scale-top">
         <div class="settings-row-info">
-          <div class="settings-row-title"><span>${escapeHtml(t(labelKey))}</span></div>
-          <div class="settings-row-desc">${escapeHtml(t(descKey))}</div>
+          <div class="settings-row-title"><span>${t(labelKey)}</span></div>
+          <div class="settings-row-desc">${t(descKey)}</div>
         </div>
-        <div class="settings-scale-group" role="group" aria-label="${escapeHtml(t(labelKey))}">
+        <div class="settings-scale-group" role="group" aria-label="${t(labelKey)}">
           ${presetsHtml}
         </div>
       </div>
@@ -69,8 +69,8 @@ function renderFontScaleRowHtml(kind: FontScaleKind, labelKey: string, descKey: 
                 class="settings-scale-step"
                 data-scale-kind="${kind}"
                 data-scale-delta="-1"
-                title="${escapeHtml(t('settings.scaleDecTitle'))}"
-                aria-label="${escapeHtml(t('settings.scaleDecTitle'))}"
+                title="${t('settings.scaleDecTitle')}"
+                aria-label="${t('settings.scaleDecTitle')}"
                 ${pct <= MIN_PCT ? 'disabled' : ''}>A−</button>
         <input type="range"
                class="settings-scale-range"
@@ -79,13 +79,13 @@ function renderFontScaleRowHtml(kind: FontScaleKind, labelKey: string, descKey: 
                max="${MAX_PCT}"
                step="${STEP_PCT}"
                value="${pct}"
-               aria-label="${escapeHtml(t(labelKey))}" />
+               aria-label="${t(labelKey)}" />
         <button type="button"
                 class="settings-scale-step"
                 data-scale-kind="${kind}"
                 data-scale-delta="1"
-                title="${escapeHtml(t('settings.scaleIncTitle'))}"
-                aria-label="${escapeHtml(t('settings.scaleIncTitle'))}"
+                title="${t('settings.scaleIncTitle')}"
+                aria-label="${t('settings.scaleIncTitle')}"
                 ${pct >= MAX_PCT ? 'disabled' : ''}>A+</button>
         <output class="settings-scale-readout" data-scale-readout="${kind}">${pct}%</output>
       </div>
@@ -124,43 +124,43 @@ const THEME_OPTIONS: ReadonlyArray<{ id: ThemeId; icon: string; labelKey: string
   { id: 'light', icon: '☀', labelKey: 'settings.themeLight' }
 ];
 
-function renderChoiceRowHtml(labelKey: string, descKey: string, buttonsHtml: string): string {
-  return `
+function renderChoiceRowHtml(labelKey: string, descKey: string, buttons: ReadonlyArray<Html>): Html {
+  return html`
     <div class="settings-row settings-row-scale">
       <div class="settings-scale-top">
         <div class="settings-row-info">
-          <div class="settings-row-title"><span>${escapeHtml(t(labelKey))}</span></div>
-          <div class="settings-row-desc">${escapeHtml(t(descKey))}</div>
+          <div class="settings-row-title"><span>${t(labelKey)}</span></div>
+          <div class="settings-row-desc">${t(descKey)}</div>
         </div>
-        <div class="settings-scale-group" role="group" aria-label="${escapeHtml(t(labelKey))}">
-          ${buttonsHtml}
+        <div class="settings-scale-group" role="group" aria-label="${t(labelKey)}">
+          ${buttons}
         </div>
       </div>
     </div>`;
 }
 
-function renderAppearanceGroupHtml(): string {
+function renderAppearanceGroupHtml(): Html {
   const theme = uiSessionStore.get().theme;
   const themeBtns = THEME_OPTIONS.map((opt) => {
     const active = theme === opt.id;
-    return `
+    return html`
       <button type="button" class="settings-scale-btn ${active ? 'active' : ''}" data-settings-theme="${opt.id}" aria-pressed="${String(active)}">
-        <span aria-hidden="true">${opt.icon}</span><span>${escapeHtml(t(opt.labelKey))}</span>
+        <span aria-hidden="true">${opt.icon}</span><span>${t(opt.labelKey)}</span>
       </button>`;
-  }).join('');
+  });
 
   const current = getLocale();
   const langBtns = getAvailableLocales().map((loc) => {
     const active = loc.code === current;
-    return `
-      <button type="button" class="settings-scale-btn ${active ? 'active' : ''}" data-settings-lang="${escapeHtml(loc.code)}" aria-pressed="${String(active)}" lang="${escapeHtml(loc.code)}">
-        <span>${escapeHtml(loc.nativeName)}</span><span class="settings-scale-pct">${escapeHtml(loc.label)}</span>
+    return html`
+      <button type="button" class="settings-scale-btn ${active ? 'active' : ''}" data-settings-lang="${loc.code}" aria-pressed="${String(active)}" lang="${loc.code}">
+        <span>${loc.nativeName}</span><span class="settings-scale-pct">${loc.label}</span>
       </button>`;
-  }).join('');
+  });
 
-  return `
+  return html`
     <section class="settings-group">
-      <h3 class="settings-group-title">${escapeHtml(t('settings.groupAppearance'))}</h3>
+      <h3 class="settings-group-title">${t('settings.groupAppearance')}</h3>
       <div class="settings-group-list">
         ${renderChoiceRowHtml('settings.themeLabel', 'settings.themeDesc', themeBtns)}
         ${renderChoiceRowHtml('settings.langLabel', 'settings.langDesc', langBtns)}
@@ -186,18 +186,18 @@ function syncThemeButtons(body: HTMLElement): void {
   });
 }
 
-export function renderDisplaySectionHtml(cur: Readonly<UserSettingsState>): string {
-  return `
+export function renderDisplaySectionHtml(cur: Readonly<UserSettingsState>): Html {
+  return html`
     ${renderAppearanceGroupHtml()}
     <section class="settings-group">
-      <h3 class="settings-group-title">${escapeHtml(t('settings.groupDisplay'))}</h3>
+      <h3 class="settings-group-title">${t('settings.groupDisplay')}</h3>
       <div class="settings-group-list">
         ${renderFontScaleRowHtml('ui', 'settings.uiScaleLabel', 'settings.uiScaleDesc', cur.uiFontScale)}
         ${renderFontScaleRowHtml('code', 'settings.codeScaleLabel', 'settings.codeScaleDesc', cur.codeFontScale)}
       </div>
     </section>
     <div class="settings-section-foot">
-      <button type="button" id="btnSettingsResetTextSizes" class="btn btn-ghost btn-sm" ${isDefaultTextSize(cur) ? 'disabled' : ''}>↺ ${escapeHtml(t('settings.resetTextSizesBtn'))}</button>
+      <button type="button" id="btnSettingsResetTextSizes" class="btn btn-ghost btn-sm" ${isDefaultTextSize(cur) ? 'disabled' : ''}>↺ ${t('settings.resetTextSizesBtn')}</button>
     </div>`;
 }
 

@@ -5,7 +5,7 @@
 // A dialog of its own, because the inspector and the Shield panel draw themselves again after every change. Its fields are
 // built once and only their texts change, so the focus stays where it is.
 import { formatNumber } from '../../core/hardware';
-import { escapeHtml } from '../../core/html';
+import { html, type Html, type HtmlValue } from '../../core/html';
 import { cellPackLabel } from '../../core/power';
 import {
   formatHolderPoints,
@@ -22,6 +22,7 @@ import { t } from '../../i18n/index';
 import { settingsStore } from '../../store/settings';
 import type { BatteryHolder, CircuitPartInstance, HolderPointMm, HolderValue } from '../../types';
 import { closeDialog, openDialog } from '../layout/dialog';
+import { setHtml } from '../markup';
 import { renderHolderDrawing } from './holder-drawing';
 import { formatMm, HOLDER_LETTERS, holderProblems, measureName, missingText, sourceName, type HolderMeasureId } from '../../core/shield/holder-text';
 
@@ -136,53 +137,53 @@ const POINTS = [HOLE_POINTS, PIN_POINTS];
 /** Everything that was measured or chosen in the card; mounting, holder and arrangement belong to the inspector. */
 const CARD_KEYS = HOLDER_KEYS.filter((k) => k !== 'holderMount' && k !== 'holderPreset' && k !== 'holderLayout');
 
-const numberInput = (attrs: string, label: string): string =>
-  `<input type="number" inputmode="decimal" step="0.1" class="circuit-input" ${attrs} aria-label="${escapeHtml(label)}"/>`;
+const numberInput = (attrs: Html, label: string): Html =>
+  html`<input type="number" inputmode="decimal" step="0.1" class="circuit-input" ${attrs} aria-label="${label}"/>`;
 
-function measureRowHtml(row: MeasureRow): string {
+function measureRowHtml(row: MeasureRow): Html {
   const [min, max] = HOLDER_RANGES[row.key];
   const name = row.name();
-  return `
+  return html`
     <div class="holder-row" data-holder-row="${row.key}">
       <span class="holder-letter" aria-hidden="true">${row.id ? HOLDER_LETTERS[row.id] : ''}</span>
-      <span>${escapeHtml(name)}</span>
-      ${numberInput(`min="${min}" max="${max}" data-holder-mm="${row.key}"`, `${row.id ? measureName(row.id) : name} (mm)`)}
+      <span>${name}</span>
+      ${numberInput(html`min="${min}" max="${max}" data-holder-mm="${row.key}"`, `${row.id ? measureName(row.id) : name} (mm)`)}
       <span class="holder-src" data-holder-src="${row.key}"></span>
     </div>`;
 }
 
-const choiceRowHtml = (row: ChoiceRow, h: BatteryHolder, showExpert: boolean): string => `
+const choiceRowHtml = (row: ChoiceRow, h: BatteryHolder, showExpert: boolean): Html => html`
     <label class="holder-row is-choice" data-holder-row="${row.key}">
-      <span>${escapeHtml(row.name())}</span>
+      <span>${row.name()}</span>
       <select class="circuit-select" data-holder-choice="${row.key}">
-        ${row.choices(h, showExpert).map(([value, name]) => `<option value="${value}">${escapeHtml(name)}</option>`).join('')}
+        ${row.choices(h, showExpert).map(([value, name]) => html`<option value="${value}">${name}</option>`)}
       </select>
     </label>`;
 
-function pointsHtml(block: PointsBlock): string {
+function pointsHtml(block: PointsBlock): Html {
   const rows = Array.from({ length: block.max }, (_, i) => {
     const name = block.name(i);
-    const field = (axis: 'x' | 'y'): string => numberInput(`min="0" max="300" data-holder-point="${block.key}" data-i="${i}" data-axis="${axis}"`, `${name} ${axis} (mm)`);
-    return `<div class="holder-point" data-holder-point-row="${block.key}:${i}"><span>${escapeHtml(name)}</span><span aria-hidden="true">x</span>${field('x')}<span aria-hidden="true">y</span>${field('y')}</div>`;
+    const field = (axis: 'x' | 'y'): Html => numberInput(html`min="0" max="300" data-holder-point="${block.key}" data-i="${i}" data-axis="${axis}"`, `${name} ${axis} (mm)`);
+    return html`<div class="holder-point" data-holder-point-row="${block.key}:${i}"><span>${name}</span><span aria-hidden="true">x</span>${field('x')}<span aria-hidden="true">y</span>${field('y')}</div>`;
   });
-  return `<div class="holder-points" data-holder-row="${block.key}"><p>${escapeHtml(t('holder.fromCorner'))}</p>${rows.join('')}</div>`;
+  return html`<div class="holder-points" data-holder-row="${block.key}"><p>${t('holder.fromCorner')}</p>${rows}</div>`;
 }
 
-function sheetHtml(h: BatteryHolder): string {
-  if (!h.preset) return '';
+function sheetHtml(h: BatteryHolder): Html | null {
+  if (!h.preset) return null;
   const { maker, model, source } = h.preset;
-  const text = escapeHtml(t('holder.sheet', { name: `${maker} ${model}`, date: source.readOn }));
-  return `<p class="holder-sheet">${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text}</p>`;
+  const text = t('holder.sheet', { name: `${maker} ${model}`, date: source.readOn });
+  return html`<p class="holder-sheet">${source.url ? html`<a href="${source.url}" target="_blank" rel="noopener noreferrer">${text}</a>` : text}</p>`;
 }
 
-function cardHtml(refDes: string, h: BatteryHolder, showExpert: boolean): string {
-  const group = (title: string, body: string): string => `<section class="holder-group"><h3>${escapeHtml(title)}</h3>${body}</section>`;
+function cardHtml(refDes: string, h: BatteryHolder, showExpert: boolean): Html {
+  const group = (title: string, body: HtmlValue): Html => html`<section class="holder-group"><h3>${title}</h3>${body}</section>`;
   const pack = cellPackLabel({ size: h.cell, chemistry: 'alkaline' }, h.cells);
-  return `
+  return html`
     <div class="modal-card holder-card">
       <div class="modal-head">
-        <div><h2 id="holderCardTitle">${escapeHtml(t('holder.title'))}</h2><p>${escapeHtml(`${refDes} · ${pack}`)}</p></div>
-        <button type="button" class="btn btn-ghost" data-holder-close>${escapeHtml(t('modal.close'))}</button>
+        <div><h2 id="holderCardTitle">${t('holder.title')}</h2><p>${refDes} · ${pack}</p></div>
+        <button type="button" class="btn btn-ghost" data-holder-close>${t('modal.close')}</button>
       </div>
       <div class="holder-body dialog-body" tabindex="0">
         <div class="holder-view">
@@ -190,12 +191,14 @@ function cardHtml(refDes: string, h: BatteryHolder, showExpert: boolean): string
           <ul class="holder-notes" role="status" data-holder-notes></ul>
         </div>
         <div class="holder-fields">
-          <p>${escapeHtml(t('holder.intro'))}</p>
+          <p>${t('holder.intro')}</p>
           ${sheetHtml(h)}
-          ${group(t('holder.outline'), OUTLINE_ROWS.map(measureRowHtml).join(''))}
-          ${h.mount === 'soldered' ? '' : group(t('holder.holes'), choiceRowHtml(PATTERN, h, showExpert) + HOLE_ROWS.map(measureRowHtml).join('') + choiceRowHtml(SPAN, h, showExpert) + pointsHtml(HOLE_POINTS))}
-          ${group(t('holder.connection'), choiceRowHtml(CONNECTION, h, showExpert) + choiceRowHtml(EXIT, h, showExpert) + `<div data-holder-pins>${PIN_ROWS.map(measureRowHtml).join('')}${pointsHtml(PIN_POINTS)}</div>`)}
-          <div data-holder-reset><button type="button" class="btn btn-sm">${escapeHtml(t('holder.reset'))}</button></div>
+          ${group(t('holder.outline'), OUTLINE_ROWS.map(measureRowHtml))}
+          ${h.mount === 'soldered' ? '' : group(t('holder.holes'), [choiceRowHtml(PATTERN, h, showExpert), HOLE_ROWS.map(measureRowHtml), choiceRowHtml(SPAN, h, showExpert), pointsHtml(HOLE_POINTS)])}
+          ${group(t('holder.connection'), [
+            choiceRowHtml(CONNECTION, h, showExpert), choiceRowHtml(EXIT, h, showExpert), html`<div data-holder-pins>${PIN_ROWS.map(measureRowHtml)}${pointsHtml(PIN_POINTS)}</div>`
+          ])}
+          <div data-holder-reset><button type="button" class="btn btn-sm">${t('holder.reset')}</button></div>
         </div>
       </div>
     </div>`;
@@ -217,7 +220,7 @@ export function openHolderCard(part: CircuitPartInstance, onChange: (patch: Hold
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'holderCardTitle');
-  root.innerHTML = cardHtml(part.refDes, resolveBatteryHolder(params), settingsStore.getBasePreset() === 'professional');
+  setHtml(root, cardHtml(part.refDes, resolveBatteryHolder(params), settingsStore.getBasePreset() === 'professional'));
   document.body.append(root);
   const one = (selector: string): HTMLElement | null => root.querySelector<HTMLElement>(selector);
   const all = <T extends HTMLElement>(selector: string): T[] => Array.from(root.querySelectorAll<T>(selector));
@@ -229,7 +232,7 @@ export function openHolderCard(part: CircuitPartInstance, onChange: (patch: Hold
     return isInner && (row.id === 'distance' || row.id === 'across') && h.holes?.diameter ? mm - h.holes.diameter.mm : mm;
   }
 
-  function notes(h: BatteryHolder, isInner: boolean): string {
+  function notes(h: BatteryHolder, isInner: boolean): Html {
     const { holes } = h;
     const measured = isInner && holes?.distance?.source === 'measured' && holes.diameter ? holes : null;
     const sum = measured
@@ -239,17 +242,17 @@ export function openHolderCard(part: CircuitPartInstance, onChange: (patch: Hold
       : '';
     const warnings = [rangeNote, missingText(h), ...holderProblems(h)].filter(Boolean);
     const hints = [sum, h.mount === 'screwed' && holes && holes.at.length > 0 ? t('holder.paper') : ''].filter(Boolean);
-    return [...warnings.map((text) => `<li class="is-warn">${escapeHtml(text)}</li>`), ...hints.map((text) => `<li>${escapeHtml(text)}</li>`)].join('');
+    return html`${warnings.map((text) => html`<li class="is-warn">${text}</li>`)}${hints.map((text) => html`<li>${text}</li>`)}`;
   }
 
   /** Drawing, sources, notes and which fields there are. The numbers in the fields stay as they were typed. */
   function show(now: CircuitPartInstance['params']): void {
     const h = resolveBatteryHolder(now);
     const isInner = readHolderEntries(now).holderHoleSpan === 'inner';
-    one('[data-holder-drawing]')!.innerHTML = renderHolderDrawing(h);
+    setHtml(one('[data-holder-drawing]')!, renderHolderDrawing(h));
     const text = notes(h, isInner);
     const list = one('[data-holder-notes]')!;
-    if (list.innerHTML !== text) list.innerHTML = text;
+    if (list.innerHTML !== text.toString()) setHtml(list, text);
     for (const row of ROWS) {
       const field = one(`[data-holder-mm="${row.key}"]`) as HTMLInputElement | null;
       if (!field) continue;

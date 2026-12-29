@@ -111,7 +111,7 @@ describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)'
     expect(dcLow.parts.get(fetPart.id)?.active).toBe(false);
 
     // Single-Graph Auto-Schematic renders Inkscape-safe SVG with live DC callouts & zero <filter>
-    const svg = renderAutoSchematicSvg(doc, board, { dcReport: dcHigh, lightTheme: false });
+    const svg = String(renderAutoSchematicSvg(doc, board, { dcReport: dcHigh, lightTheme: false }));
     expect(svg).toContain('<svg ');
     expect(svg).toContain('okLed');
     expect(svg).toContain('stopBtn');

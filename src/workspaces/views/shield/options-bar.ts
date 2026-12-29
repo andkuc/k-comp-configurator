@@ -12,7 +12,7 @@ import {
   unitToUm,
   type KneeMode
 } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import type { WorkspaceContext } from '../../types';
 import type { ShieldExportAction } from './export-panel';
 import { readNumberField, readPositiveField } from './number-field';
@@ -49,24 +49,23 @@ export function renderShieldOptionsBarHtml(
   derived: DerivedWorkspace,
   caps: ShieldSkillCapabilities,
   t: WorkspaceContext['t']
-): string {
+): Html | null {
   const doc = store.doc;
   const mech = derived.board.mechanical;
-  if (!doc || !mech) return '';
+  if (!doc || !mech) return null;
 
   const toolDef = getShieldToolDef(store.toolMode);
   const { unit } = store;
   const presets = mech.shieldPresets || [];
   const presetOpts = presets
-    .map((p) => `<option value="${escapeHtml(p.id)}" ${doc.outline.presetId === p.id ? 'selected' : ''}>${escapeHtml(p.label)}</option>`)
-    .join('');
+    .map((p) => html`<option value="${p.id}" ${doc.outline.presetId === p.id ? 'selected' : ''}>${p.label}</option>`);
 
   const layerLabel = store.activeLayer === 'F.Cu' ? t('shield.layerTopShort') : t('shield.layerBotShort');
   const hasBotPour = findGndBoardPour(doc, 'B.Cu') !== null;
   const hasUnpoured = doc.zones.some((z) => z.poured === false);
   const selectedPart = store.getSelectedPart();
 
-  let controlsHtml = '';
+  let controlsHtml: Html;
   const drawOptsHtml = renderShieldDrawOptionsHtml(store, caps, t);
 
   if (drawOptsHtml !== null) {
@@ -74,33 +73,33 @@ export function renderShieldOptionsBarHtml(
   } else if (store.toolMode === 'route') {
     const widthPresets = unit === 'mil' ? ROUTE_WIDTH_PRESETS_MIL : ROUTE_WIDTH_PRESETS_MM;
     const widthOpts = [
-      `<option value="auto" ${store.routeWidthUm === null ? 'selected' : ''}>Auto (${escapeHtml(formatShieldLength(doc.rules.defaultTraceWidthUm, unit))})</option>`,
+      html`<option value="auto" ${store.routeWidthUm === null ? 'selected' : ''}>Auto (${formatShieldLength(doc.rules.defaultTraceWidthUm, unit)})</option>`,
       ...widthPresets.map((w) => {
         const um = unitToUm(w, unit);
         const sel = store.routeWidthUm !== null && Math.abs(store.routeWidthUm - um) <= 5;
-        return `<option value="${um}" ${sel ? 'selected' : ''}>${w} ${unit}</option>`;
+        return html`<option value="${um}" ${sel ? 'selected' : ''}>${w} ${unit}</option>`;
       })
-    ].join('');
+    ];
     const customWVal = store.routeWidthUm !== null ? umToUnit(store.routeWidthUm, unit) : umToUnit(doc.rules.defaultTraceWidthUm, unit);
     const kneeOpts: readonly KneeMode[] = ['hv-first', 'diag-first', 'ortho-hv', 'ortho-vh', 'free'];
-    controlsHtml = `
-      <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${escapeHtml(t('shield.toggleLayer'))}">${escapeHtml(layerLabel)}</button>
+    controlsHtml = html`
+      <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${t('shield.toggleLayer')}">${layerLabel}</button>
       <label class="shield-opt-group">
-        <span>${escapeHtml(t('shield.optWidthShort'))}</span>
+        <span>${t('shield.optWidthShort')}</span>
         <select class="shield-select shield-opt-select" data-opt-route-width aria-label="Trace Width">${widthOpts}</select>
       </label>
       ${
         caps.allowCustomGridSize
-          ? `<input type="number" class="shield-opt-num" min="${unit === 'mil' ? '4' : '0.1'}" max="${unit === 'mil' ? '200' : '5'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${escapeHtml(fmtInput(customWVal, unit === 'mil' ? 1 : 2))}" data-opt-route-width-num title="${escapeHtml(t('shield.optTraceWidth'))}" aria-label="Custom Trace Width (${unit})"/>`
+          ? html`<input type="number" class="shield-opt-num" min="${unit === 'mil' ? '4' : '0.1'}" max="${unit === 'mil' ? '200' : '5'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${fmtInput(customWVal, unit === 'mil' ? 1 : 2)}" data-opt-route-width-num title="${t('shield.optTraceWidth')}" aria-label="Custom Trace Width (${unit})"/>`
           : ''
       }
       <select class="shield-select shield-opt-select" data-opt-knee-select aria-label="Knee Mode">
-        ${kneeOpts.map((k) => `<option value="${k}" ${store.kneeMode === k ? 'selected' : ''}>${escapeHtml(kneeModeLabel(k, t))}</option>`).join('')}
+        ${kneeOpts.map((k) => html`<option value="${k}" ${store.kneeMode === k ? 'selected' : ''}>${kneeModeLabel(k, t)}</option>`)}
       </select>
       <span class="shield-tb-sep"></span>
-      <button type="button" class="btn btn-xs" data-act="astar" title="${escapeHtml(t('shield.astarHint'))}">✨ ${escapeHtml(t('shield.astarBtn'))}</button>
-      <button type="button" class="btn btn-xs ${hasBotPour ? 'active' : ''}" data-act="gnd-pour" title="${escapeHtml(t('shield.gndPourTitle'))}">GND Pour</button>
-      ${hasUnpoured ? `<button type="button" class="btn btn-xs btn-primary" data-opt-repour>${escapeHtml(t('shield.repourBtn'))}</button>` : ''}`;
+      <button type="button" class="btn btn-xs" data-act="astar" title="${t('shield.astarHint')}">✨ ${t('shield.astarBtn')}</button>
+      <button type="button" class="btn btn-xs ${hasBotPour ? 'active' : ''}" data-act="gnd-pour" title="${t('shield.gndPourTitle')}">GND Pour</button>
+      ${hasUnpoured ? html`<button type="button" class="btn btn-xs btn-primary" data-opt-repour>${t('shield.repourBtn')}</button>` : ''}`;
   } else if (store.toolMode === 'ripup') {
     const modes: Array<{ id: ShieldRipupMode; label: string }> = [
       { id: 'segment', label: t('shield.ripupModeSegment') },
@@ -109,69 +108,68 @@ export function renderShieldOptionsBarHtml(
       { id: 'pour', label: t('shield.ripupModePour') }
     ];
     const hasCopper = doc.traces.length > 0 || doc.vias.length > 0;
-    controlsHtml = `
+    controlsHtml = html`
       <div class="shield-opt-seg">
         ${modes
           .map(
             (m) =>
-              `<button type="button" class="btn btn-xs ${store.ripupMode === m.id ? 'btn-primary' : ''}" data-opt-ripup-mode="${m.id}">${escapeHtml(m.label)}</button>`
-          )
-          .join('')}
+              html`<button type="button" class="btn btn-xs ${store.ripupMode === m.id ? 'btn-primary' : ''}" data-opt-ripup-mode="${m.id}">${m.label}</button>`
+          )}
       </div>
       <span class="shield-tb-sep"></span>
-      ${hasUnpoured ? `<button type="button" class="btn btn-xs btn-primary" data-opt-repour>${escapeHtml(t('shield.repourBtn'))}</button>` : ''}
-      <button type="button" class="btn btn-xs btn-danger" data-opt-ripup-all ${hasCopper ? '' : 'disabled'}>${escapeHtml(t('shield.ripupAllBtn'))}</button>
-      <span class="shield-opt-hint">${escapeHtml(t('shield.optRipupHint'))}</span>`;
+      ${hasUnpoured ? html`<button type="button" class="btn btn-xs btn-primary" data-opt-repour>${t('shield.repourBtn')}</button>` : ''}
+      <button type="button" class="btn btn-xs btn-danger" data-opt-ripup-all ${hasCopper ? '' : 'disabled'}>${t('shield.ripupAllBtn')}</button>
+      <span class="shield-opt-hint">${t('shield.optRipupHint')}</span>`;
   } else if (store.toolMode === 'via') {
     const drillUm = store.viaDrillUm ?? (doc.rules.defaultViaDrillUm ?? doc.rules.minViaDrillUm);
     const diamUm = store.viaDiameterUm ?? (doc.rules.defaultViaDiameterUm ?? doc.rules.minViaDiameterUm);
     const netOpts = [
-      `<option value="" ${!store.viaNetId ? 'selected' : ''}>Auto</option>`,
-      ...doc.nets.map((n) => `<option value="${escapeHtml(n.id)}" ${store.viaNetId === n.id ? 'selected' : ''}>${escapeHtml(n.label)}</option>`)
-    ].join('');
-    controlsHtml = `
-      <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${escapeHtml(t('shield.toggleLayer'))}">${escapeHtml(layerLabel)}</button>
+      html`<option value="" ${!store.viaNetId ? 'selected' : ''}>Auto</option>`,
+      ...doc.nets.map((n) => html`<option value="${n.id}" ${store.viaNetId === n.id ? 'selected' : ''}>${n.label}</option>`)
+    ];
+    controlsHtml = html`
+      <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${t('shield.toggleLayer')}">${layerLabel}</button>
       <label class="shield-opt-group"><span>Net</span><select class="shield-select shield-opt-select" data-opt-via-net aria-label="Via Net">${netOpts}</select></label>
-      <label class="shield-opt-group"><span>${escapeHtml(t('shield.optDrillShort'))} (${unit})</span><input type="number" class="shield-opt-num" min="${unit === 'mil' ? '6' : '0.15'}" max="${unit === 'mil' ? '120' : '3'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${escapeHtml(fmtInput(umToUnit(drillUm, unit), unit === 'mil' ? 1 : 2))}" data-opt-via-drill aria-label="Via Drill"/></label>
-      <label class="shield-opt-group"><span>Ø (${unit})</span><input type="number" class="shield-opt-num" min="${unit === 'mil' ? '12' : '0.3'}" max="${unit === 'mil' ? '180' : '4.5'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${escapeHtml(fmtInput(umToUnit(diamUm, unit), unit === 'mil' ? 1 : 2))}" data-opt-via-diam aria-label="Via Diameter"/></label>
-      <button type="button" class="btn btn-xs" data-opt-via-reset>${escapeHtml(t('shield.viaRuleMin'))}</button>`;
+      <label class="shield-opt-group"><span>${t('shield.optDrillShort')} (${unit})</span><input type="number" class="shield-opt-num" min="${unit === 'mil' ? '6' : '0.15'}" max="${unit === 'mil' ? '120' : '3'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${fmtInput(umToUnit(drillUm, unit), unit === 'mil' ? 1 : 2)}" data-opt-via-drill aria-label="Via Drill"/></label>
+      <label class="shield-opt-group"><span>Ø (${unit})</span><input type="number" class="shield-opt-num" min="${unit === 'mil' ? '12' : '0.3'}" max="${unit === 'mil' ? '180' : '4.5'}" step="${unit === 'mil' ? '1' : '0.05'}" value="${fmtInput(umToUnit(diamUm, unit), unit === 'mil' ? 1 : 2)}" data-opt-via-diam aria-label="Via Diameter"/></label>
+      <button type="button" class="btn btn-xs" data-opt-via-reset>${t('shield.viaRuleMin')}</button>`;
   } else if (store.toolMode === 'group') {
     const cnt = countGroupSelectionItems(store.groupSelection);
     const hasCopper = store.groupSelection.traceIds.length + store.groupSelection.viaIds.length > 0;
     const hasParts = store.groupSelection.partIds.length > 0;
-    controlsHtml = `
-      <span class="shield-opt-pill"><strong>${cnt}</strong> ${escapeHtml(t('shield.groupSelectedCount'))}</span>
+    controlsHtml = html`
+      <span class="shield-opt-pill"><strong>${cnt}</strong> ${t('shield.groupSelectedCount')}</span>
       <button type="button" class="btn btn-xs" data-opt-grp="rotate" ${hasParts ? '' : 'disabled'}>↻ 90°</button>
       <button type="button" class="btn btn-xs" data-opt-grp="flip" ${hasParts || store.groupSelection.traceIds.length > 0 ? '' : 'disabled'}>⇅ Flip</button>
-      <button type="button" class="btn btn-xs" data-opt-grp="ripup" ${hasCopper ? '' : 'disabled'}>${escapeHtml(t('shield.toolRipup'))}</button>
+      <button type="button" class="btn btn-xs" data-opt-grp="ripup" ${hasCopper ? '' : 'disabled'}>${t('shield.toolRipup')}</button>
       <button type="button" class="btn btn-xs btn-danger" data-opt-grp="delete" ${cnt > 0 ? '' : 'disabled'}>✕</button>
-      <button type="button" class="btn btn-xs" data-opt-grp="clear" ${cnt > 0 ? '' : 'disabled'}>${escapeHtml(t('shield.groupClear'))}</button>
-      <span class="shield-opt-hint">${escapeHtml(t('shield.optGroupHint'))}</span>`;
+      <button type="button" class="btn btn-xs" data-opt-grp="clear" ${cnt > 0 ? '' : 'disabled'}>${t('shield.groupClear')}</button>
+      <span class="shield-opt-hint">${t('shield.optGroupHint')}</span>`;
   } else if (store.toolMode === 'rotate') {
-    controlsHtml = `
+    controlsHtml = html`
       <div class="shield-opt-seg">
         <button type="button" class="btn btn-xs ${store.rotateStepDeg === 90 ? 'btn-primary' : ''}" data-opt-rot-step="90">90°</button>
-        ${caps.allowCustomGridSize ? `<button type="button" class="btn btn-xs ${store.rotateStepDeg === 45 ? 'btn-primary' : ''}" data-opt-rot-step="45">45°</button>` : ''}
+        ${caps.allowCustomGridSize ? html`<button type="button" class="btn btn-xs ${store.rotateStepDeg === 45 ? 'btn-primary' : ''}" data-opt-rot-step="45">45°</button>` : ''}
       </div>
       <button type="button" class="btn btn-xs" data-part-act="flip" ${selectedPart && !selectedPart.locked ? '' : 'disabled'}>⇅ Top/Bot (F)</button>
-      <span class="shield-opt-hint">${escapeHtml(t('shield.optRotateHint'))}</span>`;
+      <span class="shield-opt-hint">${t('shield.optRotateHint')}</span>`;
   } else if (store.toolMode === 'name' || store.toolMode === 'value') {
     const isName = store.toolMode === 'name';
     if (!selectedPart) {
-      controlsHtml = `<span class="shield-opt-hint">${escapeHtml(t(isName ? 'shield.optNamePickHint' : 'shield.optValuePickHint'))}</span>`;
+      controlsHtml = html`<span class="shield-opt-hint">${t(isName ? 'shield.optNamePickHint' : 'shield.optValuePickHint')}</span>`;
     } else if (selectedPart.locked) {
-      controlsHtml = `
-        <span class="shield-opt-pill"><strong>${escapeHtml(selectedPart.refDes)}</strong></span>
-        <span class="shield-opt-hint">🔒 ${escapeHtml(t('shield.optLockedProtected'))}</span>`;
+      controlsHtml = html`
+        <span class="shield-opt-pill"><strong>${selectedPart.refDes}</strong></span>
+        <span class="shield-opt-hint">🔒 ${t('shield.optLockedProtected')}</span>`;
     } else {
       const curVal = isName ? selectedPart.refDes : selectedPart.valueLabel;
       const syncTag = selectedPart.sourceCircuitPartId
-        ? `<span class="shield-opt-pill" title="${escapeHtml(t('shield.optCircuitSyncTip'))}">↔ Circuit</span>`
+        ? html`<span class="shield-opt-pill" title="${t('shield.optCircuitSyncTip')}">↔ Circuit</span>`
         : '';
-      controlsHtml = `
-        <span class="shield-opt-pill"><strong>${escapeHtml(selectedPart.refDes)}</strong></span>
-        <input type="text" class="shield-opt-text" value="${escapeHtml(curVal)}" maxlength="32" data-opt-meta-input="${isName ? 'refDes' : 'valueLabel'}" aria-label="${isName ? 'RefDes' : 'Value'}"/>
-        <button type="button" class="btn btn-xs btn-primary" data-opt-meta-apply>${escapeHtml(t('shield.optApply'))}</button>
+      controlsHtml = html`
+        <span class="shield-opt-pill"><strong>${selectedPart.refDes}</strong></span>
+        <input type="text" class="shield-opt-text" value="${curVal}" maxlength="32" data-opt-meta-input="${isName ? 'refDes' : 'valueLabel'}" aria-label="${isName ? 'RefDes' : 'Value'}"/>
+        <button type="button" class="btn btn-xs btn-primary" data-opt-meta-apply>${t('shield.optApply')}</button>
         ${syncTag}`;
     }
   } else if (store.toolMode === 'ruler') {
@@ -179,76 +177,76 @@ export function renderShieldOptionsBarHtml(
       ? computeRulerMetrics(store.lastRuler.x1Um, store.lastRuler.y1Um, store.lastRuler.x2Um, store.lastRuler.y2Um)
       : null;
     const readout = m
-      ? `<span class="shield-opt-pill">d <strong>${escapeHtml(formatShieldLength(m.distUm, unit))}</strong> · ΔX ${escapeHtml(formatShieldCoordValue(m.dxUm, unit))} · ΔY ${escapeHtml(formatShieldCoordValue(m.dyUm, unit))} ${unit} · ${m.angleDeg}°</span>`
-      : `<span class="shield-opt-hint">${escapeHtml(t('shield.optRulerHint'))}</span>`;
-    controlsHtml = `
+      ? html`<span class="shield-opt-pill">d <strong>${formatShieldLength(m.distUm, unit)}</strong> · ΔX ${formatShieldCoordValue(m.dxUm, unit)} · ΔY ${formatShieldCoordValue(m.dyUm, unit)} ${unit} · ${m.angleDeg}°</span>`
+      : html`<span class="shield-opt-hint">${t('shield.optRulerHint')}</span>`;
+    controlsHtml = html`
       <div class="shield-opt-seg">
-        <button type="button" class="btn btn-xs ${store.rulerMode === 'measure' ? 'btn-primary' : ''}" data-opt-ruler-mode="measure">${escapeHtml(t('shield.rulerMeasure'))}</button>
-        <button type="button" class="btn btn-xs ${store.rulerMode === 'mark' ? 'btn-primary' : ''}" data-opt-ruler-mode="mark">${escapeHtml(t('shield.rulerSetMark'))}</button>
+        <button type="button" class="btn btn-xs ${store.rulerMode === 'measure' ? 'btn-primary' : ''}" data-opt-ruler-mode="measure">${t('shield.rulerMeasure')}</button>
+        <button type="button" class="btn btn-xs ${store.rulerMode === 'mark' ? 'btn-primary' : ''}" data-opt-ruler-mode="mark">${t('shield.rulerSetMark')}</button>
       </div>
       ${readout}
-      ${store.markOriginUm ? `<button type="button" class="btn btn-xs" data-opt-clear-mark>${escapeHtml(t('shield.rulerClearMark'))}</button>` : ''}`;
+      ${store.markOriginUm ? html`<button type="button" class="btn btn-xs" data-opt-clear-mark>${t('shield.rulerClearMark')}</button>` : ''}`;
   } else if (store.phase === 'place') {
     const selQuick = selectedPart
-      ? `<span class="shield-tb-sep"></span>
-         <span class="shield-opt-pill"><strong>${escapeHtml(selectedPart.refDes)}</strong></span>
-         <label class="shield-opt-group"><span>X</span><input type="number" class="shield-opt-num" step="${unit === 'mil' ? '5' : '0.1'}" value="${escapeHtml(fmtInput(umToUnit(selectedPart.xUm, unit), unit === 'mil' ? 1 : 2))}" data-opt-part-x ${selectedPart.locked ? 'disabled' : ''} aria-label="Part X (${unit})"/></label>
-         <label class="shield-opt-group"><span>Y</span><input type="number" class="shield-opt-num" step="${unit === 'mil' ? '5' : '0.1'}" value="${escapeHtml(fmtInput(umToUnit(selectedPart.yUm, unit), unit === 'mil' ? 1 : 2))}" data-opt-part-y ${selectedPart.locked ? 'disabled' : ''} aria-label="Part Y (${unit})"/></label>
+      ? html`<span class="shield-tb-sep"></span>
+         <span class="shield-opt-pill"><strong>${selectedPart.refDes}</strong></span>
+         <label class="shield-opt-group"><span>X</span><input type="number" class="shield-opt-num" step="${unit === 'mil' ? '5' : '0.1'}" value="${fmtInput(umToUnit(selectedPart.xUm, unit), unit === 'mil' ? 1 : 2)}" data-opt-part-x ${selectedPart.locked ? 'disabled' : ''} aria-label="Part X (${unit})"/></label>
+         <label class="shield-opt-group"><span>Y</span><input type="number" class="shield-opt-num" step="${unit === 'mil' ? '5' : '0.1'}" value="${fmtInput(umToUnit(selectedPart.yUm, unit), unit === 'mil' ? 1 : 2)}" data-opt-part-y ${selectedPart.locked ? 'disabled' : ''} aria-label="Part Y (${unit})"/></label>
          ${
            !selectedPart.locked
-             ? `<button type="button" class="btn btn-xs" data-part-act="rotate" title="Rotate (R)">↻ ${store.rotateStepDeg}°</button>
+             ? html`<button type="button" class="btn btn-xs" data-part-act="rotate" title="Rotate (R)">↻ ${store.rotateStepDeg}°</button>
                 <button type="button" class="btn btn-xs" data-part-act="flip" title="Flip Top/Bot (F)">⇅ ${selectedPart.side === 'top' ? 'Top' : 'Bot'}</button>`
              : ''
          }`
       : '';
-    controlsHtml = `
-      ${presets.length ? `<label class="shield-opt-group"><span>${escapeHtml(t('shield.optBoardPreset'))}</span><select class="shield-select" data-shield-preset aria-label="Shield Preset">${presetOpts}</select></label>` : ''}
+    controlsHtml = html`
+      ${presets.length ? html`<label class="shield-opt-group"><span>${t('shield.optBoardPreset')}</span><select class="shield-select" data-shield-preset aria-label="Shield Preset">${presetOpts}</select></label>` : ''}
       ${renderShieldOutlineBarControlsHtml(store, t)}
       <span class="shield-tb-sep"></span>
-      <button type="button" class="btn btn-xs" data-shield-side title="${escapeHtml(t('shield.toggleSide'))}">${escapeHtml(t('shield.optSide'))}: ${store.activeSide === 'top' ? 'Top' : 'Bot'}</button>
+      <button type="button" class="btn btn-xs" data-shield-side title="${t('shield.toggleSide')}">${t('shield.optSide')}: ${store.activeSide === 'top' ? 'Top' : 'Bot'}</button>
       ${selQuick}`;
   } else if (store.phase === 'route') {
-    controlsHtml = `
-      <button type="button" class="btn btn-xs btn-primary" data-tool-mode="route" title="${escapeHtml(t('shield.routeHint'))}">${escapeHtml(t('shield.toolRoute'))} (W)</button>
-      <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${escapeHtml(t('shield.toggleLayer'))}">${escapeHtml(layerLabel)}</button>
+    controlsHtml = html`
+      <button type="button" class="btn btn-xs btn-primary" data-tool-mode="route" title="${t('shield.routeHint')}">${t('shield.toolRoute')} (W)</button>
+      <button type="button" class="btn btn-xs shield-layer-btn ${store.activeLayer === 'F.Cu' ? 'is-layer-top' : 'is-layer-bot'}" data-toggle-layer title="${t('shield.toggleLayer')}">${layerLabel}</button>
       <span class="shield-tb-sep"></span>
-      <button type="button" class="btn btn-xs" data-act="astar" title="${escapeHtml(t('shield.astarHint'))}">✨ ${escapeHtml(t('shield.astarBtn'))}</button>
-      <button type="button" class="btn btn-xs ${hasBotPour ? 'active' : ''}" data-act="gnd-pour" title="${escapeHtml(t('shield.gndPourTitle'))}">GND Pour</button>
-      ${hasUnpoured ? `<button type="button" class="btn btn-xs btn-primary" data-opt-repour>${escapeHtml(t('shield.repourBtn'))}</button>` : ''}`;
+      <button type="button" class="btn btn-xs" data-act="astar" title="${t('shield.astarHint')}">✨ ${t('shield.astarBtn')}</button>
+      <button type="button" class="btn btn-xs ${hasBotPour ? 'active' : ''}" data-act="gnd-pour" title="${t('shield.gndPourTitle')}">GND Pour</button>
+      ${hasUnpoured ? html`<button type="button" class="btn btn-xs btn-primary" data-opt-repour>${t('shield.repourBtn')}</button>` : ''}`;
   } else if (store.phase === 'check') {
     const errCount = store.preflight?.errorCount ?? 0;
     const warnCount = store.preflight?.warningCount ?? 0;
     const badgeCls = errCount > 0 ? 'is-err' : (warnCount > 0 ? 'is-warn' : 'is-ok');
     const summaryText = errCount > 0 || warnCount > 0 ? `${errCount}E / ${warnCount}W` : t('shield.checkReadyShort');
-    controlsHtml = `
-      <span class="shield-step-badge ${badgeCls}">${escapeHtml(summaryText)}</span>
+    controlsHtml = html`
+      <span class="shield-step-badge ${badgeCls}">${summaryText}</span>
       ${
         caps.allowIpcOverlay && store.viewMode === '2d'
-          ? `<button type="button" class="btn btn-xs ${store.showIpcOverlay ? 'active' : ''}" data-toggle="ipc" title="${escapeHtml(t('shield.ipcHint'))}">IPC-2221</button>`
+          ? html`<button type="button" class="btn btn-xs ${store.showIpcOverlay ? 'active' : ''}" data-toggle="ipc" title="${t('shield.ipcHint')}">IPC-2221</button>`
           : ''
       }
-      <span class="shield-opt-hint">${escapeHtml(t('shield.optCheckHint'))}</span>`;
+      <span class="shield-opt-hint">${t('shield.optCheckHint')}</span>`;
   } else {
-    controlsHtml = `
+    controlsHtml = html`
       ${
         caps.allowCncFabProfile
-          ? `<label class="shield-opt-group"><span>${escapeHtml(t('shield.optFabRules'))}</span><select class="shield-select" data-shield-rules aria-label="Manufacturing Profile">
-               <option value="fab-standard-2layer" ${doc.rules.profileId === 'fab-standard-2layer' ? 'selected' : ''}>${escapeHtml(t('shield.fabStandard'))}</option>
-               <option value="lab-cnc-mill" ${doc.rules.profileId === 'lab-cnc-mill' ? 'selected' : ''}>${escapeHtml(t('shield.fabCnc'))}</option>
+          ? html`<label class="shield-opt-group"><span>${t('shield.optFabRules')}</span><select class="shield-select" data-shield-rules aria-label="Manufacturing Profile">
+               <option value="fab-standard-2layer" ${doc.rules.profileId === 'fab-standard-2layer' ? 'selected' : ''}>${t('shield.fabStandard')}</option>
+               <option value="lab-cnc-mill" ${doc.rules.profileId === 'lab-cnc-mill' ? 'selected' : ''}>${t('shield.fabCnc')}</option>
              </select></label>`
-          : `<span class="shield-tb-meta">${escapeHtml(t('shield.fabStandard'))}</span>`
+          : html`<span class="shield-tb-meta">${t('shield.fabStandard')}</span>`
       }
       <span class="shield-tb-sep"></span>
-      <button type="button" class="btn btn-xs btn-primary" data-shield-export="zip">⬇ ${escapeHtml(t('shield.exportZip'))}</button>
-      <button type="button" class="btn btn-xs" data-shield-export="paper-print">🖨 ${escapeHtml(t('shield.exportPaper'))}</button>`;
+      <button type="button" class="btn btn-xs btn-primary" data-shield-export="zip">⬇ ${t('shield.exportZip')}</button>
+      <button type="button" class="btn btn-xs" data-shield-export="paper-print">🖨 ${t('shield.exportPaper')}</button>`;
   }
 
-  return `
-    <div class="shield-options-bar" role="toolbar" aria-label="${escapeHtml(t('shield.optionsBarLabel'))}">
+  return html`
+    <div class="shield-options-bar" role="toolbar" aria-label="${t('shield.optionsBarLabel')}">
       <span class="shield-active-tool-chip">
         ${toolDef.iconSvg}
-        <span>${escapeHtml(t(toolDef.labelKey))}</span>
-        <kbd>${escapeHtml(toolDef.shortcut)}</kbd>
+        <span>${t(toolDef.labelKey)}</span>
+        <kbd>${toolDef.shortcut}</kbd>
       </span>
       <span class="shield-tb-sep"></span>
       <div class="shield-options-controls">${controlsHtml}</div>

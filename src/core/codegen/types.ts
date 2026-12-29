@@ -16,6 +16,7 @@ import {
   type SketchLine,
   type UartAssignment
 } from '../../types';
+import type { Html } from '../html';
 
 export type { SketchLine };
 
@@ -57,7 +58,7 @@ export interface CodeEmitter {
   readonly importsJumpLabel: string;
   matchesProfile(profileId: CodeProfileId): boolean;
   buildModel(ctx: SketchContext): SketchModel;
-  highlightLine(line: string): string;
+  highlightLine(line: string): Html;
   detectJumpAnchor(trimmedLine: string, seenImports: boolean): CodeJumpAnchor | null;
 }
 

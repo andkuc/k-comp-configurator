@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Structure Patterns UI Panel — Declarative Config-Schema Form Renderer, Active Chips & Code Spotlight
 import type { CodeBlockInstance, DeepReadonly, PatternConfigField, PatternEvalContext } from '../types';
-import { escapeHtml } from '../core/html';
+import { html, type Html } from '../core/html';
 import { state } from '../store/state';
+import { setHtml } from './markup';
 import { $ } from './dom-utils';
 import {
   buildPatternContext,
@@ -36,13 +37,13 @@ function renderConfigFieldHtml(
   field: PatternConfigField,
   value: unknown,
   ctx: PatternEvalContext
-): string {
-  const label = escapeHtml(t(field.labelKey));
-  const keyAttr = `data-cb-key="${escapeHtml(field.key)}" data-cb-type="${field.type}"`;
+): Html {
+  const label = t(field.labelKey);
+  const keyAttr = html`data-cb-key="${field.key}" data-cb-type="${field.type}"`;
 
   if (field.type === 'checkbox') {
     const checked = Boolean(value) ? 'checked' : '';
-    return `
+    return html`
       <label class="cb-check">
         <input type="checkbox" ${keyAttr} ${checked} />
         <span>${label}</span>
@@ -56,10 +57,9 @@ function renderConfigFieldHtml(
       .map((opt) => {
         const optLabel = opt.labelKey ? t(opt.labelKey) : (opt.label ?? opt.value);
         const sel = opt.value === curVal ? 'selected' : '';
-        return `<option value="${escapeHtml(opt.value)}" ${sel}>${escapeHtml(optLabel)}</option>`;
-      })
-      .join('');
-    return `
+        return html`<option value="${opt.value}" ${sel}>${optLabel}</option>`;
+      });
+    return html`
       <label class="cb-field">
         <span>${label}</span>
         <select ${keyAttr}>${optsHtml}</select>
@@ -68,56 +68,56 @@ function renderConfigFieldHtml(
 
   if (field.type === 'number') {
     const { min, max } = resolveFieldBounds(field, ctx);
-    const stepAttr = field.step ? ` step="${field.step}"` : '';
-    return `
+    const stepAttr = field.step ? html` step="${field.step}"` : '';
+    return html`
       <label class="cb-field cb-field-num">
         <span>${label}</span>
-        <input type="number" min="${min}" max="${max}"${stepAttr} ${keyAttr} value="${escapeHtml(String(value ?? min))}" />
+        <input type="number" min="${min}" max="${max}"${stepAttr} ${keyAttr} value="${String(value ?? min)}" />
       </label>`;
   }
 
-  const phAttr = field.placeholder ? ` placeholder="${escapeHtml(field.placeholder)}"` : '';
-  return `
+  const phAttr = field.placeholder ? html` placeholder="${field.placeholder}"` : '';
+  return html`
     <label class="cb-field">
       <span>${label}</span>
-      <input type="text" ${keyAttr} value="${escapeHtml(String(value ?? ''))}"${phAttr} />
+      <input type="text" ${keyAttr} value="${String(value ?? '')}"${phAttr} />
     </label>`;
 }
 
 export function buildPatternConfigEditorHtml(
   blk: DeepReadonly<CodeBlockInstance>,
   ctx: PatternEvalContext
-): string {
+): Html | null {
   const spec = getPatternSpec(blk.type);
-  if (!spec || spec.configSchema.length === 0) return '';
+  if (!spec || spec.configSchema.length === 0) return null;
 
   const normalized = normalizePatternConfig(spec, blk.config || {}, ctx);
-  const parts: string[] = [];
+  const parts: Html[] = [];
   let i = 0;
 
   while (i < spec.configSchema.length) {
     const field = spec.configSchema[i];
     if (field.rowGroup) {
       const grp = field.rowGroup;
-      const rowHtml: string[] = [];
+      const row: Html[] = [];
       while (i < spec.configSchema.length && spec.configSchema[i].rowGroup === grp) {
         const f = spec.configSchema[i];
-        rowHtml.push(renderConfigFieldHtml(f, normalized[f.key], ctx));
+        row.push(renderConfigFieldHtml(f, normalized[f.key], ctx));
         i++;
       }
-      parts.push(`<div class="cb-field-row">${rowHtml.join('')}</div>`);
+      parts.push(html`<div class="cb-field-row">${row}</div>`);
     } else {
       parts.push(renderConfigFieldHtml(field, normalized[field.key], ctx));
       i++;
     }
   }
 
-  return `
+  return html`
     <div class="cb-editor-head">
-      <span>${spec.icon} <strong>${escapeHtml(t(`cb.${spec.id}.name`))}</strong></span>
-      <button type="button" class="cb-editor-close" id="btnCloseCbEditor" title="${escapeHtml(t('modal.close'))}" aria-label="${escapeHtml(t('modal.close'))}">✕</button>
+      <span>${spec.icon} <strong>${t(`cb.${spec.id}.name`)}</strong></span>
+      <button type="button" class="cb-editor-close" id="btnCloseCbEditor" title="${t('modal.close')}" aria-label="${t('modal.close')}">✕</button>
     </div>
-    <div class="cb-editor-body">${parts.join('')}</div>`;
+    <div class="cb-editor-body">${parts}</div>`;
 }
 
 type EditorField = HTMLInputElement | HTMLSelectElement;
@@ -158,37 +158,36 @@ export function renderCodeBlocksUI(): void {
   if (!blocks.length) {
     activeBar.classList.add('is-empty');
     activeBar.classList.toggle('is-collapsed-empty', isApiDrawerOpen());
-    activeBar.innerHTML = `<span class="cb-drop-hint">${escapeHtml(t('cb.dropHint'))}</span>`;
+    setHtml(activeBar, html`<span class="cb-drop-hint">${t('cb.dropHint')}</span>`);
   } else {
     activeBar.classList.remove('is-empty', 'is-collapsed-empty');
-    activeBar.innerHTML = blocks
-      .map((blk) => {
-        const spec = getPatternSpec(blk.type);
-        if (!spec) return '';
-        const normCfg = normalizePatternConfig(spec, blk.config || {}, ctx);
-        const sum = spec.summary(normCfg, ctx);
-        const warnObj = spec.validate(normCfg, ctx);
-        const warnText = warnObj ? t(warnObj.key, warnObj.params || null) : null;
-        const ram = spec.estimateSram(normCfg, ctx);
-        const isEditing = editingBlockId === blk.blockId;
-        const cfgBtn =
-          spec.configSchema.length > 0
-            ? `<button type="button" class="cb-chip-btn ${isEditing ? 'is-active' : ''}" data-cb-edit="${blk.blockId}" title="${escapeHtml(t('cb.editTitle'))}" aria-label="${escapeHtml(t('cb.editTitle'))}">⚙</button>`
-            : '';
-        return `
-          <div class="cb-chip ${warnText ? 'has-warn' : ''} ${isEditing ? 'is-editing' : ''}"
-               style="--cb-accent:${spec.color}"
-               data-cb-chip="${blk.blockId}"
-               title="${escapeHtml(warnText || `${t(`cb.${spec.id}.desc`)}${ram ? ` (+${ram} B SRAM)` : ''}`)}">
-            <span class="cb-chip-ico">${spec.icon}</span>
-            <span>${escapeHtml(t(`cb.${spec.id}.short`))}${sum ? ` <span class="cb-chip-meta">${escapeHtml(sum)}</span>` : ''}</span>
-            ${warnText ? `<span class="cb-chip-warn" aria-label="Warning">!</span>` : ''}
-            <button type="button" class="cb-chip-btn cb-chip-info" data-cb-info="${spec.id}" title="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}" aria-label="${escapeHtml(t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) }))}">i</button>
-            ${cfgBtn}
-            <button type="button" class="cb-chip-btn cb-chip-del" data-cb-del="${blk.blockId}" title="${escapeHtml(t('inspector.remove'))}" aria-label="${escapeHtml(t('inspector.remove'))}">✕</button>
-          </div>`;
-      })
-      .join('');
+    const chips = blocks.map((blk) => {
+      const spec = getPatternSpec(blk.type);
+      if (!spec) return '';
+      const normCfg = normalizePatternConfig(spec, blk.config || {}, ctx);
+      const sum = spec.summary(normCfg, ctx);
+      const warnObj = spec.validate(normCfg, ctx);
+      const warnText = warnObj ? t(warnObj.key, warnObj.params || null) : null;
+      const ram = spec.estimateSram(normCfg, ctx);
+      const isEditing = editingBlockId === blk.blockId;
+      const cfgBtn =
+        spec.configSchema.length > 0
+          ? html`<button type="button" class="cb-chip-btn ${isEditing ? 'is-active' : ''}" data-cb-edit="${blk.blockId}" title="${t('cb.editTitle')}" aria-label="${t('cb.editTitle')}">⚙</button>`
+          : '';
+      return html`
+        <div class="cb-chip ${warnText ? 'has-warn' : ''} ${isEditing ? 'is-editing' : ''}"
+             style="--cb-accent:${spec.color}"
+             data-cb-chip="${blk.blockId}"
+             title="${warnText || `${t(`cb.${spec.id}.desc`)}${ram ? ` (+${ram} B SRAM)` : ''}`}">
+          <span class="cb-chip-ico">${spec.icon}</span>
+          <span>${t(`cb.${spec.id}.short`)}${sum ? html` <span class="cb-chip-meta">${sum}</span>` : ''}</span>
+          ${warnText ? html`<span class="cb-chip-warn" aria-label="Warning">!</span>` : ''}
+          <button type="button" class="cb-chip-btn cb-chip-info" data-cb-info="${spec.id}" title="${t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) })}" aria-label="${t('bguide.infoTitle', { name: t(`cb.${spec.id}.name`) })}">i</button>
+          ${cfgBtn}
+          <button type="button" class="cb-chip-btn cb-chip-del" data-cb-del="${blk.blockId}" title="${t('inspector.remove')}" aria-label="${t('inspector.remove')}">✕</button>
+        </div>`;
+    });
+    setHtml(activeBar, html`${chips}`);
 
     activeBar.querySelectorAll<HTMLElement>('[data-cb-chip]').forEach((chip) => {
       const bid = chip.dataset.cbChip || null;
@@ -252,7 +251,7 @@ export function renderCodeBlocksUI(): void {
     editorBox.classList.remove('hidden');
     editorBox.dataset.editingBlock = editBlk.blockId;
     editorBox.dataset.editingLang = currentLang;
-    editorBox.innerHTML = html;
+    setHtml(editorBox, html);
     shownConfig = JSON.stringify(editBlk.config);
 
     editorBox.querySelector<HTMLElement>('#btnCloseCbEditor')?.addEventListener('click', () => {

@@ -4,7 +4,7 @@
 import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
 import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams, moduleMountModes } from '../../../core/shield';
-import { escapeHtml } from '../../../core/html';
+import { html, type Html } from '../../../core/html';
 import { state } from '../../../store/state';
 import type { CopperLayerId, DerivedWorkspace, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
 import type { WorkspaceContext } from '../../types';
@@ -33,15 +33,15 @@ function isElectricalPart(part: PlacedShieldPart): boolean {
   );
 }
 
-export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html | null {
   const doc = store.doc;
-  if (!doc) return '';
+  if (!doc) return null;
 
   const electricalParts = doc.parts.filter(isElectricalPart);
   const bomItems =
     electricalParts.length === 0
-      ? `<p class="shield-muted">${escapeHtml(t('shield.bomEmpty'))}</p>
-         <button type="button" class="btn btn-xs btn-primary" data-ws-return="hardware">← ${escapeHtml(t('shield.goToHardware'))}</button>`
+      ? html`<p class="shield-muted">${t('shield.bomEmpty')}</p>
+         <button type="button" class="btn btn-xs btn-primary" data-ws-return="hardware">← ${t('shield.goToHardware')}</button>`
       : electricalParts
           .map((p) => {
             const fp = getFootprintDef(p.footprintId);
@@ -50,16 +50,15 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
               p.role === 'module-bridge'
                 ? t(MOUNT_MODE_TEXT[p.moduleBridgeMode ?? 'socket-on-shield'].label)
                 : (fp?.mountType.toUpperCase() || 'THT');
-            return `
-              <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${escapeHtml(p.id)}">
-                <span class="shield-part-name">${escapeHtml(p.refDes)} · ${escapeHtml(p.valueLabel || fp?.name || p.footprintId)}</span>
+            return html`
+              <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${p.id}">
+                <span class="shield-part-name">${p.refDes} · ${p.valueLabel || fp?.name || p.footprintId}</span>
                 <span class="shield-part-meta">
-                  <span>${escapeHtml(fp?.name || p.footprintId)}</span>
-                  <span class="shield-badge">${escapeHtml(badge)}</span>
+                  <span>${fp?.name || p.footprintId}</span>
+                  <span class="shield-badge">${badge}</span>
                 </span>
               </button>`;
-          })
-          .join('');
+          });
 
   const stackMm = store.assembly ? Math.round((store.assembly.stackHeightUm / 1000) * 10) / 10 : 11;
   const defaultStandoffFp = buildStandoffFootprintId(makeDefaultStandoffParams(stackMm, 'M3'));
@@ -81,48 +80,47 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
           : p.standoff
             ? `${p.standoff.thread} × ${p.standoff.lengthMm} mm${p.standoff.form === 'hex' ? ` ${p.standoff.gender.toUpperCase()}` : ''} · ${p.side === 'bottom' ? 'Bot' : 'Top'}`
             : p.valueLabel || p.footprintId;
-      return `
-        <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${escapeHtml(p.id)}">
-          <span class="shield-part-name">${icon} ${escapeHtml(p.refDes)} · ${escapeHtml(detail)}</span>
-          <span class="shield-part-meta"><span>${escapeHtml(p.role === 'jumper' ? '0 Ω' : p.standoff ? p.standoff.material : 'NPTH')}</span><span class="shield-badge">${p.role === 'jumper' ? 'JP' : 'MECH'}</span></span>
+      return html`
+        <button type="button" class="shield-part-btn ${activeCls}" data-select-shield-part="${p.id}">
+          <span class="shield-part-name">${icon} ${p.refDes} · ${detail}</span>
+          <span class="shield-part-meta"><span>${p.role === 'jumper' ? '0 Ω' : p.standoff ? p.standoff.material : 'NPTH'}</span><span class="shield-badge">${p.role === 'jumper' ? 'JP' : 'MECH'}</span></span>
         </button>`;
-    })
-    .join('');
+    });
 
-  return `
+  return html`
     <div class="shield-panel-head">
-      <strong>${escapeHtml(t('shield.bomTitle'))}</strong>
+      <strong>${t('shield.bomTitle')}</strong>
       <div class="shield-panel-head-r">
         <span class="shield-badge">${electricalParts.length}</span>
-        <button type="button" class="btn btn-xs shield-panel-close" data-toggle-bom title="${escapeHtml(t('shield.toggleBomPanel'))}" aria-label="Close">✕</button>
+        <button type="button" class="btn btn-xs shield-panel-close" data-toggle-bom title="${t('shield.toggleBomPanel')}" aria-label="Close">✕</button>
       </div>
     </div>
     <div class="shield-part-list">
       ${bomItems}
       <div class="shield-mech-section">
-        <div class="shield-mech-title">${escapeHtml(t('shield.mechTitle'))}</div>
-        <button type="button" class="shield-part-btn ${store.placingFootprintId === defaultStandoffFp ? 'active' : ''}" data-place-fp="${escapeHtml(defaultStandoffFp)}">
-          <span class="shield-part-name">⬡ ${escapeHtml(t('shield.addStandoff'))}</span>
+        <div class="shield-mech-title">${t('shield.mechTitle')}</div>
+        <button type="button" class="shield-part-btn ${store.placingFootprintId === defaultStandoffFp ? 'active' : ''}" data-place-fp="${defaultStandoffFp}">
+          <span class="shield-part-name">⬡ ${t('shield.addStandoff')}</span>
           <span class="shield-part-meta"><span>M2–M5 · ${stackMm} mm</span><span class="shield-badge">MECH</span></span>
         </button>
         ${
           boardHoleCount > 0
-            ? `<button type="button" class="shield-part-btn ${equippedHoleCount === boardHoleCount ? 'active' : ''}" data-mech-equip-all>
-                 <span class="shield-part-name">⬡ ${escapeHtml(t('shield.equipAllHoles'))}</span>
+            ? html`<button type="button" class="shield-part-btn ${equippedHoleCount === boardHoleCount ? 'active' : ''}" data-mech-equip-all>
+                 <span class="shield-part-name">⬡ ${t('shield.equipAllHoles')}</span>
                  <span class="shield-part-meta"><span>${equippedHoleCount}/${boardHoleCount} · M3 × ${stackMm} mm</span><span class="shield-badge">1-CLICK</span></span>
                </button>`
             : ''
         }
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'MountingHole_M3' ? 'active' : ''}" data-place-fp="MountingHole_M3">
-          <span class="shield-part-name">◎ ${escapeHtml(t('shield.addM3Hole'))}</span>
+          <span class="shield-part-name">◎ ${t('shield.addM3Hole')}</span>
           <span class="shield-part-meta"><span>NPTH M2–M5 / Ø</span><span class="shield-badge">MECH</span></span>
         </button>
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'Jumper_Wire_RM10.16mm' ? 'active' : ''}" data-place-fp="Jumper_Wire_RM10.16mm">
-          <span class="shield-part-name">⌒ ${escapeHtml(t('shield.addJumper'))}</span>
+          <span class="shield-part-name">⌒ ${t('shield.addJumper')}</span>
           <span class="shield-part-meta"><span>THT RM 5–20 mm</span><span class="shield-badge">0 Ω</span></span>
         </button>
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'TestPoint_1mm' ? 'active' : ''}" data-place-fp="TestPoint_1mm">
-          <span class="shield-part-name">◉ ${escapeHtml(t('shield.addTestPoint'))}</span>
+          <span class="shield-part-name">◉ ${t('shield.addTestPoint')}</span>
           <span class="shield-part-meta"><span>THT 1.0 mm</span><span class="shield-badge">TP</span></span>
         </button>
         ${placedMechItems}
@@ -131,53 +129,52 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
 }
 
 /** The mount modes of a module as buttons; one that has only a single mode shows it as text. */
-function renderMountModeHtml(part: PlacedShieldPart, t: WorkspaceContext['t']): string {
+function renderMountModeHtml(part: PlacedShieldPart, t: WorkspaceContext['t']): Html | null {
   const def = part.role === 'module-bridge' ? CATALOG.components.find((c) => c.id === part.sourceModuleCompId) : undefined;
   const modes = def ? moduleMountModes(def) : [];
-  if (modes.length === 0) return '';
-  const title = escapeHtml(t('shield.mountModeLabel'));
+  if (modes.length === 0) return null;
+  const title = t('shield.mountModeLabel');
   if (modes.length === 1) {
     const { label, tip } = MOUNT_MODE_TEXT[modes[0]];
-    return `<div class="shield-kv" data-mod-mode-only="${modes[0]}" title="${escapeHtml(t(tip))}"><span>${title}</span><strong>${escapeHtml(t(label))}</strong></div>`;
+    return html`<div class="shield-kv" data-mod-mode-only="${modes[0]}" title="${t(tip)}"><span>${title}</span><strong>${t(label)}</strong></div>`;
   }
   const buttons = modes.map((mode) => {
     const { label, tip } = MOUNT_MODE_TEXT[mode];
-    return `<button type="button" class="btn btn-xs ${part.moduleBridgeMode === mode ? 'btn-primary' : ''}" data-change-mod-mode="${escapeHtml(part.id)}" data-mod-mode="${mode}" title="${escapeHtml(t(tip))}">${escapeHtml(t(label))}</button>`;
+    return html`<button type="button" class="btn btn-xs ${part.moduleBridgeMode === mode ? 'btn-primary' : ''}" data-change-mod-mode="${part.id}" data-mod-mode="${mode}" title="${t(tip)}">${t(label)}</button>`;
   });
-  return `<div class="shield-field"><span>${title}</span><div class="shield-prop-actions">${buttons.join('')}</div></div>`;
+  return html`<div class="shield-field"><span>${title}</span><div class="shield-prop-actions">${buttons}</div></div>`;
 }
 
-function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html | null {
   const part = store.getSelectedPart();
-  if (!part) return '';
+  if (!part) return null;
 
   const fp = getFootprintDef(part.footprintId);
   const partDef = part.partDefId ? getDiscretePartDef(part.partDefId, state.circuit?.customParts) : undefined;
   const isSyncedElectrical = Boolean(part.sourceModuleInstanceId || part.sourceCircuitPartId);
 
   // Physical Package Switcher (THT <-> SMD 0805, TO-220 <-> TO-92, etc.)
-  let packageSelectorHtml = '';
+  let packageSelectorHtml: Html | null = null;
   if (partDef && partDef.supportedPackages.length > 1) {
     const pkgOpts = partDef.supportedPackages
       .map((pkgId) => {
         const pfp = getFootprintDef(pkgId);
-        return `<option value="${escapeHtml(pkgId)}" ${pkgId === part.footprintId ? 'selected' : ''}>${escapeHtml(pfp?.name || pkgId)}</option>`;
-      })
-      .join('');
-    packageSelectorHtml = `
+        return html`<option value="${pkgId}" ${pkgId === part.footprintId ? 'selected' : ''}>${pfp?.name || pkgId}</option>`;
+      });
+    packageSelectorHtml = html`
       <label class="shield-field">
-        <span>${escapeHtml(t('shield.packageLabel'))}</span>
-        <select class="shield-select shield-select-full" data-change-pkg="${escapeHtml(part.id)}">${pkgOpts}</select>
+        <span>${t('shield.packageLabel')}</span>
+        <select class="shield-select shield-select-full" data-change-pkg="${part.id}">${pkgOpts}</select>
       </label>`;
   }
 
-  return `
+  return html`
     <div class="shield-prop-card">
       <div class="shield-prop-head">
-        <strong>${escapeHtml(part.refDes)}</strong>
-        <span class="shield-badge">${part.locked ? escapeHtml(t('shield.locked')) : escapeHtml(part.side.toUpperCase())}</span>
+        <strong>${part.refDes}</strong>
+        <span class="shield-badge">${part.locked ? t('shield.locked') : part.side.toUpperCase()}</span>
       </div>
-      <div class="shield-prop-sub">${escapeHtml(part.valueLabel || fp?.name || part.footprintId)}</div>
+      <div class="shield-prop-sub">${part.valueLabel || fp?.name || part.footprintId}</div>
       ${packageSelectorHtml}
       ${renderMountModeHtml(part, t)}
       ${renderHolderButtonHtml(part, t)}
@@ -185,51 +182,50 @@ function renderSelectedPartCardHtml(store: ShieldSessionStore, t: WorkspaceConte
       <div class="shield-prop-coords">
         <span>X: ${formatShieldCoordValue(part.xUm, store.unit)} ${store.unit}</span>
         <span>Y: ${formatShieldCoordValue(part.yUm, store.unit)} ${store.unit}</span>
-        <span>${escapeHtml(part.rotationDeg)}°</span>
+        <span>${part.rotationDeg}°</span>
       </div>
       ${
         part.locked
-          ? `<p class="shield-muted">${escapeHtml(t('shield.lockedHeaderHint'))}</p>`
-          : `<div class="shield-prop-actions">
+          ? html`<p class="shield-muted">${t('shield.lockedHeaderHint')}</p>`
+          : html`<div class="shield-prop-actions">
                <button type="button" class="btn btn-xs" data-part-act="rotate">↻ 90° (R)</button>
                <button type="button" class="btn btn-xs" data-part-act="flip">⇅ Top/Bot (F)</button>
-               ${!isSyncedElectrical ? `<button type="button" class="btn btn-xs btn-danger" data-part-act="delete">✕</button>` : ''}
+               ${!isSyncedElectrical ? html`<button type="button" class="btn btn-xs btn-danger" data-part-act="delete">✕</button>` : ''}
              </div>`
       }
     </div>`;
 }
 
-/** Properties of the selected part, graphic or copper area, empty without one. */
-export function renderShieldSelectionCardHtml(store: ShieldSessionStore, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): string {
+/** Properties of the selected part, graphic or copper area, `null` without one. */
+export function renderShieldSelectionCardHtml(store: ShieldSessionStore, caps: ShieldSkillCapabilities, t: WorkspaceContext['t']): Html | null {
   return renderSelectedPartCardHtml(store, t) || renderSelectedGraphicCardHtml(store, caps, t) || renderSelectedZoneCardHtml(store, caps, t);
 }
 
-function renderAssemblyHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
+function renderAssemblyHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html {
   const asm = store.assembly;
   const collisions = asm?.collisions || [];
   const collisionHtml =
     collisions.length === 0
-      ? `<div class="shield-check-ok">✓ ${escapeHtml(t('shield.noCollisions'))}</div>`
+      ? html`<div class="shield-check-ok">✓ ${t('shield.noCollisions')}</div>`
       : collisions
-          .map((c) => `<div class="shield-check-${c.severity === 'error' ? 'err' : 'warn'}">⚠ ${escapeHtml(c.message)}</div>`)
-          .join('');
+          .map((c) => html`<div class="shield-check-${c.severity === 'error' ? 'err' : 'warn'}">⚠ ${c.message}</div>`);
 
-  return `
+  return html`
     <div class="shield-section">
-      <h4>${escapeHtml(t('shield.assemblyTitle'))}</h4>
-      <div class="shield-kv"><span>${escapeHtml(t('shield.stackHeight'))}</span><strong>${asm ? `${(asm.stackHeightUm / 1000).toFixed(1)} mm` : '—'}</strong></div>
-      <div class="shield-kv"><span>${escapeHtml(t('shield.enclosureHints'))}</span><strong>${asm ? asm.enclosureFeatures.length : 0}×</strong></div>
+      <h4>${t('shield.assemblyTitle')}</h4>
+      <div class="shield-kv"><span>${t('shield.stackHeight')}</span><strong>${asm ? `${(asm.stackHeightUm / 1000).toFixed(1)} mm` : '—'}</strong></div>
+      <div class="shield-kv"><span>${t('shield.enclosureHints')}</span><strong>${asm ? asm.enclosureFeatures.length : 0}×</strong></div>
       ${collisionHtml}
     </div>`;
 }
 
-const inspectorHtml = (body: string, t: WorkspaceContext['t']): string => `
-    <div class="shield-panel-head"><strong>${escapeHtml(t('shield.inspectorTitle'))}</strong></div>
+const inspectorHtml = (body: Html, t: WorkspaceContext['t']): Html => html`
+    <div class="shield-panel-head"><strong>${t('shield.inspectorTitle')}</strong></div>
     <div class="shield-inspector-body">${body}</div>`;
 
 /** Section "Check" below the desktop width (#96): the coach at any time, without changing the phase. */
-export function renderShieldCheckHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): string {
-  return inspectorHtml(renderPreflightCoachHtml(store, t) + renderAssemblyHtml(store, t), t);
+export function renderShieldCheckHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html {
+  return inspectorHtml(html`${renderPreflightCoachHtml(store, t)}${renderAssemblyHtml(store, t)}`, t);
 }
 
 export function renderShieldInspectorHtml(
@@ -237,58 +233,57 @@ export function renderShieldInspectorHtml(
   t: WorkspaceContext['t'],
   derived: DerivedWorkspace,
   caps: ShieldSkillCapabilities
-): string {
+): Html {
   const net = derived.netlist;
   const signals = net.shieldSignals || [];
   const selectedHtml = renderShieldSelectionCardHtml(store, caps, t);
   const assemblyHtml = renderAssemblyHtml(store, t);
 
-  let phaseBody = '';
+  let phaseBody: Html;
   if (store.phase === 'place') {
     const syncCount = (store.doc?.parts || []).filter(isElectricalPart).length;
     const signalsHtml =
       signals.length === 0
         ? ''
-        : `<div class="shield-section">
-             <h4>${escapeHtml(t('shield.signalsTitle'))} (${signals.length})</h4>
+        : html`<div class="shield-section">
+             <h4>${t('shield.signalsTitle')} (${signals.length})</h4>
              ${signals
                .map(
-                 (s) => `<div class="shield-signal-chip">
-                   <strong>${escapeHtml(s.label)}</strong>
-                   <span>${escapeHtml(s.boardPinId)} · ${escapeHtml(s.kind)}${s.dividerRatio ? ` ×${s.dividerRatio.toFixed(2)}` : ''}</span>
+                 (s) => html`<div class="shield-signal-chip">
+                   <strong>${s.label}</strong>
+                   <span>${s.boardPinId} · ${s.kind}${s.dividerRatio ? ` ×${s.dividerRatio.toFixed(2)}` : ''}</span>
                  </div>`
-               )
-               .join('')}
+               )}
            </div>`;
-    phaseBody = `
-      ${selectedHtml || `<p class="shield-muted">${escapeHtml(t('shield.selectHint'))}</p>`}
+    phaseBody = html`
+      ${selectedHtml || html`<p class="shield-muted">${t('shield.selectHint')}</p>`}
       <div class="shield-section">
-        <div class="shield-kv"><span>Hardware Sync</span><strong>${escapeHtml(t('shield.syncStatus', { count: syncCount }))}</strong></div>
-        <div class="shield-kv"><span>${escapeHtml(t('ws.kpiNetlist'))}</span><strong>${net.stats.totalNets} Nets · ${net.stats.totalConnections} Wires</strong></div>
+        <div class="shield-kv"><span>Hardware Sync</span><strong>${t('shield.syncStatus', { count: syncCount })}</strong></div>
+        <div class="shield-kv"><span>${t('ws.kpiNetlist')}</span><strong>${net.stats.totalNets} Nets · ${net.stats.totalConnections} Wires</strong></div>
       </div>
       ${assemblyHtml}
       ${signalsHtml}`;
   } else if (store.phase === 'route') {
     const conn = store.preflight?.connectivity;
-    phaseBody = `
+    phaseBody = html`
       ${renderAStarBannerHtml(store, t)}
       ${selectedHtml}
       <div class="shield-section">
-        <h4>${escapeHtml(t('shield.routedNets'))}</h4>
+        <h4>${t('shield.routedNets')}</h4>
         <div class="shield-kv">
           <span>Status</span>
-          <strong>${conn ? `${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${escapeHtml(t('shield.airwires'))}` : '—'}</strong>
+          <strong>${conn ? `${conn.routedNetCount}/${conn.totalRoutableNets} · ${conn.totalAirwires} ${t('shield.airwires')}` : '—'}</strong>
         </div>
       </div>
       ${renderPourControlsHtml(store, t, caps.allowPourAdvancedOptions)}
       ${renderZoneListHtml(store, t)}`;
   } else if (store.phase === 'check') {
-    phaseBody = `
+    phaseBody = html`
       ${selectedHtml}
       ${renderPreflightCoachHtml(store, t)}
       ${assemblyHtml}`;
   } else {
-    phaseBody = `
+    phaseBody = html`
       ${renderExportSectionHtml(store, t, caps.allowCncFabProfile)}
       ${selectedHtml}`;
   }
@@ -296,23 +291,23 @@ export function renderShieldInspectorHtml(
   return inspectorHtml(phaseBody, t);
 }
 
-export function renderUnsupportedShieldHtml(derived: DerivedWorkspace, t: WorkspaceContext['t']): string {
+export function renderUnsupportedShieldHtml(derived: DerivedWorkspace, t: WorkspaceContext['t']): Html {
   const mech = derived.board.mechanical;
-  return `
+  return html`
     <div class="ws-stage-card">
       <div class="ws-stage-head">
         <div>
-          <span class="ws-pill-tag">${escapeHtml(derived.board.shortName)}</span>
-          <h2>${escapeHtml(t('shield.unsupportedTitle'))}</h2>
-          <p>${escapeHtml(t('shield.unsupportedDesc', { board: derived.board.name }))}</p>
+          <span class="ws-pill-tag">${derived.board.shortName}</span>
+          <h2>${t('shield.unsupportedTitle')}</h2>
+          <p>${t('shield.unsupportedDesc', { board: derived.board.name })}</p>
         </div>
         <div class="ws-stage-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-ws-return="hardware">← ${escapeHtml(t('ws.backToHardware'))}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-ws-return="hardware">← ${t('ws.backToHardware')}</button>
         </div>
       </div>
       <div class="ws-kpi-grid">
-        <div class="ws-kpi"><span class="ws-kpi-lbl">${escapeHtml(t('ws.kpiBoardDims'))}</span><strong>${mech ? `${mech.widthMm.toFixed(1)} × ${mech.heightMm.toFixed(1)} mm` : '—'}</strong></div>
-        <div class="ws-kpi"><span class="ws-kpi-lbl">${escapeHtml(t('shield.enclosureHints'))}</span><strong>${mech?.enclosureFeatures?.length || 0}×</strong></div>
+        <div class="ws-kpi"><span class="ws-kpi-lbl">${t('ws.kpiBoardDims')}</span><strong>${mech ? `${mech.widthMm.toFixed(1)} × ${mech.heightMm.toFixed(1)} mm` : '—'}</strong></div>
+        <div class="ws-kpi"><span class="ws-kpi-lbl">${t('shield.enclosureHints')}</span><strong>${mech?.enclosureFeatures?.length || 0}×</strong></div>
       </div>
     </div>`;
 }

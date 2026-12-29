@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free Lab CNC Isolation-Milling SVG Exporter (clipper2-ts Offsets, Inkscape-Safe, Exact mm, Zero <filter>)
+import { html, joinHtml, type Html } from '../../html';
 import {
   FillRule,
   intersect,
@@ -21,10 +22,6 @@ export interface CncIsolationOptions {
   readonly passes?: 1 | 2;
   readonly mirrorX?: boolean;
   readonly cachedIslands?: ReadonlyArray<ComputedPourIsland>;
-}
-
-function escAttr(raw: string): string {
-  return raw.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 function pathToSvgD(
@@ -129,21 +126,21 @@ export function generateShieldCncIsolationSvg(
     }
   }
 
-  const refPaths: string[] = [];
-  const toolPaths: string[] = [];
+  const refPaths: Html[] = [];
+  const toolPaths: Html[] = [];
 
   for (const shapes of copperByNet.values()) {
     const merged = union(shapes, FillRule.NonZero);
     for (const mp of merged) {
       const d = pathToSvgD(mp, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX);
-      if (d) refPaths.push(`<path d="${d}"/>`);
+      if (d) refPaths.push(html`<path d="${d}"/>`);
     }
     for (let pass = 0; pass < passes; pass++) {
       const offsetUm = toolRadiusUm + pass * Math.round(toolDiamUm * 0.75);
       const iso = intersect(growPaths64(merged, offsetUm), boardClip, FillRule.NonZero);
       for (const ip of iso) {
         const d = pathToSvgD(ip, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX);
-        if (d) toolPaths.push(`<path d="${d}"/>`);
+        if (d) toolPaths.push(html`<path d="${d}"/>`);
       }
     }
   }
@@ -154,43 +151,42 @@ export function generateShieldCncIsolationSvg(
   };
   const mapY = (yUm: IntUm): string => ((yUm - frame.bounds.minY) / 1000 + marginMm).toFixed(3);
 
-  const drillElems: string[] = [];
+  const drillElems: Html[] = [];
   for (const pad of pads) {
     if (!pad.drillUm || pad.drillUm <= 0) continue;
-    drillElems.push(`<circle cx="${mapX(pad.xUm)}" cy="${mapY(pad.yUm)}" r="${(pad.drillUm / 2000).toFixed(3)}"/>`);
+    drillElems.push(html`<circle cx="${mapX(pad.xUm)}" cy="${mapY(pad.yUm)}" r="${(pad.drillUm / 2000).toFixed(3)}"/>`);
   }
   for (const v of doc.vias) {
-    drillElems.push(`<circle cx="${mapX(v.xUm)}" cy="${mapY(v.yUm)}" r="${(v.drillUm / 2000).toFixed(3)}"/>`);
+    drillElems.push(html`<circle cx="${mapX(v.xUm)}" cy="${mapY(v.yUm)}" r="${(v.drillUm / 2000).toFixed(3)}"/>`);
   }
 
   const outlineD = polyUmToSvgD(effOutline.polygon, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX);
   const cutoutDs = effOutline.cutouts
     .map((c) => polyUmToSvgD(c.polygon, frame.bounds.minX, frame.bounds.minY, frame.widthUm, marginMm, mirrorX))
     .filter(Boolean)
-    .map((d) => `<path d="${d}"/>`)
-    .join('\n    ');
+    .map((d) => html`<path d="${d}"/>`);
 
   const strokeCol = layer === 'F.Cu' ? '#dc2626' : '#2563eb';
   const titleText = `CNC Isolation Milling — ${board.shortName} (${layer}${mirrorX ? ', Mirrored X' : ''}, Tool Ø${(toolDiamUm / 1000).toFixed(2)} mm)`;
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
+  return html`<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${totalW}mm" height="${totalH}mm" viewBox="0 0 ${totalW} ${totalH}">
-  <title>${escAttr(titleText)}</title>
+  <title>${titleText}</title>
   <rect x="0" y="0" width="${totalW}" height="${totalH}" fill="#ffffff"/>
   <g id="layer-copper-reference" fill="${strokeCol}" fill-opacity="0.14" stroke="none">
-    ${refPaths.join('\n    ')}
+    ${joinHtml(refPaths, '\n    ')}
   </g>
   <g id="layer-isolation-toolpaths" fill="none" stroke="${strokeCol}" stroke-width="0.20" stroke-linejoin="round">
-    ${toolPaths.join('\n    ')}
+    ${joinHtml(toolPaths, '\n    ')}
   </g>
   <g id="layer-board-outline" fill="none" stroke="#0f172a" stroke-width="0.25">
     <path d="${outlineD}"/>
-    ${cutoutDs}
+    ${joinHtml(cutoutDs, '\n    ')}
   </g>
   <g id="layer-drills" fill="none" stroke="#16a34a" stroke-width="0.15">
-    ${drillElems.join('\n    ')}
+    ${joinHtml(drillElems, '\n    ')}
   </g>
-  <text x="${marginMm.toFixed(1)}" y="3.4" font-family="monospace" font-size="2.2" fill="#334155">${escAttr(titleText)}</text>
+  <text x="${marginMm.toFixed(1)}" y="3.4" font-family="monospace" font-size="2.2" fill="#334155">${titleText}</text>
 </svg>
-`;
+`.toString();
 }
