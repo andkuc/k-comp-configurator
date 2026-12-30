@@ -630,7 +630,7 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     }
   });
 
-  it('formats external-programmer CLI hints and warns explicitly on unknown boardId/compId in openProject (#47)', async () => {
+  it('formats external-programmer CLI hints and says which module of a project nobody knows (#47)', async () => {
     const extBoard = {
       ...KCOMP_V2_BOARD,
       id: 'tiny-arc-buddy',
@@ -649,8 +649,8 @@ describe('Device UI Restructuring & Browser-Gated Auto-Reset (#14 / #15)', () =>
     expect(formatExternalProgrammerCli(extBoard, 'custom.hex')).toBe('avrdude -c usbasp -p t85 -U flash:w:custom.hex:i');
 
     const { notes } = await openProject(
-      projectFile({ boardId: 'nonexistent-board-xyz', modules: [{ compId: 'mystery-sensor-99', pinMap: {} }] }, { name: 'UnknownTest' }), { step: false }
+      projectFile({ boardId: 'kcomp-v2', modules: [{ compId: 'mystery-sensor-99', pinMap: {} }] }, { name: 'UnknownTest' }), { step: false }
     );
-    expect(notes).toEqual([expect.stringContaining('nonexistent-board-xyz'), expect.stringContaining('mystery-sensor-99')]);
+    expect(notes).toEqual([expect.stringContaining('mystery-sensor-99')]);
   });
 });

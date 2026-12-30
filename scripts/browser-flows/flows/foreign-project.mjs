@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // A project of somebody else (#211): a script in every text of it never runs, whether it comes as a file or as a share link. A file
-// that is no project, or a wrong one, is refused with a reason, and so is a draft that got damaged. What the board of a file does not
-// take is left out, and the message says so (#207, #224).
+// that is no project, a wrong one, or one for a board nobody knows (#244) is refused with a reason, and so is a draft that got damaged.
+// What the board of a file does not take is left out, and the message says so (#207, #224).
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { expectSame } from '../expect.mjs';
 /** Leaves an attribute or an element and then fails to load a picture, which would run the script. */
 const scriptFrom = (field) => ` '"></textarea></title></script><img src="data:," onerror="(window.ranFrom ??= []).push('${field}')">`;
 
-/** A design that uses every field of the format; one copy has a script in every text, one a script where an angle should be, one another board. */
+/** A design that uses every field of the format; one copy has a script in every text, one a script where an angle should be, two are for another board. */
 async function makeProjects() {
   const app = await openAppCode(process.cwd());
   try {
@@ -25,8 +25,8 @@ async function makeProjects() {
     const wrong = structuredClone(project);
     wrong.nodes[0].shield.parts[0].rotationDeg = scriptFrom('rotationDeg');
     const [node] = project.nodes;
-    const otherBoard = { ...project, nodes: [{ ...node, boardId: 'tinyarcbuddy' }] };
-    return { evil, wrong, otherBoard, link: await encodeDocumentToHashPayload(evil) };
+    const forBoard = (boardId) => ({ ...project, nodes: [{ ...node, boardId, circuit: null, shield: null }] });
+    return { evil, wrong, otherBoard: forBoard('tinyarcbuddy'), unknownBoard: forBoard('board-x'), link: await encodeDocumentToHashPayload(evil) };
   } finally {
     await app.close();
   }
@@ -37,7 +37,7 @@ export default {
   async run({ open, step }) {
     const folder = mkdtempSync(join(tmpdir(), 'kcomp-foreign-'));
     try {
-      const { evil, wrong, otherBoard, link } = await makeProjects();
+      const { evil, wrong, otherBoard, unknownBoard, link } = await makeProjects();
       const fileWith = (name, text) => {
         const file = join(folder, name);
         writeFileSync(file, text);
@@ -77,6 +77,14 @@ export default {
           assert.match(await app.message(), reason);
           app.expectReported(/SyntaxError|FormatError/);
         }
+      });
+
+      await step('so is a file for a board nobody knows, and the project stays', async () => {
+        const before = await app.project();
+        await app.openFile(fileWith('x.kcomp.json', JSON.stringify(unknownBoard)));
+        assert.match(await app.message(), /^x\.kcomp\.json was not opened\. This version does not know the board board-x\.$/);
+        app.expectReported(/UnknownBoardError/);
+        expectSame(await app.project(), before);
       });
 
       await step('a file with modules its board does not take opens without them, and says both in one message', async () => {

@@ -54,7 +54,7 @@ export async function openDraft(): Promise<OpenOutcome> {
     return outcome.loaded ? outcome : { ...outcome, problem: t('open.draftWaits') };
   } catch (err) {
     console.warn('Invalid auto-save draft ignored:', err);
-    return { ...NOT_OPENED, problem: describeOpenProblem(err, 'open.draftFailed') };
+    return { ...NOT_OPENED, problem: `${describeOpenProblem(err, 'open.draftFailed')} ${t('open.draftStays')}` };
   }
 }
 

@@ -119,7 +119,7 @@ export function getBoardById(boardId: string | null | undefined): BoardProfile |
   return BOARDS[boardId] || null;
 }
 
-/** The board of a design or of a node. A file may name one that does not exist here, then it is the default board. */
+/** The board of a design. A project for a board that does not exist here is not opened (`requireBoard()` in `src/store/project/fit.ts`). */
 export function boardOf({ boardId }: { readonly boardId: string }): BoardProfile {
   return BOARDS[boardId] ?? BOARDS[DEFAULT_BOARD_ID];
 }

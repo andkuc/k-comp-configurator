@@ -1,25 +1,36 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// A project from outside can name what this app does not have: a board, modules, parts of the circuit, and pins of these (#207, #222,
-// #242). All of that is left out here and told, before the project is swapped. An undo step needs none of it: the app has made it.
-import { boardOf, getBoardById } from '../../boards';
+// A project from outside can name what this app does not have. Without its board it does not open at all: pins, circuit and Shield mean
+// nothing on another one (#244). Modules, parts of the circuit and pins of these are left out here and told, before the project is
+// swapped (#207, #222, #242). An undo step needs none of it: the app has made it.
+import { getBoardById } from '../../boards';
 import { getCompDef, getDisplayLabel, getModuleRefusal } from '../../core/hardware';
 import { canUseSupplyNet } from '../../core/power';
-import { t } from '../../i18n/index';
 import type { BoardProfile, CircuitDocument, PlacedModuleRecord, ProjectNode } from '../../types';
 import { describeLostWires, describeRefusedModules, describeUnknownParts } from './notice';
 
 let library: typeof import('../../core/circuit/fit-circuit') | null = null;
 
-/** The circuit of a node, if it was made for this board. */
-const circuitFor = (board: BoardProfile, { circuit }: ProjectNode): CircuitDocument | null => (circuit?.boardId === board.id ? circuit : null);
+export class UnknownBoardError extends Error {
+  constructor(readonly boardId: string) {
+    super(`Unknown board: ${boardId}`);
+    this.name = 'UnknownBoardError';
+  }
+}
+
+/** The board of a node from outside. */
+export function requireBoard({ boardId }: ProjectNode): BoardProfile {
+  const board = getBoardById(boardId);
+  if (!board) throw new UnknownBoardError(boardId);
+  return board;
+}
 
 /**
  * Loads what the app knows about circuit parts, if the project has some; every view of the circuit needs it a moment later anyway.
  * `true` at once when nobody has to wait, `false` when it cannot be loaded.
  */
 export function loadPartLibrary(node: ProjectNode): boolean | Promise<boolean> {
-  if (library || !circuitFor(boardOf(node), node)?.parts.length) return true;
+  if (library || !node.circuit?.parts.length) return true;
   return import('../../core/circuit/fit-circuit').then(
     (loaded) => {
       library = loaded;
@@ -81,15 +92,14 @@ export interface FittedNode {
 
 /** The node as this app can show it. For one with a circuit `loadPartLibrary()` comes first. */
 export function fitNode(node: ProjectNode): FittedNode {
-  const board = boardOf(node);
-  const foreign = circuitFor(board, node);
-  if (foreign?.parts.length && !library) throw new Error('The definitions of the circuit parts are not loaded');
-  const { circuit, unknownParts, lostWires } = (foreign && library?.fitCircuit(foreign, board)) ?? { circuit: foreign, unknownParts: [], lostWires: [] };
+  const board = requireBoard(node);
+  const saved = node.circuit ?? null;
+  if (saved?.parts.length && !library) throw new Error('The definitions of the circuit parts are not loaded');
+  const { circuit, unknownParts, lostWires } = (saved && library?.fitCircuit(saved, board)) ?? { circuit: saved, unknownParts: [], lostWires: [] };
   const fitted = node.modules.filter((m) => !getModuleRefusal(board, m.compId)).map((m) => fitModule(m, board, circuit));
   return {
-    node: { ...node, boardId: board.id, modules: fitted.map(({ module }) => module), circuit, shield: node.shield?.boardId === board.id ? node.shield : null },
+    node: { ...node, modules: fitted.map(({ module }) => module), circuit },
     notes: [
-      ...(getBoardById(node.boardId) ? [] : [t('toast.unknownBoardFallback', { board: node.boardId, fallback: board.shortName })]),
       ...describeRefusedModules(board, node.modules.map((m) => m.compId)),
       ...describeUnknownParts(unknownParts),
       ...describeLostWires([

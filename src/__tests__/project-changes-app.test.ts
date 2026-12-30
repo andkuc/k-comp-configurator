@@ -299,6 +299,8 @@ describe('the draft', () => {
 
   describe('that does not open at the start (#243)', () => {
     const saved = projectFile({ boardId: 'esp32-s3-devkit', modules: [{ compId: 'bmp280', pinMap: {} }] });
+    const withBoard = (doc: ProjectDocument, boardId: string): ProjectDocument => ({ ...doc, nodes: doc.nodes.map((node) => ({ ...node, boardId })) });
+    const notRestored = (reason: string): string => [t('open.draftFailed'), reason, t('open.draftStays')].join(' ');
     /** The start of the app with this draft: opens it, says what came of it, and follows the project from then on. */
     async function startWith(draft: unknown): Promise<string> {
       localStorage.setItem('kcomp_autosave_v1', JSON.stringify(draft));
@@ -310,7 +312,8 @@ describe('the draft', () => {
 
     it.each([
       ['a picture is missing', saved, () => t('open.draftWaits')],
-      ['a field is wrong', { ...saved, name: 5 }, () => `${t('open.draftFailed')} ${t('open.wrongField', { place: 'name', expected: t('open.expected.text') })}`]
+      ['a field is wrong', { ...saved, name: 5 }, () => notRestored(t('open.wrongField', { place: 'name', expected: t('open.expected.text') }))],
+      ['nobody knows the board', withBoard(saved, 'board-x'), () => notRestored(t('open.unknownBoard', { board: 'board-x' }))]
     ])('stays and is announced, and the next change takes its place: %s', async (_why, draft, message) => {
       art.missing = ['/esp32-s3-devkit/'];
       expect(await startWith(draft)).toBe(message());

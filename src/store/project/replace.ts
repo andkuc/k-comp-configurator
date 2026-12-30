@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. What has to be loaded comes
 // first, the project is swapped in one go when it is there. So no step sees half a design, and a change in the meantime is not lost.
-import { boardOf, getBoardById, listAllPresets } from '../../boards';
+import { getBoardById, listAllPresets } from '../../boards';
 import { readProject } from '../../core/format/project-format';
 import { applyPlannedInstance, autoConnectPendingPins, planComponentInstance } from '../../core/hardware';
 import { t, tPreset } from '../../i18n/index';
@@ -14,7 +14,7 @@ import { DEFAULT_NODE_ID } from '../ui-session';
 import { applyContent, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
 import { loadArt } from './art';
 import { changeProject, type ChangeOptions } from './change';
-import { fitNode, loadPartLibrary } from './fit';
+import { fitNode, loadPartLibrary, requireBoard } from './fit';
 import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';
 import { notifyToast } from './notice';
 import { readContent, type DesignContent, type ProjectContent, type TextsContent } from './snapshot';
@@ -150,15 +150,16 @@ export interface OpenedProject {
 }
 
 /**
- * Opens a document from outside: file, share link, draft. Throws a `FormatError` when a field is not what it should be, and
- * not `loaded` means that something it needs is missing. Both times the project is what it was.
+ * Opens a document from outside: file, share link, draft. Throws a `FormatError` when a field is not what it should be and an
+ * `UnknownBoardError` when the app does not have its board. Not `loaded` means that something it needs could not be loaded. Each time
+ * the project is what it was.
  */
 export async function openProject(raw: unknown, opts: { readonly step?: boolean } = {}): Promise<OpenedProject> {
   const doc = readProject(raw);
   const [first, ...others] = doc.nodes;
   let notes: ReadonlyArray<string> = [];
   const needs: Need[] = [
-    pictures(boardOf(first).id, first.modules.map((m) => m.compId)),
+    pictures(requireBoard(first).id, first.modules.map((m) => m.compId)),
     { there: loadPartLibrary(first), ifMissing: t('toast.circuitPartsMissing') }
   ];
   const loaded = await swapWhenThere(needs, () => {

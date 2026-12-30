@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #211: a file can name a net, a part, a pin or a footprint that does not exist, and any of its lists can be empty. Its fields have the
-// right type, so it opens; the results, the sketch, the Shield and its files must cope with it.
+// right type, so it opens; the results, the sketch, the Shield and its files must cope with it. Only with an unknown board it does not
+// open (unknown-board.test.ts, project-format.test.ts).
 import { expect, it } from 'vitest';
 import { boardOf } from '../boards';
 import { buildSketchString } from '../core/codegen';
@@ -37,7 +38,7 @@ it('a file that names something unknown, or nothing at all, breaks nothing', asy
   const tried = new Set<string>();
   const broken: string[] = [];
   for (const { keys, field, info } of placesOf(PROJECT_FORMAT, project)) {
-    if (!(info.kind in OTHER) || field === 'nodes' || tried.has(field)) continue;
+    if (!(info.kind in OTHER) || field === 'nodes' || field.endsWith('boardId') || tried.has(field)) continue;
     tried.add(field);
     try {
       await useAll(withValueAt(project, keys, OTHER[info.kind]));

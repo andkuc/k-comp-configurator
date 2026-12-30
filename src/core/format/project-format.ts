@@ -14,7 +14,7 @@ import {
   type WireWaypoint
 } from '../../types';
 import { CIRCUIT_FORMAT } from './circuit-format';
-import { choice, exactly, filledList, flag, i2cAddress, id, list, number, object, oneOf, optional, orNull, record, text, value, variants, type Shape } from './shape';
+import { FormatError, choice, exactly, filledList, flag, i2cAddress, id, list, number, object, oneOf, optional, orNull, record, text, value, variants, type Shape } from './shape';
 import { SHIELD_FORMAT } from './shield-format';
 
 export const PROJECT_SCHEMA_ID = 'kcomp-project/1' as const;
@@ -92,5 +92,16 @@ export const PROJECT_FORMAT: Shape<ProjectDocument> = object<ProjectDocument>({
   meta: optional(object<NonNullable<ProjectDocument['meta']>>({ generator: text(), author: text(), source: text() }))
 });
 
+/** Circuit and Shield are made for the pins of one board, so both belong to the board of their node. */
+function requireOneBoard({ boardId, circuit, shield }: ProjectNode, place: string): void {
+  for (const [field, part] of Object.entries({ circuit, shield })) {
+    if (part && part.boardId !== boardId) throw new FormatError(`${place}.${field}.boardId`, 'choice', [boardId]);
+  }
+}
+
 /** The document in this value, as a copy in which every field has its type. Throws a `FormatError` that names the first field without. */
-export const readProject = (raw: unknown): ProjectDocument => PROJECT_FORMAT.read(raw, '');
+export function readProject(raw: unknown): ProjectDocument {
+  const doc = PROJECT_FORMAT.read(raw, '');
+  doc.nodes.forEach((node, i) => requireOneBoard(node, `nodes[${i}]`));
+  return doc;
+}

@@ -111,6 +111,12 @@ describe('a project from outside', () => {
     expect(complaintAboutProject({})).toBe('schema: choice');
     expect(complaintAboutProject({ ...projectFile({ boardId: 'kcomp-v2' }), nodes: [] })).toBe('nodes: filledList');
   });
+
+  it.each(['circuit', 'shield'])('has a %s for the board of its node, or none (#244)', (field) => {
+    const { keys, path } = PLACES.find((p) => p.path === `nodes[0].${field}.boardId`)!;
+    expect(complaintAboutProject(withValueAt(COMPLETE, keys, 'esp32-s3-devkit'))).toBe(`${path}: choice`);
+    expect(complaintAboutProject(withValueAt(COMPLETE, keys.slice(0, -1), null))).toBeNull();
+  });
 });
 
 function parentPath({ path }: Place): string {

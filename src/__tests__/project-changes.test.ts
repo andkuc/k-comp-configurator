@@ -150,7 +150,7 @@ describe('every change is one step', () => {
       'getProjectExportFilename', 'hasHardware', 'isEmptyProject', 'serializeProjectDocument'
     ];
     const testedBelow = ['setProjectName', 'editProposal', 'setViewSetting', 'setShield', 'performUndo', 'performRedo'];
-    const partOfOthers = ['changeProject', 'editModule', 'appendCodeBlock', 'startProject'];
+    const partOfOthers = ['changeProject', 'editModule', 'appendCodeBlock', 'startProject', 'UnknownBoardError'];
     expect(Object.keys(projectApi).filter((name) => ![...covered, ...reads, ...testedBelow, ...partOfOthers].includes(name))).toEqual([]);
   });
 
