@@ -471,16 +471,16 @@
   },
   "shieldSummary": null,
   "sram": {
-    "breakdown": [
-      "System base & Serial: 210 B",
-      "OLED (Full): 1030 B",
-      "START: 26 B",
-      "SELECT: 26 B",
-      "Motion & Tilt Sensor (IMU): 12 B",
-      "Angle Servo Motor (0–180°): 36 B",
-      "USB Keyboard & Mouse Adapter: 110 B",
-      "Tip: Switch OLED to Paged to save 894 B RAM"
+    "lines": [
+      { "amount": 210, "label": "System base & Serial" },
+      { "amount": 1030, "label": "OLED (Full)" },
+      { "amount": 26, "label": "START" },
+      { "amount": 26, "label": "SELECT" },
+      { "amount": 12, "label": "Motion & Tilt Sensor (IMU)" },
+      { "amount": 36, "label": "Angle Servo Motor (0–180°)" },
+      { "amount": 110, "label": "USB Keyboard & Mouse Adapter" }
     ],
+    "tip": "Tip: Switch OLED to Paged to save 894 B RAM",
     "total": 2048,
     "used": 1450
   },
@@ -488,17 +488,17 @@
   "supplyLoads": [],
   "uartAssignments": { "inst_3": { "badgeLabel": "SW-UART", "baud": 9600, "channel": 1, "highBaud": false, "kind": "sw", "serialObj": "swSerial", "shortTag": "SW" } },
   "usbCurrent": {
-    "base": 45,
-    "breakdown": [
-      "K-Comp V2 base: 45 mA",
-      "Onboard OLED: 20 mA",
-      "Onboard Red LED: 15 mA",
-      "Motion & Tilt Sensor (IMU): 4 mA",
-      "Angle Servo Motor (0–180°): 180 mA",
-      "USB Keyboard & Mouse Adapter: 25 mA"
+    "lines": [
+      { "amount": 45, "label": "K-Comp V2 base" },
+      { "amount": 20, "label": "Onboard OLED" },
+      { "amount": 15, "label": "Onboard Red LED" },
+      { "amount": 2, "label": "Onboard Pot" },
+      { "amount": 1, "label": "Onboard START" },
+      { "amount": 1, "label": "Onboard SELECT" },
+      { "amount": 4, "label": "Motion & Tilt Sensor (IMU)" },
+      { "amount": 180, "label": "Angle Servo Motor (0–180°)" },
+      { "amount": 25, "label": "USB Keyboard & Mouse Adapter" }
     ],
-    "extMa": 209,
-    "onboardMa": 39,
     "total": 293
   },
   "warnings": [

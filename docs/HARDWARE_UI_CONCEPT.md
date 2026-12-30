@@ -586,7 +586,7 @@ IDs are assigned when the rows move into `BACKLOG.md` after the decisions.
   2. **Hidden Board resources for Beginners:** if a Beginner places a PWM actuator or UART module, that resource should appear **just-in-time** in `Board` (in plain language) rather than remaining invisible.
 - **Board resource interactivity & transparency:**
   - **Category spotlight:** hovering or clicking a resource heading (e.g. `PWM (analogWrite)`) highlights *all* pins of that capability on the board at once (with a tap-to-pin toggle on touch) — directly answering *"which pins can dim an LED?"*.
-  - **Expandable budget breakdowns:** clicking `5V CURRENT` or `MEMORY (SRAM)` expands the existing `cur.breakdown` / `sramInfo.breakdown` top consumers (`MQ-135: 150 mA`, `OLED buffer: 1024 B`).
+  - **Expandable budget breakdowns:** clicking `5V CURRENT` or `MEMORY (SRAM)` expands the existing `usbCurrent.lines` / `sram.lines` top consumers (`MQ-135: 150 mA`, `OLED buffer: 1030 B`).
   - **Inline timer coupling in the pin picker:** show shared timer pairs at decision time (e.g. `~D9 (Timer1) · ~D10 (Timer1 — shared with Servo)`).
 - **Hardware ↔ Code bridge:** add a `Show in Code →` link in the module detail (and show the generated instance/pin identifier at Intermediate/Pro) to connect physical pins directly to generated code.
 - **DIP S1 card clarity:** indicate physical switch orientation (`ON ↑ / OFF ↓` matching the PCB silkscreen), show per-switch role on hover/tap (especially `S1-1: Auto-Reset`) with board highlight, and decide explicitly whether the graphic is read-only instruction or an interactive toggle.
@@ -684,7 +684,7 @@ The check from §12.1 in the real app (EN, DE and SQ) is still to do.
 
 They came up while building the mockup and do not depend on the UI decisions.
 1. **Joystick axes:** in `board.json` the pins say A1 = VRX and A2 = VRY, but `onboard_joystick` says "A2 (VRX) / A1 (VRY)". One of them is wrong.
-2. **OLED buffer:** the i18n text says 1024 B (Full) and 160 B (Paged); `board.json` `modeVariants` say 1030 B and 136 B. The mockup uses `board.json`.
+2. **OLED buffer:** the i18n text says 1024 B (Full) and 160 B (Paged); `board.json` `modeVariants` say 1030 B and 136 B. The mockup uses `board.json`. *(Solved with `#218`: the texts have the numbers of `board.json`.)*
 3. **HF-22:** the lab sheet treats `SDO` and `DO` as unassigned and counts them as jumper wires (16 instead of 14).
 4. **§12.1** writes `Board 9`. The Board badge counts free signal pins: 10 for `env_station` (9 digital + A0), as in the §6 diagram.
 

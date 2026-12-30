@@ -4,10 +4,11 @@
 import { normalizeCodeProfile } from '../code-profiles';
 import { isOptionalPin } from '../pin-tiers';
 import { CATALOG, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
-import { tComp } from '../../i18n/index';
+import { t, tComp } from '../../i18n/index';
 import { boardOf, boardSupportsExternalModules } from '../../boards';
 import type {
   ActiveComponentInstance,
+  BoardOnboardModeVariant,
   BoardProfile,
   ComponentDef,
   ComponentPinSpec,
@@ -41,6 +42,11 @@ export function countActiveByCompId({ active }: Pick<Design, 'active'>, compId: 
 export function getDisplayLabel(def: ComponentDef | null | undefined): string {
   if (!def) return '';
   return tComp(def, 'friendlyName') || def.friendlyName || def.name;
+}
+
+/** What a mode of a part of the board is called, like *Paged* for the OLED. */
+export function getModeLabel(mode: BoardOnboardModeVariant): string {
+  return mode.shortLabelKey ? t(mode.shortLabelKey) : mode.shortLabel;
 }
 
 export interface EffectiveCardinalityLimit {

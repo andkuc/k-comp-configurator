@@ -32,8 +32,8 @@ function makeDerived(): DerivedWorkspace {
     warnings: [
       { critical: false, text: 'Timer1 PWM on D9/D10 disabled while servo active' }
     ],
-    sram: { used: 680, total: 2048, breakdown: [] },
-    usbCurrent: { total: 120, base: 45, onboardMa: 0, extMa: 75, breakdown: [] }
+    sram: { used: 680, total: 2048, lines: [], tip: null },
+    usbCurrent: { total: 120, lines: [] }
   };
 }
 

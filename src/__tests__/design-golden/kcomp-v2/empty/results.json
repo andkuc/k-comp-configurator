@@ -270,10 +270,10 @@
     "TOP_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
   "shieldSummary": null,
-  "sram": { "breakdown": ["System base & Serial: 210 B"], "total": 2048, "used": 210 },
+  "sram": { "lines": [{ "amount": 210, "label": "System base & Serial" }], "tip": null, "total": 2048, "used": 210 },
   "supplies": [],
   "supplyLoads": [],
   "uartAssignments": {},
-  "usbCurrent": { "base": 45, "breakdown": ["K-Comp V2 base: 45 mA"], "extMa": 0, "onboardMa": 0, "total": 45 },
+  "usbCurrent": { "lines": [{ "amount": 45, "label": "K-Comp V2 base" }], "total": 45 },
   "warnings": []
 }

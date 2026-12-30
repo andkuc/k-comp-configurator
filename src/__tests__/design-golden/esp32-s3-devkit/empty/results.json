@@ -64,10 +64,10 @@
     "RST": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
   "shieldSummary": null,
-  "sram": { "breakdown": ["System base & Serial: 32.0 KB B"], "total": 524288, "used": 32768 },
+  "sram": { "lines": [{ "amount": 32768, "label": "System base & Serial" }], "tip": null, "total": 524288, "used": 32768 },
   "supplies": [],
   "supplyLoads": [],
   "uartAssignments": {},
-  "usbCurrent": { "base": 80, "breakdown": ["K-Comp V2 base: 80 mA"], "extMa": 0, "onboardMa": 0, "total": 80 },
+  "usbCurrent": { "lines": [{ "amount": 80, "label": "ESP32-S3 DevKit base" }], "total": 80 },
   "warnings": []
 }

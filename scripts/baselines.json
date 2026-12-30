@@ -67,7 +67,7 @@
     "src/ui/modals/component-info.ts#buildRichPinMappingHtml.*": 37,
     "src/ui/modals/component-info.ts#openComponentInfo": 66,
     "src/ui/modals/labsheet.ts#buildBomData": 41,
-    "src/ui/modals/labsheet.ts#openPrintStopSheet": 62,
+    "src/ui/modals/labsheet.ts#openPrintStopSheet": 56,
     "src/ui/modals/onboard-info.ts#openOnboardInfo": 68,
     "src/ui/patterns/guide-modal.ts#openBlockInfo": 31,
     "src/ui/shortcuts.ts#bindGlobalShortcuts.*": 40,

@@ -6,6 +6,7 @@ import { state } from '../../store/state';
 import { $, bindHwHover } from '../dom-utils';
 import { t, tOnboard } from '../../i18n/index';
 import { boardOf, getActiveOnboardVariant, getOnboardDipIds } from '../../boards';
+import { getModeLabel } from '../../core/hardware';
 import { appBus } from '../../store/bus';
 import { uiSessionStore } from '../../store/ui-session';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
@@ -111,9 +112,7 @@ export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardS
     const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
     const tag = dipIds.length
       ? `S1-${dipIds.join(',')}`
-      : (activeVariant
-          ? (activeVariant.shortLabelKey ? t(activeVariant.shortLabelKey) : activeVariant.shortLabel)
-          : (ob.pinInfo || '').split(' ')[0]);
+      : (activeVariant ? getModeLabel(activeVariant) : (ob.pinInfo || '').split(' ')[0]);
 
     return html`
       <div class="ob-pill ${isOn ? 'active' : ''} ${isBlocked ? 'ext-blocked' : ''}"

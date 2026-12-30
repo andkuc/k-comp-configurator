@@ -57,10 +57,10 @@
     "VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
   "shieldSummary": null,
-  "sram": { "breakdown": ["System base & Serial: 20 B"], "total": 512, "used": 20 },
+  "sram": { "lines": [{ "amount": 20, "label": "System base" }], "tip": null, "total": 512, "used": 20 },
   "supplies": [],
   "supplyLoads": [],
   "uartAssignments": {},
-  "usbCurrent": { "base": 4, "breakdown": ["K-Comp V2 base: 4 mA"], "extMa": 0, "onboardMa": 0, "total": 4 },
+  "usbCurrent": { "lines": [{ "amount": 4, "label": "Tiny Arc Buddy base" }], "total": 4 },
   "warnings": []
 }

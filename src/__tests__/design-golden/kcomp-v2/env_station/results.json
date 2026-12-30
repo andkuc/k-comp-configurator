@@ -374,17 +374,17 @@
   },
   "shieldSummary": null,
   "sram": {
-    "breakdown": [
-      "System base & Serial: 210 B",
-      "OLED (Full): 1030 B",
-      "START: 26 B",
-      "SELECT: 26 B",
-      "Pressure & Temp Sensor: 30 B",
-      "Humidity & Temp Sensor: 1 B",
-      "Air Quality Gas Sensor: 44 B",
-      "Waterproof Temp Probe: 12 B",
-      "Tip: Switch OLED to Paged to save 894 B RAM"
+    "lines": [
+      { "amount": 210, "label": "System base & Serial" },
+      { "amount": 1030, "label": "OLED (Full)" },
+      { "amount": 26, "label": "START" },
+      { "amount": 26, "label": "SELECT" },
+      { "amount": 30, "label": "Pressure & Temp Sensor" },
+      { "amount": 1, "label": "Humidity & Temp Sensor" },
+      { "amount": 44, "label": "Air Quality Gas Sensor" },
+      { "amount": 12, "label": "Waterproof Temp Probe" }
     ],
+    "tip": "Tip: Switch OLED to Paged to save 894 B RAM",
     "total": 2048,
     "used": 1379
   },
@@ -392,17 +392,16 @@
   "supplyLoads": [],
   "uartAssignments": {},
   "usbCurrent": {
-    "base": 45,
-    "breakdown": [
-      "K-Comp V2 base: 45 mA",
-      "Onboard OLED: 20 mA",
-      "Pressure & Temp Sensor: 3 mA",
-      "Humidity & Temp Sensor: 4 mA",
-      "Air Quality Gas Sensor: 150 mA",
-      "Waterproof Temp Probe: 3 mA"
+    "lines": [
+      { "amount": 45, "label": "K-Comp V2 base" },
+      { "amount": 20, "label": "Onboard OLED" },
+      { "amount": 1, "label": "Onboard START" },
+      { "amount": 1, "label": "Onboard SELECT" },
+      { "amount": 3, "label": "Pressure & Temp Sensor" },
+      { "amount": 4, "label": "Humidity & Temp Sensor" },
+      { "amount": 150, "label": "Air Quality Gas Sensor" },
+      { "amount": 3, "label": "Waterproof Temp Probe" }
     ],
-    "extMa": 160,
-    "onboardMa": 22,
     "total": 227
   },
   "warnings": [

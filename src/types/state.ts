@@ -72,18 +72,25 @@ export interface WarningItem {
   target?: FlashTargetOptions | null;
 }
 
-export interface SramBreakdown {
-  used: number;
-  total: number;
-  breakdown: string[];
+/** A part of the design and how much of something it takes. The view adds the unit. */
+export interface BudgetLine {
+  readonly label: string;
+  readonly amount: number;
 }
 
+/** Static SRAM in bytes. `used` is the sum of the lines. */
+export interface SramBreakdown {
+  readonly used: number;
+  readonly total: number;
+  readonly lines: ReadonlyArray<BudgetLine>;
+  /** What another mode of a part would save. */
+  readonly tip: string | null;
+}
+
+/** Current from the 5 V rail in mA. `total` is the sum of the lines. */
 export interface UsbCurrentEstimate {
-  total: number;
-  base: number;
-  onboardMa: number;
-  extMa: number;
-  breakdown: string[];
+  readonly total: number;
+  readonly lines: ReadonlyArray<BudgetLine>;
 }
 
 export interface PinClaim {

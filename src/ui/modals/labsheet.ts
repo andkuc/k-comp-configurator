@@ -3,19 +3,19 @@
 // Multi-Board Printable Hardware Lab Sheet (BOM, Jumper Counts, Board Config & STOPP-Punkt Sign-Off)
 import { APP_VERSION, COPYRIGHT_AUTHOR, COPYRIGHT_YEARS, CONFIGURATOR_REPO_URL } from '../../core/constants';
 import { html, type Html } from '../../core/html';
-import { formatRamAmount } from '../../core/ram-format';
+import { formatRam } from '../../core/ram-format';
 import { state } from '../../store/state';
 import { getCleanProjectName } from '../../core/project-name';
 import { $ } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
-import { getCompDef, getDisplayLabel, moduleRequires5vLogicWarning } from '../../core/hardware';
+import { getCompDef, getDisplayLabel, getModeLabel, moduleRequires5vLogicWarning } from '../../core/hardware';
 import { setHtml } from '../markup';
 import { getCanvasDrawing, wireKeyOf } from '../workbench/canvas-drawing';
 import { takeCleanPicture } from '../workbench/clean-picture';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
 import { carrierOf, getActiveOnboardVariant } from '../../boards';
 import { projectStore } from '../../store';
-import type { DerivedWorkspace } from '../../types';
+import type { BoardProfile, DerivedWorkspace } from '../../types';
 import { buildSupplyBomLines } from './labsheet-supply';
 import { listJumperPins, listSupplyWires, listWiredPins, needsMotorSupply, pinDestination } from './labsheet-wires';
 
@@ -215,6 +215,14 @@ function buildBomData({ board, supplies }: DerivedWorkspace) {
   };
 }
 
+/** The mode of a part that has several, like the OLED of the K-Comp V2. On other boards the logic level. */
+function describeVariant(board: BoardProfile): { label: string; value: string } {
+  const ob = board.onboardPeripherals.find((o) => o.modeVariants?.length);
+  if (!ob) return { label: t('print.kpiLogic'), value: `${board.electrical.logicVoltage}V Logic${carrierOf(state) ? ' · Breadboard' : ''}` };
+  const mode = state.onboard[ob.id] ? getActiveOnboardVariant(ob, state.onboardVariants) : null;
+  return { label: t('print.kpiOled'), value: mode ? `${getModeLabel(mode)} (${formatRam(mode.sramBytes)})` : t('print.oledDisabled') };
+}
+
 export function openPrintStopSheet() {
   const heading = $('#printModalHeading');
   const subtitle = $('#printModalSubtitle');
@@ -225,14 +233,12 @@ export function openPrintStopSheet() {
   $('#btnPrintShareLink')?.classList.add('hidden');
   const derived = projectStore.getDerived();
   const { board, dipStates, warnings, uartAssignments, supplies } = derived;
-  const modeOb = board.onboardPeripherals.find((o) => o.modeVariants?.length);
-  const hasModeToggle = Boolean(modeOb);
   const carrierActive = Boolean(carrierOf(state));
 
   const sramUsed = derived.sram.used;
   const sramPct = Math.round((sramUsed / board.electrical.sramBytes) * 100);
-  const ramFmt = formatRamAmount(sramUsed, board.electrical.sramBytes);
   const current = derived.currentBudget;
+  const variant = describeVariant(board);
 
   // The picture first: drawing the canvas works out the rails and feeders that the BOM counts
   const picture = takeCleanPicture();
@@ -461,8 +467,8 @@ export function openPrintStopSheet() {
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiBoard')}</div><div class="print-kpi-val">${board.name}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiJumpers')}</div><div class="print-kpi-val">${jumperKpiVal}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiCurrent')}</div><div class="print-kpi-val">~${current.total} mA / ${current.max} mA</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiSram')}</div><div class="print-kpi-val">${sramPct}% (${ramFmt.usedStr} / ${ramFmt.totalStr})</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${hasModeToggle ? t('print.kpiOled') : t('print.kpiLogic')}</div><div class="print-kpi-val">${hasModeToggle && modeOb ? (state.onboard[modeOb.id] ? (getActiveOnboardVariant(modeOb, state.onboardVariants)?.isLowMemory ? t('print.oledPagedVal') : t('print.oledFullVal')) : t('print.oledDisabled')) : `${board.electrical.logicVoltage}V Logic${carrierActive ? ' · Breadboard' : ''}`}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiSram')}</div><div class="print-kpi-val">${sramPct}% (${formatRam(sramUsed)} / ${formatRam(board.electrical.sramBytes)})</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${variant.label}</div><div class="print-kpi-val">${variant.value}</div></div>
     </div>
 
     <div class="print-svg-box"></div>

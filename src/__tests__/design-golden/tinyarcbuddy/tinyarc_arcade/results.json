@@ -93,11 +93,25 @@
     "VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
   "shieldSummary": null,
-  "sram": { "breakdown": ["System base & Serial: 20 B", "Buttons: 18 B", "Buzzer: 1 B"], "total": 512, "used": 39 },
+  "sram": {
+    "lines": [{ "amount": 20, "label": "System base" }, { "amount": 18, "label": "Buttons" }, { "amount": 1, "label": "Buzzer" }],
+    "tip": null,
+    "total": 512,
+    "used": 39
+  },
   "supplies": [],
   "supplyLoads": [],
   "uartAssignments": {},
-  "usbCurrent": { "base": 4, "breakdown": ["K-Comp V2 base: 4 mA", "Onboard OLED: 12 mA"], "extMa": 0, "onboardMa": 22, "total": 26 },
+  "usbCurrent": {
+    "lines": [
+      { "amount": 4, "label": "Tiny Arc Buddy base" },
+      { "amount": 12, "label": "Onboard OLED" },
+      { "amount": 1, "label": "Onboard Buttons" },
+      { "amount": 8, "label": "Onboard Buzzer" },
+      { "amount": 1, "label": "Onboard EEPROM" }
+    ],
+    "total": 26
+  },
   "warnings": [
     {
       "advisory": true,

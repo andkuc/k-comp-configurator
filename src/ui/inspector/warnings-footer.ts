@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Footer Resource Gauges (SRAM / 5V USB Current), Clickable Warnings Bar & Canvas Tooltips
 import { html, type Html } from '../../core/html';
-import { formatRamAmount } from '../../core/ram-format';
+import { formatRam } from '../../core/ram-format';
 import { state } from '../../store/state';
 import { $ } from '../dom-utils';
 import { openSheet } from '../layout/sheet';
@@ -10,26 +10,22 @@ import { t } from '../../i18n/index';
 import { boardOf, getActiveOnboardVariant } from '../../boards';
 import { appBus } from '../../store/bus';
 import { reassignComponentPin, toggleOnboardComponent } from '../../store/project';
-import type { DerivedWorkspace, SramBreakdown, WarningItem, WarningQuickAction } from '../../types';
+import type { BudgetLine, DerivedWorkspace, SramBreakdown, WarningItem, WarningQuickAction } from '../../types';
 import { offersSupply } from '../circuit-scope';
 import { setHtml } from '../markup';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 
-export function renderSram(sramInfo: SramBreakdown | number | null | undefined): void {
-  const isObj = typeof sramInfo === 'object' && sramInfo !== null;
-  const used = isObj ? sramInfo.used : Number(sramInfo || 0);
-  const total = isObj ? sramInfo.total : boardOf(state).electrical.sramBytes;
-  const breakdown = isObj && Array.isArray(sramInfo.breakdown) ? sramInfo.breakdown : [];
+/** A tooltip: the sum, below it what it is made of. */
+const budgetTitle = (head: string, lines: ReadonlyArray<BudgetLine>, amountText: (amount: number) => string, tip: string | null = null): string =>
+  [head, ...lines.map(({ label, amount }) => `${label}: ${amountText(amount)}`), ...(tip ? [tip] : [])].join('\n');
+
+export function renderSram({ used, total, lines, tip }: SramBreakdown): void {
   const pct = Math.min(100, Math.round((used / total) * 100));
   const pill = $('#sramText') as HTMLElement | null;
   if (pill) {
     const lvl = pct >= 85 ? 'danger' : pct >= 70 ? 'warn' : 'ok';
     setHtml(pill, html`<span class="gauge-lbl">SRAM ${pct}%</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`);
-    const fmt = formatRamAmount(used, total);
-    const head = total >= 16384
-      ? `RAM: ${fmt.usedStr} / ${fmt.totalStr} (${pct}%)`
-      : t('bottom.sramTitle', { used, total });
-    pill.title = breakdown.length ? `${head}\n${breakdown.join('\n')}` : head;
+    pill.title = budgetTitle(t('bottom.sramTitle', { used: formatRam(used), total: formatRam(total) }), lines, formatRam, tip);
     pill.className = 'sram-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
   }
 
@@ -58,7 +54,7 @@ export function renderCurrent({ usbCurrent, currentBudget }: Pick<DerivedWorkspa
   const lvl = total >= max * 0.9 ? 'danger' : total >= max * 0.7 ? 'warn' : 'ok';
   setHtml(pill, html`<span class="gauge-lbl">${ref ?? '5V'} ~${total}mA</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`);
   const head = ref ? t('bottom.currentTitleSource', { ref, total, max }) : t('bottom.currentTitle', { total, max });
-  pill.title = `${head}\n${usbCurrent.breakdown.join('\n')}`;
+  pill.title = budgetTitle(head, usbCurrent.lines, (ma) => `${ma} mA`);
   pill.className = 'sram-pill current-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
 }
 

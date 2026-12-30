@@ -4,102 +4,74 @@
 import { boardOf, getActiveOnboardVariant } from '../../boards';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard } from '../../i18n/index';
-import type { BoardProfile, CurrentBudget, Design, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate } from '../../types';
+import type {
+  BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BudgetLine, CurrentBudget, Design, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate
+} from '../../types';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
 import { boardCurrentOf, computeSupplyStatuses } from '../power';
-import { formatRamAmount } from '../ram-format';
+import { formatRam } from '../ram-format';
 import { summarizeShieldDocument } from '../shield-summary';
-import { getCompDef, getDisplayLabel } from './catalog-queries';
+import { getCompDef, getDisplayLabel, getModeLabel } from './catalog-queries';
+
+/** The sum comes from the lines, so the two cannot differ. What takes nothing has no line. */
+function addUp(parts: ReadonlyArray<BudgetLine>): { sum: number; lines: BudgetLine[] } {
+  const lines = parts.filter(({ amount }) => amount > 0);
+  return { sum: lines.reduce((sum, { amount }) => sum + amount, 0), lines };
+}
 
 export function computeSramBreakdown(design: Design): SramBreakdown {
   const board = boardOf(design);
-  const activeProfile = normalizeCodeProfile(design.codeProfile, board);
-  const base = board.electrical.sramBaseOverheadBytes;
-  const total = board.electrical.sramBytes;
-  let used = base;
-  const fmtBase = formatRamAmount(base, total).usedStr;
-  const breakdown: string[] = [
-    t('sram.base', { bytes: total >= 16384 ? fmtBase : `${base} B` }).replace(' B B', ' B')
-  ];
+  const profile = normalizeCodeProfile(design.codeProfile, board);
+  const pack = getDriverPackForProfile(profile, board.mcu, board.defaultDriverPackId);
+  const sramOf = (id: string) => getDriverForComponent(id, profile, board.mcu, board.defaultDriverPackId)?.sramBytes;
+  const sramOfMode = (ob: BoardOnboardPeripheral, mode: BoardOnboardModeVariant): number => {
+    const ownDriver = pack && mode.driverId ? getDriverById(mode.driverId, pack.packId) : null;
+    return sramOf(ob.id)?.variants?.[mode.id] ?? ownDriver?.sramBytes.default ?? mode.sramBytes;
+  };
 
-  const activePack = getDriverPackForProfile(activeProfile, board.mcu, board.defaultDriverPackId);
-  let hasLowMemoryTip = false;
+  const { sramBaseOverheadBytes, sramBytes } = board.electrical;
+  const parts: BudgetLine[] = [
+    { label: t(board.capabilities.hardwareUartCount > 0 ? 'sram.baseSerial' : 'sram.base'), amount: sramBaseOverheadBytes }
+  ];
+  let tip: string | null = null;
   for (const ob of board.onboardPeripherals) {
     if (!design.onboard[ob.id]) continue;
-    const activeVariant = getActiveOnboardVariant(ob, design.onboardVariants);
-    const packDrv = getDriverForComponent(ob.id, activeProfile, board.mcu, board.defaultDriverPackId);
-    if (activeVariant && ob.modeVariants?.length) {
-      const varDrv = activePack && activeVariant.driverId ? getDriverById(activeVariant.driverId, activePack.packId) : null;
-      const fromPack = packDrv?.sramBytes.variants?.[activeVariant.id] ?? varDrv?.sramBytes.default;
-      const b = fromPack ?? activeVariant.sramBytes;
-      used += b;
-      const modeLbl = activeVariant.shortLabelKey ? t(activeVariant.shortLabelKey) : activeVariant.shortLabel;
-      breakdown.push(t('sram.oledItem', { mode: modeLbl, bytes: b }));
-      if (!activeVariant.isLowMemory && ob.modeVariants.some((v) => v.isLowMemory)) {
-        hasLowMemoryTip = true;
-      }
-    } else {
-      const b = packDrv?.sramBytes.default ?? (ob.sram || 0);
-      used += b;
-      if (b > 0) {
-        const bLbl = b >= 4096 ? `${(b / 1024).toFixed(1)} KB` : `${b} B`;
-        breakdown.push(`${tOnboard(board, ob, 'shortName')}: ${bLbl}`);
-      }
+    const name = tOnboard(board, ob, 'shortName');
+    const mode = getActiveOnboardVariant(ob, design.onboardVariants);
+    if (!mode) {
+      parts.push({ label: name, amount: sramOf(ob.id)?.default ?? ob.sram });
+      continue;
     }
+    const amount = sramOfMode(ob, mode);
+    parts.push({ label: `${name} (${getModeLabel(mode)})`, amount });
+    const smaller = mode.isLowMemory ? undefined : ob.modeVariants?.find((m) => m.isLowMemory);
+    if (smaller) tip = t('sram.modeTip', { name, mode: getModeLabel(smaller), saved: formatRam(amount - sramOfMode(ob, smaller)) });
   }
-
-  for (const inst of design.active) {
-    const def = getCompDef(inst.compId);
-    if (!def) continue;
-    const packDrv = getDriverForComponent(inst.compId, activeProfile, board.mcu, board.defaultDriverPackId);
-    const b = packDrv?.sramBytes.default ?? (def.sram || 0);
-    used += b;
-    if (b > 0) breakdown.push(`${getDisplayLabel(def)}: ${b} B`);
+  for (const { compId } of design.active) {
+    const def = getCompDef(compId);
+    if (def) parts.push({ label: getDisplayLabel(def), amount: sramOf(compId)?.default ?? def.sram ?? 0 });
   }
+  parts.push({ label: t('sram.blocks'), amount: computeCodeBlocksSramFromList(design.codeBlocks) });
 
-  const blkBytes = computeCodeBlocksSramFromList(design.codeBlocks);
-  if (blkBytes > 0) {
-    used += blkBytes;
-    breakdown.push(t('sram.blocksItem', { bytes: blkBytes }));
-  }
-
-  if (hasLowMemoryTip) {
-    breakdown.push(t('sram.oledSaveTip'));
-  }
-
-  return { used, total, breakdown };
+  const { sum, lines } = addUp(parts);
+  return { used: sum, total: sramBytes, lines, tip };
 }
 
 export function computeUsbCurrent(design: Design): UsbCurrentEstimate {
   const board = boardOf(design);
-  const base = board.electrical.baseCurrentMa;
-  let onboardMa = 0;
-  const breakdown: string[] = [t('current.base', { ma: base })];
-
-  for (const ob of board.onboardPeripherals) {
-    if (!design.onboard[ob.id]) continue;
-    const m = ob.currentMa || 0;
-    onboardMa += m;
-    if (m >= 10) breakdown.push(t('current.onboard', { name: tOnboard(board, ob, 'shortName'), ma: m }));
-  }
-
-  let extMa = 0;
-  for (const inst of design.active) {
-    const def = getCompDef(inst.compId);
-    if (!def) continue;
-    const m = boardCurrentOf(def, inst);
-    extMa += m;
-    if (m > 0) breakdown.push(`${getDisplayLabel(def)}: ${m} mA`);
-  }
-
-  const shieldSum = summarizeShieldDocument(design.shield, board);
-  if (shieldSum && shieldSum.estimatedCurrentMa > 0) {
-    extMa += shieldSum.estimatedCurrentMa;
-    breakdown.push(`Shield PCB: ${shieldSum.estimatedCurrentMa} mA`);
-  }
-
-  return { total: base + onboardMa + extMa, base, onboardMa, extMa, breakdown };
+  const { sum, lines } = addUp([
+    { label: t('current.base', { board: board.shortName }), amount: board.electrical.baseCurrentMa },
+    ...board.onboardPeripherals
+      .filter((ob) => design.onboard[ob.id])
+      .map((ob) => ({ label: t('current.onboard', { name: tOnboard(board, ob, 'shortName') }), amount: ob.currentMa ?? 0 })),
+    ...design.active.flatMap((inst) => {
+      const def = getCompDef(inst.compId);
+      return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst) }] : [];
+    }),
+    { label: 'Shield PCB', amount: summarizeShieldDocument(design.shield, board)?.estimatedCurrentMa ?? 0 }
+  ]);
+  return { total: sum, lines };
 }
 
 /** Batteries and adapters of the circuit, judged with the estimated current of the board (`boardMa`) and of the modules on them. */

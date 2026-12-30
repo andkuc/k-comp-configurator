@@ -141,7 +141,7 @@ describe('Bidirectional Logical Signal Synthesis -> Netlist, Rules, Codegen (C++
 
     // 3. USB power budget includes Shield current
     const usb = derive().usbCurrent;
-    expect(usb.breakdown.some((b) => b.startsWith('Shield PCB:'))).toBe(true);
+    expect(usb.lines.some(({ label }) => label === 'Shield PCB')).toBe(true);
 
     // 4. C++ Codegen emits clean helpers for all 3 Shield signals
     const cpp = buildSketchString(state, derived);

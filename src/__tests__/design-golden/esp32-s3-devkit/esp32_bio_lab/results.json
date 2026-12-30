@@ -348,14 +348,15 @@
   },
   "shieldSummary": null,
   "sram": {
-    "breakdown": [
-      "System base & Serial: 32.0 KB B",
-      "Wi-Fi/BLE: 48.0 KB",
-      "Heart Rate & Oxygen Sensor: 58 B",
-      "ECG Heart Signal Sensor: 35 B",
-      "GPS Location Receiver: 242 B",
-      "Fingerprint Scanner: 90 B"
+    "lines": [
+      { "amount": 32768, "label": "System base & Serial" },
+      { "amount": 49152, "label": "Wi-Fi/BLE" },
+      { "amount": 58, "label": "Heart Rate & Oxygen Sensor" },
+      { "amount": 35, "label": "ECG Heart Signal Sensor" },
+      { "amount": 242, "label": "GPS Location Receiver" },
+      { "amount": 90, "label": "Fingerprint Scanner" }
     ],
+    "tip": null,
     "total": 524288,
     "used": 82345
   },
@@ -366,17 +367,14 @@
     "inst_4": { "badgeLabel": "HW-UART1", "baud": 57600, "channel": 1, "highBaud": true, "kind": "hw", "serialObj": "Serial1", "shortTag": "HW-U1" }
   },
   "usbCurrent": {
-    "base": 80,
-    "breakdown": [
-      "K-Comp V2 base: 80 mA",
-      "Onboard Wi-Fi/BLE: 120 mA",
-      "Heart Rate & Oxygen Sensor: 20 mA",
-      "ECG Heart Signal Sensor: 5 mA",
-      "GPS Location Receiver: 45 mA",
-      "Fingerprint Scanner: 75 mA"
+    "lines": [
+      { "amount": 80, "label": "ESP32-S3 DevKit base" },
+      { "amount": 120, "label": "Onboard Wi-Fi/BLE" },
+      { "amount": 20, "label": "Heart Rate & Oxygen Sensor" },
+      { "amount": 5, "label": "ECG Heart Signal Sensor" },
+      { "amount": 45, "label": "GPS Location Receiver" },
+      { "amount": 75, "label": "Fingerprint Scanner" }
     ],
-    "extMa": 145,
-    "onboardMa": 120,
     "total": 345
   },
   "warnings": []
