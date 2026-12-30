@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative 15-Tool Registry, Skill/Phase Filtering & Vertical Left Icon-Rail Renderer for Shield PCB Editor
 import { html, type Html } from '../../../core/html';
+import { listPartsFromHardware } from '../../../core/shield';
+import type { ShieldDocument } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import {
   meetsShieldSkill,
@@ -250,11 +252,11 @@ export function renderShieldToolRailHtml(params: {
   activeTool: ShieldToolId;
   phase: ShieldPhase;
   bomOpen: boolean;
-  bomCount: number;
+  doc: ShieldDocument | null;
   caps: ShieldSkillCapabilities;
   t: WorkspaceContext['t'];
 }): Html {
-  const { activeTool, phase, bomOpen, bomCount, caps, t } = params;
+  const { activeTool, phase, bomOpen, doc, caps, t } = params;
   const visible = getVisibleToolsForRail(caps, phase);
 
   let lastGroup: ShieldToolGroup | null = null;
@@ -281,9 +283,9 @@ export function renderShieldToolRailHtml(params: {
   const bomIcon = html`<svg ${ICO_ATTRS}><rect x="3" y="3.5" width="12" height="11" rx="1.5"/><path d="M6.5 7h5M6.5 10.5h5"/></svg>`;
   return html`
     <nav class="shield-tool-rail" aria-label="${t('shield.toolsLabel')}">
-      <button type="button" class="shield-rail-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${String(bomOpen)}" aria-label="${t('shield.toggleBomPanel')}: ${bomCount}" title="${t('shield.toggleBomPanel')}">
+      <button type="button" class="shield-rail-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${String(bomOpen)}" aria-label="${t('shield.toggleBomPanel')}: ${listPartsFromHardware(doc).length}" title="${t('shield.toggleBomPanel')}">
         ${bomIcon}
-        <span class="shield-rail-count">${bomCount}</span>
+        <span class="shield-rail-count">${listPartsFromHardware(doc).length}</span>
       </button>
       <span class="shield-rail-sep" aria-hidden="true"></span>
       ${toolButtons}

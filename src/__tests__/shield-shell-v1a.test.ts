@@ -265,7 +265,7 @@ describe('Shield v1a — Session Store & De-Duplicated Shell Templates', () => {
       activeTool: 'select',
       phase: 'place',
       bomOpen: true,
-      bomCount: 3,
+      doc: null,
       caps: pro,
       t: tMock
     }));

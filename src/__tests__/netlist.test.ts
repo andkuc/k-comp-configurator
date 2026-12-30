@@ -104,8 +104,8 @@ describe('Pure Headless Electrical Netlist Engine (v0.2.9)', () => {
     state.circuit = circuitWith(KCOMP_V2_BOARD, ledOn('NET_D8', 0, 0));
     const before = derive().netlist;
     const { doc } = syncHardwareAndCircuitToShield({ board: KCOMP_V2_BOARD, catalog: CATALOG, activeModules: state.active, circuit: state.circuit });
-    const testPoint = { ...createPlacedPart(doc, 'TestPoint_1mm', 30_000, 30_000)!, padNets: { '1': 'NET_GND' } };
-    state.shield = { ...doc, parts: [...doc.parts, testPoint] };
+    const jumper = { ...createPlacedPart(doc, 'Jumper_Wire_RM10.16mm', 30_000, 30_000)!, padNets: { '1': 'NET_GND', '2': 'NET_GND' } };
+    state.shield = { ...doc, parts: [...doc.parts, jumper] };
     expect(doc.parts.filter((p) => p.sourceModuleInstanceId || p.sourceCircuitPartId)).toHaveLength(4);
     expect(derive().netlist).toEqual(before);
 

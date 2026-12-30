@@ -26,6 +26,7 @@ import {
   ensurePinRowModuleFootprint,
   getCachedFootprintDef,
   getFootprintDef,
+  isMechanicalRole,
   mmToUm,
   moduleMountModes,
   registerDynamicFootprint,
@@ -75,9 +76,9 @@ function ensureSyncedModuleFootprint(
   return ensurePinRowModuleFootprint(def, pinNames, isDirectSolder);
 }
 
-const MECH_ROLES = new Set(['base-header', 'mounting-hole', 'standoff', 'jumper', 'testpoint']);
-function isMechanicalRole(part: PlacedShieldPart): boolean {
-  return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && Boolean(part.role && MECH_ROLES.has(part.role));
+/** Whether a part belongs to the Shield itself and stays, whatever the Hardware view has. */
+function isOwnPart(part: PlacedShieldPart): boolean {
+  return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && isMechanicalRole(part.role);
 }
 
 /**
@@ -243,10 +244,10 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   const placementArea = createPlacementArea(resolveEffectiveOutline(baseDoc).outline, keepOuts);
 
   const takenIds = new Set<string>();
-  const nextParts = baseDoc.parts.filter(isMechanicalRole);
+  const nextParts = baseDoc.parts.filter(isOwnPart);
   /** Still without a place. */
   const newParts = new Set<PlacedShieldPart>();
-  const fromSources = baseDoc.parts.filter((p) => !isMechanicalRole(p));
+  const fromSources = baseDoc.parts.filter((p) => !isOwnPart(p));
   const find = (matches: (p: PlacedShieldPart) => boolean): PlacedShieldPart | undefined => fromSources.find((p) => matches(p) && !takenIds.has(p.id));
   const take = (part: PlacedShieldPart, existing: PlacedShieldPart | undefined): void => {
     nextParts.push(part);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The netlist of a design: which pins hang on which net. It has two sources, the modules and the parts of the circuit.
 // The Shield is not one of them: it is a layout of just these modules and parts, and what it has besides (headers, screws, wire
-// jumpers, test points) connects nothing that was not connected before (#231).
+// jumpers) connects nothing that was not connected before (#231).
 import type {
   ActiveComponentInstance,
   BoardProfile,

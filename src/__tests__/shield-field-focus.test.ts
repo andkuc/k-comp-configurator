@@ -14,13 +14,14 @@ import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
+import { swapForGndPoints } from './helpers/shield-gnd-points';
 import { pointer } from './helpers/shield-touch-env';
 import { derive, state } from './helpers/project-state';
 
 const X = '[data-opt-part-x]';
 const Y = '[data-opt-part-y]';
 const FLIP = '.shield-options-bar [data-part-act="flip"]';
-const TEST_POINT = 'TestPoint_1mm';
+const JUMPER = 'Jumper_Wire_RM10.16mm';
 
 const originalWidth = window.innerWidth;
 const setWidth = (value: number): void => { Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value }); };
@@ -61,7 +62,7 @@ function place(footprintId: string, at = { x: 300, y: 300 }): void {
   click(`[data-place-fp^="${footprintId}"]`);
   mouse(at);
 }
-const testPoints = (): Array<{ xUm: number; yUm: number }> => state.shield!.parts.filter((p) => p.footprintId === TEST_POINT).map(({ xUm, yUm }) => ({ xUm, yUm }));
+const jumpers = (): Array<{ xUm: number; yUm: number }> => state.shield!.parts.filter((p) => p.footprintId === JUMPER).map(({ xUm, yUm }) => ({ xUm, yUm }));
 
 const change = (el: Element): void => { el.dispatchEvent(new Event('change', { bubbles: true })); };
 function type(sel: string, text: string): HTMLInputElement {
@@ -147,10 +148,10 @@ function openWithNets(width = 1440): void {
   open(width);
   for (const at of PADS) {
     if (width < 1024) click('[data-toggle-bom]');
-    place(TEST_POINT, at);
+    place(JUMPER, at);
   }
   key('Escape');
-  state.shield = { ...doc(), parts: doc().parts.map((p) => (p.footprintId === TEST_POINT ? { ...p, padNets: { '1': 'NET_GND' } } : p)) };
+  swapForGndPoints(JUMPER);
   lateRedraw();
   if (width >= 1024) click('[data-shield-phase="route"]');
 }
@@ -182,7 +183,7 @@ function touchCanvas(): void {
   for (const t of ['pointerdown', 'pointercancel']) pointer(q('.shield-canvas'), t, { x: 8, y: 8 });
   lateRedraw();
 }
-function openWithPart(width: number, footprintId = TEST_POINT): void {
+function openWithPart(width: number, footprintId = JUMPER): void {
   open(width);
   if (width < 1024) click('[data-toggle-bom]');
   place(footprintId);
@@ -193,6 +194,7 @@ function openWithPart(width: number, footprintId = TEST_POINT): void {
 beforeEach(() => {
   document.body.innerHTML = '';
   state.shield = null;
+  state.circuit = null;
   settingsStore.applyPreset('professional', false);
   for (const [prop, value] of [['clientWidth', 800], ['clientHeight', 600]] as const) {
     Object.defineProperty(HTMLCanvasElement.prototype, prop, { configurable: true, get: () => value });
@@ -204,6 +206,7 @@ afterEach(() => {
   mod.unmount();
   settingsStore.applyPreset('beginner', false);
   state.shield = null;
+  state.circuit = null;
   setWidth(originalWidth);
   for (const prop of ['clientWidth', 'clientHeight']) delete (HTMLCanvasElement.prototype as unknown as Record<string, unknown>)[prop];
 });
@@ -211,15 +214,15 @@ afterEach(() => {
 describe('#135 Enter goes on in the field', () => {
   it('X: the position is taken over, and Backspace edits the field instead of deleting the part', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     const old = type(X, '1200');
     enter();
-    expect(testPoints()[0].xUm, '1200 mil').toBe(30_480);
+    expect(jumpers()[0].xUm, '1200 mil').toBe(30_480);
     expect([old.isConnected, document.activeElement === q(X), q(X).value]).toEqual([false, true, '1200']);
     lateRedraw();
     expect(document.activeElement).toBe(q(X));
     for (const name of ['Backspace', 'Delete']) expect(key(name).defaultPrevented, name).toBe(false);
-    expect(testPoints()).toHaveLength(1);
+    expect(jumpers()).toHaveLength(1);
   });
 
   const tool = (id: string) => (): void => click(`[data-tool-mode="${id}"]`);
@@ -240,12 +243,12 @@ describe('#135 Enter goes on in the field', () => {
     ['height of a graphic', '[data-gfx-height]', '71', graphic],
     ['length of a standoff', '[data-st-len-input]', '12', () => place('Standoff', { x: 200, y: 200 })],
     ['diameter of a hole', '[data-mech-hole-diam]', '4.1', () => place('MountingHole_M3', { x: 200, y: 200 })],
-    ['name', '[data-opt-meta-input]', 'TP9', tool('name')],
+    ['name', '[data-opt-meta-input]', 'JP9', tool('name')],
     ['value', '[data-opt-meta-input]', 'VCC', tool('value')]
   ];
   it.each(FIELDS)('%s', (_name, sel, value, prepare) => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     prepare?.();
     const old = type(sel, value);
     enter();
@@ -258,9 +261,9 @@ describe('#135 Enter goes on in the field', () => {
 
   it('a text field has its caret at the end and is scrolled into view, its panel starts at the top again', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     click('[data-tool-mode="name"]');
-    type('[data-opt-meta-input]', 'TP9');
+    type('[data-opt-meta-input]', 'JP9');
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll; // not in jsdom
     enter();
@@ -288,7 +291,7 @@ describe('#135 Enter goes on in the field', () => {
 describe('#135 Tab or a click goes on to the next control', () => {
   it('X, Tab, Y: Y has the focus with all of its text selected, Shift+Tab goes back', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     const select = vi.spyOn(HTMLInputElement.prototype, 'select');
     type(X, '1200');
     leaveTo(Y, 'Tab');
@@ -299,12 +302,12 @@ describe('#135 Tab or a click goes on to the next control', () => {
     type(Y, '1450');
     leaveTo(X, 'Tab');
     expect(document.activeElement).toBe(q(X));
-    expect(testPoints()).toEqual([{ xUm: 30_480, yUm: 36_830 }]);
+    expect(jumpers()).toEqual([{ xUm: 30_480, yUm: 36_830 }]);
   });
 
   it('a click: the field without a selection, a button, and nothing that is gone', async () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     const select = vi.spyOn(HTMLInputElement.prototype, 'select');
     type(X, '1200');
     const pressed = q(Y);
@@ -329,9 +332,9 @@ describe('#135 Tab or a click goes on to the next control', () => {
     localStorage.setItem(SHIELD_GRID_STORAGE_KEY, JSON.stringify({ unit: 'mm' }));
     open();
     localStorage.removeItem(SHIELD_GRID_STORAGE_KEY);
-    place(TEST_POINT);
+    place(JUMPER);
     const at = (xUm: number, yUm: number): void => {
-      state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === TEST_POINT ? { ...p, xUm, yUm } : p)) };
+      state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === JUMPER ? { ...p, xUm, yUm } : p)) };
       lateRedraw();
     };
     const go = async (from: string, text: string, to: string): Promise<void> => {
@@ -341,20 +344,20 @@ describe('#135 Tab or a click goes on to the next control', () => {
     };
     at(67_945, 50_165);
     await go(X, '30.5', Y);
-    expect(testPoints(), 'Y was only entered').toEqual([{ xUm: 30_500, yUm: 50_165 }]);
+    expect(jumpers(), 'Y was only entered').toEqual([{ xUm: 30_500, yUm: 50_165 }]);
     await go(Y, '35.5', X);
-    expect(testPoints()).toEqual([{ xUm: 30_500, yUm: 35_500 }]);
+    expect(jumpers()).toEqual([{ xUm: 30_500, yUm: 35_500 }]);
     at(67_945, 50_165);
     await go(Y, '35.5', X);
-    expect(testPoints(), 'X was only entered').toEqual([{ xUm: 67_945, yUm: 35_500 }]);
+    expect(jumpers(), 'X was only entered').toEqual([{ xUm: 67_945, yUm: 35_500 }]);
     lateRedraw();
-    expect([testPoints(), q(X).value]).toEqual([[{ xUm: 67_945, yUm: 35_500 }], '67.94']);
+    expect([jumpers(), q(X).value]).toEqual([[{ xUm: 67_945, yUm: 35_500 }], '67.94']);
   });
 
   it.each([['Tab', 1440], ['click', 1440], ['Tab', 900], ['click', 900]] as const)('#144 emptied, then %s at %i px: the stored value is back, the next control has the focus', async (how, width) => {
     open(width);
     if (width < 1024) click('[data-toggle-bom]');
-    click(`${width < 1024 ? '.sheet ' : ''}[data-place-fp="${TEST_POINT}"]`);
+    click(`${width < 1024 ? '.sheet ' : ''}[data-place-fp="${JUMPER}"]`);
     mouse({ x: 300, y: 300 });
     if (width < 1024) click('[data-shield-sheet="options"]');
     const at = width < 1024 ? '.sheet ' : '.shield-options-bar ';
@@ -379,22 +382,22 @@ describe('#135 Tab or a click goes on to the next control', () => {
 
   it('#144 emptied, then a click on a button: one click is enough, and Enter leaves the focus in the field', async () => {
     open();
-    place(TEST_POINT);
-    const [at] = testPoints();
+    place(JUMPER);
+    const [at] = jumpers();
     const shown = q(X).value;
     await typeAndClick(X, '', FLIP);
-    expect([q(FLIP).textContent, q(X).value, testPoints()]).toEqual(['⇅ Bot', shown, [at]]);
+    expect([q(FLIP).textContent, q(X).value, jumpers()]).toEqual(['⇅ Bot', shown, [at]]);
     type(Y, '');
     enter();
-    expect([document.activeElement === q(Y), testPoints()]).toEqual([true, [at]]);
+    expect([document.activeElement === q(Y), jumpers()]).toEqual([true, [at]]);
     for (const name of ['Backspace', 'Delete']) expect(key(name).defaultPrevented, name).toBe(false);
-    expect(testPoints()).toEqual([at]);
+    expect(jumpers()).toEqual([at]);
   });
 
   it('in a sheet too, where the old field used to get the focus back', async () => {
     open(900);
     click('[data-toggle-bom]');
-    click(`.sheet [data-place-fp="${TEST_POINT}"]`);
+    click(`.sheet [data-place-fp="${JUMPER}"]`);
     mouse({ x: 300, y: 300 });
     click('[data-shield-sheet="options"]');
     type(`.sheet ${X}`, '1200');
@@ -413,17 +416,17 @@ describe('#135 Tab or a click goes on to the next control', () => {
 describe('#135 a press on the canvas leaves the field', () => {
   it('what was typed goes to its own part, not to the one that is pressed', () => {
     open();
-    place(TEST_POINT, { x: 300, y: 300 });
-    place(TEST_POINT, { x: 420, y: 300 });
+    place(JUMPER, { x: 300, y: 300 });
+    place(JUMPER, { x: 420, y: 300 });
     mouse({ x: 300, y: 300 });
-    const before = testPoints();
+    const before = jumpers();
     const field = type(Y, '1500');
     field.addEventListener('blur', () => change(field), { once: true }); // as the browser does
     mouse({ x: 420, y: 300 });
-    expect(testPoints()).toEqual([{ xUm: before[0].xUm, yUm: 38_100 }, before[1]]);
+    expect(jumpers()).toEqual([{ xUm: before[0].xUm, yUm: 38_100 }, before[1]]);
     expect(document.activeElement).toBe(document.body);
     key('Backspace');
-    expect(testPoints(), 'the pressed one is selected').toEqual([{ xUm: before[0].xUm, yUm: 38_100 }]);
+    expect(jumpers(), 'the pressed one is selected').toEqual([{ xUm: before[0].xUm, yUm: 38_100 }]);
   });
 
   it('the command line keeps what is typed and the focus until the browser moves it', () => {
@@ -437,7 +440,7 @@ describe('#135 a press on the canvas leaves the field', () => {
 describe('#135 a redraw nobody typed for leaves the field alone', () => {
   it('the late one after an edit, and Alt for the second grid', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     type(X, '1200');
     enter();
     const field = type(X, '14');
@@ -445,7 +448,7 @@ describe('#135 a redraw nobody typed for leaves the field alone', () => {
     key('Alt');
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }));
     expect([document.activeElement === field, field.isConnected, field.value]).toEqual([true, true, '14']);
-    expect(testPoints()[0].xUm).toBe(30_480);
+    expect(jumpers()[0].xUm).toBe(30_480);
   });
 
   it('what looks different is drawn, and the buttons that stay show the new project', () => {
@@ -468,11 +471,11 @@ describe('#135 a redraw nobody typed for leaves the field alone', () => {
 
   it('listeners stay single: one press on a button turns the part once', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     lateRedraw();
     lateRedraw();
     click('.shield-inspector [data-part-act="rotate"]');
-    expect(state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!.rotationDeg).toBe(90);
+    expect(state.shield!.parts.find((p) => p.footprintId === JUMPER)!.rotationDeg).toBe(90);
   });
 
   it('after leaving Shield nothing listens any more', () => {
@@ -491,7 +494,7 @@ describe('#135 a redraw nobody typed for leaves the field alone', () => {
 
 describe('#136 the first click after typing counts', () => {
   const part = (): { xUm: number; side: string; rotationDeg: number } => {
-    const { xUm, side, rotationDeg } = state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!;
+    const { xUm, side, rotationDeg } = state.shield!.parts.find((p) => p.footprintId === JUMPER)!;
     return { xUm, side, rotationDeg };
   };
   const has = (sel: string) => (): boolean => document.querySelector(sel) !== null;
@@ -499,7 +502,7 @@ describe('#136 the first click after typing counts', () => {
 
   it('⇅: the value is taken over with the press, the part turned over with the release, and then the keys belong to the board', async () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     focusCameFrom(() => 'mouse');
     type(X, '1200');
     const button = q<HTMLElement>(FLIP);
@@ -525,11 +528,11 @@ describe('#136 the first click after typing counts', () => {
     ['"Realistic"', '[data-canvas-style="preview"]', active('[data-canvas-style="preview"]')],
     ['the grid button', '[data-toggle-popover="grid"]', has('[data-shield-grid-dialog]')],
     ['the outline menu', '[data-toggle-outline-menu]', has('[data-outline-inspector]')],
-    ['a new part', `.shield-palette [data-place-fp="${TEST_POINT}"]`, active(`.shield-palette [data-place-fp="${TEST_POINT}"]`)]
+    ['a new part', `.shield-palette [data-place-fp="${JUMPER}"]`, active(`.shield-palette [data-place-fp="${JUMPER}"]`)]
   ];
   it.each(CONTROLS)('%s', async (_name, sel, done) => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     expect(done()).toBe(false);
     await typeAndClick(X, '1200', sel);
     expect([done(), part().xUm]).toEqual([true, 30_480]);
@@ -557,8 +560,8 @@ describe('#136 the first click after typing counts', () => {
     const WIDTH = '[data-outline-w]';
     const field = (): string => q(X).getAttribute('value')!;
     open();
-    place(TEST_POINT, { x: 300, y: 300 });
-    place(TEST_POINT, { x: 420, y: 300 });
+    place(JUMPER, { x: 300, y: 300 });
+    place(JUMPER, { x: 420, y: 300 });
     click('[data-toggle-outline-menu]');
     await typeAndClick(X, '1200', PRESET);
     key('Escape');
@@ -575,7 +578,7 @@ describe('#136 the first click after typing counts', () => {
 
     await typeAndClick(X, '1220', PRESET);
     pointer(q('.shield-canvas'), 'pointerdown', { x: 300, y: 300 }, 'mouse');
-    expect(Number(field()), 'the other part').toBeCloseTo(testPoints()[0].xUm / 25.4, 0);
+    expect(Number(field()), 'the other part').toBeCloseTo(jumpers()[0].xUm / 25.4, 0);
   });
 
   it('a checkbox', async () => {
@@ -589,7 +592,7 @@ describe('#136 the first click after typing counts', () => {
 
   it('without a click the panel is drawn when the button is let go, or when the mouse comes back without it', async () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     for (const [value, letGo] of [
       ['1200', (el: HTMLElement) => release(el, q<HTMLElement>('.shield-inspector'))],
       ['1210', async () => { document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0 })); }]
@@ -607,7 +610,7 @@ describe('#136 the first click after typing counts', () => {
   it('in a sheet', async () => {
     open(900);
     click('[data-toggle-bom]');
-    click(`.sheet [data-place-fp="${TEST_POINT}"]`);
+    click(`.sheet [data-place-fp="${JUMPER}"]`);
     mouse({ x: 300, y: 300 });
     click('[data-shield-sheet="options"]');
     await typeAndClick(`.sheet ${X}`, '1200', '.sheet [data-part-act="flip"]');
@@ -617,7 +620,7 @@ describe('#136 the first click after typing counts', () => {
 
   it('leaving Shield during a press draws nothing afterwards', async () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     type(X, '1200');
     const button = q<HTMLElement>(FLIP);
     leaveTo(FLIP, 'click');
@@ -638,14 +641,14 @@ describe('#136 a button used with the keyboard keeps the focus', () => {
 
   it.each(['.shield-options-bar', '.shield-inspector'])('↻ in %s, twice, and not the other ↻', (region) => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     const sel = `${region} [data-part-act="rotate"]`;
     for (const deg of [90, 180]) {
       const old = enterOn(sel);
       expect([old.isConnected, document.activeElement === q(sel)]).toEqual([false, true]);
       lateRedraw();
       expect(document.activeElement).toBe(q(sel));
-      expect(state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!.rotationDeg).toBe(deg);
+      expect(state.shield!.parts.find((p) => p.footprintId === JUMPER)!.rotationDeg).toBe(deg);
     }
   });
 
@@ -657,7 +660,7 @@ describe('#136 a button used with the keyboard keeps the focus', () => {
 
   it('after a mouse click the next key belongs to the board', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     focusCameFrom(() => 'mouse');
     q<HTMLElement>(FLIP).focus();
     click(FLIP);
@@ -667,7 +670,7 @@ describe('#136 a button used with the keyboard keeps the focus', () => {
   it('in a sheet and in the bar above the canvas', () => {
     open(900);
     click('[data-toggle-bom]');
-    click(`.sheet [data-place-fp="${TEST_POINT}"]`);
+    click(`.sheet [data-place-fp="${JUMPER}"]`);
     mouse({ x: 300, y: 300 });
     click('[data-shield-sheet="options"]');
     enterOn('.sheet [data-part-act="rotate"]');
@@ -849,12 +852,12 @@ describe('#138 Enter and Space on a button', () => {
 
   it('the other keys on a button are for the board', () => {
     open();
-    place(TEST_POINT);
+    place(JUMPER);
     tabTo(REALISTIC);
     key('r');
-    expect(doc().parts.find((p) => p.footprintId === TEST_POINT)!.rotationDeg).toBe(90);
+    expect(doc().parts.find((p) => p.footprintId === JUMPER)!.rotationDeg).toBe(90);
     key('Backspace');
-    expect(testPoints()).toEqual([]);
+    expect(jumpers()).toEqual([]);
   });
 
   it('below the desktop width: the focus is on the button of the closed sheet, and Enter takes the route; ✕ in the bar drops it', () => {
@@ -992,7 +995,7 @@ describe('#140 the bar above the canvas and the arrows', () => {
       vi.useFakeTimers();
       try {
         openWithPart(width);
-        const [arrow, start] = [q(ARROW), testPoints()[0]];
+        const [arrow, start] = [q(ARROW), jumpers()[0]];
         tabTo(act('more'));
         pointer(arrow, 'pointerdown', { x: 0, y: 0 });
         const seen = new Set([at()]);
@@ -1003,12 +1006,12 @@ describe('#140 the bar above the canvas and the arrows', () => {
         }
         expect(seen.size).toBeGreaterThan(4);
         pointer(arrow, 'pointerup', { x: 0, y: 0 });
-        const end = testPoints()[0];
+        const end = jumpers()[0];
         expect(end.xUm).toBeGreaterThan(start.xUm);
         vi.advanceTimersByTime(1000);
-        expect(testPoints()[0]).toEqual(end);
+        expect(jumpers()[0]).toEqual(end);
         mod.history!.undo();
-        expect(testPoints()[0]).toEqual(start);
+        expect(jumpers()[0]).toEqual(start);
       } finally {
         vi.useRealTimers();
       }
@@ -1044,7 +1047,7 @@ describe('#140 the bar above the canvas and the arrows', () => {
     const button = q<HTMLElement>(sel);
     type(X, '1400');
     leaveTo(sel, 'click');
-    expect([testPoints()[0].xUm, button.isConnected, done()]).toEqual([35_560, true, false]);
+    expect([jumpers()[0].xUm, button.isConnected, done()]).toEqual([35_560, true, false]);
     await release(button);
     expect(done()).toBe(true);
     if (sel === act('pad')) expect(at()).toMatch(/^1400/); // what had to wait is drawn now
@@ -1119,7 +1122,7 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
   /** Takes everything back until the part is where it was. */
   function undoSteps(start: { xUm: number; yUm: number }): number {
     let steps = 0;
-    while (JSON.stringify(testPoints()[0]) !== JSON.stringify(start) && steps < 9) {
+    while (JSON.stringify(jumpers()[0]) !== JSON.stringify(start) && steps < 9) {
       mod.history!.undo();
       steps++;
     }
@@ -1136,13 +1139,13 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
   describe.each(['mouse', 'touch', 'pen'])('%s', (how) => {
     it.each([['X, ▶', X, '1,0', { xUm: 38_100 + STEP_UM }], ['X, ▼', X, '0,1', { xUm: 38_100 }], ['Y, ▼', Y, '0,1', { yUm: 38_100 + STEP_UM }], ['Y, ◀', Y, '-1,0', { yUm: 38_100 }]])('%s: two undo steps, the typed value and the arrow', (_name, field, dir, typed) => {
       openWithPart(1440);
-      const start = testPoints()[0];
+      const start = jumpers()[0];
       const [dx, dy] = dir.split(',').map(Number);
       halfTyped(field, '1500');
       const arrow = arrowPress(`[data-nudge="${dir}"]`, how);
-      expect(testPoints()[0], 'stored before the step').toEqual({ ...start, ...(field === X ? { xUm: 38_100 } : { yUm: 38_100 }) });
+      expect(jumpers()[0], 'stored before the step').toEqual({ ...start, ...(field === X ? { xUm: 38_100 } : { yUm: 38_100 }) });
       letGo(arrow, how);
-      expect(testPoints()[0]).toEqual({ xUm: start.xUm + dx * STEP_UM, yUm: start.yUm + dy * STEP_UM, ...typed });
+      expect(jumpers()[0]).toEqual({ xUm: start.xUm + dx * STEP_UM, yUm: start.yUm + dy * STEP_UM, ...typed });
       expect(shown()[field === X ? 'x' : 'y']).toBe((Object.keys(typed)[0] === 'xUm' ? dx : dy) ? '1525' : '1500');
       lateRedraw();
       shown();
@@ -1153,7 +1156,7 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
       vi.useFakeTimers();
       try {
         openWithPart(1440);
-        const start = testPoints()[0];
+        const start = jumpers()[0];
         halfTyped(X, '1500');
         const arrow = arrowPress(ARROW, how);
         expect(at()).toMatch(/^1525/);
@@ -1173,28 +1176,28 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
 
   it('the finger is taken away by the browser: the typed value stays, the step does not', () => {
     openWithPart(1440);
-    const start = testPoints()[0];
+    const start = jumpers()[0];
     halfTyped(X, '1500');
     letGo(arrowPress(ARROW, 'touch'), 'touch', 'pointercancel');
-    expect([testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([38_100, '1500', 1]);
+    expect([jumpers()[0].xUm, shown().x, undoSteps(start)]).toEqual([38_100, '1500', 1]);
   });
 
   it('a click without a press, as from a screen reader', () => {
     openWithPart(1440);
-    const start = testPoints()[0];
+    const start = jumpers()[0];
     halfTyped(X, '1500');
     click(ARROW);
-    expect([testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([38_100 + STEP_UM, '1525', 2]);
+    expect([jumpers()[0].xUm, shown().x, undoSteps(start)]).toEqual([38_100 + STEP_UM, '1525', 2]);
   });
 
   it.each(['', '-', '2650'])('%j is nothing new: one step from the stored value', (text) => {
     openWithPart(1440);
     type(X, '2650');
     enter();
-    const start = testPoints()[0];
+    const start = jumpers()[0];
     halfTyped(X, text);
     letGo(arrowPress(ARROW, 'mouse'), 'mouse');
-    expect([testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([start.xUm + STEP_UM, '2675', 1]);
+    expect([jumpers()[0].xUm, shown().x, undoSteps(start)]).toEqual([start.xUm + STEP_UM, '2675', 1]);
   });
 
   it('afterwards the next key belongs to the board, as after a press on it', () => {
@@ -1203,7 +1206,7 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
     letGo(arrowPress(ARROW, 'mouse'), 'mouse');
     expect(document.activeElement).toBe(document.body);
     key('Backspace');
-    expect(testPoints()).toEqual([]);
+    expect(jumpers()).toEqual([]);
   });
 
   it('the size of a graphic in the inspector', () => {
@@ -1232,17 +1235,17 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
       const captured = vi.fn();
       Object.assign(slot(), { setPointerCapture: captured });
       click('[data-toggle-popover="grid"]');
-      const start = testPoints()[0];
+      const start = jumpers()[0];
       halfTyped(GRID, '100');
       const arrow = arrowPress(ARROW, 'touch');
       expect([arrow.isConnected, q('[data-nudge-step]').textContent, q(GRID).value, captured.mock.calls]).toEqual([false, '100 mil', '100', [[1]]]);
-      expect(testPoints()[0], 'still held').toEqual(start);
+      expect(jumpers()[0], 'still held').toEqual(start);
       vi.advanceTimersByTime(400 + 90 + 10);
       letGo(arrow, 'touch');
-      const end = testPoints()[0].xUm;
+      const end = jumpers()[0].xUm;
       expect([end % 2540, Math.ceil(start.xUm / 2540) * 2540 + (start.xUm % 2540 ? 2 : 3) * 2540]).toEqual([0, end]);
       vi.advanceTimersByTime(1000);
-      expect(testPoints()[0].xUm).toBe(end);
+      expect(jumpers()[0].xUm).toBe(end);
       expect([shown().x, undoSteps(start)]).toEqual([String(end / 25.4), 1]);
     } finally {
       vi.useRealTimers();
@@ -1252,16 +1255,16 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
   it('a finger moves the view while the grid menu is open: the field shows what is stored', () => {
     openWithPart(1440);
     click('[data-toggle-popover="grid"]');
-    const start = testPoints()[0];
+    const start = jumpers()[0];
     halfTyped(X, '1500');
     const cv = q('.shield-canvas');
     pointer(cv, 'pointerdown', { x: 20, y: 20 });
     for (const x of [40, 60, 80]) pointer(cv, 'pointermove', { x, y: 20 });
     pointer(cv, 'pointerup', { x: 80, y: 20 });
-    expect([document.querySelector(GRID), testPoints()[0].xUm, shown().x, undoSteps(start)]).toEqual([null, 38_100, '1500', 1]);
+    expect([document.querySelector(GRID), jumpers()[0].xUm, shown().x, undoSteps(start)]).toEqual([null, 38_100, '1500', 1]);
   });
 
-  it.each([['the options bar', X, '1500', () => testPoints()[0].xUm, 38_100], ['the grid menu', GRID, '100', () => q('[data-nudge-step]').textContent, '100 mil']] as const)(
+  it.each([['the options bar', X, '1500', () => jumpers()[0].xUm, 38_100], ['the grid menu', GRID, '100', () => q('[data-nudge-step]').textContent, '100 mil']] as const)(
     'drawn while somebody types in %s: the value is taken over and shown, the field keeps the focus and still listens', (_name, sel, text, stored, value) => {
       openWithPart(1440);
       click('[data-toggle-popover="grid"]');
@@ -1270,7 +1273,7 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
       const now = q(sel);
       expect([now === field, now === document.activeElement, now.value, stored()]).toEqual([false, true, text, value]);
       shown();
-      const side = (): string => doc().parts.find((p) => p.footprintId === TEST_POINT)!.side;
+      const side = (): string => doc().parts.find((p) => p.footprintId === JUMPER)!.side;
       const before = side();
       click(FLIP);
       expect(side(), 'one listener, not two').not.toBe(before);
@@ -1572,11 +1575,11 @@ describe('every number field: what is no input brings the stored value back', ()
 
   it.each(PLACES)('#146 the name of a part, %s: emptied it is the old one, the value may be empty', (_where, width) => {
     open(width);
-    placed(TEST_POINT)();
+    placed(JUMPER)();
     const at = tool('name')();
     const sel = `${at}[data-opt-meta-input]`;
     const name = q(sel).value;
-    const part = () => state.shield!.parts.find((p) => p.footprintId === TEST_POINT)!;
+    const part = () => state.shield!.parts.find((p) => p.footprintId === JUMPER)!;
     for (const typed of ['', '   ', ` ${name} `]) {
       type(sel, typed);
       enter();
@@ -1586,9 +1589,9 @@ describe('every number field: what is no input brings the stored value back', ()
       if (mobile()) options(); // the button closes the sheet
       expect([q(sel).value, part().refDes]).toEqual([name, name]);
     }
-    type(sel, 'TP9');
+    type(sel, 'JP9');
     enter();
-    expect([q(sel).value, part().refDes]).toEqual(['TP9', 'TP9']);
+    expect([q(sel).value, part().refDes]).toEqual(['JP9', 'JP9']);
     tool('value')();
     type(sel, '');
     enter();

@@ -47,7 +47,7 @@ beforeEach(() => {
   bindDraft();
   env = createShieldTouchEnv();
   const { store } = env;
-  const placed = store.placeNewPart('TestPoint_1mm', 30_480, 30_480)!;
+  const placed = store.placeNewPart('Jumper_Wire_RM10.16mm', 30_480, 30_480)!;
   partId = placed.id;
   store.setToolMode('wire');
   store.commitWireTool([{ xUm: 20_320, yUm: 40_640 }, { xUm: 27_940, yUm: 40_640 }]);
@@ -298,7 +298,7 @@ describe('#96 aiming with the crosshair', () => {
     store.setToolMode('route');
     store.startOrAdvanceRoute(...padWithNet());
     store.startOrAdvanceRoute(store.routeDraft!.anchorXUm + 2540, store.routeDraft!.anchorYUm + 7620);
-    store.placeNewPart('TestPoint_1mm', 45_720, 45_720);
+    store.placeNewPart('Jumper_Wire_RM10.16mm', 45_720, 45_720);
     const parts = store.doc!.parts.length;
     expect(store.removeLastRoutePoint()).toBe(true);
     expect(store.routeDraft).toBeNull();

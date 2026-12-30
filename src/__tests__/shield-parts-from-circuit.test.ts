@@ -1,12 +1,14 @@
-// @vitest-environment node
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #222: the Shield is a layout. Its electrical parts come from the circuit and the modules, only mechanical ones are its own.
+// #240: that includes the test point, which only the Hardware view can wire.
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../catalog';
 import { createEmptyCircuit, syncHardwareAndCircuitToShield } from '../core/circuit';
-import { createShieldFromBoard } from '../core/shield';
+import { createPlacedPart, createShieldFromBoard, isMechanicalRole, listPartsFromHardware } from '../core/shield';
 import type { CircuitDocument, ShieldDocument } from '../types';
+import { renderShieldPaletteHtml } from '../workspaces/views/shield/panels';
+import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { circuitOf, ESP32, KCOMP, placedAt, withPart } from './helpers/section-scenes';
 
 const sync = (circuit: CircuitDocument | null, existingShield: ShieldDocument, includeOffBoard = false): ShieldDocument =>
@@ -15,8 +17,9 @@ const names = (doc: ShieldDocument): string[] => doc.parts.filter((p) => p.role 
 
 const bare = createShieldFromBoard(KCOMP);
 const RESISTOR = circuitOf(KCOMP, { r1: ['resistor'] });
-/** What the palette of the Shield offers: a standoff, a hole, a jumper and a test point. */
-const OWN = ['Standoff_Hex_FF_M3_L11mm', 'MountingHole_M3', 'Jumper_Wire_RM10.16mm', 'TestPoint_1mm']
+/** What the palette of the Shield offers: a standoff, a hole and a jumper. */
+const OFFERED = ['Standoff_Hex_FF_M3_L11mm', 'MountingHole_M3', 'Jumper_Wire_RM10.16mm'];
+const OWN = OFFERED
   .reduce((doc, id, i) => withPart(doc, id, { xUm: 20_000 + 10_000 * i, yUm: 40_000 }, { id: `own${i}` }), bare);
 
 describe('#222 electrical parts on the Shield come only from the circuit', () => {
@@ -33,7 +36,7 @@ describe('#222 electrical parts on the Shield come only from the circuit', () =>
       expect(own).toEqual(sync(null, OWN).parts);
     }
     expect(names(sync(circuit, left))).toEqual(names(OWN));
-    expect(names(OWN)).toHaveLength(4);
+    expect(names(OWN)).toHaveLength(OFFERED.length);
   });
 
   it('a part of the circuit takes the place of nothing that only has its ID', () => {
@@ -42,5 +45,32 @@ describe('#222 electrical parts on the Shield come only from the circuit', () =>
     const { sourceCircuitPartId: _source, ...orphan } = placed.parts.find((p) => p.id === 'r1')!;
     const next = sync(RESISTOR, { ...bare, parts: [...bare.parts, orphan] });
     expect(next.parts).toEqual(sync(RESISTOR, bare).parts);
+  });
+});
+
+describe('#240 a test point comes only from the Hardware view', () => {
+  /** The parts list of the Shield, and what it offers besides. */
+  function palette(doc: ShieldDocument): { offered: string[]; listed: string[] } {
+    const store = new ShieldSessionStore();
+    store.doc = doc;
+    const page = String(renderShieldPaletteHtml(store, (key) => key));
+    const all = (attr: string): string[] => [...page.matchAll(new RegExp(`${attr}="([^"]+)"`, 'g'))].map((m) => m[1]);
+    return { offered: all('data-place-fp'), listed: all('data-select-shield-part') };
+  }
+
+  it('the Shield offers nothing that would need a net from there', () => {
+    const { offered } = palette(bare);
+    expect(offered).toEqual(OFFERED);
+    for (const id of offered) expect(isMechanicalRole(createPlacedPart(bare, id, 0, 0)!.role), id).toBe(true);
+  });
+
+  it('one that the circuit does not have goes, one of the circuit has its net and stands in the parts list', () => {
+    const left = withPart(bare, 'TestPoint_1mm', { xUm: 40_000, yUm: 25_000 }, { id: 'left' });
+    expect(sync(null, left).parts).toEqual(bare.parts);
+
+    const doc = sync(circuitOf(KCOMP, { r1: ['resistor'], tp1: ['testpoint', { pinNets: { '1': 'NET_GND' } }] }), left);
+    expect(doc.parts.find((p) => p.id === 'tp1')?.padNets).toEqual({ '1': 'NET_GND' });
+    expect(listPartsFromHardware(doc).map((p) => p.id)).toEqual(['r1', 'tp1']);
+    expect(palette(doc).listed).toEqual(['r1', 'tp1']);
   });
 });

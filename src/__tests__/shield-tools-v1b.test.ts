@@ -101,9 +101,9 @@ describe('Shield v1b — Group Selection, Multi-Object Edits & Lock/Sync Protect
     const store = new ShieldSessionStore();
     store.hydrateForBoard(board);
 
-    // Place a standalone mechanical testpoint near (30mm, 30mm)
-    const tp = store.placeNewPart('TestPoint_1mm', 30000, 30000);
-    expect(tp).not.toBeNull();
+    // Place a wire jumper, which belongs to the Shield alone, near (30mm, 30mm)
+    const jumper = store.placeNewPart('Jumper_Wire_RM10.16mm', 30000, 30000);
+    expect(jumper).not.toBeNull();
     const syncedR = store.doc!.parts.find((p) => p.refDes === 'R1')!;
     store.setPartCoords(syncedR.id, 35000, 30000);
 
@@ -114,33 +114,33 @@ describe('Shield v1b — Group Selection, Multi-Object Edits & Lock/Sync Protect
       )
     );
 
-    // Select bounding box covering both tp, syncedR, gt1, gv1 (locked headers excluded even if inside full board rect)
+    // Select bounding box covering both jumper, syncedR, gt1, gv1 (locked headers excluded even if inside full board rect)
     const sel = store.selectGroupRect(0, 0, 120000, 120000, false);
-    expect(sel.partIds).toContain(tp!.id);
+    expect(sel.partIds).toContain(jumper!.id);
     expect(sel.partIds).toContain(syncedR.id);
     expect(sel.partIds.every((id) => !store.doc!.parts.find((p) => p.id === id)?.locked)).toBe(true);
     expect(sel.traceIds).toContain('gt1');
     expect(sel.viaIds).toContain('gv1');
 
     // Move group +2540um X, +1270um Y and verify undo
-    const origTpX = store.doc!.parts.find((p) => p.id === tp!.id)!.xUm;
+    const origJumperX = store.doc!.parts.find((p) => p.id === jumper!.id)!.xUm;
     expect(store.moveGroup(2540, 1270)).toBe(true);
-    expect(store.doc!.parts.find((p) => p.id === tp!.id)!.xUm).toBe(origTpX + 2540);
+    expect(store.doc!.parts.find((p) => p.id === jumper!.id)!.xUm).toBe(origJumperX + 2540);
     expect(store.doc!.traces.find((t) => t.id === 'gt1')!.x1Um).toBe(32540);
     expect(store.doc!.vias.find((v) => v.id === 'gv1')!.yUm).toBe(31270);
     expect(store.undo()).toBe(true);
-    expect(store.doc!.parts.find((p) => p.id === tp!.id)!.xUm).toBe(origTpX);
+    expect(store.doc!.parts.find((p) => p.id === jumper!.id)!.xUm).toBe(origJumperX);
 
     // Rotate & Flip group
     expect(store.rotateGroup(90)).toBe(true);
-    expect(store.doc!.parts.find((p) => p.id === tp!.id)!.rotationDeg).toBe(90);
+    expect(store.doc!.parts.find((p) => p.id === jumper!.id)!.rotationDeg).toBe(90);
     expect(store.flipGroup()).toBe(true);
-    expect(store.doc!.parts.find((p) => p.id === tp!.id)!.side).toBe('bottom');
+    expect(store.doc!.parts.find((p) => p.id === jumper!.id)!.side).toBe('bottom');
     expect(store.doc!.traces.find((t) => t.id === 'gt1')!.layer).toBe('B.Cu');
 
-    // Delete group removes standalone tp, gt1, gv1, but MUST protect electrical-synced R1
+    // Delete group removes standalone jumper, gt1, gv1, but MUST protect electrical-synced R1
     expect(store.deleteGroup()).toBe(true);
-    expect(store.doc!.parts.some((p) => p.id === tp!.id)).toBe(false);
+    expect(store.doc!.parts.some((p) => p.id === jumper!.id)).toBe(false);
     expect(store.doc!.parts.some((p) => p.id === syncedR.id)).toBe(true);
     expect(store.doc!.traces).toHaveLength(0);
     expect(store.doc!.vias).toHaveLength(0);

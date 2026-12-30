@@ -3,7 +3,7 @@
 // Pure Layout-Only Shield Left Sidebar (Synced BOM + Mechanics) & Contextual Phase-Driven Right Inspector
 import { CATALOG } from '../../../catalog';
 import { getDiscretePartDef } from '../../../core/circuit';
-import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, makeDefaultStandoffParams, moduleMountModes } from '../../../core/shield';
+import { buildStandoffFootprintId, formatShieldCoordValue, getFootprintDef, listPartsFromHardware, makeDefaultStandoffParams, moduleMountModes } from '../../../core/shield';
 import { html, type Html } from '../../../core/html';
 import { state } from '../../../store/state';
 import type { CopperLayerId, DerivedWorkspace, PlacedShieldPart, ShieldModuleMountMode } from '../../../types';
@@ -23,21 +23,11 @@ const MOUNT_MODE_TEXT: Readonly<Record<ShieldModuleMountMode, { readonly label: 
   'cable-breakout': { label: 'shield.modeCable', tip: 'shield.modeCableTip' }
 };
 
-function isElectricalPart(part: PlacedShieldPart): boolean {
-  return (
-    part.role !== 'base-header' &&
-    part.role !== 'mounting-hole' &&
-    part.role !== 'standoff' &&
-    part.role !== 'jumper' &&
-    part.role !== 'testpoint'
-  );
-}
-
 export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceContext['t']): Html | null {
   const doc = store.doc;
   if (!doc) return null;
 
-  const electricalParts = doc.parts.filter(isElectricalPart);
+  const electricalParts = listPartsFromHardware(doc);
   const bomItems =
     electricalParts.length === 0
       ? html`<p class="shield-muted">${t('shield.bomEmpty')}</p>
@@ -118,10 +108,6 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
         <button type="button" class="shield-part-btn ${store.placingFootprintId === 'Jumper_Wire_RM10.16mm' ? 'active' : ''}" data-place-fp="Jumper_Wire_RM10.16mm">
           <span class="shield-part-name">⌒ ${t('shield.addJumper')}</span>
           <span class="shield-part-meta"><span>THT RM 5–20 mm</span><span class="shield-badge">0 Ω</span></span>
-        </button>
-        <button type="button" class="shield-part-btn ${store.placingFootprintId === 'TestPoint_1mm' ? 'active' : ''}" data-place-fp="TestPoint_1mm">
-          <span class="shield-part-name">◉ ${t('shield.addTestPoint')}</span>
-          <span class="shield-part-meta"><span>THT 1.0 mm</span><span class="shield-badge">TP</span></span>
         </button>
         ${placedMechItems}
       </div>
@@ -240,7 +226,7 @@ export function renderShieldInspectorHtml(
 
   let phaseBody: Html;
   if (store.phase === 'place') {
-    const syncCount = (store.doc?.parts || []).filter(isElectricalPart).length;
+    const syncCount = listPartsFromHardware(store.doc).length;
     phaseBody = html`
       ${selectedHtml || html`<p class="shield-muted">${t('shield.selectHint')}</p>`}
       <div class="shield-section">

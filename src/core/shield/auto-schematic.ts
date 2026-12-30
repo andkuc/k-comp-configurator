@@ -7,6 +7,7 @@ import { isSupplyNetId } from '../board-nets';
 import { isSourcePart, readSupplySource } from '../power';
 import type { MeterReport } from '../circuit/meter';
 import { getFootprintDef } from './footprints';
+import { listPartsFromHardware } from './part-roles';
 
 export interface SchematicRenderOptions {
   readonly lightTheme?: boolean;
@@ -191,8 +192,6 @@ function renderPartCard(part: PlacedShieldPart, px: number, py: number, scene: S
         </g>`;
 }
 
-const DRAWN_ELSEWHERE: ReadonlySet<PlacedShieldPart['role']> = new Set<PlacedShieldPart['role']>(['base-header', 'mounting-hole', 'standoff', 'jumper']);
-
 /**
  * Generates an Inkscape-safe, single-graph Auto-Schematic SVG directly from `ShieldDocument`
  * with optional live DC Multimeter voltage/current overlays and zero `<filter>` elements.
@@ -206,7 +205,7 @@ export function renderAutoSchematicSvg(
   const { meter } = opts;
   const ownSupplies = new Set(doc.nets.filter((n) => n.ownSupply).map((n) => n.id));
   const scene: SchematicScene = { pal, meter, ownSupplies, netLabels: new Map(doc.nets.map((n) => [n.id, n.label])), selectedPartId: opts.selectedPartId };
-  const userParts = doc.parts.filter((p) => !DRAWN_ELSEWHERE.has(p.role));
+  const userParts = listPartsFromHardware(doc);
 
   // The nets of the board that a part hangs on
   const usedNetIds = new Set(userParts.flatMap((p) => Object.values(p.padNets)));

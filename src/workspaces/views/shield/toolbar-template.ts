@@ -1,19 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // 4-Phase Header, Unified Canvas View HUD & Interactive Status Bar Templates for Shield PCB Editor
-import { countHiddenShieldLayers, formatGridButtonSummary } from '../../../core/shield';
+import { countHiddenShieldLayers, formatGridButtonSummary, listPartsFromHardware } from '../../../core/shield';
 import { html, type Html } from '../../../core/html';
 import type { DerivedWorkspace } from '../../../types';
 import type { WorkspaceContext } from '../../types';
 import type { Shield3DBoards, ShieldSessionStore, ShieldViewMode } from './session-store';
 import type { ShieldSkillCapabilities } from './skill-capabilities';
-
-/** Parts of the circuit and its modules: without headers, mechanics, jumpers and test points. */
-export function countBomParts(doc: ShieldSessionStore['doc']): number {
-  return (doc?.parts ?? []).filter(
-    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper' && p.role !== 'testpoint'
-  ).length;
-}
 
 export function renderShieldHeaderHtml(
   store: ShieldSessionStore,
@@ -24,7 +17,7 @@ export function renderShieldHeaderHtml(
   const mech = derived.board.mechanical;
   if (!doc || !mech) return null;
 
-  const syncedPartsCount = countBomParts(doc);
+  const syncedPartsCount = listPartsFromHardware(doc).length;
   const openAir = store.preflight?.connectivity.totalAirwires ?? 0;
   const totalRoutable = store.preflight?.connectivity.totalRoutableNets ?? 0;
   const errCount = store.preflight?.errorCount ?? 0;

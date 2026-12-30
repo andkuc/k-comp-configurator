@@ -72,7 +72,7 @@ describe('#204 picking an area', () => {
 
   it('parts, traces, vias and graphics come before it', () => {
     add('z5', FREE);
-    const part = store.placeNewPart('TestPoint_1mm', 23_000, 28_000)!;
+    const part = store.placeNewPart('Jumper_Wire_RM5.08mm', 23_000, 28_000)!;
     store.setToolMode('wire');
     const wire = store.commitWireTool([{ xUm: 22_000, yUm: 35_000 }, { xUm: 30_000, yUm: 35_000 }])!;
     store.setToolMode('select');
@@ -133,7 +133,7 @@ describe('#204 picking an area', () => {
   });
 
   it('a newly drawn area is selected at once, and only that', () => {
-    const part = store.placeNewPart('TestPoint_1mm', 45_000, 31_000)!;
+    const part = store.placeNewPart('Jumper_Wire_RM10.16mm', 45_000, 31_000)!;
     expect(store.selectedPartId).toBe(part.id);
     store.setToolMode('polygon');
     Object.assign(store.drawConfig, { layer: 'F.Cu', zoneNetId: 'NET_5V' });
@@ -213,7 +213,7 @@ describe('#204 picking an area', () => {
       expect(env.host.fitCanvas).toHaveBeenCalledTimes(1);
       expect(store.selectedZoneId).toBeNull();
 
-      const part = store.placeNewPart('TestPoint_1mm', 45_000, 31_000)!;
+      const part = store.placeNewPart('Jumper_Wire_RM10.16mm', 45_000, 31_000)!;
       store.setToolMode('group');
       vi.advanceTimersByTime(1000);
       env.tap(env.px(part.xUm, part.yUm));

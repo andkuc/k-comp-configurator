@@ -31,6 +31,7 @@ export {
   parseJumperPitchMm
 } from './parametric-footprints';
 export * from './model';
+export { isMechanicalRole, listPartsFromHardware } from './part-roles';
 export * from './outline-editor';
 export * from './outline-fillet';
 export * from './vector-font';

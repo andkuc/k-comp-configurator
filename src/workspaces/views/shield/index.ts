@@ -38,7 +38,7 @@ import { createShieldSectionHost } from './section-host';
 import { ShieldSessionStore } from './session-store';
 import { getShieldSkillCapabilities, meetsShieldSkill, type ShieldSkillCapabilities } from './skill-capabilities';
 import { getShieldToolDef, renderShieldToolRailHtml } from './tool-registry';
-import { SHORTCUT_HINTS, countBomParts, renderCanvasHudHtml, renderShieldHeaderHtml, renderShieldStatusBarHtml } from './toolbar-template';
+import { SHORTCUT_HINTS, renderCanvasHudHtml, renderShieldHeaderHtml, renderShieldStatusBarHtml } from './toolbar-template';
 import { createShieldTouchUi } from './touch-ui';
 import { createShield3DHost } from './viewer3d-host';
 
@@ -194,7 +194,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         activeTool: store.toolMode,
         phase: store.phase,
         bomOpen: store.bomPanelOpen && !mobile.active, // a sheet there
-        bomCount: countBomParts(store.doc),
+        doc: store.doc,
         caps,
         t: context.t
       });

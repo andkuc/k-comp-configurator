@@ -158,7 +158,7 @@ describe('#96 Shield below the desktop width', () => {
 
   it('shows the coach in the section "check" without changing the phase, and an issue leads to the board', () => {
     open(390);
-    for (let i = 0; i < 2; i++) placeAt('TestPoint_1mm', { x: 200, y: 300 }); // one on top of the other
+    for (let i = 0; i < 2; i++) placeAt('Jumper_Wire_RM10.16mm', { x: 200, y: 300 }); // one on top of the other
     mod.onSectionChange!('check');
     expect(q('[data-shield-phase="place"]')!.getAttribute('aria-selected')).toBe('true');
     sections = [];
@@ -234,17 +234,17 @@ describe('#96 Shield below the desktop width', () => {
 
   it('puts the Name field into the options sheet, with the focus in it', () => {
     open(390);
-    placeAt('TestPoint_1mm', { x: 200, y: 300 });
+    placeAt('Jumper_Wire_RM10.16mm', { x: 200, y: 300 });
     click('[data-tool-mode="name"]');
     pointer(canvas(), 'pointerdown', { x: 200, y: 300 });
     pointer(canvas(), 'pointerup', { x: 200, y: 300 });
     const field = q<HTMLInputElement>('.sheet [data-opt-meta-input]');
     expect(field).not.toBeNull();
     expect(document.activeElement).toBe(field);
-    field!.value = 'TP9';
+    field!.value = 'JP9';
     click('.sheet [data-opt-meta-apply]');
     expect(q('.sheet')).toBeNull();
-    expect(state.shield!.parts.at(-1)!.refDes).toBe('TP9');
+    expect(state.shield!.parts.at(-1)!.refDes).toBe('JP9');
   });
 });
 

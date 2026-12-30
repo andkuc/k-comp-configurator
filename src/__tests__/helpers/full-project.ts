@@ -141,7 +141,7 @@ function fullCircuit(boardId: string, pinId: string): CircuitDocument {
 function fullShield(boardId: string, pinId: string): ShieldDocument {
   const board = boardOf({ boardId });
   const synced = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules: state.active, circuit: state.circuit, existingShield: createShieldFromBoard(board) }).doc;
-  const standoff = createPlacedPart(synced, 'TestPoint_1mm', 12000, 40000)!;
+  const standoff = createPlacedPart(synced, 'MountingHole_M3', 12000, 40000)!;
   const signal = resolveBoardPinNetDef(board, pinId).id;
   const zone = createDefaultGndZone(synced, 'B.Cu');
   return {

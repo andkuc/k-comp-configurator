@@ -1952,7 +1952,6 @@ const locale: LocaleDefinition = {
     'shield.outlineAutoCutout': 'Sperrbereiche automatisch aussparen (Joystick, OLED, USB…)',
     'shield.outlineCutoutZones': 'Überlappte Sperrbereiche',
     'shield.outlineNoZones': 'Keine blockierten Board-Bereiche überlappt.',
-    'shield.addTestPoint': 'Messpunkt (1 mm)',
     'shield.silkTextPlaceholder': 'z. B. Projekt v1',
     'shield.packageLabel': 'Bauform (Package)',
     'shield.mountModeLabel': 'Modul-Montageart',

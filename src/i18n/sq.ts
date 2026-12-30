@@ -1952,7 +1952,6 @@ const locale: LocaleDefinition = {
     'shield.outlineAutoCutout': 'Prit automatikisht zonat e bllokuara (Joystick, OLED, USB…)',
     'shield.outlineCutoutZones': 'Zonat e mbivendosura të bllokuara',
     'shield.outlineNoZones': 'Asnjë zonë e bllokuar nuk mbivendoset.',
-    'shield.addTestPoint': 'Pikë Matjeje (1 mm)',
     'shield.silkTextPlaceholder': 'p.sh. Projekti v1',
     'shield.packageLabel': 'Paketa (Footprint)',
     'shield.mountModeLabel': 'Montimi i Modulit',

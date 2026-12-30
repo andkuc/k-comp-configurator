@@ -1951,7 +1951,6 @@ const locale: LocaleDefinition = {
     'shield.outlineAutoCutout': 'Auto-cutout blocked zones (Joystick, OLED, USB…)',
     'shield.outlineCutoutZones': 'Overlapping Keep-Out Zones',
     'shield.outlineNoZones': 'No blocked base-board zones overlapped.',
-    'shield.addTestPoint': 'Test Point (1 mm)',
     'shield.silkTextPlaceholder': 'e.g. Project v1',
     'shield.packageLabel': 'Package (Footprint)',
     'shield.mountModeLabel': 'Module Mounting',

@@ -117,9 +117,9 @@ export const VIEWS = Object.freeze([
     region: MAIN_REGION, canvas: CANVAS, metrics: { section: '[data-cut-svg="section"]', plan: '[data-cut-svg="plan"]' }, checkSwitch: true
   })),
   {
-    // Places a test point with a finger: context bar and nudge pad of the new part; undo takes it away again
+    // Places a wire jumper with a finger: context bar and nudge pad of the new part; undo takes it away again
     id: 'shield-selected', layouts: ALL, touch: true, workspace: 'shield', mobileView: 'board',
-    open: '.shield-palette [data-place-fp="TestPoint_1mm"]', tap: '.shield-canvas', ready: '.shield-nudge-pad [data-nudge]',
+    open: '.shield-palette [data-place-fp="Jumper_Wire_RM10.16mm"]', tap: '.shield-canvas', ready: '.shield-nudge-pad [data-nudge]',
     close: '.shield-header-bar [data-act="undo"]', region: MAIN_REGION, canvas: CANVAS, metrics: { bar: '.shield-touch-bar', pad: '.shield-nudge-pad' }
   },
   { id: 'program', layouts: ALL, workspace: 'program', region: MAIN_REGION, canvas: CANVAS, checkSwitch: true },

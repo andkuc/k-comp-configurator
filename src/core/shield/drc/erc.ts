@@ -5,6 +5,7 @@ import type { FootprintDef, PlacedShieldPart, ShieldDocument } from '../../../ty
 import { isSupplyNetId } from '../../board-nets';
 import { findGndBoardPour } from '../copper-pour';
 import { getFootprintDef } from '../footprints';
+import { isMechanicalRole, listPartsFromHardware } from '../part-roles';
 import type { ConnectivityReport } from '../routing/connectivity';
 import { resolveAllPads } from '../routing/geom';
 import type { ShieldDiagnosticIssue } from './types';
@@ -159,7 +160,7 @@ export function runShieldErc(
 
   // 2. Floating / unassigned pads on discrete & module-bridge parts
   for (const p of pads) {
-    if (p.partRole === 'base-header' || p.partRole === 'mounting-hole' || p.partRole === 'standoff' || p.partRole === 'jumper') continue;
+    if (isMechanicalRole(p.partRole)) continue;
     if (p.kind === 'npth' || p.electricalRole === 'mech' || p.electricalRole === 'nc') continue;
     if (!p.netId) {
       issues.push({
@@ -184,8 +185,7 @@ export function runShieldErc(
       if (nid) resistorNets.add(nid);
     }
   }
-  for (const part of doc.parts) {
-    if (part.role === 'base-header' || part.role === 'mounting-hole' || part.role === 'standoff' || part.role === 'jumper') continue;
+  for (const part of listPartsFromHardware(doc)) {
     const fp = getFootprintDef(part.footprintId);
     if (fp) issues.push(...checkPart(doc, part, fp, resistorNets));
   }

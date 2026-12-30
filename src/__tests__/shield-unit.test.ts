@@ -13,6 +13,7 @@ import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
+import { swapForGndPoints } from './helpers/shield-gnd-points';
 import { pointer } from './helpers/shield-touch-env';
 import { derive, state } from './helpers/project-state';
 
@@ -98,7 +99,7 @@ function properties(width: number): string {
 }
 const tool = (id: string): void => click(`[data-shield-rail-slot] [data-tool-mode="${id}"]`);
 const phase = (id: string): void => click(`[data-shield-phase="${id}"]`);
-function place(footprintId = 'TestPoint_1mm', at = { x: 300, y: 300 }): void {
+function place(footprintId = 'Jumper_Wire_RM10.16mm', at = { x: 300, y: 300 }): void {
   if (window.innerWidth < 1024) click('[data-toggle-bom]');
   click(`[data-place-fp^="${footprintId}"]`);
   mouse(at);
@@ -109,7 +110,7 @@ function drawText(): void {
   for (let i = 0; i < 2; i++) key('Escape'); // the text at the pointer, then the tool
 }
 const part = (): { xUm: number; yUm: number } => {
-  const { xUm, yUm } = state.shield!.parts.find((p) => p.footprintId === 'TestPoint_1mm')!;
+  const { xUm, yUm } = state.shield!.parts.find((p) => p.footprintId === 'Jumper_Wire_RM10.16mm')!;
   return { xUm, yUm };
 };
 const graphic = () => state.shield!.graphics[0];
@@ -117,6 +118,7 @@ const graphic = () => state.shield!.graphics[0];
 beforeEach(() => {
   document.body.innerHTML = '';
   state.shield = null;
+  state.circuit = null;
   localStorage.removeItem(SHIELD_GRID_STORAGE_KEY);
   written = [];
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
@@ -135,6 +137,7 @@ afterEach(() => {
   settingsStore.applyPreset('beginner', false);
   localStorage.removeItem(SHIELD_GRID_STORAGE_KEY);
   state.shield = null;
+  state.circuit = null;
   setWidth(originalWidth);
   for (const prop of ['clientWidth', 'clientHeight']) delete (HTMLCanvasElement.prototype as unknown as Record<string, unknown>)[prop];
 });
@@ -275,9 +278,9 @@ describe('#142 the readouts have the same unit as the fields', () => {
   const TO = { x: 400, y: 360 };
   /** Pads with a net, for a track. */
   function withNets(): void {
-    place('TestPoint_1mm', AT);
+    place('Jumper_Wire_RM10.16mm', AT);
     key('Escape');
-    state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === 'TestPoint_1mm' ? { ...p, padNets: { '1': 'NET_GND' } } : p)) };
+    swapForGndPoints('Jumper_Wire_RM10.16mm');
     mod.onProjectChange!(project());
   }
 
@@ -393,7 +396,7 @@ describe('#143 only the field that was changed is read', () => {
   const CASES = UNITS.flatMap(([level, unit]) => PLACES.map(([where, width]) => ({ level, unit, where, width })));
   /** Moves the part without a step, as a loaded project has it. */
   function put(xUm: number, yUm: number): void {
-    state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === 'TestPoint_1mm' ? { ...p, xUm, yUm } : p)) };
+    state.shield = { ...state.shield!, parts: state.shield!.parts.map((p) => (p.footprintId === 'Jumper_Wire_RM10.16mm' ? { ...p, xUm, yUm } : p)) };
     mod.onProjectChange!(project());
   }
   type Rect = readonly [minX: number, minY: number, maxX: number, maxY: number];
@@ -479,7 +482,7 @@ describe('#143 only the field that was changed is read', () => {
     mod.history!.undo();
     expect(part()).toEqual(start);
     mod.history!.undo();
-    expect(state.shield!.parts.some((p) => p.footprintId === 'TestPoint_1mm'), 'the step before placed the part').toBe(false);
+    expect(state.shield!.parts.some((p) => p.footprintId === 'Jumper_Wire_RM10.16mm'), 'the step before placed the part').toBe(false);
   });
 
   /** 56.25 x 58.88 mm around the headers, as "Compact" makes it. The fields show 56.3 and 58.9. */
@@ -530,7 +533,7 @@ describe('#144 an emptied field is no input, an outline that stays the same is n
     state.shield = { ...state.shield!, ...patch };
     mod.onProjectChange!(project());
   }
-  const move = (xUm: number, yUm: number): void => put({ parts: state.shield!.parts.map((p) => (p.footprintId === 'TestPoint_1mm' ? { ...p, xUm, yUm } : p)) });
+  const move = (xUm: number, yUm: number): void => put({ parts: state.shield!.parts.map((p) => (p.footprintId === 'Jumper_Wire_RM10.16mm' ? { ...p, xUm, yUm } : p)) });
   /** 56.25 x 58.88 mm around the headers: the fields show 56.3 and 58.9. */
   const RECT = { minX: 12_750, minY: 4000, maxX: 69_000, maxY: 62_880 };
   const putOutline = (): void => put({ outline: { ...state.shield!.outline, baseRectUm: RECT } });
