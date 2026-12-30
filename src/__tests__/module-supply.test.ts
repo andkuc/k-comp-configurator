@@ -289,10 +289,9 @@ describe('the board and its own supply are left alone', () => {
     expect([inst.supplyNets, derive().supplies[0].leadRefs]).toEqual([{ '5V': 'NET_K1' }, ['SW1']]);
 
     // Joined with a net of the board, the internal name disappears.
-    const cap = addDiscretePart(state.circuit!, 'capacitor-elec', {});
-    const onVin = assignPartPinNet(cap.doc, KCOMP, cap.part.id, '+', { kind: 'board-pin', boardPinId: 'PWR_VIN' });
-    const plusPin = Object.keys(onVin.parts.at(-1)!.pinNets)[0];
-    expect(change(connectPartPins(onVin, cap.part.id, plusPin, state.circuit!.parts.find((p) => p.refDes === 'SW1')!.id, '1').doc)).toEqual([]);
+    const cap = addDiscretePart(state.circuit!, 'capacitor-electrolytic', {});
+    const onVin = assignPartPinNet(cap.doc, KCOMP, cap.part.id, '1', { kind: 'board-pin', boardPinId: 'PWR_VIN' });
+    expect(change(connectPartPins(onVin, cap.part.id, '1', state.circuit!.parts.find((p) => p.refDes === 'SW1')!.id, '1').doc)).toEqual([]);
     expect(inst.supplyNets).toEqual({ '5V': 'NET_VIN' });
 
     expect(change(removeCircuitPart(state.circuit!, bt))).toEqual(['sg90-180']);

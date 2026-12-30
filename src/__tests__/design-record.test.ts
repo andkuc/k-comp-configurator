@@ -5,9 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { listBoards } from '../boards';
 import { CATALOG } from '../catalog';
+import { getDiscretePartDef, resolvePartPins } from '../core/circuit';
+import type { CircuitPartInstance } from '../types';
 import { recordDesign } from './design-record/record';
 import { repeatDesign, rollDesign, type DesignPlan } from './design-record/random-designs';
 import { STEP_NAMES } from './design-record/steps';
+import { state } from './helpers/project-state';
 
 const seedsTo = (last: number): number[] => Array.from({ length: last }, (_, i) => i + 1);
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -36,6 +39,24 @@ describe('random designs', () => {
     for (const seed of seedsTo(150)) plans.push(await rollDesign(seed));
     expect(new Set(plans.map((p) => p.boardId))).toEqual(new Set(listBoards().map((b) => b.id)));
     expect(new Set(plans.flatMap((p) => p.steps.map((step) => step.do)))).toEqual(new Set(STEP_NAMES));
+  });
+
+  it('wire every part of the circuit, at the pins it has (#241)', async () => {
+    const parts: CircuitPartInstance[] = [];
+    const inner = new Set<string>();
+    for (const seed of seedsTo(150)) {
+      await rollDesign(seed);
+      parts.push(...(state.circuit?.parts ?? []));
+      state.circuit?.nets.forEach((n) => inner.add(n.scope));
+    }
+    const pinsOf = (p: CircuitPartInstance): string[] => resolvePartPins(getDiscretePartDef(p.partDefId)!, p.params).map((pin) => pin.id);
+    expect(parts.filter((p) => Object.keys(p.pinNets).some((pin) => !pinsOf(p).includes(pin)))).toEqual([]);
+    for (const partDefId of ['resistor', 'led', 'button', 'capacitor-ceramic']) {
+      const found = parts.filter((p) => p.partDefId === partDefId);
+      expect(found.length, partDefId).toBeGreaterThan(10);
+      expect(found.filter((p) => Object.keys(p.pinNets).length < 2), partDefId).toEqual([]);
+    }
+    expect(inner).toEqual(new Set(['board', 'circuit-internal']));
   });
 
   it('come without an error', async () => {

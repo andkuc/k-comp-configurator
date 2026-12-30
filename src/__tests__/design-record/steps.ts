@@ -5,8 +5,8 @@
 import { boardOf, listAllPresets } from '../../boards';
 import { CATALOG } from '../../catalog';
 import {
-  addDiscretePart, assignPartPinNet, canMeasureBattery, connectToJack, createEmptyCircuit, insertBatteryDivider, resolvePartChoice,
-  syncHardwareAndCircuitToShield, wireModuleSource
+  addDiscretePart, assignPartPinNet, canMeasureBattery, connectPartPins, connectToJack, createEmptyCircuit, getDiscretePartDef, insertBatteryDivider,
+  resolvePartChoice, resolvePartPins, syncHardwareAndCircuitToShield, wireModuleSource
 } from '../../core/circuit';
 import { getSupportedProfiles } from '../../core/code-profiles';
 import { connectModuleToSource, getCompDef, getModuleRefusal } from '../../core/hardware';
@@ -57,6 +57,27 @@ function complete<D extends Record<string, string | number | boolean | undefined
 const PARTS = ['resistor', 'led', 'button', 'capacitor-ceramic'] as const;
 const BATTERIES = ['battery:8xAA', 'battery:4xAA', 'battery:9V'] as const;
 const LAYERS = ['F.Cu', 'B.Cu'] as const;
+
+const groundPins = (): string[] => Object.keys(board().pins).filter((id) => board().pins[id].caps.includes('GND'));
+const pickUsablePin = (dice: Dice): string | undefined => dice.pick(Object.keys(board().pins).filter((id) => !board().pins[id].blocked));
+
+/** These parts one behind the other, from a pin of the board to ground. One this version does not know is left out, as in a file. */
+function addChain(parts: ReadonlyArray<string>, boardPin: string): void {
+  let doc = circuit();
+  let end: { partId: string; pinId: string } | null = null;
+  for (const choice of parts) {
+    const { partDefId, params } = resolvePartChoice(choice);
+    const def = getDiscretePartDef(partDefId);
+    if (!def) continue;
+    const added = addDiscretePart(doc, partDefId, { params });
+    const [from, to] = resolvePartPins(def, added.part.params);
+    doc = end
+      ? connectPartPins(added.doc, end.partId, end.pinId, added.part.id, from.id).doc
+      : assignPartPinNet(added.doc, board(), added.part.id, from.id, { kind: 'board-pin', boardPinId: boardPin });
+    end = { partId: added.part.id, pinId: to.id };
+  }
+  if (end) api.setCircuit(assignPartPinNet(doc, board(), end.partId, end.pinId, { kind: 'board-pin', boardPinId: groundPins()[0] }));
+}
 
 const chooseLayer = (dice: Dice): { layer: (typeof LAYERS)[number] } | null => (state.shield ? { layer: dice.pick(LAYERS)! } : null);
 
@@ -157,11 +178,14 @@ const STEP_KINDS: Readonly<Record<string, StepKind>> = {
   }),
   addPart: kind({
     weight: 2,
-    choose: (dice) => complete({ part: dice.pick(PARTS), boardPin: dice.pick(Object.keys(board().pins).filter((id) => !board().pins[id].blocked)) }),
-    take: ({ part, boardPin }) => {
-      const added = addDiscretePart(circuit(), resolvePartChoice(part).partDefId);
-      api.setCircuit(assignPartPinNet(added.doc, board(), added.part.id, Object.keys(added.part.pinNets)[0], { kind: 'board-pin', boardPinId: boardPin }));
-    }
+    choose: (dice) => complete({ part: dice.pick(PARTS), boardPin: pickUsablePin(dice) }),
+    take: ({ part, boardPin }) => addChain([part], boardPin)
+  }),
+  /** Such as a resistor and an LED, with a net of the circuit between them. */
+  addPartsInSeries: kind({
+    weight: 2,
+    choose: (dice) => complete({ first: dice.pick(PARTS), second: dice.pick(PARTS), boardPin: pickUsablePin(dice) }),
+    take: ({ first, second, boardPin }) => addChain([first, second], boardPin)
   }),
   /** A battery for the board, half of the time with the divider that measures it. */
   addBattery: kind({
@@ -179,7 +203,7 @@ const STEP_KINDS: Readonly<Record<string, StepKind>> = {
     weight: 1,
     choose: (dice) => complete({
       module: pickModule(dice, hasOwnSupply)?.module,
-      gndPin: dice.pick(Object.keys(board().pins).filter((id) => board().pins[id].caps.includes('GND')))
+      gndPin: dice.pick(groundPins())
     }),
     take: ({ module, gndPin }) => {
       const source = wireModuleSource(circuit(), board(), { gndPinId: gndPin });

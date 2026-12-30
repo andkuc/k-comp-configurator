@@ -4,6 +4,7 @@
 // to, the version under test repeats them. Only plain data goes from one to the other, so both may look different inside.
 import { boardOf, listBoards } from '../../boards';
 import { CATALOG } from '../../catalog';
+import { measureCircuit } from '../../core/circuit';
 import { getAddBlockedReason, getCompDef, getEffectiveMaxPerDesign, getSuitableBoardPins, pickBatteryPin, planComponentInstance } from '../../core/hardware';
 import { runShieldPreflightCheck } from '../../core/shield';
 import { loadLocale, setLocale } from '../../i18n';
@@ -31,7 +32,7 @@ export type Results = Readonly<Record<string, unknown>>;
 export interface DesignResults {
   /** After the steps. */
   readonly built: Results;
-  /** After opening the file, with what the app offers next and what the coach says of the Shield. */
+  /** After opening the file, with what the app offers next, the values of the multimeter and what the coach says of the Shield. */
   readonly opened: Results;
 }
 
@@ -65,6 +66,13 @@ function recordResults(): Results {
 
 const recordCoach = (): Results => (state.shield ? { 'shield.coach': runShieldPreflightCheck(state.shield, boardOf(state)) } : {});
 
+/** What the virtual multimeter shows. */
+function recordMeter(): Results {
+  if (!state.circuit) return {};
+  const { nets, parts, ...rest } = measureCircuit(boardOf(state), state.circuit);
+  return { 'circuit.meter': { ...rest, nets: Object.fromEntries(nets), parts: Object.fromEntries(parts) } };
+}
+
 /** An empty project on this board, in this language: a preset gets its name in it. */
 async function begin({ boardId, language }: Pick<DesignPlan, 'boardId' | 'language'>): Promise<void> {
   await loadLocale(language);
@@ -91,7 +99,7 @@ export async function repeatDesign(plan: DesignPlan): Promise<DesignResults> {
     }),
     opened: await resultsAfter(plan, async () => {
       await openProject(plain(plan.file));
-      return { ...recordResults(), ...recordOffers(plan.modules), ...recordCoach() };
+      return { ...recordResults(), ...recordOffers(plan.modules), ...recordMeter(), ...recordCoach() };
     })
   };
 }

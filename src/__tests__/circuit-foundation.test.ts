@@ -228,6 +228,21 @@ describe('CircuitDocument Operations, Pin-to-Pin Wiring & Shield Live-Sync', () 
     expect([doc.parts, doc.nets]).toEqual([[], []]);
   });
 
+  it('a wire at a pin the part does not have is an error, taking one away is not (#241)', () => {
+    const led = addDiscretePart(createEmptyCircuit(KCOMP_V2.id), 'led', { refDes: 'D1' });
+    const r = addDiscretePart(led.doc, 'resistor', { refDes: 'R1' });
+    const toPin = { kind: 'board-pin', boardPinId: 'D8' } as const;
+    expect(() => assignPartPinNet(r.doc, KCOMP_V2, led.part.id, '1', toPin)).toThrow('D1 (led) has no pin "1"');
+    expect(() => assignPartPinNet(r.doc, KCOMP_V2, r.part.id, String(undefined), toPin)).toThrow('R1 (resistor) has no pin "undefined"');
+    expect(() => connectPartPins(r.doc, r.part.id, '2', led.part.id, '+')).toThrow('D1 (led) has no pin "+"');
+    expect(() => addDiscretePart(r.doc, 'led', { refDes: 'D2', pinNets: { A: 'NET_D8', C: 'NET_GND' } })).toThrow('D2 (led) has no pin "C"');
+    expect(assignPartPinNet(r.doc, KCOMP_V2, led.part.id, '1', { kind: 'none' }).parts).toEqual(r.doc.parts);
+    // The pins of a header follow from its parameters.
+    const header = addDiscretePart(r.doc, 'pin-header', { params: { pinCount: 6 } });
+    expect(assignPartPinNet(header.doc, KCOMP_V2, header.part.id, '6', toPin).parts.at(-1)!.pinNets).toEqual({ '6': 'NET_D8' });
+    expect(() => assignPartPinNet(header.doc, KCOMP_V2, header.part.id, '7', toPin)).toThrow('has no pin "7"');
+  });
+
   it('syncs modules + discrete parts, preserves layout/packages/mechanical parts, and roundtrips #cfg=', async () => {
     const bmpInst: ActiveComponentInstance = {
       instanceId: 'inst_bmp1',

@@ -85,6 +85,7 @@ export function addDiscretePart(
     ...(opts?.workbenchPos ? { workbenchPos: opts.workbenchPos } : {}),
     ...(rotation ? { rotation } : {})
   };
+  Object.keys(part.pinNets).forEach((pinId) => requirePin(doc, part, pinId));
   return {
     doc: {
       ...doc,
@@ -169,6 +170,14 @@ export function setPartPreferredPackage(
   };
 }
 
+/** A wire hangs on a pin the part has. Any other name is a mistake of the caller, and nobody would ever see that wire (#241). */
+function requirePin(doc: CircuitDocument, part: CircuitPartInstance, pinId: string): void {
+  const def = getDiscretePartDef(part.partDefId, doc.customParts);
+  if (!def || !resolvePartPins(def, part.params).some((pin) => pin.id === pinId)) {
+    throw new Error(`${part.refDes} (${part.partDefId}) has no pin "${pinId}"`);
+  }
+}
+
 export function assignPartPinNet(
   doc: CircuitDocument,
   board: BoardProfile,
@@ -198,8 +207,10 @@ export function assignPartPinNet(
   const parts = doc.parts.map((p) => {
     if (p.id !== partId) return p;
     const nextPinNets: Record<string, string> = { ...p.pinNets };
-    if (!resolvedNetId) delete nextPinNets[pinId];
-    else nextPinNets[pinId] = resolvedNetId;
+    if (resolvedNetId) {
+      requirePin(doc, p, pinId);
+      nextPinNets[pinId] = resolvedNetId;
+    } else delete nextPinNets[pinId];
     return { ...p, pinNets: nextPinNets };
   });
 
@@ -223,6 +234,8 @@ export function connectPartPins(
   const partA = doc.parts.find((p) => p.id === partAId);
   const partB = doc.parts.find((p) => p.id === partBId);
   if (!partA || !partB) return { doc, netId: '' };
+  requirePin(doc, partA, pinAId);
+  requirePin(doc, partB, pinBId);
 
   const netA = partA.pinNets[pinAId] || '';
   const netB = partB.pinNets[pinBId] || '';
