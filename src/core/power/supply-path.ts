@@ -4,17 +4,14 @@
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import { FUSE_PART_ID, getFuseModel } from './fuse';
+import { findWay, stepsFrom, type Step, type StepTable, type Way } from './ways';
 
 const GND = 'NET_GND';
 const FIXED_REGULATORS: Readonly<Record<string, number>> = { LM7805: 5, LM7809: 9, LM7812: 12 };
 
-/** A way through one part, from the net it is entered at. */
-interface Step {
-  readonly to: string | undefined;
-  readonly stage: SupplyStage;
-}
+type LeadStep = Step<SupplyStage>;
 
-function switchSteps(part: CircuitPartInstance, from: string): Step[] {
+function switchSteps(part: CircuitPartInstance, from: string): LeadStep[] {
   const { '1': a, '2': com, '3': b } = part.pinNets;
   const stage: SupplyStage = { kind: 'switch', ref: part.refDes };
   // A lead that arrives at COM leaves at one of the two positions, and the other way round.
@@ -22,15 +19,18 @@ function switchSteps(part: CircuitPartInstance, from: string): Step[] {
   return from === a || from === b ? [{ to: com, stage }] : [];
 }
 
-function fuseSteps(part: CircuitPartInstance, from: string): Step[] {
+function fuseSteps(part: CircuitPartInstance, from: string): LeadStep[] {
   const { '1': a, '2': b } = part.pinNets;
   const { ohm, holdMa } = getFuseModel(part.params.fuseModel);
   return from === a || from === b ? [{ to: from === a ? b : a, stage: { kind: 'fuse', ref: part.refDes, ohm, holdMa } }] : [];
 }
 
-const STEPS: Readonly<Record<string, (part: CircuitPartInstance, from: string) => Step[]>> = {
-  switch: switchSteps,
-  [FUSE_PART_ID]: fuseSteps,
+/** Parts that pass the current both ways, so they may also lie in the minus wire. */
+const TWO_WAY: StepTable<SupplyStage> = { switch: switchSteps, [FUSE_PART_ID]: fuseSteps };
+
+/** Every part the lead of a source may lead through. */
+export const LEAD_STEPS: StepTable<SupplyStage> = {
+  ...TWO_WAY,
   diode: (part, from) => {
     if (part.pinNets.A !== from) return [];
     return [{ to: part.pinNets.K, stage: { kind: 'diode', ref: part.refDes, dropV: Number(part.params.forwardVoltageV) || 0.7 } }];
@@ -42,43 +42,6 @@ const STEPS: Readonly<Record<string, (part: CircuitPartInstance, from: string) =
     return [{ to: part.pinNets.OUT, stage }];
   }
 };
-
-/** Parts that pass the current both ways, so they may also lie in the minus wire. */
-const TWO_WAY = ['switch', FUSE_PART_ID];
-
-interface Way<T> {
-  readonly end: T;
-  readonly stages: ReadonlyArray<SupplyStage>;
-  /** The net behind each of the stages. */
-  readonly nets: ReadonlyArray<string>;
-}
-
-/** The shortest way from a net to one that `arrive` accepts. `via` names the parts that may lie in between. */
-function findWay<T>(
-  circuit: CircuitDocument,
-  start: string | undefined,
-  via: ReadonlyArray<string>,
-  arrive: (netId: string) => T | undefined
-): Way<T> | null {
-  if (!start) return null;
-  const seen = new Set([start]);
-  const queue: Array<{ net: string; stages: SupplyStage[]; nets: string[] }> = [{ net: start, stages: [], nets: [] }];
-  for (let here = queue.shift(); here; here = queue.shift()) {
-    const { net, stages, nets } = here;
-    const end = arrive(net);
-    if (end !== undefined) return { end, stages, nets };
-    if (net === GND) continue;
-    for (const part of circuit.parts) {
-      if (!via.includes(part.partDefId)) continue;
-      for (const { to, stage } of STEPS[part.partDefId](part, net)) {
-        if (!to || seen.has(to)) continue;
-        seen.add(to);
-        queue.push({ net: to, stages: [...stages, stage], nets: [...nets, to] });
-      }
-    }
-  }
-  return null;
-}
 
 /** A module pin the source feeds, with the parts in the plus wire up to it and those in the minus wire. */
 export interface LoadLead {
@@ -108,17 +71,14 @@ function groundReach(circuit: CircuitDocument, minus: string | undefined, loads:
     if (reached.has(net)) continue;
     reached.set(net, stages);
     for (const load of loads) if (load.groundNets.includes(net)) queue.push(...load.groundNets.map((to) => ({ net: to, stages })));
-    for (const part of circuit.parts) {
-      if (!TWO_WAY.includes(part.partDefId)) continue;
-      for (const { to, stage } of STEPS[part.partDefId](part, net)) if (to) queue.push({ net: to, stages: [...stages, stage] });
-    }
+    for (const { to, stage } of stepsFrom(circuit, TWO_WAY, net)) queue.push({ net: to, stages: [...stages, stage] });
   }
   return reached;
 }
 
 const NO_LEAD = { stages: [], loads: [], hasCommonGnd: true, plusWay: [] } as const;
 
-const toPlusWay = (way: Way<unknown>): SupplyLead['plusWay'] => way.stages.map((stage, i) => ({ stage, net: way.nets[i] }));
+const toPlusWay = (way: Way<SupplyStage, unknown>): SupplyLead['plusWay'] => way.stages.map((stage, i) => ({ stage, net: way.nets[i] }));
 
 /** Where the two wires of a source lead. `loads` are the module pins that hang on nets of the circuit. */
 export function traceSupplyLead(
@@ -140,7 +100,7 @@ export function traceSupplyLead(
   const reach = groundReach(circuit, minus, loads);
   const back = reach.get(GND);
   const fed = loads.flatMap((load): LoadLead[] => {
-    const way = findWay(circuit, plus, Object.keys(STEPS), (net) => (net === load.netId ? true : undefined));
+    const way = findWay(circuit, plus, LEAD_STEPS, (net) => (net === load.netId ? true : undefined));
     if (!way) return [];
     const home = load.groundNets.map((net) => reach.get(net)).find((stages) => stages !== undefined);
     return [{ load, stages: [...way.stages, ...(home ?? [])], plusWay: toPlusWay(way) }];
@@ -148,7 +108,7 @@ export function traceSupplyLead(
   // A ground pin without any wire is an open pin, and that is reported for the module.
   const hasCommonGnd = back !== undefined && fed.every(({ load }) => load.groundNets.length === 0 || load.groundNets.some((net) => reach.has(net)));
 
-  const way = findWay(circuit, plus, Object.keys(STEPS), inputAt);
+  const way = findWay(circuit, plus, LEAD_STEPS, inputAt);
   if (!way) {
     if (fed.length === 0) return { ...NO_LEAD, state: 'open' };
     return { state: hasCommonGnd ? 'connected' : 'no-gnd', stages: [], loads: fed, hasCommonGnd, plusWay: fed[0].plusWay };
