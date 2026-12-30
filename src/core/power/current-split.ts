@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// How the current of a source splits up: a fuse or a regulator gets only what leads through it (100% DOM-Free)
+import type { SupplyStage } from '../../types';
+
+/** One way out of a source, to the board or to a load. `ma` is what is used at its end. */
+export interface Branch {
+  readonly stages: ReadonlyArray<SupplyStage>;
+  readonly ma: number;
+}
+
+export interface CurrentSplit {
+  /** From the source, including what the regulators need for themselves (`ownMa`). */
+  readonly loadMa: number;
+  readonly ownMa: number;
+  /** What flows into a part, and what of it is used behind it. The difference is what the regulators need. */
+  readonly into: (stage: SupplyStage) => number;
+  readonly usedBehind: (stage: SupplyStage) => number;
+}
+
+const quiescentMa = (stage: SupplyStage): number => (stage.kind === 'linear-regulator' ? (stage.quiescentMa ?? 0) : 0);
+
+/** Each part once, also when several branches lead through it. */
+export const partsOf = (branches: ReadonlyArray<Branch>): SupplyStage[] => [...new Map(branches.flatMap((b) => b.stages).map((s) => [s.ref, s])).values()];
+
+/** `measuredMa` (0 = not measured) replaces the sum. Only the source is measured, so the branches share it as they were estimated. */
+export function splitCurrent(branches: ReadonlyArray<Branch>, measuredMa: number): CurrentSplit {
+  const ownOf = (some: ReadonlyArray<Branch>): number => partsOf(some).reduce((sum, s) => sum + quiescentMa(s), 0);
+  const ownMa = ownOf(branches);
+  const estimated = branches.reduce((sum, b) => sum + b.ma, 0);
+  const loadMa = measuredMa > 0 ? measuredMa : estimated + ownMa;
+  const used = Math.max(0, loadMa - ownMa);
+  const through = (stage: SupplyStage): Branch[] => branches.filter((b) => b.stages.some((s) => s.ref === stage.ref));
+  const usedBehind = (stage: SupplyStage): number => through(stage).reduce((sum, b) => sum + (estimated > 0 ? b.ma / estimated : 1) * used, 0);
+  return { loadMa, ownMa, usedBehind, into: (stage) => usedBehind(stage) + ownOf(through(stage)) };
+}

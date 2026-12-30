@@ -78,7 +78,7 @@ function loadFindingText({ refDes }: SupplyStatus, r: SupplyReport, { id, load, 
     max: formatVolts(isMotorLimit ? motors.maxV : needs.maxV),
     amps: formatNumber((needs.reducedMa ?? 0) / 1000, 1),
     pct: Math.round(r.cleanShare * 100),
-    load: Math.round(r.loadMa),
+    load: Math.round(r.limitedMa),
     limit: r.loadLimitMa,
     fuse: r.loadLimitRef ?? ''
   };
@@ -114,7 +114,7 @@ export function supplyFindingText(board: BoardProfile, status: SupplyStatus, r: 
     volts: formatVolts(r.pinV),
     max: formatVolts(r.pinLimitV ?? 0),
     part: r.input?.limitedBy && r.pinLimitV === r.input.maxV ? ` (${r.input.limitedBy})` : '',
-    load: Math.round(r.loadMa),
+    load: Math.round(r.limitedMa),
     limit: r.loadLimitMa,
     fuse: r.loadLimitRef ?? '',
     reg: r.heat?.ref ?? '',

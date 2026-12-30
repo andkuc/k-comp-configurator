@@ -22,6 +22,7 @@ import type {
 import { minInputVoltage, resolveBoardNet } from '../board-nets';
 import { adcLimitV, findMonitorDivider } from './battery-monitor';
 import { capacityAt, cellPackLabel, getCellModel, usedShareAt } from './cells';
+import { partsOf, splitCurrent, type Branch, type CurrentSplit } from './current-split';
 import { readSupplySource } from './source';
 import { traceSupplyLead, type LoadLead } from './supply-path';
 
@@ -54,7 +55,7 @@ export interface SupplySetup {
   readonly modulesOnInput: boolean;
 }
 
-/** `ma` is the current through the lead; only the fuse needs it, because its drop follows from its resistance. */
+/** `ma` is the current through the part; only the fuse needs it, because its drop follows from its resistance. */
 export function voltageBehind(stage: SupplyStage, volts: number, ma: number): number {
   if (stage.kind === 'fuse') return Math.max(0, volts - (stage.ohm * ma) / 1000);
   if (stage.kind === 'diode') return Math.max(0, volts - stage.dropV);
@@ -82,12 +83,13 @@ export function nominalVoltage(part: Parameters<typeof readSupplySource>[0]): nu
   return read ? sourceVoltages(read.source).nominal : null;
 }
 
-function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, requiredV: number, ma: number): SupplyStation[] {
+function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, requiredV: number, { into }: CurrentSplit): SupplyStation[] {
   const { fresh, empty } = sourceVoltages(setup.source);
   let here = { fresh, limit: requiredV, empty };
   const out: SupplyStation[] = [{ ref: setup.sourceRef, kind: 'source', ...here }];
   for (const stage of stages) {
     if (stage.kind === 'switch' || stage.kind === 'selector') continue;
+    const ma = into(stage);
     here = {
       fresh: voltageBehind(stage, here.fresh, ma),
       limit: voltageBehind(stage, here.limit, ma),
@@ -98,16 +100,18 @@ function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, r
   return out;
 }
 
-function hottestRegulator(stages: ReadonlyArray<SupplyStage>, freshV: number, ma: number): SupplyReport['heat'] {
-  let volts = freshV;
+function hottestRegulator(branches: ReadonlyArray<Branch>, freshV: number, { into, usedBehind }: CurrentSplit): SupplyReport['heat'] {
   let hottest: SupplyReport['heat'] = null;
-  for (const stage of stages) {
-    if (stage.kind === 'linear-regulator' && stage.rthKPerW) {
-      const watts = (Math.max(0, volts - stage.outV) * ma) / 1000;
-      const riseK = watts * stage.rthKPerW;
-      if (!hottest || riseK > hottest.riseK) hottest = { ref: stage.ref, watts, riseK };
+  for (const { stages } of branches) {
+    let volts = freshV;
+    for (const stage of stages) {
+      if (stage.kind === 'linear-regulator' && stage.rthKPerW) {
+        const watts = (Math.max(0, volts - stage.outV) * usedBehind(stage)) / 1000;
+        const riseK = watts * stage.rthKPerW;
+        if (!hottest || riseK > hottest.riseK) hottest = { ref: stage.ref, watts, riseK };
+      }
+      volts = voltageBehind(stage, volts, into(stage));
     }
-    volts = voltageBehind(stage, volts, ma);
   }
   return hottest;
 }
@@ -152,17 +156,20 @@ function findProblems(r: Draft, stages: ReadonlyArray<SupplyStage>, boardV: numb
   // With the wrong voltage the pack has to be replaced anyway; its run time and heat would only distract.
   if (wrongVoltage.some((f) => f.severity === 'error')) return out;
   if (r.cleanShare < MIN_CLEAN_SHARE && !wrongVoltage.some((f) => f.id === 'SUP-01')) out.push({ id: 'SUP-02', severity: 'warning' });
-  if (r.loadMa > r.loadLimitMa) out.push({ id: 'SUP-05', severity: 'warning' });
+  if (r.limitedMa > r.loadLimitMa) out.push({ id: 'SUP-05', severity: 'warning' });
   if (r.heat && r.heat.riseK > MAX_RISE_K) out.push({ id: 'SUP-06', severity: 'warning' });
   if (r.missingInLead.length > 0) out.push({ id: 'SUP-08', severity: 'hint' });
   return out;
 }
 
-/** The weakest link of the lead: a fuse that trips earlier than the source gives up, otherwise the source itself. */
-function findLoadLimit(source: SupplySource, lead: ReadonlyArray<SupplyStage>): Pick<SupplyReport, 'loadLimitMa' | 'loadLimitRef'> {
-  let limit: Pick<SupplyReport, 'loadLimitMa' | 'loadLimitRef'> = { loadLimitMa: source.kind === 'battery' ? source.cell.maxLoadMa : source.maxMa };
-  for (const s of lead) if (s.kind === 'fuse' && s.holdMa < limit.loadLimitMa) limit = { loadLimitMa: s.holdMa, loadLimitRef: s.ref };
-  return limit;
+type LoadLimit = Pick<SupplyReport, 'limitedMa' | 'loadLimitMa' | 'loadLimitRef'>;
+
+/** The weakest link: a fuse that trips earlier than the source gives up, otherwise the source itself. */
+function findLoadLimit(source: SupplySource, parts: ReadonlyArray<SupplyStage>, { loadMa, into }: CurrentSplit): LoadLimit {
+  const ofSource = { limitedMa: loadMa, loadLimitMa: source.kind === 'battery' ? source.cell.maxLoadMa : source.maxMa };
+  const ofFuses = parts.flatMap((s): LoadLimit[] => (s.kind === 'fuse' ? [{ limitedMa: into(s), loadLimitMa: s.holdMa, loadLimitRef: s.ref }] : []));
+  const usedShare = (l: LoadLimit): number => l.limitedMa / l.loadLimitMa;
+  return [ofSource, ...ofFuses].sort((a, b) => usedShare(b) - usedShare(a) || a.loadLimitMa - b.loadLimitMa)[0];
 }
 
 /**
@@ -208,19 +215,19 @@ export function computeSupplyReport(setup: SupplySetup): SupplyReport {
 const round = (v: number): number => Math.round(v * 100) / 100;
 
 /** The source voltage that is needed so that `volts` arrive behind the parts of a lead. */
-function sourceVoltageFor(lead: ReadonlyArray<SupplyStage>, volts: number, ma: number): number {
-  return round(lead.reduceRight((v, stage) => voltageBefore(stage, v, ma), volts));
+function sourceVoltageFor(lead: ReadonlyArray<SupplyStage>, volts: number, { into }: CurrentSplit): number {
+  return round(lead.reduceRight((v, stage) => voltageBefore(stage, v, into(stage)), volts));
 }
 
 const behindLead = (lead: ReadonlyArray<SupplyStage>, volts: number): number => round(lead.reduce((v, stage) => voltageBehind(stage, v, 0), volts));
 
 /** A load with the voltage it gets, against the limits of its data sheet. */
-function judgeLoad(load: SupplyLoad, lead: ReadonlyArray<SupplyStage>, source: SupplySource, ma: number): SupplyConsumer {
+function judgeLoad(load: SupplyLoad, lead: ReadonlyArray<SupplyStage>, source: SupplySource, split: CurrentSplit): SupplyConsumer {
   const { nominal, fresh } = sourceVoltages(source);
   const { needs, motors } = load;
   const nominalV = behindLead(lead, nominal);
   const freshV = behindLead(lead, fresh);
-  const reaches = (volts: number): boolean => round(nominal) >= sourceVoltageFor(lead, volts, ma);
+  const reaches = (volts: number): boolean => round(nominal) >= sourceVoltageFor(lead, volts, split);
   const fit = nominalV > needs.maxV || freshV > needs.peakV ? 'strong'
     : !reaches(needs.minV) ? 'weak'
     : !reaches(needs.fullV ?? needs.minV) ? 'reduced' : 'ok';
@@ -230,16 +237,13 @@ function judgeLoad(load: SupplyLoad, lead: ReadonlyArray<SupplyStage>, source: S
 function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
   const { source, input, lead, loads = [] } = setup;
   const stages: ReadonlyArray<SupplyStage> = [...lead, ...(input?.stages ?? [])];
-  /** Everything the current passes, also on the way to a servo. */
-  const allParts = [...stages, ...loads.flatMap((l) => l.stages)].filter((s, i, all) => all.findIndex((x) => x.ref === s.ref) === i);
+  const branches: ReadonlyArray<Branch> = [...(input ? [{ stages, ma: setup.boardMa }] : []), ...loads.map((l) => ({ stages: l.stages, ma: l.load.currentMa }))];
+  const allParts = partsOf(branches);
   const { nominal, fresh } = sourceVoltages(source);
-
-  const ownMa = allParts.reduce((sum, s) => sum + (s.kind === 'linear-regulator' ? (s.quiescentMa ?? 0) : 0), 0);
-  const loadMeasured = setup.measuredMa > 0;
-  const servoMa = loads.reduce((sum, { load }) => sum + load.currentMa, 0);
-  const loadMa = loadMeasured ? setup.measuredMa : (input ? setup.boardMa : 0) + servoMa + ownMa;
-  const boardV = input ? sourceVoltageFor(lead, minInputVoltage(input), loadMa) : 0;
-  const requiredV = Math.max(boardV, ...loads.map((l) => sourceVoltageFor(l.stages, l.load.needs.fullV ?? l.load.needs.minV, loadMa)));
+  const split = splitCurrent(branches, setup.measuredMa);
+  const { loadMa, ownMa } = split;
+  const boardV = input ? sourceVoltageFor(lead, minInputVoltage(input), split) : 0;
+  const requiredV = Math.max(boardV, ...loads.map((l) => sourceVoltageFor(l.stages, l.load.needs.fullV ?? l.load.needs.minV, split)));
 
   let cleanShare = source.kind === 'adapter' && source.volts >= requiredV ? 1 : 0;
   let runtime: SupplyReport['runtime'] = null;
@@ -256,8 +260,8 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
   const draft: Draft = {
     source,
     ...(input ? { input } : {}),
-    consumers: loads.map(({ load, stages: own }) => judgeLoad(load, own, source, loadMa)),
-    stations: buildStations(setup, way, requiredV, loadMa),
+    consumers: loads.map(({ load, stages: own }) => judgeLoad(load, own, source, split)),
+    stations: buildStations(setup, way, requiredV, split),
     nominalV: round(nominal),
     requiredV,
     // Without load nothing drops at a fuse: this is the highest voltage the pin can get.
@@ -265,11 +269,11 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     pinLimitV: input ? ((setup.modulesOnInput ? input.moduleMaxV : undefined) ?? input.maxV ?? null) : null,
     loadMa,
     ownMa,
-    ...findLoadLimit(source, allParts),
-    loadMeasured,
+    ...findLoadLimit(source, allParts, split),
+    loadMeasured: setup.measuredMa > 0,
     cleanShare,
     runtime,
-    heat: hottestRegulator(way, fresh, Math.max(0, loadMa - ownMa)),
+    heat: hottestRegulator(branches, fresh, split),
     missingInLead: findMissingInLead(source, input ? lead : allParts, input !== undefined)
   };
   return { ...draft, findings: findProblems(draft, stages, boardV, setup.hasCommonGnd ?? true) };

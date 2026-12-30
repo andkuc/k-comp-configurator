@@ -204,8 +204,9 @@ export interface SupplyReport {
   /** Current from the source, including what the regulators need for themselves. */
   readonly loadMa: number;
   readonly ownMa: number;
+  /** The weakest link: the fuse `loadLimitRef`, without it the source. `limitedMa` flows there, `loadLimitMa` is the most it can carry. */
+  readonly limitedMa: number;
   readonly loadLimitMa: number;
-  /** The fuse that sets `loadLimitMa`; without it the source does. */
   readonly loadLimitRef?: string;
   readonly loadMeasured: boolean;
   /** Share of the capacity after which the rail loses its full voltage (0 to 1). */

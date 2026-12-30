@@ -81,6 +81,6 @@ export function computeSupplies(design: Design, boardMa: number, loads: Readonly
 /** Current and its limit: those of the source that feeds the board (`ref`), otherwise those of USB. A second supply never counts. */
 export function computeCurrentBudget(board: BoardProfile, usbMa: number, supplies: ReadonlyArray<SupplyStatus>): CurrentBudget {
   const source = supplies.find((s) => s.report?.input);
-  if (source?.report) return { total: Math.round(source.report.loadMa), max: source.report.loadLimitMa, ref: source.refDes };
+  if (source?.report) return { total: Math.round(source.report.limitedMa), max: source.report.loadLimitMa, ref: source.refDes };
   return { total: usbMa, max: board.electrical.usbMaxMa };
 }
