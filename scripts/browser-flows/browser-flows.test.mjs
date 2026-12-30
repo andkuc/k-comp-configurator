@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { createContext, runInContext } from 'node:vm';
 import { DEFAULT_OUT_DIR, parseFlowArgs } from '../browser-flows.mjs';
+import { callText } from '../browser/page.mjs';
 import { sortKeys } from './configurator.mjs';
 import { expectChanged, expectSame } from './expect.mjs';
 import { FLOWS } from './flows/index.mjs';
@@ -17,6 +19,21 @@ import { CLICK_GUARD_MS, User } from './user.mjs';
 const read = (file) => readFileSync(file, 'utf-8');
 const fakeApp = (projects = [null], errors = []) => ({ errors, isOpen: true, close() { this.isOpen = false; }, project: async () => (projects.length > 1 ? projects.shift() : projects[0]) });
 const runWith = (flow, app = fakeApp()) => runFlow({ id: 'x', run: flow }, { port: 0, url: '', openApp: async () => app });
+
+/** A page without a browser: what a flow puts into it really runs there. `own` is what the page has instead of the usual. */
+function fakePage(own = {}) {
+  const listeners = {};
+  const window = { setTimeout, clearTimeout, requestAnimationFrame: setImmediate, Blob: class {}, FileReader: class {}, ...own };
+  window.window = window;
+  const inPage = createContext(window);
+  return {
+    window,
+    on: (name, fn) => { listeners[name] = fn; },
+    report: (name, params) => listeners[name](params),
+    send: async (_method, { source } = {}) => { if (source) runInContext(source, inPage); },
+    call: async (fn, ...args) => runInContext(callText(fn, ...args), inPage)
+  };
+}
 
 test('browser-flows: arguments, defaults and unknown values', () => {
   assert.deepEqual(parseFlowArgs([]), { only: null, repeat: 1, build: true, url: null, chrome: null, out: DEFAULT_OUT_DIR, list: false, help: false });
@@ -75,17 +92,55 @@ test('browser-flows: projects are compared without the order of their keys, but 
   assert.throws(() => expectSame({ nodes: [{ rotation: 90 }] }, { nodes: [{ rotation: 0 }] }), /expected → found\):\n {2}nodes\.0\.rotation: 0 → 90$/);
 });
 
-test('browser-flows: waits for timers that are due soon and for files that are on their way', async () => {
-  const listeners = {};
-  const timers = [[380], [], []];
-  const page = { on: (name, fn) => { listeners[name] = fn; }, send: async () => {}, call: async () => timers.shift() ?? [] };
+test('browser-flows: waits for timers that are due soon, but not for later ones', async () => {
+  const page = fakePage();
   const untilIdle = await watchIdle(page);
+  const done = [];
+  const later = page.window.setTimeout(() => done.push('message away'), 5000);
+  page.window.clearTimeout(page.window.setTimeout(() => done.push('never'), 900));
+  page.window.setTimeout((what) => done.push(what), 40, 'saved');
+  await assert.rejects(untilIdle(0), /still busy after 0 ms: a timer of 40 ms/);
   await untilIdle();
-  assert.equal(timers.length, 1, 'asked again after the timer, and not once more');
-  listeners['Network.requestWillBeSent']({ requestId: 1, request: { url: '/chunk.js' } });
+  assert.deepEqual(done, ['saved']);
+  page.window.clearTimeout(later);
+});
+
+test('browser-flows: waits for what comes over the network', async () => {
+  const page = fakePage();
+  const untilIdle = await watchIdle(page);
+  page.report('Network.requestWillBeSent', { requestId: 1, request: { url: '/chunk.js' } });
   await assert.rejects(untilIdle(0), /still busy after 0 ms: \/chunk\.js/);
-  listeners['Network.loadingFinished']({ requestId: 1 });
+  page.report('Network.loadingFinished', { requestId: 1 });
   await untilIdle(0);
+});
+
+test('browser-flows: waits for a file the app is reading, however long the disk takes', async () => {
+  let arrive;
+  class Blob {
+    text() { return new Promise((done) => { arrive = () => done('{}'); }); }
+    arrayBuffer() { return new Promise((_, fail) => { arrive = () => fail(new Error('gone')); }); }
+  }
+  class FileReader extends EventTarget {
+    readAsText() { arrive = () => { this.result = '<svg/>'; this.dispatchEvent(new Event('load')); this.dispatchEvent(new Event('loadend')); }; }
+  }
+  const page = fakePage({ Blob, FileReader });
+  const untilIdle = await watchIdle(page);
+  const seen = [];
+  const file = Object.assign(new Blob(), { name: 'station.kcomp.json' });
+  const reader = new FileReader();
+  reader.addEventListener('load', () => seen.push(reader.result));
+  const ways = [
+    () => { void file.text().then((text) => seen.push(text)); },
+    () => { file.arrayBuffer().catch((err) => seen.push(err.message)); },
+    () => reader.readAsText(file)
+  ];
+  for (const read of ways) {
+    read();
+    await assert.rejects(untilIdle(0), /still busy after 0 ms: reading station\.kcomp\.json/);
+    arrive();
+    await untilIdle();
+  }
+  assert.deepEqual(seen, ['{}', 'gone', '<svg/>']);
 });
 
 test('browser-flows: a drag holds the button until the drop, a double click counts to two', async () => {
