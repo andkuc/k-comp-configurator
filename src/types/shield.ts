@@ -187,19 +187,9 @@ export interface PlacedShieldPart {
   readonly moduleBridgeMode?: ShieldModuleMountMode;
   readonly sourceCircuitPartId?: string;
   readonly partDefId?: string;
-  readonly patternInstanceId?: string;
   readonly padNets: Readonly<Record<string, string>>;
   readonly electricalParams?: Readonly<Record<string, number | string | boolean>>;
   readonly standoff?: ShieldStandoffParams;
-}
-
-export interface CircuitPatternInstance {
-  readonly id: string;
-  readonly patternId: string;
-  readonly label: string;
-  readonly boundBoardPins: Readonly<Record<string, string>>;
-  readonly params: Readonly<Record<string, number | string | boolean>>;
-  readonly partIds: ReadonlyArray<string>;
 }
 
 export interface ShieldNetDef {
@@ -210,11 +200,8 @@ export interface ShieldNetDef {
   readonly boardPinIds: ReadonlyArray<string>;
   readonly maxCurrentMa?: number;
   readonly nominalVoltageV?: number;
-  /**
-   * Only for the plus wire of a second supply for servos and motors: `source` is the net the battery or the adapter
-   * itself is on, `lead` one behind a switch or a fuse. Worked out anew at every sync.
-   */
-  readonly ownSupply?: 'source' | 'lead';
+  /** The plus wire of a second supply for servos and motors, before or behind a switch or a fuse. Worked out anew at every sync. */
+  readonly ownSupply?: boolean;
   readonly traceWidthOverrideUm?: IntUm;
 }
 
@@ -319,7 +306,6 @@ export interface ShieldDocument {
   readonly outline: ShieldBoardOutline;
   readonly nets: ReadonlyArray<ShieldNetDef>;
   readonly parts: ReadonlyArray<PlacedShieldPart>;
-  readonly patterns: ReadonlyArray<CircuitPatternInstance>;
   readonly traces: ReadonlyArray<ShieldTraceSegment>;
   readonly vias: ReadonlyArray<ShieldVia>;
   readonly zones: ReadonlyArray<ShieldCopperZone>;

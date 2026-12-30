@@ -17,7 +17,6 @@ export function createEmptyCircuit(boardId: string): CircuitDocument {
     schema: CIRCUIT_SCHEMA_ID,
     boardId,
     parts: [],
-    patterns: [],
     nets: []
   };
 }

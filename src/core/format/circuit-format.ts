@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The circuit in a project file (`kcomp-circuit/1`), field by field
-import { CIRCUIT_SCHEMA_ID, type CircuitDocument, type CircuitNetDef, type CircuitPartInstance, type CircuitPatternRecord } from '../../types';
+import { CIRCUIT_SCHEMA_ID, type CircuitDocument, type CircuitNetDef, type CircuitPartInstance } from '../../types';
 import { FOOTPRINT_FORMAT, PART_FORMAT } from './part-format';
 import { choice, exactly, id, list, number, object, optional, orNull, record, text, value, type Shape } from './shape';
 
@@ -20,18 +20,9 @@ export const CIRCUIT_FORMAT: Shape<CircuitDocument> = object<CircuitDocument>({
     params: record(value()),
     pinNets: record(id()),
     preferredPackageId: optional(id()),
-    patternInstanceId: optional(id()),
     workbenchPos: optional(orNull(POINT)),
     rotation: optional(number()),
     wireWaypoints: optional(record(list(POINT)))
-  })),
-  patterns: list(object<CircuitPatternRecord>({
-    id: id(),
-    patternId: id(),
-    label: text(),
-    boundBoardPins: record(id()),
-    params: record(value()),
-    partIds: list(id())
   })),
   nets: list(object<CircuitNetDef>({
     id: id(),

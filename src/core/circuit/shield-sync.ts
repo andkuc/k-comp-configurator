@@ -183,7 +183,6 @@ function toCircuitPart(circuit: CircuitDocument, cPart: CircuitPartInstance, exi
     valueLabel: cPart.valueLabel,
     partDefId,
     sourceCircuitPartId: cPart.id,
-    ...(cPart.patternInstanceId ? { patternInstanceId: cPart.patternInstanceId } : {}),
     padNets: mapLogicalPinsToFootprintPads(getDiscretePartDef(partDefId, circuit.customParts), footprintId, cPart.pinNets),
     electricalParams: { ...params }
   };
@@ -273,21 +272,11 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   renameModules(nextParts, newParts, baseDoc);
 
   const supplied = own ? listOwnSupplyNets(board, own, listModuleLoads(activeModules, (id) => compById.get(id))) : new Map<string, OwnSupplyNet>();
-  const nextPatterns = (circuit?.patterns ?? []).map((p) => ({
-    id: p.id,
-    patternId: p.patternId,
-    label: p.label,
-    boundBoardPins: { ...p.boundBoardPins },
-    params: { ...p.params },
-    partIds: [...p.partIds]
-  }));
-
   return {
     doc: {
       ...baseDoc,
       parts: placeNewParts(nextParts, newParts, { board, doc: baseDoc, area: placementArea }),
-      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied),
-      patterns: nextPatterns
+      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied)
     }
   };
 }

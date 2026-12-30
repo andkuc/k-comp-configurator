@@ -182,7 +182,6 @@ export function createShieldFromBoard(
     outline,
     nets: boardNets,
     parts: boardParts,
-    patterns: [],
     traces: [],
     vias: [],
     zones: [],

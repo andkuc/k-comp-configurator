@@ -126,11 +126,10 @@ function fullCircuit(boardId: string, pinId: string): CircuitDocument {
   add('resistor', { pinNets: { '1': signal, '2': 'NET_LED' }, workbenchPos: { x: 760, y: 160 } });
   add('led', { pinNets: { A: 'NET_LED', K: 'NET_GND' }, workbenchPos: { x: 820, y: 160 } });
   add('battery', { pinNets: { '+': 'NET_VBAT', '-': 'NET_GND' }, workbenchPos: { x: 760, y: 260 } });
-  const [own, resistor] = doc.parts;
+  const [own] = doc.parts;
   return {
     ...doc,
-    parts: doc.parts.map((p) => (p === own ? { ...p, patternInstanceId: 'pat_own', wireWaypoints: { '3': [{ x: 690, y: 120 }] } } : p)),
-    patterns: [{ id: 'pat_own', patternId: 'status-led', label: 'Status', boundBoardPins: { ctrl: pinId }, params: { color: 'green' }, partIds: [own.id, resistor.id] }],
+    parts: doc.parts.map((p) => (p === own ? { ...p, wireWaypoints: { '3': [{ x: 690, y: 120 }] } } : p)),
     nets: [
       ...['NET_5V', 'NET_GND', signal].map((id) => ({ id, label: id.slice(4), kind: id === signal ? 'signal' : id === 'NET_GND' ? 'gnd' : 'power', scope: 'board', boardPinIds: id === signal ? [pinId] : [] }) as const),
       { id: 'NET_LED', label: 'LED anode', kind: 'signal', scope: 'circuit-internal', boardPinIds: [], maxCurrentMa: 20 },
@@ -158,7 +157,7 @@ function fullShield(boardId: string, pinId: string): ShieldDocument {
     },
     nets: [
       ...synced.nets.map((n) => (n.id === 'NET_GND' ? { ...n, traceWidthOverrideUm: 600 } : n)),
-      { id: 'NET_EXTRA', label: 'Extra supply', kind: 'power', scope: 'shield-internal', boardPinIds: [], ownSupply: 'source', maxCurrentMa: 100, nominalVoltageV: 9 }
+      { id: 'NET_EXTRA', label: 'Extra supply', kind: 'power', scope: 'shield-internal', boardPinIds: [], ownSupply: true, maxCurrentMa: 100, nominalVoltageV: 9 }
     ],
     parts: [
       ...synced.parts,

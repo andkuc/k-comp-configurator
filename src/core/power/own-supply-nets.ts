@@ -22,9 +22,9 @@ export function listOwnSupplyNets(board: BoardProfile, circuit: CircuitDocument,
       const ma = Math.max(load.currentMa, load.stallMa);
       let volts = source;
       const nets = [{ net: part.pinNets['+'], volts }, ...plusWay.map(({ stage, net }) => ({ net, volts: (volts = voltageBehind(stage, volts, 0)) }))];
-      nets.forEach(({ net, volts: v }, i) => {
+      nets.forEach(({ net, volts: v }) => {
         if (!net || scopeOf.get(net) === 'board') return;
-        out.set(net, { ownSupply: i === 0 ? 'source' : 'lead', nominalVoltageV: Math.round(v * 100) / 100, maxCurrentMa: (out.get(net)?.maxCurrentMa ?? 0) + ma });
+        out.set(net, { ownSupply: true, nominalVoltageV: Math.round(v * 100) / 100, maxCurrentMa: (out.get(net)?.maxCurrentMa ?? 0) + ma });
       });
     }
   }

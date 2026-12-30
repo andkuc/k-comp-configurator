@@ -126,22 +126,12 @@ export interface CircuitPartInstance {
   readonly pinNets: Readonly<Record<string, string>>;
   /** Physical footprint package chosen by user (primarily edited in Shield PCB Inspector). */
   readonly preferredPackageId?: string;
-  readonly patternInstanceId?: string;
   /** Optional 2D position on the Hardware Workbench SVG canvas. */
   readonly workbenchPos?: { readonly x: number; readonly y: number } | null;
   /** Optional clockwise rotation on the Hardware Workbench SVG canvas (0 | 90 | 180 | 270). */
   readonly rotation?: number;
   /** Optional manual Manhattan wire waypoints keyed by pin/wire key (`pinId` or `node:<netId>`). */
   readonly wireWaypoints?: Readonly<Record<string, ReadonlyArray<{ readonly x: number; readonly y: number }>>>;
-}
-
-export interface CircuitPatternRecord {
-  readonly id: string;
-  readonly patternId: string;
-  readonly label: string;
-  readonly boundBoardPins: Readonly<Record<string, string>>;
-  readonly params: Readonly<Record<string, number | string | boolean>>;
-  readonly partIds: ReadonlyArray<string>;
 }
 
 export interface CircuitNetDef {
@@ -162,7 +152,6 @@ export interface CircuitDocument {
   readonly schema: typeof CIRCUIT_SCHEMA_ID;
   readonly boardId: string;
   readonly parts: ReadonlyArray<CircuitPartInstance>;
-  readonly patterns: ReadonlyArray<CircuitPatternRecord>;
   readonly nets: ReadonlyArray<CircuitNetDef>;
   /** Long-term self-service seam: project-embedded custom electrical part definitions (100% portable). */
   readonly customParts?: ReadonlyArray<DiscretePartDef>;

@@ -22,7 +22,6 @@ const circuitWith = (parts: CircuitPartInstance[], extra: Partial<CircuitDocumen
   schema: 'kcomp-circuit/1',
   boardId: BOARD,
   parts,
-  patterns: [],
   nets: [...new Set(parts.flatMap((p) => Object.values(p.pinNets)))].map(inner),
   ...extra
 });

@@ -59,7 +59,7 @@ describe('the net of a servo with its own battery on the Shield', () => {
   it.each(BOTH)('carries 6 V and the current of a blocked servo, and is never 5V (%s)', async (boardId) => {
     await design(boardId, ['sg90-180']);
     const doc = shieldOf();
-    expect(netAt(doc, 'sg90-180', '5V')).toMatchObject({ label: 'VMOT', kind: 'power', scope: 'shield-internal', boardPinIds: [], nominalVoltageV: 6, maxCurrentMa: 600, ownSupply: 'source' });
+    expect(netAt(doc, 'sg90-180', '5V')).toMatchObject({ label: 'VMOT', kind: 'power', scope: 'shield-internal', boardPinIds: [], nominalVoltageV: 6, maxCurrentMa: 600, ownSupply: true });
     expect(netAt(doc, 'sg90-180', 'GND')!.id).toBe('NET_GND');
     // The battery itself stays beside the Shield.
     expect(doc.parts.some((p) => p.partDefId === 'battery')).toBe(false);
@@ -70,8 +70,11 @@ describe('the net of a servo with its own battery on the Shield', () => {
     const doc = shieldOf();
     const [plug, sw] = ['J', 'SW'].map((prefix) => doc.parts.find((p) => p.partDefId && p.refDes.startsWith(prefix))!);
     const servoNet = netAt(doc, 'sg90-180', '5V')!;
-    const plugNet = doc.nets.find((n) => n.ownSupply === 'source')!;
-    expect([servoNet.ownSupply, servoNet.nominalVoltageV, plugNet.nominalVoltageV, plugNet.maxCurrentMa]).toEqual(['lead', 6, 6, 600]);
+    // Both nets of the way know what they carry: the one at the connector and the one behind the switch.
+    const supplied = doc.nets.filter((n) => n.ownSupply);
+    expect(supplied.map((n) => [n.nominalVoltageV, n.maxCurrentMa])).toEqual([[6, 600], [6, 600]]);
+    const plugNet = supplied.find((n) => n !== servoNet)!;
+    expect(supplied).toContain(servoNet);
     expect(Object.values(plug.padNets).sort()).toEqual([plugNet.id, 'NET_GND'].sort());
     expect(Object.values(sw.padNets)).toEqual(expect.arrayContaining([plugNet.id, servoNet.id]));
     expect(Object.values(sw.padNets)).not.toContain('NET_5V');

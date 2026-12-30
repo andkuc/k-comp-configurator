@@ -175,7 +175,7 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
       id, refDes: id.toUpperCase(), partDefId, valueLabel: '', params: {}, pinNets, workbenchPos: { x, y: 300 }, rotation: 0
     });
     state.circuit = {
-      schema: 'kcomp-circuit/1', boardId: 'kcomp-v2', patterns: [],
+      schema: 'kcomp-circuit/1', boardId: 'kcomp-v2',
       parts: [part('r1', 'resistor', 1000, { '2': 'NET_K1' }), part('d1', 'led', 1100, { A: 'NET_K1' })],
       nets: [{ id: 'NET_K1', label: 'K1', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] }]
     } as unknown as NonNullable<typeof state.circuit>;

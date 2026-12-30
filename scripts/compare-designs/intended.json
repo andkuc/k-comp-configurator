@@ -10,5 +10,7 @@
   { "ticket": "#222", "result": "all", "designs": 82, "reason": "the published version still places a part with the old ID capacitor; it is unknown now, gets the name X and is left out on opening" },
   { "ticket": "#231", "result": "results.circuitSummary", "designs": 500, "reason": "gone: only the circuit patterns nobody could place needed it" },
   { "ticket": "#231", "result": "results.shieldSummary", "designs": 500, "reason": "gone: only the circuit patterns nobody could place needed it" },
-  { "ticket": "#231", "result": "shield.coach", "designs": 17, "reason": "the first advice on an empty Shield names modules and circuit parts, no circuit pattern" }
+  { "ticket": "#231", "result": "shield.coach", "designs": 17, "reason": "the first advice on an empty Shield names modules and circuit parts, no circuit pattern" },
+  { "ticket": "#231", "result": "project", "designs": 351, "reason": "all designs with a circuit or a Shield: the list of the circuit patterns, always empty, is gone, and ownSupply of a net is a yes or no" },
+  { "ticket": "#231", "result": "error", "designs": 6, "reason": "the published version writes source or lead into ownSupply of a net; such a file with a second supply on its Shield is refused with a message" }
 ]

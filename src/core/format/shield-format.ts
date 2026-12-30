@@ -3,7 +3,6 @@
 // The Shield in a project file (`kcomp-shield/1`), field by field
 import {
   SHIELD_SCHEMA_ID,
-  type CircuitPatternInstance,
   type PlacedShieldPart,
   type PointUm,
   type ShieldBoardOutline,
@@ -62,7 +61,7 @@ const NET = object<ShieldNetDef>({
   boardPinIds: list(id()),
   maxCurrentMa: optional(number()),
   nominalVoltageV: optional(number()),
-  ownSupply: optional(choice({ source: true, lead: true })),
+  ownSupply: optional(flag()),
   traceWidthOverrideUm: optional(number())
 });
 
@@ -95,19 +94,9 @@ const PART = object<PlacedShieldPart>({
   moduleBridgeMode: optional(MOUNT_MODE),
   sourceCircuitPartId: optional(id()),
   partDefId: optional(id()),
-  patternInstanceId: optional(id()),
   padNets: record(id()),
   electricalParams: optional(record(value())),
   standoff: optional(STANDOFF)
-});
-
-const PATTERN = object<CircuitPatternInstance>({
-  id: id(),
-  patternId: id(),
-  label: text(),
-  boundBoardPins: record(id()),
-  params: record(value()),
-  partIds: list(id())
 });
 
 const TRACE = object<ShieldTraceSegment>({
@@ -171,7 +160,6 @@ export const SHIELD_FORMAT: Shape<ShieldDocument> = object<ShieldDocument>({
   outline: OUTLINE,
   nets: list(NET),
   parts: list(PART),
-  patterns: list(PATTERN),
   traces: list(TRACE),
   vias: list(VIA),
   zones: list(ZONE),
