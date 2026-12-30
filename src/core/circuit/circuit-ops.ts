@@ -9,6 +9,7 @@ import {
   type CircuitPartInstance
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
+import { pruneUnusedNets } from '../circuit-parts';
 import { getDiscretePartDef, normalizePartParamsAndLabel, resolvePartPins } from './parts-registry';
 
 export function createEmptyCircuit(boardId: string): CircuitDocument {
@@ -52,16 +53,6 @@ export function upsertNet(nets: ReadonlyArray<CircuitNetDef>, next: CircuitNetDe
   const mergedPins = Array.from(new Set([...prev.boardPinIds, ...next.boardPinIds]));
   const updated: CircuitNetDef = { ...prev, ...next, boardPinIds: mergedPins };
   return nets.map((n, i) => (i === idx ? updated : n));
-}
-
-export function pruneUnusedNets(parts: ReadonlyArray<CircuitPartInstance>, nets: ReadonlyArray<CircuitNetDef>): CircuitNetDef[] {
-  const used = new Set<string>();
-  for (const p of parts) {
-    for (const netId of Object.values(p.pinNets)) {
-      if (netId) used.add(netId);
-    }
-  }
-  return nets.filter((n) => used.has(n.id));
 }
 
 export interface AddDiscretePartOptions {

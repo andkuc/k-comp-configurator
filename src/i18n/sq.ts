@@ -1684,6 +1684,7 @@ const locale: LocaleDefinition = {
     'ai.errAborted': 'Gjenerimi u anulua.',
     'ai.errNetwork': 'Nuk u arrit serveri AI (kontrollo URL-në, HTTPS ose CORS).',
     'toast.unknownModulesSkipped': 'U anashkaluan {count} modul(e) të panjohura: {list}',
+    'toast.unknownPartsSkipped': 'U anashkaluan {count} komponent(ë) të panjohur të qarkut: {list}',
     'catalog.onboardOnlyHint': 'Kjo pllakë përdor vetëm periferikë në pllakë (pa module të jashtme).',
     'shield.loading': 'Duke ngarkuar editorin Shield PCB 2-shtresor…',
     'shield.toggleSide': 'Ndrysho shtresën e vendosjes Top/Bottom',

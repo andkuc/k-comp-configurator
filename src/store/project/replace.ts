@@ -3,6 +3,7 @@
 // Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. The pictures come first,
 // the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
 import { boardOf, getBoardById, listAllPresets } from '../../boards';
+import { isKnownPart } from '../../core/circuit-parts';
 import { readProject } from '../../core/format/project-format';
 import { applyPlannedInstance, planComponentInstance } from '../../core/hardware';
 import { t, tPreset } from '../../i18n/index';
@@ -11,11 +12,11 @@ import { appBus, type AppEventMap, type ToastOptions } from '../bus';
 import { dropDerived } from '../derived';
 import { project } from '../project-state';
 import { DEFAULT_NODE_ID } from '../ui-session';
-import { applyContent, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
+import { applyContent, circuitFor, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
 import { loadArt } from './art';
 import { changeProject, type ChangeOptions } from './change';
 import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';
-import { describeRefusedModules, notifyToast } from './notice';
+import { describeRefusedModules, describeUnknownParts, notifyToast } from './notice';
 import { readContent, type DesignContent, type ProjectContent, type TextsContent } from './snapshot';
 
 type Reason = AppEventMap['design:replaced']['reason'];
@@ -138,11 +139,13 @@ export interface OpenedProject {
   readonly notes: ReadonlyArray<string>;
 }
 
-/** What of a document does not open: a board or modules nobody knows, and modules the board does not take. */
+/** What of a document does not open: a board, modules or parts of the circuit nobody knows, and modules the board does not take. */
 function listWhatIsLeftOut(node: ProjectNode): string[] {
   const board = boardOf(node);
   const unknownBoard = getBoardById(node.boardId) ? [] : [t('toast.unknownBoardFallback', { board: node.boardId, fallback: board.shortName })];
-  return [...unknownBoard, ...describeRefusedModules(board, node.modules.map((m) => m.compId))];
+  const circuit = circuitFor(board, node);
+  const unknownParts = circuit?.parts.filter((part) => !isKnownPart(circuit, part)) ?? [];
+  return [...unknownBoard, ...describeRefusedModules(board, node.modules.map((m) => m.compId)), ...describeUnknownParts(unknownParts)];
 }
 
 /**

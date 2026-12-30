@@ -7,6 +7,19 @@ import type { ElectricalModelKind, FootprintDef, ShieldLogicalSignal } from './s
 export const CIRCUIT_SCHEMA_ID = 'kcomp-circuit/1' as const;
 export const PART_SCHEMA_ID = 'kcomp-part/1' as const;
 
+/**
+ * The parts of the library, in the order of the parts list. The IDs are always there: a project can be checked before the
+ * definitions are loaded together with the circuit (`src/core/circuit/`).
+ */
+export const PART_IDS = [
+  'resistor', 'capacitor-ceramic', 'capacitor-electrolytic', 'inductor', 'potentiometer', 'led', 'rgb-led', 'diode',
+  'npn', 'pnp', 'nmos', 'button', 'switch', 'buzzer', 'relay', 'lm324',
+  'lm78xx', 'lm317', 'dip-ic', 'pin-header', 'terminal', 'testpoint', 'battery', 'dc-adapter',
+  'fuse', 'jst-xh', 'dc-jack'
+] as const;
+
+export type PartId = (typeof PART_IDS)[number];
+
 export type DiscretePartCategory = 'passive' | 'semiconductor' | 'electromech' | 'connector' | 'ic' | 'power';
 
 export type DiscreteGraphicKind =
@@ -96,6 +109,11 @@ export interface DiscretePartDef {
   readonly defaultPackageId: string;
   /** Optional per-package mapping from logical `DiscretePartPinDef.id` to physical `FootprintPadDef.id`. */
   readonly pinPadMaps?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+/** A part of the library: its ID stands in `PART_IDS`. A part that a project brings along has one of its own. */
+export interface LibraryPartDef extends DiscretePartDef {
+  readonly id: PartId;
 }
 
 export interface CircuitPartInstance {

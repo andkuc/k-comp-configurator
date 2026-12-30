@@ -4,8 +4,8 @@
 import {
   PART_SCHEMA_ID,
   type DiscretePartCategory,
-  type DiscretePartDef,
-  type DiscretePartPinDef
+  type DiscretePartPinDef,
+  type LibraryPartDef
 } from '../../types';
 import { BASIC_DISCRETE_PARTS } from './parts-data-basic';
 import { LEAD_PLACE, POWER_PARTS } from './power-parts';
@@ -55,7 +55,7 @@ export const RELAY_DPDT_PINS: ReadonlyArray<DiscretePartPinDef> = [
   { id: 'NO2', name: '24 (NO2)', electricalRole: 'out' }
 ];
 
-const EXTENDED_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
+const EXTENDED_DISCRETE_PARTS: ReadonlyArray<LibraryPartDef> = [
   // ===================== 3. ELECTROMECHANICAL =====================
   {
     schema: PART_SCHEMA_ID,
@@ -348,7 +348,7 @@ const EXTENDED_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
   }
 ];
 
-export const CORE_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
+export const CORE_DISCRETE_PARTS: ReadonlyArray<LibraryPartDef> = [
   ...BASIC_DISCRETE_PARTS,
   ...EXTENDED_DISCRETE_PARTS,
   ...POWER_PARTS

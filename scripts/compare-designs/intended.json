@@ -6,5 +6,6 @@
   { "ticket": "#220", "result": "sketch.board-driver-cpp.ino", "designs": 131, "reason": "TinyArcBuddy: the hint for a click stands inside its block; K-Comp V2: the define of the external OLED has its address (#230)" },
   { "ticket": "#230", "result": "sketch.kcomp-portable.ino", "designs": 7, "reason": "the define of the external OLED has its address and no placeholder" },
   { "ticket": "#218", "result": "results.sram", "designs": 500, "reason": "parts with name and amount instead of finished texts; the sums are the same" },
-  { "ticket": "#218", "result": "results.usbCurrent", "designs": 500, "reason": "parts with name and amount instead of finished texts, the name of the board that is open, and a line for parts below 10 mA; the sums are the same" }
+  { "ticket": "#218", "result": "results.usbCurrent", "designs": 500, "reason": "parts with name and amount instead of finished texts, the name of the board that is open, and a line for parts below 10 mA; the sums are the same" },
+  { "ticket": "#222", "result": "all", "designs": 82, "reason": "the published version still places a part with the old ID capacitor; it is unknown now, gets the name X and is left out on opening" }
 ]

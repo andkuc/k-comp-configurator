@@ -3,7 +3,7 @@
 // What an action tells the user
 import { getCompDef, getDisplayLabel, getModuleRefusal, type ModuleRefusal } from '../../core/hardware';
 import { t } from '../../i18n/index';
-import type { BoardProfile } from '../../types';
+import type { BoardProfile, CircuitPartInstance } from '../../types';
 import { appBus, type ToastOptions } from '../bus';
 
 export function notifyToast(msg: string, opts: ToastOptions | null = null): void {
@@ -22,6 +22,12 @@ export function describeRefusedModules(board: BoardProfile, compIds: ReadonlyArr
     const names = new Set(compIds.filter((id) => getModuleRefusal(board, id) === reason).map((id) => getDisplayLabel(getCompDef(id)) || id));
     return names.size ? [t(key, { board: board.shortName, count: names.size, list: [...names].join(', ') })] : [];
   });
+}
+
+/** Names the parts of a circuit that nobody knows: `C1 (capacitor)`. */
+export function describeUnknownParts(parts: ReadonlyArray<CircuitPartInstance>): string[] {
+  const names = parts.map(({ refDes, partDefId }) => (refDes ? `${refDes} (${partDefId})` : partDefId));
+  return names.length ? [t('toast.unknownPartsSkipped', { count: names.length, list: names.join(', ') })] : [];
 }
 
 /** Points at a module or one of its board pins. */

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Sources, the fuse and the connectors of a lead as circuit parts, and the ready-made choices of the parts list (100% DOM-Free)
-import { PART_SCHEMA_ID, type CircuitDocument, type CircuitPartInstance, type DiscretePartDef } from '../../types';
+import { PART_SCHEMA_ID, type CircuitPartInstance, type DiscretePartDef, type LibraryPartDef } from '../../types';
 import { ADAPTER_PART_ID, ADAPTER_VOLTS, BATTERY_PART_ID, CELL_COUNTS, FUSE_MODELS, FUSE_PART_ID } from '../power';
 import { DC_JACK_FOOTPRINT_ID, fuseFootprintId, xhFootprintId, type XhPinCount } from '../shield/footprints-power';
 
@@ -31,7 +31,7 @@ export const XH_PIN_COUNTS: ReadonlyArray<XhPinCount> = [2, 3, 4];
 
 const ONLY_ROUND_CELLS = { hiddenWhen: { key: 'cellType', equals: '9V' } } as const;
 
-export const POWER_PARTS: ReadonlyArray<DiscretePartDef> = [
+export const POWER_PARTS: ReadonlyArray<LibraryPartDef> = [
   {
     schema: PART_SCHEMA_ID,
     id: BATTERY_PART_ID,
@@ -190,12 +190,4 @@ export function resolvePartChoice(id: string): PartChoice {
   if (id === `${BATTERY_PART_ID}:9V`) return { partDefId: BATTERY_PART_ID, params: { cellType: '9V' } };
   const pack = /^battery:(\d+)x(AAA?)$/.exec(id);
   return pack ? { partDefId: BATTERY_PART_ID, params: { cellType: pack[2], cells: Number(pack[1]) } } : { partDefId: id, params: {} };
-}
-
-/** The parts of a circuit that belong on a Shield: without those beside the board and the nets that only they use. */
-export function withoutOffBoardParts(doc: CircuitDocument, isOffBoard: (part: CircuitPartInstance) => boolean): CircuitDocument {
-  const parts = doc.parts.filter((p) => !isOffBoard(p));
-  if (parts.length === doc.parts.length) return doc;
-  const kept = new Set(parts.flatMap((p) => Object.values(p.pinNets)));
-  return { ...doc, parts, nets: doc.nets.filter((n) => kept.has(n.id)) };
 }

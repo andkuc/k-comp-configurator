@@ -14,6 +14,7 @@ import {
   type ShieldNetDef
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
+import { keepParts } from '../circuit-parts';
 import { isRequiredPin } from '../pin-tiers';
 import { listModuleLoads, listOwnSupplyNets, type OwnSupplyNet } from '../power';
 import {
@@ -37,7 +38,6 @@ import {
   mapLogicalPinsToFootprintPads,
   resolvePartPackageId
 } from './parts-registry';
-import { withoutOffBoardParts } from './power-parts';
 import { createPlacementArea, placeNewParts, type PlacementBoxUm } from './shield-placement';
 
 export interface ShieldSyncInput {
@@ -98,7 +98,7 @@ function circuitForShield(input: ShieldSyncInput): {
 } {
   const own = input.circuit?.boardId === input.board.id ? input.circuit : null;
   if (!own || input.includeOffBoard) return { circuit: own, own, staysWithoutCircuit: () => true };
-  const circuit = withoutOffBoardParts(own, (p) => isOffBoardPart(p, own.customParts));
+  const circuit = keepParts(own, (p) => !isOffBoardPart(p, own.customParts));
   const onlySources = own.parts.length > 0 && circuit.parts.length === 0;
   return { circuit: onlySources ? null : circuit, own, staysWithoutCircuit: (part) => !onlySources || !part.sourceCircuitPartId };
 }

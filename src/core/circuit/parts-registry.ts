@@ -14,12 +14,6 @@ export { CORE_DISCRETE_PARTS, DISCRETE_CATEGORY_ORDER };
 
 const CORE_PART_MAP = new Map<string, DiscretePartDef>(CORE_DISCRETE_PARTS.map((p) => [p.id, p]));
 
-const LEGACY_PART_ALIASES: Readonly<Record<string, string>> = {
-  capacitor: 'capacitor-ceramic',
-  'terminal-2p': 'terminal',
-  TestPoint_1mm: 'testpoint'
-};
-
 export function getDiscretePartDef(
   partDefId: string,
   customParts?: ReadonlyArray<DiscretePartDef>
@@ -28,8 +22,7 @@ export function getDiscretePartDef(
     const custom = customParts.find((p) => p.id === partDefId);
     if (custom) return custom;
   }
-  const canonicalId = LEGACY_PART_ALIASES[partDefId] || partDefId;
-  return CORE_PART_MAP.get(canonicalId);
+  return CORE_PART_MAP.get(partDefId);
 }
 
 /** Lies beside the board and is left out when the circuit goes to the Shield: batteries unless they are mounted there, adapters, and parts in the cable. */
@@ -62,9 +55,8 @@ export function resolvePartPackageId(
   customParts?: ReadonlyArray<DiscretePartDef>,
   customFootprints?: ReadonlyArray<FootprintDef>
 ): string {
-  const canonicalId = LEGACY_PART_ALIASES[part.partDefId] || part.partDefId;
-  const def = getDiscretePartDef(canonicalId, customParts);
-  const traits = getPartTraits(canonicalId);
+  const def = getDiscretePartDef(part.partDefId, customParts);
+  const traits = getPartTraits(part.partDefId);
 
   // Parametric parts derive their canonical footprint directly from electrical parameters
   const derived = traits.packageId?.(part.params);

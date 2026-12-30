@@ -54,7 +54,7 @@ function complete<D extends Record<string, string | number | boolean | undefined
   return Object.values(data).includes(undefined) ? null : (data as { [K in keyof D]: NonNullable<D[K]> });
 }
 
-const PARTS = ['resistor', 'led', 'button', 'capacitor'] as const;
+const PARTS = ['resistor', 'led', 'button', 'capacitor-ceramic'] as const;
 const BATTERIES = ['battery:8xAA', 'battery:4xAA', 'battery:9V'] as const;
 const LAYERS = ['F.Cu', 'B.Cu'] as const;
 
