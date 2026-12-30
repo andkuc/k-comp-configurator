@@ -77,7 +77,7 @@ function ensureSyncedModuleFootprint(
 
 const MECH_ROLES = new Set(['base-header', 'mounting-hole', 'standoff', 'jumper', 'testpoint']);
 function isMechanicalRole(part: PlacedShieldPart): boolean {
-  return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && !part.patternInstanceId && Boolean(part.role && MECH_ROLES.has(part.role));
+  return !part.sourceCircuitPartId && !part.sourceModuleInstanceId && Boolean(part.role && MECH_ROLES.has(part.role));
 }
 
 /**

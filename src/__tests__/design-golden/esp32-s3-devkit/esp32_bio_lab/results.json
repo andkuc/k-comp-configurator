@@ -1,6 +1,5 @@
 {
   "batteryMonitor": null,
-  "circuitSummary": null,
   "currentBudget": { "max": 500, "total": 345 },
   "dipStates": [],
   "netlist": {
@@ -346,7 +345,6 @@
     "GPIO9": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
     "RST": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
-  "shieldSummary": null,
   "sram": {
     "lines": [
       { "amount": 32768, "label": "System base & Serial" },

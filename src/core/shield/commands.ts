@@ -4,13 +4,11 @@
 import type {
   BoardProfile,
   CircuitDocument,
-  CircuitPatternInstance,
   IntUm,
   MountingSide,
   PlacedShieldPart,
   ShieldDesignRules,
-  ShieldDocument,
-  ShieldNetDef
+  ShieldDocument
 } from '../../types';
 import { withoutCustomOutlineGraphics } from './edge-cuts';
 import { applyPresetToShield } from './model';
@@ -197,51 +195,5 @@ export function cmdChangeDesignRules(prevRules: ShieldDesignRules, nextRules: Sh
     label: `Rules ${nextRules.profileId}`,
     apply: (doc) => ({ ...doc, rules: { ...nextRules } }),
     undo: (doc) => ({ ...doc, rules: { ...prevRules } })
-  };
-}
-
-export function cmdAddPatternBundle(
-  instance: CircuitPatternInstance,
-  parts: ReadonlyArray<PlacedShieldPart>,
-  newNets: ReadonlyArray<ShieldNetDef>
-): ShieldCommand {
-  const partIds = new Set(parts.map((p) => p.id));
-  const netIds = new Set(newNets.map((n) => n.id));
-  return {
-    label: `Pattern ${instance.label}`,
-    apply: (doc) => ({
-      ...doc,
-      patterns: [...doc.patterns, instance],
-      parts: [...doc.parts, ...parts],
-      nets: [...doc.nets, ...newNets.filter((n) => !doc.nets.some((e) => e.id === n.id))]
-    }),
-    undo: (doc) => ({
-      ...doc,
-      patterns: doc.patterns.filter((p) => p.id !== instance.id),
-      parts: doc.parts.filter((p) => !partIds.has(p.id)),
-      nets: doc.nets.filter((n) => !netIds.has(n.id))
-    })
-  };
-}
-
-/** Opt-in scaffolding dissolve: converts a CircuitPatternInstance into independent discrete parts. */
-export function cmdExplodePattern(prevInstance: CircuitPatternInstance): ShieldCommand {
-  const idSet = new Set(prevInstance.partIds);
-  return {
-    label: `Explode ${prevInstance.label}`,
-    apply: (doc) => ({
-      ...doc,
-      patterns: doc.patterns.filter((p) => p.id !== prevInstance.id),
-      parts: doc.parts.map((p) => {
-        if (!idSet.has(p.id)) return p;
-        const { patternInstanceId: _drop, ...rest } = p;
-        return rest;
-      })
-    }),
-    undo: (doc) => ({
-      ...doc,
-      patterns: doc.patterns.some((p) => p.id === prevInstance.id) ? doc.patterns : [...doc.patterns, prevInstance],
-      parts: doc.parts.map((p) => (idSet.has(p.id) ? { ...p, patternInstanceId: prevInstance.id } : p))
-    })
   };
 }

@@ -12,13 +12,14 @@ import {
   createShieldFromBoard,
   getAutoSilkscreenLabelBoundsUm,
   getFootprintDef,
+  registerDynamicFootprint,
   resolveAllPads,
   transformLocalToWorldUm,
   type AutoSilkscreenLabel,
   type RectBoundsUm,
   type ResolvedPad
 } from '../core/shield';
-import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../types';
+import { FOOTPRINT_SCHEMA_ID, type BoardProfile, type FootprintDef, type PlacedShieldPart, type ShieldDocument } from '../types';
 import { withPlainBmp280 } from './helpers/plain-module';
 import { buildKcompSample, expectFabSafe, texts } from './helpers/shield-silk';
 
@@ -145,7 +146,25 @@ describe('#76 connector pin labels outside the part body', () => {
 });
 
 describe('#78 pin labels for every connector footprint', () => {
-  it('the I2C tap socket prints VCC/GND/SCL/SDA 1.9 mm from its pads; wire jumpers and test points stay unlabelled', () => {
+  /** A connector a project brings along: nothing in its ID says what it is. */
+  const OWN_SOCKET: FootprintDef = {
+    schema: FOOTPRINT_SCHEMA_ID,
+    id: 'My_Bus_4P',
+    name: 'Bus socket',
+    category: 'connector',
+    mountType: 'tht',
+    refPrefix: 'J',
+    pads: ['VCC', 'GND', 'SCL', 'SDA'].map((name, i) => ({
+      id: String(i + 1), name, kind: 'tht', shape: i ? 'circle' : 'rect', xUm: i * 2540, yUm: 0, widthUm: 1750, heightUm: 1750, drillUm: 1000, layers: ['F.Cu', 'B.Cu']
+    })),
+    courtyardUm: { xUm: -1600, yUm: -1700, widthUm: 10820, heightUm: 3400 },
+    silkscreen: [{ kind: 'rect', xUm: -1270, yUm: -1270, widthUm: 10160, heightUm: 2540 }],
+    electrical: { modelKind: 'connector', defaultValueLabel: 'Bus' },
+    body3d: []
+  };
+
+  it('a socket prints VCC/GND/SCL/SDA 1.9 mm from its pads; wire jumpers and test points stay unlabelled', () => {
+    registerDynamicFootprint(OWN_SOCKET);
     const board = BOARDS['kcomp-v2'];
     let doc = createShieldFromBoard(board);
     const add = (fpId: string, x: number, y: number, padNets: Record<string, string>): string => {
@@ -153,12 +172,12 @@ describe('#78 pin labels for every connector footprint', () => {
       doc = cmdPlacePart({ ...part, padNets }).apply(doc);
       return part.id;
     };
-    add('I2C_Socket_4P_2.54mm', 40640, 33020, { '1': 'NET_5V', '2': 'NET_GND', '3': 'NET_I2C_SCL', '4': 'NET_I2C_SDA' });
+    const socketId = add(OWN_SOCKET.id, 40640, 33020, { '1': 'NET_5V', '2': 'NET_GND', '3': 'NET_I2C_SCL', '4': 'NET_I2C_SDA' });
     const jumperId = add(buildJumperFootprintId(7.62), 30480, 45720, { '1': 'NET_5V', '2': 'NET_5V' });
     const tpId = add('TestPoint_1mm', 50800, 45720, { '1': 'NET_GND' });
     const labels = buildAutoSilkscreenLabels(doc, board);
     const pads = resolveAllPads(doc);
-    const socket = doc.parts.find((p) => p.footprintId === 'I2C_Socket_4P_2.54mm')!;
+    const socket = doc.parts.find((p) => p.id === socketId)!;
     const own = labels.filter((l) => l.partId === socket.id && l.kind === 'pin');
     expect(own.map((l) => l.text)).toEqual(['VCC', 'GND', 'SCL', 'SDA']);
     for (const l of own) {

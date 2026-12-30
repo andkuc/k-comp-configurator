@@ -201,7 +201,7 @@ for (const file of files) {
       rel.startsWith('src/ui/circuit/');
     if (layer !== 'test' && isLazyTarget && !isLazyConsumer) {
       errors.push(
-        `[LAZY-BOUNDARY] "${rel}" must not import lazy engine "${targetRel}" (use src/types/{shield,circuit}.ts or src/core/{shield,circuit}-summary.ts)`
+        `[LAZY-BOUNDARY] "${rel}" must not import lazy engine "${targetRel}" (use src/types/{shield,circuit}.ts, or load it with import())`
       );
     }
   }

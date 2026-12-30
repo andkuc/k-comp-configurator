@@ -1707,7 +1707,6 @@ const locale: LocaleDefinition = {
     'shield.modeSolderTip': 'Saldim direkt me kunja (2,5 mm i ulët, pa fole)',
     'shield.modeCableTip': 'Dalje me kabllo (1×N)',
     'shield.modeCable': 'Kabllo',
-    'shield.signalsTitle': 'Sinjale Logjike → Kodi & @KTEST',
     'shield.toolRoute': 'Gjurmë',
     'shield.toolsLabel': 'Mjetet Shield',
     'shield.toggleBomPanel': 'Hap/mbyll panelin e komponentëve dhe mekanikës',

@@ -10,9 +10,9 @@ import type {
   ShieldTraceSegment,
   ShieldVia
 } from '../../../types';
+import { calcIpc2221RequiredWidthUm } from '../drc/ipc2221';
 import { resolveEffectiveOutline } from '../edge-cuts';
 import { snapUm } from '../model';
-import { calcIpc2221MinWidthMm } from '../patterns/e24';
 import {
   distPointToBoardEdgeUm,
   distPointToPadCopperUm,
@@ -178,8 +178,7 @@ export function getDefaultTraceWidthForNet(doc: ShieldDocument, netId: string): 
       width = Math.max(width, r.powerTraceWidthUm);
     }
     if (net.maxCurrentMa && net.maxCurrentMa > 0) {
-      const ipcUm = Math.ceil(calcIpc2221MinWidthMm(net.maxCurrentMa / 1000, r.copperWeightOz, 10) * 1000);
-      width = Math.max(width, ipcUm);
+      width = Math.max(width, calcIpc2221RequiredWidthUm(net.maxCurrentMa, r.copperWeightOz));
     }
     if (net.traceWidthOverrideUm && net.traceWidthOverrideUm > 0) {
       width = Math.max(r.minTraceWidthUm, net.traceWidthOverrideUm);

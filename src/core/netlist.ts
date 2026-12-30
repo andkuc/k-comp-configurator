@@ -16,8 +16,6 @@ import type {
 } from '../types';
 import { resolveBoardNet } from './board-nets';
 import { isPinOpen } from './pin-tiers';
-import { mergeLogicalSignals, summarizeCircuitDocument } from './circuit-summary';
-import { summarizeShieldDocument } from './shield-summary';
 
 export interface DeriveNetlistInput {
   board: BoardProfile;
@@ -119,9 +117,8 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     }
   }
 
-  // Merge discrete CircuitDocument & Shield PCB sub-nets, endpoints & synthesized logical signals
+  // The nets and pins of the circuit, then those only the Shield has
   const circuitDoc = input.circuit && input.circuit.boardId === board.id ? input.circuit : null;
-  const circuitSummary = summarizeCircuitDocument(circuitDoc, board);
   const circuitPartIds = new Set<string>();
   if (circuitDoc) {
     const circuitNetDefs = new Map(circuitDoc.nets.map((n) => [n.id, n]));
@@ -153,8 +150,7 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
           partId: part.id,
           refDes: part.refDes,
           footprintId: part.preferredPackageId || part.partDefId,
-          padId: pinId,
-          ...(part.patternInstanceId ? { patternInstanceId: part.patternInstanceId } : {})
+          padId: pinId
         });
         totalConnections++;
       }
@@ -179,7 +175,6 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
   }
 
   const shieldDoc = input.shield && input.shield.boardId === board.id ? input.shield : null;
-  const shieldSummary = summarizeShieldDocument(shieldDoc, board);
   if (shieldDoc) {
     const shieldNetDefs = new Map(shieldDoc.nets.map((n) => [n.id, n]));
     const moduleIds = new Set(active.map((inst) => inst.instanceId));
@@ -208,19 +203,12 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
           partId: part.id,
           refDes: part.refDes,
           footprintId: part.footprintId,
-          padId,
-          ...(part.patternInstanceId ? { patternInstanceId: part.patternInstanceId } : {})
+          padId
         });
         totalConnections++;
       }
     }
   }
-
-  const mergedSignals = mergeLogicalSignals(
-    circuitSummary?.logicalSignals || [],
-    shieldSummary?.logicalSignals || []
-  );
-  const mergedCurrentMa = mergedSignals.reduce((sum, s) => sum + s.estimatedCurrentMa, 0);
 
   const nets = Array.from(netMap.values()).sort((a, b) => a.id.localeCompare(b.id));
   const powerNets = nets.filter((n) => n.kind === 'power' || n.kind === 'gnd').length;
@@ -231,8 +219,6 @@ export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNe
     carrierEnabled,
     nets,
     unconnectedPins,
-    ...(mergedSignals.length ? { shieldSignals: mergedSignals } : {}),
-    ...(mergedCurrentMa > 0 ? { shieldCurrentMa: mergedCurrentMa } : {}),
     stats: {
       totalNets: nets.length,
       totalConnections,

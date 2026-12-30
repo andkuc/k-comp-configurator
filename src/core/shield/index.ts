@@ -69,8 +69,6 @@ export * from './section/socket-hit';
 export * from './section/stops';
 export * from './shield-material';
 export * from './qr-place';
-export * from './patterns/e24';
-export * from './patterns/defs';
 export * from './mount-modes';
 export * from './pin-headers';
 export * from './header-stack';

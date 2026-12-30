@@ -39,7 +39,7 @@ POWER header, pin VIN ─────┘
 | `VIN` can be wired on the canvas but is missing in the pin list of the inspector. | `inspector-panel.ts` |
 | The current budget is always the one of USB (500 mA). | `resources.ts`, `usb-power-budget` |
 | A second supply for motors cannot be wired: the TB6612 module has no motor supply pins, the servo accepts only `5V`. The lab sheet lists a general "External Motor Power Supply" instead. Solved with `PS-4` (§6.4). | `catalog/modules/`, `labsheet.ts` |
-| Circuit templates for a protected power input and for a voltage divider exist, but no module uses them and I found no button for them. | `src/core/shield/patterns/defs.ts` |
+| Circuit templates for a protected power input and for a voltage divider exist, but no module uses them and I found no button for them. | gone since `#231` |
 
 ### 2.3 The holders on the market
 

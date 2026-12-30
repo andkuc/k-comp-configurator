@@ -206,7 +206,7 @@ describe('measuring on the Shield', () => {
   it('does nothing without the battery in the circuit', () => {
     const { doc } = store;
     const id = holder().id;
-    state.circuit = removeCircuitPart(state.circuit!, battery().id, false);
+    state.circuit = removeCircuitPart(state.circuit!, battery().id);
     store.updateBatteryHolder(id, { holderLengthMm: 70 });
     expect(store.doc).toBe(doc);
   });

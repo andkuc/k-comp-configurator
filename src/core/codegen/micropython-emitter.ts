@@ -5,7 +5,6 @@ import { APP_VERSION } from '../constants';
 import { commentText } from './comment-text';
 import { emitPythonPatterns } from './patterns/python';
 import { emitMicroPythonModules } from './micropython-modules';
-import { emitMicroPythonShieldSignals } from './shield-emitter';
 import { highlightPythonCode } from './python-highlighter';
 import { attachHostConsoleHwId, makeLine, type CodeEmitter, type SketchContext, type SketchLine, type SketchModel } from './types';
 
@@ -64,10 +63,9 @@ function buildMicroPythonModel(ctx: SketchContext): SketchModel {
     hwObjects.push(makeLine('i2c = I2C(0, scl=Pin(I2C_SCL_PIN), sda=Pin(I2C_SDA_PIN), freq=I2C_FREQ_HZ)'));
   }
 
-  // 3. External modules, then what sits on the Shield
+  // 3. External modules
   const targets = { machineImports, constants, hwObjects, hwLoopHints };
   const expectedI2c = emitMicroPythonModules(targets, board, hardware);
-  emitMicroPythonShieldSignals(targets, board, hardware.shieldSignals || []);
 
   // I2C startup bus scan & device presence check
   if (expectedI2c.length > 0) {

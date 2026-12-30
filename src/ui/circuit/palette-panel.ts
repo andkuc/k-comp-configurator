@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Left Sidebar "Discrete Circuit" Standard Components Palette (Zero Circuit Patterns)
+// Left Sidebar "Discrete Circuit" Standard Components Palette
 import {
   CORE_DISCRETE_PARTS,
   DISCRETE_CATEGORY_ORDER,

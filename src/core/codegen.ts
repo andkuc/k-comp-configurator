@@ -3,11 +3,9 @@
 // Headless Multi-Language Code Generator — Pluggable CodeEmitter Orchestrator & Public Barrel
 import { boardOf } from '../boards';
 import type { ComponentDef, DerivedWorkspace, Design, ProjectView } from '../types';
-import { mergeLogicalSignals, synthesizeCircuitLogicalSignals } from './circuit-summary';
 import { buildPatternContext } from './code-blocks';
 import { getCompDef } from './hardware';
 import { getCleanProjectName } from './project-name';
-import { synthesizeShieldLogicalSignals } from './shield-summary';
 import { getCodeEmitter } from './codegen/registry';
 import type { CodeEmitter, HardwareSnapshot, SketchContext, SketchModel } from './codegen/types';
 
@@ -43,11 +41,7 @@ function buildHardwareSnapshot(design: Design, uartAssignments: SketchFacts['uar
     onboardVariants: design.onboardVariants,
     uartAssignments,
     componentDefs,
-    activeCountsByCompId,
-    shieldSignals: mergeLogicalSignals(
-      synthesizeCircuitLogicalSignals(design.circuit, board),
-      synthesizeShieldLogicalSignals(design.shield, board)
-    )
+    activeCountsByCompId
   };
 }
 

@@ -5,7 +5,6 @@
 import { boardOf, carrierOf } from '../boards';
 import { CATALOG, getDriverPackForProfile } from '../catalog';
 import type { DerivedWorkspace, Design } from '../types';
-import { summarizeCircuitDocument } from './circuit-summary';
 import { normalizeCodeProfile } from './code-profiles';
 import {
   computeCurrentBudget,
@@ -23,7 +22,6 @@ import {
 } from './hardware';
 import { deriveElectricalNetlist } from './netlist';
 import { listModuleLoads } from './power';
-import { summarizeShieldDocument } from './shield-summary';
 
 export function deriveWorkspace(design: Design): DerivedWorkspace {
   const board = boardOf(design);
@@ -60,8 +58,6 @@ export function deriveWorkspace(design: Design): DerivedWorkspace {
       uartAssignments,
       circuit: design.circuit,
       shield: design.shield
-    }),
-    circuitSummary: summarizeCircuitDocument(design.circuit, board),
-    shieldSummary: summarizeShieldDocument(design.shield, board)
+    })
   };
 }

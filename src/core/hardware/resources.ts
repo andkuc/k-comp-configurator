@@ -11,7 +11,6 @@ import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
 import { boardCurrentOf, computeSupplyStatuses } from '../power';
 import { formatRam } from '../ram-format';
-import { summarizeShieldDocument } from '../shield-summary';
 import { getCompDef, getDisplayLabel, getModeLabel } from './catalog-queries';
 
 /** The sum comes from the lines, so the two cannot differ. What takes nothing has no line. */
@@ -68,8 +67,7 @@ export function computeUsbCurrent(design: Design): UsbCurrentEstimate {
     ...design.active.flatMap((inst) => {
       const def = getCompDef(inst.compId);
       return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst) }] : [];
-    }),
-    { label: 'Shield PCB', amount: summarizeShieldDocument(design.shield, board)?.estimatedCurrentMa ?? 0 }
+    })
   ]);
   return { total: sum, lines };
 }

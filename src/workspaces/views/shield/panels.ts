@@ -235,34 +235,19 @@ export function renderShieldInspectorHtml(
   caps: ShieldSkillCapabilities
 ): Html {
   const net = derived.netlist;
-  const signals = net.shieldSignals || [];
   const selectedHtml = renderShieldSelectionCardHtml(store, caps, t);
   const assemblyHtml = renderAssemblyHtml(store, t);
 
   let phaseBody: Html;
   if (store.phase === 'place') {
     const syncCount = (store.doc?.parts || []).filter(isElectricalPart).length;
-    const signalsHtml =
-      signals.length === 0
-        ? ''
-        : html`<div class="shield-section">
-             <h4>${t('shield.signalsTitle')} (${signals.length})</h4>
-             ${signals
-               .map(
-                 (s) => html`<div class="shield-signal-chip">
-                   <strong>${s.label}</strong>
-                   <span>${s.boardPinId} · ${s.kind}${s.dividerRatio ? ` ×${s.dividerRatio.toFixed(2)}` : ''}</span>
-                 </div>`
-               )}
-           </div>`;
     phaseBody = html`
       ${selectedHtml || html`<p class="shield-muted">${t('shield.selectHint')}</p>`}
       <div class="shield-section">
         <div class="shield-kv"><span>Hardware Sync</span><strong>${t('shield.syncStatus', { count: syncCount })}</strong></div>
         <div class="shield-kv"><span>${t('ws.kpiNetlist')}</span><strong>${net.stats.totalNets} Nets · ${net.stats.totalConnections} Wires</strong></div>
       </div>
-      ${assemblyHtml}
-      ${signalsHtml}`;
+      ${assemblyHtml}`;
   } else if (store.phase === 'route') {
     const conn = store.preflight?.connectivity;
     phaseBody = html`

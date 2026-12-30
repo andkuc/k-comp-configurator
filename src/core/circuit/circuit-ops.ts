@@ -363,28 +363,7 @@ export function disconnectCircuitInternalEdge(
   return next;
 }
 
-export function removeCircuitPart(
-  doc: CircuitDocument,
-  partId: string,
-  removeWholePattern = false
-): CircuitDocument {
-  const target = doc.parts.find((p) => p.id === partId);
-  if (!target) return doc;
-
-  const patId = removeWholePattern ? target.patternInstanceId : undefined;
-  const parts = patId
-    ? doc.parts.filter((p) => p.patternInstanceId !== patId)
-    : doc.parts.filter((p) => p.id !== partId);
-
-  const patterns = doc.patterns
-    .filter((pat) => (patId ? pat.id !== patId : true))
-    .map((pat) => ({ ...pat, partIds: pat.partIds.filter((id) => parts.some((p) => p.id === id)) }))
-    .filter((pat) => pat.partIds.length > 0);
-
-  return {
-    ...doc,
-    parts,
-    patterns,
-    nets: pruneUnusedNets(parts, doc.nets)
-  };
+export function removeCircuitPart(doc: CircuitDocument, partId: string): CircuitDocument {
+  const parts = doc.parts.filter((p) => p.id !== partId);
+  return parts.length === doc.parts.length ? doc : { ...doc, parts, nets: pruneUnusedNets(parts, doc.nets) };
 }

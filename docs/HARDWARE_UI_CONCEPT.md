@@ -595,7 +595,7 @@ IDs are assigned when the rows move into `BACKLOG.md` after the decisions.
 ### 12.6 Codebase blind spots & accessibility
 
 - **`#btnOledMode` in the top-right HUD (`index.html`, `warnings-footer.ts`):** Not accounted for in §6.1. Adding `[ℹ 2]` beside `[5V] [SRAM] [OLED: Full]` crowds the top HUD on 1024–1280 px viewports. *Fix:* move OLED Full/Paged into the onboard OLED's detail `Settings` (with 1024 B vs. 160 B explanation) and offer it as a 1-click Quick-Fix inside `MEMORY (SRAM)` / `Checks` when SRAM ≥ 70 %.
-- **Discrete circuits detail (`Pro`, `src/ui/circuit/inspector-panel.ts`):** The existing editor (5-band resistor colors, E24 presets, internal circuit nets, `Start Wire`, `Open Shield`) needs an explicit wrapper and grouping plan (including Circuit Patterns) in `HU-4`–`HU-10` to avoid visual/behavioral drift.
+- **Discrete circuits detail (`Pro`, `src/ui/circuit/inspector-panel.ts`):** The existing editor (5-band resistor colors, E24 presets, internal circuit nets, `Start Wire`, `Open Shield`) needs an explicit wrapper and grouping plan in `HU-4`–`HU-10` to avoid visual/behavioral drift.
 - **Edge states missing from mockups:**
   - *Empty board:* guided 3-step onboarding prompt in `Modules` (plus preset hint for Beginners).
   - *Duplicate instances* (e.g. 2× `BMP280`): disambiguate line 1 (`#1`/`#2` or code name) so identical titles remain scannable.

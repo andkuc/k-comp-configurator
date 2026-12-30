@@ -5,7 +5,6 @@ import { boardOf } from '../../boards';
 import { tOnboard } from '../../i18n/index';
 import type { ActiveComponentInstance, BoardProfile, Design, OnboardPinUsageEntry, PinClaim, PinOccupancy } from '../../types';
 import { findMonitorDivider, isSourcePart } from '../power';
-import { summarizeShieldDocument } from '../shield-summary';
 import { getCompDef } from './catalog-queries';
 import { circuitClaimId, listPartsOnPins, nameAtPin } from './circuit-pins';
 
@@ -50,23 +49,12 @@ function claimMeasuringPins(claims: Claims, { circuit }: Design, board: BoardPro
   }
 }
 
-function claimShieldPins(claims: Claims, { shield }: Design, board: BoardProfile): void {
-  for (const sig of summarizeShieldDocument(shield, board)?.logicalSignals ?? []) {
-    if (!sig.boardPinId || sig.kind === 'i2c-bus-tap' || sig.kind === 'power-input') continue;
-    const pin = board.pins[sig.boardPinId];
-    if (pin && !pin.shared) {
-      claims[sig.boardPinId] ??= { instanceId: `shield:${sig.id}`, compName: `Shield (${sig.label})`, compPinId: sig.boardPinId };
-    }
-  }
-}
-
 /** Who has a pin for itself. Supply pins and buses serve any number and are nobody's. */
 export function getExternalPinClaims(design: Design, except?: ModulePinRef): Record<string, PinClaim> {
   const board = boardOf(design);
   const claims: Claims = {};
   claimModulePins(claims, design, board, except);
   claimMeasuringPins(claims, design, board);
-  claimShieldPins(claims, design, board);
   return claims;
 }
 

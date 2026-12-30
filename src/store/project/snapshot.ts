@@ -7,9 +7,8 @@ import { APP_VERSION, CONFIGURATOR_REPO_URL, COPYRIGHT_AUTHOR } from '../../core
 import { PROJECT_SCHEMA_ID } from '../../core/format/project-format';
 import { project } from '../project-state';
 import { cloneProposal, hasProposalContent } from '../../core/proposal';
-import { hasShieldWork } from '../../core/shield-summary';
 import { getCleanProjectName, getProjectSlug } from '../../core/project-name';
-import type { EditableInstance, InterNodeLink, PlacedModuleRecord, ProjectDocument, ProjectNode, ProjectPart, ProjectProposal } from '../../types';
+import type { EditableInstance, InterNodeLink, PlacedModuleRecord, ProjectDocument, ProjectNode, ProjectPart, ProjectProposal, ShieldDocument } from '../../types';
 import { nodeGraphStore } from '../nodes';
 import { uiSessionStore } from '../ui-session';
 
@@ -86,6 +85,12 @@ export function buildProjectExportDocument(): ProjectDocument {
 
 export function getProjectExportFilename(): string {
   return `${getProjectSlug(project, `${project.boardId}-project`)}.kcomp.json`;
+}
+
+/** Whether somebody worked on this Shield. Opening the tab alone puts one there with the headers and holes of the board. */
+function hasShieldWork(doc: ShieldDocument): boolean {
+  return doc.parts.some((p) => !p.locked) || doc.traces.length > 0 || doc.vias.length > 0 || doc.zones.length > 0 || doc.graphics.length > 0
+    || doc.outline.baseRectUm !== undefined || doc.outline.mode === 'custom-edge-cuts';
 }
 
 function nodeHasHardware({ modules, circuit, shield }: ProjectNode): boolean {

@@ -8,11 +8,9 @@ import { boardOf, boardSupportsExternalModules, listBoards } from '../boards';
 import { CATALOG } from '../catalog';
 import { getSupportedProfiles } from '../core/code-profiles';
 import { buildSketchString, type SketchProject } from '../core/codegen';
-import { emitMicroPythonShieldSignals } from '../core/codegen/shield-emitter';
-import type { MicroPythonTargets } from '../core/codegen/types';
 import { deriveWorkspace } from '../core/derive-workspace';
 import { applyPlannedInstance, getCompDef, getSuitableBoardPins, isFreePin, isOptionalPin, planComponentInstance } from '../core/hardware';
-import type { CodeProfileId, CodeProfileMeta, EditableInstance, ShieldLogicalSignal } from '../types';
+import type { CodeProfileId, CodeProfileMeta, EditableInstance } from '../types';
 import { emptyDesign } from './helpers/design';
 
 const ESP = 'esp32-s3-devkit';
@@ -94,15 +92,6 @@ describe('names in a sketch', () => {
     }
     expect(firstWith.size).toBeGreaterThan(CATALOG.components.length);
     expect(shared).toEqual([]);
-  });
-
-  it('MicroPython: every button on the Shield has its own', () => {
-    const out: MicroPythonTargets = { machineImports: new Set(), constants: [], hwObjects: [], hwLoopHints: [] };
-    const button = (id: string, boardPinId: string): ShieldLogicalSignal => ({ id, label: 'Start', boardPinId, kind: 'digital-input', activeLow: true, estimatedCurrentMa: 1, partIds: [] });
-    emitMicroPythonShieldSignals(out, boardOf({ boardId: ESP }), [button('a', 'GPIO4'), button('b', 'GPIO5')]);
-    const names = namesIn([...out.constants, ...out.hwObjects, ...out.hwLoopHints].map(({ text }) => text).join('\n'), 'python');
-    expect(names).toHaveLength(6);
-    expect(twiceIn(names)).toEqual([]);
   });
 
   it('are found in every kind of line', () => {

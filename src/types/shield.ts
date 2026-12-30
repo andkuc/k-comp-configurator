@@ -327,45 +327,6 @@ export interface ShieldDocument {
   readonly silkscreenOptions?: ShieldSilkscreenOptions;
 }
 
-export type ShieldLogicalSignalKind =
-  | 'digital-input'
-  | 'digital-output'
-  | 'pwm-output'
-  | 'pwm-power-stage'
-  | 'analog-input'
-  | 'scaled-analog-input'
-  | 'i2c-bus-tap'
-  | 'uart-bus-tap'
-  | 'power-input';
-
-export interface ShieldLogicalSignal {
-  readonly id: string;
-  readonly label: string;
-  readonly boardPinId: string;
-  readonly kind: ShieldLogicalSignalKind;
-  readonly activeLow?: boolean;
-  readonly pullMode?: 'none' | 'internal-pullup' | 'external-pullup' | 'external-pulldown';
-  readonly dividerRatio?: number;
-  readonly unit?: string;
-  readonly maxInputV?: number;
-  readonly inductiveLoad?: boolean;
-  readonly estimatedCurrentMa: number;
-  readonly sourcePatternId?: string;
-  readonly partIds: ReadonlyArray<string>;
-}
-
-export interface ShieldSummary {
-  readonly boardId: string;
-  readonly partCount: number;
-  readonly discretePartCount: number;
-  readonly traceCount: number;
-  readonly viaCount: number;
-  readonly internalNetCount: number;
-  readonly claimedBoardPinIds: ReadonlyArray<string>;
-  readonly logicalSignals: ReadonlyArray<ShieldLogicalSignal>;
-  readonly estimatedCurrentMa: number;
-}
-
 export interface Aabb3dUm {
   readonly minX: IntUm;
   readonly minY: IntUm;

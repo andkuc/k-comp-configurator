@@ -358,25 +358,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
   },
   {
     schema: FOOTPRINT_SCHEMA_ID,
-    id: 'I2C_Socket_4P_2.54mm',
-    name: 'I2C 4-Pin Socket (RM 2.54 mm)',
-    category: 'connector',
-    mountType: 'tht',
-    refPrefix: 'J',
-    minSkillLevel: 'beginner',
-    pads: [
-      thtPad('1', 0, 0, 1750, 1000, 'vcc', { pin1: true, name: 'VCC' }),
-      thtPad('2', 2540, 0, 1750, 1000, 'gnd', { name: 'GND' }),
-      thtPad('3', 5080, 0, 1750, 1000, 'io', { name: 'SCL' }),
-      thtPad('4', 7620, 0, 1750, 1000, 'io', { name: 'SDA' })
-    ],
-    courtyardUm: { xUm: -1600, yUm: -1700, widthUm: 10820, heightUm: 3400 },
-    silkscreen: [{ kind: 'rect', xUm: -1270, yUm: -1270, widthUm: 10160, heightUm: 2540 }],
-    electrical: { modelKind: 'connector', defaultValueLabel: 'I2C 4P' },
-    body3d: [{ shape: 'box', xUm: -1270, yUm: -1270, zUm: 0, widthUm: 10160, depthUm: 2540, heightUm: 8500, colorHex: '#0f172a' }]
-  },
-  {
-    schema: FOOTPRINT_SCHEMA_ID,
     id: 'TestPoint_1mm',
     name: 'Test Point (Ø1.0 mm Loop)',
     category: 'connector',

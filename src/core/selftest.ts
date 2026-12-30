@@ -218,29 +218,6 @@ export function buildSelfTestSpec(input: BuildSelfTestSpecInput): SelfTestSpec {
     }
   }
 
-  // 2b. Discrete Plug-In Shield logical signals (buttons, LEDs, MOSFET power stages & scaled ADCs)
-  for (const sig of netlist.shieldSignals || []) {
-    if (sig.kind === 'i2c-bus-tap' || sig.kind === 'power-input') continue;
-    const expr = boardPinToMcuExpr(sig.boardPinId, board);
-    if (!expr) continue;
-    if (sig.kind === 'digital-output') {
-      pushActuator({ boardPinId: sig.boardPinId, mcuPinExpr: expr, label: `Shield ${sig.label}`, kind: 'led', source: 'external' });
-    } else if (sig.kind === 'pwm-output' || sig.kind === 'pwm-power-stage') {
-      pushActuator({ boardPinId: sig.boardPinId, mcuPinExpr: expr, label: `Shield ${sig.label}`, kind: 'pwm', source: 'external' });
-    } else if (sig.kind === 'scaled-analog-input' || sig.kind === 'analog-input') {
-      const scaleTag = sig.dividerRatio ? ` (×${sig.dividerRatio.toFixed(2)})` : '';
-      pushInputPin({ boardPinId: sig.boardPinId, mcuPinExpr: expr, label: `Shield ${sig.label}${scaleTag}`, mode: 'analog', source: 'external' });
-    } else if (sig.kind === 'digital-input') {
-      pushInputPin({
-        boardPinId: sig.boardPinId,
-        mcuPinExpr: expr,
-        label: `Shield ${sig.label}`,
-        mode: sig.pullMode === 'internal-pullup' ? 'digital-pullup' : 'digital-in',
-        source: 'external'
-      });
-    }
-  }
-
   // 3. Hardware deadman switch (declarative board.selftest.deadmanPin unless claimed by an external module)
   let deadmanPin: SelfTestDeadmanPin | undefined;
   const dmSpec = board.selftest?.deadmanPin;

@@ -353,23 +353,6 @@ html[data-theme="light"] .shield-part-btn.active {
   background: #e0f2fe;
   border-color: #0284c7;
 }
-/* v0.5.0-b: Logical Signals UI */
-.shield-signal-chip {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 5px 7px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: var(--fs-2xs);
-  color: var(--muted);
-}
-.shield-signal-chip strong {
-  color: var(--ink-bright);
-  font-family: var(--mono);
-}
-
 /* v0.5.0-c: 2-Layer Routing, GND Copper Pour, IPC-2221 & Pre-Flight Coach */
 .shield-layer-btn {
   font-family: var(--mono);

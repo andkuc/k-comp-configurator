@@ -1,6 +1,5 @@
 {
   "batteryMonitor": null,
-  "circuitSummary": null,
   "currentBudget": { "max": 500, "total": 227 },
   "dipStates": [
     {
@@ -372,7 +371,6 @@
     "TOP_SCL": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
     "TOP_SDA": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
-  "shieldSummary": null,
   "sram": {
     "lines": [
       { "amount": 210, "label": "System base & Serial" },

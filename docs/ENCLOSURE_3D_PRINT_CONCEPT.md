@@ -27,13 +27,13 @@
 
 ### 1.1 The third sliding scale
 
-The configurator already teaches two ladders: firmware (Blocks → Flat-C → C++ → bare metal) and electronics (Hardware → Circuit Patterns → explode → KiCad). The enclosure adds a third ladder for mechanics and manufacturing, with the same opt-in scaffolding.
+The configurator already teaches two ladders: firmware (Blocks → Flat-C → C++ → bare metal) and electronics (breadboard → discrete parts → Shield → KiCad). The enclosure adds a third ladder for mechanics and manufacturing, with the same opt-in scaffolding.
 
 | Level | Mechanics (this concept) | Firmware analog | Electronics analog | What becomes visible |
 | :--- | :--- | :--- | :--- | :--- |
 | **L0 Protect** | 1-click bumper or tray around the real board | Structure Pattern in the Code tab | Breadboard | Outline, feet, protruding ports |
-| **L1 Configure** | Template plus 3–6 physical knobs (wall measured in *lines*, lid, fit) | Configured Code Blocks | Circuit Pattern parameters | Walls = n × nozzle, fits, Z budget |
-| **L2 Design** | Feature list with overrides, mount sites, lid joints, fasteners, panels | Editing the Flat-C scaffold | Exploded pattern parts | Plug envelopes, overhangs, strain, heat |
+| **L1 Configure** | Template plus 3–6 physical knobs (wall measured in *lines*, lid, fit) | Configured Code Blocks | Parts with their values | Walls = n × nozzle, fits, Z budget |
+| **L2 Design** | Feature list with overrides, mount sites, lid joints, fasteners, panels | Editing the Flat-C scaffold | Parts placed on the Shield | Plug envelopes, overhangs, strain, heat |
 | **L3 Engineer** | Printer profiles, custom features, waivers, layer-by-layer analysis | C++ and own libraries | Free routing + DRC tuning | Slicer physics, tolerance stack-up |
 | **L4 Own CAD** | One-way eject to OpenSCAD; graph JSON for other code-CAD tools | Bare metal | KiCad escape hatch | Everything: it is the learner's design now |
 

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Pure DOM-Free IPC-2221 Current-Density, Trace Heating & 1-Click Width-Fix Physics Engine
 import type { IntUm, ShieldDocument } from '../../../types';
-import { calcIpc2221MinWidthMm } from '../patterns/e24';
 import type { ShieldDiagnosticIssue } from './types';
 
 export interface TraceThermalMetric {
@@ -39,6 +38,8 @@ export interface Ipc2221Report {
 const IPC_EXT_K = 0.048;
 const IPC_EXT_B = 0.44;
 const IPC_EXT_C = 0.725;
+/** Thickness of the copper for each ounce per square foot. */
+const MILS_PER_OZ = 1.378;
 
 /** Exact IPC-2221 external-layer minimum width in µm (unrounded floor of 200 µm). */
 export function calcIpc2221RequiredWidthUm(
@@ -47,8 +48,9 @@ export function calcIpc2221RequiredWidthUm(
   maxDeltaTC = 10
 ): IntUm {
   if (!Number.isFinite(currentMa) || currentMa <= 0) return 200;
-  const mm = calcIpc2221MinWidthMm(currentMa / 1000, copperOz, maxDeltaTC);
-  return Math.max(200, Math.ceil(mm * 1000));
+  const areaMils2 = (Math.max(0.01, currentMa / 1000) / (IPC_EXT_K * maxDeltaTC ** IPC_EXT_B)) ** (1 / IPC_EXT_C);
+  const widthMils = areaMils2 / (copperOz * MILS_PER_OZ);
+  return Math.max(200, Math.ceil(Number((widthMils * 0.0254).toFixed(2)) * 1000));
 }
 
 /** Rounds a required width up to a clean manufacturing increment (0.10 mm steps, respecting rules). */
@@ -66,65 +68,16 @@ export function calcIpc2221TempRiseC(
   if (!Number.isFinite(currentMa) || currentMa <= 0 || widthUm <= 0) return 0;
   const currentA = currentMa / 1000;
   const widthMils = widthUm / 25.4;
-  const thicknessMils = copperOz * 1.378;
+  const thicknessMils = copperOz * MILS_PER_OZ;
   const areaMils2 = Math.max(0.1, widthMils * thicknessMils);
   const denom = IPC_EXT_K * areaMils2 ** IPC_EXT_C;
   const deltaT = (currentA / denom) ** (1 / IPC_EXT_B);
   return Number(Math.min(250, Math.max(0, deltaT)).toFixed(1));
 }
 
-/** Infers per-net current load (mA) from explicit net specs, Circuit Patterns & part electricalParams. */
-export function inferNetCurrentsMa(doc: ShieldDocument): Map<string, number> {
-  const currents = new Map<string, number>();
-  const bump = (netId: string | undefined, ma: number): void => {
-    if (!netId || !Number.isFinite(ma) || ma <= 0) return;
-    currents.set(netId, Math.max(currents.get(netId) ?? 0, Math.round(ma)));
-  };
-
-  for (const net of doc.nets) {
-    if (net.maxCurrentMa && net.maxCurrentMa > 0) bump(net.id, net.maxCurrentMa);
-  }
-
-  for (const pat of doc.patterns) {
-    if (pat.patternId === 'nmos-lowside') {
-      const loadMa = Number(pat.params.loadCurrentMa ?? 1200);
-      bump('NET_GND', loadMa);
-      for (const pid of pat.partIds) {
-        const part = doc.parts.find((p) => p.id === pid);
-        if (!part) continue;
-        if (part.footprintId.startsWith('MOSFET_')) {
-          bump(part.padNets.D, loadMa);
-          bump(part.padNets.S, loadMa);
-        } else if (part.footprintId.startsWith('Terminal_')) {
-          bump(part.padNets['1'], loadMa);
-          bump(part.padNets['2'], loadMa);
-        }
-      }
-    } else if (pat.patternId === 'status-led') {
-      const ledMa = Number(pat.params.actualMa ?? pat.params.targetMa ?? 10);
-      for (const pid of pat.partIds) {
-        const part = doc.parts.find((p) => p.id === pid);
-        if (!part) continue;
-        for (const nid of Object.values(part.padNets)) bump(nid, ledMa);
-      }
-    } else if (pat.patternId === 'power-input') {
-      const extMa = Number(pat.params.maxCurrentMa ?? 1000);
-      for (const pid of pat.partIds) {
-        const part = doc.parts.find((p) => p.id === pid);
-        if (!part) continue;
-        for (const nid of Object.values(part.padNets)) bump(nid, extMa);
-      }
-    }
-  }
-
-  for (const part of doc.parts) {
-    const estMa = Number(part.electricalParams?.estimatedCurrentMa);
-    if (Number.isFinite(estMa) && estMa > 0) {
-      for (const nid of Object.values(part.padNets)) bump(nid, estMa);
-    }
-  }
-
-  return currents;
+/** The current (mA) of every net that says how much it carries. */
+export function netCurrentsMa({ nets }: Pick<ShieldDocument, 'nets'>): Map<string, number> {
+  return new Map(nets.flatMap(({ id, maxCurrentMa = 0 }): Array<[string, number]> => (maxCurrentMa > 0 ? [[id, Math.round(maxCurrentMa)]] : [])));
 }
 
 /**
@@ -133,7 +86,7 @@ export function inferNetCurrentsMa(doc: ShieldDocument): Map<string, number> {
  */
 export function analyzeIpc2221Traces(doc: ShieldDocument, targetDeltaTC = 10): Ipc2221Report {
   const copperOz = doc.rules.copperWeightOz;
-  const currents = inferNetCurrentsMa(doc);
+  const currents = netCurrentsMa(doc);
   const netLabels = new Map(doc.nets.map((n) => [n.id, n.label]));
 
   const traceMetrics = new Map<string, TraceThermalMetric>();

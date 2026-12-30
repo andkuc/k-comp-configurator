@@ -4,7 +4,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { readProject } from '../core/format/project-format';
-import { summarizeShieldDocument } from '../core/shield-summary';
 import {
   LAB_CNC_RULES,
   ShieldCommandStack,
@@ -208,7 +207,7 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     expect(baseHitAsm.collisions.some((c) => c.bodyAId === capBottom.id)).toBe(true);
   });
 
-  it('persists ShieldDocument cleanly in ProjectDocument (.kcomp.json) and projects lightweight ShieldSummary', async () => {
+  it('persists ShieldDocument cleanly in ProjectDocument (.kcomp.json)', async () => {
     initI18n();
     projectStore.reset();
     const board = useBoard('kcomp-v2');
@@ -218,11 +217,6 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     const doc = createShieldFromBoard(board);
     const sw = createPlacedPart(doc, 'SW_Tactile_6x6mm', 35560, 35560)!;
     state.shield = { ...doc, parts: [...doc.parts, sw] };
-
-    const derived = projectStore.recompute();
-    expect(derived.shieldSummary).not.toBeNull();
-    expect(derived.shieldSummary!.discretePartCount).toBe(1);
-    expect(summarizeShieldDocument(state.shield, board)?.partCount).toBe(doc.parts.length + 1);
 
     const exported = serializeProjectDocument();
     const validated = readProject(JSON.parse(JSON.stringify(exported)));

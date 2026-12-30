@@ -93,7 +93,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     }));
   }
 
-  const removePart = (partId: string): void => edit((doc) => removeCircuitPart(doc, partId, false));
+  const removePart = (partId: string): void => edit((doc) => removeCircuitPart(doc, partId));
 
   function deleteWire(wire: CircuitWireRef): void {
     if (!getCircuit()) return;

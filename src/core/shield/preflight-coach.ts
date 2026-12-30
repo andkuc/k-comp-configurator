@@ -106,7 +106,7 @@ export function runShieldPreflightCheck(
   if (status === 'ready') {
     coachSummary =
       connectivity.totalRoutableNets === 0
-        ? `Board outline & ${profileLabel} rules ready. Add a Circuit Pattern or module to start routing.`
+        ? `Board outline & ${profileLabel} rules ready. Add a module or a circuit part in the Hardware workspace to start routing.`
         : `Ready for ${profileLabel}: ${connectivity.routedNetCount}/${connectivity.totalRoutableNets} nets routed, 0 DRC/ERC errors, IPC-2221 OK.`;
   } else if (status === 'warnings') {
     coachSummary = `${warningCount} warning(s) to review for ${profileLabel} (${connectivity.routedNetCount}/${connectivity.totalRoutableNets} nets routed).`;

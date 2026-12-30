@@ -37,6 +37,15 @@ export const E24_CLASSROOM_OHMS: ReadonlyArray<number> = [
   100000, 220000, 470000, 1000000
 ];
 
+/** One decade of the E24 series: every value there is in a common set of resistors. */
+const E24_DECADE = [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91, 100] as const;
+
+/** The smallest resistor of the E24 series that is not below this value. */
+export function nextE24Ohm(ohm: number): number {
+  const factor = 10 ** (Math.floor(Math.log10(ohm)) - 1);
+  return Number((E24_DECADE.find((value) => value * factor >= ohm - 1e-9)! * factor).toPrecision(4));
+}
+
 const DIGIT_COLORS: ReadonlyArray<{ readonly name: string; readonly hex: string }> = [
   { name: 'Black', hex: '#1e293b' },
   { name: 'Brown', hex: '#78350f' },

@@ -65,7 +65,7 @@ function getSchemPalette(light: boolean): SchematicPalette {
 
 function netColor(netId: string, pal: SchematicPalette, ownSupplies: ReadonlySet<string>): string {
   if (netId === 'NET_GND') return pal.gnd;
-  if (isSupplyNetId(netId) || ownSupplies.has(netId) || netId.includes('VLOAD') || netId.includes('VEXT')) return pal.power;
+  if (isSupplyNetId(netId) || ownSupplies.has(netId)) return pal.power;
   return pal.signal;
 }
 
@@ -143,6 +143,56 @@ function drawSymbolSvg(
   return html`<rect x="${cx - 18}" y="${cy - 11}" width="36" height="22" rx="3" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
 }
 
+/** What every card of the schematic is drawn with. */
+interface SchematicScene {
+  readonly pal: SchematicPalette;
+  readonly meter: MeterReport | undefined;
+  readonly netLabels: ReadonlyMap<string, string>;
+  readonly ownSupplies: ReadonlySet<string>;
+  readonly selectedPartId: string | null | undefined;
+}
+
+const [CARD_W, CARD_H, CARD_GAP, CARD_COLS] = [166, 88, 14, 3];
+
+/** Every other pin of the part on this side of its symbol, each with its net and the voltage there. */
+function renderPinStubs(part: PlacedShieldPart, side: 'left' | 'right', px: number, cy: number, { pal, meter, netLabels, ownSupplies }: SchematicScene): Html[] {
+  const isLeft = side === 'left';
+  const cx = px + CARD_W / 2;
+  const pins = Object.entries(part.padNets).filter((_, i) => (i % 2 === 0) === isLeft);
+  return pins.map(([padId, netId], i) => {
+    const y = cy + (i - (pins.length - 1) / 2) * 16;
+    const color = netColor(netId, pal, ownSupplies);
+    const net = meter?.nets.get(netId);
+    const label = `${(netLabels.get(netId) || netId || 'NC').slice(0, 8)}${net ? ` ${net.voltageV.toFixed(2)}V` : ''}`;
+    return isLeft
+      ? html`<line x1="${px + 6}" y1="${y}" x2="${cx - 18}" y2="${y}" stroke="${color}" stroke-width="1.4"/>
+           <text x="${px + 8}" y="${y - 3}" font-family="monospace" font-size="8.5" fill="${color}">${padId}:${label}</text>`
+      : html`<line x1="${cx + 18}" y1="${y}" x2="${px + CARD_W - 6}" y2="${y}" stroke="${color}" stroke-width="1.4"/>
+           <text x="${px + CARD_W - 8}" y="${y - 3}" text-anchor="end" font-family="monospace" font-size="8.5" fill="${color}">${label}:${padId}</text>`;
+  });
+}
+
+/** A part with its symbol, its pins and what the multimeter reads. */
+function renderPartCard(part: PlacedShieldPart, px: number, py: number, scene: SchematicScene): Html {
+  const { pal, meter, selectedPartId } = scene;
+  const [cx, cy] = [px + CARD_W / 2, py + 42];
+  const reading = part.sourceCircuitPartId ? meter?.parts.get(part.sourceCircuitPartId) : undefined;
+  const isSelected = selectedPartId === part.id;
+  const readingHtml = reading
+    ? html`<text x="${cx}" y="${py + CARD_H - 6}" text-anchor="middle" font-family="monospace" font-size="9" font-weight="700" fill="${reading.active ? pal.ledLit : pal.muted}">${reading.summary}</text>`
+    : '';
+  return html`<g data-schem-part="${part.id}">
+          <rect x="${px}" y="${py}" width="${CARD_W}" height="${CARD_H}" rx="6" fill="${pal.bg}" stroke="${isSelected ? pal.accent : pal.cardBorder}" stroke-width="${isSelected ? '2' : '1'}"/>
+          <text x="${px + 8}" y="${py + 14}" font-family="monospace" font-size="10.5" font-weight="700" fill="${pal.ink}">${part.refDes}</text>
+          <text x="${px + CARD_W - 8}" y="${py + 14}" text-anchor="end" font-family="sans-serif" font-size="9.5" fill="${pal.muted}">${part.valueLabel.slice(0, 14)}</text>
+          ${drawSymbolSvg(part, cx, cy, pal, Boolean(reading?.active))}
+          ${renderPinStubs(part, 'left', px, cy, scene)}${renderPinStubs(part, 'right', px, cy, scene)}
+          ${readingHtml}
+        </g>`;
+}
+
+const DRAWN_ELSEWHERE: ReadonlySet<PlacedShieldPart['role']> = new Set<PlacedShieldPart['role']>(['base-header', 'mounting-hole', 'standoff', 'jumper']);
+
 /**
  * Generates an Inkscape-safe, single-graph Auto-Schematic SVG directly from `ShieldDocument`
  * with optional live DC Multimeter voltage/current overlays and zero `<filter>` elements.
@@ -154,149 +204,23 @@ export function renderAutoSchematicSvg(
 ): Html {
   const pal = getSchemPalette(Boolean(opts.lightTheme));
   const { meter } = opts;
-  const voltageText = (netId: string): string => {
-    const net = meter?.nets.get(netId);
-    return net ? ` ${net.voltageV.toFixed(2)}V` : '';
-  };
-  const netLabels = new Map(doc.nets.map((n) => [n.id, n.label]));
   const ownSupplies = new Set(doc.nets.filter((n) => n.ownSupply).map((n) => n.id));
+  const scene: SchematicScene = { pal, meter, ownSupplies, netLabels: new Map(doc.nets.map((n) => [n.id, n.label])), selectedPartId: opts.selectedPartId };
+  const userParts = doc.parts.filter((p) => !DRAWN_ELSEWHERE.has(p.role));
 
-  const userParts = doc.parts.filter(
-    (p) => p.role !== 'base-header' && p.role !== 'mounting-hole' && p.role !== 'standoff' && p.role !== 'jumper'
-  );
-
-  // Collect base-board pins actively used by shield parts
-  const activeBoardNetIds = new Set<string>();
-  for (const part of userParts) {
-    for (const nid of Object.values(part.padNets)) {
-      if (nid) activeBoardNetIds.add(nid);
-    }
-  }
+  // The nets of the board that a part hangs on
+  const usedNetIds = new Set(userParts.flatMap((p) => Object.values(p.padNets)));
   const busNets = doc.nets
-    .filter((n) => n.scope === 'board' && activeBoardNetIds.has(n.id))
+    .filter((n) => n.scope === 'board' && usedNetIds.has(n.id))
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  // Group parts by patternInstanceId, plus standalone parts
-  interface SchemGroup {
-    readonly id: string;
-    readonly title: string;
-    readonly subtitle: string;
-    readonly parts: ReadonlyArray<PlacedShieldPart>;
-  }
-  const groups: SchemGroup[] = [];
-  const groupedPartIds = new Set<string>();
-
-  for (const pat of doc.patterns) {
-    const members = userParts.filter((p) => p.patternInstanceId === pat.id);
-    if (members.length === 0) continue;
-    for (const m of members) groupedPartIds.add(m.id);
-    const pinStr = Object.values(pat.boundBoardPins).join(', ');
-    groups.push({
-      id: pat.id,
-      title: `${pat.label} (${pat.patternId})`,
-      subtitle: pinStr ? `MCU Pin: ${pinStr}` : 'Shield Sub-Circuit',
-      parts: members
-    });
-  }
-
-  const standalone = userParts.filter((p) => !groupedPartIds.has(p.id));
-  if (standalone.length > 0) {
-    groups.push({
-      id: 'standalone',
-      title: 'Discrete Parts & Module Breakouts',
-      subtitle: `${standalone.length} component(s)`,
-      parts: standalone
-    });
-  }
-
-  const busX = 24;
-  const busW = 196;
+  const [busX, busW, boxY] = [24, 196, 50];
   const busH = Math.max(120, 48 + busNets.length * 28);
-
-  const rightX = busX + busW + 34;
-  const cardW = 166;
-  const cardH = 88;
-  const cols = 3;
-  const gapX = 14;
-  const gapY = 14;
-
-  let curY = 50;
-  const groupElems: Html[] = [];
-
-  if (groups.length === 0) {
-    groupElems.push(
-      html`<rect x="${rightX}" y="${curY}" width="420" height="90" rx="8" fill="${pal.cardBg}" stroke="${pal.cardBorder}" stroke-dasharray="5,4"/>
-       <text x="${rightX + 210}" y="${curY + 48}" text-anchor="middle" font-family="sans-serif" font-size="13" fill="${pal.muted}">Add a Circuit Pattern, Module, or Part to generate the live schematic.</text>`
-    );
-    curY += 110;
-  }
-
-  for (const grp of groups) {
-    const rowCount = Math.ceil(grp.parts.length / cols);
-    const boxW = Math.min(cols, Math.max(1, grp.parts.length)) * (cardW + gapX) + 18;
-    const boxH = 38 + rowCount * (cardH + gapY);
-
-    groupElems.push(
-      html`<g data-schem-group="${grp.id}">
-        <rect x="${rightX}" y="${curY}" width="${Math.max(360, boxW)}" height="${boxH}" rx="8" fill="${pal.cardBg}" stroke="${pal.cardBorder}" stroke-width="1.2" stroke-dasharray="5,3"/>
-        <text x="${rightX + 12}" y="${curY + 19}" font-family="sans-serif" font-size="12" font-weight="700" fill="${pal.ink}">${grp.title}</text>
-        <text x="${rightX + 12}" y="${curY + 32}" font-family="monospace" font-size="10" fill="${pal.muted}">${grp.subtitle}</text>`
-    );
-
-    grp.parts.forEach((part, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const px = rightX + 14 + col * (cardW + gapX);
-      const py = curY + 40 + row * (cardH + gapY);
-      const cx = px + cardW / 2;
-      const cy = py + 42;
-      const pState = part.sourceCircuitPartId ? meter?.parts.get(part.sourceCircuitPartId) : undefined;
-      const selected = opts.selectedPartId === part.id;
-
-      // Pin stubs left & right
-      const padEntries = Object.entries(part.padNets);
-      const leftPins = padEntries.filter((_, i) => i % 2 === 0);
-      const rightPins = padEntries.filter((_, i) => i % 2 === 1);
-
-      const pinElems: Html[] = [];
-      leftPins.forEach(([padId, netId], i) => {
-        const yOff = cy + (i - (leftPins.length - 1) / 2) * 16;
-        const colNet = netColor(netId, pal, ownSupplies);
-        const lbl = netLabels.get(netId) || netId || 'NC';
-        pinElems.push(
-          html`<line x1="${px + 6}" y1="${yOff}" x2="${cx - 18}" y2="${yOff}" stroke="${colNet}" stroke-width="1.4"/>
-           <text x="${px + 8}" y="${yOff - 3}" font-family="monospace" font-size="8.5" fill="${colNet}">${padId}:${lbl.slice(0, 8)}${voltageText(netId)}</text>`
-        );
-      });
-      rightPins.forEach(([padId, netId], i) => {
-        const yOff = cy + (i - (rightPins.length - 1) / 2) * 16;
-        const colNet = netColor(netId, pal, ownSupplies);
-        const lbl = netLabels.get(netId) || netId || 'NC';
-        pinElems.push(
-          html`<line x1="${cx + 18}" y1="${yOff}" x2="${px + cardW - 6}" y2="${yOff}" stroke="${colNet}" stroke-width="1.4"/>
-           <text x="${px + cardW - 8}" y="${yOff - 3}" text-anchor="end" font-family="monospace" font-size="8.5" fill="${colNet}">${lbl.slice(0, 8)}${voltageText(netId)}:${padId}</text>`
-        );
-      });
-
-      const dcTag = pState
-        ? html`<text x="${cx}" y="${py + cardH - 6}" text-anchor="middle" font-family="monospace" font-size="9" font-weight="700" fill="${pState.active ? pal.ledLit : pal.muted}">${pState.summary}</text>`
-        : '';
-
-      groupElems.push(
-        html`<g data-schem-part="${part.id}">
-          <rect x="${px}" y="${py}" width="${cardW}" height="${cardH}" rx="6" fill="${pal.bg}" stroke="${selected ? pal.accent : pal.cardBorder}" stroke-width="${selected ? '2' : '1'}"/>
-          <text x="${px + 8}" y="${py + 14}" font-family="monospace" font-size="10.5" font-weight="700" fill="${pal.ink}">${part.refDes}</text>
-          <text x="${px + cardW - 8}" y="${py + 14}" text-anchor="end" font-family="sans-serif" font-size="9.5" fill="${pal.muted}">${part.valueLabel.slice(0, 14)}</text>
-          ${drawSymbolSvg(part, cx, cy, pal, Boolean(pState?.active))}
-          ${pinElems}
-          ${dcTag}
-        </g>`
-      );
-    });
-
-    groupElems.push(html`</g>`);
-    curY += boxH + 18;
-  }
+  const boxX = busX + busW + 34;
+  const boxW = Math.max(360, Math.min(CARD_COLS, Math.max(1, userParts.length)) * (CARD_W + CARD_GAP) + 18);
+  const boxH = 38 + Math.ceil(userParts.length / CARD_COLS) * (CARD_H + CARD_GAP);
+  const cards = userParts.map((part, i) =>
+    renderPartCard(part, boxX + 14 + (i % CARD_COLS) * (CARD_W + CARD_GAP), boxY + 40 + Math.floor(i / CARD_COLS) * (CARD_H + CARD_GAP), scene));
 
   // Left Base-Board MCU Header Bus
   const busRows = busNets.map((net, idx) => {
@@ -314,8 +238,8 @@ export function renderAutoSchematicSvg(
       </g>`;
   });
 
-  const totalW = rightX + Math.max(460, cols * (cardW + gapX) + 36);
-  const totalH = Math.max(busH + 80, curY + 24);
+  const totalW = boxX + CARD_COLS * (CARD_W + CARD_GAP) + 36;
+  const totalH = Math.max(busH + 80, boxY + boxH + 42);
   const title = `Auto-Schematic — ${board.shortName} Shield (${userParts.length} Parts · Single-Graph Sync)`;
 
   return html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="100%" height="100%" class="shield-schem-svg" role="img" aria-label="${title}">
@@ -327,6 +251,11 @@ export function renderAutoSchematicSvg(
     <text x="${busX + 10}" y="68" font-family="sans-serif" font-size="11.5" font-weight="700" fill="${pal.accent}">${board.shortName} Headers</text>
     ${joinHtml(busRows, '\n')}
   </g>
-  ${joinHtml(groupElems, '\n')}
+  <g>
+        <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="8" fill="${pal.cardBg}" stroke="${pal.cardBorder}" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="${boxX + 12}" y="${boxY + 19}" font-family="sans-serif" font-size="12" font-weight="700" fill="${pal.ink}">Discrete Parts &amp; Module Breakouts</text>
+        <text x="${boxX + 12}" y="${boxY + 32}" font-family="monospace" font-size="10" fill="${pal.muted}">${userParts.length} component(s)</text>
+    ${joinHtml(cards, '\n')}
+  </g>
 </svg>`;
 }

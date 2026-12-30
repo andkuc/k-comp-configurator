@@ -9,6 +9,7 @@ import {
   ShieldCommandStack,
   analyzeIpc2221Traces,
   build45PolylineUm,
+  calcIpc2221RequiredWidthUm,
   calcIpc2221TempRiseC,
   cmdAddRoute,
   cmdChangeDesignRules,
@@ -228,6 +229,7 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
     ).doc;
 
     expect(calcIpc2221TempRiseC(1500, 300, 1)).toBeGreaterThan(15);
+    expect([0, 10, 1200, 2000].map((ma) => calcIpc2221RequiredWidthUm(ma))).toEqual([200, 200, 390, 780]);
     const ipcBefore = analyzeIpc2221Traces(doc, 10);
     const drainIssue = ipcBefore.issues.find((i) => i.netId === 'NET_DRAIN');
     expect(drainIssue).toBeDefined();

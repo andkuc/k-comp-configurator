@@ -3,10 +3,10 @@
 // Puts the divider of a battery measurement into the circuit and sizes it for the battery (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, CircuitPartInstance } from '../../types';
 import { adcLimitV, computeSupplyStatuses, listMonitorTaps, readSupplySource } from '../power';
-import { snapToE24 } from '../shield/patterns/e24';
 import { addDiscretePart, assignPartPinNet, updateDiscretePartParams } from './circuit-ops';
 import { headerNets, nearestHeaderPin } from './header-pins';
 import { isOffBoardPart } from './parts-registry';
+import { nextE24Ohm } from './resistor-color';
 import { spotBelow } from './supply-ops';
 
 /** A freshly charged pack may have more than its data sheet says, and resistors have a tolerance. */
@@ -26,9 +26,9 @@ function freshVolts(source: CircuitPartInstance): number {
   return read?.kind === 'battery' ? read.cells * read.cell.freshV : 0;
 }
 
-/** The upper resistor for a lower one, from the E24 series. Rounded up, so the pin gets less and never more. */
+/** The upper resistor for a lower one. The next larger one there is, so the pin gets less and never more. */
 function upperOhm(source: CircuitPartInstance, limitV: number, r2Ohm: number): number {
-  return snapToE24(r2Ohm * Math.max(0.1, (freshVolts(source) * RESERVE) / limitV - 1), 'ceil');
+  return nextE24Ohm(r2Ohm * Math.max(0.1, (freshVolts(source) * RESERVE) / limitV - 1));
 }
 
 export function canMeasureBattery(doc: CircuitDocument, board: BoardProfile, partId: string): boolean {

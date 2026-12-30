@@ -4,7 +4,6 @@
 import { APP_VERSION } from '../constants';
 import { commentText } from './comment-text';
 import { emitHardwareInit } from './hardware-emitter';
-import { emitCppShieldSignals } from './shield-emitter';
 import { emitCppPatterns } from './patterns/cpp';
 import { highlightCppCode } from './cpp-highlighter';
 import {
@@ -22,9 +21,8 @@ function buildCppSketchModel(ctx: SketchContext): SketchModel {
   const { board, activeProfile, hints, dipStates, blocks, projTitle, patternCtx } = ctx;
   const buf = createSketchBuffers(hints);
 
-  // 1 & 2. Onboard + external hardware + discrete Shield PCB logical signals
+  // 1 & 2. Onboard + external hardware
   emitHardwareInit(buf, ctx);
-  emitCppShieldSignals(buf, board, ctx.hardware.shieldSignals || []);
 
   // 3. Declarative structure patterns (100% pure, orthogonal PatternContribution slots)
   const pat = emitCppPatterns(blocks, patternCtx, hints);

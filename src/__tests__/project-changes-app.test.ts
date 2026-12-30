@@ -5,12 +5,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { boardOf, getBoardById } from '../boards';
 import { getCompDef } from '../core/hardware';
+import { createPlacedPart } from '../core/shield';
 import { state } from '../store/state';
 import { t } from '../i18n';
 import { projectStore } from '../store';
 import {
   addCodeBlock, addComponent, loadPreset, openProject, performRedo, performUndo, removeComponent, resetToNewDesign, serializeProjectDocument,
-  setPowerRailMode, switchProjectBoard, toggleDipSwitch, toggleOnboardComponent
+  setPowerRailMode, setShield, switchProjectBoard, toggleDipSwitch, toggleOnboardComponent
 } from '../store/project';
 import type { ProjectDocument } from '../types';
 import { forgetBoardArt } from '../ui/design-art';
@@ -294,12 +295,15 @@ describe('the draft', () => {
 });
 
 describe('the Shield tab', () => {
-  it('opened in its tab: the derived data know it a moment later', async () => {
+  it('what changes there is in the derived data a moment later', async () => {
     await addComponent('bmp280');
     putCircuit('resistor');
     await activateWorkspace('shield');
     await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
-    expect(projectStore.getDerived().shieldSummary).not.toBeNull();
+    const testPoint = { ...createPlacedPart(state.shield!, 'TestPoint_1mm', 30_000, 30_000)!, padNets: { '1': 'NET_GND' } };
+    setShield({ ...state.shield!, parts: [...state.shield!.parts, testPoint] });
+    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
+    expect(projectStore.getDerived().netlist.nets.find((n) => n.id === 'NET_GND')!.shieldEndpoints!.map((e) => e.partId)).toContain(testPoint.id);
     toggleDipSwitch(2);
     await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
     await activateWorkspace('hardware');

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Canonical DOM-Free Contracts for Electrical Discrete Circuits (kcomp-circuit/1) & Extensible Part Definitions (kcomp-part/1)
 import type { PadElectricalRole } from './module-geometry';
-import type { ElectricalModelKind, FootprintDef, ShieldLogicalSignal } from './shield';
+import type { ElectricalModelKind, FootprintDef } from './shield';
 
 export const CIRCUIT_SCHEMA_ID = 'kcomp-circuit/1' as const;
 export const PART_SCHEMA_ID = 'kcomp-part/1' as const;
@@ -156,7 +156,7 @@ export interface CircuitNetDef {
 
 /**
  * Single Source of Truth for discrete electrical circuits authored in the Hardware Workspace.
- * Drives ElectricalNetlist, Codegen, @KTEST, Auto-Schematic, Virtual DC Multimeter & Shield PCB Live-Sync.
+ * Netlist, supplies, schematic, virtual multimeter and Shield all follow from it.
  */
 export interface CircuitDocument {
   readonly schema: typeof CIRCUIT_SCHEMA_ID;
@@ -168,14 +168,4 @@ export interface CircuitDocument {
   readonly customParts?: ReadonlyArray<DiscretePartDef>;
   /** Long-term self-service seam: project-embedded custom PCB footprints (e.g. parametric or .kicad_mod). */
   readonly customFootprints?: ReadonlyArray<FootprintDef>;
-}
-
-export interface CircuitSummary {
-  readonly boardId: string;
-  readonly partCount: number;
-  readonly patternCount: number;
-  readonly internalNetCount: number;
-  readonly claimedBoardPinIds: ReadonlyArray<string>;
-  readonly logicalSignals: ReadonlyArray<ShieldLogicalSignal>;
-  readonly estimatedCurrentMa: number;
 }

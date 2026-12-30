@@ -1,6 +1,5 @@
 {
   "batteryMonitor": null,
-  "circuitSummary": null,
   "currentBudget": { "max": 30, "total": 4 },
   "dipStates": [
     {
@@ -56,7 +55,6 @@
     "PB5": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] },
     "VCC": { "claim": null, "isFree": true, "onboard": null, "partId": null, "parts": [] }
   },
-  "shieldSummary": null,
   "sram": { "lines": [{ "amount": 20, "label": "System base" }], "tip": null, "total": 512, "used": 20 },
   "supplies": [],
   "supplyLoads": [],

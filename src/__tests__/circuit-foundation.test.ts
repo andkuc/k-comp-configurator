@@ -13,6 +13,7 @@ import {
   createEmptyCircuit,
   formatResistanceOhm,
   mapLogicalPinsToFootprintPads,
+  nextE24Ohm,
   parseResistanceOhm,
   removeCircuitPart,
   resolvePartPackageId,
@@ -20,9 +21,6 @@ import {
   syncHardwareAndCircuitToShield,
   updateDiscretePartParams
 } from '../core/circuit';
-import {
-  summarizeCircuitDocument
-} from '../core/circuit-summary';
 import {
   decodeDocumentFromHashPayload,
   encodeDocumentToHashPayload,
@@ -58,6 +56,10 @@ describe('5-Band Metal-Film Resistor Color Code & E24 Parser/Formatter', () => {
     expect(parseResistanceOhm('1M5')).toBe(1_500_000);
     expect(parseResistanceOhm('bad')).toBeNull();
     expect(parseResistanceOhm(-10)).toBeNull();
+  });
+
+  it('the next larger resistor of the E24 series', () => {
+    for (const [ohm, next] of [[290, 300], [300, 300], [301, 330], [9_100.1, 10_000], [38_500, 39_000], [1, 1], [1e6, 1e6]]) expect(nextE24Ohm(ohm), String(ohm)).toBe(next);
   });
 
   it('computes accurate 5-band metal-film resistor colors with configurable tolerance (1% default)', () => {
@@ -219,14 +221,11 @@ describe('CircuitDocument Operations, Pin-to-Pin Wiring & Shield Live-Sync', () 
     doc = updateDiscretePartParams(doc, r.part.id, { resistanceOhm: 1000, tolerancePct: 0.5 });
     expect(doc.parts.find((p) => p.id === r.part.id)?.valueLabel).toBe('1 kΩ 0.5%');
 
-    const summary = summarizeCircuitDocument(doc, KCOMP_V2);
-    expect(summary?.partCount).toBe(2);
-    expect(summary?.internalNetCount).toBe(1);
-    expect(summary?.claimedBoardPinIds).toContain('D8');
-
+    expect(removeCircuitPart(doc, 'nobody')).toBe(doc);
     doc = removeCircuitPart(doc, led.part.id);
+    expect(doc.parts.map((p) => p.id)).toEqual([r.part.id]);
     doc = removeCircuitPart(doc, r.part.id);
-    expect(doc.nets.length).toBe(0);
+    expect([doc.parts, doc.nets]).toEqual([[], []]);
   });
 
   it('syncs modules + discrete parts, preserves layout/packages/mechanical parts, and roundtrips #cfg=', async () => {
