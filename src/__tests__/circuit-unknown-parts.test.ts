@@ -88,9 +88,9 @@ describe('a circuit with parts that are known', () => {
     expect(state.circuit).toEqual(viaJson(circuit));
   });
 
-  it('a net nobody uses stays as it is saved', async () => {
+  it('a net nobody uses goes without a word, as with every change of a circuit (#245)', async () => {
     const circuit = circuitWith([part('R1', 'resistor', { '1': 'NET_A' })], { nets: [inner('NET_A'), inner('NET_LONELY')] });
-    await openProject(fileWith(circuit));
-    expect(nets()).toEqual(['NET_A', 'NET_LONELY']);
+    expect((await openProject(fileWith(circuit))).notes).toEqual([]);
+    expect(nets()).toEqual(['NET_A']);
   });
 });

@@ -150,6 +150,18 @@ describe('a module with a wire it cannot have', () => {
     expect(inst.supplyNets).toBeUndefined();
   });
 
+  it.each([
+    ['of a circuit with other parts', [part('R1', 'resistor', { '1': 'NET_A' })]],
+    ['of a circuit without parts', []]
+  ])('a motor supply is back on the board when no part is on its net: %s (#245)', async (_which, parts) => {
+    const notes = await open(circuitWith(parts, { nets: [net('NET_A'), net('NET_BAT')] }), [servo('NET_BAT')]);
+    const [inst] = state.active;
+    const name = getDisplayLabel(getCompDef('sg90-180'));
+    expect(notes).toEqual([named(1, `${name} (5V)`), connected(`${name} (5V) → ${inst.pinMap['5V']}`)]);
+    expect(inst.supplyNets).toBeUndefined();
+    expect(state.circuit?.nets.map((n) => n.id)).toEqual(parts.length ? ['NET_A'] : []);
+  });
+
   it('an open pin is nothing to tell and stays open, as long as no wire is left out', async () => {
     expect(await open(null, [probe({ pinMap: { GHOST: null, DQ: null } })])).toEqual([]);
     expect(state.active[0].pinMap).toEqual({ DQ: null });

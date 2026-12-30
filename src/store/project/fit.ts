@@ -9,7 +9,9 @@ import { canUseSupplyNet } from '../../core/power';
 import type { BoardProfile, CircuitDocument, PlacedModuleRecord, ProjectNode } from '../../types';
 import { describeLostWires, describeRefusedModules, describeUnknownParts } from './notice';
 
-let library: typeof import('../../core/circuit/fit-circuit') | null = null;
+type PartLibrary = typeof import('../../core/circuit/fit-circuit');
+
+let library: PartLibrary | null = null;
 
 export class UnknownBoardError extends Error {
   constructor(readonly boardId: string) {
@@ -43,6 +45,18 @@ export function loadPartLibrary(node: ProjectNode): boolean | Promise<boolean> {
   );
 }
 
+/** What `fitCircuit()` finds, also for a node without a circuit. */
+interface FittedCircuit extends Omit<ReturnType<PartLibrary['fitCircuit']>, 'circuit'> {
+  readonly circuit: CircuitDocument | null;
+}
+
+/** A circuit without parts has no nets either, and nobody needs the definitions for it. */
+function fitCircuitOf({ circuit }: ProjectNode, board: BoardProfile): FittedCircuit {
+  if (!circuit?.parts.length) return { circuit: circuit ? { ...circuit, nets: [] } : null, unknownParts: [], lostWires: [] };
+  if (!library) throw new Error('The definitions of the circuit parts are not loaded');
+  return library.fitCircuit(circuit, board);
+}
+
 interface FittedModule {
   readonly module: PlacedModuleRecord;
   /** The pins with a wire that is left out. */
@@ -57,7 +71,7 @@ const orMissing = <T extends object>(entries: T): T | undefined => (Object.keys(
 
 /**
  * A module with the wires it can have: from one of its own pins to a pin of the board, or from the pin of a motor supply to a net of the
- * circuit. No view shows any other wire, so nobody could take it away.
+ * fitted circuit, which has only nets with a part on them. No view shows any other wire, so nobody could take it away.
  */
 function fitModule(module: PlacedModuleRecord, board: BoardProfile, circuit: CircuitDocument | null): FittedModule {
   const def = getCompDef(module.compId);
@@ -93,9 +107,7 @@ export interface FittedNode {
 /** The node as this app can show it. For one with a circuit `loadPartLibrary()` comes first. */
 export function fitNode(node: ProjectNode): FittedNode {
   const board = requireBoard(node);
-  const saved = node.circuit ?? null;
-  if (saved?.parts.length && !library) throw new Error('The definitions of the circuit parts are not loaded');
-  const { circuit, unknownParts, lostWires } = (saved && library?.fitCircuit(saved, board)) ?? { circuit: saved, unknownParts: [], lostWires: [] };
+  const { circuit, unknownParts, lostWires } = fitCircuitOf(node, board);
   const fitted = node.modules.filter((m) => !getModuleRefusal(board, m.compId)).map((m) => fitModule(m, board, circuit));
   return {
     node: { ...node, modules: fitted.map(({ module }) => module), circuit },
