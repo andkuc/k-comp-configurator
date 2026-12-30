@@ -9,7 +9,6 @@ import {
   buildShieldBomRows,
   buildShieldCplRows,
   buildShieldManufacturingZip,
-  cmdAddPatternBundle,
   cmdAddRoute,
   cmdUpsertCopperZone,
   crc32,
@@ -25,13 +24,13 @@ import {
   generateShieldGerbers,
   generateShieldIBomHtml,
   generateShieldPaperTemplateSvg,
-  instantiateCircuitPattern,
   toFabCoordsUm
 } from '../core/shield';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
+import { buildKcompSample } from './helpers/shield-silk';
 
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   const ds = new DecompressionStream('deflate-raw');
@@ -104,31 +103,10 @@ async function parseAndVerifyZip(zipBytes: Uint8Array): Promise<Map<string, stri
 }
 
 function buildSampleKcompShield() {
-  const board = BOARDS['kcomp-v2'];
-  let doc = createShieldFromBoard(board);
+  const sample = buildKcompSample();
+  const { board } = sample;
+  let { doc } = sample;
   const stack = new ShieldCommandStack();
-
-  const mos = instantiateCircuitPattern({
-    doc,
-    board,
-    patternId: 'nmos-lowside',
-    label: 'fanCtrl',
-    boardPinId: 'D10',
-    originXUm: 25400,
-    originYUm: 25400
-  });
-  doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
-
-  const led = instantiateCircuitPattern({
-    doc,
-    board,
-    patternId: 'status-led',
-    label: 'runLed',
-    boardPinId: 'D8',
-    originXUm: 45720,
-    originYUm: 25400
-  });
-  doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
 
   const via = createRuleVia(doc, 'NET_D10', 30480, 20320);
   doc = stack.execute(

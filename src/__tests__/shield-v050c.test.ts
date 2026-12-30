@@ -10,7 +10,6 @@ import {
   analyzeIpc2221Traces,
   build45PolylineUm,
   calcIpc2221TempRiseC,
-  cmdAddPatternBundle,
   cmdAddRoute,
   cmdChangeDesignRules,
   cmdNormalizeTraceWidthsToRules,
@@ -24,7 +23,6 @@ import {
   createRuleVia,
   createShieldFromBoard,
   evaluateLiveRouteClearance,
-  instantiateCircuitPattern,
   pointInPolygonUm,
   polylineToTraceSegments,
   resolveAllPads,
@@ -39,6 +37,7 @@ import { projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
+import { ledOn, motorOn, shieldWith } from './helpers/shield-circuits';
 
 function resetBoard(boardId: string) {
   initI18n();
@@ -73,17 +72,7 @@ describe('2-Layer Interactive 45° Routing, Via-Flip, MST Ratsnest & Single-Net 
     expect(build45PolylineUm(0, 0, 5000, -5000, 'hv-first')).toHaveLength(2);
 
     const board = BOARDS['kcomp-v2'];
-    let doc = createShieldFromBoard(board);
-    const led = instantiateCircuitPattern({
-      doc,
-      board,
-      patternId: 'status-led',
-      label: 'okLed',
-      boardPinId: 'D8',
-      originXUm: 30480,
-      originYUm: 30480
-    });
-    doc = { ...doc, patterns: [led.instance], parts: [...doc.parts, ...led.parts], nets: [...doc.nets, ...led.newNets] };
+    const doc = shieldWith(board, ledOn('NET_D8', 30_480, 30_480));
 
     const pads = resolveAllPads(doc);
     const r1Pad1 = pads.find((p) => p.refDes === 'R1' && p.padId === '1')!;
@@ -96,25 +85,15 @@ describe('2-Layer Interactive 45° Routing, Via-Flip, MST Ratsnest & Single-Net 
 
   it('computes Prim MST Ratsnest and closes a 2-layer net using F.Cu + Via + B.Cu traces', () => {
     const board = BOARDS['kcomp-v2'];
-    let doc = createShieldFromBoard(board);
+    let doc = shieldWith(board, ledOn('NET_D8', 30_480, 30_480));
     const stack = new ShieldCommandStack();
-    const led = instantiateCircuitPattern({
-      doc,
-      board,
-      patternId: 'status-led',
-      label: 'sigLed',
-      boardPinId: 'D8',
-      originXUm: 30480,
-      originYUm: 30480
-    });
-    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
 
     const before = computeShieldConnectivity(doc);
-    // 3 nets need routing: NET_D8 (header -> R1.1), NET_S_LED_1 (R1.2 -> D1.A), NET_GND (header -> D1.K)
+    // 3 nets need routing: NET_D8 (header -> R1.1), NET_LED (R1.2 -> D1.A), NET_GND (header -> D1.K)
     expect(before.totalAirwires).toBe(3);
     expect(before.unroutedNetCount).toBe(3);
 
-    // Route NET_S_LED_1 using F.Cu -> Via -> B.Cu
+    // Route NET_LED using F.Cu -> Via -> B.Cu
     const pads = resolveAllPads(doc);
     const rPad2 = pads.find((p) => p.refDes === 'R1' && p.padId === '2')!;
     const dPadA = pads.find((p) => p.refDes === 'D1' && p.padId === 'A')!;
@@ -145,18 +124,8 @@ describe('2-Layer Interactive 45° Routing, Via-Flip, MST Ratsnest & Single-Net 
 
   it('routes single nets with 2-layer A* assist including negative coordinates on ESP32-S3 Wing Carrier', () => {
     const board = BOARDS['esp32-s3-devkit'];
-    let doc = createShieldFromBoard(board);
     // Wing carrier extends into negative X (-22.3 mm .. +47.7 mm)
-    const led = instantiateCircuitPattern({
-      doc,
-      board,
-      patternId: 'status-led',
-      label: 'wingLed',
-      boardPinId: 'GPIO4',
-      originXUm: -12700,
-      originYUm: 22860
-    });
-    doc = { ...doc, patterns: [led.instance], parts: [...doc.parts, ...led.parts], nets: [...doc.nets, ...led.newNets] };
+    const doc = shieldWith(board, ledOn('NET_GPIO4', -12_700, 22_860));
 
     const conn = computeShieldConnectivity(doc);
     const gpio4Air = conn.airwires.find((a) => a.netId === 'NET_GPIO4')!;
@@ -185,17 +154,7 @@ describe('2-Layer Interactive 45° Routing, Via-Flip, MST Ratsnest & Single-Net 
 describe('GND Copper Pour Engine (clipper2-ts, Thermal Reliefs & Dead-Copper Filter, v0.5.0-c)', () => {
   it('pours B.Cu GND copper with thermal reliefs, respects ESP32-S3 ANTENNA_KEEPOUT, connects GND pads & never serializes derived polygons', () => {
     const board = resetBoard('esp32-s3-devkit');
-    let doc = createShieldFromBoard(board);
-    const led = instantiateCircuitPattern({
-      doc,
-      board,
-      patternId: 'status-led',
-      label: 'statLed',
-      boardPinId: 'GPIO4',
-      originXUm: -12700,
-      originYUm: 25400
-    });
-    doc = { ...doc, patterns: [led.instance], parts: [...doc.parts, ...led.parts], nets: [...doc.nets, ...led.newNets] };
+    let doc = shieldWith(board, ledOn('NET_GPIO4', -12_700, 25_400));
 
     // Before pour: NET_GND has an open airwire
     expect(computeShieldConnectivity(doc).airwires.some((a) => a.netId === 'NET_GND')).toBe(true);
@@ -257,33 +216,20 @@ describe('GND Copper Pour Engine (clipper2-ts, Thermal Reliefs & Dead-Copper Fil
 describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight Coach (v0.5.0-c)', () => {
   it('flags undersized 12V/1.2A MOSFET trace via IPC-2221 and resolves it via 1-click cmdResizeNetTraces', () => {
     const board = BOARDS['kcomp-v2'];
-    let doc = createShieldFromBoard(board);
+    let doc = shieldWith(board, motorOn('NET_D10', 25_400, 25_400, 1500));
     const stack = new ShieldCommandStack();
 
-    const mos = instantiateCircuitPattern({
-      doc,
-      board,
-      patternId: 'nmos-lowside',
-      label: 'fanLoad',
-      boardPinId: 'D10',
-      originXUm: 25400,
-      originYUm: 25400,
-      params: { loadVoltageV: 12, loadCurrentMa: 1500, inductive: true }
-    });
-    doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
-
-    const drainNet = mos.newNets.find((n) => n.id.includes('DRAIN'))!;
     // Route drain net too narrow (0.30 mm for 1.5 A -> ΔT > 10 K)
     doc = stack.execute(
       { doc },
       cmdAddRoute([
-        { id: 'tr_drain_thin', netId: drainNet.id, layer: 'F.Cu', x1Um: 38100, y1Um: 25400, x2Um: 38100, y2Um: 34290, widthUm: 300 }
+        { id: 'tr_drain_thin', netId: 'NET_DRAIN', layer: 'F.Cu', x1Um: 38100, y1Um: 25400, x2Um: 38100, y2Um: 34290, widthUm: 300 }
       ])
     ).doc;
 
     expect(calcIpc2221TempRiseC(1500, 300, 1)).toBeGreaterThan(15);
     const ipcBefore = analyzeIpc2221Traces(doc, 10);
-    const drainIssue = ipcBefore.issues.find((i) => i.netId === drainNet.id);
+    const drainIssue = ipcBefore.issues.find((i) => i.netId === 'NET_DRAIN');
     expect(drainIssue).toBeDefined();
     expect(drainIssue!.fix?.kind).toBe('widen-net');
 
@@ -293,7 +239,7 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
     }
     const widened = doc.traces.find((t) => t.id === 'tr_drain_thin')!;
     expect(widened.widthUm).toBeGreaterThanOrEqual(600);
-    expect(analyzeIpc2221Traces(doc, 10).issues.some((i) => i.netId === drainNet.id)).toBe(false);
+    expect(analyzeIpc2221Traces(doc, 10).issues.some((i) => i.netId === 'NET_DRAIN')).toBe(false);
 
     // Undo restores original width cleanly
     doc = stack.undo({ doc })!.doc;

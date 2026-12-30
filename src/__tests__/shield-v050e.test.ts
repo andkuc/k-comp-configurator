@@ -8,7 +8,6 @@ import { encodeShareDocumentWithShieldGuard } from '../core/document';
 import {
   ShieldCommandStack,
   buildQrSilkscreenRectsUm,
-  cmdAddPatternBundle,
   cmdAddRoute,
   cmdUpsertCopperZone,
   cmdUpsertGraphic,
@@ -18,7 +17,6 @@ import {
   generateQrMatrix,
   generateShieldGerbers,
   generateShieldKicadPcb,
-  instantiateCircuitPattern,
   renderAutoSchematicSvg,
   solveShieldDcOperatingPoint
 } from '../core/shield';
@@ -27,6 +25,7 @@ import { projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
+import { buttonOn, dividerOn, ledOn, motorOn, shieldWith } from './helpers/shield-circuits';
 
 function verifyBalancedSexp(sexp: string): void {
   let depth = 0;
@@ -54,68 +53,42 @@ function verifyBalancedSexp(sexp: string): void {
 describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)', () => {
   it('solves ESP32-S3 12.6V ADC Voltage Divider accurately (Use Case 2: 2.57V, 12-bit ADC ~3191)', () => {
     const board = BOARDS['esp32-s3-devkit'];
-    let doc = createShieldFromBoard(board);
-    const div = instantiateCircuitPattern({
-      doc,
-      board,
-      patternId: 'adc-divider',
-      label: 'battVoltage',
-      boardPinId: 'GPIO4',
-      originXUm: -12700,
-      originYUm: 22860,
-      params: { maxInputV: 16, r2Ohm: 10000 }
-    });
-    doc = { ...doc, patterns: [div.instance], parts: [...doc.parts, ...div.parts], nets: [...doc.nets, ...div.newNets] };
-
-    const vinNet = div.newNets[0].id;
-    const dc = solveShieldDcOperatingPoint(doc, board, { externalVoltages: { [vinNet]: 12.6 } });
+    const doc = shieldWith(board, dividerOn('NET_GPIO4', -12_700, 22_860));
+    const dc = solveShieldDcOperatingPoint(doc, board, { externalVoltages: { NET_IN: 12.6 } });
     const gpio4 = dc.nets.get('NET_GPIO4')!;
     expect(gpio4).toBeDefined();
     // 12.6 V * 10k / (39k + 10k) = 2.571 V -> 12-bit ADC (4095 * 2.571 / 3.3) ≈ 3191
     expect(gpio4.voltageV).toBeCloseTo(2.57, 2);
     expect(gpio4.adcCount).toBeGreaterThanOrEqual(3185);
     expect(gpio4.adcCount).toBeLessThanOrEqual(3198);
-    expect(dc.controls.some((c) => c.kind === 'voltage' && c.id === vinNet)).toBe(true);
   });
 
   it('simulates K-Comp V2 Status LED current, Debounced Button press/release & N-MOSFET switching', () => {
     const board = BOARDS['kcomp-v2'];
-    let doc = createShieldFromBoard(board);
-    const stack = new ShieldCommandStack();
-
-    const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'okLed', boardPinId: 'D8', originXUm: 25400, originYUm: 25400 });
-    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
-    const btn = instantiateCircuitPattern({ doc, board, patternId: 'debounced-button', label: 'stopBtn', boardPinId: 'D2', originXUm: 45720, originYUm: 25400 });
-    doc = stack.execute({ doc }, cmdAddPatternBundle(btn.instance, btn.parts, btn.newNets)).doc;
-    const mos = instantiateCircuitPattern({ doc, board, patternId: 'nmos-lowside', label: 'fanFet', boardPinId: 'D10', originXUm: 25400, originYUm: 40640 });
-    doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
-
-    const swPart = btn.parts.find((p) => p.footprintId === 'SW_Tactile_6x6mm')!;
-    const ledPart = led.parts.find((p) => p.footprintId === 'LED_D5mm')!;
-    const fetPart = mos.parts.find((p) => p.footprintId === 'MOSFET_TO220_Vert')!;
+    const doc = shieldWith(board, ledOn('NET_D8', 25_400, 25_400), buttonOn('NET_D2', 45_720, 25_400), motorOn('NET_D10', 25_400, 40_640));
+    const partOf = (refDes: string): string => doc.parts.find((p) => p.refDes === refDes)!.id;
+    const [ledId, buttonId, mosfetId] = ['D1', 'SW1', 'Q1'].map(partOf);
 
     // D8=HIGH, D10=HIGH, Button released (pull-up -> ~5.0V)
     const dcHigh = solveShieldDcOperatingPoint(doc, board, { pinOutputs: { D8: true, D10: true } });
-    expect(dcHigh.parts.get(ledPart.id)?.active).toBe(true);
-    expect(dcHigh.parts.get(ledPart.id)!.currentMa).toBeGreaterThan(5);
+    expect(dcHigh.parts.get(ledId)?.active).toBe(true);
+    expect(dcHigh.parts.get(ledId)!.currentMa).toBeGreaterThan(5);
     expect(dcHigh.nets.get('NET_D2')!.voltageV).toBeGreaterThan(4.8);
-    expect(dcHigh.parts.get(fetPart.id)?.active).toBe(true);
+    expect(dcHigh.parts.get(mosfetId)?.active).toBe(true);
 
     // D8=LOW, D10=LOW, Button pressed (active-low -> ~0.0V)
     const dcLow = solveShieldDcOperatingPoint(doc, board, {
       pinOutputs: { D8: false, D10: false },
-      pressedSwitches: new Set([swPart.id])
+      pressedSwitches: new Set([buttonId])
     });
-    expect(dcLow.parts.get(ledPart.id)?.active).toBe(false);
+    expect(dcLow.parts.get(ledId)?.active).toBe(false);
     expect(dcLow.nets.get('NET_D2')!.voltageV).toBeLessThan(0.2);
-    expect(dcLow.parts.get(fetPart.id)?.active).toBe(false);
+    expect(dcLow.parts.get(mosfetId)?.active).toBe(false);
 
     // Single-Graph Auto-Schematic renders Inkscape-safe SVG with live DC callouts & zero <filter>
     const svg = String(renderAutoSchematicSvg(doc, board, { dcReport: dcHigh, lightTheme: false }));
     expect(svg).toContain('<svg ');
-    expect(svg).toContain('okLed');
-    expect(svg).toContain('stopBtn');
-    expect(svg).toContain('fanFet');
+    for (const id of [ledId, buttonId, mosfetId]) expect(svg).toContain(`data-schem-part="${id}"`);
     expect(svg).toContain('LIT');
     expect(svg).not.toMatch(/<filter\b/i);
     expect(svg).not.toMatch(/\bArduino\b/i);
@@ -136,10 +109,8 @@ describe('ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb Export & #cfg= 6 KB U
     expect(rects.rects.length).toBeGreaterThan(40);
 
     const board = BOARDS['kcomp-v2'];
-    let doc = createShieldFromBoard(board);
+    let doc = shieldWith(board, ledOn('NET_D8', 25_400, 25_400));
     const stack = new ShieldCommandStack();
-    const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'qrLed', boardPinId: 'D8', originXUm: 25400, originYUm: 25400 });
-    doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
     doc = stack.execute(
       { doc },
       cmdAddRoute(

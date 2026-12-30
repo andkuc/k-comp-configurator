@@ -7,13 +7,11 @@ import { BOARDS } from '../boards';
 import {
   buildAutoSilkscreenLabels,
   buildJumperFootprintId,
-  cmdAddPatternBundle,
   cmdPlacePart,
   createPlacedPart,
   createShieldFromBoard,
   getAutoSilkscreenLabelBoundsUm,
   getFootprintDef,
-  instantiateCircuitPattern,
   resolveAllPads,
   transformLocalToWorldUm,
   type AutoSilkscreenLabel,
@@ -150,13 +148,12 @@ describe('#78 pin labels for every connector footprint', () => {
   it('the I2C tap socket prints VCC/GND/SCL/SDA 1.9 mm from its pads; wire jumpers and test points stay unlabelled', () => {
     const board = BOARDS['kcomp-v2'];
     let doc = createShieldFromBoard(board);
-    const tap = instantiateCircuitPattern({ doc, board, patternId: 'i2c-bus-tap', label: 'tap', originXUm: 40640, originYUm: 33020 });
-    doc = cmdAddPatternBundle(tap.instance, tap.parts, tap.newNets).apply(doc);
     const add = (fpId: string, x: number, y: number, padNets: Record<string, string>): string => {
       const part = createPlacedPart(doc, fpId, x, y)!;
       doc = cmdPlacePart({ ...part, padNets }).apply(doc);
       return part.id;
     };
+    add('I2C_Socket_4P_2.54mm', 40640, 33020, { '1': 'NET_5V', '2': 'NET_GND', '3': 'NET_I2C_SCL', '4': 'NET_I2C_SDA' });
     const jumperId = add(buildJumperFootprintId(7.62), 30480, 45720, { '1': 'NET_5V', '2': 'NET_5V' });
     const tpId = add('TestPoint_1mm', 50800, 45720, { '1': 'NET_GND' });
     const labels = buildAutoSilkscreenLabels(doc, board);

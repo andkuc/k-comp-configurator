@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BOARDS, listBoards, validateBoardJson } from '../boards';
 import { CATALOG } from '../catalog';
 import { findPowerInput, listWirableSharedNets, minInputVoltage, pickWireBoardPin, resolveBoardNet } from '../core/board-nets';
+import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
 import { getSharedPinCandidates, getSuitableBoardPins } from '../core/hardware';
 import { getNetMeta } from '../core/net-meta';
-import { createShieldFromBoard, instantiateCircuitPattern } from '../core/shield';
+import { createShieldFromBoard } from '../core/shield';
 import { state, useBoard } from './helpers/project-state';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -54,12 +55,11 @@ describe('VIN and the DC jack as nets', () => {
     }
   });
 
-  it('a Shield pattern on a pin of the I²C bus uses the net of the header', () => {
-    const doc = createShieldFromBoard(ESP32);
-    const bundle = instantiateCircuitPattern({ doc, board: ESP32, patternId: 'status-led', label: 'L', boardPinId: 'GPIO8', originXUm: 0, originYUm: 0 });
-    const headerNets = doc.parts.flatMap((p) => Object.values(p.padNets));
-    expect(headerNets).toContain('NET_I2C_SDA');
-    expect(bundle.parts.flatMap((p) => Object.values(p.padNets))).toContain('NET_I2C_SDA');
+  it('a circuit part on a pin of the I²C bus uses the net of the header', () => {
+    const { doc, part } = addDiscretePart(createEmptyCircuit(ESP32.id), 'resistor');
+    const wired = assignPartPinNet(doc, ESP32, part.id, '1', { kind: 'board-pin', boardPinId: 'GPIO8' });
+    expect(wired.parts[0].pinNets['1']).toBe('NET_I2C_SDA');
+    expect(createShieldFromBoard(ESP32).parts.flatMap((p) => Object.values(p.padNets))).toContain('NET_I2C_SDA');
   });
 });
 

@@ -4,11 +4,7 @@
 import { expect } from 'vitest';
 import { BOARDS } from '../../boards';
 import {
-  ShieldCommandStack,
-  cmdAddPatternBundle,
-  createShieldFromBoard,
   getAutoSilkscreenLabelBoundsUm,
-  instantiateCircuitPattern,
   pointInBoardUm,
   resolveAllPads,
   resolveEffectiveOutline,
@@ -17,17 +13,12 @@ import {
   type ResolvedPad
 } from '../../core/shield';
 import type { BoardProfile, ShieldDocument } from '../../types';
+import { ledOn, motorOn, shieldWith } from './shield-circuits';
 
-/** kcomp-v2 shield with an N-MOSFET low-side stage (incl. a 2P screw terminal) on D10 and a status LED on D8. */
+/** A Shield of the K-Comp V2 with a motor on D10 (with a screw terminal) and an LED on D8. */
 export function buildKcompSample(): { board: BoardProfile; doc: ShieldDocument } {
   const board = BOARDS['kcomp-v2'];
-  let doc = createShieldFromBoard(board);
-  const stack = new ShieldCommandStack();
-  const mos = instantiateCircuitPattern({ doc, board, patternId: 'nmos-lowside', label: 'fanCtrl', boardPinId: 'D10', originXUm: 25400, originYUm: 25400 });
-  doc = stack.execute({ doc }, cmdAddPatternBundle(mos.instance, mos.parts, mos.newNets)).doc;
-  const led = instantiateCircuitPattern({ doc, board, patternId: 'status-led', label: 'runLed', boardPinId: 'D8', originXUm: 45720, originYUm: 25400 });
-  doc = stack.execute({ doc }, cmdAddPatternBundle(led.instance, led.parts, led.newNets)).doc;
-  return { board, doc };
+  return { board, doc: shieldWith(board, motorOn('NET_D10', 25_400, 25_400), ledOn('NET_D8', 45_720, 25_400)) };
 }
 
 export function texts(labels: ReadonlyArray<AutoSilkscreenLabel>, kind?: AutoSilkscreenLabel['kind']): string[] {
