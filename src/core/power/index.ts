@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Public barrel of the supply calculation: always loaded, small, knows neither the circuit editor nor the Shield
 export { adcLimitV, findMonitorDivider, listAdcPins, listMonitorTaps } from './battery-monitor';
+export { isFedFrom, listPoleWays, LOAD_FIELD, loadMaOf } from './connector-loads';
 export { findSourceConnector, isShieldConnector, SHIELD_CONNECTORS, type ShieldConnector } from './connectors';
 export { CELL_MODELS, cellPackLabel, getCellModel } from './cells';
 export { FUSE_MODELS, FUSE_PART_ID, getFuseModel, pickFuse } from './fuse';
@@ -19,6 +20,5 @@ export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type 
 export { endOfWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyNetMove } from './own-supply';
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
-export { LEAD_STEPS, traceSupplyLead } from './supply-path';
-export { findWay, type StepTable } from './ways';
+export { traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';

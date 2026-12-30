@@ -2,52 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Which nets carry the current of a motor or a lamp at a connector: from its supply to the connector, and home to GND (100% DOM-Free)
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
-import { findWay, isSourcePart, LEAD_STEPS, type StepTable } from '../power';
+import { isFedFrom, isSourcePart, listPoleWays, loadMaOf } from '../power';
 import { getDiscretePartDef } from './parts-registry';
-import { loadMaOf } from './power-parts';
-
-type Steps = StepTable<unknown>;
 
 const GND = 'NET_GND';
-/** A resistor that would lose more than this is not on the way of a load: a shunt carries a motor, a gate resistor or a pull-up does not. */
-const MAX_RESISTOR_V = 5;
-
-const oneWay = (from: string, to: string): Steps[string] => ({ pinNets }, net) => (pinNets[from] === net ? [{ to: pinNets[to], stage: null }] : []);
-
-/** Contacts and coils do not ask for the direction. */
-function bothWays(...pairs: ReadonlyArray<readonly [string, string]>): Steps[string] {
-  const ways = pairs.flatMap(([a, b]) => [oneWay(a, b), oneWay(b, a)]);
-  return (part, net) => ways.flatMap((way) => way(part, net));
-}
-
-/** Everything a load can hang on: the parts of a lead, and those that switch it. */
-const LOAD_STEPS: Steps = {
-  ...LEAD_STEPS,
-  lm317: oneWay('IN', 'OUT'),
-  nmos: oneWay('D', 'S'),
-  npn: oneWay('C', 'E'),
-  pnp: oneWay('E', 'C'),
-  button: bothWays(['1', '2']),
-  inductor: bothWays(['1', '2']),
-  relay: bothWays(['COM', 'NO'], ['COM', 'NC'], ['COM1', 'NO1'], ['COM1', 'NC1'], ['COM2', 'NO2'], ['COM2', 'NC2'])
-};
-const throughResistor = bothWays(['1', '2']);
-
-const stepsFor = (ma: number): Steps => ({
-  ...LOAD_STEPS,
-  resistor: (part, net) => ((ma / 1000) * Number(part.params.resistanceOhm) <= MAX_RESISTOR_V ? throughResistor(part, net) : [])
-});
 
 const netsOf = (part: CircuitPartInstance): string[] => Object.values(part.pinNets);
-
-/** The nets on the shortest way from one of `starts` to one of `ends`, both included, and none when there is no way. */
-function netsBetween(circuit: CircuitDocument, starts: ReadonlyArray<string>, steps: Steps, ends: ReadonlyArray<string>): string[] {
-  const ways = starts.flatMap((start) => {
-    const way = findWay(circuit, start, steps, (net) => ends.includes(net) || undefined);
-    return way ? [[start, ...way.nets]] : [];
-  });
-  return ways.sort((a, b) => a.length - b.length)[0] ?? [];
-}
 
 /**
  * Where the current for a connector can come from, the surest first: a battery, an adapter or the board, then a connector with
@@ -68,18 +28,9 @@ function listFeeds(circuit: CircuitDocument, connector: CircuitPartInstance): st
 
 /** The nets the current of a load passes, from the supply to its connector and from there to GND. */
 function netsOnTheWay(circuit: CircuitDocument, connector: CircuitPartInstance): Set<string> {
-  const steps = stepsFor(loadMaOf(connector));
-  const poles = [...new Set(netsOf(connector))].filter((net) => net !== GND);
   const homes = [GND, ...circuit.parts.filter(isSourcePart).flatMap((p) => p.pinNets['-'] ?? [])];
-  const feeds = listFeeds(circuit, connector).find((nets) => netsBetween(circuit, nets, steps, poles).length > 0) ?? [];
-  return new Set(poles.flatMap((pole) => {
-    // A pole that is not switched is plus or minus for good. Only one behind a transistor or a relay can be both, to turn a motor round
-    const plus = netsBetween(circuit, feeds, LEAD_STEPS, [pole]);
-    if (plus.length) return plus;
-    const minus = netsBetween(circuit, [pole], LEAD_STEPS, homes);
-    if (minus.length) return minus;
-    return [...netsBetween(circuit, feeds, steps, [pole]), ...netsBetween(circuit, [pole], steps, homes)];
-  }));
+  const feeds = listFeeds(circuit, connector).find((nets) => isFedFrom(circuit, connector, nets)) ?? [];
+  return new Set(listPoleWays(circuit, connector, feeds, homes).flatMap(({ plus, minus }) => [...(plus?.nets ?? []), ...(minus?.nets ?? [])]));
 }
 
 /**

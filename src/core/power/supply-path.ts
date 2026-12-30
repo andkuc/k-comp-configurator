@@ -3,45 +3,10 @@
 // Follows the wires from a source through fuses, switches, diodes and regulators to the board and to the modules it feeds (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
 import { resolveBoardNet } from '../board-nets';
-import { FUSE_PART_ID, getFuseModel } from './fuse';
-import { findWay, stepsFrom, type Step, type StepTable, type Way } from './ways';
+import { LEAD_STEPS, TWO_WAY } from './steps';
+import { findWay, stepsFrom, type Way } from './ways';
 
 const GND = 'NET_GND';
-const FIXED_REGULATORS: Readonly<Record<string, number>> = { LM7805: 5, LM7809: 9, LM7812: 12 };
-
-type LeadStep = Step<SupplyStage>;
-
-function switchSteps(part: CircuitPartInstance, from: string): LeadStep[] {
-  const { '1': a, '2': com, '3': b } = part.pinNets;
-  const stage: SupplyStage = { kind: 'switch', ref: part.refDes };
-  // A lead that arrives at COM leaves at one of the two positions, and the other way round.
-  if (from === com) return [{ to: a, stage }, { to: b, stage }];
-  return from === a || from === b ? [{ to: com, stage }] : [];
-}
-
-function fuseSteps(part: CircuitPartInstance, from: string): LeadStep[] {
-  const { '1': a, '2': b } = part.pinNets;
-  const { ohm, holdMa } = getFuseModel(part.params.fuseModel);
-  return from === a || from === b ? [{ to: from === a ? b : a, stage: { kind: 'fuse', ref: part.refDes, ohm, holdMa } }] : [];
-}
-
-/** Parts that pass the current both ways, so they may also lie in the minus wire. */
-const TWO_WAY: StepTable<SupplyStage> = { switch: switchSteps, [FUSE_PART_ID]: fuseSteps };
-
-/** Every part the lead of a source may lead through. */
-export const LEAD_STEPS: StepTable<SupplyStage> = {
-  ...TWO_WAY,
-  diode: (part, from) => {
-    if (part.pinNets.A !== from) return [];
-    return [{ to: part.pinNets.K, stage: { kind: 'diode', ref: part.refDes, dropV: Number(part.params.forwardVoltageV) || 0.7 } }];
-  },
-  lm78xx: (part, from) => {
-    if (part.pinNets.IN !== from || part.pinNets.GND !== GND) return [];
-    const outV = FIXED_REGULATORS[String(part.params.regModel)] ?? 5;
-    const stage: SupplyStage = { kind: 'linear-regulator', ref: part.refDes, outV, dropoutV: 2, quiescentMa: 5, rthKPerW: 65 };
-    return [{ to: part.pinNets.OUT, stage }];
-  }
-};
 
 /** A module pin the source feeds, with the parts in the plus wire up to it and those in the minus wire. */
 export interface LoadLead {

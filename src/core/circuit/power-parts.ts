@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Sources, the fuse and the connectors of a lead as circuit parts, and the ready-made choices of the parts list (100% DOM-Free)
 import { PART_SCHEMA_ID, type CircuitPartInstance, type DiscretePartDef } from '../../types';
-import { ADAPTER_PART_ID, ADAPTER_VOLTS, BATTERY_PART_ID, CELL_COUNTS, FUSE_MODELS, FUSE_PART_ID } from '../power';
+import { ADAPTER_PART_ID, ADAPTER_VOLTS, BATTERY_PART_ID, CELL_COUNTS, FUSE_MODELS, FUSE_PART_ID, LOAD_FIELD } from '../power';
 import { DC_JACK_FOOTPRINT_ID, fuseFootprintId, xhFootprintId, type XhPinCount } from '../shield/footprints-power';
 
 const SOURCE_PINS: DiscretePartDef['pins'] = [
@@ -27,13 +27,9 @@ export const LEAD_PLACE = {
 
 /** For connectors. Without a load, a part does not have the parameter at all. */
 export const LOAD_CURRENT = {
-  key: 'loadMa', label: 'Largest current of the load', labelKey: 'supply.loadMa', kind: 'number', unit: 'mA',
-  min: 0, max: 10_000, step: 100, defaultValue: 0, minLevel: 'professional', onlyAt: 'load'
+  ...LOAD_FIELD, label: 'Largest current of the load', labelKey: 'supply.loadMa', kind: 'number', unit: 'mA', min: 0, step: 100,
+  defaultValue: 0, minLevel: 'professional', onlyAt: 'load'
 } as const;
-
-/** The largest current of the load at a connector (mA), 0 without one. */
-export const loadMaOf = ({ params }: Pick<CircuitPartInstance, 'params'>): number =>
-  Math.min(LOAD_CURRENT.max, Math.max(0, Math.round(Number(params[LOAD_CURRENT.key])) || 0));
 
 export const isInCable = (params: CircuitPartInstance['params']): boolean => params.place === 'cable';
 

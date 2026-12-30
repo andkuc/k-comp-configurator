@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // What a part computes from its parameters: pins, footprint, value label. One entry per part, everything else is data (100% DOM-Free)
 import type { DiscretePartPinDef } from '../../types';
-import { cellPackLabel, FUSE_PART_ID, getFuseModel, readAdapterParams, readBatteryParams } from '../power';
+import { cellPackLabel, FUSE_PART_ID, getFuseModel, LOAD_FIELD, loadMaOf, readAdapterParams, readBatteryParams } from '../power';
 import { HOLDER_KEYS, readHolderEntries, resolveBatteryHolder } from '../shield/battery-holder';
 import { fuseFootprintId, xhFootprintId } from '../shield/footprints-power';
 import { batteryPackageId } from '../shield/holder-footprint';
 import { RELAY_DPDT_PINS, RELAY_SPDT_PINS } from './parts-data';
-import { isInCable, LOAD_CURRENT, loadMaOf, XH_PIN_COUNTS } from './power-parts';
+import { isInCable, XH_PIN_COUNTS } from './power-parts';
 import { formatCapacitanceLabel, formatInductanceLabel, formatResistanceOhm } from './resistor-color';
 
 export type PartParams = Readonly<Record<string, number | string | boolean>>;
@@ -116,7 +116,7 @@ function loadPart(traits: PartTraits & Required<Pick<PartTraits, 'normalize'>>):
     normalize: (p) => {
       const { set, valueLabel } = traits.normalize(p);
       const loadMa = loadMaOf({ params: p });
-      return loadMa ? { set: { ...set, [LOAD_CURRENT.key]: loadMa }, valueLabel } : { set, drop: [LOAD_CURRENT.key], valueLabel };
+      return loadMa ? { set: { ...set, [LOAD_FIELD.key]: loadMa }, valueLabel } : { set, drop: [LOAD_FIELD.key], valueLabel };
     }
   };
 }
