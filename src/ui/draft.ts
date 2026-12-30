@@ -11,6 +11,11 @@ import { NOT_OPENED, describeOpenProblem, type OpenOutcome } from './open-outcom
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const WRITE_AFTER_MS = 380;
 let timer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Whether the draft is one of the project on this page: opened or written here. One that did not open is not, so an empty project does
+ * not remove it. It stays until there is something to take its place (#243, #245).
+ */
+let isOfThisProject = false;
 
 function cancelWrite(): void {
   if (timer !== null) clearTimeout(timer);
@@ -20,6 +25,7 @@ function cancelWrite(): void {
 /** Removes the draft and cancels a write that is due, so that it cannot come back right after (#68). */
 export function clearDraft(): void {
   cancelWrite();
+  isOfThisProject = false;
   try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
 }
 
@@ -28,8 +34,10 @@ export function writeDraft(): void {
   if (!isAutoSaveEnabled()) return;
   try {
     const doc = serializeProjectDocument();
-    if (isEmptyProject(doc)) localStorage.removeItem(DRAFT_KEY);
-    else localStorage.setItem(DRAFT_KEY, JSON.stringify(doc));
+    if (!isEmptyProject(doc)) {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(doc));
+      isOfThisProject = true;
+    } else if (isOfThisProject) clearDraft();
   } catch (_) {}
 }
 
@@ -51,6 +59,7 @@ export async function openDraft(): Promise<OpenOutcome> {
     const doc = readProject(JSON.parse(raw));
     if (isEmptyProject(doc)) return NOT_OPENED;
     const outcome = await openProject(doc, { step: false });
+    isOfThisProject = outcome.loaded;
     return outcome.loaded ? outcome : { ...outcome, problem: t('open.draftWaits') };
   } catch (err) {
     console.warn('Invalid auto-save draft ignored:', err);
@@ -58,12 +67,9 @@ export async function openDraft(): Promise<OpenOutcome> {
   }
 }
 
-/**
- * From now on the draft follows the project, beginning with the one that is open: it may be from a share link. An empty one changes
- * nothing yet: if there is a draft then, it did not open, and only a change by the user takes its place (#243).
- */
+/** From now on the draft follows the project, beginning with the one that is open: it may be from a share link. */
 export function bindDraft(): void {
   appBus.on('project:changed', writeDraftSoon);
   appBus.on('design:replaced', ({ reason }) => { if (reason === 'new') clearDraft(); });
-  if (!isEmptyProject(serializeProjectDocument())) writeDraftSoon();
+  writeDraftSoon();
 }

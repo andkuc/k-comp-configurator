@@ -104,13 +104,17 @@ export default {
         visitor.close();
       });
 
-      await step('a draft that got damaged: the app starts empty, says so and leaves it alone until something changes', async () => {
+      await step('a draft that got damaged: the app starts empty, says so and leaves it alone until there is a design to save', async () => {
         await app.reload({ draft: JSON.stringify(wrong) });
         assert.match(await app.message(), /last session was not restored.*rotationDeg/);
         app.expectReported(/auto-save draft/);
         await expectNothingRan();
         assert.equal(await app.count('#componentsLayer .comp-card-svg'), 0);
         expectSame(await app.project(), wrong);
+        // The Shield puts headers and holes into the project, but nobody has worked on it (#245)
+        await app.openWorkspace('shield');
+        expectSame(await app.project(), wrong);
+        await app.openWorkspace('hardware');
         await app.addModule('bmp280');
         assert.equal((await app.design()).modules.length, 1);
       });

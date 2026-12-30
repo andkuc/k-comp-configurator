@@ -323,6 +323,20 @@ describe('the draft', () => {
       expect(readDraft()).toEqual(JSON.parse(captureSnapshot()));
     });
 
+    it.each<[string, () => unknown]>([
+      ['a look at the Shield', () => new ShieldSessionStore().hydrateForBoard(boardOf(state))],
+      ['a setting of the view', () => byId('btnSnapGrid').click()],
+      ['another board', () => switchProjectBoard('tinyarcbuddy')]
+    ])('stays as long as there is nothing to take its place: %s (#245)', async (_what, look) => {
+      const draft = withBoard(saved, 'board-x');
+      await startWith(draft);
+      const before = captureSnapshot();
+      await look();
+      await vi.advanceTimersByTimeAsync(DRAFT_MS * 2);
+      expect(captureSnapshot()).not.toBe(before);
+      expect(readDraft()).toEqual(draft);
+    });
+
     it('is there again at the next start', async () => {
       art.missing = ['/esp32-s3-devkit/'];
       await startWith(saved);

@@ -61,7 +61,10 @@ describe('#129 autosave draft', () => {
 
   it('a circuit without parts counts as empty, when saving and when loading', async () => {
     state.circuit = createEmptyCircuit(state.boardId);
-    localStorage.setItem(DRAFT_KEY, '{}');
+    state.projectName = 'x';
+    writeDraft();
+    expect(draft().name).toBe('x');
+    state.projectName = '';
     writeDraft();
     expect(draft()).toBeNull();
 
