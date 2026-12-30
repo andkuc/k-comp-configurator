@@ -3,7 +3,7 @@
 // #222: a file can have a part nobody knows, from another version or written by hand. It is left out of the circuit and named, like a
 // module the board does not take. Before, it stayed in the project, on no canvas and without a word.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CORE_DISCRETE_PARTS, getDiscretePartDef } from '../core/circuit';
+import { CORE_DISCRETE_PARTS, getDiscretePartDef, resolvePartPins } from '../core/circuit';
 import { t } from '../i18n';
 import { openProject, performUndo } from '../store/project';
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, DiscretePartDef, ProjectDocument } from '../types';
@@ -78,7 +78,7 @@ describe('a circuit with parts that are known', () => {
 
   it('opens as it is, without a note: the library, and parts the project brings along', async () => {
     const own: DiscretePartDef = { ...getDiscretePartDef('resistor')!, id: 'own-part' };
-    const parts = [...CORE_DISCRETE_PARTS.map((def) => def.id), own.id].map((id, i) => part(`X${i}`, id, { '1': `NET_${i}` }));
+    const parts = [...CORE_DISCRETE_PARTS, own].map((def, i) => part(`X${i}`, def.id, { [resolvePartPins(def, {})[0].id]: `NET_${i}` }));
     const circuit = circuitWith(parts, { customParts: [own] });
     expect(await openProject(fileWith(circuit))).toEqual({ loaded: true, notes: [] });
     expect(state.circuit).toEqual(viaJson(circuit));

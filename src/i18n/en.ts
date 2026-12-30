@@ -1686,6 +1686,7 @@ const locale: LocaleDefinition = {
     'ai.errNetwork': 'Could not reach the AI server (check URL, HTTPS, or reverse-proxy CORS headers).',
     'toast.unknownModulesSkipped': 'Skipped {count} unknown module(s): {list}',
     'toast.unknownPartsSkipped': 'Skipped {count} unknown part(s) of the circuit: {list}',
+    'toast.lostWiresSkipped': 'Skipped {count} wire(s) without a matching pin: {list}',
     'catalog.onboardOnlyHint': 'This board uses onboard peripherals only (no external module header).',
     'shield.loading': 'Loading 2-Layer Shield PCB Editor…',
     'shield.toggleSide': 'Toggle top/bottom placement layer',

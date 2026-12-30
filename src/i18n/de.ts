@@ -1687,6 +1687,7 @@ const locale: LocaleDefinition = {
     'ai.errNetwork': 'KI-Server nicht erreichbar (URL, HTTPS oder Reverse-Proxy-CORS-Header prüfen).',
     'toast.unknownModulesSkipped': '{count} unbekannte(s) Modul(e) übersprungen: {list}',
     'toast.unknownPartsSkipped': '{count} unbekannte(s) Bauteil(e) der Schaltung übersprungen: {list}',
+    'toast.lostWiresSkipped': '{count} Leitung(en) ohne passenden Pin übersprungen: {list}',
     'catalog.onboardOnlyHint': 'Dieses Board nutzt nur Onboard-Peripherie (keine externen Modul-Header).',
     'shield.loading': 'Lade 2-Layer Shield-PCB-Editor…',
     'shield.toggleSide': 'Bestückungsseite Top/Bottom wechseln',

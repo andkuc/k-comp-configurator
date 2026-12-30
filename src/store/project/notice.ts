@@ -30,6 +30,12 @@ export function describeUnknownParts(parts: ReadonlyArray<CircuitPartInstance>):
   return names.length ? [t('toast.unknownPartsSkipped', { count: names.length, list: names.join(', ') })] : [];
 }
 
+/** Names the wires that have no pin to hang on, each by its part or module: `R1 (9)`. */
+export function describeLostWires(wires: ReadonlyArray<{ readonly name: string; readonly pinId: string }>): string[] {
+  const list = wires.map(({ name, pinId }) => `${name} (${pinId})`).join(', ');
+  return wires.length ? [t('toast.lostWiresSkipped', { count: wires.length, list })] : [];
+}
+
 /** Points at a module or one of its board pins. */
 export const flash = (instanceId: string, pinId?: string): void => {
   appBus.emit('target:flash', { instanceId, ...(pinId ? { pinId } : {}), panIfOffscreen: true });

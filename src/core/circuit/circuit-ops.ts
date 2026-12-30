@@ -9,8 +9,8 @@ import {
   type CircuitPartInstance
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
-import { keepParts, pruneUnusedNets } from './circuit-nets';
-import { getDiscretePartDef, normalizePartParamsAndLabel, resolvePartPins } from './parts-registry';
+import { keepParts, keepWires, pruneUnusedNets } from './circuit-nets';
+import { getDiscretePartDef, normalizePartParamsAndLabel, pinIdsOf } from './parts-registry';
 
 export function createEmptyCircuit(boardId: string): CircuitDocument {
   return {
@@ -105,12 +105,6 @@ export function updateDiscretePartParams(
     if (p.id !== partId) return p;
     const def = getDiscretePartDef(p.partDefId, doc.customParts);
     const { params, valueLabel } = normalizePartParamsAndLabel(def, { ...p.params, ...patch });
-    // Prune wires attached to pins that no longer exist after pinCount / relay model changes
-    const validPinIds = def ? new Set(resolvePartPins(def, params).map((pin) => pin.id)) : null;
-    const nextPinNets: Record<string, string> = {};
-    for (const [k, v] of Object.entries(p.pinNets)) {
-      if (!validPinIds || validPinIds.has(k)) nextPinNets[k] = v;
-    }
     const { preferredPackageId: _clearPkg, ...rest } = p;
     const clearPkg =
       'pinCount' in patch ||
@@ -119,12 +113,10 @@ export function updateDiscretePartParams(
       'relayModel' in patch ||
       'switchType' in patch ||
       'model' in patch;
-    return {
-      ...(clearPkg ? rest : p),
-      params,
-      pinNets: nextPinNets,
-      valueLabel: explicitValueLabel !== undefined ? explicitValueLabel : valueLabel
-    };
+    const next = { ...(clearPkg ? rest : p), params, valueLabel: explicitValueLabel !== undefined ? explicitValueLabel : valueLabel };
+    // Another number of pins or another relay: a wire at a pin that is gone goes, too
+    const pins = pinIdsOf(next, doc.customParts);
+    return keepWires(next, (pinId) => pins.has(pinId));
   });
   return {
     ...doc,
@@ -172,8 +164,7 @@ export function setPartPreferredPackage(
 
 /** A wire hangs on a pin the part has. Any other name is a mistake of the caller, and nobody would ever see that wire (#241). */
 function requirePin(doc: CircuitDocument, part: CircuitPartInstance, pinId: string): void {
-  const def = getDiscretePartDef(part.partDefId, doc.customParts);
-  if (!def || !resolvePartPins(def, part.params).some((pin) => pin.id === pinId)) {
+  if (!pinIdsOf(part, doc.customParts).has(pinId)) {
     throw new Error(`${part.refDes} (${part.partDefId}) has no pin "${pinId}"`);
   }
 }
@@ -189,8 +180,9 @@ export function assignPartPinNet(
     | { readonly kind: 'net'; readonly netId: string }
     | { readonly kind: 'new-node'; readonly label?: string }
 ): CircuitDocument {
+  if (target.kind === 'none') return disconnectCircuitPin(doc, partId, pinId);
   let nets = [...doc.nets];
-  let resolvedNetId = '';
+  let resolvedNetId: string;
 
   if (target.kind === 'board-pin') {
     const netDef = resolveBoardPinNetDef(board, target.boardPinId);
@@ -198,7 +190,7 @@ export function assignPartPinNet(
     resolvedNetId = netDef.id;
   } else if (target.kind === 'net') {
     resolvedNetId = target.netId;
-  } else if (target.kind === 'new-node') {
+  } else {
     const nodeNet = allocateNextInternalNodeNet(doc, target.label);
     nets = upsertNet(nets, nodeNet);
     resolvedNetId = nodeNet.id;
@@ -206,12 +198,8 @@ export function assignPartPinNet(
 
   const parts = doc.parts.map((p) => {
     if (p.id !== partId) return p;
-    const nextPinNets: Record<string, string> = { ...p.pinNets };
-    if (resolvedNetId) {
-      requirePin(doc, p, pinId);
-      nextPinNets[pinId] = resolvedNetId;
-    } else delete nextPinNets[pinId];
-    return { ...p, pinNets: nextPinNets };
+    requirePin(doc, p, pinId);
+    return { ...p, pinNets: { ...p.pinNets, [pinId]: resolvedNetId } };
   });
 
   return {
@@ -334,18 +322,7 @@ export function setCircuitWireWaypoints(
 }
 
 export function disconnectCircuitPin(doc: CircuitDocument, partId: string, pinId: string): CircuitDocument {
-  const parts = doc.parts.map((p) => {
-    if (p.id !== partId) return p;
-    const nextPinNets: Record<string, string> = { ...p.pinNets };
-    delete nextPinNets[pinId];
-    const nextWp = p.wireWaypoints ? { ...p.wireWaypoints } : undefined;
-    if (nextWp) delete nextWp[pinId];
-    return {
-      ...p,
-      pinNets: nextPinNets,
-      ...(nextWp && Object.keys(nextWp).length > 0 ? { wireWaypoints: nextWp } : {})
-    };
-  });
+  const parts = doc.parts.map((p) => (p.id === partId ? keepWires(p, (id) => id !== pinId) : p));
   return {
     ...doc,
     parts,

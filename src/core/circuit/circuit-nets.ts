@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The nets a circuit needs: a net nobody uses any more goes with the part or wire that had it
+// Takes parts and wires out of a circuit. What only they needed goes with them: the nets, and the path somebody gave a wire.
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
 
 export function pruneUnusedNets(parts: ReadonlyArray<CircuitPartInstance>, nets: ReadonlyArray<CircuitNetDef>): CircuitNetDef[] {
@@ -12,4 +12,14 @@ export function pruneUnusedNets(parts: ReadonlyArray<CircuitPartInstance>, nets:
 export function keepParts(doc: CircuitDocument, stays: (part: CircuitPartInstance) => boolean): CircuitDocument {
   const parts = doc.parts.filter(stays);
   return parts.length === doc.parts.length ? doc : { ...doc, parts, nets: pruneUnusedNets(parts, doc.nets) };
+}
+
+/** The part with only the wires at these pins. The same part if all of them stay. */
+export function keepWires(part: CircuitPartInstance, stays: (pinId: string) => boolean): CircuitPartInstance {
+  const gone = new Set(Object.keys(part.pinNets).filter((pinId) => !stays(pinId)));
+  if (!gone.size) return part;
+  const { wireWaypoints = {}, ...rest } = part;
+  const pinNets = Object.fromEntries(Object.entries(part.pinNets).filter(([pinId]) => !gone.has(pinId)));
+  const paths = Object.entries(wireWaypoints).filter(([key]) => !gone.has(key));
+  return { ...rest, pinNets, ...(paths.length ? { wireWaypoints: Object.fromEntries(paths) } : {}) };
 }

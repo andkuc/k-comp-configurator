@@ -46,6 +46,15 @@ export function resolvePartPins(
   return getPartTraits(def.id).pins?.(params) ?? def.pins;
 }
 
+/** The pins of a part with the values it has. Only at these it can have a wire; a part nobody knows has none. */
+export function pinIdsOf(
+  { partDefId, params }: Pick<CircuitPartInstance, 'partDefId' | 'params'>,
+  customParts?: ReadonlyArray<DiscretePartDef>
+): ReadonlySet<string> {
+  const def = getDiscretePartDef(partDefId, customParts);
+  return new Set(def ? resolvePartPins(def, params).map((pin) => pin.id) : []);
+}
+
 /**
  * Resolves the active physical PCB footprint ID for a circuit part, respecting parametric parameters
  * (pinCount, gender, orientation, relayModel, switchType) as well as user THT/SMD overrides in Shield.
