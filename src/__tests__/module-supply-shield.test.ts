@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { CATALOG } from '../catalog';
 import {
-  addDiscretePart, assignPartPinNet, connectModulesToShield, connectToJack, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield,
-  wireModuleSource
+  addDiscretePart, assignPartPinNet, connectModulesToShield, connectToJack, createEmptyCircuit, insertLeadParts, measureCircuit, resolvePartChoice,
+  syncHardwareAndCircuitToShield, wireModuleSource
 } from '../core/circuit';
 import { connectModuleToSource, disconnectModuleFromSource } from '../core/hardware';
 import {
-  computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, renderAutoSchematicSvg, resolveAllPads, runShieldErc, solveShieldDcOperatingPoint
+  computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, renderAutoSchematicSvg, resolveAllPads, runShieldErc
 } from '../core/shield';
 import { addComponent } from '../store/project';
 import type { PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
@@ -75,9 +75,9 @@ describe('the net of a servo with its own battery on the Shield', () => {
     expect(Object.values(plug.padNets).sort()).toEqual([plugNet.id, 'NET_GND'].sort());
     expect(Object.values(sw.padNets)).toEqual(expect.arrayContaining([plugNet.id, servoNet.id]));
     expect(Object.values(sw.padNets)).not.toContain('NET_5V');
-    // Without a battery on the Shield the multimeter still knows its voltage, also behind the switch.
-    const dc = solveShieldDcOperatingPoint(doc, BOARDS['kcomp-v2']);
-    expect([dc.nets.get(plugNet.id)!.voltageV, +dc.nets.get(servoNet.id)!.voltageV.toFixed(1)]).toEqual([6, 6]);
+    // The multimeter knows the voltage of the battery, also behind the switch.
+    const { nets } = measureCircuit(BOARDS['kcomp-v2'], state.circuit!);
+    expect([nets.get(plugNet.id)!.voltageV, +nets.get(servoNet.id)!.voltageV.toFixed(1)]).toEqual([6, 6]);
   });
 
   it('no two parts have the same name: the plug of the servo gives way to the connector of the lab sheet', async () => {
@@ -152,8 +152,8 @@ describe('schematic', () => {
     await design(boardId, ['sg90-180']);
     const doc = shieldOf(true);
     const board = BOARDS[boardId];
-    const dcReport = solveShieldDcOperatingPoint(doc, board);
-    const svg = new DOMParser().parseFromString(String(renderAutoSchematicSvg(doc, board, { lightTheme: true, dcReport })), 'image/svg+xml');
+    const meter = measureCircuit(board, state.circuit!);
+    const svg = new DOMParser().parseFromString(String(renderAutoSchematicSvg(doc, board, { lightTheme: true, meter })), 'image/svg+xml');
     const labels = [...svg.querySelectorAll('text')].filter((el) => el.textContent!.includes('VMOT'));
     expect(labels).toHaveLength(2);
     for (const el of labels) {

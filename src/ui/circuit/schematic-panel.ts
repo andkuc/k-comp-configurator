@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Hardware-Tab Auto-Schematic & Virtual DC Multimeter Stage Overlay
 import { CATALOG } from '../../catalog';
-import { syncHardwareAndCircuitToShield } from '../../core/circuit';
 import {
+  measureCircuit,
   PIN_STATES,
-  renderAutoSchematicSvg,
-  solveShieldDcOperatingPoint,
-  type DcInteractiveControl,
-  type DcPinControl,
-  type DcSimulationReport,
+  syncHardwareAndCircuitToShield,
+  type MeterControl,
+  type MeterReport,
+  type PinControl,
   type PinState
-} from '../../core/shield';
+} from '../../core/circuit';
+import { renderAutoSchematicSvg } from '../../core/shield';
 import { html, type Html } from '../../core/html';
 import { state } from '../../store/state';
 import { t } from '../../i18n/index';
@@ -23,37 +23,30 @@ import { setHtml } from '../markup';
 /** What is set at the multimeter. It belongs to the view, not to the project. */
 export interface SchematicMeterState {
   readonly pinStates: Record<string, PinState>;
-  readonly externalVoltages: Record<string, number>;
   readonly pressedSwitches: Set<string>;
 }
 
-export const createMeterState = (): SchematicMeterState => ({ pinStates: {}, externalVoltages: {}, pressedSwitches: new Set() });
+export const createMeterState = (): SchematicMeterState => ({ pinStates: {}, pressedSwitches: new Set() });
 
-function renderPinControlHtml({ id, value }: DcPinControl): Html {
-  return html`<span class="shield-meter-ctrl" role="group" aria-label="${id}" title="${t('shield.meterPinHint', { pin: id })}">
-    <strong>${id}</strong>
-    <span class="shield-opt-seg">${PIN_STATES.map((s) => html`<button type="button" class="btn btn-xs ${s === value ? 'btn-primary' : ''}" aria-pressed="${String(s === value)}" data-hw-meter-pin="${id}" data-pin-state="${s}">${s}</button>`)}</span>
+function renderPinControlHtml({ pinId, state }: PinControl): Html {
+  return html`<span class="shield-meter-ctrl" role="group" aria-label="${pinId}" title="${t('shield.meterPinHint', { pin: pinId })}">
+    <strong>${pinId}</strong>
+    <span class="shield-opt-seg">${PIN_STATES.map((s) => html`<button type="button" class="btn btn-xs ${s === state ? 'btn-primary' : ''}" aria-pressed="${String(s === state)}" data-hw-meter-pin="${pinId}" data-pin-state="${s}">${s}</button>`)}</span>
   </span>`;
 }
 
-function renderControlHtml(c: DcInteractiveControl): Html {
+function renderControlHtml(c: MeterControl): Html {
   if (c.kind === 'pin') return renderPinControlHtml(c);
-  if (c.kind === 'voltage') {
-    return html`<label class="shield-meter-ctrl">
-      <span>${c.label}: <strong>${c.value.toFixed(1)} V</strong></span>
-      <input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}" data-hw-meter-volt="${c.id}"/>
-    </label>`;
-  }
-  return html`<button type="button" class="btn btn-xs ${c.value ? 'btn-primary' : ''}" aria-pressed="${String(c.value)}" data-hw-meter-sw="${c.id}">${c.label}: ${c.value ? 'PRESSED' : 'OPEN'}</button>`;
+  return html`<button type="button" class="btn btn-xs ${c.isPressed ? 'btn-primary' : ''}" aria-pressed="${String(c.isPressed)}" data-hw-meter-sw="${c.partId}">${c.label}: ${c.isPressed ? 'PRESSED' : 'OPEN'}</button>`;
 }
 
-function renderMeterBarHtml(dc: DcSimulationReport): Html {
-  const controlsHtml = dc.controls.length === 0
+function renderMeterBarHtml({ nets, controls }: MeterReport): Html {
+  const controlsHtml = controls.length === 0
     ? html`<span class="shield-muted">${t('shield.meterEmptyHint')}</span>`
-    : dc.controls.map(renderControlHtml);
+    : controls.map(renderControlHtml);
 
-  const netReadouts = Array.from(dc.nets.values())
-    .filter((n) => n.netId !== 'NET_GND' && (n.adcCount !== undefined || n.voltageV > 0.01))
+  const netReadouts = [...nets.values()]
+    .filter((n) => n.netId !== 'NET_GND' && (n.adcCount !== undefined || Math.abs(n.voltageV) > 0.01))
     .slice(0, 8)
     .map(
       (n) =>
@@ -87,7 +80,7 @@ export function renderHardwareSchematicOverlay(
     return;
   }
 
-  // Project live CircuitDocument + active modules into a transient ShieldDocument for Auto-Schematic & DC Solver
+  // The schematic is drawn from a Shield nobody keeps: the circuit with its sources, and the modules
   const synced = syncHardwareAndCircuitToShield({
     board,
     catalog: CATALOG,
@@ -97,29 +90,19 @@ export function renderHardwareSchematicOverlay(
     includeOffBoard: true
   });
 
-  const dcReport = solveShieldDcOperatingPoint(synced.doc, board, meterState);
+  const meter = measureCircuit(board, doc, meterState);
 
   const svg = renderAutoSchematicSvg(synced.doc, board, {
     lightTheme: isLightTheme(),
-    dcReport,
+    meter,
     selectedPartId
   });
 
   setHtml(host, html`
     <div class="shield-schem-wrap">
-      ${renderMeterBarHtml(dcReport)}
+      ${renderMeterBarHtml(meter)}
       <div class="shield-schem-canvas">${svg}</div>
     </div>`);
-
-  host.querySelectorAll<HTMLInputElement>('[data-hw-meter-volt]').forEach((inp) => {
-    inp.addEventListener('input', () => {
-      const nid = inp.dataset.hwMeterVolt;
-      if (nid) {
-        meterState.externalVoltages[nid] = Number(inp.value);
-        onRerender();
-      }
-    });
-  });
 
   host.querySelectorAll<HTMLElement>('[data-hw-meter-pin]').forEach((btn) => {
     btn.addEventListener('click', () => {

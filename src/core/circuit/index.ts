@@ -9,3 +9,4 @@ export * from './supply-ops';
 export * from './module-supply-ops';
 export * from './monitor-ops';
 export * from './shield-sync';
+export * from './meter';

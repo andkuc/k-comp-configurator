@@ -580,9 +580,6 @@ html[data-theme="light"] .shield-astar-banner.is-tight {
   font-size: var(--fs-2xs);
   color: var(--ink-bright);
 }
-.shield-meter-ctrl input[type="range"] {
-  width: 96px;
-}
 html[data-theme="light"] .shield-meter-bar {
   background: #f0f9ff;
 }

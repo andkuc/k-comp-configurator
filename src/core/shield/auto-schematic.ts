@@ -5,12 +5,13 @@ import { html, joinHtml, type Html } from '../html';
 import type { BoardProfile, PlacedShieldPart, ShieldDocument } from '../../types';
 import { isSupplyNetId } from '../board-nets';
 import { isSourcePart, readSupplySource } from '../power';
-import type { DcSimulationReport } from './dc-solver';
+import type { MeterReport } from '../circuit/meter';
 import { getFootprintDef } from './footprints';
 
 export interface SchematicRenderOptions {
   readonly lightTheme?: boolean;
-  readonly dcReport?: DcSimulationReport | null;
+  /** What the multimeter reads in the circuit behind this Shield. */
+  readonly meter?: MeterReport;
   readonly selectedPartId?: string | null;
 }
 
@@ -152,7 +153,11 @@ export function renderAutoSchematicSvg(
   opts: SchematicRenderOptions = {}
 ): Html {
   const pal = getSchemPalette(Boolean(opts.lightTheme));
-  const dc = opts.dcReport || null;
+  const { meter } = opts;
+  const voltageText = (netId: string): string => {
+    const net = meter?.nets.get(netId);
+    return net ? ` ${net.voltageV.toFixed(2)}V` : '';
+  };
   const netLabels = new Map(doc.nets.map((n) => [n.id, n.label]));
   const ownSupplies = new Set(doc.nets.filter((n) => n.ownSupply).map((n) => n.id));
 
@@ -245,7 +250,7 @@ export function renderAutoSchematicSvg(
       const py = curY + 40 + row * (cardH + gapY);
       const cx = px + cardW / 2;
       const cy = py + 42;
-      const pState = dc?.parts.get(part.id);
+      const pState = part.sourceCircuitPartId ? meter?.parts.get(part.sourceCircuitPartId) : undefined;
       const selected = opts.selectedPartId === part.id;
 
       // Pin stubs left & right
@@ -258,20 +263,18 @@ export function renderAutoSchematicSvg(
         const yOff = cy + (i - (leftPins.length - 1) / 2) * 16;
         const colNet = netColor(netId, pal, ownSupplies);
         const lbl = netLabels.get(netId) || netId || 'NC';
-        const vStr = dc?.nets.get(netId) ? ` ${dc.nets.get(netId)!.voltageV.toFixed(2)}V` : '';
         pinElems.push(
           html`<line x1="${px + 6}" y1="${yOff}" x2="${cx - 18}" y2="${yOff}" stroke="${colNet}" stroke-width="1.4"/>
-           <text x="${px + 8}" y="${yOff - 3}" font-family="monospace" font-size="8.5" fill="${colNet}">${padId}:${lbl.slice(0, 8)}${vStr}</text>`
+           <text x="${px + 8}" y="${yOff - 3}" font-family="monospace" font-size="8.5" fill="${colNet}">${padId}:${lbl.slice(0, 8)}${voltageText(netId)}</text>`
         );
       });
       rightPins.forEach(([padId, netId], i) => {
         const yOff = cy + (i - (rightPins.length - 1) / 2) * 16;
         const colNet = netColor(netId, pal, ownSupplies);
         const lbl = netLabels.get(netId) || netId || 'NC';
-        const vStr = dc?.nets.get(netId) ? ` ${dc.nets.get(netId)!.voltageV.toFixed(2)}V` : '';
         pinElems.push(
           html`<line x1="${cx + 18}" y1="${yOff}" x2="${px + cardW - 6}" y2="${yOff}" stroke="${colNet}" stroke-width="1.4"/>
-           <text x="${px + cardW - 8}" y="${yOff - 3}" text-anchor="end" font-family="monospace" font-size="8.5" fill="${colNet}">${lbl.slice(0, 8)}${vStr}:${padId}</text>`
+           <text x="${px + cardW - 8}" y="${yOff - 3}" text-anchor="end" font-family="monospace" font-size="8.5" fill="${colNet}">${lbl.slice(0, 8)}${voltageText(netId)}:${padId}</text>`
         );
       });
 
@@ -299,7 +302,7 @@ export function renderAutoSchematicSvg(
   const busRows = busNets.map((net, idx) => {
     const y = 84 + idx * 28;
     const col = netColor(net.id, pal, ownSupplies);
-    const nr = dc?.nets.get(net.id);
+    const nr = meter?.nets.get(net.id);
     const valTxt = nr
       ? `${nr.voltageV.toFixed(2)}V${nr.adcCount !== undefined ? ` (${nr.adcCount})` : ''}`
       : net.kind.toUpperCase();

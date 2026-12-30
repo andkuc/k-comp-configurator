@@ -5,8 +5,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boardOf } from '../boards';
 import { CATALOG } from '../catalog';
-import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
-import { renderAutoSchematicSvg, solveShieldDcOperatingPoint } from '../core/shield';
+import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, measureCircuit, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
+import { renderAutoSchematicSvg } from '../core/shield';
 import { boardToMaster } from '../core/routing';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import { appBus, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
@@ -483,17 +483,19 @@ describe('Shield and schematic', () => {
 
   it('the DC view passes the voltage through fuse and switch (#185)', () => {
     const battery = circuitWith('battery:8xAA');
-    const doc = syncShield(insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse']), { includeOffBoard: true });
-    expect(solveShieldDcOperatingPoint(doc, boardOf(state)).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
+    const circuit = insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse']);
+    const doc = syncShield(circuit, { includeOffBoard: true });
+    expect(measureCircuit(boardOf(state), circuit).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
     expect(String(renderAutoSchematicSvg(doc, boardOf(state)))).toContain('PPTC 0.5 A');
   });
 
   it('the schematic draws the source and the DC view knows its voltage', () => {
-    const doc = syncShield(circuitWith('battery:8xAA'), { includeOffBoard: true });
-    const report = solveShieldDcOperatingPoint(doc, boardOf(state));
-    expect(report.nets.get('NET_DC_IN')?.voltageV).toBe(12);
-    expect(report.nets.get('NET_5V')?.voltageV).toBe(5);
-    const svg = String(renderAutoSchematicSvg(doc, boardOf(state), { dcReport: report }));
+    const circuit = circuitWith('battery:8xAA');
+    const doc = syncShield(circuit, { includeOffBoard: true });
+    const meter = measureCircuit(boardOf(state), circuit);
+    expect(meter.nets.get('NET_DC_IN')?.voltageV).toBe(12);
+    expect(meter.nets.get('NET_5V')?.voltageV).toBe(5);
+    const svg = String(renderAutoSchematicSvg(doc, boardOf(state), { meter }));
     expect(svg).toContain('BT1');
     expect(svg).toContain('8× AA');
     expect(svg).not.toContain('<filter');

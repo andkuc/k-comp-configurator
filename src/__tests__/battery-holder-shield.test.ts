@@ -4,8 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getBoardById } from '../boards';
 import { CATALOG } from '../catalog';
-import { addDiscretePart, connectToJack, createEmptyCircuit, removeCircuitPart, syncHardwareAndCircuitToShield, updateDiscretePartMeta } from '../core/circuit';
-import { buildMechanicalAssemblyIR, parseHolderFootprintId, renderAutoSchematicSvg, resolveAllPads, runShieldPreflightCheck, solveShieldDcOperatingPoint, type ShieldDiagnosticIssue } from '../core/shield';
+import { addDiscretePart, connectToJack, createEmptyCircuit, measureCircuit, removeCircuitPart, syncHardwareAndCircuitToShield, updateDiscretePartMeta } from '../core/circuit';
+import { buildMechanicalAssemblyIR, parseHolderFootprintId, renderAutoSchematicSvg, resolveAllPads, runShieldPreflightCheck, type ShieldDiagnosticIssue } from '../core/shield';
 import { buildAutoSilkscreenLabels, getAutoSilkscreenLabelBoundsUm } from '../core/shield/auto-silkscreen';
 import { generateShieldExcellon } from '../core/shield/export/excellon';
 import { generateShieldPaperTemplateSvg } from '../core/shield/export/paper-template';
@@ -220,11 +220,12 @@ describe('schematic and meter', () => {
     ['taped, press studs', { holderMount: 'taped', holderConnection: 'studs' }]
   ])('a battery %s is there once and feeds the jack', (_name, extra) => {
     const { doc: placed, part } = addDiscretePart(createEmptyCircuit(board.id), 'battery', { params: { cells: 8, ...extra } });
-    const { doc } = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules: [], circuit: connectToJack(placed, board, part.id), includeOffBoard: true });
+    const circuit = connectToJack(placed, board, part.id);
+    const { doc } = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules: [], circuit, includeOffBoard: true });
     expect(doc.parts.filter((p) => p.partDefId === 'battery')).toHaveLength(1);
-    const dcReport = solveShieldDcOperatingPoint(doc, board);
-    expect([dcReport.nets.get('NET_DC_IN')?.voltageV, dcReport.nets.get('NET_5V')?.voltageV]).toEqual([12, 5]);
-    const svg = String(renderAutoSchematicSvg(doc, board, { dcReport }));
+    const meter = measureCircuit(board, circuit);
+    expect([meter.nets.get('NET_DC_IN')?.voltageV, meter.nets.get('NET_5V')?.voltageV]).toEqual([12, 5]);
+    const svg = String(renderAutoSchematicSvg(doc, board, { meter }));
     expect(svg.match(/>BT1</g)).toHaveLength(1);
     expect(svg).toContain('8× AA');
   });

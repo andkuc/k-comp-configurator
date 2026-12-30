@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Circuit part → source: reads the parameters of the parts "battery" and "dc-adapter" (100% DOM-Free)
-import type { CellChemistry, CellSize, CircuitPartInstance, PlacedShieldPart, SupplySource } from '../../types';
+import type { CellChemistry, CellSize, CircuitPartInstance, SupplySource } from '../../types';
 import { getCellModel } from './cells';
 
 export const BATTERY_PART_ID = 'battery';
@@ -83,14 +83,14 @@ export function readSupplySource(
   return { source: { kind: 'battery', cell, cells: p.cellType === '9V' ? 1 : p.cells }, measuredMa: p.measuredMa };
 }
 
-/** Nominal voltage each source with a grounded minus puts on its plus net, for the DC view of the schematic. */
+/** Nominal voltage each source with a grounded minus puts on its plus net, for the virtual multimeter. */
 export function sourceNetVoltages(
-  parts: ReadonlyArray<Pick<PlacedShieldPart, 'partDefId' | 'electricalParams' | 'padNets'>>
+  parts: ReadonlyArray<Pick<CircuitPartInstance, 'partDefId' | 'params' | 'pinNets'>>
 ): Array<[netId: string, volts: number]> {
   return parts.flatMap((p): Array<[string, number]> => {
-    if (!p.partDefId || p.padNets['-'] !== 'NET_GND' || !p.padNets['+']) return [];
-    const source = readSupplySource({ partDefId: p.partDefId, params: p.electricalParams ?? {} })?.source;
+    if (p.pinNets['-'] !== 'NET_GND' || !p.pinNets['+']) return [];
+    const source = readSupplySource(p)?.source;
     if (!source) return [];
-    return [[p.padNets['+'], source.kind === 'adapter' ? source.volts : source.cells * source.cell.nominalV]];
+    return [[p.pinNets['+'], source.kind === 'adapter' ? source.volts : source.cells * source.cell.nominalV]];
   });
 }

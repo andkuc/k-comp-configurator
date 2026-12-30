@@ -63,14 +63,15 @@ export const buttonOn = (pin: string, xUm: number, yUm: number, rail = 'NET_5V')
   nets: []
 });
 
+/** All of these in one circuit. */
+export function circuitWith(board: BoardProfile, ...blocks: ReadonlyArray<Block>): CircuitDocument {
+  const filled = blocks.flatMap((b) => b.parts).reduce((circuit, [partDefId, options]) => addDiscretePart(circuit, partDefId, options).doc, createEmptyCircuit(board.id));
+  return { ...filled, nets: blocks.flatMap((b) => b.nets) };
+}
+
 /** The Shield that the app makes of these circuits, with every part at its place. */
 export function shieldWith(board: BoardProfile, ...blocks: ReadonlyArray<Block>): ShieldDocument {
-  const places: Record<string, { xUm: number; yUm: number; rotationDeg: number }> = {};
-  const filled = blocks.flatMap((b) => b.parts).reduce<CircuitDocument>((circuit, [partDefId, options, xUm, yUm]) => {
-    const { doc, part } = addDiscretePart(circuit, partDefId, options);
-    places[part.id] = { xUm, yUm, rotationDeg: 0 };
-    return doc;
-  }, createEmptyCircuit(board.id));
-  const circuit = { ...filled, nets: blocks.flatMap((b) => b.nets) };
-  return placedAt(withModules(board, createShieldFromBoard(board), [], circuit), places);
+  const circuit = circuitWith(board, ...blocks);
+  const places = blocks.flatMap((b) => b.parts).map(([, , xUm, yUm], i) => [circuit.parts[i].id, { xUm, yUm, rotationDeg: 0 }]);
+  return placedAt(withModules(board, createShieldFromBoard(board), [], circuit), Object.fromEntries(places));
 }

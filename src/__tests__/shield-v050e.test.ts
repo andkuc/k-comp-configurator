@@ -4,6 +4,7 @@
 // ISO-18004 Vector Silkscreen QR, KiCad .kicad_pcb S-Expression Export & #cfg= 6 KB URL Guard
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
+import { addDiscretePart, measureCircuit } from '../core/circuit';
 import { encodeShareDocumentWithShieldGuard } from '../core/document';
 import {
   ShieldCommandStack,
@@ -17,15 +18,15 @@ import {
   generateQrMatrix,
   generateShieldGerbers,
   generateShieldKicadPcb,
-  renderAutoSchematicSvg,
-  solveShieldDcOperatingPoint
+  renderAutoSchematicSvg
 } from '../core/shield';
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
-import { buttonOn, dividerOn, ledOn, motorOn, shieldWith } from './helpers/shield-circuits';
+import { withModules } from './helpers/section-scenes';
+import { buttonOn, circuitWith, dividerOn, ledOn, motorOn, shieldWith } from './helpers/shield-circuits';
 
 function verifyBalancedSexp(sexp: string): void {
   let depth = 0;
@@ -51,42 +52,40 @@ function verifyBalancedSexp(sexp: string): void {
 }
 
 describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)', () => {
-  it('solves ESP32-S3 12.6V ADC Voltage Divider accurately (Use Case 2: 2.57V, 12-bit ADC ~3191)', () => {
+  it('solves a 12 V voltage divider on the ESP32-S3 accurately (2.45 V, 12-bit ADC ~3039)', () => {
     const board = BOARDS['esp32-s3-devkit'];
-    const doc = shieldWith(board, dividerOn('NET_GPIO4', -12_700, 22_860));
-    const dc = solveShieldDcOperatingPoint(doc, board, { externalVoltages: { NET_IN: 12.6 } });
-    const gpio4 = dc.nets.get('NET_GPIO4')!;
-    expect(gpio4).toBeDefined();
-    // 12.6 V * 10k / (39k + 10k) = 2.571 V -> 12-bit ADC (4095 * 2.571 / 3.3) ≈ 3191
-    expect(gpio4.voltageV).toBeCloseTo(2.57, 2);
-    expect(gpio4.adcCount).toBeGreaterThanOrEqual(3185);
-    expect(gpio4.adcCount).toBeLessThanOrEqual(3198);
+    const circuit = circuitWith(board, dividerOn('NET_GPIO4', 0, 0));
+    const fed = addDiscretePart(circuit, 'dc-adapter', { params: { volts: 12 }, pinNets: { '+': 'NET_IN', '-': 'NET_GND' } }).doc;
+    const gpio4 = measureCircuit(board, fed).nets.get('NET_GPIO4')!;
+    // 12 V * 10k / (39k + 10k) = 2.449 V -> 12-bit ADC (4095 * 2.449 / 3.3) ≈ 3039
+    expect(gpio4.voltageV).toBeCloseTo(2.449, 2);
+    expect(gpio4.adcCount).toBeGreaterThanOrEqual(3033);
+    expect(gpio4.adcCount).toBeLessThanOrEqual(3045);
   });
 
   it('simulates K-Comp V2 Status LED current, Debounced Button press/release & N-MOSFET switching', () => {
     const board = BOARDS['kcomp-v2'];
-    const doc = shieldWith(board, ledOn('NET_D8', 25_400, 25_400), buttonOn('NET_D2', 45_720, 25_400), motorOn('NET_D10', 25_400, 40_640));
-    const partOf = (refDes: string): string => doc.parts.find((p) => p.refDes === refDes)!.id;
+    const blocks = [ledOn('NET_D8', 25_400, 25_400), buttonOn('NET_D2', 45_720, 25_400), motorOn('NET_D10', 25_400, 40_640)];
+    const circuit = circuitWith(board, ...blocks);
+    const partOf = (refDes: string): string => circuit.parts.find((p) => p.refDes === refDes)!.id;
     const [ledId, buttonId, mosfetId] = ['D1', 'SW1', 'Q1'].map(partOf);
 
     // D8=HIGH, D10=HIGH, Button released (pull-up -> ~5.0V)
-    const dcHigh = solveShieldDcOperatingPoint(doc, board, { pinStates: { D8: 'HIGH', D10: 'HIGH' } });
-    expect(dcHigh.parts.get(ledId)?.active).toBe(true);
-    expect(dcHigh.parts.get(ledId)!.currentMa).toBeGreaterThan(5);
-    expect(dcHigh.nets.get('NET_D2')!.voltageV).toBeGreaterThan(4.8);
-    expect(dcHigh.parts.get(mosfetId)?.active).toBe(true);
+    const high = measureCircuit(board, circuit, { pinStates: { D8: 'HIGH', D10: 'HIGH' } });
+    expect(high.parts.get(ledId)?.active).toBe(true);
+    expect(high.parts.get(ledId)!.currentMa).toBeGreaterThan(5);
+    expect(high.nets.get('NET_D2')!.voltageV).toBeGreaterThan(4.8);
+    expect(high.parts.get(mosfetId)?.active).toBe(true);
 
     // D8=LOW, D10=LOW, Button pressed (active-low -> ~0.0V)
-    const dcLow = solveShieldDcOperatingPoint(doc, board, {
-      pinStates: { D8: 'LOW', D10: 'LOW' },
-      pressedSwitches: new Set([buttonId])
-    });
-    expect(dcLow.parts.get(ledId)?.active).toBe(false);
-    expect(dcLow.nets.get('NET_D2')!.voltageV).toBeLessThan(0.2);
-    expect(dcLow.parts.get(mosfetId)?.active).toBe(false);
+    const low = measureCircuit(board, circuit, { pinStates: { D8: 'LOW', D10: 'LOW' }, pressedSwitches: new Set([buttonId]) });
+    expect(low.parts.get(ledId)?.active).toBe(false);
+    expect(low.nets.get('NET_D2')!.voltageV).toBeLessThan(0.2);
+    expect(low.parts.get(mosfetId)?.active).toBe(false);
 
     // Single-Graph Auto-Schematic renders Inkscape-safe SVG with live DC callouts & zero <filter>
-    const svg = String(renderAutoSchematicSvg(doc, board, { dcReport: dcHigh, lightTheme: false }));
+    const doc = withModules(board, createShieldFromBoard(board), [], circuit);
+    const svg = String(renderAutoSchematicSvg(doc, board, { meter: high, lightTheme: false }));
     expect(svg).toContain('<svg ');
     for (const id of [ledId, buttonId, mosfetId]) expect(svg).toContain(`data-schem-part="${id}"`);
     expect(svg).toContain('LIT');
