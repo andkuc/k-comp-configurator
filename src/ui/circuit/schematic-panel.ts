@@ -40,24 +40,24 @@ function renderControlHtml(c: MeterControl): Html {
   return html`<button type="button" class="btn btn-xs ${c.isPressed ? 'btn-primary' : ''}" aria-pressed="${String(c.isPressed)}" data-hw-meter-sw="${c.partId}">${c.label}: ${c.isPressed ? 'PRESSED' : 'OPEN'}</button>`;
 }
 
-function renderMeterBarHtml({ nets, controls }: MeterReport): Html {
+function renderMeterBarHtml({ undecided, nets, controls }: MeterReport): Html {
   const controlsHtml = controls.length === 0
     ? html`<span class="shield-muted">${t('shield.meterEmptyHint')}</span>`
     : controls.map(renderControlHtml);
 
-  const netReadouts = [...nets.values()]
+  const readouts = [...nets.values()]
     .filter((n) => n.netId !== 'NET_GND' && (n.adcCount !== undefined || Math.abs(n.voltageV) > 0.01))
     .slice(0, 8)
-    .map(
-      (n) =>
-        html`<span class="shield-meter-pill">${n.label}: <strong>${n.voltageV.toFixed(2)} V</strong>${n.adcCount !== undefined ? ` (ADC ${n.adcCount})` : ''}</span>`
-    );
+    .map(({ label, voltageV, adcCount }) => html`<span class="shield-meter-pill">${label}: <strong>${voltageV.toFixed(2)} V</strong>${adcCount !== undefined ? ` (ADC ${adcCount})` : ''}</span>`);
+  const readoutsHtml = undecided
+    ? html`<div class="shield-check-warn" role="status">⚠ ${t('shield.meterUndecided', { part: undecided })}</div>`
+    : html`<div class="shield-meter-pills">${readouts}</div>`;
 
   return html`
     <div class="shield-meter-bar">
       <div class="shield-meter-head">
         <strong>⚡ ${t('shield.meterTitle')}</strong>
-        <div class="shield-meter-pills">${netReadouts.length > 0 ? netReadouts : html`<span class="shield-muted">0.00 V</span>`}</div>
+        ${readoutsHtml}
       </div>
       <div class="shield-meter-ctrls">${controlsHtml}</div>
     </div>`;

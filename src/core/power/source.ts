@@ -82,15 +82,3 @@ export function readSupplySource(
   };
   return { source: { kind: 'battery', cell, cells: p.cellType === '9V' ? 1 : p.cells }, measuredMa: p.measuredMa };
 }
-
-/** Nominal voltage each source with a grounded minus puts on its plus net, for the virtual multimeter. */
-export function sourceNetVoltages(
-  parts: ReadonlyArray<Pick<CircuitPartInstance, 'partDefId' | 'params' | 'pinNets'>>
-): Array<[netId: string, volts: number]> {
-  return parts.flatMap((p): Array<[string, number]> => {
-    if (p.pinNets['-'] !== 'NET_GND' || !p.pinNets['+']) return [];
-    const source = readSupplySource(p)?.source;
-    if (!source) return [];
-    return [[p.pinNets['+'], source.kind === 'adapter' ? source.volts : source.cells * source.cell.nominalV]];
-  });
-}

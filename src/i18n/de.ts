@@ -1844,6 +1844,7 @@ const locale: LocaleDefinition = {
     'shield.meterTitle': 'Virtuelles DC-Multimeter',
     'shield.meterEmptyHint': 'Noch nichts zu schalten: Verbinde ein Bauteil mit einem Signal-Pin des Boards oder füge einen Taster hinzu.',
     'shield.meterPinHint': 'Was das Programm mit {pin} macht. Bei INPUT gibt der Pin nichts aus, wie nach einem Reset.',
+    'shield.meterUndecided': 'Keine Werte: {part} ist hier weder ganz ein- noch ganz ausgeschaltet, und das Multimeter kennt einen MOSFET nur als Schalter. Verbinde Source mit GND und die Last mit dem Drain.',
     'shield.exportKicad': 'KiCad .kicad_pcb',
     'shield.toggleQr': 'Silkscreen-QR',
     'shield.shareStrippedRouting': 'Share-Link kopiert (Shield-Leiterbahnen wegen URL-Limit ausgelassen — für volles Routing .kcomp.json speichern).',

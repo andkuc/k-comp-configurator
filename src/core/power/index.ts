@@ -13,12 +13,11 @@ export {
   isSourcePart,
   readAdapterParams,
   readBatteryParams,
-  readSupplySource,
-  sourceNetVoltages
+  readSupplySource
 } from './source';
 export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup, type SupplyPinSpec } from './module-loads';
 export { endOfWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyNetMove } from './own-supply';
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
-export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK } from './supply-report';
+export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
 export { traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';

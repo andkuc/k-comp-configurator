@@ -3,7 +3,6 @@
 // The virtual multimeter: voltages, currents and ADC values of a circuit once all has settled (direct current, 100% DOM-free)
 import type { BoardProfile, CircuitDocument } from '../../../types';
 import { resolveBoardNet } from '../../board-nets';
-import { sourceNetVoltages } from '../../power';
 import { listButtonControls, listPinControls, type MeterControl, type PinState } from './controls';
 import { currentMaOf, solveNetwork } from './network';
 import { listMeterParts, type PartReading } from './part-models';
@@ -28,6 +27,11 @@ export interface NetReading {
 }
 
 export interface MeterReport {
+  /**
+   * The name of a MOSFET that is neither fully on nor fully off in this circuit. The multimeter knows it only as a switch and
+   * has no values then, for no net and no part.
+   */
+  readonly undecided?: string;
   /** The rails of the board and every net a part is wired to. */
   readonly nets: ReadonlyMap<string, NetReading>;
   /** By the ID of the part in the circuit. Parts the multimeter has no model for are missing. */
@@ -57,14 +61,18 @@ function listMeterNets(board: BoardProfile, circuit: CircuitDocument): MeterNet[
 export function measureCircuit(board: BoardProfile, circuit: CircuitDocument, { pinStates = {}, pressedSwitches = new Set() }: MeterSettings = {}): MeterReport {
   const nets = listMeterNets(board, circuit);
   const parts = listMeterParts(circuit, pressedSwitches);
+  const pins = listPinControls(board, circuit, pinStates);
+  const controls = [...pins, ...listButtonControls(circuit, pressedSwitches)];
 
-  // The rails of the board come last: a source on a rail does not change the voltage the rail is meant to have.
-  const fixed = new Map([...sourceNetVoltages(circuit.parts), ...nets.flatMap((n): Array<[string, number]> => (n.nominalVoltageV === undefined ? [] : [[n.id, n.nominalVoltageV]]))]);
-  const pins = listPinControls(board, circuit, pinStates, (netId) => fixed.has(netId));
+  const fixed = new Map(nets.flatMap(({ id, nominalVoltageV }): Array<[string, number]> => (nominalVoltageV === undefined ? [] : [[id, nominalVoltageV]])));
   for (const { netId, state } of pins) if (state !== 'INPUT') fixed.set(netId, state === 'HIGH' ? board.electrical.logicVoltage : 0);
 
-  const voltages = solveNetwork(parts.flatMap((p) => p.path ?? []), fixed);
-  const voltageOf = (netId: string): number => voltages.get(netId) ?? 0;
+  const solution = solveNetwork(parts.flatMap((p) => p.path ?? []), fixed);
+  if ('undecided' in solution) {
+    const { id } = parts.find((p) => p.path === solution.undecided)!;
+    return { undecided: circuit.parts.find((p) => p.id === id)!.refDes, nets: new Map(), parts: new Map(), controls };
+  }
+  const voltageOf = (netId: string): number => solution.voltages.get(netId) ?? 0;
   const { adcRefV, adcBits } = board.mcu;
   const adcMax = 2 ** adcBits - 1;
 
@@ -75,9 +83,9 @@ export function measureCircuit(board: BoardProfile, circuit: CircuitDocument, { 
       return [id, { netId: id, label, voltageV: Number(volts.toFixed(3)), ...(hasAdc ? { adcCount } : {}) }];
     })),
     parts: new Map(parts.flatMap(({ id, path, read }): Array<[string, PartReading]> => {
-      const reading = read(voltageOf, path ? currentMaOf(path, voltageOf) : 0);
+      const reading = read(voltageOf, path ? currentMaOf(path, solution) : 0);
       return reading ? [[id, reading]] : [];
     })),
-    controls: [...pins, ...listButtonControls(circuit, pressedSwitches)]
+    controls
   };
 }

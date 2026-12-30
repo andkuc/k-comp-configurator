@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The virtual multimeter: which pins of the board it can switch (#233) and what it reads in a circuit (#236)
+// The virtual multimeter: which pins of the board it can switch (#233) and what it reads in a circuit (#236). The equations
+// behind it have their own tests: meter-network.test.ts
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { resolveBoardNet } from '../core/board-nets';
@@ -24,6 +25,13 @@ const singlePart = (board: BoardProfile, partDefId: string, pinNets: Record<stri
 /** The circuit with a power supply between this net and GND. */
 const fedAt = (circuit: CircuitDocument, netId: string, volts: number): CircuitDocument =>
   addDiscretePart(circuit, 'dc-adapter', { params: { volts }, pinNets: { '+': netId, '-': 'NET_GND' } }).doc;
+
+/** A MOSFET at D10 with an LED at its source: it can be neither on nor off while D10 is HIGH. */
+const sourceFollower = (): CircuitDocument => circuitOf(KCOMP, {
+  q1: ['nmos', { pinNets: { G: 'NET_D10', D: 'NET_5V', S: 'NET_K1' } }],
+  r1: ['resistor', { params: { resistanceOhm: 330 }, pinNets: { '1': 'NET_K1', '2': 'NET_K2' } }],
+  d1: ['led', { pinNets: { A: 'NET_K2', K: 'NET_GND' } }]
+});
 
 describe('Switching pins with the virtual multimeter (#233)', () => {
   it('an LED on D8 is dark after a reset, lit with HIGH and dark with LOW', () => {
@@ -102,7 +110,55 @@ describe('The multimeter reads the circuit, not the packages on the Shield (#236
   ])('an N-MOSFET switches in every package: %s', (_name, nmos) => {
     const circuit = lowSide(nmos);
     expect(readingOf(circuit, measure(circuit, { D10: 'HIGH' }), 'D1')).toMatchObject({ active: true, summary: expect.stringContaining('LIT') });
-    expect(readingOf(circuit, measure(circuit, { D10: 'LOW' }), 'D1')).toMatchObject({ active: false, summary: 'OFF' });
+    const off = measure(circuit, { D10: 'LOW' });
+    expect(readingOf(circuit, off, 'D1')).toEqual({ active: false, currentMa: 0, summary: 'OFF' });
+    expect(readingOf(circuit, off, 'R1')).toEqual({ active: false, currentMa: 0, summary: '0.00 V · 0.0 mA' });
+  });
+
+  it('LEDs in series have the same current as their resistor', () => {
+    const circuit = circuitOf(KCOMP, {
+      r1: ['resistor', { params: { resistanceOhm: 330 }, pinNets: { '1': 'NET_D8', '2': 'NET_K1' } }],
+      d1: ['led', { params: { color: 'red' }, pinNets: { A: 'NET_K1', K: 'NET_K2' } }],
+      d2: ['led', { params: { color: 'red' }, pinNets: { A: 'NET_K2', K: 'NET_GND' } }]
+    });
+    const report = measure(circuit, { D8: 'HIGH' });
+    for (const refDes of ['R1', 'D1', 'D2']) expect(readingOf(circuit, report, refDes), refDes).toMatchObject({ active: true, currentMa: 2.82 });
+  });
+
+  it('an LED behind an open button is off, also with its full voltage at the anode', () => {
+    const circuit = circuitOf(KCOMP, {
+      sw1: ['button', { pinNets: { '1': 'NET_K2', '2': 'NET_GND' } }],
+      r1: ['resistor', { params: { resistanceOhm: 330 }, pinNets: { '1': 'NET_5V', '2': 'NET_K1' } }],
+      d1: ['led', { pinNets: { A: 'NET_K1', K: 'NET_K2' } }]
+    });
+    expect(readingOf(circuit, measure(circuit), 'D1')).toEqual({ active: false, currentMa: 0, summary: 'OFF' });
+    expect(readingOf(circuit, measureCircuit(KCOMP, circuit, { pressedSwitches: new Set([idOf(circuit, 'SW1')]) }), 'D1')!.active).toBe(true);
+  });
+
+  it('two batteries in series add up; one that is not wired to GND drives nothing through a part at GND', () => {
+    const packs = (minus: string): CircuitDocument => circuitOf(KCOMP, {
+      bt1: ['battery', { params: { cellType: 'AA', cells: 4 }, pinNets: { '-': minus, '+': 'NET_K1' } }],
+      bt2: ['battery', { params: { cellType: 'AA', cells: 4 }, pinNets: { '-': 'NET_K1', '+': 'NET_K2' } }],
+      r1: ['resistor', { params: { resistanceOhm: 1000 }, pinNets: { '1': 'NET_K2', '2': 'NET_GND' } }]
+    });
+    const [wired, open] = [packs('NET_GND'), packs('NET_K3')];
+    expect(readingOf(wired, measure(wired), 'R1')!.currentMa).toBeCloseTo(12, 1);
+    expect(readingOf(open, measure(open), 'R1')).toEqual({ active: false, currentMa: 0, summary: '0.00 V · 0.0 mA' });
+  });
+
+  it('says which MOSFET is neither on nor off instead of showing wrong values, and can still be switched', () => {
+    const report = measure(sourceFollower(), { D10: 'HIGH' });
+    expect([report.undecided, report.nets.size, report.parts.size]).toEqual(['Q1', 0, 0]);
+    expect(pinsOf(report)).toEqual([['D10', 'HIGH']]);
+    expect(measure(sourceFollower(), { D10: 'LOW' }).undecided).toBeUndefined();
+  });
+
+  it('a gate that hangs on its source by a large resistor reads 0.0 V, not -0.0 V', () => {
+    const circuit = circuitOf(KCOMP, {
+      q1: ['nmos', { pinNets: { G: 'NET_K1', D: 'NET_GND', S: 'NET_5V' } }],
+      r1: ['resistor', { params: { resistanceOhm: 100_000 }, pinNets: { '1': 'NET_K1', '2': 'NET_5V' } }]
+    });
+    expect(readingOf(circuit, measure(circuit), 'Q1')).toMatchObject({ active: false, summary: 'OFF (Vgs=0.0V)' });
   });
 
   it('no current flows through a part with an open pin', () => {
@@ -135,21 +191,22 @@ describe('The multimeter reads the circuit, not the packages on the Shield (#236
 
 describe('The bar of the multimeter above the schematic (#233)', () => {
   const overlay = (): HTMLElement => document.getElementById('hwSchematicOverlay')!;
-  const pinBtn = (level: string): HTMLElement | null => overlay().querySelector(`[data-hw-meter-pin="D8"][data-pin-state="${level}"]`);
+  const pinBtn = (level: string, pin = 'D8'): HTMLElement | null => overlay().querySelector(`[data-hw-meter-pin="${pin}"][data-pin-state="${level}"]`);
   const switchBtn = (): HTMLElement | null => overlay().querySelector('[data-hw-meter-sw]');
   const pressedState = (): string | undefined => overlay().querySelector<HTMLElement>('[data-hw-meter-pin][aria-pressed="true"]')?.dataset.pinState;
   const isLit = (): boolean => overlay().textContent!.includes('LIT');
   const redraw = (): Promise<void> => syncHardwareCircuitUi(derive());
 
-  /** An LED with its resistor in a new project, from this net to GND. */
-  async function openCircuit(netId: string): Promise<void> {
-    state.circuit = circuitOf(KCOMP, {
-      r1: ['resistor', { params: { resistanceOhm: 330 }, pinNets: { '1': netId, '2': 'NET_K1' } }],
-      d1: ['led', { pinNets: { A: 'NET_K1', K: 'NET_GND' } }]
-    });
+  async function open(circuit: CircuitDocument): Promise<void> {
+    state.circuit = circuit;
     appBus.emit('design:replaced', { reason: 'loaded' });
     await redraw();
   }
+  /** An LED with its resistor in a new project, from this net to GND. */
+  const openCircuit = (netId: string): Promise<void> => open(circuitOf(KCOMP, {
+    r1: ['resistor', { params: { resistanceOhm: 330 }, pinNets: { '1': netId, '2': 'NET_K1' } }],
+    d1: ['led', { pinNets: { A: 'NET_K1', K: 'NET_GND' } }]
+  }));
   /** As with the keyboard: the button has the focus when it is pressed. */
   function press(button: HTMLElement | null): void {
     button!.focus();
@@ -208,5 +265,18 @@ describe('The bar of the multimeter above the schematic (#233)', () => {
     press(switchBtn());
     expect([switchBtn()?.getAttribute('aria-pressed'), isLit()]).toEqual(['true', true]);
     expect(document.activeElement).toBe(switchBtn());
+  });
+
+  it('without values it says why, and shows none in the schematic (#236)', async () => {
+    await open(sourceFollower());
+    const message = t('shield.meterUndecided', { part: 'Q1' });
+    const voltage = /\d\.\d\d ?V/;
+    expect(overlay().textContent).toMatch(voltage);
+    press(pinBtn('HIGH', 'D10'));
+    expect(overlay().querySelector('[role="status"]')?.textContent).toContain(message);
+    expect(overlay().textContent).not.toMatch(voltage);
+    press(pinBtn('LOW', 'D10'));
+    expect(overlay().textContent).not.toContain(message);
+    expect(overlay().textContent).toMatch(voltage);
   });
 });

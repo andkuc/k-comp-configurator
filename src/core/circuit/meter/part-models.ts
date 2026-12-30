@@ -3,18 +3,9 @@
 // How a part behaves with direct current: which way the current takes through it, and what the multimeter says about it.
 // One entry per kind of part; a kind without an entry lets no current through and gets no reading.
 import type { CircuitDocument, CircuitPartInstance, ElectricalModelKind } from '../../../types';
+import { nominalVoltage } from '../../power';
 import { getDiscretePartDef } from '../parts-registry';
-
-/** The way of the current through a part, from one net to another. */
-export interface CurrentPath {
-  readonly from: string;
-  readonly to: string;
-  readonly ohm: number;
-  /** What is lost before any current flows: the forward voltage of a diode. */
-  readonly dropV: number;
-  /** Conducts only from this voltage between two nets on: a diode between its own ends, a MOSFET between gate and source. */
-  readonly opensAt?: { readonly plus: string; readonly minus: string; readonly volts: number };
-}
+import type { CurrentPath } from './network';
 
 export interface PartReading {
   readonly currentMa: number;
@@ -25,6 +16,7 @@ export interface PartReading {
 
 /** A part with everything its model asks for. */
 interface PartInUse {
+  readonly part: CircuitPartInstance;
   /** The net of a pin, empty when the pin is open. */
   readonly net: (pinId: string) => string;
   readonly param: (key: string, fallback: number) => number;
@@ -55,11 +47,8 @@ const OFF = { active: false, summary: 'OFF' };
 
 const contact = (from: string, to: string): CurrentPath => ({ from, to, ohm: CONTACT_OHM, dropV: 0 });
 
-function diodePath({ net, param }: PartInUse, fallbackV: number): CurrentPath {
-  const [from, to] = [net('A'), net('K')];
-  const dropV = param('forwardVoltageV', fallbackV);
-  return { from, to, ohm: DIODE_OHM, dropV, opensAt: { plus: from, minus: to, volts: dropV } };
-}
+const diodePath = ({ net, param }: PartInUse, fallbackV: number): CurrentPath =>
+  ({ from: net('A'), to: net('K'), ohm: DIODE_OHM, dropV: param('forwardVoltageV', fallbackV), oneWay: true });
 
 const [LED_V, DIODE_V, GATE_V] = [2.0, 0.7, 1.8];
 
@@ -89,11 +78,13 @@ const MODELS: Partial<Record<ElectricalModelKind, PartModel>> = {
       to: net('S'),
       ohm: Math.max(0.01, param('rdsOnOhm', 0.05)),
       dropV: 0,
-      opensAt: { plus: net('G'), minus: net('S'), volts: param('vgsThV', GATE_V) }
+      gate: { plus: net('G'), minus: net('S'), volts: param('vgsThV', GATE_V) }
     }),
     read: ({ volts, param }) => {
       const active = volts('G', 'S') >= param('vgsThV', GATE_V);
-      return { active, summary: `${active ? 'ON' : 'OFF'} (Vgs=${volts('G', 'S').toFixed(1)}V)` };
+      // Rounded first: a few µV of leakage would read as -0.0 V
+      const vgs = Number(volts('G', 'S').toFixed(1));
+      return { active, summary: `${active ? 'ON' : 'OFF'} (Vgs=${vgs.toFixed(1)}V)` };
     }
   },
   'switch-momentary': {
@@ -103,7 +94,15 @@ const MODELS: Partial<Record<ElectricalModelKind, PartModel>> = {
   },
   // In a lead: a switch counts as on when only one of its two sides is wired
   'switch-spdt': { pins: ['1', '2', '3'], path: ({ net }) => (Boolean(net('1')) !== Boolean(net('3')) ? contact(net('2'), net('1') || net('3')) : null) },
-  fuse: { pins: ['1', '2'], path: ({ net }) => contact(net('1'), net('2')) }
+  fuse: { pins: ['1', '2'], path: ({ net }) => contact(net('1'), net('2')) },
+  // Pushes the current from minus to plus
+  source: {
+    pins: ['+', '-'],
+    path: ({ net, part }) => {
+      const volts = nominalVoltage(part);
+      return volts === null ? null : { ...contact(net('-'), net('+')), dropV: -volts };
+    }
+  }
 };
 
 /** A part of the circuit the multimeter can calculate with. */
@@ -114,7 +113,7 @@ export interface MeterPart {
   readonly read: (voltageOf: (netId: string) => number, currentMa: number) => PartReading | null;
 }
 
-const isComplete = ({ from, to, opensAt }: CurrentPath): boolean => Boolean(from && to && from !== to && (!opensAt || (opensAt.plus && opensAt.minus)));
+const isComplete = ({ from, to, gate }: CurrentPath): boolean => Boolean(from && to && from !== to && (!gate || (gate.plus && gate.minus)));
 
 function toMeterPart(part: CircuitPartInstance, model: PartModel, defaults: CircuitPartInstance['params'], isPressed: boolean): MeterPart {
   const net = (pinId: string): string => part.pinNets[pinId] ?? '';
@@ -122,7 +121,7 @@ function toMeterPart(part: CircuitPartInstance, model: PartModel, defaults: Circ
     const value = Number(part.params[key] ?? defaults[key] ?? fallback);
     return Number.isFinite(value) ? value : fallback;
   };
-  const inUse: PartInUse = { net, param, isPressed };
+  const inUse: PartInUse = { part, net, param, isPressed };
   const path = model.path(inUse);
   return {
     id: part.id,

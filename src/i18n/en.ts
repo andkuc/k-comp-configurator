@@ -1843,6 +1843,7 @@ const locale: LocaleDefinition = {
     'shield.meterTitle': 'Virtual DC Multimeter',
     'shield.meterEmptyHint': 'Nothing to switch yet: wire a part to a signal pin of the board, or add a button.',
     'shield.meterPinHint': 'What the program does with {pin}. With INPUT the pin drives nothing, as after a reset.',
+    'shield.meterUndecided': 'No values: {part} is neither fully on nor fully off here, and the multimeter knows a MOSFET only as a switch. Wire its source to GND and the load to its drain.',
     'shield.exportKicad': 'KiCad .kicad_pcb',
     'shield.toggleQr': 'Silkscreen QR',
     'shield.shareStrippedRouting': 'Share link copied (Shield traces omitted for URL size — use .kcomp.json for full routing).',

@@ -1844,6 +1844,7 @@ const locale: LocaleDefinition = {
     'shield.meterTitle': 'Multimetri Virtual DC',
     'shield.meterEmptyHint': 'Ende asgjë për të ndërruar: lidh një komponent me një pin sinjali të pllakës ose shto një buton.',
     'shield.meterPinHint': 'Çfarë bën programi me {pin}. Me INPUT pini nuk jep asgjë, si pas një rinisjeje.',
+    'shield.meterUndecided': 'Pa vlera: {part} këtu nuk është as plotësisht i ndezur, as plotësisht i fikur, dhe multimetri e njeh MOSFET-in vetëm si çelës. Lidh burimin (source) me GND dhe ngarkesën me drain.',
     'shield.exportKicad': 'KiCad .kicad_pcb',
     'shield.toggleQr': 'QR në Silkscreen',
     'shield.shareStrippedRouting': 'Lidhja u kopjua (gjurmët Shield u hoqën për madhësinë e URL-së — përdor .kcomp.json për projektin e plotë).',
