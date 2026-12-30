@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure DOM-Free DC Operating-Point & Logic Solver for Virtual Multimeter (Seam 1 Stage 1, < 250 LOC)
+// Pure DOM-Free DC Operating-Point & Logic Solver for Virtual Multimeter (Seam 1 Stage 1)
 import type { BoardProfile, ShieldDocument } from '../../types';
-import { resolveBoardNet } from '../board-nets';
 import { sourceNetVoltages } from '../power';
+import { listPinControls, type DcInteractiveControl, type PinState } from './dc-controls';
 import { getFootprintDef } from './footprints';
 
 export interface DcStimulus {
-  /** Override MCU signal pin output level: boolean (HIGH/LOW) or duty cycle 0..1. */
-  readonly pinOutputs?: Readonly<Record<string, boolean | number>>;
+  /** What the program does with a pin of the board; a pin that is not listed is an `INPUT`. */
+  readonly pinStates?: Readonly<Record<string, PinState>>;
   /** Override external input net voltage (e.g. battery/power input in volts). */
   readonly externalVoltages?: Readonly<Record<string, number>>;
   /** Set of momentary switch part IDs currently held pressed. */
@@ -32,16 +32,6 @@ export interface PartDcState {
   readonly powerMw: number;
   readonly active: boolean;
   readonly summary: string;
-}
-
-export interface DcInteractiveControl {
-  readonly kind: 'voltage' | 'pin-toggle' | 'switch-press';
-  readonly id: string;
-  readonly label: string;
-  readonly value: number | boolean;
-  readonly min?: number;
-  readonly max?: number;
-  readonly step?: number;
 }
 
 export interface DcSimulationReport {
@@ -80,7 +70,6 @@ export function solveShieldDcOperatingPoint(
   const adcRefV = board.mcu.adcRefV || vLogic;
   const adcMax = (1 << (board.mcu.adcBits || 10)) - 1;
   const pressed = stimulus.pressedSwitches ?? new Set<string>();
-  const pinOutputs = stimulus.pinOutputs ?? {};
   const extVolts = stimulus.externalVoltages ?? {};
 
   // The rails of the board come last: a source on a rail does not change the voltage the rail is meant to have.
@@ -91,7 +80,7 @@ export function solveShieldDcOperatingPoint(
   const controls: DcInteractiveControl[] = [];
   const controlledNetIds = new Set<string>();
 
-  // 1. Identify pattern-driven interactive controls & fixed sources
+  // 1. Interactive controls & fixed sources
   for (const pat of doc.patterns) {
     if (pat.patternId === 'adc-divider') {
       const tp = doc.parts.find((p) => p.patternInstanceId === pat.id && p.role === 'testpoint');
@@ -112,26 +101,11 @@ export function solveShieldDcOperatingPoint(
           step: 0.1
         });
       }
-    } else if (pat.patternId === 'status-led' || pat.patternId === 'nmos-lowside') {
-      const pinId = pat.boundBoardPins.ctrl;
-      if (pinId) {
-        const nid = resolveBoardNet(board, pinId).id;
-        const rawOut = pinOutputs[pinId] ?? true;
-        const duty = typeof rawOut === 'number' ? Math.max(0, Math.min(1, rawOut)) : (rawOut ? 1 : 0);
-        fixedVoltages.set(nid, Number((duty * vLogic).toFixed(3)));
-        controls.push({
-          kind: 'pin-toggle',
-          id: pinId,
-          label: `${pat.label} (${pinId})`,
-          value: duty > 0.5
-        });
-      }
-      if (pat.patternId === 'nmos-lowside') {
-        const loadV = Number(pat.params.loadVoltageV ?? 12);
-        const term = doc.parts.find((p) => p.patternInstanceId === pat.id && p.footprintId.startsWith('Terminal_'));
-        const vloadNet = term?.padNets['1'];
-        if (vloadNet) fixedVoltages.set(vloadNet, extVolts[vloadNet] ?? loadV);
-      }
+    } else if (pat.patternId === 'nmos-lowside') {
+      const loadV = Number(pat.params.loadVoltageV ?? 12);
+      const term = doc.parts.find((p) => p.patternInstanceId === pat.id && p.footprintId.startsWith('Terminal_'));
+      const vloadNet = term?.padNets['1'];
+      if (vloadNet) fixedVoltages.set(vloadNet, extVolts[vloadNet] ?? loadV);
     } else if (pat.patternId === 'power-input') {
       const vIn = Number(pat.params.inputVoltageV ?? 12);
       const term = doc.parts.find((p) => p.patternInstanceId === pat.id && p.footprintId.startsWith('Terminal_'));
@@ -149,9 +123,10 @@ export function solveShieldDcOperatingPoint(
   for (const [nid, v] of Object.entries(extVolts)) {
     if (Number.isFinite(v)) fixedVoltages.set(nid, v);
   }
-  for (const [pinId, raw] of Object.entries(pinOutputs)) {
-    const duty = typeof raw === 'number' ? Math.max(0, Math.min(1, raw)) : (raw ? 1 : 0);
-    fixedVoltages.set(resolveBoardNet(board, pinId).id, Number((duty * vLogic).toFixed(3)));
+  const pinControls = listPinControls(doc, board, stimulus.pinStates ?? {}, (netId) => fixedVoltages.has(netId));
+  controls.push(...pinControls);
+  for (const { netId, value } of pinControls) {
+    if (value !== 'INPUT') fixedVoltages.set(netId, value === 'HIGH' ? vLogic : 0);
   }
   for (const part of doc.parts) {
     const fp = getFootprintDef(part.footprintId);

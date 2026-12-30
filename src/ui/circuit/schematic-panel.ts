@@ -4,43 +4,53 @@
 import { CATALOG } from '../../catalog';
 import { syncHardwareAndCircuitToShield } from '../../core/circuit';
 import {
+  PIN_STATES,
   renderAutoSchematicSvg,
   solveShieldDcOperatingPoint,
-  type DcSimulationReport
+  type DcInteractiveControl,
+  type DcPinControl,
+  type DcSimulationReport,
+  type PinState
 } from '../../core/shield';
 import { html, type Html } from '../../core/html';
 import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { isLightTheme } from '../../store/ui-session';
 import type { BoardProfile, CircuitDocument } from '../../types';
+import { keepFocus } from '../layout/dialog';
 import { setHtml } from '../markup';
 
+/** What is set at the multimeter. It belongs to the view, not to the project. */
 export interface SchematicMeterState {
-  pinOutputs: Record<string, boolean | number>;
-  externalVoltages: Record<string, number>;
-  pressedSwitches: Set<string>;
+  readonly pinStates: Record<string, PinState>;
+  readonly externalVoltages: Record<string, number>;
+  readonly pressedSwitches: Set<string>;
+}
+
+export const createMeterState = (): SchematicMeterState => ({ pinStates: {}, externalVoltages: {}, pressedSwitches: new Set() });
+
+function renderPinControlHtml({ id, value }: DcPinControl): Html {
+  return html`<span class="shield-meter-ctrl" role="group" aria-label="${id}" title="${t('shield.meterPinHint', { pin: id })}">
+    <strong>${id}</strong>
+    <span class="shield-opt-seg">${PIN_STATES.map((s) => html`<button type="button" class="btn btn-xs ${s === value ? 'btn-primary' : ''}" aria-pressed="${String(s === value)}" data-hw-meter-pin="${id}" data-pin-state="${s}">${s}</button>`)}</span>
+  </span>`;
+}
+
+function renderControlHtml(c: DcInteractiveControl): Html {
+  if (c.kind === 'pin') return renderPinControlHtml(c);
+  if (c.kind === 'voltage') {
+    return html`<label class="shield-meter-ctrl">
+      <span>${c.label}: <strong>${c.value.toFixed(1)} V</strong></span>
+      <input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}" data-hw-meter-volt="${c.id}"/>
+    </label>`;
+  }
+  return html`<button type="button" class="btn btn-xs ${c.value ? 'btn-primary' : ''}" aria-pressed="${String(c.value)}" data-hw-meter-sw="${c.id}">${c.label}: ${c.value ? 'PRESSED' : 'OPEN'}</button>`;
 }
 
 function renderMeterBarHtml(dc: DcSimulationReport): Html {
-  const controlsHtml =
-    dc.controls.length === 0
-      ? html`<span class="shield-muted">${t('shield.meterEmptyHint')}</span>`
-      : dc.controls
-          .map((c) => {
-            if (c.kind === 'voltage') {
-              const val = Number(c.value);
-              return html`<label class="shield-meter-ctrl">
-                <span>${c.label}: <strong>${val.toFixed(1)} V</strong></span>
-                <input type="range" min="${c.min ?? 0}" max="${c.max ?? 16}" step="${c.step ?? 0.1}" value="${val}" data-hw-meter-volt="${c.id}"/>
-              </label>`;
-            }
-            if (c.kind === 'pin-toggle') {
-              const high = Boolean(c.value);
-              return html`<button type="button" class="btn btn-xs ${high ? 'btn-primary' : ''}" data-hw-meter-pin="${c.id}">${c.label}: ${high ? 'HIGH' : 'LOW'}</button>`;
-            }
-            const down = Boolean(c.value);
-            return html`<button type="button" class="btn btn-xs ${down ? 'btn-primary' : ''}" data-hw-meter-sw="${c.id}">${c.label}: ${down ? 'PRESSED' : 'OPEN'}</button>`;
-          });
+  const controlsHtml = dc.controls.length === 0
+    ? html`<span class="shield-muted">${t('shield.meterEmptyHint')}</span>`
+    : dc.controls.map(renderControlHtml);
 
   const netReadouts = Array.from(dc.nets.values())
     .filter((n) => n.netId !== 'NET_GND' && (n.adcCount !== undefined || n.voltageV > 0.01))
@@ -87,11 +97,7 @@ export function renderHardwareSchematicOverlay(
     includeOffBoard: true
   });
 
-  const dcReport = solveShieldDcOperatingPoint(synced.doc, board, {
-    pinOutputs: meterState.pinOutputs,
-    externalVoltages: meterState.externalVoltages,
-    pressedSwitches: meterState.pressedSwitches
-  });
+  const dcReport = solveShieldDcOperatingPoint(synced.doc, board, meterState);
 
   const svg = renderAutoSchematicSvg(synced.doc, board, {
     lightTheme: isLightTheme(),
@@ -117,10 +123,11 @@ export function renderHardwareSchematicOverlay(
 
   host.querySelectorAll<HTMLElement>('[data-hw-meter-pin]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const pid = btn.dataset.hwMeterPin;
-      if (pid) {
-        meterState.pinOutputs[pid] = !(meterState.pinOutputs[pid] ?? true);
-        onRerender();
+      const { hwMeterPin: pinId, pinState } = btn.dataset;
+      const next = PIN_STATES.find((s) => s === pinState);
+      if (pinId && next) {
+        meterState.pinStates[pinId] = next;
+        keepFocus(onRerender);
       }
     });
   });
@@ -131,7 +138,7 @@ export function renderHardwareSchematicOverlay(
       if (sid) {
         if (meterState.pressedSwitches.has(sid)) meterState.pressedSwitches.delete(sid);
         else meterState.pressedSwitches.add(sid);
-        onRerender();
+        keepFocus(onRerender);
       }
     });
   });

@@ -31,7 +31,7 @@
     "src/core/shield/cli-parse.ts#completeShieldCliInput": 30,
     "src/core/shield/cli-parse.ts#parseCliLayerToken": 31,
     "src/core/shield/cli.ts#executeShieldCliCommand": 46,
-    "src/core/shield/dc-solver.ts#solveShieldDcOperatingPoint": 140,
+    "src/core/shield/dc-solver.ts#solveShieldDcOperatingPoint": 134,
     "src/core/shield/drc/drc-graphics.ts#runGraphicAndEdgeCutsDrc": 38,
     "src/core/shield/drc/drc.ts#runShieldDrc": 61,
     "src/core/shield/drc/erc.ts#runShieldErc": 50,

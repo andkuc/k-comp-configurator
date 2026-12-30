@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Battery measurement: where a source can be measured, and the divider the user has put there (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, MonitorDivider, SupplyStage } from '../../types';
-import { resolveBoardNet } from '../board-nets';
+import { listWirableSignalPins, resolveBoardNet } from '../board-nets';
 import { traceSupplyLead } from './supply-path';
 
 const GND = 'NET_GND';
@@ -23,9 +23,9 @@ export function adcLimitV(board: BoardProfile): number {
 
 /** Pins a divider may go to: with a converter, and not taken by the board. */
 export function listAdcPins(board: BoardProfile): string[] {
-  return Object.entries(board.pins)
-    .filter(([, pin]) => pin.signalPin && !pin.blocked && pin.caps.includes('ANALOG'))
-    .map(([id]) => id);
+  return listWirableSignalPins(board)
+    .map(({ pinId }) => pinId)
+    .filter((id) => board.pins[id].caps.includes('ANALOG'));
 }
 
 /**

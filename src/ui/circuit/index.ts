@@ -35,7 +35,7 @@ import { createModuleWires } from './module-wires';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
-import { renderHardwareSchematicOverlay, type SchematicMeterState } from './schematic-panel';
+import { createMeterState, renderHardwareSchematicOverlay } from './schematic-panel';
 import { createSupplyActions, type CommitCircuit } from './supply-actions';
 
 export interface HardwareCircuitController {
@@ -58,11 +58,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   let lastDerived: DerivedWorkspace | null = null;
   let drawWires: () => void = () => {};
 
-  const meterState: SchematicMeterState = {
-    pinOutputs: {},
-    externalVoltages: {},
-    pressedSwitches: new Set()
-  };
+  let meterState = createMeterState();
 
   const getBoard = (): BoardProfile | null => lastDerived?.board ?? null;
   /** The circuit on the canvas. The project gets one with the first part. */
@@ -174,6 +170,8 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   }
 
   function bindPage(): void {
+    // Undo and redo keep what is set at the multimeter; another design starts with a fresh one.
+    appBus.on('design:replaced', ({ reason }) => { if (reason !== 'history') meterState = createMeterState(); });
     // A click on a supply warning opens the card of the source it is about.
     appBus.on('target:flash', ({ circuitPartId }) => {
       if (!circuitPartId || !findPart(circuitPartId)) return;

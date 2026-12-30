@@ -17,7 +17,7 @@ import { openProjectCharter } from '../ui/charter';
 import { renderCircuitInspectorHtml } from '../ui/circuit/inspector-panel';
 import { renderCircuitPalettePanelHtml } from '../ui/circuit/palette-panel';
 import { renderFramelessCircuitPartSvg } from '../ui/circuit/part-svg';
-import { renderHardwareSchematicOverlay } from '../ui/circuit/schematic-panel';
+import { createMeterState, renderHardwareSchematicOverlay } from '../ui/circuit/schematic-panel';
 import { openDraft } from '../ui/draft';
 import { closeDialog } from '../ui/layout/dialog';
 import { openAboutModal, openSettingsModal, openSvgLibrary } from '../ui/modals';
@@ -237,7 +237,7 @@ describe('should a value without its type ever get past the reader, it is shown 
         ...circuit.parts.map(({ id }) => () => renderCircuitInspectorHtml({ ...state, circuit }, supplies, id, null)),
         ...circuit.parts.map((part) => () => renderFramelessCircuitPartSvg(part, getDiscretePartDef(part.partDefId, circuit.customParts)!, { selected: true, lightTheme: false, pendingPinKey: null })),
         () => renderCircuitPalettePanelHtml(circuit),
-        () => { renderHardwareSchematicOverlay(overlay, board, circuit, circuit.parts[0].id, { activeProbeSourceId: null } as never, () => {}); return overlay.innerHTML; }
+        () => { renderHardwareSchematicOverlay(overlay, board, circuit, circuit.parts[0].id, createMeterState(), () => {}); return overlay.innerHTML; }
       ];
     }, project.nodes[0].circuit);
     expect(drawn).toBeGreaterThan(500);

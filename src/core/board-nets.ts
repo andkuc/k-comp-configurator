@@ -64,6 +64,13 @@ export function listWirableSharedNets(board: BoardProfile): Array<{ readonly pin
   return out;
 }
 
+/** The signal pins a circuit part can be wired to: all but those the board keeps for itself. */
+export function listWirableSignalPins(board: BoardProfile): Array<{ readonly pinId: string; readonly net: BoardNet }> {
+  return Object.entries(board.pins)
+    .filter(([, pin]) => pin.signalPin && !pin.blocked)
+    .map(([pinId]) => ({ pinId, net: resolveBoardNet(board, pinId) }));
+}
+
 /** The supply input a pin leads to, by its net: both `VIN` pins of a board belong to the same input. */
 export function findPowerInput(board: BoardProfile, pinId: string): BoardPowerInput | undefined {
   const netId = resolveBoardNet(board, pinId).id;

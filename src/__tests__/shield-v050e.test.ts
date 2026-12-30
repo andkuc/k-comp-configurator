@@ -70,7 +70,7 @@ describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)'
     const [ledId, buttonId, mosfetId] = ['D1', 'SW1', 'Q1'].map(partOf);
 
     // D8=HIGH, D10=HIGH, Button released (pull-up -> ~5.0V)
-    const dcHigh = solveShieldDcOperatingPoint(doc, board, { pinOutputs: { D8: true, D10: true } });
+    const dcHigh = solveShieldDcOperatingPoint(doc, board, { pinStates: { D8: 'HIGH', D10: 'HIGH' } });
     expect(dcHigh.parts.get(ledId)?.active).toBe(true);
     expect(dcHigh.parts.get(ledId)!.currentMa).toBeGreaterThan(5);
     expect(dcHigh.nets.get('NET_D2')!.voltageV).toBeGreaterThan(4.8);
@@ -78,7 +78,7 @@ describe('Virtual DC Multimeter Solver & Single-Graph Auto-Schematic (v0.5.0-e)'
 
     // D8=LOW, D10=LOW, Button pressed (active-low -> ~0.0V)
     const dcLow = solveShieldDcOperatingPoint(doc, board, {
-      pinOutputs: { D8: false, D10: false },
+      pinStates: { D8: 'LOW', D10: 'LOW' },
       pressedSwitches: new Set([buttonId])
     });
     expect(dcLow.parts.get(ledId)?.active).toBe(false);

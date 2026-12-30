@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Right Inspector Contextual Discrete Component Editor (5-Band Resistor Color Code, Parametric Options & Pin/Node Wiring)
 import { boardOf } from '../../boards';
-import { listWirableSharedNets, resolveBoardNet } from '../../core/board-nets';
+import { listWirableSharedNets, listWirableSignalPins } from '../../core/board-nets';
 import {
   computeResistorColorBands,
   E24_CLASSROOM_OHMS,
@@ -132,9 +132,8 @@ function renderPinWiringHtml(
   const internalNets = doc.nets.filter((n) => n.scope === 'circuit-internal');
   const powerPins = listWirableSharedNets(board).map(({ pinId, net }) => ({ bpId: pinId, label: net.label, netId: net.id }));
 
-  const signalPins = Object.entries(board.pins)
-    .filter(([, meta]) => meta.signalPin && !meta.blocked)
-    .map(([bpId, meta]) => ({ bpId, label: meta.label || bpId, netId: resolveBoardNet(board, bpId).id }));
+  const signalPins = listWirableSignalPins(board)
+    .map(({ pinId, net }) => ({ bpId: pinId, label: board.pins[pinId].label || pinId, netId: net.id }));
 
   const activePins = resolvePartPins(def, part.params);
   const rows = activePins
