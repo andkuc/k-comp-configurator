@@ -10,6 +10,7 @@ import {
   DESIGN_RULE_PRESETS,
   FAB_STANDARD_RULES,
   FOOTPRINT_BUILDERS,
+  FOOTPRINT_LIBRARY,
   JUMPER_PITCH_PRESETS_MM,
   LAB_CNC_RULES,
   METRIC_THREAD_SIZES,
@@ -23,7 +24,6 @@ import {
   ensurePhysicalModuleFootprint,
   findTightPads,
   getFootprintDef,
-  listPlaceableFootprints,
   mmToUm,
   registerDynamicFootprint,
   runShieldDrc,
@@ -86,7 +86,7 @@ function everyFootprint(): Map<string, FootprintDef> {
   };
   const boards = Object.values(BOARDS);
   const all = [
-    ...listPlaceableFootprints(),
+    ...FOOTPRINT_LIBRARY,
     ...CORE_DISCRETE_PARTS.flatMap((p) => p.supportedPackages.map(byId)),
     ...parametricIds().map(byId),
     ...boards.flatMap((b) => (b.mechanical?.headers ?? []).map((h) => ensureBaseHeaderFootprint(b.id, h))),

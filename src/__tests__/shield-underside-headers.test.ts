@@ -4,10 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../catalog';
 import {
+  FOOTPRINT_LIBRARY,
   collidingBodyIds,
   createShieldFromBoard,
   getFootprintDef,
-  listPlaceableFootprints,
   registerDynamicFootprint,
   runShieldPreflightCheck,
   solidBoundsUm,
@@ -174,7 +174,7 @@ describe('#172 the advice', () => {
   it('names the bottom side exactly for the parts and modules that find a place there', { timeout: 60_000 }, () => {
     // Several places on each row: at some of them a part meets a component of the base board first
     const places = [IO_Y, POWER_Y].flatMap((yUm) => [55_000, 34_000, 28_000, 61_000].map((xUm) => ({ xUm, yUm })));
-    const parts: Array<[string, (at: PointUm) => ShieldDocument]> = listPlaceableFootprints().map((f) => [f.id, (at) => below(f.id, at)]);
+    const parts: Array<[string, (at: PointUm) => ShieldDocument]> = FOOTPRINT_LIBRARY.map((f) => [f.id, (at) => below(f.id, at)]);
     for (const c of CATALOG.components.filter((q) => q.shieldBridge)) {
       for (const mode of ['solder-on-shield', 'socket-on-shield'] as const) parts.push([`${c.id} ${mode}`, (at) => moduleBelow(bare(), c.id, mode, at)]);
     }

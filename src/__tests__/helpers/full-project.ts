@@ -36,7 +36,6 @@ const FOOTPRINT: FootprintDef = {
   category: 'semiconductor',
   mountType: 'tht',
   refPrefix: 'U',
-  minSkillLevel: 'beginner',
   pads: [pad('1', -2540), pad('2', 0), pad('3', 2540)],
   courtyardUm: { xUm: -4000, yUm: -1500, widthUm: 8000, heightUm: 3000 },
   silkscreen: [

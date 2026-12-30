@@ -4,12 +4,12 @@
 import { describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import {
+  FOOTPRINT_LIBRARY,
   computeShieldCopperPours,
   createDefaultGndZone,
   createPlacedPart,
   createShieldFromBoard,
   generateShieldKicadPcb,
-  listPlaceableFootprints,
   resolveAllPads
 } from '../core/shield';
 import { makePadShapePath64, makeThermalSpokesPaths64 } from '../core/shield/pour-paths';
@@ -74,7 +74,7 @@ function ownSpokeDeg(pad: ResolvedPad): number {
   return (((Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI) % 90 + 90) % 90;
 }
 
-const LIBRARY = listPlaceableFootprints().map((f) => f.id);
+const LIBRARY = FOOTPRINT_LIBRARY.map((f) => f.id);
 
 function boardWithTurned(rotationDeg: number, side: MountingSide): ShieldDocument {
   const parts = LIBRARY.map((id, i): PlacedShieldPart => ({

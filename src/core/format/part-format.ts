@@ -140,7 +140,6 @@ export const FOOTPRINT_FORMAT: Shape<FootprintDef> = object<FootprintDef>({
   category: choice({ passive: true, semiconductor: true, ic: true, electromech: true, connector: true, mechanical: true }),
   mountType: choice({ tht: true, smd: true, mechanical: true }),
   refPrefix: id(),
-  minSkillLevel: optional(choice({ beginner: true, intermediate: true, professional: true })),
   pads: list(PAD),
   courtyardUm: object<FootprintDef['courtyardUm']>({ xUm: number(), yUm: number(), widthUm: number(), heightUm: number() }),
   silkscreen: list(SILK),

@@ -35,7 +35,6 @@ function buildFuseFootprint(modelId: keyof typeof FUSE_BODIES_MM): FootprintDef 
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'F',
-    minSkillLevel: 'intermediate',
     pads: [pad('1', -2550), pad('2', 2550)],
     courtyardUm: { xUm: -w / 2 - COURTYARD_UM, yUm: -d / 2 - COURTYARD_UM, widthUm: w + 2 * COURTYARD_UM, heightUm: d + 2 * COURTYARD_UM },
     silkscreen: [{ kind: 'rect', xUm: -w / 2, yUm: -d / 2, widthUm: w, heightUm: d }],
@@ -71,7 +70,6 @@ function buildXhFootprint(pinCount: XhPinCount): FootprintDef {
     category: 'connector',
     mountType: 'tht',
     refPrefix: 'J',
-    minSkillLevel: 'intermediate',
     pads,
     courtyardUm: { xUm: -w / 2 - COURTYARD_UM, yUm: back - COURTYARD_UM, widthUm: w + 2 * COURTYARD_UM, heightUm: d + 2 * COURTYARD_UM },
     silkscreen: [{ kind: 'rect', xUm: -w / 2, yUm: back, widthUm: w, heightUm: d }],
@@ -97,7 +95,6 @@ const DC_JACK: FootprintDef = {
   category: 'connector',
   mountType: 'tht',
   refPrefix: 'J',
-  minSkillLevel: 'intermediate',
   pads: ([['+', 0, -6800, 'vcc'], ['-', 0, -600, 'gnd'], ['3', 4700, -3800, 'nc']] as const).map(([id, xUm, yUm, electricalRole]): FootprintPadDef => ({
     id, kind: 'tht', shape: 'circle', xUm, yUm, widthUm: 4400, heightUm: 4400, drillUm: 3200, layers: BOTH, electricalRole
   })),

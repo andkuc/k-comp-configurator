@@ -87,7 +87,6 @@ export interface FootprintDef {
   readonly category: 'passive' | 'semiconductor' | 'ic' | 'electromech' | 'connector' | 'mechanical';
   readonly mountType: 'tht' | 'smd' | 'mechanical';
   readonly refPrefix: string;
-  readonly minSkillLevel?: 'beginner' | 'intermediate' | 'professional';
   readonly pads: ReadonlyArray<FootprintPadDef>;
   readonly courtyardUm: { readonly xUm: IntUm; readonly yUm: IntUm; readonly widthUm: IntUm; readonly heightUm: IntUm };
   readonly silkscreen: ReadonlyArray<FootprintSilkPrimitive>;

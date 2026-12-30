@@ -76,7 +76,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'R',
-    minSkillLevel: 'beginner',
     pads: [thtPad('1', -5080, 0, 1700, 800, 'passive'), thtPad('2', 5080, 0, 1700, 800, 'passive')],
     courtyardUm: { xUm: -6200, yUm: -1600, widthUm: 12400, heightUm: 3200 },
     silkscreen: [
@@ -95,7 +94,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'smd',
     refPrefix: 'R',
-    minSkillLevel: 'intermediate',
     pads: [smdPad('1', -950, 0, 1000, 1300, 'passive'), smdPad('2', 950, 0, 1000, 1300, 'passive')],
     courtyardUm: { xUm: -1750, yUm: -950, widthUm: 3500, heightUm: 1900 },
     silkscreen: [{ kind: 'rect', xUm: -1000, yUm: -620, widthUm: 2000, heightUm: 1240 }],
@@ -109,7 +107,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'C',
-    minSkillLevel: 'beginner',
     pads: [thtPad('1', -1270, 0, 1700, 800, 'passive'), thtPad('2', 1270, 0, 1700, 800, 'passive')],
     courtyardUm: { xUm: -2600, yUm: -1500, widthUm: 5200, heightUm: 3000 },
     silkscreen: [{ kind: 'rect', xUm: -2200, yUm: -1100, widthUm: 4400, heightUm: 2200 }],
@@ -124,7 +121,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'C',
-    minSkillLevel: 'beginner',
     // Leads 0.5 ± 0.05 mm at 2.0 mm pitch (Panasonic EB-A data sheet). IPC-2222 / IPC-2221 level A: hole 0.55 + 0.25 = 0.80 mm,
     // pad 0.80 + 2 × 0.05 + 0.60 = 1.50 mm. That leaves 0.50 mm between the pads, enough for the mill (0.45 mm, #120)
     pads: [
@@ -143,7 +139,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'smd',
     refPrefix: 'C',
-    minSkillLevel: 'intermediate',
     pads: [smdPad('1', -950, 0, 1000, 1300, 'passive'), smdPad('2', 950, 0, 1000, 1300, 'passive')],
     courtyardUm: { xUm: -1750, yUm: -950, widthUm: 3500, heightUm: 1900 },
     silkscreen: [{ kind: 'rect', xUm: -1000, yUm: -620, widthUm: 2000, heightUm: 1240 }],
@@ -157,7 +152,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'RV',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('1', -2540, 1270, 1700, 900, 'passive', { pin1: true }),
       thtPad('2', 0, -1270, 1700, 900, 'wiper', { name: 'Wiper' }),
@@ -176,7 +170,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'tht',
     refPrefix: 'D',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('A', -1270, 0, 1800, 900, 'anode', { name: 'Anode' }),
       thtPad('K', 1270, 0, 1800, 900, 'cathode', { shape: 'rect', pin1: true, name: 'Cathode' })
@@ -198,7 +191,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'tht',
     refPrefix: 'D',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('A', -1270, 0, 1650, 800, 'anode', { name: 'Anode' }),
       thtPad('K', 1270, 0, 1650, 800, 'cathode', { shape: 'rect', pin1: true, name: 'Cathode' })
@@ -217,7 +209,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'smd',
     refPrefix: 'D',
-    minSkillLevel: 'intermediate',
     pads: [smdPad('A', -1000, 0, 1000, 1300, 'anode'), smdPad('K', 1000, 0, 1000, 1300, 'cathode', true)],
     courtyardUm: { xUm: -1800, yUm: -1000, widthUm: 3600, heightUm: 2000 },
     silkscreen: [{ kind: 'rect', xUm: -1000, yUm: -620, widthUm: 2000, heightUm: 1240 }],
@@ -231,7 +222,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'tht',
     refPrefix: 'D',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('A', -5080, 0, 1900, 1000, 'anode', { name: 'Anode' }),
       thtPad('K', 5080, 0, 1900, 1000, 'cathode', { shape: 'rect', pin1: true, name: 'Cathode' })
@@ -252,7 +242,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'tht',
     refPrefix: 'Q',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('1', -2540, 0, 1600, 800, 'collector', { pin1: true, name: 'C' }),
       thtPad('2', 0, 0, 1600, 800, 'base', { name: 'B' }),
@@ -271,7 +260,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'tht',
     refPrefix: 'Q',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('G', -2540, 0, 1900, 1100, 'gate', { pin1: true, name: 'Gate' }),
       thtPad('D', 0, 0, 1900, 1100, 'drain', { name: 'Drain' }),
@@ -290,7 +278,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'ic',
     mountType: 'tht',
     refPrefix: 'U',
-    minSkillLevel: 'intermediate',
     pads: dipPads(8, 7620),
     courtyardUm: { xUm: -5100, yUm: -5200, widthUm: 10200, heightUm: 10400 },
     silkscreen: [{ kind: 'rect', xUm: -3300, yUm: -4700, widthUm: 6600, heightUm: 9400 }],
@@ -304,7 +291,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'SW',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('1', -3250, -2250, 1800, 1000, 'in', { pin1: true }),
       thtPad('2', 3250, -2250, 1800, 1000, 'in'),
@@ -327,7 +313,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'BZ',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('1', -3810, 0, 1800, 900, 'anode', { pin1: true, name: '+' }),
       thtPad('2', 3810, 0, 1800, 900, 'cathode', { name: '-' })
@@ -345,7 +330,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'connector',
     mountType: 'tht',
     refPrefix: 'J',
-    minSkillLevel: 'beginner',
     pads: [
       thtPad('1', -2540, 0, 2600, 1300, 'io', { pin1: true }),
       thtPad('2', 2540, 0, 2600, 1300, 'io')
@@ -363,7 +347,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'connector',
     mountType: 'tht',
     refPrefix: 'TP',
-    minSkillLevel: 'beginner',
     pads: [thtPad('1', 0, 0, 2200, 1000, 'io', { name: 'TP' })],
     courtyardUm: { xUm: -1600, yUm: -1600, widthUm: 3200, heightUm: 3200 },
     silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: 1300 }],
@@ -377,7 +360,6 @@ export const CORE_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'mechanical',
     mountType: 'mechanical',
     refPrefix: 'H',
-    minSkillLevel: 'beginner',
     pads: [
       {
         id: '1',

@@ -17,16 +17,10 @@ import { buildCableBreakoutFootprint, synthesizeParametricConnectorFootprint } f
 import { synthesizeBatteryHolderFootprint } from './holder-footprint';
 import { synthesizeMechanicalFootprint } from './standoffs';
 
-const ALL_STATIC_FOOTPRINTS: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS, ...POWER_FOOTPRINTS];
-const coreMap = new Map<string, FootprintDef>(ALL_STATIC_FOOTPRINTS.map((f) => [f.id, f]));
+/** Every footprint that is written down. All others are built from their ID (`FOOTPRINT_BUILDERS`) or from a module. */
+export const FOOTPRINT_LIBRARY: ReadonlyArray<FootprintDef> = [...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS, ...POWER_FOOTPRINTS];
+const libraryById = new Map<string, FootprintDef>(FOOTPRINT_LIBRARY.map((f) => [f.id, f]));
 const dynamicCache = new Map<string, FootprintDef>();
-
-const SKILL_RANK: Readonly<Record<string, number>> = {
-  beginner: 0,
-  intermediate: 1,
-  professional: 2,
-  custom: 2
-};
 
 export function buildParametricHeaderFootprint(
   id: string,
@@ -172,7 +166,7 @@ export function registerDynamicFootprint(def: FootprintDef): FootprintDef {
 }
 
 export function getCachedFootprintDef(id: string): FootprintDef | null {
-  return coreMap.get(id) || dynamicCache.get(id) || null;
+  return libraryById.get(id) || dynamicCache.get(id) || null;
 }
 
 /** Rebuilds a footprint from its ID alone, or says `null` when the ID is not one of its kind. */
@@ -230,12 +224,4 @@ export function getFootprintDef(id: string): FootprintDef | null {
     }
   }
   return null;
-}
-
-export function listPlaceableFootprints(skillPreset: string = 'professional'): ReadonlyArray<FootprintDef> {
-  const maxRank = SKILL_RANK[skillPreset] ?? 2;
-  return ALL_STATIC_FOOTPRINTS.filter((f) => {
-    const req = SKILL_RANK[f.minSkillLevel || 'beginner'] ?? 0;
-    return req <= maxRank;
-  });
 }

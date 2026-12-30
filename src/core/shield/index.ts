@@ -3,7 +3,6 @@
 // Lazy-Loaded Headless Shield PCB Domain Core Barrel (100% DOM-Free)
 export * from './design-rules';
 export * from './grid';
-export * from './footprints-data';
 export * from './footprints';
 export * from './standoffs';
 export {

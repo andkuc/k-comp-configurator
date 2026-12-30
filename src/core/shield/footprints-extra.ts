@@ -38,7 +38,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'L',
-    minSkillLevel: 'beginner',
     pads: [pad('1', -5080, 0, 1750, 900, 'passive'), pad('2', 5080, 0, 1750, 900, 'passive')],
     courtyardUm: { xUm: -6200, yUm: -1800, widthUm: 12400, heightUm: 3600 },
     silkscreen: [
@@ -57,7 +56,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'passive',
     mountType: 'tht',
     refPrefix: 'L',
-    minSkillLevel: 'beginner',
     pads: [pad('1', -1270, 0, 1800, 900, 'passive'), pad('2', 1270, 0, 1800, 900, 'passive')],
     courtyardUm: { xUm: -3400, yUm: -3400, widthUm: 6800, heightUm: 6800 },
     silkscreen: [{ kind: 'circle', cxUm: 0, cyUm: 0, rUm: 3000 }],
@@ -71,7 +69,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'semiconductor',
     mountType: 'tht',
     refPrefix: 'D',
-    minSkillLevel: 'beginner',
     pads: [
       pad('R', -3810, 0, 1650, 850, 'anode', { name: 'R' }),
       pad('COM', -1270, 0, 1650, 850, 'cathode', { pin1: true, name: 'COM' }),
@@ -92,7 +89,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'SW',
-    minSkillLevel: 'beginner',
     pads: [
       pad('1', -2540, 0, 1750, 950, 'in', { pin1: true, name: 'A' }),
       pad('2', 0, 0, 1750, 950, 'io', { name: 'COM' }),
@@ -111,7 +107,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'SW',
-    minSkillLevel: 'beginner',
     pads: [
       pad('1', -4700, 0, 2100, 1200, 'in', { pin1: true, name: 'A' }),
       pad('2', 0, 0, 2100, 1200, 'io', { name: 'COM' }),
@@ -130,7 +125,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'K',
-    minSkillLevel: 'beginner',
     pads: [
       pad('COIL1', -6100, -6000, 2200, 1200, 'in', { pin1: true, name: 'COIL+' }),
       pad('COIL2', -6100, 6000, 2200, 1200, 'in', { name: 'COIL-' }),
@@ -150,7 +144,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'K',
-    minSkillLevel: 'beginner',
     pads: [
       pad('COIL1', -5080, -3810, 1900, 1000, 'in', { pin1: true, name: 'COIL+' }),
       pad('COIL2', -5080, 3810, 1900, 1000, 'in', { name: 'COIL-' }),
@@ -170,7 +163,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'electromech',
     mountType: 'tht',
     refPrefix: 'K',
-    minSkillLevel: 'intermediate',
     pads: [
       pad('COIL1', -11000, -3750, 2200, 1200, 'in', { pin1: true, name: 'A1' }),
       pad('COIL2', -11000, 3750, 2200, 1200, 'in', { name: 'A2' }),
@@ -193,7 +185,6 @@ export const EXTRA_FOOTPRINTS: ReadonlyArray<FootprintDef> = [
     category: 'ic',
     mountType: 'tht',
     refPrefix: 'U',
-    minSkillLevel: 'beginner',
     pads: [
       pad('1', -2540, 0, 1900, 1100, 'in', { pin1: true, name: '1' }),
       pad('2', 0, 0, 1900, 1100, 'gnd', { name: '2' }),

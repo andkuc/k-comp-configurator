@@ -23,7 +23,6 @@ import {
   getFootprintDef,
   getOutlineBoundsUm,
   getPartCourtyardBoundsUm,
-  listPlaceableFootprints,
   resolveAllPads,
   syncBoardBaseHeaders
 } from '../core/shield';
@@ -121,12 +120,7 @@ describe('Shield PCB Headless Core (v0.5.0-a)', () => {
     expect(ePads.find((p) => p.refDes === 'J3' && p.padId === '22')).toMatchObject({ xUm: 24130, yUm: 64770 });
   });
 
-  it('filters SMD footprints by skill preset and executes transactional CommandStack undo/redo while protecting locked headers', () => {
-    const beginnerFps = listPlaceableFootprints('beginner');
-    const proFps = listPlaceableFootprints('professional');
-    expect(beginnerFps.some((f) => f.mountType === 'smd')).toBe(false);
-    expect(proFps.some((f) => f.mountType === 'smd')).toBe(true);
-
+  it('executes transactional CommandStack undo/redo while protecting locked headers', () => {
     const board = BOARDS['kcomp-v2'];
     let doc = createShieldFromBoard(board);
     const stack = new ShieldCommandStack();

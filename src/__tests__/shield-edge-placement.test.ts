@@ -7,7 +7,7 @@ import { CATALOG } from '../catalog';
 import { addDiscretePart, createEmptyCircuit, syncHardwareAndCircuitToShield } from '../core/circuit';
 import { createPlacementArea, placeNewParts } from '../core/circuit/shield-placement';
 import {
-  CORE_FOOTPRINTS,
+  FOOTPRINT_LIBRARY,
   createShieldFromBoard,
   getFootprintDef,
   getOutlineBoundsUm,
@@ -19,8 +19,6 @@ import {
   runShieldPreflightCheck,
   type ShieldDiagnosticIssue
 } from '../core/shield';
-import { EXTRA_FOOTPRINTS } from '../core/shield/footprints-extra';
-import { POWER_FOOTPRINTS } from '../core/shield/footprints-power';
 import { pointInBoardUm } from '../core/shield/routing/geom';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument, CircuitPartInstance, PlacedShieldPart, ShieldDocument, ShieldTraceSegment } from '../types';
 import { ESP32, KCOMP, withPart } from './helpers/section-scenes';
@@ -82,7 +80,7 @@ function pcbInFront(doc: ShieldDocument, part: PlacedShieldPart): number {
 describe('#192 the side with the opening', () => {
   it('is the same for all connectors: that of the pads in front, as they are drawn', () => {
     const ids = [
-      ...[...CORE_FOOTPRINTS, ...EXTRA_FOOTPRINTS, ...POWER_FOOTPRINTS].map((f) => f.id),
+      ...FOOTPRINT_LIBRARY.map((f) => f.id),
       ...[2, 3, 4, 5, 6].map((n) => `Terminal_5.08mm_${n}P`),
       'PinHeader_1x4_P2.54mm_Horizontal',
       'PinSocket_1x4_P2.54mm_Horizontal'
