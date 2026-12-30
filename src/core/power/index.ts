@@ -19,5 +19,6 @@ export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type 
 export { endOfWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyNetMove } from './own-supply';
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
-export { traceSupplyLead } from './supply-path';
+export { LEAD_STEPS, traceSupplyLead } from './supply-path';
+export { findWay, type StepTable } from './ways';
 export type { SupplySetup } from './supply-report';

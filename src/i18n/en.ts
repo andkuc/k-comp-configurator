@@ -207,6 +207,7 @@ const locale: LocaleDefinition = {
     'supply.cellMilliohm': 'Internal resistance per cell',
     'supply.volts': 'Voltage',
     'supply.maxMa': 'Largest current',
+    'supply.loadMa': 'Largest current of the load',
     'supply.auto': 'automatic',
     'supply.cardTitle': 'Supply',
     'supply.ok': '{rail} stays stable for about {hours}.',

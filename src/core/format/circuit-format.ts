@@ -30,7 +30,6 @@ export const CIRCUIT_FORMAT: Shape<CircuitDocument> = object<CircuitDocument>({
     kind: NET_KIND,
     scope: choice({ board: true, 'circuit-internal': true }),
     boardPinIds: list(id()),
-    maxCurrentMa: optional(number()),
     nominalVoltageV: optional(number())
   })),
   customParts: optional(list(PART_FORMAT)),

@@ -32,7 +32,6 @@ export interface ElectricalNet {
   partEndpoints: PartEndpoint[];
   uartKind?: 'hw' | 'sw';
   uartChannel?: number;
-  maxCurrentMa?: number;
   nominalVoltageV?: number;
 }
 

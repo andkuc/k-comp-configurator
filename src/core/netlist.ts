@@ -79,7 +79,6 @@ function addCircuit(nets: NetMap, circuit: CircuitDocument, modulePins: Readonly
       kind: def?.kind ?? 'signal',
       scope: def?.scope ?? 'circuit-internal',
       boardPinIds: [...(def?.boardPinIds ?? [])],
-      maxCurrentMa: def?.maxCurrentMa,
       nominalVoltageV: def?.nominalVoltageV
     };
   });

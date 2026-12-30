@@ -8,7 +8,7 @@ import {
   type DiscretePartDef
 } from '../../types';
 import { BASIC_DISCRETE_PARTS } from './parts-data-basic';
-import { LEAD_PLACE, POWER_PARTS } from './power-parts';
+import { LEAD_PLACE, LOAD_CURRENT, POWER_PARTS } from './power-parts';
 
 export const DISCRETE_CATEGORY_ORDER: ReadonlyArray<DiscretePartCategory> = [
   'passive',
@@ -298,7 +298,8 @@ const EXTENDED_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
           { value: 'horizontal', label: '90° Angled (Horizontal)' }
         ],
         defaultValue: 'vertical'
-      }
+      },
+      LOAD_CURRENT
     ],
     defaultParams: { pinCount: 4, gender: 'male', orientation: 'vertical' },
     defaultValueLabel: 'Header 1×4',
@@ -324,7 +325,8 @@ const EXTENDED_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
         kind: 'select',
         options: ['2', '3', '4', '5', '6'].map((n) => ({ value: n, label: `${n}-Pin (RM 5.08 mm)` })),
         defaultValue: '2'
-      }
+      },
+      LOAD_CURRENT
     ],
     defaultParams: { pinCount: 2 },
     defaultValueLabel: 'Term 2P',

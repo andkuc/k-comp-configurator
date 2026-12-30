@@ -208,6 +208,7 @@ const locale: LocaleDefinition = {
     'supply.cellMilliohm': 'Innenwiderstand je Zelle',
     'supply.volts': 'Spannung',
     'supply.maxMa': 'Größter Strom',
+    'supply.loadMa': 'Größter Strom des Verbrauchers',
     'supply.auto': 'automatisch',
     'supply.cardTitle': 'Versorgung',
     'supply.ok': '{rail} bleibt etwa {hours} stabil.',

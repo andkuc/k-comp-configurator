@@ -208,6 +208,7 @@ const locale: LocaleDefinition = {
     'supply.cellMilliohm': 'Rezistenca e brendshme për qelizë',
     'supply.volts': 'Tensioni',
     'supply.maxMa': 'Rryma maksimale',
+    'supply.loadMa': 'Rryma maksimale e ngarkesës',
     'supply.auto': 'automatike',
     'supply.cardTitle': 'Ushqimi',
     'supply.ok': '{rail} qëndron e qëndrueshme rreth {hours}.',

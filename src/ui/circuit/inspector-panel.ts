@@ -13,6 +13,7 @@ import {
   resolvePartPins
 } from '../../core/circuit';
 import { html, type Html } from '../../core/html';
+import { findSourceConnector, isSourcePart } from '../../core/power';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { settingsStore } from '../../store/settings';
@@ -48,19 +49,26 @@ export interface CircuitInspectorCallbacks extends SupplyCardCallbacks, HolderSe
   readonly onOpenShield: () => void;
 }
 
-/** Fields for the expert are offered from their level on, those of a lead only there; both always once they hold a value of their own. */
-function isFieldShown(spec: DiscretePartParamSpec, part: CircuitPartInstance, isInLead: boolean): boolean {
-  const { hiddenWhen, minLevel, onlyInLead } = spec;
+type Place = NonNullable<DiscretePartParamSpec['onlyAt']>;
+
+function isAt(place: Place, doc: CircuitDocument, part: CircuitPartInstance, supplies: ReadonlyArray<SupplyStatus>): boolean {
+  if (place === 'lead') return supplies.some((s) => s.leadRefs.includes(part.refDes));
+  return !doc.parts.some((p) => isSourcePart(p) && findSourceConnector(doc, p)?.id === part.id);
+}
+
+/** Fields for the expert are offered from their level on, those of one place only there; both always once they hold a value of their own. */
+function isFieldShown(spec: DiscretePartParamSpec, part: CircuitPartInstance, isPartAt: (place: Place) => boolean): boolean {
+  const { hiddenWhen, minLevel, onlyAt } = spec;
   if (hiddenWhen && String(part.params[hiddenWhen.key]) === hiddenWhen.equals) return false;
   if (String(part.params[spec.key] ?? spec.defaultValue) !== String(spec.defaultValue)) return true;
-  if (onlyInLead && !isInLead) return false;
+  if (onlyAt && !isPartAt(onlyAt)) return false;
   if (!minLevel) return true;
   const level = settingsStore.getBasePreset();
   return level === 'professional' || level === minLevel;
 }
 
-function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, isInLead: boolean): Html | null {
-  const shown = def.paramsSchema.filter((spec) => isFieldShown(spec, part, isInLead));
+function renderValueEditorHtml(part: CircuitPartInstance, def: DiscretePartDef, isPartAt: (place: Place) => boolean): Html | null {
+  const shown = def.paramsSchema.filter((spec) => isFieldShown(spec, part, isPartAt));
   if (shown.length === 0) return null;
 
   const fields = shown
@@ -214,7 +222,7 @@ export function renderCircuitInspectorHtml(
             <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${selectedPart.id}" title="${t('circuit.removePart')}">✕</button>
           </div>
           ${renderSupplyCardHtml(design, doc, status, settingsStore.getBasePreset() === 'professional')}
-          ${renderValueEditorHtml(selectedPart, selectedDef, supplies.some((s) => s.leadRefs.includes(selectedPart.refDes)))}
+          ${renderValueEditorHtml(selectedPart, selectedDef, (place) => isAt(place, doc, selectedPart, supplies))}
           ${renderHolderSectionHtml(selectedPart, status, settingsStore.getBasePreset())}
           ${renderPinWiringHtml(board, doc, selectedPart, selectedDef, pendingPinKey)}
         </div>`

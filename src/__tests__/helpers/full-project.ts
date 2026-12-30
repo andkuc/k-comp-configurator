@@ -78,7 +78,7 @@ const PART: DiscretePartDef = {
   ],
   paramsSchema: [
     { key: 'gain', label: 'Gain', labelKey: 'own.gain', kind: 'select', options: [{ value: 'high', label: 'High', labelKey: 'own.high' }], defaultValue: 'high' },
-    { key: 'limit', label: 'Limit', kind: 'number', unit: 'mT', min: 1, max: 9, step: 1, defaultValue: 5, zeroIsAuto: true, minLevel: 'intermediate', onlyInLead: false, hiddenWhen: { key: 'gain', equals: 'low' } },
+    { key: 'limit', label: 'Limit', kind: 'number', unit: 'mT', min: 1, max: 9, step: 1, defaultValue: 5, zeroIsAuto: true, minLevel: 'intermediate', onlyAt: 'load', hiddenWhen: { key: 'gain', equals: 'low' } },
     { key: 'pull', label: 'Pull', kind: 'ohm', defaultValue: 10000 },
     { key: 'latch', label: 'Latch', kind: 'boolean', defaultValue: true }
   ],
@@ -131,8 +131,8 @@ function fullCircuit(boardId: string, pinId: string): CircuitDocument {
     parts: doc.parts.map((p) => (p === own ? { ...p, wireWaypoints: { '3': [{ x: 690, y: 120 }] } } : p)),
     nets: [
       ...['NET_5V', 'NET_GND', signal].map((id) => ({ id, label: id.slice(4), kind: id === signal ? 'signal' : id === 'NET_GND' ? 'gnd' : 'power', scope: 'board', boardPinIds: id === signal ? [pinId] : [] }) as const),
-      { id: 'NET_LED', label: 'LED anode', kind: 'signal', scope: 'circuit-internal', boardPinIds: [], maxCurrentMa: 20 },
-      { id: 'NET_VBAT', label: 'Battery', kind: 'power', scope: 'circuit-internal', boardPinIds: [], maxCurrentMa: 500, nominalVoltageV: 6 }
+      { id: 'NET_LED', label: 'LED anode', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] },
+      { id: 'NET_VBAT', label: 'Battery', kind: 'power', scope: 'circuit-internal', boardPinIds: [], nominalVoltageV: 6 }
     ]
   };
 }

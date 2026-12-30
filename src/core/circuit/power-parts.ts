@@ -18,12 +18,22 @@ const MEASURED_MA = {
 
 /** For parts of a lead. Without the parameter a part goes on the Shield, as it always did. */
 export const LEAD_PLACE = {
-  key: 'place', label: 'Place', labelKey: 'supply.place', kind: 'select', defaultValue: 'shield', onlyInLead: true,
+  key: 'place', label: 'Place', labelKey: 'supply.place', kind: 'select', defaultValue: 'shield', onlyAt: 'lead',
   options: [
     { value: 'shield', label: 'On the Shield', labelKey: 'supply.placeShield' },
     { value: 'cable', label: 'In the cable', labelKey: 'supply.placeCable' }
   ]
 } as const;
+
+/** For connectors. Without a load, a part does not have the parameter at all. */
+export const LOAD_CURRENT = {
+  key: 'loadMa', label: 'Largest current of the load', labelKey: 'supply.loadMa', kind: 'number', unit: 'mA',
+  min: 0, max: 10_000, step: 100, defaultValue: 0, minLevel: 'professional', onlyAt: 'load'
+} as const;
+
+/** The largest current of the load at a connector (mA), 0 without one. */
+export const loadMaOf = ({ params }: Pick<CircuitPartInstance, 'params'>): number =>
+  Math.min(LOAD_CURRENT.max, Math.max(0, Math.round(Number(params[LOAD_CURRENT.key])) || 0));
 
 export const isInCable = (params: CircuitPartInstance['params']): boolean => params.place === 'cable';
 
@@ -147,7 +157,8 @@ export const POWER_PARTS: ReadonlyArray<DiscretePartDef> = [
       { id: '2', name: 'Pin 2', electricalRole: 'io' }
     ],
     paramsSchema: [
-      { key: 'pinCount', label: 'Poles', kind: 'select', defaultValue: '2', options: XH_PIN_COUNTS.map((n) => ({ value: String(n), label: `${n}-Pin (RM 2.5 mm)` })) }
+      { key: 'pinCount', label: 'Poles', kind: 'select', defaultValue: '2', options: XH_PIN_COUNTS.map((n) => ({ value: String(n), label: `${n}-Pin (RM 2.5 mm)` })) },
+      LOAD_CURRENT
     ],
     defaultParams: { pinCount: 2 },
     defaultValueLabel: 'XH 2P',

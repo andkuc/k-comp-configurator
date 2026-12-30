@@ -7,7 +7,7 @@ import { HOLDER_KEYS, readHolderEntries, resolveBatteryHolder } from '../shield/
 import { fuseFootprintId, xhFootprintId } from '../shield/footprints-power';
 import { batteryPackageId } from '../shield/holder-footprint';
 import { RELAY_DPDT_PINS, RELAY_SPDT_PINS } from './parts-data';
-import { isInCable, XH_PIN_COUNTS } from './power-parts';
+import { isInCable, LOAD_CURRENT, loadMaOf, XH_PIN_COUNTS } from './power-parts';
 import { formatCapacitanceLabel, formatInductanceLabel, formatResistanceOhm } from './resistor-color';
 
 export type PartParams = Readonly<Record<string, number | string | boolean>>;
@@ -109,6 +109,18 @@ function leadPart(traits: PartTraits & Required<Pick<PartTraits, 'normalize'>>):
   };
 }
 
+/** Connectors a motor or a lamp can hang on. Its current is stored only when there is one, so every other connector keeps its parameters. */
+function loadPart(traits: PartTraits & Required<Pick<PartTraits, 'normalize'>>): PartTraits {
+  return {
+    ...traits,
+    normalize: (p) => {
+      const { set, valueLabel } = traits.normalize(p);
+      const loadMa = loadMaOf({ params: p });
+      return loadMa ? { set: { ...set, [LOAD_CURRENT.key]: loadMa }, valueLabel } : { set, drop: [LOAD_CURRENT.key], valueLabel };
+    }
+  };
+}
+
 export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
   resistor: {
     normalize: (p) => {
@@ -190,7 +202,7 @@ export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
     packageId: (p) => `DIP_${dipPins(p)}_W7.62mm`,
     normalize: (p) => ({ set: { pinCount: dipPins(p) }, valueLabel: `DIP-${dipPins(p)}` })
   },
-  'pin-header': {
+  'pin-header': loadPart({
     pins: (p) => numberedPins(headerPins(p)),
     packageId: (p) =>
       `${headerGender(p) === 'female' ? 'PinSocket' : 'PinHeader'}_1x${headerPins(p)}_P2.54mm_${headerOrientation(p) === 'horizontal' ? 'Horizontal' : 'Vertical'}`,
@@ -199,17 +211,17 @@ export const PART_TRAITS: Readonly<Record<string, PartTraits>> = {
       const kind = set.gender === 'female' ? 'Socket' : 'Header';
       return { set, valueLabel: `${kind} 1×${set.pinCount}${set.orientation === 'horizontal' ? ' 90°' : ''}` };
     }
-  },
-  terminal: {
+  }),
+  terminal: loadPart({
     pins: (p) => numberedPins(terminalPins(p)),
     packageId: (p) => `Terminal_5.08mm_${terminalPins(p)}P`,
     normalize: (p) => ({ set: { pinCount: terminalPins(p) }, valueLabel: `Term ${terminalPins(p)}P` })
-  },
-  'jst-xh': {
+  }),
+  'jst-xh': loadPart({
     pins: (p) => numberedPins(xhPins(p)),
     packageId: (p) => xhFootprintId(xhPins(p)),
     normalize: (p) => ({ set: { pinCount: xhPins(p) }, valueLabel: `XH ${xhPins(p)}P` })
-  },
+  }),
   battery: {
     packageId: batteryPackageId,
     onShield: (p) => resolveBatteryHolder(p).mount !== 'beside',

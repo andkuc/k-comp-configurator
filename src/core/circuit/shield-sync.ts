@@ -16,6 +16,7 @@ import {
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import { keepParts } from './circuit-nets';
+import { listLoadCurrents } from './load-currents';
 import { isRequiredPin } from '../pin-tiers';
 import { listModuleLoads, listOwnSupplyNets, type OwnSupplyNet } from '../power';
 import {
@@ -103,16 +104,17 @@ function netOfModulePin(board: BoardProfile, own: CircuitDocument | null, inst: 
   return boardPin ? resolveBoardNet(board, boardPin).id : null;
 }
 
-function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, supply: OwnSupplyNet | undefined): ShieldNetDef {
+function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, supply: OwnSupplyNet | undefined, loadMa = 0): ShieldNetDef {
+  const maxCurrentMa = (supply?.maxCurrentMa ?? 0) + loadMa;
   return {
     id: cn.id,
     label: cn.label,
     kind: supply ? 'power' : cn.kind,
     scope: cn.scope === 'board' ? 'board' : 'shield-internal',
     boardPinIds: [...cn.boardPinIds],
-    ...(cn.maxCurrentMa !== undefined ? { maxCurrentMa: cn.maxCurrentMa } : {}),
     ...(cn.nominalVoltageV !== undefined ? { nominalVoltageV: cn.nominalVoltageV } : {}),
     ...supply,
+    ...(maxCurrentMa > 0 ? { maxCurrentMa } : {}),
     ...(prev?.traceWidthOverrideUm !== undefined ? { traceWidthOverrideUm: prev.traceWidthOverrideUm } : {})
   };
 }
@@ -203,9 +205,10 @@ function mergeNets(
   const netMap = new Map(before.map((n) => [n.id, n]));
   const onPads = new Set(parts.flatMap((p) => Object.values(p.padNets)));
   const onShield = new Set(circuit?.nets.map((n) => n.id));
+  const loads = own ? listLoadCurrents(own) : new Map<string, number>();
   for (const n of own?.nets ?? []) {
     // A net that only a servo and its battery share is not in the circuit of the Shield, but its pad is.
-    if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id)));
+    if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id), loads.get(n.id)));
   }
   return [...netMap.values()];
 }

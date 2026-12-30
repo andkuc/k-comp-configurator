@@ -67,8 +67,11 @@ export interface DiscretePartParamSpec {
   readonly minLevel?: 'intermediate' | 'professional';
   /** The field has no meaning while another parameter has this value. */
   readonly hiddenWhen?: { readonly key: string; readonly equals: string };
-  /** The field is offered only while the part lies in the lead of a battery or adapter, or once it holds a value of its own. */
-  readonly onlyInLead?: boolean;
+  /**
+   * The field is offered only in this place, or once it holds a value of its own: `lead` is the way from a battery or adapter to
+   * what it feeds, `load` a connector where neither of the two plugs in.
+   */
+  readonly onlyAt?: 'lead' | 'load';
 }
 
 /**
@@ -122,7 +125,6 @@ export interface CircuitNetDef {
   readonly kind: 'power' | 'gnd' | 'i2c' | 'uart' | 'reset' | 'signal';
   readonly scope: 'board' | 'circuit-internal';
   readonly boardPinIds: ReadonlyArray<string>;
-  readonly maxCurrentMa?: number;
   readonly nominalVoltageV?: number;
 }
 

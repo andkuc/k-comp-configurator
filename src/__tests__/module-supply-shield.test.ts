@@ -83,6 +83,13 @@ describe('the net of a servo with its own battery on the Shield', () => {
     expect([nets.get(plugNet.id)!.voltageV, +nets.get(servoNet.id)!.voltageV.toFixed(1)]).toEqual([6, 6]);
   });
 
+  it('a motor at a terminal on the same battery comes on top of the servo (#234)', async () => {
+    await design('kcomp-v2', ['sg90-180'], { connector: 'jst-xh' });
+    const servoNet = netAt(shieldOf(), 'sg90-180', '5V')!.id;
+    state.circuit = addDiscretePart(state.circuit!, 'terminal', { params: { loadMa: 1500 }, pinNets: { '1': servoNet, '2': 'NET_GND' } }).doc;
+    expect(shieldOf().nets.filter((n) => n.ownSupply).map((n) => n.maxCurrentMa)).toEqual([2100, 2100]);
+  });
+
   it('no two parts have the same name: the plug of the servo gives way to the connector of the lab sheet', async () => {
     const names = (doc: ShieldDocument): string[] => doc.parts.filter((p) => p.refDes.startsWith('J') && p.role !== 'base-header').map((p) => `${p.valueLabel}:${p.refDes}`).sort();
     await design('kcomp-v2', ['sg90-180']);
