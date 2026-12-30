@@ -3,7 +3,7 @@
 // Shield Stacks for the Section Tests (#161): the Project of the Section Concept, a Milled Board & a Carrier With Every Mount Mode
 import { BOARDS } from '../../boards';
 import { CATALOG } from '../../catalog';
-import { syncHardwareAndCircuitToShield } from '../../core/circuit';
+import { addDiscretePart, createEmptyCircuit, syncHardwareAndCircuitToShield } from '../../core/circuit';
 import {
   LAB_CNC_RULES,
   buildMechanicalAssemblyIR,
@@ -23,6 +23,7 @@ import {
 import type {
   BoardProfile,
   CatalogData,
+  CircuitDocument,
   CopperLayerId,
   MechanicalAssemblyIR,
   PlacedShieldPart,
@@ -62,10 +63,29 @@ export function stackOf(board: BoardProfile, doc: ShieldDocument): TestStack {
   return { board, doc, assembly, scene: buildShieldSolids({ assembly, doc, pours }) };
 }
 
+/**
+ * Puts a part on the Shield without a circuit. That is enough for everything that only looks at a Shield; the app takes such a
+ * part off again when it syncs, unless it is a mechanical one (#222). For the app itself: `circuitOf()` and `placedAt()`.
+ */
 export function withPart(doc: ShieldDocument, footprintId: string, at: PointUm, extra: Partial<PlacedShieldPart> = {}): ShieldDocument {
   const part = createPlacedPart(doc, footprintId, at.xUm, at.yUm);
   if (!part) throw new Error(`no footprint ${footprintId}`);
   return { ...doc, parts: [...doc.parts, { ...part, ...extra }] };
+}
+
+type PartOptions = Parameters<typeof addDiscretePart>[2];
+/** A circuit of these parts, each under a short ID that is its name, too: `r1` is R1. */
+export function circuitOf(board: BoardProfile, parts: Readonly<Record<string, readonly [partDefId: string, options?: PartOptions]>>, nets: CircuitDocument['nets'] = []): CircuitDocument {
+  const doc = Object.entries(parts).reduce((before, [id, [partDefId, options]]) => {
+    const { doc: after, part } = addDiscretePart(before, partDefId, { refDes: id.toUpperCase(), ...options });
+    return { ...after, parts: after.parts.map((p) => (p === part ? { ...p, id } : p)) };
+  }, createEmptyCircuit(board.id));
+  return { ...doc, nets };
+}
+
+/** The same Shield with these parts moved, turned or put on the other side. */
+export function placedAt(doc: ShieldDocument, places: Readonly<Record<string, Partial<PlacedShieldPart>>>): ShieldDocument {
+  return { ...doc, parts: doc.parts.map((p) => ({ ...p, ...places[p.id] })) };
 }
 
 export function padOf(doc: ShieldDocument, name: string): ResolvedPad {
@@ -88,8 +108,8 @@ interface ModuleSpec {
   readonly side?: PlacedShieldPart['side'];
 }
 
-/** Modules as the app places them; a second pass gives each the wanted mount mode and place. */
-export function withModules(board: BoardProfile, existingShield: ShieldDocument, modules: ReadonlyArray<ModuleSpec>): ShieldDocument {
+/** Modules and the parts of a circuit as the app places them; a second pass gives each module the wanted mount mode and place. */
+export function withModules(board: BoardProfile, existingShield: ShieldDocument, modules: ReadonlyArray<ModuleSpec>, circuit: CircuitDocument | null = null): ShieldDocument {
   const activeModules = modules.map((m, i) => ({
     instanceId: `m${i}`,
     compId: m.id,
@@ -98,7 +118,7 @@ export function withModules(board: BoardProfile, existingShield: ShieldDocument,
     customPos: null,
     rotation: 0
   }));
-  const input = { board, catalog: ANY_MODE_CATALOG, activeModules, circuit: null };
+  const input = { board, catalog: ANY_MODE_CATALOG, activeModules, circuit };
   const { doc } = syncHardwareAndCircuitToShield({ ...input, existingShield });
   const wanted = (p: PlacedShieldPart): ModuleSpec | undefined => modules[activeModules.findIndex((m) => m.instanceId === p.sourceModuleInstanceId)];
   const patched = { ...doc, parts: doc.parts.map((p) => (wanted(p)?.mode ? { ...p, moduleBridgeMode: wanted(p)!.mode } : p)) };
@@ -124,21 +144,28 @@ export function moduleBelow(start: ShieldDocument, id: string, mode: ShieldModul
 
 const I2C = { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' };
 
+/** What is on D9 of the weather station: an LED with its resistor. */
+export const STATION_CIRCUIT = circuitOf(
+  KCOMP,
+  {
+    r1: ['resistor', { preferredPackageId: 'R_Axial_RM10.16', pinNets: { '1': 'NET_D9', '2': 'net_led' } }],
+    d1: ['led', { preferredPackageId: 'LED_SMD_0805', pinNets: { A: 'net_led', K: 'NET_GND' } }]
+  },
+  [{ id: 'net_led', label: 'LED1', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] }]
+);
+
 /**
  * The project in which the two faults of the section concept came up: the weather station on the compact Shield with a
  * resistor and an LED on D9, everything where it was in the app. Pin 1 of R1 stands right above C11.
  */
 export function stationDoc(): ShieldDocument {
-  let doc = withModules(KCOMP, createShieldFromBoard(KCOMP), [
+  const doc = withModules(KCOMP, createShieldFromBoard(KCOMP), [
     { id: 'bmp280', pinMap: I2C, at: { xUm: 38_500, yUm: 22_000 } },
     { id: 'aht10', pinMap: { VIN: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' }, at: { xUm: 37_800, yUm: 42_500 } },
     { id: 'mq135', pinMap: { VCC: '5V', GND: 'GND', AO: 'A3' }, at: { xUm: 57_200, yUm: 36_200 } },
     { id: 'ds18b20', pinMap: { '5V': '5V', GND: 'GND', DQ: 'D8' }, at: { xUm: 51_000, yUm: 14_600 } }
-  ]);
-  const led = { id: 'net_led', label: 'LED1', kind: 'signal', scope: 'shield-internal', boardPinIds: [] } as const;
-  doc = { ...doc, nets: [...doc.nets, led] };
-  doc = withPart(doc, 'R_Axial_RM10.16', { xUm: 20_000, yUm: 22_290 }, { id: 'r1', refDes: 'R1', rotationDeg: 90, padNets: { '1': 'NET_D9', '2': led.id } });
-  return withPart(doc, 'LED_SMD_0805', { xUm: 20_000, yUm: 37_000 }, { id: 'd1', refDes: 'D1', rotationDeg: 90, padNets: { A: led.id, K: 'NET_GND' } });
+  ], STATION_CIRCUIT);
+  return placedAt(doc, { r1: { xUm: 20_000, yUm: 22_290, rotationDeg: 90 }, d1: { xUm: 20_000, yUm: 37_000, rotationDeg: 90 } });
 }
 
 /** Lets the routing assist close one open connection after the other, the shortest first, as the button does. */

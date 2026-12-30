@@ -5,7 +5,7 @@ import { boardOf, boardSupportsExternalModules } from '../../boards';
 import { CATALOG } from '../../catalog';
 import { addDiscretePart, createEmptyCircuit, resolveBoardPinNetDef, syncHardwareAndCircuitToShield } from '../../core/circuit';
 import {
-  createDefaultGndZone, createPlacedPart, createRuleVia, createShieldFromBoard, instantiateCircuitPattern, makeDefaultStandoffParams
+  createDefaultGndZone, createPlacedPart, createRuleVia, createShieldFromBoard, makeDefaultStandoffParams
 } from '../../core/shield';
 import {
   addCodeBlock, addComponent, serializeProjectDocument, setCircuit, setInstanceI2CAddress, setProjectName, setWirePath
@@ -142,7 +142,6 @@ function fullCircuit(boardId: string, pinId: string): CircuitDocument {
 function fullShield(boardId: string, pinId: string): ShieldDocument {
   const board = boardOf({ boardId });
   const synced = syncHardwareAndCircuitToShield({ board, catalog: CATALOG, activeModules: state.active, circuit: state.circuit, existingShield: createShieldFromBoard(board) }).doc;
-  const bundle = instantiateCircuitPattern({ doc: synced, board, patternId: 'status-led', label: 'Alarm', boardPinId: pinId, originXUm: 30000, originYUm: 45000 });
   const standoff = createPlacedPart(synced, 'TestPoint_1mm', 12000, 40000)!;
   const signal = resolveBoardPinNetDef(board, pinId).id;
   const zone = createDefaultGndZone(synced, 'B.Cu');
@@ -159,15 +158,12 @@ function fullShield(boardId: string, pinId: string): ShieldDocument {
     },
     nets: [
       ...synced.nets.map((n) => (n.id === 'NET_GND' ? { ...n, traceWidthOverrideUm: 600 } : n)),
-      ...bundle.newNets,
       { id: 'NET_EXTRA', label: 'Extra supply', kind: 'power', scope: 'shield-internal', boardPinIds: [], ownSupply: 'source', maxCurrentMa: 100, nominalVoltageV: 9 }
     ],
     parts: [
       ...synced.parts,
-      ...bundle.parts,
       { ...standoff, id: 'part_standoff', refDes: 'H9', footprintId: 'Standoff_M3x11_Hex_FF', role: 'standoff', valueLabel: 'Standoff', locked: false, standoff: { ...makeDefaultStandoffParams(11), flipStud: false } }
     ],
-    patterns: [...synced.patterns, bundle.instance],
     traces: [{ id: 'tr_1', netId: signal, layer: 'F.Cu', x1Um: 30000, y1Um: 45000, x2Um: 34000, y2Um: 45000, widthUm: 300 }],
     vias: [{ ...createRuleVia(synced, 'NET_GND', 38000, 40000), id: 'via_1' }],
     zones: [zone, { ...zone, id: 'zone_own', netId: signal, layer: 'F.Cu', priority: 1, poured: true, polygon: SQUARE.map((p) => at(p, p.xUm + 40000, p.yUm + 30000)) }],

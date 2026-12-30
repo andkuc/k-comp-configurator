@@ -95,8 +95,7 @@ describe('#175 the sync', () => {
       const inSchematic = syncHardwareAndCircuitToShield({ ...input, includeOffBoard: true }).doc;
       expect(moduleIn(inSchematic), id).toMatchObject({ sourceModuleCompId: id });
       expect(Object.keys(moduleIn(inSchematic)!.padNets), id).toHaveLength(4);
-      const { doc, summary } = syncHardwareAndCircuitToShield({ ...input, existingShield: inSchematic });
-      expect([moduleIn(doc), summary.removedCount], id).toEqual([undefined, 1]);
+      expect(moduleIn(syncHardwareAndCircuitToShield({ ...input, existingShield: inSchematic }).doc), id).toBeUndefined();
     }
   });
 });

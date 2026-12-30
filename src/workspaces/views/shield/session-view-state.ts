@@ -16,7 +16,6 @@ import type {
   ShieldTraceSegment,
   ShieldVia
 } from '../../../types';
-import type { ShieldSyncSummary } from '../../../core/circuit';
 import {
   DEFAULT_SHIELD_LAYER_VISIBILITY,
   EMPTY_GROUP_SELECTION,
@@ -76,7 +75,6 @@ export class ShieldSessionViewState {
   assembly: MechanicalAssemblyIR | null = null;
   pours: ComputedCopperPourReport | null = null;
   preflight: PreflightCoachReport | null = null;
-  lastSync: ShieldSyncSummary | null = null;
   cachedPads: ReadonlyArray<ResolvedPad> = [];
   board: BoardProfile | null = null;
   readonly commands = new ShieldCommandStack(100);

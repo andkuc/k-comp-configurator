@@ -10,23 +10,23 @@ import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { getOverlayPalette } from '../workspaces/views/shield/overlay-palette';
 import { drawLiveRouteAndAStar } from '../workspaces/views/shield/overlay-renderer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { KCOMP, padOf, withPart } from './helpers/section-scenes';
+import { circuitOf, KCOMP, padOf, placedAt, withModules, withPart } from './helpers/section-scenes';
 import { derive, state } from './helpers/project-state';
 
 /** A resistor whose first pad is on +5V. Right below the pin header the way out of that pad passes the pin D13 too closely. */
+const R1 = circuitOf(KCOMP, { r1: ['resistor', { pinNets: { '1': 'NET_5V' } }] });
 const withResistor = (at: { xUm: number; yUm: number }): ShieldDocument =>
-  withPart(createShieldFromBoard(KCOMP), 'R_Axial_RM10.16', at, { refDes: 'R1', padNets: { '1': 'NET_5V' } });
+  placedAt(withModules(KCOMP, createShieldFromBoard(KCOMP), [], R1), { r1: { ...at, rotationDeg: 0 } });
 const tightDoc = (): ShieldDocument => withResistor({ xUm: 33_500, yUm: 11_000 });
 const roomyDoc = (): ShieldDocument => withResistor({ xUm: 40_000, yUm: 30_000 });
 
 const clearanceErrors = (doc: ShieldDocument): number => runShieldDrc(doc, KCOMP).filter((i) => i.code === 'DRC_CLEARANCE').length;
 
 beforeEach(() => {
-  state.shield = null;
-  state.active = [];
+  Object.assign(state, { active: [], circuit: null, shield: null });
 });
 afterEach(() => {
-  state.shield = null;
+  Object.assign(state, { circuit: null, shield: null });
 });
 
 describe('#179 the route itself', () => {
@@ -142,7 +142,7 @@ describe('#179 the workspace', () => {
     document.body.innerHTML = '<div id="host"></div>';
     settingsStore.applyPreset('professional');
     setWidth(width);
-    state.shield = doc;
+    Object.assign(state, { circuit: R1, shield: doc });
     mod = createShieldWorkspaceModule();
     mod.mount(q('#host')!, {
       getDerived: () => ({ ...derive(), board: KCOMP }),

@@ -71,9 +71,9 @@ describe.each(SHIELDS)('#166 a new part on %s, %s', (boardId, preset) => {
     expectNothingMoved(before, after);
   });
 
-  it('and beside one that is only on the Shield, in a project without a circuit', () => {
+  it('and beside a standoff, which is only on the Shield', () => {
     const { xUm, yUm } = partOf(sync(board, bare(), modules('bmp280')), { role: 'module-bridge' });
-    const before = withPart(bare(), 'DIP8_Socket', { xUm, yUm }, { id: 'u1', refDes: 'U1' });
+    const before = withPart(bare(), 'Standoff_Hex_FF_M3_L11mm', { xUm, yUm });
     const after = sync(board, before, modules('bmp280'));
     expect(coveredBy(after, partOf(after, { role: 'module-bridge' }))).toEqual([]);
     expectNothingMoved(before, after);

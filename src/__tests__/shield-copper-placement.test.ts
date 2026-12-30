@@ -16,7 +16,7 @@ import {
   runShieldPreflightCheck
 } from '../core/shield';
 import type { ActiveComponentInstance, PlacedShieldPart, PointUm, ShieldDocument, ShieldTraceSegment, ShieldVia } from '../types';
-import { autoRoute, KCOMP, stationDoc, withPart } from './helpers/section-scenes';
+import { autoRoute, KCOMP, STATION_CIRCUIT, stationDoc, withPart } from './helpers/section-scenes';
 
 const I2C = { VCC: '5V', GND: 'GND', SCL: 'A5', SDA: 'A4' };
 const STATION: ReadonlyArray<readonly [compId: string, pinMap: Record<string, string>]> = [
@@ -34,7 +34,7 @@ const MORE: Record<string, Record<string, string>> = {
 /** The weather station with one more module, the way the app does it. */
 function withOneMore(existingShield: ShieldDocument, compId: string): { readonly doc: ShieldDocument; readonly part: PlacedShieldPart } {
   const activeModules = [...STATION, [compId, MORE[compId]] as const].map(([id, pinMap], i): ActiveComponentInstance => ({ instanceId: `m${i}`, compId: id, i2cHeader: null, pinMap, customPos: null, rotation: 0 }));
-  const { doc } = syncHardwareAndCircuitToShield({ board: KCOMP, catalog: CATALOG, activeModules, circuit: null, existingShield });
+  const { doc } = syncHardwareAndCircuitToShield({ board: KCOMP, catalog: CATALOG, activeModules, circuit: STATION_CIRCUIT, existingShield });
   return { doc, part: doc.parts.find((p) => p.sourceModuleInstanceId === `m${STATION.length}`)! };
 }
 const withRules = (rules: ShieldDocument['rules'], hasPour: boolean): ShieldDocument => {

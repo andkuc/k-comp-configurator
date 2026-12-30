@@ -19,7 +19,7 @@ import { buildCutModel, type CutModel } from '../workspaces/views/shield/section
 import { createShieldSectionHost } from '../workspaces/views/shield/section-host';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
-import { C11, ESP32, KCOMP, padOf, stackOf, withPart } from './helpers/section-scenes';
+import { C11, circuitOf, ESP32, KCOMP, padOf, placedAt, stackOf, withModules } from './helpers/section-scenes';
 import { pointer } from './helpers/shield-touch-env';
 import { derive, state, useBoard } from './helpers/project-state';
 
@@ -42,8 +42,9 @@ const layers = (): string => text('[data-cut-layers]');
 const faces = (): number => document.querySelectorAll('[data-cut-faces] path').length;
 
 /** Pin 1 of the upright resistor sits right above the tallest capacitor of the K-Comp V2, pin 2 is 10.16 mm further down. */
+const R1 = circuitOf(KCOMP, { r1: ['resistor'] });
 const shieldWithR1 = () =>
-  withPart(createShieldFromBoard(KCOMP), 'R_Axial_RM10.16', { xUm: C11.xUm, yUm: C11.yUm + 5_080 }, { id: 'r1', refDes: 'R1', rotationDeg: 90 });
+  placedAt(withModules(KCOMP, createShieldFromBoard(KCOMP), [], R1), { r1: { xUm: C11.xUm, yUm: C11.yUm + 5_080, rotationDeg: 90 } });
 
 let mod: WorkspaceModule | null = null;
 /** The session of the open workspace. */
@@ -107,7 +108,7 @@ beforeEach(() => {
   board = KCOMP;
   useBoard('kcomp-v2');
   asked.length = 0;
-  Object.assign(state, { boardId: 'kcomp-v2', active: [], circuit: null, shield: shieldWithR1() });
+  Object.assign(state, { boardId: 'kcomp-v2', active: [], circuit: R1, shield: shieldWithR1() });
   setLocale('en', false);
 });
 afterEach(() => {
@@ -350,8 +351,9 @@ describe('#163 jumps to a place', () => {
   it.each(['wing-carrier-70x76', 'compact-carrier-35x72'])('%s: a relay below the DevKit is shown there with the height the coach names (#159)', async (preset) => {
     board = ESP32;
     useBoard(ESP32.id);
-    const doc = withPart(createShieldFromBoard(ESP32, preset), 'Relay_SPDT_SRD05V', { xUm: 12_700, yUm: 34_500 }, { id: 'k1', refDes: 'K1' });
-    Object.assign(state, { boardId: ESP32.id, shield: doc });
+    const circuit = circuitOf(ESP32, { k1: ['relay'] });
+    const shield = placedAt(withModules(ESP32, createShieldFromBoard(ESP32, preset), [], circuit), { k1: { xUm: 12_700, yUm: 34_500, rotationDeg: 0 } });
+    Object.assign(state, { boardId: ESP32.id, circuit, shield });
     open();
     click('[data-shield-phase="check"]');
     const cards = all('[data-coach-focus]').filter((c) => c.querySelector('.shield-badge')!.textContent === 'MECHANICS');
@@ -472,8 +474,7 @@ describe('#163 the view belongs to the session', () => {
     click('[data-view-mode="2d"]');
     click('[data-view-mode="section"]');
     expect(lineUm()).toBe(at);
-    store.selectedPartId = 'r1';
-    store.deleteSelected();
+    state.circuit = null;
     mod!.onProjectChange!(project());
     await isDrawn();
     expect([lineUm(), all('[data-cut-spot]').some((s) => s.textContent!.includes('R1'))]).toEqual([at, false]);

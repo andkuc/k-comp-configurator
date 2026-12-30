@@ -466,13 +466,10 @@ describe('Shield and schematic', () => {
     expect(mixed.parts.filter((p) => p.sourceCircuitPartId).map((p) => p.partDefId)).toEqual(['resistor']);
   });
 
-  it('a battery neither removes parts placed without a circuit nor keeps parts that left it', () => {
-    const withResistor = addDiscretePart(circuitWith('battery:6xAA'), 'resistor').doc;
-    const shield = syncShield(withResistor);
-    const { sourceCircuitPartId: _source, ...resistor } = shield.parts.find((p) => p.sourceCircuitPartId)!;
-    const existingShield = { ...shield, parts: [...shield.parts, { ...resistor, id: 'old', refDes: 'R9' }] };
-    const next = syncShield(circuitWith('battery:6xAA'), { existingShield });
-    expect(next.parts.filter((p) => p.role === 'discrete').map((p) => p.refDes)).toEqual(['R9']);
+  it('a battery does not keep parts that left the circuit', () => {
+    const existingShield = syncShield(addDiscretePart(circuitWith('battery:6xAA'), 'resistor').doc);
+    expect(existingShield.parts.filter((p) => p.role === 'discrete')).toHaveLength(1);
+    expect(syncShield(circuitWith('battery:6xAA'), { existingShield }).parts).toEqual(syncShield(null).parts);
   });
 
   it('parts in the cable stay off the Shield, the others get their footprint (#185)', () => {

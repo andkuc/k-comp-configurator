@@ -114,7 +114,6 @@ export class ShieldSessionStore extends ShieldSessionViewState {
       existingShield: existing
     });
 
-    this.lastSync = synced.summary;
     const isFresh = boardChanged || !this.doc || !existing || this.designReplaced;
     this.designReplaced = false;
     this.doc = synced.doc;

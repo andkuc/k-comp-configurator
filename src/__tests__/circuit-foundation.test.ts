@@ -254,7 +254,7 @@ describe('CircuitDocument Operations, Pin-to-Pin Wiring & Shield Live-Sync', () 
       activeModules: [bmpInst],
       circuit
     });
-    expect(sync1.summary.addedCount).toBe(3);
+    expect(sync1.doc.parts.filter((p) => !p.locked)).toHaveLength(3);
     const modPart = sync1.doc.parts.find((p) => p.sourceModuleInstanceId === 'inst_bmp1')!;
     const resPart = sync1.doc.parts.find((p) => p.partDefId === 'resistor')!;
     expect(modPart.moduleBridgeMode).toBe('socket-on-shield');
@@ -307,7 +307,7 @@ describe('CircuitDocument Operations, Pin-to-Pin Wiring & Shield Live-Sync', () 
       circuit: updatedCircuit,
       existingShield: sync2.doc
     });
-    expect(sync3.summary.removedCount).toBe(1);
+    expect(sync3.doc.parts).toEqual(sync2.doc.parts.filter((p) => p.id !== modPart.id));
 
     const validated = readProject(projectFile({ boardId: KCOMP_V2.id, circuit: updatedCircuit, shield: sync3.doc }));
     expect(validated.nodes[0].circuit?.parts.length).toBe(2);

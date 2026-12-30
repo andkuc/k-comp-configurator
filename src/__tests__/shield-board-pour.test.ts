@@ -19,7 +19,7 @@ import type { IntUm, PointUm, ShieldDocument, ShieldGraphicItem } from '../types
 import { setHtml } from '../ui/markup';
 import { renderPourControlsHtml } from '../workspaces/views/shield/coach-panel';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { stationDoc } from './helpers/section-scenes';
+import { STATION_CIRCUIT, stationDoc } from './helpers/section-scenes';
 import { reloadShield } from './helpers/project-file';
 import { state } from './helpers/project-state';
 
@@ -69,7 +69,7 @@ const buttonIsOn = (): boolean => {
 };
 
 beforeEach(() => {
-  state.boardId = KCOMP.id;
+  Object.assign(state, { boardId: KCOMP.id, circuit: null });
   load(createShieldFromBoard(KCOMP));
 });
 
@@ -166,6 +166,7 @@ describe('#180 zones drawn by hand', () => {
   });
 
   it('the coach still offers the pour when GND is open and only a small zone was drawn', () => {
+    state.circuit = STATION_CIRCUIT;
     load(stationDoc());
     const open = (): boolean => runShieldErc(store.doc!, computeShieldConnectivity(store.doc!, computeShieldCopperPours(store.doc!, KCOMP).islands))
       .some((i) => i.fix?.kind === 'enable-gnd-pour');

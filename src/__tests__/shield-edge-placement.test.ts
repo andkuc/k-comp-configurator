@@ -231,7 +231,8 @@ describe('#192 the edge and the traces', () => {
 
 describe('#192 the hint of the coach', () => {
   const at = { xUm: 40_000, yUm: 25_000 };
-  const terminal = withPart(createShieldFromBoard(KCOMP), 'Terminal_5.08mm_2P', at, { id: 'x1', refDes: 'X1' });
+  const withTerminal = (doc: ShieldDocument): ShieldDocument => withPart(doc, 'Terminal_5.08mm_2P', at, { id: 'x1', refDes: 'X1' });
+  const terminal = withTerminal(createShieldFromBoard(KCOMP));
   /** The body of the terminal ends 3.8 mm in front of its middle, that of the buzzer 6 mm around its own. */
   const buzzerAway = (dxUm: number, gapUm: number, extra: Partial<PlacedShieldPart> = {}): ShieldDocument =>
     withPart(terminal, 'Buzzer_12mm', { xUm: at.xUm + dxUm, yUm: at.yUm + 3_800 + gapUm + 6_000 }, { id: 'bz', refDes: 'BZ7', ...extra });
@@ -271,7 +272,7 @@ describe('#192 the hint of the coach', () => {
   });
 
   it('counts a module on its socket and a part of the base board', () => {
-    const module = sync(KCOMP, terminal, null, modules('bmp280'));
+    const module = withTerminal(sync(KCOMP, createShieldFromBoard(KCOMP), null, modules('bmp280')));
     const inFront = { ...module, parts: module.parts.map((p) => (p.sourceModuleInstanceId ? { ...p, xUm: at.xUm, yUm: at.yUm + 14_000 } : p)) };
     expect(hints(inFront).map((h) => h.partId)).toEqual(['x1']);
 
