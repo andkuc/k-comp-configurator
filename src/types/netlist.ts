@@ -1,18 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure, DOM-free Electrical Netlist Schema (shared foundation for Workbench, Codegen, Blockly & 2-Layer Shield PCB Editor)
+// The netlist of a design: which pins of modules and circuit parts hang on which net
 
 export type ElectricalNetKind = 'power' | 'gnd' | 'i2c' | 'uart' | 'reset' | 'signal';
-export type ElectricalNetScope = 'board' | 'shield-internal';
 
-export interface ShieldNetEndpoint {
+/** A pin of a circuit part. */
+export interface PartEndpoint {
   partId: string;
   refDes: string;
-  footprintId: string;
-  padId: string;
-  electricalRole?: string;
+  pinId: string;
 }
 
+/** A pin of a module. */
 export interface NetlistEndpoint {
   instanceId: string;
   compId: string;
@@ -27,10 +26,10 @@ export interface ElectricalNet {
   id: string;
   label: string;
   kind: ElectricalNetKind;
-  scope?: ElectricalNetScope;
+  scope: 'board' | 'circuit-internal';
   boardPinIds: string[];
   endpoints: NetlistEndpoint[];
-  shieldEndpoints?: ShieldNetEndpoint[];
+  partEndpoints: PartEndpoint[];
   uartKind?: 'hw' | 'sw';
   uartChannel?: number;
   maxCurrentMa?: number;

@@ -113,7 +113,9 @@
         ],
         "id": "NET_5V",
         "kind": "power",
-        "label": "+5V"
+        "label": "+5V",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["A3"],
@@ -129,14 +131,18 @@
         ],
         "id": "NET_A3",
         "kind": "signal",
-        "label": "A3 (Analog)"
+        "label": "A3 (Analog)",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["D8"],
         "endpoints": [{ "boardPinId": "D8", "compId": "ds18b20", "compName": "DS18B20", "compPinId": "DQ", "compPinRole": "DIGITAL", "instanceId": "inst_4" }],
         "id": "NET_D8",
         "kind": "signal",
-        "label": "D8"
+        "label": "D8",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["H1_GND", "H2_GND", "PWR_GND1", "PWR_GND2"],
@@ -155,7 +161,9 @@
         ],
         "id": "NET_GND",
         "kind": "gnd",
-        "label": "GND"
+        "label": "GND",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["H1_SCL", "H2_SCL"],
@@ -165,7 +173,9 @@
         ],
         "id": "NET_I2C_SCL",
         "kind": "i2c",
-        "label": "I2C_SCL"
+        "label": "I2C_SCL",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["H1_SDA", "H2_SDA"],
@@ -175,7 +185,9 @@
         ],
         "id": "NET_I2C_SDA",
         "kind": "i2c",
-        "label": "I2C_SDA"
+        "label": "I2C_SDA",
+        "partEndpoints": [],
+        "scope": "board"
       }
     ],
     "stats": { "i2cDevices": 3, "powerNets": 2, "totalConnections": 14, "totalNets": 6, "uartChannels": 0 },

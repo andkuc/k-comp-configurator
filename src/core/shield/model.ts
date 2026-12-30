@@ -5,14 +5,12 @@ import {
   SHIELD_SCHEMA_ID,
   type BoardProfile,
   type ElectricalNetKind,
-  type ElectricalNetlist,
   type FootprintDef,
   type IntUm,
   type MountingSide,
   type PlacedShieldPart,
   type PointUm,
   type ShieldBoardOutline,
-  type ShieldDesignRules,
   type ShieldDocument,
   type ShieldNetDef,
   type ShieldOutlinePreset
@@ -167,18 +165,13 @@ function buildOutlineAndBoardParts(
   return { outline, boardParts, boardNets };
 }
 
-export function createShieldFromBoard(
-  board: BoardProfile,
-  presetId?: string,
-  _netlist?: ElectricalNetlist,
-  rules: ShieldDesignRules = { ...FAB_STANDARD_RULES }
-): ShieldDocument {
+export function createShieldFromBoard(board: BoardProfile, presetId?: string): ShieldDocument {
   const preset = resolveDefaultPreset(board, presetId);
   const { outline, boardParts, boardNets } = buildOutlineAndBoardParts(board, preset);
   return {
     schema: SHIELD_SCHEMA_ID,
     boardId: board.id,
-    rules,
+    rules: { ...FAB_STANDARD_RULES },
     outline,
     nets: boardNets,
     parts: boardParts,

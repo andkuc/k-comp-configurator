@@ -5,7 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { boardOf, getBoardById } from '../boards';
 import { getCompDef } from '../core/hardware';
-import { createPlacedPart } from '../core/shield';
 import { state } from '../store/state';
 import { t } from '../i18n';
 import { projectStore } from '../store';
@@ -300,10 +299,10 @@ describe('the Shield tab', () => {
     putCircuit('resistor');
     await activateWorkspace('shield');
     await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
-    const testPoint = { ...createPlacedPart(state.shield!, 'TestPoint_1mm', 30_000, 30_000)!, padNets: { '1': 'NET_GND' } };
-    setShield({ ...state.shield!, parts: [...state.shield!.parts, testPoint] });
+    // A step there can change the circuit, too.
+    setShield({ ...state.shield! }, { ...state.circuit!, parts: state.circuit!.parts.map((p) => ({ ...p, refDes: 'R7', pinNets: { '1': 'NET_GND' } })) });
     await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
-    expect(projectStore.getDerived().netlist.nets.find((n) => n.id === 'NET_GND')!.shieldEndpoints!.map((e) => e.partId)).toContain(testPoint.id);
+    expect(projectStore.getDerived().netlist.nets.find((n) => n.id === 'NET_GND')!.partEndpoints.map((e) => e.refDes)).toEqual(['R7']);
     toggleDipSwitch(2);
     await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
     await activateWorkspace('hardware');

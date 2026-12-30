@@ -30,7 +30,9 @@
         ],
         "id": "NET_3V3",
         "kind": "power",
-        "label": "+3.3V"
+        "label": "+3.3V",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["GND_L1", "GND_R1", "GND_R2"],
@@ -55,7 +57,9 @@
         ],
         "id": "NET_GND",
         "kind": "gnd",
-        "label": "GND"
+        "label": "GND",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["GPIO17"],
@@ -72,6 +76,8 @@
         "id": "NET_GPIO17",
         "kind": "uart",
         "label": "GPIO17 (UART1 TX)",
+        "partEndpoints": [],
+        "scope": "board",
         "uartChannel": 1,
         "uartKind": "hw"
       },
@@ -90,6 +96,8 @@
         "id": "NET_GPIO18",
         "kind": "uart",
         "label": "GPIO18 (UART1 RX)",
+        "partEndpoints": [],
+        "scope": "board",
         "uartChannel": 1,
         "uartKind": "hw"
       },
@@ -101,7 +109,9 @@
         ],
         "id": "NET_I2C_SCL",
         "kind": "i2c",
-        "label": "I2C_SCL"
+        "label": "I2C_SCL",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["GPIO8"],
@@ -111,7 +121,9 @@
         ],
         "id": "NET_I2C_SDA",
         "kind": "i2c",
-        "label": "I2C_SDA"
+        "label": "I2C_SDA",
+        "partEndpoints": [],
+        "scope": "board"
       }
     ],
     "stats": { "i2cDevices": 2, "powerNets": 2, "totalConnections": 12, "totalNets": 6, "uartChannels": 1 },

@@ -7,9 +7,11 @@ import { projectStore } from '../store';
 import { initI18n } from '../i18n';
 import { deriveElectricalNetlist } from '../core/netlist';
 import { syncHardwareAndCircuitToShield } from '../core/circuit/shield-sync';
+import { createPlacedPart } from '../core/shield';
 import { addComponent, reassignComponentPin } from '../store/project';
 import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { circuitWith, ledOn } from './helpers/shield-circuits';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 
 function setupBoard(boardId: string) {
@@ -77,20 +79,42 @@ describe('Pure Headless Electrical Netlist Engine (v0.2.9)', () => {
     expect(netlist.stats.i2cDevices).toBe(2);
   });
 
-  it('counts the wires of a module once, also when its socket is on the Shield', async () => {
+  it('modules and parts of the circuit share the nets of the board', async () => {
+    setupBoard('kcomp-v2');
+    await addComponent('bmp280');
+    const wiresOfModule = derive().netlist.stats.totalConnections;
+    state.circuit = circuitWith(KCOMP_V2_BOARD, ledOn('NET_D8', 0, 0));
+
+    const { nets, stats } = derive().netlist;
+    const at = (id: string): string[] => {
+      const net = nets.find((n) => n.id === id)!;
+      return [...net.endpoints.map((e) => `${e.compId}.${e.compPinId}`), ...net.partEndpoints.map((e) => `${e.refDes}.${e.pinId}`)];
+    };
+    expect(at('NET_D8')).toEqual(['R1.1']);
+    expect(at('NET_LED')).toEqual(['R1.2', 'D1.A']);
+    expect(at('NET_GND')).toEqual(['bmp280.GND', 'D1.K']);
+    expect(['NET_LED', 'NET_GND'].map((id) => nets.find((n) => n.id === id)!.scope)).toEqual(['circuit-internal', 'board']);
+    expect(stats.totalConnections).toBe(wiresOfModule + 4);
+  });
+
+  it('the Shield brings no wires: neither those of its modules and parts a second time, nor any that are gone in the Hardware view (#231)', async () => {
     setupBoard('kcomp-v2');
     await addComponent('bmp280');
     await addComponent('joystick-2axis');
-    const hardware = { board: KCOMP_V2_BOARD, catalog: CATALOG, active: state.active, onboard: state.onboard };
-    const shield = syncHardwareAndCircuitToShield({ board: KCOMP_V2_BOARD, catalog: CATALOG, activeModules: state.active }).doc;
-    expect(shield.parts.filter((p) => p.sourceModuleInstanceId)).toHaveLength(2);
+    state.circuit = circuitWith(KCOMP_V2_BOARD, ledOn('NET_D8', 0, 0));
+    const before = derive().netlist;
+    const { doc } = syncHardwareAndCircuitToShield({ board: KCOMP_V2_BOARD, catalog: CATALOG, activeModules: state.active, circuit: state.circuit });
+    const testPoint = { ...createPlacedPart(doc, 'TestPoint_1mm', 30_000, 30_000)!, padNets: { '1': 'NET_GND' } };
+    state.shield = { ...doc, parts: [...doc.parts, testPoint] };
+    expect(doc.parts.filter((p) => p.sourceModuleInstanceId || p.sourceCircuitPartId)).toHaveLength(4);
+    expect(derive().netlist).toEqual(before);
 
-    const before = deriveElectricalNetlist(hardware);
-    expect(deriveElectricalNetlist({ ...hardware, shield }).stats).toEqual(before.stats);
-
-    // A socket whose module is no longer in the Hardware view still brings its own wires
-    const alone = deriveElectricalNetlist({ ...hardware, active: state.active.slice(0, 1), shield });
-    expect(alone.stats.totalConnections).toBe(before.stats.totalConnections);
+    // The Shield follows when its tab is opened. Until then it still has the socket and the parts of before.
+    state.active = state.active.slice(0, 1);
+    state.circuit = null;
+    const { nets, stats } = derive().netlist;
+    expect(nets.flatMap((n) => [...n.partEndpoints, ...n.endpoints.filter((e) => e.compId !== 'bmp280')])).toEqual([]);
+    expect(stats.totalConnections).toBe(Object.values(state.active[0].pinMap).filter(Boolean).length);
   });
 });
 

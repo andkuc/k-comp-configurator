@@ -12,5 +12,6 @@
   { "ticket": "#231", "result": "results.shieldSummary", "designs": 500, "reason": "gone: only the circuit patterns nobody could place needed it" },
   { "ticket": "#231", "result": "shield.coach", "designs": 17, "reason": "the first advice on an empty Shield names modules and circuit parts, no circuit pattern" },
   { "ticket": "#231", "result": "project", "designs": 351, "reason": "all designs with a circuit or a Shield: the list of the circuit patterns, always empty, is gone, and ownSupply of a net is a yes or no" },
-  { "ticket": "#231", "result": "error", "designs": 6, "reason": "the published version writes source or lead into ownSupply of a net; such a file with a second supply on its Shield is refused with a message" }
+  { "ticket": "#231", "result": "error", "designs": 6, "reason": "the published version writes source or lead into ownSupply of a net; such a file with a second supply on its Shield is refused with a message" },
+  { "ticket": "#231", "result": "results.netlist", "designs": 438, "reason": "all designs with a net: the parts of the circuit stand in partEndpoints, every net has its scope, and what only an outdated Shield still has is not counted any more" }
 ]

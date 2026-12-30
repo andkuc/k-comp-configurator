@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Pure, Headless Electrical Netlist Derivation Engine (zero DOM dependencies)
+// The netlist of a design: which pins hang on which net. It has two sources, the modules and the parts of the circuit.
+// The Shield is not one of them: it is a layout of just these modules and parts, and what it has besides (headers, screws, wire
+// jumpers, test points) connects nothing that was not connected before (#231).
 import type {
   ActiveComponentInstance,
   BoardProfile,
   CatalogData,
   CircuitDocument,
+  ComponentDef,
+  ComponentPinSpec,
   ElectricalNet,
-  ElectricalNetKind,
   ElectricalNetlist,
-  PlacedShieldPart,
-  ShieldDocument,
+  NetlistEndpoint,
   UartAssignment,
   UnconnectedPinRef
 } from '../types';
@@ -25,206 +27,112 @@ export interface DeriveNetlistInput {
   carrierEnabled?: boolean;
   uartAssignments?: Record<string, UartAssignment>;
   circuit?: CircuitDocument | null;
-  shield?: ShieldDocument | null;
 }
 
-/** Roles without connections of their own: the headers of the board, screws and bridges on the board. */
-const ROLES_WITHOUT_CONNECTIONS: ReadonlySet<PlacedShieldPart['role']> = new Set<PlacedShieldPart['role']>([
-  'base-header', 'mounting-hole', 'standoff', 'jumper'
-]);
+/** A pin of a module that is in the design. */
+interface ModulePin {
+  readonly inst: ActiveComponentInstance;
+  readonly def: ComponentDef;
+  readonly pin: ComponentPinSpec;
+}
 
-/**
- * Whether a Shield part brings connections that are not in the list yet. The socket of a module and the footprint of a
- * circuit part do not: they are the same wires, counted with the module and with the circuit.
- */
-function addsConnections(part: PlacedShieldPart, moduleIds: ReadonlySet<string>, circuitPartIds: ReadonlySet<string>): boolean {
-  if (ROLES_WITHOUT_CONNECTIONS.has(part.role)) return false;
-  if (part.sourceModuleInstanceId && moduleIds.has(part.sourceModuleInstanceId)) return false;
-  if (part.sourceCircuitPartId && circuitPartIds.has(part.sourceCircuitPartId)) return false;
-  return !circuitPartIds.has(part.id);
+type NetMap = Map<string, ElectricalNet>;
+
+/** The net with this ID. The first connection brings it in, as `first` describes it. */
+function netOf(nets: NetMap, id: string, first: () => Omit<ElectricalNet, 'id' | 'endpoints' | 'partEndpoints'>): ElectricalNet {
+  const known = nets.get(id);
+  if (known) return known;
+  const net: ElectricalNet = { id, ...first(), endpoints: [], partEndpoints: [] };
+  nets.set(id, net);
+  return net;
+}
+
+const endpointOf = ({ inst, def, pin }: ModulePin, boardPinId: string | null): NetlistEndpoint => ({
+  instanceId: inst.instanceId,
+  compId: inst.compId,
+  compName: def.name,
+  compPinId: pin.id,
+  compPinRole: pin.role || 'SIGNAL',
+  boardPinId
+});
+
+function addBoardWire(nets: NetMap, board: BoardProfile, modulePin: ModulePin, boardPinId: string, uart: UartAssignment | undefined): void {
+  const { id, label, kind } = resolveBoardNet(board, boardPinId);
+  const isUart = modulePin.pin.role === 'UART_RX' || modulePin.pin.role === 'UART_TX';
+  const net = netOf(nets, id, () => ({ label, kind: isUart ? 'uart' : kind, scope: 'board', boardPinIds: [] }));
+  if (!net.boardPinIds.includes(boardPinId)) net.boardPinIds.push(boardPinId);
+  if (isUart && uart) {
+    net.kind = 'uart';
+    net.uartKind = uart.kind;
+    net.uartChannel = uart.channel;
+  }
+  net.endpoints.push(endpointOf(modulePin, boardPinId));
+}
+
+/** The parts of the circuit, and the servos and motors that hang on one of its nets with a supply of their own. */
+function addCircuit(nets: NetMap, circuit: CircuitDocument, modulePins: ReadonlyArray<ModulePin>): void {
+  const defs = new Map(circuit.nets.map((n) => [n.id, n]));
+  const circuitNet = (id: string): ElectricalNet => netOf(nets, id, () => {
+    const def = defs.get(id);
+    return {
+      label: def?.label || id,
+      kind: def?.kind ?? 'signal',
+      scope: def?.scope ?? 'circuit-internal',
+      boardPinIds: [...(def?.boardPinIds ?? [])],
+      maxCurrentMa: def?.maxCurrentMa,
+      nominalVoltageV: def?.nominalVoltageV
+    };
+  });
+  for (const part of circuit.parts) {
+    for (const [pinId, netId] of Object.entries(part.pinNets)) {
+      if (netId) circuitNet(netId).partEndpoints.push({ partId: part.id, refDes: part.refDes, pinId });
+    }
+  }
+  for (const modulePin of modulePins) {
+    const netId = modulePin.inst.supplyNets?.[modulePin.pin.id];
+    if (netId && defs.has(netId)) circuitNet(netId).endpoints.push(endpointOf(modulePin, null));
+  }
+}
+
+function countI2cDevices({ board, onboard }: DeriveNetlistInput, defs: ReadonlyArray<ComponentDef>): number {
+  return board.onboardPeripherals.filter((ob) => ob.i2cAddr && onboard?.[ob.id]).length + defs.filter((def) => def.interface === 'I2C').length;
 }
 
 export function deriveElectricalNetlist(input: DeriveNetlistInput): ElectricalNetlist {
-  const { board, catalog, active } = input;
-  const carrierEnabled = Boolean(input.carrierEnabled && board.carrier);
-  const uartMap = input.uartAssignments || {};
+  const { board, catalog, active, circuit, uartAssignments = {} } = input;
   const compById = new Map(catalog.components.map((c) => [c.id, c]));
-
-  const netMap = new Map<string, ElectricalNet>();
-  const unconnectedPins: UnconnectedPinRef[] = [];
-  let totalConnections = 0;
-  let i2cDevices = 0;
-
-  for (const ob of board.onboardPeripherals) {
-    if (ob.i2cAddr && input.onboard?.[ob.id]) i2cDevices++;
-  }
-
-  for (const inst of active) {
+  const modules = active.flatMap((inst) => {
     const def = compById.get(inst.compId);
-    if (!def) continue;
-    if (def.interface === 'I2C') i2cDevices++;
-    const uartInfo = uartMap[inst.instanceId];
+    return def ? [{ inst, def }] : [];
+  });
+  const modulePins: ModulePin[] = modules.flatMap(({ inst, def }) => def.pins.map((pin) => ({ inst, def, pin })));
 
-    for (const p of def.pins) {
-      const bpId = inst.pinMap[p.id];
-      if (!bpId) {
-        if (isPinOpen(inst, p)) {
-          unconnectedPins.push({
-            instanceId: inst.instanceId,
-            compId: inst.compId,
-            compPinId: p.id,
-            allowedTypes: p.allowedTypes ? [...p.allowedTypes] : []
-          });
-        }
-        continue;
-      }
-
-      const baseNet = resolveBoardNet(board, bpId);
-      const isUartSignal = p.role === 'UART_RX' || p.role === 'UART_TX';
-      const kind: ElectricalNetKind = isUartSignal ? 'uart' : baseNet.kind;
-
-      let net = netMap.get(baseNet.id);
-      if (!net) {
-        net = {
-          id: baseNet.id,
-          label: baseNet.label,
-          kind,
-          boardPinIds: [],
-          endpoints: []
-        };
-        netMap.set(baseNet.id, net);
-      }
-
-      if (!net.boardPinIds.includes(bpId)) {
-        net.boardPinIds.push(bpId);
-      }
-
-      if (isUartSignal && uartInfo) {
-        net.kind = 'uart';
-        net.uartKind = uartInfo.kind;
-        net.uartChannel = uartInfo.channel;
-      }
-
-      net.endpoints.push({
-        instanceId: inst.instanceId,
-        compId: inst.compId,
-        compName: def.name,
-        compPinId: p.id,
-        compPinRole: p.role || 'SIGNAL',
-        boardPinId: bpId
-      });
-      totalConnections++;
+  const netMap: NetMap = new Map();
+  const unconnectedPins: UnconnectedPinRef[] = [];
+  for (const modulePin of modulePins) {
+    const { inst, pin } = modulePin;
+    const boardPinId = inst.pinMap[pin.id];
+    if (boardPinId) {
+      addBoardWire(netMap, board, modulePin, boardPinId, uartAssignments[inst.instanceId]);
+    } else if (isPinOpen(inst, pin)) {
+      unconnectedPins.push({ instanceId: inst.instanceId, compId: inst.compId, compPinId: pin.id, allowedTypes: [...(pin.allowedTypes ?? [])] });
     }
   }
+  if (circuit?.boardId === board.id) addCircuit(netMap, circuit, modulePins);
 
-  // The nets and pins of the circuit, then those only the Shield has
-  const circuitDoc = input.circuit && input.circuit.boardId === board.id ? input.circuit : null;
-  const circuitPartIds = new Set<string>();
-  if (circuitDoc) {
-    const circuitNetDefs = new Map(circuitDoc.nets.map((n) => [n.id, n]));
-    const netOf = (netId: string): ElectricalNet => {
-      const known = netMap.get(netId);
-      if (known) return known;
-      const cDef = circuitNetDefs.get(netId);
-      const net: ElectricalNet = {
-        id: netId,
-        label: cDef?.label || netId,
-        kind: cDef?.kind || 'signal',
-        scope: cDef?.scope === 'board' ? 'board' : 'shield-internal',
-        boardPinIds: cDef ? [...cDef.boardPinIds] : [],
-        endpoints: [],
-        shieldEndpoints: [],
-        ...(cDef?.maxCurrentMa !== undefined ? { maxCurrentMa: cDef.maxCurrentMa } : {}),
-        ...(cDef?.nominalVoltageV !== undefined ? { nominalVoltageV: cDef.nominalVoltageV } : {})
-      };
-      netMap.set(netId, net);
-      return net;
-    };
-    for (const part of circuitDoc.parts) {
-      circuitPartIds.add(part.id);
-      for (const [pinId, netId] of Object.entries(part.pinNets)) {
-        if (!netId) continue;
-        const net = netOf(netId);
-        if (!net.shieldEndpoints) net.shieldEndpoints = [];
-        net.shieldEndpoints.push({
-          partId: part.id,
-          refDes: part.refDes,
-          footprintId: part.preferredPackageId || part.partDefId,
-          padId: pinId
-        });
-        totalConnections++;
-      }
-    }
-    // Servos and motors with a supply of their own hang on nets of the circuit.
-    for (const inst of active) {
-      const def = compById.get(inst.compId);
-      for (const p of def?.pins ?? []) {
-        const netId = inst.supplyNets?.[p.id];
-        if (!def || !netId || !circuitNetDefs.has(netId)) continue;
-        netOf(netId).endpoints.push({
-          instanceId: inst.instanceId,
-          compId: inst.compId,
-          compName: def.name,
-          compPinId: p.id,
-          compPinRole: p.role || 'SIGNAL',
-          boardPinId: null
-        });
-        totalConnections++;
-      }
-    }
-  }
-
-  const shieldDoc = input.shield && input.shield.boardId === board.id ? input.shield : null;
-  if (shieldDoc) {
-    const shieldNetDefs = new Map(shieldDoc.nets.map((n) => [n.id, n]));
-    const moduleIds = new Set(active.map((inst) => inst.instanceId));
-    for (const part of shieldDoc.parts) {
-      if (!addsConnections(part, moduleIds, circuitPartIds)) continue;
-      for (const [padId, netId] of Object.entries(part.padNets)) {
-        if (!netId) continue;
-        let net = netMap.get(netId);
-        if (!net) {
-          const sDef = shieldNetDefs.get(netId);
-          net = {
-            id: netId,
-            label: sDef?.label || netId,
-            kind: sDef?.kind || 'signal',
-            scope: sDef?.scope || 'shield-internal',
-            boardPinIds: sDef ? [...sDef.boardPinIds] : [],
-            endpoints: [],
-            shieldEndpoints: [],
-            ...(sDef?.maxCurrentMa !== undefined ? { maxCurrentMa: sDef.maxCurrentMa } : {}),
-            ...(sDef?.nominalVoltageV !== undefined ? { nominalVoltageV: sDef.nominalVoltageV } : {})
-          };
-          netMap.set(netId, net);
-        }
-        if (!net.shieldEndpoints) net.shieldEndpoints = [];
-        net.shieldEndpoints.push({
-          partId: part.id,
-          refDes: part.refDes,
-          footprintId: part.footprintId,
-          padId
-        });
-        totalConnections++;
-      }
-    }
-  }
-
-  const nets = Array.from(netMap.values()).sort((a, b) => a.id.localeCompare(b.id));
-  const powerNets = nets.filter((n) => n.kind === 'power' || n.kind === 'gnd').length;
-
+  const nets = [...netMap.values()].sort((a, b) => a.id.localeCompare(b.id));
   return {
     boardId: board.id,
     logicVoltage: board.electrical.logicVoltage,
-    carrierEnabled,
+    carrierEnabled: Boolean(input.carrierEnabled && board.carrier),
     nets,
     unconnectedPins,
     stats: {
       totalNets: nets.length,
-      totalConnections,
-      powerNets,
-      i2cDevices,
-      uartChannels: Object.keys(uartMap).length
+      totalConnections: nets.reduce((sum, n) => sum + n.endpoints.length + n.partEndpoints.length, 0),
+      powerNets: nets.filter((n) => n.kind === 'power' || n.kind === 'gnd').length,
+      i2cDevices: countI2cDevices(input, modules.map(({ def }) => def)),
+      uartChannels: Object.keys(uartAssignments).length
     }
   };
 }

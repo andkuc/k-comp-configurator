@@ -56,8 +56,7 @@ export function deriveWorkspace(design: Design): DerivedWorkspace {
       onboard: design.onboard,
       carrierEnabled: Boolean(carrierOf(design)),
       uartAssignments,
-      circuit: design.circuit,
-      shield: design.shield
+      circuit: design.circuit
     })
   };
 }

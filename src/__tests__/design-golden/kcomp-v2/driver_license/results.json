@@ -129,7 +129,9 @@
         ],
         "id": "NET_5V",
         "kind": "power",
-        "label": "+5V"
+        "label": "+5V",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["D6"],
@@ -146,6 +148,8 @@
         "id": "NET_D6",
         "kind": "uart",
         "label": "~D6 (PWM)",
+        "partEndpoints": [],
+        "scope": "board",
         "uartChannel": 1,
         "uartKind": "sw"
       },
@@ -164,6 +168,8 @@
         "id": "NET_D7",
         "kind": "uart",
         "label": "D7",
+        "partEndpoints": [],
+        "scope": "board",
         "uartChannel": 1,
         "uartKind": "sw"
       },
@@ -181,7 +187,9 @@
         ],
         "id": "NET_D9",
         "kind": "signal",
-        "label": "~D9 (PWM)"
+        "label": "~D9 (PWM)",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["H2_GND", "PWR_GND1", "PWR_GND2"],
@@ -213,7 +221,9 @@
         ],
         "id": "NET_GND",
         "kind": "gnd",
-        "label": "GND"
+        "label": "GND",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["H2_SCL"],
@@ -229,7 +239,9 @@
         ],
         "id": "NET_I2C_SCL",
         "kind": "i2c",
-        "label": "I2C_SCL"
+        "label": "I2C_SCL",
+        "partEndpoints": [],
+        "scope": "board"
       },
       {
         "boardPinIds": ["H2_SDA"],
@@ -245,7 +257,9 @@
         ],
         "id": "NET_I2C_SDA",
         "kind": "i2c",
-        "label": "I2C_SDA"
+        "label": "I2C_SDA",
+        "partEndpoints": [],
+        "scope": "board"
       }
     ],
     "stats": { "i2cDevices": 2, "powerNets": 2, "totalConnections": 11, "totalNets": 7, "uartChannels": 1 },
