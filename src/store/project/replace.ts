@@ -4,7 +4,7 @@
 // first, the project is swapped in one go when it is there. So no step sees half a design, and a change in the meantime is not lost.
 import { boardOf, getBoardById, listAllPresets } from '../../boards';
 import { readProject } from '../../core/format/project-format';
-import { applyPlannedInstance, planComponentInstance } from '../../core/hardware';
+import { applyPlannedInstance, autoConnectPendingPins, planComponentInstance } from '../../core/hardware';
 import { t, tPreset } from '../../i18n/index';
 import type { PresetDef, ProjectDocument, ProjectState } from '../../types';
 import { appBus, type AppEventMap, type ToastOptions } from '../bus';
@@ -163,8 +163,12 @@ export async function openProject(raw: unknown, opts: { readonly step?: boolean 
   ];
   const loaded = await swapWhenThere(needs, () => {
     const fitted = fitNode(first);
-    notes = fitted.notes;
-    swapDesign('loaded', (p) => applyContent(p, contentOf({ ...doc, nodes: [fitted.node, ...others] })), { step: opts.step, keeps: NEW_DESIGN_KEEPS });
+    let connected: string[] = [];
+    swapDesign('loaded', (p) => {
+      applyContent(p, contentOf({ ...doc, nodes: [fitted.node, ...others] }));
+      if (fitted.hasOpenedPins) connected = autoConnectPendingPins(p);
+    }, { step: opts.step, keeps: NEW_DESIGN_KEEPS });
+    notes = connected.length ? [...fitted.notes, t('toast.autoConnected', { list: connected.join(', ') })] : fitted.notes;
   });
   return { loaded, notes };
 }

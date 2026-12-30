@@ -34,7 +34,7 @@ export function loadPartLibrary(node: ProjectNode): boolean | Promise<boolean> {
 
 interface FittedModule {
   readonly module: PlacedModuleRecord;
-  /** The pins with a wire that is left out and told. */
+  /** The pins with a wire that is left out. */
   readonly lostPins: ReadonlyArray<string>;
 }
 
@@ -45,27 +45,29 @@ const pick = <T>(entries: Readonly<Record<string, T>> = {}, stays: (pinId: strin
 const orMissing = <T extends object>(entries: T): T | undefined => (Object.keys(entries).length ? entries : undefined);
 
 /**
- * A module with wires only where it can have them: at its own pins, and to a net of the circuit only at the pins of a motor supply.
- * No view shows any other wire, so nobody could take it away.
+ * A module with the wires it can have: from one of its own pins to a pin of the board, or from the pin of a motor supply to a net of the
+ * circuit. No view shows any other wire, so nobody could take it away.
  */
-function fitModule(module: PlacedModuleRecord, circuit: CircuitDocument | null): FittedModule {
+function fitModule(module: PlacedModuleRecord, board: BoardProfile, circuit: CircuitDocument | null): FittedModule {
   const def = getCompDef(module.compId);
   const hasPin = (pinId: string): boolean => Boolean(def?.pins.some((pin) => pin.id === pinId));
-  const takesNet = (pinId: string): boolean => canUseSupplyNet(def, pinId);
-  // A net the circuit does not have leaves the pin open without a word: the circuit may be missing, or belong to another board
-  const isThere = (netId: string): boolean => Boolean(circuit?.nets.some((net) => net.id === netId));
+  const hasNet = (netId: string): boolean => Boolean(circuit?.nets.some((net) => net.id === netId));
+
+  const pinMap = pick(module.pinMap, (pinId, boardPinId) => hasPin(pinId) && (boardPinId === null || Object.hasOwn(board.pins, boardPinId)));
+  const supplyNets = pick(module.supplyNets, (pinId, netId) => canUseSupplyNet(def, pinId) && hasNet(netId));
+  const isWired = (pinId: string): boolean => Boolean(pinMap[pinId] ?? supplyNets[pinId]);
+  const wires = { ...pick(module.pinMap, (_pinId, boardPinId) => boardPinId !== null), ...module.supplyNets };
   return {
     module: {
       ...module,
-      pinMap: pick(module.pinMap, hasPin),
-      supplyNets: orMissing(pick(module.supplyNets, (pinId, netId) => takesNet(pinId) && isThere(netId))),
-      attachments: orMissing(pick(module.attachments, hasPin)),
-      wireWaypoints: orMissing(pick(module.wireWaypoints, hasPin))
+      pinMap,
+      supplyNets: orMissing(supplyNets),
+      attachments: orMissing(pick(module.attachments, isWired)),
+      wireWaypoints: orMissing(pick(module.wireWaypoints, isWired)),
+      // Only the name of the place: the wires say themselves where they end
+      i2cHeader: module.i2cHeader && Object.hasOwn(board.i2cHeaders, module.i2cHeader) ? module.i2cHeader : null
     },
-    lostPins: [
-      ...Object.keys(pick(module.pinMap, (pinId, boardPinId) => boardPinId !== null && !hasPin(pinId))),
-      ...Object.keys(pick(module.supplyNets, (pinId) => !takesNet(pinId)))
-    ]
+    lostPins: Object.keys(wires).filter((pinId) => !isWired(pinId))
   };
 }
 
@@ -73,6 +75,8 @@ export interface FittedNode {
   readonly node: ProjectNode;
   /** What is left out, in words for the user. */
   readonly notes: ReadonlyArray<string>;
+  /** A wire of a module is left out, so a pin that needs one may be open now. */
+  readonly hasOpenedPins: boolean;
 }
 
 /** The node as this app can show it. For one with a circuit `loadPartLibrary()` comes first. */
@@ -80,8 +84,8 @@ export function fitNode(node: ProjectNode): FittedNode {
   const board = boardOf(node);
   const foreign = circuitFor(board, node);
   if (foreign?.parts.length && !library) throw new Error('The definitions of the circuit parts are not loaded');
-  const { circuit, unknownParts, lostWires } = (foreign && library?.fitCircuit(foreign)) ?? { circuit: foreign, unknownParts: [], lostWires: [] };
-  const fitted = node.modules.filter((m) => !getModuleRefusal(board, m.compId)).map((m) => fitModule(m, circuit));
+  const { circuit, unknownParts, lostWires } = (foreign && library?.fitCircuit(foreign, board)) ?? { circuit: foreign, unknownParts: [], lostWires: [] };
+  const fitted = node.modules.filter((m) => !getModuleRefusal(board, m.compId)).map((m) => fitModule(m, board, circuit));
   return {
     node: { ...node, boardId: board.id, modules: fitted.map(({ module }) => module), circuit, shield: node.shield?.boardId === board.id ? node.shield : null },
     notes: [
@@ -92,6 +96,7 @@ export function fitNode(node: ProjectNode): FittedNode {
         ...lostWires.map(({ part, pinId }) => ({ name: part.refDes || part.partDefId, pinId })),
         ...fitted.flatMap(({ module, lostPins }) => lostPins.map((pinId) => ({ name: getDisplayLabel(getCompDef(module.compId)), pinId })))
       ])
-    ]
+    ],
+    hasOpenedPins: fitted.some(({ lostPins }) => lostPins.length > 0)
   };
 }

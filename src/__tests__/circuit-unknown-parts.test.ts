@@ -4,6 +4,7 @@
 // module the board does not take. Before, it stayed in the project, on no canvas and without a word.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CORE_DISCRETE_PARTS, getDiscretePartDef, resolvePartPins } from '../core/circuit';
+import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { t } from '../i18n';
 import { openProject, performUndo } from '../store/project';
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, DiscretePartDef, ProjectDocument } from '../types';
@@ -53,11 +54,14 @@ describe('a part nobody knows', () => {
     expect(nets()).toEqual(['NET_A', 'NET_B']);
   });
 
-  it('a module that hangs on its net has an open pin again', async () => {
+  it('a module that hangs on its net is back on the board, and the user learns it', async () => {
     const circuit = circuitWith([part('BT1', 'power-bank', { '+': 'NET_BANK', '-': 'NET_GND' })]);
-    const servo = { compId: 'sg90-180', pinMap: {}, supplyNets: { '5V': 'NET_BANK' } };
-    expect((await openProject(fileWith(circuit, [servo]))).notes).toEqual([named(1, 'BT1 (power-bank)')]);
-    expect(state.active.map((inst) => inst.supplyNets)).toEqual([undefined]);
+    const servo = { compId: 'sg90-180', pinMap: { PWM: 'D9', GND: 'PWR_GND1' }, supplyNets: { '5V': 'NET_BANK' } };
+    const pin = `${getDisplayLabel(getCompDef(servo.compId))} (5V)`;
+    expect((await openProject(fileWith(circuit, [servo]))).notes).toEqual([
+      named(1, 'BT1 (power-bank)'), t('toast.lostWiresSkipped', { count: 1, list: pin }), t('toast.autoConnected', { list: `${pin} → PWR_5V` })
+    ]);
+    expect(state.active.map((inst) => [inst.supplyNets, inst.pinMap['5V']])).toEqual([[undefined, 'PWR_5V']]);
   });
 
   it('without a name of its own the kind is named', async () => {

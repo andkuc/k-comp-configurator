@@ -262,7 +262,7 @@ describe('the board and its own supply are left alone', () => {
     expect([Boolean(state.active[0].pinMap['5V']), state.active[1].pinMap.M_VM]).toEqual([true, undefined]);
   });
 
-  it('is saved and opened again; without a circuit the pin is open, old projects have no new field', async () => {
+  it('is saved and opened again; without a circuit the servo is back on the board, a project without one has no such field', async () => {
     await design('kcomp-v2', ['motor']);
     const saved = JSON.parse(JSON.stringify(serializeProjectDocument()));
     expect(saved.nodes[0].modules[0].supplyNets).toEqual({ '5V': 'NET_K1' });
@@ -270,8 +270,7 @@ describe('the board and its own supply are left alone', () => {
     expect([state.active[0].supplyNets, derive().supplies[0].report!.consumers[0].instanceId]).toEqual([{ '5V': 'NET_K1' }, state.active[0].instanceId]);
     delete saved.nodes[0].circuit;
     await openProject(saved);
-    expect(state.active[0].supplyNets).toBeUndefined();
-    expect(derive().pendingPins.map((p) => p.pinId)).toEqual(['5V']);
+    expect([state.active[0].supplyNets, state.active[0].pinMap['5V']]).toEqual([undefined, 'PWR_5V']);
     await design('kcomp-v2', []);
     expect(JSON.stringify(serializeProjectDocument())).not.toContain('supplyNets');
   });

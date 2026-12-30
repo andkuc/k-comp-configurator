@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #242: a file edited by hand can have a wire at a pin that its part or module does not have. Such a wire is left out and named.
-// Before, it took a pin of the board and stood in the netlist, but no view showed it, so nobody could take it away.
+// A file edited by hand can have a wire at a pin that its part or module does not have (#242), or to a pin that the board does not have
+// (#244). Such a wire is left out and named. Before, no view showed it, so nobody could take it away: the first kind took a pin of
+// the board, with the second kind an open pin counted as connected.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { boardOf } from '../boards';
 import { CORE_DISCRETE_PARTS, disconnectCircuitPin, setCircuitWireWaypoints, updateDiscretePartParams } from '../core/circuit';
-import { getPinOccupancy } from '../core/hardware';
+import { getCompDef, getDisplayLabel, getPinOccupancy } from '../core/hardware';
 import { t } from '../i18n';
 import { projectStore } from '../store';
-import { openProject } from '../store/project';
+import { openProject, performUndo } from '../store/project';
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, DiscretePartDef, PlacedModuleRecord } from '../types';
 import { startApp } from './helpers/project-app';
 import { projectFile, viaJson } from './helpers/project-file';
@@ -37,6 +39,7 @@ async function open(circuit: CircuitDocument | null, modules: PlacedModuleRecord
 }
 
 const named = (count: number, list: string): string => t('toast.lostWiresSkipped', { count, list });
+const connected = (list: string): string => t('toast.autoConnected', { list });
 const pinNets = (): unknown => state.circuit?.parts.map((p) => p.pinNets);
 const isFree = (pinId: string): boolean => getPinOccupancy(state, projectStore.getDerived().pinClaims)[pinId].isFree;
 
@@ -74,38 +77,92 @@ describe('a part of the circuit with a wire at a pin it does not have', () => {
   });
 });
 
-describe('a module with a wire at a pin that cannot have it', () => {
-  const probe = (record: Partial<PlacedModuleRecord>): PlacedModuleRecord => ({ compId: 'ds18b20', pinMap: {}, ...record });
+describe('a part of the circuit on a net that is not there', () => {
+  const boardNet = (id: string, ...boardPinIds: string[]): CircuitNetDef => ({ ...net(id), scope: 'board', boardPinIds });
 
-  it('opens without a wire at a pin it does not have, and the pin of the board is free again', async () => {
-    const notes = await open(null, [probe({ pinMap: { DQ: 'D7', GHOST: 'D8' }, wireWaypoints: { DQ: PATH, GHOST: PATH } })]);
+  it('opens without a wire to a pin the board does not have', async () => {
+    const r1 = part('R1', 'resistor', { '1': 'NET_D7', '2': 'NET_D99' });
+    expect(await open(circuitWith([r1], { nets: [boardNet('NET_D7', 'D7'), boardNet('NET_D99', 'D99')] }))).toEqual([named(1, 'R1 (2)')]);
+    expect(pinNets()).toEqual([{ '1': 'NET_D7' }]);
+    expect(state.circuit?.nets).toEqual([boardNet('NET_D7', 'D7')]);
+  });
+
+  it('opens without a wire to a node the circuit does not have', async () => {
+    expect(await open(circuitWith([part('R1', 'resistor', { '1': 'NET_X' })], { nets: [] }))).toEqual([named(1, 'R1 (1)')]);
+  });
+
+  it('keeps a wire to a net of the board, whether the circuit describes it or not', async () => {
+    const r1 = part('R1', 'resistor', { '1': 'NET_GND', '2': 'NET_D7' });
+    expect(await open(circuitWith([r1], { nets: [boardNet('NET_GND')] }))).toEqual([]);
+    expect(pinNets()).toEqual([r1.pinNets]);
+  });
+
+  it('a net ends only at pins of the board that belong to it', async () => {
+    const r1 = part('R1', 'resistor', { '1': 'NET_GND' });
+    expect(await open(circuitWith([r1], { nets: [boardNet('NET_GND', 'D99', 'D7', 'PWR_GND2')] }))).toEqual([]);
+    expect(state.circuit?.nets).toEqual([boardNet('NET_GND', 'PWR_GND2')]);
+  });
+});
+
+describe('a module with a wire it cannot have', () => {
+  const WIRED = { '5V': 'PWR_5V', GND: 'PWR_GND1', DQ: 'D7' };
+  const probe = (record: Partial<PlacedModuleRecord> = {}): PlacedModuleRecord => ({ compId: 'ds18b20', pinMap: WIRED, ...record });
+  const servo = (netId: string): PlacedModuleRecord => ({ compId: 'sg90-180', pinMap: { PWM: 'D9', GND: 'PWR_GND1' }, supplyNets: { '5V': netId } });
+
+  it('at a pin it does not have: opens without it, and the pin of the board is free again', async () => {
+    const notes = await open(null, [probe({ pinMap: { ...WIRED, GHOST: 'D8' }, wireWaypoints: { DQ: PATH, GHOST: PATH } })]);
     expect(notes).toEqual([named(1, 'Waterproof Temp Probe (GHOST)')]);
-    expect(state.active.map((i) => [i.pinMap, i.wireWaypoints])).toEqual([[{ DQ: 'D7' }, { DQ: PATH }]]);
+    expect(state.active.map((i) => [i.pinMap, i.wireWaypoints])).toEqual([[WIRED, { DQ: PATH }]]);
     expect([isFree('D7'), isFree('D8')]).toEqual([false, true]);
   });
 
-  it('a pin that takes no net of the circuit is open again, and the app says so', async () => {
-    const notes = await open(circuitWith([part('R1', 'resistor', { '1': 'NET_A' })]), [probe({ supplyNets: { '5V': 'NET_A' } })]);
-    expect(notes).toEqual([named(1, 'Waterproof Temp Probe (5V)')]);
-    expect(state.active[0].supplyNets).toBeUndefined();
-    expect(projectStore.getDerived().pendingPins.map((p) => p.pinId)).toContain('5V');
+  it('to a pin the board does not have: gets the pin that is chosen when nobody asks, and the user learns which', async () => {
+    const attachments = { DQ: { kind: 'carrier-row', holeIndex: 2 }, GND: { kind: 'board-pin' } } as const;
+    const notes = await open(null, [probe({ pinMap: { ...WIRED, DQ: 'D99' }, wireWaypoints: { DQ: PATH, GND: PATH }, attachments })]);
+    const [inst] = state.active;
+    expect(notes).toEqual([named(1, 'Waterproof Temp Probe (DQ)'), connected(`Waterproof Temp Probe (DQ) → ${inst.pinMap.DQ}`)]);
+    expect(isFree(inst.pinMap.DQ!)).toBe(false);
+    expect([inst.wireWaypoints, inst.attachments]).toEqual([{ GND: PATH }, { GND: { kind: 'board-pin' } }]);
+    expect(projectStore.getDerived().pendingPins).toEqual([]);
+    await performUndo();
+    expect(state.active).toEqual([]);
   });
 
-  it('a motor supply stays on its net, unless the net was only there for a wire that is left out', async () => {
-    const servo = { compId: 'sg90-180', pinMap: {}, supplyNets: { '5V': 'NET_BAT' } };
-    expect(await open(circuitWith([part('R1', 'resistor', { '1': 'NET_BAT' })]), [servo])).toEqual([]);
+  it('at a pin that takes no net of the circuit: gets one of the board', async () => {
+    const { '5V': _supply, ...pinMap } = WIRED;
+    const notes = await open(circuitWith([part('R1', 'resistor', { '1': 'NET_A' })]), [probe({ pinMap, supplyNets: { '5V': 'NET_A' } })]);
+    const [inst] = state.active;
+    expect(notes).toEqual([named(1, 'Waterproof Temp Probe (5V)'), connected(`Waterproof Temp Probe (5V) → ${inst.pinMap['5V']}`)]);
+    expect(inst.supplyNets).toBeUndefined();
+    expect(boardOf(state).pins[inst.pinMap['5V']!].caps).toContain('5V');
+  });
+
+  it('a motor supply stays on its net', async () => {
+    expect(await open(circuitWith([part('R1', 'resistor', { '1': 'NET_BAT' })]), [servo('NET_BAT')])).toEqual([]);
     expect(state.active[0].supplyNets).toEqual({ '5V': 'NET_BAT' });
-    expect(await open(circuitWith([part('R1', 'resistor', { '9': 'NET_BAT' })]), [servo])).toEqual([named(1, 'R1 (9)')]);
-    expect(state.active[0].supplyNets).toBeUndefined();
   });
 
-  it('a pin without a wire is nothing to tell', async () => {
-    expect(await open(null, [probe({ pinMap: { GHOST: null } })])).toEqual([]);
-    expect(state.active[0].pinMap).toEqual({});
+  it('a motor supply is back on the board when its net goes with a wire that is left out', async () => {
+    const notes = await open(circuitWith([part('R1', 'resistor', { '9': 'NET_BAT' })]), [servo('NET_BAT')]);
+    const [inst] = state.active;
+    const name = getDisplayLabel(getCompDef('sg90-180'));
+    expect(notes).toEqual([named(2, `R1 (9), ${name} (5V)`), connected(`${name} (5V) → ${inst.pinMap['5V']}`)]);
+    expect(inst.supplyNets).toBeUndefined();
+  });
+
+  it('an open pin is nothing to tell and stays open, as long as no wire is left out', async () => {
+    expect(await open(null, [probe({ pinMap: { GHOST: null, DQ: null } })])).toEqual([]);
+    expect(state.active[0].pinMap).toEqual({ DQ: null });
+  });
+
+  it('an I2C header the board does not have is no header, the wires stay', async () => {
+    const pinMap = { VCC: 'H3_VCC', GND: 'H3_GND', SCL: 'H3_SCL', SDA: 'H3_SDA' };
+    expect(await open(null, [{ compId: 'bmp280', pinMap, i2cHeader: 'H9' }, { compId: 'bmp280', pinMap, i2cHeader: 'H3' }])).toEqual([]);
+    expect(state.active.map((i) => [i.i2cHeader, i.pinMap])).toEqual([[null, pinMap], ['H3', pinMap]]);
   });
 
   it('parts and modules share one sentence', async () => {
-    expect(await open(circuitWith([part('R1', 'resistor', { '9': 'NET_A' })]), [probe({ pinMap: { GHOST: 'D8' } })]))
+    expect(await open(circuitWith([part('R1', 'resistor', { '9': 'NET_A' })]), [probe({ pinMap: { ...WIRED, GHOST: 'D8' } })]))
       .toEqual([named(2, 'R1 (9), Waterproof Temp Probe (GHOST)')]);
   });
 });
