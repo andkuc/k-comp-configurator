@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CORE_DISCRETE_PARTS, getDiscretePartDef } from '../core/circuit';
 import { t } from '../i18n';
 import { openProject, performUndo } from '../store/project';
-import { PART_IDS, type CircuitDocument, type CircuitNetDef, type CircuitPartInstance, type DiscretePartDef, type ProjectDocument } from '../types';
+import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, DiscretePartDef, ProjectDocument } from '../types';
 import { startApp } from './helpers/project-app';
 import { projectFile, viaJson } from './helpers/project-file';
 import { state } from './helpers/project-state';
@@ -34,10 +34,6 @@ const refs = (): string[] | undefined => state.circuit?.parts.map((p) => p.refDe
 const nets = (): string[] | undefined => state.circuit?.nets.map((n) => n.id);
 
 describe('the parts of the library', () => {
-  it('every ID has a definition, and every definition an ID, in the same order', () => {
-    expect(CORE_DISCRETE_PARTS.map((def) => def.id)).toEqual(PART_IDS);
-  });
-
   it.each(['capacitor', 'terminal-2p', 'TestPoint_1mm'])('the old ID %s is not one of them', (id) => {
     expect(getDiscretePartDef(id)).toBeUndefined();
   });
@@ -82,7 +78,7 @@ describe('a circuit with parts that are known', () => {
 
   it('opens as it is, without a note: the library, and parts the project brings along', async () => {
     const own: DiscretePartDef = { ...getDiscretePartDef('resistor')!, id: 'own-part' };
-    const parts = [...PART_IDS, own.id].map((id, i) => part(`X${i}`, id, { '1': `NET_${i}` }));
+    const parts = [...CORE_DISCRETE_PARTS.map((def) => def.id), own.id].map((id, i) => part(`X${i}`, id, { '1': `NET_${i}` }));
     const circuit = circuitWith(parts, { customParts: [own] });
     expect(await openProject(fileWith(circuit))).toEqual({ loaded: true, notes: [] });
     expect(state.circuit).toEqual(viaJson(circuit));

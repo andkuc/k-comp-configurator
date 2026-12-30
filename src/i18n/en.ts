@@ -531,6 +531,7 @@ const locale: LocaleDefinition = {
     'toast.saveDownloadBtn': 'Download instead',
     'toast.loadedFile': 'Loaded project: {file}',
     'toast.boardArtMissing': 'The picture of {board} could not be loaded. Your design is unchanged.',
+    'toast.circuitPartsMissing': 'The parts of the circuit could not be loaded. Your design is unchanged.',
     'toast.shareCopied': 'Shareable configuration link copied to clipboard!',
     'toast.sharePrompt': 'Copy this shareable K-Comp configuration link:',
     'toast.shareError': 'Could not generate shareable link.',

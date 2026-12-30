@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { BASELINES_FILE, RULES, formatList, judgeNumbers, lowered, parseList } from './baselines.mjs';
 import { checkBetter } from './better-rules.mjs';
-import { evaluateRatchets } from './boundary-rules.mjs';
+import { evaluateRatchets, extractRelativeImports, isEngineOutOfReach } from './boundary-rules.mjs';
 import { countBranches } from './complexity-rules.mjs';
 import { countMarkup, measureMarkup } from './markup-rules.mjs';
 import { PAGE, TEMPLATES, evaluatePolicy } from './policy-rules.mjs';
@@ -73,17 +73,6 @@ function resolveImport(fromFile, spec) {
     } catch (_) {}
   }
   return null;
-}
-
-function extractRelativeImports(code) {
-  const specs = [];
-  const re = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
-  let m;
-  while ((m = re.exec(code)) !== null) {
-    const spec = m[1] || m[2];
-    if (spec && spec.startsWith('.')) specs.push(spec);
-  }
-  return specs;
 }
 
 function getLayer(relPath) {
@@ -175,7 +164,7 @@ for (const file of files) {
   // 6. Import boundary & resolution checks
   const specs = extractRelativeImports(code);
   const targets = [];
-  for (const spec of specs) {
+  for (const { spec, isLoadedLater } of specs) {
     if (spec.endsWith('.css') || spec.endsWith('.json')) continue;
     const resolved = resolveImport(file, spec);
     if (!resolved) {
@@ -192,14 +181,7 @@ for (const file of files) {
     }
 
     // Lazy-Isolation Guard: keep heavy Shield PCB & Discrete Circuit engines strictly out of the always-loaded Hardware Workbench bundle
-    const isLazyTarget =
-      targetRel.startsWith('src/core/shield/') || targetRel.startsWith('src/core/circuit/');
-    const isLazyConsumer =
-      rel.startsWith('src/core/shield/') ||
-      rel.startsWith('src/core/circuit/') ||
-      rel.startsWith('src/workspaces/views/shield/') ||
-      rel.startsWith('src/ui/circuit/');
-    if (layer !== 'test' && isLazyTarget && !isLazyConsumer) {
+    if (layer !== 'test' && !isLoadedLater && isEngineOutOfReach(rel, targetRel)) {
       errors.push(
         `[LAZY-BOUNDARY] "${rel}" must not import lazy engine "${targetRel}" (use src/types/{shield,circuit}.ts, or load it with import())`
       );

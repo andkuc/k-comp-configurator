@@ -1,14 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Which parts a circuit has and which nets they use. Always loaded, unlike src/core/circuit/, which knows what the parts are:
-// opening a project needs only this much (#222)
-import { PART_IDS, type CircuitDocument, type CircuitNetDef, type CircuitPartInstance } from '../types';
-
-const LIBRARY: ReadonlySet<string> = new Set(PART_IDS);
-
-/** A part of the library, or one the project brings along. */
-export const isKnownPart = ({ customParts }: CircuitDocument, { partDefId }: CircuitPartInstance): boolean =>
-  LIBRARY.has(partDefId) || Boolean(customParts?.some((def) => def.id === partDefId));
+// The nets a circuit needs: a net nobody uses any more goes with the part or wire that had it
+import type { CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
 
 export function pruneUnusedNets(parts: ReadonlyArray<CircuitPartInstance>, nets: ReadonlyArray<CircuitNetDef>): CircuitNetDef[] {
   const used = new Set(parts.flatMap((p) => Object.values(p.pinNets)));

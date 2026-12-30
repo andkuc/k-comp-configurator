@@ -1,31 +1,29 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. The pictures come first,
-// the project is swapped in one go when they are there. So no step sees half a design, and a change in the meantime is not lost.
+// Replaces the whole design: undo and redo, New design, preset, file, share link, draft, another board. What has to be loaded comes
+// first, the project is swapped in one go when it is there. So no step sees half a design, and a change in the meantime is not lost.
 import { boardOf, getBoardById, listAllPresets } from '../../boards';
-import { isKnownPart } from '../../core/circuit-parts';
 import { readProject } from '../../core/format/project-format';
 import { applyPlannedInstance, planComponentInstance } from '../../core/hardware';
 import { t, tPreset } from '../../i18n/index';
-import type { PresetDef, ProjectDocument, ProjectNode, ProjectState } from '../../types';
+import type { PresetDef, ProjectDocument, ProjectState } from '../../types';
 import { appBus, type AppEventMap, type ToastOptions } from '../bus';
 import { dropDerived } from '../derived';
 import { project } from '../project-state';
 import { DEFAULT_NODE_ID } from '../ui-session';
-import { applyContent, circuitFor, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
+import { applyContent, clearDesign, clearHardware, setBoard, setCarrier, setOnboard } from './apply';
 import { loadArt } from './art';
 import { changeProject, type ChangeOptions } from './change';
+import { fitNode, loadPartLibrary } from './fit';
 import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';
-import { describeRefusedModules, describeUnknownParts, notifyToast } from './notice';
+import { notifyToast } from './notice';
 import { readContent, type DesignContent, type ProjectContent, type TextsContent } from './snapshot';
 
 type Reason = AppEventMap['design:replaced']['reason'];
 
 const undoAction = (): ToastOptions => ({ actionLabel: t('toast.undoBtn'), onAction: () => { void performUndo(); } });
 
-function sayBoardArtMissing(boardId: string): void {
-  notifyToast(t('toast.boardArtMissing', { board: getBoardById(boardId)?.shortName ?? boardId }));
-}
+const boardArtMissing = (boardId: string): string => t('toast.boardArtMissing', { board: getBoardById(boardId)?.shortName ?? boardId });
 
 function swapDesign(reason: Reason, edit: (p: ProjectState) => void, opts: Pick<ChangeOptions<void>, 'step' | 'keeps' | 'beforeDraw'> = {}): boolean {
   appBus.emit('design:replaced', { reason });
@@ -41,15 +39,27 @@ function swapDesign(reason: Reason, edit: (p: ProjectState) => void, opts: Pick<
 
 let latestRequest = 0;
 
-/** Swaps as soon as the pictures are there. Of two requests the later one wins. */
-async function swapWithArt(boardId: string, compIds: ReadonlyArray<string>, swap: () => void): Promise<boolean> {
+/** Something a design needs first. `there` is `true` at once when nobody has to wait, and `false` when it cannot be loaded. */
+interface Need {
+  readonly there: boolean | Promise<boolean>;
+  /** Tells the user why the project is still the old one. */
+  readonly ifMissing: string;
+}
+
+const pictures = (boardId: string, compIds: ReadonlyArray<string>): Need => ({ there: loadArt(boardId, compIds), ifMissing: boardArtMissing(boardId) });
+
+/** Swaps as soon as all is there. Of two requests the later one wins. */
+async function swapWhenThere(needs: ReadonlyArray<Need>, swap: () => void): Promise<boolean> {
   const request = ++latestRequest;
-  const art = loadArt(boardId, compIds);
-  const isThere = typeof art === 'boolean' ? art : await art;
+  const missing: Need[] = [];
+  for (const need of needs) {
+    const isThere = typeof need.there === 'boolean' ? need.there : await need.there;
+    if (!isThere) missing.push(need);
+  }
   if (request !== latestRequest) return false;
-  if (isThere) swap();
-  else sayBoardArtMissing(boardId);
-  return isThere;
+  if (missing.length) notifyToast(missing[0].ifMissing);
+  else swap();
+  return missing.length === 0;
 }
 
 // --- Undo and redo ---------------------------------------------------------------------------------------------------------
@@ -64,7 +74,7 @@ async function travel(direction: HistoryDirection, pressedAt: number): Promise<v
     const { nodes, activeNodeId } = JSON.parse(step.parts.design) as DesignContent;
     const node = nodes.find((n) => n.id === activeNodeId) ?? nodes[0];
     const art = loadArt(node.boardId, node.modules.map((m) => m.compId));
-    if (!(typeof art === 'boolean' ? art : await art)) return sayBoardArtMissing(node.boardId);
+    if (!(typeof art === 'boolean' ? art : await art)) return notifyToast(boardArtMissing(node.boardId));
     if (getRecordedSteps() !== pressedAt) return;
   }
   const now = readContent();
@@ -118,7 +128,7 @@ function applyPreset(p: ProjectState, preset: PresetDef): void {
 export async function loadPreset(presetId: string): Promise<void> {
   const preset = listAllPresets().find((x) => x.id === presetId);
   if (!preset) return;
-  await swapWithArt(preset.boardId, preset.external.map((m) => m.id), () => {
+  await swapWhenThere([pictures(preset.boardId, preset.external.map((m) => m.id))], () => {
     swapDesign('loaded', (p) => applyPreset(p, preset), {
       keeps: NEW_DESIGN_KEEPS,
       beforeDraw: () => appBus.emit('preset:loaded', { presetId: preset.id })
@@ -139,26 +149,24 @@ export interface OpenedProject {
   readonly notes: ReadonlyArray<string>;
 }
 
-/** What of a document does not open: a board, modules or parts of the circuit nobody knows, and modules the board does not take. */
-function listWhatIsLeftOut(node: ProjectNode): string[] {
-  const board = boardOf(node);
-  const unknownBoard = getBoardById(node.boardId) ? [] : [t('toast.unknownBoardFallback', { board: node.boardId, fallback: board.shortName })];
-  const circuit = circuitFor(board, node);
-  const unknownParts = circuit?.parts.filter((part) => !isKnownPart(circuit, part)) ?? [];
-  return [...unknownBoard, ...describeRefusedModules(board, node.modules.map((m) => m.compId)), ...describeUnknownParts(unknownParts)];
-}
-
 /**
  * Opens a document from outside: file, share link, draft. Throws a `FormatError` when a field is not what it should be, and
- * not `loaded` means that the pictures are missing. Both times the project is what it was.
+ * not `loaded` means that something it needs is missing. Both times the project is what it was.
  */
 export async function openProject(raw: unknown, opts: { readonly step?: boolean } = {}): Promise<OpenedProject> {
   const doc = readProject(raw);
-  const node = doc.nodes[0];
-  const loaded = await swapWithArt(boardOf(node).id, node.modules.map((m) => m.compId), () => {
-    swapDesign('loaded', (p) => applyContent(p, contentOf(doc)), { step: opts.step, keeps: NEW_DESIGN_KEEPS });
+  const [first, ...others] = doc.nodes;
+  let notes: ReadonlyArray<string> = [];
+  const needs: Need[] = [
+    pictures(boardOf(first).id, first.modules.map((m) => m.compId)),
+    { there: loadPartLibrary(first), ifMissing: t('toast.circuitPartsMissing') }
+  ];
+  const loaded = await swapWhenThere(needs, () => {
+    const fitted = fitNode(first);
+    notes = fitted.notes;
+    swapDesign('loaded', (p) => applyContent(p, contentOf({ ...doc, nodes: [fitted.node, ...others] })), { step: opts.step, keeps: NEW_DESIGN_KEEPS });
   });
-  return { loaded, notes: loaded ? listWhatIsLeftOut(node) : [] };
+  return { loaded, notes };
 }
 
 /** Another board starts without modules, circuit and Shield. Technique blocks, name and charter stay. */
@@ -169,7 +177,7 @@ export async function switchProjectBoard(boardId: string): Promise<boolean> {
     latestRequest++; // the board that is still loading is not wanted any more
     return true;
   }
-  return swapWithArt(board.id, [], () => {
+  return swapWhenThere([pictures(board.id, [])], () => {
     swapDesign('loaded', (p) => {
       setBoard(p, board.id);
       clearHardware(p);

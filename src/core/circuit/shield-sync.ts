@@ -15,7 +15,7 @@ import {
   type ShieldNetDef
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
-import { keepParts } from '../circuit-parts';
+import { keepParts } from './circuit-nets';
 import { isRequiredPin } from '../pin-tiers';
 import { listModuleLoads, listOwnSupplyNets, type OwnSupplyNet } from '../power';
 import {

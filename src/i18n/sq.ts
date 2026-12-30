@@ -532,6 +532,7 @@ const locale: LocaleDefinition = {
     'toast.saveDownloadBtn': 'Shkarko në vend të kësaj',
     'toast.loadedFile': 'U ngarkua projekti: {file}',
     'toast.boardArtMissing': 'Fotoja e {board} nuk u ngarkua dot. Projekti yt nuk ka ndryshuar.',
+    'toast.circuitPartsMissing': 'Komponentët e qarkut nuk u ngarkuan dot. Projekti yt nuk ka ndryshuar.',
     'toast.shareCopied': 'Lidhja e konfigurimit u kopjua në clipboard!',
     'toast.sharePrompt': 'Kopjo këtë lidhje konfigurimi K-Comp:',
     'toast.shareError': 'Nuk u krijua dot lidhja e ndarjes.',

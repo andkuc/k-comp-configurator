@@ -79,6 +79,28 @@ export function detectWriteDetours(code) {
   return WRITE_DETOURS.filter(([, re]) => re.test(code)).map(([name]) => name);
 }
 
+/** The relative imports of a file. `isLoadedLater` marks `import('…')`: it brings nothing into the bundle of the file that has it. */
+export function extractRelativeImports(code) {
+  const specs = [];
+  const re = /(?:import|export)\s+(?:type\s+)?(?:[^'";]*?from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const spec = m[1] || m[2];
+    if (spec && spec.startsWith('.')) specs.push({ spec, isLoadedLater: Boolean(m[2]) });
+  }
+  return specs;
+}
+
+/** The engines for Shield and circuit, and the views that need them from their first line on. */
+const LAZY_ENGINES = ['src/core/shield/', 'src/core/circuit/'];
+const ENGINE_VIEWS = ['src/workspaces/views/shield/', 'src/ui/circuit/'];
+
+/** [LAZY-BOUNDARY] Everybody else pays nothing for an engine and loads it with `import()` when a project needs it. */
+export function isEngineOutOfReach(rel, target) {
+  const isIn = (folders, file) => folders.some((folder) => file.startsWith(folder));
+  return isIn(LAZY_ENGINES, target) && !isIn([...LAZY_ENGINES, ...ENGINE_VIEWS], rel);
+}
+
 /** Evaluates the four rules over all runtime files and returns `{ errors, hints }`. */
 export function evaluateRatchets(records, opts = {}) {
   const stateCeiling = opts.stateCeiling ?? STATE_IMPORT_CEILING;

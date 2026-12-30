@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wiring steps for the second supply: a battery for servos and motors, the common ground and its connector on the Shield (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, SupplyLoad } from '../../types';
-import { pruneUnusedNets } from '../circuit-parts';
+import { pruneUnusedNets } from './circuit-nets';
 import {
   ADAPTER_PART_ID, BATTERY_PART_ID, endOfWire, findSourceConnector, isSourcePart, MOTOR_PACK, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
 } from '../power';

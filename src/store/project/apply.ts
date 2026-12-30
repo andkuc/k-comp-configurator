@@ -3,11 +3,9 @@
 // Puts the content of a document, or an empty design, into the live project. No undo step, no events, no pictures: that is up
 // to the callers in this folder, they do it inside of `changeProject()`.
 import { boardOf } from '../../boards';
-import { isKnownPart, keepParts } from '../../core/circuit-parts';
 import { normalizeCodeProfile } from '../../core/code-profiles';
-import { getModuleRefusal } from '../../core/hardware';
 import { createEmptyProposal, normalizeProposal } from '../../core/proposal';
-import type { BoardProfile, CircuitDocument, EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
+import type { EditableInstance, PlacedModuleRecord, PresetDef, ProjectNode, ProjectState } from '../../types';
 import { nodeGraphStore } from '../nodes';
 import { DEFAULT_NODE_ID, uiSessionStore } from '../ui-session';
 import type { DesignContent, ProjectContent, TextsContent, ViewContent } from './snapshot';
@@ -53,19 +51,13 @@ export function clearDesign(p: ProjectState): void {
   p.powerRailMode = 'smart';
 }
 
-/** A pin on a net the circuit does not have is open again: the circuit may be missing, or belong to another board. */
-function knownSupplyNets({ supplyNets }: PlacedModuleRecord, { circuit }: ProjectState): Pick<EditableInstance, 'supplyNets'> {
-  const known = Object.entries(supplyNets ?? {}).filter(([, netId]) => circuit?.nets.some((n) => n.id === netId));
-  return known.length ? { supplyNets: Object.fromEntries(known) } : {};
-}
-
 const toInstance = (p: ProjectState, m: PlacedModuleRecord): EditableInstance => ({
   instanceId: `inst_${p.nextInst++}`,
   compId: m.compId,
   i2cHeader: m.i2cHeader || null,
   i2cAddrOverride: m.i2cAddrOverride || null,
   pinMap: { ...m.pinMap },
-  ...knownSupplyNets(m, p),
+  ...(m.supplyNets ? { supplyNets: { ...m.supplyNets } } : {}),
   attachments: { ...m.attachments },
   ...(m.wireWaypoints && Object.keys(m.wireWaypoints).length
     ? { wireWaypoints: Object.fromEntries(Object.entries(m.wireWaypoints).map(([pin, points]) => [pin, points.map((pt) => ({ ...pt }))])) }
@@ -84,9 +76,7 @@ function setCodeBlocks(p: ProjectState, records: ProjectNode['codeBlocks']): voi
   }));
 }
 
-/** The circuit of a node, if it was made for this board. */
-export const circuitFor = (board: BoardProfile, { circuit }: ProjectNode): CircuitDocument | null => (circuit?.boardId === board.id ? circuit : null);
-
+/** The active node is one of this app, or one that `fitNode()` has made fit. */
 function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignContent): void {
   const node = nodes.find((n) => n.id === activeNodeId) ?? nodes[0];
   nodeGraphStore.syncFromDocument({ nodes, links });
@@ -97,12 +87,11 @@ function applyDesign(p: ProjectState, { nodes, links, activeNodeId }: DesignCont
   p.codeProfile = normalizeCodeProfile(node.codeProfile, board);
   setCarrier(p, node.carrierId === board.carrier?.id);
   p.powerRailMode = node.powerDistribution === 'rail' ? 'rail' : 'smart';
-  const circuit = circuitFor(board, node);
-  p.circuit = circuit && keepParts(circuit, (part) => isKnownPart(circuit, part));
-  p.active = node.modules.filter((m) => !getModuleRefusal(board, m.compId)).map((m) => toInstance(p, m));
+  p.circuit = node.circuit ?? null;
+  p.active = node.modules.map((m) => toInstance(p, m));
   setOnboard(p, node.onboard, node.onboardVariants);
   setCodeBlocks(p, node.codeBlocks);
-  p.shield = node.shield?.boardId === board.id ? node.shield : null;
+  p.shield = node.shield ?? null;
 }
 
 /** Puts the given parts back; the others stay as they are. */

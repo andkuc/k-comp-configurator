@@ -39,7 +39,7 @@ import {
   formatStaleReport,
   loadModularCatalog
 } from './l10n-stale.mjs';
-import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets } from './boundary-rules.mjs';
+import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets, extractRelativeImports, isEngineOutOfReach } from './boundary-rules.mjs';
 import { countBranches } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
 import { seedScript } from './mobile-audit/driver.mjs';
@@ -742,6 +742,19 @@ test('boundary-rules: [STATE-RATCHET] caps the files that import store/state (#5
   assert.match(shrunk.hints[0], /lower STATE_IMPORT_CEILING from 2/);
 
   assert.ok(existsSync(STATE_MODULE) && existsSync(PROJECT_MODULE), 'a file that moved away would never be counted');
+});
+
+test('boundary-rules: [LAZY-BOUNDARY] nobody but its own views imports an engine, everybody may load it (#242)', () => {
+  const code = `import { fitCircuit } from './engine';\nimport './style.css';\nexport * from './parts';\nimport { html } from 'other';
+    let library: typeof import('./engine') | null = null;\nvoid import('./engine').then(use);`;
+  assert.deepEqual(extractRelativeImports(code), [
+    { spec: './engine', isLoadedLater: false }, { spec: './style.css', isLoadedLater: false }, { spec: './parts', isLoadedLater: false },
+    { spec: './engine', isLoadedLater: true }, { spec: './engine', isLoadedLater: true }
+  ]);
+  const engine = 'src/core/circuit/fit-circuit.ts';
+  assert.deepEqual(['src/store/project/fit.ts', 'src/ui/circuit-bridge.ts', 'src/core/netlist.ts'].map((file) => isEngineOutOfReach(file, engine)), [true, true, true]);
+  assert.deepEqual(['src/ui/circuit/index.ts', 'src/core/shield/model.ts', 'src/workspaces/views/shield/panels.ts'].map((file) => isEngineOutOfReach(file, engine)), [false, false, false]);
+  assert.equal(isEngineOutOfReach('src/core/netlist.ts', 'src/core/board-nets.ts'), false);
 });
 
 test('boundary-rules: [HIDDEN-STATE] boards, types, catalog and core remember nothing between two calls (#54)', () => {

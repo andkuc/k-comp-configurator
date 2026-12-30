@@ -9,7 +9,7 @@ import {
   type CircuitPartInstance
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
-import { pruneUnusedNets } from '../circuit-parts';
+import { keepParts, pruneUnusedNets } from './circuit-nets';
 import { getDiscretePartDef, normalizePartParamsAndLabel, resolvePartPins } from './parts-registry';
 
 export function createEmptyCircuit(boardId: string): CircuitDocument {
@@ -376,6 +376,5 @@ export function disconnectCircuitInternalEdge(
 }
 
 export function removeCircuitPart(doc: CircuitDocument, partId: string): CircuitDocument {
-  const parts = doc.parts.filter((p) => p.id !== partId);
-  return parts.length === doc.parts.length ? doc : { ...doc, parts, nets: pruneUnusedNets(parts, doc.nets) };
+  return keepParts(doc, (p) => p.id !== partId);
 }

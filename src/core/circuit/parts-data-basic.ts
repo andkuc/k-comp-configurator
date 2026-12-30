@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Curated Passive & Semiconductor Standard Discrete Parts (kcomp-part/1, 100% DOM-Free)
-import { PART_SCHEMA_ID, type LibraryPartDef } from '../../types';
+import { PART_SCHEMA_ID, type DiscretePartDef } from '../../types';
 import { LEAD_PLACE } from './power-parts';
 
-export const BASIC_DISCRETE_PARTS: ReadonlyArray<LibraryPartDef> = [
+export const BASIC_DISCRETE_PARTS: ReadonlyArray<DiscretePartDef> = [
   // ===================== 1. PASSIVE =====================
   {
     schema: PART_SCHEMA_ID,

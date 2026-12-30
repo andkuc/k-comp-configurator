@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Sources, the fuse and the connectors of a lead as circuit parts, and the ready-made choices of the parts list (100% DOM-Free)
-import { PART_SCHEMA_ID, type CircuitPartInstance, type DiscretePartDef, type LibraryPartDef } from '../../types';
+import { PART_SCHEMA_ID, type CircuitPartInstance, type DiscretePartDef } from '../../types';
 import { ADAPTER_PART_ID, ADAPTER_VOLTS, BATTERY_PART_ID, CELL_COUNTS, FUSE_MODELS, FUSE_PART_ID } from '../power';
 import { DC_JACK_FOOTPRINT_ID, fuseFootprintId, xhFootprintId, type XhPinCount } from '../shield/footprints-power';
 
@@ -31,7 +31,7 @@ export const XH_PIN_COUNTS: ReadonlyArray<XhPinCount> = [2, 3, 4];
 
 const ONLY_ROUND_CELLS = { hiddenWhen: { key: 'cellType', equals: '9V' } } as const;
 
-export const POWER_PARTS: ReadonlyArray<LibraryPartDef> = [
+export const POWER_PARTS: ReadonlyArray<DiscretePartDef> = [
   {
     schema: PART_SCHEMA_ID,
     id: BATTERY_PART_ID,
