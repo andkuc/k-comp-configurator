@@ -18,11 +18,9 @@ import {
   SETTINGS_STORAGE_KEY,
   SKILL_PRESETS,
   UI_SCALE_FACTORS,
-  detectMatchingPreset,
   detectMatchingUiScalePreset,
   diffFromPreset,
   isNamedPreset,
-  nearestNamedPreset,
   resolvePresetLabel,
   normalizeFontScale,
   type FeatureKey,
@@ -56,7 +54,6 @@ export {
   SETTINGS_STORAGE_KEY,
   SKILL_PRESETS,
   UI_SCALE_FACTORS,
-  detectMatchingPreset,
   detectMatchingUiScalePreset,
   diffFromPreset,
   normalizeFontScale
@@ -166,41 +163,29 @@ function loadPersistedSettings(): UserSettingsState {
       const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
-          preset?: string;
           basePreset?: string;
           features?: Partial<Record<FeatureKey, unknown>>;
           uiFontScale?: unknown;
           codeFontScale?: unknown;
-          uiScale?: unknown;
           compilerServers?: unknown;
           activeCompilerServerId?: unknown;
         };
-        if (parsed.uiFontScale !== undefined) {
-          uiFontScale = normalizeFontScale(parsed.uiFontScale);
-        } else if (parsed.uiScale !== undefined) {
-          uiFontScale = normalizeFontScale(parsed.uiScale);
-        }
-        if (parsed.codeFontScale !== undefined) {
-          codeFontScale = normalizeFontScale(parsed.codeFontScale);
-        }
+        uiFontScale = normalizeFontScale(parsed.uiFontScale);
+        codeFontScale = normalizeFontScale(parsed.codeFontScale);
         servers = sanitizePersistedServers(parsed.compilerServers);
         if (typeof parsed.activeCompilerServerId === 'string') {
           const exists = servers.some((s) => s.id === parsed.activeCompilerServerId);
           activeServerId = exists ? parsed.activeCompilerServerId : null;
         }
-        const storedBase: NamedSkillPreset | null = isNamedPreset(parsed.basePreset)
-          ? parsed.basePreset
-          : (isNamedPreset(parsed.preset) ? parsed.preset : null);
-        const merged = cloneFeatures(SKILL_PRESETS[storedBase ?? DEFAULT_SKILL_PRESET]);
+        if (isNamedPreset(parsed.basePreset)) basePreset = parsed.basePreset;
+        features = cloneFeatures(SKILL_PRESETS[basePreset]);
         if (parsed.features && typeof parsed.features === 'object') {
           for (const k of FEATURE_KEYS) {
             if (typeof parsed.features[k] === 'boolean') {
-              merged[k] = parsed.features[k] as boolean;
+              features[k] = parsed.features[k] as boolean;
             }
           }
         }
-        basePreset = storedBase ?? nearestNamedPreset(merged);
-        features = merged;
       }
     }
   } catch (_) {}

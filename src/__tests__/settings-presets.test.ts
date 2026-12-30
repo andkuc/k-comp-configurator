@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore } from '../store';
+import { DEFAULT_SKILL_PRESET, SKILL_PRESETS, UI_SCALE_FACTORS, settingsStore } from '../store';
 import { SETTINGS_STORAGE_KEY } from '../store/settings';
 import { applyUiScaleToDom } from '../ui/chrome-prefs';
 import { searchCatalog, showCatalogCategory } from '../ui/inspector/catalog-panel';
@@ -84,7 +84,7 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     expect(getActiveWorkspace()).toBe('hardware');
   });
 
-  it('persists and restores uiFontScale & codeFontScale (86%-130%, 2% steps), migrates legacy uiScale, and syncs DOM CSS vars', () => {
+  it('persists and restores uiFontScale & codeFontScale (86%-130%, 2% steps) and syncs DOM CSS vars', () => {
     localStorage.removeItem(SETTINGS_STORAGE_KEY);
     settingsStore.reset();
     expect(settingsStore.getUiFontScale()).toBe(1);
@@ -117,11 +117,11 @@ describe('Skill-Level Presets & Granular Feature Settings (v0.4.3)', () => {
     applyUiScaleToDom();
     expect(document.documentElement.getAttribute('data-ui-scale')).toBe('large');
 
-    // Legacy `uiScale` string migrates cleanly, invalid values safely fall back to 1
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ uiScale: 'compact', codeFontScale: 'broken' }));
+    // Missing and invalid values fall back to 1
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ codeFontScale: 'broken' }));
     settingsStore.reset();
     settingsStore.init();
-    expect(settingsStore.getUiFontScale()).toBe(UI_SCALE_FACTORS.compact);
+    expect(settingsStore.getUiFontScale()).toBe(1);
     expect(settingsStore.getCodeFontScale()).toBe(1);
     localStorage.removeItem(SETTINGS_STORAGE_KEY);
   });
@@ -203,7 +203,7 @@ describe('Base Preset + Overrides: one extra switch never changes the experience
     expect(document.querySelectorAll('#catalogList .cat-item').length).toBeGreaterThan(0);
   });
 
-  it('persists basePreset and migrates legacy kcomp_settings_v1 entries', () => {
+  it('persists basePreset, and starts with the default level when none is stored', () => {
     const load = (stored: unknown) => {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(stored));
       settingsStore.reset();
@@ -220,20 +220,9 @@ describe('Base Preset + Overrides: one extra switch never changes the experience
     expect(settingsStore.getBasePreset()).toBe('beginner');
     expect(settingsStore.getOverrides()).toEqual(['plotterFft']);
 
-    // Legacy named preset becomes the base
-    expect(load({ preset: 'intermediate', features: { ...SKILL_PRESETS.intermediate } })).toEqual({ preset: 'intermediate', base: 'intermediate', overrides: [] });
-
-    // Legacy "custom" takes the nearest preset by differing flags
-    expect(load({ preset: 'custom', features: { ...SKILL_PRESETS.beginner, i2cAddressSwitch: true } }))
-      .toEqual({ preset: 'custom', base: 'beginner', overrides: ['i2cAddressSwitch'] });
-
-    // Beginner + 3 of the 5 flags that Intermediate adds is nearer to Intermediate
-    const between = { ...SKILL_PRESETS.beginner, optionalPins: true, i2cAddressSwitch: true, powerSources: true };
-    expect(load({ preset: 'custom', features: between })).toEqual({ preset: 'custom', base: 'intermediate', overrides: ['advancedWireTools', 'shieldWorkspace'] });
-
-    // Ties go to the higher level: 2 flags of Intermediate and 3 of Professional are 5 away from Beginner and from Professional
-    const tie = { ...SKILL_PRESETS.beginner, optionalPins: true, i2cAddressSwitch: true, powerRailSwitch: true, discreteCircuits: true, codeProfiles: true };
-    expect(load({ preset: 'custom', features: tie }).base).toBe('professional');
+    // Without a base the default level counts, whatever the label says; the switches stay as they were stored
+    expect(load({ preset: 'beginner', features: { ...SKILL_PRESETS[DEFAULT_SKILL_PRESET], plotterFft: false } }))
+      .toEqual({ preset: 'custom', base: DEFAULT_SKILL_PRESET, overrides: ['plotterFft'] });
 
     // Stored basePreset wins over the label
     expect(load({ preset: 'custom', basePreset: 'intermediate', features: { ...SKILL_PRESETS.intermediate, plotterFft: true } }))

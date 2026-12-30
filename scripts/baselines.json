@@ -40,7 +40,7 @@
     "src/core/shield/export/cnc-svg.ts#generateShieldCncIsolationSvg": 33,
     "src/core/shield/export/kicad-pcb.ts#generateShieldKicadPcb": 66,
     "src/core/shield/export/paper-template.ts#buildShieldPaperTemplate": 30,
-    "src/core/shield/graphics-geom.ts#flattenGraphicItem": 60,
+    "src/core/shield/graphics-geom.ts#flattenGraphicItem": 52,
     "src/core/shield/parametric-footprints.ts#synthesizeParametricConnectorFootprint": 27,
     "src/core/shield/patterns/defs.ts#instantiateCircuitPattern": 31,
     "src/core/shield/pour-fill.ts#fillZone": 29,

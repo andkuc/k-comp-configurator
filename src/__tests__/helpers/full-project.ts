@@ -96,9 +96,7 @@ const GRAPHICS: ReadonlyArray<ShieldGraphicItem> = [
   { id: 'gfx_arc', kind: 'arc', layer: 'F.SilkS', xUm: 24000, yUm: 20000, radiusUm: 1000, startAngleDeg: 0, endAngleDeg: 90, ccw: true, strokeWidthUm: 150 },
   { id: 'gfx_circle', kind: 'circle', layer: 'B.SilkS', xUm: 28000, yUm: 20000, radiusUm: 1000, filled: false, strokeWidthUm: 150 },
   { id: 'gfx_wire', kind: 'wire', layer: 'F.Cu', xUm: 32000, yUm: 20000, points: SQUARE.slice(0, 2), closed: false, netId: 'NET_GND', strokeWidthUm: 300 },
-  { id: 'gfx_line', kind: 'line', layer: 'F.SilkS', xUm: 32000, yUm: 24000, points: SQUARE.slice(0, 2), strokeWidthUm: 150 },
   { id: 'gfx_poly', kind: 'polygon', layer: 'F.SilkS', xUm: 20000, yUm: 26000, points: SQUARE, closed: true, filled: true },
-  { id: 'gfx_rect', kind: 'rect', layer: 'F.SilkS', xUm: 26000, yUm: 26000, widthUm: 3000, heightUm: 2000, strokeWidthUm: 150 },
   { id: 'gfx_qr', kind: 'qr-project', layer: 'F.SilkS', xUm: 34000, yUm: 30000, sizeUm: 12000, label: 'QR code' },
   {
     id: 'gfx_svg', kind: 'svg-vector', layer: 'F.SilkS', xUm: 20000, yUm: 34000, presetId: 'own', label: 'Drawing', widthUm: 4000, heightUm: 4000,

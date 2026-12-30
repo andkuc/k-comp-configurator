@@ -140,9 +140,7 @@ const ZONE = object<ShieldCopperZone>({
 const GRAPHIC = object<ShieldGraphicItem>({
   id: id(),
   layer: choice({ 'F.Cu': true, 'B.Cu': true, 'F.SilkS': true, 'B.SilkS': true, 'Edge.Cuts': true }),
-  kind: choice({
-    wire: true, arc: true, circle: true, polygon: true, text: true, 'svg-vector': true, 'qr-project': true, line: true, rect: true
-  }),
+  kind: choice({ wire: true, arc: true, circle: true, polygon: true, text: true, 'svg-vector': true, 'qr-project': true }),
   xUm: number(),
   yUm: number(),
   rotationDeg: optional(number()),

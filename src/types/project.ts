@@ -10,7 +10,7 @@ export interface CodeBlockInstance {
   config: Record<string, any>;
 }
 
-/** Typed wire attachment target replacing legacy string-encoded breadboard flags */
+/** Where the wire of a module pin ends */
 export type PinAttachment =
   | { kind: 'board-pin' }
   | { kind: 'board-breadboard'; forceRail: true }

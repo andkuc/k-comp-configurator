@@ -139,13 +139,8 @@ export function isNamedPreset(val: string | null | undefined): val is NamedSkill
   return val === 'beginner' || val === 'intermediate' || val === 'professional';
 }
 
-export function isUiScalePreset(val: unknown): val is UiScalePreset {
-  return val === 'compact' || val === 'normal' || val === 'large';
-}
-
 /** Clamps a font scale factor to `[0.86, 1.30]` and snaps cleanly to 2% (`0.02`) increments. */
 export function normalizeFontScale(raw: unknown): number {
-  if (isUiScalePreset(raw)) return UI_SCALE_FACTORS[raw];
   const n = typeof raw === 'number' ? raw : Number.NaN;
   if (!Number.isFinite(n)) return DEFAULT_FONT_SCALE;
   const clamped = Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, n));
@@ -170,28 +165,4 @@ export function diffFromPreset(preset: NamedSkillPreset, features: Readonly<Feat
 /** `base` while `features` equal its preset, otherwise `'custom'`. */
 export function resolvePresetLabel(base: NamedSkillPreset, features: Readonly<FeatureSettings>): SkillLevelPreset {
   return diffFromPreset(base, features).length === 0 ? base : 'custom';
-}
-
-/** Named preset with the fewest differing flags; ties go to the higher level (legacy `custom` migration, #64). */
-export function nearestNamedPreset(features: Readonly<FeatureSettings>): NamedSkillPreset {
-  let best: NamedSkillPreset = 'professional';
-  let bestDiff = Number.POSITIVE_INFINITY;
-  for (const name of ['professional', 'intermediate', 'beginner'] as const) {
-    const diff = diffFromPreset(name, features).length;
-    if (diff < bestDiff) {
-      best = name;
-      bestDiff = diff;
-    }
-  }
-  return best;
-}
-
-export function detectMatchingPreset(features: Readonly<FeatureSettings>): SkillLevelPreset {
-  for (const name of ['beginner', 'intermediate', 'professional'] as const) {
-    const ref = SKILL_PRESETS[name];
-    if (FEATURE_KEYS.every((k) => features[k] === ref[k])) {
-      return name;
-    }
-  }
-  return 'custom';
 }

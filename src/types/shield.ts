@@ -260,9 +260,7 @@ export type ShieldGraphicKind =
   | 'polygon'
   | 'text'
   | 'svg-vector'
-  | 'qr-project'
-  | 'line'
-  | 'rect';
+  | 'qr-project';
 
 export type ShieldTextAlign = 'left' | 'center' | 'right';
 
@@ -285,7 +283,7 @@ export interface ShieldGraphicItem {
   readonly closed?: boolean;
   /** Optional net binding when placed on F.Cu / B.Cu (undefined = floating copper checked by DRC against all nets). */
   readonly netId?: string;
-  /** World-space vertices for `wire` & `polygon` (and legacy `line`). */
+  /** World-space vertices for `wire` & `polygon`. */
   readonly points?: ReadonlyArray<PointUm>;
   /** Radius in micrometers for `circle` & `arc` (center = xUm, yUm). */
   readonly radiusUm?: IntUm;
@@ -298,7 +296,7 @@ export interface ShieldGraphicItem {
   readonly heightUm?: IntUm;
   readonly align?: ShieldTextAlign;
   readonly mirror?: boolean;
-  /** Square size for `qr-project` or bounding width/height for `svg-vector` / `rect`. */
+  /** Square size for `qr-project` or bounding width/height for `svg-vector`. */
   readonly sizeUm?: IntUm;
   readonly widthUm?: IntUm;
   /** Local flattened vector geometry in `IntUm` (relative to xUm, yUm) for `svg-vector`. */

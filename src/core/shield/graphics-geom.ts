@@ -168,7 +168,7 @@ export function flattenGraphicItem(item: ShieldGraphicItem): FlattenedGraphicGeo
   const closedLoops: PointUm[][] = [];
   const strokeW = Math.max(50, Math.round(item.strokeWidthUm ?? (item.layer === 'Edge.Cuts' ? 150 : 200)));
 
-  if (item.kind === 'wire' || item.kind === 'line') {
+  if (item.kind === 'wire') {
     const pts = item.points ?? [];
     if (pts.length >= 2) {
       const isClosed =
@@ -197,21 +197,6 @@ export function flattenGraphicItem(item: ShieldGraphicItem): FlattenedGraphicGeo
         appendPolylineSegments(loop, true, strokeW, segments);
       }
     }
-    return { segments, filledPolygons, closedLoops };
-  }
-
-  if (item.kind === 'rect') {
-    const w = Math.max(100, item.widthUm ?? item.sizeUm ?? 5000);
-    const h = Math.max(100, item.heightUm ?? item.sizeUm ?? 5000);
-    const loop: PointUm[] = [
-      { xUm: item.xUm, yUm: item.yUm },
-      { xUm: item.xUm + w, yUm: item.yUm },
-      { xUm: item.xUm + w, yUm: item.yUm + h },
-      { xUm: item.xUm, yUm: item.yUm + h }
-    ];
-    closedLoops.push(loop);
-    if (item.filled && item.layer !== 'Edge.Cuts') filledPolygons.push(loop);
-    else appendPolylineSegments(loop, true, strokeW, segments);
     return { segments, filledPolygons, closedLoops };
   }
 
@@ -386,7 +371,7 @@ export function rotateGraphicItem(item: ShieldGraphicItem, deltaDeg: number): Sh
       endAngleDeg: normAngleDeg((item.endAngleDeg ?? 90) + deltaDeg)
     };
   }
-  if ((item.kind === 'wire' || item.kind === 'polygon' || item.kind === 'line') && item.points?.length) {
+  if ((item.kind === 'wire' || item.kind === 'polygon') && item.points?.length) {
     const cx = Math.round(item.points.reduce((a, p) => a + p.xUm, 0) / item.points.length);
     const cy = Math.round(item.points.reduce((a, p) => a + p.yUm, 0) / item.points.length);
     const rad = (deltaDeg * Math.PI) / 180;
