@@ -5,16 +5,16 @@ import { boardOf, getActiveOnboardVariant } from '../../boards';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard } from '../../i18n/index';
 import type {
-  BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BudgetLine, CurrentBudget, Design, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate
+  BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BudgetLine, CurrentBudget, CurrentLine, Design, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate
 } from '../../types';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
-import { boardCurrentOf, computeSupplyStatuses } from '../power';
+import { boardCurrentOf, computeSupplyStatuses, listLoadsOnRails, loadMaOf } from '../power';
 import { formatRam } from '../ram-format';
 import { getCompDef, getDisplayLabel, getModeLabel } from './catalog-queries';
 
 /** The sum comes from the lines, so the two cannot differ. What takes nothing has no line. */
-function addUp(parts: ReadonlyArray<BudgetLine>): { sum: number; lines: BudgetLine[] } {
+function addUp<T extends BudgetLine>(parts: ReadonlyArray<T>): { sum: number; lines: T[] } {
   const lines = parts.filter(({ amount }) => amount > 0);
   return { sum: lines.reduce((sum, { amount }) => sum + amount, 0), lines };
 }
@@ -57,17 +57,20 @@ export function computeSramBreakdown(design: Design): SramBreakdown {
   return { used: sum, total: sramBytes, lines, tip };
 }
 
-export function computeUsbCurrent(design: Design): UsbCurrentEstimate {
+/** Everything that draws its current from 5 V or 3.3 V of the board. `supplyLoads` hang on a source of their own. */
+export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<SupplyLoad>): UsbCurrentEstimate {
   const board = boardOf(design);
-  const { sum, lines } = addUp([
+  const { sum, lines } = addUp<CurrentLine>([
     { label: t('current.base', { board: board.shortName }), amount: board.electrical.baseCurrentMa },
     ...board.onboardPeripherals
       .filter((ob) => design.onboard[ob.id])
       .map((ob) => ({ label: t('current.onboard', { name: tOnboard(board, ob, 'shortName') }), amount: ob.currentMa ?? 0 })),
     ...design.active.flatMap((inst) => {
       const def = getCompDef(inst.compId);
-      return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst) }] : [];
-    })
+      return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst), target: { instanceId: inst.instanceId } }] : [];
+    }),
+    ...listLoadsOnRails(board, design.circuit, supplyLoads)
+      .map((p) => ({ label: t('current.load', { ref: p.refDes }), amount: loadMaOf(p), target: { circuitPartId: p.id } }))
   ]);
   return { total: sum, lines };
 }

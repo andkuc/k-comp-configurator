@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Follows the wires from a source through fuses, switches, diodes and regulators to the board and to the modules it feeds (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
-import { isFixedRailId, resolveBoardNet } from '../board-nets';
+import { FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
 import { canSwitchOff, findLoadCircuit, LOAD_CONNECTORS, loadMaOf, type LoadCircuit } from './connector-loads';
 import { findSourceConnector } from './connectors';
+import { isSourcePart } from './source';
 import { LEAD_STEPS, TWO_WAY } from './steps';
 import { findWay, stepsFrom, type Way } from './ways';
 
@@ -68,7 +69,7 @@ interface Terminals {
 /** The circuit of a load, unless it hangs on a rail of the board: then its current is that of the board. */
 function circuitFrom({ feeds, homes }: Terminals, circuit: CircuitDocument, connector: CircuitPartInstance): LoadCircuit | null {
   const found = findLoadCircuit(circuit, connector, [...feeds.keys()], [GND, ...homes.keys()]);
-  return found && !found.plus.nets.some(isFixedRailId) ? found : null;
+  return found && !found.plus.nets.some((net) => FIXED_RAIL_IDS.includes(net)) ? found : null;
 }
 
 function listConnectorLeads(circuit: CircuitDocument, ends: Terminals): ConnectorLead[] {
@@ -148,4 +149,16 @@ export function traceSupplyLead(
   if (first) return { ...lead, plusWay: first.plusWay };
   const waitsFor = findSilentConnector(circuit, part, ends);
   return { ...NO_LEAD, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
+}
+
+/**
+ * The connectors whose load hangs on 5 V or 3.3 V of the board, so that its current is that of the board. A load a source
+ * can feed as well, through a relay for instance, belongs to the source: it never counts twice.
+ */
+export function listLoadsOnRails(board: BoardProfile, circuit: CircuitDocument | null | undefined, loads: ReadonlyArray<SupplyLoad>): CircuitPartInstance[] {
+  if (!circuit || circuit.boardId !== board.id) return [];
+  const ofSources = circuit.parts.filter(isSourcePart).flatMap((source) => traceSupplyLead(board, circuit, source, loads).connectors);
+  return circuit.parts.filter((part) => loadMaOf(part) > 0
+    && !ofSources.some(({ load }) => load.partId === part.id)
+    && findLoadCircuit(circuit, part, FIXED_RAIL_IDS, [GND]) !== null);
 }

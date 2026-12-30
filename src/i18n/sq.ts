@@ -160,8 +160,10 @@ const locale: LocaleDefinition = {
     'warn.actionNeeded': 'Kërkohet veprim: {name} ({pin}) kërkon një pin të lirë {caps}. Çaktivizo një pajisje në pllakë për lidhje automatike:',
     'warn.disableBtn': 'Çaktivizo {label}',
     'warn.usbPower': 'Paralajmërim rryme 5V USB (~{total} mA / kufiri {max} mA): Modulet me konsum të lartë (servo, ngrohës MQ, Wi-Fi) mund të shkaktojnë rënie tensioni — përdor ushqim të jashtëm 5V/VIN.',
+    'warn.usbPowerLoad': 'Paralajmërim rryme 5V USB (~{total} mA / kufiri {max} mA): {name} merr prej saj deri në {ma} mA. Jepi një bateri ose një adapter rryme të vetin, përndryshe pllaka mund të riniset.',
     'current.base': 'Baza {board}',
     'current.onboard': 'Në pllakë {name}',
+    'current.load': 'Ngarkesa te {ref}',
 
     'net.5v': 'Linja e ushqimit +5V',
     'net.3v3': 'Linja e ushqimit +3.3V',

@@ -223,9 +223,9 @@
       { "amount": 80, "label": "ESP32-S3 DevKit base" },
       { "amount": 120, "label": "Onboard Wi-Fi/BLE" },
       { "amount": 20, "label": "Onboard RGB LED" },
-      { "amount": 4, "label": "Motion & Tilt Sensor (IMU)" },
-      { "amount": 4, "label": "Humidity & Temp Sensor" },
-      { "amount": 45, "label": "GPS Location Receiver" }
+      { "amount": 4, "label": "Motion & Tilt Sensor (IMU)", "target": { "instanceId": "inst_1" } },
+      { "amount": 4, "label": "Humidity & Temp Sensor", "target": { "instanceId": "inst_2" } },
+      { "amount": 45, "label": "GPS Location Receiver", "target": { "instanceId": "inst_3" } }
     ],
     "total": 273
   },

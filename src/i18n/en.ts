@@ -159,8 +159,10 @@ const locale: LocaleDefinition = {
     'warn.actionNeeded': 'Action Needed: {name} ({pin}) needs a free {caps} pin. Disable an onboard component to auto-connect:',
     'warn.disableBtn': 'Disable {label}',
     'warn.usbPower': '5V USB Power Warning (~{total} mA / {max} mA limit): High-draw modules (servos, MQ heaters, Wi-Fi) may cause brownouts over USB — use external 5V/VIN power.',
+    'warn.usbPowerLoad': '5V USB Power Warning (~{total} mA / {max} mA limit): {name} draws up to {ma} mA of it. Give it a battery or an adapter of its own, otherwise the board may reset.',
     'current.base': '{board} base',
     'current.onboard': 'Onboard {name}',
+    'current.load': 'Load at {ref}',
 
     'net.5v': '+5V Power Rail',
     'net.3v3': '+3.3V Power Rail',

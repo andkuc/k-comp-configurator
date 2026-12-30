@@ -6,29 +6,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { boardOf, listBoards } from '../boards';
 import { CATALOG } from '../catalog';
 import { deriveWorkspace } from '../core/derive-workspace';
-import { applyPlannedInstance, planComponentInstance } from '../core/hardware';
 import { setLocaleAsync, t } from '../i18n';
 import { projectStore } from '../store';
-import type { Design, EditableInstance } from '../types';
+import type { Design } from '../types';
 import { renderCurrent, renderSram } from '../ui/inspector/warnings-footer';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
-import { emptyDesign } from './helpers/design';
+import { designWith } from './helpers/design';
 import { state } from './helpers/project-state';
 import { startFresh } from './design-record/record';
 
 const KCOMP = 'kcomp-v2';
 const ESP = 'esp32-s3-devkit';
 const BUDDY = 'tinyarcbuddy';
-
-function designWith(boardId: string, over: Partial<Design> = {}, compIds: string[] = []): Design {
-  const active: EditableInstance[] = [];
-  const design = { ...emptyDesign(boardId, over), active, nextInst: 1 };
-  for (const compId of compIds) {
-    const plan = planComponentInstance(design, compId);
-    if (!plan.blockedReason) applyPlannedInstance(design, plan);
-  }
-  return design;
-}
 
 const allParts = (boardId: string): Record<string, boolean> => Object.fromEntries(boardOf({ boardId }).onboardPeripherals.map(({ id }) => [id, true]));
 

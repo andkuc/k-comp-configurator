@@ -507,9 +507,9 @@
       { "amount": 2, "label": "Onboard Pot" },
       { "amount": 1, "label": "Onboard START" },
       { "amount": 1, "label": "Onboard SELECT" },
-      { "amount": 4, "label": "Motion & Tilt Sensor (IMU)" },
-      { "amount": 180, "label": "Angle Servo Motor (0–180°)" },
-      { "amount": 25, "label": "USB Keyboard & Mouse Adapter" }
+      { "amount": 4, "label": "Motion & Tilt Sensor (IMU)", "target": { "instanceId": "inst_1" } },
+      { "amount": 180, "label": "Angle Servo Motor (0–180°)", "target": { "instanceId": "inst_2" } },
+      { "amount": 25, "label": "USB Keyboard & Mouse Adapter", "target": { "instanceId": "inst_3" } }
     ],
     "total": 293
   },

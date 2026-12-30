@@ -54,10 +54,8 @@ export function isSupplyNetId(netId: string): boolean {
   return SHARED_NETS.some((s) => s.net.id === netId && s.net.kind === 'power');
 }
 
-/** True for the rails the board makes itself, 5 V and 3.3 V. `VIN` and the DC jack only pass on what a source delivers. */
-export function isFixedRailId(netId: string): boolean {
-  return SHARED_NETS.some((s) => s.net.id === netId && s.net.kind === 'power' && 'nominalVoltageV' in s.net);
-}
+/** The rails a board makes itself, 5 V and 3.3 V. `VIN` and the DC jack only pass on what a source delivers. */
+export const FIXED_RAIL_IDS: ReadonlyArray<string> = SHARED_NETS.filter(({ net }) => net.kind === 'power' && 'nominalVoltageV' in net).map(({ net }) => net.id);
 
 /** The shared nets a circuit part can be wired to, each with the first pin that carries it, in the order of the board. */
 export function listWirableSharedNets(board: BoardProfile): Array<{ readonly pinId: string; readonly net: BoardNet }> {

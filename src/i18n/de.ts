@@ -160,8 +160,10 @@ const locale: LocaleDefinition = {
     'warn.actionNeeded': 'Aktion nötig: {name} ({pin}) braucht einen freien {caps}-Pin. Onboard-Modul deaktivieren zum automatischen Verbinden:',
     'warn.disableBtn': '{label} aus',
     'warn.usbPower': '5V-USB-Stromwarnung (~{total} mA / {max} mA Limit): Stromhungrige Module (Servos, MQ-Heizer, WLAN) können USB-Resets auslösen — externe 5V/VIN-Versorgung nutzen.',
+    'warn.usbPowerLoad': '5V-USB-Stromwarnung (~{total} mA / {max} mA Limit): {name} braucht davon bis zu {ma} mA. Gib ihm eine eigene Batterie oder ein eigenes Netzteil, sonst kann das Board neu starten.',
     'current.base': 'Basis {board}',
     'current.onboard': 'Onboard {name}',
+    'current.load': 'Verbraucher an {ref}',
 
     'net.5v': '+5V-Stromschiene',
     'net.3v3': '+3,3V-Stromschiene',

@@ -3,8 +3,8 @@
 // Designs that have nothing to do with the project in the store: calculations, rules and views take them as they are (#54 C3).
 import { boardOf } from '../../boards';
 import { deriveWorkspace } from '../../core/derive-workspace';
-import { evaluateConstraintRules, type HardwareConstraintRule } from '../../core/hardware';
-import type { DerivedWorkspace, Design, DriverPackCore, WarningItem } from '../../types';
+import { applyPlannedInstance, evaluateConstraintRules, planComponentInstance, type HardwareConstraintRule } from '../../core/hardware';
+import type { DerivedWorkspace, Design, DriverPackCore, EditableInstance, WarningItem } from '../../types';
 
 /** Nothing but the board, with the breadboard carrier the board starts with. */
 export function emptyDesign(boardId: string, over: Partial<Design> = {}): Design {
@@ -22,6 +22,17 @@ export function emptyDesign(boardId: string, over: Partial<Design> = {}): Design
     shield: null,
     ...over
   };
+}
+
+/** The same with modules, each on the pins the app picks. One that finds no place is left out. */
+export function designWith(boardId: string, over: Partial<Design> = {}, compIds: ReadonlyArray<string> = []): Design {
+  const active: EditableInstance[] = [];
+  const design = { ...emptyDesign(boardId, over), active, nextInst: 1 };
+  for (const compId of compIds) {
+    const plan = planComponentInstance(design, compId);
+    if (!plan.blockedReason) applyPlannedInstance(design, plan);
+  }
+  return design;
 }
 
 /** What the app shows for a board with nothing on it. */

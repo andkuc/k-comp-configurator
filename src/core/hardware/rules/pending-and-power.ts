@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Constraint Rules: Pending/Unassigned Pins (Action Required) & 5V USB Power Budget Check
 import { t } from '../../../i18n/index';
-import type { ActiveComponentInstance, WarningItem, WarningQuickAction } from '../../../types';
-import { boardCurrentOf } from '../../power';
+import type { WarningItem, WarningQuickAction } from '../../../types';
 import { getCompDef, getDisplayLabel } from '../catalog-queries';
 import { ownSupplyAction } from '../supply-nets';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
@@ -50,21 +49,14 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
     const maxMa = ctx.board.electrical.usbMaxMa;
     if (cur.total < Math.round(maxMa * 0.9)) return [];
 
-    let topInst: ActiveComponentInstance | null = null;
-    let topMa = -1;
-    for (const inst of ctx.design.active) {
-      const def = getCompDef(inst.compId);
-      const m = def ? boardCurrentOf(def, inst) : 0;
-      if (m > topMa) {
-        topMa = m;
-        topInst = inst;
-      }
-    }
+    // The largest one is where a supply of its own helps most
+    const largest = cur.lines.filter((l) => l.target).sort((a, b) => b.amount - a.amount)[0];
+    const isAtConnector = Boolean(largest?.target?.circuitPartId);
     return [{
       critical: true,
-      text: t('warn.usbPower', { total: cur.total, max: maxMa }),
+      text: t(isAtConnector ? 'warn.usbPowerLoad' : 'warn.usbPower', { total: cur.total, max: maxMa, name: largest?.label ?? '', ma: largest?.amount ?? 0 }),
       quickActions: ownSupplyAction(ctx.design.active),
-      target: topInst ? { instanceId: topInst.instanceId, panIfOffscreen: true } : null
+      target: largest ? { ...largest.target, panIfOffscreen: true } : null
     }];
   }
 };

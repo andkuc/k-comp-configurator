@@ -29,8 +29,8 @@ export function deriveWorkspace(design: Design): DerivedWorkspace {
   const pendingPins = getPendingPins(design);
   const dipStates = computeDipStates(design, pinClaims);
   const uartAssignments = computeUartAssignments(design);
-  const usbCurrent = computeUsbCurrent(design);
   const supplyLoads = listModuleLoads(design.active, getCompDef);
+  const usbCurrent = computeUsbCurrent(design, supplyLoads);
   const supplies = computeSupplies(design, usbCurrent.total, supplyLoads);
   const driverPack = getDriverPackForProfile(normalizeCodeProfile(design.codeProfile, board), board.mcu, board.defaultDriverPackId);
 

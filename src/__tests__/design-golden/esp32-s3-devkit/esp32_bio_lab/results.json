@@ -390,10 +390,10 @@
     "lines": [
       { "amount": 80, "label": "ESP32-S3 DevKit base" },
       { "amount": 120, "label": "Onboard Wi-Fi/BLE" },
-      { "amount": 20, "label": "Heart Rate & Oxygen Sensor" },
-      { "amount": 5, "label": "ECG Heart Signal Sensor" },
-      { "amount": 45, "label": "GPS Location Receiver" },
-      { "amount": 75, "label": "Fingerprint Scanner" }
+      { "amount": 20, "label": "Heart Rate & Oxygen Sensor", "target": { "instanceId": "inst_1" } },
+      { "amount": 5, "label": "ECG Heart Signal Sensor", "target": { "instanceId": "inst_2" } },
+      { "amount": 45, "label": "GPS Location Receiver", "target": { "instanceId": "inst_3" } },
+      { "amount": 75, "label": "Fingerprint Scanner", "target": { "instanceId": "inst_4" } }
     ],
     "total": 345
   },

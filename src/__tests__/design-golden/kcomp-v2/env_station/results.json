@@ -407,10 +407,10 @@
       { "amount": 20, "label": "Onboard OLED" },
       { "amount": 1, "label": "Onboard START" },
       { "amount": 1, "label": "Onboard SELECT" },
-      { "amount": 3, "label": "Pressure & Temp Sensor" },
-      { "amount": 4, "label": "Humidity & Temp Sensor" },
-      { "amount": 150, "label": "Air Quality Gas Sensor" },
-      { "amount": 3, "label": "Waterproof Temp Probe" }
+      { "amount": 3, "label": "Pressure & Temp Sensor", "target": { "instanceId": "inst_1" } },
+      { "amount": 4, "label": "Humidity & Temp Sensor", "target": { "instanceId": "inst_2" } },
+      { "amount": 150, "label": "Air Quality Gas Sensor", "target": { "instanceId": "inst_3" } },
+      { "amount": 3, "label": "Waterproof Temp Probe", "target": { "instanceId": "inst_4" } }
     ],
     "total": 227
   },

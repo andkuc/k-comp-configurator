@@ -4,7 +4,7 @@
 import { addDiscretePart, createEmptyCircuit } from '../../core/circuit';
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
 
-const BOARD_NETS: Readonly<Record<string, CircuitNetDef['kind']>> = { GND: 'gnd', '5V': 'power', DC_IN: 'power', VIN: 'power', D5: 'signal', D6: 'signal' };
+const BOARD_NETS: Readonly<Record<string, CircuitNetDef['kind']>> = { GND: 'gnd', '5V': 'power', DC_IN: 'power', VIN: 'power', '3V3': 'power', D5: 'signal', D6: 'signal' };
 export type Pins = CircuitPartInstance['pinNets'];
 export type Placed = readonly [partDefId: string, pins: Pins, params?: CircuitPartInstance['params']];
 
