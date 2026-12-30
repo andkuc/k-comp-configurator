@@ -51,32 +51,42 @@ export function monitorText(board: BoardProfile, m: BatteryMonitor, warnV: numbe
 
 const loadName = (compId: string): string => getDisplayLabel(getCompDef(compId)) || compId;
 
-/** The servos and drivers a source feeds, each kind once: `Servo, 2× Motor driver`. */
-export function consumerNames(consumers: SupplyReport['consumers']): string {
+type Loads = Pick<SupplyReport, 'consumers' | 'connectorLoads'>;
+
+/** What a source feeds besides the board: servos and drivers, each kind once, and the connectors with a load, `Servo, 2× Motor driver, J2`. */
+export function loadNames({ consumers, connectorLoads }: Loads): string {
   const kinds = [...new Set(consumers.map((c) => c.compId))];
-  return kinds
+  const modules = kinds
     .map((id) => ({ name: loadName(id), count: consumers.filter((c) => c.compId === id).length }))
-    .map(({ name, count }) => (count > 1 ? `${count}× ${name}` : name))
-    .join(', ');
+    .map(({ name, count }) => (count > 1 ? `${count}× ${name}` : name));
+  return [...modules, ...connectorLoads.map((l) => l.ref)].join(', ');
 }
 
 type LoadFindingId = Exclude<SupplyFinding['id'], 'SUP-04' | 'SUP-06' | 'SUP-09'>;
 
-/** A finding about a servo or a motor instead of an input of the board. */
+/** The loads a finding names when it is not about a certain one. */
+function concernedLoads(r: SupplyReport, id: SupplyFinding['id']): Loads {
+  // Which voltage a load at a connector needs nobody knows
+  if (id === 'SUP-02') return { consumers: r.consumers, connectorLoads: [] };
+  if (id === 'SUP-08') return { consumers: r.consumers.filter((c) => !c.isSwitched), connectorLoads: r.connectorLoads.filter((l) => !l.isSwitched) };
+  return r;
+}
+
+/** A finding about servos and motors instead of an input of the board. */
 function loadFindingText({ refDes }: SupplyStatus, r: SupplyReport, { id, load, severity }: SupplyFinding): string {
-  const { needs, motors } = load ?? r.consumers[0];
+  const { needs, motors } = load ?? { needs: null, motors: null };
   const isMotorLimit = id === 'SUP-03' && severity === 'warning' && motors !== null;
   const values = {
     ref: refDes,
     value: sourceLabel(r.source),
-    input: load ? loadName(load.compId) : consumerNames(r.consumers),
+    input: load ? loadName(load.compId) : loadNames(concernedLoads(r, id)),
     motor: motors ? loadName(motors.compId) : '',
     nominal: formatVolts(load?.nominalV ?? r.nominalV),
     volts: formatVolts(load?.freshV ?? r.pinV),
-    needed: formatVolts(severity === 'warning' ? r.requiredV : needs.minV),
-    min: formatVolts(motors?.minV ?? needs.minV),
-    max: formatVolts(isMotorLimit ? motors.maxV : needs.maxV),
-    amps: formatNumber((needs.reducedMa ?? 0) / 1000, 1),
+    needed: formatVolts(severity === 'warning' ? r.requiredV : (needs?.minV ?? 0)),
+    min: formatVolts(motors?.minV ?? needs?.minV ?? 0),
+    max: formatVolts((isMotorLimit ? motors.maxV : needs?.maxV) ?? 0),
+    amps: formatNumber((needs?.reducedMa ?? 0) / 1000, 1),
     pct: Math.round(r.cleanShare * 100),
     load: Math.round(r.limitedMa),
     limit: r.loadLimitMa,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Public barrel of the supply calculation: always loaded, small, knows neither the circuit editor nor the Shield
 export { adcLimitV, findMonitorDivider, listAdcPins, listMonitorTaps } from './battery-monitor';
-export { isFedFrom, listPoleWays, LOAD_FIELD, loadMaOf } from './connector-loads';
+export { canSwitchOff, isFedFrom, listPoleWays, LOAD_CONNECTORS, LOAD_FIELD, loadMaOf } from './connector-loads';
 export { findSourceConnector, isShieldConnector, SHIELD_CONNECTORS, type ShieldConnector } from './connectors';
 export { CELL_MODELS, cellPackLabel, getCellModel } from './cells';
 export { FUSE_MODELS, FUSE_PART_ID, getFuseModel, pickFuse } from './fuse';

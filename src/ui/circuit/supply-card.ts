@@ -41,7 +41,8 @@ function summarize(board: BoardProfile, status: SupplyStatus): { readonly light:
   // Without a common ground there is a report as well, and its first finding says so.
   if (!r || (status.state !== 'connected' && !r.findings.some((f) => f.id === 'SUP-07'))) {
     const state = status.state === 'connected' ? 'open' : status.state;
-    return { light: state === 'open' ? 'off' : 'bad', text: t(STATE_TEXT[state]) };
+    if (state !== 'open') return { light: 'bad', text: t(STATE_TEXT[state]) };
+    return { light: 'off', text: status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t(STATE_TEXT.open) };
   }
   const first = r.findings.find((f) => f.severity === 'error') ?? r.findings.find((f) => f.severity === 'warning');
   if (first) return { light: first.severity === 'error' ? 'bad' : 'warn', text: supplyFindingText(board, status, r, first) };
@@ -55,15 +56,16 @@ function stationName(st: SupplyStation, r: SupplyReport): string {
   return `${st.ref} · ${t(STATION_TEXT[st.kind])}`;
 }
 
-/** The voltage behind every part on the way, for a fresh source, at the limit and when it is empty. */
+/** The voltage behind every part on the way, for a fresh source, at the limit and when it is empty. Without a limit there is nothing to judge. */
 function renderStationsHtml(r: SupplyReport): Html {
-  const columns = r.source.kind === 'battery' ? (['fresh', 'limit', 'empty'] as const) : (['fresh', 'limit'] as const);
+  const hasLimit = r.requiredV > 0;
+  const columns = (['fresh', 'limit', 'empty'] as const).filter((c) => (c === 'limit' ? hasLimit : c === 'fresh' || r.source.kind === 'battery'));
   const heads = { fresh: r.source.kind === 'battery' ? 'supply.colFresh' : 'supply.volts', limit: 'supply.colLimit', empty: 'supply.colEmpty' };
   const rows = r.stations.map((st, i) => {
     const isLast = i === r.stations.length - 1;
     const cells = columns.map((c) => {
       const isLow = st[c] < st.limit - 0.005;
-      const mark = isLast ? html` <span aria-hidden="true">${isLow ? '✗' : '✓'}</span>` : '';
+      const mark = isLast && hasLimit ? html` <span aria-hidden="true">${isLow ? '✗' : '✓'}</span>` : '';
       return html`<td class="${isLow ? 'is-low' : ''}">${formatNumber(st[c], 1)} V${mark}</td>`;
     });
     return html`<tr><th scope="row">${stationName(st, r)}</th>${cells}</tr>`;
@@ -79,6 +81,7 @@ function renderRuntimeHtml(r: SupplyReport): Html {
   const ma = Math.round(r.loadMa);
   const load = t(r.loadMeasured ? 'supply.loadMeasured' : 'supply.loadEstimated', { ma });
   if (!r.runtime) return html`<p>${load}</p>`;
+  if (r.requiredV === 0) return html`<p>${load} ${t('supply.runtimeTotal', { total: formatHours(r.runtime.total) })}</p>`;
   const pct = Math.round(r.cleanShare * 100);
   const text = pct > 0
     ? t('supply.runtime', { clean: formatHours(r.runtime.clean), total: formatHours(r.runtime.total) })

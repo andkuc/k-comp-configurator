@@ -78,6 +78,12 @@ describe('the split itself', () => {
     expect([s.loadMa, s.ownMa, s.into(fuse('F1')), s.into(fuse('F2')), s.usedBehind(reg), s.into(fuse('F9'))]).toEqual([405, 5, 405, 305, 400, 0]);
   });
 
+  it('a part of the board and one of the circuit stay two parts, even under the same name', () => {
+    const own: SupplyStage = { ...reg, outV: 9, quiescentMa: 7 };
+    const s = splitCurrent([{ stages: [reg], ma: 100 }, { stages: [own], ma: 900 }], 0);
+    expect([s.ownMa, s.usedBehind(reg), s.usedBehind(own), s.into(own)]).toEqual([12, 100, 900, 907]);
+  });
+
   it('with a measured current and nothing estimated, every way may carry all of it', () => {
     const s = splitCurrent([{ stages: [fuse('F1')], ma: 0 }], 250);
     expect([s.loadMa, s.into(fuse('F1'))]).toEqual([250, 250]);

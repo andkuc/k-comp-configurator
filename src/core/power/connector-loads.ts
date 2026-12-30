@@ -7,14 +7,15 @@ import { findWay, type StepTable } from './ways';
 
 const GND = 'NET_GND';
 
-/** The field of a connector that says how much hangs on it. */
+/** The connectors a load can hang on, and their field that says how much. */
+export const LOAD_CONNECTORS: ReadonlyArray<string> = ['terminal', 'jst-xh', 'pin-header'];
 export const LOAD_FIELD = { key: 'loadMa', max: 10_000 } as const;
 
 /** The largest current of the load at a connector (mA), 0 without one. */
 export const loadMaOf = ({ params }: Pick<CircuitPartInstance, 'params'>): number =>
   Math.min(LOAD_FIELD.max, Math.max(0, Math.round(Number(params[LOAD_FIELD.key])) || 0));
 
-/** A way with the net it starts at. The stage of a part that only switches the current or lets it pass is `null`. */
+/** A way with the net it starts at. The stage of a part that only lets the current pass is `null`. */
 export interface NetWay {
   readonly nets: ReadonlyArray<string>;
   readonly stages: ReadonlyArray<SupplyStage | null>;
@@ -55,4 +56,22 @@ export function listPoleWays(circuit: CircuitDocument, connector: CircuitPartIns
     if (minus) return { net, plus: null, minus };
     return { net, plus: shortestWay(circuit, feeds, steps, [net]), minus: shortestWay(circuit, [net], steps, homes) };
   });
+}
+
+/** True when something on the way can take the load off the source, by hand or by the board. */
+export const canSwitchOff = (stages: ReadonlyArray<SupplyStage | null>): boolean => stages.some((s) => s?.kind === 'switch' || s?.kind === 'load-switch');
+
+/** A closed circuit: from a feed to one pole of the connector, and from another pole home. */
+export interface LoadCircuit {
+  readonly plus: NetWay;
+  readonly minus: NetWay;
+}
+
+/** The circuit of a load between `feeds` and `homes`, `null` while it is not closed. GND is always a home. */
+export function findLoadCircuit(circuit: CircuitDocument, connector: CircuitPartInstance, feeds: ReadonlyArray<string>, homes: ReadonlyArray<string>): LoadCircuit | null {
+  const isAtGnd = Object.values(connector.pinNets).includes(GND);
+  const poles: PoleWays[] = [...listPoleWays(circuit, connector, feeds, homes), ...(isAtGnd ? [{ net: GND, plus: null, minus: { nets: [GND], stages: [] } }] : [])];
+  const closed = poles.flatMap(({ net, plus }) => (plus ? poles.flatMap((p) => (p.minus && p.net !== net ? [{ plus, minus: p.minus }] : [])) : []));
+  const lengthOf = ({ plus, minus }: LoadCircuit): number => plus.nets.length + minus.nets.length;
+  return closed.sort((a, b) => lengthOf(a) - lengthOf(b))[0] ?? null;
 }

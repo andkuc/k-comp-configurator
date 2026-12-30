@@ -47,29 +47,34 @@ type LoadSteps = StepTable<SupplyStage | null>;
 /** A resistor that would lose more than this is not on the way of a load: a shunt carries a motor, a gate resistor or a pull-up does not. */
 const MAX_RESISTOR_V = 5;
 
-const oneWay = (from: string, to: string): LoadSteps[string] => ({ pinNets }, net) => (pinNets[from] === net ? [{ to: pinNets[to], stage: null }] : []);
+type StageOf = (part: CircuitPartInstance) => SupplyStage | null;
+const switching: StageOf = ({ refDes }) => ({ kind: 'load-switch', ref: refDes });
+const passing: StageOf = () => null;
+
+const oneWay = (from: string, to: string, stageOf: StageOf): LoadSteps[string] => (part, net) =>
+  (part.pinNets[from] === net ? [{ to: part.pinNets[to], stage: stageOf(part) }] : []);
 
 /** Contacts and coils do not ask for the direction. */
-function bothWays(...pairs: ReadonlyArray<readonly [string, string]>): LoadSteps[string] {
-  const ways = pairs.flatMap(([a, b]) => [oneWay(a, b), oneWay(b, a)]);
+function bothWays(stageOf: StageOf, ...pairs: ReadonlyArray<readonly [string, string]>): LoadSteps[string] {
+  const ways = pairs.flatMap(([a, b]) => [oneWay(a, b, stageOf), oneWay(b, a, stageOf)]);
   return (part, net) => ways.flatMap((way) => way(part, net));
 }
 
 /** Everything a load can hang on: the parts of a lead, and those that switch it. */
 const LOAD_STEPS: LoadSteps = {
   ...LEAD_STEPS,
-  lm317: oneWay('IN', 'OUT'),
-  nmos: oneWay('D', 'S'),
-  npn: oneWay('C', 'E'),
-  pnp: oneWay('E', 'C'),
-  button: bothWays(['1', '2']),
-  inductor: bothWays(['1', '2']),
-  relay: bothWays(['COM', 'NO'], ['COM', 'NC'], ['COM1', 'NO1'], ['COM1', 'NC1'], ['COM2', 'NO2'], ['COM2', 'NC2'])
+  lm317: oneWay('IN', 'OUT', passing),
+  nmos: oneWay('D', 'S', switching),
+  npn: oneWay('C', 'E', switching),
+  pnp: oneWay('E', 'C', switching),
+  button: bothWays(switching, ['1', '2']),
+  inductor: bothWays(passing, ['1', '2']),
+  relay: bothWays(switching, ['COM', 'NO'], ['COM', 'NC'], ['COM1', 'NO1'], ['COM1', 'NC1'], ['COM2', 'NO2'], ['COM2', 'NC2'])
 };
-const throughResistor = bothWays(['1', '2']);
+const throughResistor = bothWays(passing, ['1', '2']);
 
-/** What the current `ma` of a load can lead through. */
+/** What the current `ma` of a load can lead through. While it is not known (0), a resistor is no way. */
 export const loadSteps = (ma: number): LoadSteps => ({
   ...LOAD_STEPS,
-  resistor: (part, net) => ((ma / 1000) * Number(part.params.resistanceOhm) <= MAX_RESISTOR_V ? throughResistor(part, net) : [])
+  resistor: (part, net) => (ma > 0 && (ma / 1000) * Number(part.params.resistanceOhm) <= MAX_RESISTOR_V ? throughResistor(part, net) : [])
 });

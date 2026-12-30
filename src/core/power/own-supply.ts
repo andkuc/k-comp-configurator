@@ -56,7 +56,7 @@ function isIdle(circuit: CircuitDocument, { partId, report }: SupplyStatus): boo
 /** The source a module can join: one that feeds other modules already, or one that feeds nothing yet. Its voltage has to fit. */
 export function pickOwnSupply(circuit: CircuitDocument | null | undefined, supplies: ReadonlyArray<SupplyStatus>, load: SupplyLoad): SupplyStatus | null {
   const fitting = supplies.filter((s) => hasRightVoltage(s.source, load));
-  return fitting.find((s) => s.report && !s.report.input) ?? (circuit ? fitting.find((s) => isIdle(circuit, s)) : undefined) ?? null;
+  return fitting.find((s) => s.report && !s.report.input && s.report.consumers.length > 0) ?? (circuit ? fitting.find((s) => isIdle(circuit, s)) : undefined) ?? null;
 }
 
 /** Nets on which the plus wire of a source arrives, through whatever lies in between. */

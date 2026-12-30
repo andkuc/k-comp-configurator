@@ -8,39 +8,14 @@ import { addDiscretePart, createEmptyCircuit, listLoadCurrents, syncHardwareAndC
 import { analyzeIpc2221Traces, getDefaultTraceWidthForNet } from '../core/shield';
 import { setLocale } from '../i18n/index';
 import { settingsStore } from '../store';
-import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, ShieldDocument, ShieldNetDef } from '../types';
+import type { CircuitDocument, CircuitPartInstance, ShieldDocument, ShieldNetDef } from '../types';
 import { renderCircuitInspectorHtml } from '../ui/circuit/inspector-panel';
+import { battery, circuitOf, motor, relay, resistor, terminal, type Pins, type Placed } from './helpers/load-circuits';
 import { derive, state, useBoard } from './helpers/project-state';
 
 const BOARD = BOARDS['kcomp-v2'];
-const BOARD_NETS: Readonly<Record<string, CircuitNetDef['kind']>> = { GND: 'gnd', '5V': 'power', D5: 'signal', D6: 'signal' };
-type Pins = CircuitPartInstance['pinNets'];
-type Placed = readonly [partDefId: string, pins: Pins, params?: CircuitPartInstance['params']];
-
-/** Net names without `NET_`; those of `BOARD_NETS` are the ones of the board. */
-function circuitOf(...placed: ReadonlyArray<Placed>): CircuitDocument {
-  const id = (net: string): string => `NET_${net}`;
-  const doc = placed.reduce((d, [partDefId, pins, params]) =>
-    addDiscretePart(d, partDefId, { params, pinNets: Object.fromEntries(Object.entries(pins).map(([pin, net]) => [pin, id(net)])) }).doc, createEmptyCircuit(BOARD.id));
-  const names = [...new Set(placed.flatMap(([, pins]) => Object.values(pins)))];
-  return {
-    ...doc,
-    nets: names.map((name) => ({ id: id(name), label: name, kind: BOARD_NETS[name] ?? 'signal', scope: BOARD_NETS[name] ? 'board' : 'circuit-internal', boardPinIds: [] }))
-  };
-}
 const currents = (...placed: ReadonlyArray<Placed>): Record<string, number> =>
   Object.fromEntries([...listLoadCurrents(circuitOf(...placed))].map(([net, ma]) => [net.slice(4), ma]));
-
-const battery = (plus: string, minus = 'GND'): Placed => ['battery', { '+': plus, '-': minus }];
-const terminal = (pins: Pins, loadMa = 0): Placed => ['terminal', pins, { pinCount: Object.keys(pins).length, loadMa }];
-const resistor = (a: string, b: string, resistanceOhm: number): Placed => ['resistor', { '1': a, '2': b }, { resistanceOhm }];
-/** A motor between `plus` and a MOSFET to `source`, with its flyback diode. */
-const motor = (plus: string, drain: string, loadMa: number, source = 'GND'): Placed[] => [
-  terminal({ '1': plus, '2': drain }, loadMa),
-  ['diode', { A: drain, K: plus }],
-  ['nmos', { G: 'D5', D: drain, S: source }]
-];
-const relay = (com: string, no: string, nc?: string): Placed => ['relay', { COIL1: '5V', COIL2: 'KD', COM: com, NO: no, ...(nc ? { NC: nc } : {}) }];
 
 describe('the nets on the way of a load', () => {
   it('a motor at a MOSFET: from the battery through switch and fuse to the terminal, and the drain', () => {

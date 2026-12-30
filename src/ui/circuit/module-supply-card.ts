@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// What the supply card says about servos and motors on a source: voltage against their limits, current, and the lead
-import { consumerNames, formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel } from '../../core/hardware';
+// What the supply card says about servos and motors on a source, as modules or at a connector: voltage against their limits, current, and the lead
+import { formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, loadNames } from '../../core/hardware';
 import { listModuleConnectors } from '../../core/circuit';
 import { html, type Html } from '../../core/html';
 import { t } from '../../i18n/index';
@@ -10,9 +10,10 @@ import { connectorName } from './part-names';
 
 const nameOf = (compId: string): string => getDisplayLabel(getCompDef(compId)) || compId;
 
-/** The one sentence when nothing is wrong. */
+/** The one sentence when nothing is wrong. Of a load at a connector nobody knows whether the voltage suits it. */
 export function moduleSupplySummary(r: SupplyReport): string {
-  const name = consumerNames(r.consumers);
+  const name = loadNames(r);
+  if (r.connectorLoads.length > 0) return r.runtime ? t('supply.feeds', { name, hours: formatHours(r.runtime.total) }) : t('supply.feedsAdapter', { name });
   return r.runtime ? t('supply.okLoad', { name, hours: formatHours(r.runtime.clean) }) : t('supply.okLoadAdapter', { name });
 }
 
@@ -27,13 +28,15 @@ function rangeLines({ compId, needs, motors, nominalV }: SupplyConsumer): string
 
 /** What every load may get and gets, the limit, and the current when something is blocked. */
 export function renderModuleLoadsHtml(r: SupplyReport): Html | null {
-  if (r.consumers.length === 0) return null;
-  const lines = [...new Set(r.consumers.flatMap(rangeLines))].map((l) => html`<li>${l}</li>`);
+  if (r.consumers.length + r.connectorLoads.length === 0) return null;
+  const atConnectors = r.connectorLoads.map(({ ref, currentMa }) => t('supply.atConnector', { ref, ma: currentMa }));
+  const lines = [...new Set([...r.consumers.flatMap(rangeLines), ...atConnectors])].map((l) => html`<li>${l}</li>`);
   const stallMa = r.consumers.reduce((sum, c) => sum + c.stallMa, 0);
   const notes = [
-    r.input ? '' : t('supply.limitLoad', { needed: formatVolts(r.requiredV) }),
+    r.input || r.consumers.length === 0 ? '' : t('supply.limitLoad', { needed: formatVolts(r.requiredV) }),
     stallMa > 0 ? t('supply.stall', { amps: formatNumber(stallMa / 1000, 1) }) : '',
-    r.consumers.some((c) => c.motors) ? t('supply.motorsIdle') : ''
+    r.consumers.some((c) => c.motors) ? t('supply.motorsIdle') : '',
+    atConnectors.length > 0 && r.runtime && !r.loadMeasured ? t('supply.largestCurrent') : ''
   ].filter(Boolean);
   return html`<ul class="supply-steps" data-supply-loads>${lines}</ul>${notes.map((n) => html`<p>${n}</p>`)}`;
 }
@@ -43,7 +46,7 @@ export function renderShortCircuitNote(r: SupplyReport | undefined): Html | null
   return r && !r.input && r.source.kind === 'battery' ? html`<p data-supply-short>${t('supply.shortCircuit')}</p>` : null;
 }
 
-/** Connectors on the Shield for a source that feeds modules only. */
+/** Connectors on the Shield for a source that feeds motors only. */
 export function renderModuleShieldWayHtml(board: BoardProfile, doc: CircuitDocument, { partId, source, report }: SupplyStatus): Html | null {
   if (!report || report.input) return null;
   const buttons = listModuleConnectors(doc, board, partId, report.consumers).map((c) =>

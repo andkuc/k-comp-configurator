@@ -20,8 +20,11 @@ export interface CurrentSplit {
 
 const quiescentMa = (stage: SupplyStage): number => (stage.kind === 'linear-regulator' ? (stage.quiescentMa ?? 0) : 0);
 
+/** The board has parts with names of its own, so `U2` alone does not say which one is meant: that of the board has other values. */
+const keyOf = (stage: SupplyStage): string => JSON.stringify(stage);
+
 /** Each part once, also when several branches lead through it. */
-export const partsOf = (branches: ReadonlyArray<Branch>): SupplyStage[] => [...new Map(branches.flatMap((b) => b.stages).map((s) => [s.ref, s])).values()];
+export const partsOf = (branches: ReadonlyArray<Branch>): SupplyStage[] => [...new Map(branches.flatMap((b) => b.stages).map((s) => [keyOf(s), s])).values()];
 
 /** `measuredMa` (0 = not measured) replaces the sum. Only the source is measured, so the branches share it as they were estimated. */
 export function splitCurrent(branches: ReadonlyArray<Branch>, measuredMa: number): CurrentSplit {
@@ -30,7 +33,7 @@ export function splitCurrent(branches: ReadonlyArray<Branch>, measuredMa: number
   const estimated = branches.reduce((sum, b) => sum + b.ma, 0);
   const loadMa = measuredMa > 0 ? measuredMa : estimated + ownMa;
   const used = Math.max(0, loadMa - ownMa);
-  const through = (stage: SupplyStage): Branch[] => branches.filter((b) => b.stages.some((s) => s.ref === stage.ref));
+  const through = (stage: SupplyStage): Branch[] => branches.filter((b) => b.stages.some((s) => keyOf(s) === keyOf(stage)));
   const usedBehind = (stage: SupplyStage): number => through(stage).reduce((sum, b) => sum + (estimated > 0 ? b.ma / estimated : 1) * used, 0);
   return { loadMa, ownMa, usedBehind, into: (stage) => usedBehind(stage) + ownOf(through(stage)) };
 }

@@ -86,10 +86,11 @@ export interface FuseModel {
   readonly maxV: number;
 }
 
-/** What the current passes on its way: the parts in the lead and those on the board. */
+/** What the current passes on its way: the parts in the lead, those on the board, and the transistor or relay that switches a load. */
 export type SupplyStage =
   | PowerStage
   | { readonly kind: 'switch'; readonly ref: string }
+  | { readonly kind: 'load-switch'; readonly ref: string }
   | { readonly kind: 'fuse'; readonly ref: string; readonly ohm: number; readonly holdMa: number };
 
 export interface SupplyVoltages {
@@ -171,6 +172,15 @@ export interface SupplyLoad {
   readonly motors: MotorGroup | null;
 }
 
+/** A motor or a lamp at a connector of the circuit. The connector says how much it draws at most; which voltage it needs nobody knows. */
+export interface ConnectorLoad {
+  readonly partId: string;
+  readonly ref: string;
+  readonly currentMa: number;
+  /** True when a switch, a transistor or a relay takes it off the source. */
+  readonly isSwitched: boolean;
+}
+
 /** `weak`: does not work. `reduced`: works, but not with full power. `strong`: the part gets damaged. */
 export type SupplyFit = 'ok' | 'weak' | 'reduced' | 'strong';
 
@@ -182,6 +192,8 @@ export interface SupplyConsumer extends SupplyLoad {
   readonly fit: SupplyFit;
   /** True when the motors behind the driver get more than they are made for. */
   readonly motorsTooFast: boolean;
+  /** True when there is a switch in its lead. */
+  readonly isSwitched: boolean;
 }
 
 /** What a battery should have in its lead. */
@@ -194,9 +206,10 @@ export interface SupplyReport {
   readonly input?: BoardPowerInput;
   /** Servos and motors that get their current straight from this source. */
   readonly consumers: ReadonlyArray<SupplyConsumer>;
+  readonly connectorLoads: ReadonlyArray<ConnectorLoad>;
   readonly stations: ReadonlyArray<SupplyStation>;
   readonly nominalV: number;
-  /** Lowest voltage of the source at which the rail still has its full voltage. */
+  /** Lowest voltage of the source at which the rail still has its full voltage, 0 when only loads at connectors hang on it. */
   readonly requiredV: number;
   /** Highest voltage at the board pin, and the value it must stay below. */
   readonly pinV: number;
@@ -259,8 +272,10 @@ export interface SupplyStatus {
   readonly state: SupplyLeadState;
   /** Reference designators of the parts in the lead. */
   readonly leadRefs: ReadonlyArray<string>;
-  /** Present when the source feeds the board or at least one module. */
+  /** Present when the source feeds the board, a module or a load at a connector. */
   readonly report?: SupplyReport;
+  /** The connector it leads to instead, while nobody has said how much hangs there. */
+  readonly waitsFor?: string;
   /** Present when a divider leads from this battery to an analog pin. */
   readonly monitor?: BatteryMonitor;
 }
