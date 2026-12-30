@@ -4,7 +4,7 @@
 import { ShareLinkError } from '../core/document';
 import { FormatError } from '../core/format/shape';
 import { t } from '../i18n/index';
-import type { ToastOptions } from '../store/bus';
+import { READING_MS, type ToastOptions } from '../store/bus';
 import { UnknownBoardError, type OpenedProject } from '../store/project';
 import { showToast } from './dom-utils';
 
@@ -14,9 +14,6 @@ export interface OpenOutcome extends OpenedProject {
 }
 
 export const NOT_OPENED: OpenOutcome = { loaded: false, notes: [] };
-
-/** Long enough to read the place in the file, or what of it is left out. */
-const READING_MS = 10000;
 
 /** Says it all in one message, a line for each thing. `opened` is the line when it worked. */
 export function announceOutcomes(outcomes: ReadonlyArray<OpenOutcome & { readonly opened: string }>, opts: ToastOptions = {}): void {

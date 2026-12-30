@@ -11,6 +11,9 @@ export interface ToastOptions {
   duration?: number;
 }
 
+/** `duration` of a message that says what went wrong and what to do. */
+export const READING_MS = 10000;
+
 export interface AppEventMap {
   'workspace:recompute': void;
   'workspace:updated': DerivedWorkspace;

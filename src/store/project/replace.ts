@@ -16,7 +16,7 @@ import { loadArt } from './art';
 import { changeProject, type ChangeOptions } from './change';
 import { fitNode, loadPartLibrary, requireBoard } from './fit';
 import { getRecordedSteps, peekStep, turnStep, type HistoryDirection } from './history';
-import { notifyToast } from './notice';
+import { notifyProblem, notifyToast } from './notice';
 import { readContent, type DesignContent, type ProjectContent, type TextsContent } from './snapshot';
 
 type Reason = AppEventMap['design:replaced']['reason'];
@@ -42,7 +42,7 @@ let latestRequest = 0;
 /** Something a design needs first. `there` is `true` at once when nobody has to wait, and `false` when it cannot be loaded. */
 interface Need {
   readonly there: boolean | Promise<boolean>;
-  /** Tells the user why the project is still the old one. */
+  /** Tells the user why the project is still the old one, and what to do. */
   readonly ifMissing: string;
 }
 
@@ -57,7 +57,7 @@ async function swapWhenThere(needs: ReadonlyArray<Need>, swap: () => void): Prom
     if (!isThere) missing.push(need);
   }
   if (request !== latestRequest) return false;
-  if (missing.length) notifyToast(missing[0].ifMissing);
+  if (missing.length) notifyProblem(missing[0].ifMissing);
   else swap();
   return missing.length === 0;
 }
@@ -74,7 +74,7 @@ async function travel(direction: HistoryDirection, pressedAt: number): Promise<v
     const { nodes, activeNodeId } = JSON.parse(step.parts.design) as DesignContent;
     const node = nodes.find((n) => n.id === activeNodeId) ?? nodes[0];
     const art = loadArt(node.boardId, node.modules.map((m) => m.compId));
-    if (!(typeof art === 'boolean' ? art : await art)) return notifyToast(boardArtMissing(node.boardId));
+    if (!(typeof art === 'boolean' ? art : await art)) return notifyProblem(boardArtMissing(node.boardId));
     if (getRecordedSteps() !== pressedAt) return;
   }
   const now = readContent();

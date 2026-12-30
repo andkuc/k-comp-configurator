@@ -4,11 +4,14 @@
 import { getCompDef, getDisplayLabel, getModuleRefusal, type ModuleRefusal } from '../../core/hardware';
 import { t } from '../../i18n/index';
 import type { BoardProfile, CircuitPartInstance } from '../../types';
-import { appBus, type ToastOptions } from '../bus';
+import { appBus, READING_MS, type ToastOptions } from '../bus';
 
 export function notifyToast(msg: string, opts: ToastOptions | null = null): void {
   appBus.emit('ui:toast', { msg, opts });
 }
+
+/** Says why something did not work, and what to do. */
+export const notifyProblem = (msg: string): void => notifyToast(msg, { duration: READING_MS });
 
 const REFUSAL_KEYS: Readonly<Record<ModuleRefusal, string>> = {
   'unknown-component': 'toast.unknownModulesSkipped',

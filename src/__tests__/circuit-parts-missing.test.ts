@@ -4,6 +4,7 @@
 // connection, a project with a circuit does not open, like one without the picture of its board. Nothing gets lost by that.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { t } from '../i18n';
+import { appBus, READING_MS } from '../store/bus';
 import { openProject } from '../store/project';
 import type { CircuitDocument } from '../types';
 import { openDraft } from '../ui/draft';
@@ -34,6 +35,14 @@ it('a project with a circuit does not open, the user learns why, and the open on
   expect(await openProject(withCircuit)).toEqual({ loaded: false, notes: [] });
   expect(messages()).toEqual([t('toast.circuitPartsMissing')]);
   expect(state.projectName).toBe('Without');
+});
+
+it('the reason stays long enough to read what to do (#245)', async () => {
+  const shownFor: Array<number | undefined> = [];
+  const off = appBus.on('ui:toast', ({ opts }) => { shownFor.push(opts?.duration); });
+  await openProject(withCircuit);
+  off();
+  expect(shownFor).toEqual([READING_MS]);
 });
 
 it('a draft says that it is still there', async () => {
