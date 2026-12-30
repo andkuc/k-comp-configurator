@@ -539,6 +539,7 @@ const locale: LocaleDefinition = {
     'open.fileFailed': '{file} was not opened.',
     'open.linkFailed': 'The share link was not opened.',
     'open.draftFailed': 'Your last session was not restored.',
+    'open.draftWaits': 'Your last session could not be loaded. It stays saved until you change something here: reload the page to try again.',
     'open.noJson': 'The content is not readable: it is no valid JSON.',
     'open.noProject': 'It is no project of this configurator, or one of another version.',
     'open.wrongField': 'At {place} there should be {expected}.',

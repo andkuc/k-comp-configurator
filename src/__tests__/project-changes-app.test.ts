@@ -13,11 +13,16 @@ import {
   setPowerRailMode, setShield, switchProjectBoard, toggleDipSwitch, toggleOnboardComponent
 } from '../store/project';
 import type { ProjectDocument } from '../types';
+import { followProject } from '../app-wiring';
 import { forgetBoardArt } from '../ui/design-art';
+import { openDraft } from '../ui/draft';
+import { NOT_OPENED } from '../ui/open-outcome';
+import { announceStartupProject } from '../ui/project-actions';
 import { rotateModule } from '../ui/workbench/module-actions';
 import { activateWorkspace } from '../workspaces';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { art, byId, DRAFT_MS, readDraft, startApp, toasts, type, wait } from './helpers/project-app';
+import { projectFile } from './helpers/project-file';
 import { captureSnapshot, derive } from './helpers/project-state';
 import { addTwoModules, blockId, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
 import { forgetComponentArt } from '../ui/component-art';
@@ -290,6 +295,38 @@ describe('the draft', () => {
     expect(readDraft()).toBeNull();
     await vi.advanceTimersByTimeAsync(DRAFT_MS * 2);
     expect(readDraft()).toBeNull();
+  });
+
+  describe('that does not open at the start (#243)', () => {
+    const saved = projectFile({ boardId: 'esp32-s3-devkit', modules: [{ compId: 'bmp280', pinMap: {} }] });
+    /** The start of the app with this draft: opens it, says what came of it, and follows the project from then on. */
+    async function startWith(draft: unknown): Promise<string> {
+      localStorage.setItem('kcomp_autosave_v1', JSON.stringify(draft));
+      announceStartupProject(NOT_OPENED, await openDraft());
+      followProject();
+      await vi.advanceTimersByTimeAsync(DRAFT_MS * 2);
+      return byId('statusToast').firstChild!.textContent!;
+    }
+
+    it.each([
+      ['a picture is missing', saved, () => t('open.draftWaits')],
+      ['a field is wrong', { ...saved, name: 5 }, () => `${t('open.draftFailed')} ${t('open.wrongField', { place: 'name', expected: t('open.expected.text') })}`]
+    ])('stays and is announced, and the next change takes its place: %s', async (_why, draft, message) => {
+      art.missing = ['/esp32-s3-devkit/'];
+      expect(await startWith(draft)).toBe(message());
+      expect(readDraft()).toEqual(draft);
+      await addComponent('bmp280');
+      await vi.advanceTimersByTimeAsync(DRAFT_MS * 2);
+      expect(readDraft()).toEqual(JSON.parse(captureSnapshot()));
+    });
+
+    it('is there again at the next start', async () => {
+      art.missing = ['/esp32-s3-devkit/'];
+      await startWith(saved);
+      art.missing = [];
+      expect(await startWith(readDraft())).toBe(t('toast.restoredAutoSave'));
+      expect([state.boardId, modules()]).toEqual(['esp32-s3-devkit', ['bmp280']]);
+    });
   });
 });
 

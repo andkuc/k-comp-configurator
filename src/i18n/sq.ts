@@ -540,6 +540,7 @@ const locale: LocaleDefinition = {
     'open.fileFailed': '{file} nuk u hap.',
     'open.linkFailed': 'Lidhja e ndarjes nuk u hap.',
     'open.draftFailed': 'Seanca e fundit nuk u rikthye.',
+    'open.draftWaits': 'Seanca e fundit nuk u ngarkua dot. Ajo mbetet e ruajtur derisa të ndryshosh diçka këtu: ringarko faqen për të provuar përsëri.',
     'open.noJson': 'Përmbajtja nuk lexohet: nuk është JSON i vlefshëm.',
     'open.noProject': 'Ky nuk është projekt i këtij konfiguratori ose është nga një version tjetër.',
     'open.wrongField': 'Te {place} duhet të jetë {expected}.',

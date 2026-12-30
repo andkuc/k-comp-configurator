@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The draft of Auto-Save in the browser storage: written a moment after every change of the project, read at the start
 import { readProject } from '../core/format/project-format';
+import { t } from '../i18n/index';
 import { appBus } from '../store/bus';
 import { isEmptyProject, openProject, serializeProjectDocument } from '../store/project';
 import { isAutoSaveEnabled } from './chrome-prefs';
@@ -48,16 +49,21 @@ export async function openDraft(): Promise<OpenOutcome> {
   if (!raw) return NOT_OPENED;
   try {
     const doc = readProject(JSON.parse(raw));
-    return isEmptyProject(doc) ? NOT_OPENED : await openProject(doc, { step: false });
+    if (isEmptyProject(doc)) return NOT_OPENED;
+    const outcome = await openProject(doc, { step: false });
+    return outcome.loaded ? outcome : { ...outcome, problem: t('open.draftWaits') };
   } catch (err) {
     console.warn('Invalid auto-save draft ignored:', err);
     return { ...NOT_OPENED, problem: describeOpenProblem(err, 'open.draftFailed') };
   }
 }
 
-/** From now on the draft follows the project, beginning with the one that is open: it may be from a share link. */
+/**
+ * From now on the draft follows the project, beginning with the one that is open: it may be from a share link. An empty one changes
+ * nothing yet: if there is a draft then, it did not open, and only a change by the user takes its place (#243).
+ */
 export function bindDraft(): void {
   appBus.on('project:changed', writeDraftSoon);
   appBus.on('design:replaced', ({ reason }) => { if (reason === 'new') clearDraft(); });
-  writeDraftSoon();
+  if (!isEmptyProject(serializeProjectDocument())) writeDraftSoon();
 }

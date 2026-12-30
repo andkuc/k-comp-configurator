@@ -540,6 +540,7 @@ const locale: LocaleDefinition = {
     'open.fileFailed': '{file} wurde nicht geöffnet.',
     'open.linkFailed': 'Der Share-Link wurde nicht geöffnet.',
     'open.draftFailed': 'Die letzte Sitzung wurde nicht wiederhergestellt.',
+    'open.draftWaits': 'Die letzte Sitzung konnte nicht geladen werden. Sie bleibt gespeichert, bis du hier etwas änderst: Lade die Seite neu, um es noch einmal zu versuchen.',
     'open.noJson': 'Der Inhalt ist nicht lesbar: Er ist kein gültiges JSON.',
     'open.noProject': 'Das ist kein Projekt dieses Configurators oder eines aus einer anderen Version.',
     'open.wrongField': 'An der Stelle {place} muss {expected} stehen.',
