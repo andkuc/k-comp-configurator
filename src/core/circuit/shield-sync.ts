@@ -104,8 +104,7 @@ function netOfModulePin(board: BoardProfile, own: CircuitDocument | null, inst: 
   return boardPin ? resolveBoardNet(board, boardPin).id : null;
 }
 
-function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, supply: OwnSupplyNet | undefined, loadMa = 0): ShieldNetDef {
-  const maxCurrentMa = (supply?.maxCurrentMa ?? 0) + loadMa;
+function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, supply: OwnSupplyNet | undefined, maxCurrentMa = 0): ShieldNetDef {
   return {
     id: cn.id,
     label: cn.label,
@@ -201,14 +200,14 @@ function mergeNets(
   own: CircuitDocument | null,
   circuit: CircuitDocument | null,
   supplied: ReadonlyMap<string, OwnSupplyNet>,
-  loads: ReadonlyMap<string, number>
+  currents: ReadonlyMap<string, number>
 ): ShieldNetDef[] {
   const netMap = new Map(before.map((n) => [n.id, n]));
   const onPads = new Set(parts.flatMap((p) => Object.values(p.padNets)));
   const onShield = new Set(circuit?.nets.map((n) => n.id));
   for (const n of own?.nets ?? []) {
     // A net that only a servo and its battery share is not in the circuit of the Shield, but its pad is.
-    if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id), loads.get(n.id)));
+    if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id), currents.get(n.id)));
   }
   return [...netMap.values()];
 }
@@ -276,13 +275,13 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   renameModules(nextParts, newParts, baseDoc);
 
   const moduleLoads = listModuleLoads(activeModules, (id) => compById.get(id));
-  const supplied = own ? listOwnSupplyNets(board, own, moduleLoads) : new Map<string, OwnSupplyNet>();
-  const loads = own ? listLoadCurrents(own, moduleLoads) : new Map<string, number>();
+  const supplied = own ? listOwnSupplyNets(own, moduleLoads) : new Map<string, OwnSupplyNet>();
+  const currents = own ? listLoadCurrents(own, moduleLoads) : new Map<string, number>();
   return {
     doc: {
       ...baseDoc,
       parts: placeNewParts(nextParts, newParts, { board, doc: baseDoc, area: placementArea }),
-      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied, loads)
+      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied, currents)
     }
   };
 }

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Where the current for the load at a connector can come from, and where it is home again (100% DOM-Free)
+// Where the current for a load can come from, and where it is home again (100% DOM-Free)
 import type { CircuitDocument, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
 import { loadMaOf, type Terminal, type Terminals } from './connector-loads';
 import { isConnector } from './connectors';
@@ -44,10 +44,10 @@ export interface LoadSupplies {
   readonly guesses: ReadonlyArray<ReadonlyArray<LoadSupply>>;
 }
 
-/** Everything that can feed the load at a connector. `loads` are the modules that join two grounds. */
-export function listSupplies(circuit: CircuitDocument, connector: CircuitPartInstance, loads: ReadonlyArray<SupplyLoad> = []): LoadSupplies {
+/** Everything that can feed the load at `connector`, or without one that at a module pin. `modules` can join two grounds. */
+export function listSupplies(circuit: CircuitDocument, modules: ReadonlyArray<SupplyLoad>, connector?: CircuitPartInstance): LoadSupplies {
   const sources = circuit.parts.filter(isSourcePart).flatMap(({ pinNets }): LoadSupply[] =>
-    (pinNets['+'] ? [{ plus: pinNets['+'], homes: homesOf(groundReach(circuit, pinNets['-'], loads)) }] : []));
+    (pinNets['+'] ? [{ plus: pinNets['+'], homes: homesOf(groundReach(circuit, pinNets['-'], modules)) }] : []));
   const isBehindSource = (rail: string): boolean => sources.some(({ plus }) => findWay(circuit, plus, LEAD_STEPS, (net) => (net === rail ? true : undefined)) !== null);
   const rails = circuit.nets.filter((n) => n.scope === 'board' && n.kind === 'power' && !isBehindSource(n.id)).map(({ id }): LoadSupply => ({ plus: id, homes: [GND] }));
   /** Each of these nets can be the plus, the others are then the way home. */
@@ -55,6 +55,6 @@ export function listSupplies(circuit: CircuitDocument, connector: CircuitPartIns
 
   const others = circuit.parts.filter((p) => p !== connector && isConnector(circuit, p) && loadMaOf(p) === 0).map((p) => Object.values(p.pinNets));
   const plugs = others.filter((nets) => nets.includes(GND)).flat().map((plus) => ({ plus, homes: [GND] }));
-  const passing = Object.values(connector.pinNets).filter((net, i, all) => all.indexOf(net) !== i);
+  const passing = Object.values(connector?.pinNets ?? {}).filter((net, i, all) => all.indexOf(net) !== i);
   return { drawn: [...sources, ...rails], guesses: [plugs, others.flatMap(amongThem), amongThem(passing)] };
 }

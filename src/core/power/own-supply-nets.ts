@@ -1,31 +1,32 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The nets between a second supply and its servos and motors, with voltage and current for Shield and schematic (100% DOM-Free)
-import type { BoardProfile, CircuitDocument, ShieldNetDef, SupplyLoad } from '../../types';
-import { isSourcePart } from './source';
+// The plus wires between a second supply and its servos and motors, with their voltage for Shield and schematic (100% DOM-Free)
+import type { CircuitDocument, ShieldNetDef, SupplyLoad } from '../../types';
+import { LEAD_STEPS } from './steps';
 import { nominalVoltage, voltageBehind } from './supply-report';
-import { traceSupplyLead } from './supply-path';
+import { listWays } from './ways';
 
-export type OwnSupplyNet = Required<Pick<ShieldNetDef, 'ownSupply' | 'nominalVoltageV' | 'maxCurrentMa'>>;
+export type OwnSupplyNet = Required<Pick<ShieldNetDef, 'ownSupply' | 'nominalVoltageV'>>;
 
 /**
- * Battery and adapter stay beside the Shield, so the net itself has to say what it carries. The current is that of
- * blocked servos and motors: every start needs it for a moment. Nets of the board keep their own values.
+ * Battery and adapter stay beside the Shield, so the net itself has to say which voltage it has: the highest one that can be there,
+ * with two batteries at a change-over switch that of the stronger one. Nets of the board keep their own values.
  */
-export function listOwnSupplyNets(board: BoardProfile, circuit: CircuitDocument, loads: ReadonlyArray<SupplyLoad>): Map<string, OwnSupplyNet> {
+export function listOwnSupplyNets(circuit: CircuitDocument, modules: ReadonlyArray<SupplyLoad>): Map<string, OwnSupplyNet> {
   const out = new Map<string, OwnSupplyNet>();
-  const scopeOf = new Map(circuit.nets.map((n) => [n.id, n.scope]));
-  for (const part of circuit.parts) {
-    const source = isSourcePart(part) ? nominalVoltage(part) : null;
-    if (source === null) continue;
-    for (const { load, plusWay } of traceSupplyLead(board, circuit, part, loads).loads) {
-      const ma = Math.max(load.currentMa, load.stallMa);
-      let volts = source;
-      const nets = [{ net: part.pinNets['+'], volts }, ...plusWay.map(({ stage, net }) => ({ net, volts: (volts = voltageBehind(stage, volts, 0)) }))];
-      nets.forEach(({ net, volts: v }) => {
-        if (!net || scopeOf.get(net) === 'board') return;
-        out.set(net, { ownSupply: true, nominalVoltageV: Math.round(v * 100) / 100, maxCurrentMa: (out.get(net)?.maxCurrentMa ?? 0) + ma });
-      });
+  const ofBoard = new Set(circuit.nets.filter((n) => n.scope === 'board').map((n) => n.id));
+  const note = (net: string, volts: number): void => {
+    if (!ofBoard.has(net)) out.set(net, { ownSupply: true, nominalVoltageV: Math.max(out.get(net)?.nominalVoltageV ?? 0, Math.round(volts * 100) / 100) });
+  };
+  for (const source of circuit.parts) {
+    const plus = source.pinNets['+'];
+    const sourceV = nominalVoltage(source);
+    if (!plus || sourceV === null) continue;
+    for (const { end, stages, nets } of listWays(circuit, plus, LEAD_STEPS)) {
+      if (!modules.some(({ netId }) => netId === end)) continue;
+      let volts = sourceV;
+      note(plus, volts);
+      stages.forEach((stage, i) => note(nets[i], volts = voltageBehind(stage, volts, 0)));
     }
   }
   return out;

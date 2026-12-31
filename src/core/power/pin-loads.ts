@@ -25,7 +25,7 @@ export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | nul
   const signals = circuit.nets.filter(isSignalNet);
   /** Everything but the pins that can feed a load. */
   const suppliesOf = (part: CircuitPartInstance): LoadSupply[] => {
-    const { drawn, guesses } = listSupplies(circuit, part);
+    const { drawn, guesses } = listSupplies(circuit, [], part);
     return [...drawn, ...guesses.flat()].filter(({ plus }) => !signals.some(({ id }) => id === plus));
   };
   const loads = circuit.parts

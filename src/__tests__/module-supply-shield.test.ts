@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #194 The second supply on the Shield, in the schematic and on the lab sheet: a net of its own up to the servo, never 5 V
+// #194 #258 The second supply on the Shield, in the schematic and on the lab sheet: a net of its own up to the servo, never 5 V
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { CATALOG } from '../catalog';
@@ -13,8 +13,9 @@ import {
   computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, renderAutoSchematicSvg, resolveAllPads, runShieldErc
 } from '../core/shield';
 import { addComponent } from '../store/project';
-import type { PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
+import type { ActiveComponentInstance, PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
+import { battery, circuitOf, relay, terminal, type Placed } from './helpers/load-circuits';
 import { resetArchEnv } from './helpers/test-env';
 import { derive, state } from './helpers/project-state';
 
@@ -154,6 +155,46 @@ describe('the motor supply of a driver on the Shield', () => {
     expect(getDefaultTraceWidthForNet(doc, vm.id)).toBeLessThan(1500);
     const open = runShieldErc(doc, computeShieldConnectivity(doc)).filter((i) => i.netId === vm.id).map((i) => i.code);
     expect(open).toEqual(['ERC_UNROUTED_NET']);
+  });
+});
+
+describe('every net that carries the current of a module, and its voltage (#258)', () => {
+  const moduleAt = (compId: string, supplyNets: Record<string, string>, pinMap: Record<string, string>): ActiveComponentInstance =>
+    ({ instanceId: `inst_${JSON.stringify(supplyNets)}`, compId, pinMap, supplyNets: Object.fromEntries(Object.entries(supplyNets).map(([pin, net]) => [pin, `NET_${net}`])) }) as unknown as ActiveComponentInstance;
+  const servo = (plus: string): ActiveComponentInstance => moduleAt('sg90-180', { '5V': plus }, { PWM: 'D9', GND: 'PWR_GND1' });
+  /** `VM 6V 600`: the net, its voltage when it is the plus wire of a supply of its own, and its current. */
+  const netsOf = (placed: ReadonlyArray<Placed>, ...activeModules: ActiveComponentInstance[]): string[] =>
+    syncHardwareAndCircuitToShield({ board: BOARDS['kcomp-v2'], catalog: CATALOG, activeModules, circuit: circuitOf(...placed), includeOffBoard: true, existingShield: null }).doc.nets
+      .filter((n) => n.ownSupply || n.maxCurrentMa !== undefined)
+      .map((n) => [n.label, ...(n.ownSupply ? [`${n.nominalVoltageV}V`] : []), n.maxCurrentMa].join(' ').trim()).sort();
+
+  const slide = (first: string, middle: string, second: string): Placed => ['switch', { '1': first, '2': middle, '3': second }];
+  const fuse = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
+  const [six, nine] = [battery('A', 'GND', { cells: 4 }), battery('B', 'GND', { cells: 6 })];
+
+  it.each([
+    ['two batteries at a slide switch: the middle has the higher voltage and carries the servo once', [six, nine, slide('A', 'COM', 'B')], 'COM', ['A 6V 600', 'B 9V 600', 'COM 9V 600']],
+    ['two ways from one battery', [nine, fuse('B', 'P'), ['lm78xx', { IN: 'B', OUT: 'Q', GND: 'GND' }], slide('P', 'VM', 'Q')], 'VM', ['B 9V 600', 'P 9V 600', 'Q 5V 600', 'VM 9V 600']],
+    ['a fuse in the minus wire', [battery('A', 'BACK'), fuse('BACK', 'GND')], 'A', ['A 6V 600', 'BACK 600']],
+    ['behind a relay, which is no part of the lead', [six, relay('A', 'OUT')], 'OUT', ['A 600', 'OUT 600']],
+    ['a power supply at a connector', [terminal({ '1': 'IN', '2': 'GND' }), fuse('IN', 'VM')], 'VM', ['IN 600', 'VM 600']],
+    ['over VIN of the board, which keeps its own values', [six, fuse('A', 'VIN'), fuse('VIN', 'F')], 'F', ['A 6V 600', 'F 6V 600']],
+    ['5V of the board, behind a fuse', [fuse('5V', 'F')], 'F', ['F 600']]
+  ] satisfies ReadonlyArray<[string, Placed[], string, string[]]>)('%s', (_, placed, plus, expected) => {
+    expect(netsOf(placed, servo(plus))).toEqual(expected);
+    expect(netsOf([...placed].reverse(), servo(plus))).toEqual(expected);
+  });
+
+  it('two servos add up, and a lamp comes on top where it hangs', () => {
+    expect(netsOf([six, slide('A', 'VM', 'X'), terminal({ '1': 'A', '2': 'GND' }, 100)], servo('VM'), servo('VM'))).toEqual(['A 6V 1300', 'VM 6V 1200']);
+  });
+
+  it('a driver without a motor has a supply, but draws nothing', () => {
+    expect(netsOf([six], moduleAt('tb6612fng', { M_VM: 'A', M_GND: 'GND' }, { GND: 'I2C1_GND' }))).toEqual(['A 6V']);
+  });
+
+  it('home over a wire of its own to the minus of the battery', () => {
+    expect(netsOf([battery('A', 'BACK')], moduleAt('sg90-180', { '5V': 'A', GND: 'BACK' }, { PWM: 'D9' }))).toEqual(['A 6V 600', 'BACK 600']);
   });
 });
 

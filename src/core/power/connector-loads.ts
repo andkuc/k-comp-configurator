@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The load at a connector: its largest current, and every closed circuit in which that current can flow (100% DOM-Free)
-import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, SupplyStage } from '../../types';
+// A load at a connector or at a module pin: its largest current, and every closed circuit in which that current can flow (100% DOM-Free)
+import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
 import { loadSteps } from './steps';
 import { areOpenTogether, isPartOf, listWays, type Positions, type StepTable } from './ways';
 
@@ -13,6 +13,23 @@ export const LOAD_FIELD = { key: 'loadMa', max: 10_000 } as const;
 /** The largest current of the load at a connector (mA), 0 without one. */
 export const loadMaOf = ({ params }: Pick<CircuitPartInstance, 'params'>): number =>
   Math.min(LOAD_FIELD.max, Math.max(0, Math.round(Number(params[LOAD_FIELD.key])) || 0));
+
+/** What draws current: its largest (mA), and the nets at which that can come in and go home. */
+export interface Load {
+  readonly ma: number;
+  readonly plusNets: ReadonlyArray<string>;
+  readonly minusNets: ReadonlyArray<string>;
+}
+
+/** The motor or lamp at a connector. Nobody knows which of its wires is plus, only that GND never is. */
+export function loadAtConnector(connector: CircuitPartInstance): Load {
+  const nets = [...new Set(Object.values(connector.pinNets))];
+  return { ma: loadMaOf(connector), plusNets: nets.filter((net) => net !== GND), minusNets: nets };
+}
+
+/** The servo or the motors behind a module pin. Blocked they draw the most, and every start needs that for a moment. */
+export const loadOfModule = ({ netId, groundNets, currentMa, stallMa }: SupplyLoad): Load =>
+  ({ ma: Math.max(currentMa, stallMa), plusNets: [netId], minusNets: groundNets });
 
 /** A net where the current for a load comes in or goes home, and what lies between there and the source. */
 export interface Terminal {
@@ -54,20 +71,18 @@ function waysBetween(circuit: CircuitDocument, starts: Terminals, steps: StepTab
         .map((to): NetWay => ({ from, to, nets: [from.net, ...nets], stages, positions: new Map([...positions, ...to.positions]) }))));
 }
 
-const polesOf = ({ pinNets }: CircuitPartInstance): string[] => [...new Set(Object.values(pinNets))];
+/** The ways to a load. */
+export const listWaysTo = (circuit: CircuitDocument, { ma, plusNets }: Load, feeds: Terminals): NetWay[] =>
+  waysBetween(circuit, feeds, loadSteps(ma), plusNets);
 
-/** The ways to a connector. GND is never plus. */
-export const listWaysTo = (circuit: CircuitDocument, connector: CircuitPartInstance, feeds: Terminals): NetWay[] =>
-  waysBetween(circuit, feeds, loadSteps(loadMaOf(connector)), polesOf(connector).filter((net) => net !== GND));
-
-/** The ways from a connector home. */
-export const listWaysHome = (circuit: CircuitDocument, connector: CircuitPartInstance, homes: Terminals): NetWay[] =>
-  waysBetween(circuit, polesOf(connector), loadSteps(loadMaOf(connector)), homes);
+/** The ways from a load home. */
+export const listWaysHome = (circuit: CircuitDocument, { ma, minusNets }: Load, homes: Terminals): NetWay[] =>
+  waysBetween(circuit, minusNets, loadSteps(ma), homes);
 
 /** True when something on the way can take the load off the source, by hand or by the board. */
 export const canSwitchOff = (stages: ReadonlyArray<SupplyStage | null>): boolean => stages.some((s) => s?.kind === 'switch' || s?.kind === 'load-switch');
 
-/** A closed circuit: from a feed to one pole of the connector, and from another pole home, with every switch in one position. */
+/** A closed circuit: from a feed to one pole of the load, and from another pole home, with every switch in one position. */
 export interface LoadCircuit {
   readonly plus: NetWay;
   readonly minus: NetWay;
@@ -92,15 +107,15 @@ const bySurest = (a: LoadCircuit, b: LoadCircuit): number => lengthOf(a.plus) + 
  * supply, as the two transistors of a bridge can, no load gets any. Without this, the current of a motor would run through the bridge
  * of another one.
  */
-export function listLoadCircuits(circuit: CircuitDocument, connector: CircuitPartInstance, feeds: Terminals, homes: Terminals): LoadCircuit[] {
-  const waysHome = listWaysHome(circuit, connector, homes);
-  const closed = listWaysTo(circuit, connector, feeds).flatMap((plus) => waysHome
+export function listLoadCircuits(circuit: CircuitDocument, load: Load, feeds: Terminals, homes: Terminals): LoadCircuit[] {
+  const waysHome = listWaysHome(circuit, load, homes);
+  const closed = listWaysTo(circuit, load, feeds).flatMap((plus) => waysHome
     .filter((minus) => minus.from.net !== plus.to.net && areOpenTogether(plus.positions, minus.positions))
     .map((minus): LoadCircuit => ({ plus, minus, poles: `${plus.to.net} ${minus.from.net}`, positions: new Map([...plus.positions, ...minus.positions]) })));
   const shorts = waysBetween(circuit, feeds, loadSteps(0), homes);
   return dropSpare(closed.sort(bySurest), shorts);
 }
 
-/** The surest circuit of a load between `feeds` and `homes`, `null` while none is closed. */
+/** The surest circuit of the load at a connector between `feeds` and `homes`, `null` while none is closed. */
 export const findLoadCircuit = (circuit: CircuitDocument, connector: CircuitPartInstance, feeds: Terminals, homes: Terminals): LoadCircuit | null =>
-  listLoadCircuits(circuit, connector, feeds, homes)[0] ?? null;
+  listLoadCircuits(circuit, loadAtConnector(connector), feeds, homes)[0] ?? null;
