@@ -39,9 +39,9 @@ export interface BoardMcuSpec {
   adcMaxV?: number;
   /**
    * Most current (mA) one signal pin can carry, from the data sheet: the absolute maximum rating, or the drive strength a pin has
-   * from the start when no such rating is named. Without it nobody warns of a motor straight at a pin.
+   * from the start when no such rating is named.
    */
-  pinMaxMa?: number;
+  pinMaxMa: number;
 }
 
 export type I2CHeaderPinRole = 'VCC' | 'GND' | 'SCL' | 'SDA';

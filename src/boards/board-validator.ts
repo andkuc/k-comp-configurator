@@ -195,7 +195,7 @@ function validateMcu(mcu: unknown, errors: string[]): void {
   if (!isNonNegInt(mcu.adcBits) || mcu.adcBits < 6) errors.push('mcu.adcBits: must be integer >= 6');
   if (!isPosNum(mcu.adcRefV)) errors.push('mcu.adcRefV: must be positive number');
   if (mcu.adcMaxV !== undefined && !isPosNum(mcu.adcMaxV)) errors.push('mcu.adcMaxV: must be positive number');
-  if (mcu.pinMaxMa !== undefined && !isPosNum(mcu.pinMaxMa)) errors.push('mcu.pinMaxMa: must be positive number');
+  if (!isPosNum(mcu.pinMaxMa)) errors.push('mcu.pinMaxMa: must be positive number');
 }
 
 export function validateBoardJson(raw: unknown): BoardValidationResult {

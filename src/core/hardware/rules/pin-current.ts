@@ -9,7 +9,6 @@ export const pinCurrentRule: HardwareConstraintRule = {
   id: 'pin-current',
   evaluate({ board, pinLoads }: HardwareRuleContext): WarningItem[] {
     const max = board.mcu.pinMaxMa;
-    if (max === undefined) return [];
     return pinLoads.filter(({ currentMa }) => currentMa > max).map(({ net, parts, currentMa }): WarningItem => ({
       critical: true,
       text: t('warn.pinCurrent', { pin: net.boardPinIds[0] ?? net.label, max, refs: parts.map((p) => p.refDes).join(', '), ma: currentMa }),

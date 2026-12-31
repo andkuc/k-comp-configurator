@@ -79,12 +79,11 @@ describe('supply inputs of a board', () => {
     expect(minInputVoltage({ id: 'X', plusPin: 'A', minusPin: 'B', connector: 'pin-header', stages: [], feeds: '3V3' })).toBe(3.3);
   });
 
-  it('the limits of the chip are positive numbers, or missing', () => {
+  it('the limits of the chip are positive numbers, and only that of the converter may be missing', () => {
     const errorsOf = (key: string, value: unknown): ReadonlyArray<string> => validateBoardJson({ ...KCOMP, mcu: { ...KCOMP.mcu, [key]: value } }).errors;
-    for (const key of ['adcMaxV', 'pinMaxMa']) {
-      expect(errorsOf(key, undefined)).toEqual([]);
-      for (const value of [0, -1, '40', null]) expect(errorsOf(key, value)).toEqual([`mcu.${key}: must be positive number`]);
-    }
+    expect(errorsOf('adcMaxV', undefined)).toEqual([]);
+    for (const value of [0, -1, '40', null]) expect(errorsOf('adcMaxV', value)).toEqual(['mcu.adcMaxV: must be positive number']);
+    for (const value of [undefined, 0, -1, '40', null]) expect(errorsOf('pinMaxMa', value)).toEqual(['mcu.pinMaxMa: must be positive number']);
   });
 
   it('the validator accepts every board and names what is wrong', () => {

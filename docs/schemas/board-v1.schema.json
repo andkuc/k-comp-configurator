@@ -48,7 +48,7 @@
     "mcu": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "family", "adcBits", "adcRefV"],
+      "required": ["id", "family", "adcBits", "adcRefV", "pinMaxMa"],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$" },
         "family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$" },

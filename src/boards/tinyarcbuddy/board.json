@@ -16,7 +16,8 @@
     "id": "attiny85",
     "family": "avr",
     "adcBits": 10,
-    "adcRefV": 3
+    "adcRefV": 3,
+    "pinMaxMa": 40
   },
   "viewBox": {
     "width": 613,

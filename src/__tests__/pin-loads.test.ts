@@ -8,7 +8,7 @@ import { deriveWorkspace } from '../core/derive-workspace';
 import { pinCurrentRule } from '../core/hardware';
 import { listPinLoads } from '../core/power';
 import { setLocale } from '../i18n/index';
-import type { BoardProfile, WarningItem } from '../types';
+import type { WarningItem } from '../types';
 import { designWith, warningsOf } from './helpers/design';
 import { battery, circuitOf, motor, relay, resistor, terminal, type Placed } from './helpers/load-circuits';
 
@@ -75,19 +75,9 @@ describe('the warning', () => {
     }]);
   });
 
-  it.each([['kcomp-v2', 40], ['esp32-s3-devkit', 20]])('%s: silent up to %i mA', (boardId, max) => {
+  it.each([['kcomp-v2', 40], ['tinyarcbuddy', 40], ['esp32-s3-devkit', 20]])('%s: silent up to %i mA', (boardId, max) => {
     expect(warningsAt(boardId, terminal({ '1': 'D5', '2': 'GND' }, max))).toEqual([]);
     expect(warningsAt(boardId, terminal({ '1': 'D5', '2': 'GND' }, max + 1))).toHaveLength(1);
-  });
-
-  it('is silent for a board that does not say what its pins carry', () => {
-    const { pinMaxMa, ...mcu } = BOARD.mcu;
-    const board: BoardProfile = { ...BOARD, mcu };
-    const design = designWith(BOARD.id, { circuit: circuitOf(terminal({ '1': 'D5', '2': 'GND' }, 300)) });
-    const facts = { ...deriveWorkspace(design), design, driverPack: null, pinLoads: listPinLoads(board, design.circuit) };
-    expect(facts.pinLoads).toHaveLength(1);
-    expect(pinCurrentRule.evaluate({ ...facts, board })).toEqual([]);
-    expect(pinCurrentRule.evaluate(facts)[0].text).toContain(`${pinMaxMa} mA`);
   });
 
   it('stands among the warnings of the project and leads to the pin and the connector', () => {
