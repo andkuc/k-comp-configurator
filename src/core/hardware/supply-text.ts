@@ -80,6 +80,7 @@ function loadFindingText({ refDes }: SupplyStatus, r: SupplyReport, { id, load, 
     ref: refDes,
     value: sourceLabel(r.source),
     input: load ? loadName(load.compId) : loadNames(concernedLoads(r, id)),
+    pin: needs?.groundPin ?? '',
     motor: motors ? loadName(motors.compId) : '',
     nominal: formatVolts(load?.nominalV ?? r.nominalV),
     volts: formatVolts(load?.freshV ?? r.pinV),
@@ -97,7 +98,7 @@ function loadFindingText({ refDes }: SupplyStatus, r: SupplyReport, { id, load, 
     'SUP-02': 'supply.sup02Load',
     'SUP-03': isMotorLimit ? 'supply.sup03Motor' : 'supply.sup03Load',
     'SUP-05': r.loadLimitRef ? 'supply.sup05Fuse' : 'supply.sup05Load',
-    'SUP-07': 'supply.sup07',
+    'SUP-07': load ? 'supply.sup07Load' : 'supply.sup07',
     'SUP-08': 'supply.sup08Load'
   };
   const hasBetterPack = r.betterPack && ['SUP-01', 'SUP-02', 'SUP-03', 'SUP-05'].includes(id);

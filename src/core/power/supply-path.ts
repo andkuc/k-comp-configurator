@@ -16,6 +16,8 @@ export interface LoadLead {
   readonly load: SupplyLoad;
   readonly stages: ReadonlyArray<SupplyStage>;
   readonly plusWay: SupplyLead['plusWay'];
+  /** False when its ground pin hangs on a net that leads neither to the minus of the source nor to GND. */
+  readonly hasWayBack: boolean;
 }
 
 /** A load at a connector the source feeds. `plusWay` holds the parts of the lead only, not what switches the load. */
@@ -36,7 +38,7 @@ export interface SupplyLead {
   readonly connectors: ReadonlyArray<ConnectorLead>;
   /** The connector it leads to although nobody has said how much hangs there. Only when it feeds nothing else. */
   readonly waitsFor?: string;
-  /** False when a load has no way back to the source, or the source has none to the ground of the board. */
+  /** False when the minus wire is missing: board and modules have no ground in common with the source, or the current of a connector does not get home. */
   readonly hasCommonGnd: boolean;
   /** The parts in the plus wire in the order the current passes them, each with the net behind it. */
   readonly plusWay: ReadonlyArray<{ readonly stage: SupplyStage; readonly net: string }>;
@@ -125,11 +127,14 @@ export function traceSupplyLead(
   if (isReversed()) return { ...NO_LEAD, state: 'reversed' };
   const reach = groundReach(circuit, minus, loads);
   const back = reach.get(GND);
+  const atGnd = groundReach(circuit, GND, loads);
   const fed = loads.flatMap((load): LoadLead[] => {
     const way = findWay(circuit, plus, LEAD_STEPS, (net) => (net === load.netId ? true : undefined));
     if (!way) return [];
     const home = load.groundNets.map((net) => reach.get(net)).find((stages) => stages !== undefined);
-    return [{ load, stages: [...way.stages, ...(home ?? [])], plusWay: toPlusWay(way) }];
+    // A ground pin without any wire is an open pin, and that is reported for the module.
+    const hasWayBack = load.groundNets.length === 0 || load.groundNets.some((net) => reach.has(net) || atGnd.has(net));
+    return [{ load, stages: [...way.stages, ...(home ?? [])], plusWay: toPlusWay(way), hasWayBack }];
   });
   const way = findWay(circuit, plus, LEAD_STEPS, inputAt);
   const ends: Terminals = {
@@ -138,11 +143,8 @@ export function traceSupplyLead(
   };
   const connectors = listConnectorLeads(circuit, ends);
   // Board and modules need the ground of the board. A motor on a relay has a circuit of its own, and that only has to be closed.
-  // A ground pin without any wire is an open pin, and that is reported for the module.
-  const hasCommonGnd = (back !== undefined || !(way || fed.length > 0))
-    && fed.every(({ load }) => load.groundNets.length === 0 || load.groundNets.some((net) => reach.has(net)))
-    && connectors.every((c) => c.hasWayBack);
-  const lead = { stages: [], loads: fed, connectors, hasCommonGnd, state: hasCommonGnd ? 'connected' : 'no-gnd' } as const;
+  const hasCommonGnd = (back !== undefined || !(way || fed.length > 0)) && connectors.every((c) => c.hasWayBack);
+  const lead = { stages: [], loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
 
   if (way) return { ...lead, plusWay: toPlusWay(way), ...(back ? { input: way.end, stages: [...way.stages, ...back] } : {}) };
   const [first] = [...fed, ...connectors];

@@ -14,6 +14,7 @@ import type { ActiveComponentInstance, CircuitPartInstance } from '../types';
 import { giveOwnSupply, syncHardwareCircuitUi, takeOffSupply } from '../ui/circuit-bridge';
 import { renderActiveComponentsInspector, renderWarnings } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals/component-info';
+import { selectOnCanvas } from '../ui/workbench/canvas-selection';
 import { getModuleLinkHost, listModulePins } from '../ui/workbench/wires/module-links';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
 import { derive, state, useBoard } from './helpers/project-state';
@@ -190,9 +191,76 @@ describe('wires by hand', () => {
     expect(derive().supplies[0].report!.findings[0]).toMatchObject({ id: 'SUP-07', severity: 'error' });
     expect(el('.supply-card').className).toContain('is-bad');
     expect(el('.supply-card').textContent).toContain('no common GND');
+    const ground = inst().pinMap.GND;
     el('[data-supply-ground]').click();
     await rendered;
+    expect([inst().pinMap.GND, inst().supplyNets!.GND], 'the ground wire of the servo stays on the board').toEqual([ground, undefined]);
     expect([battery().pinNets['-'], el('.supply-card').className.includes('is-ok'), document.querySelector('[data-supply-ground]')]).toEqual(['NET_GND', true, null]);
+  });
+
+  describe('the ground pin of the servo hangs somewhere else (#252)', () => {
+    const groundText = 'Pin GND of Angle Servo Motor (0–180°) is not connected to GND';
+    const groundButton = (): HTMLElement | null => document.querySelector('[data-supply-ground]');
+    /** The warning names the pin, the button stands in the card of the battery. */
+    async function openBatteryCard(): Promise<void> {
+      await show();
+      expect(all('.warn-item').some((row) => row.textContent!.includes(groundText))).toBe(true);
+      selectOnCanvas({ kind: 'part', partId: battery().id });
+      await show();
+    }
+
+    /** A servo on its battery, whose ground wire the user moves to `pinId` of a part. */
+    async function moveGround(partDefId: string, pinId: string): Promise<CircuitPartInstance> {
+      await addComponent('sg90-180');
+      await show();
+      await giveBattery();
+      if (partsOf(partDefId).length === 0) {
+        state.circuit = addDiscretePart(state.circuit!, partDefId, { workbenchPos: { x: 1000, y: 660 } }).doc;
+        await show();
+      }
+      const [{ id }] = partsOf(partDefId);
+      drag(el(`[data-circuit-card="${id}"] [data-pin-id="${pinId}"]`), partPin(id, pinId), pinOf(inst().instanceId, 'GND'));
+      await openBatteryCard();
+      return partsOf(partDefId)[0];
+    }
+
+    it('one click puts it on GND, and one undo takes it back', async () => {
+      const terminal = await moveGround('terminal', '1');
+      const lost = { '5V': battery().pinNets['+'], GND: terminal.pinNets['1'] };
+      expect([inst().supplyNets, inst().pinMap.GND]).toEqual([lost, undefined]);
+      expect(el('.supply-card').textContent).toContain(groundText);
+      expect(groundButton()!.textContent).toBe('Connect to GND');
+
+      const from = steps();
+      groundButton()!.click();
+      await rendered;
+      expect(steps() - from).toBe(1);
+      expect(inst().supplyNets).toEqual({ ...lost, GND: 'NET_GND' });
+      expect(partsOf('terminal')[0].pinNets, 'only the wire of the servo moves').toEqual(terminal.pinNets);
+      expect([derive().supplies[0].state, groundButton(), derive().pendingPins]).toEqual(['connected', null, []]);
+
+      await performUndo();
+      await rendered;
+      expect(inst().supplyNets).toEqual(lost);
+    });
+
+    it('on the plus of the battery it comes off again, and the battery is not shorted', async () => {
+      const { pinNets } = await moveGround('battery', '+');
+      expect(inst().supplyNets).toEqual({ '5V': pinNets['+'], GND: pinNets['+'] });
+      groundButton()!.click();
+      await rendered;
+      expect([battery().pinNets, inst().supplyNets]).toEqual([pinNets, { '5V': pinNets['+'], GND: 'NET_GND' }]);
+      expect([pinNets['+'] === 'NET_GND', derive().supplies[0].state]).toEqual([false, 'connected']);
+    });
+
+    it('with minus open as well, one click connects both', async () => {
+      await moveGround('terminal', '1');
+      state.circuit = { ...state.circuit!, parts: state.circuit!.parts.map((p) => (p.partDefId === 'battery' ? { ...p, pinNets: { '+': p.pinNets['+'] } } : p)) };
+      await openBatteryCard();
+      groundButton()!.click();
+      await rendered;
+      expect([battery().pinNets['-'], inst().supplyNets!.GND, derive().supplies[0].state, groundButton()]).toEqual(['NET_GND', 'NET_GND', 'connected', null]);
+    });
   });
 
   it('from the servo to the battery, and back to the board', async () => {

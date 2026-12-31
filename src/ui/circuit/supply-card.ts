@@ -20,7 +20,7 @@ export interface SupplyCardCallbacks {
   readonly onConnectToJack: (partId: string) => void;
   readonly onConnectToShield: (partId: string, connector: ShieldConnector) => void;
   readonly onBatteryMonitor: (partId: string, action: MonitorAction) => void;
-  /** Joins the minus wire with GND of the board (SUP-07). */
+  /** Connects what is missing for a common GND: the minus wire or the ground pin of a module (SUP-07). */
   readonly onJoinGround: (partId: string) => void;
   readonly onOwnSupply: (instanceId: string) => void;
 }

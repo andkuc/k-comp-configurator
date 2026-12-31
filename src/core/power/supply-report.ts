@@ -45,9 +45,10 @@ export interface SupplySetup {
   readonly lead: ReadonlyArray<SupplyStage>;
   /** Without it the source feeds only `loads`: a second supply. */
   readonly input?: BoardPowerInput;
-  /** Servos and motors that hang on the source, and whether their ground is that of the board. */
-  readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages'>>;
+  /** Servos and motors that hang on the source. */
+  readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages' | 'hasWayBack'>>;
   readonly connectors?: ReadonlyArray<Pick<ConnectorLead, 'load' | 'stages'>>;
+  /** False when the minus wire is missing. */
   readonly hasCommonGnd?: boolean;
   /** Estimated current of board and modules. */
   readonly boardMa: number;
@@ -146,13 +147,19 @@ function findTooStrong(r: Draft): SupplyFinding | null {
   return fast ? { id: 'SUP-03', severity: 'warning', load: fast } : null;
 }
 
-/** `boardV`: the source voltage the board needs. */
-function findProblems(r: Draft, stages: ReadonlyArray<SupplyStage>, boardV: number, hasCommonGnd: boolean): SupplyFinding[] {
+/** What is missing for a common ground: the minus wire, the ground wire of a module (then `load` names it), or both. */
+function findMissingGnd({ hasCommonGnd = true, loads = [] }: SupplySetup, consumers: ReadonlyArray<SupplyConsumer>): SupplyFinding[] {
   const out: SupplyFinding[] = [];
-  const wrongVoltage = [findTooWeak(r, boardV), findTooStrong(r)].filter((f) => f !== null);
-  // Without a common ground nothing works, whatever the voltage.
   if (!hasCommonGnd) out.push({ id: 'SUP-07', severity: 'error' });
-  out.push(...wrongVoltage);
+  const load = consumers.find((_, i) => !loads[i].hasWayBack);
+  if (load) out.push({ id: 'SUP-07', severity: 'error', load });
+  return out;
+}
+
+/** `boardV`: the source voltage the board needs. */
+function findProblems(r: Draft, stages: ReadonlyArray<SupplyStage>, boardV: number): SupplyFinding[] {
+  const wrongVoltage = [findTooWeak(r, boardV), findTooStrong(r)].filter((f) => f !== null);
+  const out: SupplyFinding[] = [...wrongVoltage];
   // The diode keeps USB away from the battery; a source that only feeds modules never meets USB.
   if (r.input && r.source.kind === 'battery' && !stages.some((s) => s.kind === 'diode')) out.push({ id: 'SUP-04', severity: 'error' });
   // With the wrong voltage the pack has to be replaced anyway; its run time and heat would only distract.
@@ -283,7 +290,8 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     heat: hottestRegulator(branches, fresh, split),
     missingInLead: findMissingInLead(source, input ? lead : null, motors)
   };
-  return { ...draft, findings: findProblems(draft, stages, boardV, setup.hasCommonGnd ?? true) };
+  // Without a common ground nothing works, whatever the voltage.
+  return { ...draft, findings: [...findMissingGnd(setup, draft.consumers), ...findProblems(draft, stages, boardV)] };
 }
 
 /** The code warns this much before the rail loses its full voltage, so there is time to change the cells. */

@@ -52,7 +52,7 @@ function placeAtFreeEnd(circuit: CircuitDocument, source: CircuitPartInstance, {
 }
 
 function hasRightVoltage(source: SupplySource, load: SupplyLoad, stages: ReadonlyArray<SupplyStage>): boolean {
-  const report = computeSupplyReport({ sourceRef: '', source, lead: [], loads: [{ load, stages }], boardMa: 0, measuredMa: 0, modulesOnInput: false });
+  const report = computeSupplyReport({ sourceRef: '', source, lead: [], loads: [{ load, stages, hasWayBack: true }], boardMa: 0, measuredMa: 0, modulesOnInput: false });
   return report.consumers.every((c) => c.fit === 'ok' && !c.motorsTooFast);
 }
 

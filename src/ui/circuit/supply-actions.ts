@@ -4,8 +4,8 @@
 import {
   connectCommonGround, connectModulesToShield, connectToJack, connectToShield, fitBatteryDivider, insertBatteryDivider, insertLeadParts, listModuleConnectors
 } from '../../core/circuit';
-import { pickBatteryPin, pickBestSharedPin } from '../../core/hardware';
-import { findMonitorDivider } from '../../core/power';
+import { connectGroundPin, pickBatteryPin, pickBestSharedPin } from '../../core/hardware';
+import { findMonitorDivider, traceSupplyLead } from '../../core/power';
 import { appBus } from '../../store/bus';
 import { appendCodeBlock, type AlsoInStep } from '../../store/project';
 import type { CircuitDocument, DerivedWorkspace, Design } from '../../types';
@@ -33,16 +33,22 @@ export function createSupplyActions(
     });
   }
 
+  /** The minus wire, and the ground pins of the modules that have no way back. */
+  function joinGround(circuit: CircuitDocument, partId: string): void {
+    const source = circuit.parts.find((p) => p.id === partId);
+    const gndPinId = pickBestSharedPin(design, 'GND');
+    if (!source || !gndPinId) return;
+    const lost = traceSupplyLead(board, circuit, source, supplyLoads).loads.filter((l) => !l.hasWayBack);
+    commit(connectCommonGround(circuit, board, partId, gndPinId), (p) => lost.forEach(({ load }) => connectGroundPin(p, load)));
+  }
+
   return {
     onInsertLeadParts: (partId, kinds) => run((d) => insertLeadParts(d, board, partId, kinds, boardMa, supplyLoads)),
     onConnectToJack: (partId) => run((d) => connectToJack(d, board, partId)),
     onConnectToShield: (partId, connector) => run((d) => (listModuleConnectors(d, board, partId, supplyLoads).includes(connector)
       ? connectModulesToShield(d, board, partId, connector, supplyLoads)
       : connectToShield(d, board, partId, connector, boardMa))),
-    onJoinGround: (partId) => run((d) => {
-      const gndPinId = pickBestSharedPin(design, 'GND');
-      return gndPinId ? connectCommonGround(d, board, partId, gndPinId) : d;
-    }),
+    onJoinGround: (partId) => { if (doc) joinGround(doc, partId); },
     onOwnSupply: (instanceId) => appBus.emit('supply:own', { instanceId }),
     onBatteryMonitor: (partId, action) => {
       if (action === 'fit') run((d) => fitBatteryDivider(d, board, partId));

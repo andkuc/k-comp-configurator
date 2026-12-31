@@ -163,6 +163,31 @@ describe('SUP-07: two supplies, nothing works', () => {
     expect(statusOf(fixed, [servo()]).report!.missingInLead).toEqual([]);
   });
 
+  it('names the ground pin of the module when that is the wire that is missing (#252)', () => {
+    const { doc, id } = motorSource('battery:4xAA');
+    const added = addDiscretePart(doc, 'terminal', {});
+    const elsewhere = assignPartPinNet(added.doc, KCOMP, added.part.id, '1', { kind: 'new-node' });
+    const g2 = elsewhere.parts.find((p) => p.id === added.part.id)!.pinNets['1'];
+    const lost = { ...servo(), pinMap: { PWM: 'D9' }, supplyNets: { '5V': 'NET_K1', GND: g2 } };
+    const textsOf = (d: CircuitDocument, ...active: ModuleInstance[]): string[] => {
+      const s = statusOf(d, active);
+      return s.report!.findings.filter((f) => f.id === 'SUP-07').map((f) => supplyFindingText(KCOMP, s, s.report!, f));
+    };
+    const pinText = expect.stringMatching(/^Pin GND of Angle Servo Motor \(0–180°\) is not connected to GND: /);
+    const minusText = expect.stringMatching(/ have no common GND: .* Connect minus of BT1 to GND\.$/);
+    expect(statusOf(elsewhere, [lost]).state).toBe('no-gnd');
+    // Without any wire it is an open pin, and the module reports that itself
+    expect(statusOf(doc, [{ ...servo(), pinMap: { PWM: 'D9' } }]).state).toBe('connected');
+    expect(textsOf(elsewhere, servo(1), { ...lost, instanceId: 'inst_2' })).toEqual([pinText]);
+    expect(listModuleConnectors(elsewhere, KCOMP, id, listModuleLoads([lost], getDef))).toEqual([]);
+    // Both wires are missing: both are named
+    const minusOpen = assignPartPinNet(elsewhere, KCOMP, id, '-', { kind: 'none' });
+    expect(textsOf(minusOpen, lost)).toEqual([minusText, pinText]);
+    // Behind a switch the pin is on GND, so only minus is missing
+    const sw = addDiscretePart(minusOpen, 'switch', { pinNets: { '1': g2 } });
+    expect(textsOf(assignPartPinNet(sw.doc, KCOMP, sw.part.id, '2', { kind: 'board-pin', boardPinId: 'PWR_GND1' }), lost)).toEqual([minusText]);
+  });
+
   it('swapped wires are named as such', () => {
     const { doc, id } = motorSource('battery:4xAA');
     const swapped = { ...doc, parts: doc.parts.map((p) => (p.id === id ? { ...p, pinNets: { '+': 'NET_GND', '-': 'NET_K1' } } : p)) };

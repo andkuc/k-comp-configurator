@@ -415,7 +415,7 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-04` ✓ | error | Battery without a diode on its way (on `VIN` or `5V`) | insert 1N5819 (button) |
 | `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply (button, also for the USB warning) |
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
-| `SUP-07` ✓ | error | Second supply without common GND | connect GND (button) |
+| `SUP-07` ✓ | error | Second supply without common GND: minus of the source or the ground pin of a module is missing | connect GND (button) |
 | `SUP-08` ✓ | hint | No switch or no fuse in the battery lead; for servos and motors only the switch | insert what is missing (button) |
 | `SUP-09` ✓ | error | The divider of the battery measurement lets more through than the analog pin can measure | adapt the upper resistor (button) |
 | `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |

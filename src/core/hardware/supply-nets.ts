@@ -62,6 +62,12 @@ export function connectModuleToSource(inst: EditableInstance, nets: { readonly p
   if (!inst.pinMap[groundPin] && !inst.supplyNets?.[groundPin]) setSupplyNet(inst, groundPin, nets.minusNet);
 }
 
+/** Puts the ground pin of a load on GND of the circuit (SUP-07). Only this wire moves: the old net may carry anything, even the plus of the source. */
+export function connectGroundPin(design: EditableDesign, { instanceId, needs }: SupplyLoad): void {
+  const inst = design.active.find((i) => i.instanceId === instanceId);
+  if (inst) setSupplyNet(inst, needs.groundPin, 'NET_GND');
+}
+
 /** Takes a module off its source: a servo goes back to 5 V of the board, the motor pin of a driver stays open. */
 export function disconnectModuleFromSource(design: EditableDesign, inst: EditableInstance): void {
   for (const pinId of Object.keys(inst.supplyNets ?? {})) clearSupplyNet(inst, pinId);

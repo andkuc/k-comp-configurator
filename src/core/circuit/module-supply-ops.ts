@@ -75,8 +75,8 @@ export function connectCommonGround(doc: CircuitDocument, board: BoardProfile, p
 export function listModuleConnectors(doc: CircuitDocument, board: BoardProfile, partId: string, loads: ReadonlyArray<SupplyLoad>): ShieldConnector[] {
   const source = doc.parts.find((p) => p.id === partId);
   if (!source || !headerNets(board).has(GND) || findSourceConnector(doc, source)) return [];
-  const { input, loads: fed, connectors, hasCommonGnd } = traceSupplyLead(board, doc, source, loads);
-  if (input || fed.length + connectors.length === 0 || !hasCommonGnd || source.pinNets['-'] !== GND) return [];
+  const { input, loads: fed, connectors, state } = traceSupplyLead(board, doc, source, loads);
+  if (input || fed.length + connectors.length === 0 || state !== 'connected' || source.pinNets['-'] !== GND) return [];
   return source.partDefId === ADAPTER_PART_ID ? ['dc-jack'] : SHIELD_CONNECTORS.map((c) => c.partDefId);
 }
 
