@@ -12,8 +12,8 @@ import { groundReach, homesOf } from './load-supplies';
 import { homesAtPins, isSignalNet, listPinLoads, runsFedByPins, type LoadRuns, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
 import { findShort } from './source-short';
-import { LEAD_STEPS, TWO_WAY } from './steps';
-import { findWay, type Positions, type Way } from './ways';
+import { LEAD_STEPS } from './steps';
+import { areOpenTogether, findWay, listWays, type Positions, type Way } from './ways';
 
 const GND = 'NET_GND';
 
@@ -124,15 +124,17 @@ export function traceSupplyLead(
 ): SupplyLead {
   const inputAt = (netId: string): BoardPowerInput | undefined =>
     board.powerInputs?.find((i) => resolveBoardNet(board, i.plusPin).id === netId);
-  const gndAt = (netId: string): true | undefined => (netId === GND || loads.some((l) => l.groundNets.includes(netId)) ? true : undefined);
+  const isGround = (netId: string): boolean => netId === GND || loads.some((l) => l.groundNets.includes(netId));
   const loadAt = (netId: string): SupplyLoad | undefined => loads.find((l) => l.netId === netId);
   const plus = part.pinNets['+'];
   const minus = part.pinNets['-'];
 
+  /** Plus is where minus belongs, and with its two wires the other way round the source would feed something. */
   const isReversed = (): boolean => {
-    if (!minus || !findWay(circuit, plus, TWO_WAY, gndAt)) return false;
-    return findWay(circuit, minus, TWO_WAY, (net) => inputAt(net) ?? loadAt(net)) !== null
-      || listConnectorLeads(circuit, { feeds: [minus], homes: homesOf([]), pinLoads: [] }).length > 0;
+    const homes = groundReach(circuit, plus, loads).filter(({ net }) => isGround(net));
+    if (!minus || homes.length === 0) return false;
+    return listWays(circuit, minus, LEAD_STEPS).some(({ end, positions }) => (inputAt(end) ?? loadAt(end)) && homes.some((home) => areOpenTogether(positions, home.positions)))
+      || listConnectorLeads(circuit, { feeds: [minus], homes, pinLoads: [] }).length > 0;
   };
   const reach = groundReach(circuit, minus, loads);
   const back = reach.find(({ net }) => net === GND);

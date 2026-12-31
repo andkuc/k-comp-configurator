@@ -62,11 +62,15 @@ export function loadNames({ consumers, connectorLoads }: Loads): string {
   return [...modules, ...connectorLoads.map((l) => l.ref)].join(', ');
 }
 
-/** A short circuit with the parts on it, `null` without one. */
-export function shortCircuitText({ refDes, short }: SupplyStatus): string | null {
-  if (!short) return null;
-  const key = !short.isClosed ? 'supply.sup10Switch' : short.refs.length > 0 ? 'supply.sup10' : 'supply.sup10Wire';
-  return t(key, { ref: refDes, parts: short.refs.join(', ') });
+/** What is wrong with the two wires of a source, `null` when nothing is. The findings of its report are not in here. */
+export function wiringFaultText({ refDes: ref, state, short, report }: SupplyStatus): string | null {
+  if (short) {
+    const key = !short.isClosed ? 'supply.sup10Switch' : short.refs.length > 0 ? 'supply.sup10' : 'supply.sup10Wire';
+    return t(key, { ref, parts: short.refs.join(', ') });
+  }
+  if (state === 'reversed') return t('supply.reversed', { ref });
+  // A source that feeds a servo or a motor has a report, and SUP-07 in it says the same with their names
+  return state === 'no-gnd' && !report ? t('supply.noGnd', { ref }) : null;
 }
 
 type LoadFindingId = Exclude<SupplyFinding['id'], 'SUP-04' | 'SUP-06' | 'SUP-09'>;

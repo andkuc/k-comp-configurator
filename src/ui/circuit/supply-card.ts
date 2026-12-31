@@ -5,7 +5,7 @@ import { boardOf } from '../../boards';
 import { canConnectToJack, canMeasureBattery, listShieldConnectors, type LeadPartKind } from '../../core/circuit';
 import {
   formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
-  shortCircuitText, supplyFindingText
+  supplyFindingText, wiringFaultText
 } from '../../core/hardware';
 import { html, type Html } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
@@ -34,18 +34,12 @@ type Light = 'ok' | 'warn' | 'bad' | 'off';
 let isOpen = false;
 
 const STATION_TEXT = { fuse: 'supply.fuse', diode: 'supply.diode', 'linear-regulator': 'supply.regulator' } as const;
-const STATE_TEXT = { open: 'supply.open', 'no-gnd': 'supply.noGnd', reversed: 'supply.reversed' } as const;
 
 function summarize(board: BoardProfile, status: SupplyStatus): { readonly light: Light; readonly text: string } {
   const r = status.report;
-  const short = shortCircuitText(status);
-  if (short) return { light: 'bad', text: short };
-  // Without a common ground there is a report as well, and its first finding says so.
-  if (!r || (status.state !== 'connected' && !r.findings.some((f) => f.id === 'SUP-07'))) {
-    const state = status.state === 'connected' ? 'open' : status.state;
-    if (state !== 'open') return { light: 'bad', text: t(STATE_TEXT[state]) };
-    return { light: 'off', text: status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t(STATE_TEXT.open) };
-  }
+  const fault = wiringFaultText(status);
+  if (fault) return { light: 'bad', text: fault };
+  if (!r) return { light: 'off', text: status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open') };
   const first = r.findings.find((f) => f.severity === 'error') ?? r.findings.find((f) => f.severity === 'warning');
   if (first) return { light: first.severity === 'error' ? 'bad' : 'warn', text: supplyFindingText(board, status, r, first) };
   if (!r.input) return { light: 'ok', text: moduleSupplySummary(r) };

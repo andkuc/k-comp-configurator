@@ -10,10 +10,11 @@ import { setLocale, setLocaleAsync } from '../i18n/index';
 import { settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import type { CircuitDocument, CircuitPartInstance, SupplyShort, SupplyStatus } from '../types';
-import { renderCircuitInspectorHtml } from '../ui/circuit/inspector-panel';
 import { createDice, type Dice } from './design-record/dice';
+import { contactsOf, fixedContacts, netsFrom, slideSettings, type Contact } from './helpers/contacts';
 import { battery, circuitOf, motor, relay, resistor, terminal, type Placed } from './helpers/load-circuits';
-import { derive, state } from './helpers/project-state';
+import { state } from './helpers/project-state';
+import { showSupplyCard, textOf, warningsOfSource } from './helpers/supply-card';
 import { resetArchEnv } from './helpers/test-env';
 
 const BOARD = BOARDS['kcomp-v2'];
@@ -127,38 +128,18 @@ describe('this is no short circuit', () => {
 
 describe('a random circuit', () => {
   const NETS = ['BAT', 'BACK', 'GND', 'X', 'Y'];
-  type Contact = readonly [from: string | undefined, to: string | undefined];
-  /** What each part joins, in one of its two positions: both ways, or only from the first to the second. */
-  const contactsOf = ({ partDefId, pinNets: p }: CircuitPartInstance, at: 0 | 1): ReadonlyArray<Contact> => {
-    const both = (a?: string, b?: string): Contact[] => [[a, b], [b, a]];
-    if (partDefId === 'fuse') return both(p['1'], p['2']);
-    if (partDefId === 'diode') return [[p.A, p.K]];
-    if (partDefId === 'switch') return both(p['2'], at ? p['3'] : p['1']);
-    if (partDefId === 'relay') return both(p.COM, at ? p.NO : p.NC);
-    if (at === 0) return [];
-    return partDefId === 'button' ? both(p['1'], p['2']) : partDefId === 'nmos' ? [[p.D, p.S]] : [];
-  };
-  /** All nets the current reaches from `start`. Behind GND it is at home. */
-  const reach = (start: string, contacts: ReadonlyArray<Contact>): Set<string> => {
-    const seen = new Set([start]);
-    for (const net of seen) if (net !== 'NET_GND') for (const [a, b] of contacts) if (a === net && b) seen.add(b);
-    return seen;
-  };
   const joins = (source: CircuitPartInstance, plus: ReadonlyArray<Contact>, minus: ReadonlyArray<Contact>): boolean => {
-    const home = reach(source.pinNets['-'], minus);
-    return [...reach(source.pinNets['+'], plus)].some((net) => home.has(net));
+    const home = netsFrom(source.pinNets['-'], minus);
+    return [...netsFrom(source.pinNets['+'], plus)].some((net) => home.has(net));
   };
 
   /** Tries every position of the slide switches, and one other moving part at a time. */
   function expected({ parts: [source, ...parts] }: CircuitDocument): { readonly isShorted: boolean; readonly isClosed: boolean } {
-    const slides = parts.filter((p) => p.partDefId === 'switch');
-    const fixed = parts.filter((p) => p.partDefId === 'fuse' || p.partDefId === 'diode').flatMap((p) => contactsOf(p, 0));
-    const ofFuses = parts.filter((p) => p.partDefId === 'fuse').flatMap((p) => contactsOf(p, 0));
+    const [fixed, ofFuses] = [fixedContacts(parts, 'fuse', 'diode'), fixedContacts(parts, 'fuse')];
     const others = parts.filter((p) => ['button', 'nmos', 'relay'].includes(p.partDefId));
     const alone: ReadonlyArray<Contact>[] = [[], ...others.flatMap((p) => [contactsOf(p, 0), contactsOf(p, 1)])];
-    const settings = Array.from({ length: 2 ** slides.length }, (_, n) => slides.flatMap((p, i) => contactsOf(p, ((n >> i) & 1) as 0 | 1)));
     return {
-      isShorted: settings.some((slid) => alone.some((moved) => joins(source, [...fixed, ...slid, ...moved], [...ofFuses, ...slid]))),
+      isShorted: slideSettings(parts).some((slid) => alone.some((moved) => joins(source, [...fixed, ...slid, ...moved], [...ofFuses, ...slid]))),
       isClosed: joins(source, fixed, ofFuses)
     };
   }
@@ -188,17 +169,8 @@ describe('a random circuit', () => {
 });
 
 describe('card and warnings', () => {
-  const cardOf = (...placed: ReadonlyArray<Placed>): HTMLElement => {
-    state.circuit = circuitOf(...placed);
-    const host = document.createElement('div');
-    host.innerHTML = String(renderCircuitInspectorHtml(state, derive().supplies, state.circuit.parts[0].id, null));
-    return host.querySelector<HTMLElement>('.supply-card')!;
-  };
-  const warningsOf = (): unknown[] => {
-    const { id } = state.circuit!.parts[0];
-    return derive().warnings.filter((w) => w.target?.circuitPartId === id).map((w) => [w.critical, w.text]);
-  };
-  const textOf = (at: Element | null): string => at?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const cardOf = (...placed: ReadonlyArray<Placed>): HTMLElement => showSupplyCard(circuitOf(...placed));
+  const warningsOf = (): unknown[] => warningsOfSource().map((w) => [w.critical, w.text]);
 
   it('a battery that is always shorted has one sentence and nothing else: no run time, no other findings, no buttons', () => {
     // Without the fuse F2 the card says how long it lasts and wants a diode and a switch

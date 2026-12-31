@@ -415,10 +415,11 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-04` ✓ | error | Battery without a diode on its way (on `VIN` or `5V`) | insert 1N5819 (button) |
 | `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply (button, also for the USB warning) |
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
-| `SUP-07` ✓ | error | Second supply without common GND: minus of the source or the ground pin of a module is missing | connect GND (button) |
+| `SUP-07` ✓ | error | Minus of a source that feeds the board does not lead to GND, or a second supply has no common GND: minus of the source or the ground pin of a module is missing | connect GND (button for a second supply) |
 | `SUP-08` ✓ | hint | No switch or no fuse in the battery lead; for servos and motors only the switch | insert what is missing (button) |
 | `SUP-09` ✓ | error | The divider of the battery measurement lets more through than the analog pin can measure | adapt the upper resistor (button) |
 | `SUP-10` ✓ | error | Plus and minus of a source are joined without a load between them: by a wire, a fuse, a diode or a regulator all the time, or as soon as a switch, a button, a transistor or a relay closes the way. The text names the parts on it | – |
+| `SUP-11` ✓ | error | Plus and minus of a source are swapped, also behind switch, fuse, diode and regulator | change the wires over |
 | `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
 | `HOL-02` ✓ | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
 | `HOL-03` ✓ | hint | Cells cannot be taken out: a board or a part is in the way, or half of them lie below the holder (two layers) | – |
@@ -427,6 +428,7 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 - With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
 - `SUP-08` stands only in the card. It changes no light and is not among the warnings, because such a lead works.
 - `SUP-10` (`#259`) is no finding of the report, because a source without a report can be shorted, too: it stands beside it (`short`). While it is always closed, the card says nothing else. Two buttons, transistors or relays that have to close at once are no short circuit: every half of a motor bridge could do that, and the program takes care. A coil counts as a load.
+- `SUP-11` (`#265`) looks at the two wires only: plus leads to GND, and minus leads to an input of the board or to a load. A source in this state has no report either. Card and warnings say the same sentence, for this one as for `SUP-10` and a missing minus wire (`wiringFaultText()`).
 - `HOL-02` offers standoffs only if the outline of the Shield covers mounting holes of the board. A carrier lies on the table and needs none.
 - If a source feeds the board, `usb-power-budget` no longer applies. The current gauge then shows the source and its limit.
 
