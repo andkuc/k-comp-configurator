@@ -21,7 +21,7 @@ import {
   getPinOccupancy
 } from './hardware';
 import { deriveElectricalNetlist } from './netlist';
-import { listModuleLoads } from './power';
+import { listModuleLoads, listPinLoads } from './power';
 
 export function deriveWorkspace(design: Design): DerivedWorkspace {
   const board = boardOf(design);
@@ -32,6 +32,7 @@ export function deriveWorkspace(design: Design): DerivedWorkspace {
   const supplyLoads = listModuleLoads(design.active, getCompDef);
   const usbCurrent = computeUsbCurrent(design, supplyLoads);
   const supplies = computeSupplies(design, usbCurrent.total, supplyLoads);
+  const pinLoads = listPinLoads(board, design.circuit);
   const driverPack = getDriverPackForProfile(normalizeCodeProfile(design.codeProfile, board), board.mcu, board.defaultDriverPackId);
 
   return {
@@ -42,7 +43,7 @@ export function deriveWorkspace(design: Design): DerivedWorkspace {
     dipStates,
     onboardStates: computeOnboardStates(design, dipStates, pinClaims),
     uartAssignments,
-    warnings: evaluateConstraintRules({ design, board, driverPack, pinClaims, pendingPins, uartAssignments, usbCurrent, supplies }),
+    warnings: evaluateConstraintRules({ design, board, driverPack, pinClaims, pendingPins, uartAssignments, usbCurrent, supplies, pinLoads }),
     sram: computeSramBreakdown(design),
     usbCurrent,
     currentBudget: computeCurrentBudget(board, usbCurrent.total, supplies),

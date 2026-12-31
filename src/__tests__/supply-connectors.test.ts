@@ -3,9 +3,9 @@
 // #247 A motor or a lamp at a connector is a load of its battery or adapter: card, warnings and lab sheet count it
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
-import { connectCommonGround, connectModulesToShield, CORE_DISCRETE_PARTS, insertLeadParts, listModuleConnectors } from '../core/circuit';
+import { connectCommonGround, connectModulesToShield, CORE_DISCRETE_PARTS, createEmptyCircuit, insertLeadParts, listModuleConnectors } from '../core/circuit';
 import { getWouldBeLoad, supplyFindingText } from '../core/hardware';
-import { computeSupplyStatuses, LOAD_CONNECTORS, LOAD_FIELD, pickOwnSupply } from '../core/power';
+import { computeSupplyStatuses, isConnector, LOAD_CONNECTORS, LOAD_FIELD, pickOwnSupply } from '../core/power';
 import { setLocale } from '../i18n/index';
 import { settingsStore } from '../store';
 import { addComponent } from '../store/project';
@@ -142,6 +142,14 @@ describe('a connector without a current', () => {
   it('the connectors for a load are those with the field', () => {
     const withField = CORE_DISCRETE_PARTS.filter((d) => d.paramsSchema.some((p) => p.key === LOAD_FIELD.key)).map((d) => d.id);
     expect(withField.sort()).toEqual([...LOAD_CONNECTORS].sort());
+  });
+
+  it('current can come in at every connector of the library, and at one the project brings along', () => {
+    const [terminalDef] = CORE_DISCRETE_PARTS.filter((d) => d.id === 'terminal');
+    const doc: CircuitDocument = { ...createEmptyCircuit(BOARD.id), customParts: [{ ...terminalDef, id: 'my-plug' }, { ...terminalDef, id: 'my-chip', modelKind: 'ic-generic' }] };
+    const [part] = circuitOf(terminal({ '1': 'BAT' })).parts;
+    const connectors = [...CORE_DISCRETE_PARTS, ...doc.customParts!].filter((d) => isConnector(doc, { ...part, partDefId: d.id })).map((d) => d.id);
+    expect(connectors).toEqual([...CORE_DISCRETE_PARTS.filter((d) => d.modelKind === 'connector').map((d) => d.id), 'my-plug']);
   });
 });
 

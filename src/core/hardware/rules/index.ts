@@ -14,6 +14,7 @@ import { avrHardwareTimerRule } from './avr-timers';
 import { driverCardinalityRule } from './driver-cardinality';
 import { driverResourcesRule } from './driver-resources';
 import { driverLoopCadenceRule } from './driver-loop-cadence';
+import { pinCurrentRule } from './pin-current';
 import { supplyRule } from './supply';
 
 export type { HardwareConstraintRule, HardwareRuleContext } from './types';
@@ -32,6 +33,7 @@ export {
   driverCardinalityRule,
   driverResourcesRule,
   driverLoopCadenceRule,
+  pinCurrentRule,
   supplyRule
 };
 
@@ -48,6 +50,7 @@ export const DEFAULT_CONSTRAINT_RULES: ReadonlyArray<HardwareConstraintRule> = [
   driverCardinalityRule,
   driverResourcesRule,
   driverLoopCadenceRule,
+  pinCurrentRule,
   pendingPinsRule,
   usbPowerBudgetRule,
   supplyRule

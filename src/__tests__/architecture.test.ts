@@ -4,6 +4,7 @@
 // Static layer/DAG/SPDX/DOM/state-import rules live in scripts/check-boundaries.mjs (+ boundary-rules.mjs); UI regressions in ui-*.test.ts / settings-presets.test.ts (#53).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONSTRAINT_RULES, type HardwareConstraintRule } from '../core/hardware';
+import * as rules from '../core/hardware/rules';
 import { DEFAULT_NODE_ID, appBus, projectStore, uiSessionStore } from '../store';
 import type { DerivedWorkspace } from '../types';
 import {
@@ -136,14 +137,11 @@ describe('Strict Workspace Module Lifecycle & Lazy Loading (v0.3.3)', () => {
 describe('Declarative Pluggable Hardware Constraint Rules (v0.3.3)', () => {
   beforeEach(() => resetArchEnv('esp32-s3-devkit'));
 
-  it('registers all 15 built-in rules with unique IDs and supports custom board-scoped rule plugins', () => {
+  it('registers every built-in rule with a unique ID and supports custom board-scoped rule plugins', () => {
     const ids = DEFAULT_CONSTRAINT_RULES.map((r) => r.id);
-    expect(ids.length).toBe(15);
-    expect(new Set(ids).size).toBe(15);
-    expect(ids).toContain('avr-hardware-timers');
-    expect(ids).toContain('driver-cardinality');
-    expect(ids).toContain('driver-resources');
-    expect(ids).toContain('driver-loop-cadence');
+    expect(new Set(ids).size).toBe(ids.length);
+    const written = Object.values(rules).filter((r): r is HardwareConstraintRule => typeof r === 'object' && 'evaluate' in r);
+    expect([...ids].sort()).toEqual(written.map((r) => r.id).sort());
 
     const customAvrRule: HardwareConstraintRule = {
       id: 'custom-avr-only-rule',

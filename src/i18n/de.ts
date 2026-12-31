@@ -161,6 +161,7 @@ const locale: LocaleDefinition = {
     'warn.disableBtn': '{label} aus',
     'warn.usbPower': '5V-USB-Stromwarnung (~{total} mA / {max} mA Limit): Stromhungrige Module (Servos, MQ-Heizer, WLAN) können USB-Resets auslösen — externe 5V/VIN-Versorgung nutzen.',
     'warn.usbPowerLoad': '5V-USB-Stromwarnung (~{total} mA / {max} mA Limit): {name} braucht davon bis zu {ma} mA. Gib ihm eine eigene Batterie oder ein eigenes Netzteil, sonst kann das Board neu starten.',
+    'warn.pinCurrent': 'Pin {pin} verträgt höchstens {max} mA, aber der Verbraucher an {refs} zieht bis zu {ma} mA darüber. Das kann den Chip beschädigen. Den Verbraucher mit einem Transistor schalten, dann steuert der Pin nur noch.',
     'current.base': 'Basis {board}',
     'current.onboard': 'Onboard {name}',
     'current.load': 'Verbraucher an {ref}',

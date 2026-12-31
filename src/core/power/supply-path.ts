@@ -3,8 +3,8 @@
 // Follows the wires from a source through fuses, switches, diodes and regulators to the board and to the modules it feeds (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
 import { FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
-import { canSwitchOff, findLoadCircuit, LOAD_CONNECTORS, loadMaOf, type LoadCircuit } from './connector-loads';
-import { findSourceConnector } from './connectors';
+import { canSwitchOff, findLoadCircuit, loadMaOf, type LoadCircuit } from './connector-loads';
+import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
 import { isSourcePart } from './source';
 import { LEAD_STEPS, TWO_WAY } from './steps';
 import { findWay, stepsFrom, type Way } from './ways';

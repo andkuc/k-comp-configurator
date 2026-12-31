@@ -54,7 +54,8 @@
         "family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$" },
         "adcBits": { "type": "integer", "minimum": 6, "maximum": 24 },
         "adcRefV": { "type": "number", "exclusiveMinimum": 0 },
-        "adcMaxV": { "type": "number", "exclusiveMinimum": 0, "description": "Highest voltage the converter measures, for chips with a reference of their own; without it the rail is the reference" }
+        "adcMaxV": { "type": "number", "exclusiveMinimum": 0, "description": "Highest voltage the converter measures, for chips with a reference of their own; without it the rail is the reference" },
+        "pinMaxMa": { "type": "number", "exclusiveMinimum": 0, "description": "Most current (mA) one signal pin can carry, from the data sheet: the absolute maximum rating, or the drive strength a pin has from the start when no such rating is named" }
       }
     },
     "viewBox": {

@@ -3,6 +3,9 @@
 // Connectors on the Shield for the lead of a source (100% DOM-Free)
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
 
+/** The connectors a load can hang on. */
+export const LOAD_CONNECTORS: ReadonlyArray<string> = ['terminal', 'jst-xh', 'pin-header'];
+
 /** Part, and its pins for plus and minus. */
 export const SHIELD_CONNECTORS = [
   { partDefId: 'jst-xh', plus: '1', minus: '2' },
@@ -14,6 +17,12 @@ export type ShieldConnector = (typeof SHIELD_CONNECTORS)[number]['partDefId'];
 
 export function isShieldConnector(partDefId: string): partDefId is ShieldConnector {
   return SHIELD_CONNECTORS.some((c) => c.partDefId === partDefId);
+}
+
+/** Any connector, also one the project brings along itself. */
+export function isConnector({ customParts }: CircuitDocument, { partDefId }: CircuitPartInstance): boolean {
+  return LOAD_CONNECTORS.includes(partDefId) || isShieldConnector(partDefId)
+    || Boolean(customParts?.some((def) => def.id === partDefId && def.modelKind === 'connector'));
 }
 
 /** The connector on the Shield both wires of a source end in. */

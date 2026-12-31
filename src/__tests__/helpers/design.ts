@@ -4,6 +4,7 @@
 import { boardOf } from '../../boards';
 import { deriveWorkspace } from '../../core/derive-workspace';
 import { applyPlannedInstance, evaluateConstraintRules, planComponentInstance, type HardwareConstraintRule } from '../../core/hardware';
+import { listPinLoads } from '../../core/power';
 import type { DerivedWorkspace, Design, DriverPackCore, EditableInstance, WarningItem } from '../../types';
 
 /** Nothing but the board, with the breadboard carrier the board starts with. */
@@ -40,4 +41,4 @@ export const deriveEmpty = (boardId: string): DerivedWorkspace => deriveWorkspac
 
 /** The warnings of these rules alone, with a driver pack of the test's choice. */
 export const warningsOf = (design: Design, rules: ReadonlyArray<HardwareConstraintRule>, driverPack: DriverPackCore | null = null): WarningItem[] =>
-  evaluateConstraintRules({ ...deriveWorkspace(design), design, driverPack }, rules);
+  evaluateConstraintRules({ ...deriveWorkspace(design), design, driverPack, pinLoads: listPinLoads(boardOf(design), design.circuit) }, rules);
